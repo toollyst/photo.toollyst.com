@@ -1,6 +1,5 @@
+import { defineTool } from '@photo/engine';
 import { SunMediumIcon } from 'lucide-react';
-
-import { defineTool } from '@/engine';
 
 const LABELS: Record<string, string> = {
   exposure: 'exposure',

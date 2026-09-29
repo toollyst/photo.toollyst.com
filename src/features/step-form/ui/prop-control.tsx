@@ -1,8 +1,5 @@
 'use client';
 
-import { RotateCcwIcon } from 'lucide-react';
-import { useState } from 'react';
-
 import {
   type ColorProp,
   clamp,
@@ -11,7 +8,9 @@ import {
   type PropSpec,
   type Rect,
   type SelectProp,
-} from '@/engine';
+} from '@photo/engine';
+import { RotateCcwIcon } from 'lucide-react';
+import { useState } from 'react';
 import { cn } from '@/src/shared/lib/utils';
 import { HelpTip } from '@/src/shared/ui/help-tip';
 import { IconButton } from '@/src/shared/ui/icon-button';

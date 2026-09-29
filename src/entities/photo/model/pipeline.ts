@@ -4,9 +4,9 @@ import {
   renderEngine,
   type StepJob,
   valuesOf,
-} from '@/engine';
+} from '@photo/engine';
+import { getTool } from '@photo/tools';
 import { createImageAsset } from '@/src/shared/lib/image';
-import { getTool } from '@/tools';
 
 import { usePhotoStore } from './store';
 import type { Step } from './types';

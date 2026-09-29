@@ -10,7 +10,7 @@ import {
   readPath,
   type ToolRequest,
   valuesOf,
-} from '@/engine';
+} from '@photo/engine';
 
 import { PropControl } from './prop-control';
 

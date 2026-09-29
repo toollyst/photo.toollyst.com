@@ -1,7 +1,5 @@
 'use client';
 
-import { ClipboardCopyIcon, FlaskConicalIcon } from 'lucide-react';
-
 import {
   type AnyTool,
   boundKey,
@@ -9,7 +7,8 @@ import {
   layerSchema,
   materialize,
   type ToolRequest,
-} from '@/engine';
+} from '@photo/engine';
+import { ClipboardCopyIcon, FlaskConicalIcon } from 'lucide-react';
 import { Button } from '@/src/shared/ui/shadcn/button';
 import { toast } from '@/src/shared/ui/shadcn/toast';
 

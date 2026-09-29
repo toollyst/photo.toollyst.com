@@ -1,6 +1,5 @@
+import { defineTool } from '@photo/engine';
 import { FileType2Icon } from 'lucide-react';
-
-import { defineTool } from '@/engine';
 
 import { formatLabel } from '../labels';
 

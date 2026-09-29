@@ -1,6 +1,5 @@
+import { defineTool } from '@photo/engine';
 import { GaugeIcon } from 'lucide-react';
-
-import { defineTool } from '@/engine';
 
 import { formatLabel } from '../labels';
 

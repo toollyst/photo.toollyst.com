@@ -1,0 +1,18 @@
+{
+  "name": "@photo/engine",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The canvas engine: prop specs, layer kinds, the render worker and the tool request-form contract.",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "peerDependencies": {
+    "@types/react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@types/react": {
+      "optional": true
+    }
+  }
+}

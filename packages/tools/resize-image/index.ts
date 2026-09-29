@@ -1,6 +1,5 @@
+import { defineTool } from '@photo/engine';
 import { ScalingIcon } from 'lucide-react';
-
-import { defineTool } from '@/engine';
 
 export const resizeImage = defineTool({
   id: 'resize-image',

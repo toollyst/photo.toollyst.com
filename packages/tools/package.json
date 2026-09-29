@@ -1,0 +1,16 @@
+{
+  "name": "@photo/tools",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The tool catalogue: one folder per tool, each a request form over @photo/engine.",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "@photo/engine": "workspace:*"
+  },
+  "peerDependencies": {
+    "lucide-react": "^1.0.0"
+  }
+}

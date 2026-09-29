@@ -1,12 +1,12 @@
 'use client';
 
+import { getTool } from '@photo/tools';
 import {
   ClipboardCopyIcon,
   DiamondIcon,
   ImageIcon,
   SlidersHorizontalIcon,
 } from 'lucide-react';
-
 import {
   nodeOf,
   outputOf,
@@ -37,7 +37,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/src/shared/ui/shadcn/empty';
-import { getTool } from '@/tools';
 
 type SettingsPanelProps = { className?: string; style?: React.CSSProperties };
 

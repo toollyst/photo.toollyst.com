@@ -1,8 +1,8 @@
 'use client';
 
+import { type AnyTool, TOOL_CATEGORIES } from '@photo/engine';
+import { labTools, tools } from '@photo/tools';
 import { WrenchIcon } from 'lucide-react';
-
-import { type AnyTool, TOOL_CATEGORIES } from '@/engine';
 import {
   insertionIndex,
   type Photo,
@@ -19,7 +19,6 @@ import {
   EmptyTitle,
 } from '@/src/shared/ui/shadcn/empty';
 import { toast } from '@/src/shared/ui/shadcn/toast';
-import { labTools, tools } from '@/tools';
 
 type ToolsPanelProps = {
   className?: string;

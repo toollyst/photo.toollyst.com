@@ -13,7 +13,7 @@ import { rotateFlip } from './rotate-flip';
 import { roundCorners } from './round-corners';
 import { socialMediaSize } from './social-media-size';
 
-/** Page content by tool slug. Every tool in `@/tools` needs an entry, or the build fails. */
+/** Page content by tool slug. Every tool in `@photo/tools` needs an entry, or the build fails. */
 export const toolPageContent: Readonly<Record<string, ToolPageContent>> = {
   'add-border': addBorder,
   'adjust-colors': adjustColors,

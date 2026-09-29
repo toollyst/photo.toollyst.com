@@ -1,8 +1,7 @@
 'use client';
 
+import { clamp, type Rect, type Size } from '@photo/engine';
 import { useRef } from 'react';
-
-import { clamp, type Rect, type Size } from '@/engine';
 import { cn } from '@/src/shared/lib/utils';
 
 type Handle = 'move' | 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';

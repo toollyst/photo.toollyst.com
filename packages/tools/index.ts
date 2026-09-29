@@ -1,6 +1,10 @@
+import {
+  type AnyTool,
+  layerKindOf,
+  layerSpecs,
+  layerTool,
+} from '@photo/engine';
 import { LayersIcon } from 'lucide-react';
-
-import { type AnyTool, layerKindOf, layerSpecs, layerTool } from '@/engine';
 
 import { addBorder } from './add-border';
 import { adjustColors } from './adjust-colors';

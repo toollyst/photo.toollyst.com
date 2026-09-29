@@ -1,9 +1,8 @@
 'use client';
 
+import { renderEngine } from '@photo/engine';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-
-import { renderEngine } from '@/engine';
 import { cn } from '@/src/shared/lib/utils';
 
 /**

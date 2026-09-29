@@ -11,6 +11,12 @@ importers:
       '@base-ui/react':
         specifier: ^1.8.0
         version: 1.8.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@photo/engine':
+        specifier: workspace:*
+        version: link:packages/engine
+      '@photo/tools':
+        specifier: workspace:*
+        version: link:packages/tools
       '@shadcn/react':
         specifier: ^0.3.1
         version: 0.3.1(@types/react@19.3.0)(react@19.3.0)
@@ -99,6 +105,21 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+
+  packages/engine:
+    dependencies:
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.3.0
+
+  packages/tools:
+    dependencies:
+      '@photo/engine':
+        specifier: workspace:*
+        version: link:../engine
+      lucide-react:
+        specifier: ^1.0.0
+        version: 1.48.0(react@19.3.0)
 
 packages:
 

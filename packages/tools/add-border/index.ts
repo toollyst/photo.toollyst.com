@@ -1,6 +1,5 @@
+import { defineTool } from '@photo/engine';
 import { FrameIcon } from 'lucide-react';
-
-import { defineTool } from '@/engine';
 
 export const addBorder = defineTool({
   id: 'add-border',

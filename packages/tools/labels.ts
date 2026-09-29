@@ -1,4 +1,4 @@
-import { FORMAT_OPTIONS } from '@/engine';
+import { FORMAT_OPTIONS } from '@photo/engine';
 
 /** "JPEG", "WebP", or "Original format" for `keep`. */
 export const formatLabel = (format: unknown) =>

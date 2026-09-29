@@ -1,4 +1,4 @@
-import type { FrameKey, ToolRequest } from '@/engine';
+import type { FrameKey, ToolRequest } from '@photo/engine';
 import type { ImageAsset } from '@/src/shared/lib/image';
 
 /** One tool applied to a photo: the tool's filled-in form. Results live in the store. */

@@ -50,7 +50,7 @@
   },
   "overrides": [
     {
-      "includes": ["engine/**"],
+      "includes": ["packages/engine/**"],
       "linter": {
         "rules": {
           "style": {
@@ -59,7 +59,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["@/src", "@/src/**", "@/tools", "@/tools/**"],
+                    "group": ["@/**", "@photo/tools"],
                     "message": "The engine must not depend on the app or the tool catalogue."
                   }
                 ]
@@ -70,7 +70,7 @@
       }
     },
     {
-      "includes": ["tools/**"],
+      "includes": ["packages/tools/**"],
       "linter": {
         "rules": {
           "style": {
@@ -79,8 +79,8 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["@/src", "@/src/**"],
-                    "message": "Tools are request forms over the engine; import only @/engine and icons."
+                    "group": ["@/**"],
+                    "message": "Tools are request forms over the engine; import only @photo/engine and icons."
                   }
                 ]
               }

@@ -7,7 +7,7 @@ import {
   materialize,
   stableStringify,
   type ToolRequest,
-} from '@/engine';
+} from '@photo/engine';
 
 /** Only the props that differ from the layer's defaults. */
 function changedProps(kind: string, props: Record<string, unknown>) {

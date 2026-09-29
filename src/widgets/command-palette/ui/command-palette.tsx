@@ -1,5 +1,6 @@
 'use client';
 
+import { tools } from '@photo/tools';
 import {
   BugIcon,
   DatabaseIcon,
@@ -16,7 +17,6 @@ import {
   Undo2Icon,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
-
 import { insertionIndex, outputOf, usePhotoStore } from '@/src/entities/photo';
 import { useCommandPaletteStore } from '@/src/features/command-palette';
 import { downloadImage } from '@/src/features/download-image';
@@ -38,7 +38,6 @@ import {
   CommandShortcut,
 } from '@/src/shared/ui/shadcn/command';
 import { toast } from '@/src/shared/ui/shadcn/toast';
-import { tools } from '@/tools';
 
 /** ⌘K: tools, photo actions, windows, history and theme in one place. */
 export function CommandPalette() {
