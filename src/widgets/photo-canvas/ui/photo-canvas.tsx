@@ -17,6 +17,8 @@ import {
   DiamondIcon,
   EyeIcon,
   EyeOffIcon,
+  FolderArchiveIcon,
+  GridIcon,
   ImageIcon,
   InfoIcon,
   LoaderCircleIcon,
@@ -34,7 +36,10 @@ import {
 } from '@/src/entities/photo';
 import { RectHandles } from '@/src/features/canvas-handles';
 import { ImageStage, type StageImage } from '@/src/features/compare-view';
-import { DownloadButton } from '@/src/features/download-image';
+import {
+  DownloadButton,
+  downloadTilesZip,
+} from '@/src/features/download-image';
 import { UndoRedoButtons } from '@/src/features/undo-redo';
 import {
   formatBytes,
@@ -70,6 +75,32 @@ function Chip({
         {children}
       </span>
     </span>
+  );
+}
+
+/** Where a split output is cut, with each file's number. */
+function SplitLines({ columns, count }: { columns: number; count: number }) {
+  const rows = Math.max(1, Math.ceil(count / columns));
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      {Array.from({ length: count }, (_, i) => (
+        <span
+          // biome-ignore lint/suspicious/noArrayIndexKey: cells are positions
+          key={i}
+          className="absolute border border-dashed border-white/80 shadow-[inset_0_0_0_1px_rgb(0_0_0/0.25)]"
+          style={{
+            left: `${((i % columns) * 100) / columns}%`,
+            top: `${(Math.floor(i / columns) * 100) / rows}%`,
+            width: `${100 / columns}%`,
+            height: `${100 / rows}%`,
+          }}
+        >
+          <span className="absolute top-1.5 left-1.5 rounded-md bg-black/60 px-1.5 font-mono text-[11px] text-white">
+            {i + 1}
+          </span>
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -111,6 +142,7 @@ function handlesFor(step: Step, lab: boolean) {
 
 function CanvasView({ photo }: { photo: Photo }) {
   const results = usePhotoStore((s) => s.results[photo.id]);
+  const tiles = results?.tiles ?? [];
   const computing = usePhotoStore((s) => s.computing[photo.id] ?? false);
   const lab = useLabMode();
   const [comparing, setComparing] = useState(false);
@@ -231,6 +263,14 @@ function CanvasView({ photo }: { photo: Photo }) {
               fileName={`${baseName}-${part}`}
               label={`Download step ${node.index + 1}`}
             />
+          ) : node.kind === 'output' && tiles.length ? (
+            <IconButton
+              variant="outline"
+              className="bg-background"
+              label={`Download ${tiles.length} images (ZIP)`}
+              icon={<FolderArchiveIcon />}
+              onClick={() => void downloadTilesZip(tiles, baseName)}
+            />
           ) : (
             <DownloadButton
               className="bg-background"
@@ -261,6 +301,14 @@ function CanvasView({ photo }: { photo: Photo }) {
                   .editStepProp(photo.id, node.step.id, handles.path, rect)
               }
             />
+          ) : node.kind === 'output' && tiles.length > 1 ? (
+            <SplitLines
+              columns={Math.max(
+                1,
+                Math.round(node.asset.width / tiles[0].width),
+              )}
+              count={tiles.length}
+            />
           ) : null
         }
       >
@@ -288,6 +336,11 @@ function CanvasView({ photo }: { photo: Photo }) {
           <Chip tone="warn">
             <InfoIcon />
             <span>{results.note}</span>
+          </Chip>
+        ) : node.kind === 'output' && tiles.length ? (
+          <Chip tone="info">
+            <GridIcon />
+            <span>Saves as {tiles.length} images</span>
           </Chip>
         ) : null}
       </ImageStage>

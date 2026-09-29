@@ -13,6 +13,7 @@ import {
   type Photo,
   usePhotoStore,
 } from '@/src/entities/photo';
+import { TileDownloads } from '@/src/features/download-image';
 import { StepHeaderActions } from '@/src/features/edit-steps';
 import {
   copyToolSnippet,
@@ -24,6 +25,7 @@ import {
   formatDimensions,
   formatImageType,
   percentChange,
+  stripExtension,
 } from '@/src/shared/lib/format';
 import { useLabMode } from '@/src/shared/lib/lab';
 import { cn } from '@/src/shared/lib/utils';
@@ -179,6 +181,12 @@ function PhotoSettings({ photo }: { photo: Photo }) {
           <p className="mx-4 rounded-xl bg-warning/10 px-3 py-2 text-xs text-warning">
             {results.note}
           </p>
+        ) : null}
+        {results?.tiles?.length ? (
+          <TileDownloads
+            tiles={results.tiles}
+            baseName={stripExtension(photo.name)}
+          />
         ) : null}
         {lab && photo.steps.length ? (
           <div className="px-4 py-4">
