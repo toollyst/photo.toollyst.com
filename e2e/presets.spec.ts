@@ -130,6 +130,14 @@ test('a preset row expands to its steps, and is removed in one action', async ({
   await expect(stepsPanel.getByRole('listitem')).toHaveCount(2);
 });
 
+test('preset list rows apply on click and carry no menu', async ({ page }) => {
+  const list = await presetList(page);
+  await expect(list.getByRole('button', { name: /^Web Ready/ })).toBeVisible();
+  await expect(list.getByRole('button', { name: /^More actions/ })).toHaveCount(
+    0,
+  );
+});
+
 test('ungrouping a preset leaves its steps as separate rows', async ({
   page,
 }) => {
