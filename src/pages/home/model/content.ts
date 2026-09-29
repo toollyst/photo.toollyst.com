@@ -2,8 +2,10 @@ import { siteConfig } from '@/src/shared/config/site';
 import { pageMetadata } from '@/src/shared/lib/seo';
 
 export const homeMetadata = pageMetadata({
-  title: `${siteConfig.name} · Photo tools in your browser`,
-  description: siteConfig.description,
+  // Named for what people search, not for the brand.
+  title: `Free Online Photo Editor, No Uploads · ${siteConfig.name}`,
+  description:
+    'Free online photo editor that runs in your browser. Resize, crop, compress and convert, add filters, text, frames or a collage, then download. No uploads.',
   path: '/',
   absoluteTitle: true,
 });

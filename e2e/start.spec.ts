@@ -9,7 +9,7 @@ test('shows the start page as static content', async ({ page }) => {
   await expect(
     page.getByRole('heading', {
       level: 1,
-      name: 'Photo tools that run in your browser',
+      name: 'Free photo editor that runs in your browser',
     }),
   ).toBeVisible();
   await expect(
@@ -26,7 +26,7 @@ test('the start page HTML is prerendered for search engines', async ({
   request,
 }) => {
   const html = await (await request.get('/')).text();
-  expect(html).toContain('Photo tools that run in your browser');
+  expect(html).toContain('Free photo editor that runs in your browser');
   expect(html).toContain('Are my photos uploaded?');
 });
 
