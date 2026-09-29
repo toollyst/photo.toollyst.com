@@ -1,6 +1,11 @@
 'use client';
 
-import type { PresetDefinition } from '@photo/engine';
+import {
+  defaultValues,
+  hasHeavyLayer,
+  materialize,
+  type PresetDefinition,
+} from '@photo/engine';
 import { getTool, presets } from '@photo/tools';
 import { ImageIcon, LayersIcon, type LucideIcon } from 'lucide-react';
 import Image from 'next/image';
@@ -21,12 +26,33 @@ import { renderPresetSample, type SampleResult } from '../lib/render-preset';
 import { sampleImage } from '../lib/sample-image';
 import { SAMPLE_SECTIONS, type SampleUse } from '../model/uses';
 
-type Rendered = { result?: SampleResult; failed?: boolean };
+type Rendered = {
+  result?: SampleResult;
+  failed?: boolean;
+  /** Not rendered here: the preset runs a model, so it runs when opened. */
+  idle?: boolean;
+};
 
-/** Renders once the sample (or a preset's version of it) is ready. */
-function useRendered(render: () => Promise<SampleResult>): Rendered {
-  const [state, setState] = useState<Rendered>({});
+/** Whether a preset runs a model, which the tab never starts unasked. */
+const isHeavy = (preset: PresetDefinition) =>
+  preset.steps.some((step) => {
+    const tool = getTool(step.toolId);
+    return (
+      !!tool &&
+      hasHeavyLayer(
+        materialize(tool, {
+          toolId: tool.id,
+          values: { ...defaultValues(tool), ...step.values },
+        }),
+      )
+    );
+  });
+
+/** Renders once the sample (or a preset's version of it) is ready. `null` renders nothing. */
+function useRendered(render: (() => Promise<SampleResult>) | null): Rendered {
+  const [state, setState] = useState<Rendered>(render ? {} : { idle: true });
   useEffect(() => {
+    if (!render) return;
     let live = true;
     render().then(
       (result) => live && setState({ result }),
@@ -84,6 +110,10 @@ function Preview({
         <span className="absolute inset-0 grid place-items-center px-3 text-center text-xs text-muted-foreground">
           Couldn’t render this preset
         </span>
+      ) : state.idle ? (
+        <span className="absolute inset-0 grid place-items-center px-3 text-center text-xs text-muted-foreground">
+          Open to try it on the sample
+        </span>
       ) : (
         <Skeleton className="absolute inset-0 rounded-none" />
       )}
@@ -101,7 +131,11 @@ function Specs({ state, from }: { state: Rendered; from?: number }) {
     return (
       <span className="flex gap-1">
         <span className={chipClass}>
-          {state.failed ? 'Not rendered' : 'Rendering…'}
+          {state.failed
+            ? 'Not rendered'
+            : state.idle
+              ? 'Runs when opened'
+              : 'Rendering…'}
         </span>
       </span>
     );
@@ -144,8 +178,13 @@ function UseCard({
   use?: SampleUse;
   sourceSize?: number;
 }) {
+  const example = use?.example;
   const render = useCallback(() => renderPresetSample(preset), [preset]);
-  const state = useRendered(render);
+  const rendered = useRendered(example || isHeavy(preset) ? null : render);
+  // An example was made ahead, from a photo of its own.
+  const state: Rendered = example
+    ? { result: { url: example.preview, ...example.output } }
+    : rendered;
   const title = use?.title ?? preset.name;
   return (
     <li
@@ -156,14 +195,18 @@ function UseCard({
     >
       <Preview
         state={state}
-        alt={`The sample photo after ${preset.name}`}
+        alt={
+          example
+            ? `An example photo after ${preset.name}`
+            : `The sample photo after ${preset.name}`
+        }
         tag={use?.tag ?? 'Preset'}
       />
       <div className="grid grid-cols-1 gap-0.5 px-1">
         <h3 className="text-sm font-semibold">
           <button
             type="button"
-            onClick={() => void openSample(preset)}
+            onClick={() => void openSample(preset, example?.source)}
             className="text-left outline-none after:absolute after:inset-0 after:rounded-2xl"
           >
             {title}
@@ -174,7 +217,7 @@ function UseCard({
         </p>
       </div>
       <div className="px-1">
-        <Specs state={state} from={sourceSize} />
+        <Specs state={state} from={example ? example.sourceSize : sourceSize} />
       </div>
       <div className="mt-auto flex min-w-0 items-center gap-1.5 border-t px-1 pt-2 text-xs">
         <preset.icon className="size-3.5 shrink-0 text-brand" />
@@ -251,7 +294,7 @@ export function SamplesGallery() {
             Where to use each preset
           </h1>
           <p className="text-sm text-muted-foreground">
-            One sample photo, ready for real jobs. Open a card to see its steps.
+            Sample photos, ready for real jobs. Open a card to see its steps.
           </p>
         </div>
         <ul aria-label="Sample photo" className={gridClass}>

@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test';
 
-import { expect, openWithPicker, photo, test, ui } from './fixtures';
+import {
+  expect,
+  openWithPicker,
+  photo,
+  stubCutoutModel,
+  test,
+  ui,
+} from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -61,6 +68,7 @@ test('steps saved as a preset apply to another photo and survive a reload', asyn
 });
 
 test('every built-in preset applies cleanly', async ({ page }) => {
+  await stubCutoutModel(page);
   const { stepsPanel, canvas } = ui(page);
   await openWithPicker(page, [photo('photo.png', 320, 200)]);
   const rows = (await presetList(page)).getByRole('button', {

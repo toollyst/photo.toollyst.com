@@ -349,11 +349,25 @@ export async function expectNoHorizontalOverflow(page: Page) {
 
 export const test = base.extend<{
   consoleErrors: string[];
+  /** Our images on the assets CDN, served as generated pictures. */
+  cdnAssets: undefined;
   /** Keep the guided tour's first-visit start; off so it never covers other tests. */
   firstVisit: boolean;
   tourSeen: undefined;
 }>({
   firstVisit: [false, { option: true }],
+  cdnAssets: [
+    async ({ context }, use) => {
+      // Tests never fetch real CDN files: every image there is a stand-in.
+      await context.route(
+        'https://cdn.jsdelivr.net/gh/toollyst/assets@*/**',
+        (route) =>
+          route.fulfill({ contentType: 'image/png', body: makePng(240, 180) }),
+      );
+      await use(undefined);
+    },
+    { auto: true },
+  ],
   tourSeen: [
     async ({ context, firstVisit }, use) => {
       if (!firstVisit) {

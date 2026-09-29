@@ -2,8 +2,11 @@ import {
   BriefcaseIcon,
   type LucideIcon,
   PaletteIcon,
+  ScissorsIcon,
   Share2Icon,
 } from 'lucide-react';
+
+import { cdnConfig } from '@/src/shared/config/cdn';
 
 /*
  * Where each built-in preset's result is used, for the Samples tab. Keep it
@@ -11,6 +14,33 @@ import {
  * sizes and formats against the preset and the rendered sample before
  * changing a tip. A preset missing here still shows, under "More presets".
  */
+
+/**
+ * A photo of its own and the preset's result, both made ahead and served from
+ * our assets CDN. For presets that run a model: the tab never runs one
+ * unasked, and they need a subject the drawn sample doesn't have.
+ */
+export type SampleExample = {
+  /** The photo a card opens, with the preset applied. */
+  source: string;
+  /** A small preview of the result. */
+  preview: string;
+  /** What the preset saves from `source`. */
+  output: { width: number; height: number; type: string; size: number };
+  /** The size of `source`, for the change in file size. */
+  sourceSize: number;
+};
+
+const example = (
+  name: string,
+  output: SampleExample['output'],
+  sourceSize: number,
+): SampleExample => ({
+  source: `${cdnConfig.assets}/photo/samples/${name}-source.jpg`,
+  preview: `${cdnConfig.assets}/photo/samples/${name}-result.webp`,
+  output,
+  sourceSize,
+});
 
 export type SampleUse = {
   presetId: string;
@@ -20,6 +50,7 @@ export type SampleUse = {
   title: string;
   /** Why this preset suits the job, in one short line. */
   tip: string;
+  example?: SampleExample;
 };
 
 export type SampleSection = {
@@ -89,6 +120,46 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
         tag: 'Chats · Marketplaces',
         title: 'Share privately',
         tip: 'No location or camera details, at most 2048 px.',
+      },
+    ],
+  },
+  {
+    id: 'backgrounds',
+    title: 'Backgrounds',
+    icon: ScissorsIcon,
+    uses: [
+      {
+        presetId: 'white-background',
+        tag: 'Marketplace',
+        title: 'White background',
+        tip: 'The product on plain white, as marketplaces ask.',
+        example: example(
+          'white-background',
+          { width: 1067, height: 1600, type: 'image/jpeg', size: 96790 },
+          170514,
+        ),
+      },
+      {
+        presetId: 'id-photo',
+        tag: 'Passport · Visa',
+        title: 'ID photo',
+        tip: 'White background, cut to 35 × 45 mm at 300 dpi.',
+        example: example(
+          'id-photo',
+          { width: 413, height: 531, type: 'image/jpeg', size: 42456 },
+          216365,
+        ),
+      },
+      {
+        presetId: 'portrait-mode',
+        tag: 'Portraits',
+        title: 'Portrait mode',
+        tip: 'The background blurred, the person kept sharp.',
+        example: example(
+          'portrait-mode',
+          { width: 1200, height: 800, type: 'image/jpeg', size: 135144 },
+          179746,
+        ),
       },
     ],
   },

@@ -2,6 +2,7 @@ import {
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
+  stubCutoutModel,
   test,
   ui,
 } from './fixtures';
@@ -42,14 +43,19 @@ test('the Samples tab shows every preset on the sample photo', async ({
   await expect(page.locator('article section li h3 button')).toHaveCount(
     presetCount,
   );
-  // Every preset renders through the engine, one after another.
+  // Every preset renders through the engine, one after another. Presets that
+  // run a model never render here: they show an example made ahead.
   await expect(page.getByText('Rendering…')).toHaveCount(0, {
     timeout: 30_000,
   });
   await expect(page.getByText('Couldn’t render this preset')).toHaveCount(0);
+  await expect(page.getByText('Runs when opened')).toHaveCount(0);
   await expect(
-    page.getByRole('img', { name: /^The sample photo / }),
+    page.getByRole('img', { name: /^(The sample photo|An example photo) / }),
   ).toHaveCount(presetCount + 1);
+  await expect(
+    page.getByRole('img', { name: /^An example photo / }),
+  ).toHaveCount(3);
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'on the Samples tab');
 
@@ -99,4 +105,36 @@ test('the Samples tab closes, and Start opens it again', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'Where to use each preset' }),
   ).toBeVisible();
+});
+
+test('an example card opens its own photo, and the model runs only then', async ({
+  page,
+}) => {
+  await stubCutoutModel(page);
+  const models: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().startsWith('https://huggingface.co/')) {
+      models.push(request.url());
+    }
+  });
+  const { stepsPanel, canvas } = ui(page);
+  await page.getByRole('tab', { name: 'Samples' }).click();
+  await expect(
+    page.getByRole('heading', { level: 2, name: /^Backgrounds/ }),
+  ).toBeVisible();
+  await expect(page.getByText('Rendering…')).toHaveCount(0, {
+    timeout: 30_000,
+  });
+  expect(models).toEqual([]);
+
+  await page
+    .getByRole('button', { name: 'White background', exact: true })
+    .click();
+  await expect(
+    page.getByRole('tab', { name: 'sample-white-background.jpg' }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await expect(stepsPanel).toContainText('White Background');
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await expect(canvas).toContainText('JPEG');
+  expect(models.length).toBeGreaterThan(0);
 });
