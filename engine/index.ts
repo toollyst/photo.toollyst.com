@@ -18,6 +18,7 @@ export {
   parseAspect,
   pixelRect,
 } from './core/geometry';
+export { stableStringify } from './core/hash';
 export { readPath, splitPath } from './core/path';
 export type { LayerData, OutputSettings, Rect, Size } from './core/types';
 export { getLayerSpec, type LayerKind, layerSpecs } from './layers';
@@ -83,4 +84,5 @@ export {
   isFieldVisible,
   materialize,
   propAt,
+  valuesOf,
 } from './tool/materialize';

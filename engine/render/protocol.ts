@@ -5,6 +5,8 @@ export type StepJob = { id: string; enabled: boolean; layers: LayerData[] };
 
 export type StepReport = {
   stepId: string;
+  /** Changes whenever the step's pixels do, so unchanged steps can be skipped. */
+  chain: string;
   width: number;
   height: number;
   thumb: Blob;

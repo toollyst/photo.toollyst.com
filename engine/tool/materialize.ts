@@ -74,12 +74,17 @@ export function defaultValues(tool: AnyTool): FormValues {
   return values;
 }
 
+/** The full form of a request: its values over the tool's defaults. */
+export const valuesOf = (tool: AnyTool, request: ToolRequest): FormValues => ({
+  ...defaultValues(tool),
+  ...request.values,
+});
+
 /** Turns a request into the layers the engine renders. */
 export function materialize(tool: AnyTool, request: ToolRequest): LayerData[] {
   const layers = baseLayers(tool);
   const set = (path: string, value: unknown) => writePath(layers, path, value);
-  const defaults = defaultValues(tool);
-  const values = { ...defaults, ...request.values };
+  const values = valuesOf(tool, request);
   const fields = Object.entries(tool.fields);
   // Computed fields go second, so a preset can override what a bound field set.
   for (const [key, field] of fields) {

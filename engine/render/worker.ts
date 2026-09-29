@@ -139,6 +139,7 @@ async function run(photoId: string, revision: number, steps: StepJob[]) {
           output: computed.output,
           report: {
             stepId: step.id,
+            chain,
             width: computed.bitmap.width,
             height: computed.bitmap.height,
             thumb: await thumbnailOf(computed.bitmap),
