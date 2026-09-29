@@ -1,0 +1,36 @@
+'use client';
+
+import { SearchIcon } from 'lucide-react';
+
+import { cn } from '@/src/shared/lib/utils';
+import { IconButton } from '@/src/shared/ui/icon-button';
+import { Kbd } from '@/src/shared/ui/shadcn/kbd';
+
+import { useCommandPaletteStore } from '../model/store';
+
+/** A search field look-alike on desktop, an icon on phones. */
+export function CommandPaletteTrigger({ className }: { className?: string }) {
+  const setOpen = useCommandPaletteStore((s) => s.setOpen);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className={cn(
+          'hidden h-8 w-full max-w-md items-center gap-2 rounded-full border bg-background px-3 text-left text-sm text-muted-foreground transition-colors hover:border-brand/40 lg:flex',
+          className,
+        )}
+      >
+        <SearchIcon className="size-4" />
+        <span className="flex-1 truncate">Search tools and commands</span>
+        <Kbd>⌘K</Kbd>
+      </button>
+      <IconButton
+        className="lg:hidden"
+        label="Search tools and commands"
+        icon={<SearchIcon />}
+        onClick={() => setOpen(true)}
+      />
+    </>
+  );
+}
