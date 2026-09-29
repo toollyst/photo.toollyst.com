@@ -3,6 +3,7 @@ import { blur } from './blur/spec';
 import { border } from './border/spec';
 import { collage } from './collage/spec';
 import { crop } from './crop/spec';
+import { cutout } from './cutout/spec';
 import type { LayerSpec } from './define';
 import { duotone } from './duotone/spec';
 import { encode } from './encode/spec';
@@ -41,6 +42,7 @@ export const layerSpecs = {
   duotone,
   gradient,
   blur,
+  cutout,
   sharpen,
   pixelate,
   halftone,

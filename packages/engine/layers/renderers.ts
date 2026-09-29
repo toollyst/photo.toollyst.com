@@ -3,6 +3,7 @@ import { renderBlur } from './blur/render';
 import { renderBorder } from './border/render';
 import { renderCollage } from './collage/render';
 import { renderCrop } from './crop/render';
+import { renderCutout } from './cutout/render';
 import type { LayerRenderer } from './define';
 import { renderDuotone } from './duotone/render';
 import { renderEncode } from './encode/render';
@@ -44,6 +45,7 @@ export const renderers: {
   filter: renderFilter,
   duotone: renderDuotone,
   blur: renderBlur,
+  cutout: renderCutout,
   sharpen: renderSharpen,
   pixelate: renderPixelate,
   grain: renderGrain,
