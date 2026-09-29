@@ -1,9 +1,9 @@
-import './globals.css';
+import '@/src/app/styles/globals.css';
 
 import type { Metadata, Viewport } from 'next';
 import { Geist_Mono, Montserrat, Oxanium } from 'next/font/google';
+import { Providers } from '@/src/app/providers';
 import { cn } from '@/src/shared/lib/utils';
-import { Providers } from './providers';
 
 const fontSans = Oxanium({
   subsets: ['latin'],
