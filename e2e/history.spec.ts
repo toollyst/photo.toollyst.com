@@ -39,8 +39,8 @@ test('turning history on saves open photos, survives a reload, and turning it of
   await expect(historyStatus).toContainText('History on', {
     useInnerText: true,
   });
-  // Restored photos come back without opening tabs.
-  await expect(ui(page).tabs).toHaveCount(1);
+  // The tabs that were open come back too.
+  await expect(ui(page).tabs).toHaveText(['Start', 'kept.png', 'also.png']);
 
   await historyStatus.click();
   await expect(page.getByRole('alertdialog')).toContainText(
@@ -101,4 +101,59 @@ test('removing a saved photo deletes it from the browser too', async ({
     useInnerText: true,
   });
   await expect(photoRows).toHaveCount(0);
+});
+
+test('history keeps the workspace: open tabs, the active photo and each selection', async ({
+  page,
+}) => {
+  const { photoRows, historyStatus, stepsPanel, tabs } = ui(page);
+  await openWithPicker(page, [
+    photo('one.png'),
+    photo('two.png'),
+    photo('three.png'),
+  ]);
+  await historyStatus.click();
+  await page.getByRole('button', { name: 'Turn on history' }).click();
+  await expect(photoRows.filter({ hasText: 'Saved' })).toHaveCount(3);
+
+  // Rearrange after turning history on, so the later saves are tested too.
+  await page.getByRole('tab', { name: 'two.png' }).hover();
+  await page.getByRole('button', { name: 'Close two.png' }).click();
+  await photoRows
+    .filter({ hasText: 'one.png' })
+    .getByRole('button')
+    .first()
+    .click();
+  const source = stepsPanel.getByRole('listitem').filter({ hasText: 'Source' });
+  await source.getByRole('button').first().click();
+  await expect(source).toHaveAttribute('aria-current', 'true');
+  await expect(historyStatus).toHaveText('History on · Saved', {
+    useInnerText: true,
+  });
+  // Tab and selection changes save after a short pause.
+  await page.waitForTimeout(1200);
+
+  await page.reload();
+  await expect(tabs).toHaveText(['Start', 'one.png', 'three.png']);
+  await expect(page.getByRole('tab', { name: 'one.png' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(photoRows).toHaveText([/one\.png/, /two\.png/, /three\.png/]);
+  await expect(
+    stepsPanel.getByRole('listitem').filter({ hasText: 'Source' }),
+  ).toHaveAttribute('aria-current', 'true');
+  await expect(historyStatus).toHaveText('History on · Saved', {
+    useInnerText: true,
+  });
+
+  // Turning history off forgets the workspace as well.
+  await historyStatus.click();
+  await page.getByRole('button', { name: 'Delete and turn off' }).click();
+  await expect(historyStatus).toHaveText('History off · memory only', {
+    useInnerText: true,
+  });
+  await page.reload();
+  await expect(tabs).toHaveText(['Start']);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });

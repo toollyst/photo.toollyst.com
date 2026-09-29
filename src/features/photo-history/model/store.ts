@@ -14,6 +14,8 @@ type HistoryState = {
   saved: Record<string, true>;
   /** Bytes this site uses in browser storage, when the browser reports it. */
   usage: number | null;
+  /** Whether the latest changes have reached browser storage. */
+  saveState: 'saved' | 'saving' | 'error';
 };
 
 type HistoryActions = {
@@ -30,6 +32,7 @@ export const useHistoryStore = create<HistoryState & HistoryActions>()(
     lastDialog: 'enable',
     saved: {},
     usage: null,
+    saveState: 'saved',
     openDialog: (dialog) => set({ dialog, lastDialog: dialog }),
     closeDialog: () => set({ dialog: null }),
   }),

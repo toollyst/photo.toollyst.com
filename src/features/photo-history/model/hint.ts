@@ -6,6 +6,8 @@
  */
 
 const HINT_KEY = 'photo-history';
+/** Set when the saved workspace had a photo open, so the canvas waits for it. */
+const ACTIVE_KEY = 'photo-history-active';
 
 export type HistoryHint = 'on' | 'off' | 'unavailable';
 
@@ -18,6 +20,17 @@ export function setHistoryHint(hint: HistoryHint): void {
   const root = document.documentElement;
   root.setAttribute('data-history', hint);
   root.removeAttribute('data-history-restoring');
+  root.removeAttribute('data-history-restoring-canvas');
 }
 
-export const historyBootScript = `(function(){try{var h=localStorage.getItem(${JSON.stringify(HINT_KEY)});if(h==='on'||h==='off'||h==='unavailable'){var r=document.documentElement;r.setAttribute('data-history',h);if(h==='on')r.setAttribute('data-history-restoring','')}}catch(e){}})();`;
+/** Remembers whether a photo tab is active, for the next visit's first paint. */
+export function setActivePhotoHint(active: boolean): void {
+  try {
+    if (active) localStorage.setItem(ACTIVE_KEY, '1');
+    else localStorage.removeItem(ACTIVE_KEY);
+  } catch {
+    // Without it, the Start page shows until the photo is restored.
+  }
+}
+
+export const historyBootScript = `(function(){try{var h=localStorage.getItem(${JSON.stringify(HINT_KEY)});if(h==='on'||h==='off'||h==='unavailable'){var r=document.documentElement;r.setAttribute('data-history',h);if(h==='on'){r.setAttribute('data-history-restoring','');if(localStorage.getItem(${JSON.stringify(ACTIVE_KEY)})==='1')r.setAttribute('data-history-restoring-canvas','')}}}catch(e){}})();`;

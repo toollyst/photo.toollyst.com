@@ -13,7 +13,12 @@ import {
   savePhoto,
   writeHistoryEnabled,
 } from '../lib/repository';
-import { setHistoryHint } from './hint';
+import {
+  deleteWorkspace,
+  loadWorkspace,
+  saveWorkspace,
+} from '../lib/workspace';
+import { setActivePhotoHint, setHistoryHint } from './hint';
 import { useHistoryStore } from './store';
 
 /*
@@ -23,8 +28,14 @@ import { useHistoryStore } from './store';
 
 const FLUSH_DELAY_MS = 600;
 
-type SavedMark = { updatedAt: number; outputUrl: string | null };
+type SavedMark = {
+  updatedAt: number;
+  outputUrl: string | null;
+  selection: string;
+};
 const lastSaved = new Map<string, SavedMark>();
+/** The workspace (tabs, active photo, order) as last written. */
+let lastWorkspace = '';
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let flushing = false;
 
@@ -54,6 +65,28 @@ async function refreshUsage() {
   }
 }
 
+const workspaceNow = () => {
+  const { order, tabs, activeId } = usePhotoStore.getState();
+  return { order, tabs, activeId };
+};
+
+const markFor = (photoId: string): SavedMark | null => {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) return null;
+  return {
+    updatedAt: photo.updatedAt,
+    outputUrl: outputFor(photoId)?.url ?? null,
+    selection: JSON.stringify(photo.selection),
+  };
+};
+
+async function writeWorkspace() {
+  const workspace = workspaceNow();
+  await saveWorkspace(workspace);
+  lastWorkspace = JSON.stringify(workspace);
+  setActivePhotoHint(workspace.activeId !== null);
+}
+
 function scheduleFlush() {
   if (flushTimer) clearTimeout(flushTimer);
   flushTimer = setTimeout(() => void flush(), FLUSH_DELAY_MS);
@@ -79,23 +112,32 @@ async function flush() {
       }
       const output = outputFor(photo.id);
       const previous = lastSaved.get(photo.id);
-      const mark = {
-        updatedAt: photo.updatedAt,
-        outputUrl: output?.url ?? null,
-      };
+      const mark = markFor(photo.id);
+      if (!mark) continue;
       if (
         previous?.updatedAt === mark.updatedAt &&
-        previous.outputUrl === mark.outputUrl
+        previous.outputUrl === mark.outputUrl &&
+        previous.selection === mark.selection
       ) {
         continue;
       }
       markSaved(photo.id, false);
+      // Only new edits take long enough to be worth showing; a changed
+      // selection, like tab changes, saves quietly.
+      const quiet =
+        previous?.updatedAt === mark.updatedAt &&
+        previous.outputUrl === mark.outputUrl;
+      if (!quiet) history({ saveState: 'saving' });
       await savePhoto(photo, output, { withSource: !previous });
       lastSaved.set(photo.id, mark);
       markSaved(photo.id, true);
     }
+    if (JSON.stringify(workspaceNow()) !== lastWorkspace)
+      await writeWorkspace();
     void refreshUsage();
+    history({ saveState: 'saved' });
   } catch {
+    history({ saveState: 'error' });
     toast.add({
       type: 'error',
       title: 'Couldn’t save to this browser',
@@ -116,15 +158,14 @@ export async function enableHistory() {
     for (const [index, photo] of photos.entries()) {
       const output = outputFor(photo.id);
       await savePhoto(photo, output, { withSource: true });
-      lastSaved.set(photo.id, {
-        updatedAt: photo.updatedAt,
-        outputUrl: output?.url ?? null,
-      });
+      const mark = markFor(photo.id);
+      if (mark) lastSaved.set(photo.id, mark);
       markSaved(photo.id, true);
       history({ progress: { done: index + 1, total: photos.length } });
     }
+    await writeWorkspace();
     await writeHistoryEnabled(true);
-    history({ mode: 'on', dialog: null });
+    history({ mode: 'on', dialog: null, saveState: 'saved' });
     setHistoryHint('on');
     void refreshUsage();
     toast.add({
@@ -158,15 +199,37 @@ export async function disableHistory() {
     lastSaved.delete(id);
     history({ progress: { done: index + 1, total: ids.length } });
   }
+  await deleteWorkspace();
   await writeHistoryEnabled(false);
   history({ mode: 'off', dialog: null, saved: {} });
+  lastWorkspace = '';
   setHistoryHint('off');
+  setActivePhotoHint(false);
   void refreshUsage();
   toast.add({
     type: 'success',
     title: 'History is off',
     description: 'Saved photos were deleted from this browser.',
   });
+}
+
+/** Reopens the saved tabs and active photo, and restores the Photos order. */
+async function restoreWorkspace() {
+  // A workspace that can't be read only costs the open tabs, not the photos.
+  const saved = await loadWorkspace().catch(() => null);
+  const store = usePhotoStore.getState();
+  if (saved) {
+    const known = (id: string) => id in store.photos;
+    const order = saved.order.filter(known);
+    usePhotoStore.setState({
+      order: [...order, ...store.order.filter((id) => !order.includes(id))],
+    });
+    for (const id of saved.tabs.filter(known)) store.openPhoto(id);
+    if (saved.activeId && known(saved.activeId))
+      store.openPhoto(saved.activeId);
+    else store.showStart();
+  }
+  lastWorkspace = JSON.stringify(workspaceNow());
 }
 
 /** Checks support, restores saved photos when history is on, then keeps saving. */
@@ -184,9 +247,12 @@ export function startHistorySync(): () => void {
       lastSaved.set(photo.id, {
         updatedAt: photo.updatedAt,
         outputUrl: photo.savedOutput?.url ?? null,
+        selection: JSON.stringify(photo.selection),
       });
     }
-    usePhotoStore.getState().addPhotos(photos, { open: false });
+    const store = usePhotoStore.getState();
+    store.addPhotos(photos, { open: false });
+    await restoreWorkspace();
     history({
       mode: 'on',
       saved: Object.fromEntries(
@@ -202,7 +268,10 @@ export function startHistorySync(): () => void {
     if (
       state.photos !== previous.photos ||
       state.results !== previous.results ||
-      state.computing !== previous.computing
+      state.computing !== previous.computing ||
+      state.tabs !== previous.tabs ||
+      state.activeId !== previous.activeId ||
+      state.order !== previous.order
     ) {
       scheduleFlush();
     }

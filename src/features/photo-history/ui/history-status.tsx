@@ -13,7 +13,8 @@ import { isHistoryBusy, useHistoryStore } from '../model/store';
 
 /** Status bar entry. Opens the on/off dialog. */
 export function HistoryStatus({ className }: { className?: string }) {
-  const { availability, mode, progress, openDialog } = useHistoryStore();
+  const { availability, mode, progress, saveState, openDialog } =
+    useHistoryStore();
   const busy = isHistoryBusy(mode);
 
   return (
@@ -38,7 +39,12 @@ export function HistoryStatus({ className }: { className?: string }) {
         <>
           <span className="history-when-on inline-flex items-center gap-1.5">
             <DatabaseIcon className="size-3.5" />
-            History on
+            History on ·{' '}
+            {saveState === 'saving'
+              ? 'Saving…'
+              : saveState === 'error'
+                ? 'Couldn’t save'
+                : 'Saved'}
           </span>
           <span className="history-when-off inline-flex items-center gap-1.5">
             <CloudOffIcon className="size-3.5" />
