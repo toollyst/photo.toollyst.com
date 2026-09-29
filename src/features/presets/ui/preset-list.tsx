@@ -120,9 +120,6 @@ export function PresetList({ onApplied }: { onApplied?: () => void }) {
 
   return (
     <section aria-label="Presets">
-      <h3 className="px-2 pt-2 pb-1 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
-        Presets
-      </h3>
       <ul className="grid grid-cols-1 gap-0.5">
         {rows.map((row) => (
           <PresetRow key={row.id} row={row} onApplied={onApplied} />

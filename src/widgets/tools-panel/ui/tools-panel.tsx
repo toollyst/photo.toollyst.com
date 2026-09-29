@@ -1,24 +1,23 @@
 'use client';
 
 import { type AnyTool, TOOL_CATEGORIES } from '@photo/engine';
-import { labTools, listedTools } from '@photo/tools';
-import { WrenchIcon } from 'lucide-react';
+import { labTools, listedTools, presets } from '@photo/tools';
+import { useState } from 'react';
 import {
   insertionIndex,
   type Photo,
   usePhotoStore,
 } from '@/src/entities/photo';
 import { endStepDrag, startStepDrag } from '@/src/features/edit-steps';
-import { PresetList } from '@/src/features/presets';
+import { PresetList, usePresetStore } from '@/src/features/presets';
 import { useLabMode } from '@/src/shared/lib/lab';
 import { Panel } from '@/src/shared/ui/panel';
 import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/src/shared/ui/shadcn/empty';
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@/src/shared/ui/shadcn/tabs';
 import { toast } from '@/src/shared/ui/shadcn/toast';
 
 type ToolsPanelProps = {
@@ -94,12 +93,25 @@ function ToolSection({
   );
 }
 
-/** The tool library. Click adds after the selected step; drag places it anywhere in Steps. */
+type Tab = 'tools' | 'presets';
+
+/** Square tabs in the style of the window titles: no fill, a line under the active one. */
+const tabClass =
+  'h-full flex-none gap-1.5 rounded-none px-2 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase hover:text-foreground data-active:text-foreground after:bg-brand group-data-horizontal/tabs:after:bottom-0';
+
+const countClass =
+  'font-mono text-[10.5px] font-normal tracking-normal text-muted-foreground normal-case';
+
+/** Tools and presets, as two tabs. Click adds after the selected step; drag places a tool anywhere in Steps. */
 export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
   const photo = usePhotoStore((s) =>
     s.activeId ? s.photos[s.activeId] : undefined,
   );
   const lab = useLabMode();
+  // Always opens on Tools, so the first paint never changes after load.
+  const [tab, setTab] = useState<Tab>('tools');
+  const userPresets = usePresetStore((s) => s.userPresets);
+  const presetCount = presets.length + userPresets.length;
   const selection = photo?.selection;
   const selectedTool =
     selection?.kind === 'step'
@@ -121,21 +133,37 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
   };
 
   return (
-    <Panel
-      title="Tools"
-      meta={
-        listedTools.length ? (
-          <span className="font-mono text-xs text-muted-foreground">
-            {listedTools.length}
-          </span>
-        ) : null
-      }
-      className={className}
-      style={style}
+    // `contents`: the Panel stays the item in the workspace layout.
+    <Tabs
+      value={tab}
+      onValueChange={(value) => setTab(value as Tab)}
+      className="contents"
     >
-      {listedTools.length ? (
-        <div className="grid grid-cols-1 gap-1">
-          <PresetList onApplied={onToolAdded} />
+      <Panel
+        aria-label="Tools"
+        title={<span className="sr-only">Tools</span>}
+        meta={
+          <TabsList
+            variant="line"
+            className="-ml-2 h-10 gap-0 rounded-none p-0"
+          >
+            <TabsTrigger value="tools" className={tabClass}>
+              Tools
+              <span className={countClass}>{listedTools.length}</span>
+            </TabsTrigger>
+            <TabsTrigger value="presets" className={tabClass}>
+              Presets
+              <span className={countClass}>{presetCount}</span>
+            </TabsTrigger>
+          </TabsList>
+        }
+        className={className}
+        style={style}
+      >
+        <TabsContent
+          value="tools"
+          className="grid grid-cols-1 content-start gap-1"
+        >
           {TOOL_CATEGORIES.map((category) => (
             <ToolSection
               key={category.id}
@@ -157,20 +185,18 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
               onAdd={add}
             />
           ) : null}
-        </div>
-      ) : (
-        <Empty className="p-6">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <WrenchIcon />
-            </EmptyMedia>
-            <EmptyTitle>Tools are on the way</EmptyTitle>
-            <EmptyDescription>
-              New photo tools are added here regularly.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      )}
-    </Panel>
+        </TabsContent>
+        <TabsContent
+          value="presets"
+          className="grid grid-cols-1 content-start gap-2"
+        >
+          <p className="px-2 pt-2 text-xs text-muted-foreground">
+            A preset adds several steps at once. Save your own from the Steps
+            window.
+          </p>
+          <PresetList onApplied={onToolAdded} />
+        </TabsContent>
+      </Panel>
+    </Tabs>
   );
 }
