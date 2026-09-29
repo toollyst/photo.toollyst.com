@@ -1,0 +1,85 @@
+import type { OutputSettings } from '../core/types';
+import { type PropSchema, type PropsOf, prop } from '../schema';
+
+/**
+ * - `pixel` changes pixels in place. Opacity and blend mode come for free.
+ * - `geometry` changes the frame (crop, resize, rotate, border).
+ * - `output` changes how the result is encoded, not its pixels.
+ */
+export type LayerRole = 'pixel' | 'geometry' | 'output';
+
+export type LayerSpec<S extends PropSchema = PropSchema> = {
+  kind: string;
+  label: string;
+  description: string;
+  role: LayerRole;
+  props: S;
+  /**
+   * On-canvas editing. Offered when the layer is the first in its step, so its
+   * input is the step's input.
+   */
+  handles?: { type: 'rect'; prop: string; aspect?: string };
+};
+
+export const defineLayer = <const S extends PropSchema>(
+  spec: LayerSpec<S>,
+): LayerSpec<S> => spec;
+
+export const BLEND_MODES = [
+  { value: 'source-over', label: 'Normal' },
+  { value: 'multiply', label: 'Multiply' },
+  { value: 'screen', label: 'Screen' },
+  { value: 'overlay', label: 'Overlay' },
+  { value: 'darken', label: 'Darken' },
+  { value: 'lighten', label: 'Lighten' },
+  { value: 'color-dodge', label: 'Color dodge' },
+  { value: 'color-burn', label: 'Color burn' },
+  { value: 'hard-light', label: 'Hard light' },
+  { value: 'soft-light', label: 'Soft light' },
+  { value: 'difference', label: 'Difference' },
+  { value: 'exclusion', label: 'Exclusion' },
+  { value: 'hue', label: 'Hue' },
+  { value: 'saturation', label: 'Saturation' },
+  { value: 'color', label: 'Color' },
+  { value: 'luminosity', label: 'Luminosity' },
+] as const;
+
+/** Props every pixel layer has: how its result mixes with what is under it. */
+export const COMMON_PIXEL_PROPS = {
+  opacity: prop.number({
+    label: 'Opacity',
+    hint: 'How strongly this layer shows over what is under it.',
+    default: 100,
+    min: 0,
+    max: 100,
+    unit: '%',
+    slider: true,
+  }),
+  blend: prop.select({
+    label: 'Blend mode',
+    default: 'source-over',
+    options: BLEND_MODES,
+  }),
+} satisfies PropSchema;
+
+/** The full schema of a layer, including the common props its role adds. */
+export function layerSchema(spec: LayerSpec): PropSchema {
+  return spec.role === 'pixel'
+    ? { ...spec.props, ...COMMON_PIXEL_PROPS }
+    : spec.props;
+}
+
+/* Worker side */
+
+export type RenderContext = {
+  /** Set by `output` layers. The last one wins. */
+  output: OutputSettings | null;
+};
+
+export type Raster = ImageBitmap | OffscreenCanvas;
+
+export type LayerRenderer<S extends PropSchema> = (
+  input: ImageBitmap,
+  props: PropsOf<S>,
+  context: RenderContext,
+) => Raster | Promise<Raster>;

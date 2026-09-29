@@ -1,0 +1,86 @@
+/*
+ * The canvas engine: the public API for the main thread.
+ *
+ * - schema/   prop specs, the single description of every setting
+ * - layers/   layer kinds (spec.ts for everyone, render.ts for the worker)
+ * - render/   the render worker and its main-thread client
+ * - tool/     the request-form contract tools are written against
+ *
+ * The engine knows nothing about React components, stores or the app. Import
+ * it from anywhere, but never import the app (`@/src`, `@/tools`) from here.
+ */
+
+export {
+  clamp,
+  clampRect,
+  FULL_RECT,
+  fitAspect,
+  parseAspect,
+  pixelRect,
+} from './core/geometry';
+export { readPath, splitPath } from './core/path';
+export type { LayerData, OutputSettings, Rect, Size } from './core/types';
+export { getLayerSpec, type LayerKind, layerSpecs } from './layers';
+export {
+  BLEND_MODES,
+  COMMON_PIXEL_PROPS,
+  type LayerRole,
+  type LayerSpec,
+  layerSchema,
+} from './layers/define';
+export {
+  ASPECT_OPTIONS,
+  FIXED_ASPECT_OPTIONS,
+  FORMAT_OPTIONS,
+} from './layers/options';
+export { type ResizeProps, resizeTarget } from './layers/resize/spec';
+export {
+  type RunHandlers,
+  type RunResult,
+  renderEngine,
+} from './render/client';
+export type {
+  FrameKey,
+  OutputReport,
+  StepJob,
+  StepReport,
+} from './render/protocol';
+export {
+  type BooleanProp,
+  type ColorProp,
+  defaultsOf,
+  type NumberProp,
+  normalizeProps,
+  normalizeValue,
+  type Option,
+  type PropSchema,
+  type PropSpec,
+  type PropsOf,
+  prop,
+  type RectProp,
+  type SelectProp,
+} from './schema';
+export {
+  type AnyTool,
+  type BoundField,
+  type ComputedField,
+  defineTool,
+  type FormValues,
+  type LayerTemplate,
+  TOOL_CATEGORIES,
+  type ToolCategory,
+  type ToolDefinition,
+  type ToolField,
+  type ToolRequest,
+} from './tool/define';
+export { layerKindOf, layerTool, toolHandles } from './tool/layer-tool';
+export {
+  boundKey,
+  defaultValues,
+  editRequest,
+  fieldSpec,
+  isBound,
+  isFieldVisible,
+  materialize,
+  propAt,
+} from './tool/materialize';

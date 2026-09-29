@@ -1,0 +1,47 @@
+import type { LayerData } from '../core/types';
+
+/** One step as the worker sees it: an ordered list of layers. */
+export type StepJob = { id: string; enabled: boolean; layers: LayerData[] };
+
+export type StepReport = {
+  stepId: string;
+  width: number;
+  height: number;
+  thumb: Blob;
+  /** The step handed its input through (bypassed or failed). */
+  passthrough: boolean;
+  error?: string;
+};
+
+export type OutputReport = {
+  /** `null` when nothing changed, so the source file is the output. */
+  blob: Blob | null;
+  width: number;
+  height: number;
+  thumb: Blob | null;
+  /** Something the user should know, e.g. a target size that wasn't reached. */
+  note?: string;
+};
+
+/** A node whose pixels can be fetched: the source or a step. */
+export type FrameKey = 'source' | (string & {});
+
+export type WorkerRequest =
+  | { type: 'source'; photoId: string; blob: Blob }
+  | { type: 'run'; photoId: string; revision: number; steps: StepJob[] }
+  | { type: 'frame'; id: number; photoId: string; key: FrameKey }
+  | {
+      type: 'export';
+      id: number;
+      photoId: string;
+      key: FrameKey;
+      format: string;
+      quality: number;
+    }
+  | { type: 'drop'; photoId: string };
+
+export type WorkerMessage =
+  | { type: 'step'; photoId: string; revision: number; report: StepReport }
+  | { type: 'output'; photoId: string; revision: number; report: OutputReport }
+  | { type: 'failed'; photoId: string; revision: number; error: string }
+  | { type: 'reply'; id: number; value?: unknown; error?: string };

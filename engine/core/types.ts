@@ -1,0 +1,30 @@
+/** Width and height in pixels. */
+export type Size = { width: number; height: number };
+
+/** A rectangle in 0–1 units of the image it sits on. */
+export type Rect = { x: number; y: number; width: number; height: number };
+
+/**
+ * One overlay on the canvas: an engine layer kind with its full set of props.
+ * Plain data, so it can be stored, diffed and posted to the render worker.
+ */
+export type LayerData = {
+  /** Unique within its step. Tool fields bind to `<id>.<prop>`. */
+  id: string;
+  kind: string;
+  props: Record<string, unknown>;
+};
+
+/** How the final image is encoded. The last `encode` layer in the stack wins. */
+export type OutputSettings = {
+  /** A MIME type, or `keep` for the source format. */
+  format: string;
+  /** 1–100. */
+  quality: number;
+  /** Aim for this file size (in KB) instead of a fixed quality. 0 is off. */
+  targetKB: number;
+  /** Allow shrinking the image when the quality alone can't reach the target. */
+  shrink: boolean;
+  /** Fills transparent pixels for formats without alpha (JPEG). */
+  matte: string;
+};

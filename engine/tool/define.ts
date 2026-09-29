@@ -1,0 +1,97 @@
+import type { ComponentType } from 'react';
+
+import type { Option, PropSpec } from '../schema';
+
+/*
+ * A tool is a request form (신청서) handed to the canvas: "set up these layers,
+ * and let the user fill in these fields". It holds no pixel code. The engine
+ * turns the form into layers and renders them.
+ */
+
+export type ToolCategory = 'edit' | 'adjust' | 'combine' | 'convert' | 'info';
+
+export const TOOL_CATEGORIES: { id: ToolCategory; label: string }[] = [
+  { id: 'edit', label: 'Edit' },
+  { id: 'adjust', label: 'Adjust' },
+  { id: 'combine', label: 'Combine' },
+  { id: 'convert', label: 'Convert' },
+  { id: 'info', label: 'Info' },
+];
+
+export type FormValues = Record<string, unknown>;
+
+/** A layer the tool sets up. Props left out take the layer's defaults. */
+export type LayerTemplate = {
+  id: string;
+  kind: string;
+  props?: Record<string, unknown>;
+};
+
+/**
+ * A field that edits one layer prop. The control comes from the prop's spec;
+ * anything set here overrides it for this tool.
+ */
+export type BoundField = {
+  /** `<layerId>.<prop>` */
+  bind: string;
+  label?: string;
+  hint?: string;
+  /** Narrows or relabels a select's options. */
+  options?: readonly Option[];
+  min?: number;
+  max?: number;
+  step?: number;
+  visible?: (values: FormValues) => boolean;
+};
+
+/**
+ * A field with its own control that sets one or more props, e.g. a preset
+ * picker. Computed fields apply after bound ones, so they can override them.
+ */
+export type ComputedField = {
+  prop: PropSpec;
+  apply: (
+    value: unknown,
+    set: (path: string, value: unknown) => void,
+    values: FormValues,
+  ) => void;
+  visible?: (values: FormValues) => boolean;
+};
+
+export type ToolField = BoundField | ComputedField;
+
+export type ToolDefinition<
+  F extends Record<string, ToolField> = Record<string, ToolField>,
+> = {
+  id: string;
+  /** Route segment for the tool page: /tools/<slug>. */
+  slug: string;
+  name: string;
+  /** One or two sentences, shown in help tips and on the tool page. */
+  description: string;
+  category: ToolCategory;
+  icon: ComponentType<{ className?: string }>;
+  /** Extra search terms for the tool list and command palette. */
+  keywords?: string[];
+  layers: LayerTemplate[];
+  /** In form order. */
+  fields: F;
+  /** Short text shown under the step name, e.g. "50% → 1200×800". */
+  summarize(values: { [K in keyof F]: unknown }): string;
+  /** Only listed in lab mode (engine layers exposed as raw tools). */
+  lab?: boolean;
+};
+
+export type AnyTool = ToolDefinition;
+
+export const defineTool = <const F extends Record<string, ToolField>>(
+  tool: ToolDefinition<F>,
+): AnyTool => tool as unknown as AnyTool;
+
+/** What a step stores: the tool's form, plus prop edits made outside the form. */
+export type ToolRequest = {
+  toolId: string;
+  values: FormValues;
+  /** `<layerId>.<prop>` → value, for props no field binds (lab edits, handles). */
+  overrides?: Record<string, unknown>;
+};

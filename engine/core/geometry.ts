@@ -1,0 +1,62 @@
+import type { Rect, Size } from './types';
+
+export const FULL_RECT: Rect = { x: 0, y: 0, width: 1, height: 1 };
+
+export const clamp = (value: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, value));
+
+/**
+ * The largest rect with `aspect` (width / height, in pixels) that fits inside
+ * `rect`, centred on it. `aspect` 0 leaves the rect as it is.
+ */
+export function fitAspect(rect: Rect, aspect: number, image: Size): Rect {
+  if (!(aspect > 0)) return rect;
+  const width = rect.width * image.width;
+  const height = rect.height * image.height;
+  const w = Math.min(width, height * aspect);
+  const h = w / aspect;
+  const nw = w / image.width;
+  const nh = h / image.height;
+  return {
+    x: rect.x + (rect.width - nw) / 2,
+    y: rect.y + (rect.height - nh) / 2,
+    width: nw,
+    height: nh,
+  };
+}
+
+/** Keeps a rect inside the image and at least `min` (0–1) on each side. */
+export function clampRect(rect: Rect, min = 0.01): Rect {
+  const width = clamp(rect.width, min, 1);
+  const height = clamp(rect.height, min, 1);
+  return {
+    x: clamp(rect.x, 0, 1 - width),
+    y: clamp(rect.y, 0, 1 - height),
+    width,
+    height,
+  };
+}
+
+/** Whole pixels of a 0–1 rect, never empty. */
+export function pixelRect(rect: Rect, image: Size) {
+  const x = Math.round(clamp(rect.x, 0, 1) * image.width);
+  const y = Math.round(clamp(rect.y, 0, 1) * image.height);
+  const width = Math.max(
+    1,
+    Math.min(image.width - x, Math.round(rect.width * image.width)),
+  );
+  const height = Math.max(
+    1,
+    Math.min(image.height - y, Math.round(rect.height * image.height)),
+  );
+  return { x, y, width, height };
+}
+
+/** Parses "4:5", "1.5" or a number into width / height. 0 means free. */
+export function parseAspect(value: unknown): number {
+  if (typeof value === 'number') return value > 0 ? value : 0;
+  if (typeof value !== 'string') return 0;
+  const [w, h] = value.split(':').map(Number);
+  if (h === undefined) return w > 0 ? w : 0;
+  return w > 0 && h > 0 ? w / h : 0;
+}
