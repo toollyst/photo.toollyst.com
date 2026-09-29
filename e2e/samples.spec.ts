@@ -138,3 +138,20 @@ test('an example card opens its own photo, and the model runs only then', async 
   await expect(canvas).toContainText('JPEG');
   expect(models.length).toBeGreaterThan(0);
 });
+
+test('an example that fails to load says so instead of a broken image', async ({
+  page,
+}) => {
+  // Not an image: the browser can't decode it, like a missing file.
+  await page.route(
+    'https://cdn.jsdelivr.net/gh/toollyst/assets@*/**',
+    (route) =>
+      route.fulfill({ contentType: 'image/webp', body: 'not an image' }),
+  );
+  await page.getByRole('tab', { name: 'Samples' }).click();
+  await expect(page.getByText('Couldn’t load this example')).toHaveCount(3);
+  await expect(
+    page.getByRole('img', { name: /^An example photo / }),
+  ).toHaveCount(0);
+  await expectNoCutText(page, 'with examples missing');
+});

@@ -96,15 +96,24 @@ function Preview({
   alt: string;
   tag: string;
 }) {
+  // An example comes over the network and can fail to load; never show a
+  // broken image with its alt text spilling over the card.
+  const [broken, setBroken] = useState<string | null>(null);
+  const url = state.result?.url;
   return (
     <span className="relative block aspect-4/3 overflow-hidden rounded-xl bg-checkerboard">
-      {state.result ? (
+      {url && broken === url ? (
+        <span className="absolute inset-0 grid place-items-center px-3 text-center text-xs text-muted-foreground">
+          Couldn’t load this example
+        </span>
+      ) : url ? (
         <Image
-          src={state.result.url}
+          src={url}
           alt={alt}
           fill
           unoptimized
           className="object-contain"
+          onError={() => setBroken(url)}
         />
       ) : state.failed ? (
         <span className="absolute inset-0 grid place-items-center px-3 text-center text-xs text-muted-foreground">
