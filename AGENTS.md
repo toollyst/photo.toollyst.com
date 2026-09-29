@@ -130,9 +130,23 @@ pnpm dev       # 개발 서버
 pnpm build     # 프로덕션 빌드 (타입 체크 포함)
 pnpm lint      # biome check
 pnpm format    # biome check --write
+pnpm test:e2e  # 빌드 후 Playwright E2E 테스트 (e2e/)
 ```
 
-작업을 마치기 전에 `pnpm lint`와 `pnpm build`가 통과하는지 확인합니다.
+작업을 마치기 전에 `pnpm lint`, `pnpm build`, `pnpm test:e2e`가 모두 통과하는지 확인합니다.
+
+## 테스트
+
+**기능 자체에 오류가 없어야 합니다.** 화면 동작을 바꾸면 E2E 테스트를 함께 추가하거나 고칩니다.
+
+- E2E 테스트는 `e2e/`에 있고, 정적 빌드(`out/`)를 띄워 Playwright로 데스크톱과 모바일 두 환경에서 실행합니다.
+- `e2e/fixtures.ts`의 `test`를 씁니다. **콘솔 에러가 하나라도 나면 테스트가 실패**합니다.
+- 테스트용 이미지는 코드로 만듭니다(`photo()`). 바이너리 파일을 커밋하지 않습니다.
+- 사진 열기는 파일 선택, 드래그 앤 드롭, 붙여넣기를 모두 확인합니다(`openWithPicker`, `dragFiles`, `pasteFiles`). 드래그는 드롭, 이탈, 취소까지 확인합니다.
+- 길이를 예측할 수 없는 값은 `LONG_NAME`처럼 아주 긴 값으로 확인하고, `expectNoHorizontalOverflow`로 넘침이 없는지 검사합니다.
+- 새로고침 후 첫 화면이 최종 화면과 같아야 합니다. 깜빡임이나 레이아웃 튐도 버그로 봅니다.
+- 버그를 고칠 때는 먼저 그 버그를 재현하는 테스트를 만들고, 고치기 전 코드에서 실패하는지 확인합니다.
+- 불안정한 테스트를 막기 위해 새 테스트는 `pnpm exec playwright test --repeat-each=3`으로 반복 실행해 봅니다.
 
 ## 커밋
 
