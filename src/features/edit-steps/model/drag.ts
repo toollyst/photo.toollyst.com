@@ -5,7 +5,8 @@
 
 export type StepDrag =
   | { kind: 'tool'; toolId: string }
-  | { kind: 'step'; photoId: string; index: number };
+  | { kind: 'step'; photoId: string; index: number }
+  | { kind: 'group'; photoId: string; groupId: string };
 
 let current: StepDrag | null = null;
 
