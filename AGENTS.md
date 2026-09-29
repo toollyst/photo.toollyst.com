@@ -105,6 +105,10 @@ src/
 - 색상, 간격, radius는 디자인 토큰만 씁니다. 하드코딩하지 않습니다. shadcn 토큰은 `globals.css`, 프로젝트 토큰(`brand`, `success`, `warning`, `checker`)과 유틸리티는 `src/app/styles/app.css`에 있습니다.
 - 스크롤바는 Tailwind 유틸리티(`scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent`)로 처리합니다.
 - 설명 문구는 화면에 늘어놓지 않고 `HelpTip`(`?` 아이콘)으로 숨깁니다. 정말 중요한 것만 보여줍니다.
+- **내용이 영역을 넘치지 않게 합니다.** 파일 이름처럼 길이를 예측할 수 없는 값은 항상 긴 값으로 확인합니다.
+  - grid 목록은 `grid-cols-1`(`minmax(0, 1fr)`)을 쓰고, 줄일 텍스트의 flex/grid 부모에는 `min-w-0`을 줍니다.
+  - 목록과 헤더의 긴 텍스트는 `truncate`로 줄이고, 라벨처럼 줄면 안 되는 쪽은 `shrink-0`을 줍니다.
+  - 알림(toast)이나 확인창처럼 줄일 수 없는 곳에는 `shortenMiddle()`로 가운데를 생략한 이름을 씁니다.
 - 비슷한 아이콘 버튼은 `ButtonGroup`으로 묶고, 아이콘만으로 충분한 버튼은 글자 없이 `IconButton`(툴팁 포함)을 씁니다.
 - 접근성을 지킵니다. 키보드로 조작할 수 있어야 하고, 포커스가 보여야 하고, 대체 텍스트와 레이블이 있어야 합니다.
 
