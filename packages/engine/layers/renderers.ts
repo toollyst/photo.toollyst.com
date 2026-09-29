@@ -7,11 +7,18 @@ import type { LayerRenderer } from './define';
 import { renderDuotone } from './duotone/render';
 import { renderEncode } from './encode/render';
 import { renderFilter } from './filter/render';
+import { renderGlitch } from './glitch/render';
+import { renderGradient } from './gradient/render';
 import { renderGrain } from './grain/render';
+import { renderHalftone } from './halftone/render';
+import { renderHue } from './hue/render';
 import type { LayerKind, layerSpecs } from './index';
+import { renderLevels } from './levels/render';
+import { renderMirror } from './mirror/render';
 import { renderPixelate } from './pixelate/render';
 import { renderResize } from './resize/render';
 import { renderSharpen } from './sharpen/render';
+import { renderSketch } from './sketch/render';
 import { renderSplit } from './split/render';
 import { renderText } from './text/render';
 import { renderTransform } from './transform/render';
@@ -27,6 +34,13 @@ export const renderers: {
   border: renderBorder,
   collage: renderCollage,
   adjust: renderAdjust,
+  levels: renderLevels,
+  hue: renderHue,
+  gradient: renderGradient,
+  glitch: renderGlitch,
+  halftone: renderHalftone,
+  sketch: renderSketch,
+  mirror: renderMirror,
   filter: renderFilter,
   duotone: renderDuotone,
   blur: renderBlur,

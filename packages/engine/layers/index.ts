@@ -7,10 +7,17 @@ import type { LayerSpec } from './define';
 import { duotone } from './duotone/spec';
 import { encode } from './encode/spec';
 import { filter } from './filter/spec';
+import { glitch } from './glitch/spec';
+import { gradient } from './gradient/spec';
 import { grain } from './grain/spec';
+import { halftone } from './halftone/spec';
+import { hue } from './hue/spec';
+import { levels } from './levels/spec';
+import { mirror } from './mirror/spec';
 import { pixelate } from './pixelate/spec';
 import { resize } from './resize/spec';
 import { sharpen } from './sharpen/spec';
+import { sketch } from './sketch/spec';
 import { split } from './split/spec';
 import { text } from './text/spec';
 import { transform } from './transform/spec';
@@ -28,11 +35,18 @@ export const layerSpecs = {
   border,
   collage,
   adjust,
+  levels,
+  hue,
   filter,
   duotone,
+  gradient,
   blur,
   sharpen,
   pixelate,
+  halftone,
+  sketch,
+  glitch,
+  mirror,
   grain,
   vignette,
   text,
