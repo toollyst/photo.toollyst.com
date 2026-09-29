@@ -13,20 +13,20 @@ function ToolCard({ tool }: { tool: AnyTool }) {
         <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
           <tool.icon className="size-4" />
         </span>
-        <span className="grid min-w-0 gap-0.5">
-          <span className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">
+        <div className="grid min-w-0 gap-0.5">
+          <span className="text-sm font-semibold whitespace-nowrap">
             {tool.name}
           </span>
-          <span className="text-xs text-muted-foreground">
-            {tool.description}
-          </span>
-        </span>
+          <p className="text-xs text-muted-foreground">{tool.description}</p>
+        </div>
       </Link>
     </li>
   );
 }
 
-const listClass = 'grid grid-cols-1 gap-2 sm:grid-cols-2';
+/** As many columns as fit cards whose names stay on one line. */
+const listClass =
+  'grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-2';
 
 /**
  * Tools as crawlable links to their pages, grouped by category. Defaults to
