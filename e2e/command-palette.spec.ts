@@ -30,10 +30,10 @@ test('commands filter by typing and run with Enter', async ({ page }) => {
 
 test('theme commands switch the theme', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+k');
-  await page.getByRole('option', { name: 'Dark' }).click();
+  await page.getByRole('option', { name: 'Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.keyboard.press('ControlOrMeta+k');
-  await page.getByRole('option', { name: 'Light' }).click();
+  await page.getByRole('option', { name: 'Light', exact: true }).click();
   await expect(page.locator('html')).not.toHaveClass(/dark/);
 });
 

@@ -31,11 +31,10 @@ test('the start page HTML is prerendered for search engines', async ({
 });
 
 test('every empty window centers its empty state', async ({ page }) => {
-  const { photosPanel, stepsPanel, toolsPanel, settingsPanel } = ui(page);
+  const { photosPanel, stepsPanel, settingsPanel } = ui(page);
   for (const [panel, title] of [
     [photosPanel, 'No photos yet'],
     [stepsPanel, 'No photo selected'],
-    [toolsPanel, 'Tools are on the way'],
     [settingsPanel, 'Nothing selected'],
   ] as const) {
     const empty = panel.locator('[data-slot="empty"]');
