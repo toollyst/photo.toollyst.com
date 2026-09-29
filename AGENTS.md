@@ -53,6 +53,18 @@ src/
 - 경로 alias는 `@/src/...`를 씁니다.
 - **루트 `pages/`에는 절대로 코드를 넣지 않습니다.** FSD의 pages 레이어는 `src/pages/`입니다.
 
+### FSD 밖의 모듈: `engine/`, `tools/`
+
+```text
+engine/         캔버스 엔진: 속성 스키마, 레이어 종류, 렌더 워커, 툴(신청서) 계약
+tools/          툴 카탈로그: 폴더 하나가 툴 하나(defineTool 신청서)
+```
+
+- 두 모듈은 FSD 레이어가 아니라 외부 패키지처럼 취급합니다. `src/`의 어느 레이어든 `@/engine`, `@/tools`를 import할 수 있습니다.
+- `engine/`은 `@/src`와 `@/tools`를 import하지 않습니다. React는 타입으로만 씁니다. 외부에는 `engine/index.ts`로만 노출합니다.
+- `tools/`는 `@/engine`과 아이콘(`lucide-react`)만 import합니다. 픽셀 처리 코드나 UI 코드를 두지 않습니다.
+- 워커 전용 코드(`engine/layers/*/render.ts`, `engine/render/worker.ts`)는 메인 스레드 코드에서 import하지 않습니다.
+
 ### 워크스페이스 구조
 
 | 무엇 | 어디에 |
@@ -61,29 +73,39 @@ src/
 | 셸 조합 | `src/pages/workspace` (창 배치, 전역 단축키, 기록 동기화 시작) |
 | Start 탭 내용 | `src/pages/home` (도구 페이지도 같은 방식으로 `src/pages/tool-<slug>`) |
 | 창 | `src/widgets/` — `photos-panel`, `steps-panel`, `photo-canvas`, `editor-tabs`, `tools-panel`, `settings-panel`, `status-bar`, `app-header`, `mobile-nav`, `command-palette` |
-| 사진과 파이프라인 | `src/entities/photo` — 단계 레시피, 재계산 엔진, Undo/Redo (zustand) |
-| 도구 계약과 레지스트리 | `src/entities/tool` — `defineTool`, `registerTools`, `getTool` |
-| 공통 동작 | `src/features/` — `open-photo`, `edit-steps`, `undo-redo`, `compare-view`, `download-image`, `workspace-layout`, `photo-history`(OPFS), `command-palette`, `theme-toggle` |
+| 사진과 파이프라인 | `src/entities/photo` — 단계(툴 신청서) 목록, 렌더 워커 연동, Undo/Redo (zustand) |
+| 캔버스 엔진과 툴 | `engine/`, `tools/` (위 "FSD 밖의 모듈") |
+| 공통 동작 | `src/features/` — `open-photo`, `edit-steps`, `undo-redo`, `compare-view`(캔버스 표시), `step-form`(툴 폼, lab 인스펙터), `canvas-handles`(크롭 프레임 등), `download-image`, `workspace-layout`, `photo-history`(OPFS), `command-palette`, `theme-toggle` |
 
 - 상태는 zustand 스토어로 관리하고, 각 슬라이스의 `model/`에 둡니다.
 - 정적 HTML과 첫 렌더가 달라지지 않도록, 브라우저에서만 알 수 있는 값(localStorage, OPFS, 테마)은 mount 후에 반영합니다.
 
-### 새 도구 추가하기
+### 캔버스 엔진과 툴
 
-도구는 **순수한 단계**입니다. "입력 이미지 + 설정값 → 출력 이미지"만 구현하면 순서 변경, 재계산, 끄기, Undo/Redo, 기록 저장은 파이프라인이 처리합니다.
+캔버스(엔진)가 모든 능력을 가집니다. 툴은 캔버스에 "이 레이어들을 이렇게 설정해 줘"라고 요청하는 **신청서**이고, 사용자는 신청서의 칸만 채웁니다.
 
-1. `src/features/tool-<slug>/`에 `defineTool({...})`로 도구를 만듭니다.
-   - `run({ input, params, getPhotoOutput })` → `{ canvas }` 또는 `{ blob, width, height }`를 반환합니다. 포맷을 지정하지 않으면 입력 포맷을 유지합니다.
-   - `Settings` 컴포넌트는 `params`와 `onChange`만 받습니다. 바뀐 값은 바로 반영되고 Undo 한 번으로 묶입니다.
-   - `summarize(params)`는 Steps 목록에 보일 짧은 요약입니다.
-   - 다른 사진을 읽는 도구는 `dependencies(params)`로 그 사진 id를 알려줘야 그 사진이 바뀔 때 다시 계산됩니다.
-2. `src/app/tools/index.ts` 목록에 추가합니다. 등록은 앱 시작 시 한 번 일어납니다.
-3. 도구 페이지가 필요하면 `app/(workspace)/tools/<slug>/page.tsx`와 `src/pages/tool-<slug>`를 만듭니다.
+- **레이어** (`engine/layers/<kind>/`): 엔진이 할 수 있는 일 하나입니다. `spec.ts`(속성 스키마, 메인과 워커 공용)와 `render.ts`(워커 전용, `ImageBitmap` → 캔버스나 비트맵)로 나눕니다. `role`은 `pixel`(불투명도와 블렌드 모드가 자동으로 붙음), `geometry`(크기가 바뀜), `output`(인코딩 설정) 중 하나입니다.
+- **속성 스키마** (`engine/schema`): 모든 설정은 `prop.number/select/boolean/color/rect`로 한 번만 정의합니다. 값 검증, lab 인스펙터, 툴 폼이 모두 이 정의를 씁니다.
+- **렌더 워커** (`engine/render`): 단계마다 결과를 `ImageBitmap`으로 캐시하고, 바뀐 단계부터 다시 계산합니다. 중간 단계는 인코딩하지 않고(무손실), 최종 출력만 인코딩합니다.
+- **툴** (`tools/<slug>/index.ts`): `defineTool({ layers, fields, summarize, ... })`로 만듭니다. 필드는 둘 중 하나입니다.
+  - 바인딩 필드 `{ bind: '<layerId>.<prop>' }`: 컨트롤은 속성 스키마에서 오고, `label`, `options`, `min`, `max`로 툴에 맞게 좁힐 수 있습니다.
+  - 계산 필드 `{ prop, apply }`: 프리셋처럼 여러 속성을 한 번에 설정합니다. 바인딩 필드 다음에 적용됩니다.
+- 단계는 `{ toolId, values, overrides }`만 저장합니다. 레이어는 `materialize()`로 그때그때 만듭니다.
+- 캔버스 핸들: 툴의 **첫 레이어**의 spec에 `handles`가 있고, 그 속성에 바인딩된 필드가 보이면 캔버스에 드래그 프레임이 나타납니다.
 
-- 새 도구를 만들기 전에 `features`, `entities`, `shared`에 이미 있는 것부터 찾아서 재사용합니다.
-- 도구 전용 코드라도 다른 도구에서 쓸 가능성이 있으면 하위 레이어로 내립니다.
-- 무거운 연산은 Web Worker에서 처리해 메인 스레드를 막지 않습니다.
-- 무거운 라이브러리(WASM 등)는 쓰는 도구에서만 dynamic import합니다.
+새 툴을 추가하는 순서:
+
+1. 필요한 능력이 엔진에 있는지 봅니다. 없으면 레이어부터 추가합니다(`engine/layers/<kind>/`, `layers/index.ts`, `layers/renderers.ts`). 여러 툴이 다시 쓸 수 있게 일반적으로 만듭니다.
+2. `tools/<slug>/index.ts`에 신청서를 만들고 `tools/index.ts` 목록에 추가합니다. 설정 UI는 스키마에서 자동으로 만들어지므로 UI 코드를 쓰지 않습니다.
+3. `app/(workspace)/tools/<slug>/page.tsx`와 `src/pages/tool-<slug>`로 도구 페이지를 만듭니다. 모든 도구에 필요합니다(아래 SEO / AEO 참고).
+4. `e2e/tools.spec.ts`에 동작 테스트를 추가합니다.
+
+툴을 없앨 때는 폴더와 목록의 한 줄만 지웁니다. 엔진 레이어는 남겨 둡니다.
+
+**Lab 모드**는 툴을 만드는 작업실입니다. `?lab`으로 켜고 `?lab=0`으로 끕니다. 툴 목록에 모든 엔진 레이어가 raw 툴로 나오고, Settings에 선택한 단계의 모든 레이어 속성이 보입니다. 레이어를 조합한 뒤 "Copy as tool" 또는 "Copy steps as one tool"로 `defineTool` 코드를 복사해 새 툴의 출발점으로 씁니다. 사용자에게는 알리지 않습니다.
+
+- 무거운 연산은 렌더 워커에서 처리해 메인 스레드를 막지 않습니다.
+- 무거운 라이브러리(WASM, AI 모델 등)는 그 레이어의 `render.ts` 안에서 dynamic import합니다.
 - 도구 페이지는 정적(`○`)으로 빌드되어야 합니다.
 
 ## 광고
