@@ -8,11 +8,20 @@ import type { Option, PropSpec } from '../schema';
  * turns the form into layers and renders them.
  */
 
-export type ToolCategory = 'edit' | 'adjust' | 'combine' | 'convert' | 'info';
+export type ToolCategory =
+  | 'edit'
+  | 'adjust'
+  | 'effects'
+  | 'text'
+  | 'combine'
+  | 'convert'
+  | 'info';
 
 export const TOOL_CATEGORIES: { id: ToolCategory; label: string }[] = [
   { id: 'edit', label: 'Edit' },
   { id: 'adjust', label: 'Adjust' },
+  { id: 'effects', label: 'Effects' },
+  { id: 'text', label: 'Text' },
   { id: 'combine', label: 'Combine' },
   { id: 'convert', label: 'Convert' },
   { id: 'info', label: 'Info' },
@@ -80,6 +89,12 @@ export type ToolDefinition<
   summarize(values: { [K in keyof F]: unknown }): string;
   /** Only listed in lab mode (engine layers exposed as raw tools). */
   lab?: boolean;
+  /**
+   * `false` keeps a tool out of the workspace tool list and command palette.
+   * For variants that exist for their own search page (e.g. png-to-jpg); they
+   * still get a tool page.
+   */
+  listed?: boolean;
 };
 
 export type AnyTool = ToolDefinition;

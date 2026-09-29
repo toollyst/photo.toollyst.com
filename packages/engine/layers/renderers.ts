@@ -1,11 +1,19 @@
 import { renderAdjust } from './adjust/render';
+import { renderBlur } from './blur/render';
 import { renderBorder } from './border/render';
 import { renderCrop } from './crop/render';
 import type { LayerRenderer } from './define';
+import { renderDuotone } from './duotone/render';
 import { renderEncode } from './encode/render';
+import { renderFilter } from './filter/render';
+import { renderGrain } from './grain/render';
 import type { LayerKind, layerSpecs } from './index';
+import { renderPixelate } from './pixelate/render';
 import { renderResize } from './resize/render';
+import { renderSharpen } from './sharpen/render';
+import { renderText } from './text/render';
 import { renderTransform } from './transform/render';
+import { renderVignette } from './vignette/render';
 
 /** Worker only. One renderer per layer kind; the type keeps the two lists in sync. */
 export const renderers: {
@@ -16,5 +24,13 @@ export const renderers: {
   resize: renderResize,
   border: renderBorder,
   adjust: renderAdjust,
+  filter: renderFilter,
+  duotone: renderDuotone,
+  blur: renderBlur,
+  sharpen: renderSharpen,
+  pixelate: renderPixelate,
+  grain: renderGrain,
+  vignette: renderVignette,
+  text: renderText,
   encode: renderEncode,
 };

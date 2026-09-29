@@ -49,12 +49,20 @@ export type ColorProp = Base<string> & {
 
 export type RectProp = Base<Rect> & { type: 'rect' };
 
+export type TextProp = Base<string> & {
+  type: 'text';
+  multiline?: boolean;
+  maxLength?: number;
+  placeholder?: string;
+};
+
 export type PropSpec =
   | NumberProp
   | BooleanProp
   | SelectProp
   | ColorProp
-  | RectProp;
+  | RectProp
+  | TextProp;
 
 export type PropSchema = Record<string, PropSpec>;
 
@@ -68,7 +76,9 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
         ? string
         : P extends RectProp
           ? Rect
-          : never;
+          : P extends TextProp
+            ? string
+            : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -91,6 +101,7 @@ export const prop = {
   rect: (
     spec: Omit<RectProp, 'type'> = { label: 'Area', default: FULL_RECT },
   ) => ({ type: 'rect', ...spec }) satisfies RectProp,
+  text: (spec: Omit<TextProp, 'type'>): TextProp => ({ type: 'text', ...spec }),
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -123,6 +134,10 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
         : spec.default;
     case 'rect':
       return isRect(value) ? clampRect(value) : spec.default;
+    case 'text':
+      return typeof value === 'string'
+        ? value.slice(0, spec.maxLength ?? 500)
+        : spec.default;
   }
 }
 

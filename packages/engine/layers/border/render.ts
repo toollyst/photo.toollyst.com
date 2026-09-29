@@ -10,8 +10,12 @@ export const renderBorder: LayerRenderer<typeof border.props> = (
   const pad = Math.round(
     (Math.min(input.width, input.height) * props.size) / 100,
   );
+  const bottom =
+    props.mode === 'even'
+      ? Math.round((Math.min(input.width, input.height) * props.bottom) / 100)
+      : 0;
   let width = input.width + pad * 2;
-  let height = input.height + pad * 2;
+  let height = input.height + pad * 2 + bottom;
   if (props.mode === 'aspect') {
     const aspect = parseAspect(props.aspect);
     if (aspect > 0) {
@@ -35,7 +39,7 @@ export const renderBorder: LayerRenderer<typeof border.props> = (
   context.drawImage(
     input,
     Math.round((width - input.width) / 2),
-    Math.round((height - input.height) / 2),
+    Math.round((height - bottom - input.height) / 2),
   );
   return canvas;
 };

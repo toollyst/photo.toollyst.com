@@ -1,10 +1,18 @@
 import { adjust } from './adjust/spec';
+import { blur } from './blur/spec';
 import { border } from './border/spec';
 import { crop } from './crop/spec';
 import type { LayerSpec } from './define';
+import { duotone } from './duotone/spec';
 import { encode } from './encode/spec';
+import { filter } from './filter/spec';
+import { grain } from './grain/spec';
+import { pixelate } from './pixelate/spec';
 import { resize } from './resize/spec';
+import { sharpen } from './sharpen/spec';
+import { text } from './text/spec';
 import { transform } from './transform/spec';
+import { vignette } from './vignette/spec';
 
 /**
  * Every layer kind the engine can render, in inspector order. To add one,
@@ -17,6 +25,14 @@ export const layerSpecs = {
   resize,
   border,
   adjust,
+  filter,
+  duotone,
+  blur,
+  sharpen,
+  pixelate,
+  grain,
+  vignette,
+  text,
   encode,
 } as const;
 

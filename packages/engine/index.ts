@@ -29,12 +29,15 @@ export {
   type LayerSpec,
   layerSchema,
 } from './layers/define';
+export { FILTER_LOOKS } from './layers/filter/spec';
 export {
   ASPECT_OPTIONS,
   FIXED_ASPECT_OPTIONS,
   FORMAT_OPTIONS,
 } from './layers/options';
+export { REGION_PROPS } from './layers/region';
 export { type ResizeProps, resizeTarget } from './layers/resize/spec';
+export { TEXT_FONTS, TEXT_POSITIONS } from './layers/text/spec';
 export {
   type RunHandlers,
   type RunResult,
@@ -60,6 +63,7 @@ export {
   prop,
   type RectProp,
   type SelectProp,
+  type TextProp,
 } from './schema';
 export {
   type AnyTool,
