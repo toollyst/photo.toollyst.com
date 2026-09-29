@@ -21,7 +21,7 @@ export const convertImage: ToolPageContent = {
   faq: [
     [
       'Can I convert several photos at once?',
-      'Open several photos together, and each one gets its own steps. Add Convert Image to each and download them one by one.',
+      'Yes. Open them together on this page and each one is converted. Then Download all in the Photos window saves every photo in one ZIP.',
     ],
     [
       'What happens to transparent areas?',
