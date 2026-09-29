@@ -16,10 +16,33 @@ export const SUPPORTED_IMAGE_TYPES = [
   'image/webp',
 ] as const;
 
+/** iPhone photos. Opened by converting them to JPEG first. */
+export const HEIC_TYPES = [
+  'image/heic',
+  'image/heif',
+  'image/heic-sequence',
+  'image/heif-sequence',
+] as const;
+
+/** For file inputs: every type that opens, plus HEIC by extension (some systems give no type). */
+export const OPENABLE_IMAGE_ACCEPT = [
+  ...SUPPORTED_IMAGE_TYPES,
+  ...HEIC_TYPES,
+  '.heic',
+  '.heif',
+].join(',');
+
 const THUMBNAIL_SIZE = 176;
 
 export function isSupportedImage(file: Blob): boolean {
   return (SUPPORTED_IMAGE_TYPES as readonly string[]).includes(file.type);
+}
+
+export function isHeic(file: File): boolean {
+  return (
+    (HEIC_TYPES as readonly string[]).includes(file.type) ||
+    /\.hei[cf]$/i.test(file.name)
+  );
 }
 
 export function canvasToBlob(

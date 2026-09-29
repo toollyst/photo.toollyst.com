@@ -66,6 +66,38 @@ export const photo = (
   buffer: makePng(width, height),
 });
 
+/**
+ * A HEIC file header (an ISO box with the `heic` brand). Browsers under test
+ * can't decode it, so tests serve a stand-in decoder with `stubHeicDecoder`.
+ */
+export const heicPhoto = (name = 'IMG_0001.HEIC'): TestFile => {
+  const box = Buffer.alloc(32);
+  box.writeUInt32BE(24, 0);
+  box.write('ftypheic', 4, 'ascii');
+  box.write('mif1heic', 16, 'ascii');
+  return { name, mimeType: 'image/heic', buffer: box };
+};
+
+/**
+ * Serves a stand-in for the HEIC decoder the app loads from the CDN: it
+ * "decodes" every file to a 64×48 image, or fails when `fail` is set.
+ */
+export async function stubHeicDecoder(page: Page, { fail = false } = {}) {
+  await page.route('https://cdn.jsdelivr.net/npm/heic-to@*/**', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `export async function heicTo({ type, quality }) {
+        if (${fail}) throw new Error('Could not decode');
+        const canvas = new OffscreenCanvas(64, 48);
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#3a6';
+        context.fillRect(0, 0, 64, 48);
+        return canvas.convertToBlob({ type, quality });
+      }`,
+    }),
+  );
+}
+
 export const textFile = (name = 'notes.txt'): TestFile => ({
   name,
   mimeType: 'text/plain',

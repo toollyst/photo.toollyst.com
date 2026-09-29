@@ -42,7 +42,7 @@ export function PhotoDropzone({ className }: { className?: string }) {
       </span>
       <p className="text-base font-semibold">Drop a photo here</p>
       <p className="text-sm text-muted-foreground">
-        or paste it with <Kbd>⌘V</Kbd> · JPEG, PNG, WebP
+        or paste it with <Kbd>⌘V</Kbd> · JPEG, PNG, WebP, HEIC
       </p>
       <Button onClick={() => void openPhotosFromPicker()}>Choose photo</Button>
     </section>
