@@ -110,3 +110,22 @@ export type ToolRequest = {
   /** `<layerId>.<prop>` → value, for props no field binds (lab edits, handles). */
   overrides?: Record<string, unknown>;
 };
+
+/** One step of a preset: a tool and the form values to start it with. */
+export type PresetStep = { toolId: string; values?: FormValues };
+
+/**
+ * A preset is a ready-made list of steps, applied to a photo in one go and
+ * undone in one go. Steps stay separate, so each can still be tweaked.
+ */
+export type PresetDefinition = {
+  id: string;
+  name: string;
+  /** One sentence: what the photo looks like after. */
+  description: string;
+  icon: ComponentType<{ className?: string }>;
+  steps: PresetStep[];
+};
+
+export const definePreset = (preset: PresetDefinition): PresetDefinition =>
+  preset;
