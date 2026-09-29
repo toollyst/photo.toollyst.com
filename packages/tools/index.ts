@@ -57,6 +57,7 @@ import { pngToPdf } from './png-to-pdf';
 import { pngToWebp } from './png-to-webp';
 import { polaroidFrame } from './polaroid-frame';
 import { removeBackground } from './remove-background';
+import { removeMetadata } from './remove-metadata';
 import { resizeImage } from './resize-image';
 import { rotateFlip } from './rotate-flip';
 import { rotateImage } from './rotate-image';
@@ -142,6 +143,7 @@ export const tools: readonly AnyTool[] = [
   pngToPdf,
   // Convert
   convertImage,
+  removeMetadata,
   heicToJpg,
   pngToJpg,
   jpgToPng,
