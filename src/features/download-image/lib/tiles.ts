@@ -2,6 +2,8 @@ import { extensionFor } from '@/src/shared/lib/format';
 import type { ImageAsset } from '@/src/shared/lib/image';
 import { createZip } from '@/src/shared/lib/zip';
 
+import { saveBlob } from './save';
+
 /** "sunset-03.jpg": numbered in reading order, so they sort and post in order. */
 export const tileFileName = (
   baseName: string,
@@ -25,12 +27,7 @@ export async function downloadTilesZip(tiles: ImageAsset[], baseName: string) {
       blob: tile.blob,
     })),
   );
-  const url = URL.createObjectURL(zip);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${baseName}.zip`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  saveBlob(zip, `${baseName}.zip`);
 }
 
 /** Whether the system share sheet takes these files (mostly phones). */

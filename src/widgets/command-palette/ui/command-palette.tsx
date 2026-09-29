@@ -6,8 +6,10 @@ import {
   BookmarkIcon,
   BugIcon,
   CompassIcon,
+  CopyIcon,
   DatabaseIcon,
   DownloadIcon,
+  FolderArchiveIcon,
   HomeIcon,
   ImagePlusIcon,
   LayoutPanelLeftIcon,
@@ -23,7 +25,11 @@ import { useTheme } from 'next-themes';
 import { useEffect } from 'react';
 import { insertionIndex, outputOf, usePhotoStore } from '@/src/entities/photo';
 import { useCommandPaletteStore } from '@/src/features/command-palette';
-import { downloadImage } from '@/src/features/download-image';
+import {
+  downloadAllPhotos,
+  downloadImage,
+} from '@/src/features/download-image';
+import { copyStepsToAll } from '@/src/features/edit-steps';
 import { startTour } from '@/src/features/guided-tour';
 import { openPhotosFromPicker } from '@/src/features/open-photo';
 import { useHistoryStore } from '@/src/features/photo-history';
@@ -66,6 +72,7 @@ export function CommandPalette() {
   const redoLabel = usePhotoStore((s) =>
     s.activeId ? s.redoStack[s.activeId]?.at(-1)?.label : undefined,
   );
+  const photoCount = usePhotoStore((s) => s.order.length);
   const panes = useLayoutStore((s) => s.panes);
   const userPresets = usePresetStore((s) => s.userPresets);
   const starredTools = useStarredStore((s) => s.tools);
@@ -200,6 +207,24 @@ export function CommandPalette() {
               >
                 <DownloadIcon />
                 Download output
+              </CommandItem>
+            ) : null}
+            {photo?.steps.length && photoCount > 1 ? (
+              <CommandItem
+                value="use these steps on all photos copy batch"
+                onSelect={run(() => copyStepsToAll(photo))}
+              >
+                <CopyIcon />
+                Use these steps on all photos
+              </CommandItem>
+            ) : null}
+            {photoCount > 1 ? (
+              <CommandItem
+                value="download all photos zip batch"
+                onSelect={run(() => void downloadAllPhotos())}
+              >
+                <FolderArchiveIcon />
+                Download all photos (ZIP)
               </CommandItem>
             ) : null}
             <CommandItem

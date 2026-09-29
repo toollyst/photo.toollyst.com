@@ -4,6 +4,7 @@ import { ImagesIcon, LoaderCircleIcon, Trash2Icon } from 'lucide-react';
 import Image from 'next/image';
 
 import { outputOf, type Photo, usePhotoStore } from '@/src/entities/photo';
+import { DownloadAllButton } from '@/src/features/download-image';
 import {
   OpenPhotoButton,
   openPhotosFromPicker,
@@ -152,7 +153,12 @@ export function PhotosPanel({
           </span>
         ) : null
       }
-      actions={<OpenPhotoButton />}
+      actions={
+        <>
+          <DownloadAllButton />
+          <OpenPhotoButton />
+        </>
+      }
       className={className}
       style={style}
     >

@@ -25,6 +25,7 @@ import {
   usePhotoStore,
 } from '@/src/entities/photo';
 import {
+  CopyStepsButton,
   currentStepDrag,
   endStepDrag,
   GroupActions,
@@ -380,6 +381,7 @@ function Pipeline({
           Add a tool
         </button>
         <SavePresetButton photo={photo} className="mt-1" />
+        <CopyStepsButton photo={photo} className="mt-1" />
       </li>
     </ol>
   );

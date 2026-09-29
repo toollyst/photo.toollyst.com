@@ -179,6 +179,17 @@ export async function pasteFiles(page: Page, files: TestFile[]) {
   }, serialize(files));
 }
 
+/** File names in a ZIP, read from its central directory. */
+export function zipNames(zip: Buffer): string[] {
+  const names: string[] = [];
+  for (let i = zip.indexOf('PK\x01\x02', 0, 'latin1'); i >= 0; ) {
+    const length = zip.readUInt16LE(i + 28);
+    names.push(zip.subarray(i + 46, i + 46 + length).toString('utf8'));
+    i = zip.indexOf('PK\x01\x02', i + 46 + length, 'latin1');
+  }
+  return names;
+}
+
 /* ---------- locators ---------- */
 
 export function ui(page: Page) {

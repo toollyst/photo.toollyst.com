@@ -80,6 +80,14 @@ type PhotoActions = {
     label: string,
     options?: { group?: Pick<StepGroup, 'name' | 'presetId'> },
   ) => void;
+  /**
+   * Gives other photos a copy of this photo's steps, replacing theirs. Each
+   * photo can undo it. Steps that combine photos (collages) stay put. Returns
+   * the ids of the photos that got the steps.
+   */
+  copySteps: (fromId: string, toIds: string[]) => string[];
+  /** Resolves once the photo's output is up to date, running its steps if needed. */
+  computePhoto: (photoId: string) => Promise<void>;
   /** Bypasses or turns on every step of a group. */
   toggleGroup: (photoId: string, groupId: string) => void;
   /** Removes a group and all its steps. */
@@ -545,6 +553,56 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           },
           selection: { kind: 'group', groupId },
         };
+      });
+    },
+
+    copySteps: (fromId, toIds) => {
+      const from = get().photos[fromId];
+      if (!from) return [];
+      const copied: string[] = [];
+      for (const photoId of toIds) {
+        if (photoId === fromId || !get().photos[photoId]) continue;
+        const groupIds = new Map<string, string>();
+        const steps = from.steps.flatMap((step): Step[] => {
+          const tool = getTool(step.toolId);
+          if (tool && photoFields(tool).length) return [];
+          const { groupId: oldGroup, ...rest } = structuredClone(step);
+          const copy: Step = { ...rest, id: crypto.randomUUID() };
+          if (oldGroup && from.groups[oldGroup]) {
+            if (!groupIds.has(oldGroup)) {
+              groupIds.set(oldGroup, crypto.randomUUID());
+            }
+            copy.groupId = groupIds.get(oldGroup);
+          }
+          return [copy];
+        });
+        const groups = Object.fromEntries(
+          [...groupIds].map(([oldGroup, id]) => [
+            id,
+            { ...from.groups[oldGroup], id },
+          ]),
+        );
+        change(photoId, `Copy steps from ${from.name}`, () => ({
+          steps,
+          groups,
+          selection: { kind: 'output' },
+        }));
+        copied.push(photoId);
+      }
+      return copied;
+    },
+
+    computePhoto: (photoId) => {
+      ensureComputed(photoId);
+      return new Promise<void>((resolve) => {
+        const settled = (state: PhotoStore) =>
+          !state.photos[photoId] || !state.computing[photoId];
+        if (settled(get())) return resolve();
+        const stop = usePhotoStore.subscribe((state) => {
+          if (!settled(state)) return;
+          stop();
+          resolve();
+        });
       });
     },
 
