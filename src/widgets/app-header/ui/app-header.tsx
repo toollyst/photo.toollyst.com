@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import { usePhotoStore } from '@/src/entities/photo';
 import { CommandPaletteTrigger } from '@/src/features/command-palette';
+import { FeedbackButton } from '@/src/features/send-feedback';
 import { ThemeToggle } from '@/src/features/theme-toggle';
 import { LayoutControls } from '@/src/features/workspace-layout';
 
@@ -46,6 +47,7 @@ export function AppHeader() {
         <CommandPaletteTrigger />
       </div>
       <LayoutControls className="max-lg:hidden" />
+      <FeedbackButton />
       <ThemeToggle />
     </header>
   );

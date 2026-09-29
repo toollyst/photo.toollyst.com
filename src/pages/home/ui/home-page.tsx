@@ -3,7 +3,9 @@
 import { ShieldCheckIcon } from 'lucide-react';
 
 import { PhotoDropzone } from '@/src/features/open-photo';
+import { useFeedbackStore } from '@/src/features/send-feedback';
 import { AdSlot } from '@/src/shared/ui/ad-slot';
+import { Button } from '@/src/shared/ui/shadcn/button';
 
 const STEPS = [
   'Open a photo. Drop it here, paste it, or choose a file.',
@@ -87,6 +89,19 @@ export function HomePage() {
           ))}
         </div>
       </section>
+
+      <footer className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm">
+        <span className="text-muted-foreground">
+          Have an idea or found a bug?
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => useFeedbackStore.getState().openFeedback()}
+        >
+          Send feedback
+        </Button>
+      </footer>
     </article>
   );
 }

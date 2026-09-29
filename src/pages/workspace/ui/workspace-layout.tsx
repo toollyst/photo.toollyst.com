@@ -5,7 +5,12 @@ import { useEffect, useRef } from 'react';
 import { usePhotoStore } from '@/src/entities/photo';
 import { useCommandPaletteShortcut } from '@/src/features/command-palette';
 import { FileDropArea, usePastePhotos } from '@/src/features/open-photo';
-import { HistoryDialog, startHistorySync } from '@/src/features/photo-history';
+import {
+  HistoryDialog,
+  startHistorySync,
+  useHistoryStore,
+} from '@/src/features/photo-history';
+import { FeedbackDialog } from '@/src/features/send-feedback';
 import { useUndoRedoShortcuts } from '@/src/features/undo-redo';
 import {
   useLayoutStore,
@@ -27,6 +32,19 @@ import { StepsPanel } from '@/src/widgets/steps-panel';
 import { ToolsPanel } from '@/src/widgets/tools-panel';
 
 const isCompact = () => matchesQuery(COMPACT_QUERY);
+
+/** Extra lines for bug reports. Counts only, never names. */
+const appDetails = () => {
+  const { availability, mode } = useHistoryStore.getState();
+  const { order, activeId, photos } = usePhotoStore.getState();
+  return {
+    History: `${mode} (browser storage ${availability})`,
+    Photos: String(order.length),
+    'Steps on open photo': activeId
+      ? String(photos[activeId]?.steps.length ?? 0)
+      : 'none open',
+  };
+};
 
 /**
  * The persistent workspace shell. Desktop shows every window; below `lg` the
@@ -183,6 +201,7 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
       <StatusBar />
       <MobileNav className="lg:hidden" />
       <HistoryDialog />
+      <FeedbackDialog getAppDetails={appDetails} />
       <CommandPalette />
     </div>
   );

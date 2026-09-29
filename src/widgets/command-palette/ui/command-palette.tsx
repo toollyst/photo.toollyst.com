@@ -1,11 +1,13 @@
 'use client';
 
 import {
+  BugIcon,
   DatabaseIcon,
   DownloadIcon,
   HomeIcon,
   ImagePlusIcon,
   LayoutPanelLeftIcon,
+  LightbulbIcon,
   MonitorIcon,
   MoonIcon,
   Redo2Icon,
@@ -21,6 +23,7 @@ import { useCommandPaletteStore } from '@/src/features/command-palette';
 import { downloadImage } from '@/src/features/download-image';
 import { openPhotosFromPicker } from '@/src/features/open-photo';
 import { useHistoryStore } from '@/src/features/photo-history';
+import { useFeedbackStore } from '@/src/features/send-feedback';
 import { PANES, useLayoutStore } from '@/src/features/workspace-layout';
 import { stripExtension } from '@/src/shared/lib/format';
 import { COMPACT_QUERY, matchesQuery } from '@/src/shared/lib/use-media-query';
@@ -189,6 +192,25 @@ export function CommandPalette() {
               </CommandItem>
             </CommandGroup>
           ) : null}
+
+          <CommandGroup heading="Feedback">
+            <CommandItem
+              onSelect={run(() =>
+                useFeedbackStore.getState().openFeedback('idea'),
+              )}
+            >
+              <LightbulbIcon />
+              Suggest a feature…
+            </CommandItem>
+            <CommandItem
+              onSelect={run(() =>
+                useFeedbackStore.getState().openFeedback('bug'),
+              )}
+            >
+              <BugIcon />
+              Report a bug…
+            </CommandItem>
+          </CommandGroup>
 
           <CommandGroup heading="Theme">
             <CommandItem onSelect={run(() => setTheme('light'))}>
