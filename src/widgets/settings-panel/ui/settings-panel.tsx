@@ -19,6 +19,13 @@ import {
 import { cn } from '@/src/shared/lib/utils';
 import { HelpTip } from '@/src/shared/ui/help-tip';
 import { scrollAreaClass } from '@/src/shared/ui/panel';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/src/shared/ui/shadcn/empty';
 
 type SettingsPanelProps = { className?: string; style?: React.CSSProperties };
 
@@ -180,9 +187,17 @@ export function SettingsPanel({ className, style }: SettingsPanelProps) {
       ) : (
         <>
           <Header icon={<SlidersHorizontalIcon />} title="Settings" />
-          <p className="px-4 py-4 text-sm text-muted-foreground">
-            Open a photo and pick a step. Its settings show up here.
-          </p>
+          <Empty className="p-6">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <SlidersHorizontalIcon />
+              </EmptyMedia>
+              <EmptyTitle>Nothing selected</EmptyTitle>
+              <EmptyDescription>
+                Open a photo and pick a step. Its settings show up here.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         </>
       )}
     </section>

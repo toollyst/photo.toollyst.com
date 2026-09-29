@@ -61,13 +61,13 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
           style={{ width: layout.leftWidth }}
           className={cn(
             'flex min-h-0 shrink-0 flex-col border-r bg-sidebar',
-            'max-lg:hidden max-lg:w-full! max-lg:shrink max-lg:overflow-y-auto max-lg:border-r-0 max-lg:group-data-[view=photos]/ws:flex',
+            'max-lg:hidden max-lg:w-full! max-lg:shrink max-lg:border-r-0 max-lg:group-data-[view=photos]/ws:flex',
             !left && 'lg:hidden',
           )}
         >
           <PhotosPanel
             className={cn(
-              'max-lg:flex-none max-lg:basis-auto!',
+              'max-lg:flex-1 max-lg:basis-0!',
               !panes.photos && 'lg:hidden',
             )}
             style={
@@ -92,7 +92,7 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
           ) : null}
           <StepsPanel
             className={cn(
-              'flex-1 max-lg:flex-none max-lg:border-t',
+              'flex-1 max-lg:border-t',
               !panes.steps && 'lg:hidden',
             )}
             onSelect={() => {

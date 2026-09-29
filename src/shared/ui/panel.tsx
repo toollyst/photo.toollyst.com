@@ -42,7 +42,8 @@ export function Panel({
       </header>
       <div
         className={cn(
-          'min-h-0 flex-1 px-2 pb-2',
+          // Column so an empty state can fill the body and sit in its center.
+          'flex min-h-0 flex-1 flex-col px-2 pb-2',
           scrollAreaClass,
           bodyClassName,
         )}
