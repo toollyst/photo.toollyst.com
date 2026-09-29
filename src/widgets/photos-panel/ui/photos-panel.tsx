@@ -1,6 +1,6 @@
 'use client';
 
-import { ImagesIcon, Trash2Icon } from 'lucide-react';
+import { ImagesIcon, LoaderCircleIcon, Trash2Icon } from 'lucide-react';
 import Image from 'next/image';
 
 import { outputOf, type Photo, usePhotoStore } from '@/src/entities/photo';
@@ -179,22 +179,32 @@ export function PhotosPanel({
           )}
         </ul>
       ) : (
-        <Empty className="p-6">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <ImagesIcon />
-            </EmptyMedia>
-            <EmptyTitle>No photos yet</EmptyTitle>
-            <EmptyDescription>
-              Open a photo, then add tools to it in order.
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button size="sm" onClick={() => void openPhotosFromPicker()}>
-              Open photo
-            </Button>
-          </EmptyContent>
-        </Empty>
+        <>
+          {/* Shown instead of the empty state while saved photos load. */}
+          <div
+            role="status"
+            className="photos-restoring flex-1 flex-col items-center justify-center gap-2 text-sm text-muted-foreground"
+          >
+            <LoaderCircleIcon className="size-5 animate-spin" />
+            Restoring saved photos…
+          </div>
+          <Empty className="photos-empty p-6">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <ImagesIcon />
+              </EmptyMedia>
+              <EmptyTitle>No photos yet</EmptyTitle>
+              <EmptyDescription>
+                Open a photo, then add tools to it in order.
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button size="sm" onClick={() => void openPhotosFromPicker()}>
+                Open photo
+              </Button>
+            </EmptyContent>
+          </Empty>
+        </>
       )}
     </Panel>
   );

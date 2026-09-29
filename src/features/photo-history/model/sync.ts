@@ -13,6 +13,7 @@ import {
   savePhoto,
   writeHistoryEnabled,
 } from '../lib/repository';
+import { setHistoryHint } from './hint';
 import { useHistoryStore } from './store';
 
 /*
@@ -124,6 +125,7 @@ export async function enableHistory() {
     }
     await writeHistoryEnabled(true);
     history({ mode: 'on', dialog: null });
+    setHistoryHint('on');
     void refreshUsage();
     toast.add({
       type: 'success',
@@ -136,6 +138,7 @@ export async function enableHistory() {
     scheduleFlush();
   } catch {
     history({ mode: 'off', dialog: null });
+    setHistoryHint('off');
     toast.add({
       type: 'error',
       title: 'Couldn’t turn on history',
@@ -157,6 +160,7 @@ export async function disableHistory() {
   }
   await writeHistoryEnabled(false);
   history({ mode: 'off', dialog: null, saved: {} });
+  setHistoryHint('off');
   void refreshUsage();
   toast.add({
     type: 'success',
@@ -172,7 +176,8 @@ export function startHistorySync(): () => void {
     const available = await isOpfsAvailable();
     if (cancelled) return;
     history({ availability: available ? 'available' : 'unavailable' });
-    if (!available || !(await readHistoryEnabled())) return;
+    if (!available) return setHistoryHint('unavailable');
+    if (!(await readHistoryEnabled())) return setHistoryHint('off');
     const photos = await loadSavedPhotos();
     if (cancelled) return;
     for (const photo of photos) {
@@ -188,6 +193,7 @@ export function startHistorySync(): () => void {
         photos.map((photo) => [photo.id, true as const]),
       ),
     });
+    setHistoryHint('on');
     void refreshUsage();
   })();
 

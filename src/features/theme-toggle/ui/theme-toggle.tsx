@@ -2,7 +2,7 @@
 
 import { MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { useTheme } from 'next-themes';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 import { IconButton } from '@/src/shared/ui/icon-button';
 
@@ -17,10 +17,15 @@ const LABEL: Record<Theme, string> = {
 
 const noop = () => () => {};
 
+const CHOICE_ATTRIBUTE = 'data-theme-choice';
+
+/** Copies the saved choice (next-themes' "theme" key) to <html> before the first paint. */
+export const themeBootScript = `(function(){try{document.documentElement.setAttribute(${JSON.stringify(CHOICE_ATTRIBUTE)},localStorage.getItem('theme')||'system')}catch(e){}})();`;
+
 /** Cycles system → light → dark. */
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
-  // The theme is only known in the browser; render the neutral state until then.
+  // The theme is only known in the browser.
   const mounted = useSyncExternalStore(
     noop,
     () => true,
@@ -28,14 +33,35 @@ export function ThemeToggle() {
   );
   const current: Theme =
     mounted && theme && theme in NEXT ? (theme as Theme) : 'system';
-  const Icon =
-    current === 'light' ? SunIcon : current === 'dark' ? MoonIcon : MonitorIcon;
+
+  useEffect(() => {
+    if (mounted)
+      document.documentElement.setAttribute(CHOICE_ATTRIBUTE, current);
+  }, [mounted, current]);
 
   return (
     <IconButton
       label={LABEL[current]}
-      icon={<Icon />}
+      // All three icons render; CSS shows the one for <html data-theme-choice>,
+      // so the right icon shows from the first paint.
+      icon={
+        <>
+          <MonitorIcon className="theme-when-system" />
+          <SunIcon className="theme-when-light" />
+          <MoonIcon className="theme-when-dark" />
+        </>
+      }
       onClick={() => setTheme(NEXT[current])}
+    />
+  );
+}
+
+export function ThemeBootScript() {
+  return (
+    <script
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed inline script with no user input.
+      dangerouslySetInnerHTML={{ __html: themeBootScript }}
+      suppressHydrationWarning
     />
   );
 }

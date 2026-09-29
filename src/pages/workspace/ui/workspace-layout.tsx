@@ -6,11 +6,13 @@ import { usePhotoStore } from '@/src/entities/photo';
 import { useCommandPaletteShortcut } from '@/src/features/command-palette';
 import { FileDropArea, usePastePhotos } from '@/src/features/open-photo';
 import {
+  HistoryBootScript,
   HistoryDialog,
   startHistorySync,
   useHistoryStore,
 } from '@/src/features/photo-history';
 import { FeedbackDialog } from '@/src/features/send-feedback';
+import { ThemeBootScript } from '@/src/features/theme-toggle';
 import { useUndoRedoShortcuts } from '@/src/features/undo-redo';
 import {
   LayoutBootScript,
@@ -72,6 +74,8 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
       className="group/ws flex h-dvh flex-col overflow-hidden"
     >
       <LayoutBootScript />
+      <HistoryBootScript />
+      <ThemeBootScript />
       <AppHeader />
 
       <div className="flex min-h-0 flex-1">

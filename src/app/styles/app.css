@@ -60,3 +60,61 @@
     flex: 1 1 0;
   }
 }
+
+/*
+ * History state from <html data-history> (see features/photo-history/model/hint),
+ * set before the first paint so icons and labels never switch after load.
+ */
+:root:not([data-history='on']) .history-when-on,
+:root:not([data-history='unavailable']) .history-when-unavailable,
+:root:is([data-history='on'], [data-history='unavailable']) .history-when-off {
+  display: none;
+}
+
+.history-tone {
+  color: var(--muted-foreground);
+}
+
+:root[data-history='on'] .history-tone {
+  color: var(--success);
+}
+
+:root[data-history='unavailable'] .history-tone {
+  color: var(--warning);
+}
+
+.history-tone.history-busy {
+  color: var(--brand);
+}
+
+/* While saved photos load, show that instead of "No photos yet". */
+.photos-restoring {
+  display: none;
+}
+
+:root[data-history-restoring] .photos-restoring {
+  display: flex;
+}
+
+:root[data-history-restoring] .photos-empty {
+  display: none;
+}
+
+/* The theme picked last time, from <html data-theme-choice>. */
+:root:is([data-theme-choice='light'], [data-theme-choice='dark'])
+.theme-when-system,
+:root:not([data-theme-choice='light']) .theme-when-light,
+:root:not([data-theme-choice='dark']) .theme-when-dark {
+  display: none;
+}
+
+/* Title bar column toggles look off when their whole column is hidden. */
+.ws-toggle-left,
+.ws-toggle-right {
+  color: var(--foreground);
+}
+
+:root[data-ws-hide~='photos'][data-ws-hide~='steps'] .ws-toggle-left,
+:root[data-ws-hide~='tools'][data-ws-hide~='settings'] .ws-toggle-right {
+  color: var(--muted-foreground);
+}

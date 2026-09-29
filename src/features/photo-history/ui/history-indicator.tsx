@@ -3,7 +3,6 @@
 import { CloudOffIcon, DatabaseIcon, TriangleAlertIcon } from 'lucide-react';
 
 import { formatBytes } from '@/src/shared/lib/format';
-import { cn } from '@/src/shared/lib/utils';
 import { Button } from '@/src/shared/ui/shadcn/button';
 import {
   Popover,
@@ -65,25 +64,20 @@ export function HistoryIndicator() {
         openOnHover
         delay={150}
         aria-label={label}
-        className={cn(
-          'relative inline-grid size-7 place-items-center rounded-full outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40',
-          state === 'on' && 'text-success',
-          state === 'off' && 'text-muted-foreground',
-          state === 'unavailable' && 'text-warning',
-        )}
+        className="history-tone relative inline-grid size-7 place-items-center rounded-full outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40"
       >
         {state === 'busy' ? (
           <ProgressRing value={ratio} />
-        ) : state === 'on' ? (
-          <DatabaseIcon className="size-4" />
-        ) : state === 'unavailable' ? (
-          <TriangleAlertIcon className="size-4" />
         ) : (
-          <CloudOffIcon className="size-4" />
+          // All three icons render; CSS shows the one matching <html data-history>,
+          // which is right from the first paint (see model/hint).
+          <>
+            <DatabaseIcon className="history-when-on size-4" />
+            <TriangleAlertIcon className="history-when-unavailable size-4" />
+            <CloudOffIcon className="history-when-off size-4" />
+            <span className="history-when-on absolute top-1 right-1 size-1.5 rounded-full bg-success ring-2 ring-sidebar" />
+          </>
         )}
-        {state === 'on' ? (
-          <span className="absolute top-1 right-1 size-1.5 rounded-full bg-success ring-2 ring-sidebar" />
-        ) : null}
       </PopoverTrigger>
       <PopoverContent side="bottom" align="end" className="w-72 gap-3 p-4">
         <PopoverHeader>

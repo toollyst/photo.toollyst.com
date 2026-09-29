@@ -37,7 +37,7 @@ export function LayoutControls({ className }: { className?: string }) {
     <ButtonGroup className={className}>
       <IconButton
         variant="outline"
-        className={cn(groupButton, left && 'text-foreground')}
+        className={cn(groupButton, 'ws-toggle-left')}
         label={left ? 'Hide photos and steps' : 'Show photos and steps'}
         shortcut="⌘B"
         aria-pressed={left}
@@ -46,7 +46,7 @@ export function LayoutControls({ className }: { className?: string }) {
       />
       <IconButton
         variant="outline"
-        className={cn(groupButton, right && 'text-foreground')}
+        className={cn(groupButton, 'ws-toggle-right')}
         label={right ? 'Hide tools and settings' : 'Show tools and settings'}
         shortcut="⌥⌘B"
         aria-pressed={right}
