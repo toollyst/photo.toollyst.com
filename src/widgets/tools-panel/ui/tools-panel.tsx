@@ -1,7 +1,7 @@
 'use client';
 
 import { type AnyTool, TOOL_CATEGORIES } from '@photo/engine';
-import { labTools, tools } from '@photo/tools';
+import { labTools, listedTools } from '@photo/tools';
 import { WrenchIcon } from 'lucide-react';
 import {
   insertionIndex,
@@ -123,22 +123,24 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
     <Panel
       title="Tools"
       meta={
-        tools.length ? (
+        listedTools.length ? (
           <span className="font-mono text-xs text-muted-foreground">
-            {tools.length}
+            {listedTools.length}
           </span>
         ) : null
       }
       className={className}
       style={style}
     >
-      {tools.length ? (
+      {listedTools.length ? (
         <div className="grid grid-cols-1 gap-1">
           {TOOL_CATEGORIES.map((category) => (
             <ToolSection
               key={category.id}
               label={category.label}
-              items={tools.filter((tool) => tool.category === category.id)}
+              items={listedTools.filter(
+                (tool) => tool.category === category.id,
+              )}
               photo={photo}
               selectedTool={selectedTool}
               onAdd={add}

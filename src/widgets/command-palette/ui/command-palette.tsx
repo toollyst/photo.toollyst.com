@@ -1,6 +1,6 @@
 'use client';
 
-import { tools } from '@photo/tools';
+import { listedTools } from '@photo/tools';
 import {
   BugIcon,
   DatabaseIcon,
@@ -93,9 +93,9 @@ export function CommandPalette() {
         <CommandList className="max-h-96">
           <CommandEmpty>No matches.</CommandEmpty>
 
-          {tools.length ? (
+          {listedTools.length ? (
             <CommandGroup heading="Tools">
-              {tools.map((tool) => (
+              {listedTools.map((tool) => (
                 <CommandItem
                   key={tool.id}
                   value={`${tool.name} ${tool.category} ${tool.slug} ${tool.keywords?.join(' ') ?? ''}`}
