@@ -1,8 +1,12 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
-  /* config options here */
   reactCompiler: true,
+  poweredByHeader: false,
+  images: {
+    // Vercel Hobby: never route images through Vercel Image Optimization.
+    unoptimized: true,
+  },
 };
 
 export default nextConfig;
