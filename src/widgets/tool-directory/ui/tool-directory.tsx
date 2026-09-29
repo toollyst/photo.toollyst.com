@@ -1,0 +1,71 @@
+import { type AnyTool, TOOL_CATEGORIES } from '@photo/engine';
+import { tools as allTools } from '@photo/tools';
+import Link from 'next/link';
+import { toolPath } from '@/src/shared/lib/seo';
+
+function ToolCard({ tool }: { tool: AnyTool }) {
+  return (
+    <li className="min-w-0">
+      <Link
+        href={toolPath(tool)}
+        className="flex h-full min-w-0 items-start gap-3 rounded-2xl border p-3 transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40"
+      >
+        <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
+          <tool.icon className="size-4" />
+        </span>
+        <span className="grid min-w-0 gap-0.5">
+          <span className="truncate text-sm font-semibold">{tool.name}</span>
+          <span className="line-clamp-2 text-xs text-muted-foreground">
+            {tool.description}
+          </span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+const listClass = 'grid grid-cols-1 gap-2 sm:grid-cols-2';
+
+/**
+ * Tools as crawlable links to their pages. Grouped by category by default;
+ * pass `tools` for a flat list, e.g. related tools.
+ */
+export function ToolDirectory({
+  tools,
+  headingLevel = 'h3',
+}: {
+  tools?: readonly AnyTool[];
+  headingLevel?: 'h2' | 'h3';
+}) {
+  if (tools) {
+    return (
+      <ul className={listClass}>
+        {tools.map((tool) => (
+          <ToolCard key={tool.id} tool={tool} />
+        ))}
+      </ul>
+    );
+  }
+
+  const Heading = headingLevel;
+  return (
+    <div className="grid grid-cols-1 gap-5">
+      {TOOL_CATEGORIES.map((category) => {
+        const items = allTools.filter((tool) => tool.category === category.id);
+        if (!items.length) return null;
+        return (
+          <section key={category.id} className="grid grid-cols-1 gap-2">
+            <Heading className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+              {category.label}
+            </Heading>
+            <ul className={listClass}>
+              {items.map((tool) => (
+                <ToolCard key={tool.id} tool={tool} />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
