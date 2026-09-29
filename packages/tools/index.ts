@@ -13,6 +13,7 @@ import { adjustColors } from './adjust-colors';
 import { autoEnhance } from './auto-enhance';
 import { blackAndWhite } from './black-and-white';
 import { blurBackground } from './blur-background';
+import { blurFace } from './blur-face';
 import { blurImage } from './blur-image';
 import { carouselSplitter } from './carousel-splitter';
 import { changeBackgroundColor } from './change-background-color';
@@ -47,6 +48,7 @@ import { memeGenerator } from './meme-generator';
 import { mergeImages } from './merge-images';
 import { mirrorEffect } from './mirror-effect';
 import { noCrop } from './no-crop';
+import { passportPhoto } from './passport-photo';
 import { photoFilters } from './photo-filters';
 import { photoStrip } from './photo-strip';
 import { photoToSketch } from './photo-to-sketch';
@@ -91,6 +93,7 @@ export const tools: readonly AnyTool[] = [
   removeBackground,
   changeBackgroundColor,
   socialMediaSize,
+  passportPhoto,
   rotateFlip,
   addBorder,
   roundCorners,
@@ -112,6 +115,7 @@ export const tools: readonly AnyTool[] = [
   disposableCamera,
   duotoneEffect,
   blurImage,
+  blurFace,
   blurBackground,
   pixelateImage,
   tiltShift,

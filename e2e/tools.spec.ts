@@ -297,3 +297,36 @@ test('a size limit counts KB as 1000 bytes and shrinks before it drops quality',
   expect(size).toBeLessThanOrEqual(50_000);
   await expect(settingsPanel).toContainText('JPEG');
 });
+
+test('a passport photo crops to the chosen document size', async ({
+  page,
+}) => {
+  const { toolsPanel, settingsPanel, stepsPanel, canvas } = ui(page);
+  await openWithPicker(page, [photo('me.png', 800, 1000)]);
+  await toolsPanel.getByRole('button', { name: 'Passport Photo' }).click();
+  await expect(
+    canvas.getByRole('button', { name: /Passport Photo frame/ }),
+  ).toBeVisible();
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await expect(canvas).toContainText('413×531');
+  await expect(canvas).toContainText('JPEG');
+
+  await stepsPanel.getByRole('button', { name: /^Passport Photo/ }).click();
+  await settingsPanel
+    .getByRole('combobox', { name: 'Photo size' })
+    .selectOption('2 × 2 in · US, India');
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await expect(canvas).toContainText('600×600');
+});
+
+test('the blur face page starts with a frame to drag over the face', async ({
+  page,
+}) => {
+  await page.goto('/tools/blur-face');
+  const { stepsPanel, canvas } = ui(page);
+  await openWithPicker(page, [photo('crowd.png', 320, 200)]);
+  await expect(stepsPanel).toContainText('Blur Face');
+  await expect(
+    canvas.getByRole('button', { name: /Blur Face frame/ }),
+  ).toBeVisible();
+});

@@ -8,6 +8,7 @@ import { adjustColors } from './adjust-colors';
 import { autoEnhance } from './auto-enhance';
 import { blackAndWhite } from './black-and-white';
 import { blurBackground } from './blur-background';
+import { blurFace } from './blur-face';
 import { blurImage } from './blur-image';
 import { carouselSplitter } from './carousel-splitter';
 import { changeBackgroundColor } from './change-background-color';
@@ -42,6 +43,7 @@ import { memeGenerator } from './meme-generator';
 import { mergeImages } from './merge-images';
 import { mirrorEffect } from './mirror-effect';
 import { noCrop } from './no-crop';
+import { passportPhoto } from './passport-photo';
 import { photoFilters } from './photo-filters';
 import { photoStrip } from './photo-strip';
 import { photoToSketch } from './photo-to-sketch';
@@ -77,6 +79,7 @@ export const toolPageContent: Readonly<Record<string, ToolPageContent>> = {
   'auto-enhance': autoEnhance,
   'black-and-white': blackAndWhite,
   'blur-background': blurBackground,
+  'blur-face': blurFace,
   'blur-image': blurImage,
   'carousel-splitter': carouselSplitter,
   'change-background-color': changeBackgroundColor,
@@ -111,6 +114,7 @@ export const toolPageContent: Readonly<Record<string, ToolPageContent>> = {
   'merge-images': mergeImages,
   'mirror-effect': mirrorEffect,
   'no-crop': noCrop,
+  'passport-photo': passportPhoto,
   'photo-filters': photoFilters,
   'photo-strip': photoStrip,
   'photo-to-sketch': photoToSketch,

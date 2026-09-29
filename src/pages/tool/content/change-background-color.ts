@@ -35,5 +35,5 @@ export const changeBackgroundColor: ToolPageContent = {
       'No. The background is changed in your browser, and the photo never leaves your device.',
     ],
   ],
-  related: ['remove-background', 'social-media-size', 'resize-image'],
+  related: ['remove-background', 'passport-photo', 'resize-image'],
 };
