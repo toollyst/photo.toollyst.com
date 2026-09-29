@@ -167,7 +167,10 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 - 설명 문구는 화면에 늘어놓지 않고 `HelpTip`(`?` 아이콘)으로 숨깁니다. 정말 중요한 것만 보여줍니다.
 - **내용이 영역을 넘치지 않게 합니다.** 파일 이름처럼 길이를 예측할 수 없는 값은 항상 긴 값으로 확인합니다.
   - grid 목록은 `grid-cols-1`(`minmax(0, 1fr)`)을 쓰고, 텍스트의 flex/grid 부모에는 `min-w-0`을 줍니다.
-  - **문구를 자르지 않습니다.** `truncate`, 말줄임, `line-clamp`를 쓰지 않고 `[overflow-wrap:anywhere]`로 줄을 바꿉니다. 라벨처럼 줄면 안 되는 쪽은 `shrink-0`을 줍니다.
+  - **문구를 자르지 않습니다.** `truncate`, 말줄임, `line-clamp`를 쓰지 않습니다.
+  - **한 줄짜리 라벨은 창이 좁아져도 두 줄로 꺾이지 않습니다.** 버튼, 탭, 행 이름(도구, 스텝, 프리셋), 창 헤더, 폼 라벨, 짧은 요약이 여기에 해당합니다. `whitespace-nowrap`을 주고, 가장 좁은 레이아웃(사이드 열 최소 280px, 뷰포트 1024px)에서도 들어갈 자리를 만듭니다.
+    - 자리가 모자라면 글자를 꺾지 말고 배치를 바꿉니다. 덜 중요한 요소를 컨테이너 쿼리로 숨기거나(좁은 Steps 창의 썸네일), 행 버튼을 창 헤더 툴바로 옮기거나(선택한 스텝/프리셋 동작), 열 수를 자리에 맞춥니다(`repeat(auto-fill, minmax(...))`). 열 수를 뷰포트(`sm:grid-cols-*`)로 정하지 않습니다. 캔버스는 뷰포트보다 좁을 수 있습니다.
+  - 문장(설명, 안내, 본문, FAQ)과 사용자가 정한 이름(파일 이름, 프리셋 이름)은 `[overflow-wrap:anywhere]`로 줄을 바꿉니다. 문장은 `<p>`에 넣어 라벨과 구분합니다.
   - 알림(toast)이나 확인창처럼 줄일 수 없는 곳에는 `shortenMiddle()`로 가운데를 생략한 이름을 씁니다.
 - **hover, 선택, 항목 추가로 이미 있는 항목의 크기나 위치가 바뀌면 안 됩니다.**
   - hover나 선택 때만 보이는 버튼은 `hidden` 대신 `invisible`로 자리를 늘 차지하게 하거나, 미리 비워 둔 자리(`pr-9` 등)에 `absolute`로 올립니다.
@@ -209,7 +212,7 @@ pnpm test:e2e  # 빌드 후 Playwright E2E 테스트 (e2e/)
 - 사진 열기는 파일 선택, 드래그 앤 드롭, 붙여넣기를 모두 확인합니다(`openWithPicker`, `dragFiles`, `pasteFiles`). 드래그는 드롭, 이탈, 취소까지 확인합니다.
 - 길이를 예측할 수 없는 값은 `LONG_NAME`처럼 아주 긴 값으로 확인하고, `expectNoHorizontalOverflow`로 넘침이 없는지 검사합니다.
 - 새로고침 후 첫 화면이 최종 화면과 같아야 합니다. 깜빡임이나 레이아웃 튐도 버그로 봅니다.
-- 문구가 잘리면 실패합니다(`expectNoCutText`). hover, 선택, 추가로 항목이 덜컹거려도 실패합니다(`e2e/layout-shift.spec.ts`의 `measureLayout`/`layoutChanges`). 새 행이나 컨트롤을 만들면 이 테스트가 지나가는지 확인합니다.
+- 가장 좁은 레이아웃에서 라벨이 두 줄로 꺾이면 실패합니다(`e2e/single-line.spec.ts`). 문구가 잘리면 실패합니다(`expectNoCutText`). hover, 선택, 추가로 항목이 덜컹거려도 실패합니다(`e2e/layout-shift.spec.ts`의 `measureLayout`/`layoutChanges`). 새 행이나 컨트롤을 만들면 이 테스트가 지나가는지 확인합니다.
 - 버그를 고칠 때는 먼저 그 버그를 재현하는 테스트를 만들고, 고치기 전 코드에서 실패하는지 확인합니다.
 - 불안정한 테스트를 막기 위해 새 테스트는 `pnpm exec playwright test --repeat-each=3`으로 반복 실행해 봅니다.
 
