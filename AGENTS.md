@@ -33,6 +33,7 @@ photo.toollyst.com 에서 작업하는 모든 에이전트가 반드시 지켜�
      - font-family는 `src/app/styles/globals.css`의 `@theme inline`에 정의합니다.
      - 폰트를 추가할 때는 같은 URL에 family를 추가하고, 필요한 weight만 요청합니다.
    - **무거운 코드(WASM, AI 모델, 디코더)는 번들에 넣지 않고 공개 CDN(jsDelivr, Hugging Face)에서 필요할 때 불러옵니다.** 버전이나 커밋을 URL에 고정하고, `import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url)`로 불러옵니다. 앱 쪽 URL은 `src/shared/config/cdn.ts`, 엔진 레이어의 URL은 그 레이어 폴더에 둡니다.
+   - **우리 이미지(샘플 사진, 공유 이미지 등)는 공개 저장소 `toollyst/assets`에 올리고 jsDelivr(`cdnConfig.assets`, 태그 고정)로 불러옵니다.** 파일을 바꾸거나 추가하면 새 태그(`v2`…)를 올리고 `cdnConfig.assets`의 태그를 바꿉니다. 사진 출처는 그 저장소의 `CREDITS.md`에 적습니다.
 
 ## 아키텍처: FSD (Feature-Sliced Design)
 
@@ -75,7 +76,7 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 | 라우트 | `app/(workspace)/` — 공통 layout이 워크스페이스 셸을 그리고, 각 `page.tsx`는 Start 탭에 보일 내용(SEO용 글)만 렌더링 |
 | 셸 조합 | `src/pages/workspace` (창 배치, 전역 단축키, 기록 동기화 시작) |
 | Start 탭 내용 | `src/pages/home`, 도구 페이지 `src/pages/tool`(내용은 `content/<slug>.ts`), 도구 목록 `src/pages/tools-index` |
-| Samples 탭 | `src/features/samples` — 코드로 그린 샘플 사진 한 장에 기본 프리셋을 모두 적용해, 쓰는 곳(인스타그램, 쇼핑몰, 이메일 등)별로 보여 줌. 파일도 저장도 없음. 카드를 누르면 그 프리셋이 적용된 사진으로 열림. 닫을 수 있고 Start의 "See samples"로 다시 열림. 기본 프리셋을 추가하면 `model/uses.ts`에 태그, 제목, 한 줄 팁도 추가(`e2e/samples.spec.ts`가 검사) |
+| Samples 탭 | `src/features/samples` — 코드로 그린 샘플 사진 한 장에 기본 프리셋을 모두 적용해, 쓰는 곳(인스타그램, 쇼핑몰, 이메일 등)별로 보여 줌. 파일도 저장도 없음. 카드를 누르면 그 프리셋이 적용된 사진으로 열림. 닫을 수 있고 Start의 "See samples"로 다시 열림. 기본 프리셋을 추가하면 `model/uses.ts`에 태그, 제목, 한 줄 팁도 추가(`e2e/samples.spec.ts`가 검사). 모델을 쓰는 프리셋(`heavy` 레이어 포함)은 이 탭이 절대 계산하지 않으므로, 미리 만든 원본과 결과를 assets CDN에 올리고 `example`로 연결 |
 | 창 | `src/widgets/` — `photos-panel`, `steps-panel`, `photo-canvas`, `editor-tabs`, `tools-panel`, `settings-panel`, `status-bar`, `app-header`, `mobile-nav`, `command-palette` |
 | 사진과 파이프라인 | `src/entities/photo` — 단계(툴 신청서) 목록, 렌더 워커 연동, Undo/Redo (zustand) |
 | 캔버스 엔진과 툴 | `packages/engine`, `packages/tools` (위 "FSD 밖의 모듈") |
