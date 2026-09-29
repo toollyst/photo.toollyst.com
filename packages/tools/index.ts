@@ -10,12 +10,18 @@ import { addGrain } from './add-grain';
 import { addText } from './add-text';
 import { addVignette } from './add-vignette';
 import { adjustColors } from './adjust-colors';
+import { autoEnhance } from './auto-enhance';
 import { blackAndWhite } from './black-and-white';
 import { blurImage } from './blur-image';
 import { carouselSplitter } from './carousel-splitter';
+import { changeHue } from './change-hue';
 import { circleCrop } from './circle-crop';
 import { collage } from './collage';
 import { compressImage } from './compress-image';
+import { compressTo20kb } from './compress-to-20kb';
+import { compressTo50kb } from './compress-to-50kb';
+import { compressTo100kb } from './compress-to-100kb';
+import { compressTo500kb } from './compress-to-500kb';
 import { compressToSize } from './compress-to-size';
 import { convertImage } from './convert-image';
 import { cropImage } from './crop-image';
@@ -24,15 +30,21 @@ import { disposableCamera } from './disposable-camera';
 import { duotoneEffect } from './duotone-effect';
 import { filmEffect } from './film-effect';
 import { flipImage } from './flip-image';
+import { glitchEffect } from './glitch-effect';
+import { gradientOverlay } from './gradient-overlay';
 import { gridSplit } from './grid-split';
+import { halftoneEffect } from './halftone-effect';
 import { invertColors } from './invert-colors';
 import { jpgToPng } from './jpg-to-png';
 import { jpgToWebp } from './jpg-to-webp';
+import { lightLeak } from './light-leak';
 import { memeGenerator } from './meme-generator';
 import { mergeImages } from './merge-images';
+import { mirrorEffect } from './mirror-effect';
 import { noCrop } from './no-crop';
 import { photoFilters } from './photo-filters';
 import { photoStrip } from './photo-strip';
+import { photoToSketch } from './photo-to-sketch';
 import { pixelArt } from './pixel-art';
 import { pixelateImage } from './pixelate-image';
 import { pngToJpg } from './png-to-jpg';
@@ -45,6 +57,8 @@ import { roundCorners } from './round-corners';
 import { sharpenImage } from './sharpen-image';
 import { socialMediaSize } from './social-media-size';
 import { tiltShift } from './tilt-shift';
+import { tintPhoto } from './tint-photo';
+import { vhsEffect } from './vhs-effect';
 import { watermark } from './watermark';
 import { webpToJpg } from './webp-to-jpg';
 import { webpToPng } from './webp-to-png';
@@ -60,6 +74,10 @@ export const tools: readonly AnyTool[] = [
   // Edit
   compressImage,
   compressToSize,
+  compressTo20kb,
+  compressTo50kb,
+  compressTo100kb,
+  compressTo500kb,
   resizeImage,
   cropImage,
   socialMediaSize,
@@ -73,6 +91,8 @@ export const tools: readonly AnyTool[] = [
   rotateImage,
   // Adjust
   adjustColors,
+  autoEnhance,
+  changeHue,
   sharpenImage,
   // Effects
   photoFilters,
@@ -88,6 +108,14 @@ export const tools: readonly AnyTool[] = [
   addVignette,
   pixelArt,
   invertColors,
+  tintPhoto,
+  lightLeak,
+  gradientOverlay,
+  glitchEffect,
+  vhsEffect,
+  halftoneEffect,
+  photoToSketch,
+  mirrorEffect,
   // Text
   addText,
   memeGenerator,

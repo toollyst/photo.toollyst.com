@@ -1,13 +1,19 @@
 import { definePreset, type PresetDefinition } from '@photo/engine';
 import {
+  ClapperboardIcon,
+  CloudIcon,
   GlobeIcon,
   HeartIcon,
+  HourglassIcon,
   MailIcon,
+  MonitorPlayIcon,
   MoonStarIcon,
   PartyPopperIcon,
+  PlaneIcon,
   ShoppingBagIcon,
   SmartphoneIcon,
   UserRoundIcon,
+  VideoIcon,
 } from 'lucide-react';
 
 /**
@@ -124,6 +130,83 @@ export const presets: readonly PresetDefinition[] = [
         values: { mode: 'longest', longest: 1600, enlarge: false },
       },
       { toolId: 'compress-to-size', values: { targetKB: 300 } },
+    ],
+  }),
+  definePreset({
+    id: 'old-photograph',
+    name: 'Old Photograph',
+    description:
+      'Sepia tones, heavy grain and faded edges on a cream border, like a print from an album.',
+    icon: HourglassIcon,
+    steps: [
+      { toolId: 'black-and-white', values: { look: 'sepia', amount: 90 } },
+      { toolId: 'add-grain', values: { amount: 40, size: 2 } },
+      { toolId: 'add-vignette', values: { amount: 55, softness: 75 } },
+      { toolId: 'add-border', values: { size: 3, color: '#f3ead7' } },
+    ],
+  }),
+  definePreset({
+    id: 'cinematic',
+    name: 'Cinematic',
+    description:
+      'A 2.39:1 widescreen crop with a film grade, a little contrast and dark corners.',
+    icon: ClapperboardIcon,
+    steps: [
+      { toolId: 'crop-image', values: { aspect: '239:100' } },
+      { toolId: 'photo-filters', values: { look: 'film', amount: 80 } },
+      {
+        toolId: 'adjust-colors',
+        values: { contrast: 12, saturation: -8, temperature: 6 },
+      },
+      { toolId: 'add-vignette', values: { amount: 25 } },
+    ],
+  }),
+  definePreset({
+    id: 'retro-tape',
+    name: 'Retro Tape',
+    description:
+      'A paused VHS frame with a PLAY label and a date in the corner.',
+    icon: VideoIcon,
+    steps: [{ toolId: 'vhs-effect' }, { toolId: 'date-stamp' }],
+  }),
+  definePreset({
+    id: 'travel-pop',
+    name: 'Travel Pop',
+    description:
+      'Auto-fixed tones with richer color and crisp detail for holiday shots.',
+    icon: PlaneIcon,
+    steps: [
+      { toolId: 'auto-enhance' },
+      { toolId: 'adjust-colors', values: { vibrance: 20, contrast: 6 } },
+      { toolId: 'sharpen-image', values: { amount: 40 } },
+    ],
+  }),
+  definePreset({
+    id: 'video-thumbnail',
+    name: 'Video Thumbnail',
+    description:
+      'A 1280×720 thumbnail with bold, punchy color and sharp detail.',
+    icon: MonitorPlayIcon,
+    steps: [
+      { toolId: 'social-media-size', values: { preset: 'youtube-thumbnail' } },
+      { toolId: 'auto-enhance' },
+      { toolId: 'adjust-colors', values: { saturation: 18, contrast: 14 } },
+      { toolId: 'sharpen-image', values: { amount: 70 } },
+    ],
+  }),
+  definePreset({
+    id: 'dreamy-glow',
+    name: 'Dreamy Glow',
+    description:
+      'Soft, bright tones with a pink glow from the corner and fine grain.',
+    icon: CloudIcon,
+    steps: [
+      { toolId: 'adjust-colors', values: { brightness: 8, contrast: -12 } },
+      {
+        toolId: 'light-leak',
+        values: { corner: 'top-right', color: '#ffb3c7', strength: 60 },
+      },
+      { toolId: 'add-grain', values: { amount: 12 } },
     ],
   }),
 ];

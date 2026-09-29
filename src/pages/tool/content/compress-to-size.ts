@@ -1,14 +1,14 @@
 import type { ToolPageContent } from '@/src/shared/lib/seo';
 
 export const compressToSize: ToolPageContent = {
-  title: 'Compress an image to 100 KB, 200 KB or any size',
+  title: 'Compress an image to a specific file size',
   description:
-    'Get a photo under a file size limit such as 50 KB, 100 KB or 1 MB for an online form. The best quality that fits is picked for you. Free, no uploads.',
+    'Get a photo under any file size limit for a form, a job site or an email. Enter the limit and the best quality that fits is picked for you. Free, no uploads.',
   intro:
     'Enter the size limit, and the best quality that fits under it is picked for you. Use it for application forms, ID photos and sites with an upload limit.',
   steps: [
     'Open a photo. Drop it here, paste it, or choose a file.',
-    'Enter the size limit in KB, such as 100 or 200.',
+    'Enter the size limit in KB from your form or site.',
     'Download the photo. It fits under the limit at the highest quality possible.',
   ],
   features: [
@@ -19,8 +19,8 @@ export const compressToSize: ToolPageContent = {
   ],
   faq: [
     [
-      'How do I get a photo under 100 KB?',
-      'Open the photo, set the size limit to 100 KB, and download. If quality alone can’t get there, turn on the option to also reduce the pixel size.',
+      'What size limit do forms usually ask for?',
+      'Most ask for somewhere between 20 KB and 2 MB. Enter the exact limit from the form; the photo lands just under it.',
     ],
     [
       'Why can’t it reach my target size?',
