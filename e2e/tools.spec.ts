@@ -122,3 +122,68 @@ test('unlisted variants stay out of the tool list but keep their page', async ({
   const response = await page.goto('/tools/png-to-jpg');
   expect(response?.status()).toBe(200);
 });
+
+test('a collage fills its spots with the other open photos', async ({
+  page,
+}) => {
+  const { toolsPanel, settingsPanel, stepsPanel, canvas } = ui(page);
+  await openWithPicker(page, [
+    photo('a.png', 200, 200),
+    photo('b.png', 200, 200),
+    photo('c.png', 200, 200),
+  ]);
+  await toolsPanel.getByRole('button', { name: 'Photo Collage' }).click();
+  await expect(
+    settingsPanel.getByRole('combobox', { name: /^Photos \d/ }),
+  ).toHaveCount(2);
+  // 2 × 2 grid of squares, 2400 px wide.
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await expect(canvas).toContainText('2400×2400');
+});
+
+test('merging keeps each photo whole at a shared height', async ({ page }) => {
+  const { toolsPanel, stepsPanel, canvas } = ui(page);
+  await openWithPicker(page, [
+    photo('wide.png', 200, 100),
+    photo('square.png', 100, 100),
+  ]);
+  await toolsPanel.getByRole('button', { name: 'Merge Images' }).click();
+  // Aspects 1 + 2 share 2400 px, so the height is 800.
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await expect(canvas).toContainText('2400×800');
+});
+
+test('a carousel saves numbered slides as a ZIP', async ({ page }) => {
+  const { toolsPanel, settingsPanel, stepsPanel } = ui(page);
+  await openWithPicker(page, [photo('pano.png', 600, 200)]);
+  await toolsPanel.getByRole('button', { name: 'Carousel Splitter' }).click();
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  const tiles = settingsPanel.getByRole('region', { name: 'Split images' });
+  await expect(tiles).toContainText('3 images, in order');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    tiles.getByRole('button', { name: 'Download all (ZIP)' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('pano.zip');
+});
+
+test('a merge redraws when a photo it uses changes', async ({ page }) => {
+  const { toolsPanel, settingsPanel, stepsPanel, canvas, tabs } = ui(page);
+  await openWithPicker(page, [
+    photo('wide.png', 200, 100),
+    photo('square.png', 100, 100),
+  ]);
+  await toolsPanel.getByRole('button', { name: 'Merge Images' }).click();
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await expect(canvas).toContainText('2400×800');
+
+  // Crop the wide photo to a square: the merge becomes two squares.
+  await tabs.filter({ hasText: 'wide.png' }).click();
+  await toolsPanel.getByRole('button', { name: 'Crop Image' }).click();
+  await settingsPanel
+    .getByRole('combobox', { name: 'Aspect ratio' })
+    .selectOption('1:1');
+  await tabs.filter({ hasText: 'square.png' }).click();
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await expect(canvas).toContainText('2400×1200');
+});
