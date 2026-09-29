@@ -83,7 +83,7 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
         <div
           ref={leftRef}
           className={cn(
-            'ws-left flex min-h-0 w-(--ws-left-width,300px) shrink-0 flex-col border-r bg-sidebar',
+            'ws-left flex min-h-0 w-(--ws-left-width,300px) shrink-0 lg:max-w-120 lg:min-w-70 flex-col border-r bg-sidebar',
             'max-lg:hidden max-lg:w-full max-lg:shrink max-lg:border-r-0 max-lg:group-data-[view=photos]/ws:flex',
           )}
         >
@@ -155,7 +155,7 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
         <div
           ref={rightRef}
           className={cn(
-            'ws-right flex min-h-0 w-(--ws-right-width,300px) shrink-0 flex-col border-l bg-sidebar',
+            'ws-right flex min-h-0 w-(--ws-right-width,300px) shrink-0 lg:max-w-120 lg:min-w-70 flex-col border-l bg-sidebar',
             'max-lg:hidden max-lg:w-full max-lg:shrink max-lg:border-l-0 max-lg:group-data-[view=settings]/ws:flex max-lg:group-data-[view=tools]/ws:flex',
           )}
         >

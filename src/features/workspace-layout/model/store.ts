@@ -13,7 +13,8 @@ export const PANES: { id: Pane; label: string; shortcut: string }[] = [
   { id: 'settings', label: 'Settings', shortcut: '⇧⌘4' },
 ];
 
-const WIDTH = { min: 220, max: 480 };
+/** The narrowest a side column gets still fits every label on one line. */
+const WIDTH = { min: 280, max: 480 };
 const RATIO = { min: 0.15, max: 0.85 };
 
 const clamp = (value: number, min: number, max: number) =>
@@ -116,6 +117,15 @@ export const useLayoutStore = create<LayoutState & LayoutActions>()(
       storage: createJSONStorage(() => localStorage),
       // Rehydrated after mount so the server HTML and first client render match.
       skipHydration: true,
+      // Older saves may hold widths from before the current limits.
+      merge: (saved, current) => {
+        const state = { ...current, ...(saved as Partial<LayoutState>) };
+        return {
+          ...state,
+          leftWidth: clamp(state.leftWidth, WIDTH.min, WIDTH.max),
+          rightWidth: clamp(state.rightWidth, WIDTH.min, WIDTH.max),
+        };
+      },
       partialize: ({
         panes,
         leftWidth,
