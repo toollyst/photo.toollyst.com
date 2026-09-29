@@ -7,6 +7,7 @@ import { siteConfig } from '@/src/shared/config/site';
 import { HelpTip } from '@/src/shared/ui/help-tip';
 import { IconButton } from '@/src/shared/ui/icon-button';
 import { Button } from '@/src/shared/ui/shadcn/button';
+import { ButtonGroup } from '@/src/shared/ui/shadcn/button-group';
 import { Checkbox } from '@/src/shared/ui/shadcn/checkbox';
 import {
   Dialog,
@@ -91,7 +92,11 @@ export function FeedbackDialog({ getAppDetails }: FeedbackDialogProps) {
             aria-label="Feedback type"
           >
             {FEEDBACK_KINDS.map((item) => (
-              <ToggleGroupItem key={item.id} value={item.id}>
+              <ToggleGroupItem
+                key={item.id}
+                value={item.id}
+                className="aria-pressed:border-brand/50 aria-pressed:bg-brand/10 aria-pressed:text-brand"
+              >
                 {item.label}
               </ToggleGroupItem>
             ))}
@@ -133,10 +138,11 @@ export function FeedbackDialog({ getAppDetails }: FeedbackDialogProps) {
           </p>
         ) : null}
 
-        <DialogFooter className="items-center gap-2 sm:justify-between">
-          <div className="flex gap-1">
+        <DialogFooter className="flex-row items-center justify-between gap-2">
+          <ButtonGroup>
             <IconButton
               variant="outline"
+              className="bg-background"
               label="Copy email address"
               icon={<MailIcon />}
               onClick={() =>
@@ -145,6 +151,7 @@ export function FeedbackDialog({ getAppDetails }: FeedbackDialogProps) {
             />
             <IconButton
               variant="outline"
+              className="bg-background"
               label="Copy message"
               disabled={!ready}
               icon={<CopyIcon />}
@@ -152,7 +159,7 @@ export function FeedbackDialog({ getAppDetails }: FeedbackDialogProps) {
                 void copy(feedbackText(message, diagnostics), 'Message')
               }
             />
-          </div>
+          </ButtonGroup>
           <Button
             nativeButton={false}
             disabled={!ready}
