@@ -24,7 +24,7 @@ export const compressTo20kb: ToolPageContent = {
     ],
     [
       'Why did my photo get smaller in pixels?',
-      'A full phone photo can’t reach 20 KB by quality alone, so it is scaled down until it fits. Forms at this size expect a small picture.',
+      'A full phone photo can’t reach 20 KB at a clean quality, so it is scaled down until it fits at 70% quality or higher. Forms at this size expect a small picture anyway.',
     ],
     [
       'How can I keep a signature readable at 20 KB?',

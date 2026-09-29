@@ -19,16 +19,16 @@ export const compressTo100kb: ToolPageContent = {
   ],
   faq: [
     [
-      'How do I get a photo under 100 KB?',
-      'Open it here and download. The limit is already 100 KB, and the best quality under it is picked for you.',
+      'Why does my computer show a different size?',
+      'Windows counts 1,024 bytes as a KB, so a 99,000-byte file shows as about 97 KB there. The limit here is 100,000 bytes, so the file fits either way.',
     ],
     [
       'Why is my photo 98 KB and not exactly 100?',
-      'It aims for the highest quality at or just under the limit, so it lands slightly below 100 KB.',
+      'It picks the highest quality that fits, so it usually lands a little under 100 KB. It never goes over 100,000 bytes.',
     ],
     [
       'Can I get a phone photo under 100 KB without shrinking it?',
-      'Rarely. Most phone photos need a smaller pixel size too. Leave Shrink if needed on.',
+      'Rarely. At 70% quality or higher a full phone photo is far bigger than 100 KB. If you turn Shrink if needed off, the quality drops instead and the photo can look blocky.',
     ],
     [
       'Are my photos uploaded?',

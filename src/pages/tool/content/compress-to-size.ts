@@ -14,7 +14,7 @@ export const compressToSize: ToolPageContent = {
   features: [
     'Any target size in KB',
     'Finds the highest quality that fits',
-    'Can also reduce the pixel size when quality alone can’t reach the target',
+    'Keeps quality at 70% or higher by reducing the pixel size first',
     'Saves as JPEG or WebP',
   ],
   faq: [
@@ -24,7 +24,7 @@ export const compressToSize: ToolPageContent = {
     ],
     [
       'Why can’t it reach my target size?',
-      'Shrink if needed is probably off. Turn it back on so the pixel size can shrink too, or resize the photo first.',
+      'The limit is too small even at the lowest quality, which happens when Shrink if needed is off. Turn it on, or resize the photo first.',
     ],
     [
       'Which format should I pick?',

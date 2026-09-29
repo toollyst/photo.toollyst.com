@@ -24,11 +24,11 @@ export const compressTo50kb: ToolPageContent = {
     ],
     [
       'Will my 50 KB photo look blurry?',
-      'Not if it’s a small photo such as an ID picture. A full-size photo at 50 KB will be scaled down to stay clear.',
+      'No. Quality stays at 70% or higher, and a large photo is scaled down to fit instead. Crop it first so the part that matters keeps as many pixels as possible.',
     ],
     [
       'My form asks for 10–50 KB. Is that fine?',
-      'Yes. The result is just under 50 KB, which fits any range that ends at 50 KB.',
+      'Yes. The result lands a little under 50 KB and is never more than 50,000 bytes, so it passes whether the form counts a KB as 1,000 or 1,024 bytes.',
     ],
     [
       'Are my photos uploaded?',

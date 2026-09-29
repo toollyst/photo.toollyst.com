@@ -3,9 +3,9 @@ import type { ToolPageContent } from '@/src/shared/lib/seo';
 export const compressTo500kb: ToolPageContent = {
   title: 'Compress an image to 500 KB',
   description:
-    'Get a photo under 500 KB for email, marketplaces or websites. Usually quality alone is enough, so the pixel size stays the same. Free, with no uploads.',
+    'Get a photo under 500 KB for email, marketplaces or websites, at 70% quality or higher. Large photos are scaled down a little to fit. Free, with no uploads.',
   intro:
-    'Open the photo and download it under 500 KB. At this size most photos keep their full pixel size and only the compression changes.',
+    'Open the photo and download it under 500 KB. Large phone photos are scaled down a little, so the quality stays at 70% or higher.',
   steps: [
     'Open a photo. Drop it here, paste it, or choose a file.',
     'The limit is already set to 500 KB. Change it if your form asks for a different size.',
@@ -13,7 +13,7 @@ export const compressTo500kb: ToolPageContent = {
   ],
   features: [
     'Starts at 500 KB',
-    'Keeps the pixel size in most cases',
+    'Keeps quality at 70% or higher',
     'Highest quality that fits',
     'Saves as JPEG',
   ],
@@ -24,7 +24,7 @@ export const compressTo500kb: ToolPageContent = {
     ],
     [
       'When does the pixel size change at 500 KB?',
-      'Only for very large or very detailed photos. Most phone photos fit by quality alone.',
+      'When the photo doesn’t fit at 70% quality at full size, which is common for full-resolution phone photos. Screenshots and photos that were already resized usually keep their size.',
     ],
     [
       'Should I use this for print?',
