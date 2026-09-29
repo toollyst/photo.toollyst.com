@@ -34,6 +34,7 @@ import { glitchEffect } from './glitch-effect';
 import { gradientOverlay } from './gradient-overlay';
 import { gridSplit } from './grid-split';
 import { halftoneEffect } from './halftone-effect';
+import { heicToJpg } from './heic-to-jpg';
 import { invertColors } from './invert-colors';
 import { jpgToPng } from './jpg-to-png';
 import { jpgToWebp } from './jpg-to-webp';
@@ -129,6 +130,7 @@ export const tools: readonly AnyTool[] = [
   gridSplit,
   // Convert
   convertImage,
+  heicToJpg,
   pngToJpg,
   jpgToPng,
   webpToJpg,

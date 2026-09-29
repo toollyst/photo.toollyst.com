@@ -13,6 +13,7 @@ export const convertImage: ToolPageContent = {
   ],
   features: [
     'PNG to JPG, JPG to PNG, WebP to JPG, JPG to WebP, WebP to PNG, PNG to WebP',
+    'Opens iPhone HEIC photos too',
     'Quality control for JPEG and WebP',
     'Background color for transparent areas when saving as JPEG',
     'No uploads, no sign-up, no watermark',
@@ -29,10 +30,6 @@ export const convertImage: ToolPageContent = {
     [
       'Which format should I use?',
       'JPEG for photos that must open everywhere, PNG for graphics or transparency, and WebP for the smallest files on the web.',
-    ],
-    [
-      'Can it open HEIC photos from an iPhone?',
-      'Not yet. It opens JPEG, PNG and WebP. On an iPhone, sharing or exporting a photo usually saves it as JPEG.',
     ],
     [
       'Are my photos uploaded?',

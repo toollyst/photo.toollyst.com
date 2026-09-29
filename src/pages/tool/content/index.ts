@@ -29,6 +29,7 @@ import { glitchEffect } from './glitch-effect';
 import { gradientOverlay } from './gradient-overlay';
 import { gridSplit } from './grid-split';
 import { halftoneEffect } from './halftone-effect';
+import { heicToJpg } from './heic-to-jpg';
 import { invertColors } from './invert-colors';
 import { jpgToPng } from './jpg-to-png';
 import { jpgToWebp } from './jpg-to-webp';
@@ -90,6 +91,7 @@ export const toolPageContent: Readonly<Record<string, ToolPageContent>> = {
   'gradient-overlay': gradientOverlay,
   'grid-split': gridSplit,
   'halftone-effect': halftoneEffect,
+  'heic-to-jpg': heicToJpg,
   'invert-colors': invertColors,
   'jpg-to-png': jpgToPng,
   'jpg-to-webp': jpgToWebp,
