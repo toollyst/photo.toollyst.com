@@ -193,9 +193,31 @@ export async function expectNoHorizontalOverflow(page: Page) {
   expect(offenders).toEqual([]);
 }
 
-/* ---------- fixture: any console error fails the test ---------- */
+/* ---------- fixtures ---------- */
 
-export const test = base.extend<{ consoleErrors: string[] }>({
+export const test = base.extend<{
+  consoleErrors: string[];
+  /** Keep the guided tour's first-visit start; off so it never covers other tests. */
+  firstVisit: boolean;
+  tourSeen: undefined;
+}>({
+  firstVisit: [false, { option: true }],
+  tourSeen: [
+    async ({ context, firstVisit }, use) => {
+      if (!firstVisit) {
+        await context.addInitScript(() => {
+          try {
+            localStorage.setItem('toollyst:tour', 'seen');
+          } catch {
+            // about:blank has no storage.
+          }
+        });
+      }
+      await use(undefined);
+    },
+    { auto: true },
+  ],
+  // Any console error fails the test.
   consoleErrors: [
     async ({ page, context }, use) => {
       const errors: string[] = [];

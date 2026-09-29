@@ -1,0 +1,104 @@
+import type { Side } from 'driver.js';
+
+export type TourStep = {
+  /** The first visible match is highlighted; a step with none is skipped. */
+  target: string;
+  title: string;
+  /** Plain text plus `<kbd>`. */
+  description: string;
+  side?: Side;
+};
+
+const OPEN_PHOTO = '[data-tour="open-photo"]';
+const SAMPLES = '[data-tour="samples"]';
+const SEARCH = '[data-tour="search"]';
+
+/** Desktop: every window is on screen, so the tour points at each one. */
+export const TOUR_STEPS: TourStep[] = [
+  {
+    target: OPEN_PHOTO,
+    title: 'Open a photo',
+    description:
+      'Drop it here, paste it with <kbd>⌘V</kbd>, or choose a file. It never leaves your device.',
+  },
+  {
+    target: SAMPLES,
+    title: 'Or start from a sample',
+    description:
+      'See every preset on a sample photo, and open the one you like.',
+  },
+  {
+    target: '.ws-tools',
+    title: 'Pick a tool',
+    description:
+      'Each tool you click is added to the photo as a step. Add as many as you like.',
+    side: 'left',
+  },
+  {
+    target: '.ws-steps',
+    title: 'Stack your steps',
+    description:
+      'Steps run from top to bottom. Drag to reorder, bypass one to compare, and undo anything with <kbd>⌘Z</kbd>.',
+    side: 'right',
+  },
+  {
+    target: '.ws-settings',
+    title: 'Fine-tune a step',
+    description: 'Change the selected step here. The canvas updates as you go.',
+    side: 'left',
+  },
+  {
+    target: '.ws-photos',
+    title: 'Work on several photos',
+    description:
+      'Each photo keeps its own steps. Switch between them here or with the tabs above the canvas.',
+    side: 'right',
+  },
+  {
+    target: SEARCH,
+    title: 'Find anything',
+    description:
+      'Press <kbd>⌘K</kbd> to search tools, presets and commands. You can replay this tour from there or from Start.',
+    side: 'bottom',
+  },
+];
+
+/** Below `lg` one view fills the screen, so the tour points at the bottom tabs. */
+export const COMPACT_TOUR_STEPS: TourStep[] = [
+  {
+    target: OPEN_PHOTO,
+    title: 'Open a photo',
+    description: 'Choose a photo or paste one. It never leaves your device.',
+  },
+  {
+    target: SAMPLES,
+    title: 'Or start from a sample',
+    description:
+      'See every preset on a sample photo, and open the one you like.',
+  },
+  {
+    target: '[data-tour="nav-tools"]',
+    title: 'Pick a tool',
+    description: 'Tap a tool to add it to your photo as a step.',
+    side: 'top',
+  },
+  {
+    target: '[data-tour="nav-settings"]',
+    title: 'Fine-tune a step',
+    description: 'Change the selected step here.',
+    side: 'top',
+  },
+  {
+    target: '[data-tour="nav-photos"]',
+    title: 'Photos and steps',
+    description: 'Switch photos, and reorder, bypass or remove their steps.',
+    side: 'top',
+  },
+  {
+    target: SEARCH,
+    title: 'Find anything',
+    description:
+      'Search tools, presets and commands. You can replay this tour from there or from Start.',
+    side: 'bottom',
+  },
+];

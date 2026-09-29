@@ -1,9 +1,10 @@
 'use client';
 
 import { listedTools } from '@photo/tools';
-import { LayoutGridIcon, ShieldCheckIcon } from 'lucide-react';
+import { CompassIcon, LayoutGridIcon, ShieldCheckIcon } from 'lucide-react';
 import Link from 'next/link';
 
+import { startTour, useFirstVisitTour } from '@/src/features/guided-tour';
 import { PhotoDropzone } from '@/src/features/open-photo';
 import { showSamples } from '@/src/features/samples';
 import { useFeedbackStore } from '@/src/features/send-feedback';
@@ -40,6 +41,8 @@ const jsonLd = jsonLdGraph([
 
 /** Start tab content: what the app does, a drop target and answers. Rendered into the static HTML. */
 export function HomePage() {
+  useFirstVisitTour();
+
   return (
     <article className="mx-auto grid w-full grid-cols-1 max-w-3xl gap-8 px-4 py-8 lg:px-8 lg:py-12">
       <header className="grid grid-cols-1 gap-3">
@@ -69,16 +72,32 @@ export function HomePage() {
             Ready-made results for Instagram, shop listings, email and more.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={showSamples}>
+        <Button
+          variant="outline"
+          size="sm"
+          data-tour="samples"
+          onClick={showSamples}
+        >
           <LayoutGridIcon data-icon="inline-start" />
           See samples
         </Button>
       </section>
 
       <section aria-labelledby="how-it-works" className="grid gap-3">
-        <h2 id="how-it-works" className="font-heading text-lg font-semibold">
-          How it works
-        </h2>
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="how-it-works" className="font-heading text-lg font-semibold">
+            How it works
+          </h2>
+          <Button
+            variant="outline"
+            size="sm"
+            className="shrink-0"
+            onClick={startTour}
+          >
+            <CompassIcon data-icon="inline-start" />
+            Take the tour
+          </Button>
+        </div>
         <StepList steps={HOME_STEPS} />
       </section>
 

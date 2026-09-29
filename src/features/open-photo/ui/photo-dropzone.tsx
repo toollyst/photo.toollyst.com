@@ -17,6 +17,7 @@ export function PhotoDropzone({ className }: { className?: string }) {
   return (
     <section
       aria-label="Open a photo"
+      data-tour="open-photo"
       onDragOver={(event) => {
         if (!hasFiles(event)) return;
         event.preventDefault();

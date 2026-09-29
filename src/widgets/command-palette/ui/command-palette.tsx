@@ -5,6 +5,7 @@ import { listedTools, presets } from '@photo/tools';
 import {
   BookmarkIcon,
   BugIcon,
+  CompassIcon,
   DatabaseIcon,
   DownloadIcon,
   HomeIcon,
@@ -23,6 +24,7 @@ import { useEffect } from 'react';
 import { insertionIndex, outputOf, usePhotoStore } from '@/src/entities/photo';
 import { useCommandPaletteStore } from '@/src/features/command-palette';
 import { downloadImage } from '@/src/features/download-image';
+import { startTour } from '@/src/features/guided-tour';
 import { openPhotosFromPicker } from '@/src/features/open-photo';
 import { useHistoryStore } from '@/src/features/photo-history';
 import { applyPreset, usePresetStore } from '@/src/features/presets';
@@ -246,6 +248,16 @@ export function CommandPalette() {
               </CommandItem>
             </CommandGroup>
           ) : null}
+
+          <CommandGroup heading="Help">
+            <CommandItem
+              value="take the tour guide help"
+              onSelect={run(startTour)}
+            >
+              <CompassIcon />
+              Take the tour
+            </CommandItem>
+          </CommandGroup>
 
           <CommandGroup heading="Feedback">
             <CommandItem

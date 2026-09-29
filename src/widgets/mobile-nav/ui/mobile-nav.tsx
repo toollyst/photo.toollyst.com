@@ -37,6 +37,7 @@ export function MobileNav({ className }: { className?: string }) {
         <button
           key={id}
           type="button"
+          data-tour={`nav-${id}`}
           aria-current={view === id ? 'page' : undefined}
           onClick={() => setMobileView(id)}
           className="grid h-14 content-center justify-items-center gap-1 text-[11px] font-medium text-muted-foreground aria-[current=page]:text-brand"

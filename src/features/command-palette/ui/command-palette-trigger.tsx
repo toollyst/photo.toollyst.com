@@ -15,6 +15,7 @@ export function CommandPaletteTrigger({ className }: { className?: string }) {
     <>
       <button
         type="button"
+        data-tour="search"
         onClick={() => setOpen(true)}
         className={cn(
           'hidden h-8 w-full max-w-md items-center gap-2 rounded-full border bg-background px-3 text-left text-sm text-muted-foreground transition-colors hover:border-brand/40 lg:flex',
@@ -28,6 +29,7 @@ export function CommandPaletteTrigger({ className }: { className?: string }) {
       <IconButton
         className="lg:hidden"
         label="Search tools and commands"
+        data-tour="search"
         icon={<SearchIcon />}
         onClick={() => setOpen(true)}
       />
