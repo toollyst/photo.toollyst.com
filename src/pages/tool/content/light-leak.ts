@@ -32,7 +32,7 @@ export const lightLeak: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. The photo is lit in your browser and never leaves your device.',
+      'No. The light leak is added in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['film-effect', 'gradient-overlay', 'add-grain'],

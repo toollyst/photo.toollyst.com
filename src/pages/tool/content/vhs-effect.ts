@@ -3,7 +3,7 @@ import type { ToolPageContent } from '@/src/shared/lib/seo';
 export const vhsEffect: ToolPageContent = {
   title: 'Make a photo look like a VHS tape',
   description:
-    'Turn a photo into a paused VHS frame: faded color, color bleed, scan lines, noise and a PLAY label you can change. Free in your browser, with no uploads.',
+    'Turn a photo into a frame from a VHS tape: faded color, color bleed, scan lines, noise and a PLAY label you can change. Free in your browser, with no uploads.',
   intro:
     'Open a photo to get the VHS look right away. Change the label, color bleed, scan lines and noise, or clear the label to hide it.',
   steps: [

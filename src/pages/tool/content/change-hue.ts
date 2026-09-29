@@ -19,12 +19,12 @@ export const changeHue: ToolPageContent = {
   ],
   faq: [
     [
-      'How do I change the color of something in a photo?',
-      'Hue shifts every color at once. It works best when the object is the main color in the photo; other colors change too.',
+      'How do I turn blue into green?',
+      'Set Hue to about −120°, a third of the way around the color wheel. Every color moves by the same amount, so the other colors change too.',
     ],
     [
       'What does a 180° hue shift do?',
-      'It swaps every color for its opposite on the color wheel, while keeping light and dark the same.',
+      'It swaps every color for its opposite on the color wheel, such as blue for orange.',
     ],
     [
       'Does changing hue affect gray and white?',

@@ -28,7 +28,7 @@ export const autoEnhance: ToolPageContent = {
     ],
     [
       'Can I make it stronger or gentler?',
-      'Raise Contrast to let more of the darkest and brightest pixels turn pure black and white. Strength sets how much of the fix is mixed into the original.',
+      'Raise Contrast to let more of the darkest and brightest pixels turn pure black and white. Strength sets how much of the tone and color fix is mixed in.',
     ],
     [
       'Are my photos uploaded?',

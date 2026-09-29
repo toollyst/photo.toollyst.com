@@ -24,7 +24,7 @@ export const compressTo500kb: ToolPageContent = {
     ],
     [
       'When does the pixel size change at 500 KB?',
-      'Only for very large or very detailed photos, such as 50-megapixel shots. Most photos fit by quality alone.',
+      'Only for very large or very detailed photos. Most phone photos fit by quality alone.',
     ],
     [
       'Should I use this for print?',

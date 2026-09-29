@@ -1,7 +1,7 @@
 import type { ToolPageContent } from '@/src/shared/lib/seo';
 
 export const mirrorEffect: ToolPageContent = {
-  title: 'Mirror a photo for a symmetrical image',
+  title: 'Make a photo symmetrical',
   description:
     'Make a photo symmetrical by reflecting one half onto the other, or one quarter into all four corners like a kaleidoscope. Free in your browser, no uploads.',
   intro:

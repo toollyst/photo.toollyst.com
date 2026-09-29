@@ -9,7 +9,7 @@ export const compressToSize: ToolPageContent = {
   steps: [
     'Open a photo. Drop it here, paste it, or choose a file.',
     'Enter the size limit in KB from your form or site.',
-    'Download the photo. It fits under the limit at the highest quality possible.',
+    'Download the photo. It fits under the limit at the best quality for its pixel size.',
   ],
   features: [
     'Any target size in KB',
@@ -20,11 +20,11 @@ export const compressToSize: ToolPageContent = {
   faq: [
     [
       'What size limit do forms usually ask for?',
-      'Most ask for somewhere between 20 KB and 2 MB. Enter the exact limit from the form; the photo lands just under it.',
+      'Limits vary widely. Enter the exact limit from the form; the photo lands just under it.',
     ],
     [
       'Why can’t it reach my target size?',
-      'Very large photos may not fit a small limit by quality alone. Let it reduce the pixel size too, or resize the photo first.',
+      'Shrink if needed is probably off. Turn it back on so the pixel size can shrink too, or resize the photo first.',
     ],
     [
       'Which format should I pick?',

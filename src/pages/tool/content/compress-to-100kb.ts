@@ -3,7 +3,7 @@ import type { ToolPageContent } from '@/src/shared/lib/seo';
 export const compressTo100kb: ToolPageContent = {
   title: 'Compress an image to 100 KB',
   description:
-    'Get a photo under 100 KB, the most common upload limit on forms and job sites, at the best quality that fits. Free in your browser, and nothing is uploaded.',
+    'Get a photo under 100 KB, a common upload limit on forms and job sites, at the best quality that fits. Free in your browser, and nothing is uploaded.',
   intro:
     'Open the photo and download it under 100 KB. The highest quality that fits is chosen for you, and the pixel size shrinks only if it must.',
   steps: [

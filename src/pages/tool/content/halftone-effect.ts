@@ -3,16 +3,16 @@ import type { ToolPageContent } from '@/src/shared/lib/seo';
 export const halftoneEffect: ToolPageContent = {
   title: 'Make a halftone image',
   description:
-    'Turn a photo into printed halftone dots like a newspaper or pop-art poster. Set the dot size and angle, and pick ink and paper colors. Free, no uploads.',
+    'Turn a photo into printed halftone dots like a newspaper or pop-art poster. Set the dot spacing and angle, and pick ink and paper colors. Free, no uploads.',
   intro:
     'Set the dot spacing and screen angle, then pick the ink and paper colors. Dark areas get big dots and light areas small ones.',
   steps: [
     'Open a photo. Drop it here, paste it, or choose a file.',
-    'Set the dot size and angle, and the ink and paper colors.',
+    'Set the dot spacing and angle, and the ink and paper colors.',
     'Download the halftone image.',
   ],
   features: [
-    'Dot size and screen angle',
+    'Dot spacing and screen angle',
     'Any ink and paper color',
     'Contrast control',
     'See-through paper option',
@@ -28,11 +28,11 @@ export const halftoneEffect: ToolPageContent = {
     ],
     [
       'Can the background be transparent?',
-      'Yes. Set Paper to None and save as PNG to keep only the dots.',
+      'Yes. Set Paper to None. If your photo is a JPEG, also add Convert Image and pick PNG, since JPEG can’t keep transparency.',
     ],
     [
       'Are my photos uploaded?',
-      'No. The photo is printed in your browser and never leaves your device.',
+      'No. The photo is turned into halftone dots in your browser, and it never leaves your device.',
     ],
   ],
   related: ['duotone-effect', 'photo-to-sketch', 'black-and-white'],

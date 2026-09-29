@@ -28,7 +28,7 @@ export const photoToSketch: ToolPageContent = {
     ],
     [
       'How do I make the lines darker?',
-      'Raise Darkness, or lower Line width for sharper, more defined strokes.',
+      'Raise Darkness. A larger Line width also gives heavier, broader strokes.',
     ],
     [
       'Are my photos uploaded?',
