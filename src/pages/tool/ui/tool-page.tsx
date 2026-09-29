@@ -2,7 +2,6 @@ import { ChevronRightIcon, ShieldCheckIcon } from 'lucide-react';
 import Link from 'next/link';
 
 import { howToTitle, TOOLS_PATH, toolPageJsonLd } from '@/src/shared/lib/seo';
-import { AdSlot } from '@/src/shared/ui/ad-slot';
 import { FaqList } from '@/src/shared/ui/faq-list';
 import { JsonLd } from '@/src/shared/ui/json-ld';
 import { StepList } from '@/src/shared/ui/step-list';
@@ -80,8 +79,6 @@ export function ToolPage({ slug }: { slug: string }) {
           ))}
         </ul>
       </section>
-
-      <AdSlot zone="content" />
 
       <section aria-labelledby="questions" className="grid gap-3">
         <h2 id="questions" className="font-heading text-lg font-semibold">

@@ -22,6 +22,7 @@ import {
 } from '@/src/features/workspace-layout';
 import { COMPACT_QUERY, matchesQuery } from '@/src/shared/lib/use-media-query';
 import { cn } from '@/src/shared/lib/utils';
+import { AdSlot, isAdSlotVisible } from '@/src/shared/ui/ad-slot';
 import { scrollAreaClass } from '@/src/shared/ui/panel';
 import { Splitter } from '@/src/shared/ui/splitter';
 import { AppHeader } from '@/src/widgets/app-header';
@@ -144,6 +145,12 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
               </>
             )}
           </FileDropArea>
+          {/* Outside the tab content, so it stays put across Start and every photo. */}
+          {isAdSlotVisible() ? (
+            <div className="shrink-0 border-t bg-sidebar px-3 py-2">
+              <AdSlot zone="workspace" />
+            </div>
+          ) : null}
         </main>
 
         <Splitter

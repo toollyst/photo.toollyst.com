@@ -129,7 +129,7 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 - 광고 스크립트는 `next/script`로 늦게 로드합니다(`lazyOnload` 등). LCP와 첫 상호작용을 막지 않게 합니다.
 - 광고 영역은 크기를 미리 잡아 둡니다. 레이아웃 이동(CLS)이 생기면 안 됩니다.
 - 광고가 핵심 동작을 가리거나 방해하면 안 됩니다. 업로드, 결과 미리보기, 다운로드 버튼이 여기에 해당합니다.
-- 광고 슬롯은 `src/shared/ui/ad-slot`의 `AdSlot` 하나로 통일합니다. 위치는 캔버스 아래(`canvas`)와 Start/도구 페이지 본문(`content`) 두 곳입니다.
+- 광고 슬롯은 `src/shared/ui/ad-slot`의 `AdSlot` 하나로 통일합니다. 위치는 가운데 영역 맨 아래(`workspace`) 한 곳입니다. `src/pages/workspace`가 탭 내용 밖에 두므로 Start 탭과 사진(캔버스)을 오가도 같은 자리에 고정됩니다. 페이지 본문이나 캔버스 안에 따로 넣지 않습니다.
 - 광고 네트워크는 카카오 AdFit(320×100 유닛 하나)입니다. 설정은 `src/shared/config/ads.ts`에 있습니다. 개발 모드와 프로덕션 모두 실제 광고를 보여 주고, `NEXT_PUBLIC_ADS_ENABLED=false`면 슬롯을 렌더링하지 않습니다. E2E 빌드는 이 값으로 광고를 끕니다(`pnpm test:e2e`).
 
 ## 분석

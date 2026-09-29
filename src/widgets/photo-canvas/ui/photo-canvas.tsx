@@ -52,7 +52,6 @@ import {
 import { SUPPORTED_IMAGE_TYPES } from '@/src/shared/lib/image';
 import { useLabMode } from '@/src/shared/lib/lab';
 import { cn } from '@/src/shared/lib/utils';
-import { AdSlot, isAdSlotVisible } from '@/src/shared/ui/ad-slot';
 import { IconButton } from '@/src/shared/ui/icon-button';
 import { ButtonGroup } from '@/src/shared/ui/shadcn/button-group';
 
@@ -388,7 +387,7 @@ function CanvasView({ photo }: { photo: Photo }) {
   );
 }
 
-/** The editor for the active photo: toolbar, canvas, details and the canvas ad slot. */
+/** The editor for the active photo: toolbar, canvas and details. */
 export function PhotoCanvas({ photoId }: { photoId: string }) {
   const photo = usePhotoStore((s) => s.photos[photoId]);
   if (!photo) return null;
@@ -400,11 +399,6 @@ export function PhotoCanvas({ photoId }: { photoId: string }) {
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Keyed so comparing resets when the selection changes. */}
       <CanvasView key={`${photo.id}:${selectionKey}`} photo={photo} />
-      {isAdSlotVisible() ? (
-        <div className="shrink-0 border-t bg-sidebar px-3 py-2">
-          <AdSlot zone="canvas" />
-        </div>
-      ) : null}
     </div>
   );
 }

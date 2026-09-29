@@ -16,7 +16,6 @@ import {
   webApplicationSchema,
   websiteSchema,
 } from '@/src/shared/lib/seo';
-import { AdSlot } from '@/src/shared/ui/ad-slot';
 import { FaqList } from '@/src/shared/ui/faq-list';
 import { JsonLd } from '@/src/shared/ui/json-ld';
 import { Button } from '@/src/shared/ui/shadcn/button';
@@ -78,8 +77,6 @@ export function HomePage() {
         </div>
         <ToolDirectory tools={listedTools} />
       </section>
-
-      <AdSlot zone="content" />
 
       <section aria-labelledby="questions" className="grid gap-3">
         <h2 id="questions" className="font-heading text-lg font-semibold">

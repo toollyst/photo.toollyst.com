@@ -1,6 +1,5 @@
 import { ShieldCheckIcon } from 'lucide-react';
 
-import { AdSlot } from '@/src/shared/ui/ad-slot';
 import { JsonLd } from '@/src/shared/ui/json-ld';
 import { ToolDirectory } from '@/src/widgets/tool-directory';
 
@@ -25,8 +24,6 @@ export function ToolsIndexPage() {
       </header>
 
       <ToolDirectory headingLevel="h2" />
-
-      <AdSlot zone="content" />
 
       <JsonLd data={toolsIndexJsonLd()} />
     </article>

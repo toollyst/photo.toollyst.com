@@ -16,8 +16,7 @@ declare global {
 
 /**
  * One Kakao AdFit banner. The SDK fills every `ins.kakao_ad_area` on the page
- * when it first loads; a unit that mounts after that (client navigation, the
- * canvas slot appearing) registers itself. Rendering a unit twice makes the
+ * when it first loads; a unit that mounts after that registers itself. Rendering a unit twice makes the
  * SDK request a new ad, so only already-loaded SDKs are asked to render.
  */
 export function AdfitUnit() {
