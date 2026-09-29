@@ -42,7 +42,8 @@ async function workspace(page: import('@playwright/test').Page) {
 }
 
 test('hovering anything moves or resizes nothing', async ({ page }) => {
-  test.setTimeout(120_000);
+  // Hovers every control one by one, so it grows with the tool list.
+  test.setTimeout(240_000);
   await workspace(page);
   const targets = page.locator(
     'header button:not([disabled]), footer button:not([disabled]), [role="tab"], section[aria-label] li, section[aria-label] button:not([disabled])',
