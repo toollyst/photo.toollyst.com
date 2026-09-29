@@ -4,12 +4,14 @@ import {
   editRequest,
   type FormValues,
   fieldSpec,
+  type PresetStep,
 } from '@photo/engine';
 import { getTool } from '@photo/tools';
 import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '@/src/shared/lib/image';
 
 import { cancelPipeline, schedulePipeline, stepRefs } from './pipeline';
+import { insertionIndex } from './selectors';
 import type {
   HistoryEntry,
   Photo,
@@ -67,6 +69,11 @@ type PhotoActions = {
     index: number,
     values?: FormValues,
   ) => string | null;
+  /**
+   * Adds several steps at once, e.g. a preset, after the selected step (or at
+   * the end). One undo removes them all. Unknown tools are skipped.
+   */
+  applySteps: (photoId: string, steps: PresetStep[], label: string) => void;
   /** Replaces a step's form values, as the tool form edits them. */
   updateStepValues: (
     photoId: string,
@@ -430,6 +437,31 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         return { steps, selection: { kind: 'step', stepId: step.id } };
       });
       return step.id;
+    },
+
+    applySteps: (photoId, list, label) => {
+      if (!get().photos[photoId]) return;
+      const others = get().order.filter((id) => id !== photoId);
+      const added: Step[] = list.flatMap(({ toolId, values }) => {
+        const tool = getTool(toolId);
+        return tool
+          ? [
+              {
+                id: crypto.randomUUID(),
+                toolId,
+                values: initialValues(tool, values, others),
+                enabled: true,
+              },
+            ]
+          : [];
+      });
+      if (!added.length) return;
+      change(photoId, label, (photo) => {
+        const at = insertionIndex(photo);
+        const steps = [...photo.steps];
+        steps.splice(at, 0, ...added);
+        return { steps, selection: { kind: 'output' } };
+      });
     },
 
     updateStepValues: (photoId, stepId, values) => {
