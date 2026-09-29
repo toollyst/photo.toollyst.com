@@ -12,8 +12,9 @@ import {
   toolHandles,
   valuesOf,
 } from '@photo/engine';
-import { getTool } from '@photo/tools';
+import { getTool, presets } from '@photo/tools';
 import {
+  BookmarkIcon,
   DiamondIcon,
   EyeIcon,
   EyeOffIcon,
@@ -29,6 +30,7 @@ import {
 import { useState } from 'react';
 import {
   type Frame,
+  isStepOn,
   nodeOf,
   type Photo,
   type Step,
@@ -151,8 +153,13 @@ function CanvasView({ photo }: { photo: Photo }) {
 
   const tool = node.kind === 'step' ? getTool(node.step.toolId) : undefined;
   const handles =
-    node.kind === 'step' && node.step.enabled
+    node.kind === 'step' && isStepOn(photo, node.step)
       ? handlesFor(node.step, lab)
+      : null;
+  const PresetIcon =
+    node.kind === 'group'
+      ? (presets.find((preset) => preset.id === node.group.presetId)?.icon ??
+        BookmarkIcon)
       : null;
   const editing = !!handles && !preview;
 
@@ -161,21 +168,28 @@ function CanvasView({ photo }: { photo: Photo }) {
       ? 'Source'
       : node.kind === 'output'
         ? 'Output'
-        : `Step ${node.index + 1} · ${tool?.name ?? 'Step'}`;
+        : node.kind === 'group'
+          ? node.group.name
+          : (tool?.name ?? 'Unavailable tool');
   const Icon =
     node.kind === 'source'
       ? ImageIcon
       : node.kind === 'output'
         ? DiamondIcon
-        : (tool?.icon ?? ImageIcon);
-  const before =
-    node.kind === 'step'
-      ? node.index === 0
-        ? 'Source'
-        : `Step ${node.index}`
-      : 'Source';
+        : (PresetIcon ?? tool?.icon ?? ImageIcon);
+  // Steps are named by their tool: the Steps list has no numbers to match.
+  const first =
+    node.kind === 'step' ? node.index : node.kind === 'group' ? node.start : 0;
+  const previous =
+    first > 0 ? getTool(photo.steps[first - 1].toolId) : undefined;
+  const before = previous?.name ?? 'Source';
   const baseName = stripExtension(photo.name);
-  const part = node.kind === 'step' ? `step-${node.index + 1}` : node.kind;
+  const part =
+    node.kind === 'step'
+      ? (tool?.slug ?? 'step')
+      : node.kind === 'group'
+        ? 'preset'
+        : node.kind;
 
   const image: StageImage =
     node.kind === 'output'
@@ -196,14 +210,18 @@ function CanvasView({ photo }: { photo: Photo }) {
         ? node.input
         : node.frame;
   const detail =
-    node.kind === 'step'
-      ? node.step.enabled
-        ? (node.result?.summary ??
-          (tool ? tool.summarize(valuesOf(tool, node.step)) : ''))
+    node.kind === 'group'
+      ? node.group.enabled
+        ? `Preset · ${node.end - node.start + 1} steps`
         : 'bypassed · passes its input through'
-      : node.kind === 'output'
-        ? `${photo.steps.filter((s) => s.enabled).length} of ${photo.steps.length} steps on`
-        : photo.name;
+      : node.kind === 'step'
+        ? isStepOn(photo, node.step)
+          ? (node.result?.summary ??
+            (tool ? tool.summarize(valuesOf(tool, node.step)) : ''))
+          : 'bypassed · passes its input through'
+        : node.kind === 'output'
+          ? `${photo.steps.filter((s) => isStepOn(photo, s)).length} of ${photo.steps.length} steps on`
+          : photo.name;
 
   const stepFile = (key: string) => () => {
     const type = (SUPPORTED_IMAGE_TYPES as readonly string[]).includes(
@@ -256,12 +274,12 @@ function CanvasView({ photo }: { photo: Photo }) {
             icon={<SplitSquareHorizontalIcon />}
             onClick={() => setComparing((value) => !value)}
           />
-          {node.kind === 'step' ? (
+          {node.kind === 'step' || node.kind === 'group' ? (
             <DownloadButton
               className="bg-background"
               getFile={stepFile(node.frame.key)}
               fileName={`${baseName}-${part}`}
-              label={`Download step ${node.index + 1}`}
+              label={`Download ${title}`}
             />
           ) : node.kind === 'output' && tiles.length ? (
             <IconButton
@@ -322,7 +340,8 @@ function CanvasView({ photo }: { photo: Photo }) {
             <TriangleAlertIcon />
             <span>{node.result.error}</span>
           </Chip>
-        ) : node.kind === 'step' && !node.step.enabled ? (
+        ) : (node.kind === 'step' && !isStepOn(photo, node.step)) ||
+          (node.kind === 'group' && !node.group.enabled) ? (
           <Chip tone="warn">
             <EyeOffIcon />
             <span>Bypassed · showing its input</span>

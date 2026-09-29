@@ -1,20 +1,24 @@
 'use client';
 
-import { getTool } from '@photo/tools';
+import { getTool, presets } from '@photo/tools';
 import {
+  BookmarkIcon,
   ClipboardCopyIcon,
   DiamondIcon,
   ImageIcon,
   SlidersHorizontalIcon,
+  Trash2Icon,
+  UngroupIcon,
 } from 'lucide-react';
 import {
+  isStepOn,
   nodeOf,
   outputOf,
   type Photo,
   usePhotoStore,
 } from '@/src/entities/photo';
 import { TileDownloads } from '@/src/features/download-image';
-import { StepHeaderActions } from '@/src/features/edit-steps';
+import { GroupActions, StepHeaderActions } from '@/src/features/edit-steps';
 import {
   copyToolSnippet,
   LayerInspector,
@@ -86,6 +90,90 @@ function PhotoSettings({ photo }: { photo: Photo }) {
   const lab = useLabMode();
   const node = nodeOf(photo, results);
 
+  if (node.kind === 'group') {
+    const { group, start, end } = node;
+    const Icon =
+      presets.find((preset) => preset.id === group.presetId)?.icon ??
+      BookmarkIcon;
+    const store = usePhotoStore.getState();
+    return (
+      <>
+        <Header icon={<Icon />} title={group.name} srSuffix=" preset">
+          <span className="shrink-0 rounded-md bg-brand/10 px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-brand">
+            Preset
+          </span>
+          <span className="flex-1" />
+          <GroupActions
+            photoId={photo.id}
+            groupId={group.id}
+            name={group.name}
+            enabled={group.enabled}
+            first={start === 0}
+            last={end === photo.steps.length - 1}
+          />
+        </Header>
+        <div
+          className={cn(
+            'grid grid-cols-1 gap-3 px-4 py-4',
+            !group.enabled && 'opacity-60',
+          )}
+        >
+          <p className="text-sm text-muted-foreground">
+            These steps were added together. Pick one to change its settings.
+          </p>
+          <ol className="grid grid-cols-1 gap-1">
+            {photo.steps.slice(start, end + 1).map((step) => {
+              const tool = getTool(step.toolId);
+              const StepIcon = tool?.icon ?? SlidersHorizontalIcon;
+              return (
+                <li key={step.id}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      store.select(photo.id, { kind: 'step', stepId: step.id })
+                    }
+                    className="flex min-h-9 w-full items-center gap-2.5 rounded-xl border px-3 py-1.5 text-left text-sm transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40"
+                  >
+                    <StepIcon className="size-4 shrink-0 text-muted-foreground" />
+                    <span
+                      className={cn(
+                        'min-w-0 flex-1 [overflow-wrap:anywhere]',
+                        !step.enabled && 'line-through opacity-60',
+                      )}
+                    >
+                      {tool?.name ?? 'Unavailable tool'}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => store.ungroup(photo.id, group.id)}
+            >
+              <UngroupIcon data-icon="inline-start" />
+              Ungroup steps
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="text-destructive"
+              onClick={() => store.removeGroup(photo.id, group.id)}
+            >
+              <Trash2Icon data-icon="inline-start" />
+              Remove preset
+            </Button>
+          </div>
+        </div>
+      </>
+    );
+  }
+
   if (node.kind === 'step') {
     const { step, index } = node;
     const tool = getTool(step.toolId);
@@ -148,7 +236,7 @@ function PhotoSettings({ photo }: { photo: Photo }) {
 
   if (node.kind === 'output') {
     const output = outputOf(photo, results);
-    const on = photo.steps.filter((step) => step.enabled).length;
+    const on = photo.steps.filter((step) => isStepOn(photo, step)).length;
     const change = percentChange(photo.source.size, output.size);
     return (
       <>

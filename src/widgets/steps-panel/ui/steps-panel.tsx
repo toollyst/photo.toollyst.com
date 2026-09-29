@@ -1,8 +1,10 @@
 'use client';
 
 import { valuesOf } from '@photo/engine';
-import { getTool } from '@photo/tools';
+import { getTool, presets } from '@photo/tools';
 import {
+  BookmarkIcon,
+  ChevronRightIcon,
   DiamondIcon,
   GripVerticalIcon,
   ImageIcon,
@@ -10,18 +12,22 @@ import {
   PlusIcon,
 } from 'lucide-react';
 import Image from 'next/image';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import {
   inputAt,
+  isStepOn,
   outputOf,
   type Photo,
   type PhotoResults,
   type Selection,
+  type Step,
+  stepRows,
   usePhotoStore,
 } from '@/src/entities/photo';
 import {
   currentStepDrag,
   endStepDrag,
+  GroupActions,
   StepActions,
   startStepDrag,
 } from '@/src/features/edit-steps';
@@ -54,7 +60,11 @@ type StepsPanelProps = {
 };
 
 const isSelected = (selection: Selection, key: string) =>
-  selection.kind === 'step' ? selection.stepId === key : selection.kind === key;
+  selection.kind === 'step'
+    ? selection.stepId === key
+    : selection.kind === 'group'
+      ? selection.groupId === key
+      : selection.kind === key;
 
 function Thumb({ src }: { src: string }) {
   return (
@@ -102,7 +112,8 @@ function Pipeline({
   onAddTool?: () => void;
 }) {
   const [mark, setMark] = useState<DropMark>(null);
-  const { select, moveStep, insertStep } = usePhotoStore.getState();
+  const { select, moveStep, insertStep, moveGroupTo } =
+    usePhotoStore.getState();
   const count = photo.steps.length;
 
   const choose = (selection: Selection) => {
@@ -111,25 +122,41 @@ function Pipeline({
   };
 
   /** Where a drop on this row would land, as an insert position in the steps. */
-  const target = (event: React.DragEvent, key: string, index: number) => {
+  const target = (
+    event: React.DragEvent,
+    key: string,
+    before: number,
+    after: number,
+  ) => {
     const drag = currentStepDrag();
     if (!drag) return null;
-    if (drag.kind === 'step' && drag.photoId !== photo.id) return null;
+    if (drag.kind !== 'tool' && drag.photoId !== photo.id) return null;
     if (key === 'source')
       return drag.kind === 'tool' ? { edge: 'after' as const, at: 0 } : null;
     if (key === 'end') return { edge: 'before' as const, at: count };
     const rect = event.currentTarget.getBoundingClientRect();
-    const before = event.clientY < rect.top + rect.height / 2;
+    const upper = event.clientY < rect.top + rect.height / 2;
     return {
-      edge: before ? ('before' as const) : ('after' as const),
-      at: before ? index : index + 1,
+      edge: upper ? ('before' as const) : ('after' as const),
+      at: upper ? before : after,
     };
   };
 
-  const dropProps = (key: string, index: number) => ({
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const rows = stepRows(photo);
+  // Which groups are open is this tab's view state: never saved, never undone.
+  const toggle = (groupId: string) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(groupId)) next.delete(groupId);
+      else next.add(groupId);
+      return next;
+    });
+
+  const dropProps = (key: string, before: number, after: number) => ({
     'data-drop': mark?.key === key ? mark.edge : undefined,
     onDragOver: (event: React.DragEvent) => {
-      const hit = target(event, key, index);
+      const hit = target(event, key, before, after);
       if (!hit) return;
       event.preventDefault();
       if (mark?.key !== key || mark.edge !== hit.edge)
@@ -137,7 +164,7 @@ function Pipeline({
     },
     onDragLeave: () => setMark(null),
     onDrop: (event: React.DragEvent) => {
-      const hit = target(event, key, index);
+      const hit = target(event, key, before, after);
       const drag = currentStepDrag();
       setMark(null);
       endStepDrag();
@@ -146,6 +173,8 @@ function Pipeline({
       if (drag.kind === 'tool') {
         insertStep(photo.id, drag.toolId, hit.at);
         onSelect?.();
+      } else if (drag.kind === 'group') {
+        moveGroupTo(photo.id, drag.groupId, hit.at);
       } else {
         const to = hit.at > drag.index ? hit.at - 1 : hit.at;
         moveStep(photo.id, drag.index, to);
@@ -153,12 +182,86 @@ function Pipeline({
     },
   });
 
+  const renderStep = (step: Step, index: number, inner: boolean) => {
+    const tool = getTool(step.toolId);
+    const result = results?.steps[step.id];
+    const Icon = tool?.icon ?? ListOrderedIcon;
+    const on = isStepOn(photo, step);
+    const detail = !on
+      ? 'bypassed'
+      : (result?.error ??
+        result?.summary ??
+        (tool ? tool.summarize(valuesOf(tool, step)) : ''));
+    return (
+      <li
+        key={step.id}
+        draggable
+        aria-current={isSelected(photo.selection, step.id)}
+        onDragStart={(event) =>
+          startStepDrag(event, { kind: 'step', photoId: photo.id, index })
+        }
+        onDragEnd={() => {
+          endStepDrag();
+          setMark(null);
+        }}
+        className={cn(rowClass, 'group/step', inner && 'ml-5')}
+        {...dropProps(step.id, index, index + 1)}
+      >
+        <span
+          className="grid w-4 shrink-0 cursor-grab place-items-center text-muted-foreground/70"
+          aria-hidden="true"
+        >
+          <GripVerticalIcon className="size-3.5" />
+        </span>
+        <button
+          type="button"
+          className={mainClass}
+          onClick={() => choose({ kind: 'step', stepId: step.id })}
+        >
+          <Thumb
+            src={result?.thumbUrl ?? inputAt(photo, results, index).thumbUrl}
+          />
+          <span className={cn('min-w-0 flex-1', !on && 'opacity-55')}>
+            <span className="flex items-center gap-1.5 text-sm font-medium">
+              <Icon className="size-3.5 text-muted-foreground" />
+              <span
+                className={cn(
+                  '[overflow-wrap:anywhere]',
+                  !on && 'line-through',
+                )}
+              >
+                {tool?.name ?? 'Unavailable tool'}
+              </span>
+            </span>
+            <span
+              className={cn(
+                'block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]',
+                result?.error && 'text-destructive',
+              )}
+            >
+              {detail}
+            </span>
+          </span>
+        </button>
+        <StepActions
+          photoId={photo.id}
+          index={index}
+          count={count}
+          enabled={step.enabled}
+          // Always takes its room, shown on hover, focus or selection, so
+          // the row never reflows.
+          className="invisible mr-1 group-focus-within/step:visible group-hover/step:visible group-aria-[current=true]/step:visible has-data-popup-open:visible max-lg:visible"
+        />
+      </li>
+    );
+  };
+
   return (
     <ol className="grid grid-cols-1 gap-0.5" aria-label={`${photo.name} steps`}>
       <li
         aria-current={isSelected(photo.selection, 'source')}
         className={rowClass}
-        {...dropProps('source', -1)}
+        {...dropProps('source', 0, 0)}
       >
         <button
           type="button"
@@ -180,84 +283,97 @@ function Pipeline({
         </button>
       </li>
 
-      {photo.steps.map((step, index) => {
-        const tool = getTool(step.toolId);
-        const result = results?.steps[step.id];
-        const Icon = tool?.icon ?? ListOrderedIcon;
-        const detail = !step.enabled
-          ? 'bypassed'
-          : (result?.error ??
-            result?.summary ??
-            (tool ? tool.summarize(valuesOf(tool, step)) : ''));
+      {rows.map((row, r) => {
+        if (row.kind === 'step') return renderStep(row.step, row.index, false);
+        const { group, start, end } = row;
+        const open = expanded.has(group.id);
+        const Icon =
+          presets.find((preset) => preset.id === group.presetId)?.icon ??
+          BookmarkIcon;
+        const size = end - start + 1;
         return (
-          <li
-            key={step.id}
-            draggable
-            aria-current={isSelected(photo.selection, step.id)}
-            onDragStart={(event) =>
-              startStepDrag(event, { kind: 'step', photoId: photo.id, index })
-            }
-            onDragEnd={() => {
-              endStepDrag();
-              setMark(null);
-            }}
-            className={cn(rowClass, 'group/step')}
-            {...dropProps(step.id, index)}
-          >
-            <span
-              className="grid w-4 shrink-0 cursor-grab place-items-center text-muted-foreground/70"
-              aria-hidden="true"
+          <Fragment key={group.id}>
+            <li
+              draggable
+              aria-current={isSelected(photo.selection, group.id)}
+              onDragStart={(event) =>
+                startStepDrag(event, {
+                  kind: 'group',
+                  photoId: photo.id,
+                  groupId: group.id,
+                })
+              }
+              onDragEnd={() => {
+                endStepDrag();
+                setMark(null);
+              }}
+              className={cn(rowClass, 'group/step')}
+              {...dropProps(group.id, start, open ? start : end + 1)}
             >
-              <GripVerticalIcon className="size-3.5" />
-            </span>
-            <button
-              type="button"
-              className={mainClass}
-              onClick={() => choose({ kind: 'step', stepId: step.id })}
-            >
-              <Thumb
-                src={
-                  result?.thumbUrl ?? inputAt(photo, results, index).thumbUrl
-                }
-              />
-              <span
-                className={cn('min-w-0 flex-1', !step.enabled && 'opacity-55')}
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-label={`${open ? 'Hide' : 'Show'} the steps in ${group.name}`}
+                onClick={() => toggle(group.id)}
+                className="grid size-4 shrink-0 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
               >
-                <span className="flex items-center gap-1.5 text-sm font-medium">
-                  <Icon className="size-3.5 text-muted-foreground" />
-                  <span
-                    className={cn(
-                      '[overflow-wrap:anywhere]',
-                      !step.enabled && 'line-through',
-                    )}
-                  >
-                    {tool?.name ?? 'Unavailable tool'}
-                  </span>
-                </span>
+                <ChevronRightIcon
+                  className={cn(
+                    'size-3.5 transition-transform motion-reduce:transition-none',
+                    open && 'rotate-90',
+                  )}
+                />
+              </button>
+              <button
+                type="button"
+                className={mainClass}
+                onClick={() => choose({ kind: 'group', groupId: group.id })}
+              >
+                <Thumb src={inputAt(photo, results, end + 1).thumbUrl} />
                 <span
                   className={cn(
-                    'block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]',
-                    result?.error && 'text-destructive',
+                    'min-w-0 flex-1',
+                    !group.enabled && 'opacity-55',
                   )}
                 >
-                  {detail}
+                  <span className="flex items-center gap-1.5 text-sm font-medium">
+                    <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span
+                      className={cn(
+                        '[overflow-wrap:anywhere]',
+                        !group.enabled && 'line-through',
+                      )}
+                    >
+                      {group.name}
+                    </span>
+                  </span>
+                  <span className="block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
+                    {group.enabled
+                      ? `Preset · ${size} ${size === 1 ? 'step' : 'steps'}`
+                      : 'bypassed'}
+                  </span>
                 </span>
-              </span>
-            </button>
-            <StepActions
-              photoId={photo.id}
-              index={index}
-              count={count}
-              enabled={step.enabled}
-              // Always takes its room, shown on hover, focus or selection, so
-              // the row never reflows.
-              className="invisible mr-1 group-focus-within/step:visible group-hover/step:visible group-aria-[current=true]/step:visible has-data-popup-open:visible max-lg:visible"
-            />
-          </li>
+              </button>
+              <GroupActions
+                photoId={photo.id}
+                groupId={group.id}
+                name={group.name}
+                enabled={group.enabled}
+                first={r === 0}
+                last={r === rows.length - 1}
+                className="invisible mr-1 group-focus-within/step:visible group-hover/step:visible group-aria-[current=true]/step:visible has-data-popup-open:visible max-lg:visible"
+              />
+            </li>
+            {open
+              ? photo.steps
+                  .slice(start, end + 1)
+                  .map((step, i) => renderStep(step, start + i, true))
+              : null}
+          </Fragment>
         );
       })}
 
-      <li className={cn(dropClass, 'pt-1')} {...dropProps('end', count)}>
+      <li className={cn(dropClass, 'pt-1')} {...dropProps('end', count, count)}>
         <button
           type="button"
           onClick={onAddTool}
