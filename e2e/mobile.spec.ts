@@ -1,0 +1,70 @@
+import {
+  expect,
+  expectNoHorizontalOverflow,
+  LONG_NAME,
+  openWithPicker,
+  photo,
+  test,
+  ui,
+} from './fixtures';
+
+const tab = (page: import('@playwright/test').Page, name: string) =>
+  page
+    .getByRole('navigation', { name: 'Sections' })
+    .getByRole('button', { name, exact: true });
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+});
+
+test('the bottom tabs show one view at a time', async ({ page }) => {
+  const { photosPanel, stepsPanel, toolsPanel, settingsPanel, canvas } =
+    ui(page);
+  await expect(canvas).toBeVisible();
+  await expect(photosPanel).toBeHidden();
+
+  await tab(page, 'Photos').click();
+  await expect(photosPanel).toBeVisible();
+  await expect(stepsPanel).toBeVisible();
+  await expect(canvas).toBeHidden();
+
+  await tab(page, 'Tools').click();
+  await expect(toolsPanel).toBeVisible();
+  await expect(settingsPanel).toBeHidden();
+
+  await tab(page, 'Settings').click();
+  await expect(settingsPanel).toBeVisible();
+  await expect(toolsPanel).toBeHidden();
+});
+
+test('nothing scrolls sideways, even with long names', async ({ page }) => {
+  await expectNoHorizontalOverflow(page);
+  await openWithPicker(page, [photo(LONG_NAME)]);
+  await expectNoHorizontalOverflow(page);
+  for (const name of ['Photos', 'Tools', 'Settings', 'Canvas']) {
+    await tab(page, name).click();
+    await expectNoHorizontalOverflow(page);
+  }
+});
+
+test('photos and steps split the photos view', async ({ page }) => {
+  const { photosPanel, stepsPanel } = ui(page);
+  await tab(page, 'Photos').click();
+  const a = await photosPanel.boundingBox();
+  const b = await stepsPanel.boundingBox();
+  expect(Math.abs((a?.height ?? 0) - (b?.height ?? 0))).toBeLessThan(4);
+});
+
+test('opening a photo shows it on the canvas', async ({ page }) => {
+  const { canvas } = ui(page);
+  await openWithPicker(page, [photo('phone.png')]);
+  await expect(canvas.getByRole('img', { name: /phone\.png/ })).toBeVisible();
+  await tab(page, 'Photos').click();
+  await expect(ui(page).photoRows).toHaveCount(1);
+});
+
+test('desktop layout shortcuts do nothing on phones', async ({ page }) => {
+  await page.keyboard.press('ControlOrMeta+b');
+  await tab(page, 'Photos').click();
+  await expect(ui(page).photosPanel).toBeVisible();
+});
