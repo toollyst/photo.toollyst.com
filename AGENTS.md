@@ -71,7 +71,7 @@ tools/          툴 카탈로그: 폴더 하나가 툴 하나(defineTool 신청�
 | --- | --- |
 | 라우트 | `app/(workspace)/` — 공통 layout이 워크스페이스 셸을 그리고, 각 `page.tsx`는 Start 탭에 보일 내용(SEO용 글)만 렌더링 |
 | 셸 조합 | `src/pages/workspace` (창 배치, 전역 단축키, 기록 동기화 시작) |
-| Start 탭 내용 | `src/pages/home` (도구 페이지도 같은 방식으로 `src/pages/tool-<slug>`) |
+| Start 탭 내용 | `src/pages/home`, 도구 페이지 `src/pages/tool`(내용은 `content/<slug>.ts`), 도구 목록 `src/pages/tools-index` |
 | 창 | `src/widgets/` — `photos-panel`, `steps-panel`, `photo-canvas`, `editor-tabs`, `tools-panel`, `settings-panel`, `status-bar`, `app-header`, `mobile-nav`, `command-palette` |
 | 사진과 파이프라인 | `src/entities/photo` — 단계(툴 신청서) 목록, 렌더 워커 연동, Undo/Redo (zustand) |
 | 캔버스 엔진과 툴 | `engine/`, `tools/` (위 "FSD 밖의 모듈") |
@@ -97,7 +97,7 @@ tools/          툴 카탈로그: 폴더 하나가 툴 하나(defineTool 신청�
 
 1. 필요한 능력이 엔진에 있는지 봅니다. 없으면 레이어부터 추가합니다(`engine/layers/<kind>/`, `layers/index.ts`, `layers/renderers.ts`). 여러 툴이 다시 쓸 수 있게 일반적으로 만듭니다.
 2. `tools/<slug>/index.ts`에 신청서를 만들고 `tools/index.ts` 목록에 추가합니다. 설정 UI는 스키마에서 자동으로 만들어지므로 UI 코드를 쓰지 않습니다.
-3. `app/(workspace)/tools/<slug>/page.tsx`와 `src/pages/tool-<slug>`로 도구 페이지를 만듭니다. 모든 도구에 필요합니다(아래 SEO / AEO 참고).
+3. `src/pages/tool/content/<slug>.ts`에 도구 페이지 내용(`ToolPageContent`)을 쓰고 `content/index.ts`에 추가합니다. `/tools/<slug>` 페이지는 자동으로 생성되고, 내용이 없으면 빌드가 실패합니다(아래 SEO / AEO 참고).
 4. `e2e/tools.spec.ts`에 동작 테스트를 추가합니다.
 
 툴을 없앨 때는 폴더와 목록의 한 줄만 지웁니다. 엔진 레이어는 남겨 둡니다.
@@ -117,6 +117,27 @@ tools/          툴 카탈로그: 폴더 하나가 툴 하나(defineTool 신청�
 - 광고가 핵심 동작을 가리거나 방해하면 안 됩니다. 업로드, 결과 미리보기, 다운로드 버튼이 여기에 해당합니다.
 - 광고 슬롯은 `src/shared/ui/ad-slot`의 `AdSlot` 하나로 통일합니다. 위치는 캔버스 아래(`canvas`)와 Start/도구 페이지 본문(`content`) 두 곳입니다.
 - 광고 네트워크를 붙이기 전까지 프로덕션에서는 슬롯을 렌더링하지 않고, 개발 모드에서만 자리 표시를 보여줍니다(`src/shared/config/ads.ts`).
+
+## SEO / AEO
+
+광고를 따로 집행하지 않으므로 유입은 검색(Google, Bing, Naver)과 AI 답변 엔진(ChatGPT, Perplexity, Google AI Overviews)에서 옵니다. **도구 하나가 곧 검색 랜딩 페이지 하나입니다.**
+
+- 모든 도구는 `/tools/<slug>` 페이지를 가집니다. `app/(workspace)/tools/[slug]`가 `@/tools` 목록으로 모든 페이지를 정적으로 만들고, `sitemap.xml`, `llms.txt`, `/tools` 목록, Start 탭의 도구 목록에도 자동으로 들어갑니다.
+- 도구 페이지에서 사진을 열면(드롭, 붙여넣기, 파일 선택) 그 도구가 단계로 바로 추가됩니다(`setPendingTool`). 검색으로 들어온 사람이 바로 결과를 얻게 하기 위해서입니다.
+- 도구를 페이지로 연결할 때는 `ToolDirectory`(`src/widgets/tool-directory`)의 `<a href>` 링크를 씁니다. 버튼만 있으면 검색엔진이 페이지를 찾지 못하고 sitelinks도 생기지 않습니다.
+- 메타데이터와 구조화 데이터는 `src/shared/lib/seo.ts`로만 만듭니다. 직접 `<meta>`나 JSON-LD를 쓰지 않습니다.
+  - 일반 페이지: `pageMetadata({ title, description, path })` (canonical, Open Graph, Twitter 포함)
+  - 도구 페이지: `src/pages/tool/content/<slug>.ts`의 `ToolPageContent` 하나로 화면(h1, 소개, 단계, 기능, FAQ, 관련 도구), 메타데이터, 구조화 데이터를 모두 만듭니다. 그래서 화면과 구조화 데이터가 어긋나지 않습니다.
+- 도구 페이지 본문 작성 규칙:
+  - `h1`과 `title`은 사람들이 검색하는 작업 이름으로 씁니다(예: "Resize an image", 도구 이름 "Resize"가 아니라).
+  - `intro`(h1 바로 아래)에서 질문에 바로 답합니다. 답변 엔진은 이 문장을 인용합니다.
+  - `description`은 140~160자로 씁니다. 페이지마다 달라야 합니다.
+  - FAQ는 실제로 검색되는 질문 3~6개로 구성합니다. 답은 첫 문장만 읽어도 이해되게 씁니다.
+  - `related`에 관련 도구 3개를 넣습니다. 도구 페이지끼리 서로 링크됩니다.
+  - 도구가 실제로 하는 일만 씁니다. 없는 기능(예: HEIC 열기)을 약속하지 않습니다.
+- 본문은 정적 HTML에 들어가야 합니다. 도구 페이지 내용을 mount 후에만 렌더링하지 않습니다.
+- `robots.txt`, `sitemap.xml`, `llms.txt`는 `src/app/seo`에서 만들고, `app/`에는 `force-static` 진입점만 둡니다.
+- 공유 이미지(OG)는 외부 CDN에 올리고 `siteConfig.ogImage`에 URL을 넣습니다. Vercel에서 이미지를 생성하거나 서빙하지 않습니다(`opengraph-image.tsx` 금지).
 
 ## UI/UX 원칙
 
