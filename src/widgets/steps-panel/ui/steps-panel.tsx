@@ -251,7 +251,9 @@ function Pipeline({
               index={index}
               count={count}
               enabled={step.enabled}
-              className="mr-1 hidden group-focus-within/step:flex group-hover/step:flex group-aria-[current=true]/step:flex max-lg:flex"
+              // Always takes its room, shown on hover, focus or selection, so
+              // the row never reflows.
+              className="invisible mr-1 group-focus-within/step:visible group-hover/step:visible group-aria-[current=true]/step:visible has-data-popup-open:visible max-lg:visible"
             />
           </li>
         );

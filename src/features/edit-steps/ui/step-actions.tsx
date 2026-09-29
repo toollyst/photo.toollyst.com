@@ -3,6 +3,7 @@
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  EllipsisIcon,
   EyeIcon,
   EyeOffIcon,
   Trash2Icon,
@@ -11,7 +12,15 @@ import {
 import { usePhotoStore } from '@/src/entities/photo';
 import { cn } from '@/src/shared/lib/utils';
 import { IconButton } from '@/src/shared/ui/icon-button';
+import { Button } from '@/src/shared/ui/shadcn/button';
 import { ButtonGroup } from '@/src/shared/ui/shadcn/button-group';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/src/shared/ui/shadcn/dropdown-menu';
 
 type StepActionsProps = {
   photoId: string;
@@ -23,7 +32,10 @@ type StepActionsProps = {
 
 const groupButton = 'bg-background text-muted-foreground';
 
-/** Bypass, move and remove for one step, as a single button group. */
+/**
+ * Bypass, plus a menu to move or remove, for one step row. Kept to two buttons
+ * so the row can always leave room for them and never reflows on hover.
+ */
 export function StepActions({
   photoId,
   index,
@@ -43,32 +55,44 @@ export function StepActions({
         icon={enabled ? <EyeIcon /> : <EyeOffIcon />}
         onClick={() => toggleStep(photoId, index)}
       />
-      <IconButton
-        variant="outline"
-        size="icon-xs"
-        className={groupButton}
-        label="Move up"
-        disabled={index === 0}
-        icon={<ArrowUpIcon />}
-        onClick={() => moveStep(photoId, index, index - 1)}
-      />
-      <IconButton
-        variant="outline"
-        size="icon-xs"
-        className={groupButton}
-        label="Move down"
-        disabled={index === count - 1}
-        icon={<ArrowDownIcon />}
-        onClick={() => moveStep(photoId, index, index + 1)}
-      />
-      <IconButton
-        variant="outline"
-        size="icon-xs"
-        className={cn(groupButton, 'hover:text-destructive')}
-        label="Remove step"
-        icon={<Trash2Icon />}
-        onClick={() => removeStep(photoId, index)}
-      />
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant="outline"
+              size="icon-xs"
+              aria-label="More step actions"
+              className={groupButton}
+            />
+          }
+        >
+          <EllipsisIcon />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-40">
+          <DropdownMenuItem
+            disabled={index === 0}
+            onClick={() => moveStep(photoId, index, index - 1)}
+          >
+            <ArrowUpIcon />
+            Move up
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={index === count - 1}
+            onClick={() => moveStep(photoId, index, index + 1)}
+          >
+            <ArrowDownIcon />
+            Move down
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            onClick={() => removeStep(photoId, index)}
+          >
+            <Trash2Icon />
+            Remove step
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </ButtonGroup>
   );
 }
