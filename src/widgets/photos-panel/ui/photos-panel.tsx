@@ -106,6 +106,13 @@ function PhotoRow({ photo }: { photo: Photo }) {
             unoptimized
             className="object-cover"
           />
+          {/* Over the thumbnail, so the text beside it never reflows. */}
+          {computing ? (
+            <span className="absolute inset-0 grid place-items-center bg-background/60">
+              <LoaderCircleIcon className="size-4 animate-spin text-muted-foreground" />
+              <span className="sr-only">Updating</span>
+            </span>
+          ) : null}
         </span>
         <span className="min-w-0 flex-1">
           <span
@@ -119,19 +126,20 @@ function PhotoRow({ photo }: { photo: Photo }) {
           <span className="block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
             {count} step{count === 1 ? '' : 's'} ·{' '}
             {formatDimensions(output.width, output.height)}
-            {computing ? ' · updating' : ''}
           </span>
         </span>
         {historyOn ? (
+          // Hidden copies of both words size the badge, so the name beside
+          // it never rewraps when it changes.
           <span
             className={cn(
-              'rounded-full px-1.5 py-0.5 text-[10.5px] font-medium',
+              "grid rounded-full px-1.5 py-0.5 text-center text-[10.5px] font-medium before:invisible before:col-start-1 before:row-start-1 before:content-['Saved'] after:invisible after:col-start-1 after:row-start-1 after:content-['Saving'] *:col-start-1 *:row-start-1",
               saved
                 ? 'bg-success/10 text-success'
                 : 'bg-muted text-muted-foreground',
             )}
           >
-            {saved ? 'Saved' : 'Saving'}
+            <span>{saved ? 'Saved' : 'Saving'}</span>
           </span>
         ) : null}
       </button>
