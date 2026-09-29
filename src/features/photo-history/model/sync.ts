@@ -1,13 +1,16 @@
-import { outputOf, usePhotoStore } from '@/src/entities/photo';
+import { outputOf, type Photo, usePhotoStore } from '@/src/entities/photo';
 import {
   isOpfsAvailable,
   requestPersistentStorage,
 } from '@/src/shared/lib/opfs';
+import { onWindowResume } from '@/src/shared/lib/window-resume';
 import { toast } from '@/src/shared/ui/shadcn/toast';
 
 import {
   deleteSavedPhoto,
   listSavedPhotoIds,
+  listSavedVersions,
+  loadSavedPhoto,
   loadSavedPhotos,
   readHistoryEnabled,
   savePhoto,
@@ -19,11 +22,15 @@ import {
   saveWorkspace,
 } from '../lib/workspace';
 import { setActivePhotoHint, setHistoryHint } from './hint';
-import { useHistoryStore } from './store';
+import { isHistoryBusy, useHistoryStore } from './store';
 
 /*
  * Keeps browser storage in step with the open photos while history is on.
  * Writes are debounced and skip photos whose steps are still recalculating.
+ *
+ * Every tab of the site shares that storage. When a tab comes back to the
+ * front it catches up with what other tabs did meanwhile: history turned on
+ * or off, and photos added, edited or removed.
  */
 
 const FLUSH_DELAY_MS = 600;
@@ -37,7 +44,10 @@ const lastSaved = new Map<string, SavedMark>();
 /** The workspace (tabs, active photo, order) as last written. */
 let lastWorkspace = '';
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
+/** Held while writing or catching up, so the two never overlap. */
 let flushing = false;
+/** Set once saved photos are restored; there's nothing to catch up on before. */
+let ready = false;
 
 const history = useHistoryStore.setState;
 
@@ -70,6 +80,12 @@ const workspaceNow = () => {
   return { order, tabs, activeId };
 };
 
+const savedMark = (photo: Photo): SavedMark => ({
+  updatedAt: photo.updatedAt,
+  outputUrl: photo.savedOutput?.url ?? null,
+  selection: JSON.stringify(photo.selection),
+});
+
 const markFor = (photoId: string): SavedMark | null => {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) return null;
@@ -98,6 +114,11 @@ async function flush() {
   flushing = true;
   let waiting = false;
   try {
+    // Another tab may have turned history off and deleted everything.
+    if (!(await readHistoryEnabled())) {
+      adoptHistoryOff();
+      return;
+    }
     const { photos, computing } = usePhotoStore.getState();
     for (const id of [...lastSaved.keys()]) {
       if (photos[id]) continue;
@@ -213,6 +234,101 @@ export async function disableHistory() {
   });
 }
 
+/** Another tab turned history off: stop saving, but keep the photos open here. */
+function adoptHistoryOff() {
+  lastSaved.clear();
+  lastWorkspace = '';
+  history({ mode: 'off', saved: {}, saveState: 'saved' });
+  setHistoryHint('off');
+  void refreshUsage();
+  toast.add({
+    type: 'info',
+    title: 'History was turned off in another tab',
+    description: 'Photos open here stay until you close this tab.',
+  });
+}
+
+/** Another tab turned history on: photos open here are saved too. */
+function adoptHistoryOn() {
+  history({ mode: 'on' });
+  setHistoryHint('on');
+  toast.add({
+    type: 'info',
+    title: 'History was turned on in another tab',
+    description: 'Photos open here are saved in this browser too.',
+  });
+}
+
+/** Swaps in the version another tab saved, keeping its tab and place. */
+function replacePhoto(fresh: Photo) {
+  const store = usePhotoStore.getState();
+  const { tabs, order, activeId } = store;
+  store.removePhoto(fresh.id);
+  store.addPhotos([fresh], { open: false });
+  usePhotoStore.setState({ tabs, order, activeId });
+  if (activeId === fresh.id) store.openPhoto(fresh.id);
+}
+
+/** Brings in photos that other tabs added, edited or removed. */
+async function pullSavedPhotos() {
+  const versions = await listSavedVersions();
+  const photoNow = (id: string) => usePhotoStore.getState().photos[id];
+
+  for (const [id, mark] of [...lastSaved]) {
+    if (versions.has(id)) continue;
+    lastSaved.delete(id);
+    markSaved(id, false);
+    // Removed elsewhere. If it changed here since, it's saved again instead.
+    if (photoNow(id)?.updatedAt === mark.updatedAt)
+      usePhotoStore.getState().removePhoto(id);
+  }
+
+  const added: Photo[] = [];
+  for (const [id, updatedAt] of versions) {
+    const mark = lastSaved.get(id);
+    const photo = photoNow(id);
+    // Removed here and about to be deleted, or unchanged elsewhere.
+    if (!mark !== !photo || mark?.updatedAt === updatedAt) continue;
+    // Edited here too: this tab's version wins when it saves.
+    if (photo && photo.updatedAt !== mark?.updatedAt) continue;
+    const fresh = await loadSavedPhoto(id);
+    if (!fresh) continue;
+    lastSaved.set(id, savedMark(fresh));
+    markSaved(id, true);
+    if (photo) replacePhoto(fresh);
+    else added.push(fresh);
+  }
+  if (added.length) usePhotoStore.getState().addPhotos(added, { open: false });
+}
+
+/** Runs when this tab comes back to the front. */
+async function catchUp() {
+  const { availability, mode } = useHistoryStore.getState();
+  if (!ready || availability !== 'available' || isHistoryBusy(mode)) return;
+  if (flushing) {
+    setTimeout(() => void catchUp(), 200);
+    return;
+  }
+  flushing = true;
+  try {
+    const enabled = await readHistoryEnabled();
+    if (!enabled) {
+      if (useHistoryStore.getState().mode === 'on') adoptHistoryOff();
+      return;
+    }
+    if (useHistoryStore.getState().mode === 'off') adoptHistoryOn();
+    await pullSavedPhotos();
+    // This tab is in front now, so its workspace is the one to come back to.
+    await writeWorkspace();
+    void refreshUsage();
+  } catch {
+    // Catching up is best effort; the next save or resume tries again.
+  } finally {
+    flushing = false;
+  }
+  scheduleFlush();
+}
+
 /** Reopens the saved tabs and active photo, and restores the Photos order. */
 async function restoreWorkspace() {
   // A workspace that can't be read only costs the open tabs, not the photos.
@@ -240,16 +356,13 @@ export function startHistorySync(): () => void {
     if (cancelled) return;
     history({ availability: available ? 'available' : 'unavailable' });
     if (!available) return setHistoryHint('unavailable');
-    if (!(await readHistoryEnabled())) return setHistoryHint('off');
+    if (!(await readHistoryEnabled())) {
+      ready = true;
+      return setHistoryHint('off');
+    }
     const photos = await loadSavedPhotos();
     if (cancelled) return;
-    for (const photo of photos) {
-      lastSaved.set(photo.id, {
-        updatedAt: photo.updatedAt,
-        outputUrl: photo.savedOutput?.url ?? null,
-        selection: JSON.stringify(photo.selection),
-      });
-    }
+    for (const photo of photos) lastSaved.set(photo.id, savedMark(photo));
     const store = usePhotoStore.getState();
     store.addPhotos(photos, { open: false });
     await restoreWorkspace();
@@ -260,6 +373,7 @@ export function startHistorySync(): () => void {
       ),
     });
     setHistoryHint('on');
+    ready = true;
     void refreshUsage();
   })();
 
@@ -277,8 +391,11 @@ export function startHistorySync(): () => void {
     }
   });
 
+  const stopResume = onWindowResume(() => void catchUp());
+
   return () => {
     cancelled = true;
     unsubscribe();
+    stopResume();
   };
 }

@@ -136,33 +136,55 @@ async function readAsset(
   });
 }
 
+/** Each saved photo's id and when it last changed, read without its images. */
+export async function listSavedVersions(): Promise<Map<string, number>> {
+  const versions = new Map<string, number>();
+  for (const id of await listSavedPhotoIds()) {
+    try {
+      const metaFile = await readOpfsFile(`${PHOTOS}/${id}/meta.json`);
+      if (!metaFile) continue;
+      const meta = JSON.parse(await metaFile.text()) as { updatedAt: number };
+      versions.set(id, meta.updatedAt);
+    } catch {
+      // Skip entries we cannot read.
+    }
+  }
+  return versions;
+}
+
+/** Restores one saved photo, or null when it is gone or broken. */
+export async function loadSavedPhoto(id: string): Promise<Photo | null> {
+  const dir = `${PHOTOS}/${id}`;
+  try {
+    const metaFile = await readOpfsFile(`${dir}/meta.json`);
+    if (!metaFile) return null;
+    const meta = migrate(JSON.parse(await metaFile.text()));
+    const source = await readAsset(dir, 'source', meta.source);
+    if (!source) return null;
+    const savedOutput = meta.output
+      ? ((await readAsset(dir, 'output', meta.output)) ?? undefined)
+      : undefined;
+    return {
+      id: meta.id,
+      name: meta.name,
+      source,
+      steps: meta.steps,
+      selection: meta.selection,
+      createdAt: meta.createdAt,
+      updatedAt: meta.updatedAt,
+      savedOutput,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** Restores every saved photo. Broken entries are skipped. */
 export async function loadSavedPhotos(): Promise<Photo[]> {
   const photos: Photo[] = [];
   for (const id of await listSavedPhotoIds()) {
-    const dir = `${PHOTOS}/${id}`;
-    try {
-      const metaFile = await readOpfsFile(`${dir}/meta.json`);
-      if (!metaFile) continue;
-      const meta = migrate(JSON.parse(await metaFile.text()));
-      const source = await readAsset(dir, 'source', meta.source);
-      if (!source) continue;
-      const savedOutput = meta.output
-        ? ((await readAsset(dir, 'output', meta.output)) ?? undefined)
-        : undefined;
-      photos.push({
-        id: meta.id,
-        name: meta.name,
-        source,
-        steps: meta.steps,
-        selection: meta.selection,
-        createdAt: meta.createdAt,
-        updatedAt: meta.updatedAt,
-        savedOutput,
-      });
-    } catch {
-      // Skip entries we cannot read.
-    }
+    const photo = await loadSavedPhoto(id);
+    if (photo) photos.push(photo);
   }
   return photos.sort((a, b) => a.createdAt - b.createdAt);
 }
