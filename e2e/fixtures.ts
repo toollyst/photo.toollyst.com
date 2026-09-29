@@ -98,6 +98,47 @@ export async function stubHeicDecoder(page: Page, { fail = false } = {}) {
   );
 }
 
+/**
+ * Serves stand-ins for the background remover the render worker loads from
+ * CDNs: a runtime whose "model" keeps the left half of the photo as the
+ * subject. `delay` holds the model download back; `fail` makes it fail.
+ */
+export async function stubCutoutModel(
+  page: Page,
+  { delay = 0, fail = false } = {},
+) {
+  await page
+    .context()
+    .route('https://cdn.jsdelivr.net/npm/onnxruntime-web@*/**', (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        body: `
+          export const env = { wasm: {} };
+          export class Tensor {
+            constructor(type, data, dims) { Object.assign(this, { type, data, dims }); }
+          }
+          export const InferenceSession = {
+            async create() {
+              return {
+                inputNames: ['input'],
+                outputNames: ['mask'],
+                async run(feeds) {
+                  const [, , h, w] = feeds.input.dims;
+                  const data = new Float32Array(w * h);
+                  for (let i = 0; i < data.length; i++) data[i] = i % w < w / 2 ? 1 : 0;
+                  return { mask: { data } };
+                },
+              };
+            },
+          };`,
+      }),
+    );
+  await page.context().route('https://huggingface.co/**', async (route) => {
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    await route.fulfill(fail ? { status: 503, body: '' } : { body: 'model' });
+  });
+}
+
 export const textFile = (name = 'notes.txt'): TestFile => ({
   name,
   mimeType: 'text/plain',

@@ -12,8 +12,10 @@ import { addVignette } from './add-vignette';
 import { adjustColors } from './adjust-colors';
 import { autoEnhance } from './auto-enhance';
 import { blackAndWhite } from './black-and-white';
+import { blurBackground } from './blur-background';
 import { blurImage } from './blur-image';
 import { carouselSplitter } from './carousel-splitter';
+import { changeBackgroundColor } from './change-background-color';
 import { changeHue } from './change-hue';
 import { circleCrop } from './circle-crop';
 import { collage } from './collage';
@@ -51,6 +53,7 @@ import { pixelateImage } from './pixelate-image';
 import { pngToJpg } from './png-to-jpg';
 import { pngToWebp } from './png-to-webp';
 import { polaroidFrame } from './polaroid-frame';
+import { removeBackground } from './remove-background';
 import { resizeImage } from './resize-image';
 import { rotateFlip } from './rotate-flip';
 import { rotateImage } from './rotate-image';
@@ -81,6 +84,8 @@ export const tools: readonly AnyTool[] = [
   compressTo500kb,
   resizeImage,
   cropImage,
+  removeBackground,
+  changeBackgroundColor,
   socialMediaSize,
   rotateFlip,
   addBorder,
@@ -103,6 +108,7 @@ export const tools: readonly AnyTool[] = [
   disposableCamera,
   duotoneEffect,
   blurImage,
+  blurBackground,
   pixelateImage,
   tiltShift,
   addGrain,
