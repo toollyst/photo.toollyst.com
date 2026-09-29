@@ -53,18 +53,32 @@ src/
 - 경로 alias는 `@/src/...`를 씁니다.
 - **루트 `pages/`에는 절대로 코드를 넣지 않습니다.** FSD의 pages 레이어는 `src/pages/`입니다.
 
+### 워크스페이스 구조
+
+| 무엇 | 어디에 |
+| --- | --- |
+| 라우트 | `app/(workspace)/` — 공통 layout이 워크스페이스 셸을 그리고, 각 `page.tsx`는 Start 탭에 보일 내용(SEO용 글)만 렌더링 |
+| 셸 조합 | `src/pages/workspace` (창 배치, 전역 단축키, 기록 동기화 시작) |
+| Start 탭 내용 | `src/pages/home` (도구 페이지도 같은 방식으로 `src/pages/tool-<slug>`) |
+| 창 | `src/widgets/` — `photos-panel`, `steps-panel`, `photo-canvas`, `editor-tabs`, `tools-panel`, `settings-panel`, `status-bar`, `app-header`, `mobile-nav`, `command-palette` |
+| 사진과 파이프라인 | `src/entities/photo` — 단계 레시피, 재계산 엔진, Undo/Redo (zustand) |
+| 도구 계약과 레지스트리 | `src/entities/tool` — `defineTool`, `registerTools`, `getTool` |
+| 공통 동작 | `src/features/` — `open-photo`, `edit-steps`, `undo-redo`, `compare-view`, `download-image`, `workspace-layout`, `photo-history`(OPFS), `command-palette`, `theme-toggle` |
+
+- 상태는 zustand 스토어로 관리하고, 각 슬라이스의 `model/`에 둡니다.
+- 정적 HTML과 첫 렌더가 달라지지 않도록, 브라우저에서만 알 수 있는 값(localStorage, OPFS, 테마)은 mount 후에 반영합니다.
+
 ### 새 도구 추가하기
 
-도구는 계속 늘어납니다. 한 도구 안에 코드를 몰아넣지 말고, **다른 도구에서도 다시 쓸 수 있게 처음부터 레이어별로 나눕니다.**
+도구는 **순수한 단계**입니다. "입력 이미지 + 설정값 → 출력 이미지"만 구현하면 순서 변경, 재계산, 끄기, Undo/Redo, 기록 저장은 파이프라인이 처리합니다.
 
-| 무엇 | 어디에 | 예 |
-| --- | --- | --- |
-| 라우트 | `app/<tool>/page.tsx` | `src/pages/<tool>`을 re-export하고 `metadata`만 정의 |
-| 화면 조합 | `src/pages/<tool>/` | 위젯과 피처를 배치만 하고, 로직은 두지 않음 |
-| 여러 도구가 함께 쓰는 큰 UI 블록 | `src/widgets/` | 사진 드롭존+미리보기, 도구 레이아웃, 광고 슬롯 |
-| 사용자 행동 단위 기능 | `src/features/` | 사진 불러오기, 크롭, 리사이즈, 포맷 변환, 다운로드 |
-| 사진 도메인 모델 | `src/entities/` | 사진 타입, 메타데이터(EXIF), 미리보기 |
-| 순수 유틸과 공용 UI | `src/shared/` | 이미지 처리 함수(`lib/image`), 파일 유틸, shadcn |
+1. `src/features/tool-<slug>/`에 `defineTool({...})`로 도구를 만듭니다.
+   - `run({ input, params, getPhotoOutput })` → `{ canvas }` 또는 `{ blob, width, height }`를 반환합니다. 포맷을 지정하지 않으면 입력 포맷을 유지합니다.
+   - `Settings` 컴포넌트는 `params`와 `onChange`만 받습니다. 바뀐 값은 바로 반영되고 Undo 한 번으로 묶입니다.
+   - `summarize(params)`는 Steps 목록에 보일 짧은 요약입니다.
+   - 다른 사진을 읽는 도구는 `dependencies(params)`로 그 사진 id를 알려줘야 그 사진이 바뀔 때 다시 계산됩니다.
+2. `src/app/tools/index.ts` 목록에 추가합니다. 등록은 앱 시작 시 한 번 일어납니다.
+3. 도구 페이지가 필요하면 `app/(workspace)/tools/<slug>/page.tsx`와 `src/pages/tool-<slug>`를 만듭니다.
 
 - 새 도구를 만들기 전에 `features`, `entities`, `shared`에 이미 있는 것부터 찾아서 재사용합니다.
 - 도구 전용 코드라도 다른 도구에서 쓸 가능성이 있으면 하위 레이어로 내립니다.
@@ -79,7 +93,8 @@ src/
 - 광고 스크립트는 `next/script`로 늦게 로드합니다(`lazyOnload` 등). LCP와 첫 상호작용을 막지 않게 합니다.
 - 광고 영역은 크기를 미리 잡아 둡니다. 레이아웃 이동(CLS)이 생기면 안 됩니다.
 - 광고가 핵심 동작을 가리거나 방해하면 안 됩니다. 업로드, 결과 미리보기, 다운로드 버튼이 여기에 해당합니다.
-- 광고 슬롯은 위젯 하나로 만들어 모든 도구에서 같은 방식으로 씁니다.
+- 광고 슬롯은 `src/shared/ui/ad-slot`의 `AdSlot` 하나로 통일합니다. 위치는 캔버스 아래(`canvas`)와 Start/도구 페이지 본문(`content`) 두 곳입니다.
+- 광고 네트워크를 붙이기 전까지 프로덕션에서는 슬롯을 렌더링하지 않고, 개발 모드에서만 자리 표시를 보여줍니다(`src/shared/config/ads.ts`).
 
 ## UI/UX 원칙
 
@@ -87,7 +102,10 @@ src/
 - 사진 입력은 드래그 앤 드롭, 붙여넣기(Ctrl/Cmd+V), 파일 선택을 모두 지원합니다.
 - 모든 동작에 즉각적인 피드백을 줍니다. 처리 중에는 진행 상태나 스켈레톤을, 완료와 오류는 toast로 알립니다.
 - 애니메이션은 부드럽고 절제되게 씁니다. `prefers-reduced-motion`을 존중합니다.
-- 색상, 간격, radius는 디자인 토큰(`globals.css`의 CSS 변수와 Tailwind 테마)만 씁니다. 하드코딩하지 않습니다.
+- 색상, 간격, radius는 디자인 토큰만 씁니다. 하드코딩하지 않습니다. shadcn 토큰은 `globals.css`, 프로젝트 토큰(`brand`, `success`, `warning`, `checker`)과 유틸리티는 `src/app/styles/app.css`에 있습니다.
+- 스크롤바는 Tailwind 유틸리티(`scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent`)로 처리합니다.
+- 설명 문구는 화면에 늘어놓지 않고 `HelpTip`(`?` 아이콘)으로 숨깁니다. 정말 중요한 것만 보여줍니다.
+- 비슷한 아이콘 버튼은 `ButtonGroup`으로 묶고, 아이콘만으로 충분한 버튼은 글자 없이 `IconButton`(툴팁 포함)을 씁니다.
 - 접근성을 지킵니다. 키보드로 조작할 수 있어야 하고, 포커스가 보여야 하고, 대체 텍스트와 레이블이 있어야 합니다.
 
 ## shadcn/ui
@@ -95,6 +113,8 @@ src/
 - 컴포넌트 위치는 `src/shared/ui/shadcn/`입니다. 설정은 `components.json`에 있습니다.
 - 추가나 업데이트는 **shadcn CLI**(`pnpm dlx shadcn@latest add ...`)로만 합니다. 생성된 파일을 손으로 고쳐 버전을 맞추지 않습니다.
 - 이 경로는 Biome 린트와 import 정렬에서 제외되어 있고, 포맷만 적용됩니다.
+- **shadcn 파일(`src/shared/ui/shadcn/*`, `globals.css`)은 직접 수정하지 않습니다.** className, `render` prop, 래퍼 컴포넌트(`src/shared/ui/*`)로 주입해서 씁니다.
+- `components.json`이 `"rsc": false`라 일부 컴포넌트에 `'use client'`가 없습니다. 서버 컴포넌트에서 직접 쓰지 말고 클라이언트 컴포넌트 안에서 씁니다.
 
 ## 기술 스택과 명령어
 
