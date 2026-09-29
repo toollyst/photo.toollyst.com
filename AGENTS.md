@@ -78,7 +78,7 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 | 창 | `src/widgets/` — `photos-panel`, `steps-panel`, `photo-canvas`, `editor-tabs`, `tools-panel`, `settings-panel`, `status-bar`, `app-header`, `mobile-nav`, `command-palette` |
 | 사진과 파이프라인 | `src/entities/photo` — 단계(툴 신청서) 목록, 렌더 워커 연동, Undo/Redo (zustand) |
 | 캔버스 엔진과 툴 | `packages/engine`, `packages/tools` (위 "FSD 밖의 모듈") |
-| 공통 동작 | `src/features/` — `open-photo`, `edit-steps`, `undo-redo`, `compare-view`(캔버스 표시), `step-form`(툴 폼, lab 인스펙터), `canvas-handles`(크롭 프레임 등), `download-image`, `workspace-layout`, `photo-history`(OPFS), `command-palette`, `theme-toggle`, `presets`, `samples`, `starred`(별표한 도구와 프리셋을 목록 맨 위에 고정. localStorage에 저장하고, 도구는 boot script로 첫 페인트부터 보여 줌) |
+| 공통 동작 | `src/features/` — `open-photo`, `edit-steps`, `undo-redo`, `compare-view`(캔버스 표시), `step-form`(툴 폼, lab 인스펙터), `canvas-handles`(크롭 프레임 등), `download-image`, `workspace-layout`, `photo-history`(OPFS), `command-palette`, `theme-toggle`, `presets`, `samples`, `starred`(별표한 도구와 프리셋을 목록 맨 위에 고정. localStorage에 저장하고, 도구는 boot script로 첫 페인트부터 보여 줌), `guided-tour`(driver.js 안내 투어. 첫 방문 때 Start(`/`)에서만 저절로 시작하고, Start의 "Take the tour"와 ⌘K로 다시 봄. 화면에 보이는 창만 가리키고, 가리킬 곳은 `data-tour` 속성과 `.ws-*` 클래스. 창 구조를 바꾸면 `model/steps.ts`도 고침) |
 
 - 상태는 zustand 스토어로 관리하고, 각 슬라이스의 `model/`에 둡니다.
 - 정적 HTML과 첫 렌더가 달라지지 않도록, 브라우저에서만 알 수 있는 값(localStorage, OPFS, 테마)은 mount 후에 반영합니다.
