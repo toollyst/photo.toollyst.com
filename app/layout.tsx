@@ -1,8 +1,16 @@
 import './globals.css';
 
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { Geist, Geist_Mono, Montserrat, Oxanium } from 'next/font/google';
 import { cn } from '@/src/shared/lib/utils';
+import { TooltipProvider } from '@/src/shared/ui/shadcn/tooltip';
+
+const montserratHeading = Montserrat({
+  subsets: ['latin'],
+  variable: '--font-heading',
+});
+
+const oxanium = Oxanium({ subsets: ['latin'], variable: '--font-sans' });
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -33,9 +41,14 @@ export default function RootLayout({
         geistSans.variable,
         geistMono.variable,
         'font-sans',
+        'font-sans',
+        oxanium.variable,
+        montserratHeading.variable,
       )}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <TooltipProvider>{children}</TooltipProvider>
+      </body>
     </html>
   );
 }
