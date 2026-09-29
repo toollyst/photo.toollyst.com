@@ -19,6 +19,11 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
    * input is the step's input.
    */
   handles?: { type: 'rect'; prop: string; aspect?: string };
+  /**
+   * Loads a model or other large code the first time it runs. Previews that
+   * run without being asked (the Samples tab) leave such layers out.
+   */
+  heavy?: boolean;
 };
 
 export const defineLayer = <const S extends PropSchema>(

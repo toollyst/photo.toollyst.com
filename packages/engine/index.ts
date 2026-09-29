@@ -37,7 +37,7 @@ export {
   FIXED_ASPECT_OPTIONS,
   FORMAT_OPTIONS,
 } from './layers/options';
-export { photoRefs } from './layers/refs';
+export { hasHeavyLayer, photoRefs } from './layers/refs';
 export { REGION_PROPS } from './layers/region';
 export { type ResizeProps, resizeTarget } from './layers/resize/spec';
 export { TEXT_FONTS, TEXT_POSITIONS } from './layers/text/spec';

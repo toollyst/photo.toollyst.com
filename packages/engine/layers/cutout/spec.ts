@@ -7,6 +7,7 @@ export const cutout = defineLayer({
   description:
     'Finds the main subject with an AI model that runs on the device, then clears, recolors or blurs the background.',
   role: 'pixel',
+  heavy: true,
   props: {
     background: prop.select({
       label: 'Background',
