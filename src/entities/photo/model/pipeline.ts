@@ -9,6 +9,7 @@ import {
 import { getTool } from '@photo/tools';
 import { createImageAsset, type ImageAsset } from '@/src/shared/lib/image';
 
+import { isStepOn } from './selectors';
 import { usePhotoStore } from './store';
 import type { Step } from './types';
 
@@ -60,12 +61,13 @@ export function stepRefs(steps: Step[]): string[] {
   });
 }
 
-function jobOf(step: Step): StepJob {
+/** A step as the worker sees it. `on` is false when it or its group is bypassed. */
+function jobOf(step: Step, on: boolean): StepJob {
   const tool = getTool(step.toolId);
   if (!tool) return { id: step.id, enabled: false, layers: [] };
   return {
     id: step.id,
-    enabled: step.enabled,
+    enabled: on,
     layers: materialize(tool, step),
   };
 }
@@ -94,33 +96,40 @@ async function run(photoId: string) {
   }
   let output: OutputReport | null = null;
   try {
-    const result = await renderEngine.run(photoId, photo.steps.map(jobOf), {
-      onStep: (report) => {
-        if (!current()) return;
-        const step = store().photos[photoId]?.steps.find(
-          (s) => s.id === report.stepId,
-        );
-        const tool = step ? getTool(step.toolId) : undefined;
-        const previous = store().results[photoId]?.steps[report.stepId];
-        const summary =
-          step && tool ? tool.summarize(valuesOf(tool, step)) : '';
-        if (previous?.chain === report.chain && previous.summary === summary) {
-          return;
-        }
-        store().setStepResult(photoId, report.stepId, {
-          width: report.width,
-          height: report.height,
-          thumbUrl: URL.createObjectURL(report.thumb),
-          passthrough: report.passthrough,
-          summary,
-          error: tool ? report.error : UNAVAILABLE,
-          chain: report.chain,
-        });
+    const result = await renderEngine.run(
+      photoId,
+      photo.steps.map((step) => jobOf(step, isStepOn(photo, step))),
+      {
+        onStep: (report) => {
+          if (!current()) return;
+          const step = store().photos[photoId]?.steps.find(
+            (s) => s.id === report.stepId,
+          );
+          const tool = step ? getTool(step.toolId) : undefined;
+          const previous = store().results[photoId]?.steps[report.stepId];
+          const summary =
+            step && tool ? tool.summarize(valuesOf(tool, step)) : '';
+          if (
+            previous?.chain === report.chain &&
+            previous.summary === summary
+          ) {
+            return;
+          }
+          store().setStepResult(photoId, report.stepId, {
+            width: report.width,
+            height: report.height,
+            thumbUrl: URL.createObjectURL(report.thumb),
+            passthrough: report.passthrough,
+            summary,
+            error: tool ? report.error : UNAVAILABLE,
+            chain: report.chain,
+          });
+        },
+        onOutput: (report) => {
+          output = report;
+        },
       },
-      onOutput: (report) => {
-        output = report;
-      },
-    });
+    );
     if (result === 'stale' || !current()) return;
     const report = output as OutputReport | null;
     const asset =

@@ -1,10 +1,14 @@
 export { createPhoto } from './lib/create-photo';
 export {
+  groupSpan,
   inputAt,
   insertionIndex,
+  isStepOn,
   nodeOf,
   outputOf,
+  type StepRow,
   sourceFrame,
+  stepRows,
 } from './model/selectors';
 export {
   type PendingTool,
@@ -19,5 +23,6 @@ export type {
   PhotoResults,
   Selection,
   Step,
+  StepGroup,
   StepResult,
 } from './model/types';

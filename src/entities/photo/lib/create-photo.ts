@@ -10,6 +10,7 @@ export async function createPhoto(blob: Blob, name: string): Promise<Photo> {
     name,
     source,
     steps: [],
+    groups: {},
     selection: { kind: 'output' },
     createdAt: now,
     updatedAt: now,

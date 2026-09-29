@@ -11,7 +11,7 @@ import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '@/src/shared/lib/image';
 
 import { cancelPipeline, schedulePipeline, stepRefs } from './pipeline';
-import { insertionIndex } from './selectors';
+import { groupSpan, insertionIndex, stepRows } from './selectors';
 import type {
   HistoryEntry,
   Photo,
@@ -19,6 +19,7 @@ import type {
   PipelineSnapshot,
   Selection,
   Step,
+  StepGroup,
   StepResult,
 } from './types';
 
@@ -73,7 +74,22 @@ type PhotoActions = {
    * Adds several steps at once, e.g. a preset, after the selected step (or at
    * the end). One undo removes them all. Unknown tools are skipped.
    */
-  applySteps: (photoId: string, steps: PresetStep[], label: string) => void;
+  applySteps: (
+    photoId: string,
+    steps: PresetStep[],
+    label: string,
+    options?: { group?: Pick<StepGroup, 'name' | 'presetId'> },
+  ) => void;
+  /** Bypasses or turns on every step of a group. */
+  toggleGroup: (photoId: string, groupId: string) => void;
+  /** Removes a group and all its steps. */
+  removeGroup: (photoId: string, groupId: string) => void;
+  /** Keeps the steps and drops the group around them. */
+  ungroup: (photoId: string, groupId: string) => void;
+  /** Moves a whole group one row up (-1) or down (1). */
+  moveGroup: (photoId: string, groupId: string, direction: -1 | 1) => void;
+  /** Moves a whole group so it starts at step index `at` (as before the move). */
+  moveGroupTo: (photoId: string, groupId: string, at: number) => void;
   /** Replaces a step's form values, as the tool form edits them. */
   updateStepValues: (
     photoId: string,
@@ -110,8 +126,33 @@ const cloneSteps = (steps: Step[]): Step[] => structuredClone(steps);
 
 const snapshotOf = (photo: Photo): PipelineSnapshot => ({
   steps: cloneSteps(photo.steps),
+  groups: structuredClone(photo.groups),
   selection: photo.selection,
 });
+
+/** Groups that still have steps; empty ones go. */
+function liveGroups(
+  groups: Record<string, StepGroup>,
+  steps: Step[],
+): Record<string, StepGroup> {
+  const used = new Set(steps.map((step) => step.groupId));
+  return Object.fromEntries(
+    Object.entries(groups).filter(([id]) => used.has(id)),
+  );
+}
+
+/**
+ * Moves an insert position out of the middle of a group, to the group's end
+ * when moving down or its start when moving up, so groups stay together.
+ */
+function landing(steps: Step[], at: number, down: boolean): number {
+  const groupId = steps[at - 1]?.groupId;
+  if (!groupId || steps[at]?.groupId !== groupId) return at;
+  let edge = at;
+  if (down) while (steps[edge]?.groupId === groupId) edge++;
+  else while (steps[edge - 1]?.groupId === groupId) edge--;
+  return edge;
+}
 
 const toolName = (toolId: string) => getTool(toolId)?.name ?? 'step';
 
@@ -156,17 +197,35 @@ function releaseResults(results: PhotoResults | undefined, keep?: Set<string>) {
   for (const tile of results.tiles ?? []) releaseImageAsset(tile);
 }
 
-function validSelection(selection: Selection, steps: Step[]): Selection {
+function validSelection(
+  selection: Selection,
+  steps: Step[],
+  groups: Record<string, StepGroup>,
+): Selection {
   if (
     selection.kind === 'step' &&
     !steps.some((step) => step.id === selection.stepId)
   ) {
     return { kind: 'output' };
   }
+  if (
+    selection.kind === 'group' &&
+    !(
+      groups[selection.groupId] &&
+      steps.some((step) => step.groupId === selection.groupId)
+    )
+  ) {
+    return { kind: 'output' };
+  }
   return selection;
 }
 
-type Recipe = (photo: Photo) => { steps: Step[]; selection: Selection };
+type Recipe = (photo: Photo) => {
+  steps: Step[];
+  selection: Selection;
+  /** Leave out to keep the photo's groups. */
+  groups?: Record<string, StepGroup>;
+};
 
 export const usePhotoStore = create<PhotoStore>()((set, get) => {
   /** Keeps only the results of steps that still exist. */
@@ -195,11 +254,13 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     const photo = get().photos[photoId];
     if (!photo) return;
     const before = snapshotOf(photo);
-    const { steps, selection } = recipe(photo);
+    const { steps, selection, groups: next } = recipe(photo);
+    const groups = liveGroups(next ?? photo.groups, steps);
     const updated: Photo = {
       ...photo,
       steps,
-      selection: validSelection(selection, steps),
+      groups,
+      selection: validSelection(selection, steps, groups),
       updatedAt: Date.now(),
     };
     const after = snapshotOf(updated);
@@ -230,13 +291,15 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     const photo = get().photos[photoId];
     if (!photo) return;
     const steps = cloneSteps(snapshot.steps);
+    const groups = structuredClone(snapshot.groups ?? {});
     set((state) => ({
       photos: {
         ...state.photos,
         [photoId]: {
           ...photo,
           steps,
-          selection: validSelection(snapshot.selection, steps),
+          groups,
+          selection: validSelection(snapshot.selection, steps, groups),
           updatedAt: Date.now(),
         },
       },
@@ -411,7 +474,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
             ...state.photos,
             [photoId]: {
               ...photo,
-              selection: validSelection(selection, photo.steps),
+              selection: validSelection(selection, photo.steps, photo.groups),
             },
           },
         };
@@ -433,15 +496,26 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       change(photoId, `Add ${tool.name}`, (photo) => {
         const at = Math.max(0, Math.min(index, photo.steps.length));
         const steps = [...photo.steps];
-        steps.splice(at, 0, step);
+        // Inside a group, or right after a selected step of one, it joins that group.
+        const previous = steps[at - 1];
+        const selected =
+          photo.selection.kind === 'step' &&
+          photo.selection.stepId === previous?.id;
+        const groupId =
+          previous?.groupId &&
+          (steps[at]?.groupId === previous.groupId || selected)
+            ? previous.groupId
+            : undefined;
+        steps.splice(at, 0, groupId ? { ...step, groupId } : step);
         return { steps, selection: { kind: 'step', stepId: step.id } };
       });
       return step.id;
     },
 
-    applySteps: (photoId, list, label) => {
+    applySteps: (photoId, list, label, options = {}) => {
       if (!get().photos[photoId]) return;
       const others = get().order.filter((id) => id !== photoId);
+      const groupId = options.group ? crypto.randomUUID() : undefined;
       const added: Step[] = list.flatMap(({ toolId, values }) => {
         const tool = getTool(toolId);
         return tool
@@ -451,16 +525,111 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
                 toolId,
                 values: initialValues(tool, values, others),
                 enabled: true,
+                ...(groupId ? { groupId } : {}),
               },
             ]
           : [];
       });
       if (!added.length) return;
       change(photoId, label, (photo) => {
-        const at = insertionIndex(photo);
         const steps = [...photo.steps];
-        steps.splice(at, 0, ...added);
-        return { steps, selection: { kind: 'output' } };
+        steps.splice(landing(steps, insertionIndex(photo), true), 0, ...added);
+        if (!groupId || !options.group) {
+          return { steps, selection: { kind: 'output' } };
+        }
+        return {
+          steps,
+          groups: {
+            ...photo.groups,
+            [groupId]: { id: groupId, enabled: true, ...options.group },
+          },
+          selection: { kind: 'group', groupId },
+        };
+      });
+    },
+
+    toggleGroup: (photoId, groupId) => {
+      const group = get().photos[photoId]?.groups[groupId];
+      if (!group) return;
+      change(
+        photoId,
+        `${group.enabled ? 'Bypass' : 'Turn on'} ${group.name}`,
+        (photo) => ({
+          steps: photo.steps,
+          selection: photo.selection,
+          groups: {
+            ...photo.groups,
+            [groupId]: { ...group, enabled: !group.enabled },
+          },
+        }),
+      );
+    },
+
+    removeGroup: (photoId, groupId) => {
+      const group = get().photos[photoId]?.groups[groupId];
+      if (!group) return;
+      change(photoId, `Remove ${group.name}`, (photo) => ({
+        steps: photo.steps.filter((step) => step.groupId !== groupId),
+        selection: photo.selection,
+      }));
+    },
+
+    ungroup: (photoId, groupId) => {
+      const group = get().photos[photoId]?.groups[groupId];
+      if (!group) return;
+      change(photoId, `Ungroup ${group.name}`, (photo) => {
+        const first = photo.steps.find((step) => step.groupId === groupId);
+        return {
+          steps: photo.steps.map((step) => {
+            if (step.groupId !== groupId) return step;
+            const { groupId: _, ...rest } = step;
+            return rest;
+          }),
+          selection:
+            photo.selection.kind === 'group' && first
+              ? { kind: 'step', stepId: first.id }
+              : photo.selection,
+        };
+      });
+    },
+
+    moveGroup: (photoId, groupId, direction) => {
+      const photo = get().photos[photoId];
+      const group = photo?.groups[groupId];
+      if (!photo || !group) return;
+      const rows = stepRows(photo);
+      const from = rows.findIndex(
+        (row) => row.kind === 'group' && row.group.id === groupId,
+      );
+      const to = from + direction;
+      if (from < 0 || to < 0 || to >= rows.length) return;
+      change(photoId, `Move ${group.name}`, (p) => {
+        const next = [...rows];
+        [next[from], next[to]] = [next[to], next[from]];
+        return {
+          steps: next.flatMap((row) =>
+            row.kind === 'step'
+              ? [row.step]
+              : p.steps.slice(row.start, row.end + 1),
+          ),
+          selection: p.selection,
+        };
+      });
+    },
+
+    moveGroupTo: (photoId, groupId, at) => {
+      const photo = get().photos[photoId];
+      const group = photo?.groups[groupId];
+      const span = photo ? groupSpan(photo, groupId) : null;
+      if (!photo || !group || !span) return;
+      if (at >= span.start && at <= span.end + 1) return;
+      change(photoId, `Move ${group.name}`, (p) => {
+        const block = p.steps.slice(span.start, span.end + 1);
+        const rest = p.steps.filter((step) => step.groupId !== groupId);
+        const down = at > span.end;
+        const target = landing(rest, down ? at - block.length : at, down);
+        rest.splice(target, 0, ...block);
+        return { steps: rest, selection: p.selection };
       });
     },
 
@@ -505,7 +674,19 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       change(photoId, `Move ${toolName(photo.steps[from].toolId)}`, (p) => {
         const steps = [...p.steps];
         const [moved] = steps.splice(from, 1);
-        steps.splice(to, 0, moved);
+        let at = to;
+        if (moved.groupId) {
+          // A step in a group stays in its group.
+          const first = steps.findIndex((s) => s.groupId === moved.groupId);
+          if (first >= 0) {
+            let last = first;
+            while (steps[last + 1]?.groupId === moved.groupId) last++;
+            at = Math.min(Math.max(at, first), last + 1);
+          }
+        } else {
+          at = landing(steps, at, to > from);
+        }
+        steps.splice(at, 0, moved);
         return { steps, selection: p.selection };
       });
     },

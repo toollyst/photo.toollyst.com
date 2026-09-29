@@ -5,12 +5,28 @@ import type { ImageAsset } from '@/src/shared/lib/image';
 export type Step = ToolRequest & {
   id: string;
   enabled: boolean;
+  /** Set when the step belongs to a group (an applied preset). Group members are always next to each other. */
+  groupId?: string;
+};
+
+/**
+ * Steps applied together, such as a preset. Shown as one row that expands;
+ * rendered as the plain steps inside it.
+ */
+export type StepGroup = {
+  id: string;
+  name: string;
+  /** The built-in preset it came from, for its icon. */
+  presetId?: string;
+  /** Off bypasses every step in the group. */
+  enabled: boolean;
 };
 
 export type Selection =
   | { kind: 'source' }
   | { kind: 'output' }
-  | { kind: 'step'; stepId: string };
+  | { kind: 'step'; stepId: string }
+  | { kind: 'group'; groupId: string };
 
 export type StepResult = {
   width: number;
@@ -29,6 +45,7 @@ export type Photo = {
   name: string;
   source: ImageAsset;
   steps: Step[];
+  groups: Record<string, StepGroup>;
   selection: Selection;
   createdAt: number;
   updatedAt: number;
@@ -36,7 +53,11 @@ export type Photo = {
   savedOutput?: ImageAsset;
 };
 
-export type PipelineSnapshot = { steps: Step[]; selection: Selection };
+export type PipelineSnapshot = {
+  steps: Step[];
+  groups: Record<string, StepGroup>;
+  selection: Selection;
+};
 
 export type HistoryEntry = {
   label: string;
@@ -82,4 +103,13 @@ export type PhotoNode =
       frame: Frame;
       input: Frame;
       result?: StepResult;
+    }
+  | {
+      kind: 'group';
+      group: StepGroup;
+      /** Index of the first and last step in the group. */
+      start: number;
+      end: number;
+      frame: Frame;
+      input: Frame;
     };

@@ -1,4 +1,4 @@
-import type { Photo, Selection, Step } from '@/src/entities/photo';
+import type { Photo, Selection, Step, StepGroup } from '@/src/entities/photo';
 import { createImageAsset, type ImageAsset } from '@/src/shared/lib/image';
 import {
   listOpfsDirectories,
@@ -26,6 +26,8 @@ type StoredMeta = {
   id: string;
   name: string;
   steps: Step[];
+  /** Added later without a version bump: missing means no groups. */
+  groups?: Record<string, StepGroup>;
   selection: Selection;
   createdAt: number;
   updatedAt: number;
@@ -103,6 +105,7 @@ export async function savePhoto(
     id: photo.id,
     name: photo.name,
     steps: photo.steps,
+    groups: photo.groups,
     selection: photo.selection,
     createdAt: photo.createdAt,
     updatedAt: photo.updatedAt,
@@ -169,6 +172,7 @@ export async function loadSavedPhoto(id: string): Promise<Photo | null> {
       name: meta.name,
       source,
       steps: meta.steps,
+      groups: meta.groups ?? {},
       selection: meta.selection,
       createdAt: meta.createdAt,
       updatedAt: meta.updatedAt,
