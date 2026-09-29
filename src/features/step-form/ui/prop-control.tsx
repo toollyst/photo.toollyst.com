@@ -26,6 +26,8 @@ import {
   ToggleGroupItem,
 } from '@/src/shared/ui/shadcn/toggle-group';
 
+import { TextControl } from './text-control';
+
 type ControlProps<S extends PropSpec, V> = {
   id: string;
   spec: S;
@@ -381,6 +383,13 @@ export function PropControl({
         />
       ) : spec.type === 'color' ? (
         <ColorControl
+          id={id}
+          spec={spec}
+          value={String(value)}
+          onChange={onChange}
+        />
+      ) : spec.type === 'text' ? (
+        <TextControl
           id={id}
           spec={spec}
           value={String(value)}
