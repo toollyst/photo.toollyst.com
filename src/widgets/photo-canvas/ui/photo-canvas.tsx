@@ -59,14 +59,14 @@ function Chip({
   return (
     <span
       className={cn(
-        'absolute top-3 right-3 z-10 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs font-medium shadow-sm [&_svg]:size-3.5 [&_svg]:shrink-0',
+        'absolute top-3 right-3 z-10 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-2xl border bg-background px-3 py-1 text-xs font-medium shadow-sm [&_svg]:size-3.5 [&_svg]:shrink-0',
         tone === 'busy' && 'text-brand',
         tone === 'warn' && 'text-warning',
         tone === 'error' && 'text-destructive',
         tone === 'info' && 'text-muted-foreground',
       )}
     >
-      <span className="flex min-w-0 items-center gap-1.5 [&>span]:truncate">
+      <span className="flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
         {children}
       </span>
     </span>
@@ -184,11 +184,11 @@ function CanvasView({ photo }: { photo: Photo }) {
 
   return (
     <>
-      <div className="flex h-11 shrink-0 items-center gap-3 border-b px-3">
+      <div className="flex min-h-11 shrink-0 items-center gap-3 border-b px-3 py-1.5">
         <UndoRedoButtons photoId={photo.id} />
         <h2 className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold">
           <Icon className="size-4 shrink-0 text-brand" />
-          <span className="truncate">{title}</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
         </h2>
         <ButtonGroup>
           {handles ? (
@@ -295,7 +295,7 @@ function CanvasView({ photo }: { photo: Photo }) {
       <div className="flex shrink-0 flex-wrap gap-x-4 gap-y-1 border-t bg-sidebar px-3 py-2 font-mono text-[11.5px] text-muted-foreground">
         <span className="font-medium text-foreground">{title}</span>
         {detail ? (
-          <span className="min-w-0 max-w-full truncate">{detail}</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{detail}</span>
         ) : null}
         <span>{formatDimensions(size.width, size.height)}</span>
         {node.kind === 'output' ? (

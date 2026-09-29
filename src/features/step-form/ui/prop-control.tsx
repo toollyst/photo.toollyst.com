@@ -167,7 +167,7 @@ function SelectControl({
           <ToggleGroupItem
             key={String(option.value)}
             value={String(option.value)}
-            className="flex-1 aria-pressed:bg-brand/10 aria-pressed:text-brand"
+            className="h-auto min-h-8 flex-auto py-1 leading-tight whitespace-normal aria-pressed:bg-brand/10 aria-pressed:text-brand"
           >
             {option.label}
           </ToggleGroupItem>
@@ -333,7 +333,10 @@ export function PropControl({
 }: PropControlProps) {
   const label = (
     <span className="flex min-h-5 items-center gap-1.5">
-      <label htmlFor={id} className="min-w-0 truncate text-xs font-medium">
+      <label
+        htmlFor={id}
+        className="min-w-0 text-xs font-medium [overflow-wrap:anywhere]"
+      >
         {spec.label}
       </label>
       {spec.hint ? (

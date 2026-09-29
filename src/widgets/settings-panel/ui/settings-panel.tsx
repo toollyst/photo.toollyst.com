@@ -52,7 +52,9 @@ function Header({
   return (
     <header className="sticky top-0 z-10 flex min-h-11 shrink-0 items-center gap-2 border-b bg-sidebar py-1.5 pr-2 pl-4">
       <span className="text-brand [&_svg]:size-4">{icon}</span>
-      <h2 className="min-w-0 truncate text-sm font-semibold">{title}</h2>
+      <h2 className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">
+        {title}
+      </h2>
       {children}
     </header>
   );
@@ -64,7 +66,7 @@ function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
       {rows.map(([label, value]) => (
         <div key={label} className="flex items-baseline justify-between gap-3">
           <dt className="shrink-0 text-muted-foreground">{label}</dt>
-          <dd className="min-w-0 truncate text-right font-mono text-xs">
+          <dd className="min-w-0 text-right font-mono text-xs [overflow-wrap:anywhere]">
             {value}
           </dd>
         </div>

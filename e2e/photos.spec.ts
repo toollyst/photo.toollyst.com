@@ -36,7 +36,11 @@ test('selecting a photo in the list makes it active', async ({ page }) => {
     'aria-selected',
     'true',
   );
-  await expect(ui(page).stepsPanel).toContainText('a.png');
+  await expect(
+    photoRows
+      .filter({ hasText: 'a.png' })
+      .getByRole('button', { name: /^a\.png/ }),
+  ).toHaveAttribute('aria-current', 'true');
 });
 
 test('closing a tab keeps the photo in the list and reopening restores the tab', async ({

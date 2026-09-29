@@ -4,6 +4,7 @@ import { HomeIcon, ImageIcon, XIcon } from 'lucide-react';
 
 import { usePhotoStore } from '@/src/entities/photo';
 import { OpenPhotoButton } from '@/src/features/open-photo';
+import { shortenMiddle } from '@/src/shared/lib/format';
 import { cn } from '@/src/shared/lib/utils';
 
 const tabClass =
@@ -52,7 +53,7 @@ export function EditorTabs() {
                 className="flex items-center gap-2 outline-none"
               >
                 <ImageIcon className="size-4" />
-                <span className="max-w-40 truncate">{photo.name}</span>
+                <span title={photo.name}>{shortenMiddle(photo.name, 32)}</span>
               </button>
               <button
                 type="button"

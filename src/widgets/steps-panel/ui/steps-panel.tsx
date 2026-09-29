@@ -170,7 +170,7 @@ function Pipeline({
               <ImageIcon className="size-3.5 text-muted-foreground" />
               Source
             </span>
-            <span className="block truncate font-mono text-[11px] text-muted-foreground">
+            <span className="block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
               {formatImageType(photo.source.type)} ·{' '}
               {formatDimensions(photo.source.width, photo.source.height)} ·{' '}
               {formatBytes(photo.source.size)}
@@ -228,14 +228,17 @@ function Pipeline({
                   </span>
                   <Icon className="size-3.5 text-muted-foreground" />
                   <span
-                    className={cn('truncate', !step.enabled && 'line-through')}
+                    className={cn(
+                      '[overflow-wrap:anywhere]',
+                      !step.enabled && 'line-through',
+                    )}
                   >
                     {tool?.name ?? 'Unavailable tool'}
                   </span>
                 </span>
                 <span
                   className={cn(
-                    'block truncate font-mono text-[11px] text-muted-foreground',
+                    'block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]',
                     result?.error && 'text-destructive',
                   )}
                 >
@@ -299,7 +302,7 @@ function OutputRow({
                 <span className="size-2.5 animate-spin rounded-full border-[1.5px] border-brand border-r-transparent" />
               ) : null}
             </span>
-            <span className="flex items-center gap-1.5 truncate font-mono text-[11px] text-muted-foreground">
+            <span className="flex flex-wrap items-center gap-x-1.5 font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
               {formatDimensions(output.width, output.height)} ·{' '}
               {formatImageType(output.type)} · {formatBytes(output.size)}
               {output !== photo.source ? (
@@ -329,13 +332,6 @@ export function StepsPanel({
   return (
     <Panel
       title="Steps"
-      meta={
-        photo ? (
-          <span className="truncate font-mono text-xs text-muted-foreground">
-            {photo.name}
-          </span>
-        ) : null
-      }
       className={className}
       style={style}
       footer={photo ? <OutputRow photo={photo} results={results} /> : null}

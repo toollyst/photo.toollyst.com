@@ -35,7 +35,10 @@ export function ToolPage({ slug }: { slug: string }) {
               </Link>
             </li>
             <ChevronRightIcon aria-hidden className="size-3 shrink-0" />
-            <li aria-current="page" className="truncate text-foreground">
+            <li
+              aria-current="page"
+              className="min-w-0 text-foreground [overflow-wrap:anywhere]"
+            >
               {tool.name}
             </li>
           </ol>

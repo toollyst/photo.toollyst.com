@@ -25,7 +25,7 @@ export function StatusBar() {
       <HistoryStatus />
       <span className="flex-1" />
       {output ? (
-        <span className="truncate px-2 font-mono">
+        <span className="px-2 font-mono whitespace-nowrap max-lg:hidden">
           {computing ? 'recalculating · ' : ''}output{' '}
           {formatDimensions(output.width, output.height)} ·{' '}
           {formatImageType(output.type)} · {formatBytes(output.size)}

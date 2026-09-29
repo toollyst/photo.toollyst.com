@@ -14,8 +14,10 @@ function ToolCard({ tool }: { tool: AnyTool }) {
           <tool.icon className="size-4" />
         </span>
         <span className="grid min-w-0 gap-0.5">
-          <span className="truncate text-sm font-semibold">{tool.name}</span>
-          <span className="line-clamp-2 text-xs text-muted-foreground">
+          <span className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">
+            {tool.name}
+          </span>
+          <span className="text-xs text-muted-foreground">
             {tool.description}
           </span>
         </span>
