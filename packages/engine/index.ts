@@ -47,6 +47,7 @@ export {
   renderEngine,
 } from './render/client';
 export type {
+  DocumentReport,
   FrameKey,
   OutputReport,
   StepJob,

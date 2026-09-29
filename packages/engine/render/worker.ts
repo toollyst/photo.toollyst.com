@@ -1,13 +1,20 @@
 import { hashString, stableStringify } from '../core/hash';
 import { getLayerSpec, type LayerKind } from '../layers';
-import type { LayerRenderer, RenderContext } from '../layers/define';
+import type {
+  LayerRenderer,
+  PdfSettings,
+  RenderContext,
+} from '../layers/define';
 import { layerSchema } from '../layers/define';
+import { PAGE_SIZES } from '../layers/pdf/spec';
 import { photoRefs } from '../layers/refs';
 import { renderers } from '../layers/renderers';
 import { normalizeProps, type PropSchema } from '../schema';
 import { createCanvas, toBitmap } from './canvas';
 import { DEFAULT_OUTPUT, encodeBitmap, thumbnailOf } from './encode';
+import { type PdfPlacement, writePdf } from './pdf';
 import type {
+  DocumentReport,
   StepJob,
   StepReport,
   TileReport,
@@ -28,9 +35,9 @@ const scope = self as unknown as {
 };
 
 /** What `output` layers set; carried from step to step. */
-type Settings = Pick<RenderContext, 'output' | 'split'>;
+type Settings = Pick<RenderContext, 'output' | 'split' | 'pdf'>;
 
-const NO_SETTINGS: Settings = { output: null, split: null };
+const NO_SETTINGS: Settings = { output: null, split: null, pdf: null };
 
 type Entry = {
   chain: string;
@@ -120,7 +127,11 @@ async function computeStep(
     }
     return {
       bitmap: current,
-      settings: { output: context.output, split: context.split },
+      settings: {
+        output: context.output,
+        split: context.split,
+        pdf: context.pdf,
+      },
       passthrough: current === input,
     };
   } catch (error) {
@@ -190,6 +201,82 @@ async function encodeTiles(
   return tiles;
 }
 
+const PDF_MARGINS: Record<string, number> = { none: 0, small: 24, large: 54 };
+/** "Same as photo" pages are 96 pixels to the inch, as screens show them. */
+const PDF_FIT_SCALE = 0.75;
+/** The largest page PDF readers accept, in points. */
+const PDF_MAX_SIDE = 14400;
+
+/** Fits an image on its page: centered inside the margins, or the page is the image. */
+function pdfPlacement(
+  width: number,
+  height: number,
+  pdf: PdfSettings,
+): PdfPlacement {
+  const paper = PAGE_SIZES[pdf.size];
+  if (!paper) {
+    const scale = Math.min(
+      PDF_FIT_SCALE,
+      PDF_MAX_SIDE / Math.max(width, height),
+    );
+    const [w, h] = [width * scale, height * scale];
+    return { pageWidth: w, pageHeight: h, x: 0, y: 0, width: w, height: h };
+  }
+  const landscape =
+    pdf.orientation === 'landscape' ||
+    (pdf.orientation === 'auto' && width > height);
+  const [pageWidth, pageHeight] = landscape ? [paper[1], paper[0]] : paper;
+  const margin = PDF_MARGINS[pdf.margin] ?? 0;
+  const scale = Math.min(
+    (pageWidth - margin * 2) / width,
+    (pageHeight - margin * 2) / height,
+  );
+  const [w, h] = [width * scale, height * scale];
+  return {
+    pageWidth,
+    pageHeight,
+    x: (pageWidth - w) / 2,
+    y: (pageHeight - h) / 2,
+    width: w,
+    height: h,
+  };
+}
+
+/** This photo's result as page 1, then the other photos the PDF names. */
+async function encodeDocument(
+  first: ImageBitmap,
+  pdf: PdfSettings,
+): Promise<DocumentReport> {
+  // Copy every page before the first await: another photo's result may be
+  // replaced (and closed) after it.
+  const sources = [first, ...pdf.photos.map(photoPixels)].filter(
+    (bitmap): bitmap is ImageBitmap => bitmap !== null,
+  );
+  const canvases = sources.map((bitmap) => {
+    const [canvas, context] = createCanvas(bitmap.width, bitmap.height);
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0);
+    return canvas;
+  });
+  const pages = [];
+  for (const canvas of canvases) {
+    const jpeg = await canvas.convertToBlob({
+      type: 'image/jpeg',
+      quality: pdf.quality / 100,
+    });
+    pages.push({
+      image: {
+        jpeg: new Uint8Array(await jpeg.arrayBuffer()),
+        width: canvas.width,
+        height: canvas.height,
+      },
+      place: pdfPlacement(canvas.width, canvas.height, pdf),
+    });
+  }
+  return { blob: writePdf(pages), pages: pages.length };
+}
+
 async function run(photoId: string, revision: number, steps: StepJob[]) {
   const photo = photos.get(photoId);
   if (!photo || photo.revision !== revision) return;
@@ -251,7 +338,12 @@ async function run(photoId: string, revision: number, steps: StepJob[]) {
     }
     photo.final = { bitmap: input, chain };
 
-    if (input === source && !settings.output && !settings.split) {
+    if (
+      input === source &&
+      !settings.output &&
+      !settings.split &&
+      !settings.pdf
+    ) {
       post({
         type: 'output',
         photoId,
@@ -271,6 +363,9 @@ async function run(photoId: string, revision: number, steps: StepJob[]) {
       settings.output ?? DEFAULT_OUTPUT,
       photo.sourceType,
     );
+    const document = settings.pdf
+      ? await encodeDocument(input, settings.pdf)
+      : undefined;
     const tiles = await encodeTiles(input, settings, photo.sourceType);
     post({
       type: 'output',
@@ -283,6 +378,7 @@ async function run(photoId: string, revision: number, steps: StepJob[]) {
         thumb: await thumbnailOfBlob(encoded.blob),
         note: encoded.note,
         tiles,
+        document,
       },
     });
   } finally {

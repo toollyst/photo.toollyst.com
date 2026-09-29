@@ -16,6 +16,7 @@ import { renderHue } from './hue/render';
 import type { LayerKind, layerSpecs } from './index';
 import { renderLevels } from './levels/render';
 import { renderMirror } from './mirror/render';
+import { renderPdf } from './pdf/render';
 import { renderPixelate } from './pixelate/render';
 import { renderResize } from './resize/render';
 import { renderSharpen } from './sharpen/render';
@@ -52,5 +53,6 @@ export const renderers: {
   vignette: renderVignette,
   text: renderText,
   split: renderSplit,
+  pdf: renderPdf,
   encode: renderEncode,
 };

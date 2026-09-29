@@ -74,11 +74,24 @@ export function layerSchema(spec: LayerSpec): PropSchema {
 /** Cut the output into a grid of separate files, e.g. carousel slides. */
 export type SplitSettings = { columns: number; rows: number };
 
+/** Also save the output as a PDF, with other photos as more pages. */
+export type PdfSettings = {
+  photos: string[];
+  /** A key of PAGE_SIZES, or `fit` for pages the size of each photo. */
+  size: string;
+  orientation: string;
+  margin: string;
+  /** JPEG quality of the page images, 1–100. */
+  quality: number;
+};
+
 export type RenderContext = {
   /** Set by `output` layers. The last one wins. */
   output: OutputSettings | null;
   /** Set by a `split` layer. The last one wins. */
   split: SplitSettings | null;
+  /** Set by a `pdf` layer. The last one wins. */
+  pdf: PdfSettings | null;
   /**
    * The latest result of another photo in the workspace, or its source when
    * it has no steps yet. Draw it right away: it may be replaced after an await.

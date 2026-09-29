@@ -33,7 +33,11 @@ export type OutputReport = {
   note?: string;
   /** Separate files when a `split` layer cuts the output; empty otherwise. */
   tiles: TileReport[];
+  /** The output as a PDF when a `pdf` layer asks for one. */
+  document?: DocumentReport;
 };
+
+export type DocumentReport = { blob: Blob; pages: number };
 
 /** A node whose pixels can be fetched: the source or a step. */
 export type FrameKey = 'source' | (string & {});
