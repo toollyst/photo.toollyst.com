@@ -17,8 +17,14 @@ photo.toollyst.com 에서 작업하는 모든 에이전트가 반드시 지켜�
    - 라우트는 정적 렌더링(`○ Static`)이 기본입니다. 변경 후 `pnpm build` 출력에서 라우트가 `ƒ (Dynamic)`로 바뀌었다면 그럴 만한 이유가 있어야 합니다.
    - 번들, 폰트, 네트워크 요청을 최소화합니다. 무거운 라이브러리는 동적 import하거나 더 가벼운 대안을 먼저 검토합니다.
 2. **Edge Function(서버 함수 포함)은 최소한으로만 쓴다.**
-   - `middleware.ts` / `proxy.ts`, `export const runtime = 'edge'`를 추가하지 않습니다.
-   - Route Handler, Server Action, 동적 렌더링(`cookies()`, `headers()`, `no-store` fetch 등)은 다른 방법이 없을 때만 씁니다. 가능하면 클라이언트에서 처리합니다.
+   - `next.config.ts`는 `output: 'export'`(완전 정적 빌드)로 설정되어 있습니다. 그래서 Vercel에서 함수가 하나도 실행되지 않습니다.
+   - 이 설정에서는 다음을 쓸 수 없습니다. 클라이언트에서 처리할 방법을 먼저 찾습니다.
+     - `middleware.ts` / `proxy.ts`
+     - Server Action
+     - 동적 Route Handler
+     - 요청 시점 렌더링: `cookies()`, `headers()`, `searchParams` 기반 서버 렌더링
+   - 동적 세그먼트(`[slug]`)는 `generateStaticParams`로 빌드할 때 모두 생성해야 합니다.
+   - 서버 기능이 정말 필요해지면 `output: 'export'`를 임의로 빼지 말고 먼저 사용자와 상의합니다.
 3. **에셋을 절대로 Vercel에서 처리하지 않는다.**
    - `next.config.ts`의 `images.unoptimized: true`를 유지합니다. Vercel Image Optimization을 다시 켜지 않습니다.
    - 이미지나 파일 같은 무거운 에셋은 외부 스토리지/CDN에 둡니다.
