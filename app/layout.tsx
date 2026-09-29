@@ -1,24 +1,11 @@
 import '@/src/app/styles/globals.css';
 
 import type { Metadata, Viewport } from 'next';
-import { Geist_Mono, Montserrat, Oxanium } from 'next/font/google';
 import { Providers } from '@/src/app/providers';
-import { cn } from '@/src/shared/lib/utils';
 
-const fontSans = Oxanium({
-  subsets: ['latin'],
-  variable: '--font-sans',
-});
-
-const fontHeading = Montserrat({
-  subsets: ['latin'],
-  variable: '--font-heading',
-});
-
-const fontMono = Geist_Mono({
-  subsets: ['latin'],
-  variable: '--font-geist-mono',
-});
+// Fonts are served from the Google Fonts CDN, never self-hosted on Vercel.
+const FONTS_URL =
+  'https://fonts.googleapis.com/css2?family=Geist+Mono:wght@100..900&family=Montserrat:wght@100..900&family=Oxanium:wght@200..800&display=swap';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://photo.toollyst.com'),
@@ -41,16 +28,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={cn(
-        'h-full antialiased',
-        fontSans.variable,
-        fontHeading.variable,
-        fontMono.variable,
-      )}
-    >
+    <html lang="en" suppressHydrationWarning className="h-full antialiased">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        <link rel="stylesheet" href={FONTS_URL} />
+      </head>
       <body className="flex min-h-full flex-col">
         <Providers>{children}</Providers>
       </body>
