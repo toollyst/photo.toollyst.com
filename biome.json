@@ -50,6 +50,46 @@
   },
   "overrides": [
     {
+      "includes": ["engine/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/src", "@/src/**", "@/tools", "@/tools/**"],
+                    "message": "The engine must not depend on the app or the tool catalogue."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tools/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/src", "@/src/**"],
+                    "message": "Tools are request forms over the engine; import only @/engine and icons."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["src/shared/ui/shadcn/**"],
       "linter": {
         "enabled": false
