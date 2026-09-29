@@ -15,6 +15,8 @@ import type {
 export type RunHandlers = {
   onStep: (report: StepReport) => void;
   onOutput: (report: OutputReport) => void;
+  /** What a slow layer is doing right now, e.g. loading a model. */
+  onStatus?: (message: string) => void;
 };
 
 /** `stale` means a newer run for the same photo replaced this one. */
@@ -61,6 +63,8 @@ function receive({ data }: MessageEvent<WorkerMessage>) {
   if (!run || run.revision !== data.revision) return;
   if (data.type === 'step') {
     run.handlers.onStep(data.report);
+  } else if (data.type === 'status') {
+    run.handlers.onStatus?.(data.message);
   } else if (data.type === 'failed') {
     runs.delete(data.photoId);
     run.reject(new Error(data.error));

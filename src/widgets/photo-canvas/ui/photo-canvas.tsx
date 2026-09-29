@@ -145,6 +145,7 @@ function CanvasView({ photo }: { photo: Photo }) {
   const results = usePhotoStore((s) => s.results[photo.id]);
   const tiles = results?.tiles ?? [];
   const computing = usePhotoStore((s) => s.computing[photo.id] ?? false);
+  const status = usePhotoStore((s) => s.status[photo.id]);
   const lab = useLabMode();
   const [comparing, setComparing] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -332,7 +333,7 @@ function CanvasView({ photo }: { photo: Photo }) {
         {computing ? (
           <Chip tone="busy">
             <LoaderCircleIcon className="animate-spin" />
-            <span>Recalculating</span>
+            <span>{status ?? 'Recalculating'}</span>
           </Chip>
         ) : node.kind === 'step' && node.result?.error ? (
           <Chip tone="error">

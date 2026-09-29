@@ -84,6 +84,11 @@ export type RenderContext = {
    * it has no steps yet. Draw it right away: it may be replaced after an await.
    */
   photo: (photoId: string) => ImageBitmap | null;
+  /**
+   * Tells the user what a slow layer is doing, e.g. loading a model the first
+   * time. Shown while the photo is being calculated.
+   */
+  status: (message: string) => void;
 };
 
 export type Raster = ImageBitmap | OffscreenCanvas;

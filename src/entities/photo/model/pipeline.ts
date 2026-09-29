@@ -128,6 +128,9 @@ async function run(photoId: string) {
         onOutput: (report) => {
           output = report;
         },
+        onStatus: (message) => {
+          if (current()) store().setStatus(photoId, message);
+        },
       },
     );
     if (result === 'stale' || !current()) return;

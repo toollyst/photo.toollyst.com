@@ -91,8 +91,9 @@ async function computeStep(
   input: ImageBitmap,
   step: StepJob,
   inherited: Settings,
+  status: RenderContext['status'],
 ) {
-  const context: RenderContext = { ...inherited, photo: photoPixels };
+  const context: RenderContext = { ...inherited, photo: photoPixels, status };
   if (!step.enabled) {
     return { bitmap: input, settings: inherited, passthrough: true };
   }
@@ -212,7 +213,9 @@ async function run(photoId: string, revision: number, steps: StepJob[]) {
       );
       let entry = photo.steps.get(step.id);
       if (entry?.chain !== chain) {
-        const computed = await computeStep(input, step, settings);
+        const computed = await computeStep(input, step, settings, (text) =>
+          post({ type: 'status', photoId, revision, message: text }),
+        );
         const next: Entry = {
           chain,
           bitmap: computed.bitmap,

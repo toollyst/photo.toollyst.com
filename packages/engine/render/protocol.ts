@@ -56,4 +56,5 @@ export type WorkerMessage =
   | { type: 'step'; photoId: string; revision: number; report: StepReport }
   | { type: 'output'; photoId: string; revision: number; report: OutputReport }
   | { type: 'failed'; photoId: string; revision: number; error: string }
+  | { type: 'status'; photoId: string; revision: number; message: string }
   | { type: 'reply'; id: number; value?: unknown; error?: string };

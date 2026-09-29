@@ -46,6 +46,8 @@ type PhotoState = {
   activeId: string | null;
   results: Record<string, PhotoResults>;
   computing: Record<string, boolean>;
+  /** What a slow step is doing while the photo is computing, e.g. loading a model. */
+  status: Record<string, string>;
   undoStack: Record<string, HistoryEntry[]>;
   redoStack: Record<string, HistoryEntry[]>;
   pendingTool: PendingTool | null;
@@ -126,6 +128,8 @@ type PhotoActions = {
   ) => void;
   setOutputNote: (photoId: string, note: string) => void;
   setComputing: (photoId: string, computing: boolean) => void;
+  /** Cleared when computing ends. */
+  setStatus: (photoId: string, message: string) => void;
 };
 
 export type PhotoStore = PhotoState & PhotoActions;
@@ -352,6 +356,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     activeId: null,
     results: {},
     computing: {},
+    status: {},
     undoStack: {},
     redoStack: {},
     pendingTool: null,
@@ -441,6 +446,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
             state.activeId === photoId ? (tabs.at(-1) ?? null) : state.activeId,
           results: omit(state.results, photoId),
           computing: omit(state.computing, photoId),
+          status: omit(state.status, photoId),
           undoStack: omit(state.undoStack, photoId),
           redoStack: omit(state.redoStack, photoId),
         };
@@ -821,6 +827,10 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     setComputing: (photoId, computing) =>
       set((state) => ({
         computing: { ...state.computing, [photoId]: computing },
+        status: computing ? state.status : omit(state.status, photoId),
       })),
+
+    setStatus: (photoId, message) =>
+      set((state) => ({ status: { ...state.status, [photoId]: message } })),
   };
 });
