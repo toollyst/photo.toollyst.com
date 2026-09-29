@@ -9,6 +9,7 @@ import {
   usePhotoStore,
 } from '@/src/entities/photo';
 import { endStepDrag, startStepDrag } from '@/src/features/edit-steps';
+import { PresetList } from '@/src/features/presets';
 import { useLabMode } from '@/src/shared/lib/lab';
 import { Panel } from '@/src/shared/ui/panel';
 import {
@@ -134,6 +135,7 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
     >
       {listedTools.length ? (
         <div className="grid grid-cols-1 gap-1">
+          <PresetList onApplied={onToolAdded} />
           {TOOL_CATEGORIES.map((category) => (
             <ToolSection
               key={category.id}

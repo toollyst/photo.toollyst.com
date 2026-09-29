@@ -25,6 +25,7 @@ import {
   StepActions,
   startStepDrag,
 } from '@/src/features/edit-steps';
+import { SavePresetButton, SavePresetDialog } from '@/src/features/presets';
 import {
   formatBytes,
   formatDimensions,
@@ -268,6 +269,7 @@ function Pipeline({
           <PlusIcon className="size-3.5" />
           Add a tool
         </button>
+        <SavePresetButton photo={photo} className="mt-1" />
       </li>
     </ol>
   );
@@ -358,6 +360,7 @@ export function StepsPanel({
           </EmptyHeader>
         </Empty>
       )}
+      <SavePresetDialog />
     </Panel>
   );
 }

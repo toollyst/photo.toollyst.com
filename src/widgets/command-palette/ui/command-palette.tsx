@@ -1,7 +1,8 @@
 'use client';
 
-import { listedTools } from '@photo/tools';
+import { listedTools, presets } from '@photo/tools';
 import {
+  BookmarkIcon,
   BugIcon,
   DatabaseIcon,
   DownloadIcon,
@@ -22,6 +23,7 @@ import { useCommandPaletteStore } from '@/src/features/command-palette';
 import { downloadImage } from '@/src/features/download-image';
 import { openPhotosFromPicker } from '@/src/features/open-photo';
 import { useHistoryStore } from '@/src/features/photo-history';
+import { applyPreset, usePresetStore } from '@/src/features/presets';
 import { useFeedbackStore } from '@/src/features/send-feedback';
 import { PANES, useLayoutStore } from '@/src/features/workspace-layout';
 import { stripExtension } from '@/src/shared/lib/format';
@@ -55,6 +57,7 @@ export function CommandPalette() {
     s.activeId ? s.redoStack[s.activeId]?.at(-1)?.label : undefined,
   );
   const panes = useLayoutStore((s) => s.panes);
+  const userPresets = usePresetStore((s) => s.userPresets);
   const history = useHistoryStore();
   const { setTheme } = useTheme();
 
@@ -107,6 +110,19 @@ export function CommandPalette() {
               ))}
             </CommandGroup>
           ) : null}
+
+          <CommandGroup heading="Presets">
+            {[...userPresets, ...presets].map((preset) => (
+              <CommandItem
+                key={preset.id}
+                value={`preset ${preset.name}`}
+                onSelect={run(() => applyPreset(preset))}
+              >
+                {'icon' in preset ? <preset.icon /> : <BookmarkIcon />}
+                {photo ? `Apply ${preset.name}` : preset.name}
+              </CommandItem>
+            ))}
+          </CommandGroup>
 
           <CommandGroup heading="Photo">
             <CommandItem onSelect={run(() => void openPhotosFromPicker())}>
