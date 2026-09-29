@@ -15,7 +15,7 @@ export const cropImage: ToolPageContent = {
     'Drag the frame and handles right on the photo',
     'Free crop or fixed ratios: 1:1, 4:5, 3:4, 2:3, 9:16, 4:3, 3:2, 16:9 and more',
     'Move the frame with the keyboard',
-    'No quality loss from cropping',
+    'No resampling: the pixels you keep stay as they are',
   ],
   faq: [
     [
