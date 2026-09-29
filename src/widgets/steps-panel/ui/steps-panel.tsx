@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import { useState } from 'react';
-
+import { valuesOf } from '@/engine';
 import {
   inputAt,
   outputOf,
@@ -18,7 +18,6 @@ import {
   type Selection,
   usePhotoStore,
 } from '@/src/entities/photo';
-import { getTool } from '@/src/entities/tool';
 import {
   currentStepDrag,
   endStepDrag,
@@ -31,7 +30,6 @@ import {
   formatImageType,
   percentChange,
 } from '@/src/shared/lib/format';
-import type { ImageAsset } from '@/src/shared/lib/image';
 import { cn } from '@/src/shared/lib/utils';
 import { Panel } from '@/src/shared/ui/panel';
 import {
@@ -41,6 +39,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/src/shared/ui/shadcn/empty';
+import { getTool } from '@/tools';
 
 type DropMark = { key: string; edge: 'before' | 'after' } | null;
 
@@ -56,16 +55,10 @@ type StepsPanelProps = {
 const isSelected = (selection: Selection, key: string) =>
   selection.kind === 'step' ? selection.stepId === key : selection.kind === key;
 
-function Thumb({ asset }: { asset: ImageAsset }) {
+function Thumb({ src }: { src: string }) {
   return (
     <span className="relative h-6.5 w-9 shrink-0 overflow-hidden rounded-md border bg-checkerboard">
-      <Image
-        src={asset.thumbUrl}
-        alt=""
-        fill
-        unoptimized
-        className="object-cover"
-      />
+      <Image src={src} alt="" fill unoptimized className="object-cover" />
     </span>
   );
 }
@@ -171,7 +164,7 @@ function Pipeline({
           className={cn(mainClass, 'pl-4')}
           onClick={() => choose({ kind: 'source' })}
         >
-          <Thumb asset={photo.source} />
+          <Thumb src={photo.source.thumbUrl} />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5 text-sm font-medium">
               <ImageIcon className="size-3.5 text-muted-foreground" />
@@ -188,14 +181,13 @@ function Pipeline({
 
       {photo.steps.map((step, index) => {
         const tool = getTool(step.toolId);
-        const result = results?.[step.id];
+        const result = results?.steps[step.id];
         const Icon = tool?.icon ?? ListOrderedIcon;
         const detail = !step.enabled
           ? 'bypassed'
           : (result?.error ??
             result?.summary ??
-            tool?.summarize(step.params) ??
-            '');
+            (tool ? tool.summarize(valuesOf(tool, step)) : ''));
         return (
           <li
             key={step.id}
@@ -222,7 +214,11 @@ function Pipeline({
               className={mainClass}
               onClick={() => choose({ kind: 'step', stepId: step.id })}
             >
-              <Thumb asset={result?.asset ?? inputAt(photo, results, index)} />
+              <Thumb
+                src={
+                  result?.thumbUrl ?? inputAt(photo, results, index).thumbUrl
+                }
+              />
               <span
                 className={cn('min-w-0 flex-1', !step.enabled && 'opacity-55')}
               >
@@ -294,7 +290,7 @@ function OutputRow({
             usePhotoStore.getState().select(photo.id, { kind: 'output' })
           }
         >
-          <Thumb asset={output} />
+          <Thumb src={output.thumbUrl} />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5 text-sm font-semibold">
               <DiamondIcon className="size-3.5 text-brand" />

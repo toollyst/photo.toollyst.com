@@ -1,58 +1,75 @@
 import type { ImageAsset } from '@/src/shared/lib/image';
 
-import type { Photo, PhotoNode, PhotoResults } from './types';
+import type { Frame, Photo, PhotoNode, PhotoResults } from './types';
 
-const EMPTY: PhotoResults = {};
+export const sourceFrame = (photo: Photo): Frame => ({
+  key: 'source',
+  width: photo.source.width,
+  height: photo.source.height,
+  thumbUrl: photo.source.thumbUrl,
+  url: photo.source.url,
+  version: 'source',
+});
 
-/** The image that reaches step `index`: the closest computed result before it. */
+/** The pixels that reach step `index`: the closest computed result before it. */
 export function inputAt(
   photo: Photo,
-  results: PhotoResults = EMPTY,
+  results: PhotoResults | undefined,
   index: number,
-): ImageAsset {
+): Frame {
   for (let i = index - 1; i >= 0; i--) {
-    const result = results[photo.steps[i].id];
-    if (result) return result.asset;
+    const step = photo.steps[i];
+    const result = results?.steps[step.id];
+    if (result) {
+      return {
+        key: step.id,
+        width: result.width,
+        height: result.height,
+        thumbUrl: result.thumbUrl,
+        version: result.chain,
+      };
+    }
   }
-  return photo.source;
+  return sourceFrame(photo);
 }
 
 export function outputOf(
   photo: Photo,
-  results: PhotoResults = EMPTY,
+  results: PhotoResults | undefined,
 ): ImageAsset {
-  const last = photo.steps.at(-1);
-  if (!last) return photo.source;
-  const result = results[last.id];
-  if (result) return result.asset;
-  return photo.savedOutput ?? inputAt(photo, results, photo.steps.length);
+  if (!photo.steps.length) return photo.source;
+  if (results?.output !== undefined) return results.output ?? photo.source;
+  return photo.savedOutput ?? photo.source;
 }
 
-export function nodeOf(photo: Photo, results: PhotoResults = EMPTY): PhotoNode {
+export function nodeOf(
+  photo: Photo,
+  results: PhotoResults | undefined,
+): PhotoNode {
   const { selection } = photo;
   if (selection.kind === 'source') {
-    return { kind: 'source', asset: photo.source, input: null };
+    return { kind: 'source', frame: sourceFrame(photo), input: null };
   }
   if (selection.kind === 'step') {
     const index = photo.steps.findIndex((s) => s.id === selection.stepId);
     if (index >= 0) {
       const step = photo.steps[index];
       const input = inputAt(photo, results, index);
-      const result = results[step.id];
+      const result = results?.steps[step.id];
       return {
         kind: 'step',
         index,
         step,
         input,
         result,
-        asset: result?.asset ?? input,
+        frame: result ? inputAt(photo, results, index + 1) : input,
       };
     }
   }
   return {
     kind: 'output',
     asset: outputOf(photo, results),
-    input: photo.steps.length ? photo.source : null,
+    input: photo.steps.length ? sourceFrame(photo) : null,
   };
 }
 

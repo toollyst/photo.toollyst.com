@@ -1,1 +1,5 @@
-export { DownloadButton, downloadImage } from './ui/download-button';
+export {
+  DownloadButton,
+  downloadBlob,
+  downloadImage,
+} from './ui/download-button';

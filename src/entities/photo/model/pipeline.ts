@@ -1,176 +1,116 @@
-import { getTool, type ToolOutput } from '@/src/entities/tool/@x/photo';
 import {
-  createImageAsset,
-  createImageAssetFromCanvas,
-  type ImageAsset,
-  releaseImageAsset,
-  SUPPORTED_IMAGE_TYPES,
-} from '@/src/shared/lib/image';
+  materialize,
+  type OutputReport,
+  renderEngine,
+  type StepJob,
+  valuesOf,
+} from '@/engine';
+import { createImageAsset } from '@/src/shared/lib/image';
+import { getTool } from '@/tools';
 
-import { inputAt, outputOf } from './selectors';
-import { releaseResult, usePhotoStore } from './store';
-import type { StepResult } from './types';
+import { usePhotoStore } from './store';
+import type { Step } from './types';
 
 /*
- * Recalculates a photo's steps from the first stale one. A newer run cancels an
- * older one; whichever run finishes last picks up anything left stale.
+ * Sends a photo's steps to the render worker and keeps the store in step with
+ * what comes back. The worker skips steps whose inputs haven't changed, so a
+ * run is cheap to request; newer runs replace older ones.
  */
 
-type Job = {
-  timer: ReturnType<typeof setTimeout> | null;
-  /** Lowest stale step index, Infinity when clean. */
-  dirty: number;
-  revision: number;
-  running: number;
-};
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+const runs = new Map<string, number>();
 
-const jobs = new Map<string, Job>();
+const UNAVAILABLE = 'This tool is not available.';
 
-const jobFor = (photoId: string): Job => {
-  let job = jobs.get(photoId);
-  if (!job) {
-    job = {
-      timer: null,
-      dirty: Number.POSITIVE_INFINITY,
-      revision: 0,
-      running: 0,
-    };
-    jobs.set(photoId, job);
-  }
-  return job;
-};
-
-export function schedulePipeline(photoId: string, from: number, delay = 0) {
-  const job = jobFor(photoId);
-  job.dirty = Math.min(job.dirty, Math.max(0, from));
-  if (job.timer) clearTimeout(job.timer);
+export function schedulePipeline(photoId: string, delay = 0) {
+  const timer = timers.get(photoId);
+  if (timer) clearTimeout(timer);
   usePhotoStore.getState().setComputing(photoId, true);
-  job.timer = setTimeout(() => {
-    job.timer = null;
-    void run(photoId);
-  }, delay);
-}
-
-export function cancelPipeline(photoId: string) {
-  const job = jobs.get(photoId);
-  if (!job) return;
-  if (job.timer) clearTimeout(job.timer);
-  job.revision++;
-  jobs.delete(photoId);
-}
-
-const getPhotoOutput = (photoId: string): ImageAsset | null => {
-  const { photos, results } = usePhotoStore.getState();
-  const photo = photos[photoId];
-  return photo ? outputOf(photo, results[photoId]) : null;
-};
-
-async function toAsset(
-  output: ToolOutput,
-  input: ImageAsset,
-): Promise<ImageAsset> {
-  if ('blob' in output) {
-    return createImageAsset(output.blob, {
-      width: output.width,
-      height: output.height,
-    });
-  }
-  const fallback = (SUPPORTED_IMAGE_TYPES as readonly string[]).includes(
-    input.type,
-  )
-    ? input.type
-    : 'image/png';
-  return createImageAssetFromCanvas(
-    output.canvas,
-    output.type ?? fallback,
-    output.quality,
+  timers.set(
+    photoId,
+    setTimeout(() => {
+      timers.delete(photoId);
+      void run(photoId);
+    }, delay),
   );
 }
 
+export function cancelPipeline(photoId: string) {
+  const timer = timers.get(photoId);
+  if (timer) clearTimeout(timer);
+  timers.delete(photoId);
+  runs.delete(photoId);
+  renderEngine.close(photoId);
+}
+
+function jobOf(step: Step): StepJob {
+  const tool = getTool(step.toolId);
+  if (!tool) return { id: step.id, enabled: false, layers: [] };
+  return {
+    id: step.id,
+    enabled: step.enabled,
+    layers: materialize(tool, step),
+  };
+}
+
 async function run(photoId: string) {
-  const job = jobs.get(photoId);
-  if (!job) return;
   const store = usePhotoStore.getState;
-  const start = job.dirty;
-  job.dirty = Number.POSITIVE_INFINITY;
-  const revision = ++job.revision;
-  job.running++;
+  const photo = store().photos[photoId];
+  if (!photo) return;
+  const token = (runs.get(photoId) ?? 0) + 1;
+  runs.set(photoId, token);
+  const current = () => runs.get(photoId) === token;
 
-  for (let index = Number.isFinite(start) ? start : 0; ; index++) {
-    const { photos, results } = store();
-    const photo = photos[photoId];
-    if (!photo || index >= photo.steps.length) break;
-
-    const step = photo.steps[index];
-    const input = inputAt(photo, results[photoId], index);
-    const tool = getTool(step.toolId);
-    let result: StepResult;
-
-    if (!tool) {
-      result = {
-        asset: input,
-        passthrough: true,
-        summary: '',
-        error: 'This tool is not available.',
-      };
-    } else if (!step.enabled) {
-      result = {
-        asset: input,
-        passthrough: true,
-        summary: tool.summarize(step.params),
-      };
-    } else {
-      try {
-        const output = await tool.run({
-          input,
-          params: step.params,
-          getPhotoOutput,
-        });
-        const asset = await toAsset(output, input);
-        result = {
-          asset,
-          passthrough: false,
-          summary: tool.summarize(step.params),
-        };
-      } catch (error) {
-        result = {
-          asset: input,
-          passthrough: true,
-          summary: tool.summarize(step.params),
-          error: error instanceof Error ? error.message : 'This step failed.',
-        };
-      }
-      if (revision !== job.revision) {
-        if (!result.passthrough) releaseImageAsset(result.asset);
-        job.dirty = Math.min(job.dirty, index);
-        job.running--;
-        if (!job.running && !job.timer && jobs.has(photoId)) {
-          schedulePipeline(photoId, job.dirty);
+  renderEngine.open(photoId, photo.source.blob);
+  let output: OutputReport | null = null;
+  try {
+    const result = await renderEngine.run(photoId, photo.steps.map(jobOf), {
+      onStep: (report) => {
+        if (!current()) return;
+        const step = store().photos[photoId]?.steps.find(
+          (s) => s.id === report.stepId,
+        );
+        const tool = step ? getTool(step.toolId) : undefined;
+        const previous = store().results[photoId]?.steps[report.stepId];
+        const summary =
+          step && tool ? tool.summarize(valuesOf(tool, step)) : '';
+        if (previous?.chain === report.chain && previous.summary === summary) {
+          return;
         }
-        return;
-      }
-    }
-
-    releaseResult(store().results[photoId]?.[step.id]);
-    store().setStepResult(photoId, step.id, result);
-  }
-
-  job.running--;
-  if (revision !== job.revision || job.timer) return;
-  if (Number.isFinite(job.dirty)) {
-    schedulePipeline(photoId, job.dirty);
-    return;
-  }
-  store().setComputing(photoId, false);
-
-  // Steps in other photos that read this photo's output rerun too.
-  for (const other of Object.values(store().photos)) {
-    if (other.id === photoId) continue;
-    const index = other.steps.findIndex(
-      (step) =>
-        step.enabled &&
-        getTool(step.toolId)?.dependencies?.(step.params).includes(photoId),
+        store().setStepResult(photoId, report.stepId, {
+          width: report.width,
+          height: report.height,
+          thumbUrl: URL.createObjectURL(report.thumb),
+          passthrough: report.passthrough,
+          summary,
+          error: tool ? report.error : UNAVAILABLE,
+          chain: report.chain,
+        });
+      },
+      onOutput: (report) => {
+        output = report;
+      },
+    });
+    if (result === 'stale' || !current()) return;
+    const report = output as OutputReport | null;
+    const asset =
+      report?.blob && report.thumb
+        ? await createImageAsset(report.blob, {
+            width: report.width,
+            height: report.height,
+            thumbBlob: report.thumb,
+          })
+        : null;
+    if (!current()) return;
+    store().setOutput(photoId, asset, report?.note);
+  } catch (error) {
+    if (!current()) return;
+    store().setOutputNote(
+      photoId,
+      error instanceof Error
+        ? error.message
+        : 'The photo could not be processed.',
     );
-    if (index >= 0) schedulePipeline(other.id, index);
   }
+  if (current() && !timers.has(photoId)) store().setComputing(photoId, false);
 }

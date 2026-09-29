@@ -2,17 +2,38 @@
 
 import {
   DiamondIcon,
+  EyeIcon,
   EyeOffIcon,
   ImageIcon,
+  InfoIcon,
   LoaderCircleIcon,
+  ScanIcon,
   SplitSquareHorizontalIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
 import { useState } from 'react';
 
-import { nodeOf, type Photo, usePhotoStore } from '@/src/entities/photo';
-import { getTool } from '@/src/entities/tool';
-import { ImageStage } from '@/src/features/compare-view';
+import {
+  boundKey,
+  fitAspect,
+  isFieldVisible,
+  materialize,
+  parseAspect,
+  type Rect,
+  readPath,
+  renderEngine,
+  toolHandles,
+  valuesOf,
+} from '@/engine';
+import {
+  type Frame,
+  nodeOf,
+  type Photo,
+  type Step,
+  usePhotoStore,
+} from '@/src/entities/photo';
+import { RectHandles } from '@/src/features/canvas-handles';
+import { ImageStage, type StageImage } from '@/src/features/compare-view';
 import { DownloadButton } from '@/src/features/download-image';
 import { UndoRedoButtons } from '@/src/features/undo-redo';
 import {
@@ -21,39 +42,89 @@ import {
   formatImageType,
   stripExtension,
 } from '@/src/shared/lib/format';
+import { SUPPORTED_IMAGE_TYPES } from '@/src/shared/lib/image';
+import { useLabMode } from '@/src/shared/lib/lab';
 import { cn } from '@/src/shared/lib/utils';
 import { AdSlot, isAdSlotVisible } from '@/src/shared/ui/ad-slot';
 import { IconButton } from '@/src/shared/ui/icon-button';
 import { ButtonGroup } from '@/src/shared/ui/shadcn/button-group';
+import { getTool } from '@/tools';
 
 function Chip({
   tone,
   children,
 }: {
-  tone: 'busy' | 'warn' | 'error';
+  tone: 'busy' | 'warn' | 'error' | 'info';
   children: React.ReactNode;
 }) {
   return (
     <span
       className={cn(
-        'absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs font-medium shadow-sm [&_svg]:size-3.5',
+        'absolute top-3 right-3 z-10 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs font-medium shadow-sm [&_svg]:size-3.5 [&_svg]:shrink-0',
         tone === 'busy' && 'text-brand',
         tone === 'warn' && 'text-warning',
         tone === 'error' && 'text-destructive',
+        tone === 'info' && 'text-muted-foreground',
       )}
     >
-      {children}
+      <span className="flex min-w-0 items-center gap-1.5 [&>span]:truncate">
+        {children}
+      </span>
     </span>
   );
+}
+
+const stageOf = (photoId: string, frame: Frame): StageImage =>
+  frame.url
+    ? {
+        width: frame.width,
+        height: frame.height,
+        url: frame.url,
+        thumbUrl: frame.thumbUrl,
+      }
+    : {
+        width: frame.width,
+        height: frame.height,
+        thumbUrl: frame.thumbUrl,
+        frame: { photoId, key: frame.key, version: frame.version },
+      };
+
+/** On-canvas handles for the selected step, when its tool has any the user may drag. */
+function handlesFor(step: Step, lab: boolean) {
+  const tool = getTool(step.toolId);
+  const handles = tool ? toolHandles(tool) : null;
+  if (!tool || !handles) return null;
+  const layers = materialize(tool, step);
+  const key = boundKey(tool, handles.path);
+  const visible =
+    key !== undefined &&
+    isFieldVisible(tool, key, valuesOf(tool, step), layers);
+  if (!visible && !lab) return null;
+  return {
+    path: handles.path,
+    rect: readPath(layers, handles.path) as Rect,
+    aspect: handles.aspectPath
+      ? parseAspect(readPath(layers, handles.aspectPath))
+      : 0,
+    label: `${tool.name} frame`,
+  };
 }
 
 function CanvasView({ photo }: { photo: Photo }) {
   const results = usePhotoStore((s) => s.results[photo.id]);
   const computing = usePhotoStore((s) => s.computing[photo.id] ?? false);
+  const lab = useLabMode();
   const [comparing, setComparing] = useState(false);
+  const [preview, setPreview] = useState(false);
   const node = nodeOf(photo, results);
 
   const tool = node.kind === 'step' ? getTool(node.step.toolId) : undefined;
+  const handles =
+    node.kind === 'step' && node.step.enabled
+      ? handlesFor(node.step, lab)
+      : null;
+  const editing = !!handles && !preview;
+
   const title =
     node.kind === 'source'
       ? 'Source'
@@ -72,17 +143,45 @@ function CanvasView({ photo }: { photo: Photo }) {
         ? 'Source'
         : `Step ${node.index}`
       : 'Source';
-  const compareWith = node.input;
   const baseName = stripExtension(photo.name);
   const part = node.kind === 'step' ? `step-${node.index + 1}` : node.kind;
+
+  const image: StageImage =
+    node.kind === 'output'
+      ? {
+          width: node.asset.width,
+          height: node.asset.height,
+          url: node.asset.url,
+          thumbUrl: node.asset.thumbUrl,
+        }
+      : stageOf(photo.id, editing && node.input ? node.input : node.frame);
+  const compareWith =
+    node.input && !editing ? stageOf(photo.id, node.input) : null;
+
+  const size =
+    node.kind === 'output'
+      ? node.asset
+      : editing && node.input
+        ? node.input
+        : node.frame;
   const detail =
     node.kind === 'step'
       ? node.step.enabled
-        ? (node.result?.summary ?? tool?.summarize(node.step.params))
+        ? (node.result?.summary ??
+          (tool ? tool.summarize(valuesOf(tool, node.step)) : ''))
         : 'bypassed · passes its input through'
       : node.kind === 'output'
         ? `${photo.steps.filter((s) => s.enabled).length} of ${photo.steps.length} steps on`
         : photo.name;
+
+  const stepFile = (key: string) => () => {
+    const type = (SUPPORTED_IMAGE_TYPES as readonly string[]).includes(
+      photo.source.type,
+    )
+      ? photo.source.type
+      : 'image/png';
+    return renderEngine.export(photo.id, key, type);
+  };
 
   return (
     <>
@@ -93,6 +192,19 @@ function CanvasView({ photo }: { photo: Photo }) {
           <span className="truncate">{title}</span>
         </h2>
         <ButtonGroup>
+          {handles ? (
+            <IconButton
+              variant="outline"
+              className={cn(
+                'bg-background',
+                editing && 'bg-brand/10 text-brand',
+              )}
+              label={editing ? 'Show the result' : 'Edit the frame'}
+              aria-pressed={editing}
+              icon={<ScanIcon />}
+              onClick={() => setPreview((value) => !value)}
+            />
+          ) : null}
           <IconButton
             variant="outline"
             className={cn(
@@ -101,7 +213,9 @@ function CanvasView({ photo }: { photo: Photo }) {
             )}
             label={
               !compareWith
-                ? 'Nothing comes before the source'
+                ? editing
+                  ? 'Compare is off while editing the frame'
+                  : 'Nothing comes before the source'
                 : comparing
                   ? 'Stop comparing'
                   : `Compare with ${before}`
@@ -111,36 +225,70 @@ function CanvasView({ photo }: { photo: Photo }) {
             icon={<SplitSquareHorizontalIcon />}
             onClick={() => setComparing((value) => !value)}
           />
-          <DownloadButton
-            className="bg-background"
-            asset={node.asset}
-            fileName={`${baseName}-${part}`}
-            label={`Download ${node.kind === 'step' ? `step ${node.index + 1}` : node.kind}`}
-          />
+          {node.kind === 'step' ? (
+            <DownloadButton
+              className="bg-background"
+              getFile={stepFile(node.frame.key)}
+              fileName={`${baseName}-${part}`}
+              label={`Download step ${node.index + 1}`}
+            />
+          ) : (
+            <DownloadButton
+              className="bg-background"
+              asset={node.kind === 'output' ? node.asset : photo.source}
+              fileName={`${baseName}-${part}`}
+              label={`Download ${node.kind}`}
+            />
+          )}
         </ButtonGroup>
       </div>
 
       <ImageStage
-        asset={node.asset}
+        image={image}
         compareWith={compareWith}
         comparing={comparing}
         labels={{ before, after: title }}
         alt={`${photo.name}, ${title}`}
+        overlay={
+          editing && node.kind === 'step' && node.input ? (
+            <RectHandles
+              rect={fitAspect(handles.rect, handles.aspect, node.input)}
+              image={node.input}
+              aspect={handles.aspect}
+              label={handles.label}
+              onChange={(rect) =>
+                usePhotoStore
+                  .getState()
+                  .editStepProp(photo.id, node.step.id, handles.path, rect)
+              }
+            />
+          ) : null
+        }
       >
         {computing ? (
           <Chip tone="busy">
             <LoaderCircleIcon className="animate-spin" />
-            Recalculating
+            <span>Recalculating</span>
           </Chip>
         ) : node.kind === 'step' && node.result?.error ? (
           <Chip tone="error">
             <TriangleAlertIcon />
-            {node.result.error}
+            <span>{node.result.error}</span>
           </Chip>
         ) : node.kind === 'step' && !node.step.enabled ? (
           <Chip tone="warn">
             <EyeOffIcon />
-            Bypassed · showing its input
+            <span>Bypassed · showing its input</span>
+          </Chip>
+        ) : editing ? (
+          <Chip tone="info">
+            <EyeIcon />
+            <span>Showing the input · drag the frame</span>
+          </Chip>
+        ) : node.kind === 'output' && results?.note ? (
+          <Chip tone="warn">
+            <InfoIcon />
+            <span>{results.note}</span>
           </Chip>
         ) : null}
       </ImageStage>
@@ -150,9 +298,20 @@ function CanvasView({ photo }: { photo: Photo }) {
         {detail ? (
           <span className="min-w-0 max-w-full truncate">{detail}</span>
         ) : null}
-        <span>{formatDimensions(node.asset.width, node.asset.height)}</span>
-        <span>{formatImageType(node.asset.type)}</span>
-        <span>{formatBytes(node.asset.size)}</span>
+        <span>{formatDimensions(size.width, size.height)}</span>
+        {node.kind === 'output' ? (
+          <>
+            <span>{formatImageType(node.asset.type)}</span>
+            <span>{formatBytes(node.asset.size)}</span>
+          </>
+        ) : node.kind === 'source' ? (
+          <>
+            <span>{formatImageType(photo.source.type)}</span>
+            <span>{formatBytes(photo.source.size)}</span>
+          </>
+        ) : (
+          <span>Lossless preview</span>
+        )}
       </div>
     </>
   );

@@ -1,6 +1,11 @@
 'use client';
 
-import { DiamondIcon, ImageIcon, SlidersHorizontalIcon } from 'lucide-react';
+import {
+  ClipboardCopyIcon,
+  DiamondIcon,
+  ImageIcon,
+  SlidersHorizontalIcon,
+} from 'lucide-react';
 
 import {
   nodeOf,
@@ -8,17 +13,23 @@ import {
   type Photo,
   usePhotoStore,
 } from '@/src/entities/photo';
-import { getTool } from '@/src/entities/tool';
 import { StepHeaderActions } from '@/src/features/edit-steps';
+import {
+  copyToolSnippet,
+  LayerInspector,
+  ToolForm,
+} from '@/src/features/step-form';
 import {
   formatBytes,
   formatDimensions,
   formatImageType,
   percentChange,
 } from '@/src/shared/lib/format';
+import { useLabMode } from '@/src/shared/lib/lab';
 import { cn } from '@/src/shared/lib/utils';
 import { HelpTip } from '@/src/shared/ui/help-tip';
 import { scrollAreaClass } from '@/src/shared/ui/panel';
+import { Button } from '@/src/shared/ui/shadcn/button';
 import {
   Empty,
   EmptyDescription,
@@ -26,6 +37,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/src/shared/ui/shadcn/empty';
+import { getTool } from '@/tools';
 
 type SettingsPanelProps = { className?: string; style?: React.CSSProperties };
 
@@ -64,6 +76,7 @@ function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
 
 function PhotoSettings({ photo }: { photo: Photo }) {
   const results = usePhotoStore((s) => s.results[photo.id]);
+  const lab = useLabMode();
   const node = nodeOf(photo, results);
 
   if (node.kind === 'step') {
@@ -79,7 +92,6 @@ function PhotoSettings({ photo }: { photo: Photo }) {
         </>
       );
     }
-    const { Settings } = tool;
     return (
       <>
         <Header icon={<tool.icon />} title={`${tool.name} settings`}>
@@ -100,15 +112,29 @@ function PhotoSettings({ photo }: { photo: Photo }) {
           />
         </Header>
         <div className={cn('px-4 py-4', !step.enabled && 'opacity-60')}>
-          <Settings
-            params={step.params}
-            input={node.input}
-            photoId={photo.id}
-            onChange={(next) =>
-              usePhotoStore.getState().updateStepParams(photo.id, step.id, next)
+          <ToolForm
+            tool={tool}
+            request={step}
+            idPrefix={step.id}
+            onChange={(values) =>
+              usePhotoStore
+                .getState()
+                .updateStepValues(photo.id, step.id, values)
             }
           />
         </div>
+        {lab ? (
+          <LayerInspector
+            tool={tool}
+            request={step}
+            idPrefix={step.id}
+            onEdit={(path, value) =>
+              usePhotoStore
+                .getState()
+                .editStepProp(photo.id, step.id, path, value)
+            }
+          />
+        ) : null}
       </>
     );
   }
@@ -144,6 +170,33 @@ function PhotoSettings({ photo }: { photo: Photo }) {
             ['Steps on', `${on} of ${photo.steps.length}`],
           ]}
         />
+        {results?.note ? (
+          <p className="mx-4 rounded-xl bg-warning/10 px-3 py-2 text-xs text-warning">
+            {results.note}
+          </p>
+        ) : null}
+        {lab && photo.steps.length ? (
+          <div className="px-4 py-4">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                void copyToolSnippet(
+                  photo.steps.flatMap((request) => {
+                    const stepTool = getTool(request.toolId);
+                    return stepTool && request.enabled
+                      ? [{ tool: stepTool, request }]
+                      : [];
+                  }),
+                )
+              }
+            >
+              <ClipboardCopyIcon data-icon="inline-start" />
+              Copy steps as one tool
+            </Button>
+          </div>
+        ) : null}
       </>
     );
   }

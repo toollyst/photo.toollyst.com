@@ -18,7 +18,6 @@ import {
 import { useTheme } from 'next-themes';
 
 import { insertionIndex, outputOf, usePhotoStore } from '@/src/entities/photo';
-import { getTools } from '@/src/entities/tool';
 import { useCommandPaletteStore } from '@/src/features/command-palette';
 import { downloadImage } from '@/src/features/download-image';
 import { openPhotosFromPicker } from '@/src/features/open-photo';
@@ -39,6 +38,7 @@ import {
   CommandShortcut,
 } from '@/src/shared/ui/shadcn/command';
 import { toast } from '@/src/shared/ui/shadcn/toast';
+import { tools } from '@/tools';
 
 /** ⌘K: tools, photo actions, windows, history and theme in one place. */
 export function CommandPalette() {
@@ -58,7 +58,6 @@ export function CommandPalette() {
   const panes = useLayoutStore((s) => s.panes);
   const history = useHistoryStore();
   const { setTheme } = useTheme();
-  const tools = getTools();
 
   const run = (action: () => void) => () => {
     setOpen(false);
@@ -100,7 +99,7 @@ export function CommandPalette() {
               {tools.map((tool) => (
                 <CommandItem
                   key={tool.id}
-                  value={`${tool.name} ${tool.category} ${tool.slug}`}
+                  value={`${tool.name} ${tool.category} ${tool.slug} ${tool.keywords?.join(' ') ?? ''}`}
                   onSelect={run(() => addTool(tool.id))}
                 >
                   <tool.icon />

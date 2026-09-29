@@ -1,11 +1,9 @@
-import type { ToolParams } from '@/src/entities/tool/@x/photo';
+import type { FrameKey, ToolRequest } from '@/engine';
 import type { ImageAsset } from '@/src/shared/lib/image';
 
-/** One tool applied to a photo. Only the recipe; results live in the store. */
-export type Step = {
+/** One tool applied to a photo: the tool's filled-in form. Results live in the store. */
+export type Step = ToolRequest & {
   id: string;
-  toolId: string;
-  params: ToolParams;
   enabled: boolean;
 };
 
@@ -15,11 +13,15 @@ export type Selection =
   | { kind: 'step'; stepId: string };
 
 export type StepResult = {
-  asset: ImageAsset;
+  width: number;
+  height: number;
+  thumbUrl: string;
   /** The step was bypassed or failed, so it hands its input through. */
   passthrough: boolean;
   summary: string;
   error?: string;
+  /** Identifies these pixels; changes whenever the step's result does. */
+  chain: string;
 };
 
 export type Photo = {
@@ -45,16 +47,37 @@ export type HistoryEntry = {
   at: number;
 };
 
-export type PhotoResults = Record<string, StepResult>;
+export type PhotoResults = {
+  steps: Record<string, StepResult>;
+  /** The encoded output. `null` when the steps change nothing, so it is the source. */
+  output?: ImageAsset | null;
+  /** Something to tell the user about the output, e.g. a missed target size. */
+  note?: string;
+};
+
+/**
+ * Pixels the canvas can show. The source has a URL; step results live in the
+ * render worker and are fetched by key.
+ */
+export type Frame = {
+  key: FrameKey;
+  width: number;
+  height: number;
+  thumbUrl: string;
+  /** Set for the source, which is shown straight from its file. */
+  url?: string;
+  /** Changes with the pixels, so views know to fetch them again. */
+  version: string;
+};
 
 export type PhotoNode =
-  | { kind: 'source'; asset: ImageAsset; input: null }
-  | { kind: 'output'; asset: ImageAsset; input: ImageAsset | null }
+  | { kind: 'source'; frame: Frame; input: null }
+  | { kind: 'output'; asset: ImageAsset; input: Frame | null }
   | {
       kind: 'step';
       index: number;
       step: Step;
-      asset: ImageAsset;
-      input: ImageAsset;
+      frame: Frame;
+      input: Frame;
       result?: StepResult;
     };

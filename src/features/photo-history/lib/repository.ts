@@ -22,7 +22,7 @@ const PHOTOS = `${ROOT}/photos`;
 type StoredImage = { type: string; width: number; height: number };
 
 type StoredMeta = {
-  version: 1;
+  version: 2;
   id: string;
   name: string;
   steps: Step[];
@@ -32,6 +32,33 @@ type StoredMeta = {
   source: StoredImage;
   output: StoredImage | null;
 };
+
+/** Version 1 stored tool settings as `params`; version 2 calls them `values`. */
+type StoredStepV1 = {
+  id: string;
+  toolId: string;
+  params: Record<string, unknown>;
+  enabled: boolean;
+};
+
+function migrate(
+  meta:
+    | StoredMeta
+    | (Omit<StoredMeta, 'version' | 'steps'> & {
+        version: 1;
+        steps: StoredStepV1[];
+      }),
+): StoredMeta {
+  if (meta.version === 2) return meta;
+  return {
+    ...meta,
+    version: 2,
+    steps: meta.steps.map(({ params, ...step }) => ({
+      ...step,
+      values: params,
+    })),
+  };
+}
 
 const describe = (asset: ImageAsset): StoredImage => ({
   type: asset.type,
@@ -72,7 +99,7 @@ export async function savePhoto(
     await removeOpfsEntry(`${dir}/output-thumb`);
   }
   const meta: StoredMeta = {
-    version: 1,
+    version: 2,
     id: photo.id,
     name: photo.name,
     steps: photo.steps,
@@ -117,7 +144,7 @@ export async function loadSavedPhotos(): Promise<Photo[]> {
     try {
       const metaFile = await readOpfsFile(`${dir}/meta.json`);
       if (!metaFile) continue;
-      const meta = JSON.parse(await metaFile.text()) as StoredMeta;
+      const meta = migrate(JSON.parse(await metaFile.text()));
       const source = await readAsset(dir, 'source', meta.source);
       if (!source) continue;
       const savedOutput = meta.output

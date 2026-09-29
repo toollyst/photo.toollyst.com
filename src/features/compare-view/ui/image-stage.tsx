@@ -1,40 +1,43 @@
 'use client';
 
 import { ArrowLeftRightIcon } from 'lucide-react';
-import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 
-import type { ImageAsset } from '@/src/shared/lib/image';
 import { cn } from '@/src/shared/lib/utils';
+
+import { type StageImage, StageLayer } from './stage-image';
 
 type Box = { left: number; top: number; width: number; height: number };
 
 type ImageStageProps = {
-  asset: ImageAsset;
+  image: StageImage;
   /** Shown on the left of the divider while comparing. */
-  compareWith?: ImageAsset | null;
+  compareWith?: StageImage | null;
   comparing: boolean;
   labels: { before: string; after: string };
   alt: string;
   className?: string;
   /** Overlays such as status chips. */
   children?: React.ReactNode;
+  /** Drawn over the image itself, in its box, e.g. crop handles. */
+  overlay?: React.ReactNode;
 };
 
-/** Fits the image into the stage without upscaling, and compares it with another image. */
+/** Fits the image into the stage without upscaling, compares it with another image and hosts on-image overlays. */
 export function ImageStage({
-  asset,
+  image,
   compareWith,
   comparing,
   labels,
   alt,
   className,
   children,
+  overlay,
 }: ImageStageProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Box | null>(null);
   const [position, setPosition] = useState(50);
-  const { width, height } = asset;
+  const { width, height } = image;
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -114,24 +117,12 @@ export function ImageStage({
         >
           {active && compareWith ? (
             <>
-              <Image
-                src={compareWith.url}
-                alt={labels.before}
-                fill
-                unoptimized
-                className="object-contain"
-              />
+              <StageLayer image={compareWith} alt={labels.before} size={box} />
               <div
                 className="absolute inset-0"
                 style={{ clipPath: `inset(0 0 0 ${position}%)` }}
               >
-                <Image
-                  src={asset.url}
-                  alt={labels.after}
-                  fill
-                  unoptimized
-                  className="object-contain"
-                />
+                <StageLayer image={image} alt={labels.after} size={box} />
               </div>
               <div
                 className="absolute inset-y-0 -ml-px w-0.5 bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.3)]"
@@ -158,13 +149,15 @@ export function ImageStage({
               </span>
             </>
           ) : (
-            <Image
-              src={asset.url}
-              alt={alt}
-              fill
-              unoptimized
-              className="object-contain drop-shadow-lg"
-            />
+            <>
+              <StageLayer
+                image={image}
+                alt={alt}
+                size={box}
+                className="drop-shadow-lg"
+              />
+              {overlay}
+            </>
           )}
         </div>
       ) : null}

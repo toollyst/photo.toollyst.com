@@ -2,9 +2,14 @@
 
 import { WrenchIcon } from 'lucide-react';
 
-import { insertionIndex, usePhotoStore } from '@/src/entities/photo';
-import { getTools, TOOL_CATEGORIES } from '@/src/entities/tool';
+import { type AnyTool, TOOL_CATEGORIES } from '@/engine';
+import {
+  insertionIndex,
+  type Photo,
+  usePhotoStore,
+} from '@/src/entities/photo';
 import { endStepDrag, startStepDrag } from '@/src/features/edit-steps';
+import { useLabMode } from '@/src/shared/lib/lab';
 import { Panel } from '@/src/shared/ui/panel';
 import {
   Empty,
@@ -14,6 +19,7 @@ import {
   EmptyTitle,
 } from '@/src/shared/ui/shadcn/empty';
 import { toast } from '@/src/shared/ui/shadcn/toast';
+import { labTools, tools } from '@/tools';
 
 type ToolsPanelProps = {
   className?: string;
@@ -22,12 +28,76 @@ type ToolsPanelProps = {
   onToolAdded?: () => void;
 };
 
+type ToolSectionProps = {
+  label: string;
+  items: readonly AnyTool[];
+  photo: Photo | undefined;
+  selectedTool: string | undefined;
+  onAdd: (toolId: string) => void;
+};
+
+function ToolSection({
+  label,
+  items,
+  photo,
+  selectedTool,
+  onAdd,
+}: ToolSectionProps) {
+  if (!items.length) return null;
+  return (
+    <section aria-label={label}>
+      <h3 className="px-2 pt-2 pb-1 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+        {label}
+      </h3>
+      <ul className="grid grid-cols-1 gap-0.5">
+        {items.map((tool) => {
+          const uses =
+            photo?.steps.filter((step) => step.toolId === tool.id).length ?? 0;
+          return (
+            <li
+              key={tool.id}
+              draggable
+              onDragStart={(event) =>
+                startStepDrag(event, {
+                  kind: 'tool',
+                  toolId: tool.id,
+                })
+              }
+              onDragEnd={endStepDrag}
+            >
+              <button
+                type="button"
+                title={
+                  photo
+                    ? `Add ${tool.name} after the selected step, or drag it into Steps`
+                    : tool.description
+                }
+                aria-current={tool.id === selectedTool}
+                onClick={() => onAdd(tool.id)}
+                className="flex h-8 w-full cursor-grab items-center gap-2.5 rounded-xl px-2.5 text-left text-sm transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40 aria-[current=true]:bg-brand/10 aria-[current=true]:font-semibold aria-[current=true]:text-brand"
+              >
+                <tool.icon className="size-4 shrink-0" />
+                <span className="flex-1 truncate">{tool.name}</span>
+                {uses ? (
+                  <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground">
+                    ×{uses}
+                  </span>
+                ) : null}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 /** The tool library. Click adds after the selected step; drag places it anywhere in Steps. */
 export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
   const photo = usePhotoStore((s) =>
     s.activeId ? s.photos[s.activeId] : undefined,
   );
-  const tools = getTools();
+  const lab = useLabMode();
   const selection = photo?.selection;
   const selectedTool =
     selection?.kind === 'step'
@@ -63,57 +133,25 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
     >
       {tools.length ? (
         <div className="grid grid-cols-1 gap-1">
-          {TOOL_CATEGORIES.map((category) => {
-            const items = tools.filter((tool) => tool.category === category.id);
-            if (!items.length) return null;
-            return (
-              <section key={category.id} aria-label={category.label}>
-                <h3 className="px-2 pt-2 pb-1 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
-                  {category.label}
-                </h3>
-                <ul className="grid grid-cols-1 gap-0.5">
-                  {items.map((tool) => {
-                    const uses =
-                      photo?.steps.filter((step) => step.toolId === tool.id)
-                        .length ?? 0;
-                    return (
-                      <li
-                        key={tool.id}
-                        draggable
-                        onDragStart={(event) =>
-                          startStepDrag(event, {
-                            kind: 'tool',
-                            toolId: tool.id,
-                          })
-                        }
-                        onDragEnd={endStepDrag}
-                      >
-                        <button
-                          type="button"
-                          title={
-                            photo
-                              ? `Add ${tool.name} after the selected step, or drag it into Steps`
-                              : tool.description
-                          }
-                          aria-current={tool.id === selectedTool}
-                          onClick={() => add(tool.id)}
-                          className="flex h-8 w-full cursor-grab items-center gap-2.5 rounded-xl px-2.5 text-left text-sm transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40 aria-[current=true]:bg-brand/10 aria-[current=true]:font-semibold aria-[current=true]:text-brand"
-                        >
-                          <tool.icon className="size-4 shrink-0" />
-                          <span className="flex-1 truncate">{tool.name}</span>
-                          {uses ? (
-                            <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground">
-                              ×{uses}
-                            </span>
-                          ) : null}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            );
-          })}
+          {TOOL_CATEGORIES.map((category) => (
+            <ToolSection
+              key={category.id}
+              label={category.label}
+              items={tools.filter((tool) => tool.category === category.id)}
+              photo={photo}
+              selectedTool={selectedTool}
+              onAdd={add}
+            />
+          ))}
+          {lab ? (
+            <ToolSection
+              label="Engine layers · lab"
+              items={labTools}
+              photo={photo}
+              selectedTool={selectedTool}
+              onAdd={add}
+            />
+          ) : null}
         </div>
       ) : (
         <Empty className="p-6">

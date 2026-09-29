@@ -4,9 +4,11 @@ export {
   insertionIndex,
   nodeOf,
   outputOf,
+  sourceFrame,
 } from './model/selectors';
 export { type PhotoStore, usePhotoStore } from './model/store';
 export type {
+  Frame,
   HistoryEntry,
   Photo,
   PhotoNode,

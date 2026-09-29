@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 
-import { getTool, type ToolParams } from '@/src/entities/tool/@x/photo';
-import { releaseImageAsset } from '@/src/shared/lib/image';
+import { defaultValues, editRequest, type FormValues } from '@/engine';
+import { type ImageAsset, releaseImageAsset } from '@/src/shared/lib/image';
+import { getTool } from '@/tools';
 
 import { cancelPipeline, schedulePipeline } from './pipeline';
 import type {
@@ -17,7 +18,7 @@ import type {
 const UNDO_LIMIT = 100;
 /** Slider drags and typing on the same step merge into one undo entry. */
 const MERGE_WINDOW_MS = 1500;
-const PARAMS_DELAY_MS = 120;
+const EDIT_DELAY_MS = 120;
 
 type PhotoState = {
   photos: Record<string, Photo>;
@@ -44,12 +45,20 @@ type PhotoActions = {
     photoId: string,
     toolId: string,
     index: number,
-    params?: ToolParams,
+    values?: FormValues,
   ) => string | null;
-  updateStepParams: (
+  /** Replaces a step's form values, as the tool form edits them. */
+  updateStepValues: (
     photoId: string,
     stepId: string,
-    params: ToolParams,
+    values: FormValues,
+  ) => void;
+  /** Sets one layer prop (`<layerId>.<prop>`), from canvas handles or the lab inspector. */
+  editStepProp: (
+    photoId: string,
+    stepId: string,
+    path: string,
+    value: unknown,
   ) => void;
   moveStep: (photoId: string, from: number, to: number) => void;
   removeStep: (photoId: string, index: number) => void;
@@ -58,24 +67,23 @@ type PhotoActions = {
   undo: (photoId: string) => string | null;
   redo: (photoId: string) => string | null;
   setStepResult: (photoId: string, stepId: string, result: StepResult) => void;
+  setOutput: (
+    photoId: string,
+    output: ImageAsset | null,
+    note: string | undefined,
+  ) => void;
+  setOutputNote: (photoId: string, note: string) => void;
   setComputing: (photoId: string, computing: boolean) => void;
 };
 
 export type PhotoStore = PhotoState & PhotoActions;
 
-const cloneSteps = (steps: Step[]): Step[] =>
-  steps.map((step) => ({ ...step, params: structuredClone(step.params) }));
+const cloneSteps = (steps: Step[]): Step[] => structuredClone(steps);
 
 const snapshotOf = (photo: Photo): PipelineSnapshot => ({
   steps: cloneSteps(photo.steps),
   selection: photo.selection,
 });
-
-const sameStep = (a: Step, b: Step) =>
-  a.id === b.id &&
-  a.toolId === b.toolId &&
-  a.enabled === b.enabled &&
-  JSON.stringify(a.params) === JSON.stringify(b.params);
 
 const toolName = (toolId: string) => getTool(toolId)?.name ?? 'step';
 
@@ -85,8 +93,14 @@ function omit<T>(record: Record<string, T>, key: string): Record<string, T> {
   return next;
 }
 
-export function releaseResult(result: StepResult | undefined): void {
-  if (result && !result.passthrough) releaseImageAsset(result.asset);
+const EMPTY_RESULTS: PhotoResults = { steps: {} };
+
+function releaseResults(results: PhotoResults | undefined, keep?: Set<string>) {
+  if (!results) return;
+  for (const [stepId, result] of Object.entries(results.steps)) {
+    if (!keep?.has(stepId)) URL.revokeObjectURL(result.thumbUrl);
+  }
+  if (!keep && results.output) releaseImageAsset(results.output);
 }
 
 function validSelection(selection: Selection, steps: Step[]): Selection {
@@ -99,15 +113,26 @@ function validSelection(selection: Selection, steps: Step[]): Selection {
   return selection;
 }
 
-type Recipe = (photo: Photo) => {
-  steps: Step[];
-  selection: Selection;
-  /** First step whose result is now stale. */
-  from: number;
-};
+type Recipe = (photo: Photo) => { steps: Step[]; selection: Selection };
 
 export const usePhotoStore = create<PhotoStore>()((set, get) => {
-  /** Applies a pipeline change, records it for undo and recalculates what it affects. */
+  /** Keeps only the results of steps that still exist. */
+  const pruneResults = (photoId: string, steps: Step[]) => {
+    const results = get().results[photoId];
+    if (!results) return;
+    const keep = new Set(steps.map((step) => step.id));
+    if (Object.keys(results.steps).every((id) => keep.has(id))) return;
+    releaseResults(results, keep);
+    const kept: Record<string, StepResult> = {};
+    for (const [id, result] of Object.entries(results.steps)) {
+      if (keep.has(id)) kept[id] = result;
+    }
+    set((state) => ({
+      results: { ...state.results, [photoId]: { ...results, steps: kept } },
+    }));
+  };
+
+  /** Applies a pipeline change, records it for undo and recalculates. */
   const change = (
     photoId: string,
     label: string,
@@ -117,7 +142,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     const photo = get().photos[photoId];
     if (!photo) return;
     const before = snapshotOf(photo);
-    const { steps, selection, from } = recipe(photo);
+    const { steps, selection } = recipe(photo);
     const updated: Photo = {
       ...photo,
       steps,
@@ -144,27 +169,13 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         redoStack: { ...state.redoStack, [photoId]: [] },
       };
     });
-    schedulePipeline(photoId, from, options.delay ?? 0);
+    pruneResults(photoId, steps);
+    schedulePipeline(photoId, options.delay ?? 0);
   };
 
   const restore = (photoId: string, snapshot: PipelineSnapshot) => {
-    const { photos, results } = get();
-    const photo = photos[photoId];
+    const photo = get().photos[photoId];
     if (!photo) return;
-    let from = 0;
-    while (
-      from < photo.steps.length &&
-      from < snapshot.steps.length &&
-      sameStep(photo.steps[from], snapshot.steps[from])
-    ) {
-      from++;
-    }
-    const keep = new Set(snapshot.steps.map((step) => step.id));
-    const kept: PhotoResults = {};
-    for (const [stepId, result] of Object.entries(results[photoId] ?? {})) {
-      if (keep.has(stepId)) kept[stepId] = result;
-      else releaseResult(result);
-    }
     const steps = cloneSteps(snapshot.steps);
     set((state) => ({
       photos: {
@@ -176,9 +187,9 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           updatedAt: Date.now(),
         },
       },
-      results: { ...state.results, [photoId]: kept },
     }));
-    schedulePipeline(photoId, from);
+    pruneResults(photoId, steps);
+    schedulePipeline(photoId);
   };
 
   /** Photos restored from storage run their steps the first time they are opened. */
@@ -186,9 +197,11 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     const { photos, results } = get();
     const photo = photos[photoId];
     if (!photo) return;
-    const done = results[photoId] ?? {};
-    const missing = photo.steps.findIndex((step) => !done[step.id]);
-    if (missing >= 0) schedulePipeline(photoId, missing);
+    const done = results[photoId];
+    const missing =
+      done?.output === undefined ||
+      photo.steps.some((step) => !done.steps[step.id]);
+    if (missing) schedulePipeline(photoId);
   };
 
   const travel = (photoId: string, direction: 'undo' | 'redo') => {
@@ -246,9 +259,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       cancelPipeline(photoId);
       releaseImageAsset(photo.source);
       if (photo.savedOutput) releaseImageAsset(photo.savedOutput);
-      for (const result of Object.values(results[photoId] ?? {})) {
-        releaseResult(result);
-      }
+      releaseResults(results[photoId]);
       set((state) => {
         const tabs = state.tabs.filter((id) => id !== photoId);
         return {
@@ -302,29 +313,25 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         };
       }),
 
-    insertStep: (photoId, toolId, index, params) => {
+    insertStep: (photoId, toolId, index, values) => {
       const tool = getTool(toolId);
       if (!tool || !get().photos[photoId]) return null;
       const step: Step = {
         id: crypto.randomUUID(),
         toolId,
-        params: { ...structuredClone(tool.defaults), ...params },
+        values: { ...defaultValues(tool), ...values },
         enabled: true,
       };
       change(photoId, `Add ${tool.name}`, (photo) => {
         const at = Math.max(0, Math.min(index, photo.steps.length));
         const steps = [...photo.steps];
         steps.splice(at, 0, step);
-        return {
-          steps,
-          selection: { kind: 'step', stepId: step.id },
-          from: at,
-        };
+        return { steps, selection: { kind: 'step', stepId: step.id } };
       });
       return step.id;
     },
 
-    updateStepParams: (photoId, stepId, params) => {
+    updateStepValues: (photoId, stepId, values) => {
       const step = get().photos[photoId]?.steps.find((s) => s.id === stepId);
       if (!step) return;
       change(
@@ -332,12 +339,30 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         `${toolName(step.toolId)} settings`,
         (photo) => ({
           steps: photo.steps.map((s) =>
-            s.id === stepId ? { ...s, params } : s,
+            s.id === stepId ? { ...s, values } : s,
           ),
           selection: photo.selection,
-          from: photo.steps.findIndex((s) => s.id === stepId),
         }),
-        { key: `params:${stepId}`, delay: PARAMS_DELAY_MS },
+        { key: `values:${stepId}`, delay: EDIT_DELAY_MS },
+      );
+    },
+
+    editStepProp: (photoId, stepId, path, value) => {
+      const step = get().photos[photoId]?.steps.find((s) => s.id === stepId);
+      const tool = step ? getTool(step.toolId) : undefined;
+      if (!step || !tool) return;
+      change(
+        photoId,
+        `${tool.name} settings`,
+        (photo) => ({
+          steps: photo.steps.map((s) =>
+            s.id === stepId
+              ? { ...s, ...editRequest(tool, s, path, value) }
+              : s,
+          ),
+          selection: photo.selection,
+        }),
+        { key: `prop:${stepId}:${path}`, delay: EDIT_DELAY_MS },
       );
     },
 
@@ -348,13 +373,12 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         const steps = [...p.steps];
         const [moved] = steps.splice(from, 1);
         steps.splice(to, 0, moved);
-        return { steps, selection: p.selection, from: Math.min(from, to) };
+        return { steps, selection: p.selection };
       });
     },
 
     removeStep: (photoId, index) => {
-      const { photos, results } = get();
-      const step = photos[photoId]?.steps[index];
+      const step = get().photos[photoId]?.steps[index];
       if (!step) return;
       change(photoId, `Remove ${toolName(step.toolId)}`, (photo) => {
         const steps = photo.steps.filter((_, i) => i !== index);
@@ -366,15 +390,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           : previous
             ? { kind: 'step', stepId: previous.id }
             : { kind: 'output' };
-        return { steps, selection, from: index };
+        return { steps, selection };
       });
-      releaseResult(results[photoId]?.[step.id]);
-      set((state) => ({
-        results: {
-          ...state.results,
-          [photoId]: omit(state.results[photoId] ?? {}, step.id),
-        },
-      }));
     },
 
     toggleStep: (photoId, index) => {
@@ -386,7 +403,6 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           i === index ? { ...s, enabled: !s.enabled } : s,
         ),
         selection: photo.selection,
-        from: index,
       }));
     },
 
@@ -394,10 +410,38 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     redo: (photoId) => travel(photoId, 'redo'),
 
     setStepResult: (photoId, stepId, result) =>
+      set((state) => {
+        const results = state.results[photoId] ?? EMPTY_RESULTS;
+        const previous = results.steps[stepId];
+        if (previous) URL.revokeObjectURL(previous.thumbUrl);
+        return {
+          results: {
+            ...state.results,
+            [photoId]: {
+              ...results,
+              steps: { ...results.steps, [stepId]: result },
+            },
+          },
+        };
+      }),
+
+    setOutput: (photoId, output, note) =>
+      set((state) => {
+        const results = state.results[photoId] ?? EMPTY_RESULTS;
+        if (results.output) releaseImageAsset(results.output);
+        return {
+          results: {
+            ...state.results,
+            [photoId]: { ...results, output, note },
+          },
+        };
+      }),
+
+    setOutputNote: (photoId, note) =>
       set((state) => ({
         results: {
           ...state.results,
-          [photoId]: { ...state.results[photoId], [stepId]: result },
+          [photoId]: { ...(state.results[photoId] ?? EMPTY_RESULTS), note },
         },
       })),
 
