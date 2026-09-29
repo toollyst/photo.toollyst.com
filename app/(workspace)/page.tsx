@@ -1,12 +1,6 @@
-import type { Metadata } from 'next';
+import { HomePage, homeMetadata } from '@/src/pages/home';
 
-import { HomePage } from '@/src/pages/home';
-import { siteConfig } from '@/src/shared/config/site';
-
-export const metadata: Metadata = {
-  title: { absolute: `${siteConfig.name} · Photo tools in your browser` },
-  description: siteConfig.description,
-};
+export const metadata = homeMetadata;
 
 export default function Page() {
   return <HomePage />;

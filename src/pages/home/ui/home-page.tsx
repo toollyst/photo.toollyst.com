@@ -1,33 +1,41 @@
 'use client';
 
 import { ShieldCheckIcon } from 'lucide-react';
+import Link from 'next/link';
 
 import { PhotoDropzone } from '@/src/features/open-photo';
 import { useFeedbackStore } from '@/src/features/send-feedback';
+import { siteConfig } from '@/src/shared/config/site';
+import {
+  faqSchema,
+  howToSchema,
+  jsonLdGraph,
+  organizationSchema,
+  TOOLS_PATH,
+  webApplicationSchema,
+  websiteSchema,
+} from '@/src/shared/lib/seo';
 import { AdSlot } from '@/src/shared/ui/ad-slot';
+import { FaqList } from '@/src/shared/ui/faq-list';
+import { JsonLd } from '@/src/shared/ui/json-ld';
 import { Button } from '@/src/shared/ui/shadcn/button';
+import { StepList } from '@/src/shared/ui/step-list';
+import { ToolDirectory } from '@/src/widgets/tool-directory';
 
-const STEPS = [
-  'Open a photo. Drop it here, paste it, or choose a file.',
-  'Add tools in the order you want. Drag them to reorder and the output updates on its own.',
-  'Download the output, or any step along the way.',
-];
+import { HOME_FAQ, HOME_STEPS } from '../model/content';
 
-const FAQ = [
-  [
-    'Are my photos uploaded?',
-    'No. Everything runs in your browser, so photos never leave your device.',
-  ],
-  [
-    'Where is my history kept?',
-    'Only in this browser, in its private file storage (OPFS), and only if you turn history on. It isn’t synced to other devices, and clearing site data removes it.',
-  ],
-  [
-    'Can I change a step later?',
-    'Yes. Select any step to change its settings, bypass it, or drag it to a new position. ⌘Z undoes.',
-  ],
-  ['Is it free?', 'Yes. Toollyst Photo is supported by ads.'],
-] as const;
+// Mirrors the visible steps and questions, so answer engines can quote them.
+const jsonLd = jsonLdGraph([
+  organizationSchema(),
+  websiteSchema(),
+  webApplicationSchema({
+    name: siteConfig.name,
+    description: siteConfig.description,
+    path: '/',
+  }),
+  howToSchema({ name: 'Edit a photo in your browser', steps: HOME_STEPS }),
+  faqSchema(HOME_FAQ),
+]);
 
 /** Start tab content: what the app does, a drop target and answers. Rendered into the static HTML. */
 export function HomePage() {
@@ -52,19 +60,22 @@ export function HomePage() {
         <h2 id="how-it-works" className="font-heading text-lg font-semibold">
           How it works
         </h2>
-        <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {STEPS.map((text, index) => (
-            <li
-              key={text}
-              className="grid content-start gap-2 rounded-2xl border p-4 text-sm"
-            >
-              <span className="grid size-6 place-items-center rounded-lg bg-muted font-mono text-xs font-semibold">
-                {index + 1}
-              </span>
-              {text}
-            </li>
-          ))}
-        </ol>
+        <StepList steps={HOME_STEPS} />
+      </section>
+
+      <section aria-labelledby="photo-tools" className="grid gap-3">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 id="photo-tools" className="font-heading text-lg font-semibold">
+            Photo tools
+          </h2>
+          <Link
+            href={TOOLS_PATH}
+            className="shrink-0 rounded-sm text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+          >
+            See all
+          </Link>
+        </div>
+        <ToolDirectory />
       </section>
 
       <AdSlot zone="content" />
@@ -73,21 +84,7 @@ export function HomePage() {
         <h2 id="questions" className="font-heading text-lg font-semibold">
           Questions
         </h2>
-        <div className="divide-y border-y">
-          {FAQ.map(([question, answer]) => (
-            <details key={question} className="group py-3">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium [&::-webkit-details-marker]:hidden">
-                {question}
-                <span className="font-mono text-muted-foreground group-open:rotate-45">
-                  +
-                </span>
-              </summary>
-              <p className="mt-2 max-w-prose text-sm text-muted-foreground">
-                {answer}
-              </p>
-            </details>
-          ))}
-        </div>
+        <FaqList items={HOME_FAQ} />
       </section>
 
       <footer className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm">
@@ -102,6 +99,8 @@ export function HomePage() {
           Send feedback
         </Button>
       </footer>
+
+      <JsonLd data={jsonLd} />
     </article>
   );
 }
