@@ -5,7 +5,7 @@ export const pixelArt: ToolPageContent = {
   description:
     'Convert a photo into retro 8-bit pixel art online. Choose the pixel size and cut the colors down for a game sprite look. Free, and nothing is uploaded.',
   intro:
-    'Set the pixel size, then lower the colors per channel for a classic 8-bit palette. Save as PNG to keep the pixels sharp.',
+    'Set the pixel size, then lower the colors per channel for a classic 8-bit palette. For sharp pixels, add Convert Image after it and choose PNG.',
   steps: [
     'Open a photo. Drop it here, paste it, or choose a file.',
     'Set the pixel size and the number of colors.',
@@ -32,7 +32,7 @@ export const pixelArt: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The photo is turned into pixel art in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['pixelate-image', 'convert-image', 'duotone-effect'],

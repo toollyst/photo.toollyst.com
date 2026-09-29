@@ -20,19 +20,19 @@ export const pngToWebp: ToolPageContent = {
   faq: [
     [
       'Does PNG to WebP keep transparency?',
-      'Yes. WebP supports transparency, so transparent areas stay transparent.',
+      'Yes. Transparent areas stay transparent in the WebP, so logos and cut-outs still work on any background.',
     ],
     [
       'How much smaller will it be?',
       'Photos saved as PNG often shrink by 70% or more; simple graphics shrink less.',
     ],
     [
-      'Does saving WebP work in every browser?',
-      'Saving WebP needs a browser that can encode it, such as Chrome, Edge or Firefox. If yours can’t, the image is saved as PNG and you’re told so.',
+      'Can every browser save WebP?',
+      'Chrome, Edge and Firefox can. If your browser can’t encode WebP, the image is saved as PNG and you’re told so.',
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The image is converted in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['jpg-to-webp', 'png-to-jpg', 'compress-image'],

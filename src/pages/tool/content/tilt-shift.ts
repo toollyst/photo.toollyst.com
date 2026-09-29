@@ -24,7 +24,7 @@ export const tiltShift: ToolPageContent = {
     ],
     [
       'Can the sharp band be vertical?',
-      'Yes. Drag the frame’s handles to make it tall and narrow, or any shape you like.',
+      'Yes. Drag the frame’s handles to make it tall and narrow. The band is always a rectangle.',
     ],
     [
       'Is this a real tilt-shift?',
@@ -32,7 +32,7 @@ export const tiltShift: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The blur is added in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['blur-image', 'adjust-colors', 'photo-filters'],

@@ -1,11 +1,11 @@
 import type { ToolPageContent } from '@/src/shared/lib/seo';
 
 export const pixelateImage: ToolPageContent = {
-  title: 'Pixelate part of an image',
+  title: 'Pixelate an image',
   description:
     'Pixelate a face, a name, a license plate or any area of a photo with a mosaic, or the whole image. Drag the frame and set the pixel size. Free, no uploads.',
   intro:
-    'Drag the frame over what you want to hide and set the pixel size. Set Apply to to Everywhere to pixelate the whole photo.',
+    'Drag the frame over what you want to hide and set the pixel size. To pixelate the whole photo, choose Everywhere under Apply to.',
   steps: [
     'Open a photo. Drop it here, paste it, or choose a file.',
     'Drag the frame over the area and raise the pixel size until it is unreadable.',
@@ -20,7 +20,7 @@ export const pixelateImage: ToolPageContent = {
   faq: [
     [
       'Is pixelating safer than blurring?',
-      'Usually, yes. Big pixels throw the detail away, while a light blur can leave text readable. Use pixels large enough that nothing can be recognized.',
+      'Only if the pixels are big. Small blocks over text can sometimes be reversed, so make each block larger than a character.',
     ],
     [
       'How do I hide a license plate?',
@@ -32,7 +32,7 @@ export const pixelateImage: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The photo is pixelated in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['blur-image', 'pixel-art', 'crop-image'],

@@ -5,7 +5,7 @@ export const blurImage: ToolPageContent = {
   description:
     'Blur a whole photo or just part of it, like a face, a license plate or the background. Pick the strength and a soft edge, free in your browser. No uploads.',
   intro:
-    'Set the blur strength for the whole photo, or switch Apply to to Inside or Outside and drag the frame over the part you want blurred.',
+    'Set the blur strength for the whole photo, or choose Inside or Outside under Apply to and drag the frame over the part you want blurred.',
   steps: [
     'Open a photo. Drop it here, paste it, or choose a file.',
     'Set the strength, or choose Inside and drag the frame over a face or plate.',
@@ -32,7 +32,7 @@ export const blurImage: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The photo is blurred in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['pixelate-image', 'tilt-shift', 'sharpen-image'],

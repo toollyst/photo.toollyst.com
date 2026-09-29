@@ -28,7 +28,7 @@ export const rotateFlip: ToolPageContent = {
     ],
     [
       'Does rotating lower the quality?',
-      'Turning by 90° steps and flipping keep every pixel. Straightening by other angles resamples the photo slightly.',
+      'Turning by 90° steps and flipping move pixels without resampling. Straightening by other angles resamples the photo slightly.',
     ],
     [
       'Are my photos uploaded?',

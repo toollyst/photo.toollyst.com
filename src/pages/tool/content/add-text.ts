@@ -33,7 +33,7 @@ export const addText: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The text is added in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['meme-generator', 'watermark', 'date-stamp'],

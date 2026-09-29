@@ -14,7 +14,7 @@ export const duotoneEffect: ToolPageContent = {
   features: [
     'Six palettes plus custom colors',
     'Contrast control',
-    'Works on any photo',
+    'Pick your own shadow and highlight colors',
     'No uploads, no sign-up, no watermark',
   ],
   faq: [
@@ -32,7 +32,7 @@ export const duotoneEffect: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The colors are changed in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['black-and-white', 'photo-filters', 'invert-colors'],

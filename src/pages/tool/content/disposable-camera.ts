@@ -29,7 +29,7 @@ export const disposableCamera: ToolPageContent = {
     ['Can I hide the date?', 'Yes. Clear the Date stamp field.'],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The effect is added in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['film-effect', 'y2k-digicam', 'add-grain'],

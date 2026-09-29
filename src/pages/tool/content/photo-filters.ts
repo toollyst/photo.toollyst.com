@@ -32,7 +32,7 @@ export const photoFilters: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The filter is applied in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['film-effect', 'black-and-white', 'adjust-colors'],

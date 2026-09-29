@@ -32,7 +32,7 @@ export const jpgToPng: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The photo is converted in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['png-to-jpg', 'convert-image', 'round-corners'],

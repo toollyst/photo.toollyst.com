@@ -20,19 +20,19 @@ export const rotateImage: ToolPageContent = {
   faq: [
     [
       'How do I fix a sideways photo?',
-      'Choose 90° or 270° until it’s upright, then download.',
+      'Choose 90° to turn it clockwise or 270° to turn it counterclockwise, then download.',
     ],
     [
-      'How do I straighten a crooked horizon?',
-      'Move the Straighten slider until the horizon is level. Crop to fill removes the empty corners.',
+      'Which way does 90° turn?',
+      'Clockwise. Choose 270° to turn it 90° counterclockwise.',
     ],
     [
       'Does rotating reduce quality?',
-      'Quarter turns are lossless. Straightening by a small angle resamples the image, which softens it very slightly.',
+      'Quarter turns move pixels without resampling. JPEGs are saved again at high quality, so the change is invisible.',
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The photo is rotated in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['flip-image', 'rotate-flip', 'crop-image'],

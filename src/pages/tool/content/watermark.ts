@@ -32,7 +32,7 @@ export const watermark: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The watermark is added in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['add-text', 'date-stamp', 'compress-image'],

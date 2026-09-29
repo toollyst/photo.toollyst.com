@@ -32,7 +32,7 @@ export const addVignette: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The vignette is added in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['film-effect', 'photo-filters', 'add-grain'],

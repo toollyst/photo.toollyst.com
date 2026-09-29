@@ -28,11 +28,11 @@ export const polaroidFrame: ToolPageContent = {
     ],
     [
       'Can I make an Instax-style frame?',
-      'Yes. Instax frames are similar with a slightly narrower bottom, so lower Extra at the bottom.',
+      'Yes. Crop the photo to 3:4 first with Crop Image, since Instax Mini prints are tall rather than square, then adjust Extra at the bottom to taste.',
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The photo is framed in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['add-border', 'crop-image', 'film-effect'],

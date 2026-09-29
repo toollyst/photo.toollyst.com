@@ -27,12 +27,12 @@ export const webpToPng: ToolPageContent = {
       'WebP compresses better. PNG stores every pixel without loss, so the file grows.',
     ],
     [
-      'Should I pick PNG or JPG?',
-      'PNG for graphics, text and transparency; JPG for photos where a small file matters more.',
+      'Why convert WebP to PNG instead of JPG?',
+      'PNG keeps transparency and every pixel, so it’s the better choice for logos, stickers and screenshots.',
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The image is converted in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['webp-to-jpg', 'jpg-to-png', 'convert-image'],

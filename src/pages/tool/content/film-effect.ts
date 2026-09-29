@@ -28,11 +28,11 @@ export const filmEffect: ToolPageContent = {
     ],
     [
       'Should I add grain before or after resizing?',
-      'After. Grain is sized to the image, so resizing afterwards makes it finer or coarser than you saw.',
+      'After. Grain is measured in pixels, so shrinking the photo afterwards makes the grain finer than you saw.',
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The film look is added in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['disposable-camera', 'add-grain', 'photo-filters'],

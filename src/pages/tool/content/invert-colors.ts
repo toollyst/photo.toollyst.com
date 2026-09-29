@@ -20,7 +20,7 @@ export const invertColors: ToolPageContent = {
   faq: [
     [
       'What does inverting colors do?',
-      'Every color becomes its opposite: black turns white and blue turns orange, like a photo negative.',
+      'Every color becomes its opposite: black turns white and blue turns yellow, like a photo negative.',
     ],
     [
       'Can I turn a film negative into a positive?',
@@ -32,7 +32,7 @@ export const invertColors: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The photo is inverted in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['black-and-white', 'duotone-effect', 'photo-filters'],

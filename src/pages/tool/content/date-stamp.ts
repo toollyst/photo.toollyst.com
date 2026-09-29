@@ -5,7 +5,7 @@ export const dateStamp: ToolPageContent = {
   description:
     'Put a retro orange date stamp in the corner of a photo, like old film cameras did. Start with today’s date or type any date. Free in your browser, no uploads.',
   intro:
-    'It starts with today’s date in the classic ’26 9 29 style. Type any date or text, and pick the corner, size and color.',
+    "It starts with today’s date in the classic '98 7 14 style. Type any date or text, and pick the corner, size and color.",
   steps: [
     'Open a photo. Drop it here, paste it, or choose a file.',
     'Type the date, and pick the corner, size and color.',
@@ -32,7 +32,7 @@ export const dateStamp: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The date is stamped in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['y2k-digicam', 'disposable-camera', 'add-text'],

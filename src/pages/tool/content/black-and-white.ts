@@ -32,7 +32,7 @@ export const blackAndWhite: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The photo is converted in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['photo-filters', 'film-effect', 'duotone-effect'],

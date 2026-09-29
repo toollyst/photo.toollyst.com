@@ -3,7 +3,7 @@ import type { ToolPageContent } from '@/src/shared/lib/seo';
 export const y2kDigicam: ToolPageContent = {
   title: 'Add a Y2K digicam effect to a photo',
   description:
-    'Make a photo look shot on a 2000s digital camera: bright flash look, cool colors, crisp noise and an orange date stamp. Free online, and nothing is uploaded.',
+    'Make a photo look shot on a 2000s digital camera: flash look, cool colors, sharp detail, colored noise and a date stamp. Free, and nothing is uploaded.',
   intro:
     'Open a photo to get the early 2000s CCD camera look right away. Then change the date stamp, flash brightness, sensor noise and color cast.',
   steps: [
@@ -32,7 +32,7 @@ export const y2kDigicam: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The effect is added in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['disposable-camera', 'date-stamp', 'film-effect'],

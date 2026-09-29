@@ -32,7 +32,7 @@ export const pngToJpg: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The image is converted in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['jpg-to-png', 'compress-image', 'png-to-webp'],

@@ -32,7 +32,7 @@ export const sharpenImage: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The photo is sharpened in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['adjust-colors', 'resize-image', 'compress-image'],

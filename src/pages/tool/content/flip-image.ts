@@ -14,7 +14,7 @@ export const flipImage: ToolPageContent = {
   features: [
     'Mirror horizontally',
     'Flip vertically',
-    'No quality loss',
+    'No resampling',
     'No uploads, no sign-up, no watermark',
   ],
   faq: [
@@ -23,8 +23,8 @@ export const flipImage: ToolPageContent = {
       'Open it here; it’s flipped horizontally straight away. Download it and any text reads the right way round.',
     ],
     [
-      'Does flipping reduce quality?',
-      'No. Flipping only moves pixels; nothing is resampled.',
+      'Why do front-camera selfies look mirrored?',
+      'Many phones save the photo as you saw it in the preview, like a mirror. Flipping it horizontally shows how others see you.',
     ],
     [
       'What is the difference between flipping and rotating?',
@@ -32,7 +32,7 @@ export const flipImage: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The photo is flipped in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['rotate-image', 'rotate-flip', 'crop-image'],

@@ -19,12 +19,12 @@ export const convertImage: ToolPageContent = {
   ],
   faq: [
     [
-      'How do I convert WebP to JPG?',
-      'Open the WebP file, choose JPEG, and download. It opens anywhere that accepts JPG.',
+      'Can I convert several photos at once?',
+      'Open several photos together, and each one gets its own steps. Add Convert Image to each and download them one by one.',
     ],
     [
-      'What happens to transparency when I convert PNG to JPG?',
-      'JPEG has no transparency, so transparent areas are filled with a color you pick. White is the default.',
+      'What happens to transparent areas?',
+      'They stay transparent in PNG and WebP. JPEG has no transparency, so they are filled with a color you pick.',
     ],
     [
       'Which format should I use?',

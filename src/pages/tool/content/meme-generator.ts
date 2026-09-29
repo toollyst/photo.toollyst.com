@@ -32,7 +32,7 @@ export const memeGenerator: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The meme is made in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['add-text', 'crop-image', 'compress-image'],

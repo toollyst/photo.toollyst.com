@@ -32,7 +32,7 @@ export const addGrain: ToolPageContent = {
     ],
     [
       'Are my photos uploaded?',
-      'No. Everything happens in your browser, and the photo never leaves your device.',
+      'No. The grain is added in your browser, and the photo never leaves your device.',
     ],
   ],
   related: ['film-effect', 'add-vignette', 'photo-filters'],
