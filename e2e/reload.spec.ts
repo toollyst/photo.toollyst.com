@@ -4,7 +4,6 @@ import { expect, pasteFiles, photo, test, ui } from './fixtures';
 
 type Frame = {
   theme: string;
-  historyIcon: string;
   status: string;
   photos: string;
   rightWidth: number;
@@ -39,12 +38,13 @@ async function recordReload(page: Page): Promise<Frame[]> {
       frames.push(
         JSON.stringify({
           theme: visible('[class*="theme-when-"]'),
-          historyIcon: visible(
-            'section[aria-label="Photos"] [class*="history-when-"]',
-          ),
-          status: (footers[footers.length - 1] as HTMLElement).innerText.split(
-            '\n',
-          )[0],
+          status: (
+            footers[footers.length - 1].querySelector(
+              '.history-tone',
+            ) as HTMLElement
+          ).innerText
+            .replace(/\s+/g, ' ')
+            .trim(),
           photos: (photos as HTMLElement).innerText.replace(/\s+/g, ' '),
           rightWidth: Math.round(right.getBoundingClientRect().width),
           toolsHidden: getComputedStyle(tools).display === 'none',
@@ -76,7 +76,6 @@ test('a fresh visit shows its final state from the first paint', async ({
   for (const frame of frames) {
     expect(frame).toMatchObject({
       theme: 'theme-when-system',
-      historyIcon: expect.stringContaining('history-when-off'),
       status: 'History off · memory only',
       toolsHidden: false,
     });
@@ -104,14 +103,15 @@ test('a returning visit shows the saved theme, layout and history from the first
   await expect(photoRows).toHaveCount(1);
   await historyStatus.click();
   await page.getByRole('button', { name: 'Turn on history' }).click();
-  await expect(photoRows.filter({ hasText: 'Saved' })).toHaveCount(1);
+  await expect(historyStatus).toHaveText('History on · Saved', {
+    useInnerText: true,
+  });
 
   const frames = await recordReload(page);
   expect(frames.length).toBeGreaterThan(0);
   for (const frame of frames) {
     expect(frame).toMatchObject({
       theme: 'theme-when-dark',
-      historyIcon: 'history-when-on,history-when-on',
       status: 'History on · Saved',
       rightWidth: 324,
       // The saved photo was open, so the start page never flashes first.

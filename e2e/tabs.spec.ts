@@ -125,7 +125,6 @@ test('turning history on in another tab saves the photos open here too', async (
     useInnerText: true,
   });
   await expect(photoRows).toHaveCount(2);
-  await expect(photoRows.filter({ hasText: 'Saved' })).toHaveCount(2);
   await expect.poll(() => savedPhotoCount(page)).toBe(2);
 
   await turnHistoryOff(page);
@@ -144,8 +143,11 @@ test('photos added, edited and removed in another tab show up here', async ({
   await pasteFiles(other, [photo('new.png')]);
   await other.getByRole('tab', { name: 'shared.png' }).click();
   await there.toolsPanel.getByRole('button', { name: 'Resize Image' }).click();
-  await expect(there.photoRows.filter({ hasText: 'Saved' })).toHaveCount(2);
   await saved(other);
+  await expect(there.historyStatus).toHaveText('History on · Saved', {
+    useInnerText: true,
+  });
+  await expect.poll(() => savedPhotoCount(other)).toBe(2);
 
   await resume(page);
   await expect(photoRows).toHaveText([/shared\.png.*1 step/, /new\.png/]);

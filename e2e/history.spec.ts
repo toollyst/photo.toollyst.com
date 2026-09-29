@@ -7,11 +7,11 @@ test.beforeEach(async ({ page }) => {
 test('history is off by default and explains where photos live', async ({
   page,
 }) => {
-  const { photosPanel, historyStatus } = ui(page);
+  const { historyStatus } = ui(page);
   await expect(historyStatus).toHaveText('History off · memory only', {
     useInnerText: true,
   });
-  await photosPanel.getByRole('button', { name: 'History is off' }).hover();
+  await historyStatus.hover();
   await expect(
     page.getByText('stay in memory and disappear when you close this tab'),
   ).toBeVisible();
@@ -31,7 +31,11 @@ test('turning history on saves open photos, survives a reload, and turning it of
   await expect(historyStatus).toContainText('History on', {
     useInnerText: true,
   });
-  await expect(photoRows.filter({ hasText: 'Saved' })).toHaveCount(2);
+  await expect(historyStatus).toHaveText('History on · Saved', {
+    useInnerText: true,
+  });
+  // The status bar is the one place for it; photo rows stay plain.
+  await expect(ui(page).photosPanel).not.toContainText('Saved');
 
   await page.reload();
   await expect(photoRows).toHaveCount(2);
@@ -84,7 +88,9 @@ test('removing a saved photo deletes it from the browser too', async ({
   await openWithPicker(page, [photo('temp.png')]);
   await historyStatus.click();
   await page.getByRole('button', { name: 'Turn on history' }).click();
-  await expect(photoRows.filter({ hasText: 'Saved' })).toHaveCount(1);
+  await expect(historyStatus).toHaveText('History on · Saved', {
+    useInnerText: true,
+  });
 
   const row = photoRows.first();
   await row.hover();
@@ -114,7 +120,9 @@ test('history keeps the workspace: open tabs, the active photo and each selectio
   ]);
   await historyStatus.click();
   await page.getByRole('button', { name: 'Turn on history' }).click();
-  await expect(photoRows.filter({ hasText: 'Saved' })).toHaveCount(3);
+  await expect(historyStatus).toHaveText('History on · Saved', {
+    useInnerText: true,
+  });
 
   // Rearrange after turning history on, so the later saves are tested too.
   await page.getByRole('tab', { name: 'two.png' }).hover();
@@ -156,4 +164,53 @@ test('history keeps the workspace: open tabs, the active photo and each selectio
   await page.reload();
   await expect(tabs).toHaveText(['Start']);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});
+
+test('a failed save shows in the status bar once, and selecting it tries again', async ({
+  page,
+}) => {
+  const { historyStatus, toolsPanel } = ui(page);
+  await openWithPicker(page, [photo('full.png')]);
+  await historyStatus.click();
+  await page.getByRole('button', { name: 'Turn on history' }).click();
+  await expect(historyStatus).toHaveText('History on · Saved', {
+    useInnerText: true,
+  });
+
+  // The browser refuses to write, as it does when storage is full.
+  await page.evaluate(() => {
+    const proto = FileSystemFileHandle.prototype as unknown as {
+      createWritable: unknown;
+      __createWritable: unknown;
+    };
+    proto.__createWritable = proto.createWritable;
+    proto.createWritable = () =>
+      Promise.reject(new DOMException('Full', 'QuotaExceededError'));
+  });
+  await toolsPanel.getByRole('button', { name: 'Resize Image' }).click();
+  await expect(historyStatus).toHaveText('History on · Couldn’t save', {
+    useInnerText: true,
+  });
+  await toolsPanel.getByRole('button', { name: 'Blur Image' }).click();
+  await page.waitForTimeout(1200);
+  await expect(page.getByText('Couldn’t save to this browser')).toHaveCount(1);
+
+  await page.evaluate(() => {
+    const proto = FileSystemFileHandle.prototype as unknown as {
+      createWritable: unknown;
+      __createWritable: unknown;
+    };
+    proto.createWritable = proto.__createWritable;
+  });
+  await historyStatus.click();
+  await expect(historyStatus).toHaveText('History on · Saved', {
+    useInnerText: true,
+  });
+  await expect(page.getByRole('alertdialog')).toBeHidden();
+
+  await historyStatus.click();
+  await page.getByRole('button', { name: 'Delete and turn off' }).click();
+  await expect(historyStatus).toHaveText('History off · memory only', {
+    useInnerText: true,
+  });
 });
