@@ -211,3 +211,99 @@ export const test = base.extend<{ consoleErrors: string[] }>({
 });
 
 export { expect };
+
+/**
+ * Fails when any visible text is cut off: ellipsized, spilling out of its box,
+ * or clipped by an ancestor that hides overflow. Scrollable areas are fine,
+ * since their text can be scrolled to.
+ */
+export async function expectNoCutText(page: Page, where = '') {
+  const problems = await page.evaluate(() => {
+    const out: string[] = [];
+    const union = (rects: DOMRect[]) => ({
+      left: Math.min(...rects.map((r) => r.left)),
+      right: Math.max(...rects.map((r) => r.right)),
+    });
+    const walker = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT,
+    );
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent?.trim();
+      const el = node.parentElement;
+      if (
+        !text ||
+        !el ||
+        el.closest(
+          'script, style, [aria-hidden="true"], [data-slot="tooltip-content"]',
+        )
+      )
+        continue;
+      if (!el.getClientRects().length) continue;
+      // Screen-reader-only text is meant to be visually hidden.
+      let hidden = false;
+      for (let a: Element | null = el; a; a = a.parentElement) {
+        const r = a.getBoundingClientRect();
+        if (r.width <= 1 && r.height <= 1) hidden = true;
+      }
+      if (hidden) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const rects = [...range.getClientRects()].filter((r) => r.width > 0);
+      if (!rects.length) continue;
+      const span = union(rects);
+      let box: HTMLElement = el;
+      while (
+        getComputedStyle(box).display.startsWith('inline') &&
+        getComputedStyle(box).display !== 'inline-block' &&
+        getComputedStyle(box).display !== 'inline-flex' &&
+        box.parentElement
+      ) {
+        box = box.parentElement;
+      }
+      const label = `"${text.slice(0, 40)}"`;
+      const clamp = getComputedStyle(box).webkitLineClamp;
+      if (
+        clamp &&
+        clamp !== 'none' &&
+        box.scrollHeight > box.clientHeight + 1
+      ) {
+        out.push(`"${text.slice(0, 40)}" is clamped to ${clamp} lines`);
+        continue;
+      }
+      if (
+        getComputedStyle(box).textOverflow === 'ellipsis' &&
+        box.scrollWidth > box.clientWidth + 1
+      ) {
+        out.push(`${label} is ellipsized`);
+        continue;
+      }
+      const b = box.getBoundingClientRect();
+      if (span.right > b.right + 1 || span.left < b.left - 1) {
+        out.push(
+          `${label} spills out of <${box.tagName.toLowerCase()}> by ${Math.round(Math.max(span.right - b.right, b.left - span.left))}px`,
+        );
+        continue;
+      }
+      for (
+        let a = box.parentElement;
+        a && a !== document.body;
+        a = a.parentElement
+      ) {
+        const overflow = getComputedStyle(a).overflowX;
+        // Inside a scroll container the text can be scrolled to.
+        if (overflow === 'auto' || overflow === 'scroll') break;
+        if (overflow !== 'hidden' && overflow !== 'clip') continue;
+        const r = a.getBoundingClientRect();
+        if (span.right > r.right + 1 || span.left < r.left - 1) {
+          out.push(
+            `${label} is clipped by <${a.tagName.toLowerCase()} class="${String(a.className).slice(0, 40)}">`,
+          );
+          break;
+        }
+      }
+    }
+    return [...new Set(out)];
+  });
+  expect.soft(problems, `cut-off text ${where}`).toEqual([]);
+}
