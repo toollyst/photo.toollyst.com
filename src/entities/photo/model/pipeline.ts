@@ -154,7 +154,7 @@ async function run(photoId: string) {
       );
     }
     if (!current()) return;
-    store().setOutput(photoId, asset, report?.note, tiles);
+    store().setOutput(photoId, asset, report?.note, tiles, report?.document);
     // Photos that combine this one pick up the new result.
     const chain = new Set([...via, photoId]);
     for (const other of Object.values(store().photos)) {

@@ -19,12 +19,16 @@ function uniqueName(used: Set<string>, name: string): string {
   return candidate;
 }
 
-/** The files a photo saves as: its output, or each file of a split output. */
+/** The files a photo saves as: its output, its PDF, or each file of a split output. */
 function filesOf(photoId: string, used: Set<string>): ZipEntry[] {
   const { photos, results } = usePhotoStore.getState();
   const photo = photos[photoId];
   if (!photo) return [];
   const base = stripExtension(photo.name);
+  const document = results[photoId]?.document;
+  if (document) {
+    return [{ name: uniqueName(used, `${base}.pdf`), blob: document.blob }];
+  }
   const tiles = results[photoId]?.tiles ?? [];
   if (tiles.length) {
     return tiles.map((tile, index) => ({

@@ -18,6 +18,7 @@ import {
   DiamondIcon,
   EyeIcon,
   EyeOffIcon,
+  FileTextIcon,
   FolderArchiveIcon,
   GridIcon,
   ImageIcon,
@@ -105,6 +106,9 @@ function SplitLines({ columns, count }: { columns: number; count: number }) {
   );
 }
 
+const pagesLabel = (pages: number) =>
+  pages === 1 ? '1 page' : `${pages} pages`;
+
 const stageOf = (photoId: string, frame: Frame): StageImage =>
   frame.url
     ? {
@@ -144,6 +148,7 @@ function handlesFor(step: Step, lab: boolean) {
 function CanvasView({ photo }: { photo: Photo }) {
   const results = usePhotoStore((s) => s.results[photo.id]);
   const tiles = results?.tiles ?? [];
+  const document = results?.document;
   const computing = usePhotoStore((s) => s.computing[photo.id] ?? false);
   const status = usePhotoStore((s) => s.status[photo.id]);
   const lab = useLabMode();
@@ -274,7 +279,14 @@ function CanvasView({ photo }: { photo: Photo }) {
             icon={<SplitSquareHorizontalIcon />}
             onClick={() => setComparing((value) => !value)}
           />
-          {node.kind === 'step' || node.kind === 'group' ? (
+          {node.kind === 'output' && document ? (
+            <DownloadButton
+              className="bg-background"
+              getFile={() => Promise.resolve(document.blob)}
+              fileName={baseName}
+              label={`Download PDF (${pagesLabel(document.pages)})`}
+            />
+          ) : node.kind === 'step' || node.kind === 'group' ? (
             <DownloadButton
               className="bg-background"
               getFile={stepFile(node.frame.key)}
@@ -355,6 +367,11 @@ function CanvasView({ photo }: { photo: Photo }) {
           <Chip tone="warn">
             <InfoIcon />
             <span>{results.note}</span>
+          </Chip>
+        ) : node.kind === 'output' && document ? (
+          <Chip tone="info">
+            <FileTextIcon />
+            <span>Saves as a PDF · {pagesLabel(document.pages)}</span>
           </Chip>
         ) : node.kind === 'output' && tiles.length ? (
           <Chip tone="info">

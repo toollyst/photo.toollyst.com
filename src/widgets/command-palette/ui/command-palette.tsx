@@ -27,6 +27,7 @@ import { insertionIndex, outputOf, usePhotoStore } from '@/src/entities/photo';
 import { useCommandPaletteStore } from '@/src/features/command-palette';
 import {
   downloadAllPhotos,
+  downloadBlob,
   downloadImage,
 } from '@/src/features/download-image';
 import { copyStepsToAll } from '@/src/features/edit-steps';
@@ -199,10 +200,15 @@ export function CommandPalette() {
             {photo ? (
               <CommandItem
                 onSelect={run(() =>
-                  downloadImage(
-                    outputOf(photo, results),
-                    `${stripExtension(photo.name)}-output`,
-                  ),
+                  results?.document
+                    ? downloadBlob(
+                        results.document.blob,
+                        stripExtension(photo.name),
+                      )
+                    : downloadImage(
+                        outputOf(photo, results),
+                        `${stripExtension(photo.name)}-output`,
+                      ),
                 )}
               >
                 <DownloadIcon />

@@ -218,7 +218,12 @@ function PhotoSettings({ photo }: { photo: Photo }) {
   if (node.kind === 'output') {
     const output = outputOf(photo, results);
     const on = photo.steps.filter((step) => isStepOn(photo, step)).length;
-    const change = percentChange(photo.source.size, output.size);
+    const document = results?.document;
+    // A PDF output is the file people save; its pages are listed with it.
+    const file = document
+      ? { type: document.blob.type, size: document.blob.size }
+      : output;
+    const change = percentChange(photo.source.size, file.size);
     return (
       <>
         <Header icon={<DiamondIcon />} title="Output">
@@ -232,11 +237,14 @@ function PhotoSettings({ photo }: { photo: Photo }) {
         <Facts
           rows={[
             ['Size', formatDimensions(output.width, output.height)],
-            ['Format', formatImageType(output.type)],
+            ['Format', formatImageType(file.type)],
+            ...(document
+              ? ([['Pages', String(document.pages)]] as [string, string][])
+              : []),
             [
               'File size',
               <>
-                {formatBytes(output.size)}{' '}
+                {formatBytes(file.size)}{' '}
                 <span className={change <= 0 ? 'text-success' : 'text-warning'}>
                   ({change > 0 ? '+' : ''}
                   {change}%)

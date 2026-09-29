@@ -1,5 +1,6 @@
 import {
   type AnyTool,
+  type DocumentReport,
   defaultValues,
   editRequest,
   type FormValues,
@@ -125,6 +126,7 @@ type PhotoActions = {
     output: ImageAsset | null,
     note: string | undefined,
     tiles: ImageAsset[],
+    document?: DocumentReport,
   ) => void;
   setOutputNote: (photoId: string, note: string) => void;
   setComputing: (photoId: string, computing: boolean) => void;
@@ -368,18 +370,19 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       // unmount as soon as a photo opens.
       const pending = open ? get().pendingTool : null;
       const tool = pending ? getTool(pending.toolId) : undefined;
-      // A tool that combines photos goes on the last one only, with the rest
-      // of the batch (then other open photos) filled in.
+      // A tool that combines photos goes on the first one only, with the rest
+      // of the batch (then other open photos) filled in, in the order they
+      // came: the pages of a PDF, the spots of a collage.
       const combines = tool ? photoFields(tool).length > 0 : false;
-      const last = ids[ids.length - 1];
+      const target = combines ? ids[0] : ids[ids.length - 1];
       const others = [
-        ...ids.filter((id) => id !== last),
+        ...ids.filter((id) => id !== target),
         ...get().order.filter((id) => !ids.includes(id)),
       ];
       const now = Date.now();
       const entries: Record<string, HistoryEntry> = {};
       const added = list.map((photo) => {
-        if (!tool || (combines && photo.id !== last)) return photo;
+        if (!tool || (combines && photo.id !== target)) return photo;
         const step: Step = {
           id: crypto.randomUUID(),
           toolId: tool.id,
@@ -418,11 +421,11 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           tabs: open
             ? [...state.tabs, ...ids.filter((id) => !state.tabs.includes(id))]
             : state.tabs,
-          activeId: open ? (ids.at(-1) ?? state.activeId) : state.activeId,
+          activeId: open ? target : state.activeId,
         };
       });
-      if (tool) pending?.onApplied?.(combines ? [last] : ids);
-      if (open) ensureComputed(ids[ids.length - 1]);
+      if (tool) pending?.onApplied?.(combines ? [target] : ids);
+      if (open) ensureComputed(target);
     },
 
     setPendingTool: (toolId, options) =>
@@ -803,7 +806,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         };
       }),
 
-    setOutput: (photoId, output, note, tiles) =>
+    setOutput: (photoId, output, note, tiles, document) =>
       set((state) => {
         const results = state.results[photoId] ?? EMPTY_RESULTS;
         if (results.output) releaseImageAsset(results.output);
@@ -811,7 +814,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         return {
           results: {
             ...state.results,
-            [photoId]: { ...results, output, note, tiles },
+            [photoId]: { ...results, output, note, tiles, document },
           },
         };
       }),
