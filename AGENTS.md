@@ -53,17 +53,19 @@ src/
 - 경로 alias는 `@/src/...`를 씁니다.
 - **루트 `pages/`에는 절대로 코드를 넣지 않습니다.** FSD의 pages 레이어는 `src/pages/`입니다.
 
-### FSD 밖의 모듈: `engine/`, `tools/`
+### FSD 밖의 모듈: `packages/`
 
 ```text
-engine/         캔버스 엔진: 속성 스키마, 레이어 종류, 렌더 워커, 툴(신청서) 계약
-tools/          툴 카탈로그: 폴더 하나가 툴 하나(defineTool 신청서)
+packages/engine   @photo/engine  캔버스 엔진: 속성 스키마, 레이어 종류, 렌더 워커, 툴(신청서) 계약
+packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(defineTool 신청서)
 ```
 
-- 두 모듈은 FSD 레이어가 아니라 외부 패키지처럼 취급합니다. `src/`의 어느 레이어든 `@/engine`, `@/tools`를 import할 수 있습니다.
-- `engine/`은 `@/src`와 `@/tools`를 import하지 않습니다. React는 타입으로만 씁니다. 외부에는 `engine/index.ts`로만 노출합니다.
-- `tools/`는 `@/engine`과 아이콘(`lucide-react`)만 import합니다. 픽셀 처리 코드나 UI 코드를 두지 않습니다.
-- 워커 전용 코드(`engine/layers/*/render.ts`, `engine/render/worker.ts`)는 메인 스레드 코드에서 import하지 않습니다.
+- pnpm 워크스페이스 패키지입니다(`pnpm-workspace.yaml`). 소스(TypeScript) 그대로 쓰고, Next가 `transpilePackages`로 빌드합니다.
+- FSD 레이어가 아니라 외부 패키지처럼 취급합니다. `src/`의 어느 레이어든 `@photo/engine`, `@photo/tools`를 import할 수 있습니다.
+- `@photo/engine`은 앱(`@/...`)과 `@photo/tools`를 import하지 않습니다. React는 타입으로만 씁니다. 외부에는 `index.ts`로만 노출합니다.
+- `@photo/tools`는 `@photo/engine`과 아이콘(`lucide-react`)만 import합니다. 픽셀 처리 코드나 UI 코드를 두지 않습니다.
+- 이 경계는 Biome(`noRestrictedImports`)이 검사합니다.
+- 워커 전용 코드(`layers/*/render.ts`, `render/worker.ts`)는 메인 스레드 코드에서 import하지 않습니다.
 
 ### 워크스페이스 구조
 
@@ -74,7 +76,7 @@ tools/          툴 카탈로그: 폴더 하나가 툴 하나(defineTool 신청�
 | Start 탭 내용 | `src/pages/home`, 도구 페이지 `src/pages/tool`(내용은 `content/<slug>.ts`), 도구 목록 `src/pages/tools-index` |
 | 창 | `src/widgets/` — `photos-panel`, `steps-panel`, `photo-canvas`, `editor-tabs`, `tools-panel`, `settings-panel`, `status-bar`, `app-header`, `mobile-nav`, `command-palette` |
 | 사진과 파이프라인 | `src/entities/photo` — 단계(툴 신청서) 목록, 렌더 워커 연동, Undo/Redo (zustand) |
-| 캔버스 엔진과 툴 | `engine/`, `tools/` (위 "FSD 밖의 모듈") |
+| 캔버스 엔진과 툴 | `packages/engine`, `packages/tools` (위 "FSD 밖의 모듈") |
 | 공통 동작 | `src/features/` — `open-photo`, `edit-steps`, `undo-redo`, `compare-view`(캔버스 표시), `step-form`(툴 폼, lab 인스펙터), `canvas-handles`(크롭 프레임 등), `download-image`, `workspace-layout`, `photo-history`(OPFS), `command-palette`, `theme-toggle` |
 
 - 상태는 zustand 스토어로 관리하고, 각 슬라이스의 `model/`에 둡니다.
@@ -84,10 +86,10 @@ tools/          툴 카탈로그: 폴더 하나가 툴 하나(defineTool 신청�
 
 캔버스(엔진)가 모든 능력을 가집니다. 툴은 캔버스에 "이 레이어들을 이렇게 설정해 줘"라고 요청하는 **신청서**이고, 사용자는 신청서의 칸만 채웁니다.
 
-- **레이어** (`engine/layers/<kind>/`): 엔진이 할 수 있는 일 하나입니다. `spec.ts`(속성 스키마, 메인과 워커 공용)와 `render.ts`(워커 전용, `ImageBitmap` → 캔버스나 비트맵)로 나눕니다. `role`은 `pixel`(불투명도와 블렌드 모드가 자동으로 붙음), `geometry`(크기가 바뀜), `output`(인코딩 설정) 중 하나입니다.
-- **속성 스키마** (`engine/schema`): 모든 설정은 `prop.number/select/boolean/color/rect`로 한 번만 정의합니다. 값 검증, lab 인스펙터, 툴 폼이 모두 이 정의를 씁니다.
-- **렌더 워커** (`engine/render`): 단계마다 결과를 `ImageBitmap`으로 캐시하고, 바뀐 단계부터 다시 계산합니다. 중간 단계는 인코딩하지 않고(무손실), 최종 출력만 인코딩합니다.
-- **툴** (`tools/<slug>/index.ts`): `defineTool({ layers, fields, summarize, ... })`로 만듭니다. 필드는 둘 중 하나입니다.
+- **레이어** (`packages/engine/layers/<kind>/`): 엔진이 할 수 있는 일 하나입니다. `spec.ts`(속성 스키마, 메인과 워커 공용)와 `render.ts`(워커 전용, `ImageBitmap` → 캔버스나 비트맵)로 나눕니다. `role`은 `pixel`(불투명도와 블렌드 모드가 자동으로 붙음), `geometry`(크기가 바뀜), `output`(인코딩 설정) 중 하나입니다.
+- **속성 스키마** (`packages/engine/schema`): 모든 설정은 `prop.number/select/boolean/color/rect/text`로 한 번만 정의합니다. 값 검증, lab 인스펙터, 툴 폼이 모두 이 정의를 씁니다.
+- **렌더 워커** (`packages/engine/render`): 단계마다 결과를 `ImageBitmap`으로 캐시하고, 바뀐 단계부터 다시 계산합니다. 중간 단계는 인코딩하지 않고(무손실), 최종 출력만 인코딩합니다.
+- **툴** (`packages/tools/<slug>/index.ts`): `defineTool({ layers, fields, summarize, ... })`로 만듭니다. 필드는 둘 중 하나입니다.
   - 바인딩 필드 `{ bind: '<layerId>.<prop>' }`: 컨트롤은 속성 스키마에서 오고, `label`, `options`, `min`, `max`로 툴에 맞게 좁힐 수 있습니다.
   - 계산 필드 `{ prop, apply }`: 프리셋처럼 여러 속성을 한 번에 설정합니다. 바인딩 필드 다음에 적용됩니다.
 - 단계는 `{ toolId, values, overrides }`만 저장합니다. 레이어는 `materialize()`로 그때그때 만듭니다.
@@ -95,8 +97,8 @@ tools/          툴 카탈로그: 폴더 하나가 툴 하나(defineTool 신청�
 
 새 툴을 추가하는 순서:
 
-1. 필요한 능력이 엔진에 있는지 봅니다. 없으면 레이어부터 추가합니다(`engine/layers/<kind>/`, `layers/index.ts`, `layers/renderers.ts`). 여러 툴이 다시 쓸 수 있게 일반적으로 만듭니다.
-2. `tools/<slug>/index.ts`에 신청서를 만들고 `tools/index.ts` 목록에 추가합니다. 설정 UI는 스키마에서 자동으로 만들어지므로 UI 코드를 쓰지 않습니다.
+1. 필요한 능력이 엔진에 있는지 봅니다. 없으면 레이어부터 추가합니다(`packages/engine/layers/<kind>/`, `layers/index.ts`, `layers/renderers.ts`). 일부 영역에만 적용되는 레이어는 `REGION_PROPS`와 `withinRegion`을 씁니다. 여러 툴이 다시 쓸 수 있게 일반적으로 만듭니다.
+2. `packages/tools/<slug>/index.ts`에 신청서를 만들고 `packages/tools/index.ts` 목록에 추가합니다. 검색 페이지만 따로 필요한 변형(예: png-to-jpg)은 `listed: false`로 두면 워크스페이스 도구 목록과 ⌘K에는 나오지 않고 페이지만 생깁니다. 설정 UI는 스키마에서 자동으로 만들어지므로 UI 코드를 쓰지 않습니다.
 3. `src/pages/tool/content/<slug>.ts`에 도구 페이지 내용(`ToolPageContent`)을 쓰고 `content/index.ts`에 추가합니다. `/tools/<slug>` 페이지는 자동으로 생성되고, 내용이 없으면 빌드가 실패합니다(아래 SEO / AEO 참고).
 4. `e2e/tools.spec.ts`에 동작 테스트를 추가합니다.
 
@@ -122,7 +124,7 @@ tools/          툴 카탈로그: 폴더 하나가 툴 하나(defineTool 신청�
 
 광고를 따로 집행하지 않으므로 유입은 검색(Google, Bing, Naver)과 AI 답변 엔진(ChatGPT, Perplexity, Google AI Overviews)에서 옵니다. **도구 하나가 곧 검색 랜딩 페이지 하나입니다.**
 
-- 모든 도구는 `/tools/<slug>` 페이지를 가집니다. `app/(workspace)/tools/[slug]`가 `@/tools` 목록으로 모든 페이지를 정적으로 만들고, `sitemap.xml`, `llms.txt`, `/tools` 목록, Start 탭의 도구 목록에도 자동으로 들어갑니다.
+- 모든 도구는 `/tools/<slug>` 페이지를 가집니다. `app/(workspace)/tools/[slug]`가 `@photo/tools` 목록으로 모든 페이지를 정적으로 만들고, `sitemap.xml`, `llms.txt`, `/tools` 목록, Start 탭의 도구 목록에도 자동으로 들어갑니다.
 - 도구 페이지에서 사진을 열면(드롭, 붙여넣기, 파일 선택) 그 도구가 단계로 바로 추가됩니다(`setPendingTool`). 검색으로 들어온 사람이 바로 결과를 얻게 하기 위해서입니다.
 - 도구를 페이지로 연결할 때는 `ToolDirectory`(`src/widgets/tool-directory`)의 `<a href>` 링크를 씁니다. 버튼만 있으면 검색엔진이 페이지를 찾지 못하고 sitelinks도 생기지 않습니다.
 - 메타데이터와 구조화 데이터는 `src/shared/lib/seo.ts`로만 만듭니다. 직접 `<meta>`나 JSON-LD를 쓰지 않습니다.
