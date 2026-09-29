@@ -83,8 +83,12 @@
   color: var(--warning);
 }
 
-.history-tone.history-busy {
+:root .history-tone.history-busy {
   color: var(--brand);
+}
+
+:root .history-tone.history-error {
+  color: var(--destructive);
 }
 
 /* While saved photos load, show that instead of "No photos yet". */

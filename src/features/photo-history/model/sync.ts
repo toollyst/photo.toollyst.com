@@ -57,15 +57,6 @@ function outputFor(photoId: string) {
   return photo?.steps.length ? outputOf(photo, results[photoId]) : null;
 }
 
-function markSaved(photoId: string, saved: boolean) {
-  history((state) => {
-    const next = { ...state.saved };
-    if (saved) next[photoId] = true;
-    else delete next[photoId];
-    return { saved: next };
-  });
-}
-
 async function refreshUsage() {
   try {
     const estimate = await navigator.storage?.estimate?.();
@@ -124,7 +115,6 @@ async function flush() {
       if (photos[id]) continue;
       await deleteSavedPhoto(id);
       lastSaved.delete(id);
-      markSaved(id, false);
     }
     for (const photo of Object.values(photos)) {
       if (computing[photo.id]) {
@@ -142,7 +132,6 @@ async function flush() {
       ) {
         continue;
       }
-      markSaved(photo.id, false);
       // Only new edits take long enough to be worth showing; a changed
       // selection, like tab changes, saves quietly.
       const quiet =
@@ -151,24 +140,32 @@ async function flush() {
       if (!quiet) history({ saveState: 'saving' });
       await savePhoto(photo, output, { withSource: !previous });
       lastSaved.set(photo.id, mark);
-      markSaved(photo.id, true);
     }
     if (JSON.stringify(workspaceNow()) !== lastWorkspace)
       await writeWorkspace();
     void refreshUsage();
     history({ saveState: 'saved' });
   } catch {
+    // Tell once; the status bar keeps showing it until a save works.
+    if (useHistoryStore.getState().saveState !== 'error') {
+      toast.add({
+        type: 'error',
+        title: 'Couldn’t save to this browser',
+        description:
+          'The browser may be out of space. Your photos are still open. Select “Couldn’t save” in the status bar to try again.',
+      });
+    }
     history({ saveState: 'error' });
-    toast.add({
-      type: 'error',
-      title: 'Couldn’t save to this browser',
-      description:
-        'The browser may be out of space. Your photos are still open.',
-    });
   } finally {
     flushing = false;
   }
   if (waiting) scheduleFlush();
+}
+
+/** Tries again right away after a failed save. */
+export function retrySave() {
+  if (flushTimer) clearTimeout(flushTimer);
+  void flush();
 }
 
 export async function enableHistory() {
@@ -181,7 +178,6 @@ export async function enableHistory() {
       await savePhoto(photo, output, { withSource: true });
       const mark = markFor(photo.id);
       if (mark) lastSaved.set(photo.id, mark);
-      markSaved(photo.id, true);
       history({ progress: { done: index + 1, total: photos.length } });
     }
     await writeWorkspace();
@@ -222,7 +218,7 @@ export async function disableHistory() {
   }
   await deleteWorkspace();
   await writeHistoryEnabled(false);
-  history({ mode: 'off', dialog: null, saved: {} });
+  history({ mode: 'off', dialog: null });
   lastWorkspace = '';
   setHistoryHint('off');
   setActivePhotoHint(false);
@@ -238,7 +234,7 @@ export async function disableHistory() {
 function adoptHistoryOff() {
   lastSaved.clear();
   lastWorkspace = '';
-  history({ mode: 'off', saved: {}, saveState: 'saved' });
+  history({ mode: 'off', saveState: 'saved' });
   setHistoryHint('off');
   void refreshUsage();
   toast.add({
@@ -277,7 +273,6 @@ async function pullSavedPhotos() {
   for (const [id, mark] of [...lastSaved]) {
     if (versions.has(id)) continue;
     lastSaved.delete(id);
-    markSaved(id, false);
     // Removed elsewhere. If it changed here since, it's saved again instead.
     if (photoNow(id)?.updatedAt === mark.updatedAt)
       usePhotoStore.getState().removePhoto(id);
@@ -294,7 +289,6 @@ async function pullSavedPhotos() {
     const fresh = await loadSavedPhoto(id);
     if (!fresh) continue;
     lastSaved.set(id, savedMark(fresh));
-    markSaved(id, true);
     if (photo) replacePhoto(fresh);
     else added.push(fresh);
   }
@@ -366,12 +360,7 @@ export function startHistorySync(): () => void {
     const store = usePhotoStore.getState();
     store.addPhotos(photos, { open: false });
     await restoreWorkspace();
-    history({
-      mode: 'on',
-      saved: Object.fromEntries(
-        photos.map((photo) => [photo.id, true as const]),
-      ),
-    });
+    history({ mode: 'on' });
     setHistoryHint('on');
     ready = true;
     void refreshUsage();

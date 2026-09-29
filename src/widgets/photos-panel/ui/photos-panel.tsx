@@ -8,10 +8,7 @@ import {
   OpenPhotoButton,
   openPhotosFromPicker,
 } from '@/src/features/open-photo';
-import {
-  HistoryIndicator,
-  useHistoryStore,
-} from '@/src/features/photo-history';
+import { useHistoryStore } from '@/src/features/photo-history';
 import { formatDimensions, shortenMiddle } from '@/src/shared/lib/format';
 import { cn } from '@/src/shared/lib/utils';
 import { IconButton } from '@/src/shared/ui/icon-button';
@@ -85,8 +82,6 @@ function PhotoRow({ photo }: { photo: Photo }) {
   const results = usePhotoStore((s) => s.results[photo.id]);
   const active = usePhotoStore((s) => s.activeId === photo.id);
   const computing = usePhotoStore((s) => s.computing[photo.id] ?? false);
-  const historyOn = useHistoryStore((s) => s.mode === 'on');
-  const saved = useHistoryStore((s) => s.saved[photo.id] ?? false);
   const output = outputOf(photo, results);
   const count = photo.steps.length;
 
@@ -128,20 +123,6 @@ function PhotoRow({ photo }: { photo: Photo }) {
             {formatDimensions(output.width, output.height)}
           </span>
         </span>
-        {historyOn ? (
-          // Hidden copies of both words size the badge, so the name beside
-          // it never rewraps when it changes.
-          <span
-            className={cn(
-              "grid rounded-full px-1.5 py-0.5 text-center text-[10.5px] font-medium before:invisible before:col-start-1 before:row-start-1 before:content-['Saved'] after:invisible after:col-start-1 after:row-start-1 after:content-['Saving'] *:col-start-1 *:row-start-1",
-              saved
-                ? 'bg-success/10 text-success'
-                : 'bg-muted text-muted-foreground',
-            )}
-          >
-            <span>{saved ? 'Saved' : 'Saving'}</span>
-          </span>
-        ) : null}
       </button>
       <RemovePhoto
         photo={photo}
@@ -171,12 +152,7 @@ export function PhotosPanel({
           </span>
         ) : null
       }
-      actions={
-        <>
-          <HistoryIndicator />
-          <OpenPhotoButton />
-        </>
-      }
+      actions={<OpenPhotoButton />}
       className={className}
       style={style}
     >
