@@ -94,7 +94,7 @@ export function ToolPage({ slug }: { slug: string }) {
         <h2 id="related" className="font-heading text-lg font-semibold">
           Related tools
         </h2>
-        <ToolDirectory tools={related} />
+        <ToolDirectory tools={related} grouped={false} />
       </section>
 
       <JsonLd data={toolPageJsonLd(tool, content)} />

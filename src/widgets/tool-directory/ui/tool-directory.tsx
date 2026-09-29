@@ -29,17 +29,20 @@ function ToolCard({ tool }: { tool: AnyTool }) {
 const listClass = 'grid grid-cols-1 gap-2 sm:grid-cols-2';
 
 /**
- * Tools as crawlable links to their pages. Grouped by category by default;
- * pass `tools` for a flat list, e.g. related tools.
+ * Tools as crawlable links to their pages, grouped by category. Defaults to
+ * every tool, unlisted variants included, so each page has a link to it. Pass
+ * `grouped={false}` for a flat list, e.g. related tools.
  */
 export function ToolDirectory({
-  tools,
+  tools = allTools,
+  grouped = true,
   headingLevel = 'h3',
 }: {
   tools?: readonly AnyTool[];
+  grouped?: boolean;
   headingLevel?: 'h2' | 'h3';
 }) {
-  if (tools) {
+  if (!grouped) {
     return (
       <ul className={listClass}>
         {tools.map((tool) => (
@@ -53,7 +56,7 @@ export function ToolDirectory({
   return (
     <div className="grid grid-cols-1 gap-5">
       {TOOL_CATEGORIES.map((category) => {
-        const items = allTools.filter((tool) => tool.category === category.id);
+        const items = tools.filter((tool) => tool.category === category.id);
         if (!items.length) return null;
         return (
           <section key={category.id} className="grid grid-cols-1 gap-2">

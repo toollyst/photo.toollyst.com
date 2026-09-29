@@ -1,5 +1,6 @@
 'use client';
 
+import { listedTools } from '@photo/tools';
 import { ShieldCheckIcon } from 'lucide-react';
 import Link from 'next/link';
 
@@ -75,7 +76,7 @@ export function HomePage() {
             See all
           </Link>
         </div>
-        <ToolDirectory />
+        <ToolDirectory tools={listedTools} />
       </section>
 
       <AdSlot zone="content" />
