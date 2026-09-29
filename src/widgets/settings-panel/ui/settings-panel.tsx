@@ -43,10 +43,13 @@ type SettingsPanelProps = { className?: string; style?: React.CSSProperties };
 function Header({
   icon,
   title,
+  srSuffix,
   children,
 }: {
   icon: React.ReactNode;
   title: string;
+  /** Read after the title; the window is already called Settings. */
+  srSuffix?: string;
   children?: React.ReactNode;
 }) {
   return (
@@ -54,6 +57,7 @@ function Header({
       <span className="text-brand [&_svg]:size-4">{icon}</span>
       <h2 className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">
         {title}
+        {srSuffix ? <span className="sr-only">{srSuffix}</span> : null}
       </h2>
       {children}
     </header>
@@ -95,7 +99,7 @@ function PhotoSettings({ photo }: { photo: Photo }) {
     }
     return (
       <>
-        <Header icon={<tool.icon />} title={`${tool.name} settings`}>
+        <Header icon={<tool.icon />} title={tool.name} srSuffix=" settings">
           <span className="shrink-0 rounded-md bg-brand/10 px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-brand">
             Step {index + 1}
           </span>
