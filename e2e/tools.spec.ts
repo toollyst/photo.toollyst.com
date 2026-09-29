@@ -187,3 +187,43 @@ test('a merge redraws when a photo it uses changes', async ({ page }) => {
   await stepsPanel.getByRole('button', { name: /^Output/ }).click();
   await expect(canvas).toContainText('2400×1200');
 });
+
+test('a size-limit page starts at its limit and saves a JPEG under it', async ({
+  page,
+}) => {
+  const { stepsPanel, settingsPanel } = ui(page);
+  await page.goto('/tools/compress-to-20kb');
+  await openWithPicker(page, [photo('big.png', 800, 600)]);
+  await expect(stepsPanel).toContainText('Compress to 20 KB');
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await expect(settingsPanel).toContainText('JPEG');
+  const size = await settingsPanel
+    .getByText(/^\d+ KB/)
+    .first()
+    .innerText();
+  expect(Number.parseInt(size, 10)).toBeLessThanOrEqual(20);
+});
+
+test('new effects render without errors', async ({ page }) => {
+  const { toolsPanel, stepsPanel, canvas } = ui(page);
+  await openWithPicker(page, [photo('photo.png', 320, 200)]);
+  for (const name of [
+    'Auto Enhance',
+    'Change Hue',
+    'Tint Photo',
+    'Light Leak',
+    'Gradient Overlay',
+    'Glitch Effect',
+    'VHS Effect',
+    'Halftone Effect',
+    'Photo to Sketch',
+    'Mirror Effect',
+  ]) {
+    await toolsPanel.getByRole('button', { name, exact: true }).click();
+  }
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await expect(canvas.getByText('Recalculating')).toBeHidden({
+    timeout: 20_000,
+  });
+  await expect(canvas).toContainText('320×200');
+});
