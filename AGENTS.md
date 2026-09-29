@@ -15,10 +15,14 @@ photo.toollyst.com 에서 작업하는 모든 에이전트가 반드시 지켜�
 3. **에셋을 절대로 Vercel에서 처리하지 않는다.**
    - `next.config.ts`의 `images.unoptimized: true`를 유지합니다. Vercel Image Optimization을 다시 켜지 않습니다.
    - 이미지나 파일 같은 무거운 에셋은 외부 스토리지/CDN에 둡니다.
+   - **폰트는 반드시 CDN(Google Fonts)에서 불러옵니다.** `next/font`나 `next/font/local`, `public/`에 폰트 파일을 두는 방식은 쓰지 않습니다. 모두 폰트 파일이 Vercel에서 서빙됩니다. 예전에 이 방식으로 장애가 난 적이 있습니다.
+     - `app/layout.tsx` `<head>`의 Google Fonts `<link>`(preconnect 포함)로 불러옵니다.
+     - font-family는 `src/app/styles/globals.css`의 `@theme inline`에 정의합니다.
+     - 폰트를 추가할 때는 같은 URL에 family를 추가하고, 필요한 weight만 요청합니다.
 
 ## 아키텍처: FSD (Feature-Sliced Design)
 
-```
+```text
 app/            Next.js 라우팅 전용 (layout.tsx, page.tsx 등). 로직/UI 금지 — src/ 에서 import 만
 pages/          README.md 만 둔다. 절대 코드를 넣지 않는다 (Pages Router 방지용 placeholder)
 src/
