@@ -197,12 +197,17 @@ export async function expectNoHorizontalOverflow(page: Page) {
 
 export const test = base.extend<{ consoleErrors: string[] }>({
   consoleErrors: [
-    async ({ page }, use) => {
+    async ({ page, context }, use) => {
       const errors: string[] = [];
-      page.on('console', (message) => {
-        if (message.type() === 'error') errors.push(message.text());
-      });
-      page.on('pageerror', (error) => errors.push(error.message));
+      // Every tab counts, including ones a test opens next to `page`.
+      const watch = (tab: Page) => {
+        tab.on('console', (message) => {
+          if (message.type() === 'error') errors.push(message.text());
+        });
+        tab.on('pageerror', (error) => errors.push(error.message));
+      };
+      watch(page);
+      context.on('page', watch);
       await use(errors);
       expect(errors, 'console errors').toEqual([]);
     },
