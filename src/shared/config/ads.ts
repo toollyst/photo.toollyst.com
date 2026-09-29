@@ -1,14 +1,10 @@
 /**
  * Ads are the only revenue source. Slots keep a fixed size so they never shift
- * the layout. Production renders Kakao AdFit units (opt out with
- * `NEXT_PUBLIC_ADS_ENABLED=false`, which the E2E build does); development
- * shows placeholders.
+ * the layout. Every build renders Kakao AdFit units; `NEXT_PUBLIC_ADS_ENABLED=false`
+ * turns them off (the E2E build does).
  */
 export const adsConfig = {
-  enabled:
-    process.env.NODE_ENV === 'production' &&
-    process.env.NEXT_PUBLIC_ADS_ENABLED !== 'false',
-  showPlaceholders: process.env.NODE_ENV !== 'production',
+  enabled: process.env.NEXT_PUBLIC_ADS_ENABLED !== 'false',
 } as const;
 
 export type AdZone = 'canvas' | 'content';
