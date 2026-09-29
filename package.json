@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "biome check",
     "format": "biome check --write",
-    "test:e2e": "NEXT_PUBLIC_ADS_ENABLED=false next build && playwright test"
+    "test:e2e": "NEXT_PUBLIC_ADS_ENABLED=false NEXT_PUBLIC_ANALYTICS_ENABLED=false next build && playwright test"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

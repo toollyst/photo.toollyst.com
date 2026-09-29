@@ -132,6 +132,12 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 - 광고 슬롯은 `src/shared/ui/ad-slot`의 `AdSlot` 하나로 통일합니다. 위치는 캔버스 아래(`canvas`)와 Start/도구 페이지 본문(`content`) 두 곳입니다.
 - 광고 네트워크는 카카오 AdFit(320×100 유닛 하나)입니다. 설정은 `src/shared/config/ads.ts`에 있습니다. 개발 모드와 프로덕션 모두 실제 광고를 보여 주고, `NEXT_PUBLIC_ADS_ENABLED=false`면 슬롯을 렌더링하지 않습니다. E2E 빌드는 이 값으로 광고를 끕니다(`pnpm test:e2e`).
 
+## 분석
+
+- Google Analytics 4 하나만 씁니다. 측정 ID는 `src/shared/config/analytics.ts`에 있고, 스크립트는 `src/app/analytics`에서 `next/script`(`afterInteractive`)로 불러옵니다.
+- 프로덕션 빌드에서만 보냅니다. 개발 모드와 E2E 빌드(`NEXT_PUBLIC_ANALYTICS_ENABLED=false`)는 보내지 않습니다.
+- 사진이나 파일 이름 같은 사용자 데이터는 이벤트에 넣지 않습니다.
+
 ## SEO / AEO
 
 광고를 따로 집행하지 않으므로 유입은 검색(Google, Bing, Naver)과 AI 답변 엔진(ChatGPT, Perplexity, Google AI Overviews)에서 옵니다. **도구 하나가 곧 검색 랜딩 페이지 하나입니다.**
