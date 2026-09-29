@@ -1,4 +1,4 @@
-import '@/src/app/styles/globals.css';
+import '@/src/app/styles/app.css';
 
 import type { Metadata, Viewport } from 'next';
 import { Providers } from '@/src/app/providers';
