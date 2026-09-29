@@ -25,8 +25,8 @@ export function PhotoDropzone({ className }: { className?: string }) {
       onDragLeave={() => setOver(false)}
       onDrop={(event) => {
         if (!hasFiles(event)) return;
+        // preventDefault tells the surrounding drop area the files are handled.
         event.preventDefault();
-        event.stopPropagation();
         setOver(false);
         void openPhotoFiles(event.dataTransfer.files);
       }}

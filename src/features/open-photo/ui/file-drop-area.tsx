@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { cn } from '@/src/shared/lib/utils';
 
@@ -22,6 +22,26 @@ export function FileDropArea({
   const [over, setOver] = useState(false);
   const depth = useRef(0);
 
+  // A drag can end anywhere: dropped on a child, outside the window, or
+  // cancelled with Escape. Clear the overlay whenever that happens.
+  useEffect(() => {
+    const reset = () => {
+      depth.current = 0;
+      setOver(false);
+    };
+    const onLeaveWindow = (event: DragEvent) => {
+      if (!event.relatedTarget) reset();
+    };
+    window.addEventListener('drop', reset, true);
+    window.addEventListener('dragend', reset, true);
+    window.addEventListener('dragleave', onLeaveWindow);
+    return () => {
+      window.removeEventListener('drop', reset, true);
+      window.removeEventListener('dragend', reset, true);
+      window.removeEventListener('dragleave', onLeaveWindow);
+    };
+  }, []);
+
   return (
     <section
       aria-label={label}
@@ -42,9 +62,11 @@ export function FileDropArea({
       }}
       onDrop={(event) => {
         if (!hasFiles(event)) return;
-        event.preventDefault();
         depth.current = 0;
         setOver(false);
+        // A drop zone inside already opened the files.
+        if (event.defaultPrevented) return;
+        event.preventDefault();
         void openPhotoFiles(event.dataTransfer.files);
       }}
     >
