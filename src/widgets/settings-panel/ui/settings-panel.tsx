@@ -6,11 +6,14 @@ import {
   ClipboardCopyIcon,
   DiamondIcon,
   ImageIcon,
+  MapPinIcon,
   SlidersHorizontalIcon,
   Trash2Icon,
   UngroupIcon,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import {
+  insertionIndex,
   isStepOn,
   nodeOf,
   outputOf,
@@ -23,6 +26,7 @@ import {
   LayerInspector,
   ToolForm,
 } from '@/src/features/step-form';
+import { type PhotoMetadata, readMetadata } from '@/src/shared/lib/exif';
 import {
   formatBytes,
   formatDimensions,
@@ -81,6 +85,77 @@ function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** EXIF details of the source file, read after mount. */
+function useMetadata(blob: Blob): PhotoMetadata | null {
+  const [metadata, setMetadata] = useState<PhotoMetadata | null>(null);
+  useEffect(() => {
+    let live = true;
+    setMetadata(null);
+    void readMetadata(blob).then((found) => {
+      if (live) setMetadata(found);
+    });
+    return () => {
+      live = false;
+    };
+  }, [blob]);
+  return metadata;
+}
+
+function SourceSettings({ photo }: { photo: Photo }) {
+  const metadata = useMetadata(photo.source.blob);
+  const removing = photo.steps.some(
+    (step) => step.toolId === 'remove-metadata',
+  );
+  return (
+    <>
+      <Header icon={<ImageIcon />} title="Source">
+        <HelpTip label="About the source">
+          <p>The photo as you opened it. Steps never change it.</p>
+        </HelpTip>
+      </Header>
+      <Facts
+        rows={[
+          ['File', photo.name],
+          ['Size', formatDimensions(photo.source.width, photo.source.height)],
+          ['Format', formatImageType(photo.source.type)],
+          ['File size', formatBytes(photo.source.size)],
+          ...(metadata?.camera
+            ? ([['Camera', metadata.camera]] as [string, string][])
+            : []),
+          ...(metadata?.taken
+            ? ([['Taken', metadata.taken]] as [string, string][])
+            : []),
+          ...(metadata?.location
+            ? ([['Location', 'Included']] as [string, string][])
+            : []),
+        ]}
+      />
+      {metadata?.location && !removing ? (
+        <div className="mx-4 grid grid-cols-1 gap-2 rounded-xl bg-warning/10 px-3 py-3 text-xs text-warning">
+          <p className="flex gap-2 [overflow-wrap:anywhere]">
+            <MapPinIcon className="mt-px size-3.5 shrink-0" />
+            This file records where the photo was taken. Anyone you send it to
+            can see the place.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="justify-self-start"
+            onClick={() =>
+              usePhotoStore
+                .getState()
+                .insertStep(photo.id, 'remove-metadata', insertionIndex(photo))
+            }
+          >
+            Remove metadata
+          </Button>
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -291,23 +366,7 @@ function PhotoSettings({ photo }: { photo: Photo }) {
     );
   }
 
-  return (
-    <>
-      <Header icon={<ImageIcon />} title="Source">
-        <HelpTip label="About the source">
-          <p>The photo as you opened it. Steps never change it.</p>
-        </HelpTip>
-      </Header>
-      <Facts
-        rows={[
-          ['File', photo.name],
-          ['Size', formatDimensions(photo.source.width, photo.source.height)],
-          ['Format', formatImageType(photo.source.type)],
-          ['File size', formatBytes(photo.source.size)],
-        ]}
-      />
-    </>
-  );
+  return <SourceSettings photo={photo} />;
 }
 
 /** Settings of whatever is selected in Steps: a step's tool settings, or read-only facts. */

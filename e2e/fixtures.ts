@@ -139,6 +139,74 @@ export async function stubCutoutModel(
   });
 }
 
+/** An EXIF block (little-endian TIFF) with a camera, a date taken and GPS coordinates. */
+function exifSegment(): Buffer {
+  const tiff = Buffer.alloc(200);
+  tiff.write('II', 0, 'ascii');
+  tiff.writeUInt16LE(42, 2);
+  tiff.writeUInt32LE(8, 4);
+  const entry = (
+    at: number,
+    tag: number,
+    type: number,
+    count: number,
+    value: number,
+  ) => {
+    tiff.writeUInt16LE(tag, at);
+    tiff.writeUInt16LE(type, at + 2);
+    tiff.writeUInt32LE(count, at + 4);
+    tiff.writeUInt32LE(value, at + 8);
+  };
+  // IFD0 at 8: make, model, Exif IFD, GPS IFD.
+  tiff.writeUInt16LE(4, 8);
+  entry(10, 0x010f, 2, 7, 120); // "Google"
+  entry(22, 0x0110, 2, 12, 130); // "Pixel Test"
+  entry(34, 0x8769, 4, 1, 60);
+  entry(46, 0x8825, 4, 1, 80);
+  // Exif IFD at 60: date taken.
+  tiff.writeUInt16LE(1, 60);
+  entry(62, 0x9003, 2, 20, 150);
+  // GPS IFD at 80: latitude (the value itself doesn't matter here).
+  tiff.writeUInt16LE(1, 80);
+  entry(82, 0x0002, 5, 3, 172);
+  tiff.write('Google\0', 120, 'ascii');
+  tiff.write('Pixel Test\0', 130, 'ascii');
+  tiff.write('2026:09:29 18:35:12\0', 150, 'ascii');
+  const body = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff]);
+  const header = Buffer.from([0xff, 0xe1, 0, 0]);
+  header.writeUInt16BE(body.length + 2, 2);
+  return Buffer.concat([header, body]);
+}
+
+/** A real JPEG, encoded by the browser, with camera, date and GPS metadata added. */
+export async function jpegWithExif(
+  page: Page,
+  name = 'trip.jpg',
+): Promise<TestFile> {
+  const base64 = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(240, 160);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('no canvas');
+    context.fillStyle = '#4a7';
+    context.fillRect(0, 0, 240, 160);
+    const blob = await canvas.convertToBlob({ type: 'image/jpeg' });
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let text = '';
+    for (const byte of bytes) text += String.fromCharCode(byte);
+    return btoa(text);
+  });
+  const jpeg = Buffer.from(base64, 'base64');
+  return {
+    name,
+    mimeType: 'image/jpeg',
+    buffer: Buffer.concat([
+      jpeg.subarray(0, 2),
+      exifSegment(),
+      jpeg.subarray(2),
+    ]),
+  };
+}
+
 export const textFile = (name = 'notes.txt'): TestFile => ({
   name,
   mimeType: 'text/plain',
