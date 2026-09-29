@@ -18,7 +18,6 @@ import {
   usePhotoStore,
 } from '@/src/entities/photo';
 import { TileDownloads } from '@/src/features/download-image';
-import { GroupActions, StepHeaderActions } from '@/src/features/edit-steps';
 import {
   copyToolSnippet,
   LayerInspector,
@@ -102,15 +101,6 @@ function PhotoSettings({ photo }: { photo: Photo }) {
           <span className="shrink-0 rounded-md bg-brand/10 px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-brand">
             Preset
           </span>
-          <span className="flex-1" />
-          <GroupActions
-            photoId={photo.id}
-            groupId={group.id}
-            name={group.name}
-            enabled={group.enabled}
-            first={start === 0}
-            last={end === photo.steps.length - 1}
-          />
         </Header>
         <div
           className={cn(
@@ -175,7 +165,7 @@ function PhotoSettings({ photo }: { photo: Photo }) {
   }
 
   if (node.kind === 'step') {
-    const { step, index } = node;
+    const { step } = node;
     const tool = getTool(step.toolId);
     if (!tool) {
       return (
@@ -190,21 +180,12 @@ function PhotoSettings({ photo }: { photo: Photo }) {
     return (
       <>
         <Header icon={<tool.icon />} title={tool.name} srSuffix=" settings">
-          <span className="shrink-0 rounded-md bg-brand/10 px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-brand">
-            Step {index + 1}
-          </span>
           <HelpTip label={`About ${tool.name}`}>
             <p>{tool.description}</p>
             <p className="text-muted-foreground">
               Changes apply as you edit and the steps below update. ⌘Z undoes.
             </p>
           </HelpTip>
-          <span className="flex-1" />
-          <StepHeaderActions
-            photoId={photo.id}
-            index={index}
-            enabled={step.enabled}
-          />
         </Header>
         <div className={cn('px-4 py-4', !step.enabled && 'opacity-60')}>
           <ToolForm

@@ -32,10 +32,7 @@ type StepActionsProps = {
 
 const groupButton = 'bg-background text-muted-foreground';
 
-/**
- * Bypass, plus a menu to move or remove, for one step row. Kept to two buttons
- * so the row can always leave room for them and never reflows on hover.
- */
+/** Bypass, plus a menu to move or remove, for the selected step. */
 export function StepActions({
   photoId,
   index,
@@ -93,36 +90,6 @@ export function StepActions({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-    </ButtonGroup>
-  );
-}
-
-/** Bypass and remove, for the Settings header of the selected step. */
-export function StepHeaderActions({
-  photoId,
-  index,
-  enabled,
-}: Omit<StepActionsProps, 'count' | 'className'>) {
-  const { toggleStep, removeStep } = usePhotoStore.getState();
-  return (
-    <ButtonGroup>
-      <IconButton
-        variant="outline"
-        size="icon-xs"
-        className={cn(groupButton, !enabled && 'text-warning')}
-        label={enabled ? 'Bypass step' : 'Turn step back on'}
-        aria-pressed={!enabled}
-        icon={enabled ? <EyeIcon /> : <EyeOffIcon />}
-        onClick={() => toggleStep(photoId, index)}
-      />
-      <IconButton
-        variant="outline"
-        size="icon-xs"
-        className={cn(groupButton, 'hover:text-destructive')}
-        label="Remove step"
-        icon={<Trash2Icon />}
-        onClick={() => removeStep(photoId, index)}
-      />
     </ButtonGroup>
   );
 }

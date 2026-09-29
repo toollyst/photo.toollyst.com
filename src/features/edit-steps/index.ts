@@ -5,4 +5,5 @@ export {
   startStepDrag,
 } from './model/drag';
 export { GroupActions } from './ui/group-actions';
-export { StepActions, StepHeaderActions } from './ui/step-actions';
+export { SelectionActions } from './ui/selection-actions';
+export { StepActions } from './ui/step-actions';

@@ -27,8 +27,7 @@ import {
 import {
   currentStepDrag,
   endStepDrag,
-  GroupActions,
-  StepActions,
+  SelectionActions,
   startStepDrag,
 } from '@/src/features/edit-steps';
 import { SavePresetButton, SavePresetDialog } from '@/src/features/presets';
@@ -66,9 +65,10 @@ const isSelected = (selection: Selection, key: string) =>
       ? selection.groupId === key
       : selection.kind === key;
 
+/** Hidden when the Steps window is narrow, so step names keep one line. */
 function Thumb({ src }: { src: string }) {
   return (
-    <span className="relative h-6.5 w-9 shrink-0 overflow-hidden rounded-md border bg-checkerboard">
+    <span className="relative h-6.5 w-9 shrink-0 overflow-hidden rounded-md border bg-checkerboard @max-[19rem]:hidden">
       <Image src={src} alt="" fill unoptimized className="object-cover" />
     </span>
   );
@@ -224,40 +224,32 @@ function Pipeline({
           <span className={cn('min-w-0 flex-1', !on && 'opacity-55')}>
             <span className="flex items-center gap-1.5 text-sm font-medium">
               <Icon className="size-3.5 text-muted-foreground" />
-              <span
-                className={cn(
-                  '[overflow-wrap:anywhere]',
-                  !on && 'line-through',
-                )}
-              >
+              <span className={cn('whitespace-nowrap', !on && 'line-through')}>
                 {tool?.name ?? 'Unavailable tool'}
               </span>
             </span>
             <span
               className={cn(
-                'block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]',
-                result?.error && 'text-destructive',
+                'block font-mono text-[11px] text-muted-foreground',
+                // Errors are sentences and wrap; summaries are labels.
+                result?.error
+                  ? 'text-destructive [overflow-wrap:anywhere]'
+                  : 'whitespace-nowrap',
               )}
             >
               {detail}
             </span>
           </span>
         </button>
-        <StepActions
-          photoId={photo.id}
-          index={index}
-          count={count}
-          enabled={step.enabled}
-          // Always takes its room, shown on hover, focus or selection, so
-          // the row never reflows.
-          className="invisible mr-1 group-focus-within/step:visible group-hover/step:visible group-aria-[current=true]/step:visible has-data-popup-open:visible max-lg:visible"
-        />
       </li>
     );
   };
 
   return (
-    <ol className="grid grid-cols-1 gap-0.5" aria-label={`${photo.name} steps`}>
+    <ol
+      className="@container grid grid-cols-1 gap-0.5"
+      aria-label={`${photo.name} steps`}
+    >
       <li
         aria-current={isSelected(photo.selection, 'source')}
         className={rowClass}
@@ -283,7 +275,7 @@ function Pipeline({
         </button>
       </li>
 
-      {rows.map((row, r) => {
+      {rows.map((row) => {
         if (row.kind === 'step') return renderStep(row.step, row.index, false);
         const { group, start, end } = row;
         const open = expanded.has(group.id);
@@ -347,22 +339,13 @@ function Pipeline({
                       {group.name}
                     </span>
                   </span>
-                  <span className="block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
+                  <span className="block font-mono text-[11px] whitespace-nowrap text-muted-foreground">
                     {group.enabled
                       ? `Preset · ${size} ${size === 1 ? 'step' : 'steps'}`
                       : 'bypassed'}
                   </span>
                 </span>
               </button>
-              <GroupActions
-                photoId={photo.id}
-                groupId={group.id}
-                name={group.name}
-                enabled={group.enabled}
-                first={r === 0}
-                last={r === rows.length - 1}
-                className="invisible mr-1 group-focus-within/step:visible group-hover/step:visible group-aria-[current=true]/step:visible has-data-popup-open:visible max-lg:visible"
-              />
             </li>
             {open
               ? photo.steps
@@ -449,6 +432,7 @@ export function StepsPanel({
   return (
     <Panel
       title="Steps"
+      actions={photo ? <SelectionActions photo={photo} /> : null}
       className={className}
       style={style}
       footer={photo ? <OutputRow photo={photo} results={results} /> : null}
