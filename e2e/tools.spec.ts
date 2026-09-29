@@ -227,3 +227,37 @@ test('new effects render without errors', async ({ page }) => {
   });
   await expect(canvas).toContainText('320×200');
 });
+
+test('a size limit counts KB as 1000 bytes and shrinks before it drops quality', async ({
+  page,
+}) => {
+  const { stepsPanel, settingsPanel, canvas } = ui(page);
+  await page.goto('/tools/compress-to-50kb');
+  // Noise barely compresses, so 1200×900 can't reach 50 KB without shrinking.
+  const noisy = await page.evaluate(async () => {
+    const c = new OffscreenCanvas(1200, 900);
+    const ctx = c.getContext('2d') as OffscreenCanvasRenderingContext2D;
+    const image = ctx.createImageData(1200, 900);
+    for (let i = 0; i < image.data.length; i++) {
+      image.data[i] = i % 4 === 3 ? 255 : (i * 2654435761) % 251;
+    }
+    ctx.putImageData(image, 0, 0);
+    const blob = await c.convertToBlob({ type: 'image/png' });
+    return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  });
+  await openWithPicker(page, [
+    { name: 'noise.png', mimeType: 'image/png', buffer: Buffer.from(noisy) },
+  ]);
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await expect(canvas.getByText(/Shrunk to \d+×\d+ to fit 50 KB/)).toBeVisible({
+    timeout: 20_000,
+  });
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download output' }).click(),
+  ]);
+  const path = await download.path();
+  const { size } = await import('node:fs').then((fs) => fs.promises.stat(path));
+  expect(size).toBeLessThanOrEqual(50_000);
+  await expect(settingsPanel).toContainText('JPEG');
+});
