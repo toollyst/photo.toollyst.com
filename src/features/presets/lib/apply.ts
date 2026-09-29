@@ -1,9 +1,21 @@
 import type { PresetStep } from '@photo/engine';
+import { presets } from '@photo/tools';
 
-import { type Photo, usePhotoStore } from '@/src/entities/photo';
+import { isStepOn, type Photo, usePhotoStore } from '@/src/entities/photo';
 import { toast } from '@/src/shared/ui/shadcn/toast';
 
-type Applicable = { name: string; steps: PresetStep[] };
+type Applicable = { id: string; name: string; steps: PresetStep[] };
+
+/**
+ * A preset goes in as one group: one row in Steps, removed in one go. Built-in
+ * presets keep their id so the group can show their icon.
+ */
+const groupOf = (preset: Applicable) => ({
+  group: {
+    name: preset.name,
+    presetId: presets.some((p) => p.id === preset.id) ? preset.id : undefined,
+  },
+});
 
 /** Adds a preset's steps to the open photo. Returns false when no photo is open. */
 export function applyPreset(preset: Applicable): boolean {
@@ -15,7 +27,7 @@ export function applyPreset(preset: Applicable): boolean {
     });
     return false;
   }
-  applySteps(activeId, preset.steps, `Apply ${preset.name}`);
+  applySteps(activeId, preset.steps, `Apply ${preset.name}`, groupOf(preset));
   return true;
 }
 
@@ -23,7 +35,7 @@ export function applyPreset(preset: Applicable): boolean {
 export function applyPresetToAll(preset: Applicable) {
   const { order, applySteps } = usePhotoStore.getState();
   for (const photoId of order) {
-    applySteps(photoId, preset.steps, `Apply ${preset.name}`);
+    applySteps(photoId, preset.steps, `Apply ${preset.name}`, groupOf(preset));
   }
   toast.add({
     type: 'success',
@@ -35,8 +47,8 @@ export function applyPresetToAll(preset: Applicable) {
   });
 }
 
-/** The steps of a photo worth saving: the ones that are on. */
+/** The steps of a photo worth saving: the ones that are on. Groups are flattened. */
 export const presetStepsOf = (photo: Photo): PresetStep[] =>
   photo.steps
-    .filter((step) => step.enabled)
+    .filter((step) => isStepOn(photo, step))
     .map((step) => ({ toolId: step.toolId, values: step.values }));
