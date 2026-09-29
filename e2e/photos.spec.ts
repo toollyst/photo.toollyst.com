@@ -49,7 +49,7 @@ test('closing a tab keeps the photo in the list and reopening restores the tab',
   const { photoRows, tabs } = ui(page);
   await openWithPicker(page, [photo('keep.png')]);
   await page.getByRole('button', { name: 'Close keep.png' }).click();
-  await expect(tabs).toHaveCount(1);
+  await expect(tabs).toHaveCount(2); // Start and Samples
   await expect(page.getByRole('tab', { name: 'Start' })).toHaveAttribute(
     'aria-selected',
     'true',

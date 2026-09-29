@@ -74,10 +74,11 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 | 라우트 | `app/(workspace)/` — 공통 layout이 워크스페이스 셸을 그리고, 각 `page.tsx`는 Start 탭에 보일 내용(SEO용 글)만 렌더링 |
 | 셸 조합 | `src/pages/workspace` (창 배치, 전역 단축키, 기록 동기화 시작) |
 | Start 탭 내용 | `src/pages/home`, 도구 페이지 `src/pages/tool`(내용은 `content/<slug>.ts`), 도구 목록 `src/pages/tools-index` |
+| Samples 탭 | `src/features/samples` — 코드로 그린 샘플 사진 한 장에 기본 프리셋을 모두 적용해 보여 줌. 파일도 저장도 없음. 카드를 누르면 그 프리셋이 적용된 사진으로 열림 |
 | 창 | `src/widgets/` — `photos-panel`, `steps-panel`, `photo-canvas`, `editor-tabs`, `tools-panel`, `settings-panel`, `status-bar`, `app-header`, `mobile-nav`, `command-palette` |
 | 사진과 파이프라인 | `src/entities/photo` — 단계(툴 신청서) 목록, 렌더 워커 연동, Undo/Redo (zustand) |
 | 캔버스 엔진과 툴 | `packages/engine`, `packages/tools` (위 "FSD 밖의 모듈") |
-| 공통 동작 | `src/features/` — `open-photo`, `edit-steps`, `undo-redo`, `compare-view`(캔버스 표시), `step-form`(툴 폼, lab 인스펙터), `canvas-handles`(크롭 프레임 등), `download-image`, `workspace-layout`, `photo-history`(OPFS), `command-palette`, `theme-toggle` |
+| 공통 동작 | `src/features/` — `open-photo`, `edit-steps`, `undo-redo`, `compare-view`(캔버스 표시), `step-form`(툴 폼, lab 인스펙터), `canvas-handles`(크롭 프레임 등), `download-image`, `workspace-layout`, `photo-history`(OPFS), `command-palette`, `theme-toggle`, `presets`, `samples` |
 
 - 상태는 zustand 스토어로 관리하고, 각 슬라이스의 `model/`에 둡니다.
 - 정적 HTML과 첫 렌더가 달라지지 않도록, 브라우저에서만 알 수 있는 값(localStorage, OPFS, 테마)은 mount 후에 반영합니다.

@@ -49,7 +49,7 @@ test('several photos open at once and the last one is active', async ({
     photo('three.png'),
   ]);
   await expect(photoRows).toHaveCount(3);
-  await expect(tabs).toHaveCount(4); // Start + 3
+  await expect(tabs).toHaveCount(5); // Start, Samples + 3
   await expect(tabs.filter({ hasText: 'three.png' })).toHaveAttribute(
     'aria-selected',
     'true',

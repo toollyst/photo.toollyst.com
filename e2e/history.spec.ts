@@ -44,7 +44,12 @@ test('turning history on saves open photos, survives a reload, and turning it of
     useInnerText: true,
   });
   // The tabs that were open come back too.
-  await expect(ui(page).tabs).toHaveText(['Start', 'kept.png', 'also.png']);
+  await expect(ui(page).tabs).toHaveText([
+    'Start',
+    'Samples',
+    'kept.png',
+    'also.png',
+  ]);
 
   await historyStatus.click();
   await expect(page.getByRole('alertdialog')).toContainText(
@@ -142,7 +147,7 @@ test('history keeps the workspace: open tabs, the active photo and each selectio
   await page.waitForTimeout(1200);
 
   await page.reload();
-  await expect(tabs).toHaveText(['Start', 'one.png', 'three.png']);
+  await expect(tabs).toHaveText(['Start', 'Samples', 'one.png', 'three.png']);
   await expect(page.getByRole('tab', { name: 'one.png' })).toHaveAttribute(
     'aria-selected',
     'true',
@@ -162,7 +167,7 @@ test('history keeps the workspace: open tabs, the active photo and each selectio
     useInnerText: true,
   });
   await page.reload();
-  await expect(tabs).toHaveText(['Start']);
+  await expect(tabs).toHaveText(['Start', 'Samples']);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
 

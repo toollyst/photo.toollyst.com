@@ -79,8 +79,9 @@ test('selecting tabs, photos and steps keeps every item the same size', async ({
   const { photoRows, stepsPanel, tabs } = ui(page);
   await workspace(page);
   const clicks = [
-    () => tabs.nth(1).click(),
+    () => tabs.nth(2).click(),
     () => tabs.nth(0).click(),
+    () => tabs.nth(1).click(),
     () => photoRows.nth(1).getByRole('button').first().click(),
     () => stepsPanel.getByRole('button', { name: /^Source/ }).click(),
     () => stepsPanel.getByRole('button', { name: /^Resize Image/ }).click(),

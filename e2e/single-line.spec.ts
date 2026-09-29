@@ -109,6 +109,11 @@ test('labels stay on one line in the narrowest layout', async ({ page }) => {
   }
   await page.getByRole('tab', { name: 'Start' }).click();
   await check('start tab');
+  await page.getByRole('tab', { name: 'Samples' }).click();
+  await expect(page.getByText('Rendering…')).toHaveCount(0, {
+    timeout: 30_000,
+  });
+  await check('samples tab');
 
   expect(problems).toEqual([]);
 });

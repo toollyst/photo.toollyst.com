@@ -12,6 +12,7 @@ import {
   startHistorySync,
   useHistoryStore,
 } from '@/src/features/photo-history';
+import { SamplesGallery, useSamplesStore } from '@/src/features/samples';
 import { FeedbackDialog } from '@/src/features/send-feedback';
 import { ThemeBootScript } from '@/src/features/theme-toggle';
 import { useUndoRedoShortcuts } from '@/src/features/undo-redo';
@@ -65,6 +66,7 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
 
   const layout = useLayoutStore();
   const activeId = usePhotoStore((s) => s.activeId);
+  const samples = useSamplesStore((s) => s.open);
   const leftRef = useRef<HTMLDivElement>(null);
   const rightRef = useRef<HTMLDivElement>(null);
 
@@ -140,7 +142,7 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
                     scrollAreaClass,
                   )}
                 >
-                  {children}
+                  {samples ? <SamplesGallery /> : children}
                 </div>
               </>
             )}

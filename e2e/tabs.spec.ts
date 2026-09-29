@@ -190,7 +190,12 @@ test('the workspace saved is the one of the tab used last', async ({
   await saved(other);
   await other.close();
   await page.reload();
-  await expect(ui(page).tabs).toHaveText(['Start', 'one.png', 'two.png']);
+  await expect(ui(page).tabs).toHaveText([
+    'Start',
+    'Samples',
+    'one.png',
+    'two.png',
+  ]);
   await expect(page.getByRole('tab', { name: 'one.png' })).toHaveAttribute(
     'aria-selected',
     'true',

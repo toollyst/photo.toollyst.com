@@ -1,21 +1,26 @@
 'use client';
 
-import { HomeIcon, ImageIcon, XIcon } from 'lucide-react';
+import { HomeIcon, ImageIcon, LayoutGridIcon, XIcon } from 'lucide-react';
 
 import { usePhotoStore } from '@/src/entities/photo';
 import { OpenPhotoButton } from '@/src/features/open-photo';
+import { useSamplesStore } from '@/src/features/samples';
 import { shortenMiddle } from '@/src/shared/lib/format';
 import { cn } from '@/src/shared/lib/utils';
 
 const tabClass =
   'relative flex h-full items-center gap-2 border-r px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground data-[selected=true]:bg-background data-[selected=true]:text-foreground data-[selected=true]:before:absolute data-[selected=true]:before:inset-x-0 data-[selected=true]:before:top-0 data-[selected=true]:before:h-0.5 data-[selected=true]:before:bg-brand';
 
-/** Start plus one tab per open photo. Closing a tab keeps the photo in Photos. */
+/** Start, Samples and one tab per open photo. Closing a tab keeps the photo in Photos. */
 export function EditorTabs() {
   const tabs = usePhotoStore((s) => s.tabs);
   const photos = usePhotoStore((s) => s.photos);
   const activeId = usePhotoStore((s) => s.activeId);
+  const samples = useSamplesStore((s) => s.open);
   const { openPhoto, closeTab, showStart } = usePhotoStore.getState();
+  const { setOpen: setSamples } = useSamplesStore.getState();
+  const onStart = activeId === null && !samples;
+  const onSamples = activeId === null && samples;
 
   return (
     <div className="flex h-9 shrink-0 items-stretch overflow-x-auto border-b bg-sidebar scrollbar-none">
@@ -27,13 +32,30 @@ export function EditorTabs() {
         <button
           type="button"
           role="tab"
-          aria-selected={activeId === null}
-          data-selected={activeId === null}
-          onClick={showStart}
+          aria-selected={onStart}
+          data-selected={onStart}
+          onClick={() => {
+            setSamples(false);
+            showStart();
+          }}
           className={tabClass}
         >
           <HomeIcon className="size-4" />
           Start
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={onSamples}
+          data-selected={onSamples}
+          onClick={() => {
+            setSamples(true);
+            showStart();
+          }}
+          className={tabClass}
+        >
+          <LayoutGridIcon className="size-4" />
+          Samples
         </button>
         {tabs.map((id) => {
           const photo = photos[id];
