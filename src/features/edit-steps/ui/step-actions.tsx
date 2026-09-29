@@ -84,7 +84,7 @@ export function StepHeaderActions({
     <ButtonGroup>
       <IconButton
         variant="outline"
-        size="icon-sm"
+        size="icon-xs"
         className={cn(groupButton, !enabled && 'text-warning')}
         label={enabled ? 'Bypass step' : 'Turn step back on'}
         aria-pressed={!enabled}
@@ -93,7 +93,7 @@ export function StepHeaderActions({
       />
       <IconButton
         variant="outline"
-        size="icon-sm"
+        size="icon-xs"
         className={cn(groupButton, 'hover:text-destructive')}
         label="Remove step"
         icon={<Trash2Icon />}

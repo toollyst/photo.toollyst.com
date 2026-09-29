@@ -34,7 +34,7 @@ function Header({
   return (
     <header className="sticky top-0 z-10 flex min-h-11 shrink-0 items-center gap-2 border-b bg-sidebar py-1.5 pr-2 pl-4">
       <span className="text-brand [&_svg]:size-4">{icon}</span>
-      <h2 className="truncate text-sm font-semibold">{title}</h2>
+      <h2 className="min-w-0 truncate text-sm font-semibold">{title}</h2>
       {children}
     </header>
   );
@@ -74,7 +74,7 @@ function PhotoSettings({ photo }: { photo: Photo }) {
     return (
       <>
         <Header icon={<tool.icon />} title={`${tool.name} settings`}>
-          <span className="rounded-md bg-brand/10 px-1.5 py-0.5 font-mono text-[11px] text-brand">
+          <span className="shrink-0 rounded-md bg-brand/10 px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-brand">
             Step {index + 1}
           </span>
           <HelpTip label={`About ${tool.name}`}>
