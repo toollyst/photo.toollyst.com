@@ -298,9 +298,7 @@ test('a size limit counts KB as 1000 bytes and shrinks before it drops quality',
   await expect(settingsPanel).toContainText('JPEG');
 });
 
-test('a passport photo crops to the chosen document size', async ({
-  page,
-}) => {
+test('a passport photo crops to the chosen document size', async ({ page }) => {
   const { toolsPanel, settingsPanel, stepsPanel, canvas } = ui(page);
   await openWithPicker(page, [photo('me.png', 800, 1000)]);
   await toolsPanel.getByRole('button', { name: 'Passport Photo' }).click();
