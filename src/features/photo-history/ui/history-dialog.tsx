@@ -44,11 +44,11 @@ const FACTS = [
 
 /** Confirms turning history on or off, then shows progress until it finishes. */
 export function HistoryDialog() {
-  const { dialog, mode, progress, closeDialog } = useHistoryStore();
+  const { dialog, lastDialog, mode, progress, closeDialog } = useHistoryStore();
   const photoCount = usePhotoStore((s) => s.order.length);
   const busy = isHistoryBusy(mode);
   const open = dialog !== null || busy;
-  const enabling = dialog === 'enable' || mode === 'enabling';
+  const enabling = (dialog ?? lastDialog) === 'enable';
 
   return (
     <AlertDialog

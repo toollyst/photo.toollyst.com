@@ -8,6 +8,8 @@ type HistoryState = {
   mode: HistoryMode;
   progress: { done: number; total: number };
   dialog: 'enable' | 'disable' | null;
+  /** Kept after closing so the dialog keeps its content while it animates out. */
+  lastDialog: 'enable' | 'disable';
   /** Photos written to browser storage and unchanged since. */
   saved: Record<string, true>;
   /** Bytes this site uses in browser storage, when the browser reports it. */
@@ -25,9 +27,10 @@ export const useHistoryStore = create<HistoryState & HistoryActions>()(
     mode: 'off',
     progress: { done: 0, total: 0 },
     dialog: null,
+    lastDialog: 'enable',
     saved: {},
     usage: null,
-    openDialog: (dialog) => set({ dialog }),
+    openDialog: (dialog) => set({ dialog, lastDialog: dialog }),
     closeDialog: () => set({ dialog: null }),
   }),
 );
