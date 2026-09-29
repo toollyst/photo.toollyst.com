@@ -36,6 +36,14 @@ export function percentChange(from: number, to: number): number {
   return Math.round(((to - from) / from) * 100);
 }
 
+/** Shortens long names in the middle so the extension stays visible: "IMG_2026…final.jpg". */
+export function shortenMiddle(text: string, max = 40): string {
+  if (text.length <= max) return text;
+  const keep = max - 1;
+  const head = Math.ceil(keep * 0.6);
+  return `${text.slice(0, head)}…${text.slice(text.length - (keep - head))}`;
+}
+
 export function stripExtension(name: string): string {
   return name.replace(/\.[^.]+$/, '');
 }

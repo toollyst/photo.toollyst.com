@@ -30,8 +30,8 @@ const FAQ = [
 /** Start tab content: what the app does, a drop target and answers. Rendered into the static HTML. */
 export function HomePage() {
   return (
-    <article className="mx-auto grid w-full max-w-3xl gap-8 px-4 py-8 lg:px-8 lg:py-12">
-      <header className="grid gap-3">
+    <article className="mx-auto grid w-full grid-cols-1 max-w-3xl gap-8 px-4 py-8 lg:px-8 lg:py-12">
+      <header className="grid grid-cols-1 gap-3">
         <h1 className="font-heading text-3xl font-bold tracking-tight text-balance lg:text-4xl">
           Photo tools that run in your browser
         </h1>
@@ -50,7 +50,7 @@ export function HomePage() {
         <h2 id="how-it-works" className="font-heading text-lg font-semibold">
           How it works
         </h2>
-        <ol className="grid gap-3 sm:grid-cols-3">
+        <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {STEPS.map((text, index) => (
             <li
               key={text}

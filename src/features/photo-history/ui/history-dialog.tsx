@@ -70,7 +70,7 @@ export function HistoryDialog() {
           </AlertDialogTitle>
           <AlertDialogDescription render={<div />}>
             {busy ? (
-              <div className="grid gap-3">
+              <div className="grid grid-cols-1 gap-3">
                 <Progress
                   value={
                     progress.total ? (progress.done / progress.total) * 100 : 0
@@ -81,7 +81,7 @@ export function HistoryDialog() {
                 </span>
               </div>
             ) : enabling ? (
-              <ul className="grid gap-2 text-left">
+              <ul className="grid grid-cols-1 gap-2 text-left">
                 {FACTS.map(({ icon: Icon, text }) => (
                   <li key={text} className="flex gap-2.5">
                     <Icon className="mt-0.5 size-4 shrink-0 text-brand" />

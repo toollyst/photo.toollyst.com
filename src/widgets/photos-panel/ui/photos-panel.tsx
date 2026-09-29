@@ -12,7 +12,7 @@ import {
   HistoryIndicator,
   useHistoryStore,
 } from '@/src/features/photo-history';
-import { formatDimensions } from '@/src/shared/lib/format';
+import { formatDimensions, shortenMiddle } from '@/src/shared/lib/format';
 import { cn } from '@/src/shared/lib/utils';
 import { IconButton } from '@/src/shared/ui/icon-button';
 import { Panel } from '@/src/shared/ui/panel';
@@ -58,7 +58,9 @@ function RemovePhoto({
       />
       <AlertDialogContent size="sm">
         <AlertDialogHeader>
-          <AlertDialogTitle>Remove {photo.name}?</AlertDialogTitle>
+          <AlertDialogTitle className="break-all">
+            Remove {shortenMiddle(photo.name)}?
+          </AlertDialogTitle>
           <AlertDialogDescription>
             The photo and its steps are discarded
             {historyOn ? ' and deleted from this browser' : ''}. Download the
@@ -89,7 +91,7 @@ function PhotoRow({ photo }: { photo: Photo }) {
   const count = photo.steps.length;
 
   return (
-    <li className="group/photo relative">
+    <li className="group/photo relative min-w-0">
       <button
         type="button"
         aria-current={active}
@@ -171,7 +173,7 @@ export function PhotosPanel({
       style={style}
     >
       {order.length ? (
-        <ul className="grid gap-0.5">
+        <ul className="grid grid-cols-1 gap-0.5">
           {order.map((id) =>
             photos[id] ? <PhotoRow key={id} photo={photos[id]} /> : null,
           )}

@@ -42,11 +42,13 @@ function Header({
 
 function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
-    <dl className="grid gap-3 px-4 py-4 text-sm">
+    <dl className="grid grid-cols-1 gap-3 px-4 py-4 text-sm">
       {rows.map(([label, value]) => (
         <div key={label} className="flex items-baseline justify-between gap-3">
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd className="truncate text-right font-mono text-xs">{value}</dd>
+          <dt className="shrink-0 text-muted-foreground">{label}</dt>
+          <dd className="min-w-0 truncate text-right font-mono text-xs">
+            {value}
+          </dd>
         </div>
       ))}
     </dl>

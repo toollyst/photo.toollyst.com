@@ -157,7 +157,7 @@ function Pipeline({
   });
 
   return (
-    <ol className="grid gap-0.5" aria-label={`${photo.name} steps`}>
+    <ol className="grid grid-cols-1 gap-0.5" aria-label={`${photo.name} steps`}>
       <li
         aria-current={isSelected(photo.selection, 'source')}
         className={rowClass}

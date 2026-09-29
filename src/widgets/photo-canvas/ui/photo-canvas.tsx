@@ -147,7 +147,9 @@ function CanvasView({ photo }: { photo: Photo }) {
 
       <div className="flex shrink-0 flex-wrap gap-x-4 gap-y-1 border-t bg-sidebar px-3 py-2 font-mono text-[11.5px] text-muted-foreground">
         <span className="font-medium text-foreground">{title}</span>
-        {detail ? <span>{detail}</span> : null}
+        {detail ? (
+          <span className="min-w-0 max-w-full truncate">{detail}</span>
+        ) : null}
         <span>{formatDimensions(node.asset.width, node.asset.height)}</span>
         <span>{formatImageType(node.asset.type)}</span>
         <span>{formatBytes(node.asset.size)}</span>

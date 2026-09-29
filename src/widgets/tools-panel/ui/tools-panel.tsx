@@ -62,7 +62,7 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
       style={style}
     >
       {tools.length ? (
-        <div className="grid gap-1">
+        <div className="grid grid-cols-1 gap-1">
           {TOOL_CATEGORIES.map((category) => {
             const items = tools.filter((tool) => tool.category === category.id);
             if (!items.length) return null;
@@ -71,7 +71,7 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
                 <h3 className="px-2 pt-2 pb-1 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
                   {category.label}
                 </h3>
-                <ul className="grid gap-0.5">
+                <ul className="grid grid-cols-1 gap-0.5">
                   {items.map((tool) => {
                     const uses =
                       photo?.steps.filter((step) => step.toolId === tool.id)

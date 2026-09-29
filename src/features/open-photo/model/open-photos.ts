@@ -1,5 +1,5 @@
 import { createPhoto, type Photo, usePhotoStore } from '@/src/entities/photo';
-import { extensionFor } from '@/src/shared/lib/format';
+import { extensionFor, shortenMiddle } from '@/src/shared/lib/format';
 import {
   isSupportedImage,
   SUPPORTED_IMAGE_TYPES,
@@ -27,7 +27,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
     } catch {
       toast.add({
         type: 'error',
-        title: `Couldn't open ${name}`,
+        title: `Couldn't open ${shortenMiddle(name)}`,
         description: 'The file may be damaged. Try another photo.',
       });
     }
