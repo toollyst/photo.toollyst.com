@@ -3,7 +3,7 @@
 import type { PresetDefinition } from '@photo/engine';
 import { getTool, presets } from '@photo/tools';
 import { BookmarkIcon } from 'lucide-react';
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 
 import { applyPreset } from '../lib/apply';
 import { type UserPreset, usePresetStore } from '../model/store';
@@ -22,9 +22,21 @@ const stepNames = (steps: Row['steps']) =>
     .map((step) => getTool(step.toolId)?.name ?? 'Unavailable tool')
     .join(' → ');
 
-function PresetRow({ row, onApplied }: { row: Row; onApplied?: () => void }) {
+type PresetListProps = {
+  onApplied?: () => void;
+  /** Ids of presets pinned to the top, in list order. */
+  pinned?: readonly string[];
+  /** Extra control at the end of each row, such as a star. */
+  action?: (row: { id: string; name: string }) => ReactNode;
+};
+
+function PresetRow({
+  row,
+  onApplied,
+  action,
+}: { row: Row } & Pick<PresetListProps, 'onApplied' | 'action'>) {
   return (
-    <li className="flex items-center rounded-xl transition-colors hover:bg-muted">
+    <li className="group/row flex items-center rounded-xl transition-colors hover:bg-muted">
       <button
         type="button"
         title={`${row.description}\n${stepNames(row.steps)}`}
@@ -40,16 +52,21 @@ function PresetRow({ row, onApplied }: { row: Row; onApplied?: () => void }) {
           <span className="sr-only">, {row.steps.length} steps</span>
         </span>
       </button>
+      {action?.(row)}
     </li>
   );
 }
 
-/** Built-in and saved presets. Click applies to the open photo. */
-export function PresetList({ onApplied }: { onApplied?: () => void }) {
+/** Built-in and saved presets, pinned ones first. Click applies to the open photo. */
+export function PresetList({
+  onApplied,
+  pinned = [],
+  action,
+}: PresetListProps) {
   const userPresets = usePresetStore((s) => s.userPresets);
   useEffect(() => usePresetStore.getState().load(), []);
 
-  const rows: Row[] = [
+  const all: Row[] = [
     ...userPresets.map((preset) => ({
       id: preset.id,
       name: preset.name,
@@ -60,12 +77,22 @@ export function PresetList({ onApplied }: { onApplied?: () => void }) {
     })),
     ...presets,
   ];
+  const isPinned = (row: Row) => pinned.includes(row.id);
+  const rows = [
+    ...all.filter(isPinned),
+    ...all.filter((row) => !isPinned(row)),
+  ];
 
   return (
     <section aria-label="Presets">
       <ul className="grid grid-cols-1 gap-0.5">
         {rows.map((row) => (
-          <PresetRow key={row.id} row={row} onApplied={onApplied} />
+          <PresetRow
+            key={row.id}
+            row={row}
+            onApplied={onApplied}
+            action={action}
+          />
         ))}
       </ul>
     </section>

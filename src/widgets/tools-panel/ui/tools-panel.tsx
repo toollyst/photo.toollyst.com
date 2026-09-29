@@ -2,7 +2,7 @@
 
 import { type AnyTool, TOOL_CATEGORIES } from '@photo/engine';
 import { labTools, listedTools, presets } from '@photo/tools';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   insertionIndex,
   type Photo,
@@ -10,7 +10,9 @@ import {
 } from '@/src/entities/photo';
 import { endStepDrag, startStepDrag } from '@/src/features/edit-steps';
 import { PresetList, usePresetStore } from '@/src/features/presets';
+import { StarButton, useStarredStore } from '@/src/features/starred';
 import { useLabMode } from '@/src/shared/lib/lab';
+import { cn } from '@/src/shared/lib/utils';
 import { Panel } from '@/src/shared/ui/panel';
 import {
   Tabs,
@@ -33,6 +35,10 @@ type ToolSectionProps = {
   photo: Photo | undefined;
   selectedTool: string | undefined;
   onAdd: (toolId: string) => void;
+  /** Rows carry a star that pins the tool to the top. */
+  starrable?: boolean;
+  /** The Starred section: it and each row stay hidden until CSS shows the starred ones (see features/starred). */
+  starredOnly?: boolean;
 };
 
 function ToolSection({
@@ -41,10 +47,16 @@ function ToolSection({
   photo,
   selectedTool,
   onAdd,
+  starrable,
+  starredOnly,
 }: ToolSectionProps) {
   if (!items.length) return null;
   return (
-    <section aria-label={label}>
+    <section
+      aria-label={label}
+      data-starred-section={starredOnly || undefined}
+      className={cn(starredOnly && 'hidden')}
+    >
       <h3 className="px-2 pt-2 pb-1 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
         {label}
       </h3>
@@ -63,6 +75,12 @@ function ToolSection({
                 })
               }
               onDragEnd={endStepDrag}
+              data-starred-row={starredOnly ? tool.id : undefined}
+              data-current={tool.id === selectedTool || undefined}
+              className={cn(
+                'group/row flex items-center rounded-xl transition-colors hover:bg-muted data-current:bg-brand/10 data-current:text-brand',
+                starredOnly && 'hidden',
+              )}
             >
               <button
                 type="button"
@@ -73,7 +91,7 @@ function ToolSection({
                 }
                 aria-current={tool.id === selectedTool}
                 onClick={() => onAdd(tool.id)}
-                className="flex min-h-8 w-full cursor-grab items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-sm transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40 aria-[current=true]:bg-brand/10 aria-[current=true]:text-brand"
+                className="flex min-h-8 min-w-0 flex-1 cursor-grab items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               >
                 <tool.icon className="size-4 shrink-0" />
                 <span className="min-w-0 flex-1 whitespace-nowrap">
@@ -85,6 +103,9 @@ function ToolSection({
                   </span>
                 ) : null}
               </button>
+              {starrable ? (
+                <StarButton kind="tools" id={tool.id} name={tool.name} />
+              ) : null}
             </li>
           );
         })}
@@ -111,6 +132,8 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
   // Always opens on Tools, so the first paint never changes after load.
   const [tab, setTab] = useState<Tab>('tools');
   const userPresets = usePresetStore((s) => s.userPresets);
+  const starredPresets = useStarredStore((s) => s.presets);
+  useEffect(() => useStarredStore.getState().load(), []);
   const presetCount = presets.length + userPresets.length;
   const selection = photo?.selection;
   const selectedTool =
@@ -164,6 +187,18 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
           value="tools"
           className="grid grid-cols-1 content-start gap-1"
         >
+          {/* Every tool, in panel order; only the starred rows show. */}
+          <ToolSection
+            label="Starred"
+            items={TOOL_CATEGORIES.flatMap((category) =>
+              listedTools.filter((tool) => tool.category === category.id),
+            )}
+            photo={photo}
+            selectedTool={selectedTool}
+            onAdd={add}
+            starrable
+            starredOnly
+          />
           {TOOL_CATEGORIES.map((category) => (
             <ToolSection
               key={category.id}
@@ -174,6 +209,7 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
               photo={photo}
               selectedTool={selectedTool}
               onAdd={add}
+              starrable
             />
           ))}
           {lab ? (
@@ -194,7 +230,13 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
             A preset adds several steps at once. Save your own from the Steps
             window.
           </p>
-          <PresetList onApplied={onToolAdded} />
+          <PresetList
+            onApplied={onToolAdded}
+            pinned={starredPresets}
+            action={(row) => (
+              <StarButton kind="presets" id={row.id} name={row.name} />
+            )}
+          />
         </TabsContent>
       </Panel>
     </Tabs>

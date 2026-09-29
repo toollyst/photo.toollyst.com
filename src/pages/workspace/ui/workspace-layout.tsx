@@ -14,6 +14,7 @@ import {
 } from '@/src/features/photo-history';
 import { SamplesGallery, useSamplesStore } from '@/src/features/samples';
 import { FeedbackDialog } from '@/src/features/send-feedback';
+import { StarredBootScript } from '@/src/features/starred';
 import { ThemeBootScript } from '@/src/features/theme-toggle';
 import { useUndoRedoShortcuts } from '@/src/features/undo-redo';
 import {
@@ -80,6 +81,7 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
       <LayoutBootScript />
       <HistoryBootScript />
       <ThemeBootScript />
+      <StarredBootScript />
       <AppHeader />
 
       <div className="flex min-h-0 flex-1">

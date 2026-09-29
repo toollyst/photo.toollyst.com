@@ -16,10 +16,13 @@ test('no text is cut off in any phone view', async ({ page }) => {
   await openWithPicker(page, [photo(LONG_NAME, 640, 400)]);
 
   await view('Tools');
-  const tools = await ui(page)
-    .toolsPanel.getByRole('listitem')
-    .getByRole('button')
-    .allInnerTexts();
+  // The tool buttons; the icon-only stars beside them have no text.
+  const tools = (
+    await ui(page)
+      .toolsPanel.getByRole('listitem')
+      .getByRole('button')
+      .allInnerTexts()
+  ).filter((name) => name.trim());
   for (const name of tools) {
     await view('Tools');
     await ui(page)
