@@ -1,0 +1,174 @@
+'use client';
+
+import { CopyIcon, MailIcon } from 'lucide-react';
+import { useState } from 'react';
+
+import { siteConfig } from '@/src/shared/config/site';
+import { HelpTip } from '@/src/shared/ui/help-tip';
+import { IconButton } from '@/src/shared/ui/icon-button';
+import { Button } from '@/src/shared/ui/shadcn/button';
+import { Checkbox } from '@/src/shared/ui/shadcn/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/src/shared/ui/shadcn/dialog';
+import { Textarea } from '@/src/shared/ui/shadcn/textarea';
+import { toast } from '@/src/shared/ui/shadcn/toast';
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from '@/src/shared/ui/shadcn/toggle-group';
+
+import {
+  collectDiagnostics,
+  FEEDBACK_KINDS,
+  type FeedbackKind,
+  feedbackMailto,
+  feedbackText,
+} from '../model/mail';
+import { useFeedbackStore } from '../model/store';
+
+async function copy(text: string, what: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.add({ type: 'success', title: `${what} copied` });
+  } catch {
+    toast.add({
+      type: 'error',
+      title: `Couldn’t copy the ${what.toLowerCase()}`,
+      description: 'Select the text and copy it yourself.',
+    });
+  }
+}
+
+type FeedbackDialogProps = {
+  /** App state worth adding to bug reports, e.g. browser storage support. */
+  getAppDetails?: () => Record<string, string>;
+};
+
+/** Writes feedback and hands it to the person's email app. There is no server to send it. */
+export function FeedbackDialog({ getAppDetails }: FeedbackDialogProps) {
+  const { open, kind, setOpen, openFeedback } = useFeedbackStore();
+  const [message, setMessage] = useState('');
+  const [details, setDetails] = useState<boolean | null>(null);
+  const [tried, setTried] = useState(false);
+
+  const includeDetails = details ?? kind === 'bug';
+  const diagnostics =
+    open && includeDetails ? collectDiagnostics(getAppDetails?.()) : null;
+  const placeholder = FEEDBACK_KINDS.find((k) => k.id === kind)?.placeholder;
+  const ready = message.trim().length > 0;
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setTried(false);
+      }}
+    >
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Send feedback</DialogTitle>
+          <DialogDescription>
+            This opens your email app with the message ready to send. Photos are
+            never attached.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid grid-cols-1 gap-4">
+          <ToggleGroup
+            variant="outline"
+            value={[kind]}
+            onValueChange={(value) => {
+              const next = value[0] as FeedbackKind | undefined;
+              if (next) openFeedback(next);
+            }}
+            aria-label="Feedback type"
+          >
+            {FEEDBACK_KINDS.map((item) => (
+              <ToggleGroupItem key={item.id} value={item.id}>
+                {item.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+
+          <Textarea
+            id="feedback-message"
+            aria-label="Message"
+            placeholder={placeholder}
+            value={message}
+            onChange={(event) => setMessage(event.target.value)}
+            className="min-h-32"
+          />
+
+          <div className="flex items-center gap-2 text-sm">
+            <Checkbox
+              id="feedback-details"
+              checked={includeDetails}
+              onCheckedChange={(checked) => setDetails(checked === true)}
+            />
+            <label htmlFor="feedback-details">Include browser details</label>
+            <HelpTip label="What browser details are included">
+              <p>
+                The page, browser, language and window size, plus whether this
+                browser can keep history. No photos, file names or personal
+                data.
+              </p>
+            </HelpTip>
+          </div>
+        </div>
+
+        {tried ? (
+          <p className="text-xs text-muted-foreground">
+            Nothing opened? Copy the message and send it to{' '}
+            <span className="font-mono break-all text-foreground select-all">
+              {siteConfig.contactEmail}
+            </span>
+            .
+          </p>
+        ) : null}
+
+        <DialogFooter className="items-center gap-2 sm:justify-between">
+          <div className="flex gap-1">
+            <IconButton
+              variant="outline"
+              label="Copy email address"
+              icon={<MailIcon />}
+              onClick={() =>
+                void copy(siteConfig.contactEmail, 'Email address')
+              }
+            />
+            <IconButton
+              variant="outline"
+              label="Copy message"
+              disabled={!ready}
+              icon={<CopyIcon />}
+              onClick={() =>
+                void copy(feedbackText(message, diagnostics), 'Message')
+              }
+            />
+          </div>
+          <Button
+            nativeButton={false}
+            disabled={!ready}
+            render={
+              <a
+                href={
+                  ready ? feedbackMailto(kind, message, diagnostics) : undefined
+                }
+              />
+            }
+            onClick={() => setTried(true)}
+          >
+            Open email app
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
