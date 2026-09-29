@@ -5,7 +5,6 @@ import {
   layerTool,
 } from '@photo/engine';
 import { LayersIcon } from 'lucide-react';
-
 import { addBorder } from './add-border';
 import { addGrain } from './add-grain';
 import { addText } from './add-text';
@@ -13,7 +12,9 @@ import { addVignette } from './add-vignette';
 import { adjustColors } from './adjust-colors';
 import { blackAndWhite } from './black-and-white';
 import { blurImage } from './blur-image';
+import { carouselSplitter } from './carousel-splitter';
 import { circleCrop } from './circle-crop';
+import { collage } from './collage';
 import { compressImage } from './compress-image';
 import { compressToSize } from './compress-to-size';
 import { convertImage } from './convert-image';
@@ -23,12 +24,15 @@ import { disposableCamera } from './disposable-camera';
 import { duotoneEffect } from './duotone-effect';
 import { filmEffect } from './film-effect';
 import { flipImage } from './flip-image';
+import { gridSplit } from './grid-split';
 import { invertColors } from './invert-colors';
 import { jpgToPng } from './jpg-to-png';
 import { jpgToWebp } from './jpg-to-webp';
 import { memeGenerator } from './meme-generator';
+import { mergeImages } from './merge-images';
 import { noCrop } from './no-crop';
 import { photoFilters } from './photo-filters';
+import { photoStrip } from './photo-strip';
 import { pixelArt } from './pixel-art';
 import { pixelateImage } from './pixelate-image';
 import { pngToJpg } from './png-to-jpg';
@@ -89,6 +93,12 @@ export const tools: readonly AnyTool[] = [
   memeGenerator,
   watermark,
   dateStamp,
+  // Combine & split
+  collage,
+  photoStrip,
+  mergeImages,
+  carouselSplitter,
+  gridSplit,
   // Convert
   convertImage,
   pngToJpg,

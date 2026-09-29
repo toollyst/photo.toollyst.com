@@ -7,7 +7,9 @@ import { addVignette } from './add-vignette';
 import { adjustColors } from './adjust-colors';
 import { blackAndWhite } from './black-and-white';
 import { blurImage } from './blur-image';
+import { carouselSplitter } from './carousel-splitter';
 import { circleCrop } from './circle-crop';
+import { collage } from './collage';
 import { compressImage } from './compress-image';
 import { compressToSize } from './compress-to-size';
 import { convertImage } from './convert-image';
@@ -17,12 +19,15 @@ import { disposableCamera } from './disposable-camera';
 import { duotoneEffect } from './duotone-effect';
 import { filmEffect } from './film-effect';
 import { flipImage } from './flip-image';
+import { gridSplit } from './grid-split';
 import { invertColors } from './invert-colors';
 import { jpgToPng } from './jpg-to-png';
 import { jpgToWebp } from './jpg-to-webp';
 import { memeGenerator } from './meme-generator';
+import { mergeImages } from './merge-images';
 import { noCrop } from './no-crop';
 import { photoFilters } from './photo-filters';
+import { photoStrip } from './photo-strip';
 import { pixelArt } from './pixel-art';
 import { pixelateImage } from './pixelate-image';
 import { pngToJpg } from './png-to-jpg';
@@ -49,7 +54,9 @@ export const toolPageContent: Readonly<Record<string, ToolPageContent>> = {
   'adjust-colors': adjustColors,
   'black-and-white': blackAndWhite,
   'blur-image': blurImage,
+  'carousel-splitter': carouselSplitter,
   'circle-crop': circleCrop,
+  collage: collage,
   'compress-image': compressImage,
   'compress-to-size': compressToSize,
   'convert-image': convertImage,
@@ -59,12 +66,15 @@ export const toolPageContent: Readonly<Record<string, ToolPageContent>> = {
   'duotone-effect': duotoneEffect,
   'film-effect': filmEffect,
   'flip-image': flipImage,
+  'grid-split': gridSplit,
   'invert-colors': invertColors,
   'jpg-to-png': jpgToPng,
   'jpg-to-webp': jpgToWebp,
   'meme-generator': memeGenerator,
+  'merge-images': mergeImages,
   'no-crop': noCrop,
   'photo-filters': photoFilters,
+  'photo-strip': photoStrip,
   'pixel-art': pixelArt,
   'pixelate-image': pixelateImage,
   'png-to-jpg': pngToJpg,
