@@ -10,6 +10,7 @@ import {
   MoonStarIcon,
   PartyPopperIcon,
   PlaneIcon,
+  ShieldCheckIcon,
   ShoppingBagIcon,
   SmartphoneIcon,
   UserRoundIcon,
@@ -53,6 +54,20 @@ export const presets: readonly PresetDefinition[] = [
         toolId: 'convert-image',
         values: { format: 'image/webp', quality: 80 },
       },
+    ],
+  }),
+  definePreset({
+    id: 'safe-to-share',
+    name: 'Safe to Share',
+    description:
+      'At most 2048 px and saved without location, camera or date details.',
+    icon: ShieldCheckIcon,
+    steps: [
+      {
+        toolId: 'resize-image',
+        values: { mode: 'longest', longest: 2048, enlarge: false },
+      },
+      { toolId: 'remove-metadata', values: { quality: 85 } },
     ],
   }),
   definePreset({

@@ -84,6 +84,12 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
         title: 'Page image',
         tip: 'A small WebP, at most 1920 px wide.',
       },
+      {
+        presetId: 'safe-to-share',
+        tag: 'Chats · Marketplaces',
+        title: 'Share privately',
+        tip: 'No location or camera details, at most 2048 px.',
+      },
     ],
   },
   {
