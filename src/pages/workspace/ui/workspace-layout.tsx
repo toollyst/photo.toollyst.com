@@ -1,5 +1,6 @@
 'use client';
 
+import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
 import { usePhotoStore } from '@/src/entities/photo';
@@ -123,9 +124,24 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
             {activeId ? (
               <PhotoCanvas photoId={activeId} />
             ) : (
-              <div className={cn('min-h-0 flex-1', scrollAreaClass)}>
-                {children}
-              </div>
+              <>
+                {/* Shown instead of the start page while a saved workspace with an open photo loads. */}
+                <div
+                  role="status"
+                  className="ws-canvas-restoring flex-1 flex-col items-center justify-center gap-2 bg-checkerboard text-sm text-muted-foreground"
+                >
+                  <LoaderCircleIcon className="size-5 animate-spin" />
+                  Restoring your workspace…
+                </div>
+                <div
+                  className={cn(
+                    'ws-start-content min-h-0 flex-1',
+                    scrollAreaClass,
+                  )}
+                >
+                  {children}
+                </div>
+              </>
             )}
           </FileDropArea>
         </main>

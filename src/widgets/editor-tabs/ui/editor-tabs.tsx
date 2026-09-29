@@ -22,7 +22,7 @@ export function EditorTabs() {
       <div
         role="tablist"
         aria-label="Open photos"
-        className="flex items-stretch"
+        className="ws-tabs flex items-stretch"
       >
         <button
           type="button"

@@ -9,6 +9,8 @@ type Frame = {
   photos: string;
   rightWidth: number;
   toolsHidden: boolean;
+  startShown: boolean;
+  canvasRestoring: boolean;
 };
 
 /**
@@ -24,6 +26,10 @@ async function recordReload(page: Page): Promise<Frame[]> {
         .filter((el) => el.getClientRects().length > 0)
         .map((el) => [...el.classList].find((c) => c.includes('-when-')))
         .join(',');
+    const shown = (selector: string) =>
+      [...document.querySelectorAll(selector)].some(
+        (el) => el.getClientRects().length > 0,
+      );
     const sample = () => {
       const footers = document.querySelectorAll('footer');
       const photos = document.querySelector('section[aria-label="Photos"]');
@@ -42,6 +48,8 @@ async function recordReload(page: Page): Promise<Frame[]> {
           photos: (photos as HTMLElement).innerText.replace(/\s+/g, ' '),
           rightWidth: Math.round(right.getBoundingClientRect().width),
           toolsHidden: getComputedStyle(tools).display === 'none',
+          startShown: shown('.ws-start-content'),
+          canvasRestoring: shown('.ws-canvas-restoring'),
         }),
       );
     };
@@ -74,6 +82,7 @@ test('a fresh visit shows its final state from the first paint', async ({
     });
     expect(frame.photos).toContain('No photos yet');
     expect(frame.photos).not.toContain('Restoring');
+    expect(frame).toMatchObject({ startShown: true, canvasRestoring: false });
   }
 });
 
@@ -103,8 +112,10 @@ test('a returning visit shows the saved theme, layout and history from the first
     expect(frame).toMatchObject({
       theme: 'theme-when-dark',
       historyIcon: 'history-when-on,history-when-on',
-      status: 'History on',
+      status: 'History on · Saved',
       rightWidth: 324,
+      // The saved photo was open, so the start page never flashes first.
+      startShown: false,
       toolsHidden: true,
     });
     // Photos load after the page: "restoring" first, never "No photos yet".
@@ -112,6 +123,8 @@ test('a returning visit shows the saved theme, layout and history from the first
   }
   expect(frames[0].photos).toContain('Restoring saved photos');
   expect(frames.at(-1)?.photos).toContain('saved.png');
+  expect(frames[0].canvasRestoring).toBe(true);
+  expect(frames.at(-1)?.canvasRestoring).toBe(false);
 
   // Clean up browser storage for other tests.
   await historyStatus.click();

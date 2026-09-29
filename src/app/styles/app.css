@@ -118,3 +118,21 @@
 :root[data-ws-hide~='tools'][data-ws-hide~='settings'] .ws-toggle-right {
   color: var(--muted-foreground);
 }
+
+/* A saved workspace with an open photo: keep the start page and tabs out of
+   the way until the photo is restored, so they don't flash first. */
+.ws-canvas-restoring {
+  display: none;
+}
+
+:root[data-history-restoring-canvas] .ws-canvas-restoring {
+  display: flex;
+}
+
+:root[data-history-restoring-canvas] .ws-start-content {
+  display: none;
+}
+
+:root[data-history-restoring-canvas] .ws-tabs {
+  visibility: hidden;
+}
