@@ -50,11 +50,10 @@ function PresetRow({ row, onApplied }: { row: Row; onApplied?: () => void }) {
         className="flex min-h-8 min-w-0 flex-1 items-center gap-2.5 rounded-xl py-1 pl-2.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
       >
         <row.icon className="size-4 shrink-0" />
+        {/* The steps are listed in the tooltip, so the name keeps the room. */}
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           {row.name}
-        </span>
-        <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground">
-          {row.steps.length} steps
+          <span className="sr-only">, {row.steps.length} steps</span>
         </span>
       </button>
       <DropdownMenu>

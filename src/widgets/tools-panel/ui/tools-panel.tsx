@@ -73,10 +73,10 @@ function ToolSection({
                 }
                 aria-current={tool.id === selectedTool}
                 onClick={() => onAdd(tool.id)}
-                className="flex min-h-8 w-full cursor-grab items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-sm transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40 aria-[current=true]:bg-brand/10 aria-[current=true]:font-semibold aria-[current=true]:text-brand"
+                className="flex min-h-8 w-full cursor-grab items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-sm transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40 aria-[current=true]:bg-brand/10 aria-[current=true]:text-brand"
               >
                 <tool.icon className="size-4 shrink-0" />
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                <span className="min-w-0 flex-1 whitespace-nowrap">
                   {tool.name}
                 </span>
                 {uses ? (
