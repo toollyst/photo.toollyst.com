@@ -1,9 +1,15 @@
-import { defaultValues, editRequest, type FormValues } from '@photo/engine';
+import {
+  type AnyTool,
+  defaultValues,
+  editRequest,
+  type FormValues,
+  fieldSpec,
+} from '@photo/engine';
 import { getTool } from '@photo/tools';
 import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '@/src/shared/lib/image';
 
-import { cancelPipeline, schedulePipeline } from './pipeline';
+import { cancelPipeline, schedulePipeline, stepRefs } from './pipeline';
 import type {
   HistoryEntry,
   Photo,
@@ -85,6 +91,7 @@ type PhotoActions = {
     photoId: string,
     output: ImageAsset | null,
     note: string | undefined,
+    tiles: ImageAsset[],
   ) => void;
   setOutputNote: (photoId: string, note: string) => void;
   setComputing: (photoId: string, computing: boolean) => void;
@@ -109,12 +116,37 @@ function omit<T>(record: Record<string, T>, key: string): Record<string, T> {
 
 const EMPTY_RESULTS: PhotoResults = { steps: {} };
 
+/** Keys of a tool's fields that pick other photos, e.g. a collage's photos. */
+const photoFields = (tool: AnyTool) =>
+  Object.keys(tool.fields).filter(
+    (key) => fieldSpec(tool, key).type === 'photos',
+  );
+
+/** A new step's form, with empty photo pickers filled from `candidates` in order. */
+function initialValues(
+  tool: AnyTool,
+  values: FormValues | undefined,
+  candidates: string[],
+): FormValues {
+  const form = { ...defaultValues(tool), ...values };
+  for (const key of photoFields(tool)) {
+    const spec = fieldSpec(tool, key);
+    const current = form[key];
+    if (spec.type === 'photos' && Array.isArray(current) && !current.length) {
+      form[key] = candidates.slice(0, spec.max);
+    }
+  }
+  return form;
+}
+
 function releaseResults(results: PhotoResults | undefined, keep?: Set<string>) {
   if (!results) return;
   for (const [stepId, result] of Object.entries(results.steps)) {
     if (!keep?.has(stepId)) URL.revokeObjectURL(result.thumbUrl);
   }
-  if (!keep && results.output) releaseImageAsset(results.output);
+  if (keep) return;
+  if (results.output) releaseImageAsset(results.output);
+  for (const tile of results.tiles ?? []) releaseImageAsset(tile);
 }
 
 function validSelection(selection: Selection, steps: Step[]): Selection {
@@ -253,14 +285,22 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       // unmount as soon as a photo opens.
       const pending = open ? get().pendingTool : null;
       const tool = pending ? getTool(pending.toolId) : undefined;
+      // A tool that combines photos goes on the last one only, with the rest
+      // of the batch (then other open photos) filled in.
+      const combines = tool ? photoFields(tool).length > 0 : false;
+      const last = ids[ids.length - 1];
+      const others = [
+        ...ids.filter((id) => id !== last),
+        ...get().order.filter((id) => !ids.includes(id)),
+      ];
       const now = Date.now();
       const entries: Record<string, HistoryEntry> = {};
       const added = list.map((photo) => {
-        if (!tool) return photo;
+        if (!tool || (combines && photo.id !== last)) return photo;
         const step: Step = {
           id: crypto.randomUUID(),
           toolId: tool.id,
-          values: { ...defaultValues(tool), ...pending?.values },
+          values: initialValues(tool, pending?.values, others),
           enabled: true,
         };
         const updated: Photo = {
@@ -298,7 +338,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           activeId: open ? (ids.at(-1) ?? state.activeId) : state.activeId,
         };
       });
-      if (tool) pending?.onApplied?.(ids);
+      if (tool) pending?.onApplied?.(combines ? [last] : ids);
       if (open) ensureComputed(ids[ids.length - 1]);
     },
 
@@ -327,6 +367,10 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           redoStack: omit(state.redoStack, photoId),
         };
       });
+      // Photos that combined this one redraw without it.
+      for (const other of Object.values(get().photos)) {
+        if (stepRefs(other.steps).includes(photoId)) schedulePipeline(other.id);
+      }
     },
 
     openPhoto: (photoId) => {
@@ -372,7 +416,11 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       const step: Step = {
         id: crypto.randomUUID(),
         toolId,
-        values: { ...defaultValues(tool), ...values },
+        values: initialValues(
+          tool,
+          values,
+          get().order.filter((id) => id !== photoId),
+        ),
         enabled: true,
       };
       change(photoId, `Add ${tool.name}`, (photo) => {
@@ -478,14 +526,15 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         };
       }),
 
-    setOutput: (photoId, output, note) =>
+    setOutput: (photoId, output, note, tiles) =>
       set((state) => {
         const results = state.results[photoId] ?? EMPTY_RESULTS;
         if (results.output) releaseImageAsset(results.output);
+        for (const tile of results.tiles ?? []) releaseImageAsset(tile);
         return {
           results: {
             ...state.results,
-            [photoId]: { ...results, output, note },
+            [photoId]: { ...results, output, note, tiles },
           },
         };
       }),

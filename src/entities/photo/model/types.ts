@@ -53,6 +53,8 @@ export type PhotoResults = {
   output?: ImageAsset | null;
   /** Something to tell the user about the output, e.g. a missed target size. */
   note?: string;
+  /** Separate files when the output is split, e.g. carousel slides. */
+  tiles?: ImageAsset[];
 };
 
 /**

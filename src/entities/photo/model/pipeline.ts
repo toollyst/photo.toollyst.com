@@ -1,12 +1,13 @@
 import {
   materialize,
   type OutputReport,
+  photoRefs,
   renderEngine,
   type StepJob,
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/tools';
-import { createImageAsset } from '@/src/shared/lib/image';
+import { createImageAsset, type ImageAsset } from '@/src/shared/lib/image';
 
 import { usePhotoStore } from './store';
 import type { Step } from './types';
@@ -19,12 +20,19 @@ import type { Step } from './types';
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const runs = new Map<string, number>();
+/** Photos a queued run was triggered through, so combining photos never loop. */
+const causes = new Map<string, Set<string>>();
 
 const UNAVAILABLE = 'This tool is not available.';
 
-export function schedulePipeline(photoId: string, delay = 0) {
+export function schedulePipeline(
+  photoId: string,
+  delay = 0,
+  via: Set<string> = new Set(),
+) {
   const timer = timers.get(photoId);
   if (timer) clearTimeout(timer);
+  causes.set(photoId, new Set([...(causes.get(photoId) ?? []), ...via]));
   usePhotoStore.getState().setComputing(photoId, true);
   timers.set(
     photoId,
@@ -40,7 +48,16 @@ export function cancelPipeline(photoId: string) {
   if (timer) clearTimeout(timer);
   timers.delete(photoId);
   runs.delete(photoId);
+  causes.delete(photoId);
   renderEngine.close(photoId);
+}
+
+/** Other photos these steps read, e.g. the photos in a collage. */
+export function stepRefs(steps: Step[]): string[] {
+  return steps.flatMap((step) => {
+    const tool = step.enabled ? getTool(step.toolId) : undefined;
+    return tool ? photoRefs(materialize(tool, step)) : [];
+  });
 }
 
 function jobOf(step: Step): StepJob {
@@ -61,7 +78,20 @@ async function run(photoId: string) {
   runs.set(photoId, token);
   const current = () => runs.get(photoId) === token;
 
+  const via = causes.get(photoId) ?? new Set<string>();
+  causes.delete(photoId);
+
   renderEngine.open(photoId, photo.source.blob);
+  // Photos this one reads must be in the worker, and calculated at least once.
+  for (const refId of stepRefs(photo.steps)) {
+    const ref = store().photos[refId];
+    if (!ref) continue;
+    renderEngine.open(refId, ref.source.blob);
+    const done = store().results[refId]?.output !== undefined;
+    if (ref.steps.length && !done && !timers.has(refId)) {
+      schedulePipeline(refId);
+    }
+  }
   let output: OutputReport | null = null;
   try {
     const result = await renderEngine.run(photoId, photo.steps.map(jobOf), {
@@ -101,8 +131,26 @@ async function run(photoId: string) {
             thumbBlob: report.thumb,
           })
         : null;
+    const tiles: ImageAsset[] = [];
+    for (const tile of report?.tiles ?? []) {
+      tiles.push(
+        await createImageAsset(tile.blob, {
+          width: tile.width,
+          height: tile.height,
+          thumbBlob: tile.thumb,
+        }),
+      );
+    }
     if (!current()) return;
-    store().setOutput(photoId, asset, report?.note);
+    store().setOutput(photoId, asset, report?.note, tiles);
+    // Photos that combine this one pick up the new result.
+    const chain = new Set([...via, photoId]);
+    for (const other of Object.values(store().photos)) {
+      if (chain.has(other.id)) continue;
+      if (stepRefs(other.steps).includes(photoId)) {
+        schedulePipeline(other.id, 0, chain);
+      }
+    }
   } catch (error) {
     if (!current()) return;
     store().setOutputNote(
