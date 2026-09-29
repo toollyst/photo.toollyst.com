@@ -224,9 +224,6 @@ function Pipeline({
                 className={cn('min-w-0 flex-1', !step.enabled && 'opacity-55')}
               >
                 <span className="flex items-center gap-1.5 text-sm font-medium">
-                  <span className="font-mono text-[10.5px] text-muted-foreground">
-                    {index + 1}
-                  </span>
                   <Icon className="size-3.5 text-muted-foreground" />
                   <span
                     className={cn(
