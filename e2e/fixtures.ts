@@ -307,3 +307,84 @@ export async function expectNoCutText(page: Page, where = '') {
   });
   expect.soft(problems, `cut-off text ${where}`).toEqual([]);
 }
+
+/* ---------- layout stability ---------- */
+
+/** Waits for transitions to end; endless ones like spinners are skipped. */
+export async function settle(page: Page) {
+  await page.evaluate(async () => {
+    const finite = document
+      .getAnimations()
+      .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+    await Promise.race([
+      Promise.all(finite.map((a) => a.finished.catch(() => undefined))),
+      new Promise((resolve) => setTimeout(resolve, 1000)),
+    ]);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
+}
+
+type Boxes = Record<string, { box: number[]; label: string }>;
+
+/**
+ * Records the box of every element on the page, leaving out popups (they sit
+ * in fixed layers of their own). `selector` limits it to some elements.
+ */
+export async function measureLayout(
+  page: Page,
+  selector = '*',
+): Promise<Boxes> {
+  return page.evaluate((selector) => {
+    const w = window as unknown as {
+      __ids?: WeakMap<Element, string>;
+      __next?: number;
+    };
+    w.__ids ??= new WeakMap();
+    w.__next ??= 0;
+    const out: Record<string, { box: number[]; label: string }> = {};
+    for (const el of document.body.querySelectorAll(selector)) {
+      let fixed = false;
+      for (
+        let a: Element | null = el;
+        a && a !== document.body;
+        a = a.parentElement
+      ) {
+        if (getComputedStyle(a).position === 'fixed') {
+          fixed = true;
+          break;
+        }
+      }
+      if (fixed) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      let id = w.__ids.get(el);
+      if (!id) {
+        id = String(w.__next++);
+        w.__ids.set(el, id);
+      }
+      const name =
+        el.getAttribute('aria-label') ??
+        (el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+      out[id] = {
+        box: [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 2) / 2),
+        label: `<${el.tagName.toLowerCase()}> "${name}"`,
+      };
+    }
+    return out;
+  }, selector);
+}
+
+/** Lists the elements whose box changed; `sizeOnly` ignores moves. */
+export function layoutChanges(before: Boxes, after: Boxes, sizeOnly = false) {
+  const changes: string[] = [];
+  for (const [id, { box, label }] of Object.entries(before)) {
+    const next = after[id]?.box;
+    if (!next) continue;
+    const from = sizeOnly ? box.slice(2) : box;
+    const to = sizeOnly ? next.slice(2) : next;
+    if (from.some((n, i) => Math.abs(n - to[i]) > 0.5)) {
+      changes.push(`${label} ${from.join(',')} → ${to.join(',')}`);
+    }
+  }
+  return changes;
+}
