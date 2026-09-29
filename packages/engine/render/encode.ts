@@ -5,7 +5,11 @@ const ENCODABLE = ['image/jpeg', 'image/png', 'image/webp'];
 const LOSSY = ['image/jpeg', 'image/webp'];
 const THUMBNAIL_SIZE = 176;
 const SEARCH_STEPS = 7;
-const SHRINK_ATTEMPTS = 5;
+const SHRINK_ATTEMPTS = 6;
+/** Lowest JPEG/WebP quality used while shrinking the pixel size is still possible. */
+const QUALITY_FLOOR = 70;
+/** Target-size shrinking never goes below this many pixels on the short side. */
+const MIN_SIDE = 64;
 
 const LABELS: Record<string, string> = {
   'image/jpeg': 'JPEG',
@@ -49,7 +53,7 @@ function draw(
 const toBlob = (canvas: OffscreenCanvas, type: string, quality: number) =>
   canvas.convertToBlob({ type, quality: quality / 100 });
 
-const kb = (bytes: number) => `${Math.ceil(bytes / 1024)} KB`;
+const kb = (bytes: number) => `${Math.ceil(bytes / 1000)} KB`;
 
 /** Encodes with a fixed quality, or searches for the best quality under a target size. */
 export async function encodeBitmap(
@@ -70,12 +74,43 @@ export async function encodeBitmap(
   return result;
 }
 
+/** Highest quality in [lo, hi] whose file fits `target`, or null if even `lo` doesn't. */
+async function bestQuality(
+  at: (quality: number) => Promise<Encoded>,
+  target: number,
+  lo: number,
+  hi: number,
+): Promise<Encoded | null> {
+  const floor = await at(lo);
+  if (floor.blob.size > target) return null;
+  let best = floor;
+  let low = lo;
+  let high = hi;
+  for (let i = 0; i < SEARCH_STEPS && high - low > 1; i++) {
+    const mid = Math.round((low + high) / 2);
+    const candidate = await at(mid);
+    if (candidate.blob.size <= target) {
+      best = candidate;
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  return best;
+}
+
+/**
+ * Encodes at a fixed quality, or fits a target size. For a target, quality
+ * never drops below QUALITY_FLOOR while the pixel size can still shrink:
+ * "under 100 KB" should look good, not keep every pixel at any cost.
+ */
 async function encodeAs(
   bitmap: ImageBitmap,
   settings: OutputSettings,
   type: string,
 ): Promise<Encoded> {
-  const target = settings.targetKB * 1024;
+  // Decimal KB: fits forms and file browsers that count either way.
+  const target = settings.targetKB * 1000;
   if (!target) {
     const canvas = draw(bitmap, 1, type, settings.matte);
     return {
@@ -86,50 +121,54 @@ async function encodeAs(
   }
 
   const lossy = LOSSY.includes(type);
+  const floor = lossy ? QUALITY_FLOOR : 100;
+  const minScale = Math.min(
+    1,
+    MIN_SIDE / Math.min(bitmap.width, bitmap.height),
+  );
   let scale = 1;
-  let smallest: Encoded | null = null;
+  // Set on the first attempt; the loop always runs at least once.
+  let at!: (quality: number) => Promise<Encoded>;
   for (let attempt = 0; attempt < SHRINK_ATTEMPTS; attempt++) {
     const canvas = draw(bitmap, scale, type, settings.matte);
-    const at = async (quality: number): Promise<Encoded> => ({
+    at = async (quality) => ({
       blob: await toBlob(canvas, type, quality),
       width: canvas.width,
       height: canvas.height,
     });
-
-    const low = await at(lossy ? 2 : 100);
-    if (low.blob.size <= target) {
-      if (!lossy) return low;
-      // Highest quality that still fits.
-      let best = low;
-      let lo = 2;
-      let hi = 100;
-      for (let i = 0; i < SEARCH_STEPS; i++) {
-        const mid = Math.round((lo + hi) / 2);
-        const candidate = await at(mid);
-        if (candidate.blob.size <= target) {
-          best = candidate;
-          lo = mid;
-        } else {
-          hi = mid;
-        }
-        if (hi - lo <= 1) break;
-      }
+    const good = await bestQuality(at, target, floor, 100);
+    if (good) {
       return scale < 1
         ? {
-            ...best,
-            note: `Shrunk to ${best.width}×${best.height} to fit ${kb(target)}.`,
+            ...good,
+            note: `Shrunk to ${good.width}×${good.height} to fit ${kb(target)}.`,
           }
-        : best;
+        : good;
     }
-    smallest = low;
-    if (!settings.shrink) break;
-    // File size grows with pixel area, so shrink both sides by the square root.
-    scale *= Math.sqrt(target / low.blob.size) * 0.92;
+    if (!settings.shrink || scale <= minScale) break;
+    // File size grows with pixel area, so shrink both sides by the square
+    // root of how far off the floor quality is.
+    const atFloor = await at(floor);
+    scale = Math.max(
+      minScale,
+      scale * Math.sqrt(target / atFloor.blob.size) * 0.95,
+    );
   }
-  const fallback = smallest as Encoded;
+
+  // Shrinking can't (or may not) go further: lower the quality instead.
+  if (lossy) {
+    const low = await bestQuality(at, target, 2, floor);
+    if (low) {
+      return {
+        ...low,
+        note: `Saved at low quality to fit ${kb(target)}. Allow shrinking for a cleaner result.`,
+      };
+    }
+  }
+  const smallest = await at(lossy ? 2 : 100);
   return {
-    ...fallback,
-    note: `Couldn’t get under ${kb(target)}. The smallest is ${kb(fallback.blob.size)}.`,
+    ...smallest,
+    note: `Couldn’t get under ${kb(target)}. The smallest is ${kb(smallest.blob.size)}.`,
   };
 }
 
