@@ -5,25 +5,25 @@ import { defineTool, FULL_RECT, prop } from '@/engine';
 const PRESETS = [
   {
     id: 'instagram-square',
-    label: 'Instagram post, square',
+    label: 'Instagram square',
     width: 1080,
     height: 1080,
   },
   {
     id: 'instagram-portrait',
-    label: 'Instagram post, portrait',
+    label: 'Instagram portrait',
     width: 1080,
     height: 1350,
   },
   {
     id: 'instagram-landscape',
-    label: 'Instagram post, landscape',
+    label: 'Instagram landscape',
     width: 1080,
     height: 566,
   },
   {
     id: 'story',
-    label: 'Story or Reel (Instagram, TikTok)',
+    label: 'Story or Reel',
     width: 1080,
     height: 1920,
   },
@@ -35,7 +35,7 @@ const PRESETS = [
   },
   {
     id: 'youtube-banner',
-    label: 'YouTube channel banner',
+    label: 'YouTube banner',
     width: 2560,
     height: 1440,
   },
@@ -43,7 +43,7 @@ const PRESETS = [
   { id: 'x-header', label: 'X header', width: 1500, height: 500 },
   {
     id: 'facebook-post',
-    label: 'Facebook post or link preview',
+    label: 'Facebook post',
     width: 1200,
     height: 630,
   },
