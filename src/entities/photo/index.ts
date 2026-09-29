@@ -6,7 +6,11 @@ export {
   outputOf,
   sourceFrame,
 } from './model/selectors';
-export { type PhotoStore, usePhotoStore } from './model/store';
+export {
+  type PendingTool,
+  type PhotoStore,
+  usePhotoStore,
+} from './model/store';
 export type {
   Frame,
   HistoryEntry,

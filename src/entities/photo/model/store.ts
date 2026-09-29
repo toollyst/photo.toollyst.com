@@ -20,6 +20,14 @@ const UNDO_LIMIT = 100;
 const MERGE_WINDOW_MS = 1500;
 const EDIT_DELAY_MS = 120;
 
+/** A tool to add to every photo opened while it is set, e.g. from a tool page. */
+export type PendingTool = {
+  toolId: string;
+  values?: FormValues;
+  /** Runs right after the step is added, with the photos that got it. */
+  onApplied?: (photoIds: string[]) => void;
+};
+
 type PhotoState = {
   photos: Record<string, Photo>;
   /** Order in the Photos panel. */
@@ -32,10 +40,17 @@ type PhotoState = {
   computing: Record<string, boolean>;
   undoStack: Record<string, HistoryEntry[]>;
   redoStack: Record<string, HistoryEntry[]>;
+  pendingTool: PendingTool | null;
 };
 
 type PhotoActions = {
+  /** Opened photos (`open`, the default) also get the pending tool, if any. */
   addPhotos: (photos: Photo[], options?: { open?: boolean }) => void;
+  /** Sets or clears (`null`) the tool added to photos as they are opened. */
+  setPendingTool: (
+    toolId: string | null,
+    options?: Omit<PendingTool, 'toolId'>,
+  ) => void;
   removePhoto: (photoId: string) => void;
   openPhoto: (photoId: string) => void;
   closeTab: (photoId: string) => void;
@@ -230,14 +245,49 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     computing: {},
     undoStack: {},
     redoStack: {},
+    pendingTool: null,
 
     addPhotos: (list, { open = true } = {}) => {
       if (!list.length) return;
       const ids = list.map((photo) => photo.id);
+      // Read in the same tick as the photos arrive: the page that set it may
+      // unmount as soon as a photo opens.
+      const pending = open ? get().pendingTool : null;
+      const tool = pending ? getTool(pending.toolId) : undefined;
+      const now = Date.now();
+      const entries: Record<string, HistoryEntry> = {};
+      const added = list.map((photo) => {
+        if (!tool) return photo;
+        const step: Step = {
+          id: crypto.randomUUID(),
+          toolId: tool.id,
+          values: { ...defaultValues(tool), ...pending?.values },
+          enabled: true,
+        };
+        const updated: Photo = {
+          ...photo,
+          steps: [...photo.steps, step],
+          selection: { kind: 'step', stepId: step.id },
+        };
+        entries[photo.id] = {
+          label: `Add ${tool.name}`,
+          before: snapshotOf(photo),
+          after: snapshotOf(updated),
+          at: now,
+        };
+        return updated;
+      });
       set((state) => {
         const photos = { ...state.photos };
-        for (const photo of list) photos[photo.id] = photo;
+        const undoStack = { ...state.undoStack };
+        for (const photo of added) {
+          photos[photo.id] = photo;
+          const entry = entries[photo.id];
+          if (entry)
+            undoStack[photo.id] = [...(undoStack[photo.id] ?? []), entry];
+        }
         return {
+          undoStack,
           photos,
           order: [
             ...state.order,
@@ -249,8 +299,12 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           activeId: open ? (ids.at(-1) ?? state.activeId) : state.activeId,
         };
       });
+      if (tool) pending?.onApplied?.(ids);
       if (open) ensureComputed(ids[ids.length - 1]);
     },
+
+    setPendingTool: (toolId, options) =>
+      set({ pendingTool: toolId ? { toolId, ...options } : null }),
 
     removePhoto: (photoId) => {
       const { photos, results } = get();
