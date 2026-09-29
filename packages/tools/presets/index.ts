@@ -1,13 +1,16 @@
 import { definePreset, type PresetDefinition } from '@photo/engine';
 import {
+  ApertureIcon,
   ClapperboardIcon,
   CloudIcon,
   GlobeIcon,
   HeartIcon,
   HourglassIcon,
+  IdCardIcon,
   MailIcon,
   MonitorPlayIcon,
   MoonStarIcon,
+  PaintBucketIcon,
   PartyPopperIcon,
   PlaneIcon,
   ShieldCheckIcon,
@@ -54,6 +57,42 @@ export const presets: readonly PresetDefinition[] = [
         toolId: 'convert-image',
         values: { format: 'image/webp', quality: 80 },
       },
+    ],
+  }),
+  definePreset({
+    id: 'white-background',
+    name: 'White Background',
+    description:
+      'The product cut out onto plain white, at most 1600 px, as marketplaces ask.',
+    icon: PaintBucketIcon,
+    steps: [
+      { toolId: 'change-background-color', values: { color: '#ffffff' } },
+      {
+        toolId: 'resize-image',
+        values: { mode: 'longest', longest: 1600, enlarge: false },
+      },
+    ],
+  }),
+  definePreset({
+    id: 'id-photo',
+    name: 'ID Photo',
+    description:
+      'A white background and the 35 × 45 mm passport size, at 300 dpi.',
+    icon: IdCardIcon,
+    steps: [
+      { toolId: 'change-background-color', values: { color: '#ffffff' } },
+      { toolId: 'passport-photo', values: { document: '35x45' } },
+    ],
+  }),
+  definePreset({
+    id: 'portrait-mode',
+    name: 'Portrait Mode',
+    description:
+      'The background softly blurred so the person stands out, with a touch more color.',
+    icon: ApertureIcon,
+    steps: [
+      { toolId: 'blur-background', values: { blur: 2.5 } },
+      { toolId: 'adjust-colors', values: { vibrance: 12 } },
     ],
   }),
   definePreset({
