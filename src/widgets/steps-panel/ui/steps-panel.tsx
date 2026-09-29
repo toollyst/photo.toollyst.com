@@ -1,0 +1,366 @@
+'use client';
+
+import {
+  DiamondIcon,
+  GripVerticalIcon,
+  ImageIcon,
+  ListOrderedIcon,
+  PlusIcon,
+} from 'lucide-react';
+import Image from 'next/image';
+import { useState } from 'react';
+
+import {
+  inputAt,
+  outputOf,
+  type Photo,
+  type PhotoResults,
+  type Selection,
+  usePhotoStore,
+} from '@/src/entities/photo';
+import { getTool } from '@/src/entities/tool';
+import {
+  currentStepDrag,
+  endStepDrag,
+  StepActions,
+  startStepDrag,
+} from '@/src/features/edit-steps';
+import {
+  formatBytes,
+  formatDimensions,
+  formatImageType,
+  percentChange,
+} from '@/src/shared/lib/format';
+import type { ImageAsset } from '@/src/shared/lib/image';
+import { cn } from '@/src/shared/lib/utils';
+import { Panel } from '@/src/shared/ui/panel';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/src/shared/ui/shadcn/empty';
+
+type DropMark = { key: string; edge: 'before' | 'after' } | null;
+
+type StepsPanelProps = {
+  className?: string;
+  style?: React.CSSProperties;
+  /** Called after a row is selected, e.g. to show the canvas on phones. */
+  onSelect?: () => void;
+  /** Called by "Add a tool", e.g. to reveal the Tools window. */
+  onAddTool?: () => void;
+};
+
+const isSelected = (selection: Selection, key: string) =>
+  selection.kind === 'step' ? selection.stepId === key : selection.kind === key;
+
+function Thumb({ asset }: { asset: ImageAsset }) {
+  return (
+    <span className="relative h-6.5 w-9 shrink-0 overflow-hidden rounded-md border bg-checkerboard">
+      <Image
+        src={asset.thumbUrl}
+        alt=""
+        fill
+        unoptimized
+        className="object-cover"
+      />
+    </span>
+  );
+}
+
+function Delta({ from, to }: { from: number; to: number }) {
+  const change = percentChange(from, to);
+  return (
+    <span
+      className={cn(
+        'rounded px-1 font-mono text-[10.5px]',
+        change <= 0
+          ? 'bg-success/10 text-success'
+          : 'bg-warning/10 text-warning',
+      )}
+    >
+      {change > 0 ? '+' : ''}
+      {change}%
+    </span>
+  );
+}
+
+const rowClass =
+  'relative flex items-center rounded-xl transition-colors hover:bg-muted aria-[current=true]:bg-brand/10 data-[drop=after]:after:absolute data-[drop=after]:after:inset-x-1 data-[drop=after]:after:-bottom-px data-[drop=after]:after:h-0.5 data-[drop=after]:after:rounded-full data-[drop=after]:after:bg-brand data-[drop=before]:before:absolute data-[drop=before]:before:inset-x-1 data-[drop=before]:before:-top-px data-[drop=before]:before:h-0.5 data-[drop=before]:before:rounded-full data-[drop=before]:before:bg-brand';
+
+const mainClass =
+  'flex min-w-0 flex-1 items-center gap-2 rounded-xl py-1.5 pr-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40';
+
+function Pipeline({
+  photo,
+  results,
+  onSelect,
+  onAddTool,
+}: {
+  photo: Photo;
+  results: PhotoResults | undefined;
+  onSelect?: () => void;
+  onAddTool?: () => void;
+}) {
+  const [mark, setMark] = useState<DropMark>(null);
+  const { select, moveStep, insertStep } = usePhotoStore.getState();
+  const count = photo.steps.length;
+
+  const choose = (selection: Selection) => {
+    select(photo.id, selection);
+    onSelect?.();
+  };
+
+  /** Where a drop on this row would land, as an insert position in the steps. */
+  const target = (event: React.DragEvent, key: string, index: number) => {
+    const drag = currentStepDrag();
+    if (!drag) return null;
+    if (drag.kind === 'step' && drag.photoId !== photo.id) return null;
+    if (key === 'source')
+      return drag.kind === 'tool' ? { edge: 'after' as const, at: 0 } : null;
+    if (key === 'end') return { edge: 'before' as const, at: count };
+    const rect = event.currentTarget.getBoundingClientRect();
+    const before = event.clientY < rect.top + rect.height / 2;
+    return {
+      edge: before ? ('before' as const) : ('after' as const),
+      at: before ? index : index + 1,
+    };
+  };
+
+  const dropProps = (key: string, index: number) => ({
+    'data-drop': mark?.key === key ? mark.edge : undefined,
+    onDragOver: (event: React.DragEvent) => {
+      const hit = target(event, key, index);
+      if (!hit) return;
+      event.preventDefault();
+      if (mark?.key !== key || mark.edge !== hit.edge)
+        setMark({ key, edge: hit.edge });
+    },
+    onDragLeave: () => setMark(null),
+    onDrop: (event: React.DragEvent) => {
+      const hit = target(event, key, index);
+      const drag = currentStepDrag();
+      setMark(null);
+      endStepDrag();
+      if (!hit || !drag) return;
+      event.preventDefault();
+      if (drag.kind === 'tool') {
+        insertStep(photo.id, drag.toolId, hit.at);
+        onSelect?.();
+      } else {
+        const to = hit.at > drag.index ? hit.at - 1 : hit.at;
+        moveStep(photo.id, drag.index, to);
+      }
+    },
+  });
+
+  return (
+    <ol className="grid gap-0.5" aria-label={`${photo.name} steps`}>
+      <li
+        aria-current={isSelected(photo.selection, 'source')}
+        className={rowClass}
+        {...dropProps('source', -1)}
+      >
+        <button
+          type="button"
+          className={cn(mainClass, 'pl-4')}
+          onClick={() => choose({ kind: 'source' })}
+        >
+          <Thumb asset={photo.source} />
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-1.5 text-sm font-medium">
+              <ImageIcon className="size-3.5 text-muted-foreground" />
+              Source
+            </span>
+            <span className="block truncate font-mono text-[11px] text-muted-foreground">
+              {formatImageType(photo.source.type)} ·{' '}
+              {formatDimensions(photo.source.width, photo.source.height)} ·{' '}
+              {formatBytes(photo.source.size)}
+            </span>
+          </span>
+        </button>
+      </li>
+
+      {photo.steps.map((step, index) => {
+        const tool = getTool(step.toolId);
+        const result = results?.[step.id];
+        const Icon = tool?.icon ?? ListOrderedIcon;
+        const detail = !step.enabled
+          ? 'bypassed'
+          : (result?.error ??
+            result?.summary ??
+            tool?.summarize(step.params) ??
+            '');
+        return (
+          <li
+            key={step.id}
+            draggable
+            aria-current={isSelected(photo.selection, step.id)}
+            onDragStart={(event) =>
+              startStepDrag(event, { kind: 'step', photoId: photo.id, index })
+            }
+            onDragEnd={() => {
+              endStepDrag();
+              setMark(null);
+            }}
+            className={cn(rowClass, 'group/step')}
+            {...dropProps(step.id, index)}
+          >
+            <span
+              className="grid w-4 shrink-0 cursor-grab place-items-center text-muted-foreground/70"
+              aria-hidden="true"
+            >
+              <GripVerticalIcon className="size-3.5" />
+            </span>
+            <button
+              type="button"
+              className={mainClass}
+              onClick={() => choose({ kind: 'step', stepId: step.id })}
+            >
+              <Thumb asset={result?.asset ?? inputAt(photo, results, index)} />
+              <span
+                className={cn('min-w-0 flex-1', !step.enabled && 'opacity-55')}
+              >
+                <span className="flex items-center gap-1.5 text-sm font-medium">
+                  <span className="font-mono text-[10.5px] text-muted-foreground">
+                    {index + 1}
+                  </span>
+                  <Icon className="size-3.5 text-muted-foreground" />
+                  <span
+                    className={cn('truncate', !step.enabled && 'line-through')}
+                  >
+                    {tool?.name ?? 'Unavailable tool'}
+                  </span>
+                </span>
+                <span
+                  className={cn(
+                    'block truncate font-mono text-[11px] text-muted-foreground',
+                    result?.error && 'text-destructive',
+                  )}
+                >
+                  {detail}
+                </span>
+              </span>
+            </button>
+            <StepActions
+              photoId={photo.id}
+              index={index}
+              count={count}
+              enabled={step.enabled}
+              className="mr-1 hidden group-focus-within/step:flex group-hover/step:flex group-aria-[current=true]/step:flex max-lg:flex"
+            />
+          </li>
+        );
+      })}
+
+      <li className={rowClass} {...dropProps('end', count)}>
+        <button
+          type="button"
+          onClick={onAddTool}
+          className="ml-4 flex h-8 w-full items-center gap-1.5 rounded-xl border border-dashed px-2.5 text-xs text-muted-foreground transition-colors hover:border-brand/50 hover:text-brand"
+        >
+          <PlusIcon className="size-3.5" />
+          Add a tool
+        </button>
+      </li>
+    </ol>
+  );
+}
+
+function OutputRow({
+  photo,
+  results,
+}: {
+  photo: Photo;
+  results: PhotoResults | undefined;
+}) {
+  const computing = usePhotoStore((s) => s.computing[photo.id] ?? false);
+  const output = outputOf(photo, results);
+  return (
+    <div className="shrink-0 border-t px-2 py-1.5">
+      <div
+        aria-current={isSelected(photo.selection, 'output')}
+        className={rowClass}
+      >
+        <button
+          type="button"
+          className={cn(mainClass, 'pl-4')}
+          onClick={() =>
+            usePhotoStore.getState().select(photo.id, { kind: 'output' })
+          }
+        >
+          <Thumb asset={output} />
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-1.5 text-sm font-semibold">
+              <DiamondIcon className="size-3.5 text-brand" />
+              Output
+              {computing ? (
+                <span className="size-2.5 animate-spin rounded-full border-[1.5px] border-brand border-r-transparent" />
+              ) : null}
+            </span>
+            <span className="flex items-center gap-1.5 truncate font-mono text-[11px] text-muted-foreground">
+              {formatDimensions(output.width, output.height)} ·{' '}
+              {formatImageType(output.type)} · {formatBytes(output.size)}
+              {output !== photo.source ? (
+                <Delta from={photo.source.size} to={output.size} />
+              ) : null}
+            </span>
+          </span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function StepsPanel({
+  className,
+  style,
+  onSelect,
+  onAddTool,
+}: StepsPanelProps) {
+  const photo = usePhotoStore((s) =>
+    s.activeId ? s.photos[s.activeId] : undefined,
+  );
+  const results = usePhotoStore((s) =>
+    s.activeId ? s.results[s.activeId] : undefined,
+  );
+
+  return (
+    <Panel
+      title="Steps"
+      meta={
+        photo ? (
+          <span className="truncate font-mono text-xs text-muted-foreground">
+            {photo.name}
+          </span>
+        ) : null
+      }
+      className={className}
+      style={style}
+      footer={photo ? <OutputRow photo={photo} results={results} /> : null}
+    >
+      {photo ? (
+        <Pipeline
+          photo={photo}
+          results={results}
+          onSelect={onSelect}
+          onAddTool={onAddTool}
+        />
+      ) : (
+        <Empty className="p-6">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <ListOrderedIcon />
+            </EmptyMedia>
+            <EmptyTitle>No photo selected</EmptyTitle>
+            <EmptyDescription>
+              Tools you apply to a photo show up here in order.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+    </Panel>
+  );
+}
