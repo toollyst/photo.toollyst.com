@@ -17,7 +17,7 @@ export const tintPhoto = defineTool({
     color: { bind: 'tint.color' },
     strength: { bind: 'tint.strength' },
     lightness: { bind: 'tint.lightness' },
-    amount: { bind: 'tint.opacity', label: 'Mix with original' },
+    amount: { bind: 'tint.opacity', label: 'Tint amount' },
   },
   summarize: (values) => `Tint ${values.color}° · ${values.strength}%`,
 });

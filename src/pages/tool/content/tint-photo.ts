@@ -24,7 +24,7 @@ export const tintPhoto: ToolPageContent = {
     ],
     [
       'How do I get a light, subtle tint?',
-      'Lower Mix with original, or lower the color strength, so the original colors show through.',
+      'Lower Tint amount, or lower the color strength, so the original colors show through.',
     ],
     [
       'Which color gives a classic blueprint or cyanotype look?',
