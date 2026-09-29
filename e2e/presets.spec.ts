@@ -13,17 +13,17 @@ async function presetList(page: Page) {
   return toolsPanel.getByRole('region', { name: 'Presets' });
 }
 
-test('a preset adds all its steps, and one undo removes them', async ({
+test('a preset goes in as one row, and one undo removes it', async ({
   page,
 }) => {
   const { stepsPanel } = ui(page);
   await openWithPicker(page, [photo('photo.png', 320, 200)]);
   const list = await presetList(page);
   await list.getByRole('button', { name: /^Instagram Post/ }).click();
-  // Source, 4 steps and the add row.
-  await expect(stepsPanel.getByRole('listitem')).toHaveCount(6);
-  await expect(stepsPanel).toContainText('Resize for Social Media');
-  await expect(stepsPanel).toContainText('Compress Image');
+  // Source, one preset row and the add row.
+  await expect(stepsPanel.getByRole('listitem')).toHaveCount(3);
+  await expect(stepsPanel).toContainText('Instagram Post');
+  await expect(stepsPanel).toContainText('Preset · 4 steps');
   await page.keyboard.press('ControlOrMeta+z');
   await expect(stepsPanel.getByRole('listitem')).toHaveCount(2);
 });
@@ -48,6 +48,11 @@ test('steps saved as a preset apply to another photo and survive a reload', asyn
 
   await tabs.filter({ hasText: 'a.png' }).click();
   await list.getByRole('button', { name: /^My look/ }).click();
+  await expect(stepsPanel).toContainText('My look');
+  await expect(stepsPanel).toContainText('Preset · 2 steps');
+  await stepsPanel
+    .getByRole('button', { name: 'Show the steps in My look' })
+    .click();
   await expect(stepsPanel).toContainText('Rotate & Flip');
   await expect(stepsPanel).toContainText('Black & White');
 
@@ -86,4 +91,46 @@ test('the Tools window opens on Tools and switches to Presets', async ({
   await expect(
     toolsPanel.getByRole('button', { name: /^Web Ready/ }),
   ).toBeVisible();
+});
+
+test('a preset row expands to its steps, and is removed in one action', async ({
+  page,
+}) => {
+  const { stepsPanel, settingsPanel } = ui(page);
+  await openWithPicker(page, [photo('photo.png', 320, 200)]);
+  const list = await presetList(page);
+  await list.getByRole('button', { name: /^Web Ready/ }).click();
+
+  // Expanded: the inner steps show and one can be edited.
+  await stepsPanel
+    .getByRole('button', { name: 'Show the steps in Web Ready' })
+    .click();
+  await expect(stepsPanel).toContainText('Resize Image');
+  await expect(stepsPanel).toContainText('Convert Image');
+  await stepsPanel.getByRole('button', { name: /^Convert Image/ }).click();
+  await expect(settingsPanel).toContainText('Convert Image');
+  await stepsPanel
+    .getByRole('button', { name: 'Hide the steps in Web Ready' })
+    .click();
+  await expect(stepsPanel).not.toContainText('Convert Image');
+
+  // Removing the preset removes every step in one undoable action.
+  await stepsPanel.getByRole('button', { name: /^Web Ready/ }).click();
+  await settingsPanel.getByRole('button', { name: 'Remove preset' }).click();
+  await expect(stepsPanel.getByRole('listitem')).toHaveCount(2);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(stepsPanel).toContainText('Web Ready');
+});
+
+test('ungrouping a preset leaves its steps as separate rows', async ({
+  page,
+}) => {
+  const { stepsPanel, settingsPanel } = ui(page);
+  await openWithPicker(page, [photo()]);
+  const list = await presetList(page);
+  await list.getByRole('button', { name: /^Email Friendly/ }).click();
+  await settingsPanel.getByRole('button', { name: 'Ungroup steps' }).click();
+  // Source, 2 steps and the add row.
+  await expect(stepsPanel.getByRole('listitem')).toHaveCount(4);
+  await expect(stepsPanel).not.toContainText('Email Friendly');
 });

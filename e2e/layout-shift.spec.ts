@@ -29,7 +29,15 @@ async function workspace(page: import('@playwright/test').Page) {
   await page.getByRole('tab', { name: 'second.png' }).click();
   await toolsPanel.getByRole('button', { name: 'Resize Image' }).click();
   await toolsPanel.getByRole('button', { name: 'Blur Image' }).click();
-  await expect(stepsPanel.getByRole('listitem')).toHaveCount(4);
+  // A preset row, expanded, so group rows and their inner steps are covered.
+  await toolsPanel.getByRole('tab', { name: /^Presets/ }).click();
+  await toolsPanel.getByRole('button', { name: /^Email Friendly/ }).click();
+  await stepsPanel
+    .getByRole('button', { name: 'Show the steps in Email Friendly' })
+    .click();
+  await toolsPanel.getByRole('tab', { name: /^Tools/ }).click();
+  // Source, 2 steps, the preset and its 2 steps, and the add row.
+  await expect(stepsPanel.getByRole('listitem')).toHaveCount(7);
   await settle(page);
 }
 
