@@ -32,6 +32,7 @@ photo.toollyst.com 에서 작업하는 모든 에이전트가 반드시 지켜�
      - `app/layout.tsx` `<head>`의 Google Fonts `<link>`(preconnect 포함)로 불러옵니다.
      - font-family는 `src/app/styles/globals.css`의 `@theme inline`에 정의합니다.
      - 폰트를 추가할 때는 같은 URL에 family를 추가하고, 필요한 weight만 요청합니다.
+   - **무거운 코드(WASM, AI 모델, 디코더)는 번들에 넣지 않고 공개 CDN(jsDelivr, Hugging Face)에서 필요할 때 불러옵니다.** 버전이나 커밋을 URL에 고정하고, `import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url)`로 불러옵니다. 앱 쪽 URL은 `src/shared/config/cdn.ts`, 엔진 레이어의 URL은 그 레이어 폴더에 둡니다.
 
 ## 아키텍처: FSD (Feature-Sliced Design)
 
@@ -78,7 +79,7 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 | 창 | `src/widgets/` — `photos-panel`, `steps-panel`, `photo-canvas`, `editor-tabs`, `tools-panel`, `settings-panel`, `status-bar`, `app-header`, `mobile-nav`, `command-palette` |
 | 사진과 파이프라인 | `src/entities/photo` — 단계(툴 신청서) 목록, 렌더 워커 연동, Undo/Redo (zustand) |
 | 캔버스 엔진과 툴 | `packages/engine`, `packages/tools` (위 "FSD 밖의 모듈") |
-| 공통 동작 | `src/features/` — `open-photo`, `edit-steps`, `undo-redo`, `compare-view`(캔버스 표시), `step-form`(툴 폼, lab 인스펙터), `canvas-handles`(크롭 프레임 등), `download-image`, `workspace-layout`, `photo-history`(OPFS), `command-palette`, `theme-toggle`, `presets`, `samples`, `starred`(별표한 도구와 프리셋을 목록 맨 위에 고정. localStorage에 저장하고, 도구는 boot script로 첫 페인트부터 보여 줌), `guided-tour`(driver.js 안내 투어. 첫 방문 때 Start(`/`)에서만 저절로 시작하고, Start의 "Take the tour"와 ⌘K로 다시 봄. 화면에 보이는 창만 가리키고, 가리킬 곳은 `data-tour` 속성과 `.ws-*` 클래스. 창 구조를 바꾸면 `model/steps.ts`도 고침) |
+| 공통 동작 | `src/features/` — `open-photo`(HEIC는 열 때 JPEG로 바꿈. Safari는 자체 디코딩, 나머지는 libheif를 CDN에서 불러옴), `edit-steps`("Use these steps on all photos": 단계를 다른 모든 사진에 복사. 사진을 합치는 단계는 복사하지 않음. toast의 Undo로 한 번에 되돌림), `undo-redo`, `compare-view`(캔버스 표시), `step-form`(툴 폼, lab 인스펙터), `canvas-handles`(크롭 프레임 등), `download-image`(Photos 창의 "Download all": 모든 사진의 출력을 ZIP 하나로. 분할 출력은 파일마다, PDF 출력은 PDF로), `workspace-layout`, `photo-history`(OPFS), `command-palette`, `theme-toggle`, `presets`, `samples`, `starred`(별표한 도구와 프리셋을 목록 맨 위에 고정. localStorage에 저장하고, 도구는 boot script로 첫 페인트부터 보여 줌), `guided-tour`(driver.js 안내 투어. 첫 방문 때 Start(`/`)에서만 저절로 시작하고, Start의 "Take the tour"와 ⌘K로 다시 봄. 화면에 보이는 창만 가리키고, 가리킬 곳은 `data-tour` 속성과 `.ws-*` 클래스. 창 구조를 바꾸면 `model/steps.ts`도 고침) |
 
 - 상태는 zustand 스토어로 관리하고, 각 슬라이스의 `model/`에 둡니다.
 - 정적 HTML과 첫 렌더가 달라지지 않도록, 브라우저에서만 알 수 있는 값(localStorage, OPFS, 테마)은 mount 후에 반영합니다.
@@ -108,8 +109,11 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 **여러 사진을 쓰는 툴과 여러 파일 출력**
 
 - 다른 사진을 읽는 레이어는 `prop.photos`로 사진 id 목록을 받고, 렌더러에서 `context.photo(id)`로 그 사진의 최신 결과를 얻습니다. 워커가 그 사진의 결과를 캐시 키에 넣으므로, 그 사진이 바뀌면 이 사진도 다시 계산됩니다(`src/entities/photo`가 다시 실행을 예약합니다).
-- 툴을 추가하면 비어 있는 `photos` 필드는 다른 열린 사진으로 채워집니다. 도구 페이지에서 여러 장을 한 번에 열면 마지막 사진 하나에만 단계가 추가됩니다.
+- 툴을 추가하면 비어 있는 `photos` 필드는 다른 열린 사진으로 채워집니다. 도구 페이지에서 여러 장을 한 번에 열면 **첫 사진** 하나에만 단계가 추가되고, 나머지는 연 순서대로 채워집니다(PDF 페이지, 콜라주 자리). 그 사진이 열립니다.
 - `split` 레이어(`role: 'output'`)는 결과를 격자로 잘라 여러 파일로 인코딩합니다. 출력 화면은 자른 선과 파일 목록, ZIP 다운로드, 공유(지원하는 브라우저만)를 보여 줍니다.
+- `pdf` 레이어(`role: 'output'`)는 이 사진을 1쪽으로, `photos`의 사진을 다음 쪽으로 해서 PDF 하나를 만듭니다(`render/pdf.ts`, 각 쪽은 JPEG 그대로). 이미지 출력은 미리보기로 남고, 다운로드와 "Download all"은 PDF를 저장합니다.
+- `cutout` 레이어는 U²-Netp(4.5 MB, Apache-2.0)를 ONNX Runtime Web(CPU)으로 돌려 피사체를 찾습니다. 런타임과 모델은 CDN에서 처음 한 번 불러오고, 모델은 Cache API에 둡니다. 같은 입력의 마스크는 다시 계산하지 않습니다.
+- 느린 레이어는 `context.status('…')`로 지금 하는 일을 알립니다. 계산하는 동안 캔버스에 "Recalculating" 대신 보입니다.
 
 **프리셋**은 여러 단계를 한 번에 적용하는 묶음입니다. 한 번의 Undo로 되돌려지고, 적용된 단계는 각각 따로 고칠 수 있습니다.
 
@@ -215,7 +219,8 @@ pnpm test:e2e  # 빌드 후 Playwright E2E 테스트 (e2e/)
 
 - E2E 테스트는 `e2e/`에 있고, 정적 빌드(`out/`)를 띄워 Playwright로 데스크톱과 모바일 두 환경에서 실행합니다.
 - `e2e/fixtures.ts`의 `test`를 씁니다. **콘솔 에러가 하나라도 나면 테스트가 실패**합니다.
-- 테스트용 이미지는 코드로 만듭니다(`photo()`). 바이너리 파일을 커밋하지 않습니다.
+- 테스트용 이미지는 코드로 만듭니다(`photo()`, `heicPhoto()`, `jpegWithExif()`). 바이너리 파일을 커밋하지 않습니다.
+- 테스트는 실제 CDN에 요청하지 않습니다. CDN에서 불러오는 코드는 `stubHeicDecoder`, `stubCutoutModel`처럼 대역으로 가로채 테스트합니다. 새로 CDN 코드를 쓰면 대역도 함께 만듭니다.
 - 사진 열기는 파일 선택, 드래그 앤 드롭, 붙여넣기를 모두 확인합니다(`openWithPicker`, `dragFiles`, `pasteFiles`). 드래그는 드롭, 이탈, 취소까지 확인합니다.
 - 길이를 예측할 수 없는 값은 `LONG_NAME`처럼 아주 긴 값으로 확인하고, `expectNoHorizontalOverflow`로 넘침이 없는지 검사합니다.
 - 새로고침 후 첫 화면이 최종 화면과 같아야 합니다. 깜빡임이나 레이아웃 튐도 버그로 봅니다.
