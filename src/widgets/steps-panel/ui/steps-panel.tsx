@@ -87,8 +87,11 @@ function Delta({ from, to }: { from: number; to: number }) {
   );
 }
 
-const rowClass =
-  'relative flex items-center rounded-xl transition-colors hover:bg-muted aria-[current=true]:bg-brand/10 data-[drop=after]:after:absolute data-[drop=after]:after:inset-x-1 data-[drop=after]:after:-bottom-px data-[drop=after]:after:h-0.5 data-[drop=after]:after:rounded-full data-[drop=after]:after:bg-brand data-[drop=before]:before:absolute data-[drop=before]:before:inset-x-1 data-[drop=before]:before:-top-px data-[drop=before]:before:h-0.5 data-[drop=before]:before:rounded-full data-[drop=before]:before:bg-brand';
+/** Shows where a dragged step or tool will land. */
+const dropClass =
+  'relative data-[drop=after]:after:absolute data-[drop=after]:after:inset-x-1 data-[drop=after]:after:-bottom-px data-[drop=after]:after:h-0.5 data-[drop=after]:after:rounded-full data-[drop=after]:after:bg-brand data-[drop=before]:before:absolute data-[drop=before]:before:inset-x-1 data-[drop=before]:before:-top-px data-[drop=before]:before:h-0.5 data-[drop=before]:before:rounded-full data-[drop=before]:before:bg-brand';
+
+const rowClass = `${dropClass} flex items-center rounded-xl transition-colors hover:bg-muted aria-[current=true]:bg-brand/10`;
 
 const mainClass =
   'flex min-w-0 flex-1 items-center gap-2 rounded-xl py-1.5 pr-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40';
@@ -255,11 +258,11 @@ function Pipeline({
         );
       })}
 
-      <li className={rowClass} {...dropProps('end', count)}>
+      <li className={cn(dropClass, 'pt-1')} {...dropProps('end', count)}>
         <button
           type="button"
           onClick={onAddTool}
-          className="ml-4 flex h-8 w-full items-center gap-1.5 rounded-xl border border-dashed px-2.5 text-xs text-muted-foreground transition-colors hover:border-brand/50 hover:text-brand"
+          className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed text-xs font-medium text-muted-foreground transition-colors outline-none hover:border-brand/50 hover:bg-brand/5 hover:text-brand focus-visible:ring-2 focus-visible:ring-ring/40"
         >
           <PlusIcon className="size-3.5" />
           Add a tool
