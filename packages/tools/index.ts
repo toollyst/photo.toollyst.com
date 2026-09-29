@@ -109,6 +109,8 @@ export const tools: readonly AnyTool[] = [
   pngToWebp,
 ];
 
+export { presets } from './presets';
+
 /** Tools shown in the workspace tool list and command palette. */
 export const listedTools: readonly AnyTool[] = tools.filter(
   (tool) => tool.listed !== false,
