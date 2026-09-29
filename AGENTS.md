@@ -137,6 +137,9 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
   - FAQ는 실제로 검색되는 질문 3~6개로 구성합니다. 답은 첫 문장만 읽어도 이해되게 씁니다.
   - `related`에 관련 도구 3개를 넣습니다. 도구 페이지끼리 서로 링크됩니다.
   - 도구가 실제로 하는 일만 씁니다. 없는 기능(예: HEIC 열기)을 약속하지 않습니다.
+  - 출력이 JPEG로 다시 저장되는 경우(형식을 지정하지 않은 뒤집기, 90° 회전 등)에는 "lossless", "No quality loss"라고 쓰지 않습니다. "resampling 없음", "눈에 띄는 손실 없음"처럼 씁니다. 숫자나 동작은 엔진 spec과 도구 정의에서 확인하고 씁니다.
+  - FAQ 질문은 다른 도구 페이지와 겹치지 않게 합니다(예외는 `Are my photos uploaded?` 하나). 변형 페이지(`png-to-jpg` 등)와 상위 도구(`convert-image`)가 같은 질문으로 경쟁하지 않게, 구체적인 질문은 변형 페이지에만 둡니다.
+  - 개인정보 답변은 도구의 동작으로 씁니다. 예: "No. The photo is flipped in your browser, and it never leaves your device."
 - 본문은 정적 HTML에 들어가야 합니다. 도구 페이지 내용을 mount 후에만 렌더링하지 않습니다.
 - `robots.txt`, `sitemap.xml`, `llms.txt`는 `src/app/seo`에서 만들고, `app/`에는 `force-static` 진입점만 둡니다.
 - 공유 이미지(OG)는 외부 CDN에 올리고 `siteConfig.ogImage`에 URL을 넣습니다. Vercel에서 이미지를 생성하거나 서빙하지 않습니다(`opengraph-image.tsx` 금지).
