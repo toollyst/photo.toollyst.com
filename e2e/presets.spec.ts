@@ -120,6 +120,14 @@ test('a preset row expands to its steps, and is removed in one action', async ({
   await expect(stepsPanel.getByRole('listitem')).toHaveCount(2);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(stepsPanel).toContainText('Web Ready');
+
+  // The row itself bypasses and removes the preset too.
+  const row = stepsPanel.getByRole('listitem').filter({ hasText: 'Web Ready' });
+  await row.hover();
+  await row.getByRole('button', { name: 'Bypass Web Ready' }).click();
+  await expect(row).toContainText('bypassed');
+  await row.getByRole('button', { name: 'Remove Web Ready' }).click();
+  await expect(stepsPanel.getByRole('listitem')).toHaveCount(2);
 });
 
 test('ungrouping a preset leaves its steps as separate rows', async ({

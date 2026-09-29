@@ -1,95 +1,30 @@
 'use client';
 
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  EllipsisIcon,
-  EyeIcon,
-  EyeOffIcon,
-  Trash2Icon,
-} from 'lucide-react';
-
 import { usePhotoStore } from '@/src/entities/photo';
-import { cn } from '@/src/shared/lib/utils';
-import { IconButton } from '@/src/shared/ui/icon-button';
-import { Button } from '@/src/shared/ui/shadcn/button';
-import { ButtonGroup } from '@/src/shared/ui/shadcn/button-group';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/src/shared/ui/shadcn/dropdown-menu';
+
+import { RowActions } from './row-actions';
 
 type StepActionsProps = {
   photoId: string;
   index: number;
-  count: number;
+  name: string;
   enabled: boolean;
-  className?: string;
 };
 
-const groupButton = 'bg-background text-muted-foreground';
-
-/** Bypass, plus a menu to move or remove, for the selected step. */
+/** Bypass and remove, at the end of a step row. Moving is by dragging. */
 export function StepActions({
   photoId,
   index,
-  count,
+  name,
   enabled,
-  className,
 }: StepActionsProps) {
-  const { toggleStep, moveStep, removeStep } = usePhotoStore.getState();
+  const { toggleStep, removeStep } = usePhotoStore.getState();
   return (
-    <ButtonGroup className={className}>
-      <IconButton
-        variant="outline"
-        size="icon-xs"
-        className={cn(groupButton, !enabled && 'text-warning')}
-        label={enabled ? 'Bypass step' : 'Turn step back on'}
-        aria-pressed={!enabled}
-        icon={enabled ? <EyeIcon /> : <EyeOffIcon />}
-        onClick={() => toggleStep(photoId, index)}
-      />
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              variant="outline"
-              size="icon-xs"
-              aria-label="More step actions"
-              className={groupButton}
-            />
-          }
-        >
-          <EllipsisIcon />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-40">
-          <DropdownMenuItem
-            disabled={index === 0}
-            onClick={() => moveStep(photoId, index, index - 1)}
-          >
-            <ArrowUpIcon />
-            Move up
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={index === count - 1}
-            onClick={() => moveStep(photoId, index, index + 1)}
-          >
-            <ArrowDownIcon />
-            Move down
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            onClick={() => removeStep(photoId, index)}
-          >
-            <Trash2Icon />
-            Remove step
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </ButtonGroup>
+    <RowActions
+      name={name}
+      enabled={enabled}
+      onToggle={() => toggleStep(photoId, index)}
+      onRemove={() => removeStep(photoId, index)}
+    />
   );
 }

@@ -27,7 +27,8 @@ import {
 import {
   currentStepDrag,
   endStepDrag,
-  SelectionActions,
+  GroupActions,
+  StepActions,
   startStepDrag,
 } from '@/src/features/edit-steps';
 import { SavePresetButton, SavePresetDialog } from '@/src/features/presets';
@@ -186,6 +187,7 @@ function Pipeline({
     const tool = getTool(step.toolId);
     const result = results?.steps[step.id];
     const Icon = tool?.icon ?? ListOrderedIcon;
+    const name = tool?.name ?? 'Unavailable tool';
     const on = isStepOn(photo, step);
     const detail = !on
       ? 'bypassed'
@@ -225,7 +227,7 @@ function Pipeline({
             <span className="flex items-center gap-1.5 text-sm font-medium">
               <Icon className="size-3.5 text-muted-foreground" />
               <span className={cn('whitespace-nowrap', !on && 'line-through')}>
-                {tool?.name ?? 'Unavailable tool'}
+                {name}
               </span>
             </span>
             <span
@@ -241,6 +243,12 @@ function Pipeline({
             </span>
           </span>
         </button>
+        <StepActions
+          photoId={photo.id}
+          index={index}
+          name={name}
+          enabled={step.enabled}
+        />
       </li>
     );
   };
@@ -346,6 +354,12 @@ function Pipeline({
                   </span>
                 </span>
               </button>
+              <GroupActions
+                photoId={photo.id}
+                groupId={group.id}
+                name={group.name}
+                enabled={group.enabled}
+              />
             </li>
             {open
               ? photo.steps
@@ -432,7 +446,6 @@ export function StepsPanel({
   return (
     <Panel
       title="Steps"
-      actions={photo ? <SelectionActions photo={photo} /> : null}
       className={className}
       style={style}
       footer={photo ? <OutputRow photo={photo} results={results} /> : null}

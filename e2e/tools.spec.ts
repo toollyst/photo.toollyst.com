@@ -20,7 +20,7 @@ test('a tool renders in the worker and its form updates the output', async ({
   await expect(canvas).toContainText('160×100');
 
   const scale = settingsPanel.getByRole('spinbutton');
-  await stepsPanel.getByRole('button', { name: /Resize Image/ }).click();
+  await stepsPanel.getByRole('button', { name: /^Resize Image/ }).click();
   await settingsPanel.getByRole('spinbutton').first().fill('25');
   await expect(scale.first()).toHaveValue('25');
   await stepsPanel.getByRole('button', { name: /^Output/ }).click();
@@ -68,6 +68,42 @@ test('undo removes an added tool and redo brings it back', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+z');
   await expect(stepsPanel).not.toContainText('Rotate & Flip');
   await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(stepsPanel).toContainText('Rotate & Flip');
+});
+
+test('each step row bypasses and removes its own step', async ({ page }) => {
+  const { toolsPanel, stepsPanel } = ui(page);
+  await openWithPicker(page, [photo()]);
+  await toolsPanel.getByRole('button', { name: 'Rotate & Flip' }).click();
+  await toolsPanel
+    .getByRole('button', { name: 'Black & White', exact: true })
+    .click();
+  // Moving is by dragging, so the window header holds no step actions.
+  await expect(stepsPanel.locator('header').getByRole('button')).toHaveCount(0);
+
+  const bw = stepsPanel
+    .getByRole('listitem')
+    .filter({ hasText: 'Black & White' });
+  await bw.hover();
+  await bw.getByRole('button', { name: 'Bypass Black & White' }).click();
+  await expect(bw).toContainText('bypassed');
+  // A bypassed row keeps its switch in view.
+  await page.mouse.move(0, 0);
+  const turnOn = bw.getByRole('button', {
+    name: 'Turn Black & White back on',
+  });
+  await expect(turnOn).toBeVisible();
+  await turnOn.click();
+  await expect(bw).not.toContainText('bypassed');
+
+  const rotate = stepsPanel
+    .getByRole('listitem')
+    .filter({ hasText: 'Rotate & Flip' });
+  await rotate.hover();
+  await rotate.getByRole('button', { name: 'Remove Rotate & Flip' }).click();
+  await expect(stepsPanel).not.toContainText('Rotate & Flip');
+  await expect(stepsPanel).toContainText('Black & White');
+  await page.keyboard.press('ControlOrMeta+z');
   await expect(stepsPanel).toContainText('Rotate & Flip');
 });
 

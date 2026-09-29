@@ -83,7 +83,7 @@ test('selecting tabs, photos and steps keeps every item the same size', async ({
     () => tabs.nth(0).click(),
     () => photoRows.nth(1).getByRole('button').first().click(),
     () => stepsPanel.getByRole('button', { name: /^Source/ }).click(),
-    () => stepsPanel.getByRole('button', { name: /Resize Image/ }).click(),
+    () => stepsPanel.getByRole('button', { name: /^Resize Image/ }).click(),
     () => stepsPanel.getByRole('button', { name: /^Output/ }).click(),
   ];
   const problems: string[] = [];
