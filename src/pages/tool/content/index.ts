@@ -32,7 +32,9 @@ import { gradientOverlay } from './gradient-overlay';
 import { gridSplit } from './grid-split';
 import { halftoneEffect } from './halftone-effect';
 import { heicToJpg } from './heic-to-jpg';
+import { imageToPdf } from './image-to-pdf';
 import { invertColors } from './invert-colors';
+import { jpgToPdf } from './jpg-to-pdf';
 import { jpgToPng } from './jpg-to-png';
 import { jpgToWebp } from './jpg-to-webp';
 import { lightLeak } from './light-leak';
@@ -46,6 +48,7 @@ import { photoToSketch } from './photo-to-sketch';
 import { pixelArt } from './pixel-art';
 import { pixelateImage } from './pixelate-image';
 import { pngToJpg } from './png-to-jpg';
+import { pngToPdf } from './png-to-pdf';
 import { pngToWebp } from './png-to-webp';
 import { polaroidFrame } from './polaroid-frame';
 import { removeBackground } from './remove-background';
@@ -97,7 +100,9 @@ export const toolPageContent: Readonly<Record<string, ToolPageContent>> = {
   'grid-split': gridSplit,
   'halftone-effect': halftoneEffect,
   'heic-to-jpg': heicToJpg,
+  'image-to-pdf': imageToPdf,
   'invert-colors': invertColors,
+  'jpg-to-pdf': jpgToPdf,
   'jpg-to-png': jpgToPng,
   'jpg-to-webp': jpgToWebp,
   'light-leak': lightLeak,
@@ -111,6 +116,7 @@ export const toolPageContent: Readonly<Record<string, ToolPageContent>> = {
   'pixel-art': pixelArt,
   'pixelate-image': pixelateImage,
   'png-to-jpg': pngToJpg,
+  'png-to-pdf': pngToPdf,
   'png-to-webp': pngToWebp,
   'polaroid-frame': polaroidFrame,
   'remove-background': removeBackground,

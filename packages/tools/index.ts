@@ -37,7 +37,9 @@ import { gradientOverlay } from './gradient-overlay';
 import { gridSplit } from './grid-split';
 import { halftoneEffect } from './halftone-effect';
 import { heicToJpg } from './heic-to-jpg';
+import { imageToPdf } from './image-to-pdf';
 import { invertColors } from './invert-colors';
+import { jpgToPdf } from './jpg-to-pdf';
 import { jpgToPng } from './jpg-to-png';
 import { jpgToWebp } from './jpg-to-webp';
 import { lightLeak } from './light-leak';
@@ -51,6 +53,7 @@ import { photoToSketch } from './photo-to-sketch';
 import { pixelArt } from './pixel-art';
 import { pixelateImage } from './pixelate-image';
 import { pngToJpg } from './png-to-jpg';
+import { pngToPdf } from './png-to-pdf';
 import { pngToWebp } from './png-to-webp';
 import { polaroidFrame } from './polaroid-frame';
 import { removeBackground } from './remove-background';
@@ -134,6 +137,9 @@ export const tools: readonly AnyTool[] = [
   mergeImages,
   carouselSplitter,
   gridSplit,
+  imageToPdf,
+  jpgToPdf,
+  pngToPdf,
   // Convert
   convertImage,
   heicToJpg,
