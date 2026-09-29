@@ -1,10 +1,11 @@
 'use client';
 
 import { listedTools } from '@photo/tools';
-import { ShieldCheckIcon } from 'lucide-react';
+import { LayoutGridIcon, ShieldCheckIcon } from 'lucide-react';
 import Link from 'next/link';
 
 import { PhotoDropzone } from '@/src/features/open-photo';
+import { showSamples } from '@/src/features/samples';
 import { useFeedbackStore } from '@/src/features/send-feedback';
 import { siteConfig } from '@/src/shared/config/site';
 import {
@@ -55,6 +56,24 @@ export function HomePage() {
       </header>
 
       <PhotoDropzone />
+
+      <section
+        aria-labelledby="samples"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3"
+      >
+        <div className="grid min-w-0 gap-0.5">
+          <h2 id="samples" className="font-heading text-base font-semibold">
+            See presets on a sample photo
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Ready-made results for Instagram, shop listings, email and more.
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onClick={showSamples}>
+          <LayoutGridIcon data-icon="inline-start" />
+          See samples
+        </Button>
+      </section>
 
       <section aria-labelledby="how-it-works" className="grid gap-3">
         <h2 id="how-it-works" className="font-heading text-lg font-semibold">

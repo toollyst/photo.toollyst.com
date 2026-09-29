@@ -2,7 +2,7 @@
 
 import type { PresetDefinition } from '@photo/engine';
 import { getTool, presets } from '@photo/tools';
-import { ImageIcon } from 'lucide-react';
+import { ImageIcon, LayersIcon, type LucideIcon } from 'lucide-react';
 import Image from 'next/image';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -10,13 +10,16 @@ import {
   formatBytes,
   formatDimensions,
   formatImageType,
+  percentChange,
 } from '@/src/shared/lib/format';
 import { cn } from '@/src/shared/lib/utils';
+import { HelpTip } from '@/src/shared/ui/help-tip';
 import { Skeleton } from '@/src/shared/ui/shadcn/skeleton';
 
 import { openSample } from '../lib/open-sample';
 import { renderPresetSample, type SampleResult } from '../lib/render-preset';
 import { sampleImage } from '../lib/sample-image';
+import { SAMPLE_SECTIONS, type SampleUse } from '../model/uses';
 
 type Rendered = { result?: SampleResult; failed?: boolean };
 
@@ -54,12 +57,19 @@ const renderOriginal = () => {
   return originalResult;
 };
 
-const stepNames = (preset: PresetDefinition) =>
-  preset.steps
-    .map((step) => getTool(step.toolId)?.name ?? 'Unavailable tool')
-    .join(' → ');
+const chipClass =
+  'inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10.5px] whitespace-nowrap text-muted-foreground';
 
-function Preview({ state, alt }: { state: Rendered; alt: string }) {
+/** The picture, with where it's used as a tag in the corner. */
+function Preview({
+  state,
+  alt,
+  tag,
+}: {
+  state: Rendered;
+  alt: string;
+  tag: string;
+}) {
   return (
     <span className="relative block aspect-4/3 overflow-hidden rounded-xl bg-checkerboard">
       {state.result ? (
@@ -77,91 +87,220 @@ function Preview({ state, alt }: { state: Rendered; alt: string }) {
       ) : (
         <Skeleton className="absolute inset-0 rounded-none" />
       )}
+      <span className="absolute top-2 left-2 rounded-full bg-background/90 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shadow-sm backdrop-blur">
+        {tag}
+      </span>
     </span>
   );
 }
 
-function Facts({ state }: { state: Rendered }) {
+/** Size, format and file size as chips. Same row height while rendering. */
+function Specs({ state, from }: { state: Rendered; from?: number }) {
   const { result } = state;
+  if (!result) {
+    return (
+      <span className="flex gap-1">
+        <span className={chipClass}>
+          {state.failed ? 'Not rendered' : 'Rendering…'}
+        </span>
+      </span>
+    );
+  }
+  const change = from === undefined ? null : percentChange(from, result.size);
   return (
-    <span className="block px-1 font-mono text-[11px] whitespace-nowrap text-muted-foreground">
-      {result
-        ? `${formatDimensions(result.width, result.height)} · ${formatImageType(result.type)} · ${formatBytes(result.size)}`
-        : state.failed
-          ? 'Not rendered'
-          : 'Rendering…'}
-    </span>
+    <ul aria-label="Output" className="flex flex-wrap gap-1">
+      <li className={chipClass}>
+        {formatDimensions(result.width, result.height)}
+      </li>
+      <li className={chipClass}>{formatImageType(result.type)}</li>
+      <li className={chipClass}>{formatBytes(result.size)}</li>
+      {change === null ? null : (
+        <li
+          className={cn(
+            chipClass,
+            change <= 0
+              ? 'bg-success/10 text-success'
+              : 'bg-warning/10 text-warning',
+          )}
+        >
+          {change > 0 ? '+' : ''}
+          {change}%
+        </li>
+      )}
+    </ul>
   );
 }
 
 const cardClass =
-  'relative grid min-w-0 grid-cols-1 content-start gap-2 rounded-2xl border p-2 pb-2.5';
+  'relative flex min-w-0 flex-col gap-2 rounded-2xl border bg-card p-2 pb-2.5';
 
-/** The whole card opens the sample: the name's button stretches over it. */
-function PresetCard({ preset }: { preset: PresetDefinition }) {
+/** The whole card opens the sample: the title's button stretches over it. */
+function UseCard({
+  preset,
+  use,
+  sourceSize,
+}: {
+  preset: PresetDefinition;
+  use?: SampleUse;
+  sourceSize?: number;
+}) {
   const render = useCallback(() => renderPresetSample(preset), [preset]);
   const state = useRendered(render);
+  const title = use?.title ?? preset.name;
   return (
     <li
       className={cn(
         cardClass,
-        'bg-card transition-colors hover:border-brand/50 hover:bg-brand/5 has-focus-visible:ring-2 has-focus-visible:ring-ring/40',
+        'transition-colors hover:border-brand/50 hover:bg-brand/5 has-focus-visible:ring-2 has-focus-visible:ring-ring/40',
       )}
     >
-      <Preview state={state} alt={`The sample photo after ${preset.name}`} />
-      <h2 className="px-1 text-sm font-medium">
-        <button
-          type="button"
-          aria-label={`Open the sample with ${preset.name}`}
-          onClick={() => void openSample(preset)}
-          className="flex min-w-0 items-center gap-1.5 text-left outline-none after:absolute after:inset-0 after:rounded-2xl"
+      <Preview
+        state={state}
+        alt={`The sample photo after ${preset.name}`}
+        tag={use?.tag ?? 'Preset'}
+      />
+      <div className="grid grid-cols-1 gap-0.5 px-1">
+        <h3 className="text-sm font-semibold">
+          <button
+            type="button"
+            onClick={() => void openSample(preset)}
+            className="text-left outline-none after:absolute after:inset-0 after:rounded-2xl"
+          >
+            {title}
+          </button>
+        </h3>
+        <p className="text-xs text-muted-foreground">
+          {use?.tip ?? preset.description}
+        </p>
+      </div>
+      <div className="px-1">
+        <Specs state={state} from={sourceSize} />
+      </div>
+      <div className="mt-auto flex min-w-0 items-center gap-1.5 border-t px-1 pt-2 text-xs">
+        <preset.icon className="size-3.5 shrink-0 text-brand" />
+        <span className="font-medium whitespace-nowrap">{preset.name}</span>
+        <span className="whitespace-nowrap text-muted-foreground">
+          {preset.steps.length} {preset.steps.length === 1 ? 'step' : 'steps'}
+        </span>
+        {/* Above the card's stretched button, so it can be hovered. */}
+        <HelpTip
+          label={`Steps in ${preset.name}`}
+          className="relative z-10 ml-auto"
         >
-          <preset.icon className="size-4 shrink-0 text-muted-foreground" />
-          <span className="whitespace-nowrap">{preset.name}</span>
-        </button>
-      </h2>
-      <p className="px-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-        {stepNames(preset)}
-      </p>
-      <Facts state={state} />
+          <ol className="grid list-inside list-decimal gap-1">
+            {preset.steps.map((step, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: steps never reorder here.
+              <li key={index}>
+                {getTool(step.toolId)?.name ?? 'Unavailable tool'}
+              </li>
+            ))}
+          </ol>
+        </HelpTip>
+      </div>
     </li>
   );
 }
 
+type Section = {
+  id: string;
+  title: string;
+  icon: LucideIcon;
+  cards: { preset: PresetDefinition; use?: SampleUse }[];
+};
+
+/** Presets grouped by where the result goes; any preset not placed yet comes last. */
+function sections(): Section[] {
+  const byId = new Map(presets.map((preset) => [preset.id, preset]));
+  const placed = new Set<string>();
+  const out: Section[] = SAMPLE_SECTIONS.map((section) => ({
+    id: section.id,
+    title: section.title,
+    icon: section.icon,
+    cards: section.uses.flatMap((use) => {
+      const preset = byId.get(use.presetId);
+      if (!preset) return [];
+      placed.add(preset.id);
+      return [{ preset, use }];
+    }),
+  }));
+  const rest = presets.filter((preset) => !placed.has(preset.id));
+  if (rest.length) {
+    out.push({
+      id: 'more',
+      title: 'More presets',
+      icon: LayersIcon,
+      cards: rest.map((preset) => ({ preset })),
+    });
+  }
+  return out.filter((section) => section.cards.length);
+}
+
+const gridClass = 'grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3';
+
 /**
- * The Samples tab: one photo drawn in code, run through every built-in preset
- * by the real engine. Nothing here is saved; a card opens it as a photo.
+ * The Samples tab: one photo drawn in code, finished by every built-in preset
+ * for the job it's made for. Nothing here is saved; a card opens it as a photo.
  */
 export function SamplesGallery() {
   const source = useRendered(renderOriginal);
   return (
-    <article className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-6 px-4 py-8 lg:px-8 lg:py-10">
-      <header className="grid grid-cols-1 gap-2">
-        <h1 className="font-heading text-2xl font-bold tracking-tight lg:text-3xl">
-          What each preset does
-        </h1>
-        <p className="max-w-prose text-sm text-muted-foreground">
-          One sample photo, run through every preset in your browser. Pick one
-          to open it with its steps, then change anything.
-        </p>
+    <article className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-8 px-4 py-8 lg:px-8 lg:py-10">
+      <header className="grid grid-cols-1 gap-4">
+        <div className="grid grid-cols-1 gap-1.5">
+          <h1 className="font-heading text-2xl font-bold tracking-tight lg:text-3xl">
+            Where to use each preset
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            One sample photo, ready for real jobs. Open a card to see its steps.
+          </p>
+        </div>
+        <ul aria-label="Sample photo" className={gridClass}>
+          <li className={cn(cardClass, 'border-dashed bg-transparent')}>
+            <Preview
+              state={source}
+              alt="The sample photo before any preset"
+              tag="Original"
+            />
+            <h2 className="flex min-w-0 items-center gap-1.5 px-1 text-sm font-semibold">
+              <ImageIcon className="size-4 shrink-0 text-muted-foreground" />
+              Sample photo
+            </h2>
+            <div className="px-1">
+              <Specs state={source} />
+            </div>
+          </li>
+        </ul>
       </header>
-      <ul
-        aria-label="Preset samples"
-        className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3"
-      >
-        <li className={cn(cardClass, 'border-dashed')}>
-          <Preview state={source} alt="The sample photo before any preset" />
-          <h2 className="flex min-w-0 items-center gap-1.5 px-1 text-sm font-medium">
-            <ImageIcon className="size-4 shrink-0 text-muted-foreground" />
-            <span className="whitespace-nowrap">Original</span>
+      {sections().map((section) => (
+        <section
+          key={section.id}
+          aria-labelledby={`samples-${section.id}`}
+          className="grid grid-cols-1 gap-3"
+        >
+          <h2
+            id={`samples-${section.id}`}
+            className="flex items-center gap-2 font-heading text-lg font-semibold"
+          >
+            <span className="grid size-7 place-items-center rounded-lg bg-brand/10 text-brand">
+              <section.icon className="size-4" />
+            </span>
+            {section.title}
+            <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
+              {section.cards.length}
+            </span>
           </h2>
-          <p className="px-1 text-xs text-muted-foreground">No steps</p>
-          <Facts state={source} />
-        </li>
-        {presets.map((preset) => (
-          <PresetCard key={preset.id} preset={preset} />
-        ))}
-      </ul>
+          <ul aria-label={section.title} className={gridClass}>
+            {section.cards.map(({ preset, use }) => (
+              <UseCard
+                key={preset.id}
+                preset={preset}
+                use={use}
+                sourceSize={source.result?.size}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
     </article>
   );
 }

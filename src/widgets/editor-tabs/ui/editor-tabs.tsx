@@ -4,7 +4,12 @@ import { HomeIcon, ImageIcon, LayoutGridIcon, XIcon } from 'lucide-react';
 
 import { usePhotoStore } from '@/src/entities/photo';
 import { OpenPhotoButton } from '@/src/features/open-photo';
-import { useSamplesStore } from '@/src/features/samples';
+import {
+  closeSamples,
+  leaveSamples,
+  showSamples,
+  useSamplesStore,
+} from '@/src/features/samples';
 import { shortenMiddle } from '@/src/shared/lib/format';
 import { cn } from '@/src/shared/lib/utils';
 
@@ -16,9 +21,9 @@ export function EditorTabs() {
   const tabs = usePhotoStore((s) => s.tabs);
   const photos = usePhotoStore((s) => s.photos);
   const activeId = usePhotoStore((s) => s.activeId);
+  const samplesTab = useSamplesStore((s) => s.tab);
   const samples = useSamplesStore((s) => s.open);
   const { openPhoto, closeTab, showStart } = usePhotoStore.getState();
-  const { setOpen: setSamples } = useSamplesStore.getState();
   const onStart = activeId === null && !samples;
   const onSamples = activeId === null && samples;
 
@@ -35,7 +40,7 @@ export function EditorTabs() {
           aria-selected={onStart}
           data-selected={onStart}
           onClick={() => {
-            setSamples(false);
+            leaveSamples();
             showStart();
           }}
           className={tabClass}
@@ -43,20 +48,28 @@ export function EditorTabs() {
           <HomeIcon className="size-4" />
           Start
         </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={onSamples}
-          data-selected={onSamples}
-          onClick={() => {
-            setSamples(true);
-            showStart();
-          }}
-          className={tabClass}
-        >
-          <LayoutGridIcon className="size-4" />
-          Samples
-        </button>
+        {samplesTab ? (
+          <div className={cn(tabClass, 'pr-1')} data-selected={onSamples}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={onSamples}
+              onClick={showSamples}
+              className="flex items-center gap-2 outline-none"
+            >
+              <LayoutGridIcon className="size-4" />
+              Samples
+            </button>
+            <button
+              type="button"
+              aria-label="Close Samples"
+              onClick={closeSamples}
+              className="grid size-5 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <XIcon className="size-3.5" />
+            </button>
+          </div>
+        ) : null}
         {tabs.map((id) => {
           const photo = photos[id];
           if (!photo) return null;
