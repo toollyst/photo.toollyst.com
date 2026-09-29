@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "biome check",
     "format": "biome check --write",
+    "assets:publish": "bash scripts/publish-assets.sh",
     "test:e2e": "NEXT_PUBLIC_ADS_ENABLED=false NEXT_PUBLIC_ANALYTICS_ENABLED=false next build && playwright test"
   },
   "dependencies": {

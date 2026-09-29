@@ -33,7 +33,7 @@ photo.toollyst.com 에서 작업하는 모든 에이전트가 반드시 지켜�
      - font-family는 `src/app/styles/globals.css`의 `@theme inline`에 정의합니다.
      - 폰트를 추가할 때는 같은 URL에 family를 추가하고, 필요한 weight만 요청합니다.
    - **무거운 코드(WASM, AI 모델, 디코더)는 번들에 넣지 않고 공개 CDN(jsDelivr, Hugging Face)에서 필요할 때 불러옵니다.** 버전이나 커밋을 URL에 고정하고, `import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url)`로 불러옵니다. 앱 쪽 URL은 `src/shared/config/cdn.ts`, 엔진 레이어의 URL은 그 레이어 폴더에 둡니다.
-   - **우리 이미지(샘플 사진, 공유 이미지 등)는 공개 저장소 `toollyst/assets`에 올리고 jsDelivr(`cdnConfig.assets`, 태그 고정)로 불러옵니다.** 파일을 바꾸거나 추가하면 새 태그(`v2`…)를 올리고 `cdnConfig.assets`의 태그를 바꿉니다. 사진 출처는 그 저장소의 `CREDITS.md`에 적습니다.
+   - **우리 이미지(샘플 사진, 공유 이미지 등)는 공개 저장소 `toollyst/assets`에 올리고 jsDelivr(`cdnConfig.assets`, 태그 고정)로 불러옵니다.** 이 저장소는 프로젝트 옆 `../assets`에 체크아웃합니다. 파일을 바꾸거나 추가한 뒤 `pnpm assets:publish`를 실행하면 저장소 생성, 커밋과 push, 다음 태그(`v2`…), `cdnConfig.assets`의 태그 변경, jsDelivr 확인까지 한 번에 합니다(`--dry-run`으로 미리 보기). 바뀐 `cdn.ts`는 커밋한 뒤 배포합니다. 사진 출처는 그 저장소의 `CREDITS.md`에 적습니다.
 
 ## 아키텍처: FSD (Feature-Sliced Design)
 
