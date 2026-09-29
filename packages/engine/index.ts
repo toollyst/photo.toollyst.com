@@ -22,12 +22,14 @@ export { stableStringify } from './core/hash';
 export { readPath, splitPath } from './core/path';
 export type { LayerData, OutputSettings, Rect, Size } from './core/types';
 export { getLayerSpec, type LayerKind, layerSpecs } from './layers';
+export { LAYOUT_OPTIONS, LAYOUTS } from './layers/collage/spec';
 export {
   BLEND_MODES,
   COMMON_PIXEL_PROPS,
   type LayerRole,
   type LayerSpec,
   layerSchema,
+  type SplitSettings,
 } from './layers/define';
 export { FILTER_LOOKS } from './layers/filter/spec';
 export {
@@ -35,6 +37,7 @@ export {
   FIXED_ASPECT_OPTIONS,
   FORMAT_OPTIONS,
 } from './layers/options';
+export { photoRefs } from './layers/refs';
 export { REGION_PROPS } from './layers/region';
 export { type ResizeProps, resizeTarget } from './layers/resize/spec';
 export { TEXT_FONTS, TEXT_POSITIONS } from './layers/text/spec';
@@ -48,6 +51,7 @@ export type {
   OutputReport,
   StepJob,
   StepReport,
+  TileReport,
 } from './render/protocol';
 export {
   type BooleanProp,
@@ -57,6 +61,7 @@ export {
   normalizeProps,
   normalizeValue,
   type Option,
+  type PhotosProp,
   type PropSchema,
   type PropSpec,
   type PropsOf,

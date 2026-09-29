@@ -1,8 +1,8 @@
 import { hashString, stableStringify } from '../core/hash';
-import type { OutputSettings } from '../core/types';
 import { getLayerSpec, type LayerKind } from '../layers';
 import type { LayerRenderer, RenderContext } from '../layers/define';
 import { layerSchema } from '../layers/define';
+import { photoRefs } from '../layers/refs';
 import { renderers } from '../layers/renderers';
 import { normalizeProps, type PropSchema } from '../schema';
 import { createCanvas, toBitmap } from './canvas';
@@ -10,6 +10,7 @@ import { DEFAULT_OUTPUT, encodeBitmap, thumbnailOf } from './encode';
 import type {
   StepJob,
   StepReport,
+  TileReport,
   WorkerMessage,
   WorkerRequest,
 } from './protocol';
@@ -26,18 +27,27 @@ const scope = self as unknown as {
   onmessage: ((event: MessageEvent<WorkerRequest>) => void) | null;
 };
 
+/** What `output` layers set; carried from step to step. */
+type Settings = Pick<RenderContext, 'output' | 'split'>;
+
+const NO_SETTINGS: Settings = { output: null, split: null };
+
 type Entry = {
   chain: string;
   bitmap: ImageBitmap;
-  output: OutputSettings | null;
+  settings: Settings;
   report: StepReport;
 };
 
 type PhotoState = {
   source: Promise<ImageBitmap>;
+  /** The decoded source, once it is ready. */
+  ready: ImageBitmap | null;
   sourceType: string;
   revision: number;
   steps: Map<string, Entry>;
+  /** The last run's result, for other photos that combine this one. */
+  final: { bitmap: ImageBitmap; chain: string } | null;
   /** Runs one at a time, so a newer run never frees pixels an older one is reading. */
   queue: Promise<void>;
 };
@@ -46,6 +56,19 @@ const photos = new Map<string, PhotoState>();
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : 'This step failed.';
+
+/** The pixels another photo currently shows: its last result, else its source. */
+const photoPixels = (photoId: string): ImageBitmap | null => {
+  const photo = photos.get(photoId);
+  return photo?.final?.bitmap ?? photo?.ready ?? null;
+};
+
+/** Identifies what `photoPixels` returns, so steps that read it rerun when it changes. */
+const photoChain = (photoId: string): string => {
+  const photo = photos.get(photoId);
+  if (photo?.final) return photo.final.chain;
+  return photo?.ready ? `source:${photoId}` : `missing:${photoId}`;
+};
 
 /** Mixes a pixel layer's result over its input with the layer's opacity and blend mode. */
 function blendOver(
@@ -67,11 +90,11 @@ function blendOver(
 async function computeStep(
   input: ImageBitmap,
   step: StepJob,
-  inherited: OutputSettings | null,
+  inherited: Settings,
 ) {
-  const context: RenderContext = { output: inherited };
+  const context: RenderContext = { ...inherited, photo: photoPixels };
   if (!step.enabled) {
-    return { bitmap: input, output: inherited, passthrough: true };
+    return { bitmap: input, settings: inherited, passthrough: true };
   }
   let current = input;
   try {
@@ -96,25 +119,74 @@ async function computeStep(
     }
     return {
       bitmap: current,
-      output: context.output,
+      settings: { output: context.output, split: context.split },
       passthrough: current === input,
     };
   } catch (error) {
     if (current !== input) current.close();
     return {
       bitmap: input,
-      output: inherited,
+      settings: inherited,
       passthrough: true,
       error: message(error),
     };
   }
 }
 
-/** Closes bitmaps that no step and no source uses any more. */
+/** Closes bitmaps that no step, source or last result uses any more. */
 function release(photo: PhotoState, source: ImageBitmap, stale: ImageBitmap[]) {
   const live = new Set<ImageBitmap>([source]);
   for (const entry of photo.steps.values()) live.add(entry.bitmap);
+  if (photo.final) live.add(photo.final.bitmap);
   for (const bitmap of stale) if (!live.has(bitmap)) bitmap.close();
+}
+
+async function thumbnailOfBlob(blob: Blob): Promise<Blob> {
+  const bitmap = await createImageBitmap(blob);
+  try {
+    return await thumbnailOf(bitmap);
+  } finally {
+    bitmap.close();
+  }
+}
+
+/** Cuts the result into a grid and encodes every tile, in reading order. */
+async function encodeTiles(
+  bitmap: ImageBitmap,
+  settings: Settings,
+  sourceType: string,
+): Promise<TileReport[]> {
+  const split = settings.split;
+  if (!split || split.columns * split.rows <= 1) return [];
+  const tiles: TileReport[] = [];
+  for (let row = 0; row < split.rows; row++) {
+    for (let column = 0; column < split.columns; column++) {
+      const x = Math.round((bitmap.width * column) / split.columns);
+      const y = Math.round((bitmap.height * row) / split.rows);
+      const width =
+        Math.round((bitmap.width * (column + 1)) / split.columns) - x;
+      const height = Math.round((bitmap.height * (row + 1)) / split.rows) - y;
+      const [canvas, context] = createCanvas(width, height);
+      context.drawImage(bitmap, x, y, width, height, 0, 0, width, height);
+      const tile = canvas.transferToImageBitmap();
+      try {
+        const encoded = await encodeBitmap(
+          tile,
+          settings.output ?? DEFAULT_OUTPUT,
+          sourceType,
+        );
+        tiles.push({
+          blob: encoded.blob,
+          width: encoded.width,
+          height: encoded.height,
+          thumb: await thumbnailOf(tile),
+        });
+      } finally {
+        tile.close();
+      }
+    }
+  }
+  return tiles;
 }
 
 async function run(photoId: string, revision: number, steps: StepJob[]) {
@@ -125,18 +197,26 @@ async function run(photoId: string, revision: number, steps: StepJob[]) {
   const post = (msg: WorkerMessage) => scope.postMessage(msg);
   try {
     let input = source;
-    let output: OutputSettings | null = null;
+    let settings = NO_SETTINGS;
     let chain = 'source';
     for (const step of steps) {
       if (photo.revision !== revision) return;
-      chain = hashString(chain + stableStringify(step));
+      const refs = step.enabled ? photoRefs(step.layers) : [];
+      // Wait for the other photos' pixels to be decoded before reading them.
+      await Promise.all(
+        refs.map((id) => photos.get(id)?.source.catch(() => null)),
+      );
+      if (photo.revision !== revision) return;
+      chain = hashString(
+        chain + stableStringify(step) + refs.map(photoChain).join(','),
+      );
       let entry = photo.steps.get(step.id);
       if (entry?.chain !== chain) {
-        const computed = await computeStep(input, step, output);
+        const computed = await computeStep(input, step, settings);
         const next: Entry = {
           chain,
           bitmap: computed.bitmap,
-          output: computed.output,
+          settings: computed.settings,
           report: {
             stepId: step.id,
             chain,
@@ -153,7 +233,7 @@ async function run(photoId: string, revision: number, steps: StepJob[]) {
       }
       post({ type: 'step', photoId, revision, report: entry.report });
       input = entry.bitmap;
-      output = entry.output;
+      settings = entry.settings;
     }
 
     const ids = new Set(steps.map((step) => step.id));
@@ -163,8 +243,12 @@ async function run(photoId: string, revision: number, steps: StepJob[]) {
       photo.steps.delete(id);
     }
     if (photo.revision !== revision) return;
+    if (photo.final && photo.final.bitmap !== input) {
+      stale.push(photo.final.bitmap);
+    }
+    photo.final = { bitmap: input, chain };
 
-    if (input === source && !output) {
+    if (input === source && !settings.output && !settings.split) {
       post({
         type: 'output',
         photoId,
@@ -174,16 +258,17 @@ async function run(photoId: string, revision: number, steps: StepJob[]) {
           width: source.width,
           height: source.height,
           thumb: null,
+          tiles: [],
         },
       });
       return;
     }
     const encoded = await encodeBitmap(
       input,
-      output ?? DEFAULT_OUTPUT,
+      settings.output ?? DEFAULT_OUTPUT,
       photo.sourceType,
     );
-    const thumb = await thumbnailOf(await createImageBitmap(encoded.blob));
+    const tiles = await encodeTiles(input, settings, photo.sourceType);
     post({
       type: 'output',
       photoId,
@@ -192,8 +277,9 @@ async function run(photoId: string, revision: number, steps: StepJob[]) {
         blob: encoded.blob,
         width: encoded.width,
         height: encoded.height,
-        thumb,
+        thumb: await thumbnailOfBlob(encoded.blob),
         note: encoded.note,
+        tiles,
       },
     });
   } finally {
@@ -227,13 +313,22 @@ scope.onmessage = ({ data }) => {
     case 'source': {
       const previous = photos.get(data.photoId);
       if (previous) void drop(previous);
-      photos.set(data.photoId, {
+      const state: PhotoState = {
         source: createImageBitmap(data.blob),
+        ready: null,
         sourceType: data.blob.type,
         revision: 0,
         steps: new Map(),
+        final: null,
         queue: Promise.resolve(),
-      });
+      };
+      state.source.then(
+        (bitmap) => {
+          state.ready = bitmap;
+        },
+        () => undefined,
+      );
+      photos.set(data.photoId, state);
       break;
     }
     case 'run': {

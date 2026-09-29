@@ -1,6 +1,7 @@
 import { renderAdjust } from './adjust/render';
 import { renderBlur } from './blur/render';
 import { renderBorder } from './border/render';
+import { renderCollage } from './collage/render';
 import { renderCrop } from './crop/render';
 import type { LayerRenderer } from './define';
 import { renderDuotone } from './duotone/render';
@@ -11,6 +12,7 @@ import type { LayerKind, layerSpecs } from './index';
 import { renderPixelate } from './pixelate/render';
 import { renderResize } from './resize/render';
 import { renderSharpen } from './sharpen/render';
+import { renderSplit } from './split/render';
 import { renderText } from './text/render';
 import { renderTransform } from './transform/render';
 import { renderVignette } from './vignette/render';
@@ -23,6 +25,7 @@ export const renderers: {
   transform: renderTransform,
   resize: renderResize,
   border: renderBorder,
+  collage: renderCollage,
   adjust: renderAdjust,
   filter: renderFilter,
   duotone: renderDuotone,
@@ -32,5 +35,6 @@ export const renderers: {
   grain: renderGrain,
   vignette: renderVignette,
   text: renderText,
+  split: renderSplit,
   encode: renderEncode,
 };

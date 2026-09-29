@@ -15,6 +15,14 @@ export type StepReport = {
   error?: string;
 };
 
+/** One file of a split output. */
+export type TileReport = {
+  blob: Blob;
+  width: number;
+  height: number;
+  thumb: Blob;
+};
+
 export type OutputReport = {
   /** `null` when nothing changed, so the source file is the output. */
   blob: Blob | null;
@@ -23,6 +31,8 @@ export type OutputReport = {
   thumb: Blob | null;
   /** Something the user should know, e.g. a target size that wasn't reached. */
   note?: string;
+  /** Separate files when a `split` layer cuts the output; empty otherwise. */
+  tiles: TileReport[];
 };
 
 /** A node whose pixels can be fetched: the source or a step. */

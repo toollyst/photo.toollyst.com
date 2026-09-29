@@ -49,6 +49,12 @@ export type ColorProp = Base<string> & {
 
 export type RectProp = Base<Rect> & { type: 'rect' };
 
+/** Other photos in the workspace, by id, in order. */
+export type PhotosProp = Base<string[]> & {
+  type: 'photos';
+  max: number;
+};
+
 export type TextProp = Base<string> & {
   type: 'text';
   multiline?: boolean;
@@ -62,7 +68,8 @@ export type PropSpec =
   | SelectProp
   | ColorProp
   | RectProp
-  | TextProp;
+  | TextProp
+  | PhotosProp;
 
 export type PropSchema = Record<string, PropSpec>;
 
@@ -78,7 +85,9 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
           ? Rect
           : P extends TextProp
             ? string
-            : never;
+            : P extends PhotosProp
+              ? string[]
+              : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -102,6 +111,10 @@ export const prop = {
     spec: Omit<RectProp, 'type'> = { label: 'Area', default: FULL_RECT },
   ) => ({ type: 'rect', ...spec }) satisfies RectProp,
   text: (spec: Omit<TextProp, 'type'>): TextProp => ({ type: 'text', ...spec }),
+  photos: (spec: Omit<PhotosProp, 'type'>): PhotosProp => ({
+    type: 'photos',
+    ...spec,
+  }),
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -134,6 +147,10 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
         : spec.default;
     case 'rect':
       return isRect(value) ? clampRect(value) : spec.default;
+    case 'photos':
+      return Array.isArray(value)
+        ? value.filter((id) => typeof id === 'string').slice(0, spec.max)
+        : spec.default;
     case 'text':
       return typeof value === 'string'
         ? value.slice(0, spec.maxLength ?? 500)

@@ -71,9 +71,19 @@ export function layerSchema(spec: LayerSpec): PropSchema {
 
 /* Worker side */
 
+/** Cut the output into a grid of separate files, e.g. carousel slides. */
+export type SplitSettings = { columns: number; rows: number };
+
 export type RenderContext = {
   /** Set by `output` layers. The last one wins. */
   output: OutputSettings | null;
+  /** Set by a `split` layer. The last one wins. */
+  split: SplitSettings | null;
+  /**
+   * The latest result of another photo in the workspace, or its source when
+   * it has no steps yet. Draw it right away: it may be replaced after an await.
+   */
+  photo: (photoId: string) => ImageBitmap | null;
 };
 
 export type Raster = ImageBitmap | OffscreenCanvas;

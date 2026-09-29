@@ -22,7 +22,7 @@ export const TOOL_CATEGORIES: { id: ToolCategory; label: string }[] = [
   { id: 'adjust', label: 'Adjust' },
   { id: 'effects', label: 'Effects' },
   { id: 'text', label: 'Text' },
-  { id: 'combine', label: 'Combine' },
+  { id: 'combine', label: 'Combine & split' },
   { id: 'convert', label: 'Convert' },
   { id: 'info', label: 'Info' },
 ];

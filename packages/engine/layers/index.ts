@@ -1,6 +1,7 @@
 import { adjust } from './adjust/spec';
 import { blur } from './blur/spec';
 import { border } from './border/spec';
+import { collage } from './collage/spec';
 import { crop } from './crop/spec';
 import type { LayerSpec } from './define';
 import { duotone } from './duotone/spec';
@@ -10,6 +11,7 @@ import { grain } from './grain/spec';
 import { pixelate } from './pixelate/spec';
 import { resize } from './resize/spec';
 import { sharpen } from './sharpen/spec';
+import { split } from './split/spec';
 import { text } from './text/spec';
 import { transform } from './transform/spec';
 import { vignette } from './vignette/spec';
@@ -24,6 +26,7 @@ export const layerSpecs = {
   transform,
   resize,
   border,
+  collage,
   adjust,
   filter,
   duotone,
@@ -33,6 +36,7 @@ export const layerSpecs = {
   grain,
   vignette,
   text,
+  split,
   encode,
 } as const;
 
