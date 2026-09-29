@@ -1,5 +1,6 @@
 'use client';
 
+import { type AnyTool, TOOL_CATEGORIES } from '@photo/engine';
 import { listedTools, presets } from '@photo/tools';
 import {
   BookmarkIcon,
@@ -18,6 +19,7 @@ import {
   Undo2Icon,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
+import { useEffect } from 'react';
 import { insertionIndex, outputOf, usePhotoStore } from '@/src/entities/photo';
 import { useCommandPaletteStore } from '@/src/features/command-palette';
 import { downloadImage } from '@/src/features/download-image';
@@ -25,6 +27,7 @@ import { openPhotosFromPicker } from '@/src/features/open-photo';
 import { useHistoryStore } from '@/src/features/photo-history';
 import { applyPreset, usePresetStore } from '@/src/features/presets';
 import { useFeedbackStore } from '@/src/features/send-feedback';
+import { useStarredStore } from '@/src/features/starred';
 import { PANES, useLayoutStore } from '@/src/features/workspace-layout';
 import { stripExtension } from '@/src/shared/lib/format';
 import { COMPACT_QUERY, matchesQuery } from '@/src/shared/lib/use-media-query';
@@ -41,7 +44,12 @@ import {
 } from '@/src/shared/ui/shadcn/command';
 import { toast } from '@/src/shared/ui/shadcn/toast';
 
-/** ⌘K: tools, photo actions, windows, history and theme in one place. */
+/** Tools in the order of the Tools window, so starred ones line up with its Starred section. */
+const toolsInPanelOrder = TOOL_CATEGORIES.flatMap((category) =>
+  listedTools.filter((tool) => tool.category === category.id),
+);
+
+/** ⌘K: tools, photo actions, windows, history and theme in one place. Starred tools and presets come first. */
 export function CommandPalette() {
   const { open, setOpen } = useCommandPaletteStore();
   const photo = usePhotoStore((s) =>
@@ -58,6 +66,12 @@ export function CommandPalette() {
   );
   const panes = useLayoutStore((s) => s.panes);
   const userPresets = usePresetStore((s) => s.userPresets);
+  const starredTools = useStarredStore((s) => s.tools);
+  const starredPresets = useStarredStore((s) => s.presets);
+  useEffect(() => {
+    usePresetStore.getState().load();
+    useStarredStore.getState().load();
+  }, []);
   const history = useHistoryStore();
   const { setTheme } = useTheme();
 
@@ -81,6 +95,41 @@ export function CommandPalette() {
       useLayoutStore.getState().setMobileView('settings');
   };
 
+  const allPresets = [...userPresets, ...presets];
+  // Starred ones show only in the Starred group, so a search never lists them twice.
+  const starred = {
+    tools: toolsInPanelOrder.filter((tool) => starredTools.includes(tool.id)),
+    presets: allPresets.filter((preset) => starredPresets.includes(preset.id)),
+  };
+  const otherTools = listedTools.filter(
+    (tool) => !starredTools.includes(tool.id),
+  );
+  const otherPresets = allPresets.filter(
+    (preset) => !starredPresets.includes(preset.id),
+  );
+
+  const toolItem = (tool: AnyTool, keywords = '') => (
+    <CommandItem
+      key={tool.id}
+      value={`${keywords}${tool.name} ${tool.category} ${tool.slug} ${tool.keywords?.join(' ') ?? ''}`}
+      onSelect={run(() => addTool(tool.id))}
+    >
+      <tool.icon />
+      {photo ? `Add ${tool.name}` : tool.name}
+    </CommandItem>
+  );
+
+  const presetItem = (preset: (typeof allPresets)[number], keywords = '') => (
+    <CommandItem
+      key={preset.id}
+      value={`${keywords}preset ${preset.name}`}
+      onSelect={run(() => applyPreset(preset))}
+    >
+      {'icon' in preset ? <preset.icon /> : <BookmarkIcon />}
+      {photo ? `Apply ${preset.name}` : preset.name}
+    </CommandItem>
+  );
+
   const historyReady =
     history.availability === 'available' &&
     (history.mode === 'on' || history.mode === 'off');
@@ -96,33 +145,24 @@ export function CommandPalette() {
         <CommandList className="max-h-96">
           <CommandEmpty>No matches.</CommandEmpty>
 
-          {listedTools.length ? (
-            <CommandGroup heading="Tools">
-              {listedTools.map((tool) => (
-                <CommandItem
-                  key={tool.id}
-                  value={`${tool.name} ${tool.category} ${tool.slug} ${tool.keywords?.join(' ') ?? ''}`}
-                  onSelect={run(() => addTool(tool.id))}
-                >
-                  <tool.icon />
-                  {photo ? `Add ${tool.name}` : tool.name}
-                </CommandItem>
-              ))}
+          {starred.tools.length || starred.presets.length ? (
+            <CommandGroup heading="Starred">
+              {starred.tools.map((tool) => toolItem(tool, 'starred '))}
+              {starred.presets.map((preset) => presetItem(preset, 'starred '))}
             </CommandGroup>
           ) : null}
 
-          <CommandGroup heading="Presets">
-            {[...userPresets, ...presets].map((preset) => (
-              <CommandItem
-                key={preset.id}
-                value={`preset ${preset.name}`}
-                onSelect={run(() => applyPreset(preset))}
-              >
-                {'icon' in preset ? <preset.icon /> : <BookmarkIcon />}
-                {photo ? `Apply ${preset.name}` : preset.name}
-              </CommandItem>
-            ))}
-          </CommandGroup>
+          {otherTools.length ? (
+            <CommandGroup heading="Tools">
+              {otherTools.map((tool) => toolItem(tool))}
+            </CommandGroup>
+          ) : null}
+
+          {otherPresets.length ? (
+            <CommandGroup heading="Presets">
+              {otherPresets.map((preset) => presetItem(preset))}
+            </CommandGroup>
+          ) : null}
 
           <CommandGroup heading="Photo">
             <CommandItem onSelect={run(() => void openPhotosFromPicker())}>

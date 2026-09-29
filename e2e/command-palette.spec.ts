@@ -51,3 +51,36 @@ test('photo commands appear once a photo is open', async ({ page }) => {
   await page.getByRole('option', { name: 'Go to Start' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
+
+test('starred tools and presets come first, once each', async ({ page }) => {
+  const { toolsPanel, stepsPanel } = ui(page);
+  const star = async (name: string) => {
+    // The star shows once its row is hovered.
+    const row = toolsPanel.getByRole('listitem').filter({ hasText: name });
+    await row.hover();
+    await row.getByRole('button', { name: `Star ${name}` }).click();
+  };
+  await star('Resize Image');
+  await toolsPanel.getByRole('tab', { name: /^Presets/ }).click();
+  await star('Email Friendly');
+
+  await page.keyboard.press('ControlOrMeta+k');
+  const options = page.getByRole('option');
+  await expect(options.nth(0)).toHaveText('Resize Image');
+  await expect(options.nth(1)).toHaveText('Email Friendly');
+  await expect(page.getByRole('dialog')).toContainText('Starred');
+  // Not listed again under Tools or Presets.
+  await expect(options.filter({ hasText: /^Resize Image$/ })).toHaveCount(1);
+  await expect(options.filter({ hasText: /^Email Friendly$/ })).toHaveCount(1);
+  // Typing "starred" ranks them first.
+  await page.keyboard.type('starred');
+  await expect(options.nth(0)).toHaveText('Resize Image');
+  await expect(options.nth(1)).toHaveText('Email Friendly');
+  await page.keyboard.press('Escape');
+
+  // A starred tool runs like any other.
+  await openWithPicker(page, [photo()]);
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.getByRole('option', { name: 'Add Resize Image' }).click();
+  await expect(stepsPanel).toContainText('Resize Image');
+});
