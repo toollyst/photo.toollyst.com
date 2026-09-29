@@ -85,3 +85,40 @@ test('lab mode lists engine layers and every layer prop', async ({ page }) => {
   await page.goto('/?lab=0');
   await expect(toolsPanel).not.toContainText('Engine layers · lab');
 });
+
+test('region tools show a frame only when working on part of the photo', async ({
+  page,
+}) => {
+  const { toolsPanel, settingsPanel, canvas } = ui(page);
+  await openWithPicker(page, [photo('photo.png', 320, 200)]);
+  await toolsPanel.getByRole('button', { name: 'Blur Image' }).click();
+  const frame = canvas.getByRole('button', { name: /Blur Image frame/ });
+  await expect(frame).toBeHidden();
+  await settingsPanel
+    .getByRole('button', { name: 'Inside', exact: true })
+    .click();
+  await expect(frame).toBeVisible();
+});
+
+test('text tools write what is typed into the form', async ({ page }) => {
+  const { toolsPanel, settingsPanel, stepsPanel } = ui(page);
+  await openWithPicker(page, [photo()]);
+  await toolsPanel.getByRole('button', { name: 'Meme Generator' }).click();
+  const top = settingsPanel.getByRole('textbox', { name: 'Top text' });
+  await top.fill('When the build passes');
+  await expect(stepsPanel).toContainText('When the build passes');
+});
+
+test('unlisted variants stay out of the tool list but keep their page', async ({
+  page,
+}) => {
+  const { toolsPanel } = ui(page);
+  await expect(
+    toolsPanel.getByRole('button', { name: 'Convert Image' }),
+  ).toBeVisible();
+  await expect(
+    toolsPanel.getByRole('button', { name: 'PNG to JPG' }),
+  ).toHaveCount(0);
+  const response = await page.goto('/tools/png-to-jpg');
+  expect(response?.status()).toBe(200);
+});
