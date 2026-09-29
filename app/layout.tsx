@@ -2,17 +2,26 @@ import '@/src/app/styles/app.css';
 
 import type { Metadata, Viewport } from 'next';
 import { Providers } from '@/src/app/providers';
+import { siteConfig } from '@/src/shared/config/site';
 
 // Fonts are served from the Google Fonts CDN, never self-hosted on Vercel.
 const FONTS_URL =
   'https://fonts.googleapis.com/css2?family=Geist+Mono:wght@100..900&family=Montserrat:wght@100..900&family=Oxanium:wght@200..800&display=swap';
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://photo.toollyst.com'),
+  metadataBase: new URL(siteConfig.url),
   title: {
-    default: 'Toollyst Photo',
-    template: '%s | Toollyst Photo',
+    default: siteConfig.name,
+    template: `%s | ${siteConfig.name}`,
   },
+  description: siteConfig.description,
+  applicationName: siteConfig.name,
+  openGraph: {
+    type: 'website',
+    siteName: siteConfig.name,
+    locale: siteConfig.locale,
+  },
+  formatDetection: { telephone: false, email: false, address: false },
 };
 
 export const viewport: Viewport = {
