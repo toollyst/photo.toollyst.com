@@ -13,6 +13,7 @@ import {
 import { FeedbackDialog } from '@/src/features/send-feedback';
 import { useUndoRedoShortcuts } from '@/src/features/undo-redo';
 import {
+  LayoutBootScript,
   useLayoutStore,
   useWorkspaceLayout,
 } from '@/src/features/workspace-layout';
@@ -59,60 +60,43 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => startHistorySync(), []);
 
   const layout = useLayoutStore();
-  const { panes } = layout;
   const activeId = usePhotoStore((s) => s.activeId);
   const leftRef = useRef<HTMLDivElement>(null);
   const rightRef = useRef<HTMLDivElement>(null);
-  const left = panes.photos || panes.steps;
-  const right = panes.tools || panes.settings;
 
+  // Sizes and hidden windows come from CSS variables and <html data-ws-hide>
+  // (see workspace-layout), so the saved layout shows from the first paint.
   return (
     <div
       data-view={layout.mobileView}
       className="group/ws flex h-dvh flex-col overflow-hidden"
     >
+      <LayoutBootScript />
       <AppHeader />
 
       <div className="flex min-h-0 flex-1">
         <div
           ref={leftRef}
-          style={{ width: layout.leftWidth }}
           className={cn(
-            'flex min-h-0 shrink-0 flex-col border-r bg-sidebar',
-            'max-lg:hidden max-lg:w-full! max-lg:shrink max-lg:border-r-0 max-lg:group-data-[view=photos]/ws:flex',
-            !left && 'lg:hidden',
+            'ws-left flex min-h-0 w-(--ws-left-width,300px) shrink-0 flex-col border-r bg-sidebar',
+            'max-lg:hidden max-lg:w-full max-lg:shrink max-lg:border-r-0 max-lg:group-data-[view=photos]/ws:flex',
           )}
         >
-          <PhotosPanel
-            className={cn(
-              'max-lg:flex-1 max-lg:basis-0!',
-              !panes.photos && 'lg:hidden',
-            )}
-            style={
-              panes.steps
-                ? { flexBasis: `${layout.photosRatio * 100}%` }
-                : { flexGrow: 1 }
+          <PhotosPanel className="ws-photos basis-[calc(var(--ws-photos-ratio,0.56)*100%)] max-lg:flex-1 max-lg:basis-0" />
+          <Splitter
+            orientation="horizontal"
+            label="Resize photos and steps"
+            className="ws-left-stack max-lg:hidden"
+            onResize={(delta) =>
+              layout.resizeStack(
+                'left',
+                delta,
+                leftRef.current?.clientHeight ?? 0,
+              )
             }
           />
-          {panes.photos && panes.steps ? (
-            <Splitter
-              orientation="horizontal"
-              label="Resize photos and steps"
-              className="max-lg:hidden"
-              onResize={(delta) =>
-                layout.resizeStack(
-                  'left',
-                  delta,
-                  leftRef.current?.clientHeight ?? 0,
-                )
-              }
-            />
-          ) : null}
           <StepsPanel
-            className={cn(
-              'flex-1 max-lg:border-t',
-              !panes.steps && 'lg:hidden',
-            )}
+            className="ws-steps flex-1 max-lg:border-t"
             onSelect={() => {
               if (isCompact()) layout.setMobileView('canvas');
             }}
@@ -122,14 +106,12 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
             }}
           />
         </div>
-        {left ? (
-          <Splitter
-            orientation="vertical"
-            label="Resize the left column"
-            className="max-lg:hidden"
-            onResize={(delta) => layout.resizeColumn('left', delta)}
-          />
-        ) : null}
+        <Splitter
+          orientation="vertical"
+          label="Resize the left column"
+          className="ws-left-edge max-lg:hidden"
+          onResize={(delta) => layout.resizeColumn('left', delta)}
+        />
 
         <main className="flex min-w-0 flex-1 flex-col bg-background max-lg:hidden max-lg:group-data-[view=canvas]/ws:flex">
           <EditorTabs />
@@ -144,57 +126,38 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
           </FileDropArea>
         </main>
 
-        {right ? (
-          <Splitter
-            orientation="vertical"
-            label="Resize the right column"
-            className="max-lg:hidden"
-            onResize={(delta) => layout.resizeColumn('right', delta)}
-          />
-        ) : null}
+        <Splitter
+          orientation="vertical"
+          label="Resize the right column"
+          className="ws-right-edge max-lg:hidden"
+          onResize={(delta) => layout.resizeColumn('right', delta)}
+        />
         <div
           ref={rightRef}
-          style={{ width: layout.rightWidth }}
           className={cn(
-            'flex min-h-0 shrink-0 flex-col border-l bg-sidebar',
-            'max-lg:hidden max-lg:w-full! max-lg:shrink max-lg:border-l-0 max-lg:group-data-[view=settings]/ws:flex max-lg:group-data-[view=tools]/ws:flex',
-            !right && 'lg:hidden',
+            'ws-right flex min-h-0 w-(--ws-right-width,300px) shrink-0 flex-col border-l bg-sidebar',
+            'max-lg:hidden max-lg:w-full max-lg:shrink max-lg:border-l-0 max-lg:group-data-[view=settings]/ws:flex max-lg:group-data-[view=tools]/ws:flex',
           )}
         >
           <ToolsPanel
-            className={cn(
-              'max-lg:hidden max-lg:flex-1 max-lg:basis-auto! max-lg:group-data-[view=tools]/ws:flex',
-              !panes.tools && 'lg:hidden',
-            )}
-            style={
-              panes.settings
-                ? { flexBasis: `${layout.toolsRatio * 100}%` }
-                : { flexGrow: 1 }
-            }
+            className="ws-tools basis-[calc(var(--ws-tools-ratio,0.44)*100%)] max-lg:hidden max-lg:flex-1 max-lg:basis-auto max-lg:group-data-[view=tools]/ws:flex"
             onToolAdded={() => {
               if (isCompact()) layout.setMobileView('settings');
             }}
           />
-          {panes.tools && panes.settings ? (
-            <Splitter
-              orientation="horizontal"
-              label="Resize tools and settings"
-              className="max-lg:hidden"
-              onResize={(delta) =>
-                layout.resizeStack(
-                  'right',
-                  delta,
-                  rightRef.current?.clientHeight ?? 0,
-                )
-              }
-            />
-          ) : null}
-          <SettingsPanel
-            className={cn(
-              'flex-1 max-lg:hidden max-lg:group-data-[view=settings]/ws:flex',
-              !panes.settings && 'lg:hidden',
-            )}
+          <Splitter
+            orientation="horizontal"
+            label="Resize tools and settings"
+            className="ws-right-stack max-lg:hidden"
+            onResize={(delta) =>
+              layout.resizeStack(
+                'right',
+                delta,
+                rightRef.current?.clientHeight ?? 0,
+              )
+            }
           />
+          <SettingsPanel className="ws-settings flex-1 max-lg:hidden max-lg:group-data-[view=settings]/ws:flex" />
         </div>
       </div>
 

@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { LAYOUT_STORAGE_KEY } from './document';
+
 export type Pane = 'photos' | 'steps' | 'tools' | 'settings';
 export type MobileView = 'photos' | 'canvas' | 'tools' | 'settings';
 
@@ -110,7 +112,7 @@ export const useLayoutStore = create<LayoutState & LayoutActions>()(
       reset: () => set({ ...DEFAULT_LAYOUT }),
     }),
     {
-      name: 'workspace-layout',
+      name: LAYOUT_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
       // Rehydrated after mount so the server HTML and first client render match.
       skipHydration: true,

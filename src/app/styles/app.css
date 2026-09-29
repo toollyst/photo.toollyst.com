@@ -38,3 +38,25 @@
   );
   background-size: 16px 16px;
 }
+
+/*
+ * Workspace windows hidden with the layout controls. `data-ws-hide` on <html>
+ * lists them and is set before the first paint (see features/workspace-layout).
+ * Unlayered, so these win over utility classes. Phones use the bottom tabs.
+ */
+@media (width >= 64rem) {
+  [data-ws-hide~='photos'] :is(.ws-photos, .ws-left-stack),
+  [data-ws-hide~='steps'] :is(.ws-steps, .ws-left-stack),
+  [data-ws-hide~='tools'] :is(.ws-tools, .ws-right-stack),
+  [data-ws-hide~='settings'] :is(.ws-settings, .ws-right-stack),
+  [data-ws-hide~='photos'][data-ws-hide~='steps'] :is(.ws-left, .ws-left-edge),
+  [data-ws-hide~='tools'][data-ws-hide~='settings']
+    :is(.ws-right, .ws-right-edge) {
+    display: none;
+  }
+
+  [data-ws-hide~='steps'] .ws-photos,
+  [data-ws-hide~='settings'] .ws-tools {
+    flex: 1 1 0;
+  }
+}
