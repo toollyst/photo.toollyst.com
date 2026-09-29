@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from 'next';
 import { GoogleAnalytics } from '@/src/app/analytics';
 import { Providers } from '@/src/app/providers';
 import { siteConfig } from '@/src/shared/config/site';
+import { siteVerification } from '@/src/shared/lib/seo';
 
 // Fonts are served from the Google Fonts CDN, never self-hosted on Vercel.
 const FONTS_URL =
@@ -23,6 +24,7 @@ export const metadata: Metadata = {
     locale: siteConfig.locale,
   },
   formatDetection: { telephone: false, email: false, address: false },
+  verification: siteVerification(),
 };
 
 export const viewport: Viewport = {

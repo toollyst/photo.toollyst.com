@@ -11,4 +11,13 @@ export const siteConfig = {
    * on Vercel). Without one, links share as a text-only summary card.
    */
   ogImage: null as string | null,
+  /**
+   * Search console verification codes (the `content` of each meta tag). Google
+   * can also verify by DNS; Naver and Bing need the tag.
+   */
+  verification: {
+    google: null as string | null,
+    bing: null as string | null,
+    naver: null as string | null,
+  },
 } as const;

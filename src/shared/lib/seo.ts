@@ -48,6 +48,15 @@ export function pageMetadata({
   };
 }
 
+/** Search console verification tags, only for the codes that are set. */
+export function siteVerification(): Metadata['verification'] {
+  const { google, bing, naver } = siteConfig.verification;
+  const other: Record<string, string> = {};
+  if (bing) other['msvalidate.01'] = bing;
+  if (naver) other['naver-site-verification'] = naver;
+  return { google: google ?? undefined, other };
+}
+
 /*
  * schema.org builders. Search engines read these for rich results, and answer
  * engines (ChatGPT, Perplexity, Google AI Overviews) read them to understand
