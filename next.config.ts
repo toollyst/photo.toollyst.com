@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // No server: build a fully static site so Vercel runs no functions at all.
+  output: 'export',
   reactCompiler: true,
   poweredByHeader: false,
   images: {
