@@ -8,6 +8,7 @@ import { outputOf, type Photo, usePhotoStore } from '@/src/entities/photo';
 import { openPhotosFromPicker } from '@/src/features/open-photo';
 import {
   applyQuickRecipe,
+  combinesPhotos,
   quickGroupOf,
   removeQuickRecipe,
   usePresetStore,
@@ -20,6 +21,7 @@ import {
   examplePreview,
   isHeavy,
   type Recipe,
+  recipeOfTool,
   recipeTabs,
 } from '../lib/recipes';
 
@@ -167,6 +169,11 @@ function RecipeReel({ photo }: { photo: Photo }) {
   const tabs = recipeTabs(userPresets);
   const tab = tabs.find((t) => t.id === tabId) ?? tabs[0];
   const current = quickGroupOf(photo)?.presetId;
+  // A tool from its tool page stays in reach while other looks are tried.
+  const tool = recipeOfTool(current);
+  const [seenTool, setSeenTool] = useState(tool);
+  if (tool && tool.id !== seenTool?.id) setSeenTool(tool);
+  const pinned = seenTool && !combinesPhotos(seenTool.steps) ? [seenTool] : [];
 
   return (
     <section
@@ -221,7 +228,7 @@ function RecipeReel({ photo }: { photo: Photo }) {
             <span className={nameClass}>Original</span>
           </button>
         </li>
-        {tab.recipes.map((recipe) => (
+        {[...pinned, ...tab.recipes].map((recipe) => (
           <RecipeCard
             key={recipe.id}
             photo={photo}

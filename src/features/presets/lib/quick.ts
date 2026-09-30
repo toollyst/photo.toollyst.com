@@ -1,4 +1,11 @@
-import type { FormValues, PresetStep } from '@photo/engine';
+import {
+  type AnyTool,
+  type FormValues,
+  fieldSpec,
+  type Knob,
+  type PresetStep,
+} from '@photo/engine';
+import { getTool } from '@photo/tools';
 
 import { type Photo, type Step, usePhotoStore } from '@/src/entities/photo';
 
@@ -9,6 +16,48 @@ import { type Photo, type Step, usePhotoStore } from '@/src/entities/photo';
  */
 
 type Applicable = { id: string; name: string; steps: PresetStep[] };
+
+const TOOL_RECIPE = 'tool:';
+
+/**
+ * A tool as a one-step Quick recipe, e.g. from its tool page: every setting
+ * it shows is pinned, so Quick shows the whole form.
+ */
+export function toolRecipe(tool: AnyTool) {
+  return {
+    id: `${TOOL_RECIPE}${tool.id}`,
+    name: tool.name,
+    steps: [
+      {
+        toolId: tool.id,
+        knobs: Object.fromEntries(
+          Object.keys(tool.fields).map((key): [string, Knob] => [key, {}]),
+        ),
+      },
+    ],
+  } satisfies Applicable;
+}
+
+/** The tool a `toolRecipe` id stands for. */
+export const toolOfRecipe = (recipeId: string | undefined) =>
+  recipeId?.startsWith(TOOL_RECIPE)
+    ? getTool(recipeId.slice(TOOL_RECIPE.length))
+    : undefined;
+
+/**
+ * Whether a recipe picks other photos (a collage, a PDF). It stays on the
+ * photo that has it: on every photo it would make one collage each.
+ */
+export const combinesPhotos = (steps: PresetStep[]) =>
+  steps.some((step) => {
+    const tool = getTool(step.toolId);
+    return (
+      !!tool &&
+      Object.keys(tool.fields).some(
+        (key) => fieldSpec(tool, key).type === 'photos',
+      )
+    );
+  });
 
 export const quickGroupOf = (photo: Photo) =>
   Object.values(photo.groups).find((group) => group.quick);
@@ -86,6 +135,7 @@ export function startQuickSync(enabled: () => boolean) {
       values: step.values,
       ...(step.knobs ? { knobs: step.knobs } : {}),
     }));
+    if (combinesPhotos(steps)) return;
     const fresh = added.filter(
       (id) => state.photos[id] && !quickGroupOf(state.photos[id]),
     );

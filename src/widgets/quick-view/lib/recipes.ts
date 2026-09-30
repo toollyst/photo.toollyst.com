@@ -7,7 +7,11 @@ import {
 import { getTool, presets } from '@photo/tools';
 import { BookmarkIcon } from 'lucide-react';
 
-import type { UserPreset } from '@/src/features/presets';
+import {
+  toolOfRecipe,
+  toolRecipe,
+  type UserPreset,
+} from '@/src/features/presets';
 import { SAMPLE_SECTIONS } from '@/src/features/samples';
 
 /** A recipe as Quick lists it: built in, or saved in this browser. */
@@ -54,12 +58,22 @@ export function recipeTabs(userPresets: UserPreset[]): RecipeTab[] {
   ];
 }
 
+/** A tool put on from its tool page, as a recipe of its own. */
+export function recipeOfTool(id: string | undefined): Recipe | undefined {
+  const tool = toolOfRecipe(id);
+  return tool
+    ? { ...toolRecipe(tool), description: tool.description, icon: tool.icon }
+    : undefined;
+}
+
 export const findRecipe = (
   id: string | undefined,
   userPresets: UserPreset[],
 ) =>
   id
-    ? (byId.get(id) ?? userPresets.filter((p) => p.id === id).map(fromUser)[0])
+    ? (byId.get(id) ??
+      recipeOfTool(id) ??
+      userPresets.filter((p) => p.id === id).map(fromUser)[0])
     : undefined;
 
 /** Whether a recipe runs a model, which Quick never starts just for a preview. */

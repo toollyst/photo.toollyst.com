@@ -141,6 +141,143 @@ test('photos opened later get the recipe as it is set', async ({ page }) => {
   );
 });
 
+test.describe('a tool page', () => {
+  test('opens the photo in Quick, with every setting of the tool', async ({
+    page,
+  }) => {
+    await page.goto('/tools/highlights-shadows');
+    await openWithPicker(page, [photo('backlit.png', 200, 150)]);
+    const { panel, stage, views } = quick(page);
+    await expect(views.getByRole('button', { name: 'Quick' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(stage).toBeVisible();
+    await expect(
+      panel.getByRole('heading', { name: 'Highlights & Shadows' }),
+    ).toBeVisible();
+    for (const [name, value] of [
+      ['Highlights', '-40'],
+      ['Shadows', '40'],
+      ['Whites', '0'],
+      ['Blacks', '0'],
+    ]) {
+      await expect(panel.getByRole('spinbutton', { name })).toHaveValue(value);
+    }
+    await expect(panel.getByText('1 step', { exact: true })).toBeVisible();
+
+    // It stays in the reel while another look is tried, to come back to.
+    const tool = recipe(page, 'Highlights & Shadows');
+    await expect(tool).toHaveAttribute('aria-pressed', 'true');
+    await recipe(page, 'Golden Hour').click();
+    await expect(
+      panel.getByRole('heading', { name: 'Golden Hour' }),
+    ).toBeVisible();
+    await expect(tool).toHaveAttribute('aria-pressed', 'false');
+    await tool.click();
+    await expect(
+      panel.getByRole('heading', { name: 'Highlights & Shadows' }),
+    ).toBeVisible();
+    await expect(panel.getByText('1 step', { exact: true })).toBeVisible();
+  });
+
+  test('gives the tool to photos added later, as it is set', async ({
+    page,
+  }) => {
+    await page.goto('/tools/highlights-shadows');
+    await openWithPicker(page, [photo('first.png', 160, 100)]);
+    const { panel, tray } = quick(page);
+    const shadows = panel.getByRole('spinbutton', { name: 'Shadows' });
+    await shadows.fill('75');
+    await shadows.press('Tab');
+
+    await openWithPicker(
+      page,
+      [photo('later.png', 160, 100)],
+      tray.getByRole('button', { name: 'Add photos' }),
+    );
+    await expect(
+      tray.getByRole('button', { name: 'later.png', exact: true }),
+    ).toHaveAttribute('aria-current', 'true');
+    await expect(
+      panel.getByRole('spinbutton', { name: 'Shadows' }),
+    ).toHaveValue('75');
+  });
+
+  test('a tool that combines photos makes one result from them all', async ({
+    page,
+  }) => {
+    await page.goto('/tools/collage');
+    await openWithPicker(page, [
+      photo('a.png', 120, 80),
+      photo('b.png', 120, 80),
+    ]);
+    const { panel, tray } = quick(page);
+    await expect(
+      panel.getByRole('heading', { name: 'Photo Collage' }),
+    ).toBeVisible();
+    await expect(
+      tray.getByRole('button', { name: 'a.png', exact: true }),
+    ).toHaveAttribute('aria-current', 'true');
+
+    // The other photo is a spot in the collage, not a collage of its own.
+    await tray.getByRole('button', { name: 'b.png', exact: true }).click();
+    await expect(
+      panel.getByRole('heading', { name: 'Pick a look' }),
+    ).toBeVisible();
+    await expect(recipe(page, 'Photo Collage')).toHaveCount(0);
+  });
+
+  test('every tool page opens in Quick with its settings', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(300_000);
+    await stubCutoutModel(page);
+    const sitemap = await (await request.get('/sitemap.xml')).text();
+    const paths = [
+      ...sitemap.matchAll(/<loc>[^<]*?(\/tools\/[^<]+)<\/loc>/g),
+    ].map((match) => match[1]);
+    expect(paths.length).toBeGreaterThan(40);
+    const { panel } = quick(page);
+    for (const path of paths) {
+      await page.goto(path);
+      await openWithPicker(page, [photo('photo.png', 200, 150)]);
+      await expect(panel.getByRole('heading').first(), path).not.toHaveText(
+        'Pick a look',
+      );
+      await expect(
+        panel
+          .getByRole('slider')
+          .or(panel.getByRole('textbox'))
+          .or(panel.getByRole('combobox'))
+          .or(panel.getByRole('radio'))
+          .or(panel.getByRole('spinbutton'))
+          .or(panel.getByRole('switch'))
+          .or(panel.getByRole('checkbox'))
+          .or(panel.getByText('Nothing to adjust. It applies as it is.'))
+          .first(),
+        path,
+      ).toBeVisible();
+    }
+  });
+
+  test.describe('in Pro', () => {
+    test.use({ view: 'pro' });
+
+    test('stays in Pro, with the tool as a step', async ({ page }) => {
+      await page.goto('/tools/highlights-shadows');
+      await openWithPicker(page, [photo('photo.png', 160, 100)]);
+      await expect(
+        quick(page).views.getByRole('button', { name: 'Pro' }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      await expect(
+        page.getByRole('region', { name: 'Settings', exact: true }),
+      ).toContainText('Highlights & Shadows settings');
+    });
+  });
+});
+
 test('every recipe shows the settings it pins', async ({ page }) => {
   test.setTimeout(120_000);
   await stubCutoutModel(page);

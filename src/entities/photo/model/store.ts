@@ -43,6 +43,10 @@ const EDIT_SETTLE_MS = 250;
 export type PendingTool = {
   toolId: string;
   values?: FormValues;
+  /** Pins for the step, e.g. when it goes in as a one-step Quick recipe. */
+  knobs?: Knobs;
+  /** Puts the step in a group of its own, e.g. a Quick recipe. */
+  group?: Pick<StepGroup, 'name' | 'presetId' | 'quick'>;
   /** Runs right after the step is added, with the photos that got it. */
   onApplied?: (photoIds: string[]) => void;
 };
@@ -406,16 +410,25 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       const entries: Record<string, HistoryEntry> = {};
       const added = list.map((photo) => {
         if (!tool || (combines && photo.id !== target)) return photo;
+        const group = pending?.group
+          ? { id: crypto.randomUUID(), enabled: true, ...pending.group }
+          : undefined;
         const step: Step = {
           id: crypto.randomUUID(),
           toolId: tool.id,
           values: initialValues(tool, pending?.values, others),
           enabled: true,
+          ...(group ? { groupId: group.id } : {}),
+          ...(pending?.knobs ? { knobs: structuredClone(pending.knobs) } : {}),
         };
         const updated: Photo = {
           ...photo,
           steps: [...photo.steps, step],
-          selection: { kind: 'step', stepId: step.id },
+          ...(group ? { groups: { ...photo.groups, [group.id]: group } } : {}),
+          // A Quick recipe shows its result, like one picked in Quick.
+          selection: group?.quick
+            ? { kind: 'output' }
+            : { kind: 'step', stepId: step.id },
         };
         entries[photo.id] = {
           label: `Add ${tool.name}`,
