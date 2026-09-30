@@ -39,6 +39,7 @@ import { gridSplit } from './grid-split';
 import { halftoneEffect } from './halftone-effect';
 import { heicToJpg } from './heic-to-jpg';
 import { highlightsShadows } from './highlights-shadows';
+import { hslColorMixer } from './hsl-color-mixer';
 import { imageToPdf } from './image-to-pdf';
 import { invertColors } from './invert-colors';
 import { jpgToPdf } from './jpg-to-pdf';
@@ -106,6 +107,7 @@ export const tools: readonly AnyTool[] = [
   // Adjust
   adjustColors,
   highlightsShadows,
+  hslColorMixer,
   autoEnhance,
   changeHue,
   sharpenImage,

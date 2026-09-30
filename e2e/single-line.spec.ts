@@ -108,6 +108,11 @@ test('labels stay on one line in the narrowest layout', async ({ page }) => {
   await set('Whites', '-100');
   await set('Blacks', '-100');
   await check('after many tone changes');
+  await toolsPanel.getByRole('button', { name: 'HSL Color Mixer' }).click();
+  for (const color of ['Magenta', 'Purple', 'Aqua', 'Orange']) {
+    await set(color, '-100');
+  }
+  await check('after many color mixer changes');
   await toolsPanel.getByRole('tab', { name: /^Presets/ }).click();
   await check('presets tab');
   await toolsPanel.getByRole('button', { name: /^Email Friendly/ }).click();

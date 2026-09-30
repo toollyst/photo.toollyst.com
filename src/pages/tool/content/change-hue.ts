@@ -35,5 +35,5 @@ export const changeHue: ToolPageContent = {
       'No. The photo is recolored in your browser and never leaves your device.',
     ],
   ],
-  related: ['tint-photo', 'adjust-colors', 'duotone-effect'],
+  related: ['hsl-color-mixer', 'tint-photo', 'adjust-colors'],
 };

@@ -412,3 +412,40 @@ test('adjust light & color has the tone sliders too', async ({ page }) => {
     )
     .toBeLessThan(230);
 });
+
+test('the color mixer changes one color and switches sliders by channel', async ({
+  page,
+}) => {
+  await page.goto('/tools/hsl-color-mixer');
+  const { stepsPanel, settingsPanel } = ui(page);
+  // An orange photo with a white diagonal stripe.
+  await openWithPicker(page, [photo('sunset.png', 320, 200)]);
+  await expect(stepsPanel).toContainText('HSL Color Mixer');
+
+  const orange = settingsPanel.getByRole('spinbutton', {
+    name: 'Orange',
+    exact: true,
+  });
+  await orange.fill('-100');
+  await expect(stepsPanel).toContainText('orange sat -100');
+
+  // Hue sliders are their own: they start at 0.
+  const channel = (name: string) =>
+    settingsPanel
+      .getByRole('group', { name: 'Adjust', exact: true })
+      .getByRole('button', { name, exact: true });
+  await channel('Hue').click();
+  await expect(channel('Hue')).toHaveAttribute('aria-pressed', 'true');
+  await expect(orange).toHaveValue('0');
+  await channel('Saturation').click();
+  await expect(orange).toHaveValue('-100');
+
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  const [stripe, background] = await outputPixels(page, [
+    [100 / 320, 0.5],
+    [0.9, 0.2],
+  ]);
+  // The orange turns almost gray; the white stays white.
+  expect(Math.max(...background) - Math.min(...background)).toBeLessThan(40);
+  expect(Math.min(...stripe)).toBeGreaterThan(245);
+});
