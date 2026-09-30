@@ -1,13 +1,54 @@
 'use client';
 
-import { LoaderCircleIcon, SplitSquareHorizontalIcon } from 'lucide-react';
+import { fieldSpec, type Size } from '@photo/engine';
+import { getTool } from '@photo/tools';
+import {
+  LoaderCircleIcon,
+  SplitSquareHorizontalIcon,
+  TypeIcon,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { outputOf, usePhotoStore } from '@/src/entities/photo';
+import { outputOf, type Photo, usePhotoStore } from '@/src/entities/photo';
+import { CanvasPicker, placedItems } from '@/src/features/canvas-handles';
 import { ImageStage } from '@/src/features/compare-view';
 import { quickGroupOf } from '@/src/features/presets';
 import { cn } from '@/src/shared/lib/utils';
 import { Button } from '@/src/shared/ui/shadcn/button';
+
+/**
+ * Texts on the finished photo whose words the recipe pins, each with the
+ * box in the Adjust panel that changes it.
+ */
+function pinnedTexts(photo: Photo, frame: Size) {
+  const group = quickGroupOf(photo);
+  if (!group) return [];
+  const aspect = (id: string) => {
+    const { photos, results } = usePhotoStore.getState();
+    const other = photos[id];
+    if (!other) return 0;
+    const size = outputOf(other, results[id]);
+    return size.height ? size.width / size.height : 0;
+  };
+  return placedItems(photo, photo.steps.length - 1, frame, aspect).flatMap(
+    (item) => {
+      const step = photo.steps.find((s) => s.id === item.stepId);
+      const tool = step && getTool(step.toolId);
+      if (!step?.knobs || step.groupId !== group.id || !tool) return [];
+      const key = Object.keys(step.knobs).find(
+        (k) => k in tool.fields && fieldSpec(tool, k).type === 'text',
+      );
+      if (!key) return [];
+      return [
+        {
+          ...item,
+          name: step.knobs[key].label ?? fieldSpec(tool, key).label,
+          inputId: `knob-${step.id}-${key}`,
+        },
+      ];
+    },
+  );
+}
 
 /** Quick view's picture: the active photo as it will save; the original while Compare is held. */
 export function QuickStage({
@@ -41,6 +82,8 @@ export function QuickStage({
   const changed = photo.steps.length > 0;
   const before = holding && changed;
   const shown = before ? photo.source : output;
+  const texts =
+    before || results?.tiles?.length ? [] : pinnedTexts(photo, output);
   const hold = (event: React.KeyboardEvent) =>
     (event.key === ' ' || event.key === 'Enter') && !event.repeat;
 
@@ -57,6 +100,28 @@ export function QuickStage({
           thumbUrl: shown.thumbUrl,
         }}
         comparing={false}
+        overlay={
+          texts.length ? (
+            <CanvasPicker
+              items={texts}
+              image={output}
+              onPick={(stepId) => {
+                const input = document.getElementById(
+                  texts.find((item) => item.stepId === stepId)?.inputId ?? '',
+                );
+                if (
+                  !(
+                    input instanceof HTMLInputElement ||
+                    input instanceof HTMLTextAreaElement
+                  )
+                )
+                  return;
+                input.focus();
+                input.select();
+              }}
+            />
+          ) : null
+        }
         labels={{ before: 'Original', after: recipe ?? 'Edited' }}
         alt={`${photo.name}, ${
           before ? 'before' : (recipe ?? (changed ? 'edited' : 'original'))
@@ -66,6 +131,13 @@ export function QuickStage({
           <span className="pointer-events-none absolute top-3 left-3 z-20 rounded-md bg-black/60 px-2 py-0.5 font-mono text-[11px] text-white">
             Before
           </span>
+        ) : null}
+        {texts.length ? (
+          <p className="pointer-events-none absolute bottom-3 left-3 z-20 inline-flex items-center gap-1.5 rounded-full border bg-background/90 px-3 py-1 text-xs font-medium whitespace-nowrap text-muted-foreground shadow-sm">
+            <TypeIcon className="size-3.5" />
+            <span className="max-lg:hidden">Click</span>
+            <span className="lg:hidden">Tap</span> the text to change it
+          </p>
         ) : null}
         <span className="absolute top-3 right-3 z-20 flex items-center gap-2">
           {computing ? (

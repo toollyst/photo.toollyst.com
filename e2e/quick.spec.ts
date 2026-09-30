@@ -574,6 +574,34 @@ test('a pinned setting shows under its own name and changes the photo', async ({
   expect(bottomLeft).toEqual([30, 30, 30]);
 });
 
+test('clicking the text on the photo goes to the box that changes it', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openWithPicker(page, [solidPhoto('plain.png', 400, 300, [90, 90, 90])]);
+  const { panel, stage } = quick(page);
+  const hint = stage.getByText('the text to change it');
+  await recipe(page, 'Golden Hour').click();
+  await expect(
+    panel.getByRole('heading', { name: 'Golden Hour' }),
+  ).toBeVisible();
+  await expect(hint).toBeHidden();
+
+  await recipe(page, 'Caption Bar').click();
+  await expect(hint).toBeVisible();
+  const caption = panel.getByRole('textbox', { name: 'Caption' });
+  await expect(caption).not.toBeFocused();
+  const image = stage.getByRole('img', { name: 'plain.png, Caption Bar' });
+  const box = await image.boundingBox();
+  if (!box) throw new Error('no image');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.9);
+  await expect(stage.getByText('Caption', { exact: true })).toBeVisible();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.9);
+  await expect(caption).toBeFocused();
+  await page.keyboard.type('Hello there');
+  await expect(caption).toHaveValue('Hello there');
+});
+
 test('long names never push Quick sideways', async ({ page }) => {
   await page.goto('/');
   await openWithPicker(page, [photo(`${LONG_NAME}.png`, 200, 120)]);
