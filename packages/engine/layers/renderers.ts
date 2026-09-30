@@ -7,6 +7,7 @@ import { renderCutout } from './cutout/render';
 import type { LayerRenderer } from './define';
 import { renderDuotone } from './duotone/render';
 import { renderEncode } from './encode/render';
+import { renderFill } from './fill/render';
 import { renderFilter } from './filter/render';
 import { renderGlitch } from './glitch/render';
 import { renderGradient } from './gradient/render';
@@ -45,6 +46,7 @@ export const renderers: {
   hue: renderHue,
   mixer: renderMixer,
   gradient: renderGradient,
+  fill: renderFill,
   glitch: renderGlitch,
   halftone: renderHalftone,
   sketch: renderSketch,

@@ -7,6 +7,7 @@ import { cutout } from './cutout/spec';
 import type { LayerSpec } from './define';
 import { duotone } from './duotone/spec';
 import { encode } from './encode/spec';
+import { fill } from './fill/spec';
 import { filter } from './filter/spec';
 import { glitch } from './glitch/spec';
 import { gradient } from './gradient/spec';
@@ -48,6 +49,7 @@ export const layerSpecs = {
   filter,
   duotone,
   gradient,
+  fill,
   blur,
   cutout,
   sharpen,
