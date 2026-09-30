@@ -23,6 +23,7 @@ import {
   ShoppingBagIcon,
   SmartphoneIcon,
   SparkleIcon,
+  SparklesIcon,
   SunDimIcon,
   UserRoundIcon,
   VideoIcon,
@@ -487,6 +488,28 @@ export const presets: readonly PresetDefinition[] = [
         knobs: {
           exposure: { label: 'Edges', ends: ['Darker', 'Brighter'] },
           maskFeather: { label: 'Softness', ends: ['Sharp', 'Soft'] },
+        },
+      },
+    ],
+  }),
+  definePreset({
+    id: 'subject-pop',
+    name: 'Subject Pop',
+    description:
+      'Finds the subject and dims and mutes everything behind it, so the person or product stands out.',
+    icon: SparklesIcon,
+    steps: [
+      {
+        toolId: 'layer:adjust',
+        values: {
+          exposure: -35,
+          saturation: -60,
+          mask: 'background',
+          maskFeather: 1,
+        },
+        knobs: {
+          exposure: { label: 'Background light', ends: ['Darker', 'Brighter'] },
+          saturation: { label: 'Background color', ends: ['Gray', 'Colorful'] },
         },
       },
     ],
