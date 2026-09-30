@@ -166,7 +166,8 @@ function CanvasView({ photo }: { photo: Photo }) {
       : null;
   const PresetIcon =
     node.kind === 'group'
-      ? (presets.find((preset) => preset.id === node.group.presetId)?.icon ??
+      ? ((node.group.toolId ? getTool(node.group.toolId)?.icon : undefined) ??
+        presets.find((preset) => preset.id === node.group.presetId)?.icon ??
         BookmarkIcon)
       : null;
   // A layer's mask is shaped on the canvas too: its frame or gradient points.
@@ -313,7 +314,7 @@ function CanvasView({ photo }: { photo: Photo }) {
   const detail =
     node.kind === 'group'
       ? node.group.enabled
-        ? `Recipe · ${node.end - node.start + 1} steps`
+        ? `${node.group.toolId ? 'Tool' : 'Recipe'} · ${node.end - node.start + 1} steps`
         : 'bypassed · passes its input through'
       : node.kind === 'step'
         ? isStepOn(photo, node.step)

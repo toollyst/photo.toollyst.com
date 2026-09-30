@@ -292,8 +292,10 @@ function Pipeline({
       {rows.map((row) => {
         if (row.kind === 'step') return renderStep(row.step, row.index, false);
         const { group, start, end } = row;
-        const open = expanded.has(group.id);
+        // A tool's group starts open, so its text layer is in view.
+        const open = expanded.has(group.id) !== !!group.toolId;
         const Icon =
+          (group.toolId ? getTool(group.toolId)?.icon : undefined) ??
           presets.find((preset) => preset.id === group.presetId)?.icon ??
           BookmarkIcon;
         const size = end - start + 1;
@@ -355,7 +357,7 @@ function Pipeline({
                   </span>
                   <span className="block font-mono text-[11px] whitespace-nowrap text-muted-foreground">
                     {group.enabled
-                      ? `Recipe · ${size} ${size === 1 ? 'step' : 'steps'}`
+                      ? `${group.toolId ? 'Tool' : 'Recipe'} · ${size} ${size === 1 ? 'step' : 'steps'}`
                       : 'bypassed'}
                   </span>
                 </span>

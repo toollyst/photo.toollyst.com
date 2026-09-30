@@ -183,14 +183,16 @@ function PhotoSettings({ photo }: { photo: Photo }) {
   if (node.kind === 'group') {
     const { group, start, end } = node;
     const Icon =
+      (group.toolId ? getTool(group.toolId)?.icon : undefined) ??
       presets.find((preset) => preset.id === group.presetId)?.icon ??
       BookmarkIcon;
+    const kind = group.toolId ? 'tool' : 'recipe';
     const store = usePhotoStore.getState();
     return (
       <>
-        <Header icon={<Icon />} title={group.name} srSuffix=" recipe">
+        <Header icon={<Icon />} title={group.name} srSuffix={` ${kind}`}>
           <span className="shrink-0 rounded-md bg-brand/10 px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-brand">
-            Recipe
+            {group.toolId ? 'Tool' : 'Recipe'}
           </span>
         </Header>
         <NodeHistogram photoId={photo.id} frame={node.frame} />
@@ -248,7 +250,7 @@ function PhotoSettings({ photo }: { photo: Photo }) {
               onClick={() => store.removeGroup(photo.id, group.id)}
             >
               <Trash2Icon data-icon="inline-start" />
-              Remove recipe
+              Remove {kind}
             </Button>
           </div>
         </div>
