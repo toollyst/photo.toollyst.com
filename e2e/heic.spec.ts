@@ -37,7 +37,12 @@ test('a HEIC photo that can’t be decoded is reported, and others still open', 
   await stubHeicDecoder(page, { fail: true });
   await page.goto('/');
   const { photoRows } = ui(page);
-  await openWithPicker(page, [heicPhoto('broken.heic'), photo('fine.png')]);
+  await openWithPicker(
+    page,
+    [heicPhoto('broken.heic'), photo('fine.png')],
+    undefined,
+    { opens: 1 },
+  );
 
   await expect(page.getByText("Couldn't open broken.heic")).toBeVisible();
   await expect(photoRows).toHaveCount(1);

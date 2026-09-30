@@ -37,19 +37,24 @@ export function makePng(width: number, height: number) {
   header.writeUInt32BE(height, 4);
   header[8] = 8; // bit depth
   header[9] = 2; // truecolor
-  const rows: Buffer[] = [];
+  // Rows start as a copy of the background, then only the stripe is painted,
+  // so a photo of tens of megapixels is made in a moment.
+  const stride = 1 + width * 3;
+  const background = Buffer.alloc(stride);
+  for (let x = 0; x < width; x++) background.set([220, 120, 60], 1 + x * 3);
+  const pixels = Buffer.alloc(stride * height);
+  const half = Math.max(2, width / 20);
   for (let y = 0; y < height; y++) {
-    const row = Buffer.alloc(1 + width * 3);
-    for (let x = 0; x < width; x++) {
-      const stripe = Math.abs(x - y) < Math.max(2, width / 20);
-      row.set(stripe ? [255, 255, 255] : [220, 120, 60], 1 + x * 3);
-    }
-    rows.push(row);
+    background.copy(pixels, y * stride);
+    const from = Math.max(0, Math.floor(y - half) + 1);
+    const to = Math.min(width, Math.ceil(y + half));
+    if (from < to)
+      pixels.fill(255, y * stride + 1 + from * 3, y * stride + 1 + to * 3);
   }
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk('IHDR', header),
-    chunk('IDAT', deflateSync(Buffer.concat(rows))),
+    chunk('IDAT', deflateSync(pixels)),
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
@@ -218,17 +223,67 @@ export const LONG_NAME =
 
 /* ---------- actions ---------- */
 
+/** Files the app opens as photos: images and HEIC by name. */
+const openable = (files: TestFile[]) =>
+  files.filter(
+    (file) =>
+      file.mimeType.startsWith('image/') || /\.hei[cf]$/i.test(file.name),
+  ).length;
+
+type OpenOptions = {
+  /** How many photos should appear; defaults to every openable file. */
+  opens?: number;
+};
+
+/**
+ * Opening decodes in the render worker, so photos appear a moment after the
+ * files arrive. Waits for them, as a person would, before the test goes on.
+ */
+async function waitForPhotos(
+  page: Page,
+  files: TestFile[],
+  open: () => Promise<void>,
+  { opens = openable(files) }: OpenOptions = {},
+) {
+  const { photosPanel, photoRows, canvas } = ui(page);
+  // Phones show one view at a time; there the canvas shows the photo opened.
+  const listed = await photosPanel.isVisible();
+  const before = listed ? await photoRows.count() : 0;
+  await open();
+  if (!opens) return;
+  const timeout = 15_000;
+  if (listed) {
+    await expect(photoRows).toHaveCount(before + opens, { timeout });
+    return;
+  }
+  const literal = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const names = new RegExp(
+    `^(${files.map((file) => literal(file.name)).join('|')}),`,
+  );
+  await expect(canvas.getByRole('img', { name: names }).first()).toBeVisible({
+    timeout,
+  });
+}
+
 /** Opens photos through the system file picker. */
 export async function openWithPicker(
   page: Page,
   files: TestFile[],
   trigger?: Locator,
+  options?: OpenOptions,
 ) {
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    (trigger ?? page.getByRole('button', { name: 'Choose photo' })).click(),
-  ]);
-  await chooser.setFiles(files);
+  await waitForPhotos(
+    page,
+    files,
+    async () => {
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        (trigger ?? page.getByRole('button', { name: 'Choose photo' })).click(),
+      ]);
+      await chooser.setFiles(files);
+    },
+    options,
+  );
 }
 
 const serialize = (files: TestFile[]) =>
@@ -248,44 +303,56 @@ export async function dragFiles(
   target: Locator,
   files: TestFile[],
   end: 'drop' | 'leave' | 'cancel' | 'none' = 'drop',
+  options?: OpenOptions,
 ) {
-  await target.evaluate(
-    (element, { files, end }: { files: Serialized; end: string }) => {
+  const drag = () =>
+    target.evaluate(
+      (element, { files, end }: { files: Serialized; end: string }) => {
+        const transfer = new DataTransfer();
+        for (const file of files) {
+          const bytes = Uint8Array.from(atob(file.data), (c) =>
+            c.charCodeAt(0),
+          );
+          transfer.items.add(new File([bytes], file.name, { type: file.type }));
+        }
+        const fire = (type: string, on: EventTarget = element) =>
+          on.dispatchEvent(
+            new DragEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              dataTransfer: transfer,
+            }),
+          );
+        fire('dragenter');
+        fire('dragover');
+        if (end === 'drop') fire('drop');
+        if (end === 'leave') fire('dragleave');
+        if (end === 'cancel') fire('dragend', window);
+      },
+      { files: serialize(files), end },
+    );
+  if (end === 'drop') await waitForPhotos(target.page(), files, drag, options);
+  else await drag();
+}
+
+/** Pastes files as if copied from another app. */
+export async function pasteFiles(
+  page: Page,
+  files: TestFile[],
+  options?: OpenOptions,
+) {
+  const paste = () =>
+    page.evaluate((files: Serialized) => {
       const transfer = new DataTransfer();
       for (const file of files) {
         const bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
         transfer.items.add(new File([bytes], file.name, { type: file.type }));
       }
-      const fire = (type: string, on: EventTarget = element) =>
-        on.dispatchEvent(
-          new DragEvent(type, {
-            bubbles: true,
-            cancelable: true,
-            dataTransfer: transfer,
-          }),
-        );
-      fire('dragenter');
-      fire('dragover');
-      if (end === 'drop') fire('drop');
-      if (end === 'leave') fire('dragleave');
-      if (end === 'cancel') fire('dragend', window);
-    },
-    { files: serialize(files), end },
-  );
-}
-
-/** Pastes files as if copied from another app. */
-export async function pasteFiles(page: Page, files: TestFile[]) {
-  await page.evaluate((files: Serialized) => {
-    const transfer = new DataTransfer();
-    for (const file of files) {
-      const bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
-      transfer.items.add(new File([bytes], file.name, { type: file.type }));
-    }
-    document.dispatchEvent(
-      new ClipboardEvent('paste', { bubbles: true, clipboardData: transfer }),
-    );
-  }, serialize(files));
+      document.dispatchEvent(
+        new ClipboardEvent('paste', { bubbles: true, clipboardData: transfer }),
+      );
+    }, serialize(files));
+  await waitForPhotos(page, files, paste, options);
 }
 
 /** File names in a ZIP, read from its central directory. */

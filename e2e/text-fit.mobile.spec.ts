@@ -8,6 +8,8 @@ import {
 } from './fixtures';
 
 test('no text is cut off in any phone view', async ({ page }) => {
+  // Adds every tool in turn, so it grows with the tool list.
+  test.slow();
   const nav = page.getByRole('navigation', { name: 'Sections' });
   const view = (name: string) =>
     nav.getByRole('button', { name, exact: true }).click();
