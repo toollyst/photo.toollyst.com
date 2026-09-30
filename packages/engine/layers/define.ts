@@ -1,4 +1,4 @@
-import type { OutputSettings } from '../core/types';
+import type { OutputSettings, Placement, Size } from '../core/types';
 import { type PropSchema, type PropsOf, prop } from '../schema';
 import { MASK_PROPS } from './mask';
 
@@ -35,6 +35,18 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
          * alone tell (text). The box keeps that shape.
          */
         aspect?: (props: Record<string, unknown>) => number;
+        /**
+         * While `prop` is not `free` the layer sits in a fixed spot, drawn in
+         * `box`. The box is still dragged; dragging sets `prop` to `free`.
+         */
+        anchor?: {
+          prop: string;
+          free: string;
+          box: (
+            props: Record<string, unknown>,
+            image: Size,
+          ) => Placement | null;
+        };
       };
   /**
    * The renderer draws only the overlay, on a transparent canvas the size of

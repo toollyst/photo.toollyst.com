@@ -1,3 +1,5 @@
+import type { Placement, Size } from '../../core/types';
+
 /*
  * How text is set, for both threads: the worker draws with it and the main
  * thread measures with it, so the box on the canvas hugs the drawn text.
@@ -78,4 +80,59 @@ export function textAspect(props: Record<string, unknown>): number {
   measurer.font = fontOf(style, REFERENCE_PX);
   const size = framedSize(measurer, style, lines, REFERENCE_PX);
   return size.height > 0 ? size.width / size.height : 0;
+}
+
+/**
+ * The box text in a fixed spot (e.g. bottom right) is drawn in, in 0–1 units
+ * of `image`, as `free` placement would draw it: the same size and place.
+ * `null` when there is nothing to measure. Lets such text be dragged: it
+ * then becomes free, starting where it was.
+ */
+export function anchoredBox(
+  props: Record<string, unknown>,
+  image: Size,
+): Placement | null {
+  const style = props as TextStyle;
+  const lines = textLines(style);
+  if (!lines.length || typeof OffscreenCanvas === 'undefined') return null;
+  if (props.repeat === true || props.position === 'free') return null;
+  measurer ??= new OffscreenCanvas(1, 1).getContext('2d');
+  if (!measurer) return null;
+  const { width, height } = image;
+  const short = Math.min(width, height);
+  const px = (short * Number(props.size)) / 100;
+  measurer.font = fontOf(style, REFERENCE_PX);
+  const scale = px / REFERENCE_PX;
+  const measured = blockSize(measurer, lines, REFERENCE_PX);
+  const block = {
+    width: measured.width * scale,
+    height: measured.height * scale,
+  };
+  const pad = style.background === 'transparent' ? 0 : px * BOX_PAD;
+  const position = String(props.position);
+  const [row, column] = position.includes('-')
+    ? position.split('-')
+    : ['top', 'bottom'].includes(position)
+      ? [position, 'center']
+      : ['middle', position];
+  const margin = (short * Number(props.margin)) / 100;
+  const left =
+    column === 'left'
+      ? margin
+      : column === 'right'
+        ? width - margin - block.width
+        : (width - block.width) / 2;
+  const top =
+    row === 'top'
+      ? margin
+      : row === 'bottom'
+        ? height - margin - block.height
+        : (height - block.height) / 2;
+  return {
+    x: (left - pad) / width,
+    y: (top - pad) / height,
+    width: (block.width + pad * 2) / width,
+    height: (block.height + pad * 2) / height,
+    rotation: 0,
+  };
 }

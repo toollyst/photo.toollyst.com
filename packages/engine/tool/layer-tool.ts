@@ -66,6 +66,15 @@ export function toolHandles(tool: AnyTool) {
     layerId: first.id,
     /** Width / height of what the layer draws in its box, from its props. */
     aspect: handles.type === 'transform' ? handles.aspect : undefined,
+    /** Where the layer sits while not placed by hand, e.g. text at the bottom. */
+    anchor:
+      handles.type === 'transform' && handles.anchor
+        ? {
+            path: `${first.id}.${handles.anchor.prop}`,
+            free: handles.anchor.free,
+            box: handles.anchor.box,
+          }
+        : undefined,
     /** A field owns the prop, so the user may drag it. */
     editable: boundKey(tool, path) !== undefined,
   };

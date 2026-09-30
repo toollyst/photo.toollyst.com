@@ -1,6 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
-import { textAspect } from './layout';
+import { anchoredBox, textAspect } from './layout';
 
 const tiled = (values: Record<string, unknown>) => values.repeat === true;
 const single = (values: Record<string, unknown>) => values.repeat !== true;
@@ -37,7 +37,12 @@ export const text = defineLayer({
     'Writes text on the image: captions, memes, watermarks and date stamps. Uses fonts the device already has.',
   role: 'pixel',
   overlay: true,
-  handles: { type: 'transform', prop: 'placement', aspect: textAspect },
+  handles: {
+    type: 'transform',
+    prop: 'placement',
+    aspect: textAspect,
+    anchor: { prop: 'position', free: 'free', box: anchoredBox },
+  },
   props: {
     text: prop.text({
       label: 'Text',
