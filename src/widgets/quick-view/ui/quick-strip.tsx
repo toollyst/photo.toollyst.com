@@ -133,6 +133,7 @@ function RecipeCard({
       <button
         type="button"
         aria-pressed={current}
+        tabIndex={current ? 0 : -1}
         data-recipe={recipe.id}
         onClick={() => applyQuickRecipe(recipe)}
         className={cardClass}
@@ -175,6 +176,31 @@ function RecipeReel({ photo }: { photo: Photo }) {
   if (tool && tool.id !== seenTool?.id) setSeenTool(tool);
   const pinned = seenTool && !combinesPhotos(seenTool.steps) ? [seenTool] : [];
 
+  const shown = [...pinned, ...tab.recipes];
+  // The reel is one tab stop: the worn card, or Original if it is not here.
+  const worn = shown.some((recipe) => recipe.id === current);
+
+  // ←/→ put on the recipe next to the one worn, like flipping through them.
+  const browse = (event: React.KeyboardEvent<HTMLUListElement>) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const cards = [
+      ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
+        'button[data-recipe]',
+      ),
+    ];
+    const at = cards.findIndex(
+      (card) => card.getAttribute('aria-pressed') === 'true',
+    );
+    const from = Math.max(0, at);
+    const next = cards[Math.max(0, Math.min(cards.length - 1, from + step))];
+    if (!next || next === cards[at]) return;
+    next.click();
+    next.focus();
+    next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+
   return (
     <section
       aria-label="Recipes"
@@ -203,16 +229,22 @@ function RecipeReel({ photo }: { photo: Photo }) {
             </span>
           </button>
         ))}
+        <span className="ml-auto shrink-0 pr-1 pl-3 text-[11px] whitespace-nowrap text-muted-foreground max-lg:hidden">
+          ← → to browse
+        </span>
       </div>
       <ul
         ref={reel}
         aria-label={`${tab.label} recipes`}
         className={cn(rowClass, 'py-3')}
+        onKeyDown={browse}
       >
         <li className="shrink-0">
           <button
             type="button"
             aria-pressed={!current}
+            tabIndex={worn ? -1 : 0}
+            data-recipe=""
             onClick={removeQuickRecipe}
             className={cardClass}
           >
@@ -228,7 +260,7 @@ function RecipeReel({ photo }: { photo: Photo }) {
             <span className={nameClass}>Original</span>
           </button>
         </li>
-        {[...pinned, ...tab.recipes].map((recipe) => (
+        {shown.map((recipe) => (
           <RecipeCard
             key={recipe.id}
             photo={photo}

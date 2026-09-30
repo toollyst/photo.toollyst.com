@@ -168,6 +168,37 @@ test('holding Compare shows the photo before the recipe', async ({ page }) => {
   await expect(edited).toBeVisible();
 });
 
+test('← and → put on the next recipe in the reel', async ({ page }) => {
+  await page.goto('/');
+  await openWithPicker(page, [photo('photo.png', 160, 100)]);
+  const { recipes, panel } = quick(page);
+  const cards = recipes.getByRole('listitem').getByRole('button');
+  const names = await cards.allTextContents();
+
+  await recipes.getByRole('button', { name: 'Original', exact: true }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(recipe(page, names[1])).toHaveAttribute('aria-pressed', 'true');
+  await expect(recipe(page, names[1])).toBeFocused();
+  await expect(panel.getByRole('heading', { name: names[1] })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(recipe(page, names[2])).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await expect(recipe(page, 'Original')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(
+    panel.getByRole('heading', { name: 'Pick a look' }),
+  ).toBeVisible();
+
+  // One tab stop: the worn card.
+  await recipe(page, names[3]).click();
+  await expect(cards.and(page.locator('[tabindex="0"]'))).toHaveText([
+    names[3],
+  ]);
+});
+
 test.describe('a tool page', () => {
   test('opens the photo in Quick, with every setting of the tool', async ({
     page,
