@@ -257,7 +257,7 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
               <span className={countClass}>{layerCount}</span>
             </TabsTrigger>
             <TabsTrigger value="presets" className={tabClass}>
-              Presets
+              Recipes
               <span className={countClass}>{presetCount}</span>
             </TabsTrigger>
           </TabsList>
@@ -326,7 +326,7 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
           className="grid grid-cols-1 content-start gap-2"
         >
           <p className="px-2 pt-2 text-xs text-muted-foreground">
-            A preset adds several steps at once. Save your own from the Steps
+            A recipe adds several steps at once. Save your own from the Steps
             window.
           </p>
           <PresetList

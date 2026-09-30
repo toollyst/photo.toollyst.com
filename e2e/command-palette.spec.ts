@@ -61,7 +61,7 @@ test('starred tools and presets come first, once each', async ({ page }) => {
     await row.getByRole('button', { name: `Star ${name}` }).click();
   };
   await star('Resize Image');
-  await toolsPanel.getByRole('tab', { name: /^Presets/ }).click();
+  await toolsPanel.getByRole('tab', { name: /^Recipes/ }).click();
   await star('Email Friendly');
 
   await page.keyboard.press('ControlOrMeta+k');
@@ -69,7 +69,7 @@ test('starred tools and presets come first, once each', async ({ page }) => {
   await expect(options.nth(0)).toHaveText('Resize Image');
   await expect(options.nth(1)).toHaveText('Email Friendly');
   await expect(page.getByRole('dialog')).toContainText('Starred');
-  // Not listed again under Tools or Presets.
+  // Not listed again under Tools or Recipes.
   await expect(options.filter({ hasText: /^Resize Image$/ })).toHaveCount(1);
   await expect(options.filter({ hasText: /^Email Friendly$/ })).toHaveCount(1);
   // Typing "starred" ranks them first.

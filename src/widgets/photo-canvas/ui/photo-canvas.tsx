@@ -247,7 +247,7 @@ function CanvasView({ photo }: { photo: Photo }) {
     node.kind === 'step'
       ? (tool?.slug ?? 'step')
       : node.kind === 'group'
-        ? 'preset'
+        ? 'recipe'
         : node.kind;
 
   const image: StageImage =
@@ -278,7 +278,7 @@ function CanvasView({ photo }: { photo: Photo }) {
   const detail =
     node.kind === 'group'
       ? node.group.enabled
-        ? `Preset · ${node.end - node.start + 1} steps`
+        ? `Recipe · ${node.end - node.start + 1} steps`
         : 'bypassed · passes its input through'
       : node.kind === 'step'
         ? isStepOn(photo, node.step)

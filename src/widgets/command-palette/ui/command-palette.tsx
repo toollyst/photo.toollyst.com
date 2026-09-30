@@ -225,7 +225,7 @@ export function CommandPalette() {
           </CommandGroup>
 
           {otherPresets.length ? (
-            <CommandGroup heading="Presets">
+            <CommandGroup heading="Recipes">
               {otherPresets.map((preset) => presetItem(preset))}
             </CommandGroup>
           ) : null}

@@ -5,6 +5,7 @@ import {
   editRequest,
   type FormValues,
   fieldSpec,
+  type Knobs,
   type PresetStep,
 } from '@photo/engine';
 import { getTool } from '@photo/tools';
@@ -118,6 +119,8 @@ type PhotoActions = {
     stepId: string,
     values: FormValues,
   ) => void;
+  /** Sets the settings of a step pinned for Quick view; none unpins them all. */
+  setStepKnobs: (photoId: string, stepId: string, knobs: Knobs) => void;
   /** Sets one layer prop (`<layerId>.<prop>`), from canvas handles or the lab inspector. */
   editStepProp: (
     photoId: string,
@@ -754,6 +757,24 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           delay: EDIT_DELAY_MS,
           settle: EDIT_SETTLE_MS,
         },
+      );
+    },
+
+    setStepKnobs: (photoId, stepId, knobs) => {
+      const step = get().photos[photoId]?.steps.find((s) => s.id === stepId);
+      if (!step) return;
+      change(
+        photoId,
+        `Pins on ${toolName(step.toolId)}`,
+        (photo) => ({
+          steps: photo.steps.map((s) => {
+            if (s.id !== stepId) return s;
+            const { knobs: _old, ...rest } = s;
+            return Object.keys(knobs).length ? { ...rest, knobs } : rest;
+          }),
+          selection: photo.selection,
+        }),
+        { key: `knobs:${stepId}` },
       );
     },
 

@@ -187,9 +187,9 @@ function PhotoSettings({ photo }: { photo: Photo }) {
     const store = usePhotoStore.getState();
     return (
       <>
-        <Header icon={<Icon />} title={group.name} srSuffix=" preset">
+        <Header icon={<Icon />} title={group.name} srSuffix=" recipe">
           <span className="shrink-0 rounded-md bg-brand/10 px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-brand">
-            Preset
+            Recipe
           </span>
         </Header>
         <NodeHistogram photoId={photo.id} frame={node.frame} />
@@ -247,7 +247,7 @@ function PhotoSettings({ photo }: { photo: Photo }) {
               onClick={() => store.removeGroup(photo.id, group.id)}
             >
               <Trash2Icon data-icon="inline-start" />
-              Remove preset
+              Remove recipe
             </Button>
           </div>
         </div>
@@ -297,6 +297,10 @@ function PhotoSettings({ photo }: { photo: Photo }) {
               usePhotoStore
                 .getState()
                 .updateStepValues(photo.id, step.id, values)
+            }
+            knobs={step.knobs}
+            onKnobsChange={(knobs) =>
+              usePhotoStore.getState().setStepKnobs(photo.id, step.id, knobs)
             }
           />
         </div>

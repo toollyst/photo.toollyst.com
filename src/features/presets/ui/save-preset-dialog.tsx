@@ -1,6 +1,8 @@
 'use client';
 
+import { fieldSpec } from '@photo/engine';
 import { getTool } from '@photo/tools';
+import { PinIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/src/shared/ui/shadcn/button';
@@ -27,6 +29,17 @@ export function SavePresetDialog() {
   const [name, setName] = useState('');
   useEffect(() => setName(renaming?.name ?? ''), [renaming]);
   const steps = saving ?? renaming?.steps ?? null;
+  // What Quick will show: each pinned setting, under its name there.
+  const pins = (steps ?? []).flatMap((step) => {
+    const tool = getTool(step.toolId);
+    if (!tool) return [];
+    return Object.entries(step.knobs ?? {})
+      .filter(([key]) => key in tool.fields)
+      .map(([key, knob]) => {
+        const label = fieldSpec(tool, key).label;
+        return { name: knob.label ?? label, from: `${tool.name} · ${label}` };
+      });
+  });
   const close = () => {
     usePresetStore.getState().closeSave();
     setName('');
@@ -41,8 +54,8 @@ export function SavePresetDialog() {
       store.save(trimmed, saving);
       toast.add({
         type: 'success',
-        title: 'Preset saved',
-        description: `${trimmed} is in Presets, in the Tools window.`,
+        title: 'Recipe saved',
+        description: `${trimmed} is in Recipes in the Tools window, and in Quick.`,
       });
     }
     close();
@@ -53,10 +66,10 @@ export function SavePresetDialog() {
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {renaming ? 'Rename preset' : 'Save steps as a preset'}
+            {renaming ? 'Rename recipe' : 'Save as recipe'}
           </DialogTitle>
           <DialogDescription>
-            Apply these steps to any photo in one click. Presets are kept in
+            Apply these steps to any photo in one click. Recipes are kept in
             this browser.
           </DialogDescription>
         </DialogHeader>
@@ -69,8 +82,8 @@ export function SavePresetDialog() {
           }}
         >
           <Input
-            aria-label="Preset name"
-            placeholder="My preset"
+            aria-label="Recipe name"
+            placeholder="My recipe"
             maxLength={60}
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -90,13 +103,45 @@ export function SavePresetDialog() {
               );
             })}
           </ol>
+          <section
+            aria-label="Shown in Quick"
+            className="grid grid-cols-1 gap-1.5 border-t pt-3"
+          >
+            <h3 className="text-xs font-semibold whitespace-nowrap">
+              Shown in Quick
+            </h3>
+            {pins.length ? (
+              <ul className="grid grid-cols-1 gap-1">
+                {pins.map((pin, index) => (
+                  <li
+                    // biome-ignore lint/suspicious/noArrayIndexKey: pins are listed in order and never move here
+                    key={index}
+                    className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg bg-muted px-2.5 py-1.5 text-sm"
+                  >
+                    <PinIcon className="size-3.5 shrink-0 fill-current text-brand" />
+                    <span className="font-medium [overflow-wrap:anywhere]">
+                      {pin.name}
+                    </span>
+                    <span className="ml-auto font-mono text-[11px] whitespace-nowrap text-muted-foreground">
+                      {pin.from}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Nothing pinned, so Quick applies it as it is. Pin settings with
+                the pin next to them in Settings.
+              </p>
+            )}
+          </section>
         </form>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={close}>
             Cancel
           </Button>
           <Button type="submit" form="save-preset" disabled={!name.trim()}>
-            {renaming ? 'Rename' : 'Save preset'}
+            {renaming ? 'Rename' : 'Save recipe'}
           </Button>
         </DialogFooter>
       </DialogContent>

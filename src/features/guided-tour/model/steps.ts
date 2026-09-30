@@ -25,7 +25,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: SAMPLES,
     title: 'Or start from a sample',
     description:
-      'See every preset on a sample photo, and open the one you like.',
+      'See every recipe on a sample photo, and open the one you like.',
   },
   {
     target: '.ws-tools',
@@ -58,7 +58,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: SEARCH,
     title: 'Find anything',
     description:
-      'Press <kbd>⌘K</kbd> to search tools, presets and commands. You can replay this tour from there or from Start.',
+      'Press <kbd>⌘K</kbd> to search tools, recipes and commands. You can replay this tour from there or from Start.',
     side: 'bottom',
   },
 ];
@@ -74,7 +74,7 @@ export const COMPACT_TOUR_STEPS: TourStep[] = [
     target: SAMPLES,
     title: 'Or start from a sample',
     description:
-      'See every preset on a sample photo, and open the one you like.',
+      'See every recipe on a sample photo, and open the one you like.',
   },
   {
     target: '[data-tour="nav-tools"]',
@@ -98,7 +98,7 @@ export const COMPACT_TOUR_STEPS: TourStep[] = [
     target: SEARCH,
     title: 'Find anything',
     description:
-      'Search tools, presets and commands. You can replay this tour from there or from Start.',
+      'Search tools, recipes and commands. You can replay this tour from there or from Start.',
     side: 'bottom',
   },
 ];

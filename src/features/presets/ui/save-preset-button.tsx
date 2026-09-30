@@ -28,7 +28,7 @@ export function SavePresetButton({
       )}
     >
       <BookmarkPlusIcon className="size-3.5" />
-      Save steps as preset
+      Save as recipe
     </button>
   );
 }

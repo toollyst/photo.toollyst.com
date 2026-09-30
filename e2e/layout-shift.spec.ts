@@ -30,7 +30,7 @@ async function workspace(page: import('@playwright/test').Page) {
   await toolsPanel.getByRole('button', { name: 'Resize Image' }).click();
   await toolsPanel.getByRole('button', { name: 'Blur Image' }).click();
   // A preset row, expanded, so group rows and their inner steps are covered.
-  await toolsPanel.getByRole('tab', { name: /^Presets/ }).click();
+  await toolsPanel.getByRole('tab', { name: /^Recipes/ }).click();
   await toolsPanel.getByRole('button', { name: /^Email Friendly/ }).click();
   await stepsPanel
     .getByRole('button', { name: 'Show the steps in Email Friendly' })

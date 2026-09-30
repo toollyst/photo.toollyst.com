@@ -226,3 +226,54 @@ test('long names never push Quick sideways', async ({ page }) => {
   await recipe(page, 'Moody Black & White').click();
   await expectNoHorizontalOverflow(page);
 });
+
+test.describe('from Pro', () => {
+  test.use({ view: 'pro' });
+
+  test('pinned settings become the ones a saved recipe shows in Quick', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await openWithPicker(page, [photo('photo.png', 200, 150)]);
+    const tools = page.getByRole('region', { name: 'Tools', exact: true });
+    const settings = page.getByRole('region', {
+      name: 'Settings',
+      exact: true,
+    });
+    await tools.getByRole('button', { name: 'Adjust Light & Color' }).click();
+
+    const pin = settings.getByRole('button', {
+      name: 'Pin Temperature to Quick',
+    });
+    await pin.click();
+    await expect(
+      settings.getByRole('button', { name: 'Unpin Temperature from Quick' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await settings
+      .getByRole('textbox', { name: 'Temperature name in Quick' })
+      .fill('Warmth');
+
+    await page
+      .getByRole('region', { name: 'Steps', exact: true })
+      .getByRole('button', { name: 'Save as recipe' })
+      .click();
+    const dialog = page.getByRole('dialog');
+    await expect(
+      dialog.getByRole('region', { name: 'Shown in Quick' }),
+    ).toContainText('Warmth');
+    await dialog.getByRole('textbox', { name: 'Recipe name' }).fill('Warm it');
+    await dialog.getByRole('button', { name: 'Save recipe' }).click();
+
+    await quick(page).views.getByRole('button', { name: 'Quick' }).click();
+    const { recipes, panel } = quick(page);
+    await recipes.getByRole('button', { name: /^Mine/ }).click();
+    await recipe(page, 'Warm it').click();
+    await expect(panel.getByRole('heading', { name: 'Warm it' })).toBeVisible();
+    await expect(
+      panel.getByRole('spinbutton', { name: 'Warmth' }),
+    ).toBeVisible();
+    await expect(
+      panel.getByRole('spinbutton', { name: 'Exposure' }),
+    ).toHaveCount(0);
+  });
+});

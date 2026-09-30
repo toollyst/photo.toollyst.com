@@ -23,7 +23,7 @@ export function applyPreset(preset: Applicable): boolean {
   if (!activeId) {
     toast.add({
       title: 'Open a photo first',
-      description: 'Presets are applied to the photo you have open.',
+      description: 'Recipes are applied to the photo you have open.',
     });
     return false;
   }

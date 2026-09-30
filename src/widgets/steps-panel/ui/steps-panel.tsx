@@ -355,7 +355,7 @@ function Pipeline({
                   </span>
                   <span className="block font-mono text-[11px] whitespace-nowrap text-muted-foreground">
                     {group.enabled
-                      ? `Preset · ${size} ${size === 1 ? 'step' : 'steps'}`
+                      ? `Recipe · ${size} ${size === 1 ? 'step' : 'steps'}`
                       : 'bypassed'}
                   </span>
                 </span>

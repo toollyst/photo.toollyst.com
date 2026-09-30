@@ -148,7 +148,7 @@ function Preview({
         </>
       ) : state.failed ? (
         <span className="absolute inset-0 grid place-items-center px-3 text-center text-xs text-muted-foreground">
-          Couldn’t render this preset
+          Couldn’t render this recipe
         </span>
       ) : state.idle ? (
         <span className="absolute inset-0 grid place-items-center px-3 text-center text-xs text-muted-foreground">
@@ -264,7 +264,7 @@ function UseCard({
               ? `The sample photo before and after ${preset.name}`
               : `The sample photo after ${preset.name}`
         }
-        tag={use?.tag ?? 'Preset'}
+        tag={use?.tag ?? 'Recipe'}
         before={example ? undefined : before}
       />
       <div className="grid grid-cols-1 gap-0.5 px-1">
@@ -337,7 +337,7 @@ function sections(): Section[] {
   if (rest.length) {
     out.push({
       id: 'more',
-      title: 'More presets',
+      title: 'More recipes',
       icon: LayersIcon,
       cards: rest.map((preset) => ({ preset })),
     });
@@ -358,7 +358,7 @@ export function SamplesGallery() {
       <header className="grid grid-cols-1 gap-4">
         <div className="grid grid-cols-1 gap-1.5">
           <h1 className="font-heading text-2xl font-bold tracking-tight lg:text-3xl">
-            Where to use each preset
+            Where to use each recipe
           </h1>
           <p className="text-sm text-muted-foreground">
             Sample photos, ready for real jobs. Open a card to see its steps.
@@ -368,7 +368,7 @@ export function SamplesGallery() {
           <li className={cn(cardClass, 'border-dashed bg-transparent')}>
             <Preview
               state={source}
-              alt="The sample photo before any preset"
+              alt="The sample photo before any recipe"
               tag="Original"
             />
             <h2 className="flex min-w-0 items-center gap-1.5 px-1 text-sm font-semibold">

@@ -13,11 +13,11 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
 });
 
-/** Switches the Tools window to its Presets tab and returns the list. */
+/** Switches the Tools window to its Recipes tab and returns the list. */
 async function presetList(page: Page) {
   const { toolsPanel } = ui(page);
-  await toolsPanel.getByRole('tab', { name: /^Presets/ }).click();
-  return toolsPanel.getByRole('region', { name: 'Presets' });
+  await toolsPanel.getByRole('tab', { name: /^Recipes/ }).click();
+  return toolsPanel.getByRole('region', { name: 'Recipes' });
 }
 
 test('a preset goes in as one row, and one undo removes it', async ({
@@ -30,7 +30,7 @@ test('a preset goes in as one row, and one undo removes it', async ({
   // Source, one preset row and the add row.
   await expect(stepsPanel.getByRole('listitem')).toHaveCount(3);
   await expect(stepsPanel).toContainText('Instagram Post');
-  await expect(stepsPanel).toContainText('Preset · 4 steps');
+  await expect(stepsPanel).toContainText('Recipe · 4 steps');
   await page.keyboard.press('ControlOrMeta+z');
   await expect(stepsPanel.getByRole('listitem')).toHaveCount(2);
 });
@@ -44,19 +44,17 @@ test('steps saved as a preset apply to another photo and survive a reload', asyn
   await toolsPanel
     .getByRole('button', { name: 'Black & White', exact: true })
     .click();
-  await stepsPanel
-    .getByRole('button', { name: 'Save steps as preset' })
-    .click();
+  await stepsPanel.getByRole('button', { name: 'Save as recipe' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('textbox', { name: 'Preset name' }).fill('My look');
-  await dialog.getByRole('button', { name: 'Save preset' }).click();
+  await dialog.getByRole('textbox', { name: 'Recipe name' }).fill('My look');
+  await dialog.getByRole('button', { name: 'Save recipe' }).click();
   const list = await presetList(page);
   await expect(list).toContainText('My look');
 
   await tabs.filter({ hasText: 'a.png' }).click();
   await list.getByRole('button', { name: /^My look/ }).click();
   await expect(stepsPanel).toContainText('My look');
-  await expect(stepsPanel).toContainText('Preset · 2 steps');
+  await expect(stepsPanel).toContainText('Recipe · 2 steps');
   await stepsPanel
     .getByRole('button', { name: 'Show the steps in My look' })
     .click();
@@ -86,12 +84,12 @@ test('every built-in preset applies cleanly', async ({ page }) => {
   }
 });
 
-test('the Tools window opens on Tools and switches to Presets', async ({
+test('the Tools window opens on Tools and switches to Recipes', async ({
   page,
 }) => {
   const { toolsPanel } = ui(page);
   const toolsTab = toolsPanel.getByRole('tab', { name: /^Tools/ });
-  const presetsTab = toolsPanel.getByRole('tab', { name: /^Presets/ });
+  const presetsTab = toolsPanel.getByRole('tab', { name: /^Recipes/ });
   const crop = toolsPanel.getByRole('button', { name: 'Crop Image' });
   await expect(toolsTab).toHaveAttribute('aria-selected', 'true');
   await expect(crop).toBeVisible();
@@ -126,7 +124,7 @@ test('a preset row expands to its steps, and is removed in one action', async ({
 
   // Removing the preset removes every step in one undoable action.
   await stepsPanel.getByRole('button', { name: /^Web Ready/ }).click();
-  await settingsPanel.getByRole('button', { name: 'Remove preset' }).click();
+  await settingsPanel.getByRole('button', { name: 'Remove recipe' }).click();
   await expect(stepsPanel.getByRole('listitem')).toHaveCount(2);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(stepsPanel).toContainText('Web Ready');

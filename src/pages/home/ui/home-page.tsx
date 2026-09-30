@@ -76,7 +76,7 @@ export function HomePage() {
       >
         <div className="grid min-w-0 gap-0.5">
           <h2 id="samples" className="font-heading text-base font-semibold">
-            See presets on a sample photo
+            See recipes on a sample photo
           </h2>
           <p className="text-sm text-muted-foreground">
             Ready-made results for Instagram, shop listings, email and more.

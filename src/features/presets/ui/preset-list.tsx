@@ -84,7 +84,7 @@ export function PresetList({
   ];
 
   return (
-    <section aria-label="Presets">
+    <section aria-label="Recipes">
       <ul className="grid grid-cols-1 gap-0.5">
         {rows.map((row) => (
           <PresetRow

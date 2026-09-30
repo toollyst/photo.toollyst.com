@@ -102,8 +102,8 @@ test('a starred preset moves to the top of the list and stays there', async ({
   page,
 }) => {
   const { toolsPanel } = ui(page);
-  await toolsPanel.getByRole('tab', { name: /^Presets/ }).click();
-  const list = toolsPanel.getByRole('region', { name: 'Presets' });
+  await toolsPanel.getByRole('tab', { name: /^Recipes/ }).click();
+  const list = toolsPanel.getByRole('region', { name: 'Recipes' });
   const rows = list.getByRole('listitem');
   await expect(rows.first()).not.toContainText('Email Friendly');
 
@@ -116,7 +116,7 @@ test('a starred preset moves to the top of the list and stays there', async ({
   ).toHaveAttribute('aria-pressed', 'true');
 
   await page.reload();
-  await toolsPanel.getByRole('tab', { name: /^Presets/ }).click();
+  await toolsPanel.getByRole('tab', { name: /^Recipes/ }).click();
   await expect(rows.first()).toContainText('Email Friendly');
 
   await rows

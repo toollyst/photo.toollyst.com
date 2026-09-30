@@ -8,6 +8,7 @@ import {
   getLayerSpec,
   isBound,
   isFieldVisible,
+  type Knobs,
   layerKindOf,
   materialize,
   REGION_PROPS,
@@ -15,6 +16,11 @@ import {
   type ToolRequest,
   valuesOf,
 } from '@photo/engine';
+
+import { PinIcon } from 'lucide-react';
+
+import { cn } from '@/src/shared/lib/utils';
+import { IconButton } from '@/src/shared/ui/icon-button';
 
 import { PropControl } from './prop-control';
 
@@ -24,7 +30,13 @@ type ToolFormProps = {
   /** Unique per step, so control ids don't clash. */
   idPrefix: string;
   onChange: (values: FormValues) => void;
+  /** Settings pinned for Quick view. Given with `onKnobsChange`, each gets a pin. */
+  knobs?: Knobs;
+  onKnobsChange?: (knobs: Knobs) => void;
 };
+
+const nameInputClass =
+  'h-7 min-w-0 flex-1 rounded-lg border border-transparent bg-background px-2 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30';
 
 /** A manual layer's settings, in the order people look for them. */
 function layerSections(tool: AnyTool, kind: string) {
@@ -54,7 +66,14 @@ function layerSections(tool: AnyTool, kind: string) {
  * The tool's request form: only the fields the tool exposes, with controls
  * from the engine. A manual layer shows every setting, in sections.
  */
-export function ToolForm({ tool, request, idPrefix, onChange }: ToolFormProps) {
+export function ToolForm({
+  tool,
+  request,
+  idPrefix,
+  onChange,
+  knobs,
+  onKnobsChange,
+}: ToolFormProps) {
   const values = valuesOf(tool, request);
   const layers = materialize(tool, request);
   const shown = (key: string) => isFieldVisible(tool, key, values, layers);
@@ -75,17 +94,67 @@ export function ToolForm({ tool, request, idPrefix, onChange }: ToolFormProps) {
     );
   }
 
+  const pin = (key: string, label: string) => {
+    if (!onKnobsChange) return null;
+    const pinned = !!knobs?.[key];
+    return (
+      <IconButton
+        label={pinned ? `Unpin ${label} from Quick` : `Pin ${label} to Quick`}
+        aria-pressed={pinned}
+        icon={<PinIcon className={cn(pinned && 'fill-current')} />}
+        className={cn('ml-auto size-6', pinned && 'text-brand')}
+        onClick={() => {
+          const next = { ...knobs };
+          if (pinned) delete next[key];
+          else next[key] = {};
+          onKnobsChange(next);
+        }}
+      />
+    );
+  };
+
   const fields = (keys: string[]) =>
     keys.map((key) => {
       const field = tool.fields[key];
-      return (
+      const spec = fieldSpec(tool, key);
+      const knob = knobs?.[key];
+      const control = (
         <PropControl
           key={key}
           id={`${idPrefix}-${key}`}
-          spec={fieldSpec(tool, key)}
+          spec={spec}
           value={isBound(field) ? readPath(layers, field.bind) : values[key]}
           onChange={(value) => onChange({ ...values, [key]: value })}
+          badge={pin(key, spec.label)}
+          footer={
+            knob && onKnobsChange ? (
+              <label className="flex min-w-0 items-center gap-2 text-[11px] font-medium whitespace-nowrap text-brand">
+                In Quick as
+                <input
+                  type="text"
+                  value={knob.label ?? ''}
+                  placeholder={spec.label}
+                  aria-label={`${spec.label} name in Quick`}
+                  className={nameInputClass}
+                  onChange={(event) => {
+                    const label = event.target.value;
+                    onKnobsChange({
+                      ...knobs,
+                      [key]: { ...knob, label: label || undefined },
+                    });
+                  }}
+                />
+              </label>
+            ) : null
+          }
         />
+      );
+      return knob && onKnobsChange ? (
+        <div key={key} className="-m-2 rounded-xl bg-brand/5 p-2">
+          {control}
+        </div>
+      ) : (
+        control
       );
     });
 
