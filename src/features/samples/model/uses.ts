@@ -1,5 +1,6 @@
 import {
   BriefcaseIcon,
+  LayersIcon,
   type LucideIcon,
   PaletteIcon,
   ScissorsIcon,
@@ -244,6 +245,31 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
         tag: 'Posters · Art',
         title: 'Keep only warm colors',
         tip: 'Saturation −100 on every color but red, orange and yellow.',
+      },
+    ],
+  },
+  {
+    id: 'graphics',
+    title: 'Text & graphics',
+    icon: LayersIcon,
+    uses: [
+      {
+        presetId: 'cover-title',
+        tag: 'Blog · Pinterest',
+        title: 'Cover title',
+        tip: 'Dimmed 35% so a big title stands out. Drag it anywhere.',
+      },
+      {
+        presetId: 'sale-badge',
+        tag: 'Online shop',
+        title: 'Sale badge',
+        tip: 'A tilted badge you can move, resize and retype.',
+      },
+      {
+        presetId: 'caption-bar',
+        tag: 'YouTube · Reels',
+        title: 'Caption bar',
+        tip: 'A 60% dark band keeps the caption readable.',
       },
     ],
   },

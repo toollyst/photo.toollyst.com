@@ -34,6 +34,7 @@ test('the Samples tab shows every preset on the sample photo', async ({
     /^Selling and sending/,
     /^Looks/,
     /^Light & color recipes/,
+    /^Text & graphics/,
   ]) {
     await expect(
       page.getByRole('heading', { level: 2, name: section }),

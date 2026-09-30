@@ -1,10 +1,13 @@
 import { definePreset, type PresetDefinition } from '@photo/engine';
 import {
   ApertureIcon,
+  BadgePercentIcon,
+  CaptionsIcon,
   ClapperboardIcon,
   CloudIcon,
   CloudSunIcon,
   GlobeIcon,
+  HeadingIcon,
   HeartIcon,
   HourglassIcon,
   IdCardIcon,
@@ -337,6 +340,95 @@ export const presets: readonly PresetDefinition[] = [
           blueSaturation: -100,
           purpleSaturation: -100,
           magentaSaturation: -100,
+        },
+      },
+    ],
+  }), // Text and graphics, made of manual layers: templates to type over.
+  definePreset({
+    id: 'cover-title',
+    name: 'Cover Title',
+    description:
+      'The photo dimmed a little, with a big title in the middle. Type your own and drag it where you like.',
+    icon: HeadingIcon,
+    steps: [
+      { toolId: 'layer:fill', values: { color: '#000000', opacity: 35 } },
+      {
+        toolId: 'layer:text',
+        values: {
+          text: 'Summer Trip',
+          font: 'serif',
+          position: 'free',
+          placement: { x: 0.1, y: 0.38, width: 0.8, height: 0.2, rotation: 0 },
+          shadow: true,
+        },
+      },
+    ],
+  }),
+  definePreset({
+    id: 'sale-badge',
+    name: 'Sale Badge',
+    description:
+      'A tilted round badge in the top-right corner that says SALE −30%. Change the text, the color or where it sits.',
+    icon: BadgePercentIcon,
+    steps: [
+      {
+        toolId: 'layer:shape',
+        values: {
+          shape: 'ellipse',
+          fill: '#e11d48',
+          placement: {
+            x: 0.66,
+            y: 0.08,
+            width: 0.26,
+            height: 0.3467,
+            rotation: -12,
+          },
+        },
+      },
+      {
+        toolId: 'layer:text',
+        values: {
+          text: 'SALE\n−30%',
+          weight: 900,
+          position: 'free',
+          placement: {
+            x: 0.69,
+            y: 0.138,
+            width: 0.2,
+            height: 0.23,
+            rotation: -12,
+          },
+        },
+      },
+    ],
+  }),
+  definePreset({
+    id: 'caption-bar',
+    name: 'Caption Bar',
+    description:
+      'A see-through dark band along the bottom with a caption on it, readable on any photo.',
+    icon: CaptionsIcon,
+    steps: [
+      {
+        toolId: 'layer:shape',
+        values: {
+          fill: '#000000',
+          opacity: 60,
+          placement: { x: 0, y: 0.8, width: 1, height: 0.2, rotation: 0 },
+        },
+      },
+      {
+        toolId: 'layer:text',
+        values: {
+          text: 'Sunset at the lake',
+          position: 'free',
+          placement: {
+            x: 0.08,
+            y: 0.84,
+            width: 0.84,
+            height: 0.12,
+            rotation: 0,
+          },
         },
       },
     ],
