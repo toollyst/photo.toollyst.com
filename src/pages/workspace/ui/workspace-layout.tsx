@@ -4,6 +4,7 @@ import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
 import { usePhotoStore } from '@/src/entities/photo';
+import { useAppViewStore, ViewBootScript } from '@/src/features/app-view';
 import { stepHandles } from '@/src/features/canvas-handles';
 import { useCommandPaletteShortcut } from '@/src/features/command-palette';
 import { FileDropArea, usePastePhotos } from '@/src/features/open-photo';
@@ -13,6 +14,7 @@ import {
   startHistorySync,
   useHistoryStore,
 } from '@/src/features/photo-history';
+import { startQuickSync } from '@/src/features/presets';
 import { SamplesGallery, useSamplesStore } from '@/src/features/samples';
 import { FeedbackDialog } from '@/src/features/send-feedback';
 import { StarredBootScript } from '@/src/features/starred';
@@ -34,6 +36,7 @@ import { EditorTabs } from '@/src/widgets/editor-tabs';
 import { MobileNav } from '@/src/widgets/mobile-nav';
 import { PhotoCanvas } from '@/src/widgets/photo-canvas';
 import { PhotosPanel } from '@/src/widgets/photos-panel';
+import { QuickPanel, QuickStage, QuickStrip } from '@/src/widgets/quick-view';
 import { SettingsPanel } from '@/src/widgets/settings-panel';
 import { StatusBar } from '@/src/widgets/status-bar';
 import { StepsPanel } from '@/src/widgets/steps-panel';
@@ -82,6 +85,10 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   useUndoRedoShortcuts();
   useCommandPaletteShortcut();
   useEffect(() => startHistorySync(), []);
+  useEffect(() => {
+    useAppViewStore.getState().load();
+    return startQuickSync(() => useAppViewStore.getState().view === 'quick');
+  }, []);
 
   const layout = useLayoutStore();
   const activeId = usePhotoStore((s) => s.activeId);
@@ -96,17 +103,18 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
       data-view={layout.mobileView}
       className="group/ws flex h-dvh flex-col overflow-hidden"
     >
+      <ViewBootScript />
       <LayoutBootScript />
       <HistoryBootScript />
       <ThemeBootScript />
       <StarredBootScript />
       <AppHeader />
 
-      <div className="flex min-h-0 flex-1">
+      <div className="ws-row flex min-h-0 flex-1">
         <div
           ref={leftRef}
           className={cn(
-            'ws-left flex min-h-0 w-(--ws-left-width,300px) shrink-0 lg:max-w-120 lg:min-w-70 flex-col border-r bg-sidebar',
+            'ws-left pro-only flex min-h-0 w-(--ws-left-width,300px) shrink-0 lg:max-w-120 lg:min-w-70 flex-col border-r bg-sidebar',
             'max-lg:hidden max-lg:w-full max-lg:shrink max-lg:border-r-0 max-lg:group-data-[view=photos]/ws:flex',
           )}
         >
@@ -140,15 +148,26 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
         <Splitter
           orientation="vertical"
           label="Resize the left column"
-          className="ws-left-edge max-lg:hidden"
+          className="ws-left-edge pro-only max-lg:hidden"
           onResize={(delta) => layout.resizeColumn('left', delta)}
         />
 
-        <main className="flex min-w-0 flex-1 flex-col bg-background max-lg:hidden max-lg:group-data-[view=canvas]/ws:flex">
-          <EditorTabs />
+        <main className="ws-main flex min-w-0 flex-1 flex-col bg-background max-lg:hidden max-lg:group-data-[view=canvas]/ws:flex">
+          <div className="pro-only contents">
+            <EditorTabs />
+          </div>
           <FileDropArea label="Canvas" className="flex min-h-0 flex-1 flex-col">
             {activeId ? (
-              <PhotoCanvas photoId={activeId} />
+              <>
+                <div className="pro-only contents">
+                  <PhotoCanvas photoId={activeId} />
+                </div>
+                <QuickStage
+                  photoId={activeId}
+                  className="quick-only ws-quick-stage"
+                />
+                <QuickStrip photoId={activeId} className="quick-only" />
+              </>
             ) : (
               <>
                 {/* Shown instead of the start page while a saved workspace with an open photo loads. */}
@@ -181,13 +200,13 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
         <Splitter
           orientation="vertical"
           label="Resize the right column"
-          className="ws-right-edge max-lg:hidden"
+          className="ws-right-edge pro-only max-lg:hidden"
           onResize={(delta) => layout.resizeColumn('right', delta)}
         />
         <div
           ref={rightRef}
           className={cn(
-            'ws-right flex min-h-0 w-(--ws-right-width,300px) shrink-0 lg:max-w-120 lg:min-w-70 flex-col border-l bg-sidebar',
+            'ws-right pro-only flex min-h-0 w-(--ws-right-width,300px) shrink-0 lg:max-w-120 lg:min-w-70 flex-col border-l bg-sidebar',
             'max-lg:hidden max-lg:w-full max-lg:shrink max-lg:border-l-0 max-lg:group-data-[view=settings]/ws:flex max-lg:group-data-[view=tools]/ws:flex',
           )}
         >
@@ -211,10 +230,18 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
           />
           <SettingsPanel className="ws-settings flex-1 max-lg:hidden max-lg:group-data-[view=settings]/ws:flex" />
         </div>
+        {activeId ? (
+          <QuickPanel
+            photoId={activeId}
+            className="quick-only w-86 shrink-0 border-l max-lg:w-full max-lg:border-t max-lg:border-l-0"
+          />
+        ) : null}
       </div>
 
-      <StatusBar />
-      <MobileNav className="lg:hidden" />
+      <div className="pro-only contents">
+        <StatusBar />
+        <MobileNav className="lg:hidden" />
+      </div>
       <HistoryDialog />
       <FeedbackDialog getAppDetails={appDetails} />
       <CommandPalette />

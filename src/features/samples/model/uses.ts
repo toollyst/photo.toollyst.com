@@ -58,6 +58,8 @@ export type SampleUse = {
 export type SampleSection = {
   id: string;
   title: string;
+  /** A tab name for Quick view's recipe list. */
+  short: string;
   icon: LucideIcon;
   /** Shows the original on each card's left half: for recipes, the change is the point. */
   compare?: boolean;
@@ -68,6 +70,7 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
   {
     id: 'social',
     title: 'Social media',
+    short: 'Social',
     icon: Share2Icon,
     uses: [
       {
@@ -99,6 +102,7 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
   {
     id: 'work',
     title: 'Selling and sending',
+    short: 'Selling',
     icon: BriefcaseIcon,
     uses: [
       {
@@ -130,6 +134,7 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
   {
     id: 'backgrounds',
     title: 'Backgrounds',
+    short: 'Backgrounds',
     icon: ScissorsIcon,
     uses: [
       {
@@ -170,6 +175,7 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
   {
     id: 'looks',
     title: 'Looks',
+    short: 'Looks',
     icon: PaletteIcon,
     uses: [
       {
@@ -219,6 +225,7 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
   {
     id: 'recipes',
     title: 'Light & color recipes',
+    short: 'Light & color',
     icon: SlidersHorizontalIcon,
     compare: true,
     uses: [
@@ -251,6 +258,7 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
   {
     id: 'graphics',
     title: 'Text & graphics',
+    short: 'Text',
     icon: LayersIcon,
     uses: [
       {

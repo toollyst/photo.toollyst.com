@@ -3,6 +3,7 @@
 import Link from 'next/link';
 
 import { usePhotoStore } from '@/src/entities/photo';
+import { ViewSwitch } from '@/src/features/app-view';
 import { CommandPaletteTrigger } from '@/src/features/command-palette';
 import { FeedbackButton } from '@/src/features/send-feedback';
 import { ThemeToggle } from '@/src/features/theme-toggle';
@@ -43,10 +44,11 @@ export function AppHeader() {
           <span className="font-medium text-muted-foreground">photo</span>
         </span>
       </Link>
-      <div className="flex flex-1 justify-end lg:justify-center">
+      <ViewSwitch />
+      <div className="flex min-w-0 flex-1 justify-end lg:justify-center">
         <CommandPaletteTrigger />
       </div>
-      <LayoutControls className="max-lg:hidden" />
+      <LayoutControls className="pro-only max-lg:hidden" />
       <FeedbackButton />
       <ThemeToggle />
     </header>

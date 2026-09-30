@@ -1,4 +1,12 @@
 export { applyPreset, applyPresetToAll, presetStepsOf } from './lib/apply';
+export {
+  applyQuickRecipe,
+  editQuickStep,
+  quickGroupOf,
+  quickStepsOf,
+  removeQuickRecipe,
+  startQuickSync,
+} from './lib/quick';
 export { type UserPreset, usePresetStore } from './model/store';
 export { PresetList } from './ui/preset-list';
 export { SavePresetButton } from './ui/save-preset-button';

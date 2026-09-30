@@ -154,3 +154,22 @@ test('labels stay on one line in the narrowest layout', async ({ page }) => {
 
   expect(problems).toEqual([]);
 });
+
+test.describe('in Quick', () => {
+  test.use({ view: 'quick' });
+
+  test('labels stay on one line at the narrowest width', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await page.goto('/');
+    await openWithPicker(page, [
+      photo('a-long-photo-name-for-quick.png', 640, 400),
+    ]);
+    const recipes = page.getByRole('region', { name: 'Recipes' });
+    for (const name of ['Golden Hour', 'Caption Bar', 'Vintage Memory']) {
+      await recipes.getByRole('button', { name, exact: true }).click();
+      await page.waitForTimeout(150);
+      expect(await wrappedLabels(page), name).toEqual([]);
+      await expectNoCutText(page, `Quick, ${name}`);
+    }
+  });
+});

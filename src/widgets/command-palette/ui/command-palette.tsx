@@ -31,6 +31,7 @@ import { useTheme } from 'next-themes';
 import { useEffect } from 'react';
 import { insertionIndex, usePhotoStore } from '@/src/entities/photo';
 import { addLayer } from '@/src/features/add-layer';
+import { useAppViewStore } from '@/src/features/app-view';
 import { stepHandles } from '@/src/features/canvas-handles';
 import { useCommandPaletteStore } from '@/src/features/command-palette';
 import {
@@ -326,7 +327,10 @@ export function CommandPalette() {
           <CommandGroup heading="Help">
             <CommandItem
               value="take the tour guide help"
-              onSelect={run(startTour)}
+              onSelect={run(() => {
+                useAppViewStore.getState().setView('pro');
+                startTour();
+              })}
             >
               <CompassIcon />
               Take the tour

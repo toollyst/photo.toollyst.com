@@ -149,3 +149,40 @@
 :root[data-history-restoring-canvas] .ws-tabs {
   visibility: hidden;
 }
+
+/*
+ * Quick and Pro, from <html data-app-view> (see features/app-view), set
+ * before the first paint. No attribute means Quick, as on a first visit.
+ * Unlayered, so they win over the responsive utilities.
+ */
+:root:not([data-app-view='pro']) .pro-only,
+:root[data-app-view='pro'] .quick-only {
+  display: none;
+}
+
+.view-option {
+  background: transparent;
+}
+
+:root:not([data-app-view='pro']) .view-option[data-view-option='quick'],
+:root[data-app-view='pro'] .view-option[data-view-option='pro'] {
+  @apply bg-background text-foreground shadow-sm;
+}
+
+/* Phones in Quick: one scrolling column, picture first, then photos, recipes and settings. */
+@media (width < 64rem) {
+  :root:not([data-app-view='pro']) .ws-row {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  :root:not([data-app-view='pro']) .ws-main {
+    display: flex;
+    flex: none;
+  }
+
+  :root:not([data-app-view='pro']) .ws-quick-stage {
+    flex: none;
+    height: 56svh;
+  }
+}

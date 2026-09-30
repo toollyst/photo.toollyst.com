@@ -1,0 +1,228 @@
+import { readFile } from 'node:fs/promises';
+
+import type { Page } from '@playwright/test';
+
+import {
+  expect,
+  expectNoHorizontalOverflow,
+  LONG_NAME,
+  openWithPicker,
+  outputPixels,
+  photo,
+  solidPhoto,
+  stubCutoutModel,
+  test,
+  zipNames,
+} from './fixtures';
+
+test.use({ view: 'quick' });
+
+const quick = (page: Page) => ({
+  views: page.getByRole('group', { name: 'View' }),
+  stage: page.getByRole('region', { name: 'Photo', exact: true }),
+  recipes: page.getByRole('region', { name: 'Recipes' }),
+  panel: page.getByRole('complementary', { name: 'Adjust' }),
+  tray: page.getByRole('list', { name: 'Open photos' }),
+});
+
+const recipe = (page: Page, name: string) =>
+  quick(page).recipes.getByRole('button', { name, exact: true });
+
+test.describe('a first visit', () => {
+  test.use({ view: null });
+
+  test('opens Quick, and Pro is remembered after a switch', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const { views } = quick(page);
+    await expect(views.getByRole('button', { name: 'Quick' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByRole('region', { name: 'Steps' })).toBeHidden();
+
+    await views.getByRole('button', { name: 'Pro' }).click();
+    await expect(views.getByRole('button', { name: 'Pro' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await page.reload();
+    // From the first paint, before the app loads.
+    await expect(page.locator('html')).toHaveAttribute('data-app-view', 'pro');
+    await expect(views.getByRole('button', { name: 'Pro' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(
+      page.getByRole('region', { name: 'Steps', exact: true }),
+    ).toBeVisible();
+  });
+});
+
+test('a recipe goes on every photo, and its pinned setting changes them all', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openWithPicker(page, [
+    solidPhoto('one.png', 120, 80, [120, 120, 120]),
+    solidPhoto('two.png', 120, 80, [120, 120, 120]),
+  ]);
+  const { panel, tray, stage } = quick(page);
+  await expect(tray.getByRole('listitem')).toHaveCount(3);
+  await expect(
+    panel.getByRole('heading', { name: 'Pick a look' }),
+  ).toBeVisible();
+
+  await recipe(page, 'Golden Hour').click();
+  await expect(recipe(page, 'Golden Hour')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(
+    panel.getByRole('heading', { name: 'Golden Hour' }),
+  ).toBeVisible();
+  const warmth = panel.getByRole('spinbutton', { name: 'Warmth' });
+  await expect(warmth).toHaveValue('35');
+  await expect(panel.getByText('Cooler')).toBeVisible();
+
+  // The other photo wears it too, with the same warmth.
+  await tray.getByRole('button', { name: 'one.png', exact: true }).click();
+  await expect(recipe(page, 'Golden Hour')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await warmth.fill('-60');
+  await warmth.press('Tab');
+  await tray.getByRole('button', { name: 'two.png', exact: true }).click();
+  await expect(panel.getByRole('spinbutton', { name: 'Warmth' })).toHaveValue(
+    '-60',
+  );
+
+  // Another recipe replaces it rather than stacking.
+  await recipe(page, 'Teal & Orange').click();
+  await expect(
+    panel.getByRole('heading', { name: 'Teal & Orange' }),
+  ).toBeVisible();
+  await expect(panel.getByText('1 step', { exact: true })).toBeHidden();
+  await expect(panel.getByText('2 steps', { exact: true })).toBeVisible();
+
+  await recipe(page, 'Original').click();
+  await expect(
+    panel.getByRole('heading', { name: 'Pick a look' }),
+  ).toBeVisible();
+  await expect(
+    stage.getByRole('img', { name: 'two.png, original' }),
+  ).toBeVisible();
+});
+
+test('photos opened later get the recipe as it is set', async ({ page }) => {
+  await page.goto('/');
+  await openWithPicker(page, [photo('first.png', 160, 100)]);
+  const { panel, tray } = quick(page);
+  await recipe(page, 'Golden Hour').click();
+  const warmth = panel.getByRole('spinbutton', { name: 'Warmth' });
+  await warmth.fill('80');
+  await warmth.press('Tab');
+
+  await openWithPicker(
+    page,
+    [photo('later.png', 160, 100)],
+    tray.getByRole('button', { name: 'Add photos' }),
+  );
+  await expect(
+    tray.getByRole('button', { name: 'later.png', exact: true }),
+  ).toHaveAttribute('aria-current', 'true');
+  await expect(
+    panel.getByRole('heading', { name: 'Golden Hour' }),
+  ).toBeVisible();
+  await expect(panel.getByRole('spinbutton', { name: 'Warmth' })).toHaveValue(
+    '80',
+  );
+});
+
+test('every recipe shows the settings it pins', async ({ page }) => {
+  test.setTimeout(120_000);
+  await stubCutoutModel(page);
+  await page.goto('/');
+  await openWithPicker(page, [photo('photo.png', 200, 150)]);
+  const { panel, recipes } = quick(page);
+  const names = await recipes
+    .getByRole('listitem')
+    .getByRole('button')
+    .allTextContents();
+  expect(names.length).toBeGreaterThan(20);
+  for (const name of names.slice(1)) {
+    await recipe(page, name).click();
+    await expect(
+      panel.getByRole('heading', { name, exact: true }),
+    ).toBeVisible();
+    // A slider, a box or a color: something to set, or a note that there is nothing.
+    await expect(
+      panel
+        .getByRole('slider')
+        .or(panel.getByRole('textbox'))
+        .or(panel.getByRole('combobox'))
+        .or(panel.getByRole('radio'))
+        .or(panel.getByRole('spinbutton'))
+        .or(panel.getByText('Nothing to adjust. It applies as it is.'))
+        .first(),
+    ).toBeVisible();
+  }
+});
+
+test('Download saves one photo, or every photo in one ZIP', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openWithPicker(page, [photo('one.png', 120, 80)]);
+  const { panel } = quick(page);
+  const [single] = await Promise.all([
+    page.waitForEvent('download'),
+    panel.getByRole('button', { name: 'Download', exact: true }).click(),
+  ]);
+  expect(single.suggestedFilename()).toMatch(/^one/);
+
+  await openWithPicker(
+    page,
+    [photo('two.png', 120, 80)],
+    quick(page).tray.getByRole('button', { name: 'Add photos' }),
+  );
+  await recipe(page, 'Golden Hour').click();
+  const [zip] = await Promise.all([
+    page.waitForEvent('download'),
+    panel.getByRole('button', { name: 'Download 2 photos' }).click(),
+  ]);
+  expect(zip.suggestedFilename()).toBe('photos.zip');
+  expect(zipNames(await readFile(await zip.path()))).toHaveLength(2);
+});
+
+test('a pinned setting shows under its own name and changes the photo', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openWithPicker(page, [solidPhoto('plain.png', 400, 300, [30, 30, 30])]);
+  const { panel } = quick(page);
+  await recipe(page, 'Caption Bar').click();
+  await expect(panel.getByRole('textbox', { name: 'Caption' })).toHaveValue(
+    'Sunset at the lake',
+  );
+  // The band darkens the bottom; clearing it to 0% leaves the photo.
+  const band = panel.getByRole('spinbutton', { name: 'Band' });
+  await band.fill('0');
+  await band.press('Tab');
+  await quick(page).views.getByRole('button', { name: 'Pro' }).click();
+  await page
+    .getByRole('region', { name: 'Steps', exact: true })
+    .getByRole('button', { name: /^Output/ })
+    .click();
+  const [bottomLeft] = await outputPixels(page, [[0.02, 0.97]]);
+  expect(bottomLeft).toEqual([30, 30, 30]);
+});
+
+test('long names never push Quick sideways', async ({ page }) => {
+  await page.goto('/');
+  await openWithPicker(page, [photo(`${LONG_NAME}.png`, 200, 120)]);
+  await recipe(page, 'Moody Black & White').click();
+  await expectNoHorizontalOverflow(page);
+});

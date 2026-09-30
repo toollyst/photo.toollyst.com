@@ -401,7 +401,11 @@ export function ui(page: Page) {
   };
 }
 
-/** Fails when any element pokes out of its window or the page scrolls sideways. */
+/**
+ * Fails when any element pokes out of its window or the page scrolls sideways.
+ * A row that scrolls sideways on purpose (a strip of cards) may hold more
+ * than fits; the row itself must fit.
+ */
 export async function expectNoHorizontalOverflow(page: Page) {
   const offenders = await page.evaluate(() => {
     const out: string[] = [];
@@ -412,9 +416,19 @@ export async function expectNoHorizontalOverflow(page: Page) {
     for (const panel of document.querySelectorAll('section[aria-label]')) {
       const box = panel.getBoundingClientRect();
       if (!box.width || !box.height) continue;
+      const scrolled = (el: Element) => {
+        for (
+          let up = el.parentElement;
+          up && up !== panel;
+          up = up.parentElement
+        ) {
+          if (/auto|scroll/.test(getComputedStyle(up).overflowX)) return true;
+        }
+        return false;
+      };
       for (const el of panel.querySelectorAll('*')) {
         const r = el.getBoundingClientRect();
-        if (!r.width || !el.textContent?.trim()) continue;
+        if (!r.width || !el.textContent?.trim() || scrolled(el)) continue;
         if (r.right > box.right + 1 || r.left < box.left - 1) {
           const text = el.textContent.trim().slice(0, 30);
           out.push(
@@ -437,8 +451,33 @@ export const test = base.extend<{
   /** Keep the guided tour's first-visit start; off so it never covers other tests. */
   firstVisit: boolean;
   tourSeen: undefined;
+  /**
+   * The view a test starts in. Most tests drive Pro's windows; `null` keeps
+   * a real first visit, which opens Quick.
+   */
+  view: 'quick' | 'pro' | null;
+  savedView: undefined;
 }>({
   firstVisit: [false, { option: true }],
+  view: ['pro', { option: true }],
+  savedView: [
+    async ({ context, view }, use) => {
+      if (view) {
+        // Only when nothing is saved, so a switch in the test survives a reload.
+        await context.addInitScript((value) => {
+          try {
+            if (!localStorage.getItem('toollyst:view')) {
+              localStorage.setItem('toollyst:view', value);
+            }
+          } catch {
+            // about:blank has no storage.
+          }
+        }, view);
+      }
+      await use(undefined);
+    },
+    { auto: true },
+  ],
   cdnAssets: [
     async ({ context }, use) => {
       // Tests never fetch real CDN files: every image there is a stand-in.

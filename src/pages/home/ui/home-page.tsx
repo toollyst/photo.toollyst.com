@@ -4,6 +4,7 @@ import { listedTools } from '@photo/tools';
 import { CompassIcon, LayoutGridIcon, ShieldCheckIcon } from 'lucide-react';
 import Link from 'next/link';
 
+import { useAppViewStore } from '@/src/features/app-view';
 import { startTour, useFirstVisitTour } from '@/src/features/guided-tour';
 import { PhotoDropzone } from '@/src/features/open-photo';
 import { showSamples } from '@/src/features/samples';
@@ -40,8 +41,17 @@ const jsonLd = jsonLdGraph([
 ]);
 
 /** Start tab content: what the app does, a drop target and answers. Rendered into the static HTML. */
+/** The tour points at Pro's windows. */
+const inPro = () => useAppViewStore.getState().view === 'pro';
+
+/** Shows the windows the tour points at, then starts it. */
+const tourPro = () => {
+  useAppViewStore.getState().setView('pro');
+  startTour();
+};
+
 export function HomePage() {
-  useFirstVisitTour();
+  useFirstVisitTour(inPro);
 
   return (
     <article className="mx-auto grid w-full grid-cols-1 max-w-3xl gap-8 px-4 py-8 lg:px-8 lg:py-12">
@@ -92,7 +102,7 @@ export function HomePage() {
             variant="outline"
             size="sm"
             className="shrink-0"
-            onClick={startTour}
+            onClick={tourPro}
           >
             <CompassIcon data-icon="inline-start" />
             Take the tour
