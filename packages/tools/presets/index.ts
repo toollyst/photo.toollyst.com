@@ -14,6 +14,7 @@ import {
   MailIcon,
   MonitorPlayIcon,
   MoonStarIcon,
+  MountainIcon,
   PaintBucketIcon,
   PaintbrushIcon,
   PartyPopperIcon,
@@ -21,6 +22,7 @@ import {
   ShieldCheckIcon,
   ShoppingBagIcon,
   SmartphoneIcon,
+  SparkleIcon,
   SunDimIcon,
   UserRoundIcon,
   VideoIcon,
@@ -441,7 +443,56 @@ export const presets: readonly PresetDefinition[] = [
         },
       },
     ],
-  }), // Text and graphics, made of manual layers: templates to type over.
+  }),
+  // Masked adjustments: a change on part of the photo, as a photo editor's
+  // gradient and radial filters do.
+  definePreset({
+    id: 'sky-pop',
+    name: 'Sky Pop',
+    description:
+      'A darker, richer sky: the top of the photo gets less light and more color, fading out by the middle.',
+    icon: MountainIcon,
+    steps: [
+      {
+        toolId: 'layer:adjust',
+        values: {
+          exposure: -25,
+          contrast: 10,
+          saturation: 30,
+          mask: 'linear',
+          maskLine: { x1: 0.5, y1: 0, x2: 0.5, y2: 0.55 },
+        },
+        knobs: {
+          exposure: { label: 'Sky light', ends: ['Darker', 'Brighter'] },
+          saturation: { label: 'Sky color', ends: ['Muted', 'Richer'] },
+        },
+      },
+    ],
+  }),
+  definePreset({
+    id: 'spotlight',
+    name: 'Spotlight',
+    description:
+      'Darkens everything outside a soft oval, so the middle of the photo stands out.',
+    icon: SparkleIcon,
+    steps: [
+      {
+        toolId: 'layer:adjust',
+        values: {
+          exposure: -45,
+          mask: 'ellipse',
+          maskArea: { x: 0.15, y: 0.1, width: 0.7, height: 0.8 },
+          maskFeather: 25,
+          maskInvert: true,
+        },
+        knobs: {
+          exposure: { label: 'Edges', ends: ['Darker', 'Brighter'] },
+          maskFeather: { label: 'Softness', ends: ['Sharp', 'Soft'] },
+        },
+      },
+    ],
+  }),
+  // Text and graphics, made of manual layers: templates to type over.
   definePreset({
     id: 'cover-title',
     name: 'Cover Title',

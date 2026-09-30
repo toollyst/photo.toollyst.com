@@ -253,6 +253,18 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
         title: 'Keep only warm colors',
         tip: 'Saturation −100 on every color but red, orange and yellow.',
       },
+      {
+        presetId: 'sky-pop',
+        tag: 'Landscapes · Travel',
+        title: 'Deeper sky',
+        tip: 'Exposure −25, saturation +30 on top, fading out by the middle.',
+      },
+      {
+        presetId: 'spotlight',
+        tag: 'Portraits · Products',
+        title: 'Spotlight the middle',
+        tip: 'Exposure −45 outside a soft oval mask.',
+      },
     ],
   },
   {
