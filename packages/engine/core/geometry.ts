@@ -1,4 +1,4 @@
-import type { Rect, Size } from './types';
+import type { Placement, Rect, Size } from './types';
 
 export const FULL_RECT: Rect = { x: 0, y: 0, width: 1, height: 1 };
 
@@ -34,6 +34,33 @@ export function clampRect(rect: Rect, min = 0.01): Rect {
     y: clamp(rect.y, 0, 1 - height),
     width,
     height,
+  };
+}
+
+/** Keeps an overlay's box a sensible size, near the image, turned −180–180°. */
+export function clampPlacement(placement: Placement): Placement {
+  const width = clamp(placement.width, 0.01, 4);
+  const height = clamp(placement.height, 0.01, 4);
+  const turned = ((((placement.rotation + 180) % 360) + 360) % 360) - 180;
+  return {
+    x: clamp(placement.x, -width + 0.01, 0.99),
+    y: clamp(placement.y, -height + 0.01, 0.99),
+    width,
+    height,
+    rotation: Math.round(turned * 10) / 10,
+  };
+}
+
+/** An overlay's box in pixels of `image`: its center, size and angle in radians. */
+export function placementBox(placement: Placement, image: Size) {
+  const width = placement.width * image.width;
+  const height = placement.height * image.height;
+  return {
+    cx: placement.x * image.width + width / 2,
+    cy: placement.y * image.height + height / 2,
+    width,
+    height,
+    angle: (placement.rotation * Math.PI) / 180,
   };
 }
 

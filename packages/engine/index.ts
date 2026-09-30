@@ -12,6 +12,7 @@
 
 export {
   clamp,
+  clampPlacement,
   clampRect,
   FULL_RECT,
   fitAspect,
@@ -20,7 +21,13 @@ export {
 } from './core/geometry';
 export { stableStringify } from './core/hash';
 export { readPath, splitPath } from './core/path';
-export type { LayerData, OutputSettings, Rect, Size } from './core/types';
+export type {
+  LayerData,
+  OutputSettings,
+  Placement,
+  Rect,
+  Size,
+} from './core/types';
 export { getLayerSpec, type LayerKind, layerSpecs } from './layers';
 export { LAYOUT_OPTIONS, LAYOUTS } from './layers/collage/spec';
 export {
@@ -74,6 +81,7 @@ export {
   type RectProp,
   type SelectProp,
   type TextProp,
+  type TransformProp,
 } from './schema';
 export {
   type AnyTool,

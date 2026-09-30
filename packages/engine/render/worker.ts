@@ -438,8 +438,11 @@ function blendOver(
   layer: ImageBitmap,
   opacity: number,
   blend: string,
+  overlay = false,
 ): ImageBitmap {
-  if (opacity >= 100 && blend === 'source-over') return layer;
+  // A full-strength normal layer replaces what's below, unless it only holds
+  // an overlay, which always goes over its input.
+  if (!overlay && opacity >= 100 && blend === 'source-over') return layer;
   const [canvas, context] = createCanvas(below.width, below.height);
   context.drawImage(below, 0, 0);
   context.globalAlpha = opacity / 100;
@@ -482,6 +485,7 @@ async function computeStep(
           out,
           Number(props.opacity),
           String(props.blend),
+          spec.overlay,
         );
       }
       if (out !== current && current !== input) current.close();

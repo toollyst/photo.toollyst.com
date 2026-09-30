@@ -13,12 +13,14 @@ import { gradient } from './gradient/spec';
 import { grain } from './grain/spec';
 import { halftone } from './halftone/spec';
 import { hue } from './hue/spec';
+import { image } from './image/spec';
 import { levels } from './levels/spec';
 import { mirror } from './mirror/spec';
 import { mixer } from './mixer/spec';
 import { pdf } from './pdf/spec';
 import { pixelate } from './pixelate/spec';
 import { resize } from './resize/spec';
+import { shape } from './shape/spec';
 import { sharpen } from './sharpen/spec';
 import { sketch } from './sketch/spec';
 import { split } from './split/spec';
@@ -56,6 +58,8 @@ export const layerSpecs = {
   mirror,
   grain,
   vignette,
+  image,
+  shape,
   text,
   split,
   pdf,

@@ -52,7 +52,15 @@ export function toolHandles(tool: AnyTool) {
   return {
     type: handles.type,
     path,
-    aspectPath: handles.aspect ? `${first.id}.${handles.aspect}` : undefined,
+    aspectPath:
+      handles.type === 'rect' && handles.aspect
+        ? `${first.id}.${handles.aspect}`
+        : undefined,
+    shapeOfPath:
+      handles.type === 'transform' && handles.shapeOf
+        ? `${first.id}.${handles.shapeOf}`
+        : undefined,
+    fitPath: `${first.id}.fit`,
     /** A field owns the prop, so the user may drag it. */
     editable: boundKey(tool, path) !== undefined,
   };

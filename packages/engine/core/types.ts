@@ -5,6 +5,12 @@ export type Size = { width: number; height: number };
 export type Rect = { x: number; y: number; width: number; height: number };
 
 /**
+ * Where an overlay sits: a box in 0–1 units of the image, turned `rotation`
+ * degrees (clockwise) about its center. It may reach past the edges.
+ */
+export type Placement = Rect & { rotation: number };
+
+/**
  * One overlay on the canvas: an engine layer kind with its full set of props.
  * Plain data, so it can be stored, diffed and posted to the render worker.
  */

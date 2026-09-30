@@ -1,5 +1,5 @@
-import { clamp, clampRect, FULL_RECT } from '../core/geometry';
-import type { Rect } from '../core/types';
+import { clamp, clampPlacement, clampRect, FULL_RECT } from '../core/geometry';
+import type { Placement, Rect } from '../core/types';
 
 /*
  * Every setting in the engine is described by a prop spec. The same spec
@@ -49,10 +49,18 @@ export type ColorProp = Base<string> & {
 
 export type RectProp = Base<Rect> & { type: 'rect' };
 
+/** Where an overlay sits and how it is turned. Dragged on the canvas. */
+export type TransformProp = Base<Placement> & { type: 'transform' };
+
 /** Other photos in the workspace, by id, in order. */
 export type PhotosProp = Base<string[]> & {
   type: 'photos';
   max: number;
+  /**
+   * The photo being edited is slot 1 and these follow (collage, PDF). Off for
+   * layers that only read other photos, like a placed logo.
+   */
+  selfFirst?: boolean;
 };
 
 export type TextProp = Base<string> & {
@@ -68,6 +76,7 @@ export type PropSpec =
   | SelectProp
   | ColorProp
   | RectProp
+  | TransformProp
   | TextProp
   | PhotosProp;
 
@@ -83,11 +92,13 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
         ? string
         : P extends RectProp
           ? Rect
-          : P extends TextProp
-            ? string
-            : P extends PhotosProp
-              ? string[]
-              : never;
+          : P extends TransformProp
+            ? Placement
+            : P extends TextProp
+              ? string
+              : P extends PhotosProp
+                ? string[]
+                : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -110,6 +121,10 @@ export const prop = {
   rect: (
     spec: Omit<RectProp, 'type'> = { label: 'Area', default: FULL_RECT },
   ) => ({ type: 'rect', ...spec }) satisfies RectProp,
+  transform: (spec: Omit<TransformProp, 'type'>): TransformProp => ({
+    type: 'transform',
+    ...spec,
+  }),
   text: (spec: Omit<TextProp, 'type'>): TextProp => ({ type: 'text', ...spec }),
   photos: (spec: Omit<PhotosProp, 'type'>): PhotosProp => ({
     type: 'photos',
@@ -147,6 +162,10 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
         : spec.default;
     case 'rect':
       return isRect(value) ? clampRect(value) : spec.default;
+    case 'transform':
+      return isRect(value) && typeof (value as Placement).rotation === 'number'
+        ? clampPlacement(value as Placement)
+        : spec.default;
     case 'photos':
       return Array.isArray(value)
         ? value.filter((id) => typeof id === 'string').slice(0, spec.max)

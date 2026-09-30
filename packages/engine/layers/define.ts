@@ -18,7 +18,24 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
    * On-canvas editing. Offered when the layer is the first in its step, so its
    * input is the step's input.
    */
-  handles?: { type: 'rect'; prop: string; aspect?: string };
+  handles?:
+    | { type: 'rect'; prop: string; aspect?: string }
+    /** A `transform` prop, dragged over the result: move, resize, rotate. */
+    | {
+        type: 'transform';
+        prop: string;
+        /**
+         * A `photos` prop. While the layer draws that picture whole (its
+         * `fit` prop is `contain`), the box takes the picture's shape.
+         */
+        shapeOf?: string;
+      };
+  /**
+   * The renderer draws only the overlay, on a transparent canvas the size of
+   * its input; the engine puts it over the input with the layer's opacity and
+   * blend mode. Blend modes then touch only the overlay.
+   */
+  overlay?: boolean;
   /**
    * Loads a model or other large code the first time it runs. Previews that
    * run without being asked (the Samples tab) leave such layers out.
