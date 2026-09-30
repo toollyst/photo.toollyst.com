@@ -147,3 +147,102 @@ test('a layer with its own area keeps it, and gets no mask', async ({
   await expect(section(page, 'Area')).toBeVisible();
   await expect(section(page, 'Mask')).toHaveCount(0);
 });
+
+test('a mask frame is dragged on the canvas, and arrow keys move it', async ({
+  page,
+}) => {
+  const { settingsPanel, canvas } = ui(page);
+  await addLayer(page, 'Fill', 'Color');
+  await settingsPanel
+    .getByRole('combobox', { name: 'Mask' })
+    .selectOption('Ellipse');
+  const frame = canvas.getByRole('button', { name: /mask frame/ });
+  await expect(frame).toBeVisible();
+  const left = settingsPanel.getByRole('spinbutton', {
+    name: 'Mask frame left',
+  });
+
+  await frame.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(left).toHaveValue('26');
+
+  const bounds = await frame.boundingBox();
+  if (!bounds) throw new Error('no frame');
+  await page.mouse.move(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    bounds.x + bounds.width / 2 - bounds.width,
+    bounds.y + bounds.height / 2,
+    { steps: 4 },
+  );
+  await page.mouse.up();
+  // Dragged to the left edge, where it stops.
+  await expect(left).toHaveValue('0');
+});
+
+test('gradient points are dragged on the canvas', async ({ page }) => {
+  const { settingsPanel, canvas } = ui(page);
+  await addLayer(page, 'Adjustment', 'Highlights & shadows');
+  await settingsPanel
+    .getByRole('combobox', { name: 'Mask' })
+    .selectOption('Linear gradient');
+  const start = canvas.getByRole('button', { name: /full effect point/ });
+  const end = canvas.getByRole('button', { name: /faded out point/ });
+  await expect(start).toBeVisible();
+  await expect(end).toBeVisible();
+
+  await start.focus();
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect(
+    settingsPanel.getByRole('spinbutton', { name: 'Gradient start top' }),
+  ).toHaveValue('10');
+
+  const area = await page.getByTestId('line-handles').boundingBox();
+  const grip = await end.boundingBox();
+  if (!area || !grip) throw new Error('no handles');
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(area.x + area.width * 0.5, area.y + area.height * 0.9, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  await expect
+    .poll(async () =>
+      Number(
+        await settingsPanel
+          .getByRole('spinbutton', { name: 'Gradient end top' })
+          .inputValue(),
+      ),
+    )
+    .toBeGreaterThan(85);
+});
+
+test('a layer with a box and a mask switches between them on the canvas', async ({
+  page,
+}) => {
+  const { settingsPanel, canvas } = ui(page);
+  await addLayer(page, 'Shape', 'Rectangle');
+  const box = canvas.getByRole('button', { name: /^Shape box/ });
+  const frame = canvas.getByRole('button', { name: /mask frame/ });
+  await expect(box).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit the mask' })).toHaveCount(
+    0,
+  );
+
+  // A mask just chosen is what you shape next.
+  await settingsPanel
+    .getByRole('combobox', { name: 'Mask' })
+    .selectOption('Rectangle');
+  await expect(frame).toBeVisible();
+  await expect(box).toHaveCount(0);
+  const toggle = page.getByRole('button', { name: 'Edit the mask' });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+  await toggle.click();
+  await expect(box).toBeVisible();
+  await expect(frame).toHaveCount(0);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+});

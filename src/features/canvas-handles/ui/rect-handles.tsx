@@ -95,6 +95,12 @@ type RectHandlesProps = {
   aspect: number;
   label: string;
   onChange: (rect: Rect) => void;
+  /**
+   * `crop` dims what falls outside and shows thirds. `mask` is only an
+   * outline, so the effect stays in view; `ellipse` draws the oval inside.
+   */
+  variant?: 'crop' | 'mask';
+  ellipse?: boolean;
 };
 
 /** A draggable frame with eight handles, e.g. for cropping. Arrow keys move it; Alt+arrows resize. */
@@ -104,6 +110,8 @@ export function RectHandles({
   aspect,
   label,
   onChange,
+  variant = 'crop',
+  ellipse = false,
 }: RectHandlesProps) {
   const areaRef = useRef<HTMLDivElement>(null);
   const ratio = aspect > 0 ? (aspect * image.height) / image.width : 0;
@@ -176,7 +184,12 @@ export function RectHandles({
         aria-label={`${label}. Arrow keys move it, Alt with arrow keys resizes it.`}
         onKeyDown={onKeyDown}
         onPointerDown={startDrag('move')}
-        className="absolute cursor-move shadow-[0_0_0_9999px_rgb(0_0_0/0.5)] outline-1 outline-white outline-solid focus-visible:outline-2 focus-visible:outline-brand"
+        className={cn(
+          'absolute cursor-move outline-1 outline-white focus-visible:outline-2 focus-visible:outline-brand',
+          variant === 'crop'
+            ? 'shadow-[0_0_0_9999px_rgb(0_0_0/0.5)] outline-solid'
+            : 'outline-dashed',
+        )}
         style={{
           left: `${rect.x * 100}%`,
           top: `${rect.y * 100}%`,
@@ -184,16 +197,23 @@ export function RectHandles({
           height: `${rect.height * 100}%`,
         }}
       >
-        {/* Rule-of-thirds guides. */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-        >
-          <span className="absolute inset-y-0 left-1/3 w-px bg-white/45" />
-          <span className="absolute inset-y-0 left-2/3 w-px bg-white/45" />
-          <span className="absolute inset-x-0 top-1/3 h-px bg-white/45" />
-          <span className="absolute inset-x-0 top-2/3 h-px bg-white/45" />
-        </span>
+        {variant === 'crop' ? (
+          // Rule-of-thirds guides.
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+          >
+            <span className="absolute inset-y-0 left-1/3 w-px bg-white/45" />
+            <span className="absolute inset-y-0 left-2/3 w-px bg-white/45" />
+            <span className="absolute inset-x-0 top-1/3 h-px bg-white/45" />
+            <span className="absolute inset-x-0 top-2/3 h-px bg-white/45" />
+          </span>
+        ) : ellipse ? (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-[50%] border border-white shadow-[0_0_0_1px_rgb(0_0_0/0.35)]"
+          />
+        ) : null}
         {HANDLES.map((handle) => (
           <span
             key={handle}

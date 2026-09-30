@@ -21,6 +21,7 @@ import {
   LoaderCircleIcon,
   ScanIcon,
   SplitSquareHorizontalIcon,
+  SquareDashedIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
 import { createContext, useContext, useState } from 'react';
@@ -37,7 +38,9 @@ import {
   boundsOf,
   CanvasPicker,
   drawnPlacement,
+  LineHandles,
   lastInFrame,
+  maskHandles,
   placedItems,
   RectHandles,
   stepHandles,
@@ -162,7 +165,30 @@ function CanvasView({ photo }: { photo: Photo }) {
       ? (presets.find((preset) => preset.id === node.group.presetId)?.icon ??
         BookmarkIcon)
       : null;
-  const editing = !!handles && !preview;
+  // A layer's mask is shaped on the canvas too: its frame or gradient points.
+  const mask =
+    node.kind === 'step' && isStepOn(photo, node.step)
+      ? maskHandles(node.step)
+      : null;
+  const stepId = node.kind === 'step' ? node.step.id : null;
+  const [target, setTarget] = useState({
+    stepId,
+    kind: mask?.kind ?? null,
+    mask: false,
+  });
+  if (target.stepId !== stepId || target.kind !== (mask?.kind ?? null)) {
+    // A mask just chosen for this step is what you want to shape next.
+    setTarget({
+      stepId,
+      kind: mask?.kind ?? null,
+      mask: target.stepId === stepId && !!mask,
+    });
+  }
+  // With both a box and a mask, a toolbar button picks which one you drag.
+  const maskMode = !!mask && (!handles || target.mask);
+  const editing = (!!handles || !!mask) && !preview;
+  const editingBox = !!handles && !preview && !maskMode;
+  const editingMask = !!mask && !preview && maskMode;
   // Width / height of the picture an overlay's box follows, e.g. a logo.
   const shapeAspect = usePhotoStore((s) => {
     const id = handles?.shapeOf;
@@ -173,7 +199,7 @@ function CanvasView({ photo }: { photo: Photo }) {
   });
   // A frame (crop, blur area) is drawn over the step's input; an overlay's
   // box sits over the result, so you see it as you move it.
-  const overInput = editing && handles?.type === 'rect';
+  const overInput = editingBox && handles?.type === 'rect';
   const pictureAspect = (photoId: string) => {
     const { photos, results: all } = usePhotoStore.getState();
     const other = photos[photoId];
@@ -203,7 +229,7 @@ function CanvasView({ photo }: { photo: Photo }) {
           : -1;
   const shownFrame = inputAt(photo, results, shownIndex + 1);
   const pickable =
-    !overInput && !comparing && !tiles.length && shownIndex >= 0
+    !overInput && !editingMask && !comparing && !tiles.length && shownIndex >= 0
       ? placedItems(photo, shownIndex, shownFrame, pictureAspect)
       : [];
   // A layer added by hand gets an image editor's rulers, marking its box.
@@ -214,11 +240,14 @@ function CanvasView({ photo }: { photo: Photo }) {
   const rulers =
     node.kind === 'step' && layerKindOf(node.step.toolId) && !comparing
       ? {
-          highlight: drawn
-            ? boundsOf(drawn, node.frame)
-            : overInput && handles && node.input
-              ? fitAspect(handles.rect, handles.aspect, node.input)
-              : null,
+          highlight:
+            editingMask && (mask.kind === 'rect' || mask.kind === 'ellipse')
+              ? mask.value
+              : drawn
+                ? boundsOf(drawn, node.frame)
+                : overInput && handles && node.input
+                  ? fitAspect(handles.rect, handles.aspect, node.input)
+                  : null,
         }
       : null;
 
@@ -307,7 +336,23 @@ function CanvasView({ photo }: { photo: Photo }) {
           <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
         </h2>
         <ButtonGroup>
-          {handles ? (
+          {mask && handles ? (
+            <IconButton
+              variant="outline"
+              className={cn(
+                'bg-background',
+                editingMask && 'bg-brand/10 text-brand',
+              )}
+              label="Edit the mask"
+              aria-pressed={editingMask}
+              icon={<SquareDashedIcon />}
+              onClick={() => {
+                setPreview(false);
+                setTarget({ ...target, mask: !editingMask });
+              }}
+            />
+          ) : null}
+          {handles || mask ? (
             <IconButton
               variant="outline"
               className={cn(
@@ -315,13 +360,17 @@ function CanvasView({ photo }: { photo: Photo }) {
                 editing && 'bg-brand/10 text-brand',
               )}
               label={
-                handles.type === 'transform'
+                maskMode
                   ? editing
-                    ? 'Hide the box'
-                    : 'Show the box'
-                  : editing
                     ? 'Show the result'
-                    : 'Edit the frame'
+                    : 'Edit the mask'
+                  : handles?.type === 'transform'
+                    ? editing
+                      ? 'Hide the box'
+                      : 'Show the box'
+                    : editing
+                      ? 'Show the result'
+                      : 'Edit the frame'
               }
               aria-pressed={editing}
               icon={<ScanIcon />}
@@ -406,9 +455,36 @@ function CanvasView({ photo }: { photo: Photo }) {
                   }
                 />
               ) : null}
-              {editing &&
-              node.kind === 'step' &&
-              handles.type === 'transform' ? (
+              {editingMask && node.kind === 'step' ? (
+                mask.kind === 'linear' ? (
+                  <LineHandles
+                    line={mask.value}
+                    image={node.frame}
+                    label={`${tool?.name ?? 'Layer'} gradient`}
+                    onChange={(line) =>
+                      usePhotoStore
+                        .getState()
+                        .editStepProp(photo.id, node.step.id, mask.path, line)
+                    }
+                  />
+                ) : mask.kind === 'rect' || mask.kind === 'ellipse' ? (
+                  <RectHandles
+                    variant="mask"
+                    ellipse={mask.kind === 'ellipse'}
+                    rect={mask.value}
+                    image={node.frame}
+                    aspect={0}
+                    label={`${tool?.name ?? 'Layer'} mask frame`}
+                    onChange={(rect) =>
+                      usePhotoStore
+                        .getState()
+                        .editStepProp(photo.id, node.step.id, mask.path, rect)
+                    }
+                  />
+                ) : null
+              ) : editingBox &&
+                node.kind === 'step' &&
+                handles.type === 'transform' ? (
                 <TransformHandles
                   placement={handles.value as Placement}
                   aspect={shapeAspect || handles.measured}
@@ -425,7 +501,7 @@ function CanvasView({ photo }: { photo: Photo }) {
                       )
                   }
                 />
-              ) : editing && node.kind === 'step' && node.input ? (
+              ) : editingBox && node.kind === 'step' && node.input ? (
                 <RectHandles
                   rect={fitAspect(handles.rect, handles.aspect, node.input)}
                   image={node.input}
