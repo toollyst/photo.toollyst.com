@@ -2,6 +2,7 @@ import { outputOf, usePhotoStore } from '@/src/entities/photo';
 import { stripExtension } from '@/src/shared/lib/format';
 
 import { downloadBlob } from '../ui/download-button';
+import { fileFor, type SaveFor } from './save-for';
 import { downloadTilesZip } from './tiles';
 
 /**
@@ -25,14 +26,18 @@ export async function outputFile(photoId: string): Promise<Blob> {
   );
 }
 
-export async function downloadOutput(photoId: string) {
+/** Saves the photo's PDF, or its image as made for `saveFor`. */
+export async function downloadOutput(
+  photoId: string,
+  saveFor: SaveFor = 'original',
+) {
   const latest = await latestResults(photoId);
   if (!latest) return;
   const base = stripExtension(latest.photo.name);
   const document = latest.results?.document;
-  if (document) downloadBlob(document.blob, base);
-  else
-    downloadBlob(outputOf(latest.photo, latest.results).blob, `${base}-output`);
+  if (document) return downloadBlob(document.blob, base);
+  const output = outputOf(latest.photo, latest.results).blob;
+  downloadBlob(await fileFor(output, saveFor), `${base}-output`);
 }
 
 /** Saves every file of a split output as one ZIP. */

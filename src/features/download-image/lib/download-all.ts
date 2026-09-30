@@ -4,6 +4,7 @@ import { createZip, type ZipEntry } from '@/src/shared/lib/zip';
 import { toast } from '@/src/shared/ui/shadcn/toast';
 
 import { saveBlob } from './save';
+import { fileFor, type SaveFor } from './save-for';
 import { tileFileName } from './tiles';
 
 /** "sunset.jpg", then "sunset-2.jpg" if two photos share a name. */
@@ -19,8 +20,15 @@ function uniqueName(used: Set<string>, name: string): string {
   return candidate;
 }
 
-/** The files a photo saves as: its output, its PDF, or each file of a split output. */
-function filesOf(photoId: string, used: Set<string>): ZipEntry[] {
+/**
+ * The files a photo saves as: its output (made for `saveFor`), its PDF, or
+ * each file of a split output.
+ */
+async function filesOf(
+  photoId: string,
+  used: Set<string>,
+  saveFor: SaveFor,
+): Promise<ZipEntry[]> {
   const { photos, results } = usePhotoStore.getState();
   const photo = photos[photoId];
   if (!photo) return [];
@@ -36,17 +44,14 @@ function filesOf(photoId: string, used: Set<string>): ZipEntry[] {
       blob: tile.blob,
     }));
   }
-  const output = outputOf(photo, results[photoId]);
+  const blob = await fileFor(outputOf(photo, results[photoId]).blob, saveFor);
   return [
-    {
-      name: uniqueName(used, `${base}.${extensionFor(output.type)}`),
-      blob: output.blob,
-    },
+    { name: uniqueName(used, `${base}.${extensionFor(blob.type)}`), blob },
   ];
 }
 
 /** Runs every photo's steps and saves all the outputs in one ZIP, in Photos order. */
-export async function downloadAllPhotos() {
+export async function downloadAllPhotos(saveFor: SaveFor = 'original') {
   const { order, computePhoto } = usePhotoStore.getState();
   if (!order.length) return;
   const progress = toast.add({
@@ -57,7 +62,10 @@ export async function downloadAllPhotos() {
   try {
     for (const photoId of order) await computePhoto(photoId);
     const used = new Set<string>();
-    const entries = order.flatMap((photoId) => filesOf(photoId, used));
+    const entries: ZipEntry[] = [];
+    for (const photoId of order) {
+      entries.push(...(await filesOf(photoId, used, saveFor)));
+    }
     saveBlob(await createZip(entries), 'photos.zip');
     toast.update(progress, {
       type: 'success',
