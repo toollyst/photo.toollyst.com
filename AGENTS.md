@@ -92,6 +92,9 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 - **레이어** (`packages/engine/layers/<kind>/`): 엔진이 할 수 있는 일 하나입니다. `spec.ts`(속성 스키마, 메인과 워커 공용)와 `render.ts`(워커 전용, `ImageBitmap` → 캔버스나 비트맵)로 나눕니다. `role`은 `pixel`(불투명도와 블렌드 모드가 자동으로 붙음), `geometry`(크기가 바뀜), `output`(인코딩 설정) 중 하나입니다.
 - **속성 스키마** (`packages/engine/schema`): 모든 설정은 `prop.number/select/boolean/color/rect/text`로 한 번만 정의합니다. 값 검증, lab 인스펙터, 툴 폼이 모두 이 정의를 씁니다.
 - **렌더 워커** (`packages/engine/render`): 단계마다 결과를 `ImageBitmap`으로 캐시하고, 바뀐 단계부터 다시 계산합니다. 중간 단계는 인코딩하지 않고(무손실), 최종 출력만 인코딩합니다.
+  - 픽셀은 캐시일 뿐입니다. 기기 메모리로 정한 예산을 넘으면 오래 안 쓴 것부터 비우고, 필요할 때 다시 계산합니다.
+  - 긴 변이 2560px보다 큰 사진은 먼저 2048px 사본으로 바뀐 단계를 계산해 보여 주고(미리보기), 편집이 멈추면(슬라이더는 250ms) 원본 크기로 계산합니다. 다운로드는 항상 원본 크기이고, 기다리던 편집을 먼저 계산합니다(`computePhoto`).
+- **레이어의 크기 값**: 크기는 되도록 이미지에 대한 %로 정의합니다. 픽셀(px)로 받는 값(목표 크기, 반경 등)은 렌더러에서 `context.scale`을 곱합니다. 미리보기에서는 1보다 작고, 곱하지 않으면 미리보기와 결과가 달라집니다(`resize`, `collage`, `sharpen`, `grain` 참고).
 - **툴** (`packages/tools/<slug>/index.ts`): `defineTool({ layers, fields, summarize, ... })`로 만듭니다. 필드는 둘 중 하나입니다.
   - 바인딩 필드 `{ bind: '<layerId>.<prop>' }`: 컨트롤은 속성 스키마에서 오고, `label`, `options`, `min`, `max`로 툴에 맞게 좁힐 수 있습니다.
   - 계산 필드 `{ prop, apply }`: 프리셋처럼 여러 속성을 한 번에 설정합니다. 바인딩 필드 다음에 적용됩니다.
