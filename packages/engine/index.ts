@@ -42,6 +42,7 @@ export { REGION_PROPS } from './layers/region';
 export { type ResizeProps, resizeTarget } from './layers/resize/spec';
 export { TEXT_FONTS, TEXT_POSITIONS } from './layers/text/spec';
 export {
+  editableSize,
   type RunHandlers,
   type RunResult,
   renderEngine,
@@ -50,6 +51,7 @@ export type {
   DocumentReport,
   FrameKey,
   OutputReport,
+  SourceInfo,
   StepJob,
   StepReport,
   TileReport,

@@ -1,6 +1,10 @@
+import type { Size } from '../core/types';
+import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type {
+  EngineConfig,
   FrameKey,
   OutputReport,
+  SourceInfo,
   StepJob,
   StepReport,
   WorkerMessage,
@@ -39,7 +43,52 @@ let nextId = 1;
 const pending = new Map<number, Pending>();
 const runs = new Map<string, Run>();
 const revisions = new Map<string, number>();
-const sources = new Map<string, Blob>();
+const sources = new Map<string, { blob: Blob; info: Promise<SourceInfo> }>();
+
+const MB = 1024 * 1024;
+
+/** iPhones and iPads (which may say they are a Mac) cap a canvas at 16.7 MP. */
+function isAppleMobile(): boolean {
+  const agent = navigator.userAgent;
+  return (
+    /iP(hone|ad|od)/.test(agent) ||
+    (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)
+  );
+}
+
+/** The largest canvas this browser makes. */
+export function deviceCanvasLimit(): CanvasLimit {
+  return isAppleMobile()
+    ? { pixels: 4096 * 4096, side: 8192 }
+    : DESKTOP_CANVAS_LIMIT;
+}
+
+/** The size a photo is edited at here: its own, or scaled down to fit a canvas. */
+export function editableSize({ width, height }: Size): Size {
+  const scale = fitScale(width, height, deviceCanvasLimit());
+  return scale >= 1
+    ? { width, height }
+    : {
+        width: Math.max(1, Math.floor(width * scale)),
+        height: Math.max(1, Math.floor(height * scale)),
+      };
+}
+
+/**
+ * How many bytes of pixels the worker keeps, from the memory the device
+ * reports (Chromium) or a guess: phones get far less than desktops.
+ */
+function memoryBudget(): number {
+  const phone = isAppleMobile() || /Android|Mobi/.test(navigator.userAgent);
+  const reported = (navigator as { deviceMemory?: number }).deviceMemory;
+  const gigabytes = reported ?? (phone ? 2 : 8);
+  return Math.min(1024, Math.max(192, gigabytes * 128)) * MB;
+}
+
+const deviceConfig = (): EngineConfig => ({
+  canvas: deviceCanvasLimit(),
+  memory: memoryBudget(),
+});
 
 function fail(error: Error) {
   worker?.terminate();
@@ -85,9 +134,10 @@ function connect(): Worker {
   next.onerror = (event) =>
     fail(new Error(event.message || 'The photo engine stopped.'));
   worker = next;
+  next.postMessage({ type: 'config', config: deviceConfig() });
   // A fresh worker has no pixels yet; send every open photo again.
-  for (const [photoId, blob] of sources) {
-    post({ type: 'source', photoId, blob });
+  for (const [photoId, { blob }] of sources) {
+    post({ type: 'open', photoId, blob });
   }
   return next;
 }
@@ -105,11 +155,33 @@ function ask<T>(request: (id: number) => WorkerRequest): Promise<T> {
 }
 
 export const renderEngine = {
-  /** Registers a photo's source file. Needed once before `run`. */
-  open(photoId: string, source: Blob) {
-    if (sources.get(photoId) === source) return;
-    sources.set(photoId, source);
-    if (worker) post({ type: 'source', photoId, blob: source });
+  /**
+   * Registers a photo's source file; needed before `run`. The worker decodes
+   * it once, off the main thread, and resolves with its size and thumbnail.
+   * Opening the same file again resolves with the same info.
+   */
+  open(photoId: string, source: Blob): Promise<SourceInfo> {
+    const known = sources.get(photoId);
+    if (known?.blob === source) return known.info;
+    const info = ask<SourceInfo>((id) => ({
+      type: 'open',
+      id,
+      photoId,
+      blob: source,
+    }));
+    const entry = { blob: source, info };
+    sources.set(photoId, entry);
+    info.then(
+      // Scaled down: the photo's file is now the smaller one.
+      ({ file }) => {
+        if (file) entry.blob = file;
+      },
+      // Callers that only register the file don't wait; a later open retries.
+      () => {
+        if (sources.get(photoId) === entry) sources.delete(photoId);
+      },
+    );
+    return info;
   },
 
   /** Renders the steps. Reports arrive per step, then once for the output. */
@@ -124,9 +196,12 @@ export const renderEngine = {
     });
   },
 
-  /** The full-size pixels of the source or a step. The caller owns (and closes) the bitmap. */
-  frame: (photoId: string, key: FrameKey) =>
-    ask<ImageBitmap>((id) => ({ type: 'frame', id, photoId, key })),
+  /**
+   * The pixels of the source or a step, scaled down to `maxSide` on the long
+   * side when given (e.g. for the screen). The caller owns (and closes) the bitmap.
+   */
+  frame: (photoId: string, key: FrameKey, maxSide?: number) =>
+    ask<ImageBitmap>((id) => ({ type: 'frame', id, photoId, key, maxSide })),
 
   /** Encodes the source or a step as a file. `quality` is 1–100. */
   export: (photoId: string, key: FrameKey, format: string, quality = 92) =>

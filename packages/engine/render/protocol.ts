@@ -1,4 +1,21 @@
-import type { LayerData } from '../core/types';
+import type { LayerData, Size } from '../core/types';
+import type { CanvasLimit } from './canvas';
+
+/** What the device allows, measured on the main thread and sent when the worker starts. */
+export type EngineConfig = {
+  canvas: CanvasLimit;
+  /** Bytes of pixels the worker keeps before it lets the least recently used go. */
+  memory: number;
+};
+
+/** A photo as the engine opened it. */
+export type SourceInfo = Size & {
+  thumb: Blob;
+  /** Set when the photo was too large for this device and opened scaled down. */
+  original?: Size;
+  /** The scaled-down photo as a file, used in place of the original from then on. */
+  file?: Blob;
+};
 
 /** One step as the worker sees it: an ordered list of layers. */
 export type StepJob = { id: string; enabled: boolean; layers: LayerData[] };
@@ -43,9 +60,18 @@ export type DocumentReport = { blob: Blob; pages: number };
 export type FrameKey = 'source' | (string & {});
 
 export type WorkerRequest =
-  | { type: 'source'; photoId: string; blob: Blob }
+  | { type: 'config'; config: EngineConfig }
+  /** Replies with a SourceInfo when `id` is set. */
+  | { type: 'open'; id?: number; photoId: string; blob: Blob }
   | { type: 'run'; photoId: string; revision: number; steps: StepJob[] }
-  | { type: 'frame'; id: number; photoId: string; key: FrameKey }
+  | {
+      type: 'frame';
+      id: number;
+      photoId: string;
+      key: FrameKey;
+      /** Scale down to this many pixels on the long side, e.g. for the screen. */
+      maxSide?: number;
+    }
   | {
       type: 'export';
       id: number;

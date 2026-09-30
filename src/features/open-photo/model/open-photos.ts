@@ -1,5 +1,10 @@
+import type { Size } from '@photo/engine';
 import { createPhoto, type Photo, usePhotoStore } from '@/src/entities/photo';
-import { extensionFor, shortenMiddle } from '@/src/shared/lib/format';
+import {
+  extensionFor,
+  formatDimensions,
+  shortenMiddle,
+} from '@/src/shared/lib/format';
 import {
   isHeic,
   isSupportedImage,
@@ -8,6 +13,9 @@ import {
 import { toast } from '@/src/shared/ui/shadcn/toast';
 
 import { heicToJpeg } from '../lib/heic';
+
+/** How long opening may take before it says so. */
+const SLOW_OPEN_MS = 400;
 
 /** Adds photos to the workspace and opens the last one. Returns the new photo ids. */
 export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
@@ -26,7 +34,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
 
   const heic = supported.filter(isHeic).length;
   // Converting takes a moment, and the first time loads the decoder.
-  const converting = heic
+  let busy = heic
     ? toast.add({
         type: 'loading',
         title:
@@ -36,14 +44,31 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
         timeout: 0,
       })
     : null;
+  // Other photos open at once, unless they are many or very large.
+  const slow = heic
+    ? undefined
+    : setTimeout(() => {
+        busy = toast.add({
+          type: 'loading',
+          title:
+            supported.length === 1
+              ? 'Opening the photo…'
+              : `Opening ${supported.length} photos…`,
+          timeout: 0,
+        });
+      }, SLOW_OPEN_MS);
 
   const photos: Photo[] = [];
+  const scaled: Scaled[] = [];
   for (const file of supported) {
     const name = file.name || `pasted-photo.${extensionFor(file.type)}`;
     const heicFile = isHeic(file);
     try {
-      const blob = heicFile ? await heicToJpeg(file) : file;
-      photos.push(await createPhoto(blob, name));
+      const converted = heicFile ? await heicToJpeg(file) : { blob: file };
+      const { photo, original } = await createPhoto(converted.blob, name);
+      photos.push(photo);
+      const from = converted.original ?? original;
+      if (from) scaled.push({ name, from, to: photo.source });
     } catch {
       toast.add({
         type: 'error',
@@ -54,9 +79,35 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
       });
     }
   }
-  if (converting) toast.close(converting);
+  clearTimeout(slow);
+  if (busy) toast.close(busy);
   usePhotoStore.getState().addPhotos(photos);
+  if (scaled.length) announceScaled(scaled);
   return photos.map((photo) => photo.id);
+}
+
+type Scaled = { name: string; from: Size; to: Size };
+
+const dimensions = ({ width, height }: Size) => formatDimensions(width, height);
+
+/**
+ * Photos larger than this browser can edit open at the largest size it can,
+ * as photo apps do on phones. Said once, so the smaller download is expected.
+ */
+function announceScaled(scaled: Scaled[]) {
+  const [first] = scaled;
+  toast.add({
+    type: 'info',
+    title:
+      scaled.length === 1
+        ? 'Opened at a smaller size'
+        : `${scaled.length} photos opened at a smaller size`,
+    description:
+      scaled.length === 1
+        ? `${shortenMiddle(first.name)} is ${dimensions(first.from)}. This browser edits it at ${dimensions(first.to)}, and saves it at that size.`
+        : 'They are larger than this browser can edit, so they are edited and saved at the largest size it can.',
+    timeout: 8000,
+  });
 }
 
 /** Opens the system file picker without needing an input in the page. */

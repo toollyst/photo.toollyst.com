@@ -1,3 +1,4 @@
+import { editableSize, type Size } from '@photo/engine';
 import { cdnConfig } from '@/src/shared/config/cdn';
 import { canvasToBlob } from '@/src/shared/lib/image';
 
@@ -15,8 +16,17 @@ type HeicTo = (args: {
   quality?: number;
 }) => Promise<Blob>;
 
-/** Safari decodes HEIC itself; other browsers throw here. */
-async function decodeNatively(file: Blob): Promise<Blob | null> {
+export type ConvertedHeic = {
+  blob: Blob;
+  /** Set when the photo was too large for this device and was scaled down. */
+  original?: Size;
+};
+
+/**
+ * Safari decodes HEIC itself; other browsers throw here. iPhones cap a canvas
+ * far below a 48 MP photo, so it is drawn at the largest size that fits.
+ */
+async function decodeNatively(file: Blob): Promise<ConvertedHeic | null> {
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file);
@@ -24,11 +34,21 @@ async function decodeNatively(file: Blob): Promise<Blob | null> {
     return null;
   }
   try {
+    const size = editableSize(bitmap);
     const canvas = document.createElement('canvas');
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
-    return await canvasToBlob(canvas, 'image/jpeg', QUALITY);
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Canvas is not available');
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(bitmap, 0, 0, size.width, size.height);
+    const scaled = size.width !== bitmap.width;
+    return {
+      blob: await canvasToBlob(canvas, 'image/jpeg', QUALITY),
+      original: scaled
+        ? { width: bitmap.width, height: bitmap.height }
+        : undefined,
+    };
   } finally {
     bitmap.close();
   }
@@ -51,9 +71,11 @@ function loadDecoder(): Promise<HeicTo> {
   return decoder;
 }
 
-export async function heicToJpeg(file: Blob): Promise<Blob> {
+export async function heicToJpeg(file: Blob): Promise<ConvertedHeic> {
   const native = await decodeNatively(file);
   if (native) return native;
   const heicTo = await loadDecoder();
-  return heicTo({ blob: file, type: 'image/jpeg', quality: QUALITY });
+  return {
+    blob: await heicTo({ blob: file, type: 'image/jpeg', quality: QUALITY }),
+  };
 }

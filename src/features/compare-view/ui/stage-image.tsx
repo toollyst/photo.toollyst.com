@@ -25,7 +25,21 @@ type StageLayerProps = {
   className?: string;
 };
 
-/** Draws worker pixels at display resolution. Keeps the last picture until the next one is ready. */
+/** Frames are fetched in steps of this many pixels, so small resizes reuse them. */
+const FRAME_STEP = 512;
+
+/** The long side, in device pixels, to fetch a frame at for this display size. */
+const frameSide = (size: { width: number; height: number }) =>
+  Math.ceil(
+    (Math.max(size.width, size.height) * (window.devicePixelRatio || 1)) /
+      FRAME_STEP,
+  ) * FRAME_STEP;
+
+/**
+ * Draws worker pixels at display resolution. The worker scales them down
+ * first, so a 48 MP photo costs the page only what the screen shows. Keeps
+ * the last picture until the next one is ready.
+ */
 function FrameCanvas({
   photoId,
   frameKey,
@@ -45,28 +59,40 @@ function FrameCanvas({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [bitmap, setBitmap] = useState<ImageBitmap | null>(null);
+  /** The bitmap on screen, closed once the next one replaces it. */
+  const shown = useRef<ImageBitmap | null>(null);
+  const side = frameSide(size);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `version` changes when the pixels do
   useEffect(() => {
+    if (!side) return;
     let cancelled = false;
-    let loaded: ImageBitmap | null = null;
     renderEngine
-      .frame(photoId, frameKey)
+      .frame(photoId, frameKey, side)
       .then((next) => {
-        if (cancelled) next.close();
-        else {
-          loaded = next;
-          setBitmap(next);
+        if (cancelled) {
+          next.close();
+          return;
         }
+        shown.current?.close();
+        shown.current = next;
+        setBitmap(next);
       })
       .catch(() => {
         // Not calculated yet; the next version brings it.
       });
     return () => {
       cancelled = true;
-      loaded?.close();
     };
-  }, [photoId, frameKey, version]);
+  }, [photoId, frameKey, version, side]);
+
+  useEffect(
+    () => () => {
+      shown.current?.close();
+      shown.current = null;
+    },
+    [],
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;

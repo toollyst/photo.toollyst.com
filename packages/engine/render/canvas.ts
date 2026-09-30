@@ -1,8 +1,33 @@
 import type { Raster } from '../layers/define';
 
-/** Browsers cap canvas area; stay well under the smallest common limit. */
-export const MAX_PIXELS = 16384 * 16384;
-export const MAX_SIDE = 16384;
+/** The largest canvas a browser makes. The client lowers it on devices that allow less. */
+export type CanvasLimit = { pixels: number; side: number };
+
+export const DESKTOP_CANVAS_LIMIT: CanvasLimit = {
+  pixels: 16384 * 16384,
+  side: 16384,
+};
+
+let limit = DESKTOP_CANVAS_LIMIT;
+
+export function setCanvasLimit(next: CanvasLimit) {
+  limit = next;
+}
+
+/** How much a width × height image must shrink (≤ 1) to fit in a canvas. */
+export function fitScale(
+  width: number,
+  height: number,
+  within: CanvasLimit = limit,
+): number {
+  return Math.min(
+    1,
+    within.side / Math.max(width, height),
+    Math.sqrt(within.pixels / (width * height)),
+  );
+}
+
+const megapixels = (pixels: number) => Math.floor(pixels / 1e6);
 
 export function createCanvas(
   width: number,
@@ -10,14 +35,27 @@ export function createCanvas(
 ): [OffscreenCanvas, OffscreenCanvasRenderingContext2D] {
   const w = Math.max(1, Math.round(width));
   const h = Math.max(1, Math.round(height));
-  if (w > MAX_SIDE || h > MAX_SIDE || w * h > MAX_PIXELS) {
-    throw new Error(`The image would be too large (${w}×${h}).`);
+  if (w > limit.side || h > limit.side || w * h > limit.pixels) {
+    throw new Error(
+      `The image would be too large (${w}×${h}). This device handles up to ${megapixels(limit.pixels)} MP.`,
+    );
   }
   const canvas = new OffscreenCanvas(w, h);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas is not available.');
   context.imageSmoothingQuality = 'high';
   return [canvas, context];
+}
+
+/** A copy scaled to width × height. Drawn in one pass with high-quality smoothing. */
+export function scaledCopy(
+  bitmap: ImageBitmap,
+  width: number,
+  height: number,
+): ImageBitmap {
+  const [canvas, context] = createCanvas(width, height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.transferToImageBitmap();
 }
 
 export function toBitmap(raster: Raster): ImageBitmap {

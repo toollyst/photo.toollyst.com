@@ -1,4 +1,4 @@
-export { createPhoto } from './lib/create-photo';
+export { type CreatedPhoto, createPhoto } from './lib/create-photo';
 export {
   groupSpan,
   inputAt,

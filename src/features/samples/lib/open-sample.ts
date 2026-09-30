@@ -1,6 +1,6 @@
 import type { PresetDefinition } from '@photo/engine';
 
-import { createPhoto, usePhotoStore } from '@/src/entities/photo';
+import { createPhoto, type Photo, usePhotoStore } from '@/src/entities/photo';
 import { toast } from '@/src/shared/ui/shadcn/toast';
 
 import { sampleImage } from './sample-image';
@@ -10,9 +10,12 @@ import { sampleImage } from './sample-image';
  * preset applied, to see and change its steps.
  */
 export async function openSample(preset: PresetDefinition, source?: string) {
-  let blob: Blob;
+  let photo: Photo;
   try {
-    blob = source ? await (await fetch(source)).blob() : await sampleImage();
+    const blob = source
+      ? await (await fetch(source)).blob()
+      : await sampleImage();
+    ({ photo } = await createPhoto(blob, `sample-${preset.id}.jpg`));
   } catch {
     toast.add({
       type: 'error',
@@ -21,7 +24,6 @@ export async function openSample(preset: PresetDefinition, source?: string) {
     });
     return;
   }
-  const photo = await createPhoto(blob, `sample-${preset.id}.jpg`);
   const store = usePhotoStore.getState();
   // Not `open`: a tool page's pending tool is for the visitor's own photo.
   store.addPhotos([photo], { open: false });

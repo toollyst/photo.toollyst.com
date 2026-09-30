@@ -40,7 +40,7 @@ async function render(preset: PresetDefinition): Promise<SampleResult> {
     ];
   });
   let output: OutputReport | null = null;
-  renderEngine.open(id, source);
+  void renderEngine.open(id, source);
   try {
     await renderEngine.run(id, jobs, {
       onStep: () => {},

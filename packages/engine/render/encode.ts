@@ -172,7 +172,11 @@ async function encodeAs(
   };
 }
 
-export async function thumbnailOf(bitmap: ImageBitmap): Promise<Blob> {
+/** A small PNG preview. `matte` fills behind transparency, as a JPEG output would. */
+export async function thumbnailOf(
+  bitmap: ImageBitmap,
+  matte?: string,
+): Promise<Blob> {
   const scale = Math.min(
     THUMBNAIL_SIZE / bitmap.width,
     THUMBNAIL_SIZE / bitmap.height,
@@ -182,6 +186,10 @@ export async function thumbnailOf(bitmap: ImageBitmap): Promise<Blob> {
     bitmap.width * scale,
     bitmap.height * scale,
   );
+  if (matte) {
+    context.fillStyle = matte;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   return canvas.convertToBlob({ type: 'image/png' });
 }
