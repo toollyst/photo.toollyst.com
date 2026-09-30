@@ -61,6 +61,8 @@ for (const viewport of [
   test.describe(`at ${viewport.width}px`, () => {
     test.use({ viewport });
     test('no text is cut off anywhere', async ({ page }) => {
+      // Adds every tool in turn, so it grows with the tool list.
+      test.slow();
       await walkThroughEverything(page);
     });
   });
