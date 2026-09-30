@@ -5,6 +5,7 @@ import {
   openWithPicker,
   outputPixels,
   solidPhoto,
+  stubCutoutModel,
   test,
   ui,
 } from './fixtures';
@@ -314,3 +315,50 @@ async function layerOutput(page: Page) {
   await layer.click();
   return pixels;
 }
+
+test('a subject or background mask finds the subject with the model', async ({
+  page,
+}) => {
+  // The stand-in model calls the left half of the photo the subject.
+  await stubCutoutModel(page, { delay: 800 });
+  const { stepsPanel, settingsPanel, canvas } = ui(page);
+  await addLayer(page, 'Fill', 'Color');
+  await settingsPanel
+    .getByRole('combobox', { name: 'Mask' })
+    .selectOption('Subject');
+  await expect(
+    canvas
+      .getByText(/Loading the background remover|Finding the subject/)
+      .first(),
+  ).toBeVisible();
+  await setNumber(page, 'Mask soft edge', 0);
+  await expect(
+    stepsPanel.getByRole('button', {
+      name: /^Color fill #1d4ed8 · subject mask/,
+    }),
+  ).toBeVisible();
+  // A slow layer shows what it does instead of "Recalculating".
+  await expect(
+    canvas.getByText(/Loading the background remover|Finding the subject/),
+  ).toHaveCount(0, { timeout: 10_000 });
+  // Nothing to drag: the model draws the mask.
+  await expect(page.getByRole('button', { name: /mask frame/ })).toHaveCount(0);
+
+  let [left, right] = await output(page, [
+    [0.1, 0.5],
+    [0.9, 0.5],
+  ]);
+  expect(near(left, FILL)).toBe(true);
+  expect(near(right, PHOTO)).toBe(true);
+
+  await stepsPanel.getByRole('button', { name: /^Color fill/ }).click();
+  await settingsPanel
+    .getByRole('combobox', { name: 'Mask' })
+    .selectOption('Background');
+  [left, right] = await output(page, [
+    [0.1, 0.5],
+    [0.9, 0.5],
+  ]);
+  expect(near(left, PHOTO)).toBe(true);
+  expect(near(right, FILL)).toBe(true);
+});
