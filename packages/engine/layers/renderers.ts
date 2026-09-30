@@ -23,6 +23,7 @@ import { renderSharpen } from './sharpen/render';
 import { renderSketch } from './sketch/render';
 import { renderSplit } from './split/render';
 import { renderText } from './text/render';
+import { renderTone } from './tone/render';
 import { renderTransform } from './transform/render';
 import { renderVignette } from './vignette/render';
 
@@ -36,6 +37,7 @@ export const renderers: {
   border: renderBorder,
   collage: renderCollage,
   adjust: renderAdjust,
+  tone: renderTone,
   levels: renderLevels,
   hue: renderHue,
   gradient: renderGradient,

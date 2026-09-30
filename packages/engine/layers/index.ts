@@ -22,6 +22,7 @@ import { sharpen } from './sharpen/spec';
 import { sketch } from './sketch/spec';
 import { split } from './split/spec';
 import { text } from './text/spec';
+import { tone } from './tone/spec';
 import { transform } from './transform/spec';
 import { vignette } from './vignette/spec';
 
@@ -37,6 +38,7 @@ export const layerSpecs = {
   border,
   collage,
   adjust,
+  tone,
   levels,
   hue,
   filter,
