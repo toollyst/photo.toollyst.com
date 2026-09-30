@@ -551,6 +551,28 @@ test('Save for makes the file for where it is going', async ({ page }) => {
   ]);
 });
 
+test('Save for is remembered, and the Adjust chip is for phones only', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openWithPicker(page, [photo('one.png', 300, 200)]);
+  const { panel, stage } = quick(page);
+  await recipe(page, 'Golden Hour').click();
+  await expect(stage.getByRole('button', { name: 'Adjust' })).toBeHidden();
+  const small = panel
+    .getByRole('group', { name: 'Save for' })
+    .getByRole('button', { name: /^Small/ });
+  await small.click();
+
+  await page.reload();
+  await openWithPicker(page, [photo('two.png', 300, 200)]);
+  await expect(
+    quick(page)
+      .panel.getByRole('group', { name: 'Save for' })
+      .getByRole('button', { name: /^Small/ }),
+  ).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('a pinned setting shows under its own name and changes the photo', async ({
   page,
 }) => {

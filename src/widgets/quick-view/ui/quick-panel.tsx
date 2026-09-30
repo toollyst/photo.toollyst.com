@@ -60,6 +60,17 @@ const STRENGTH = prop.number({
   slider: true,
 });
 
+const SAVE_FOR_KEY = 'toollyst:save-for';
+
+function readSaveFor(): SaveFor | null {
+  try {
+    const saved = localStorage.getItem(SAVE_FOR_KEY);
+    return SAVE_FOR.find((option) => option.id === saved)?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 type SavedFile = { width: number; height: number; type: string; size: number };
 
 /** The size and type of the file `saveFor` makes from this output, once made. */
@@ -113,6 +124,19 @@ function SaveBar({ photoId }: { photoId: string }) {
   const count = usePhotoStore((s) => s.order.length);
   const [busy, setBusy] = useState(false);
   const [saveFor, setSaveFor] = useState<SaveFor>('original');
+  // Remembered in this browser; read after mount, like the static HTML.
+  useEffect(() => {
+    const saved = readSaveFor();
+    if (saved) setSaveFor(saved);
+  }, []);
+  const pickSaveFor = (next: SaveFor) => {
+    setSaveFor(next);
+    try {
+      localStorage.setItem(SAVE_FOR_KEY, next);
+    } catch {
+      // Storage blocked: the choice holds until the page closes.
+    }
+  };
   const output = photo ? outputOf(photo, results) : null;
   const tiles = results?.tiles ?? [];
   const document = results?.document;
@@ -163,7 +187,7 @@ function SaveBar({ photoId }: { photoId: string }) {
           value={[saveFor]}
           onValueChange={(next) => {
             const picked = SAVE_FOR.find((option) => option.id === next[0]);
-            if (picked) setSaveFor(picked.id);
+            if (picked) pickSaveFor(picked.id);
           }}
         >
           {SAVE_FOR.map((option) => (
