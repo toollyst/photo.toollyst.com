@@ -1,10 +1,4 @@
-import {
-  type AnyTool,
-  layerKindOf,
-  layerSpecs,
-  layerTool,
-} from '@photo/engine';
-import { LayersIcon } from 'lucide-react';
+import { type AnyTool, layerKindOf, layerSpecs } from '@photo/engine';
 import { addBorder } from './add-border';
 import { addGrain } from './add-grain';
 import { addLogo } from './add-logo';
@@ -46,6 +40,7 @@ import { invertColors } from './invert-colors';
 import { jpgToPdf } from './jpg-to-pdf';
 import { jpgToPng } from './jpg-to-png';
 import { jpgToWebp } from './jpg-to-webp';
+import { manualLayerTool } from './layers';
 import { lightLeak } from './light-leak';
 import { memeGenerator } from './meme-generator';
 import { mergeImages } from './merge-images';
@@ -163,6 +158,7 @@ export const tools: readonly AnyTool[] = [
   pngToWebp,
 ];
 
+export { type LayerChoice, layerMenu } from './layers';
 export { presets } from './presets';
 
 /** Tools shown in the workspace tool list and command palette. */
@@ -172,12 +168,12 @@ export const listedTools: readonly AnyTool[] = tools.filter(
 
 /** Every engine layer as a raw tool. Lab mode only. */
 export const labTools: readonly AnyTool[] = Object.keys(layerSpecs).flatMap(
-  (kind) => layerTool(kind, LayersIcon) ?? [],
+  (kind) => manualLayerTool(kind) ?? [],
 );
 
 export function getTool(id: string): AnyTool | undefined {
   const kind = layerKindOf(id);
-  if (kind) return layerTool(kind, LayersIcon);
+  if (kind) return manualLayerTool(kind);
   return tools.find((tool) => tool.id === id);
 }
 
