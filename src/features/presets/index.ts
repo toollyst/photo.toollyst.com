@@ -5,6 +5,7 @@ export {
   editQuickStep,
   isLook,
   quickGroupOf,
+  quickRecipeChanged,
   quickStepsOf,
   removeQuickRecipe,
   setQuickStrength,

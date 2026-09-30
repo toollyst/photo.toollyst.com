@@ -7,6 +7,7 @@ import {
   type Knob,
   materialize,
   type PresetStep,
+  valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/tools';
 
@@ -104,6 +105,28 @@ export const isLook = (steps: PresetStep[]) =>
       )
     );
   });
+
+/**
+ * Whether a photo's Quick recipe is set apart from how the recipe comes: a
+ * pinned setting moved, or Strength below full.
+ */
+export function quickRecipeChanged(photo: Photo, recipe: Applicable) {
+  const group = quickGroupOf(photo);
+  if (!group) return false;
+  if ((group.strength ?? 100) !== 100) return true;
+  return quickStepsOf(photo).some((step, index) => {
+    const tool = getTool(step.toolId);
+    const base = recipe.steps[index];
+    if (!tool || !step.knobs || base?.toolId !== step.toolId) return false;
+    const now = valuesOf(tool, step);
+    const was = valuesOf(tool, { toolId: tool.id, values: base.values ?? {} });
+    return Object.keys(step.knobs).some(
+      (key) =>
+        fieldSpec(tool, key).type !== 'photos' &&
+        JSON.stringify(now[key]) !== JSON.stringify(was[key]),
+    );
+  });
+}
 
 /** Sets the Strength of the Quick recipe on every photo wearing it. */
 export function setQuickStrength(recipeId: string, strength: number) {

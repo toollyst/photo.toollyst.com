@@ -213,6 +213,42 @@ test('Strength dials a look down, on every photo', async ({ page }) => {
   );
 });
 
+test('Reset all puts the recipe back as it comes, on every photo', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openWithPicker(page, [
+    photo('one.png', 120, 80),
+    photo('two.png', 120, 80),
+  ]);
+  const { panel, tray } = quick(page);
+  await recipe(page, 'Golden Hour').click();
+  const reset = panel.getByRole('button', { name: 'Reset all' });
+  const warmth = panel.getByRole('spinbutton', { name: 'Warmth' });
+  await expect(warmth).toHaveValue('35');
+  await expect(reset).toBeHidden();
+  const settings = await warmth.boundingBox();
+
+  await warmth.fill('-50');
+  await warmth.press('Tab');
+  await expect(reset).toBeVisible();
+  // Showing it moves nothing.
+  expect(await warmth.boundingBox()).toEqual(settings);
+  const strength = panel.getByRole('spinbutton', { name: 'Strength' });
+  await strength.fill('40');
+  await strength.press('Tab');
+
+  await reset.click();
+  await expect(warmth).toHaveValue('35');
+  await expect(strength).toHaveValue('100');
+  await expect(reset).toBeHidden();
+  await tray.getByRole('button', { name: 'one.png', exact: true }).click();
+  await expect(panel.getByRole('spinbutton', { name: 'Warmth' })).toHaveValue(
+    '35',
+  );
+  await expect(panel.getByRole('button', { name: 'Reset all' })).toBeHidden();
+});
+
 test('holding Compare shows the photo before the recipe', async ({ page }) => {
   await page.goto('/');
   await openWithPicker(page, [photo('photo.png', 160, 100)]);

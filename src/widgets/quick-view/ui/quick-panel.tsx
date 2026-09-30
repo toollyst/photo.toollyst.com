@@ -1,7 +1,12 @@
 'use client';
 
 import { prop } from '@photo/engine';
-import { ArrowRightIcon, DownloadIcon, FolderArchiveIcon } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  DownloadIcon,
+  FolderArchiveIcon,
+  RotateCcwIcon,
+} from 'lucide-react';
 import { useState } from 'react';
 
 import { outputOf, usePhotoStore } from '@/src/entities/photo';
@@ -12,9 +17,12 @@ import {
   downloadOutputTiles,
 } from '@/src/features/download-image';
 import {
+  applyQuickRecipe,
+  combinesPhotos,
   editQuickStep,
   isLook,
   quickGroupOf,
+  quickRecipeChanged,
   quickStepsOf,
   setQuickStrength,
   usePresetStore,
@@ -107,6 +115,7 @@ export function QuickPanel({
   const steps = quickStepsOf(photo);
   const recipe = findRecipe(group?.presetId, userPresets);
   const look = !!group && isLook(steps);
+  const changed = !!recipe && quickRecipeChanged(photo, recipe);
   const Icon = recipe?.icon;
 
   const openInPro = () => {
@@ -144,6 +153,25 @@ export function QuickPanel({
                 <p className="text-sm text-muted-foreground">
                   {recipe.description}
                 </p>
+              ) : null}
+              {recipe ? (
+                <button
+                  type="button"
+                  // Kept in place while hidden, so the settings never jump.
+                  className={cn(
+                    'inline-flex w-fit items-center gap-1 text-xs font-semibold whitespace-nowrap text-brand outline-none hover:underline focus-visible:underline',
+                    !changed && 'invisible',
+                  )}
+                  onClick={() =>
+                    applyQuickRecipe(
+                      recipe,
+                      combinesPhotos(recipe.steps) ? [photo.id] : undefined,
+                    )
+                  }
+                >
+                  <RotateCcwIcon className="size-3.5" />
+                  Reset all
+                </button>
               ) : null}
             </header>
             {look ? (
