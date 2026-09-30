@@ -1,4 +1,9 @@
-import type { DocumentReport, FrameKey, ToolRequest } from '@photo/engine';
+import type {
+  DocumentReport,
+  FrameKey,
+  Knobs,
+  ToolRequest,
+} from '@photo/engine';
 import type { ImageAsset } from '@/src/shared/lib/image';
 
 /** One tool applied to a photo: the tool's filled-in form. Results live in the store. */
@@ -7,6 +12,8 @@ export type Step = ToolRequest & {
   enabled: boolean;
   /** Set when the step belongs to a group (an applied preset). Group members are always next to each other. */
   groupId?: string;
+  /** Fields pinned for Quick view, from a recipe or pinned in Settings. */
+  knobs?: Knobs;
 };
 
 /**

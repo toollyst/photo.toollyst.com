@@ -90,6 +90,8 @@ export {
   definePreset,
   defineTool,
   type FormValues,
+  type Knob,
+  type Knobs,
   type LayerTemplate,
   type PresetDefinition,
   type PresetStep,

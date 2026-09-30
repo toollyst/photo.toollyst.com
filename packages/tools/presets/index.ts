@@ -40,7 +40,11 @@ export const presets: readonly PresetDefinition[] = [
     icon: SmartphoneIcon,
     steps: [
       { toolId: 'social-media-size', values: { preset: 'instagram-portrait' } },
-      { toolId: 'adjust-colors', values: { contrast: 8, vibrance: 15 } },
+      {
+        toolId: 'adjust-colors',
+        values: { contrast: 8, vibrance: 15 },
+        knobs: { vibrance: { label: 'Color pop', ends: ['Muted', 'Vivid'] } },
+      },
       { toolId: 'sharpen-image', values: { amount: 50, radius: 0.8 } },
       {
         toolId: 'compress-image',
@@ -63,6 +67,9 @@ export const presets: readonly PresetDefinition[] = [
       {
         toolId: 'convert-image',
         values: { format: 'image/webp', quality: 80 },
+        knobs: {
+          quality: { label: 'Quality', ends: ['Smaller file', 'Sharper'] },
+        },
       },
     ],
   }),
@@ -73,7 +80,11 @@ export const presets: readonly PresetDefinition[] = [
       'The product cut out onto plain white, at most 1600 px, as marketplaces ask.',
     icon: PaintBucketIcon,
     steps: [
-      { toolId: 'change-background-color', values: { color: '#ffffff' } },
+      {
+        toolId: 'change-background-color',
+        values: { color: '#ffffff' },
+        knobs: { color: { label: 'Background' } },
+      },
       {
         toolId: 'resize-image',
         values: { mode: 'longest', longest: 1600, enlarge: false },
@@ -88,7 +99,11 @@ export const presets: readonly PresetDefinition[] = [
     icon: IdCardIcon,
     steps: [
       { toolId: 'change-background-color', values: { color: '#ffffff' } },
-      { toolId: 'passport-photo', values: { document: '35x45' } },
+      {
+        toolId: 'passport-photo',
+        values: { document: '35x45' },
+        knobs: { document: { label: 'Document' } },
+      },
     ],
   }),
   definePreset({
@@ -98,7 +113,13 @@ export const presets: readonly PresetDefinition[] = [
       'The background softly blurred so the person stands out, with a touch more color.',
     icon: ApertureIcon,
     steps: [
-      { toolId: 'blur-background', values: { blur: 2.5 } },
+      {
+        toolId: 'blur-background',
+        values: { blur: 2.5 },
+        knobs: {
+          blur: { label: 'Background blur', ends: ['Light', 'Strong'] },
+        },
+      },
       { toolId: 'adjust-colors', values: { vibrance: 12 } },
     ],
   }),
@@ -112,6 +133,7 @@ export const presets: readonly PresetDefinition[] = [
       {
         toolId: 'resize-image',
         values: { mode: 'longest', longest: 2048, enlarge: false },
+        knobs: { longest: { label: 'Longest side' } },
       },
       { toolId: 'remove-metadata', values: { quality: 85 } },
     ],
@@ -124,9 +146,13 @@ export const presets: readonly PresetDefinition[] = [
     icon: HeartIcon,
     steps: [
       { toolId: 'film-effect', values: { look: 'vintage' } },
-      { toolId: 'add-vignette', values: { amount: 35 } },
-      { toolId: 'date-stamp' },
-      { toolId: 'polaroid-frame' },
+      {
+        toolId: 'add-vignette',
+        values: { amount: 35 },
+        knobs: { amount: { label: 'Dark corners', ends: ['None', 'Heavy'] } },
+      },
+      { toolId: 'date-stamp', knobs: { text: { label: 'Date' } } },
+      { toolId: 'polaroid-frame', knobs: { caption: { label: 'Caption' } } },
     ],
   }),
   definePreset({
@@ -137,7 +163,13 @@ export const presets: readonly PresetDefinition[] = [
     icon: PartyPopperIcon,
     steps: [
       { toolId: 'social-media-size', values: { preset: 'story' } },
-      { toolId: 'y2k-digicam' },
+      {
+        toolId: 'y2k-digicam',
+        knobs: {
+          date: { label: 'Date stamp' },
+          temperature: { label: 'Color cast', ends: ['Cooler', 'Warmer'] },
+        },
+      },
     ],
   }),
   definePreset({
@@ -151,7 +183,13 @@ export const presets: readonly PresetDefinition[] = [
         toolId: 'resize-image',
         values: { mode: 'longest', longest: 800, enlarge: false },
       },
-      { toolId: 'adjust-colors', values: { brightness: 5, vibrance: 10 } },
+      {
+        toolId: 'adjust-colors',
+        values: { brightness: 5, vibrance: 10 },
+        knobs: {
+          brightness: { label: 'Brightness', ends: ['Darker', 'Brighter'] },
+        },
+      },
     ],
   }),
   definePreset({
@@ -164,9 +202,16 @@ export const presets: readonly PresetDefinition[] = [
       {
         toolId: 'adjust-colors',
         values: { exposure: 8, contrast: 10, temperature: -4 },
+        knobs: {
+          exposure: { label: 'Brightness', ends: ['Darker', 'Brighter'] },
+        },
       },
       { toolId: 'sharpen-image', values: { amount: 60 } },
-      { toolId: 'compress-to-size', values: { targetKB: 500 } },
+      {
+        toolId: 'compress-to-size',
+        values: { targetKB: 500 },
+        knobs: { targetKB: { label: 'Size limit' } },
+      },
     ],
   }),
   definePreset({
@@ -176,8 +221,16 @@ export const presets: readonly PresetDefinition[] = [
     icon: MoonStarIcon,
     steps: [
       { toolId: 'black-and-white', values: { look: 'noir', amount: 90 } },
-      { toolId: 'add-grain', values: { amount: 15 } },
-      { toolId: 'add-vignette', values: { amount: 30 } },
+      {
+        toolId: 'add-grain',
+        values: { amount: 15 },
+        knobs: { amount: { label: 'Grain', ends: ['None', 'Heavy'] } },
+      },
+      {
+        toolId: 'add-vignette',
+        values: { amount: 30 },
+        knobs: { amount: { label: 'Dark corners', ends: ['None', 'Heavy'] } },
+      },
     ],
   }),
   definePreset({
@@ -190,7 +243,11 @@ export const presets: readonly PresetDefinition[] = [
         toolId: 'resize-image',
         values: { mode: 'longest', longest: 1600, enlarge: false },
       },
-      { toolId: 'compress-to-size', values: { targetKB: 300 } },
+      {
+        toolId: 'compress-to-size',
+        values: { targetKB: 300 },
+        knobs: { targetKB: { label: 'Size limit' } },
+      },
     ],
   }),
   definePreset({
@@ -201,9 +258,17 @@ export const presets: readonly PresetDefinition[] = [
     icon: HourglassIcon,
     steps: [
       { toolId: 'black-and-white', values: { look: 'sepia', amount: 90 } },
-      { toolId: 'add-grain', values: { amount: 40, size: 2 } },
+      {
+        toolId: 'add-grain',
+        values: { amount: 40, size: 2 },
+        knobs: { amount: { label: 'Grain', ends: ['None', 'Heavy'] } },
+      },
       { toolId: 'add-vignette', values: { amount: 55, softness: 75 } },
-      { toolId: 'add-border', values: { size: 3, color: '#f3ead7' } },
+      {
+        toolId: 'add-border',
+        values: { size: 3, color: '#f3ead7' },
+        knobs: { color: { label: 'Border color' } },
+      },
     ],
   }),
   definePreset({
@@ -214,7 +279,11 @@ export const presets: readonly PresetDefinition[] = [
     icon: ClapperboardIcon,
     steps: [
       { toolId: 'crop-image', values: { aspect: '239:100' } },
-      { toolId: 'photo-filters', values: { look: 'film', amount: 80 } },
+      {
+        toolId: 'photo-filters',
+        values: { look: 'film', amount: 80 },
+        knobs: { amount: { label: 'Film grade', ends: ['Subtle', 'Strong'] } },
+      },
       {
         toolId: 'adjust-colors',
         values: { contrast: 12, saturation: -8, temperature: 6 },
@@ -228,7 +297,10 @@ export const presets: readonly PresetDefinition[] = [
     description:
       'A paused VHS frame with a PLAY label and a date in the corner.',
     icon: VideoIcon,
-    steps: [{ toolId: 'vhs-effect' }, { toolId: 'date-stamp' }],
+    steps: [
+      { toolId: 'vhs-effect', knobs: { label: { label: 'Label' } } },
+      { toolId: 'date-stamp', knobs: { text: { label: 'Date' } } },
+    ],
   }),
   definePreset({
     id: 'travel-pop',
@@ -238,7 +310,11 @@ export const presets: readonly PresetDefinition[] = [
     icon: PlaneIcon,
     steps: [
       { toolId: 'auto-enhance' },
-      { toolId: 'adjust-colors', values: { vibrance: 20, contrast: 6 } },
+      {
+        toolId: 'adjust-colors',
+        values: { vibrance: 20, contrast: 6 },
+        knobs: { vibrance: { label: 'Color pop', ends: ['Muted', 'Vivid'] } },
+      },
       { toolId: 'sharpen-image', values: { amount: 40 } },
     ],
   }),
@@ -251,7 +327,11 @@ export const presets: readonly PresetDefinition[] = [
     steps: [
       { toolId: 'social-media-size', values: { preset: 'youtube-thumbnail' } },
       { toolId: 'auto-enhance' },
-      { toolId: 'adjust-colors', values: { saturation: 18, contrast: 14 } },
+      {
+        toolId: 'adjust-colors',
+        values: { saturation: 18, contrast: 14 },
+        knobs: { saturation: { label: 'Color', ends: ['Gray', 'Vivid'] } },
+      },
       { toolId: 'sharpen-image', values: { amount: 70 } },
     ],
   }),
@@ -266,6 +346,10 @@ export const presets: readonly PresetDefinition[] = [
       {
         toolId: 'light-leak',
         values: { corner: 'top-right', color: '#ffb3c7', strength: 60 },
+        knobs: {
+          color: { label: 'Glow color' },
+          strength: { label: 'Glow', ends: ['Faint', 'Strong'] },
+        },
       },
       { toolId: 'add-grain', values: { amount: 12 } },
     ],
@@ -281,6 +365,10 @@ export const presets: readonly PresetDefinition[] = [
       {
         toolId: 'highlights-shadows',
         values: { highlights: -40, shadows: 60 },
+        knobs: {
+          shadows: { label: 'Dark areas', ends: ['Deeper', 'Lifted'] },
+          highlights: { label: 'Sky', ends: ['Pulled back', 'Brighter'] },
+        },
       },
     ],
   }),
@@ -291,7 +379,11 @@ export const presets: readonly PresetDefinition[] = [
       'Warmer light with richer, brighter oranges and yellows, like the hour before sunset.',
     icon: CloudSunIcon,
     steps: [
-      { toolId: 'adjust-colors', values: { temperature: 35 } },
+      {
+        toolId: 'adjust-colors',
+        values: { temperature: 35 },
+        knobs: { temperature: { label: 'Warmth', ends: ['Cooler', 'Warmer'] } },
+      },
       {
         toolId: 'hsl-color-mixer',
         values: {
@@ -322,7 +414,13 @@ export const presets: readonly PresetDefinition[] = [
           orangeSaturation: 30,
         },
       },
-      { toolId: 'adjust-colors', values: { contrast: 10 } },
+      {
+        toolId: 'adjust-colors',
+        values: { contrast: 10 },
+        knobs: {
+          contrast: { label: 'Contrast', ends: ['Flatter', 'Punchier'] },
+        },
+      },
     ],
   }),
   definePreset({
@@ -351,7 +449,11 @@ export const presets: readonly PresetDefinition[] = [
       'The photo dimmed a little, with a big title in the middle. Type your own and drag it where you like.',
     icon: HeadingIcon,
     steps: [
-      { toolId: 'layer:fill', values: { color: '#000000', opacity: 35 } },
+      {
+        toolId: 'layer:fill',
+        values: { color: '#000000', opacity: 35 },
+        knobs: { opacity: { label: 'Darken', ends: ['None', 'Dark'] } },
+      },
       {
         toolId: 'layer:text',
         values: {
@@ -361,6 +463,7 @@ export const presets: readonly PresetDefinition[] = [
           placement: { x: 0.1, y: 0.38, width: 0.8, height: 0.2, rotation: 0 },
           shadow: true,
         },
+        knobs: { text: { label: 'Title' } },
       },
     ],
   }),
@@ -384,6 +487,7 @@ export const presets: readonly PresetDefinition[] = [
             rotation: -12,
           },
         },
+        knobs: { fill: { label: 'Badge color' } },
       },
       {
         toolId: 'layer:text',
@@ -399,6 +503,7 @@ export const presets: readonly PresetDefinition[] = [
             rotation: -12,
           },
         },
+        knobs: { text: { label: 'Badge text' } },
       },
     ],
   }),
@@ -416,6 +521,7 @@ export const presets: readonly PresetDefinition[] = [
           opacity: 60,
           placement: { x: 0, y: 0.8, width: 1, height: 0.2, rotation: 0 },
         },
+        knobs: { opacity: { label: 'Band', ends: ['Clear', 'Solid'] } },
       },
       {
         toolId: 'layer:text',
@@ -430,6 +536,7 @@ export const presets: readonly PresetDefinition[] = [
             rotation: 0,
           },
         },
+        knobs: { text: { label: 'Caption' } },
       },
     ],
   }),

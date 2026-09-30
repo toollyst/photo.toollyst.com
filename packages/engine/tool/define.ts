@@ -111,8 +111,18 @@ export type ToolRequest = {
   overrides?: Record<string, unknown>;
 };
 
-/** One step of a preset: a tool and the form values to start it with. */
-export type PresetStep = { toolId: string; values?: FormValues };
+/**
+ * A field pinned for Quick view, where a recipe shows only these. `label` is
+ * what beginners see ("Warmth" for Temperature); `ends` names the two ends of
+ * a slider ("Cooler", "Warmer").
+ */
+export type Knob = { label?: string; ends?: readonly [string, string] };
+
+/** Pinned fields of a step, by field key. */
+export type Knobs = Record<string, Knob>;
+
+/** One step of a preset: a tool, the form values to start it with and its pins. */
+export type PresetStep = { toolId: string; values?: FormValues; knobs?: Knobs };
 
 /**
  * A preset is a ready-made list of steps, applied to a photo in one go and

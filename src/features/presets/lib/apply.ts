@@ -51,4 +51,8 @@ export function applyPresetToAll(preset: Applicable) {
 export const presetStepsOf = (photo: Photo): PresetStep[] =>
   photo.steps
     .filter((step) => isStepOn(photo, step))
-    .map((step) => ({ toolId: step.toolId, values: step.values }));
+    .map((step) => ({
+      toolId: step.toolId,
+      values: step.values,
+      ...(step.knobs ? { knobs: step.knobs } : {}),
+    }));

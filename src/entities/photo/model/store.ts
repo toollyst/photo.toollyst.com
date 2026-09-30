@@ -551,7 +551,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       if (!get().photos[photoId]) return;
       const others = get().order.filter((id) => id !== photoId);
       const groupId = options.group ? crypto.randomUUID() : undefined;
-      const added: Step[] = list.flatMap(({ toolId, values }) => {
+      const added: Step[] = list.flatMap(({ toolId, values, knobs }) => {
         const tool = getTool(toolId);
         return tool
           ? [
@@ -561,6 +561,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
                 values: initialValues(tool, values, others),
                 enabled: true,
                 ...(groupId ? { groupId } : {}),
+                ...(knobs ? { knobs: structuredClone(knobs) } : {}),
               },
             ]
           : [];
