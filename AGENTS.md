@@ -158,7 +158,7 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 광고를 따로 집행하지 않으므로 유입은 검색(Google, Bing, Naver)과 AI 답변 엔진(ChatGPT, Perplexity, Google AI Overviews)에서 옵니다. **도구 하나가 곧 검색 랜딩 페이지 하나입니다.**
 
 - 모든 도구는 `/tools/<slug>` 페이지를 가집니다. `app/(workspace)/tools/[slug]`가 `@photo/tools` 목록으로 모든 페이지를 정적으로 만들고, `sitemap.xml`, `llms.txt`, `/tools` 목록, Start 탭의 도구 목록에도 자동으로 들어갑니다.
-- 도구 페이지에서 사진을 열면(드롭, 붙여넣기, 파일 선택) 그 도구가 단계로 바로 추가됩니다(`setPendingTool`). 검색으로 들어온 사람이 바로 결과를 얻게 하기 위해서입니다.
+- 도구 페이지에서 사진을 열면(드롭, 붙여넣기, 파일 선택) 그 도구가 단계로 바로 추가됩니다(`setPendingTool`). 검색으로 들어온 사람이 바로 결과를 얻게 하기 위해서입니다. Quick에서는 도구 하나짜리 레시피(`toolRecipe`, 모든 필드가 핀)로 들어가 패널에 설정이 모두 보이고, 레시피 줄 맨 앞에 남습니다. 사진을 합치는 도구는 그 사진에만 남습니다(`combinesPhotos`). Pro 사용자는 기존처럼 단계로 받습니다.
 - 도구를 페이지로 연결할 때는 `ToolDirectory`(`src/widgets/tool-directory`)의 `<a href>` 링크를 씁니다. 버튼만 있으면 검색엔진이 페이지를 찾지 못하고 sitelinks도 생기지 않습니다.
 - 메타데이터와 구조화 데이터는 `src/shared/lib/seo.ts`로만 만듭니다. 직접 `<meta>`나 JSON-LD를 쓰지 않습니다.
   - 일반 페이지: `pageMetadata({ title, description, path })` (canonical, Open Graph, Twitter 포함)
