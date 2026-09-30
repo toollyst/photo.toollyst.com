@@ -23,8 +23,10 @@ export type Step = ToolRequest & {
 export type StepGroup = {
   id: string;
   name: string;
-  /** The built-in preset it came from, for its icon. */
+  /** The recipe it came from, built in or saved, e.g. for its icon. */
   presetId?: string;
+  /** Put there by Quick view: picking another recipe there replaces it. */
+  quick?: boolean;
   /** Off bypasses every step in the group. */
   enabled: boolean;
 };

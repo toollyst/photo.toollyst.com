@@ -84,13 +84,15 @@ type PhotoActions = {
   ) => string | null;
   /**
    * Adds several steps at once, e.g. a preset, after the selected step (or at
-   * the end). One undo removes them all. Unknown tools are skipped.
+   * the end). One undo removes them all. Unknown tools are skipped. A Quick
+   * group (`group.quick`) replaces the photo's last one, in its place, or goes
+   * last, and leaves the output selected.
    */
   applySteps: (
     photoId: string,
     steps: PresetStep[],
     label: string,
-    options?: { group?: Pick<StepGroup, 'name' | 'presetId'> },
+    options?: { group?: Pick<StepGroup, 'name' | 'presetId' | 'quick'> },
   ) => void;
   /**
    * Gives other photos a copy of this photo's steps, replacing theirs. Each
@@ -569,7 +571,20 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       if (!added.length) return;
       change(photoId, label, (photo) => {
         const steps = [...photo.steps];
-        steps.splice(landing(steps, insertionIndex(photo), true), 0, ...added);
+        // A Quick group takes the place of the one before it, or goes last.
+        const quick = options.group?.quick
+          ? Object.values(photo.groups).find((group) => group.quick)
+          : undefined;
+        let at = landing(steps, insertionIndex(photo), true);
+        if (options.group?.quick) {
+          const first = steps.findIndex((s) => s.groupId === quick?.id);
+          at = first >= 0 ? first : steps.length;
+          if (quick) {
+            const count = steps.filter((s) => s.groupId === quick.id).length;
+            steps.splice(first, count);
+          }
+        }
+        steps.splice(at, 0, ...added);
         if (!groupId || !options.group) {
           return { steps, selection: { kind: 'output' } };
         }
@@ -579,7 +594,9 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
             ...photo.groups,
             [groupId]: { id: groupId, enabled: true, ...options.group },
           },
-          selection: { kind: 'group', groupId },
+          selection: options.group.quick
+            ? { kind: 'output' }
+            : { kind: 'group', groupId },
         };
       });
     },
