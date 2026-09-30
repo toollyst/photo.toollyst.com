@@ -15,6 +15,7 @@ import { halftone } from './halftone/spec';
 import { hue } from './hue/spec';
 import { levels } from './levels/spec';
 import { mirror } from './mirror/spec';
+import { mixer } from './mixer/spec';
 import { pdf } from './pdf/spec';
 import { pixelate } from './pixelate/spec';
 import { resize } from './resize/spec';
@@ -41,6 +42,7 @@ export const layerSpecs = {
   tone,
   levels,
   hue,
+  mixer,
   filter,
   duotone,
   gradient,

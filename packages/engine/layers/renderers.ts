@@ -16,6 +16,7 @@ import { renderHue } from './hue/render';
 import type { LayerKind, layerSpecs } from './index';
 import { renderLevels } from './levels/render';
 import { renderMirror } from './mirror/render';
+import { renderMixer } from './mixer/render';
 import { renderPdf } from './pdf/render';
 import { renderPixelate } from './pixelate/render';
 import { renderResize } from './resize/render';
@@ -40,6 +41,7 @@ export const renderers: {
   tone: renderTone,
   levels: renderLevels,
   hue: renderHue,
+  mixer: renderMixer,
   gradient: renderGradient,
   glitch: renderGlitch,
   halftone: renderHalftone,

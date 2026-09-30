@@ -32,6 +32,7 @@ export {
   type SplitSettings,
 } from './layers/define';
 export { FILTER_LOOKS } from './layers/filter/spec';
+export { MIXER_BANDS } from './layers/mixer/spec';
 export {
   ASPECT_OPTIONS,
   FIXED_ASPECT_OPTIONS,
