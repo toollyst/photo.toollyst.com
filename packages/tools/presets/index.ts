@@ -3,6 +3,7 @@ import {
   ApertureIcon,
   ClapperboardIcon,
   CloudIcon,
+  CloudSunIcon,
   GlobeIcon,
   HeartIcon,
   HourglassIcon,
@@ -11,13 +12,16 @@ import {
   MonitorPlayIcon,
   MoonStarIcon,
   PaintBucketIcon,
+  PaintbrushIcon,
   PartyPopperIcon,
   PlaneIcon,
   ShieldCheckIcon,
   ShoppingBagIcon,
   SmartphoneIcon,
+  SunDimIcon,
   UserRoundIcon,
   VideoIcon,
+  WavesIcon,
 } from 'lucide-react';
 
 /**
@@ -261,6 +265,80 @@ export const presets: readonly PresetDefinition[] = [
         values: { corner: 'top-right', color: '#ffb3c7', strength: 60 },
       },
       { toolId: 'add-grain', values: { amount: 12 } },
+    ],
+  }),
+  // Light and color recipes: the new tools, set the way a photo editor would.
+  definePreset({
+    id: 'backlit-rescue',
+    name: 'Backlit Rescue',
+    description:
+      'Lifts dark land and faces against a bright sky, and pulls the sky back so both show.',
+    icon: SunDimIcon,
+    steps: [
+      {
+        toolId: 'highlights-shadows',
+        values: { highlights: -40, shadows: 60 },
+      },
+    ],
+  }),
+  definePreset({
+    id: 'golden-hour',
+    name: 'Golden Hour',
+    description:
+      'Warmer light with richer, brighter oranges and yellows, like the hour before sunset.',
+    icon: CloudSunIcon,
+    steps: [
+      { toolId: 'adjust-colors', values: { temperature: 35 } },
+      {
+        toolId: 'hsl-color-mixer',
+        values: {
+          purpleHue: 70,
+          magentaHue: 70,
+          orangeSaturation: 50,
+          yellowSaturation: 40,
+          orangeLuminance: 20,
+        },
+      },
+    ],
+  }),
+  definePreset({
+    id: 'teal-and-orange',
+    name: 'Teal & Orange',
+    description:
+      'Blues and purples turned toward teal and warm tones kept orange: the classic film grade.',
+    icon: WavesIcon,
+    steps: [
+      {
+        toolId: 'hsl-color-mixer',
+        values: {
+          blueHue: -100,
+          purpleHue: -100,
+          magentaHue: -60,
+          redHue: 40,
+          aquaSaturation: 30,
+          orangeSaturation: 30,
+        },
+      },
+      { toolId: 'adjust-colors', values: { contrast: 10 } },
+    ],
+  }),
+  definePreset({
+    id: 'color-splash',
+    name: 'Color Splash',
+    description:
+      'Every color turned gray except reds, oranges and yellows, so the warm parts stand out.',
+    icon: PaintbrushIcon,
+    steps: [
+      {
+        toolId: 'hsl-color-mixer',
+        values: {
+          greenSaturation: -100,
+          aquaSaturation: -100,
+          blueSaturation: -100,
+          purpleSaturation: -100,
+          magentaSaturation: -100,
+        },
+      },
     ],
   }),
 ];

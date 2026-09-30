@@ -1,0 +1,44 @@
+import { type AnyTool, fieldSpec, isBound, propAt } from '@photo/engine';
+
+/** One setting as people read it: `+60`, `JPEG`, `on`. */
+function formatValue(tool: AnyTool, key: string, value: unknown): string {
+  const spec = fieldSpec(tool, key);
+  switch (spec.type) {
+    case 'number': {
+      const number = Number(value);
+      const sign = spec.min !== undefined && spec.min < 0 && number > 0;
+      return `${sign ? '+' : ''}${number}${spec.unit ?? ''}`;
+    }
+    case 'select':
+      return String(
+        spec.options.find((option) => option.value === value)?.label ?? value,
+      );
+    case 'boolean':
+      return value ? 'on' : 'off';
+    default:
+      return String(value);
+  }
+}
+
+/**
+ * The settings a preset step sets, in full, e.g. `Blue hue −100, Contrast +10`.
+ * Bound fields use their prop's own label, which says more than a short
+ * field label ("Blue hue" rather than "Blue"). Empty when it keeps defaults.
+ */
+export function stepRecipe(
+  tool: AnyTool,
+  values: Record<string, unknown> = {},
+): string {
+  return Object.entries(values)
+    .flatMap(([key, value]) => {
+      const field = tool.fields[key];
+      if (!field) return [];
+      const spec = fieldSpec(tool, key);
+      if (spec.type === 'rect' || spec.type === 'photos') return [];
+      const label = isBound(field)
+        ? propAt(tool, field.bind).label
+        : spec.label;
+      return `${label} ${formatValue(tool, key, value)}`;
+    })
+    .join(', ');
+}

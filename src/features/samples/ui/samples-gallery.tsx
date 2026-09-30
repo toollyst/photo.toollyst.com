@@ -24,6 +24,7 @@ import { Skeleton } from '@/src/shared/ui/shadcn/skeleton';
 import { openSample } from '../lib/open-sample';
 import { renderPresetSample, type SampleResult } from '../lib/render-preset';
 import { sampleImage } from '../lib/sample-image';
+import { stepRecipe } from '../lib/step-recipe';
 import { SAMPLE_SECTIONS, type SampleUse } from '../model/uses';
 
 type Rendered = {
@@ -87,14 +88,23 @@ const chipClass =
   'inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10.5px] whitespace-nowrap text-muted-foreground';
 
 /** The picture, with where it's used as a tag in the corner. */
+const badgeClass =
+  'absolute rounded-full bg-background/90 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shadow-sm backdrop-blur';
+
+/**
+ * The picture, with where it's used as a tag in the corner. With `before`, the
+ * left half shows the original, so the change itself is what you see.
+ */
 function Preview({
   state,
   alt,
   tag,
+  before,
 }: {
   state: Rendered;
   alt: string;
   tag: string;
+  before?: string;
 }) {
   // An example comes over the network and can fail to load; never show a
   // broken image with its alt text spilling over the card.
@@ -107,14 +117,35 @@ function Preview({
           Couldn’t load this example
         </span>
       ) : url ? (
-        <Image
-          src={url}
-          alt={alt}
-          fill
-          unoptimized
-          className="object-contain"
-          onError={() => setBroken(url)}
-        />
+        <>
+          <Image
+            src={url}
+            alt={alt}
+            fill
+            unoptimized
+            className="object-contain"
+            onError={() => setBroken(url)}
+          />
+          {before ? (
+            <>
+              <span className="absolute inset-0 [clip-path:inset(0_50%_0_0)]">
+                <Image
+                  src={before}
+                  alt=""
+                  fill
+                  unoptimized
+                  className="object-contain"
+                />
+              </span>
+              <span
+                aria-hidden="true"
+                className="absolute inset-y-0 left-1/2 w-px bg-background/90"
+              />
+              <span className={cn(badgeClass, 'bottom-2 left-2')}>Before</span>
+              <span className={cn(badgeClass, 'right-2 bottom-2')}>After</span>
+            </>
+          ) : null}
+        </>
       ) : state.failed ? (
         <span className="absolute inset-0 grid place-items-center px-3 text-center text-xs text-muted-foreground">
           Couldn’t render this preset
@@ -126,9 +157,7 @@ function Preview({
       ) : (
         <Skeleton className="absolute inset-0 rounded-none" />
       )}
-      <span className="absolute top-2 left-2 rounded-full bg-background/90 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shadow-sm backdrop-blur">
-        {tag}
-      </span>
+      <span className={cn(badgeClass, 'top-2 left-2')}>{tag}</span>
     </span>
   );
 }
@@ -174,6 +203,27 @@ function Specs({ state, from }: { state: Rendered; from?: number }) {
   );
 }
 
+/** A preset step as its tool and how it is set, e.g. "Highlights & Shadows · Shadows +60". */
+function StepRecipe({
+  toolId,
+  values,
+}: {
+  toolId: string;
+  values?: Record<string, unknown>;
+}) {
+  const tool = getTool(toolId);
+  if (!tool) return 'Unavailable tool';
+  return (
+    <>
+      {tool.name}
+      <span className="text-muted-foreground">
+        {' · '}
+        {stepRecipe(tool, values) || 'default settings'}
+      </span>
+    </>
+  );
+}
+
 const cardClass =
   'relative flex min-w-0 flex-col gap-2 rounded-2xl border bg-card p-2 pb-2.5';
 
@@ -182,10 +232,13 @@ function UseCard({
   preset,
   use,
   sourceSize,
+  before,
 }: {
   preset: PresetDefinition;
   use?: SampleUse;
   sourceSize?: number;
+  /** The original's URL, shown on the left half. */
+  before?: string;
 }) {
   const example = use?.example;
   const render = useCallback(() => renderPresetSample(preset), [preset]);
@@ -207,9 +260,12 @@ function UseCard({
         alt={
           example
             ? `An example photo after ${preset.name}`
-            : `The sample photo after ${preset.name}`
+            : before
+              ? `The sample photo before and after ${preset.name}`
+              : `The sample photo after ${preset.name}`
         }
         tag={use?.tag ?? 'Preset'}
+        before={example ? undefined : before}
       />
       <div className="grid grid-cols-1 gap-0.5 px-1">
         <h3 className="text-sm font-semibold">
@@ -243,7 +299,7 @@ function UseCard({
             {preset.steps.map((step, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: steps never reorder here.
               <li key={index}>
-                {getTool(step.toolId)?.name ?? 'Unavailable tool'}
+                <StepRecipe toolId={step.toolId} values={step.values} />
               </li>
             ))}
           </ol>
@@ -257,6 +313,7 @@ type Section = {
   id: string;
   title: string;
   icon: LucideIcon;
+  compare?: boolean;
   cards: { preset: PresetDefinition; use?: SampleUse }[];
 };
 
@@ -268,6 +325,7 @@ function sections(): Section[] {
     id: section.id,
     title: section.title,
     icon: section.icon,
+    compare: section.compare,
     cards: section.uses.flatMap((use) => {
       const preset = byId.get(use.presetId);
       if (!preset) return [];
@@ -348,6 +406,7 @@ export function SamplesGallery() {
                 preset={preset}
                 use={use}
                 sourceSize={source.result?.size}
+                before={section.compare ? source.result?.url : undefined}
               />
             ))}
           </ul>

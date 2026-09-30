@@ -4,6 +4,7 @@ import {
   PaletteIcon,
   ScissorsIcon,
   Share2Icon,
+  SlidersHorizontalIcon,
 } from 'lucide-react';
 
 import { cdnConfig } from '@/src/shared/config/cdn';
@@ -57,6 +58,8 @@ export type SampleSection = {
   id: string;
   title: string;
   icon: LucideIcon;
+  /** Shows the original on each card's left half: for recipes, the change is the point. */
+  compare?: boolean;
   uses: SampleUse[];
 };
 
@@ -209,6 +212,38 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
         tag: 'Portraits · Couples',
         title: 'Soft glow',
         tip: 'Bright, soft tones with a pink light leak.',
+      },
+    ],
+  },
+  {
+    id: 'recipes',
+    title: 'Light & color recipes',
+    icon: SlidersHorizontalIcon,
+    compare: true,
+    uses: [
+      {
+        presetId: 'backlit-rescue',
+        tag: 'Sunsets · Backlit',
+        title: 'Recover dark shadows',
+        tip: 'Shadows +60, highlights −40: the land and the sky both show.',
+      },
+      {
+        presetId: 'golden-hour',
+        tag: 'Travel · Landscapes',
+        title: 'Warm golden light',
+        tip: 'Warmth +35, purples turned pink, and richer oranges.',
+      },
+      {
+        presetId: 'teal-and-orange',
+        tag: 'Covers · Reels',
+        title: 'Film color grade',
+        tip: 'Blues and purples turned toward teal, warm tones kept orange.',
+      },
+      {
+        presetId: 'color-splash',
+        tag: 'Posters · Art',
+        title: 'Keep only warm colors',
+        tip: 'Saturation −100 on every color but red, orange and yellow.',
       },
     ],
   },

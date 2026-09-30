@@ -29,7 +29,12 @@ test('the Samples tab shows every preset on the sample photo', async ({
   await expect(start).toHaveAttribute('aria-selected', 'false');
 
   // Grouped by where the result is used, with every preset placed in a group.
-  for (const section of [/^Social media/, /^Selling and sending/, /^Looks/]) {
+  for (const section of [
+    /^Social media/,
+    /^Selling and sending/,
+    /^Looks/,
+    /^Light & color recipes/,
+  ]) {
     await expect(
       page.getByRole('heading', { level: 2, name: section }),
     ).toBeVisible();
@@ -63,6 +68,31 @@ test('the Samples tab shows every preset on the sample photo', async ({
   await expect(start).toHaveAttribute('aria-selected', 'true');
   await expect(
     page.getByRole('heading', { level: 1, name: /photo editor/ }),
+  ).toBeVisible();
+});
+
+test('recipes show the change and spell out their settings', async ({
+  page,
+}) => {
+  await page.getByRole('tab', { name: 'Samples' }).click();
+  const recipes = page.getByRole('list', { name: 'Light & color recipes' });
+  const card = recipes
+    .getByRole('listitem')
+    .filter({ hasText: 'Recover dark shadows' });
+  // The original on the left half, the result on the right.
+  await expect(
+    card.getByRole('img', {
+      name: 'The sample photo before and after Backlit Rescue',
+    }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(card.getByText('Before', { exact: true })).toBeVisible();
+  await expect(card.getByText('After', { exact: true })).toBeVisible();
+
+  await card.getByRole('button', { name: 'Steps in Backlit Rescue' }).hover();
+  await expect(
+    page.getByRole('listitem').filter({
+      hasText: 'Highlights & Shadows · Highlights -40, Shadows +60',
+    }),
   ).toBeVisible();
 });
 
