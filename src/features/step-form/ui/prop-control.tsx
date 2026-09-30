@@ -4,13 +4,15 @@ import {
   type ColorProp,
   clamp,
   FULL_RECT,
+  type Line,
   type NumberProp,
   type Placement,
   type PropSpec,
   type Rect,
   type SelectProp,
+  type Stroke,
 } from '@photo/engine';
-import { RotateCcwIcon } from 'lucide-react';
+import { RotateCcwIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/src/shared/lib/utils';
 import { HelpTip } from '@/src/shared/ui/help-tip';
@@ -380,6 +382,91 @@ function TransformControl({
   );
 }
 
+const LINE_KEYS = [
+  ['x1', 'X1', 'Start left'],
+  ['y1', 'Y1', 'Start top'],
+  ['x2', 'X2', 'End left'],
+  ['y2', 'Y2', 'End top'],
+] as const;
+
+/** Two points, in % of the photo. They're dragged on the canvas too. */
+function LineControl({
+  id,
+  spec,
+  value,
+  onChange,
+}: ControlProps<PropSpec, Line>) {
+  const initial = spec.default as Line;
+  const moved = LINE_KEYS.some(([key]) => value[key] !== initial[key]);
+  return (
+    <div className="flex items-start gap-1.5">
+      <div className="grid flex-1 grid-cols-2 gap-1.5">
+        {LINE_KEYS.map(([key, letter, name]) => (
+          <span key={key} className="flex min-w-0 items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="w-4 shrink-0 font-mono text-[11px] text-muted-foreground"
+            >
+              {letter}
+            </span>
+            <NumberInput
+              id={key === 'x1' ? id : undefined}
+              label={`${spec.label} ${name.toLowerCase()}`}
+              value={Math.round(value[key] * 1000) / 10}
+              min={-100}
+              max={200}
+              step={0.1}
+              unit="%"
+              onChange={(n) => onChange({ ...value, [key]: n / 100 })}
+              className="min-w-0 flex-1"
+            />
+          </span>
+        ))}
+      </div>
+      <IconButton
+        label={`Reset ${spec.label.toLowerCase()}`}
+        icon={<RotateCcwIcon />}
+        disabled={!moved}
+        className="shrink-0"
+        onClick={() => onChange(initial)}
+      />
+    </div>
+  );
+}
+
+/** Strokes are painted on the canvas; here you see how many and can clear them. */
+function StrokesControl({
+  id,
+  spec,
+  value,
+  onChange,
+}: ControlProps<PropSpec, Stroke[]>) {
+  const count = value.length;
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <output
+        id={id}
+        className="min-w-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+      >
+        {count === 0
+          ? 'Nothing painted yet'
+          : `${count} ${count === 1 ? 'stroke' : 'strokes'}`}
+      </output>
+      <Button
+        variant="outline"
+        size="sm"
+        className="ml-auto shrink-0"
+        disabled={!count}
+        aria-label={`Clear ${spec.label.toLowerCase()}`}
+        onClick={() => onChange([])}
+      >
+        <Trash2Icon />
+        Clear
+      </Button>
+    </div>
+  );
+}
+
 type PropControlProps = {
   id: string;
   spec: PropSpec;
@@ -474,6 +561,20 @@ export function PropControl({
           id={id}
           spec={spec}
           value={value as Placement}
+          onChange={onChange}
+        />
+      ) : spec.type === 'line' ? (
+        <LineControl
+          id={id}
+          spec={spec}
+          value={value as Line}
+          onChange={onChange}
+        />
+      ) : spec.type === 'strokes' ? (
+        <StrokesControl
+          id={id}
+          spec={spec}
+          value={Array.isArray(value) ? (value as Stroke[]) : []}
           onChange={onChange}
         />
       ) : (

@@ -6,6 +6,7 @@ import {
   layerSchema,
   layerSpecs,
   layerTool,
+  MASK_PROPS,
   type PropSpec,
   stableStringify,
   type ToolDefinition,
@@ -85,13 +86,20 @@ function changes(
 ): string[] {
   const spec = getLayerSpec(kind);
   if (!spec) return [];
-  return Object.entries(layerSchema(spec)).flatMap(([key, prop]) =>
-    (!only || only.has(key)) &&
-    key in values &&
-    stableStringify(values[key]) !== stableStringify(prop.default)
-      ? [change(prop, values[key])]
-      : [],
-  );
+  return Object.entries(layerSchema(spec)).flatMap(([key, prop]) => {
+    if (
+      (only && !only.has(key)) ||
+      !(key in values) ||
+      stableStringify(values[key]) === stableStringify(prop.default)
+    ) {
+      return [];
+    }
+    // The mask's kind says enough; its frame, points and strokes are details.
+    if (key === 'mask')
+      return [`${lower(optionLabel(prop, values[key]))} mask`];
+    if (key in MASK_PROPS) return [];
+    return [change(prop, values[key])];
+  });
 }
 
 const LOOKS: Partial<Record<string, Look>> = {
@@ -126,7 +134,8 @@ const LOOKS: Partial<Record<string, Look>> = {
   vignette: { name: 'Vignette', icon: CircleDotIcon },
 };
 
-const BLEND_KEYS = new Set(Object.keys(COMMON_PIXEL_PROPS));
+/** Follow what a layer holds in its summary: how it mixes and where. */
+const BLEND_KEYS = new Set([...Object.keys(COMMON_PIXEL_PROPS), 'mask']);
 
 /** One line for the Steps row: what the layer holds, or what it changes. */
 function summarize(kind: string, values: FormValues): string {

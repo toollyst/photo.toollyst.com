@@ -10,6 +10,7 @@ import {
   isFieldVisible,
   type Knobs,
   layerKindOf,
+  MASK_PROPS,
   materialize,
   REGION_PROPS,
   readPath,
@@ -47,6 +48,7 @@ function layerSections(tool: AnyTool, kind: string) {
   const regional = (key: string) =>
     !!spec && 'scope' in spec.props && key in REGION_PROPS;
   const blend = (key: string) => key in COMMON_PIXEL_PROPS;
+  const mask = (key: string) => key in MASK_PROPS;
   return [
     {
       label: spec?.overlay
@@ -54,10 +56,13 @@ function layerSections(tool: AnyTool, kind: string) {
         : spec?.role === 'pixel'
           ? 'Adjustment'
           : 'Settings',
-      keys: keys.filter((key) => !placed(key) && !regional(key) && !blend(key)),
+      keys: keys.filter(
+        (key) => !placed(key) && !regional(key) && !blend(key) && !mask(key),
+      ),
     },
     { label: 'Placement', keys: keys.filter(placed) },
     { label: 'Area', keys: keys.filter(regional) },
+    { label: 'Mask', keys: keys.filter(mask) },
     { label: 'Blend', keys: keys.filter(blend) },
   ];
 }
