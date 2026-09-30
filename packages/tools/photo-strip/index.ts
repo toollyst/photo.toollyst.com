@@ -41,19 +41,6 @@ export const photoStrip = defineTool({
       kind: 'border',
       props: { size: 0, bottom: 22, color: '#111111' },
     },
-    {
-      id: 'caption',
-      kind: 'text',
-      props: {
-        text: today(),
-        font: 'mono',
-        weight: 700,
-        size: 5,
-        color: '#ffffff',
-        position: 'bottom',
-        margin: 7,
-      },
-    },
   ],
   fields: {
     layout: {
@@ -81,13 +68,23 @@ export const photoStrip = defineTool({
         set('frame.color', value);
       },
     },
-    caption: {
-      bind: 'caption.text',
-      label: 'Caption',
-      hint: 'Written below the photos. Clear it for none.',
-    },
-    captionColor: { bind: 'caption.color', label: 'Caption color' },
   },
+  // The caption is a text layer of its own, below the photos.
+  companions: () => [
+    {
+      toolId: 'layer:text',
+      values: {
+        text: today(),
+        font: 'mono',
+        weight: 700,
+        size: 5,
+        color: '#ffffff',
+        position: 'bottom',
+        margin: 7,
+      },
+      knobs: { text: { label: 'Caption' } },
+    },
+  ],
   summarize: (values) =>
     values.layout === 'strip-3'
       ? 'Strip of 3'

@@ -6,7 +6,7 @@ import {
   renderEngine,
   type StepJob,
 } from '@photo/engine';
-import { getTool } from '@photo/tools';
+import { getTool, withCompanions } from '@photo/tools';
 
 /** One render at a time, so the worker never holds many images' pixels at once. */
 let queue: Promise<unknown> = Promise.resolve();
@@ -14,7 +14,7 @@ let queue: Promise<unknown> = Promise.resolve();
 async function run(key: string, source: Blob, steps: PresetStep[]) {
   // Its own id in the worker, apart from any photo the user opened.
   const id = `render:${key}`;
-  const jobs: StepJob[] = steps.flatMap((step, index) => {
+  const jobs: StepJob[] = withCompanions(steps).flatMap((step, index) => {
     const tool = getTool(step.toolId);
     if (!tool) return [];
     const values = { ...defaultValues(tool), ...step.values };

@@ -154,7 +154,7 @@ export const presets: readonly PresetDefinition[] = [
         knobs: { amount: { label: 'Dark corners', ends: ['None', 'Heavy'] } },
       },
       { toolId: 'date-stamp', knobs: { text: { label: 'Date' } } },
-      { toolId: 'polaroid-frame', knobs: { caption: { label: 'Caption' } } },
+      { toolId: 'polaroid-frame' },
     ],
   }),
   definePreset({
@@ -168,7 +168,6 @@ export const presets: readonly PresetDefinition[] = [
       {
         toolId: 'y2k-digicam',
         knobs: {
-          date: { label: 'Date stamp' },
           temperature: { label: 'Color cast', ends: ['Cooler', 'Warmer'] },
         },
       },
@@ -300,7 +299,7 @@ export const presets: readonly PresetDefinition[] = [
       'A paused VHS frame with a PLAY label and a date in the corner.',
     icon: VideoIcon,
     steps: [
-      { toolId: 'vhs-effect', knobs: { label: { label: 'Label' } } },
+      { toolId: 'vhs-effect' },
       { toolId: 'date-stamp', knobs: { text: { label: 'Date' } } },
     ],
   }),

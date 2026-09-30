@@ -32,10 +32,17 @@ export const vhsEffect = defineTool({
       kind: 'grain',
       props: { amount: 30, size: 1.3, color: true },
     },
+  ],
+  fields: {
+    split: { bind: 'tape.split', label: 'Color bleed' },
+    scanlines: { bind: 'tape.scanlines' },
+    noise: { bind: 'noise.amount', label: 'Noise' },
+  },
+  // The on-screen label is a text layer of its own, to move or restyle.
+  companions: () => [
     {
-      id: 'label',
-      kind: 'text',
-      props: {
+      toolId: 'layer:text',
+      values: {
         text: 'PLAY ▶',
         font: 'mono',
         weight: 700,
@@ -45,17 +52,8 @@ export const vhsEffect = defineTool({
         margin: 5,
         shadow: true,
       },
+      knobs: { text: { label: 'Label' } },
     },
   ],
-  fields: {
-    label: {
-      bind: 'label.text',
-      label: 'Label',
-      hint: 'Clear it to hide the label.',
-    },
-    split: { bind: 'tape.split', label: 'Color bleed' },
-    scanlines: { bind: 'tape.scanlines' },
-    noise: { bind: 'noise.amount', label: 'Noise' },
-  },
-  summarize: (values) => (values.label ? `VHS · ${values.label}` : 'VHS'),
+  summarize: (values) => `VHS · noise ${values.noise}%`,
 });

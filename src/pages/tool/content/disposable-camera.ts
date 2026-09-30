@@ -14,7 +14,7 @@ export const disposableCamera: ToolPageContent = {
   features: [
     'Warm, faded film color',
     'Coarse grain and a strong vignette',
-    'Editable date stamp',
+    'Date stamp you can drag, restyle or remove',
     'No uploads, no sign-up, no watermark',
   ],
   faq: [
@@ -26,7 +26,10 @@ export const disposableCamera: ToolPageContent = {
       'How is this different from Film Effect?',
       'Disposable Camera is stronger and warmer, with heavy grain and a date stamp. Film Effect is subtler and has no date.',
     ],
-    ['Can I hide the date?', 'Yes. Clear the Date stamp field.'],
+    [
+      'Can I move or hide the date?',
+      'Yes. The date is a text layer of its own: drag it on the photo, change its font and color, or bypass it in Steps to hide it.',
+    ],
     [
       'Are my photos uploaded?',
       'No. The effect is added in your browser, and the photo never leaves your device.',

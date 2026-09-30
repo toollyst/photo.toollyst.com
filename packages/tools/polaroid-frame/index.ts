@@ -23,10 +23,16 @@ export const polaroidFrame = defineTool({
       kind: 'border',
       props: { size: 5, bottom: 22, color: '#fbfaf6' },
     },
+  ],
+  fields: {
+    color: { bind: 'frame.color', label: 'Frame color' },
+    bottom: { bind: 'frame.bottom' },
+  },
+  // The caption is a text layer of its own, written in the wide bottom edge.
+  companions: () => [
     {
-      id: 'caption',
-      kind: 'text',
-      props: {
+      toolId: 'layer:text',
+      values: {
         text: '',
         font: 'hand',
         weight: 400,
@@ -35,17 +41,8 @@ export const polaroidFrame = defineTool({
         position: 'bottom',
         margin: 7,
       },
+      knobs: { text: { label: 'Caption' } },
     },
   ],
-  fields: {
-    caption: {
-      bind: 'caption.text',
-      label: 'Caption',
-      hint: 'Written in the wide bottom edge. Leave empty for none.',
-    },
-    color: { bind: 'frame.color', label: 'Frame color' },
-    bottom: { bind: 'frame.bottom' },
-  },
-  summarize: (values) =>
-    values.caption ? `Polaroid · “${values.caption}”` : 'Polaroid',
+  summarize: () => 'Polaroid frame',
 });

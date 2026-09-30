@@ -6,7 +6,7 @@ import {
   materialize,
   type PresetDefinition,
 } from '@photo/engine';
-import { getTool, presets } from '@photo/tools';
+import { getTool, presets, withCompanions } from '@photo/tools';
 import { ImageIcon, LayersIcon, type LucideIcon } from 'lucide-react';
 import Image from 'next/image';
 import { useCallback, useEffect, useState } from 'react';
@@ -298,7 +298,7 @@ function UseCard({
           className="relative z-10 ml-auto"
         >
           <ol className="grid list-inside list-decimal gap-1">
-            {preset.steps.map((step, index) => (
+            {withCompanions(preset.steps).map((step, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: steps never reorder here.
               <li key={index}>
                 <StepRecipe toolId={step.toolId} values={step.values} />

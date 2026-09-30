@@ -24,7 +24,7 @@ export const y2kDigicam: ToolPageContent = {
     ],
     [
       'How do I change or remove the date?',
-      'Type any date in Date stamp, or clear it to hide the stamp.',
+      'The date is a text layer of its own. Type any date in it, drag it anywhere on the photo, change its color, or bypass it in Steps to hide it.',
     ],
     [
       'Which photos look most authentic?',

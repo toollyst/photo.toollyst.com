@@ -1,4 +1,9 @@
-import { type AnyTool, layerKindOf, layerSpecs } from '@photo/engine';
+import {
+  type AnyTool,
+  layerKindOf,
+  layerSpecs,
+  type PresetStep,
+} from '@photo/engine';
 import { addBorder } from './add-border';
 import { addGrain } from './add-grain';
 import { addLogo } from './add-logo';
@@ -175,6 +180,17 @@ export function getTool(id: string): AnyTool | undefined {
   const kind = layerKindOf(id);
   if (kind) return manualLayerTool(kind);
   return tools.find((tool) => tool.id === id);
+}
+
+/**
+ * Steps as they go on a photo: each tool's step, then its companions (see
+ * `companions`), e.g. a date stamp as a text layer.
+ */
+export function withCompanions(steps: readonly PresetStep[]): PresetStep[] {
+  return steps.flatMap((step) => [
+    step,
+    ...(getTool(step.toolId)?.companions?.() ?? []),
+  ]);
 }
 
 export const getToolBySlug = (slug: string): AnyTool | undefined =>

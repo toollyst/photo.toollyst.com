@@ -8,7 +8,7 @@ export const disposableCamera = defineTool({
   slug: 'disposable-camera',
   name: 'Disposable Camera Effect',
   description:
-    'Turn a phone photo into a disposable camera shot: warm faded color, heavy grain, dark corners and a date stamp.',
+    'Turn a phone photo into a disposable camera shot: warm faded color, heavy grain, dark corners, and a date stamp you can move and restyle.',
   category: 'effects',
   icon: ApertureIcon,
   keywords: [
@@ -28,10 +28,17 @@ export const disposableCamera = defineTool({
       kind: 'vignette',
       props: { amount: 55, size: 45, softness: 70 },
     },
+  ],
+  fields: {
+    grain: { bind: 'grain.amount', label: 'Grain' },
+    vignette: { bind: 'edges.amount', label: 'Dark corners' },
+    warmth: { bind: 'tone.temperature', label: 'Warmth' },
+  },
+  // The date is a text layer of its own: pick it to move it or change its look.
+  companions: () => [
     {
-      id: 'stamp',
-      kind: 'text',
-      props: {
+      toolId: 'layer:text',
+      values: {
         text: todayStamp(),
         font: 'mono',
         weight: 700,
@@ -41,17 +48,8 @@ export const disposableCamera = defineTool({
         margin: 5,
         shadow: true,
       },
+      knobs: { text: { label: 'Date stamp' } },
     },
   ],
-  fields: {
-    date: {
-      bind: 'stamp.text',
-      label: 'Date stamp',
-      hint: 'Clear it to hide the date.',
-    },
-    grain: { bind: 'grain.amount', label: 'Grain' },
-    vignette: { bind: 'edges.amount', label: 'Dark corners' },
-    warmth: { bind: 'tone.temperature', label: 'Warmth' },
-  },
   summarize: (values) => `Disposable · grain ${values.grain}%`,
 });

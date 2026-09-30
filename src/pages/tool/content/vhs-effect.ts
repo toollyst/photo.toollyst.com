@@ -5,7 +5,7 @@ export const vhsEffect: ToolPageContent = {
   description:
     'Turn a photo into a frame from a VHS tape: faded color, color bleed, scan lines, noise and a PLAY label you can change. Free in your browser, with no uploads.',
   intro:
-    'Open a photo to get the VHS look right away. Change the label, color bleed, scan lines and noise, or clear the label to hide it.',
+    'Open a photo to get the VHS look right away. Change the color bleed, scan lines and noise, and retype or move the label.',
   steps: [
     'Open a photo. Drop it here, paste it, or choose a file.',
     'Adjust the label, color bleed, scan lines and noise.',
@@ -15,7 +15,7 @@ export const vhsEffect: ToolPageContent = {
     'Faded tape color and soft focus',
     'Color bleed and scan lines',
     'Colored noise',
-    'Editable on-screen label',
+    'On-screen label you can retype and move',
   ],
   faq: [
     [
@@ -24,7 +24,7 @@ export const vhsEffect: ToolPageContent = {
     ],
     [
       'Can I change or remove the PLAY label?',
-      'Yes. Type any text, such as REC or a time, or clear it to hide it.',
+      'Yes. The label is a text layer of its own: type any text, such as REC or a time, drag it anywhere, or bypass it in Steps to hide it.',
     ],
     [
       'How is this different from the glitch effect?',

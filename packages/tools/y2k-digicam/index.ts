@@ -43,10 +43,17 @@ export const y2kDigicam = defineTool({
       props: { amount: 18, size: 1.2, color: true },
     },
     { id: 'edges', kind: 'vignette', props: { amount: 22, size: 60 } },
+  ],
+  fields: {
+    exposure: { bind: 'tone.exposure', label: 'Flash brightness' },
+    noise: { bind: 'noise.amount', label: 'Sensor noise' },
+    temperature: { bind: 'tone.temperature', label: 'Color cast' },
+  },
+  // The date is a text layer of its own: pick it to move it or change its look.
+  companions: () => [
     {
-      id: 'stamp',
-      kind: 'text',
-      props: {
+      toolId: 'layer:text',
+      values: {
         text: todayStamp(),
         font: 'mono',
         weight: 700,
@@ -56,17 +63,8 @@ export const y2kDigicam = defineTool({
         margin: 4,
         shadow: true,
       },
+      knobs: { text: { label: 'Date stamp' } },
     },
   ],
-  fields: {
-    date: {
-      bind: 'stamp.text',
-      label: 'Date stamp',
-      hint: 'Clear it to hide the date.',
-    },
-    exposure: { bind: 'tone.exposure', label: 'Flash brightness' },
-    noise: { bind: 'noise.amount', label: 'Sensor noise' },
-    temperature: { bind: 'tone.temperature', label: 'Color cast' },
-  },
-  summarize: (values) => (values.date ? `Digicam · ${values.date}` : 'Digicam'),
+  summarize: (values) => `Digicam · noise ${values.noise}%`,
 });

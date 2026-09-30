@@ -244,6 +244,36 @@ function initialValues(
   return form;
 }
 
+/**
+ * A tool's step, then a step for each of its companions (layers it adds as
+ * steps of their own, e.g. a date stamp), ready to add. The first is the tool's.
+ */
+function toolSteps(
+  tool: AnyTool,
+  values: FormValues | undefined,
+  knobs: Knobs | undefined,
+  others: string[],
+  groupId?: string,
+): Step[] {
+  const make = (
+    of: AnyTool,
+    given: FormValues | undefined,
+    pins: Knobs | undefined,
+  ): Step => ({
+    id: crypto.randomUUID(),
+    toolId: of.id,
+    values: initialValues(of, given, others),
+    enabled: true,
+    ...(groupId ? { groupId } : {}),
+    ...(pins ? { knobs: structuredClone(pins) } : {}),
+  });
+  const companions = (tool.companions?.() ?? []).flatMap((companion) => {
+    const of = getTool(companion.toolId);
+    return of ? [make(of, companion.values, companion.knobs)] : [];
+  });
+  return [make(tool, values, knobs), ...companions];
+}
+
 function releaseResults(results: PhotoResults | undefined, keep?: Set<string>) {
   if (!results) return;
   for (const [stepId, result] of Object.entries(results.steps)) {
@@ -429,20 +459,28 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       const entries: Record<string, HistoryEntry> = {};
       const added = list.map((photo) => {
         if (!tool || (combines && photo.id !== target)) return photo;
-        const group = pending?.group
+        // A tool with companions comes as a group, if not in one already.
+        const group: StepGroup | undefined = pending?.group
           ? { id: crypto.randomUUID(), enabled: true, ...pending.group }
-          : undefined;
-        const step: Step = {
-          id: crypto.randomUUID(),
-          toolId: tool.id,
-          values: initialValues(tool, pending?.values, others),
-          enabled: true,
-          ...(group ? { groupId: group.id } : {}),
-          ...(pending?.knobs ? { knobs: structuredClone(pending.knobs) } : {}),
-        };
+          : tool.companions
+            ? {
+                id: crypto.randomUUID(),
+                enabled: true,
+                name: tool.name,
+                toolId: tool.id,
+              }
+            : undefined;
+        const steps = toolSteps(
+          tool,
+          pending?.values,
+          pending?.knobs,
+          others,
+          group?.id,
+        );
+        const step = steps[0];
         const updated: Photo = {
           ...photo,
-          steps: [...photo.steps, step],
+          steps: [...photo.steps, ...steps],
           ...(group ? { groups: { ...photo.groups, [group.id]: group } } : {}),
           // A Quick recipe shows its result, like one picked in Quick.
           selection: group?.quick
@@ -555,16 +593,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     insertStep: (photoId, toolId, index, values) => {
       const tool = getTool(toolId);
       if (!tool || !get().photos[photoId]) return null;
-      const step: Step = {
-        id: crypto.randomUUID(),
-        toolId,
-        values: initialValues(
-          tool,
-          values,
-          get().order.filter((id) => id !== photoId),
-        ),
-        enabled: true,
-      };
+      const others = get().order.filter((id) => id !== photoId);
+      let added: Step[] = [];
       change(photoId, `Add ${tool.name}`, (photo) => {
         const at = Math.max(0, Math.min(index, photo.steps.length));
         const steps = [...photo.steps];
@@ -573,15 +603,35 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         const selected =
           photo.selection.kind === 'step' &&
           photo.selection.stepId === previous?.id;
-        const groupId =
+        const joined =
           previous?.groupId &&
           (steps[at]?.groupId === previous.groupId || selected)
             ? previous.groupId
             : undefined;
-        steps.splice(at, 0, groupId ? { ...step, groupId } : step);
-        return { steps, selection: { kind: 'step', stepId: step.id } };
+        // A tool with companions comes as a group of its own, named for it.
+        const own =
+          !joined && tool.companions ? crypto.randomUUID() : undefined;
+        added = toolSteps(tool, values, undefined, others, joined ?? own);
+        steps.splice(at, 0, ...added);
+        return {
+          steps,
+          selection: { kind: 'step', stepId: added[0].id },
+          ...(own
+            ? {
+                groups: {
+                  ...photo.groups,
+                  [own]: {
+                    id: own,
+                    enabled: true,
+                    name: tool.name,
+                    toolId: tool.id,
+                  },
+                },
+              }
+            : {}),
+        };
       });
-      return step.id;
+      return added[0]?.id ?? null;
     },
 
     applySteps: (photoId, list, label, options = {}) => {
@@ -590,18 +640,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       const groupId = options.group ? crypto.randomUUID() : undefined;
       const added: Step[] = list.flatMap(({ toolId, values, knobs }) => {
         const tool = getTool(toolId);
-        return tool
-          ? [
-              {
-                id: crypto.randomUUID(),
-                toolId,
-                values: initialValues(tool, values, others),
-                enabled: true,
-                ...(groupId ? { groupId } : {}),
-                ...(knobs ? { knobs: structuredClone(knobs) } : {}),
-              },
-            ]
-          : [];
+        return tool ? toolSteps(tool, values, knobs, others, groupId) : [];
       });
       if (!added.length) return;
       change(photoId, label, (photo) => {

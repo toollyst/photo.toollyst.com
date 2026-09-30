@@ -9,7 +9,7 @@ import {
   type PresetStep,
   valuesOf,
 } from '@photo/engine';
-import { getTool } from '@photo/tools';
+import { getTool, withCompanions } from '@photo/tools';
 
 import { type Photo, type Step, usePhotoStore } from '@/src/entities/photo';
 
@@ -116,7 +116,8 @@ export function quickRecipeChanged(photo: Photo, recipe: Applicable) {
   if ((group.strength ?? 100) !== 100) return true;
   return quickStepsOf(photo).some((step, index) => {
     const tool = getTool(step.toolId);
-    const base = recipe.steps[index];
+    // Applied steps include each tool's companions, so compare with those.
+    const base = withCompanions(recipe.steps)[index];
     if (!tool || !step.knobs || base?.toolId !== step.toolId) return false;
     const now = valuesOf(tool, step);
     const was = valuesOf(tool, { toolId: tool.id, values: base.values ?? {} });

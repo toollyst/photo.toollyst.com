@@ -25,6 +25,8 @@ export type StepGroup = {
   name: string;
   /** The recipe it came from, built in or saved, e.g. for its icon. */
   presetId?: string;
+  /** A tool that came with companion layers, e.g. its date stamp as a text layer. */
+  toolId?: string;
   /** Put there by Quick view: picking another recipe there replaces it. */
   quick?: boolean;
   /** 0–100: how much of a look its steps give. Absent is full. */

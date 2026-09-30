@@ -140,7 +140,10 @@ const BLEND_KEYS = new Set([...Object.keys(COMMON_PIXEL_PROPS), 'mask']);
 /** One line for the Steps row: what the layer holds, or what it changes. */
 function summarize(kind: string, values: FormValues): string {
   // Text reads as itself, like the Add Text tool.
-  if (kind === 'text') return `“${String(values.text).split('\n')[0]}”`;
+  if (kind === 'text') {
+    const first = String(values.text).split('\n')[0];
+    return first.trim() ? `“${first}”` : 'No text yet';
+  }
   const lead = LOOKS[kind]?.lead;
   if (!lead) return listChanges(changes(kind, values));
   const blend = changes(kind, values, BLEND_KEYS);

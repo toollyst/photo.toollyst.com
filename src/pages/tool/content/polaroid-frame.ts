@@ -24,7 +24,7 @@ export const polaroidFrame: ToolPageContent = {
     ],
     [
       'Can I write on the frame?',
-      'Yes. Type in Caption and it is written in the wide bottom edge in a handwriting-style font.',
+      'Yes. The caption is a text layer of its own: type in it and it is written in the wide bottom edge in a handwriting-style font. Drag it or change its color if you like.',
     ],
     [
       'Can I make an Instax-style frame?',

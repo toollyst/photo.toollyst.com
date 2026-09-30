@@ -28,7 +28,7 @@ export const photoStrip: ToolPageContent = {
     ],
     [
       'What goes in the caption?',
-      'Today’s date, to start with. Type anything, such as names or a place, or clear it for no caption.',
+      'Today’s date, to start with. The caption is a text layer of its own: type anything, such as names or a place, change its color, drag it, or bypass it for no caption.',
     ],
     [
       'Are my photos uploaded?',
