@@ -80,7 +80,7 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 | 창 | `src/widgets/` — `photos-panel`, `steps-panel`, `photo-canvas`, `editor-tabs`, `tools-panel`, `settings-panel`, `status-bar`, `app-header`, `mobile-nav`, `command-palette` |
 | 사진과 파이프라인 | `src/entities/photo` — 단계(툴 신청서) 목록, 렌더 워커 연동, Undo/Redo (zustand) |
 | 캔버스 엔진과 툴 | `packages/engine`, `packages/tools` (위 "FSD 밖의 모듈") |
-| 공통 동작 | `src/features/` — `open-photo`(HEIC는 열 때 JPEG로 바꿈. Safari는 자체 디코딩, 나머지는 libheif를 CDN에서 불러옴), `edit-steps`("Use these steps on all photos": 단계를 다른 모든 사진에 복사. 사진을 합치는 단계는 복사하지 않음. toast의 Undo로 한 번에 되돌림), `undo-redo`, `compare-view`(캔버스 표시), `step-form`(툴 폼, lab 인스펙터), `canvas-handles`(크롭 프레임 등), `download-image`(Photos 창의 "Download all": 모든 사진의 출력을 ZIP 하나로. 분할 출력은 파일마다, PDF 출력은 PDF로), `workspace-layout`, `photo-history`(OPFS), `command-palette`, `theme-toggle`, `presets`, `samples`, `starred`(별표한 도구와 프리셋을 목록 맨 위에 고정. localStorage에 저장하고, 도구는 boot script로 첫 페인트부터 보여 줌), `guided-tour`(driver.js 안내 투어. 첫 방문 때 Start(`/`)에서만 저절로 시작하고, Start의 "Take the tour"와 ⌘K로 다시 봄. 화면에 보이는 창만 가리키고, 가리킬 곳은 `data-tour` 속성과 `.ws-*` 클래스. 창 구조를 바꾸면 `model/steps.ts`도 고침) |
+| 공통 동작 | `src/features/` — `open-photo`(HEIC는 열 때 JPEG로 바꿈. Safari는 자체 디코딩, 나머지는 libheif를 CDN에서 불러옴), `edit-steps`("Use these steps on all photos": 단계를 다른 모든 사진에 복사. 사진을 합치는 단계는 복사하지 않음. toast의 Undo로 한 번에 되돌림), `undo-redo`, `compare-view`(캔버스 표시), `step-form`(툴 폼, lab 인스펙터), `canvas-handles`(크롭 프레임 등), `download-image`(Photos 창의 "Download all": 모든 사진의 출력을 ZIP 하나로. 분할 출력은 파일마다, PDF 출력은 PDF로), `workspace-layout`, `photo-history`(OPFS), `command-palette`(입력한 단어가 모두 들어 있는 항목만 보여 줌), `histogram`(Settings 창 맨 위. 선택한 노드를 256px 사본으로 받아 메인 스레드에서 셈), `theme-toggle`, `presets`, `samples`, `starred`(별표한 도구와 프리셋을 목록 맨 위에 고정. localStorage에 저장하고, 도구는 boot script로 첫 페인트부터 보여 줌), `guided-tour`(driver.js 안내 투어. 첫 방문 때 Start(`/`)에서만 저절로 시작하고, Start의 "Take the tour"와 ⌘K로 다시 봄. 화면에 보이는 창만 가리키고, 가리킬 곳은 `data-tour` 속성과 `.ws-*` 클래스. 창 구조를 바꾸면 `model/steps.ts`도 고침) |
 
 - 상태는 zustand 스토어로 관리하고, 각 슬라이스의 `model/`에 둡니다.
 - 정적 HTML과 첫 렌더가 달라지지 않도록, 브라우저에서만 알 수 있는 값(localStorage, OPFS, 테마)은 mount 후에 반영합니다.
@@ -98,6 +98,7 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 - **툴** (`packages/tools/<slug>/index.ts`): `defineTool({ layers, fields, summarize, ... })`로 만듭니다. 필드는 둘 중 하나입니다.
   - 바인딩 필드 `{ bind: '<layerId>.<prop>' }`: 컨트롤은 속성 스키마에서 오고, `label`, `options`, `min`, `max`로 툴에 맞게 좁힐 수 있습니다.
   - 계산 필드 `{ prop, apply }`: 프리셋처럼 여러 속성을 한 번에 설정합니다. 바인딩 필드 다음에 적용됩니다.
+- `summarize`는 Steps 행의 한 줄 라벨입니다. 가장 좁은 창에서 25자 정도만 들어가므로, 바뀐 슬라이더를 늘어놓을 때는 `packages/tools/labels.ts`의 `listChanges`("… · 3 more")를 씁니다.
 - 단계는 `{ toolId, values, overrides }`만 저장합니다. 레이어는 `materialize()`로 그때그때 만듭니다.
 - 캔버스 핸들: 툴의 **첫 레이어**의 spec에 `handles`가 있고, 그 속성에 바인딩된 필드가 보이면 캔버스에 드래그 프레임이 나타납니다.
 
@@ -177,7 +178,7 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 - 사진 입력은 드래그 앤 드롭, 붙여넣기(Ctrl/Cmd+V), 파일 선택을 모두 지원합니다.
 - 모든 동작에 즉각적인 피드백을 줍니다. 처리 중에는 진행 상태나 스켈레톤을, 완료와 오류는 toast로 알립니다.
 - 애니메이션은 부드럽고 절제되게 씁니다. `prefers-reduced-motion`을 존중합니다.
-- 색상, 간격, radius는 디자인 토큰만 씁니다. 하드코딩하지 않습니다. shadcn 토큰은 `globals.css`, 프로젝트 토큰(`brand`, `success`, `warning`, `checker`)과 유틸리티는 `src/app/styles/app.css`에 있습니다.
+- 색상, 간격, radius는 디자인 토큰만 씁니다. 하드코딩하지 않습니다. shadcn 토큰은 `globals.css`, 프로젝트 토큰(`brand`, `success`, `warning`, `checker`, `histogram-*`)과 유틸리티는 `src/app/styles/app.css`에 있습니다.
 - 스크롤바는 Tailwind 유틸리티(`scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent`)로 처리합니다.
 - 설명 문구는 화면에 늘어놓지 않고 `HelpTip`(`?` 아이콘)으로 숨깁니다. 정말 중요한 것만 보여줍니다.
 - **내용이 영역을 넘치지 않게 합니다.** 파일 이름처럼 길이를 예측할 수 없는 값은 항상 긴 값으로 확인합니다.
