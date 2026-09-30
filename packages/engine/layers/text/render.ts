@@ -1,18 +1,15 @@
+import { placementBox } from '../../core/geometry';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
+import {
+  BOX_PAD,
+  blockSize,
+  fontOf,
+  framedSize,
+  LINE_HEIGHT,
+  textLines,
+} from './layout';
 import type { text } from './spec';
-
-/** System font stacks: workers can't load web fonts reliably, so text uses what the device has. */
-const FONT_STACKS: Record<string, string> = {
-  sans: 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-  serif: 'Georgia, "Times New Roman", Times, serif',
-  mono: 'ui-monospace, Menlo, Consolas, "Courier New", monospace',
-  impact:
-    'Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Black", sans-serif',
-  hand: '"Bradley Hand", "Segoe Print", "Comic Sans MS", cursive',
-  rounded:
-    'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif',
-};
 
 type Props = Parameters<LayerRenderer<typeof text.props>>[1];
 
@@ -24,7 +21,7 @@ function drawBlock(
   px: number,
   props: Props,
 ) {
-  const lineHeight = px * 1.2;
+  const lineHeight = px * LINE_HEIGHT;
   if (props.outline !== 'transparent') {
     context.save();
     context.lineJoin = 'round';
@@ -48,26 +45,74 @@ function drawBlock(
   context.restore();
 }
 
+/** The box behind a block whose top is at `y` and `x` is where its lines align. */
+function drawBackground(
+  context: OffscreenCanvasRenderingContext2D,
+  block: { width: number; height: number },
+  x: number,
+  y: number,
+  px: number,
+  props: Props,
+) {
+  if (props.background === 'transparent') return;
+  const pad = px * BOX_PAD;
+  const align = context.textAlign;
+  const left =
+    align === 'left'
+      ? x
+      : align === 'right'
+        ? x - block.width
+        : x - block.width / 2;
+  context.fillStyle = props.background;
+  context.beginPath();
+  context.roundRect(
+    left - pad,
+    y - pad,
+    block.width + pad * 2,
+    block.height + pad * 2,
+    px * 0.25,
+  );
+  context.fill();
+}
+
+/** An overlay: only the text, on a clear canvas the size of the input. */
 export const renderText: LayerRenderer<typeof text.props> = (input, props) => {
-  const content = props.uppercase ? props.text.toUpperCase() : props.text;
-  if (!content.trim()) return input;
+  const lines = textLines(props);
+  // Nothing to draw leaves the input as it is.
+  if (!lines.length) return input;
   const { width, height } = input;
+  const [canvas, context] = createCanvas(width, height);
+  context.textBaseline = 'top';
+
+  if (!props.repeat && props.position === 'free') {
+    // The text fills its box whole, like a picture, and turns with it.
+    const box = placementBox(props.placement, input);
+    const reference = 100;
+    context.font = fontOf(props, reference);
+    const framed = framedSize(context, props, lines, reference);
+    const px =
+      reference *
+      Math.min(box.width / framed.width, box.height / framed.height);
+    if (!(px > 0)) return canvas;
+    context.font = fontOf(props, px);
+    const block = blockSize(context, lines, px);
+    context.translate(box.cx, box.cy);
+    context.rotate(box.angle);
+    context.textAlign = 'center';
+    drawBackground(context, block, 0, -block.height / 2, px, props);
+    drawBlock(context, lines, 0, -block.height / 2, px, props);
+    return canvas;
+  }
+
   const short = Math.min(width, height);
   const px = (short * props.size) / 100;
-  const [canvas, context] = createCanvas(width, height);
-  context.drawImage(input, 0, 0);
-  context.font = `${props.weight} ${px}px ${FONT_STACKS[props.font] ?? FONT_STACKS.sans}`;
-  context.textBaseline = 'top';
-  const lines = content.split('\n');
-  const blockWidth = Math.max(
-    ...lines.map((line) => context.measureText(line).width),
-  );
-  const blockHeight = px * 1.2 * lines.length - px * 0.2;
+  context.font = fontOf(props, px);
+  const block = blockSize(context, lines, px);
 
   if (props.repeat) {
     context.textAlign = 'center';
-    const stepX = blockWidth * (1 + props.gap / 100);
-    const stepY = blockHeight * (1 + props.gap / 100) + px;
+    const stepX = block.width * (1 + props.gap / 100);
+    const stepY = block.height * (1 + props.gap / 100) + px;
     const reach = Math.hypot(width, height) / 2;
     context.translate(width / 2, height / 2);
     context.rotate((props.angle * Math.PI) / 180);
@@ -94,29 +139,10 @@ export const renderText: LayerRenderer<typeof text.props> = (input, props) => {
     row === 'top'
       ? margin
       : row === 'bottom'
-        ? height - margin - blockHeight
-        : (height - blockHeight) / 2;
+        ? height - margin - block.height
+        : (height - block.height) / 2;
   context.textAlign = align;
-
-  if (props.background !== 'transparent') {
-    const pad = px * 0.35;
-    const left =
-      align === 'left'
-        ? x
-        : align === 'right'
-          ? x - blockWidth
-          : x - blockWidth / 2;
-    context.fillStyle = props.background;
-    context.beginPath();
-    context.roundRect(
-      left - pad,
-      y - pad,
-      blockWidth + pad * 2,
-      blockHeight + pad * 2,
-      px * 0.25,
-    );
-    context.fill();
-  }
+  drawBackground(context, block, x, y, px, props);
   drawBlock(context, lines, x, y, px, props);
   return canvas;
 };

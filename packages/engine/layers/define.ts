@@ -29,6 +29,11 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
          * `fit` prop is `contain`), the box takes the picture's shape.
          */
         shapeOf?: string;
+        /**
+         * Width / height of what the layer draws in its box, when its props
+         * alone tell (text). The box keeps that shape.
+         */
+        aspect?: (props: Record<string, unknown>) => number;
       };
   /**
    * The renderer draws only the overlay, on a transparent canvas the size of

@@ -1,8 +1,12 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { textAspect } from './layout';
 
 const tiled = (values: Record<string, unknown>) => values.repeat === true;
 const single = (values: Record<string, unknown>) => values.repeat !== true;
+/** Placed by hand: the box on the photo sets where it goes and how big it is. */
+const free = (values: Record<string, unknown>) =>
+  single(values) && values.position === 'free';
 
 export const TEXT_FONTS = [
   { value: 'sans', label: 'Sans' },
@@ -23,6 +27,7 @@ export const TEXT_POSITIONS = [
   { value: 'bottom-left', label: 'Bottom left' },
   { value: 'bottom', label: 'Bottom' },
   { value: 'bottom-right', label: 'Bottom right' },
+  { value: 'free', label: 'Anywhere' },
 ] as const;
 
 export const text = defineLayer({
@@ -31,6 +36,8 @@ export const text = defineLayer({
   description:
     'Writes text on the image: captions, memes, watermarks and date stamps. Uses fonts the device already has.',
   role: 'pixel',
+  overlay: true,
+  handles: { type: 'transform', prop: 'placement', aspect: textAspect },
   props: {
     text: prop.text({
       label: 'Text',
@@ -57,14 +64,22 @@ export const text = defineLayer({
       step: 0.5,
       unit: '%',
       slider: true,
+      visible: (values) => !free(values),
     }),
     color: prop.color({ label: 'Color', default: '#ffffff' }),
     uppercase: prop.boolean({ label: 'All caps', default: false }),
     position: prop.select({
       label: 'Position',
+      hint: 'Anywhere lets you drag the text on the photo, resize it and turn it.',
       default: 'bottom',
       options: TEXT_POSITIONS,
       visible: single,
+    }),
+    placement: prop.transform({
+      label: 'Box',
+      hint: 'Drag it on the photo. The corners resize the text, the round handle turns it.',
+      default: { x: 0.2, y: 0.4, width: 0.6, height: 0.2, rotation: 0 },
+      visible: free,
     }),
     margin: prop.number({
       label: 'Margin',
@@ -75,7 +90,7 @@ export const text = defineLayer({
       step: 0.5,
       unit: '%',
       slider: true,
-      visible: single,
+      visible: (values) => single(values) && !free(values),
     }),
     outline: prop.color({
       label: 'Outline',

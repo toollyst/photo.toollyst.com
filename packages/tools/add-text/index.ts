@@ -25,6 +25,7 @@ export const addText = defineTool({
     size: { bind: 'caption.size' },
     color: { bind: 'caption.color' },
     position: { bind: 'caption.position' },
+    placement: { bind: 'caption.placement' },
     margin: { bind: 'caption.margin' },
     outline: { bind: 'caption.outline' },
     outlineWidth: { bind: 'caption.outlineWidth' },

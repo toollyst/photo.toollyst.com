@@ -61,6 +61,9 @@ export function toolHandles(tool: AnyTool) {
         ? `${first.id}.${handles.shapeOf}`
         : undefined,
     fitPath: `${first.id}.fit`,
+    layerId: first.id,
+    /** Width / height of what the layer draws in its box, from its props. */
+    aspect: handles.type === 'transform' ? handles.aspect : undefined,
     /** A field owns the prop, so the user may drag it. */
     editable: boundKey(tool, path) !== undefined,
   };

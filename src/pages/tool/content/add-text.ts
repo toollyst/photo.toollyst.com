@@ -5,7 +5,7 @@ export const addText: ToolPageContent = {
   description:
     'Write text on a photo online. Choose the font, size, color and position, and add an outline, shadow or box so it stays readable. Free, with no uploads.',
   intro:
-    'Type your text, then pick a font, size, color and one of nine positions. An outline, shadow or box keeps it readable on busy photos.',
+    'Type your text, then pick a font, size, color and one of nine positions, or choose Anywhere and drag it into place. An outline, shadow or box keeps it readable on busy photos.',
   steps: [
     'Open a photo. Drop it here, paste it, or choose a file.',
     'Type your text, then set the font, size, color and position.',
@@ -13,7 +13,7 @@ export const addText: ToolPageContent = {
   ],
   features: [
     'Six font styles and three weights',
-    'Nine positions with an adjustable margin',
+    'Nine positions, or drag, resize and turn it anywhere',
     'Outline, shadow and background box',
     'Multi-line text and all caps',
     'No uploads, no sign-up, no watermark',

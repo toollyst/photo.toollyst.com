@@ -148,10 +148,13 @@ function handlesFor(step: Step, lab: boolean) {
     ? (readPath(layers, handles.shapeOfPath) as string[])
     : [];
   const whole = readPath(layers, handles.fitPath) === 'contain';
+  const layer = layers.find((l) => l.id === handles.layerId);
   return {
     type: handles.type,
     path: handles.path,
     shapeOf: whole ? pictures[0] : undefined,
+    // The shape of what the box holds when its props tell, e.g. text.
+    measured: layer && handles.aspect ? handles.aspect(layer.props) : 0,
     value: readPath(layers, handles.path),
     rect: readPath(layers, handles.path) as Rect,
     aspect: handles.aspectPath
@@ -358,7 +361,7 @@ function CanvasView({ photo }: { photo: Photo }) {
           editing && node.kind === 'step' && handles.type === 'transform' ? (
             <TransformHandles
               placement={handles.value as Placement}
-              aspect={shapeAspect}
+              aspect={shapeAspect || handles.measured}
               image={node.frame}
               label={`${tool?.name ?? 'Overlay'} box`}
               onChange={(placement) =>

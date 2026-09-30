@@ -14,7 +14,7 @@ export const watermark: ToolPageContent = {
   features: [
     'Tiled or single watermark',
     'Opacity, size, color and angle',
-    'Nine positions for a single mark',
+    'Nine positions for a single mark, or drag it anywhere',
     'No uploads, no sign-up',
   ],
   faq: [
@@ -28,12 +28,12 @@ export const watermark: ToolPageContent = {
     ],
     [
       'Can I use a logo image?',
-      'Not yet. It writes text, so add © with your name or website.',
+      'This tool writes text, like © with your name or website. For a logo file, use Add Logo to Photo.',
     ],
     [
       'Are my photos uploaded?',
       'No. The watermark is added in your browser, and the photo never leaves your device.',
     ],
   ],
-  related: ['add-text', 'date-stamp', 'compress-image'],
+  related: ['add-logo', 'add-text', 'date-stamp'],
 };
