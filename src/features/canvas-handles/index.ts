@@ -1,6 +1,7 @@
 export {
   boundsOf,
   drawnPlacement,
+  lastInFrame,
   type PlacedItem,
   placedItems,
 } from './lib/placed-items';

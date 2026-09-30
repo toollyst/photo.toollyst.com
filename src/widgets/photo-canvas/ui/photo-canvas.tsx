@@ -37,6 +37,7 @@ import {
   boundsOf,
   CanvasPicker,
   drawnPlacement,
+  lastInFrame,
   placedItems,
   RectHandles,
   stepHandles,
@@ -180,11 +181,21 @@ function CanvasView({ photo }: { photo: Photo }) {
     const size = outputOf(other, all[photoId]);
     return size.height ? size.width / size.height : 0;
   };
+  // A layer added by hand is edited over the whole picture, as in an image
+  // editor: the layers above it stay in view. A tool shows its own result.
+  const composite =
+    node.kind === 'step' &&
+    !!layerKindOf(node.step.toolId) &&
+    isStepOn(photo, node.step) &&
+    !comparing &&
+    !overInput;
   // The frame shown, when it is a step's result: texts, images and shapes in
   // it can be picked by clicking them.
   const shownIndex =
     node.kind === 'step'
-      ? node.index
+      ? composite
+        ? lastInFrame(photo, node.index)
+        : node.index
       : node.kind === 'group'
         ? node.end
         : node.kind === 'output'
@@ -247,7 +258,14 @@ function CanvasView({ photo }: { photo: Photo }) {
           url: node.asset.url,
           thumbUrl: node.asset.thumbUrl,
         }
-      : stageOf(photo.id, overInput && node.input ? node.input : node.frame);
+      : stageOf(
+          photo.id,
+          overInput && node.input
+            ? node.input
+            : composite
+              ? shownFrame
+              : node.frame,
+        );
   const compareWith =
     node.input && !editing ? stageOf(photo.id, node.input) : null;
 

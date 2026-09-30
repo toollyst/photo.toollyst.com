@@ -36,6 +36,32 @@ export function drawnPlacement(
     : stored;
 }
 
+/** Whether a step changes the frame (crop, resize), so boxes before it move. */
+function reframes(step: Photo['steps'][number]) {
+  const tool = getTool(step.toolId);
+  return (
+    !tool ||
+    materialize(tool, step).some(
+      (layer) => getLayerSpec(layer.kind)?.role === 'geometry',
+    )
+  );
+}
+
+/**
+ * The last step whose result still lines up with step `index`'s frame: every
+ * later step up to the first one that reframes the photo. A layer added by
+ * hand is edited over this, so the layers above it stay in view.
+ */
+export function lastInFrame(photo: Photo, index: number) {
+  let last = index;
+  for (let i = index + 1; i < photo.steps.length; i++) {
+    const step = photo.steps[i];
+    if (isStepOn(photo, step) && reframes(step)) break;
+    last = i;
+  }
+  return last;
+}
+
 /**
  * The overlays with a box (text, images, shapes) that show in the frame after
  * step `last`, topmost first. A step that changes the frame (crop, resize)
@@ -53,10 +79,7 @@ export function placedItems(
     if (!isStepOn(photo, step)) continue;
     const tool = getTool(step.toolId);
     if (!tool) continue;
-    const reframes = materialize(tool, step).some(
-      (layer) => getLayerSpec(layer.kind)?.role === 'geometry',
-    );
-    if (reframes) break;
+    if (reframes(step)) break;
     const placement = drawnPlacement(step, image, pictureAspect);
     if (placement) items.push({ stepId: step.id, name: tool.name, placement });
   }
