@@ -44,6 +44,20 @@ type Point = { x: number; y: number };
 type Box = { cx: number; cy: number; w: number; h: number; angle: number };
 type Area = { width: number; height: number };
 type Guides = { x?: number; y?: number };
+type Gesture = 'move' | 'resize' | 'turn';
+/** What a drag is changing, shown by the pointer while it lasts. */
+type Readout = { gesture: Gesture; placement: Placement; at: Point };
+
+/** The numbers a drag changes, in pixels of the image when known. */
+function readoutText({ gesture, placement }: Readout, image?: Size) {
+  if (gesture === 'turn') return `${Math.round(placement.rotation)}°`;
+  const w = image?.width ?? 100;
+  const h = image?.height ?? 100;
+  const unit = image ? ' px' : '%';
+  return gesture === 'move'
+    ? `X ${Math.round(placement.x * w)} · Y ${Math.round(placement.y * h)}${unit}`
+    : `W ${Math.round(placement.width * w)} · H ${Math.round(placement.height * h)}${unit}`;
+}
 
 const toBox = (p: Placement, area: Area): Box => ({
   cx: (p.x + p.width / 2) * area.width,
@@ -156,9 +170,11 @@ export function TransformHandles({
       : stored;
   const areaRef = useRef<HTMLDivElement>(null);
   const [guides, setGuides] = useState<Guides>({});
+  const [readout, setReadout] = useState<Readout | null>(null);
 
   const drag =
     (
+      gesture: Gesture,
       update: (
         start: Box,
         point: Point,
@@ -182,10 +198,13 @@ export function TransformHandles({
       });
       const origin = at(event);
       const onMove = (e: PointerEvent) => {
-        const next = update(start, at(e), origin, e);
+        const point = at(e);
+        const next = update(start, point, origin, e);
         const box = 'box' in next ? next.box : next;
         setGuides('guides' in next ? next.guides : {});
-        onChange(fromBox(box, area));
+        const placement = fromBox(box, area);
+        setReadout({ gesture, placement, at: point });
+        onChange(placement);
       };
       target.addEventListener('pointermove', onMove);
       target.addEventListener(
@@ -193,6 +212,7 @@ export function TransformHandles({
         () => {
           target.removeEventListener('pointermove', onMove);
           setGuides({});
+          setReadout(null);
         },
         { once: true },
       );
@@ -203,14 +223,14 @@ export function TransformHandles({
     return { width: bounds?.width || 1, height: bounds?.height || 1 };
   };
 
-  const startMove = drag((start, point, origin) =>
+  const startMove = drag('move', (start, point, origin) =>
     move(start, point.x - origin.x, point.y - origin.y, area()),
   );
   const startResize = (handle: Resize) =>
-    drag((start, point, _origin, e) =>
+    drag('resize', (start, point, _origin, e) =>
       resize(handle, start, point, !keepShape && e.shiftKey),
     );
-  const startTurn = drag((start, point, _origin, e) => {
+  const startTurn = drag('turn', (start, point, _origin, e) => {
     let degrees =
       (Math.atan2(point.y - start.cy, point.x - start.cx) * 180) / Math.PI + 90;
     const nearest =
@@ -258,6 +278,11 @@ export function TransformHandles({
     );
   };
 
+  const flipX =
+    !!readout && readout.at.x > (areaRef.current?.clientWidth ?? 0) - 140;
+  const flipY =
+    !!readout && readout.at.y > (areaRef.current?.clientHeight ?? 0) - 40;
+
   return (
     <div
       ref={areaRef}
@@ -276,6 +301,20 @@ export function TransformHandles({
           className="absolute inset-x-0 h-px bg-brand"
           style={{ top: `${guides.y}px` }}
         />
+      ) : null}
+      {readout ? (
+        <span
+          aria-hidden="true"
+          className="absolute z-10 rounded-md bg-foreground/85 px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-background tabular-nums shadow-sm"
+          style={{
+            // Past the pointer, or before it near the far edges, so it stays on the stage.
+            left: `${readout.at.x + (flipX ? -16 : 16)}px`,
+            top: `${readout.at.y + (flipY ? -16 : 16)}px`,
+            transform: `translate(${flipX ? '-100%' : '0'}, ${flipY ? '-100%' : '0'})`,
+          }}
+        >
+          {readoutText(readout, image)}
+        </span>
       ) : null}
       <button
         type="button"
