@@ -80,7 +80,7 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 | 창 | `src/widgets/` — `photos-panel`, `steps-panel`, `photo-canvas`, `editor-tabs`, `tools-panel`, `settings-panel`, `status-bar`, `app-header`, `mobile-nav`, `command-palette` |
 | 사진과 파이프라인 | `src/entities/photo` — 단계(툴 신청서) 목록, 렌더 워커 연동, Undo/Redo (zustand) |
 | 캔버스 엔진과 툴 | `packages/engine`, `packages/tools` (위 "FSD 밖의 모듈") |
-| 공통 동작 | `src/features/` — `open-photo`(HEIC는 열 때 JPEG로 바꿈. Safari는 자체 디코딩, 나머지는 libheif를 CDN에서 불러옴), `edit-steps`("Use these steps on all photos": 단계를 다른 모든 사진에 복사. 사진을 합치는 단계는 복사하지 않음. toast의 Undo로 한 번에 되돌림), `undo-redo`, `compare-view`(캔버스 표시), `step-form`(툴 폼, lab 인스펙터), `canvas-handles`(크롭 프레임 등), `download-image`(Photos 창의 "Download all": 모든 사진의 출력을 ZIP 하나로. 분할 출력은 파일마다, PDF 출력은 PDF로), `workspace-layout`, `photo-history`(OPFS), `command-palette`(입력한 단어가 모두 들어 있는 항목만 보여 줌), `histogram`(Settings 창 맨 위. 선택한 노드를 256px 사본으로 받아 메인 스레드에서 셈), `theme-toggle`, `presets`, `samples`, `starred`(별표한 도구와 프리셋을 목록 맨 위에 고정. localStorage에 저장하고, 도구는 boot script로 첫 페인트부터 보여 줌), `guided-tour`(driver.js 안내 투어. 첫 방문 때 Start(`/`)에서만 저절로 시작하고, Start의 "Take the tour"와 ⌘K로 다시 봄. 화면에 보이는 창만 가리키고, 가리킬 곳은 `data-tour` 속성과 `.ws-*` 클래스. 창 구조를 바꾸면 `model/steps.ts`도 고침) |
+| 공통 동작 | `src/features/` — `open-photo`(HEIC는 열 때 JPEG로 바꿈. Safari는 자체 디코딩, 나머지는 libheif를 CDN에서 불러옴), `edit-steps`("Use these steps on all photos": 단계를 다른 모든 사진에 복사. 사진을 합치는 단계는 복사하지 않음. toast의 Undo로 한 번에 되돌림), `undo-redo`, `compare-view`(캔버스 표시), `step-form`(툴 폼, 수동 레이어는 Content·Placement·Area·Blend 섹션, lab 인스펙터), `canvas-handles`(크롭 프레임, 오버레이 상자. 단계에 끌 수 있는 핸들이 있는지는 `stepHandles()`. 폰에서 새 단계에 상자가 있으면 Canvas 탭을 엶), `add-layer`(Steps 창의 "Add layer" 메뉴), `download-image`(Photos 창의 "Download all": 모든 사진의 출력을 ZIP 하나로. 분할 출력은 파일마다, PDF 출력은 PDF로), `workspace-layout`, `photo-history`(OPFS), `command-palette`(입력한 단어가 모두 들어 있는 항목만 보여 줌), `histogram`(Settings 창 맨 위. 선택한 노드를 256px 사본으로 받아 메인 스레드에서 셈), `theme-toggle`, `presets`, `samples`, `starred`(별표한 도구와 프리셋을 목록 맨 위에 고정. localStorage에 저장하고, 도구는 boot script로 첫 페인트부터 보여 줌), `guided-tour`(driver.js 안내 투어. 첫 방문 때 Start(`/`)에서만 저절로 시작하고, Start의 "Take the tour"와 ⌘K로 다시 봄. 화면에 보이는 창만 가리키고, 가리킬 곳은 `data-tour` 속성과 `.ws-*` 클래스. 창 구조를 바꾸면 `model/steps.ts`도 고침) |
 
 - 상태는 zustand 스토어로 관리하고, 각 슬라이스의 `model/`에 둡니다.
 - 정적 HTML과 첫 렌더가 달라지지 않도록, 브라우저에서만 알 수 있는 값(localStorage, OPFS, 테마)은 mount 후에 반영합니다.
@@ -102,7 +102,9 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 - 단계는 `{ toolId, values, overrides }`만 저장합니다. 레이어는 `materialize()`로 그때그때 만듭니다.
 - 캔버스 핸들: 툴의 **첫 레이어**의 spec에 `handles`가 있고, 그 속성에 바인딩된 필드가 보이면 캔버스에 드래그 프레임이 나타납니다.
   - `rect` 핸들(crop, blur 영역)은 단계의 **입력** 위에 프레임을 그립니다. `transform` 핸들(오버레이)은 **결과** 위에 상자를 그리고 이동, 크기, 회전을 합니다(모서리는 비율 유지, Shift는 자유. 가운데와 가장자리에 스냅. 방향키 이동, Alt+방향키 크기, `[` `]` 회전).
-- **오버레이 레이어**(`overlay: true`): 렌더러는 투명한 캔버스에 자기만 그리고, 엔진이 입력 위에 불투명도와 블렌드 모드로 얹습니다. 위치는 `prop.transform`(이미지에 대한 % 상자와 회전, 가장자리 밖으로 나갈 수 있음)으로 받고 `placementBox()`로 픽셀로 바꿉니다. `image`(다른 열린 사진을 놓음. `selfFirst: false`인 `photos` 속성, `shapeOf`로 상자가 그림 모양을 따름)와 `shape`가 있습니다.
+- **오버레이 레이어**(`overlay: true`): 렌더러는 투명한 캔버스에 자기만 그리고, 엔진이 입력 위에 불투명도와 블렌드 모드로 얹습니다. 위치는 `prop.transform`(이미지에 대한 % 상자와 회전, 가장자리 밖으로 나갈 수 있음)으로 받고 `placementBox()`로 픽셀로 바꿉니다. `image`(다른 열린 사진을 놓음. `selfFirst: false`인 `photos` 속성, `shapeOf`로 상자가 그림 모양을 따름), `shape`, `fill`(한 가지 색), `text`가 있습니다.
+  - `text`는 `position: 'free'`("Anywhere")일 때 `placement` 상자를 씁니다. 글자가 상자를 꽉 채우고(크기는 상자가 정함), 상자는 `handles.aspect(props)`로 글자 모양을 따릅니다. 메인 스레드는 워커와 같은 `text/layout.ts`로 글자를 재므로 상자와 그려진 글자가 맞습니다.
+- **수동 레이어**: 사용자가 Steps 창의 "Add layer"로 엔진 레이어 하나를 직접 추가한 단계입니다. 단계는 `{ toolId: 'layer:<kind>', values: <모든 속성> }`이고(`layerTool`), 이름·아이콘·요약·메뉴 구성은 `packages/tools/layers.ts`에 있습니다. 따로 모드를 두지 않고, 수동 레이어를 선택하면 Settings가 모든 속성을 섹션으로 나눠 보여 주고 캔버스에 상자가 나옵니다. 메뉴에 레이어를 넣을 때는 `LOOKS`에 이름과 아이콘을, `layerMenu`에 항목을 추가합니다.
 
 새 툴을 추가하는 순서:
 
