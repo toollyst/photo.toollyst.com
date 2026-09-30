@@ -246,3 +246,71 @@ test('a layer with a box and a mask switches between them on the canvas', async 
   await expect(frame).toHaveCount(0);
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 });
+
+/** Drags across the brush area from one point to another, in 0–1 of the photo. */
+async function paint(page: Page, from: [number, number], to: [number, number]) {
+  const area = await page.getByTestId('brush-handles').boundingBox();
+  if (!area) throw new Error('no brush');
+  const x = (f: number) => area.x + area.width * f;
+  const y = (f: number) => area.y + area.height * f;
+  await page.mouse.move(x(from[0]), y(from[1]));
+  await page.mouse.down();
+  await page.mouse.move(x(to[0]), y(to[1]), { steps: 8 });
+  await page.mouse.up();
+}
+
+test('a brush mask is painted and erased on the canvas, one undo per stroke', async ({
+  page,
+}) => {
+  const { settingsPanel, canvas } = ui(page);
+  await addLayer(page, 'Fill', 'Color');
+  await settingsPanel
+    .getByRole('combobox', { name: 'Mask' })
+    .selectOption('Brush');
+  await setNumber(page, 'Mask soft edge', 0);
+  const brush = page.getByTestId('brush-handles');
+  await expect(brush).toBeVisible();
+  await expect(settingsPanel.getByText('Nothing painted yet')).toBeVisible();
+
+  // Nothing painted: the fill shows nowhere.
+  expect(near((await layerOutput(page))[0], PHOTO)).toBe(true);
+
+  await paint(page, [0.2, 0.5], [0.8, 0.5]);
+  await expect(brush).toHaveAttribute('data-strokes', '1');
+  await expect(
+    settingsPanel.getByText('1 stroke', { exact: true }),
+  ).toBeVisible();
+  let [onStroke, away] = await layerOutput(page);
+  expect(near(onStroke, FILL)).toBe(true);
+  expect(near(away, PHOTO)).toBe(true);
+
+  await canvas.getByRole('button', { name: 'Erase' }).click();
+  await paint(page, [0.4, 0.5], [0.6, 0.5]);
+  await expect(brush).toHaveAttribute('data-strokes', '2');
+  [onStroke] = await layerOutput(page);
+  expect(near(onStroke, PHOTO)).toBe(true);
+
+  // One undo takes back only the erase stroke.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(brush).toHaveAttribute('data-strokes', '1');
+  [onStroke] = await layerOutput(page);
+  expect(near(onStroke, FILL)).toBe(true);
+
+  await settingsPanel
+    .getByRole('button', { name: 'Clear brush strokes' })
+    .click();
+  await expect(brush).toHaveAttribute('data-strokes', '0');
+  await expect(settingsPanel.getByText('Nothing painted yet')).toBeVisible();
+});
+
+/** The output at the middle and near a corner; then the layer is selected again. */
+async function layerOutput(page: Page) {
+  const { stepsPanel } = ui(page);
+  const layer = stepsPanel.getByRole('button', { name: /^Color fill/ });
+  const pixels = await output(page, [
+    [0.5, 0.5],
+    [0.1, 0.1],
+  ]);
+  await layer.click();
+  return pixels;
+}

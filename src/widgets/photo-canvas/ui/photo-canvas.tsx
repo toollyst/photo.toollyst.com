@@ -35,6 +35,7 @@ import {
   usePhotoStore,
 } from '@/src/entities/photo';
 import {
+  BrushHandles,
   boundsOf,
   CanvasPicker,
   drawnPlacement,
@@ -465,6 +466,25 @@ function CanvasView({ photo }: { photo: Photo }) {
                       usePhotoStore
                         .getState()
                         .editStepProp(photo.id, node.step.id, mask.path, line)
+                    }
+                  />
+                ) : mask.kind === 'brush' ? (
+                  <BrushHandles
+                    strokes={mask.value}
+                    image={node.frame}
+                    label={`${tool?.name ?? 'Layer'} mask`}
+                    onStroke={(strokes) =>
+                      usePhotoStore
+                        .getState()
+                        .editStepProp(
+                          photo.id,
+                          node.step.id,
+                          mask.path,
+                          strokes,
+                          {
+                            separate: true,
+                          },
+                        )
                     }
                   />
                 ) : mask.kind === 'rect' || mask.kind === 'ellipse' ? (
