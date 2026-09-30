@@ -1,4 +1,5 @@
 export { type CreatedPhoto, createPhoto } from './lib/create-photo';
+export { renderSteps } from './lib/render-steps';
 export {
   groupSpan,
   inputAt,
