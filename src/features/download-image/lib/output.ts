@@ -37,7 +37,7 @@ export async function downloadOutput(
   const document = latest.results?.document;
   if (document) return downloadBlob(document.blob, base);
   const output = outputOf(latest.photo, latest.results).blob;
-  downloadBlob(await fileFor(output, saveFor), `${base}-output`);
+  downloadBlob(await fileFor(latest.photo, output, saveFor), `${base}-output`);
 }
 
 /** Saves every file of a split output as one ZIP. */

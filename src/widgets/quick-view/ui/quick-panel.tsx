@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { outputOf, usePhotoStore } from '@/src/entities/photo';
+import { outputOf, type Photo, usePhotoStore } from '@/src/entities/photo';
 import { useAppViewStore } from '@/src/features/app-view';
 import {
   downloadAllPhotos,
@@ -75,15 +75,16 @@ type SavedFile = { width: number; height: number; type: string; size: number };
 
 /** The size and type of the file `saveFor` makes from this output, once made. */
 function useSavedFile(
+  photo: Photo | undefined,
   output: Blob,
   saveFor: SaveFor,
   ready: boolean,
 ): SavedFile | null {
   const [file, setFile] = useState<(SavedFile & { key: string }) | null>(null);
   useEffect(() => {
-    if (saveFor === 'original' || !ready) return;
+    if (saveFor === 'original' || !ready || !photo) return;
     let live = true;
-    fileFor(output, saveFor)
+    fileFor(photo, output, saveFor)
       .then(async (blob) => {
         const bitmap = await createImageBitmap(blob);
         const info = {
@@ -100,7 +101,7 @@ function useSavedFile(
     return () => {
       live = false;
     };
-  }, [output, saveFor, ready]);
+  }, [photo, output, saveFor, ready]);
   // While a new file is made, the last one for this choice stands in.
   return file?.key === saveFor ? file : null;
 }
@@ -143,6 +144,7 @@ function SaveBar({ photoId }: { photoId: string }) {
   // PDFs and split outputs save as they are.
   const choosable = !document && !tiles.length;
   const made = useSavedFile(
+    photo,
     output?.blob ?? EMPTY,
     choosable ? saveFor : 'original',
     !!output && !computing,

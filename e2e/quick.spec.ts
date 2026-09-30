@@ -551,6 +551,39 @@ test('Save for makes the file for where it is going', async ({ page }) => {
   ]);
 });
 
+test('Save for only sizes the file a recipe chose, and never enlarges', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openWithPicker(page, [photo('big.png', 2000, 1500)]);
+  const { panel } = quick(page);
+  const saveFor = (option: string) =>
+    panel
+      .getByRole('group', { name: 'Save for' })
+      .getByRole('button', { name: new RegExp(`^${option}`) })
+      .click();
+  const line = panel.getByText(/ · (PNG|JPEG|WebP)$/);
+
+  // Web Ready saves a WebP; made for Instagram, it is still one.
+  await recipe(page, 'Web Ready').click();
+  await expect(line).toHaveText('1920×1440 · WebP');
+  await saveFor('Instagram');
+  await expect(line).toHaveText('1080×810 · WebP');
+  await saveFor('Small');
+  await expect(line).toHaveText('1280×960 · WebP');
+
+  // A round profile picture keeps its see-through corners, and at 800 px
+  // it is already small enough: it is not blown up to 1080.
+  await recipe(page, 'Profile Picture').click();
+  await saveFor('Instagram');
+  await expect(line).toHaveText('800×800 · PNG');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    panel.getByRole('button', { name: 'Download', exact: true }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/\.png$/);
+});
+
 test('Save for is remembered, and the Adjust chip is for phones only', async ({
   page,
 }) => {

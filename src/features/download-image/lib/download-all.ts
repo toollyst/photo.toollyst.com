@@ -44,7 +44,8 @@ async function filesOf(
       blob: tile.blob,
     }));
   }
-  const blob = await fileFor(outputOf(photo, results[photoId]).blob, saveFor);
+  const output = outputOf(photo, results[photoId]).blob;
+  const blob = await fileFor(photo, output, saveFor);
   return [
     { name: uniqueName(used, `${base}.${extensionFor(blob.type)}`), blob },
   ];
