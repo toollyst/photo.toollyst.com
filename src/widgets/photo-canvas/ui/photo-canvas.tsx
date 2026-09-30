@@ -41,7 +41,8 @@ import { RectHandles } from '@/src/features/canvas-handles';
 import { ImageStage, type StageImage } from '@/src/features/compare-view';
 import {
   DownloadButton,
-  downloadTilesZip,
+  downloadOutputTiles,
+  outputFile,
 } from '@/src/features/download-image';
 import { UndoRedoButtons } from '@/src/features/undo-redo';
 import {
@@ -121,7 +122,12 @@ const stageOf = (photoId: string, frame: Frame): StageImage =>
         width: frame.width,
         height: frame.height,
         thumbUrl: frame.thumbUrl,
-        frame: { photoId, key: frame.key, version: frame.version },
+        frame: {
+          photoId,
+          key: frame.key,
+          version: frame.version,
+          preview: frame.preview,
+        },
       };
 
 /** On-canvas handles for the selected step, when its tool has any the user may drag. */
@@ -282,7 +288,7 @@ function CanvasView({ photo }: { photo: Photo }) {
           {node.kind === 'output' && document ? (
             <DownloadButton
               className="bg-background"
-              getFile={() => Promise.resolve(document.blob)}
+              getFile={() => outputFile(photo.id)}
               fileName={baseName}
               label={`Download PDF (${pagesLabel(document.pages)})`}
             />
@@ -299,12 +305,13 @@ function CanvasView({ photo }: { photo: Photo }) {
               className="bg-background"
               label={`Download ${tiles.length} images (ZIP)`}
               icon={<FolderArchiveIcon />}
-              onClick={() => void downloadTilesZip(tiles, baseName)}
+              onClick={() => void downloadOutputTiles(photo.id, baseName)}
             />
           ) : (
             <DownloadButton
               className="bg-background"
-              asset={node.kind === 'output' ? node.asset : photo.source}
+              asset={node.kind === 'source' ? photo.source : undefined}
+              getFile={() => outputFile(photo.id)}
               fileName={`${baseName}-${part}`}
               label={`Download ${node.kind}`}
             />

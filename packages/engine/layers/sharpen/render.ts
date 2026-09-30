@@ -6,12 +6,13 @@ import type { sharpen } from './spec';
 export const renderSharpen: LayerRenderer<typeof sharpen.props> = (
   input,
   props,
+  { scale },
 ) => {
   if (props.amount === 0) return input;
   const [canvas, context] = createCanvas(input.width, input.height);
   context.drawImage(input, 0, 0);
   const image = context.getImageData(0, 0, canvas.width, canvas.height);
-  const soft = blurCanvas(input, props.radius)
+  const soft = blurCanvas(input, props.radius * scale)
     .getContext('2d')
     ?.getImageData(0, 0, canvas.width, canvas.height);
   if (!soft) return input;

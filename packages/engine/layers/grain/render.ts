@@ -6,11 +6,15 @@ import type { grain } from './spec';
 export const renderGrain: LayerRenderer<typeof grain.props> = (
   input,
   props,
+  { scale },
 ) => {
   if (props.amount === 0) return input;
+  // A preview keeps grains at least a pixel wide (or as fine as asked):
+  // finer ones would only cost time.
+  const size = Math.max(Math.min(1, props.size), props.size * scale);
   const [noise, noiseContext] = createCanvas(
-    Math.ceil(input.width / props.size),
-    Math.ceil(input.height / props.size),
+    Math.ceil(input.width / size),
+    Math.ceil(input.height / size),
   );
   const image = noiseContext.createImageData(noise.width, noise.height);
   const next = seededRandom(props.seed);

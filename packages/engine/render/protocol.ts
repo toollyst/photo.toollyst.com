@@ -56,6 +56,18 @@ export type OutputReport = {
 
 export type DocumentReport = { blob: Blob; pages: number };
 
+/**
+ * A step computed on a smaller copy while its full-size result is pending.
+ * Fetch its pixels with `frame(…, { preview: true })`.
+ */
+export type PreviewReport = {
+  stepId: string;
+  chain: string;
+  /** The full-size result's size, estimated from the preview. */
+  width: number;
+  height: number;
+};
+
 /** A node whose pixels can be fetched: the source or a step. */
 export type FrameKey = 'source' | (string & {});
 
@@ -63,7 +75,17 @@ export type WorkerRequest =
   | { type: 'config'; config: EngineConfig }
   /** Replies with a SourceInfo when `id` is set. */
   | { type: 'open'; id?: number; photoId: string; blob: Blob }
-  | { type: 'run'; photoId: string; revision: number; steps: StepJob[] }
+  | {
+      type: 'run';
+      photoId: string;
+      revision: number;
+      steps: StepJob[];
+      /**
+       * Milliseconds to wait after the preview before computing at full
+       * size, so a slider drag previews every move and computes once.
+       */
+      settle?: number;
+    }
   | {
       type: 'frame';
       id: number;
@@ -71,6 +93,8 @@ export type WorkerRequest =
       key: FrameKey;
       /** Scale down to this many pixels on the long side, e.g. for the screen. */
       maxSide?: number;
+      /** Give a step's preview while its full-size result isn't ready. */
+      preview?: boolean;
     }
   | {
       type: 'export';
@@ -80,6 +104,8 @@ export type WorkerRequest =
       format: string;
       quality: number;
     }
+  /** Stops waiting to settle and computes at full size now. */
+  | { type: 'flush'; photoId: string }
   | { type: 'drop'; photoId: string };
 
 export type WorkerMessage =
@@ -87,4 +113,10 @@ export type WorkerMessage =
   | { type: 'output'; photoId: string; revision: number; report: OutputReport }
   | { type: 'failed'; photoId: string; revision: number; error: string }
   | { type: 'status'; photoId: string; revision: number; message: string }
+  | {
+      type: 'preview';
+      photoId: string;
+      revision: number;
+      report: PreviewReport;
+    }
   | { type: 'reply'; id: number; value?: unknown; error?: string };

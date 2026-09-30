@@ -57,7 +57,10 @@ export const sourceFrame = (photo: Photo): Frame => ({
   version: 'source',
 });
 
-/** The pixels that reach step `index`: the closest computed result before it. */
+/**
+ * The pixels that reach step `index`: the closest computed result before it,
+ * or its preview when that is newer (a large photo while a slider moves).
+ */
 export function inputAt(
   photo: Photo,
   results: PhotoResults | undefined,
@@ -66,6 +69,17 @@ export function inputAt(
   for (let i = index - 1; i >= 0; i--) {
     const step = photo.steps[i];
     const result = results?.steps[step.id];
+    const preview = results?.previews?.[step.id];
+    if (preview && preview.chain !== result?.chain) {
+      return {
+        key: step.id,
+        width: preview.width,
+        height: preview.height,
+        thumbUrl: result?.thumbUrl ?? inputAt(photo, results, i).thumbUrl,
+        version: `${preview.chain}:preview`,
+        preview: true,
+      };
+    }
     if (result) {
       return {
         key: step.id,
@@ -115,13 +129,14 @@ export function nodeOf(
       const step = photo.steps[index];
       const input = inputAt(photo, results, index);
       const result = results?.steps[step.id];
+      const computed = result || results?.previews?.[step.id];
       return {
         kind: 'step',
         index,
         step,
         input,
         result,
-        frame: result ? inputAt(photo, results, index + 1) : input,
+        frame: computed ? inputAt(photo, results, index + 1) : input,
       };
     }
   }

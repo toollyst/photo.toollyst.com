@@ -68,8 +68,18 @@ export type HistoryEntry = {
   at: number;
 };
 
+/** A large photo's step, computed on a smaller copy while its full-size result is pending. */
+export type StepPreview = {
+  chain: string;
+  /** The full-size result's size, estimated. */
+  width: number;
+  height: number;
+};
+
 export type PhotoResults = {
   steps: Record<string, StepResult>;
+  /** Steps whose preview is newer than their result, by step id. */
+  previews?: Record<string, StepPreview>;
   /** The encoded output. `null` when the steps change nothing, so it is the source. */
   output?: ImageAsset | null;
   /** Something to tell the user about the output, e.g. a missed target size. */
@@ -93,6 +103,8 @@ export type Frame = {
   url?: string;
   /** Changes with the pixels, so views know to fetch them again. */
   version: string;
+  /** A step's preview: fetched with `preview` until its full-size result is ready. */
+  preview?: boolean;
 };
 
 export type PhotoNode =

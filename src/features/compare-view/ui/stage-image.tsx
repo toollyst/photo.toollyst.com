@@ -14,7 +14,8 @@ export type StageImage = {
   height: number;
   thumbUrl?: string;
   url?: string;
-  frame?: { photoId: string; key: string; version: string };
+  /** `preview`: a step's quick preview, until its full-size result is ready. */
+  frame?: { photoId: string; key: string; version: string; preview?: boolean };
 };
 
 type StageLayerProps = {
@@ -44,6 +45,7 @@ function FrameCanvas({
   photoId,
   frameKey,
   version,
+  preview,
   size,
   thumbUrl,
   alt,
@@ -52,6 +54,7 @@ function FrameCanvas({
   photoId: string;
   frameKey: string;
   version: string;
+  preview?: boolean;
   size: { width: number; height: number };
   thumbUrl?: string;
   alt: string;
@@ -68,7 +71,7 @@ function FrameCanvas({
     if (!side) return;
     let cancelled = false;
     renderEngine
-      .frame(photoId, frameKey, side)
+      .frame(photoId, frameKey, { maxSide: side, preview })
       .then((next) => {
         if (cancelled) {
           next.close();
@@ -84,7 +87,7 @@ function FrameCanvas({
     return () => {
       cancelled = true;
     };
-  }, [photoId, frameKey, version, side]);
+  }, [photoId, frameKey, version, side, preview]);
 
   useEffect(
     () => () => {
@@ -138,6 +141,7 @@ export function StageLayer({ image, alt, size, className }: StageLayerProps) {
         photoId={image.frame.photoId}
         frameKey={image.frame.key}
         version={image.frame.version}
+        preview={image.frame.preview}
         size={size}
         thumbUrl={image.thumbUrl}
         alt={alt}

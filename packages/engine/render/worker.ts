@@ -23,6 +23,7 @@ import { type PdfPlacement, writePdf } from './pdf';
 import type {
   DocumentReport,
   OutputReport,
+  PreviewReport,
   SourceInfo,
   StepJob,
   StepReport,
@@ -42,6 +43,10 @@ import type {
  * and computed again if they are needed. Bitmaps are only ever closed from a
  * task of their own (see `scheduleSweep`), and work that awaits while reading
  * one pins it, so nothing is closed while it is being read.
+ *
+ * Large photos are previewed first, as photo editors do: the changed steps
+ * are computed on a copy about the size of a screen and shown right away,
+ * then, once the edits settle, at full size. Downloads always use full size.
  */
 
 const scope = self as unknown as {
@@ -66,6 +71,14 @@ type Entry = {
   used: number;
 };
 
+/** A step computed on the preview copy. */
+type Preview = {
+  chain: string;
+  bitmap: ImageBitmap | null;
+  settings: Settings;
+  used: number;
+};
+
 type PhotoState = {
   blob: Blob;
   sourceType: string;
@@ -74,6 +87,14 @@ type PhotoState = {
   /** The decoded source; `null` until decoded or once let go. */
   source: ImageBitmap | null;
   decoding: Promise<ImageBitmap> | null;
+  /** The source's size, known once it is decoded. */
+  size: Size | null;
+  /** The source scaled down for previews; `null` until made or once let go. */
+  proxy: ImageBitmap | null;
+  /** Steps computed on `proxy`, by step id. */
+  previews: Map<string, Preview>;
+  /** Ends a run's wait before its full-size pass, when a newer run arrives. */
+  wake: (() => void) | null;
   revision: number;
   /** The last run's steps and their chains, to compute let-go pixels again. */
   jobs: StepJob[];
@@ -92,6 +113,11 @@ type PhotoState = {
 };
 
 const photos = new Map<string, PhotoState>();
+
+/** Previews are computed on a copy this many pixels on the long side. */
+const PREVIEW_SIDE = 2048;
+/** Photos up to this long side are quick enough to preview at full size. */
+const PREVIEW_FROM = 2560;
 
 /** Pixel bytes to keep; the client sets it from the device's memory. */
 let memoryBudget = 1024 * 1024 * 1024;
@@ -150,7 +176,8 @@ function retire(bitmaps: (ImageBitmap | null | undefined)[]) {
 function held(photo: PhotoState): Set<ImageBitmap> {
   const out = new Set<ImageBitmap>();
   if (photo.source) out.add(photo.source);
-  for (const entry of photo.steps.values()) {
+  if (photo.proxy) out.add(photo.proxy);
+  for (const entry of [...photo.steps.values(), ...photo.previews.values()]) {
     if (entry.bitmap) out.add(entry.bitmap);
   }
   if (photo.final?.bitmap) out.add(photo.final.bitmap);
@@ -210,7 +237,7 @@ function linked(): Set<PhotoState> {
 
 /**
  * Lets go of pixels until the budget holds: first whole photos, least
- * recently used first, then in-between steps. The newest photo's source and
+ * recently used first, then previews, then in-between steps. The newest photo's source and
  * result stay, and so does every result another photo reads.
  */
 function trim() {
@@ -227,15 +254,20 @@ function trim() {
     if (!bitmaps.size) continue;
     total -= bytesOf(bitmaps);
     photo.source = null;
+    photo.proxy = null;
     for (const entry of photo.steps.values()) entry.bitmap = null;
+    for (const entry of photo.previews.values()) entry.bitmap = null;
     if (photo.final) photo.final.bitmap = null;
     retire([...bitmaps]);
   }
-  const entries = byAge
-    .flatMap((photo) =>
-      [...photo.steps.values()].map((entry) => ({ photo, entry })),
-    )
-    .sort((a, b) => a.entry.used - b.entry.used);
+  // Previews go first: they are quick to compute again.
+  const oldest = (kind: 'previews' | 'steps') =>
+    byAge
+      .flatMap((photo) =>
+        [...photo[kind].values()].map((entry) => ({ photo, entry })),
+      )
+      .sort((a, b) => a.entry.used - b.entry.used);
+  const entries = [...oldest('previews'), ...oldest('steps')];
   for (const { photo, entry } of entries) {
     if (total <= memoryBudget) return;
     const bitmap = entry.bitmap;
@@ -280,6 +312,7 @@ function sourceOf(photo: PhotoState): Promise<ImageBitmap> {
         throw new Error('This photo is not open.');
       }
       photo.source = bitmap;
+      photo.size = { width: bitmap.width, height: bitmap.height };
       return bitmap;
     },
     (error: unknown) => {
@@ -299,6 +332,10 @@ function openPhoto(photoId: string, blob: Blob): Promise<SourceInfo> {
     sourceType: blob.type,
     source: null,
     decoding: null,
+    size: null,
+    proxy: null,
+    previews: new Map(),
+    wake: null,
     revision: 0,
     jobs: [],
     chains: [],
@@ -349,8 +386,11 @@ function drop(photo: PhotoState) {
   photo.revision = -1;
   const bitmaps = held(photo);
   photo.source = null;
+  photo.proxy = null;
   photo.steps.clear();
+  photo.previews.clear();
   photo.final = null;
+  photo.wake?.();
   retire([...bitmaps]);
 }
 
@@ -415,11 +455,13 @@ async function computeStep(
   inherited: Settings,
   status: RenderContext['status'],
   others: Map<string, ImageBitmap | null>,
+  scale: number,
 ) {
   const context: RenderContext = {
     ...inherited,
     photo: (id) => (others.has(id) ? (others.get(id) ?? null) : null),
     status,
+    scale,
   };
   if (!step.enabled) {
     return { bitmap: input, settings: inherited, passthrough: true };
@@ -483,6 +525,8 @@ type Work = {
   status: RenderContext['status'];
   /** Reports each step computed (or computed again) on the way. */
   report?: (report: StepReport) => void;
+  /** Reports each preview computed for a step whose full-size result is out of date. */
+  preview?: (report: PreviewReport) => void;
   /** Computing let-go pixels for another photo: read linked photos as they are. */
   restoring?: boolean;
 };
@@ -528,6 +572,35 @@ function pixelsAt(photo: PhotoState, index: number, work: Work): Promise<Node> {
   });
 }
 
+/** Computes a step on `input`, with the other photos it reads. `input` must be pinned. */
+async function computeWith(
+  input: Node,
+  step: StepJob,
+  work: Work,
+  scale: number,
+) {
+  if (!work.live()) throw STALE;
+  const refs = step.enabled ? photoRefs(step.layers) : [];
+  const others = new Map<string, ImageBitmap | null>();
+  try {
+    for (const id of refs) {
+      const pixels = work.restoring ? photoPixels(id) : await shownPixels(id);
+      pin([pixels]);
+      others.set(id, pixels);
+    }
+    return await computeStep(
+      input.bitmap,
+      step,
+      input.settings,
+      work.status,
+      others,
+      scale,
+    );
+  } finally {
+    unpin([...others.values()]);
+  }
+}
+
 async function computeAt(
   photo: PhotoState,
   index: number,
@@ -537,26 +610,7 @@ async function computeAt(
 ): Promise<Node> {
   const input = await pixelsAt(photo, index - 1, work);
   return reading([input.bitmap], async () => {
-    if (!work.live()) throw STALE;
-    const refs = step.enabled ? photoRefs(step.layers) : [];
-    const others = new Map<string, ImageBitmap | null>();
-    let computed: Awaited<ReturnType<typeof computeStep>>;
-    try {
-      for (const id of refs) {
-        const pixels = work.restoring ? photoPixels(id) : await shownPixels(id);
-        pin([pixels]);
-        others.set(id, pixels);
-      }
-      computed = await computeStep(
-        input.bitmap,
-        step,
-        input.settings,
-        work.status,
-        others,
-      );
-    } finally {
-      unpin([...others.values()]);
-    }
+    const computed = await computeWith(input, step, work, 1);
     const bitmap = computed.bitmap;
     // Kept even if this run was replaced: the next run may reach the same
     // chain. Only pixels that belong to no step any more are thrown away.
@@ -591,6 +645,101 @@ async function computeAt(
     scheduleSweep();
     if (!work.live()) throw STALE;
     return { bitmap, settings: computed.settings };
+  });
+}
+
+/* ---------- previews ---------- */
+
+/** How much smaller previews are than the photo; 1 when it is small enough to preview as it is. */
+function previewScale(photo: PhotoState): number {
+  if (!photo.size) return 1;
+  const side = Math.max(photo.size.width, photo.size.height);
+  return side > PREVIEW_FROM ? PREVIEW_SIDE / side : 1;
+}
+
+/** The source scaled down for previews, made again if it was let go. */
+async function proxyOf(photo: PhotoState): Promise<ImageBitmap> {
+  if (photo.proxy) return photo.proxy;
+  const source = await sourceOf(photo);
+  if (!photo.proxy) {
+    const scale = previewScale(photo);
+    photo.proxy = scaledCopy(
+      source,
+      Math.max(1, Math.round(source.width * scale)),
+      Math.max(1, Math.round(source.height * scale)),
+    );
+  }
+  return photo.proxy;
+}
+
+/**
+ * The preview after step `index` of the photo's last run, computed on the
+ * smaller copy from the closest preview kept.
+ */
+async function previewAt(
+  photo: PhotoState,
+  index: number,
+  work: Work,
+): Promise<Node> {
+  const proxy = await proxyOf(photo);
+  const scale = proxy.width / (photo.size as Size).width;
+  let node: Node = { bitmap: proxy, settings: NO_SETTINGS };
+  let start = 0;
+  for (let i = index; i >= 0; i--) {
+    const kept = photo.previews.get(photo.jobs[i].id);
+    if (kept?.chain === photo.chains[i] && kept.bitmap) {
+      kept.used = tick();
+      node = { bitmap: kept.bitmap, settings: kept.settings };
+      start = i + 1;
+      break;
+    }
+  }
+  for (let i = start; i <= index; i++) {
+    const step = photo.jobs[i];
+    const chain = photo.chains[i];
+    const input = node;
+    const computed = await reading([input.bitmap], () =>
+      computeWith(input, step, work, scale),
+    );
+    const bitmap = computed.bitmap;
+    if (photo.chains[i] !== chain || photo.dropped) {
+      if (bitmap !== input.bitmap) bitmap.close();
+      throw STALE;
+    }
+    const previous = photo.previews.get(step.id);
+    if (previous?.bitmap) retire([previous.bitmap]);
+    photo.previews.set(step.id, {
+      chain,
+      bitmap,
+      settings: computed.settings,
+      used: tick(),
+    });
+    scheduleSweep();
+    if (!work.live()) throw STALE;
+    if (photo.steps.get(step.id)?.chain !== chain) {
+      work.preview?.({
+        stepId: step.id,
+        chain,
+        width: Math.max(1, Math.round(bitmap.width / scale)),
+        height: Math.max(1, Math.round(bitmap.height / scale)),
+      });
+    }
+    node = { bitmap, settings: computed.settings };
+  }
+  return node;
+}
+
+/** Waits `ms` before a full-size pass; a newer run ends the wait early. */
+function settle(photo: PhotoState, ms: number): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      if (photo.wake === done) photo.wake = null;
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    photo.wake = done;
   });
 }
 
@@ -757,6 +906,7 @@ async function run(
   photo: PhotoState,
   revision: number,
   steps: StepJob[],
+  settleMs: number,
 ) {
   const live = () => photo.revision === revision && !photo.dropped;
   if (!live()) return;
@@ -767,10 +917,12 @@ async function run(
   photo.jobs = steps;
   photo.chains = chains;
   const ids = new Set(steps.map((step) => step.id));
-  for (const [id, entry] of photo.steps) {
-    if (ids.has(id)) continue;
-    photo.steps.delete(id);
-    retire([entry.bitmap]);
+  for (const map of [photo.steps, photo.previews]) {
+    for (const [id, entry] of map) {
+      if (ids.has(id)) continue;
+      map.delete(id);
+      retire([entry.bitmap]);
+    }
   }
   // Steps that didn't change report right away; the rest as they finish.
   steps.forEach((step, index) => {
@@ -782,6 +934,25 @@ async function run(
 
   const chain = chains.at(-1) ?? 'source';
   const cached = photo.output?.chain === chain ? photo.output.report : null;
+  const changed = steps.some(
+    (step, index) => photo.steps.get(step.id)?.chain !== chains[index],
+  );
+  if (!cached && changed && previewScale(photo) < 1) {
+    try {
+      await previewAt(photo, steps.length - 1, {
+        live,
+        status: (text) =>
+          post({ type: 'status', photoId, revision, message: text }),
+        preview: (report) =>
+          post({ type: 'preview', photoId, revision, report }),
+      });
+    } catch (error) {
+      // A preview that fails is skipped; the full-size pass still runs.
+      if (error === STALE) return;
+    }
+    await settle(photo, settleMs);
+    if (!live()) return;
+  }
   const node = cached
     ? null
     : await pixelsAt(photo, steps.length - 1, {
@@ -791,6 +962,11 @@ async function run(
         report: (report) => post({ type: 'step', photoId, revision, report }),
       });
   if (!live()) return;
+  // Without a preview the steps above were quick; the encoding waits instead.
+  if (node && previewScale(photo) >= 1) {
+    await settle(photo, settleMs);
+    if (!live()) return;
+  }
   if (node) {
     if (photo.final?.bitmap !== node.bitmap) retire([photo.final?.bitmap]);
     photo.final = { chain, bitmap: node.bitmap };
@@ -808,13 +984,30 @@ async function run(
   post({ type: 'output', photoId, revision, report });
 }
 
-/** The pixels of the source or a step, computed again if they were let go. */
-async function frameOf(photo: PhotoState, key: string): Promise<ImageBitmap> {
+/**
+ * The pixels of the source or a step, computed again if they were let go.
+ * With `preview`, a step whose full-size result isn't ready yet gives its
+ * preview instead, so the screen never waits for the full-size pass.
+ */
+async function frameOf(
+  photo: PhotoState,
+  key: string,
+  preview = false,
+): Promise<ImageBitmap> {
   photo.used = tick();
   if (key === 'source') return sourceOf(photo);
   const index = photo.jobs.findIndex((job) => job.id === key);
-  if (index < 0 || !photo.steps.has(key)) {
+  if (index < 0 || !(photo.steps.has(key) || photo.previews.has(key))) {
     throw new Error('This step has not been calculated yet.');
+  }
+  const entry = photo.steps.get(key);
+  const ready = entry?.chain === photo.chains[index] && entry.bitmap;
+  if (preview && !ready && previewScale(photo) < 1) {
+    const node = await previewAt(photo, index, {
+      live: () => !photo.dropped,
+      status: () => {},
+    });
+    return node.bitmap;
   }
   const node = await pixelsAt(photo, index, {
     live: () => !photo.dropped,
@@ -870,9 +1063,10 @@ scope.onmessage = ({ data }) => {
       const photo = photos.get(data.photoId);
       if (!photo) break;
       photo.revision = data.revision;
-      const { photoId, revision, steps } = data;
+      photo.wake?.();
+      const { photoId, revision, steps, settle = 0 } = data;
       photo.queue = photo.queue
-        .then(() => run(photoId, photo, revision, steps))
+        .then(() => run(photoId, photo, revision, steps, settle))
         .catch((error) => {
           if (error === STALE || photo.revision !== revision) return;
           scope.postMessage({
@@ -888,7 +1082,7 @@ scope.onmessage = ({ data }) => {
     case 'frame':
       void reply(data.id, async () => {
         const photo = photoFor(data.photoId);
-        const bitmap = await frameOf(photo, data.key);
+        const bitmap = await frameOf(photo, data.key, data.preview);
         return reading([bitmap], () => copyOf(bitmap, data.maxSide));
       });
       break;
@@ -905,6 +1099,9 @@ scope.onmessage = ({ data }) => {
           return encoded.blob;
         });
       });
+      break;
+    case 'flush':
+      photos.get(data.photoId)?.wake?.();
       break;
     case 'drop': {
       const photo = photos.get(data.photoId);

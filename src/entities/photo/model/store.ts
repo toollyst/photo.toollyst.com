@@ -11,7 +11,12 @@ import { getTool } from '@photo/tools';
 import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '@/src/shared/lib/image';
 
-import { cancelPipeline, schedulePipeline, stepRefs } from './pipeline';
+import {
+  cancelPipeline,
+  flushPipeline,
+  schedulePipeline,
+  stepRefs,
+} from './pipeline';
 import { groupSpan, insertionIndex, stepRows } from './selectors';
 import type {
   HistoryEntry,
@@ -21,13 +26,17 @@ import type {
   Selection,
   Step,
   StepGroup,
+  StepPreview,
   StepResult,
 } from './types';
 
 const UNDO_LIMIT = 100;
 /** Slider drags and typing on the same step merge into one undo entry. */
 const MERGE_WINDOW_MS = 1500;
-const EDIT_DELAY_MS = 120;
+/** Edits are shown on the next frame, as a preview on large photos. */
+const EDIT_DELAY_MS = 16;
+/** After an edit stops for this long, the photo is computed at full size. */
+const EDIT_SETTLE_MS = 250;
 
 /** A tool to add to every photo opened while it is set, e.g. from a tool page. */
 export type PendingTool = {
@@ -121,6 +130,12 @@ type PhotoActions = {
   undo: (photoId: string) => string | null;
   redo: (photoId: string) => string | null;
   setStepResult: (photoId: string, stepId: string, result: StepResult) => void;
+  /** `null` once the step's full-size result is in. */
+  setStepPreview: (
+    photoId: string,
+    stepId: string,
+    preview: StepPreview | null,
+  ) => void;
   setOutput: (
     photoId: string,
     output: ImageAsset | null,
@@ -263,7 +278,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     photoId: string,
     label: string,
     recipe: Recipe,
-    options: { key?: string; delay?: number } = {},
+    options: { key?: string; delay?: number; settle?: number } = {},
   ) => {
     const photo = get().photos[photoId];
     if (!photo) return;
@@ -298,7 +313,10 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       };
     });
     pruneResults(photoId, steps);
-    schedulePipeline(photoId, options.delay ?? 0);
+    schedulePipeline(photoId, {
+      delay: options.delay,
+      settle: options.settle,
+    });
   };
 
   const restore = (photoId: string, snapshot: PipelineSnapshot) => {
@@ -603,6 +621,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
 
     computePhoto: (photoId) => {
       ensureComputed(photoId);
+      flushPipeline(photoId);
       return new Promise<void>((resolve) => {
         const settled = (state: PhotoStore) =>
           !state.photos[photoId] || !state.computing[photoId];
@@ -712,7 +731,11 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           ),
           selection: photo.selection,
         }),
-        { key: `values:${stepId}`, delay: EDIT_DELAY_MS },
+        {
+          key: `values:${stepId}`,
+          delay: EDIT_DELAY_MS,
+          settle: EDIT_SETTLE_MS,
+        },
       );
     },
 
@@ -731,7 +754,11 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           ),
           selection: photo.selection,
         }),
-        { key: `prop:${stepId}:${path}`, delay: EDIT_DELAY_MS },
+        {
+          key: `prop:${stepId}:${path}`,
+          delay: EDIT_DELAY_MS,
+          settle: EDIT_SETTLE_MS,
+        },
       );
     },
 
@@ -803,6 +830,17 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
               steps: { ...results.steps, [stepId]: result },
             },
           },
+        };
+      }),
+
+    setStepPreview: (photoId, stepId, preview) =>
+      set((state) => {
+        const results = state.results[photoId] ?? EMPTY_RESULTS;
+        const previews = { ...results.previews };
+        if (preview) previews[stepId] = preview;
+        else delete previews[stepId];
+        return {
+          results: { ...state.results, [photoId]: { ...results, previews } },
         };
       }),
 

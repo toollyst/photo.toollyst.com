@@ -23,12 +23,11 @@ import {
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useEffect } from 'react';
-import { insertionIndex, outputOf, usePhotoStore } from '@/src/entities/photo';
+import { insertionIndex, usePhotoStore } from '@/src/entities/photo';
 import { useCommandPaletteStore } from '@/src/features/command-palette';
 import {
   downloadAllPhotos,
-  downloadBlob,
-  downloadImage,
+  downloadOutput,
 } from '@/src/features/download-image';
 import { copyStepsToAll } from '@/src/features/edit-steps';
 import { startTour } from '@/src/features/guided-tour';
@@ -38,7 +37,6 @@ import { applyPreset, usePresetStore } from '@/src/features/presets';
 import { useFeedbackStore } from '@/src/features/send-feedback';
 import { useStarredStore } from '@/src/features/starred';
 import { PANES, useLayoutStore } from '@/src/features/workspace-layout';
-import { stripExtension } from '@/src/shared/lib/format';
 import { COMPACT_QUERY, matchesQuery } from '@/src/shared/lib/use-media-query';
 import {
   Command,
@@ -63,9 +61,6 @@ export function CommandPalette() {
   const { open, setOpen } = useCommandPaletteStore();
   const photo = usePhotoStore((s) =>
     s.activeId ? s.photos[s.activeId] : undefined,
-  );
-  const results = usePhotoStore((s) =>
-    s.activeId ? s.results[s.activeId] : undefined,
   );
   const undoLabel = usePhotoStore((s) =>
     s.activeId ? s.undoStack[s.activeId]?.at(-1)?.label : undefined,
@@ -198,19 +193,7 @@ export function CommandPalette() {
               </CommandItem>
             ) : null}
             {photo ? (
-              <CommandItem
-                onSelect={run(() =>
-                  results?.document
-                    ? downloadBlob(
-                        results.document.blob,
-                        stripExtension(photo.name),
-                      )
-                    : downloadImage(
-                        outputOf(photo, results),
-                        `${stripExtension(photo.name)}-output`,
-                      ),
-                )}
-              >
+              <CommandItem onSelect={run(() => void downloadOutput(photo.id))}>
                 <DownloadIcon />
                 Download output
               </CommandItem>

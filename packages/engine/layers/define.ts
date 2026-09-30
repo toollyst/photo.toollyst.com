@@ -107,6 +107,12 @@ export type RenderContext = {
    * time. Shown while the photo is being calculated.
    */
   status: (message: string) => void;
+  /**
+   * Pixels of this image per pixel of the full-size one: 1, or less in a
+   * quick preview computed on a smaller copy. Layers multiply sizes given in
+   * pixels by it, so a preview looks like the full-size result, only smaller.
+   */
+  scale: number;
 };
 
 export type Raster = ImageBitmap | OffscreenCanvas;

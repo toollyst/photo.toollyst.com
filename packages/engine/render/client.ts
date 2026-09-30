@@ -4,6 +4,7 @@ import type {
   EngineConfig,
   FrameKey,
   OutputReport,
+  PreviewReport,
   SourceInfo,
   StepJob,
   StepReport,
@@ -21,6 +22,8 @@ export type RunHandlers = {
   onOutput: (report: OutputReport) => void;
   /** What a slow layer is doing right now, e.g. loading a model. */
   onStatus?: (message: string) => void;
+  /** A step's preview is ready, ahead of its full-size result. */
+  onPreview?: (report: PreviewReport) => void;
 };
 
 /** `stale` means a newer run for the same photo replaced this one. */
@@ -114,6 +117,8 @@ function receive({ data }: MessageEvent<WorkerMessage>) {
     run.handlers.onStep(data.report);
   } else if (data.type === 'status') {
     run.handlers.onStatus?.(data.message);
+  } else if (data.type === 'preview') {
+    run.handlers.onPreview?.(data.report);
   } else if (data.type === 'failed') {
     runs.delete(data.photoId);
     run.reject(new Error(data.error));
@@ -184,28 +189,55 @@ export const renderEngine = {
     return info;
   },
 
-  /** Renders the steps. Reports arrive per step, then once for the output. */
-  run(photoId: string, steps: StepJob[], handlers: RunHandlers) {
+  /**
+   * Renders the steps. Large photos report previews first; then reports
+   * arrive per step, then once for the output. `settle` is how long to wait
+   * after the previews before the full-size pass, e.g. while a slider moves.
+   */
+  run(
+    photoId: string,
+    steps: StepJob[],
+    handlers: RunHandlers,
+    { settle = 0 }: { settle?: number } = {},
+  ) {
     const revision = (revisions.get(photoId) ?? 0) + 1;
     revisions.set(photoId, revision);
     runs.get(photoId)?.resolve('stale');
     return new Promise<RunResult>((resolve, reject) => {
       runs.set(photoId, { revision, handlers, resolve, reject });
       connect();
-      post({ type: 'run', photoId, revision, steps });
+      post({ type: 'run', photoId, revision, steps, settle });
     });
   },
 
   /**
    * The pixels of the source or a step, scaled down to `maxSide` on the long
-   * side when given (e.g. for the screen). The caller owns (and closes) the bitmap.
+   * side when given (e.g. for the screen). With `preview`, a step whose
+   * full-size result is pending gives its preview. The caller owns (and
+   * closes) the bitmap.
    */
-  frame: (photoId: string, key: FrameKey, maxSide?: number) =>
-    ask<ImageBitmap>((id) => ({ type: 'frame', id, photoId, key, maxSide })),
+  frame: (
+    photoId: string,
+    key: FrameKey,
+    { maxSide, preview }: { maxSide?: number; preview?: boolean } = {},
+  ) =>
+    ask<ImageBitmap>((id) => ({
+      type: 'frame',
+      id,
+      photoId,
+      key,
+      maxSide,
+      preview,
+    })),
 
   /** Encodes the source or a step as a file. `quality` is 1–100. */
   export: (photoId: string, key: FrameKey, format: string, quality = 92) =>
     ask<Blob>((id) => ({ type: 'export', id, photoId, key, format, quality })),
+
+  /** Ends a run's wait to settle, so it computes at full size now. */
+  flush(photoId: string) {
+    if (worker) post({ type: 'flush', photoId });
+  },
 
   close(photoId: string) {
     sources.delete(photoId);

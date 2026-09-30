@@ -1,6 +1,7 @@
+import type { Size } from '../../core/types';
 import { createCanvas, fillBackground } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
-import { type resize, resizeTarget } from './spec';
+import { type ResizeProps, type resize, resizeTarget } from './spec';
 
 type Source = ImageBitmap | OffscreenCanvas;
 type Box = { x: number; y: number; width: number; height: number };
@@ -55,11 +56,27 @@ function scaleArea(
   return canvas;
 }
 
+/** The target for this input. Pixel sizes are for the full-size image, so a preview scales them. */
+function targetOf(input: Size, props: ResizeProps, scale: number) {
+  if (scale === 1) return resizeTarget(input, props);
+  const full = resizeTarget(
+    { width: input.width / scale, height: input.height / scale },
+    props,
+  );
+  return (
+    full && {
+      width: Math.max(1, Math.round(full.width * scale)),
+      height: Math.max(1, Math.round(full.height * scale)),
+    }
+  );
+}
+
 export const renderResize: LayerRenderer<typeof resize.props> = (
   input,
   props,
+  { scale: pixelScale },
 ) => {
-  const target = resizeTarget(input, props);
+  const target = targetOf(input, props, pixelScale);
   if (!target) return input;
   const full = { x: 0, y: 0, width: input.width, height: input.height };
   if (props.mode !== 'exact' || props.fill === 'stretch') {

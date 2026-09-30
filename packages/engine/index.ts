@@ -51,6 +51,7 @@ export type {
   DocumentReport,
   FrameKey,
   OutputReport,
+  PreviewReport,
   SourceInfo,
   StepJob,
   StepReport,

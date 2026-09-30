@@ -21,6 +21,8 @@ import type { Step } from './types';
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const runs = new Map<string, number>();
+/** How long the queued run waits after its previews before computing at full size. */
+const settles = new Map<string, number>();
 /** Photos a queued run was triggered through, so combining photos never loop. */
 const causes = new Map<string, Set<string>>();
 
@@ -28,11 +30,20 @@ const UNAVAILABLE = 'This tool is not available.';
 
 export function schedulePipeline(
   photoId: string,
-  delay = 0,
-  via: Set<string> = new Set(),
+  {
+    delay = 0,
+    settle = 0,
+    via = new Set(),
+  }: {
+    delay?: number;
+    /** Edits in a row (a slider drag) are previewed, then computed once they settle. */
+    settle?: number;
+    via?: Set<string>;
+  } = {},
 ) {
   const timer = timers.get(photoId);
   if (timer) clearTimeout(timer);
+  settles.set(photoId, settle);
   causes.set(photoId, new Set([...(causes.get(photoId) ?? []), ...via]));
   usePhotoStore.getState().setComputing(photoId, true);
   timers.set(
@@ -44,12 +55,25 @@ export function schedulePipeline(
   );
 }
 
+/** Computes edits still settling right away, e.g. for a download. */
+export function flushPipeline(photoId: string) {
+  settles.set(photoId, 0);
+  const timer = timers.get(photoId);
+  if (timer) {
+    clearTimeout(timer);
+    timers.delete(photoId);
+    void run(photoId);
+  }
+  renderEngine.flush(photoId);
+}
+
 export function cancelPipeline(photoId: string) {
   const timer = timers.get(photoId);
   if (timer) clearTimeout(timer);
   timers.delete(photoId);
   runs.delete(photoId);
   causes.delete(photoId);
+  settles.delete(photoId);
   renderEngine.close(photoId);
 }
 
@@ -82,6 +106,7 @@ async function run(photoId: string) {
 
   const via = causes.get(photoId) ?? new Set<string>();
   causes.delete(photoId);
+  const settle = settles.get(photoId) ?? 0;
 
   void renderEngine.open(photoId, photo.source.blob);
   // Photos this one reads must be in the worker, and calculated at least once.
@@ -100,8 +125,19 @@ async function run(photoId: string) {
       photoId,
       photo.steps.map((step) => jobOf(step, isStepOn(photo, step))),
       {
+        onPreview: (report) => {
+          if (!current()) return;
+          store().setStepPreview(photoId, report.stepId, {
+            chain: report.chain,
+            width: report.width,
+            height: report.height,
+          });
+        },
         onStep: (report) => {
           if (!current()) return;
+          if (store().results[photoId]?.previews?.[report.stepId]) {
+            store().setStepPreview(photoId, report.stepId, null);
+          }
           const step = store().photos[photoId]?.steps.find(
             (s) => s.id === report.stepId,
           );
@@ -132,6 +168,7 @@ async function run(photoId: string) {
           if (current()) store().setStatus(photoId, message);
         },
       },
+      { settle },
     );
     if (result === 'stale' || !current()) return;
     const report = output as OutputReport | null;
@@ -160,7 +197,7 @@ async function run(photoId: string) {
     for (const other of Object.values(store().photos)) {
       if (chain.has(other.id)) continue;
       if (stepRefs(other.steps).includes(photoId)) {
-        schedulePipeline(other.id, 0, chain);
+        schedulePipeline(other.id, { via: chain });
       }
     }
   } catch (error) {

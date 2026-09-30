@@ -137,3 +137,70 @@ test('pixels let go under a small memory budget are computed again when needed',
   expect(download.suggestedFilename()).toBe('photos.zip');
   await expect(page.getByText('3 files saved as a ZIP')).toBeVisible();
 });
+
+test('a large photo follows a slider as a preview, then saves at full size', async ({
+  page,
+}) => {
+  test.slow();
+  await page.goto('/');
+  const { toolsPanel, settingsPanel, stepsPanel, canvas } = ui(page);
+  // 12 MP: large enough to be previewed on a smaller copy.
+  await openWithPicker(page, [photo('wide.png', 4000, 3000)]);
+  await toolsPanel
+    .getByRole('button', { name: 'Adjust Light & Color', exact: true })
+    .click();
+  await expect(
+    canvas.getByRole('img', { name: 'wide.png, Adjust Light & Color' }),
+  ).toBeVisible();
+  await expect(canvas).not.toContainText('Recalculating', { timeout: 20_000 });
+
+  // Count how often the picture on the canvas changes.
+  await page.evaluate(() => {
+    const changes: number[] = [];
+    (window as unknown as { changes: number[] }).changes = changes;
+    let last = '';
+    const watch = () => {
+      const stage = document.querySelector<HTMLCanvasElement>(
+        'section[aria-label="Canvas"] canvas[role="img"]',
+      );
+      const pixel = stage?.width
+        ? stage
+            .getContext('2d')
+            ?.getImageData(stage.width * 0.8, stage.height * 0.3, 1, 1)
+            .data.join()
+        : '';
+      if (pixel && pixel !== last) {
+        last = pixel;
+        changes.push(performance.now());
+      }
+      requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  const changes = () =>
+    page.evaluate(() => (window as unknown as { changes: number[] }).changes);
+  const before = (await changes()).length;
+
+  const exposure = settingsPanel
+    .getByRole('group', { name: 'Exposure' })
+    .getByRole('slider')
+    .first();
+  await exposure.focus();
+  for (let i = 0; i < 8; i++) {
+    await exposure.press('ArrowRight');
+    await page.waitForTimeout(80);
+  }
+  // The picture moved with the slider, not only once it stopped.
+  expect((await changes()).length - before).toBeGreaterThanOrEqual(2);
+
+  await expect(canvas).not.toContainText('Recalculating', { timeout: 20_000 });
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    canvas.getByRole('button', { name: 'Download output' }).click(),
+  ]);
+  expect(pngSize(await readFile(await download.path()))).toEqual({
+    width: 4000,
+    height: 3000,
+  });
+});

@@ -37,7 +37,7 @@ function joinPhotos(
   const images = [input, ...props.photos.map((id) => context.photo(id))].filter(
     (image): image is ImageBitmap => image !== null,
   );
-  const width = props.width;
+  const width = props.width * context.scale;
   const gap = (width * props.gap) / 100;
   const pad = (width * props.padding) / 100;
   const inner = width - pad * 2;
@@ -94,7 +94,7 @@ export const renderCollage: LayerRenderer<typeof collage.props> = (
     props.cell === 'photo'
       ? input.width / input.height
       : parseAspect(props.cell) || 1;
-  const width = props.width;
+  const width = props.width * context.scale;
   const gap = (width * props.gap) / 100;
   const pad = (width * props.padding) / 100;
   const cellW = (width - pad * 2 - gap * (layout.columns - 1)) / layout.columns;
