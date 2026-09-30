@@ -500,6 +500,57 @@ test('Download saves one photo, or every photo in one ZIP', async ({
   expect(zipNames(await readFile(await zip.path()))).toHaveLength(2);
 });
 
+test('Save for makes the file for where it is going', async ({ page }) => {
+  await page.goto('/');
+  await openWithPicker(page, [photo('big.png', 2000, 1500)]);
+  const { panel } = quick(page);
+  const saveFor = panel.getByRole('group', { name: 'Save for' });
+  const line = panel.getByText(/ · (PNG|JPEG)$/);
+  await expect(line).toHaveText('2000×1500 · PNG');
+
+  const sizeOf = async (path: string) => {
+    const data = (await readFile(path)).toString('base64');
+    return page.evaluate(async (data) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes]));
+      return [bitmap.width, bitmap.height];
+    }, data);
+  };
+
+  for (const [option, size, name, dims] of [
+    ['Instagram', '1080×810 · JPEG', /\.jpg$/, [1080, 810]],
+    ['Small', '1280×960 · JPEG', /\.jpg$/, [1280, 960]],
+    ['Original', '2000×1500 · PNG', /\.png$/, [2000, 1500]],
+  ] as const) {
+    await saveFor
+      .getByRole('button', { name: new RegExp(`^${option}`) })
+      .click();
+    await expect(line).toHaveText(size);
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      panel.getByRole('button', { name: 'Download', exact: true }).click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(name);
+    expect(await sizeOf(await download.path())).toEqual(dims);
+  }
+
+  // Every photo in the ZIP is made for it too.
+  await openWithPicker(
+    page,
+    [photo('two.png', 600, 400)],
+    quick(page).tray.getByRole('button', { name: 'Add photos' }),
+  );
+  await saveFor.getByRole('button', { name: /^Small/ }).click();
+  const [zip] = await Promise.all([
+    page.waitForEvent('download'),
+    panel.getByRole('button', { name: 'Download 2 photos' }).click(),
+  ]);
+  expect(zipNames(await readFile(await zip.path()))).toEqual([
+    'big.jpg',
+    'two.jpg',
+  ]);
+});
+
 test('a pinned setting shows under its own name and changes the photo', async ({
   page,
 }) => {

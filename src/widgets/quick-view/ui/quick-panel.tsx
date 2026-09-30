@@ -7,7 +7,7 @@ import {
   FolderArchiveIcon,
   RotateCcwIcon,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { outputOf, usePhotoStore } from '@/src/entities/photo';
 import { useAppViewStore } from '@/src/features/app-view';
@@ -15,6 +15,9 @@ import {
   downloadAllPhotos,
   downloadOutput,
   downloadOutputTiles,
+  fileFor,
+  SAVE_FOR,
+  type SaveFor,
 } from '@/src/features/download-image';
 import {
   applyQuickRecipe,
@@ -37,8 +40,14 @@ import {
 import { cn } from '@/src/shared/lib/utils';
 import { scrollAreaClass } from '@/src/shared/ui/panel';
 import { Button } from '@/src/shared/ui/shadcn/button';
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from '@/src/shared/ui/shadcn/toggle-group';
 
 import { findRecipe } from '../lib/recipes';
+
+const EMPTY = new Blob();
 
 /** One slider for how much of a look shows, for recipes that are only a look. */
 const STRENGTH = prop.number({
@@ -50,24 +59,76 @@ const STRENGTH = prop.number({
   slider: true,
 });
 
-/** What the photos save as, and the button that saves them. */
+type SavedFile = { width: number; height: number; type: string; size: number };
+
+/** The size and type of the file `saveFor` makes from this output, once made. */
+function useSavedFile(
+  output: Blob,
+  saveFor: SaveFor,
+  ready: boolean,
+): SavedFile | null {
+  const [file, setFile] = useState<(SavedFile & { key: string }) | null>(null);
+  useEffect(() => {
+    if (saveFor === 'original' || !ready) return;
+    let live = true;
+    fileFor(output, saveFor)
+      .then(async (blob) => {
+        const bitmap = await createImageBitmap(blob);
+        const info = {
+          width: bitmap.width,
+          height: bitmap.height,
+          type: blob.type,
+          size: blob.size,
+          key: saveFor,
+        };
+        bitmap.close();
+        if (live) setFile(info);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [output, saveFor, ready]);
+  // While a new file is made, the last one for this choice stands in.
+  return file?.key === saveFor ? file : null;
+}
+
+/** Where the photos are going, what they save as, and the button that saves them. */
 function SaveBar({ photoId }: { photoId: string }) {
   const photo = usePhotoStore((s) => s.photos[photoId]);
   const results = usePhotoStore((s) => s.results[photoId]);
+  const computing = usePhotoStore((s) => s.computing[photoId] ?? false);
   const count = usePhotoStore((s) => s.order.length);
   const [busy, setBusy] = useState(false);
-  if (!photo) return null;
-  const output = outputOf(photo, results);
+  const [saveFor, setSaveFor] = useState<SaveFor>('original');
+  const output = photo ? outputOf(photo, results) : null;
   const tiles = results?.tiles ?? [];
   const document = results?.document;
+  // PDFs and split outputs save as they are.
+  const choosable = !document && !tiles.length;
+  const made = useSavedFile(
+    output?.blob ?? EMPTY,
+    choosable ? saveFor : 'original',
+    !!output && !computing,
+  );
+  if (!photo || !output) return null;
+  const shown =
+    choosable && saveFor !== 'original'
+      ? made
+      : {
+          width: output.width,
+          height: output.height,
+          type: output.type,
+          size: document?.blob.size ?? output.size,
+        };
 
   const save = async () => {
     setBusy(true);
     try {
-      if (count > 1) await downloadAllPhotos();
+      if (count > 1) await downloadAllPhotos(saveFor);
       else if (tiles.length && !document) {
         await downloadOutputTiles(photoId, stripExtension(photo.name));
-      } else await downloadOutput(photoId);
+      } else await downloadOutput(photoId, saveFor);
     } finally {
       setBusy(false);
     }
@@ -76,15 +137,52 @@ function SaveBar({ photoId }: { photoId: string }) {
   return (
     // On phones the page scrolls; the button stays in reach at the bottom.
     <div className="grid shrink-0 grid-cols-1 gap-3 border-t bg-sidebar px-4 pt-3 pb-4 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:pb-[calc(1rem+env(safe-area-inset-bottom))]">
-      <p className="flex flex-wrap justify-between gap-x-3 font-mono text-[11.5px] text-muted-foreground">
-        <span>
-          {formatDimensions(output.width, output.height)} ·{' '}
-          {document ? 'PDF' : formatImageType(output.type)}
-        </span>
-        <span>
-          {formatBytes(document?.blob.size ?? output.size)}
-          {count > 1 ? ' this photo' : ''}
-        </span>
+      {choosable ? (
+        <ToggleGroup
+          aria-label="Save for"
+          variant="outline"
+          size="sm"
+          spacing={0}
+          className="w-full"
+          value={[saveFor]}
+          onValueChange={(next) => {
+            const picked = SAVE_FOR.find((option) => option.id === next[0]);
+            if (picked) setSaveFor(picked.id);
+          }}
+        >
+          {SAVE_FOR.map((option) => (
+            <ToggleGroupItem
+              key={option.id}
+              value={option.id}
+              aria-label={`${option.label}, ${option.note}`}
+              className="grid h-auto min-w-0 flex-1 gap-0.5 py-1.5 leading-tight whitespace-nowrap aria-pressed:bg-brand/10 aria-pressed:text-brand"
+            >
+              <span className="text-xs font-semibold">{option.label}</span>
+              <span className="font-mono text-[10px] font-normal text-muted-foreground">
+                {option.note}
+              </span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      ) : null}
+      <p
+        aria-live="polite"
+        className="flex min-h-4 flex-wrap justify-between gap-x-3 font-mono text-[11.5px] text-muted-foreground"
+      >
+        {shown ? (
+          <>
+            <span>
+              {formatDimensions(shown.width, shown.height)} ·{' '}
+              {document ? 'PDF' : formatImageType(shown.type)}
+            </span>
+            <span>
+              {formatBytes(shown.size)}
+              {count > 1 ? ' this photo' : ''}
+            </span>
+          </>
+        ) : (
+          <span>Making the file…</span>
+        )}
       </p>
       <Button
         size="lg"
