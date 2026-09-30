@@ -97,7 +97,9 @@ type PhotoActions = {
     photoId: string,
     steps: PresetStep[],
     label: string,
-    options?: { group?: Pick<StepGroup, 'name' | 'presetId' | 'quick'> },
+    options?: {
+      group?: Pick<StepGroup, 'name' | 'presetId' | 'quick' | 'strength'>;
+    },
   ) => void;
   /**
    * Gives other photos a copy of this photo's steps, replacing theirs. Each
@@ -107,6 +109,12 @@ type PhotoActions = {
   copySteps: (fromId: string, toIds: string[]) => string[];
   /** Resolves once the photo's output is up to date, running its steps if needed. */
   computePhoto: (photoId: string) => Promise<void>;
+  /** How much of its look a group gives, 0–100, e.g. Quick's Strength. */
+  setGroupStrength: (
+    photoId: string,
+    groupId: string,
+    strength: number,
+  ) => void;
   /** Bypasses or turns on every step of a group. */
   toggleGroup: (photoId: string, groupId: string) => void;
   /** Removes a group and all its steps. */
@@ -666,6 +674,29 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           resolve();
         });
       });
+    },
+
+    setGroupStrength: (photoId, groupId, strength) => {
+      const group = get().photos[photoId]?.groups[groupId];
+      if (!group) return;
+      const value = Math.max(0, Math.min(100, Math.round(strength)));
+      change(
+        photoId,
+        `${group.name} strength`,
+        (photo) => ({
+          steps: photo.steps,
+          selection: photo.selection,
+          groups: {
+            ...photo.groups,
+            [groupId]: { ...group, strength: value },
+          },
+        }),
+        {
+          key: `strength:${groupId}`,
+          delay: EDIT_DELAY_MS,
+          settle: EDIT_SETTLE_MS,
+        },
+      );
     },
 
     toggleGroup: (photoId, groupId) => {

@@ -27,6 +27,8 @@ export type StepGroup = {
   presetId?: string;
   /** Put there by Quick view: picking another recipe there replaces it. */
   quick?: boolean;
+  /** 0–100: how much of a look its steps give. Absent is full. */
+  strength?: number;
   /** Off bypasses every step in the group. */
   enabled: boolean;
 };

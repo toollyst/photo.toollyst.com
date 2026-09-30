@@ -1,4 +1,6 @@
 import {
+  atStrength,
+  isLookOnly,
   materialize,
   type OutputReport,
   photoRefs,
@@ -11,7 +13,7 @@ import { createImageAsset, type ImageAsset } from '@/src/shared/lib/image';
 
 import { isStepOn } from './selectors';
 import { usePhotoStore } from './store';
-import type { Step } from './types';
+import type { Photo, Step } from './types';
 
 /*
  * Sends a photo's steps to the render worker and keeps the store in step with
@@ -85,14 +87,24 @@ export function stepRefs(steps: Step[]): string[] {
   });
 }
 
-/** A step as the worker sees it. `on` is false when it or its group is bypassed. */
-function jobOf(step: Step, on: boolean): StepJob {
+/**
+ * A step as the worker sees it. `on` is false when it or its group is
+ * bypassed. A group's strength dials down the steps that are only a look.
+ */
+function jobOf(photo: Photo, step: Step): StepJob {
   const tool = getTool(step.toolId);
   if (!tool) return { id: step.id, enabled: false, layers: [] };
+  const layers = materialize(tool, step);
+  const strength = step.groupId
+    ? photo.groups[step.groupId]?.strength
+    : undefined;
   return {
     id: step.id,
-    enabled: on,
-    layers: materialize(tool, step),
+    enabled: isStepOn(photo, step),
+    layers:
+      strength !== undefined && strength < 100 && isLookOnly(layers)
+        ? atStrength(layers, strength / 100)
+        : layers,
   };
 }
 
@@ -123,7 +135,7 @@ async function run(photoId: string) {
   try {
     const result = await renderEngine.run(
       photoId,
-      photo.steps.map((step) => jobOf(step, isStepOn(photo, step))),
+      photo.steps.map((step) => jobOf(photo, step)),
       {
         onPreview: (report) => {
           if (!current()) return;
