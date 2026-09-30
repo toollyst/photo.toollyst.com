@@ -13,6 +13,7 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/tools';
 
+import { KnobEnds } from './knob-ends';
 import { PropControl } from './prop-control';
 
 export type KnobStep = { id: string; request: ToolRequest; knobs?: Knobs };
@@ -49,17 +50,7 @@ export function KnobForm({
             spec={{ ...base, label: knob.label ?? base.label, hint: undefined }}
             value={isBound(field) ? readPath(layers, field.bind) : values[key]}
             onChange={(value) => onChange(index, { ...values, [key]: value })}
-            footer={
-              ends ? (
-                <span
-                  aria-hidden="true"
-                  className="-mt-0.5 flex justify-between gap-3 text-[11px] whitespace-nowrap text-muted-foreground"
-                >
-                  <span>{ends[0]}</span>
-                  <span>{ends[1]}</span>
-                </span>
-              ) : null
-            }
+            footer={ends ? <KnobEnds ends={ends} /> : null}
           />
         );
       });

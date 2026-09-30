@@ -141,6 +141,78 @@ test('photos opened later get the recipe as it is set', async ({ page }) => {
   );
 });
 
+/** The middle pixel of the picture on Quick's stage, once it is computed. */
+async function stagePixel(page: Page) {
+  const { stage } = quick(page);
+  await expect(stage.getByRole('status')).toHaveCount(0, { timeout: 20_000 });
+  return stage
+    .getByRole('img')
+    .first()
+    .evaluate(async (img: HTMLImageElement) => {
+      const bitmap = await createImageBitmap(
+        await (await fetch(img.src)).blob(),
+      );
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('no canvas');
+      context.drawImage(bitmap, 0, 0);
+      const x = Math.floor(bitmap.width / 2);
+      const y = Math.floor(bitmap.height / 2);
+      return [...context.getImageData(x, y, 1, 1).data.slice(0, 3)];
+    });
+}
+
+test('Strength dials a look down, on every photo', async ({ page }) => {
+  await page.goto('/');
+  await openWithPicker(page, [
+    solidPhoto('one.png', 120, 80, [110, 110, 110]),
+    solidPhoto('two.png', 120, 80, [110, 110, 110]),
+  ]);
+  const { panel, tray, stage } = quick(page);
+  await recipe(page, 'Golden Hour').click();
+  const strength = panel.getByRole('spinbutton', { name: 'Strength' });
+  await expect(strength).toHaveValue('100');
+  await expect(panel.getByText('Subtle')).toBeVisible();
+  await expect(stage.getByRole('img', { name: /Golden Hour/ })).toBeVisible();
+  const full = await stagePixel(page);
+  expect(full).not.toEqual([110, 110, 110]);
+
+  await strength.fill('0');
+  await strength.press('Tab');
+  await expect
+    .poll(() => stagePixel(page), { timeout: 20_000 })
+    .toEqual([110, 110, 110]);
+
+  // Half way: every channel between the original and the full look.
+  await strength.fill('50');
+  await strength.press('Tab');
+  await expect
+    .poll(async () => {
+      const half = await stagePixel(page);
+      const between = half.every(
+        (value, i) =>
+          value >= Math.min(110, full[i]) && value <= Math.max(110, full[i]),
+      );
+      return between && half.some((value, i) => value !== full[i]);
+    })
+    .toBe(true);
+
+  // The other photo wears it at the same strength.
+  await tray.getByRole('button', { name: 'one.png', exact: true }).click();
+  await expect(panel.getByRole('spinbutton', { name: 'Strength' })).toHaveValue(
+    '50',
+  );
+
+  // Recipes that crop or add text have no Strength.
+  await recipe(page, 'Caption Bar').click();
+  await expect(
+    panel.getByRole('heading', { name: 'Caption Bar' }),
+  ).toBeVisible();
+  await expect(panel.getByRole('spinbutton', { name: 'Strength' })).toHaveCount(
+    0,
+  );
+});
+
 test('holding Compare shows the photo before the recipe', async ({ page }) => {
   await page.goto('/');
   await openWithPicker(page, [photo('photo.png', 160, 100)]);

@@ -1,8 +1,11 @@
 import {
   type AnyTool,
+  defaultValues,
   type FormValues,
   fieldSpec,
+  isLookOnly,
   type Knob,
+  materialize,
   type PresetStep,
 } from '@photo/engine';
 import { getTool } from '@photo/tools';
@@ -15,7 +18,13 @@ import { type Photo, type Step, usePhotoStore } from '@/src/entities/photo';
  * stay. A pinned setting changed in Quick changes it on every photo.
  */
 
-type Applicable = { id: string; name: string; steps: PresetStep[] };
+type Applicable = {
+  id: string;
+  name: string;
+  steps: PresetStep[];
+  /** 0–100, when a look is dialed down. */
+  strength?: number;
+};
 
 const TOOL_RECIPE = 'tool:';
 
@@ -69,8 +78,43 @@ export function quickStepsOf(photo: Photo): Step[] {
 }
 
 const quickGroup = (recipe: Applicable) => ({
-  group: { name: recipe.name, presetId: recipe.id, quick: true },
+  group: {
+    name: recipe.name,
+    presetId: recipe.id,
+    quick: true,
+    ...(recipe.strength !== undefined ? { strength: recipe.strength } : {}),
+  },
 });
+
+/**
+ * Whether every step only changes how the photo looks (colors, light, film),
+ * so Quick can offer one Strength for the whole recipe.
+ */
+export const isLook = (steps: PresetStep[]) =>
+  steps.length > 0 &&
+  steps.every((step) => {
+    const tool = getTool(step.toolId);
+    return (
+      !!tool &&
+      isLookOnly(
+        materialize(tool, {
+          toolId: tool.id,
+          values: { ...defaultValues(tool), ...step.values },
+        }),
+      )
+    );
+  });
+
+/** Sets the Strength of the Quick recipe on every photo wearing it. */
+export function setQuickStrength(recipeId: string, strength: number) {
+  const { order, photos, setGroupStrength } = usePhotoStore.getState();
+  for (const photoId of order) {
+    const group = photos[photoId] && quickGroupOf(photos[photoId]);
+    if (group?.presetId === recipeId) {
+      setGroupStrength(photoId, group.id, strength);
+    }
+  }
+}
 
 /** Puts a recipe on every open photo, in place of the last one. */
 export function applyQuickRecipe(recipe: Applicable, photoIds?: string[]) {
@@ -139,6 +183,14 @@ export function startQuickSync(enabled: () => boolean) {
     const fresh = added.filter(
       (id) => state.photos[id] && !quickGroupOf(state.photos[id]),
     );
-    applyQuickRecipe({ id: group.presetId, name: group.name, steps }, fresh);
+    applyQuickRecipe(
+      {
+        id: group.presetId,
+        name: group.name,
+        steps,
+        strength: group.strength,
+      },
+      fresh,
+    );
   });
 }

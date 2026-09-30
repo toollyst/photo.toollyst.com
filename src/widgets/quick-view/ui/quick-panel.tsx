@@ -1,5 +1,6 @@
 'use client';
 
+import { prop } from '@photo/engine';
 import { ArrowRightIcon, DownloadIcon, FolderArchiveIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -12,11 +13,13 @@ import {
 } from '@/src/features/download-image';
 import {
   editQuickStep,
+  isLook,
   quickGroupOf,
   quickStepsOf,
+  setQuickStrength,
   usePresetStore,
 } from '@/src/features/presets';
-import { KnobForm } from '@/src/features/step-form';
+import { KnobEnds, KnobForm, PropControl } from '@/src/features/step-form';
 import {
   formatBytes,
   formatDimensions,
@@ -28,6 +31,16 @@ import { scrollAreaClass } from '@/src/shared/ui/panel';
 import { Button } from '@/src/shared/ui/shadcn/button';
 
 import { findRecipe } from '../lib/recipes';
+
+/** One slider for how much of a look shows, for recipes that are only a look. */
+const STRENGTH = prop.number({
+  label: 'Strength',
+  default: 100,
+  min: 0,
+  max: 100,
+  unit: '%',
+  slider: true,
+});
 
 /** What the photos save as, and the button that saves them. */
 function SaveBar({ photoId }: { photoId: string }) {
@@ -93,6 +106,7 @@ export function QuickPanel({
   const group = quickGroupOf(photo);
   const steps = quickStepsOf(photo);
   const recipe = findRecipe(group?.presetId, userPresets);
+  const look = !!group && isLook(steps);
   const Icon = recipe?.icon;
 
   const openInPro = () => {
@@ -132,6 +146,18 @@ export function QuickPanel({
                 </p>
               ) : null}
             </header>
+            {look ? (
+              <PropControl
+                id={`strength-${group.id}`}
+                spec={STRENGTH}
+                value={group.strength ?? 100}
+                onChange={(value) =>
+                  group.presetId &&
+                  setQuickStrength(group.presetId, Number(value))
+                }
+                footer={<KnobEnds ends={['Subtle', 'Full']} />}
+              />
+            ) : null}
             <KnobForm
               steps={steps.map((step) => ({
                 id: step.id,
