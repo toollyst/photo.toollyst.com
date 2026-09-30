@@ -36,5 +36,5 @@ export const adjustColors: ToolPageContent = {
       'No. The photo is edited in your browser and never leaves your device.',
     ],
   ],
-  related: ['rotate-flip', 'crop-image', 'add-border'],
+  related: ['highlights-shadows', 'rotate-flip', 'crop-image'],
 };

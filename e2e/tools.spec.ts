@@ -1,4 +1,33 @@
+import type { Page } from '@playwright/test';
+
 import { expect, openWithPicker, photo, test, ui } from './fixtures';
+
+/** RGB of the finished output at fractions of its width and height. */
+async function outputPixels(page: Page, points: [number, number][]) {
+  const { canvas } = ui(page);
+  await expect(canvas.getByText('Recalculating')).toHaveCount(0, {
+    timeout: 20_000,
+  });
+  const image = canvas.locator('img[alt$="Output"]').first();
+  await expect(image).toBeVisible();
+  return image.evaluate(async (img: HTMLImageElement, points) => {
+    const bitmap = await createImageBitmap(await (await fetch(img.src)).blob());
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('no canvas');
+    context.drawImage(bitmap, 0, 0);
+    return points.map(([x, y]) => [
+      ...context
+        .getImageData(
+          Math.floor(bitmap.width * x),
+          Math.floor(bitmap.height * y),
+          1,
+          1,
+        )
+        .data.slice(0, 3),
+    ]);
+  }, points);
+}
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -327,4 +356,39 @@ test('the blur face page starts with a frame to drag over the face', async ({
   await expect(
     canvas.getByRole('button', { name: /Blur Face frame/ }),
   ).toBeVisible();
+});
+
+test('highlights and shadows darken bright areas and keep colors', async ({
+  page,
+}) => {
+  await page.goto('/tools/highlights-shadows');
+  const { stepsPanel, settingsPanel } = ui(page);
+  // An orange photo with a white diagonal stripe.
+  await openWithPicker(page, [photo('backlit.png', 320, 200)]);
+  await expect(stepsPanel).toContainText('highlights -40 · shadows +40');
+
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  // On the stripe, and on the orange away from it.
+  const points: [number, number][] = [
+    [100 / 320, 0.5],
+    [0.9, 0.2],
+  ];
+  const [stripe, orange] = await outputPixels(page, points);
+  expect(Math.max(...stripe)).toBeLessThan(245);
+  // The orange barely moves and stays orange.
+  expect(Math.abs(orange[0] - 220)).toBeLessThan(15);
+  expect(orange[0]).toBeGreaterThan(orange[1]);
+  expect(orange[1]).toBeGreaterThan(orange[2]);
+
+  await stepsPanel
+    .getByRole('button', { name: /^Highlights & Shadows/ })
+    .click();
+  await settingsPanel
+    .getByRole('spinbutton', { name: 'Highlights', exact: true })
+    .fill('-100');
+  await expect(stepsPanel).toContainText('highlights -100');
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await expect
+    .poll(async () => Math.max(...(await outputPixels(page, points))[0]))
+    .toBeLessThan(Math.max(...stripe) - 10);
 });
