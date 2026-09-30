@@ -387,6 +387,8 @@ type PropControlProps = {
   onChange: (value: unknown) => void;
   /** Shown after the label, e.g. a lab badge. */
   badge?: React.ReactNode;
+  /** Shown under the control, e.g. what a slider's ends mean. */
+  footer?: React.ReactNode;
 };
 
 /** The control for any engine prop, chosen by its spec. */
@@ -396,6 +398,7 @@ export function PropControl({
   value,
   onChange,
   badge,
+  footer,
 }: PropControlProps) {
   const label = (
     <span className="flex min-h-5 items-center gap-1.5">
@@ -481,6 +484,7 @@ export function PropControl({
           onChange={onChange}
         />
       )}
+      {footer}
     </div>
   );
 }
