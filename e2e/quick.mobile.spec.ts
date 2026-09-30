@@ -69,3 +69,13 @@ test('Adjust on the photo takes a phone to the settings', async ({ page }) => {
   await adjust.click();
   await expect.poll(above).toBe(true);
 });
+
+test('on a phone, Quick gets back to Start from a photo', async ({ page }) => {
+  await page.goto('/');
+  await openWithPicker(page, [photo('phone.png')]);
+  const nav = page.getByRole('navigation', { name: 'Quick' });
+  await expect(nav.getByRole('tab', { name: 'Your photo' })).toBeVisible();
+  await nav.getByRole('tab', { name: 'Start' }).click();
+  await expect(page.getByRole('button', { name: 'See samples' })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});

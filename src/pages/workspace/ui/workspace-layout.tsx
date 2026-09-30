@@ -36,7 +36,12 @@ import { EditorTabs } from '@/src/widgets/editor-tabs';
 import { MobileNav } from '@/src/widgets/mobile-nav';
 import { PhotoCanvas } from '@/src/widgets/photo-canvas';
 import { PhotosPanel } from '@/src/widgets/photos-panel';
-import { QuickPanel, QuickStage, QuickStrip } from '@/src/widgets/quick-view';
+import {
+  QuickNav,
+  QuickPanel,
+  QuickStage,
+  QuickStrip,
+} from '@/src/widgets/quick-view';
 import { SettingsPanel } from '@/src/widgets/settings-panel';
 import { StatusBar } from '@/src/widgets/status-bar';
 import { StepsPanel } from '@/src/widgets/steps-panel';
@@ -160,6 +165,7 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
           <div className="pro-only contents">
             <EditorTabs />
           </div>
+          <QuickNav className="quick-only" />
           <FileDropArea label="Canvas" className="flex min-h-0 flex-1 flex-col">
             {activeId ? (
               <>

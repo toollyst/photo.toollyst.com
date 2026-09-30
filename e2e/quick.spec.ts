@@ -696,3 +696,33 @@ test.describe('from Pro', () => {
     ).toHaveCount(0);
   });
 });
+
+test('Quick moves between Start, Samples and your photos', async ({ page }) => {
+  const nav = page.getByRole('navigation', { name: 'Quick' });
+  const start = nav.getByRole('tab', { name: 'Start' });
+  const samples = nav.getByRole('tab', { name: 'Samples' });
+  await page.goto('/');
+  await expect(start).toHaveAttribute('aria-selected', 'true');
+  // Nothing open yet: no photos to go back to.
+  await expect(nav.getByRole('tab', { name: /^Your photo/ })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'See samples' }).click();
+  await expect(samples).toHaveAttribute('aria-selected', 'true');
+  await start.click();
+  await expect(start).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('button', { name: 'See samples' })).toBeVisible();
+
+  await openWithPicker(page, [photo('a.png'), photo('b.png')]);
+  const mine = nav.getByRole('tab', { name: 'Your photos (2)' });
+  await expect(mine).toHaveAttribute('aria-selected', 'true');
+  await expect(quick(page).stage).toBeVisible();
+
+  await start.click();
+  await expect(quick(page).stage).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'See samples' })).toBeVisible();
+  await samples.click();
+  await expect(samples).toHaveAttribute('aria-selected', 'true');
+  await mine.click();
+  await expect(quick(page).stage).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});
