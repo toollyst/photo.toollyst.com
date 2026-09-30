@@ -92,6 +92,10 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
 
   const layout = useLayoutStore();
   const activeId = usePhotoStore((s) => s.activeId);
+  const view = useAppViewStore((s) => s.view);
+  // One ad on the page: under Quick's settings while a photo is open there,
+  // at the bottom of the main area otherwise.
+  const adInPanel = view === 'quick' && !!activeId;
   const samples = useSamplesStore((s) => s.open);
   const leftRef = useRef<HTMLDivElement>(null);
   const rightRef = useRef<HTMLDivElement>(null);
@@ -190,7 +194,7 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
             )}
           </FileDropArea>
           {/* Outside the tab content, so it stays put across Start and every photo. */}
-          {isAdSlotVisible() ? (
+          {isAdSlotVisible() && !adInPanel ? (
             <div className="shrink-0 border-t bg-sidebar px-3 py-2">
               <AdSlot zone="workspace" />
             </div>
@@ -233,6 +237,7 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
         {activeId ? (
           <QuickPanel
             photoId={activeId}
+            ad={adInPanel ? <AdSlot zone="quick" /> : null}
             className="quick-only w-86 shrink-0 border-l max-lg:w-full max-lg:border-t max-lg:border-l-0"
           />
         ) : null}

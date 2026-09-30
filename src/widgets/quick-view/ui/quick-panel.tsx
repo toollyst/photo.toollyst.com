@@ -215,9 +215,12 @@ function SaveBar({ photoId }: { photoId: string }) {
 /** Quick view's side: the recipe on the photos and the few settings it pins. */
 export function QuickPanel({
   photoId,
+  ad,
   className,
 }: {
   photoId: string;
+  /** Kept under the settings, apart from the Download button. */
+  ad?: React.ReactNode;
   className?: string;
 }) {
   const photo = usePhotoStore((s) => s.photos[photoId]);
@@ -338,6 +341,7 @@ export function QuickPanel({
           </button>
         </p>
       </div>
+      {ad ? <div className="shrink-0 border-t px-2.5 py-3">{ad}</div> : null}
       <SaveBar photoId={photo.id} />
     </aside>
   );
