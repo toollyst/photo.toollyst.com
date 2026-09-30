@@ -8,12 +8,13 @@ export const adjustColors: ToolPageContent = {
     'Move the sliders to brighten a dark photo, add punch to a flat one, or fix colors that look too warm or too cool.',
   steps: [
     'Open a photo. Drop it here, paste it, or choose a file.',
-    'Adjust exposure, brightness, contrast, saturation, vibrance, temperature or tint.',
+    'Adjust exposure, contrast, highlights, shadows, saturation or white balance.',
     'Compare it with the original, then download.',
   ],
   features: [
     'Exposure and brightness',
     'Contrast',
+    'Highlights, shadows, whites and blacks',
     'Saturation and vibrance',
     'White balance: temperature and tint',
     'Side-by-side compare with the original',

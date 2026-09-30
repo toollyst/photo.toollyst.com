@@ -392,3 +392,23 @@ test('highlights and shadows darken bright areas and keep colors', async ({
     .poll(async () => Math.max(...(await outputPixels(page, points))[0]))
     .toBeLessThan(Math.max(...stripe) - 10);
 });
+
+test('adjust light & color has the tone sliders too', async ({ page }) => {
+  const { toolsPanel, stepsPanel, settingsPanel } = ui(page);
+  await openWithPicker(page, [photo('photo.png', 320, 200)]);
+  await toolsPanel
+    .getByRole('button', { name: 'Adjust Light & Color', exact: true })
+    .click();
+  await expect(stepsPanel).toContainText('No change');
+  await settingsPanel
+    .getByRole('spinbutton', { name: 'Highlights', exact: true })
+    .fill('-100');
+  await expect(stepsPanel).toContainText('highlights -100');
+
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await expect
+    .poll(async () =>
+      Math.max(...(await outputPixels(page, [[100 / 320, 0.5]]))[0]),
+    )
+    .toBeLessThan(230);
+});
