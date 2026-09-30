@@ -93,6 +93,17 @@ function useSavedFile(
   return file?.key === saveFor ? file : null;
 }
 
+/** Tells the panel how tall the save bar is, as `--quick-save-h`. */
+function keepRoom(bar: HTMLDivElement | null) {
+  const panel = bar?.parentElement;
+  if (!bar || !panel) return;
+  const observer = new ResizeObserver(() =>
+    panel.style.setProperty('--quick-save-h', `${bar.offsetHeight}px`),
+  );
+  observer.observe(bar);
+  return () => observer.disconnect();
+}
+
 /** Where the photos are going, what they save as, and the button that saves them. */
 function SaveBar({ photoId }: { photoId: string }) {
   const photo = usePhotoStore((s) => s.photos[photoId]);
@@ -135,8 +146,12 @@ function SaveBar({ photoId }: { photoId: string }) {
   };
 
   return (
-    // On phones the page scrolls; the button stays in reach at the bottom.
-    <div className="grid shrink-0 grid-cols-1 gap-3 border-t bg-sidebar px-4 pt-3 pb-4 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:pb-[calc(1rem+env(safe-area-inset-bottom))]">
+    // On phones the page scrolls; the button stays at the bottom of the
+    // screen, and the panel keeps room for it under its last setting.
+    <div
+      ref={keepRoom}
+      className="grid shrink-0 grid-cols-1 gap-3 border-t bg-sidebar px-4 pt-3 pb-4 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:pb-[calc(1rem+env(safe-area-inset-bottom))] max-lg:shadow-[0_-4px_12px_rgb(0_0_0/0.06)]"
+    >
       {choosable ? (
         <ToggleGroup
           aria-label="Save for"
@@ -228,7 +243,10 @@ export function QuickPanel({
   return (
     <aside
       aria-label="Adjust"
-      className={cn('flex min-h-0 flex-col bg-sidebar', className)}
+      className={cn(
+        'flex min-h-0 flex-col bg-sidebar max-lg:pb-(--quick-save-h)',
+        className,
+      )}
     >
       <div
         className={cn(
