@@ -188,7 +188,11 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
                     scrollAreaClass,
                   )}
                 >
-                  {samples ? <SamplesGallery /> : children}
+                  {samples ? (
+                    <SamplesGallery quick={view === 'quick'} />
+                  ) : (
+                    children
+                  )}
                 </div>
               </>
             )}

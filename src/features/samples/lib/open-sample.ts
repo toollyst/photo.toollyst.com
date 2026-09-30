@@ -7,9 +7,14 @@ import { sampleImage } from './sample-image';
 
 /**
  * Opens the sample photo, or the example photo at `source`, as a tab with the
- * preset applied, to see and change its steps.
+ * preset applied, to see and change its steps. In Quick (`quick`) it wears
+ * the preset as its Quick recipe, so the pinned settings show.
  */
-export async function openSample(preset: PresetDefinition, source?: string) {
+export async function openSample(
+  preset: PresetDefinition,
+  source?: string,
+  { quick = false } = {},
+) {
   let photo: Photo;
   try {
     const blob = source
@@ -29,6 +34,10 @@ export async function openSample(preset: PresetDefinition, source?: string) {
   store.addPhotos([photo], { open: false });
   store.openPhoto(photo.id);
   store.applySteps(photo.id, preset.steps, `Apply ${preset.name}`, {
-    group: { name: preset.name, presetId: preset.id },
+    group: {
+      name: preset.name,
+      presetId: preset.id,
+      ...(quick ? { quick } : {}),
+    },
   });
 }

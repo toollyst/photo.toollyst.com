@@ -602,6 +602,21 @@ test('clicking the text on the photo goes to the box that changes it', async ({
   await expect(caption).toHaveValue('Hello there');
 });
 
+test('a sample opens wearing its recipe, ready to change', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'See samples' }).click();
+  await page.getByRole('button', { name: 'Page image', exact: true }).click();
+  const { panel } = quick(page);
+  await expect(panel.getByRole('heading', { name: 'Web Ready' })).toBeVisible();
+  await expect(recipe(page, 'Web Ready')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  // Another look replaces it rather than stacking on it.
+  await recipe(page, 'Golden Hour').click();
+  await expect(panel.getByText('2 steps', { exact: true })).toBeVisible();
+});
+
 test('long names never push Quick sideways', async ({ page }) => {
   await page.goto('/');
   await openWithPicker(page, [photo(`${LONG_NAME}.png`, 200, 120)]);

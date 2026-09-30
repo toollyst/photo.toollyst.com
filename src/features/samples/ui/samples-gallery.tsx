@@ -233,12 +233,14 @@ function UseCard({
   use,
   sourceSize,
   before,
+  quick,
 }: {
   preset: PresetDefinition;
   use?: SampleUse;
   sourceSize?: number;
   /** The original's URL, shown on the left half. */
   before?: string;
+  quick: boolean;
 }) {
   const example = use?.example;
   const render = useCallback(() => renderPresetSample(preset), [preset]);
@@ -271,7 +273,7 @@ function UseCard({
         <h3 className="text-sm font-semibold">
           <button
             type="button"
-            onClick={() => void openSample(preset, example?.source)}
+            onClick={() => void openSample(preset, example?.source, { quick })}
             className="text-left outline-none after:absolute after:inset-0 after:rounded-2xl"
           >
             {title}
@@ -351,7 +353,8 @@ const gridClass = 'grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3';
  * The Samples tab: one photo drawn in code, finished by every built-in preset
  * for the job it's made for. Nothing here is saved; a card opens it as a photo.
  */
-export function SamplesGallery() {
+/** `quick`: the sample opens wearing its recipe as Quick view's own. */
+export function SamplesGallery({ quick = false }: { quick?: boolean }) {
   const source = useRendered(renderOriginal);
   return (
     <article className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-8 px-4 py-8 lg:px-8 lg:py-10">
@@ -407,6 +410,7 @@ export function SamplesGallery() {
                 use={use}
                 sourceSize={source.result?.size}
                 before={section.compare ? source.result?.url : undefined}
+                quick={quick}
               />
             ))}
           </ul>
