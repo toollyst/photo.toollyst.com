@@ -3,8 +3,11 @@
  * dragover, so the active payload is kept here while a drag is in progress.
  */
 
+import type { FormValues } from '@photo/engine';
+
 export type StepDrag =
-  | { kind: 'tool'; toolId: string }
+  /** A tool, or a layer to add by hand with some settings made. */
+  | { kind: 'tool'; toolId: string; values?: FormValues }
   | { kind: 'step'; photoId: string; index: number }
   | { kind: 'group'; photoId: string; groupId: string };
 

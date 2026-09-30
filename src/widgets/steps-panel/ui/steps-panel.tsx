@@ -178,7 +178,7 @@ function Pipeline({
       if (!hit || !drag) return;
       event.preventDefault();
       if (drag.kind === 'tool') {
-        insertStep(photo.id, drag.toolId, hit.at);
+        insertStep(photo.id, drag.toolId, hit.at, drag.values);
         onSelect?.();
       } else if (drag.kind === 'group') {
         moveGroupTo(photo.id, drag.groupId, hit.at);

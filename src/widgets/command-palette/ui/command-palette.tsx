@@ -1,7 +1,12 @@
 'use client';
 
 import { type AnyTool, TOOL_CATEGORIES } from '@photo/engine';
-import { listedTools, presets } from '@photo/tools';
+import {
+  type LayerChoice,
+  layerMenu,
+  listedTools,
+  presets,
+} from '@photo/tools';
 import { defaultFilter } from 'cmdk';
 import {
   BookmarkIcon,
@@ -25,6 +30,8 @@ import {
 import { useTheme } from 'next-themes';
 import { useEffect } from 'react';
 import { insertionIndex, usePhotoStore } from '@/src/entities/photo';
+import { addLayer } from '@/src/features/add-layer';
+import { stepHandles } from '@/src/features/canvas-handles';
 import { useCommandPaletteStore } from '@/src/features/command-palette';
 import {
   downloadAllPhotos,
@@ -98,6 +105,19 @@ export function CommandPalette() {
     action();
   };
 
+  /** On phones, a new step opens on the canvas when it has a box to drag there. */
+  const showNewStep = (stepId: string | null) => {
+    if (!photo || !stepId || !matchesQuery(COMPACT_QUERY)) return;
+    const step = usePhotoStore
+      .getState()
+      .photos[photo.id]?.steps.find((s) => s.id === stepId);
+    useLayoutStore
+      .getState()
+      .setMobileView(
+        step && stepHandles(step)?.type === 'transform' ? 'canvas' : 'settings',
+      );
+  };
+
   const addTool = (toolId: string) => {
     if (!photo) {
       toast.add({
@@ -106,11 +126,22 @@ export function CommandPalette() {
       });
       return;
     }
-    usePhotoStore
-      .getState()
-      .insertStep(photo.id, toolId, insertionIndex(photo));
-    if (matchesQuery(COMPACT_QUERY))
-      useLayoutStore.getState().setMobileView('settings');
+    showNewStep(
+      usePhotoStore
+        .getState()
+        .insertStep(photo.id, toolId, insertionIndex(photo)),
+    );
+  };
+
+  const addHandMade = (item: LayerChoice) => {
+    if (!photo) {
+      toast.add({
+        title: 'Open a photo first',
+        description: 'Layers are added to the photo you have open.',
+      });
+      return;
+    }
+    showNewStep(addLayer(photo, item));
   };
 
   const allPresets = [...userPresets, ...presets];
@@ -175,6 +206,22 @@ export function CommandPalette() {
               {otherTools.map((tool) => toolItem(tool))}
             </CommandGroup>
           ) : null}
+
+          <CommandGroup heading="Layers">
+            {layerMenu.flatMap((group, i) =>
+              group.items.map((item) => (
+                <CommandItem
+                  key={item.id}
+                  // Submenu names help ("shape", "effect"); the top group's doesn't.
+                  value={`${item.name} layer${i ? ` ${group.label}` : ''}`}
+                  onSelect={run(() => addHandMade(item))}
+                >
+                  <item.icon />
+                  {photo ? `Add ${item.name} layer` : `${item.name} layer`}
+                </CommandItem>
+              )),
+            )}
+          </CommandGroup>
 
           {otherPresets.length ? (
             <CommandGroup heading="Presets">

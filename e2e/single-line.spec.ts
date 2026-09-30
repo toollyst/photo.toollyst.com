@@ -128,6 +128,8 @@ test('labels stay on one line in the narrowest layout', async ({ page }) => {
   await stepsPanel.getByRole('button', { name: 'Add layer' }).click();
   await page.getByRole('menuitem', { name: 'Text', exact: true }).click();
   await check('after a text layer');
+  await toolsPanel.getByRole('tab', { name: /^Layers/ }).click();
+  await check('layers tab');
   await toolsPanel.getByRole('tab', { name: /^Presets/ }).click();
   await check('presets tab');
   await toolsPanel.getByRole('button', { name: /^Email Friendly/ }).click();

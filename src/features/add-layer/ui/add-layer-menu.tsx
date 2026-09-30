@@ -2,11 +2,7 @@
 
 import { type LayerChoice, layerMenu } from '@photo/tools';
 import { LayersPlusIcon } from 'lucide-react';
-import {
-  insertionIndex,
-  type Photo,
-  usePhotoStore,
-} from '@/src/entities/photo';
+import type { Photo } from '@/src/entities/photo';
 import { cn } from '@/src/shared/lib/utils';
 import {
   DropdownMenu,
@@ -19,6 +15,8 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/src/shared/ui/shadcn/dropdown-menu';
+
+import { addLayer } from '../lib/add-layer';
 
 type AddLayerMenuProps = {
   photo: Photo;
@@ -33,9 +31,7 @@ type AddLayerMenuProps = {
  */
 export function AddLayerMenu({ photo, className, onAdded }: AddLayerMenuProps) {
   const add = (item: LayerChoice) => {
-    usePhotoStore
-      .getState()
-      .insertStep(photo.id, item.toolId, insertionIndex(photo), item.values);
+    addLayer(photo, item);
     onAdded?.(item.toolId);
   };
   const row = (item: LayerChoice) => (

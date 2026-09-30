@@ -1,13 +1,20 @@
 'use client';
 
 import { type AnyTool, TOOL_CATEGORIES } from '@photo/engine';
-import { labTools, listedTools, presets } from '@photo/tools';
+import {
+  type LayerChoice,
+  labTools,
+  layerMenu,
+  listedTools,
+  presets,
+} from '@photo/tools';
 import { useEffect, useState } from 'react';
 import {
   insertionIndex,
   type Photo,
   usePhotoStore,
 } from '@/src/entities/photo';
+import { addLayer } from '@/src/features/add-layer';
 import { endStepDrag, startStepDrag } from '@/src/features/edit-steps';
 import { PresetList, usePresetStore } from '@/src/features/presets';
 import { StarButton, useStarredStore } from '@/src/features/starred';
@@ -114,7 +121,66 @@ function ToolSection({
   );
 }
 
-type Tab = 'tools' | 'presets';
+/** One group of the Layers tab: layers to add by hand, click or drag. */
+function LayerSection({
+  label,
+  items,
+  photo,
+  onAdd,
+}: {
+  label: string;
+  items: readonly LayerChoice[];
+  photo: Photo | undefined;
+  onAdd: (item: LayerChoice) => void;
+}) {
+  return (
+    <section aria-label={label}>
+      <h3 className="px-2 pt-2 pb-1 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+        {label}
+      </h3>
+      <ul className="grid grid-cols-1 gap-0.5">
+        {items.map((item) => (
+          <li
+            key={item.id}
+            draggable
+            onDragStart={(event) =>
+              startStepDrag(event, {
+                kind: 'tool',
+                toolId: item.toolId,
+                values: item.values,
+              })
+            }
+            onDragEnd={endStepDrag}
+            className="flex items-center rounded-xl transition-colors hover:bg-muted"
+          >
+            <button
+              type="button"
+              title={
+                photo
+                  ? `Add a ${item.name.toLowerCase()} layer after the selected step, or drag it into Steps`
+                  : undefined
+              }
+              onClick={() => onAdd(item)}
+              className="flex min-h-8 min-w-0 flex-1 cursor-grab items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            >
+              <item.icon className="size-4 shrink-0" />
+              <span className="min-w-0 flex-1 whitespace-nowrap">
+                {item.label}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const layerCount = layerMenu.reduce(
+  (sum, group) => sum + group.items.length,
+  0,
+);
+
+type Tab = 'tools' | 'layers' | 'presets';
 
 /** Square tabs in the style of the window titles: no fill, a line under the active one. */
 const tabClass =
@@ -123,7 +189,7 @@ const tabClass =
 const countClass =
   'font-mono text-[10.5px] font-normal tracking-normal text-muted-foreground normal-case';
 
-/** Tools and presets, as two tabs. Click adds after the selected step; drag places a tool anywhere in Steps. */
+/** Tools, layers and presets, as three tabs. Click adds after the selected step; drag places a tool or layer anywhere in Steps. */
 export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
   const photo = usePhotoStore((s) =>
     s.activeId ? s.photos[s.activeId] : undefined,
@@ -155,6 +221,18 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
     onToolAdded?.();
   };
 
+  const addHandMade = (item: LayerChoice) => {
+    if (!photo) {
+      toast.add({
+        title: 'Open a photo first',
+        description: 'Layers are added to the photo you have open.',
+      });
+      return;
+    }
+    addLayer(photo, item);
+    onToolAdded?.();
+  };
+
   return (
     // `contents`: the Panel stays the item in the workspace layout.
     <Tabs
@@ -173,6 +251,10 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
             <TabsTrigger value="tools" className={tabClass}>
               Tools
               <span className={countClass}>{listedTools.length}</span>
+            </TabsTrigger>
+            <TabsTrigger value="layers" className={tabClass}>
+              Layers
+              <span className={countClass}>{layerCount}</span>
             </TabsTrigger>
             <TabsTrigger value="presets" className={tabClass}>
               Presets
@@ -221,6 +303,23 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
               onAdd={add}
             />
           ) : null}
+        </TabsContent>
+        <TabsContent
+          value="layers"
+          className="grid grid-cols-1 content-start gap-1"
+        >
+          <p className="px-2 pt-2 text-xs text-muted-foreground">
+            A layer is one thing you place by hand, with every setting open.
+          </p>
+          {layerMenu.map((group) => (
+            <LayerSection
+              key={group.label}
+              label={group.label}
+              items={group.items}
+              photo={photo}
+              onAdd={addHandMade}
+            />
+          ))}
         </TabsContent>
         <TabsContent
           value="presets"

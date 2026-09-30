@@ -150,7 +150,10 @@ export function manualLayerTool(kind: string): AnyTool | undefined {
 /** One entry of the Add layer menu: a layer kind, maybe with some settings. */
 export type LayerChoice = {
   id: string;
+  /** Read under its group's heading, e.g. `Color` under Fill. */
   label: string;
+  /** Read on its own, e.g. in ⌘K: `Color fill`. */
+  name: string;
   icon: ToolDefinition['icon'];
   toolId: string;
   values?: FormValues;
@@ -164,19 +167,23 @@ const choice = (
 ): LayerChoice => ({
   id: values ? `${kind}:${stableStringify(values)}` : kind,
   label,
+  name: label,
   icon,
   toolId: `layer:${kind}`,
   values,
 });
 
-/** The Add layer menu in the Steps window: top items, then submenus. */
+/**
+ * Layers to add by hand, in groups: the Add layer menu in Steps (the first
+ * group on top, the rest as submenus), the Layers tab and ⌘K.
+ */
 export const layerMenu: {
   label: string;
   icon: ToolDefinition['icon'];
   items: LayerChoice[];
 }[] = [
   {
-    label: '',
+    label: 'Text & image',
     icon: LayersIcon,
     items: [choice('text', { position: 'free' }), choice('image')],
   },
@@ -198,7 +205,7 @@ export const layerMenu: {
     label: 'Fill',
     icon: PaintBucketIcon,
     items: [
-      choice('fill', undefined, 'Color'),
+      { ...choice('fill', undefined, 'Color'), name: 'Color fill' },
       choice('gradient', undefined, 'Gradient'),
     ],
   },

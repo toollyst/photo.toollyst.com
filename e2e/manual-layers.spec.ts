@@ -261,3 +261,38 @@ test('a manual layer shows rulers, and a drag shows what it changes', async ({
   await stepsPanel.getByRole('button', { name: /^Output/ }).click();
   await expect(page.getByTestId('rulers')).toHaveCount(0);
 });
+
+test('the Layers tab adds layers by click or drag, like tools', async ({
+  page,
+}) => {
+  const { toolsPanel, stepsPanel, canvas } = ui(page);
+  await toolsPanel.getByRole('tab', { name: /^Layers/ }).click();
+  const layers = toolsPanel.getByRole('tabpanel');
+  await expect(
+    layers.getByRole('region', { name: 'Adjustment' }),
+  ).toBeVisible();
+
+  await layers.getByRole('button', { name: 'Text', exact: true }).click();
+  await expect(canvas.getByRole('button', { name: /^Text box/ })).toBeVisible();
+
+  // Dragged above the text, an ellipse lands before it, as an ellipse.
+  await layers
+    .getByRole('button', { name: 'Ellipse', exact: true })
+    .dragTo(stepsPanel.getByRole('button', { name: /^Text “Your text”/ }), {
+      targetPosition: { x: 40, y: 2 },
+    });
+  const rows = stepsPanel.getByRole('listitem');
+  await expect(rows.nth(1)).toContainText('Ellipse');
+  await expect(rows.nth(2)).toContainText('Your text');
+});
+
+test('⌘K lists layers too', async ({ page }) => {
+  const { stepsPanel } = ui(page);
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('rectangle layer');
+  await expect(page.getByRole('option')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(
+    stepsPanel.getByRole('button', { name: /^Shape Rectangle/ }),
+  ).toBeVisible();
+});
