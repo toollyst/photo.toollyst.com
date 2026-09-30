@@ -113,6 +113,21 @@ test('labels stay on one line in the narrowest layout', async ({ page }) => {
     await set(color, '-100');
   }
   await check('after many color mixer changes');
+  // Manual layers: the menu, and every section of a layer's settings.
+  await stepsPanel.getByRole('button', { name: 'Add layer' }).click();
+  await check('add layer menu');
+  await page.getByRole('menuitem', { name: 'Adjustment', exact: true }).click();
+  await check('adjustment menu');
+  await page
+    .getByRole('menuitem', { name: 'Highlights & shadows', exact: true })
+    .click();
+  await set('Shadows', '-100');
+  await set('Blacks', '-100');
+  await set('Opacity', '40');
+  await check('after an adjustment layer');
+  await stepsPanel.getByRole('button', { name: 'Add layer' }).click();
+  await page.getByRole('menuitem', { name: 'Text', exact: true }).click();
+  await check('after a text layer');
   await toolsPanel.getByRole('tab', { name: /^Presets/ }).click();
   await check('presets tab');
   await toolsPanel.getByRole('button', { name: /^Email Friendly/ }).click();

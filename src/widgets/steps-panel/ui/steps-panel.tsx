@@ -24,6 +24,7 @@ import {
   stepRows,
   usePhotoStore,
 } from '@/src/entities/photo';
+import { AddLayerMenu } from '@/src/features/add-layer';
 import {
   CopyStepsButton,
   currentStepDrag,
@@ -58,6 +59,8 @@ type StepsPanelProps = {
   onSelect?: () => void;
   /** Called by "Add a tool", e.g. to reveal the Tools window. */
   onAddTool?: () => void;
+  /** Called after "Add layer" added a step with this tool. */
+  onLayerAdded?: (toolId: string) => void;
 };
 
 const isSelected = (selection: Selection, key: string) =>
@@ -107,11 +110,13 @@ function Pipeline({
   results,
   onSelect,
   onAddTool,
+  onLayerAdded,
 }: {
   photo: Photo;
   results: PhotoResults | undefined;
   onSelect?: () => void;
   onAddTool?: () => void;
+  onLayerAdded?: (toolId: string) => void;
 }) {
   const [mark, setMark] = useState<DropMark>(null);
   const { select, moveStep, insertStep, moveGroupTo } =
@@ -372,14 +377,17 @@ function Pipeline({
       })}
 
       <li className={cn(dropClass, 'pt-1')} {...dropProps('end', count, count)}>
-        <button
-          type="button"
-          onClick={onAddTool}
-          className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed text-xs font-medium text-muted-foreground transition-colors outline-none hover:border-brand/50 hover:bg-brand/5 hover:text-brand focus-visible:ring-2 focus-visible:ring-ring/40"
-        >
-          <PlusIcon className="size-3.5" />
-          Add a tool
-        </button>
+        <div className="grid grid-cols-2 gap-1">
+          <button
+            type="button"
+            onClick={onAddTool}
+            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:border-brand/50 hover:bg-brand/5 hover:text-brand focus-visible:ring-2 focus-visible:ring-ring/40"
+          >
+            <PlusIcon className="size-3.5" />
+            Add a tool
+          </button>
+          <AddLayerMenu photo={photo} onAdded={onLayerAdded} />
+        </div>
         <SavePresetButton photo={photo} className="mt-1" />
         <CopyStepsButton photo={photo} className="mt-1" />
       </li>
@@ -437,6 +445,7 @@ export function StepsPanel({
   style,
   onSelect,
   onAddTool,
+  onLayerAdded,
 }: StepsPanelProps) {
   const photo = usePhotoStore((s) =>
     s.activeId ? s.photos[s.activeId] : undefined,
@@ -458,6 +467,7 @@ export function StepsPanel({
           results={results}
           onSelect={onSelect}
           onAddTool={onAddTool}
+          onLayerAdded={onLayerAdded}
         />
       ) : (
         <Empty className="p-6">
