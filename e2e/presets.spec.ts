@@ -68,6 +68,8 @@ test('steps saved as a preset apply to another photo and survive a reload', asyn
 });
 
 test('every built-in preset applies cleanly', async ({ page }) => {
+  // Applies the presets one by one, so it grows with the preset list.
+  test.setTimeout(90_000);
   await stubCutoutModel(page);
   const { stepsPanel, canvas } = ui(page);
   await openWithPicker(page, [photo('photo.png', 320, 200)]);
