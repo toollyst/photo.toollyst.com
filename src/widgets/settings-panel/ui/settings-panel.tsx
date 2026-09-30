@@ -1,5 +1,6 @@
 'use client';
 
+import { layerKindOf } from '@photo/engine';
 import { getTool, presets } from '@photo/tools';
 import {
   BookmarkIcon,
@@ -269,7 +270,16 @@ function PhotoSettings({ photo }: { photo: Photo }) {
     }
     return (
       <>
-        <Header icon={<tool.icon />} title={tool.name} srSuffix=" settings">
+        <Header
+          icon={<tool.icon />}
+          title={tool.name}
+          srSuffix={layerKindOf(tool.id) ? ' layer settings' : ' settings'}
+        >
+          {layerKindOf(tool.id) ? (
+            <span className="shrink-0 rounded-md bg-brand/10 px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-brand">
+              Layer
+            </span>
+          ) : null}
           <HelpTip label={`About ${tool.name}`}>
             <p>{tool.description}</p>
             <p className="text-muted-foreground">
