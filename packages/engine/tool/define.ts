@@ -95,6 +95,13 @@ export type ToolDefinition<
    * still get a tool page.
    */
   listed?: boolean;
+  /**
+   * Layers added with the tool as steps of their own, after its step and in
+   * one group with it, e.g. a date stamp as a text layer. People then see
+   * them, pick them on the canvas and change their place, font and color.
+   * A function, so values like today's date are fresh each time.
+   */
+  companions?: () => PresetStep[];
 };
 
 export type AnyTool = ToolDefinition;
