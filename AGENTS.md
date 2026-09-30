@@ -104,7 +104,7 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
   - `rect` 핸들(crop, blur 영역)은 단계의 **입력** 위에 프레임을 그립니다. `transform` 핸들(오버레이)은 **결과** 위에 상자를 그리고 이동, 크기, 회전을 합니다(모서리는 비율 유지, Shift는 자유. 가운데와 가장자리에 스냅. 방향키 이동, Alt+방향키 크기, `[` `]` 회전).
 - **오버레이 레이어**(`overlay: true`): 렌더러는 투명한 캔버스에 자기만 그리고, 엔진이 입력 위에 불투명도와 블렌드 모드로 얹습니다. 위치는 `prop.transform`(이미지에 대한 % 상자와 회전, 가장자리 밖으로 나갈 수 있음)으로 받고 `placementBox()`로 픽셀로 바꿉니다. `image`(다른 열린 사진을 놓음. `selfFirst: false`인 `photos` 속성, `shapeOf`로 상자가 그림 모양을 따름), `shape`, `fill`(한 가지 색), `text`가 있습니다.
   - `text`는 `position: 'free'`("Anywhere")일 때 `placement` 상자를 씁니다. 글자가 상자를 꽉 채우고(크기는 상자가 정함), 상자는 `handles.aspect(props)`로 글자 모양을 따릅니다. 메인 스레드는 워커와 같은 `text/layout.ts`로 글자를 재므로 상자와 그려진 글자가 맞습니다.
-- **수동 레이어**: 사용자가 Steps 창의 "Add layer"로 엔진 레이어 하나를 직접 추가한 단계입니다. 단계는 `{ toolId: 'layer:<kind>', values: <모든 속성> }`이고(`layerTool`), 이름·아이콘·요약·메뉴 구성은 `packages/tools/layers.ts`에 있습니다. 따로 모드를 두지 않고, 수동 레이어를 선택하면 Settings가 모든 속성을 섹션으로 나눠 보여 주고 캔버스에 상자가 나옵니다. 메뉴에 레이어를 넣을 때는 `LOOKS`에 이름과 아이콘을, `layerMenu`에 항목을 추가합니다.
+- **수동 레이어**: 사용자가 Steps 창의 "Add layer"로 엔진 레이어 하나를 직접 추가한 단계입니다. 단계는 `{ toolId: 'layer:<kind>', values: <모든 속성> }`이고(`layerTool`), 이름·아이콘·요약·메뉴 구성은 `packages/tools/layers.ts`에 있습니다. 따로 모드를 두지 않고, 수동 레이어를 선택하면 Settings가 모든 속성을 섹션으로 나눠 보여 주고 캔버스에 상자가 나옵니다. 캔버스는 툴 단계를 선택하면 그 단계까지의 결과를 보여 주지만, 수동 레이어를 선택하면 위에 있는 레이어까지 합친 그림을 보여 줍니다(포토샵처럼. 프레임을 바꾸는 단계 앞까지, `lastInFrame`). 메뉴에 레이어를 넣을 때는 `LOOKS`에 이름과 아이콘을, `layerMenu`에 항목을 추가합니다.
 
 새 툴을 추가하는 순서:
 
