@@ -145,6 +145,12 @@ type PhotoActions = {
     value: unknown,
     options?: { separate?: boolean },
   ) => void;
+  /** Sets several layer props as one edit, e.g. text becoming free where it was. */
+  editStepProps: (
+    photoId: string,
+    stepId: string,
+    edits: [path: string, value: unknown][],
+  ) => void;
   moveStep: (photoId: string, from: number, to: number) => void;
   removeStep: (photoId: string, index: number) => void;
   toggleStep: (photoId: string, index: number) => void;
@@ -844,6 +850,32 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         }),
         {
           key: options?.separate ? undefined : `prop:${stepId}:${path}`,
+          delay: EDIT_DELAY_MS,
+          settle: EDIT_SETTLE_MS,
+        },
+      );
+    },
+
+    editStepProps: (photoId, stepId, edits) => {
+      const step = get().photos[photoId]?.steps.find((s) => s.id === stepId);
+      const tool = step ? getTool(step.toolId) : undefined;
+      if (!step || !tool || !edits.length) return;
+      change(
+        photoId,
+        `${tool.name} settings`,
+        (photo) => ({
+          steps: photo.steps.map((s) => {
+            if (s.id !== stepId) return s;
+            let next = s;
+            for (const [path, value] of edits) {
+              next = { ...next, ...editRequest(tool, next, path, value) };
+            }
+            return next;
+          }),
+          selection: photo.selection,
+        }),
+        {
+          key: `props:${stepId}:${edits.map(([path]) => path).join(',')}`,
           delay: EDIT_DELAY_MS,
           settle: EDIT_SETTLE_MS,
         },
