@@ -16,5 +16,6 @@ export const addGrain = defineTool({
     size: { bind: 'grain.size' },
     color: { bind: 'grain.color' },
   },
+  knobs: { amount: {}, size: {} },
   summarize: (values) => `Grain ${values.amount}% · size ${values.size}`,
 });

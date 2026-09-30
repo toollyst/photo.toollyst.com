@@ -33,5 +33,6 @@ export const tiltShift = defineTool({
     feather: { bind: 'focus.feather', label: 'Blur fade' },
     saturation: { bind: 'pop.saturation', label: 'Color boost' },
   },
+  knobs: { area: {}, radius: {} },
   summarize: (values) => `Blur ${values.radius}% · color +${values.saturation}`,
 });

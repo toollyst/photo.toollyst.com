@@ -25,5 +25,6 @@ export const halftoneEffect = defineTool({
     paper: { bind: 'dots.paper' },
     contrast: { bind: 'dots.contrast' },
   },
+  knobs: { size: {}, ink: {}, paper: {} },
   summarize: (values) => `Dots ${values.size}% at ${values.angle}°`,
 });

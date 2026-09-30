@@ -30,6 +30,7 @@ export const autoEnhance = defineTool({
     vibrance: { bind: 'color.vibrance' },
     sharpen: { bind: 'crisp.amount', label: 'Sharpen' },
   },
+  knobs: { amount: {} },
   summarize: (values) =>
     values.perChannel ? 'Auto tones and color' : 'Auto tones',
 });

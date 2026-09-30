@@ -33,5 +33,13 @@ export const addText = defineTool({
     background: { bind: 'caption.background' },
     uppercase: { bind: 'caption.uppercase' },
   },
+  knobs: {
+    text: {},
+    font: {},
+    size: {},
+    color: {},
+    position: {},
+    placement: {},
+  },
   summarize: (values) => `“${String(values.text).split('\n')[0]}”`,
 });

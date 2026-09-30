@@ -25,6 +25,7 @@ export const blurImage = defineTool({
     shape: { bind: 'blur.shape' },
     feather: { bind: 'blur.feather' },
   },
+  knobs: { radius: {}, scope: {}, area: {} },
   summarize: (values) =>
     values.scope === 'all'
       ? `Blur ${values.radius}%`

@@ -122,6 +122,7 @@ export const socialMediaSize = defineTool({
       visible: (values) => values.fit === 'pad',
     },
   },
+  knobs: { preset: {}, fit: {}, area: {} },
   summarize: (values) => {
     const preset = presetOf(values.preset);
     return `${preset.label} · ${preset.width}×${preset.height}`;

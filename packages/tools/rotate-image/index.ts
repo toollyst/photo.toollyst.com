@@ -24,6 +24,7 @@ export const rotateImage = defineTool({
     edges: { bind: 'turn.edges' },
     background: { bind: 'turn.background' },
   },
+  knobs: { rotate: {}, angle: {} },
   summarize: (values) =>
     Number(values.angle)
       ? `${values.rotate}° + ${values.angle}°`

@@ -53,6 +53,7 @@ export const duotoneEffect = defineTool({
     highlights: { bind: 'tone.highlights', visible: custom },
     contrast: { bind: 'tone.contrast' },
   },
+  knobs: { palette: {}, shadows: {}, highlights: {} },
   summarize: (values) =>
     PALETTES.find((p) => p.value === values.palette)?.label ?? 'Custom duotone',
 });

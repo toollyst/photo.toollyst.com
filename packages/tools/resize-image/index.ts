@@ -29,6 +29,7 @@ export const resizeImage = defineTool({
     background: { bind: 'size.background' },
     enlarge: { bind: 'size.enlarge' },
   },
+  knobs: { mode: {}, scale: {}, width: {}, height: {}, longest: {} },
   summarize: (values) => {
     switch (values.mode) {
       case 'scale':

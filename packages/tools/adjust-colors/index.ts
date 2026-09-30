@@ -53,6 +53,12 @@ export const adjustColors = defineTool({
     temperature: { bind: 'light.temperature' },
     tint: { bind: 'light.tint' },
   },
+  knobs: {
+    brightness: { ends: ['Darker', 'Brighter'] },
+    contrast: { ends: ['Flatter', 'Punchier'] },
+    saturation: { ends: ['Gray', 'Vivid'] },
+    temperature: { label: 'Warmth', ends: ['Cooler', 'Warmer'] },
+  },
   summarize: (values) =>
     listChanges(
       Object.entries(values)

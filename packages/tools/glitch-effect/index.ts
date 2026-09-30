@@ -29,5 +29,6 @@ export const glitchEffect = defineTool({
       hint: 'Try other numbers for a different tear pattern.',
     },
   },
+  knobs: { split: {}, tear: {}, seed: {} },
   summarize: (values) => `Split ${values.split}% · ${values.slices} slices`,
 });

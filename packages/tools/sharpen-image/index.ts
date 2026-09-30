@@ -16,5 +16,6 @@ export const sharpenImage = defineTool({
     radius: { bind: 'sharp.radius' },
     threshold: { bind: 'sharp.threshold' },
   },
+  knobs: { amount: {} },
   summarize: (values) => `Sharpen ${values.amount}% · ${values.radius}px`,
 });

@@ -36,6 +36,7 @@ export function pdfTool(tool: PdfTool): AnyTool {
       margin: { bind: 'pdf.margin' },
       quality: { bind: 'pdf.quality' },
     },
+    knobs: { photos: {}, size: {}, orientation: {} },
     summarize: (values) => {
       const pages =
         1 + (Array.isArray(values.photos) ? values.photos.length : 0);

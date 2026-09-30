@@ -85,6 +85,12 @@ export type ToolDefinition<
   layers: LayerTemplate[];
   /** In form order. */
   fields: F;
+  /**
+   * The tool's inputs: the few fields Quick shows when the tool is put on by
+   * itself, from its tool page. A place on the photo (a frame, a box) is
+   * dragged there. Left out, every field is an input. Pro shows every field.
+   */
+  knobs?: { [K in keyof F]?: Knob };
   /** Short text shown under the step name, e.g. "50% → 1200×800". */
   summarize(values: { [K in keyof F]: unknown }): string;
   /** Only listed in lab mode (engine layers exposed as raw tools). */

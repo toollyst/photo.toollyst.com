@@ -19,6 +19,7 @@ export const pixelateImage = defineTool({
     area: { bind: 'mosaic.area' },
     shape: { bind: 'mosaic.shape' },
   },
+  knobs: { size: {}, scope: {}, area: {} },
   summarize: (values) =>
     values.scope === 'all'
       ? `Pixels ${values.size}%`

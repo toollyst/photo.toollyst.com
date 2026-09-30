@@ -28,6 +28,7 @@ import {
   quickRecipeChanged,
   quickStepsOf,
   setQuickStrength,
+  toolOfRecipe,
   usePresetStore,
 } from '@/src/features/presets';
 import { KnobEnds, KnobForm, PropControl } from '@/src/features/step-form';
@@ -257,7 +258,8 @@ export function QuickPanel({
   const group = quickGroupOf(photo);
   const steps = quickStepsOf(photo);
   const recipe = findRecipe(group?.presetId, userPresets);
-  const look = !!group && isLook(steps);
+  // A tool on its own is dialed by its own settings; Strength is a recipe's.
+  const look = !!group && !toolOfRecipe(group.presetId) && isLook(steps);
   const changed = !!recipe && quickRecipeChanged(photo, recipe);
   const Icon = recipe?.icon;
 

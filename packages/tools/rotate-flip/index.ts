@@ -26,6 +26,7 @@ export const rotateFlip = defineTool({
     edges: { bind: 'turn.edges' },
     background: { bind: 'turn.background' },
   },
+  knobs: { rotate: {}, flipH: {}, flipV: {}, angle: {} },
   summarize: (values) => {
     const parts = [];
     if (values.rotate) parts.push(`${values.rotate}°`);

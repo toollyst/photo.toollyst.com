@@ -5,6 +5,7 @@ import {
   fieldSpec,
   isLookOnly,
   type Knob,
+  type Knobs,
   materialize,
   type PresetStep,
   valuesOf,
@@ -30,8 +31,8 @@ type Applicable = {
 const TOOL_RECIPE = 'tool:';
 
 /**
- * A tool as a one-step Quick recipe, e.g. from its tool page: every setting
- * it shows is pinned, so Quick shows the whole form.
+ * A tool as a one-step Quick recipe, e.g. from its tool page: its inputs are
+ * pinned (`knobs`, or every field when it names none).
  */
 export function toolRecipe(tool: AnyTool) {
   return {
@@ -40,9 +41,11 @@ export function toolRecipe(tool: AnyTool) {
     steps: [
       {
         toolId: tool.id,
-        knobs: Object.fromEntries(
-          Object.keys(tool.fields).map((key): [string, Knob] => [key, {}]),
-        ),
+        knobs:
+          (tool.knobs as Knobs | undefined) ??
+          Object.fromEntries(
+            Object.keys(tool.fields).map((key): [string, Knob] => [key, {}]),
+          ),
       },
     ],
   } satisfies Applicable;

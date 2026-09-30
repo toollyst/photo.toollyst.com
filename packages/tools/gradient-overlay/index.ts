@@ -28,6 +28,7 @@ export const gradientOverlay = defineTool({
     mix: { bind: 'wash.mix' },
     strength: { bind: 'wash.opacity', label: 'Strength' },
   },
+  knobs: { shape: {}, from: {}, to: {}, strength: {} },
   summarize: (values) =>
     `${values.shape === 'radial' ? 'Radial' : 'Linear'} gradient`,
 });

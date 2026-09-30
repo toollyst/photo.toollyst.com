@@ -308,7 +308,7 @@ test('← and → put on the next recipe in the reel', async ({ page }) => {
 });
 
 test.describe('a tool page', () => {
-  test('opens the photo in Quick, with every setting of the tool', async ({
+  test('opens the photo in Quick, with the inputs of the tool', async ({
     page,
   }) => {
     await page.goto('/tools/highlights-shadows');
@@ -345,6 +345,19 @@ test.describe('a tool page', () => {
       panel.getByRole('heading', { name: 'Highlights & Shadows' }),
     ).toBeVisible();
     await expect(panel.getByText('1 step', { exact: true })).toBeVisible();
+  });
+
+  test('shows the inputs of the tool, not its whole form', async ({ page }) => {
+    await page.goto('/tools/adjust-colors');
+    await openWithPicker(page, [photo('photo.png', 200, 150)]);
+    const { panel } = quick(page);
+    for (const name of ['Brightness', 'Contrast', 'Saturation', 'Warmth']) {
+      await expect(panel.getByRole('spinbutton', { name })).toBeVisible();
+    }
+    // The rest is in Pro; the sliders are the tool's own strength.
+    for (const name of ['Exposure', 'Tint', 'Strength']) {
+      await expect(panel.getByRole('spinbutton', { name })).toHaveCount(0);
+    }
   });
 
   test('gives the tool to photos added later, as it is set', async ({

@@ -52,5 +52,6 @@ export const lightLeak = defineTool({
     reach: { bind: 'leak.reach', label: 'Size' },
     strength: { bind: 'leak.opacity', label: 'Strength' },
   },
+  knobs: { corner: {}, color: {}, strength: {} },
   summarize: (values) => `Leak from ${String(values.corner).replace('-', ' ')}`,
 });

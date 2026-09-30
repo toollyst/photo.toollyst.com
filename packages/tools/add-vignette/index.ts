@@ -17,6 +17,7 @@ export const addVignette = defineTool({
     softness: { bind: 'edges.softness' },
     roundness: { bind: 'edges.roundness' },
   },
+  knobs: { amount: {}, softness: {} },
   summarize: (values) =>
     Number(values.amount) < 0
       ? `Light edges ${-Number(values.amount)}`
