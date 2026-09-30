@@ -2,6 +2,7 @@
 
 import { type AnyTool, TOOL_CATEGORIES } from '@photo/engine';
 import { listedTools, presets } from '@photo/tools';
+import { defaultFilter } from 'cmdk';
 import {
   BookmarkIcon,
   BugIcon,
@@ -55,6 +56,18 @@ import { toast } from '@/src/shared/ui/shadcn/toast';
 const toolsInPanelOrder = TOOL_CATEGORIES.flatMap((category) =>
   listedTools.filter((tool) => tool.category === category.id),
 );
+
+/**
+ * Every typed word must appear in an item, then the best matches come first.
+ * Loose letter-by-letter matching alone let "hide tools" pick a tool whose
+ * keywords happen to hold those letters in order.
+ */
+function filterItems(value: string, search: string, keywords?: string[]) {
+  const text = `${value} ${keywords?.join(' ') ?? ''}`.toLowerCase();
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.every((word) => text.includes(word))) return 0;
+  return defaultFilter(value, search, keywords);
+}
 
 /** ⌘K: tools, photo actions, windows, history and theme in one place. Starred tools and presets come first. */
 export function CommandPalette() {
@@ -145,7 +158,7 @@ export function CommandPalette() {
       onOpenChange={setOpen}
       title="Search tools and commands"
     >
-      <Command>
+      <Command filter={filterItems}>
         <CommandInput placeholder="Search tools and commands" />
         <CommandList className="max-h-96">
           <CommandEmpty>No matches.</CommandEmpty>
