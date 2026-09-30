@@ -31,7 +31,7 @@ function Thumb({ src }: { src?: string }) {
 
 /**
  * Picks other open photos, in order, for tools that combine photos. The photo
- * being edited always comes first.
+ * being edited comes first, unless the prop only reads others (a placed logo).
  */
 export function PhotosControl({
   id,
@@ -47,19 +47,26 @@ export function PhotosControl({
   );
   const unused = choices.filter((photoId) => !value.includes(photoId));
   const active = activeId ? photos[activeId] : undefined;
+  const selfFirst = spec.selfFirst !== false;
+  /** Slot numbers as shown: this photo is 1 when it comes first. */
+  const slot = (index: number) => index + (selfFirst ? 2 : 1);
+  const slotLabel = (index: number) =>
+    !selfFirst && spec.max === 1 ? spec.label : `${spec.label} ${slot(index)}`;
 
   return (
     <div id={id} className="grid grid-cols-1 gap-1.5">
       <ol className="grid grid-cols-1 gap-1.5">
-        <li className="flex min-h-8 items-center gap-2">
-          <span className="w-4 shrink-0 font-mono text-[11px] text-muted-foreground">
-            1
-          </span>
-          <Thumb src={active?.source.thumbUrl} />
-          <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
-            This photo
-          </span>
-        </li>
+        {selfFirst ? (
+          <li className="flex min-h-8 items-center gap-2">
+            <span className="w-4 shrink-0 font-mono text-[11px] text-muted-foreground">
+              1
+            </span>
+            <Thumb src={active?.source.thumbUrl} />
+            <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
+              This photo
+            </span>
+          </li>
+        ) : null}
         {value.map((photoId, index) => {
           const photo = photos[photoId];
           const replace = (next: string) =>
@@ -71,14 +78,16 @@ export function PhotosControl({
               key={`${photoId}-${index}`}
               className="flex min-h-8 items-center gap-2"
             >
-              <span className="w-4 shrink-0 font-mono text-[11px] text-muted-foreground">
-                {index + 2}
-              </span>
+              {spec.max > 1 ? (
+                <span className="w-4 shrink-0 font-mono text-[11px] text-muted-foreground">
+                  {slot(index)}
+                </span>
+              ) : null}
               <Thumb src={photo?.source.thumbUrl} />
               <NativeSelect
                 size="sm"
                 className="min-w-0 flex-1"
-                aria-label={`${spec.label} ${index + 2}`}
+                aria-label={slotLabel(index)}
                 value={photoId}
                 onChange={(event) => replace(event.target.value)}
               >
@@ -94,7 +103,11 @@ export function PhotosControl({
                 ))}
               </NativeSelect>
               <IconButton
-                label={`Remove photo ${index + 2}`}
+                label={
+                  selfFirst
+                    ? `Remove photo ${slot(index)}`
+                    : `Remove ${slotLabel(index).toLowerCase()}`
+                }
                 icon={<XIcon />}
                 className="shrink-0"
                 onClick={() => onChange(value.filter((_, i) => i !== index))}
@@ -120,7 +133,9 @@ export function PhotosControl({
       ) : null}
       {choices.length ? null : (
         <p className="text-xs text-muted-foreground">
-          Open more photos to combine them. Drop them anywhere on this page.
+          {selfFirst
+            ? 'Open more photos to combine them. Drop them anywhere on this page.'
+            : 'Open the picture next to this photo to place it. Drop it anywhere on this page.'}
         </p>
       )}
     </div>

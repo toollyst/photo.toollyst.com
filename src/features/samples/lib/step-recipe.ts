@@ -34,7 +34,7 @@ export function stepRecipe(
       const field = tool.fields[key];
       if (!field) return [];
       const spec = fieldSpec(tool, key);
-      if (spec.type === 'rect' || spec.type === 'photos') return [];
+      if (['rect', 'transform', 'photos'].includes(spec.type)) return [];
       const label = isBound(field)
         ? propAt(tool, field.bind).label
         : spec.label;

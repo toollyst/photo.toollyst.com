@@ -5,6 +5,7 @@ import {
   fitAspect,
   isFieldVisible,
   materialize,
+  type Placement,
   parseAspect,
   type Rect,
   readPath,
@@ -33,11 +34,12 @@ import {
   type Frame,
   isStepOn,
   nodeOf,
+  outputOf,
   type Photo,
   type Step,
   usePhotoStore,
 } from '@/src/entities/photo';
-import { RectHandles } from '@/src/features/canvas-handles';
+import { RectHandles, TransformHandles } from '@/src/features/canvas-handles';
 import { ImageStage, type StageImage } from '@/src/features/compare-view';
 import {
   DownloadButton,
@@ -141,8 +143,16 @@ function handlesFor(step: Step, lab: boolean) {
     key !== undefined &&
     isFieldVisible(tool, key, valuesOf(tool, step), layers);
   if (!visible && !lab) return null;
+  // The picture an overlay's box takes the shape of, while drawn whole.
+  const pictures = handles.shapeOfPath
+    ? (readPath(layers, handles.shapeOfPath) as string[])
+    : [];
+  const whole = readPath(layers, handles.fitPath) === 'contain';
   return {
+    type: handles.type,
     path: handles.path,
+    shapeOf: whole ? pictures[0] : undefined,
+    value: readPath(layers, handles.path),
     rect: readPath(layers, handles.path) as Rect,
     aspect: handles.aspectPath
       ? parseAspect(readPath(layers, handles.aspectPath))
@@ -173,6 +183,17 @@ function CanvasView({ photo }: { photo: Photo }) {
         BookmarkIcon)
       : null;
   const editing = !!handles && !preview;
+  // Width / height of the picture an overlay's box follows, e.g. a logo.
+  const shapeAspect = usePhotoStore((s) => {
+    const id = handles?.shapeOf;
+    const other = id ? s.photos[id] : undefined;
+    if (!id || !other) return 0;
+    const size = outputOf(other, s.results[id]);
+    return size.height ? size.width / size.height : 0;
+  });
+  // A frame (crop, blur area) is drawn over the step's input; an overlay's
+  // box sits over the result, so you see it as you move it.
+  const overInput = editing && handles?.type === 'rect';
 
   const title =
     node.kind === 'source'
@@ -210,14 +231,14 @@ function CanvasView({ photo }: { photo: Photo }) {
           url: node.asset.url,
           thumbUrl: node.asset.thumbUrl,
         }
-      : stageOf(photo.id, editing && node.input ? node.input : node.frame);
+      : stageOf(photo.id, overInput && node.input ? node.input : node.frame);
   const compareWith =
     node.input && !editing ? stageOf(photo.id, node.input) : null;
 
   const size =
     node.kind === 'output'
       ? node.asset
-      : editing && node.input
+      : overInput && node.input
         ? node.input
         : node.frame;
   const detail =
@@ -259,7 +280,15 @@ function CanvasView({ photo }: { photo: Photo }) {
                 'bg-background',
                 editing && 'bg-brand/10 text-brand',
               )}
-              label={editing ? 'Show the result' : 'Edit the frame'}
+              label={
+                handles.type === 'transform'
+                  ? editing
+                    ? 'Hide the box'
+                    : 'Show the box'
+                  : editing
+                    ? 'Show the result'
+                    : 'Edit the frame'
+              }
               aria-pressed={editing}
               icon={<ScanIcon />}
               onClick={() => setPreview((value) => !value)}
@@ -326,7 +355,19 @@ function CanvasView({ photo }: { photo: Photo }) {
         labels={{ before, after: title }}
         alt={`${photo.name}, ${title}`}
         overlay={
-          editing && node.kind === 'step' && node.input ? (
+          editing && node.kind === 'step' && handles.type === 'transform' ? (
+            <TransformHandles
+              placement={handles.value as Placement}
+              aspect={shapeAspect}
+              image={node.frame}
+              label={`${tool?.name ?? 'Overlay'} box`}
+              onChange={(placement) =>
+                usePhotoStore
+                  .getState()
+                  .editStepProp(photo.id, node.step.id, handles.path, placement)
+              }
+            />
+          ) : editing && node.kind === 'step' && node.input ? (
             <RectHandles
               rect={fitAspect(handles.rect, handles.aspect, node.input)}
               image={node.input}
@@ -365,7 +406,7 @@ function CanvasView({ photo }: { photo: Photo }) {
             <EyeOffIcon />
             <span>Bypassed · showing its input</span>
           </Chip>
-        ) : editing ? (
+        ) : overInput ? (
           <Chip tone="info">
             <EyeIcon />
             <span>Showing the input · drag the frame</span>

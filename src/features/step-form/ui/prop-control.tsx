@@ -5,6 +5,7 @@ import {
   clamp,
   FULL_RECT,
   type NumberProp,
+  type Placement,
   type PropSpec,
   type Rect,
   type SelectProp,
@@ -317,6 +318,68 @@ function RectControl({
   );
 }
 
+const PLACEMENT_KEYS = [
+  ['x', 'X', 'Left', -100, 100, '%'],
+  ['y', 'Y', 'Top', -100, 100, '%'],
+  ['width', 'W', 'Width', 1, 400, '%'],
+  ['height', 'H', 'Height', 1, 400, '%'],
+  ['rotation', '∠', 'Rotation', -180, 180, '°'],
+] as const;
+
+/** Where an overlay sits, in % of the photo, and how far it is turned. */
+function TransformControl({
+  id,
+  spec,
+  value,
+  onChange,
+}: ControlProps<PropSpec, Placement>) {
+  const initial = spec.default as Placement;
+  const moved = PLACEMENT_KEYS.some(([key]) => value[key] !== initial[key]);
+  return (
+    <div className="flex items-start gap-1.5">
+      <div className="grid flex-1 grid-cols-2 gap-1.5">
+        {PLACEMENT_KEYS.map(([key, letter, name, min, max, unit]) => {
+          const percent = unit === '%';
+          return (
+            <span key={key} className="flex min-w-0 items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="w-3 shrink-0 font-mono text-[11px] text-muted-foreground"
+              >
+                {letter}
+              </span>
+              <NumberInput
+                id={key === 'x' ? id : undefined}
+                label={`${spec.label} ${name.toLowerCase()}`}
+                value={
+                  percent
+                    ? Math.round(value[key] * 1000) / 10
+                    : Math.round(value[key] * 10) / 10
+                }
+                min={min}
+                max={max}
+                step={percent ? 0.1 : 1}
+                unit={unit}
+                onChange={(n) =>
+                  onChange({ ...value, [key]: percent ? n / 100 : n })
+                }
+                className="min-w-0 flex-1"
+              />
+            </span>
+          );
+        })}
+      </div>
+      <IconButton
+        label={`Reset ${spec.label.toLowerCase()}`}
+        icon={<RotateCcwIcon />}
+        disabled={!moved}
+        className="shrink-0"
+        onClick={() => onChange(initial)}
+      />
+    </div>
+  );
+}
+
 type PropControlProps = {
   id: string;
   spec: PropSpec;
@@ -401,6 +464,13 @@ export function PropControl({
           id={id}
           spec={spec}
           value={String(value)}
+          onChange={onChange}
+        />
+      ) : spec.type === 'transform' ? (
+        <TransformControl
+          id={id}
+          spec={spec}
+          value={value as Placement}
           onChange={onChange}
         />
       ) : (
