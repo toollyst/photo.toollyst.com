@@ -108,3 +108,38 @@ export async function subjectMask(
   for (let i = 0; i < count; i++) mask[i] = (raw[i] - min) / range;
   return mask;
 }
+
+/** The model runs once per input, whichever layer asks: a cutout or a mask. */
+const masks = new WeakMap<ImageBitmap, Promise<Float32Array>>();
+
+/** `subjectMask`, remembered for this input. */
+export function cachedSubjectMask(
+  input: ImageBitmap,
+  status: RenderContext['status'],
+): Promise<Float32Array> {
+  let pending = masks.get(input);
+  if (!pending) {
+    pending = subjectMask(input, status);
+    masks.set(input, pending);
+    // A failed attempt shouldn't stick to this input.
+    pending.catch(() => masks.delete(input));
+  }
+  return pending;
+}
+
+/** The subject mask scaled up to width × height, in the alpha of a canvas. */
+export function maskCanvas(
+  mask: Float32Array,
+  width: number,
+  height: number,
+): OffscreenCanvas {
+  const [small, smallContext] = createCanvas(MASK_SIZE, MASK_SIZE);
+  const image = smallContext.createImageData(MASK_SIZE, MASK_SIZE);
+  for (let i = 0; i < mask.length; i++) {
+    image.data[i * 4 + 3] = Math.round(mask[i] * 255);
+  }
+  smallContext.putImageData(image, 0, 0);
+  const [canvas, context] = createCanvas(width, height);
+  context.drawImage(small, 0, 0, width, height);
+  return canvas;
+}

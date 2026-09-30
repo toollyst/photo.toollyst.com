@@ -1,5 +1,6 @@
 import type { LayerData } from '../core/types';
 import { getLayerSpec } from './index';
+import { isHeavyLayer } from './refs';
 
 /**
  * Whether these layers only change how the pixels look: no size change, no
@@ -10,7 +11,7 @@ export const isLookOnly = (layers: readonly LayerData[]): boolean =>
   layers.length > 0 &&
   layers.every((layer) => {
     const spec = getLayerSpec(layer.kind);
-    return spec?.role === 'pixel' && !spec.heavy && !spec.handles;
+    return spec?.role === 'pixel' && !isHeavyLayer(layer) && !spec.handles;
   });
 
 /**

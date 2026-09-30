@@ -1,11 +1,8 @@
 import { blurCanvas } from '../../render/blur';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
-import { MASK_SIZE, subjectMask } from './segment';
+import { cachedSubjectMask, maskCanvas } from './segment';
 import type { cutout } from './spec';
-
-/** The model runs once per input; changing the background or edges reuses its mask. */
-const masks = new WeakMap<ImageBitmap, Promise<Float32Array>>();
 
 /** Pushes the mask's soft edge toward a clean cut as `edge` goes from 0 to 100. */
 function edgeCurve(edge: number): (alpha: number) => number {
@@ -73,25 +70,14 @@ export const renderCutout: LayerRenderer<typeof cutout.props> = async (
   props,
   context,
 ) => {
-  let pending = masks.get(input);
-  if (!pending) {
-    pending = subjectMask(input, context.status);
-    masks.set(input, pending);
-    // A failed attempt shouldn't stick to this input.
-    pending.catch(() => masks.delete(input));
-  }
-  const mask = await pending;
+  // Changing the background or edges reuses the model's mask.
+  const mask = await cachedSubjectMask(input, context.status);
   const { width, height } = input;
 
   // Scale the model's mask up to the photo, then shape its edge at full size.
-  const [small, smallContext] = createCanvas(MASK_SIZE, MASK_SIZE);
-  const image = smallContext.createImageData(MASK_SIZE, MASK_SIZE);
-  for (let i = 0; i < mask.length; i++) {
-    image.data[i * 4 + 3] = Math.round(mask[i] * 255);
-  }
-  smallContext.putImageData(image, 0, 0);
-  const [subject, subjectContext] = createCanvas(width, height);
-  subjectContext.drawImage(small, 0, 0, width, height);
+  const subject = maskCanvas(mask, width, height);
+  const subjectContext = subject.getContext('2d');
+  if (!subjectContext) throw new Error('Canvas is not available.');
   const alpha = subjectContext.getImageData(0, 0, width, height);
   const curve = edgeCurve(props.edge);
   for (let i = 3; i < alpha.data.length; i += 4) {

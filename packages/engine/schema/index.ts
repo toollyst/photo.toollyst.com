@@ -1,5 +1,5 @@
 import { clamp, clampPlacement, clampRect, FULL_RECT } from '../core/geometry';
-import type { Placement, Rect } from '../core/types';
+import type { Line, Placement, Rect, Stroke } from '../core/types';
 
 /*
  * Every setting in the engine is described by a prop spec. The same spec
@@ -52,6 +52,12 @@ export type RectProp = Base<Rect> & { type: 'rect' };
 /** Where an overlay sits and how it is turned. Dragged on the canvas. */
 export type TransformProp = Base<Placement> & { type: 'transform' };
 
+/** Two points dragged on the canvas, e.g. where a gradient starts and ends. */
+export type LineProp = Base<Line> & { type: 'line' };
+
+/** Brush strokes painted on the canvas, e.g. a mask. */
+export type StrokesProp = Base<Stroke[]> & { type: 'strokes' };
+
 /** Other photos in the workspace, by id, in order. */
 export type PhotosProp = Base<string[]> & {
   type: 'photos';
@@ -77,6 +83,8 @@ export type PropSpec =
   | ColorProp
   | RectProp
   | TransformProp
+  | LineProp
+  | StrokesProp
   | TextProp
   | PhotosProp;
 
@@ -94,11 +102,15 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
           ? Rect
           : P extends TransformProp
             ? Placement
-            : P extends TextProp
-              ? string
-              : P extends PhotosProp
-                ? string[]
-                : never;
+            : P extends LineProp
+              ? Line
+              : P extends StrokesProp
+                ? Stroke[]
+                : P extends TextProp
+                  ? string
+                  : P extends PhotosProp
+                    ? string[]
+                    : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -125,6 +137,11 @@ export const prop = {
     type: 'transform',
     ...spec,
   }),
+  line: (spec: Omit<LineProp, 'type'>): LineProp => ({ type: 'line', ...spec }),
+  strokes: (spec: Omit<StrokesProp, 'type'>): StrokesProp => ({
+    type: 'strokes',
+    ...spec,
+  }),
   text: (spec: Omit<TextProp, 'type'>): TextProp => ({ type: 'text', ...spec }),
   photos: (spec: Omit<PhotosProp, 'type'>): PhotosProp => ({
     type: 'photos',
@@ -140,6 +157,35 @@ const isRect = (value: unknown): value is Rect =>
   ['x', 'y', 'width', 'height'].every(
     (key) => typeof (value as Record<string, unknown>)[key] === 'number',
   );
+
+const isLine = (value: unknown): value is Line =>
+  typeof value === 'object' &&
+  value !== null &&
+  ['x1', 'y1', 'x2', 'y2'].every((key) =>
+    Number.isFinite((value as Record<string, unknown>)[key]),
+  );
+
+/** Brush strokes kept per step, and points per stroke. Enough for real masks, bounded for storage. */
+const MAX_STROKES = 300;
+const MAX_POINTS = 4000;
+
+const round4 = (n: number) => Math.round(n * 10000) / 10000;
+
+function normalizeStroke(value: unknown): Stroke | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { erase, size, points } = value as Record<string, unknown>;
+  if (!Array.isArray(points) || !Number.isFinite(size)) return null;
+  const xy = points
+    .slice(0, MAX_POINTS * 2)
+    .filter((n): n is number => Number.isFinite(n))
+    .map((n) => round4(clamp(n, -0.5, 1.5)));
+  if (xy.length < 2) return null;
+  return {
+    erase: erase === true,
+    size: clamp(size as number, 0.1, 100),
+    points: xy.length % 2 ? xy.slice(0, -1) : xy,
+  };
+}
 
 /** Coerces a stored or user value into a valid one, falling back to the default. */
 export function normalizeValue(spec: PropSpec, value: unknown): unknown {
@@ -165,6 +211,22 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
     case 'transform':
       return isRect(value) && typeof (value as Placement).rotation === 'number'
         ? clampPlacement(value as Placement)
+        : spec.default;
+    case 'line':
+      return isLine(value)
+        ? {
+            x1: clamp(value.x1, -1, 2),
+            y1: clamp(value.y1, -1, 2),
+            x2: clamp(value.x2, -1, 2),
+            y2: clamp(value.y2, -1, 2),
+          }
+        : spec.default;
+    case 'strokes':
+      return Array.isArray(value)
+        ? value
+            .slice(-MAX_STROKES)
+            .map(normalizeStroke)
+            .filter((stroke): stroke is Stroke => stroke !== null)
         : spec.default;
     case 'photos':
       return Array.isArray(value)

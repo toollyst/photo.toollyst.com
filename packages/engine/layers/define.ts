@@ -1,5 +1,6 @@
 import type { OutputSettings } from '../core/types';
 import { type PropSchema, type PropsOf, prop } from '../schema';
+import { MASK_PROPS } from './mask';
 
 /**
  * - `pixel` changes pixels in place. Opacity and blend mode come for free.
@@ -89,11 +90,16 @@ export const COMMON_PIXEL_PROPS = {
   }),
 } satisfies PropSchema;
 
+/** Whether a layer takes a mask: pixel layers without an area of their own. */
+export const isMaskable = (spec: LayerSpec) =>
+  spec.role === 'pixel' && !('scope' in spec.props);
+
 /** The full schema of a layer, including the common props its role adds. */
 export function layerSchema(spec: LayerSpec): PropSchema {
-  return spec.role === 'pixel'
-    ? { ...spec.props, ...COMMON_PIXEL_PROPS }
-    : spec.props;
+  if (spec.role !== 'pixel') return spec.props;
+  return isMaskable(spec)
+    ? { ...spec.props, ...COMMON_PIXEL_PROPS, ...MASK_PROPS }
+    : { ...spec.props, ...COMMON_PIXEL_PROPS };
 }
 
 /* Worker side */

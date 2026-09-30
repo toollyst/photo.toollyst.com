@@ -1,10 +1,21 @@
 import type { LayerData } from '../core/types';
-import { layerSchema } from './define';
+import { isMaskable, layerSchema } from './define';
 import { getLayerSpec } from './index';
+import { MODEL_MASKS } from './mask';
+
+/** Whether this layer loads a model or other large code to run, e.g. for a subject mask. */
+export function isHeavyLayer(layer: LayerData): boolean {
+  const spec = getLayerSpec(layer.kind);
+  if (!spec) return false;
+  return (
+    spec.heavy === true ||
+    (isMaskable(spec) && MODEL_MASKS.includes(String(layer.props.mask)))
+  );
+}
 
 /** Whether any of these layers loads a model or other large code to run. */
 export const hasHeavyLayer = (layers: readonly LayerData[]): boolean =>
-  layers.some((layer) => getLayerSpec(layer.kind)?.heavy === true);
+  layers.some(isHeavyLayer);
 
 /** Ids of other photos these layers read, from their `photos` props. */
 export function photoRefs(layers: readonly LayerData[]): string[] {

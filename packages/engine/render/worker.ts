@@ -6,7 +6,7 @@ import type {
   PdfSettings,
   RenderContext,
 } from '../layers/define';
-import { layerSchema } from '../layers/define';
+import { isMaskable, layerSchema } from '../layers/define';
 import { PAGE_SIZES } from '../layers/pdf/spec';
 import { photoRefs } from '../layers/refs';
 import { renderers } from '../layers/renderers';
@@ -19,6 +19,7 @@ import {
   toBitmap,
 } from './canvas';
 import { DEFAULT_OUTPUT, encodeBitmap, thumbnailOf } from './encode';
+import { type MaskValues, maskOf } from './mask';
 import { type PdfPlacement, writePdf } from './pdf';
 import type {
   DocumentReport,
@@ -432,22 +433,54 @@ async function shownPixels(photoId: string): Promise<ImageBitmap | null> {
   }
 }
 
-/** Mixes a pixel layer's result over its input with the layer's opacity and blend mode. */
+/**
+ * Mixes a pixel layer's result over its input with the layer's opacity, blend
+ * mode and mask (alpha: where the layer shows).
+ */
 function blendOver(
   below: ImageBitmap,
   layer: ImageBitmap,
   opacity: number,
   blend: string,
   overlay = false,
+  mask: OffscreenCanvas | null = null,
 ): ImageBitmap {
   // A full-strength normal layer replaces what's below, unless it only holds
   // an overlay, which always goes over its input.
-  if (!overlay && opacity >= 100 && blend === 'source-over') return layer;
-  const [canvas, context] = createCanvas(below.width, below.height);
+  if (!overlay && !mask && opacity >= 100 && blend === 'source-over') {
+    return layer;
+  }
+  const { width, height } = below;
+  const [canvas, context] = createCanvas(width, height);
   context.drawImage(below, 0, 0);
+  if (!mask) {
+    context.globalAlpha = opacity / 100;
+    context.globalCompositeOperation = blend as GlobalCompositeOperation;
+    context.drawImage(layer, 0, 0, width, height);
+    layer.close();
+    return canvas.transferToImageBitmap();
+  }
+  // The layer blended in full, then mixed with what's below by mask × opacity:
+  // below × (1 − m) + blended × m, added up in premultiplied color.
+  let blended: ImageBitmap | OffscreenCanvas = layer;
+  if (overlay || blend !== 'source-over') {
+    const [full, fullContext] = createCanvas(width, height);
+    fullContext.drawImage(below, 0, 0);
+    fullContext.globalCompositeOperation = blend as GlobalCompositeOperation;
+    fullContext.drawImage(layer, 0, 0, width, height);
+    blended = full;
+  }
+  const [shown, shownContext] = createCanvas(width, height);
+  shownContext.drawImage(blended, 0, 0, width, height);
+  shownContext.globalAlpha = opacity / 100;
+  shownContext.globalCompositeOperation = 'destination-in';
+  shownContext.drawImage(mask, 0, 0);
   context.globalAlpha = opacity / 100;
-  context.globalCompositeOperation = blend as GlobalCompositeOperation;
-  context.drawImage(layer, 0, 0, below.width, below.height);
+  context.globalCompositeOperation = 'destination-out';
+  context.drawImage(mask, 0, 0);
+  context.globalAlpha = 1;
+  context.globalCompositeOperation = 'lighter';
+  context.drawImage(shown, 0, 0);
   layer.close();
   return canvas.transferToImageBitmap();
 }
@@ -480,12 +513,16 @@ async function computeStep(
       const props = normalizeProps(layerSchema(spec), layer.props);
       let out = toBitmap(await render(current, props, context));
       if (spec.role === 'pixel' && out !== current) {
+        const mask = isMaskable(spec)
+          ? await maskOf(props as unknown as MaskValues, current, status)
+          : null;
         out = blendOver(
           current,
           out,
           Number(props.opacity),
           String(props.blend),
           spec.overlay,
+          mask,
         );
       }
       if (out !== current && current !== input) current.close();

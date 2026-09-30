@@ -10,6 +10,15 @@ export type Rect = { x: number; y: number; width: number; height: number };
  */
 export type Placement = Rect & { rotation: number };
 
+/** A line from (x1, y1) to (x2, y2), in 0–1 units of the image it sits on. */
+export type Line = { x1: number; y1: number; x2: number; y2: number };
+
+/**
+ * One brush stroke, in 0–1 units of the image so it lands on the same pixels
+ * at any size. `size` is the brush diameter in % of the image's shorter side.
+ */
+export type Stroke = { erase: boolean; size: number; points: number[] };
+
 /**
  * One overlay on the canvas: an engine layer kind with its full set of props.
  * Plain data, so it can be stored, diffed and posted to the render worker.
