@@ -13,3 +13,25 @@ export function todayStamp(): string {
   const year = String(now.getFullYear()).slice(2);
   return `'${year} ${now.getMonth() + 1} ${now.getDate()}`;
 }
+
+/** How many characters a step summary fits in the narrowest Steps window. */
+const SUMMARY_LENGTH = 25;
+
+/**
+ * Changed settings as one short line: as many as fit, then "· 3 more", or
+ * "5 changes" when not even one fits with the rest counted.
+ */
+export function listChanges(changes: readonly string[]): string {
+  if (!changes.length) return 'No change';
+  const all = changes.join(' · ');
+  if (all.length <= SUMMARY_LENGTH) return all;
+  for (let shown = changes.length - 1; shown > 0; shown--) {
+    const line = `${changes.slice(0, shown).join(' · ')} · ${changes.length - shown} more`;
+    if (line.length <= SUMMARY_LENGTH) return line;
+  }
+  return `${changes.length} changes`;
+}
+
+/** A slider change, e.g. `shadows +40`. */
+export const signed = (label: string, value: unknown) =>
+  `${label} ${Number(value) > 0 ? '+' : ''}${value}`;

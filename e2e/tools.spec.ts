@@ -365,7 +365,7 @@ test('highlights and shadows darken bright areas and keep colors', async ({
   const { stepsPanel, settingsPanel } = ui(page);
   // An orange photo with a white diagonal stripe.
   await openWithPicker(page, [photo('backlit.png', 320, 200)]);
-  await expect(stepsPanel).toContainText('highlights -40 · shadows +40');
+  await expect(stepsPanel).toContainText('highlights -40 · 1 more');
 
   await stepsPanel.getByRole('button', { name: /^Output/ }).click();
   // On the stripe, and on the orange away from it.

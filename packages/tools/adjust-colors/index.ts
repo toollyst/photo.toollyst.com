@@ -1,6 +1,8 @@
 import { defineTool } from '@photo/engine';
 import { SunMediumIcon } from 'lucide-react';
 
+import { listChanges, signed } from '../labels';
+
 const LABELS: Record<string, string> = {
   exposure: 'exposure',
   brightness: 'brightness',
@@ -51,13 +53,10 @@ export const adjustColors = defineTool({
     temperature: { bind: 'light.temperature' },
     tint: { bind: 'light.tint' },
   },
-  summarize: (values) => {
-    const changed = Object.entries(values)
-      .filter(([, value]) => value !== 0)
-      .map(
-        ([key, value]) =>
-          `${LABELS[key] ?? key} ${Number(value) > 0 ? '+' : ''}${value}`,
-      );
-    return changed.join(' · ') || 'No change';
-  },
+  summarize: (values) =>
+    listChanges(
+      Object.entries(values)
+        .filter(([, value]) => value !== 0)
+        .map(([key, value]) => signed(LABELS[key] ?? key, value)),
+    ),
 });

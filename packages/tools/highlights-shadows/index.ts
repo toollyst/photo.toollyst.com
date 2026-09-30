@@ -1,6 +1,8 @@
 import { defineTool } from '@photo/engine';
 import { SunsetIcon } from 'lucide-react';
 
+import { listChanges, signed } from '../labels';
+
 export const highlightsShadows = defineTool({
   id: 'highlights-shadows',
   slug: 'highlights-shadows',
@@ -30,10 +32,10 @@ export const highlightsShadows = defineTool({
     whites: { bind: 'tone.whites' },
     blacks: { bind: 'tone.blacks' },
   },
-  summarize: (values) => {
-    const changed = Object.entries(values)
-      .filter(([, value]) => value !== 0)
-      .map(([key, value]) => `${key} ${Number(value) > 0 ? '+' : ''}${value}`);
-    return changed.join(' · ') || 'No change';
-  },
+  summarize: (values) =>
+    listChanges(
+      Object.entries(values)
+        .filter(([, value]) => value !== 0)
+        .map(([key, value]) => signed(key, value)),
+    ),
 });

@@ -93,6 +93,21 @@ test('labels stay on one line in the narrowest layout', async ({ page }) => {
     await toolsPanel.getByRole('button', { name: tool }).click();
     await check(`after adding ${tool}`);
   }
+  // Summaries of many changed sliders stay short.
+  const { settingsPanel } = ui(page);
+  const set = async (name: string, value: string) => {
+    const field = settingsPanel.getByRole('spinbutton', { name, exact: true });
+    await field.fill(value);
+    await field.press('Tab');
+  };
+  await toolsPanel
+    .getByRole('button', { name: 'Highlights & Shadows' })
+    .click();
+  await set('Highlights', '-100');
+  await set('Shadows', '-100');
+  await set('Whites', '-100');
+  await set('Blacks', '-100');
+  await check('after many tone changes');
   await toolsPanel.getByRole('tab', { name: /^Presets/ }).click();
   await check('presets tab');
   await toolsPanel.getByRole('button', { name: /^Email Friendly/ }).click();
