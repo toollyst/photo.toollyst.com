@@ -162,7 +162,7 @@ function CanvasView({ photo }: { photo: Photo }) {
   const tool = node.kind === 'step' ? getTool(node.step.toolId) : undefined;
   const handles =
     node.kind === 'step' && isStepOn(photo, node.step)
-      ? stepHandles(node.step, lab)
+      ? stepHandles(node.step, lab, node.frame)
       : null;
   const PresetIcon =
     node.kind === 'group'
@@ -550,16 +550,23 @@ function CanvasView({ photo }: { photo: Photo }) {
                   aspect={shapeAspect || handles.measured}
                   image={node.frame}
                   label={`${tool?.name ?? 'Overlay'} box`}
-                  onChange={(placement) =>
-                    usePhotoStore
-                      .getState()
-                      .editStepProp(
+                  onChange={(placement) => {
+                    const store = usePhotoStore.getState();
+                    // Text in a fixed spot is placed by hand once it moves.
+                    if (handles.anchored) {
+                      store.editStepProps(photo.id, node.step.id, [
+                        [handles.anchored.path, handles.anchored.free],
+                        [handles.path, placement],
+                      ]);
+                    } else {
+                      store.editStepProp(
                         photo.id,
                         node.step.id,
                         handles.path,
                         placement,
-                      )
-                  }
+                      );
+                    }
+                  }}
                 />
               ) : editingBox && node.kind === 'step' && node.input ? (
                 <RectHandles

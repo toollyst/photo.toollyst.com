@@ -24,6 +24,7 @@ import {
   sourceFrame,
   usePhotoStore,
 } from '@/src/entities/photo';
+import { freeWhereItWas } from '@/src/features/canvas-handles';
 import { TileDownloads } from '@/src/features/download-image';
 import { Histogram } from '@/src/features/histogram';
 import {
@@ -296,7 +297,11 @@ function PhotoSettings({ photo }: { photo: Photo }) {
             onChange={(values) =>
               usePhotoStore
                 .getState()
-                .updateStepValues(photo.id, step.id, values)
+                .updateStepValues(
+                  photo.id,
+                  step.id,
+                  freeWhereItWas(step, values, node.frame),
+                )
             }
             knobs={step.knobs}
             onKnobsChange={(knobs) =>

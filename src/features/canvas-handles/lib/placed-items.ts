@@ -25,7 +25,7 @@ export function drawnPlacement(
   image: Size,
   pictureAspect: (photoId: string) => number,
 ): Placement | null {
-  const handles = stepHandles(step);
+  const handles = stepHandles(step, false, image);
   if (handles?.type !== 'transform') return null;
   const stored = handles.value as Placement;
   const aspect = handles.shapeOf

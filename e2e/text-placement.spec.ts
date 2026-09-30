@@ -15,21 +15,29 @@ test.beforeEach(async ({ page }) => {
   await openWithPicker(page, [solidPhoto('photo.png', 320, 200, PHOTO)]);
 });
 
-test('text placed anywhere gets a box that hugs it and moves it', async ({
+const boxValue = async (page: import('@playwright/test').Page, name: string) =>
+  Number(
+    await ui(page)
+      .settingsPanel.getByRole('spinbutton', { name, exact: true })
+      .inputValue(),
+  ) / 100;
+
+test('text anywhere gets a box that hugs it, starting where the text was', async ({
   page,
 }) => {
   const { settingsPanel, stepsPanel, canvas } = ui(page);
   const box = canvas.getByRole('button', { name: /^Add Text to Photo box/ });
-  // Nine fixed positions have no box.
-  await expect(box).toHaveCount(0);
+  // Text in a fixed spot has a box too, where it is drawn.
+  await expect(box).toBeVisible();
   await expect(
     settingsPanel.getByRole('spinbutton', { name: 'Size' }),
   ).toBeVisible();
+  const before = await box.boundingBox();
+  if (!before) throw new Error('no box');
 
   await settingsPanel
     .getByRole('combobox', { name: 'Position' })
     .selectOption('Anywhere');
-  await expect(box).toBeVisible();
   // The box sets the size and place, so those fields step aside.
   await expect(
     settingsPanel.getByRole('spinbutton', { name: 'Size' }),
@@ -37,46 +45,74 @@ test('text placed anywhere gets a box that hugs it and moves it', async ({
   await expect(
     settingsPanel.getByRole('spinbutton', { name: 'Margin' }),
   ).toHaveCount(0);
-  // One line of text: a wide box, not the 60% × 20% one it starts from.
+  // It stays where the text was, not in the middle of the photo.
   const drawn = await box.boundingBox();
   if (!drawn) throw new Error('no box');
+  expect(Math.abs(drawn.x - before.x)).toBeLessThan(3);
+  expect(Math.abs(drawn.y - before.y)).toBeLessThan(3);
+  expect(Math.abs(drawn.width - before.width)).toBeLessThan(3);
+  // One line of text: a wide box.
   expect(drawn.width / drawn.height).toBeGreaterThan(1.5);
   expect(drawn.width / drawn.height).toBeLessThan(4.8);
 
-  // A box behind the text shows where the text sits: it fills the height of
-  // the 20% tall box starting 40% down, so just below its top edge is blue.
+  // A box behind the text shows where the text sits: just inside its top edge.
   await settingsPanel
     .getByRole('textbox', { name: 'Box behind text hex' })
     .fill('1450dc');
+  const top = await boxValue(page, 'Box top');
+  const height = await boxValue(page, 'Box height');
   await stepsPanel.getByRole('button', { name: /^Output/ }).click();
   expect(
     await outputPixels(page, [
-      [0.5, 0.416],
+      [0.5, top + height * 0.08],
       [0.05, 0.05],
     ]),
   ).toEqual([BLUE, PHOTO]);
 
-  // Twice Shift+Down moves it 20% down.
+  // Twice Shift+Up moves it 20% up.
   await stepsPanel.getByRole('button', { name: /^Add Text to Photo/ }).click();
   await box.focus();
-  await page.keyboard.press('Shift+ArrowDown');
-  await page.keyboard.press('Shift+ArrowDown');
-  await expect
-    .poll(async () =>
-      Number(
-        await settingsPanel
-          .getByRole('spinbutton', { name: 'Box top' })
-          .inputValue(),
-      ),
-    )
-    .toBeCloseTo(60, 0);
+  await page.keyboard.press('Shift+ArrowUp');
+  await page.keyboard.press('Shift+ArrowUp');
+  await expect.poll(() => boxValue(page, 'Box top')).toBeCloseTo(top - 0.2, 2);
   await stepsPanel.getByRole('button', { name: /^Output/ }).click();
   expect(
     await outputPixels(page, [
-      [0.5, 0.616],
-      [0.5, 0.416],
+      [0.5, top - 0.2 + height * 0.08],
+      [0.5, top + height * 0.08],
     ]),
   ).toEqual([BLUE, PHOTO]);
+});
+
+test('dragging text in a fixed spot places it by hand from there', async ({
+  page,
+}) => {
+  const { settingsPanel, canvas } = ui(page);
+  const position = settingsPanel.getByRole('combobox', { name: 'Position' });
+  await position.selectOption('Top left');
+  const box = canvas.getByRole('button', { name: /^Add Text to Photo box/ });
+  const start = await box.boundingBox();
+  if (!start) throw new Error('no box');
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(
+    start.x + start.width / 2 + 40,
+    start.y + start.height / 2 + 30,
+    { steps: 6 },
+  );
+  await page.mouse.up();
+
+  await expect(position).toHaveValue('free');
+  const moved = await box.boundingBox();
+  if (!moved) throw new Error('no box');
+  // Moved by the drag, the same size: it started where the text was.
+  expect(Math.abs(moved.x - start.x - 40)).toBeLessThan(4);
+  expect(Math.abs(moved.y - start.y - 30)).toBeLessThan(4);
+  expect(Math.abs(moved.width - start.width)).toBeLessThan(3);
+
+  // One undo puts it back in its spot.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(position).toHaveValue('top-left');
 });
 
 test('a corner resizes placed text in proportion', async ({ page }) => {
