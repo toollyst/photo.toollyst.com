@@ -141,6 +141,33 @@ test('photos opened later get the recipe as it is set', async ({ page }) => {
   );
 });
 
+test('holding Compare shows the photo before the recipe', async ({ page }) => {
+  await page.goto('/');
+  await openWithPicker(page, [photo('photo.png', 160, 100)]);
+  const { stage } = quick(page);
+  const compare = stage.getByRole('button', { name: 'Hold to compare' });
+  await expect(compare).toBeDisabled();
+  await recipe(page, 'Golden Hour').click();
+  const edited = stage.getByRole('img', { name: 'photo.png, Golden Hour' });
+  const before = stage.getByRole('img', { name: 'photo.png, before' });
+  await expect(edited).toBeVisible();
+
+  await compare.hover();
+  await page.mouse.down();
+  await expect(before).toBeVisible();
+  await expect(stage.getByText('Before', { exact: true })).toBeVisible();
+  // Let go off the button: the edit still comes back.
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  await expect(edited).toBeVisible();
+
+  await compare.focus();
+  await page.keyboard.down('Space');
+  await expect(before).toBeVisible();
+  await page.keyboard.up('Space');
+  await expect(edited).toBeVisible();
+});
+
 test.describe('a tool page', () => {
   test('opens the photo in Quick, with every setting of the tool', async ({
     page,
