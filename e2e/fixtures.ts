@@ -30,8 +30,12 @@ function chunk(type: string, data: Buffer) {
   return Buffer.concat([length, body, crc]);
 }
 
-/** A solid-color PNG with a diagonal stripe. */
-export function makePng(width: number, height: number) {
+/** A solid-color PNG, with a white diagonal stripe unless `stripe` is off. */
+export function makePng(
+  width: number,
+  height: number,
+  { color = [220, 120, 60], stripe = true } = {},
+) {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
@@ -41,9 +45,9 @@ export function makePng(width: number, height: number) {
   // so a photo of tens of megapixels is made in a moment.
   const stride = 1 + width * 3;
   const background = Buffer.alloc(stride);
-  for (let x = 0; x < width; x++) background.set([220, 120, 60], 1 + x * 3);
+  for (let x = 0; x < width; x++) background.set(color, 1 + x * 3);
   const pixels = Buffer.alloc(stride * height);
-  const half = Math.max(2, width / 20);
+  const half = stripe ? Math.max(2, width / 20) : 0;
   for (let y = 0; y < height; y++) {
     background.copy(pixels, y * stride);
     const from = Math.max(0, Math.floor(y - half) + 1);
@@ -69,6 +73,18 @@ export const photo = (
   name,
   mimeType: 'image/png',
   buffer: makePng(width, height),
+});
+
+/** A PNG of one flat color, e.g. a logo to place on `photo()`. */
+export const solidPhoto = (
+  name: string,
+  width: number,
+  height: number,
+  color: [number, number, number],
+): TestFile => ({
+  name,
+  mimeType: 'image/png',
+  buffer: makePng(width, height, { color, stripe: false }),
 });
 
 /**
@@ -647,4 +663,31 @@ export function layoutChanges(before: Boxes, after: Boxes, sizeOnly = false) {
     }
   }
   return changes;
+}
+
+/** RGB of the finished output at fractions of its width and height. */
+export async function outputPixels(page: Page, points: [number, number][]) {
+  const { canvas } = ui(page);
+  await expect(canvas.getByText('Recalculating')).toHaveCount(0, {
+    timeout: 20_000,
+  });
+  const image = canvas.locator('img[alt$="Output"]').first();
+  await expect(image).toBeVisible();
+  return image.evaluate(async (img: HTMLImageElement, points) => {
+    const bitmap = await createImageBitmap(await (await fetch(img.src)).blob());
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('no canvas');
+    context.drawImage(bitmap, 0, 0);
+    return points.map(([x, y]) => [
+      ...context
+        .getImageData(
+          Math.floor(bitmap.width * x),
+          Math.floor(bitmap.height * y),
+          1,
+          1,
+        )
+        .data.slice(0, 3),
+    ]);
+  }, points);
 }

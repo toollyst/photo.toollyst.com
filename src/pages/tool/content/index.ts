@@ -2,6 +2,7 @@ import type { ToolPageContent } from '@/src/shared/lib/seo';
 
 import { addBorder } from './add-border';
 import { addGrain } from './add-grain';
+import { addLogo } from './add-logo';
 import { addText } from './add-text';
 import { addVignette } from './add-vignette';
 import { adjustColors } from './adjust-colors';
@@ -75,6 +76,7 @@ import { y2kDigicam } from './y2k-digicam';
 export const toolPageContent: Readonly<Record<string, ToolPageContent>> = {
   'add-border': addBorder,
   'add-grain': addGrain,
+  'add-logo': addLogo,
   'add-text': addText,
   'add-vignette': addVignette,
   'adjust-colors': adjustColors,

@@ -1,33 +1,11 @@
-import type { Page } from '@playwright/test';
-
-import { expect, openWithPicker, photo, test, ui } from './fixtures';
-
-/** RGB of the finished output at fractions of its width and height. */
-async function outputPixels(page: Page, points: [number, number][]) {
-  const { canvas } = ui(page);
-  await expect(canvas.getByText('Recalculating')).toHaveCount(0, {
-    timeout: 20_000,
-  });
-  const image = canvas.locator('img[alt$="Output"]').first();
-  await expect(image).toBeVisible();
-  return image.evaluate(async (img: HTMLImageElement, points) => {
-    const bitmap = await createImageBitmap(await (await fetch(img.src)).blob());
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('no canvas');
-    context.drawImage(bitmap, 0, 0);
-    return points.map(([x, y]) => [
-      ...context
-        .getImageData(
-          Math.floor(bitmap.width * x),
-          Math.floor(bitmap.height * y),
-          1,
-          1,
-        )
-        .data.slice(0, 3),
-    ]);
-  }, points);
-}
+import {
+  expect,
+  openWithPicker,
+  outputPixels,
+  photo,
+  test,
+  ui,
+} from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');

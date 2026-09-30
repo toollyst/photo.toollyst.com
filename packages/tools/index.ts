@@ -7,6 +7,7 @@ import {
 import { LayersIcon } from 'lucide-react';
 import { addBorder } from './add-border';
 import { addGrain } from './add-grain';
+import { addLogo } from './add-logo';
 import { addText } from './add-text';
 import { addVignette } from './add-vignette';
 import { adjustColors } from './adjust-colors';
@@ -144,6 +145,7 @@ export const tools: readonly AnyTool[] = [
   collage,
   photoStrip,
   mergeImages,
+  addLogo,
   carouselSplitter,
   gridSplit,
   imageToPdf,
