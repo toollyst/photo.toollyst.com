@@ -125,6 +125,13 @@ test('labels stay on one line in the narrowest layout', async ({ page }) => {
   await set('Blacks', '-100');
   await set('Opacity', '40');
   await check('after an adjustment layer');
+  // Its mask: gradient points, the brush (with its bar on the canvas), a frame.
+  for (const mask of ['Linear gradient', 'Brush', 'Ellipse']) {
+    await settingsPanel
+      .getByRole('combobox', { name: 'Mask' })
+      .selectOption(mask);
+    await check(`with a ${mask.toLowerCase()} mask`);
+  }
   await stepsPanel.getByRole('button', { name: 'Add layer' }).click();
   await page.getByRole('menuitem', { name: 'Text', exact: true }).click();
   await check('after a text layer');
