@@ -1,6 +1,8 @@
 /*
  * A minimal ZIP writer. Images are already compressed, so files are stored
- * as they are (method 0), which keeps this small and fast.
+ * as they are (method 0), which keeps this small and fast. The ZIP is a Blob
+ * made of the files' own Blobs: nothing is copied, so saving hundreds of
+ * large photos needs no more memory than the photos already use.
  */
 
 const CRC_TABLE = (() => {
@@ -13,9 +15,17 @@ const CRC_TABLE = (() => {
   return table;
 })();
 
-function crc32(bytes: Uint8Array): number {
+/** Reads the file a chunk at a time, so a large one is never in memory twice. */
+async function crc32(blob: Blob): Promise<number> {
   let c = 0xffffffff;
-  for (const byte of bytes) c = CRC_TABLE[(c ^ byte) & 0xff] ^ (c >>> 8);
+  const reader = blob.stream().getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    for (let i = 0; i < value.length; i++) {
+      c = CRC_TABLE[(c ^ value[i]) & 0xff] ^ (c >>> 8);
+    }
+  }
   return (c ^ 0xffffffff) >>> 0;
 }
 
@@ -43,8 +53,8 @@ export async function createZip(entries: ZipEntry[]): Promise<Blob> {
 
   for (const entry of entries) {
     const name = encoder.encode(entry.name);
-    const data = new Uint8Array(await entry.blob.arrayBuffer());
-    const crc = crc32(data);
+    const size = entry.blob.size;
+    const crc = await crc32(entry.blob);
 
     const local = new DataView(new ArrayBuffer(30));
     local.setUint32(0, 0x04034b50, true);
@@ -54,10 +64,10 @@ export async function createZip(entries: ZipEntry[]): Promise<Blob> {
     local.setUint16(10, time, true);
     local.setUint16(12, day, true);
     local.setUint32(14, crc, true);
-    local.setUint32(18, data.length, true);
-    local.setUint32(22, data.length, true);
+    local.setUint32(18, size, true);
+    local.setUint32(22, size, true);
     local.setUint16(26, name.length, true);
-    parts.push(local.buffer, name, data);
+    parts.push(local.buffer, name, entry.blob);
 
     const header = new DataView(new ArrayBuffer(46));
     header.setUint32(0, 0x02014b50, true);
@@ -68,21 +78,21 @@ export async function createZip(entries: ZipEntry[]): Promise<Blob> {
     header.setUint16(12, time, true);
     header.setUint16(14, day, true);
     header.setUint32(16, crc, true);
-    header.setUint32(20, data.length, true);
-    header.setUint32(24, data.length, true);
+    header.setUint32(20, size, true);
+    header.setUint32(24, size, true);
     header.setUint16(28, name.length, true);
     header.setUint32(42, offset, true);
     central.push(new Uint8Array(header.buffer), name);
 
-    offset += 30 + name.length + data.length;
+    offset += 30 + name.length + size;
   }
 
-  const size = central.reduce((sum, part) => sum + part.length, 0);
+  const directory = central.reduce((sum, part) => sum + part.length, 0);
   const end = new DataView(new ArrayBuffer(22));
   end.setUint32(0, 0x06054b50, true);
   end.setUint16(8, entries.length, true);
   end.setUint16(10, entries.length, true);
-  end.setUint32(12, size, true);
+  end.setUint32(12, directory, true);
   end.setUint32(16, offset, true);
   return new Blob([...parts, ...central, end.buffer], {
     type: 'application/zip',
