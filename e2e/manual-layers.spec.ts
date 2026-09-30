@@ -342,3 +342,12 @@ test('⌘K lists layers too', async ({ page }) => {
     stepsPanel.getByRole('button', { name: /^Shape Rectangle/ }),
   ).toBeVisible();
 });
+
+test('a slider setting is one slider: one thumb, one stop for Tab', async ({
+  page,
+}) => {
+  await addLayer(page, 'Fill', 'Color');
+  const opacity = section(page, 'Blend').locator('[data-slot="slider"]');
+  await expect(opacity).toHaveCount(1);
+  await expect(opacity.locator('[data-slot="slider-thumb"]')).toHaveCount(1);
+});

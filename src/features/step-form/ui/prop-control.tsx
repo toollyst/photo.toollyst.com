@@ -125,7 +125,8 @@ function NumberControl({
     <div className="flex items-center gap-3">
       <Slider
         aria-label={spec.label}
-        value={value}
+        // One value in an array: the slider draws a thumb per value.
+        value={[value]}
         min={spec.min}
         max={spec.max}
         step={spec.step ?? 1}
