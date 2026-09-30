@@ -1,10 +1,12 @@
 'use client';
 
+import type { Rect } from '@photo/engine';
 import { ArrowLeftRightIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { cn } from '@/src/shared/lib/utils';
 
+import { Rulers } from './rulers';
 import { type StageImage, StageLayer } from './stage-image';
 
 type Box = { left: number; top: number; width: number; height: number };
@@ -21,6 +23,12 @@ type ImageStageProps = {
   children?: React.ReactNode;
   /** Drawn over the image itself, in its box, e.g. crop handles. */
   overlay?: React.ReactNode;
+  /**
+   * Rulers along the top and left, in image pixels, marking `highlight` (0–1
+   * units of the image). They sit in the stage's padding, so the image never
+   * moves when they come and go.
+   */
+  rulers?: { highlight?: Rect | null } | null;
 };
 
 /** Fits the image into the stage without upscaling, compares it with another image and hosts on-image overlays. */
@@ -33,9 +41,11 @@ export function ImageStage({
   className,
   children,
   overlay,
+  rulers,
 }: ImageStageProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Box | null>(null);
+  const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   const [position, setPosition] = useState(50);
   const { width, height } = image;
 
@@ -49,6 +59,7 @@ export function ImageStage({
       const w = stage.clientWidth - padX * 2;
       const h = stage.clientHeight - padY * 2;
       if (w <= 0 || h <= 0) return;
+      setStageSize({ width: stage.clientWidth, height: stage.clientHeight });
       const scale = Math.min(w / width, h / height, 1);
       const fw = width * scale;
       const fh = height * scale;
@@ -109,6 +120,15 @@ export function ImageStage({
       )}
     >
       {children}
+      {box && rulers && !active ? (
+        <Rulers
+          stage={stageRef.current}
+          stageSize={stageSize}
+          box={box}
+          image={image}
+          highlight={rulers.highlight}
+        />
+      ) : null}
       {box ? (
         <div
           className={cn('absolute', active && 'cursor-ew-resize touch-none')}
