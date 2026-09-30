@@ -20,3 +20,19 @@ export const useBrush = create<BrushState>((set) => ({
       size: Math.min(BRUSH_SIZE.max, Math.max(BRUSH_SIZE.min, size)),
     }),
 }));
+
+type MaskOverlayState = {
+  /** `null` until the user picks: then brush masks show, others don't. */
+  shown: boolean | null;
+  setShown: (shown: boolean) => void;
+};
+
+/** Whether a mask being edited is drawn tinted over the photo. */
+export const useMaskOverlay = create<MaskOverlayState>((set) => ({
+  shown: null,
+  setShown: (shown) => set({ shown }),
+}));
+
+/** A brush needs its painted area in view; a frame or gradient shows its effect. */
+export const maskOverlayShown = (shown: boolean | null, kind: string) =>
+  shown ?? kind === 'brush';

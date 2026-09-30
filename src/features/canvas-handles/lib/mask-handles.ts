@@ -21,10 +21,15 @@ const SHAPED_BY: Partial<Record<string, string>> = {
   brush: 'maskStrokes',
 };
 
-export type MaskHandles =
-  | { kind: 'rect' | 'ellipse'; path: string; value: Rect }
-  | { kind: 'linear'; path: string; value: Line }
-  | { kind: 'brush'; path: string; value: Stroke[] };
+/** How the mask looks beyond its shape, for drawing it over the photo. */
+type MaskLook = { feather: number; invert: boolean };
+
+export type MaskHandles = MaskLook &
+  (
+    | { kind: 'rect' | 'ellipse'; path: string; value: Rect }
+    | { kind: 'linear'; path: string; value: Line }
+    | { kind: 'brush'; path: string; value: Stroke[] }
+  );
 
 /**
  * The mask of a step's first layer, when the user can shape it on the canvas:
@@ -47,5 +52,11 @@ export function maskHandles(step: ToolRequest): MaskHandles | null {
   ) {
     return null;
   }
-  return { kind, path, value: readPath(layers, path) } as MaskHandles;
+  return {
+    kind,
+    path,
+    value: readPath(layers, path),
+    feather: Number(readPath(layers, `${first.id}.maskFeather`)) || 0,
+    invert: readPath(layers, `${first.id}.maskInvert`) === true,
+  } as MaskHandles;
 }

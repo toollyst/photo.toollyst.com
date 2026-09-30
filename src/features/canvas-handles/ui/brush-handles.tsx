@@ -2,16 +2,22 @@
 
 import type { Size, Stroke } from '@photo/engine';
 import { BrushIcon, EraserIcon } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Slider } from '@/src/shared/ui/shadcn/slider';
 import {
   ToggleGroup,
   ToggleGroupItem,
 } from '@/src/shared/ui/shadcn/toggle-group';
 import { BRUSH_SIZE, useBrush } from '../model/brush';
+import { MaskTint } from './mask-tint';
 
 type BrushHandlesProps = {
   strokes: Stroke[];
+  /** The mask's soft edge and invert, for the tint. */
+  feather: number;
+  invert: boolean;
+  /** Tints where the layer shows. */
+  tinted: boolean;
   /** The image painted on, in pixels. */
   image: Size;
   label: string;
@@ -24,58 +30,50 @@ const MIN_GAP = 0.003;
 
 const round = (n: number) => Math.round(n * 10000) / 10000;
 
-function StrokePath({
-  stroke,
-  image,
-  color,
-}: {
-  stroke: Stroke;
-  image: Size;
-  color: string;
-}) {
-  const { points } = stroke;
-  const width = (stroke.size / 100) * Math.min(image.width, image.height);
-  const d = points
-    .map(
-      (value, i) =>
-        `${i % 2 ? '' : i ? 'L' : 'M'}${value * (i % 2 ? image.height : image.width)}`,
-    )
-    .join(' ');
-  return points.length === 2 ? (
-    <circle
-      cx={points[0] * image.width}
-      cy={points[1] * image.height}
-      r={width / 2}
-      fill={color}
-    />
-  ) : (
-    <path
-      d={d}
-      fill="none"
-      stroke={color}
-      strokeWidth={width}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  );
-}
-
 /**
  * Paints a brush mask on the photo, with a mouse, pen or finger. The painted
  * area shows tinted; each stroke is one undo.
  */
 export function BrushHandles({
   strokes,
+  feather,
+  invert,
+  tinted,
   image,
   label,
   onStroke,
 }: BrushHandlesProps) {
   const areaRef = useRef<HTMLDivElement>(null);
-  const maskId = useId();
   const { erase, size, setErase, setSize } = useBrush();
   const [live, setLive] = useState<Stroke | null>(null);
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const shorter = Math.min(image.width, image.height);
+
+  // As in photo editors: [ and ] resize the brush, X swaps paint and erase.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        target?.closest('input, textarea, select, [contenteditable="true"]')
+      ) {
+        return;
+      }
+      const brush = useBrush.getState();
+      const step = event.shiftKey ? 5 : 1;
+      if (event.key === '[' || event.key === '{')
+        brush.setSize(brush.size - step);
+      else if (event.key === ']' || event.key === '}')
+        brush.setSize(brush.size + step);
+      else if (event.key.toLowerCase() === 'x') brush.setErase(!brush.erase);
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const at = (event: { clientX: number; clientY: number }) => {
     const bounds = areaRef.current?.getBoundingClientRect();
@@ -138,7 +136,7 @@ export function BrushHandles({
       ref={areaRef}
       role="application"
       aria-roledescription="brush mask"
-      aria-label={`${label}. Paint where the layer shows; Erase takes it back.`}
+      aria-label={`${label}. Paint where the layer shows; Erase takes it back. [ and ] change the brush size, X swaps paint and erase.`}
       data-testid="brush-handles"
       data-strokes={strokes.length}
       className="absolute inset-0 cursor-none touch-none select-none"
@@ -146,31 +144,14 @@ export function BrushHandles({
       onPointerMove={(event) => setCursor(at(event))}
       onPointerLeave={() => setCursor(null)}
     >
-      <svg
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 size-full"
-        viewBox={`0 0 ${image.width} ${image.height}`}
-        preserveAspectRatio="none"
-      >
-        <mask id={maskId}>
-          {shown.map((stroke, i) => (
-            <StrokePath
-              // Strokes are only ever added or cleared, so the index is stable.
-              // biome-ignore lint/suspicious/noArrayIndexKey: see above
-              key={i}
-              stroke={stroke}
-              image={image}
-              color={stroke.erase ? 'black' : 'white'}
-            />
-          ))}
-        </mask>
-        <rect
-          width={image.width}
-          height={image.height}
-          mask={`url(#${maskId})`}
-          className="fill-brand/45"
+      {tinted ? (
+        <MaskTint
+          mask={{ kind: 'brush', value: shown }}
+          feather={feather}
+          invert={invert}
+          image={image}
         />
-      </svg>
+      ) : null}
       {cursor ? (
         <span
           aria-hidden="true"
@@ -203,6 +184,7 @@ export function BrushHandles({
         >
           <ToggleGroupItem
             value="paint"
+            title="Paint (X swaps)"
             className="rounded-l-full whitespace-nowrap aria-pressed:bg-brand/10 aria-pressed:text-brand"
           >
             <BrushIcon />
@@ -210,6 +192,7 @@ export function BrushHandles({
           </ToggleGroupItem>
           <ToggleGroupItem
             value="erase"
+            title="Erase (X swaps)"
             className="rounded-r-full whitespace-nowrap aria-pressed:bg-brand/10 aria-pressed:text-brand"
           >
             <EraserIcon />
@@ -218,7 +201,8 @@ export function BrushHandles({
         </ToggleGroup>
         <Slider
           aria-label="Brush size"
-          value={size}
+          title="Brush size ([ and ])"
+          value={[size]}
           min={BRUSH_SIZE.min}
           max={BRUSH_SIZE.max}
           step={1}

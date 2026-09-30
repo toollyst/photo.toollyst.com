@@ -41,11 +41,14 @@ import {
   drawnPlacement,
   LineHandles,
   lastInFrame,
+  MaskTint,
   maskHandles,
+  maskOverlayShown,
   placedItems,
   RectHandles,
   stepHandles,
   TransformHandles,
+  useMaskOverlay,
 } from '@/src/features/canvas-handles';
 import { ImageStage, type StageImage } from '@/src/features/compare-view';
 import {
@@ -190,6 +193,8 @@ function CanvasView({ photo }: { photo: Photo }) {
   const editing = (!!handles || !!mask) && !preview;
   const editingBox = !!handles && !preview && !maskMode;
   const editingMask = !!mask && !preview && maskMode;
+  const overlayChoice = useMaskOverlay((s) => s.shown);
+  const tinted = !!mask && maskOverlayShown(overlayChoice, mask.kind);
   // Width / height of the picture an overlay's box follows, e.g. a logo.
   const shapeAspect = usePhotoStore((s) => {
     const id = handles?.shapeOf;
@@ -337,6 +342,27 @@ function CanvasView({ photo }: { photo: Photo }) {
           <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
         </h2>
         <ButtonGroup>
+          {mask ? (
+            <IconButton
+              variant="outline"
+              className={cn(
+                'bg-background',
+                editingMask && tinted && 'bg-brand/10 text-brand',
+              )}
+              label="Show the mask"
+              aria-pressed={editingMask && tinted}
+              icon={<EyeIcon />}
+              onClick={() => {
+                const { setShown } = useMaskOverlay.getState();
+                if (editingMask) setShown(!tinted);
+                else {
+                  setPreview(false);
+                  setTarget({ ...target, mask: true });
+                  setShown(true);
+                }
+              }}
+            />
+          ) : null}
           {mask && handles ? (
             <IconButton
               variant="outline"
@@ -456,6 +482,17 @@ function CanvasView({ photo }: { photo: Photo }) {
                   }
                 />
               ) : null}
+              {editingMask &&
+              tinted &&
+              node.kind === 'step' &&
+              mask.kind !== 'brush' ? (
+                <MaskTint
+                  mask={mask}
+                  feather={mask.feather}
+                  invert={mask.invert}
+                  image={node.frame}
+                />
+              ) : null}
               {editingMask && node.kind === 'step' ? (
                 mask.kind === 'linear' ? (
                   <LineHandles
@@ -471,6 +508,9 @@ function CanvasView({ photo }: { photo: Photo }) {
                 ) : mask.kind === 'brush' ? (
                   <BrushHandles
                     strokes={mask.value}
+                    feather={mask.feather}
+                    invert={mask.invert}
+                    tinted={tinted}
                     image={node.frame}
                     label={`${tool?.name ?? 'Layer'} mask`}
                     onStroke={(strokes) =>

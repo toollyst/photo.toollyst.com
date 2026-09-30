@@ -362,3 +362,114 @@ test('a subject or background mask finds the subject with the model', async ({
   expect(near(left, PHOTO)).toBe(true);
   expect(near(right, FILL)).toBe(true);
 });
+
+/** Pixels of the canvas stage as shown on screen, at points in 0–1 of the photo. */
+async function shownPixels(page: Page, points: [number, number][]) {
+  const stage = page.getByTestId('mask-tint');
+  const box = await stage.boundingBox();
+  if (!box) throw new Error('no tint');
+  const shot = (await page.screenshot({ clip: box })).toString('base64');
+  return page.evaluate(
+    async ([data, points]) => {
+      const bitmap = await createImageBitmap(
+        await (await fetch(`data:image/png;base64,${data}`)).blob(),
+      );
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('no canvas');
+      context.drawImage(bitmap, 0, 0);
+      return points.map(([x, y]) => [
+        ...context
+          .getImageData(
+            Math.floor(bitmap.width * x),
+            Math.floor(bitmap.height * y),
+            1,
+            1,
+          )
+          .data.slice(0, 3),
+      ]);
+    },
+    [shot, points] as const,
+  );
+}
+
+const differ = (a: number[], b: number[]) =>
+  a.some((value, i) => Math.abs(value - b[i]) > 20);
+
+test('Show the mask tints where a layer shows, following its frame and invert', async ({
+  page,
+}) => {
+  const { settingsPanel } = ui(page);
+  await addLayer(page, 'Adjustment', 'Highlights & shadows');
+  await settingsPanel
+    .getByRole('combobox', { name: 'Mask' })
+    .selectOption('Rectangle');
+  await setNumber(page, 'Mask soft edge', 0);
+  const show = page.getByRole('button', { name: 'Show the mask' });
+  // A frame shows its effect; the tint waits to be asked for.
+  await expect(show).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('mask-tint')).toHaveCount(0);
+
+  await show.click();
+  await expect(show).toHaveAttribute('aria-pressed', 'true');
+  let [inside, outside] = await shownPixels(page, [
+    [0.5, 0.5],
+    [0.1, 0.1],
+  ]);
+  expect(differ(inside, outside)).toBe(true);
+  expect(near(outside, PHOTO, 12)).toBe(true);
+
+  await settingsPanel.getByRole('switch', { name: 'Invert mask' }).click();
+  await expect
+    .poll(async () => {
+      [inside, outside] = await shownPixels(page, [
+        [0.5, 0.5],
+        [0.1, 0.1],
+      ]);
+      return near(inside, PHOTO, 12) && differ(inside, outside);
+    })
+    .toBe(true);
+
+  await show.click();
+  await expect(page.getByTestId('mask-tint')).toHaveCount(0);
+});
+
+test('the brush tints what is painted, and keys change it: [ ] size, X erase', async ({
+  page,
+}) => {
+  const { settingsPanel } = ui(page);
+  await addLayer(page, 'Fill', 'Color');
+  await settingsPanel
+    .getByRole('combobox', { name: 'Mask' })
+    .selectOption('Brush');
+  // A brush needs to see what it painted: tinted from the start.
+  await expect(page.getByTestId('mask-tint')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Show the mask' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+
+  const bar = page.getByTestId('brush-bar');
+  const size = bar.locator('input[type="range"]');
+  await expect(size).toHaveValue('8');
+  await page.getByTestId('brush-handles').hover();
+  await page.keyboard.press(']');
+  await page.keyboard.press(']');
+  await expect(size).toHaveValue('10');
+  await page.keyboard.press('[');
+  await expect(size).toHaveValue('9');
+
+  const erase = bar.getByRole('button', { name: 'Erase' });
+  await expect(erase).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('x');
+  await expect(erase).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('x');
+  await expect(erase).toHaveAttribute('aria-pressed', 'false');
+
+  // Typing in a setting doesn't reach the brush.
+  const feather = settingsPanel.getByRole('spinbutton', {
+    name: 'Mask soft edge',
+  });
+  await feather.focus();
+  await page.keyboard.press(']');
+  await expect(size).toHaveValue('9');
+});
