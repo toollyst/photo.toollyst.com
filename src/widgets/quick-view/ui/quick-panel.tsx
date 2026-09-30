@@ -45,6 +45,7 @@ import {
   ToggleGroupItem,
 } from '@/src/shared/ui/shadcn/toggle-group';
 
+import { ADJUST_PANEL_ID } from '../lib/ids';
 import { findRecipe } from '../lib/recipes';
 
 const EMPTY = new Blob();
@@ -245,6 +246,7 @@ export function QuickPanel({
 
   return (
     <aside
+      id={ADJUST_PANEL_ID}
       aria-label="Adjust"
       className={cn(
         'flex min-h-0 flex-col bg-sidebar max-lg:pb-(--quick-save-h)',

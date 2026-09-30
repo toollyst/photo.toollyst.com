@@ -44,3 +44,28 @@ test('Quick on a phone: one column, nothing cut or sideways, Download in reach',
     .toBe(true);
   await expect(download).toBeInViewport({ ratio: 1 });
 });
+
+test('Adjust on the photo takes a phone to the settings', async ({ page }) => {
+  await page.goto('/');
+  await openWithPicker(page, [photo('photo.png', 640, 400)]);
+  const stage = page.getByRole('region', { name: 'Photo', exact: true });
+  const adjust = stage.getByRole('button', { name: 'Adjust' });
+  // Nothing to adjust before a recipe is picked.
+  await expect(adjust).toBeHidden();
+
+  await page
+    .getByRole('region', { name: 'Recipes' })
+    .getByRole('button', { name: 'Golden Hour', exact: true })
+    .click();
+  const panel = page.getByRole('complementary', { name: 'Adjust' });
+  const warmth = panel.getByRole('spinbutton', { name: 'Warmth' });
+  const saveFor = panel.getByRole('group', { name: 'Save for' });
+  const above = async () => {
+    const [a, b] = [await warmth.boundingBox(), await saveFor.boundingBox()];
+    return !!a && !!b && a.y >= 0 && a.y + a.height <= b.y;
+  };
+  expect(await above()).toBe(false);
+
+  await adjust.click();
+  await expect.poll(above).toBe(true);
+});

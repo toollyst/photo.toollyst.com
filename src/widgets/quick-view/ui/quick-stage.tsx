@@ -4,17 +4,19 @@ import { fieldSpec, type Size } from '@photo/engine';
 import { getTool } from '@photo/tools';
 import {
   LoaderCircleIcon,
+  SlidersHorizontalIcon,
   SplitSquareHorizontalIcon,
   TypeIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-
 import { outputOf, type Photo, usePhotoStore } from '@/src/entities/photo';
 import { CanvasPicker, placedItems } from '@/src/features/canvas-handles';
 import { ImageStage } from '@/src/features/compare-view';
-import { quickGroupOf } from '@/src/features/presets';
+import { isLook, quickGroupOf, quickStepsOf } from '@/src/features/presets';
+import { matchesQuery } from '@/src/shared/lib/use-media-query';
 import { cn } from '@/src/shared/lib/utils';
 import { Button } from '@/src/shared/ui/shadcn/button';
+import { ADJUST_PANEL_ID } from '../lib/ids';
 
 /**
  * Texts on the finished photo whose words the recipe pins, each with the
@@ -84,6 +86,11 @@ export function QuickStage({
   const shown = before ? photo.source : output;
   const texts =
     before || results?.tiles?.length ? [] : pinnedTexts(photo, output);
+  const quickSteps = quickStepsOf(photo);
+  // Phones show the settings under the recipes; this chip takes you there.
+  const adjustable =
+    isLook(quickSteps) ||
+    quickSteps.some((step) => Object.keys(step.knobs ?? {}).length);
   const hold = (event: React.KeyboardEvent) =>
     (event.key === ' ' || event.key === 'Enter') && !event.repeat;
 
@@ -131,6 +138,23 @@ export function QuickStage({
           <span className="pointer-events-none absolute top-3 left-3 z-20 rounded-md bg-black/60 px-2 py-0.5 font-mono text-[11px] text-white">
             Before
           </span>
+        ) : null}
+        {adjustable ? (
+          <button
+            type="button"
+            onClick={() =>
+              document.getElementById(ADJUST_PANEL_ID)?.scrollIntoView({
+                behavior: matchesQuery('(prefers-reduced-motion: reduce)')
+                  ? 'auto'
+                  : 'smooth',
+                block: 'start',
+              })
+            }
+            className="absolute right-3 bottom-3 z-20 inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs font-semibold whitespace-nowrap text-brand shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40 lg:hidden"
+          >
+            <SlidersHorizontalIcon className="size-3.5" />
+            Adjust
+          </button>
         ) : null}
         {texts.length ? (
           <p className="pointer-events-none absolute bottom-3 left-3 z-20 inline-flex items-center gap-1.5 rounded-full border bg-background/90 px-3 py-1 text-xs font-medium whitespace-nowrap text-muted-foreground shadow-sm">
