@@ -1,16 +1,9 @@
 'use client';
 
 import {
-  boundKey,
   fitAspect,
-  isFieldVisible,
-  materialize,
   type Placement,
-  parseAspect,
-  type Rect,
-  readPath,
   renderEngine,
-  toolHandles,
   valuesOf,
 } from '@photo/engine';
 import { getTool, presets } from '@photo/tools';
@@ -36,10 +29,13 @@ import {
   nodeOf,
   outputOf,
   type Photo,
-  type Step,
   usePhotoStore,
 } from '@/src/entities/photo';
-import { RectHandles, TransformHandles } from '@/src/features/canvas-handles';
+import {
+  RectHandles,
+  stepHandles,
+  TransformHandles,
+} from '@/src/features/canvas-handles';
 import { ImageStage, type StageImage } from '@/src/features/compare-view';
 import {
   DownloadButton,
@@ -132,38 +128,6 @@ const stageOf = (photoId: string, frame: Frame): StageImage =>
         },
       };
 
-/** On-canvas handles for the selected step, when its tool has any the user may drag. */
-function handlesFor(step: Step, lab: boolean) {
-  const tool = getTool(step.toolId);
-  const handles = tool ? toolHandles(tool) : null;
-  if (!tool || !handles) return null;
-  const layers = materialize(tool, step);
-  const key = boundKey(tool, handles.path);
-  const visible =
-    key !== undefined &&
-    isFieldVisible(tool, key, valuesOf(tool, step), layers);
-  if (!visible && !lab) return null;
-  // The picture an overlay's box takes the shape of, while drawn whole.
-  const pictures = handles.shapeOfPath
-    ? (readPath(layers, handles.shapeOfPath) as string[])
-    : [];
-  const whole = readPath(layers, handles.fitPath) === 'contain';
-  const layer = layers.find((l) => l.id === handles.layerId);
-  return {
-    type: handles.type,
-    path: handles.path,
-    shapeOf: whole ? pictures[0] : undefined,
-    // The shape of what the box holds when its props tell, e.g. text.
-    measured: layer && handles.aspect ? handles.aspect(layer.props) : 0,
-    value: readPath(layers, handles.path),
-    rect: readPath(layers, handles.path) as Rect,
-    aspect: handles.aspectPath
-      ? parseAspect(readPath(layers, handles.aspectPath))
-      : 0,
-    label: `${tool.name} frame`,
-  };
-}
-
 function CanvasView({ photo }: { photo: Photo }) {
   const results = usePhotoStore((s) => s.results[photo.id]);
   const tiles = results?.tiles ?? [];
@@ -178,7 +142,7 @@ function CanvasView({ photo }: { photo: Photo }) {
   const tool = node.kind === 'step' ? getTool(node.step.toolId) : undefined;
   const handles =
     node.kind === 'step' && isStepOn(photo, node.step)
-      ? handlesFor(node.step, lab)
+      ? stepHandles(node.step, lab)
       : null;
   const PresetIcon =
     node.kind === 'group'

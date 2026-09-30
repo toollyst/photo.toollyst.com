@@ -68,3 +68,27 @@ test('desktop layout shortcuts do nothing on phones', async ({ page }) => {
   await tab(page, 'Photos').click();
   await expect(ui(page).photosPanel).toBeVisible();
 });
+
+test('a new step opens where it is edited: its box on the canvas, or its settings', async ({
+  page,
+}) => {
+  const { stepsPanel, settingsPanel, canvas } = ui(page);
+  await openWithPicker(page, [photo('phone.png')]);
+  const addLayer = async (...path: string[]) => {
+    await tab(page, 'Photos').click();
+    await stepsPanel.getByRole('button', { name: 'Add layer' }).click();
+    for (const name of path) {
+      await page.getByRole('menuitem', { name, exact: true }).click();
+    }
+  };
+
+  await addLayer('Text');
+  await expect(canvas.getByRole('button', { name: /^Text box/ })).toBeVisible();
+
+  await addLayer('Adjustment', 'Levels');
+  await expect(settingsPanel).toBeVisible();
+  await expect(
+    settingsPanel.getByRole('heading', { name: 'Levels layer settings' }),
+  ).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});

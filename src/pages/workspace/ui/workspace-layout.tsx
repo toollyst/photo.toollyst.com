@@ -4,6 +4,7 @@ import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
 import { usePhotoStore } from '@/src/entities/photo';
+import { stepHandles } from '@/src/features/canvas-handles';
 import { useCommandPaletteShortcut } from '@/src/features/command-palette';
 import { FileDropArea, usePastePhotos } from '@/src/features/open-photo';
 import {
@@ -39,6 +40,23 @@ import { StepsPanel } from '@/src/widgets/steps-panel';
 import { ToolsPanel } from '@/src/widgets/tools-panel';
 
 const isCompact = () => matchesQuery(COMPACT_QUERY);
+
+/**
+ * Where a step just added is edited on phones: the canvas when it has a box
+ * to drag there (a logo, placed text), its settings otherwise.
+ */
+function newStepView() {
+  const { activeId, photos } = usePhotoStore.getState();
+  const photo = activeId ? photos[activeId] : undefined;
+  const selection = photo?.selection;
+  const step =
+    selection?.kind === 'step'
+      ? photo?.steps.find((s) => s.id === selection.stepId)
+      : undefined;
+  return step && stepHandles(step)?.type === 'transform'
+    ? 'canvas'
+    : 'settings';
+}
 
 /** Extra lines for bug reports. Counts only, never names. */
 const appDetails = () => {
@@ -114,6 +132,9 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
               if (isCompact()) layout.setMobileView('tools');
               else layout.showPane('tools');
             }}
+            onLayerAdded={() => {
+              if (isCompact()) layout.setMobileView(newStepView());
+            }}
           />
         </div>
         <Splitter
@@ -173,7 +194,7 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
           <ToolsPanel
             className="ws-tools basis-[calc(var(--ws-tools-ratio,0.44)*100%)] max-lg:hidden max-lg:flex-1 max-lg:basis-auto max-lg:group-data-[view=tools]/ws:flex"
             onToolAdded={() => {
-              if (isCompact()) layout.setMobileView('settings');
+              if (isCompact()) layout.setMobileView(newStepView());
             }}
           />
           <Splitter
