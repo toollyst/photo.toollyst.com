@@ -10,6 +10,9 @@
   --success: oklch(0.52 0.14 155);
   --warning: oklch(0.56 0.15 60);
   --checker: oklch(0.93 0.004 264);
+  --histogram-red: oklch(0.63 0.22 27);
+  --histogram-green: oklch(0.65 0.18 145);
+  --histogram-blue: oklch(0.55 0.2 260);
 }
 
 .dark {
@@ -18,6 +21,9 @@
   --success: oklch(0.76 0.14 155);
   --warning: oklch(0.8 0.13 75);
   --checker: oklch(0.2 0.004 264);
+  --histogram-red: oklch(0.7 0.19 25);
+  --histogram-green: oklch(0.75 0.17 145);
+  --histogram-blue: oklch(0.68 0.16 255);
 }
 
 @theme inline {
@@ -26,6 +32,9 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-checker: var(--checker);
+  --color-histogram-red: var(--histogram-red);
+  --color-histogram-green: var(--histogram-green);
+  --color-histogram-blue: var(--histogram-blue);
 }
 
 @utility bg-checkerboard {

@@ -13,14 +13,18 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
+  type Frame,
+  inputAt,
   insertionIndex,
   isStepOn,
   nodeOf,
   outputOf,
   type Photo,
+  sourceFrame,
   usePhotoStore,
 } from '@/src/entities/photo';
 import { TileDownloads } from '@/src/features/download-image';
+import { Histogram } from '@/src/features/histogram';
 import {
   copyToolSnippet,
   LayerInspector,
@@ -88,6 +92,15 @@ function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
   );
 }
 
+/** The levels of what the selected node shows, under its header. */
+function NodeHistogram({ photoId, frame }: { photoId: string; frame: Frame }) {
+  return (
+    <div className="px-4 pt-4">
+      <Histogram photoId={photoId} frame={frame} />
+    </div>
+  );
+}
+
 /** EXIF details of the source file, read after mount. */
 function useMetadata(blob: Blob): PhotoMetadata | null {
   const [metadata, setMetadata] = useState<PhotoMetadata | null>(null);
@@ -116,6 +129,7 @@ function SourceSettings({ photo }: { photo: Photo }) {
           <p>The photo as you opened it. Steps never change it.</p>
         </HelpTip>
       </Header>
+      <NodeHistogram photoId={photo.id} frame={sourceFrame(photo)} />
       <Facts
         rows={[
           ['File', photo.name],
@@ -177,6 +191,7 @@ function PhotoSettings({ photo }: { photo: Photo }) {
             Preset
           </span>
         </Header>
+        <NodeHistogram photoId={photo.id} frame={node.frame} />
         <div
           className={cn(
             'grid grid-cols-1 gap-3 px-4 py-4',
@@ -262,6 +277,7 @@ function PhotoSettings({ photo }: { photo: Photo }) {
             </p>
           </HelpTip>
         </Header>
+        <NodeHistogram photoId={photo.id} frame={node.frame} />
         <div className={cn('px-4 py-4', !step.enabled && 'opacity-60')}>
           <ToolForm
             tool={tool}
@@ -309,6 +325,10 @@ function PhotoSettings({ photo }: { photo: Photo }) {
             </p>
           </HelpTip>
         </Header>
+        <NodeHistogram
+          photoId={photo.id}
+          frame={inputAt(photo, results, photo.steps.length)}
+        />
         <Facts
           rows={[
             ['Size', formatDimensions(output.width, output.height)],
