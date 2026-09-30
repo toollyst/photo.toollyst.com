@@ -134,11 +134,16 @@ type PhotoActions = {
   /** Sets the settings of a step pinned for Quick view; none unpins them all. */
   setStepKnobs: (photoId: string, stepId: string, knobs: Knobs) => void;
   /** Sets one layer prop (`<layerId>.<prop>`), from canvas handles or the lab inspector. */
+  /**
+   * Quick edits of the same prop merge into one undo; `separate` keeps this
+   * one on its own, e.g. a brush stroke.
+   */
   editStepProp: (
     photoId: string,
     stepId: string,
     path: string,
     value: unknown,
+    options?: { separate?: boolean },
   ) => void;
   moveStep: (photoId: string, from: number, to: number) => void;
   removeStep: (photoId: string, index: number) => void;
@@ -822,7 +827,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       );
     },
 
-    editStepProp: (photoId, stepId, path, value) => {
+    editStepProp: (photoId, stepId, path, value, options) => {
       const step = get().photos[photoId]?.steps.find((s) => s.id === stepId);
       const tool = step ? getTool(step.toolId) : undefined;
       if (!step || !tool) return;
@@ -838,7 +843,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           selection: photo.selection,
         }),
         {
-          key: `prop:${stepId}:${path}`,
+          key: options?.separate ? undefined : `prop:${stepId}:${path}`,
           delay: EDIT_DELAY_MS,
           settle: EDIT_SETTLE_MS,
         },
