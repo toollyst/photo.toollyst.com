@@ -2,6 +2,7 @@
 
 import {
   fitAspect,
+  layerKindOf,
   type Placement,
   renderEngine,
   valuesOf,
@@ -22,9 +23,10 @@ import {
   SplitSquareHorizontalIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import {
   type Frame,
+  inputAt,
   isStepOn,
   nodeOf,
   outputOf,
@@ -32,6 +34,10 @@ import {
   usePhotoStore,
 } from '@/src/entities/photo';
 import {
+  boundsOf,
+  CanvasPicker,
+  drawnPlacement,
+  placedItems,
   RectHandles,
   stepHandles,
   TransformHandles,
@@ -55,6 +61,9 @@ import { cn } from '@/src/shared/lib/utils';
 import { IconButton } from '@/src/shared/ui/icon-button';
 import { ButtonGroup } from '@/src/shared/ui/shadcn/button-group';
 
+/** Set while the stage shows rulers, so status chips sit below the top one. */
+const RulersShown = createContext(false);
+
 function Chip({
   tone,
   children,
@@ -62,10 +71,13 @@ function Chip({
   tone: 'busy' | 'warn' | 'error' | 'info';
   children: React.ReactNode;
 }) {
+  const lowered = useContext(RulersShown);
   return (
     <span
       className={cn(
-        'absolute top-3 right-3 z-10 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-2xl border bg-background px-3 py-1 text-xs font-medium shadow-sm [&_svg]:size-3.5 [&_svg]:shrink-0',
+        'absolute right-3 z-20 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-2xl border bg-background px-3 py-1 text-xs font-medium shadow-sm [&_svg]:size-3.5 [&_svg]:shrink-0',
+        // Below the top ruler when it shows.
+        lowered ? 'top-8' : 'top-3',
         tone === 'busy' && 'text-brand',
         tone === 'warn' && 'text-warning',
         tone === 'error' && 'text-destructive',
@@ -161,6 +173,43 @@ function CanvasView({ photo }: { photo: Photo }) {
   // A frame (crop, blur area) is drawn over the step's input; an overlay's
   // box sits over the result, so you see it as you move it.
   const overInput = editing && handles?.type === 'rect';
+  const pictureAspect = (photoId: string) => {
+    const { photos, results: all } = usePhotoStore.getState();
+    const other = photos[photoId];
+    if (!other) return 0;
+    const size = outputOf(other, all[photoId]);
+    return size.height ? size.width / size.height : 0;
+  };
+  // The frame shown, when it is a step's result: texts, images and shapes in
+  // it can be picked by clicking them.
+  const shownIndex =
+    node.kind === 'step'
+      ? node.index
+      : node.kind === 'group'
+        ? node.end
+        : node.kind === 'output'
+          ? photo.steps.length - 1
+          : -1;
+  const shownFrame = inputAt(photo, results, shownIndex + 1);
+  const pickable =
+    !overInput && !comparing && !tiles.length && shownIndex >= 0
+      ? placedItems(photo, shownIndex, shownFrame, pictureAspect)
+      : [];
+  // A layer added by hand gets an image editor's rulers, marking its box.
+  const drawn =
+    node.kind === 'step' && handles?.type === 'transform'
+      ? drawnPlacement(node.step, node.frame, pictureAspect)
+      : null;
+  const rulers =
+    node.kind === 'step' && layerKindOf(node.step.toolId) && !comparing
+      ? {
+          highlight: drawn
+            ? boundsOf(drawn, node.frame)
+            : overInput && handles && node.input
+              ? fitAspect(handles.rect, handles.aspect, node.input)
+              : null,
+        }
+      : null;
 
   const title =
     node.kind === 'source'
@@ -315,86 +364,112 @@ function CanvasView({ photo }: { photo: Photo }) {
         </ButtonGroup>
       </div>
 
-      <ImageStage
-        image={image}
-        compareWith={compareWith}
-        comparing={comparing}
-        labels={{ before, after: title }}
-        alt={`${photo.name}, ${title}`}
-        overlay={
-          editing && node.kind === 'step' && handles.type === 'transform' ? (
-            <TransformHandles
-              placement={handles.value as Placement}
-              aspect={shapeAspect || handles.measured}
-              image={node.frame}
-              label={`${tool?.name ?? 'Overlay'} box`}
-              onChange={(placement) =>
-                usePhotoStore
-                  .getState()
-                  .editStepProp(photo.id, node.step.id, handles.path, placement)
-              }
-            />
-          ) : editing && node.kind === 'step' && node.input ? (
-            <RectHandles
-              rect={fitAspect(handles.rect, handles.aspect, node.input)}
-              image={node.input}
-              aspect={handles.aspect}
-              label={handles.label}
-              onChange={(rect) =>
-                usePhotoStore
-                  .getState()
-                  .editStepProp(photo.id, node.step.id, handles.path, rect)
-              }
-            />
-          ) : node.kind === 'output' && tiles.length > 1 ? (
-            <SplitLines
-              columns={Math.max(
-                1,
-                Math.round(node.asset.width / tiles[0].width),
-              )}
-              count={tiles.length}
-            />
-          ) : null
-        }
-      >
-        {computing ? (
-          <Chip tone="busy">
-            <LoaderCircleIcon className="animate-spin" />
-            <span>{status ?? 'Recalculating'}</span>
-          </Chip>
-        ) : node.kind === 'step' && node.result?.error ? (
-          <Chip tone="error">
-            <TriangleAlertIcon />
-            <span>{node.result.error}</span>
-          </Chip>
-        ) : (node.kind === 'step' && !isStepOn(photo, node.step)) ||
-          (node.kind === 'group' && !node.group.enabled) ? (
-          <Chip tone="warn">
-            <EyeOffIcon />
-            <span>Bypassed · showing its input</span>
-          </Chip>
-        ) : overInput ? (
-          <Chip tone="info">
-            <EyeIcon />
-            <span>Showing the input · drag the frame</span>
-          </Chip>
-        ) : node.kind === 'output' && results?.note ? (
-          <Chip tone="warn">
-            <InfoIcon />
-            <span>{results.note}</span>
-          </Chip>
-        ) : node.kind === 'output' && document ? (
-          <Chip tone="info">
-            <FileTextIcon />
-            <span>Saves as a PDF · {pagesLabel(document.pages)}</span>
-          </Chip>
-        ) : node.kind === 'output' && tiles.length ? (
-          <Chip tone="info">
-            <GridIcon />
-            <span>Saves as {tiles.length} images</span>
-          </Chip>
-        ) : null}
-      </ImageStage>
+      <RulersShown.Provider value={!!rulers}>
+        <ImageStage
+          image={image}
+          compareWith={compareWith}
+          comparing={comparing}
+          labels={{ before, after: title }}
+          alt={`${photo.name}, ${title}`}
+          rulers={rulers}
+          overlay={
+            <>
+              {pickable.length ? (
+                <CanvasPicker
+                  items={pickable}
+                  image={shownFrame}
+                  selectedId={
+                    editing && node.kind === 'step' ? node.step.id : undefined
+                  }
+                  onPick={(stepId) =>
+                    usePhotoStore
+                      .getState()
+                      .select(photo.id, { kind: 'step', stepId })
+                  }
+                />
+              ) : null}
+              {editing &&
+              node.kind === 'step' &&
+              handles.type === 'transform' ? (
+                <TransformHandles
+                  placement={handles.value as Placement}
+                  aspect={shapeAspect || handles.measured}
+                  image={node.frame}
+                  label={`${tool?.name ?? 'Overlay'} box`}
+                  onChange={(placement) =>
+                    usePhotoStore
+                      .getState()
+                      .editStepProp(
+                        photo.id,
+                        node.step.id,
+                        handles.path,
+                        placement,
+                      )
+                  }
+                />
+              ) : editing && node.kind === 'step' && node.input ? (
+                <RectHandles
+                  rect={fitAspect(handles.rect, handles.aspect, node.input)}
+                  image={node.input}
+                  aspect={handles.aspect}
+                  label={handles.label}
+                  onChange={(rect) =>
+                    usePhotoStore
+                      .getState()
+                      .editStepProp(photo.id, node.step.id, handles.path, rect)
+                  }
+                />
+              ) : node.kind === 'output' && tiles.length > 1 ? (
+                <SplitLines
+                  columns={Math.max(
+                    1,
+                    Math.round(node.asset.width / tiles[0].width),
+                  )}
+                  count={tiles.length}
+                />
+              ) : null}
+            </>
+          }
+        >
+          {computing ? (
+            <Chip tone="busy">
+              <LoaderCircleIcon className="animate-spin" />
+              <span>{status ?? 'Recalculating'}</span>
+            </Chip>
+          ) : node.kind === 'step' && node.result?.error ? (
+            <Chip tone="error">
+              <TriangleAlertIcon />
+              <span>{node.result.error}</span>
+            </Chip>
+          ) : (node.kind === 'step' && !isStepOn(photo, node.step)) ||
+            (node.kind === 'group' && !node.group.enabled) ? (
+            <Chip tone="warn">
+              <EyeOffIcon />
+              <span>Bypassed · showing its input</span>
+            </Chip>
+          ) : overInput ? (
+            <Chip tone="info">
+              <EyeIcon />
+              <span>Showing the input · drag the frame</span>
+            </Chip>
+          ) : node.kind === 'output' && results?.note ? (
+            <Chip tone="warn">
+              <InfoIcon />
+              <span>{results.note}</span>
+            </Chip>
+          ) : node.kind === 'output' && document ? (
+            <Chip tone="info">
+              <FileTextIcon />
+              <span>Saves as a PDF · {pagesLabel(document.pages)}</span>
+            </Chip>
+          ) : node.kind === 'output' && tiles.length ? (
+            <Chip tone="info">
+              <GridIcon />
+              <span>Saves as {tiles.length} images</span>
+            </Chip>
+          ) : null}
+        </ImageStage>
+      </RulersShown.Provider>
 
       <div className="flex shrink-0 flex-wrap gap-x-4 gap-y-1 border-t bg-sidebar px-3 py-2 font-mono text-[11.5px] text-muted-foreground">
         <span className="font-medium text-foreground">{title}</span>

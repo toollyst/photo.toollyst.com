@@ -183,3 +183,81 @@ test('an image layer places another open photo, and one undo removes it', async 
     0,
   );
 });
+
+/** Clicks a point of the canvas image, in 0–1 units of it. */
+async function clickCanvas(page: Page, x: number, y: number) {
+  const area = await page.getByTestId('canvas-picker').boundingBox();
+  if (!area) throw new Error('nothing to pick on the canvas');
+  await page.mouse.click(area.x + area.width * x, area.y + area.height * y);
+}
+
+test('clicking a layer on the canvas selects its step, topmost first', async ({
+  page,
+}) => {
+  const { stepsPanel, settingsPanel } = ui(page);
+  await addLayer(page, 'Shape', 'Rectangle');
+  await addLayer(page, 'Text');
+  const shapeRow = stepsPanel
+    .getByRole('listitem')
+    .filter({ hasText: 'Rectangle' });
+  const textRow = stepsPanel
+    .getByRole('listitem')
+    .filter({ hasText: 'Your text' });
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+
+  // The rectangle spans 30–70%; the text sits in its middle, on top.
+  await clickCanvas(page, 0.35, 0.33);
+  await expect(shapeRow).toHaveAttribute('aria-current', 'true');
+  await expect(
+    settingsPanel.getByRole('heading', { name: 'Shape layer settings' }),
+  ).toBeVisible();
+
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await clickCanvas(page, 0.5, 0.5);
+  await expect(textRow).toHaveAttribute('aria-current', 'true');
+
+  // From the shape's own view the text isn't drawn yet, so it can't be picked,
+  // and a click on nothing keeps the selection.
+  await shapeRow.getByRole('button').first().click();
+  await clickCanvas(page, 0.05, 0.05);
+  await expect(shapeRow).toHaveAttribute('aria-current', 'true');
+});
+
+test('a step that reframes the photo stops layers before it from being picked', async ({
+  page,
+}) => {
+  const { stepsPanel, toolsPanel } = ui(page);
+  await addLayer(page, 'Shape', 'Rectangle');
+  await toolsPanel.getByRole('button', { name: 'Resize Image' }).click();
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await expect(page.getByTestId('canvas-picker')).toHaveCount(0);
+});
+
+test('a manual layer shows rulers, and a drag shows what it changes', async ({
+  page,
+}) => {
+  const { stepsPanel, toolsPanel, canvas } = ui(page);
+  await toolsPanel.getByRole('button', { name: 'Add Text to Photo' }).click();
+  // A tool stays simple: no rulers.
+  await expect(page.getByTestId('rulers')).toHaveCount(0);
+
+  await addLayer(page, 'Shape', 'Rectangle');
+  await expect(page.getByTestId('rulers')).toBeVisible();
+  const box = canvas.getByRole('button', { name: /^Shape box/ });
+  const bounds = await box.boundingBox();
+  if (!bounds) throw new Error('no box');
+  await page.mouse.move(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width / 2 + 20, bounds.y + 30, {
+    steps: 4,
+  });
+  await expect(canvas.getByText(/^X -?\d+ · Y -?\d+ px$/)).toBeVisible();
+  await page.mouse.up();
+  await expect(canvas.getByText(/^X -?\d+ · Y -?\d+ px$/)).toHaveCount(0);
+
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await expect(page.getByTestId('rulers')).toHaveCount(0);
+});
