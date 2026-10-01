@@ -4,6 +4,7 @@ import { layerKindOf } from '@photo/engine';
 import { getTool, presets } from '@photo/tools';
 import {
   BookmarkIcon,
+  ChevronLeftIcon,
   ClipboardCopyIcon,
   DiamondIcon,
   ImageIcon,
@@ -19,11 +20,12 @@ import {
   type Frame,
   inputAt,
   insertionIndex,
-  isStepOn,
+  layerCount,
   nodeOf,
   outputOf,
   type Photo,
   sourceFrame,
+  stepZone,
   usePhotoStore,
 } from '@/src/entities/photo';
 import { freeWhereItWas } from '@/src/features/canvas-handles';
@@ -46,6 +48,7 @@ import {
 import { useLabMode } from '@/src/shared/lib/lab';
 import { cn } from '@/src/shared/lib/utils';
 import { HelpTip } from '@/src/shared/ui/help-tip';
+import { IconButton } from '@/src/shared/ui/icon-button';
 import { scrollAreaClass } from '@/src/shared/ui/panel';
 import { Button } from '@/src/shared/ui/shadcn/button';
 import {
@@ -56,6 +59,8 @@ import {
   EmptyTitle,
 } from '@/src/shared/ui/shadcn/empty';
 import { Input } from '@/src/shared/ui/shadcn/input';
+
+import { OutputSteps } from './output-steps';
 
 type SettingsPanelProps = { className?: string; style?: React.CSSProperties };
 
@@ -95,16 +100,25 @@ function Header({
   icon,
   title,
   srSuffix,
+  before,
   children,
 }: {
   icon: React.ReactNode;
   title: string;
   /** Read after the title; the window is already called Properties. */
   srSuffix?: string;
+  /** Before the icon, e.g. a way back to where this came from. */
+  before?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   return (
-    <header className="sticky top-0 z-10 flex min-h-11 shrink-0 items-center gap-2 border-b bg-sidebar py-1.5 pr-2 pl-4">
+    <header
+      className={cn(
+        'sticky top-0 z-10 flex min-h-11 shrink-0 items-center gap-2 border-b bg-sidebar py-1.5 pr-2',
+        before ? 'pl-2' : 'pl-4',
+      )}
+    >
+      {before}
       <span className="text-brand [&_svg]:size-4">{icon}</span>
       <h2 className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">
         {title}
@@ -162,9 +176,12 @@ function SourceSettings({ photo }: { photo: Photo }) {
   );
   return (
     <>
-      <Header icon={<ImageIcon />} title="Source">
-        <HelpTip label="About the source">
-          <p>The photo as you opened it. Layers never change it.</p>
+      <Header icon={<ImageIcon />} title="Background">
+        <HelpTip label="About the background">
+          <p>
+            The photo as you opened it, under every layer. Layers never change
+            it.
+          </p>
         </HelpTip>
       </Header>
       <NodeHistogram photoId={photo.id} frame={sourceFrame(photo)} />
@@ -309,12 +326,26 @@ function PhotoSettings({ photo }: { photo: Photo }) {
     }
     // A layer's own step: its settings are the layer's, under its name.
     const board = step.toolId === BOARD_TOOL ? boardOf(photo, step) : undefined;
+    // Canvas and export steps are the Output's settings: back to it.
+    const ofOutput = stepZone(step) !== 'layer';
     return (
       <>
         <Header
           icon={<tool.icon />}
           title={board?.name || tool.name}
           srSuffix={layerKindOf(tool.id) ? ' layer settings' : ' settings'}
+          before={
+            ofOutput ? (
+              <IconButton
+                size="icon-xs"
+                label="Back to Output"
+                icon={<ChevronLeftIcon />}
+                onClick={() =>
+                  usePhotoStore.getState().select(photo.id, { kind: 'output' })
+                }
+              />
+            ) : null
+          }
         >
           {layerKindOf(tool.id) ? (
             <span className="shrink-0 rounded-md bg-brand/10 px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-brand">
@@ -388,7 +419,7 @@ function PhotoSettings({ photo }: { photo: Photo }) {
 
   if (node.kind === 'output') {
     const output = outputOf(photo, results);
-    const on = photo.steps.filter((step) => isStepOn(photo, step)).length;
+    const layers = layerCount(photo);
     const document = results?.document;
     // A PDF output is the file people save; its pages are listed with it.
     const file = document
@@ -400,8 +431,8 @@ function PhotoSettings({ photo }: { photo: Photo }) {
         <Header icon={<DiamondIcon />} title="Output">
           <HelpTip label="About the output">
             <p>
-              The output is what all the steps produce together. To change it,
-              select a step and edit its settings, or reorder the steps.
+              The output is what all the layers make together, framed by the
+              canvas settings and saved with the export settings below.
             </p>
           </HelpTip>
         </Header>
@@ -426,9 +457,10 @@ function PhotoSettings({ photo }: { photo: Photo }) {
                 </span>
               </>,
             ],
-            ['Layers shown', `${on} of ${photo.steps.length}`],
+            ['Layers shown', `${layers.shown} of ${layers.all}`],
           ]}
         />
+        <OutputSteps photo={photo} />
         {results?.note ? (
           <p className="mx-4 rounded-xl bg-warning/10 px-3 py-2 text-xs text-warning">
             {results.note}

@@ -354,7 +354,7 @@ test('layers list the newest on top, and a drag moves a thing onto another layer
   const { stepsPanel } = ui(page);
   await addLayer(page, 'Fill', 'Color');
   // With the photo selected, not the fill's layer, the text gets its own.
-  await stepsPanel.getByRole('button', { name: /^Source/ }).click();
+  await stepsPanel.getByRole('button', { name: /^Background/ }).click();
   await addLayer(page, 'Text');
   const rows = stepsPanel.getByRole('listitem');
   // Each on a layer of its own; the text's goes right over the photo, which
@@ -364,7 +364,7 @@ test('layers list the newest on top, and a drag moves a thing onto another layer
     /^Color fill#1d4ed8/,
     /^TextLayer · 1 item/,
     /^Text“Your text”/,
-    /^Source/,
+    /^Background/,
   ]);
 
   // Dragged onto the top half of the text, the fill joins the text's layer,
@@ -379,7 +379,7 @@ test('layers list the newest on top, and a drag moves a thing onto another layer
     /^TextLayer · 2 items/,
     /^Color fill#1d4ed8/,
     /^Text“Your text”/,
-    /^Source/,
+    /^Background/,
   ]);
 });
 

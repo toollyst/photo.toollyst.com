@@ -1,6 +1,14 @@
 import { readFile } from 'node:fs/promises';
 
-import { expect, openWithPicker, photo, test, ui, zipNames } from './fixtures';
+import {
+  expect,
+  openWithPicker,
+  outputSettings,
+  photo,
+  test,
+  ui,
+  zipNames,
+} from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -16,17 +24,16 @@ test('steps copy to every other photo and undo in one go', async ({ page }) => {
   await expect(page.getByText('Layers copied to 2 photos')).toBeVisible();
 
   await photosPanel.getByRole('button', { name: /^a\.png/ }).click();
-  await expect(stepsPanel).toContainText('Resize Image');
-  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await expect(await outputSettings(page)).toContainText('Resize Image');
   await expect(canvas).toContainText('160×100');
 
   await page
     .locator('[data-slot="toast"]')
     .getByRole('button', { name: 'Undo' })
     .click();
-  await expect(stepsPanel).not.toContainText('Resize Image');
+  await expect(await outputSettings(page)).not.toContainText('Resize Image');
   await photosPanel.getByRole('button', { name: /^b\.png/ }).click();
-  await expect(stepsPanel).not.toContainText('Resize Image');
+  await expect(await outputSettings(page)).not.toContainText('Resize Image');
 });
 
 test('copying is offered only with another photo and some steps', async ({

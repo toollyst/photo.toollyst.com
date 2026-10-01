@@ -48,7 +48,7 @@ test('a layer holds what is added while it is selected', async ({ page }) => {
     /^Layer 1Layer · 2 items/,
     /^ShapeEllipse/,
     /^Text“Your text”/,
-    /^Source/,
+    /^Background/,
   ]);
 
   // Its name is changed in its settings.
@@ -75,7 +75,7 @@ test('text added with no layer selected gets a layer of its own', async ({
   await expect(stepsPanel.getByRole('listitem')).toHaveText([
     /^TextLayer · 1 item/,
     /^Text“Your text”/,
-    /^Source/,
+    /^Background/,
   ]);
 });
 
@@ -124,7 +124,7 @@ test('an effect on a layer changes only what is on it', async ({ page }) => {
   expect(await middle(page)).toEqual(PHOTO);
 
   // The same adjustment on its own changes everything under it.
-  await stepsPanel.getByRole('button', { name: /^Source/ }).click();
+  await stepsPanel.getByRole('button', { name: /^Background/ }).click();
   await addLayer(page, 'Adjustment', 'Brightness & color');
   await brightness.fill('-100');
   await brightness.press('Enter');
@@ -146,7 +146,7 @@ test('ready-made layers go on as one layer, each thing on it editable', async ({
     await expect(rows.first()).toContainText(name);
     await expect(rows.first()).toContainText(/Layer · \d+ items?/);
     await page.keyboard.press('ControlOrMeta+z');
-    await expect(rows).toHaveText([/^Source/]);
+    await expect(rows).toHaveText([/^Background/]);
   }
 
   // A sale badge: a circle and its text, on a layer of their own.
@@ -155,7 +155,7 @@ test('ready-made layers go on as one layer, each thing on it editable', async ({
     /^Sale badgeLayer · 2 items/,
     /^Text“SALE/,
     /^ShapeEllipse/,
-    /^Source/,
+    /^Background/,
   ]);
 });
 
@@ -200,7 +200,7 @@ test('a recipe can hold layers, and saved again it keeps them', async ({
     /^Footer bandLayer · 2 items/,
     /^Text“yourshop.com”/,
     /^ShapeRectangle/,
-    /^Source/,
+    /^Background/,
   ]);
 
   // Hiding the recipe hides every layer in it.

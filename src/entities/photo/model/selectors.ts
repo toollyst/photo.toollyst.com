@@ -17,6 +17,20 @@ export function stepZone(step: Pick<Step, 'toolId'>): Zone {
   return tool ? toolZone(tool) : 'layer';
 }
 
+/**
+ * What Layers counts as layers: the stack's steps, without canvas and export
+ * steps (the Output's) or the layers' own settings steps.
+ */
+export function layerCount(photo: Photo): { shown: number; all: number } {
+  const layers = photo.steps.filter(
+    (step) => stepZone(step) === 'layer' && step.toolId !== BOARD_TOOL,
+  );
+  return {
+    shown: layers.filter((step) => isStepOn(photo, step)).length,
+    all: layers.length,
+  };
+}
+
 const ZONE_ORDER: Record<Zone, number> = { canvas: 0, layer: 1, export: 2 };
 
 /**

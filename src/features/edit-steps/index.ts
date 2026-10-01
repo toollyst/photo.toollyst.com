@@ -13,4 +13,5 @@ export {
 export { pickedOn, usePicked } from './model/picked';
 export { CopyStepsButton, copyStepsToAll } from './ui/copy-steps-button';
 export { GroupActions } from './ui/group-actions';
+export { RowActions } from './ui/row-actions';
 export { StepActions } from './ui/step-actions';

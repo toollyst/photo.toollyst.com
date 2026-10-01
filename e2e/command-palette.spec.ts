@@ -1,4 +1,11 @@
-import { expect, openWithPicker, photo, test, ui } from './fixtures';
+import {
+  expect,
+  openWithPicker,
+  outputSettings,
+  photo,
+  test,
+  ui,
+} from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -53,7 +60,7 @@ test('photo commands appear once a photo is open', async ({ page }) => {
 });
 
 test('starred tools and presets come first, once each', async ({ page }) => {
-  const { toolsPanel, stepsPanel } = ui(page);
+  const { toolsPanel } = ui(page);
   const star = async (name: string) => {
     // The star shows once its row is hovered.
     const row = toolsPanel.getByRole('listitem').filter({ hasText: name });
@@ -82,5 +89,5 @@ test('starred tools and presets come first, once each', async ({ page }) => {
   await openWithPicker(page, [photo()]);
   await page.keyboard.press('ControlOrMeta+k');
   await page.getByRole('option', { name: 'Add Resize Image' }).click();
-  await expect(stepsPanel).toContainText('Resize Image');
+  await expect(await outputSettings(page)).toContainText('Resize Image');
 });

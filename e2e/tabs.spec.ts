@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import {
   expect,
   openWithPicker,
+  outputSettings,
   pasteFiles,
   photo,
   test,
@@ -152,7 +153,7 @@ test('photos added, edited and removed in another tab show up here', async ({
   await resume(page);
   await expect(photoRows).toHaveText([/shared\.png.*1 layer/, /new\.png/]);
   // The edited photo was open here; it shows the new step right away.
-  await expect(ui(page).stepsPanel).toContainText('Resize Image');
+  await expect(await outputSettings(page)).toContainText('Resize Image');
 
   await resume(other);
   const row = there.photoRows.filter({ hasText: 'new.png' });

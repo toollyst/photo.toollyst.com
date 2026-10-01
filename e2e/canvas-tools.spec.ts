@@ -99,7 +99,7 @@ test('text goes where the photo is clicked, ready to type', async ({
   await expect(stepsPanel.getByRole('listitem')).toHaveText([
     /^TextLayer · 1 item/,
     /^Text“Hello”/,
-    /^Source/,
+    /^Background/,
   ]);
   // Back to Move, with the box to drag, centered where it was clicked.
   const box = await canvas
@@ -155,6 +155,6 @@ test('the eraser needs paint to take away', async ({ page }) => {
   await drag(page, [0.1, 0.5], [0.9, 0.5]);
   await expect(page.getByText('Nothing to erase here')).toBeVisible();
   await expect(ui(page).stepsPanel.getByRole('listitem')).toHaveText([
-    /^Source/,
+    /^Background/,
   ]);
 });

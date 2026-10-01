@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import {
   expect,
   openWithPicker,
+  outputSettings,
   photo,
   stubCutoutModel,
   test,
@@ -28,17 +29,17 @@ test('a recipe goes in as one row, its canvas and export steps apart, and one un
   const list = await presetList(page);
   await list.getByRole('button', { name: /^Instagram Post/ }).click();
   const rows = stepsPanel.getByRole('listitem');
-  // Export on top, the recipe's layers as one row, the canvas over the photo.
+  // The recipe's layers as one row over the photo; its canvas and export
+  // steps are the Output's.
   await expect(rows).toHaveText([
-    'Export',
-    /^Compress Image/,
     /^Instagram PostRecipe · 4 layers/,
-    'Canvas',
-    /^Resize for Social Media/,
-    /^Source/,
+    /^Background/,
   ]);
+  const output = await outputSettings(page);
+  await expect(output).toContainText('Compress Image');
+  await expect(output).toContainText('Resize for Social Media');
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(rows).toHaveText([/^Source/]);
+  await expect(rows).toHaveText([/^Background/]);
 });
 
 test('steps saved as a preset apply to another photo and survive a reload', async ({
@@ -64,8 +65,8 @@ test('steps saved as a preset apply to another photo and survive a reload', asyn
   await stepsPanel
     .getByRole('button', { name: 'Show the layers in My look' })
     .click();
-  await expect(stepsPanel).toContainText('Rotate & Flip');
   await expect(stepsPanel).toContainText('Black & White');
+  await expect(await outputSettings(page)).toContainText('Rotate & Flip');
 
   await page.reload();
   await expect(await presetList(page)).toContainText('My look');
@@ -115,11 +116,14 @@ test('a preset row expands to its steps, and is removed in one action', async ({
   const list = await presetList(page);
   await list.getByRole('button', { name: /^Web Ready/ }).click();
 
-  // Its canvas and export steps are always listed in their sections.
-  await expect(stepsPanel).toContainText('Resize Image');
-  await expect(stepsPanel).toContainText('Convert Image');
-  await stepsPanel.getByRole('button', { name: /^Convert Image/ }).click();
-  await expect(settingsPanel).toContainText('Convert Image');
+  // Its canvas and export steps are the Output's, listed in its Properties.
+  const output = await outputSettings(page);
+  await expect(output).toContainText('Resize Image');
+  await expect(output).toContainText('Convert Image');
+  await output.getByRole('button', { name: /^Convert Image/ }).click();
+  await expect(
+    settingsPanel.getByRole('heading', { name: /^Convert Image/ }),
+  ).toBeVisible();
   // Expanded: its layers show and one can be edited.
   await stepsPanel
     .getByRole('button', { name: 'Show the layers in Web Ready' })
@@ -133,7 +137,7 @@ test('a preset row expands to its steps, and is removed in one action', async ({
   // Removing the preset removes every step in one undoable action.
   await stepsPanel.getByRole('button', { name: /^Web Ready/ }).click();
   await settingsPanel.getByRole('button', { name: 'Remove recipe' }).click();
-  await expect(stepsPanel.getByRole('listitem')).toHaveText([/^Source/]);
+  await expect(stepsPanel.getByRole('listitem')).toHaveText([/^Background/]);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(stepsPanel).toContainText('Web Ready');
 
@@ -143,7 +147,7 @@ test('a preset row expands to its steps, and is removed in one action', async ({
   await row.getByRole('button', { name: 'Hide Web Ready' }).click();
   await expect(row).toContainText('hidden');
   await row.getByRole('button', { name: 'Remove Web Ready' }).click();
-  await expect(stepsPanel.getByRole('listitem')).toHaveText([/^Source/]);
+  await expect(stepsPanel.getByRole('listitem')).toHaveText([/^Background/]);
 });
 
 test('preset list rows apply on click and carry no menu', async ({ page }) => {
@@ -162,15 +166,12 @@ test('ungrouping a preset leaves its steps as separate rows', async ({
   const list = await presetList(page);
   await list.getByRole('button', { name: /^Email Friendly/ }).click();
   await settingsPanel.getByRole('button', { name: 'Ungroup steps' }).click();
-  // Two plain rows, each in its section, over the photo.
-  await expect(stepsPanel.getByRole('listitem')).toHaveText([
-    'Export',
-    /^Compress to Size/,
-    'Canvas',
-    /^Resize Image/,
-    /^Source/,
-  ]);
+  // Two plain steps, both the Output's: no recipe row is left.
+  await expect(stepsPanel.getByRole('listitem')).toHaveText([/^Background/]);
   await expect(stepsPanel).not.toContainText('Email Friendly');
+  const output = await outputSettings(page);
+  await expect(output).toContainText('Compress to Size');
+  await expect(output).toContainText('Resize Image');
 });
 
 test('a recipe goes to someone else as a link, layers and all', async ({

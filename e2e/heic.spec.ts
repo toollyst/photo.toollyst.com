@@ -2,6 +2,7 @@ import {
   expect,
   heicPhoto,
   openWithPicker,
+  outputSettings,
   photo,
   stubHeicDecoder,
   test,
@@ -24,11 +25,11 @@ test('the HEIC to JPG page converts every photo opened on it', async ({
 }) => {
   await stubHeicDecoder(page);
   await page.goto('/tools/heic-to-jpg');
-  const { photoRows, stepsPanel } = ui(page);
+  const { photoRows } = ui(page);
   await openWithPicker(page, [heicPhoto('one.heic'), heicPhoto('two.HEIF')]);
 
   await expect(photoRows).toHaveCount(2);
-  await expect(stepsPanel).toContainText('HEIC to JPG');
+  await expect(await outputSettings(page)).toContainText('HEIC to JPG');
 });
 
 test('a HEIC photo that can’t be decoded is reported, and others still open', async ({

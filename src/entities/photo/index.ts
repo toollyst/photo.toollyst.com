@@ -10,6 +10,7 @@ export {
   inZoneOrder,
   isStepLocked,
   isStepOn,
+  layerCount,
   nodeOf,
   outerGroupId,
   outputOf,

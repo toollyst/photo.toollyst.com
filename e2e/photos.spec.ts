@@ -21,7 +21,7 @@ test('long file names stay inside every window', async ({ page }) => {
     photo(LONG_NAME),
   ]);
   await expectNoHorizontalOverflow(page);
-  await stepsPanel.getByRole('button', { name: /^Source/ }).click();
+  await stepsPanel.getByRole('button', { name: /^Background/ }).click();
   await expectNoHorizontalOverflow(page);
 });
 
@@ -102,9 +102,9 @@ test('selecting source and output shows their facts in Properties', async ({
 }) => {
   const { stepsPanel, settingsPanel } = ui(page);
   await openWithPicker(page, [photo('facts.png', 640, 480)]);
-  await stepsPanel.getByRole('button', { name: /^Source/ }).click();
+  await stepsPanel.getByRole('button', { name: /^Background/ }).click();
   await expect(
-    settingsPanel.getByRole('heading', { name: 'Source' }),
+    settingsPanel.getByRole('heading', { name: 'Background' }),
   ).toBeVisible();
   await expect(settingsPanel).toContainText('facts.png');
   await expect(settingsPanel).toContainText('640×480');

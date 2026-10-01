@@ -31,14 +31,18 @@ async function workspace(page: import('@playwright/test').Page) {
   await toolsPanel.getByRole('button', { name: 'Blur Image' }).click();
   // A preset row, expanded, so group rows and their inner steps are covered.
   await toolsPanel.getByRole('tab', { name: /^Recipes/ }).click();
-  await toolsPanel.getByRole('button', { name: /^Email Friendly/ }).click();
+  await toolsPanel.getByRole('button', { name: /^Travel Pop/ }).click();
   await stepsPanel
-    .getByRole('button', { name: 'Show the layers in Email Friendly' })
+    .getByRole('button', { name: 'Show the layers in Travel Pop' })
     .click();
   await toolsPanel.getByRole('tab', { name: /^Tools/ }).click();
-  // Export and Canvas headings, the recipe's row and its resize, compress,
-  // blur and resize, and the photo.
-  await expect(stepsPanel.getByRole('listitem')).toHaveCount(8);
+  // The recipe's row and its layers, the blur, and the photo.
+  await expect(stepsPanel.getByRole('listitem').first()).toContainText(
+    'Travel Pop',
+  );
+  await expect(stepsPanel.getByRole('listitem').last()).toContainText(
+    'Background',
+  );
   // Done calculating, so the status bar holds still while things are hovered.
   await expect(ui(page).canvas.locator('[aria-busy="true"]')).toHaveCount(0, {
     timeout: 20_000,
@@ -89,8 +93,8 @@ test('selecting tabs, photos and layers keeps every item the same size', async (
     () => tabs.nth(0).click(),
     () => tabs.nth(1).click(),
     () => photoRows.nth(1).getByRole('button').first().click(),
-    () => stepsPanel.getByRole('button', { name: /^Source/ }).click(),
-    () => stepsPanel.getByRole('button', { name: /^Resize Image/ }).click(),
+    () => stepsPanel.getByRole('button', { name: /^Background/ }).click(),
+    () => stepsPanel.getByRole('button', { name: /^Blur Image/ }).click(),
     () => stepsPanel.getByRole('button', { name: /^Output/ }).click(),
   ];
   const problems: string[] = [];

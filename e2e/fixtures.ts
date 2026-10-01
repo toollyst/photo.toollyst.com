@@ -727,6 +727,16 @@ export function layoutChanges(before: Boxes, after: Boxes, sizeOnly = false) {
   return changes;
 }
 
+/**
+ * Canvas and export steps (crop, resize, format…) are the Output's, not
+ * layers: selects the Output and gives its Properties, which list them.
+ */
+export async function outputSettings(page: Page) {
+  const { stepsPanel, settingsPanel } = ui(page);
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  return settingsPanel;
+}
+
 /** RGB of the finished output at fractions of its width and height. */
 export async function outputPixels(page: Page, points: [number, number][]) {
   const { canvas } = ui(page);

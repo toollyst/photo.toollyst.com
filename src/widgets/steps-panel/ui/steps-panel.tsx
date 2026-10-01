@@ -26,6 +26,7 @@ import {
   type Step,
   type StepRow,
   stepRows,
+  stepZone,
   usePhotoStore,
   zoneSpans,
 } from '@/src/entities/photo';
@@ -178,7 +179,6 @@ function Pipeline({
 
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const spans = zoneSpans(photo);
-  const rows = stepRows(photo, ...spans.layer);
   // Which groups are open is this tab's view state: never saved, never undone.
   const toggle = (groupId: string) =>
     setExpanded((current) => {
@@ -344,7 +344,7 @@ function Pipeline({
       ? 'hidden'
       : group.board
         ? items
-          ? `Layer · ${items} ${items === 1 ? 'item' : 'items'}`
+          ? `Layer · ${items} ${group.adjusts ? (items === 1 ? 'tool' : 'tools') : items === 1 ? 'item' : 'items'}`
           : 'Empty layer'
         : `${group.toolId ? 'Tool' : 'Recipe'} · ${size} ${size === 1 ? 'layer' : 'layers'}`;
     return (
@@ -465,26 +465,6 @@ function Pipeline({
       }),
     );
 
-  const heading = (label: string) => (
-    <li className="px-2 pt-2 pb-0.5">
-      <h3 className="text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase">
-        {label}
-      </h3>
-    </li>
-  );
-  const hasExport = spans.export[0] < spans.export[1];
-
-  const zoneRows = (zone: 'canvas' | 'export') => {
-    const [from, to] = spans[zone];
-    if (from === to) return null;
-    return (
-      <>
-        {heading(zone === 'canvas' ? 'Canvas' : 'Export')}
-        {renderRows(from, to)}
-      </>
-    );
-  };
-
   const sourceRow = (
     <li
       aria-current={isSelected(photo.selection, 'source')}
@@ -500,7 +480,7 @@ function Pipeline({
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5 text-sm font-medium">
             <ImageIcon className="size-3.5 text-muted-foreground" />
-            Source
+            Background
           </span>
           <span className="block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
             {formatImageType(photo.source.type)} ·{' '}
@@ -517,13 +497,8 @@ function Pipeline({
       className="@container grid grid-cols-1 gap-0.5"
       aria-label={`${photo.name} layers`}
     >
-      {zoneRows('export')}
-      {hasExport && rows.length ? (
-        // The panel's own title names the layers; a line sets them apart.
-        <li aria-hidden="true" className="mx-2 my-1 h-px bg-border" />
-      ) : null}
+      {/* Only layers: canvas and export steps are the Output's, in Properties. */}
       {renderRows(...spans.layer)}
-      {zoneRows('canvas')}
       {sourceRow}
     </ol>
   );
@@ -538,10 +513,19 @@ function OutputRow({
 }) {
   const computing = usePhotoStore((s) => s.computing[photo.id] ?? false);
   const output = outputOf(photo, results);
+  const { selection } = photo;
+  const selected =
+    selection.kind === 'step'
+      ? photo.steps.find((step) => step.id === selection.stepId)
+      : undefined;
   return (
     <div className="shrink-0 border-t px-2 py-1.5">
       <div
-        aria-current={isSelected(photo.selection, 'output')}
+        // Canvas and export steps are the Output's: picking one keeps it lit.
+        aria-current={
+          isSelected(photo.selection, 'output') ||
+          (selected !== undefined && stepZone(selected) !== 'layer')
+        }
         className={rowClass}
       >
         <button

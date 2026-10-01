@@ -2,7 +2,15 @@ import { readFile } from 'node:fs/promises';
 
 import type { Page } from '@playwright/test';
 
-import { expect, openWithPicker, photo, test, ui, zipNames } from './fixtures';
+import {
+  expect,
+  openWithPicker,
+  outputSettings,
+  photo,
+  test,
+  ui,
+  zipNames,
+} from './fixtures';
 
 /** Downloads the output from the canvas header and returns it as text. */
 async function downloadPdf(page: Page, name: RegExp) {
@@ -34,8 +42,8 @@ test('photos opened on a PDF page become one PDF, in the order they came', async
     'aria-selected',
     'true',
   );
-  await expect(stepsPanel).toContainText('JPG to PDF');
-  await expect(stepsPanel).toContainText('3 pages · A4');
+  await expect(await outputSettings(page)).toContainText('JPG to PDF');
+  await expect(await outputSettings(page)).toContainText('3 pages · A4');
 
   await stepsPanel.getByRole('button', { name: /^Output/ }).click();
   await expect(canvas).toContainText('Saves as a PDF · 3 pages');
@@ -55,7 +63,7 @@ test('a PDF drops the page of a photo that is removed', async ({ page }) => {
   await page.goto('/tools/image-to-pdf');
   const { stepsPanel, photosPanel } = ui(page);
   await openWithPicker(page, [photo('one.png'), photo('two.png')]);
-  await expect(stepsPanel).toContainText('2 pages');
+  await expect(await outputSettings(page)).toContainText('2 pages');
 
   const two = photosPanel.getByRole('listitem').filter({ hasText: 'two.png' });
   await two.hover();
@@ -74,7 +82,7 @@ test('photo-size pages and Download all both save the PDF', async ({
   await settingsPanel
     .getByRole('combobox', { name: 'Page size' })
     .selectOption('Same as photo');
-  await expect(stepsPanel).toContainText('Photo size');
+  await expect(await outputSettings(page)).toContainText('Photo size');
 
   await stepsPanel.getByRole('button', { name: /^Output/ }).click();
   const pdf = await downloadPdf(page, /^Download PDF/);

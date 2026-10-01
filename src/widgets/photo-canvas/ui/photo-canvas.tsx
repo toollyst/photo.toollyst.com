@@ -32,6 +32,7 @@ import {
   inputAt,
   isStepLocked,
   isStepOn,
+  layerCount,
   nodeOf,
   outputOf,
   type Photo,
@@ -368,7 +369,7 @@ function CanvasView({ photo }: { photo: Photo }) {
 
   const title =
     node.kind === 'source'
-      ? 'Source'
+      ? 'Background'
       : node.kind === 'output'
         ? 'Output'
         : node.kind === 'group'
@@ -387,7 +388,7 @@ function CanvasView({ photo }: { photo: Photo }) {
     node.kind === 'step' ? node.index : node.kind === 'group' ? node.start : 0;
   const previous =
     first > 0 ? getTool(photo.steps[first - 1].toolId) : undefined;
-  const before = previous?.name ?? 'Source';
+  const before = previous?.name ?? 'Background';
   const baseName = stripExtension(photo.name);
   const part =
     node.kind === 'step'
@@ -433,7 +434,7 @@ function CanvasView({ photo }: { photo: Photo }) {
             : ''
           : 'hidden · shows what is under it'
         : node.kind === 'output'
-          ? `${photo.steps.filter((s) => isStepOn(photo, s)).length} of ${photo.steps.length} layers shown`
+          ? `${layerCount(photo).shown} of ${layerCount(photo).all} layers shown`
           : photo.name;
 
   const stepFile = (key: string) => () => {

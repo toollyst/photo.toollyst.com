@@ -37,7 +37,7 @@ async function walkThroughEverything(page: Page) {
     await expectNoCutText(page, `after adding ${name.split('\n')[0]}`);
   }
 
-  await stepsPanel.getByRole('button', { name: /^Source/ }).click();
+  await stepsPanel.getByRole('button', { name: /^Background/ }).click();
   await expectNoCutText(page, 'with the source selected');
   await stepsPanel.getByRole('button', { name: /^Output/ }).click();
   await expectNoCutText(page, 'with the output selected');

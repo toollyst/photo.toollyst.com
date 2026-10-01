@@ -28,7 +28,7 @@ test('the picker opens a photo into a new tab with its source and output', async
   );
   await expect(canvas.getByRole('img', { name: /beach\.png/ })).toBeVisible();
   await expect(
-    stepsPanel.getByRole('button', { name: /^Source/ }),
+    stepsPanel.getByRole('button', { name: /^Background/ }),
   ).toBeVisible();
   await expect(
     stepsPanel.getByRole('button', { name: /^Output/ }),

@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test';
 
-import { expect, openWithPicker, photo, test, ui } from './fixtures';
+import {
+  expect,
+  openWithPicker,
+  outputSettings,
+  photo,
+  test,
+  ui,
+} from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -19,7 +26,7 @@ const toolRow = (page: Page, name: string) =>
 test('a starred tool is pinned to the top and stays in its category', async ({
   page,
 }) => {
-  const { toolsPanel, stepsPanel } = ui(page);
+  const { toolsPanel } = ui(page);
   await expect(starredSection(page)).toBeHidden();
 
   const row = toolRow(page, 'Resize Image');
@@ -44,7 +51,7 @@ test('a starred tool is pinned to the top and stays in its category', async ({
   await starred
     .getByRole('button', { name: 'Resize Image', exact: true })
     .click();
-  await expect(stepsPanel).toContainText('Resize Image');
+  await expect(await outputSettings(page)).toContainText('Resize Image');
 
   // Unstarring from the pinned row empties the section.
   await starred.getByRole('button', { name: 'Unstar Resize Image' }).click();

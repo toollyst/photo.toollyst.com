@@ -108,7 +108,7 @@ test('pixels let go under a small memory budget are computed again when needed',
       .getByRole('button', { name: new RegExp(`^${name}`) })
       .click();
     // The source is a file, so the step's picture starts from a blank canvas.
-    await stepsPanel.getByRole('button', { name: /^Source/ }).click();
+    await stepsPanel.getByRole('button', { name: /^Background/ }).click();
     await stepsPanel.getByRole('button', { name: /^Black & White/ }).click();
     // Away from the stripe the photo is orange; the step makes it gray.
     await expect

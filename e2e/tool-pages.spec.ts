@@ -17,18 +17,18 @@ test('a photo opened on a tool page starts with that tool', async ({
   ).toBeVisible();
 
   await openWithPicker(page, [photo()]);
-  await expect(stepsPanel.getByRole('listitem')).toHaveCount(3);
-  await expect(stepsPanel).toContainText('Resize Image');
+  // A canvas step: no layer row; its settings open in Properties.
+  await expect(stepsPanel.getByRole('listitem')).toHaveText([/^Background/]);
   await expect(settingsPanel).toContainText('Resize Image settings');
 });
 
 test('a pasted photo on a tool page starts with that tool too', async ({
   page,
 }) => {
-  const { stepsPanel } = ui(page);
+  const { settingsPanel } = ui(page);
   await page.goto('/tools/crop-image');
   await pasteFiles(page, [photo()]);
-  await expect(stepsPanel).toContainText('Crop Image');
+  await expect(settingsPanel).toContainText('Crop Image settings');
 });
 
 test('the start page links to every tool page', async ({ page }) => {
@@ -53,6 +53,6 @@ test('leaving a tool page stops adding its tool', async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
 
   await openWithPicker(page, [photo()]);
-  await expect(stepsPanel.getByRole('listitem')).toHaveText([/^Source/]);
+  await expect(stepsPanel.getByRole('listitem')).toHaveText([/^Background/]);
   await expect(stepsPanel).not.toContainText('Resize Image');
 });

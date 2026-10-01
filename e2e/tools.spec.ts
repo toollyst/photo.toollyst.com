@@ -7,6 +7,7 @@ import {
   LONG_NAME,
   openWithPicker,
   outputPixels,
+  outputSettings,
   photo,
   solidPhoto,
   test,
@@ -24,8 +25,8 @@ test('a tool renders in the worker and its form updates the output', async ({
   await openWithPicker(page, [photo('photo.png', 320, 200)]);
   await toolsPanel.getByRole('button', { name: 'Resize Image' }).click();
 
-  await expect(stepsPanel.getByRole('listitem')).toHaveCount(3);
-  await expect(stepsPanel).toContainText('Resize Image');
+  // A canvas step: no layer row; its settings open in Properties.
+  await expect(stepsPanel.getByRole('listitem')).toHaveText([/^Background/]);
   await expect(settingsPanel).toContainText('Resize Image settings');
 
   // Default is 50%.
@@ -33,7 +34,7 @@ test('a tool renders in the worker and its form updates the output', async ({
   await expect(canvas).toContainText('160×100');
 
   const scale = settingsPanel.getByRole('spinbutton');
-  await stepsPanel.getByRole('button', { name: /^Resize Image/ }).click();
+  await settingsPanel.getByRole('button', { name: /^Resize Image/ }).click();
   await settingsPanel.getByRole('spinbutton').first().fill('25');
   await expect(scale.first()).toHaveValue('25');
   await stepsPanel.getByRole('button', { name: /^Output/ }).click();
@@ -76,18 +77,20 @@ test('crop shows a frame on the canvas that moves with the keyboard', async ({
 test('undo removes an added tool and redo brings it back', async ({ page }) => {
   const { toolsPanel, stepsPanel } = ui(page);
   await openWithPicker(page, [photo()]);
-  await toolsPanel.getByRole('button', { name: 'Rotate & Flip' }).click();
-  await expect(stepsPanel).toContainText('Rotate & Flip');
+  await toolsPanel.getByRole('button', { name: 'Sharpen Image' }).click();
+  await expect(stepsPanel).toContainText('Sharpen Image');
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(stepsPanel).not.toContainText('Rotate & Flip');
+  await expect(stepsPanel).not.toContainText('Sharpen Image');
   await page.keyboard.press('ControlOrMeta+Shift+z');
-  await expect(stepsPanel).toContainText('Rotate & Flip');
+  await expect(stepsPanel).toContainText('Sharpen Image');
 });
 
 test('each step row bypasses and removes its own step', async ({ page }) => {
   const { toolsPanel, stepsPanel } = ui(page);
   await openWithPicker(page, [photo()]);
-  await toolsPanel.getByRole('button', { name: 'Rotate & Flip' }).click();
+  await toolsPanel.getByRole('button', { name: 'Sharpen Image' }).click();
+  // Off it, so the next tool is a layer of its own rather than on it.
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
   await toolsPanel
     .getByRole('button', { name: 'Black & White', exact: true })
     .click();
@@ -118,15 +121,15 @@ test('each step row bypasses and removes its own step', async ({ page }) => {
   await turnOn.click();
   await expect(bw).not.toContainText('hidden');
 
-  const rotate = stepsPanel
+  const sharpen = stepsPanel
     .getByRole('listitem')
-    .filter({ hasText: 'Rotate & Flip' });
-  await rotate.hover();
-  await rotate.getByRole('button', { name: 'Remove Rotate & Flip' }).click();
-  await expect(stepsPanel).not.toContainText('Rotate & Flip');
+    .filter({ hasText: 'Sharpen Image' });
+  await sharpen.hover();
+  await sharpen.getByRole('button', { name: 'Remove Sharpen Image' }).click();
+  await expect(stepsPanel).not.toContainText('Sharpen Image');
   await expect(stepsPanel).toContainText('Black & White');
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(stepsPanel).toContainText('Rotate & Flip');
+  await expect(stepsPanel).toContainText('Sharpen Image');
 });
 
 test('lab mode lists engine layers and every layer prop', async ({ page }) => {
@@ -252,7 +255,7 @@ test('a size-limit page starts at its limit and saves a JPEG under it', async ({
   const { stepsPanel, settingsPanel } = ui(page);
   await page.goto('/tools/compress-to-20kb');
   await openWithPicker(page, [photo('big.png', 800, 600)]);
-  await expect(stepsPanel).toContainText('Compress to 20 KB');
+  await expect(await outputSettings(page)).toContainText('Compress to 20 KB');
   await stepsPanel.getByRole('button', { name: /^Output/ }).click();
   await expect(settingsPanel).toContainText('JPEG');
   const size = await settingsPanel
@@ -331,7 +334,10 @@ test('a passport photo crops to the chosen document size', async ({ page }) => {
   await expect(canvas).toContainText('413×531');
   await expect(canvas).toContainText('JPEG');
 
-  await stepsPanel.getByRole('button', { name: /^Passport Photo/ }).click();
+  // A canvas step: it is under the Output's settings.
+  await (await outputSettings(page))
+    .getByRole('button', { name: /^Passport Photo/ })
+    .click();
   await settingsPanel
     .getByRole('combobox', { name: 'Photo size' })
     .selectOption('2 × 2 in · US, India');

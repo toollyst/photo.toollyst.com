@@ -28,6 +28,6 @@ test('the settings show the levels of the selected step', async ({ page }) => {
   await expect.poll(() => sameRedAndBlue(histogram)).toBe(true);
   expect(await histogram.boundingBox()).toEqual(box);
 
-  await stepsPanel.getByRole('button', { name: /^Source/ }).click();
+  await stepsPanel.getByRole('button', { name: /^Background/ }).click();
   await expect.poll(() => sameRedAndBlue(histogram)).toBe(false);
 });

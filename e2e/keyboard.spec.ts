@@ -50,7 +50,7 @@ test('Photoshop layer keys: duplicate, group, ungroup, order, select, delete', a
     /^TextLayer · 2 items/,
     /^Text“Your text”/,
     /^Text“Your text”/,
-    /^Source/,
+    /^Background/,
   ]);
 
   // ⇧⌘G takes the layer apart: its things stay, standing alone.
@@ -58,7 +58,7 @@ test('Photoshop layer keys: duplicate, group, ungroup, order, select, delete', a
   await expect(rows).toHaveText([
     /^Text“Your text”/,
     /^Text“Your text”/,
-    /^Source/,
+    /^Background/,
   ]);
 
   // ⌘G puts the selected one on a layer of its own again.
@@ -79,7 +79,7 @@ test('Photoshop layer keys: duplicate, group, ungroup, order, select, delete', a
   await expect(rows).toHaveText([
     /^Layer 1Layer · 1 item/,
     /^Text“/,
-    /^Source/,
+    /^Background/,
   ]);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(rows).toHaveCount(4);
@@ -149,8 +149,14 @@ test('⌘-click picks several, and ⌘G puts them on one layer', async ({
   const { stepsPanel } = ui(page);
   const rows = stepsPanel.getByRole('listitem');
   await addLayer(page, 'Adjustment', 'Brightness & color');
+  // Off the new layer, so the next one is a layer of its own, not on it.
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
   await addLayer(page, 'Adjustment', 'Curves');
-  await expect(rows).toHaveText([/^Curves/, /^Brightness & color/, /^Source/]);
+  await expect(rows).toHaveText([
+    /^Curves/,
+    /^Brightness & color/,
+    /^Background/,
+  ]);
 
   await stepsPanel.getByRole('button', { name: /^Curves/ }).click();
   await stepsPanel
@@ -164,11 +170,15 @@ test('⌘-click picks several, and ⌘G puts them on one layer', async ({
     /^Layer 1Layer · 2 items/,
     /^Curves/,
     /^Brightness & color/,
-    /^Source/,
+    /^Background/,
   ]);
   // One undo takes them off the layer again.
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(rows).toHaveText([/^Curves/, /^Brightness & color/, /^Source/]);
+  await expect(rows).toHaveText([
+    /^Curves/,
+    /^Brightness & color/,
+    /^Background/,
+  ]);
 });
 
 test('? lists the keyboard shortcuts, and ⌘K opens the same list', async ({
@@ -193,7 +203,7 @@ test('⇧-click on the canvas picks several, and ⌘G groups them', async ({
   const { stepsPanel } = ui(page);
   const rows = stepsPanel.getByRole('listitem');
   const draw = async (from: [number, number], to: [number, number]) => {
-    await stepsPanel.getByRole('button', { name: /^Source/ }).click();
+    await stepsPanel.getByRole('button', { name: /^Background/ }).click();
     await page.keyboard.press('u');
     const area = await page
       .getByRole('application', { name: 'Drag to draw a shape' })
@@ -240,6 +250,7 @@ test('⌘J copies every picked layer', async ({ page }) => {
   const { stepsPanel } = ui(page);
   const rows = stepsPanel.getByRole('listitem');
   await addLayer(page, 'Adjustment', 'Brightness & color');
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
   await addLayer(page, 'Adjustment', 'Curves');
   await stepsPanel.getByRole('button', { name: /^Curves/ }).click();
   await stepsPanel

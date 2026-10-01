@@ -4,6 +4,7 @@ import {
   expect,
   jpegWithExif,
   openWithPicker,
+  outputSettings,
   photo,
   test,
   ui,
@@ -15,7 +16,7 @@ test('the source shows what the file records, and one click removes it', async (
   await page.goto('/');
   const { stepsPanel, settingsPanel, canvas } = ui(page);
   await openWithPicker(page, [await jpegWithExif(page)]);
-  await stepsPanel.getByRole('button', { name: /^Source/ }).click();
+  await stepsPanel.getByRole('button', { name: /^Background/ }).click();
 
   await expect(settingsPanel).toContainText('Google Pixel Test');
   await expect(settingsPanel).toContainText('2026-09-29 18:35');
@@ -25,7 +26,7 @@ test('the source shows what the file records, and one click removes it', async (
   );
 
   await settingsPanel.getByRole('button', { name: 'Remove metadata' }).click();
-  await expect(stepsPanel).toContainText('Remove Metadata');
+  await expect(await outputSettings(page)).toContainText('Remove Metadata');
   await stepsPanel.getByRole('button', { name: /^Output/ }).click();
   await expect(canvas).toContainText('JPEG');
   const [download] = await Promise.all([
@@ -37,7 +38,7 @@ test('the source shows what the file records, and one click removes it', async (
   expect(saved.includes(Buffer.from('Pixel Test', 'latin1'))).toBe(false);
 
   // Once the step is there, the source stops asking.
-  await stepsPanel.getByRole('button', { name: /^Source/ }).click();
+  await stepsPanel.getByRole('button', { name: /^Background/ }).click();
   await expect(settingsPanel).toContainText('Google Pixel Test');
   await expect(
     settingsPanel.getByRole('button', { name: 'Remove metadata' }),
@@ -48,7 +49,7 @@ test('photos without metadata show only the file facts', async ({ page }) => {
   await page.goto('/');
   const { stepsPanel, settingsPanel } = ui(page);
   await openWithPicker(page, [photo('plain.png')]);
-  await stepsPanel.getByRole('button', { name: /^Source/ }).click();
+  await stepsPanel.getByRole('button', { name: /^Background/ }).click();
   await expect(settingsPanel).toContainText('plain.png');
   await expect(settingsPanel).not.toContainText('Camera');
   await expect(settingsPanel).not.toContainText('Location');

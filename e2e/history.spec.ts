@@ -137,7 +137,9 @@ test('history keeps the workspace: open tabs, the active photo and each selectio
     .getByRole('button')
     .first()
     .click();
-  const source = stepsPanel.getByRole('listitem').filter({ hasText: 'Source' });
+  const source = stepsPanel
+    .getByRole('listitem')
+    .filter({ hasText: 'Background' });
   await source.getByRole('button').first().click();
   await expect(source).toHaveAttribute('aria-current', 'true');
   await expect(historyStatus).toHaveText('History on · Saved', {
@@ -154,7 +156,7 @@ test('history keeps the workspace: open tabs, the active photo and each selectio
   );
   await expect(photoRows).toHaveText([/one\.png/, /two\.png/, /three\.png/]);
   await expect(
-    stepsPanel.getByRole('listitem').filter({ hasText: 'Source' }),
+    stepsPanel.getByRole('listitem').filter({ hasText: 'Background' }),
   ).toHaveAttribute('aria-current', 'true');
   await expect(historyStatus).toHaveText('History on · Saved', {
     useInnerText: true,

@@ -139,15 +139,15 @@ test('labels stay on one line in the narrowest layout', async ({ page }) => {
   await check('layers tab');
   await toolsPanel.getByRole('tab', { name: /^Recipes/ }).click();
   await check('presets tab');
-  await toolsPanel.getByRole('button', { name: /^Email Friendly/ }).click();
+  await toolsPanel.getByRole('button', { name: /^Travel Pop/ }).click();
   await stepsPanel
-    .getByRole('button', { name: 'Show the layers in Email Friendly' })
+    .getByRole('button', { name: 'Show the layers in Travel Pop' })
     .click();
   await check('with a preset');
-  await stepsPanel.getByRole('button', { name: /^Email Friendly/ }).click();
+  await stepsPanel.getByRole('button', { name: /^Travel Pop/ }).click();
   await check('preset selected');
   await toolsPanel.getByRole('tab', { name: /^Tools/ }).click();
-  for (const name of [/^Source/, /^Output/]) {
+  for (const name of [/^Background/, /^Output/]) {
     await stepsPanel.getByRole('button', { name }).click();
     await check(`${name.source} selected`);
   }
