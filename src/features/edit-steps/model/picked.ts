@@ -1,0 +1,40 @@
+import { create } from 'zustand';
+
+/**
+ * Steps picked together with ⇧- or ⌘-click in the Layers window, for
+ * actions on several at once (⌘G, Delete, ⌘J). View state: never saved.
+ */
+type PickedState = {
+  photoId: string | null;
+  ids: string[];
+  /** Adds or takes away a step; the one selected before comes along. */
+  toggle: (photoId: string, id: string, selected?: string) => void;
+  clear: () => void;
+};
+
+export const usePicked = create<PickedState>((set, get) => ({
+  photoId: null,
+  ids: [],
+  toggle: (photoId, id, selected) => {
+    const state = get();
+    const start =
+      state.photoId === photoId
+        ? state.ids
+        : selected && selected !== id
+          ? [selected]
+          : [];
+    const ids = start.includes(id)
+      ? start.filter((other) => other !== id)
+      : [...start, id];
+    set({ photoId, ids });
+  },
+  clear: () => {
+    if (get().ids.length) set({ photoId: null, ids: [] });
+  },
+}));
+
+/** The steps picked on a photo, when there are two or more. */
+export const pickedOn = (photoId: string) => {
+  const { photoId: on, ids } = usePicked.getState();
+  return on === photoId && ids.length > 1 ? ids : null;
+};

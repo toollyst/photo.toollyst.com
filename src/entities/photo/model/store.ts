@@ -149,8 +149,11 @@ type PhotoActions = {
    * where the layer was (in its recipe, if it was in one); its own step goes.
    */
   ungroup: (photoId: string, groupId: string) => void;
-  /** Puts a step on a new layer of its own, where it was (⌘G). */
-  groupIntoBoard: (photoId: string, stepId: string, name: string) => void;
+  /**
+   * Puts steps together on a new layer, where the topmost of them was (⌘G),
+   * in their order. Steps already on a layer leave it.
+   */
+  groupIntoBoard: (photoId: string, stepIds: string[], name: string) => void;
   /**
    * Gives another photo a copy of a group as it is now, its layers and
    * settings included. A Quick group replaces that photo's own.
@@ -926,20 +929,48 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       );
     },
 
-    groupIntoBoard: (photoId, stepId, name) => {
+    groupIntoBoard: (photoId, stepIds, name) => {
       const board = getTool(BOARD_TOOL);
       const photo = get().photos[photoId];
-      const step = photo?.steps.find((s) => s.id === stepId);
-      if (!board || !photo || !step || stepZone(step) !== 'layer') return;
-      // Already on a layer: the layer is the group.
-      if (step.groupId && photo.groups[step.groupId]?.board) return;
+      if (!board || !photo) return;
+      const picked = new Set(
+        photo.steps
+          .filter(
+            (step) =>
+              stepIds.includes(step.id) &&
+              step.toolId !== BOARD_TOOL &&
+              stepZone(step) === 'layer',
+          )
+          .map((step) => step.id),
+      );
+      if (!picked.size) return;
+      const first = photo.steps.find((step) => picked.has(step.id));
+      // One step already alone on a layer: that layer is the group.
+      if (
+        picked.size === 1 &&
+        first?.groupId &&
+        photo.groups[first.groupId]?.board
+      ) {
+        return;
+      }
       const groupId = crypto.randomUUID();
-      const parentId = step.groupId;
-      change(photoId, `Group ${toolName(step.toolId)}`, (p) => {
-        const at = p.steps.findIndex((s) => s.id === stepId);
-        const steps = [...p.steps];
+      // Inside a recipe when they all were.
+      const parents = new Set(
+        photo.steps
+          .filter((step) => picked.has(step.id))
+          .map((step) => outerGroupId(photo.groups, step)),
+      );
+      const [parentId] = parents.size === 1 ? [...parents] : [undefined];
+      change(photoId, `Group into ${name}`, (p) => {
+        const moving = p.steps.filter((step) => picked.has(step.id));
+        const last = p.steps.findLastIndex((step) => picked.has(step.id));
         const own = toolSteps(board, undefined, undefined, [], groupId);
-        steps.splice(at, 1, ...own, { ...step, groupId });
+        const steps = p.steps.flatMap((step, index) => {
+          if (index === last) {
+            return [...own, ...moving.map((s) => ({ ...s, groupId }))];
+          }
+          return picked.has(step.id) ? [] : [step];
+        });
         return {
           steps,
           groups: {
@@ -949,7 +980,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
               name,
               enabled: true,
               board: true,
-              ...(parentId ? { parentId } : {}),
+              ...(parentId && parentId !== groupId ? { parentId } : {}),
             },
           },
           selection: { kind: 'step', stepId: own[0].id },

@@ -13,7 +13,7 @@ import {
   SquareStackIcon,
 } from 'lucide-react';
 import Image from 'next/image';
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import {
   BOARD_TOOL,
   groupSpan,
@@ -37,6 +37,7 @@ import {
   GroupActions,
   StepActions,
   startStepDrag,
+  usePicked,
 } from '@/src/features/edit-steps';
 import { SavePresetButton, SavePresetDialog } from '@/src/features/presets';
 import {
@@ -106,7 +107,9 @@ function Delta({ from, to }: { from: number; to: number }) {
 const dropClass =
   'relative data-[drop=after]:after:absolute data-[drop=after]:after:inset-x-1 data-[drop=after]:after:-bottom-px data-[drop=after]:after:h-0.5 data-[drop=after]:after:rounded-full data-[drop=after]:after:bg-brand data-[drop=before]:before:absolute data-[drop=before]:before:inset-x-1 data-[drop=before]:before:-top-px data-[drop=before]:before:h-0.5 data-[drop=before]:before:rounded-full data-[drop=before]:before:bg-brand';
 
-const rowClass = `${dropClass} flex items-center rounded-xl transition-colors hover:bg-muted aria-[current=true]:bg-brand/10`;
+const rowClass = `${dropClass} flex items-center rounded-xl transition-colors hover:bg-muted aria-[current=true]:bg-brand/10 data-picked:bg-brand/10`;
+
+const NONE: string[] = [];
 
 /** Rows inside a group sit in a little; on a layer inside a recipe, more. */
 const indent = (depth: number) =>
@@ -125,6 +128,11 @@ function Pipeline({
   onSelect?: () => void;
 }) {
   const [mark, setMark] = useState<DropMark>(null);
+  const picked = usePicked((s) => (s.photoId === photo.id ? s.ids : NONE));
+  // Picking ends when the selection moves on.
+  const selectionKey = JSON.stringify(photo.selection);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: clears on each new selection
+  useEffect(() => usePicked.getState().clear(), [selectionKey]);
   // Newest on top, as in Photoshop: the photo is the bottom layer.
   const layers = true;
   const { select, moveStep, insertStep, moveGroupTo } =
@@ -225,6 +233,7 @@ function Pipeline({
         key={step.id}
         draggable
         aria-current={isSelected(photo.selection, step.id)}
+        data-picked={picked.includes(step.id) || undefined}
         onDragStart={(event) =>
           startStepDrag(event, { kind: 'step', photoId: photo.id, index })
         }
@@ -246,7 +255,22 @@ function Pipeline({
         <button
           type="button"
           className={mainClass}
-          onClick={() => choose({ kind: 'step', stepId: step.id })}
+          aria-pressed={picked.includes(step.id) || undefined}
+          onClick={(event) => {
+            // ⇧- or ⌘-click picks several, for ⌘G, Delete and ⌘J together.
+            if (event.shiftKey || event.metaKey || event.ctrlKey) {
+              const { selection } = photo;
+              usePicked
+                .getState()
+                .toggle(
+                  photo.id,
+                  step.id,
+                  selection.kind === 'step' ? selection.stepId : undefined,
+                );
+              return;
+            }
+            choose({ kind: 'step', stepId: step.id });
+          }}
         >
           <Thumb
             src={result?.thumbUrl ?? inputAt(photo, results, index).thumbUrl}

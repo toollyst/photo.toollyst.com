@@ -8,6 +8,8 @@ import {
 } from '@/src/entities/photo';
 import { isModKey, isTypingTarget } from '@/src/shared/lib/keyboard';
 
+import { pickedOn, usePicked } from '../model/picked';
+
 /** `Layer 3` for a photo with two layers already. */
 const nextLayerName = (photo: Photo) =>
   `Layer ${Object.values(photo.groups).filter((group) => group.board).length + 1}`;
@@ -61,6 +63,22 @@ export function runLayerAction(photoId: string, action: LayerAction): boolean {
   const photo = store.photos[photoId];
   if (!photo) return false;
   const { selection, index, step, groupId } = selected(photo);
+  // Several picked with ⇧- or ⌘-click: they go together.
+  const picked = pickedOn(photoId);
+  if (picked && (action === 'group' || action === 'delete')) {
+    if (action === 'group') {
+      store.groupIntoBoard(photoId, picked, nextLayerName(photo));
+    } else {
+      for (const id of picked) {
+        const at = usePhotoStore
+          .getState()
+          .photos[photoId]?.steps.findIndex((s) => s.id === id);
+        if (at !== undefined && at >= 0) store.removeStep(photoId, at);
+      }
+    }
+    usePicked.getState().clear();
+    return true;
+  }
   switch (action) {
     case 'delete':
       if (groupId) store.removeGroup(photoId, groupId);
@@ -73,7 +91,7 @@ export function runLayerAction(photoId: string, action: LayerAction): boolean {
       return true;
     case 'group':
       if (!step || groupId) return false;
-      store.groupIntoBoard(photoId, step.id, nextLayerName(photo));
+      store.groupIntoBoard(photoId, [step.id], nextLayerName(photo));
       return true;
     case 'ungroup': {
       const group = groupId ?? step?.groupId;
