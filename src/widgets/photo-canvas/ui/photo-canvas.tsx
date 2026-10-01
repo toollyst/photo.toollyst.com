@@ -72,7 +72,7 @@ import {
   downloadOutputTiles,
   outputFile,
 } from '@/src/features/download-image';
-import { useLayerShortcuts } from '@/src/features/edit-steps';
+import { useLayerShortcuts, usePicked } from '@/src/features/edit-steps';
 import { UndoRedoButtons } from '@/src/features/undo-redo';
 import {
   formatBytes,
@@ -148,6 +148,8 @@ function SplitLines({ columns, count }: { columns: number; count: number }) {
 const pagesLabel = (pages: number) =>
   pages === 1 ? '1 page' : `${pages} pages`;
 
+const NO_IDS: string[] = [];
+
 /** Puts the caret in a Settings field once it is there, e.g. new text's box. */
 function focusField(id: string) {
   requestAnimationFrame(() =>
@@ -174,6 +176,7 @@ function CanvasView({ photo }: { photo: Photo }) {
   const slow = useDelayed(computing) || (computing && !!status);
   // Pro's keys; Quick (where this canvas is hidden) has its own.
   const pro = useAppViewStore((s) => s.view) === 'pro';
+  const picked = usePicked((s) => (s.photoId === photo.id ? s.ids : NO_IDS));
   useToolShortcuts(pro);
   useLayerShortcuts(photo.id, pro);
   const showRulers = useCanvasView((s) => s.rulers);
@@ -584,17 +587,32 @@ function CanvasView({ photo }: { photo: Photo }) {
                   {pickable.length ? (
                     <CanvasPicker
                       items={pickable}
+                      picked={picked}
                       image={shownFrame}
                       selectedId={
                         editing && node.kind === 'step'
                           ? node.step.id
                           : undefined
                       }
-                      onPick={(stepId) =>
+                      onPick={(stepId, adding) => {
+                        if (adding) {
+                          // ⇧-click picks several, as in the Layers window.
+                          const { selection } = photo;
+                          usePicked
+                            .getState()
+                            .toggle(
+                              photo.id,
+                              stepId,
+                              selection.kind === 'step'
+                                ? selection.stepId
+                                : undefined,
+                            );
+                          return;
+                        }
                         usePhotoStore
                           .getState()
-                          .select(photo.id, { kind: 'step', stepId })
-                      }
+                          .select(photo.id, { kind: 'step', stepId });
+                      }}
                       onDrag={(stepId, placement) => {
                         const store = usePhotoStore.getState();
                         const now = store.photos[photo.id];

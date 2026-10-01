@@ -65,9 +65,16 @@ export function runLayerAction(photoId: string, action: LayerAction): boolean {
   const { selection, index, step, groupId } = selected(photo);
   // Several picked with ⇧- or ⌘-click: they go together.
   const picked = pickedOn(photoId);
-  if (picked && (action === 'group' || action === 'delete')) {
+  if (
+    picked &&
+    (action === 'group' || action === 'delete' || action === 'duplicate')
+  ) {
     if (action === 'group') {
       store.groupIntoBoard(photoId, picked, nextLayerName(photo));
+    } else if (action === 'duplicate') {
+      for (const id of picked) {
+        store.duplicate(photoId, { kind: 'step', stepId: id });
+      }
     } else {
       for (const id of picked) {
         const at = usePhotoStore

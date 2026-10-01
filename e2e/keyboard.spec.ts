@@ -186,3 +186,67 @@ test('? lists the keyboard shortcuts, and ⌘K opens the same list', async ({
   await page.keyboard.press('Enter');
   await expect(dialog).toBeVisible();
 });
+
+test('⇧-click on the canvas picks several, and ⌘G groups them', async ({
+  page,
+}) => {
+  const { stepsPanel } = ui(page);
+  const rows = stepsPanel.getByRole('listitem');
+  const draw = async (from: [number, number], to: [number, number]) => {
+    await stepsPanel.getByRole('button', { name: /^Source/ }).click();
+    await page.keyboard.press('u');
+    const area = await page
+      .getByRole('application', { name: 'Drag to draw a shape' })
+      .boundingBox();
+    if (!area) throw new Error('no drawing area');
+    await page.mouse.move(
+      area.x + area.width * from[0],
+      area.y + area.height * from[1],
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      area.x + area.width * to[0],
+      area.y + area.height * to[1],
+      {
+        steps: 6,
+      },
+    );
+    await page.mouse.up();
+  };
+  await draw([0.05, 0.1], [0.3, 0.4]);
+  await draw([0.6, 0.5], [0.9, 0.9]);
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  const picker = await page.getByTestId('canvas-picker').boundingBox();
+  if (!picker) throw new Error('nothing to pick');
+  await page.keyboard.down('Shift');
+  await page.mouse.click(
+    picker.x + picker.width * 0.15,
+    picker.y + picker.height * 0.25,
+  );
+  await page.mouse.click(
+    picker.x + picker.width * 0.75,
+    picker.y + picker.height * 0.7,
+  );
+  await page.keyboard.up('Shift');
+  await expect(page.getByTestId('picked-outline')).toHaveCount(2);
+
+  await page.keyboard.press('ControlOrMeta+g');
+  await expect(rows.first()).toHaveText(/^Layer 3Layer · 2 items/);
+  // The two layers they came from are left empty.
+  await expect(rows.filter({ hasText: 'Empty layer' })).toHaveCount(2);
+});
+
+test('⌘J copies every picked layer', async ({ page }) => {
+  const { stepsPanel } = ui(page);
+  const rows = stepsPanel.getByRole('listitem');
+  await addLayer(page, 'Adjustment', 'Brightness & color');
+  await addLayer(page, 'Adjustment', 'Curves');
+  await stepsPanel.getByRole('button', { name: /^Curves/ }).click();
+  await stepsPanel
+    .getByRole('button', { name: /^Brightness & color/ })
+    .click({ modifiers: ['ControlOrMeta'] });
+  await page.keyboard.press('ControlOrMeta+j');
+  await expect(rows).toHaveCount(5);
+  await expect(rows.filter({ hasText: /^Curves/ })).toHaveCount(2);
+  await expect(rows.filter({ hasText: /^Brightness & color/ })).toHaveCount(2);
+});
