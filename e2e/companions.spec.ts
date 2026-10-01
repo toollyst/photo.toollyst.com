@@ -49,10 +49,10 @@ test('an effect tool brings its date as a text layer of its own', async ({
   await expect(box).toBeVisible();
   const at = await box.boundingBox();
   if (!at) throw new Error('no box');
-  const stage = await canvas
-    .locator('canvas[role="img"]')
-    .first()
-    .boundingBox();
+  // The picture's canvas, once it is on screen.
+  const picture = canvas.locator('canvas[role="img"]').first();
+  await expect(picture).toBeVisible();
+  const stage = await picture.boundingBox();
   if (!stage) throw new Error('no stage');
   // Bottom right, as the camera prints it.
   expect(at.x + at.width / 2).toBeGreaterThan(stage.x + stage.width * 0.6);

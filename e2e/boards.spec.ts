@@ -228,3 +228,43 @@ test('a recipe can hold layers, and saved again it keeps them', async ({
   await expect(rows.first()).toContainText('My promoRecipe · 3 layers');
   await expect(settingsPanel).toBeVisible();
 });
+
+test('after an undo, a row shows its picture as it was, not the undone one', async ({
+  page,
+}) => {
+  const { stepsPanel, settingsPanel } = ui(page);
+  await addLayer(page, 'Fill', 'Color');
+  const row = stepsPanel.getByRole('button', { name: /^Color fill #/ });
+  /** The middle of the row's thumbnail. */
+  const thumb = async () => {
+    await expect(
+      page
+        .getByRole('region', { name: 'Canvas', exact: true })
+        .locator('[aria-busy="true"]'),
+    ).toHaveCount(0, { timeout: 20_000 });
+    return row.locator('img').evaluate(async (img: HTMLImageElement) => {
+      const bitmap = await createImageBitmap(
+        await (await fetch(img.src)).blob(),
+      );
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('no canvas');
+      context.drawImage(bitmap, 0, 0);
+      const x = Math.floor(bitmap.width / 2);
+      const y = Math.floor(bitmap.height / 2);
+      return [...context.getImageData(x, y, 1, 1).data.slice(0, 3)];
+    });
+  };
+  await expect.poll(thumb).toEqual(FILL);
+  const color = settingsPanel
+    .getByRole('textbox', { name: 'Color', exact: true })
+    .first();
+  await color.fill('#00ff00');
+  await color.press('Enter');
+  await expect.poll(thumb).toEqual([0, 255, 0]);
+  // Out of the box, as a person would (a click elsewhere), then ⌘Z.
+  await stepsPanel.getByRole('heading', { name: 'Layers' }).click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(color).toHaveValue('#1d4ed8');
+  await expect.poll(thumb).toEqual(FILL);
+});
