@@ -1,7 +1,7 @@
 'use client';
 
-import { type LayerChoice, layerMenu } from '@photo/tools';
-import { LayersPlusIcon } from 'lucide-react';
+import { type LayerChoice, layerMenu, layerPresets } from '@photo/tools';
+import { LayersPlusIcon, WandSparklesIcon } from 'lucide-react';
 import type { Photo } from '@/src/entities/photo';
 import { cn } from '@/src/shared/lib/utils';
 import { Button } from '@/src/shared/ui/shadcn/button';
@@ -22,7 +22,7 @@ import {
   TooltipTrigger,
 } from '@/src/shared/ui/shadcn/tooltip';
 
-import { addLayer } from '../lib/add-layer';
+import { addLayer, addLayerPreset } from '../lib/add-layer';
 
 type AddLayerMenuProps = {
   photo: Photo;
@@ -74,6 +74,26 @@ export function AddLayerMenu({ photo, className, onAdded }: AddLayerMenuProps) {
       </Tooltip>
       <DropdownMenuContent align="end" className="w-auto min-w-48">
         <DropdownMenuGroup>{top.items.map(row)}</DropdownMenuGroup>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger className="gap-2.5">
+            <WandSparklesIcon className="text-muted-foreground" />
+            <span className="whitespace-nowrap">Ready-made</span>
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-auto min-w-48">
+            {layerPresets.map((preset) => (
+              <DropdownMenuItem
+                key={preset.id}
+                onClick={() => {
+                  const id = addLayerPreset(photo, preset);
+                  if (id) onAdded?.('layer:board');
+                }}
+              >
+                <preset.icon className="text-muted-foreground" />
+                <span className="whitespace-nowrap">{preset.name}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
         <DropdownMenuSeparator />
         {submenus.map((menu) => (
           <DropdownMenuSub key={menu.label}>

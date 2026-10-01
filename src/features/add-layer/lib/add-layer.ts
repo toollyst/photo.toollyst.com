@@ -1,5 +1,5 @@
 import { layerKindOf } from '@photo/engine';
-import type { LayerChoice } from '@photo/tools';
+import type { LayerChoice, LayerPreset } from '@photo/tools';
 import {
   BOARD_TOOL,
   groupSpan,
@@ -68,3 +68,7 @@ export function addLayer(
     choice.values,
   );
 }
+
+/** A ready-made layer, everything on it set up, above the selection. */
+export const addLayerPreset = (photo: Photo, preset: LayerPreset) =>
+  usePhotoStore.getState().addBoard(photo.id, preset.name, preset.items);

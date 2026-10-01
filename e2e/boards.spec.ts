@@ -131,3 +131,46 @@ test('an effect on a layer changes only what is on it', async ({ page }) => {
   const darker = await middle(page);
   expect(darker[0]).toBeLessThan(PHOTO[0] - 40);
 });
+
+test('ready-made layers go on as one layer, each thing on it editable', async ({
+  page,
+}) => {
+  const { toolsPanel, stepsPanel } = ui(page);
+  await toolsPanel.getByRole('tab', { name: /^Layers/ }).click();
+  const readyMade = toolsPanel.getByRole('region', { name: 'Ready-made' });
+  const names = await readyMade.getByRole('button').allInnerTexts();
+  expect(names.length).toBeGreaterThanOrEqual(10);
+  const rows = stepsPanel.getByRole('listitem');
+  for (const name of names) {
+    await readyMade.getByRole('button', { name, exact: true }).click();
+    await expect(rows.first()).toContainText(name);
+    await expect(rows.first()).toContainText(/Layer · \d+ items?/);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(rows).toHaveText([/^Source/]);
+  }
+
+  // A sale badge: a circle and its text, on a layer of their own.
+  await readyMade.getByRole('button', { name: 'Sale badge' }).click();
+  await expect(rows).toHaveText([
+    /^Sale badgeLayer · 2 items/,
+    /^Text“SALE/,
+    /^ShapeEllipse/,
+    /^Source/,
+  ]);
+});
+
+test('ready-made layers are in the Add layer menu and in ⌘K', async ({
+  page,
+}) => {
+  const { stepsPanel } = ui(page);
+  await addLayer(page, 'Ready-made', 'Price tag');
+  await expect(stepsPanel.getByRole('listitem').first()).toContainText(
+    'Price tag',
+  );
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('lower third');
+  await page.keyboard.press('Enter');
+  await expect(stepsPanel.getByRole('listitem').first()).toContainText(
+    'Lower third',
+  );
+});

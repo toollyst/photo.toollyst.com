@@ -4,6 +4,7 @@ import { type AnyTool, TOOL_CATEGORIES } from '@photo/engine';
 import {
   type LayerChoice,
   layerMenu,
+  layerPresets,
   listedTools,
   presets,
 } from '@photo/tools';
@@ -30,7 +31,7 @@ import {
 import { useTheme } from 'next-themes';
 import { useEffect } from 'react';
 import { insertionIndex, usePhotoStore } from '@/src/entities/photo';
-import { addLayer } from '@/src/features/add-layer';
+import { addLayer, addLayerPreset } from '@/src/features/add-layer';
 import { useAppViewStore } from '@/src/features/app-view';
 import { stepHandles } from '@/src/features/canvas-handles';
 import { useCommandPaletteStore } from '@/src/features/command-palette';
@@ -222,6 +223,29 @@ export function CommandPalette() {
                 </CommandItem>
               )),
             )}
+          </CommandGroup>
+
+          <CommandGroup heading="Ready-made layers">
+            {layerPresets.map((preset) => (
+              <CommandItem
+                key={preset.id}
+                value={`${preset.name} ready-made layer`}
+                onSelect={run(() => {
+                  if (!photo) {
+                    toast.add({
+                      title: 'Open a photo first',
+                      description:
+                        'Layers are added to the photo you have open.',
+                    });
+                    return;
+                  }
+                  addLayerPreset(photo, preset);
+                })}
+              >
+                <preset.icon />
+                {photo ? `Add ${preset.name}` : preset.name}
+              </CommandItem>
+            ))}
           </CommandGroup>
 
           {otherPresets.length ? (
