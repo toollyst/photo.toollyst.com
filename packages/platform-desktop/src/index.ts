@@ -46,16 +46,29 @@ export function createDesktopFileStore(
   };
 }
 
-/** Every service, as the desktop app provides it. */
-export function createDesktopPlatform(bridge: DesktopBridge): Platform {
+/**
+ * Every service, as the desktop app provides it. `bridge` is asked on each
+ * call, so the platform can be registered before the window has one (the
+ * page is also rendered ahead of time, with no window at all).
+ */
+export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
+  const files: DesktopBridge['files'] = {
+    read: (path) => bridge().files.read(path),
+    write: (path, data) => bridge().files.write(path, data),
+    remove: (path) => bridge().files.remove(path),
+    folders: (path) => bridge().files.folders(path),
+    usage: () => bridge().files.usage(),
+  };
   return {
     settings: createDesktopSettings(),
-    files: createDesktopFileStore(bridge.files),
+    files: createDesktopFileStore(files),
     saver: {
       save(data, fileName) {
         void data
           .arrayBuffer()
-          .then((buffer) => bridge.saveFile(fileName, new Uint8Array(buffer)));
+          .then((buffer) =>
+            bridge().saveFile(fileName, new Uint8Array(buffer)),
+          );
       },
       // The system share sheet is a phone's; the desktop saves.
       canShare: () => false,
@@ -63,7 +76,25 @@ export function createDesktopPlatform(bridge: DesktopBridge): Platform {
         throw new Error('Sharing is not available here.');
       },
     },
-    clipboard: { writeText: (text) => bridge.writeClipboard(text) },
-    agents: bridge.agents,
+    clipboard: { writeText: (text) => bridge().writeClipboard(text) },
+    agents: {
+      endpoint: () => bridge().agents.endpoint(),
+      agents: () => bridge().agents.agents(),
+      pair: (name, mode) => bridge().agents.pair(name, mode),
+      setMode: (id, mode) => bridge().agents.setMode(id, mode),
+      unpair: (id) => bridge().agents.unpair(id),
+      onChange: (listener) => bridge().agents.onChange(listener),
+      serve: (sessions) => bridge().agents.serve(sessions),
+      onShowConnections: (listener) =>
+        bridge().agents.onShowConnections(listener),
+    },
   };
+}
+
+/** The bridge the app's preload script put on the window. */
+export function windowBridge(): DesktopBridge {
+  const bridge =
+    typeof window === 'undefined' ? undefined : window.photoDesktop;
+  if (!bridge) throw new Error('This page runs only inside the desktop app.');
+  return bridge;
 }

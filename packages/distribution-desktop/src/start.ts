@@ -1,0 +1,28 @@
+import { type Host, type HostWords, registerHost } from '@photo/editor/host';
+import { registerPlatform } from '@photo/editor/platform';
+import { createDesktopPlatform, windowBridge } from '@photo/platform-desktop';
+
+/** The editor in the desktop app: history goes to the app's data folder. */
+const DESKTOP_WORDS: HostWords = {
+  device: 'this app',
+  window: 'the app',
+  history: {
+    storage: 'History uses the app’s data folder on this computer.',
+    notSynced: 'It isn’t synced. Other computers won’t see it.',
+    removedBy: 'Turning history off here deletes it.',
+  },
+};
+
+/**
+ * Starts the desktop distribution: the app's platform over its preload
+ * bridge, and the app's link and image. Call it from a module that both the
+ * server components and the client providers import, so it runs in both
+ * module graphs before anything renders.
+ */
+export function startDesktopDistribution({
+  Link,
+  Image,
+}: Pick<Host, 'Link' | 'Image'>) {
+  registerPlatform(createDesktopPlatform(windowBridge));
+  registerHost({ Link, Image, words: DESKTOP_WORDS });
+}

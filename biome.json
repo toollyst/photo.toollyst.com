@@ -200,6 +200,39 @@
       }
     },
     {
+      "includes": ["packages/distribution-desktop/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next", "next/**"],
+                    "message": "The distribution knows no router: the app hands in its link and image at start."
+                  },
+                  {
+                    "group": ["@/**"],
+                    "message": "The distribution is a package: import inside it by relative path, never the app's alias."
+                  },
+                  {
+                    "group": [
+                      "@photo/distribution-web",
+                      "@photo/platform-web",
+                      "@photo/site",
+                      "@photo/site/**"
+                    ],
+                    "message": "The desktop app ships no ads, analytics or site, and uses its own platform (@photo/platform-desktop)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/platform/**"],
       "linter": {
         "rules": {
