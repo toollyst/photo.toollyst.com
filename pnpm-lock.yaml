@@ -112,6 +112,31 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/director-providers:
+    dependencies:
+      '@photo/director':
+        specifier: workspace:*
+        version: link:../director
+      '@photo/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@photo/engine-director':
+        specifier: workspace:*
+        version: link:../engine-director
+      '@photo/engine-tools':
+        specifier: workspace:*
+        version: link:../engine-tools
+      zod:
+        specifier: 4.6.5
+        version: 4.6.5
+    devDependencies:
+      '@photo/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+
   packages/distribution-web:
     dependencies:
       '@photo/editor':

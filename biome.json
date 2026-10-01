@@ -927,6 +927,36 @@
           }
         }
       }
+    },
+    {
+      "includes": ["packages/director-providers/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/**",
+                      "@photo/**",
+                      "!@photo/director",
+                      "!@photo/engine",
+                      "!@photo/engine-tools",
+                      "!@photo/engine-director",
+                      "react",
+                      "react-dom",
+                      "zustand"
+                    ],
+                    "message": "A provider takes what it needs from the window as its Deps: no editor, no store, no render worker, no model."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "plugins": [

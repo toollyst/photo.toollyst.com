@@ -215,6 +215,11 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 
 **S4 끝**(패널 레지스트리 → ⌘K·단축키 레지스트리 → `engine-director` → 슬라이스 나누기 → `ui-fields` → 패널마다 패키지). **다음은 A1**(video를 기다리지 않음, 2026-10-02).
 
+**A1 진행 중**(2026-10-02, video와 분리해 photo가 직접 만듦):
+
+- `packages/director`(`@photo/director`): MCP 기계. video의 것을 한 번 가져와 photo에 맞춤(scope는 `read`·`render`·`propose`·`write`, `_meta` 키는 `photo/…`, 창 하나, 로컬 Principal). 단위 테스트 18개.
+- `packages/director-providers`: `schema.ts`(속성 스키마 → Zod → JSON Schema: 계획의 `propsJsonSchema`. `strokes`·`lut`는 뺌, 모든 필드에 설명, 선택 대신 nullable), document provider(읽기 `list_photos`·`get_photo`·`list_tools`·`get_tool`·`list_recipes`, 쓰기 `add_tool`·`add_layer`·`add_ready_made`·`apply_recipe`·`set_values`·`set_hidden`·`remove`·`move`·`group_into_layer`: 모두 `engine-director`의 편집을 만들어 창에 넘김), render provider(`render_photo`). 창이 채우는 `Deps`와 테스트용 메모리 창(`/testing`). 단위 테스트 125개(카탈로그의 모든 툴 스키마 포함).
+
 - 2차 점검: import 그래프가 §4의 표와 같음(달라진 것 없음).
 - 정리 1 패널 레지스트리: `packages/editor/src/shared/panels`(`definePanel`, `registerPanels`, `Place`, `windowPanels`, `mobileTabs`), 창마다 `panel.ts`, 등록은 `src/app/panels.ts`, 진입점 `@photo/editor/workspace`는 `src/app/workspace.tsx`(클라이언트 그래프에서 등록한 뒤 셸을 그림). 셸(`pages/workspace`의 `WorkspaceShell`)은 창을 import하지 않음. 패널 사이 콜백 prop은 `features/workspace-layout`의 `showCanvas`·`showTools`·`showNewStep`으로 바꿈. `stepHandles`·`freeWhereItWas`는 `entities/photo`로 옮김. 저장된 레이아웃의 `panes`는 "false일 때만 숨김"(새 패널은 저장값 없이 보임).
 - 정리 2 ⌘K·단축키 레지스트리: 패널 정의에 `commands`(Tools 창의 Starred·Tools·Elements·Ready-made·Recipes 그룹은 `widgets/tools-panel/ui/tools-commands.tsx`), `shortcuts`(Canvas tools, Layers, Quick), `boot`(Starred boot script). 명령 팔레트와 단축키 목록은 셸의 것만 직접 가짐. 화면과 순서는 그대로.
@@ -226,7 +231,7 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 
 ## 7. 아직 정하지 않은 것
 
-- 툴마다 MCP 도구 하나인가, `add_tool` 하나 + 툴 스키마 조회인가(A1, 요청 크기를 재 보고 엔지니어링 판단).
+- ~~툴마다 MCP 도구 하나인가, `add_tool` 하나 + 툴 스키마 조회인가~~ → **`add_tool` 하나 + `get_tool`로 조회**(2026-10-02). 모든 툴과 수동 레이어의 폼을 JSON Schema로 내면 합계 205 KB(107개)라 `tools/list`에 다 싣지 않습니다. 도구 15개의 목록은 16 KB 미만이고, `values`는 필드별 맵이라 그 세 도구(`add_tool`, `add_layer`, `set_values`)만 strict가 아닙니다(값은 툴의 Zod로 검사하고 맞지 않는 필드를 말해 줌).
 - 패널 패키지의 최종 분리(S4의 2차 점검 뒤. 사용자에게 보이는 동작이 갈리면 묻습니다).
 - Quick의 자연어 입력 자리. 화면을 만들 때 사용자에게 보여 주고 정합니다.
 - AI 패널의 모델: BYOK, 우리 AI, 또는 둘 다. 우리 AI면 프록시 서버와 무료 한도(대전제 2를 바꾸는 일).

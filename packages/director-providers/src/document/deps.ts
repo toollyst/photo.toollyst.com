@@ -1,0 +1,51 @@
+import type { ToolContext } from '@photo/director';
+import type { PresetStep } from '@photo/engine';
+import type { Edit, PhotoDocument } from '@photo/engine-director';
+
+/** An open photo, as a call sees it. */
+export type PhotoView = {
+  id: string;
+  /** The file's name, as the person opened it. */
+  name: string;
+  /** The file as opened, in pixels. */
+  width: number;
+  height: number;
+  /**
+   * What is done to it: its steps, groups and selection, with the changes
+   * proposed and not yet accepted applied, so a call reads what the calls
+   * before it changed.
+   */
+  document: PhotoDocument;
+  /** Whether part of that is a proposal the person has not accepted yet. */
+  proposed: boolean;
+};
+
+/** A recipe the person saved, besides the built-in ones. */
+export type SavedRecipe = { id: string; name: string; steps: PresetStep[] };
+
+/** How the window took an edit. */
+export type Taken =
+  /** Drafted: the person accepts or discards it. */
+  | 'proposed'
+  /** Committed: one undo takes it back. */
+  | 'applied';
+
+export type DocumentDeps = {
+  /** The open photos in their order, and which one is being edited. */
+  photos(context: ToolContext): {
+    photos: PhotoView[];
+    activeId: string | null;
+  };
+  /** The recipes this person saved. */
+  recipes(context: ToolContext): SavedRecipe[];
+  /**
+   * Takes an edit of a photo (worked out from its `document` above). The
+   * window drafts it as a proposal, or commits it when the caller may write.
+   * Commits and proposals happen there, never here.
+   */
+  apply(
+    context: ToolContext,
+    photoId: string,
+    edit: Edit<unknown>,
+  ): Taken | Promise<Taken>;
+};

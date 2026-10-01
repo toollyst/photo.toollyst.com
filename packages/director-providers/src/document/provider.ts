@@ -1,0 +1,15 @@
+import type { Provider } from '@photo/director';
+
+import type { DocumentDeps } from './deps';
+import { readTools } from './read';
+import { writeTools } from './write';
+
+/**
+ * The document provider: the open photos, what is done to each, the tool
+ * catalogue and the recipes as tools to read, and every edit as a tool that
+ * hands an edit to the window.
+ */
+export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
+  name: 'document',
+  tools: [...readTools(deps), ...writeTools(deps)],
+});
