@@ -285,7 +285,7 @@ test('a brush mask is painted and erased on the canvas, one undo per stroke', as
   expect(near(onStroke, FILL)).toBe(true);
   expect(near(away, PHOTO)).toBe(true);
 
-  await canvas.getByRole('button', { name: 'Erase' }).click();
+  await canvas.getByRole('button', { name: 'Erase', exact: true }).click();
   await paint(page, [0.4, 0.5], [0.6, 0.5]);
   await expect(brush).toHaveAttribute('data-strokes', '2');
   [onStroke] = await layerOutput(page);
@@ -458,7 +458,7 @@ test('the brush tints what is painted, and keys change it: [ ] size, X erase', a
   await page.keyboard.press('[');
   await expect(size).toHaveValue('9');
 
-  const erase = bar.getByRole('button', { name: 'Erase' });
+  const erase = bar.getByRole('button', { name: 'Erase', exact: true });
   await expect(erase).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.press('x');
   await expect(erase).toHaveAttribute('aria-pressed', 'true');
