@@ -11,6 +11,12 @@ export const CHANNELS = {
     usage: 'files:usage',
   },
   saveFile: 'save-file',
+  opened: {
+    /** main → window: files the app was asked to open. */
+    files: 'opened:files',
+    /** window → main: it listens now; send what was kept. */
+    listening: 'opened:listening',
+  },
   writeClipboard: 'clipboard:write',
   agents: {
     endpoint: 'agents:endpoint',

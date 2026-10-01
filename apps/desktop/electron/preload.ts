@@ -2,7 +2,7 @@
 // every call is one IPC message on a named channel. The window gets no Node
 // and no Electron.
 import type { AgentSessions } from '@photo/platform';
-import type { DesktopBridge } from '@photo/platform-desktop';
+import type { DesktopBridge, OpenedFile } from '@photo/platform-desktop';
 import { contextBridge, ipcRenderer } from 'electron';
 
 import { CHANNELS, type SessionCall, type SessionReply } from './channels';
@@ -29,6 +29,14 @@ const bridge: DesktopBridge = {
   saveFile: (fileName, data) =>
     ipcRenderer.invoke(CHANNELS.saveFile, fileName, data),
   writeClipboard: (text) => ipcRenderer.invoke(CHANNELS.writeClipboard, text),
+  onOpenFiles(listener) {
+    const handler = (_: unknown, files: OpenedFile[]) => listener(files);
+    ipcRenderer.on(CHANNELS.opened.files, handler);
+    ipcRenderer.send(CHANNELS.opened.listening);
+    return () => {
+      ipcRenderer.off(CHANNELS.opened.files, handler);
+    };
+  },
   agents: {
     endpoint: () => ipcRenderer.invoke(CHANNELS.agents.endpoint),
     agents: () => ipcRenderer.invoke(CHANNELS.agents.list),

@@ -11,6 +11,15 @@ files:
   - dist/**
   - out/**
   - package.json
+# Finder's "Open With" lists the app for photos and .cube looks
+# (electron/open-files.ts opens them).
+fileAssociations:
+  - ext: [jpg, jpeg, png, webp, gif, avif, heic, heif]
+    name: Photo
+    role: Editor
+  - ext: cube
+    name: Color look
+    role: Editor
 mac:
   category: public.app-category.photography
   # zip is what electron-updater downloads; dmg is what people install.

@@ -22,6 +22,7 @@ import {
 
 import { MCP_PORT, startAgents } from './agents';
 import { CHANNELS } from './channels';
+import { pathsIn, startOpenFiles } from './open-files';
 
 const SCHEME = 'app';
 const ORIGIN = `${SCHEME}://photo`;
@@ -170,7 +171,18 @@ function createWindow() {
   void main.loadURL(DEV_URL ?? `${ORIGIN}/`);
 }
 
-function buildMenu() {
+/** Brings the window up, making it again if it was closed (macOS keeps the app). */
+function showWindow() {
+  if (!main) {
+    createWindow();
+    return;
+  }
+  if (main.isMinimized()) main.restore();
+  main.show();
+  main.focus();
+}
+
+function buildMenu(chooseFiles: () => void) {
   const showConnections = () =>
     main?.webContents.send(CHANNELS.agents.showConnections);
   const template: MenuItemConstructorOptions[] = [
@@ -192,6 +204,19 @@ function buildMenu() {
           } satisfies MenuItemConstructorOptions,
         ]
       : []),
+    {
+      label: 'File',
+      submenu: [
+        {
+          id: 'open-photos',
+          label: 'Open Photos…',
+          accelerator: 'CommandOrControl+O',
+          click: chooseFiles,
+        },
+        { type: 'separator' },
+        { role: process.platform === 'darwin' ? 'close' : 'quit' },
+      ],
+    },
     // Text editing only: the editor's own keys (⌘Z, ⌘R, ⌘J …) reach the page.
     {
       label: 'Edit',
@@ -232,10 +257,13 @@ async function checkForUpdates() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    if (!main) return;
-    if (main.isMinimized()) main.restore();
-    main.focus();
+  // Before ready: macOS hands over the files the app was opened with early.
+  const openFiles = startOpenFiles({ showWindow });
+  openFiles.open(pathsIn(process.argv.slice(1)));
+
+  app.on('second-instance', (_, argv) => {
+    showWindow();
+    openFiles.open(pathsIn(argv.slice(1)));
   });
 
   const agents = startAgents({
@@ -246,7 +274,7 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     serveBuild();
     handleBridge();
-    buildMenu();
+    buildMenu(() => void openFiles.choose());
     createWindow();
     void checkForUpdates();
     app.on('activate', () => {
