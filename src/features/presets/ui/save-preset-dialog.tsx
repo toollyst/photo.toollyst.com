@@ -69,7 +69,7 @@ export function SavePresetDialog() {
             {renaming ? 'Rename recipe' : 'Save as recipe'}
           </DialogTitle>
           <DialogDescription>
-            Apply these steps to any photo in one click. Recipes are kept in
+            Apply these layers to any photo in one click. Recipes are kept in
             this browser.
           </DialogDescription>
         </DialogHeader>
