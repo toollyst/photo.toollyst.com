@@ -1,5 +1,6 @@
 import type { PresetStep } from '@photo/engine';
 import { create } from 'zustand';
+import { settings } from '../../../shared/platform';
 
 /*
  * Presets the user saved from their own steps. They live in this browser only
@@ -32,7 +33,7 @@ type PresetState = {
 
 function write(presets: UserPreset[]) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(presets));
+    settings().set(KEY, JSON.stringify(presets));
   } catch {
     // Storage full or blocked: the presets still work until the page closes.
   }
@@ -40,7 +41,7 @@ function write(presets: UserPreset[]) {
 
 function read(): UserPreset[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+    const parsed = JSON.parse(settings().get(KEY) ?? '[]');
     return Array.isArray(parsed)
       ? parsed.filter(
           (item): item is UserPreset =>

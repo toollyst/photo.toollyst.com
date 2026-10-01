@@ -1,0 +1,17 @@
+language js
+
+// The editor reaches the device through the platform (shared/platform), so
+// one build runs in a browser and in the desktop app. Globals the rule
+// noRestrictedGlobals can't see (members of navigator and window) are here.
+or {
+  `navigator.storage`,
+  `navigator.clipboard`,
+  `navigator.share`,
+  `navigator.canShare`,
+  `window.localStorage`,
+  `window.sessionStorage`,
+  `globalThis.localStorage`,
+  `globalThis.sessionStorage`
+} as $use where {
+  register_diagnostic(span=$use, message="The editor knows no browser storage, share sheet or clipboard: use settings(), files(), saver() or clipboard() from shared/platform.", severity="error")
+}

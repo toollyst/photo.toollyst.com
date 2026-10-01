@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { settings } from '../platform';
 
 /*
  * Lab mode shows the canvas engine behind the tools: raw layers in the tool
@@ -11,9 +12,9 @@ const KEY = 'toollyst:lab';
 function readLabMode(): boolean {
   try {
     const param = new URLSearchParams(window.location.search).get('lab');
-    if (param === '0') localStorage.removeItem(KEY);
-    else if (param !== null) localStorage.setItem(KEY, '1');
-    return localStorage.getItem(KEY) === '1';
+    if (param === '0') settings().remove(KEY);
+    else if (param !== null) settings().set(KEY, '1');
+    return settings().get(KEY) === '1';
   } catch {
     return false;
   }

@@ -1,3 +1,5 @@
+import { settings } from '../../../shared/platform';
+
 /*
  * Whether history was on last time, remembered in localStorage so the first
  * paint can show the right icon and status before OPFS is checked. An inline
@@ -13,7 +15,7 @@ export type HistoryHint = 'on' | 'off' | 'unavailable';
 
 export function setHistoryHint(hint: HistoryHint): void {
   try {
-    localStorage.setItem(HINT_KEY, hint);
+    settings().set(HINT_KEY, hint);
   } catch {
     // Storage can be blocked; the attribute below still updates the page.
   }
@@ -26,8 +28,8 @@ export function setHistoryHint(hint: HistoryHint): void {
 /** Remembers whether a photo tab is active, for the next visit's first paint. */
 export function setActivePhotoHint(active: boolean): void {
   try {
-    if (active) localStorage.setItem(ACTIVE_KEY, '1');
-    else localStorage.removeItem(ACTIVE_KEY);
+    if (active) settings().set(ACTIVE_KEY, '1');
+    else settings().remove(ACTIVE_KEY);
   } catch {
     // Without it, the Start page shows until the photo is restored.
   }

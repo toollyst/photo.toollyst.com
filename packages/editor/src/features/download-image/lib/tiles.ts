@@ -1,7 +1,7 @@
 import { extensionFor } from '../../../shared/lib/format';
 import type { ImageAsset } from '../../../shared/lib/image';
 import { createZip } from '../../../shared/lib/zip';
-
+import { saver } from '../../../shared/platform';
 import { saveBlob } from './save';
 
 /** "sunset-03.jpg": numbered in reading order, so they sort and post in order. */
@@ -32,14 +32,7 @@ export async function downloadTilesZip(tiles: ImageAsset[], baseName: string) {
 
 /** Whether the system share sheet takes these files (mostly phones). */
 export function canShareTiles(tiles: ImageAsset[], baseName: string): boolean {
-  try {
-    return (
-      typeof navigator.canShare === 'function' &&
-      navigator.canShare({ files: filesOf(tiles, baseName) })
-    );
-  } catch {
-    return false;
-  }
+  return saver().canShare(filesOf(tiles, baseName));
 }
 
 /** Opens the share sheet. Resolves false if the user closed it. */
@@ -48,7 +41,7 @@ export async function shareTiles(
   baseName: string,
 ): Promise<boolean> {
   try {
-    await navigator.share({ files: filesOf(tiles, baseName) });
+    await saver().share(filesOf(tiles, baseName));
     return true;
   } catch {
     return false;

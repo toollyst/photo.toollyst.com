@@ -1,0 +1,19 @@
+{
+  "name": "@photo/platform-web",
+  "private": true,
+  "type": "module",
+  "description": "The browser implementations of the platform interfaces: localStorage settings, the origin private file system, link downloads, the share sheet and the clipboard.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@photo/platform": "workspace:*"
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*"
+  }
+}

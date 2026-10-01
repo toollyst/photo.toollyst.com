@@ -3,7 +3,7 @@ import { getTool } from '@photo/engine-tools';
 import { toast } from '@photo/ui/components/toast';
 import { usePhotoStore } from '../../../entities/photo';
 import { shortenMiddle } from '../../../shared/lib/format';
-
+import { clipboard } from '../../../shared/platform';
 import { usePresetStore } from '../model/store';
 import { applyPresetToAll } from './apply';
 import { applyQuickRecipe } from './quick';
@@ -77,7 +77,7 @@ async function readRecipe(text: string): Promise<Shared | null> {
 export async function copyRecipeLink(recipe: Shared) {
   try {
     const link = await recipeLink(recipe);
-    await navigator.clipboard.writeText(link);
+    await clipboard().writeText(link);
     toast.add({
       type: 'success',
       title: 'Link copied',

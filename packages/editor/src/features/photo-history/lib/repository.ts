@@ -5,12 +5,7 @@ import type {
   StepGroup,
 } from '../../../entities/photo';
 import { createImageAsset, type ImageAsset } from '../../../shared/lib/image';
-import {
-  listOpfsDirectories,
-  readOpfsFile,
-  removeOpfsEntry,
-  writeOpfsFile,
-} from '../../../shared/lib/opfs';
+import { files } from '../../../shared/platform';
 
 /*
  * Layout in the Origin Private File System:
@@ -74,7 +69,7 @@ const describe = (asset: ImageAsset): StoredImage => ({
 });
 
 export async function readHistoryEnabled(): Promise<boolean> {
-  const file = await readOpfsFile(SETTINGS);
+  const file = await files().read(SETTINGS);
   if (!file) return false;
   try {
     return JSON.parse(await file.text()).enabled === true;
@@ -84,8 +79,8 @@ export async function readHistoryEnabled(): Promise<boolean> {
 }
 
 export async function writeHistoryEnabled(enabled: boolean): Promise<void> {
-  if (enabled) await writeOpfsFile(SETTINGS, JSON.stringify({ enabled: true }));
-  else await removeOpfsEntry(ROOT);
+  if (enabled) await files().write(SETTINGS, JSON.stringify({ enabled: true }));
+  else await files().remove(ROOT);
 }
 
 export async function savePhoto(
@@ -95,15 +90,15 @@ export async function savePhoto(
 ): Promise<void> {
   const dir = `${PHOTOS}/${photo.id}`;
   if (withSource) {
-    await writeOpfsFile(`${dir}/source`, photo.source.blob);
-    await writeOpfsFile(`${dir}/source-thumb`, photo.source.thumbBlob);
+    await files().write(`${dir}/source`, photo.source.blob);
+    await files().write(`${dir}/source-thumb`, photo.source.thumbBlob);
   }
   if (output) {
-    await writeOpfsFile(`${dir}/output`, output.blob);
-    await writeOpfsFile(`${dir}/output-thumb`, output.thumbBlob);
+    await files().write(`${dir}/output`, output.blob);
+    await files().write(`${dir}/output-thumb`, output.thumbBlob);
   } else {
-    await removeOpfsEntry(`${dir}/output`);
-    await removeOpfsEntry(`${dir}/output-thumb`);
+    await files().remove(`${dir}/output`);
+    await files().remove(`${dir}/output-thumb`);
   }
   const meta: StoredMeta = {
     version: 2,
@@ -118,13 +113,13 @@ export async function savePhoto(
     output: output ? describe(output) : null,
   };
   // Written last, so a photo only counts as saved once its files are in place.
-  await writeOpfsFile(`${dir}/meta.json`, JSON.stringify(meta));
+  await files().write(`${dir}/meta.json`, JSON.stringify(meta));
 }
 
 export const deleteSavedPhoto = (photoId: string) =>
-  removeOpfsEntry(`${PHOTOS}/${photoId}`);
+  files().remove(`${PHOTOS}/${photoId}`);
 
-export const listSavedPhotoIds = () => listOpfsDirectories(PHOTOS);
+export const listSavedPhotoIds = () => files().folders(PHOTOS);
 
 async function readAsset(
   dir: string,
@@ -132,8 +127,8 @@ async function readAsset(
   info: StoredImage,
 ): Promise<ImageAsset | null> {
   const [file, thumb] = await Promise.all([
-    readOpfsFile(`${dir}/${name}`),
-    readOpfsFile(`${dir}/${name}-thumb`),
+    files().read(`${dir}/${name}`),
+    files().read(`${dir}/${name}-thumb`),
   ]);
   if (!file) return null;
   const blob = new Blob([file], { type: info.type });
@@ -149,7 +144,7 @@ export async function listSavedVersions(): Promise<Map<string, number>> {
   const versions = new Map<string, number>();
   for (const id of await listSavedPhotoIds()) {
     try {
-      const metaFile = await readOpfsFile(`${PHOTOS}/${id}/meta.json`);
+      const metaFile = await files().read(`${PHOTOS}/${id}/meta.json`);
       if (!metaFile) continue;
       const meta = JSON.parse(await metaFile.text()) as { updatedAt: number };
       versions.set(id, meta.updatedAt);
@@ -164,7 +159,7 @@ export async function listSavedVersions(): Promise<Map<string, number>> {
 export async function loadSavedPhoto(id: string): Promise<Photo | null> {
   const dir = `${PHOTOS}/${id}`;
   try {
-    const metaFile = await readOpfsFile(`${dir}/meta.json`);
+    const metaFile = await files().read(`${dir}/meta.json`);
     if (!metaFile) return null;
     const meta = migrate(JSON.parse(await metaFile.text()));
     const source = await readAsset(dir, 'source', meta.source);

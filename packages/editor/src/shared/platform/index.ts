@@ -1,0 +1,27 @@
+import type {
+  Clipboard,
+  FileSaver,
+  FileStore,
+  Platform,
+  Settings,
+} from '@photo/platform';
+
+// The platform: settings, files, saving and the clipboard, as the
+// distribution provides them (web: the browser; desktop: Electron). The
+// editor never calls localStorage, OPFS, downloads or the clipboard itself.
+
+let platform: Platform | null = null;
+
+export function registerPlatform(next: Platform) {
+  platform = next;
+}
+
+function get(): Platform {
+  if (!platform) throw new Error('No platform was registered.');
+  return platform;
+}
+
+export const settings = (): Settings => get().settings;
+export const files = (): FileStore => get().files;
+export const saver = (): FileSaver => get().saver;
+export const clipboard = (): Clipboard => get().clipboard;

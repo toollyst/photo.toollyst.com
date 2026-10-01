@@ -11,7 +11,7 @@ import {
 import { Button } from '@photo/ui/components/button';
 import { toast } from '@photo/ui/components/toast';
 import { ClipboardCopyIcon, FlaskConicalIcon } from 'lucide-react';
-
+import { clipboard } from '../../../shared/platform';
 import { toolSnippet } from '../lib/snippet';
 import { PropControl } from './prop-control';
 
@@ -26,7 +26,7 @@ export async function copyToolSnippet(
   steps: { tool: AnyTool; request: ToolRequest }[],
 ) {
   try {
-    await navigator.clipboard.writeText(toolSnippet(steps));
+    await clipboard().writeText(toolSnippet(steps));
     toast.add({
       type: 'success',
       title: 'Tool code copied',

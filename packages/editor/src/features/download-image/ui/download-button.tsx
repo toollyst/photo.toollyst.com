@@ -4,25 +4,16 @@ import { toast } from '@photo/ui/components/toast';
 import { DownloadIcon } from 'lucide-react';
 import { extensionFor } from '../../../shared/lib/format';
 import type { ImageAsset } from '../../../shared/lib/image';
+import { saver } from '../../../shared/platform';
 import { IconButton } from '../../../shared/ui/icon-button';
-
-function save(url: string, fileName: string) {
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.click();
-}
 
 /** `baseName` has no extension; the right one is added for the image type. */
 export function downloadImage(asset: ImageAsset, baseName: string) {
-  save(asset.url, `${baseName}.${extensionFor(asset.type)}`);
+  saver().save(asset.blob, `${baseName}.${extensionFor(asset.type)}`);
 }
 
 export function downloadBlob(blob: Blob, baseName: string) {
-  const url = URL.createObjectURL(blob);
-  save(url, `${baseName}.${extensionFor(blob.type)}`);
-  // Give the browser a moment to start the download before letting go.
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  saver().save(blob, `${baseName}.${extensionFor(blob.type)}`);
 }
 
 type DownloadButtonProps = {

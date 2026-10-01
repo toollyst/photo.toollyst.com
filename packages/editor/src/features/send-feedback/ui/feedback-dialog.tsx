@@ -20,9 +20,9 @@ import {
 import { CopyIcon, MailIcon } from 'lucide-react';
 import { useState } from 'react';
 import { appConfig } from '../../../shared/config/app';
+import { clipboard } from '../../../shared/platform';
 import { HelpTip } from '../../../shared/ui/help-tip';
 import { IconButton } from '../../../shared/ui/icon-button';
-
 import {
   collectDiagnostics,
   FEEDBACK_KINDS,
@@ -34,7 +34,7 @@ import { useFeedbackStore } from '../model/store';
 
 async function copy(text: string, what: string) {
   try {
-    await navigator.clipboard.writeText(text);
+    await clipboard().writeText(text);
     toast.add({ type: 'success', title: `${what} copied` });
   } catch {
     toast.add({

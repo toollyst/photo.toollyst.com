@@ -1,8 +1,4 @@
-import {
-  readOpfsFile,
-  removeOpfsEntry,
-  writeOpfsFile,
-} from '../../../shared/lib/opfs';
+import { files } from '../../../shared/platform';
 
 /*
  * The workspace around the photos: which photos are open as tabs, which one is
@@ -20,14 +16,14 @@ export type SavedWorkspace = {
 };
 
 export async function saveWorkspace(workspace: SavedWorkspace): Promise<void> {
-  await writeOpfsFile(FILE, JSON.stringify({ version: 1, ...workspace }));
+  await files().write(FILE, JSON.stringify({ version: 1, ...workspace }));
 }
 
 const isIdList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((id) => typeof id === 'string');
 
 export async function loadWorkspace(): Promise<SavedWorkspace | null> {
-  const file = await readOpfsFile(FILE);
+  const file = await files().read(FILE);
   if (!file) return null;
   try {
     const data = JSON.parse(await file.text());
@@ -43,5 +39,5 @@ export async function loadWorkspace(): Promise<SavedWorkspace | null> {
 }
 
 export async function deleteWorkspace(): Promise<void> {
-  await removeOpfsEntry(FILE);
+  await files().remove(FILE);
 }

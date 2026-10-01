@@ -8,7 +8,7 @@ photo.toollyst.com 에서 작업하는 모든 에이전트가 반드시 지켜�
 - **로그인과 결제는 없습니다.** 수익원은 광고뿐입니다.
 - **서버가 없습니다.** 사진 처리는 브라우저에서 합니다(Canvas, OffscreenCanvas, Web Worker, WASM 등). 사용자의 사진을 서버로 업로드하지 않습니다.
 - **UI/UX는 최고 수준이어야 합니다.** 아래 UI/UX 원칙을 따릅니다.
-- 저장소 구조(video와 같게, 패널마다 패키지)·AI(MCP)·플랫폼(데스크톱) 계획은 [docs/ai-and-platform.md](docs/ai-and-platform.md)에 있습니다. 사용자가 시작하라고 할 때까지 실행하지 않습니다.
+- 저장소 구조(video와 같게, 패널마다 패키지)·AI(MCP)·플랫폼(데스크톱) 계획은 [docs/ai-and-platform.md](docs/ai-and-platform.md)에 있습니다. 2026-10-01부터 실행 중이고, 어디까지 했는지는 그 문서의 "진행 기록"에 적습니다.
 
 ## 대전제: Vercel 무료(Hobby) 플랜 배포
 
@@ -42,7 +42,12 @@ photo.toollyst.com 에서 작업하는 모든 에이전트가 반드시 지켜�
 
 - **에디터**(워크스페이스, 창, 기능, 사진 상태)는 `packages/editor/src`(`@photo/editor`)에 있고, 안은 아래 FSD 레이어 그대로입니다. 패키지 안에서는 상대 경로로 import합니다. 라우터를 모릅니다: 링크와 이미지는 앱이 `registerHost`로 넘기고(`shared/host`), 광고는 앱이 `WorkspaceLayout`의 `ads`로 넘깁니다. 서버 컴포넌트는 `@photo/editor/workspace`(작업 공간)와 `@photo/editor/config`(제품 설정)를, 클라이언트 코드는 `@photo/editor`를 씁니다. 디자인 토큰과 유틸리티는 `packages/editor/src/styles/editor.css`입니다.
 - **사이트**(Start 글, 도구 페이지, 도구 목록, not-found, 메타데이터·JSON-LD, robots·sitemap·llms.txt·manifest)는 `packages/site/src`(`@photo/site`)이고, 안은 FSD입니다. `next`를 import하지 않습니다: 링크는 에디터의 호스트(`@photo/editor/host`의 `Link`), 메타데이터는 일반 객체(`PageMetadata`)이고, 앱의 라우트가 Next의 `Metadata`·`MetadataRoute`에 넣어 컴파일러가 맞는지 봅니다. 페이지마다 진입점이 있고(`/home`, `/tool`, `/tools-index`, `/not-found`), React가 없는 데이터는 `/seo`입니다.
-- **웹 배포판**(`packages/distribution-web`, `@photo/distribution-web`)은 웹에서 내놓는 것을 조립합니다: 광고(AdFit), 분석(GA), Provider(테마, 툴팁, 토스트). 라우터를 모릅니다: 앱이 시작할 때 Next의 `Link`, `Image`, `Script`를 `startWebDistribution`으로 넘기고, 배포판이 에디터의 호스트를 등록합니다.
+- **플랫폼**(`packages/platform`, `@photo/platform`)은 기기가 해 주는 일의 인터페이스입니다: `Settings`(작은 설정값), `FileStore`(기기에 두는 파일: 사진 기록), `FileSaver`(다운로드·공유), `Clipboard`. 구현은 `platform-web`(localStorage, OPFS, 링크 다운로드, 공유 시트, 클립보드)과 `platform-memory`(테스트용)이고, 같은 계약 테스트(`@photo/platform/contract`)를 통과합니다. 나중의 desktop은 `platform-desktop`을 더합니다.
+  - **에디터는 브라우저 저장소·다운로드·공유·클립보드를 직접 부르지 않습니다.** `packages/editor/src/shared/platform`의 `settings()`, `files()`, `saver()`, `clipboard()`를 씁니다. `localStorage`, `sessionStorage`, `indexedDB`, `navigator.storage`, `navigator.clipboard`, `navigator.share`는 Biome이 에디터에서 막습니다(`noRestrictedGlobals`, `packages/config/biome/editor-platform.grit`). 구현 패키지(`@photo/platform-web` 등)도 에디터에서 import하지 않습니다.
+  - `Settings`는 저장소가 막히면 던집니다. 부르는 쪽이 `try`로 받아 자기 fallback을 고릅니다(보기 전환은 창을 닫을 때까지만, 투어는 본 것으로).
+  - 첫 페인트 전에 도는 boot script(문자열)는 웹 구현의 저장소(localStorage)를 같은 키로 직접 읽습니다. 이 문서에서 "localStorage에 저장"이라고 쓴 값은 모두 `settings()`로 읽고 씁니다.
+  - 새 기기 기능이 필요하면 인터페이스(`platform`) → 계약 테스트 → 구현(`platform-web`, `platform-memory`) 순서로 더합니다.
+- **웹 배포판**(`packages/distribution-web`, `@photo/distribution-web`)은 웹에서 내놓는 것을 조립합니다: 플랫폼(`createWebPlatform()`), 광고(AdFit), 분석(GA), Provider(테마, 툴팁, 토스트). 라우터를 모릅니다: 앱이 시작할 때 Next의 `Link`, `Image`, `Script`를 `startWebDistribution`으로 넘기고, 배포판이 에디터의 호스트와 플랫폼(`registerPlatform`)을 등록합니다.
 - **앱**(`apps/web`)은 조립만 합니다: 라우트(`app/`), 시작(`src/app/host.ts`: 루트 layout과 클라이언트 Provider가 함께 import해서 서버·클라이언트 모듈 그래프 둘 다에서 `startWebDistribution`을 부름), 폰트, 스타일 진입점(`src/app/styles/app.css`).
 
 ```text
@@ -69,12 +74,16 @@ src/
 ```text
 packages/engine   @photo/engine  캔버스 엔진: 속성 스키마, 레이어 종류, 렌더 워커, 툴(신청서) 계약
 packages/engine-tools    @photo/engine-tools   툴 카탈로그: 폴더 하나가 툴 하나(defineTool 신청서)
+packages/platform        @photo/platform        기기 인터페이스(Settings, FileStore, FileSaver, Clipboard)와 계약 테스트
+packages/platform-web    @photo/platform-web    브라우저 구현
+packages/platform-memory @photo/platform-memory 메모리 구현(테스트용)
 ```
 
 - pnpm 워크스페이스 패키지입니다(`pnpm-workspace.yaml`). 소스(TypeScript) 그대로 쓰고, Next가 `transpilePackages`로 빌드합니다.
 - FSD 레이어가 아니라 외부 패키지처럼 취급합니다. `src/`의 어느 레이어든 `@photo/engine`, `@photo/engine-tools`를 import할 수 있습니다.
 - `@photo/engine`은 앱(`@/...`)과 `@photo/engine-tools`를 import하지 않습니다. React는 타입으로만 씁니다. 외부에는 `index.ts`로만 노출합니다.
 - `@photo/engine-tools`는 `@photo/engine`과 아이콘(`lucide-react`)만 import합니다. 픽셀 처리 코드나 UI 코드를 두지 않습니다.
+- `@photo/platform`은 아무것도 import하지 않고, 구현(`platform-*`)은 `@photo/platform`만 import합니다.
 - 이 경계는 Biome(`noRestrictedImports`)이 검사합니다.
 - 워커 전용 코드(`layers/*/render.ts`, `render/worker.ts`)는 메인 스레드 코드에서 import하지 않습니다.
 

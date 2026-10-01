@@ -156,6 +156,16 @@ export async function listOpfsDirectories(path: string): Promise<string[]> {
   return names;
 }
 
+/** Bytes this origin's storage takes; null when the browser doesn't say. */
+export async function estimateStorageUsage(): Promise<number | null> {
+  try {
+    const estimate = await navigator.storage?.estimate?.();
+    return estimate?.usage ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Asks the browser not to evict our storage under pressure. */
 export async function requestPersistentStorage(): Promise<boolean> {
   try {

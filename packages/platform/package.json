@@ -1,0 +1,17 @@
+{
+  "name": "@photo/platform",
+  "private": true,
+  "type": "module",
+  "description": "Platform interfaces the editor and the distributions use, implemented per distribution: Settings, FileStore, FileSaver, Clipboard. The contracts every implementation passes are under ./contract.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./contract": "./contract/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*"
+  }
+}

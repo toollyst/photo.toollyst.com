@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-
+import { settings } from '../../../shared/platform';
 import {
   type AppView,
   applyViewToDocument,
@@ -15,7 +15,7 @@ type AppViewState = {
 
 function read(): AppView {
   try {
-    return localStorage.getItem(VIEW_STORAGE_KEY) === 'pro' ? 'pro' : 'quick';
+    return settings().get(VIEW_STORAGE_KEY) === 'pro' ? 'pro' : 'quick';
   } catch {
     return 'quick';
   }
@@ -26,7 +26,7 @@ export const useAppViewStore = create<AppViewState>()((set) => ({
   load: () => set({ view: read() }),
   setView: (view) => {
     try {
-      localStorage.setItem(VIEW_STORAGE_KEY, view);
+      settings().set(VIEW_STORAGE_KEY, view);
     } catch {
       // Storage blocked: the view still switches until the page closes.
     }

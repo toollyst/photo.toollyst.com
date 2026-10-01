@@ -107,6 +107,9 @@ importers:
       '@photo/editor':
         specifier: workspace:*
         version: link:../editor
+      '@photo/platform-web':
+        specifier: workspace:*
+        version: link:../platform-web
       '@photo/ui':
         specifier: workspace:*
         version: link:../ui
@@ -132,6 +135,9 @@ importers:
       '@photo/engine-tools':
         specifier: workspace:*
         version: link:../engine-tools
+      '@photo/platform':
+        specifier: workspace:*
+        version: link:../platform
       '@photo/ui':
         specifier: workspace:*
         version: link:../ui
@@ -194,6 +200,32 @@ importers:
       lucide-react:
         specifier: ^1.48.0
         version: 1.48.0(react@19.3.0)
+
+  packages/platform:
+    devDependencies:
+      '@photo/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/platform-memory:
+    dependencies:
+      '@photo/platform':
+        specifier: workspace:*
+        version: link:../platform
+    devDependencies:
+      '@photo/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/platform-web:
+    dependencies:
+      '@photo/platform':
+        specifier: workspace:*
+        version: link:../platform
+    devDependencies:
+      '@photo/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/site:
     dependencies:

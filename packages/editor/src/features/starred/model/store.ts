@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-
+import { settings } from '../../../shared/platform';
 import { applyStarredToDocument, STARRED_STORAGE_KEY } from './document';
 
 /*
@@ -24,9 +24,7 @@ const ids = (value: unknown): string[] =>
 
 function read(): Starred {
   try {
-    const parsed = JSON.parse(
-      localStorage.getItem(STARRED_STORAGE_KEY) ?? 'null',
-    );
+    const parsed = JSON.parse(settings().get(STARRED_STORAGE_KEY) ?? 'null');
     return { tools: ids(parsed?.tools), presets: ids(parsed?.presets) };
   } catch {
     return { tools: [], presets: [] };
@@ -35,7 +33,7 @@ function read(): Starred {
 
 function write(starred: Starred) {
   try {
-    localStorage.setItem(STARRED_STORAGE_KEY, JSON.stringify(starred));
+    settings().set(STARRED_STORAGE_KEY, JSON.stringify(starred));
   } catch {
     // Storage full or blocked: the stars still work until the page closes.
   }

@@ -1,0 +1,19 @@
+{
+  "name": "@photo/platform-memory",
+  "private": true,
+  "type": "module",
+  "description": "The platform interfaces kept in memory, for tests and for running without a platform. They pass the same contracts as the web implementations.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@photo/platform": "workspace:*"
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*"
+  }
+}

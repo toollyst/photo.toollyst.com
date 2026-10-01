@@ -1,0 +1,6 @@
+// The contracts every implementation of the platform interfaces passes. An
+// implementation's tests call these with a factory; the memory implementation
+// runs them in Node, the web one in the browser (end-to-end tests for now).
+
+export { fileStoreContract } from './file-store';
+export { settingsContract } from './settings';

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { settings } from '../../../shared/platform';
 
 const KEY = 'toollyst:rulers';
 
@@ -16,14 +17,14 @@ export const useCanvasView = create<ViewState>((set, get) => ({
     const rulers = !get().rulers;
     set({ rulers });
     try {
-      localStorage.setItem(KEY, rulers ? '1' : '0');
+      settings().set(KEY, rulers ? '1' : '0');
     } catch {
       // Private mode: kept for this visit only.
     }
   },
   load: () => {
     try {
-      if (localStorage.getItem(KEY) === '0') set({ rulers: false });
+      if (settings().get(KEY) === '0') set({ rulers: false });
     } catch {
       // No storage: the default stays.
     }

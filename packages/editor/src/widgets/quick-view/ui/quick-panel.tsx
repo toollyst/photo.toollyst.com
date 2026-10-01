@@ -52,9 +52,9 @@ import {
   stripExtension,
 } from '../../../shared/lib/format';
 import { cn } from '../../../shared/lib/utils';
+import { settings } from '../../../shared/platform';
 import { IconButton } from '../../../shared/ui/icon-button';
 import { scrollAreaClass } from '../../../shared/ui/panel';
-
 import { ADJUST_PANEL_ID } from '../lib/ids';
 import { onPhotoInput } from '../lib/on-photo';
 import { findRecipe } from '../lib/recipes';
@@ -75,7 +75,7 @@ const SAVE_FOR_KEY = 'toollyst:save-for';
 
 function readSaveFor(): SaveFor | null {
   try {
-    const saved = localStorage.getItem(SAVE_FOR_KEY);
+    const saved = settings().get(SAVE_FOR_KEY);
     return SAVE_FOR.find((option) => option.id === saved)?.id ?? null;
   } catch {
     return null;
@@ -144,7 +144,7 @@ function SaveBar({ photoId }: { photoId: string }) {
   const pickSaveFor = (next: SaveFor) => {
     setSaveFor(next);
     try {
-      localStorage.setItem(SAVE_FOR_KEY, next);
+      settings().set(SAVE_FOR_KEY, next);
     } catch {
       // Storage blocked: the choice holds until the page closes.
     }

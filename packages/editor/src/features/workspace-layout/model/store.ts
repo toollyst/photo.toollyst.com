@@ -1,7 +1,40 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
-
+import {
+  createJSONStorage,
+  persist,
+  type StateStorage,
+} from 'zustand/middleware';
+import { settings } from '../../../shared/platform';
 import { LAYOUT_STORAGE_KEY } from './document';
+
+/*
+ * The layout in the platform's settings. Looked up on every call, because the
+ * store is created before the distribution registers its platform. Blocked
+ * storage: the layout still changes until the page closes.
+ */
+const layoutStorage: StateStorage = {
+  getItem: (key) => {
+    try {
+      return settings().get(key);
+    } catch {
+      return null;
+    }
+  },
+  setItem: (key, value) => {
+    try {
+      settings().set(key, value);
+    } catch {
+      // Kept for this visit only.
+    }
+  },
+  removeItem: (key) => {
+    try {
+      settings().remove(key);
+    } catch {
+      // Nothing was kept.
+    }
+  },
+};
 
 export type Pane = 'photos' | 'steps' | 'tools' | 'settings';
 export type MobileView = 'photos' | 'canvas' | 'tools' | 'settings';
@@ -115,7 +148,7 @@ export const useLayoutStore = create<LayoutState & LayoutActions>()(
     }),
     {
       name: LAYOUT_STORAGE_KEY,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => layoutStorage),
       // Rehydrated after mount so the server HTML and first client render match.
       skipHydration: true,
       // Older saves may hold widths from before the current limits.

@@ -1,11 +1,7 @@
 import { toast } from '@photo/ui/components/toast';
 import { outputOf, type Photo, usePhotoStore } from '../../../entities/photo';
-import {
-  isOpfsAvailable,
-  requestPersistentStorage,
-} from '../../../shared/lib/opfs';
 import { onWindowResume } from '../../../shared/lib/window-resume';
-
+import { files } from '../../../shared/platform';
 import {
   deleteSavedPhoto,
   listSavedPhotoIds,
@@ -59,8 +55,7 @@ function outputFor(photoId: string) {
 
 async function refreshUsage() {
   try {
-    const estimate = await navigator.storage?.estimate?.();
-    history({ usage: estimate?.usage ?? null });
+    history({ usage: await files().usage() });
   } catch {
     history({ usage: null });
   }
@@ -172,7 +167,7 @@ export async function enableHistory() {
   const photos = Object.values(usePhotoStore.getState().photos);
   history({ mode: 'enabling', progress: { done: 0, total: photos.length } });
   try {
-    await requestPersistentStorage();
+    await files().persist();
     for (const [index, photo] of photos.entries()) {
       const output = outputFor(photo.id);
       await savePhoto(photo, output, { withSource: true });
@@ -346,7 +341,7 @@ async function restoreWorkspace() {
 export function startHistorySync(): () => void {
   let cancelled = false;
   void (async () => {
-    const available = await isOpfsAvailable();
+    const available = await files().available();
     if (cancelled) return;
     history({ availability: available ? 'available' : 'unavailable' });
     if (!available) return setHistoryHint('unavailable');
