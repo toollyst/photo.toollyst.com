@@ -154,7 +154,7 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
       data-view={layout.mobileView}
-      className="group/ws flex h-dvh flex-col overflow-hidden"
+      className="group/ws relative flex h-dvh flex-col overflow-hidden"
     >
       <ViewBootScript />
       <LayoutBootScript />

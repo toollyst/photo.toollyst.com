@@ -1,7 +1,11 @@
 import { cn } from '@/src/shared/lib/utils';
 
+/**
+ * `relative` makes the scroller the box of what is absolutely placed inside
+ * (sr-only text, badges); otherwise those escape it and stretch the page.
+ */
 export const scrollAreaClass =
-  'scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent overflow-y-auto';
+  'relative scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent overflow-y-auto';
 
 type PanelProps = {
   title: React.ReactNode;
