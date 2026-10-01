@@ -43,10 +43,10 @@ test('a photo the app is opened with opens, even before the window is ready', as
   launch,
 }) => {
   const [path] = onDisk(solidPhoto('from-finder.png', 80, 60, RED));
-  // A first run, as from Finder: Quick, no reload.
-  const { page } = await launch({ files: [path], pro: false });
-  await expect(page.getByText('1 photo', { exact: true })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Your photo' })).toBeVisible();
+  // A first run, as from Finder: no reload.
+  const { page } = await launch({ files: [path], firstRun: true });
+  await expect(photoRows(page)).toHaveCount(1);
+  await expect(photoRows(page)).toContainText('from-finder.png');
 });
 
 test('File › Open opens the photos chosen, and a .cube look goes on them', async ({

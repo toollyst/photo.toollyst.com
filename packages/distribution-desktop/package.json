@@ -17,7 +17,6 @@
     "@photo/editor-layers": "workspace:*",
     "@photo/editor-photos": "workspace:*",
     "@photo/editor-properties": "workspace:*",
-    "@photo/editor-quick": "workspace:*",
     "@photo/editor-samples": "workspace:*",
     "@photo/editor-tools": "workspace:*",
     "@photo/platform-desktop": "workspace:*",

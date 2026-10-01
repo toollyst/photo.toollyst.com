@@ -25,7 +25,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className="h-full antialiased">
+    // Pro from the first paint: the app has no Quick (host views).
+    <html
+      lang="en"
+      data-app-view="pro"
+      suppressHydrationWarning
+      className="h-full antialiased"
+    >
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link

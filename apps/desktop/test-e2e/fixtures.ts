@@ -64,10 +64,10 @@ type Launch = (options?: {
   /** Files given on the command line, as the system opens the app with them. */
   files?: string[];
   /**
-   * Starts in Pro with the tour seen, reloading a first run once to get
-   * there. Off: the app as a person first sees it (Quick).
+   * The app as a person first sees it, the tour included. Otherwise the
+   * tour counts as seen (a first run reloads once for that).
    */
-  pro?: boolean;
+  firstRun?: boolean;
 }) => Promise<{
   app: ElectronApplication;
   page: Page;
@@ -121,11 +121,10 @@ export const test = base.extend<{
       });
       page.on('pageerror', (error) => consoleErrors.push(error.message));
       await page.waitForLoadState('load');
-      if (options.pro === false) return { app, page };
-      // Pro, with the tour seen: the windows the tests drive.
+      if (options.firstRun) return { app, page };
+      // The tour seen, so it never covers what the tests drive.
       const fresh = await page.evaluate(() => {
-        const fresh = !localStorage.getItem('toollyst:view');
-        if (fresh) localStorage.setItem('toollyst:view', 'pro');
+        const fresh = !localStorage.getItem('toollyst:tour');
         localStorage.setItem('toollyst:tour', 'seen');
         return fresh;
       });

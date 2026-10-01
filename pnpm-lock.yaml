@@ -246,9 +246,6 @@ importers:
       '@photo/editor-properties':
         specifier: workspace:*
         version: link:../editor-properties
-      '@photo/editor-quick':
-        specifier: workspace:*
-        version: link:../editor-quick
       '@photo/editor-samples':
         specifier: workspace:*
         version: link:../editor-samples
