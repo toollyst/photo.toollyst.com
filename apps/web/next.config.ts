@@ -6,8 +6,11 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   // Workspace packages ship TypeScript source.
   transpilePackages: [
+    '@photo/director',
+    '@photo/director-providers',
     '@photo/distribution-web',
     '@photo/editor',
+    '@photo/editor-assistant',
     '@photo/editor-photos',
     '@photo/editor-layers',
     '@photo/editor-tools',
@@ -25,6 +28,12 @@ const nextConfig: NextConfig = {
     '@photo/ui-fields',
   ],
   poweredByHeader: false,
+  env: {
+    // Always a constant in the bundle, so what only test builds load (the
+    // MCP client in the page, with the Director behind it) is dropped from
+    // every other build instead of shipping as a chunk nobody asks for.
+    NEXT_PUBLIC_E2E: process.env.NEXT_PUBLIC_E2E === 'true' ? 'true' : 'false',
+  },
   images: {
     // Vercel Hobby: never route images through Vercel Image Optimization.
     unoptimized: true,

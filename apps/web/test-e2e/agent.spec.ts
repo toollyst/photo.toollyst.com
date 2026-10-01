@@ -1,0 +1,236 @@
+import type { Locator, Page } from '@playwright/test';
+
+import {
+  callTool,
+  expect,
+  expectNoHorizontalOverflow,
+  openWithPicker,
+  outputPixels,
+  proposal,
+  solidPhoto,
+  test,
+  ui,
+} from './fixtures';
+
+/*
+ * An agent edits through the window's Director (MCP). Here the tests are the
+ * agent: they call the same tools, through a client in the page.
+ */
+
+const RED: [number, number, number] = [200, 40, 40];
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await openWithPicker(page, [solidPhoto('red.png', 80, 60, RED)]);
+});
+
+const invert = (page: Page, mode?: 'ask' | 'propose' | 'auto') =>
+  callTool(
+    page,
+    'add_tool',
+    { photoId: null, toolId: 'invert-colors', values: null },
+    mode,
+  );
+
+/** The color in the middle of a picture on the page. */
+const middleOf = (image: Locator) =>
+  image.evaluate(async (img: HTMLImageElement) => {
+    const bitmap = await createImageBitmap(await (await fetch(img.src)).blob());
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('no canvas');
+    context.drawImage(bitmap, 0, 0);
+    return [
+      ...context
+        .getImageData(bitmap.width >> 1, bitmap.height >> 1, 1, 1)
+        .data.slice(0, 3),
+    ];
+  });
+
+const near = (color: number[], [r, g, b]: number[]) =>
+  Math.abs(color[0] - r) < 12 &&
+  Math.abs(color[1] - g) < 12 &&
+  Math.abs(color[2] - b) < 12;
+
+test('an agent’s changes wait as a proposal, and Accept makes them one undo', async ({
+  page,
+}) => {
+  const { stepsPanel } = ui(page);
+  const rows = stepsPanel.getByRole('listitem');
+  const { bar, preview, accept } = proposal(page);
+  await expect(bar).toBeHidden();
+
+  const first = await invert(page);
+  expect(first.data).toMatchObject({ changed: true, proposed: true });
+  await expect(bar).toContainText('1 proposed change');
+  // The photo itself is as it was: nothing in Layers yet.
+  await expect(rows).toHaveCount(1);
+
+  // The preview shows the photo with the change.
+  const picture = preview.getByRole('img', { name: 'red.png, as proposed' });
+  await expect(picture).toBeVisible();
+  await expect
+    .poll(async () => near(await middleOf(picture), [55, 215, 215]))
+    .toBe(true);
+
+  // The next call builds on the first, and reads it back.
+  await callTool(page, 'add_tool', {
+    photoId: null,
+    toolId: 'blur-image',
+    values: null,
+  });
+  await expect(bar).toContainText('2 proposed changes');
+  const seen = await callTool(page, 'get_photo', { photoId: null });
+  expect(seen.data.proposed).toBe(true);
+  expect(seen.data.layers).toHaveLength(2);
+  await expectNoHorizontalOverflow(page);
+
+  await accept.click();
+  await expect(bar).toBeHidden();
+  await expect(preview).toBeHidden();
+  await expect(rows).toHaveCount(3);
+  // The last layer added is selected; the file is what the Output shows.
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  const [pixel] = await outputPixels(page, [[0.5, 0.5]]);
+  expect(near(pixel, [55, 215, 215])).toBe(true);
+
+  // One undo takes both back.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(rows).toHaveCount(1);
+});
+
+test('Discard leaves the photo as it was', async ({ page }) => {
+  const { stepsPanel } = ui(page);
+  const { bar, discard } = proposal(page);
+  await invert(page);
+  await expect(bar).toBeVisible();
+  await discard.click();
+  await expect(bar).toBeHidden();
+  await expect(stepsPanel.getByRole('listitem')).toHaveCount(1);
+  const seen = await callTool(page, 'get_photo', { photoId: null });
+  expect(seen.data).toMatchObject({ proposed: false, layers: [] });
+});
+
+test('holding the eye shows the photo as it is', async ({ page }) => {
+  const { preview, look } = proposal(page);
+  await invert(page);
+  const picture = preview.getByRole('img', { name: 'red.png, as proposed' });
+  await expect(picture).toBeVisible();
+  await look.hover();
+  await page.mouse.down();
+  await expect(picture).toBeHidden();
+  await page.mouse.up();
+  await expect(picture).toBeVisible();
+});
+
+test('editing the photo by hand drops what was proposed on its earlier state', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'the Tools window is another screen on phones');
+  const { stepsPanel, toolsPanel } = ui(page);
+  const { bar } = proposal(page);
+  await invert(page);
+  await expect(bar).toBeVisible();
+  await toolsPanel
+    .getByRole('button', { name: /^Black & White/ })
+    .first()
+    .click();
+  await expect(bar).toBeHidden();
+  await expect(stepsPanel.getByRole('listitem')).toHaveText([
+    /^Black & White/,
+    /^Background/,
+  ]);
+});
+
+test('an agent allowed to change the photos directly needs no Accept', async ({
+  page,
+}) => {
+  const { stepsPanel } = ui(page);
+  const done = await invert(page, 'auto');
+  expect(done.data).toMatchObject({ changed: true, proposed: false });
+  await expect(proposal(page).bar).toBeHidden();
+  await expect(stepsPanel.getByRole('listitem')).toHaveCount(2);
+});
+
+test('an agent that may only look is refused, and every call is recorded', async ({
+  page,
+}) => {
+  const refused = await invert(page, 'ask');
+  expect(refused.isError).toBe(true);
+  expect(refused.text).toContain('Not allowed');
+  const photos = await callTool(page, 'list_photos', {}, 'ask');
+  expect(photos.data).toMatchObject({
+    photos: [{ name: 'red.png', width: 80, height: 60 }],
+  });
+  const calls = await page.evaluate(() =>
+    (
+      window as unknown as {
+        __photoE2E: { calls(): { tool: string; outcome: string }[] };
+      }
+    ).__photoE2E.calls(),
+  );
+  expect(calls.map((call) => [call.tool, call.outcome])).toEqual([
+    ['add_tool', 'denied'],
+    ['list_photos', 'ok'],
+  ]);
+});
+
+test('render_photo gives the photo as proposed, at the size asked', async ({
+  page,
+}) => {
+  await invert(page);
+  const looked = await callTool(
+    page,
+    'render_photo',
+    { photoId: null, longestSide: 64 },
+    'ask',
+  );
+  // What is proposed is part of what the person sees, so of what any agent
+  // that reads sees too.
+  const [image] = looked.content;
+  if (image.type !== 'image') throw new Error('no picture');
+  expect(image.mimeType).toBe('image/webp');
+  const { size, color } = await page.evaluate(
+    async ([data, mimeType]) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      const bitmap = await createImageBitmap(
+        new Blob([bytes], { type: mimeType }),
+      );
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('no canvas');
+      context.drawImage(bitmap, 0, 0);
+      return {
+        size: [bitmap.width, bitmap.height],
+        color: [...context.getImageData(32, 24, 1, 1).data.slice(0, 3)],
+      };
+    },
+    [image.data, image.mimeType] as const,
+  );
+  expect(size).toEqual([64, 48]);
+  expect(near(color, [55, 215, 215])).toBe(true);
+});
+
+test.describe('in Quick', () => {
+  test.use({ view: 'quick' });
+
+  test('the proposal shows over the result, and Accept applies it', async ({
+    page,
+  }) => {
+    const { bar, preview, accept } = proposal(page);
+    await invert(page);
+    await expect(bar).toContainText('1 proposed change');
+    await expect(
+      preview.getByRole('img', { name: 'red.png, as proposed' }),
+    ).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await accept.click();
+    await expect(bar).toBeHidden();
+    const seen = await callTool(page, 'get_photo', { photoId: null });
+    expect(seen.data).toMatchObject({
+      proposed: false,
+      layers: [{ toolId: 'invert-colors' }],
+    });
+  });
+});

@@ -763,3 +763,59 @@ export async function outputPixels(page: Page, points: [number, number][]) {
     ]);
   }, points);
 }
+
+/* ---------- an agent ---------- */
+
+type AgentMode = 'ask' | 'propose' | 'auto';
+
+type AgentResult = {
+  content: (
+    | { type: 'text'; text: string }
+    | { type: 'image'; data: string; mimeType: string }
+  )[];
+  structuredContent?: Record<string, unknown>;
+  isError?: boolean;
+};
+
+/**
+ * Calls a tool of the window's Director as an agent would, through the MCP
+ * client test builds put on the page (no model, no transport). `mode` is how
+ * much the agent may do: `propose` drafts changes for the person to accept.
+ */
+export async function callTool(
+  page: Page,
+  name: string,
+  args: Record<string, unknown> = {},
+  mode: AgentMode = 'propose',
+): Promise<AgentResult & { data: Record<string, unknown>; text: string }> {
+  await page.waitForFunction(() => '__photoE2E' in window);
+  const result = (await page.evaluate(
+    ([name, args, mode]) =>
+      (
+        window as unknown as {
+          __photoE2E: {
+            callTool(n: string, a: unknown, m: string): Promise<unknown>;
+          };
+        }
+      ).__photoE2E.callTool(name, args, mode),
+    [name, args, mode] as const,
+  )) as AgentResult;
+  return {
+    ...result,
+    data: result.structuredContent ?? {},
+    text: result.content
+      .map((part) => (part.type === 'text' ? part.text : ''))
+      .join(''),
+  };
+}
+
+/** The bar and the preview that show while an agent's changes wait. */
+export const proposal = (page: Page) => ({
+  bar: page.getByRole('region', { name: 'Proposed changes' }),
+  preview: page.getByRole('region', { name: 'Proposed photo' }),
+  accept: page
+    .getByRole('region', { name: 'Proposed changes' })
+    .getByRole('button', { name: 'Accept' }),
+  discard: page.getByRole('button', { name: 'Discard the proposed changes' }),
+  look: page.getByRole('button', { name: 'Hold to see the photo as it is' }),
+});

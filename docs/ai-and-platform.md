@@ -219,6 +219,11 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 
 - `packages/director`(`@photo/director`): MCP 기계. video의 것을 한 번 가져와 photo에 맞춤(scope는 `read`·`render`·`propose`·`write`, `_meta` 키는 `photo/…`, 창 하나, 로컬 Principal). 단위 테스트 18개.
 - `packages/director-providers`: `schema.ts`(속성 스키마 → Zod → JSON Schema: 계획의 `propsJsonSchema`. `strokes`·`lut`는 뺌, 모든 필드에 설명, 선택 대신 nullable), document provider(읽기 `list_photos`·`get_photo`·`list_tools`·`get_tool`·`list_recipes`, 쓰기 `add_tool`·`add_layer`·`add_ready_made`·`apply_recipe`·`set_values`·`set_hidden`·`remove`·`move`·`group_into_layer`: 모두 `engine-director`의 편집을 만들어 창에 넘김), render provider(`render_photo`). 창이 채우는 `Deps`와 테스트용 메모리 창(`/testing`). 단위 테스트 125개(카탈로그의 모든 툴 스키마 포함).
+- 제안 상태와 제안 바(`packages/editor/src/features/proposal`): 사진마다 초안 하나(문서에 편집을 적용한 것), 제안 바(Accept = 편집 하나·Undo 한 번, Discard, 눈 버튼을 누르고 있으면 지금 사진), 미리보기(초안을 `renderDocument`로 따로 렌더해 무대 위에 얹음. Pro와 Quick 둘 다 셸이 그림), 사람이 그 사진을 고치면 제안을 버림.
+- `packages/editor-assistant`: 창의 Director(`windowDirector()`: provider를 스토어·제안 상태·렌더 워커에 묶음), 로컬 Principal, 페이지 안 자격(`pageCredential`), 호출 기록(`useCallLog`), 테스트 빌드의 MCP 클라이언트(`window.__photoE2E.callTool`). `write` scope의 Caller는 바로 커밋하고 사진을 있는 그대로 읽음. 그 밖의 Caller는 제안하고 초안을 읽음.
+- 일반 웹 빌드는 Director를 싣지 않음: `NEXT_PUBLIC_E2E=true`(`pnpm test:e2e`)일 때만 `distribution-web`이 동적 import. JS 합계는 구조 정리 전 기준보다 작음(1.667 MB < 1.687 MB).
+- E2E `apps/web/test-e2e/agent.spec.ts`·`agent.mobile.spec.ts`: 제안 → 미리보기 → Accept → Undo 한 번, Discard, 손으로 고치면 제안 버림, Auto, Ask 거절과 호출 기록, `render_photo`, Quick, 폰.
+- **A1에서 남긴 것**: 미리보기는 셸이 무대 전체 위에 얹는 그림(패널 안의 캔버스에 겹쳐 그리는 고스트는 아님). `visible` 조건은 스키마 설명에 아직 없음(조건이 함수라 말로 옮길 원문이 없음: 필요한 필드에 `hint`로 적음). 동의 화면과 Connections는 외부 연결이 생기는 A2에서.
 
 - 2차 점검: import 그래프가 §4의 표와 같음(달라진 것 없음).
 - 정리 1 패널 레지스트리: `packages/editor/src/shared/panels`(`definePanel`, `registerPanels`, `Place`, `windowPanels`, `mobileTabs`), 창마다 `panel.ts`, 등록은 `src/app/panels.ts`, 진입점 `@photo/editor/workspace`는 `src/app/workspace.tsx`(클라이언트 그래프에서 등록한 뒤 셸을 그림). 셸(`pages/workspace`의 `WorkspaceShell`)은 창을 import하지 않음. 패널 사이 콜백 prop은 `features/workspace-layout`의 `showCanvas`·`showTools`·`showNewStep`으로 바꿈. `stepHandles`·`freeWhereItWas`는 `entities/photo`로 옮김. 저장된 레이아웃의 `panes`는 "false일 때만 숨김"(새 패널은 저장값 없이 보임).

@@ -24,6 +24,15 @@ registerPanels([
   samplesPanel,
 ]);
 
+// Test builds put an MCP client of the window's Director on the page
+// (apps/web/test-e2e). A plain web build never loads the Director: outside
+// agents connect through the desktop app only.
+if (process.env.NEXT_PUBLIC_E2E === 'true' && typeof window !== 'undefined') {
+  void import('@photo/editor-assistant').then(({ installTestClient }) =>
+    installTestClient(),
+  );
+}
+
 /**
  * The workspace as the web ships it: every panel, and the web's ad in the
  * shell's ad places. `children` is the route's own content, on the Start tab.

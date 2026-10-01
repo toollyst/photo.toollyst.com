@@ -1,0 +1,55 @@
+import {
+  DirectorClient,
+  type JsonObject,
+  type Mode,
+  type ToolInfo,
+  type ToolResult,
+} from '@photo/director';
+
+import { type LoggedCall, useCallLog } from '../model/call-log';
+import { pageCredential, windowDirector } from '../model/director';
+
+/** What test builds put on `window.__photoE2E`: an MCP client in the page. */
+export type TestClient = {
+  /** Calls a tool as an agent in `mode` (Propose unless said). */
+  callTool(name: string, args: JsonObject, mode?: Mode): Promise<ToolResult>;
+  listTools(): Promise<ToolInfo[]>;
+  /** Every call made in this window so far. */
+  calls(): LoggedCall[];
+};
+
+declare global {
+  interface Window {
+    __photoE2E?: TestClient;
+  }
+}
+
+/**
+ * Puts an MCP client of the window's Director on the page, for end-to-end
+ * tests: they call the same tools an agent would, with no model and no
+ * transport. Only test builds load this.
+ */
+export function installTestClient() {
+  const clients = new Map<Mode, Promise<DirectorClient>>();
+  const clientFor = (mode: Mode) => {
+    let client = clients.get(mode);
+    if (!client) {
+      client = DirectorClient.connect(
+        windowDirector(),
+        pageCredential(
+          { id: `test:${mode}`, kind: 'external', name: 'Test agent' },
+          mode,
+        ),
+        { name: 'photo-e2e', version: '1.0.0' },
+      );
+      clients.set(mode, client);
+    }
+    return client;
+  };
+  window.__photoE2E = {
+    callTool: async (name, args, mode = 'propose') =>
+      (await clientFor(mode)).callTool(name, args),
+    listTools: async () => (await clientFor('ask')).listTools(),
+    calls: () => useCallLog.getState().calls,
+  };
+}

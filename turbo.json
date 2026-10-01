@@ -3,7 +3,11 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "env": ["NEXT_PUBLIC_ADS_ENABLED", "NEXT_PUBLIC_ANALYTICS_ENABLED"],
+      "env": [
+        "NEXT_PUBLIC_ADS_ENABLED",
+        "NEXT_PUBLIC_ANALYTICS_ENABLED",
+        "NEXT_PUBLIC_E2E"
+      ],
       "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**", "out/**"]
     },
     "dev": {

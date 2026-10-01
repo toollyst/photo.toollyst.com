@@ -78,6 +78,9 @@ packages/engine   @photo/engine  캔버스 엔진: 속성 스키마, 레이어 �
 packages/engine-tools    @photo/engine-tools   툴 카탈로그: 폴더 하나가 툴 하나(defineTool 신청서)
 packages/engine-director @photo/engine-director 사진의 문서(단계·그룹·선택)를 읽고 고치는 순수 함수. 사람의 UI와 AI가 같이 씀
 packages/editor-*        @photo/editor-<창>     패널 하나씩(photos, layers, canvas, tools, properties, quick, samples). 에디터의 공개 API 위에 만듦
+packages/director        @photo/director        MCP 기계: 프로토콜, 서버(Caller와 scope), 같은 페이지의 클라이언트, 도구 정의, Zod → JSON Schema. 엔진도 사진도 모름
+packages/director-providers @photo/director-providers Director가 내놓는 것: document(읽기와 모든 편집), render. 창이 채우는 Deps를 받음
+packages/editor-assistant @photo/editor-assistant 창의 Director: provider를 스토어·제안 상태·렌더 워커에 묶음, 호출 기록, 테스트 빌드의 MCP 클라이언트
 packages/ui-fields       @photo/ui-fields       프로젝트 없이 쓰는 컨트롤: IconButton, HelpTip, NumberInput. @photo/ui만 의존
 packages/platform        @photo/platform        기기 인터페이스(Settings, FileStore, FileSaver, Clipboard)와 계약 테스트
 packages/platform-web    @photo/platform-web    브라우저 구현
@@ -89,6 +92,7 @@ packages/platform-memory @photo/platform-memory 메모리 구현(테스트용)
 - `@photo/engine`은 앱(`@/...`)과 `@photo/engine-tools`를 import하지 않습니다. React는 타입으로만 씁니다. 외부에는 `index.ts`로만 노출합니다.
 - `@photo/engine-tools`는 `@photo/engine`과 아이콘(`lucide-react`)만 import합니다. 픽셀 처리 코드나 UI 코드를 두지 않습니다.
 - `@photo/engine-director`는 `@photo/engine`과 `@photo/engine-tools`만 import합니다. 스토어, React, 렌더 워커, MCP를 모릅니다.
+- `@photo/director`는 아무 패키지도 import하지 않습니다(zod만). `@photo/director-providers`는 `director`, 엔진 패키지, `engine-director`만 import하고 스토어·React·렌더 워커를 모릅니다(창이 `Deps`로 채움).
 - `@photo/ui-fields`는 `@photo/ui`만 import합니다. 사진, 호스트, 에디터 상태, 엔진을 모릅니다(엔진의 속성 스키마에 묶인 컨트롤은 에디터의 `features/step-form`).
 - `@photo/platform`은 아무것도 import하지 않고, 구현(`platform-*`)은 `@photo/platform`만 import합니다.
 - 이 경계는 Biome(`noRestrictedImports`)이 검사합니다.
@@ -179,6 +183,18 @@ packages/platform-memory @photo/platform-memory 메모리 구현(테스트용)
 - 무거운 연산은 렌더 워커에서 처리해 메인 스레드를 막지 않습니다.
 - 무거운 라이브러리(WASM, AI 모델 등)는 그 레이어의 `render.ts` 안에서 dynamic import합니다.
 - 도구 페이지는 정적(`○`)으로 빌드되어야 합니다.
+
+## AI 에이전트 (Director)
+
+외부의 Claude가 MCP로 사진을 고치게 하는 구조입니다([docs/ai-and-platform.md](docs/ai-and-platform.md) §5). **photo의 것입니다**: video 저장소를 기다리거나 맞추지 않습니다(2026-10-02).
+
+- **지금 있는 것(A1)**: Director와 도구, 제안(Propose) 흐름, 테스트 빌드의 클라이언트. **일반 웹 빌드는 Director를 싣지 않습니다**(`NEXT_PUBLIC_E2E`가 `true`일 때만 `distribution-web`이 `@photo/editor-assistant`를 동적 import, `next.config.ts`의 `env`가 이 값을 늘 상수로 넣어 다른 빌드에서는 청크도 생기지 않음). 외부 에이전트 연결(localhost MCP)은 desktop 배포판에서만 합니다(A2). AI를 쓰지 않으면 "사진은 기기를 떠나지 않는다"는 그대로입니다.
+- **도구**(`packages/director-providers`): 읽기 `list_photos`·`get_photo`·`list_tools`·`get_tool`·`list_recipes`, 쓰기 `add_tool`·`add_layer`·`add_ready_made`·`apply_recipe`·`set_values`·`set_hidden`·`remove`·`move`·`group_into_layer`, 보기 `render_photo`. 쓰기 도구는 `engine-director`의 편집을 만들어 창에 넘기기만 합니다(커밋도 제안도 창이 함).
+  - **툴마다 MCP 도구를 만들지 않습니다.** 모든 툴의 폼을 다 내면 205 KB라서, `add_tool { toolId, values }` 하나와 필요할 때 스키마를 주는 `get_tool`을 씁니다. 툴의 폼 스키마는 엔진의 속성 스키마에서 저절로 나옵니다(`schema.ts`의 `propInput`: 모든 필드에 설명 = label + hint, 선택 대신 nullable, `strokes`·`lut`는 뺌). **새 툴이나 속성 종류를 추가하면 따로 할 일이 없고**, `packages/director-providers/test/schema.test.ts`가 카탈로그의 모든 툴 스키마를 검사합니다. 새 속성 종류(`prop.*`)를 만들면 `propInput`에 한 줄 더합니다.
+  - 도구 설명은 모델이 읽습니다: 무엇을 하는지, 언제 쓰는지, 무엇을 돌려주는지를 쓰고, 결과에는 늘 사진·단계 id를 담습니다. 특정 모델이나 공급자를 가정하지 않습니다.
+- **Caller와 scope**(`packages/director`): 연결은 한 번 자격을 증명하고 Caller가 됩니다. scope는 `read`·`render`·`propose`·`write`이고 모드가 정합니다(Ask: 읽기와 보기, Propose: + 제안, Auto: + 바로 적용). Director는 누가 부르는지 모릅니다(`kind`만 다름: `external` | `assistant`). 모든 호출은 기록됩니다(`editor-assistant`의 `useCallLog`: 누가, 어떤 도구, 결과. 사진이나 값은 담지 않음).
+- **제안**(`packages/editor/src/features/proposal`): `write` scope가 없는 Caller의 편집은 사진을 바꾸지 않고 초안(사진의 문서에 편집을 적용한 것)으로 쌓입니다. 같은 Caller의 다음 호출은 초안을 읽습니다. 사진이 열린 화면 위에 제안 바(몇 개가 제안됐는지, 눈 버튼을 누르고 있으면 지금 사진, Discard, Accept)와 미리보기(초안을 워커에서 따로 렌더: `renderDocument`)가 나옵니다. **Accept는 초안을 편집 하나로 커밋합니다(Undo 한 번).** 사람이 그 사진을 직접 고치면 그 전 상태에 대한 제안은 버려집니다(`startProposalSync`). 제안·Accept·Undo는 에디터의 것이라 외부 에이전트와 나중의 AI 패널이 같이 씁니다.
+- **테스트**: E2E는 `callTool(page, name, args, mode)`(`apps/web/test-e2e/fixtures.ts`)로 에이전트가 되어 같은 도구를 부릅니다(`window.__photoE2E`, 모델도 전송도 없음). 도구를 추가하거나 제안 흐름을 바꾸면 `apps/web/test-e2e/agent.spec.ts`와 `packages/director-providers/test`를 고칩니다.
 
 ## 광고
 
@@ -293,6 +309,72 @@ pnpm verify     # lint → typecheck → test → build
 
 - Conventional Commits 형식을 따릅니다(`feat`, `fix`, `refactor`, `chore`, `style`, `perf`, ...). 메시지는 영어로 씁니다.
 - 논리 단위로 쪼개 커밋합니다. 의존성 업그레이드, 설정 변경, 포맷팅, 기능 변경을 한 커밋에 섞지 않습니다.
+
+## 작업 원칙 (Behavioral guidelines)
+
+Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
+
+**Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
+
+### 1. Think Before Coding
+
+**Don't assume. Don't hide confusion. Surface tradeoffs.**
+
+Before implementing:
+- State your assumptions explicitly. If uncertain, ask.
+- If multiple interpretations exist, present them - don't pick silently.
+- If a simpler approach exists, say so. Push back when warranted.
+- If something is unclear, stop. Name what's confusing. Ask.
+
+### 2. Simplicity First
+
+**Minimum code that solves the problem. Nothing speculative.**
+
+- No features beyond what was asked.
+- No abstractions for single-use code.
+- No "flexibility" or "configurability" that wasn't requested.
+- No error handling for impossible scenarios.
+- If you write 200 lines and it could be 50, rewrite it.
+
+Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
+
+### 3. Surgical Changes
+
+**Touch only what you must. Clean up only your own mess.**
+
+When editing existing code:
+- Don't "improve" adjacent code, comments, or formatting.
+- Don't refactor things that aren't broken.
+- Match existing style, even if you'd do it differently.
+- If you notice unrelated dead code, mention it - don't delete it.
+
+When your changes create orphans:
+- Remove imports/variables/functions that YOUR changes made unused.
+- Don't remove pre-existing dead code unless asked.
+
+The test: Every changed line should trace directly to the user's request.
+
+### 4. Goal-Driven Execution
+
+**Define success criteria. Loop until verified.**
+
+Transform tasks into verifiable goals:
+- "Add validation" → "Write tests for invalid inputs, then make them pass"
+- "Fix the bug" → "Write a test that reproduces it, then make it pass"
+- "Refactor X" → "Ensure tests pass before and after"
+
+For multi-step tasks, state a brief plan:
+```
+1. [Step] → verify: [check]
+2. [Step] → verify: [check]
+3. [Step] → verify: [check]
+```
+
+Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
+
+---
+
+**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
 
 <!-- BEGIN:turborepo-agent-rules -->
 
