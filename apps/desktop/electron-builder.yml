@@ -22,12 +22,23 @@ fileAssociations:
     role: Editor
 mac:
   category: public.app-category.photography
-  # zip is what electron-updater downloads; dmg is what people install.
-  target: [dmg, zip]
+  # One build for Apple silicon and Intel. zip is what electron-updater
+  # downloads; dmg is what people install.
+  target:
+    - target: dmg
+      arch: universal
+    - target: zip
+      arch: universal
   # Unsigned until the Apple Developer ID is set up (CSC_LINK, APPLE_ID …).
   identity: null
+# A fixed name, so the site links to releases/latest/download/Toollyst-Photo.dmg
+# (siteConfig.desktopDownload).
+dmg:
+  artifactName: Toollyst-Photo.dmg
+# The source repository is private; releases go to a public one, so anyone
+# can download and the updater can read them without a token.
 publish:
   provider: github
   owner: toollyst
-  repo: photo.toollyst.com
+  repo: photo-desktop
   releaseType: release
