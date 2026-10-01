@@ -98,9 +98,12 @@ function jobOf(photo: Photo, step: Step): StepJob {
   const strength = step.groupId
     ? photo.groups[step.groupId]?.strength
     : undefined;
+  const board =
+    step.groupId && photo.groups[step.groupId]?.board ? step.groupId : null;
   return {
     id: step.id,
     enabled: isStepOn(photo, step),
+    ...(board ? { board } : {}),
     layers:
       strength !== undefined && strength < 100 && isLookOnly(layers)
         ? atStrength(layers, strength / 100)

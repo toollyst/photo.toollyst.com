@@ -19,9 +19,12 @@ import {
   stepRefs,
 } from './pipeline';
 import {
+  BOARD_TOOL,
+  boardsFirst,
   groupSpan,
   insertionIndex,
   inZoneOrder,
+  selectedBoard,
   stepRows,
   stepZone,
 } from './selectors';
@@ -87,11 +90,22 @@ type PhotoActions = {
   closeTab: (photoId: string) => void;
   showStart: () => void;
   select: (photoId: string, selection: Selection) => void;
+  /** `into` puts it on that group (a board) wherever `index` is. */
   insertStep: (
     photoId: string,
     toolId: string,
     index: number,
     values?: FormValues,
+    into?: string,
+  ) => string | null;
+  /**
+   * Adds a layer (a board) above the selection, or above the board it is
+   * in, with `contents` drawn on it. Selects the first content, or the board.
+   */
+  addBoard: (
+    photoId: string,
+    name: string,
+    contents?: { toolId: string; values?: FormValues }[],
   ) => string | null;
   /**
    * Adds several steps at once, e.g. a preset, after the selected step (or at
@@ -123,6 +137,8 @@ type PhotoActions = {
   ) => void;
   /** Bypasses or turns on every step of a group. */
   toggleGroup: (photoId: string, groupId: string) => void;
+  /** Names a group, e.g. a layer. Typing in a row merges into one undo. */
+  renameGroup: (photoId: string, groupId: string, name: string) => void;
   /** Removes a group and all its steps. */
   removeGroup: (photoId: string, groupId: string) => void;
   /** Keeps the steps and drops the group around them. */
@@ -350,7 +366,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     const made = recipe(photo);
     const { selection, groups: next } = made;
     // Canvas operations first, export settings last, wherever a step was put.
-    const steps = inZoneOrder(made.steps);
+    const steps = boardsFirst(inZoneOrder(made.steps), next ?? photo.groups);
     const groups = liveGroups(next ?? photo.groups, steps);
     const updated: Photo = {
       ...photo,
@@ -599,7 +615,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         };
       }),
 
-    insertStep: (photoId, toolId, index, values) => {
+    insertStep: (photoId, toolId, index, values, into) => {
       const tool = getTool(toolId);
       if (!tool || !get().photos[photoId]) return null;
       const others = get().order.filter((id) => id !== photoId);
@@ -614,12 +630,14 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           photo.selection.stepId === previous?.id;
         // Only a layer joins: canvas and export steps go to their own zone.
         const joined =
-          previous?.groupId &&
-          stepZone(previous) === 'layer' &&
-          stepZone({ toolId }) === 'layer' &&
-          (steps[at]?.groupId === previous.groupId || selected)
-            ? previous.groupId
-            : undefined;
+          into && stepZone({ toolId }) === 'layer'
+            ? into
+            : previous?.groupId &&
+                stepZone(previous) === 'layer' &&
+                stepZone({ toolId }) === 'layer' &&
+                (steps[at]?.groupId === previous.groupId || selected)
+              ? previous.groupId
+              : undefined;
         // A tool with companions comes as a group of its own, named for it.
         const own =
           !joined && tool.companions ? crypto.randomUUID() : undefined;
@@ -644,6 +662,43 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         };
       });
       return added[0]?.id ?? null;
+    },
+
+    addBoard: (photoId, name, contents = []) => {
+      const board = getTool(BOARD_TOOL);
+      if (!board || !get().photos[photoId]) return null;
+      const others = get().order.filter((id) => id !== photoId);
+      const groupId = crypto.randomUUID();
+      let selected: string | null = null;
+      change(photoId, `Add ${name}`, (photo) => {
+        const steps = [...photo.steps];
+        // Above the selection; above the whole board when it is on one.
+        const around = selectedBoard(photo);
+        const span = around ? groupSpan(photo, around.id) : null;
+        const at = span
+          ? span.end + 1
+          : landing(steps, insertionIndex(photo), true);
+        const added = [
+          ...toolSteps(board, undefined, undefined, others, groupId),
+          ...contents.flatMap(({ toolId, values }) => {
+            const tool = getTool(toolId);
+            return tool
+              ? toolSteps(tool, values, undefined, others, groupId)
+              : [];
+          }),
+        ];
+        steps.splice(at, 0, ...added);
+        selected = (added[1] ?? added[0]).id;
+        return {
+          steps,
+          groups: {
+            ...photo.groups,
+            [groupId]: { id: groupId, name, enabled: true, board: true },
+          },
+          selection: { kind: 'step', stepId: selected },
+        };
+      });
+      return selected;
     },
 
     applySteps: (photoId, list, label, options = {}) => {
@@ -764,6 +819,22 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           delay: EDIT_DELAY_MS,
           settle: EDIT_SETTLE_MS,
         },
+      );
+    },
+
+    renameGroup: (photoId, groupId, name) => {
+      const group = get().photos[photoId]?.groups[groupId];
+      const clean = name.slice(0, 80);
+      if (!group || group.name === clean) return;
+      change(
+        photoId,
+        `Rename ${group.name}`,
+        (photo) => ({
+          steps: photo.steps,
+          groups: { ...photo.groups, [groupId]: { ...group, name: clean } },
+          selection: photo.selection,
+        }),
+        { key: `name:${groupId}` },
       );
     },
 
@@ -950,6 +1021,26 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         const steps = [...p.steps];
         const [moved] = steps.splice(from, 1);
         let at = to;
+        const onBoard = (step: Step | undefined) =>
+          step?.groupId && p.groups[step.groupId]?.board
+            ? step.groupId
+            : undefined;
+        if (onBoard(moved) && moved.toolId !== BOARD_TOOL) {
+          // As in Photoshop, what is on a layer moves to the layer it is
+          // dropped on: over that layer's items, or off any layer.
+          const below = onBoard(steps[at - 1]);
+          const above =
+            steps[at]?.toolId === BOARD_TOOL ? undefined : onBoard(steps[at]);
+          const groupId = below ?? above;
+          const next: Step = { ...moved, groupId };
+          if (!groupId) {
+            delete next.groupId;
+            // Not into the middle of another group, e.g. a recipe.
+            at = landing(steps, at, to > from);
+          }
+          steps.splice(at, 0, next);
+          return { steps, selection: p.selection };
+        }
         if (moved.groupId) {
           // A step in a group stays in its group.
           const first = steps.findIndex((s) => s.groupId === moved.groupId);

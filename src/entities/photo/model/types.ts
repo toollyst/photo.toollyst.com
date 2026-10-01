@@ -33,6 +33,12 @@ export type StepGroup = {
   strength?: number;
   /** Off bypasses every step in the group. */
   enabled: boolean;
+  /**
+   * A layer, as in Photoshop: a board its other steps draw on, apart from the
+   * photo. Its first step is a `layer:board` step holding the board's
+   * opacity, blend mode and mask.
+   */
+  board?: boolean;
 };
 
 export type Selection =

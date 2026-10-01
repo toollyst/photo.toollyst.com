@@ -1,6 +1,8 @@
 export { type CreatedPhoto, createPhoto } from './lib/create-photo';
 export { renderSteps } from './lib/render-steps';
 export {
+  BOARD_TOOL,
+  boardOf,
   groupSpan,
   inputAt,
   insertionIndex,
@@ -9,6 +11,7 @@ export {
   nodeOf,
   outputOf,
   type StepRow,
+  selectedBoard,
   sourceFrame,
   stepRows,
   stepZone,

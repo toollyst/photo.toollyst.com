@@ -94,6 +94,51 @@ export function groupSpan(
   return { start, end };
 }
 
+/** The tool of a board's own step, which holds its opacity, blend and mask. */
+export const BOARD_TOOL = 'layer:board';
+
+/** The board (layer) group a step is on, if any. */
+export const boardOf = (photo: Photo, step: Step | undefined) =>
+  step?.groupId && photo.groups[step.groupId]?.board
+    ? photo.groups[step.groupId]
+    : undefined;
+
+/** The board a selection is in: the board itself or a step on it. */
+export function selectedBoard(photo: Photo): StepGroup | undefined {
+  const { selection } = photo;
+  if (selection.kind === 'group') {
+    const group = photo.groups[selection.groupId];
+    return group?.board ? group : undefined;
+  }
+  if (selection.kind !== 'step') return undefined;
+  return boardOf(
+    photo,
+    photo.steps.find((step) => step.id === selection.stepId),
+  );
+}
+
+/**
+ * Each board's own step first in its group, wherever a drag put it: the
+ * worker reads the board's settings from its first step.
+ */
+export function boardsFirst(
+  steps: Step[],
+  groups: Record<string, StepGroup>,
+): Step[] {
+  const out = [...steps];
+  for (const [id, group] of Object.entries(groups)) {
+    if (!group.board) continue;
+    const first = out.findIndex((step) => step.groupId === id);
+    const own = out.findIndex(
+      (step) => step.groupId === id && step.toolId === BOARD_TOOL,
+    );
+    if (first < 0 || own <= first) continue;
+    const [step] = out.splice(own, 1);
+    out.splice(first, 0, step);
+  }
+  return out;
+}
+
 /** A step runs only when it and its group are both on. */
 export const isStepOn = (photo: Photo, step: Step): boolean =>
   step.enabled &&
