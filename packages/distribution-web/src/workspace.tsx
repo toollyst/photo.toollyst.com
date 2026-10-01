@@ -9,6 +9,7 @@ import { quickPanel } from '@photo/editor-quick';
 import { samplesPanel } from '@photo/editor-samples';
 import { toolsPanel } from '@photo/editor-tools';
 import { workspaceAds } from './ads';
+import { desktopAppPanel } from './desktop-app';
 
 // The workspace's panels, one line each, in the order of the Windows menu,
 // the phone's tabs and the shortcuts list. A new panel is a package and a
@@ -22,6 +23,7 @@ registerPanels([
   propertiesPanel,
   quickPanel,
   samplesPanel,
+  desktopAppPanel,
 ]);
 
 // Test builds put an MCP client of the window's Director on the page

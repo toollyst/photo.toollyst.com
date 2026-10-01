@@ -13,8 +13,13 @@ export type WebRouter = Host & { Script: ComponentType<ScriptProps> };
  * module that both the server components and the client providers import, so
  * it runs in both module graphs before anything renders.
  */
-export function startWebDistribution({ Link, Image, Script }: WebRouter) {
+export function startWebDistribution({
+  Link,
+  Image,
+  Script,
+  useNavigate,
+}: WebRouter) {
   registerPlatform(createWebPlatform());
-  registerHost({ Link, Image });
+  registerHost({ Link, Image, useNavigate });
   setScript(Script);
 }
