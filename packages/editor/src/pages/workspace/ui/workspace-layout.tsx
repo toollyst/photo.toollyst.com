@@ -298,6 +298,9 @@ export function WorkspaceShell({
       <FeedbackDialog getAppDetails={appDetails} />
       <ShortcutsDialog />
       <CommandPalette />
+      {panels().map((panel) =>
+        panel.overlay ? <panel.overlay key={panel.id} /> : null,
+      )}
     </div>
   );
 }

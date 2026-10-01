@@ -60,6 +60,8 @@ export type PanelDefinition = {
   shortcuts?: ShortcutGroup;
   /** Drawn with the shell's inline scripts, to show saved state from the first paint. */
   boot?: ComponentType;
+  /** Drawn once over the workspace, whatever is open: the panel's dialogs. */
+  overlay?: ComponentType;
   places: { [P in PlaceName]?: ComponentType<PlaceProps[P]> };
 };
 
