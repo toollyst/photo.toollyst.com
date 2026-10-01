@@ -2,16 +2,16 @@
 
 video.toollyst.com(`../video.toollyst.com`)에서 만든 AI 어시스턴트(MCP Director), 플랫폼 인터페이스, 배포판 구성을 photo에 가져오는 계획입니다. 2026-10-01 사용자와 정했습니다. **아직 실행하지 않습니다**(사용자 결정). 시작할 때 이 문서를 먼저 읽고, 실행하면서 AGENTS.md에 규칙을 옮깁니다.
 
-참고할 video 문서: `docs/architecture.md` §2 "플랫폼과 배포판", §6 "AI 어시스턴트"(설계와 구현 기록 A1–A13), §12 "목표 구조", `docs/next-steps.md` A15(브리지).
+참고할 video 문서: `docs/architecture.md` §2 "플랫폼과 배포판", §6 "AI 어시스턴트"(설계와 구현 기록 A1–A13), §12 "목표 구조", `docs/next-steps.md` A15–A19(외부 에이전트).
 
 ## 1. 정한 것 (2026-10-01 사용자 결정)
 
 | 항목 | 결정 |
 | --- | --- |
 | 개인정보 | **AI만 opt-in이고 동의를 받습니다.** AI를 쓰지 않으면 "사진은 기기를 떠나지 않는다"는 약속은 그대로입니다. 외부 에이전트가 처음 붙을 때와 AI 패널을 처음 열 때, 그리고 새 종류의 데이터(예: 렌더한 사진)를 처음 보낼 때 무엇이 어디로 가는지 안내하고 동의를 받습니다(video의 동의 버전과 같은 방식). 실행할 때 AGENTS.md "프로젝트 개요"의 "사용자의 사진을 서버로 업로드하지 않습니다"에 이 예외를 한 줄 더합니다. 툴 페이지 FAQ("Are my photos uploaded?")는 툴의 동작이라 바꾸지 않습니다. |
-| 코드 가져오기 | **복사한 뒤 이름만 바꿉니다.** video의 `director`, `assistant`, `assistant-anthropic`을 `@photo/director`, `@photo/assistant`, `@photo/assistant-anthropic`로 옮기고 `video/…` 메타 키와 `video://` URI를 `photo/…`, `photo://`로 바꿉니다. 파일 구성은 video와 같게 둡니다. 나중에 공용 패키지로 뺄 때 기계적으로 옮길 수 있게 하려는 것입니다. 한쪽에서 고친 버그는 다른 쪽에도 반영합니다. |
+| 공용 코드 | **video가 원본이고 photo는 복사합니다**(2026-10-01). 도메인을 모르고 기능만 구현하는 라이브러리(`director`, `director-http`, `assistant`, `assistant-anthropic`)는 video 레포에서 만들고 고칩니다. photo는 video 레포(`../video.toollyst.com`)에서 바뀐 것을 알아채 그대로 복사하고, 복사한 코드를 photo에서 고치지 않습니다. 버그는 video에서 고친 뒤 다시 복사합니다. 그래서 이 패키지들은 video에서도 제품 이름을 모르게 둡니다(`video/` 메타 키, `video://` URI는 설정값, video next-steps A18). 동기화는 photo의 스크립트 하나(`pnpm shared:sync`: 목록의 패키지를 복사하고 패키지 이름만 바꿈, `--check`는 어긋났는지만 알림)로 하고, 처음 복사할 때 만듭니다. |
 | 모델 비용과 순서 | **먼저 외부의 Claude·GPT가 MCP로 photo를 부르게 합니다.** 모델 비용은 그 사람이 쓰는 에이전트(자기 구독, 자기 키)가 냅니다. 우리 모델 호출(창 안의 어시스턴트)은 **같은 Director에 붙는 또 하나의 MCP 클라이언트**로 나중에 더합니다. 그래서 도구, scope, 동의, 제안·Undo는 외부 에이전트와 우리 모델이 똑같이 씁니다. 우리 모델을 누가 내는지(BYOK, 우리 프록시와 무료 한도)는 그 단계에서 정합니다. |
-| 외부 연결 | **넷 다 합니다**: WebMCP, 로컬 브리지, PWA, Electron 데스크톱. 순서는 아래 §4. |
+| 외부 연결 | **외부 MCP는 desktop 배포판에만 조합합니다**(2026-10-01). 웹 배포판(브라우저만)은 외부 MCP를 조합하지 않습니다: 로컬 브리지 스크립트도, WebMCP도 없습니다. 외부 에이전트를 붙이려면 desktop 앱(`apps/desktop`, Electron)을 씁니다. 창 안의 어시스턴트는 페이지 안에서 Director를 쓰므로 웹에도 있습니다. 배포판은 PWA와 Electron 데스크톱도 만듭니다. 순서는 아래 §4. |
 | 시작 시점 | **정리만 하고 실행은 나중입니다.** 지금 진행 중인 Develop 작업(HANDOFF.md)을 커밋한 뒤, 사용자가 시작하라고 할 때 시작합니다. |
 
 ## 2. photo가 video와 다른 점
@@ -51,17 +51,17 @@ video.toollyst.com(`../video.toollyst.com`)에서 만든 AI 어시스턴트(MCP 
    - 쓰기: `add_tool(toolId, values)`, `set_values(stepId, values)`, `add_layer(kind, values, board?)`, `add_ready_made(presetId)`, `apply_recipe(presetId)`, `hide/show`, `remove`, `move`, `group_into_board`. 툴별 입력 스키마는 `get_tool(toolId)`로 받거나, 툴마다 도구 하나를 만들어 tool search로 찾게 합니다(툴이 80개가 넘음. 어느 쪽이 나은지는 요청 크기를 재 보고 정함).
    - 사진 id는 늘 결과에 담아 모델이 이름 대신 id로 행동하게 합니다.
 
-### P1. 외부 에이전트가 photo를 부른다 (MCP)
+### P1. 외부 에이전트가 photo를 부른다 (MCP, desktop만)
 
-외부의 Claude·GPT가 열린 photo 탭의 Director에 붙어 편집합니다. 모델 비용은 그 에이전트가 냅니다(§1).
+외부의 Claude·GPT가 desktop 앱 창의 Director에 붙어 편집합니다. 모델 비용은 그 에이전트가 냅니다(§1).
 
 1. **render provider**: `render_photo(photoId, longestSide?)`가 워커의 최신 결과를 WebP로 돌려줍니다(긴 변 기본 1024px, 최대값은 provider 옵션). 모델이 결과를 보고 스스로 고칩니다. `heavy` 레이어(누끼 모델)는 실행 전에 알립니다.
 2. **제안과 Undo**: 외부 에이전트의 편집도 제안으로 받습니다. 한 번의 요청(또는 사용자가 정한 묶음)의 편집을 사진의 사본에 쌓고, 캔버스는 `renderSteps`로 고스트를 그리고, 화면의 Accept로 `applySteps`(Undo 한 번)에 커밋합니다. 사용자가 허락하면 바로 커밋(Auto)하고 Undo로 되돌립니다.
 3. **연결 화면**: 어떤 에이전트가 붙어 있는지, 허락한 scope(읽기·렌더 / 제안 / 바로 적용), 끊기. 처음 붙을 때와 사진을 처음 내보낼 때(`render_photo`) 동의를 받습니다(§1 개인정보). Caller는 `kind: 'external'`이고 모든 호출을 기록합니다.
-4. **WebMCP**: Director의 도구를 `document.modelContext`에 등록해 브라우저 안의 에이전트가 바로 부릅니다(`navigator.modelContext`는 Chrome 150부터 deprecated). 기능 감지로만 켜고 정적 export에 영향이 없습니다. Chrome은 149–156 origin trial이라 토큰 등록이 필요합니다(외부 서비스 등록이므로 실행 전에 사용자 확인).
-5. **로컬 브리지**: 데스크톱 앱이나 CLI의 에이전트(Claude Desktop, Claude Code, MCP를 받는 GPT 클라이언트 등) ↔ MCP(stdio) ↔ 로컬 스크립트 ↔ localhost ↔ 열린 탭의 Director. 페어링 토큰(scope, 취소)으로 붙습니다. video A15와 **같은 설계**로 하고, photo가 먼저 만들면 video가 복사합니다(스크립트 위치, 배포 형태(npx 등), 전송은 만들 때 사용자와 정함).
+4. **`@photo/director-http`**: Director를 외부 MCP 클라이언트에 내놓는 전송. localhost의 MCP Streamable HTTP 서버를 열고, 받은 메시지를 주입받은 Director 연결로 넘기고, 페어링 토큰(Principal에 묶임, scope, 취소)으로 Caller를 만듭니다. Node에서 돌고 Electron도 IPC도 모릅니다. video가 먼저 만들고 photo는 복사합니다(공용 코드, 이름 규칙 `a-b` = a의 구현이라 `backend-`가 아니라 `director-`).
+5. **`apps/desktop`(Electron)에서 조합**(video가 먼저 만들고 같은 방식으로 따라 함): main이 `director-http`를 띄우고, 창(renderer)의 Director와 IPC로 잇습니다. Director는 창에 남습니다(사진, 엔진 워커, `render_photo`가 거기 있음). 사용자는 앱만 켜면 되고, Claude Desktop·Claude Code·MCP를 받는 GPT 클라이언트에 localhost 주소를 한 번 등록합니다. **화면은 빌드를 앱에 싣고 자동 업데이트로 새 버전을 받습니다**(2026-10-01 사용자 결정, VS Code·Obsidian 방식: 서버가 없고 기기의 파일을 다루는 편집기라서). 정적 빌드(`out/`)를 싣고(Next 정적 export의 절대 경로는 사용자 프로토콜로 서빙), desktop 조합에서는 광고·분석·SEO 페이지를 뺍니다. 자동 업데이트(예: `electron-updater`와 GitHub Releases)와 서명은 video가 정한 것을 따릅니다. 플랫폼 인터페이스의 Electron 구현은 P4에서 붙입니다. 앱은 루트에 둔 채 워크스페이스에 `apps/*`를 더합니다.
 6. **할 수 없는 것**: claude.ai 웹이나 ChatGPT 웹의 원격 커넥터는 공개 HTTPS MCP 서버가 필요해서, 서버가 없는 지금 구조로는 붙지 않습니다. 필요해지면 서버를 두는 일이라 사용자와 먼저 상의합니다(AGENTS.md 대전제 2).
-7. 광고 슬롯 규칙과 레이아웃 테스트(`single-line`, `layout-shift`, 넘침)를 새 화면(연결 화면, 제안 바)에도 적용합니다. E2E는 실제 에이전트 대신 테스트 빌드의 MCP 클라이언트로 도구를 부릅니다(video의 `__videoE2E.callTool`과 같은 방식).
+7. 연결 화면과 외부 Caller의 동의는 desktop 배포판이 조합할 때만 나타납니다. 광고 슬롯 규칙과 레이아웃 테스트(`single-line`, `layout-shift`, 넘침)를 새 화면(연결 화면, 제안 바)에도 적용합니다. 테스트: `director-http`는 Node의 단위 테스트(실제 HTTP, 가짜 Director 연결), 화면은 테스트 빌드의 MCP 클라이언트로 도구를 부르는 E2E(video의 `__videoE2E.callTool`과 같은 방식), desktop 조합은 Playwright의 Electron 지원으로 확인합니다.
 
 ### P2. 우리 모델 호출 (창 안의 어시스턴트)
 
@@ -97,22 +97,21 @@ video처럼 인터페이스는 `@photo/platform`, 웹 구현은 `@photo/platform
 
 - **web**(지금): 위 구현 + Vercel 정적 export. 운영 모델은 그대로입니다.
 - **PWA**: web 배포판에 manifest와 `file_handlers`(OS에서 이미지를 바로 엶), 오프라인 캐시를 더합니다. 서버가 필요 없습니다. 아이콘 같은 에셋은 CDN(assets 저장소) 규칙을 따릅니다.
-- **desktop(Electron)**: 위 인터페이스의 Electron 구현(키체인, 저장 대화상자, 앱 데이터 폴더)과 로컬 브리지(Electron main이 브리지 역할)를 씁니다. 광고·SEO 페이지를 어떻게 할지, 배포·서명·자동 업데이트는 이 단계에서 사용자와 정합니다.
+- **desktop(Electron)**: 위 인터페이스의 Electron 구현(키체인, 저장 대화상자, 앱 데이터 폴더)을 씁니다. 외부 MCP(`director-http`)는 P1에서 이미 조합되어 있습니다. 광고·SEO 페이지를 어떻게 할지, 배포·서명·자동 업데이트는 이 단계에서 사용자와 정합니다.
 
 ### P5. 저장소 구조
 
 - 기본은 지금처럼 앱을 루트에 두고 `packages/`에 패키지를 더하는 것입니다. 새 패키지마다 `test/`(Vitest, src와 같은 경로), 다른 패키지 테스트가 쓰는 코드는 `testing/` 하위 경로로 둡니다(video와 같은 규칙).
-- Electron 배포판을 만들 때 video처럼 `apps/web`, `apps/desktop` + Turborepo로 옮깁니다. 앱을 옮기면 Vercel 프로젝트의 Root Directory를 바꿔야 하므로 그때 사용자와 함께 합니다.
+- `apps/desktop`은 P1에서 생깁니다. 웹 앱까지 `apps/web`으로 옮기고 Turborepo를 쓰는 일은 video처럼 나중에 합니다. 앱을 옮기면 Vercel 프로젝트의 Root Directory를 바꿔야 하므로 그때 사용자와 함께 합니다.
 
 ## 4. 순서
 
-P0 → P1(render, 제안, 연결 화면 → WebMCP → 로컬 브리지) → P2 → P3 → P4(`FileSaver`, `PhotoLibrary`, `Settings`) → PWA → P5 → Electron.
+P0 → P1(render, 제안, 연결 화면 → video의 `director-http`·`apps/desktop`을 복사해 조합) → P2 → P3 → P4(`FileSaver`, `PhotoLibrary`, `Settings`와 Electron 구현) → PWA → P5.
 
 ## 5. 아직 정하지 않은 것
 
 - 툴마다 MCP 도구 하나인가, `add_tool` 하나 + 툴 스키마 조회인가(P0, 요청 크기를 재 보고 엔지니어링 판단).
 - AI 패널의 Pro 자리(오른쪽 창의 탭인가, 따로 열리는 창인가)와 Quick의 입력 자리. 화면을 만들 때 사용자에게 보여 주고 정합니다.
-- 로컬 브리지의 형태(스크립트 위치, 배포, 전송. video A15와 같은 설계).
+- 페어링 화면의 모양(video A17에서 정함).
 - 우리 모델 호출의 비용(BYOK인가, 우리 프록시와 무료 한도인가). P2를 시작할 때 정합니다.
-- Electron 배포판의 광고, 배포 채널, 서명.
-- 나중에 공용 패키지(`@toollyst/*`)로 합칠지.
+- Electron 배포판의 배포 채널과 서명(video A16에서 정함).
