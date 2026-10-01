@@ -1,5 +1,5 @@
+import { definePanel } from '@photo/editor';
 import { ImageIcon } from 'lucide-react';
-import { definePanel } from '../../shared/panels';
 import { PhotoCanvas } from './ui/photo-canvas';
 
 /** The open photo in Pro, with its handles and canvas tools. */

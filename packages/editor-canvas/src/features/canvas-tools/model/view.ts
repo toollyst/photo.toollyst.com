@@ -1,5 +1,5 @@
+import { settings } from '@photo/editor/platform';
 import { create } from 'zustand';
-import { settings } from '../../../shared/platform';
 
 const KEY = 'toollyst:rulers';
 

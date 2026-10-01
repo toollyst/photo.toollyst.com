@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@photo/ui/lib/utils';
 import { IconButton } from '@photo/ui-fields';
 import {
   BrushIcon,
@@ -10,7 +11,6 @@ import {
   SquareIcon,
   TypeIcon,
 } from 'lucide-react';
-import { cn } from '../../../shared/lib/utils';
 
 import { type CanvasTool, useCanvasTools } from '../model/tools';
 

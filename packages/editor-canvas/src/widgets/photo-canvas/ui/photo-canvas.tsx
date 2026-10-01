@@ -1,6 +1,54 @@
 'use client';
 
 import {
+  BOARD_TOOL,
+  BrushHandles,
+  boardOf,
+  boundsOf,
+  CanvasPicker,
+  DownloadButton,
+  downloadOutputTiles,
+  drawnPlacement,
+  drawShape,
+  formatBytes,
+  formatDimensions,
+  formatImageType,
+  ImageStage,
+  inputAt,
+  isModKey,
+  isStepLocked,
+  isStepOn,
+  isTypingTarget,
+  LineHandles,
+  lastInFrame,
+  layerCount,
+  MaskTint,
+  maskHandles,
+  maskOverlayShown,
+  nodeOf,
+  outputFile,
+  outputOf,
+  type Photo,
+  paintStroke,
+  placedItems,
+  placeText,
+  RectHandles,
+  type StageImage,
+  SUPPORTED_IMAGE_TYPES,
+  stageOf,
+  stepHandles,
+  stripExtension,
+  TransformHandles,
+  UndoRedoButtons,
+  useAppViewStore,
+  useDelayed,
+  useLabMode,
+  useLayerShortcuts,
+  useMaskOverlay,
+  usePhotoStore,
+  usePicked,
+} from '@photo/editor';
+import {
   fitAspect,
   layerKindOf,
   type Placement,
@@ -10,6 +58,7 @@ import {
 import { getTool, presets } from '@photo/engine-tools';
 import { ButtonGroup } from '@photo/ui/components/button-group';
 import { toast } from '@photo/ui/components/toast';
+import { cn } from '@photo/ui/lib/utils';
 import { IconButton } from '@photo/ui-fields';
 import {
   BookmarkIcon,
@@ -30,36 +79,6 @@ import {
 } from 'lucide-react';
 import { createContext, useContext, useEffect, useState } from 'react';
 import {
-  BOARD_TOOL,
-  boardOf,
-  inputAt,
-  isStepLocked,
-  isStepOn,
-  layerCount,
-  nodeOf,
-  outputOf,
-  type Photo,
-  stepHandles,
-  usePhotoStore,
-} from '../../../entities/photo';
-import { drawShape, paintStroke, placeText } from '../../../features/add-layer';
-import { useAppViewStore } from '../../../features/app-view';
-import {
-  BrushHandles,
-  boundsOf,
-  CanvasPicker,
-  drawnPlacement,
-  LineHandles,
-  lastInFrame,
-  MaskTint,
-  maskHandles,
-  maskOverlayShown,
-  placedItems,
-  RectHandles,
-  TransformHandles,
-  useMaskOverlay,
-} from '../../../features/canvas-handles';
-import {
   DrawOverlay,
   ToolOptions,
   ToolStrip,
@@ -67,29 +86,6 @@ import {
   useCanvasView,
   useToolShortcuts,
 } from '../../../features/canvas-tools';
-import {
-  ImageStage,
-  type StageImage,
-  stageOf,
-} from '../../../features/compare-view';
-import {
-  DownloadButton,
-  downloadOutputTiles,
-  outputFile,
-} from '../../../features/download-image';
-import { useLayerShortcuts, usePicked } from '../../../features/edit-steps';
-import { UndoRedoButtons } from '../../../features/undo-redo';
-import {
-  formatBytes,
-  formatDimensions,
-  formatImageType,
-  stripExtension,
-} from '../../../shared/lib/format';
-import { useDelayed } from '../../../shared/lib/hooks/use-delayed';
-import { SUPPORTED_IMAGE_TYPES } from '../../../shared/lib/image';
-import { isModKey, isTypingTarget } from '../../../shared/lib/keyboard';
-import { useLabMode } from '../../../shared/lib/lab';
-import { cn } from '../../../shared/lib/utils';
 
 /** Set while the stage shows rulers, so status chips sit below the top one. */
 const RulersShown = createContext(false);

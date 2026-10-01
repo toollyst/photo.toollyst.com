@@ -1,5 +1,5 @@
+import { isModKey, isTypingTarget } from '@photo/editor';
 import { useEffect } from 'react';
-import { isModKey, isTypingTarget } from '../../../shared/lib/keyboard';
 
 import { type CanvasTool, useCanvasTools } from '../model/tools';
 import { useCanvasView } from '../model/view';

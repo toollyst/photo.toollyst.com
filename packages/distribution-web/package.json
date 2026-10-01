@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@photo/editor": "workspace:*",
+    "@photo/editor-canvas": "workspace:*",
     "@photo/editor-layers": "workspace:*",
     "@photo/editor-photos": "workspace:*",
     "@photo/editor-properties": "workspace:*",

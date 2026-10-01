@@ -1,8 +1,8 @@
 'use client';
 
 import type { Rect, Size, Stroke } from '@photo/engine';
+import { cn } from '@photo/ui/lib/utils';
 import { useRef, useState } from 'react';
-import { cn } from '../../../shared/lib/utils';
 
 import { isShapeTool, type ShapeTool, useCanvasTools } from '../model/tools';
 

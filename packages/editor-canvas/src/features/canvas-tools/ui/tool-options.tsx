@@ -1,7 +1,7 @@
 'use client';
 
 import { Slider } from '@photo/ui/components/slider';
-import { cn } from '../../../shared/lib/utils';
+import { cn } from '@photo/ui/lib/utils';
 
 import { BRUSH_SIZES, isShapeTool, useCanvasTools } from '../model/tools';
 
