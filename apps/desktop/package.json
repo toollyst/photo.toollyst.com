@@ -1,0 +1,43 @@
+{
+  "name": "@photo/desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Toollyst Photo for the desktop: the editor's static build served inside Electron, with outside agents over localhost MCP.",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "next build && node scripts/build-electron.mjs",
+    "start": "electron .",
+    "typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p electron",
+    "test:e2e": "playwright test",
+    "package": "pnpm build && electron-builder --mac --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.9"
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*",
+    "@photo/director": "workspace:*",
+    "@photo/director-http": "workspace:*",
+    "@photo/distribution-desktop": "workspace:*",
+    "@photo/editor": "workspace:*",
+    "@photo/platform": "workspace:*",
+    "@photo/platform-desktop": "workspace:*",
+    "@photo/ui": "workspace:*",
+    "@playwright/test": "1.63.0",
+    "@tailwindcss/postcss": "^4.3.3",
+    "@types/node": "^24.19.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "babel-plugin-react-compiler": "1.0.0",
+    "electron": "44.5.1",
+    "electron-builder": "26.15.3",
+    "esbuild": "0.28.2",
+    "next": "16.3.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^7.0.2"
+  },
+  "author": "Toollyst"
+}

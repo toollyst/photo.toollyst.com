@@ -1,0 +1,16 @@
+import { defineConfig } from '@playwright/test';
+
+/**
+ * End-to-end tests of the desktop app: Electron on the static build, as it
+ * ships. Run `pnpm test:e2e` (it builds first).
+ */
+export default defineConfig({
+  testDir: './test-e2e',
+  fullyParallel: true,
+  workers: process.env.CI ? 1 : 2,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? 'github' : 'list',
+  timeout: 60_000,
+  use: { trace: 'retain-on-failure' },
+});

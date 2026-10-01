@@ -1,0 +1,24 @@
+# Packaging the desktop app (`pnpm package`). The window's code is the static
+# build in out/, the main process is bundled in dist/; the only module the
+# app loads at run time is the updater.
+appId: com.toollyst.photo
+productName: Toollyst Photo
+directories:
+  # icon.png is made from icon.svg (macOS: `sips -s format png icon.svg --out icon.png`).
+  buildResources: build
+  output: release
+files:
+  - dist/**
+  - out/**
+  - package.json
+mac:
+  category: public.app-category.photography
+  # zip is what electron-updater downloads; dmg is what people install.
+  target: [dmg, zip]
+  # Unsigned until the Apple Developer ID is set up (CSC_LINK, APPLE_ID …).
+  identity: null
+publish:
+  provider: github
+  owner: toollyst
+  repo: photo.toollyst.com
+  releaseType: release

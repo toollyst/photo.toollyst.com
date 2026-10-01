@@ -1,0 +1,231 @@
+// The desktop app's main process: one window on the editor's static build
+// (served as app://photo/, a secure origin of its own), the window's bridge
+// (files in the data folder, a save dialog, the clipboard), the app's menu,
+// outside agents over localhost MCP, and updates from GitHub Releases.
+import { writeFile } from 'node:fs/promises';
+import { join, normalize, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import { createDiskFiles } from '@photo/platform-desktop/main';
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  Menu,
+  type MenuItemConstructorOptions,
+  net,
+  protocol,
+  shell,
+} from 'electron';
+
+import { MCP_PORT, startAgents } from './agents';
+import { CHANNELS } from './channels';
+
+const SCHEME = 'app';
+const ORIGIN = `${SCHEME}://photo`;
+/** `pnpm dev`: the Next dev server instead of the build. */
+const DEV_URL = process.env.PHOTO_DESKTOP_DEV_URL;
+
+// Tests keep their data apart, and listen where no installed copy does.
+if (process.env.PHOTO_DESKTOP_USER_DATA) {
+  app.setPath('userData', process.env.PHOTO_DESKTOP_USER_DATA);
+}
+const port = Number(process.env.PHOTO_DESKTOP_MCP_PORT ?? MCP_PORT);
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: SCHEME,
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true,
+      codeCache: true,
+    },
+  },
+]);
+
+/** Serves the static build: `/` is index.html, a route is its .html file. */
+function serveBuild() {
+  const root = join(app.getAppPath(), 'out');
+  protocol.handle(SCHEME, async (request) => {
+    const { pathname } = new URL(request.url);
+    let path = normalize(join(root, decodeURIComponent(pathname)));
+    if (path !== root && !path.startsWith(root + sep)) {
+      return new Response('Not found', { status: 404 });
+    }
+    if (pathname.endsWith('/')) path = join(path, 'index.html');
+    else if (!/\.[a-z0-9]+$/i.test(pathname)) path = `${path}.html`;
+    const response = await net.fetch(pathToFileURL(path).toString());
+    if (response.ok) return response;
+    return net.fetch(pathToFileURL(join(root, '404.html')).toString());
+  });
+}
+
+function handleBridge() {
+  const files = createDiskFiles(join(app.getPath('userData'), 'files'));
+  ipcMain.handle(CHANNELS.files.read, (_, path: string) => files.read(path));
+  ipcMain.handle(
+    CHANNELS.files.write,
+    (_, path: string, data: Uint8Array | string) => files.write(path, data),
+  );
+  ipcMain.handle(CHANNELS.files.remove, (_, path: string) =>
+    files.remove(path),
+  );
+  ipcMain.handle(CHANNELS.files.folders, (_, path: string) =>
+    files.folders(path),
+  );
+  ipcMain.handle(CHANNELS.files.usage, () => files.usage());
+  ipcMain.handle(
+    CHANNELS.saveFile,
+    async (event, fileName: string, data: Uint8Array) => {
+      const owner = BrowserWindow.fromWebContents(event.sender);
+      const options = {
+        defaultPath: join(app.getPath('downloads'), String(fileName)),
+      };
+      const { canceled, filePath } = owner
+        ? await dialog.showSaveDialog(owner, options)
+        : await dialog.showSaveDialog(options);
+      if (canceled || !filePath) return false;
+      await writeFile(filePath, data);
+      return true;
+    },
+  );
+  ipcMain.handle(CHANNELS.writeClipboard, (_, text: string) => {
+    clipboard.writeText(String(text));
+  });
+}
+
+let main: BrowserWindow | null = null;
+
+function createWindow() {
+  main = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 360,
+    minHeight: 560,
+    title: 'Toollyst Photo',
+    backgroundColor: '#0a0a0a',
+    show: false,
+    webPreferences: {
+      preload: join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+  main.once('ready-to-show', () => main?.show());
+  main.on('closed', () => {
+    main = null;
+  });
+  const { webContents } = main;
+  // The window stays on the app; links to anywhere else open in the browser.
+  const isOwn = (url: string) =>
+    url.startsWith(`${ORIGIN}/`) || (!!DEV_URL && url.startsWith(DEV_URL));
+  webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  webContents.on('will-navigate', (event, url) => {
+    if (isOwn(url)) return;
+    event.preventDefault();
+    if (/^https?:/.test(url)) void shell.openExternal(url);
+  });
+  void main.loadURL(DEV_URL ?? `${ORIGIN}/`);
+}
+
+function buildMenu() {
+  const showConnections = () =>
+    main?.webContents.send(CHANNELS.agents.showConnections);
+  const template: MenuItemConstructorOptions[] = [
+    ...(process.platform === 'darwin'
+      ? [
+          {
+            role: 'appMenu',
+            submenu: [
+              { role: 'about' },
+              { type: 'separator' },
+              { role: 'services' },
+              { type: 'separator' },
+              { role: 'hide' },
+              { role: 'hideOthers' },
+              { role: 'unhide' },
+              { type: 'separator' },
+              { role: 'quit' },
+            ],
+          } satisfies MenuItemConstructorOptions,
+        ]
+      : []),
+    // Text editing only: the editor's own keys (⌘Z, ⌘R, ⌘J …) reach the page.
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'selectAll' },
+      ],
+    },
+    {
+      label: 'View',
+      submenu: [
+        { role: 'togglefullscreen' },
+        { role: 'toggleDevTools', accelerator: 'Alt+CommandOrControl+I' },
+      ],
+    },
+    {
+      label: 'Agents',
+      submenu: [{ label: 'Connections…', click: showConnections }],
+    },
+    { role: 'windowMenu' },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+/** Updates from GitHub Releases, in a packaged app only. */
+async function checkForUpdates() {
+  if (!app.isPackaged || process.env.PHOTO_DESKTOP_NO_UPDATES) return;
+  try {
+    const { autoUpdater } = await import('electron-updater');
+    await autoUpdater.checkForUpdatesAndNotify();
+  } catch {
+    // Offline, or no release yet: the next start tries again.
+  }
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!main) return;
+    if (main.isMinimized()) main.restore();
+    main.focus();
+  });
+
+  const agents = startAgents({
+    dataFolder: app.getPath('userData'),
+    port,
+  });
+
+  void app.whenReady().then(() => {
+    serveBuild();
+    handleBridge();
+    buildMenu();
+    createWindow();
+    void checkForUpdates();
+    app.on('activate', () => {
+      if (!main) createWindow();
+    });
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+  });
+
+  app.on('will-quit', () => {
+    void agents.stop();
+  });
+}

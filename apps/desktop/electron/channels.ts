@@ -1,0 +1,49 @@
+// The IPC channels between the app and its window, named once for the main
+// process and the preload script. The window reaches only these, through the
+// bridge (window.photoDesktop); it never gets Node or Electron itself.
+
+export const CHANNELS = {
+  files: {
+    read: 'files:read',
+    write: 'files:write',
+    remove: 'files:remove',
+    folders: 'files:folders',
+    usage: 'files:usage',
+  },
+  saveFile: 'save-file',
+  writeClipboard: 'clipboard:write',
+  agents: {
+    endpoint: 'agents:endpoint',
+    list: 'agents:list',
+    pair: 'agents:pair',
+    setMode: 'agents:set-mode',
+    unpair: 'agents:unpair',
+    /** main → window: the agents or their sessions changed. */
+    changed: 'agents:changed',
+    /** main → window: the menu asks for Connections. */
+    showConnections: 'agents:show-connections',
+    /** window → main: it serves sessions from now on (or stops: false). */
+    serve: 'agents:serve',
+    /** main → window: open, pass a message to, or close a session. */
+    call: 'agents:call',
+    /** window → main: how a call went. */
+    reply: 'agents:reply',
+  },
+} as const;
+
+/** What the app asks of the window for an agent's session. */
+export type SessionCall =
+  | { id: number; type: 'open'; session: string; agentId: string }
+  | { id: number; type: 'message'; session: string; message: unknown }
+  | { id: number; type: 'close'; session: string };
+
+/** A call before it has its id. */
+export type SessionCallBody = SessionCall extends infer Call
+  ? Call extends SessionCall
+    ? Omit<Call, 'id'>
+    : never
+  : never;
+
+export type SessionReply =
+  | { id: number; ok: true; value: unknown }
+  | { id: number; ok: false; error: string; auth: boolean };

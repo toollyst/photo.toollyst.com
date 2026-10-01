@@ -50,3 +50,7 @@ blob-report/
 
 # Agent worktrees (Claude Code)
 /.claude/worktrees/
+
+# desktop app: the bundled main process and packaged builds
+apps/desktop/dist/
+apps/desktop/release/

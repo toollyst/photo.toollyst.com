@@ -1,0 +1,202 @@
+// Outside agents, the app's half (docs/ai-and-platform.md §5): the pairings
+// in the data folder, the localhost MCP endpoint, and the sessions passed to
+// the window, whose Director answers them. The window serves sessions once
+// it has started; until then a new session waits for it a little.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { AuthError, type JsonRpcResponse } from '@photo/director';
+import {
+  createPairings,
+  type HttpConnection,
+  type McpHttpServer,
+  startMcpHttpServer,
+} from '@photo/director-http';
+import type { AgentEndpoint, AgentMode, PairedAgent } from '@photo/platform';
+import { ipcMain, type WebContents } from 'electron';
+
+import {
+  CHANNELS,
+  type SessionCall,
+  type SessionCallBody,
+  type SessionReply,
+} from './channels';
+
+/** The port agents are told: fixed, so their setup keeps working. */
+export const MCP_PORT = 17468;
+
+/** How long a new session waits for the window to be ready. */
+const WINDOW_WAIT = 15_000;
+
+type Pending = {
+  resolve: (value: unknown) => void;
+  reject: (error: Error) => void;
+};
+
+export function startAgents({
+  dataFolder,
+  port,
+}: {
+  dataFolder: string;
+  port: number;
+}) {
+  const file = join(dataFolder, 'agents.json');
+  const pairings = createPairings({
+    read() {
+      try {
+        return readFileSync(file, 'utf8');
+      } catch {
+        return null;
+      }
+    },
+    write(text) {
+      mkdirSync(dataFolder, { recursive: true });
+      writeFileSync(file, text, { mode: 0o600 });
+    },
+  });
+  const sessions = new Map<string, number>();
+  let endpoint: AgentEndpoint = { error: 'Starting…' };
+  let server: McpHttpServer | null = null;
+
+  /** The window that serves sessions, once it says so. */
+  let window: WebContents | null = null;
+  let windowReady: (() => void)[] = [];
+  let nextCall = 1;
+  const pending = new Map<number, Pending>();
+
+  const changed = () => window?.send(CHANNELS.agents.changed);
+
+  const list = (): PairedAgent[] =>
+    pairings.list().map((pairing) => ({
+      ...pairing,
+      sessions: sessions.get(pairing.id) ?? 0,
+    }));
+
+  const waitForWindow = (): Promise<WebContents> => {
+    if (window) return Promise.resolve(window);
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error('The photo window is not open.')),
+        WINDOW_WAIT,
+      );
+      windowReady.push(() => {
+        clearTimeout(timer);
+        if (window) resolve(window);
+      });
+    });
+  };
+
+  const call = async (body: SessionCallBody): Promise<unknown> => {
+    const target = await waitForWindow();
+    const id = nextCall++;
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject });
+      target.send(CHANNELS.agents.call, { ...body, id } as SessionCall);
+    });
+  };
+
+  ipcMain.on(CHANNELS.agents.reply, (_, reply: SessionReply) => {
+    const waiting = pending.get(reply.id);
+    if (!waiting) return;
+    pending.delete(reply.id);
+    if (reply.ok) waiting.resolve(reply.value);
+    else
+      waiting.reject(
+        reply.auth ? new AuthError(reply.error) : new Error(reply.error),
+      );
+  });
+
+  /** Sessions live in the window: when it goes, so do they. */
+  const forgetWindow = () => {
+    window = null;
+    for (const { reject } of pending.values()) {
+      reject(new Error('The photo window closed.'));
+    }
+    pending.clear();
+    for (const pairing of pairings.list()) server?.closeAgent(pairing.id);
+  };
+
+  ipcMain.on(CHANNELS.agents.serve, (event, serving: boolean) => {
+    if (!serving) {
+      if (window === event.sender) forgetWindow();
+      return;
+    }
+    if (window && window !== event.sender) forgetWindow();
+    window = event.sender;
+    event.sender.once('destroyed', () => {
+      if (window === event.sender) forgetWindow();
+    });
+    const waiting = windowReady;
+    windowReady = [];
+    for (const ready of waiting) ready();
+  });
+
+  ipcMain.handle(CHANNELS.agents.endpoint, () => endpoint);
+  ipcMain.handle(CHANNELS.agents.list, () => list());
+  ipcMain.handle(CHANNELS.agents.pair, (_, name: string, mode: AgentMode) => {
+    const { pairing, token } = pairings.add(String(name).slice(0, 60), mode);
+    changed();
+    return { agent: { ...pairing, sessions: 0 }, token };
+  });
+  ipcMain.handle(CHANNELS.agents.setMode, (_, id: string, mode: AgentMode) => {
+    pairings.setMode(id, mode);
+    changed();
+  });
+  ipcMain.handle(CHANNELS.agents.unpair, (_, id: string) => {
+    pairings.remove(id);
+    server?.closeAgent(id);
+    changed();
+  });
+
+  const connect = async (agentId: string): Promise<HttpConnection> => {
+    const session = crypto.randomUUID();
+    await call({ type: 'open', session, agentId });
+    pairings.seen(agentId);
+    return {
+      handle: async (message) =>
+        (await call({
+          type: 'message',
+          session,
+          message,
+        })) as JsonRpcResponse | null,
+      close: () => {
+        if (window) void call({ type: 'close', session }).catch(() => {});
+      },
+    };
+  };
+
+  const ready = startMcpHttpServer({
+    port,
+    authorize: (token) => pairings.authorize(token),
+    connect,
+    onSession({ type, agent }) {
+      sessions.set(
+        agent,
+        Math.max(0, (sessions.get(agent) ?? 0) + (type === 'open' ? 1 : -1)),
+      );
+      changed();
+    },
+  }).then(
+    (started) => {
+      server = started;
+      endpoint = { url: started.url };
+      changed();
+    },
+    (error: NodeJS.ErrnoException) => {
+      endpoint = {
+        error:
+          error.code === 'EADDRINUSE'
+            ? `port ${port} is in use. Quit the other copy of the app, or whatever else uses that port.`
+            : error.message,
+      };
+      changed();
+    },
+  );
+
+  return {
+    ready,
+    async stop() {
+      await server?.close();
+    },
+  };
+}

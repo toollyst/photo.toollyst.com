@@ -1060,6 +1060,63 @@
           }
         }
       }
+    },
+    {
+      "includes": ["apps/desktop/electron/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@photo/**",
+                      "!@photo/director",
+                      "!@photo/director-http",
+                      "!@photo/platform",
+                      "!@photo/platform-desktop",
+                      "!@photo/platform-desktop/**",
+                      "react",
+                      "react-dom",
+                      "next",
+                      "next/**"
+                    ],
+                    "message": "The main process carries messages and keeps files: the editor lives in the window, reached only through the bridge (channels.ts)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/desktop/app/**", "apps/desktop/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "electron",
+                      "node:*",
+                      "@photo/director-http",
+                      "@photo/director-http/**",
+                      "@photo/platform-desktop/main"
+                    ],
+                    "message": "The window gets no Node and no Electron: it reaches the app through the bridge (window.photoDesktop)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "plugins": [
