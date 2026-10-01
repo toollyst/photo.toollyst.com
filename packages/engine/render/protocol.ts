@@ -17,8 +17,16 @@ export type SourceInfo = Size & {
   file?: Blob;
 };
 
-/** One step as the worker sees it: an ordered list of layers. */
-export type StepJob = { id: string; enabled: boolean; layers: LayerData[] };
+/**
+ * One step as the worker sees it: an ordered list of layers. Steps of one
+ * board share `board`; the first holds the board's own `board` layer.
+ */
+export type StepJob = {
+  id: string;
+  enabled: boolean;
+  layers: LayerData[];
+  board?: string;
+};
 
 export type StepReport = {
   stepId: string;

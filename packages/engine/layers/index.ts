@@ -1,5 +1,6 @@
 import { adjust } from './adjust/spec';
 import { blur } from './blur/spec';
+import { board } from './board/spec';
 import { border } from './border/spec';
 import { collage } from './collage/spec';
 import { crop } from './crop/spec';
@@ -43,6 +44,7 @@ export const layerSpecs = {
   resize,
   border,
   collage,
+  board,
   adjust,
   tone,
   levels,

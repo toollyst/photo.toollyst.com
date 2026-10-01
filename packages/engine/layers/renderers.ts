@@ -1,5 +1,6 @@
 import { renderAdjust } from './adjust/render';
 import { renderBlur } from './blur/render';
+import { renderBoard } from './board/render';
 import { renderBorder } from './border/render';
 import { renderCollage } from './collage/render';
 import { renderCrop } from './crop/render';
@@ -42,6 +43,7 @@ export const renderers: {
   resize: renderResize,
   border: renderBorder,
   collage: renderCollage,
+  board: renderBoard,
   adjust: renderAdjust,
   tone: renderTone,
   levels: renderLevels,

@@ -642,6 +642,66 @@ async function computeWith(
   }
 }
 
+/** Index of the first step of the board that step `index` is on. */
+function boardStart(jobs: StepJob[], index: number): number {
+  const id = jobs[index].board;
+  let start = index;
+  while (start > 0 && jobs[start - 1].board === id) start--;
+  return start;
+}
+
+/**
+ * A board's steps `jobs`, from its first, drawn onto a see-through buffer
+ * the size of `base` and blended onto `base` with the board's opacity, blend
+ * mode and mask (the first step's `board` layer). Effects on the board touch
+ * only what is on it. `base` must be pinned.
+ */
+async function computeBoard(
+  base: Node,
+  jobs: StepJob[],
+  work: Work,
+  scale: number,
+) {
+  const [first] = jobs;
+  if (!first.enabled) {
+    return { bitmap: base.bitmap, settings: base.settings, passthrough: true };
+  }
+  const [blank] = createCanvas(base.bitmap.width, base.bitmap.height);
+  let buffer: Node = {
+    bitmap: blank.transferToImageBitmap(),
+    settings: base.settings,
+  };
+  let error: string | undefined;
+  for (const job of jobs) {
+    const input = buffer;
+    const computed = await reading([input.bitmap], () =>
+      computeWith(input, job, work, scale),
+    );
+    error ??= computed.error;
+    // Buffers belong to this computation alone: no photo holds them.
+    if (computed.bitmap !== input.bitmap) input.bitmap.close();
+    buffer = { bitmap: computed.bitmap, settings: computed.settings };
+  }
+  const own = first.layers[0];
+  const spec = getLayerSpec('board');
+  const props = normalizeProps(
+    spec ? layerSchema(spec) : {},
+    own?.kind === 'board' ? own.props : {},
+  );
+  const mask = await reading([buffer.bitmap], () =>
+    maskOf(props as unknown as MaskValues, base.bitmap, work.status),
+  );
+  const bitmap = blendOver(
+    base.bitmap,
+    buffer.bitmap,
+    Number(props.opacity),
+    String(props.blend),
+    true,
+    mask,
+  );
+  return { bitmap, settings: buffer.settings, passthrough: false, error };
+}
+
 async function computeAt(
   photo: PhotoState,
   index: number,
@@ -649,9 +709,13 @@ async function computeAt(
   chain: string,
   work: Work,
 ): Promise<Node> {
-  const input = await pixelsAt(photo, index - 1, work);
+  // A board's step is its board so far, over what is below the board.
+  const start = step.board ? boardStart(photo.jobs, index) : index;
+  const input = await pixelsAt(photo, start - 1, work);
   return reading([input.bitmap], async () => {
-    const computed = await computeWith(input, step, work, 1);
+    const computed = step.board
+      ? await computeBoard(input, photo.jobs.slice(start, index + 1), work, 1)
+      : await computeWith(input, step, work, 1);
     const bitmap = computed.bitmap;
     // Kept even if this run was replaced: the next run may reach the same
     // chain. Only pixels that belong to no step any more are thrown away.
@@ -713,6 +777,17 @@ async function proxyOf(photo: PhotoState): Promise<ImageBitmap> {
   return photo.proxy;
 }
 
+/** The preview under step `index`: the proxy, or the step before's preview. */
+function previewBelow(
+  photo: PhotoState,
+  index: number,
+  work: Work,
+): Promise<Node> {
+  return index > 0
+    ? previewAt(photo, index - 1, work)
+    : proxyOf(photo).then((bitmap) => ({ bitmap, settings: NO_SETTINGS }));
+}
+
 /**
  * The preview after step `index` of the photo's last run, computed on the
  * smaller copy from the closest preview kept.
@@ -738,9 +813,13 @@ async function previewAt(
   for (let i = start; i <= index; i++) {
     const step = photo.jobs[i];
     const chain = photo.chains[i];
-    const input = node;
+    const first = step.board ? boardStart(photo.jobs, i) : i;
+    // A board's step starts again from what is below the board.
+    const input = first < i ? await previewBelow(photo, first, work) : node;
     const computed = await reading([input.bitmap], () =>
-      computeWith(input, step, work, scale),
+      step.board
+        ? computeBoard(input, photo.jobs.slice(first, i + 1), work, scale)
+        : computeWith(input, step, work, scale),
     );
     const bitmap = computed.bitmap;
     if (photo.chains[i] !== chain || photo.dropped) {
