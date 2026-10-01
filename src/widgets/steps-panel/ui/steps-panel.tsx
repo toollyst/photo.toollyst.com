@@ -213,9 +213,8 @@ function Pipeline({
     const on = isStepOn(photo, step);
     const detail = !on
       ? 'hidden'
-      : (result?.error ??
-        result?.summary ??
-        (tool ? tool.summarize(valuesOf(tool, step)) : ''));
+      : // From the step as it is now: a result can be from before an undo.
+        (result?.error ?? (tool ? tool.summarize(valuesOf(tool, step)) : ''));
     return (
       <li
         key={step.id}
