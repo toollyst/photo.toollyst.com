@@ -12,8 +12,10 @@ import {
   Trash2Icon,
   UngroupIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import {
+  BOARD_TOOL,
+  boardOf,
   type Frame,
   inputAt,
   insertionIndex,
@@ -52,8 +54,41 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/src/shared/ui/shadcn/empty';
+import { Input } from '@/src/shared/ui/shadcn/input';
 
 type SettingsPanelProps = { className?: string; style?: React.CSSProperties };
+
+/** A layer's name, changed as you type; empty goes back to how it was. */
+function LayerName({
+  name,
+  onChange,
+}: {
+  name: string;
+  onChange: (name: string) => void;
+}) {
+  const id = useId();
+  const [draft, setDraft] = useState(name);
+  return (
+    <div className="mb-4 grid grid-cols-1 gap-1.5">
+      <label htmlFor={id} className="text-xs font-medium">
+        Name
+      </label>
+      <Input
+        id={id}
+        value={draft}
+        maxLength={80}
+        className="h-8 rounded-xl text-sm"
+        onChange={(event) => {
+          setDraft(event.target.value);
+          if (event.target.value.trim()) onChange(event.target.value);
+        }}
+        onBlur={() => {
+          if (!draft.trim()) setDraft(name);
+        }}
+      />
+    </div>
+  );
+}
 
 function Header({
   icon,
@@ -271,11 +306,13 @@ function PhotoSettings({ photo }: { photo: Photo }) {
         </>
       );
     }
+    // A layer's own step: its settings are the layer's, under its name.
+    const board = step.toolId === BOARD_TOOL ? boardOf(photo, step) : undefined;
     return (
       <>
         <Header
           icon={<tool.icon />}
-          title={tool.name}
+          title={board?.name || tool.name}
           srSuffix={layerKindOf(tool.id) ? ' layer settings' : ' settings'}
         >
           {layerKindOf(tool.id) ? (
@@ -292,6 +329,15 @@ function PhotoSettings({ photo }: { photo: Photo }) {
         </Header>
         <NodeHistogram photoId={photo.id} frame={node.frame} />
         <div className={cn('px-4 py-4', !step.enabled && 'opacity-60')}>
+          {board ? (
+            <LayerName
+              key={board.id}
+              name={board.name}
+              onChange={(name) =>
+                usePhotoStore.getState().renameGroup(photo.id, board.id, name)
+              }
+            />
+          ) : null}
           <ToolForm
             tool={tool}
             request={step}

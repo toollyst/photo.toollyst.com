@@ -72,7 +72,7 @@ test('a color fill covers the photo, and its opacity and blend mix it in', async
   await stepsPanel.getByRole('button', { name: /^Output/ }).click();
   expect(await outputPixels(page, [[0.5, 0.5]])).toEqual([FILL]);
 
-  await stepsPanel.getByRole('button', { name: /^Color fill/ }).click();
+  await stepsPanel.getByRole('button', { name: /^Color fill #/ }).click();
   const opacity = settingsPanel.getByRole('spinbutton', {
     name: 'Opacity',
     exact: true,
@@ -89,13 +89,17 @@ test('a color fill covers the photo, and its opacity and blend mix it in', async
   half.forEach((value, i) => {
     expect(value).toBeGreaterThan(Math.min(PHOTO[i], FILL[i]) - 2);
     expect(value).toBeLessThan(Math.max(PHOTO[i], FILL[i]) + 2);
-    expect(Math.abs(value - (PHOTO[i] + FILL[i]) / 2)).toBeLessThan(3);
+    // Mixed on its layer, then the layer onto the photo: a level of rounding.
+    expect(Math.abs(value - (PHOTO[i] + FILL[i]) / 2)).toBeLessThan(5);
   });
 
-  // Multiply at full strength darkens: never lighter than either color.
-  await stepsPanel.getByRole('button', { name: /^Color fill/ }).click();
+  // A blend mode mixes with what is under it on its layer; the layer's own
+  // mixes the layer onto the photo. Multiply darkens: never lighter than
+  // either color.
+  await stepsPanel.getByRole('button', { name: /^Color fill #/ }).click();
   await opacity.fill('100');
   await opacity.press('Tab');
+  await stepsPanel.getByRole('button', { name: /^Color fill\s*Layer/ }).click();
   await settingsPanel
     .getByRole('combobox', { name: 'Blend mode' })
     .selectOption('Multiply');
@@ -199,7 +203,7 @@ test('clicking a layer on the canvas selects its step, topmost first', async ({
   await addLayer(page, 'Text');
   const shapeRow = stepsPanel
     .getByRole('listitem')
-    .filter({ hasText: 'Rectangle' });
+    .filter({ hasText: /^ShapeRectangle/ });
   const textRow = stepsPanel
     .getByRole('listitem')
     .filter({ hasText: 'Your text' });
@@ -326,38 +330,51 @@ test('the Layers tab adds layers by click or drag, like tools', async ({
   await layers.getByRole('button', { name: 'Text', exact: true }).click();
   await expect(canvas.getByRole('button', { name: /^Text box/ })).toBeVisible();
 
-  // Dragged above the text, an ellipse lands before it, as an ellipse.
+  // Dragged above the text, an ellipse lands over it, on the text's layer.
   await layers
     .getByRole('button', { name: 'Ellipse', exact: true })
     .dragTo(stepsPanel.getByRole('button', { name: /^Text “Your text”/ }), {
       targetPosition: { x: 40, y: 2 },
     });
-  // Newest on top: above the text means over it.
   const rows = stepsPanel.getByRole('listitem');
-  await expect(rows.nth(0)).toContainText('Ellipse');
-  await expect(rows.nth(1)).toContainText('Your text');
+  await expect(rows.nth(0)).toContainText('Layer · 2 items');
+  await expect(rows.nth(1)).toContainText('Ellipse');
+  await expect(rows.nth(2)).toContainText('Your text');
 });
 
-test('layers list the newest on top, and a drag puts one over another', async ({
+test('layers list the newest on top, and a drag moves a thing onto another layer', async ({
   page,
 }) => {
   const { stepsPanel } = ui(page);
   await addLayer(page, 'Fill', 'Color');
+  // With the photo selected, not the fill's layer, the text gets its own.
+  await stepsPanel.getByRole('button', { name: /^Source/ }).click();
   await addLayer(page, 'Text');
   const rows = stepsPanel.getByRole('listitem');
-  // The text on top, then the fill, and the photo last.
-  await expect(rows.nth(0)).toContainText('Your text');
-  await expect(rows.nth(1)).toContainText('Color fill');
-  await expect(rows.last()).toContainText('Source');
+  // Each on a layer of its own; the text's goes right over the photo, which
+  // was selected.
+  await expect(rows).toHaveText([
+    /^Color fillLayer · 1 item/,
+    /^Color fill#1d4ed8/,
+    /^TextLayer · 1 item/,
+    /^Text“Your text”/,
+    /^Source/,
+  ]);
 
-  // Dragged onto the top half of the text, the fill goes over it.
+  // Dragged onto the top half of the text, the fill joins the text's layer,
+  // over the text; its own layer is left empty.
   await stepsPanel
-    .getByRole('button', { name: /^Color fill/ })
+    .getByRole('button', { name: /^Color fill #/ })
     .dragTo(stepsPanel.getByRole('button', { name: /^Text “Your text”/ }), {
       targetPosition: { x: 40, y: 2 },
     });
-  await expect(rows.nth(0)).toContainText('Color fill');
-  await expect(rows.nth(1)).toContainText('Your text');
+  await expect(rows).toHaveText([
+    /^Color fillEmpty layer/,
+    /^TextLayer · 2 items/,
+    /^Color fill#1d4ed8/,
+    /^Text“Your text”/,
+    /^Source/,
+  ]);
 });
 
 test('⌘K lists layers too', async ({ page }) => {

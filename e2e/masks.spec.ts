@@ -72,7 +72,7 @@ test('a rectangle mask shows a layer only inside its frame, or outside when inve
   expect(near(a, FILL)).toBe(true);
   expect(near(b, PHOTO)).toBe(true);
 
-  await stepsPanel.getByRole('button', { name: /^Color fill/ }).click();
+  await stepsPanel.getByRole('button', { name: /^Color fill #/ }).click();
   await settingsPanel.getByRole('switch', { name: 'Invert mask' }).click();
   [a, b] = await output(page, [inside, outside]);
   expect(near(a, PHOTO)).toBe(true);
@@ -130,7 +130,7 @@ test('a linear gradient mask fades a layer out between its two points', async ({
   });
 
   // Swap the ends: now the bottom of the gradient is full.
-  await stepsPanel.getByRole('button', { name: /^Color fill/ }).click();
+  await stepsPanel.getByRole('button', { name: /^Color fill #/ }).click();
   await setNumber(page, 'Gradient start top', 100);
   await setNumber(page, 'Gradient end top', 50);
   const [newTop, newBottom] = await output(page, [
@@ -307,7 +307,7 @@ test('a brush mask is painted and erased on the canvas, one undo per stroke', as
 /** The output at the middle and near a corner; then the layer is selected again. */
 async function layerOutput(page: Page) {
   const { stepsPanel } = ui(page);
-  const layer = stepsPanel.getByRole('button', { name: /^Color fill/ });
+  const layer = stepsPanel.getByRole('button', { name: /^Color fill #/ });
   const pixels = await output(page, [
     [0.5, 0.5],
     [0.1, 0.1],
@@ -351,7 +351,7 @@ test('a subject or background mask finds the subject with the model', async ({
   expect(near(left, FILL)).toBe(true);
   expect(near(right, PHOTO)).toBe(true);
 
-  await stepsPanel.getByRole('button', { name: /^Color fill/ }).click();
+  await stepsPanel.getByRole('button', { name: /^Color fill #/ }).click();
   await settingsPanel
     .getByRole('combobox', { name: 'Mask' })
     .selectOption('Background');

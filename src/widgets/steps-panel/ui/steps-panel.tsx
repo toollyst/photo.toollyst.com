@@ -10,10 +10,12 @@ import {
   ImageIcon,
   ListOrderedIcon,
   PlusIcon,
+  SquareStackIcon,
 } from 'lucide-react';
 import Image from 'next/image';
 import { Fragment, useState } from 'react';
 import {
+  BOARD_TOOL,
   groupSpan,
   inputAt,
   isStepOn,
@@ -285,19 +287,37 @@ function Pipeline({
   const renderRow = (row: StepRow) => {
     if (row.kind === 'step') return renderStep(row.step, row.index, false);
     const { group, start, end } = row;
-    // A tool's group starts open, so its text layer is in view.
-    const open = expanded.has(group.id) !== !!group.toolId;
-    const Icon =
-      (group.toolId ? getTool(group.toolId)?.icon : undefined) ??
-      presets.find((preset) => preset.id === group.presetId)?.icon ??
-      BookmarkIcon;
+    // A tool's group and a layer start open, so what is on them is in view.
+    const open = expanded.has(group.id) !== !!(group.toolId || group.board);
+    const Icon = group.board
+      ? SquareStackIcon
+      : ((group.toolId ? getTool(group.toolId)?.icon : undefined) ??
+        presets.find((preset) => preset.id === group.presetId)?.icon ??
+        BookmarkIcon);
     // Canvas and export steps of a recipe count too, wherever they are listed.
     const size = photo.steps.filter((step) => step.groupId === group.id).length;
+    // A layer is chosen through its own step, which holds its settings.
+    const own = group.board
+      ? photo.steps.find(
+          (step) => step.groupId === group.id && step.toolId === BOARD_TOOL,
+        )
+      : undefined;
+    const items = size - (own ? 1 : 0);
+    const detail = !group.enabled
+      ? 'hidden'
+      : group.board
+        ? items
+          ? `Layer · ${items} ${items === 1 ? 'item' : 'items'}`
+          : 'Empty layer'
+        : `${group.toolId ? 'Tool' : 'Recipe'} · ${size} ${size === 1 ? 'layer' : 'layers'}`;
     return (
       <Fragment key={group.id}>
         <li
           draggable
-          aria-current={isSelected(photo.selection, group.id)}
+          aria-current={
+            isSelected(photo.selection, group.id) ||
+            (!!own && isSelected(photo.selection, own.id))
+          }
           onDragStart={(event) =>
             startStepDrag(event, {
               kind: 'group',
@@ -331,7 +351,13 @@ function Pipeline({
           <button
             type="button"
             className={mainClass}
-            onClick={() => choose({ kind: 'group', groupId: group.id })}
+            onClick={() =>
+              choose(
+                own
+                  ? { kind: 'step', stepId: own.id }
+                  : { kind: 'group', groupId: group.id },
+              )
+            }
           >
             <Thumb src={inputAt(photo, results, end + 1).thumbUrl} />
             <span
@@ -349,9 +375,7 @@ function Pipeline({
                 </span>
               </span>
               <span className="block font-mono text-[11px] whitespace-nowrap text-muted-foreground">
-                {group.enabled
-                  ? `${group.toolId ? 'Tool' : 'Recipe'} · ${size} ${size === 1 ? 'layer' : 'layers'}`
-                  : 'hidden'}
+                {detail}
               </span>
             </span>
           </button>
@@ -366,7 +390,9 @@ function Pipeline({
           ? inOrder(
               photo.steps
                 .slice(start, end + 1)
-                .map((step, i) => renderStep(step, start + i, true)),
+                .flatMap((step, i) =>
+                  step === own ? [] : [renderStep(step, start + i, true)],
+                ),
             )
           : null}
       </Fragment>

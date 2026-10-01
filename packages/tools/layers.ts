@@ -32,6 +32,7 @@ import {
   SplineIcon,
   SprayCanIcon,
   SquareIcon,
+  SquareStackIcon,
   SunMediumIcon,
   SunsetIcon,
   SwatchBookIcon,
@@ -106,6 +107,7 @@ function changes(
 }
 
 const LOOKS: Partial<Record<string, Look>> = {
+  board: { name: 'Layer', icon: SquareStackIcon },
   text: { name: 'Text', icon: TypeIcon },
   image: {
     name: 'Image',
@@ -209,7 +211,11 @@ export const layerMenu: {
   {
     label: 'Text & image',
     icon: LayersIcon,
-    items: [choice('text', { position: 'free' }), choice('image')],
+    items: [
+      choice('board', undefined, 'Empty layer'),
+      choice('text', { position: 'free' }),
+      choice('image'),
+    ],
   },
   {
     label: 'Shape',

@@ -26,6 +26,8 @@ import {
 } from 'lucide-react';
 import { createContext, useContext, useState } from 'react';
 import {
+  BOARD_TOOL,
+  boardOf,
   inputAt,
   isStepOn,
   nodeOf,
@@ -266,7 +268,9 @@ function CanvasView({ photo }: { photo: Photo }) {
         ? 'Output'
         : node.kind === 'group'
           ? node.group.name
-          : (tool?.name ?? 'Unavailable tool');
+          : node.step.toolId === BOARD_TOOL
+            ? (boardOf(photo, node.step)?.name ?? 'Layer')
+            : (tool?.name ?? 'Unavailable tool');
   const Icon =
     node.kind === 'source'
       ? ImageIcon

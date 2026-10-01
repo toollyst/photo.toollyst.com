@@ -1,0 +1,133 @@
+import type { Page } from '@playwright/test';
+
+import {
+  expect,
+  openWithPicker,
+  outputPixels,
+  solidPhoto,
+  test,
+  ui,
+} from './fixtures';
+
+const PHOTO: [number, number, number] = [220, 120, 60];
+const FILL: [number, number, number] = [29, 78, 216];
+
+/** Picks from the Layers window's Add layer menu, e.g. `Fill`, `Color`. */
+async function addLayer(page: Page, ...path: string[]) {
+  await ui(page).stepsPanel.getByRole('button', { name: 'Add layer' }).click();
+  for (const name of path) {
+    await page.getByRole('menuitem', { name, exact: true }).click();
+  }
+  await expect(page.getByRole('menu')).toHaveCount(0);
+}
+
+async function middle(page: Page) {
+  await ui(page)
+    .stepsPanel.getByRole('button', { name: /^Output/ })
+    .click();
+  const [pixel] = await outputPixels(page, [[0.5, 0.5]]);
+  return pixel;
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await openWithPicker(page, [solidPhoto('photo.png', 320, 200, PHOTO)]);
+});
+
+test('a layer holds what is added while it is selected', async ({ page }) => {
+  const { stepsPanel } = ui(page);
+  await addLayer(page, 'Empty layer');
+  const rows = stepsPanel.getByRole('listitem');
+  await expect(rows.first()).toContainText('Layer 1');
+  await expect(rows.first()).toContainText('Empty layer');
+
+  await addLayer(page, 'Text');
+  await addLayer(page, 'Shape', 'Ellipse');
+  // On the layer, newest on top, the layer's own row first.
+  await expect(rows).toHaveText([
+    /^Layer 1Layer · 2 items/,
+    /^ShapeEllipse/,
+    /^Text“Your text”/,
+    /^Source/,
+  ]);
+
+  // Its name is changed in its settings.
+  await stepsPanel.getByRole('button', { name: /^Layer 1/ }).click();
+  const name = ui(page).settingsPanel.getByRole('textbox', { name: 'Name' });
+  await expect(name).toHaveValue('Layer 1');
+  await name.fill('Badge');
+  await expect(rows.first()).toContainText('Badge');
+  await name.blur();
+  await stepsPanel.getByRole('button', { name: /^Shape/ }).click();
+
+  // One undo takes back the last thing; the layer stays.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(rows.first()).toContainText('Layer 1');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(rows.first()).toContainText('Layer · 1 item');
+});
+
+test('text added with no layer selected gets a layer of its own', async ({
+  page,
+}) => {
+  const { stepsPanel } = ui(page);
+  await addLayer(page, 'Text');
+  await expect(stepsPanel.getByRole('listitem')).toHaveText([
+    /^TextLayer · 1 item/,
+    /^Text“Your text”/,
+    /^Source/,
+  ]);
+});
+
+test('a layer blends all it holds at its opacity, and hides as one', async ({
+  page,
+}) => {
+  const { stepsPanel, settingsPanel } = ui(page);
+  await addLayer(page, 'Fill', 'Color');
+  expect(await middle(page)).toEqual(FILL);
+
+  // The layer row selects the layer: its settings are the whole layer's.
+  await stepsPanel.getByRole('button', { name: /^Color fill\s*Layer/ }).click();
+  const opacity = settingsPanel.getByRole('spinbutton', {
+    name: 'Opacity',
+    exact: true,
+  });
+  await opacity.fill('50');
+  await opacity.press('Enter');
+  const half = await middle(page);
+  half.forEach((value, i) => {
+    expect(Math.abs(value - (PHOTO[i] + FILL[i]) / 2)).toBeLessThan(3);
+  });
+
+  const row = stepsPanel
+    .getByRole('listitem')
+    .filter({ hasText: /^Color fillLayer/ });
+  await row.hover();
+  await row.getByRole('button', { name: 'Hide Color fill' }).click();
+  expect(await middle(page)).toEqual(PHOTO);
+});
+
+test('an effect on a layer changes only what is on it', async ({ page }) => {
+  const { stepsPanel, settingsPanel } = ui(page);
+  await addLayer(page, 'Empty layer');
+  await addLayer(page, 'Adjustment', 'Brightness & color');
+  await expect(stepsPanel.getByRole('listitem').first()).toContainText(
+    'Layer · 1 item',
+  );
+  const brightness = settingsPanel.getByRole('spinbutton', {
+    name: 'Brightness',
+    exact: true,
+  });
+  await brightness.fill('-100');
+  await brightness.press('Enter');
+  // Nothing is on the layer, so the photo under it stays as it was.
+  expect(await middle(page)).toEqual(PHOTO);
+
+  // The same adjustment on its own changes everything under it.
+  await stepsPanel.getByRole('button', { name: /^Source/ }).click();
+  await addLayer(page, 'Adjustment', 'Brightness & color');
+  await brightness.fill('-100');
+  await brightness.press('Enter');
+  const darker = await middle(page);
+  expect(darker[0]).toBeLessThan(PHOTO[0] - 40);
+});
