@@ -1,0 +1,21 @@
+{
+  "name": "@photo/platform-desktop",
+  "private": true,
+  "type": "module",
+  "description": "The desktop app's implementations of the platform interfaces, over the bridge its preload script exposes: settings in the window's storage (the boot scripts' keys), files in the app's data folder, a save dialog, the system clipboard and the outside agents. ./main is the Node side of the files.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./main": "./main/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@photo/platform": "workspace:*"
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*",
+    "@types/node": "^24.19.0"
+  }
+}

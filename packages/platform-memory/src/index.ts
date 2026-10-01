@@ -2,9 +2,12 @@
 // platform. They pass the same contracts as the web implementations.
 
 import type {
+  AgentHost,
+  AgentSessions,
   Clipboard,
   FileSaver,
   FileStore,
+  PairedAgent,
   Settings,
 } from '@photo/platform';
 
@@ -83,4 +86,89 @@ export function createMemoryClipboard(): Clipboard & { text: string } {
     },
   };
   return clipboard;
+}
+
+/**
+ * Pairings kept in memory, with no listener: `connect` stands in for an
+ * agent opening a session with its token, as the desktop app's localhost
+ * endpoint does.
+ */
+export function createMemoryAgentHost(): AgentHost & {
+  connect(token: string): Promise<{
+    send(message: unknown): Promise<unknown>;
+    close(): void;
+  }>;
+} {
+  let agents: PairedAgent[] = [];
+  const tokens = new Map<string, string>();
+  const listeners = new Set<() => void>();
+  let served: AgentSessions | null = null;
+  let nextSession = 0;
+  const changed = () => {
+    for (const listener of listeners) listener();
+  };
+  const update = (id: string, change: Partial<PairedAgent>) => {
+    agents = agents.map((agent) =>
+      agent.id === id ? { ...agent, ...change } : agent,
+    );
+    changed();
+  };
+  return {
+    endpoint: async () => ({ url: 'memory://agents' }),
+    agents: async () => agents,
+    async pair(name, mode) {
+      const agent: PairedAgent = {
+        id: `agent-${agents.length + 1}-${Date.now()}`,
+        name,
+        mode,
+        createdAt: Date.now(),
+        lastSeenAt: null,
+        sessions: 0,
+      };
+      const token = `memory-${crypto.randomUUID()}`;
+      tokens.set(token, agent.id);
+      agents = [...agents, agent];
+      changed();
+      return { agent, token };
+    },
+    setMode: async (id, mode) => update(id, { mode }),
+    async unpair(id) {
+      agents = agents.filter((agent) => agent.id !== id);
+      for (const [token, agent] of tokens) {
+        if (agent === id) tokens.delete(token);
+      }
+      changed();
+    },
+    onChange(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    serve(sessions) {
+      served = sessions;
+      return () => {
+        if (served === sessions) served = null;
+      };
+    },
+    onShowConnections: () => () => {},
+    async connect(token) {
+      const id = tokens.get(token);
+      if (!id || !served) throw new Error('Not paired, or nothing serves.');
+      const sessions = served;
+      const session = `session-${nextSession++}`;
+      await sessions.open(session, id);
+      const agent = agents.find((candidate) => candidate.id === id);
+      update(id, {
+        lastSeenAt: Date.now(),
+        sessions: (agent?.sessions ?? 0) + 1,
+      });
+      return {
+        send: (message) => sessions.message(session, message),
+        close() {
+          sessions.close(session);
+          const now = agents.find((candidate) => candidate.id === id);
+          if (now) update(id, { sessions: now.sessions - 1 });
+        },
+      };
+    },
+  };
 }

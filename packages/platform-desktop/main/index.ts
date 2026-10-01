@@ -1,0 +1,88 @@
+// The Node side of the desktop app's files: what its main process answers
+// when the window reads or writes (DesktopFiles). Paths stay inside the
+// folder it is given; nothing outside it can be named.
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
+import { dirname, join, resolve, sep } from 'node:path';
+
+import type { DesktopFiles } from '../src/bridge';
+
+export function createDiskFiles(root: string): DesktopFiles {
+  const base = resolve(root);
+  const at = (path: string) => {
+    const parts = path.split('/').filter(Boolean);
+    if (parts.some((part) => part === '..' || part.includes('\\'))) {
+      throw new Error(`Not a path in the data folder: ${path}`);
+    }
+    const full = resolve(base, ...parts);
+    if (full !== base && !full.startsWith(base + sep)) {
+      throw new Error(`Not a path in the data folder: ${path}`);
+    }
+    return full;
+  };
+  const missing = (error: unknown) =>
+    (error as NodeJS.ErrnoException).code === 'ENOENT' ||
+    (error as NodeJS.ErrnoException).code === 'ENOTDIR';
+
+  const size = async (path: string): Promise<number> => {
+    const info = await stat(path);
+    if (!info.isDirectory()) return info.size;
+    let total = 0;
+    for (const name of await readdir(path))
+      total += await size(join(path, name));
+    return total;
+  };
+
+  return {
+    async read(path) {
+      try {
+        return new Uint8Array(await readFile(at(path)));
+      } catch (error) {
+        if (
+          missing(error) ||
+          (error as NodeJS.ErrnoException).code === 'EISDIR'
+        ) {
+          return null;
+        }
+        throw error;
+      }
+    },
+    async write(path, data) {
+      const full = at(path);
+      await mkdir(dirname(full), { recursive: true });
+      // A whole file, never a half one: write beside it, then swap.
+      const temporary = `${full}.writing`;
+      await writeFile(temporary, data);
+      await rename(temporary, full);
+    },
+    async remove(path) {
+      await rm(at(path), { recursive: true, force: true });
+    },
+    async folders(path) {
+      try {
+        const entries = await readdir(at(path), { withFileTypes: true });
+        return entries
+          .filter((entry) => entry.isDirectory())
+          .map((entry) => entry.name);
+      } catch (error) {
+        if (missing(error)) return [];
+        throw error;
+      }
+    },
+    async usage() {
+      try {
+        return await size(base);
+      } catch (error) {
+        if (missing(error)) return 0;
+        throw error;
+      }
+    },
+  };
+}

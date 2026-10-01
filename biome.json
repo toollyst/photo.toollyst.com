@@ -220,7 +220,11 @@
       }
     },
     {
-      "includes": ["packages/platform-web/**", "packages/platform-memory/**"],
+      "includes": [
+        "packages/platform-web/**",
+        "packages/platform-memory/**",
+        "packages/platform-desktop/**"
+      ],
       "linter": {
         "rules": {
           "style": {

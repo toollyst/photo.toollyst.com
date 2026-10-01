@@ -1,6 +1,15 @@
-import { fileStoreContract, settingsContract } from '@photo/platform/contract';
+import {
+  agentHostContract,
+  fileStoreContract,
+  settingsContract,
+} from '@photo/platform/contract';
 
-import { createMemoryFileStore, createMemorySettings } from '../src';
+import {
+  createMemoryAgentHost,
+  createMemoryFileStore,
+  createMemorySettings,
+} from '../src';
 
 settingsContract('memory', createMemorySettings);
 fileStoreContract('memory', createMemoryFileStore);
+agentHostContract('memory', createMemoryAgentHost);

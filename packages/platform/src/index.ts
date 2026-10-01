@@ -2,6 +2,13 @@
 // distributions use only these; each distribution builds the implementations
 // and hands them in. Nothing here knows about a browser or Electron.
 
+export type {
+  AgentEndpoint,
+  AgentHost,
+  AgentMode,
+  AgentSessions,
+  PairedAgent,
+} from './agent-host';
 export type { Clipboard, FileSaver } from './file-saver';
 export type { FileStore } from './file-store';
 export type { Settings } from './settings';
@@ -12,4 +19,6 @@ export type Platform = {
   files: import('./file-store').FileStore;
   saver: import('./file-saver').FileSaver;
   clipboard: import('./file-saver').Clipboard;
+  /** Outside agents over MCP: only a distribution that connects them has one. */
+  agents?: import('./agent-host').AgentHost;
 };
