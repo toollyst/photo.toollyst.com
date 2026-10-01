@@ -1,8 +1,8 @@
-import { samplesPanel } from '../features/samples';
 import { registerPanels } from '../shared/panels';
 import { canvasPanel } from '../widgets/photo-canvas';
 import { photosPanel } from '../widgets/photos-panel';
 import { quickPanel } from '../widgets/quick-view';
+import { samplesPanel } from '../widgets/samples-gallery';
 import { propertiesPanel } from '../widgets/settings-panel';
 import { layersPanel } from '../widgets/steps-panel';
 import { toolsPanel } from '../widgets/tools-panel';

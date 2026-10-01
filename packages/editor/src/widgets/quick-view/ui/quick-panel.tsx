@@ -6,6 +6,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from '@photo/ui/components/toggle-group';
+import { IconButton } from '@photo/ui-fields';
 import {
   ArrowRightIcon,
   DownloadIcon,
@@ -53,7 +54,6 @@ import {
 } from '../../../shared/lib/format';
 import { cn } from '../../../shared/lib/utils';
 import { settings } from '../../../shared/platform';
-import { IconButton } from '../../../shared/ui/icon-button';
 import { scrollAreaClass } from '../../../shared/ui/panel';
 import { ADJUST_PANEL_ID } from '../lib/ids';
 import { onPhotoInput } from '../lib/on-photo';

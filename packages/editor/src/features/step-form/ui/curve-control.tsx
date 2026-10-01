@@ -17,10 +17,10 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from '@photo/ui/components/toggle-group';
+import { IconButton } from '@photo/ui-fields';
 import { RotateCcwIcon } from 'lucide-react';
 import { useContext, useRef, useState } from 'react';
 import { cn } from '../../../shared/lib/utils';
-import { IconButton } from '../../../shared/ui/icon-button';
 
 import { CurveBackdrop } from '../model/curve-backdrop';
 

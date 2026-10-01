@@ -1,9 +1,7 @@
 'use client';
 
+import { IconButton } from '@photo/ui-fields';
 import { ImagePlusIcon } from 'lucide-react';
-
-import { IconButton } from '../../../shared/ui/icon-button';
-
 import { openPhotosFromPicker } from '../model/open-photos';
 
 export function OpenPhotoButton({

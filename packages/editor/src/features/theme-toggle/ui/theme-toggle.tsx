@@ -1,10 +1,9 @@
 'use client';
 
+import { IconButton } from '@photo/ui-fields';
 import { MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useEffect, useSyncExternalStore } from 'react';
-
-import { IconButton } from '../../../shared/ui/icon-button';
 
 const NEXT = { system: 'light', light: 'dark', dark: 'system' } as const;
 type Theme = keyof typeof NEXT;

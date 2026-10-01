@@ -17,12 +17,11 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from '@photo/ui/components/toggle-group';
+import { HelpTip, IconButton } from '@photo/ui-fields';
 import { CopyIcon, MailIcon } from 'lucide-react';
 import { useState } from 'react';
 import { appConfig } from '../../../shared/config/app';
 import { clipboard } from '../../../shared/platform';
-import { HelpTip } from '../../../shared/ui/help-tip';
-import { IconButton } from '../../../shared/ui/icon-button';
 import {
   collectDiagnostics,
   FEEDBACK_KINDS,

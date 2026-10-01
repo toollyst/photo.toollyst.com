@@ -1,11 +1,11 @@
 'use client';
 
 import { toast } from '@photo/ui/components/toast';
+import { IconButton } from '@photo/ui-fields';
 import { DownloadIcon } from 'lucide-react';
 import { extensionFor } from '../../../shared/lib/format';
 import type { ImageAsset } from '../../../shared/lib/image';
 import { saver } from '../../../shared/platform';
-import { IconButton } from '../../../shared/ui/icon-button';
 
 /** `baseName` has no extension; the right one is added for the image type. */
 export function downloadImage(asset: ImageAsset, baseName: string) {

@@ -7,7 +7,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@photo/ui/components/tooltip';
-import { cn } from '../lib/utils';
+import { cn } from '@photo/ui/lib/utils';
 
 type IconButtonProps = Omit<
   React.ComponentProps<typeof Button>,

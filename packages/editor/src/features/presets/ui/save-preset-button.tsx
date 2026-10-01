@@ -1,9 +1,8 @@
 'use client';
 
+import { IconButton } from '@photo/ui-fields';
 import { BookmarkPlusIcon } from 'lucide-react';
-
 import type { Photo } from '../../../entities/photo';
-import { IconButton } from '../../../shared/ui/icon-button';
 
 import { presetStepsOf } from '../lib/apply';
 import { usePresetStore } from '../model/store';

@@ -220,6 +220,7 @@ video와 같이 가는 순서: photo가 S0–S4를 하는 동안 video는 A18(�
   - 패널이 패키지로 나가면(S4 마지막) 등록 파일(`app/panels.ts`)과 `WorkspaceLayout`이 배포판(`distribution-web`)으로 옮겨 감.
 - 정리 2 ⌘K·단축키 레지스트리: 패널 정의에 `commands`(Tools 창의 Starred·Tools·Elements·Ready-made·Recipes 그룹은 `widgets/tools-panel/ui/tools-commands.tsx`), `shortcuts`(Canvas tools, Layers, Quick), `boot`(Starred boot script). 명령 팔레트와 단축키 목록은 셸의 것만 직접 가짐. 화면과 순서는 그대로.
 - 정리 3 `engine-director`: `packages/engine-director`(문서 타입 `PhotoDocument`·`Step`·`StepGroup`·`Selection`, 읽기, `Edit`와 `settle`, 편집 23개와 `addLayer`, 워커 작업 `jobsOf`, Vitest 22개). 스토어(`entities/photo/model/store.ts` 1520 → 약 750줄)는 `edit()`으로 커밋만 함. `features/add-layer`의 규칙도 옮김. 토스트를 부르는 UI 쪽 동작(`features/presets/lib/apply.ts`, `edit-steps`의 `copyStepsToAll` 등)은 그대로 UI에 있고 편집은 스토어를 거쳐 같은 함수를 씀. Quick 레시피의 규칙(`features/presets/lib/quick.ts`)은 아직 기능 안에 있음: A1에서 `apply_recipe`를 만들 때 필요한 만큼 옮김.
+- 정리 4 슬라이스 나누기와 `ui-fields`: 한 곳만 쓰던 `shared` 파일을 그 슬라이스로(`exif` → settings-panel, `zip` → download-image, `splitter` → pages/workspace, 안 쓰는 `use-mobile` 삭제). Samples를 상태(`features/samples`: 열림 상태, `uses.ts`)와 갤러리 패널(`widgets/samples-gallery`)로 나눔. `packages/ui-fields`(`IconButton`, `HelpTip`, `NumberInput`): `@photo/ui`만 의존. 엔진 스키마에 묶인 컨트롤(`PropControl` 등)은 에디터의 `features/step-form`에 남김(Quick과 Properties가 같이 씀).
 
 ## 7. 아직 정하지 않은 것
 

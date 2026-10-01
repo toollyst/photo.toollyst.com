@@ -17,11 +17,9 @@ import {
   type ToolRequest,
   valuesOf,
 } from '@photo/engine';
-
+import { IconButton } from '@photo/ui-fields';
 import { PinIcon } from 'lucide-react';
-
 import { cn } from '../../../shared/lib/utils';
-import { IconButton } from '../../../shared/ui/icon-button';
 
 import { PropControl } from './prop-control';
 

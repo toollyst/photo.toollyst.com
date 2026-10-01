@@ -6,10 +6,10 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from '@photo/ui/components/native-select';
+import { IconButton } from '@photo/ui-fields';
 import { PlusIcon, XIcon } from 'lucide-react';
 import { usePhotoStore } from '../../../entities/photo';
 import { Image } from '../../../shared/host';
-import { IconButton } from '../../../shared/ui/icon-button';
 
 type PhotosControlProps = {
   id: string;

@@ -1,5 +1,6 @@
 'use client';
 
+import { IconButton } from '@photo/ui-fields';
 import {
   EyeIcon,
   EyeOffIcon,
@@ -7,9 +8,7 @@ import {
   LockOpenIcon,
   Trash2Icon,
 } from 'lucide-react';
-
 import { cn } from '../../../shared/lib/utils';
-import { IconButton } from '../../../shared/ui/icon-button';
 
 type RowActionsProps = {
   name: string;

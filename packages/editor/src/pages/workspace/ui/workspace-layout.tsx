@@ -38,12 +38,12 @@ import {
 import { cn } from '../../../shared/lib/utils';
 import { Place, panels } from '../../../shared/panels';
 import { scrollAreaClass } from '../../../shared/ui/panel';
-import { Splitter } from '../../../shared/ui/splitter';
 import { AppHeader } from '../../../widgets/app-header';
 import { CommandPalette } from '../../../widgets/command-palette';
 import { EditorTabs } from '../../../widgets/editor-tabs';
 import { MobileNav } from '../../../widgets/mobile-nav';
 import { StatusBar } from '../../../widgets/status-bar';
+import { Splitter } from './splitter';
 
 /** Extra lines for bug reports. Counts only, never names. */
 const appDetails = () => {

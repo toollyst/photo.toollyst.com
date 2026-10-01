@@ -9,6 +9,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@photo/ui/components/empty';
+import { IconButton } from '@photo/ui-fields';
 import {
   BookmarkIcon,
   ChevronRightIcon,
@@ -60,7 +61,6 @@ import {
   percentChange,
 } from '../../../shared/lib/format';
 import { cn } from '../../../shared/lib/utils';
-import { IconButton } from '../../../shared/ui/icon-button';
 import { Panel } from '../../../shared/ui/panel';
 
 type DropMark = { key: string; edge: 'before' | 'after' } | null;

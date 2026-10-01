@@ -13,6 +13,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@photo/ui/components/dropdown-menu';
+import { IconButton } from '@photo/ui-fields';
 import {
   LayoutPanelLeftIcon,
   PanelLeftIcon,
@@ -20,7 +21,6 @@ import {
 } from 'lucide-react';
 import { cn } from '../../../shared/lib/utils';
 import { windowPanels } from '../../../shared/panels';
-import { IconButton } from '../../../shared/ui/icon-button';
 
 import { isPaneShown, isSideShown, useLayoutStore } from '../model/store';
 

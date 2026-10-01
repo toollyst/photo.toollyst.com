@@ -1,10 +1,9 @@
 'use client';
 
+import { IconButton } from '@photo/ui-fields';
 import { FolderArchiveIcon } from 'lucide-react';
 import { useState } from 'react';
-
 import { usePhotoStore } from '../../../entities/photo';
-import { IconButton } from '../../../shared/ui/icon-button';
 
 import { downloadAllPhotos } from '../lib/download-all';
 

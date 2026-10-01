@@ -11,6 +11,7 @@ import {
   EmptyTitle,
 } from '@photo/ui/components/empty';
 import { Input } from '@photo/ui/components/input';
+import { HelpTip, IconButton } from '@photo/ui-fields';
 import {
   BookmarkIcon,
   ChevronLeftIcon,
@@ -46,7 +47,6 @@ import {
   LayerInspector,
   ToolForm,
 } from '../../../features/step-form';
-import { type PhotoMetadata, readMetadata } from '../../../shared/lib/exif';
 import {
   formatBytes,
   formatDimensions,
@@ -56,9 +56,8 @@ import {
 } from '../../../shared/lib/format';
 import { useLabMode } from '../../../shared/lib/lab';
 import { cn } from '../../../shared/lib/utils';
-import { HelpTip } from '../../../shared/ui/help-tip';
-import { IconButton } from '../../../shared/ui/icon-button';
 import { scrollAreaClass } from '../../../shared/ui/panel';
+import { type PhotoMetadata, readMetadata } from '../lib/exif';
 
 import { OutputSteps } from './output-steps';
 

@@ -5,8 +5,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@photo/ui/components/popover';
+import { cn } from '@photo/ui/lib/utils';
 import { CircleHelpIcon } from 'lucide-react';
-import { cn } from '../lib/utils';
 
 type HelpTipProps = {
   label: string;

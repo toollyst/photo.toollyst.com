@@ -271,6 +271,34 @@
           }
         }
       }
+    },
+    {
+      "includes": ["packages/ui-fields/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/**",
+                      "@photo/**",
+                      "!@photo/ui",
+                      "!@photo/ui/**",
+                      "next",
+                      "next/**",
+                      "zustand"
+                    ],
+                    "message": "These controls are used with no project: only @photo/ui, no editor, engine, host or state."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "plugins": [

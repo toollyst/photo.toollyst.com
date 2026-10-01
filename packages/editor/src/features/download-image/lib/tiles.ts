@@ -1,8 +1,8 @@
 import { extensionFor } from '../../../shared/lib/format';
 import type { ImageAsset } from '../../../shared/lib/image';
-import { createZip } from '../../../shared/lib/zip';
 import { saver } from '../../../shared/platform';
 import { saveBlob } from './save';
+import { createZip } from './zip';
 
 /** "sunset-03.jpg": numbered in reading order, so they sort and post in order. */
 export const tileFileName = (

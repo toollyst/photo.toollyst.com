@@ -65,6 +65,7 @@ src/
 
 - 레이어 의존 방향은 `app → pages → widgets → features → entities → shared`입니다. 위 레이어만 아래 레이어를 import할 수 있습니다.
 - 같은 레이어의 슬라이스끼리는 서로 import하지 않습니다.
+- **한 슬라이스는 한 가지 일을 합니다.** 한 슬라이스만 쓰는 코드는 `shared`가 아니라 그 슬라이스에 둡니다(`widgets/settings-panel/lib/exif.ts`, `features/download-image/lib/zip.ts`). 패널의 화면과 여러 곳이 쓰는 상태가 섞여 있으면 나눕니다(Samples: 갤러리는 `widgets/samples-gallery`, 상태는 `features/samples`).
 - 슬라이스는 `index.ts`(Public API)로만 외부에 노출합니다. 내부 파일을 직접 import하지 않습니다.
 - 경로 alias는 `@/src/...`를 씁니다.
 - **루트 `pages/`에는 절대로 코드를 넣지 않습니다.** FSD의 pages 레이어는 `packages/editor/src/pages/`입니다.
@@ -75,6 +76,7 @@ src/
 packages/engine   @photo/engine  캔버스 엔진: 속성 스키마, 레이어 종류, 렌더 워커, 툴(신청서) 계약
 packages/engine-tools    @photo/engine-tools   툴 카탈로그: 폴더 하나가 툴 하나(defineTool 신청서)
 packages/engine-director @photo/engine-director 사진의 문서(단계·그룹·선택)를 읽고 고치는 순수 함수. 사람의 UI와 AI가 같이 씀
+packages/ui-fields       @photo/ui-fields       프로젝트 없이 쓰는 컨트롤: IconButton, HelpTip, NumberInput. @photo/ui만 의존
 packages/platform        @photo/platform        기기 인터페이스(Settings, FileStore, FileSaver, Clipboard)와 계약 테스트
 packages/platform-web    @photo/platform-web    브라우저 구현
 packages/platform-memory @photo/platform-memory 메모리 구현(테스트용)
@@ -85,6 +87,7 @@ packages/platform-memory @photo/platform-memory 메모리 구현(테스트용)
 - `@photo/engine`은 앱(`@/...`)과 `@photo/engine-tools`를 import하지 않습니다. React는 타입으로만 씁니다. 외부에는 `index.ts`로만 노출합니다.
 - `@photo/engine-tools`는 `@photo/engine`과 아이콘(`lucide-react`)만 import합니다. 픽셀 처리 코드나 UI 코드를 두지 않습니다.
 - `@photo/engine-director`는 `@photo/engine`과 `@photo/engine-tools`만 import합니다. 스토어, React, 렌더 워커, MCP를 모릅니다.
+- `@photo/ui-fields`는 `@photo/ui`만 import합니다. 사진, 호스트, 에디터 상태, 엔진을 모릅니다(엔진의 속성 스키마에 묶인 컨트롤은 에디터의 `features/step-form`).
 - `@photo/platform`은 아무것도 import하지 않고, 구현(`platform-*`)은 `@photo/platform`만 import합니다.
 - 이 경계는 Biome(`noRestrictedImports`)이 검사합니다.
 - 워커 전용 코드(`layers/*/render.ts`, `render/worker.ts`)는 메인 스레드 코드에서 import하지 않습니다.
@@ -99,7 +102,7 @@ packages/platform-memory @photo/platform-memory 메모리 구현(테스트용)
 | 패널 사이 넘기기 | 패널끼리는 서로 import하지 않고 콜백 prop도 받지 않음. 다른 창으로 넘어갈 때는 `packages/editor/src/features/workspace-layout`의 `showCanvas()`(폰: 사진으로), `showTools()`(Tools 창을 보임), `showNewStep()`(폰: 새 레이어를 고치는 곳으로)를 부름 |
 | Quick / Pro | 같은 페이지의 두 보기. 헤더의 `ViewSwitch`(`packages/editor/src/features/app-view`)로 바꾸고 localStorage에 저장. `<html data-app-view>`를 boot script가 첫 페인트 전에 설정하고, `app.css`의 `.quick-only`/`.pro-only`가 다른 보기를 숨김(속성이 없으면 Quick, 첫 방문도 Quick). Start 내용은 한 번만 렌더링되고 두 보기가 같이 씀. Pro는 지금까지의 워크스페이스. Quick에는 탭 줄 대신 `QuickNav`(Start · Samples · Your photos)가 있어 샘플이나 사진에서 Start로 돌아감. Quick(`packages/editor/src/widgets/quick-view`)은 결과 사진, 열린 사진들, 레시피 카드(사용자 사진의 작은 사본에 레시피를 적용해 보여 줌, Samples 섹션별 탭, 모델을 쓰는 레시피는 계산하지 않고 `example` 미리보기), 핀 꽂힌 설정(`KnobForm`), Download(여러 장이면 ZIP). 색 보정만 하는 레시피(`isLook`, 엔진 `isLookOnly`)에는 Strength가 붙음(그룹의 `strength`가 pixel 레이어 불투명도를 줄임, `atStrength`). Reset all은 핀 값이나 Strength가 바뀌었을 때만 보임. Save for(Original / Instagram 1080 px 폭 / Small 긴 변 1280 px)는 완성된 출력을 엔진의 resize·convert 단계로 다시 만들고(`fileFor`), 표시하는 크기와 용량은 실제 파일 값. Compare는 누르고 있는 동안만 원본, 레시피 줄은 ←/→, 핀 꽂힌 글자는 사진 위에서 눌러 입력칸으로 감. 폰에서는 저장 바가 화면 아래에 고정되고 패널이 그 높이(`--quick-save-h`)만큼 자리를 비움. 설정이 첫 화면 아래에 있으므로, 조정할 것이 있으면 사진 위 Adjust 칩이 패널로 스크롤함. Save for 선택은 이 브라우저(localStorage `toollyst:save-for`)에 기억. Samples 카드를 Quick에서 누르면 그 레시피를 Quick 그룹으로 입고 열림(`openSample`의 `quick`). 레시피는 열린 모든 사진에 `quick: true` 그룹으로 들어가고, 다른 레시피를 고르면 그 그룹만 바뀜(Pro에서 추가한 단계는 유지). 나중에 연 사진도 같은 레시피를 받음(`startQuickSync`). 핀(knobs)은 프리셋 단계의 `knobs: { <필드>: { label, ends } }`이고 적용된 단계(`Step.knobs`)에도 남음. 기본 프리셋을 추가하면 knobs도 1~3개 정함(`apps/web/test-e2e/quick.spec.ts`가 모든 레시피를 열어 봄). 안내 투어는 Pro 창을 가리키므로 Pro에서만 저절로 시작. E2E는 `view` 옵션으로 Pro에서 시작하고, Quick 테스트는 `test.use({ view: 'quick' })` |
 | Start 탭 내용 | `packages/site/src/pages/home`, 도구 페이지 `packages/site/src/pages/tool`(내용은 `content/<slug>.ts`), 도구 목록 `packages/site/src/pages/tools-index` |
-| Samples 탭 | `packages/editor/src/features/samples` — 코드로 그린 샘플 사진 한 장에 기본 프리셋을 모두 적용해, 쓰는 곳(인스타그램, 쇼핑몰, 이메일 등)별로 보여 줌. 파일도 저장도 없음. 카드를 누르면 그 프리셋이 적용된 사진으로 열림. 닫을 수 있고 Start의 "See samples"로 다시 열림. 기본 프리셋을 추가하면 `model/uses.ts`에 태그, 제목, 한 줄 팁도 추가(`apps/web/test-e2e/samples.spec.ts`가 검사). 보정 레시피 섹션(`compare: true`)은 카드 왼쪽 절반에 원본을 보여 주고, 팁에 설정값을 씀("Shadows +60, highlights −40"). 카드의 `?`는 단계마다 설정값을 모두 보여 줌(`lib/step-recipe.ts`). 모델을 쓰는 프리셋(`heavy` 레이어 포함)은 이 탭이 절대 계산하지 않으므로, 미리 만든 원본과 결과를 assets CDN에 올리고 `example`로 연결 |
+| Samples 탭 | 갤러리는 패널 `packages/editor/src/widgets/samples-gallery`, 열림 상태와 프리셋별 쓰는 곳(`model/uses.ts`)은 `packages/editor/src/features/samples`(셸과 Quick도 씀) — 코드로 그린 샘플 사진 한 장에 기본 프리셋을 모두 적용해, 쓰는 곳(인스타그램, 쇼핑몰, 이메일 등)별로 보여 줌. 파일도 저장도 없음. 카드를 누르면 그 프리셋이 적용된 사진으로 열림. 닫을 수 있고 Start의 "See samples"로 다시 열림. 기본 프리셋을 추가하면 `features/samples/model/uses.ts`에 태그, 제목, 한 줄 팁도 추가(`apps/web/test-e2e/samples.spec.ts`가 검사). 보정 레시피 섹션(`compare: true`)은 카드 왼쪽 절반에 원본을 보여 주고, 팁에 설정값을 씀("Shadows +60, highlights −40"). 카드의 `?`는 단계마다 설정값을 모두 보여 줌(`widgets/samples-gallery/lib/step-recipe.ts`). 모델을 쓰는 프리셋(`heavy` 레이어 포함)은 이 탭이 절대 계산하지 않으므로, 미리 만든 원본과 결과를 assets CDN에 올리고 `example`로 연결 |
 | 창 | `packages/editor/src/widgets/` — `photos-panel`, `steps-panel`, `photo-canvas`, `editor-tabs`, `tools-panel`, `settings-panel`, `status-bar`, `app-header`, `mobile-nav`, `command-palette`, `quick-view` |
 | 사진과 파이프라인 | `packages/editor/src/entities/photo` — 열린 사진, 결과, 렌더 워커 연동, Undo/Redo (zustand). 단계를 고치는 로직은 여기에 없음: 스토어 액션은 `@photo/engine-director`의 편집을 커밋만 함(아래 "편집은 순수 함수") |
 | 캔버스 엔진과 툴 | `packages/engine`, `packages/engine-tools` (위 "FSD 밖의 모듈") |
@@ -227,7 +230,7 @@ packages/platform-memory @photo/platform-memory 메모리 구현(테스트용)
   - 계산 중 표시(Recalculating, Updating)는 400ms 넘게 걸릴 때만 보입니다(`useDelayed`). 테스트는 글자 대신 무대의 `aria-busy`를 기다립니다.
 - 색상, 간격, radius는 디자인 토큰만 씁니다. 하드코딩하지 않습니다. shadcn 토큰은 `globals.css`, 프로젝트 토큰(`brand`, `success`, `warning`, `checker`, `histogram-*`)과 유틸리티는 `packages/editor/src/styles/editor`에 있습니다.
 - 스크롤바는 Tailwind 유틸리티(`scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent`)로 처리합니다.
-- 설명 문구는 화면에 늘어놓지 않고 `HelpTip`(`?` 아이콘)으로 숨깁니다. 정말 중요한 것만 보여줍니다.
+- 설명 문구는 화면에 늘어놓지 않고 `HelpTip`(`?` 아이콘, `@photo/ui-fields`)으로 숨깁니다. 정말 중요한 것만 보여줍니다.
 - **내용이 영역을 넘치지 않게 합니다.** 파일 이름처럼 길이를 예측할 수 없는 값은 항상 긴 값으로 확인합니다.
   - grid 목록은 `grid-cols-1`(`minmax(0, 1fr)`)을 쓰고, 텍스트의 flex/grid 부모에는 `min-w-0`을 줍니다.
   - **문구를 자르지 않습니다.** `truncate`, 말줄임, `line-clamp`를 쓰지 않습니다.
@@ -239,7 +242,7 @@ packages/platform-memory @photo/platform-memory 메모리 구현(테스트용)
   - hover나 선택 때만 보이는 버튼은 `hidden` 대신 `invisible`로 자리를 늘 차지하게 하거나, 미리 비워 둔 자리(`pr-9` 등)에 `absolute`로 올립니다.
   - 상태에 따라 바뀌는 글자(Saved/Saving 등)는 가장 긴 값만큼 자리를 잡습니다. 진행 표시는 글자를 덧붙이지 말고 썸네일 위 스피너처럼 흐름 밖에 둡니다.
   - 선택 표시는 배경색과 글자색으로만 합니다. 굵기나 테두리 두께를 바꾸지 않습니다.
-- 비슷한 아이콘 버튼은 `ButtonGroup`으로 묶고, 아이콘만으로 충분한 버튼은 글자 없이 `IconButton`(툴팁 포함)을 씁니다.
+- 비슷한 아이콘 버튼은 `ButtonGroup`으로 묶고, 아이콘만으로 충분한 버튼은 글자 없이 `IconButton`(툴팁 포함, `@photo/ui-fields`)을 씁니다.
 - 접근성을 지킵니다. 키보드로 조작할 수 있어야 하고, 포커스가 보여야 하고, 대체 텍스트와 레이블이 있어야 합니다.
 
 ## shadcn/ui
@@ -247,7 +250,7 @@ packages/platform-memory @photo/platform-memory 메모리 구현(테스트용)
 - 컴포넌트는 `packages/ui/src/components/`에 있습니다(`@photo/ui/components/<name>`, 유틸은 `@photo/ui/lib/utils`, 훅은 `@photo/ui/hooks/*`). shadcn 모노레포 규약대로 하위 경로로 노출합니다(`index.ts` 하나로 노출하는 다른 패키지와 다른 예외).
 - 추가나 업데이트는 **shadcn CLI**로만 합니다. `apps/web`에서 `pnpm dlx shadcn@latest add <name> -c .`을 실행하면 CLI가 `packages/ui`에 설치합니다(`apps/web/components.json`과 `packages/ui/components.json`). 생성된 파일을 손으로 고쳐 버전을 맞추지 않습니다.
 - 이 경로는 Biome 린트와 import 정렬에서 제외되어 있고, 포맷만 적용됩니다.
-- **shadcn 파일(`packages/ui/src/components/*`, `packages/ui/src/styles/globals.css`)은 직접 수정하지 않습니다.** className, `render` prop, 래퍼 컴포넌트(`packages/editor/src/shared/ui/*`)로 주입해서 씁니다.
+- **shadcn 파일(`packages/ui/src/components/*`, `packages/ui/src/styles/globals.css`)은 직접 수정하지 않습니다.** className, `render` prop, 래퍼 컴포넌트(`packages/ui-fields`, `packages/editor/src/shared/ui/*`)로 주입해서 씁니다.
 - `components.json`이 `"rsc": false`라 일부 컴포넌트에 `'use client'`가 없습니다. 서버 컴포넌트에서 직접 쓰지 말고 클라이언트 컴포넌트 안에서 씁니다.
 
 ## 기술 스택과 명령어

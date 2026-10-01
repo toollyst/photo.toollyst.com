@@ -19,6 +19,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@photo/ui/components/empty';
+import { IconButton } from '@photo/ui-fields';
 import { ImagesIcon, LoaderCircleIcon, Trash2Icon } from 'lucide-react';
 import { outputOf, type Photo, usePhotoStore } from '../../../entities/photo';
 import { DownloadAllButton } from '../../../features/download-image';
@@ -30,7 +31,6 @@ import { useHistoryStore } from '../../../features/photo-history';
 import { Image } from '../../../shared/host';
 import { formatDimensions, shortenMiddle } from '../../../shared/lib/format';
 import { cn } from '../../../shared/lib/utils';
-import { IconButton } from '../../../shared/ui/icon-button';
 import { Panel } from '../../../shared/ui/panel';
 
 function RemovePhoto({

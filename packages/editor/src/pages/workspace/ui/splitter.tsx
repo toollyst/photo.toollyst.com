@@ -1,6 +1,6 @@
 'use client';
 
-import { cn } from '../lib/utils';
+import { cn } from '../../../shared/lib/utils';
 
 type SplitterProps = {
   /** `vertical` sits between columns, `horizontal` between stacked panels. */

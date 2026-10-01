@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
     '@photo/platform-web',
     '@photo/site',
     '@photo/ui',
+    '@photo/ui-fields',
   ],
   poweredByHeader: false,
   images: {

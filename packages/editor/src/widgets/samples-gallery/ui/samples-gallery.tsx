@@ -8,8 +8,10 @@ import {
 } from '@photo/engine';
 import { getTool, presets, withCompanions } from '@photo/engine-tools';
 import { Skeleton } from '@photo/ui/components/skeleton';
+import { HelpTip } from '@photo/ui-fields';
 import { ImageIcon, LayersIcon, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { SAMPLE_SECTIONS, type SampleUse } from '../../../features/samples';
 import { Image } from '../../../shared/host';
 import {
   formatBytes,
@@ -18,13 +20,10 @@ import {
   percentChange,
 } from '../../../shared/lib/format';
 import { cn } from '../../../shared/lib/utils';
-import { HelpTip } from '../../../shared/ui/help-tip';
-
 import { openSample } from '../lib/open-sample';
 import { renderPresetSample, type SampleResult } from '../lib/render-preset';
 import { sampleImage } from '../lib/sample-image';
 import { stepRecipe } from '../lib/step-recipe';
-import { SAMPLE_SECTIONS, type SampleUse } from '../model/uses';
 
 type Rendered = {
   result?: SampleResult;

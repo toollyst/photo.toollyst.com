@@ -3,11 +3,11 @@
 import { type Lut, type LutProp, NO_LUT } from '@photo/engine';
 import { Button } from '@photo/ui/components/button';
 import { toast } from '@photo/ui/components/toast';
+import { IconButton } from '@photo/ui-fields';
 import { FileUpIcon, XIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { shortenMiddle } from '../../../shared/lib/format';
 import { lutFromFile } from '../../../shared/lib/lut-file';
-import { IconButton } from '../../../shared/ui/icon-button';
 
 /** A LUT from a `.cube` file: its name, a button to pick another, and one to take it off. */
 export function LutControl({

@@ -3,7 +3,6 @@
 import {
   type ColorProp,
   type Curve,
-  clamp,
   FULL_RECT,
   type Line,
   type Lut,
@@ -25,11 +24,10 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from '@photo/ui/components/toggle-group';
+import { HelpTip, IconButton, inputClass, NumberInput } from '@photo/ui-fields';
 import { RotateCcwIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '../../../shared/lib/utils';
-import { HelpTip } from '../../../shared/ui/help-tip';
-import { IconButton } from '../../../shared/ui/icon-button';
 
 import { CurveControl } from './curve-control';
 import { LutControl } from './lut-control';
@@ -42,69 +40,6 @@ type ControlProps<S extends PropSpec, V> = {
   value: V;
   onChange: (value: V) => void;
 };
-
-const inputClass =
-  'h-8 w-full min-w-0 rounded-xl border border-transparent bg-input/50 px-2.5 font-mono text-xs tabular-nums outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30';
-
-/** A number box that lets you type freely and settles on a valid value on blur. */
-function NumberInput({
-  id,
-  value,
-  min,
-  max,
-  step,
-  unit,
-  label,
-  onChange,
-  className,
-}: {
-  id?: string;
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  unit?: string;
-  label?: string;
-  onChange: (value: number) => void;
-  className?: string;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const commit = (text: string) => {
-    const n = Number(text);
-    if (text.trim() !== '' && Number.isFinite(n)) onChange(clamp(n, min, max));
-    setDraft(null);
-  };
-  return (
-    <span className={cn('relative flex items-center', className)}>
-      <input
-        id={id}
-        type="number"
-        inputMode="decimal"
-        aria-label={label}
-        className={cn(inputClass, unit && 'pr-8')}
-        value={draft ?? String(value)}
-        min={min}
-        max={max}
-        step={step ?? 1}
-        onChange={(event) => {
-          const text = event.target.value;
-          setDraft(text);
-          const n = Number(text);
-          if (text.trim() !== '' && n >= min && n <= max) onChange(n);
-        }}
-        onBlur={(event) => commit(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') commit(event.currentTarget.value);
-        }}
-      />
-      {unit ? (
-        <span className="pointer-events-none absolute right-2.5 font-mono text-[11px] text-muted-foreground">
-          {unit}
-        </span>
-      ) : null}
-    </span>
-  );
-}
 
 function NumberControl({
   id,

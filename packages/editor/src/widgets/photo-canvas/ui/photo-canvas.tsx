@@ -10,6 +10,7 @@ import {
 import { getTool, presets } from '@photo/engine-tools';
 import { ButtonGroup } from '@photo/ui/components/button-group';
 import { toast } from '@photo/ui/components/toast';
+import { IconButton } from '@photo/ui-fields';
 import {
   BookmarkIcon,
   DiamondIcon,
@@ -89,7 +90,6 @@ import { SUPPORTED_IMAGE_TYPES } from '../../../shared/lib/image';
 import { isModKey, isTypingTarget } from '../../../shared/lib/keyboard';
 import { useLabMode } from '../../../shared/lib/lab';
 import { cn } from '../../../shared/lib/utils';
-import { IconButton } from '../../../shared/ui/icon-button';
 
 /** Set while the stage shows rulers, so status chips sit below the top one. */
 const RulersShown = createContext(false);

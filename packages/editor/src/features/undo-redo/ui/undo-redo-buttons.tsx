@@ -1,9 +1,9 @@
 'use client';
 
 import { ButtonGroup } from '@photo/ui/components/button-group';
+import { IconButton } from '@photo/ui-fields';
 import { Redo2Icon, Undo2Icon } from 'lucide-react';
 import { usePhotoStore } from '../../../entities/photo';
-import { IconButton } from '../../../shared/ui/icon-button';
 
 export function UndoRedoButtons({ photoId }: { photoId: string }) {
   const undoLabel = usePhotoStore((s) => s.undoStack[photoId]?.at(-1)?.label);
