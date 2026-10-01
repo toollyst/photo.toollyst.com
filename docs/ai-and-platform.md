@@ -201,6 +201,22 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 
 video와 같이 가는 순서: photo가 S0–S4를 하는 동안 video는 A18(공용 라이브러리를 도메인 없이) → A15(`director-http`) → A16(`apps/desktop`)을 합니다. photo의 A1은 video A18 뒤, A2는 A15·A16 뒤입니다.
 
+## 진행 기록 (2026-10-01, 세션이 끊길 때 남김)
+
+끝나서 커밋한 것(각각 lint·typecheck·build 통과, 정적 출력·CSS·크롤러 파일이 기준과 같음, E2E 241개 통과):
+
+- S1 `b8bbda0` 패키지 소스를 `src/`로, `tools` → `engine-tools` · `6932add` 패키지마다 typecheck·Vitest(`packages/config`)
+- S2 `db089db` 앱 → `apps/web`, Turborepo · `3c61535` `@photo/ui`(shadcn) · `388aabe` `@photo/editor`(호스트 Link·Image, `ads` prop, `/workspace`·`/config`·`/host` 진입점) · `8a6a3dc` `@photo/site` · `2c0d16e` `@photo/distribution-web`(광고·분석·Provider, `startWebDistribution`)
+- **Vercel: `db089db` 이후를 배포하기 전에 Root Directory를 `apps/web`으로 바꿔야 합니다(사용자가 직접).**
+
+**하던 것: S3 플랫폼(커밋 안 됨, 작업 트리에 있음)**
+
+- 새 패키지 `packages/platform`(Settings, FileStore, FileSaver, Clipboard, `Platform`, `./contract`의 계약 테스트), `platform-memory`(계약 10개 통과), `platform-web`(localStorage, OPFS(`src/opfs.ts`, 에디터에서 `git mv`), 다운로드·공유, 클립보드).
+- 에디터: `src/shared/platform`(`registerPlatform`, `settings()`, `files()`, `saver()`, `clipboard()`, 진입점 `@photo/editor/platform`), 직접 호출을 모두 바꿈(스크립트 `use_platform.py`와 같은 내용: localStorage 8곳(boot script 문자열은 그대로), 다운로드·공유, 클립보드 3곳, photo-history의 OPFS). `Settings`는 막히면 던지고 호출하는 쪽이 지금처럼 fallback을 고름(투어는 본 것으로).
+- `distribution-web`의 `startWebDistribution`이 `registerPlatform(createWebPlatform())`.
+- 확인한 것: lint, typecheck(10개) 통과. **아직 안 한 것**: build와 정적 출력 비교, E2E 전체, Biome으로 `editor*`에서 브라우저 전역(`localStorage`, `navigator.storage`, `navigator.clipboard`, `navigator.share`) 막기, AGENTS.md 갱신, 커밋(`refactor(platform): …`).
+- 그다음: S4(2차 점검 → 패널 레지스트리·⌘K 레지스트리·`engine-director` → 패널마다 패키지), 그 뒤 A1(video A18 뒤).
+
 ## 7. 아직 정하지 않은 것
 
 - 툴마다 MCP 도구 하나인가, `add_tool` 하나 + 툴 스키마 조회인가(A1, 요청 크기를 재 보고 엔지니어링 판단).
