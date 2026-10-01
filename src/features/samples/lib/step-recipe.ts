@@ -1,4 +1,12 @@
-import { type AnyTool, fieldSpec, isBound, propAt } from '@photo/engine';
+import {
+  type AnyTool,
+  CURVE_CHANNELS,
+  type Curve,
+  fieldSpec,
+  isBound,
+  isLinearCurve,
+  propAt,
+} from '@photo/engine';
 
 /** One setting as people read it: `+60`, `JPEG`, `on`. */
 function formatValue(tool: AnyTool, key: string, value: unknown): string {
@@ -34,6 +42,18 @@ export function stepRecipe(
       const field = tool.fields[key];
       if (!field) return [];
       const spec = fieldSpec(tool, key);
+      if (spec.type === 'curve') {
+        // Which channels it bends; the points themselves don't read as words.
+        const bent = CURVE_CHANNELS.filter(
+          (channel) =>
+            !isLinearCurve((value as Curve | undefined)?.[channel] ?? []),
+        ).map((channel) => (channel === 'rgb' ? 'RGB' : channel));
+        return bent.length ? [`${spec.label} on ${bent.join(', ')}`] : [];
+      }
+      if (spec.type === 'lut') {
+        const { name } = value as { name?: string };
+        return name ? [`${spec.label} “${name}”`] : [];
+      }
       if (
         ['rect', 'transform', 'line', 'strokes', 'photos'].includes(spec.type)
       )

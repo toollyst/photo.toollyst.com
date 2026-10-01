@@ -2,9 +2,11 @@
 
 import {
   type ColorProp,
+  type Curve,
   clamp,
   FULL_RECT,
   type Line,
+  type Lut,
   type NumberProp,
   type Placement,
   type PropSpec,
@@ -29,6 +31,8 @@ import {
   ToggleGroupItem,
 } from '@/src/shared/ui/shadcn/toggle-group';
 
+import { CurveControl } from './curve-control';
+import { LutControl } from './lut-control';
 import { PhotosControl } from './photos-control';
 import { TextControl } from './text-control';
 
@@ -569,6 +573,20 @@ export function PropControl({
           id={id}
           spec={spec}
           value={value as Line}
+          onChange={onChange}
+        />
+      ) : spec.type === 'curve' ? (
+        <CurveControl
+          id={id}
+          spec={spec}
+          value={value as Curve}
+          onChange={onChange}
+        />
+      ) : spec.type === 'lut' ? (
+        <LutControl
+          id={id}
+          spec={spec}
+          value={value as Lut}
           onChange={onChange}
         />
       ) : spec.type === 'strokes' ? (
