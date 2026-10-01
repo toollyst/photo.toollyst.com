@@ -1,0 +1,370 @@
+import { describe, expect, test } from 'vitest';
+import { z } from 'zod';
+
+import { AuthError, type Caller, type Scope, scopesFor } from '../src/caller';
+import { DirectorClient, DirectorError } from '../src/client';
+import { ErrorCode } from '../src/protocol';
+import { type CallRecord, DirectorServer } from '../src/server';
+import { CanceledError, cancellation } from '../src/signal';
+import { jsonResult, type Provider, textResult, tool } from '../src/tool';
+
+const principal = { userId: 'user-1' };
+
+function callerWith(scopes: Scope[]): Caller {
+  return {
+    principal,
+    client: {
+      id: 'conversation-1',
+      kind: 'assistant',
+      name: 'Assistant',
+    },
+    scopes,
+  };
+}
+
+/** A director whose credentials are scope lists, as JSON. */
+function director(providers: Provider[], records: CallRecord[] = []) {
+  return new DirectorServer({
+    name: 'photo-director',
+    version: '1.0.0',
+    instructions: 'Edits the photos.',
+    providers,
+    async authenticate(credential) {
+      if (typeof credential !== 'string') throw new AuthError();
+      return callerWith(JSON.parse(credential) as Scope[]);
+    },
+    onCall: (record) => records.push(record),
+  });
+}
+
+const echo = tool({
+  name: 'echo',
+  title: 'Echo',
+  description: 'Says back what it is given.',
+  scope: 'read',
+  readOnly: true,
+  input: z
+    .object({ text: z.string().min(1).describe('What to say back.') })
+    .describe('The text.'),
+  run: async ({ text }, context) =>
+    jsonResult({ text, user: context.caller.principal.userId }),
+});
+
+const change = tool({
+  name: 'change_it',
+  title: 'Change it',
+  description: 'Changes the photo.',
+  scope: 'propose',
+  readOnly: false,
+  input: z.object({}).describe('Nothing.'),
+  run: async () => textResult('Changed.'),
+});
+
+const boom = tool({
+  name: 'boom',
+  title: 'Boom',
+  description: 'Always fails.',
+  scope: 'read',
+  readOnly: true,
+  input: z.object({}).describe('Nothing.'),
+  run: async () => {
+    throw new Error('The camera is gone.');
+  },
+});
+
+const sample: Provider = {
+  name: 'sample',
+  tools: [echo, change, boom],
+  resources: [
+    {
+      uri: 'photo://summary',
+      name: 'summary',
+      title: 'Summary',
+      description: 'The photos in short.',
+      mimeType: 'application/json',
+      scope: 'read',
+      read: async () => '{"name":"Sneaker"}',
+    },
+  ],
+  resourceTemplates: [
+    {
+      uriTemplate: 'photo://tools/{id}',
+      name: 'tool',
+      title: 'Entity',
+      description: 'One tool.',
+      mimeType: 'application/json',
+      scope: 'read',
+      read: async ({ id }) => JSON.stringify({ id }),
+    },
+  ],
+};
+
+const connect = (server: DirectorServer, scopes: Scope[]) =>
+  DirectorClient.connect(server, JSON.stringify(scopes), {
+    name: 'test',
+    version: '0',
+  });
+
+describe('connecting', () => {
+  test('a connection without a good credential is refused', async () => {
+    await expect(director([sample]).connect(undefined)).rejects.toThrow(
+      AuthError,
+    );
+  });
+
+  test('initialize names the server and what it serves', async () => {
+    const connection = await director([sample]).connect('["read"]');
+    const response = await connection.handle({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: { protocolVersion: '2025-06-18', capabilities: {} },
+    });
+    expect(response).toEqual({
+      jsonrpc: '2.0',
+      id: 1,
+      result: {
+        protocolVersion: '2025-06-18',
+        capabilities: {
+          tools: { listChanged: false },
+          resources: { listChanged: false, subscribe: false },
+        },
+        serverInfo: { name: 'photo-director', version: '1.0.0' },
+        instructions: 'Edits the photos.',
+      },
+    });
+    expect(connection.caller.principal).toEqual(principal);
+  });
+
+  test('requests before initialization are refused', async () => {
+    const connection = await director([sample]).connect('["read"]');
+    const response = await connection.handle({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/list',
+    });
+    expect(response).toMatchObject({
+      error: { code: ErrorCode.InvalidRequest },
+    });
+  });
+
+  test('two tools may not share a name', () => {
+    expect(() => director([sample, { name: 'again', tools: [echo] }])).toThrow(
+      'Two tools are named "echo".',
+    );
+  });
+
+  test('unknown methods are not found', async () => {
+    const client = await connect(director([sample]), ['read']);
+    const connection = (
+      client as unknown as {
+        connection: {
+          handle: (m: unknown) => Promise<unknown>;
+        };
+      }
+    ).connection;
+    expect(
+      await connection.handle({
+        jsonrpc: '2.0',
+        id: 9,
+        method: 'prompts/list',
+      }),
+    ).toMatchObject({ error: { code: ErrorCode.MethodNotFound } });
+  });
+});
+
+describe('tools', () => {
+  test('are listed with their whole input schemas and the scope they need', async () => {
+    const client = await connect(director([sample]), ['read']);
+    const tools = await client.listTools();
+    expect(tools.map((t) => t.name)).toEqual(['echo', 'change_it', 'boom']);
+    const listed = tools[0];
+    expect(listed).toMatchObject({
+      title: 'Echo',
+      annotations: { readOnlyHint: true, destructiveHint: false },
+      _meta: { 'photo/scope': 'read', 'photo/strict': true },
+    });
+    // Every constraint, as Zod has it: a client takes out what it cannot use.
+    expect(listed?.inputSchema).toEqual({
+      type: 'object',
+      description: 'The text.',
+      properties: {
+        text: {
+          type: 'string',
+          minLength: 1,
+          description: 'What to say back.',
+        },
+      },
+      required: ['text'],
+    });
+  });
+
+  test('run as the caller and are recorded', async () => {
+    const records: CallRecord[] = [];
+    const client = await connect(director([sample], records), ['read']);
+    const result = await client.callTool(
+      'echo',
+      { text: 'hi' },
+      { meta: { 'photo/turn': 't1' } },
+    );
+    expect(result.structuredContent).toEqual({ text: 'hi', user: 'user-1' });
+    expect(records).toEqual([
+      expect.objectContaining({
+        tool: 'echo',
+        input: { text: 'hi' },
+        outcome: 'ok',
+        meta: { 'photo/turn': 't1' },
+        caller: expect.objectContaining({ principal }),
+      }),
+    ]);
+  });
+
+  test('outside the caller’s scopes are refused, and say why', async () => {
+    const records: CallRecord[] = [];
+    const server = director([sample], records);
+    const asking = await connect(server, scopesFor('ask'));
+    const refused = await asking.callTool('change_it', {});
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]).toMatchObject({
+      text: expect.stringContaining('Propose or Auto'),
+    });
+    expect(records.at(-1)?.outcome).toBe('denied');
+    expect(records.at(-1)?.result?._meta).toEqual({
+      'photo/outcome': 'denied',
+    });
+
+    const proposing = await connect(server, scopesFor('propose'));
+    expect((await proposing.callTool('change_it', {})).isError).toBeFalsy();
+  });
+
+  test('wrong input comes back as an error the model can fix', async () => {
+    const records: CallRecord[] = [];
+    const client = await connect(director([sample], records), ['read']);
+    const result = await client.callTool('echo', { text: '' });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]).toMatchObject({
+      text: expect.stringContaining('text:'),
+    });
+    expect(records.at(-1)?.outcome).toBe('invalid');
+    expect(records.at(-1)?.result?._meta).toEqual({
+      'photo/outcome': 'invalid',
+    });
+  });
+
+  test('a tool that throws returns its reason as an error result', async () => {
+    const records: CallRecord[] = [];
+    const client = await connect(director([sample], records), ['read']);
+    const result = await client.callTool('boom', {});
+    expect(result).toEqual({
+      content: [{ type: 'text', text: 'The camera is gone.' }],
+      isError: true,
+      // Every result says how the call went, for the client's record.
+      _meta: { 'photo/outcome': 'error' },
+    });
+    expect(records.at(-1)?.outcome).toBe('error');
+  });
+
+  test('an unknown tool is a protocol error', async () => {
+    const client = await connect(director([sample]), ['read']);
+    await expect(client.callTool('nope', {})).rejects.toThrow(DirectorError);
+  });
+
+  test('report progress, and stop when canceled', async () => {
+    const records: CallRecord[] = [];
+    let seen: { aborted: boolean } | null = null;
+    const slow = tool({
+      name: 'slow',
+      title: 'Slow',
+      description: 'Takes a while.',
+      scope: 'render',
+      readOnly: true,
+      input: z.object({}).describe('Nothing.'),
+      run: (_input, context) => {
+        seen = context.signal;
+        context.progress(1, 4, 'Rendering');
+        return new Promise(() => {});
+      },
+    });
+    const client = await connect(
+      director([{ name: 'slow', tools: [slow] }], records),
+      ['render'],
+    );
+    const progress: unknown[] = [];
+    const { signal, cancel } = cancellation();
+    const call = client.callTool(
+      'slow',
+      {},
+      { signal, onProgress: (p) => progress.push(p) },
+    );
+    await Promise.resolve();
+    expect(progress).toEqual([{ done: 1, total: 4, message: 'Rendering' }]);
+    cancel();
+    await expect(call).rejects.toThrow(CanceledError);
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    expect(seen).toMatchObject({ aborted: true });
+    expect(records).toEqual([
+      expect.objectContaining({
+        tool: 'slow',
+        outcome: 'canceled',
+        result: null,
+      }),
+    ]);
+  });
+
+  test('closing the connection cancels what runs', async () => {
+    let signal: { aborted: boolean } | null = null;
+    const wait = tool({
+      name: 'wait',
+      title: 'Wait',
+      description: 'Waits.',
+      scope: 'read',
+      readOnly: true,
+      input: z.object({}).describe('Nothing.'),
+      run: (_input, context) => {
+        signal = context.signal;
+        return new Promise(() => {});
+      },
+    });
+    const client = await connect(director([{ name: 'w', tools: [wait] }]), [
+      'read',
+    ]);
+    const call = client.callTool('wait', {});
+    await Promise.resolve();
+    client.close();
+    await expect(call).rejects.toThrow(CanceledError);
+    expect(signal).toMatchObject({ aborted: true });
+  });
+});
+
+describe('resources', () => {
+  test('are listed and read, from fixed URIs and templates', async () => {
+    const client = await connect(director([sample]), ['read']);
+    expect(await client.listResources()).toEqual([
+      expect.objectContaining({ uri: 'photo://summary' }),
+    ]);
+    expect(await client.listResourceTemplates()).toEqual([
+      expect.objectContaining({ uriTemplate: 'photo://tools/{id}' }),
+    ]);
+    expect(await client.readResource('photo://summary')).toEqual([
+      {
+        uri: 'photo://summary',
+        mimeType: 'application/json',
+        text: '{"name":"Sneaker"}',
+      },
+    ]);
+    expect(await client.readResource('photo://tools/cam%201')).toEqual([
+      expect.objectContaining({ text: '{"id":"cam 1"}' }),
+    ]);
+  });
+
+  test('need their scope, and unknown ones are not found', async () => {
+    const client = await connect(director([sample]), ['render']);
+    await expect(client.readResource('photo://summary')).rejects.toThrow(
+      'Not allowed',
+    );
+    const reader = await connect(director([sample]), ['read']);
+    await expect(reader.readResource('photo://nothing')).rejects.toMatchObject({
+      code: ErrorCode.ResourceNotFound,
+    });
+  });
+});

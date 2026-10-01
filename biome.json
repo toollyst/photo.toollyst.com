@@ -901,6 +901,32 @@
           }
         }
       }
+    },
+    {
+      "includes": ["packages/director/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/**",
+                      "@photo/**",
+                      "react",
+                      "react-dom",
+                      "zustand"
+                    ],
+                    "message": "The director is MCP machinery only: no engine, no photo, no editor, no model. What it serves comes in as providers."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "plugins": [

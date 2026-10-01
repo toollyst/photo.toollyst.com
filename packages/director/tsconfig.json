@@ -1,0 +1,7 @@
+{
+  "extends": "@photo/config/tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"]
+  },
+  "include": ["src", "test"]
+}

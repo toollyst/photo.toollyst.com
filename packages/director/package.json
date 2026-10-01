@@ -1,0 +1,20 @@
+{
+  "name": "@photo/director",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "description": "The Director's MCP machinery: the protocol, the server with authenticated callers and scopes, a client and the client interface, tool definitions and their JSON Schema. It knows no model, no engine and no photo: pure TypeScript that depends on no other package.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*"
+  }
+}
