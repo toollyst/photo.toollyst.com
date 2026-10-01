@@ -13,6 +13,11 @@ export {
   toolOfRecipe,
   toolRecipe,
 } from './lib/quick';
+export {
+  copyRecipeLink,
+  importSharedRecipe,
+  recipeLink,
+} from './lib/share';
 export { type UserPreset, usePresetStore } from './model/store';
 export { PresetList } from './ui/preset-list';
 export { SavePresetButton } from './ui/save-preset-button';

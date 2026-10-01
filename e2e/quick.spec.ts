@@ -837,6 +837,10 @@ test.describe('from Pro', () => {
     await recipes.getByRole('button', { name: /^Mine/ }).click();
     await recipe(page, 'Warm it').click();
     await expect(panel.getByRole('heading', { name: 'Warm it' })).toBeVisible();
+    // Your own recipe can go to someone else as a link.
+    await expect(
+      panel.getByRole('button', { name: 'Copy a link to this recipe' }),
+    ).toBeVisible();
     await expect(
       panel.getByRole('spinbutton', { name: 'Warmth' }),
     ).toBeVisible();

@@ -22,6 +22,7 @@ import {
 } from '@/src/features/photo-history';
 import {
   applyQuickRecipe,
+  importSharedRecipe,
   startQuickSync,
   toolRecipe,
 } from '@/src/features/presets';
@@ -122,6 +123,17 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   useCommandPaletteShortcut();
   useEffect(() => startHistorySync(), []);
   useEffect(() => handleLutFiles(putLut), []);
+  // A recipe someone sent as a link joins this browser's recipes.
+  useEffect(() => {
+    const open = () =>
+      void importSharedRecipe(
+        () => useAppViewStore.getState().view === 'quick',
+      );
+    open();
+    // Pasted into the address bar of an open tab: only the hash changes.
+    window.addEventListener('hashchange', open);
+    return () => window.removeEventListener('hashchange', open);
+  }, []);
   useEffect(() => {
     useAppViewStore.getState().load();
     return startQuickSync(() => useAppViewStore.getState().view === 'quick');

@@ -172,3 +172,49 @@ test('ungrouping a preset leaves its steps as separate rows', async ({
   ]);
   await expect(stepsPanel).not.toContainText('Email Friendly');
 });
+
+test('a recipe goes to someone else as a link, layers and all', async ({
+  page,
+  context,
+  browser,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const { toolsPanel, stepsPanel } = ui(page);
+  await openWithPicker(page, [photo('photo.png', 320, 200)]);
+  const list = await presetList(page);
+  await list.getByRole('button', { name: /^Shop Promo/ }).click();
+  await stepsPanel.getByRole('button', { name: 'Save as recipe' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: 'Recipe name' }).fill('Our promo');
+  await dialog.getByRole('button', { name: 'Save recipe' }).click();
+  await toolsPanel
+    .getByRole('button', { name: 'Copy a link to Our promo' })
+    .click();
+  await expect(page.getByText('Link copied')).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link).toMatch(/\/#recipe=[\w-]+$/);
+
+  // Someone else, with nothing saved, opens it.
+  const other = await browser.newContext();
+  await other.addInitScript(() => {
+    try {
+      localStorage.setItem('toollyst:view', 'pro');
+    } catch {}
+  });
+  const them = await other.newPage();
+  await them.goto(link);
+  await expect(
+    them.getByText('“Our promo” added to your recipes'),
+  ).toBeVisible();
+  await expect(them).toHaveURL(/\/$/);
+  await openWithPicker(them, [photo('theirs.png', 320, 200)]);
+  await expect(ui(them).stepsPanel.getByRole('listitem').first()).toContainText(
+    'Our promoRecipe · 3 layers',
+  );
+  await other.close();
+});
+
+test('a broken recipe link says so', async ({ page }) => {
+  await page.goto('/#recipe=not-a-recipe');
+  await expect(page.getByText('This recipe link doesn’t work')).toBeVisible();
+});

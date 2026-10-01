@@ -5,6 +5,7 @@ import {
   ArrowRightIcon,
   DownloadIcon,
   FolderArchiveIcon,
+  LinkIcon,
   RotateCcwIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -29,6 +30,7 @@ import {
 import {
   applyQuickRecipe,
   combinesPhotos,
+  copyRecipeLink,
   editQuickStep,
   isLook,
   quickGroupOf,
@@ -46,6 +48,7 @@ import {
   stripExtension,
 } from '@/src/shared/lib/format';
 import { cn } from '@/src/shared/lib/utils';
+import { IconButton } from '@/src/shared/ui/icon-button';
 import { scrollAreaClass } from '@/src/shared/ui/panel';
 import { Button } from '@/src/shared/ui/shadcn/button';
 import {
@@ -318,9 +321,19 @@ export function QuickPanel({
                 {Icon ? (
                   <Icon className="size-4.5 shrink-0 text-brand" />
                 ) : null}
-                <span className="min-w-0 [overflow-wrap:anywhere]">
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   {group.name}
                 </span>
+                {recipe?.mine ? (
+                  // Your own recipe, for someone else's photos.
+                  <IconButton
+                    size="icon-xs"
+                    className="shrink-0"
+                    label="Copy a link to this recipe"
+                    icon={<LinkIcon />}
+                    onClick={() => void copyRecipeLink(recipe)}
+                  />
+                ) : null}
               </h2>
               {recipe?.description ? (
                 <p className="text-sm text-muted-foreground">

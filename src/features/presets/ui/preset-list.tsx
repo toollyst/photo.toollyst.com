@@ -2,10 +2,13 @@
 
 import type { PresetDefinition } from '@photo/engine';
 import { getTool, presets } from '@photo/tools';
-import { BookmarkIcon } from 'lucide-react';
+import { BookmarkIcon, LinkIcon } from 'lucide-react';
 import { type ReactNode, useEffect } from 'react';
 
+import { IconButton } from '@/src/shared/ui/icon-button';
+
 import { applyPreset } from '../lib/apply';
+import { copyRecipeLink } from '../lib/share';
 import { type UserPreset, usePresetStore } from '../model/store';
 
 type Row = {
@@ -52,6 +55,14 @@ function PresetRow({
           <span className="sr-only">, {row.steps.length} steps</span>
         </span>
       </button>
+      {row.user ? (
+        <IconButton
+          size="icon-xs"
+          label={`Copy a link to ${row.name}`}
+          icon={<LinkIcon />}
+          onClick={() => void copyRecipeLink(row)}
+        />
+      ) : null}
       {action?.(row)}
     </li>
   );
