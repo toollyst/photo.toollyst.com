@@ -929,6 +929,34 @@
       }
     },
     {
+      "includes": ["packages/director-http/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/**",
+                      "@photo/**",
+                      "!@photo/director",
+                      "react",
+                      "react-dom",
+                      "zustand",
+                      "electron"
+                    ],
+                    "message": "The localhost transport knows only the director's messages: no photo, no editor, no Electron. The app hands it the pairings and the window's Director."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/director-providers/**"],
       "linter": {
         "rules": {

@@ -112,6 +112,22 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/director-http:
+    dependencies:
+      '@photo/director':
+        specifier: workspace:*
+        version: link:../director
+    devDependencies:
+      '@photo/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: ^24.19.0
+        version: 24.19.0
+      zod:
+        specifier: 4.6.5
+        version: 4.6.5
+
   packages/director-providers:
     dependencies:
       '@photo/director':

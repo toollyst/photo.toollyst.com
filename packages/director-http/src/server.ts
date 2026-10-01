@@ -1,0 +1,351 @@
+// MCP's Streamable HTTP transport on localhost (docs/ai-and-platform.md §5,
+// https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
+// An outside agent POSTs JSON-RPC messages to one endpoint; `initialize`
+// opens a session (`Mcp-Session-Id`) and every later message names it. Each
+// request answers with plain JSON: the Director sends no requests of its
+// own, so there is no event stream (GET is refused, as the spec allows).
+//
+// Who may call: every request carries the bearer token of a paired agent,
+// checked each time, so revoking a pairing ends its sessions on their next
+// message. Only this machine can reach the port, and the Origin and Host
+// checks keep web pages out (DNS rebinding).
+import { randomUUID } from 'node:crypto';
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import {
+  AuthError,
+  ErrorCode,
+  isRequest,
+  type JsonRpcMessage,
+  type JsonRpcResponse,
+  SUPPORTED_VERSIONS,
+} from '@photo/director';
+
+/** One session's end of the Director: what `DirectorServer.connect` returns. */
+export type HttpConnection = {
+  handle(message: JsonRpcMessage): Promise<JsonRpcResponse | null>;
+  close(): void;
+};
+
+export type McpHttpOptions = {
+  /** 0 picks a free port (tests); the app uses a fixed one agents are told. */
+  port: number;
+  /** Where the endpoint is. Default `/mcp`. */
+  path?: string;
+  /**
+   * Who a bearer token belongs to: an id for the pairing, or null when the
+   * token is unknown or revoked. Asked on every request.
+   */
+  authorize(token: string): string | null | Promise<string | null>;
+  /**
+   * Opens a session for the pairing `agent` on the Director. Throws
+   * `AuthError` to refuse it (answered as 401).
+   */
+  connect(agent: string): Promise<HttpConnection>;
+  /** Told when a session opens or ends, for the app's list of connections. */
+  onSession?(event: { type: 'open' | 'close'; agent: string }): void;
+};
+
+export type McpHttpServer = {
+  /** The port it listens on. */
+  port: number;
+  /** `http://127.0.0.1:<port>/mcp` */
+  url: string;
+  /** Ends every session of `agent` (a pairing that was removed). */
+  closeAgent(agent: string): void;
+  /** Ends every session and stops listening. */
+  close(): Promise<void>;
+};
+
+/** The biggest message accepted: tool inputs are small, pictures go out, not in. */
+const MAX_BODY = 4 * 1024 * 1024;
+
+type Session = { agent: string; connection: HttpConnection };
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly headers: Record<string, string> = {},
+  ) {
+    super(message);
+  }
+}
+
+const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+/** Starts the endpoint on 127.0.0.1. Rejects when the port is taken. */
+export async function startMcpHttpServer(
+  options: McpHttpOptions,
+): Promise<McpHttpServer> {
+  const path = options.path ?? '/mcp';
+  const sessions = new Map<string, Session>();
+  let port = options.port;
+
+  const end = (id: string) => {
+    const session = sessions.get(id);
+    if (!session) return;
+    sessions.delete(id);
+    session.connection.close();
+    options.onSession?.({ type: 'close', agent: session.agent });
+  };
+
+  /** Turns away what is not an agent on this machine talking to this port. */
+  const checkPeer = (request: IncomingMessage) => {
+    const host = request.headers.host ?? '';
+    const hostName = host.replace(/:\d+$/, '');
+    if (!LOCAL_HOSTS.has(hostName) || host !== `${hostName}:${port}`) {
+      throw new HttpError(403, 'This server only answers on localhost.');
+    }
+    const origin = request.headers.origin;
+    if (origin !== undefined) {
+      let originHost = '';
+      try {
+        originHost = new URL(origin).hostname;
+      } catch {}
+      if (!LOCAL_HOSTS.has(originHost)) {
+        throw new HttpError(403, 'Web pages may not call this server.');
+      }
+    }
+  };
+
+  const agentOf = async (request: IncomingMessage) => {
+    const header = request.headers.authorization ?? '';
+    const token = /^Bearer\s+(\S+)$/i.exec(header)?.[1];
+    const agent = token ? await options.authorize(token) : null;
+    if (!agent) {
+      throw new HttpError(
+        401,
+        'Pair this agent in the app (Connections) and send its token as "Authorization: Bearer <token>".',
+        { 'WWW-Authenticate': 'Bearer realm="toollyst-photo"' },
+      );
+    }
+    return agent;
+  };
+
+  const sessionOf = (request: IncomingMessage, agent: string) => {
+    const id = request.headers['mcp-session-id'];
+    if (typeof id !== 'string' || !id) {
+      throw new HttpError(400, 'Send the Mcp-Session-Id from initialize.');
+    }
+    const session = sessions.get(id);
+    if (!session) {
+      // The spec's answer for a session that ended: start a new one.
+      throw new HttpError(404, 'This session has ended. Initialize again.');
+    }
+    if (session.agent !== agent) {
+      throw new HttpError(403, 'This session belongs to another agent.');
+    }
+    return { id, session };
+  };
+
+  const checkVersion = (request: IncomingMessage) => {
+    const version = request.headers['mcp-protocol-version'];
+    if (
+      typeof version === 'string' &&
+      !(SUPPORTED_VERSIONS as readonly string[]).includes(version)
+    ) {
+      throw new HttpError(
+        400,
+        `Unsupported MCP-Protocol-Version ${version}. This server speaks ${SUPPORTED_VERSIONS.join(', ')}.`,
+      );
+    }
+  };
+
+  const post = async (request: IncomingMessage, response: ServerResponse) => {
+    const agent = await agentOf(request);
+    const message = parse(await readBody(request));
+    if (isRequest(message) && message.method === 'initialize') {
+      let connection: HttpConnection;
+      try {
+        connection = await options.connect(agent);
+      } catch (error) {
+        if (error instanceof AuthError) {
+          throw new HttpError(401, error.message, {
+            'WWW-Authenticate': 'Bearer realm="toollyst-photo"',
+          });
+        }
+        throw error;
+      }
+      const id = randomUUID();
+      sessions.set(id, { agent, connection });
+      options.onSession?.({ type: 'open', agent });
+      const answer = await connection.handle(message);
+      return json(response, 200, answer, { 'Mcp-Session-Id': id });
+    }
+    checkVersion(request);
+    const { session } = sessionOf(request, agent);
+    if (!isRequest(message)) {
+      // A notification, or a response to a request the Director never sends.
+      if ('method' in message) await session.connection.handle(message);
+      response.writeHead(202).end();
+      return;
+    }
+    // An agent that hangs up cancels what it asked for.
+    let answered = false;
+    response.on('close', () => {
+      if (answered) return;
+      void session.connection.handle({
+        jsonrpc: '2.0',
+        method: 'notifications/cancelled',
+        params: { requestId: message.id, reason: 'The client went away.' },
+      });
+    });
+    const answer = await session.connection.handle(message);
+    answered = true;
+    if (answer === null) {
+      // Canceled: MCP sends no response, but HTTP has to end.
+      response.writeHead(204).end();
+      return;
+    }
+    json(response, 200, answer);
+  };
+
+  const remove = async (request: IncomingMessage, response: ServerResponse) => {
+    const agent = await agentOf(request);
+    const { id } = sessionOf(request, agent);
+    end(id);
+    response.writeHead(204).end();
+  };
+
+  const serve = async (request: IncomingMessage, response: ServerResponse) => {
+    try {
+      checkPeer(request);
+      const url = new URL(request.url ?? '/', 'http://localhost');
+      if (url.pathname !== path) throw new HttpError(404, 'Not found.');
+      switch (request.method) {
+        case 'POST':
+          return await post(request, response);
+        case 'DELETE':
+          return await remove(request, response);
+        default:
+          throw new HttpError(405, 'Use POST to send messages.', {
+            Allow: 'POST, DELETE',
+          });
+      }
+    } catch (error) {
+      if (response.headersSent) return;
+      if (error instanceof HttpError) {
+        return json(
+          response,
+          error.status,
+          rpcError(
+            error.status === 400 ? ErrorCode.InvalidRequest : -32001,
+            error.message,
+          ),
+          error.headers,
+        );
+      }
+      if (error instanceof ParseError) {
+        return json(
+          response,
+          400,
+          rpcError(ErrorCode.ParseError, error.message),
+        );
+      }
+      json(
+        response,
+        500,
+        rpcError(
+          ErrorCode.InternalError,
+          error instanceof Error ? error.message : String(error),
+        ),
+      );
+    }
+  };
+
+  const server: Server = createServer((request, response) => {
+    void serve(request, response);
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(options.port, '127.0.0.1', () => {
+      server.off('error', reject);
+      resolve();
+    });
+  });
+  port = (server.address() as AddressInfo).port;
+
+  return {
+    port,
+    url: `http://127.0.0.1:${port}${path}`,
+    closeAgent(agent) {
+      for (const [id, session] of sessions) {
+        if (session.agent === agent) end(id);
+      }
+    },
+    async close() {
+      for (const id of [...sessions.keys()]) end(id);
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      });
+    },
+  };
+}
+
+class ParseError extends Error {}
+
+function parse(body: string): JsonRpcMessage {
+  let value: unknown;
+  try {
+    value = JSON.parse(body);
+  } catch {
+    throw new ParseError('The body is not JSON.');
+  }
+  if (Array.isArray(value)) {
+    throw new HttpError(400, 'Send one message per request, not a batch.');
+  }
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    (value as { jsonrpc?: unknown }).jsonrpc !== '2.0'
+  ) {
+    throw new HttpError(400, 'Send a JSON-RPC 2.0 message.');
+  }
+  return value as JsonRpcMessage;
+}
+
+function readBody(request: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    request.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      // Past the limit the rest is read and dropped, so the answer still goes out.
+      if (size > MAX_BODY) {
+        reject(new HttpError(413, 'The message is too large.'));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    request.on('error', reject);
+  });
+}
+
+const rpcError = (code: number, message: string): JsonRpcResponse => ({
+  jsonrpc: '2.0',
+  id: null,
+  error: { code, message },
+});
+
+function json(
+  response: ServerResponse,
+  status: number,
+  body: unknown,
+  headers: Record<string, string> = {},
+) {
+  response.writeHead(status, {
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-store',
+    ...headers,
+  });
+  response.end(JSON.stringify(body));
+}

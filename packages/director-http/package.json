@@ -1,0 +1,23 @@
+{
+  "name": "@photo/director-http",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "description": "The Director over localhost: MCP's Streamable HTTP transport for outside agents (Claude Code, Claude Desktop), with a bearer token per paired agent. Node only; the desktop app's main process runs it and hands each session to the window's Director.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./testing/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@photo/director": "workspace:*"
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*",
+    "@types/node": "^24.19.0",
+    "zod": "4.6.5"
+  }
+}

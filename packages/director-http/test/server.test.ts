@@ -1,0 +1,323 @@
+import { request as httpRequest } from 'node:http';
+
+import {
+  AuthError,
+  DirectorServer,
+  PROTOCOL_VERSION,
+  scopesFor,
+  textResult,
+  tool,
+} from '@photo/director';
+import { afterEach, describe, expect, test } from 'vitest';
+import { z } from 'zod';
+
+import { createPairings, type PairingStorage } from '../src/pairings';
+import { type McpHttpServer, startMcpHttpServer } from '../src/server';
+import { connectHttp, post } from '../testing';
+
+function memoryStorage(): PairingStorage & { text: string | null } {
+  return {
+    text: null,
+    read() {
+      return this.text;
+    },
+    write(text) {
+      this.text = text;
+    },
+  };
+}
+
+const echo = tool({
+  name: 'echo',
+  title: 'Echo',
+  description: 'Says the text back.',
+  scope: 'read',
+  readOnly: true,
+  input: z.object({ text: z.string().describe('What to say.') }),
+  run: async ({ text }) => textResult(text),
+});
+
+const change = tool({
+  name: 'change',
+  title: 'Change',
+  description: 'Changes something.',
+  scope: 'write',
+  readOnly: false,
+  input: z.object({}),
+  run: async () => textResult('changed'),
+});
+
+const slow = tool({
+  name: 'slow',
+  title: 'Slow',
+  description: 'Waits until canceled.',
+  scope: 'read',
+  readOnly: true,
+  input: z.object({}),
+  run: (_, context) =>
+    new Promise((_, reject) =>
+      context.signal.addEventListener('abort', () =>
+        reject(context.signal.reason),
+      ),
+    ),
+});
+
+let running: McpHttpServer | null = null;
+afterEach(async () => {
+  await running?.close();
+  running = null;
+});
+
+/** The app's arrangement: pairings in main, the Director behind `connect`. */
+async function start() {
+  const pairings = createPairings(memoryStorage());
+  const canceled: unknown[] = [];
+  const events: string[] = [];
+  const director = new DirectorServer({
+    name: 'toollyst-photo',
+    version: '1.0.0',
+    providers: [{ name: 'test', tools: [echo, change, slow] }],
+    async authenticate(credential) {
+      const pairing = pairings.get(String(credential));
+      if (!pairing) throw new AuthError();
+      return {
+        principal: { userId: 'local' },
+        client: { id: pairing.id, kind: 'external', name: pairing.name },
+        scopes: scopesFor(pairing.mode),
+      };
+    },
+    onCall: (record) => {
+      if (record.outcome === 'canceled') canceled.push(record.tool);
+    },
+  });
+  running = await startMcpHttpServer({
+    port: 0,
+    authorize: (token) => pairings.authorize(token),
+    connect: (agent) => director.connect(agent),
+    onSession: ({ type, agent }) =>
+      events.push(`${type}:${pairings.get(agent)?.name}`),
+  });
+  return { server: running, pairings, canceled, events };
+}
+
+const initialize = {
+  jsonrpc: '2.0',
+  id: 1,
+  method: 'initialize',
+  params: {
+    protocolVersion: PROTOCOL_VERSION,
+    capabilities: {},
+    clientInfo: { name: 'test', version: '1' },
+  },
+};
+
+describe('the localhost endpoint', () => {
+  test('a paired agent initializes, lists and calls tools in a session', async () => {
+    const { server, pairings, events } = await start();
+    const { token } = pairings.add('Claude Code', 'propose');
+    const client = await connectHttp(server.url, token);
+    expect(client.session).toMatch(/^[0-9a-f-]{36}$/);
+    expect((await client.listTools()).map((info) => info.name)).toEqual([
+      'echo',
+      'change',
+      'slow',
+    ]);
+    const result = await client.callTool('echo', { text: 'hello' });
+    expect(result.content).toEqual([{ type: 'text', text: 'hello' }]);
+    // Propose has no write scope: the Director refuses, over HTTP as in the page.
+    const refused = await client.callTool('change');
+    expect(refused.isError).toBe(true);
+    expect(await client.close()).toBe(204);
+    expect(events).toEqual(['open:Claude Code', 'close:Claude Code']);
+  });
+
+  test('without a good token nothing answers but 401', async () => {
+    const { server, pairings } = await start();
+    pairings.add('Claude Code', 'auto');
+    const none = await post(server.url, initialize);
+    expect(none.status).toBe(401);
+    expect(none.headers.get('www-authenticate')).toMatch(/^Bearer/);
+    expect(none.body?.error?.message).toContain('Connections');
+    const wrong = await post(server.url, initialize, {
+      Authorization: 'Bearer tlp_not-a-token',
+    });
+    expect(wrong.status).toBe(401);
+  });
+
+  test('removing a pairing ends its sessions, and its token stops working', async () => {
+    const { server, pairings } = await start();
+    const { pairing, token } = pairings.add('Claude Desktop', 'ask');
+    const client = await connectHttp(server.url, token);
+    pairings.remove(pairing.id);
+    server.closeAgent(pairing.id);
+    await expect(client.listTools()).rejects.toThrow(/^tools\/list: 401/);
+    await expect(connectHttp(server.url, token)).rejects.toThrow(
+      /^initialize: 401/,
+    );
+  });
+
+  test('a session is its own agent’s, and an ended one is 404', async () => {
+    const { server, pairings } = await start();
+    const first = pairings.add('One', 'ask');
+    const second = pairings.add('Two', 'ask');
+    const client = await connectHttp(server.url, first.token);
+    const list = { jsonrpc: '2.0', id: 9, method: 'tools/list', params: {} };
+    const borrowed = await post(server.url, list, {
+      Authorization: `Bearer ${second.token}`,
+      'Mcp-Session-Id': client.session,
+    });
+    expect(borrowed.status).toBe(403);
+    const missing = await post(server.url, list, {
+      Authorization: `Bearer ${first.token}`,
+    });
+    expect(missing.status).toBe(400);
+    await client.close();
+    const ended = await post(server.url, list, {
+      Authorization: `Bearer ${first.token}`,
+      'Mcp-Session-Id': client.session,
+    });
+    expect(ended.status).toBe(404);
+  });
+
+  test('web pages and other host names are turned away', async () => {
+    const { server, pairings } = await start();
+    const { token } = pairings.add('Claude Code', 'ask');
+    const auth = { Authorization: `Bearer ${token}` };
+    const page = await post(server.url, initialize, {
+      ...auth,
+      Origin: 'https://example.com',
+    });
+    expect(page.status).toBe(403);
+    const local = await post(server.url, initialize, {
+      ...auth,
+      Origin: 'http://localhost:3000',
+    });
+    expect(local.status).toBe(200);
+    // DNS rebinding: a name that points here is still not this server's name.
+    const status = await new Promise<number>((resolve, reject) => {
+      const outgoing = httpRequest(
+        server.url,
+        {
+          method: 'POST',
+          headers: {
+            ...auth,
+            Host: `evil.example:${server.port}`,
+            'Content-Type': 'application/json',
+          },
+        },
+        (response) => {
+          response.resume();
+          resolve(response.statusCode ?? 0);
+        },
+      );
+      outgoing.on('error', reject);
+      outgoing.end(JSON.stringify(initialize));
+    });
+    expect(status).toBe(403);
+  });
+
+  test('what is not one JSON-RPC message, or not POST, is refused', async () => {
+    const { server, pairings } = await start();
+    const { token } = pairings.add('Claude Code', 'ask');
+    const auth = { Authorization: `Bearer ${token}` };
+    const batch = await fetch(server.url, {
+      method: 'POST',
+      headers: { ...auth, 'Content-Type': 'application/json' },
+      body: JSON.stringify([initialize]),
+    });
+    expect(batch.status).toBe(400);
+    const broken = await fetch(server.url, {
+      method: 'POST',
+      headers: { ...auth, 'Content-Type': 'application/json' },
+      body: '{',
+    });
+    expect(broken.status).toBe(400);
+    expect(
+      ((await broken.json()) as { error: { code: number } }).error.code,
+    ).toBe(-32700);
+    const stream = await fetch(server.url, { headers: auth });
+    expect(stream.status).toBe(405);
+    expect(stream.headers.get('allow')).toBe('POST, DELETE');
+    const elsewhere = await fetch(server.url.replace('/mcp', '/other'), {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify(initialize),
+    });
+    expect(elsewhere.status).toBe(404);
+    const client = await connectHttp(server.url, token);
+    const old = await post(
+      server.url,
+      { jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} },
+      {
+        ...auth,
+        'Mcp-Session-Id': client.session,
+        'MCP-Protocol-Version': '2024-01-01',
+      },
+    );
+    expect(old.status).toBe(400);
+  });
+
+  test('an agent that hangs up cancels its call', async () => {
+    const { server, pairings, canceled } = await start();
+    const { token } = pairings.add('Claude Code', 'ask');
+    const client = await connectHttp(server.url, token);
+    const abort = new AbortController();
+    const call = fetch(server.url, {
+      method: 'POST',
+      signal: abort.signal,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Mcp-Session-Id': client.session,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 5,
+        method: 'tools/call',
+        params: { name: 'slow', arguments: {} },
+      }),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    abort.abort();
+    await expect(call).rejects.toThrow();
+    await expect.poll(() => canceled).toEqual(['slow']);
+  });
+
+  test('a taken port is an error the app can show', async () => {
+    const { server } = await start();
+    await expect(
+      startMcpHttpServer({
+        port: server.port,
+        authorize: () => null,
+        connect: () => Promise.reject(new Error('unused')),
+      }),
+    ).rejects.toThrow(/EADDRINUSE/);
+  });
+});
+
+describe('pairings', () => {
+  test('keep only a hash of the token, and survive a restart', () => {
+    const storage = memoryStorage();
+    const pairings = createPairings(storage);
+    const { pairing, token } = pairings.add('  Claude Code ', 'propose');
+    expect(pairing.name).toBe('Claude Code');
+    expect(token).toMatch(/^tlp_[\w-]{32}$/);
+    expect(storage.text).not.toContain(token);
+    const again = createPairings(storage);
+    expect(again.authorize(token)).toBe(pairing.id);
+    again.setMode(pairing.id, 'auto');
+    again.seen(pairing.id);
+    expect(again.get(pairing.id)).toMatchObject({ mode: 'auto' });
+    expect(again.get(pairing.id)?.lastSeenAt).toBeTypeOf('number');
+    again.remove(pairing.id);
+    expect(createPairings(storage).list()).toEqual([]);
+  });
+
+  test('a damaged file pairs nothing', () => {
+    const storage = memoryStorage();
+    storage.text = '{not json';
+    expect(createPairings(storage).list()).toEqual([]);
+    storage.text = JSON.stringify([{ id: 'x', name: 'y', mode: 'root' }]);
+    expect(createPairings(storage).list()).toEqual([]);
+  });
+});
