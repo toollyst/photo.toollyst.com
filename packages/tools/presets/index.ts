@@ -358,14 +358,15 @@ export const presets: readonly PresetDefinition[] = [
     description:
       'Auto-fixed tones with richer color and crisp detail for holiday shots.',
     icon: PlaneIcon,
+    // One sharpen and one vibrance, both auto-enhance's own: the pin reaches
+    // the real control, and nothing is done twice.
     steps: [
-      { toolId: 'auto-enhance' },
       {
-        toolId: 'adjust-colors',
-        values: { vibrance: 20, contrast: 6 },
+        toolId: 'auto-enhance',
+        values: { vibrance: 32, sharpen: 85 },
         knobs: { vibrance: { label: 'Color pop', ends: ['Muted', 'Vivid'] } },
       },
-      { toolId: 'sharpen-image', values: { amount: 40 } },
+      { toolId: 'adjust-colors', values: { contrast: 6 } },
     ],
   }),
   definePreset({
@@ -376,13 +377,13 @@ export const presets: readonly PresetDefinition[] = [
     icon: MonitorPlayIcon,
     steps: [
       { toolId: 'social-media-size', values: { preset: 'youtube-thumbnail' } },
-      { toolId: 'auto-enhance' },
+      // Auto-enhance's own sharpen, raised, instead of a second one.
+      { toolId: 'auto-enhance', values: { sharpen: 115 } },
       {
         toolId: 'adjust-colors',
         values: { saturation: 18, contrast: 14 },
         knobs: { saturation: { label: 'Color', ends: ['Gray', 'Vivid'] } },
       },
-      { toolId: 'sharpen-image', values: { amount: 70 } },
     ],
   }),
   definePreset({
