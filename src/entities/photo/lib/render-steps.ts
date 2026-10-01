@@ -8,13 +8,17 @@ import {
 } from '@photo/engine';
 import { getTool, withCompanions } from '@photo/tools';
 
+import { inZoneOrder } from '../model/selectors';
+
 /** One render at a time, so the worker never holds many images' pixels at once. */
 let queue: Promise<unknown> = Promise.resolve();
 
 async function run(key: string, source: Blob, steps: PresetStep[]) {
   // Its own id in the worker, apart from any photo the user opened.
   const id = `render:${key}`;
-  const jobs: StepJob[] = withCompanions(steps).flatMap((step, index) => {
+  // In the order a photo's steps take: canvas first, export last.
+  const ordered = inZoneOrder(withCompanions(steps));
+  const jobs: StepJob[] = ordered.flatMap((step, index) => {
     const tool = getTool(step.toolId);
     if (!tool) return [];
     const values = { ...defaultValues(tool), ...step.values };

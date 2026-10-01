@@ -169,6 +169,7 @@ export const tools: readonly AnyTool[] = [
 
 export { type LayerChoice, layerMenu } from './layers';
 export { presets } from './presets';
+export { toolZone, ZONES, type Zone } from './zones';
 
 /** Tools shown in the workspace tool list and command palette. */
 export const listedTools: readonly AnyTool[] = tools.filter(

@@ -1,3 +1,5 @@
+import { getTool, toolZone, type Zone } from '@photo/tools';
+
 import type { ImageAsset } from '@/src/shared/lib/image';
 
 import type {
@@ -9,14 +11,48 @@ import type {
   StepGroup,
 } from './types';
 
-/** A row in the Steps list: one step, or a group of adjacent steps. */
+/** Where a step sits: canvas operations, a layer in the stack, or export settings. */
+export function stepZone(step: Pick<Step, 'toolId'>): Zone {
+  const tool = getTool(step.toolId);
+  return tool ? toolZone(tool) : 'layer';
+}
+
+const ZONE_ORDER: Record<Zone, number> = { canvas: 0, layer: 1, export: 2 };
+
+/**
+ * Steps in zone order, canvas first and export last, each zone keeping its
+ * own order. A group's steps in one zone stay next to each other.
+ */
+export const inZoneOrder = <T extends Pick<Step, 'toolId'>>(steps: T[]): T[] =>
+  steps
+    .map((step, index) => ({ step, index, zone: ZONE_ORDER[stepZone(step)] }))
+    .sort((a, b) => a.zone - b.zone || a.index - b.index)
+    .map(({ step }) => step);
+
+/** Index range `[start, end)` of each zone in the photo's steps. */
+export function zoneSpans(photo: Photo): Record<Zone, [number, number]> {
+  const zones = photo.steps.map(stepZone);
+  const canvas = zones.findIndex((zone) => zone !== 'canvas');
+  const layersEnd = zones.indexOf('export');
+  const count = zones.length;
+  const start = canvas < 0 ? count : canvas;
+  const end = layersEnd < 0 ? count : layersEnd;
+  return { canvas: [0, start], layer: [start, end], export: [end, count] };
+}
+
+/** A row in the Layers list: one step, or a group of adjacent steps. */
 export type StepRow =
   | { kind: 'step'; index: number; step: Step }
   | { kind: 'group'; group: StepGroup; start: number; end: number };
 
-export function stepRows(photo: Photo): StepRow[] {
+/** Rows for steps `from` to `to` (exclusive); the whole list by default. */
+export function stepRows(
+  photo: Photo,
+  from = 0,
+  to = photo.steps.length,
+): StepRow[] {
   const rows: StepRow[] = [];
-  for (let i = 0; i < photo.steps.length; i++) {
+  for (let i = from; i < to; i++) {
     const step = photo.steps[i];
     const group = step.groupId ? photo.groups[step.groupId] : undefined;
     if (!group) {
@@ -24,22 +60,37 @@ export function stepRows(photo: Photo): StepRow[] {
       continue;
     }
     let end = i;
-    while (photo.steps[end + 1]?.groupId === group.id) end++;
+    while (end + 1 < to && photo.steps[end + 1]?.groupId === group.id) end++;
     rows.push({ kind: 'group', group, start: i, end });
     i = end;
   }
   return rows;
 }
 
-/** First and last step index of a group, or null when it has none. */
+/**
+ * First and last step index of a group, or null when it has none. A recipe
+ * may have canvas or export steps apart from its layers; the span is its
+ * layers when it has any.
+ */
 export function groupSpan(
   photo: Photo,
   groupId: string,
 ): { start: number; end: number } | null {
-  const start = photo.steps.findIndex((step) => step.groupId === groupId);
-  if (start < 0) return null;
+  const members = photo.steps.flatMap((step, index) =>
+    step.groupId === groupId ? [index] : [],
+  );
+  if (!members.length) return null;
+  const layered = members.find(
+    (index) => stepZone(photo.steps[index]) === 'layer',
+  );
+  const start = layered ?? members[0];
+  const zone = stepZone(photo.steps[start]);
   let end = start;
-  while (photo.steps[end + 1]?.groupId === groupId) end++;
+  while (
+    photo.steps[end + 1]?.groupId === groupId &&
+    stepZone(photo.steps[end + 1]) === zone
+  )
+    end++;
   return { start, end };
 }
 

@@ -4,12 +4,15 @@ export {
   groupSpan,
   inputAt,
   insertionIndex,
+  inZoneOrder,
   isStepOn,
   nodeOf,
   outputOf,
   type StepRow,
   sourceFrame,
   stepRows,
+  stepZone,
+  zoneSpans,
 } from './model/selectors';
 export {
   type PendingTool,

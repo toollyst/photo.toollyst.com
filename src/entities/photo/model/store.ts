@@ -18,7 +18,13 @@ import {
   schedulePipeline,
   stepRefs,
 } from './pipeline';
-import { groupSpan, insertionIndex, stepRows } from './selectors';
+import {
+  groupSpan,
+  insertionIndex,
+  inZoneOrder,
+  stepRows,
+  stepZone,
+} from './selectors';
 import type {
   HistoryEntry,
   Photo,
@@ -341,7 +347,10 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     const photo = get().photos[photoId];
     if (!photo) return;
     const before = snapshotOf(photo);
-    const { steps, selection, groups: next } = recipe(photo);
+    const made = recipe(photo);
+    const { selection, groups: next } = made;
+    // Canvas operations first, export settings last, wherever a step was put.
+    const steps = inZoneOrder(made.steps);
     const groups = liveGroups(next ?? photo.groups, steps);
     const updated: Photo = {
       ...photo,
@@ -603,8 +612,11 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         const selected =
           photo.selection.kind === 'step' &&
           photo.selection.stepId === previous?.id;
+        // Only a layer joins: canvas and export steps go to their own zone.
         const joined =
           previous?.groupId &&
+          stepZone(previous) === 'layer' &&
+          stepZone({ toolId }) === 'layer' &&
           (steps[at]?.groupId === previous.groupId || selected)
             ? previous.groupId
             : undefined;
@@ -650,20 +662,26 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           ? Object.values(photo.groups).find((group) => group.quick)
           : undefined;
         let at = landing(steps, insertionIndex(photo), true);
+        let kept = steps;
         if (options.group?.quick) {
-          const first = steps.findIndex((s) => s.groupId === quick?.id);
-          at = first >= 0 ? first : steps.length;
-          if (quick) {
-            const count = steps.filter((s) => s.groupId === quick.id).length;
-            steps.splice(first, count);
-          }
+          // Its layers may sit apart from its canvas and export steps.
+          const first = steps.findIndex(
+            (s) => s.groupId === quick?.id && stepZone(s) === 'layer',
+          );
+          kept = steps.filter((s) => !quick || s.groupId !== quick.id);
+          at =
+            first >= 0
+              ? first -
+                steps.slice(0, first).filter((s) => s.groupId === quick?.id)
+                  .length
+              : kept.length;
         }
-        steps.splice(at, 0, ...added);
+        kept.splice(at, 0, ...added);
         if (!groupId || !options.group) {
-          return { steps, selection: { kind: 'output' } };
+          return { steps: kept, selection: { kind: 'output' } };
         }
         return {
-          steps,
+          steps: kept,
           groups: {
             ...photo.groups,
             [groupId]: { id: groupId, enabled: true, ...options.group },
@@ -825,10 +843,14 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       if (!photo || !group || !span) return;
       if (at >= span.start && at <= span.end + 1) return;
       change(photoId, `Move ${group.name}`, (p) => {
-        const block = p.steps.slice(span.start, span.end + 1);
+        // Every member moves; canvas and export ones go back to their zones.
+        const block = p.steps.filter((step) => step.groupId === groupId);
         const rest = p.steps.filter((step) => step.groupId !== groupId);
         const down = at > span.end;
-        const target = landing(rest, down ? at - block.length : at, down);
+        const before = p.steps
+          .slice(0, at)
+          .filter((step) => step.groupId === groupId).length;
+        const target = landing(rest, at - before, down);
         rest.splice(target, 0, ...block);
         return { steps: rest, selection: p.selection };
       });
