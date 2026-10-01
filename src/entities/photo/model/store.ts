@@ -7,6 +7,7 @@ import {
   fieldSpec,
   type Knobs,
   type PresetStep,
+  stableStringify,
 } from '@photo/engine';
 import { getTool } from '@photo/tools';
 import { create } from 'zustand';
@@ -401,6 +402,22 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       updatedAt: Date.now(),
     };
     const after = snapshotOf(updated);
+    // Nothing changed (a field re-sending its value on blur): no undo entry,
+    // no recalculation.
+    if (
+      stableStringify(after.steps) === stableStringify(before.steps) &&
+      stableStringify(after.groups) === stableStringify(before.groups)
+    ) {
+      if (after.selection !== before.selection) {
+        set((state) => ({
+          photos: {
+            ...state.photos,
+            [photoId]: { ...photo, selection: updated.selection },
+          },
+        }));
+      }
+      return;
+    }
     const now = Date.now();
     set((state) => {
       const stack = state.undoStack[photoId] ?? [];
