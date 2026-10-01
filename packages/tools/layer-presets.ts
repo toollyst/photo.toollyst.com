@@ -1,0 +1,308 @@
+import type { PresetStep, ToolDefinition } from '@photo/engine';
+import {
+  BadgePercentIcon,
+  CalendarIcon,
+  CaptionsIcon,
+  CopyrightIcon,
+  FrameIcon,
+  HeadingIcon,
+  PanelBottomIcon,
+  QuoteIcon,
+  SparkleIcon,
+  TagIcon,
+  TvMinimalIcon,
+  TypeIcon,
+} from 'lucide-react';
+
+import { todayStamp } from './labels';
+
+/**
+ * A ready-made layer, as Photoshop's layer styles and templates: a board
+ * already holding text, shapes and fills set up together. It goes on the
+ * photo as one layer, and everything on it stays editable.
+ */
+export type LayerPreset = {
+  id: string;
+  name: string;
+  /** One sentence: what it looks like. */
+  description: string;
+  icon: ToolDefinition['icon'];
+  /** What is on the layer, bottom first. */
+  items: PresetStep[];
+};
+
+const box = (x: number, y: number, width: number, height: number) => ({
+  x,
+  y,
+  width,
+  height,
+  rotation: 0,
+});
+
+export const layerPresets: readonly LayerPreset[] = [
+  {
+    id: 'sale-badge',
+    name: 'Sale badge',
+    description: 'A tilted red circle in the top-right corner: SALE −30%.',
+    icon: BadgePercentIcon,
+    items: [
+      {
+        toolId: 'layer:shape',
+        values: {
+          shape: 'ellipse',
+          fill: '#e11d48',
+          placement: { ...box(0.66, 0.08, 0.26, 0.3467), rotation: -12 },
+        },
+      },
+      {
+        toolId: 'layer:text',
+        values: {
+          text: 'SALE\n−30%',
+          weight: 900,
+          position: 'free',
+          placement: { ...box(0.69, 0.138, 0.2, 0.23), rotation: -12 },
+        },
+      },
+    ],
+  },
+  {
+    id: 'caption-bar',
+    name: 'Caption bar',
+    description: 'A see-through dark band along the bottom with a caption.',
+    icon: CaptionsIcon,
+    items: [
+      {
+        toolId: 'layer:shape',
+        values: {
+          fill: '#000000',
+          opacity: 60,
+          placement: box(0, 0.8, 1, 0.2),
+        },
+      },
+      {
+        toolId: 'layer:text',
+        values: {
+          text: 'Sunset at the lake',
+          position: 'free',
+          placement: box(0.08, 0.84, 0.84, 0.12),
+        },
+      },
+    ],
+  },
+  {
+    id: 'cover-title',
+    name: 'Cover title',
+    description:
+      'The photo dimmed a little, with a big serif title in the middle.',
+    icon: HeadingIcon,
+    items: [
+      { toolId: 'layer:fill', values: { color: '#000000', opacity: 35 } },
+      {
+        toolId: 'layer:text',
+        values: {
+          text: 'Summer Trip',
+          font: 'serif',
+          position: 'free',
+          placement: box(0.1, 0.38, 0.8, 0.2),
+          shadow: true,
+        },
+      },
+    ],
+  },
+  {
+    id: 'title-subtitle',
+    name: 'Title and subtitle',
+    description: 'A bold title at the top with a quieter line under it.',
+    icon: TypeIcon,
+    items: [
+      {
+        toolId: 'layer:text',
+        values: {
+          text: 'BIG NEWS',
+          weight: 900,
+          position: 'free',
+          placement: box(0.1, 0.07, 0.8, 0.14),
+          shadow: true,
+        },
+      },
+      {
+        toolId: 'layer:text',
+        values: {
+          text: 'Something worth telling people about',
+          weight: 400,
+          position: 'free',
+          placement: box(0.18, 0.22, 0.64, 0.06),
+          shadow: true,
+        },
+      },
+    ],
+  },
+  {
+    id: 'lower-third',
+    name: 'Lower third',
+    description:
+      'A name and title on a dark strip at the bottom left, as on TV.',
+    icon: TvMinimalIcon,
+    items: [
+      {
+        toolId: 'layer:shape',
+        values: {
+          fill: '#000000',
+          opacity: 70,
+          placement: box(0, 0.76, 0.62, 0.15),
+        },
+      },
+      {
+        toolId: 'layer:shape',
+        values: { fill: '#e11d48', placement: box(0, 0.76, 0.012, 0.15) },
+      },
+      {
+        toolId: 'layer:text',
+        values: {
+          text: 'Alex Kim · Photographer',
+          position: 'free',
+          placement: box(0.035, 0.79, 0.55, 0.09),
+        },
+      },
+    ],
+  },
+  {
+    id: 'quote',
+    name: 'Quote',
+    description:
+      'The photo darkened, with a quote in serif type in the middle.',
+    icon: QuoteIcon,
+    items: [
+      { toolId: 'layer:fill', values: { color: '#000000', opacity: 45 } },
+      {
+        toolId: 'layer:text',
+        values: {
+          text: '“Make it simple,\nbut significant.”',
+          font: 'serif',
+          weight: 400,
+          position: 'free',
+          placement: box(0.12, 0.34, 0.76, 0.3),
+        },
+      },
+    ],
+  },
+  {
+    id: 'price-tag',
+    name: 'Price tag',
+    description: 'A price on a dark tag in the top-left corner.',
+    icon: TagIcon,
+    items: [
+      {
+        toolId: 'layer:text',
+        values: {
+          text: '$29',
+          weight: 900,
+          size: 7,
+          background: '#111827',
+          position: 'top-left',
+          margin: 5,
+        },
+      },
+    ],
+  },
+  {
+    id: 'new-label',
+    name: 'New label',
+    description: 'NEW on a red label in the top-right corner.',
+    icon: SparkleIcon,
+    items: [
+      {
+        toolId: 'layer:text',
+        values: {
+          text: 'NEW',
+          weight: 900,
+          size: 5,
+          background: '#e11d48',
+          position: 'top-right',
+          margin: 5,
+        },
+      },
+    ],
+  },
+  {
+    id: 'footer-band',
+    name: 'Footer band',
+    description: 'A solid band at the bottom with a line of small text.',
+    icon: PanelBottomIcon,
+    items: [
+      {
+        toolId: 'layer:shape',
+        values: { fill: '#111827', placement: box(0, 0.9, 1, 0.1) },
+      },
+      {
+        toolId: 'layer:text',
+        values: {
+          text: 'yourshop.com',
+          weight: 400,
+          position: 'free',
+          placement: box(0.2, 0.925, 0.6, 0.05),
+        },
+      },
+    ],
+  },
+  {
+    id: 'watermark',
+    name: 'Watermark',
+    description:
+      'Your name, small and see-through, in the bottom-right corner.',
+    icon: CopyrightIcon,
+    items: [
+      {
+        toolId: 'layer:text',
+        values: {
+          text: '© Your name',
+          weight: 400,
+          size: 3.5,
+          opacity: 70,
+          position: 'bottom-right',
+          margin: 3,
+        },
+      },
+    ],
+  },
+  {
+    id: 'date-stamp',
+    name: 'Date stamp',
+    description: 'An orange film-camera date in the bottom-right corner.',
+    icon: CalendarIcon,
+    items: [
+      {
+        toolId: 'layer:text',
+        values: {
+          text: todayStamp(),
+          font: 'mono',
+          weight: 400,
+          size: 5,
+          color: '#ff9a3c',
+          position: 'bottom-right',
+          margin: 4,
+        },
+      },
+    ],
+  },
+  {
+    id: 'thin-frame',
+    name: 'Thin frame',
+    description: 'A thin white line inset from the edges.',
+    icon: FrameIcon,
+    items: [
+      {
+        toolId: 'layer:shape',
+        values: {
+          fill: 'transparent',
+          stroke: '#ffffff',
+          strokeWidth: 1,
+          placement: box(0.04, 0.04, 0.92, 0.92),
+        },
+      },
+    ],
+  },
+];
+
+export const getLayerPreset = (id: string) =>
+  layerPresets.find((preset) => preset.id === id);

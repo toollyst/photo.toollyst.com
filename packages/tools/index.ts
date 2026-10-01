@@ -167,6 +167,11 @@ export const tools: readonly AnyTool[] = [
   pngToWebp,
 ];
 
+export {
+  getLayerPreset,
+  type LayerPreset,
+  layerPresets,
+} from './layer-presets';
 export { type LayerChoice, layerMenu } from './layers';
 export { presets } from './presets';
 export { toolZone, ZONES, type Zone } from './zones';
