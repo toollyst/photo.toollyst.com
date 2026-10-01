@@ -99,6 +99,8 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 - **툴** (`packages/tools/<slug>/index.ts`): `defineTool({ layers, fields, summarize, ... })`로 만듭니다. 필드는 둘 중 하나입니다.
   - 바인딩 필드 `{ bind: '<layerId>.<prop>' }`: 컨트롤은 속성 스키마에서 오고, `label`, `options`, `min`, `max`로 툴에 맞게 좁힐 수 있습니다.
   - 계산 필드 `{ prop, apply }`: 프리셋처럼 여러 속성을 한 번에 설정합니다. 바인딩 필드 다음에 적용됩니다.
+- **입력**(`knobs`): 툴은 결과를 얻으려고 사용자가 채우는 칸 몇 개를 `knobs: { <필드>: {} }`로 정합니다. Quick과 도구 페이지는 이 칸만 보여 주고, Pro는 모든 필드를 보여 줍니다. 폼이 짧은 툴은 빼 두면 모든 필드가 입력입니다. 출력(형식, 품질, 용량)은 단계의 출력 레이어가 정하고, Quick의 Save for는 픽셀 크기만 바꿉니다.
+- **사진 위의 입력**: 입력이 사진 위의 자리(크롭·블러 프레임, 글자·로고 상자, 툴 첫 레이어의 `handles`)이면 Quick은 숫자 칸 대신 "Drag the frame on the photo."를 보여 주고, 사진 위에서 끌어서 정합니다(`src/widgets/quick-view/lib/on-photo.ts`). 레시피에서 처음 나오는 하나만 다루고, 자리는 사진마다 따로 남습니다(다른 칸을 바꿔도 각 사진의 자리는 그대로, `editQuickStep`). 크롭처럼 프레임을 바꾸는 단계는 그 단계의 입력 위에, 나머지는 완성된 사진 위에 그립니다. 레시피에서 자리를 바꾸게 하려면 그 단계의 `knobs`에 자리 필드(`placement`, `area` 등)를 넣습니다.
 - `summarize`는 Steps 행의 한 줄 라벨입니다. 가장 좁은 창에서 25자 정도만 들어가므로, 바뀐 슬라이더를 늘어놓을 때는 `packages/tools/labels.ts`의 `listChanges`("… · 3 more")를 씁니다.
 - 단계는 `{ toolId, values, overrides }`만 저장합니다. 레이어는 `materialize()`로 그때그때 만듭니다.
 - 캔버스 핸들: 툴의 **첫 레이어**의 spec에 `handles`가 있고, 그 속성에 바인딩된 필드가 보이면 캔버스에 드래그 프레임이 나타납니다.
