@@ -1,0 +1,8 @@
+{
+  "name": "@photo/config",
+  "private": true,
+  "description": "Shared tsconfig. Biome has one config, at the root.",
+  "exports": {
+    "./tsconfig.base.json": "./tsconfig.base.json"
+  }
+}

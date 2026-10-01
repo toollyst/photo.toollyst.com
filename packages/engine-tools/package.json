@@ -7,10 +7,19 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
   "dependencies": {
     "@photo/engine": "workspace:*"
   },
   "peerDependencies": {
     "lucide-react": "^1.0.0"
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*",
+    "@types/react": "^19.3.0",
+    "lucide-react": "^1.48.0"
   }
 }

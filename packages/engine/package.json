@@ -7,6 +7,10 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
   "peerDependencies": {
     "@types/react": "^19.0.0"
   },
@@ -14,5 +18,9 @@
     "@types/react": {
       "optional": true
     }
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*",
+    "@types/react": "^19.3.0"
   }
 }
