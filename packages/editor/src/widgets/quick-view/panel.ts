@@ -16,4 +16,11 @@ export const quickPanel = definePanel({
     'quick-strip': QuickStrip,
     'quick-panel': QuickPanel,
   },
+  shortcuts: {
+    title: 'Quick',
+    keys: [
+      ['← / →', 'Next recipe in the reel'],
+      ['Hold Compare', 'See the photo before'],
+    ],
+  },
 });

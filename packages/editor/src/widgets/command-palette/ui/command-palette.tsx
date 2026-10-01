@@ -1,13 +1,4 @@
 'use client';
-
-import { type AnyTool, TOOL_CATEGORIES } from '@photo/engine';
-import {
-  type LayerChoice,
-  layerMenu,
-  layerPresets,
-  listedTools,
-  presets,
-} from '@photo/engine-tools';
 import {
   Command,
   CommandDialog,
@@ -19,10 +10,8 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from '@photo/ui/components/command';
-import { toast } from '@photo/ui/components/toast';
 import { defaultFilter } from 'cmdk';
 import {
-  BookmarkIcon,
   BugIcon,
   CompassIcon,
   CopyIcon,
@@ -43,8 +32,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useEffect } from 'react';
-import { insertionIndex, usePhotoStore } from '../../../entities/photo';
-import { addLayer, addLayerPreset } from '../../../features/add-layer';
+import { usePhotoStore } from '../../../entities/photo';
 import { useAppViewStore } from '../../../features/app-view';
 import { useCommandPaletteStore } from '../../../features/command-palette';
 import {
@@ -60,21 +48,14 @@ import {
 import { startTour } from '../../../features/guided-tour';
 import { openPhotosFromPicker } from '../../../features/open-photo';
 import { useHistoryStore } from '../../../features/photo-history';
-import { applyPreset, usePresetStore } from '../../../features/presets';
+import { usePresetStore } from '../../../features/presets';
 import { useFeedbackStore } from '../../../features/send-feedback';
 import { useShortcutsHelp } from '../../../features/shortcuts-help';
-import { useStarredStore } from '../../../features/starred';
 import {
   isPaneShown,
-  showNewStep,
   useLayoutStore,
 } from '../../../features/workspace-layout';
-import { windowPanels } from '../../../shared/panels';
-
-/** Tools in the order of the Tools window, so starred ones line up with its Starred section. */
-const toolsInPanelOrder = TOOL_CATEGORIES.flatMap((category) =>
-  listedTools.filter((tool) => tool.category === category.id),
-);
+import { panels, type RunCommand, windowPanels } from '../../../shared/panels';
 
 /**
  * Every typed word must appear in an item, then the best matches come first.
@@ -99,7 +80,7 @@ const LAYER_COMMANDS: [LayerAction, string][] = [
   ['delete', 'Delete'],
 ];
 
-/** ⌘K: tools, photo actions, windows, history and theme in one place. Starred tools and presets come first. */
+/** ⌘K: what the panels add (tools, recipes), then photo actions, windows, history and theme. */
 export function CommandPalette() {
   const { open, setOpen } = useCommandPaletteStore();
   const photo = usePhotoStore((s) =>
@@ -113,81 +94,15 @@ export function CommandPalette() {
   );
   const photoCount = usePhotoStore((s) => s.order.length);
   const panes = useLayoutStore((s) => s.panes);
-  const userPresets = usePresetStore((s) => s.userPresets);
-  const starredTools = useStarredStore((s) => s.tools);
-  const starredPresets = useStarredStore((s) => s.presets);
-  useEffect(() => {
-    usePresetStore.getState().load();
-    useStarredStore.getState().load();
-  }, []);
+  // Saved recipes are read once here, so they are in ⌘K before any window lists them.
+  useEffect(() => usePresetStore.getState().load(), []);
   const history = useHistoryStore();
   const { setTheme } = useTheme();
 
-  const run = (action: () => void) => () => {
+  const run: RunCommand = (action) => () => {
     setOpen(false);
     action();
   };
-
-  const addTool = (toolId: string) => {
-    if (!photo) {
-      toast.add({
-        title: 'Open a photo first',
-        description: 'Tools are added to the photo you have open.',
-      });
-      return;
-    }
-    showNewStep(
-      usePhotoStore
-        .getState()
-        .insertStep(photo.id, toolId, insertionIndex(photo)),
-    );
-  };
-
-  const addHandMade = (item: LayerChoice) => {
-    if (!photo) {
-      toast.add({
-        title: 'Open a photo first',
-        description: 'Layers are added to the photo you have open.',
-      });
-      return;
-    }
-    showNewStep(addLayer(photo, item));
-  };
-
-  const allPresets = [...userPresets, ...presets];
-  // Starred ones show only in the Starred group, so a search never lists them twice.
-  const starred = {
-    tools: toolsInPanelOrder.filter((tool) => starredTools.includes(tool.id)),
-    presets: allPresets.filter((preset) => starredPresets.includes(preset.id)),
-  };
-  const otherTools = listedTools.filter(
-    (tool) => !starredTools.includes(tool.id),
-  );
-  const otherPresets = allPresets.filter(
-    (preset) => !starredPresets.includes(preset.id),
-  );
-
-  const toolItem = (tool: AnyTool, keywords = '') => (
-    <CommandItem
-      key={tool.id}
-      value={`${keywords}${tool.name} ${tool.category} ${tool.slug} ${tool.keywords?.join(' ') ?? ''}`}
-      onSelect={run(() => addTool(tool.id))}
-    >
-      <tool.icon />
-      {photo ? `Add ${tool.name}` : tool.name}
-    </CommandItem>
-  );
-
-  const presetItem = (preset: (typeof allPresets)[number], keywords = '') => (
-    <CommandItem
-      key={preset.id}
-      value={`${keywords}preset ${preset.name}`}
-      onSelect={run(() => applyPreset(preset))}
-    >
-      {'icon' in preset ? <preset.icon /> : <BookmarkIcon />}
-      {photo ? `Apply ${preset.name}` : preset.name}
-    </CommandItem>
-  );
 
   const historyReady =
     history.availability === 'available' &&
@@ -204,63 +119,9 @@ export function CommandPalette() {
         <CommandList className="max-h-96">
           <CommandEmpty>No matches.</CommandEmpty>
 
-          {starred.tools.length || starred.presets.length ? (
-            <CommandGroup heading="Starred">
-              {starred.tools.map((tool) => toolItem(tool, 'starred '))}
-              {starred.presets.map((preset) => presetItem(preset, 'starred '))}
-            </CommandGroup>
-          ) : null}
-
-          {otherTools.length ? (
-            <CommandGroup heading="Tools">
-              {otherTools.map((tool) => toolItem(tool))}
-            </CommandGroup>
-          ) : null}
-
-          <CommandGroup heading="Elements">
-            {layerMenu.flatMap((group, i) =>
-              group.items.map((item) => (
-                <CommandItem
-                  key={item.id}
-                  // Submenu names help ("shape", "effect"); the top group's doesn't.
-                  value={`${item.name} layer${i ? ` ${group.label}` : ''}`}
-                  onSelect={run(() => addHandMade(item))}
-                >
-                  <item.icon />
-                  {photo ? `Add ${item.name} layer` : `${item.name} layer`}
-                </CommandItem>
-              )),
-            )}
-          </CommandGroup>
-
-          <CommandGroup heading="Ready-made layers">
-            {layerPresets.map((preset) => (
-              <CommandItem
-                key={preset.id}
-                value={`${preset.name} ready-made layer`}
-                onSelect={run(() => {
-                  if (!photo) {
-                    toast.add({
-                      title: 'Open a photo first',
-                      description:
-                        'Layers are added to the photo you have open.',
-                    });
-                    return;
-                  }
-                  addLayerPreset(photo, preset);
-                })}
-              >
-                <preset.icon />
-                {photo ? `Add ${preset.name}` : preset.name}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-
-          {otherPresets.length ? (
-            <CommandGroup heading="Recipes">
-              {otherPresets.map((preset) => presetItem(preset))}
-            </CommandGroup>
-          ) : null}
+          {panels().map((panel) =>
+            panel.commands ? <panel.commands key={panel.id} run={run} /> : null,
+          )}
 
           {photo &&
           (photo.selection.kind === 'step' ||

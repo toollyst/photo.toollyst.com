@@ -10,52 +10,26 @@ import {
 import { Kbd } from '@photo/ui/components/kbd';
 import { useEffect } from 'react';
 import { isModKey, isTypingTarget } from '../../../shared/lib/keyboard';
+import { panels, type ShortcutGroup } from '../../../shared/panels';
 
 import { useShortcutsHelp } from '../model/store';
 
-/** Every key, as in Photoshop where it can be. Kept in step with the handlers. */
-const GROUPS: { title: string; keys: [string, string][] }[] = [
-  {
-    title: 'General',
-    keys: [
-      ['⌘K', 'Search tools, recipes and commands'],
-      ['⌘Z / ⇧⌘Z', 'Undo / redo'],
-      ['⌘V', 'Paste a photo or a .cube LUT'],
-      ['⌘B / ⌥⌘B', 'Hide or show the left / right windows'],
-      ['?', 'These shortcuts'],
-    ],
-  },
-  {
-    title: 'Canvas tools (Pro)',
-    keys: [
-      ['V', 'Move and select'],
-      ['T', 'Text: click to place'],
-      ['B / E', 'Brush / eraser'],
-      ['U', 'Rectangle, ellipse, line'],
-      ['Esc', 'Back to Move'],
-      ['⌘R', 'Rulers'],
-    ],
-  },
-  {
-    title: 'Layers (Pro)',
-    keys: [
-      ['⇧-click / ⌘-click', 'Pick several'],
-      ['⌘G / ⇧⌘G', 'Group on a layer / ungroup'],
-      ['⌘J', 'Duplicate'],
-      ['⌫', 'Delete'],
-      ['/', 'Lock or unlock'],
-      ['⌘] / ⌘[', 'Move up / down'],
-      ['⌥] / ⌥[', 'Select the layer above / below'],
-      ['← ↑ → ↓', 'Nudge the selected box 1 px (⇧ 10 px)'],
-    ],
-  },
-  {
-    title: 'Quick',
-    keys: [
-      ['← / →', 'Next recipe in the reel'],
-      ['Hold Compare', 'See the photo before'],
-    ],
-  },
+/** The keys that work everywhere. Each panel lists its own (its `shortcuts`). */
+const GENERAL: ShortcutGroup = {
+  title: 'General',
+  keys: [
+    ['⌘K', 'Search tools, recipes and commands'],
+    ['⌘Z / ⇧⌘Z', 'Undo / redo'],
+    ['⌘V', 'Paste a photo or a .cube LUT'],
+    ['⌘B / ⌥⌘B', 'Hide or show the left / right windows'],
+    ['?', 'These shortcuts'],
+  ],
+};
+
+/** Every key, as in Photoshop where it can be. */
+const groups = (): ShortcutGroup[] => [
+  GENERAL,
+  ...panels().flatMap((panel) => (panel.shortcuts ? [panel.shortcuts] : [])),
 ];
 
 /** The list of keyboard shortcuts, opened with ? or from ⌘K. */
@@ -87,7 +61,7 @@ export function ShortcutsDialog() {
           </DialogDescription>
         </DialogHeader>
         <div className="grid max-h-[60vh] grid-cols-1 gap-4 overflow-y-auto scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent">
-          {GROUPS.map((group) => (
+          {groups().map((group) => (
             <section key={group.title} aria-label={group.title}>
               <h3 className="mb-1.5 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
                 {group.title}

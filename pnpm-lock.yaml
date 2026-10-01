@@ -185,6 +185,22 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0
 
+  packages/engine-director:
+    dependencies:
+      '@photo/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@photo/engine-tools':
+        specifier: workspace:*
+        version: link:../engine-tools
+    devDependencies:
+      '@photo/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+
   packages/engine-tools:
     dependencies:
       '@photo/engine':

@@ -9,4 +9,15 @@ export const canvasPanel = definePanel({
   icon: ImageIcon,
   mobileTab: true,
   places: { stage: PhotoCanvas },
+  shortcuts: {
+    title: 'Canvas tools (Pro)',
+    keys: [
+      ['V', 'Move and select'],
+      ['T', 'Text: click to place'],
+      ['B / E', 'Brush / eraser'],
+      ['U', 'Rectangle, ellipse, line'],
+      ['Esc', 'Back to Move'],
+      ['⌘R', 'Rulers'],
+    ],
+  },
 });

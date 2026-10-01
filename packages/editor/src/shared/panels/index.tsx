@@ -33,6 +33,16 @@ const DOCKS = {
   'right-bottom': 'right',
 } as const satisfies Partial<Record<PlaceName, 'left' | 'right'>>;
 
+/** Closes ⌘K, then runs the action: what a command's `onSelect` takes. */
+export type RunCommand = (action: () => void) => () => void;
+
+/** A panel's keys, as one group of the shortcuts list. */
+export type ShortcutGroup = {
+  title: string;
+  /** The key as shown ("⌘J") and what it does. */
+  keys: [key: string, what: string][];
+};
+
 export type PanelDefinition = {
   /**
    * Also its CSS hook (`ws-<id>`), its key in the saved layout and its phone
@@ -44,6 +54,12 @@ export type PanelDefinition = {
   icon: LucideIcon;
   /** Has a tab of its own in the phone's bottom bar. */
   mobileTab?: boolean;
+  /** Its groups in ⌘K, drawn in the palette's list before the shell's own. */
+  commands?: ComponentType<{ run: RunCommand }>;
+  /** Its keys in the shortcuts list (?). Kept in step with its handlers. */
+  shortcuts?: ShortcutGroup;
+  /** Drawn with the shell's inline scripts, to show saved state from the first paint. */
+  boot?: ComponentType;
   places: { [P in PlaceName]?: ComponentType<PlaceProps[P]> };
 };
 

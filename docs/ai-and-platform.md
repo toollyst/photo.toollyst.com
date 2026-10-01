@@ -218,6 +218,7 @@ video와 같이 가는 순서: photo가 S0–S4를 하는 동안 video는 A18(�
 - 2차 점검: import 그래프가 §4의 표와 같음(달라진 것 없음).
 - 정리 1 패널 레지스트리: `packages/editor/src/shared/panels`(`definePanel`, `registerPanels`, `Place`, `windowPanels`, `mobileTabs`), 창마다 `panel.ts`, 등록은 `src/app/panels.ts`, 진입점 `@photo/editor/workspace`는 `src/app/workspace.tsx`(클라이언트 그래프에서 등록한 뒤 셸을 그림). 셸(`pages/workspace`의 `WorkspaceShell`)은 창을 import하지 않음. 패널 사이 콜백 prop은 `features/workspace-layout`의 `showCanvas`·`showTools`·`showNewStep`으로 바꿈. `stepHandles`·`freeWhereItWas`는 `entities/photo`로 옮김. 저장된 레이아웃의 `panes`는 "false일 때만 숨김"(새 패널은 저장값 없이 보임).
   - 패널이 패키지로 나가면(S4 마지막) 등록 파일(`app/panels.ts`)과 `WorkspaceLayout`이 배포판(`distribution-web`)으로 옮겨 감.
+- 정리 2 ⌘K·단축키 레지스트리: 패널 정의에 `commands`(Tools 창의 Starred·Tools·Elements·Ready-made·Recipes 그룹은 `widgets/tools-panel/ui/tools-commands.tsx`), `shortcuts`(Canvas tools, Layers, Quick), `boot`(Starred boot script). 명령 팔레트와 단축키 목록은 셸의 것만 직접 가짐. 화면과 순서는 그대로.
 
 ## 7. 아직 정하지 않은 것
 

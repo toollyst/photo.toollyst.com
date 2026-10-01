@@ -28,7 +28,6 @@ import {
 import { useSamplesStore } from '../../../features/samples';
 import { FeedbackDialog } from '../../../features/send-feedback';
 import { ShortcutsDialog } from '../../../features/shortcuts-help';
-import { StarredBootScript } from '../../../features/starred';
 import { ThemeBootScript } from '../../../features/theme-toggle';
 import { useUndoRedoShortcuts } from '../../../features/undo-redo';
 import {
@@ -37,7 +36,7 @@ import {
   useWorkspaceLayout,
 } from '../../../features/workspace-layout';
 import { cn } from '../../../shared/lib/utils';
-import { Place } from '../../../shared/panels';
+import { Place, panels } from '../../../shared/panels';
 import { scrollAreaClass } from '../../../shared/ui/panel';
 import { Splitter } from '../../../shared/ui/splitter';
 import { AppHeader } from '../../../widgets/app-header';
@@ -144,7 +143,9 @@ export function WorkspaceShell({
       <LayoutBootScript />
       <HistoryBootScript />
       <ThemeBootScript />
-      <StarredBootScript />
+      {panels().map((panel) =>
+        panel.boot ? <panel.boot key={panel.id} /> : null,
+      )}
       <AppHeader />
 
       <div className="ws-row flex min-h-0 flex-1">
