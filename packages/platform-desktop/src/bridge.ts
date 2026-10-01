@@ -24,7 +24,15 @@ export type DesktopBridge = {
   saveFile(fileName: string, data: Uint8Array): Promise<boolean>;
   writeClipboard(text: string): Promise<void>;
   agents: AgentHost;
+  /**
+   * Files the app was asked to open (File › Open, Finder, the Dock). The
+   * app keeps them until the window listens.
+   */
+  onOpenFiles(listener: (files: OpenedFile[]) => void): () => void;
 };
+
+/** A file as it crosses from the app to the window. */
+export type OpenedFile = { name: string; type: string; data: Uint8Array };
 
 declare global {
   interface Window {

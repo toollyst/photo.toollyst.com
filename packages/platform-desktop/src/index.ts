@@ -4,11 +4,16 @@
 // first paint; files go to the app's data folder, saving through a save
 // dialog, and outside agents through the app's localhost endpoint.
 
-import type { FileStore, Platform, Settings } from '@photo/platform';
+import {
+  type FileStore,
+  openedFilesQueue,
+  type Platform,
+  type Settings,
+} from '@photo/platform';
 
 import type { DesktopBridge } from './bridge';
 
-export type { DesktopBridge, DesktopFiles } from './bridge';
+export type { DesktopBridge, DesktopFiles, OpenedFile } from './bridge';
 
 /**
  * Settings in the window's localStorage, as on the web: the boot scripts read
@@ -59,9 +64,27 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
     folders: (path) => bridge().files.folders(path),
     usage: () => bridge().files.usage(),
   };
+  const opened = openedFilesQueue();
+  let listening = false;
   return {
     settings: createDesktopSettings(),
     files: createDesktopFileStore(files),
+    opened: {
+      listen(listener) {
+        if (!listening) {
+          listening = true;
+          bridge().onOpenFiles((list) =>
+            opened.deliver(
+              list.map(
+                ({ name, type, data }) =>
+                  new File([data as Uint8Array<ArrayBuffer>], name, { type }),
+              ),
+            ),
+          );
+        }
+        return opened.opened.listen(listener);
+      },
+    },
     saver: {
       save(data, fileName) {
         void data

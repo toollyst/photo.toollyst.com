@@ -4,4 +4,8 @@
 
 export { agentHostContract } from './agent-host';
 export { fileStoreContract } from './file-store';
+export {
+  type OpenedFilesUnderTest,
+  openedFilesContract,
+} from './opened-files';
 export { settingsContract } from './settings';

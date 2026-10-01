@@ -11,6 +11,7 @@ export type {
 } from './agent-host';
 export type { Clipboard, FileSaver } from './file-saver';
 export type { FileStore } from './file-store';
+export { type OpenedFiles, openedFilesQueue } from './opened-files';
 export type { Settings } from './settings';
 
 /** Every service a distribution hands the editor. */
@@ -19,6 +20,7 @@ export type Platform = {
   files: import('./file-store').FileStore;
   saver: import('./file-saver').FileSaver;
   clipboard: import('./file-saver').Clipboard;
+  opened: import('./opened-files').OpenedFiles;
   /** Outside agents over MCP: only a distribution that connects them has one. */
   agents?: import('./agent-host').AgentHost;
 };

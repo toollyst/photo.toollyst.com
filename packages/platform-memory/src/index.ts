@@ -7,9 +7,11 @@ import type {
   Clipboard,
   FileSaver,
   FileStore,
+  OpenedFiles,
   PairedAgent,
   Settings,
 } from '@photo/platform';
+import { openedFilesQueue } from '@photo/platform';
 
 /** Settings kept in memory, for tests and for running without a platform. */
 export function createMemorySettings(): Settings {
@@ -171,4 +173,13 @@ export function createMemoryAgentHost(): AgentHost & {
       };
     },
   };
+}
+
+/** Files the system opens, by hand: `open` stands in for Finder or the menu. */
+export function createMemoryOpenedFiles(): {
+  opened: OpenedFiles;
+  open(files: File[]): void;
+} {
+  const { opened, deliver } = openedFilesQueue();
+  return { opened, open: deliver };
 }
