@@ -633,20 +633,22 @@ test('Save for only sizes the file a recipe chose, and never enlarges', async ({
       .getByRole('button', { name: new RegExp(`^${option}`) })
       .click();
   const line = panel.getByText(/ · (PNG|JPEG|WebP)$/);
+  // Each file is a 2000×1500 photo encoded again: slow on a busy machine.
+  const made = { timeout: 20_000 };
 
   // Web Ready saves a WebP; made for Instagram, it is still one.
   await recipe(page, 'Web Ready').click();
-  await expect(line).toHaveText('1920×1440 · WebP');
+  await expect(line).toHaveText('1920×1440 · WebP', made);
   await saveFor('Instagram');
-  await expect(line).toHaveText('1080×810 · WebP');
+  await expect(line).toHaveText('1080×810 · WebP', made);
   await saveFor('Small');
-  await expect(line).toHaveText('1280×960 · WebP');
+  await expect(line).toHaveText('1280×960 · WebP', made);
 
   // A round profile picture keeps its see-through corners, and at 800 px
   // it is already small enough: it is not blown up to 1080.
   await recipe(page, 'Profile Picture').click();
   await saveFor('Instagram');
-  await expect(line).toHaveText('800×800 · PNG');
+  await expect(line).toHaveText('800×800 · PNG', made);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     panel.getByRole('button', { name: 'Download', exact: true }).click(),
@@ -744,8 +746,14 @@ test('clicking the text on the photo goes to the box that changes it', async ({
   await expect(caption).not.toBeFocused();
   const image = stage.getByRole('img', { name: 'plain.png, Caption Bar' });
   await expect(image).toBeVisible();
-  const box = await image.boundingBox();
-  if (!box) throw new Error('no image');
+  // The stage swaps its picture as the new frame is drawn: read its box
+  // until it is there.
+  let box = { x: 0, y: 0, width: 0, height: 0 };
+  await expect(async () => {
+    const found = await image.boundingBox();
+    if (!found) throw new Error('no image');
+    box = found;
+  }).toPass();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.9);
   await expect(stage.getByText('Caption', { exact: true })).toBeVisible();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.9);
@@ -858,20 +866,19 @@ test.describe('a place on the photo', () => {
   async function placeOf(page: Page) {
     const picture = quick(page).stage.getByRole('img').first();
     // Both on screen, e.g. after another photo was picked.
-    await expect
-      .poll(
-        async () =>
-          !!(await picture.boundingBox()) &&
-          !!(await frameOn(page).boundingBox()),
-      )
-      .toBe(true);
-    const image = await picture.boundingBox();
-    const frame = await frameOn(page).boundingBox();
-    if (!image || !frame) throw new Error('no frame');
-    return {
-      x: (frame.x - image.x) / image.width,
-      width: frame.width / image.width,
-    };
+    // Read together, again until both are there: the stage swaps its
+    // picture as a new frame is drawn, so a box seen once can be gone next.
+    let place = { x: 0, width: 0 };
+    await expect(async () => {
+      const image = await picture.boundingBox();
+      const frame = await frameOn(page).boundingBox();
+      if (!image || !frame) throw new Error('no frame');
+      place = {
+        x: (frame.x - image.x) / image.width,
+        width: frame.width / image.width,
+      };
+    }).toPass();
+    return place;
   }
 
   test('a crop is framed by dragging on the photo, not by numbers', async ({
