@@ -644,6 +644,46 @@ test('a pinned setting shows under its own name and changes the photo', async ({
   expect(bottomLeft).toEqual([30, 30, 30]);
 });
 
+test('Dark corners at None leaves no dark corners', async ({ page }) => {
+  await page.goto('/');
+  await openWithPicker(page, [
+    solidPhoto('gray.png', 400, 400, [150, 150, 150]),
+  ]);
+  const { panel, stage } = quick(page);
+  await recipe(page, 'Vintage Memory').click();
+  const corners = panel.getByRole('spinbutton', { name: 'Dark corners' });
+  await expect(corners).toHaveValue('35');
+  await corners.fill('0');
+  await corners.press('Tab');
+  await expect(stage.getByRole('status')).toHaveCount(0, { timeout: 20_000 });
+  // Grain makes single pixels noisy: compare the mean of a patch.
+  const [corner, middle] = await stage
+    .getByRole('img')
+    .first()
+    .evaluate(async (img: HTMLImageElement) => {
+      const bitmap = await createImageBitmap(
+        await (await fetch(img.src)).blob(),
+      );
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('no canvas');
+      context.drawImage(bitmap, 0, 0);
+      const mean = (x: number, y: number) => {
+        const { data } = context.getImageData(
+          Math.floor(bitmap.width * x),
+          Math.floor(bitmap.height * y),
+          9,
+          9,
+        );
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 4) sum += data[i + 1];
+        return sum / (data.length / 4);
+      };
+      return [mean(0.08, 0.06), mean(0.48, 0.38)];
+    });
+  expect(Math.abs(corner - middle)).toBeLessThan(6);
+});
+
 test('clicking the text on the photo goes to the box that changes it', async ({
   page,
 }) => {

@@ -147,11 +147,11 @@ export const presets: readonly PresetDefinition[] = [
       'Faded film color, dark corners and a date stamp, in an instant-print frame.',
     icon: HeartIcon,
     steps: [
-      { toolId: 'film-effect', values: { look: 'vintage' } },
       {
-        toolId: 'add-vignette',
-        values: { amount: 35 },
-        knobs: { amount: { label: 'Dark corners', ends: ['None', 'Heavy'] } },
+        // The film look has its own dark corners: no second vignette on top.
+        toolId: 'film-effect',
+        values: { look: 'vintage', vignette: 35 },
+        knobs: { vignette: { label: 'Dark corners', ends: ['None', 'Heavy'] } },
       },
       { toolId: 'date-stamp', knobs: { text: { label: 'Date' } } },
       { toolId: 'polaroid-frame' },
