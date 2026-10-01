@@ -1,6 +1,6 @@
 import { cn } from '@photo/ui/lib/utils';
-import { type AdZone, adsConfig } from '@/src/shared/config/ads';
-import { AdfitUnit } from '@/src/shared/ui/adfit-unit';
+import { AdfitUnit } from './adfit-unit';
+import { type AdZone, adsConfig } from './config';
 
 /** Matches the AdFit unit (320×100). The size is fixed so the layout never shifts. */
 const SIZE = 'h-[100px] w-[320px]';

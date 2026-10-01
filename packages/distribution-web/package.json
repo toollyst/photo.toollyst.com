@@ -1,0 +1,23 @@
+{
+  "name": "@photo/distribution-web",
+  "private": true,
+  "type": "module",
+  "description": "The web distribution: what the product ships on the web (ads, analytics, the providers), composed once at start. Knows no router: the app hands in its link, image and script loader.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@photo/editor": "workspace:*",
+    "@photo/ui": "workspace:*",
+    "next-themes": "^0.4.6",
+    "react": "19.3.0"
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*",
+    "@types/react": "^19.3.0"
+  }
+}

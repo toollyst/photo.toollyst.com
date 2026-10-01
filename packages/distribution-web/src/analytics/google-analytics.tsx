@@ -1,6 +1,5 @@
-import Script from 'next/script';
-
-import { analyticsConfig } from '@/src/shared/config/analytics';
+import { Script } from '../host';
+import { analyticsConfig } from './config';
 
 export function GoogleAnalytics() {
   if (!analyticsConfig.enabled) return null;

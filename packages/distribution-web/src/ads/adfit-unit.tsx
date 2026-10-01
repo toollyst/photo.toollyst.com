@@ -1,9 +1,9 @@
 'use client';
 
-import Script from 'next/script';
 import { useEffect, useRef } from 'react';
 
-import { adfitConfig } from '@/src/shared/config/ads';
+import { Script } from '../host';
+import { adfitConfig } from './config';
 
 declare global {
   interface Window {

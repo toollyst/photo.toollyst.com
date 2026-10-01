@@ -23,6 +23,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@photo/distribution-web':
+        specifier: workspace:*
+        version: link:../../packages/distribution-web
       '@photo/editor':
         specifier: workspace:*
         version: link:../../packages/editor
@@ -56,9 +59,6 @@ importers:
       next:
         specifier: 16.3.6
         version: 16.3.6(@babel/core@7.29.0(supports-color@7.2.0))(@playwright/test@1.63.0)(@types/node@24.19.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      next-themes:
-        specifier: ^0.4.6
-        version: 0.4.6(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -101,6 +101,28 @@ importers:
         version: 7.0.2
 
   packages/config: {}
+
+  packages/distribution-web:
+    dependencies:
+      '@photo/editor':
+        specifier: workspace:*
+        version: link:../editor
+      '@photo/ui':
+        specifier: workspace:*
+        version: link:../ui
+      next-themes:
+        specifier: ^0.4.6
+        version: 0.4.6(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+    devDependencies:
+      '@photo/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
 
   packages/editor:
     dependencies:

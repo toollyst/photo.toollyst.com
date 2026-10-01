@@ -156,6 +156,30 @@
           }
         }
       }
+    },
+    {
+      "includes": ["packages/distribution-web/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next", "next/**"],
+                    "message": "The distribution knows no router: the app hands in Next's link, image and script loader at start."
+                  },
+                  {
+                    "group": ["@/**"],
+                    "message": "The distribution is a package: import inside it by relative path, never the app's alias."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

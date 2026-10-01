@@ -42,7 +42,8 @@ photo.toollyst.com 에서 작업하는 모든 에이전트가 반드시 지켜�
 
 - **에디터**(워크스페이스, 창, 기능, 사진 상태)는 `packages/editor/src`(`@photo/editor`)에 있고, 안은 아래 FSD 레이어 그대로입니다. 패키지 안에서는 상대 경로로 import합니다. 라우터를 모릅니다: 링크와 이미지는 앱이 `registerHost`로 넘기고(`shared/host`), 광고는 앱이 `WorkspaceLayout`의 `ads`로 넘깁니다. 서버 컴포넌트는 `@photo/editor/workspace`(작업 공간)와 `@photo/editor/config`(제품 설정)를, 클라이언트 코드는 `@photo/editor`를 씁니다. 디자인 토큰과 유틸리티는 `packages/editor/src/styles/editor.css`입니다.
 - **사이트**(Start 글, 도구 페이지, 도구 목록, not-found, 메타데이터·JSON-LD, robots·sitemap·llms.txt·manifest)는 `packages/site/src`(`@photo/site`)이고, 안은 FSD입니다. `next`를 import하지 않습니다: 링크는 에디터의 호스트(`@photo/editor/host`의 `Link`), 메타데이터는 일반 객체(`PageMetadata`)이고, 앱의 라우트가 Next의 `Metadata`·`MetadataRoute`에 넣어 컴파일러가 맞는지 봅니다. 페이지마다 진입점이 있고(`/home`, `/tool`, `/tools-index`, `/not-found`), React가 없는 데이터는 `/seo`입니다.
-- **앱**(`apps/web`)에는 라우트(`app/`), 호스트 등록(`src/app/host.ts`: 루트 layout과 클라이언트 Provider가 함께 import해서 서버·클라이언트 모듈 그래프 둘 다에 등록), 광고·분석(다음 단계에 `distribution-web`으로)이 남아 있습니다. 이 문서의 `app/`, `pages/`, 남은 `src/`는 `apps/web/` 아래의 경로이고, E2E는 `apps/web/test-e2e/`입니다.
+- **웹 배포판**(`packages/distribution-web`, `@photo/distribution-web`)은 웹에서 내놓는 것을 조립합니다: 광고(AdFit), 분석(GA), Provider(테마, 툴팁, 토스트). 라우터를 모릅니다: 앱이 시작할 때 Next의 `Link`, `Image`, `Script`를 `startWebDistribution`으로 넘기고, 배포판이 에디터의 호스트를 등록합니다.
+- **앱**(`apps/web`)은 조립만 합니다: 라우트(`app/`), 시작(`src/app/host.ts`: 루트 layout과 클라이언트 Provider가 함께 import해서 서버·클라이언트 모듈 그래프 둘 다에서 `startWebDistribution`을 부름), 폰트, 스타일 진입점(`src/app/styles/app.css`).
 
 ```text
 apps/web/
@@ -164,12 +165,12 @@ packages/engine-tools    @photo/engine-tools   툴 카탈로그: 폴더 하나�
 - 광고 스크립트는 `next/script`로 늦게 로드합니다(`lazyOnload` 등). LCP와 첫 상호작용을 막지 않게 합니다.
 - 광고 영역은 크기를 미리 잡아 둡니다. 레이아웃 이동(CLS)이 생기면 안 됩니다.
 - 광고가 핵심 동작을 가리거나 방해하면 안 됩니다. 업로드, 결과 미리보기, 다운로드 버튼이 여기에 해당합니다.
-- 광고 슬롯은 `src/shared/ui/ad-slot`의 `AdSlot` 하나로 통일합니다. 화면에는 늘 한 개만 둡니다. 위치는 가운데 영역 맨 아래(`workspace`)이고, `packages/editor/src/pages/workspace`가 탭 내용 밖에 두므로 Start 탭과 사진(캔버스)을 오가도 같은 자리에 고정됩니다. Quick에서 사진이 열려 있을 때만 오른쪽 패널의 설정 아래, 저장 바 위(`quick`)로 옮깁니다(사진과 레시피 줄이 자리를 넓게 쓰도록). 어느 쪽에 둘지는 `packages/editor/src/pages/workspace`가 정하고, `QuickPanel`은 `ad` prop으로 받기만 합니다. 페이지 본문이나 캔버스 안에 따로 넣지 않습니다.
-- 광고 네트워크는 카카오 AdFit(320×100 유닛 하나)입니다. 설정은 `src/shared/config/ads.ts`에 있습니다. 개발 모드와 프로덕션 모두 실제 광고를 보여 주고, `NEXT_PUBLIC_ADS_ENABLED=false`면 슬롯을 렌더링하지 않습니다. E2E 빌드는 이 값으로 광고를 끕니다(`pnpm test:e2e`).
+- 광고는 웹 배포판의 것입니다(`packages/distribution-web`, desktop에는 없음). 광고 슬롯은 `packages/distribution-web/src/ads`의 `AdSlot` 하나로 통일하고, 앱이 `workspaceAds()`를 `WorkspaceLayout`의 `ads`로 넘깁니다(에디터는 광고를 import하지 않음). 화면에는 늘 한 개만 둡니다. 위치는 가운데 영역 맨 아래(`workspace`)이고, `packages/editor/src/pages/workspace`가 탭 내용 밖에 두므로 Start 탭과 사진(캔버스)을 오가도 같은 자리에 고정됩니다. Quick에서 사진이 열려 있을 때만 오른쪽 패널의 설정 아래, 저장 바 위(`quick`)로 옮깁니다(사진과 레시피 줄이 자리를 넓게 쓰도록). 어느 쪽에 둘지는 `packages/editor/src/pages/workspace`가 정하고, `QuickPanel`은 `ad` prop으로 받기만 합니다. 페이지 본문이나 캔버스 안에 따로 넣지 않습니다.
+- 광고 네트워크는 카카오 AdFit(320×100 유닛 하나)입니다. 설정은 `packages/distribution-web/src/ads/config.ts`에 있습니다. 개발 모드와 프로덕션 모두 실제 광고를 보여 주고, `NEXT_PUBLIC_ADS_ENABLED=false`면 슬롯을 렌더링하지 않습니다. E2E 빌드는 이 값으로 광고를 끕니다(`pnpm test:e2e`).
 
 ## 분석
 
-- Google Analytics 4 하나만 씁니다. 측정 ID는 `src/shared/config/analytics.ts`에 있고, 스크립트는 `src/app/analytics`에서 `next/script`(`afterInteractive`)로 불러옵니다.
+- Google Analytics 4 하나만 씁니다. 웹 배포판의 것입니다. 측정 ID는 `packages/distribution-web/src/analytics/config.ts`에 있고, 스크립트는 `GoogleAnalytics`가 앱이 넘긴 스크립트 로더(Next의 `next/script`, `afterInteractive`)로 불러옵니다.
 - 프로덕션 빌드에서만 보냅니다. 개발 모드와 E2E 빌드(`NEXT_PUBLIC_ANALYTICS_ENABLED=false`)는 보내지 않습니다.
 - 사진이나 파일 이름 같은 사용자 데이터는 이벤트에 넣지 않습니다.
 

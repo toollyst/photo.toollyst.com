@@ -1,9 +1,9 @@
 import '@/src/app/styles/app.css';
 import '@/src/app/host';
 
+import { GoogleAnalytics } from '@photo/distribution-web';
 import { siteConfig, siteVerification } from '@photo/site/seo';
 import type { Metadata, Viewport } from 'next';
-import { GoogleAnalytics } from '@/src/app/analytics';
 import { Providers } from '@/src/app/providers';
 
 // Fonts are served from the Google Fonts CDN, never self-hosted on Vercel.
