@@ -2,6 +2,7 @@ import type { PresetStep } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { toast } from '@photo/ui/components/toast';
 import { usePhotoStore } from '../../../entities/photo';
+import { appConfig } from '../../../shared/config/app';
 import { shortenMiddle } from '../../../shared/lib/format';
 import { clipboard } from '../../../shared/platform';
 import { usePresetStore } from '../model/store';
@@ -46,7 +47,11 @@ export async function recipeLink(recipe: Shared): Promise<string> {
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/, '');
-  return `${location.origin}/${PREFIX}${text}`;
+  // The web opens its own links; the desktop app's address is no one else's.
+  const origin = location.protocol.startsWith('http')
+    ? location.origin
+    : appConfig.webUrl;
+  return `${origin}/${PREFIX}${text}`;
 }
 
 /** The recipe in a link's text, checked; null when it is not one. */
