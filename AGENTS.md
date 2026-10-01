@@ -41,7 +41,8 @@ photo.toollyst.com 에서 작업하는 모든 에이전트가 반드시 지켜�
 **저장소 구조를 video와 같게 옮기는 중입니다**([docs/ai-and-platform.md](docs/ai-and-platform.md) §3, §6). 지금은 Turborepo 워크스페이스입니다. 옮기는 단계가 끝날 때마다 이 문서를 고칩니다.
 
 - **에디터**(워크스페이스, 창, 기능, 사진 상태)는 `packages/editor/src`(`@photo/editor`)에 있고, 안은 아래 FSD 레이어 그대로입니다. 패키지 안에서는 상대 경로로 import합니다. 라우터를 모릅니다: 링크와 이미지는 앱이 `registerHost`로 넘기고(`shared/host`), 광고는 앱이 `WorkspaceLayout`의 `ads`로 넘깁니다. 서버 컴포넌트는 `@photo/editor/workspace`(작업 공간)와 `@photo/editor/config`(제품 설정)를, 클라이언트 코드는 `@photo/editor`를 씁니다. 디자인 토큰과 유틸리티는 `packages/editor/src/styles/editor.css`입니다.
-- **앱**(`apps/web`)에는 라우트(`app/`), SEO 페이지(Start 글, 도구 페이지, 도구 목록: 다음 단계에 `site`로), 광고·분석(다음 단계에 `distribution-web`으로), 호스트 등록이 남아 있습니다. 이 문서의 `app/`, `pages/`, 남은 `src/`는 `apps/web/` 아래의 경로이고, E2E는 `apps/web/test-e2e/`입니다.
+- **사이트**(Start 글, 도구 페이지, 도구 목록, not-found, 메타데이터·JSON-LD, robots·sitemap·llms.txt·manifest)는 `packages/site/src`(`@photo/site`)이고, 안은 FSD입니다. `next`를 import하지 않습니다: 링크는 에디터의 호스트(`@photo/editor/host`의 `Link`), 메타데이터는 일반 객체(`PageMetadata`)이고, 앱의 라우트가 Next의 `Metadata`·`MetadataRoute`에 넣어 컴파일러가 맞는지 봅니다. 페이지마다 진입점이 있고(`/home`, `/tool`, `/tools-index`, `/not-found`), React가 없는 데이터는 `/seo`입니다.
+- **앱**(`apps/web`)에는 라우트(`app/`), 호스트 등록(`src/app/host.ts`: 루트 layout과 클라이언트 Provider가 함께 import해서 서버·클라이언트 모듈 그래프 둘 다에 등록), 광고·분석(다음 단계에 `distribution-web`으로)이 남아 있습니다. 이 문서의 `app/`, `pages/`, 남은 `src/`는 `apps/web/` 아래의 경로이고, E2E는 `apps/web/test-e2e/`입니다.
 
 ```text
 apps/web/
@@ -83,7 +84,7 @@ packages/engine-tools    @photo/engine-tools   툴 카탈로그: 폴더 하나�
 | 라우트 | `app/(workspace)/` — 공통 layout이 워크스페이스 셸을 그리고, 각 `page.tsx`는 Start 탭에 보일 내용(SEO용 글)만 렌더링 |
 | 셸 조합 | `packages/editor/src/pages/workspace` (창 배치, 전역 단축키, 기록 동기화 시작) |
 | Quick / Pro | 같은 페이지의 두 보기. 헤더의 `ViewSwitch`(`packages/editor/src/features/app-view`)로 바꾸고 localStorage에 저장. `<html data-app-view>`를 boot script가 첫 페인트 전에 설정하고, `app.css`의 `.quick-only`/`.pro-only`가 다른 보기를 숨김(속성이 없으면 Quick, 첫 방문도 Quick). Start 내용은 한 번만 렌더링되고 두 보기가 같이 씀. Pro는 지금까지의 워크스페이스. Quick에는 탭 줄 대신 `QuickNav`(Start · Samples · Your photos)가 있어 샘플이나 사진에서 Start로 돌아감. Quick(`packages/editor/src/widgets/quick-view`)은 결과 사진, 열린 사진들, 레시피 카드(사용자 사진의 작은 사본에 레시피를 적용해 보여 줌, Samples 섹션별 탭, 모델을 쓰는 레시피는 계산하지 않고 `example` 미리보기), 핀 꽂힌 설정(`KnobForm`), Download(여러 장이면 ZIP). 색 보정만 하는 레시피(`isLook`, 엔진 `isLookOnly`)에는 Strength가 붙음(그룹의 `strength`가 pixel 레이어 불투명도를 줄임, `atStrength`). Reset all은 핀 값이나 Strength가 바뀌었을 때만 보임. Save for(Original / Instagram 1080 px 폭 / Small 긴 변 1280 px)는 완성된 출력을 엔진의 resize·convert 단계로 다시 만들고(`fileFor`), 표시하는 크기와 용량은 실제 파일 값. Compare는 누르고 있는 동안만 원본, 레시피 줄은 ←/→, 핀 꽂힌 글자는 사진 위에서 눌러 입력칸으로 감. 폰에서는 저장 바가 화면 아래에 고정되고 패널이 그 높이(`--quick-save-h`)만큼 자리를 비움. 설정이 첫 화면 아래에 있으므로, 조정할 것이 있으면 사진 위 Adjust 칩이 패널로 스크롤함. Save for 선택은 이 브라우저(localStorage `toollyst:save-for`)에 기억. Samples 카드를 Quick에서 누르면 그 레시피를 Quick 그룹으로 입고 열림(`openSample`의 `quick`). 레시피는 열린 모든 사진에 `quick: true` 그룹으로 들어가고, 다른 레시피를 고르면 그 그룹만 바뀜(Pro에서 추가한 단계는 유지). 나중에 연 사진도 같은 레시피를 받음(`startQuickSync`). 핀(knobs)은 프리셋 단계의 `knobs: { <필드>: { label, ends } }`이고 적용된 단계(`Step.knobs`)에도 남음. 기본 프리셋을 추가하면 knobs도 1~3개 정함(`apps/web/test-e2e/quick.spec.ts`가 모든 레시피를 열어 봄). 안내 투어는 Pro 창을 가리키므로 Pro에서만 저절로 시작. E2E는 `view` 옵션으로 Pro에서 시작하고, Quick 테스트는 `test.use({ view: 'quick' })` |
-| Start 탭 내용 | `src/pages/home`, 도구 페이지 `src/pages/tool`(내용은 `content/<slug>.ts`), 도구 목록 `src/pages/tools-index` |
+| Start 탭 내용 | `packages/site/src/pages/home`, 도구 페이지 `packages/site/src/pages/tool`(내용은 `content/<slug>.ts`), 도구 목록 `packages/site/src/pages/tools-index` |
 | Samples 탭 | `packages/editor/src/features/samples` — 코드로 그린 샘플 사진 한 장에 기본 프리셋을 모두 적용해, 쓰는 곳(인스타그램, 쇼핑몰, 이메일 등)별로 보여 줌. 파일도 저장도 없음. 카드를 누르면 그 프리셋이 적용된 사진으로 열림. 닫을 수 있고 Start의 "See samples"로 다시 열림. 기본 프리셋을 추가하면 `model/uses.ts`에 태그, 제목, 한 줄 팁도 추가(`apps/web/test-e2e/samples.spec.ts`가 검사). 보정 레시피 섹션(`compare: true`)은 카드 왼쪽 절반에 원본을 보여 주고, 팁에 설정값을 씀("Shadows +60, highlights −40"). 카드의 `?`는 단계마다 설정값을 모두 보여 줌(`lib/step-recipe.ts`). 모델을 쓰는 프리셋(`heavy` 레이어 포함)은 이 탭이 절대 계산하지 않으므로, 미리 만든 원본과 결과를 assets CDN에 올리고 `example`로 연결 |
 | 창 | `packages/editor/src/widgets/` — `photos-panel`, `steps-panel`, `photo-canvas`, `editor-tabs`, `tools-panel`, `settings-panel`, `status-bar`, `app-header`, `mobile-nav`, `command-palette`, `quick-view` |
 | 사진과 파이프라인 | `packages/editor/src/entities/photo` — 단계(툴 신청서) 목록, 렌더 워커 연동, Undo/Redo (zustand) |
@@ -129,7 +130,7 @@ packages/engine-tools    @photo/engine-tools   툴 카탈로그: 폴더 하나�
 
 1. 필요한 능력이 엔진에 있는지 봅니다. 없으면 레이어부터 추가합니다(`packages/engine/src/layers/<kind>/`, `layers/index.ts`, `layers/renderers.ts`). 일부 영역에만 적용되는 레이어는 `REGION_PROPS`와 `withinRegion`을 씁니다. 여러 툴이 다시 쓸 수 있게 일반적으로 만듭니다.
 2. `packages/engine-tools/src/<slug>/index.ts`에 신청서를 만들고 `packages/engine-tools/src/index.ts` 목록에 추가합니다. 검색 페이지만 따로 필요한 변형(예: png-to-jpg)은 `listed: false`로 두면 워크스페이스 도구 목록과 ⌘K에는 나오지 않고 페이지만 생깁니다. 설정 UI는 스키마에서 자동으로 만들어지므로 UI 코드를 쓰지 않습니다.
-3. `src/pages/tool/content/<slug>.ts`에 도구 페이지 내용(`ToolPageContent`)을 쓰고 `content/index.ts`에 추가합니다. `/tools/<slug>` 페이지는 자동으로 생성되고, 내용이 없으면 빌드가 실패합니다(아래 SEO / AEO 참고).
+3. `packages/site/src/pages/tool/content/<slug>.ts`에 도구 페이지 내용(`ToolPageContent`)을 쓰고 `content/index.ts`에 추가합니다. `/tools/<slug>` 페이지는 자동으로 생성되고, 내용이 없으면 빌드가 실패합니다(아래 SEO / AEO 참고).
 4. `apps/web/test-e2e/tools.spec.ts`에 동작 테스트를 추가합니다.
 
 툴을 없앨 때는 폴더와 목록의 한 줄만 지웁니다. 엔진 레이어는 남겨 둡니다.
@@ -178,10 +179,10 @@ packages/engine-tools    @photo/engine-tools   툴 카탈로그: 폴더 하나�
 
 - 모든 도구는 `/tools/<slug>` 페이지를 가집니다. `app/(workspace)/tools/[slug]`가 `@photo/engine-tools` 목록으로 모든 페이지를 정적으로 만들고, `sitemap.xml`, `llms.txt`, `/tools` 목록, Start 탭의 도구 목록에도 자동으로 들어갑니다.
 - 도구 페이지에서 사진을 열면(드롭, 붙여넣기, 파일 선택) 그 도구가 단계로 바로 추가됩니다(`setPendingTool`). 검색으로 들어온 사람이 바로 결과를 얻게 하기 위해서입니다. Quick에서는 도구 하나짜리 레시피(`toolRecipe`, 모든 필드가 핀)로 들어가 패널에 설정이 모두 보이고, 레시피 줄 맨 앞에 남습니다. 사진을 합치는 도구는 그 사진에만 남습니다(`combinesPhotos`). Pro 사용자는 기존처럼 단계로 받습니다.
-- 도구를 페이지로 연결할 때는 `ToolDirectory`(`src/widgets/tool-directory`)의 `<a href>` 링크를 씁니다. 버튼만 있으면 검색엔진이 페이지를 찾지 못하고 sitelinks도 생기지 않습니다.
-- 메타데이터와 구조화 데이터는 `src/shared/lib/seo.ts`로만 만듭니다. 직접 `<meta>`나 JSON-LD를 쓰지 않습니다.
+- 도구를 페이지로 연결할 때는 `ToolDirectory`(`packages/site/src/widgets/tool-directory`)의 `<a href>` 링크를 씁니다. 버튼만 있으면 검색엔진이 페이지를 찾지 못하고 sitelinks도 생기지 않습니다.
+- 메타데이터와 구조화 데이터는 `packages/site/src/shared/lib/seo.ts`로만 만듭니다. 직접 `<meta>`나 JSON-LD를 쓰지 않습니다.
   - 일반 페이지: `pageMetadata({ title, description, path })` (canonical, Open Graph, Twitter 포함)
-  - 도구 페이지: `src/pages/tool/content/<slug>.ts`의 `ToolPageContent` 하나로 화면(h1, 소개, 단계, 기능, FAQ, 관련 도구), 메타데이터, 구조화 데이터를 모두 만듭니다. 그래서 화면과 구조화 데이터가 어긋나지 않습니다.
+  - 도구 페이지: `packages/site/src/pages/tool/content/<slug>.ts`의 `ToolPageContent` 하나로 화면(h1, 소개, 단계, 기능, FAQ, 관련 도구), 메타데이터, 구조화 데이터를 모두 만듭니다. 그래서 화면과 구조화 데이터가 어긋나지 않습니다.
 - 도구 페이지 본문 작성 규칙:
   - `h1`과 `title`은 사람들이 검색하는 작업 이름으로 씁니다(예: "Resize an image", 도구 이름 "Resize"가 아니라).
   - `intro`(h1 바로 아래)에서 질문에 바로 답합니다. 답변 엔진은 이 문장을 인용합니다.
@@ -193,7 +194,7 @@ packages/engine-tools    @photo/engine-tools   툴 카탈로그: 폴더 하나�
   - FAQ 질문은 다른 도구 페이지와 겹치지 않게 합니다(예외는 `Are my photos uploaded?` 하나). 변형 페이지(`png-to-jpg` 등)와 상위 도구(`convert-image`)가 같은 질문으로 경쟁하지 않게, 구체적인 질문은 변형 페이지에만 둡니다.
   - 개인정보 답변은 도구의 동작으로 씁니다. 예: "No. The photo is flipped in your browser, and it never leaves your device."
 - 본문은 정적 HTML에 들어가야 합니다. 도구 페이지 내용을 mount 후에만 렌더링하지 않습니다.
-- `robots.txt`, `sitemap.xml`, `llms.txt`는 `src/app/seo`에서 만들고, `app/`에는 `force-static` 진입점만 둡니다.
+- `robots.txt`, `sitemap.xml`, `llms.txt`는 `packages/site/src/shared/lib`에서 만들고, `app/`에는 `force-static` 진입점만 둡니다.
 - 공유 이미지(OG)는 외부 CDN에 올리고 `siteConfig.ogImage`에 URL을 넣습니다. Vercel에서 이미지를 생성하거나 서빙하지 않습니다(`opengraph-image.tsx` 금지).
 
 ## UI/UX 원칙

@@ -1,6 +1,5 @@
+import { ToolPage, toolPageMetadataFor, toolPageSlugs } from '@photo/site/tool';
 import type { Metadata } from 'next';
-
-import { ToolPage, toolPageMetadataFor, toolPageSlugs } from '@/src/pages/tool';
 
 type Props = { params: Promise<{ slug: string }> };
 

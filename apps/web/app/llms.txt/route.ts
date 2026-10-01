@@ -1,4 +1,4 @@
-import { llmsTxt } from '@/src/app/seo';
+import { llmsTxt } from '@photo/site/seo';
 
 export const dynamic = 'force-static';
 

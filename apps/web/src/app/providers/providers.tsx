@@ -1,6 +1,6 @@
 'use client';
 
-import './host';
+import '../host';
 
 import { Toaster } from '@photo/ui/components/toast';
 import { TooltipProvider } from '@photo/ui/components/tooltip';

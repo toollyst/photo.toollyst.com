@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
     '@photo/editor',
     '@photo/engine',
     '@photo/engine-tools',
+    '@photo/site',
     '@photo/ui',
   ],
   poweredByHeader: false,

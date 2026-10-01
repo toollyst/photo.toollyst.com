@@ -1,5 +1,8 @@
-import { sitemap } from '@/src/app/seo';
+import { sitemap } from '@photo/site/seo';
+import type { MetadataRoute } from 'next';
 
 export const dynamic = 'force-static';
 
-export default sitemap;
+export default function Route(): MetadataRoute.Sitemap {
+  return sitemap();
+}

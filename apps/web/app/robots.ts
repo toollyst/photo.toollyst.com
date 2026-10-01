@@ -1,5 +1,8 @@
-import { robots } from '@/src/app/seo';
+import { robots } from '@photo/site/seo';
+import type { MetadataRoute } from 'next';
 
 export const dynamic = 'force-static';
 
-export default robots;
+export default function Route(): MetadataRoute.Robots {
+  return robots();
+}

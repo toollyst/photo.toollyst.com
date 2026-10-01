@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./workspace": "./src/pages/workspace/index.ts",
     "./config": "./src/shared/config/app.ts",
+    "./host": "./src/shared/host/index.ts",
     "./styles.css": "./src/styles/editor.css"
   },
   "scripts": {
