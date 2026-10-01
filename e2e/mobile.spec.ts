@@ -47,12 +47,32 @@ test('nothing scrolls sideways, even with long names', async ({ page }) => {
   }
 });
 
-test('photos and layers split the photos view', async ({ page }) => {
-  const { photosPanel, stepsPanel } = ui(page);
+test('the photo list takes its own height, up to 40%, and Layers the rest', async ({
+  page,
+}) => {
+  const { photosPanel, stepsPanel, photoRows } = ui(page);
+  await openWithPicker(page, [photo('one.png')]);
   await tab(page, 'Photos').click();
-  const a = await photosPanel.boundingBox();
-  const b = await stepsPanel.boundingBox();
-  expect(Math.abs((a?.height ?? 0) - (b?.height ?? 0))).toBeLessThan(4);
+  await expect(photoRows).toHaveCount(1);
+  const list = (await photosPanel.boundingBox())?.height ?? 0;
+  const layers = (await stepsPanel.boundingBox())?.height ?? 0;
+  // One row and the header: no empty half screen above Layers.
+  expect(list).toBeLessThan(140);
+  expect(layers).toBeGreaterThan(list * 2);
+
+  await openWithPicker(
+    page,
+    Array.from({ length: 9 }, (_, i) => photo(`more-${i}.png`)),
+    photosPanel.getByRole('button', { name: 'Open photo' }),
+  );
+  await tab(page, 'Photos').click();
+  await expect(photoRows).toHaveCount(10);
+  const view = page.viewportSize()?.height ?? 0;
+  const capped = (await photosPanel.boundingBox())?.height ?? 0;
+  expect(capped).toBeLessThan(view * 0.4);
+  // The rest of the list scrolls; the last photo can be reached.
+  await photoRows.last().scrollIntoViewIfNeeded();
+  await expect(photoRows.last()).toBeInViewport();
 });
 
 test('opening a photo shows it on the canvas', async ({ page }) => {
