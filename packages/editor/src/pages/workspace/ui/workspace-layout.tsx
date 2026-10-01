@@ -11,6 +11,7 @@ import { useCommandPaletteShortcut } from '../../../features/command-palette';
 import {
   FileDropArea,
   handleLutFiles,
+  openPhotoFiles,
   usePastePhotos,
 } from '../../../features/open-photo';
 import {
@@ -42,6 +43,7 @@ import {
 } from '../../../features/workspace-layout';
 import { cn } from '../../../shared/lib/utils';
 import { Place, panels } from '../../../shared/panels';
+import { opened } from '../../../shared/platform';
 import { scrollAreaClass } from '../../../shared/ui/panel';
 import { AppHeader } from '../../../widgets/app-header';
 import { CommandPalette } from '../../../widgets/command-palette';
@@ -111,6 +113,9 @@ export function WorkspaceShell({
   useCommandPaletteShortcut();
   useEffect(() => startHistorySync(), []);
   useEffect(() => handleLutFiles(putLut), []);
+  // Photos the system hands over (the desktop app's File › Open and Finder,
+  // the installed web app's "Open with") open like dropped ones.
+  useEffect(() => opened().listen((files) => void openPhotoFiles(files)), []);
   useEffect(() => startProposalSync(), []);
   // A recipe someone sent as a link joins this browser's recipes.
   useEffect(() => {

@@ -3,6 +3,7 @@ import type {
   Clipboard,
   FileSaver,
   FileStore,
+  OpenedFiles,
   Platform,
   Settings,
 } from '@photo/platform';
@@ -27,5 +28,7 @@ export const settings = (): Settings => get().settings;
 export const files = (): FileStore => get().files;
 export const saver = (): FileSaver => get().saver;
 export const clipboard = (): Clipboard => get().clipboard;
+/** Files the system asks the editor to open. */
+export const opened = (): OpenedFiles => get().opened;
 /** Outside agents over MCP; null where the distribution connects none (the web). */
 export const agentHost = (): AgentHost | null => get().agents ?? null;
