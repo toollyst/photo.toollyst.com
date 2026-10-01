@@ -10,7 +10,7 @@
 #   1. create the public GitHub repository if it doesn't exist
 #   2. commit any changed files and push main
 #   3. tag the commit with the next version (v1, v2, …) and push the tag
-#   4. set that tag in src/shared/config/cdn.ts
+#   4. set that tag in apps/web/src/shared/config/cdn.ts
 #   5. check that jsDelivr serves every file under photo/
 #
 # The assets checkout sits next to this project (../assets); set ASSETS_DIR to
@@ -21,7 +21,7 @@ set -euo pipefail
 REPO='toollyst/assets'
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ASSETS_DIR="${ASSETS_DIR:-$ROOT/../assets}"
-CDN_CONFIG="$ROOT/src/shared/config/cdn.ts"
+CDN_CONFIG="$ROOT/apps/web/src/shared/config/cdn.ts"
 DRY_RUN=false
 [[ "${1:-}" == '--dry-run' ]] && DRY_RUN=true
 
@@ -85,9 +85,9 @@ run git push origin "$tag"
 step "4. Point the site at $tag"
 current="$(perl -ne 'print $1 if m{gh/toollyst/assets@(v\d+)}' "$CDN_CONFIG")"
 if [[ "$current" == "$tag" ]]; then
-  echo "  src/shared/config/cdn.ts already uses $tag"
+  echo "  apps/web/src/shared/config/cdn.ts already uses $tag"
 else
-  echo "  src/shared/config/cdn.ts: ${current:-none} → $tag"
+  echo "  apps/web/src/shared/config/cdn.ts: ${current:-none} → $tag"
   run perl -pi -e "s{(gh/toollyst/assets\@)v\d+}{\${1}$tag}" "$CDN_CONFIG"
 fi
 
@@ -113,7 +113,7 @@ done < <(git ls-files 'photo/*')
 
 step 'Done'
 if [[ "$current" != "$tag" ]]; then
-  echo "  The site now points at $tag. Commit src/shared/config/cdn.ts, then deploy."
+  echo "  The site now points at $tag. Commit apps/web/src/shared/config/cdn.ts, then deploy."
 else
   echo '  Every file is live. Nothing to change on the site.'
 fi

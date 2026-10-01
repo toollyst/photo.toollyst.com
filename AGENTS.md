@@ -38,7 +38,10 @@ photo.toollyst.com 에서 작업하는 모든 에이전트가 반드시 지켜�
 
 ## 아키텍처: FSD (Feature-Sliced Design)
 
+**저장소 구조를 video와 같게 옮기는 중입니다**([docs/ai-and-platform.md](docs/ai-and-platform.md) §3, §6). 지금은 Turborepo 워크스페이스이고, Next 앱은 `apps/web`에 있습니다. 이 문서의 `app/`, `pages/`, `src/`, `apps/web/test-e2e/`(지금 이름은 `test-e2e/`)는 `apps/web/` 아래의 경로입니다. 옮기는 단계가 끝날 때마다 이 문서를 고칩니다.
+
 ```text
+apps/web/
 app/            Next.js 라우팅 전용 (layout.tsx, page.tsx 등). 로직/UI 금지 — src/ 에서 import 만
 pages/          README.md 만 둔다. 절대 코드를 넣지 않는다 (Pages Router 방지용 placeholder)
 src/
@@ -76,9 +79,9 @@ packages/engine-tools    @photo/engine-tools   툴 카탈로그: 폴더 하나�
 | --- | --- |
 | 라우트 | `app/(workspace)/` — 공통 layout이 워크스페이스 셸을 그리고, 각 `page.tsx`는 Start 탭에 보일 내용(SEO용 글)만 렌더링 |
 | 셸 조합 | `src/pages/workspace` (창 배치, 전역 단축키, 기록 동기화 시작) |
-| Quick / Pro | 같은 페이지의 두 보기. 헤더의 `ViewSwitch`(`src/features/app-view`)로 바꾸고 localStorage에 저장. `<html data-app-view>`를 boot script가 첫 페인트 전에 설정하고, `app.css`의 `.quick-only`/`.pro-only`가 다른 보기를 숨김(속성이 없으면 Quick, 첫 방문도 Quick). Start 내용은 한 번만 렌더링되고 두 보기가 같이 씀. Pro는 지금까지의 워크스페이스. Quick에는 탭 줄 대신 `QuickNav`(Start · Samples · Your photos)가 있어 샘플이나 사진에서 Start로 돌아감. Quick(`src/widgets/quick-view`)은 결과 사진, 열린 사진들, 레시피 카드(사용자 사진의 작은 사본에 레시피를 적용해 보여 줌, Samples 섹션별 탭, 모델을 쓰는 레시피는 계산하지 않고 `example` 미리보기), 핀 꽂힌 설정(`KnobForm`), Download(여러 장이면 ZIP). 색 보정만 하는 레시피(`isLook`, 엔진 `isLookOnly`)에는 Strength가 붙음(그룹의 `strength`가 pixel 레이어 불투명도를 줄임, `atStrength`). Reset all은 핀 값이나 Strength가 바뀌었을 때만 보임. Save for(Original / Instagram 1080 px 폭 / Small 긴 변 1280 px)는 완성된 출력을 엔진의 resize·convert 단계로 다시 만들고(`fileFor`), 표시하는 크기와 용량은 실제 파일 값. Compare는 누르고 있는 동안만 원본, 레시피 줄은 ←/→, 핀 꽂힌 글자는 사진 위에서 눌러 입력칸으로 감. 폰에서는 저장 바가 화면 아래에 고정되고 패널이 그 높이(`--quick-save-h`)만큼 자리를 비움. 설정이 첫 화면 아래에 있으므로, 조정할 것이 있으면 사진 위 Adjust 칩이 패널로 스크롤함. Save for 선택은 이 브라우저(localStorage `toollyst:save-for`)에 기억. Samples 카드를 Quick에서 누르면 그 레시피를 Quick 그룹으로 입고 열림(`openSample`의 `quick`). 레시피는 열린 모든 사진에 `quick: true` 그룹으로 들어가고, 다른 레시피를 고르면 그 그룹만 바뀜(Pro에서 추가한 단계는 유지). 나중에 연 사진도 같은 레시피를 받음(`startQuickSync`). 핀(knobs)은 프리셋 단계의 `knobs: { <필드>: { label, ends } }`이고 적용된 단계(`Step.knobs`)에도 남음. 기본 프리셋을 추가하면 knobs도 1~3개 정함(`e2e/quick.spec.ts`가 모든 레시피를 열어 봄). 안내 투어는 Pro 창을 가리키므로 Pro에서만 저절로 시작. E2E는 `view` 옵션으로 Pro에서 시작하고, Quick 테스트는 `test.use({ view: 'quick' })` |
+| Quick / Pro | 같은 페이지의 두 보기. 헤더의 `ViewSwitch`(`src/features/app-view`)로 바꾸고 localStorage에 저장. `<html data-app-view>`를 boot script가 첫 페인트 전에 설정하고, `app.css`의 `.quick-only`/`.pro-only`가 다른 보기를 숨김(속성이 없으면 Quick, 첫 방문도 Quick). Start 내용은 한 번만 렌더링되고 두 보기가 같이 씀. Pro는 지금까지의 워크스페이스. Quick에는 탭 줄 대신 `QuickNav`(Start · Samples · Your photos)가 있어 샘플이나 사진에서 Start로 돌아감. Quick(`src/widgets/quick-view`)은 결과 사진, 열린 사진들, 레시피 카드(사용자 사진의 작은 사본에 레시피를 적용해 보여 줌, Samples 섹션별 탭, 모델을 쓰는 레시피는 계산하지 않고 `example` 미리보기), 핀 꽂힌 설정(`KnobForm`), Download(여러 장이면 ZIP). 색 보정만 하는 레시피(`isLook`, 엔진 `isLookOnly`)에는 Strength가 붙음(그룹의 `strength`가 pixel 레이어 불투명도를 줄임, `atStrength`). Reset all은 핀 값이나 Strength가 바뀌었을 때만 보임. Save for(Original / Instagram 1080 px 폭 / Small 긴 변 1280 px)는 완성된 출력을 엔진의 resize·convert 단계로 다시 만들고(`fileFor`), 표시하는 크기와 용량은 실제 파일 값. Compare는 누르고 있는 동안만 원본, 레시피 줄은 ←/→, 핀 꽂힌 글자는 사진 위에서 눌러 입력칸으로 감. 폰에서는 저장 바가 화면 아래에 고정되고 패널이 그 높이(`--quick-save-h`)만큼 자리를 비움. 설정이 첫 화면 아래에 있으므로, 조정할 것이 있으면 사진 위 Adjust 칩이 패널로 스크롤함. Save for 선택은 이 브라우저(localStorage `toollyst:save-for`)에 기억. Samples 카드를 Quick에서 누르면 그 레시피를 Quick 그룹으로 입고 열림(`openSample`의 `quick`). 레시피는 열린 모든 사진에 `quick: true` 그룹으로 들어가고, 다른 레시피를 고르면 그 그룹만 바뀜(Pro에서 추가한 단계는 유지). 나중에 연 사진도 같은 레시피를 받음(`startQuickSync`). 핀(knobs)은 프리셋 단계의 `knobs: { <필드>: { label, ends } }`이고 적용된 단계(`Step.knobs`)에도 남음. 기본 프리셋을 추가하면 knobs도 1~3개 정함(`apps/web/test-e2e/quick.spec.ts`가 모든 레시피를 열어 봄). 안내 투어는 Pro 창을 가리키므로 Pro에서만 저절로 시작. E2E는 `view` 옵션으로 Pro에서 시작하고, Quick 테스트는 `test.use({ view: 'quick' })` |
 | Start 탭 내용 | `src/pages/home`, 도구 페이지 `src/pages/tool`(내용은 `content/<slug>.ts`), 도구 목록 `src/pages/tools-index` |
-| Samples 탭 | `src/features/samples` — 코드로 그린 샘플 사진 한 장에 기본 프리셋을 모두 적용해, 쓰는 곳(인스타그램, 쇼핑몰, 이메일 등)별로 보여 줌. 파일도 저장도 없음. 카드를 누르면 그 프리셋이 적용된 사진으로 열림. 닫을 수 있고 Start의 "See samples"로 다시 열림. 기본 프리셋을 추가하면 `model/uses.ts`에 태그, 제목, 한 줄 팁도 추가(`e2e/samples.spec.ts`가 검사). 보정 레시피 섹션(`compare: true`)은 카드 왼쪽 절반에 원본을 보여 주고, 팁에 설정값을 씀("Shadows +60, highlights −40"). 카드의 `?`는 단계마다 설정값을 모두 보여 줌(`lib/step-recipe.ts`). 모델을 쓰는 프리셋(`heavy` 레이어 포함)은 이 탭이 절대 계산하지 않으므로, 미리 만든 원본과 결과를 assets CDN에 올리고 `example`로 연결 |
+| Samples 탭 | `src/features/samples` — 코드로 그린 샘플 사진 한 장에 기본 프리셋을 모두 적용해, 쓰는 곳(인스타그램, 쇼핑몰, 이메일 등)별로 보여 줌. 파일도 저장도 없음. 카드를 누르면 그 프리셋이 적용된 사진으로 열림. 닫을 수 있고 Start의 "See samples"로 다시 열림. 기본 프리셋을 추가하면 `model/uses.ts`에 태그, 제목, 한 줄 팁도 추가(`apps/web/test-e2e/samples.spec.ts`가 검사). 보정 레시피 섹션(`compare: true`)은 카드 왼쪽 절반에 원본을 보여 주고, 팁에 설정값을 씀("Shadows +60, highlights −40"). 카드의 `?`는 단계마다 설정값을 모두 보여 줌(`lib/step-recipe.ts`). 모델을 쓰는 프리셋(`heavy` 레이어 포함)은 이 탭이 절대 계산하지 않으므로, 미리 만든 원본과 결과를 assets CDN에 올리고 `example`로 연결 |
 | 창 | `src/widgets/` — `photos-panel`, `steps-panel`, `photo-canvas`, `editor-tabs`, `tools-panel`, `settings-panel`, `status-bar`, `app-header`, `mobile-nav`, `command-palette`, `quick-view` |
 | 사진과 파이프라인 | `src/entities/photo` — 단계(툴 신청서) 목록, 렌더 워커 연동, Undo/Redo (zustand) |
 | 캔버스 엔진과 툴 | `packages/engine`, `packages/engine-tools` (위 "FSD 밖의 모듈") |
@@ -124,7 +127,7 @@ packages/engine-tools    @photo/engine-tools   툴 카탈로그: 폴더 하나�
 1. 필요한 능력이 엔진에 있는지 봅니다. 없으면 레이어부터 추가합니다(`packages/engine/src/layers/<kind>/`, `layers/index.ts`, `layers/renderers.ts`). 일부 영역에만 적용되는 레이어는 `REGION_PROPS`와 `withinRegion`을 씁니다. 여러 툴이 다시 쓸 수 있게 일반적으로 만듭니다.
 2. `packages/engine-tools/src/<slug>/index.ts`에 신청서를 만들고 `packages/engine-tools/src/index.ts` 목록에 추가합니다. 검색 페이지만 따로 필요한 변형(예: png-to-jpg)은 `listed: false`로 두면 워크스페이스 도구 목록과 ⌘K에는 나오지 않고 페이지만 생깁니다. 설정 UI는 스키마에서 자동으로 만들어지므로 UI 코드를 쓰지 않습니다.
 3. `src/pages/tool/content/<slug>.ts`에 도구 페이지 내용(`ToolPageContent`)을 쓰고 `content/index.ts`에 추가합니다. `/tools/<slug>` 페이지는 자동으로 생성되고, 내용이 없으면 빌드가 실패합니다(아래 SEO / AEO 참고).
-4. `e2e/tools.spec.ts`에 동작 테스트를 추가합니다.
+4. `apps/web/test-e2e/tools.spec.ts`에 동작 테스트를 추가합니다.
 
 툴을 없앨 때는 폴더와 목록의 한 줄만 지웁니다. 엔진 레이어는 남겨 둡니다.
 
@@ -142,7 +145,7 @@ packages/engine-tools    @photo/engine-tools   툴 카탈로그: 폴더 하나�
 - 기본 프리셋은 `packages/engine-tools/src/presets/index.ts`에 `definePreset({ steps: [{ toolId, values }] })`로 둡니다. `values`는 각 툴의 필드 키를 쓰고, 빠진 값은 툴 기본값을 씁니다.
 - 사용자 레시피는 Layers 창의 "Save as recipe"로 저장되고, 이 브라우저의 localStorage에만 남습니다(`src/features/presets`).
 - 레시피 링크(`features/presets/lib/share.ts`): 저장한 레시피를 압축해 주소의 `#recipe=` 뒤에 담습니다(서버로 가지 않음). Recipes 목록과 Quick(내 레시피)의 링크 버튼으로 복사하고, 링크를 열면 그 브라우저의 레시피에 더해져 열린 사진(없으면 처음 여는 사진)에 들어갑니다. 열린 탭에 붙여넣어도(`hashchange`) 됩니다.
-- `e2e/presets.spec.ts`가 모든 기본 프리셋을 적용해 보므로, 툴의 필드 키를 바꾸면 프리셋도 함께 고칩니다.
+- `apps/web/test-e2e/presets.spec.ts`가 모든 기본 프리셋을 적용해 보므로, 툴의 필드 키를 바꾸면 프리셋도 함께 고칩니다.
 
 **Lab 모드**는 툴을 만드는 작업실입니다. `?lab`으로 켜고 `?lab=0`으로 끕니다. 툴 목록에 모든 엔진 레이어가 raw 툴로 나오고, Settings에 선택한 단계의 모든 레이어 속성이 보입니다. 레이어를 조합한 뒤 "Copy as tool" 또는 "Copy steps as one tool"로 `defineTool` 코드를 복사해 새 툴의 출발점으로 씁니다. 사용자에게는 알리지 않습니다.
 
@@ -232,27 +235,30 @@ packages/engine-tools    @photo/engine-tools   툴 카탈로그: 폴더 하나�
 - 린트와 포맷은 **Biome**만 씁니다. ESLint와 Prettier는 쓰지 않습니다.
 
 ```bash
-pnpm dev       # 개발 서버
-pnpm build     # 프로덕션 빌드 (타입 체크 포함)
-pnpm lint      # biome check
-pnpm format    # biome check --write
-pnpm test:e2e  # 빌드 후 Playwright E2E 테스트 (e2e/)
+pnpm dev        # apps/web 개발 서버 (turbo)
+pnpm build      # turbo build (apps/web 정적 export → apps/web/out, 타입 체크 포함)
+pnpm typecheck  # turbo typecheck
+pnpm test       # turbo test (Vitest: 패키지마다 test/)
+pnpm lint       # biome check
+pnpm format     # biome check --write
+pnpm test:e2e   # turbo: 광고·분석을 끈 빌드 후 Playwright E2E (apps/web/test-e2e)
+pnpm verify     # lint → typecheck → test → build
 ```
 
-작업을 마치기 전에 `pnpm lint`, `pnpm build`, `pnpm test:e2e`가 모두 통과하는지 확인합니다.
+작업을 마치기 전에 `pnpm verify`와 `pnpm test:e2e`가 모두 통과하는지 확인합니다.
 
 ## 테스트
 
 **기능 자체에 오류가 없어야 합니다.** 화면 동작을 바꾸면 E2E 테스트를 함께 추가하거나 고칩니다.
 
-- E2E 테스트는 `e2e/`에 있고, 정적 빌드(`out/`)를 띄워 Playwright로 데스크톱과 모바일 두 환경에서 실행합니다.
-- `e2e/fixtures.ts`의 `test`를 씁니다. **콘솔 에러가 하나라도 나면 테스트가 실패**합니다.
+- E2E 테스트는 `apps/web/test-e2e/`에 있고, 정적 빌드(`out/`)를 띄워 Playwright로 데스크톱과 모바일 두 환경에서 실행합니다.
+- `apps/web/test-e2e/fixtures.ts`의 `test`를 씁니다. **콘솔 에러가 하나라도 나면 테스트가 실패**합니다.
 - 테스트용 이미지는 코드로 만듭니다(`photo()`, `heicPhoto()`, `jpegWithExif()`). 바이너리 파일을 커밋하지 않습니다.
 - 테스트는 실제 CDN에 요청하지 않습니다. CDN에서 불러오는 코드는 `stubHeicDecoder`, `stubCutoutModel`처럼 대역으로 가로채 테스트합니다. 새로 CDN 코드를 쓰면 대역도 함께 만듭니다.
 - 사진 열기는 파일 선택, 드래그 앤 드롭, 붙여넣기를 모두 확인합니다(`openWithPicker`, `dragFiles`, `pasteFiles`). 드래그는 드롭, 이탈, 취소까지 확인합니다.
 - 길이를 예측할 수 없는 값은 `LONG_NAME`처럼 아주 긴 값으로 확인하고, `expectNoHorizontalOverflow`로 넘침이 없는지 검사합니다.
 - 새로고침 후 첫 화면이 최종 화면과 같아야 합니다. 깜빡임이나 레이아웃 튐도 버그로 봅니다.
-- 가장 좁은 레이아웃에서 라벨이 두 줄로 꺾이면 실패합니다(`e2e/single-line.spec.ts`). 문구가 잘리면 실패합니다(`expectNoCutText`). hover, 선택, 추가로 항목이 덜컹거려도 실패합니다(`e2e/layout-shift.spec.ts`의 `measureLayout`/`layoutChanges`). 새 행이나 컨트롤을 만들면 이 테스트가 지나가는지 확인합니다.
+- 가장 좁은 레이아웃에서 라벨이 두 줄로 꺾이면 실패합니다(`apps/web/test-e2e/single-line.spec.ts`). 문구가 잘리면 실패합니다(`expectNoCutText`). hover, 선택, 추가로 항목이 덜컹거려도 실패합니다(`apps/web/test-e2e/layout-shift.spec.ts`의 `measureLayout`/`layoutChanges`). 새 행이나 컨트롤을 만들면 이 테스트가 지나가는지 확인합니다.
 - 버그를 고칠 때는 먼저 그 버그를 재현하는 테스트를 만들고, 고치기 전 코드에서 실패하는지 확인합니다.
 - 불안정한 테스트를 막기 위해 새 테스트는 `pnpm exec playwright test --repeat-each=3`으로 반복 실행해 봅니다.
 
@@ -260,3 +266,14 @@ pnpm test:e2e  # 빌드 후 Playwright E2E 테스트 (e2e/)
 
 - Conventional Commits 형식을 따릅니다(`feat`, `fix`, `refactor`, `chore`, `style`, `perf`, ...). 메시지는 영어로 씁니다.
 - 논리 단위로 쪼개 커밋합니다. 의존성 업그레이드, 설정 변경, 포맷팅, 기능 변경을 한 커밋에 섞지 않습니다.
+
+<!-- BEGIN:turborepo-agent-rules -->
+
+# This is NOT the Turborepo you know
+
+Turborepo configuration, task behavior, and CLI commands can vary between installed versions and may differ from your training data. Resolve the `turbo` package from this file's directory or relevant workspace; in monorepos, it may not be visible from the repository root. For example, run `node -p "require.resolve('turbo/package.json')"` from a workspace that depends on `turbo`.
+
+Read `docs/README.md` inside that installed package first, then read the relevant pages from its `docs/` directory before changing Turborepo configuration or commands. Heed deprecation notices. These bundled docs match the installed package version and are available without network access.
+
+This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": false` in the root `turbo.json` or `turbo.jsonc` to opt out; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
+<!-- END:turborepo-agent-rules -->

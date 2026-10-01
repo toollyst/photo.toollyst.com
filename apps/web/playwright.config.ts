@@ -8,7 +8,7 @@ const PORT = Number(process.env.E2E_PORT ?? 4173);
  * Run `pnpm test:e2e` (it builds first).
  */
 export default defineConfig({
-  testDir: './e2e',
+  testDir: './test-e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
@@ -33,7 +33,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'node e2e/serve.mjs',
+    command: 'node test-e2e/serve.mjs',
     port: PORT,
     reuseExistingServer: !process.env.CI,
     env: { PORT: String(PORT) },

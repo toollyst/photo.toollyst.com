@@ -90,7 +90,7 @@
       }
     },
     {
-      "includes": ["src/shared/ui/shadcn/**"],
+      "includes": ["apps/web/src/shared/ui/shadcn/**"],
       "linter": {
         "enabled": false
       },
