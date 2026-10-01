@@ -27,6 +27,7 @@ import {
 } from '@/src/features/presets';
 import { SamplesGallery, useSamplesStore } from '@/src/features/samples';
 import { FeedbackDialog } from '@/src/features/send-feedback';
+import { ShortcutsDialog } from '@/src/features/shortcuts-help';
 import { StarredBootScript } from '@/src/features/starred';
 import { ThemeBootScript } from '@/src/features/theme-toggle';
 import { useUndoRedoShortcuts } from '@/src/features/undo-redo';
@@ -290,6 +291,7 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
       </div>
       <HistoryDialog />
       <FeedbackDialog getAppDetails={appDetails} />
+      <ShortcutsDialog />
       <CommandPalette />
     </div>
   );

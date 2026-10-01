@@ -19,6 +19,7 @@ import {
   FolderArchiveIcon,
   HomeIcon,
   ImagePlusIcon,
+  KeyboardIcon,
   LayoutPanelLeftIcon,
   LightbulbIcon,
   MonitorIcon,
@@ -50,6 +51,7 @@ import { openPhotosFromPicker } from '@/src/features/open-photo';
 import { useHistoryStore } from '@/src/features/photo-history';
 import { applyPreset, usePresetStore } from '@/src/features/presets';
 import { useFeedbackStore } from '@/src/features/send-feedback';
+import { useShortcutsHelp } from '@/src/features/shortcuts-help';
 import { useStarredStore } from '@/src/features/starred';
 import { PANES, useLayoutStore } from '@/src/features/workspace-layout';
 import { COMPACT_QUERY, matchesQuery } from '@/src/shared/lib/use-media-query';
@@ -394,6 +396,14 @@ export function CommandPalette() {
           </CommandGroup>
 
           <CommandGroup heading="Feedback">
+            <CommandItem
+              value="keyboard shortcuts keys help"
+              onSelect={run(() => useShortcutsHelp.getState().setOpen(true))}
+            >
+              <KeyboardIcon />
+              Keyboard shortcuts
+              <CommandShortcut>?</CommandShortcut>
+            </CommandItem>
             <CommandItem
               onSelect={run(() =>
                 useFeedbackStore.getState().openFeedback('idea'),
