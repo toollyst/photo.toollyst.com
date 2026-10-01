@@ -179,7 +179,6 @@ export { Panel, scrollAreaClass } from './shared/ui/panel';
 // The panels still inside this package. Each leaves for a package of its own
 // (packages/editor-*), and its line here goes with it.
 export { canvasPanel } from './widgets/photo-canvas';
-export { photosPanel } from './widgets/photos-panel';
 export { quickPanel } from './widgets/quick-view';
 export { samplesPanel } from './widgets/samples-gallery';
 export { propertiesPanel } from './widgets/settings-panel';

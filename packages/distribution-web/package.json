@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@photo/editor": "workspace:*",
+    "@photo/editor-photos": "workspace:*",
     "@photo/platform-web": "workspace:*",
     "@photo/ui": "workspace:*",
     "next-themes": "^0.4.6",

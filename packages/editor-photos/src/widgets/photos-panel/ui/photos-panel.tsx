@@ -1,6 +1,19 @@
 'use client';
 
 import {
+  DownloadAllButton,
+  formatDimensions,
+  OpenPhotoButton,
+  openPhotosFromPicker,
+  outputOf,
+  Panel,
+  type Photo,
+  shortenMiddle,
+  useHistoryStore,
+  usePhotoStore,
+} from '@photo/editor';
+import { Image } from '@photo/editor/host';
+import {
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
@@ -19,19 +32,9 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@photo/ui/components/empty';
+import { cn } from '@photo/ui/lib/utils';
 import { IconButton } from '@photo/ui-fields';
 import { ImagesIcon, LoaderCircleIcon, Trash2Icon } from 'lucide-react';
-import { outputOf, type Photo, usePhotoStore } from '../../../entities/photo';
-import { DownloadAllButton } from '../../../features/download-image';
-import {
-  OpenPhotoButton,
-  openPhotosFromPicker,
-} from '../../../features/open-photo';
-import { useHistoryStore } from '../../../features/photo-history';
-import { Image } from '../../../shared/host';
-import { formatDimensions, shortenMiddle } from '../../../shared/lib/format';
-import { cn } from '../../../shared/lib/utils';
-import { Panel } from '../../../shared/ui/panel';
 
 function RemovePhoto({
   photo,

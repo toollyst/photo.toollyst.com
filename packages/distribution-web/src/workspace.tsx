@@ -3,7 +3,6 @@
 import {
   canvasPanel,
   layersPanel,
-  photosPanel,
   propertiesPanel,
   quickPanel,
   registerPanels,
@@ -11,7 +10,7 @@ import {
   toolsPanel,
   WorkspaceShell,
 } from '@photo/editor';
-
+import { photosPanel } from '@photo/editor-photos';
 import { workspaceAds } from './ads';
 
 // The workspace's panels, one line each, in the order of the Windows menu,

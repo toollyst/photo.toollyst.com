@@ -1,5 +1,5 @@
+import { definePanel } from '@photo/editor';
 import { ImagesIcon } from 'lucide-react';
-import { definePanel } from '../../shared/panels';
 import { PhotosPanel } from './ui/photos-panel';
 
 /** The open photos: pick one, add more, download them all. */
