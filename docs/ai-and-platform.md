@@ -9,10 +9,10 @@ photo.toollyst.com을 video.toollyst.com(`../video.toollyst.com`)과 같은 구�
 | 항목 | 결정 |
 | --- | --- |
 | 구조 | **video와 같은 구조로 전부 옮깁니다.** `apps/*`는 조립만 하고, 나가는 것은 모두 `packages/*`에 둡니다. 화면은 **창(패널)마다 패키지 하나**이고, 여러 패널이 함께 쓰는 것만 `editor`에 남깁니다(§3, §4). FSD는 패키지 안의 레이어로 씁니다. |
-| 순서 | **구조 먼저, 그다음 AI.** photo가 구조를 옮기는 동안 video가 공용 라이브러리(A18)와 외부 MCP(A15, A16)를 만들고, photo는 그것을 복사해 붙입니다(§6). |
+| 순서 | **구조 먼저, 그다음 AI.** 구조(S0–S4)는 끝났고, AI는 photo가 자기 속도로 만듭니다(2026-10-02: video를 기다리지 않음, 아래 "공용 코드"). |
 | Vercel | 앱을 `apps/web`으로 옮기는 커밋을 배포하기 전에 알리면, **사용자가 대시보드에서 Root Directory를 `apps/web`으로 바꿉니다.** 다음 배포가 되는지 같이 확인합니다. |
 | E2E | **일단 `apps/web`에 모읍니다**(지금 45개). 구조를 옮기는 동안 동작이 그대로인지 한 곳에서 확인합니다. 패키지는 Vitest 단위 테스트를 가집니다. 패키지별 화면 테스트는 나중입니다. |
-| 공용 코드 | **video가 원본이고 photo는 복사합니다.** 도메인을 모르고 기능만 구현하는 라이브러리(`director`, `director-http`, `assistant`, `assistant-anthropic`)는 video에서 만들고 고칩니다. photo는 바뀐 것을 알아채 그대로 복사하고(`pnpm shared:sync`: 목록의 패키지를 복사하고 패키지 이름만 바꿈, `--check`는 어긋났는지만 알림), 복사한 코드를 고치지 않습니다. 버그는 video에서 고친 뒤 다시 복사합니다. |
+| 공용 코드 | **video와 분리합니다**(2026-10-02 사용자 결정. 그 전 결정 "video가 원본, photo는 복사"는 photo가 video의 A18·A15·A16을 기다리게 해서 버림). `director`, `director-http`, `assistant`, `assistant-*`는 **photo의 패키지**입니다: 필요하면 video의 코드를 한 번 가져와 출발점으로 쓰되, 그 뒤로는 photo에서 고치고 맞춥니다. `pnpm shared:sync`는 만들지 않고, video의 변경을 따라가지 않습니다. 구조와 이름(패키지 계열, `editor-assistant`, `AgentHost`)은 지금처럼 비슷하게 두지만 맞출 의무는 없습니다. |
 | AI 순서 | **외부의 Claude가 MCP로 photo를 부르는 것이 먼저입니다.** 먼저 맞출 클라이언트는 Claude Desktop과 Claude Code이고, 모델 비용은 그 사람의 Claude가 냅니다. 다른 MCP 클라이언트는 같은 구조로 나중에 확인합니다. **창 안의 AI 패널은 나중에** 더하고, 지금은 그것을 감안한 구조만 둡니다(§5). |
 | 외부 연결 | **외부 MCP는 desktop 배포판에만 조합합니다.** 웹 배포판(브라우저만)에는 로컬 브리지 스크립트도 WebMCP도 없습니다. 외부 에이전트를 붙이려면 desktop 앱(`apps/desktop`, Electron)을 씁니다. |
 | 연결과 승인 | desktop 앱의 Connections에서 "Add agent"를 누르면 토큰이 담긴 설정 한 줄이 복사되고, 에이전트에 붙여 넣습니다. 처음 부를 때 앱에서 범위(읽기 / 제안 / 바로 적용)를 고르고, 언제든 끊습니다(video A17). |
@@ -43,7 +43,7 @@ packages/
   engine-tools            툴 신청서, 프리셋, 준비된 레이어 (지금 @photo/tools)
   engine-director         읽기·편집 순수 함수. 사람의 UI와 AI가 같이 씀 (스토어 로직을 옮김)
   director                MCP 기계                          ┐
-  director-http           localhost MCP + 페어링 토큰        │ video 원본, shared:sync로 복사
+  director-http           localhost MCP + 페어링 토큰        │ photo의 패키지 (video의 것을 출발점으로 쓸 수 있음)
   assistant, assistant-*  [나중] 에이전트 루프, AiPort 구현  ┘
   director-providers      document, render(나중에 assets) provider
   platform                인터페이스: Settings, FileSaver, PhotoLibrary, Clipboard, Resources, AgentHost …
@@ -194,12 +194,12 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 | **S2 앱은 조립만** | `apps/web`(라우트, 폰트, 라우터 어댑터)으로 옮기고 `ui`, `site`, `editor`(지금의 `src` 통째로, 안은 FSD), `distribution-web`(광고, 분석, 조립)으로 나눔. E2E는 `apps/web/test-e2e`. **배포 전에 사용자가 Vercel Root Directory를 바꿈** | — |
 | **S3 플랫폼** | `platform`·`platform-web`·`platform-memory`(계약 테스트). 직접 호출을 인터페이스로 바꿈: `localStorage` 13곳 → `Settings`(boot script가 첫 페인트 전에 읽는 값은 웹 구현이 그대로), OPFS → `PhotoLibrary`, 다운로드·공유 → `FileSaver`, 클립보드 → `Clipboard`, CDN 주소 → `Resources`. 그다음 Biome이 `editor*`에서 브라우저 전역을 막음 | — |
 | **S4 패널마다 패키지** | 2차 점검 → §4의 정리 1–4(레지스트리, ⌘K, `engine-director`, 슬라이스 나누기) → `ui-fields` → 패널 하나에 커밋 하나(`editor-photos`, `-layers`, `-canvas`, `-tools`, `-properties`, `-quick`, `-samples`) | — |
-| **A1 AI 기반** | `propsJsonSchema`, `director` 복사와 `pnpm shared:sync`, `director-providers`(document, render), `editor-assistant`(창의 Director, 로컬 Principal, 호출 기록), 제안 상태와 제안 바(`editor`), 테스트 빌드의 MCP 클라이언트. 웹에서는 페이지 안에서만 돌고 밖에 내놓지 않음 | video A18 |
-| **A2 외부 MCP + desktop** | `director-http` 복사, `platform-desktop`, `distribution-desktop`(AgentHost), `apps/desktop`(빌드를 싣고 사용자 프로토콜로 서빙, preload의 `agentHost`, `electron-updater`, macOS 서명·공증), Connections와 동의, Playwright의 Electron E2E. Claude Desktop과 Claude Code로 직접 확인 | video A15, A16 |
+| **A1 AI 기반** | `propsJsonSchema`, `director`(photo의 패키지), `director-providers`(document, render), `editor-assistant`(창의 Director, 로컬 Principal, 호출 기록), 제안 상태와 제안 바(`editor`), 테스트 빌드의 MCP 클라이언트. 웹에서는 페이지 안에서만 돌고 밖에 내놓지 않음 | — |
+| **A2 외부 MCP + desktop** | `director-http`, `platform-desktop`, `distribution-desktop`(AgentHost), `apps/desktop`(빌드를 싣고 사용자 프로토콜로 서빙, preload의 `agentHost`, `electron-updater`, macOS 서명·공증), Connections와 동의, Playwright의 Electron E2E. Claude Desktop과 Claude Code로 직접 확인 | A1 |
 | **W PWA** | 지금 있는 manifest에 `file_handlers`(OS에서 이미지를 바로 엶), 오프라인 캐시 | — |
 | **나중** | AI 패널(`assistant`, `AiPort` 구현, BYOK면 `SecretStore`, `editor-assistant`의 패널, 폰 탭), Quick의 자연어 레시피, assets provider, Windows 배포 | 사용자 결정 |
 
-video와 같이 가는 순서: photo가 S0–S4를 하는 동안 video는 A18(공용 라이브러리를 도메인 없이) → A15(`director-http`) → A16(`apps/desktop`)을 합니다. photo의 A1은 video A18 뒤, A2는 A15·A16 뒤입니다.
+순서: A1 → A2. video의 일정과 묶여 있지 않습니다(2026-10-02). video의 `docs/next-steps.md` A15–A19에는 아직 "photo가 A18을 기다린다"고 적혀 있으니, 그쪽을 볼 때 이 문서가 맞는 것으로 봅니다.
 
 ## 진행 기록 (2026-10-01)
 
@@ -213,7 +213,7 @@ video와 같이 가는 순서: photo가 S0–S4를 하는 동안 video는 A18(�
   - 계획과 다른 이름: `PhotoLibrary` 대신 `FileStore`(경로로 읽고 쓰는 파일 저장소, 사진 기록의 배치는 에디터의 `photo-history`가 정함).
   - **`Resources`(CDN 주소)는 A2로 미룸.** 웹에서는 CDN 주소가 상수이고(`packages/editor/src/shared/config/cdn.ts`, 엔진 레이어 폴더), 워커 안의 엔진도 같은 값을 받아야 해서, desktop이 모델·디코더를 앱에 실을지 정할 때 인터페이스를 만듭니다.
 
-**S4 끝**(패널 레지스트리 → ⌘K·단축키 레지스트리 → `engine-director` → 슬라이스 나누기 → `ui-fields` → 패널마다 패키지). **다음은 A1**(video A18 뒤: video가 `director`를 도메인 없이 내놓았는지 먼저 확인).
+**S4 끝**(패널 레지스트리 → ⌘K·단축키 레지스트리 → `engine-director` → 슬라이스 나누기 → `ui-fields` → 패널마다 패키지). **다음은 A1**(video를 기다리지 않음, 2026-10-02).
 
 - 2차 점검: import 그래프가 §4의 표와 같음(달라진 것 없음).
 - 정리 1 패널 레지스트리: `packages/editor/src/shared/panels`(`definePanel`, `registerPanels`, `Place`, `windowPanels`, `mobileTabs`), 창마다 `panel.ts`, 등록은 `src/app/panels.ts`, 진입점 `@photo/editor/workspace`는 `src/app/workspace.tsx`(클라이언트 그래프에서 등록한 뒤 셸을 그림). 셸(`pages/workspace`의 `WorkspaceShell`)은 창을 import하지 않음. 패널 사이 콜백 prop은 `features/workspace-layout`의 `showCanvas`·`showTools`·`showNewStep`으로 바꿈. `stepHandles`·`freeWhereItWas`는 `entities/photo`로 옮김. 저장된 레이아웃의 `panes`는 "false일 때만 숨김"(새 패널은 저장값 없이 보임).
