@@ -45,6 +45,9 @@ test('every page carries the brand icons and the web manifest', async ({
   const manifest = await (await request.get('/manifest.webmanifest')).json();
   expect(manifest.name).toBe('Toollyst Photo');
   expect(manifest.icons.length).toBeGreaterThan(0);
+  // Installed, it is offered for photos, in the window already open.
+  expect(manifest.file_handlers[0].accept['image/jpeg']).toContain('.jpg');
+  expect(manifest.launch_handler.client_mode).toBe('focus-existing');
 });
 
 test('the home page title names what people search for', async ({ page }) => {
