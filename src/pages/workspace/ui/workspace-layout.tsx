@@ -159,7 +159,7 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
             'max-lg:hidden max-lg:w-full max-lg:shrink max-lg:border-r-0 max-lg:group-data-[view=photos]/ws:flex',
           )}
         >
-          <PhotosPanel className="ws-photos basis-[calc(var(--ws-photos-ratio,0.56)*100%)] max-lg:flex-1 max-lg:basis-0" />
+          <PhotosPanel className="ws-photos basis-[calc(var(--ws-photos-ratio,0.32)*100%)] max-lg:flex-1 max-lg:basis-0" />
           <Splitter
             orientation="horizontal"
             label="Resize photos and layers"

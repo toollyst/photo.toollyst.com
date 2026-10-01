@@ -50,7 +50,8 @@ const DEFAULT_LAYOUT: LayoutState = {
   panes: { photos: true, steps: true, tools: true, settings: true },
   leftWidth: 300,
   rightWidth: 300,
-  photosRatio: 0.56,
+  // Layers gets the room: it is where the work is, as in Photoshop.
+  photosRatio: 0.32,
   toolsRatio: 0.44,
   mobileView: 'canvas',
 };
