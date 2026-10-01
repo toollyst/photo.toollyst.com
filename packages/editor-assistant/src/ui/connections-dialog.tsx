@@ -64,7 +64,7 @@ function setups(url: string, token: string) {
       id: 'claude-code',
       title: 'Claude Code',
       hint: 'Run this in a terminal.',
-      text: `claude mcp add --transport http toollyst-photo ${url} --header "${header}"`,
+      text: `claude mcp add --scope user --transport http toollyst-photo ${url} --header "${header}"`,
     },
     {
       id: 'claude-desktop',
@@ -101,6 +101,17 @@ async function copy(text: string, what: string) {
   }
 }
 
+/** Applies from the agent's next call: the Director reads the mode then. */
+async function changeMode(id: string, value: string) {
+  const mode = value as AgentMode;
+  await useAgents.getState().host?.setMode(id, mode);
+  useAgents.setState(({ agents }) => ({
+    agents: agents.map((agent) =>
+      agent.id === id ? { ...agent, mode } : agent,
+    ),
+  }));
+}
+
 function AgentRow({ agent }: { agent: PairedAgent }) {
   const host = useAgents((s) => s.host);
   const modeId = useId();
@@ -133,9 +144,7 @@ function AgentRow({ agent }: { agent: PairedAgent }) {
         size="sm"
         className="shrink-0"
         value={agent.mode}
-        onChange={(event) =>
-          void host?.setMode(agent.id, event.target.value as AgentMode)
-        }
+        onChange={(event) => void changeMode(agent.id, event.target.value)}
       >
         {MODES.map((mode) => (
           <NativeSelectOption key={mode.value} value={mode.value}>
@@ -354,7 +363,14 @@ export function ConnectionsDialog() {
         </div>
         {paired ? (
           <DialogFooter>
-            <Button onClick={() => setPaired(null)}>Done</Button>
+            <Button
+              onClick={() => {
+                setOpen(false);
+                setPaired(null);
+              }}
+            >
+              Done
+            </Button>
           </DialogFooter>
         ) : null}
       </DialogContent>
