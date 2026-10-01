@@ -26,6 +26,11 @@ export type StepJob = {
   enabled: boolean;
   layers: LayerData[];
   board?: string;
+  /**
+   * `below`: the board starts as the picture under it, not see-through, so
+   * its steps change everything below (an adjustment layer).
+   */
+  boardFrom?: 'below';
 };
 
 export type StepReport = {

@@ -41,6 +41,11 @@ export type StepGroup = {
    * opacity, blend mode and mask.
    */
   board?: boolean;
+  /**
+   * A layer of tools (an adjustment layer): its board starts as the picture
+   * below rather than see-through, so its tools change everything under it.
+   */
+  adjusts?: boolean;
   /** The group this one sits in, e.g. the recipe a layer belongs to. */
   parentId?: string;
   /** Everything in it is locked. */

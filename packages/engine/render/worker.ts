@@ -660,7 +660,8 @@ function boardStart(jobs: StepJob[], index: number): number {
  * A board's steps `jobs`, from its first, drawn onto a see-through buffer
  * the size of `base` and blended onto `base` with the board's opacity, blend
  * mode and mask (the first step's `board` layer). Effects on the board touch
- * only what is on it. `base` must be pinned.
+ * only what is on it; on a board `from` below, the buffer starts as a copy
+ * of `base`, so they change the picture under it. `base` must be pinned.
  */
 async function computeBoard(
   base: Node,
@@ -672,7 +673,8 @@ async function computeBoard(
   if (!first.enabled) {
     return { bitmap: base.bitmap, settings: base.settings, passthrough: true };
   }
-  const [blank] = createCanvas(base.bitmap.width, base.bitmap.height);
+  const [blank, context] = createCanvas(base.bitmap.width, base.bitmap.height);
+  if (first.boardFrom === 'below') context.drawImage(base.bitmap, 0, 0);
   let buffer: Node = {
     bitmap: blank.transferToImageBitmap(),
     settings: base.settings,

@@ -106,6 +106,7 @@ function jobOf(photo: Photo, step: Step): StepJob {
     id: step.id,
     enabled: isStepOn(photo, step),
     ...(board ? { board } : {}),
+    ...(board && photo.groups[board]?.adjusts ? { boardFrom: 'below' } : {}),
     layers:
       strength !== undefined && strength < 100 && isLookOnly(layers)
         ? atStrength(layers, strength / 100)

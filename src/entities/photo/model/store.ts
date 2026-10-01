@@ -688,6 +688,44 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
                 (steps[at]?.groupId === previous.groupId || selected)
               ? previous.groupId
               : undefined;
+        // A selected tool on its own is a layer too (an adjustment layer):
+        // another tool goes on it, so both become one layer of tools.
+        const host = previous?.groupId
+          ? photo.groups[previous.groupId]
+          : undefined;
+        const board = getTool(BOARD_TOOL);
+        const wrap =
+          selected &&
+          !into &&
+          board &&
+          previous.toolId !== BOARD_TOOL &&
+          stepZone(previous) === 'layer' &&
+          stepZone({ toolId }) === 'layer' &&
+          !host?.board &&
+          !host?.toolId
+            ? crypto.randomUUID()
+            : undefined;
+        if (wrap && board) {
+          const own = toolSteps(board, undefined, undefined, others, wrap);
+          steps.splice(at - 1, 1, ...own, { ...previous, groupId: wrap });
+          added = toolSteps(tool, values, undefined, others, wrap);
+          steps.splice(at + own.length, 0, ...added);
+          return {
+            steps,
+            selection: { kind: 'step', stepId: added[0].id },
+            groups: {
+              ...photo.groups,
+              [wrap]: {
+                id: wrap,
+                enabled: true,
+                name: getTool(previous.toolId)?.name ?? tool.name,
+                board: true,
+                adjusts: true,
+                ...(host ? { parentId: host.id } : {}),
+              },
+            },
+          };
+        }
         // A tool with companions comes as a group of its own, named for it.
         const own =
           !joined && tool.companions ? crypto.randomUUID() : undefined;
