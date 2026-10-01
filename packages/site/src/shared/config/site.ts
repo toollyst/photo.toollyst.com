@@ -13,6 +13,15 @@ export const siteConfig = {
    */
   ogImage: null as string | null,
   /**
+   * The desktop app's download, from the public releases repository
+   * (electron-builder.yml publishes there, the .dmg under a fixed name).
+   * Null until the first release: the page then says it is coming.
+   */
+  desktopDownload: {
+    mac: null as string | null,
+    // When released: 'https://github.com/toollyst/photo-desktop/releases/latest/download/Toollyst-Photo.dmg'
+  },
+  /**
    * Search console verification codes (the `content` of each meta tag). Google
    * can also verify by DNS; Naver and Bing need the tag.
    */

@@ -8,6 +8,7 @@
     "./home": "./src/pages/home/index.ts",
     "./tool": "./src/pages/tool/index.ts",
     "./tools-index": "./src/pages/tools-index/index.ts",
+    "./desktop": "./src/pages/desktop/index.ts",
     "./not-found": "./src/pages/not-found/index.ts",
     "./seo": "./src/seo.ts"
   },

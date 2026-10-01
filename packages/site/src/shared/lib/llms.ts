@@ -1,7 +1,7 @@
 import { TOOL_CATEGORIES } from '@photo/engine';
 import { tools } from '@photo/engine-tools';
 import { siteConfig } from '../config/site';
-import { absoluteUrl, TOOLS_PATH, toolPath } from './seo';
+import { absoluteUrl, DESKTOP_PATH, TOOLS_PATH, toolPath } from './seo';
 
 /**
  * /llms.txt (llmstxt.org): a plain summary for AI assistants and answer
@@ -38,6 +38,7 @@ ${sections.join('\n\n')}
 
 - [Home](${absoluteUrl('/')}): open a photo and add tools to it
 - [All tools](${absoluteUrl(TOOLS_PATH)})
+- [Desktop app for Mac](${absoluteUrl(DESKTOP_PATH)}): the full editor, and AI agents (Claude Code, Claude Desktop) editing photos over MCP
 - [Sitemap](${absoluteUrl('/sitemap.xml')})
 `;
 }

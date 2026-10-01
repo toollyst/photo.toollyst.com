@@ -113,6 +113,35 @@ export function webApplicationSchema({
   };
 }
 
+/** The desktop app: free, for Mac, downloaded when there is a release. */
+export function softwareApplicationSchema({
+  name,
+  description,
+  path,
+  features,
+  downloadUrl,
+}: {
+  name: string;
+  description: string;
+  path: string;
+  features: readonly string[];
+  downloadUrl: string | null;
+}): JsonLdNode {
+  return {
+    '@type': 'SoftwareApplication',
+    name,
+    description,
+    url: absoluteUrl(path),
+    applicationCategory: 'MultimediaApplication',
+    operatingSystem: 'macOS',
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    featureList: features,
+    downloadUrl: downloadUrl ?? undefined,
+    publisher: { '@id': ORGANIZATION_ID },
+  };
+}
+
 export function faqSchema(
   items: readonly (readonly [question: string, answer: string])[],
 ): JsonLdNode {
@@ -211,6 +240,8 @@ export const toolPath = (tool: Pick<ToolRef, 'slug'>): string =>
   `/tools/${tool.slug}`;
 
 export const TOOLS_PATH = '/tools';
+/** The desktop app's page. */
+export const DESKTOP_PATH = '/desktop';
 
 /** "Resize an image" → "How to resize an image". */
 export const howToTitle = (title: string): string =>

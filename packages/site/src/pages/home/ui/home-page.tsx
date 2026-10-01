@@ -10,10 +10,16 @@ import {
 } from '@photo/editor';
 import { Link } from '@photo/editor/host';
 import { listedTools } from '@photo/engine-tools';
-import { Button } from '@photo/ui/components/button';
-import { CompassIcon, LayoutGridIcon, ShieldCheckIcon } from 'lucide-react';
+import { Button, buttonVariants } from '@photo/ui/components/button';
+import {
+  CompassIcon,
+  LaptopIcon,
+  LayoutGridIcon,
+  ShieldCheckIcon,
+} from 'lucide-react';
 import { siteConfig } from '../../../shared/config/site';
 import {
+  DESKTOP_PATH,
   faqSchema,
   howToSchema,
   jsonLdGraph,
@@ -93,6 +99,28 @@ export function HomePage() {
           <LayoutGridIcon data-icon="inline-start" />
           See samples
         </Button>
+      </section>
+
+      <section
+        aria-labelledby="mac-app"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3"
+      >
+        <div className="grid min-w-0 gap-0.5">
+          <h2 id="mac-app" className="font-heading text-base font-semibold">
+            Want more? Get the Mac app
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            The full editor with no ads, and Claude editing your photos with
+            you.
+          </p>
+        </div>
+        <Link
+          href={DESKTOP_PATH}
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
+        >
+          <LaptopIcon data-icon="inline-start" />
+          See the Mac app
+        </Link>
       </section>
 
       <section aria-labelledby="how-it-works" className="grid gap-3">
