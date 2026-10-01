@@ -26,7 +26,6 @@ import {
 } from 'lucide-react';
 import { createContext, useContext, useState } from 'react';
 import {
-  type Frame,
   inputAt,
   isStepOn,
   nodeOf,
@@ -50,7 +49,11 @@ import {
   TransformHandles,
   useMaskOverlay,
 } from '@/src/features/canvas-handles';
-import { ImageStage, type StageImage } from '@/src/features/compare-view';
+import {
+  ImageStage,
+  type StageImage,
+  stageOf,
+} from '@/src/features/compare-view';
 import {
   DownloadButton,
   downloadOutputTiles,
@@ -127,26 +130,6 @@ function SplitLines({ columns, count }: { columns: number; count: number }) {
 
 const pagesLabel = (pages: number) =>
   pages === 1 ? '1 page' : `${pages} pages`;
-
-const stageOf = (photoId: string, frame: Frame): StageImage =>
-  frame.url
-    ? {
-        width: frame.width,
-        height: frame.height,
-        url: frame.url,
-        thumbUrl: frame.thumbUrl,
-      }
-    : {
-        width: frame.width,
-        height: frame.height,
-        thumbUrl: frame.thumbUrl,
-        frame: {
-          photoId,
-          key: frame.key,
-          version: frame.version,
-          preview: frame.preview,
-        },
-      };
 
 function CanvasView({ photo }: { photo: Photo }) {
   const results = usePhotoStore((s) => s.results[photo.id]);
