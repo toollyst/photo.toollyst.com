@@ -1,5 +1,5 @@
+import { settings } from '@photo/editor/platform';
 import { create } from 'zustand';
-import { settings } from '../../../shared/platform';
 import { applyStarredToDocument, STARRED_STORAGE_KEY } from './document';
 
 /*

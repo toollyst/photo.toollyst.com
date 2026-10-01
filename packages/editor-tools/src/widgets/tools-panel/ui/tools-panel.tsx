@@ -1,5 +1,19 @@
 'use client';
 
+import {
+  addLayer,
+  addLayerPreset,
+  endStepDrag,
+  insertionIndex,
+  Panel,
+  type Photo,
+  PresetList,
+  showNewStep,
+  startStepDrag,
+  useLabMode,
+  usePhotoStore,
+  usePresetStore,
+} from '@photo/editor';
 import { type AnyTool, TOOL_CATEGORIES } from '@photo/engine';
 import {
   type LayerChoice,
@@ -17,20 +31,9 @@ import {
   TabsTrigger,
 } from '@photo/ui/components/tabs';
 import { toast } from '@photo/ui/components/toast';
+import { cn } from '@photo/ui/lib/utils';
 import { useEffect, useState } from 'react';
-import {
-  insertionIndex,
-  type Photo,
-  usePhotoStore,
-} from '../../../entities/photo';
-import { addLayer, addLayerPreset } from '../../../features/add-layer';
-import { endStepDrag, startStepDrag } from '../../../features/edit-steps';
-import { PresetList, usePresetStore } from '../../../features/presets';
 import { StarButton, useStarredStore } from '../../../features/starred';
-import { showNewStep } from '../../../features/workspace-layout';
-import { useLabMode } from '../../../shared/lib/lab';
-import { cn } from '../../../shared/lib/utils';
-import { Panel } from '../../../shared/ui/panel';
 
 type ToolsPanelProps = {
   className?: string;

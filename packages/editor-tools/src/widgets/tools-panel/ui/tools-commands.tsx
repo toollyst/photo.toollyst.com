@@ -1,5 +1,15 @@
 'use client';
 
+import {
+  addLayer,
+  addLayerPreset,
+  applyPreset,
+  insertionIndex,
+  type RunCommand,
+  showNewStep,
+  usePhotoStore,
+  usePresetStore,
+} from '@photo/editor';
 import { type AnyTool, TOOL_CATEGORIES } from '@photo/engine';
 import {
   type LayerChoice,
@@ -11,12 +21,7 @@ import {
 import { CommandGroup, CommandItem } from '@photo/ui/components/command';
 import { toast } from '@photo/ui/components/toast';
 import { BookmarkIcon } from 'lucide-react';
-import { insertionIndex, usePhotoStore } from '../../../entities/photo';
-import { addLayer, addLayerPreset } from '../../../features/add-layer';
-import { applyPreset, usePresetStore } from '../../../features/presets';
 import { useStarredStore } from '../../../features/starred';
-import { showNewStep } from '../../../features/workspace-layout';
-import type { RunCommand } from '../../../shared/panels';
 
 /** Tools in the order of the Tools window, so starred ones line up with its Starred section. */
 const toolsInPanelOrder = TOOL_CATEGORIES.flatMap((category) =>

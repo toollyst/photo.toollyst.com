@@ -6,11 +6,11 @@ import {
   quickPanel,
   registerPanels,
   samplesPanel,
-  toolsPanel,
   WorkspaceShell,
 } from '@photo/editor';
 import { layersPanel } from '@photo/editor-layers';
 import { photosPanel } from '@photo/editor-photos';
+import { toolsPanel } from '@photo/editor-tools';
 import { workspaceAds } from './ads';
 
 // The workspace's panels, one line each, in the order of the Windows menu,

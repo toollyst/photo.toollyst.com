@@ -1,8 +1,8 @@
 'use client';
 
+import { cn } from '@photo/ui/lib/utils';
 import { IconButton } from '@photo/ui-fields';
 import { StarIcon } from 'lucide-react';
-import { cn } from '../../../shared/lib/utils';
 
 import { type StarKind, useStarredStore } from '../model/store';
 

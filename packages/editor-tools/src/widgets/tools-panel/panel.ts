@@ -1,6 +1,6 @@
+import { definePanel } from '@photo/editor';
 import { LayoutGridIcon } from 'lucide-react';
 import { StarredBootScript } from '../../features/starred';
-import { definePanel } from '../../shared/panels';
 import { ToolsCommands } from './ui/tools-commands';
 import { ToolsPanel } from './ui/tools-panel';
 
