@@ -254,6 +254,18 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
         tip: 'Saturation −100 on every color but red, orange and yellow.',
       },
       {
+        presetId: 'matte-fade',
+        tag: 'Lifestyle · Film',
+        title: 'Matte film fade',
+        tip: 'Blacks lifted on the curve, a soft S, and blue in the shadows.',
+      },
+      {
+        presetId: 'cross-process',
+        tag: 'Fashion · Street',
+        title: 'Cross-processed film',
+        tip: 'A LUT: contrasty reds, green highlights, blue-washed blacks.',
+      },
+      {
         presetId: 'sky-pop',
         tag: 'Landscapes · Travel',
         title: 'Deeper sky',

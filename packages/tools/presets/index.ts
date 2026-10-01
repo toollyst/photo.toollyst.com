@@ -1,4 +1,9 @@
-import { definePreset, type PresetDefinition } from '@photo/engine';
+import {
+  definePreset,
+  encodeLut,
+  lutFromFunction,
+  type PresetDefinition,
+} from '@photo/engine';
 import {
   ApertureIcon,
   BadgePercentIcon,
@@ -6,6 +11,8 @@ import {
   ClapperboardIcon,
   CloudIcon,
   CloudSunIcon,
+  FilmIcon,
+  FlaskConicalIcon,
   GlobeIcon,
   HeadingIcon,
   HeartIcon,
@@ -28,6 +35,21 @@ import {
   VideoIcon,
   WavesIcon,
 } from 'lucide-react';
+
+/** S-curve contrast that keeps black and white where they are. */
+const smooth = (v: number) => v * v * (3 - 2 * v);
+
+/**
+ * Cross-processed slide film as a LUT made in code: contrasty red, green
+ * pushed in the highlights, and blue that never reaches black or white.
+ */
+const CROSS_PROCESS = encodeLut(
+  lutFromFunction((r, g, b) => [
+    0.04 + 0.96 * (0.4 * r + 0.6 * smooth(r)),
+    0.02 + 0.98 * g ** 0.85,
+    0.16 + 0.62 * b,
+  ]),
+);
 
 /**
  * Built-in presets: common jobs as ready-made steps. Values use each tool's
@@ -440,6 +462,41 @@ export const presets: readonly PresetDefinition[] = [
           purpleSaturation: -100,
           magentaSaturation: -100,
         },
+      },
+    ],
+  }),
+  definePreset({
+    id: 'matte-fade',
+    name: 'Matte Fade',
+    description:
+      'Faded blacks, softer whites and cool shadows, like a matte film print.',
+    icon: FilmIcon,
+    steps: [
+      {
+        toolId: 'tone-curve',
+        values: {
+          curve: {
+            // Black lifted to dark gray, a soft S, white just below white.
+            rgb: [0, 0.12, 0.25, 0.27, 0.75, 0.79, 1, 0.95],
+            red: [0, 0, 1, 1],
+            green: [0, 0, 1, 1],
+            // A little blue into the shadows only.
+            blue: [0, 0.06, 0.5, 0.5, 1, 1],
+          },
+        },
+      },
+    ],
+  }),
+  definePreset({
+    id: 'cross-process',
+    name: 'Cross Process',
+    description:
+      'Punchy contrast, yellow-green highlights and blue-washed blacks, like slide film developed the wrong way.',
+    icon: FlaskConicalIcon,
+    steps: [
+      {
+        toolId: 'apply-lut',
+        values: { lut: { name: 'Cross process', data: CROSS_PROCESS } },
       },
     ],
   }),
