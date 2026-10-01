@@ -1,7 +1,7 @@
 'use client';
 
 import type { PresetDefinition } from '@photo/engine';
-import { getTool, presets } from '@photo/tools';
+import { getTool, presets } from '@photo/engine-tools';
 import { BookmarkIcon, LinkIcon } from 'lucide-react';
 import { type ReactNode, useEffect } from 'react';
 

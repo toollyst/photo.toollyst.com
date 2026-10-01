@@ -8,7 +8,7 @@ import {
   type StepJob,
   valuesOf,
 } from '@photo/engine';
-import { getTool } from '@photo/tools';
+import { getTool } from '@photo/engine-tools';
 import { createImageAsset, type ImageAsset } from '@/src/shared/lib/image';
 
 import { isStepOn } from './selectors';

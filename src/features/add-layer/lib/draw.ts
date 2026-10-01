@@ -5,7 +5,7 @@ import {
   type Stroke,
   valuesOf,
 } from '@photo/engine';
-import { getTool } from '@photo/tools';
+import { getTool } from '@photo/engine-tools';
 import { type Photo, usePhotoStore } from '@/src/entities/photo';
 
 import { addLayer } from './add-layer';

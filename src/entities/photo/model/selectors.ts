@@ -1,4 +1,4 @@
-import { getTool, toolZone, type Zone } from '@photo/tools';
+import { getTool, toolZone, type Zone } from '@photo/engine-tools';
 
 import type { ImageAsset } from '@/src/shared/lib/image';
 

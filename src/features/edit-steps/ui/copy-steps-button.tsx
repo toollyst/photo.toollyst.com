@@ -1,7 +1,7 @@
 'use client';
 
 import { fieldSpec } from '@photo/engine';
-import { getTool } from '@photo/tools';
+import { getTool } from '@photo/engine-tools';
 import { CopyIcon } from 'lucide-react';
 
 import { type Photo, usePhotoStore } from '@/src/entities/photo';

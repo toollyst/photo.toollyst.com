@@ -1,5 +1,5 @@
 import { type AnyTool, TOOL_CATEGORIES } from '@photo/engine';
-import { tools as allTools } from '@photo/tools';
+import { tools as allTools } from '@photo/engine-tools';
 import Link from 'next/link';
 import { toolPath } from '@/src/shared/lib/seo';
 

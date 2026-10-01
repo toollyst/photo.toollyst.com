@@ -6,7 +6,7 @@ import {
   materialize,
   type PresetDefinition,
 } from '@photo/engine';
-import { getTool, presets, withCompanions } from '@photo/tools';
+import { getTool, presets, withCompanions } from '@photo/engine-tools';
 import { ImageIcon, LayersIcon, type LucideIcon } from 'lucide-react';
 import Image from 'next/image';
 import { useCallback, useEffect, useState } from 'react';

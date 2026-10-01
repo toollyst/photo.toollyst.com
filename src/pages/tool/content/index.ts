@@ -74,7 +74,7 @@ import { webpToJpg } from './webp-to-jpg';
 import { webpToPng } from './webp-to-png';
 import { y2kDigicam } from './y2k-digicam';
 
-/** Page content by tool slug. Every tool in `@photo/tools` needs an entry, or the build fails. */
+/** Page content by tool slug. Every tool in `@photo/engine-tools` needs an entry, or the build fails. */
 export const toolPageContent: Readonly<Record<string, ToolPageContent>> = {
   'add-border': addBorder,
   'add-grain': addGrain,

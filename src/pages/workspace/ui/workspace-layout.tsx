@@ -1,7 +1,7 @@
 'use client';
 
 import type { Lut } from '@photo/engine';
-import { getTool } from '@photo/tools';
+import { getTool } from '@photo/engine-tools';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 

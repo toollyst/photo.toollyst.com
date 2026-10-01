@@ -1,7 +1,7 @@
 'use client';
 
 import { fieldSpec } from '@photo/engine';
-import { getTool } from '@photo/tools';
+import { getTool } from '@photo/engine-tools';
 import { PinIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 

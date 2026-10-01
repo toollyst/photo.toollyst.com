@@ -6,7 +6,7 @@ import {
   splitPath,
   toolHandles,
 } from '@photo/engine';
-import { getTool } from '@photo/tools';
+import { getTool } from '@photo/engine-tools';
 
 import {
   type Frame,

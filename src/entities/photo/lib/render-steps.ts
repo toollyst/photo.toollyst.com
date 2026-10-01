@@ -6,7 +6,7 @@ import {
   renderEngine,
   type StepJob,
 } from '@photo/engine';
-import { getTool, withCompanions } from '@photo/tools';
+import { getTool, withCompanions } from '@photo/engine-tools';
 
 import { inZoneOrder } from '../model/selectors';
 

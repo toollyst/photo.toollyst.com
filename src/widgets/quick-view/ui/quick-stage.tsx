@@ -1,7 +1,7 @@
 'use client';
 
 import { fieldSpec, fitAspect, type Placement, type Size } from '@photo/engine';
-import { getTool } from '@photo/tools';
+import { getTool } from '@photo/engine-tools';
 import {
   LoaderCircleIcon,
   SlidersHorizontalIcon,

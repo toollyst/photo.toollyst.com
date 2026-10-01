@@ -11,7 +11,7 @@ import {
   type ToolRequest,
   valuesOf,
 } from '@photo/engine';
-import { getTool } from '@photo/tools';
+import { getTool } from '@photo/engine-tools';
 import { MoveIcon } from 'lucide-react';
 
 import { KnobEnds } from './knob-ends';

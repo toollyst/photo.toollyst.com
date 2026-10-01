@@ -1,4 +1,4 @@
-import { listedTools } from '@photo/tools';
+import { listedTools } from '@photo/engine-tools';
 
 import { starredBootScript, starredToolsCss } from '../model/document';
 

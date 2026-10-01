@@ -12,7 +12,7 @@ import {
   toolHandles,
   valuesOf,
 } from '@photo/engine';
-import { getTool } from '@photo/tools';
+import { getTool } from '@photo/engine-tools';
 
 /**
  * On-canvas handles for a step, when its tool has any the user may drag. Lab

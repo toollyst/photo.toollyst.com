@@ -10,7 +10,7 @@ import {
   type PresetStep,
   valuesOf,
 } from '@photo/engine';
-import { getTool, withCompanions } from '@photo/tools';
+import { getTool, withCompanions } from '@photo/engine-tools';
 
 import {
   inGroup,

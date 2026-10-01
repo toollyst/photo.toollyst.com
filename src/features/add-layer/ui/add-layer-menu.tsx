@@ -1,6 +1,6 @@
 'use client';
 
-import { type LayerChoice, layerMenu, layerPresets } from '@photo/tools';
+import { type LayerChoice, layerMenu, layerPresets } from '@photo/engine-tools';
 import { LayersPlusIcon, WandSparklesIcon } from 'lucide-react';
 import type { Photo } from '@/src/entities/photo';
 import { cn } from '@/src/shared/lib/utils';

@@ -1,11 +1,11 @@
 {
-  "name": "@photo/tools",
+  "name": "@photo/engine-tools",
   "version": "0.0.0",
   "private": true,
-  "description": "The tool catalogue: one folder per tool, each a request form over @photo/engine.",
+  "description": "Tool request forms: one folder per tool, each a request form over @photo/engine; presets and ready-made layers.",
   "type": "module",
   "exports": {
-    ".": "./index.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "@photo/engine": "workspace:*"

@@ -5,7 +5,7 @@
   "description": "The canvas engine: prop specs, layer kinds, the render worker and the tool request-form contract.",
   "type": "module",
   "exports": {
-    ".": "./index.ts"
+    ".": "./src/index.ts"
   },
   "peerDependencies": {
     "@types/react": "^19.0.0"

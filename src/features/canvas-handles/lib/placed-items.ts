@@ -6,7 +6,7 @@ import {
   type Rect,
   type Size,
 } from '@photo/engine';
-import { getTool } from '@photo/tools';
+import { getTool } from '@photo/engine-tools';
 import { isStepOn, type Photo } from '@/src/entities/photo';
 
 import { stepHandles } from './step-handles';

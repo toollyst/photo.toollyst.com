@@ -1,5 +1,5 @@
 import type { AnyTool } from '@photo/engine';
-import { getToolBySlug, tools } from '@photo/tools';
+import { getToolBySlug, tools } from '@photo/engine-tools';
 import type { Metadata } from 'next';
 import { type ToolPageContent, toolPageMetadata } from '@/src/shared/lib/seo';
 

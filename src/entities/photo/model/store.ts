@@ -9,7 +9,7 @@ import {
   type PresetStep,
   stableStringify,
 } from '@photo/engine';
-import { getTool } from '@photo/tools';
+import { getTool } from '@photo/engine-tools';
 import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '@/src/shared/lib/image';
 

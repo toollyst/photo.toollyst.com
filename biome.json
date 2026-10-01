@@ -59,7 +59,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["@/**", "@photo/tools"],
+                    "group": ["@/**", "@photo/engine-tools"],
                     "message": "The engine must not depend on the app or the tool catalogue."
                   }
                 ]
@@ -70,7 +70,7 @@
       }
     },
     {
-      "includes": ["packages/tools/**"],
+      "includes": ["packages/engine-tools/**"],
       "linter": {
         "rules": {
           "style": {

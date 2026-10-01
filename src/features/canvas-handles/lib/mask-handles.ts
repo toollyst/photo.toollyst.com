@@ -11,7 +11,7 @@ import {
   type ToolRequest,
   valuesOf,
 } from '@photo/engine';
-import { getTool } from '@photo/tools';
+import { getTool } from '@photo/engine-tools';
 
 /** The prop each mask kind is shaped by on the canvas. A subject mask has none. */
 const SHAPED_BY: Partial<Record<string, string>> = {

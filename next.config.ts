@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   output: 'export',
   reactCompiler: true,
   // Workspace packages ship TypeScript source.
-  transpilePackages: ['@photo/engine', '@photo/tools'],
+  transpilePackages: ['@photo/engine', '@photo/engine-tools'],
   poweredByHeader: false,
   images: {
     // Vercel Hobby: never route images through Vercel Image Optimization.

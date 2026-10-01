@@ -1,4 +1,4 @@
-import { tools } from '@photo/tools';
+import { tools } from '@photo/engine-tools';
 import {
   breadcrumbSchema,
   itemListSchema,

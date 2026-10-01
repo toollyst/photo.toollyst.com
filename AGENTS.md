@@ -60,13 +60,13 @@ src/
 
 ```text
 packages/engine   @photo/engine  캔버스 엔진: 속성 스키마, 레이어 종류, 렌더 워커, 툴(신청서) 계약
-packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(defineTool 신청서)
+packages/engine-tools    @photo/engine-tools   툴 카탈로그: 폴더 하나가 툴 하나(defineTool 신청서)
 ```
 
 - pnpm 워크스페이스 패키지입니다(`pnpm-workspace.yaml`). 소스(TypeScript) 그대로 쓰고, Next가 `transpilePackages`로 빌드합니다.
-- FSD 레이어가 아니라 외부 패키지처럼 취급합니다. `src/`의 어느 레이어든 `@photo/engine`, `@photo/tools`를 import할 수 있습니다.
-- `@photo/engine`은 앱(`@/...`)과 `@photo/tools`를 import하지 않습니다. React는 타입으로만 씁니다. 외부에는 `index.ts`로만 노출합니다.
-- `@photo/tools`는 `@photo/engine`과 아이콘(`lucide-react`)만 import합니다. 픽셀 처리 코드나 UI 코드를 두지 않습니다.
+- FSD 레이어가 아니라 외부 패키지처럼 취급합니다. `src/`의 어느 레이어든 `@photo/engine`, `@photo/engine-tools`를 import할 수 있습니다.
+- `@photo/engine`은 앱(`@/...`)과 `@photo/engine-tools`를 import하지 않습니다. React는 타입으로만 씁니다. 외부에는 `index.ts`로만 노출합니다.
+- `@photo/engine-tools`는 `@photo/engine`과 아이콘(`lucide-react`)만 import합니다. 픽셀 처리 코드나 UI 코드를 두지 않습니다.
 - 이 경계는 Biome(`noRestrictedImports`)이 검사합니다.
 - 워커 전용 코드(`layers/*/render.ts`, `render/worker.ts`)는 메인 스레드 코드에서 import하지 않습니다.
 
@@ -81,7 +81,7 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 | Samples 탭 | `src/features/samples` — 코드로 그린 샘플 사진 한 장에 기본 프리셋을 모두 적용해, 쓰는 곳(인스타그램, 쇼핑몰, 이메일 등)별로 보여 줌. 파일도 저장도 없음. 카드를 누르면 그 프리셋이 적용된 사진으로 열림. 닫을 수 있고 Start의 "See samples"로 다시 열림. 기본 프리셋을 추가하면 `model/uses.ts`에 태그, 제목, 한 줄 팁도 추가(`e2e/samples.spec.ts`가 검사). 보정 레시피 섹션(`compare: true`)은 카드 왼쪽 절반에 원본을 보여 주고, 팁에 설정값을 씀("Shadows +60, highlights −40"). 카드의 `?`는 단계마다 설정값을 모두 보여 줌(`lib/step-recipe.ts`). 모델을 쓰는 프리셋(`heavy` 레이어 포함)은 이 탭이 절대 계산하지 않으므로, 미리 만든 원본과 결과를 assets CDN에 올리고 `example`로 연결 |
 | 창 | `src/widgets/` — `photos-panel`, `steps-panel`, `photo-canvas`, `editor-tabs`, `tools-panel`, `settings-panel`, `status-bar`, `app-header`, `mobile-nav`, `command-palette`, `quick-view` |
 | 사진과 파이프라인 | `src/entities/photo` — 단계(툴 신청서) 목록, 렌더 워커 연동, Undo/Redo (zustand) |
-| 캔버스 엔진과 툴 | `packages/engine`, `packages/tools` (위 "FSD 밖의 모듈") |
+| 캔버스 엔진과 툴 | `packages/engine`, `packages/engine-tools` (위 "FSD 밖의 모듈") |
 | 공통 동작 | `src/features/` — `open-photo`(HEIC는 열 때 JPEG로 바꿈. Safari는 자체 디코딩, 나머지는 libheif를 CDN에서 불러옴. 드롭하거나 붙여넣은 `.cube` 파일은 사진에 LUT로 들어감: Quick은 모든 사진에 Apply LUT 레시피, Pro는 편집 중인 사진에 단계. 이 동작은 `src/pages/workspace`가 `handleLutFiles`로 정함), `edit-steps`("Use these layers on all photos": 단계를 다른 모든 사진에 복사. 사진을 합치는 단계는 복사하지 않음. toast의 Undo로 한 번에 되돌림), `undo-redo`, `compare-view`(캔버스 표시), `step-form`(툴 폼, 수동 레이어는 Content·Placement·Area·Mask·Blend 섹션, lab 인스펙터), `canvas-handles`(크롭 프레임, 오버레이 상자와 드래그 중 X·Y/W·H/각도 표시. 단계에 끌 수 있는 핸들이 있는지는 `stepHandles()`. 폰에서 새 단계에 상자가 있으면 Canvas 탭을 엶. `CanvasPicker`: 보이는 프레임에 그려진 텍스트·이미지·도형을 hover하면 윤곽과 이름, 클릭하면 그 단계를 선택. 프레임을 바꾸는 단계(crop, resize) 앞의 레이어는 고르지 않음. 수동 레이어를 선택하면 `ImageStage`의 `rulers`가 이미지 px 눈금자와 상자 범위를 보여 줌. 마스크는 `maskHandles()`: 사각형·타원은 점선 프레임(`RectHandles` `variant="mask"`), 선형 그라디언트는 두 점(`LineHandles`), 브러시는 칠하기(`BrushHandles`, Paint/Erase와 크기는 `useBrush`, 한 획이 Undo 하나). 상자와 마스크가 둘 다 있으면 캔버스 툴바의 "Edit the mask"로 바꾸고, 마스크 종류를 고르면 마스크 편집으로 넘어감), `add-layer`(Layers 창 머리의 "Add layer" 메뉴와 `addLayer()`. Tools 창의 Elements 탭과 ⌘K의 Elements 그룹도 같은 `layerMenu`를 씀), `download-image`(Photos 창의 "Download all": 모든 사진의 출력을 ZIP 하나로. 분할 출력은 파일마다, PDF 출력은 PDF로), `workspace-layout`, `photo-history`(OPFS), `command-palette`(입력한 단어가 모두 들어 있는 항목만 보여 줌), `histogram`(Settings 창 맨 위. 선택한 노드를 256px 사본으로 받아 메인 스레드에서 셈. Tone Curve 편집기 뒤에도 그 단계의 입력 히스토그램이 흐리게 깔림: step-form의 `CurveBackdrop` context를 settings-panel이 채움, Quick에는 없음), `theme-toggle`, `presets`, `samples`, `starred`(별표한 도구와 프리셋을 목록 맨 위에 고정. localStorage에 저장하고, 도구는 boot script로 첫 페인트부터 보여 줌), `guided-tour`(driver.js 안내 투어. 첫 방문 때 Start(`/`)에서만 저절로 시작하고, Start의 "Take the tour"와 ⌘K로 다시 봄. 화면에 보이는 창만 가리키고, 가리킬 곳은 `data-tour` 속성과 `.ws-*` 클래스. 창 구조를 바꾸면 `model/steps.ts`도 고침) |
 
 - 상태는 zustand 스토어로 관리하고, 각 슬라이스의 `model/`에 둡니다.
@@ -91,29 +91,29 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 
 캔버스(엔진)가 모든 능력을 가집니다. 툴은 캔버스에 "이 레이어들을 이렇게 설정해 줘"라고 요청하는 **신청서**이고, 사용자는 신청서의 칸만 채웁니다.
 
-- **레이어** (`packages/engine/layers/<kind>/`): 엔진이 할 수 있는 일 하나입니다. `spec.ts`(속성 스키마, 메인과 워커 공용)와 `render.ts`(워커 전용, `ImageBitmap` → 캔버스나 비트맵)로 나눕니다. `role`은 `pixel`(불투명도와 블렌드 모드가 자동으로 붙음), `geometry`(크기가 바뀜), `output`(인코딩 설정) 중 하나입니다.
-- **속성 스키마** (`packages/engine/schema`): 모든 설정은 `prop.number/select/boolean/color/rect/text`(그 밖에 `transform`, `line`, `strokes`, `curve`, `lut`, `photos`)로 한 번만 정의합니다. `prop.curve`는 채널(RGB, 빨강, 초록, 파랑)마다 0–1 점 목록이고, 점 사이는 넘치지 않는 단조 3차 곡선(`curveFunction`, `core/curve.ts`)이라 워커와 Settings의 곡선 편집기가 같은 곡선을 그립니다. `prop.lut`는 `.cube` 파일(3D·1D)을 읽어 17³ 격자 바이트로 다시 샘플링한 base64(약 20 KB)라, 단계 값으로 저장·Undo·레시피 공유가 됩니다(`core/lut.ts`). 코드로 만든 LUT는 `lutFromFunction`으로 만듭니다(Cross Process 레시피). 값 검증, lab 인스펙터, 툴 폼이 모두 이 정의를 씁니다.
-- **렌더 워커** (`packages/engine/render`): 단계마다 결과를 `ImageBitmap`으로 캐시하고, 바뀐 단계부터 다시 계산합니다. 중간 단계는 인코딩하지 않고(무손실), 최종 출력만 인코딩합니다.
+- **레이어** (`packages/engine/src/layers/<kind>/`): 엔진이 할 수 있는 일 하나입니다. `spec.ts`(속성 스키마, 메인과 워커 공용)와 `render.ts`(워커 전용, `ImageBitmap` → 캔버스나 비트맵)로 나눕니다. `role`은 `pixel`(불투명도와 블렌드 모드가 자동으로 붙음), `geometry`(크기가 바뀜), `output`(인코딩 설정) 중 하나입니다.
+- **속성 스키마** (`packages/engine/src/schema`): 모든 설정은 `prop.number/select/boolean/color/rect/text`(그 밖에 `transform`, `line`, `strokes`, `curve`, `lut`, `photos`)로 한 번만 정의합니다. `prop.curve`는 채널(RGB, 빨강, 초록, 파랑)마다 0–1 점 목록이고, 점 사이는 넘치지 않는 단조 3차 곡선(`curveFunction`, `core/curve.ts`)이라 워커와 Settings의 곡선 편집기가 같은 곡선을 그립니다. `prop.lut`는 `.cube` 파일(3D·1D)을 읽어 17³ 격자 바이트로 다시 샘플링한 base64(약 20 KB)라, 단계 값으로 저장·Undo·레시피 공유가 됩니다(`core/lut.ts`). 코드로 만든 LUT는 `lutFromFunction`으로 만듭니다(Cross Process 레시피). 값 검증, lab 인스펙터, 툴 폼이 모두 이 정의를 씁니다.
+- **렌더 워커** (`packages/engine/src/render`): 단계마다 결과를 `ImageBitmap`으로 캐시하고, 바뀐 단계부터 다시 계산합니다. 중간 단계는 인코딩하지 않고(무손실), 최종 출력만 인코딩합니다.
   - 픽셀은 캐시일 뿐입니다. 기기 메모리로 정한 예산을 넘으면 오래 안 쓴 것부터 비우고, 필요할 때 다시 계산합니다.
   - 긴 변이 2560px보다 큰 사진은 먼저 2048px 사본으로 바뀐 단계를 계산해 보여 주고(미리보기), 편집이 멈추면(슬라이더는 250ms) 원본 크기로 계산합니다. 다운로드는 항상 원본 크기이고, 기다리던 편집을 먼저 계산합니다(`computePhoto`).
 - **레이어의 크기 값**: 크기는 되도록 이미지에 대한 %로 정의합니다. 픽셀(px)로 받는 값(목표 크기, 반경 등)은 렌더러에서 `context.scale`을 곱합니다. 미리보기에서는 1보다 작고, 곱하지 않으면 미리보기와 결과가 달라집니다(`resize`, `collage`, `sharpen`, `grain` 참고).
-- **툴** (`packages/tools/<slug>/index.ts`): `defineTool({ layers, fields, summarize, ... })`로 만듭니다. 필드는 둘 중 하나입니다.
+- **툴** (`packages/engine-tools/src/<slug>/index.ts`): `defineTool({ layers, fields, summarize, ... })`로 만듭니다. 필드는 둘 중 하나입니다.
   - 바인딩 필드 `{ bind: '<layerId>.<prop>' }`: 컨트롤은 속성 스키마에서 오고, `label`, `options`, `min`, `max`로 툴에 맞게 좁힐 수 있습니다.
   - 계산 필드 `{ prop, apply }`: 프리셋처럼 여러 속성을 한 번에 설정합니다. 바인딩 필드 다음에 적용됩니다.
 - **입력**(`knobs`): 툴은 결과를 얻으려고 사용자가 채우는 칸 몇 개를 `knobs: { <필드>: {} }`로 정합니다. Quick과 도구 페이지는 이 칸만 보여 주고, Pro는 모든 필드를 보여 줍니다. 폼이 짧은 툴은 빼 두면 모든 필드가 입력입니다. 출력(형식, 품질, 용량)은 단계의 출력 레이어가 정하고, Quick의 Save for는 픽셀 크기만 바꿉니다.
 - **사진 위의 입력**: 입력이 사진 위의 자리(크롭·블러 프레임, 글자·로고 상자, 툴 첫 레이어의 `handles`)이면 Quick은 숫자 칸 대신 "Drag the frame on the photo."를 보여 주고, 사진 위에서 끌어서 정합니다(`src/widgets/quick-view/lib/on-photo.ts`). 레시피에서 처음 나오는 하나만 다루고, 자리는 사진마다 따로 남습니다(다른 칸을 바꿔도 각 사진의 자리는 그대로, `editQuickStep`). 크롭처럼 프레임을 바꾸는 단계는 그 단계의 입력 위에, 나머지는 완성된 사진 위에 그립니다. 레시피에서 자리를 바꾸게 하려면 그 단계의 `knobs`에 자리 필드(`placement`, `area` 등)를 넣습니다.
-- `summarize`는 Layers 창 행의 한 줄 라벨입니다. 가장 좁은 창에서 25자 정도만 들어가므로, 바뀐 슬라이더를 늘어놓을 때는 `packages/tools/labels.ts`의 `listChanges`("… · 3 more")를 씁니다.
+- `summarize`는 Layers 창 행의 한 줄 라벨입니다. 가장 좁은 창에서 25자 정도만 들어가므로, 바뀐 슬라이더를 늘어놓을 때는 `packages/engine-tools/src/labels.ts`의 `listChanges`("… · 3 more")를 씁니다.
 - 단계는 `{ toolId, values, overrides }`만 저장합니다. 레이어는 `materialize()`로 그때그때 만듭니다.
 - 캔버스 핸들: 툴의 **첫 레이어**의 spec에 `handles`가 있고, 그 속성에 바인딩된 필드가 보이면 캔버스에 드래그 프레임이 나타납니다.
   - `rect` 핸들(crop, blur 영역)은 단계의 **입력** 위에 프레임을 그립니다. `transform` 핸들(오버레이)은 **결과** 위에 상자를 그리고 이동, 크기, 회전을 합니다(모서리는 비율 유지, Shift는 자유. 가운데와 가장자리에 스냅. 방향키 이동, Alt+방향키 크기, `[` `]` 회전).
 - **오버레이 레이어**(`overlay: true`): 렌더러는 투명한 캔버스에 자기만 그리고, 엔진이 입력 위에 불투명도와 블렌드 모드로 얹습니다. 위치는 `prop.transform`(이미지에 대한 % 상자와 회전, 가장자리 밖으로 나갈 수 있음)으로 받고 `placementBox()`로 픽셀로 바꿉니다. `image`(다른 열린 사진을 놓음. `selfFirst: false`인 `photos` 속성, `shapeOf`로 상자가 그림 모양을 따름), `shape`, `fill`(한 가지 색), `text`가 있습니다.
   - `text`는 `position: 'free'`("Anywhere")일 때 `placement` 상자를 씁니다. 글자가 상자를 꽉 채우고(크기는 상자가 정함), 상자는 `handles.aspect(props)`로 글자 모양을 따릅니다. 메인 스레드는 워커와 같은 `text/layout.ts`로 글자를 재므로 상자와 그려진 글자가 맞습니다.
-- **수동 레이어**: 사용자가 Layers 창의 "Add layer"로 엔진 레이어 하나를 직접 추가한 단계입니다. 단계는 `{ toolId: 'layer:<kind>', values: <모든 속성> }`이고(`layerTool`), 이름·아이콘·요약·메뉴 구성은 `packages/tools/layers.ts`에 있습니다. 따로 모드를 두지 않고, 수동 레이어를 선택하면 Settings가 모든 속성을 섹션으로 나눠 보여 주고 캔버스에 상자가 나옵니다. 캔버스는 툴 단계를 선택하면 그 단계까지의 결과를 보여 주지만, 수동 레이어를 선택하면 위에 있는 레이어까지 합친 그림을 보여 줍니다(포토샵처럼. 프레임을 바꾸는 단계 앞까지, `lastInFrame`). 메뉴에 레이어를 넣을 때는 `LOOKS`에 이름과 아이콘을, `layerMenu`에 항목을 추가합니다. Layers 창(`src/widgets/steps-panel`, 코드 이름은 steps)은 포토샵처럼 최신 레이어가 위, 사진(Background, 코드 이름은 source)이 맨 아래입니다. Layers 창에는 레이어만 있습니다. 끌어 놓는 위치도 화면 순서를 따릅니다. 추가·저장 동작(Add a tool, Add layer, Save as recipe, Use these layers on all photos)은 목록 안 버튼이 아니라 창 머리의 아이콘 버튼입니다. 블렌드·불투명도는 선택한 레이어의 Settings에서만 바꿉니다(목록 위에 전체 설정처럼 두지 않음).
-- **캔버스와 내보내기**: 툴의 자리(`toolZone`, `packages/tools/zones.ts`)는 `canvas`(크롭·크기·회전처럼 픽셀 레이어 없이 틀을 바꾸는 툴. 테두리만 있는 툴은 장식이라 레이어), `export`(출력 레이어만 있는 툴: 형식·품질·용량·PDF), 나머지 `layer`입니다. 스토어의 `change()`가 단계를 늘 canvas → layer → export 순서로 정렬하므로(`inZoneOrder`), 어디에 넣든 제자리로 갑니다. canvas·export 단계는 레이어가 아니라 Output의 설정이라 Layers 창에 나오지 않습니다. Output을 선택하면 Properties에 Canvas·Export 섹션으로 나오고(`settings-panel`의 `OutputSteps`), 거기서 골라 고치거나 숨기고 지웁니다. 그런 단계를 고르면 Layers 창의 Output 행이 선택된 것으로 보이고, Properties 머리의 "Back to Output"으로 돌아갑니다. 레시피의 그룹 행은 레이어가 있는 곳에 한 번만(`groupSpan`) 나옵니다. 미리보기 렌더(`renderSteps`)도 같은 순서를 씁니다. 화면 글에서는 단계(step) 대신 레이어(layer), 숨기기는 Hide/Show라고 씁니다.
+- **수동 레이어**: 사용자가 Layers 창의 "Add layer"로 엔진 레이어 하나를 직접 추가한 단계입니다. 단계는 `{ toolId: 'layer:<kind>', values: <모든 속성> }`이고(`layerTool`), 이름·아이콘·요약·메뉴 구성은 `packages/engine-tools/src/layers.ts`에 있습니다. 따로 모드를 두지 않고, 수동 레이어를 선택하면 Settings가 모든 속성을 섹션으로 나눠 보여 주고 캔버스에 상자가 나옵니다. 캔버스는 툴 단계를 선택하면 그 단계까지의 결과를 보여 주지만, 수동 레이어를 선택하면 위에 있는 레이어까지 합친 그림을 보여 줍니다(포토샵처럼. 프레임을 바꾸는 단계 앞까지, `lastInFrame`). 메뉴에 레이어를 넣을 때는 `LOOKS`에 이름과 아이콘을, `layerMenu`에 항목을 추가합니다. Layers 창(`src/widgets/steps-panel`, 코드 이름은 steps)은 포토샵처럼 최신 레이어가 위, 사진(Background, 코드 이름은 source)이 맨 아래입니다. Layers 창에는 레이어만 있습니다. 끌어 놓는 위치도 화면 순서를 따릅니다. 추가·저장 동작(Add a tool, Add layer, Save as recipe, Use these layers on all photos)은 목록 안 버튼이 아니라 창 머리의 아이콘 버튼입니다. 블렌드·불투명도는 선택한 레이어의 Settings에서만 바꿉니다(목록 위에 전체 설정처럼 두지 않음).
+- **캔버스와 내보내기**: 툴의 자리(`toolZone`, `packages/engine-tools/src/zones.ts`)는 `canvas`(크롭·크기·회전처럼 픽셀 레이어 없이 틀을 바꾸는 툴. 테두리만 있는 툴은 장식이라 레이어), `export`(출력 레이어만 있는 툴: 형식·품질·용량·PDF), 나머지 `layer`입니다. 스토어의 `change()`가 단계를 늘 canvas → layer → export 순서로 정렬하므로(`inZoneOrder`), 어디에 넣든 제자리로 갑니다. canvas·export 단계는 레이어가 아니라 Output의 설정이라 Layers 창에 나오지 않습니다. Output을 선택하면 Properties에 Canvas·Export 섹션으로 나오고(`settings-panel`의 `OutputSteps`), 거기서 골라 고치거나 숨기고 지웁니다. 그런 단계를 고르면 Layers 창의 Output 행이 선택된 것으로 보이고, Properties 머리의 "Back to Output"으로 돌아갑니다. 레시피의 그룹 행은 레이어가 있는 곳에 한 번만(`groupSpan`) 나옵니다. 미리보기 렌더(`renderSteps`)도 같은 순서를 씁니다. 화면 글에서는 단계(step) 대신 레이어(layer), 숨기기는 Hide/Show라고 씁니다.
 - **레이어(판, board)**: 포토샵의 레이어처럼, 글자·도형·이미지·채우기·효과를 올려놓는 판입니다. `StepGroup.board`인 그룹이고, 첫 단계가 `layer:board`(엔진 `board` 레이어, 아무것도 그리지 않음)라서 판의 불투명도·블렌드·마스크를 가집니다(`BOARD_TOOL`, 스토어가 늘 그룹 맨 앞에 둠: `boardsFirst`). 파이프라인은 판의 단계에 `board: <groupId>`를 붙이고, 워커는 판의 단계를 투명 버퍼에 그린 뒤 판 설정으로 아래 그림에 합칩니다(`computeBoard`). 그래서 판 위의 효과는 판 내용에만 걸리고, 판 위 항목의 블렌드 모드도 같은 판 안에서만 섞입니다(사진과 섞으려면 판의 블렌드를 바꿈). 각 단계의 결과는 "판에 여기까지 올린 것"입니다. Add layer 메뉴의 Empty layer가 빈 판을 만들고, 판(또는 판 위의 것)을 선택한 채 추가하면 그 판에 올라갑니다. 판이 선택되지 않았을 때 글자·이미지·도형·채우기는 자기 판을 새로 만들고, 툴(보정·효과)은 아래 전체를 바꾸는 단독 레이어(포토샵의 조정 레이어)가 됩니다(`features/add-layer`). 단독 툴 레이어를 선택한 채 툴을 더하면 둘이 한 레이어로 묶입니다: `StepGroup.adjusts`인 판이고, 워커는 이 판의 버퍼를 투명이 아니라 아래 그림으로 시작하므로(`StepJob.boardFrom: 'below'`) 판의 툴들이 아래 전체를 바꾸고, 판의 불투명도·블렌드·마스크가 그 결과에 걸립니다(스토어 `insertStep`). Layers 창에서 판 행을 누르면 판의 단계가 선택되고 Settings에 이름(Name)과 Blend·Mask가 나옵니다.
 - **Pro의 키보드와 선택**(포토샵과 같게): Delete(선택한 레이어 지움), ⌘J(복제), ⌘G(선택한 것을 자기 판에), ⇧⌘G(판·레시피 풀기), ⌘]/⌘[(위·아래로), ⌥]/⌥[(위·아래 레이어 선택), 방향키(선택한 상자를 1px, Shift 10px), ⌘R(눈금자), `/`(잠금: 행의 자물쇠와 같음. 잠긴 단계·판·레시피는 캔버스에서 상자, 고르기, 방향키 이동이 없음, `Step.locked`·`StepGroup.locked`, `isStepLocked`). 동작은 `features/edit-steps`의 `runLayerAction` 하나로, 키와 ⌘K의 Layer 그룹이 같이 씁니다. Layers 창에서 ⇧·⌘-클릭으로 여러 개를 고르면(`usePicked`) ⌘G가 한 판에 모으고 Delete가 함께 지웁니다. 단축키 목록은 `?`(⌘K의 Keyboard shortcuts, `features/shortcuts-help`)이고, 단축키를 바꾸면 이 목록도 고칩니다. 캔버스에서 글자·도형·이미지를 누르면 선택되고 그대로 끌면 옮겨지며(`CanvasPicker`의 `onDrag`), 선택한 것 밖의 빈 곳을 누르면 선택이 풀립니다. 이 단축키들은 Pro에서만 켜집니다(Quick은 숨은 Pro 캔버스의 키를 받지 않음). 눈금자는 모든 화면에서 기본으로 보이고 ⌘R·툴바 버튼으로 끄면 기억합니다(`useCanvasView`).
 - 오른쪽 창의 탭은 Tools(효과·작업) · Elements(판에 올리는 것: 준비된 레이어, 글자, 도형, 채우기, 보정) · Recipes입니다. 왼쪽 Layers 창(쌓인 것)과 이름이 겹치지 않게 Elements라고 부릅니다. 오른쪽 아래 창은 포토샵처럼 Properties라고 부릅니다(코드 이름과 이 문서의 "Settings 창"은 같은 창, `src/widgets/settings-panel`).
-- **준비된 레이어**(`packages/tools/layer-presets.ts`, `layerPresets`): 세일 배지, 캡션 바, 표지 제목, 하단 자막, 인용문, 가격표, 워터마크 등 미리 짜 둔 판입니다. 오른쪽 Elements 탭의 Ready-made, Add layer 메뉴의 Ready-made, ⌘K의 Ready-made layers에서 넣으면 판 하나로 들어가고(`addLayerPreset` → `addBoard`), 판 위의 것은 모두 따로 고칠 수 있습니다. 새로 만들 때는 수동 레이어 값(`layer:text`, `layer:shape`, `layer:fill` 등)만 쓰고, 자유 배치 글자는 상자 안에 맞춰 가운데 그려지므로 상자를 넉넉히 줍니다.
+- **준비된 레이어**(`packages/engine-tools/src/layer-presets.ts`, `layerPresets`): 세일 배지, 캡션 바, 표지 제목, 하단 자막, 인용문, 가격표, 워터마크 등 미리 짜 둔 판입니다. 오른쪽 Elements 탭의 Ready-made, Add layer 메뉴의 Ready-made, ⌘K의 Ready-made layers에서 넣으면 판 하나로 들어가고(`addLayerPreset` → `addBoard`), 판 위의 것은 모두 따로 고칠 수 있습니다. 새로 만들 때는 수동 레이어 값(`layer:text`, `layer:shape`, `layer:fill` 등)만 쓰고, 자유 배치 글자는 상자 안에 맞춰 가운데 그려지므로 상자를 넉넉히 줍니다.
 - **캔버스 도구**(`src/features/canvas-tools`): Pro 캔버스 왼쪽의 세로 도구 막대(포토샵 툴바)입니다. Move(V), Text(T: 누른 자리에 글자, Settings의 글자 칸에 바로 입력), Brush(B)·Eraser(E: 엔진 `paint` 레이어에 획을 0–1 좌표로. 획마다 색·부드러움, Undo는 획 하나씩), Rectangle·Ellipse·Line(U: 끌어서 그림)이 있고 Esc는 Move로 돌아갑니다. 옵션(브러시 색·크기·부드러움, 도형 색)은 캔버스 위 작은 막대에 나옵니다. 그려진 것은 `features/add-layer`의 `placeText`·`drawShape`·`paintStroke`가 선택한 판(또는 새 판)에 올립니다. 지우개는 선택한 Paint에만 씁니다.
 - **동반 레이어**(`companions`): 효과에 글자가 섞인 툴(Disposable Camera, Y2K Digicam, VHS, Polaroid, Photo Strip)은 글자를 툴의 레이어로 두지 않고 `companions: () => [{ toolId: 'layer:text', values, knobs }]`로 둡니다. 툴을 추가하면(Pro, 도구 페이지, 레시피, Quick) 툴 단계와 동반 레이어 단계가 툴 이름의 그룹(`StepGroup.toolId`, 처음부터 열림, "Tool · 2 steps") 하나로 들어가고, 한 번의 Undo로 같이 빠집니다(스토어 `toolSteps`, 렌더는 `withCompanions`). 그래서 사용자는 날짜를 캔버스에서 골라 옮기고 글꼴과 색을 바꿀 수 있습니다. 새 툴에 글자가 들어가면 이렇게 나눕니다.
 - **고정 위치 글자의 상자**: `text` 레이어는 `handles.anchor`로 고정 위치(오른쪽 아래 등)에 그려진 상자(`anchoredBox`)를 알립니다. 캔버스는 그 자리에 상자를 그리고, 끌면 `position: 'free'`와 상자를 한 번의 편집(`editStepProps`)으로 바꿉니다. Settings에서 Anywhere를 골라도 상자가 글자가 있던 자리에서 시작합니다(`freeWhereItWas`).
@@ -121,8 +121,8 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 
 새 툴을 추가하는 순서:
 
-1. 필요한 능력이 엔진에 있는지 봅니다. 없으면 레이어부터 추가합니다(`packages/engine/layers/<kind>/`, `layers/index.ts`, `layers/renderers.ts`). 일부 영역에만 적용되는 레이어는 `REGION_PROPS`와 `withinRegion`을 씁니다. 여러 툴이 다시 쓸 수 있게 일반적으로 만듭니다.
-2. `packages/tools/<slug>/index.ts`에 신청서를 만들고 `packages/tools/index.ts` 목록에 추가합니다. 검색 페이지만 따로 필요한 변형(예: png-to-jpg)은 `listed: false`로 두면 워크스페이스 도구 목록과 ⌘K에는 나오지 않고 페이지만 생깁니다. 설정 UI는 스키마에서 자동으로 만들어지므로 UI 코드를 쓰지 않습니다.
+1. 필요한 능력이 엔진에 있는지 봅니다. 없으면 레이어부터 추가합니다(`packages/engine/src/layers/<kind>/`, `layers/index.ts`, `layers/renderers.ts`). 일부 영역에만 적용되는 레이어는 `REGION_PROPS`와 `withinRegion`을 씁니다. 여러 툴이 다시 쓸 수 있게 일반적으로 만듭니다.
+2. `packages/engine-tools/src/<slug>/index.ts`에 신청서를 만들고 `packages/engine-tools/src/index.ts` 목록에 추가합니다. 검색 페이지만 따로 필요한 변형(예: png-to-jpg)은 `listed: false`로 두면 워크스페이스 도구 목록과 ⌘K에는 나오지 않고 페이지만 생깁니다. 설정 UI는 스키마에서 자동으로 만들어지므로 UI 코드를 쓰지 않습니다.
 3. `src/pages/tool/content/<slug>.ts`에 도구 페이지 내용(`ToolPageContent`)을 쓰고 `content/index.ts`에 추가합니다. `/tools/<slug>` 페이지는 자동으로 생성되고, 내용이 없으면 빌드가 실패합니다(아래 SEO / AEO 참고).
 4. `e2e/tools.spec.ts`에 동작 테스트를 추가합니다.
 
@@ -139,7 +139,7 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 
 **프리셋**은 여러 단계를 한 번에 적용하는 묶음입니다. 한 번의 Undo로 되돌려지고, 적용된 단계는 각각 따로 고칠 수 있습니다.
 
-- 기본 프리셋은 `packages/tools/presets/index.ts`에 `definePreset({ steps: [{ toolId, values }] })`로 둡니다. `values`는 각 툴의 필드 키를 쓰고, 빠진 값은 툴 기본값을 씁니다.
+- 기본 프리셋은 `packages/engine-tools/src/presets/index.ts`에 `definePreset({ steps: [{ toolId, values }] })`로 둡니다. `values`는 각 툴의 필드 키를 쓰고, 빠진 값은 툴 기본값을 씁니다.
 - 사용자 레시피는 Layers 창의 "Save as recipe"로 저장되고, 이 브라우저의 localStorage에만 남습니다(`src/features/presets`).
 - 레시피 링크(`features/presets/lib/share.ts`): 저장한 레시피를 압축해 주소의 `#recipe=` 뒤에 담습니다(서버로 가지 않음). Recipes 목록과 Quick(내 레시피)의 링크 버튼으로 복사하고, 링크를 열면 그 브라우저의 레시피에 더해져 열린 사진(없으면 처음 여는 사진)에 들어갑니다. 열린 탭에 붙여넣어도(`hashchange`) 됩니다.
 - `e2e/presets.spec.ts`가 모든 기본 프리셋을 적용해 보므로, 툴의 필드 키를 바꾸면 프리셋도 함께 고칩니다.
@@ -170,7 +170,7 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 
 광고를 따로 집행하지 않으므로 유입은 검색(Google, Bing, Naver)과 AI 답변 엔진(ChatGPT, Perplexity, Google AI Overviews)에서 옵니다. **도구 하나가 곧 검색 랜딩 페이지 하나입니다.**
 
-- 모든 도구는 `/tools/<slug>` 페이지를 가집니다. `app/(workspace)/tools/[slug]`가 `@photo/tools` 목록으로 모든 페이지를 정적으로 만들고, `sitemap.xml`, `llms.txt`, `/tools` 목록, Start 탭의 도구 목록에도 자동으로 들어갑니다.
+- 모든 도구는 `/tools/<slug>` 페이지를 가집니다. `app/(workspace)/tools/[slug]`가 `@photo/engine-tools` 목록으로 모든 페이지를 정적으로 만들고, `sitemap.xml`, `llms.txt`, `/tools` 목록, Start 탭의 도구 목록에도 자동으로 들어갑니다.
 - 도구 페이지에서 사진을 열면(드롭, 붙여넣기, 파일 선택) 그 도구가 단계로 바로 추가됩니다(`setPendingTool`). 검색으로 들어온 사람이 바로 결과를 얻게 하기 위해서입니다. Quick에서는 도구 하나짜리 레시피(`toolRecipe`, 모든 필드가 핀)로 들어가 패널에 설정이 모두 보이고, 레시피 줄 맨 앞에 남습니다. 사진을 합치는 도구는 그 사진에만 남습니다(`combinesPhotos`). Pro 사용자는 기존처럼 단계로 받습니다.
 - 도구를 페이지로 연결할 때는 `ToolDirectory`(`src/widgets/tool-directory`)의 `<a href>` 링크를 씁니다. 버튼만 있으면 검색엔진이 페이지를 찾지 못하고 sitelinks도 생기지 않습니다.
 - 메타데이터와 구조화 데이터는 `src/shared/lib/seo.ts`로만 만듭니다. 직접 `<meta>`나 JSON-LD를 쓰지 않습니다.

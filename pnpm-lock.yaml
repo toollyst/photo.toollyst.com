@@ -14,9 +14,9 @@ importers:
       '@photo/engine':
         specifier: workspace:*
         version: link:packages/engine
-      '@photo/tools':
+      '@photo/engine-tools':
         specifier: workspace:*
-        version: link:packages/tools
+        version: link:packages/engine-tools
       '@shadcn/react':
         specifier: ^0.3.1
         version: 0.3.1(@types/react@19.3.0)(react@19.3.0)
@@ -115,7 +115,7 @@ importers:
         specifier: ^19.0.0
         version: 19.3.0
 
-  packages/tools:
+  packages/engine-tools:
     dependencies:
       '@photo/engine':
         specifier: workspace:*

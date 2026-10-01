@@ -1,6 +1,6 @@
 'use client';
 
-import { getTool } from '@photo/tools';
+import { getTool } from '@photo/engine-tools';
 import { useEffect } from 'react';
 
 import { usePhotoStore } from '@/src/entities/photo';

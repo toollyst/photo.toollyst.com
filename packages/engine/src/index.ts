@@ -7,7 +7,7 @@
  * - tool/     the request-form contract tools are written against
  *
  * The engine knows nothing about React components, stores or the app. Import
- * it from anywhere, but never import the app (`@/src`) or `@photo/tools` from here.
+ * it from anywhere, but never import the app (`@/src`) or `@photo/engine-tools` from here.
  */
 
 export {

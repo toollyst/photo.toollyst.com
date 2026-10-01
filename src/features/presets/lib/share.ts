@@ -1,5 +1,5 @@
 import type { PresetStep } from '@photo/engine';
-import { getTool } from '@photo/tools';
+import { getTool } from '@photo/engine-tools';
 
 import { usePhotoStore } from '@/src/entities/photo';
 import { shortenMiddle } from '@/src/shared/lib/format';
