@@ -1,6 +1,6 @@
 'use client';
 
-import type { Size } from '@photo/engine';
+import type { Placement, Size } from '@photo/engine';
 import { useState } from 'react';
 import { cn } from '@/src/shared/lib/utils';
 
@@ -13,7 +13,14 @@ type CanvasPickerProps = {
   /** The step whose box is already on the canvas. */
   selectedId?: string;
   onPick: (stepId: string) => void;
+  /** Press and drag moves the thing pressed, as it is picked: its box where it goes. */
+  onDrag?: (stepId: string, placement: Placement) => void;
+  /** A click where nothing is: the selection goes. */
+  onEmpty?: () => void;
 };
+
+/** A press that moves less than this (in CSS px) is a click. */
+const CLICK = 3;
 
 /**
  * Click a text, image or shape on the canvas to select its step, like an
@@ -25,6 +32,8 @@ export function CanvasPicker({
   image,
   selectedId,
   onPick,
+  onDrag,
+  onEmpty,
 }: CanvasPickerProps) {
   const [hovered, setHovered] = useState<PlacedItem | null>(null);
 
@@ -43,16 +52,45 @@ export function CanvasPicker({
     <div
       aria-hidden="true"
       data-testid="canvas-picker"
-      className={cn('absolute inset-0', shown && 'cursor-pointer')}
+      className={cn('absolute inset-0 touch-none', shown && 'cursor-move')}
       onPointerMove={(event) => {
         if (event.pointerType !== 'mouse') return;
         const hit = at(event);
         if (hit?.stepId !== hovered?.stepId) setHovered(hit);
       }}
       onPointerLeave={() => setHovered(null)}
-      onClick={(event) => {
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
         const hit = at(event);
-        if (hit && hit.stepId !== selectedId) onPick(hit.stepId);
+        if (!hit) {
+          onEmpty?.();
+          return;
+        }
+        event.preventDefault();
+        if (hit.stepId !== selectedId) onPick(hit.stepId);
+        if (!onDrag) return;
+        // Picked and moved in one go, like an image editor's auto-select.
+        const target = event.currentTarget;
+        target.setPointerCapture(event.pointerId);
+        const bounds = target.getBoundingClientRect();
+        const start = { x: event.clientX, y: event.clientY };
+        let moving = false;
+        const move = (e: PointerEvent) => {
+          const dx = e.clientX - start.x;
+          const dy = e.clientY - start.y;
+          if (!moving && Math.hypot(dx, dy) < CLICK) return;
+          moving = true;
+          setHovered(null);
+          onDrag(hit.stepId, {
+            ...hit.placement,
+            x: hit.placement.x + dx / bounds.width,
+            y: hit.placement.y + dy / bounds.height,
+          });
+        };
+        const up = () => target.removeEventListener('pointermove', move);
+        target.addEventListener('pointermove', move);
+        target.addEventListener('pointerup', up, { once: true });
+        target.addEventListener('pointercancel', up, { once: true });
       }}
     >
       {shown ? (

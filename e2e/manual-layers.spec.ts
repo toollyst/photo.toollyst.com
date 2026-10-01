@@ -220,10 +220,13 @@ test('clicking a layer on the canvas selects its step, topmost first', async ({
   await clickCanvas(page, 0.5, 0.5);
   await expect(textRow).toHaveAttribute('aria-current', 'true');
 
-  // A click on nothing keeps the selection.
+  // A click on nothing lets go of it, as in an image editor.
   await shapeRow.getByRole('button').first().click();
   await clickCanvas(page, 0.05, 0.05);
-  await expect(shapeRow).toHaveAttribute('aria-current', 'true');
+  await expect(shapeRow).toHaveAttribute('aria-current', 'false');
+  await expect(
+    stepsPanel.getByRole('button', { name: /^Output/ }).locator('..'),
+  ).toHaveAttribute('aria-current', 'true');
 });
 
 /** RGB of the canvas picture at a point, in 0–1 units of it. */
@@ -293,8 +296,8 @@ test('a manual layer shows rulers, and a drag shows what it changes', async ({
 }) => {
   const { stepsPanel, toolsPanel, canvas } = ui(page);
   await toolsPanel.getByRole('button', { name: 'Add Text to Photo' }).click();
-  // A tool stays simple: no rulers.
-  await expect(page.getByTestId('rulers')).toHaveCount(0);
+  // Rulers are always there, as in an image editor.
+  await expect(page.getByTestId('rulers')).toBeVisible();
 
   await addLayer(page, 'Shape', 'Rectangle');
   await expect(page.getByTestId('rulers')).toBeVisible();
@@ -313,15 +316,18 @@ test('a manual layer shows rulers, and a drag shows what it changes', async ({
   await page.mouse.up();
   await expect(canvas.getByText(/^X -?\d+ · Y -?\d+ px$/)).toHaveCount(0);
 
+  // On the output too; ⌘R or the toolbar button hides them.
   await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await expect(page.getByTestId('rulers')).toBeVisible();
+  await canvas.getByRole('button', { name: 'Hide rulers' }).click();
   await expect(page.getByTestId('rulers')).toHaveCount(0);
 });
 
-test('the Layers tab adds layers by click or drag, like tools', async ({
+test('the Elements tab adds layers by click or drag, like tools', async ({
   page,
 }) => {
   const { toolsPanel, stepsPanel, canvas } = ui(page);
-  await toolsPanel.getByRole('tab', { name: /^Layers/ }).click();
+  await toolsPanel.getByRole('tab', { name: /^Elements/ }).click();
   const layers = toolsPanel.getByRole('tabpanel');
   await expect(
     layers.getByRole('region', { name: 'Adjustment' }),

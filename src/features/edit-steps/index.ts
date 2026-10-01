@@ -1,4 +1,10 @@
 export {
+  LAYER_KEYS,
+  type LayerAction,
+  runLayerAction,
+  useLayerShortcuts,
+} from './lib/use-layer-shortcuts';
+export {
   currentStepDrag,
   endStepDrag,
   type StepDrag,

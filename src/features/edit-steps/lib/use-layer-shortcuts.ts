@@ -1,0 +1,152 @@
+import { useEffect } from 'react';
+
+import {
+  BOARD_TOOL,
+  outerGroupId,
+  type Photo,
+  usePhotoStore,
+} from '@/src/entities/photo';
+import { isModKey, isTypingTarget } from '@/src/shared/lib/keyboard';
+
+/** `Layer 3` for a photo with two layers already. */
+const nextLayerName = (photo: Photo) =>
+  `Layer ${Object.values(photo.groups).filter((group) => group.board).length + 1}`;
+
+export type LayerAction =
+  | 'delete'
+  | 'duplicate'
+  | 'group'
+  | 'ungroup'
+  | 'up'
+  | 'down'
+  | 'select-up'
+  | 'select-down';
+
+/** Photoshop's keys for each action, as shown in menus. */
+export const LAYER_KEYS: Record<LayerAction, string> = {
+  delete: '⌫',
+  duplicate: '⌘J',
+  group: '⌘G',
+  ungroup: '⇧⌘G',
+  up: '⌘]',
+  down: '⌘[',
+  'select-up': '⌥]',
+  'select-down': '⌥[',
+};
+
+/** What is selected, as the layer keys see it. */
+function selected(photo: Photo) {
+  const { selection } = photo;
+  const index =
+    selection.kind === 'step'
+      ? photo.steps.findIndex((step) => step.id === selection.stepId)
+      : -1;
+  const step = photo.steps[index];
+  // A layer's own step stands for the layer: actions take the whole group.
+  const groupId =
+    selection.kind === 'group'
+      ? selection.groupId
+      : step?.toolId === BOARD_TOOL
+        ? step.groupId
+        : undefined;
+  return { selection, index, step, groupId };
+}
+
+/**
+ * Runs a layer action on the photo's selection. Returns false when it does
+ * not apply (nothing selected, nothing to ungroup…), so a key can pass.
+ */
+export function runLayerAction(photoId: string, action: LayerAction): boolean {
+  const store = usePhotoStore.getState();
+  const photo = store.photos[photoId];
+  if (!photo) return false;
+  const { selection, index, step, groupId } = selected(photo);
+  switch (action) {
+    case 'delete':
+      if (groupId) store.removeGroup(photoId, groupId);
+      else if (step) store.removeStep(photoId, index);
+      else return false;
+      return true;
+    case 'duplicate':
+      if (!groupId && !step) return false;
+      store.duplicate(photoId, selection);
+      return true;
+    case 'group':
+      if (!step || groupId) return false;
+      store.groupIntoBoard(photoId, step.id, nextLayerName(photo));
+      return true;
+    case 'ungroup': {
+      const group = groupId ?? step?.groupId;
+      if (!group) return false;
+      store.ungroup(photoId, group);
+      return true;
+    }
+    case 'up':
+    case 'down': {
+      const by = action === 'up' ? 1 : -1;
+      // Up the stack is later in the steps.
+      const outer = groupId ?? outerGroupId(photo.groups, step);
+      if (outer && (groupId || !step?.groupId)) {
+        store.moveGroup(photoId, outer, by);
+      } else if (step) {
+        store.moveStep(photoId, index, index + by);
+      } else return false;
+      return true;
+    }
+    case 'select-up':
+    case 'select-down': {
+      const by = action === 'select-up' ? 1 : -1;
+      const from =
+        index >= 0
+          ? index
+          : groupId
+            ? photo.steps.findIndex((s) => s.groupId === groupId)
+            : selection.kind === 'source'
+              ? -1
+              : photo.steps.length;
+      const next = photo.steps[from + by];
+      store.select(
+        photoId,
+        next
+          ? { kind: 'step', stepId: next.id }
+          : by > 0
+            ? { kind: 'output' }
+            : { kind: 'source' },
+      );
+      return true;
+    }
+  }
+}
+
+/** The action a key press asks for, if any. */
+function actionOf(event: KeyboardEvent): LayerAction | null {
+  const key = event.key.toLowerCase();
+  const mod = isModKey(event);
+  if ((key === 'delete' || key === 'backspace') && !mod) return 'delete';
+  if (mod && key === 'j') return 'duplicate';
+  if (mod && key === 'g') return event.shiftKey ? 'ungroup' : 'group';
+  if (key === ']' || key === '[') {
+    if (mod) return key === ']' ? 'up' : 'down';
+    if (event.altKey) return key === ']' ? 'select-up' : 'select-down';
+  }
+  return null;
+}
+
+/**
+ * Photoshop's layer keys, on the selected layer: Delete removes it, ⌘J
+ * duplicates it, ⌘G puts it on a layer of its own and ⇧⌘G ungroups, ⌘] and
+ * ⌘[ move it up and down, ⌥] and ⌥[ select the layer above and below.
+ */
+export function useLayerShortcuts(photoId: string, enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || isTypingTarget(event.target)) return;
+      if (usePhotoStore.getState().activeId !== photoId) return;
+      const action = actionOf(event);
+      if (action && runLayerAction(photoId, action)) event.preventDefault();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [photoId, enabled]);
+}

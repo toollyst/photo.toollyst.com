@@ -19,12 +19,13 @@ import {
   ImageIcon,
   InfoIcon,
   LoaderCircleIcon,
+  RulerIcon,
   ScanIcon,
   SplitSquareHorizontalIcon,
   SquareDashedIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import {
   BOARD_TOOL,
   boardOf,
@@ -36,6 +37,7 @@ import {
   usePhotoStore,
 } from '@/src/entities/photo';
 import { drawShape, paintStroke, placeText } from '@/src/features/add-layer';
+import { useAppViewStore } from '@/src/features/app-view';
 import {
   BrushHandles,
   boundsOf,
@@ -57,6 +59,7 @@ import {
   ToolOptions,
   ToolStrip,
   useCanvasTools,
+  useCanvasView,
   useToolShortcuts,
 } from '@/src/features/canvas-tools';
 import {
@@ -69,6 +72,7 @@ import {
   downloadOutputTiles,
   outputFile,
 } from '@/src/features/download-image';
+import { useLayerShortcuts } from '@/src/features/edit-steps';
 import { UndoRedoButtons } from '@/src/features/undo-redo';
 import {
   formatBytes,
@@ -78,6 +82,7 @@ import {
 } from '@/src/shared/lib/format';
 import { useDelayed } from '@/src/shared/lib/hooks/use-delayed';
 import { SUPPORTED_IMAGE_TYPES } from '@/src/shared/lib/image';
+import { isModKey, isTypingTarget } from '@/src/shared/lib/keyboard';
 import { useLabMode } from '@/src/shared/lib/lab';
 import { cn } from '@/src/shared/lib/utils';
 import { IconButton } from '@/src/shared/ui/icon-button';
@@ -167,7 +172,13 @@ function CanvasView({ photo }: { photo: Photo }) {
   const status = usePhotoStore((s) => s.status[photo.id]);
   // Quick edits never flash a spinner over the other notes; slow layers say what they do.
   const slow = useDelayed(computing) || (computing && !!status);
-  useToolShortcuts(true);
+  // Pro's keys; Quick (where this canvas is hidden) has its own.
+  const pro = useAppViewStore((s) => s.view) === 'pro';
+  useToolShortcuts(pro);
+  useLayerShortcuts(photo.id, pro);
+  const showRulers = useCanvasView((s) => s.rulers);
+  const toggleRulers = useCanvasView((s) => s.toggleRulers);
+  useEffect(() => useCanvasView.getState().load(), []);
   const lab = useLabMode();
   const [comparing, setComparing] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -193,6 +204,56 @@ function CanvasView({ photo }: { photo: Photo }) {
     node.kind === 'step' && isStepOn(photo, node.step)
       ? stepHandles(node.step, lab, node.frame)
       : null;
+  // Arrow keys nudge the selected box a pixel, Shift ten, as in Photoshop.
+  const nudgeStep = node.kind === 'step' ? node.step.id : null;
+  const nudgeFrame = node.kind === 'step' ? node.frame : null;
+  useEffect(() => {
+    if (!pro || !nudgeStep || handles?.type !== 'transform') return;
+    const placement = handles.value as Placement;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const move = {
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1],
+      }[event.key];
+      if (
+        !move ||
+        event.defaultPrevented ||
+        event.altKey ||
+        isModKey(event) ||
+        isTypingTarget(event.target) ||
+        (event.target instanceof Element &&
+          event.target.closest(
+            '[aria-roledescription], [role="slider"], [role="tablist"], [role="radiogroup"], [role="toolbar"], [role="menu"]',
+          ))
+      ) {
+        return;
+      }
+      event.preventDefault();
+      const step = event.shiftKey ? 10 : 1;
+      const size = nudgeFrame;
+      if (!size?.width || !size.height) return;
+      const next = {
+        ...placement,
+        x: placement.x + (move[0] * step) / size.width,
+        y: placement.y + (move[1] * step) / size.height,
+      };
+      const store = usePhotoStore.getState();
+      if (handles.anchored) {
+        store.editStepProps(photo.id, nudgeStep, [
+          [handles.anchored.path, handles.anchored.free],
+          [handles.path, next],
+        ]);
+      } else {
+        store.editStepProp(photo.id, nudgeStep, handles.path, next);
+      }
+    };
+    // `document` here is the photo's PDF output.
+    window.document.addEventListener('keydown', onKeyDown);
+    return () => window.document.removeEventListener('keydown', onKeyDown);
+  });
+
   const PresetIcon =
     node.kind === 'group'
       ? ((node.group.toolId ? getTool(node.group.toolId)?.icon : undefined) ??
@@ -273,17 +334,20 @@ function CanvasView({ photo }: { photo: Photo }) {
     node.kind === 'step' && handles?.type === 'transform'
       ? drawnPlacement(node.step, node.frame, pictureAspect)
       : null;
+  // Rulers by default, as in an image editor; a selected box is marked on them.
   const rulers =
-    node.kind === 'step' && layerKindOf(node.step.toolId) && !comparing
+    showRulers && !comparing
       ? {
           highlight:
-            editingMask && (mask.kind === 'rect' || mask.kind === 'ellipse')
-              ? mask.value
-              : drawn
-                ? boundsOf(drawn, node.frame)
-                : overInput && handles && node.input
-                  ? fitAspect(handles.rect, handles.aspect, node.input)
-                  : null,
+            node.kind !== 'step'
+              ? null
+              : editingMask && (mask.kind === 'rect' || mask.kind === 'ellipse')
+                ? mask.value
+                : drawn
+                  ? boundsOf(drawn, node.frame)
+                  : overInput && handles && node.input
+                    ? fitAspect(handles.rect, handles.aspect, node.input)
+                    : null,
         }
       : null;
 
@@ -375,6 +439,18 @@ function CanvasView({ photo }: { photo: Photo }) {
           <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
         </h2>
         <ButtonGroup>
+          <IconButton
+            variant="outline"
+            className={cn(
+              'bg-background',
+              showRulers && 'bg-brand/10 text-brand',
+            )}
+            label={showRulers ? 'Hide rulers' : 'Show rulers'}
+            shortcut="⌘R"
+            aria-pressed={showRulers}
+            icon={<RulerIcon />}
+            onClick={toggleRulers}
+          />
           {mask ? (
             <IconButton
               variant="outline"
@@ -518,6 +594,43 @@ function CanvasView({ photo }: { photo: Photo }) {
                         usePhotoStore
                           .getState()
                           .select(photo.id, { kind: 'step', stepId })
+                      }
+                      onDrag={(stepId, placement) => {
+                        const store = usePhotoStore.getState();
+                        const now = store.photos[photo.id];
+                        const index =
+                          now?.steps.findIndex((s) => s.id === stepId) ?? -1;
+                        const step = now?.steps[index];
+                        if (!now || !step) return;
+                        const moved = stepHandles(
+                          step,
+                          lab,
+                          inputAt(now, store.results[photo.id], index + 1),
+                        );
+                        if (moved?.type !== 'transform') return;
+                        // Text in a fixed spot is placed by hand once it moves.
+                        if (moved.anchored) {
+                          store.editStepProps(photo.id, stepId, [
+                            [moved.anchored.path, moved.anchored.free],
+                            [moved.path, placement],
+                          ]);
+                        } else {
+                          store.editStepProp(
+                            photo.id,
+                            stepId,
+                            moved.path,
+                            placement,
+                          );
+                        }
+                      }}
+                      // Off a selected text, shape or image: let go of it.
+                      onEmpty={
+                        composite
+                          ? () =>
+                              usePhotoStore
+                                .getState()
+                                .select(photo.id, { kind: 'output' })
+                          : undefined
                       }
                     />
                   ) : null}

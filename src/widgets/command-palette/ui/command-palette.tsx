@@ -39,7 +39,12 @@ import {
   downloadAllPhotos,
   downloadOutput,
 } from '@/src/features/download-image';
-import { copyStepsToAll } from '@/src/features/edit-steps';
+import {
+  copyStepsToAll,
+  LAYER_KEYS,
+  type LayerAction,
+  runLayerAction,
+} from '@/src/features/edit-steps';
 import { startTour } from '@/src/features/guided-tour';
 import { openPhotosFromPicker } from '@/src/features/open-photo';
 import { useHistoryStore } from '@/src/features/photo-history';
@@ -77,6 +82,16 @@ function filterItems(value: string, search: string, keywords?: string[]) {
   if (!words.every((word) => text.includes(word))) return 0;
   return defaultFilter(value, search, keywords);
 }
+
+/** Layer actions offered for the selection, with their keys. */
+const LAYER_COMMANDS: [LayerAction, string][] = [
+  ['duplicate', 'Duplicate'],
+  ['group', 'Put on a layer of its own'],
+  ['ungroup', 'Ungroup'],
+  ['up', 'Move up'],
+  ['down', 'Move down'],
+  ['delete', 'Delete'],
+];
 
 /** ⌘K: tools, photo actions, windows, history and theme in one place. Starred tools and presets come first. */
 export function CommandPalette() {
@@ -209,7 +224,7 @@ export function CommandPalette() {
             </CommandGroup>
           ) : null}
 
-          <CommandGroup heading="Layers">
+          <CommandGroup heading="Elements">
             {layerMenu.flatMap((group, i) =>
               group.items.map((item) => (
                 <CommandItem
@@ -251,6 +266,23 @@ export function CommandPalette() {
           {otherPresets.length ? (
             <CommandGroup heading="Recipes">
               {otherPresets.map((preset) => presetItem(preset))}
+            </CommandGroup>
+          ) : null}
+
+          {photo &&
+          (photo.selection.kind === 'step' ||
+            photo.selection.kind === 'group') ? (
+            <CommandGroup heading="Layer">
+              {LAYER_COMMANDS.map(([action, label]) => (
+                <CommandItem
+                  key={action}
+                  value={`${label} layer`}
+                  onSelect={run(() => runLayerAction(photo.id, action))}
+                >
+                  {label}
+                  <CommandShortcut>{LAYER_KEYS[action]}</CommandShortcut>
+                </CommandItem>
+              ))}
             </CommandGroup>
           ) : null}
 

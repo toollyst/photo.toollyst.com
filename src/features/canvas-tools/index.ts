@@ -5,6 +5,7 @@ export {
   type ShapeTool,
   useCanvasTools,
 } from './model/tools';
+export { useCanvasView } from './model/view';
 export { DrawOverlay } from './ui/draw-overlay';
 export { ToolOptions } from './ui/tool-options';
 export { ToolStrip } from './ui/tool-strip';

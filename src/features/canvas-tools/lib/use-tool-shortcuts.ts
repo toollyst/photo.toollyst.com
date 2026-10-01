@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { isModKey, isTypingTarget } from '@/src/shared/lib/keyboard';
 
 import { type CanvasTool, useCanvasTools } from '../model/tools';
+import { useCanvasView } from '../model/view';
 
 const KEYS: Record<string, CanvasTool | 'shape'> = {
   v: 'move',
@@ -11,14 +12,23 @@ const KEYS: Record<string, CanvasTool | 'shape'> = {
   u: 'shape',
 };
 
-/** V, T, B, E and U pick a tool, as in Photoshop; Escape goes back to Move. */
+/** V, T, B, E and U pick a tool, as in Photoshop; Escape goes back to Move; ⌘R toggles the rulers. */
 export function useToolShortcuts(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isModKey(event) || event.altKey || isTypingTarget(event.target)) {
+      if (isTypingTarget(event.target)) return;
+      // ⌘R shows or hides the rulers, as in Photoshop.
+      if (
+        isModKey(event) &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === 'r'
+      ) {
+        event.preventDefault();
+        useCanvasView.getState().toggleRulers();
         return;
       }
+      if (isModKey(event) || event.altKey) return;
       const { setTool, shape, tool } = useCanvasTools.getState();
       if (event.key === 'Escape' && tool !== 'move') {
         setTool('move');
