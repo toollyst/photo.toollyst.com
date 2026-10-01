@@ -7,6 +7,7 @@ import { FeedbackButton } from '../../../features/send-feedback';
 import { ThemeToggle } from '../../../features/theme-toggle';
 import { LayoutControls } from '../../../features/workspace-layout';
 import { Link } from '../../../shared/host';
+import { Place } from '../../../shared/panels';
 
 function Logo() {
   return (
@@ -48,6 +49,7 @@ export function AppHeader() {
         <CommandPaletteTrigger />
       </div>
       <LayoutControls className="pro-only max-lg:hidden" />
+      <Place name="header" />
       <FeedbackButton />
       <ThemeToggle />
     </header>

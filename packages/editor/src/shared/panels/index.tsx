@@ -22,6 +22,8 @@ export type PlaceProps = {
   'quick-strip': { photoId: string; className?: string };
   'quick-panel': { photoId: string; ad: ReactNode; className?: string };
   start: { quick: boolean };
+  /** In the header, before feedback and the theme: a panel's own button. */
+  header: { className?: string };
 };
 
 export type PlaceName = keyof PlaceProps;
