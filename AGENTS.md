@@ -8,6 +8,7 @@ photo.toollyst.com 에서 작업하는 모든 에이전트가 반드시 지켜�
 - **로그인과 결제는 없습니다.** 수익원은 광고뿐입니다.
 - **서버가 없습니다.** 사진 처리는 브라우저에서 합니다(Canvas, OffscreenCanvas, Web Worker, WASM 등). 사용자의 사진을 서버로 업로드하지 않습니다.
 - **UI/UX는 최고 수준이어야 합니다.** 아래 UI/UX 원칙을 따릅니다.
+- AI·MCP·플랫폼(외부 에이전트, 데스크톱) 계획은 [docs/ai-and-platform.md](docs/ai-and-platform.md)에 있습니다. 사용자가 시작하라고 할 때까지 실행하지 않습니다.
 
 ## 대전제: Vercel 무료(Hobby) 플랜 배포
 
