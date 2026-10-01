@@ -101,13 +101,13 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
   - 계산 필드 `{ prop, apply }`: 프리셋처럼 여러 속성을 한 번에 설정합니다. 바인딩 필드 다음에 적용됩니다.
 - **입력**(`knobs`): 툴은 결과를 얻으려고 사용자가 채우는 칸 몇 개를 `knobs: { <필드>: {} }`로 정합니다. Quick과 도구 페이지는 이 칸만 보여 주고, Pro는 모든 필드를 보여 줍니다. 폼이 짧은 툴은 빼 두면 모든 필드가 입력입니다. 출력(형식, 품질, 용량)은 단계의 출력 레이어가 정하고, Quick의 Save for는 픽셀 크기만 바꿉니다.
 - **사진 위의 입력**: 입력이 사진 위의 자리(크롭·블러 프레임, 글자·로고 상자, 툴 첫 레이어의 `handles`)이면 Quick은 숫자 칸 대신 "Drag the frame on the photo."를 보여 주고, 사진 위에서 끌어서 정합니다(`src/widgets/quick-view/lib/on-photo.ts`). 레시피에서 처음 나오는 하나만 다루고, 자리는 사진마다 따로 남습니다(다른 칸을 바꿔도 각 사진의 자리는 그대로, `editQuickStep`). 크롭처럼 프레임을 바꾸는 단계는 그 단계의 입력 위에, 나머지는 완성된 사진 위에 그립니다. 레시피에서 자리를 바꾸게 하려면 그 단계의 `knobs`에 자리 필드(`placement`, `area` 등)를 넣습니다.
-- `summarize`는 Steps 행의 한 줄 라벨입니다. 가장 좁은 창에서 25자 정도만 들어가므로, 바뀐 슬라이더를 늘어놓을 때는 `packages/tools/labels.ts`의 `listChanges`("… · 3 more")를 씁니다.
+- `summarize`는 Layers 창 행의 한 줄 라벨입니다. 가장 좁은 창에서 25자 정도만 들어가므로, 바뀐 슬라이더를 늘어놓을 때는 `packages/tools/labels.ts`의 `listChanges`("… · 3 more")를 씁니다.
 - 단계는 `{ toolId, values, overrides }`만 저장합니다. 레이어는 `materialize()`로 그때그때 만듭니다.
 - 캔버스 핸들: 툴의 **첫 레이어**의 spec에 `handles`가 있고, 그 속성에 바인딩된 필드가 보이면 캔버스에 드래그 프레임이 나타납니다.
   - `rect` 핸들(crop, blur 영역)은 단계의 **입력** 위에 프레임을 그립니다. `transform` 핸들(오버레이)은 **결과** 위에 상자를 그리고 이동, 크기, 회전을 합니다(모서리는 비율 유지, Shift는 자유. 가운데와 가장자리에 스냅. 방향키 이동, Alt+방향키 크기, `[` `]` 회전).
 - **오버레이 레이어**(`overlay: true`): 렌더러는 투명한 캔버스에 자기만 그리고, 엔진이 입력 위에 불투명도와 블렌드 모드로 얹습니다. 위치는 `prop.transform`(이미지에 대한 % 상자와 회전, 가장자리 밖으로 나갈 수 있음)으로 받고 `placementBox()`로 픽셀로 바꿉니다. `image`(다른 열린 사진을 놓음. `selfFirst: false`인 `photos` 속성, `shapeOf`로 상자가 그림 모양을 따름), `shape`, `fill`(한 가지 색), `text`가 있습니다.
   - `text`는 `position: 'free'`("Anywhere")일 때 `placement` 상자를 씁니다. 글자가 상자를 꽉 채우고(크기는 상자가 정함), 상자는 `handles.aspect(props)`로 글자 모양을 따릅니다. 메인 스레드는 워커와 같은 `text/layout.ts`로 글자를 재므로 상자와 그려진 글자가 맞습니다.
-- **수동 레이어**: 사용자가 Steps 창의 "Add layer"로 엔진 레이어 하나를 직접 추가한 단계입니다. 단계는 `{ toolId: 'layer:<kind>', values: <모든 속성> }`이고(`layerTool`), 이름·아이콘·요약·메뉴 구성은 `packages/tools/layers.ts`에 있습니다. 따로 모드를 두지 않고, 수동 레이어를 선택하면 Settings가 모든 속성을 섹션으로 나눠 보여 주고 캔버스에 상자가 나옵니다. 캔버스는 툴 단계를 선택하면 그 단계까지의 결과를 보여 주지만, 수동 레이어를 선택하면 위에 있는 레이어까지 합친 그림을 보여 줍니다(포토샵처럼. 프레임을 바꾸는 단계 앞까지, `lastInFrame`). 메뉴에 레이어를 넣을 때는 `LOOKS`에 이름과 아이콘을, `layerMenu`에 항목을 추가합니다. Steps 창 머리의 전환으로 Layers 보기(포토샵처럼 최신 단계가 위, Source가 맨 아래, `toollyst:steps-order`에 기억)를 고를 수 있고, 그 위의 Blend·Opacity는 선택한 수동 레이어를 바꿉니다(`src/widgets/steps-panel/ui/blend-bar.tsx`). 끌어 놓는 위치도 화면 순서를 따릅니다.
+- **수동 레이어**: 사용자가 Layers 창의 "Add layer"로 엔진 레이어 하나를 직접 추가한 단계입니다. 단계는 `{ toolId: 'layer:<kind>', values: <모든 속성> }`이고(`layerTool`), 이름·아이콘·요약·메뉴 구성은 `packages/tools/layers.ts`에 있습니다. 따로 모드를 두지 않고, 수동 레이어를 선택하면 Settings가 모든 속성을 섹션으로 나눠 보여 주고 캔버스에 상자가 나옵니다. 캔버스는 툴 단계를 선택하면 그 단계까지의 결과를 보여 주지만, 수동 레이어를 선택하면 위에 있는 레이어까지 합친 그림을 보여 줍니다(포토샵처럼. 프레임을 바꾸는 단계 앞까지, `lastInFrame`). 메뉴에 레이어를 넣을 때는 `LOOKS`에 이름과 아이콘을, `layerMenu`에 항목을 추가합니다. Layers 창(`src/widgets/steps-panel`, 코드 이름은 steps)은 포토샵처럼 최신 레이어가 위, Source가 맨 아래입니다. 목록 위의 Blend·Opacity는 선택한 수동 레이어를 바꿉니다(`blend-bar.tsx`). 끌어 놓는 위치도 화면 순서를 따릅니다. 화면 글에서는 단계(step) 대신 레이어(layer), 숨기기는 Hide/Show라고 씁니다.
 - **동반 레이어**(`companions`): 효과에 글자가 섞인 툴(Disposable Camera, Y2K Digicam, VHS, Polaroid, Photo Strip)은 글자를 툴의 레이어로 두지 않고 `companions: () => [{ toolId: 'layer:text', values, knobs }]`로 둡니다. 툴을 추가하면(Pro, 도구 페이지, 레시피, Quick) 툴 단계와 동반 레이어 단계가 툴 이름의 그룹(`StepGroup.toolId`, 처음부터 열림, "Tool · 2 steps") 하나로 들어가고, 한 번의 Undo로 같이 빠집니다(스토어 `toolSteps`, 렌더는 `withCompanions`). 그래서 사용자는 날짜를 캔버스에서 골라 옮기고 글꼴과 색을 바꿀 수 있습니다. 새 툴에 글자가 들어가면 이렇게 나눕니다.
 - **고정 위치 글자의 상자**: `text` 레이어는 `handles.anchor`로 고정 위치(오른쪽 아래 등)에 그려진 상자(`anchoredBox`)를 알립니다. 캔버스는 그 자리에 상자를 그리고, 끌면 `position: 'free'`와 상자를 한 번의 편집(`editStepProps`)으로 바꿉니다. Settings에서 Anywhere를 골라도 상자가 글자가 있던 자리에서 시작합니다(`freeWhereItWas`).
 - **마스크**: 자기 영역(`scope`)이 없는 모든 pixel 레이어에는 불투명도·블렌드처럼 `MASK_PROPS`가 붙습니다(`layerSchema`, `isMaskable`). 종류는 `none`, `rect`, `ellipse`, `linear`(`prop.line`: 첫 점에서 전부, 둘째 점부터 없음), `subject`, `background`(누끼 모델, `cachedSubjectMask`를 cutout과 같이 씀. 이 마스크를 쓰는 레이어는 `isHeavyLayer`라 Samples와 Quick이 저절로 계산하지 않음), `brush`(`prop.strokes`: 0–1 좌표의 점과 짧은 변에 대한 % 크기)입니다. `maskFeather`(짧은 변에 대한 %)와 `maskInvert`가 있습니다. 워커는 `render/mask.ts`로 알파 마스크를 만들고 `blendOver`가 블렌드한 결과를 마스크 × 불투명도만큼 입력과 섞습니다. 툴은 마스크 필드를 바인딩할 때만 보여 주고, 수동 레이어는 모두 보여 줍니다. blur·pixelate는 예전처럼 `REGION_PROPS`를 씁니다.
@@ -133,7 +133,7 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 **프리셋**은 여러 단계를 한 번에 적용하는 묶음입니다. 한 번의 Undo로 되돌려지고, 적용된 단계는 각각 따로 고칠 수 있습니다.
 
 - 기본 프리셋은 `packages/tools/presets/index.ts`에 `definePreset({ steps: [{ toolId, values }] })`로 둡니다. `values`는 각 툴의 필드 키를 쓰고, 빠진 값은 툴 기본값을 씁니다.
-- 사용자 프리셋은 Steps 창의 "Save steps as preset"으로 저장되고, 이 브라우저의 localStorage에만 남습니다(`src/features/presets`).
+- 사용자 레시피는 Layers 창의 "Save as recipe"로 저장되고, 이 브라우저의 localStorage에만 남습니다(`src/features/presets`).
 - `e2e/presets.spec.ts`가 모든 기본 프리셋을 적용해 보므로, 툴의 필드 키를 바꾸면 프리셋도 함께 고칩니다.
 
 **Lab 모드**는 툴을 만드는 작업실입니다. `?lab`으로 켜고 `?lab=0`으로 끕니다. 툴 목록에 모든 엔진 레이어가 raw 툴로 나오고, Settings에 선택한 단계의 모든 레이어 속성이 보입니다. 레이어를 조합한 뒤 "Copy as tool" 또는 "Copy steps as one tool"로 `defineTool` 코드를 복사해 새 툴의 출발점으로 씁니다. 사용자에게는 알리지 않습니다.
@@ -195,7 +195,7 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
   - grid 목록은 `grid-cols-1`(`minmax(0, 1fr)`)을 쓰고, 텍스트의 flex/grid 부모에는 `min-w-0`을 줍니다.
   - **문구를 자르지 않습니다.** `truncate`, 말줄임, `line-clamp`를 쓰지 않습니다.
   - **한 줄짜리 라벨은 창이 좁아져도 두 줄로 꺾이지 않습니다.** 버튼, 탭, 행 이름(도구, 스텝, 프리셋), 창 헤더, 폼 라벨, 짧은 요약이 여기에 해당합니다. `whitespace-nowrap`을 주고, 가장 좁은 레이아웃(사이드 열 최소 280px, 뷰포트 1024px)에서도 들어갈 자리를 만듭니다.
-    - 자리가 모자라면 글자를 꺾지 말고 배치를 바꿉니다. 덜 중요한 요소를 컨테이너 쿼리로 숨기거나(좁은 Steps 창의 썸네일), 행 버튼을 아이콘만 남겨 줄이거나(스텝/프리셋 행의 Bypass·Remove), 열 수를 자리에 맞춥니다(`repeat(auto-fill, minmax(...))`). 열 수를 뷰포트(`sm:grid-cols-*`)로 정하지 않습니다. 캔버스는 뷰포트보다 좁을 수 있습니다.
+    - 자리가 모자라면 글자를 꺾지 말고 배치를 바꿉니다. 덜 중요한 요소를 컨테이너 쿼리로 숨기거나(좁은 Layers 창의 썸네일), 행 버튼을 아이콘만 남겨 줄이거나(레이어/레시피 행의 Hide·Remove), 열 수를 자리에 맞춥니다(`repeat(auto-fill, minmax(...))`). 열 수를 뷰포트(`sm:grid-cols-*`)로 정하지 않습니다. 캔버스는 뷰포트보다 좁을 수 있습니다.
   - 문장(설명, 안내, 본문, FAQ)과 사용자가 정한 이름(파일 이름, 프리셋 이름)은 `[overflow-wrap:anywhere]`로 줄을 바꿉니다. 문장은 `<p>`에 넣어 라벨과 구분합니다.
   - 알림(toast)이나 확인창처럼 줄일 수 없는 곳에는 `shortenMiddle()`로 가운데를 생략한 이름을 씁니다.
 - **hover, 선택, 항목 추가로 이미 있는 항목의 크기나 위치가 바뀌면 안 됩니다.**
