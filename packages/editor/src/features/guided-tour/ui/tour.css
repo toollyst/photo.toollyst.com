@@ -1,0 +1,87 @@
+/*
+ * Restyles driver.js with the design tokens. Loaded with the tour, not with
+ * the app. Selectors pair `.photo-tour` with driver's classes so they win over
+ * driver.css, which is imported just before this file.
+ */
+@reference '@photo/ui/globals.css';
+@reference '../../../styles/editor.css';
+
+.driver-popover.photo-tour {
+  @apply max-w-80 min-w-64 rounded-xl border border-border bg-popover p-4 font-sans text-popover-foreground shadow-lg;
+}
+
+.photo-tour .driver-popover-title {
+  @apply pr-6 font-heading text-base leading-snug font-semibold;
+}
+
+.photo-tour .driver-popover-description {
+  @apply mt-1.5 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere];
+}
+
+.photo-tour .driver-popover-description kbd {
+  @apply inline-flex h-5 items-center rounded-sm bg-muted px-1 font-sans text-xs font-medium text-foreground;
+}
+
+.photo-tour .driver-popover-close-btn {
+  @apply top-2 right-2 grid size-7 place-items-center rounded-md text-lg text-muted-foreground transition-colors;
+}
+
+.photo-tour .driver-popover-close-btn:hover,
+.photo-tour .driver-popover-close-btn:focus-visible {
+  @apply bg-muted text-foreground;
+}
+
+.photo-tour .driver-popover-footer {
+  @apply mt-4 gap-3;
+}
+
+.photo-tour .driver-popover-progress-text {
+  @apply text-xs whitespace-nowrap text-muted-foreground;
+}
+
+.photo-tour .driver-popover-navigation-btns {
+  @apply gap-2;
+}
+
+.photo-tour .driver-popover-navigation-btns button + button {
+  @apply ml-0;
+}
+
+.photo-tour .driver-popover-footer-btn {
+  @apply inline-flex h-8 items-center rounded-lg border border-border bg-background px-3 text-sm font-medium whitespace-nowrap text-foreground transition-colors;
+}
+
+.photo-tour .driver-popover-footer-btn:hover {
+  @apply bg-muted;
+}
+
+.photo-tour .driver-popover-next-btn {
+  @apply border-transparent bg-primary text-primary-foreground;
+}
+
+.photo-tour .driver-popover-next-btn:hover {
+  @apply bg-primary/80;
+}
+
+.photo-tour .driver-popover-footer-btn:focus-visible,
+.photo-tour .driver-popover-close-btn:focus-visible {
+  @apply ring-3 ring-ring/50 outline-none;
+}
+
+.photo-tour .driver-popover-btn-disabled {
+  @apply invisible;
+}
+
+/* driver draws the arrow from borders; only the side facing the target shows. */
+.photo-tour .driver-popover-arrow-side-left {
+  border-left-color: var(--popover);
+}
+.photo-tour .driver-popover-arrow-side-right {
+  border-right-color: var(--popover);
+}
+.photo-tour .driver-popover-arrow-side-top {
+  border-top-color: var(--popover);
+}
+.photo-tour .driver-popover-arrow-side-bottom {
+  border-bottom-color: var(--popover);
+}

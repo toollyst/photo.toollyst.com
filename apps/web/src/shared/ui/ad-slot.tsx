@@ -1,5 +1,5 @@
+import { cn } from '@photo/ui/lib/utils';
 import { type AdZone, adsConfig } from '@/src/shared/config/ads';
-import { cn } from '@/src/shared/lib/utils';
 import { AdfitUnit } from '@/src/shared/ui/adfit-unit';
 
 /** Matches the AdFit unit (320×100). The size is fixed so the layout never shifts. */

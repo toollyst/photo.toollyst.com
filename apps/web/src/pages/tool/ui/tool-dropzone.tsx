@@ -1,14 +1,16 @@
 'use client';
 
+import {
+  COMPACT_QUERY,
+  matchesQuery,
+  PhotoDropzone,
+  toolRecipe,
+  useAppViewStore,
+  useLayoutStore,
+  usePhotoStore,
+} from '@photo/editor';
 import { getTool } from '@photo/engine-tools';
 import { useEffect } from 'react';
-
-import { usePhotoStore } from '@/src/entities/photo';
-import { useAppViewStore } from '@/src/features/app-view';
-import { PhotoDropzone } from '@/src/features/open-photo';
-import { toolRecipe } from '@/src/features/presets';
-import { useLayoutStore } from '@/src/features/workspace-layout';
-import { COMPACT_QUERY, matchesQuery } from '@/src/shared/lib/use-media-query';
 
 /**
  * The tool page's drop target. While the page is shown, every photo opened

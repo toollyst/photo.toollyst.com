@@ -1,0 +1,48 @@
+import { renderEngine, type Size } from '@photo/engine';
+import { createImageAsset } from '../../../shared/lib/image';
+
+import type { Photo } from '../model/types';
+
+export type CreatedPhoto = {
+  photo: Photo;
+  /** Set when the file was too large for this device and opened scaled down. */
+  original?: Size;
+};
+
+/**
+ * Opens a file as a photo. The render worker decodes it once, off the main
+ * thread, and keeps the pixels for the steps; this side only gets the size
+ * and a thumbnail, so a large photo never blocks the page.
+ */
+export async function createPhoto(
+  blob: Blob,
+  name: string,
+): Promise<CreatedPhoto> {
+  const id = crypto.randomUUID();
+  let info: Awaited<ReturnType<typeof renderEngine.open>>;
+  try {
+    info = await renderEngine.open(id, blob);
+  } catch (error) {
+    renderEngine.close(id);
+    throw error;
+  }
+  const source = await createImageAsset(info.file ?? blob, {
+    width: info.width,
+    height: info.height,
+    thumbBlob: info.thumb,
+  });
+  const now = Date.now();
+  return {
+    photo: {
+      id,
+      name,
+      source,
+      steps: [],
+      groups: {},
+      selection: { kind: 'output' },
+      createdAt: now,
+      updatedAt: now,
+    },
+    original: info.original,
+  };
+}

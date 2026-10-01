@@ -1,14 +1,17 @@
 'use client';
 
+import {
+  PhotoDropzone,
+  showSamples,
+  startTour,
+  useAppViewStore,
+  useFeedbackStore,
+  useFirstVisitTour,
+} from '@photo/editor';
 import { listedTools } from '@photo/engine-tools';
 import { Button } from '@photo/ui/components/button';
 import { CompassIcon, LayoutGridIcon, ShieldCheckIcon } from 'lucide-react';
 import Link from 'next/link';
-import { useAppViewStore } from '@/src/features/app-view';
-import { startTour, useFirstVisitTour } from '@/src/features/guided-tour';
-import { PhotoDropzone } from '@/src/features/open-photo';
-import { showSamples } from '@/src/features/samples';
-import { useFeedbackStore } from '@/src/features/send-feedback';
 import { siteConfig } from '@/src/shared/config/site';
 import {
   faqSchema,

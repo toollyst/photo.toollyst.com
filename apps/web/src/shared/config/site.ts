@@ -1,9 +1,10 @@
+import { appConfig } from '@photo/editor/config';
+
 export const siteConfig = {
-  name: 'Toollyst Photo',
+  name: appConfig.name,
   url: 'https://photo.toollyst.com',
   locale: 'en_US',
-  /** Where feedback emails go. */
-  contactEmail: 'dev.chamomile@gmail.com',
+  contactEmail: appConfig.contactEmail,
   description:
     'Photo tools that run in your browser. Stack tools on a photo, reorder them, and download the result. Nothing is uploaded.',
   /**

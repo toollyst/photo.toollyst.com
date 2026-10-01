@@ -1,0 +1,188 @@
+/*
+ * The editor's tokens and utilities. `globals.css` is owned by the shadcn CLI
+ * (@photo/ui), so project tokens live here and extend it instead of editing
+ * it. The app imports this after the ui stylesheet.
+ */
+
+:root {
+  --brand: oklch(0.488 0.243 264.376);
+  --brand-foreground: oklch(0.985 0 0);
+  --success: oklch(0.52 0.14 155);
+  --warning: oklch(0.56 0.15 60);
+  --checker: oklch(0.93 0.004 264);
+  --histogram-red: oklch(0.63 0.22 27);
+  --histogram-green: oklch(0.65 0.18 145);
+  --histogram-blue: oklch(0.55 0.2 260);
+}
+
+.dark {
+  --brand: oklch(0.707 0.165 254.624);
+  --brand-foreground: oklch(0.145 0 0);
+  --success: oklch(0.76 0.14 155);
+  --warning: oklch(0.8 0.13 75);
+  --checker: oklch(0.2 0.004 264);
+  --histogram-red: oklch(0.7 0.19 25);
+  --histogram-green: oklch(0.75 0.17 145);
+  --histogram-blue: oklch(0.68 0.16 255);
+}
+
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-checker: var(--checker);
+  --color-histogram-red: var(--histogram-red);
+  --color-histogram-green: var(--histogram-green);
+  --color-histogram-blue: var(--histogram-blue);
+}
+
+@utility bg-checkerboard {
+  background-color: var(--muted);
+  background-image: conic-gradient(
+    var(--checker) 25%,
+    transparent 0 50%,
+    var(--checker) 0 75%,
+    transparent 0
+  );
+  background-size: 16px 16px;
+}
+
+/*
+ * Workspace windows hidden with the layout controls. `data-ws-hide` on <html>
+ * lists them and is set before the first paint (see features/workspace-layout).
+ * Unlayered, so these win over utility classes. Phones use the bottom tabs.
+ */
+@media (width >= 64rem) {
+  [data-ws-hide~='photos'] :is(.ws-photos, .ws-left-stack),
+  [data-ws-hide~='steps'] :is(.ws-steps, .ws-left-stack),
+  [data-ws-hide~='tools'] :is(.ws-tools, .ws-right-stack),
+  [data-ws-hide~='settings'] :is(.ws-settings, .ws-right-stack),
+  [data-ws-hide~='photos'][data-ws-hide~='steps'] :is(.ws-left, .ws-left-edge),
+  [data-ws-hide~='tools'][data-ws-hide~='settings']
+    :is(.ws-right, .ws-right-edge) {
+    display: none;
+  }
+
+  [data-ws-hide~='steps'] .ws-photos,
+  [data-ws-hide~='settings'] .ws-tools {
+    flex: 1 1 0;
+  }
+}
+
+/*
+ * History state from <html data-history> (see features/photo-history/model/hint),
+ * set before the first paint so icons and labels never switch after load.
+ */
+:root:not([data-history='on']) .history-when-on,
+:root:not([data-history='unavailable']) .history-when-unavailable,
+:root:is([data-history='on'], [data-history='unavailable']) .history-when-off {
+  display: none;
+}
+
+.history-tone {
+  color: var(--muted-foreground);
+}
+
+:root[data-history='on'] .history-tone {
+  color: var(--success);
+}
+
+:root[data-history='unavailable'] .history-tone {
+  color: var(--warning);
+}
+
+:root .history-tone.history-busy {
+  color: var(--brand);
+}
+
+:root .history-tone.history-error {
+  color: var(--destructive);
+}
+
+/* While saved photos load, show that instead of "No photos yet". */
+.photos-restoring {
+  display: none;
+}
+
+:root[data-history-restoring] .photos-restoring {
+  display: flex;
+}
+
+:root[data-history-restoring] .photos-empty {
+  display: none;
+}
+
+/* The theme picked last time, from <html data-theme-choice>. */
+:root:is([data-theme-choice='light'], [data-theme-choice='dark'])
+.theme-when-system,
+:root:not([data-theme-choice='light']) .theme-when-light,
+:root:not([data-theme-choice='dark']) .theme-when-dark {
+  display: none;
+}
+
+/* Title bar column toggles look off when their whole column is hidden. */
+.ws-toggle-left,
+.ws-toggle-right {
+  color: var(--foreground);
+}
+
+:root[data-ws-hide~='photos'][data-ws-hide~='steps'] .ws-toggle-left,
+:root[data-ws-hide~='tools'][data-ws-hide~='settings'] .ws-toggle-right {
+  color: var(--muted-foreground);
+}
+
+/* A saved workspace with an open photo: keep the start page and tabs out of
+   the way until the photo is restored, so they don't flash first. */
+.ws-canvas-restoring {
+  display: none;
+}
+
+:root[data-history-restoring-canvas] .ws-canvas-restoring {
+  display: flex;
+}
+
+:root[data-history-restoring-canvas] .ws-start-content {
+  display: none;
+}
+
+:root[data-history-restoring-canvas] .ws-tabs {
+  visibility: hidden;
+}
+
+/*
+ * Quick and Pro, from <html data-app-view> (see features/app-view), set
+ * before the first paint. No attribute means Quick, as on a first visit.
+ * Unlayered, so they win over the responsive utilities.
+ */
+:root:not([data-app-view='pro']) .pro-only,
+:root[data-app-view='pro'] .quick-only {
+  display: none;
+}
+
+.view-option {
+  background: transparent;
+}
+
+:root:not([data-app-view='pro']) .view-option[data-view-option='quick'],
+:root[data-app-view='pro'] .view-option[data-view-option='pro'] {
+  @apply bg-background text-foreground shadow-sm;
+}
+
+/* Phones in Quick: one scrolling column, picture first, then photos, recipes and settings. */
+@media (width < 64rem) {
+  :root:not([data-app-view='pro']) .ws-row {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  :root:not([data-app-view='pro']) .ws-main {
+    display: flex;
+    flex: none;
+  }
+
+  :root:not([data-app-view='pro']) .ws-quick-stage {
+    flex: none;
+    height: 56svh;
+  }
+}

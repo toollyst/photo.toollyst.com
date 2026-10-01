@@ -100,6 +100,34 @@
       "assist": {
         "enabled": false
       }
+    },
+    {
+      "includes": ["packages/editor/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next", "next/**"],
+                    "message": "The editor knows no router: links and images come from the host (shared/host)."
+                  },
+                  {
+                    "group": ["@/**"],
+                    "message": "The editor is a package: import inside it by relative path, never the app's alias."
+                  },
+                  {
+                    "group": ["@photo/editor", "@photo/editor/**"],
+                    "message": "Inside the editor, import by relative path."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

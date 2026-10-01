@@ -1,3 +1,7 @@
+'use client';
+
+import './host';
+
 import { Toaster } from '@photo/ui/components/toast';
 import { TooltipProvider } from '@photo/ui/components/tooltip';
 import { ThemeProvider } from 'next-themes';
