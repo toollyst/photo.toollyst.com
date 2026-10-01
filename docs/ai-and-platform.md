@@ -230,11 +230,12 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 - `packages/director-http`: localhost MCP Streamable HTTP(`initialize`가 세션 `Mcp-Session-Id`를 열고, 요청마다 JSON으로 답함, GET 405, DELETE로 끝냄, 끊긴 요청은 취소). 모든 요청에 짝지은 에이전트의 bearer 토큰(매번 확인: 짝을 지우면 다음 메시지가 401), Origin·Host 검사(웹 페이지와 DNS rebinding 막음). 짝짓기(`createPairings`: 토큰은 해시만, 에이전트마다 모드). `./testing`의 `connectHttp`는 Claude Code가 붙는 것과 같은 HTTP 클라이언트. 단위 테스트 10개.
 - `platform`의 `AgentHost`(+ 계약, 메모리 구현), `packages/platform-desktop`(preload 다리 위의 구현, `./main`은 데이터 폴더 파일: FileStore 계약 통과, 폴더 밖 경로 거부).
 - `editor-assistant`: `startAgents()`(AgentHost의 세션을 창의 Director로; Caller의 scope는 지금 모드를 읽어 바꾸면 다음 호출부터), Connections(`connectionsPanel`: 패널 정의의 새 `overlay`로 그리는 대화상자, ⌘K).
-- `packages/distribution-desktop`, `apps/desktop`(Electron 44, `app://photo/`로 정적 빌드 서빙, sandbox·contextIsolation, 텍스트 편집만 있는 메뉴(⌘Z·⌘R 등은 페이지로), 한 인스턴스, `electron-updater`(패키지된 앱에서만, GitHub Releases `toollyst/photo.toollyst.com`), `electron-builder`(macOS dmg·zip, 아이콘 `build/icon.svg`). 포트 17468 고정(이미 쓰이면 Connections에 이유가 나옴).
+- `packages/distribution-desktop`, `apps/desktop`(Electron 44, `app://photo/`로 정적 빌드 서빙, sandbox·contextIsolation, 텍스트 편집만 있는 메뉴(⌘Z·⌘R 등은 페이지로), 한 인스턴스, `electron-updater`(패키지된 앱에서만, GitHub Releases: 소스 저장소가 비공개라 공개 저장소 `toollyst/photo-desktop`), `electron-builder`(macOS universal dmg·zip, 아이콘 `build/icon.svg`). 포트 17468 고정(이미 쓰이면 Connections에 이유가 나옴).
 - 에디터의 화면 글이 "this browser"를 직접 쓰지 않음: 호스트의 `words`(`hostWords()`), desktop은 "this app".
 - Electron E2E `apps/desktop/test-e2e/agents.spec.ts`: 짝짓기 → HTTP로 붙기 → 제안 → Accept, `render_photo`, 모드 바꾸기·지우기(401), 다시 켜도 짝과 기록이 남음, 웹 페이지 Origin 403, 포트가 쓰일 때.
 - **계획과 다른 것**: 모드는 "처음 부를 때"가 아니라 **짝지을 때** 고릅니다. 처음 부를 때 묻으면 에이전트의 연결 시간 제한(Claude Code 약 30초) 안에 사람이 답해야 해서입니다. 짝짓기 화면에서 무엇이 어디로 가는지 먼저 보여 주는 것이 동의입니다.
 - 이어서(2026-10-02): CSP(실제 네트워크로 HEIC·배경 지우기·샘플 확인), `mailto:`를 메일 앱으로, 헤더의 Connections 버튼(에이전트가 붙어 있으면 점), 시스템이 넘긴 파일 열기(`platform`의 `OpenedFiles`: desktop은 File › Open·Finder·Dock·실행 인자와 `fileAssociations`, 웹은 W 단계의 `file_handlers`·`launchQueue`).
+- **desktop은 Pro만, 웹은 Quick과 Pro**(2026-10-02 사용자 결정). 웹은 `/desktop` 페이지와 Start·헤더·⌘K에서 Mac 앱을 권함("더 하려면 앱을 받으세요"). 다운로드는 첫 릴리스 전까지 "Coming soon".
 - 실제 Claude Code(`claude -p --mcp-config`)로 붙여 제안까지 확인함. Claude Desktop(`mcp-remote`)은 아직.
 - **남은 것**: macOS 서명·공증(Apple Developer ID 필요, 없으면 자동 업데이트도 안 됨), 첫 릴리스, Claude Desktop 확인, Windows.
 
