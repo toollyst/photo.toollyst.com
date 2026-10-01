@@ -34,8 +34,16 @@ test('a paired agent sees the open photos, and its edit waits for Accept', async
   const { url, token } = await pairAgent(page, 'Claude Code');
   expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
 
+  // The header's Connections button shows a dot while an agent is on.
+  const status = page.getByRole('banner').getByRole('button', {
+    name: /^Connections/,
+  });
+  await expect(status).toHaveAccessibleName('Connections');
   const agent = await connectHttp(url, token);
   await expect(page.getByText('Claude Code connected')).toBeVisible();
+  await expect(status).toHaveAccessibleName(
+    'Connections · Claude Code connected',
+  );
 
   const tools = (await agent.listTools()).map((tool) => tool.name);
   expect(tools).toEqual(
@@ -76,6 +84,10 @@ test('a paired agent sees the open photos, and its edit waits for Accept', async
   await expect(row).toContainText('Connected');
   expect(await agent.close()).toBe(204);
   await expect(row).toContainText('Last connected');
+  await page.keyboard.press('Escape');
+  await expect(status).toHaveAccessibleName('Connections');
+  await status.click();
+  await expect(page.getByRole('dialog', { name: 'Connections' })).toBeVisible();
 });
 
 test('what an agent may do changes at once, and removing it cuts it off', async ({
@@ -182,7 +194,10 @@ test('Connections says so when the port is taken', async ({
   );
   try {
     const { page } = await launch();
-    await page.getByRole('button', { name: 'Connections' }).click();
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: 'Connections' })
+      .click();
     await expect(page.getByRole('alert')).toContainText(
       `port ${mcpPort} is in use`,
     );
