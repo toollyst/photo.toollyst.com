@@ -402,6 +402,11 @@ test('the tone curve bends tones per channel, by keyboard and pointer', async ({
   };
   expect(await output()).toEqual([54, 54, 54]);
 
+  // Behind the curve, faintly, the levels going in, as in Lightroom.
+  const backdrop = settingsPanel.getByTestId('curve-backdrop');
+  await expect(backdrop.locator('path')).toHaveCount(3);
+  await expect(backdrop.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+
   const point = (name: RegExp) =>
     settingsPanel.getByRole('button', { name, exact: false });
   // Arrow keys move a point a level at a time, Shift ten.

@@ -30,6 +30,7 @@ import { freeWhereItWas } from '@/src/features/canvas-handles';
 import { TileDownloads } from '@/src/features/download-image';
 import { Histogram } from '@/src/features/histogram';
 import {
+  CurveBackdrop,
   copyToolSnippet,
   LayerInspector,
   ToolForm,
@@ -338,24 +339,36 @@ function PhotoSettings({ photo }: { photo: Photo }) {
               }
             />
           ) : null}
-          <ToolForm
-            tool={tool}
-            request={step}
-            idPrefix={step.id}
-            onChange={(values) =>
-              usePhotoStore
-                .getState()
-                .updateStepValues(
-                  photo.id,
-                  step.id,
-                  freeWhereItWas(step, values, node.frame),
-                )
+          {/* The levels going into the step, behind a curve as in Lightroom. */}
+          <CurveBackdrop.Provider
+            value={
+              <Histogram
+                photoId={photo.id}
+                frame={node.input}
+                decorative
+                className="h-full rounded-none bg-transparent"
+              />
             }
-            knobs={step.knobs}
-            onKnobsChange={(knobs) =>
-              usePhotoStore.getState().setStepKnobs(photo.id, step.id, knobs)
-            }
-          />
+          >
+            <ToolForm
+              tool={tool}
+              request={step}
+              idPrefix={step.id}
+              onChange={(values) =>
+                usePhotoStore
+                  .getState()
+                  .updateStepValues(
+                    photo.id,
+                    step.id,
+                    freeWhereItWas(step, values, node.frame),
+                  )
+              }
+              knobs={step.knobs}
+              onKnobsChange={(knobs) =>
+                usePhotoStore.getState().setStepKnobs(photo.id, step.id, knobs)
+              }
+            />
+          </CurveBackdrop.Provider>
         </div>
         {lab ? (
           <LayerInspector

@@ -37,10 +37,13 @@ export function Histogram({
   photoId,
   frame,
   className,
+  decorative = false,
 }: {
   photoId: string;
   frame: Frame;
   className?: string;
+  /** Behind something else (the curve editor): not announced. */
+  decorative?: boolean;
 }) {
   const [paths, setPaths] = useState<Paths | null>(null);
 
@@ -61,8 +64,9 @@ export function Histogram({
 
   return (
     <svg
-      role="img"
-      aria-label="Histogram"
+      role={decorative ? undefined : 'img'}
+      aria-label={decorative ? undefined : 'Histogram'}
+      aria-hidden={decorative || undefined}
       viewBox={`0 0 256 ${HISTOGRAM_HEIGHT}`}
       preserveAspectRatio="none"
       className={cn('block h-16 w-full rounded-lg bg-muted', className)}
