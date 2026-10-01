@@ -37,8 +37,10 @@ const example = (
   name: string,
   output: SampleExample['output'],
   sourceSize: number,
+  /** Another example's photo, when this preset is shown on the same one. */
+  sourceOf = name,
 ): SampleExample => ({
-  source: `${cdnConfig.assets}/photo/samples/${name}-source.jpg`,
+  source: `${cdnConfig.assets}/photo/samples/${sourceOf}-source.jpg`,
   preview: `${cdnConfig.assets}/photo/samples/${name}-result.webp`,
   output,
   sourceSize,
@@ -168,6 +170,18 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
           'portrait-mode',
           { width: 1200, height: 800, type: 'image/jpeg', size: 135144 },
           179746,
+        ),
+      },
+      {
+        presetId: 'subject-pop',
+        tag: 'Portraits · Products',
+        title: 'Make the subject pop',
+        tip: 'The background darker and duller; the subject stays as it is.',
+        example: example(
+          'subject-pop',
+          { width: 1200, height: 800, type: 'image/jpeg', size: 185790 },
+          179746,
+          'portrait-mode',
         ),
       },
     ],

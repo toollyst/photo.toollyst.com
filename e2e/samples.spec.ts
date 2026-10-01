@@ -61,7 +61,7 @@ test('the Samples tab shows every preset on the sample photo', async ({
   ).toHaveCount(presetCount + 1);
   await expect(
     page.getByRole('img', { name: /^An example photo / }),
-  ).toHaveCount(3);
+  ).toHaveCount(4);
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'on the Samples tab');
 
@@ -180,7 +180,7 @@ test('an example that fails to load says so instead of a broken image', async ({
       route.fulfill({ contentType: 'image/webp', body: 'not an image' }),
   );
   await page.getByRole('tab', { name: 'Samples' }).click();
-  await expect(page.getByText('Couldn’t load this example')).toHaveCount(3);
+  await expect(page.getByText('Couldn’t load this example')).toHaveCount(4);
   await expect(
     page.getByRole('img', { name: /^An example photo / }),
   ).toHaveCount(0);
