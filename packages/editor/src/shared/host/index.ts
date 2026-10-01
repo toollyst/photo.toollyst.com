@@ -5,6 +5,7 @@ export {
   type HostImageProps,
   type HostLinkProps,
   type HostWords,
+  hostViews,
   hostWords,
   registerHost,
 } from './host';

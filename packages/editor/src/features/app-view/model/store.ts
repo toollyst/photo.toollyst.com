@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { hostViews } from '../../../shared/host';
 import { settings } from '../../../shared/platform';
 import {
   type AppView,
@@ -14,6 +15,8 @@ type AppViewState = {
 };
 
 function read(): AppView {
+  const offered = hostViews();
+  if (offered.length === 1) return offered[0];
   try {
     return settings().get(VIEW_STORAGE_KEY) === 'pro' ? 'pro' : 'quick';
   } catch {
@@ -25,6 +28,8 @@ export const useAppViewStore = create<AppViewState>()((set) => ({
   view: 'quick',
   load: () => set({ view: read() }),
   setView: (view) => {
+    // A host with one view (the desktop app: Pro) never switches.
+    if (!hostViews().includes(view)) return;
     try {
       settings().set(VIEW_STORAGE_KEY, view);
     } catch {

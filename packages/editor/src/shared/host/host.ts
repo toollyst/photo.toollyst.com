@@ -52,6 +52,12 @@ export type Host = {
   Image: ComponentType<HostImageProps>;
   /** Where the editor runs, in words; the web's when not given. */
   words?: HostWords;
+  /**
+   * The views it offers: Quick and Pro on the web (the default); one view
+   * (the desktop app: Pro) hides the switch and fixes the view. The page's
+   * <html data-app-view> must then name it, for the first paint.
+   */
+  views?: readonly ('quick' | 'pro')[];
 };
 
 let host: Host | null = null;
@@ -64,6 +70,10 @@ export function getHost(): Host {
   if (!host) throw new Error('No host was registered.');
   return host;
 }
+
+/** The views the host offers, Quick first when both. */
+export const hostViews = (): readonly ('quick' | 'pro')[] =>
+  host?.views?.length ? host.views : ['quick', 'pro'];
 
 /** How to name where the editor runs, as the host says. */
 export const hostWords = (): HostWords => host?.words ?? WEB_WORDS;

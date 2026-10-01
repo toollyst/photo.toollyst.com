@@ -1,5 +1,6 @@
 'use client';
 
+import { hostViews } from '../../../shared/host';
 import { cn } from '../../../shared/lib/utils';
 
 import type { AppView } from '../model/document';
@@ -17,6 +18,8 @@ const VIEWS: { id: AppView; label: string; hint: string }[] = [
 export function ViewSwitch({ className }: { className?: string }) {
   const view = useAppViewStore((s) => s.view);
   const setView = useAppViewStore((s) => s.setView);
+  // Nothing to switch between where the host offers one view.
+  if (hostViews().length < 2) return null;
   return (
     <fieldset
       data-tour="view-switch"
