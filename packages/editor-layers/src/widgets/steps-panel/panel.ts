@@ -1,5 +1,5 @@
+import { definePanel } from '@photo/editor';
 import { LayersIcon } from 'lucide-react';
-import { definePanel } from '../../shared/panels';
 import { StepsPanel } from './ui/steps-panel';
 
 /** What is stacked on the photo, newest on top. On phones it shares the Photos tab. */

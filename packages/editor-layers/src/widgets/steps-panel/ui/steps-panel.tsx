@@ -1,5 +1,40 @@
 'use client';
 
+import {
+  AddLayerMenu,
+  BOARD_TOOL,
+  CopyStepsButton,
+  currentStepDrag,
+  endStepDrag,
+  formatBytes,
+  formatDimensions,
+  formatImageType,
+  GroupActions,
+  groupSpan,
+  inputAt,
+  isStepOn,
+  outputOf,
+  Panel,
+  type Photo,
+  type PhotoResults,
+  percentChange,
+  SavePresetButton,
+  SavePresetDialog,
+  type Selection,
+  type Step,
+  StepActions,
+  type StepRow,
+  showCanvas,
+  showNewStep,
+  showTools,
+  startStepDrag,
+  stepRows,
+  stepZone,
+  usePhotoStore,
+  usePicked,
+  zoneSpans,
+} from '@photo/editor';
+import { Image } from '@photo/editor/host';
 import { valuesOf } from '@photo/engine';
 import { getTool, presets } from '@photo/engine-tools';
 import {
@@ -9,6 +44,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@photo/ui/components/empty';
+import { cn } from '@photo/ui/lib/utils';
 import { IconButton } from '@photo/ui-fields';
 import {
   BookmarkIcon,
@@ -21,47 +57,6 @@ import {
   SquareStackIcon,
 } from 'lucide-react';
 import { Fragment, useEffect, useState } from 'react';
-import {
-  BOARD_TOOL,
-  groupSpan,
-  inputAt,
-  isStepOn,
-  outputOf,
-  type Photo,
-  type PhotoResults,
-  type Selection,
-  type Step,
-  type StepRow,
-  stepRows,
-  stepZone,
-  usePhotoStore,
-  zoneSpans,
-} from '../../../entities/photo';
-import { AddLayerMenu } from '../../../features/add-layer';
-import {
-  CopyStepsButton,
-  currentStepDrag,
-  endStepDrag,
-  GroupActions,
-  StepActions,
-  startStepDrag,
-  usePicked,
-} from '../../../features/edit-steps';
-import { SavePresetButton, SavePresetDialog } from '../../../features/presets';
-import {
-  showCanvas,
-  showNewStep,
-  showTools,
-} from '../../../features/workspace-layout';
-import { Image } from '../../../shared/host';
-import {
-  formatBytes,
-  formatDimensions,
-  formatImageType,
-  percentChange,
-} from '../../../shared/lib/format';
-import { cn } from '../../../shared/lib/utils';
-import { Panel } from '../../../shared/ui/panel';
 
 type DropMark = { key: string; edge: 'before' | 'after' } | null;
 
