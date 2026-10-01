@@ -250,7 +250,7 @@ test('a manual layer is edited over the whole picture, later layers included', a
   const { stepsPanel, toolsPanel, canvas } = ui(page);
   await addLayer(page, 'Shape', 'Rectangle');
   await addLayer(page, 'Fill', 'Color');
-  await expect(canvas.getByText('Recalculating')).toHaveCount(0, {
+  await expect(canvas.locator('[aria-busy="true"]')).toHaveCount(0, {
     timeout: 20_000,
   });
 
@@ -269,12 +269,17 @@ test('a manual layer is edited over the whole picture, later layers included', a
     .toBeGreaterThan(240);
 });
 
-test('a step that reframes the photo stops layers before it from being picked', async ({
+test('a frame over layers stops them from being picked; canvas changes do not', async ({
   page,
 }) => {
   const { stepsPanel, toolsPanel } = ui(page);
   await addLayer(page, 'Shape', 'Rectangle');
+  // Resizing is a canvas change, under every layer: the shape still picks.
   await toolsPanel.getByRole('button', { name: 'Resize Image' }).click();
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await expect(page.getByTestId('canvas-picker')).toHaveCount(1);
+  // A border reframes everything under it.
+  await toolsPanel.getByRole('button', { name: 'Add Border' }).click();
   await stepsPanel.getByRole('button', { name: /^Output/ }).click();
   await expect(page.getByTestId('canvas-picker')).toHaveCount(0);
 });
@@ -327,46 +332,23 @@ test('the Layers tab adds layers by click or drag, like tools', async ({
     .dragTo(stepsPanel.getByRole('button', { name: /^Text “Your text”/ }), {
       targetPosition: { x: 40, y: 2 },
     });
+  // Newest on top: above the text means over it.
   const rows = stepsPanel.getByRole('listitem');
-  await expect(rows.nth(1)).toContainText('Ellipse');
-  await expect(rows.nth(2)).toContainText('Your text');
+  await expect(rows.nth(0)).toContainText('Ellipse');
+  await expect(rows.nth(1)).toContainText('Your text');
 });
 
-test('layers list the newest on top, with blend and opacity', async ({
+test('layers list the newest on top, and a drag puts one over another', async ({
   page,
 }) => {
-  const { stepsPanel, settingsPanel } = ui(page);
+  const { stepsPanel } = ui(page);
   await addLayer(page, 'Fill', 'Color');
   await addLayer(page, 'Text');
   const rows = stepsPanel.getByRole('listitem');
-  // The add buttons sit on top, then the text, the fill, and the photo last.
-  await expect(rows.nth(1)).toContainText('Your text');
-  await expect(rows.nth(2)).toContainText('Color fill');
+  // The text on top, then the fill, and the photo last.
+  await expect(rows.nth(0)).toContainText('Your text');
+  await expect(rows.nth(1)).toContainText('Color fill');
   await expect(rows.last()).toContainText('Source');
-
-  // Blend and opacity belong to the selected layer you added.
-  const blend = stepsPanel.getByRole('combobox', { name: 'Blend mode' });
-  const opacity = stepsPanel.getByRole('spinbutton', { name: 'Opacity' });
-  await stepsPanel.getByRole('button', { name: /^Source/ }).click();
-  await expect(opacity).toBeDisabled();
-  await stepsPanel.getByRole('button', { name: /^Color fill/ }).click();
-  await expect(opacity).toBeEnabled();
-  await expect(opacity).toHaveValue('100');
-  await opacity.fill('50');
-  await opacity.press('Enter');
-  await expect(
-    settingsPanel.getByRole('spinbutton', { name: 'Opacity', exact: true }),
-  ).toHaveValue('50');
-  await blend.selectOption('Multiply');
-  await expect(
-    settingsPanel.getByRole('combobox', { name: 'Blend mode' }),
-  ).toHaveValue('multiply');
-  // One undo per change, as from Settings.
-  await blend.blur();
-  await opacity.blur();
-  await page.keyboard.press('ControlOrMeta+z');
-  await expect(blend).toHaveValue('source-over');
-  await expect(opacity).toHaveValue('50');
 
   // Dragged onto the top half of the text, the fill goes over it.
   await stepsPanel
@@ -374,8 +356,8 @@ test('layers list the newest on top, with blend and opacity', async ({
     .dragTo(stepsPanel.getByRole('button', { name: /^Text “Your text”/ }), {
       targetPosition: { x: 40, y: 2 },
     });
-  await expect(rows.nth(1)).toContainText('Color fill');
-  await expect(rows.nth(2)).toContainText('Your text');
+  await expect(rows.nth(0)).toContainText('Color fill');
+  await expect(rows.nth(1)).toContainText('Your text');
 });
 
 test('⌘K lists layers too', async ({ page }) => {

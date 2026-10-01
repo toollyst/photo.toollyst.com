@@ -143,26 +143,77 @@ test('photos opened later get the recipe as it is set', async ({ page }) => {
   );
 });
 
-/** The middle pixel of the picture on Quick's stage, once it is computed. */
-async function stagePixel(page: Page) {
+/**
+ * Mean RGB of `size`×`size` patches of the picture on Quick's stage (the
+ * canvas of the worker's pixels, or the source photo), at fractions of its
+ * width and height, once it is computed and drawn.
+ */
+async function stagePatches(
+  page: Page,
+  points: [number, number][],
+  size = 1,
+): Promise<number[][]> {
   const { stage } = quick(page);
-  await expect(stage.getByRole('status')).toHaveCount(0, { timeout: 20_000 });
-  return stage
-    .getByRole('img')
-    .first()
-    .evaluate(async (img: HTMLImageElement) => {
-      const bitmap = await createImageBitmap(
-        await (await fetch(img.src)).blob(),
+  await expect(stage.locator('[aria-busy="true"]')).toHaveCount(0, {
+    timeout: 20_000,
+  });
+  const read = () =>
+    stage
+      .getByRole('img')
+      .first()
+      .evaluate(
+        async (element: HTMLImageElement | HTMLCanvasElement, args) => {
+          let source: HTMLCanvasElement | OffscreenCanvas;
+          if (element instanceof HTMLCanvasElement) {
+            source = element;
+          } else {
+            const bitmap = await createImageBitmap(
+              await (await fetch(element.src)).blob(),
+            );
+            source = new OffscreenCanvas(bitmap.width, bitmap.height);
+            source.getContext('2d')?.drawImage(bitmap, 0, 0);
+          }
+          const context = source.getContext('2d') as
+            | CanvasRenderingContext2D
+            | OffscreenCanvasRenderingContext2D
+            | null;
+          if (!context) throw new Error('no canvas');
+          return args.points.map(([x, y]) => {
+            const { data } = context.getImageData(
+              Math.floor(source.width * x),
+              Math.floor(source.height * y),
+              args.size,
+              args.size,
+            );
+            const sum = [0, 0, 0, 0];
+            for (let i = 0; i < data.length; i++) sum[i % 4] += data[i];
+            const n = data.length / 4;
+            return sum.map((v) => Math.round(v / n));
+          });
+        },
+        { points, size },
       );
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('no canvas');
-      context.drawImage(bitmap, 0, 0);
-      const x = Math.floor(bitmap.width / 2);
-      const y = Math.floor(bitmap.height / 2);
-      return [...context.getImageData(x, y, 1, 1).data.slice(0, 3)];
-    });
+  // Drawn (not see-through) and the same twice in a row: settled.
+  let last = '';
+  let patches: number[][] = [];
+  await expect
+    .poll(
+      async () => {
+        patches = await read();
+        const now = JSON.stringify(patches);
+        const settled = now === last && patches.every((rgba) => rgba[3] > 0);
+        last = now;
+        return settled;
+      },
+      { timeout: 20_000, intervals: [100] },
+    )
+    .toBe(true);
+  return patches.map((rgba) => rgba.slice(0, 3));
 }
+
+/** The middle pixel of the picture on Quick's stage, once it is computed. */
+const stagePixel = async (page: Page) =>
+  (await stagePatches(page, [[0.5, 0.5]]))[0];
 
 test('Strength dials a look down, on every photo', async ({ page }) => {
   await page.goto('/');
@@ -659,32 +710,18 @@ test('Dark corners at None leaves no dark corners', async ({ page }) => {
   await expect(corners).toHaveValue('35');
   await corners.fill('0');
   await corners.press('Tab');
-  await expect(stage.getByRole('status')).toHaveCount(0, { timeout: 20_000 });
+  await expect(stage.locator('[aria-busy="true"]')).toHaveCount(0, {
+    timeout: 20_000,
+  });
   // Grain makes single pixels noisy: compare the mean of a patch.
-  const [corner, middle] = await stage
-    .getByRole('img')
-    .first()
-    .evaluate(async (img: HTMLImageElement) => {
-      const bitmap = await createImageBitmap(
-        await (await fetch(img.src)).blob(),
-      );
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('no canvas');
-      context.drawImage(bitmap, 0, 0);
-      const mean = (x: number, y: number) => {
-        const { data } = context.getImageData(
-          Math.floor(bitmap.width * x),
-          Math.floor(bitmap.height * y),
-          9,
-          9,
-        );
-        let sum = 0;
-        for (let i = 0; i < data.length; i += 4) sum += data[i + 1];
-        return sum / (data.length / 4);
-      };
-      return [mean(0.08, 0.06), mean(0.48, 0.38)];
-    });
+  const [[, corner], [, middle]] = await stagePatches(
+    page,
+    [
+      [0.08, 0.06],
+      [0.48, 0.38],
+    ],
+    9,
+  );
   expect(Math.abs(corner - middle)).toBeLessThan(6);
 });
 
@@ -814,10 +851,16 @@ test.describe('a place on the photo', () => {
 
   /** Where the frame or box sits on the picture, as parts of its size. */
   async function placeOf(page: Page) {
-    const image = await quick(page)
-      .stage.getByRole('img')
-      .first()
-      .boundingBox();
+    const picture = quick(page).stage.getByRole('img').first();
+    // Both on screen, e.g. after another photo was picked.
+    await expect
+      .poll(
+        async () =>
+          !!(await picture.boundingBox()) &&
+          !!(await frameOn(page).boundingBox()),
+      )
+      .toBe(true);
+    const image = await picture.boundingBox();
     const frame = await frameOn(page).boundingBox();
     if (!image || !frame) throw new Error('no frame');
     return {

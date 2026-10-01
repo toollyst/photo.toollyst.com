@@ -4,6 +4,7 @@ import { type LayerChoice, layerMenu } from '@photo/tools';
 import { LayersPlusIcon } from 'lucide-react';
 import type { Photo } from '@/src/entities/photo';
 import { cn } from '@/src/shared/lib/utils';
+import { Button } from '@/src/shared/ui/shadcn/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,6 +16,11 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/src/shared/ui/shadcn/dropdown-menu';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/src/shared/ui/shadcn/tooltip';
 
 import { addLayer } from '../lib/add-layer';
 
@@ -44,15 +50,28 @@ export function AddLayerMenu({ photo, className, onAdded }: AddLayerMenuProps) {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        className={cn(
-          'flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:border-brand/50 hover:bg-brand/5 hover:text-brand focus-visible:ring-2 focus-visible:ring-ring/40 data-popup-open:border-brand/50 data-popup-open:bg-brand/5 data-popup-open:text-brand',
-          className,
-        )}
-      >
-        <LayersPlusIcon className="size-3.5" />
-        Add layer
-      </DropdownMenuTrigger>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Add layer"
+                  className={cn(
+                    'text-muted-foreground data-popup-open:bg-muted data-popup-open:text-foreground',
+                    className,
+                  )}
+                />
+              }
+            />
+          }
+        >
+          <LayersPlusIcon />
+        </TooltipTrigger>
+        <TooltipContent>Add layer</TooltipContent>
+      </Tooltip>
       <DropdownMenuContent align="end" className="w-auto min-w-48">
         <DropdownMenuGroup>{top.items.map(row)}</DropdownMenuGroup>
         <DropdownMenuSeparator />

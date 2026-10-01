@@ -152,7 +152,9 @@ test('a large photo follows a slider as a preview, then saves at full size', asy
   await expect(
     canvas.getByRole('img', { name: 'wide.png, Adjust Light & Color' }),
   ).toBeVisible();
-  await expect(canvas).not.toContainText('Recalculating', { timeout: 20_000 });
+  await expect(canvas.locator('[aria-busy="true"]')).toHaveCount(0, {
+    timeout: 20_000,
+  });
 
   // Count how often the picture on the canvas changes.
   await page.evaluate(() => {
@@ -193,7 +195,9 @@ test('a large photo follows a slider as a preview, then saves at full size', asy
   // The picture moved with the slider, not only once it stopped.
   expect((await changes()).length - before).toBeGreaterThanOrEqual(2);
 
-  await expect(canvas).not.toContainText('Recalculating', { timeout: 20_000 });
+  await expect(canvas.locator('[aria-busy="true"]')).toHaveCount(0, {
+    timeout: 20_000,
+  });
   await stepsPanel.getByRole('button', { name: /^Output/ }).click();
   const [download] = await Promise.all([
     page.waitForEvent('download'),

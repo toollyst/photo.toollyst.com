@@ -36,8 +36,13 @@ async function workspace(page: import('@playwright/test').Page) {
     .getByRole('button', { name: 'Show the layers in Email Friendly' })
     .click();
   await toolsPanel.getByRole('tab', { name: /^Tools/ }).click();
-  // Source, 2 steps, the preset and its 2 steps, and the add row.
-  await expect(stepsPanel.getByRole('listitem')).toHaveCount(7);
+  // Export and Canvas headings, the recipe's row and its resize, compress,
+  // blur and resize, and the photo.
+  await expect(stepsPanel.getByRole('listitem')).toHaveCount(8);
+  // Done calculating, so the status bar holds still while things are hovered.
+  await expect(ui(page).canvas.locator('[aria-busy="true"]')).toHaveCount(0, {
+    timeout: 20_000,
+  });
   await settle(page);
 }
 

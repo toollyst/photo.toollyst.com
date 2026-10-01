@@ -20,19 +20,25 @@ async function presetList(page: Page) {
   return toolsPanel.getByRole('region', { name: 'Recipes' });
 }
 
-test('a preset goes in as one row, and one undo removes it', async ({
+test('a recipe goes in as one row, its canvas and export steps apart, and one undo removes it', async ({
   page,
 }) => {
   const { stepsPanel } = ui(page);
   await openWithPicker(page, [photo('photo.png', 320, 200)]);
   const list = await presetList(page);
   await list.getByRole('button', { name: /^Instagram Post/ }).click();
-  // Source, one preset row and the add row.
-  await expect(stepsPanel.getByRole('listitem')).toHaveCount(3);
-  await expect(stepsPanel).toContainText('Instagram Post');
-  await expect(stepsPanel).toContainText('Recipe · 4 layers');
+  const rows = stepsPanel.getByRole('listitem');
+  // Export on top, the recipe's layers as one row, the canvas over the photo.
+  await expect(rows).toHaveText([
+    'Export',
+    /^Compress Image/,
+    /^Instagram PostRecipe · 4 layers/,
+    'Canvas',
+    /^Resize for Social Media/,
+    /^Source/,
+  ]);
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(stepsPanel.getByRole('listitem')).toHaveCount(2);
+  await expect(rows).toHaveText([/^Source/]);
 });
 
 test('steps saved as a preset apply to another photo and survive a reload', async ({
@@ -79,7 +85,7 @@ test('every built-in preset applies cleanly', async ({ page }) => {
   for (let i = 0; i < count; i++) {
     await rows.nth(i).click();
     await stepsPanel.getByRole('button', { name: /^Output/ }).click();
-    await expect(canvas.getByText('Recalculating')).toBeHidden();
+    await expect(canvas.locator('[aria-busy="true"]')).toHaveCount(0);
     await page.keyboard.press('ControlOrMeta+z');
   }
 });
@@ -109,23 +115,25 @@ test('a preset row expands to its steps, and is removed in one action', async ({
   const list = await presetList(page);
   await list.getByRole('button', { name: /^Web Ready/ }).click();
 
-  // Expanded: the inner steps show and one can be edited.
-  await stepsPanel
-    .getByRole('button', { name: 'Show the layers in Web Ready' })
-    .click();
+  // Its canvas and export steps are always listed in their sections.
   await expect(stepsPanel).toContainText('Resize Image');
   await expect(stepsPanel).toContainText('Convert Image');
   await stepsPanel.getByRole('button', { name: /^Convert Image/ }).click();
   await expect(settingsPanel).toContainText('Convert Image');
+  // Expanded: its layers show and one can be edited.
+  await stepsPanel
+    .getByRole('button', { name: 'Show the layers in Web Ready' })
+    .click();
+  await expect(stepsPanel).toContainText('Sharpen Image');
   await stepsPanel
     .getByRole('button', { name: 'Hide the layers in Web Ready' })
     .click();
-  await expect(stepsPanel).not.toContainText('Convert Image');
+  await expect(stepsPanel).not.toContainText('Sharpen Image');
 
   // Removing the preset removes every step in one undoable action.
   await stepsPanel.getByRole('button', { name: /^Web Ready/ }).click();
   await settingsPanel.getByRole('button', { name: 'Remove recipe' }).click();
-  await expect(stepsPanel.getByRole('listitem')).toHaveCount(2);
+  await expect(stepsPanel.getByRole('listitem')).toHaveText([/^Source/]);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(stepsPanel).toContainText('Web Ready');
 
@@ -135,7 +143,7 @@ test('a preset row expands to its steps, and is removed in one action', async ({
   await row.getByRole('button', { name: 'Hide Web Ready' }).click();
   await expect(row).toContainText('hidden');
   await row.getByRole('button', { name: 'Remove Web Ready' }).click();
-  await expect(stepsPanel.getByRole('listitem')).toHaveCount(2);
+  await expect(stepsPanel.getByRole('listitem')).toHaveText([/^Source/]);
 });
 
 test('preset list rows apply on click and carry no menu', async ({ page }) => {
@@ -154,7 +162,13 @@ test('ungrouping a preset leaves its steps as separate rows', async ({
   const list = await presetList(page);
   await list.getByRole('button', { name: /^Email Friendly/ }).click();
   await settingsPanel.getByRole('button', { name: 'Ungroup steps' }).click();
-  // Source, 2 steps and the add row.
-  await expect(stepsPanel.getByRole('listitem')).toHaveCount(4);
+  // Two plain rows, each in its section, over the photo.
+  await expect(stepsPanel.getByRole('listitem')).toHaveText([
+    'Export',
+    /^Compress to Size/,
+    'Canvas',
+    /^Resize Image/,
+    /^Source/,
+  ]);
   await expect(stepsPanel).not.toContainText('Email Friendly');
 });

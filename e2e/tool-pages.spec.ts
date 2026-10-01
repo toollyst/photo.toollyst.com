@@ -53,6 +53,6 @@ test('leaving a tool page stops adding its tool', async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
 
   await openWithPicker(page, [photo()]);
-  await expect(stepsPanel.getByRole('listitem')).toHaveCount(2);
+  await expect(stepsPanel.getByRole('listitem')).toHaveText([/^Source/]);
   await expect(stepsPanel).not.toContainText('Resize Image');
 });

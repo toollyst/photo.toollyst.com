@@ -727,7 +727,7 @@ export function layoutChanges(before: Boxes, after: Boxes, sizeOnly = false) {
 /** RGB of the finished output at fractions of its width and height. */
 export async function outputPixels(page: Page, points: [number, number][]) {
   const { canvas } = ui(page);
-  await expect(canvas.getByText('Recalculating')).toHaveCount(0, {
+  await expect(canvas.locator('[aria-busy="true"]')).toHaveCount(0, {
     timeout: 20_000,
   });
   const image = canvas.locator('img[alt$="Output"]').first();

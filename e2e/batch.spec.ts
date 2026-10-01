@@ -44,10 +44,10 @@ test('copying is offered only with another photo and some steps', async ({
     [photo('b.png')],
     ui(page).photosPanel.getByRole('button', { name: 'Open photo' }),
   );
-  // The new photo has no steps yet: the button keeps its room but hides.
-  await expect(copy).toBeHidden();
+  // The new photo has no layers yet: nothing to copy.
+  await expect(copy).toBeDisabled();
   await toolsPanel.getByRole('button', { name: 'Rotate & Flip' }).click();
-  await expect(copy).toBeVisible();
+  await expect(copy).toBeEnabled();
 });
 
 test('steps that combine photos stay with their own photo', async ({

@@ -14,6 +14,7 @@ import {
 import Image from 'next/image';
 import { Fragment, useState } from 'react';
 import {
+  groupSpan,
   inputAt,
   isStepOn,
   outputOf,
@@ -21,8 +22,10 @@ import {
   type PhotoResults,
   type Selection,
   type Step,
+  type StepRow,
   stepRows,
   usePhotoStore,
+  zoneSpans,
 } from '@/src/entities/photo';
 import { AddLayerMenu } from '@/src/features/add-layer';
 import {
@@ -41,6 +44,7 @@ import {
   percentChange,
 } from '@/src/shared/lib/format';
 import { cn } from '@/src/shared/lib/utils';
+import { IconButton } from '@/src/shared/ui/icon-button';
 import { Panel } from '@/src/shared/ui/panel';
 import {
   Empty,
@@ -49,8 +53,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/src/shared/ui/shadcn/empty';
-
-import { BlendBar } from './blend-bar';
 
 type DropMark = { key: string; edge: 'before' | 'after' } | null;
 
@@ -111,14 +113,10 @@ function Pipeline({
   photo,
   results,
   onSelect,
-  onAddTool,
-  onLayerAdded,
 }: {
   photo: Photo;
   results: PhotoResults | undefined;
   onSelect?: () => void;
-  onAddTool?: () => void;
-  onLayerAdded?: (toolId: string) => void;
 }) {
   const [mark, setMark] = useState<DropMark>(null);
   // Newest on top, as in Photoshop: the photo is the bottom layer.
@@ -165,7 +163,8 @@ function Pipeline({
   };
 
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const rows = stepRows(photo);
+  const spans = zoneSpans(photo);
+  const rows = stepRows(photo, ...spans.layer);
   // Which groups are open is this tab's view state: never saved, never undone.
   const toggle = (groupId: string) =>
     setExpanded((current) => {
@@ -279,6 +278,140 @@ function Pipeline({
   // Newest on top in Layers: rows turn over, and a group's steps with them.
   const inOrder = <T,>(items: T[]) => (layers ? [...items].reverse() : items);
 
+  /**
+   * Canvas operations (under every layer) and export settings (after them
+   * all) are listed apart, under their own heading, one row per step.
+   */
+  const renderRow = (row: StepRow) => {
+    if (row.kind === 'step') return renderStep(row.step, row.index, false);
+    const { group, start, end } = row;
+    // A tool's group starts open, so its text layer is in view.
+    const open = expanded.has(group.id) !== !!group.toolId;
+    const Icon =
+      (group.toolId ? getTool(group.toolId)?.icon : undefined) ??
+      presets.find((preset) => preset.id === group.presetId)?.icon ??
+      BookmarkIcon;
+    // Canvas and export steps of a recipe count too, wherever they are listed.
+    const size = photo.steps.filter((step) => step.groupId === group.id).length;
+    return (
+      <Fragment key={group.id}>
+        <li
+          draggable
+          aria-current={isSelected(photo.selection, group.id)}
+          onDragStart={(event) =>
+            startStepDrag(event, {
+              kind: 'group',
+              photoId: photo.id,
+              groupId: group.id,
+            })
+          }
+          onDragEnd={() => {
+            endStepDrag();
+            setMark(null);
+          }}
+          className={cn(rowClass, 'group/step')}
+          {...(layers
+            ? dropProps(group.id, end + 1, open ? end + 1 : start)
+            : dropProps(group.id, start, open ? start : end + 1))}
+        >
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={`${open ? 'Hide' : 'Show'} the layers in ${group.name}`}
+            onClick={() => toggle(group.id)}
+            className="grid size-4 shrink-0 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+          >
+            <ChevronRightIcon
+              className={cn(
+                'size-3.5 transition-transform motion-reduce:transition-none',
+                open && 'rotate-90',
+              )}
+            />
+          </button>
+          <button
+            type="button"
+            className={mainClass}
+            onClick={() => choose({ kind: 'group', groupId: group.id })}
+          >
+            <Thumb src={inputAt(photo, results, end + 1).thumbUrl} />
+            <span
+              className={cn('min-w-0 flex-1', !group.enabled && 'opacity-55')}
+            >
+              <span className="flex items-center gap-1.5 text-sm font-medium">
+                <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+                <span
+                  className={cn(
+                    '[overflow-wrap:anywhere]',
+                    !group.enabled && 'line-through',
+                  )}
+                >
+                  {group.name}
+                </span>
+              </span>
+              <span className="block font-mono text-[11px] whitespace-nowrap text-muted-foreground">
+                {group.enabled
+                  ? `${group.toolId ? 'Tool' : 'Recipe'} · ${size} ${size === 1 ? 'layer' : 'layers'}`
+                  : 'hidden'}
+              </span>
+            </span>
+          </button>
+          <GroupActions
+            photoId={photo.id}
+            groupId={group.id}
+            name={group.name}
+            enabled={group.enabled}
+          />
+        </li>
+        {open
+          ? inOrder(
+              photo.steps
+                .slice(start, end + 1)
+                .map((step, i) => renderStep(step, start + i, true)),
+            )
+          : null}
+      </Fragment>
+    );
+  };
+
+  /**
+   * Rows for steps `from` to `to`, newest on top. A group gets its row once,
+   * where it lives (`groupSpan`); its steps in other sections are plain rows.
+   */
+  const renderRows = (from: number, to: number) =>
+    inOrder(
+      stepRows(photo, from, to).flatMap((row) => {
+        if (
+          row.kind === 'group' &&
+          groupSpan(photo, row.group.id)?.start !== row.start
+        ) {
+          return photo.steps
+            .slice(row.start, row.end + 1)
+            .map((step, i) => renderStep(step, row.start + i, false));
+        }
+        return [renderRow(row)];
+      }),
+    );
+
+  const heading = (label: string) => (
+    <li className="px-2 pt-2 pb-0.5">
+      <h3 className="text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase">
+        {label}
+      </h3>
+    </li>
+  );
+  const hasExport = spans.export[0] < spans.export[1];
+
+  const zoneRows = (zone: 'canvas' | 'export') => {
+    const [from, to] = spans[zone];
+    if (from === to) return null;
+    return (
+      <>
+        {heading(zone === 'canvas' ? 'Canvas' : 'Export')}
+        {renderRows(from, to)}
+      </>
+    );
+  };
+
   const sourceRow = (
     <li
       aria-current={isSelected(photo.selection, 'source')}
@@ -306,133 +439,20 @@ function Pipeline({
     </li>
   );
 
-  const endRow = (
-    <li
-      className={cn(dropClass, layers ? 'pb-1' : 'pt-1')}
-      {...dropProps('end', count, count)}
-    >
-      <div className="grid grid-cols-2 gap-1">
-        <button
-          type="button"
-          onClick={onAddTool}
-          className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:border-brand/50 hover:bg-brand/5 hover:text-brand focus-visible:ring-2 focus-visible:ring-ring/40"
-        >
-          <PlusIcon className="size-3.5" />
-          Add a tool
-        </button>
-        <AddLayerMenu photo={photo} onAdded={onLayerAdded} />
-      </div>
-      <SavePresetButton photo={photo} className="mt-1" />
-      <CopyStepsButton photo={photo} className="mt-1" />
-    </li>
-  );
-
   return (
-    <>
-      {layers ? <BlendBar photo={photo} /> : null}
-      <ol
-        className="@container grid grid-cols-1 gap-0.5"
-        aria-label={`${photo.name} layers`}
-      >
-        {layers ? endRow : sourceRow}
-        {inOrder(
-          rows.map((row) => {
-            if (row.kind === 'step')
-              return renderStep(row.step, row.index, false);
-            const { group, start, end } = row;
-            // A tool's group starts open, so its text layer is in view.
-            const open = expanded.has(group.id) !== !!group.toolId;
-            const Icon =
-              (group.toolId ? getTool(group.toolId)?.icon : undefined) ??
-              presets.find((preset) => preset.id === group.presetId)?.icon ??
-              BookmarkIcon;
-            const size = end - start + 1;
-            return (
-              <Fragment key={group.id}>
-                <li
-                  draggable
-                  aria-current={isSelected(photo.selection, group.id)}
-                  onDragStart={(event) =>
-                    startStepDrag(event, {
-                      kind: 'group',
-                      photoId: photo.id,
-                      groupId: group.id,
-                    })
-                  }
-                  onDragEnd={() => {
-                    endStepDrag();
-                    setMark(null);
-                  }}
-                  className={cn(rowClass, 'group/step')}
-                  {...(layers
-                    ? dropProps(group.id, end + 1, open ? end + 1 : start)
-                    : dropProps(group.id, start, open ? start : end + 1))}
-                >
-                  <button
-                    type="button"
-                    aria-expanded={open}
-                    aria-label={`${open ? 'Hide' : 'Show'} the layers in ${group.name}`}
-                    onClick={() => toggle(group.id)}
-                    className="grid size-4 shrink-0 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
-                  >
-                    <ChevronRightIcon
-                      className={cn(
-                        'size-3.5 transition-transform motion-reduce:transition-none',
-                        open && 'rotate-90',
-                      )}
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    className={mainClass}
-                    onClick={() => choose({ kind: 'group', groupId: group.id })}
-                  >
-                    <Thumb src={inputAt(photo, results, end + 1).thumbUrl} />
-                    <span
-                      className={cn(
-                        'min-w-0 flex-1',
-                        !group.enabled && 'opacity-55',
-                      )}
-                    >
-                      <span className="flex items-center gap-1.5 text-sm font-medium">
-                        <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-                        <span
-                          className={cn(
-                            '[overflow-wrap:anywhere]',
-                            !group.enabled && 'line-through',
-                          )}
-                        >
-                          {group.name}
-                        </span>
-                      </span>
-                      <span className="block font-mono text-[11px] whitespace-nowrap text-muted-foreground">
-                        {group.enabled
-                          ? `${group.toolId ? 'Tool' : 'Recipe'} · ${size} ${size === 1 ? 'layer' : 'layers'}`
-                          : 'hidden'}
-                      </span>
-                    </span>
-                  </button>
-                  <GroupActions
-                    photoId={photo.id}
-                    groupId={group.id}
-                    name={group.name}
-                    enabled={group.enabled}
-                  />
-                </li>
-                {open
-                  ? inOrder(
-                      photo.steps
-                        .slice(start, end + 1)
-                        .map((step, i) => renderStep(step, start + i, true)),
-                    )
-                  : null}
-              </Fragment>
-            );
-          }),
-        )}
-        {layers ? sourceRow : endRow}
-      </ol>
-    </>
+    <ol
+      className="@container grid grid-cols-1 gap-0.5"
+      aria-label={`${photo.name} layers`}
+    >
+      {zoneRows('export')}
+      {hasExport && rows.length ? (
+        // The panel's own title names the layers; a line sets them apart.
+        <li aria-hidden="true" className="mx-2 my-1 h-px bg-border" />
+      ) : null}
+      {renderRows(...spans.layer)}
+      {zoneRows('canvas')}
+      {sourceRow}
+    </ol>
   );
 }
 
@@ -500,16 +520,24 @@ export function StepsPanel({
       title="Layers"
       className={className}
       style={style}
+      actions={
+        photo ? (
+          <>
+            <CopyStepsButton photo={photo} />
+            <SavePresetButton photo={photo} />
+            <AddLayerMenu photo={photo} onAdded={onLayerAdded} />
+            <IconButton
+              label="Add a tool"
+              icon={<PlusIcon />}
+              onClick={onAddTool}
+            />
+          </>
+        ) : null
+      }
       footer={photo ? <OutputRow photo={photo} results={results} /> : null}
     >
       {photo ? (
-        <Pipeline
-          photo={photo}
-          results={results}
-          onSelect={onSelect}
-          onAddTool={onAddTool}
-          onLayerAdded={onLayerAdded}
-        />
+        <Pipeline photo={photo} results={results} onSelect={onSelect} />
       ) : (
         <Empty className="p-6">
           <EmptyHeader>

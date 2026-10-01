@@ -3,12 +3,12 @@
 import { BookmarkPlusIcon } from 'lucide-react';
 
 import type { Photo } from '@/src/entities/photo';
-import { cn } from '@/src/shared/lib/utils';
+import { IconButton } from '@/src/shared/ui/icon-button';
 
 import { presetStepsOf } from '../lib/apply';
 import { usePresetStore } from '../model/store';
 
-/** Opens the save dialog for the photo's steps. Takes its room even when hidden, so nothing moves. */
+/** Opens the save dialog for the photo's layers. */
 export function SavePresetButton({
   photo,
   className,
@@ -18,17 +18,12 @@ export function SavePresetButton({
 }) {
   const steps = presetStepsOf(photo);
   return (
-    <button
-      type="button"
+    <IconButton
+      label="Save as recipe"
+      icon={<BookmarkPlusIcon />}
       disabled={!steps.length}
+      className={className}
       onClick={() => usePresetStore.getState().openSave(steps)}
-      className={cn(
-        'flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed text-xs font-medium text-muted-foreground transition-colors outline-none hover:border-brand/50 hover:bg-brand/5 hover:text-brand focus-visible:ring-2 focus-visible:ring-ring/40 disabled:invisible',
-        className,
-      )}
-    >
-      <BookmarkPlusIcon className="size-3.5" />
-      Save as recipe
-    </button>
+    />
   );
 }

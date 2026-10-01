@@ -91,8 +91,17 @@ test('each step row bypasses and removes its own step', async ({ page }) => {
   await toolsPanel
     .getByRole('button', { name: 'Black & White', exact: true })
     .click();
-  // Moving is by dragging, so the window header holds no layer actions.
-  await expect(stepsPanel.locator('header').getByRole('button')).toHaveCount(0);
+  // Moving is by dragging, so the window header holds only adding and saving.
+  await expect(stepsPanel.locator('header').getByRole('button')).toHaveText([
+    '',
+    '',
+    '',
+  ]);
+  for (const name of ['Save as recipe', 'Add layer', 'Add a tool']) {
+    await expect(
+      stepsPanel.locator('header').getByRole('button', { name }),
+    ).toBeVisible();
+  }
 
   const bw = stepsPanel
     .getByRole('listitem')
@@ -271,7 +280,7 @@ test('new effects render without errors', async ({ page }) => {
     await toolsPanel.getByRole('button', { name, exact: true }).click();
   }
   await stepsPanel.getByRole('button', { name: /^Output/ }).click();
-  await expect(canvas.getByText('Recalculating')).toBeHidden({
+  await expect(canvas.locator('[aria-busy="true"]')).toHaveCount(0, {
     timeout: 20_000,
   });
   await expect(canvas).toContainText('320×200');

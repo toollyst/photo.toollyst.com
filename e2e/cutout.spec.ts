@@ -12,11 +12,9 @@ import {
 /** RGBA of the finished output at its left and right edge, halfway down. */
 async function outputEdges(page: Page) {
   const { canvas } = ui(page);
-  await expect(
-    canvas.getByText(
-      /Recalculating|Loading the background|Finding the subject/,
-    ),
-  ).toHaveCount(0, { timeout: 10_000 });
+  await expect(canvas.locator('[aria-busy="true"]')).toHaveCount(0, {
+    timeout: 10_000,
+  });
   const image = canvas.locator('img[alt$="Output"]').first();
   await expect(image).toBeVisible();
   return image.evaluate(async (img: HTMLImageElement) => {
