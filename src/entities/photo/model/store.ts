@@ -150,6 +150,11 @@ type PhotoActions = {
   ungroup: (photoId: string, groupId: string) => void;
   /** Puts a step on a new layer of its own, where it was (⌘G). */
   groupIntoBoard: (photoId: string, stepId: string, name: string) => void;
+  /**
+   * Gives another photo a copy of a group as it is now, its layers and
+   * settings included. A Quick group replaces that photo's own.
+   */
+  cloneGroup: (fromId: string, groupId: string, toId: string) => void;
   /** A copy of a step, or of a whole group, right above it (⌘J). */
   duplicate: (photoId: string, selection: Selection) => void;
   /** Moves a whole group one row up (-1) or down (1). */
@@ -931,6 +936,45 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
             },
           },
           selection: { kind: 'step', stepId: own[0].id },
+        };
+      });
+    },
+
+    cloneGroup: (fromId, groupId, toId) => {
+      const from = get().photos[fromId];
+      const group = from?.groups[groupId];
+      if (!from || !group || !get().photos[toId]) return;
+      const ids = new Map<string, string>([[groupId, crypto.randomUUID()]]);
+      for (const inner of Object.values(from.groups)) {
+        if (inner.parentId === groupId) ids.set(inner.id, crypto.randomUUID());
+      }
+      const copies: Step[] = from.steps
+        .filter((step) => inGroup(from.groups, step, groupId))
+        .map((step) => ({
+          ...structuredClone(step),
+          id: crypto.randomUUID(),
+          groupId: ids.get(step.groupId ?? ''),
+        }));
+      const groups: Record<string, StepGroup> = {};
+      for (const [oldId, id] of ids) {
+        const source = from.groups[oldId];
+        groups[id] = {
+          ...source,
+          id,
+          ...(source.parentId ? { parentId: ids.get(source.parentId) } : {}),
+        };
+      }
+      change(toId, `Apply ${group.name}`, (photo) => {
+        const quick = group.quick
+          ? Object.values(photo.groups).find((g) => g.quick)
+          : undefined;
+        const steps = photo.steps.filter(
+          (step) => !quick || !inGroup(photo.groups, step, quick.id),
+        );
+        return {
+          steps: [...steps, ...copies],
+          groups: { ...photo.groups, ...groups },
+          selection: { kind: 'output' },
         };
       });
     },

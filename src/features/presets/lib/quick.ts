@@ -220,20 +220,14 @@ export function startQuickSync(enabled: () => boolean) {
     const steps: PresetStep[] = quickStepsOf(wearing).map((step) => ({
       toolId: step.toolId,
       values: step.values,
-      ...(step.knobs ? { knobs: step.knobs } : {}),
     }));
     if (combinesPhotos(steps)) return;
-    const fresh = added.filter(
-      (id) => state.photos[id] && !quickGroupOf(state.photos[id]),
-    );
-    applyQuickRecipe(
-      {
-        id: group.presetId,
-        name: group.name,
-        steps,
-        strength: group.strength,
-      },
-      fresh,
-    );
+    // A copy of the recipe as it is: its layers, pins and strength.
+    const { cloneGroup } = usePhotoStore.getState();
+    for (const id of added) {
+      if (state.photos[id] && !quickGroupOf(state.photos[id])) {
+        cloneGroup(wearing.id, group.id, id);
+      }
+    }
   });
 }

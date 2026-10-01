@@ -978,3 +978,71 @@ test('Quick moves between Start, Samples and your photos', async ({ page }) => {
   await expect(quick(page).stage).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
+
+test('a recipe made of layers goes on every photo, and its pins change them all', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openWithPicker(page, [
+    solidPhoto('one.png', 300, 200, [90, 90, 90]),
+    solidPhoto('two.png', 300, 200, [90, 90, 90]),
+  ]);
+  const { panel, tray, recipes } = quick(page);
+  await recipes.getByRole('button', { name: /^Text/ }).first().click();
+  await recipe(page, 'Shop Promo').click();
+  await expect(
+    panel.getByRole('heading', { name: 'Shop Promo' }),
+  ).toBeVisible();
+  const price = panel.getByRole('textbox', { name: 'Price' });
+  await expect(price).toHaveValue('$29');
+  await price.fill('$15');
+  await tray.getByRole('button', { name: 'one.png', exact: true }).click();
+  await expect(panel.getByRole('textbox', { name: 'Price' })).toHaveValue(
+    '$15',
+  );
+
+  // A photo opened later gets the layers as they are set.
+  await openWithPicker(
+    page,
+    [solidPhoto('later.png', 300, 200, [90, 90, 90])],
+    tray.getByRole('button', { name: 'Add photos' }),
+  );
+  await expect(panel.getByRole('textbox', { name: 'Price' })).toHaveValue(
+    '$15',
+  );
+  // In Pro, they are layers in the recipe.
+  await quick(page).views.getByRole('button', { name: 'Pro' }).click();
+  const rows = page
+    .getByRole('region', { name: 'Layers', exact: true })
+    .getByRole('listitem');
+  await expect(rows.first()).toContainText('Shop PromoRecipe · 3 layers');
+});
+
+test('a photo opened later gets the very same layers, not a second date', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openWithPicker(page, [photo('first.png', 300, 200)]);
+  const { tray } = quick(page);
+  await recipe(page, 'Y2K Story').click();
+  await openWithPicker(
+    page,
+    [photo('later.png', 300, 200)],
+    tray.getByRole('button', { name: 'Add photos' }),
+  );
+  await quick(page).views.getByRole('button', { name: 'Pro' }).click();
+  const rows = page
+    .getByRole('region', { name: 'Layers', exact: true })
+    .getByRole('listitem');
+  await page
+    .getByRole('region', { name: 'Layers', exact: true })
+    .getByRole('button', { name: 'Show the layers in Y2K Story' })
+    .click();
+  const later = await rows.allInnerTexts();
+  await page.getByRole('tab', { name: 'first.png' }).click();
+  await page
+    .getByRole('region', { name: 'Layers', exact: true })
+    .getByRole('button', { name: 'Show the layers in Y2K Story' })
+    .click();
+  expect(await rows.allInnerTexts()).toHaveLength(later.length);
+});
