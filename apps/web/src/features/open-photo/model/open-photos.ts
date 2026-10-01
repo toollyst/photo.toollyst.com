@@ -1,4 +1,5 @@
 import type { Lut, Size } from '@photo/engine';
+import { toast } from '@photo/ui/components/toast';
 import { createPhoto, type Photo, usePhotoStore } from '@/src/entities/photo';
 import {
   extensionFor,
@@ -11,7 +12,6 @@ import {
   OPENABLE_IMAGE_ACCEPT,
 } from '@/src/shared/lib/image';
 import { isLutFile, lutFromFile } from '@/src/shared/lib/lut-file';
-import { toast } from '@/src/shared/ui/shadcn/toast';
 
 import { heicToJpeg } from '../lib/heic';
 

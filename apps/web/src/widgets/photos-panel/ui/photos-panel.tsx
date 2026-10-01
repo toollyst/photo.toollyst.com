@@ -1,8 +1,26 @@
 'use client';
 
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@photo/ui/components/alert-dialog';
+import { Button } from '@photo/ui/components/button';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@photo/ui/components/empty';
 import { ImagesIcon, LoaderCircleIcon, Trash2Icon } from 'lucide-react';
 import Image from 'next/image';
-
 import { outputOf, type Photo, usePhotoStore } from '@/src/entities/photo';
 import { DownloadAllButton } from '@/src/features/download-image';
 import {
@@ -14,25 +32,6 @@ import { formatDimensions, shortenMiddle } from '@/src/shared/lib/format';
 import { cn } from '@/src/shared/lib/utils';
 import { IconButton } from '@/src/shared/ui/icon-button';
 import { Panel } from '@/src/shared/ui/panel';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/src/shared/ui/shadcn/alert-dialog';
-import { Button } from '@/src/shared/ui/shadcn/button';
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/src/shared/ui/shadcn/empty';
 
 function RemovePhoto({
   photo,

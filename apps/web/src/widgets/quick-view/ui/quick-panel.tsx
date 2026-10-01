@@ -1,6 +1,11 @@
 'use client';
 
 import { type FormValues, prop } from '@photo/engine';
+import { Button } from '@photo/ui/components/button';
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from '@photo/ui/components/toggle-group';
 import {
   ArrowRightIcon,
   DownloadIcon,
@@ -9,7 +14,6 @@ import {
   RotateCcwIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-
 import {
   inputAt,
   outputOf,
@@ -50,11 +54,6 @@ import {
 import { cn } from '@/src/shared/lib/utils';
 import { IconButton } from '@/src/shared/ui/icon-button';
 import { scrollAreaClass } from '@/src/shared/ui/panel';
-import { Button } from '@/src/shared/ui/shadcn/button';
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from '@/src/shared/ui/shadcn/toggle-group';
 
 import { ADJUST_PANEL_ID } from '../lib/ids';
 import { onPhotoInput } from '../lib/on-photo';

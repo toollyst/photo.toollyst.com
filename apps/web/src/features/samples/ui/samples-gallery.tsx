@@ -7,10 +7,10 @@ import {
   type PresetDefinition,
 } from '@photo/engine';
 import { getTool, presets, withCompanions } from '@photo/engine-tools';
+import { Skeleton } from '@photo/ui/components/skeleton';
 import { ImageIcon, LayersIcon, type LucideIcon } from 'lucide-react';
 import Image from 'next/image';
 import { useCallback, useEffect, useState } from 'react';
-
 import {
   formatBytes,
   formatDimensions,
@@ -19,7 +19,6 @@ import {
 } from '@/src/shared/lib/format';
 import { cn } from '@/src/shared/lib/utils';
 import { HelpTip } from '@/src/shared/ui/help-tip';
-import { Skeleton } from '@/src/shared/ui/shadcn/skeleton';
 
 import { openSample } from '../lib/open-sample';
 import { renderPresetSample, type SampleResult } from '../lib/render-preset';

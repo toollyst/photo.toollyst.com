@@ -2,10 +2,7 @@
 
 import { fieldSpec } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-import { PinIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
-
-import { Button } from '@/src/shared/ui/shadcn/button';
+import { Button } from '@photo/ui/components/button';
 import {
   Dialog,
   DialogContent,
@@ -13,9 +10,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/src/shared/ui/shadcn/dialog';
-import { Input } from '@/src/shared/ui/shadcn/input';
-import { toast } from '@/src/shared/ui/shadcn/toast';
+} from '@photo/ui/components/dialog';
+import { Input } from '@photo/ui/components/input';
+import { toast } from '@photo/ui/components/toast';
+import { PinIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 import { usePresetStore } from '../model/store';
 

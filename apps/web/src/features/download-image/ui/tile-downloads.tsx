@@ -1,13 +1,12 @@
 'use client';
 
+import { Button } from '@photo/ui/components/button';
+import { toast } from '@photo/ui/components/toast';
 import { DownloadIcon, FolderArchiveIcon, Share2Icon } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
-
 import { formatBytes, formatDimensions } from '@/src/shared/lib/format';
 import type { ImageAsset } from '@/src/shared/lib/image';
-import { Button } from '@/src/shared/ui/shadcn/button';
-import { toast } from '@/src/shared/ui/shadcn/toast';
 
 import {
   canShareTiles,

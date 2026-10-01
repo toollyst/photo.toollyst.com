@@ -13,14 +13,14 @@ import {
   MIN_CURVE_GAP,
   normalizeCurve,
 } from '@photo/engine';
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from '@photo/ui/components/toggle-group';
 import { RotateCcwIcon } from 'lucide-react';
 import { useContext, useRef, useState } from 'react';
 import { cn } from '@/src/shared/lib/utils';
 import { IconButton } from '@/src/shared/ui/icon-button';
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from '@/src/shared/ui/shadcn/toggle-group';
 
 import { CurveBackdrop } from '../model/curve-backdrop';
 

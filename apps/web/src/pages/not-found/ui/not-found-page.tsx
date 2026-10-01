@@ -1,7 +1,6 @@
+import { buttonVariants } from '@photo/ui/components/button';
 import Link from 'next/link';
-
 import { TOOLS_PATH } from '@/src/shared/lib/seo';
-import { buttonVariants } from '@/src/shared/ui/shadcn/button';
 import { ToolDirectory } from '@/src/widgets/tool-directory';
 
 /** Unknown URLs, e.g. a tool that was renamed: point people at the tools instead of a dead end. */

@@ -1,6 +1,6 @@
+import { Toaster } from '@photo/ui/components/toast';
+import { TooltipProvider } from '@photo/ui/components/tooltip';
 import { ThemeProvider } from 'next-themes';
-import { Toaster } from '@/src/shared/ui/shadcn/toast';
-import { TooltipProvider } from '@/src/shared/ui/shadcn/tooltip';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (

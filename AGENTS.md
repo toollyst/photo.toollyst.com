@@ -31,7 +31,7 @@ photo.toollyst.com 에서 작업하는 모든 에이전트가 반드시 지켜�
    - 이미지나 파일 같은 무거운 에셋은 외부 스토리지/CDN에 둡니다.
    - **폰트는 반드시 CDN(Google Fonts)에서 불러옵니다.** `next/font`나 `next/font/local`, `public/`에 폰트 파일을 두는 방식은 쓰지 않습니다. 모두 폰트 파일이 Vercel에서 서빙됩니다. 예전에 이 방식으로 장애가 난 적이 있습니다.
      - `app/layout.tsx` `<head>`의 Google Fonts `<link>`(preconnect 포함)로 불러옵니다.
-     - font-family는 `src/app/styles/globals.css`의 `@theme inline`에 정의합니다.
+     - font-family는 `packages/ui/src/styles/globals.css`의 `@theme inline`에 정의합니다.
      - 폰트를 추가할 때는 같은 URL에 family를 추가하고, 필요한 weight만 요청합니다.
    - **무거운 코드(WASM, AI 모델, 디코더)는 번들에 넣지 않고 공개 CDN(jsDelivr, Hugging Face)에서 필요할 때 불러옵니다.** 버전이나 커밋을 URL에 고정하고, `import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url)`로 불러옵니다. 앱 쪽 URL은 `src/shared/config/cdn.ts`, 엔진 레이어의 URL은 그 레이어 폴더에 둡니다.
    - **우리 이미지(샘플 사진, 공유 이미지 등)는 공개 저장소 `toollyst/assets`에 올리고 jsDelivr(`cdnConfig.assets`, 태그 고정)로 불러옵니다.** 이 저장소는 프로젝트 옆 `../assets`에 체크아웃합니다. 파일을 바꾸거나 추가한 뒤 `pnpm assets:publish`를 실행하면 저장소 생성, 커밋과 push, 다음 태그(`v2`…), `cdnConfig.assets`의 태그 변경, jsDelivr 확인까지 한 번에 합니다(`--dry-run`으로 미리 보기). 바뀐 `cdn.ts`는 커밋한 뒤 배포합니다. 사진 출처는 그 저장소의 `CREDITS.md`에 적습니다.
@@ -223,10 +223,10 @@ packages/engine-tools    @photo/engine-tools   툴 카탈로그: 폴더 하나�
 
 ## shadcn/ui
 
-- 컴포넌트 위치는 `src/shared/ui/shadcn/`입니다. 설정은 `components.json`에 있습니다.
-- 추가나 업데이트는 **shadcn CLI**(`pnpm dlx shadcn@latest add ...`)로만 합니다. 생성된 파일을 손으로 고쳐 버전을 맞추지 않습니다.
+- 컴포넌트는 `packages/ui/src/components/`에 있습니다(`@photo/ui/components/<name>`, 유틸은 `@photo/ui/lib/utils`, 훅은 `@photo/ui/hooks/*`). shadcn 모노레포 규약대로 하위 경로로 노출합니다(`index.ts` 하나로 노출하는 다른 패키지와 다른 예외).
+- 추가나 업데이트는 **shadcn CLI**로만 합니다. `apps/web`에서 `pnpm dlx shadcn@latest add <name> -c .`을 실행하면 CLI가 `packages/ui`에 설치합니다(`apps/web/components.json`과 `packages/ui/components.json`). 생성된 파일을 손으로 고쳐 버전을 맞추지 않습니다.
 - 이 경로는 Biome 린트와 import 정렬에서 제외되어 있고, 포맷만 적용됩니다.
-- **shadcn 파일(`src/shared/ui/shadcn/*`, `globals.css`)은 직접 수정하지 않습니다.** className, `render` prop, 래퍼 컴포넌트(`src/shared/ui/*`)로 주입해서 씁니다.
+- **shadcn 파일(`packages/ui/src/components/*`, `packages/ui/src/styles/globals.css`)은 직접 수정하지 않습니다.** className, `render` prop, 래퍼 컴포넌트(`src/shared/ui/*`)로 주입해서 씁니다.
 - `components.json`이 `"rsc": false`라 일부 컴포넌트에 `'use client'`가 없습니다. 서버 컴포넌트에서 직접 쓰지 말고 클라이언트 컴포넌트 안에서 씁니다.
 
 ## 기술 스택과 명령어

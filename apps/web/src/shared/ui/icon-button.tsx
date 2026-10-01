@@ -1,13 +1,13 @@
 'use client';
 
-import { cn } from '@/src/shared/lib/utils';
-import { Button } from '@/src/shared/ui/shadcn/button';
-import { Kbd } from '@/src/shared/ui/shadcn/kbd';
+import { Button } from '@photo/ui/components/button';
+import { Kbd } from '@photo/ui/components/kbd';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from '@/src/shared/ui/shadcn/tooltip';
+} from '@photo/ui/components/tooltip';
+import { cn } from '@/src/shared/lib/utils';
 
 type IconButtonProps = Omit<
   React.ComponentProps<typeof Button>,

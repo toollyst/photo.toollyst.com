@@ -4,7 +4,7 @@ import * as React from 'react';
 import { Toast as ToastPrimitive } from '@base-ui/react/toast';
 import { cn } from 'cn';
 
-import { Button } from '@/src/shared/ui/shadcn/button';
+import { Button } from '@photo/ui/components/button';
 import {
   XIcon,
   CircleCheckIcon,

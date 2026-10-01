@@ -1,13 +1,13 @@
 'use client';
 
 import { type Lut, type LutProp, NO_LUT } from '@photo/engine';
+import { Button } from '@photo/ui/components/button';
+import { toast } from '@photo/ui/components/toast';
 import { FileUpIcon, XIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { shortenMiddle } from '@/src/shared/lib/format';
 import { lutFromFile } from '@/src/shared/lib/lut-file';
 import { IconButton } from '@/src/shared/ui/icon-button';
-import { Button } from '@/src/shared/ui/shadcn/button';
-import { toast } from '@/src/shared/ui/shadcn/toast';
 
 /** A LUT from a `.cube` file: its name, a button to pick another, and one to take it off. */
 export function LutControl({

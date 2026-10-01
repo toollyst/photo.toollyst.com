@@ -1,9 +1,9 @@
 'use client';
 
 import { listedTools } from '@photo/engine-tools';
+import { Button } from '@photo/ui/components/button';
 import { CompassIcon, LayoutGridIcon, ShieldCheckIcon } from 'lucide-react';
 import Link from 'next/link';
-
 import { useAppViewStore } from '@/src/features/app-view';
 import { startTour, useFirstVisitTour } from '@/src/features/guided-tour';
 import { PhotoDropzone } from '@/src/features/open-photo';
@@ -21,7 +21,6 @@ import {
 } from '@/src/shared/lib/seo';
 import { FaqList } from '@/src/shared/ui/faq-list';
 import { JsonLd } from '@/src/shared/ui/json-ld';
-import { Button } from '@/src/shared/ui/shadcn/button';
 import { StepList } from '@/src/shared/ui/step-list';
 import { ToolDirectory } from '@/src/widgets/tool-directory';
 

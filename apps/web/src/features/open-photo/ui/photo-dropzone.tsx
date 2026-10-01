@@ -1,11 +1,10 @@
 'use client';
 
+import { Button } from '@photo/ui/components/button';
+import { Kbd } from '@photo/ui/components/kbd';
 import { UploadIcon } from 'lucide-react';
 import { useState } from 'react';
-
 import { cn } from '@/src/shared/lib/utils';
-import { Button } from '@/src/shared/ui/shadcn/button';
-import { Kbd } from '@/src/shared/ui/shadcn/kbd';
 
 import { openPhotoFiles, openPhotosFromPicker } from '../model/open-photos';
 import { hasFiles } from './file-drop-area';

@@ -1,14 +1,6 @@
 'use client';
 
 import {
-  CloudOffIcon,
-  DatabaseIcon,
-  ShieldCheckIcon,
-  Trash2Icon,
-} from 'lucide-react';
-
-import { usePhotoStore } from '@/src/entities/photo';
-import {
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
@@ -16,9 +8,16 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/src/shared/ui/shadcn/alert-dialog';
-import { Button } from '@/src/shared/ui/shadcn/button';
-import { Progress } from '@/src/shared/ui/shadcn/progress';
+} from '@photo/ui/components/alert-dialog';
+import { Button } from '@photo/ui/components/button';
+import { Progress } from '@photo/ui/components/progress';
+import {
+  CloudOffIcon,
+  DatabaseIcon,
+  ShieldCheckIcon,
+  Trash2Icon,
+} from 'lucide-react';
+import { usePhotoStore } from '@/src/entities/photo';
 
 import { isHistoryBusy, useHistoryStore } from '../model/store';
 import { disableHistory, enableHistory } from '../model/sync';

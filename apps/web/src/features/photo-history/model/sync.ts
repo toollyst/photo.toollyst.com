@@ -1,10 +1,10 @@
+import { toast } from '@photo/ui/components/toast';
 import { outputOf, type Photo, usePhotoStore } from '@/src/entities/photo';
 import {
   isOpfsAvailable,
   requestPersistentStorage,
 } from '@/src/shared/lib/opfs';
 import { onWindowResume } from '@/src/shared/lib/window-resume';
-import { toast } from '@/src/shared/ui/shadcn/toast';
 
 import {
   deleteSavedPhoto,

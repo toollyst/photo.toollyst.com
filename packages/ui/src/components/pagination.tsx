@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { cn } from 'cn';
 
-import { Button } from '@/src/shared/ui/shadcn/button';
+import { Button } from '@photo/ui/components/button';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,

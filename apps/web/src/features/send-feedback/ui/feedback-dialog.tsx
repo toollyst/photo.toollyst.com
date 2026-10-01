@@ -1,14 +1,8 @@
 'use client';
 
-import { CopyIcon, MailIcon } from 'lucide-react';
-import { useState } from 'react';
-
-import { siteConfig } from '@/src/shared/config/site';
-import { HelpTip } from '@/src/shared/ui/help-tip';
-import { IconButton } from '@/src/shared/ui/icon-button';
-import { Button } from '@/src/shared/ui/shadcn/button';
-import { ButtonGroup } from '@/src/shared/ui/shadcn/button-group';
-import { Checkbox } from '@/src/shared/ui/shadcn/checkbox';
+import { Button } from '@photo/ui/components/button';
+import { ButtonGroup } from '@photo/ui/components/button-group';
+import { Checkbox } from '@photo/ui/components/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -16,13 +10,18 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/src/shared/ui/shadcn/dialog';
-import { Textarea } from '@/src/shared/ui/shadcn/textarea';
-import { toast } from '@/src/shared/ui/shadcn/toast';
+} from '@photo/ui/components/dialog';
+import { Textarea } from '@photo/ui/components/textarea';
+import { toast } from '@photo/ui/components/toast';
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from '@/src/shared/ui/shadcn/toggle-group';
+} from '@photo/ui/components/toggle-group';
+import { CopyIcon, MailIcon } from 'lucide-react';
+import { useState } from 'react';
+import { siteConfig } from '@/src/shared/config/site';
+import { HelpTip } from '@/src/shared/ui/help-tip';
+import { IconButton } from '@/src/shared/ui/icon-button';
 
 import {
   collectDiagnostics,

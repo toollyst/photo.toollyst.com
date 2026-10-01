@@ -8,9 +8,9 @@ import {
   materialize,
   type ToolRequest,
 } from '@photo/engine';
+import { Button } from '@photo/ui/components/button';
+import { toast } from '@photo/ui/components/toast';
 import { ClipboardCopyIcon, FlaskConicalIcon } from 'lucide-react';
-import { Button } from '@/src/shared/ui/shadcn/button';
-import { toast } from '@/src/shared/ui/shadcn/toast';
 
 import { toolSnippet } from '../lib/snippet';
 import { PropControl } from './prop-control';

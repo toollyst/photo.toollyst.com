@@ -1,13 +1,13 @@
 'use client';
 
 import type { Size, Stroke } from '@photo/engine';
-import { BrushIcon, EraserIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { Slider } from '@/src/shared/ui/shadcn/slider';
+import { Slider } from '@photo/ui/components/slider';
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from '@/src/shared/ui/shadcn/toggle-group';
+} from '@photo/ui/components/toggle-group';
+import { BrushIcon, EraserIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { BRUSH_SIZE, useBrush } from '../model/brush';
 import { MaskTint } from './mask-tint';
 

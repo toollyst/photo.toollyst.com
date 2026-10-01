@@ -1,11 +1,10 @@
 'use client';
 
+import { toast } from '@photo/ui/components/toast';
 import { DownloadIcon } from 'lucide-react';
-
 import { extensionFor } from '@/src/shared/lib/format';
 import type { ImageAsset } from '@/src/shared/lib/image';
 import { IconButton } from '@/src/shared/ui/icon-button';
-import { toast } from '@/src/shared/ui/shadcn/toast';
 
 function save(url: string, fileName: string) {
   const link = document.createElement('a');

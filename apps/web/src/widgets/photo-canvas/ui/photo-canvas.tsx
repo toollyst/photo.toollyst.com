@@ -8,6 +8,8 @@ import {
   valuesOf,
 } from '@photo/engine';
 import { getTool, presets } from '@photo/engine-tools';
+import { ButtonGroup } from '@photo/ui/components/button-group';
+import { toast } from '@photo/ui/components/toast';
 import {
   BookmarkIcon,
   DiamondIcon,
@@ -88,8 +90,6 @@ import { isModKey, isTypingTarget } from '@/src/shared/lib/keyboard';
 import { useLabMode } from '@/src/shared/lib/lab';
 import { cn } from '@/src/shared/lib/utils';
 import { IconButton } from '@/src/shared/ui/icon-button';
-import { ButtonGroup } from '@/src/shared/ui/shadcn/button-group';
-import { toast } from '@/src/shared/ui/shadcn/toast';
 
 /** Set while the stage shows rulers, so status chips sit below the top one. */
 const RulersShown = createContext(false);

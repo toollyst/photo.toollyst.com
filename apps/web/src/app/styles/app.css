@@ -2,7 +2,7 @@
  * App stylesheet entry. `globals.css` is owned by the shadcn CLI, so project
  * tokens and utilities live here and extend it instead of editing it.
  */
-@import './globals.css';
+@import '@photo/ui/globals.css';
 
 :root {
   --brand: oklch(0.488 0.243 264.376);

@@ -3,6 +3,13 @@
 import { valuesOf } from '@photo/engine';
 import { getTool, presets } from '@photo/engine-tools';
 import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@photo/ui/components/empty';
+import {
   BookmarkIcon,
   ChevronRightIcon,
   DiamondIcon,
@@ -50,13 +57,6 @@ import {
 import { cn } from '@/src/shared/lib/utils';
 import { IconButton } from '@/src/shared/ui/icon-button';
 import { Panel } from '@/src/shared/ui/panel';
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/src/shared/ui/shadcn/empty';
 
 type DropMark = { key: string; edge: 'before' | 'after' } | null;
 

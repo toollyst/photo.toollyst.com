@@ -6,23 +6,23 @@ import { useRender } from '@base-ui/react/use-render';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
 
-import { useIsMobile } from '@/src/shared/lib/use-mobile';
-import { Button } from '@/src/shared/ui/shadcn/button';
-import { Input } from '@/src/shared/ui/shadcn/input';
-import { Separator } from '@/src/shared/ui/shadcn/separator';
+import { useIsMobile } from '@photo/ui/hooks/use-mobile';
+import { Button } from '@photo/ui/components/button';
+import { Input } from '@photo/ui/components/input';
+import { Separator } from '@photo/ui/components/separator';
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from '@/src/shared/ui/shadcn/sheet';
-import { Skeleton } from '@/src/shared/ui/shadcn/skeleton';
+} from '@photo/ui/components/sheet';
+import { Skeleton } from '@photo/ui/components/skeleton';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from '@/src/shared/ui/shadcn/tooltip';
+} from '@photo/ui/components/tooltip';
 import { PanelLeftIcon } from 'lucide-react';
 
 const SIDEBAR_COOKIE_NAME = 'sidebar_state';

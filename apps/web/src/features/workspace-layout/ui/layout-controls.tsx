@@ -1,15 +1,7 @@
 'use client';
 
-import {
-  LayoutPanelLeftIcon,
-  PanelLeftIcon,
-  PanelRightIcon,
-} from 'lucide-react';
-
-import { cn } from '@/src/shared/lib/utils';
-import { IconButton } from '@/src/shared/ui/icon-button';
-import { Button } from '@/src/shared/ui/shadcn/button';
-import { ButtonGroup } from '@/src/shared/ui/shadcn/button-group';
+import { Button } from '@photo/ui/components/button';
+import { ButtonGroup } from '@photo/ui/components/button-group';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -20,7 +12,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
-} from '@/src/shared/ui/shadcn/dropdown-menu';
+} from '@photo/ui/components/dropdown-menu';
+import {
+  LayoutPanelLeftIcon,
+  PanelLeftIcon,
+  PanelRightIcon,
+} from 'lucide-react';
+import { cn } from '@/src/shared/lib/utils';
+import { IconButton } from '@/src/shared/ui/icon-button';
 
 import { PANES, useLayoutStore } from '../model/store';
 

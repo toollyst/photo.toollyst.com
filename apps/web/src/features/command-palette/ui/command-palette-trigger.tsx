@@ -1,10 +1,9 @@
 'use client';
 
+import { Kbd } from '@photo/ui/components/kbd';
 import { SearchIcon } from 'lucide-react';
-
 import { cn } from '@/src/shared/lib/utils';
 import { IconButton } from '@/src/shared/ui/icon-button';
-import { Kbd } from '@/src/shared/ui/shadcn/kbd';
 
 import { useCommandPaletteStore } from '../model/store';
 

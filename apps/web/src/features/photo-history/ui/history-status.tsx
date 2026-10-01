@@ -1,19 +1,18 @@
 'use client';
 
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@photo/ui/components/tooltip';
+import {
   CloudOffIcon,
   DatabaseIcon,
   LoaderCircleIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
-
 import { formatBytes } from '@/src/shared/lib/format';
 import { cn } from '@/src/shared/lib/utils';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/src/shared/ui/shadcn/tooltip';
 
 import { isHistoryBusy, useHistoryStore } from '../model/store';
 import { retrySave } from '../model/sync';

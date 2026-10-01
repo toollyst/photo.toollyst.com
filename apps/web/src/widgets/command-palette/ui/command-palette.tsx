@@ -8,6 +8,18 @@ import {
   listedTools,
   presets,
 } from '@photo/engine-tools';
+import {
+  Command,
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+  CommandShortcut,
+} from '@photo/ui/components/command';
+import { toast } from '@photo/ui/components/toast';
 import { defaultFilter } from 'cmdk';
 import {
   BookmarkIcon,
@@ -55,18 +67,6 @@ import { useShortcutsHelp } from '@/src/features/shortcuts-help';
 import { useStarredStore } from '@/src/features/starred';
 import { PANES, useLayoutStore } from '@/src/features/workspace-layout';
 import { COMPACT_QUERY, matchesQuery } from '@/src/shared/lib/use-media-query';
-import {
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-  CommandShortcut,
-} from '@/src/shared/ui/shadcn/command';
-import { toast } from '@/src/shared/ui/shadcn/toast';
 
 /** Tools in the order of the Tools window, so starred ones line up with its Starred section. */
 const toolsInPanelOrder = TOOL_CATEGORIES.flatMap((category) =>

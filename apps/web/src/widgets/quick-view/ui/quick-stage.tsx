@@ -2,6 +2,7 @@
 
 import { fieldSpec, fitAspect, type Placement, type Size } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
+import { Button } from '@photo/ui/components/button';
 import {
   LoaderCircleIcon,
   SlidersHorizontalIcon,
@@ -27,7 +28,6 @@ import { isLook, quickGroupOf, quickStepsOf } from '@/src/features/presets';
 import { useDelayed } from '@/src/shared/lib/hooks/use-delayed';
 import { matchesQuery } from '@/src/shared/lib/use-media-query';
 import { cn } from '@/src/shared/lib/utils';
-import { Button } from '@/src/shared/ui/shadcn/button';
 import { ADJUST_PANEL_ID } from '../lib/ids';
 import { type OnPhotoInput, onPhotoInput } from '../lib/on-photo';
 

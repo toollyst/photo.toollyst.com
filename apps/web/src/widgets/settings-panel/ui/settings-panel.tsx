@@ -2,6 +2,15 @@
 
 import { layerKindOf } from '@photo/engine';
 import { getTool, presets } from '@photo/engine-tools';
+import { Button } from '@photo/ui/components/button';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@photo/ui/components/empty';
+import { Input } from '@photo/ui/components/input';
 import {
   BookmarkIcon,
   ChevronLeftIcon,
@@ -50,15 +59,6 @@ import { cn } from '@/src/shared/lib/utils';
 import { HelpTip } from '@/src/shared/ui/help-tip';
 import { IconButton } from '@/src/shared/ui/icon-button';
 import { scrollAreaClass } from '@/src/shared/ui/panel';
-import { Button } from '@/src/shared/ui/shadcn/button';
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/src/shared/ui/shadcn/empty';
-import { Input } from '@/src/shared/ui/shadcn/input';
 
 import { OutputSteps } from './output-steps';
 

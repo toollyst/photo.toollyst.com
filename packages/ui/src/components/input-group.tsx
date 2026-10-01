@@ -4,9 +4,9 @@ import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
 
-import { Button } from '@/src/shared/ui/shadcn/button';
-import { Input } from '@/src/shared/ui/shadcn/input';
-import { Textarea } from '@/src/shared/ui/shadcn/textarea';
+import { Button } from '@photo/ui/components/button';
+import { Input } from '@photo/ui/components/input';
+import { Textarea } from '@photo/ui/components/textarea';
 
 function InputGroup({ className, ...props }: React.ComponentProps<'div'>) {
   return (

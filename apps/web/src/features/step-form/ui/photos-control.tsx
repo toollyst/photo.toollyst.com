@@ -1,16 +1,15 @@
 'use client';
 
 import type { PhotosProp } from '@photo/engine';
-import { PlusIcon, XIcon } from 'lucide-react';
-import Image from 'next/image';
-
-import { usePhotoStore } from '@/src/entities/photo';
-import { IconButton } from '@/src/shared/ui/icon-button';
-import { Button } from '@/src/shared/ui/shadcn/button';
+import { Button } from '@photo/ui/components/button';
 import {
   NativeSelect,
   NativeSelectOption,
-} from '@/src/shared/ui/shadcn/native-select';
+} from '@photo/ui/components/native-select';
+import { PlusIcon, XIcon } from 'lucide-react';
+import Image from 'next/image';
+import { usePhotoStore } from '@/src/entities/photo';
+import { IconButton } from '@/src/shared/ui/icon-button';
 
 type PhotosControlProps = {
   id: string;

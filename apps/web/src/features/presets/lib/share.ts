@@ -1,9 +1,8 @@
 import type { PresetStep } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
+import { toast } from '@photo/ui/components/toast';
 import { usePhotoStore } from '@/src/entities/photo';
 import { shortenMiddle } from '@/src/shared/lib/format';
-import { toast } from '@/src/shared/ui/shadcn/toast';
 
 import { usePresetStore } from '../model/store';
 import { applyPresetToAll } from './apply';

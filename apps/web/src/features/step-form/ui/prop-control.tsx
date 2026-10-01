@@ -14,22 +14,22 @@ import {
   type SelectProp,
   type Stroke,
 } from '@photo/engine';
+import { Button } from '@photo/ui/components/button';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@photo/ui/components/native-select';
+import { Slider } from '@photo/ui/components/slider';
+import { Switch } from '@photo/ui/components/switch';
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from '@photo/ui/components/toggle-group';
 import { RotateCcwIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/src/shared/lib/utils';
 import { HelpTip } from '@/src/shared/ui/help-tip';
 import { IconButton } from '@/src/shared/ui/icon-button';
-import { Button } from '@/src/shared/ui/shadcn/button';
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '@/src/shared/ui/shadcn/native-select';
-import { Slider } from '@/src/shared/ui/shadcn/slider';
-import { Switch } from '@/src/shared/ui/shadcn/switch';
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from '@/src/shared/ui/shadcn/toggle-group';
 
 import { CurveControl } from './curve-control';
 import { LutControl } from './lut-control';

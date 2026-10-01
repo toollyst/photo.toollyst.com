@@ -10,6 +10,13 @@ import {
   listedTools,
   presets,
 } from '@photo/engine-tools';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@photo/ui/components/tabs';
+import { toast } from '@photo/ui/components/toast';
 import { useEffect, useState } from 'react';
 import {
   insertionIndex,
@@ -23,13 +30,6 @@ import { StarButton, useStarredStore } from '@/src/features/starred';
 import { useLabMode } from '@/src/shared/lib/lab';
 import { cn } from '@/src/shared/lib/utils';
 import { Panel } from '@/src/shared/ui/panel';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@/src/shared/ui/shadcn/tabs';
-import { toast } from '@/src/shared/ui/shadcn/toast';
 
 type ToolsPanelProps = {
   className?: string;

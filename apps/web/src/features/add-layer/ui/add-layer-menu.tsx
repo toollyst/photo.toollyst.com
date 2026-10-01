@@ -1,10 +1,7 @@
 'use client';
 
 import { type LayerChoice, layerMenu, layerPresets } from '@photo/engine-tools';
-import { LayersPlusIcon, WandSparklesIcon } from 'lucide-react';
-import type { Photo } from '@/src/entities/photo';
-import { cn } from '@/src/shared/lib/utils';
-import { Button } from '@/src/shared/ui/shadcn/button';
+import { Button } from '@photo/ui/components/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,12 +12,15 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from '@/src/shared/ui/shadcn/dropdown-menu';
+} from '@photo/ui/components/dropdown-menu';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from '@/src/shared/ui/shadcn/tooltip';
+} from '@photo/ui/components/tooltip';
+import { LayersPlusIcon, WandSparklesIcon } from 'lucide-react';
+import type { Photo } from '@/src/entities/photo';
+import { cn } from '@/src/shared/lib/utils';
 
 import { addLayer, addLayerPreset } from '../lib/add-layer';
 

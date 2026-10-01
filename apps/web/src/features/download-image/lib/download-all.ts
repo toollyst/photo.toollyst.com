@@ -1,7 +1,7 @@
+import { toast } from '@photo/ui/components/toast';
 import { outputOf, usePhotoStore } from '@/src/entities/photo';
 import { extensionFor, stripExtension } from '@/src/shared/lib/format';
 import { createZip, type ZipEntry } from '@/src/shared/lib/zip';
-import { toast } from '@/src/shared/ui/shadcn/toast';
 
 import { saveBlob } from './save';
 import { fileFor, type SaveFor } from './save-for';

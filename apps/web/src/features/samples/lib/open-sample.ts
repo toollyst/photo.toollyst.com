@@ -1,7 +1,6 @@
 import type { PresetDefinition } from '@photo/engine';
-
+import { toast } from '@photo/ui/components/toast';
 import { createPhoto, type Photo, usePhotoStore } from '@/src/entities/photo';
-import { toast } from '@/src/shared/ui/shadcn/toast';
 
 import { sampleImage } from './sample-image';
 

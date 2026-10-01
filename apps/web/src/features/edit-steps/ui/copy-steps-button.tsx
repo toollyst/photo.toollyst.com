@@ -2,11 +2,10 @@
 
 import { fieldSpec } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
+import { toast } from '@photo/ui/components/toast';
 import { CopyIcon } from 'lucide-react';
-
 import { type Photo, usePhotoStore } from '@/src/entities/photo';
 import { IconButton } from '@/src/shared/ui/icon-button';
-import { toast } from '@/src/shared/ui/shadcn/toast';
 
 /** Tools that combine photos (collages) stay with the photo they belong to. */
 function combines(toolId: string): boolean {

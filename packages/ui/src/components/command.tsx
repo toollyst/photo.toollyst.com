@@ -10,11 +10,8 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/src/shared/ui/shadcn/dialog';
-import {
-  InputGroup,
-  InputGroupAddon,
-} from '@/src/shared/ui/shadcn/input-group';
+} from '@photo/ui/components/dialog';
+import { InputGroup, InputGroupAddon } from '@photo/ui/components/input-group';
 import { SearchIcon, CheckIcon } from 'lucide-react';
 
 function Command({

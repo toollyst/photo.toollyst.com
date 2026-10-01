@@ -1,13 +1,12 @@
 'use client';
 
-import { CircleHelpIcon } from 'lucide-react';
-
-import { cn } from '@/src/shared/lib/utils';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '@/src/shared/ui/shadcn/popover';
+} from '@photo/ui/components/popover';
+import { CircleHelpIcon } from 'lucide-react';
+import { cn } from '@/src/shared/lib/utils';
 
 type HelpTipProps = {
   label: string;

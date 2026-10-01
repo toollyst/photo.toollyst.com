@@ -1,15 +1,15 @@
 'use client';
 
-import { useEffect } from 'react';
-import { isModKey, isTypingTarget } from '@/src/shared/lib/keyboard';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/src/shared/ui/shadcn/dialog';
-import { Kbd } from '@/src/shared/ui/shadcn/kbd';
+} from '@photo/ui/components/dialog';
+import { Kbd } from '@photo/ui/components/kbd';
+import { useEffect } from 'react';
+import { isModKey, isTypingTarget } from '@/src/shared/lib/keyboard';
 
 import { useShortcutsHelp } from '../model/store';
 

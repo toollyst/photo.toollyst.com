@@ -1,13 +1,12 @@
 import type { PresetStep } from '@photo/engine';
 import { presets } from '@photo/engine-tools';
-
+import { toast } from '@photo/ui/components/toast';
 import {
   boardOf,
   isStepOn,
   type Photo,
   usePhotoStore,
 } from '@/src/entities/photo';
-import { toast } from '@/src/shared/ui/shadcn/toast';
 
 type Applicable = { id: string; name: string; steps: PresetStep[] };
 
