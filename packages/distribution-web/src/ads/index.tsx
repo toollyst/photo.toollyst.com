@@ -4,7 +4,7 @@ export { AdSlot, isAdSlotVisible };
 
 /**
  * The ad for the workspace, in both of its places, or none when this build
- * shows no ads (WorkspaceLayout's `ads`).
+ * shows no ads (the shell's `ads`).
  */
 export const workspaceAds = () =>
   isAdSlotVisible()

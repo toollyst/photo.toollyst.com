@@ -1,22 +1,149 @@
-// The editor: the workspace (Quick and Pro), its windows and what they share.
-// It knows no router and no platform: the app registers a host (links,
-// images) before it renders, and places the editor on its pages.
+// The editor: the workspace's shell (Quick and Pro), the photos' state and
+// what the panels share. It knows no router, no platform and no panel: the
+// distribution registers a host (links, images), a platform and the panels
+// before it renders, and places the shell on its pages.
 //
-// What the site's pages use (open a photo, see samples, take the tour) is
-// exported by name here; nothing else outside this package reaches inside.
-// This entry is for client code. Server components take the workspace from
-// `/workspace` and the product's settings from `/config`, so they do not load
-// the editor's hooks.
+// This is the whole public API. The panels (packages/editor-*) build on it,
+// the site's pages use a little of it (open a photo, see samples, take the
+// tour), and nothing outside this package reaches inside. It is for client
+// code: server components take the product's settings from `/config`.
 
-export { type WorkspaceAds, WorkspaceLayout } from './app/workspace';
-export { usePhotoStore } from './entities/photo';
+// The photos: what is open, each photo's document and its results.
+export {
+  BOARD_TOOL,
+  boardOf,
+  createPhoto,
+  type Frame,
+  freeWhereItWas,
+  groupSpan,
+  inGroup,
+  inputAt,
+  insertionIndex,
+  isStepLocked,
+  isStepOn,
+  layerCount,
+  nodeOf,
+  outputOf,
+  type Photo,
+  type PhotoResults,
+  renderSteps,
+  type Selection,
+  type Step,
+  type StepRow,
+  sourceFrame,
+  stepHandles,
+  stepRows,
+  stepZone,
+  usePhotoStore,
+  zoneSpans,
+} from './entities/photo';
+// What several panels do with them.
+export {
+  AddLayerMenu,
+  addLayer,
+  addLayerPreset,
+  drawShape,
+  paintStroke,
+  placeText,
+} from './features/add-layer';
 export { useAppViewStore } from './features/app-view';
+export {
+  BrushHandles,
+  boundsOf,
+  CanvasPicker,
+  drawnPlacement,
+  LineHandles,
+  lastInFrame,
+  MaskTint,
+  maskHandles,
+  maskOverlayShown,
+  placedItems,
+  RectHandles,
+  TransformHandles,
+  useMaskOverlay,
+} from './features/canvas-handles';
+export {
+  ImageStage,
+  type StageImage,
+  stageOf,
+} from './features/compare-view';
+export {
+  DownloadAllButton,
+  DownloadButton,
+  downloadAllPhotos,
+  downloadOutput,
+  downloadOutputTiles,
+  fileFor,
+  outputFile,
+  SAVE_FOR,
+  type SaveFor,
+  TileDownloads,
+} from './features/download-image';
+export {
+  CopyStepsButton,
+  currentStepDrag,
+  endStepDrag,
+  GroupActions,
+  RowActions,
+  StepActions,
+  startStepDrag,
+  useLayerShortcuts,
+  usePicked,
+} from './features/edit-steps';
 export { startTour, useFirstVisitTour } from './features/guided-tour';
-export { PhotoDropzone } from './features/open-photo';
-export { toolRecipe } from './features/presets';
-export { showSamples } from './features/samples';
+export {
+  OpenPhotoButton,
+  openPhotosFromPicker,
+  PhotoDropzone,
+} from './features/open-photo';
+export { useHistoryStore } from './features/photo-history';
+export {
+  applyPreset,
+  applyQuickRecipe,
+  combinesPhotos,
+  copyRecipeLink,
+  editQuickStep,
+  isLook,
+  PresetList,
+  quickGroupOf,
+  quickRecipeChanged,
+  quickStepsOf,
+  removeQuickRecipe,
+  SavePresetButton,
+  SavePresetDialog,
+  setQuickStrength,
+  toolOfRecipe,
+  toolRecipe,
+  type UserPreset,
+  usePresetStore,
+} from './features/presets';
+export {
+  leaveSamples,
+  SAMPLE_SECTIONS,
+  type SampleUse,
+  showSamples,
+  useSamplesStore,
+} from './features/samples';
 export { useFeedbackStore } from './features/send-feedback';
-export { useLayoutStore } from './features/workspace-layout';
+export {
+  CurveBackdrop,
+  copyToolSnippet,
+  KnobEnds,
+  KnobForm,
+  LayerInspector,
+  PropControl,
+  ToolForm,
+} from './features/step-form';
+export { UndoRedoButtons } from './features/undo-redo';
+export {
+  showCanvas,
+  showNewStep,
+  showTools,
+  useLayoutStore,
+} from './features/workspace-layout';
+// The shell and its panels.
+export { type WorkspaceAds, WorkspaceShell } from './pages/workspace';
+// Small things everyone uses.
 export { appConfig } from './shared/config/app';
 export {
   type Host,
@@ -24,5 +151,37 @@ export {
   type HostLinkProps,
   registerHost,
 } from './shared/host';
+export {
+  formatBytes,
+  formatDimensions,
+  formatImageType,
+  percentChange,
+  shortenMiddle,
+  stripExtension,
+} from './shared/lib/format';
+export { useDelayed } from './shared/lib/hooks/use-delayed';
+export { canvasToBlob, SUPPORTED_IMAGE_TYPES } from './shared/lib/image';
+export { isModKey, isTypingTarget } from './shared/lib/keyboard';
+export { useLabMode } from './shared/lib/lab';
 export { COMPACT_QUERY, matchesQuery } from './shared/lib/use-media-query';
 export { cn } from './shared/lib/utils';
+export {
+  definePanel,
+  type PanelDefinition,
+  type PlaceName,
+  type PlaceProps,
+  type RunCommand,
+  registerPanels,
+  type ShortcutGroup,
+} from './shared/panels';
+export { Panel, scrollAreaClass } from './shared/ui/panel';
+
+// The panels still inside this package. Each leaves for a package of its own
+// (packages/editor-*), and its line here goes with it.
+export { canvasPanel } from './widgets/photo-canvas';
+export { photosPanel } from './widgets/photos-panel';
+export { quickPanel } from './widgets/quick-view';
+export { samplesPanel } from './widgets/samples-gallery';
+export { propertiesPanel } from './widgets/settings-panel';
+export { layersPanel } from './widgets/steps-panel';
+export { toolsPanel } from './widgets/tools-panel';

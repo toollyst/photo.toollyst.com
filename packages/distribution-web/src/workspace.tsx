@@ -1,0 +1,37 @@
+'use client';
+
+import {
+  canvasPanel,
+  layersPanel,
+  photosPanel,
+  propertiesPanel,
+  quickPanel,
+  registerPanels,
+  samplesPanel,
+  toolsPanel,
+  WorkspaceShell,
+} from '@photo/editor';
+
+import { workspaceAds } from './ads';
+
+// The workspace's panels, one line each, in the order of the Windows menu,
+// the phone's tabs and the shortcuts list. A new panel is a package and a
+// line here. Registered in the client's module graph, before the shell
+// renders (on the server too: this module is part of the page's client code).
+registerPanels([
+  photosPanel,
+  canvasPanel,
+  layersPanel,
+  toolsPanel,
+  propertiesPanel,
+  quickPanel,
+  samplesPanel,
+]);
+
+/**
+ * The workspace as the web ships it: every panel, and the web's ad in the
+ * shell's ad places. `children` is the route's own content, on the Start tab.
+ */
+export function Workspace({ children }: { children: React.ReactNode }) {
+  return <WorkspaceShell ads={workspaceAds()}>{children}</WorkspaceShell>;
+}
