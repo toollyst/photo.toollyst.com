@@ -81,7 +81,7 @@ export function PresetList({
     ...userPresets.map((preset) => ({
       id: preset.id,
       name: preset.name,
-      description: 'Saved from your steps.',
+      description: 'Saved from your layers.',
       icon: BookmarkIcon,
       steps: preset.steps,
       user: preset,

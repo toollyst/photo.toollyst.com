@@ -53,7 +53,7 @@ export function DownloadButton({
       toast.add({
         type: 'error',
         title: 'Couldn’t download',
-        description: 'This step isn’t ready yet. Try again in a moment.',
+        description: 'This layer isn’t ready yet. Try again in a moment.',
       });
     }
   };

@@ -164,7 +164,7 @@ function SourceSettings({ photo }: { photo: Photo }) {
     <>
       <Header icon={<ImageIcon />} title="Source">
         <HelpTip label="About the source">
-          <p>The photo as you opened it. Steps never change it.</p>
+          <p>The photo as you opened it. Layers never change it.</p>
         </HelpTip>
       </Header>
       <NodeHistogram photoId={photo.id} frame={sourceFrame(photo)} />
@@ -426,7 +426,7 @@ function PhotoSettings({ photo }: { photo: Photo }) {
                 </span>
               </>,
             ],
-            ['Steps on', `${on} of ${photo.steps.length}`],
+            ['Layers shown', `${on} of ${photo.steps.length}`],
           ]}
         />
         {results?.note ? (

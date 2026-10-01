@@ -29,7 +29,7 @@ Key facts:
 
 - Free to use, supported by ads. No sign-up or account.
 - Photos are processed on the user's device, in the browser. They are never uploaded to a server.
-- Tools stack into steps on a photo. Steps can be reordered, changed or turned off, and the result updates on its own.
+- Tools stack into layers on a photo. Layers can be reordered, changed or hidden, and the result updates on its own.
 - Opens JPEG, PNG and WebP. Supports drag and drop, paste and a file picker.
 - Works on desktop and mobile browsers.
 
