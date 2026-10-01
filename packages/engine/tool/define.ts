@@ -135,7 +135,16 @@ export type Knob = { label?: string; ends?: readonly [string, string] };
 export type Knobs = Record<string, Knob>;
 
 /** One step of a preset: a tool, the form values to start it with and its pins. */
-export type PresetStep = { toolId: string; values?: FormValues; knobs?: Knobs };
+export type PresetStep = {
+  toolId: string;
+  values?: FormValues;
+  knobs?: Knobs;
+  /**
+   * The layer (board) it is on, by name: steps sharing a name go on one
+   * layer, whose own `layer:board` step names it too.
+   */
+  board?: string;
+};
 
 /**
  * A preset is a ready-made list of steps, applied to a photo in one go and

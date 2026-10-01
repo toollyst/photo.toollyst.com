@@ -95,9 +95,11 @@ function jobOf(photo: Photo, step: Step): StepJob {
   const tool = getTool(step.toolId);
   if (!tool) return { id: step.id, enabled: false, layers: [] };
   const layers = materialize(tool, step);
-  const strength = step.groupId
-    ? photo.groups[step.groupId]?.strength
-    : undefined;
+  // A recipe's strength reaches the layers inside it too.
+  const group = step.groupId ? photo.groups[step.groupId] : undefined;
+  const strength =
+    group?.strength ??
+    (group?.parentId ? photo.groups[group.parentId]?.strength : undefined);
   const board =
     step.groupId && photo.groups[step.groupId]?.board ? step.groupId : null;
   return {

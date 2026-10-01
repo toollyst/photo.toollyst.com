@@ -39,6 +39,8 @@ export type StepGroup = {
    * opacity, blend mode and mask.
    */
   board?: boolean;
+  /** The group this one sits in, e.g. the recipe a layer belongs to. */
+  parentId?: string;
 };
 
 export type Selection =

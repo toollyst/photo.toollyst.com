@@ -40,27 +40,59 @@ export function zoneSpans(photo: Photo): Record<Zone, [number, number]> {
   return { canvas: [0, start], layer: [start, end], export: [end, count] };
 }
 
+/**
+ * The group holding a step at the top: the recipe a layer sits in, or the
+ * step's own group. Groups nest one deep: a layer (board) inside a recipe.
+ */
+export function outerGroupId(
+  groups: Record<string, StepGroup>,
+  step: Pick<Step, 'groupId'> | undefined,
+): string | undefined {
+  if (!step?.groupId) return undefined;
+  return groups[step.groupId]?.parentId ?? step.groupId;
+}
+
+/** Whether a step is in a group: in it, or on a layer inside it. */
+export const inGroup = (
+  groups: Record<string, StepGroup>,
+  step: Pick<Step, 'groupId'> | undefined,
+  groupId: string,
+) =>
+  !!step?.groupId &&
+  (step.groupId === groupId || groups[step.groupId]?.parentId === groupId);
+
 /** A row in the Layers list: one step, or a group of adjacent steps. */
 export type StepRow =
   | { kind: 'step'; index: number; step: Step }
   | { kind: 'group'; group: StepGroup; start: number; end: number };
 
-/** Rows for steps `from` to `to` (exclusive); the whole list by default. */
+/**
+ * Rows for steps `from` to `to` (exclusive); the whole list by default.
+ * Inside a group (`within`), the layers on it are rows of their own.
+ */
 export function stepRows(
   photo: Photo,
   from = 0,
   to = photo.steps.length,
+  within?: string,
 ): StepRow[] {
+  const keyOf = (step: Step) =>
+    within
+      ? step.groupId === within
+        ? undefined
+        : step.groupId
+      : outerGroupId(photo.groups, step);
   const rows: StepRow[] = [];
   for (let i = from; i < to; i++) {
     const step = photo.steps[i];
-    const group = step.groupId ? photo.groups[step.groupId] : undefined;
+    const key = keyOf(step);
+    const group = key ? photo.groups[key] : undefined;
     if (!group) {
       rows.push({ kind: 'step', index: i, step });
       continue;
     }
     let end = i;
-    while (end + 1 < to && photo.steps[end + 1]?.groupId === group.id) end++;
+    while (end + 1 < to && keyOf(photo.steps[end + 1]) === group.id) end++;
     rows.push({ kind: 'group', group, start: i, end });
     i = end;
   }
@@ -76,8 +108,10 @@ export function groupSpan(
   photo: Photo,
   groupId: string,
 ): { start: number; end: number } | null {
+  const member = (step: Step | undefined) =>
+    inGroup(photo.groups, step, groupId);
   const members = photo.steps.flatMap((step, index) =>
-    step.groupId === groupId ? [index] : [],
+    member(step) ? [index] : [],
   );
   if (!members.length) return null;
   const layered = members.find(
@@ -87,7 +121,7 @@ export function groupSpan(
   const zone = stepZone(photo.steps[start]);
   let end = start;
   while (
-    photo.steps[end + 1]?.groupId === groupId &&
+    member(photo.steps[end + 1]) &&
     stepZone(photo.steps[end + 1]) === zone
   )
     end++;
@@ -142,7 +176,10 @@ export function boardsFirst(
 /** A step runs only when it and its group are both on. */
 export const isStepOn = (photo: Photo, step: Step): boolean =>
   step.enabled &&
-  (!step.groupId || photo.groups[step.groupId]?.enabled !== false);
+  (!step.groupId ||
+    (photo.groups[step.groupId]?.enabled !== false &&
+      photo.groups[photo.groups[step.groupId]?.parentId ?? '']?.enabled !==
+        false));
 
 export const sourceFrame = (photo: Photo): Frame => ({
   key: 'source',

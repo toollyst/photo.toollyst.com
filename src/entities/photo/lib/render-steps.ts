@@ -27,6 +27,7 @@ async function run(key: string, source: Blob, steps: PresetStep[]) {
         id: `${id}:${index}`,
         enabled: true,
         layers: materialize(tool, { toolId: tool.id, values }),
+        ...(step.board ? { board: `board:${step.board}` } : {}),
       },
     ];
   });
