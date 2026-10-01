@@ -131,7 +131,7 @@ export function SavePresetDialog() {
             ) : (
               <p className="text-xs text-muted-foreground">
                 Nothing pinned, so Quick applies it as it is. Pin settings with
-                the pin next to them in Settings.
+                the pin next to them in Properties.
               </p>
             )}
           </section>

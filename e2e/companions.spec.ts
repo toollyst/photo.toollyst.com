@@ -51,7 +51,8 @@ test('an effect tool brings its date as a text layer of its own', async ({
   if (!at) throw new Error('no box');
   // The picture's canvas, once it is on screen.
   const picture = canvas.locator('canvas[role="img"]').first();
-  await expect(picture).toBeVisible();
+  // Measured once on screen: a new picture can take the old one's place.
+  await expect.poll(async () => !!(await picture.boundingBox())).toBe(true);
   const stage = await picture.boundingBox();
   if (!stage) throw new Error('no stage');
   // Bottom right, as the camera prints it.

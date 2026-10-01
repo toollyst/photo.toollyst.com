@@ -32,7 +32,7 @@ test('no text is cut off in any phone view', async ({ page }) => {
       .first()
       .click();
     await page.waitForTimeout(150);
-    for (const section of ['Settings', 'Photos', 'Canvas']) {
+    for (const section of ['Properties', 'Photos', 'Canvas']) {
       await view(section);
       await expectNoCutText(
         page,

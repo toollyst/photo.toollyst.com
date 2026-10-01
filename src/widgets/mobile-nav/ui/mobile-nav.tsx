@@ -17,7 +17,7 @@ const ITEMS: { view: MobileView; label: string; icon: typeof ImageIcon }[] = [
   { view: 'photos', label: 'Photos', icon: ImagesIcon },
   { view: 'canvas', label: 'Canvas', icon: ImageIcon },
   { view: 'tools', label: 'Tools', icon: LayoutGridIcon },
-  { view: 'settings', label: 'Settings', icon: SlidersHorizontalIcon },
+  { view: 'settings', label: 'Properties', icon: SlidersHorizontalIcon },
 ];
 
 /** Bottom tabs below the `lg` breakpoint, one view at a time. */

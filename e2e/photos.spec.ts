@@ -97,7 +97,7 @@ test('removing a photo asks first and can be cancelled', async ({ page }) => {
   await expect(tabs.filter({ hasText: 'gone.png' })).toHaveCount(0);
 });
 
-test('selecting source and output shows their facts in Settings', async ({
+test('selecting source and output shows their facts in Properties', async ({
   page,
 }) => {
   const { stepsPanel, settingsPanel } = ui(page);

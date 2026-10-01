@@ -410,7 +410,10 @@ export function ui(page: Page) {
     photosPanel,
     stepsPanel: page.getByRole('region', { name: 'Layers', exact: true }),
     toolsPanel: page.getByRole('region', { name: 'Tools', exact: true }),
-    settingsPanel: page.getByRole('region', { name: 'Settings', exact: true }),
+    settingsPanel: page.getByRole('region', {
+      name: 'Properties',
+      exact: true,
+    }),
     canvas: page.getByRole('region', { name: 'Canvas', exact: true }),
     photoRows: photosPanel.getByRole('listitem'),
     dropOverlay: page.getByText('Drop to open'),

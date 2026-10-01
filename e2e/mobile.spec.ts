@@ -32,7 +32,7 @@ test('the bottom tabs show one view at a time', async ({ page }) => {
   await expect(toolsPanel).toBeVisible();
   await expect(settingsPanel).toBeHidden();
 
-  await tab(page, 'Settings').click();
+  await tab(page, 'Properties').click();
   await expect(settingsPanel).toBeVisible();
   await expect(toolsPanel).toBeHidden();
 });
@@ -41,7 +41,7 @@ test('nothing scrolls sideways, even with long names', async ({ page }) => {
   await expectNoHorizontalOverflow(page);
   await openWithPicker(page, [photo(LONG_NAME)]);
   await expectNoHorizontalOverflow(page);
-  for (const name of ['Photos', 'Tools', 'Settings', 'Canvas']) {
+  for (const name of ['Photos', 'Tools', 'Properties', 'Canvas']) {
     await tab(page, name).click();
     await expectNoHorizontalOverflow(page);
   }

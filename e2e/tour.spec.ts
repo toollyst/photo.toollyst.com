@@ -107,7 +107,7 @@ test('the command palette replays the tour, skipping what is not on screen', asy
 
   // Hide Settings: the tour leaves it out, along with Start's drop zone and samples.
   await page.keyboard.press('ControlOrMeta+k');
-  await page.getByRole('option', { name: 'Hide Settings' }).click();
+  await page.getByRole('option', { name: 'Hide Properties' }).click();
   await expect(ui(page).settingsPanel).toBeHidden();
 
   await page.keyboard.press('ControlOrMeta+k');

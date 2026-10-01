@@ -98,7 +98,7 @@ function Header({
 }: {
   icon: React.ReactNode;
   title: string;
-  /** Read after the title; the window is already called Settings. */
+  /** Read after the title; the window is already called Properties. */
   srSuffix?: string;
   children?: React.ReactNode;
 }) {
@@ -463,7 +463,7 @@ export function SettingsPanel({ className, style }: SettingsPanelProps) {
   );
   return (
     <section
-      aria-label="Settings"
+      aria-label="Properties"
       className={cn(
         'flex min-h-0 flex-col bg-sidebar',
         scrollAreaClass,
@@ -475,7 +475,7 @@ export function SettingsPanel({ className, style }: SettingsPanelProps) {
         <PhotoSettings photo={photo} />
       ) : (
         <>
-          <Header icon={<SlidersHorizontalIcon />} title="Settings" />
+          <Header icon={<SlidersHorizontalIcon />} title="Properties" />
           <Empty className="p-6">
             <EmptyHeader>
               <EmptyMedia variant="icon">

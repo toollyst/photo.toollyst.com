@@ -507,7 +507,7 @@ test.describe('a tool page', () => {
         quick(page).views.getByRole('button', { name: 'Pro' }),
       ).toHaveAttribute('aria-pressed', 'true');
       await expect(
-        page.getByRole('region', { name: 'Settings', exact: true }),
+        page.getByRole('region', { name: 'Properties', exact: true }),
       ).toContainText('Highlights & Shadows settings');
     });
   });
@@ -805,7 +805,7 @@ test.describe('from Pro', () => {
     await openWithPicker(page, [photo('photo.png', 200, 150)]);
     const tools = page.getByRole('region', { name: 'Tools', exact: true });
     const settings = page.getByRole('region', {
-      name: 'Settings',
+      name: 'Properties',
       exact: true,
     });
     await tools.getByRole('button', { name: 'Adjust Light & Color' }).click();

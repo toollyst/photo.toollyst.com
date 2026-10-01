@@ -10,7 +10,7 @@ export const PANES: { id: Pane; label: string; shortcut: string }[] = [
   { id: 'photos', label: 'Photos', shortcut: '⇧⌘1' },
   { id: 'steps', label: 'Layers', shortcut: '⇧⌘2' },
   { id: 'tools', label: 'Tools', shortcut: '⇧⌘3' },
-  { id: 'settings', label: 'Settings', shortcut: '⇧⌘4' },
+  { id: 'settings', label: 'Properties', shortcut: '⇧⌘4' },
 ];
 
 /** The narrowest a side column gets still fits every label on one line. */
