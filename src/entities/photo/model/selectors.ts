@@ -173,6 +173,15 @@ export function boardsFirst(
   return out;
 }
 
+/** Locked on its own, or in a locked layer or recipe: it stays put on the canvas. */
+export function isStepLocked(photo: Photo, step: Step | undefined): boolean {
+  if (!step) return false;
+  if (step.locked) return true;
+  const group = step.groupId ? photo.groups[step.groupId] : undefined;
+  if (group?.locked) return true;
+  return !!(group?.parentId && photo.groups[group.parentId]?.locked);
+}
+
 /** A step runs only when it and its group are both on. */
 export const isStepOn = (photo: Photo, step: Step): boolean =>
   step.enabled &&

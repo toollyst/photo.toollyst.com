@@ -250,3 +250,36 @@ test('⌘J copies every picked layer', async ({ page }) => {
   await expect(rows.filter({ hasText: /^Curves/ })).toHaveCount(2);
   await expect(rows.filter({ hasText: /^Brightness & color/ })).toHaveCount(2);
 });
+
+test('a locked layer keeps its place: no box, no picking, no nudging', async ({
+  page,
+}) => {
+  const { stepsPanel, settingsPanel, canvas } = ui(page);
+  await addLayer(page, 'Shape', 'Rectangle');
+  const row = stepsPanel
+    .getByRole('listitem')
+    .filter({ hasText: /^ShapeRectangle/ });
+  await expect(
+    canvas.getByRole('button', { name: /^Shape box/ }),
+  ).toBeVisible();
+  await blur(page);
+  await page.keyboard.press('/');
+  await expect(row.getByRole('button', { name: 'Unlock Shape' })).toBeVisible();
+  await expect(canvas.getByRole('button', { name: /^Shape box/ })).toHaveCount(
+    0,
+  );
+  const left = settingsPanel.getByRole('spinbutton', {
+    name: 'Placement left',
+  });
+  await page.keyboard.press('ArrowRight');
+  await expect(left).toHaveValue('30');
+  // Not picked on the canvas either.
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  await expect(page.getByTestId('canvas-picker')).toHaveCount(0);
+
+  await row.getByRole('button', { name: 'Unlock Shape' }).click();
+  await stepsPanel.getByRole('button', { name: /^Shape Rectangle/ }).click();
+  await expect(
+    canvas.getByRole('button', { name: /^Shape box/ }),
+  ).toBeVisible();
+});

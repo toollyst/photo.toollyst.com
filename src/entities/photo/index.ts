@@ -8,6 +8,7 @@ export {
   inputAt,
   insertionIndex,
   inZoneOrder,
+  isStepLocked,
   isStepOn,
   nodeOf,
   outerGroupId,

@@ -22,7 +22,8 @@ export type LayerAction =
   | 'up'
   | 'down'
   | 'select-up'
-  | 'select-down';
+  | 'select-down'
+  | 'lock';
 
 /** Photoshop's keys for each action, as shown in menus. */
 export const LAYER_KEYS: Record<LayerAction, string> = {
@@ -34,6 +35,7 @@ export const LAYER_KEYS: Record<LayerAction, string> = {
   down: '⌘[',
   'select-up': '⌥]',
   'select-down': '⌥[',
+  lock: '/',
 };
 
 /** What is selected, as the layer keys see it. */
@@ -118,6 +120,11 @@ export function runLayerAction(photoId: string, action: LayerAction): boolean {
       } else return false;
       return true;
     }
+    case 'lock':
+      if (groupId) store.toggleLock(photoId, { groupId });
+      else if (step) store.toggleLock(photoId, { stepId: step.id });
+      else return false;
+      return true;
     case 'select-up':
     case 'select-down': {
       const by = action === 'select-up' ? 1 : -1;
@@ -148,6 +155,7 @@ function actionOf(event: KeyboardEvent): LayerAction | null {
   const key = event.key.toLowerCase();
   const mod = isModKey(event);
   if ((key === 'delete' || key === 'backspace') && !mod) return 'delete';
+  if (key === '/' && !mod && !event.altKey) return 'lock';
   if (mod && key === 'j') return 'duplicate';
   if (mod && key === 'g') return event.shiftKey ? 'ungroup' : 'group';
   if (key === ']' || key === '[') {

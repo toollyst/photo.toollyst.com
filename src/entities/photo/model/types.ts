@@ -14,6 +14,8 @@ export type Step = ToolRequest & {
   groupId?: string;
   /** Fields pinned for Quick view, from a recipe or pinned in Settings. */
   knobs?: Knobs;
+  /** Kept where it is: not picked, moved or nudged on the canvas. */
+  locked?: boolean;
 };
 
 /**
@@ -41,6 +43,8 @@ export type StepGroup = {
   board?: boolean;
   /** The group this one sits in, e.g. the recipe a layer belongs to. */
   parentId?: string;
+  /** Everything in it is locked. */
+  locked?: boolean;
 };
 
 export type Selection =

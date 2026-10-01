@@ -194,6 +194,11 @@ type PhotoActions = {
   moveStep: (photoId: string, from: number, to: number) => void;
   removeStep: (photoId: string, index: number) => void;
   toggleStep: (photoId: string, index: number) => void;
+  /** Locks or unlocks a step, or a whole group (a layer, a recipe). */
+  toggleLock: (
+    photoId: string,
+    target: { stepId: string } | { groupId: string },
+  ) => void;
   /** Returns the label of what was undone. */
   undo: (photoId: string) => string | null;
   redo: (photoId: string) => string | null;
@@ -1378,6 +1383,40 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         ),
         selection: photo.selection,
       }));
+    },
+
+    toggleLock: (photoId, target) => {
+      const photo = get().photos[photoId];
+      if (!photo) return;
+      if ('groupId' in target) {
+        const group = photo.groups[target.groupId];
+        if (!group) return;
+        change(
+          photoId,
+          `${group.locked ? 'Unlock' : 'Lock'} ${group.name}`,
+          (p) => ({
+            steps: p.steps,
+            groups: {
+              ...p.groups,
+              [group.id]: { ...group, locked: !group.locked },
+            },
+            selection: p.selection,
+          }),
+        );
+        return;
+      }
+      const step = photo.steps.find((s) => s.id === target.stepId);
+      if (!step) return;
+      change(
+        photoId,
+        `${step.locked ? 'Unlock' : 'Lock'} ${toolName(step.toolId)}`,
+        (p) => ({
+          steps: p.steps.map((s) =>
+            s.id === step.id ? { ...s, locked: !s.locked } : s,
+          ),
+          selection: p.selection,
+        }),
+      );
     },
 
     undo: (photoId) => travel(photoId, 'undo'),

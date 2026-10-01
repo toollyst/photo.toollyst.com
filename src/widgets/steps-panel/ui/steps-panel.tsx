@@ -300,6 +300,8 @@ function Pipeline({
           index={index}
           name={name}
           enabled={step.enabled}
+          stepId={step.id}
+          locked={!!step.locked}
         />
       </li>
     );
@@ -419,6 +421,7 @@ function Pipeline({
             groupId={group.id}
             name={group.name}
             enabled={group.enabled}
+            locked={!!group.locked}
           />
         </li>
         {open

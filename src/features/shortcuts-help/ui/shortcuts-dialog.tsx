@@ -43,6 +43,7 @@ const GROUPS: { title: string; keys: [string, string][] }[] = [
       ['⌘G / ⇧⌘G', 'Group on a layer / ungroup'],
       ['⌘J', 'Duplicate'],
       ['⌫', 'Delete'],
+      ['/', 'Lock or unlock'],
       ['⌘] / ⌘[', 'Move up / down'],
       ['⌥] / ⌥[', 'Select the layer above / below'],
       ['← ↑ → ↓', 'Nudge the selected box 1 px (⇧ 10 px)'],

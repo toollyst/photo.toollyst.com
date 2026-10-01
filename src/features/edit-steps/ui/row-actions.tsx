@@ -1,6 +1,12 @@
 'use client';
 
-import { EyeIcon, EyeOffIcon, Trash2Icon } from 'lucide-react';
+import {
+  EyeIcon,
+  EyeOffIcon,
+  LockIcon,
+  LockOpenIcon,
+  Trash2Icon,
+} from 'lucide-react';
 
 import { cn } from '@/src/shared/lib/utils';
 import { IconButton } from '@/src/shared/ui/icon-button';
@@ -10,6 +16,9 @@ type RowActionsProps = {
   enabled: boolean;
   onToggle: () => void;
   onRemove: () => void;
+  /** Locked things keep their place on the canvas. */
+  locked?: boolean;
+  onLock?: () => void;
 };
 
 /**
@@ -19,15 +28,28 @@ type RowActionsProps = {
 const reveal =
   'invisible group-hover/step:visible group-focus-within/step:visible group-aria-[current=true]/step:visible pointer-coarse:visible';
 
-/** Bypass and remove buttons at the end of a step or preset row. */
+/** Lock, hide and remove buttons at the end of a layer or recipe row. */
 export function RowActions({
   name,
   enabled,
   onToggle,
   onRemove,
+  locked = false,
+  onLock,
 }: RowActionsProps) {
   return (
     <span className="flex shrink-0 items-center pr-1">
+      {onLock ? (
+        <IconButton
+          size="icon-xs"
+          // A locked row keeps its lock in view.
+          className={cn(!locked && reveal, locked && 'text-foreground')}
+          label={locked ? `Unlock ${name}` : `Lock ${name}`}
+          aria-pressed={locked}
+          icon={locked ? <LockIcon /> : <LockOpenIcon />}
+          onClick={onLock}
+        />
+      ) : null}
       <IconButton
         size="icon-xs"
         // A hidden row keeps its crossed-out eye in view.

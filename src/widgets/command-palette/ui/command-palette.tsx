@@ -92,6 +92,7 @@ const LAYER_COMMANDS: [LayerAction, string][] = [
   ['ungroup', 'Ungroup'],
   ['up', 'Move up'],
   ['down', 'Move down'],
+  ['lock', 'Lock or unlock'],
   ['delete', 'Delete'],
 ];
 

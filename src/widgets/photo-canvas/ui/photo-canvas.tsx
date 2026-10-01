@@ -30,6 +30,7 @@ import {
   BOARD_TOOL,
   boardOf,
   inputAt,
+  isStepLocked,
   isStepOn,
   nodeOf,
   outputOf,
@@ -203,8 +204,11 @@ function CanvasView({ photo }: { photo: Photo }) {
   const node = nodeOf(photo, results);
 
   const tool = node.kind === 'step' ? getTool(node.step.toolId) : undefined;
+  // A locked one keeps its place: no handles, no nudging, no picking.
   const handles =
-    node.kind === 'step' && isStepOn(photo, node.step)
+    node.kind === 'step' &&
+    isStepOn(photo, node.step) &&
+    !isStepLocked(photo, node.step)
       ? stepHandles(node.step, lab, node.frame)
       : null;
   // Arrow keys nudge the selected box a pixel, Shift ten, as in Photoshop.
@@ -265,7 +269,9 @@ function CanvasView({ photo }: { photo: Photo }) {
       : null;
   // A layer's mask is shaped on the canvas too: its frame or gradient points.
   const mask =
-    node.kind === 'step' && isStepOn(photo, node.step)
+    node.kind === 'step' &&
+    isStepOn(photo, node.step) &&
+    !isStepLocked(photo, node.step)
       ? maskHandles(node.step)
       : null;
   const stepId = node.kind === 'step' ? node.step.id : null;
@@ -330,7 +336,13 @@ function CanvasView({ photo }: { photo: Photo }) {
   const shownFrame = inputAt(photo, results, shownIndex + 1);
   const pickable =
     !overInput && !editingMask && !comparing && !tiles.length && shownIndex >= 0
-      ? placedItems(photo, shownIndex, shownFrame, pictureAspect)
+      ? placedItems(photo, shownIndex, shownFrame, pictureAspect).filter(
+          (item) =>
+            !isStepLocked(
+              photo,
+              photo.steps.find((step) => step.id === item.stepId),
+            ),
+        )
       : [];
   // A layer added by hand gets an image editor's rulers, marking its box.
   const drawn =

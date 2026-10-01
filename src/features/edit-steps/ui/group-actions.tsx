@@ -9,6 +9,7 @@ type GroupActionsProps = {
   groupId: string;
   name: string;
   enabled: boolean;
+  locked: boolean;
 };
 
 /** Bypass and remove, at the end of a preset row. Moving is by dragging. */
@@ -17,12 +18,15 @@ export function GroupActions({
   groupId,
   name,
   enabled,
+  locked,
 }: GroupActionsProps) {
-  const { toggleGroup, removeGroup } = usePhotoStore.getState();
+  const { toggleGroup, removeGroup, toggleLock } = usePhotoStore.getState();
   return (
     <RowActions
       name={name}
       enabled={enabled}
+      locked={locked}
+      onLock={() => toggleLock(photoId, { groupId })}
       onToggle={() => toggleGroup(photoId, groupId)}
       onRemove={() => removeGroup(photoId, groupId)}
     />
