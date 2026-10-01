@@ -30,7 +30,7 @@ test('a preset goes in as one row, and one undo removes it', async ({
   // Source, one preset row and the add row.
   await expect(stepsPanel.getByRole('listitem')).toHaveCount(3);
   await expect(stepsPanel).toContainText('Instagram Post');
-  await expect(stepsPanel).toContainText('Recipe · 4 steps');
+  await expect(stepsPanel).toContainText('Recipe · 4 layers');
   await page.keyboard.press('ControlOrMeta+z');
   await expect(stepsPanel.getByRole('listitem')).toHaveCount(2);
 });
@@ -54,9 +54,9 @@ test('steps saved as a preset apply to another photo and survive a reload', asyn
   await tabs.filter({ hasText: 'a.png' }).click();
   await list.getByRole('button', { name: /^My look/ }).click();
   await expect(stepsPanel).toContainText('My look');
-  await expect(stepsPanel).toContainText('Recipe · 2 steps');
+  await expect(stepsPanel).toContainText('Recipe · 2 layers');
   await stepsPanel
-    .getByRole('button', { name: 'Show the steps in My look' })
+    .getByRole('button', { name: 'Show the layers in My look' })
     .click();
   await expect(stepsPanel).toContainText('Rotate & Flip');
   await expect(stepsPanel).toContainText('Black & White');
@@ -111,14 +111,14 @@ test('a preset row expands to its steps, and is removed in one action', async ({
 
   // Expanded: the inner steps show and one can be edited.
   await stepsPanel
-    .getByRole('button', { name: 'Show the steps in Web Ready' })
+    .getByRole('button', { name: 'Show the layers in Web Ready' })
     .click();
   await expect(stepsPanel).toContainText('Resize Image');
   await expect(stepsPanel).toContainText('Convert Image');
   await stepsPanel.getByRole('button', { name: /^Convert Image/ }).click();
   await expect(settingsPanel).toContainText('Convert Image');
   await stepsPanel
-    .getByRole('button', { name: 'Hide the steps in Web Ready' })
+    .getByRole('button', { name: 'Hide the layers in Web Ready' })
     .click();
   await expect(stepsPanel).not.toContainText('Convert Image');
 
@@ -132,8 +132,8 @@ test('a preset row expands to its steps, and is removed in one action', async ({
   // The row itself bypasses and removes the preset too.
   const row = stepsPanel.getByRole('listitem').filter({ hasText: 'Web Ready' });
   await row.hover();
-  await row.getByRole('button', { name: 'Bypass Web Ready' }).click();
-  await expect(row).toContainText('bypassed');
+  await row.getByRole('button', { name: 'Hide Web Ready' }).click();
+  await expect(row).toContainText('hidden');
   await row.getByRole('button', { name: 'Remove Web Ready' }).click();
   await expect(stepsPanel.getByRole('listitem')).toHaveCount(2);
 });

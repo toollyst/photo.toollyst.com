@@ -48,7 +48,7 @@ test.describe('on an iPhone', () => {
         'huge.png is 5000×4000. This browser edits it at 4579×3663, and saves it at that size.',
       ),
     ).toBeVisible();
-    await expect(photoRows.first()).toContainText('0 steps · 4579×3663');
+    await expect(photoRows.first()).toContainText('0 layers · 4579×3663');
 
     await toolsPanel
       .getByRole('button', { name: 'Black & White', exact: true })
@@ -72,7 +72,7 @@ test.describe('on an iPhone', () => {
     const { photoRows } = ui(page);
     await page.goto('/');
     await openWithPicker(page, [photo('fits.png', 4000, 3000)]);
-    await expect(photoRows.first()).toContainText('0 steps · 4000×3000');
+    await expect(photoRows.first()).toContainText('0 layers · 4000×3000');
     await expect(page.getByText('Opened at a smaller size')).toHaveCount(0);
   });
 });
@@ -98,9 +98,9 @@ test('pixels let go under a small memory budget are computed again when needed',
     .getByRole('button', { name: 'Black & White', exact: true })
     .click();
   await stepsPanel
-    .getByRole('button', { name: 'Use these steps on all photos' })
+    .getByRole('button', { name: 'Use these layers on all photos' })
     .click();
-  await expect(page.getByText('Steps copied to 2 photos')).toBeVisible();
+  await expect(page.getByText('Layers copied to 2 photos')).toBeVisible();
 
   // Every photo computes its step, then the first one is looked at again.
   for (const name of ['a.png', 'b.png', 'c.png', 'a.png']) {

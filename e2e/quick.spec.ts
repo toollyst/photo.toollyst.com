@@ -42,7 +42,7 @@ test.describe('a first visit', () => {
       'aria-pressed',
       'true',
     );
-    await expect(page.getByRole('region', { name: 'Steps' })).toBeHidden();
+    await expect(page.getByRole('region', { name: 'Layers' })).toBeHidden();
 
     await views.getByRole('button', { name: 'Pro' }).click();
     await expect(views.getByRole('button', { name: 'Pro' })).toHaveAttribute(
@@ -57,7 +57,7 @@ test.describe('a first visit', () => {
       'true',
     );
     await expect(
-      page.getByRole('region', { name: 'Steps', exact: true }),
+      page.getByRole('region', { name: 'Layers', exact: true }),
     ).toBeVisible();
   });
 });
@@ -106,8 +106,8 @@ test('a recipe goes on every photo, and its pinned setting changes them all', as
   await expect(
     panel.getByRole('heading', { name: 'Teal & Orange' }),
   ).toBeVisible();
-  await expect(panel.getByText('1 step', { exact: true })).toBeHidden();
-  await expect(panel.getByText('2 steps', { exact: true })).toBeVisible();
+  await expect(panel.getByText('1 layer', { exact: true })).toBeHidden();
+  await expect(panel.getByText('2 layers', { exact: true })).toBeVisible();
 
   await recipe(page, 'Original').click();
   await expect(
@@ -332,7 +332,7 @@ test.describe('a tool page', () => {
     ]) {
       await expect(panel.getByRole('spinbutton', { name })).toHaveValue(value);
     }
-    await expect(panel.getByText('1 step', { exact: true })).toBeVisible();
+    await expect(panel.getByText('1 layer', { exact: true })).toBeVisible();
 
     // It stays in the reel while another look is tried, to come back to.
     const tool = recipe(page, 'Highlights & Shadows');
@@ -346,7 +346,7 @@ test.describe('a tool page', () => {
     await expect(
       panel.getByRole('heading', { name: 'Highlights & Shadows' }),
     ).toBeVisible();
-    await expect(panel.getByText('1 step', { exact: true })).toBeVisible();
+    await expect(panel.getByText('1 layer', { exact: true })).toBeVisible();
   });
 
   test('shows the inputs of the tool, not its whole form', async ({ page }) => {
@@ -641,7 +641,7 @@ test('a pinned setting shows under its own name and changes the photo', async ({
   await band.press('Tab');
   await quick(page).views.getByRole('button', { name: 'Pro' }).click();
   await page
-    .getByRole('region', { name: 'Steps', exact: true })
+    .getByRole('region', { name: 'Layers', exact: true })
     .getByRole('button', { name: /^Output/ })
     .click();
   const [bottomLeft] = await outputPixels(page, [[0.02, 0.97]]);
@@ -728,7 +728,7 @@ test('a sample opens wearing its recipe, ready to change', async ({ page }) => {
   );
   // Another look replaces it rather than stacking on it.
   await recipe(page, 'Golden Hour').click();
-  await expect(panel.getByText('2 steps', { exact: true })).toBeVisible();
+  await expect(panel.getByText('2 layers', { exact: true })).toBeVisible();
 });
 
 test('a pasted .cube LUT goes on every photo as a recipe', async ({ page }) => {
@@ -784,7 +784,7 @@ test.describe('from Pro', () => {
       .fill('Warmth');
 
     await page
-      .getByRole('region', { name: 'Steps', exact: true })
+      .getByRole('region', { name: 'Layers', exact: true })
       .getByRole('button', { name: 'Save as recipe' })
       .click();
     const dialog = page.getByRole('dialog');

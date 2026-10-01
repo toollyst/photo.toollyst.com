@@ -150,7 +150,7 @@ test('photos added, edited and removed in another tab show up here', async ({
   await expect.poll(() => savedPhotoCount(other)).toBe(2);
 
   await resume(page);
-  await expect(photoRows).toHaveText([/shared\.png.*1 step/, /new\.png/]);
+  await expect(photoRows).toHaveText([/shared\.png.*1 layer/, /new\.png/]);
   // The edited photo was open here; it shows the new step right away.
   await expect(ui(page).stepsPanel).toContainText('Resize Image');
 

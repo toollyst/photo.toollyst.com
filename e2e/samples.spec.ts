@@ -105,7 +105,7 @@ test('a sample opens as a photo with its preset applied', async ({ page }) => {
   await expect(tab).toHaveAttribute('aria-selected', 'true');
   await expect(photoRows).toHaveCount(1);
   await expect(stepsPanel).toContainText('Web Ready');
-  await expect(stepsPanel).toContainText('Recipe · 3 steps');
+  await expect(stepsPanel).toContainText('Recipe · 3 layers');
   await expect(stepsPanel).toContainText('WebP', { timeout: 15_000 });
 
   // Closing the photo's tab goes back to the samples.

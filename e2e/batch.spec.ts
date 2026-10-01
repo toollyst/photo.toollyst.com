@@ -11,9 +11,9 @@ test('steps copy to every other photo and undo in one go', async ({ page }) => {
   await openWithPicker(page, [photo('a.png'), photo('b.png'), photo('c.png')]);
   await toolsPanel.getByRole('button', { name: 'Resize Image' }).click();
   await stepsPanel
-    .getByRole('button', { name: 'Use these steps on all photos' })
+    .getByRole('button', { name: 'Use these layers on all photos' })
     .click();
-  await expect(page.getByText('Steps copied to 2 photos')).toBeVisible();
+  await expect(page.getByText('Layers copied to 2 photos')).toBeVisible();
 
   await photosPanel.getByRole('button', { name: /^a\.png/ }).click();
   await expect(stepsPanel).toContainText('Resize Image');
@@ -34,7 +34,7 @@ test('copying is offered only with another photo and some steps', async ({
 }) => {
   const { toolsPanel, stepsPanel } = ui(page);
   const copy = stepsPanel.getByRole('button', {
-    name: 'Use these steps on all photos',
+    name: 'Use these layers on all photos',
   });
   await openWithPicker(page, [photo('a.png')]);
   await toolsPanel.getByRole('button', { name: 'Resize Image' }).click();
@@ -60,10 +60,10 @@ test('steps that combine photos stay with their own photo', async ({
     .getByRole('button', { name: 'Black & White', exact: true })
     .click();
   await stepsPanel
-    .getByRole('button', { name: 'Use these steps on all photos' })
+    .getByRole('button', { name: 'Use these layers on all photos' })
     .click();
   await expect(
-    page.getByText('Steps that combine photos stay with this one.'),
+    page.getByText('Layers that combine photos stay with this one.'),
   ).toBeVisible();
 
   await photosPanel.getByRole('button', { name: /^a\.png/ }).click();
@@ -111,7 +111,7 @@ test('⌘K offers the batch actions once there are several photos', async ({
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('combobox').fill('all photos');
   await expect(
-    dialog.getByRole('option', { name: 'Use these steps on all photos' }),
+    dialog.getByRole('option', { name: 'Use these layers on all photos' }),
   ).toBeVisible();
   await expect(
     dialog.getByRole('option', { name: 'Download all photos (ZIP)' }),

@@ -261,11 +261,11 @@ export function CommandPalette() {
             ) : null}
             {photo?.steps.length && photoCount > 1 ? (
               <CommandItem
-                value="use these steps on all photos copy batch"
+                value="use these layers on all photos copy batch steps"
                 onSelect={run(() => copyStepsToAll(photo))}
               >
                 <CopyIcon />
-                Use these steps on all photos
+                Use these layers on all photos
               </CommandItem>
             ) : null}
             {photoCount > 1 ? (

@@ -28,10 +28,10 @@ export function copyStepsToAll(photo: Photo) {
     type: 'success',
     title:
       copied.length === 1
-        ? 'Steps copied to 1 photo'
-        : `Steps copied to ${copied.length} photos`,
+        ? 'Layers copied to 1 photo'
+        : `Layers copied to ${copied.length} photos`,
     description: kept
-      ? 'Steps that combine photos stay with this one.'
+      ? 'Layers that combine photos stay with this one.'
       : 'Each photo can still be changed on its own.',
     actionProps: {
       children: 'Undo',
@@ -66,7 +66,7 @@ export function CopyStepsButton({
       )}
     >
       <CopyIcon className="size-3.5" />
-      Use these steps on all photos
+      Use these layers on all photos
     </button>
   );
 }

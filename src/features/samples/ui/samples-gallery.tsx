@@ -290,7 +290,7 @@ function UseCard({
         <preset.icon className="size-3.5 shrink-0 text-brand" />
         <span className="font-medium whitespace-nowrap">{preset.name}</span>
         <span className="whitespace-nowrap text-muted-foreground">
-          {preset.steps.length} {preset.steps.length === 1 ? 'step' : 'steps'}
+          {preset.steps.length} {preset.steps.length === 1 ? 'layer' : 'layers'}
         </span>
         {/* Above the card's stretched button, so it can be hovered. */}
         <HelpTip

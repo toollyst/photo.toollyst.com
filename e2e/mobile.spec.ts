@@ -47,7 +47,7 @@ test('nothing scrolls sideways, even with long names', async ({ page }) => {
   }
 });
 
-test('photos and steps split the photos view', async ({ page }) => {
+test('photos and layers split the photos view', async ({ page }) => {
   const { photosPanel, stepsPanel } = ui(page);
   await tab(page, 'Photos').click();
   const a = await photosPanel.boundingBox();

@@ -91,27 +91,23 @@ test('each step row bypasses and removes its own step', async ({ page }) => {
   await toolsPanel
     .getByRole('button', { name: 'Black & White', exact: true })
     .click();
-  // Moving is by dragging, so the window header holds no step actions:
-  // only how the steps are shown.
-  const header = stepsPanel.locator('header').getByRole('button');
-  await expect(header).toHaveCount(2);
-  await expect(header.nth(0)).toHaveAccessibleName('Steps: first to last');
-  await expect(header.nth(1)).toHaveAccessibleName('Layers: newest on top');
+  // Moving is by dragging, so the window header holds no layer actions.
+  await expect(stepsPanel.locator('header').getByRole('button')).toHaveCount(0);
 
   const bw = stepsPanel
     .getByRole('listitem')
     .filter({ hasText: 'Black & White' });
   await bw.hover();
-  await bw.getByRole('button', { name: 'Bypass Black & White' }).click();
-  await expect(bw).toContainText('bypassed');
+  await bw.getByRole('button', { name: 'Hide Black & White' }).click();
+  await expect(bw).toContainText('hidden');
   // A bypassed row keeps its switch in view.
   await page.mouse.move(0, 0);
   const turnOn = bw.getByRole('button', {
-    name: 'Turn Black & White back on',
+    name: 'Show Black & White',
   });
   await expect(turnOn).toBeVisible();
   await turnOn.click();
-  await expect(bw).not.toContainText('bypassed');
+  await expect(bw).not.toContainText('hidden');
 
   const rotate = stepsPanel
     .getByRole('listitem')

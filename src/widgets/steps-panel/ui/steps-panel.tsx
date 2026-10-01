@@ -8,12 +8,11 @@ import {
   DiamondIcon,
   GripVerticalIcon,
   ImageIcon,
-  LayersIcon,
   ListOrderedIcon,
   PlusIcon,
 } from 'lucide-react';
 import Image from 'next/image';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useState } from 'react';
 import {
   inputAt,
   isStepOn,
@@ -42,9 +41,7 @@ import {
   percentChange,
 } from '@/src/shared/lib/format';
 import { cn } from '@/src/shared/lib/utils';
-import { IconButton } from '@/src/shared/ui/icon-button';
 import { Panel } from '@/src/shared/ui/panel';
-import { ButtonGroup } from '@/src/shared/ui/shadcn/button-group';
 import {
   Empty,
   EmptyDescription,
@@ -53,7 +50,6 @@ import {
   EmptyTitle,
 } from '@/src/shared/ui/shadcn/empty';
 
-import { type StepsOrder, useStepsOrder } from '../model/order';
 import { BlendBar } from './blend-bar';
 
 type DropMark = { key: string; edge: 'before' | 'after' } | null;
@@ -76,7 +72,7 @@ const isSelected = (selection: Selection, key: string) =>
       ? selection.groupId === key
       : selection.kind === key;
 
-/** Hidden when the Steps window is narrow, so step names keep one line. */
+/** Hidden when the Layers window is narrow, so layer names keep one line. */
 function Thumb({ src }: { src: string }) {
   return (
     <span className="relative h-6.5 w-9 shrink-0 overflow-hidden rounded-md border bg-checkerboard @max-[19rem]:hidden">
@@ -125,7 +121,8 @@ function Pipeline({
   onLayerAdded?: (toolId: string) => void;
 }) {
   const [mark, setMark] = useState<DropMark>(null);
-  const layers = useStepsOrder((s) => s.order) === 'layers';
+  // Newest on top, as in Photoshop: the photo is the bottom layer.
+  const layers = true;
   const { select, moveStep, insertStep, moveGroupTo } =
     usePhotoStore.getState();
   const count = photo.steps.length;
@@ -214,7 +211,7 @@ function Pipeline({
     const name = tool?.name ?? 'Unavailable tool';
     const on = isStepOn(photo, step);
     const detail = !on
-      ? 'bypassed'
+      ? 'hidden'
       : (result?.error ??
         result?.summary ??
         (tool ? tool.summarize(valuesOf(tool, step)) : ''));
@@ -335,7 +332,7 @@ function Pipeline({
       {layers ? <BlendBar photo={photo} /> : null}
       <ol
         className="@container grid grid-cols-1 gap-0.5"
-        aria-label={`${photo.name} ${layers ? 'layers' : 'steps'}`}
+        aria-label={`${photo.name} layers`}
       >
         {layers ? endRow : sourceRow}
         {inOrder(
@@ -374,7 +371,7 @@ function Pipeline({
                   <button
                     type="button"
                     aria-expanded={open}
-                    aria-label={`${open ? 'Hide' : 'Show'} the steps in ${group.name}`}
+                    aria-label={`${open ? 'Hide' : 'Show'} the layers in ${group.name}`}
                     onClick={() => toggle(group.id)}
                     className="grid size-4 shrink-0 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
                   >
@@ -410,8 +407,8 @@ function Pipeline({
                       </span>
                       <span className="block font-mono text-[11px] whitespace-nowrap text-muted-foreground">
                         {group.enabled
-                          ? `${group.toolId ? 'Tool' : 'Recipe'} · ${size} ${size === 1 ? 'step' : 'steps'}`
-                          : 'bypassed'}
+                          ? `${group.toolId ? 'Tool' : 'Recipe'} · ${size} ${size === 1 ? 'layer' : 'layers'}`
+                          : 'hidden'}
                       </span>
                     </span>
                   </button>
@@ -484,30 +481,6 @@ function OutputRow({
   );
 }
 
-/** Steps in the order they run, or as layers with the newest on top. */
-function OrderSwitch({ order }: { order: StepsOrder }) {
-  const { setOrder } = useStepsOrder.getState();
-  const pressed = 'aria-pressed:bg-brand/10 aria-pressed:text-brand';
-  return (
-    <ButtonGroup aria-label="Show steps as">
-      <IconButton
-        label="Steps: first to last"
-        icon={<ListOrderedIcon />}
-        aria-pressed={order === 'steps'}
-        className={pressed}
-        onClick={() => setOrder('steps')}
-      />
-      <IconButton
-        label="Layers: newest on top"
-        icon={<LayersIcon />}
-        aria-pressed={order === 'layers'}
-        className={pressed}
-        onClick={() => setOrder('layers')}
-      />
-    </ButtonGroup>
-  );
-}
-
 export function StepsPanel({
   className,
   style,
@@ -522,15 +495,11 @@ export function StepsPanel({
     s.activeId ? s.results[s.activeId] : undefined,
   );
 
-  const order = useStepsOrder((s) => s.order);
-  useEffect(() => useStepsOrder.getState().load(), []);
-
   return (
     <Panel
-      title="Steps"
+      title="Layers"
       className={className}
       style={style}
-      actions={photo ? <OrderSwitch order={order} /> : null}
       footer={photo ? <OutputRow photo={photo} results={results} /> : null}
     >
       {photo ? (
@@ -549,7 +518,7 @@ export function StepsPanel({
             </EmptyMedia>
             <EmptyTitle>No photo selected</EmptyTitle>
             <EmptyDescription>
-              Tools you apply to a photo show up here in order.
+              What you add to a photo stacks up here, newest on top.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>

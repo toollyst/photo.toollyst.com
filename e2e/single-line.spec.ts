@@ -141,7 +141,7 @@ test('labels stay on one line in the narrowest layout', async ({ page }) => {
   await check('presets tab');
   await toolsPanel.getByRole('button', { name: /^Email Friendly/ }).click();
   await stepsPanel
-    .getByRole('button', { name: 'Show the steps in Email Friendly' })
+    .getByRole('button', { name: 'Show the layers in Email Friendly' })
     .click();
   await check('with a preset');
   await stepsPanel.getByRole('button', { name: /^Email Friendly/ }).click();

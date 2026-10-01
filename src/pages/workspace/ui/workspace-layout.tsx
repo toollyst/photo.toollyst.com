@@ -161,7 +161,7 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
           <PhotosPanel className="ws-photos basis-[calc(var(--ws-photos-ratio,0.56)*100%)] max-lg:flex-1 max-lg:basis-0" />
           <Splitter
             orientation="horizontal"
-            label="Resize photos and steps"
+            label="Resize photos and layers"
             className="ws-left-stack max-lg:hidden"
             onResize={(delta) =>
               layout.resizeStack(

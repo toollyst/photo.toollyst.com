@@ -297,15 +297,15 @@ function CanvasView({ photo }: { photo: Photo }) {
   const detail =
     node.kind === 'group'
       ? node.group.enabled
-        ? `${node.group.toolId ? 'Tool' : 'Recipe'} · ${node.end - node.start + 1} steps`
-        : 'bypassed · passes its input through'
+        ? `${node.group.toolId ? 'Tool' : 'Recipe'} · ${node.end - node.start + 1} layers`
+        : 'hidden · shows what is under it'
       : node.kind === 'step'
         ? isStepOn(photo, node.step)
           ? (node.result?.summary ??
             (tool ? tool.summarize(valuesOf(tool, node.step)) : ''))
-          : 'bypassed · passes its input through'
+          : 'hidden · shows what is under it'
         : node.kind === 'output'
-          ? `${photo.steps.filter((s) => isStepOn(photo, s)).length} of ${photo.steps.length} steps on`
+          ? `${photo.steps.filter((s) => isStepOn(photo, s)).length} of ${photo.steps.length} layers shown`
           : photo.name;
 
   const stepFile = (key: string) => () => {
@@ -590,7 +590,7 @@ function CanvasView({ photo }: { photo: Photo }) {
             (node.kind === 'group' && !node.group.enabled) ? (
             <Chip tone="warn">
               <EyeOffIcon />
-              <span>Bypassed · showing its input</span>
+              <span>Hidden · showing what is under it</span>
             </Chip>
           ) : overInput ? (
             <Chip tone="info">

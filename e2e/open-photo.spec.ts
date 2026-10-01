@@ -21,7 +21,7 @@ test('the picker opens a photo into a new tab with its source and output', async
 
   await expect(photoRows).toHaveCount(1);
   await expect(photoRows.first()).toContainText('beach.png');
-  await expect(photoRows.first()).toContainText('0 steps · 320×200');
+  await expect(photoRows.first()).toContainText('0 layers · 320×200');
   await expect(tabs.filter({ hasText: 'beach.png' })).toHaveAttribute(
     'aria-selected',
     'true',

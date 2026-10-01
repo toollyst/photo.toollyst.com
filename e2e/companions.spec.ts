@@ -22,7 +22,7 @@ test('an effect tool brings its date as a text layer of its own', async ({
     .click();
 
   // One group, open, with the effect and the date in it.
-  await expect(stepsPanel).toContainText('Tool · 2 steps');
+  await expect(stepsPanel).toContainText('Tool · 2 layers');
   await expect(
     stepsPanel.getByRole('button', { name: /Disposable · grain 45%/ }),
   ).toBeVisible();
@@ -88,7 +88,7 @@ test('one undo takes the tool and its text layer off together', async ({
     .click();
   await expect(textRow(page)).toContainText('PLAY ▶');
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(stepsPanel).not.toContainText('Tool · 2 steps');
+  await expect(stepsPanel).not.toContainText('Tool · 2 layers');
   await expect(textRow(page)).toHaveCount(0);
 });
 
@@ -103,7 +103,7 @@ test('a recipe with such a tool gets its text layer too', async ({ page }) => {
     .click();
   // The recipe row, opened, lists the date's text layer.
   await stepsPanel
-    .getByRole('button', { name: /^Show the steps in Y2K Story/ })
+    .getByRole('button', { name: /^Show the layers in Y2K Story/ })
     .click();
   await expect(textRow(page)).toContainText(todayStamp());
 });
@@ -121,6 +121,6 @@ test.describe('in Quick', () => {
     await expect(
       panel.getByRole('spinbutton', { name: 'Sensor noise' }),
     ).toBeVisible();
-    await expect(panel.getByText('2 steps', { exact: true })).toBeVisible();
+    await expect(panel.getByText('2 layers', { exact: true })).toBeVisible();
   });
 });

@@ -31,27 +31,28 @@ export const TOUR_STEPS: TourStep[] = [
     target: '.ws-tools',
     title: 'Pick a tool',
     description:
-      'Each tool you click is added to the photo as a step. Add as many as you like.',
+      'Each tool you click is added to the photo as a layer. Add as many as you like.',
     side: 'left',
   },
   {
     target: '.ws-steps',
-    title: 'Stack your steps',
+    title: 'Stack your layers',
     description:
-      'Steps run from top to bottom. Drag to reorder, bypass one to compare, and undo anything with <kbd>⌘Z</kbd>.',
+      'The newest layer is on top and the photo at the bottom. Drag to reorder, hide one to compare, and undo anything with <kbd>⌘Z</kbd>.',
     side: 'right',
   },
   {
     target: '.ws-settings',
-    title: 'Fine-tune a step',
-    description: 'Change the selected step here. The canvas updates as you go.',
+    title: 'Fine-tune a layer',
+    description:
+      'Change the selected layer here. The canvas updates as you go.',
     side: 'left',
   },
   {
     target: '.ws-photos',
     title: 'Work on several photos',
     description:
-      'Each photo keeps its own steps. Switch between them here or with the tabs above the canvas.',
+      'Each photo keeps its own layers. Switch between them here or with the tabs above the canvas.',
     side: 'right',
   },
   {
@@ -79,19 +80,19 @@ export const COMPACT_TOUR_STEPS: TourStep[] = [
   {
     target: '[data-tour="nav-tools"]',
     title: 'Pick a tool',
-    description: 'Tap a tool to add it to your photo as a step.',
+    description: 'Tap a tool to add it to your photo as a layer.',
     side: 'top',
   },
   {
     target: '[data-tour="nav-settings"]',
-    title: 'Fine-tune a step',
-    description: 'Change the selected step here.',
+    title: 'Fine-tune a layer',
+    description: 'Change the selected layer here.',
     side: 'top',
   },
   {
     target: '[data-tour="nav-photos"]',
-    title: 'Photos and steps',
-    description: 'Switch photos, and reorder, bypass or remove their steps.',
+    title: 'Photos and layers',
+    description: 'Switch photos, and reorder, hide or remove their layers.',
     side: 'top',
   },
   {

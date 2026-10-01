@@ -332,21 +332,13 @@ test('the Layers tab adds layers by click or drag, like tools', async ({
   await expect(rows.nth(2)).toContainText('Your text');
 });
 
-test('the Layers view lists the newest on top, with blend and opacity', async ({
+test('layers list the newest on top, with blend and opacity', async ({
   page,
 }) => {
   const { stepsPanel, settingsPanel } = ui(page);
   await addLayer(page, 'Fill', 'Color');
   await addLayer(page, 'Text');
   const rows = stepsPanel.getByRole('listitem');
-  await expect(rows.nth(0)).toContainText('Source');
-  await expect(rows.nth(2)).toContainText('Your text');
-
-  const view = stepsPanel.getByRole('button', {
-    name: 'Layers: newest on top',
-  });
-  await view.click();
-  await expect(view).toHaveAttribute('aria-pressed', 'true');
   // The add buttons sit on top, then the text, the fill, and the photo last.
   await expect(rows.nth(1)).toContainText('Your text');
   await expect(rows.nth(2)).toContainText('Color fill');
@@ -384,13 +376,6 @@ test('the Layers view lists the newest on top, with blend and opacity', async ({
     });
   await expect(rows.nth(1)).toContainText('Color fill');
   await expect(rows.nth(2)).toContainText('Your text');
-
-  // The view is remembered.
-  await page.reload();
-  await openWithPicker(page, [solidPhoto('again.png', 120, 80, PHOTO)]);
-  await expect(
-    stepsPanel.getByRole('button', { name: 'Layers: newest on top' }),
-  ).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('⌘K lists layers too', async ({ page }) => {

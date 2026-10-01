@@ -6,8 +6,8 @@ const COMPACT_TOUR = [
   { title: 'Open a photo', target: '[data-tour="open-photo"]' },
   { title: 'Or start from a sample', target: '[data-tour="samples"]' },
   { title: 'Pick a tool', target: '[data-tour="nav-tools"]' },
-  { title: 'Fine-tune a step', target: '[data-tour="nav-settings"]' },
-  { title: 'Photos and steps', target: '[data-tour="nav-photos"]' },
+  { title: 'Fine-tune a layer', target: '[data-tour="nav-settings"]' },
+  { title: 'Photos and layers', target: '[data-tour="nav-photos"]' },
   { title: 'Find anything', target: '[data-tour="search"]:visible' },
 ];
 

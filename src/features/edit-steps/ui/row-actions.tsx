@@ -30,9 +30,9 @@ export function RowActions({
     <span className="flex shrink-0 items-center pr-1">
       <IconButton
         size="icon-xs"
-        // A bypassed row keeps its crossed-out eye in view.
+        // A hidden row keeps its crossed-out eye in view.
         className={cn(enabled ? reveal : 'text-warning')}
-        label={enabled ? `Bypass ${name}` : `Turn ${name} back on`}
+        label={enabled ? `Hide ${name}` : `Show ${name}`}
         aria-pressed={!enabled}
         icon={enabled ? <EyeIcon /> : <EyeOffIcon />}
         onClick={onToggle}

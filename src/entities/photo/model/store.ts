@@ -754,7 +754,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       if (!group) return;
       change(
         photoId,
-        `${group.enabled ? 'Bypass' : 'Turn on'} ${group.name}`,
+        `${group.enabled ? 'Hide' : 'Show'} ${group.name}`,
         (photo) => ({
           steps: photo.steps,
           selection: photo.selection,
@@ -964,7 +964,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     toggleStep: (photoId, index) => {
       const step = get().photos[photoId]?.steps[index];
       if (!step) return;
-      const label = `${step.enabled ? 'Bypass' : 'Turn on'} ${toolName(step.toolId)}`;
+      const label = `${step.enabled ? 'Hide' : 'Show'} ${toolName(step.toolId)}`;
       change(photoId, label, (photo) => ({
         steps: photo.steps.map((s, i) =>
           i === index ? { ...s, enabled: !s.enabled } : s,

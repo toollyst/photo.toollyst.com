@@ -11,10 +11,10 @@ test('the side columns toggle from the title bar and with shortcuts', async ({
   page,
 }) => {
   const { photosPanel, stepsPanel, toolsPanel, settingsPanel } = ui(page);
-  await page.getByRole('button', { name: 'Hide photos and steps' }).click();
+  await page.getByRole('button', { name: 'Hide photos and layers' }).click();
   await expect(photosPanel).toBeHidden();
   await expect(stepsPanel).toBeHidden();
-  await page.getByRole('button', { name: 'Show photos and steps' }).click();
+  await page.getByRole('button', { name: 'Show photos and layers' }).click();
   await expect(photosPanel).toBeVisible();
 
   await page.keyboard.press('ControlOrMeta+Alt+b');

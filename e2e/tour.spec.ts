@@ -21,8 +21,8 @@ const DESKTOP_TOUR = [
   { title: 'Open a photo', target: '[data-tour="open-photo"]' },
   { title: 'Or start from a sample', target: '[data-tour="samples"]' },
   { title: 'Pick a tool', target: '.ws-tools' },
-  { title: 'Stack your steps', target: '.ws-steps' },
-  { title: 'Fine-tune a step', target: '.ws-settings' },
+  { title: 'Stack your layers', target: '.ws-steps' },
+  { title: 'Fine-tune a layer', target: '.ws-settings' },
   { title: 'Work on several photos', target: '.ws-photos' },
   { title: 'Find anything', target: '[data-tour="search"]:visible' },
 ];
@@ -120,7 +120,7 @@ test('the command palette replays the tour, skipping what is not on screen', asy
         ![
           'Open a photo',
           'Or start from a sample',
-          'Fine-tune a step',
+          'Fine-tune a layer',
         ].includes(title),
     ),
   );

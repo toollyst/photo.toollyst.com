@@ -32,7 +32,7 @@ test('Quick on a phone: one column, nothing cut or sideways, Download in reach',
   await expect(download).toBeInViewport({ ratio: 1 });
 
   // Scrolled to the end, the last thing in the panel sits above the bar.
-  const last = panel.getByRole('button', { name: 'See every step in Pro' });
+  const last = panel.getByRole('button', { name: 'See every layer in Pro' });
   await last.scrollIntoViewIfNeeded();
   await page.mouse.wheel(0, 5000);
   const saveFor = panel.getByRole('group', { name: 'Save for' });

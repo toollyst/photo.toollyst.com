@@ -408,7 +408,7 @@ export function ui(page: Page) {
   const photosPanel = page.getByRole('region', { name: 'Photos', exact: true });
   return {
     photosPanel,
-    stepsPanel: page.getByRole('region', { name: 'Steps', exact: true }),
+    stepsPanel: page.getByRole('region', { name: 'Layers', exact: true }),
     toolsPanel: page.getByRole('region', { name: 'Tools', exact: true }),
     settingsPanel: page.getByRole('region', { name: 'Settings', exact: true }),
     canvas: page.getByRole('region', { name: 'Canvas', exact: true }),

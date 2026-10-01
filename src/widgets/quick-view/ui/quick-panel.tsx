@@ -389,14 +389,14 @@ export function QuickPanel({
         )}
         <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
           <span className="whitespace-nowrap">
-            {photo.steps.length} {photo.steps.length === 1 ? 'step' : 'steps'}
+            {photo.steps.length} {photo.steps.length === 1 ? 'layer' : 'layers'}
           </span>
           <button
             type="button"
             onClick={openInPro}
             className="inline-flex items-center gap-1 font-semibold whitespace-nowrap text-brand outline-none hover:underline focus-visible:underline"
           >
-            See every step in Pro
+            See every layer in Pro
             <ArrowRightIcon className="size-3.5" />
           </button>
         </p>

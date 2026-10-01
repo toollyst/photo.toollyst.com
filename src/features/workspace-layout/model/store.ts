@@ -8,7 +8,7 @@ export type MobileView = 'photos' | 'canvas' | 'tools' | 'settings';
 
 export const PANES: { id: Pane; label: string; shortcut: string }[] = [
   { id: 'photos', label: 'Photos', shortcut: '⇧⌘1' },
-  { id: 'steps', label: 'Steps', shortcut: '⇧⌘2' },
+  { id: 'steps', label: 'Layers', shortcut: '⇧⌘2' },
   { id: 'tools', label: 'Tools', shortcut: '⇧⌘3' },
   { id: 'settings', label: 'Settings', shortcut: '⇧⌘4' },
 ];

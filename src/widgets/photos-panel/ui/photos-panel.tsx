@@ -60,7 +60,7 @@ function RemovePhoto({
             Remove {shortenMiddle(photo.name)}?
           </AlertDialogTitle>
           <AlertDialogDescription>
-            The photo and its steps are discarded
+            The photo and its layers are discarded
             {historyOn ? ' and deleted from this browser' : ''}. Download the
             output first if you need it.
           </AlertDialogDescription>
@@ -120,7 +120,7 @@ function PhotoRow({ photo }: { photo: Photo }) {
             {photo.name}
           </span>
           <span className="block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
-            {count} step{count === 1 ? '' : 's'} ·{' '}
+            {count} layer{count === 1 ? '' : 's'} ·{' '}
             {formatDimensions(output.width, output.height)}
           </span>
         </span>

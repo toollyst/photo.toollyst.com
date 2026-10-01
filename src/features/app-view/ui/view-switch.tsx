@@ -7,7 +7,7 @@ import { useAppViewStore } from '../model/store';
 
 const VIEWS: { id: AppView; label: string; hint: string }[] = [
   { id: 'quick', label: 'Quick', hint: 'Pick a look, adjust a little, save' },
-  { id: 'pro', label: 'Pro', hint: 'Every step and setting' },
+  { id: 'pro', label: 'Pro', hint: 'Every layer and setting' },
 ];
 
 /**

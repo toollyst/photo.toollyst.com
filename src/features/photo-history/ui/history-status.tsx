@@ -39,7 +39,7 @@ export function HistoryStatus({ className }: { className?: string }) {
           ? 'The latest changes couldn’t be saved. The browser may be out of space. Select to try again.'
           : mode === 'on'
             ? `Photos and their steps are saved in this browser only${usage ? ` · ${formatBytes(usage)} used` : ''}. Nothing is uploaded. Select to turn off.`
-            : 'Photos and their steps stay in memory and disappear when you close this tab. Select to keep them in this browser. Nothing is uploaded.';
+            : 'Photos and their layers stay in memory and disappear when you close this tab. Select to keep them in this browser. Nothing is uploaded.';
 
   return (
     <Tooltip>

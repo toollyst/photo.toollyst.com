@@ -38,7 +38,7 @@ export function LayoutControls({ className }: { className?: string }) {
       <IconButton
         variant="outline"
         className={cn(groupButton, 'ws-toggle-left')}
-        label={left ? 'Hide photos and steps' : 'Show photos and steps'}
+        label={left ? 'Hide photos and layers' : 'Show photos and layers'}
         shortcut="⌘B"
         aria-pressed={left}
         icon={<PanelLeftIcon />}

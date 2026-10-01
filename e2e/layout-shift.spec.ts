@@ -33,7 +33,7 @@ async function workspace(page: import('@playwright/test').Page) {
   await toolsPanel.getByRole('tab', { name: /^Recipes/ }).click();
   await toolsPanel.getByRole('button', { name: /^Email Friendly/ }).click();
   await stepsPanel
-    .getByRole('button', { name: 'Show the steps in Email Friendly' })
+    .getByRole('button', { name: 'Show the layers in Email Friendly' })
     .click();
   await toolsPanel.getByRole('tab', { name: /^Tools/ }).click();
   // Source, 2 steps, the preset and its 2 steps, and the add row.
@@ -74,7 +74,7 @@ test('hovering anything moves or resizes nothing', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-test('selecting tabs, photos and steps keeps every item the same size', async ({
+test('selecting tabs, photos and layers keeps every item the same size', async ({
   page,
 }) => {
   const { photoRows, stepsPanel, tabs } = ui(page);
@@ -105,7 +105,7 @@ test('selecting tabs, photos and steps keeps every item the same size', async ({
   expect(problems).toEqual([]);
 });
 
-test('adding photos and steps keeps the items already there the same size', async ({
+test('adding photos and layers keeps the items already there the same size', async ({
   page,
 }) => {
   const { toolsPanel, photoRows } = ui(page);
