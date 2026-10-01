@@ -12,7 +12,7 @@ import {
   useHistoryStore,
   usePhotoStore,
 } from '@photo/editor';
-import { Image } from '@photo/editor/host';
+import { hostWords, Image } from '@photo/editor/host';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -63,8 +63,8 @@ function RemovePhoto({
           </AlertDialogTitle>
           <AlertDialogDescription>
             The photo and its layers are discarded
-            {historyOn ? ' and deleted from this browser' : ''}. Download the
-            output first if you need it.
+            {historyOn ? ` and deleted from ${hostWords().device}` : ''}.
+            Download the output first if you need it.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

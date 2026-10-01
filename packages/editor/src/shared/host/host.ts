@@ -24,10 +24,34 @@ export type HostImageProps = {
   onError?: ReactEventHandler<HTMLImageElement>;
 };
 
+/** How the editor names where it runs, in what people read. */
+export type HostWords = {
+  /** Where it edits and keeps things: "this browser", "this app". */
+  device: string;
+  /** What closing ends: "this tab", "the app". */
+  window: string;
+  /** Where history keeps photos, and what that means. */
+  history: { storage: string; notSynced: string; removedBy: string };
+};
+
+/** The web's words: the editor in a browser tab. */
+const WEB_WORDS: HostWords = {
+  device: 'this browser',
+  window: 'this tab',
+  history: {
+    storage:
+      'History uses this browser’s private file storage for this site (OPFS).',
+    notSynced: 'It isn’t synced. Other browsers and devices won’t see it.',
+    removedBy: 'Clearing site data or using a private window removes it.',
+  },
+};
+
 export type Host = {
   /** A link to another of the host's pages. */
   Link: ComponentType<HostLinkProps>;
   Image: ComponentType<HostImageProps>;
+  /** Where the editor runs, in words; the web's when not given. */
+  words?: HostWords;
 };
 
 let host: Host | null = null;
@@ -40,3 +64,12 @@ export function getHost(): Host {
   if (!host) throw new Error('No host was registered.');
   return host;
 }
+
+/** How to name where the editor runs, as the host says. */
+export const hostWords = (): HostWords => host?.words ?? WEB_WORDS;
+
+/** "This browser", at the start of a sentence. */
+export const deviceTitle = () => {
+  const { device } = hostWords();
+  return device[0].toUpperCase() + device.slice(1);
+};

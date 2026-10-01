@@ -5,6 +5,7 @@ import {
   type Photo,
   usePhotoStore,
 } from '../../../entities/photo';
+import { deviceTitle, hostWords } from '../../../shared/host';
 import {
   extensionFor,
   formatDimensions,
@@ -156,8 +157,8 @@ function announceScaled(scaled: Scaled[]) {
         : `${scaled.length} photos opened at a smaller size`,
     description:
       scaled.length === 1
-        ? `${shortenMiddle(first.name)} is ${dimensions(first.from)}. This browser edits it at ${dimensions(first.to)}, and saves it at that size.`
-        : 'They are larger than this browser can edit, so they are edited and saved at the largest size it can.',
+        ? `${shortenMiddle(first.name)} is ${dimensions(first.from)}. ${deviceTitle()} edits it at ${dimensions(first.to)}, and saves it at that size.`
+        : `They are larger than ${hostWords().device} can edit, so they are edited and saved at the largest size it can.`,
     timeout: 8000,
   });
 }

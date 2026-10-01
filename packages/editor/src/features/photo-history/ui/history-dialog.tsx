@@ -18,28 +18,23 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { usePhotoStore } from '../../../entities/photo';
+import { hostWords } from '../../../shared/host';
 
 import { isHistoryBusy, useHistoryStore } from '../model/store';
 import { disableHistory, enableHistory } from '../model/sync';
 
-const FACTS = [
-  {
-    icon: ShieldCheckIcon,
-    text: 'Nothing is uploaded. Your photos stay on this device.',
-  },
-  {
-    icon: DatabaseIcon,
-    text: 'History uses this browser’s private file storage for this site (OPFS).',
-  },
-  {
-    icon: CloudOffIcon,
-    text: 'It isn’t synced. Other browsers and devices won’t see it.',
-  },
-  {
-    icon: Trash2Icon,
-    text: 'Clearing site data or using a private window removes it.',
-  },
-];
+const facts = () => {
+  const { history } = hostWords();
+  return [
+    {
+      icon: ShieldCheckIcon,
+      text: 'Nothing is uploaded. Your photos stay on this device.',
+    },
+    { icon: DatabaseIcon, text: history.storage },
+    { icon: CloudOffIcon, text: history.notSynced },
+    { icon: Trash2Icon, text: history.removedBy },
+  ];
+};
 
 /** Confirms turning history on or off, then shows progress until it finishes. */
 export function HistoryDialog() {
@@ -48,6 +43,7 @@ export function HistoryDialog() {
   const busy = isHistoryBusy(mode);
   const open = dialog !== null || busy;
   const enabling = (dialog ?? lastDialog) === 'enable';
+  const { device } = hostWords();
 
   return (
     <AlertDialog
@@ -61,10 +57,10 @@ export function HistoryDialog() {
           <AlertDialogTitle>
             {busy
               ? enabling
-                ? 'Saving to this browser'
-                : 'Deleting from this browser'
+                ? `Saving to ${device}`
+                : `Deleting from ${device}`
               : enabling
-                ? 'Keep history in this browser?'
+                ? `Keep history in ${device}?`
                 : 'Turn off history?'}
           </AlertDialogTitle>
           <AlertDialogDescription render={<div />}>
@@ -81,7 +77,7 @@ export function HistoryDialog() {
               </div>
             ) : enabling ? (
               <ul className="grid grid-cols-1 gap-2 text-left">
-                {FACTS.map(({ icon: Icon, text }) => (
+                {facts().map(({ icon: Icon, text }) => (
                   <li key={text} className="flex gap-2.5">
                     <Icon className="mt-0.5 size-4 shrink-0 text-brand" />
                     {text}
@@ -89,7 +85,7 @@ export function HistoryDialog() {
                 ))}
               </ul>
             ) : (
-              `Saved photos and their steps are deleted from this browser. The ${photoCount === 1 ? 'photo' : `${photoCount} photos`} you have open stay until you close this tab.`
+              `Saved photos and their steps are deleted from ${device}. The ${photoCount === 1 ? 'photo' : `${photoCount} photos`} you have open stay until you close ${hostWords().window}.`
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>

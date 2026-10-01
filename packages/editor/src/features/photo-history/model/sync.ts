@@ -1,5 +1,6 @@
 import { toast } from '@photo/ui/components/toast';
 import { outputOf, type Photo, usePhotoStore } from '../../../entities/photo';
+import { deviceTitle, hostWords } from '../../../shared/host';
 import { onWindowResume } from '../../../shared/lib/window-resume';
 import { files } from '../../../shared/platform';
 import {
@@ -145,9 +146,8 @@ async function flush() {
     if (useHistoryStore.getState().saveState !== 'error') {
       toast.add({
         type: 'error',
-        title: 'Couldn’t save to this browser',
-        description:
-          'The browser may be out of space. Your photos are still open. Select “Couldn’t save” in the status bar to try again.',
+        title: `Couldn’t save to ${hostWords().device}`,
+        description: `${deviceTitle()} may be out of space. Your photos are still open. Select “Couldn’t save” in the status bar to try again.`,
       });
     }
     history({ saveState: 'error' });
@@ -185,8 +185,8 @@ export async function enableHistory() {
       title: 'History is on',
       description:
         photos.length === 1
-          ? '1 photo is saved in this browser.'
-          : `${photos.length} photos are saved in this browser.`,
+          ? `1 photo is saved in ${hostWords().device}.`
+          : `${photos.length} photos are saved in ${hostWords().device}.`,
     });
     scheduleFlush();
   } catch {
@@ -195,8 +195,7 @@ export async function enableHistory() {
     toast.add({
       type: 'error',
       title: 'Couldn’t turn on history',
-      description:
-        'This browser refused to store files. Your photos stay in memory.',
+      description: `${deviceTitle()} refused to store files. Your photos stay in memory.`,
     });
   }
 }
@@ -221,7 +220,7 @@ export async function disableHistory() {
   toast.add({
     type: 'success',
     title: 'History is off',
-    description: 'Saved photos were deleted from this browser.',
+    description: `Saved photos were deleted from ${hostWords().device}.`,
   });
 }
 
@@ -235,7 +234,7 @@ function adoptHistoryOff() {
   toast.add({
     type: 'info',
     title: 'History was turned off in another tab',
-    description: 'Photos open here stay until you close this tab.',
+    description: `Photos open here stay until you close ${hostWords().window}.`,
   });
 }
 
@@ -246,7 +245,7 @@ function adoptHistoryOn() {
   toast.add({
     type: 'info',
     title: 'History was turned on in another tab',
-    description: 'Photos open here are saved in this browser too.',
+    description: `Photos open here are saved in ${hostWords().device} too.`,
   });
 }
 

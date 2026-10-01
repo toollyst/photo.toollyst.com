@@ -11,6 +11,7 @@ import {
   LoaderCircleIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
+import { deviceTitle, hostWords } from '../../../shared/host';
 import { formatBytes } from '../../../shared/lib/format';
 import { cn } from '../../../shared/lib/utils';
 
@@ -29,16 +30,17 @@ export function HistoryStatus({ className }: { className?: string }) {
   // Not native `disabled`, so the tooltip still explains why.
   const inactive = busy || availability !== 'available';
 
+  const { device, window } = hostWords();
   const details =
     availability === 'unavailable'
-      ? 'This browser can’t store files for websites, which happens in private windows and some older browsers. Photos stay in memory until you close this tab.'
+      ? `${deviceTitle()} can’t store files for websites, which happens in private windows and some older browsers. Photos stay in memory until you close ${window}.`
       : busy
         ? 'You can change this again once it finishes.'
         : failed
-          ? 'The latest changes couldn’t be saved. The browser may be out of space. Select to try again.'
+          ? `The latest changes couldn’t be saved. ${deviceTitle()} may be out of space. Select to try again.`
           : mode === 'on'
-            ? `Photos and their steps are saved in this browser only${usage ? ` · ${formatBytes(usage)} used` : ''}. Nothing is uploaded. Select to turn off.`
-            : 'Photos and their layers stay in memory and disappear when you close this tab. Select to keep them in this browser. Nothing is uploaded.';
+            ? `Photos and their steps are saved in ${device} only${usage ? ` · ${formatBytes(usage)} used` : ''}. Nothing is uploaded. Select to turn off.`
+            : `Photos and their layers stay in memory and disappear when you close ${window}. Select to keep them in ${device}. Nothing is uploaded.`;
 
   return (
     <Tooltip>
