@@ -50,6 +50,11 @@ export type Host = {
   /** A link to another of the host's pages. */
   Link: ComponentType<HostLinkProps>;
   Image: ComponentType<HostImageProps>;
+  /**
+   * A hook giving a function that goes to another of the host's pages
+   * without reloading (open photos stay). Without one, the page reloads.
+   */
+  useNavigate?: () => (href: string) => void;
   /** Where the editor runs, in words; the web's when not given. */
   words?: HostWords;
   /**
@@ -69,6 +74,14 @@ export function registerHost(next: Host) {
 export function getHost(): Host {
   if (!host) throw new Error('No host was registered.');
   return host;
+}
+
+const useReload = () => (href: string) => window.location.assign(href);
+
+/** Goes to another of the host's pages, keeping the open photos where it can. */
+export function useHostNavigate(): (href: string) => void {
+  const useNavigate = host?.useNavigate ?? useReload;
+  return useNavigate();
 }
 
 /** The views the host offers, Quick first when both. */

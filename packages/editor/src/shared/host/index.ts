@@ -8,5 +8,6 @@ export {
   hostViews,
   hostWords,
   registerHost,
+  useHostNavigate,
 } from './host';
 export { Image, Link } from './ui';
