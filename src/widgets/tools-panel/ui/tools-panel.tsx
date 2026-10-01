@@ -123,7 +123,7 @@ function ToolSection({
   );
 }
 
-/** One group of the Layers tab: layers to add by hand, click or drag. */
+/** One group of the Elements tab: things to put on a layer, click or drag. */
 function LayerSection({
   label,
   items,
@@ -291,7 +291,7 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
               <span className={countClass}>{listedTools.length}</span>
             </TabsTrigger>
             <TabsTrigger value="layers" className={tabClass}>
-              Layers
+              Elements
               <span className={countClass}>{layerCount}</span>
             </TabsTrigger>
             <TabsTrigger value="presets" className={tabClass}>
