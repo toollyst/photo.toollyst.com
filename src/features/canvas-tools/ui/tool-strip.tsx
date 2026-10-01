@@ -67,6 +67,7 @@ export function ToolStrip({ className }: { className?: string }) {
     <div
       role="toolbar"
       aria-label="Canvas tools"
+      data-tour="canvas-tools"
       aria-orientation="vertical"
       className={cn('flex flex-col items-center gap-0.5', className)}
     >

@@ -20,9 +20,9 @@ const pastAutoStart = (page: Page) => page.waitForTimeout(1500);
 const DESKTOP_TOUR = [
   { title: 'Open a photo', target: '[data-tour="open-photo"]' },
   { title: 'Or start from a sample', target: '[data-tour="samples"]' },
-  { title: 'Pick a tool', target: '.ws-tools' },
+  { title: 'Add tools, elements and recipes', target: '.ws-tools' },
   { title: 'Stack your layers', target: '.ws-steps' },
-  { title: 'Fine-tune a layer', target: '.ws-settings' },
+  { title: 'Fine-tune in Properties', target: '.ws-settings' },
   { title: 'Work on several photos', target: '.ws-photos' },
   { title: 'Find anything', target: '[data-tour="search"]:visible' },
 ];
@@ -113,15 +113,19 @@ test('the command palette replays the tour, skipping what is not on screen', asy
   await page.keyboard.press('ControlOrMeta+k');
   await page.getByPlaceholder('Search tools and commands').fill('tour');
   await page.getByRole('option', { name: 'Take the tour' }).click();
-  await walk(
-    page,
-    DESKTOP_TOUR.filter(
-      ({ title }) =>
-        ![
-          'Open a photo',
-          'Or start from a sample',
-          'Fine-tune a layer',
-        ].includes(title),
-    ),
+  // With a photo open, the canvas tools are on screen too.
+  const shown = DESKTOP_TOUR.filter(
+    ({ title }) =>
+      ![
+        'Open a photo',
+        'Or start from a sample',
+        'Fine-tune in Properties',
+      ].includes(title),
   );
+  const layers = shown.findIndex(({ title }) => title === 'Stack your layers');
+  shown.splice(layers + 1, 0, {
+    title: 'Draw on the photo',
+    target: '[data-tour="canvas-tools"]',
+  });
+  await walk(page, shown);
 });

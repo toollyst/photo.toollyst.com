@@ -12,6 +12,8 @@ export type TourStep = {
 const OPEN_PHOTO = '[data-tour="open-photo"]';
 const SAMPLES = '[data-tour="samples"]';
 const SEARCH = '[data-tour="search"]';
+/** On screen with a photo open, in Pro. */
+const CANVAS_TOOLS = '[data-tour="canvas-tools"]';
 
 /** Desktop: every window is on screen, so the tour points at each one. */
 export const TOUR_STEPS: TourStep[] = [
@@ -29,21 +31,28 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     target: '.ws-tools',
-    title: 'Pick a tool',
+    title: 'Add tools, elements and recipes',
     description:
-      'Each tool you click is added to the photo as a layer. Add as many as you like.',
+      'Tools change the photo. Elements are text, shapes and ready-made layers. A recipe adds many at once.',
     side: 'left',
   },
   {
     target: '.ws-steps',
     title: 'Stack your layers',
     description:
-      'The newest layer is on top and the photo at the bottom. Drag to reorder, hide one to compare, and undo anything with <kbd>⌘Z</kbd>.',
+      'The newest layer is on top and the photo at the bottom. A layer holds text, shapes and images. Drag to reorder, hide one to compare, and undo anything with <kbd>⌘Z</kbd>.',
+    side: 'right',
+  },
+  {
+    target: CANVAS_TOOLS,
+    title: 'Draw on the photo',
+    description:
+      'Move, text, brush and shapes, as in Photoshop: <kbd>V</kbd>, <kbd>T</kbd>, <kbd>B</kbd>, <kbd>U</kbd>. Press <kbd>?</kbd> for every shortcut.',
     side: 'right',
   },
   {
     target: '.ws-settings',
-    title: 'Fine-tune a layer',
+    title: 'Fine-tune in Properties',
     description:
       'Change the selected layer here. The canvas updates as you go.',
     side: 'left',
@@ -85,7 +94,7 @@ export const COMPACT_TOUR_STEPS: TourStep[] = [
   },
   {
     target: '[data-tour="nav-settings"]',
-    title: 'Fine-tune a layer',
+    title: 'Fine-tune in Properties',
     description: 'Change the selected layer here.',
     side: 'top',
   },
