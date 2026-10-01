@@ -2,7 +2,7 @@
 
 import { renderEngine } from '@photo/engine';
 import Image from 'next/image';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '@/src/shared/lib/utils';
 
 /**
@@ -50,6 +50,8 @@ function FrameCanvas({
   thumbUrl,
   alt,
   className,
+  onReady,
+  hidden = false,
 }: {
   photoId: string;
   frameKey: string;
@@ -59,6 +61,10 @@ function FrameCanvas({
   thumbUrl?: string;
   alt: string;
   className?: string;
+  /** Called once pixels are drawn. */
+  onReady?: () => void;
+  /** The last picture, kept under the next one: not announced. */
+  hidden?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [bitmap, setBitmap] = useState<ImageBitmap | null>(null);
@@ -108,14 +114,15 @@ function FrameCanvas({
     context.imageSmoothingQuality = 'high';
     try {
       context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      onReady?.();
     } catch {
       // Replaced while resizing; the new bitmap draws next.
     }
-  }, [bitmap, size.width, size.height]);
+  }, [bitmap, size.width, size.height, onReady]);
 
   return (
     <>
-      {!bitmap && thumbUrl ? (
+      {!bitmap && thumbUrl && !onReady ? (
         <Image
           src={thumbUrl}
           alt=""
@@ -126,15 +133,29 @@ function FrameCanvas({
       ) : null}
       <canvas
         ref={canvasRef}
-        role="img"
-        aria-label={alt}
+        role={hidden ? undefined : 'img'}
+        aria-label={hidden ? undefined : alt}
+        aria-hidden={hidden || undefined}
         className={cn('absolute inset-0 size-full', className)}
       />
     </>
   );
 }
 
-export function StageLayer({ image, alt, size, className }: StageLayerProps) {
+/** Which element shows an image: worker frames of one node share it as they update. */
+const slotOf = (image: StageImage) =>
+  image.frame
+    ? `frame:${image.frame.photoId}:${image.frame.key}`
+    : `url:${image.url ?? image.thumbUrl ?? ''}`;
+
+function Layer({
+  image,
+  alt,
+  size,
+  className,
+  onReady,
+  hidden = false,
+}: StageLayerProps & { onReady?: () => void; hidden?: boolean }) {
   if (image.frame) {
     return (
       <FrameCanvas
@@ -146,16 +167,64 @@ export function StageLayer({ image, alt, size, className }: StageLayerProps) {
         thumbUrl={image.thumbUrl}
         alt={alt}
         className={className}
+        onReady={onReady}
+        hidden={hidden}
       />
     );
   }
   return (
     <Image
       src={image.url ?? image.thumbUrl ?? ''}
-      alt={alt}
+      alt={hidden ? '' : alt}
+      aria-hidden={hidden || undefined}
       fill
       unoptimized
+      onLoad={onReady}
       className={cn('object-contain', className)}
     />
   );
+}
+
+/**
+ * The picture, double-buffered: when it changes to another file or node,
+ * the last one stays underneath until the new one is drawn, so switching
+ * layers or finishing an edit never blinks.
+ */
+export function StageLayer({ image, alt, size, className }: StageLayerProps) {
+  const slot = slotOf(image);
+  const [settled, setSettled] = useState<{ slot: string; image: StageImage }>({
+    slot,
+    image,
+  });
+  const ready = useCallback(() => {
+    setSettled((current) =>
+      current.slot === slot ? current : { slot, image },
+    );
+  }, [slot, image]);
+  const behind = settled.slot !== slot ? settled : null;
+  // One keyed list, so the last picture keeps its element (and its pixels)
+  // when it moves under the next one.
+  const layers = [
+    ...(behind
+      ? [
+          <Layer
+            key={behind.slot}
+            image={behind.image}
+            alt=""
+            size={size}
+            className={className}
+            hidden
+          />,
+        ]
+      : []),
+    <Layer
+      key={slot}
+      image={image}
+      alt={alt}
+      size={size}
+      className={className}
+      onReady={behind ? ready : undefined}
+    />,
+  ];
+  return <>{layers}</>;
 }

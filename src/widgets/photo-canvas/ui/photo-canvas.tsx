@@ -66,6 +66,7 @@ import {
   formatImageType,
   stripExtension,
 } from '@/src/shared/lib/format';
+import { useDelayed } from '@/src/shared/lib/hooks/use-delayed';
 import { SUPPORTED_IMAGE_TYPES } from '@/src/shared/lib/image';
 import { useLabMode } from '@/src/shared/lib/lab';
 import { cn } from '@/src/shared/lib/utils';
@@ -137,9 +138,26 @@ function CanvasView({ photo }: { photo: Photo }) {
   const document = results?.document;
   const computing = usePhotoStore((s) => s.computing[photo.id] ?? false);
   const status = usePhotoStore((s) => s.status[photo.id]);
+  // Quick edits never flash a spinner over the other notes; slow layers say what they do.
+  const slow = useDelayed(computing) || (computing && !!status);
   const lab = useLabMode();
   const [comparing, setComparing] = useState(false);
   const [preview, setPreview] = useState(false);
+  // Comparing and the preview toggle are for what is selected: another
+  // selection starts without them. The view itself stays, so nothing blinks.
+  const selected = `${photo.id}:${
+    photo.selection.kind === 'step'
+      ? photo.selection.stepId
+      : photo.selection.kind === 'group'
+        ? photo.selection.groupId
+        : photo.selection.kind
+  }`;
+  const [shownFor, setShownFor] = useState(selected);
+  if (shownFor !== selected) {
+    setShownFor(selected);
+    setComparing(false);
+    setPreview(false);
+  }
   const node = nodeOf(photo, results);
 
   const tool = node.kind === 'step' ? getTool(node.step.toolId) : undefined;
@@ -450,6 +468,7 @@ function CanvasView({ photo }: { photo: Photo }) {
           labels={{ before, after: title }}
           alt={`${photo.name}, ${title}`}
           rulers={rulers}
+          busy={computing}
           overlay={
             <>
               {pickable.length ? (
@@ -576,7 +595,7 @@ function CanvasView({ photo }: { photo: Photo }) {
             </>
           }
         >
-          {computing ? (
+          {slow ? (
             <Chip tone="busy">
               <LoaderCircleIcon className="animate-spin" />
               <span>{status ?? 'Recalculating'}</span>
@@ -644,14 +663,9 @@ function CanvasView({ photo }: { photo: Photo }) {
 export function PhotoCanvas({ photoId }: { photoId: string }) {
   const photo = usePhotoStore((s) => s.photos[photoId]);
   if (!photo) return null;
-  const selectionKey =
-    photo.selection.kind === 'step'
-      ? photo.selection.stepId
-      : photo.selection.kind;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Keyed so comparing resets when the selection changes. */}
-      <CanvasView key={`${photo.id}:${selectionKey}`} photo={photo} />
+      <CanvasView photo={photo} />
     </div>
   );
 }

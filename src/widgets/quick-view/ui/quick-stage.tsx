@@ -9,7 +9,12 @@ import {
   TypeIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { outputOf, type Photo, usePhotoStore } from '@/src/entities/photo';
+import {
+  inputAt,
+  outputOf,
+  type Photo,
+  usePhotoStore,
+} from '@/src/entities/photo';
 import {
   CanvasPicker,
   placedItems,
@@ -18,6 +23,7 @@ import {
 } from '@/src/features/canvas-handles';
 import { ImageStage, stageOf } from '@/src/features/compare-view';
 import { isLook, quickGroupOf, quickStepsOf } from '@/src/features/presets';
+import { useDelayed } from '@/src/shared/lib/hooks/use-delayed';
 import { matchesQuery } from '@/src/shared/lib/use-media-query';
 import { cn } from '@/src/shared/lib/utils';
 import { Button } from '@/src/shared/ui/shadcn/button';
@@ -125,6 +131,7 @@ export function QuickStage({
   const results = usePhotoStore((s) => s.results[photoId]);
   const computing = usePhotoStore((s) => s.computing[photoId] ?? false);
   const status = usePhotoStore((s) => s.status[photoId]);
+  const slow = useDelayed(computing) || (computing && !!status);
   const [holding, setHolding] = useState(false);
   // Let go anywhere, even off the button, and the edit comes back.
   useEffect(() => {
@@ -140,18 +147,20 @@ export function QuickStage({
     };
   }, [holding]);
   if (!photo) return null;
-  const output = outputOf(photo, results);
   const recipe = quickGroupOf(photo)?.name;
   const changed = photo.steps.length > 0;
   const before = holding && changed;
   // A place on the photo to drag; a crop shows the photo before it.
   const input = before ? null : onPhotoInput(photo, results);
   const framing = !!input && !input.final;
-  const shown = before ? photo.source : output;
+  // The worker's latest pixels, not the saved file: they follow a drag or a
+  // slider as it moves, and the picture never waits for the file to encode.
+  const live = changed ? inputAt(photo, results, photo.steps.length) : null;
+  const picture = live ?? photo.source;
   const texts =
     before || framing || results?.tiles?.length
       ? []
-      : pinnedTexts(photo, output).filter(
+      : pinnedTexts(photo, picture).filter(
           (item) => item.stepId !== input?.step.id,
         );
   const quickSteps = quickStepsOf(photo);
@@ -171,20 +180,23 @@ export function QuickStage({
         image={
           framing
             ? stageOf(photo.id, input.frame)
-            : {
-                width: shown.width,
-                height: shown.height,
-                url: shown.url,
-                thumbUrl: shown.thumbUrl,
-              }
+            : before || !live
+              ? {
+                  width: photo.source.width,
+                  height: photo.source.height,
+                  url: photo.source.url,
+                  thumbUrl: photo.source.thumbUrl,
+                }
+              : stageOf(photo.id, live)
         }
+        busy={computing}
         comparing={false}
         overlay={
           <>
             {texts.length ? (
               <CanvasPicker
                 items={texts}
-                image={output}
+                image={picture}
                 onPick={(stepId) => {
                   const box = document.getElementById(
                     texts.find((item) => item.stepId === stepId)?.inputId ?? '',
@@ -245,7 +257,7 @@ export function QuickStage({
           </p>
         ) : null}
         <span className="absolute top-3 right-3 z-20 flex items-center gap-2">
-          {computing ? (
+          {slow ? (
             <span
               role="status"
               className="inline-flex items-center gap-1.5 rounded-2xl border bg-background px-3 py-1 text-xs font-medium whitespace-nowrap text-brand shadow-sm"

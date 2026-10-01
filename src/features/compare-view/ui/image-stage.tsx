@@ -2,7 +2,7 @@
 
 import type { Rect } from '@photo/engine';
 import { ArrowLeftRightIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { cn } from '@/src/shared/lib/utils';
 
@@ -29,6 +29,8 @@ type ImageStageProps = {
    * moves when they come and go.
    */
   rulers?: { highlight?: Rect | null } | null;
+  /** Pixels are being worked out; said to assistive tech (and tests) at once. */
+  busy?: boolean;
 };
 
 /** Fits the image into the stage without upscaling, compares it with another image and hosts on-image overlays. */
@@ -42,6 +44,7 @@ export function ImageStage({
   children,
   overlay,
   rulers,
+  busy = false,
 }: ImageStageProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Box | null>(null);
@@ -49,7 +52,8 @@ export function ImageStage({
   const [position, setPosition] = useState(50);
   const { width, height } = image;
 
-  useEffect(() => {
+  // Before paint, so a new picture never shows an empty stage for a frame.
+  useLayoutEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
     const fit = () => {
@@ -114,6 +118,7 @@ export function ImageStage({
   return (
     <div
       ref={stageRef}
+      aria-busy={busy}
       className={cn(
         'relative min-h-0 flex-1 overflow-hidden bg-checkerboard p-6',
         className,
