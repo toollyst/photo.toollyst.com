@@ -7,6 +7,7 @@ photo.toollyst.com 에서 작업하는 모든 에이전트가 반드시 지켜�
 - **사진 관련 도구(기능)를 모아서 제공하는 서비스입니다.** 도구는 매일, 매주, 또는 수시로 하나씩 추가됩니다.
 - **로그인과 결제는 없습니다.** 수익원은 광고뿐입니다.
 - **서버가 없습니다.** 사진 처리는 브라우저에서 합니다(Canvas, OffscreenCanvas, Web Worker, WASM 등). 사용자의 사진을 서버로 업로드하지 않습니다.
+  - 예외는 AI 하나이고 opt-in입니다: desktop 앱에서 사람이 직접 짝지은 에이전트(Claude Code 등)가 사진을 보겠다고 할 때만 그 에이전트에게 그림이 갑니다. 짝지을 때 무엇이 어디로 가는지 먼저 보여 줍니다(Connections).
 - **UI/UX는 최고 수준이어야 합니다.** 아래 UI/UX 원칙을 따릅니다.
 - 저장소 구조(video와 같게, 패널마다 패키지)·AI(MCP)·플랫폼(데스크톱) 계획은 [docs/ai-and-platform.md](docs/ai-and-platform.md)에 있습니다. 2026-10-01부터 실행 중이고, 어디까지 했는지는 그 문서의 "진행 기록"에 적습니다.
 
@@ -42,14 +43,16 @@ photo.toollyst.com 에서 작업하는 모든 에이전트가 반드시 지켜�
 
 - **에디터**(워크스페이스의 셸, 사진 상태, 여러 패널이 함께 쓰는 기능)는 `packages/editor/src`(`@photo/editor`)에 있고, 안은 아래 FSD 레이어 그대로입니다. 패키지 안에서는 상대 경로로 import합니다. 라우터도 패널도 모릅니다: 링크와 이미지는 배포판이 `registerHost`로(`shared/host`), 패널은 `registerPanels`로 넘기고, 광고는 배포판이 셸(`WorkspaceShell`)의 `ads`로 넘깁니다. **공개 API는 `packages/editor/src/index.ts` 하나입니다**(클라이언트 코드용). 패널 패키지와 사이트는 여기서만 가져오고, 필요한 것이 없으면 그 파일에 한 줄 더합니다. 서버 컴포넌트는 `@photo/editor/config`(제품 설정), `/host`, `/platform`을 씁니다. 디자인 토큰과 유틸리티는 `packages/editor/src/styles/editor.css`입니다.
 - **사이트**(Start 글, 도구 페이지, 도구 목록, not-found, 메타데이터·JSON-LD, robots·sitemap·llms.txt·manifest)는 `packages/site/src`(`@photo/site`)이고, 안은 FSD입니다. `next`를 import하지 않습니다: 링크는 에디터의 호스트(`@photo/editor/host`의 `Link`), 메타데이터는 일반 객체(`PageMetadata`)이고, 앱의 라우트가 Next의 `Metadata`·`MetadataRoute`에 넣어 컴파일러가 맞는지 봅니다. 페이지마다 진입점이 있고(`/home`, `/tool`, `/tools-index`, `/not-found`), React가 없는 데이터는 `/seo`입니다.
-- **플랫폼**(`packages/platform`, `@photo/platform`)은 기기가 해 주는 일의 인터페이스입니다: `Settings`(작은 설정값), `FileStore`(기기에 두는 파일: 사진 기록), `FileSaver`(다운로드·공유), `Clipboard`. 구현은 `platform-web`(localStorage, OPFS, 링크 다운로드, 공유 시트, 클립보드)과 `platform-memory`(테스트용)이고, 같은 계약 테스트(`@photo/platform/contract`)를 통과합니다. 나중의 desktop은 `platform-desktop`을 더합니다.
+- **플랫폼**(`packages/platform`, `@photo/platform`)은 기기가 해 주는 일의 인터페이스입니다: `Settings`(작은 설정값), `FileStore`(기기에 두는 파일: 사진 기록), `FileSaver`(다운로드·공유), `Clipboard`. 그리고 외부 에이전트를 받는 배포판만 갖는 `AgentHost`(짝지은 에이전트, 모드, 세션; `Platform.agents`, 에디터에서는 `agentHost()`, 웹은 null). 구현은 `platform-web`(localStorage, OPFS, 링크 다운로드, 공유 시트, 클립보드), `platform-desktop`(desktop 앱의 preload 다리 `window.photoDesktop` 위: 설정은 창의 localStorage 그대로, 파일은 앱 데이터 폴더, 저장 대화상자; `./main`은 파일의 Node 쪽), `platform-memory`(테스트용)이고, 같은 계약 테스트(`@photo/platform/contract`)를 통과합니다.
   - **에디터는 브라우저 저장소·다운로드·공유·클립보드를 직접 부르지 않습니다.** `packages/editor/src/shared/platform`의 `settings()`, `files()`, `saver()`, `clipboard()`를 씁니다. `localStorage`, `sessionStorage`, `indexedDB`, `navigator.storage`, `navigator.clipboard`, `navigator.share`는 Biome이 에디터에서 막습니다(`noRestrictedGlobals`, `packages/config/biome/editor-platform.grit`). 구현 패키지(`@photo/platform-web` 등)도 에디터에서 import하지 않습니다.
   - `Settings`는 저장소가 막히면 던집니다. 부르는 쪽이 `try`로 받아 자기 fallback을 고릅니다(보기 전환은 창을 닫을 때까지만, 투어는 본 것으로).
   - 첫 페인트 전에 도는 boot script(문자열)는 웹 구현의 저장소(localStorage)를 같은 키로 직접 읽습니다. 이 문서에서 "localStorage에 저장"이라고 쓴 값은 모두 `settings()`로 읽고 씁니다.
   - 새 기기 기능이 필요하면 인터페이스(`platform`) → 계약 테스트 → 구현(`platform-web`, `platform-memory`) 순서로 더합니다.
 - **패널 패키지**(`packages/editor-<창>`, `@photo/editor-photos` 등 일곱)는 창 하나씩입니다. `@photo/editor`의 공개 API(와 `/host`, `/platform`), `@photo/ui`, `@photo/ui-fields`, 엔진 패키지만 import합니다. **패널끼리는 서로 import하지 않습니다**: 두 패널이 같이 쓰는 것은 에디터에 두고 공개 API로 내놓습니다. 라우터, 구현 패키지, 브라우저 저장소도 에디터와 같이 막혀 있습니다(Biome, `packages/editor-*/**`). 새 패널은 패키지 하나(패널 정의를 내놓는 `src/index.ts`)와 배포판의 등록 한 줄입니다.
 - **웹 배포판**(`packages/distribution-web`, `@photo/distribution-web`)은 웹에서 내놓는 것을 조립합니다: 워크스페이스(`Workspace`: 패널 등록과 셸), 플랫폼(`createWebPlatform()`), 광고(AdFit), 분석(GA), Provider(테마, 툴팁, 토스트). 라우터를 모릅니다: 앱이 시작할 때 Next의 `Link`, `Image`, `Script`를 `startWebDistribution`으로 넘기고, 배포판이 에디터의 호스트와 플랫폼(`registerPlatform`)을 등록합니다.
+- **desktop 배포판**(`packages/distribution-desktop`)은 desktop 앱에서 내놓는 것을 조립합니다: 패널과 Connections(`connectionsPanel`), `createDesktopPlatform(windowBridge)`, 에이전트 세션(`startAgents()`), Start 화면(`DesktopStart`), 호스트의 말(`words`: "this app"). 광고·분석·사이트는 없습니다. 에디터의 화면 글에서 "this browser", "this tab"은 직접 쓰지 않고 `hostWords()`·`deviceTitle()`(`@photo/editor/host`)를 씁니다.
 - **앱**(`apps/web`)은 조립만 합니다: 라우트(`app/`), 시작(`src/app/host.ts`: 루트 layout과 클라이언트 Provider가 함께 import해서 서버·클라이언트 모듈 그래프 둘 다에서 `startWebDistribution`을 부름), 폰트, 스타일 진입점(`src/app/styles/app.css`).
+- **desktop 앱**(`apps/desktop`, Electron)도 조립만 합니다: 창은 같은 모양의 Next 정적 빌드(`app/`, `src/app`)를 `app://photo/`로 서빙하고, `electron/`은 main(창, 메뉴, 파일·저장·클립보드 IPC, `electron-updater`), preload(다리, 채널은 `channels.ts`), `agents.ts`(짝짓기 `agents.json`, `director-http` 서버 `127.0.0.1:17468/mcp`, 세션을 창의 Director로 넘김)입니다. 창 코드는 Node·Electron을 import하지 않고, main은 에디터를 import하지 않습니다(Biome). `pnpm --filter @photo/desktop dev`(Next dev + Electron), `package`(서명 없는 macOS 빌드, `electron-builder.yml`).
 
 ```text
 apps/web/
@@ -79,11 +82,13 @@ packages/engine-tools    @photo/engine-tools   툴 카탈로그: 폴더 하나�
 packages/engine-director @photo/engine-director 사진의 문서(단계·그룹·선택)를 읽고 고치는 순수 함수. 사람의 UI와 AI가 같이 씀
 packages/editor-*        @photo/editor-<창>     패널 하나씩(photos, layers, canvas, tools, properties, quick, samples). 에디터의 공개 API 위에 만듦
 packages/director        @photo/director        MCP 기계: 프로토콜, 서버(Caller와 scope), 같은 페이지의 클라이언트, 도구 정의, Zod → JSON Schema. 엔진도 사진도 모름
+packages/director-http   @photo/director-http   localhost의 MCP Streamable HTTP(세션, bearer 토큰, Origin·Host 검사)와 짝짓기(토큰은 해시만). Node 전용, director만 의존
 packages/director-providers @photo/director-providers Director가 내놓는 것: document(읽기와 모든 편집), render. 창이 채우는 Deps를 받음
 packages/editor-assistant @photo/editor-assistant 창의 Director: provider를 스토어·제안 상태·렌더 워커에 묶음, 호출 기록, 테스트 빌드의 MCP 클라이언트
 packages/ui-fields       @photo/ui-fields       프로젝트 없이 쓰는 컨트롤: IconButton, HelpTip, NumberInput. @photo/ui만 의존
 packages/platform        @photo/platform        기기 인터페이스(Settings, FileStore, FileSaver, Clipboard)와 계약 테스트
 packages/platform-web    @photo/platform-web    브라우저 구현
+packages/platform-desktop @photo/platform-desktop desktop 앱 구현(preload 다리 위)과 `./main`(데이터 폴더의 파일, Node)
 packages/platform-memory @photo/platform-memory 메모리 구현(테스트용)
 ```
 
@@ -188,13 +193,14 @@ packages/platform-memory @photo/platform-memory 메모리 구현(테스트용)
 
 외부의 Claude가 MCP로 사진을 고치게 하는 구조입니다([docs/ai-and-platform.md](docs/ai-and-platform.md) §5). **photo의 것입니다**: video 저장소를 기다리거나 맞추지 않습니다(2026-10-02).
 
-- **지금 있는 것(A1)**: Director와 도구, 제안(Propose) 흐름, 테스트 빌드의 클라이언트. **일반 웹 빌드는 Director를 싣지 않습니다**(`NEXT_PUBLIC_E2E`가 `true`일 때만 `distribution-web`이 `@photo/editor-assistant`를 동적 import, `next.config.ts`의 `env`가 이 값을 늘 상수로 넣어 다른 빌드에서는 청크도 생기지 않음). 외부 에이전트 연결(localhost MCP)은 desktop 배포판에서만 합니다(A2). AI를 쓰지 않으면 "사진은 기기를 떠나지 않는다"는 그대로입니다.
+- **지금 있는 것(A1, A2)**: Director와 도구, 제안(Propose) 흐름, 테스트 빌드의 클라이언트, desktop 앱의 외부 연결. **일반 웹 빌드는 Director를 싣지 않습니다**(`NEXT_PUBLIC_E2E`가 `true`일 때만 `distribution-web`이 `@photo/editor-assistant`를 동적 import, `next.config.ts`의 `env`가 이 값을 늘 상수로 넣어 다른 빌드에서는 청크도 생기지 않음). 외부 에이전트 연결(localhost MCP)은 desktop 배포판에서만 합니다. AI를 쓰지 않으면 "사진은 기기를 떠나지 않는다"는 그대로입니다.
+- **외부 연결(A2)**: Connections(⌘K, 앱 메뉴 Agents, desktop Start)에서 이름과 모드(Look only / Propose changes / Change directly)를 고르고 Add agent를 누르면, 무엇이 어디로 가는지 먼저 보여 준 뒤 Claude Code 명령(`claude mcp add --transport http …`)과 Claude Desktop 설정(`mcp-remote`)이 토큰과 함께 한 번만 나옵니다. 모드는 언제든 바꾸고 다음 호출부터 적용되며(Caller의 `scopes`가 지금 모드를 읽음), Remove하면 세션이 끝나고 토큰이 401이 됩니다. 앱 main이 짝짓기를 갖고 매 요청 토큰을 확인하고, 세션 메시지는 IPC로 창(`editor-assistant`의 `serveAgents`)에 가서 창의 Director가 답합니다. 에이전트가 붙으면 toast가 뜹니다.
 - **도구**(`packages/director-providers`): 읽기 `list_photos`·`get_photo`·`list_tools`·`get_tool`·`list_recipes`, 쓰기 `add_tool`·`add_layer`·`add_ready_made`·`apply_recipe`·`set_values`·`set_hidden`·`remove`·`move`·`group_into_layer`, 보기 `render_photo`. 쓰기 도구는 `engine-director`의 편집을 만들어 창에 넘기기만 합니다(커밋도 제안도 창이 함).
   - **툴마다 MCP 도구를 만들지 않습니다.** 모든 툴의 폼을 다 내면 205 KB라서, `add_tool { toolId, values }` 하나와 필요할 때 스키마를 주는 `get_tool`을 씁니다. 툴의 폼 스키마는 엔진의 속성 스키마에서 저절로 나옵니다(`schema.ts`의 `propInput`: 모든 필드에 설명 = label + hint, 선택 대신 nullable, `strokes`·`lut`는 뺌). **새 툴이나 속성 종류를 추가하면 따로 할 일이 없고**, `packages/director-providers/test/schema.test.ts`가 카탈로그의 모든 툴 스키마를 검사합니다. 새 속성 종류(`prop.*`)를 만들면 `propInput`에 한 줄 더합니다.
   - 도구 설명은 모델이 읽습니다: 무엇을 하는지, 언제 쓰는지, 무엇을 돌려주는지를 쓰고, 결과에는 늘 사진·단계 id를 담습니다. 특정 모델이나 공급자를 가정하지 않습니다.
 - **Caller와 scope**(`packages/director`): 연결은 한 번 자격을 증명하고 Caller가 됩니다. scope는 `read`·`render`·`propose`·`write`이고 모드가 정합니다(Ask: 읽기와 보기, Propose: + 제안, Auto: + 바로 적용). Director는 누가 부르는지 모릅니다(`kind`만 다름: `external` | `assistant`). 모든 호출은 기록됩니다(`editor-assistant`의 `useCallLog`: 누가, 어떤 도구, 결과. 사진이나 값은 담지 않음).
 - **제안**(`packages/editor/src/features/proposal`): `write` scope가 없는 Caller의 편집은 사진을 바꾸지 않고 초안(사진의 문서에 편집을 적용한 것)으로 쌓입니다. 같은 Caller의 다음 호출은 초안을 읽습니다. 사진이 열린 화면 위에 제안 바(몇 개가 제안됐는지, 눈 버튼을 누르고 있으면 지금 사진, Discard, Accept)와 미리보기(초안을 워커에서 따로 렌더: `renderDocument`)가 나옵니다. **Accept는 초안을 편집 하나로 커밋합니다(Undo 한 번).** 사람이 그 사진을 직접 고치면 그 전 상태에 대한 제안은 버려집니다(`startProposalSync`). 제안·Accept·Undo는 에디터의 것이라 외부 에이전트와 나중의 AI 패널이 같이 씁니다.
-- **테스트**: E2E는 `callTool(page, name, args, mode)`(`apps/web/test-e2e/fixtures.ts`)로 에이전트가 되어 같은 도구를 부릅니다(`window.__photoE2E`, 모델도 전송도 없음). 도구를 추가하거나 제안 흐름을 바꾸면 `apps/web/test-e2e/agent.spec.ts`와 `packages/director-providers/test`를 고칩니다.
+- **테스트**: E2E는 `callTool(page, name, args, mode)`(`apps/web/test-e2e/fixtures.ts`)로 에이전트가 되어 같은 도구를 부릅니다(`window.__photoE2E`, 모델도 전송도 없음). 도구를 추가하거나 제안 흐름을 바꾸면 `apps/web/test-e2e/agent.spec.ts`와 `packages/director-providers/test`를 고칩니다. desktop은 `apps/desktop/test-e2e`가 Electron을 띄우고 Connections에서 짝지은 뒤 HTTP로 Claude Code처럼 붙습니다(`@photo/director-http/testing`의 `connectHttp`). 테스트마다 데이터 폴더와 포트가 따로입니다(`PHOTO_DESKTOP_USER_DATA`, `PHOTO_DESKTOP_MCP_PORT`).
 
 ## 광고
 
@@ -284,7 +290,7 @@ pnpm typecheck  # turbo typecheck
 pnpm test       # turbo test (Vitest: 패키지마다 test/)
 pnpm lint       # biome check
 pnpm format     # biome check --write
-pnpm test:e2e   # turbo: 광고·분석을 끈 빌드 후 Playwright E2E (apps/web/test-e2e)
+pnpm test:e2e   # turbo: 광고·분석을 끈 빌드 후 Playwright E2E (apps/web/test-e2e, apps/desktop/test-e2e는 Electron)
 pnpm verify     # lint → typecheck → test → build
 ```
 
