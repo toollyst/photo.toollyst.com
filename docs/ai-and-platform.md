@@ -213,7 +213,7 @@ video와 같이 가는 순서: photo가 S0–S4를 하는 동안 video는 A18(�
   - 계획과 다른 이름: `PhotoLibrary` 대신 `FileStore`(경로로 읽고 쓰는 파일 저장소, 사진 기록의 배치는 에디터의 `photo-history`가 정함).
   - **`Resources`(CDN 주소)는 A2로 미룸.** 웹에서는 CDN 주소가 상수이고(`packages/editor/src/shared/config/cdn.ts`, 엔진 레이어 폴더), 워커 안의 엔진도 같은 값을 받아야 해서, desktop이 모델·디코더를 앱에 실을지 정할 때 인터페이스를 만듭니다.
 
-**S4 진행 중**(순서: 패널 레지스트리 → ⌘K·단축키 레지스트리 → `engine-director` → 슬라이스 나누기 → `ui-fields` → 패널마다 패키지). 그 뒤 A1(video A18 뒤).
+**S4 끝**(패널 레지스트리 → ⌘K·단축키 레지스트리 → `engine-director` → 슬라이스 나누기 → `ui-fields` → 패널마다 패키지). **다음은 A1**(video A18 뒤: video가 `director`를 도메인 없이 내놓았는지 먼저 확인).
 
 - 2차 점검: import 그래프가 §4의 표와 같음(달라진 것 없음).
 - 정리 1 패널 레지스트리: `packages/editor/src/shared/panels`(`definePanel`, `registerPanels`, `Place`, `windowPanels`, `mobileTabs`), 창마다 `panel.ts`, 등록은 `src/app/panels.ts`, 진입점 `@photo/editor/workspace`는 `src/app/workspace.tsx`(클라이언트 그래프에서 등록한 뒤 셸을 그림). 셸(`pages/workspace`의 `WorkspaceShell`)은 창을 import하지 않음. 패널 사이 콜백 prop은 `features/workspace-layout`의 `showCanvas`·`showTools`·`showNewStep`으로 바꿈. `stepHandles`·`freeWhereItWas`는 `entities/photo`로 옮김. 저장된 레이아웃의 `panes`는 "false일 때만 숨김"(새 패널은 저장값 없이 보임).
@@ -221,6 +221,7 @@ video와 같이 가는 순서: photo가 S0–S4를 하는 동안 video는 A18(�
 - 정리 3 `engine-director`: `packages/engine-director`(문서 타입 `PhotoDocument`·`Step`·`StepGroup`·`Selection`, 읽기, `Edit`와 `settle`, 편집 23개와 `addLayer`, 워커 작업 `jobsOf`, Vitest 22개). 스토어(`entities/photo/model/store.ts` 1520 → 약 750줄)는 `edit()`으로 커밋만 함. `features/add-layer`의 규칙도 옮김. 토스트를 부르는 UI 쪽 동작(`features/presets/lib/apply.ts`, `edit-steps`의 `copyStepsToAll` 등)은 그대로 UI에 있고 편집은 스토어를 거쳐 같은 함수를 씀. Quick 레시피의 규칙(`features/presets/lib/quick.ts`)은 아직 기능 안에 있음: A1에서 `apply_recipe`를 만들 때 필요한 만큼 옮김.
 - 정리 4 슬라이스 나누기와 `ui-fields`: 한 곳만 쓰던 `shared` 파일을 그 슬라이스로(`exif` → settings-panel, `zip` → download-image, `splitter` → pages/workspace, 안 쓰는 `use-mobile` 삭제). Samples를 상태(`features/samples`: 열림 상태, `uses.ts`)와 갤러리 패널(`widgets/samples-gallery`)로 나눔. `packages/ui-fields`(`IconButton`, `HelpTip`, `NumberInput`): `@photo/ui`만 의존. 엔진 스키마에 묶인 컨트롤(`PropControl` 등)은 에디터의 `features/step-form`에 남김(Quick과 Properties가 같이 씀).
 - 패널 패키지 준비: 에디터의 공개 API를 `packages/editor/src/index.ts` 하나로 정함(패널이 쓰는 이름 약 140개). 패널 등록과 `Workspace`(셸 + 광고)를 `packages/distribution-web/src/workspace.tsx`로 옮기고 에디터의 `src/app`과 `/workspace` 진입점을 없앰. 패널 패키지용 Biome 규칙(`packages/editor-*/**`: 다른 패널, 라우터, 구현 패키지, 브라우저 전역 금지).
+- 패널마다 패키지(커밋 하나씩): `editor-photos` `5e956be`, `editor-layers` `90c375c`, `editor-tools`(+ starred) `48dd4cf`, `editor-properties`(+ histogram) `0ee3f1d`, `editor-samples` `ecb9bf9`, `editor-canvas`(+ canvas-tools) `5b6cba7`, `editor-quick` `1a65571`. 안은 FSD 경로 그대로(`src/widgets/<창>`), 바깥으로 나가는 import는 `@photo/editor`(공개 API)·`/host`·`/platform`으로. 옮기는 스크립트는 세션 스크래치에 있었고 저장소에는 두지 않음(다시 필요하면 `git show 5e956be`의 모양대로).
 
 ## 7. 아직 정하지 않은 것
 
