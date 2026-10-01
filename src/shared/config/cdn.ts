@@ -10,5 +10,5 @@ export const cdnConfig = {
    * Our own images (sample photos and their results), from the public
    * toollyst/assets repository through jsDelivr. Bump the tag to publish new files.
    */
-  assets: 'https://cdn.jsdelivr.net/gh/toollyst/assets@v1',
+  assets: 'https://cdn.jsdelivr.net/gh/toollyst/assets@v2',
 } as const;
