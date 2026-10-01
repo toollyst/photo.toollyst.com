@@ -6,11 +6,12 @@ import {
   matchesQuery,
 } from '../../../shared/lib/use-media-query';
 import { onWindowResume } from '../../../shared/lib/window-resume';
+import { windowPanels } from '../../../shared/panels';
 
 import { applyLayoutToDocument } from '../model/document';
-import { PANES, useLayoutStore } from '../model/store';
+import { useLayoutStore } from '../model/store';
 
-/** Restores saved sizes (again whenever the tab comes back) and binds ⌘B, ⌥⌘B and ⇧⌘1–4 like VS Code. */
+/** Restores saved sizes (again whenever the tab comes back) and binds ⌘B, ⌥⌘B and ⇧⌘1–9 (a window each) like VS Code. */
 export function useWorkspaceLayout() {
   useEffect(() => {
     // The boot script already drew the saved layout; the store takes over from here.
@@ -29,10 +30,11 @@ export function useWorkspaceLayout() {
         toggleSide(event.altKey ? 'right' : 'left');
         return;
       }
-      const digit = /^Digit([1-4])$/.exec(event.code);
-      if (event.shiftKey && digit) {
+      const digit = /^Digit([1-9])$/.exec(event.code);
+      const panel = digit ? windowPanels()[Number(digit[1]) - 1] : undefined;
+      if (event.shiftKey && panel) {
         event.preventDefault();
-        togglePane(PANES[Number(digit[1]) - 1].id);
+        togglePane(panel.id);
       }
     };
     document.addEventListener('keydown', onKeyDown);

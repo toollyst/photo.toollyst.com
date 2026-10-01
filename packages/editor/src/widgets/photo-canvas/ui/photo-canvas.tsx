@@ -38,6 +38,7 @@ import {
   nodeOf,
   outputOf,
   type Photo,
+  stepHandles,
   usePhotoStore,
 } from '../../../entities/photo';
 import { drawShape, paintStroke, placeText } from '../../../features/add-layer';
@@ -54,7 +55,6 @@ import {
   maskOverlayShown,
   placedItems,
   RectHandles,
-  stepHandles,
   TransformHandles,
   useMaskOverlay,
 } from '../../../features/canvas-handles';

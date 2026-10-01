@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
+  freeWhereItWas,
   inputAt,
   outputOf,
   type Photo,
@@ -22,7 +23,6 @@ import {
   usePhotoStore,
 } from '../../../entities/photo';
 import { useAppViewStore } from '../../../features/app-view';
-import { freeWhereItWas } from '../../../features/canvas-handles';
 import {
   downloadAllPhotos,
   downloadOutput,

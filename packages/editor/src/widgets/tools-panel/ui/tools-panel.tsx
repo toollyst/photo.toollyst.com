@@ -27,6 +27,7 @@ import { addLayer, addLayerPreset } from '../../../features/add-layer';
 import { endStepDrag, startStepDrag } from '../../../features/edit-steps';
 import { PresetList, usePresetStore } from '../../../features/presets';
 import { StarButton, useStarredStore } from '../../../features/starred';
+import { showNewStep } from '../../../features/workspace-layout';
 import { useLabMode } from '../../../shared/lib/lab';
 import { cn } from '../../../shared/lib/utils';
 import { Panel } from '../../../shared/ui/panel';
@@ -34,8 +35,6 @@ import { Panel } from '../../../shared/ui/panel';
 type ToolsPanelProps = {
   className?: string;
   style?: React.CSSProperties;
-  /** Called after a tool is added, e.g. to show its settings on phones. */
-  onToolAdded?: () => void;
 };
 
 type ToolSectionProps = {
@@ -228,7 +227,7 @@ const countClass =
   'font-mono text-[10.5px] font-normal tracking-normal text-muted-foreground normal-case';
 
 /** Tools, layers and presets, as three tabs. Click adds after the selected step; drag places a tool or layer anywhere in Steps. */
-export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
+export function ToolsPanel({ className, style }: ToolsPanelProps) {
   const photo = usePhotoStore((s) =>
     s.activeId ? s.photos[s.activeId] : undefined,
   );
@@ -256,7 +255,8 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
     usePhotoStore
       .getState()
       .insertStep(photo.id, toolId, insertionIndex(photo));
-    onToolAdded?.();
+    // Phones go to where the new layer is edited.
+    showNewStep();
   };
 
   const addHandMade = (item: LayerChoice) => {
@@ -268,7 +268,7 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
       return;
     }
     addLayer(photo, item);
-    onToolAdded?.();
+    showNewStep();
   };
 
   return (
@@ -361,7 +361,7 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
                 return;
               }
               addLayerPreset(photo, preset);
-              onToolAdded?.();
+              showNewStep();
             }}
           />
           {layerMenu.map((group) => (
@@ -383,7 +383,7 @@ export function ToolsPanel({ className, style, onToolAdded }: ToolsPanelProps) {
             window.
           </p>
           <PresetList
-            onApplied={onToolAdded}
+            onApplied={() => showNewStep()}
             pinned={starredPresets}
             action={(row) => (
               <StarButton kind="presets" id={row.id} name={row.name} />

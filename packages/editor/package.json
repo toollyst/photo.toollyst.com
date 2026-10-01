@@ -5,7 +5,7 @@
   "description": "The editor: the workspace (Quick and Pro), its windows and what they share. Knows no router and no platform; the app registers a host and places it.",
   "exports": {
     ".": "./src/index.ts",
-    "./workspace": "./src/pages/workspace/index.ts",
+    "./workspace": "./src/app/workspace.tsx",
     "./config": "./src/shared/config/app.ts",
     "./host": "./src/shared/host/index.ts",
     "./platform": "./src/shared/platform/index.ts",

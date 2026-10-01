@@ -7,9 +7,7 @@ import {
   type Size,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-import { isStepOn, type Photo } from '../../../entities/photo';
-
-import { stepHandles } from './step-handles';
+import { isStepOn, type Photo, stepHandles } from '../../../entities/photo';
 
 /** An overlay drawn in a frame, where it shows, to pick it on the canvas. */
 export type PlacedItem = {

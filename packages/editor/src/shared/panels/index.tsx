@@ -1,0 +1,105 @@
+import type { LucideIcon } from 'lucide-react';
+import type { ComponentType, ReactNode } from 'react';
+
+// The workspace's panels. A panel is defined once (`definePanel`) and
+// registered at start; the shell places it, and the Windows menu, the phone
+// tabs, the window shortcuts and ⌘K are made from the same list. Panels never
+// import each other, and the shell imports none of them.
+
+/**
+ * The places of the workspace shell and what the shell hands each.
+ * Pro has two docked windows on each side and the open photo in the middle;
+ * Quick has its own four; `start` stands in for the Start page while open.
+ */
+export type PlaceProps = {
+  'left-top': { className?: string };
+  'left-bottom': { className?: string };
+  'right-top': { className?: string };
+  'right-bottom': { className?: string };
+  stage: { photoId: string };
+  'quick-nav': { className?: string };
+  'quick-stage': { photoId: string; className?: string };
+  'quick-strip': { photoId: string; className?: string };
+  'quick-panel': { photoId: string; ad: ReactNode; className?: string };
+  start: { quick: boolean };
+};
+
+export type PlaceName = keyof PlaceProps;
+
+const DOCKS = {
+  'left-top': 'left',
+  'left-bottom': 'left',
+  'right-top': 'right',
+  'right-bottom': 'right',
+} as const satisfies Partial<Record<PlaceName, 'left' | 'right'>>;
+
+export type PanelDefinition = {
+  /**
+   * Also its CSS hook (`ws-<id>`), its key in the saved layout and its phone
+   * view, so it stays the same once people have saved layouts.
+   */
+  id: string;
+  /** The window's name in menus, tabs and ⌘K. */
+  title: string;
+  icon: LucideIcon;
+  /** Has a tab of its own in the phone's bottom bar. */
+  mobileTab?: boolean;
+  places: { [P in PlaceName]?: ComponentType<PlaceProps[P]> };
+};
+
+export const definePanel = (panel: PanelDefinition): PanelDefinition => panel;
+
+let registered: PanelDefinition[] = [];
+
+/** Sets the workspace's panels, in the order of menus and tabs. */
+export function registerPanels(panels: PanelDefinition[]) {
+  registered = panels;
+}
+
+export const panels = (): readonly PanelDefinition[] => registered;
+
+/** A docked window: one the Windows menu and ⇧⌘1–9 hide and show. */
+export type WindowPanel = {
+  id: string;
+  title: string;
+  side: 'left' | 'right';
+  /** "⇧⌘1": its place in the list. */
+  shortcut: string;
+};
+
+export function windowPanels(): WindowPanel[] {
+  return registered
+    .flatMap((panel) => {
+      const dock = (Object.keys(DOCKS) as (keyof typeof DOCKS)[]).find(
+        (place) => panel.places[place],
+      );
+      return dock
+        ? [{ id: panel.id, title: panel.title, side: DOCKS[dock] }]
+        : [];
+    })
+    .map((panel, index) => ({ ...panel, shortcut: `⇧⌘${index + 1}` }));
+}
+
+/** The panels with a tab in the phone's bottom bar, in order. */
+export const mobileTabs = (): PanelDefinition[] =>
+  registered.filter((panel) => panel.mobileTab);
+
+/** What a place shows: the first registered panel that fills it. */
+export function Place<P extends PlaceName>({
+  name,
+  ...props
+}: { name: P } & PlaceProps[P]) {
+  const panel = registered.find((candidate) => candidate.places[name]);
+  const Component = panel?.places[name] as
+    | ComponentType<Record<string, unknown>>
+    | undefined;
+  if (!panel || !Component) return null;
+  // Docked windows carry their id for the layout's CSS and the tour.
+  const className =
+    name in DOCKS
+      ? [`ws-${panel.id}`, 'className' in props ? props.className : '']
+          .filter(Boolean)
+          .join(' ')
+      : undefined;
+  return <Component {...props} {...(className ? { className } : {})} />;
+}

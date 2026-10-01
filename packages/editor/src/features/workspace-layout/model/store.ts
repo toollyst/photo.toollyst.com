@@ -4,6 +4,7 @@ import {
   persist,
   type StateStorage,
 } from 'zustand/middleware';
+import { windowPanels } from '../../../shared/panels';
 import { settings } from '../../../shared/platform';
 import { LAYOUT_STORAGE_KEY } from './document';
 
@@ -36,15 +37,23 @@ const layoutStorage: StateStorage = {
   },
 };
 
-export type Pane = 'photos' | 'steps' | 'tools' | 'settings';
-export type MobileView = 'photos' | 'canvas' | 'tools' | 'settings';
+/** A docked window, by its panel's id (shared/panels). */
+export type Pane = string;
+/** The view a phone shows: a panel with a tab in the bottom bar, by its id. */
+export type MobileView = string;
 
-export const PANES: { id: Pane; label: string; shortcut: string }[] = [
-  { id: 'photos', label: 'Photos', shortcut: '⇧⌘1' },
-  { id: 'steps', label: 'Layers', shortcut: '⇧⌘2' },
-  { id: 'tools', label: 'Tools', shortcut: '⇧⌘3' },
-  { id: 'settings', label: 'Properties', shortcut: '⇧⌘4' },
-];
+/** Windows show until hidden, so a new panel needs no saved entry. */
+export const isPaneShown = (panes: Record<Pane, boolean>, pane: Pane) =>
+  panes[pane] !== false;
+
+/** Whether either window of a side column shows. */
+export const isSideShown = (
+  panes: Record<Pane, boolean>,
+  side: 'left' | 'right',
+) =>
+  windowPanels().some(
+    (panel) => panel.side === side && isPaneShown(panes, panel.id),
+  );
 
 /** The narrowest a side column gets still fits every label on one line. */
 const WIDTH = { min: 280, max: 480 };
@@ -80,7 +89,7 @@ type LayoutActions = {
 };
 
 const DEFAULT_LAYOUT: LayoutState = {
-  panes: { photos: true, steps: true, tools: true, settings: true },
+  panes: {},
   leftWidth: 300,
   rightWidth: 300,
   // Layers gets the room: it is where the work is, as in Photoshop.
@@ -89,11 +98,6 @@ const DEFAULT_LAYOUT: LayoutState = {
   mobileView: 'canvas',
 };
 
-const SIDES = {
-  left: ['photos', 'steps'],
-  right: ['tools', 'settings'],
-} as const satisfies Record<'left' | 'right', readonly Pane[]>;
-
 export const useLayoutStore = create<LayoutState & LayoutActions>()(
   persist(
     (set) => ({
@@ -101,14 +105,17 @@ export const useLayoutStore = create<LayoutState & LayoutActions>()(
 
       togglePane: (pane) =>
         set((state) => ({
-          panes: { ...state.panes, [pane]: !state.panes[pane] },
+          panes: { ...state.panes, [pane]: !isPaneShown(state.panes, pane) },
         })),
 
       toggleSide: (side) =>
         set((state) => {
-          const [a, b] = SIDES[side];
-          const visible = !(state.panes[a] || state.panes[b]);
-          return { panes: { ...state.panes, [a]: visible, [b]: visible } };
+          const visible = !isSideShown(state.panes, side);
+          const panes = { ...state.panes };
+          for (const panel of windowPanels()) {
+            if (panel.side === side) panes[panel.id] = visible;
+          }
+          return { panes };
         }),
 
       showPane: (pane) =>

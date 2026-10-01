@@ -1,5 +1,6 @@
 export { type CreatedPhoto, createPhoto } from './lib/create-photo';
 export { renderSteps } from './lib/render-steps';
+export { freeWhereItWas, stepHandles } from './lib/step-handles';
 export {
   BOARD_TOOL,
   boardOf,

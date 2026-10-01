@@ -8,6 +8,7 @@
 // `/workspace` and the product's settings from `/config`, so they do not load
 // the editor's hooks.
 
+export { type WorkspaceAds, WorkspaceLayout } from './app/workspace';
 export { usePhotoStore } from './entities/photo';
 export { useAppViewStore } from './features/app-view';
 export { startTour, useFirstVisitTour } from './features/guided-tour';
@@ -16,7 +17,6 @@ export { toolRecipe } from './features/presets';
 export { showSamples } from './features/samples';
 export { useFeedbackStore } from './features/send-feedback';
 export { useLayoutStore } from './features/workspace-layout';
-export { type WorkspaceAds, WorkspaceLayout } from './pages/workspace';
 export { appConfig } from './shared/config/app';
 export {
   type Host,

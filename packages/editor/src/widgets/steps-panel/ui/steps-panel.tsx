@@ -47,6 +47,11 @@ import {
   usePicked,
 } from '../../../features/edit-steps';
 import { SavePresetButton, SavePresetDialog } from '../../../features/presets';
+import {
+  showCanvas,
+  showNewStep,
+  showTools,
+} from '../../../features/workspace-layout';
 import { Image } from '../../../shared/host';
 import {
   formatBytes,
@@ -63,12 +68,6 @@ type DropMark = { key: string; edge: 'before' | 'after' } | null;
 type StepsPanelProps = {
   className?: string;
   style?: React.CSSProperties;
-  /** Called after a row is selected, e.g. to show the canvas on phones. */
-  onSelect?: () => void;
-  /** Called by "Add a tool", e.g. to reveal the Tools window. */
-  onAddTool?: () => void;
-  /** Called after "Add layer" added a step with this tool. */
-  onLayerAdded?: (toolId: string) => void;
 };
 
 const isSelected = (selection: Selection, key: string) =>
@@ -122,11 +121,9 @@ const mainClass =
 function Pipeline({
   photo,
   results,
-  onSelect,
 }: {
   photo: Photo;
   results: PhotoResults | undefined;
-  onSelect?: () => void;
 }) {
   const [mark, setMark] = useState<DropMark>(null);
   const picked = usePicked((s) => (s.photoId === photo.id ? s.ids : NONE));
@@ -142,7 +139,8 @@ function Pipeline({
 
   const choose = (selection: Selection) => {
     select(photo.id, selection);
-    onSelect?.();
+    // Phones go back to the picture.
+    showCanvas();
   };
 
   /**
@@ -207,7 +205,7 @@ function Pipeline({
       event.preventDefault();
       if (drag.kind === 'tool') {
         insertStep(photo.id, drag.toolId, hit.at, drag.values);
-        onSelect?.();
+        showCanvas();
       } else if (drag.kind === 'group') {
         moveGroupTo(photo.id, drag.groupId, hit.at);
       } else {
@@ -558,13 +556,7 @@ function OutputRow({
   );
 }
 
-export function StepsPanel({
-  className,
-  style,
-  onSelect,
-  onAddTool,
-  onLayerAdded,
-}: StepsPanelProps) {
+export function StepsPanel({ className, style }: StepsPanelProps) {
   const photo = usePhotoStore((s) =>
     s.activeId ? s.photos[s.activeId] : undefined,
   );
@@ -582,11 +574,11 @@ export function StepsPanel({
           <>
             <CopyStepsButton photo={photo} />
             <SavePresetButton photo={photo} />
-            <AddLayerMenu photo={photo} onAdded={onLayerAdded} />
+            <AddLayerMenu photo={photo} onAdded={() => showNewStep()} />
             <IconButton
               label="Add a tool"
               icon={<PlusIcon />}
-              onClick={onAddTool}
+              onClick={() => showTools()}
             />
           </>
         ) : null
@@ -594,7 +586,7 @@ export function StepsPanel({
       footer={photo ? <OutputRow photo={photo} results={results} /> : null}
     >
       {photo ? (
-        <Pipeline photo={photo} results={results} onSelect={onSelect} />
+        <Pipeline photo={photo} results={results} />
       ) : (
         <Empty className="p-6">
           <EmptyHeader>

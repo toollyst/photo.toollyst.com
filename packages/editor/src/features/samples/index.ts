@@ -5,4 +5,4 @@ export {
   useSamplesStore,
 } from './model/store';
 export { SAMPLE_SECTIONS, type SampleSection } from './model/uses';
-export { SamplesGallery } from './ui/samples-gallery';
+export { samplesPanel } from './panel';

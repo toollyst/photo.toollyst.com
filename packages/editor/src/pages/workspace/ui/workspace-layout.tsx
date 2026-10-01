@@ -7,7 +7,6 @@ import { useEffect, useRef } from 'react';
 
 import { usePhotoStore } from '../../../entities/photo';
 import { useAppViewStore, ViewBootScript } from '../../../features/app-view';
-import { stepHandles } from '../../../features/canvas-handles';
 import { useCommandPaletteShortcut } from '../../../features/command-palette';
 import {
   FileDropArea,
@@ -26,7 +25,7 @@ import {
   startQuickSync,
   toolRecipe,
 } from '../../../features/presets';
-import { SamplesGallery, useSamplesStore } from '../../../features/samples';
+import { useSamplesStore } from '../../../features/samples';
 import { FeedbackDialog } from '../../../features/send-feedback';
 import { ShortcutsDialog } from '../../../features/shortcuts-help';
 import { StarredBootScript } from '../../../features/starred';
@@ -37,48 +36,15 @@ import {
   useLayoutStore,
   useWorkspaceLayout,
 } from '../../../features/workspace-layout';
-import {
-  COMPACT_QUERY,
-  matchesQuery,
-} from '../../../shared/lib/use-media-query';
 import { cn } from '../../../shared/lib/utils';
+import { Place } from '../../../shared/panels';
 import { scrollAreaClass } from '../../../shared/ui/panel';
 import { Splitter } from '../../../shared/ui/splitter';
 import { AppHeader } from '../../../widgets/app-header';
 import { CommandPalette } from '../../../widgets/command-palette';
 import { EditorTabs } from '../../../widgets/editor-tabs';
 import { MobileNav } from '../../../widgets/mobile-nav';
-import { PhotoCanvas } from '../../../widgets/photo-canvas';
-import { PhotosPanel } from '../../../widgets/photos-panel';
-import {
-  QuickNav,
-  QuickPanel,
-  QuickStage,
-  QuickStrip,
-} from '../../../widgets/quick-view';
-import { SettingsPanel } from '../../../widgets/settings-panel';
 import { StatusBar } from '../../../widgets/status-bar';
-import { StepsPanel } from '../../../widgets/steps-panel';
-import { ToolsPanel } from '../../../widgets/tools-panel';
-
-const isCompact = () => matchesQuery(COMPACT_QUERY);
-
-/**
- * Where a step just added is edited on phones: the canvas when it has a box
- * to drag there (a logo, placed text), its settings otherwise.
- */
-function newStepView() {
-  const { activeId, photos } = usePhotoStore.getState();
-  const photo = activeId ? photos[activeId] : undefined;
-  const selection = photo?.selection;
-  const step =
-    selection?.kind === 'step'
-      ? photo?.steps.find((s) => s.id === selection.stepId)
-      : undefined;
-  return step && stepHandles(step)?.type === 'transform'
-    ? 'canvas'
-    : 'settings';
-}
 
 /** Extra lines for bug reports. Counts only, never names. */
 const appDetails = () => {
@@ -114,11 +80,6 @@ function putLut(lut: Lut) {
 }
 
 /**
- * The persistent workspace shell. Desktop shows every window; below `lg` the
- * bottom tabs show one view at a time. `children` is the route's own content,
- * shown on the Start tab.
- */
-/**
  * The ad, one on the page, in either of its places. The distribution decides
  * whether there is one (the web shows AdFit units, the desktop app none).
  */
@@ -127,7 +88,13 @@ export type WorkspaceAds = {
   quick: React.ReactNode;
 };
 
-export function WorkspaceLayout({
+/**
+ * The persistent workspace shell. Desktop shows every window; below `lg` the
+ * bottom tabs show one view at a time. `children` is the route's own content,
+ * shown on the Start tab. The windows are the registered panels (shared/panels),
+ * each in its place; the shell imports none of them.
+ */
+export function WorkspaceShell({
   children,
   ads = null,
 }: {
@@ -189,7 +156,10 @@ export function WorkspaceLayout({
           )}
         >
           {/* On phones the photo list takes only its own height, so Layers gets the rest. */}
-          <PhotosPanel className="ws-photos basis-[calc(var(--ws-photos-ratio,0.32)*100%)] max-lg:max-h-[40%] max-lg:flex-[0_1_auto]" />
+          <Place
+            name="left-top"
+            className="basis-[calc(var(--ws-photos-ratio,0.32)*100%)] max-lg:max-h-[40%] max-lg:flex-[0_1_auto]"
+          />
           <Splitter
             orientation="horizontal"
             label="Resize photos and layers"
@@ -202,19 +172,7 @@ export function WorkspaceLayout({
               )
             }
           />
-          <StepsPanel
-            className="ws-steps flex-1 max-lg:border-t"
-            onSelect={() => {
-              if (isCompact()) layout.setMobileView('canvas');
-            }}
-            onAddTool={() => {
-              if (isCompact()) layout.setMobileView('tools');
-              else layout.showPane('tools');
-            }}
-            onLayerAdded={() => {
-              if (isCompact()) layout.setMobileView(newStepView());
-            }}
-          />
+          <Place name="left-bottom" className="flex-1 max-lg:border-t" />
         </div>
         <Splitter
           orientation="vertical"
@@ -227,18 +185,23 @@ export function WorkspaceLayout({
           <div className="pro-only contents">
             <EditorTabs />
           </div>
-          <QuickNav className="quick-only" />
+          <Place name="quick-nav" className="quick-only" />
           <FileDropArea label="Canvas" className="flex min-h-0 flex-1 flex-col">
             {activeId ? (
               <>
                 <div className="pro-only contents">
-                  <PhotoCanvas photoId={activeId} />
+                  <Place name="stage" photoId={activeId} />
                 </div>
-                <QuickStage
+                <Place
+                  name="quick-stage"
                   photoId={activeId}
                   className="quick-only ws-quick-stage"
                 />
-                <QuickStrip photoId={activeId} className="quick-only" />
+                <Place
+                  name="quick-strip"
+                  photoId={activeId}
+                  className="quick-only"
+                />
               </>
             ) : (
               <>
@@ -257,7 +220,7 @@ export function WorkspaceLayout({
                   )}
                 >
                   {samples ? (
-                    <SamplesGallery quick={view === 'quick'} />
+                    <Place name="start" quick={view === 'quick'} />
                   ) : (
                     children
                   )}
@@ -286,11 +249,9 @@ export function WorkspaceLayout({
             'max-lg:hidden max-lg:w-full max-lg:shrink max-lg:border-l-0 max-lg:group-data-[view=settings]/ws:flex max-lg:group-data-[view=tools]/ws:flex',
           )}
         >
-          <ToolsPanel
-            className="ws-tools basis-[calc(var(--ws-tools-ratio,0.44)*100%)] max-lg:hidden max-lg:flex-1 max-lg:basis-auto max-lg:group-data-[view=tools]/ws:flex"
-            onToolAdded={() => {
-              if (isCompact()) layout.setMobileView(newStepView());
-            }}
+          <Place
+            name="right-top"
+            className="basis-[calc(var(--ws-tools-ratio,0.44)*100%)] max-lg:hidden max-lg:flex-1 max-lg:basis-auto max-lg:group-data-[view=tools]/ws:flex"
           />
           <Splitter
             orientation="horizontal"
@@ -304,10 +265,14 @@ export function WorkspaceLayout({
               )
             }
           />
-          <SettingsPanel className="ws-settings flex-1 max-lg:hidden max-lg:group-data-[view=settings]/ws:flex" />
+          <Place
+            name="right-bottom"
+            className="flex-1 max-lg:hidden max-lg:group-data-[view=settings]/ws:flex"
+          />
         </div>
         {activeId ? (
-          <QuickPanel
+          <Place
+            name="quick-panel"
             photoId={activeId}
             ad={ads && adInPanel ? ads.quick : null}
             className="quick-only w-86 shrink-0 border-l max-lg:w-full max-lg:border-t max-lg:border-l-0"

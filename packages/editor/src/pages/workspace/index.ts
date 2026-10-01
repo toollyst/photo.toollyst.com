@@ -1,1 +1,1 @@
-export { type WorkspaceAds, WorkspaceLayout } from './ui/workspace-layout';
+export { type WorkspaceAds, WorkspaceShell } from './ui/workspace-layout';

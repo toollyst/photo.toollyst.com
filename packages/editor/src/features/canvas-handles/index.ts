@@ -6,7 +6,6 @@ export {
   type PlacedItem,
   placedItems,
 } from './lib/placed-items';
-export { freeWhereItWas, stepHandles } from './lib/step-handles';
 export { maskOverlayShown, useMaskOverlay } from './model/brush';
 export { BrushHandles } from './ui/brush-handles';
 export { CanvasPicker } from './ui/canvas-picker';

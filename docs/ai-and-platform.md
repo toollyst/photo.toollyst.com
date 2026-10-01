@@ -213,7 +213,11 @@ video와 같이 가는 순서: photo가 S0–S4를 하는 동안 video는 A18(�
   - 계획과 다른 이름: `PhotoLibrary` 대신 `FileStore`(경로로 읽고 쓰는 파일 저장소, 사진 기록의 배치는 에디터의 `photo-history`가 정함).
   - **`Resources`(CDN 주소)는 A2로 미룸.** 웹에서는 CDN 주소가 상수이고(`packages/editor/src/shared/config/cdn.ts`, 엔진 레이어 폴더), 워커 안의 엔진도 같은 값을 받아야 해서, desktop이 모델·디코더를 앱에 실을지 정할 때 인터페이스를 만듭니다.
 
-**다음: S4**(2차 점검 → 패널 레지스트리·⌘K 레지스트리·`engine-director` → `ui-fields` → 패널마다 패키지), 그 뒤 A1(video A18 뒤).
+**S4 진행 중**(순서: 패널 레지스트리 → ⌘K·단축키 레지스트리 → `engine-director` → 슬라이스 나누기 → `ui-fields` → 패널마다 패키지). 그 뒤 A1(video A18 뒤).
+
+- 2차 점검: import 그래프가 §4의 표와 같음(달라진 것 없음).
+- 정리 1 패널 레지스트리: `packages/editor/src/shared/panels`(`definePanel`, `registerPanels`, `Place`, `windowPanels`, `mobileTabs`), 창마다 `panel.ts`, 등록은 `src/app/panels.ts`, 진입점 `@photo/editor/workspace`는 `src/app/workspace.tsx`(클라이언트 그래프에서 등록한 뒤 셸을 그림). 셸(`pages/workspace`의 `WorkspaceShell`)은 창을 import하지 않음. 패널 사이 콜백 prop은 `features/workspace-layout`의 `showCanvas`·`showTools`·`showNewStep`으로 바꿈. `stepHandles`·`freeWhereItWas`는 `entities/photo`로 옮김. 저장된 레이아웃의 `panes`는 "false일 때만 숨김"(새 패널은 저장값 없이 보임).
+  - 패널이 패키지로 나가면(S4 마지막) 등록 파일(`app/panels.ts`)과 `WorkspaceLayout`이 배포판(`distribution-web`)으로 옮겨 감.
 
 ## 7. 아직 정하지 않은 것
 

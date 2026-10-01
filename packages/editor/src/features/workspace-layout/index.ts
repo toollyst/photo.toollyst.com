@@ -1,7 +1,9 @@
+export { showCanvas, showNewStep, showTools } from './lib/reveal';
 export { useWorkspaceLayout } from './lib/use-layout-shortcuts';
 export {
+  isPaneShown,
+  isSideShown,
   type MobileView,
-  PANES,
   type Pane,
   useLayoutStore,
 } from './model/store';

@@ -27,6 +27,7 @@ import {
   BOARD_TOOL,
   boardOf,
   type Frame,
+  freeWhereItWas,
   inputAt,
   insertionIndex,
   layerCount,
@@ -37,7 +38,6 @@ import {
   stepZone,
   usePhotoStore,
 } from '../../../entities/photo';
-import { freeWhereItWas } from '../../../features/canvas-handles';
 import { TileDownloads } from '../../../features/download-image';
 import { Histogram } from '../../../features/histogram';
 import {

@@ -46,7 +46,6 @@ import { useEffect } from 'react';
 import { insertionIndex, usePhotoStore } from '../../../entities/photo';
 import { addLayer, addLayerPreset } from '../../../features/add-layer';
 import { useAppViewStore } from '../../../features/app-view';
-import { stepHandles } from '../../../features/canvas-handles';
 import { useCommandPaletteStore } from '../../../features/command-palette';
 import {
   downloadAllPhotos,
@@ -65,11 +64,12 @@ import { applyPreset, usePresetStore } from '../../../features/presets';
 import { useFeedbackStore } from '../../../features/send-feedback';
 import { useShortcutsHelp } from '../../../features/shortcuts-help';
 import { useStarredStore } from '../../../features/starred';
-import { PANES, useLayoutStore } from '../../../features/workspace-layout';
 import {
-  COMPACT_QUERY,
-  matchesQuery,
-} from '../../../shared/lib/use-media-query';
+  isPaneShown,
+  showNewStep,
+  useLayoutStore,
+} from '../../../features/workspace-layout';
+import { windowPanels } from '../../../shared/panels';
 
 /** Tools in the order of the Tools window, so starred ones line up with its Starred section. */
 const toolsInPanelOrder = TOOL_CATEGORIES.flatMap((category) =>
@@ -126,19 +126,6 @@ export function CommandPalette() {
   const run = (action: () => void) => () => {
     setOpen(false);
     action();
-  };
-
-  /** On phones, a new step opens on the canvas when it has a box to drag there. */
-  const showNewStep = (stepId: string | null) => {
-    if (!photo || !stepId || !matchesQuery(COMPACT_QUERY)) return;
-    const step = usePhotoStore
-      .getState()
-      .photos[photo.id]?.steps.find((s) => s.id === stepId);
-    useLayoutStore
-      .getState()
-      .setMobileView(
-        step && stepHandles(step)?.type === 'transform' ? 'canvas' : 'settings',
-      );
   };
 
   const addTool = (toolId: string) => {
@@ -349,7 +336,7 @@ export function CommandPalette() {
 
           <CommandSeparator />
           <CommandGroup heading="Windows">
-            {PANES.map((pane) => (
+            {windowPanels().map((pane) => (
               <CommandItem
                 key={pane.id}
                 onSelect={run(() =>
@@ -357,7 +344,7 @@ export function CommandPalette() {
                 )}
               >
                 <LayoutPanelLeftIcon />
-                {panes[pane.id] ? 'Hide' : 'Show'} {pane.label}
+                {isPaneShown(panes, pane.id) ? 'Hide' : 'Show'} {pane.title}
                 <CommandShortcut>{pane.shortcut}</CommandShortcut>
               </CommandItem>
             ))}

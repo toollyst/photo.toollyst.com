@@ -19,9 +19,10 @@ import {
   PanelRightIcon,
 } from 'lucide-react';
 import { cn } from '../../../shared/lib/utils';
+import { windowPanels } from '../../../shared/panels';
 import { IconButton } from '../../../shared/ui/icon-button';
 
-import { PANES, useLayoutStore } from '../model/store';
+import { isPaneShown, isSideShown, useLayoutStore } from '../model/store';
 
 const groupButton = 'bg-background';
 
@@ -29,8 +30,8 @@ const groupButton = 'bg-background';
 export function LayoutControls({ className }: { className?: string }) {
   const panes = useLayoutStore((s) => s.panes);
   const { toggleSide, togglePane, reset } = useLayoutStore.getState();
-  const left = panes.photos || panes.steps;
-  const right = panes.tools || panes.settings;
+  const left = isSideShown(panes, 'left');
+  const right = isSideShown(panes, 'right');
 
   return (
     <ButtonGroup className={className}>
@@ -68,13 +69,13 @@ export function LayoutControls({ className }: { className?: string }) {
         <DropdownMenuContent align="end" className="w-56">
           <DropdownMenuGroup>
             <DropdownMenuLabel>Windows</DropdownMenuLabel>
-            {PANES.map((pane) => (
+            {windowPanels().map((pane) => (
               <DropdownMenuCheckboxItem
                 key={pane.id}
-                checked={panes[pane.id]}
+                checked={isPaneShown(panes, pane.id)}
                 onCheckedChange={() => togglePane(pane.id)}
               >
-                {pane.label}
+                {pane.title}
                 <DropdownMenuShortcut>{pane.shortcut}</DropdownMenuShortcut>
               </DropdownMenuCheckboxItem>
             ))}

@@ -1,0 +1,20 @@
+import { samplesPanel } from '../features/samples';
+import { registerPanels } from '../shared/panels';
+import { canvasPanel } from '../widgets/photo-canvas';
+import { photosPanel } from '../widgets/photos-panel';
+import { quickPanel } from '../widgets/quick-view';
+import { propertiesPanel } from '../widgets/settings-panel';
+import { layersPanel } from '../widgets/steps-panel';
+import { toolsPanel } from '../widgets/tools-panel';
+
+// The workspace's panels, one line each, in the order of the Windows menu
+// and the phone's tabs. A new panel is its definition and a line here.
+registerPanels([
+  photosPanel,
+  layersPanel,
+  canvasPanel,
+  toolsPanel,
+  propertiesPanel,
+  quickPanel,
+  samplesPanel,
+]);

@@ -16,8 +16,8 @@ import {
   type Photo,
   type PhotoResults,
   type Step,
+  stepHandles,
 } from '../../../entities/photo';
-import { stepHandles } from '../../../features/canvas-handles';
 import { quickGroupOf } from '../../../features/presets';
 
 /**
