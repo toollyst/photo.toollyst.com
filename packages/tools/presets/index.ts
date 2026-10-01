@@ -513,7 +513,7 @@ export const presets: readonly PresetDefinition[] = [
           placement: { x: 0.1, y: 0.38, width: 0.8, height: 0.2, rotation: 0 },
           shadow: true,
         },
-        knobs: { text: { label: 'Title' } },
+        knobs: { text: { label: 'Title' }, placement: { label: 'Place' } },
       },
     ],
   }),

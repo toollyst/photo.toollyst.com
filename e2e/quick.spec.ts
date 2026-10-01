@@ -827,6 +827,20 @@ test.describe('a place on the photo', () => {
     // It moved from where it was drawn, not from the middle.
     expect((await placeOf(page)).width).toBeCloseTo(before.width, 1);
   });
+
+  test('a recipe that pins a box lets you drag it', async ({ page }) => {
+    await page.goto('/');
+    await openWithPicker(page, [photo('photo.png', 300, 200)]);
+    const { panel } = quick(page);
+    await recipe(page, 'Cover Title').click();
+    await expect(panel.getByRole('textbox', { name: 'Title' })).toBeVisible();
+    await expect(panel.getByText('Drag the box on the photo.')).toBeVisible();
+    const before = await placeOf(page);
+    await frameOn(page).press('Shift+ArrowRight');
+    await expect
+      .poll(async () => (await placeOf(page)).x)
+      .toBeGreaterThan(before.x + 0.05);
+  });
 });
 
 test('Quick moves between Start, Samples and your photos', async ({ page }) => {
