@@ -12,6 +12,10 @@ video.toollyst.com(`../video.toollyst.com`)에서 만든 AI 어시스턴트(MCP 
 | 공용 코드 | **video가 원본이고 photo는 복사합니다**(2026-10-01). 도메인을 모르고 기능만 구현하는 라이브러리(`director`, `director-http`, `assistant`, `assistant-anthropic`)는 video 레포에서 만들고 고칩니다. photo는 video 레포(`../video.toollyst.com`)에서 바뀐 것을 알아채 그대로 복사하고, 복사한 코드를 photo에서 고치지 않습니다. 버그는 video에서 고친 뒤 다시 복사합니다. 그래서 이 패키지들은 video에서도 제품 이름을 모르게 둡니다(`video/` 메타 키, `video://` URI는 설정값, video next-steps A18). 동기화는 photo의 스크립트 하나(`pnpm shared:sync`: 목록의 패키지를 복사하고 패키지 이름만 바꿈, `--check`는 어긋났는지만 알림)로 하고, 처음 복사할 때 만듭니다. |
 | 모델 비용과 순서 | **먼저 외부의 Claude·GPT가 MCP로 photo를 부르게 합니다.** 모델 비용은 그 사람이 쓰는 에이전트(자기 구독, 자기 키)가 냅니다. 우리 모델 호출(창 안의 어시스턴트)은 **같은 Director에 붙는 또 하나의 MCP 클라이언트**로 나중에 더합니다. 그래서 도구, scope, 동의, 제안·Undo는 외부 에이전트와 우리 모델이 똑같이 씁니다. 우리 모델을 누가 내는지(BYOK, 우리 프록시와 무료 한도)는 그 단계에서 정합니다. |
 | 외부 연결 | **외부 MCP는 desktop 배포판에만 조합합니다**(2026-10-01). 웹 배포판(브라우저만)은 외부 MCP를 조합하지 않습니다: 로컬 브리지 스크립트도, WebMCP도 없습니다. 외부 에이전트를 붙이려면 desktop 앱(`apps/desktop`, Electron)을 씁니다. 창 안의 어시스턴트는 페이지 안에서 Director를 쓰므로 웹에도 있습니다. 배포판은 PWA와 Electron 데스크톱도 만듭니다. 순서는 아래 §4. |
+| 연결과 승인 | **앱에서 연결 주소를 복사하고, 첫 호출 때 승인합니다**(2026-10-01). desktop 앱의 Connections에서 "Add agent"를 누르면 토큰이 담긴 설정 한 줄이 복사되고, 에이전트에 붙여 넣습니다. 처음 부를 때 앱에서 범위(읽기 / 제안 / 바로 적용)를 고르고, 언제든 끊습니다(video A17). |
+| desktop 배포 | **GitHub Releases + 서명, macOS 먼저**(2026-10-01). `electron-updater`가 GitHub Releases에서 업데이트를 받고(서버 비용 없음), macOS는 Apple Developer ID로 서명·공증합니다. Windows는 나중입니다(video A16). |
+| AI 패널 자리 | **Pro는 오른쪽 끝의 독립 패널**(2026-10-01, video와 같음): Properties 오른쪽에 크기 조절 패널, ⌘/Ctrl+I로 보이고 숨김(이 브라우저가 기억). 폰은 `mobile-nav`의 탭. |
+| 우리 모델 비용 | **BYOK만**(2026-10-01). 사용자가 자기 키를 넣고, 키는 `SecretStore`(이 기기에만)에 둡니다. 서버가 없고 Vercel 규칙도 그대로입니다. 키가 없는 사람은 desktop의 외부 에이전트를 씁니다. 우리 프록시와 무료 한도는 나중에 다시 정합니다. |
 | 시작 시점 | **정리만 하고 실행은 나중입니다.** 지금 진행 중인 Develop 작업(HANDOFF.md)을 커밋한 뒤, 사용자가 시작하라고 할 때 시작합니다. |
 
 ## 2. photo가 video와 다른 점
@@ -68,9 +72,9 @@ video.toollyst.com(`../video.toollyst.com`)에서 만든 AI 어시스턴트(MCP 
 같은 Director에 붙는 MCP 클라이언트 하나를 더하는 일입니다. 도구, 제안, 동의는 P1의 것을 그대로 씁니다.
 
 1. `@photo/assistant`, `@photo/assistant-anthropic` 복사(SDK 동적 import, tool search, strict 예산). 모델 공급자는 `AiPort` 뒤에 있으므로 GPT 등 다른 공급자는 `assistant-<공급자>` 패키지를 더합니다.
-2. **누가 내는가는 이 단계에서 정합니다**: BYOK(서버 없음, 키는 `SecretStore`: 이 기기에만, 웹은 localStorage `toollyst:` 접두사) 또는 우리 프록시와 무료 한도(서버 필요, 대전제 2를 바꾸는 일).
+2. **BYOK**(§1): 키는 `SecretStore`(이 기기에만, 웹은 localStorage `toollyst:` 접두사, desktop은 키체인)에 둡니다. 처음 쓸 때 동의와 키 입력, "Get a key" 링크.
 3. **assets provider**: 첨부한 이미지를 새 사진으로 열기, `.cube` 첨부를 LUT로 넣기(`handleLutFiles`와 같은 경로).
-4. **AI 패널**: Pro는 오른쪽 창(⌘/Ctrl+I, 기존 단축키와 겹치지 않는지 `shortcuts-help`와 함께 확인), 폰은 `mobile-nav`의 탭. 모드는 Ask / Propose / Auto. 대화는 OPFS(`photo-history`와 같은 저장소)에 둡니다. 패널, SDK, zod는 열 때만 동적 import합니다.
+4. **AI 패널**: Pro는 오른쪽 끝의 독립 패널(§1, ⌘/Ctrl+I. 기존 단축키와 겹치지 않는지 `shortcuts-help`와 함께 확인하고 목록에 더함), 폰은 `mobile-nav`의 탭. 가장 좁은 레이아웃(뷰포트 1024px)에서 패널을 열면 캔버스가 좁아지므로 `single-line`·넘침 테스트로 확인합니다. 모드는 Ask / Propose / Auto. 대화는 OPFS(`photo-history`와 같은 저장소)에 둡니다. 패널, SDK, zod는 열 때만 동적 import합니다.
 
 ### P3. Quick의 자연어 레시피
 
@@ -86,7 +90,7 @@ video처럼 인터페이스는 `@photo/platform`, 웹 구현은 `@photo/platform
 
 | 직접 호출 | 지금 있는 곳 | 인터페이스 |
 | --- | --- | --- |
-| API 키(새로) | — | `SecretStore` (P2에서 BYOK로 정하면 먼저) |
+| API 키(새로) | — | `SecretStore` (P2에서 먼저) |
 | `<a download>`, `navigator.share` | `features/download-image` | `FileSaver`: 저장, 여러 파일(ZIP), 공유. 데스크톱은 저장 대화상자 |
 | OPFS | `features/photo-history`, `shared/lib/opfs.ts` | `PhotoLibrary`(기록과 대화 저장). 데스크톱은 앱 데이터 폴더 |
 | `localStorage` | app-view, workspace-layout, starred, presets, guided-tour, canvas-tools, theme, lab, quick-panel, photo-history hint (13곳) | `Settings`(이 기기의 편의 설정). 첫 페인트 전 boot script가 읽는 값은 웹에서 그대로 둠 |
@@ -111,7 +115,6 @@ P0 → P1(render, 제안, 연결 화면 → video의 `director-http`·`apps/desk
 ## 5. 아직 정하지 않은 것
 
 - 툴마다 MCP 도구 하나인가, `add_tool` 하나 + 툴 스키마 조회인가(P0, 요청 크기를 재 보고 엔지니어링 판단).
-- AI 패널의 Pro 자리(오른쪽 창의 탭인가, 따로 열리는 창인가)와 Quick의 입력 자리. 화면을 만들 때 사용자에게 보여 주고 정합니다.
-- 페어링 화면의 모양(video A17에서 정함).
-- 우리 모델 호출의 비용(BYOK인가, 우리 프록시와 무료 한도인가). P2를 시작할 때 정합니다.
-- Electron 배포판의 배포 채널과 서명(video A16에서 정함).
+- Quick의 자연어 입력 자리(P3). 화면을 만들 때 사용자에게 보여 주고 정합니다.
+- 우리 프록시와 무료 한도를 둘지(지금은 BYOK만, 대전제 2를 바꾸는 일).
+- Windows 배포와 서명을 언제 할지.
