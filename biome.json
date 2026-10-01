@@ -348,6 +348,559 @@
           }
         }
       }
+    },
+    {
+      "includes": ["packages/editor/src/shared/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next", "next/**"],
+                    "message": "The editor knows no router: links and images come from the host (shared/host)."
+                  },
+                  {
+                    "group": ["@/**"],
+                    "message": "The editor is a package: import inside it by relative path, never the app's alias."
+                  },
+                  {
+                    "group": ["@photo/editor", "@photo/editor/**"],
+                    "message": "Inside the editor, import by relative path."
+                  },
+                  {
+                    "group": [
+                      "@photo/platform-web",
+                      "@photo/platform-memory",
+                      "@photo/platform-desktop"
+                    ],
+                    "message": "The editor uses the platform interfaces (@photo/platform) through shared/platform; the distribution picks the implementation."
+                  },
+                  {
+                    "group": [
+                      "**/entities/**",
+                      "**/features/**",
+                      "**/widgets/**",
+                      "**/pages/**"
+                    ],
+                    "message": "FSD layers import downward only (AGENTS.md): shared imports no entities, features, widgets or pages. Its segments may use each other."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/editor/src/entities/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next", "next/**"],
+                    "message": "The editor knows no router: links and images come from the host (shared/host)."
+                  },
+                  {
+                    "group": ["@/**"],
+                    "message": "The editor is a package: import inside it by relative path, never the app's alias."
+                  },
+                  {
+                    "group": ["@photo/editor", "@photo/editor/**"],
+                    "message": "Inside the editor, import by relative path."
+                  },
+                  {
+                    "group": [
+                      "@photo/platform-web",
+                      "@photo/platform-memory",
+                      "@photo/platform-desktop"
+                    ],
+                    "message": "The editor uses the platform interfaces (@photo/platform) through shared/platform; the distribution picks the implementation."
+                  },
+                  {
+                    "group": [
+                      "../**",
+                      "!../ui/**",
+                      "!../model/**",
+                      "!../lib/**",
+                      "!../api/**",
+                      "!../config/**",
+                      "!**/shared/**"
+                    ],
+                    "message": "FSD layers import downward only (AGENTS.md): an entity imports its own segments (./, ../ui, ../model, ../lib) and shared, never another entity or a higher layer."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/editor/src/features/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next", "next/**"],
+                    "message": "The editor knows no router: links and images come from the host (shared/host)."
+                  },
+                  {
+                    "group": ["@/**"],
+                    "message": "The editor is a package: import inside it by relative path, never the app's alias."
+                  },
+                  {
+                    "group": ["@photo/editor", "@photo/editor/**"],
+                    "message": "Inside the editor, import by relative path."
+                  },
+                  {
+                    "group": [
+                      "@photo/platform-web",
+                      "@photo/platform-memory",
+                      "@photo/platform-desktop"
+                    ],
+                    "message": "The editor uses the platform interfaces (@photo/platform) through shared/platform; the distribution picks the implementation."
+                  },
+                  {
+                    "group": [
+                      "../**",
+                      "!../ui/**",
+                      "!../model/**",
+                      "!../lib/**",
+                      "!../api/**",
+                      "!../config/**",
+                      "!**/entities/**",
+                      "!**/shared/**"
+                    ],
+                    "message": "FSD layers import downward only (AGENTS.md): a feature imports its own segments (./, ../ui, ../model, ../lib) and entities, shared, never another feature or a higher layer; what several features share belongs in entities or shared."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/editor/src/widgets/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next", "next/**"],
+                    "message": "The editor knows no router: links and images come from the host (shared/host)."
+                  },
+                  {
+                    "group": ["@/**"],
+                    "message": "The editor is a package: import inside it by relative path, never the app's alias."
+                  },
+                  {
+                    "group": ["@photo/editor", "@photo/editor/**"],
+                    "message": "Inside the editor, import by relative path."
+                  },
+                  {
+                    "group": [
+                      "@photo/platform-web",
+                      "@photo/platform-memory",
+                      "@photo/platform-desktop"
+                    ],
+                    "message": "The editor uses the platform interfaces (@photo/platform) through shared/platform; the distribution picks the implementation."
+                  },
+                  {
+                    "group": [
+                      "../**",
+                      "!../ui/**",
+                      "!../model/**",
+                      "!../lib/**",
+                      "!../api/**",
+                      "!../config/**",
+                      "!**/features/**",
+                      "!**/entities/**",
+                      "!**/shared/**"
+                    ],
+                    "message": "FSD layers import downward only (AGENTS.md): a widget imports its own segments (./, ../ui, ../model, ../lib) and features, entities, shared, never another widget or a page."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/editor/src/pages/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next", "next/**"],
+                    "message": "The editor knows no router: links and images come from the host (shared/host)."
+                  },
+                  {
+                    "group": ["@/**"],
+                    "message": "The editor is a package: import inside it by relative path, never the app's alias."
+                  },
+                  {
+                    "group": ["@photo/editor", "@photo/editor/**"],
+                    "message": "Inside the editor, import by relative path."
+                  },
+                  {
+                    "group": [
+                      "@photo/platform-web",
+                      "@photo/platform-memory",
+                      "@photo/platform-desktop"
+                    ],
+                    "message": "The editor uses the platform interfaces (@photo/platform) through shared/platform; the distribution picks the implementation."
+                  },
+                  {
+                    "group": [
+                      "../**",
+                      "!../ui/**",
+                      "!../model/**",
+                      "!../lib/**",
+                      "!../api/**",
+                      "!../config/**",
+                      "!**/widgets/**",
+                      "!**/features/**",
+                      "!**/entities/**",
+                      "!**/shared/**"
+                    ],
+                    "message": "FSD layers import downward only (AGENTS.md): a page imports its own segments (./, ../ui, ../model, ../lib) and widgets, features, entities, shared, never another page."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/editor-*/src/features/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next", "next/**"],
+                    "message": "A panel knows no router: links and images come from the host (@photo/editor/host)."
+                  },
+                  {
+                    "group": ["@/**"],
+                    "message": "A panel is a package: import inside it by relative path, never the app's alias."
+                  },
+                  {
+                    "group": ["@photo/editor-*", "@photo/editor-*/**"],
+                    "message": "Panels never import each other: what two panels share lives in @photo/editor, and a panel hands over through its workspace-layout functions."
+                  },
+                  {
+                    "group": [
+                      "@photo/platform-web",
+                      "@photo/platform-memory",
+                      "@photo/platform-desktop",
+                      "@photo/distribution-*",
+                      "@photo/site",
+                      "@photo/site/**"
+                    ],
+                    "message": "A panel builds on @photo/editor's public API; the distribution picks implementations and registers the panel."
+                  },
+                  {
+                    "group": [
+                      "../**",
+                      "!../ui/**",
+                      "!../model/**",
+                      "!../lib/**",
+                      "!../api/**",
+                      "!../config/**",
+                      "!**/entities/**",
+                      "!**/shared/**"
+                    ],
+                    "message": "FSD layers import downward only (AGENTS.md): a feature imports its own segments (./, ../ui, ../model, ../lib) and entities, shared, never another feature or a higher layer; what several features share belongs in entities or shared."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/editor-*/src/widgets/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next", "next/**"],
+                    "message": "A panel knows no router: links and images come from the host (@photo/editor/host)."
+                  },
+                  {
+                    "group": ["@/**"],
+                    "message": "A panel is a package: import inside it by relative path, never the app's alias."
+                  },
+                  {
+                    "group": ["@photo/editor-*", "@photo/editor-*/**"],
+                    "message": "Panels never import each other: what two panels share lives in @photo/editor, and a panel hands over through its workspace-layout functions."
+                  },
+                  {
+                    "group": [
+                      "@photo/platform-web",
+                      "@photo/platform-memory",
+                      "@photo/platform-desktop",
+                      "@photo/distribution-*",
+                      "@photo/site",
+                      "@photo/site/**"
+                    ],
+                    "message": "A panel builds on @photo/editor's public API; the distribution picks implementations and registers the panel."
+                  },
+                  {
+                    "group": [
+                      "../**",
+                      "!../ui/**",
+                      "!../model/**",
+                      "!../lib/**",
+                      "!../api/**",
+                      "!../config/**",
+                      "!**/features/**",
+                      "!**/entities/**",
+                      "!**/shared/**"
+                    ],
+                    "message": "FSD layers import downward only (AGENTS.md): a widget imports its own segments (./, ../ui, ../model, ../lib) and features, entities, shared, never another widget or a page."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/site/src/shared/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next", "next/**"],
+                    "message": "The site knows no router: links come from the editor's host (@photo/editor/host), metadata is plain objects."
+                  },
+                  {
+                    "group": ["@/**"],
+                    "message": "The site is a package: import inside it by relative path, never the app's alias."
+                  },
+                  {
+                    "group": ["@photo/site", "@photo/site/**"],
+                    "message": "Inside the site, import by relative path."
+                  },
+                  {
+                    "group": [
+                      "**/entities/**",
+                      "**/features/**",
+                      "**/widgets/**",
+                      "**/pages/**"
+                    ],
+                    "message": "FSD layers import downward only (AGENTS.md): shared imports no entities, features, widgets or pages. Its segments may use each other."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/site/src/entities/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next", "next/**"],
+                    "message": "The site knows no router: links come from the editor's host (@photo/editor/host), metadata is plain objects."
+                  },
+                  {
+                    "group": ["@/**"],
+                    "message": "The site is a package: import inside it by relative path, never the app's alias."
+                  },
+                  {
+                    "group": ["@photo/site", "@photo/site/**"],
+                    "message": "Inside the site, import by relative path."
+                  },
+                  {
+                    "group": [
+                      "../**",
+                      "!../ui/**",
+                      "!../model/**",
+                      "!../lib/**",
+                      "!../api/**",
+                      "!../config/**",
+                      "!**/shared/**"
+                    ],
+                    "message": "FSD layers import downward only (AGENTS.md): an entity imports its own segments (./, ../ui, ../model, ../lib) and shared, never another entity or a higher layer."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/site/src/features/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next", "next/**"],
+                    "message": "The site knows no router: links come from the editor's host (@photo/editor/host), metadata is plain objects."
+                  },
+                  {
+                    "group": ["@/**"],
+                    "message": "The site is a package: import inside it by relative path, never the app's alias."
+                  },
+                  {
+                    "group": ["@photo/site", "@photo/site/**"],
+                    "message": "Inside the site, import by relative path."
+                  },
+                  {
+                    "group": [
+                      "../**",
+                      "!../ui/**",
+                      "!../model/**",
+                      "!../lib/**",
+                      "!../api/**",
+                      "!../config/**",
+                      "!**/entities/**",
+                      "!**/shared/**"
+                    ],
+                    "message": "FSD layers import downward only (AGENTS.md): a feature imports its own segments (./, ../ui, ../model, ../lib) and entities, shared, never another feature or a higher layer; what several features share belongs in entities or shared."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/site/src/widgets/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next", "next/**"],
+                    "message": "The site knows no router: links come from the editor's host (@photo/editor/host), metadata is plain objects."
+                  },
+                  {
+                    "group": ["@/**"],
+                    "message": "The site is a package: import inside it by relative path, never the app's alias."
+                  },
+                  {
+                    "group": ["@photo/site", "@photo/site/**"],
+                    "message": "Inside the site, import by relative path."
+                  },
+                  {
+                    "group": [
+                      "../**",
+                      "!../ui/**",
+                      "!../model/**",
+                      "!../lib/**",
+                      "!../api/**",
+                      "!../config/**",
+                      "!**/features/**",
+                      "!**/entities/**",
+                      "!**/shared/**"
+                    ],
+                    "message": "FSD layers import downward only (AGENTS.md): a widget imports its own segments (./, ../ui, ../model, ../lib) and features, entities, shared, never another widget or a page."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/site/src/pages/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next", "next/**"],
+                    "message": "The site knows no router: links come from the editor's host (@photo/editor/host), metadata is plain objects."
+                  },
+                  {
+                    "group": ["@/**"],
+                    "message": "The site is a package: import inside it by relative path, never the app's alias."
+                  },
+                  {
+                    "group": ["@photo/site", "@photo/site/**"],
+                    "message": "Inside the site, import by relative path."
+                  },
+                  {
+                    "group": [
+                      "../**",
+                      "!../ui/**",
+                      "!../model/**",
+                      "!../lib/**",
+                      "!../api/**",
+                      "!../config/**",
+                      "!../content",
+                      "!../content/**",
+                      "!**/widgets/**",
+                      "!**/features/**",
+                      "!**/entities/**",
+                      "!**/shared/**"
+                    ],
+                    "message": "FSD layers import downward only (AGENTS.md): a page imports its own segments (./, ../ui, ../model, ../lib, a tool page's ../content) and widgets, features, entities, shared, never another page."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "plugins": [

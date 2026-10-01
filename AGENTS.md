@@ -64,7 +64,7 @@ src/
   shared/       재사용 코드: lib/, ui/ (ui/shadcn 포함)
 ```
 
-- 레이어 의존 방향은 `app → pages → widgets → features → entities → shared`입니다. 위 레이어만 아래 레이어를 import할 수 있습니다.
+- 레이어 의존 방향은 `app → pages → widgets → features → entities → shared`입니다. 위 레이어만 아래 레이어를 import할 수 있습니다. Biome이 에디터, 패널 패키지, 사이트의 레이어 폴더마다 검사합니다(`biome.json`의 `packages/*/src/<레이어>/**` 블록: 아래 레이어와 자기 슬라이스의 `ui`·`model`·`lib`만).
 - 같은 레이어의 슬라이스끼리는 서로 import하지 않습니다.
 - **한 슬라이스는 한 가지 일을 합니다.** 한 슬라이스만 쓰는 코드는 `shared`가 아니라 그 슬라이스에 둡니다(`editor-properties`의 `widgets/settings-panel/lib/exif.ts`, 에디터의 `features/download-image/lib/zip.ts`). 패널의 화면과 여러 곳이 쓰는 상태가 섞여 있으면 나눕니다(Samples: 갤러리는 패널 패키지 `editor-samples`, 상태는 에디터의 `features/samples`).
 - 슬라이스는 `index.ts`(Public API)로만 외부에 노출합니다. 내부 파일을 직접 import하지 않습니다.

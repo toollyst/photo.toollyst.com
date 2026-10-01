@@ -222,6 +222,7 @@ video와 같이 가는 순서: photo가 S0–S4를 하는 동안 video는 A18(�
 - 정리 4 슬라이스 나누기와 `ui-fields`: 한 곳만 쓰던 `shared` 파일을 그 슬라이스로(`exif` → settings-panel, `zip` → download-image, `splitter` → pages/workspace, 안 쓰는 `use-mobile` 삭제). Samples를 상태(`features/samples`: 열림 상태, `uses.ts`)와 갤러리 패널(`widgets/samples-gallery`)로 나눔. `packages/ui-fields`(`IconButton`, `HelpTip`, `NumberInput`): `@photo/ui`만 의존. 엔진 스키마에 묶인 컨트롤(`PropControl` 등)은 에디터의 `features/step-form`에 남김(Quick과 Properties가 같이 씀).
 - 패널 패키지 준비: 에디터의 공개 API를 `packages/editor/src/index.ts` 하나로 정함(패널이 쓰는 이름 약 140개). 패널 등록과 `Workspace`(셸 + 광고)를 `packages/distribution-web/src/workspace.tsx`로 옮기고 에디터의 `src/app`과 `/workspace` 진입점을 없앰. 패널 패키지용 Biome 규칙(`packages/editor-*/**`: 다른 패널, 라우터, 구현 패키지, 브라우저 전역 금지).
 - 패널마다 패키지(커밋 하나씩): `editor-photos` `5e956be`, `editor-layers` `90c375c`, `editor-tools`(+ starred) `48dd4cf`, `editor-properties`(+ histogram) `0ee3f1d`, `editor-samples` `ecb9bf9`, `editor-canvas`(+ canvas-tools) `5b6cba7`, `editor-quick` `1a65571`. 안은 FSD 경로 그대로(`src/widgets/<창>`), 바깥으로 나가는 import는 `@photo/editor`(공개 API)·`/host`·`/platform`으로. 옮기는 스크립트는 세션 스크래치에 있었고 저장소에는 두지 않음(다시 필요하면 `git show 5e956be`의 모양대로).
+- FSD 레이어 방향을 Biome으로 검사(에디터, 패널 패키지, 사이트의 `src/<레이어>/**`마다 블록 하나: 아래로만, 같은 레이어 금지). 위반은 없었음.
 
 ## 7. 아직 정하지 않은 것
 
