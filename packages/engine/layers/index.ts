@@ -21,6 +21,7 @@ import { levels } from './levels/spec';
 import { lut } from './lut/spec';
 import { mirror } from './mirror/spec';
 import { mixer } from './mixer/spec';
+import { paint } from './paint/spec';
 import { pdf } from './pdf/spec';
 import { pixelate } from './pixelate/spec';
 import { resize } from './resize/spec';
@@ -68,6 +69,7 @@ export const layerSpecs = {
   vignette,
   image,
   shape,
+  paint,
   text,
   split,
   pdf,

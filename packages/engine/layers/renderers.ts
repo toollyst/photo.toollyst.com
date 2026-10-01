@@ -22,6 +22,7 @@ import { renderLevels } from './levels/render';
 import { renderLut } from './lut/render';
 import { renderMirror } from './mirror/render';
 import { renderMixer } from './mixer/render';
+import { renderPaint } from './paint/render';
 import { renderPdf } from './pdf/render';
 import { renderPixelate } from './pixelate/render';
 import { renderResize } from './resize/render';
@@ -67,6 +68,7 @@ export const renderers: {
   vignette: renderVignette,
   image: renderImage,
   shape: renderShape,
+  paint: renderPaint,
   text: renderText,
   split: renderSplit,
   pdf: renderPdf,

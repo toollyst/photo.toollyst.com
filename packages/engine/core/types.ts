@@ -17,7 +17,15 @@ export type Line = { x1: number; y1: number; x2: number; y2: number };
  * One brush stroke, in 0–1 units of the image so it lands on the same pixels
  * at any size. `size` is the brush diameter in % of the image's shorter side.
  */
-export type Stroke = { erase: boolean; size: number; points: number[] };
+export type Stroke = {
+  erase: boolean;
+  size: number;
+  points: number[];
+  /** Paint color (`#rrggbb`); masks ignore it. */
+  color?: string;
+  /** 0–100: how much the edge fades, from hard to fully soft. */
+  soft?: number;
+};
 
 /** The channels a curve can bend: all of them at once, or one. */
 export type CurveChannel = 'rgb' | 'red' | 'green' | 'blue';

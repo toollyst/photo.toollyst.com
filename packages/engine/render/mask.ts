@@ -18,7 +18,12 @@ export type MaskValues = {
   maskInvert: boolean;
 };
 
-function paintStrokes(
+/**
+ * Draws brush strokes (0–1 points, sizes in % of the short side), in their
+ * own color or black, erasing where a stroke erases. A soft stroke's edge
+ * fades over up to half its width.
+ */
+export function paintStrokes(
   context: OffscreenCanvasRenderingContext2D,
   strokes: Stroke[],
   width: number,
@@ -27,10 +32,13 @@ function paintStrokes(
   const side = Math.min(width, height);
   context.lineCap = 'round';
   context.lineJoin = 'round';
-  context.fillStyle = '#000';
-  context.strokeStyle = '#000';
   for (const stroke of strokes) {
     const size = (stroke.size / 100) * side;
+    context.fillStyle = stroke.color ?? '#000';
+    context.strokeStyle = stroke.color ?? '#000';
+    context.filter = stroke.soft
+      ? `blur(${((size / 2) * stroke.soft) / 100 / 2}px)`
+      : 'none';
     context.globalCompositeOperation = stroke.erase
       ? 'destination-out'
       : 'source-over';
@@ -56,6 +64,7 @@ function paintStrokes(
     context.stroke();
   }
   context.globalCompositeOperation = 'source-over';
+  context.filter = 'none';
 }
 
 /** `null` when the layer shows everywhere. */

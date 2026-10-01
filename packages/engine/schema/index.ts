@@ -193,7 +193,7 @@ const round4 = (n: number) => Math.round(n * 10000) / 10000;
 
 function normalizeStroke(value: unknown): Stroke | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { erase, size, points } = value as Record<string, unknown>;
+  const { erase, size, points, color, soft } = value as Record<string, unknown>;
   if (!Array.isArray(points) || !Number.isFinite(size)) return null;
   const xy = points
     .slice(0, MAX_POINTS * 2)
@@ -204,6 +204,10 @@ function normalizeStroke(value: unknown): Stroke | null {
     erase: erase === true,
     size: clamp(size as number, 0.1, 100),
     points: xy.length % 2 ? xy.slice(0, -1) : xy,
+    ...(typeof color === 'string' && HEX.test(color) ? { color } : {}),
+    ...(Number.isFinite(soft) && (soft as number) > 0
+      ? { soft: clamp(soft as number, 0, 100) }
+      : {}),
   };
 }
 
