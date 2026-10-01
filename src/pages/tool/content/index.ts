@@ -6,6 +6,7 @@ import { addLogo } from './add-logo';
 import { addText } from './add-text';
 import { addVignette } from './add-vignette';
 import { adjustColors } from './adjust-colors';
+import { applyLut } from './apply-lut';
 import { autoEnhance } from './auto-enhance';
 import { blackAndWhite } from './black-and-white';
 import { blurBackground } from './blur-background';
@@ -66,6 +67,7 @@ import { sharpenImage } from './sharpen-image';
 import { socialMediaSize } from './social-media-size';
 import { tiltShift } from './tilt-shift';
 import { tintPhoto } from './tint-photo';
+import { toneCurve } from './tone-curve';
 import { vhsEffect } from './vhs-effect';
 import { watermark } from './watermark';
 import { webpToJpg } from './webp-to-jpg';
@@ -109,6 +111,8 @@ export const toolPageContent: Readonly<Record<string, ToolPageContent>> = {
   'halftone-effect': halftoneEffect,
   'heic-to-jpg': heicToJpg,
   'highlights-shadows': highlightsShadows,
+  'tone-curve': toneCurve,
+  'apply-lut': applyLut,
   'hsl-color-mixer': hslColorMixer,
   'image-to-pdf': imageToPdf,
   'invert-colors': invertColors,

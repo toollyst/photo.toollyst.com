@@ -35,3 +35,10 @@ export function listChanges(changes: readonly string[]): string {
 /** A slider change, e.g. `shadows +40`. */
 export const signed = (label: string, value: unknown) =>
   `${label} ${Number(value) > 0 ? '+' : ''}${value}`;
+
+/**
+ * A name a person chose, when it fits in a summary with `room` characters to
+ * spare; otherwise `fallback`. The full name is in Settings.
+ */
+export const fitName = (name: string, fallback: string, room = 0) =>
+  name && name.length <= SUMMARY_LENGTH - room ? name : fallback;

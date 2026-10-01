@@ -3,6 +3,7 @@ import {
   COMMON_PIXEL_PROPS,
   type FormValues,
   getLayerSpec,
+  type Lut,
   layerSchema,
   layerSpecs,
   layerTool,
@@ -17,6 +18,7 @@ import {
   CircleDotIcon,
   CircleIcon,
   DropletIcon,
+  FileSlidersIcon,
   FocusIcon,
   ImageIcon,
   LayersIcon,
@@ -27,6 +29,7 @@ import {
   ShapesIcon,
   SlidersHorizontalIcon,
   SparklesIcon,
+  SplineIcon,
   SprayCanIcon,
   SquareIcon,
   SunMediumIcon,
@@ -35,7 +38,7 @@ import {
   TypeIcon,
 } from 'lucide-react';
 
-import { listChanges, signed } from './labels';
+import { fitName, listChanges, signed } from './labels';
 
 /*
  * Manual layers: an engine layer added by hand, with every setting open.
@@ -124,6 +127,15 @@ const LOOKS: Partial<Record<string, Look>> = {
   adjust: { name: 'Brightness & color', icon: SunMediumIcon },
   tone: { name: 'Highlights & shadows', icon: SunsetIcon },
   levels: { name: 'Levels', icon: ChartColumnIcon },
+  curve: { name: 'Curves', icon: SplineIcon },
+  lut: {
+    name: 'LUT',
+    icon: FileSlidersIcon,
+    lead: (values) => {
+      const { name, data } = values.lut as Lut;
+      return data ? fitName(name, 'LUT', 8) : 'No LUT yet';
+    },
+  },
   hue: { name: 'Hue & saturation', icon: RainbowIcon },
   mixer: { name: 'Color mixer', icon: PaletteIcon },
   filter: { name: 'Filter', icon: SparklesIcon },
@@ -228,6 +240,8 @@ export const layerMenu: {
       choice('adjust'),
       choice('tone'),
       choice('levels', { auto: false }),
+      choice('curve'),
+      choice('lut'),
       choice('hue'),
       choice('mixer'),
       choice('filter'),

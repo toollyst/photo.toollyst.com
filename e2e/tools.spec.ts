@@ -1,8 +1,11 @@
 import {
   expect,
+  expectNoHorizontalOverflow,
+  LONG_NAME,
   openWithPicker,
   outputPixels,
   photo,
+  solidPhoto,
   test,
   ui,
 } from './fixtures';
@@ -369,6 +372,159 @@ test('highlights and shadows darken bright areas and keep colors', async ({
   await expect
     .poll(async () => Math.max(...(await outputPixels(page, points))[0]))
     .toBeLessThan(Math.max(...stripe) - 10);
+});
+
+test('the tone curve bends tones per channel, by keyboard and pointer', async ({
+  page,
+}) => {
+  await page.goto('/tools/tone-curve');
+  const { stepsPanel, settingsPanel } = ui(page);
+  await openWithPicker(page, [solidPhoto('gray.png', 120, 80, [64, 64, 64])]);
+  // It starts as a gentle S: a dark gray gets darker.
+  await expect(stepsPanel).toContainText('Curve · RGB');
+  const output = async () => {
+    await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+    const [pixel] = await outputPixels(page, [[0.5, 0.5]]);
+    await stepsPanel.getByRole('button', { name: /^Tone Curve/ }).click();
+    return pixel;
+  };
+  expect(await output()).toEqual([54, 54, 54]);
+
+  const point = (name: RegExp) =>
+    settingsPanel.getByRole('button', { name, exact: false });
+  // Arrow keys move a point a level at a time, Shift ten.
+  await point(/^RGB curve point 2 of 4/).press('Shift+ArrowUp');
+  await point(/^RGB curve point 2 of 4/).press('Shift+ArrowUp');
+  await expect(settingsPanel.getByText('In 64 · Out 74')).toBeVisible();
+  expect(await output()).toEqual([74, 74, 74]);
+
+  // Pressing on the blue curve adds a point there; pulling it down cools
+  // nothing but blue.
+  await settingsPanel
+    .getByRole('button', { name: 'Blue', exact: true })
+    .click();
+  const box = settingsPanel.getByRole('group', { name: 'Blue curve' });
+  await box.scrollIntoViewIfNeeded();
+  const area = await box.boundingBox();
+  if (!area) throw new Error('no curve box');
+  await page.mouse.click(
+    area.x + area.width * 0.25,
+    area.y + area.height * 0.75,
+  );
+  const added = point(/^Blue curve point 2 of 3/);
+  await expect(added).toBeFocused();
+  for (let i = 0; i < 3; i++) await added.press('Shift+ArrowDown');
+  await expect(stepsPanel).toContainText('Curve · RGB, blue');
+  const [r, g, b] = await output();
+  expect([r, g]).toEqual([74, 74]);
+  expect(b).toBeLessThan(60);
+
+  // Delete takes a point off; the ends stay.
+  await settingsPanel
+    .getByRole('button', { name: 'Blue', exact: true })
+    .click();
+  await point(/^Blue curve point 2 of 3/).press('Delete');
+  await expect(point(/^Blue curve point 2 of 2/)).toBeVisible();
+  await point(/^Blue curve point 1 of 2/).press('Delete');
+  await expect(point(/^Blue curve point 1 of 2/)).toBeVisible();
+  await expect(stepsPanel).toContainText('Curve · RGB');
+  await expect(stepsPanel).not.toContainText('blue');
+
+  // Dragging a point off the box removes it too.
+  await settingsPanel.getByRole('button', { name: 'RGB', exact: true }).click();
+  await point(/^RGB curve point 3 of 4/).scrollIntoViewIfNeeded();
+  const handle = await point(/^RGB curve point 3 of 4/).boundingBox();
+  if (!handle) throw new Error('no point');
+  await page.mouse.move(
+    handle.x + handle.width / 2,
+    handle.y + handle.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(handle.x + area.width, handle.y - area.height / 2, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  await expect(point(/^RGB curve point 3 of 3/)).toBeVisible();
+
+  await settingsPanel
+    .getByRole('button', { name: 'Reset the RGB curve' })
+    .click();
+  await expect(stepsPanel).toContainText('Straight curve');
+  expect(await output()).toEqual([64, 64, 64]);
+});
+
+/** A 2-point .cube that turns every color into its opposite. */
+const INVERT_CUBE = [
+  'TITLE "Invert"',
+  '# corners, red fastest',
+  'LUT_3D_SIZE 2',
+  ...[0, 1].flatMap((b) =>
+    [0, 1].flatMap((g) => [0, 1].map((r) => `${1 - r} ${1 - g} ${1 - b}`)),
+  ),
+].join('\n');
+
+test('a LUT from a .cube file recolors the photo, at the strength set', async ({
+  page,
+}) => {
+  await page.goto('/tools/apply-lut');
+  const { stepsPanel, settingsPanel } = ui(page);
+  await openWithPicker(page, [
+    solidPhoto('color.png', 120, 80, [200, 100, 40]),
+  ]);
+  await expect(stepsPanel).toContainText('No LUT yet');
+  const file = settingsPanel.getByLabel('LUT file (.cube)');
+
+  // Not a LUT: it says why, and nothing changes.
+  await file.setInputFiles({
+    name: 'notes.cube',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('hello'),
+  });
+  await expect(
+    page.getByText('This is not a .cube file: no LUT size.'),
+  ).toBeVisible();
+  await expect(stepsPanel).toContainText('No LUT yet');
+
+  await file.setInputFiles({
+    name: 'invert.cube',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(INVERT_CUBE),
+  });
+  await expect(
+    settingsPanel.getByText('Invert', { exact: true }),
+  ).toBeVisible();
+  await expect(stepsPanel).toContainText(/Apply LUT\s*Invert/);
+  const output = async () => {
+    await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+    const [pixel] = await outputPixels(page, [[0.5, 0.5]]);
+    await stepsPanel.getByRole('button', { name: /^Apply LUT/ }).click();
+    return pixel;
+  };
+  expect(await output()).toEqual([55, 155, 215]);
+
+  const strength = settingsPanel.getByRole('spinbutton', { name: 'Strength' });
+  await strength.fill('50');
+  await strength.blur();
+  await expect(stepsPanel).toContainText('Invert · 50%');
+  const half = await output();
+  for (const [i, value] of [128, 128, 128].entries()) {
+    expect(Math.abs(half[i] - value)).toBeLessThan(3);
+  }
+
+  // A long name wraps in Settings, and the step reads as a LUT.
+  await file.setInputFiles({
+    name: `${LONG_NAME}.cube`,
+    mimeType: 'text/plain',
+    buffer: Buffer.from(INVERT_CUBE.replace('TITLE "Invert"\n', '')),
+  });
+  await expect(settingsPanel.getByText(LONG_NAME)).toBeVisible();
+  await expect(stepsPanel).toContainText(/Apply LUT\s*LUT · 50%/);
+  await expectNoHorizontalOverflow(page);
+
+  await settingsPanel
+    .getByRole('button', { name: 'Remove the lut file' })
+    .click();
+  await expect(stepsPanel).toContainText('No LUT yet');
 });
 
 test('adjust light & color has the tone sliders too', async ({ page }) => {

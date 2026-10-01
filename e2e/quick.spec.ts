@@ -436,6 +436,8 @@ test.describe('a tool page', () => {
           .or(panel.getByRole('checkbox'))
           .or(panel.getByText('Nothing to adjust. It applies as it is.'))
           .or(panel.getByText(/^Drag the (frame|box) on the photo\.$/))
+          .or(panel.getByRole('group', { name: /^RGB curve$/ }))
+          .or(panel.getByRole('button', { name: /\.cube file$/ }))
           .first(),
         path,
       ).toBeVisible();
