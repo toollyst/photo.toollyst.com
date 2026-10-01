@@ -1,9 +1,9 @@
 'use client';
 
+import type { Frame } from '@photo/editor';
 import { renderEngine } from '@photo/engine';
+import { cn } from '@photo/ui/lib/utils';
 import { useEffect, useState } from 'react';
-import type { Frame } from '../../../entities/photo';
-import { cn } from '../../../shared/lib/utils';
 import { channelPaths, countChannels, HISTOGRAM_HEIGHT } from '../lib/count';
 
 /** The long side, in pixels, of the copy the histogram counts. */

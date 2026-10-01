@@ -1,4 +1,4 @@
-import { type Photo, type Step, zoneSpans } from '../../../entities/photo';
+import { type Photo, type Step, zoneSpans } from '@photo/editor';
 
 /** The photo's canvas or export steps, with where each is in its steps. */
 export function zoneSteps(

@@ -2,7 +2,6 @@
 
 import {
   canvasPanel,
-  propertiesPanel,
   quickPanel,
   registerPanels,
   samplesPanel,
@@ -10,6 +9,7 @@ import {
 } from '@photo/editor';
 import { layersPanel } from '@photo/editor-layers';
 import { photosPanel } from '@photo/editor-photos';
+import { propertiesPanel } from '@photo/editor-properties';
 import { toolsPanel } from '@photo/editor-tools';
 import { workspaceAds } from './ads';
 

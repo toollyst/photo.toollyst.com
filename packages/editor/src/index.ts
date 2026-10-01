@@ -181,4 +181,3 @@ export { Panel, scrollAreaClass } from './shared/ui/panel';
 export { canvasPanel } from './widgets/photo-canvas';
 export { quickPanel } from './widgets/quick-view';
 export { samplesPanel } from './widgets/samples-gallery';
-export { propertiesPanel } from './widgets/settings-panel';

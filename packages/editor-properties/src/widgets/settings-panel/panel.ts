@@ -1,5 +1,5 @@
+import { definePanel } from '@photo/editor';
 import { SlidersHorizontalIcon } from 'lucide-react';
-import { definePanel } from '../../shared/panels';
 import { SettingsPanel } from './ui/settings-panel';
 
 /** The settings of what is selected. */

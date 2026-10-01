@@ -1,10 +1,9 @@
 'use client';
 
+import { isStepOn, type Photo, RowActions, usePhotoStore } from '@photo/editor';
 import { valuesOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-import { isStepOn, type Photo, usePhotoStore } from '../../../entities/photo';
-import { RowActions } from '../../../features/edit-steps';
-import { cn } from '../../../shared/lib/utils';
+import { cn } from '@photo/ui/lib/utils';
 
 import { zoneSteps } from '../lib/zones';
 

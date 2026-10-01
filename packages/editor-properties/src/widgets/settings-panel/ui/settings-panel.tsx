@@ -1,5 +1,32 @@
 'use client';
 
+import {
+  BOARD_TOOL,
+  boardOf,
+  CurveBackdrop,
+  copyToolSnippet,
+  type Frame,
+  formatBytes,
+  formatDimensions,
+  formatImageType,
+  freeWhereItWas,
+  inputAt,
+  insertionIndex,
+  LayerInspector,
+  layerCount,
+  nodeOf,
+  outputOf,
+  type Photo,
+  percentChange,
+  scrollAreaClass,
+  sourceFrame,
+  stepZone,
+  stripExtension,
+  TileDownloads,
+  ToolForm,
+  useLabMode,
+  usePhotoStore,
+} from '@photo/editor';
 import { layerKindOf } from '@photo/engine';
 import { getTool, presets } from '@photo/engine-tools';
 import { Button } from '@photo/ui/components/button';
@@ -11,6 +38,7 @@ import {
   EmptyTitle,
 } from '@photo/ui/components/empty';
 import { Input } from '@photo/ui/components/input';
+import { cn } from '@photo/ui/lib/utils';
 import { HelpTip, IconButton } from '@photo/ui-fields';
 import {
   BookmarkIcon,
@@ -24,39 +52,7 @@ import {
   UngroupIcon,
 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
-import {
-  BOARD_TOOL,
-  boardOf,
-  type Frame,
-  freeWhereItWas,
-  inputAt,
-  insertionIndex,
-  layerCount,
-  nodeOf,
-  outputOf,
-  type Photo,
-  sourceFrame,
-  stepZone,
-  usePhotoStore,
-} from '../../../entities/photo';
-import { TileDownloads } from '../../../features/download-image';
 import { Histogram } from '../../../features/histogram';
-import {
-  CurveBackdrop,
-  copyToolSnippet,
-  LayerInspector,
-  ToolForm,
-} from '../../../features/step-form';
-import {
-  formatBytes,
-  formatDimensions,
-  formatImageType,
-  percentChange,
-  stripExtension,
-} from '../../../shared/lib/format';
-import { useLabMode } from '../../../shared/lib/lab';
-import { cn } from '../../../shared/lib/utils';
-import { scrollAreaClass } from '../../../shared/ui/panel';
 import { type PhotoMetadata, readMetadata } from '../lib/exif';
 
 import { OutputSteps } from './output-steps';
