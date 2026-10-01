@@ -318,6 +318,24 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
         tip: 'A 60% dark band keeps the caption readable.',
       },
       {
+        presetId: 'quote-card',
+        tag: 'Instagram · Blog',
+        title: 'Quote card',
+        tip: 'Darkened 45% under serif type. Type your quote.',
+      },
+      {
+        presetId: 'lower-third',
+        tag: 'YouTube · Events',
+        title: 'Lower third',
+        tip: 'A dark strip with a red accent and a name on it.',
+      },
+      {
+        presetId: 'watermarked',
+        tag: 'Portfolio',
+        title: 'Watermark',
+        tip: 'Your name at 70%, small, bottom right.',
+      },
+      {
         presetId: 'shop-promo',
         tag: 'Online shop · Batch',
         title: 'Product promo',

@@ -13,6 +13,7 @@ import {
   ClapperboardIcon,
   CloudIcon,
   CloudSunIcon,
+  CopyrightIcon,
   FilmIcon,
   FlaskConicalIcon,
   GlobeIcon,
@@ -28,6 +29,7 @@ import {
   PaintbrushIcon,
   PartyPopperIcon,
   PlaneIcon,
+  QuoteIcon,
   ShieldCheckIcon,
   ShoppingBagIcon,
   SmartphoneIcon,
@@ -35,6 +37,7 @@ import {
   SparklesIcon,
   StoreIcon,
   SunDimIcon,
+  TvMinimalIcon,
   UserRoundIcon,
   VideoIcon,
   WavesIcon,
@@ -626,6 +629,41 @@ export const presets: readonly PresetDefinition[] = [
     steps: onLayer('caption-bar', {
       0: { opacity: { label: 'Band', ends: ['Clear', 'Solid'] } },
       1: { text: { label: 'Caption' } },
+    }),
+  }),
+  definePreset({
+    id: 'quote-card',
+    name: 'Quote Card',
+    description:
+      'The photo darkened under a quote in serif type, ready to post. Type your own words.',
+    icon: QuoteIcon,
+    steps: onLayer('quote', {
+      0: { opacity: { label: 'Darken', ends: ['None', 'Dark'] } },
+      1: { text: { label: 'Quote' } },
+    }),
+  }),
+  definePreset({
+    id: 'lower-third',
+    name: 'Lower Third',
+    description:
+      'A name and title on a dark strip at the bottom left, as on TV. Change the words and the accent color.',
+    icon: TvMinimalIcon,
+    steps: onLayer('lower-third', {
+      1: { fill: { label: 'Accent' } },
+      2: { text: { label: 'Name and title' } },
+    }),
+  }),
+  definePreset({
+    id: 'watermarked',
+    name: 'Watermark',
+    description:
+      'Your name, small and see-through, in the bottom-right corner of every photo.',
+    icon: CopyrightIcon,
+    steps: onLayer('watermark', {
+      0: {
+        text: { label: 'Name' },
+        opacity: { label: 'Visible', ends: ['Faint', 'Solid'] },
+      },
     }),
   }),
   definePreset({
