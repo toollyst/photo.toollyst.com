@@ -16,7 +16,7 @@ export {
   zoneSpans,
 } from '@photo/engine-director';
 export { type CreatedPhoto, createPhoto } from './lib/create-photo';
-export { renderSteps } from './lib/render-steps';
+export { renderDocument, renderSteps } from './lib/render-steps';
 export { freeWhereItWas, stepHandles } from './lib/step-handles';
 export { inputAt, nodeOf, outputOf, sourceFrame } from './model/selectors';
 export {

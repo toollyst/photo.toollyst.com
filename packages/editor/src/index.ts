@@ -26,6 +26,7 @@ export {
   outputOf,
   type Photo,
   type PhotoResults,
+  renderDocument,
   renderSteps,
   type Selection,
   type Step,
@@ -117,6 +118,11 @@ export {
   type UserPreset,
   usePresetStore,
 } from './features/presets';
+export {
+  type Proposal,
+  proposedDocument,
+  useProposalStore,
+} from './features/proposal';
 export {
   leaveSamples,
   SAMPLE_SECTIONS,

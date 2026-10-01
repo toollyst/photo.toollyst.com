@@ -25,6 +25,11 @@ import {
   startQuickSync,
   toolRecipe,
 } from '../../../features/presets';
+import {
+  ProposalBar,
+  ProposalPreview,
+  startProposalSync,
+} from '../../../features/proposal';
 import { useSamplesStore } from '../../../features/samples';
 import { FeedbackDialog } from '../../../features/send-feedback';
 import { ShortcutsDialog } from '../../../features/shortcuts-help';
@@ -106,6 +111,7 @@ export function WorkspaceShell({
   useCommandPaletteShortcut();
   useEffect(() => startHistorySync(), []);
   useEffect(() => handleLutFiles(putLut), []);
+  useEffect(() => startProposalSync(), []);
   // A recipe someone sent as a link joins this browser's recipes.
   useEffect(() => {
     const open = () =>
@@ -187,6 +193,7 @@ export function WorkspaceShell({
             <EditorTabs />
           </div>
           <Place name="quick-nav" className="quick-only" />
+          {activeId ? <ProposalBar photoId={activeId} /> : null}
           <FileDropArea label="Canvas" className="flex min-h-0 flex-1 flex-col">
             {activeId ? (
               <>
@@ -203,6 +210,8 @@ export function WorkspaceShell({
                   photoId={activeId}
                   className="quick-only"
                 />
+                {/* Over the stage in both views, while an agent's changes wait. */}
+                <ProposalPreview photoId={activeId} />
               </>
             ) : (
               <>
