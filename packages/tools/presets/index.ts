@@ -1,8 +1,10 @@
 import {
   definePreset,
   encodeLut,
+  type Knobs,
   lutFromFunction,
   type PresetDefinition,
+  type PresetStep,
 } from '@photo/engine';
 import {
   ApertureIcon,
@@ -31,11 +33,32 @@ import {
   SmartphoneIcon,
   SparkleIcon,
   SparklesIcon,
+  StoreIcon,
   SunDimIcon,
   UserRoundIcon,
   VideoIcon,
   WavesIcon,
 } from 'lucide-react';
+
+import { getLayerPreset } from '../layer-presets';
+
+/**
+ * A ready-made layer as recipe steps: its own layer step, then what is on
+ * it, all on one layer named for it. `knobs` pins settings of its items, by
+ * their place in the layer (bottom first).
+ */
+function onLayer(id: string, knobs: Record<number, Knobs> = {}): PresetStep[] {
+  const preset = getLayerPreset(id);
+  if (!preset) throw new Error(`No ready-made layer "${id}".`);
+  return [
+    { toolId: 'layer:board', board: preset.name },
+    ...preset.items.map((item, index) => ({
+      ...item,
+      board: preset.name,
+      ...(knobs[index] ? { knobs: knobs[index] } : {}),
+    })),
+  ];
+}
 
 /** S-curve contrast that keeps black and white where they are. */
 const smooth = (v: number) => v * v * (3 - 2 * v);
@@ -571,31 +594,17 @@ export const presets: readonly PresetDefinition[] = [
       },
     ],
   }),
-  // Text and graphics, made of manual layers: templates to type over.
+  // Text and graphics, made of ready-made layers: templates to type over.
   definePreset({
     id: 'cover-title',
     name: 'Cover Title',
     description:
       'The photo dimmed a little, with a big title in the middle. Type your own and drag it where you like.',
     icon: HeadingIcon,
-    steps: [
-      {
-        toolId: 'layer:fill',
-        values: { color: '#000000', opacity: 35 },
-        knobs: { opacity: { label: 'Darken', ends: ['None', 'Dark'] } },
-      },
-      {
-        toolId: 'layer:text',
-        values: {
-          text: 'Summer Trip',
-          font: 'serif',
-          position: 'free',
-          placement: { x: 0.1, y: 0.38, width: 0.8, height: 0.2, rotation: 0 },
-          shadow: true,
-        },
-        knobs: { text: { label: 'Title' }, placement: { label: 'Place' } },
-      },
-    ],
+    steps: onLayer('cover-title', {
+      0: { opacity: { label: 'Darken', ends: ['None', 'Dark'] } },
+      1: { text: { label: 'Title' }, placement: { label: 'Place' } },
+    }),
   }),
   definePreset({
     id: 'sale-badge',
@@ -603,39 +612,10 @@ export const presets: readonly PresetDefinition[] = [
     description:
       'A tilted round badge in the top-right corner that says SALE −30%. Change the text, the color or where it sits.',
     icon: BadgePercentIcon,
-    steps: [
-      {
-        toolId: 'layer:shape',
-        values: {
-          shape: 'ellipse',
-          fill: '#e11d48',
-          placement: {
-            x: 0.66,
-            y: 0.08,
-            width: 0.26,
-            height: 0.3467,
-            rotation: -12,
-          },
-        },
-        knobs: { fill: { label: 'Badge color' } },
-      },
-      {
-        toolId: 'layer:text',
-        values: {
-          text: 'SALE\n−30%',
-          weight: 900,
-          position: 'free',
-          placement: {
-            x: 0.69,
-            y: 0.138,
-            width: 0.2,
-            height: 0.23,
-            rotation: -12,
-          },
-        },
-        knobs: { text: { label: 'Badge text' } },
-      },
-    ],
+    steps: onLayer('sale-badge', {
+      0: { fill: { label: 'Badge color' } },
+      1: { text: { label: 'Badge text' } },
+    }),
   }),
   definePreset({
     id: 'caption-bar',
@@ -643,31 +623,21 @@ export const presets: readonly PresetDefinition[] = [
     description:
       'A see-through dark band along the bottom with a caption on it, readable on any photo.',
     icon: CaptionsIcon,
+    steps: onLayer('caption-bar', {
+      0: { opacity: { label: 'Band', ends: ['Clear', 'Solid'] } },
+      1: { text: { label: 'Caption' } },
+    }),
+  }),
+  definePreset({
+    id: 'shop-promo',
+    name: 'Shop Promo',
+    description:
+      'Three layers for a product photo: a sale badge, a price tag and your shop on a band at the bottom. Drop in photos and each gets them.',
+    icon: StoreIcon,
     steps: [
-      {
-        toolId: 'layer:shape',
-        values: {
-          fill: '#000000',
-          opacity: 60,
-          placement: { x: 0, y: 0.8, width: 1, height: 0.2, rotation: 0 },
-        },
-        knobs: { opacity: { label: 'Band', ends: ['Clear', 'Solid'] } },
-      },
-      {
-        toolId: 'layer:text',
-        values: {
-          text: 'Sunset at the lake',
-          position: 'free',
-          placement: {
-            x: 0.08,
-            y: 0.84,
-            width: 0.84,
-            height: 0.12,
-            rotation: 0,
-          },
-        },
-        knobs: { text: { label: 'Caption' } },
-      },
+      ...onLayer('footer-band', { 1: { text: { label: 'Shop' } } }),
+      ...onLayer('price-tag', { 0: { text: { label: 'Price' } } }),
+      ...onLayer('sale-badge', { 1: { text: { label: 'Badge text' } } }),
     ],
   }),
 ];

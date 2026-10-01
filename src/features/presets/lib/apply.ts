@@ -1,7 +1,12 @@
 import type { PresetStep } from '@photo/engine';
 import { presets } from '@photo/tools';
 
-import { isStepOn, type Photo, usePhotoStore } from '@/src/entities/photo';
+import {
+  boardOf,
+  isStepOn,
+  type Photo,
+  usePhotoStore,
+} from '@/src/entities/photo';
 import { toast } from '@/src/shared/ui/shadcn/toast';
 
 type Applicable = { id: string; name: string; steps: PresetStep[] };
@@ -47,12 +52,19 @@ export function applyPresetToAll(preset: Applicable) {
   });
 }
 
-/** The steps of a photo worth saving: the ones that are on. Groups are flattened. */
+/**
+ * The steps of a photo worth saving: the ones that are on. Recipes are
+ * flattened; layers (boards) stay layers, by name.
+ */
 export const presetStepsOf = (photo: Photo): PresetStep[] =>
   photo.steps
     .filter((step) => isStepOn(photo, step))
-    .map((step) => ({
-      toolId: step.toolId,
-      values: step.values,
-      ...(step.knobs ? { knobs: step.knobs } : {}),
-    }));
+    .map((step) => {
+      const board = boardOf(photo, step);
+      return {
+        toolId: step.toolId,
+        values: step.values,
+        ...(step.knobs ? { knobs: step.knobs } : {}),
+        ...(board ? { board: board.name } : {}),
+      };
+    });

@@ -317,6 +317,12 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
         title: 'Caption bar',
         tip: 'A 60% dark band keeps the caption readable.',
       },
+      {
+        presetId: 'shop-promo',
+        tag: 'Online shop · Batch',
+        title: 'Product promo',
+        tip: 'Three layers: a badge, a price and your shop. Every photo gets them.',
+      },
     ],
   },
 ];

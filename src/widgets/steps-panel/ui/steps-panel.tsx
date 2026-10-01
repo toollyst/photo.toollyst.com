@@ -108,6 +108,10 @@ const dropClass =
 
 const rowClass = `${dropClass} flex items-center rounded-xl transition-colors hover:bg-muted aria-[current=true]:bg-brand/10`;
 
+/** Rows inside a group sit in a little; on a layer inside a recipe, more. */
+const indent = (depth: number) =>
+  depth >= 2 ? 'ml-10' : depth === 1 ? 'ml-5' : undefined;
+
 const mainClass =
   'flex min-w-0 flex-1 items-center gap-2 rounded-xl py-1.5 pr-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40';
 
@@ -205,7 +209,8 @@ function Pipeline({
     },
   });
 
-  const renderStep = (step: Step, index: number, inner: boolean) => {
+  /** `depth`: 0 at the top, 1 in a group, 2 on a layer inside a recipe. */
+  const renderStep = (step: Step, index: number, depth: number) => {
     const tool = getTool(step.toolId);
     const result = results?.steps[step.id];
     const Icon = tool?.icon ?? ListOrderedIcon;
@@ -227,7 +232,7 @@ function Pipeline({
           endStepDrag();
           setMark(null);
         }}
-        className={cn(rowClass, 'group/step', inner && 'ml-5')}
+        className={cn(rowClass, 'group/step', indent(depth))}
         {...(layers
           ? dropProps(step.id, index + 1, index)
           : dropProps(step.id, index, index + 1))}
@@ -283,8 +288,8 @@ function Pipeline({
    * Canvas operations (under every layer) and export settings (after them
    * all) are listed apart, under their own heading, one row per step.
    */
-  const renderRow = (row: StepRow) => {
-    if (row.kind === 'step') return renderStep(row.step, row.index, false);
+  const renderRow = (row: StepRow, depth = 0): React.JSX.Element => {
+    if (row.kind === 'step') return renderStep(row.step, row.index, depth);
     const { group, start, end } = row;
     // A tool's group and a layer start open, so what is on them is in view.
     const open = expanded.has(group.id) !== !!(group.toolId || group.board);
@@ -293,8 +298,15 @@ function Pipeline({
       : ((group.toolId ? getTool(group.toolId)?.icon : undefined) ??
         presets.find((preset) => preset.id === group.presetId)?.icon ??
         BookmarkIcon);
-    // Canvas and export steps of a recipe count too, wherever they are listed.
-    const size = photo.steps.filter((step) => step.groupId === group.id).length;
+    // Canvas and export steps of a recipe count too, wherever they are
+    // listed; a layer inside it counts once.
+    const size =
+      photo.steps.filter((step) => step.groupId === group.id).length +
+      Object.values(photo.groups).filter(
+        (inner) =>
+          inner.parentId === group.id &&
+          photo.steps.some((step) => step.groupId === inner.id),
+      ).length;
     // A layer is chosen through its own step, which holds its settings.
     const own = group.board
       ? photo.steps.find(
@@ -328,7 +340,7 @@ function Pipeline({
             endStepDrag();
             setMark(null);
           }}
-          className={cn(rowClass, 'group/step')}
+          className={cn(rowClass, 'group/step', indent(depth))}
           {...(layers
             ? dropProps(group.id, end + 1, open ? end + 1 : start)
             : dropProps(group.id, start, open ? start : end + 1))}
@@ -386,13 +398,22 @@ function Pipeline({
           />
         </li>
         {open
-          ? inOrder(
-              photo.steps
-                .slice(start, end + 1)
-                .flatMap((step, i) =>
-                  step === own ? [] : [renderStep(step, start + i, true)],
+          ? group.board
+            ? inOrder(
+                photo.steps
+                  .slice(start, end + 1)
+                  .flatMap((step, i) =>
+                    step === own
+                      ? []
+                      : [renderStep(step, start + i, depth + 1)],
+                  ),
+              )
+            : // A recipe lists its layers as layers, with what is on them.
+              inOrder(
+                stepRows(photo, start, end + 1, group.id).map((inner) =>
+                  renderRow(inner, depth + 1),
                 ),
-            )
+              )
           : null}
       </Fragment>
     );
@@ -411,7 +432,7 @@ function Pipeline({
         ) {
           return photo.steps
             .slice(row.start, row.end + 1)
-            .map((step, i) => renderStep(step, row.start + i, false));
+            .map((step, i) => renderStep(step, row.start + i, 0));
         }
         return [renderRow(row)];
       }),

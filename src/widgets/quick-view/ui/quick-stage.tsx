@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
+  inGroup,
   inputAt,
   outputOf,
   type Photo,
@@ -48,7 +49,9 @@ function pinnedTexts(photo: Photo, frame: Size) {
     (item) => {
       const step = photo.steps.find((s) => s.id === item.stepId);
       const tool = step && getTool(step.toolId);
-      if (!step?.knobs || step.groupId !== group.id || !tool) return [];
+      if (!step?.knobs || !inGroup(photo.groups, step, group.id) || !tool) {
+        return [];
+      }
       const key = Object.keys(step.knobs).find(
         (k) => k in tool.fields && fieldSpec(tool, k).type === 'text',
       );

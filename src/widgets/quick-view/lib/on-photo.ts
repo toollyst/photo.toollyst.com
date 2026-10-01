@@ -10,6 +10,7 @@ import { getTool } from '@photo/tools';
 
 import {
   type Frame,
+  inGroup,
   inputAt,
   isStepOn,
   type Photo,
@@ -57,7 +58,11 @@ export function onPhotoInput(
   const group = quickGroupOf(photo);
   if (!group) return null;
   for (const [index, step] of photo.steps.entries()) {
-    if (step.groupId !== group.id || !step.knobs || !isStepOn(photo, step)) {
+    if (
+      !inGroup(photo.groups, step, group.id) ||
+      !step.knobs ||
+      !isStepOn(photo, step)
+    ) {
       continue;
     }
     const tool = getTool(step.toolId);

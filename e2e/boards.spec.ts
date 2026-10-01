@@ -136,7 +136,7 @@ test('ready-made layers go on as one layer, each thing on it editable', async ({
   page,
 }) => {
   const { toolsPanel, stepsPanel } = ui(page);
-  await toolsPanel.getByRole('tab', { name: /^Layers/ }).click();
+  await toolsPanel.getByRole('tab', { name: /^Elements/ }).click();
   const readyMade = toolsPanel.getByRole('region', { name: 'Ready-made' });
   const names = await readyMade.getByRole('button').allInnerTexts();
   expect(names.length).toBeGreaterThanOrEqual(10);
@@ -173,4 +173,58 @@ test('ready-made layers are in the Add layer menu and in ⌘K', async ({
   await expect(stepsPanel.getByRole('listitem').first()).toContainText(
     'Lower third',
   );
+});
+
+test('a recipe can hold layers, and saved again it keeps them', async ({
+  page,
+}) => {
+  const { toolsPanel, stepsPanel, settingsPanel } = ui(page);
+  await toolsPanel.getByRole('tab', { name: /^Recipes/ }).click();
+  await toolsPanel
+    .getByRole('region', { name: 'Recipes' })
+    .getByRole('button', { name: /^Shop Promo/ })
+    .click();
+  const rows = stepsPanel.getByRole('listitem');
+  await expect(rows.first()).toContainText('Shop PromoRecipe · 3 layers');
+  await stepsPanel
+    .getByRole('button', { name: 'Show the layers in Shop Promo' })
+    .click();
+  // Its layers, newest on top, each with what is on it.
+  await expect(rows).toHaveText([
+    /^Shop PromoRecipe · 3 layers/,
+    /^Sale badgeLayer · 2 items/,
+    /^Text“SALE/,
+    /^ShapeEllipse/,
+    /^Price tagLayer · 1 item/,
+    /^Text“\$29”/,
+    /^Footer bandLayer · 2 items/,
+    /^Text“yourshop.com”/,
+    /^ShapeRectangle/,
+    /^Source/,
+  ]);
+
+  // Hiding the recipe hides every layer in it.
+  const recipeRow = rows.filter({ hasText: /^Shop Promo/ });
+  await recipeRow.hover();
+  await recipeRow.getByRole('button', { name: 'Hide Shop Promo' }).click();
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  expect(await middle(page)).toEqual(PHOTO);
+  await recipeRow.getByRole('button', { name: 'Show Shop Promo' }).click();
+
+  // Saved as a recipe, the layers stay layers on the next photo.
+  await stepsPanel.getByRole('button', { name: 'Save as recipe' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: 'Recipe name' }).fill('My promo');
+  await dialog.getByRole('button', { name: 'Save recipe' }).click();
+  await openWithPicker(
+    page,
+    [solidPhoto('second.png', 320, 200, PHOTO)],
+    ui(page).photosPanel.getByRole('button', { name: 'Open photo' }),
+  );
+  await toolsPanel
+    .getByRole('region', { name: 'Recipes' })
+    .getByRole('button', { name: /^My promo/ })
+    .click();
+  await expect(rows.first()).toContainText('My promoRecipe · 3 layers');
+  await expect(settingsPanel).toBeVisible();
 });

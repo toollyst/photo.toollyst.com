@@ -12,7 +12,12 @@ import {
 } from '@photo/engine';
 import { getTool, withCompanions } from '@photo/tools';
 
-import { type Photo, type Step, usePhotoStore } from '@/src/entities/photo';
+import {
+  inGroup,
+  type Photo,
+  type Step,
+  usePhotoStore,
+} from '@/src/entities/photo';
 
 /*
  * Quick view puts one recipe on every open photo, as a group flagged
@@ -78,7 +83,9 @@ export const quickGroupOf = (photo: Photo) =>
 /** The steps of a photo's Quick recipe, in order. */
 export function quickStepsOf(photo: Photo): Step[] {
   const group = quickGroupOf(photo);
-  return group ? photo.steps.filter((step) => step.groupId === group.id) : [];
+  return group
+    ? photo.steps.filter((step) => inGroup(photo.groups, step, group.id))
+    : [];
 }
 
 const quickGroup = (recipe: Applicable) => ({
