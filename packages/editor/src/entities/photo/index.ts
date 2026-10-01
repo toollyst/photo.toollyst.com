@@ -1,27 +1,24 @@
-export { type CreatedPhoto, createPhoto } from './lib/create-photo';
-export { renderSteps } from './lib/render-steps';
-export { freeWhereItWas, stepHandles } from './lib/step-handles';
 export {
   BOARD_TOOL,
   boardOf,
   groupSpan,
   inGroup,
-  inputAt,
   insertionIndex,
   inZoneOrder,
   isStepLocked,
   isStepOn,
   layerCount,
-  nodeOf,
   outerGroupId,
-  outputOf,
   type StepRow,
   selectedBoard,
-  sourceFrame,
   stepRows,
   stepZone,
   zoneSpans,
-} from './model/selectors';
+} from '@photo/engine-director';
+export { type CreatedPhoto, createPhoto } from './lib/create-photo';
+export { renderSteps } from './lib/render-steps';
+export { freeWhereItWas, stepHandles } from './lib/step-handles';
+export { inputAt, nodeOf, outputOf, sourceFrame } from './model/selectors';
 export {
   type PendingTool,
   type PhotoStore,

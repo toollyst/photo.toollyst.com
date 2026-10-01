@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
     '@photo/distribution-web',
     '@photo/editor',
     '@photo/engine',
+    '@photo/engine-director',
     '@photo/engine-tools',
     '@photo/platform',
     '@photo/platform-web',

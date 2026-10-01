@@ -1,0 +1,178 @@
+import {
+  type AnyTool,
+  defaultValues,
+  type FormValues,
+  fieldSpec,
+  type Knobs,
+  stableStringify,
+} from '@photo/engine';
+import { getTool } from '@photo/engine-tools';
+
+import type { PhotoDocument, Selection, Step, StepGroup } from './document';
+import { boardsFirst, inZoneOrder, outerGroupId } from './read';
+
+/**
+ * A change to one photo's document, worked out but not applied. Whoever
+ * holds the document (the editor's store) settles it, records it for undo
+ * under `label` and recalculates. The same edits serve a person's click and
+ * an agent's call.
+ */
+export type Edit<Result = undefined> = {
+  /** What undo calls it: "Add Resize". */
+  label: string;
+  steps: Step[];
+  /** Left out, the groups stay as they are. */
+  groups?: Record<string, StepGroup>;
+  selection: Selection;
+  /** Edits with the same key close together merge into one undo entry. */
+  key?: string;
+  /**
+   * A value still being dragged or typed: shown on the next frame (as a
+   * preview on large photos) and computed in full once it stops.
+   */
+  live?: boolean;
+  /** What the caller wanted to know, e.g. the id of the step added. */
+  result: Result;
+};
+
+/** Groups that still have steps, and the groups holding them; empty ones go. */
+function liveGroups(
+  groups: Record<string, StepGroup>,
+  steps: Step[],
+): Record<string, StepGroup> {
+  const used = new Set(steps.map((step) => step.groupId));
+  for (const id of [...used]) {
+    const parent = id ? groups[id]?.parentId : undefined;
+    if (parent) used.add(parent);
+  }
+  return Object.fromEntries(
+    Object.entries(groups).filter(([id]) => used.has(id)),
+  );
+}
+
+/** A selection of something that is still there; the output otherwise. */
+export function validSelection(
+  selection: Selection,
+  steps: Step[],
+  groups: Record<string, StepGroup>,
+): Selection {
+  if (
+    selection.kind === 'step' &&
+    !steps.some((step) => step.id === selection.stepId)
+  ) {
+    return { kind: 'output' };
+  }
+  if (
+    selection.kind === 'group' &&
+    !(
+      groups[selection.groupId] &&
+      steps.some((step) => step.groupId === selection.groupId)
+    )
+  ) {
+    return { kind: 'output' };
+  }
+  return selection;
+}
+
+/**
+ * The document an edit leaves, put in order: canvas operations first and
+ * export settings last wherever a step was put, each layer's own step first
+ * on it, no empty groups, and a selection that still exists.
+ */
+export function settle(
+  photo: PhotoDocument,
+  edit: Pick<Edit<unknown>, 'steps' | 'groups' | 'selection'>,
+): PhotoDocument {
+  const next = edit.groups ?? photo.groups;
+  const steps = boardsFirst(inZoneOrder(edit.steps), next);
+  const groups = liveGroups(next, steps);
+  return {
+    steps,
+    groups,
+    selection: validSelection(edit.selection, steps, groups),
+  };
+}
+
+/** Whether two documents have the same steps and groups (the selection aside). */
+export const sameSteps = (
+  a: Pick<PhotoDocument, 'steps' | 'groups'>,
+  b: Pick<PhotoDocument, 'steps' | 'groups'>,
+) =>
+  stableStringify(a.steps) === stableStringify(b.steps) &&
+  stableStringify(a.groups) === stableStringify(b.groups);
+
+/**
+ * Moves an insert position out of the middle of a group, to the group's end
+ * when moving down or its start when moving up, so groups stay together.
+ */
+export function landing(
+  steps: Step[],
+  at: number,
+  down: boolean,
+  groups: Record<string, StepGroup> = {},
+): number {
+  // A layer inside a recipe counts as the recipe: never split it either.
+  const outer = (step: Step | undefined) => outerGroupId(groups, step);
+  const groupId = outer(steps[at - 1]);
+  if (!groupId || outer(steps[at]) !== groupId) return at;
+  let edge = at;
+  if (down) while (outer(steps[edge]) === groupId) edge++;
+  else while (outer(steps[edge - 1]) === groupId) edge--;
+  return edge;
+}
+
+export const toolName = (toolId: string) => getTool(toolId)?.name ?? 'step';
+
+/** Keys of a tool's fields that pick other photos, e.g. a collage's photos. */
+export const photoFields = (tool: AnyTool) =>
+  Object.keys(tool.fields).filter(
+    (key) => fieldSpec(tool, key).type === 'photos',
+  );
+
+/** A new step's form, with empty photo pickers filled from `candidates` in order. */
+function initialValues(
+  tool: AnyTool,
+  values: FormValues | undefined,
+  candidates: string[],
+): FormValues {
+  const form = { ...defaultValues(tool), ...values };
+  for (const key of photoFields(tool)) {
+    const spec = fieldSpec(tool, key);
+    const current = form[key];
+    if (spec.type === 'photos' && Array.isArray(current) && !current.length) {
+      form[key] = candidates.slice(0, spec.max);
+    }
+  }
+  return form;
+}
+
+/**
+ * A tool's step, then a step for each of its companions (layers it adds as
+ * steps of their own, e.g. a date stamp), ready to add. The first is the
+ * tool's. `others` are the other open photos, for tools that combine photos.
+ */
+export function toolSteps(
+  tool: AnyTool,
+  values: FormValues | undefined,
+  knobs: Knobs | undefined,
+  others: string[],
+  groupId?: string,
+): Step[] {
+  const make = (
+    of: AnyTool,
+    given: FormValues | undefined,
+    pins: Knobs | undefined,
+  ): Step => ({
+    id: crypto.randomUUID(),
+    toolId: of.id,
+    values: initialValues(of, given, others),
+    enabled: true,
+    ...(groupId ? { groupId } : {}),
+    ...(pins ? { knobs: structuredClone(pins) } : {}),
+  });
+  const companions = (tool.companions?.() ?? []).flatMap((companion) => {
+    const of = getTool(companion.toolId);
+    return of ? [make(of, companion.values, companion.knobs)] : [];
+  });
+  return [make(tool, values, knobs), ...companions];
+}

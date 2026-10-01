@@ -6,9 +6,8 @@ import {
   renderEngine,
   type StepJob,
 } from '@photo/engine';
+import { inZoneOrder } from '@photo/engine-director';
 import { getTool, withCompanions } from '@photo/engine-tools';
-
-import { inZoneOrder } from '../model/selectors';
 
 /** One render at a time, so the worker never holds many images' pixels at once. */
 let queue: Promise<unknown> = Promise.resolve();

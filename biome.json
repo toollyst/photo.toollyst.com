@@ -243,6 +243,34 @@
           }
         }
       }
+    },
+    {
+      "includes": ["packages/engine-director/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/**",
+                      "@photo/**",
+                      "!@photo/engine",
+                      "!@photo/engine-tools",
+                      "react",
+                      "react-dom",
+                      "zustand"
+                    ],
+                    "message": "The director's functions are pure: only the engine and the tool catalogue, no store, no React, no MCP."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "plugins": [

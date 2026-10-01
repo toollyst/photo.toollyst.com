@@ -132,6 +132,9 @@ importers:
       '@photo/engine':
         specifier: workspace:*
         version: link:../engine
+      '@photo/engine-director':
+        specifier: workspace:*
+        version: link:../engine-director
       '@photo/engine-tools':
         specifier: workspace:*
         version: link:../engine-tools

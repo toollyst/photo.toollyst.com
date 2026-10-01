@@ -74,6 +74,7 @@ src/
 ```text
 packages/engine   @photo/engine  캔버스 엔진: 속성 스키마, 레이어 종류, 렌더 워커, 툴(신청서) 계약
 packages/engine-tools    @photo/engine-tools   툴 카탈로그: 폴더 하나가 툴 하나(defineTool 신청서)
+packages/engine-director @photo/engine-director 사진의 문서(단계·그룹·선택)를 읽고 고치는 순수 함수. 사람의 UI와 AI가 같이 씀
 packages/platform        @photo/platform        기기 인터페이스(Settings, FileStore, FileSaver, Clipboard)와 계약 테스트
 packages/platform-web    @photo/platform-web    브라우저 구현
 packages/platform-memory @photo/platform-memory 메모리 구현(테스트용)
@@ -83,6 +84,7 @@ packages/platform-memory @photo/platform-memory 메모리 구현(테스트용)
 - FSD 레이어가 아니라 외부 패키지처럼 취급합니다. `src/`의 어느 레이어든 `@photo/engine`, `@photo/engine-tools`를 import할 수 있습니다.
 - `@photo/engine`은 앱(`@/...`)과 `@photo/engine-tools`를 import하지 않습니다. React는 타입으로만 씁니다. 외부에는 `index.ts`로만 노출합니다.
 - `@photo/engine-tools`는 `@photo/engine`과 아이콘(`lucide-react`)만 import합니다. 픽셀 처리 코드나 UI 코드를 두지 않습니다.
+- `@photo/engine-director`는 `@photo/engine`과 `@photo/engine-tools`만 import합니다. 스토어, React, 렌더 워커, MCP를 모릅니다.
 - `@photo/platform`은 아무것도 import하지 않고, 구현(`platform-*`)은 `@photo/platform`만 import합니다.
 - 이 경계는 Biome(`noRestrictedImports`)이 검사합니다.
 - 워커 전용 코드(`layers/*/render.ts`, `render/worker.ts`)는 메인 스레드 코드에서 import하지 않습니다.
@@ -99,11 +101,14 @@ packages/platform-memory @photo/platform-memory 메모리 구현(테스트용)
 | Start 탭 내용 | `packages/site/src/pages/home`, 도구 페이지 `packages/site/src/pages/tool`(내용은 `content/<slug>.ts`), 도구 목록 `packages/site/src/pages/tools-index` |
 | Samples 탭 | `packages/editor/src/features/samples` — 코드로 그린 샘플 사진 한 장에 기본 프리셋을 모두 적용해, 쓰는 곳(인스타그램, 쇼핑몰, 이메일 등)별로 보여 줌. 파일도 저장도 없음. 카드를 누르면 그 프리셋이 적용된 사진으로 열림. 닫을 수 있고 Start의 "See samples"로 다시 열림. 기본 프리셋을 추가하면 `model/uses.ts`에 태그, 제목, 한 줄 팁도 추가(`apps/web/test-e2e/samples.spec.ts`가 검사). 보정 레시피 섹션(`compare: true`)은 카드 왼쪽 절반에 원본을 보여 주고, 팁에 설정값을 씀("Shadows +60, highlights −40"). 카드의 `?`는 단계마다 설정값을 모두 보여 줌(`lib/step-recipe.ts`). 모델을 쓰는 프리셋(`heavy` 레이어 포함)은 이 탭이 절대 계산하지 않으므로, 미리 만든 원본과 결과를 assets CDN에 올리고 `example`로 연결 |
 | 창 | `packages/editor/src/widgets/` — `photos-panel`, `steps-panel`, `photo-canvas`, `editor-tabs`, `tools-panel`, `settings-panel`, `status-bar`, `app-header`, `mobile-nav`, `command-palette`, `quick-view` |
-| 사진과 파이프라인 | `packages/editor/src/entities/photo` — 단계(툴 신청서) 목록, 렌더 워커 연동, Undo/Redo (zustand) |
+| 사진과 파이프라인 | `packages/editor/src/entities/photo` — 열린 사진, 결과, 렌더 워커 연동, Undo/Redo (zustand). 단계를 고치는 로직은 여기에 없음: 스토어 액션은 `@photo/engine-director`의 편집을 커밋만 함(아래 "편집은 순수 함수") |
 | 캔버스 엔진과 툴 | `packages/engine`, `packages/engine-tools` (위 "FSD 밖의 모듈") |
 | 공통 동작 | `packages/editor/src/features/` — `open-photo`(HEIC는 열 때 JPEG로 바꿈. Safari는 자체 디코딩, 나머지는 libheif를 CDN에서 불러옴. 드롭하거나 붙여넣은 `.cube` 파일은 사진에 LUT로 들어감: Quick은 모든 사진에 Apply LUT 레시피, Pro는 편집 중인 사진에 단계. 이 동작은 `packages/editor/src/pages/workspace`가 `handleLutFiles`로 정함), `edit-steps`("Use these layers on all photos": 단계를 다른 모든 사진에 복사. 사진을 합치는 단계는 복사하지 않음. toast의 Undo로 한 번에 되돌림), `undo-redo`, `compare-view`(캔버스 표시), `step-form`(툴 폼, 수동 레이어는 Content·Placement·Area·Mask·Blend 섹션, lab 인스펙터), `canvas-handles`(크롭 프레임, 오버레이 상자와 드래그 중 X·Y/W·H/각도 표시. 단계에 끌 수 있는 핸들이 있는지는 `stepHandles()`. 폰에서 새 단계에 상자가 있으면 Canvas 탭을 엶. `CanvasPicker`: 보이는 프레임에 그려진 텍스트·이미지·도형을 hover하면 윤곽과 이름, 클릭하면 그 단계를 선택. 프레임을 바꾸는 단계(crop, resize) 앞의 레이어는 고르지 않음. 수동 레이어를 선택하면 `ImageStage`의 `rulers`가 이미지 px 눈금자와 상자 범위를 보여 줌. 마스크는 `maskHandles()`: 사각형·타원은 점선 프레임(`RectHandles` `variant="mask"`), 선형 그라디언트는 두 점(`LineHandles`), 브러시는 칠하기(`BrushHandles`, Paint/Erase와 크기는 `useBrush`, 한 획이 Undo 하나). 상자와 마스크가 둘 다 있으면 캔버스 툴바의 "Edit the mask"로 바꾸고, 마스크 종류를 고르면 마스크 편집으로 넘어감), `add-layer`(Layers 창 머리의 "Add layer" 메뉴와 `addLayer()`. Tools 창의 Elements 탭과 ⌘K의 Elements 그룹도 같은 `layerMenu`를 씀), `download-image`(Photos 창의 "Download all": 모든 사진의 출력을 ZIP 하나로. 분할 출력은 파일마다, PDF 출력은 PDF로), `workspace-layout`, `photo-history`(OPFS), `command-palette`(입력한 단어가 모두 들어 있는 항목만 보여 줌), `histogram`(Settings 창 맨 위. 선택한 노드를 256px 사본으로 받아 메인 스레드에서 셈. Tone Curve 편집기 뒤에도 그 단계의 입력 히스토그램이 흐리게 깔림: step-form의 `CurveBackdrop` context를 settings-panel이 채움, Quick에는 없음), `theme-toggle`, `presets`, `samples`, `starred`(별표한 도구와 프리셋을 목록 맨 위에 고정. localStorage에 저장하고, 도구는 boot script로 첫 페인트부터 보여 줌), `guided-tour`(driver.js 안내 투어. 첫 방문 때 Start(`/`)에서만 저절로 시작하고, Start의 "Take the tour"와 ⌘K로 다시 봄. 화면에 보이는 창만 가리키고, 가리킬 곳은 `data-tour` 속성과 `.ws-*` 클래스. 창 구조를 바꾸면 `model/steps.ts`도 고침) |
 
 - 상태는 zustand 스토어로 관리하고, 각 슬라이스의 `model/`에 둡니다.
+- **편집은 순수 함수입니다**(`packages/engine-director`). 사진에 한 일은 문서 `PhotoDocument { steps, groups, selection }`이고, 고치는 일은 모두 `(문서, 입력) → Edit { label, steps, groups?, selection, key?, live?, result }`입니다(`insertStep`, `addBoard`, `addLayer`, `applySteps`, `moveStep`, `duplicate` …, 할 일이 없으면 `null`). 인자를 바꾸지 않습니다. 스토어(`entities/photo`)는 `edit(photoId, (photo, others) => …)`로 받아 정리(`settle`: canvas → layer → export 순서, 판의 단계 먼저, 빈 그룹 제거, 선택 확인)하고 Undo에 기록하고 다시 계산합니다. `key`가 같은 편집은 Undo 하나로 합쳐지고, `live`는 슬라이더처럼 계속 바뀌는 값(미리보기 후 원본 크기 계산)입니다.
+  - 새 편집은 `engine-director`에 함수와 Vitest 테스트(`packages/engine-director/test`)를 먼저 만들고, 스토어나 기능은 그것을 `edit`으로 커밋합니다. 스토어나 UI 코드에 단계 배열을 직접 고치는 로직을 쓰지 않습니다. 나중의 AI 도구(document provider)가 같은 함수를 부릅니다.
+  - 문서를 읽는 함수(`stepRows`, `groupSpan`, `stepZone`, `selectedBoard`, `isStepOn` …)와 워커에 보낼 작업(`jobsOf`)도 `engine-director`에 있고, `entities/photo`가 다시 내보냅니다. 결과(프레임, 출력 파일)를 읽는 것(`nodeOf`, `inputAt`, `outputOf`)만 `entities/photo`에 남습니다.
 - 정적 HTML과 첫 렌더가 달라지지 않도록, 브라우저에서만 알 수 있는 값(localStorage, OPFS, 테마)은 mount 후에 반영합니다.
 
 ### 캔버스 엔진과 툴

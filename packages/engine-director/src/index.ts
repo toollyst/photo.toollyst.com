@@ -1,0 +1,58 @@
+// A photo's document (steps, groups, selection) and every way to read and
+// edit it, as pure functions. The editor's store commits what these return;
+// the AI's tools (director-providers) call the same ones. Nothing here knows
+// about a store, React, the render worker or MCP.
+
+export type { PhotoDocument, Selection, Step, StepGroup } from './document';
+export {
+  type Edit,
+  photoFields,
+  sameSteps,
+  settle,
+  validSelection,
+} from './edit';
+export {
+  addBoard,
+  appendTool,
+  applySteps,
+  cloneGroup,
+  copySteps,
+  duplicate,
+  editStepProp,
+  editStepProps,
+  groupIntoBoard,
+  insertStep,
+  moveGroup,
+  moveGroupTo,
+  moveStep,
+  removeGroup,
+  removeStep,
+  renameGroup,
+  setGroupStrength,
+  setStepKnobs,
+  toggleGroup,
+  toggleLock,
+  toggleStep,
+  ungroup,
+  updateStepValues,
+} from './edits';
+export { jobOf, jobsOf, stepRefs } from './jobs';
+export { addLayer, nextLayerName } from './layers';
+export {
+  BOARD_TOOL,
+  boardOf,
+  boardsFirst,
+  groupSpan,
+  inGroup,
+  insertionIndex,
+  inZoneOrder,
+  isStepLocked,
+  isStepOn,
+  layerCount,
+  outerGroupId,
+  type StepRow,
+  selectedBoard,
+  stepRows,
+  stepZone,
+  zoneSpans,
+} from './read';

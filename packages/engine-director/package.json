@@ -1,0 +1,22 @@
+{
+  "name": "@photo/engine-director",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A photo's document (its steps, groups and selection) and every way to read and edit it, as pure functions. The editor's store and the AI's tools call the same ones.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@photo/engine": "workspace:*",
+    "@photo/engine-tools": "workspace:*"
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*",
+    "@types/react": "^19.3.0"
+  }
+}

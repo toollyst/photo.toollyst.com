@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@photo/engine": "workspace:*",
+    "@photo/engine-director": "workspace:*",
     "@photo/engine-tools": "workspace:*",
     "@photo/platform": "workspace:*",
     "@photo/ui": "workspace:*",

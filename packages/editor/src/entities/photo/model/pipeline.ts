@@ -1,19 +1,9 @@
-import {
-  atStrength,
-  isLookOnly,
-  materialize,
-  type OutputReport,
-  photoRefs,
-  renderEngine,
-  type StepJob,
-  valuesOf,
-} from '@photo/engine';
+import { type OutputReport, renderEngine, valuesOf } from '@photo/engine';
+import { jobsOf, stepRefs } from '@photo/engine-director';
 import { getTool } from '@photo/engine-tools';
 import { createImageAsset, type ImageAsset } from '../../../shared/lib/image';
 
-import { isStepOn } from './selectors';
 import { usePhotoStore } from './store';
-import type { Photo, Step } from './types';
 
 /*
  * Sends a photo's steps to the render worker and keeps the store in step with
@@ -79,41 +69,6 @@ export function cancelPipeline(photoId: string) {
   renderEngine.close(photoId);
 }
 
-/** Other photos these steps read, e.g. the photos in a collage. */
-export function stepRefs(steps: Step[]): string[] {
-  return steps.flatMap((step) => {
-    const tool = step.enabled ? getTool(step.toolId) : undefined;
-    return tool ? photoRefs(materialize(tool, step)) : [];
-  });
-}
-
-/**
- * A step as the worker sees it. `on` is false when it or its group is
- * bypassed. A group's strength dials down the steps that are only a look.
- */
-function jobOf(photo: Photo, step: Step): StepJob {
-  const tool = getTool(step.toolId);
-  if (!tool) return { id: step.id, enabled: false, layers: [] };
-  const layers = materialize(tool, step);
-  // A recipe's strength reaches the layers inside it too.
-  const group = step.groupId ? photo.groups[step.groupId] : undefined;
-  const strength =
-    group?.strength ??
-    (group?.parentId ? photo.groups[group.parentId]?.strength : undefined);
-  const board =
-    step.groupId && photo.groups[step.groupId]?.board ? step.groupId : null;
-  return {
-    id: step.id,
-    enabled: isStepOn(photo, step),
-    ...(board ? { board } : {}),
-    ...(board && photo.groups[board]?.adjusts ? { boardFrom: 'below' } : {}),
-    layers:
-      strength !== undefined && strength < 100 && isLookOnly(layers)
-        ? atStrength(layers, strength / 100)
-        : layers,
-  };
-}
-
 async function run(photoId: string) {
   const store = usePhotoStore.getState;
   const photo = store().photos[photoId];
@@ -141,7 +96,7 @@ async function run(photoId: string) {
   try {
     const result = await renderEngine.run(
       photoId,
-      photo.steps.map((step) => jobOf(photo, step)),
+      jobsOf(photo),
       {
         onPreview: (report) => {
           if (!current()) return;
