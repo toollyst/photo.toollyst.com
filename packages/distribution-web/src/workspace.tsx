@@ -4,12 +4,12 @@ import {
   canvasPanel,
   quickPanel,
   registerPanels,
-  samplesPanel,
   WorkspaceShell,
 } from '@photo/editor';
 import { layersPanel } from '@photo/editor-layers';
 import { photosPanel } from '@photo/editor-photos';
 import { propertiesPanel } from '@photo/editor-properties';
+import { samplesPanel } from '@photo/editor-samples';
 import { toolsPanel } from '@photo/editor-tools';
 import { workspaceAds } from './ads';
 

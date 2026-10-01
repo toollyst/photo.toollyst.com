@@ -1,6 +1,5 @@
+import { renderSteps } from '@photo/editor';
 import type { PresetDefinition } from '@photo/engine';
-
-import { renderSteps } from '../../../entities/photo';
 
 import { sampleImage } from './sample-image';
 

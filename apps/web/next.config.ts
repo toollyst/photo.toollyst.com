@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
     '@photo/editor-layers',
     '@photo/editor-tools',
     '@photo/editor-properties',
+    '@photo/editor-samples',
     '@photo/engine',
     '@photo/engine-director',
     '@photo/engine-tools',

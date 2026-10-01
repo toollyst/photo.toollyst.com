@@ -1,5 +1,5 @@
+import { definePanel } from '@photo/editor';
 import { SparklesIcon } from 'lucide-react';
-import { definePanel } from '../../shared/panels';
 import { SamplesGallery } from './ui/samples-gallery';
 
 /** Samples: every built-in recipe on a sample photo, in place of Start. */

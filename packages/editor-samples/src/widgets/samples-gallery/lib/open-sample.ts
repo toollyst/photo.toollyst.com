@@ -1,10 +1,6 @@
+import { createPhoto, type Photo, usePhotoStore } from '@photo/editor';
 import type { PresetDefinition } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
-import {
-  createPhoto,
-  type Photo,
-  usePhotoStore,
-} from '../../../entities/photo';
 
 import { sampleImage } from './sample-image';
 

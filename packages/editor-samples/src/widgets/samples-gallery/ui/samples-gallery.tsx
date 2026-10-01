@@ -1,6 +1,15 @@
 'use client';
 
 import {
+  formatBytes,
+  formatDimensions,
+  formatImageType,
+  percentChange,
+  SAMPLE_SECTIONS,
+  type SampleUse,
+} from '@photo/editor';
+import { Image } from '@photo/editor/host';
+import {
   defaultValues,
   hasHeavyLayer,
   materialize,
@@ -8,18 +17,10 @@ import {
 } from '@photo/engine';
 import { getTool, presets, withCompanions } from '@photo/engine-tools';
 import { Skeleton } from '@photo/ui/components/skeleton';
+import { cn } from '@photo/ui/lib/utils';
 import { HelpTip } from '@photo/ui-fields';
 import { ImageIcon, LayersIcon, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { SAMPLE_SECTIONS, type SampleUse } from '../../../features/samples';
-import { Image } from '../../../shared/host';
-import {
-  formatBytes,
-  formatDimensions,
-  formatImageType,
-  percentChange,
-} from '../../../shared/lib/format';
-import { cn } from '../../../shared/lib/utils';
 import { openSample } from '../lib/open-sample';
 import { renderPresetSample, type SampleResult } from '../lib/render-preset';
 import { sampleImage } from '../lib/sample-image';

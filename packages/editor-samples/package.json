@@ -1,0 +1,27 @@
+{
+  "name": "@photo/editor-samples",
+  "private": true,
+  "type": "module",
+  "description": "The Samples gallery: every built-in recipe on a sample photo, by where it is used.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@photo/editor": "workspace:*",
+    "@photo/engine": "workspace:*",
+    "@photo/engine-tools": "workspace:*",
+    "@photo/ui": "workspace:*",
+    "@photo/ui-fields": "workspace:*",
+    "lucide-react": "^1.48.0",
+    "react": "19.3.0"
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0"
+  }
+}

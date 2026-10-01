@@ -1,4 +1,4 @@
-import { canvasToBlob } from '../../../shared/lib/image';
+import { canvasToBlob } from '@photo/editor';
 
 /*
  * The sample photo is drawn in code, so it ships with no image file and is

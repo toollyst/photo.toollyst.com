@@ -180,4 +180,3 @@ export { Panel, scrollAreaClass } from './shared/ui/panel';
 // (packages/editor-*), and its line here goes with it.
 export { canvasPanel } from './widgets/photo-canvas';
 export { quickPanel } from './widgets/quick-view';
-export { samplesPanel } from './widgets/samples-gallery';
