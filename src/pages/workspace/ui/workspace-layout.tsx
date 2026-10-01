@@ -1,5 +1,7 @@
 'use client';
 
+import type { Lut } from '@photo/engine';
+import { getTool } from '@photo/tools';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
@@ -7,14 +9,22 @@ import { usePhotoStore } from '@/src/entities/photo';
 import { useAppViewStore, ViewBootScript } from '@/src/features/app-view';
 import { stepHandles } from '@/src/features/canvas-handles';
 import { useCommandPaletteShortcut } from '@/src/features/command-palette';
-import { FileDropArea, usePastePhotos } from '@/src/features/open-photo';
+import {
+  FileDropArea,
+  handleLutFiles,
+  usePastePhotos,
+} from '@/src/features/open-photo';
 import {
   HistoryBootScript,
   HistoryDialog,
   startHistorySync,
   useHistoryStore,
 } from '@/src/features/photo-history';
-import { startQuickSync } from '@/src/features/presets';
+import {
+  applyQuickRecipe,
+  startQuickSync,
+  toolRecipe,
+} from '@/src/features/presets';
 import { SamplesGallery, useSamplesStore } from '@/src/features/samples';
 import { FeedbackDialog } from '@/src/features/send-feedback';
 import { StarredBootScript } from '@/src/features/starred';
@@ -80,6 +90,26 @@ const appDetails = () => {
 };
 
 /**
+ * A dropped or pasted LUT goes on the photos: in Quick as the Apply LUT
+ * recipe on every photo, in Pro as a step on the photo being edited.
+ */
+function putLut(lut: Lut) {
+  const tool = getTool('apply-lut');
+  if (!tool) return;
+  if (useAppViewStore.getState().view === 'quick') {
+    const recipe = toolRecipe(tool);
+    applyQuickRecipe({
+      ...recipe,
+      steps: recipe.steps.map((step) => ({ ...step, values: { lut } })),
+    });
+    return;
+  }
+  const { activeId, photos, insertStep } = usePhotoStore.getState();
+  const photo = activeId ? photos[activeId] : undefined;
+  if (photo) insertStep(photo.id, tool.id, photo.steps.length, { lut });
+}
+
+/**
  * The persistent workspace shell. Desktop shows every window; below `lg` the
  * bottom tabs show one view at a time. `children` is the route's own content,
  * shown on the Start tab.
@@ -90,6 +120,7 @@ export function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   useUndoRedoShortcuts();
   useCommandPaletteShortcut();
   useEffect(() => startHistorySync(), []);
+  useEffect(() => handleLutFiles(putLut), []);
   useEffect(() => {
     useAppViewStore.getState().load();
     return startQuickSync(() => useAppViewStore.getState().view === 'quick');

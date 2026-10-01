@@ -1,6 +1,9 @@
 import {
+  cubeFile,
+  dragFiles,
   expect,
   expectNoHorizontalOverflow,
+  INVERT_CUBE,
   LONG_NAME,
   openWithPicker,
   outputPixels,
@@ -457,16 +460,6 @@ test('the tone curve bends tones per channel, by keyboard and pointer', async ({
   expect(await output()).toEqual([64, 64, 64]);
 });
 
-/** A 2-point .cube that turns every color into its opposite. */
-const INVERT_CUBE = [
-  'TITLE "Invert"',
-  '# corners, red fastest',
-  'LUT_3D_SIZE 2',
-  ...[0, 1].flatMap((b) =>
-    [0, 1].flatMap((g) => [0, 1].map((r) => `${1 - r} ${1 - g} ${1 - b}`)),
-  ),
-].join('\n');
-
 test('a LUT from a .cube file recolors the photo, at the strength set', async ({
   page,
 }) => {
@@ -489,11 +482,7 @@ test('a LUT from a .cube file recolors the photo, at the strength set', async ({
   ).toBeVisible();
   await expect(stepsPanel).toContainText('No LUT yet');
 
-  await file.setInputFiles({
-    name: 'invert.cube',
-    mimeType: 'text/plain',
-    buffer: Buffer.from(INVERT_CUBE),
-  });
+  await file.setInputFiles(cubeFile());
   await expect(
     settingsPanel.getByText('Invert', { exact: true }),
   ).toBeVisible();
@@ -529,6 +518,23 @@ test('a LUT from a .cube file recolors the photo, at the strength set', async ({
     .getByRole('button', { name: 'Remove the lut file' })
     .click();
   await expect(stepsPanel).toContainText('No LUT yet');
+});
+
+test('a .cube file dropped on the workspace goes on the photo as a LUT', async ({
+  page,
+}) => {
+  const { stepsPanel, canvas } = ui(page);
+  // Nothing to put it on yet.
+  await dragFiles(canvas, [cubeFile()]);
+  await expect(page.getByText('Open a photo first')).toBeVisible();
+
+  await openWithPicker(page, [
+    solidPhoto('color.png', 120, 80, [200, 100, 40]),
+  ]);
+  await dragFiles(canvas, [cubeFile()]);
+  await expect(stepsPanel).toContainText(/Apply LUT\s*Invert/);
+  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
+  expect(await outputPixels(page, [[0.5, 0.5]])).toEqual([[55, 155, 215]]);
 });
 
 test('adjust light & color has the tone sliders too', async ({ page }) => {

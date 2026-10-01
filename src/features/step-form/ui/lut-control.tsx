@@ -1,32 +1,13 @@
 'use client';
 
-import {
-  encodeLut,
-  type Lut,
-  type LutProp,
-  NO_LUT,
-  parseCube,
-  resampleLut,
-} from '@photo/engine';
+import { type Lut, type LutProp, NO_LUT } from '@photo/engine';
 import { FileUpIcon, XIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { shortenMiddle } from '@/src/shared/lib/format';
+import { lutFromFile } from '@/src/shared/lib/lut-file';
 import { IconButton } from '@/src/shared/ui/icon-button';
 import { Button } from '@/src/shared/ui/shadcn/button';
 import { toast } from '@/src/shared/ui/shadcn/toast';
-
-/** Big enough for a 65-point 3D table written out with long decimals. */
-const MAX_FILE = 40 * 1024 * 1024;
-
-/** Reads a `.cube` file into the small table a step keeps. */
-async function lutFromFile(file: File): Promise<Lut> {
-  if (file.size > MAX_FILE) throw new Error('The file is over 40 MB.');
-  const parsed = parseCube(await file.text());
-  return {
-    name: parsed.title || file.name.replace(/\.cube$/i, ''),
-    data: encodeLut(resampleLut(parsed)),
-  };
-}
 
 /** A LUT from a `.cube` file: its name, a button to pick another, and one to take it off. */
 export function LutControl({

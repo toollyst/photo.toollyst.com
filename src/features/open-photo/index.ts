@@ -1,5 +1,6 @@
 export { usePastePhotos } from './lib/use-paste-photos';
 export {
+  handleLutFiles,
   openPhotoFiles,
   openPhotosFromPicker,
 } from './model/open-photos';

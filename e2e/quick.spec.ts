@@ -3,11 +3,13 @@ import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 
 import {
+  cubeFile,
   expect,
   expectNoHorizontalOverflow,
   LONG_NAME,
   openWithPicker,
   outputPixels,
+  pasteFiles,
   photo,
   solidPhoto,
   stubCutoutModel,
@@ -727,6 +729,25 @@ test('a sample opens wearing its recipe, ready to change', async ({ page }) => {
   // Another look replaces it rather than stacking on it.
   await recipe(page, 'Golden Hour').click();
   await expect(panel.getByText('2 steps', { exact: true })).toBeVisible();
+});
+
+test('a pasted .cube LUT goes on every photo as a recipe', async ({ page }) => {
+  await page.goto('/');
+  await openWithPicker(page, [
+    solidPhoto('one.png', 120, 80, [200, 100, 40]),
+    solidPhoto('two.png', 120, 80, [200, 100, 40]),
+  ]);
+  await pasteFiles(page, [cubeFile()]);
+  const { panel, tray } = quick(page);
+  await expect(panel.getByRole('heading', { name: 'Apply LUT' })).toBeVisible();
+  await expect(panel.getByText('Invert', { exact: true })).toBeVisible();
+  await expect(recipe(page, 'Apply LUT')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await tray.getByRole('button', { name: 'one.png', exact: true }).click();
+  await expect(panel.getByText('Invert', { exact: true })).toBeVisible();
+  expect(await stagePixel(page)).toEqual([55, 155, 215]);
 });
 
 test('long names never push Quick sideways', async ({ page }) => {

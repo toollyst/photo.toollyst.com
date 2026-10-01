@@ -1,4 +1,4 @@
-import type { Size } from '@photo/engine';
+import type { Lut, Size } from '@photo/engine';
 import { createPhoto, type Photo, usePhotoStore } from '@/src/entities/photo';
 import {
   extensionFor,
@@ -10,6 +10,7 @@ import {
   isSupportedImage,
   OPENABLE_IMAGE_ACCEPT,
 } from '@/src/shared/lib/image';
+import { isLutFile, lutFromFile } from '@/src/shared/lib/lut-file';
 import { toast } from '@/src/shared/ui/shadcn/toast';
 
 import { heicToJpeg } from '../lib/heic';
@@ -17,9 +18,55 @@ import { heicToJpeg } from '../lib/heic';
 /** How long opening may take before it says so. */
 const SLOW_OPEN_MS = 400;
 
-/** Adds photos to the workspace and opens the last one. Returns the new photo ids. */
+let lutHandler: ((lut: Lut) => void) | null = null;
+
+/**
+ * What a `.cube` file opened with photos does, set by the workspace: put the
+ * LUT on the photos. Returns a function that stops handling them.
+ */
+export function handleLutFiles(handler: (lut: Lut) => void) {
+  lutHandler = handler;
+  return () => {
+    if (lutHandler === handler) lutHandler = null;
+  };
+}
+
+/** Gives each LUT file to the workspace once the photos are open. */
+async function openLuts(files: File[]) {
+  for (const file of files) {
+    if (!lutHandler || !usePhotoStore.getState().order.length) {
+      toast.add({
+        type: 'info',
+        title: 'Open a photo first',
+        description: `Then drop ${shortenMiddle(file.name)} again to put its colors on the photo.`,
+      });
+      continue;
+    }
+    try {
+      lutHandler(await lutFromFile(file));
+    } catch (error) {
+      toast.add({
+        type: 'error',
+        title: `Couldn’t read ${shortenMiddle(file.name)}`,
+        description:
+          error instanceof Error ? error.message : 'It is not a .cube file.',
+      });
+    }
+  }
+}
+
+/**
+ * Adds photos to the workspace and opens the last one. A `.cube` LUT file
+ * among them goes on the photos. Returns the new photo ids.
+ */
 export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
-  const list = [...files];
+  const all = [...files];
+  const luts = all.filter(isLutFile);
+  const list = all.filter((file) => !isLutFile(file));
+  if (!list.length) {
+    await openLuts(luts);
+    return [];
+  }
   const supported = list.filter(
     (file) => isSupportedImage(file) || isHeic(file),
   );
@@ -83,6 +130,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   if (busy) toast.close(busy);
   usePhotoStore.getState().addPhotos(photos);
   if (scaled.length) announceScaled(scaled);
+  await openLuts(luts);
   return photos.map((photo) => photo.id);
 }
 

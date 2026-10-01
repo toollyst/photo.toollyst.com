@@ -1,13 +1,15 @@
 import { useEffect } from 'react';
 
+import { isLutFile } from '@/src/shared/lib/lut-file';
+
 import { openPhotoFiles } from '../model/open-photos';
 
-/** Opens images pasted anywhere in the app (⌘V / Ctrl+V). */
+/** Opens images, and `.cube` LUTs, pasted anywhere in the app (⌘V / Ctrl+V). */
 export function usePastePhotos() {
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
-      const files = [...(event.clipboardData?.files ?? [])].filter((file) =>
-        file.type.startsWith('image/'),
+      const files = [...(event.clipboardData?.files ?? [])].filter(
+        (file) => file.type.startsWith('image/') || isLutFile(file),
       );
       if (!files.length) return;
       event.preventDefault();

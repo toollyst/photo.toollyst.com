@@ -228,6 +228,26 @@ export async function jpegWithExif(
   };
 }
 
+/** A 2-point .cube LUT that turns every color into its opposite. */
+export const INVERT_CUBE = [
+  'TITLE "Invert"',
+  '# corners, red fastest',
+  'LUT_3D_SIZE 2',
+  ...[0, 1].flatMap((b) =>
+    [0, 1].flatMap((g) => [0, 1].map((r) => `${1 - r} ${1 - g} ${1 - b}`)),
+  ),
+].join('\n');
+
+export const cubeFile = (
+  name = 'invert.cube',
+  text = INVERT_CUBE,
+): TestFile => ({
+  name,
+  // Systems give .cube files no image type, often none at all.
+  mimeType: '',
+  buffer: Buffer.from(text),
+});
+
 export const textFile = (name = 'notes.txt'): TestFile => ({
   name,
   mimeType: 'text/plain',
