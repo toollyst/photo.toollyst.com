@@ -743,6 +743,7 @@ test('clicking the text on the photo goes to the box that changes it', async ({
   const caption = panel.getByRole('textbox', { name: 'Caption' });
   await expect(caption).not.toBeFocused();
   const image = stage.getByRole('img', { name: 'plain.png, Caption Bar' });
+  await expect(image).toBeVisible();
   const box = await image.boundingBox();
   if (!box) throw new Error('no image');
   await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.9);

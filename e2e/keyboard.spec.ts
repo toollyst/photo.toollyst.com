@@ -142,3 +142,47 @@ test('⌘K lists the layer actions with their keys', async ({ page }) => {
     'Layer · 2 items',
   );
 });
+
+test('⌘-click picks several, and ⌘G puts them on one layer', async ({
+  page,
+}) => {
+  const { stepsPanel } = ui(page);
+  const rows = stepsPanel.getByRole('listitem');
+  await addLayer(page, 'Adjustment', 'Brightness & color');
+  await addLayer(page, 'Adjustment', 'Curves');
+  await expect(rows).toHaveText([/^Curves/, /^Brightness & color/, /^Source/]);
+
+  await stepsPanel.getByRole('button', { name: /^Curves/ }).click();
+  await stepsPanel
+    .getByRole('button', { name: /^Brightness & color/ })
+    .click({ modifiers: ['ControlOrMeta'] });
+  await expect(
+    stepsPanel.getByRole('button', { name: /^Brightness & color/ }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('ControlOrMeta+g');
+  await expect(rows).toHaveText([
+    /^Layer 1Layer · 2 items/,
+    /^Curves/,
+    /^Brightness & color/,
+    /^Source/,
+  ]);
+  // One undo takes them off the layer again.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(rows).toHaveText([/^Curves/, /^Brightness & color/, /^Source/]);
+});
+
+test('? lists the keyboard shortcuts, and ⌘K opens the same list', async ({
+  page,
+}) => {
+  await blur(page);
+  await page.keyboard.press('?');
+  const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Group on a layer / ungroup');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('shortcuts');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeVisible();
+});
