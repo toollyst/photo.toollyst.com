@@ -1,6 +1,6 @@
 'use client';
 
-import { fieldSpec, type Size } from '@photo/engine';
+import { fieldSpec, fitAspect, type Placement, type Size } from '@photo/engine';
 import { getTool } from '@photo/tools';
 import {
   LoaderCircleIcon,
@@ -10,13 +10,19 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { outputOf, type Photo, usePhotoStore } from '@/src/entities/photo';
-import { CanvasPicker, placedItems } from '@/src/features/canvas-handles';
-import { ImageStage } from '@/src/features/compare-view';
+import {
+  CanvasPicker,
+  placedItems,
+  RectHandles,
+  TransformHandles,
+} from '@/src/features/canvas-handles';
+import { ImageStage, stageOf } from '@/src/features/compare-view';
 import { isLook, quickGroupOf, quickStepsOf } from '@/src/features/presets';
 import { matchesQuery } from '@/src/shared/lib/use-media-query';
 import { cn } from '@/src/shared/lib/utils';
 import { Button } from '@/src/shared/ui/shadcn/button';
 import { ADJUST_PANEL_ID } from '../lib/ids';
+import { type OnPhotoInput, onPhotoInput } from '../lib/on-photo';
 
 /**
  * Texts on the finished photo whose words the recipe pins, each with the
@@ -52,6 +58,61 @@ function pinnedTexts(photo: Photo, frame: Size) {
   );
 }
 
+/** The frame or box of a pinned place on the photo, to drag. Only this photo's moves. */
+function PhotoInputHandles({
+  photoId,
+  input,
+}: {
+  photoId: string;
+  input: OnPhotoInput;
+}) {
+  const { step, handles, frame } = input;
+  // Width / height of the picture a box follows, e.g. a logo.
+  const shapeAspect = usePhotoStore((s) => {
+    const id = handles.shapeOf;
+    const other = id ? s.photos[id] : undefined;
+    if (!id || !other) return 0;
+    const size = outputOf(other, s.results[id]);
+    return size.height ? size.width / size.height : 0;
+  });
+  const store = usePhotoStore.getState;
+  if (handles.type === 'transform') {
+    return (
+      <TransformHandles
+        placement={handles.value as Placement}
+        aspect={shapeAspect || handles.measured}
+        image={frame}
+        label={handles.label.replace(/ frame$/, ' box')}
+        onChange={(placement) => {
+          // Text in a fixed spot is placed by hand once it moves.
+          if (handles.anchored) {
+            store().editStepProps(photoId, step.id, [
+              [handles.anchored.path, handles.anchored.free],
+              [handles.path, placement],
+            ]);
+          } else {
+            store().editStepProp(photoId, step.id, handles.path, placement);
+          }
+        }}
+      />
+    );
+  }
+  return (
+    <RectHandles
+      rect={fitAspect(handles.rect, handles.aspect, frame)}
+      image={frame}
+      aspect={handles.aspect}
+      label={handles.label}
+      // Over the finished photo the effect stays in view; a crop dims the rest.
+      variant={input.final ? 'mask' : 'crop'}
+      ellipse={input.ellipse}
+      onChange={(rect) =>
+        store().editStepProp(photoId, step.id, handles.path, rect)
+      }
+    />
+  );
+}
+
 /** Quick view's picture: the active photo as it will save; the original while Compare is held. */
 export function QuickStage({
   photoId,
@@ -83,9 +144,16 @@ export function QuickStage({
   const recipe = quickGroupOf(photo)?.name;
   const changed = photo.steps.length > 0;
   const before = holding && changed;
+  // A place on the photo to drag; a crop shows the photo before it.
+  const input = before ? null : onPhotoInput(photo, results);
+  const framing = !!input && !input.final;
   const shown = before ? photo.source : output;
   const texts =
-    before || results?.tiles?.length ? [] : pinnedTexts(photo, output);
+    before || framing || results?.tiles?.length
+      ? []
+      : pinnedTexts(photo, output).filter(
+          (item) => item.stepId !== input?.step.id,
+        );
   const quickSteps = quickStepsOf(photo);
   // Phones show the settings under the recipes; this chip takes you there.
   const adjustable =
@@ -100,34 +168,47 @@ export function QuickStage({
       className={cn('relative flex min-h-0 flex-1 flex-col', className)}
     >
       <ImageStage
-        image={{
-          width: shown.width,
-          height: shown.height,
-          url: shown.url,
-          thumbUrl: shown.thumbUrl,
-        }}
+        image={
+          framing
+            ? stageOf(photo.id, input.frame)
+            : {
+                width: shown.width,
+                height: shown.height,
+                url: shown.url,
+                thumbUrl: shown.thumbUrl,
+              }
+        }
         comparing={false}
         overlay={
-          texts.length ? (
-            <CanvasPicker
-              items={texts}
-              image={output}
-              onPick={(stepId) => {
-                const input = document.getElementById(
-                  texts.find((item) => item.stepId === stepId)?.inputId ?? '',
-                );
-                if (
-                  !(
-                    input instanceof HTMLInputElement ||
-                    input instanceof HTMLTextAreaElement
+          <>
+            {texts.length ? (
+              <CanvasPicker
+                items={texts}
+                image={output}
+                onPick={(stepId) => {
+                  const box = document.getElementById(
+                    texts.find((item) => item.stepId === stepId)?.inputId ?? '',
+                  );
+                  if (
+                    !(
+                      box instanceof HTMLInputElement ||
+                      box instanceof HTMLTextAreaElement
+                    )
                   )
-                )
-                  return;
-                input.focus();
-                input.select();
-              }}
-            />
-          ) : null
+                    return;
+                  box.focus();
+                  box.select();
+                }}
+              />
+            ) : null}
+            {input ? (
+              <PhotoInputHandles
+                key={input.step.id}
+                photoId={photo.id}
+                input={input}
+              />
+            ) : null}
+          </>
         }
         labels={{ before: 'Original', after: recipe ?? 'Edited' }}
         alt={`${photo.name}, ${

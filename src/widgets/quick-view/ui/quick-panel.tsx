@@ -1,6 +1,6 @@
 'use client';
 
-import { prop } from '@photo/engine';
+import { type FormValues, prop } from '@photo/engine';
 import {
   ArrowRightIcon,
   DownloadIcon,
@@ -9,8 +9,15 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { outputOf, type Photo, usePhotoStore } from '@/src/entities/photo';
+import {
+  inputAt,
+  outputOf,
+  type Photo,
+  type Step,
+  usePhotoStore,
+} from '@/src/entities/photo';
 import { useAppViewStore } from '@/src/features/app-view';
+import { freeWhereItWas } from '@/src/features/canvas-handles';
 import {
   downloadAllPhotos,
   downloadOutput,
@@ -47,6 +54,7 @@ import {
 } from '@/src/shared/ui/shadcn/toggle-group';
 
 import { ADJUST_PANEL_ID } from '../lib/ids';
+import { onPhotoInput } from '../lib/on-photo';
 import { findRecipe } from '../lib/recipes';
 
 const EMPTY = new Blob();
@@ -240,6 +248,20 @@ function SaveBar({ photoId }: { photoId: string }) {
   );
 }
 
+/**
+ * Text set to go Anywhere starts its box where it was drawn, on each photo,
+ * not in the middle.
+ */
+const placedWhereItWas = (photo: Photo, step: Step, values: FormValues) => {
+  const index = photo.steps.findIndex((s) => s.id === step.id);
+  const { results } = usePhotoStore.getState();
+  return freeWhereItWas(
+    step,
+    values,
+    inputAt(photo, results[photo.id], index + 1),
+  );
+};
+
 /** Quick view's side: the recipe on the photos and the few settings it pins. */
 export function QuickPanel({
   photoId,
@@ -254,7 +276,9 @@ export function QuickPanel({
   const photo = usePhotoStore((s) => s.photos[photoId]);
   const count = usePhotoStore((s) => s.order.length);
   const userPresets = usePresetStore((s) => s.userPresets);
+  const results = usePhotoStore((s) => s.results[photoId]);
   if (!photo) return null;
+  const onPhoto = onPhotoInput(photo, results);
   const group = quickGroupOf(photo);
   const steps = quickStepsOf(photo);
   const recipe = findRecipe(group?.presetId, userPresets);
@@ -341,8 +365,14 @@ export function QuickPanel({
                 request: step,
                 knobs: step.knobs,
               }))}
-              onChange={(index, values) =>
-                group.presetId && editQuickStep(group.presetId, index, values)
+              onPhoto={
+                onPhoto
+                  ? { stepId: onPhoto.step.id, key: onPhoto.key }
+                  : undefined
+              }
+              onChange={(index, changes) =>
+                group.presetId &&
+                editQuickStep(group.presetId, index, changes, placedWhereItWas)
               }
             />
           </>

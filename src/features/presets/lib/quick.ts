@@ -168,19 +168,28 @@ export function removeQuickRecipe() {
 
 /**
  * Changes one step of the Quick recipe on every photo wearing it. `offset` is
- * the step's place in the recipe.
+ * the step's place in the recipe. Only the settings in `changes` move, so
+ * each photo keeps its own frame or box. `adjust` may add to a photo's new
+ * values, e.g. a box for text that is now placed by hand.
  */
 export function editQuickStep(
   recipeId: string,
   offset: number,
-  values: FormValues,
+  changes: FormValues,
+  adjust: (photo: Photo, step: Step, values: FormValues) => FormValues = (
+    _photo,
+    _step,
+    values,
+  ) => values,
 ) {
   const { order, photos, updateStepValues } = usePhotoStore.getState();
   for (const photoId of order) {
     const photo = photos[photoId];
     if (!photo || quickGroupOf(photo)?.presetId !== recipeId) continue;
     const step = quickStepsOf(photo)[offset];
-    if (step) updateStepValues(photoId, step.id, values);
+    if (!step) continue;
+    const values = { ...step.values, ...changes };
+    updateStepValues(photoId, step.id, adjust(photo, step, values));
   }
 }
 

@@ -435,6 +435,7 @@ test.describe('a tool page', () => {
           .or(panel.getByRole('switch'))
           .or(panel.getByRole('checkbox'))
           .or(panel.getByText('Nothing to adjust. It applies as it is.'))
+          .or(panel.getByText(/^Drag the (frame|box) on the photo\.$/))
           .first(),
         path,
       ).toBeVisible();
@@ -482,6 +483,7 @@ test('every recipe shows the settings it pins', async ({ page }) => {
         .or(panel.getByRole('radio'))
         .or(panel.getByRole('spinbutton'))
         .or(panel.getByText('Nothing to adjust. It applies as it is.'))
+        .or(panel.getByText(/^Drag the (frame|box) on the photo\.$/))
         .first(),
     ).toBeVisible();
   }
@@ -740,6 +742,90 @@ test.describe('from Pro', () => {
     await expect(
       panel.getByRole('spinbutton', { name: 'Exposure' }),
     ).toHaveCount(0);
+  });
+});
+
+test.describe('a place on the photo', () => {
+  const frameOn = (page: Page) =>
+    quick(page).stage.getByRole('button', { name: /Arrow keys move it/ });
+
+  /** Where the frame or box sits on the picture, as parts of its size. */
+  async function placeOf(page: Page) {
+    const image = await quick(page)
+      .stage.getByRole('img')
+      .first()
+      .boundingBox();
+    const frame = await frameOn(page).boundingBox();
+    if (!image || !frame) throw new Error('no frame');
+    return {
+      x: (frame.x - image.x) / image.width,
+      width: frame.width / image.width,
+    };
+  }
+
+  test('a crop is framed by dragging on the photo, not by numbers', async ({
+    page,
+  }) => {
+    await page.goto('/tools/crop-image');
+    await openWithPicker(page, [photo('wide.png', 200, 100)]);
+    const { panel } = quick(page);
+    await expect(panel.getByText('Drag the frame on the photo.')).toBeVisible();
+    await expect(panel.getByRole('spinbutton')).toHaveCount(0);
+    const line = panel.getByText(/ · (PNG|JPEG|WebP)$/);
+    await expect(line).toHaveText(/^200×100 /);
+
+    // The frame stays on the whole photo while the crop changes.
+    await frameOn(page).press('Shift+Alt+ArrowLeft');
+    await expect(line).toHaveText(/^180×100 /);
+    await expect(frameOn(page)).toBeVisible();
+    expect((await placeOf(page)).width).toBeCloseTo(0.9, 1);
+  });
+
+  test('each photo keeps its own frame when another setting changes', async ({
+    page,
+  }) => {
+    await page.goto('/tools/blur-face');
+    await openWithPicker(page, [
+      photo('one.png', 200, 150),
+      photo('two.png', 200, 150),
+    ]);
+    const { panel, tray } = quick(page);
+    await tray.getByRole('button', { name: 'one.png', exact: true }).click();
+    await expect(panel.getByText('Drag the frame on the photo.')).toBeVisible();
+    const start = await placeOf(page);
+    await frameOn(page).press('Shift+ArrowRight');
+    await expect
+      .poll(async () => (await placeOf(page)).x)
+      .toBeCloseTo(start.x + 0.1, 2);
+
+    const strength = panel.getByRole('spinbutton', { name: 'Strength' });
+    await strength.fill('8');
+    await strength.press('Tab');
+    await tray.getByRole('button', { name: 'two.png', exact: true }).click();
+    await expect(strength).toHaveValue('8');
+    expect((await placeOf(page)).x).toBeCloseTo(start.x, 2);
+    await tray.getByRole('button', { name: 'one.png', exact: true }).click();
+    expect((await placeOf(page)).x).toBeCloseTo(start.x + 0.1, 2);
+  });
+
+  test('text in a fixed spot is placed anywhere once its box moves', async ({
+    page,
+  }) => {
+    await page.goto('/tools/add-text');
+    await openWithPicker(page, [photo('photo.png', 300, 200)]);
+    const { panel } = quick(page);
+    await expect(panel.getByText('Drag the box on the photo.')).toBeVisible();
+    const position = panel.getByRole('combobox', { name: 'Position' });
+    await expect(position).toHaveValue('bottom');
+    const before = await placeOf(page);
+
+    await frameOn(page).press('Shift+ArrowLeft');
+    await expect(position).toHaveValue('free');
+    await expect
+      .poll(async () => (await placeOf(page)).x)
+      .toBeLessThan(before.x - 0.05);
+    // It moved from where it was drawn, not from the middle.
+    expect((await placeOf(page)).width).toBeCloseTo(before.width, 1);
   });
 });
 
