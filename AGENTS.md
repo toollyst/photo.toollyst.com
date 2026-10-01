@@ -140,6 +140,7 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 
 - 기본 프리셋은 `packages/tools/presets/index.ts`에 `definePreset({ steps: [{ toolId, values }] })`로 둡니다. `values`는 각 툴의 필드 키를 쓰고, 빠진 값은 툴 기본값을 씁니다.
 - 사용자 레시피는 Layers 창의 "Save as recipe"로 저장되고, 이 브라우저의 localStorage에만 남습니다(`src/features/presets`).
+- 레시피 링크(`features/presets/lib/share.ts`): 저장한 레시피를 압축해 주소의 `#recipe=` 뒤에 담습니다(서버로 가지 않음). Recipes 목록과 Quick(내 레시피)의 링크 버튼으로 복사하고, 링크를 열면 그 브라우저의 레시피에 더해져 열린 사진(없으면 처음 여는 사진)에 들어갑니다. 열린 탭에 붙여넣어도(`hashchange`) 됩니다.
 - `e2e/presets.spec.ts`가 모든 기본 프리셋을 적용해 보므로, 툴의 필드 키를 바꾸면 프리셋도 함께 고칩니다.
 
 **Lab 모드**는 툴을 만드는 작업실입니다. `?lab`으로 켜고 `?lab=0`으로 끕니다. 툴 목록에 모든 엔진 레이어가 raw 툴로 나오고, Settings에 선택한 단계의 모든 레이어 속성이 보입니다. 레이어를 조합한 뒤 "Copy as tool" 또는 "Copy steps as one tool"로 `defineTool` 코드를 복사해 새 툴의 출발점으로 씁니다. 사용자에게는 알리지 않습니다.
