@@ -101,6 +101,11 @@ type PhotoState = {
   jobs: StepJob[];
   chains: string[];
   steps: Map<string, Entry>;
+  /**
+   * Reports of steps computed before, by chain, so going back (an undo) to
+   * pixels the output cache still has reports each step as it was then.
+   */
+  reports: Map<string, StepReport>;
   /** Steps being computed, by chain, so a run and a frame never compute one twice. */
   computing: Map<string, Promise<Node>>;
   /** The last run's result, for other photos that combine this one. */
@@ -341,6 +346,7 @@ function openPhoto(photoId: string, blob: Blob): Promise<SourceInfo> {
     jobs: [],
     chains: [],
     steps: new Map(),
+    reports: new Map(),
     computing: new Map(),
     final: null,
     output: null,
@@ -702,6 +708,18 @@ async function computeBoard(
   return { bitmap, settings: buffer.settings, passthrough: false, error };
 }
 
+/** Reports kept per photo for going back; the oldest go first. */
+const REPORTS_KEPT = 300;
+
+function remember(photo: PhotoState, report: StepReport) {
+  photo.reports.delete(report.chain);
+  photo.reports.set(report.chain, report);
+  if (photo.reports.size > REPORTS_KEPT) {
+    const oldest = photo.reports.keys().next().value;
+    if (oldest !== undefined) photo.reports.delete(oldest);
+  }
+}
+
 async function computeAt(
   photo: PhotoState,
   index: number,
@@ -746,6 +764,7 @@ async function computeAt(
     };
     if (previous?.bitmap) retire([previous.bitmap]);
     photo.steps.set(step.id, next);
+    remember(photo, report);
     // Keep memory in check between the steps of a long run.
     scheduleSweep();
     if (!work.live()) throw STALE;
@@ -1045,11 +1064,14 @@ async function run(
     }
   }
   // Steps that didn't change report right away; the rest as they finish.
+  // Ones computed before (an undo) report as they were.
   steps.forEach((step, index) => {
     const entry = photo.steps.get(step.id);
-    if (entry?.chain === chains[index]) {
-      post({ type: 'step', photoId, revision, report: entry.report });
-    }
+    const report =
+      entry?.chain === chains[index]
+        ? entry.report
+        : photo.reports.get(chains[index]);
+    if (report) post({ type: 'step', photoId, revision, report });
   });
 
   const chain = chains.at(-1) ?? 'source';
