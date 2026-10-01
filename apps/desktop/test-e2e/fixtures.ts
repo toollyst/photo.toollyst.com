@@ -122,7 +122,17 @@ export const test = base.extend<{
       if (fresh) await page.reload();
       return { app, page };
     });
-    for (const app of apps) await app.close().catch(() => {});
+    // Under heavy load quitting can stall; the test is over, so end it.
+    for (const app of apps) {
+      const closed = app.close().then(
+        () => true,
+        () => true,
+      );
+      const late = new Promise<boolean>((resolve) =>
+        setTimeout(() => resolve(false), 10_000),
+      );
+      if (!(await Promise.race([closed, late]))) app.process().kill('SIGKILL');
+    }
   },
   page: async ({ launch }, use) => {
     const { page } = await launch();

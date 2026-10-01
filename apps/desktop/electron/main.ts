@@ -48,6 +48,33 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
+/**
+ * What the window may load: its own build, and the public CDNs the editor
+ * loads heavy code and samples from (AGENTS.md: fonts, decoders, models).
+ * Inline scripts are Next's and the boot scripts'; WASM runs the decoders,
+ * and the HEIC decoder (libheif, emscripten) also evaluates strings. The
+ * window has no Node and runs only this build and those pinned files.
+ */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
+  "worker-src 'self' blob:",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https://cdn.jsdelivr.net",
+  "media-src 'self' data: blob:",
+  "connect-src 'self' data: blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+/** Links that leave the app: the browser, or the mail app. */
+const openOutside = (url: string) => {
+  if (/^(https?|mailto):/.test(url)) void shell.openExternal(url);
+};
+
 /** Serves the static build: `/` is index.html, a route is its .html file. */
 function serveBuild() {
   const root = join(app.getAppPath(), 'out');
@@ -59,9 +86,15 @@ function serveBuild() {
     }
     if (pathname.endsWith('/')) path = join(path, 'index.html');
     else if (!/\.[a-z0-9]+$/i.test(pathname)) path = `${path}.html`;
-    const response = await net.fetch(pathToFileURL(path).toString());
-    if (response.ok) return response;
-    return net.fetch(pathToFileURL(join(root, '404.html')).toString());
+    let response = await net.fetch(pathToFileURL(path).toString());
+    if (!response.ok) {
+      response = await net.fetch(
+        pathToFileURL(join(root, '404.html')).toString(),
+      );
+    }
+    const headers = new Headers(response.headers);
+    headers.set('Content-Security-Policy', CSP);
+    return new Response(response.body, { status: response.status, headers });
   });
 }
 
@@ -126,13 +159,13 @@ function createWindow() {
   const isOwn = (url: string) =>
     url.startsWith(`${ORIGIN}/`) || (!!DEV_URL && url.startsWith(DEV_URL));
   webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/.test(url)) void shell.openExternal(url);
+    openOutside(url);
     return { action: 'deny' };
   });
   webContents.on('will-navigate', (event, url) => {
     if (isOwn(url)) return;
     event.preventDefault();
-    if (/^https?:/.test(url)) void shell.openExternal(url);
+    openOutside(url);
   });
   void main.loadURL(DEV_URL ?? `${ORIGIN}/`);
 }
