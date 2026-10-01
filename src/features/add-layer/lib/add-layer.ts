@@ -10,7 +10,14 @@ import {
 } from '@/src/entities/photo';
 
 /** What goes on a layer rather than changing what is under it. */
-const CONTENT = new Set(['text', 'image', 'shape', 'fill', 'gradient']);
+const CONTENT = new Set([
+  'text',
+  'image',
+  'shape',
+  'fill',
+  'gradient',
+  'paint',
+]);
 
 /** `Layer 3` for a photo with two layers already. */
 export const nextLayerName = (photo: Photo) =>
@@ -23,7 +30,10 @@ export const nextLayerName = (photo: Photo) =>
  * adjustments and effects then change everything under them. Returns the
  * new step's id.
  */
-export function addLayer(photo: Photo, choice: LayerChoice): string | null {
+export function addLayer(
+  photo: Photo,
+  choice: Pick<LayerChoice, 'toolId' | 'values' | 'name'>,
+): string | null {
   const store = usePhotoStore.getState();
   if (choice.toolId === BOARD_TOOL) {
     return store.addBoard(photo.id, nextLayerName(photo));

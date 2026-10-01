@@ -14,6 +14,7 @@ import {
 } from '@photo/engine';
 import {
   BlendIcon,
+  BrushIcon,
   ChartColumnIcon,
   CircleDotIcon,
   CircleIcon,
@@ -108,6 +109,14 @@ function changes(
 
 const LOOKS: Partial<Record<string, Look>> = {
   board: { name: 'Layer', icon: SquareStackIcon },
+  paint: {
+    name: 'Paint',
+    icon: BrushIcon,
+    lead: (values) => {
+      const count = (values.strokes as unknown[]).length;
+      return count === 1 ? '1 stroke' : `${count} strokes`;
+    },
+  },
   text: { name: 'Text', icon: TypeIcon },
   image: {
     name: 'Image',

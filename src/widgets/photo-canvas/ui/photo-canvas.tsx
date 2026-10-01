@@ -35,6 +35,7 @@ import {
   type Photo,
   usePhotoStore,
 } from '@/src/entities/photo';
+import { drawShape, paintStroke, placeText } from '@/src/features/add-layer';
 import {
   BrushHandles,
   boundsOf,
@@ -51,6 +52,13 @@ import {
   TransformHandles,
   useMaskOverlay,
 } from '@/src/features/canvas-handles';
+import {
+  DrawOverlay,
+  ToolOptions,
+  ToolStrip,
+  useCanvasTools,
+  useToolShortcuts,
+} from '@/src/features/canvas-tools';
 import {
   ImageStage,
   type StageImage,
@@ -74,6 +82,7 @@ import { useLabMode } from '@/src/shared/lib/lab';
 import { cn } from '@/src/shared/lib/utils';
 import { IconButton } from '@/src/shared/ui/icon-button';
 import { ButtonGroup } from '@/src/shared/ui/shadcn/button-group';
+import { toast } from '@/src/shared/ui/shadcn/toast';
 
 /** Set while the stage shows rulers, so status chips sit below the top one. */
 const RulersShown = createContext(false);
@@ -134,6 +143,22 @@ function SplitLines({ columns, count }: { columns: number; count: number }) {
 const pagesLabel = (pages: number) =>
   pages === 1 ? '1 page' : `${pages} pages`;
 
+/** Puts the caret in a Settings field once it is there, e.g. new text's box. */
+function focusField(id: string) {
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const field = document.getElementById(id);
+      if (
+        field instanceof HTMLInputElement ||
+        field instanceof HTMLTextAreaElement
+      ) {
+        field.focus();
+        field.select();
+      }
+    }),
+  );
+}
+
 function CanvasView({ photo }: { photo: Photo }) {
   const results = usePhotoStore((s) => s.results[photo.id]);
   const tiles = results?.tiles ?? [];
@@ -142,6 +167,7 @@ function CanvasView({ photo }: { photo: Photo }) {
   const status = usePhotoStore((s) => s.status[photo.id]);
   // Quick edits never flash a spinner over the other notes; slow layers say what they do.
   const slow = useDelayed(computing) || (computing && !!status);
+  useToolShortcuts(true);
   const lab = useLabMode();
   const [comparing, setComparing] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -323,8 +349,9 @@ function CanvasView({ photo }: { photo: Photo }) {
         : 'hidden · shows what is under it'
       : node.kind === 'step'
         ? isStepOn(photo, node.step)
-          ? (node.result?.summary ??
-            (tool ? tool.summarize(valuesOf(tool, node.step)) : ''))
+          ? tool
+            ? tool.summarize(valuesOf(tool, node.step))
+            : ''
           : 'hidden · shows what is under it'
         : node.kind === 'output'
           ? `${photo.steps.filter((s) => isStepOn(photo, s)).length} of ${photo.steps.length} layers shown`
@@ -464,180 +491,241 @@ function CanvasView({ photo }: { photo: Photo }) {
         </ButtonGroup>
       </div>
 
-      <RulersShown.Provider value={!!rulers}>
-        <ImageStage
-          image={image}
-          compareWith={compareWith}
-          comparing={comparing}
-          labels={{ before, after: title }}
-          alt={`${photo.name}, ${title}`}
-          rulers={rulers}
-          busy={computing}
-          overlay={
-            <>
-              {pickable.length ? (
-                <CanvasPicker
-                  items={pickable}
-                  image={shownFrame}
-                  selectedId={
-                    editing && node.kind === 'step' ? node.step.id : undefined
-                  }
-                  onPick={(stepId) =>
-                    usePhotoStore
-                      .getState()
-                      .select(photo.id, { kind: 'step', stepId })
-                  }
-                />
-              ) : null}
-              {editingMask &&
-              tinted &&
-              node.kind === 'step' &&
-              mask.kind !== 'brush' ? (
-                <MaskTint
-                  mask={mask}
-                  feather={mask.feather}
-                  invert={mask.invert}
-                  image={node.frame}
-                />
-              ) : null}
-              {editingMask && node.kind === 'step' ? (
-                mask.kind === 'linear' ? (
-                  <LineHandles
-                    line={mask.value}
-                    image={node.frame}
-                    label={`${tool?.name ?? 'Layer'} gradient`}
-                    onChange={(line) =>
-                      usePhotoStore
-                        .getState()
-                        .editStepProp(photo.id, node.step.id, mask.path, line)
-                    }
+      <div className="flex min-h-0 flex-1">
+        <ToolStrip className="shrink-0 border-r bg-sidebar p-1" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <RulersShown.Provider value={!!rulers}>
+            <ImageStage
+              image={image}
+              compareWith={compareWith}
+              comparing={comparing}
+              labels={{ before, after: title }}
+              alt={`${photo.name}, ${title}`}
+              rulers={rulers}
+              busy={computing}
+              overlay={
+                <>
+                  {pickable.length ? (
+                    <CanvasPicker
+                      items={pickable}
+                      image={shownFrame}
+                      selectedId={
+                        editing && node.kind === 'step'
+                          ? node.step.id
+                          : undefined
+                      }
+                      onPick={(stepId) =>
+                        usePhotoStore
+                          .getState()
+                          .select(photo.id, { kind: 'step', stepId })
+                      }
+                    />
+                  ) : null}
+                  {editingMask &&
+                  tinted &&
+                  node.kind === 'step' &&
+                  mask.kind !== 'brush' ? (
+                    <MaskTint
+                      mask={mask}
+                      feather={mask.feather}
+                      invert={mask.invert}
+                      image={node.frame}
+                    />
+                  ) : null}
+                  {editingMask && node.kind === 'step' ? (
+                    mask.kind === 'linear' ? (
+                      <LineHandles
+                        line={mask.value}
+                        image={node.frame}
+                        label={`${tool?.name ?? 'Layer'} gradient`}
+                        onChange={(line) =>
+                          usePhotoStore
+                            .getState()
+                            .editStepProp(
+                              photo.id,
+                              node.step.id,
+                              mask.path,
+                              line,
+                            )
+                        }
+                      />
+                    ) : mask.kind === 'brush' ? (
+                      <BrushHandles
+                        strokes={mask.value}
+                        feather={mask.feather}
+                        invert={mask.invert}
+                        tinted={tinted}
+                        image={node.frame}
+                        label={`${tool?.name ?? 'Layer'} mask`}
+                        onStroke={(strokes) =>
+                          usePhotoStore
+                            .getState()
+                            .editStepProp(
+                              photo.id,
+                              node.step.id,
+                              mask.path,
+                              strokes,
+                              {
+                                separate: true,
+                              },
+                            )
+                        }
+                      />
+                    ) : mask.kind === 'rect' || mask.kind === 'ellipse' ? (
+                      <RectHandles
+                        variant="mask"
+                        ellipse={mask.kind === 'ellipse'}
+                        rect={mask.value}
+                        image={node.frame}
+                        aspect={0}
+                        label={`${tool?.name ?? 'Layer'} mask frame`}
+                        onChange={(rect) =>
+                          usePhotoStore
+                            .getState()
+                            .editStepProp(
+                              photo.id,
+                              node.step.id,
+                              mask.path,
+                              rect,
+                            )
+                        }
+                      />
+                    ) : null
+                  ) : editingBox &&
+                    node.kind === 'step' &&
+                    handles.type === 'transform' ? (
+                    <TransformHandles
+                      placement={handles.value as Placement}
+                      aspect={shapeAspect || handles.measured}
+                      image={node.frame}
+                      label={`${tool?.name ?? 'Overlay'} box`}
+                      onChange={(placement) => {
+                        const store = usePhotoStore.getState();
+                        // Text in a fixed spot is placed by hand once it moves.
+                        if (handles.anchored) {
+                          store.editStepProps(photo.id, node.step.id, [
+                            [handles.anchored.path, handles.anchored.free],
+                            [handles.path, placement],
+                          ]);
+                        } else {
+                          store.editStepProp(
+                            photo.id,
+                            node.step.id,
+                            handles.path,
+                            placement,
+                          );
+                        }
+                      }}
+                    />
+                  ) : editingBox && node.kind === 'step' && node.input ? (
+                    <RectHandles
+                      rect={fitAspect(handles.rect, handles.aspect, node.input)}
+                      image={node.input}
+                      aspect={handles.aspect}
+                      label={handles.label}
+                      onChange={(rect) =>
+                        usePhotoStore
+                          .getState()
+                          .editStepProp(
+                            photo.id,
+                            node.step.id,
+                            handles.path,
+                            rect,
+                          )
+                      }
+                    />
+                  ) : node.kind === 'output' && tiles.length > 1 ? (
+                    <SplitLines
+                      columns={Math.max(
+                        1,
+                        Math.round(node.asset.width / tiles[0].width),
+                      )}
+                      count={tiles.length}
+                    />
+                  ) : null}
+                  <DrawOverlay
+                    image={image}
+                    onText={(point) => {
+                      const now = usePhotoStore.getState().photos[photo.id];
+                      const id = now && placeText(now, point, shownFrame);
+                      useCanvasTools.getState().setTool('move');
+                      // Ready to type: the new text's box in Settings.
+                      if (id) focusField(`${id}-text`);
+                    }}
+                    onShape={(shape, rect) => {
+                      const now = usePhotoStore.getState().photos[photo.id];
+                      if (now) {
+                        drawShape(
+                          now,
+                          shape,
+                          rect,
+                          useCanvasTools.getState().shapeColor,
+                        );
+                      }
+                      useCanvasTools.getState().setTool('move');
+                    }}
+                    onStroke={(stroke) => {
+                      const now = usePhotoStore.getState().photos[photo.id];
+                      if (now && !paintStroke(now, stroke)) {
+                        toast.add({
+                          type: 'info',
+                          title: 'Nothing to erase here',
+                          description:
+                            'Select a Paint layer first. The eraser takes away its paint.',
+                        });
+                      }
+                    }}
                   />
-                ) : mask.kind === 'brush' ? (
-                  <BrushHandles
-                    strokes={mask.value}
-                    feather={mask.feather}
-                    invert={mask.invert}
-                    tinted={tinted}
-                    image={node.frame}
-                    label={`${tool?.name ?? 'Layer'} mask`}
-                    onStroke={(strokes) =>
-                      usePhotoStore
-                        .getState()
-                        .editStepProp(
-                          photo.id,
-                          node.step.id,
-                          mask.path,
-                          strokes,
-                          {
-                            separate: true,
-                          },
-                        )
-                    }
-                  />
-                ) : mask.kind === 'rect' || mask.kind === 'ellipse' ? (
-                  <RectHandles
-                    variant="mask"
-                    ellipse={mask.kind === 'ellipse'}
-                    rect={mask.value}
-                    image={node.frame}
-                    aspect={0}
-                    label={`${tool?.name ?? 'Layer'} mask frame`}
-                    onChange={(rect) =>
-                      usePhotoStore
-                        .getState()
-                        .editStepProp(photo.id, node.step.id, mask.path, rect)
-                    }
-                  />
-                ) : null
-              ) : editingBox &&
-                node.kind === 'step' &&
-                handles.type === 'transform' ? (
-                <TransformHandles
-                  placement={handles.value as Placement}
-                  aspect={shapeAspect || handles.measured}
-                  image={node.frame}
-                  label={`${tool?.name ?? 'Overlay'} box`}
-                  onChange={(placement) => {
-                    const store = usePhotoStore.getState();
-                    // Text in a fixed spot is placed by hand once it moves.
-                    if (handles.anchored) {
-                      store.editStepProps(photo.id, node.step.id, [
-                        [handles.anchored.path, handles.anchored.free],
-                        [handles.path, placement],
-                      ]);
-                    } else {
-                      store.editStepProp(
-                        photo.id,
-                        node.step.id,
-                        handles.path,
-                        placement,
-                      );
-                    }
-                  }}
-                />
-              ) : editingBox && node.kind === 'step' && node.input ? (
-                <RectHandles
-                  rect={fitAspect(handles.rect, handles.aspect, node.input)}
-                  image={node.input}
-                  aspect={handles.aspect}
-                  label={handles.label}
-                  onChange={(rect) =>
-                    usePhotoStore
-                      .getState()
-                      .editStepProp(photo.id, node.step.id, handles.path, rect)
-                  }
-                />
-              ) : node.kind === 'output' && tiles.length > 1 ? (
-                <SplitLines
-                  columns={Math.max(
-                    1,
-                    Math.round(node.asset.width / tiles[0].width),
-                  )}
-                  count={tiles.length}
-                />
+                </>
+              }
+            >
+              <ToolOptions
+                className={cn(
+                  'absolute z-20',
+                  rulers ? 'top-8 left-8' : 'top-3 left-3',
+                )}
+              />
+              {slow ? (
+                <Chip tone="busy">
+                  <LoaderCircleIcon className="animate-spin" />
+                  <span>{status ?? 'Recalculating'}</span>
+                </Chip>
+              ) : node.kind === 'step' && node.result?.error ? (
+                <Chip tone="error">
+                  <TriangleAlertIcon />
+                  <span>{node.result.error}</span>
+                </Chip>
+              ) : (node.kind === 'step' && !isStepOn(photo, node.step)) ||
+                (node.kind === 'group' && !node.group.enabled) ? (
+                <Chip tone="warn">
+                  <EyeOffIcon />
+                  <span>Hidden · showing what is under it</span>
+                </Chip>
+              ) : overInput ? (
+                <Chip tone="info">
+                  <EyeIcon />
+                  <span>Showing the input · drag the frame</span>
+                </Chip>
+              ) : node.kind === 'output' && results?.note ? (
+                <Chip tone="warn">
+                  <InfoIcon />
+                  <span>{results.note}</span>
+                </Chip>
+              ) : node.kind === 'output' && document ? (
+                <Chip tone="info">
+                  <FileTextIcon />
+                  <span>Saves as a PDF · {pagesLabel(document.pages)}</span>
+                </Chip>
+              ) : node.kind === 'output' && tiles.length ? (
+                <Chip tone="info">
+                  <GridIcon />
+                  <span>Saves as {tiles.length} images</span>
+                </Chip>
               ) : null}
-            </>
-          }
-        >
-          {slow ? (
-            <Chip tone="busy">
-              <LoaderCircleIcon className="animate-spin" />
-              <span>{status ?? 'Recalculating'}</span>
-            </Chip>
-          ) : node.kind === 'step' && node.result?.error ? (
-            <Chip tone="error">
-              <TriangleAlertIcon />
-              <span>{node.result.error}</span>
-            </Chip>
-          ) : (node.kind === 'step' && !isStepOn(photo, node.step)) ||
-            (node.kind === 'group' && !node.group.enabled) ? (
-            <Chip tone="warn">
-              <EyeOffIcon />
-              <span>Hidden · showing what is under it</span>
-            </Chip>
-          ) : overInput ? (
-            <Chip tone="info">
-              <EyeIcon />
-              <span>Showing the input · drag the frame</span>
-            </Chip>
-          ) : node.kind === 'output' && results?.note ? (
-            <Chip tone="warn">
-              <InfoIcon />
-              <span>{results.note}</span>
-            </Chip>
-          ) : node.kind === 'output' && document ? (
-            <Chip tone="info">
-              <FileTextIcon />
-              <span>Saves as a PDF · {pagesLabel(document.pages)}</span>
-            </Chip>
-          ) : node.kind === 'output' && tiles.length ? (
-            <Chip tone="info">
-              <GridIcon />
-              <span>Saves as {tiles.length} images</span>
-            </Chip>
-          ) : null}
-        </ImageStage>
-      </RulersShown.Provider>
+            </ImageStage>
+          </RulersShown.Provider>
+        </div>
+      </div>
 
       <div className="flex shrink-0 flex-wrap gap-x-4 gap-y-1 border-t bg-sidebar px-3 py-2 font-mono text-[11.5px] text-muted-foreground">
         <span className="font-medium text-foreground">{title}</span>

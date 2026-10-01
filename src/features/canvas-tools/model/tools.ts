@@ -1,0 +1,51 @@
+import { create } from 'zustand';
+
+/** What a press on the canvas does, as in Photoshop's toolbar. */
+export type CanvasTool =
+  | 'move'
+  | 'text'
+  | 'brush'
+  | 'eraser'
+  | 'rect'
+  | 'ellipse'
+  | 'line';
+
+export const SHAPE_TOOLS = ['rect', 'ellipse', 'line'] as const;
+export type ShapeTool = (typeof SHAPE_TOOLS)[number];
+
+export const isShapeTool = (tool: CanvasTool): tool is ShapeTool =>
+  (SHAPE_TOOLS as readonly string[]).includes(tool);
+
+/** Brush size in % of the photo's short side. */
+export const BRUSH_SIZES = { min: 0.3, max: 30 } as const;
+
+type ToolsState = {
+  tool: CanvasTool;
+  /** The last shape tool picked, for the shape button. */
+  shape: ShapeTool;
+  color: string;
+  size: number;
+  /** 0–100: hard to soft edge. */
+  soft: number;
+  /** Fill of new rectangles and ellipses; the stroke of lines. */
+  shapeColor: string;
+  setTool: (tool: CanvasTool) => void;
+  set: (
+    values: Partial<Pick<ToolsState, 'color' | 'size' | 'soft' | 'shapeColor'>>,
+  ) => void;
+};
+
+export const useCanvasTools = create<ToolsState>((set) => ({
+  tool: 'move',
+  shape: 'rect',
+  color: '#ef4444',
+  size: 2,
+  soft: 0,
+  shapeColor: '#ffffff',
+  setTool: (tool) =>
+    set((state) => ({
+      tool,
+      shape: isShapeTool(tool) ? tool : state.shape,
+    })),
+  set: (values) => set(values),
+}));
