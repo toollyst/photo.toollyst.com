@@ -3,6 +3,7 @@ import { renderBlur } from './blur/render';
 import { renderBorder } from './border/render';
 import { renderCollage } from './collage/render';
 import { renderCrop } from './crop/render';
+import { renderCurve } from './curve/render';
 import { renderCutout } from './cutout/render';
 import type { LayerRenderer } from './define';
 import { renderDuotone } from './duotone/render';
@@ -17,6 +18,7 @@ import { renderHue } from './hue/render';
 import { renderImage } from './image/render';
 import type { LayerKind, layerSpecs } from './index';
 import { renderLevels } from './levels/render';
+import { renderLut } from './lut/render';
 import { renderMirror } from './mirror/render';
 import { renderMixer } from './mixer/render';
 import { renderPdf } from './pdf/render';
@@ -43,6 +45,8 @@ export const renderers: {
   adjust: renderAdjust,
   tone: renderTone,
   levels: renderLevels,
+  curve: renderCurve,
+  lut: renderLut,
   hue: renderHue,
   mixer: renderMixer,
   gradient: renderGradient,

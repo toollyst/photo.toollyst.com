@@ -1,5 +1,7 @@
+import { CURVE_CHANNELS, normalizeCurve } from '../core/curve';
 import { clamp, clampPlacement, clampRect, FULL_RECT } from '../core/geometry';
-import type { Line, Placement, Rect, Stroke } from '../core/types';
+import { LUT_BYTES } from '../core/lut';
+import type { Curve, Line, Lut, Placement, Rect, Stroke } from '../core/types';
 
 /*
  * Every setting in the engine is described by a prop spec. The same spec
@@ -58,6 +60,12 @@ export type LineProp = Base<Line> & { type: 'line' };
 /** Brush strokes painted on the canvas, e.g. a mask. */
 export type StrokesProp = Base<Stroke[]> & { type: 'strokes' };
 
+/** A tone curve for each channel, bent by dragging points. */
+export type CurveProp = Base<Curve> & { type: 'curve' };
+
+/** A color lookup table, loaded from a `.cube` file. */
+export type LutProp = Base<Lut> & { type: 'lut' };
+
 /** Other photos in the workspace, by id, in order. */
 export type PhotosProp = Base<string[]> & {
   type: 'photos';
@@ -85,6 +93,8 @@ export type PropSpec =
   | TransformProp
   | LineProp
   | StrokesProp
+  | CurveProp
+  | LutProp
   | TextProp
   | PhotosProp;
 
@@ -106,11 +116,15 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
               ? Line
               : P extends StrokesProp
                 ? Stroke[]
-                : P extends TextProp
-                  ? string
-                  : P extends PhotosProp
-                    ? string[]
-                    : never;
+                : P extends CurveProp
+                  ? Curve
+                  : P extends LutProp
+                    ? Lut
+                    : P extends TextProp
+                      ? string
+                      : P extends PhotosProp
+                        ? string[]
+                        : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -142,6 +156,11 @@ export const prop = {
     type: 'strokes',
     ...spec,
   }),
+  curve: (spec: Omit<CurveProp, 'type'>): CurveProp => ({
+    type: 'curve',
+    ...spec,
+  }),
+  lut: (spec: Omit<LutProp, 'type'>): LutProp => ({ type: 'lut', ...spec }),
   text: (spec: Omit<TextProp, 'type'>): TextProp => ({ type: 'text', ...spec }),
   photos: (spec: Omit<PhotosProp, 'type'>): PhotosProp => ({
     type: 'photos',
@@ -150,6 +169,7 @@ export const prop = {
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 
 const isRect = (value: unknown): value is Rect =>
   typeof value === 'object' &&
@@ -228,6 +248,24 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
             .map(normalizeStroke)
             .filter((stroke): stroke is Stroke => stroke !== null)
         : spec.default;
+    case 'curve': {
+      const curve = (typeof value === 'object' && value) || {};
+      return Object.fromEntries(
+        CURVE_CHANNELS.map((channel) => [
+          channel,
+          normalizeCurve((curve as Record<string, unknown>)[channel]),
+        ]),
+      );
+    }
+    case 'lut': {
+      const { name, data } = ((typeof value === 'object' && value) ||
+        {}) as Record<string, unknown>;
+      return typeof data === 'string' &&
+        data.length === Math.ceil(LUT_BYTES / 3) * 4 &&
+        BASE64.test(data)
+        ? { name: typeof name === 'string' ? name.slice(0, 120) : '', data }
+        : spec.default;
+    }
     case 'photos':
       return Array.isArray(value)
         ? value.filter((id) => typeof id === 'string').slice(0, spec.max)

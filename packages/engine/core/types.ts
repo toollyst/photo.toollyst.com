@@ -19,6 +19,22 @@ export type Line = { x1: number; y1: number; x2: number; y2: number };
  */
 export type Stroke = { erase: boolean; size: number; points: number[] };
 
+/** The channels a curve can bend: all of them at once, or one. */
+export type CurveChannel = 'rgb' | 'red' | 'green' | 'blue';
+
+/**
+ * A tone curve per channel: points as flat x, y pairs in 0–1, sorted by x,
+ * from the darkest input to the brightest. `[0, 0, 1, 1]` changes nothing.
+ * The red, green and blue curves apply first, then the `rgb` one.
+ */
+export type Curve = Record<CurveChannel, number[]>;
+
+/**
+ * A color lookup table loaded from a file: its name and the table on the
+ * stored grid as base64 (`core/lut.ts`). Empty `data` is no table.
+ */
+export type Lut = { name: string; data: string };
+
 /**
  * One overlay on the canvas: an engine layer kind with its full set of props.
  * Plain data, so it can be stored, diffed and posted to the render worker.

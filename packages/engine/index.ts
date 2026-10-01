@@ -11,6 +11,16 @@
  */
 
 export {
+  CURVE_CHANNELS,
+  curveFunction,
+  isLinearCurve,
+  LINEAR_CURVE,
+  LINEAR_POINTS,
+  MAX_CURVE_POINTS,
+  MIN_CURVE_GAP,
+  normalizeCurve,
+} from './core/curve';
+export {
   clamp,
   clampPlacement,
   clampRect,
@@ -20,10 +30,21 @@ export {
   pixelRect,
 } from './core/geometry';
 export { stableStringify } from './core/hash';
+export {
+  encodeLut,
+  LUT_GRID,
+  lutFromFunction,
+  type ParsedLut,
+  parseCube,
+  resampleLut,
+} from './core/lut';
 export { readPath, splitPath } from './core/path';
 export type {
+  Curve,
+  CurveChannel,
   LayerData,
   Line,
+  Lut,
   OutputSettings,
   Placement,
   Rect,
@@ -42,6 +63,7 @@ export {
   type SplitSettings,
 } from './layers/define';
 export { FILTER_LOOKS } from './layers/filter/spec';
+export { NO_LUT } from './layers/lut/spec';
 export { MASK_PROPS, MODEL_MASKS } from './layers/mask';
 export { MIXER_BANDS } from './layers/mixer/spec';
 export {
@@ -73,8 +95,10 @@ export type {
 export {
   type BooleanProp,
   type ColorProp,
+  type CurveProp,
   defaultsOf,
   type LineProp,
+  type LutProp,
   type NumberProp,
   normalizeProps,
   normalizeValue,

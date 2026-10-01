@@ -3,6 +3,7 @@ import { blur } from './blur/spec';
 import { border } from './border/spec';
 import { collage } from './collage/spec';
 import { crop } from './crop/spec';
+import { curve } from './curve/spec';
 import { cutout } from './cutout/spec';
 import type { LayerSpec } from './define';
 import { duotone } from './duotone/spec';
@@ -16,6 +17,7 @@ import { halftone } from './halftone/spec';
 import { hue } from './hue/spec';
 import { image } from './image/spec';
 import { levels } from './levels/spec';
+import { lut } from './lut/spec';
 import { mirror } from './mirror/spec';
 import { mixer } from './mixer/spec';
 import { pdf } from './pdf/spec';
@@ -44,6 +46,8 @@ export const layerSpecs = {
   adjust,
   tone,
   levels,
+  curve,
+  lut,
   hue,
   mixer,
   filter,
