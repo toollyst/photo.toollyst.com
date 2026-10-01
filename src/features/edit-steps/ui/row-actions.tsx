@@ -42,8 +42,11 @@ export function RowActions({
       {onLock ? (
         <IconButton
           size="icon-xs"
-          // A locked row keeps its lock in view.
-          className={cn(!locked && reveal, locked && 'text-foreground')}
+          // A locked row keeps its lock in view. In the narrowest Layers
+          // window an open lock gives its room to the label (`/` still locks).
+          className={cn(
+            locked ? 'text-foreground' : [reveal, '@max-[19rem]:hidden'],
+          )}
           label={locked ? `Unlock ${name}` : `Lock ${name}`}
           aria-pressed={locked}
           icon={locked ? <LockIcon /> : <LockOpenIcon />}
