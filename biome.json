@@ -354,6 +354,44 @@
       }
     },
     {
+      "includes": ["packages/editor-*/test/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next", "next/**"],
+                    "message": "A panel knows no router: links and images come from the host (@photo/editor/host)."
+                  },
+                  {
+                    "group": ["@/**"],
+                    "message": "A panel is a package: import inside it by relative path, never the app's alias."
+                  },
+                  {
+                    "group": ["@photo/editor-*", "@photo/editor-*/**"],
+                    "message": "Panels never import each other: what two panels share lives in @photo/editor, and a panel hands over through its workspace-layout functions."
+                  },
+                  {
+                    "group": [
+                      "@photo/platform-web",
+                      "@photo/platform-desktop",
+                      "@photo/distribution-*",
+                      "@photo/site",
+                      "@photo/site/**"
+                    ],
+                    "message": "A panel builds on @photo/editor's public API; the distribution picks implementations and registers the panel."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/editor/src/shared/**"],
       "linter": {
         "rules": {

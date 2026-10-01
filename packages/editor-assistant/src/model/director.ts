@@ -22,6 +22,7 @@ import {
 } from '@photo/editor';
 
 import { renderForAgent } from '../lib/render';
+import { currentAgent, useAgents } from './agents';
 import { useCallLog } from './call-log';
 
 /** The person at this device. There is no sign-in; every caller acts for them. */
@@ -50,6 +51,22 @@ export const pageCredential = (
 
 const isPageCredential = (value: unknown): value is PageCredential =>
   typeof value === 'object' && value !== null && PAGE in value;
+
+const AGENT = Symbol('an outside agent the person paired');
+
+/**
+ * What the app's localhost endpoint hands on for a session: the pairing it
+ * checked the token of. Only this package makes one (`serveAgents`).
+ */
+export type AgentCredential = { [AGENT]: true; agentId: string };
+
+export const agentCredential = (agentId: string): AgentCredential => ({
+  [AGENT]: true,
+  agentId,
+});
+
+const isAgentCredential = (value: unknown): value is AgentCredential =>
+  typeof value === 'object' && value !== null && AGENT in value;
 
 /** What the window gives the document provider: the open photos and the proposal state. */
 const documentDeps: DocumentDeps = {
@@ -129,6 +146,23 @@ export function windowDirector(): DirectorServer {
       }),
     ],
     async authenticate(credential): Promise<Caller> {
+      if (isAgentCredential(credential)) {
+        const agent = await currentAgent(credential.agentId);
+        if (!agent) throw new AuthError('This agent is no longer paired.');
+        const { id, name } = agent;
+        return {
+          principal: LOCAL,
+          client: { id, kind: 'external', name },
+          // What the person allows now: changing the mode in Connections
+          // applies to the next call, without reconnecting.
+          get scopes() {
+            const now = useAgents
+              .getState()
+              .agents.find((candidate) => candidate.id === id);
+            return now ? scopesFor(now.mode) : [];
+          },
+        };
+      }
       if (!isPageCredential(credential)) throw new AuthError();
       return {
         principal: LOCAL,

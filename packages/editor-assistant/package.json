@@ -2,7 +2,7 @@
   "name": "@photo/editor-assistant",
   "private": true,
   "type": "module",
-  "description": "The window's Director: the MCP server of this editor, its providers bound to the open photos, the proposal state and the render worker; who may call it and the record of every call. Loaded only by distributions that connect an agent.",
+  "description": "The window's Director: the MCP server of this editor, its providers bound to the open photos, the proposal state and the render worker; who may call it and the record of every call; the outside agents' sessions and Connections, where they are paired. Loaded only by distributions that connect an agent.",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -15,11 +15,18 @@
     "@photo/director-providers": "workspace:*",
     "@photo/editor": "workspace:*",
     "@photo/engine-director": "workspace:*",
+    "@photo/platform": "workspace:*",
+    "@photo/ui": "workspace:*",
+    "@photo/ui-fields": "workspace:*",
+    "lucide-react": "^1.48.0",
+    "react": "19.3.0",
     "zustand": "^5.0.15"
   },
   "devDependencies": {
     "@photo/config": "workspace:*",
+    "@photo/platform-memory": "workspace:*",
     "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0"
+    "@types/react-dom": "^19.3.0",
+    "zod": "4.6.5"
   }
 }

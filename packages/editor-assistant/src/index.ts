@@ -2,13 +2,33 @@
 // server, its providers bound to the open photos, the proposal state and the
 // render worker; who may call it, and the record of every call. A
 // distribution loads this only when it connects an agent: the web's test
-// builds (a client in the page), the desktop app (outside agents), and later
-// the AI panel. A plain web build never loads it.
+// builds (a client in the page), the desktop app (outside agents, with
+// Connections), and later the AI panel. A plain web build never loads it.
+
+import { agentHost } from '@photo/editor/platform';
+
+import { serveAgents } from './model/agents';
+import { agentCredential, windowDirector } from './model/director';
 
 export { installTestClient, type TestClient } from './lib/test-client';
+export { useAgents } from './model/agents';
 export { type LoggedCall, useCallLog } from './model/call-log';
 export {
   type PageCredential,
   pageCredential,
   windowDirector,
 } from './model/director';
+export { connectionsPanel } from './panel';
+
+/**
+ * Serves the outside agents of the distribution's AgentHost (the desktop
+ * app's localhost endpoint) with the window's Director. Does nothing where
+ * there is no host. Returns how to stop.
+ */
+export function startAgents(): () => void {
+  const host = agentHost();
+  if (!host) return () => {};
+  return serveAgents(host, (agentId) =>
+    windowDirector().connect(agentCredential(agentId)),
+  );
+}
