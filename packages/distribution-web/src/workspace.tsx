@@ -1,10 +1,11 @@
 'use client';
 
-import { quickPanel, registerPanels, WorkspaceShell } from '@photo/editor';
+import { registerPanels, WorkspaceShell } from '@photo/editor';
 import { canvasPanel } from '@photo/editor-canvas';
 import { layersPanel } from '@photo/editor-layers';
 import { photosPanel } from '@photo/editor-photos';
 import { propertiesPanel } from '@photo/editor-properties';
+import { quickPanel } from '@photo/editor-quick';
 import { samplesPanel } from '@photo/editor-samples';
 import { toolsPanel } from '@photo/editor-tools';
 import { workspaceAds } from './ads';

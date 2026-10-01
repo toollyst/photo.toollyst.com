@@ -1,4 +1,15 @@
 import {
+  type Frame,
+  inGroup,
+  inputAt,
+  isStepOn,
+  type Photo,
+  type PhotoResults,
+  quickGroupOf,
+  type Step,
+  stepHandles,
+} from '@photo/editor';
+import {
   boundKey,
   getLayerSpec,
   materialize,
@@ -7,18 +18,6 @@ import {
   toolHandles,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
-
-import {
-  type Frame,
-  inGroup,
-  inputAt,
-  isStepOn,
-  type Photo,
-  type PhotoResults,
-  type Step,
-  stepHandles,
-} from '../../../entities/photo';
-import { quickGroupOf } from '../../../features/presets';
 
 /**
  * A pinned setting that is a place on the photo: a crop or blur frame, or the

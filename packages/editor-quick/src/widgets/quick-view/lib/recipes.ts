@@ -1,4 +1,10 @@
 import {
+  SAMPLE_SECTIONS,
+  toolOfRecipe,
+  toolRecipe,
+  type UserPreset,
+} from '@photo/editor';
+import {
   defaultValues,
   hasHeavyLayer,
   materialize,
@@ -6,13 +12,6 @@ import {
 } from '@photo/engine';
 import { getTool, presets } from '@photo/engine-tools';
 import { BookmarkIcon } from 'lucide-react';
-
-import {
-  toolOfRecipe,
-  toolRecipe,
-  type UserPreset,
-} from '../../../features/presets';
-import { SAMPLE_SECTIONS } from '../../../features/samples';
 
 /** A recipe as Quick lists it: built in, or saved in this browser. */
 export type Recipe = {

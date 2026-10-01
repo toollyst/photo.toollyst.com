@@ -1,6 +1,5 @@
+import { type Photo, renderSteps } from '@photo/editor';
 import { useEffect, useState } from 'react';
-
-import { type Photo, renderSteps } from '../../../entities/photo';
 
 import type { Recipe } from './recipes';
 

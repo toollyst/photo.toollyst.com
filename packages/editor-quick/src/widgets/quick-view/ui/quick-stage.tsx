@@ -1,8 +1,27 @@
 'use client';
 
+import {
+  CanvasPicker,
+  ImageStage,
+  inGroup,
+  inputAt,
+  isLook,
+  matchesQuery,
+  outputOf,
+  type Photo,
+  placedItems,
+  quickGroupOf,
+  quickStepsOf,
+  RectHandles,
+  stageOf,
+  TransformHandles,
+  useDelayed,
+  usePhotoStore,
+} from '@photo/editor';
 import { fieldSpec, fitAspect, type Placement, type Size } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { Button } from '@photo/ui/components/button';
+import { cn } from '@photo/ui/lib/utils';
 import {
   LoaderCircleIcon,
   SlidersHorizontalIcon,
@@ -10,24 +29,6 @@ import {
   TypeIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import {
-  inGroup,
-  inputAt,
-  outputOf,
-  type Photo,
-  usePhotoStore,
-} from '../../../entities/photo';
-import {
-  CanvasPicker,
-  placedItems,
-  RectHandles,
-  TransformHandles,
-} from '../../../features/canvas-handles';
-import { ImageStage, stageOf } from '../../../features/compare-view';
-import { isLook, quickGroupOf, quickStepsOf } from '../../../features/presets';
-import { useDelayed } from '../../../shared/lib/hooks/use-delayed';
-import { matchesQuery } from '../../../shared/lib/use-media-query';
-import { cn } from '../../../shared/lib/utils';
 import { ADJUST_PANEL_ID } from '../lib/ids';
 import { type OnPhotoInput, onPhotoInput } from '../lib/on-photo';
 

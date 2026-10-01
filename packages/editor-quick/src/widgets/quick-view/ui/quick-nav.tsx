@@ -1,14 +1,13 @@
 'use client';
 
-import { HomeIcon, ImagesIcon, LayoutGridIcon } from 'lucide-react';
-
-import { usePhotoStore } from '../../../entities/photo';
 import {
   leaveSamples,
   showSamples,
+  usePhotoStore,
   useSamplesStore,
-} from '../../../features/samples';
-import { cn } from '../../../shared/lib/utils';
+} from '@photo/editor';
+import { cn } from '@photo/ui/lib/utils';
+import { HomeIcon, ImagesIcon, LayoutGridIcon } from 'lucide-react';
 
 const itemClass =
   'flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30 aria-selected:bg-background aria-selected:text-foreground aria-selected:shadow-sm [&_svg]:size-4';

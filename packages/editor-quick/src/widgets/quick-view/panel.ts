@@ -1,5 +1,5 @@
+import { definePanel } from '@photo/editor';
 import { ZapIcon } from 'lucide-react';
-import { definePanel } from '../../shared/panels';
 import { QuickNav } from './ui/quick-nav';
 import { QuickPanel } from './ui/quick-panel';
 import { QuickStage } from './ui/quick-stage';

@@ -178,4 +178,3 @@ export { Panel, scrollAreaClass } from './shared/ui/panel';
 
 // The panels still inside this package. Each leaves for a package of its own
 // (packages/editor-*), and its line here goes with it.
-export { quickPanel } from './widgets/quick-view';

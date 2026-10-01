@@ -1,19 +1,21 @@
 'use client';
 
-import { ImageOffIcon, LoaderCircleIcon, PlusIcon, XIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { outputOf, type Photo, usePhotoStore } from '../../../entities/photo';
-import { openPhotosFromPicker } from '../../../features/open-photo';
 import {
   applyQuickRecipe,
   combinesPhotos,
+  openPhotosFromPicker,
+  outputOf,
+  type Photo,
   quickGroupOf,
   removeQuickRecipe,
+  scrollAreaClass,
+  usePhotoStore,
   usePresetStore,
-} from '../../../features/presets';
-import { Image } from '../../../shared/host';
-import { cn } from '../../../shared/lib/utils';
-import { scrollAreaClass } from '../../../shared/ui/panel';
+} from '@photo/editor';
+import { Image } from '@photo/editor/host';
+import { cn } from '@photo/ui/lib/utils';
+import { ImageOffIcon, LoaderCircleIcon, PlusIcon, XIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useRecipeThumb } from '../lib/recipe-thumbs';
 import {

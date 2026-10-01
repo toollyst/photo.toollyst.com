@@ -1,11 +1,47 @@
 'use client';
 
+import {
+  applyQuickRecipe,
+  combinesPhotos,
+  copyRecipeLink,
+  downloadAllPhotos,
+  downloadOutput,
+  downloadOutputTiles,
+  editQuickStep,
+  fileFor,
+  formatBytes,
+  formatDimensions,
+  formatImageType,
+  freeWhereItWas,
+  inputAt,
+  isLook,
+  KnobEnds,
+  KnobForm,
+  outputOf,
+  type Photo,
+  PropControl,
+  quickGroupOf,
+  quickRecipeChanged,
+  quickStepsOf,
+  SAVE_FOR,
+  type SaveFor,
+  type Step,
+  scrollAreaClass,
+  setQuickStrength,
+  stripExtension,
+  toolOfRecipe,
+  useAppViewStore,
+  usePhotoStore,
+  usePresetStore,
+} from '@photo/editor';
+import { settings } from '@photo/editor/platform';
 import { type FormValues, prop } from '@photo/engine';
 import { Button } from '@photo/ui/components/button';
 import {
   ToggleGroup,
   ToggleGroupItem,
 } from '@photo/ui/components/toggle-group';
+import { cn } from '@photo/ui/lib/utils';
 import { IconButton } from '@photo/ui-fields';
 import {
   ArrowRightIcon,
@@ -15,46 +51,6 @@ import {
   RotateCcwIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import {
-  freeWhereItWas,
-  inputAt,
-  outputOf,
-  type Photo,
-  type Step,
-  usePhotoStore,
-} from '../../../entities/photo';
-import { useAppViewStore } from '../../../features/app-view';
-import {
-  downloadAllPhotos,
-  downloadOutput,
-  downloadOutputTiles,
-  fileFor,
-  SAVE_FOR,
-  type SaveFor,
-} from '../../../features/download-image';
-import {
-  applyQuickRecipe,
-  combinesPhotos,
-  copyRecipeLink,
-  editQuickStep,
-  isLook,
-  quickGroupOf,
-  quickRecipeChanged,
-  quickStepsOf,
-  setQuickStrength,
-  toolOfRecipe,
-  usePresetStore,
-} from '../../../features/presets';
-import { KnobEnds, KnobForm, PropControl } from '../../../features/step-form';
-import {
-  formatBytes,
-  formatDimensions,
-  formatImageType,
-  stripExtension,
-} from '../../../shared/lib/format';
-import { cn } from '../../../shared/lib/utils';
-import { settings } from '../../../shared/platform';
-import { scrollAreaClass } from '../../../shared/ui/panel';
 import { ADJUST_PANEL_ID } from '../lib/ids';
 import { onPhotoInput } from '../lib/on-photo';
 import { findRecipe } from '../lib/recipes';
