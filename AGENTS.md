@@ -91,7 +91,7 @@ packages/tools    @photo/tools   툴 카탈로그: 폴더 하나가 툴 하나(d
 캔버스(엔진)가 모든 능력을 가집니다. 툴은 캔버스에 "이 레이어들을 이렇게 설정해 줘"라고 요청하는 **신청서**이고, 사용자는 신청서의 칸만 채웁니다.
 
 - **레이어** (`packages/engine/layers/<kind>/`): 엔진이 할 수 있는 일 하나입니다. `spec.ts`(속성 스키마, 메인과 워커 공용)와 `render.ts`(워커 전용, `ImageBitmap` → 캔버스나 비트맵)로 나눕니다. `role`은 `pixel`(불투명도와 블렌드 모드가 자동으로 붙음), `geometry`(크기가 바뀜), `output`(인코딩 설정) 중 하나입니다.
-- **속성 스키마** (`packages/engine/schema`): 모든 설정은 `prop.number/select/boolean/color/rect/text`로 한 번만 정의합니다. 값 검증, lab 인스펙터, 툴 폼이 모두 이 정의를 씁니다.
+- **속성 스키마** (`packages/engine/schema`): 모든 설정은 `prop.number/select/boolean/color/rect/text`(그 밖에 `transform`, `line`, `strokes`, `curve`, `lut`, `photos`)로 한 번만 정의합니다. `prop.curve`는 채널(RGB, 빨강, 초록, 파랑)마다 0–1 점 목록이고, 점 사이는 넘치지 않는 단조 3차 곡선(`curveFunction`, `core/curve.ts`)이라 워커와 Settings의 곡선 편집기가 같은 곡선을 그립니다. `prop.lut`는 `.cube` 파일(3D·1D)을 읽어 17³ 격자 바이트로 다시 샘플링한 base64(약 20 KB)라, 단계 값으로 저장·Undo·레시피 공유가 됩니다(`core/lut.ts`). 코드로 만든 LUT는 `lutFromFunction`으로 만듭니다(Cross Process 레시피). 값 검증, lab 인스펙터, 툴 폼이 모두 이 정의를 씁니다.
 - **렌더 워커** (`packages/engine/render`): 단계마다 결과를 `ImageBitmap`으로 캐시하고, 바뀐 단계부터 다시 계산합니다. 중간 단계는 인코딩하지 않고(무손실), 최종 출력만 인코딩합니다.
   - 픽셀은 캐시일 뿐입니다. 기기 메모리로 정한 예산을 넘으면 오래 안 쓴 것부터 비우고, 필요할 때 다시 계산합니다.
   - 긴 변이 2560px보다 큰 사진은 먼저 2048px 사본으로 바뀐 단계를 계산해 보여 주고(미리보기), 편집이 멈추면(슬라이더는 250ms) 원본 크기로 계산합니다. 다운로드는 항상 원본 크기이고, 기다리던 편집을 먼저 계산합니다(`computePhoto`).
