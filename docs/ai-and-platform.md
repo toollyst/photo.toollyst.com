@@ -196,7 +196,7 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 | **S4 패널마다 패키지** | 2차 점검 → §4의 정리 1–4(레지스트리, ⌘K, `engine-director`, 슬라이스 나누기) → `ui-fields` → 패널 하나에 커밋 하나(`editor-photos`, `-layers`, `-canvas`, `-tools`, `-properties`, `-quick`, `-samples`) | — |
 | **A1 AI 기반** | `propsJsonSchema`, `director`(photo의 패키지), `director-providers`(document, render), `editor-assistant`(창의 Director, 로컬 Principal, 호출 기록), 제안 상태와 제안 바(`editor`), 테스트 빌드의 MCP 클라이언트. 웹에서는 페이지 안에서만 돌고 밖에 내놓지 않음 | — |
 | **A2 외부 MCP + desktop** | `director-http`, `platform-desktop`, `distribution-desktop`(AgentHost), `apps/desktop`(빌드를 싣고 사용자 프로토콜로 서빙, preload의 `agentHost`, `electron-updater`, macOS 서명·공증), Connections와 동의, Playwright의 Electron E2E. Claude Desktop과 Claude Code로 직접 확인 | A1 |
-| **W PWA** | 지금 있는 manifest에 `file_handlers`(OS에서 이미지를 바로 엶), 오프라인 캐시 | — |
+| **W PWA** | 지금 있는 manifest에 `file_handlers`(OS에서 이미지를 바로 엶, **됨** 2026-10-02), 오프라인 캐시(서비스 워커: 사용자 결정 기다림) | — |
 | **나중** | AI 패널(`assistant`, `AiPort` 구현, BYOK면 `SecretStore`, `editor-assistant`의 패널, 폰 탭), Quick의 자연어 레시피, assets provider, Windows 배포 | 사용자 결정 |
 
 순서: A1 → A2. video의 일정과 묶여 있지 않습니다(2026-10-02). video의 `docs/next-steps.md` A15–A19에는 아직 "photo가 A18을 기다린다"고 적혀 있으니, 그쪽을 볼 때 이 문서가 맞는 것으로 봅니다.
@@ -234,7 +234,9 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 - 에디터의 화면 글이 "this browser"를 직접 쓰지 않음: 호스트의 `words`(`hostWords()`), desktop은 "this app".
 - Electron E2E `apps/desktop/test-e2e/agents.spec.ts`: 짝짓기 → HTTP로 붙기 → 제안 → Accept, `render_photo`, 모드 바꾸기·지우기(401), 다시 켜도 짝과 기록이 남음, 웹 페이지 Origin 403, 포트가 쓰일 때.
 - **계획과 다른 것**: 모드는 "처음 부를 때"가 아니라 **짝지을 때** 고릅니다. 처음 부를 때 묻으면 에이전트의 연결 시간 제한(Claude Code 약 30초) 안에 사람이 답해야 해서입니다. 짝짓기 화면에서 무엇이 어디로 가는지 먼저 보여 주는 것이 동의입니다.
-- **남은 것**: macOS 서명·공증(Apple Developer ID 필요, 없으면 자동 업데이트도 안 됨), 첫 릴리스, 실제 Claude Code·Claude Desktop으로 붙여 보기(사람이 함: 아래 HANDOFF), CSP(지금은 개발 실행에서 경고만), Windows.
+- 이어서(2026-10-02): CSP(실제 네트워크로 HEIC·배경 지우기·샘플 확인), `mailto:`를 메일 앱으로, 헤더의 Connections 버튼(에이전트가 붙어 있으면 점), 시스템이 넘긴 파일 열기(`platform`의 `OpenedFiles`: desktop은 File › Open·Finder·Dock·실행 인자와 `fileAssociations`, 웹은 W 단계의 `file_handlers`·`launchQueue`).
+- 실제 Claude Code(`claude -p --mcp-config`)로 붙여 제안까지 확인함. Claude Desktop(`mcp-remote`)은 아직.
+- **남은 것**: macOS 서명·공증(Apple Developer ID 필요, 없으면 자동 업데이트도 안 됨), 첫 릴리스, Claude Desktop 확인, Windows.
 
 - 2차 점검: import 그래프가 §4의 표와 같음(달라진 것 없음).
 - 정리 1 패널 레지스트리: `packages/editor/src/shared/panels`(`definePanel`, `registerPanels`, `Place`, `windowPanels`, `mobileTabs`), 창마다 `panel.ts`, 등록은 `src/app/panels.ts`, 진입점 `@photo/editor/workspace`는 `src/app/workspace.tsx`(클라이언트 그래프에서 등록한 뒤 셸을 그림). 셸(`pages/workspace`의 `WorkspaceShell`)은 창을 import하지 않음. 패널 사이 콜백 prop은 `features/workspace-layout`의 `showCanvas`·`showTools`·`showNewStep`으로 바꿈. `stepHandles`·`freeWhereItWas`는 `entities/photo`로 옮김. 저장된 레이아웃의 `panes`는 "false일 때만 숨김"(새 패널은 저장값 없이 보임).
