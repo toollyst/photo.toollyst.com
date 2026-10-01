@@ -8,11 +8,12 @@ import {
   DiamondIcon,
   GripVerticalIcon,
   ImageIcon,
+  LayersIcon,
   ListOrderedIcon,
   PlusIcon,
 } from 'lucide-react';
 import Image from 'next/image';
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import {
   inputAt,
   isStepOn,
@@ -41,7 +42,9 @@ import {
   percentChange,
 } from '@/src/shared/lib/format';
 import { cn } from '@/src/shared/lib/utils';
+import { IconButton } from '@/src/shared/ui/icon-button';
 import { Panel } from '@/src/shared/ui/panel';
+import { ButtonGroup } from '@/src/shared/ui/shadcn/button-group';
 import {
   Empty,
   EmptyDescription,
@@ -49,6 +52,9 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/src/shared/ui/shadcn/empty';
+
+import { type StepsOrder, useStepsOrder } from '../model/order';
+import { BlendBar } from './blend-bar';
 
 type DropMark = { key: string; edge: 'before' | 'after' } | null;
 
@@ -119,6 +125,7 @@ function Pipeline({
   onLayerAdded?: (toolId: string) => void;
 }) {
   const [mark, setMark] = useState<DropMark>(null);
+  const layers = useStepsOrder((s) => s.order) === 'layers';
   const { select, moveStep, insertStep, moveGroupTo } =
     usePhotoStore.getState();
   const count = photo.steps.length;
@@ -128,24 +135,35 @@ function Pipeline({
     onSelect?.();
   };
 
-  /** Where a drop on this row would land, as an insert position in the steps. */
+  /**
+   * Where a drop on this row would land, as an insert position in the steps:
+   * `upper` for the top half of the row, `lower` for the bottom half. The
+   * edge is where the mark shows, so it follows the screen, not the order.
+   */
   const target = (
     event: React.DragEvent,
     key: string,
-    before: number,
-    after: number,
+    upper: number,
+    lower: number,
   ) => {
     const drag = currentStepDrag();
     if (!drag) return null;
     if (drag.kind !== 'tool' && drag.photoId !== photo.id) return null;
+    // Source is first: under the rows in Layers, above them in Steps.
     if (key === 'source')
-      return drag.kind === 'tool' ? { edge: 'after' as const, at: 0 } : null;
-    if (key === 'end') return { edge: 'before' as const, at: count };
+      return drag.kind === 'tool'
+        ? { edge: layers ? ('before' as const) : ('after' as const), at: 0 }
+        : null;
+    if (key === 'end')
+      return {
+        edge: layers ? ('after' as const) : ('before' as const),
+        at: count,
+      };
     const rect = event.currentTarget.getBoundingClientRect();
-    const upper = event.clientY < rect.top + rect.height / 2;
+    const top = event.clientY < rect.top + rect.height / 2;
     return {
-      edge: upper ? ('before' as const) : ('after' as const),
-      at: upper ? before : after,
+      edge: top ? ('before' as const) : ('after' as const),
+      at: top ? upper : lower,
     };
   };
 
@@ -160,10 +178,10 @@ function Pipeline({
       return next;
     });
 
-  const dropProps = (key: string, before: number, after: number) => ({
+  const dropProps = (key: string, upper: number, lower: number) => ({
     'data-drop': mark?.key === key ? mark.edge : undefined,
     onDragOver: (event: React.DragEvent) => {
-      const hit = target(event, key, before, after);
+      const hit = target(event, key, upper, lower);
       if (!hit) return;
       event.preventDefault();
       if (mark?.key !== key || mark.edge !== hit.edge)
@@ -171,7 +189,7 @@ function Pipeline({
     },
     onDragLeave: () => setMark(null),
     onDrop: (event: React.DragEvent) => {
-      const hit = target(event, key, before, after);
+      const hit = target(event, key, upper, lower);
       const drag = currentStepDrag();
       setMark(null);
       endStepDrag();
@@ -213,7 +231,9 @@ function Pipeline({
           setMark(null);
         }}
         className={cn(rowClass, 'group/step', inner && 'ml-5')}
-        {...dropProps(step.id, index, index + 1)}
+        {...(layers
+          ? dropProps(step.id, index + 1, index)
+          : dropProps(step.id, index, index + 1))}
       >
         <span
           className="grid w-4 shrink-0 cursor-grab place-items-center text-muted-foreground/70"
@@ -259,141 +279,163 @@ function Pipeline({
     );
   };
 
-  return (
-    <ol
-      className="@container grid grid-cols-1 gap-0.5"
-      aria-label={`${photo.name} steps`}
+  // Newest on top in Layers: rows turn over, and a group's steps with them.
+  const inOrder = <T,>(items: T[]) => (layers ? [...items].reverse() : items);
+
+  const sourceRow = (
+    <li
+      aria-current={isSelected(photo.selection, 'source')}
+      className={rowClass}
+      {...dropProps('source', 0, 0)}
     >
-      <li
-        aria-current={isSelected(photo.selection, 'source')}
-        className={rowClass}
-        {...dropProps('source', 0, 0)}
+      <button
+        type="button"
+        className={cn(mainClass, 'pl-4')}
+        onClick={() => choose({ kind: 'source' })}
       >
+        <Thumb src={photo.source.thumbUrl} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5 text-sm font-medium">
+            <ImageIcon className="size-3.5 text-muted-foreground" />
+            Source
+          </span>
+          <span className="block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
+            {formatImageType(photo.source.type)} ·{' '}
+            {formatDimensions(photo.source.width, photo.source.height)} ·{' '}
+            {formatBytes(photo.source.size)}
+          </span>
+        </span>
+      </button>
+    </li>
+  );
+
+  const endRow = (
+    <li
+      className={cn(dropClass, layers ? 'pb-1' : 'pt-1')}
+      {...dropProps('end', count, count)}
+    >
+      <div className="grid grid-cols-2 gap-1">
         <button
           type="button"
-          className={cn(mainClass, 'pl-4')}
-          onClick={() => choose({ kind: 'source' })}
+          onClick={onAddTool}
+          className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:border-brand/50 hover:bg-brand/5 hover:text-brand focus-visible:ring-2 focus-visible:ring-ring/40"
         >
-          <Thumb src={photo.source.thumbUrl} />
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1.5 text-sm font-medium">
-              <ImageIcon className="size-3.5 text-muted-foreground" />
-              Source
-            </span>
-            <span className="block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
-              {formatImageType(photo.source.type)} ·{' '}
-              {formatDimensions(photo.source.width, photo.source.height)} ·{' '}
-              {formatBytes(photo.source.size)}
-            </span>
-          </span>
+          <PlusIcon className="size-3.5" />
+          Add a tool
         </button>
-      </li>
+        <AddLayerMenu photo={photo} onAdded={onLayerAdded} />
+      </div>
+      <SavePresetButton photo={photo} className="mt-1" />
+      <CopyStepsButton photo={photo} className="mt-1" />
+    </li>
+  );
 
-      {rows.map((row) => {
-        if (row.kind === 'step') return renderStep(row.step, row.index, false);
-        const { group, start, end } = row;
-        // A tool's group starts open, so its text layer is in view.
-        const open = expanded.has(group.id) !== !!group.toolId;
-        const Icon =
-          (group.toolId ? getTool(group.toolId)?.icon : undefined) ??
-          presets.find((preset) => preset.id === group.presetId)?.icon ??
-          BookmarkIcon;
-        const size = end - start + 1;
-        return (
-          <Fragment key={group.id}>
-            <li
-              draggable
-              aria-current={isSelected(photo.selection, group.id)}
-              onDragStart={(event) =>
-                startStepDrag(event, {
-                  kind: 'group',
-                  photoId: photo.id,
-                  groupId: group.id,
-                })
-              }
-              onDragEnd={() => {
-                endStepDrag();
-                setMark(null);
-              }}
-              className={cn(rowClass, 'group/step')}
-              {...dropProps(group.id, start, open ? start : end + 1)}
-            >
-              <button
-                type="button"
-                aria-expanded={open}
-                aria-label={`${open ? 'Hide' : 'Show'} the steps in ${group.name}`}
-                onClick={() => toggle(group.id)}
-                className="grid size-4 shrink-0 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
-              >
-                <ChevronRightIcon
-                  className={cn(
-                    'size-3.5 transition-transform motion-reduce:transition-none',
-                    open && 'rotate-90',
-                  )}
-                />
-              </button>
-              <button
-                type="button"
-                className={mainClass}
-                onClick={() => choose({ kind: 'group', groupId: group.id })}
-              >
-                <Thumb src={inputAt(photo, results, end + 1).thumbUrl} />
-                <span
-                  className={cn(
-                    'min-w-0 flex-1',
-                    !group.enabled && 'opacity-55',
-                  )}
+  return (
+    <>
+      {layers ? <BlendBar photo={photo} /> : null}
+      <ol
+        className="@container grid grid-cols-1 gap-0.5"
+        aria-label={`${photo.name} ${layers ? 'layers' : 'steps'}`}
+      >
+        {layers ? endRow : sourceRow}
+        {inOrder(
+          rows.map((row) => {
+            if (row.kind === 'step')
+              return renderStep(row.step, row.index, false);
+            const { group, start, end } = row;
+            // A tool's group starts open, so its text layer is in view.
+            const open = expanded.has(group.id) !== !!group.toolId;
+            const Icon =
+              (group.toolId ? getTool(group.toolId)?.icon : undefined) ??
+              presets.find((preset) => preset.id === group.presetId)?.icon ??
+              BookmarkIcon;
+            const size = end - start + 1;
+            return (
+              <Fragment key={group.id}>
+                <li
+                  draggable
+                  aria-current={isSelected(photo.selection, group.id)}
+                  onDragStart={(event) =>
+                    startStepDrag(event, {
+                      kind: 'group',
+                      photoId: photo.id,
+                      groupId: group.id,
+                    })
+                  }
+                  onDragEnd={() => {
+                    endStepDrag();
+                    setMark(null);
+                  }}
+                  className={cn(rowClass, 'group/step')}
+                  {...(layers
+                    ? dropProps(group.id, end + 1, open ? end + 1 : start)
+                    : dropProps(group.id, start, open ? start : end + 1))}
                 >
-                  <span className="flex items-center gap-1.5 text-sm font-medium">
-                    <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-label={`${open ? 'Hide' : 'Show'} the steps in ${group.name}`}
+                    onClick={() => toggle(group.id)}
+                    className="grid size-4 shrink-0 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+                  >
+                    <ChevronRightIcon
+                      className={cn(
+                        'size-3.5 transition-transform motion-reduce:transition-none',
+                        open && 'rotate-90',
+                      )}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    className={mainClass}
+                    onClick={() => choose({ kind: 'group', groupId: group.id })}
+                  >
+                    <Thumb src={inputAt(photo, results, end + 1).thumbUrl} />
                     <span
                       className={cn(
-                        '[overflow-wrap:anywhere]',
-                        !group.enabled && 'line-through',
+                        'min-w-0 flex-1',
+                        !group.enabled && 'opacity-55',
                       )}
                     >
-                      {group.name}
+                      <span className="flex items-center gap-1.5 text-sm font-medium">
+                        <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+                        <span
+                          className={cn(
+                            '[overflow-wrap:anywhere]',
+                            !group.enabled && 'line-through',
+                          )}
+                        >
+                          {group.name}
+                        </span>
+                      </span>
+                      <span className="block font-mono text-[11px] whitespace-nowrap text-muted-foreground">
+                        {group.enabled
+                          ? `${group.toolId ? 'Tool' : 'Recipe'} · ${size} ${size === 1 ? 'step' : 'steps'}`
+                          : 'bypassed'}
+                      </span>
                     </span>
-                  </span>
-                  <span className="block font-mono text-[11px] whitespace-nowrap text-muted-foreground">
-                    {group.enabled
-                      ? `${group.toolId ? 'Tool' : 'Recipe'} · ${size} ${size === 1 ? 'step' : 'steps'}`
-                      : 'bypassed'}
-                  </span>
-                </span>
-              </button>
-              <GroupActions
-                photoId={photo.id}
-                groupId={group.id}
-                name={group.name}
-                enabled={group.enabled}
-              />
-            </li>
-            {open
-              ? photo.steps
-                  .slice(start, end + 1)
-                  .map((step, i) => renderStep(step, start + i, true))
-              : null}
-          </Fragment>
-        );
-      })}
-
-      <li className={cn(dropClass, 'pt-1')} {...dropProps('end', count, count)}>
-        <div className="grid grid-cols-2 gap-1">
-          <button
-            type="button"
-            onClick={onAddTool}
-            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:border-brand/50 hover:bg-brand/5 hover:text-brand focus-visible:ring-2 focus-visible:ring-ring/40"
-          >
-            <PlusIcon className="size-3.5" />
-            Add a tool
-          </button>
-          <AddLayerMenu photo={photo} onAdded={onLayerAdded} />
-        </div>
-        <SavePresetButton photo={photo} className="mt-1" />
-        <CopyStepsButton photo={photo} className="mt-1" />
-      </li>
-    </ol>
+                  </button>
+                  <GroupActions
+                    photoId={photo.id}
+                    groupId={group.id}
+                    name={group.name}
+                    enabled={group.enabled}
+                  />
+                </li>
+                {open
+                  ? inOrder(
+                      photo.steps
+                        .slice(start, end + 1)
+                        .map((step, i) => renderStep(step, start + i, true)),
+                    )
+                  : null}
+              </Fragment>
+            );
+          }),
+        )}
+        {layers ? sourceRow : endRow}
+      </ol>
+    </>
   );
 }
 
@@ -442,6 +484,30 @@ function OutputRow({
   );
 }
 
+/** Steps in the order they run, or as layers with the newest on top. */
+function OrderSwitch({ order }: { order: StepsOrder }) {
+  const { setOrder } = useStepsOrder.getState();
+  const pressed = 'aria-pressed:bg-brand/10 aria-pressed:text-brand';
+  return (
+    <ButtonGroup aria-label="Show steps as">
+      <IconButton
+        label="Steps: first to last"
+        icon={<ListOrderedIcon />}
+        aria-pressed={order === 'steps'}
+        className={pressed}
+        onClick={() => setOrder('steps')}
+      />
+      <IconButton
+        label="Layers: newest on top"
+        icon={<LayersIcon />}
+        aria-pressed={order === 'layers'}
+        className={pressed}
+        onClick={() => setOrder('layers')}
+      />
+    </ButtonGroup>
+  );
+}
+
 export function StepsPanel({
   className,
   style,
@@ -456,11 +522,15 @@ export function StepsPanel({
     s.activeId ? s.results[s.activeId] : undefined,
   );
 
+  const order = useStepsOrder((s) => s.order);
+  useEffect(() => useStepsOrder.getState().load(), []);
+
   return (
     <Panel
       title="Steps"
       className={className}
       style={style}
+      actions={photo ? <OrderSwitch order={order} /> : null}
       footer={photo ? <OutputRow photo={photo} results={results} /> : null}
     >
       {photo ? (

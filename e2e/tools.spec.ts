@@ -88,8 +88,12 @@ test('each step row bypasses and removes its own step', async ({ page }) => {
   await toolsPanel
     .getByRole('button', { name: 'Black & White', exact: true })
     .click();
-  // Moving is by dragging, so the window header holds no step actions.
-  await expect(stepsPanel.locator('header').getByRole('button')).toHaveCount(0);
+  // Moving is by dragging, so the window header holds no step actions:
+  // only how the steps are shown.
+  const header = stepsPanel.locator('header').getByRole('button');
+  await expect(header).toHaveCount(2);
+  await expect(header.nth(0)).toHaveAccessibleName('Steps: first to last');
+  await expect(header.nth(1)).toHaveAccessibleName('Layers: newest on top');
 
   const bw = stepsPanel
     .getByRole('listitem')

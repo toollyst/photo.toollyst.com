@@ -332,6 +332,67 @@ test('the Layers tab adds layers by click or drag, like tools', async ({
   await expect(rows.nth(2)).toContainText('Your text');
 });
 
+test('the Layers view lists the newest on top, with blend and opacity', async ({
+  page,
+}) => {
+  const { stepsPanel, settingsPanel } = ui(page);
+  await addLayer(page, 'Fill', 'Color');
+  await addLayer(page, 'Text');
+  const rows = stepsPanel.getByRole('listitem');
+  await expect(rows.nth(0)).toContainText('Source');
+  await expect(rows.nth(2)).toContainText('Your text');
+
+  const view = stepsPanel.getByRole('button', {
+    name: 'Layers: newest on top',
+  });
+  await view.click();
+  await expect(view).toHaveAttribute('aria-pressed', 'true');
+  // The add buttons sit on top, then the text, the fill, and the photo last.
+  await expect(rows.nth(1)).toContainText('Your text');
+  await expect(rows.nth(2)).toContainText('Color fill');
+  await expect(rows.last()).toContainText('Source');
+
+  // Blend and opacity belong to the selected layer you added.
+  const blend = stepsPanel.getByRole('combobox', { name: 'Blend mode' });
+  const opacity = stepsPanel.getByRole('spinbutton', { name: 'Opacity' });
+  await stepsPanel.getByRole('button', { name: /^Source/ }).click();
+  await expect(opacity).toBeDisabled();
+  await stepsPanel.getByRole('button', { name: /^Color fill/ }).click();
+  await expect(opacity).toBeEnabled();
+  await expect(opacity).toHaveValue('100');
+  await opacity.fill('50');
+  await opacity.press('Enter');
+  await expect(
+    settingsPanel.getByRole('spinbutton', { name: 'Opacity', exact: true }),
+  ).toHaveValue('50');
+  await blend.selectOption('Multiply');
+  await expect(
+    settingsPanel.getByRole('combobox', { name: 'Blend mode' }),
+  ).toHaveValue('multiply');
+  // One undo per change, as from Settings.
+  await blend.blur();
+  await opacity.blur();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(blend).toHaveValue('source-over');
+  await expect(opacity).toHaveValue('50');
+
+  // Dragged onto the top half of the text, the fill goes over it.
+  await stepsPanel
+    .getByRole('button', { name: /^Color fill/ })
+    .dragTo(stepsPanel.getByRole('button', { name: /^Text “Your text”/ }), {
+      targetPosition: { x: 40, y: 2 },
+    });
+  await expect(rows.nth(1)).toContainText('Color fill');
+  await expect(rows.nth(2)).toContainText('Your text');
+
+  // The view is remembered.
+  await page.reload();
+  await openWithPicker(page, [solidPhoto('again.png', 120, 80, PHOTO)]);
+  await expect(
+    stepsPanel.getByRole('button', { name: 'Layers: newest on top' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('⌘K lists layers too', async ({ page }) => {
   const { stepsPanel } = ui(page);
   await page.keyboard.press('ControlOrMeta+k');
