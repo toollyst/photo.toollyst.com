@@ -1,5 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { GOOGLE_FONT, GOOGLE_FONTS } from './fonts';
 import { anchoredBox, textAspect } from './layout';
 
 const tiled = (values: Record<string, unknown>) => values.repeat === true;
@@ -18,7 +19,12 @@ export const TEXT_FONTS = [
   { value: 'impact', label: 'Impact' },
   { value: 'hand', label: 'Handwritten' },
   { value: 'rounded', label: 'Rounded' },
-] as const;
+  // Google Fonts, loaded the first time text uses one (fonts.ts).
+  ...GOOGLE_FONTS.map(({ family }) => ({
+    value: `${GOOGLE_FONT}${family}`,
+    label: family,
+  })),
+];
 
 export const TEXT_POSITIONS = [
   { value: 'top-left', label: 'Top left' },

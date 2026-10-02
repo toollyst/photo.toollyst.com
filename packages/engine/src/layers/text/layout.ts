@@ -1,11 +1,12 @@
 import type { Placement, Size } from '../../core/types';
+import { ensureFont, googleFamily, googleStack, weightFor } from './fonts';
 
 /*
  * How text is set, for both threads: the worker draws with it and the main
  * thread measures with it, so the box on the canvas hugs the drawn text.
  */
 
-/** System font stacks: workers can't load web fonts reliably, so text uses what the device has. */
+/** The device's font stacks; Google families come from fonts.ts. */
 const FONT_STACKS: Record<string, string> = {
   sans: 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
   serif: 'Georgia, "Times New Roman", Times, serif',
@@ -27,8 +28,16 @@ type TextStyle = {
   letterSpacing?: unknown;
 };
 
-export const fontOf = (props: TextStyle, px: number) =>
-  `${props.weight} ${px}px ${FONT_STACKS[String(props.font)] ?? FONT_STACKS.sans}`;
+export const fontOf = (props: TextStyle, px: number) => {
+  const family = googleFamily(props.font);
+  if (family) {
+    // Its own nearest weight, never a made-up bold of a heavy face.
+    const weight = weightFor(family, Number(props.weight) || 400);
+    return `${weight} ${px}px ${googleStack(family)}`;
+  }
+  const stack = FONT_STACKS[String(props.font)] ?? FONT_STACKS.sans;
+  return `${props.weight} ${px}px ${stack}`;
+};
 
 /** Sets the font and the letter spacing (a share of the font size) to draw or measure with. */
 export function setFont(
@@ -128,6 +137,8 @@ let measurer: OffscreenCanvasRenderingContext2D | null | undefined;
 export function textAspect(props: Record<string, unknown>): number {
   const style = props as TextStyle;
   const lines = textLines(style);
+  // A Google family loads for the next measure; until then the fallback measures.
+  void ensureFont(style.font, style.weight, lines.join(''));
   // Wrapped text takes the box as it is drawn: any shape.
   if (props.fit === 'wrap') return 0;
   if (!lines.length || typeof OffscreenCanvas === 'undefined') return 0;

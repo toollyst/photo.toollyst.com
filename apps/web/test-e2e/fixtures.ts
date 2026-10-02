@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 
 import {
@@ -124,6 +126,46 @@ export async function stubHeicDecoder(page: Page, { fail = false } = {}) {
  * CDNs: a runtime whose "model" keeps the left half of the photo as the
  * subject. `delay` holds the model download back; `fail` makes it fail.
  */
+/**
+ * The Google Fonts CDN, for a text font: its CSS names one face, and the
+ * face is a font file Playwright itself ships (any real font will do; the
+ * test checks that text asks for the family and still draws). Returns the
+ * families asked for.
+ */
+export async function stubGoogleFonts(page: Page) {
+  const asked: string[] = [];
+  const fontFile = readFileSync(
+    join(
+      dirname(require.resolve('playwright-core/package.json')),
+      'lib/vite/traceViewer',
+      readdirSync(
+        join(
+          dirname(require.resolve('playwright-core/package.json')),
+          'lib/vite/traceViewer',
+        ),
+      ).find((name) => name.endsWith('.ttf')) ?? '',
+    ),
+  );
+  await page
+    .context()
+    .route('https://fonts.googleapis.com/css2?family=*', (route) => {
+      const family = new URL(route.request().url()).searchParams
+        .get('family')
+        ?.split(':')[0];
+      if (family) asked.push(family);
+      return route.fulfill({
+        contentType: 'text/css',
+        body: `@font-face { font-family: '${family}'; font-style: normal; font-weight: 400; font-display: swap; src: url(https://fonts.gstatic.com/stub/face.ttf) format('truetype'); }`,
+      });
+    });
+  await page
+    .context()
+    .route('https://fonts.gstatic.com/stub/**', (route) =>
+      route.fulfill({ contentType: 'font/ttf', body: fontFile }),
+    );
+  return asked;
+}
+
 export async function stubCutoutModel(
   page: Page,
   { delay = 0, fail = false } = {},

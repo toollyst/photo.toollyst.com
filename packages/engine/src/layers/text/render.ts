@@ -1,6 +1,7 @@
 import { placementBox } from '../../core/geometry';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
+import { ensureFont } from './fonts';
 import {
   BOX_PAD,
   blockSize,
@@ -77,10 +78,15 @@ function drawBackground(
 }
 
 /** An overlay: only the text, on a clear canvas the size of the input. */
-export const renderText: LayerRenderer<typeof text.props> = (input, props) => {
+export const renderText: LayerRenderer<typeof text.props> = async (
+  input,
+  props,
+) => {
   const lines = textLines(props);
   // Nothing to draw leaves the input as it is.
   if (!lines.length) return input;
+  // A Google family loads first, only for these letters.
+  await ensureFont(props.font, props.weight, lines.join(''));
   const { width, height } = input;
   const [canvas, context] = createCanvas(width, height);
   context.textBaseline = 'top';

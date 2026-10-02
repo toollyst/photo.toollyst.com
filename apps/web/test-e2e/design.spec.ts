@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, outputPixels, test, ui } from './fixtures';
+import {
+  callTool,
+  expect,
+  outputPixels,
+  stubGoogleFonts,
+  test,
+  ui,
+} from './fixtures';
 
 /*
  * Composing on a blank canvas, as a person or an agent: shapes beyond
@@ -156,4 +163,14 @@ test('align puts the lines of a block to one side', async ({ page }) => {
   // The short first line sits at the right of the box.
   expect(await inkAt(page, 0.14, 0.7, 0.89)).toBe(true);
   expect(await inkAt(page, 0.14, 0.11, 0.4)).toBe(false);
+});
+
+test('a Google font loads for the text that uses it, and the text draws', async ({
+  page,
+}) => {
+  const asked = await stubGoogleFonts(page);
+  await canvas(page);
+  await text(page, { text: 'Lobster', font: 'g:Lobster', fit: 'fill' });
+  expect(await inkAt(page, 0.5)).toBe(true);
+  expect(asked).toContain('Lobster');
 });
