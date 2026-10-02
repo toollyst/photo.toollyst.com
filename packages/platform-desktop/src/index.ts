@@ -100,6 +100,7 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       },
     },
     clipboard: { writeText: (text) => bridge().writeClipboard(text) },
+    menu: { listen: (listener) => bridge().onMenuCommand(listener) },
     windowCapture: {
       capture: (longestSide) => bridge().captureWindow(longestSide),
     },

@@ -1,4 +1,4 @@
-import type { AgentHost, WindowPicture } from '@photo/platform';
+import type { AgentHost, AppCommand, WindowPicture } from '@photo/platform';
 
 /** The app's data folder, by path with `/` between folders. */
 export type DesktopFiles = {
@@ -31,6 +31,8 @@ export type DesktopBridge = {
    * app keeps them until the window listens.
    */
   onOpenFiles(listener: (files: OpenedFile[]) => void): () => void;
+  /** Commands from the app's menu bar. */
+  onMenuCommand(listener: (command: AppCommand) => void): () => void;
 };
 
 /** A file as it crosses from the app to the window. */

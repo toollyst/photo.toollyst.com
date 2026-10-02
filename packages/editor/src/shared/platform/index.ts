@@ -1,5 +1,6 @@
 import type {
   AgentHost,
+  AppMenu,
   Clipboard,
   FileSaver,
   FileStore,
@@ -31,6 +32,9 @@ export const saver = (): FileSaver => get().saver;
 export const clipboard = (): Clipboard => get().clipboard;
 /** Files the system asks the editor to open. */
 export const opened = (): OpenedFiles => get().opened;
+/** The app's own menu bar; null where there is none (the web). */
+export const appMenu = (): AppMenu | null => get().menu ?? null;
+
 /** A picture of the app's window; null where the page can't take one (the web). */
 export const windowCapture = (): WindowCapture | null =>
   get().windowCapture ?? null;

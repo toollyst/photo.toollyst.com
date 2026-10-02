@@ -9,6 +9,7 @@ export type {
   AgentSessions,
   PairedAgent,
 } from './agent-host';
+export type { AppCommand, AppMenu } from './app-menu';
 export type { Clipboard, FileSaver } from './file-saver';
 export type { FileStore } from './file-store';
 export { type OpenedFiles, openedFilesQueue } from './opened-files';
@@ -24,6 +25,8 @@ export type Platform = {
   opened: import('./opened-files').OpenedFiles;
   /** Outside agents over MCP: only a distribution that connects them has one. */
   agents?: import('./agent-host').AgentHost;
+  /** The app's own menu bar: only an app that has one (the desktop app). */
+  menu?: import('./app-menu').AppMenu;
   /** A picture of the app's window: only an app that owns its window has one. */
   windowCapture?: import('./window-capture').WindowCapture;
 };
