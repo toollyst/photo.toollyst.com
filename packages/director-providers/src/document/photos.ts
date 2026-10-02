@@ -7,6 +7,7 @@ import { jsonResult, type Tool, tool } from '@photo/director';
 import { z } from 'zod';
 
 import type { DocumentDeps } from './deps';
+import { PhotoId, photoOf } from './target';
 
 /** The longest side of a canvas, as the editor allows. */
 const MAX_SIDE = 8192;
@@ -56,6 +57,39 @@ export function photoTools(deps: DocumentDeps): Tool[] {
           name: name ?? undefined,
         });
         return jsonResult({ photoId, width, height });
+      },
+    }),
+    tool({
+      name: 'duplicate_photo',
+      title: 'Duplicate a photo',
+      description:
+        'Opens a copy of a photo with its layers, named "… copy", and shows it: a variation to try without touching the original. Steps that bring in other photos (a collage, a PDF’s pages) stay with the original. Returns the copy’s id.',
+      scope: 'propose',
+      readOnly: false,
+      input: z.object({ photoId: PhotoId }).describe('Which photo.'),
+      run: async ({ photoId }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const copy = await deps.duplicatePhoto(context, photo.id);
+        return jsonResult({ from: photo.id, photoId: copy });
+      },
+    }),
+    tool({
+      name: 'rename_photo',
+      title: 'Rename a photo',
+      description:
+        'Names a photo: its tab, its row in Photos and the files it is saved as. Keep the extension the person had, if any.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          name: z.string().min(1).max(120).describe('The new name.'),
+        })
+        .describe('Which photo, and its name.'),
+      run: async ({ photoId, name }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        await deps.renamePhoto(context, photo.id, name);
+        return jsonResult({ photoId: photo.id, name: name.trim() });
       },
     }),
   ];

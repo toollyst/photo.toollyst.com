@@ -34,6 +34,7 @@ export type MemoryWindow = DocumentDeps &
     /** Start or Samples while no photo shows. */
     page: 'start' | 'samples';
     shownWindows: Record<string, boolean>;
+    renamed: Record<string, string>;
   };
 
 const WINDOWS = [
@@ -69,6 +70,7 @@ export function createMemoryWindow(
     activeId: names[0] ?? null,
     page: 'start',
     shownWindows: {},
+    renamed: {},
     maxSize: 2048,
     workspace: (): WorkspaceView => ({
       view: 'pro',
@@ -107,7 +109,7 @@ export function createMemoryWindow(
       photos: open.map(
         (name): PhotoView => ({
           id: name,
-          name,
+          name: window.renamed[name] ?? name,
           width: 1600,
           height: 1200,
           document: drafts.get(name) ?? committed.get(name) ?? EMPTY,
@@ -137,6 +139,16 @@ export function createMemoryWindow(
       committed.set(id, EMPTY);
       window.activeId = id;
       return id;
+    },
+    async duplicatePhoto(_context, photoId) {
+      const id = `${photoId} copy`;
+      open.push(id);
+      committed.set(id, committed.get(photoId) ?? EMPTY);
+      window.activeId = id;
+      return id;
+    },
+    renamePhoto(_context, photoId, name) {
+      window.renamed[photoId] = name;
     },
     recipeLink: async (_context, recipe) =>
       `https://photo.example/#recipe=${encodeURIComponent(recipe.name)}`,

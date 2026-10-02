@@ -63,6 +63,13 @@ export type DocumentDeps = {
       name?: string;
     },
   ): Promise<string>;
+  /** Opens a copy of a photo with its layers; returns the copy's id. */
+  duplicatePhoto(context: ToolContext, photoId: string): Promise<string>;
+  renamePhoto(
+    context: ToolContext,
+    photoId: string,
+    name: string,
+  ): void | Promise<void>;
   /** The web link that gives a recipe to whoever opens it. */
   recipeLink(
     context: ToolContext,

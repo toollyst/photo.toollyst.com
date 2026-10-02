@@ -15,6 +15,7 @@ import {
   type PhotoView,
 } from '@photo/director-providers';
 import {
+  duplicatePhoto,
   newCanvas,
   proposedDocument,
   recipeLink,
@@ -146,6 +147,24 @@ const documentDeps: DocumentDeps = {
   removeRecipe: (_context, recipeId) =>
     usePresetStore.getState().remove(recipeId),
   recipeLink: (_context, recipe) => recipeLink(recipe),
+  async duplicatePhoto(context, photoId) {
+    const copy = await duplicatePhoto(photoId);
+    const name = usePhotoStore.getState().photos[copy]?.name ?? 'a copy';
+    toast.add({
+      title: `${context.caller.client.name} duplicated a photo`,
+      description: `${shortenMiddle(name)} is open.`,
+    });
+    showCanvas();
+    return copy;
+  },
+  renamePhoto(context, photoId, name) {
+    const before = usePhotoStore.getState().photos[photoId]?.name;
+    usePhotoStore.getState().renamePhoto(photoId, name);
+    toast.add({
+      title: `${context.caller.client.name} renamed a photo`,
+      description: `${shortenMiddle(before ?? '')} is now ${shortenMiddle(name.trim())}.`,
+    });
+  },
   async newCanvas(context, spec) {
     const photoId = await newCanvas(spec);
     if (!photoId) throw new Error('The canvas could not open.');

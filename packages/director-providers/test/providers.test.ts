@@ -86,6 +86,8 @@ describe('the tools as listed', () => {
       'recipe',
       'recipe_link',
       'new_canvas',
+      'duplicate_photo',
+      'rename_photo',
       'render_photo',
       'get_workspace',
       'show',
@@ -583,6 +585,29 @@ describe('photos as documents', () => {
       name: null,
     });
     expect(color.result.isError).toBe(true);
+  });
+});
+
+describe('duplicating and renaming', () => {
+  test('a copy keeps the layers; a new name shows everywhere', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    await call('add_tool', {
+      photoId: null,
+      toolId: 'blur-image',
+      values: null,
+    });
+    const copy = (await call('duplicate_photo', { photoId: null })).data;
+    expect(copy.photoId).toBe('beach.jpg copy');
+    expect(window.activeId).toBe('beach.jpg copy');
+    await call('rename_photo', { photoId: 'beach.jpg', name: 'Sea.jpg' });
+    const photos = (await call('list_photos', {})).data.photos as {
+      name: string;
+    }[];
+    expect(photos.map((photo) => photo.name)).toEqual([
+      'Sea.jpg',
+      'beach.jpg copy',
+    ]);
   });
 });
 
