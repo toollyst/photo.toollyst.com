@@ -28,6 +28,14 @@ type TextStyle = {
   letterSpacing?: unknown;
 };
 
+/** The CSS font family of a font value, to show a font in its own typeface. */
+export function fontFamilyOf(font: unknown): string {
+  const family = googleFamily(font);
+  return family
+    ? googleStack(family)
+    : (FONT_STACKS[String(font)] ?? FONT_STACKS.sans);
+}
+
 export const fontOf = (props: TextStyle, px: number) => {
   const family = googleFamily(props.font);
   if (family) {

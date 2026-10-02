@@ -28,10 +28,10 @@ import { HelpTip, IconButton, inputClass, NumberInput } from '@photo/ui-fields';
 import { RotateCcwIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '../../../shared/lib/utils';
-
 import { CurveControl } from './curve-control';
 import { LutControl } from './lut-control';
 import { PhotosControl } from './photos-control';
+import { SearchSelect } from './search-select';
 import { TextControl } from './text-control';
 
 type ControlProps<S extends PropSpec, V> = {
@@ -466,6 +466,13 @@ export function PropControl({
           id={id}
           spec={spec}
           value={Number(value)}
+          onChange={onChange}
+        />
+      ) : spec.type === 'select' && spec.search ? (
+        <SearchSelect
+          id={id}
+          spec={spec}
+          value={value as string | number}
           onChange={onChange}
         />
       ) : spec.type === 'select' ? (

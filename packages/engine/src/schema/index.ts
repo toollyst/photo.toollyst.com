@@ -12,6 +12,8 @@ import type { Curve, Line, Lut, Placement, Rect, Stroke } from '../core/types';
 export type Option<V extends string | number = string | number> = {
   value: V;
   label: string;
+  /** A heading the option is listed under, in a long list. */
+  group?: string;
 };
 
 type Base<T> = {
@@ -41,6 +43,10 @@ export type SelectProp<V extends string | number = string | number> =
     options: readonly Option<V>[];
     /** Also accepts values outside the options, of the same type as the default. */
     custom?: boolean;
+    /** Many options: picked from a list with a search, by their `group`. */
+    search?: boolean;
+    /** Options are fonts: each shows in its own typeface. */
+    preview?: 'font';
   };
 
 export type ColorProp = Base<string> & {

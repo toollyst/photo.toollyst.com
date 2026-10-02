@@ -10,7 +10,6 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from '@photo/ui/components/command';
-import { defaultFilter } from 'cmdk';
 import {
   BugIcon,
   CompassIcon,
@@ -62,6 +61,7 @@ import {
   isPaneShown,
   useLayoutStore,
 } from '../../../features/workspace-layout';
+import { everyWord } from '../../../shared/lib/command-filter';
 import { panels, type RunCommand, windowPanels } from '../../../shared/panels';
 
 /**
@@ -69,12 +69,6 @@ import { panels, type RunCommand, windowPanels } from '../../../shared/panels';
  * Loose letter-by-letter matching alone let "hide tools" pick a tool whose
  * keywords happen to hold those letters in order.
  */
-function filterItems(value: string, search: string, keywords?: string[]) {
-  const text = `${value} ${keywords?.join(' ') ?? ''}`.toLowerCase();
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.every((word) => text.includes(word))) return 0;
-  return defaultFilter(value, search, keywords);
-}
 
 /** Layer actions offered for the selection, with their keys. */
 const LAYER_COMMANDS: [LayerAction, string][] = [
@@ -121,7 +115,7 @@ export function CommandPalette() {
       onOpenChange={setOpen}
       title="Search tools and commands"
     >
-      <Command filter={filterItems}>
+      <Command filter={everyWord}>
         <CommandInput placeholder="Search tools and commands" />
         <CommandList className="max-h-96">
           <CommandEmpty>No matches.</CommandEmpty>

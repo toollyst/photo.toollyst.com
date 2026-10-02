@@ -12,17 +12,20 @@ const free = (values: Record<string, unknown>) =>
 const wrapped = (values: Record<string, unknown>) =>
   free(values) && values.fit === 'wrap';
 
+const DEVICE = 'This device';
+
 export const TEXT_FONTS = [
-  { value: 'sans', label: 'Sans' },
-  { value: 'serif', label: 'Serif' },
-  { value: 'mono', label: 'Mono' },
-  { value: 'impact', label: 'Impact' },
-  { value: 'hand', label: 'Handwritten' },
-  { value: 'rounded', label: 'Rounded' },
+  { value: 'sans', label: 'Sans', group: DEVICE },
+  { value: 'serif', label: 'Serif', group: DEVICE },
+  { value: 'mono', label: 'Mono', group: DEVICE },
+  { value: 'impact', label: 'Impact', group: DEVICE },
+  { value: 'hand', label: 'Handwritten', group: DEVICE },
+  { value: 'rounded', label: 'Rounded', group: DEVICE },
   // Google Fonts, loaded the first time text uses one (fonts.ts).
-  ...GOOGLE_FONTS.map(({ family }) => ({
+  ...GOOGLE_FONTS.map(({ family, kind }) => ({
     value: `${GOOGLE_FONT}${family}`,
     label: family,
+    group: kind,
   })),
 ];
 
@@ -59,7 +62,13 @@ export const text = defineLayer({
       multiline: true,
       maxLength: 300,
     }),
-    font: prop.select({ label: 'Font', default: 'sans', options: TEXT_FONTS }),
+    font: prop.select({
+      label: 'Font',
+      default: 'sans',
+      options: TEXT_FONTS,
+      search: true,
+      preview: 'font',
+    }),
     weight: prop.select({
       label: 'Weight',
       default: 700,

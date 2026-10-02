@@ -75,6 +75,8 @@ export { hasHeavyLayer, isHeavyLayer, photoRefs } from './layers/refs';
 export { REGION_PROPS } from './layers/region';
 export { type ResizeProps, resizeTarget } from './layers/resize/spec';
 export { atStrength, isLookOnly } from './layers/strength';
+export { ensureFont, GOOGLE_FONTS } from './layers/text/fonts';
+export { fontFamilyOf } from './layers/text/layout';
 export { TEXT_FONTS, TEXT_POSITIONS } from './layers/text/spec';
 export {
   editableSize,

@@ -208,3 +208,29 @@ test('Align puts a shape at the canvas’s edge, or several in line', async ({
   expect(red(moved)).toBe(true);
   expect(white(gone)).toBe(true);
 });
+
+test('the font list finds a font by name and shows each in its typeface', async ({
+  page,
+  googleFonts,
+}) => {
+  await canvas(page);
+  await text(page, { text: 'Hello', fit: 'fill' });
+  const { stepsPanel, settingsPanel } = ui(page);
+  await stepsPanel.getByRole('button', { name: /Hello/ }).click();
+  const picker = settingsPanel.getByRole('combobox', { name: /^Font:/ });
+  await expect(picker).toHaveAccessibleName('Font: Sans');
+  await picker.click();
+  await page.getByPlaceholder('Search fonts').fill('bebas');
+  const options = page.getByRole('listbox').getByRole('option');
+  await expect(options).toHaveCount(1);
+  await expect(options).toHaveText('Bebas Neue');
+  await options.click();
+  await expect(picker).toHaveAccessibleName('Font: Bebas Neue');
+  // Opening the list asked for each family's letters of its name.
+  expect(googleFonts).toContain('Noto Sans KR');
+  // Korean families are found under their group.
+  await picker.click();
+  await page.getByPlaceholder('Search fonts').fill('korean');
+  await expect(options.first()).toBeVisible();
+  expect(await options.count()).toBeGreaterThanOrEqual(10);
+});
