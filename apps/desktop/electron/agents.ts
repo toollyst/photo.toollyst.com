@@ -13,7 +13,9 @@ import {
   startMcpHttpServer,
 } from '@photo/director-http';
 import type { AgentEndpoint, AgentMode, PairedAgent } from '@photo/platform';
-import { ipcMain, type WebContents } from 'electron';
+import { type BrowserWindow, ipcMain, type WebContents } from 'electron';
+
+import { createAgentFiles } from './agent-files';
 
 import {
   CHANNELS,
@@ -36,9 +38,12 @@ type Pending = {
 export function startAgents({
   dataFolder,
   port,
+  window: appWindow,
 }: {
   dataFolder: string;
   port: number;
+  /** The app's window, for the dialogs that ask the person. */
+  window: () => BrowserWindow | null;
 }) {
   const file = join(dataFolder, 'agents.json');
   const pairings = createPairings({
@@ -55,6 +60,11 @@ export function startAgents({
     },
   });
   const sessions = new Map<string, number>();
+  const files = createAgentFiles({
+    dataFolder,
+    nameOf: (id) => pairings.get(id)?.name ?? 'An agent',
+    window: appWindow,
+  });
   let endpoint: AgentEndpoint = { error: 'Starting…' };
   let server: McpHttpServer | null = null;
 
@@ -70,6 +80,7 @@ export function startAgents({
     pairings.list().map((pairing) => ({
       ...pairing,
       sessions: sessions.get(pairing.id) ?? 0,
+      folders: files.folders(pairing.id),
     }));
 
   const waitForWindow = (): Promise<WebContents> => {
@@ -136,7 +147,7 @@ export function startAgents({
   ipcMain.handle(CHANNELS.agents.pair, (_, name: string, mode: AgentMode) => {
     const { pairing, token } = pairings.add(String(name).slice(0, 60), mode);
     changed();
-    return { agent: { ...pairing, sessions: 0 }, token };
+    return { agent: { ...pairing, sessions: 0, folders: [] }, token };
   });
   ipcMain.handle(CHANNELS.agents.setMode, (_, id: string, mode: AgentMode) => {
     pairings.setMode(id, mode);
@@ -144,9 +155,42 @@ export function startAgents({
   });
   ipcMain.handle(CHANNELS.agents.unpair, (_, id: string) => {
     pairings.remove(id);
+    files.forget(id);
     server?.closeAgent(id);
     changed();
   });
+
+  ipcMain.handle(CHANNELS.agents.addFolder, async (_, id: string) => {
+    if (!pairings.get(id)) return null;
+    const folder = await files.add(id);
+    changed();
+    return folder;
+  });
+  ipcMain.handle(
+    CHANNELS.agents.removeFolder,
+    (_, id: string, folder: string) => {
+      files.remove(id, folder);
+      changed();
+    },
+  );
+  // The window asks on an agent's behalf; the agent must still be paired.
+  const paired = (id: string) => {
+    if (!pairings.get(id)) throw new Error('This agent is no longer paired.');
+  };
+  ipcMain.handle(
+    CHANNELS.agents.openFile,
+    (_, agentId: string, path: string) => {
+      paired(agentId);
+      return files.open(agentId, String(path));
+    },
+  );
+  ipcMain.handle(
+    CHANNELS.agents.saveFile,
+    (_, agentId: string, path: string, data: Uint8Array) => {
+      paired(agentId);
+      return files.save(agentId, String(path), data);
+    },
+  );
 
   const connect = async (agentId: string): Promise<HttpConnection> => {
     const session = crypto.randomUUID();

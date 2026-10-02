@@ -302,6 +302,7 @@ if (!app.requestSingleInstanceLock()) {
   const agents = startAgents({
     dataFolder: app.getPath('userData'),
     port,
+    window: () => main,
   });
 
   void app.whenReady().then(() => {

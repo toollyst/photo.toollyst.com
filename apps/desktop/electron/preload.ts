@@ -15,6 +15,14 @@ const listen = (channel: string, listener: () => void) => {
   };
 };
 
+// Menu commands that come before the editor listens (⌘N at launch) wait.
+const menuListeners = new Set<(command: AppCommand) => void>();
+const earlyCommands: AppCommand[] = [];
+ipcRenderer.on(CHANNELS.menuCommand, (_, command: AppCommand) => {
+  if (!menuListeners.size) earlyCommands.push(command);
+  for (const listener of menuListeners) listener(command);
+});
+
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
@@ -30,10 +38,10 @@ const bridge: DesktopBridge = {
     ipcRenderer.invoke(CHANNELS.saveFile, fileName, data),
   writeClipboard: (text) => ipcRenderer.invoke(CHANNELS.writeClipboard, text),
   onMenuCommand(listener) {
-    const handler = (_: unknown, command: AppCommand) => listener(command);
-    ipcRenderer.on(CHANNELS.menuCommand, handler);
+    menuListeners.add(listener);
+    for (const command of earlyCommands.splice(0)) listener(command);
     return () => {
-      ipcRenderer.off(CHANNELS.menuCommand, handler);
+      menuListeners.delete(listener);
     };
   },
   captureWindow: (longestSide) =>
@@ -53,6 +61,13 @@ const bridge: DesktopBridge = {
     setMode: (id, mode) =>
       ipcRenderer.invoke(CHANNELS.agents.setMode, id, mode),
     unpair: (id) => ipcRenderer.invoke(CHANNELS.agents.unpair, id),
+    addFolder: (id) => ipcRenderer.invoke(CHANNELS.agents.addFolder, id),
+    removeFolder: (id, folder) =>
+      ipcRenderer.invoke(CHANNELS.agents.removeFolder, id, folder),
+    openFile: (agentId, path) =>
+      ipcRenderer.invoke(CHANNELS.agents.openFile, agentId, path),
+    saveFile: (agentId, path, data) =>
+      ipcRenderer.invoke(CHANNELS.agents.saveFile, agentId, path, data),
     onChange: (listener) => listen(CHANNELS.agents.changed, listener),
     onShowConnections: (listener) =>
       listen(CHANNELS.agents.showConnections, listener),

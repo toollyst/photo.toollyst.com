@@ -27,6 +27,10 @@ export const CHANNELS = {
     pair: 'agents:pair',
     setMode: 'agents:set-mode',
     unpair: 'agents:unpair',
+    addFolder: 'agents:add-folder',
+    removeFolder: 'agents:remove-folder',
+    openFile: 'agents:open-file',
+    saveFile: 'agents:save-file',
     /** main → window: the agents or their sessions changed. */
     changed: 'agents:changed',
     /** main → window: the menu asks for Connections. */
