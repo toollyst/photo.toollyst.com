@@ -6,6 +6,7 @@ import type {
   OpenedFiles,
   Platform,
   Settings,
+  WindowCapture,
 } from '@photo/platform';
 
 // The platform: settings, files, saving and the clipboard, as the
@@ -30,5 +31,9 @@ export const saver = (): FileSaver => get().saver;
 export const clipboard = (): Clipboard => get().clipboard;
 /** Files the system asks the editor to open. */
 export const opened = (): OpenedFiles => get().opened;
+/** A picture of the app's window; null where the page can't take one (the web). */
+export const windowCapture = (): WindowCapture | null =>
+  get().windowCapture ?? null;
+
 /** Outside agents over MCP; null where the distribution connects none (the web). */
 export const agentHost = (): AgentHost | null => get().agents ?? null;

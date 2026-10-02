@@ -142,6 +142,7 @@ export {
 } from './features/step-form';
 export { UndoRedoButtons } from './features/undo-redo';
 export {
+  isPaneShown,
   showCanvas,
   showNewStep,
   showTools,
@@ -179,6 +180,7 @@ export {
   type RunCommand,
   registerPanels,
   type ShortcutGroup,
+  windowPanels,
 } from './shared/panels';
 export { Panel, scrollAreaClass } from './shared/ui/panel';
 

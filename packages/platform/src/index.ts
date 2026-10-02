@@ -13,6 +13,7 @@ export type { Clipboard, FileSaver } from './file-saver';
 export type { FileStore } from './file-store';
 export { type OpenedFiles, openedFilesQueue } from './opened-files';
 export type { Settings } from './settings';
+export type { WindowCapture, WindowPicture } from './window-capture';
 
 /** Every service a distribution hands the editor. */
 export type Platform = {
@@ -23,4 +24,6 @@ export type Platform = {
   opened: import('./opened-files').OpenedFiles;
   /** Outside agents over MCP: only a distribution that connects them has one. */
   agents?: import('./agent-host').AgentHost;
+  /** A picture of the app's window: only an app that owns its window has one. */
+  windowCapture?: import('./window-capture').WindowCapture;
 };
