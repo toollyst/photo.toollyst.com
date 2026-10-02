@@ -52,6 +52,8 @@ export type {
   Stroke,
 } from './core/types';
 export {
+  boxToImage,
+  imageToBox,
   normalizePath,
   type PathData,
   type PathPoint,

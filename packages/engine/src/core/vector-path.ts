@@ -1,4 +1,5 @@
-import type { Rect } from './types';
+import { placementBox } from './geometry';
+import type { Placement, Rect, Size } from './types';
 
 /*
  * Vector paths, as a pen tool draws them: anchor points with optional
@@ -149,4 +150,30 @@ export function pathInto(path: PathData, rect: Rect): PathData {
       ...(point.out ? { out: map(point.out) } : {}),
     })),
   }));
+}
+
+/** A point in a layer's box (0–1, turned with the box) in 0–1 units of the image. */
+export function boxToImage(point: PathXY, box: Placement, image: Size): PathXY {
+  const { cx, cy, width, height, angle } = placementBox(box, image);
+  const lx = (point.x - 0.5) * width;
+  const ly = (point.y - 0.5) * height;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return {
+    x: (cx + lx * cos - ly * sin) / image.width,
+    y: (cy + lx * sin + ly * cos) / image.height,
+  };
+}
+
+/** A point in 0–1 units of the image in a layer's box (0–1, turned with the box). */
+export function imageToBox(point: PathXY, box: Placement, image: Size): PathXY {
+  const { cx, cy, width, height, angle } = placementBox(box, image);
+  const dx = point.x * image.width - cx;
+  const dy = point.y * image.height - cy;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return {
+    x: round5((dx * cos + dy * sin) / (width || 1) + 0.5),
+    y: round5((-dx * sin + dy * cos) / (height || 1) + 0.5),
+  };
 }
