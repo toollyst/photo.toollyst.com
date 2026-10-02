@@ -2,6 +2,7 @@ import { CURVE_CHANNELS, normalizeCurve } from '../core/curve';
 import { clamp, clampPlacement, clampRect, FULL_RECT } from '../core/geometry';
 import { LUT_BYTES } from '../core/lut';
 import type { Curve, Line, Lut, Placement, Rect, Stroke } from '../core/types';
+import { normalizePath, type PathData } from '../core/vector-path';
 
 /*
  * Every setting in the engine is described by a prop spec. The same spec
@@ -66,6 +67,9 @@ export type LineProp = Base<Line> & { type: 'line' };
 /** Brush strokes painted on the canvas, e.g. a mask. */
 export type StrokesProp = Base<Stroke[]> & { type: 'strokes' };
 
+/** A vector path, drawn with the pen and edited point by point on the canvas. */
+export type PathProp = Base<PathData> & { type: 'path' };
+
 /** A tone curve for each channel, bent by dragging points. */
 export type CurveProp = Base<Curve> & { type: 'curve' };
 
@@ -99,6 +103,7 @@ export type PropSpec =
   | TransformProp
   | LineProp
   | StrokesProp
+  | PathProp
   | CurveProp
   | LutProp
   | TextProp
@@ -122,15 +127,17 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
               ? Line
               : P extends StrokesProp
                 ? Stroke[]
-                : P extends CurveProp
-                  ? Curve
-                  : P extends LutProp
-                    ? Lut
-                    : P extends TextProp
-                      ? string
-                      : P extends PhotosProp
-                        ? string[]
-                        : never;
+                : P extends PathProp
+                  ? PathData
+                  : P extends CurveProp
+                    ? Curve
+                    : P extends LutProp
+                      ? Lut
+                      : P extends TextProp
+                        ? string
+                        : P extends PhotosProp
+                          ? string[]
+                          : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -158,6 +165,10 @@ export const prop = {
     ...spec,
   }),
   line: (spec: Omit<LineProp, 'type'>): LineProp => ({ type: 'line', ...spec }),
+  path: (spec: Omit<PathProp, 'type'>): PathProp => ({
+    type: 'path',
+    ...spec,
+  }),
   strokes: (spec: Omit<StrokesProp, 'type'>): StrokesProp => ({
     type: 'strokes',
     ...spec,
@@ -258,6 +269,8 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
             .map(normalizeStroke)
             .filter((stroke): stroke is Stroke => stroke !== null)
         : spec.default;
+    case 'path':
+      return normalizePath(value) ?? spec.default;
     case 'curve': {
       const curve = (typeof value === 'object' && value) || {};
       return Object.fromEntries(

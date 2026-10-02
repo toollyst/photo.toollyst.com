@@ -10,6 +10,7 @@ const CONTENT = new Set([
   'text',
   'image',
   'shape',
+  'path',
   'fill',
   'gradient',
   'paint',

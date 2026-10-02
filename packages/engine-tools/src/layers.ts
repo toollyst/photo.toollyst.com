@@ -29,6 +29,7 @@ import {
   MinusIcon,
   PaintBucketIcon,
   PaletteIcon,
+  PenToolIcon,
   RainbowIcon,
   ShapesIcon,
   SlidersHorizontalIcon,
@@ -128,6 +129,7 @@ const LOOKS: Partial<Record<string, Look>> = {
     lead: (values) =>
       (values.photos as string[]).length ? 'Placed image' : 'Open an image too',
   },
+  path: { name: 'Path', icon: PenToolIcon },
   shape: {
     name: 'Shape',
     icon: SquareIcon,
@@ -251,6 +253,7 @@ export const layerMenu: {
         'Speech bubble',
         MessageSquareIcon,
       ),
+      choice('path', undefined, 'Path', PenToolIcon),
     ],
   },
   {

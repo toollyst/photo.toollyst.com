@@ -22,6 +22,7 @@ import { lut } from './lut/spec';
 import { mirror } from './mirror/spec';
 import { mixer } from './mixer/spec';
 import { paint } from './paint/spec';
+import { path } from './path/spec';
 import { pdf } from './pdf/spec';
 import { pixelate } from './pixelate/spec';
 import { resize } from './resize/spec';
@@ -68,6 +69,7 @@ export const layerSpecs = {
   grain,
   vignette,
   image,
+  path,
   shape,
   paint,
   text,

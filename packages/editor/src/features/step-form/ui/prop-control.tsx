@@ -7,6 +7,7 @@ import {
   type Line,
   type Lut,
   type NumberProp,
+  type PathData,
   type Placement,
   type PropSpec,
   type Rect,
@@ -407,6 +408,21 @@ function StrokesControl({
   );
 }
 
+/** A path is drawn with the pen and edited on the canvas; here its size in points. */
+function PathControl({ id, value }: { id: string; value: PathData }) {
+  const points = value.reduce((sum, subpath) => sum + subpath.points.length, 0);
+  return (
+    <output
+      id={id}
+      className="text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+    >
+      {points} {points === 1 ? 'point' : 'points'}
+      {value.length > 1 ? ` in ${value.length} parts` : ''} · edit them on the
+      canvas
+    </output>
+  );
+}
+
 type PropControlProps = {
   id: string;
   spec: PropSpec;
@@ -530,6 +546,11 @@ export function PropControl({
           spec={spec}
           value={value as Lut}
           onChange={onChange}
+        />
+      ) : spec.type === 'path' ? (
+        <PathControl
+          id={id}
+          value={Array.isArray(value) ? (value as PathData) : []}
         />
       ) : spec.type === 'strokes' ? (
         <StrokesControl

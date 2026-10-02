@@ -234,3 +234,42 @@ test('the font list finds a font by name and shows each in its typeface', async 
   await expect(options.first()).toBeVisible();
   expect(await options.count()).toBeGreaterThanOrEqual(10);
 });
+
+test('a path layer fills its closed shape and outlines an open line', async ({
+  page,
+}) => {
+  await canvas(page);
+  // A triangle with one curved side, in the box's 0–1 units.
+  await callTool(
+    page,
+    'add_layer',
+    {
+      photoId: null,
+      toolId: 'layer:path',
+      values: {
+        placement: BOX,
+        fill: '#ff0000',
+        path: [
+          {
+            closed: true,
+            points: [
+              { x: 0, y: 1, in: null, out: null },
+              { x: 0.5, y: 0, in: null, out: { x: 1, y: 0.2 } },
+              { x: 1, y: 1, in: { x: 1, y: 0.6 }, out: null },
+            ],
+          },
+        ],
+      },
+      layerId: null,
+    },
+    'auto',
+  );
+  const [inside, corner] = await pixels(page, [
+    [0.5, 0.65],
+    [0.27, 0.3],
+  ]);
+  expect(red(inside)).toBe(true);
+  expect(white(corner)).toBe(true);
+  const seen = await callTool(page, 'get_photo', { photoId: null }, 'ask');
+  expect(JSON.stringify(seen.data.layers)).toContain('"name":"Path"');
+});

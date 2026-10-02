@@ -1,6 +1,7 @@
 import { placementBox } from '../../core/geometry';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
+import { dashes, gradientFill } from '../paint';
 import type { shape } from './spec';
 
 type Ctx = OffscreenCanvasRenderingContext2D;
@@ -58,40 +59,6 @@ function arrow(ctx: Ctx, w: number, h: number) {
   ctx.lineTo(neck, shaft);
   ctx.lineTo(-w / 2, shaft);
   ctx.closePath();
-}
-
-/** A gradient across the box at `angle` degrees (0: left to right). */
-function gradientFill(
-  ctx: Ctx,
-  w: number,
-  h: number,
-  angle: number,
-  from: string,
-  to: string,
-) {
-  const rad = (angle * Math.PI) / 180;
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-  // Far enough each way to reach the box's corners.
-  const reach = Math.abs((w / 2) * cos) + Math.abs((h / 2) * sin);
-  const gradient = ctx.createLinearGradient(
-    -reach * cos,
-    -reach * sin,
-    reach * cos,
-    reach * sin,
-  );
-  gradient.addColorStop(0, from === 'transparent' ? 'rgba(0,0,0,0)' : from);
-  gradient.addColorStop(1, to === 'transparent' ? 'rgba(0,0,0,0)' : to);
-  return gradient;
-}
-
-function dashes(ctx: Ctx, dash: string, width: number) {
-  if (dash === 'dashed') ctx.setLineDash([width * 3, width * 2]);
-  else if (dash === 'dotted') {
-    // Round caps on near-zero dashes draw dots.
-    ctx.setLineDash([0.001, width * 2]);
-    ctx.lineCap = 'round';
-  }
 }
 
 export const renderShape: LayerRenderer<typeof shape.props> = (

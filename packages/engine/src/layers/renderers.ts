@@ -23,6 +23,7 @@ import { renderLut } from './lut/render';
 import { renderMirror } from './mirror/render';
 import { renderMixer } from './mixer/render';
 import { renderPaint } from './paint/render';
+import { renderPath } from './path/render';
 import { renderPdf } from './pdf/render';
 import { renderPixelate } from './pixelate/render';
 import { renderResize } from './resize/render';
@@ -67,6 +68,7 @@ export const renderers: {
   grain: renderGrain,
   vignette: renderVignette,
   image: renderImage,
+  path: renderPath,
   shape: renderShape,
   paint: renderPaint,
   text: renderText,

@@ -165,6 +165,62 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             `Ids of other open photos, in order, up to ${spec.max}.${spec.selfFirst === false ? '' : ' The photo being edited comes first by itself.'}`,
           ),
         );
+    case 'path': {
+      const point = z
+        .object({
+          x: z.number().min(-3).max(4).describe('Across: 0 left, 1 right.'),
+          y: z.number().min(-3).max(4).describe('Down: 0 top, 1 bottom.'),
+        })
+        .describe('A position in the layer’s box.');
+      return z
+        .array(
+          z
+            .object({
+              closed: z
+                .boolean()
+                .describe('True to join the last point back to the first.'),
+              points: z
+                .array(
+                  z
+                    .object({
+                      x: z
+                        .number()
+                        .min(-3)
+                        .max(4)
+                        .describe('Across: 0 left, 1 right.'),
+                      y: z
+                        .number()
+                        .min(-3)
+                        .max(4)
+                        .describe('Down: 0 top, 1 bottom.'),
+                      in: point
+                        .nullable()
+                        .describe(
+                          'Curve handle toward the previous point; null for a corner.',
+                        ),
+                      out: point
+                        .nullable()
+                        .describe(
+                          'Curve handle toward the next point; null for a corner.',
+                        ),
+                    })
+                    .describe(
+                      'An anchor point, with its curve handles as positions (not offsets).',
+                    ),
+                )
+                .min(1)
+                .describe('The points, in drawing order.'),
+            })
+            .describe('One continuous line or shape.'),
+        )
+        .min(1)
+        .describe(
+          describe(
+            spec,
+            'A vector path in 0–1 units of the layer’s box (placement): 0,0 its top left, 1,1 its bottom right. Curves are cubic Béziers through the handles.',
+          ),
+        );
+    }
     case 'strokes':
     case 'lut':
       return null;

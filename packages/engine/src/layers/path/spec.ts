@@ -1,0 +1,99 @@
+import { prop } from '../../schema';
+import { defineLayer } from '../define';
+
+const gradient = (values: Record<string, unknown>) =>
+  values.fillStyle === 'gradient';
+
+const outlined = (values: Record<string, unknown>) =>
+  Number(values.strokeWidth) > 0;
+
+/** A leaf-like closed curve, until the pen draws something else. */
+const LEAF = [
+  {
+    closed: true,
+    points: [
+      { x: 0.5, y: 0, in: { x: 0.1, y: 0.25 }, out: { x: 0.9, y: 0.25 } },
+      { x: 0.5, y: 1, in: { x: 0.9, y: 0.75 }, out: { x: 0.1, y: 0.75 } },
+    ],
+  },
+];
+
+export const path = defineLayer({
+  kind: 'path',
+  label: 'Path',
+  description:
+    'Draws a vector path, as a pen tool makes it: straight and curved lines, open or closed, filled and outlined.',
+  role: 'pixel',
+  overlay: true,
+  handles: { type: 'transform', prop: 'placement' },
+  props: {
+    path: prop.path({
+      label: 'Path',
+      hint: 'Draw it with the pen (P), and edit its points on the canvas.',
+      default: LEAF,
+    }),
+    placement: prop.transform({
+      label: 'Placement',
+      hint: 'Drag it on the photo. The corners resize it, the round handle turns it.',
+      default: { x: 0.35, y: 0.25, width: 0.3, height: 0.5, rotation: 0 },
+    }),
+    fillStyle: prop.select({
+      label: 'Fill type',
+      default: 'solid',
+      options: [
+        { value: 'solid', label: 'Color' },
+        { value: 'gradient', label: 'Gradient' },
+      ],
+    }),
+    fill: prop.color({ label: 'Fill', default: '#ffffff', alpha: true }),
+    fillEnd: prop.color({
+      label: 'Gradient end',
+      default: '#3366ff',
+      alpha: true,
+      visible: gradient,
+    }),
+    fillAngle: prop.number({
+      label: 'Gradient angle',
+      default: 90,
+      min: 0,
+      max: 360,
+      unit: '°',
+      slider: true,
+      visible: gradient,
+    }),
+    fillRule: prop.select({
+      label: 'Holes',
+      hint: 'Where a path crosses itself or one shape sits inside another: Even-odd leaves a hole, Fill all fills it.',
+      default: 'evenodd',
+      options: [
+        { value: 'evenodd', label: 'Even-odd' },
+        { value: 'nonzero', label: 'Fill all' },
+      ],
+    }),
+    strokeWidth: prop.number({
+      label: 'Outline',
+      hint: 'Width of the outline, as a share of the photo’s shorter side.',
+      default: 0,
+      min: 0,
+      max: 10,
+      step: 0.1,
+      unit: '%',
+      slider: true,
+    }),
+    stroke: prop.color({
+      label: 'Outline color',
+      default: '#000000',
+      visible: outlined,
+    }),
+    dash: prop.select({
+      label: 'Outline style',
+      default: 'solid',
+      options: [
+        { value: 'solid', label: 'Solid' },
+        { value: 'dashed', label: 'Dashed' },
+        { value: 'dotted', label: 'Dotted' },
+      ],
+      visible: outlined,
+    }),
+  },
+});

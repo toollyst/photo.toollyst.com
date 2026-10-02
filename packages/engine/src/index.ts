@@ -51,6 +51,16 @@ export type {
   Size,
   Stroke,
 } from './core/types';
+export {
+  normalizePath,
+  type PathData,
+  type PathPoint,
+  type PathXY,
+  pathExtent,
+  pathInto,
+  type Subpath,
+  tracePath,
+} from './core/vector-path';
 export { getLayerSpec, type LayerKind, layerSpecs } from './layers';
 export { LAYOUT_OPTIONS, LAYOUTS } from './layers/collage/spec';
 export {
