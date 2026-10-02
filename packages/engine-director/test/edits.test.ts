@@ -15,6 +15,7 @@ import {
   jobsOf,
   moveStep,
   type PhotoDocument,
+  recipeSteps,
   removeGroup,
   removeStep,
   sameSteps,
@@ -22,6 +23,7 @@ import {
   settle,
   stepRows,
   toggleGroup,
+  toggleStep,
   ungroup,
   updateStepValues,
 } from '../src';
@@ -310,6 +312,39 @@ describe('steps', () => {
     expect(copySteps(from, 'beach.jpg').label).toBe(
       'Copy steps from beach.jpg',
     );
+  });
+});
+
+describe('recipeSteps', () => {
+  it('saves the steps that are on, layers by name, or only those asked for', () => {
+    let photo = add(EMPTY, 'blur-image');
+    const added = addBoard(photo, {
+      name: 'Title',
+      contents: [{ toolId: 'layer:text' }],
+      others: [],
+    });
+    photo = after(photo, added);
+    // With nothing selected, the next tool goes on top by itself.
+    photo = add({ ...photo, selection: { kind: 'output' } }, 'adjust-colors');
+    photo = after(photo, toggleStep(photo, 0));
+    const [board] = Object.values(photo.groups);
+
+    const all = recipeSteps(photo);
+    expect(all.map((step) => step.toolId)).toEqual([
+      BOARD_TOOL,
+      'layer:text',
+      'adjust-colors',
+    ]);
+    expect(all[1]).toMatchObject({ board: 'Title' });
+    // A group's id names its steps.
+    expect(recipeSteps(photo, [board.id]).map((step) => step.toolId)).toEqual([
+      BOARD_TOOL,
+      'layer:text',
+    ]);
+    const last = photo.steps.at(-1)?.id ?? '';
+    expect(recipeSteps(photo, [last]).map((step) => step.toolId)).toEqual([
+      'adjust-colors',
+    ]);
   });
 });
 

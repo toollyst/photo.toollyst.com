@@ -1,3 +1,4 @@
+import type { PresetStep } from '@photo/engine';
 import { getTool, toolZone, type Zone } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step, StepGroup } from './document';
@@ -221,4 +222,33 @@ export function insertionIndex(photo: PhotoDocument): number {
     if (index >= 0) return index + 1;
   }
   return photo.steps.length;
+}
+
+/**
+ * The steps of a photo worth saving as a recipe: the ones that are on, or
+ * only those `stepIds` names (a group's id names its steps). Recipes are
+ * flattened; layers (boards) stay layers, by name.
+ */
+export function recipeSteps(
+  photo: PhotoDocument,
+  stepIds?: readonly string[],
+): PresetStep[] {
+  const wanted = stepIds ? new Set(stepIds) : null;
+  return photo.steps
+    .filter(
+      (step) =>
+        isStepOn(photo, step) &&
+        (!wanted ||
+          wanted.has(step.id) ||
+          [...wanted].some((id) => inGroup(photo.groups, step, id))),
+    )
+    .map((step) => {
+      const board = boardOf(photo, step);
+      return {
+        toolId: step.toolId,
+        values: step.values,
+        ...(step.knobs ? { knobs: step.knobs } : {}),
+        ...(board ? { board: board.name } : {}),
+      };
+    });
 }

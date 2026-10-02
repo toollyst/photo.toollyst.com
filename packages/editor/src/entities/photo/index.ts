@@ -9,6 +9,7 @@ export {
   isStepOn,
   layerCount,
   outerGroupId,
+  recipeSteps,
   type StepRow,
   selectedBoard,
   stepRows,

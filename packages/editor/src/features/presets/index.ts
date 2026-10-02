@@ -1,4 +1,4 @@
-export { applyPreset, applyPresetToAll, presetStepsOf } from './lib/apply';
+export { applyPreset, applyPresetToAll } from './lib/apply';
 export {
   applyQuickRecipe,
   combinesPhotos,

@@ -2,9 +2,8 @@
 
 import { IconButton } from '@photo/ui-fields';
 import { BookmarkPlusIcon } from 'lucide-react';
-import type { Photo } from '../../../entities/photo';
+import { type Photo, recipeSteps } from '../../../entities/photo';
 
-import { presetStepsOf } from '../lib/apply';
 import { usePresetStore } from '../model/store';
 
 /** Opens the save dialog for the photo's layers. */
@@ -15,7 +14,7 @@ export function SavePresetButton({
   photo: Photo;
   className?: string;
 }) {
-  const steps = presetStepsOf(photo);
+  const steps = recipeSteps(photo);
   return (
     <IconButton
       label="Save as recipe"

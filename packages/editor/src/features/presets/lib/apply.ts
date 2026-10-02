@@ -1,12 +1,7 @@
 import type { PresetStep } from '@photo/engine';
 import { presets } from '@photo/engine-tools';
 import { toast } from '@photo/ui/components/toast';
-import {
-  boardOf,
-  isStepOn,
-  type Photo,
-  usePhotoStore,
-} from '../../../entities/photo';
+import { usePhotoStore } from '../../../entities/photo';
 
 type Applicable = { id: string; name: string; steps: PresetStep[] };
 
@@ -50,20 +45,3 @@ export function applyPresetToAll(preset: Applicable) {
         : `Added to ${order.length} photos.`,
   });
 }
-
-/**
- * The steps of a photo worth saving: the ones that are on. Recipes are
- * flattened; layers (boards) stay layers, by name.
- */
-export const presetStepsOf = (photo: Photo): PresetStep[] =>
-  photo.steps
-    .filter((step) => isStepOn(photo, step))
-    .map((step) => {
-      const board = boardOf(photo, step);
-      return {
-        toolId: step.toolId,
-        values: step.values,
-        ...(step.knobs ? { knobs: step.knobs } : {}),
-        ...(board ? { board: board.name } : {}),
-      };
-    });
