@@ -50,6 +50,19 @@ export type DocumentDeps = {
     name: string,
   ): void | Promise<void>;
   removeRecipe(context: ToolContext, recipeId: string): void | Promise<void>;
+  /**
+   * Opens a blank canvas as a new photo and makes it the one being edited.
+   * Returns its id. Throws when it could not open.
+   */
+  newCanvas(
+    context: ToolContext,
+    spec: {
+      width: number;
+      height: number;
+      background: string;
+      name?: string;
+    },
+  ): Promise<string>;
   /** The web link that gives a recipe to whoever opens it. */
   recipeLink(
     context: ToolContext,

@@ -85,6 +85,7 @@ describe('the tools as listed', () => {
       'save_recipe',
       'recipe',
       'recipe_link',
+      'new_canvas',
       'render_photo',
       'get_workspace',
       'show',
@@ -547,6 +548,41 @@ describe('recipes', () => {
       name: null,
     });
     expect(fixed.text).toContain('built-in');
+  });
+});
+
+describe('photos as documents', () => {
+  test('starts a blank canvas, which becomes the one being edited', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const made = (
+      await call('new_canvas', {
+        width: 1080,
+        height: 1920,
+        background: 'transparent',
+        name: 'Story',
+      })
+    ).data;
+    expect(made.photoId).toEqual(expect.any(String));
+    expect(window.activeId).toBe(made.photoId);
+    const listed = (await call('list_photos', {})).data.photos as {
+      photoId: string;
+    }[];
+    expect(listed.map((photo) => photo.photoId)).toContain(made.photoId);
+    const huge = await call('new_canvas', {
+      width: 20000,
+      height: 10,
+      background: '#ffffff',
+      name: null,
+    });
+    expect(huge.text).toContain('width');
+    const color = await call('new_canvas', {
+      width: 10,
+      height: 10,
+      background: 'blue',
+      name: null,
+    });
+    expect(color.result.isError).toBe(true);
   });
 });
 

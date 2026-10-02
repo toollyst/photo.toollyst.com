@@ -15,6 +15,7 @@ import {
   type PhotoView,
 } from '@photo/director-providers';
 import {
+  newCanvas,
   proposedDocument,
   recipeLink,
   shortenMiddle,
@@ -145,6 +146,17 @@ const documentDeps: DocumentDeps = {
   removeRecipe: (_context, recipeId) =>
     usePresetStore.getState().remove(recipeId),
   recipeLink: (_context, recipe) => recipeLink(recipe),
+  async newCanvas(context, spec) {
+    const photoId = await newCanvas(spec);
+    if (!photoId) throw new Error('The canvas could not open.');
+    // A new photo, not a change to one: made at once, and the person is told.
+    toast.add({
+      title: `${context.caller.client.name} started a canvas`,
+      description: `${spec.width}×${spec.height} px. It is open in the editor.`,
+    });
+    showCanvas();
+    return photoId;
+  },
   // ⌘Z's own path: the photo's undo history.
   history: (_context, photoId, action) =>
     usePhotoStore.getState()[action](photoId),

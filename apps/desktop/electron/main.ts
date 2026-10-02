@@ -232,6 +232,15 @@ function buildMenu(chooseFiles: () => void) {
       label: 'File',
       submenu: [
         {
+          id: 'new-canvas',
+          label: 'New Canvas…',
+          accelerator: 'CommandOrControl+N',
+          click: () => {
+            showWindow();
+            main?.webContents.send(CHANNELS.menuCommand, 'new-canvas');
+          },
+        },
+        {
           id: 'open-photos',
           label: 'Open Photos…',
           accelerator: 'CommandOrControl+O',

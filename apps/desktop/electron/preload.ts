@@ -1,7 +1,7 @@
 // The window's bridge to the app (window.photoDesktop, a DesktopBridge):
 // every call is one IPC message on a named channel. The window gets no Node
 // and no Electron.
-import type { AgentSessions } from '@photo/platform';
+import type { AgentSessions, AppCommand } from '@photo/platform';
 import type { DesktopBridge, OpenedFile } from '@photo/platform-desktop';
 import { contextBridge, ipcRenderer } from 'electron';
 
@@ -29,6 +29,13 @@ const bridge: DesktopBridge = {
   saveFile: (fileName, data) =>
     ipcRenderer.invoke(CHANNELS.saveFile, fileName, data),
   writeClipboard: (text) => ipcRenderer.invoke(CHANNELS.writeClipboard, text),
+  onMenuCommand(listener) {
+    const handler = (_: unknown, command: AppCommand) => listener(command);
+    ipcRenderer.on(CHANNELS.menuCommand, handler);
+    return () => {
+      ipcRenderer.off(CHANNELS.menuCommand, handler);
+    };
+  },
   captureWindow: (longestSide) =>
     ipcRenderer.invoke(CHANNELS.captureWindow, longestSide),
   onOpenFiles(listener) {

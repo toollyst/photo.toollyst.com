@@ -131,6 +131,13 @@ export function createMemoryWindow(
         1,
       );
     },
+    async newCanvas(_context, { width, height, name }) {
+      const id = `${name ?? 'Canvas'} ${width}x${height}.png`;
+      open.push(id);
+      committed.set(id, EMPTY);
+      window.activeId = id;
+      return id;
+    },
     recipeLink: async (_context, recipe) =>
       `https://photo.example/#recipe=${encodeURIComponent(recipe.name)}`,
     apply(context: ToolContext, photoId: string, edit: Edit<unknown>) {

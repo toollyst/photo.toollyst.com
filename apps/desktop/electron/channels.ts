@@ -19,6 +19,8 @@ export const CHANNELS = {
   },
   writeClipboard: 'clipboard:write',
   captureWindow: 'window:capture',
+  /** main → window: a command from the menu bar. */
+  menuCommand: 'menu:command',
   agents: {
     endpoint: 'agents:endpoint',
     list: 'agents:list',

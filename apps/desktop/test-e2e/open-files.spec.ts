@@ -102,3 +102,11 @@ test('photos double-clicked in Finder while the app runs open together', async (
       .getByRole('tab', { selected: true }),
   ).toContainText('b.png');
 });
+
+test('File › New Canvas opens the New canvas dialog', async ({ launch }) => {
+  const { app, page } = await launch();
+  await app.evaluate(({ Menu }) =>
+    Menu.getApplicationMenu()?.getMenuItemById('new-canvas')?.click(),
+  );
+  await expect(page.getByRole('dialog', { name: 'New canvas' })).toBeVisible();
+});
