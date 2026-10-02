@@ -21,11 +21,14 @@ import { HelpTip, IconButton } from '@photo/ui-fields';
 import {
   CopyIcon,
   EyeIcon,
+  FolderIcon,
+  FolderPlusIcon,
   ImageIcon,
   PlugZapIcon,
   ShieldCheckIcon,
   Trash2Icon,
   TriangleAlertIcon,
+  XIcon,
 } from 'lucide-react';
 import { useId, useState } from 'react';
 
@@ -49,6 +52,10 @@ const FACTS = [
   {
     icon: ImageIcon,
     text: 'When it asks, it gets a picture of a photo. Pictures go to the agent and its AI provider.',
+  },
+  {
+    icon: FolderIcon,
+    text: 'It opens and saves files on this computer only in folders you allow, or where you pick in a dialog.',
   },
   {
     icon: ShieldCheckIcon,
@@ -118,45 +125,88 @@ function AgentRow({ agent }: { agent: PairedAgent }) {
   return (
     <li
       data-testid="paired-agent"
-      className="flex min-w-0 items-center gap-2 rounded-xl border px-3 py-2"
+      className="grid min-w-0 grid-cols-1 gap-2 rounded-xl border px-3 py-2"
     >
-      <span
-        aria-hidden
-        className={
-          agent.sessions > 0
-            ? 'size-2 shrink-0 rounded-full bg-success'
-            : 'size-2 shrink-0 rounded-full bg-muted-foreground/40'
-        }
-      />
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium [overflow-wrap:anywhere]">
-          {agent.name}
-        </p>
-        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-          {seen(agent)}
-        </p>
+      <div className="flex min-w-0 items-center gap-2">
+        <span
+          aria-hidden
+          className={
+            agent.sessions > 0
+              ? 'size-2 shrink-0 rounded-full bg-success'
+              : 'size-2 shrink-0 rounded-full bg-muted-foreground/40'
+          }
+        />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium [overflow-wrap:anywhere]">
+            {agent.name}
+          </p>
+          <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+            {seen(agent)}
+          </p>
+        </div>
+        <label htmlFor={modeId} className="sr-only">
+          What {agent.name} may do
+        </label>
+        <NativeSelect
+          id={modeId}
+          size="sm"
+          className="shrink-0"
+          value={agent.mode}
+          onChange={(event) => void changeMode(agent.id, event.target.value)}
+        >
+          {MODES.map((mode) => (
+            <NativeSelectOption key={mode.value} value={mode.value}>
+              {mode.label}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        <IconButton
+          label={`Remove ${agent.name}`}
+          icon={<Trash2Icon />}
+          onClick={() => void host?.unpair(agent.id)}
+        />
       </div>
-      <label htmlFor={modeId} className="sr-only">
-        What {agent.name} may do
-      </label>
-      <NativeSelect
-        id={modeId}
-        size="sm"
-        className="shrink-0"
-        value={agent.mode}
-        onChange={(event) => void changeMode(agent.id, event.target.value)}
-      >
-        {MODES.map((mode) => (
-          <NativeSelectOption key={mode.value} value={mode.value}>
-            {mode.label}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-      <IconButton
-        label={`Remove ${agent.name}`}
-        icon={<Trash2Icon />}
-        onClick={() => void host?.unpair(agent.id)}
-      />
+      <div className="grid min-w-0 grid-cols-1 gap-1 pl-4">
+        <div className="flex items-center gap-1">
+          <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
+            Folders it may use without asking
+          </span>
+          <HelpTip label="About folders">
+            Inside these folders the app opens and saves files for this agent at
+            once. Anywhere else, you are shown the open or save dialog and
+            decide.
+          </HelpTip>
+        </div>
+        {agent.folders.length ? (
+          <ul
+            aria-label={`Folders ${agent.name} may use`}
+            className="grid gap-1"
+          >
+            {agent.folders.map((folder) => (
+              <li key={folder} className="flex min-w-0 items-center gap-1">
+                <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                <p className="min-w-0 flex-1 font-mono text-xs [overflow-wrap:anywhere]">
+                  {folder}
+                </p>
+                <IconButton
+                  label={`Stop letting ${agent.name} use ${folder}`}
+                  icon={<XIcon />}
+                  onClick={() => void host?.removeFolder(agent.id, folder)}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="justify-self-start whitespace-nowrap"
+          onClick={() => void host?.addFolder(agent.id)}
+        >
+          <FolderPlusIcon data-icon="inline-start" />
+          Add a folder…
+        </Button>
+      </div>
     </li>
   );
 }

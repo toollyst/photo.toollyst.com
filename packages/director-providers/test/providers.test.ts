@@ -14,6 +14,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
   createDocumentProvider,
+  createFilesProvider,
   createRenderProvider,
   createWorkspaceProvider,
 } from '../src';
@@ -648,6 +649,57 @@ describe('the finished file', () => {
     });
     expect(window.exported).toEqual([
       { photoId: 'beach.jpg', saveFor: 'instagram' },
+    ]);
+  });
+});
+
+describe('files on the computer', () => {
+  test('go through the app, which says when the person said no', async () => {
+    const window = createMemoryWindow();
+    const asked: string[] = [];
+    const server = new DirectorServer({
+      name: 'photo',
+      version: '0',
+      providers: [
+        createFilesProvider({
+          photos: window.photos,
+          async openFile(_context, path) {
+            asked.push(`open ${path}`);
+            if (path.startsWith('/outside')) {
+              throw new Error('The person did not allow it.');
+            }
+            return { photoId: 'opened.jpg', path };
+          },
+          async saveFile(_context, photoId, path, saveFor) {
+            asked.push(`save ${photoId} ${path} ${saveFor}`);
+            return { path, bytes: 10 };
+          },
+        }),
+      ],
+      authenticate: async () => caller('propose'),
+    });
+    const client = await DirectorClient.connect(server, 'propose', {
+      name: 'test',
+      version: '0',
+    });
+    const opened = await client.callTool('open_file', { path: '~/a.jpg' });
+    expect(opened.structuredContent).toEqual({
+      photoId: 'opened.jpg',
+      path: '~/a.jpg',
+    });
+    const refused = await client.callTool('open_file', {
+      path: '/outside/b.jpg',
+    });
+    expect(refused.isError).toBe(true);
+    await client.callTool('save_file', {
+      photoId: null,
+      path: '~/out.jpg',
+      saveFor: 'small',
+    });
+    expect(asked).toEqual([
+      'open ~/a.jpg',
+      'open /outside/b.jpg',
+      'save beach.jpg ~/out.jpg small',
     ]);
   });
 });

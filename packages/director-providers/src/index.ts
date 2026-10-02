@@ -12,6 +12,7 @@ export type {
   Taken,
 } from './document/deps';
 export { createDocumentProvider } from './document/provider';
+export { createFilesProvider, type FilesDeps } from './files/provider';
 export {
   createRenderProvider,
   DEFAULT_SIZE,

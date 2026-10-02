@@ -9,6 +9,7 @@ import {
 } from '@photo/director';
 import {
   createDocumentProvider,
+  createFilesProvider,
   createRenderProvider,
   createWorkspaceProvider,
   type DocumentDeps,
@@ -27,11 +28,13 @@ import {
   useProposalStore,
 } from '@photo/editor';
 
+import { agentHost } from '@photo/editor/platform';
 import { toast } from '@photo/ui/components/toast';
 
 import { exportForAgent, renderForAgent } from '../lib/render';
 import { currentAgent, useAgents } from './agents';
 import { useCallLog } from './call-log';
+import { filesDeps } from './files';
 import { workspaceDeps } from './workspace';
 
 /** The person at this device. There is no sign-in; every caller acts for them. */
@@ -204,6 +207,7 @@ let server: DirectorServer | null = null;
  * credential and gets the scopes its mode allows.
  */
 export function windowDirector(): DirectorServer {
+  const host = agentHost();
   server ??= new DirectorServer({
     name: 'toollyst-photo',
     version: '1.0.0',
@@ -218,6 +222,10 @@ export function windowDirector(): DirectorServer {
         exportFile: exportForAgent,
       }),
       createWorkspaceProvider(workspaceDeps(documentDeps.photos)),
+      // Files on the computer: only where the app has a host for agents.
+      ...(host
+        ? [createFilesProvider(filesDeps(host, documentDeps.photos))]
+        : []),
     ],
     async authenticate(credential): Promise<Caller> {
       if (isAgentCredential(credential)) {
