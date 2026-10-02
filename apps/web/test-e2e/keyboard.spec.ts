@@ -135,7 +135,7 @@ test('⌘K lists the layer actions with their keys', async ({ page }) => {
   await addLayer(page, 'Text');
   await page.keyboard.press('ControlOrMeta+k');
   await page.keyboard.type('duplicate');
-  const option = page.getByRole('option', { name: /^Duplicate/ });
+  const option = page.getByRole('option', { name: /^Duplicate ⌘J/ });
   await expect(option).toContainText('⌘J');
   await page.keyboard.press('Enter');
   await expect(stepsPanel.getByRole('listitem').first()).toContainText(
