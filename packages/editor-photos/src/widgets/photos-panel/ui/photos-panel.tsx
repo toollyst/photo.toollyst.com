@@ -3,6 +3,7 @@
 import {
   DownloadAllButton,
   formatDimensions,
+  NewCanvasButton,
   OpenPhotoButton,
   openPhotosFromPicker,
   outputOf,
@@ -158,6 +159,7 @@ export function PhotosPanel({
       actions={
         <>
           <DownloadAllButton />
+          <NewCanvasButton />
           <OpenPhotoButton />
         </>
       }

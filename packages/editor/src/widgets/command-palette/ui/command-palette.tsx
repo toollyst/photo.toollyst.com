@@ -27,6 +27,7 @@ import {
   MoonIcon,
   Redo2Icon,
   RotateCcwIcon,
+  SquarePlusIcon,
   SunIcon,
   Undo2Icon,
 } from 'lucide-react';
@@ -46,7 +47,10 @@ import {
   runLayerAction,
 } from '../../../features/edit-steps';
 import { startTour } from '../../../features/guided-tour';
-import { openPhotosFromPicker } from '../../../features/open-photo';
+import {
+  openNewCanvas,
+  openPhotosFromPicker,
+} from '../../../features/open-photo';
 import { useHistoryStore } from '../../../features/photo-history';
 import { usePresetStore } from '../../../features/presets';
 import { useFeedbackStore } from '../../../features/send-feedback';
@@ -144,6 +148,13 @@ export function CommandPalette() {
             <CommandItem onSelect={run(() => void openPhotosFromPicker())}>
               <ImagePlusIcon />
               Open photo…
+            </CommandItem>
+            <CommandItem
+              keywords={['blank', 'empty', 'new', 'artboard', 'document']}
+              onSelect={run(openNewCanvas)}
+            >
+              <SquarePlusIcon />
+              New canvas…
             </CommandItem>
             {photo && undoLabel ? (
               <CommandItem

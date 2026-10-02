@@ -11,6 +11,8 @@ import { useCommandPaletteShortcut } from '../../../features/command-palette';
 import {
   FileDropArea,
   handleLutFiles,
+  NewCanvasDialog,
+  openNewCanvas,
   openPhotoFiles,
   usePastePhotos,
 } from '../../../features/open-photo';
@@ -43,7 +45,7 @@ import {
 } from '../../../features/workspace-layout';
 import { cn } from '../../../shared/lib/utils';
 import { Place, panels } from '../../../shared/panels';
-import { opened } from '../../../shared/platform';
+import { appMenu, opened } from '../../../shared/platform';
 import { scrollAreaClass } from '../../../shared/ui/panel';
 import { AppHeader } from '../../../widgets/app-header';
 import { CommandPalette } from '../../../widgets/command-palette';
@@ -116,6 +118,14 @@ export function WorkspaceShell({
   // Photos the system hands over (the desktop app's File › Open and Finder,
   // the installed web app's "Open with") open like dropped ones.
   useEffect(() => opened().listen((files) => void openPhotoFiles(files)), []);
+  // The app's own menu (the desktop app's File menu).
+  useEffect(
+    () =>
+      appMenu()?.listen((command) => {
+        if (command === 'new-canvas') openNewCanvas();
+      }),
+    [],
+  );
   useEffect(() => startProposalSync(), []);
   // A recipe someone sent as a link joins this browser's recipes.
   useEffect(() => {
@@ -300,6 +310,7 @@ export function WorkspaceShell({
         <MobileNav className="lg:hidden" />
       </div>
       <HistoryDialog />
+      <NewCanvasDialog />
       <FeedbackDialog getAppDetails={appDetails} />
       <ShortcutsDialog />
       <CommandPalette />

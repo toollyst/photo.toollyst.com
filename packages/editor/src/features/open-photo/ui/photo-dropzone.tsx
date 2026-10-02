@@ -5,7 +5,7 @@ import { Kbd } from '@photo/ui/components/kbd';
 import { UploadIcon } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '../../../shared/lib/utils';
-
+import { openNewCanvas } from '../model/new-canvas';
 import { openPhotoFiles, openPhotosFromPicker } from '../model/open-photos';
 import { hasFiles } from './file-drop-area';
 
@@ -43,7 +43,14 @@ export function PhotoDropzone({ className }: { className?: string }) {
       <p className="text-sm text-muted-foreground">
         or paste it with <Kbd>⌘V</Kbd> · JPEG, PNG, WebP, HEIC
       </p>
-      <Button onClick={() => void openPhotosFromPicker()}>Choose photo</Button>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <Button onClick={() => void openPhotosFromPicker()}>
+          Choose photo
+        </Button>
+        <Button variant="outline" onClick={openNewCanvas}>
+          New canvas
+        </Button>
+      </div>
     </section>
   );
 }

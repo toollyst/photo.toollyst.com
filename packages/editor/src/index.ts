@@ -93,7 +93,15 @@ export {
 } from './features/edit-steps';
 export { startTour, useFirstVisitTour } from './features/guided-tour';
 export {
+  CANVAS_SIZES,
+  type CanvasBackground,
+  type CanvasSpec,
+  canvasProblem,
+  MAX_CANVAS_SIDE,
+  NewCanvasButton,
+  newCanvas,
   OpenPhotoButton,
+  openNewCanvas,
   openPhotosFromPicker,
   PhotoDropzone,
 } from './features/open-photo';
