@@ -109,6 +109,8 @@ type PhotoActions = {
     options?: Omit<PendingTool, 'toolId'>,
   ) => void;
   removePhoto: (photoId: string) => void;
+  /** Names a photo: its tab, its row and the files it saves. */
+  renamePhoto: (photoId: string, name: string) => void;
   openPhoto: (photoId: string) => void;
   closeTab: (photoId: string) => void;
   showStart: () => void;
@@ -524,6 +526,18 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       for (const other of Object.values(get().photos)) {
         if (stepRefs(other.steps).includes(photoId)) schedulePipeline(other.id);
       }
+    },
+
+    renamePhoto: (photoId, name) => {
+      const clean = name.trim().slice(0, 120);
+      const photo = get().photos[photoId];
+      if (!photo || !clean || clean === photo.name) return;
+      set((state) => ({
+        photos: {
+          ...state.photos,
+          [photoId]: { ...photo, name: clean, updatedAt: Date.now() },
+        },
+      }));
     },
 
     openPhoto: (photoId) => {

@@ -33,6 +33,7 @@ import {
   ProposalPreview,
   startProposalSync,
 } from '../../../features/proposal';
+import { RenamePhotoDialog } from '../../../features/rename-photo';
 import { useSamplesStore } from '../../../features/samples';
 import { FeedbackDialog } from '../../../features/send-feedback';
 import { ShortcutsDialog } from '../../../features/shortcuts-help';
@@ -311,6 +312,7 @@ export function WorkspaceShell({
       </div>
       <HistoryDialog />
       <NewCanvasDialog />
+      <RenamePhotoDialog />
       <FeedbackDialog getAppDetails={appDetails} />
       <ShortcutsDialog />
       <CommandPalette />

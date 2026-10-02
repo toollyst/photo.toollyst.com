@@ -15,6 +15,7 @@ import {
   BugIcon,
   CompassIcon,
   CopyIcon,
+  CopyPlusIcon,
   DatabaseIcon,
   DownloadIcon,
   FolderArchiveIcon,
@@ -25,6 +26,7 @@ import {
   LightbulbIcon,
   MonitorIcon,
   MoonIcon,
+  PencilIcon,
   Redo2Icon,
   RotateCcwIcon,
   SquarePlusIcon,
@@ -33,7 +35,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useEffect } from 'react';
-import { usePhotoStore } from '../../../entities/photo';
+import { duplicatePhoto, usePhotoStore } from '../../../entities/photo';
 import { useAppViewStore } from '../../../features/app-view';
 import { useCommandPaletteStore } from '../../../features/command-palette';
 import {
@@ -53,6 +55,7 @@ import {
 } from '../../../features/open-photo';
 import { useHistoryStore } from '../../../features/photo-history';
 import { usePresetStore } from '../../../features/presets';
+import { renamePhoto } from '../../../features/rename-photo';
 import { useFeedbackStore } from '../../../features/send-feedback';
 import { useShortcutsHelp } from '../../../features/shortcuts-help';
 import {
@@ -172,6 +175,24 @@ export function CommandPalette() {
                 <Redo2Icon />
                 Redo {redoLabel}
                 <CommandShortcut>⇧⌘Z</CommandShortcut>
+              </CommandItem>
+            ) : null}
+            {photo ? (
+              <CommandItem
+                keywords={['copy', 'clone']}
+                onSelect={run(() => void duplicatePhoto(photo.id))}
+              >
+                <CopyPlusIcon />
+                Duplicate photo
+              </CommandItem>
+            ) : null}
+            {photo ? (
+              <CommandItem
+                keywords={['name', 'title']}
+                onSelect={run(() => renamePhoto(photo.id))}
+              >
+                <PencilIcon />
+                Rename photo…
               </CommandItem>
             ) : null}
             {photo ? (

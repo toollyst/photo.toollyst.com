@@ -13,6 +13,7 @@ export {
   BOARD_TOOL,
   boardOf,
   createPhoto,
+  duplicatePhoto,
   type Frame,
   freeWhereItWas,
   groupSpan,
