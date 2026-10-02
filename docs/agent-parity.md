@@ -102,8 +102,10 @@ MCP 도구 15개(`packages/director-providers`): 읽기 `list_photos`·`get_phot
 - **P1 끝**: `layer`(lock·unlock·duplicate·ungroup·rename·strength), `copy_to_all_photos`, `undo`(write, `DocumentDeps.history`).
 - **P2 끝**: workspace provider(`get_workspace`·`show`·`select`·`set_window`·`close_photo`, desktop의 `capture_window`: 플랫폼 `WindowCapture`, main의 `capturePage`). Layers 창의 id는 저장된 레이아웃 때문에 `steps`(제목 Layers)라 에이전트는 `get_workspace`에서 id를 얻음.
 - **P3 끝**: `save_recipe`(Propose에서도 바로 저장하고 toast), `recipe`(rename·remove, write), `recipe_link`. "Save as recipe"가 쓰던 `presetStepsOf`를 `engine-director`의 `recipeSteps`로 옮김(일부 단계·그룹만도 됨).
-- 도구 목록 크기 상한은 32 KB(지금 26개, desktop은 `capture_window`까지 27개).
-- **다음 P4**: 빈 캔버스(사람에게도), `duplicate_photo`·`rename_photo`, `open_image`, `export`, desktop 파일 프록시(§4의 2).
+- 도구 목록 크기 상한은 32 KB.
+- **P4 끝**: 빈 캔버스(사람에게도: Start·Photos 창·⌘K·desktop ⌘N, 크기 프리셋 전부와 직접, 배경), `new_canvas`, 사진 복제·이름(사람: ⌘K, 에이전트: `duplicate_photo`·`rename_photo`), `open_image`, `export`(MCP embedded resource, `director`의 `ResourceContent`), desktop 파일 프록시(`open_file`·`save_file`, 플랫폼 `AgentHost`의 folders·openFile·saveFile, Connections의 폴더 목록). 플랫폼에 `AppMenu`(desktop 메뉴 명령)도 더함.
+- 도구 31개(desktop은 `capture_window`·`open_file`·`save_file`까지 34개).
+- **다음 P5**(일러스트레이터 (a)): 도형(다각형·별·화살표·말풍선, 그라디언트 채우기, 점선), 글자(정렬·줄 간격·자간·Google Fonts), 정렬·분포, Samples의 디자인 예시.
 
 ## 4. 정한 것 (2026-10-02 사용자)
 
