@@ -63,6 +63,14 @@ export type DocumentDeps = {
       name?: string;
     },
   ): Promise<string>;
+  /**
+   * Opens a picture the agent brings (base64) as a new photo, as dropping a
+   * file does. Returns its id; throws when it isn't a picture that opens.
+   */
+  openImage(
+    context: ToolContext,
+    image: { name: string; mimeType: string; data: string },
+  ): Promise<string>;
   /** Opens a copy of a photo with its layers; returns the copy's id. */
   duplicatePhoto(context: ToolContext, photoId: string): Promise<string>;
   renamePhoto(

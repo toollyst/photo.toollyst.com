@@ -103,6 +103,7 @@ export {
   newCanvas,
   OpenPhotoButton,
   openNewCanvas,
+  openPhotoFiles,
   openPhotosFromPicker,
   PhotoDropzone,
 } from './features/open-photo';

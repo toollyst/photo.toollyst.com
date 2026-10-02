@@ -140,6 +140,12 @@ export function createMemoryWindow(
       window.activeId = id;
       return id;
     },
+    async openImage(_context, { name }) {
+      open.push(name);
+      committed.set(name, EMPTY);
+      window.activeId = name;
+      return name;
+    },
     async duplicatePhoto(_context, photoId) {
       const id = `${photoId} copy`;
       open.push(id);

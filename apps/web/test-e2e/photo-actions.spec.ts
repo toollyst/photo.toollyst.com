@@ -1,4 +1,12 @@
-import { callTool, expect, openWithPicker, photo, test, ui } from './fixtures';
+import {
+  callTool,
+  expect,
+  makePng,
+  openWithPicker,
+  photo,
+  test,
+  ui,
+} from './fixtures';
 
 /* Duplicating and renaming a photo, from ⌘K and by an agent. */
 
@@ -55,4 +63,41 @@ test('an agent duplicates and renames, and the person is told', async ({
   await expect(
     ui(page).photoRows.filter({ hasText: 'Variant B.png' }),
   ).toHaveCount(1);
+});
+
+test('an agent opens a picture it brings, and puts it on another photo', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openWithPicker(page, [photo('beach.png')]);
+  const photos = (await callTool(page, 'list_photos', {}, 'ask')).data
+    .photos as { photoId: string }[];
+  const beach = photos[0].photoId;
+  const opened = await callTool(page, 'open_image', {
+    name: 'logo',
+    mimeType: 'image/png',
+    data: makePng(40, 20, { color: [10, 200, 10], stripe: false }).toString(
+      'base64',
+    ),
+  });
+  expect(opened.data.name).toBe('logo.png');
+  await expect(page.getByText('Test agent opened a picture')).toBeVisible();
+  await expect(ui(page).photoRows.filter({ hasText: 'logo.png' })).toHaveCount(
+    1,
+  );
+
+  const placed = await callTool(
+    page,
+    'add_layer',
+    {
+      photoId: beach,
+      toolId: 'layer:image',
+      values: { photos: [opened.data.photoId] },
+      layerId: null,
+    },
+    'auto',
+  );
+  expect(placed.isError).toBeFalsy();
+  const seen = await callTool(page, 'get_photo', { photoId: beach }, 'ask');
+  expect(JSON.stringify(seen.data.layers)).toContain('layer:image');
 });

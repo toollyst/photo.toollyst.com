@@ -17,6 +17,7 @@ import {
 import {
   duplicatePhoto,
   newCanvas,
+  openPhotoFiles,
   proposedDocument,
   recipeLink,
   shortenMiddle,
@@ -147,6 +148,20 @@ const documentDeps: DocumentDeps = {
   removeRecipe: (_context, recipeId) =>
     usePresetStore.getState().remove(recipeId),
   recipeLink: (_context, recipe) => recipeLink(recipe),
+  async openImage(context, { name, mimeType, data }) {
+    const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+    // As dropping the file does: HEIC is converted, a huge one scaled.
+    const [photoId] = await openPhotoFiles([
+      new File([bytes], name, { type: mimeType }),
+    ]);
+    if (!photoId) throw new Error(`${name} could not be opened as a picture.`);
+    toast.add({
+      title: `${context.caller.client.name} opened a picture`,
+      description: `${shortenMiddle(name)} is open in the editor.`,
+    });
+    showCanvas();
+    return photoId;
+  },
   async duplicatePhoto(context, photoId) {
     const copy = await duplicatePhoto(photoId);
     const name = usePhotoStore.getState().photos[copy]?.name ?? 'a copy';

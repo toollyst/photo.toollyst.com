@@ -63,8 +63,11 @@ export type McpHttpServer = {
   close(): Promise<void>;
 };
 
-/** The biggest message accepted: tool inputs are small, pictures go out, not in. */
-const MAX_BODY = 4 * 1024 * 1024;
+/**
+ * The biggest message accepted: tool inputs are small, but open_image
+ * brings a picture (16 MB, as base64 a third more).
+ */
+const MAX_BODY = 24 * 1024 * 1024;
 
 type Session = { agent: string; connection: HttpConnection };
 

@@ -86,6 +86,7 @@ describe('the tools as listed', () => {
       'recipe',
       'recipe_link',
       'new_canvas',
+      'open_image',
       'duplicate_photo',
       'rename_photo',
       'render_photo',
@@ -585,6 +586,28 @@ describe('photos as documents', () => {
       name: null,
     });
     expect(color.result.isError).toBe(true);
+  });
+});
+
+describe('opening a picture an agent brings', () => {
+  test('opens base64 as a new photo, naming it by its kind', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const opened = (
+      await call('open_image', {
+        name: 'logo',
+        mimeType: 'image/png',
+        data: 'iVBORw0KGgo=',
+      })
+    ).data;
+    expect(opened).toEqual({ photoId: 'logo.png', name: 'logo.png' });
+    expect(window.activeId).toBe('logo.png');
+    const bad = await call('open_image', {
+      name: 'x.png',
+      mimeType: 'image/png',
+      data: 'data:image/png;base64,iVBOR',
+    });
+    expect(bad.text).toContain('not base64');
   });
 });
 
