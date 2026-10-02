@@ -23,10 +23,63 @@ type TextStyle = {
   font: unknown;
   weight: unknown;
   background: unknown;
+  lineHeight?: unknown;
+  letterSpacing?: unknown;
 };
 
 export const fontOf = (props: TextStyle, px: number) =>
   `${props.weight} ${px}px ${FONT_STACKS[String(props.font)] ?? FONT_STACKS.sans}`;
+
+/** Sets the font and the letter spacing (a share of the font size) to draw or measure with. */
+export function setFont(
+  context: OffscreenCanvasRenderingContext2D,
+  props: TextStyle,
+  px: number,
+) {
+  context.font = fontOf(props, px);
+  const spacing = Number(props.letterSpacing ?? 0);
+  if ('letterSpacing' in context) {
+    context.letterSpacing = `${(px * spacing) / 100}px`;
+  }
+}
+
+/** Line height, per pixel of font size. */
+export const lineHeightOf = (props: TextStyle) =>
+  Number(props.lineHeight ?? LINE_HEIGHT) || LINE_HEIGHT;
+
+/**
+ * The lines broken to fit `width`: at spaces, and inside a word only when
+ * the word alone is wider.
+ */
+export function wrapLines(
+  context: OffscreenCanvasRenderingContext2D,
+  lines: string[],
+  width: number,
+): string[] {
+  const out: string[] = [];
+  const fits = (text: string) => context.measureText(text).width <= width;
+  for (const line of lines) {
+    let current = '';
+    for (const word of line.split(/(\s+)/)) {
+      const next = current + word;
+      if (!current || fits(next)) {
+        current = next;
+        continue;
+      }
+      out.push(current.trimEnd());
+      current = word.trimStart();
+      // A word wider than the box breaks where it must.
+      while (current && !fits(current)) {
+        let cut = current.length - 1;
+        while (cut > 1 && !fits(current.slice(0, cut))) cut -= 1;
+        out.push(current.slice(0, cut));
+        current = current.slice(cut);
+      }
+    }
+    out.push(current.trimEnd());
+  }
+  return out;
+}
 
 /** The lines to draw; none when there is nothing but whitespace. */
 export function textLines(props: TextStyle): string[] {
@@ -45,10 +98,11 @@ export function blockSize(
   context: OffscreenCanvasRenderingContext2D,
   lines: string[],
   px: number,
+  lineHeight = LINE_HEIGHT,
 ) {
   return {
     width: Math.max(...lines.map((line) => context.measureText(line).width)),
-    height: px * LINE_HEIGHT * lines.length - px * (LINE_HEIGHT - 1),
+    height: px * lineHeight * (lines.length - 1) + px,
   };
 }
 
@@ -59,7 +113,7 @@ export function framedSize(
   lines: string[],
   px: number,
 ) {
-  const block = blockSize(context, lines, px);
+  const block = blockSize(context, lines, px, lineHeightOf(props));
   const pad = props.background === 'transparent' ? 0 : px * BOX_PAD * 2;
   return { width: block.width + pad, height: block.height + pad };
 }
@@ -74,10 +128,12 @@ let measurer: OffscreenCanvasRenderingContext2D | null | undefined;
 export function textAspect(props: Record<string, unknown>): number {
   const style = props as TextStyle;
   const lines = textLines(style);
+  // Wrapped text takes the box as it is drawn: any shape.
+  if (props.fit === 'wrap') return 0;
   if (!lines.length || typeof OffscreenCanvas === 'undefined') return 0;
   measurer ??= new OffscreenCanvas(1, 1).getContext('2d');
   if (!measurer) return 0;
-  measurer.font = fontOf(style, REFERENCE_PX);
+  setFont(measurer, style, REFERENCE_PX);
   const size = framedSize(measurer, style, lines, REFERENCE_PX);
   return size.height > 0 ? size.width / size.height : 0;
 }
@@ -101,9 +157,14 @@ export function anchoredBox(
   const { width, height } = image;
   const short = Math.min(width, height);
   const px = (short * Number(props.size)) / 100;
-  measurer.font = fontOf(style, REFERENCE_PX);
+  setFont(measurer, style, REFERENCE_PX);
   const scale = px / REFERENCE_PX;
-  const measured = blockSize(measurer, lines, REFERENCE_PX);
+  const measured = blockSize(
+    measurer,
+    lines,
+    REFERENCE_PX,
+    lineHeightOf(style),
+  );
   const block = {
     width: measured.width * scale,
     height: measured.height * scale,

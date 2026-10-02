@@ -4,10 +4,11 @@ import type { LayerRenderer } from '../define';
 import {
   BOX_PAD,
   blockSize,
-  fontOf,
   framedSize,
-  LINE_HEIGHT,
+  lineHeightOf,
+  setFont,
   textLines,
+  wrapLines,
 } from './layout';
 import type { text } from './spec';
 
@@ -21,7 +22,7 @@ function drawBlock(
   px: number,
   props: Props,
 ) {
-  const lineHeight = px * LINE_HEIGHT;
+  const lineHeight = px * lineHeightOf(props);
   if (props.outline !== 'transparent') {
     context.save();
     context.lineJoin = 'round';
@@ -84,30 +85,59 @@ export const renderText: LayerRenderer<typeof text.props> = (input, props) => {
   const [canvas, context] = createCanvas(width, height);
   context.textBaseline = 'top';
 
+  const short = Math.min(width, height);
+  const lineHeight = lineHeightOf(props);
+
   if (!props.repeat && props.position === 'free') {
-    // The text fills its box whole, like a picture, and turns with it.
     const box = placementBox(props.placement, input);
+    context.translate(box.cx, box.cy);
+    context.rotate(box.angle);
+    if (props.fit === 'wrap') {
+      // A paragraph: its size set, its lines broken at the box's width.
+      const px = (short * props.size) / 100;
+      setFont(context, props, px);
+      const pad = props.background === 'transparent' ? 0 : px * BOX_PAD;
+      const wrapped = wrapLines(context, lines, box.width - pad * 2);
+      const block = blockSize(context, wrapped, px, lineHeight);
+      const align = props.align === 'auto' ? 'left' : props.align;
+      const x =
+        align === 'left'
+          ? -box.width / 2 + pad
+          : align === 'right'
+            ? box.width / 2 - pad
+            : 0;
+      const y = -box.height / 2 + pad;
+      context.textAlign = align;
+      drawBackground(context, block, x, y, px, props);
+      drawBlock(context, wrapped, x, y, px, props);
+      return canvas;
+    }
+    // The text fills its box whole, like a picture, and turns with it.
     const reference = 100;
-    context.font = fontOf(props, reference);
+    setFont(context, props, reference);
     const framed = framedSize(context, props, lines, reference);
     const px =
       reference *
       Math.min(box.width / framed.width, box.height / framed.height);
     if (!(px > 0)) return canvas;
-    context.font = fontOf(props, px);
-    const block = blockSize(context, lines, px);
-    context.translate(box.cx, box.cy);
-    context.rotate(box.angle);
-    context.textAlign = 'center';
-    drawBackground(context, block, 0, -block.height / 2, px, props);
-    drawBlock(context, lines, 0, -block.height / 2, px, props);
+    setFont(context, props, px);
+    const block = blockSize(context, lines, px, lineHeight);
+    const align = props.align === 'auto' ? 'center' : props.align;
+    const x =
+      align === 'left'
+        ? -block.width / 2
+        : align === 'right'
+          ? block.width / 2
+          : 0;
+    context.textAlign = align;
+    drawBackground(context, block, x, -block.height / 2, px, props);
+    drawBlock(context, lines, x, -block.height / 2, px, props);
     return canvas;
   }
 
-  const short = Math.min(width, height);
   const px = (short * props.size) / 100;
-  context.font = fontOf(props, px);
-  const block = blockSize(context, lines, px);
+  setFont(context, props, px);
+  const block = blockSize(context, lines, px, lineHeight);
 
   if (props.repeat) {
     context.textAlign = 'center';
@@ -131,10 +161,27 @@ export const renderText: LayerRenderer<typeof text.props> = (input, props) => {
       ? [props.position, 'center']
       : ['middle', props.position];
   const margin = (short * props.margin) / 100;
+  // The block sits by its position; its lines line up by Align.
+  const left =
+    column === 'left'
+      ? margin
+      : column === 'right'
+        ? width - margin - block.width
+        : (width - block.width) / 2;
   const align =
-    column === 'left' ? 'left' : column === 'right' ? 'right' : 'center';
+    props.align !== 'auto'
+      ? props.align
+      : column === 'left'
+        ? 'left'
+        : column === 'right'
+          ? 'right'
+          : 'center';
   const x =
-    align === 'left' ? margin : align === 'right' ? width - margin : width / 2;
+    align === 'left'
+      ? left
+      : align === 'right'
+        ? left + block.width
+        : left + block.width / 2;
   const y =
     row === 'top'
       ? margin

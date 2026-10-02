@@ -7,6 +7,9 @@ const single = (values: Record<string, unknown>) => values.repeat !== true;
 /** Placed by hand: the box on the photo sets where it goes and how big it is. */
 const free = (values: Record<string, unknown>) =>
   single(values) && values.position === 'free';
+/** Wrapped in its box at a set size, rather than filling the box. */
+const wrapped = (values: Record<string, unknown>) =>
+  free(values) && values.fit === 'wrap';
 
 export const TEXT_FONTS = [
   { value: 'sans', label: 'Sans' },
@@ -69,10 +72,41 @@ export const text = defineLayer({
       step: 0.5,
       unit: '%',
       slider: true,
-      visible: (values) => !free(values),
+      visible: (values) => !free(values) || wrapped(values),
     }),
     color: prop.color({ label: 'Color', default: '#ffffff' }),
     uppercase: prop.boolean({ label: 'All caps', default: false }),
+    align: prop.select({
+      label: 'Align',
+      hint: 'How the lines line up. Auto follows where the text sits.',
+      default: 'auto',
+      options: [
+        { value: 'auto', label: 'Auto' },
+        { value: 'left', label: 'Left' },
+        { value: 'center', label: 'Center' },
+        { value: 'right', label: 'Right' },
+      ],
+    }),
+    lineHeight: prop.number({
+      label: 'Line spacing',
+      hint: 'Distance between lines, per line of text.',
+      default: 1.2,
+      min: 0.7,
+      max: 3,
+      step: 0.05,
+      unit: '×',
+      slider: true,
+    }),
+    letterSpacing: prop.number({
+      label: 'Letter spacing',
+      hint: 'Room between letters, as a share of the font size.',
+      default: 0,
+      min: -10,
+      max: 60,
+      step: 1,
+      unit: '%',
+      slider: true,
+    }),
     position: prop.select({
       label: 'Position',
       hint: 'Anywhere lets you drag the text on the photo, resize it and turn it.',
@@ -84,6 +118,16 @@ export const text = defineLayer({
       label: 'Box',
       hint: 'Drag it on the photo. The corners resize the text, the round handle turns it.',
       default: { x: 0.2, y: 0.4, width: 0.6, height: 0.2, rotation: 0 },
+      visible: free,
+    }),
+    fit: prop.select({
+      label: 'In the box',
+      hint: 'Fill: the text grows to fill its box. Wrap: the text keeps its size and breaks into lines at the box’s width, like a paragraph.',
+      default: 'fill',
+      options: [
+        { value: 'fill', label: 'Fill the box' },
+        { value: 'wrap', label: 'Wrap lines' },
+      ],
       visible: free,
     }),
     margin: prop.number({

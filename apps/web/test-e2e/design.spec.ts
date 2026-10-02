@@ -102,3 +102,58 @@ test('a gradient fill runs from one color to the other', async ({ page }) => {
   expect(left[0]).toBeGreaterThan(left[2]);
   expect(right[2]).toBeGreaterThan(right[0]);
 });
+
+const text = (page: Page, values: Record<string, unknown>) =>
+  callTool(
+    page,
+    'add_layer',
+    {
+      photoId: null,
+      toolId: 'layer:text',
+      values: {
+        position: 'free',
+        color: '#000000',
+        placement: { x: 0.1, y: 0.1, width: 0.8, height: 0.8, rotation: 0 },
+        ...values,
+      },
+      layerId: null,
+    },
+    'auto',
+  );
+
+/** Whether any of the points across a row at `y` is dark. */
+async function inkAt(page: Page, y: number, from = 0.11, to = 0.89) {
+  const points: [number, number][] = [];
+  for (let x = from; x <= to; x += 0.01) points.push([x, y]);
+  const found = await pixels(page, points);
+  return found.some(([r, g, b]) => r + g + b < 300);
+}
+
+test('wrapped text keeps its size and breaks into lines in its box', async ({
+  page,
+}) => {
+  await canvas(page);
+  await text(page, {
+    text: 'wrap these words into several lines inside the box',
+    fit: 'wrap',
+    size: 10,
+    align: 'left',
+  });
+  // 40 px letters, 1.2 lines apart, from the box's top at 40 px: a third
+  // line sits around 140–180 px down.
+  expect(await inkAt(page, 0.4)).toBe(true);
+  expect(await inkAt(page, 0.88)).toBe(false);
+});
+
+test('align puts the lines of a block to one side', async ({ page }) => {
+  await canvas(page);
+  await text(page, {
+    text: 'Hi\nmuch longer line',
+    fit: 'wrap',
+    size: 8,
+    align: 'right',
+  });
+  // The short first line sits at the right of the box.
+  expect(await inkAt(page, 0.14, 0.7, 0.89)).toBe(true);
+  expect(await inkAt(page, 0.14, 0.11, 0.4)).toBe(false);
+});
