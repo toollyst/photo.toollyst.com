@@ -10,6 +10,7 @@ import {
 import {
   createDocumentProvider,
   createRenderProvider,
+  createWorkspaceProvider,
   type DocumentDeps,
   type PhotoView,
 } from '@photo/director-providers';
@@ -24,6 +25,7 @@ import {
 import { renderForAgent } from '../lib/render';
 import { currentAgent, useAgents } from './agents';
 import { useCallLog } from './call-log';
+import { workspaceDeps } from './workspace';
 
 /** The person at this device. There is no sign-in; every caller acts for them. */
 const LOCAL: Principal = { userId: 'local' };
@@ -147,6 +149,7 @@ export function windowDirector(): DirectorServer {
         render: renderForAgent,
         maxSize: MAX_LOOK,
       }),
+      createWorkspaceProvider(workspaceDeps(documentDeps.photos)),
     ],
     async authenticate(credential): Promise<Caller> {
       if (isAgentCredential(credential)) {

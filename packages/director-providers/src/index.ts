@@ -1,8 +1,8 @@
 // @photo/director-providers: what the Director serves
-// (docs/ai-and-platform.md §5). Two providers: the document (the open
-// photos, their layers, the tool catalogue and recipes to read, and every
-// edit of @photo/engine-director as a tool) and rendering a photo to look
-// at. Each is made from a small Deps type the window fills in, so none knows
+// (docs/ai-and-platform.md §5). The document (the open photos, their
+// layers, the tool catalogue and recipes to read, and every edit of
+// @photo/engine-director as a tool), rendering a photo to look at, and the
+// workspace (what the person sees, the windows). Each is made from a small Deps type the window fills in, so none knows
 // the store, the render worker or a model.
 
 export type {
@@ -19,3 +19,9 @@ export {
   type RenderedPhoto,
 } from './render/provider';
 export { propInput, toolFields, toolInput } from './schema';
+export {
+  createWorkspaceProvider,
+  type ShowTarget,
+  type WorkspaceDeps,
+  type WorkspaceView,
+} from './workspace/provider';

@@ -4,7 +4,11 @@ import { renderDocument, renderSteps, usePhotoStore } from '@photo/editor';
 let runs = 0;
 
 async function base64Of(blob: Blob): Promise<string> {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
+  return base64OfBytes(new Uint8Array(await blob.arrayBuffer()));
+}
+
+/** Bytes as base64, for an image the model reads. */
+export function base64OfBytes(bytes: Uint8Array): string {
   let text = '';
   // In pieces: one call with every byte overflows the argument list.
   for (let at = 0; at < bytes.length; at += 0x8000) {

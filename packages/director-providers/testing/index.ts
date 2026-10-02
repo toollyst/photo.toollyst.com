@@ -5,7 +5,14 @@
 import type { ToolContext } from '@photo/director';
 import { type Edit, type PhotoDocument, settle } from '@photo/engine-director';
 
-import type { DocumentDeps, PhotoView, RenderDeps, SavedRecipe } from '../src';
+import type {
+  DocumentDeps,
+  PhotoView,
+  RenderDeps,
+  SavedRecipe,
+  WorkspaceDeps,
+  WorkspaceView,
+} from '../src';
 
 const EMPTY: PhotoDocument = {
   steps: [],
@@ -14,7 +21,8 @@ const EMPTY: PhotoDocument = {
 };
 
 export type MemoryWindow = DocumentDeps &
-  RenderDeps & {
+  RenderDeps &
+  WorkspaceDeps & {
     /** The photos as committed. */
     committed: Map<string, PhotoDocument>;
     /** Drafts not accepted yet, by photo. */
@@ -23,7 +31,17 @@ export type MemoryWindow = DocumentDeps &
     taken: { photoId: string; label: string }[];
     rendered: { photoId: string; longestSide: number }[];
     activeId: string | null;
+    /** Start or Samples while no photo shows. */
+    page: 'start' | 'samples';
+    shownWindows: Record<string, boolean>;
   };
+
+const WINDOWS = [
+  { id: 'photos', title: 'Photos', side: 'left' },
+  { id: 'layers', title: 'Layers', side: 'left' },
+  { id: 'tools', title: 'Tools', side: 'right' },
+  { id: 'properties', title: 'Properties', side: 'right' },
+] as const;
 
 type History = { past: PhotoDocument[]; future: PhotoDocument[] };
 
@@ -31,6 +49,7 @@ export function createMemoryWindow(
   names: string[] = ['beach.jpg'],
   recipes: SavedRecipe[] = [],
 ): MemoryWindow {
+  const open = [...names];
   const committed = new Map(names.map((name) => [name, EMPTY]));
   const drafts = new Map<string, PhotoDocument>();
   const histories = new Map<string, History>();
@@ -48,10 +67,44 @@ export function createMemoryWindow(
     taken: [],
     rendered: [],
     activeId: names[0] ?? null,
+    page: 'start',
+    shownWindows: {},
     maxSize: 2048,
+    workspace: (): WorkspaceView => ({
+      view: 'pro',
+      showing: window.activeId
+        ? { kind: 'photo', photoId: window.activeId }
+        : { kind: window.page },
+      tabs: [...open],
+      windows: WINDOWS.map((each) => ({
+        ...each,
+        shown: window.shownWindows[each.id] !== false,
+      })),
+    }),
+    show(_context, target) {
+      if (target.kind === 'photo') window.activeId = target.photoId;
+      else {
+        window.activeId = null;
+        window.page = target.kind;
+      }
+    },
+    select(_context, photoId, selection) {
+      const now = committed.get(photoId) ?? EMPTY;
+      committed.set(photoId, { ...now, selection });
+      window.activeId = photoId;
+    },
+    setWindow(_context, windowId, shown) {
+      window.shownWindows[windowId] = shown;
+    },
+    close(_context, photoId) {
+      open.splice(open.indexOf(photoId), 1);
+      committed.delete(photoId);
+      drafts.delete(photoId);
+      if (window.activeId === photoId) window.activeId = open.at(-1) ?? null;
+    },
     photos: () => ({
       activeId: window.activeId,
-      photos: names.map(
+      photos: open.map(
         (name): PhotoView => ({
           id: name,
           name,

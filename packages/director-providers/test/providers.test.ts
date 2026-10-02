@@ -12,7 +12,11 @@ import {
 import { BOARD_TOOL } from '@photo/engine-director';
 import { describe, expect, test } from 'vitest';
 
-import { createDocumentProvider, createRenderProvider } from '../src';
+import {
+  createDocumentProvider,
+  createRenderProvider,
+  createWorkspaceProvider,
+} from '../src';
 import { createMemoryWindow, type MemoryWindow } from '../testing';
 
 const caller = (mode: Mode): Caller => ({
@@ -26,7 +30,11 @@ async function connect(window: MemoryWindow, mode: Mode = 'propose') {
   const server = new DirectorServer({
     name: 'photo',
     version: '0',
-    providers: [createDocumentProvider(window), createRenderProvider(window)],
+    providers: [
+      createDocumentProvider(window),
+      createRenderProvider(window),
+      createWorkspaceProvider(window),
+    ],
     authenticate: async (credential) => caller(credential as Mode),
     onCall: (record) => records.push(record),
   });
@@ -75,6 +83,11 @@ describe('the tools as listed', () => {
       'copy_to_all_photos',
       'undo',
       'render_photo',
+      'get_workspace',
+      'show',
+      'select',
+      'set_window',
+      'close_photo',
     ]);
     for (const tool of tools) {
       expect(tool.name).toMatch(/^[a-z_]+$/);
@@ -454,6 +467,97 @@ describe('the rest of what the Layers window does', () => {
     const nothing = (await auto.call('undo', { photoId: null, redo: true }))
       .data;
     expect(nothing.changed).toBe(false);
+  });
+});
+
+describe('the workspace', () => {
+  test('says what shows and how the windows stand, and moves them', async () => {
+    const window = createMemoryWindow(['a.jpg', 'b.jpg']);
+    const { call } = await connect(window);
+    const before = (await call('get_workspace', {})).data;
+    expect(before).toMatchObject({
+      view: 'pro',
+      showing: { kind: 'photo', photoId: 'a.jpg', name: 'a.jpg' },
+      tabs: [{ photoId: 'a.jpg' }, { photoId: 'b.jpg' }],
+    });
+    expect(
+      (before.windows as { id: string; shown: boolean }[]).every(
+        (each) => each.shown,
+      ),
+    ).toBe(true);
+
+    await call('show', { what: 'photo', photoId: 'b.jpg' });
+    expect(window.activeId).toBe('b.jpg');
+    await call('show', { what: 'samples', photoId: null });
+    expect((await call('get_workspace', {})).data.showing).toEqual({
+      kind: 'samples',
+    });
+    const noId = await call('show', { what: 'photo', photoId: null });
+    expect(noId.text).toContain('Give the photoId');
+
+    const hidden = (
+      await call('set_window', { windowId: 'layers', shown: false })
+    ).data;
+    expect(hidden.windows).toContainEqual(
+      expect.objectContaining({ id: 'layers', shown: false }),
+    );
+    const unknown = await call('set_window', { windowId: 'nope', shown: true });
+    expect(unknown.text).toContain('Windows: photos, layers');
+  });
+
+  test('selects a step so Properties shows it, and shows its photo', async () => {
+    const window = createMemoryWindow(['a.jpg', 'b.jpg']);
+    const { call } = await connect(window, 'auto');
+    const step = (
+      await call('add_tool', {
+        photoId: 'b.jpg',
+        toolId: 'blur-image',
+        values: null,
+      })
+    ).data.step as { stepId: string };
+    await call('select', { photoId: 'b.jpg', id: 'output' });
+    await call('select', { photoId: 'b.jpg', id: step.stepId });
+    expect(window.committed.get('b.jpg')?.selection).toEqual({
+      kind: 'step',
+      stepId: step.stepId,
+    });
+    expect(window.activeId).toBe('b.jpg');
+    const missing = await call('select', { photoId: 'b.jpg', id: 'nope' });
+    expect(missing.text).toContain('no step or group nope');
+  });
+
+  test('closing a photo needs permission to change photos directly', async () => {
+    const window = createMemoryWindow(['a.jpg', 'b.jpg']);
+    const refused = await (await connect(window)).call('close_photo', {
+      photoId: 'a.jpg',
+    });
+    expect(refused.text).toContain('Not allowed');
+    await (await connect(window, 'auto')).call('close_photo', {
+      photoId: 'a.jpg',
+    });
+    const { data } = await (await connect(window)).call('list_photos', {});
+    expect(data.photos).toMatchObject([{ photoId: 'b.jpg' }]);
+  });
+
+  test('a picture of the window, only where the app can take one', async () => {
+    const window = createMemoryWindow();
+    expect(
+      (await (await connect(window)).client.listTools()).map((t) => t.name),
+    ).not.toContain('capture_window');
+    window.capture = async () => ({
+      data: 'iVBORw0KGgo=',
+      mimeType: 'image/png',
+      width: 1440,
+      height: 900,
+    });
+    const { result } = await (await connect(window, 'ask')).call(
+      'capture_window',
+      {},
+    );
+    expect(result.content[0]).toMatchObject({
+      type: 'image',
+      mimeType: 'image/png',
+    });
   });
 });
 

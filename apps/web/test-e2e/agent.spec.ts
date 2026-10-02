@@ -213,6 +213,70 @@ test('copying a photo’s layers to the others proposes on each of them', async 
   await expect(ui(page).stepsPanel.getByRole('listitem')).toHaveCount(2);
 });
 
+test('an agent moves what the person sees: a photo, Start, a selection, a window', async ({
+  page,
+}) => {
+  const { stepsPanel, settingsPanel, tabs } = ui(page);
+  const before = (await callTool(page, 'get_workspace', {}, 'ask')).data;
+  expect(before).toMatchObject({
+    view: 'pro',
+    showing: { kind: 'photo', name: 'red.png' },
+  });
+  await callTool(page, 'show', { what: 'start', photoId: null });
+  await expect(tabs.filter({ hasText: 'Start' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  // Nothing is being edited on Start: the agent names the photo.
+  const photoId = (before.showing as { photoId: string }).photoId;
+  const added = await callTool(
+    page,
+    'add_tool',
+    { photoId, toolId: 'invert-colors', values: null },
+    'auto',
+  );
+  const stepId = (added.data.step as { stepId: string }).stepId;
+  await callTool(page, 'select', { photoId, id: 'output' });
+  await callTool(page, 'select', { photoId, id: stepId });
+  // The photo shows again, and Properties shows the selected layer.
+  await expect(settingsPanel).toContainText('Invert');
+  // Window ids come from get_workspace (Layers keeps its old id).
+  const layers = (before.windows as { id: string; title: string }[]).find(
+    (each) => each.title === 'Layers',
+  );
+  const hide = await callTool(page, 'set_window', {
+    windowId: layers?.id ?? '',
+    shown: false,
+  });
+  expect(hide.isError).toBeFalsy();
+  await expect(stepsPanel).toBeHidden();
+  await callTool(page, 'set_window', {
+    windowId: layers?.id ?? '',
+    shown: true,
+  });
+  await expect(stepsPanel).toBeVisible();
+});
+
+test('closing a photo is for an agent allowed to change photos directly', async ({
+  page,
+}) => {
+  const refused = await callTool(page, 'close_photo', { photoId: null });
+  expect(refused.text).toContain('Not allowed');
+  await callTool(page, 'close_photo', { photoId: null }, 'auto');
+  await expect(ui(page).photoRows).toHaveCount(0);
+  // The web can't take a picture of its own window.
+  const tools = await page.evaluate(async () =>
+    (
+      await (
+        window as unknown as {
+          __photoE2E: { listTools(): Promise<{ name: string }[]> };
+        }
+      ).__photoE2E.listTools()
+    ).map((tool) => tool.name),
+  );
+  expect(tools).not.toContain('capture_window');
+});
+
 test('an agent that may only look is refused, and every call is recorded', async ({
   page,
 }) => {
