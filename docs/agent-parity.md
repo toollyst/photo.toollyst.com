@@ -1,0 +1,107 @@
+# 에이전트가 사람만큼: MCP 기능 계획
+
+2026-10-02 사용자: "MCP는 툴만이 아니라 창, 레시피 만들기까지 다 할 수 있어야 한다. AI가 붙었으니 포토샵 + 일러스트레이터다." 이 문서는 지금 사람이 앱에서 하는 일과 에이전트(MCP)가 하는 일을 비교하고, 같아지게 하는 단계를 정합니다. 구조와 규칙은 [ai-and-platform.md](ai-and-platform.md) §5, AGENTS.md "AI 에이전트"를 따릅니다.
+
+## 1. 원칙
+
+1. **사람이 앱에서 할 수 있는 일은 에이전트도 할 수 있다.** 새 동작을 UI에 더하면 MCP 도구도 같이 더합니다(같은 커밋 또는 바로 다음).
+2. **같은 함수를 부른다.** 사진의 문서를 바꾸는 일은 `engine-director`의 편집, 창을 바꾸는 일은 에디터가 UI에서 부르는 그 함수입니다. 도구 전용 로직을 따로 만들지 않습니다.
+3. **권한은 일의 무게대로**(아래 표). 사진을 바꾸는 일은 지금처럼 Propose에서 제안이 되고, 그 밖의 바뀜은 사람이 알아보게 toast로 알립니다.
+4. 도구 수는 작게 유지합니다: 비슷한 동작은 하나의 도구에 `action`으로 묶습니다(지금 15개 → 목표 30개 안팎). 툴마다 도구를 만들지 않는 원칙(`add_tool` + `get_tool`)은 그대로입니다.
+
+| 무게 | 예 | 필요한 scope | Propose 모드에서 |
+| --- | --- | --- | --- |
+| 읽기 | 사진·레이어·창 상태·레시피 목록 | `read` | 바로 |
+| 보기 | 사진 렌더, 창 화면 캡처, 출력 파일 받기 | `render` | 바로 (그림이 에이전트로 감) |
+| 화면 옮기기 | 다른 사진 보이기, 레이어 선택, 창 보이기/숨기기 | `propose` | 바로 (사진은 안 바뀜) |
+| 사진 편집 | 레이어 추가·값·순서·그룹·잠금·복제 | `propose` | **제안** (Accept로 Undo 한 번) |
+| 새로 만들기 | 빈 캔버스, 사진 복제, 이미지 열기, 레시피 저장 | `propose` | 바로 하되 toast(되돌리기: 닫기·지우기) |
+| 되돌리기 어려움 | 사진 닫기, 레시피 지우기, Undo/Redo, 파일로 저장 | `write` | 거절 (Auto만) |
+
+## 2. 지금 (조사)
+
+MCP 도구 15개(`packages/director-providers`): 읽기 `list_photos`·`get_photo`·`list_tools`·`get_tool`·`list_recipes`, 쓰기 `add_tool`·`add_layer`·`add_ready_made`·`apply_recipe`·`set_values`·`set_hidden`·`remove`·`move`·`group_into_layer`, 보기 `render_photo`.
+
+사람이 하는 일과 비교(✓ 있음, △ 일부, ✗ 없음):
+
+| 사람이 하는 일 | 어디서 | MCP |
+| --- | --- | --- |
+| 툴·레이어·준비된 레이어 추가, 값 바꾸기 | Tools·Elements·Properties | ✓ |
+| 레시피 적용 | Recipes, Quick | ✓ |
+| 숨기기, 지우기, 순서, 판에 모으기 | Layers | ✓ |
+| 잠금(`/`), 복제(⌘J), 풀기(⇧⌘G), 이름 바꾸기, 레시피 세기(Strength) | Layers, ⌘K Layer | ✗ (`engine-director`에 `toggleLock`·`duplicate`·`ungroup`·`renameGroup`·`setGroupStrength` 있음) |
+| 선택(Properties에 무엇이 나오나) | Layers, 캔버스 | △ 읽기만(`get_photo.selected`) |
+| Undo / Redo | ⌘Z | ✗ |
+| "이 레이어를 모든 사진에" | Layers 머리 | ✗ (`copySteps`) |
+| 보이는 사진 바꾸기, Start·Samples 열기, 탭 닫기 | 탭, Photos | ✗ |
+| 창(패널) 보이기/숨기기 | Windows, ⇧⌘1–9 | ✗ |
+| 레시피로 저장, 이름 바꾸기, 지우기, 링크 복사 | Layers 머리, Recipes | ✗ (읽기만) |
+| 사진 열기(파일), 붙여넣기, LUT | Start, ⌘V, 드롭 | ✗ |
+| 다운로드(한 장, 모두 ZIP, PDF, 분할), Save for | Photos, Output, Quick | ✗ (`render_photo`는 보기용 WebP) |
+| 빈 캔버스에서 시작 | — | ✗ (앱에도 없음: 늘 사진에서 시작) |
+| 사진 기록 켜기/끄기, 테마, 투어 | 상태 줄, 헤더 | 에이전트 몫 아님 |
+
+엔진(일러스트레이터 쪽 조사):
+
+- 도형은 `rect`·`ellipse`·`line`, 채우기·외곽선·둥근 모서리. 다각형·별·화살표·경로(펜)는 없음.
+- 글자는 글꼴 6종(sans, serif, mono, impact, hand, rounded), 굵기 3단계, 외곽선, 그림자, 뒤 상자, 반복. 정렬·줄 간격·자간·여러 줄 맞춤 옵션은 없음.
+- 그라디언트는 판 전체에 거는 레이어(`gradient`)이고 도형의 채우기로는 못 씀.
+- 이미지 레이어는 **다른 열린 사진**을 놓음: 에이전트가 로고를 넣으려면 먼저 그 그림이 사진으로 열려 있어야 함.
+- 출력은 래스터(JPEG·PNG·WebP)와 PDF(쪽마다 JPEG). 벡터(SVG) 출력은 없음.
+- 문서는 늘 원본 사진 하나에서 시작(`Photo.source`). 빈 캔버스는 없음.
+
+## 3. 단계
+
+한 줄 = 커밋 하나 또는 몇 개. 단계마다 `director-providers` 단위 테스트, `apps/web/test-e2e/agent.spec.ts`(같은 페이지 클라이언트), 필요하면 `apps/desktop/test-e2e`(HTTP)를 더합니다.
+
+### P1 편집을 사람만큼 (작음, 엔진·UI 변화 없음)
+
+- `layer` 도구 하나에 `action`: `lock`·`unlock`·`duplicate`·`ungroup`·`rename`·`strength`. 모두 `engine-director`의 편집이라 제안이 됩니다.
+- `copy_to_all_photos`: `copySteps`(사진을 합치는 단계는 빼는 규칙 그대로).
+- `undo` / `redo`(`write`): 스토어의 `undo`·`redo`. Propose에서는 제안을 버리는 것이 같은 일이라 안내만 함.
+- `get_photo`에 그룹 이름·잠금·Strength를 더 읽게 함.
+
+### P2 창 (작음)
+
+- `get_workspace`(`read`): 보기(Pro), 열린 탭과 보이는 것(Start·Samples·사진), 사진마다 선택, 보이는 창과 숨긴 창.
+- `show`(`propose`): 사진 하나 보이기(`openPhoto`), Start·Samples 보이기, 레이어·판 선택(`select`: Properties에 그것이 나옴).
+- `windows`(`propose`): 창 보이기/숨기기(`togglePane` 등, Windows 메뉴와 같음).
+- `close_photo`(`write`).
+- `capture_window`(`render`, desktop만): 앱 창 그대로의 그림(`webContents.capturePage`, 플랫폼에 `Screen` 인터페이스 하나). 에이전트가 "사람이 보는 것"을 봄. 웹에는 없음.
+
+### P3 레시피 (작음)
+
+- `save_recipe`(`propose`): 사진의 레이어(또는 고른 레이어)를 이름 붙여 저장. "Save as recipe"와 같은 규칙. Propose에서는 바로 저장하고 toast(되돌리기: 지우기).
+- `recipe`(`write`): `rename`·`delete`.
+- `recipe_link`(`read`): 공유 링크(`recipeLink`, 웹 주소).
+
+### P4 문서와 파일 (중간)
+
+- **빈 캔버스**(사람에게도 새 기능): File › New(⌘N), Start의 "New canvas", ⌘K. 너비·높이(프리셋: Instagram 1080², Story 1080×1920, A4, 16:9 썸네일), 배경(색 또는 투명). 엔진은 그대로: 그 크기의 PNG를 만들어 사진으로 엶. MCP `new_canvas`(`propose`).
+- `duplicate_photo`, `rename_photo`(`propose`).
+- `open_image`(`propose`): 에이전트가 준 그림(base64, 지금 요청 한도 4 MB → 16 MB로)이나 공개 URL을 새 사진으로 엶. 로고·소재를 이미지 레이어로 놓는 길.
+- `export`(`render`): 지금 출력 설정(또는 형식·크기 지정)으로 만든 **파일**을 돌려줌(이미지 또는 리소스 blob; PDF·분할·여러 장 ZIP 포함).
+- (사용자 허락 뒤) desktop `save_to_file`·`open_file`(경로): 기기의 파일에 닿는 새 종류의 접근이라 Connections에 따로 켜는 스위치를 둠.
+
+### P5 일러스트레이터 (a): 빈 캔버스 위의 구성 (중간~큼, 엔진)
+
+사람과 에이전트가 같이 얻는 엔진 기능입니다(수동 레이어와 Elements에 같이 나옴).
+
+- 도형: 다각형(변 수), 별, 화살표, 말풍선; 도형 채우기에 그라디언트; 점선 외곽선.
+- 글자: 정렬(왼·가운데·오른), 줄 간격, 자간, 상자 안 여러 줄 맞춤; 글꼴을 Google Fonts에서 고름(CDN, 필요한 것만).
+- 정렬·분포: 고른 레이어들을 캔버스나 서로에 맞춰 정렬(사람: 툴바 버튼, 에이전트: `align`).
+- Samples에 디자인 예시(포스터, 썸네일, 카드) 추가.
+
+### P6 일러스트레이터 (b): 진짜 벡터 (큼, 결정 필요)
+
+- 경로 레이어(펜: 점·곡선 핸들), 경로 합치기, SVG 가져오기·내보내기, 벡터 PDF.
+- 엔진에 벡터 문서 개념이 들어가는 일이라 P5를 써 본 뒤 정합니다.
+
+## 4. 결정할 것
+
+1. 일러스트레이터의 범위: P5(구성)까지 먼저, P6(벡터)는 나중 — 이 순서로 갈지.
+2. P4의 파일 접근(`save_to_file`·`open_file`) 허락 여부.
+3. Propose 모드에서 "새로 만들기"(빈 캔버스, 레시피 저장)를 바로 하고 toast로 알릴지, 이것도 Accept를 받을지. 제안은 지금 사진 하나의 문서 단위라, 새 사진·레시피까지 제안으로 만들려면 제안 상태를 넓혀야 함.
+4. P2의 창 캡처를 desktop에만 둘지(웹은 Director가 테스트 빌드에만 있음).
+
+권하는 순서: P1 → P2 → P3 → P4(빈 캔버스, `open_image`, `export`) → P5. P1–P3은 각각 하루 안쪽, P4는 이틀 안팎, P5는 항목마다 따로입니다.
