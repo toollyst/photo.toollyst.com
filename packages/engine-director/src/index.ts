@@ -3,6 +3,7 @@
 // the AI's tools (director-providers) call the same ones. Nothing here knows
 // about a store, React, the render worker or MCP.
 
+export { type Alignment, alignSteps, placedBox } from './align';
 export type { PhotoDocument, Selection, Step, StepGroup } from './document';
 export {
   type Edit,
