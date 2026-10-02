@@ -86,6 +86,7 @@ import {
   useCanvasView,
   useToolShortcuts,
 } from '../../../features/canvas-tools';
+import { AlignMenu } from './align-menu';
 
 /** Set while the stage shows rulers, so status chips sit below the top one. */
 const RulersShown = createContext(false);
@@ -500,6 +501,7 @@ function CanvasView({ photo }: { photo: Photo }) {
               }}
             />
           ) : null}
+          <AlignMenu photo={photo} />
           {handles || mask ? (
             <IconButton
               variant="outline"

@@ -83,6 +83,7 @@ describe('the tools as listed', () => {
       'layer',
       'copy_to_all_photos',
       'undo',
+      'align',
       'save_recipe',
       'recipe',
       'recipe_link',
@@ -506,6 +507,38 @@ describe('the rest of what the Layers window does', () => {
     const nothing = (await auto.call('undo', { photoId: null, redo: true }))
       .data;
     expect(nothing.changed).toBe(false);
+  });
+});
+
+describe('aligning', () => {
+  test('lines layers up to the canvas or each other', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'auto');
+    const add = async (x: number) =>
+      (
+        await call('add_layer', {
+          photoId: null,
+          toolId: 'layer:shape',
+          values: {
+            placement: { x, y: 0.2, width: 0.1, height: 0.1, rotation: 0 },
+          },
+          layerId: null,
+        })
+      ).data.layerId as string;
+    const a = await add(0.1);
+    const b = await add(0.6);
+    const done = (
+      await call('align', { photoId: null, ids: [a, b], how: 'left' })
+    ).data;
+    expect(done).toMatchObject({ changed: true, did: 'Align left' });
+    const photo = (await call('get_photo', { photoId: null })).data;
+    expect(JSON.stringify(photo.layers).match(/"x":0\.1\b/g)).toHaveLength(2);
+    const two = await call('align', {
+      photoId: null,
+      ids: [a, b],
+      how: 'distribute-horizontal',
+    });
+    expect(two.data.changed).toBe(false);
   });
 });
 

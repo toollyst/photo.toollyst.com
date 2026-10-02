@@ -16,6 +16,7 @@ import { type AnyTool, type FormValues, layerKindOf } from '@photo/engine';
 import {
   addBoard,
   addLayer,
+  alignSteps,
   applySteps,
   BOARD_TOOL,
   copySteps,
@@ -694,6 +695,42 @@ export function writeTools(deps: DocumentDeps): Tool[] {
             : { note: `Nothing to ${redo ? 'redo' : 'undo'}.` }),
         });
       },
+    }),
+    tool({
+      name: 'align',
+      title: 'Align or distribute',
+      description:
+        'Lines up items that sit in a box (text placed anywhere, shapes, images, fills), as Align does in Illustrator: one item to the canvas, two or more to the box around them all. "left", "center", "right" line up sideways; "top", "middle", "bottom" up and down; "distribute-horizontal" and "distribute-vertical" space three or more evenly. A layer’s groupId stands for what is on it. Text in a fixed spot (bottom right …) does not move.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          ids: z
+            .array(
+              z
+                .string()
+                .min(1)
+                .describe('A stepId or groupId, from get_photo.'),
+            )
+            .min(1)
+            .describe('What to line up.'),
+          how: z
+            .enum([
+              'left',
+              'center',
+              'right',
+              'top',
+              'middle',
+              'bottom',
+              'distribute-horizontal',
+              'distribute-vertical',
+            ])
+            .describe('Which way.'),
+        })
+        .describe('The items, and how to line them up.'),
+      run: async ({ photoId, ids, how }, context) =>
+        edit(context, photoId, (photo) => alignSteps(photo, ids, how)),
     }),
   ];
 }

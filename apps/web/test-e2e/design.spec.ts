@@ -174,3 +174,44 @@ test('a Google font loads for the text that uses it, and the text draws', async 
   expect(await inkAt(page, 0.5)).toBe(true);
   expect(asked).toContain('Lobster');
 });
+
+test('Align puts a shape at the canvas’s edge, or several in line', async ({
+  page,
+}) => {
+  await canvas(page);
+  await shape(page, {
+    shape: 'rect',
+    placement: { x: 0.1, y: 0.1, width: 0.2, height: 0.2, rotation: 0 },
+  });
+  const { stepsPanel } = ui(page);
+  await stepsPanel
+    .getByRole('button', { name: /^Shape/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Align to the canvas' }).click();
+  await page.getByRole('menuitem', { name: 'Right' }).click();
+  const [left, right] = await pixels(page, [
+    [0.15, 0.2],
+    [0.9, 0.2],
+  ]);
+  expect(white(left)).toBe(true);
+  expect(red(right)).toBe(true);
+
+  // A second shape, and both picked: they line up with each other.
+  await shape(page, {
+    shape: 'rect',
+    placement: { x: 0.1, y: 0.6, width: 0.2, height: 0.2, rotation: 0 },
+  });
+  const rows = stepsPanel.getByRole('button', { name: /^Shape/ });
+  await rows.nth(0).click();
+  await rows.nth(1).click({ modifiers: ['Shift'] });
+  await page.getByRole('button', { name: 'Align 2 items' }).click();
+  await page.getByRole('menuitem', { name: 'Left' }).click();
+  // The one at the right edge comes to the other's left side.
+  const [moved, gone] = await pixels(page, [
+    [0.15, 0.2],
+    [0.9, 0.2],
+  ]);
+  expect(red(moved)).toBe(true);
+  expect(white(gone)).toBe(true);
+});
