@@ -38,6 +38,23 @@ export type DocumentDeps = {
   };
   /** The recipes this person saved. */
   recipes(context: ToolContext): SavedRecipe[];
+  /** Saves a recipe, as "Save as recipe" does, and tells the person. */
+  saveRecipe(
+    context: ToolContext,
+    name: string,
+    steps: PresetStep[],
+  ): SavedRecipe | Promise<SavedRecipe>;
+  renameRecipe(
+    context: ToolContext,
+    recipeId: string,
+    name: string,
+  ): void | Promise<void>;
+  removeRecipe(context: ToolContext, recipeId: string): void | Promise<void>;
+  /** The web link that gives a recipe to whoever opens it. */
+  recipeLink(
+    context: ToolContext,
+    recipe: { name: string; steps: PresetStep[] },
+  ): Promise<string>;
   /**
    * Takes an edit of a photo (worked out from its `document` above). The
    * window drafts it as a proposal, or commits it when the caller may write.

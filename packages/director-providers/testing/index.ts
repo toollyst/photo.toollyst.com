@@ -116,6 +116,23 @@ export function createMemoryWindow(
       ),
     }),
     recipes: () => recipes,
+    saveRecipe(_context, name, steps) {
+      const recipe = { id: `recipe-${recipes.length + 1}`, name, steps };
+      recipes.push(recipe);
+      return recipe;
+    },
+    renameRecipe(_context, recipeId, name) {
+      const recipe = recipes.find((each) => each.id === recipeId);
+      if (recipe) recipe.name = name;
+    },
+    removeRecipe(_context, recipeId) {
+      recipes.splice(
+        recipes.findIndex((each) => each.id === recipeId),
+        1,
+      );
+    },
+    recipeLink: async (_context, recipe) =>
+      `https://photo.example/#recipe=${encodeURIComponent(recipe.name)}`,
     apply(context: ToolContext, photoId: string, edit: Edit<unknown>) {
       const now = drafts.get(photoId) ?? committed.get(photoId) ?? EMPTY;
       const after = settle(now, edit);

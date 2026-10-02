@@ -16,11 +16,15 @@ import {
 } from '@photo/director-providers';
 import {
   proposedDocument,
+  recipeLink,
+  shortenMiddle,
   showCanvas,
   usePhotoStore,
   usePresetStore,
   useProposalStore,
 } from '@photo/editor';
+
+import { toast } from '@photo/ui/components/toast';
 
 import { renderForAgent } from '../lib/render';
 import { currentAgent, useAgents } from './agents';
@@ -124,6 +128,23 @@ const documentDeps: DocumentDeps = {
     showCanvas();
     return 'proposed';
   },
+  saveRecipe(context, name, steps) {
+    const presets = usePresetStore.getState();
+    presets.load();
+    const saved = usePresetStore.getState().save(name, steps);
+    // Not a change to a photo, so not proposed: the person is told.
+    toast.add({
+      type: 'success',
+      title: `${context.caller.client.name} saved a recipe`,
+      description: `${shortenMiddle(name)} is in Recipes in the Tools window, and in Quick.`,
+    });
+    return { id: saved.id, name: saved.name, steps: saved.steps };
+  },
+  renameRecipe: (_context, recipeId, name) =>
+    usePresetStore.getState().rename(recipeId, name),
+  removeRecipe: (_context, recipeId) =>
+    usePresetStore.getState().remove(recipeId),
+  recipeLink: (_context, recipe) => recipeLink(recipe),
   // ⌘Z's own path: the photo's undo history.
   history: (_context, photoId, action) =>
     usePhotoStore.getState()[action](photoId),

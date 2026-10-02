@@ -109,6 +109,7 @@ export {
   quickGroupOf,
   quickRecipeChanged,
   quickStepsOf,
+  recipeLink,
   removeQuickRecipe,
   SavePresetButton,
   SavePresetDialog,

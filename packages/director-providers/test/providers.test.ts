@@ -82,6 +82,9 @@ describe('the tools as listed', () => {
       'layer',
       'copy_to_all_photos',
       'undo',
+      'save_recipe',
+      'recipe',
+      'recipe_link',
       'render_photo',
       'get_workspace',
       'show',
@@ -467,6 +470,83 @@ describe('the rest of what the Layers window does', () => {
     const nothing = (await auto.call('undo', { photoId: null, redo: true }))
       .data;
     expect(nothing.changed).toBe(false);
+  });
+});
+
+describe('recipes', () => {
+  test('saves a photo’s layers as a recipe, renames, links and removes it', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const empty = await call('save_recipe', {
+      photoId: null,
+      name: 'Nothing',
+      ids: null,
+    });
+    expect(empty.text).toContain('no layers to save');
+    await call('add_tool', {
+      photoId: null,
+      toolId: 'blur-image',
+      values: null,
+    });
+    const { step } = (
+      await call('add_tool', {
+        photoId: null,
+        toolId: 'adjust-colors',
+        values: null,
+      })
+    ).data as unknown as { step: { stepId: string } };
+    // A proposal is part of what the agent built: it saves too.
+    const saved = (
+      await call('save_recipe', { photoId: null, name: 'Soft', ids: null })
+    ).data;
+    expect(saved).toMatchObject({
+      name: 'Soft',
+      tools: ['blur-image', 'adjust-colors'],
+    });
+    const only = (
+      await call('save_recipe', {
+        photoId: null,
+        name: 'Colors',
+        ids: [step.stepId],
+      })
+    ).data;
+    expect(only.tools).toEqual(['adjust-colors']);
+    const listed = (await call('list_recipes', {})).data.saved;
+    expect(listed).toMatchObject([{ name: 'Soft' }, { name: 'Colors' }]);
+
+    const link = (await call('recipe_link', { recipeId: saved.recipeId })).data;
+    expect(link.link).toContain('#recipe=');
+
+    // Renaming and removing need permission to change things directly.
+    const refused = await call('recipe', {
+      recipeId: saved.recipeId,
+      action: 'remove',
+      name: null,
+    });
+    expect(refused.text).toContain('Not allowed');
+    const auto = await connect(window, 'auto');
+    await auto.call('recipe', {
+      recipeId: saved.recipeId,
+      action: 'rename',
+      name: 'Softer',
+    });
+    await auto.call('recipe', {
+      recipeId: only.recipeId,
+      action: 'remove',
+      name: null,
+    });
+    expect((await call('list_recipes', {})).data.saved).toMatchObject([
+      { name: 'Softer' },
+    ]);
+    const builtIn = (await call('list_recipes', {})).data.builtIn as {
+      recipeId: string;
+    }[];
+    const fixed = await auto.call('recipe', {
+      recipeId: builtIn[0].recipeId,
+      action: 'remove',
+      name: null,
+    });
+    expect(fixed.text).toContain('built-in');
   });
 });
 

@@ -277,6 +277,26 @@ test('closing a photo is for an agent allowed to change photos directly', async 
   expect(tools).not.toContain('capture_window');
 });
 
+test('an agent saves a photo’s layers as a recipe, and the person is told', async ({
+  page,
+}) => {
+  await invert(page, 'auto');
+  const saved = await callTool(page, 'save_recipe', {
+    photoId: null,
+    name: 'Negative look',
+    ids: null,
+  });
+  expect(saved.data).toMatchObject({ tools: ['invert-colors'] });
+  await expect(page.getByText('Test agent saved a recipe')).toBeVisible();
+  const { toolsPanel } = ui(page);
+  await toolsPanel.getByRole('tab', { name: /Recipes/ }).click();
+  await expect(toolsPanel).toContainText('Negative look');
+  const link = await callTool(page, 'recipe_link', {
+    recipeId: saved.data.recipeId,
+  });
+  expect(link.data.link).toMatch(/\/#recipe=/);
+});
+
 test('an agent that may only look is refused, and every call is recorded', async ({
   page,
 }) => {
