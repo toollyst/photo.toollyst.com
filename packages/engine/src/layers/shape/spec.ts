@@ -4,10 +4,19 @@ import { defineLayer } from '../define';
 const outlined = (values: Record<string, unknown>) =>
   Number(values.strokeWidth) > 0;
 
+const filled = (values: Record<string, unknown>) => values.shape !== 'line';
+
+const gradient = (values: Record<string, unknown>) =>
+  filled(values) && values.fillStyle === 'gradient';
+
+const pointed = (values: Record<string, unknown>) =>
+  values.shape === 'polygon' || values.shape === 'star';
+
 export const shape = defineLayer({
   kind: 'shape',
   label: 'Shape',
-  description: 'Draws a rectangle, a circle or a line over the photo.',
+  description:
+    'Draws a shape over the photo: a rectangle, an ellipse, a line, a polygon, a star, an arrow or a speech bubble, filled with a color or a gradient, with a solid, dashed or dotted outline.',
   role: 'pixel',
   overlay: true,
   handles: { type: 'transform', prop: 'placement' },
@@ -19,18 +28,66 @@ export const shape = defineLayer({
         { value: 'rect', label: 'Rectangle' },
         { value: 'ellipse', label: 'Ellipse' },
         { value: 'line', label: 'Line' },
+        { value: 'polygon', label: 'Polygon' },
+        { value: 'star', label: 'Star' },
+        { value: 'arrow', label: 'Arrow' },
+        { value: 'bubble', label: 'Speech bubble' },
       ],
+    }),
+    points: prop.number({
+      label: 'Points',
+      hint: 'Sides of a polygon, or points of a star.',
+      default: 5,
+      min: 3,
+      max: 12,
+      step: 1,
+      slider: true,
+      visible: pointed,
+    }),
+    depth: prop.number({
+      label: 'Star depth',
+      hint: 'How far the star’s inner corners reach in, as a share of its size.',
+      default: 50,
+      min: 10,
+      max: 90,
+      unit: '%',
+      slider: true,
+      visible: (values) => values.shape === 'star',
     }),
     placement: prop.transform({
       label: 'Placement',
       hint: 'Drag it on the photo. The corners resize it, the round handle turns it.',
       default: { x: 0.3, y: 0.3, width: 0.4, height: 0.4, rotation: 0 },
     }),
+    fillStyle: prop.select({
+      label: 'Fill type',
+      default: 'solid',
+      options: [
+        { value: 'solid', label: 'Color' },
+        { value: 'gradient', label: 'Gradient' },
+      ],
+      visible: filled,
+    }),
     fill: prop.color({
       label: 'Fill',
       default: '#ffffff',
       alpha: true,
-      visible: (values) => values.shape !== 'line',
+      visible: filled,
+    }),
+    fillEnd: prop.color({
+      label: 'Gradient end',
+      default: '#3366ff',
+      alpha: true,
+      visible: gradient,
+    }),
+    fillAngle: prop.number({
+      label: 'Gradient angle',
+      default: 90,
+      min: 0,
+      max: 360,
+      unit: '°',
+      slider: true,
+      visible: gradient,
     }),
     strokeWidth: prop.number({
       label: 'Outline',
@@ -47,6 +104,16 @@ export const shape = defineLayer({
       default: '#000000',
       visible: outlined,
     }),
+    dash: prop.select({
+      label: 'Outline style',
+      default: 'solid',
+      options: [
+        { value: 'solid', label: 'Solid' },
+        { value: 'dashed', label: 'Dashed' },
+        { value: 'dotted', label: 'Dotted' },
+      ],
+      visible: (values) => outlined(values) || values.shape === 'line',
+    }),
     radius: prop.number({
       label: 'Round corners',
       default: 0,
@@ -54,7 +121,7 @@ export const shape = defineLayer({
       max: 50,
       unit: '%',
       slider: true,
-      visible: (values) => values.shape === 'rect',
+      visible: (values) => values.shape === 'rect' || values.shape === 'bubble',
     }),
   },
 });
