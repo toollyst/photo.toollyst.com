@@ -22,6 +22,7 @@ import {
   HourglassIcon,
   IdCardIcon,
   MailIcon,
+  MessageSquareIcon,
   MonitorPlayIcon,
   MoonStarIcon,
   MountainIcon,
@@ -35,6 +36,7 @@ import {
   SmartphoneIcon,
   SparkleIcon,
   SparklesIcon,
+  StarIcon,
   StoreIcon,
   SunDimIcon,
   TvMinimalIcon,
@@ -677,6 +679,50 @@ export const presets: readonly PresetDefinition[] = [
       ...onLayer('footer-band', { 1: { text: { label: 'Shop' } } }),
       ...onLayer('price-tag', { 0: { text: { label: 'Price' } } }),
       ...onLayer('sale-badge', { 1: { text: { label: 'Badge text' } } }),
+    ],
+  }),
+  // Design: a canvas composed of shapes, Google Fonts and wrapped text.
+  definePreset({
+    id: 'event-poster',
+    name: 'Event Poster',
+    description:
+      'An Instagram portrait poster: a big title, a short paragraph and the date on a star, over your photo.',
+    icon: PartyPopperIcon,
+    steps: [
+      {
+        toolId: 'social-media-size',
+        values: { preset: 'instagram-portrait' },
+      },
+      ...onLayer('event-title', {
+        1: { text: { label: 'Title' } },
+        2: { text: { label: 'Details' } },
+        4: { text: { label: 'Date' } },
+      }),
+    ],
+  }),
+  definePreset({
+    id: 'thumbnail-callout',
+    name: 'Thumbnail Callout',
+    description:
+      'A 1280×720 thumbnail with a speech bubble and an arrow pointing at what matters.',
+    icon: MessageSquareIcon,
+    steps: [
+      { toolId: 'social-media-size', values: { preset: 'youtube-thumbnail' } },
+      ...onLayer('callout', {
+        1: { fill: { label: 'Bubble' } },
+        2: { text: { label: 'Callout' } },
+      }),
+    ],
+  }),
+  definePreset({
+    id: 'review-card',
+    name: 'Review Card',
+    description:
+      'A square post with five stars and your rating on a dark band at the bottom.',
+    icon: StarIcon,
+    steps: [
+      { toolId: 'social-media-size', values: { preset: 'instagram-square' } },
+      ...onLayer('star-rating', { 6: { text: { label: 'Rating' } } }),
     ],
   }),
 ];
