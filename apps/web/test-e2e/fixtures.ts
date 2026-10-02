@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 
 import {
+  type BrowserContext,
   test as base,
   expect,
   type Locator,
@@ -127,42 +128,45 @@ export async function stubHeicDecoder(page: Page, { fail = false } = {}) {
  * subject. `delay` holds the model download back; `fail` makes it fail.
  */
 /**
- * The Google Fonts CDN, for a text font: its CSS names one face, and the
- * face is a font file Playwright itself ships (any real font will do; the
- * test checks that text asks for the family and still draws). Returns the
+ * The Google Fonts CDN, for text fonts: a family's CSS names one face, and
+ * the face is a font file Playwright itself ships (any real font will do;
+ * tests check that text asks for the family and still draws). Only the
+ * editor's requests, one family each, are stood in for; the page's own
+ * fonts (several families in one request) load as usual. Returns the
  * families asked for.
  */
-export async function stubGoogleFonts(page: Page) {
+export async function stubGoogleFonts(context: BrowserContext) {
   const asked: string[] = [];
+  const folder = join(
+    dirname(require.resolve('playwright-core/package.json')),
+    'lib/vite/traceViewer',
+  );
   const fontFile = readFileSync(
     join(
-      dirname(require.resolve('playwright-core/package.json')),
-      'lib/vite/traceViewer',
-      readdirSync(
-        join(
-          dirname(require.resolve('playwright-core/package.json')),
-          'lib/vite/traceViewer',
-        ),
-      ).find((name) => name.endsWith('.ttf')) ?? '',
+      folder,
+      readdirSync(folder).find((name) => name.endsWith('.ttf')) ?? '',
     ),
   );
-  await page
-    .context()
-    .route('https://fonts.googleapis.com/css2?family=*', (route) => {
-      const family = new URL(route.request().url()).searchParams
-        .get('family')
-        ?.split(':')[0];
-      if (family) asked.push(family);
-      return route.fulfill({
-        contentType: 'text/css',
-        body: `@font-face { font-family: '${family}'; font-style: normal; font-weight: 400; font-display: swap; src: url(https://fonts.gstatic.com/stub/face.ttf) format('truetype'); }`,
-      });
-    });
-  await page
-    .context()
-    .route('https://fonts.gstatic.com/stub/**', (route) =>
-      route.fulfill({ contentType: 'font/ttf', body: fontFile }),
+  await context.route('https://fonts.googleapis.com/css2?family=*', (route) => {
+    const families = new URL(route.request().url()).searchParams.getAll(
+      'family',
     );
+    if (families.length !== 1) return route.fallback();
+    const family = families[0].split(':')[0];
+    asked.push(family);
+    return route.fulfill({
+      contentType: 'text/css',
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: `@font-face { font-family: '${family}'; font-style: normal; font-weight: 400; font-display: swap; src: url(https://fonts.gstatic.com/stub/face.ttf) format('truetype'); }`,
+    });
+  });
+  await context.route('https://fonts.gstatic.com/stub/**', (route) =>
+    route.fulfill({
+      contentType: 'font/ttf',
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: fontFile,
+    }),
+  );
   return asked;
 }
 
@@ -513,6 +517,8 @@ export const test = base.extend<{
   consoleErrors: string[];
   /** Our images on the assets CDN, served as generated pictures. */
   cdnAssets: undefined;
+  /** Google Fonts for text, stood in for; the families asked for. */
+  googleFonts: string[];
   /** Keep the guided tour's first-visit start; off so it never covers other tests. */
   firstVisit: boolean;
   tourSeen: undefined;
@@ -540,6 +546,12 @@ export const test = base.extend<{
         }, view);
       }
       await use(undefined);
+    },
+    { auto: true },
+  ],
+  googleFonts: [
+    async ({ context }, use) => {
+      await use(await stubGoogleFonts(context));
     },
     { auto: true },
   ],
