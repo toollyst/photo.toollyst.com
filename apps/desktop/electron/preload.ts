@@ -29,6 +29,8 @@ const bridge: DesktopBridge = {
   saveFile: (fileName, data) =>
     ipcRenderer.invoke(CHANNELS.saveFile, fileName, data),
   writeClipboard: (text) => ipcRenderer.invoke(CHANNELS.writeClipboard, text),
+  captureWindow: (longestSide) =>
+    ipcRenderer.invoke(CHANNELS.captureWindow, longestSide),
   onOpenFiles(listener) {
     const handler = (_: unknown, files: OpenedFile[]) => listener(files);
     ipcRenderer.on(CHANNELS.opened.files, handler);

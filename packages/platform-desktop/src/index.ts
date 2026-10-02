@@ -100,6 +100,9 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       },
     },
     clipboard: { writeText: (text) => bridge().writeClipboard(text) },
+    windowCapture: {
+      capture: (longestSide) => bridge().captureWindow(longestSide),
+    },
     agents: {
       endpoint: () => bridge().agents.endpoint(),
       agents: () => bridge().agents.agents(),

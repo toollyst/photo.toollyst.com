@@ -18,6 +18,7 @@ export const CHANNELS = {
     listening: 'opened:listening',
   },
   writeClipboard: 'clipboard:write',
+  captureWindow: 'window:capture',
   agents: {
     endpoint: 'agents:endpoint',
     list: 'agents:list',

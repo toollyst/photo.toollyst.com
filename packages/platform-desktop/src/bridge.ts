@@ -1,4 +1,4 @@
-import type { AgentHost } from '@photo/platform';
+import type { AgentHost, WindowPicture } from '@photo/platform';
 
 /** The app's data folder, by path with `/` between folders. */
 export type DesktopFiles = {
@@ -23,6 +23,8 @@ export type DesktopBridge = {
   /** Opens the save dialog and writes the file there; false when canceled. */
   saveFile(fileName: string, data: Uint8Array): Promise<boolean>;
   writeClipboard(text: string): Promise<void>;
+  /** A JPEG of the app's window, the longer side at most `longestSide`. */
+  captureWindow(longestSide: number): Promise<WindowPicture>;
   agents: AgentHost;
   /**
    * Files the app was asked to open (File › Open, Finder, the Dock). The

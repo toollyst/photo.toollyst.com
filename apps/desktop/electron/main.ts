@@ -6,6 +6,7 @@ import { writeFile } from 'node:fs/promises';
 import { join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import type { WindowPicture } from '@photo/platform';
 import { createDiskFiles } from '@photo/platform-desktop/main';
 import {
   app,
@@ -131,6 +132,29 @@ function handleBridge() {
   ipcMain.handle(CHANNELS.writeClipboard, (_, text: string) => {
     clipboard.writeText(String(text));
   });
+  // The window as the person sees it, for an agent that looks.
+  ipcMain.handle(
+    CHANNELS.captureWindow,
+    async (event, longestSide: number): Promise<WindowPicture> => {
+      let image = await event.sender.capturePage();
+      const { width, height } = image.getSize();
+      const scale = Math.min(1, Number(longestSide) / Math.max(width, height));
+      if (scale < 1) {
+        image = image.resize({
+          width: Math.round(width * scale),
+          height: Math.round(height * scale),
+          quality: 'good',
+        });
+      }
+      const size = image.getSize();
+      return {
+        data: new Uint8Array(image.toJPEG(85)),
+        type: 'image/jpeg',
+        width: size.width,
+        height: size.height,
+      };
+    },
+  );
 }
 
 let main: BrowserWindow | null = null;

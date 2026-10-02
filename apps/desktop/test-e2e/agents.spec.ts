@@ -77,6 +77,13 @@ test('a paired agent sees the open photos, and its edit waits for Accept', async
     mimeType: 'image/webp',
   });
 
+  // In the app it can also see the window as the person does.
+  const window = await agent.callTool('capture_window');
+  expect(window.content[0]).toMatchObject({
+    type: 'image',
+    mimeType: 'image/jpeg',
+  });
+
   // Connections lists it as connected.
   await openConnections(page);
   const row = page.getByTestId('paired-agent');
