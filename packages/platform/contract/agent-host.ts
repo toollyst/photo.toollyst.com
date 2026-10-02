@@ -37,6 +37,17 @@ export function agentHostContract(name: string, make: () => AgentHost) {
       expect(await host.agents()).toEqual([]);
     });
 
+    it('keeps the folders the person lets an agent use', async () => {
+      const host = make();
+      const { agent } = await host.pair('Claude Code', 'ask');
+      expect(agent.folders).toEqual([]);
+      const folder = await host.addFolder(agent.id);
+      if (folder === null) return; // The person canceled the picker.
+      expect((await host.agents())[0]?.folders).toEqual([folder]);
+      await host.removeFolder(agent.id, folder);
+      expect((await host.agents())[0]?.folders).toEqual([]);
+    });
+
     it('tells its listeners about every change until they stop', async () => {
       const host = make();
       let changes = 0;

@@ -110,6 +110,11 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       pair: (name, mode) => bridge().agents.pair(name, mode),
       setMode: (id, mode) => bridge().agents.setMode(id, mode),
       unpair: (id) => bridge().agents.unpair(id),
+      addFolder: (id) => bridge().agents.addFolder(id),
+      removeFolder: (id, folder) => bridge().agents.removeFolder(id, folder),
+      openFile: (agentId, path) => bridge().agents.openFile(agentId, path),
+      saveFile: (agentId, path, data) =>
+        bridge().agents.saveFile(agentId, path, data),
       onChange: (listener) => bridge().agents.onChange(listener),
       serve: (sessions) => bridge().agents.serve(sessions),
       onShowConnections: (listener) =>

@@ -4,6 +4,7 @@
 
 export type {
   AgentEndpoint,
+  AgentFile,
   AgentHost,
   AgentMode,
   AgentSessions,

@@ -106,6 +106,16 @@ export function createMemoryAgentHost(): AgentHost & {
   const listeners = new Set<() => void>();
   let served: AgentSessions | null = null;
   let nextSession = 0;
+  let folders = 0;
+  // Files on the "disk", and no dialog to ask the person with: outside an
+  // agent's folders the answer is no.
+  const disk = new Map<string, Uint8Array>();
+  const allowed = (agentId: string, path: string) => {
+    const agent = agents.find((candidate) => candidate.id === agentId);
+    if (!agent?.folders.some((folder) => path.startsWith(`${folder}/`))) {
+      throw new Error('The person did not allow it.');
+    }
+  };
   const changed = () => {
     for (const listener of listeners) listener();
   };
@@ -126,6 +136,7 @@ export function createMemoryAgentHost(): AgentHost & {
         createdAt: Date.now(),
         lastSeenAt: null,
         sessions: 0,
+        folders: [],
       };
       const token = `memory-${crypto.randomUUID()}`;
       tokens.set(token, agent.id);
@@ -140,6 +151,37 @@ export function createMemoryAgentHost(): AgentHost & {
         if (agent === id) tokens.delete(token);
       }
       changed();
+    },
+    async addFolder(id) {
+      const folder = `/memory/folder-${folders++}`;
+      const agent = agents.find((candidate) => candidate.id === id);
+      if (!agent) return null;
+      update(id, { folders: [...agent.folders, folder] });
+      return folder;
+    },
+    async removeFolder(id, folder) {
+      const agent = agents.find((candidate) => candidate.id === id);
+      if (agent) {
+        update(id, {
+          folders: agent.folders.filter((each) => each !== folder),
+        });
+      }
+    },
+    async openFile(agentId, path) {
+      allowed(agentId, path);
+      const data = disk.get(path);
+      if (!data) throw new Error(`There is no file at ${path}.`);
+      return {
+        path,
+        name: path.split('/').at(-1) ?? path,
+        type: '',
+        data,
+      };
+    },
+    async saveFile(agentId, path, data) {
+      allowed(agentId, path);
+      disk.set(path, data);
+      return path;
     },
     onChange(listener) {
       listeners.add(listener);

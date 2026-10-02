@@ -15,6 +15,20 @@ export type PairedAgent = {
   lastSeenAt: number | null;
   /** How many sessions it has open now. */
   sessions: number;
+  /**
+   * Folders the person lets it read and write without asking. Anywhere
+   * else, the app asks with the system's open or save dialog.
+   */
+  folders: string[];
+};
+
+/** A file the app read for an agent. */
+export type AgentFile = {
+  /** Where it was read from: the path asked for, or the one the person chose. */
+  path: string;
+  name: string;
+  type: string;
+  data: Uint8Array;
 };
 
 /** Where agents connect, or why they can't. */
@@ -50,6 +64,23 @@ export interface AgentHost {
   setMode(id: string, mode: AgentMode): Promise<void>;
   /** Removes a pairing and ends its sessions. */
   unpair(id: string): Promise<void>;
+  /**
+   * Asks the person to pick a folder the agent may use without asking.
+   * Resolves to the folder, or null when they cancel.
+   */
+  addFolder(id: string): Promise<string | null>;
+  removeFolder(id: string, folder: string): Promise<void>;
+  /**
+   * Reads a file for an agent: at once inside its folders, else only if the
+   * person picks it in the open dialog. Rejects when they don't.
+   */
+  openFile(agentId: string, path: string): Promise<AgentFile>;
+  /**
+   * Writes a file for an agent: at once inside its folders, else where the
+   * person saves it in the save dialog. Resolves to the path written;
+   * rejects when they cancel.
+   */
+  saveFile(agentId: string, path: string, data: Uint8Array): Promise<string>;
   /** Told whenever the agents or their sessions change. Returns how to stop. */
   onChange(listener: () => void): () => void;
   /** Takes the sessions agents open, until the returned function is called. */
