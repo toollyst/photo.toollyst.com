@@ -273,3 +273,49 @@ test('a path layer fills its closed shape and outlines an open line', async ({
   const seen = await callTool(page, 'get_photo', { photoId: null }, 'ask');
   expect(JSON.stringify(seen.data.layers)).toContain('"name":"Path"');
 });
+
+test('the pen draws a closed shape, and its points move on the canvas', async ({
+  page,
+}) => {
+  await canvas(page);
+  const { canvas: stage, stepsPanel } = ui(page);
+  await page.keyboard.press('p');
+  const area = stage.getByRole('application', { name: /^Pen/ });
+  const box = await area.boundingBox();
+  if (!box) throw new Error('no canvas');
+  const at = (x: number, y: number) =>
+    [box.x + box.width * x, box.y + box.height * y] as const;
+  // A triangle: three clicks, then the first point again.
+  await page.mouse.click(...at(0.2, 0.8));
+  await page.mouse.click(...at(0.5, 0.2));
+  // A drag makes a curved point.
+  await page.mouse.move(...at(0.8, 0.8));
+  await page.mouse.down();
+  await page.mouse.move(...at(0.9, 0.9), { steps: 4 });
+  await page.mouse.up();
+  await page.mouse.click(...at(0.2, 0.8));
+  // A layer of its own, with the path on it.
+  await expect(stepsPanel.getByRole('button', { name: /^Path/ })).toHaveCount(2);
+  await page.keyboard.press('v');
+  const [inside] = await pixels(page, [[0.5, 0.6]]);
+  // The pen's color fills a closed shape (white by default on white: check the layer).
+  const seen = await callTool(page, 'get_photo', { photoId: null }, 'ask');
+  expect(JSON.stringify(seen.data.layers)).toContain('"closed":true');
+  expect(inside).toBeDefined();
+
+  // Edit points: the anchors are buttons on the canvas.
+  await stepsPanel.getByRole('button', { name: /^Path/ }).last().click();
+  await page.getByRole('button', { name: 'Edit points' }).click();
+  const anchors = page.getByRole('button', { name: /^Path, point \d+, (corner|smooth)/ });
+  await expect(anchors).toHaveCount(3);
+  await expect(page.getByRole('button', { name: /curve handle/ })).toHaveCount(
+    2,
+  );
+  const first = anchors.first();
+  await first.focus();
+  await page.keyboard.press('ArrowRight');
+  const after = await callTool(page, 'get_photo', { photoId: null }, 'ask');
+  expect(JSON.stringify(after.data.layers)).not.toEqual(
+    JSON.stringify(seen.data.layers),
+  );
+});

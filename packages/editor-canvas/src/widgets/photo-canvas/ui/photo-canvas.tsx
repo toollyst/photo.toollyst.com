@@ -9,6 +9,7 @@ import {
   DownloadButton,
   downloadOutputTiles,
   drawnPlacement,
+  drawPath,
   drawShape,
   formatBytes,
   formatDimensions,
@@ -28,6 +29,7 @@ import {
   nodeOf,
   outputFile,
   outputOf,
+  PathHandles,
   type Photo,
   paintStroke,
   placedItems,
@@ -51,6 +53,7 @@ import {
 import {
   fitAspect,
   layerKindOf,
+  type PathData,
   type Placement,
   renderEngine,
   valuesOf,
@@ -71,6 +74,7 @@ import {
   ImageIcon,
   InfoIcon,
   LoaderCircleIcon,
+  PenLineIcon,
   RulerIcon,
   ScanIcon,
   SplitSquareHorizontalIcon,
@@ -277,6 +281,7 @@ function CanvasView({ photo }: { photo: Photo }) {
     stepId,
     kind: mask?.kind ?? null,
     mask: false,
+    points: false,
   });
   if (target.stepId !== stepId || target.kind !== (mask?.kind ?? null)) {
     // A mask just chosen for this step is what you want to shape next.
@@ -284,6 +289,7 @@ function CanvasView({ photo }: { photo: Photo }) {
       stepId,
       kind: mask?.kind ?? null,
       mask: target.stepId === stepId && !!mask,
+      points: false,
     });
   }
   // With both a box and a mask, a toolbar button picks which one you drag.
@@ -291,6 +297,22 @@ function CanvasView({ photo }: { photo: Photo }) {
   const editing = (!!handles || !!mask) && !preview;
   const editingBox = !!handles && !preview && !maskMode;
   const editingMask = !!mask && !preview && maskMode;
+  // A path's points, edited in place of its box when asked.
+  const pathOf =
+    node.kind === 'step' &&
+    node.step.toolId === 'layer:path' &&
+    handles?.type === 'transform'
+      ? (() => {
+          const pathTool = getTool(node.step.toolId);
+          return pathTool
+            ? {
+                path: valuesOf(pathTool, node.step).path as PathData,
+                prop: handles.path.replace(/placement$/, 'path'),
+              }
+            : null;
+        })()
+      : null;
+  const editingPoints = editingBox && !!pathOf && target.points;
   const overlayChoice = useMaskOverlay((s) => s.shown);
   const tinted = !!mask && maskOverlayShown(overlayChoice, mask.kind);
   // Width / height of the picture an overlay's box follows, e.g. a logo.
@@ -502,6 +524,22 @@ function CanvasView({ photo }: { photo: Photo }) {
             />
           ) : null}
           <AlignMenu photo={photo} />
+          {pathOf && handles ? (
+            <IconButton
+              variant="outline"
+              className={cn(
+                'bg-background',
+                editingPoints && 'bg-brand/10 text-brand',
+              )}
+              label={editingPoints ? 'Edit the box' : 'Edit points'}
+              aria-pressed={editingPoints}
+              icon={<PenLineIcon />}
+              onClick={() => {
+                setPreview(false);
+                setTarget({ ...target, points: !target.points });
+              }}
+            />
+          ) : null}
           {handles || mask ? (
             <IconButton
               variant="outline"
@@ -733,6 +771,26 @@ function CanvasView({ photo }: { photo: Photo }) {
                         }
                       />
                     ) : null
+                  ) : editingPoints &&
+                    pathOf &&
+                    node.kind === 'step' &&
+                    handles.type === 'transform' ? (
+                    <PathHandles
+                      path={pathOf.path}
+                      placement={handles.value as Placement}
+                      image={node.frame}
+                      label={tool?.name ?? 'Path'}
+                      onChange={(path) =>
+                        usePhotoStore
+                          .getState()
+                          .editStepProp(
+                            photo.id,
+                            node.step.id,
+                            pathOf.prop,
+                            path,
+                          )
+                      }
+                    />
                   ) : editingBox &&
                     node.kind === 'step' &&
                     handles.type === 'transform' ? (
@@ -805,6 +863,18 @@ function CanvasView({ photo }: { photo: Photo }) {
                         );
                       }
                       useCanvasTools.getState().setTool('move');
+                    }}
+                    onPath={(points, closed) => {
+                      const now = usePhotoStore.getState().photos[photo.id];
+                      // The pen stays: the next click starts another path.
+                      if (now) {
+                        drawPath(
+                          now,
+                          points,
+                          closed,
+                          useCanvasTools.getState().shapeColor,
+                        );
+                      }
                     }}
                     onStroke={(stroke) => {
                       const now = usePhotoStore.getState().photos[photo.id];

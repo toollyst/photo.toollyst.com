@@ -9,10 +9,11 @@ const KEYS: Record<string, CanvasTool | 'shape'> = {
   t: 'text',
   b: 'brush',
   e: 'eraser',
+  p: 'pen',
   u: 'shape',
 };
 
-/** V, T, B, E and U pick a tool, as in Photoshop; Escape goes back to Move; ⌘R toggles the rulers. */
+/** V, T, B, E, P and U pick a tool, as in Photoshop; Escape goes back to Move; ⌘R toggles the rulers. */
 export function useToolShortcuts(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;

@@ -8,6 +8,7 @@ import {
   EraserIcon,
   MinusIcon,
   MousePointer2Icon,
+  PenToolIcon,
   SquareIcon,
   TypeIcon,
 } from 'lucide-react';
@@ -38,6 +39,12 @@ const TOOLS: {
     label: 'Eraser: take paint away',
     shortcut: 'E',
     icon: <EraserIcon />,
+  },
+  {
+    tool: 'pen',
+    label: 'Pen: click for corners, drag for curves',
+    shortcut: 'P',
+    icon: <PenToolIcon />,
   },
   {
     tool: 'rect',

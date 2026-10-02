@@ -1,10 +1,11 @@
 'use client';
 
-import type { Rect, Size, Stroke } from '@photo/engine';
+import type { PathPoint, Rect, Size, Stroke } from '@photo/engine';
 import { cn } from '@photo/ui/lib/utils';
 import { useRef, useState } from 'react';
 
 import { isShapeTool, type ShapeTool, useCanvasTools } from '../model/tools';
+import { PenOverlay } from './pen-overlay';
 
 /** A drag shorter than this (in 0–1 units) is a click: the shape gets a default size. */
 const CLICK = 0.01;
@@ -27,18 +28,21 @@ export function DrawOverlay({
   onText,
   onShape,
   onStroke,
+  onPath,
 }: {
   /** The picture under the overlay, for the brush's size on screen. */
   image: Size;
   onText: (point: { x: number; y: number }) => void;
   onShape: (shape: ShapeTool, rect: Rect) => void;
   onStroke: (stroke: Stroke) => void;
+  onPath: (points: PathPoint[], closed: boolean) => void;
 }) {
   const { tool, color, size, soft, shapeColor } = useCanvasTools();
   const area = useRef<HTMLDivElement>(null);
   const [drawing, setDrawing] = useState<Drawing | null>(null);
   const [box, setBox] = useState({ width: 1, height: 1 });
   if (tool === 'move') return null;
+  if (tool === 'pen') return <PenOverlay color={shapeColor} onPath={onPath} />;
 
   const pointOf = (event: { clientX: number; clientY: number }) => {
     const bounds = area.current?.getBoundingClientRect();

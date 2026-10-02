@@ -6,6 +6,7 @@ export type CanvasTool =
   | 'text'
   | 'brush'
   | 'eraser'
+  | 'pen'
   | 'rect'
   | 'ellipse'
   | 'line';

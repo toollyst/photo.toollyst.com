@@ -62,7 +62,7 @@ function Amount({
 export function ToolOptions({ className }: { className?: string }) {
   const { tool, color, size, soft, shapeColor, set } = useCanvasTools();
   const brush = tool === 'brush' || tool === 'eraser';
-  if (!brush && !isShapeTool(tool)) return null;
+  if (!brush && !isShapeTool(tool) && tool !== 'pen') return null;
   return (
     <fieldset
       aria-label="Tool options"
@@ -99,7 +99,13 @@ export function ToolOptions({ className }: { className?: string }) {
         </>
       ) : (
         <Swatch
-          label={tool === 'line' ? 'Line color' : 'Fill'}
+          label={
+            tool === 'line'
+              ? 'Line color'
+              : tool === 'pen'
+                ? 'Color: a closed shape’s fill, an open line’s outline'
+                : 'Fill'
+          }
           value={shapeColor}
           onChange={(value) => set({ shapeColor: value })}
         />

@@ -15,6 +15,7 @@ export const canvasPanel = definePanel({
       ['V', 'Move and select'],
       ['T', 'Text: click to place'],
       ['B / E', 'Brush / eraser'],
+      ['P', 'Pen: click for corners, drag for curves, Enter to end'],
       ['U', 'Rectangle, ellipse, line'],
       ['Esc', 'Back to Move'],
       ['⌘R', 'Rulers'],
