@@ -48,4 +48,13 @@ export type DocumentDeps = {
     photoId: string,
     edit: Edit<unknown>,
   ): Taken | Promise<Taken>;
+  /**
+   * Undoes or redoes the photo's last change, as ⌘Z does. Returns what it
+   * took back or did again, or null when there was nothing.
+   */
+  history(
+    context: ToolContext,
+    photoId: string,
+    action: 'undo' | 'redo',
+  ): string | null | Promise<string | null>;
 };

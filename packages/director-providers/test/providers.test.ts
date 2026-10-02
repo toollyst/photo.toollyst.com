@@ -71,6 +71,9 @@ describe('the tools as listed', () => {
       'remove',
       'move',
       'group_into_layer',
+      'layer',
+      'copy_to_all_photos',
+      'undo',
       'render_photo',
     ]);
     for (const tool of tools) {
@@ -78,8 +81,9 @@ describe('the tools as listed', () => {
       expect(tool.description.length).toBeGreaterThan(60);
       expect(undescribedFields(tool.inputSchema), tool.name).toEqual([]);
     }
-    // The whole list stays small: tools are looked up, not all listed.
-    expect(JSON.stringify(tools).length).toBeLessThan(16_000);
+    // The whole list stays small: tools are looked up, not all listed. About
+    // 30 tools once agents do what a person does (docs/agent-parity.md).
+    expect(JSON.stringify(tools).length).toBeLessThan(32_000);
   });
 });
 
@@ -292,6 +296,164 @@ describe('editing as a proposal', () => {
       'adjust-colors',
       'blur-image',
     ]);
+  });
+});
+
+describe('the rest of what the Layers window does', () => {
+  /** A text layer with a shape on it; returns the layer and the text step. */
+  async function layered(call: Awaited<ReturnType<typeof connect>>['call']) {
+    const text = (
+      await call('add_layer', {
+        photoId: null,
+        toolId: 'layer:text',
+        values: { text: 'Hello' },
+        layerId: null,
+      })
+    ).data;
+    await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:shape',
+      values: null,
+      layerId: text.layerId,
+    });
+    return {
+      layerId: text.layerId as string,
+      textId: (text.step as { stepId: string }).stepId,
+    };
+  }
+
+  test('locks and unlocks, and says when it already is', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const { layerId, textId } = await layered(call);
+    const lock = (args: object) =>
+      call('layer', {
+        photoId: null,
+        name: null,
+        strength: null,
+        ...args,
+      });
+    expect((await lock({ id: layerId, action: 'lock' })).data.changed).toBe(
+      true,
+    );
+    expect((await lock({ id: layerId, action: 'lock' })).data.changed).toBe(
+      false,
+    );
+    expect((await lock({ id: textId, action: 'lock' })).data.changed).toBe(
+      true,
+    );
+    const photo = (await call('get_photo', { photoId: null })).data;
+    expect(photo.layers).toMatchObject([{ groupId: layerId, locked: true }]);
+    expect((await lock({ id: layerId, action: 'unlock' })).data.changed).toBe(
+      true,
+    );
+  });
+
+  test('duplicates a layer and gives the copy’s id, renames and ungroups it', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const { layerId } = await layered(call);
+    const act = (args: object) =>
+      call('layer', { photoId: null, name: null, strength: null, ...args });
+    const copy = (await act({ id: layerId, action: 'duplicate' })).data;
+    expect(copy.copyId).toEqual(expect.any(String));
+    expect(copy.copyId).not.toBe(layerId);
+    expect(toolsOf(window)).toEqual([
+      BOARD_TOOL,
+      'layer:text',
+      'layer:shape',
+      BOARD_TOOL,
+      'layer:text',
+      'layer:shape',
+    ]);
+    await act({ id: copy.copyId, action: 'rename', name: 'Title copy' });
+    const named = (await call('get_photo', { photoId: null })).data;
+    expect(named.layers).toMatchObject([{}, { name: 'Title copy' }]);
+    await act({ id: copy.copyId, action: 'ungroup' });
+    expect(toolsOf(window)).toEqual([
+      BOARD_TOOL,
+      'layer:text',
+      'layer:shape',
+      'layer:text',
+      'layer:shape',
+    ]);
+    const onStep = await act({
+      id: (await layered(call)).textId,
+      action: 'rename',
+      name: 'x',
+    });
+    expect(onStep.result.isError).toBe(true);
+    expect(onStep.text).toContain('works on a group');
+  });
+
+  test('sets a recipe’s strength', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const recipes = (await call('list_recipes', {})).data.builtIn as {
+      recipeId: string;
+    }[];
+    const { groupId } = (
+      await call('apply_recipe', {
+        photoId: null,
+        recipeId: recipes[0].recipeId,
+      })
+    ).data;
+    await call('layer', {
+      photoId: null,
+      id: groupId,
+      action: 'strength',
+      name: null,
+      strength: 40,
+    });
+    const photo = (await call('get_photo', { photoId: null })).data;
+    expect(JSON.stringify(photo.layers)).toContain('"strength":40');
+  });
+
+  test('copies a photo’s layers to every other photo, each as its own change', async () => {
+    const window = createMemoryWindow(['a.jpg', 'b.jpg', 'c.jpg']);
+    const { call } = await connect(window);
+    await call('add_tool', {
+      photoId: 'a.jpg',
+      toolId: 'blur-image',
+      values: null,
+    });
+    const { data } = await call('copy_to_all_photos', { photoId: 'a.jpg' });
+    expect(
+      (data.photos as { photoId: string }[]).map((p) => p.photoId),
+    ).toEqual(['b.jpg', 'c.jpg']);
+    expect(toolsOf(window, 'b.jpg')).toEqual(['blur-image']);
+    expect(toolsOf(window, 'c.jpg')).toEqual(['blur-image']);
+    const alone = await (await connect(createMemoryWindow())).call(
+      'copy_to_all_photos',
+      { photoId: null },
+    );
+    expect(alone.text).toContain('nothing to copy to');
+  });
+
+  test('undo and redo need permission to change photos directly', async () => {
+    const window = createMemoryWindow();
+    const proposing = await connect(window);
+    const refused = await proposing.call('undo', {
+      photoId: null,
+      redo: false,
+    });
+    expect(refused.text).toContain('Not allowed');
+    const auto = await connect(window, 'auto');
+    await auto.call('add_tool', {
+      photoId: null,
+      toolId: 'blur-image',
+      values: null,
+    });
+    expect(toolsOf(window)).toEqual(['blur-image']);
+    const undone = (await auto.call('undo', { photoId: null, redo: false }))
+      .data;
+    expect(undone).toMatchObject({ changed: true });
+    expect(toolsOf(window)).toEqual([]);
+    await auto.call('undo', { photoId: null, redo: true });
+    expect(toolsOf(window)).toEqual(['blur-image']);
+    const nothing = (await auto.call('undo', { photoId: null, redo: true }))
+      .data;
+    expect(nothing.changed).toBe(false);
   });
 });
 

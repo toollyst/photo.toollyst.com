@@ -122,6 +122,9 @@ const documentDeps: DocumentDeps = {
     showCanvas();
     return 'proposed';
   },
+  // ⌘Z's own path: the photo's undo history.
+  history: (_context, photoId, action) =>
+    usePhotoStore.getState()[action](photoId),
 };
 
 let server: DirectorServer | null = null;

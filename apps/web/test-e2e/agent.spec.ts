@@ -6,6 +6,7 @@ import {
   expectNoHorizontalOverflow,
   openWithPicker,
   outputPixels,
+  pasteFiles,
   proposal,
   solidPhoto,
   test,
@@ -151,6 +152,65 @@ test('an agent allowed to change the photos directly needs no Accept', async ({
   expect(done.data).toMatchObject({ changed: true, proposed: false });
   await expect(proposal(page).bar).toBeHidden();
   await expect(stepsPanel.getByRole('listitem')).toHaveCount(2);
+});
+
+test('an agent locks and duplicates a layer as the Layers window does, and undoes', async ({
+  page,
+}) => {
+  const { stepsPanel } = ui(page);
+  const rows = stepsPanel.getByRole('listitem');
+  const added = await invert(page, 'auto');
+  const stepId = (added.data.step as { stepId: string }).stepId;
+  const act = (action: string) =>
+    callTool(
+      page,
+      'layer',
+      { photoId: null, id: stepId, action, name: null, strength: null },
+      'auto',
+    );
+  await act('lock');
+  await expect(
+    stepsPanel.getByRole('button', { name: /^Unlock / }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  const copy = await act('duplicate');
+  expect(copy.data.copyId).toEqual(expect.any(String));
+  await expect(rows).toHaveCount(3);
+  // ⌘Z's own path: one undo takes the copy back.
+  const undone = await callTool(
+    page,
+    'undo',
+    { photoId: null, redo: false },
+    'auto',
+  );
+  expect(undone.data).toMatchObject({ changed: true });
+  await expect(rows).toHaveCount(2);
+});
+
+test('copying a photo’s layers to the others proposes on each of them', async ({
+  page,
+}) => {
+  await pasteFiles(page, [solidPhoto('blue.png', 80, 60, [40, 40, 200])]);
+  const photos = (await callTool(page, 'list_photos', {}, 'ask')).data
+    .photos as { photoId: string; name: string }[];
+  const red = photos.find((photo) => photo.name === 'red.png')?.photoId;
+  await callTool(
+    page,
+    'add_tool',
+    {
+      photoId: red ?? null,
+      toolId: 'invert-colors',
+      values: null,
+    },
+    'auto',
+  );
+  const copied = await callTool(page, 'copy_to_all_photos', {
+    photoId: red ?? null,
+  });
+  expect(copied.data.photos).toMatchObject([{ changed: true, proposed: true }]);
+  // The blue photo now shows the proposal to accept.
+  await expect(proposal(page).bar).toContainText('1 proposed change');
+  await proposal(page).accept.click();
+  await expect(ui(page).stepsPanel.getByRole('listitem')).toHaveCount(2);
 });
 
 test('an agent that may only look is refused, and every call is recorded', async ({

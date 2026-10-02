@@ -18,6 +18,8 @@ import {
   addLayer,
   applySteps,
   BOARD_TOOL,
+  copySteps,
+  duplicate,
   type Edit,
   groupIntoBoard,
   insertionIndex,
@@ -27,10 +29,14 @@ import {
   type PhotoDocument,
   removeGroup,
   removeStep,
+  renameGroup,
   sameSteps,
+  setGroupStrength,
   settle,
   toggleGroup,
+  toggleLock,
   toggleStep,
+  ungroup,
   updateStepValues,
 } from '@photo/engine-director';
 import {
@@ -518,6 +524,163 @@ export function writeTools(deps: DocumentDeps): Tool[] {
             return { layerId: own?.groupId ?? null };
           },
         ),
+    }),
+    tool({
+      name: 'layer',
+      title: 'Lock, duplicate, ungroup, rename or set a layer’s strength',
+      description:
+        'What the Layers window does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer or recipe (keeps what is in it), rename a group, or set a recipe’s strength (0–100, how much of its look it gives). Returns what changed; a duplicate returns the copy’s id.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          id: z.string().min(1).describe('stepId or groupId, from get_photo.'),
+          action: z
+            .enum([
+              'lock',
+              'unlock',
+              'duplicate',
+              'ungroup',
+              'rename',
+              'strength',
+            ])
+            .describe('What to do.'),
+          name: z
+            .string()
+            .min(1)
+            .max(80)
+            .nullable()
+            .describe('For rename: the group’s new name. Otherwise null.'),
+          strength: z
+            .number()
+            .min(0)
+            .max(100)
+            .nullable()
+            .describe('For strength: 0–100. Otherwise null.'),
+        })
+        .describe('The step or group, and what to do to it.'),
+      run: async ({ photoId, id, action, name, strength }, context) =>
+        edit(
+          context,
+          photoId,
+          (photo) => {
+            const found = find(photo, id);
+            const group = found.kind === 'group' ? found.group : null;
+            const needGroup = () => {
+              if (!group) {
+                throw new Error(
+                  `${action} works on a group (a layer or a recipe); ${id} is a step.`,
+                );
+              }
+              return group;
+            };
+            switch (action) {
+              case 'lock':
+              case 'unlock': {
+                const locked = group
+                  ? group.locked === true
+                  : found.kind === 'step' && found.step.locked === true;
+                if (locked === (action === 'lock')) return null;
+                return toggleLock(
+                  photo,
+                  group ? { groupId: group.id } : { stepId: id },
+                );
+              }
+              case 'duplicate':
+                return duplicate(
+                  photo,
+                  group
+                    ? { kind: 'group', groupId: group.id }
+                    : { kind: 'step', stepId: id },
+                );
+              case 'ungroup':
+                return ungroup(photo, needGroup().id);
+              case 'rename':
+                if (!name) throw new Error('Give the new name.');
+                return renameGroup(photo, needGroup().id, name);
+              case 'strength':
+                if (strength === null)
+                  throw new Error('Give the strength, 0–100.');
+                return setGroupStrength(photo, needGroup().id, strength);
+            }
+          },
+          (after): JsonObject => {
+            if (action === 'duplicate') {
+              const { selection } = after;
+              const copy =
+                selection.kind === 'step'
+                  ? after.steps.find((step) => step.id === selection.stepId)
+                  : undefined;
+              return {
+                copyId:
+                  copy?.toolId === BOARD_TOOL && copy.groupId
+                    ? copy.groupId
+                    : selection.kind === 'group'
+                      ? selection.groupId
+                      : (copy?.id ?? null),
+              };
+            }
+            return {};
+          },
+        ),
+    }),
+    tool({
+      name: 'copy_to_all_photos',
+      title: 'Use a photo’s layers on all photos',
+      description:
+        'Puts a copy of every step of one photo on each of the other open photos, in place of what they had, as "Use these layers on all photos" does. Steps that bring in other photos (a collage, a PDF’s pages) are not copied. Each photo gets it as its own change.',
+      scope: 'propose',
+      readOnly: false,
+      destructive: true,
+      input: z
+        .object({ photoId: PhotoId })
+        .describe('The photo whose layers to copy.'),
+      run: async ({ photoId }, context) => {
+        const { photo, others } = photoOf(deps, context, photoId);
+        if (!others.length) {
+          throw new Error(
+            'Only one photo is open: there is nothing to copy to.',
+          );
+        }
+        const results: JsonObject[] = [];
+        for (const other of others) {
+          const result = await edit(context, other, () =>
+            copySteps(photo.document, photo.name),
+          );
+          results.push((result.structuredContent ?? {}) as JsonObject);
+        }
+        return jsonResult({ from: photo.id, photos: results });
+      },
+    }),
+    tool({
+      name: 'undo',
+      title: 'Undo or redo',
+      description:
+        'Takes back the last change to a photo, or does again what was taken back, as ⌘Z and ⇧⌘Z do. Only with permission to change photos directly; when changes are proposed, the person discards them instead. Returns what was undone or redone.',
+      scope: 'write',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          redo: z.boolean().describe('False to undo, true to redo.'),
+        })
+        .describe('The photo, and which way.'),
+      run: async ({ photoId, redo }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const did = await deps.history(
+          context,
+          photo.id,
+          redo ? 'redo' : 'undo',
+        );
+        return jsonResult({
+          photoId: photo.id,
+          changed: did !== null,
+          ...(did
+            ? { did: `${redo ? 'Redid' : 'Undid'} ${did}` }
+            : { note: `Nothing to ${redo ? 'redo' : 'undo'}.` }),
+        });
+      },
     }),
   ];
 }
