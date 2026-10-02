@@ -1,5 +1,10 @@
 import type { RenderDeps } from '@photo/director-providers';
-import { renderDocument, renderSteps, usePhotoStore } from '@photo/editor';
+import {
+  exportedFile,
+  renderDocument,
+  renderSteps,
+  usePhotoStore,
+} from '@photo/editor';
 
 let runs = 0;
 
@@ -55,4 +60,19 @@ export const renderForAgent: RenderDeps['render'] = async ({
   const { width, height } = bitmap;
   bitmap.close();
   return { data: await base64Of(small), mimeType: type, width, height };
+};
+
+/** The photo's finished file, as Download makes it, for an agent. */
+export const exportForAgent: RenderDeps['exportFile'] = async (
+  _context,
+  photoId,
+  saveFor,
+) => {
+  const { blob, name } = await exportedFile(photoId, saveFor);
+  return {
+    name,
+    mimeType: blob.type || 'application/octet-stream',
+    data: await base64Of(blob),
+    bytes: blob.size,
+  };
 };

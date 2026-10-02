@@ -15,6 +15,7 @@ export { createDocumentProvider } from './document/provider';
 export {
   createRenderProvider,
   DEFAULT_SIZE,
+  type ExportedFile,
   type RenderDeps,
   type RenderedPhoto,
 } from './render/provider';

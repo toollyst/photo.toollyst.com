@@ -38,6 +38,7 @@ export {
   type JsonRpcResponse,
   type JsonValue,
   PROTOCOL_VERSION,
+  type ResourceContent,
   type ResourceContents,
   type ResourceInfo,
   type ResourceTemplateInfo,

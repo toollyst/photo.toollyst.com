@@ -1,9 +1,10 @@
 import { outputOf, usePhotoStore } from '../../../entities/photo';
-import { stripExtension } from '../../../shared/lib/format';
+import { extensionFor, stripExtension } from '../../../shared/lib/format';
 
 import { downloadBlob } from '../ui/download-button';
 import { fileFor, type SaveFor } from './save-for';
-import { downloadTilesZip } from './tiles';
+import { downloadTilesZip, tileFileName } from './tiles';
+import { createZip } from './zip';
 
 /**
  * A photo's results once edits still settling are computed, so a download
@@ -38,6 +39,40 @@ export async function downloadOutput(
   if (document) return downloadBlob(document.blob, base);
   const output = outputOf(latest.photo, latest.results).blob;
   downloadBlob(await fileFor(latest.photo, output, saveFor), `${base}-output`);
+}
+
+/**
+ * The finished file of a photo, as Download makes it, with its name: the
+ * PDF when it makes one, every file of a split output as one ZIP, else the
+ * image as made for `saveFor`. For an agent that asks for the result.
+ */
+export async function exportedFile(
+  photoId: string,
+  saveFor: SaveFor = 'original',
+): Promise<{ blob: Blob; name: string }> {
+  const latest = await latestResults(photoId);
+  if (!latest) throw new Error('This photo is not open.');
+  const base = stripExtension(latest.photo.name);
+  const document = latest.results?.document;
+  if (document) {
+    return {
+      blob: document.blob,
+      name: `${base}.${extensionFor(document.blob.type)}`,
+    };
+  }
+  const tiles = latest.results?.tiles ?? [];
+  if (tiles.length > 1) {
+    const blob = await createZip(
+      tiles.map((tile, index) => ({
+        name: tileFileName(base, index, tile),
+        blob: tile.blob,
+      })),
+    );
+    return { blob, name: `${base}.zip` };
+  }
+  const output = outputOf(latest.photo, latest.results).blob;
+  const blob = await fileFor(latest.photo, output, saveFor);
+  return { blob, name: `${base}-output.${extensionFor(blob.type)}` };
 }
 
 /** Saves every file of a split output as one ZIP. */

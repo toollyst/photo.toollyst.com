@@ -33,7 +33,28 @@ export type RenderDeps = Pick<DocumentDeps, 'photos'> & {
    * larger one the model would only see scaled down.
    */
   maxSize: number;
+  /**
+   * The photo's finished file, as Download makes it (the PDF, a ZIP of a
+   * split output, else the image for `saveFor`), as base64.
+   */
+  exportFile(
+    context: ToolContext,
+    photoId: string,
+    saveFor: 'original' | 'instagram' | 'small',
+  ): Promise<ExportedFile>;
 };
+
+/** A finished file handed to the agent. */
+export type ExportedFile = {
+  name: string;
+  mimeType: string;
+  /** Base64, without a data: prefix. */
+  data: string;
+  bytes: number;
+};
+
+/** The largest file handed back in a result, in bytes. */
+const MAX_EXPORT = 20 * 1024 * 1024;
 
 /** Longest side of a picture the model gets unless it asks otherwise. */
 export const DEFAULT_SIZE = 1024;
@@ -86,6 +107,52 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
                 name: photo.name,
                 shown: { width: rendered.width, height: rendered.height },
                 proposed: photo.proposed,
+              }),
+            },
+          ],
+        };
+      },
+    }),
+    tool({
+      name: 'export',
+      title: 'Get the finished file',
+      description:
+        'The photo’s finished file, as Download saves it: the image in the format its export settings chose (JPEG when none), a PDF when it makes one, or a ZIP of every file when it is split. saveFor sizes the image: "original" (full size), "instagram" (1080 px wide) or "small" (for chats). What is proposed and not accepted is not in it. Returns the file as an embedded resource with its name, type and size.',
+      scope: 'render',
+      readOnly: true,
+      input: z
+        .object({
+          photoId: PhotoId,
+          saveFor: z
+            .enum(['original', 'instagram', 'small'])
+            .describe('How big the image is; a PDF or ZIP ignores it.'),
+        })
+        .describe('Which photo, and for where.'),
+      run: async ({ photoId, saveFor }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const file = await deps.exportFile(context, photo.id, saveFor);
+        if (file.bytes > MAX_EXPORT) {
+          throw new Error(
+            `The file is ${Math.round(file.bytes / 1024 / 1024)} MB, more than can be handed back. Ask for saveFor "instagram" or "small", or save it where the person chooses.`,
+          );
+        }
+        return {
+          content: [
+            {
+              type: 'resource',
+              resource: {
+                uri: `photo://export/${encodeURIComponent(file.name)}`,
+                mimeType: file.mimeType,
+                blob: file.data,
+              },
+            },
+            {
+              type: 'text',
+              text: JSON.stringify({
+                photoId: photo.id,
+                name: file.name,
+                mimeType: file.mimeType,
+                bytes: file.bytes,
               }),
             },
           ],

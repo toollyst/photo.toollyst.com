@@ -75,6 +75,7 @@ export {
   downloadAllPhotos,
   downloadOutput,
   downloadOutputTiles,
+  exportedFile,
   fileFor,
   outputFile,
   SAVE_FOR,

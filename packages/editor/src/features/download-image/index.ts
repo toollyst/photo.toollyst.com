@@ -2,6 +2,7 @@ export { downloadAllPhotos } from './lib/download-all';
 export {
   downloadOutput,
   downloadOutputTiles,
+  exportedFile,
   outputFile,
 } from './lib/output';
 export { fileFor, SAVE_FOR, type SaveFor } from './lib/save-for';

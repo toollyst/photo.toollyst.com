@@ -90,6 +90,7 @@ describe('the tools as listed', () => {
       'duplicate_photo',
       'rename_photo',
       'render_photo',
+      'export',
       'get_workspace',
       'show',
       'select',
@@ -630,6 +631,23 @@ describe('duplicating and renaming', () => {
     expect(photos.map((photo) => photo.name)).toEqual([
       'Sea.jpg',
       'beach.jpg copy',
+    ]);
+  });
+});
+
+describe('the finished file', () => {
+  test('comes back as an embedded file, for an agent that may look', async () => {
+    const window = createMemoryWindow();
+    const { result } = await (await connect(window, 'ask')).call('export', {
+      photoId: null,
+      saveFor: 'instagram',
+    });
+    expect(result.content[0]).toMatchObject({
+      type: 'resource',
+      resource: { mimeType: 'image/jpeg', blob: '/9j/4AAQ' },
+    });
+    expect(window.exported).toEqual([
+      { photoId: 'beach.jpg', saveFor: 'instagram' },
     ]);
   });
 });

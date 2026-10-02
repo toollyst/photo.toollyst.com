@@ -297,6 +297,44 @@ test('an agent saves a photo’s layers as a recipe, and the person is told', as
   expect(link.data.link).toMatch(/\/#recipe=/);
 });
 
+test('an agent gets the finished file, sized for where it goes', async ({
+  page,
+}) => {
+  await invert(page, 'auto');
+  const exported = await page.evaluate(() =>
+    (
+      window as unknown as {
+        __photoE2E: {
+          callTool(
+            name: string,
+            args: object,
+            mode: string,
+          ): Promise<{
+            content: {
+              type: string;
+              resource?: { mimeType: string; blob: string };
+            }[];
+          }>;
+        };
+      }
+    ).__photoE2E.callTool(
+      'export',
+      { photoId: null, saveFor: 'original' },
+      'ask',
+    ),
+  );
+  const [file, about] = exported.content;
+  expect(file).toMatchObject({
+    type: 'resource',
+    resource: { mimeType: 'image/png' },
+  });
+  // A PNG, as the photo came in and no export setting changed it.
+  expect(file.resource?.blob.startsWith('iVBORw0KGgo')).toBe(true);
+  expect(JSON.parse((about as unknown as { text: string }).text)).toMatchObject(
+    { name: 'red-output.png' },
+  );
+});
+
 test('an agent that may only look is refused, and every call is recorded', async ({
   page,
 }) => {

@@ -29,7 +29,7 @@ import {
 
 import { toast } from '@photo/ui/components/toast';
 
-import { renderForAgent } from '../lib/render';
+import { exportForAgent, renderForAgent } from '../lib/render';
 import { currentAgent, useAgents } from './agents';
 import { useCallLog } from './call-log';
 import { workspaceDeps } from './workspace';
@@ -215,6 +215,7 @@ export function windowDirector(): DirectorServer {
         photos: documentDeps.photos,
         render: renderForAgent,
         maxSize: MAX_LOOK,
+        exportFile: exportForAgent,
       }),
       createWorkspaceProvider(workspaceDeps(documentDeps.photos)),
     ],

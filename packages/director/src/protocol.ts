@@ -63,7 +63,17 @@ export type ImageContent = {
   data: string;
   mimeType: string;
 };
-export type Content = TextContent | ImageContent;
+/** A file the tool hands back (an exported photo, a PDF, a ZIP). */
+export type ResourceContent = {
+  type: 'resource';
+  resource: {
+    uri: string;
+    mimeType: string;
+    /** Base64, without a data: prefix. */
+    blob: string;
+  };
+};
+export type Content = TextContent | ImageContent | ResourceContent;
 
 export type ToolResult = {
   content: Content[];
