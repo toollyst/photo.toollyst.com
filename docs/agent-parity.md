@@ -97,6 +97,14 @@ MCP 도구 15개(`packages/director-providers`): 읽기 `list_photos`·`get_phot
 - 경로 레이어(펜: 점·곡선 핸들), 경로 합치기, SVG 가져오기·내보내기, 벡터 PDF.
 - 엔진에 벡터 문서 개념이 들어가는 일이라 P5를 써 본 뒤 정합니다.
 
+## 진행 (2026-10-02)
+
+- **P1 끝**: `layer`(lock·unlock·duplicate·ungroup·rename·strength), `copy_to_all_photos`, `undo`(write, `DocumentDeps.history`).
+- **P2 끝**: workspace provider(`get_workspace`·`show`·`select`·`set_window`·`close_photo`, desktop의 `capture_window`: 플랫폼 `WindowCapture`, main의 `capturePage`). Layers 창의 id는 저장된 레이아웃 때문에 `steps`(제목 Layers)라 에이전트는 `get_workspace`에서 id를 얻음.
+- **P3 끝**: `save_recipe`(Propose에서도 바로 저장하고 toast), `recipe`(rename·remove, write), `recipe_link`. "Save as recipe"가 쓰던 `presetStepsOf`를 `engine-director`의 `recipeSteps`로 옮김(일부 단계·그룹만도 됨).
+- 도구 목록 크기 상한은 32 KB(지금 26개, desktop은 `capture_window`까지 27개).
+- **다음 P4**: 빈 캔버스(사람에게도), `duplicate_photo`·`rename_photo`, `open_image`, `export`, desktop 파일 프록시(§4의 2).
+
 ## 4. 정한 것 (2026-10-02 사용자)
 
 1. **일러스트레이터는 P5(빈 캔버스 위의 구성)를 먼저**, P6(진짜 벡터)는 P5를 써 본 뒤 정합니다.
