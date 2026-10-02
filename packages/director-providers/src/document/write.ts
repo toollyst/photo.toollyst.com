@@ -247,9 +247,22 @@ export function writeTools(deps: DocumentDeps): Tool[] {
           throw new Error(`${found.name} is a tool: add it with add_tool.`);
         }
         const given = checked(found, values);
+        // Named as the menu names what it is: a star is a Star, not the
+        // first shape in the menu. An entry whose values differ is not it;
+        // the one sharing the most is.
+        const shared = (entry: { values?: FormValues }) => {
+          let count = 0;
+          for (const [key, value] of Object.entries(entry.values ?? {})) {
+            if (!(key in given)) continue;
+            if (given[key] !== value) return -1;
+            count += 1;
+          }
+          return count;
+        };
         const item = layerMenu
           .flatMap((group) => group.items)
-          .find((each) => each.toolId === toolId);
+          .filter((each) => each.toolId === toolId && shared(each) > 0)
+          .sort((a, b) => shared(b) - shared(a))[0];
         return edit(
           context,
           photoId,

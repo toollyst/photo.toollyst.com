@@ -219,6 +219,36 @@ describe('editing as a proposal', () => {
     expect(wrong.text).toContain('add_tool');
   });
 
+  test('names a new layer for what is on it', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const star = (
+      await call('add_layer', {
+        photoId: null,
+        toolId: 'layer:shape',
+        values: { shape: 'star' },
+        layerId: null,
+      })
+    ).data;
+    const plain = (
+      await call('add_layer', {
+        photoId: null,
+        toolId: 'layer:shape',
+        values: null,
+        layerId: null,
+      })
+    ).data;
+    const photo = (await call('get_photo', { photoId: null })).data;
+    const names = Object.fromEntries(
+      (photo.layers as { groupId: string; name: string }[]).map((layer) => [
+        layer.groupId,
+        layer.name,
+      ]),
+    );
+    expect(names[star.layerId as string]).toBe('Star');
+    expect(names[plain.layerId as string]).toBe('Shape');
+  });
+
   test('changes a step’s values, hides, moves and removes it', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window);
