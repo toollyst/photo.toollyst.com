@@ -12,6 +12,7 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react';
 import { deviceTitle, hostWords } from '../../../shared/host';
+import { useT } from '../../../shared/i18n';
 import { formatBytes } from '../../../shared/lib/format';
 import { cn } from '../../../shared/lib/utils';
 
@@ -23,6 +24,7 @@ import { retrySave } from '../model/sync';
  * saved. Opens the on/off dialog, or retries after a failed save.
  */
 export function HistoryStatus({ className }: { className?: string }) {
+  const t = useT();
   const { availability, mode, progress, saveState, usage, openDialog } =
     useHistoryStore();
   const busy = isHistoryBusy(mode);
@@ -30,17 +32,35 @@ export function HistoryStatus({ className }: { className?: string }) {
   // Not native `disabled`, so the tooltip still explains why.
   const inactive = busy || availability !== 'available';
 
-  const { device, window } = hostWords();
+  const device = t(hostWords().device);
+  const window = t(hostWords().window);
   const details =
     availability === 'unavailable'
-      ? `${deviceTitle()} can’t store files for websites, which happens in private windows and some older browsers. Photos stay in memory until you close ${window}.`
+      ? t(
+          '{device} can’t store files for websites, which happens in private windows and some older browsers. Photos stay in memory until you close {window}.',
+          { device: t(deviceTitle()), window },
+        )
       : busy
-        ? 'You can change this again once it finishes.'
+        ? t('You can change this again once it finishes.')
         : failed
-          ? `The latest changes couldn’t be saved. ${deviceTitle()} may be out of space. Select to try again.`
+          ? t(
+              'The latest changes couldn’t be saved. {device} may be out of space. Select to try again.',
+              { device: t(deviceTitle()) },
+            )
           : mode === 'on'
-            ? `Photos and their steps are saved in ${device} only${usage ? ` · ${formatBytes(usage)} used` : ''}. Nothing is uploaded. Select to turn off.`
-            : `Photos and their layers stay in memory and disappear when you close ${window}. Select to keep them in ${device}. Nothing is uploaded.`;
+            ? usage
+              ? t(
+                  'Photos and their steps are saved in {device} only · {size} used. Nothing is uploaded. Select to turn off.',
+                  { device, size: formatBytes(usage) },
+                )
+              : t(
+                  'Photos and their steps are saved in {device} only. Nothing is uploaded. Select to turn off.',
+                  { device },
+                )
+            : t(
+                'Photos and their layers stay in memory and disappear when you close {window}. Select to keep them in {device}. Nothing is uploaded.',
+                { window, device },
+              );
 
   return (
     <Tooltip>
@@ -66,8 +86,9 @@ export function HistoryStatus({ className }: { className?: string }) {
         {busy ? (
           <span className="inline-flex items-center gap-1.5">
             <LoaderCircleIcon className="size-3.5 animate-spin" />
-            {mode === 'enabling' ? 'Saving' : 'Deleting'} {progress.done}/
-            {progress.total}
+            {mode === 'enabling'
+              ? t('Saving {done}/{total}', progress)
+              : t('Deleting {done}/{total}', progress)}
           </span>
         ) : (
           // Every state renders; CSS shows the one matching <html data-history>.
@@ -78,25 +99,25 @@ export function HistoryStatus({ className }: { className?: string }) {
               ) : (
                 <DatabaseIcon className="size-3.5" />
               )}
-              History on ·
+              {t('History on ·')}
               {/* Sized for the longest word, so the bar never shifts. */}
               <span className="inline-grid before:invisible before:col-start-1 before:row-start-1 before:content-['Couldn’t_save'] after:invisible after:col-start-1 after:row-start-1 after:content-['Saving…'] *:col-start-1 *:row-start-1">
                 <span>
                   {saveState === 'saving'
-                    ? 'Saving…'
+                    ? t('Saving…')
                     : failed
-                      ? 'Couldn’t save'
-                      : 'Saved'}
+                      ? t('Couldn’t save')
+                      : t('Saved')}
                 </span>
               </span>
             </span>
             <span className="history-when-off inline-flex items-center gap-1.5">
               <CloudOffIcon className="size-3.5" />
-              History off · memory only
+              {t('History off · memory only')}
             </span>
             <span className="history-when-unavailable inline-flex items-center gap-1.5">
               <TriangleAlertIcon className="size-3.5" />
-              History unavailable
+              {t('History unavailable')}
             </span>
           </>
         )}

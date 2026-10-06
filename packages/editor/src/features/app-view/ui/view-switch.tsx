@@ -1,14 +1,19 @@
 'use client';
 
 import { hostViews } from '../../../shared/host';
+import { msg, useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
 import type { AppView } from '../model/document';
 import { useAppViewStore } from '../model/store';
 
 const VIEWS: { id: AppView; label: string; hint: string }[] = [
-  { id: 'quick', label: 'Quick', hint: 'Pick a look, adjust a little, save' },
-  { id: 'pro', label: 'Pro', hint: 'Every layer and setting' },
+  {
+    id: 'quick',
+    label: 'Quick',
+    hint: msg('Pick a look, adjust a little, save'),
+  },
+  { id: 'pro', label: 'Pro', hint: msg('Every layer and setting') },
 ];
 
 /**
@@ -18,6 +23,7 @@ const VIEWS: { id: AppView; label: string; hint: string }[] = [
 export function ViewSwitch({ className }: { className?: string }) {
   const view = useAppViewStore((s) => s.view);
   const setView = useAppViewStore((s) => s.setView);
+  const t = useT();
   // Nothing to switch between where the host offers one view.
   if (hostViews().length < 2) return null;
   return (
@@ -28,12 +34,12 @@ export function ViewSwitch({ className }: { className?: string }) {
         className,
       )}
     >
-      <legend className="sr-only">View</legend>
+      <legend className="sr-only">{t('View')}</legend>
       {VIEWS.map((option) => (
         <button
           key={option.id}
           type="button"
-          title={option.hint}
+          title={t(option.hint)}
           aria-pressed={view === option.id}
           data-view-option={option.id}
           onClick={() => setView(option.id)}

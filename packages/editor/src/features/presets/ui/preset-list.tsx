@@ -5,6 +5,7 @@ import { getTool, presets } from '@photo/engine-tools';
 import { IconButton } from '@photo/ui-fields';
 import { BookmarkIcon, LinkIcon } from 'lucide-react';
 import { type ReactNode, useEffect } from 'react';
+import { msg, type Translate, useT } from '../../../shared/i18n';
 import { applyPreset } from '../lib/apply';
 import { copyRecipeLink } from '../lib/share';
 import { type UserPreset, usePresetStore } from '../model/store';
@@ -18,9 +19,9 @@ type Row = {
   user?: UserPreset;
 };
 
-const stepNames = (steps: Row['steps']) =>
+const stepNames = (steps: Row['steps'], t: Translate) =>
   steps
-    .map((step) => getTool(step.toolId)?.name ?? 'Unavailable tool')
+    .map((step) => t(getTool(step.toolId)?.name ?? msg('Unavailable tool')))
     .join(' → ');
 
 type PresetListProps = {
@@ -36,11 +37,12 @@ function PresetRow({
   onApplied,
   action,
 }: { row: Row } & Pick<PresetListProps, 'onApplied' | 'action'>) {
+  const t = useT();
   return (
     <li className="group/row flex items-center rounded-xl transition-colors hover:bg-muted">
       <button
         type="button"
-        title={`${row.description}\n${stepNames(row.steps)}`}
+        title={`${t(row.description)}\n${stepNames(row.steps, t)}`}
         onClick={() => {
           if (applyPreset(row)) onApplied?.();
         }}
@@ -49,14 +51,16 @@ function PresetRow({
         <row.icon className="size-4 shrink-0" />
         {/* The steps are listed in the tooltip, so the name keeps the room. */}
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-          {row.name}
-          <span className="sr-only">, {row.steps.length} steps</span>
+          {t(row.name)}
+          <span className="sr-only">
+            {t(', {count} steps', { count: row.steps.length })}
+          </span>
         </span>
       </button>
       {row.user ? (
         <IconButton
           size="icon-xs"
-          label={`Copy a link to ${row.name}`}
+          label={t('Copy a link to {name}', { name: row.name })}
           icon={<LinkIcon />}
           onClick={() => void copyRecipeLink(row)}
         />
@@ -72,6 +76,7 @@ export function PresetList({
   pinned = [],
   action,
 }: PresetListProps) {
+  const t = useT();
   const userPresets = usePresetStore((s) => s.userPresets);
   useEffect(() => usePresetStore.getState().load(), []);
 
@@ -79,7 +84,7 @@ export function PresetList({
     ...userPresets.map((preset) => ({
       id: preset.id,
       name: preset.name,
-      description: 'Saved from your layers.',
+      description: msg('Saved from your layers.'),
       icon: BookmarkIcon,
       steps: preset.steps,
       user: preset,
@@ -93,7 +98,7 @@ export function PresetList({
   ];
 
   return (
-    <section aria-label="Recipes">
+    <section aria-label={t('Recipes')}>
       <ul className="grid grid-cols-1 gap-0.5">
         {rows.map((row) => (
           <PresetRow

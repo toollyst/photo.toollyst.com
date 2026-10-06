@@ -6,6 +6,7 @@ import { toast } from '@photo/ui/components/toast';
 import { IconButton } from '@photo/ui-fields';
 import { FileUpIcon, XIcon } from 'lucide-react';
 import { useRef } from 'react';
+import { translate, useT } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
 import { lutFromFile } from '../../../shared/lib/lut-file';
 
@@ -21,6 +22,7 @@ export function LutControl({
   value: Lut;
   onChange: (value: Lut) => void;
 }) {
+  const t = useT();
   const input = useRef<HTMLInputElement>(null);
   const loaded = value.data !== '';
 
@@ -31,9 +33,13 @@ export function LutControl({
     } catch (error) {
       toast.add({
         type: 'error',
-        title: `Couldn’t read ${shortenMiddle(file.name)}`,
+        title: translate('Couldn’t read {name}', {
+          name: shortenMiddle(file.name),
+        }),
         description:
-          error instanceof Error ? error.message : 'It is not a .cube file.',
+          error instanceof Error
+            ? translate(error.message)
+            : translate('It is not a .cube file.'),
       });
     }
   };
@@ -47,14 +53,14 @@ export function LutControl({
         >
           {loaded ? (
             <span className="font-medium text-foreground">
-              {value.name || 'Unnamed LUT'}
+              {value.name || t('Unnamed LUT')}
             </span>
           ) : (
-            'No LUT loaded yet'
+            t('No LUT loaded yet')
           )}
         </p>
         <IconButton
-          label={`Remove the ${spec.label.toLowerCase()}`}
+          label={t('Remove the {name}', { name: t(spec.label).toLowerCase() })}
           icon={<XIcon />}
           disabled={!loaded}
           className="shrink-0"
@@ -68,13 +74,13 @@ export function LutControl({
         onClick={() => input.current?.click()}
       >
         <FileUpIcon />
-        {loaded ? 'Load another .cube file' : 'Load a .cube file'}
+        {loaded ? t('Load another .cube file') : t('Load a .cube file')}
       </Button>
       <input
         ref={input}
         type="file"
         accept=".cube"
-        aria-label={`${spec.label} (.cube)`}
+        aria-label={`${t(spec.label)} (.cube)`}
         className="hidden"
         onChange={(event) => {
           void load(event.target.files?.[0]);

@@ -1,6 +1,7 @@
 'use client';
 
 import { useLayoutStore } from '../../../features/workspace-layout';
+import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 import { mobileTabs } from '../../../shared/panels';
 
@@ -8,10 +9,11 @@ import { mobileTabs } from '../../../shared/panels';
 export function MobileNav({ className }: { className?: string }) {
   const view = useLayoutStore((s) => s.mobileView);
   const setMobileView = useLayoutStore((s) => s.setMobileView);
+  const t = useT();
 
   return (
     <nav
-      aria-label="Sections"
+      aria-label={t('Sections')}
       className={cn(
         'grid shrink-0 auto-cols-fr grid-flow-col border-t bg-sidebar pb-[env(safe-area-inset-bottom)]',
         className,
@@ -27,7 +29,7 @@ export function MobileNav({ className }: { className?: string }) {
           className="grid h-14 content-center justify-items-center gap-1 text-[11px] font-medium text-muted-foreground aria-[current=page]:text-brand"
         >
           <Icon className="size-5" />
-          {title}
+          {t(title)}
         </button>
       ))}
     </nav>

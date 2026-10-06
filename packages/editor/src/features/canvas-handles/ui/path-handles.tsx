@@ -9,6 +9,7 @@ import {
   type Size,
 } from '@photo/engine';
 import { useRef } from 'react';
+import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
 type Grip = { subpath: number; point: number; part: 'anchor' | 'in' | 'out' };
@@ -48,6 +49,7 @@ export function PathHandles({
   label,
   onChange,
 }: PathHandlesProps) {
+  const t = useT();
   const areaRef = useRef<HTMLFieldSetElement>(null);
   const toImage = (point: PathXY) => boxToImage(point, placement, image);
   const toBox = (point: PathXY) => imageToBox(point, placement, image);
@@ -195,7 +197,7 @@ export function PathHandles({
   return (
     <fieldset
       ref={areaRef}
-      aria-label={`${label} points`}
+      aria-label={t('{label} points', { label })}
       className="pointer-events-none absolute inset-0 z-10 m-0 min-w-0 border-0 p-0"
     >
       <svg
@@ -232,8 +234,18 @@ export function PathHandles({
               <button
                 key={part}
                 type="button"
-                aria-roledescription="curve handle"
-                aria-label={`${label}, point ${p + 1}, ${part === 'in' ? 'incoming' : 'outgoing'} curve handle. Arrow keys move it.`}
+                aria-roledescription={t('curve handle')}
+                aria-label={
+                  part === 'in'
+                    ? t(
+                        '{label}, point {number}, incoming curve handle. Arrow keys move it.',
+                        { label, number: p + 1 },
+                      )
+                    : t(
+                        '{label}, point {number}, outgoing curve handle. Arrow keys move it.',
+                        { label, number: p + 1 },
+                      )
+                }
                 onPointerDown={startDrag({ subpath: s, point: p, part })}
                 onKeyDown={onKeyDown({ subpath: s, point: p, part })}
                 className="group pointer-events-auto absolute grid size-6 -translate-1/2 cursor-grab place-items-center rounded-full outline-none active:cursor-grabbing"
@@ -245,8 +257,18 @@ export function PathHandles({
           )}
           <button
             type="button"
-            aria-roledescription="anchor point"
-            aria-label={`${label}, point ${p + 1}${point.in || point.out ? ', smooth' : ', corner'}. Drag to move, ⌥-click to switch corner and smooth, Delete to remove.`}
+            aria-roledescription={t('anchor point')}
+            aria-label={
+              point.in || point.out
+                ? t(
+                    '{label}, point {number}, smooth. Drag to move, ⌥-click to switch corner and smooth, Delete to remove.',
+                    { label, number: p + 1 },
+                  )
+                : t(
+                    '{label}, point {number}, corner. Drag to move, ⌥-click to switch corner and smooth, Delete to remove.',
+                    { label, number: p + 1 },
+                  )
+            }
             onPointerDown={startDrag({ subpath: s, point: p, part: 'anchor' })}
             onKeyDown={onKeyDown({ subpath: s, point: p, part: 'anchor' })}
             className="group pointer-events-auto absolute grid size-7 -translate-1/2 cursor-move place-items-center outline-none"

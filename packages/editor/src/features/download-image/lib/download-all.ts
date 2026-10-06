@@ -1,5 +1,6 @@
 import { toast } from '@photo/ui/components/toast';
 import { outputOf, usePhotoStore } from '../../../entities/photo';
+import { translate } from '../../../shared/i18n';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { saveBlob } from './save';
 import { fileFor, type SaveFor } from './save-for';
@@ -56,7 +57,7 @@ export async function downloadAllPhotos(saveFor: SaveFor = 'original') {
   if (!order.length) return;
   const progress = toast.add({
     type: 'loading',
-    title: `Preparing ${order.length} photos…`,
+    title: translate('Preparing {count} photos…', { count: order.length }),
     timeout: 0,
   });
   try {
@@ -71,15 +72,17 @@ export async function downloadAllPhotos(saveFor: SaveFor = 'original') {
       type: 'success',
       title:
         entries.length === 1
-          ? '1 file saved as a ZIP'
-          : `${entries.length} files saved as a ZIP`,
+          ? translate('1 file saved as a ZIP')
+          : translate('{count} files saved as a ZIP', {
+              count: entries.length,
+            }),
       timeout: 4000,
     });
   } catch {
     toast.update(progress, {
       type: 'error',
-      title: 'Couldn’t make the ZIP',
-      description: 'Download the photos one by one instead.',
+      title: translate('Couldn’t make the ZIP'),
+      description: translate('Download the photos one by one instead.'),
       timeout: 6000,
     });
   }

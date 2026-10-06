@@ -8,6 +8,7 @@ import {
 } from '@photo/ui/components/toggle-group';
 import { BrushIcon, EraserIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '../../../shared/i18n';
 import { BRUSH_SIZE, useBrush } from '../model/brush';
 import { MaskTint } from './mask-tint';
 
@@ -43,6 +44,7 @@ export function BrushHandles({
   label,
   onStroke,
 }: BrushHandlesProps) {
+  const t = useT();
   const areaRef = useRef<HTMLDivElement>(null);
   const { erase, size, setErase, setSize } = useBrush();
   const [live, setLive] = useState<Stroke | null>(null);
@@ -135,8 +137,11 @@ export function BrushHandles({
     <div
       ref={areaRef}
       role="application"
-      aria-roledescription="brush mask"
-      aria-label={`${label}. Paint where the layer shows; Erase takes it back. [ and ] change the brush size, X swaps paint and erase.`}
+      aria-roledescription={t('brush mask')}
+      aria-label={t(
+        '{label}. Paint where the layer shows; Erase takes it back. [ and ] change the brush size, X swaps paint and erase.',
+        { label },
+      )}
       data-testid="brush-handles"
       data-strokes={strokes.length}
       className="absolute inset-0 cursor-none touch-none select-none"
@@ -173,7 +178,7 @@ export function BrushHandles({
         }}
       >
         <ToggleGroup
-          aria-label="Brush"
+          aria-label={t('Brush')}
           variant="outline"
           size="sm"
           spacing={0}
@@ -184,24 +189,24 @@ export function BrushHandles({
         >
           <ToggleGroupItem
             value="paint"
-            title="Paint (X swaps)"
+            title={t('Paint (X swaps)')}
             className="rounded-l-full whitespace-nowrap aria-pressed:bg-brand/10 aria-pressed:text-brand"
           >
             <BrushIcon />
-            Paint
+            {t('Paint')}
           </ToggleGroupItem>
           <ToggleGroupItem
             value="erase"
-            title="Erase (X swaps)"
+            title={t('Erase (X swaps)')}
             className="rounded-r-full whitespace-nowrap aria-pressed:bg-brand/10 aria-pressed:text-brand"
           >
             <EraserIcon />
-            Erase
+            {t('Erase')}
           </ToggleGroupItem>
         </ToggleGroup>
         <Slider
-          aria-label="Brush size"
-          title="Brush size ([ and ])"
+          aria-label={t('Brush size')}
+          title={t('Brush size ([ and ])')}
           value={[size]}
           min={BRUSH_SIZE.min}
           max={BRUSH_SIZE.max}

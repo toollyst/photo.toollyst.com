@@ -7,6 +7,7 @@ import { FeedbackButton } from '../../../features/send-feedback';
 import { ThemeToggle } from '../../../features/theme-toggle';
 import { LayoutControls } from '../../../features/workspace-layout';
 import { Link } from '../../../shared/host';
+import { useLocalePath } from '../../../shared/i18n';
 import { Place } from '../../../shared/panels';
 
 function Logo() {
@@ -31,10 +32,11 @@ function Logo() {
 }
 
 export function AppHeader() {
+  const path = useLocalePath();
   return (
     <header className="flex h-12 shrink-0 items-center gap-3 border-b bg-sidebar px-3 lg:h-11">
       <Link
-        href="/"
+        href={path('/')}
         onClick={() => usePhotoStore.getState().showStart()}
         className="flex items-center gap-2 rounded-lg text-sm font-bold tracking-tight"
       >

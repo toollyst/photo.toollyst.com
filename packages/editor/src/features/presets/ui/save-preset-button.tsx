@@ -3,6 +3,7 @@
 import { IconButton } from '@photo/ui-fields';
 import { BookmarkPlusIcon } from 'lucide-react';
 import { type Photo, recipeSteps } from '../../../entities/photo';
+import { useT } from '../../../shared/i18n';
 
 import { usePresetStore } from '../model/store';
 
@@ -14,10 +15,11 @@ export function SavePresetButton({
   photo: Photo;
   className?: string;
 }) {
+  const t = useT();
   const steps = recipeSteps(photo);
   return (
     <IconButton
-      label="Save as recipe"
+      label={t('Save as recipe')}
       icon={<BookmarkPlusIcon />}
       disabled={!steps.length}
       className={className}

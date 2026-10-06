@@ -1,6 +1,7 @@
 'use client';
 
 import type { TextProp } from '@photo/engine';
+import { useT } from '../../../shared/i18n';
 
 import { cn } from '../../../shared/lib/utils';
 
@@ -16,6 +17,8 @@ const fieldClass =
 
 /** A text box for text props; multi-line props get a textarea. */
 export function TextControl({ id, spec, value, onChange }: TextControlProps) {
+  const t = useT();
+  const placeholder = spec.placeholder ? t(spec.placeholder) : undefined;
   if (spec.multiline) {
     return (
       <textarea
@@ -23,7 +26,7 @@ export function TextControl({ id, spec, value, onChange }: TextControlProps) {
         rows={2}
         value={value}
         maxLength={spec.maxLength}
-        placeholder={spec.placeholder}
+        placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
         className={cn(
           fieldClass,
@@ -38,7 +41,7 @@ export function TextControl({ id, spec, value, onChange }: TextControlProps) {
       type="text"
       value={value}
       maxLength={spec.maxLength}
-      placeholder={spec.placeholder}
+      placeholder={placeholder}
       onChange={(event) => onChange(event.target.value)}
       className={cn(fieldClass, 'h-8')}
     />

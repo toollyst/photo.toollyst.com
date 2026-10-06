@@ -17,6 +17,7 @@ import {
 } from '@photo/ui/components/popover';
 import { CheckIcon, ChevronDownIcon } from 'lucide-react';
 import { useState } from 'react';
+import { useT } from '../../../shared/i18n';
 import { everyWord } from '../../../shared/lib/command-filter';
 import { cn } from '../../../shared/lib/utils';
 
@@ -38,6 +39,7 @@ function FontName({ value, label }: { value: string | number; label: string }) {
  * of its own name, a few kilobytes each.
  */
 export function SearchSelect({ id, spec, value, onChange }: Props) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const current = spec.options.find((option) => option.value === value);
   const groups: { title: string; options: typeof spec.options }[] = [];
@@ -72,7 +74,7 @@ export function SearchSelect({ id, spec, value, onChange }: Props) {
             size="sm"
             role="combobox"
             aria-expanded={open}
-            aria-label={`${spec.label}: ${current?.label ?? String(value)}`}
+            aria-label={`${t(spec.label)}: ${current ? t(current.label) : String(value)}`}
             className="w-full justify-between bg-input/50 font-normal"
           />
         }
@@ -80,30 +82,41 @@ export function SearchSelect({ id, spec, value, onChange }: Props) {
         <span className="min-w-0 [overflow-wrap:anywhere] text-left">
           {current ? (
             fonts ? (
-              <FontName value={current.value} label={current.label} />
+              <FontName value={current.value} label={t(current.label)} />
             ) : (
-              current.label
+              t(current.label)
             )
           ) : (
-            `Custom (${String(value)})`
+            t('Custom ({value})', { value: String(value) })
           )}
         </span>
         <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-0">
         <Command filter={everyWord}>
-          <CommandInput placeholder={`Search ${spec.label.toLowerCase()}s`} />
+          <CommandInput
+            placeholder={t('Search {name}s', {
+              name: t(spec.label).toLowerCase(),
+            })}
+          />
           <CommandList className="max-h-80">
-            <CommandEmpty>Nothing by that name.</CommandEmpty>
+            <CommandEmpty>{t('Nothing by that name.')}</CommandEmpty>
             {groups.map((group) => (
               <CommandGroup
                 key={group.title}
-                heading={group.title || undefined}
+                heading={group.title ? t(group.title) : undefined}
               >
                 {group.options.map((option) => (
                   <CommandItem
                     key={String(option.value)}
                     value={`${option.label} ${group.title}`}
+                    // Found by what is shown too, in another language.
+                    keywords={
+                      t(option.label) === option.label &&
+                      t(group.title) === group.title
+                        ? undefined
+                        : [t(option.label), t(group.title)]
+                    }
                     onSelect={() => {
                       onChange(option.value);
                       setOpen(false);
@@ -116,9 +129,9 @@ export function SearchSelect({ id, spec, value, onChange }: Props) {
                       )}
                     />
                     {fonts ? (
-                      <FontName value={option.value} label={option.label} />
+                      <FontName value={option.value} label={t(option.label)} />
                     ) : (
-                      option.label
+                      t(option.label)
                     )}
                   </CommandItem>
                 ))}

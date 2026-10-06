@@ -2,6 +2,7 @@
 
 import { clamp, type Rect, type Size } from '@photo/engine';
 import { useRef } from 'react';
+import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
 type Handle = 'move' | 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
@@ -113,6 +114,7 @@ export function RectHandles({
   variant = 'crop',
   ellipse = false,
 }: RectHandlesProps) {
+  const t = useT();
   const areaRef = useRef<HTMLDivElement>(null);
   const ratio = aspect > 0 ? (aspect * image.height) / image.width : 0;
 
@@ -180,8 +182,11 @@ export function RectHandles({
     <div ref={areaRef} className="absolute inset-0 touch-none select-none">
       <button
         type="button"
-        aria-roledescription="movable frame"
-        aria-label={`${label}. Arrow keys move it, Alt with arrow keys resizes it.`}
+        aria-roledescription={t('movable frame')}
+        aria-label={t(
+          '{label}. Arrow keys move it, Alt with arrow keys resizes it.',
+          { label },
+        )}
         onKeyDown={onKeyDown}
         onPointerDown={startDrag('move')}
         className={cn(

@@ -10,6 +10,7 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { type Photo, usePhotoStore } from '../../../entities/photo';
+import { msg } from '../../../shared/i18n';
 
 import { addLayer } from './add-layer';
 
@@ -48,7 +49,7 @@ export function placeText(
     ? (width * frame.width) / aspect / frame.height
     : width / 4;
   return addLayer(photo, {
-    name: 'Text',
+    name: msg('Text'),
     toolId: 'layer:text',
     values: {
       ...values,
@@ -63,7 +64,11 @@ export function placeText(
   });
 }
 
-const SHAPE_NAMES = { rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line' };
+const SHAPE_NAMES = {
+  rect: msg('Rectangle'),
+  ellipse: msg('Ellipse'),
+  line: msg('Line'),
+};
 
 /** A shape drawn by dragging, filled with `color` (a line's stroke). */
 export function drawShape(
@@ -110,7 +115,7 @@ export function drawPath(
     height: Math.max(extent.height, THIN),
   };
   return addLayer(photo, {
-    name: 'Path',
+    name: msg('Path'),
     toolId: 'layer:path',
     values: {
       path: pathInto(drawn, box),
@@ -146,7 +151,7 @@ export function paintStroke(photo: Photo, stroke: Stroke): boolean {
   }
   if (stroke.erase) return false;
   addLayer(photo, {
-    name: 'Paint',
+    name: msg('Paint'),
     toolId: 'layer:paint',
     values: { strokes: [stroke] },
   });

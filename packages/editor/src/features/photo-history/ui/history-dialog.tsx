@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { usePhotoStore } from '../../../entities/photo';
 import { hostWords } from '../../../shared/host';
+import { msg, useT } from '../../../shared/i18n';
 
 import { isHistoryBusy, useHistoryStore } from '../model/store';
 import { disableHistory, enableHistory } from '../model/sync';
@@ -28,7 +29,7 @@ const facts = () => {
   return [
     {
       icon: ShieldCheckIcon,
-      text: 'Nothing is uploaded. Your photos stay on this device.',
+      text: msg('Nothing is uploaded. Your photos stay on this device.'),
     },
     { icon: DatabaseIcon, text: history.storage },
     { icon: CloudOffIcon, text: history.notSynced },
@@ -38,12 +39,14 @@ const facts = () => {
 
 /** Confirms turning history on or off, then shows progress until it finishes. */
 export function HistoryDialog() {
+  const t = useT();
   const { dialog, lastDialog, mode, progress, closeDialog } = useHistoryStore();
   const photoCount = usePhotoStore((s) => s.order.length);
   const busy = isHistoryBusy(mode);
   const open = dialog !== null || busy;
   const enabling = (dialog ?? lastDialog) === 'enable';
-  const { device } = hostWords();
+  const device = t(hostWords().device);
+  const window = t(hostWords().window);
 
   return (
     <AlertDialog
@@ -57,11 +60,11 @@ export function HistoryDialog() {
           <AlertDialogTitle>
             {busy
               ? enabling
-                ? `Saving to ${device}`
-                : `Deleting from ${device}`
+                ? t('Saving to {device}', { device })
+                : t('Deleting from {device}', { device })
               : enabling
-                ? `Keep history in ${device}?`
-                : 'Turn off history?'}
+                ? t('Keep history in {device}?', { device })
+                : t('Turn off history?')}
           </AlertDialogTitle>
           <AlertDialogDescription render={<div />}>
             {busy ? (
@@ -72,7 +75,10 @@ export function HistoryDialog() {
                   }
                 />
                 <span className="font-mono text-xs">
-                  {progress.done} of {progress.total} photos
+                  {t('{done} of {total} photos', {
+                    done: progress.done,
+                    total: progress.total,
+                  })}
                 </span>
               </div>
             ) : enabling ? (
@@ -80,28 +86,36 @@ export function HistoryDialog() {
                 {facts().map(({ icon: Icon, text }) => (
                   <li key={text} className="flex gap-2.5">
                     <Icon className="mt-0.5 size-4 shrink-0 text-brand" />
-                    {text}
+                    {t(text)}
                   </li>
                 ))}
               </ul>
+            ) : photoCount === 1 ? (
+              t(
+                'Saved photos and their steps are deleted from {device}. The photo you have open stay until you close {window}.',
+                { device, window },
+              )
             ) : (
-              `Saved photos and their steps are deleted from ${device}. The ${photoCount === 1 ? 'photo' : `${photoCount} photos`} you have open stay until you close ${hostWords().window}.`
+              t(
+                'Saved photos and their steps are deleted from {device}. The {count} photos you have open stay until you close {window}.',
+                { device, window, count: photoCount },
+              )
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {busy ? null : (
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
             {enabling ? (
               <Button onClick={() => void enableHistory()}>
-                Turn on history
+                {t('Turn on history')}
               </Button>
             ) : (
               <Button
                 variant="destructive"
                 onClick={() => void disableHistory()}
               >
-                Delete and turn off
+                {t('Delete and turn off')}
               </Button>
             )}
           </AlertDialogFooter>

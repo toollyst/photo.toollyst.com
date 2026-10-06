@@ -20,6 +20,7 @@ import {
 } from '@photo/ui/components/tooltip';
 import { LayersPlusIcon, WandSparklesIcon } from 'lucide-react';
 import type { Photo } from '../../../entities/photo';
+import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
 import { addLayer, addLayerPreset } from '../lib/add-layer';
@@ -36,6 +37,7 @@ type AddLayerMenuProps = {
  * fill or an adjustment, with every setting open.
  */
 export function AddLayerMenu({ photo, className, onAdded }: AddLayerMenuProps) {
+  const t = useT();
   const add = (item: LayerChoice) => {
     addLayer(photo, item);
     onAdded?.(item.toolId);
@@ -43,7 +45,7 @@ export function AddLayerMenu({ photo, className, onAdded }: AddLayerMenuProps) {
   const row = (item: LayerChoice) => (
     <DropdownMenuItem key={item.id} onClick={() => add(item)}>
       <item.icon className="text-muted-foreground" />
-      <span className="whitespace-nowrap">{item.label}</span>
+      <span className="whitespace-nowrap">{t(item.label)}</span>
     </DropdownMenuItem>
   );
   const [top, ...submenus] = layerMenu;
@@ -58,7 +60,7 @@ export function AddLayerMenu({ photo, className, onAdded }: AddLayerMenuProps) {
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="Add layer"
+                  aria-label={t('Add layer')}
                   className={cn(
                     'text-muted-foreground data-popup-open:bg-muted data-popup-open:text-foreground',
                     className,
@@ -70,14 +72,14 @@ export function AddLayerMenu({ photo, className, onAdded }: AddLayerMenuProps) {
         >
           <LayersPlusIcon />
         </TooltipTrigger>
-        <TooltipContent>Add layer</TooltipContent>
+        <TooltipContent>{t('Add layer')}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="w-auto min-w-48">
         <DropdownMenuGroup>{top.items.map(row)}</DropdownMenuGroup>
         <DropdownMenuSub>
           <DropdownMenuSubTrigger className="gap-2.5">
             <WandSparklesIcon className="text-muted-foreground" />
-            <span className="whitespace-nowrap">Ready-made</span>
+            <span className="whitespace-nowrap">{t('Ready-made')}</span>
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent className="w-auto min-w-48">
             {layerPresets.map((preset) => (
@@ -89,7 +91,7 @@ export function AddLayerMenu({ photo, className, onAdded }: AddLayerMenuProps) {
                 }}
               >
                 <preset.icon className="text-muted-foreground" />
-                <span className="whitespace-nowrap">{preset.name}</span>
+                <span className="whitespace-nowrap">{t(preset.name)}</span>
               </DropdownMenuItem>
             ))}
           </DropdownMenuSubContent>
@@ -99,7 +101,7 @@ export function AddLayerMenu({ photo, className, onAdded }: AddLayerMenuProps) {
           <DropdownMenuSub key={menu.label}>
             <DropdownMenuSubTrigger className="gap-2.5">
               <menu.icon className="text-muted-foreground" />
-              <span className="whitespace-nowrap">{menu.label}</span>
+              <span className="whitespace-nowrap">{t(menu.label)}</span>
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="w-auto min-w-48">
               {menu.items.map(row)}

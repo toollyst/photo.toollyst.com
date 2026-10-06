@@ -186,3 +186,9 @@
     height: 56svh;
   }
 }
+
+/* Korean breaks lines between words, not inside one; a word too long for its
+   box (a file name) still breaks where it must (overflow-wrap). */
+:root:lang(ko) {
+  word-break: keep-all;
+}

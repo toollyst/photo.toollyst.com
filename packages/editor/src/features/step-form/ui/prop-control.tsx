@@ -28,6 +28,7 @@ import {
 import { HelpTip, IconButton, inputClass, NumberInput } from '@photo/ui-fields';
 import { RotateCcwIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
+import { msg, useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 import { CurveControl } from './curve-control';
 import { LutControl } from './lut-control';
@@ -48,6 +49,7 @@ function NumberControl({
   value,
   onChange,
 }: ControlProps<NumberProp, number>) {
+  const t = useT();
   const input = (
     <NumberInput
       id={id}
@@ -64,7 +66,7 @@ function NumberControl({
   return (
     <div className="flex items-center gap-3">
       <Slider
-        aria-label={spec.label}
+        aria-label={t(spec.label)}
         // One value in an array: the slider draws a thumb per value.
         value={[value]}
         min={spec.min}
@@ -87,6 +89,7 @@ function SelectControl({
   value,
   onChange,
 }: ControlProps<SelectProp, string | number>) {
+  const t = useT();
   const options = spec.options;
   const known = options.some((option) => option.value === value);
   const segmented =
@@ -99,7 +102,7 @@ function SelectControl({
     return (
       <ToggleGroup
         id={id}
-        aria-label={spec.label}
+        aria-label={t(spec.label)}
         variant="outline"
         size="sm"
         spacing={0}
@@ -116,7 +119,7 @@ function SelectControl({
             value={String(option.value)}
             className="h-auto min-h-8 flex-auto py-1 leading-tight whitespace-normal aria-pressed:bg-brand/10 aria-pressed:text-brand"
           >
-            {option.label}
+            {t(option.label)}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
@@ -138,7 +141,7 @@ function SelectControl({
     >
       {known ? null : (
         <NativeSelectOption value={String(value)}>
-          Custom ({String(value)})
+          {t('Custom ({value})', { value: String(value) })}
         </NativeSelectOption>
       )}
       {options.map((option) => (
@@ -146,7 +149,7 @@ function SelectControl({
           key={String(option.value)}
           value={String(option.value)}
         >
-          {option.label}
+          {t(option.label)}
         </NativeSelectOption>
       ))}
     </NativeSelect>
@@ -159,6 +162,7 @@ function ColorControl({
   value,
   onChange,
 }: ControlProps<ColorProp, string>) {
+  const t = useT();
   const transparent = value === 'transparent';
   const [draft, setDraft] = useState<string | null>(null);
   return (
@@ -172,7 +176,7 @@ function ColorControl({
         <input
           id={id}
           type="color"
-          aria-label={spec.label}
+          aria-label={t(spec.label)}
           value={transparent ? '#ffffff' : value}
           onChange={(event) => onChange(event.target.value)}
           className={cn(
@@ -182,9 +186,9 @@ function ColorControl({
         />
       </span>
       <input
-        aria-label={`${spec.label} hex`}
+        aria-label={t('{name} hex', { name: t(spec.label) })}
         className={cn(inputClass, 'uppercase placeholder:normal-case')}
-        placeholder={transparent ? 'None' : undefined}
+        placeholder={transparent ? t('None') : undefined}
         value={draft ?? (transparent ? '' : value)}
         onChange={(event) => {
           const text = event.target.value.trim();
@@ -203,7 +207,7 @@ function ColorControl({
           className="shrink-0 aria-pressed:bg-brand/10 aria-pressed:text-brand"
           onClick={() => onChange(transparent ? '#ffffff' : 'transparent')}
         >
-          None
+          {t('None')}
         </Button>
       ) : null}
     </div>
@@ -211,10 +215,10 @@ function ColorControl({
 }
 
 const RECT_KEYS = [
-  ['x', 'X', 'Left'],
-  ['y', 'Y', 'Top'],
-  ['width', 'W', 'Width'],
-  ['height', 'H', 'Height'],
+  ['x', 'X', msg('{name} left')],
+  ['y', 'Y', msg('{name} top')],
+  ['width', 'W', msg('{name} width')],
+  ['height', 'H', msg('{name} height')],
 ] as const;
 
 function RectControl({
@@ -223,6 +227,7 @@ function RectControl({
   value,
   onChange,
 }: ControlProps<PropSpec, Rect>) {
+  const t = useT();
   const full =
     value.x === 0 && value.y === 0 && value.width === 1 && value.height === 1;
   return (
@@ -238,7 +243,7 @@ function RectControl({
             </span>
             <NumberInput
               id={key === 'x' ? id : undefined}
-              label={`${spec.label} ${name.toLowerCase()}`}
+              label={t(name, { name: t(spec.label) })}
               value={Math.round(value[key] * 1000) / 10}
               min={0}
               max={100}
@@ -251,7 +256,7 @@ function RectControl({
         ))}
       </div>
       <IconButton
-        label={`Reset ${spec.label.toLowerCase()}`}
+        label={t('Reset {name}', { name: t(spec.label).toLowerCase() })}
         icon={<RotateCcwIcon />}
         disabled={full}
         className="shrink-0"
@@ -262,11 +267,11 @@ function RectControl({
 }
 
 const PLACEMENT_KEYS = [
-  ['x', 'X', 'Left', -100, 100, '%'],
-  ['y', 'Y', 'Top', -100, 100, '%'],
-  ['width', 'W', 'Width', 1, 400, '%'],
-  ['height', 'H', 'Height', 1, 400, '%'],
-  ['rotation', '∠', 'Rotation', -180, 180, '°'],
+  ['x', 'X', msg('{name} left'), -100, 100, '%'],
+  ['y', 'Y', msg('{name} top'), -100, 100, '%'],
+  ['width', 'W', msg('{name} width'), 1, 400, '%'],
+  ['height', 'H', msg('{name} height'), 1, 400, '%'],
+  ['rotation', '∠', msg('{name} rotation'), -180, 180, '°'],
 ] as const;
 
 /** Where an overlay sits, in % of the photo, and how far it is turned. */
@@ -276,6 +281,7 @@ function TransformControl({
   value,
   onChange,
 }: ControlProps<PropSpec, Placement>) {
+  const t = useT();
   const initial = spec.default as Placement;
   const moved = PLACEMENT_KEYS.some(([key]) => value[key] !== initial[key]);
   return (
@@ -293,7 +299,7 @@ function TransformControl({
               </span>
               <NumberInput
                 id={key === 'x' ? id : undefined}
-                label={`${spec.label} ${name.toLowerCase()}`}
+                label={t(name, { name: t(spec.label) })}
                 value={
                   percent
                     ? Math.round(value[key] * 1000) / 10
@@ -313,7 +319,7 @@ function TransformControl({
         })}
       </div>
       <IconButton
-        label={`Reset ${spec.label.toLowerCase()}`}
+        label={t('Reset {name}', { name: t(spec.label).toLowerCase() })}
         icon={<RotateCcwIcon />}
         disabled={!moved}
         className="shrink-0"
@@ -324,10 +330,10 @@ function TransformControl({
 }
 
 const LINE_KEYS = [
-  ['x1', 'X1', 'Start left'],
-  ['y1', 'Y1', 'Start top'],
-  ['x2', 'X2', 'End left'],
-  ['y2', 'Y2', 'End top'],
+  ['x1', 'X1', msg('{name} start left')],
+  ['y1', 'Y1', msg('{name} start top')],
+  ['x2', 'X2', msg('{name} end left')],
+  ['y2', 'Y2', msg('{name} end top')],
 ] as const;
 
 /** Two points, in % of the photo. They're dragged on the canvas too. */
@@ -337,6 +343,7 @@ function LineControl({
   value,
   onChange,
 }: ControlProps<PropSpec, Line>) {
+  const t = useT();
   const initial = spec.default as Line;
   const moved = LINE_KEYS.some(([key]) => value[key] !== initial[key]);
   return (
@@ -352,7 +359,7 @@ function LineControl({
             </span>
             <NumberInput
               id={key === 'x1' ? id : undefined}
-              label={`${spec.label} ${name.toLowerCase()}`}
+              label={t(name, { name: t(spec.label) })}
               value={Math.round(value[key] * 1000) / 10}
               min={-100}
               max={200}
@@ -365,7 +372,7 @@ function LineControl({
         ))}
       </div>
       <IconButton
-        label={`Reset ${spec.label.toLowerCase()}`}
+        label={t('Reset {name}', { name: t(spec.label).toLowerCase() })}
         icon={<RotateCcwIcon />}
         disabled={!moved}
         className="shrink-0"
@@ -382,6 +389,7 @@ function StrokesControl({
   value,
   onChange,
 }: ControlProps<PropSpec, Stroke[]>) {
+  const t = useT();
   const count = value.length;
   return (
     <div className="flex min-w-0 items-center gap-2">
@@ -390,19 +398,21 @@ function StrokesControl({
         className="min-w-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums"
       >
         {count === 0
-          ? 'Nothing painted yet'
-          : `${count} ${count === 1 ? 'stroke' : 'strokes'}`}
+          ? t('Nothing painted yet')
+          : count === 1
+            ? t('1 stroke')
+            : t('{count} strokes', { count })}
       </output>
       <Button
         variant="outline"
         size="sm"
         className="ml-auto shrink-0"
         disabled={!count}
-        aria-label={`Clear ${spec.label.toLowerCase()}`}
+        aria-label={t('Clear {name}', { name: t(spec.label).toLowerCase() })}
         onClick={() => onChange([])}
       >
         <Trash2Icon />
-        Clear
+        {t('Clear')}
       </Button>
     </div>
   );
@@ -410,15 +420,24 @@ function StrokesControl({
 
 /** A path is drawn with the pen and edited on the canvas; here its size in points. */
 function PathControl({ id, value }: { id: string; value: PathData }) {
+  const t = useT();
   const points = value.reduce((sum, subpath) => sum + subpath.points.length, 0);
+  const parts = value.length;
   return (
     <output
       id={id}
       className="text-xs whitespace-nowrap text-muted-foreground tabular-nums"
     >
-      {points} {points === 1 ? 'point' : 'points'}
-      {value.length > 1 ? ` in ${value.length} parts` : ''} · edit them on the
-      canvas
+      {parts > 1
+        ? points === 1
+          ? t('1 point in {parts} parts · edit them on the canvas', { parts })
+          : t('{count} points in {parts} parts · edit them on the canvas', {
+              count: points,
+              parts,
+            })
+        : points === 1
+          ? t('1 point · edit them on the canvas')
+          : t('{count} points · edit them on the canvas', { count: points })}
     </output>
   );
 }
@@ -443,17 +462,20 @@ export function PropControl({
   badge,
   footer,
 }: PropControlProps) {
+  const t = useT();
   const label = (
     <span className="flex min-h-5 items-center gap-1.5">
       <label
         htmlFor={id}
         className="min-w-0 text-xs font-medium [overflow-wrap:anywhere]"
       >
-        {spec.label}
+        {t(spec.label)}
       </label>
       {spec.hint ? (
-        <HelpTip label={`About ${spec.label.toLowerCase()}`}>
-          <p>{spec.hint}</p>
+        <HelpTip
+          label={t('About {name}', { name: t(spec.label).toLowerCase() })}
+        >
+          <p>{t(spec.hint)}</p>
         </HelpTip>
       ) : null}
       {badge}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
 import { openPhotoFiles } from '../model/open-photos';
@@ -19,6 +20,7 @@ export function FileDropArea({
   className?: string;
   children: React.ReactNode;
 }) {
+  const t = useT();
   const [over, setOver] = useState(false);
   const depth = useRef(0);
 
@@ -73,7 +75,7 @@ export function FileDropArea({
       {children}
       {over ? (
         <div className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-brand bg-brand/10 text-base font-semibold text-brand backdrop-blur-[2px]">
-          Drop to open
+          {t('Drop to open')}
         </div>
       ) : null}
     </section>

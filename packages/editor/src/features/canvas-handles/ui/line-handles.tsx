@@ -2,6 +2,7 @@
 
 import { clamp, type Line, type Size } from '@photo/engine';
 import { useRef } from 'react';
+import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
 type Grip = 'start' | 'end' | 'move';
@@ -27,6 +28,7 @@ export function LineHandles({
   label,
   onChange,
 }: LineHandlesProps) {
+  const t = useT();
   const areaRef = useRef<HTMLDivElement>(null);
   const { width, height } = image;
   const x1 = line.x1 * width;
@@ -108,8 +110,8 @@ export function LineHandles({
   ) => (
     <button
       type="button"
-      aria-roledescription="movable point"
-      aria-label={`${label} ${name}. Arrow keys move it.`}
+      aria-roledescription={t('movable point')}
+      aria-label={name}
       onPointerDown={startDrag(which)}
       onKeyDown={onKeyDown(which)}
       className="group absolute grid size-8 -translate-1/2 cursor-grab place-items-center rounded-full outline-none active:cursor-grabbing"
@@ -172,17 +174,23 @@ export function LineHandles({
         'move',
         (line.x1 + line.x2) / 2,
         (line.y1 + line.y2) / 2,
-        'middle, moves both points',
+        t('{label} middle, moves both points. Arrow keys move it.', { label }),
         'size-2.5 bg-white/80',
       )}
       {grip(
         'start',
         line.x1,
         line.y1,
-        'full effect point',
+        t('{label} full effect point. Arrow keys move it.', { label }),
         'size-3.5 bg-brand',
       )}
-      {grip('end', line.x2, line.y2, 'faded out point', 'size-3.5 bg-white')}
+      {grip(
+        'end',
+        line.x2,
+        line.y2,
+        t('{label} faded out point. Arrow keys move it.', { label }),
+        'size-3.5 bg-white',
+      )}
     </div>
   );
 }

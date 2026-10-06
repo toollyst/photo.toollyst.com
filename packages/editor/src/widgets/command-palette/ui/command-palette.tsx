@@ -21,6 +21,7 @@ import {
   HomeIcon,
   ImagePlusIcon,
   KeyboardIcon,
+  LanguagesIcon,
   LayoutPanelLeftIcon,
   LightbulbIcon,
   MonitorIcon,
@@ -61,6 +62,15 @@ import {
   isPaneShown,
   useLayoutStore,
 } from '../../../features/workspace-layout';
+import { hostLocales } from '../../../shared/host';
+import {
+  LOCALE_NAMES,
+  localePath,
+  msg,
+  splitLocalePath,
+  useLocale,
+  useT,
+} from '../../../shared/i18n';
 import { everyWord } from '../../../shared/lib/command-filter';
 import { panels, type RunCommand, windowPanels } from '../../../shared/panels';
 
@@ -72,13 +82,13 @@ import { panels, type RunCommand, windowPanels } from '../../../shared/panels';
 
 /** Layer actions offered for the selection, with their keys. */
 const LAYER_COMMANDS: [LayerAction, string][] = [
-  ['duplicate', 'Duplicate'],
-  ['group', 'Put on a layer of its own'],
-  ['ungroup', 'Ungroup'],
-  ['up', 'Move up'],
-  ['down', 'Move down'],
-  ['lock', 'Lock or unlock'],
-  ['delete', 'Delete'],
+  ['duplicate', msg('Duplicate')],
+  ['group', msg('Put on a layer of its own')],
+  ['ungroup', msg('Ungroup')],
+  ['up', msg('Move up')],
+  ['down', msg('Move down')],
+  ['lock', msg('Lock or unlock')],
+  ['delete', msg('Delete')],
 ];
 
 /** ⌘K: what the panels add (tools, recipes), then photo actions, windows, history and theme. */
@@ -99,6 +109,8 @@ export function CommandPalette() {
   useEffect(() => usePresetStore.getState().load(), []);
   const history = useHistoryStore();
   const { setTheme } = useTheme();
+  const t = useT();
+  const locale = useLocale();
 
   const run: RunCommand = (action) => () => {
     setOpen(false);
@@ -113,12 +125,12 @@ export function CommandPalette() {
     <CommandDialog
       open={open}
       onOpenChange={setOpen}
-      title="Search tools and commands"
+      title={t('Search tools and commands')}
     >
       <Command filter={everyWord}>
-        <CommandInput placeholder="Search tools and commands" />
+        <CommandInput placeholder={t('Search tools and commands')} />
         <CommandList className="max-h-96">
-          <CommandEmpty>No matches.</CommandEmpty>
+          <CommandEmpty>{t('No matches.')}</CommandEmpty>
 
           {panels().map((panel) =>
             panel.commands ? <panel.commands key={panel.id} run={run} /> : null,
@@ -127,38 +139,46 @@ export function CommandPalette() {
           {photo &&
           (photo.selection.kind === 'step' ||
             photo.selection.kind === 'group') ? (
-            <CommandGroup heading="Layer">
+            <CommandGroup heading={t('Layer')}>
               {LAYER_COMMANDS.map(([action, label]) => (
                 <CommandItem
                   key={action}
-                  value={`${label} layer`}
+                  value={t('{label} layer', { label: t(label) })}
                   onSelect={run(() => runLayerAction(photo.id, action))}
                 >
-                  {label}
+                  {t(label)}
                   <CommandShortcut>{LAYER_KEYS[action]}</CommandShortcut>
                 </CommandItem>
               ))}
             </CommandGroup>
           ) : null}
 
-          <CommandGroup heading="Photo">
+          <CommandGroup heading={t('Photo')}>
             <CommandItem onSelect={run(() => void openPhotosFromPicker())}>
               <ImagePlusIcon />
-              Open photo…
+              {t('Open photo…')}
             </CommandItem>
             <CommandItem
-              keywords={['blank', 'empty', 'new', 'artboard', 'document']}
+              keywords={[
+                'blank',
+                'empty',
+                'new',
+                'artboard',
+                'document',
+                '빈',
+                '문서',
+              ]}
               onSelect={run(openNewCanvas)}
             >
               <SquarePlusIcon />
-              New canvas…
+              {t('New canvas…')}
             </CommandItem>
             {photo && undoLabel ? (
               <CommandItem
                 onSelect={run(() => usePhotoStore.getState().undo(photo.id))}
               >
                 <Undo2Icon />
-                Undo {undoLabel}
+                {t('Undo {label}', { label: t(undoLabel) })}
                 <CommandShortcut>⌘Z</CommandShortcut>
               </CommandItem>
             ) : null}
@@ -167,62 +187,62 @@ export function CommandPalette() {
                 onSelect={run(() => usePhotoStore.getState().redo(photo.id))}
               >
                 <Redo2Icon />
-                Redo {redoLabel}
+                {t('Redo {label}', { label: t(redoLabel) })}
                 <CommandShortcut>⇧⌘Z</CommandShortcut>
               </CommandItem>
             ) : null}
             {photo ? (
               <CommandItem
-                keywords={['copy', 'clone']}
+                keywords={['copy', 'clone', '복사']}
                 onSelect={run(() => void duplicatePhoto(photo.id))}
               >
                 <CopyPlusIcon />
-                Duplicate photo
+                {t('Duplicate photo')}
               </CommandItem>
             ) : null}
             {photo ? (
               <CommandItem
-                keywords={['name', 'title']}
+                keywords={['name', 'title', '제목']}
                 onSelect={run(() => renamePhoto(photo.id))}
               >
                 <PencilIcon />
-                Rename photo…
+                {t('Rename photo…')}
               </CommandItem>
             ) : null}
             {photo ? (
               <CommandItem onSelect={run(() => void downloadOutput(photo.id))}>
                 <DownloadIcon />
-                Download output
+                {t('Download output')}
               </CommandItem>
             ) : null}
             {photo?.steps.length && photoCount > 1 ? (
               <CommandItem
-                value="use these layers on all photos copy batch steps"
+                value={t('use these layers on all photos copy batch steps')}
                 onSelect={run(() => copyStepsToAll(photo))}
               >
                 <CopyIcon />
-                Use these layers on all photos
+                {t('Use these layers on all photos')}
               </CommandItem>
             ) : null}
             {photoCount > 1 ? (
               <CommandItem
-                value="download all photos zip batch"
+                value={t('download all photos zip batch')}
                 onSelect={run(() => void downloadAllPhotos())}
               >
                 <FolderArchiveIcon />
-                Download all photos (ZIP)
+                {t('Download all photos (ZIP)')}
               </CommandItem>
             ) : null}
             <CommandItem
               onSelect={run(() => usePhotoStore.getState().showStart())}
             >
               <HomeIcon />
-              Go to Start
+              {t('Go to Start')}
             </CommandItem>
           </CommandGroup>
 
           <CommandSeparator />
-          <CommandGroup heading="Windows">
+          <CommandGroup heading={t('Windows')}>
             {windowPanels().map((pane) => (
               <CommandItem
                 key={pane.id}
@@ -231,7 +251,9 @@ export function CommandPalette() {
                 )}
               >
                 <LayoutPanelLeftIcon />
-                {isPaneShown(panes, pane.id) ? 'Hide' : 'Show'} {pane.title}
+                {isPaneShown(panes, pane.id)
+                  ? t('Hide {name}', { name: t(pane.title) })
+                  : t('Show {name}', { name: t(pane.title) })}
                 <CommandShortcut>{pane.shortcut}</CommandShortcut>
               </CommandItem>
             ))}
@@ -239,12 +261,12 @@ export function CommandPalette() {
               onSelect={run(() => useLayoutStore.getState().reset())}
             >
               <RotateCcwIcon />
-              Reset layout
+              {t('Reset layout')}
             </CommandItem>
           </CommandGroup>
 
           {historyReady ? (
-            <CommandGroup heading="History">
+            <CommandGroup heading={t('History')}>
               <CommandItem
                 onSelect={run(() =>
                   history.openDialog(
@@ -254,32 +276,32 @@ export function CommandPalette() {
               >
                 <DatabaseIcon />
                 {history.mode === 'on'
-                  ? 'Turn off history…'
-                  : 'Turn on history…'}
+                  ? t('Turn off history…')
+                  : t('Turn on history…')}
               </CommandItem>
             </CommandGroup>
           ) : null}
 
-          <CommandGroup heading="Help">
+          <CommandGroup heading={t('Help')}>
             <CommandItem
-              value="take the tour guide help"
+              value={t('take the tour guide help')}
               onSelect={run(() => {
                 useAppViewStore.getState().setView('pro');
                 startTour();
               })}
             >
               <CompassIcon />
-              Take the tour
+              {t('Take the tour')}
             </CommandItem>
           </CommandGroup>
 
-          <CommandGroup heading="Feedback">
+          <CommandGroup heading={t('Feedback')}>
             <CommandItem
-              value="keyboard shortcuts keys help"
+              value={t('keyboard shortcuts keys help')}
               onSelect={run(() => useShortcutsHelp.getState().setOpen(true))}
             >
               <KeyboardIcon />
-              Keyboard shortcuts
+              {t('Keyboard shortcuts')}
               <CommandShortcut>?</CommandShortcut>
             </CommandItem>
             <CommandItem
@@ -288,7 +310,7 @@ export function CommandPalette() {
               )}
             >
               <LightbulbIcon />
-              Suggest a feature…
+              {t('Suggest a feature…')}
             </CommandItem>
             <CommandItem
               onSelect={run(() =>
@@ -296,24 +318,56 @@ export function CommandPalette() {
               )}
             >
               <BugIcon />
-              Report a bug…
+              {t('Report a bug…')}
             </CommandItem>
           </CommandGroup>
 
-          <CommandGroup heading="Theme">
+          <CommandGroup heading={t('Theme')}>
             <CommandItem onSelect={run(() => setTheme('light'))}>
               <SunIcon />
-              Light
+              {t('Light')}
             </CommandItem>
             <CommandItem onSelect={run(() => setTheme('dark'))}>
               <MoonIcon />
-              Dark
+              {t('Dark')}
             </CommandItem>
             <CommandItem onSelect={run(() => setTheme('system'))}>
               <MonitorIcon />
-              System
+              {t('System')}
             </CommandItem>
           </CommandGroup>
+
+          {hostLocales().length > 1 ? (
+            <CommandGroup heading={t('Language')}>
+              {hostLocales()
+                .filter((other) => other !== locale)
+                .map((other) => (
+                  <CommandItem
+                    key={other}
+                    keywords={[
+                      'language',
+                      'korean',
+                      'english',
+                      '언어',
+                      '한국어',
+                      '영어',
+                    ]}
+                    // Another language is another document: a full load.
+                    onSelect={run(() =>
+                      window.location.assign(
+                        localePath(
+                          other,
+                          splitLocalePath(window.location.pathname).path,
+                        ) + window.location.hash,
+                      ),
+                    )}
+                  >
+                    <LanguagesIcon />
+                    {LOCALE_NAMES[other]}
+                  </CommandItem>
+                ))}
+            </CommandGroup>
+          ) : null}
         </CommandList>
       </Command>
     </CommandDialog>

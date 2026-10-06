@@ -1,6 +1,7 @@
 import { toast } from '@photo/ui/components/toast';
 import { outputOf, type Photo, usePhotoStore } from '../../../entities/photo';
 import { deviceTitle, hostWords } from '../../../shared/host';
+import { translate } from '../../../shared/i18n';
 import { onWindowResume } from '../../../shared/lib/window-resume';
 import { files } from '../../../shared/platform';
 import {
@@ -146,8 +147,13 @@ async function flush() {
     if (useHistoryStore.getState().saveState !== 'error') {
       toast.add({
         type: 'error',
-        title: `Couldn’t save to ${hostWords().device}`,
-        description: `${deviceTitle()} may be out of space. Your photos are still open. Select “Couldn’t save” in the status bar to try again.`,
+        title: translate('Couldn’t save to {device}', {
+          device: translate(hostWords().device),
+        }),
+        description: translate(
+          '{device} may be out of space. Your photos are still open. Select “Couldn’t save” in the status bar to try again.',
+          { device: translate(deviceTitle()) },
+        ),
       });
     }
     history({ saveState: 'error' });
@@ -182,11 +188,16 @@ export async function enableHistory() {
     void refreshUsage();
     toast.add({
       type: 'success',
-      title: 'History is on',
+      title: translate('History is on'),
       description:
         photos.length === 1
-          ? `1 photo is saved in ${hostWords().device}.`
-          : `${photos.length} photos are saved in ${hostWords().device}.`,
+          ? translate('1 photo is saved in {device}.', {
+              device: translate(hostWords().device),
+            })
+          : translate('{count} photos are saved in {device}.', {
+              count: photos.length,
+              device: translate(hostWords().device),
+            }),
     });
     scheduleFlush();
   } catch {
@@ -194,8 +205,11 @@ export async function enableHistory() {
     setHistoryHint('off');
     toast.add({
       type: 'error',
-      title: 'Couldn’t turn on history',
-      description: `${deviceTitle()} refused to store files. Your photos stay in memory.`,
+      title: translate('Couldn’t turn on history'),
+      description: translate(
+        '{device} refused to store files. Your photos stay in memory.',
+        { device: translate(deviceTitle()) },
+      ),
     });
   }
 }
@@ -219,8 +233,10 @@ export async function disableHistory() {
   void refreshUsage();
   toast.add({
     type: 'success',
-    title: 'History is off',
-    description: `Saved photos were deleted from ${hostWords().device}.`,
+    title: translate('History is off'),
+    description: translate('Saved photos were deleted from {device}.', {
+      device: translate(hostWords().device),
+    }),
   });
 }
 
@@ -233,8 +249,10 @@ function adoptHistoryOff() {
   void refreshUsage();
   toast.add({
     type: 'info',
-    title: 'History was turned off in another tab',
-    description: `Photos open here stay until you close ${hostWords().window}.`,
+    title: translate('History was turned off in another tab'),
+    description: translate('Photos open here stay until you close {window}.', {
+      window: translate(hostWords().window),
+    }),
   });
 }
 
@@ -244,8 +262,10 @@ function adoptHistoryOn() {
   setHistoryHint('on');
   toast.add({
     type: 'info',
-    title: 'History was turned on in another tab',
-    description: `Photos open here are saved in ${hostWords().device} too.`,
+    title: translate('History was turned on in another tab'),
+    description: translate('Photos open here are saved in {device} too.', {
+      device: translate(hostWords().device),
+    }),
   });
 }
 

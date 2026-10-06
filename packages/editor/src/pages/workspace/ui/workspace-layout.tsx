@@ -44,6 +44,7 @@ import {
   useLayoutStore,
   useWorkspaceLayout,
 } from '../../../features/workspace-layout';
+import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 import { Place, panels } from '../../../shared/panels';
 import { appMenu, opened } from '../../../shared/platform';
@@ -153,6 +154,7 @@ export function WorkspaceShell({
   const samples = useSamplesStore((s) => s.open);
   const leftRef = useRef<HTMLDivElement>(null);
   const rightRef = useRef<HTMLDivElement>(null);
+  const t = useT();
 
   // Sizes and hidden windows come from CSS variables and <html data-ws-hide>
   // (see workspace-layout), so the saved layout shows from the first paint.
@@ -185,7 +187,7 @@ export function WorkspaceShell({
           />
           <Splitter
             orientation="horizontal"
-            label="Resize photos and layers"
+            label={t('Resize photos and layers')}
             className="ws-left-stack max-lg:hidden"
             onResize={(delta) =>
               layout.resizeStack(
@@ -199,7 +201,7 @@ export function WorkspaceShell({
         </div>
         <Splitter
           orientation="vertical"
-          label="Resize the left column"
+          label={t('Resize the left column')}
           className="ws-left-edge pro-only max-lg:hidden"
           onResize={(delta) => layout.resizeColumn('left', delta)}
         />
@@ -210,7 +212,10 @@ export function WorkspaceShell({
           </div>
           <Place name="quick-nav" className="quick-only" />
           {activeId ? <ProposalBar photoId={activeId} /> : null}
-          <FileDropArea label="Canvas" className="flex min-h-0 flex-1 flex-col">
+          <FileDropArea
+            label={t('Canvas')}
+            className="flex min-h-0 flex-1 flex-col"
+          >
             {activeId ? (
               <>
                 <div className="pro-only contents">
@@ -237,7 +242,7 @@ export function WorkspaceShell({
                   className="ws-canvas-restoring flex-1 flex-col items-center justify-center gap-2 bg-checkerboard text-sm text-muted-foreground"
                 >
                   <LoaderCircleIcon className="size-5 animate-spin" />
-                  Restoring your workspace…
+                  {t('Restoring your workspace…')}
                 </div>
                 <div
                   className={cn(
@@ -264,7 +269,7 @@ export function WorkspaceShell({
 
         <Splitter
           orientation="vertical"
-          label="Resize the right column"
+          label={t('Resize the right column')}
           className="ws-right-edge pro-only max-lg:hidden"
           onResize={(delta) => layout.resizeColumn('right', delta)}
         />
@@ -281,7 +286,7 @@ export function WorkspaceShell({
           />
           <Splitter
             orientation="horizontal"
-            label="Resize tools and settings"
+            label={t('Resize tools and settings')}
             className="ws-right-stack max-lg:hidden"
             onResize={(delta) =>
               layout.resizeStack(

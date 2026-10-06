@@ -1,7 +1,9 @@
 import { appConfig } from '../../../shared/config/app';
+import { msg } from '../../../shared/i18n';
 
 export type FeedbackKind = 'idea' | 'bug' | 'other';
 
+/** In English: the dialog says them in the reader's language, the email as they are. */
 export const FEEDBACK_KINDS: {
   id: FeedbackKind;
   label: string;
@@ -9,15 +11,15 @@ export const FEEDBACK_KINDS: {
 }[] = [
   {
     id: 'idea',
-    label: 'Feature idea',
-    placeholder: 'What would make Toollyst Photo better for you?',
+    label: msg('Feature idea'),
+    placeholder: msg('What would make Toollyst Photo better for you?'),
   },
   {
     id: 'bug',
-    label: 'Bug',
-    placeholder: 'What happened, and what did you expect instead?',
+    label: msg('Bug'),
+    placeholder: msg('What happened, and what did you expect instead?'),
   },
-  { id: 'other', label: 'Other', placeholder: 'Your message' },
+  { id: 'other', label: msg('Other'), placeholder: msg('Your message') },
 ];
 
 /** Some mail apps drop mailto links longer than about 2,000 characters. */

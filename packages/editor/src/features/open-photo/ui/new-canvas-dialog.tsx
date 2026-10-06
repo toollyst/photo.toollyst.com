@@ -12,6 +12,7 @@ import {
 import { toast } from '@photo/ui/components/toast';
 import { NumberInput } from '@photo/ui-fields';
 import { useId, useState } from 'react';
+import { msg, useT } from '../../../shared/i18n';
 import { formatDimensions } from '../../../shared/lib/format';
 import { cn } from '../../../shared/lib/utils';
 
@@ -24,9 +25,9 @@ import {
 } from '../model/new-canvas';
 
 const BACKGROUNDS: { value: CanvasBackground; label: string }[] = [
-  { value: '#ffffff', label: 'White' },
-  { value: '#000000', label: 'Black' },
-  { value: 'transparent', label: 'Transparent' },
+  { value: '#ffffff', label: msg('White') },
+  { value: '#000000', label: msg('Black') },
+  { value: 'transparent', label: msg('Transparent') },
 ];
 
 const optionClass =
@@ -34,6 +35,7 @@ const optionClass =
 
 /** Starts a blank canvas: a size from presets or typed, and a background. */
 export function NewCanvasDialog() {
+  const t = useT();
   const open = useNewCanvasStore((s) => s.open);
   const setOpen = useNewCanvasStore((s) => s.setOpen);
   const [size, setSize] = useState({ width: 1080, height: 1080 });
@@ -52,7 +54,7 @@ export function NewCanvasDialog() {
     } catch (error) {
       toast.add({
         type: 'error',
-        title: 'Couldn’t make the canvas',
+        title: t('Couldn’t make the canvas'),
         description: error instanceof Error ? error.message : undefined,
       });
     } finally {
@@ -64,14 +66,14 @@ export function NewCanvasDialog() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>New canvas</DialogTitle>
+          <DialogTitle>{t('New canvas')}</DialogTitle>
           <DialogDescription>
-            A blank canvas to compose on with text, shapes and images.
+            {t('A blank canvas to compose on with text, shapes and images.')}
           </DialogDescription>
         </DialogHeader>
         <div className="grid max-h-[60vh] grid-cols-1 gap-4 overflow-y-auto scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent">
           <section
-            aria-label="Size"
+            aria-label={t('Size')}
             className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3"
           >
             <div className="grid min-w-0 gap-1.5">
@@ -79,7 +81,7 @@ export function NewCanvasDialog() {
                 htmlFor={widthId}
                 className="text-xs font-medium whitespace-nowrap"
               >
-                Width (px)
+                {t('Width (px)')}
               </label>
               <NumberInput
                 id={widthId}
@@ -94,7 +96,7 @@ export function NewCanvasDialog() {
                 htmlFor={heightId}
                 className="text-xs font-medium whitespace-nowrap"
               >
-                Height (px)
+                {t('Height (px)')}
               </label>
               <NumberInput
                 id={heightId}
@@ -107,7 +109,7 @@ export function NewCanvasDialog() {
           </section>
           <fieldset className="m-0 grid min-w-0 gap-1.5 border-0 p-0">
             <legend className="mb-1.5 text-xs font-medium whitespace-nowrap">
-              Background
+              {t('Background')}
             </legend>
             <div className="flex flex-wrap items-center gap-1.5">
               {BACKGROUNDS.map((each) => (
@@ -133,7 +135,7 @@ export function NewCanvasDialog() {
                         : { backgroundColor: each.value }
                     }
                   />
-                  {each.label}
+                  {t(each.label, undefined, 'color')}
                 </button>
               ))}
               <label
@@ -151,18 +153,18 @@ export function NewCanvasDialog() {
                   onChange={(event) => setBackground(event.target.value)}
                   className="size-4 shrink-0 cursor-pointer rounded-full border-0 bg-transparent p-0"
                 />
-                Color
+                {t('Color')}
               </label>
             </div>
           </fieldset>
           {CANVAS_SIZES.map((group) => (
             <section
               key={group.id}
-              aria-label={group.title}
+              aria-label={t(group.title, undefined, 'canvas-size')}
               className="grid grid-cols-1 gap-1.5"
             >
               <h3 className="text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase">
-                {group.title}
+                {t(group.title, undefined, 'canvas-size')}
               </h3>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-1.5">
                 {group.sizes.map((each) => (
@@ -178,7 +180,7 @@ export function NewCanvasDialog() {
                     className={optionClass}
                   >
                     <span className="text-sm font-medium whitespace-nowrap">
-                      {each.label}
+                      {t(each.label)}
                     </span>
                     <span className="font-mono text-[11px] whitespace-nowrap text-muted-foreground">
                       {formatDimensions(each.width, each.height)}
@@ -191,10 +193,12 @@ export function NewCanvasDialog() {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button disabled={busy} onClick={() => void create()}>
-            Create {formatDimensions(size.width, size.height)}
+            {t('Create {size}', {
+              size: formatDimensions(size.width, size.height),
+            })}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -7,6 +7,7 @@ import {
   type Size,
 } from '@photo/engine';
 import { useRef, useState } from 'react';
+import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
 type Resize = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
@@ -162,6 +163,7 @@ export function TransformHandles({
   label,
   onChange,
 }: TransformHandlesProps) {
+  const t = useT();
   const keepShape = aspect > 0 && !!image;
   // The box as drawn: the stored one, shrunk to the picture's shape.
   const placement: Placement =
@@ -318,8 +320,11 @@ export function TransformHandles({
       ) : null}
       <button
         type="button"
-        aria-roledescription="movable box"
-        aria-label={`${label}. Arrow keys move it, Alt with arrow keys resizes it, [ and ] turn it.`}
+        aria-roledescription={t('movable box')}
+        aria-label={t(
+          '{label}. Arrow keys move it, Alt with arrow keys resizes it, [ and ] turn it.',
+          { label },
+        )}
         onKeyDown={onKeyDown}
         onPointerDown={startMove}
         className="pointer-events-auto absolute cursor-move shadow-[0_0_0_1px_rgb(0_0_0/0.35)] outline-1 outline-white outline-solid focus-visible:outline-2 focus-visible:outline-brand"

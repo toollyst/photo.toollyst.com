@@ -4,6 +4,7 @@ import type { Rect } from '@photo/engine';
 import { ArrowLeftRightIcon } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 
+import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
 import { Rulers } from './rulers';
@@ -46,6 +47,7 @@ export function ImageStage({
   rulers,
   busy = false,
 }: ImageStageProps) {
+  const t = useT();
   const stageRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Box | null>(null);
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
@@ -156,7 +158,7 @@ export function ImageStage({
                 <div
                   role="slider"
                   tabIndex={0}
-                  aria-label="Compare position"
+                  aria-label={t('Compare position')}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={Math.round(position)}

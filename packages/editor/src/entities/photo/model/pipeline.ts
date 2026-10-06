@@ -1,6 +1,7 @@
 import { type OutputReport, renderEngine, valuesOf } from '@photo/engine';
 import { jobsOf, stepRefs } from '@photo/engine-director';
 import { getTool } from '@photo/engine-tools';
+import { msg, translate } from '../../../shared/i18n';
 import { createImageAsset, type ImageAsset } from '../../../shared/lib/image';
 
 import { usePhotoStore } from './store';
@@ -18,7 +19,7 @@ const settles = new Map<string, number>();
 /** Photos a queued run was triggered through, so combining photos never loop. */
 const causes = new Map<string, Set<string>>();
 
-const UNAVAILABLE = 'This tool is not available.';
+const UNAVAILABLE = msg('This tool is not available.');
 
 export function schedulePipeline(
   photoId: string,
@@ -117,7 +118,7 @@ async function run(photoId: string) {
           const tool = step ? getTool(step.toolId) : undefined;
           const previous = store().results[photoId]?.steps[report.stepId];
           const summary =
-            step && tool ? tool.summarize(valuesOf(tool, step)) : '';
+            step && tool ? tool.summarize(valuesOf(tool, step), translate) : '';
           if (
             previous?.chain === report.chain &&
             previous.summary === summary
@@ -130,7 +131,7 @@ async function run(photoId: string) {
             thumbUrl: URL.createObjectURL(report.thumb),
             passthrough: report.passthrough,
             summary,
-            error: tool ? report.error : UNAVAILABLE,
+            error: tool ? report.error : translate(UNAVAILABLE),
             chain: report.chain,
           });
         },
@@ -179,7 +180,7 @@ async function run(photoId: string) {
       photoId,
       error instanceof Error
         ? error.message
-        : 'The photo could not be processed.',
+        : translate('The photo could not be processed.'),
     );
   }
   if (current() && !timers.has(photoId)) store().setComputing(photoId, false);

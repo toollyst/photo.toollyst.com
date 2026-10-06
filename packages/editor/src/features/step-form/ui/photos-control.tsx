@@ -10,6 +10,7 @@ import { IconButton } from '@photo/ui-fields';
 import { PlusIcon, XIcon } from 'lucide-react';
 import { usePhotoStore } from '../../../entities/photo';
 import { Image } from '../../../shared/host';
+import { useT } from '../../../shared/i18n';
 
 type PhotosControlProps = {
   id: string;
@@ -38,6 +39,7 @@ export function PhotosControl({
   value,
   onChange,
 }: PhotosControlProps) {
+  const t = useT();
   const activeId = usePhotoStore((s) => s.activeId);
   const photos = usePhotoStore((s) => s.photos);
   const order = usePhotoStore((s) => s.order);
@@ -50,7 +52,9 @@ export function PhotosControl({
   /** Slot numbers as shown: this photo is 1 when it comes first. */
   const slot = (index: number) => index + (selfFirst ? 2 : 1);
   const slotLabel = (index: number) =>
-    !selfFirst && spec.max === 1 ? spec.label : `${spec.label} ${slot(index)}`;
+    !selfFirst && spec.max === 1
+      ? t(spec.label)
+      : `${t(spec.label)} ${slot(index)}`;
 
   return (
     <div id={id} className="grid grid-cols-1 gap-1.5">
@@ -62,7 +66,7 @@ export function PhotosControl({
             </span>
             <Thumb src={active?.source.thumbUrl} />
             <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
-              This photo
+              {t('This photo')}
             </span>
           </li>
         ) : null}
@@ -92,7 +96,7 @@ export function PhotosControl({
               >
                 {photo ? null : (
                   <NativeSelectOption value={photoId}>
-                    Closed photo
+                    {t('Closed photo')}
                   </NativeSelectOption>
                 )}
                 {choices.map((choice) => (
@@ -104,8 +108,10 @@ export function PhotosControl({
               <IconButton
                 label={
                   selfFirst
-                    ? `Remove photo ${slot(index)}`
-                    : `Remove ${slotLabel(index).toLowerCase()}`
+                    ? t('Remove photo {number}', { number: slot(index) })
+                    : t('Remove {name}', {
+                        name: slotLabel(index).toLowerCase(),
+                      })
                 }
                 icon={<XIcon />}
                 className="shrink-0"
@@ -127,14 +133,18 @@ export function PhotosControl({
           }}
         >
           <PlusIcon data-icon="inline-start" />
-          Add a photo
+          {t('Add a photo')}
         </Button>
       ) : null}
       {choices.length ? null : (
         <p className="text-xs text-muted-foreground">
           {selfFirst
-            ? 'Open more photos to combine them. Drop them anywhere on this page.'
-            : 'Open the picture next to this photo to place it. Drop it anywhere on this page.'}
+            ? t(
+                'Open more photos to combine them. Drop them anywhere on this page.',
+              )
+            : t(
+                'Open the picture next to this photo to place it. Drop it anywhere on this page.',
+              )}
         </p>
       )}
     </div>

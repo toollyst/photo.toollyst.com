@@ -19,6 +19,7 @@ import {
   PanelLeftIcon,
   PanelRightIcon,
 } from 'lucide-react';
+import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 import { windowPanels } from '../../../shared/panels';
 
@@ -32,13 +33,14 @@ export function LayoutControls({ className }: { className?: string }) {
   const { toggleSide, togglePane, reset } = useLayoutStore.getState();
   const left = isSideShown(panes, 'left');
   const right = isSideShown(panes, 'right');
+  const t = useT();
 
   return (
     <ButtonGroup className={className}>
       <IconButton
         variant="outline"
         className={cn(groupButton, 'ws-toggle-left')}
-        label={left ? 'Hide photos and layers' : 'Show photos and layers'}
+        label={left ? t('Hide photos and layers') : t('Show photos and layers')}
         shortcut="⌘B"
         aria-pressed={left}
         icon={<PanelLeftIcon />}
@@ -47,7 +49,9 @@ export function LayoutControls({ className }: { className?: string }) {
       <IconButton
         variant="outline"
         className={cn(groupButton, 'ws-toggle-right')}
-        label={right ? 'Hide tools and settings' : 'Show tools and settings'}
+        label={
+          right ? t('Hide tools and settings') : t('Show tools and settings')
+        }
         shortcut="⌥⌘B"
         aria-pressed={right}
         icon={<PanelRightIcon />}
@@ -59,7 +63,7 @@ export function LayoutControls({ className }: { className?: string }) {
             <Button
               variant="outline"
               size="icon-sm"
-              aria-label="Customize layout"
+              aria-label={t('Customize layout')}
               className={cn(groupButton, 'text-muted-foreground')}
             />
           }
@@ -68,20 +72,22 @@ export function LayoutControls({ className }: { className?: string }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
           <DropdownMenuGroup>
-            <DropdownMenuLabel>Windows</DropdownMenuLabel>
+            <DropdownMenuLabel>{t('Windows')}</DropdownMenuLabel>
             {windowPanels().map((pane) => (
               <DropdownMenuCheckboxItem
                 key={pane.id}
                 checked={isPaneShown(panes, pane.id)}
                 onCheckedChange={() => togglePane(pane.id)}
               >
-                {pane.title}
+                {t(pane.title)}
                 <DropdownMenuShortcut>{pane.shortcut}</DropdownMenuShortcut>
               </DropdownMenuCheckboxItem>
             ))}
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={reset}>Reset layout</DropdownMenuItem>
+          <DropdownMenuItem onClick={reset}>
+            {t('Reset layout')}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </ButtonGroup>

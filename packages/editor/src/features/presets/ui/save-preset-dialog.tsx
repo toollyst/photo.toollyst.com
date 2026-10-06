@@ -16,6 +16,7 @@ import { toast } from '@photo/ui/components/toast';
 import { PinIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { useT } from '../../../shared/i18n';
 import { usePresetStore } from '../model/store';
 
 /**
@@ -23,6 +24,7 @@ import { usePresetStore } from '../model/store';
  * `openRename`. Mounted once in the workspace.
  */
 export function SavePresetDialog() {
+  const t = useT();
   const saving = usePresetStore((s) => s.saving);
   const renaming = usePresetStore((s) => s.renaming);
   const [name, setName] = useState('');
@@ -36,7 +38,10 @@ export function SavePresetDialog() {
       .filter(([key]) => key in tool.fields)
       .map(([key, knob]) => {
         const label = fieldSpec(tool, key).label;
-        return { name: knob.label ?? label, from: `${tool.name} · ${label}` };
+        return {
+          name: t(knob.label ?? label),
+          from: `${t(tool.name)} · ${t(label)}`,
+        };
       });
   });
   const close = () => {
@@ -53,8 +58,11 @@ export function SavePresetDialog() {
       store.save(trimmed, saving);
       toast.add({
         type: 'success',
-        title: 'Recipe saved',
-        description: `${trimmed} is in Recipes in the Tools window, and in Quick.`,
+        title: t('Recipe saved'),
+        description: t(
+          '{name} is in Recipes in the Tools window, and in Quick.',
+          { name: trimmed },
+        ),
       });
     }
     close();
@@ -65,11 +73,12 @@ export function SavePresetDialog() {
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {renaming ? 'Rename recipe' : 'Save as recipe'}
+            {renaming ? t('Rename recipe') : t('Save as recipe')}
           </DialogTitle>
           <DialogDescription>
-            Apply these layers to any photo in one click. Recipes are kept in
-            this browser.
+            {t(
+              'Apply these layers to any photo in one click. Recipes are kept in this browser.',
+            )}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -81,8 +90,8 @@ export function SavePresetDialog() {
           }}
         >
           <Input
-            aria-label="Recipe name"
-            placeholder="My recipe"
+            aria-label={t('Recipe name')}
+            placeholder={t('My recipe')}
             maxLength={60}
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -96,18 +105,18 @@ export function SavePresetDialog() {
                   <span className="w-4 font-mono text-[11px]">{index + 1}</span>
                   {tool ? <tool.icon className="size-3.5 shrink-0" /> : null}
                   <span className="[overflow-wrap:anywhere]">
-                    {tool?.name ?? 'Unavailable tool'}
+                    {tool ? t(tool.name) : t('Unavailable tool')}
                   </span>
                 </li>
               );
             })}
           </ol>
           <section
-            aria-label="Shown in Quick"
+            aria-label={t('Shown in Quick')}
             className="grid grid-cols-1 gap-1.5 border-t pt-3"
           >
             <h3 className="text-xs font-semibold whitespace-nowrap">
-              Shown in Quick
+              {t('Shown in Quick')}
             </h3>
             {pins.length ? (
               <ul className="grid grid-cols-1 gap-1">
@@ -129,18 +138,19 @@ export function SavePresetDialog() {
               </ul>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Nothing pinned, so Quick applies it as it is. Pin settings with
-                the pin next to them in Properties.
+                {t(
+                  'Nothing pinned, so Quick applies it as it is. Pin settings with the pin next to them in Properties.',
+                )}
               </p>
             )}
           </section>
         </form>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={close}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" form="save-preset" disabled={!name.trim()}>
-            {renaming ? 'Rename' : 'Save recipe'}
+            {renaming ? t('Rename') : t('Save recipe')}
           </Button>
         </DialogFooter>
       </DialogContent>

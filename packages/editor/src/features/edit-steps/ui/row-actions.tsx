@@ -8,6 +8,7 @@ import {
   LockOpenIcon,
   Trash2Icon,
 } from 'lucide-react';
+import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
 type RowActionsProps = {
@@ -36,6 +37,10 @@ export function RowActions({
   locked = false,
   onLock,
 }: RowActionsProps) {
+  const t = useT();
+  // A tool's or ready-made layer's name is said in the reader's language; a
+  // name someone typed comes back as it is.
+  const vars = { name: t(name) };
   return (
     <span className="flex shrink-0 items-center pr-1">
       {onLock ? (
@@ -46,7 +51,7 @@ export function RowActions({
           className={cn(
             locked ? 'text-foreground' : [reveal, '@max-[19rem]:hidden'],
           )}
-          label={locked ? `Unlock ${name}` : `Lock ${name}`}
+          label={locked ? t('Unlock {name}', vars) : t('Lock {name}', vars)}
           aria-pressed={locked}
           icon={locked ? <LockIcon /> : <LockOpenIcon />}
           onClick={onLock}
@@ -56,7 +61,7 @@ export function RowActions({
         size="icon-xs"
         // A hidden row keeps its crossed-out eye in view.
         className={cn(enabled ? reveal : 'text-warning')}
-        label={enabled ? `Hide ${name}` : `Show ${name}`}
+        label={enabled ? t('Hide {name}', vars) : t('Show {name}', vars)}
         aria-pressed={!enabled}
         icon={enabled ? <EyeIcon /> : <EyeOffIcon />}
         onClick={onToggle}
@@ -64,7 +69,7 @@ export function RowActions({
       <IconButton
         size="icon-xs"
         className={cn(reveal, 'hover:text-destructive')}
-        label={`Remove ${name}`}
+        label={t('Remove {name}', vars)}
         icon={<Trash2Icon />}
         onClick={onRemove}
       />

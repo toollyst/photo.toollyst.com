@@ -5,6 +5,7 @@ import { toast } from '@photo/ui/components/toast';
 import { DownloadIcon, FolderArchiveIcon, Share2Icon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Image } from '../../../shared/host';
+import { useT } from '../../../shared/i18n';
 import { formatBytes, formatDimensions } from '../../../shared/lib/format';
 import type { ImageAsset } from '../../../shared/lib/image';
 
@@ -24,6 +25,7 @@ type TileDownloadsProps = {
 
 /** The separate files of a split output: each one, all as a ZIP, or shared. */
 export function TileDownloads({ tiles, baseName }: TileDownloadsProps) {
+  const t = useT();
   const [shareable, setShareable] = useState(false);
   // Share support is only known in the browser, after mount.
   useEffect(() => {
@@ -36,26 +38,28 @@ export function TileDownloads({ tiles, baseName }: TileDownloadsProps) {
     } catch {
       toast.add({
         type: 'error',
-        title: 'Couldn’t make the ZIP',
-        description: 'Download the images one by one instead.',
+        title: t('Couldn’t make the ZIP'),
+        description: t('Download the images one by one instead.'),
       });
     }
   };
 
   return (
     <section
-      aria-label="Split images"
+      aria-label={t('Split images')}
       className="grid grid-cols-1 gap-3 px-4 py-4"
     >
       <h3 className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
-        {tiles.length} images, in order
+        {t('{count} images, in order', { count: tiles.length })}
       </h3>
       <ol className="grid grid-cols-3 gap-2">
         {tiles.map((tile, index) => (
           <li key={tile.url}>
             <button
               type="button"
-              title={`Download ${tileFileName(baseName, index, tile)}`}
+              title={t('Download {name}', {
+                name: tileFileName(baseName, index, tile),
+              })}
               onClick={() =>
                 downloadImage(
                   tile,
@@ -66,7 +70,7 @@ export function TileDownloads({ tiles, baseName }: TileDownloadsProps) {
             >
               <Image
                 src={tile.thumbUrl}
-                alt={`Image ${index + 1}`}
+                alt={t('Image {number}', { number: index + 1 })}
                 fill
                 unoptimized
                 className="object-contain"
@@ -92,7 +96,7 @@ export function TileDownloads({ tiles, baseName }: TileDownloadsProps) {
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" onClick={() => void zip()}>
           <FolderArchiveIcon data-icon="inline-start" />
-          Download all (ZIP)
+          {t('Download all (ZIP)')}
         </Button>
         {shareable ? (
           <Button
@@ -102,7 +106,7 @@ export function TileDownloads({ tiles, baseName }: TileDownloadsProps) {
             onClick={() => void shareTiles(tiles, baseName)}
           >
             <Share2Icon data-icon="inline-start" />
-            Share
+            {t('Share')}
           </Button>
         ) : null}
       </div>

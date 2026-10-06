@@ -3,6 +3,7 @@
 import { toast } from '@photo/ui/components/toast';
 import { IconButton } from '@photo/ui-fields';
 import { DownloadIcon } from 'lucide-react';
+import { useT } from '../../../shared/i18n';
 import { extensionFor } from '../../../shared/lib/format';
 import type { ImageAsset } from '../../../shared/lib/image';
 import { saver } from '../../../shared/platform';
@@ -34,6 +35,7 @@ export function DownloadButton({
   label,
   className,
 }: DownloadButtonProps) {
+  const t = useT();
   const download = async () => {
     if (asset) return downloadImage(asset, fileName);
     if (!getFile) return;
@@ -42,8 +44,8 @@ export function DownloadButton({
     } catch {
       toast.add({
         type: 'error',
-        title: 'Couldn’t download',
-        description: 'This layer isn’t ready yet. Try again in a moment.',
+        title: t('Couldn’t download'),
+        description: t('This layer isn’t ready yet. Try again in a moment.'),
       });
     }
   };

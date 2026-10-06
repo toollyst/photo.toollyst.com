@@ -2,6 +2,7 @@ import { type FormValues, materialize, type PresetStep } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import { isStepOn, type Photo, renderSteps } from '../../../entities/photo';
+import { msg } from '../../../shared/i18n';
 
 /*
  * Where the photo is going decides its pixel size: full size as edited,
@@ -16,9 +17,9 @@ export type SaveFor = 'original' | 'instagram' | 'small';
 
 export const SAVE_FOR: readonly { id: SaveFor; label: string; note: string }[] =
   [
-    { id: 'original', label: 'Original', note: 'Full size' },
+    { id: 'original', label: msg('Original'), note: msg('Full size') },
     { id: 'instagram', label: 'Instagram', note: '1080 px' },
-    { id: 'small', label: 'Small', note: 'For chats' },
+    { id: 'small', label: msg('Small'), note: msg('For chats') },
   ];
 
 type Target = { size: FormValues; quality: number };

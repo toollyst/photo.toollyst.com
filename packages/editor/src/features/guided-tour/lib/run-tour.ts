@@ -3,6 +3,7 @@ import 'driver.js/dist/driver.css';
 import '../ui/tour.css';
 
 import { usePhotoStore } from '../../../entities/photo';
+import { translate } from '../../../shared/i18n';
 import {
   COMPACT_QUERY,
   matchesQuery,
@@ -32,7 +33,16 @@ export function runTour({ requireFirst = false } = {}) {
     ({ target, title, description, side }) => {
       const element = firstVisible(target);
       return element
-        ? [{ element, popover: { title, description, side } }]
+        ? [
+            {
+              element,
+              popover: {
+                title: translate(title),
+                description: translate(description),
+                side,
+              },
+            },
+          ]
         : [];
     },
   );
@@ -45,17 +55,17 @@ export function runTour({ requireFirst = false } = {}) {
     animate: !still,
     smoothScroll: !still,
     showProgress: steps.length > 1,
-    progressText: '{{current}} of {{total}}',
-    prevBtnText: 'Back',
-    nextBtnText: 'Next',
-    doneBtnText: 'Done',
+    progressText: translate('{{current}} of {{total}}'),
+    prevBtnText: translate('Back'),
+    nextBtnText: translate('Next'),
+    doneBtnText: translate('Done'),
     popoverClass: 'photo-tour',
     overlayOpacity: 0.5,
     stagePadding: 4,
     stageRadius: 12,
     disableActiveInteraction: true,
     onPopoverRender: (popover) => {
-      popover.closeButton.setAttribute('aria-label', 'Close tour');
+      popover.closeButton.setAttribute('aria-label', translate('Close tour'));
     },
     onDestroyed: () => {
       stopWatching();

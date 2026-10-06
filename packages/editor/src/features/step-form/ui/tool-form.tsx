@@ -19,6 +19,7 @@ import {
 } from '@photo/engine';
 import { IconButton } from '@photo/ui-fields';
 import { PinIcon } from 'lucide-react';
+import { msg, useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
 import { PropControl } from './prop-control';
@@ -50,18 +51,18 @@ function layerSections(tool: AnyTool, kind: string) {
   return [
     {
       label: spec?.overlay
-        ? 'Content'
+        ? msg('Content')
         : spec?.role === 'pixel'
-          ? 'Adjustment'
-          : 'Settings',
+          ? msg('Adjustment')
+          : msg('Settings'),
       keys: keys.filter(
         (key) => !placed(key) && !regional(key) && !blend(key) && !mask(key),
       ),
     },
-    { label: 'Placement', keys: keys.filter(placed) },
-    { label: 'Area', keys: keys.filter(regional) },
-    { label: 'Mask', keys: keys.filter(mask) },
-    { label: 'Blend', keys: keys.filter(blend) },
+    { label: msg('Placement'), keys: keys.filter(placed) },
+    { label: msg('Area'), keys: keys.filter(regional) },
+    { label: msg('Mask'), keys: keys.filter(mask) },
+    { label: msg('Blend'), keys: keys.filter(blend) },
   ];
 }
 
@@ -77,6 +78,7 @@ export function ToolForm({
   knobs,
   onKnobsChange,
 }: ToolFormProps) {
+  const t = useT();
   const values = valuesOf(tool, request);
   const layers = materialize(tool, request);
   const shown = (key: string) => isFieldVisible(tool, key, values, layers);
@@ -92,7 +94,7 @@ export function ToolForm({
   if (!sections.length) {
     return (
       <p className="text-sm text-muted-foreground">
-        This tool has nothing to set. It applies as it is.
+        {t('This tool has nothing to set. It applies as it is.')}
       </p>
     );
   }
@@ -102,7 +104,11 @@ export function ToolForm({
     const pinned = !!knobs?.[key];
     return (
       <IconButton
-        label={pinned ? `Unpin ${label} from Quick` : `Pin ${label} to Quick`}
+        label={
+          pinned
+            ? t('Unpin {name} from Quick', { name: label })
+            : t('Pin {name} to Quick', { name: label })
+        }
         aria-pressed={pinned}
         icon={<PinIcon className={cn(pinned && 'fill-current')} />}
         className={cn('ml-auto size-6', pinned && 'text-brand')}
@@ -128,16 +134,18 @@ export function ToolForm({
           spec={spec}
           value={isBound(field) ? readPath(layers, field.bind) : values[key]}
           onChange={(value) => onChange({ ...values, [key]: value })}
-          badge={pin(key, spec.label)}
+          badge={pin(key, t(spec.label))}
           footer={
             knob && onKnobsChange ? (
               <label className="flex min-w-0 items-center gap-2 text-[11px] font-medium whitespace-nowrap text-brand">
-                In Quick as
+                {t('In Quick as')}
                 <input
                   type="text"
                   value={knob.label ?? ''}
-                  placeholder={spec.label}
-                  aria-label={`${spec.label} name in Quick`}
+                  placeholder={t(spec.label)}
+                  aria-label={t('{name} name in Quick', {
+                    name: t(spec.label),
+                  })}
                   className={nameInputClass}
                   onChange={(event) => {
                     const label = event.target.value;
@@ -172,11 +180,11 @@ export function ToolForm({
       {sections.map((section) => (
         <section
           key={section.label}
-          aria-label={section.label}
+          aria-label={t(section.label)}
           className="grid grid-cols-1 gap-5 border-t pt-4 first:border-t-0 first:pt-0"
         >
           <h3 className="text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase">
-            {section.label}
+            {t(section.label)}
           </h3>
           {fields(section.keys)}
         </section>

@@ -6,6 +6,7 @@ import { toast } from '@photo/ui/components/toast';
 import { IconButton } from '@photo/ui-fields';
 import { CopyIcon } from 'lucide-react';
 import { type Photo, usePhotoStore } from '../../../entities/photo';
+import { translate, useT } from '../../../shared/i18n';
 
 /** Tools that combine photos (collages) stay with the photo they belong to. */
 function combines(toolId: string): boolean {
@@ -27,13 +28,15 @@ export function copyStepsToAll(photo: Photo) {
     type: 'success',
     title:
       copied.length === 1
-        ? 'Layers copied to 1 photo'
-        : `Layers copied to ${copied.length} photos`,
+        ? translate('Layers copied to 1 photo')
+        : translate('Layers copied to {count} photos', {
+            count: copied.length,
+          }),
     description: kept
-      ? 'Layers that combine photos stay with this one.'
-      : 'Each photo can still be changed on its own.',
+      ? translate('Layers that combine photos stay with this one.')
+      : translate('Each photo can still be changed on its own.'),
     actionProps: {
-      children: 'Undo',
+      children: translate('Undo'),
       onClick: () => {
         for (const photoId of copied) undo(photoId);
       },
@@ -49,11 +52,12 @@ export function CopyStepsButton({
   photo: Photo;
   className?: string;
 }) {
+  const t = useT();
   const others = usePhotoStore((s) => s.order.length - 1);
   if (others < 1) return null;
   return (
     <IconButton
-      label="Use these layers on all photos"
+      label={t('Use these layers on all photos')}
       icon={<CopyIcon />}
       disabled={!photo.steps.length}
       className={className}

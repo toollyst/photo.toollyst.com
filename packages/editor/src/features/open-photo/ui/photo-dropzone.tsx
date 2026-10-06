@@ -4,6 +4,7 @@ import { Button } from '@photo/ui/components/button';
 import { Kbd } from '@photo/ui/components/kbd';
 import { UploadIcon } from 'lucide-react';
 import { useState } from 'react';
+import { rich, useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 import { openNewCanvas } from '../model/new-canvas';
 import { openPhotoFiles, openPhotosFromPicker } from '../model/open-photos';
@@ -11,11 +12,12 @@ import { hasFiles } from './file-drop-area';
 
 /** The large drop target on tool pages. Paste works anywhere in the app. */
 export function PhotoDropzone({ className }: { className?: string }) {
+  const t = useT();
   const [over, setOver] = useState(false);
 
   return (
     <section
-      aria-label="Open a photo"
+      aria-label={t('Open a photo')}
       data-tour="open-photo"
       onDragOver={(event) => {
         if (!hasFiles(event)) return;
@@ -39,16 +41,18 @@ export function PhotoDropzone({ className }: { className?: string }) {
       <span className="grid size-11 place-items-center rounded-2xl border bg-background text-brand">
         <UploadIcon className="size-5" />
       </span>
-      <p className="text-base font-semibold">Drop a photo here</p>
+      <p className="text-base font-semibold">{t('Drop a photo here')}</p>
       <p className="text-sm text-muted-foreground">
-        or paste it with <Kbd>⌘V</Kbd> · JPEG, PNG, WebP, HEIC
+        {rich(t('or paste it with {key} · JPEG, PNG, WebP, HEIC'), {
+          key: <Kbd>⌘V</Kbd>,
+        })}
       </p>
       <div className="flex flex-wrap items-center justify-center gap-2">
         <Button onClick={() => void openPhotosFromPicker()}>
-          Choose photo
+          {t('Choose photo')}
         </Button>
         <Button variant="outline" onClick={openNewCanvas}>
-          New canvas
+          {t('New canvas')}
         </Button>
       </div>
     </section>

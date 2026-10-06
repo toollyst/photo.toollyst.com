@@ -6,6 +6,7 @@ import {
   usePhotoStore,
 } from '../../../entities/photo';
 import { deviceTitle, hostWords } from '../../../shared/host';
+import { translate } from '../../../shared/i18n';
 import {
   extensionFor,
   formatDimensions,
@@ -42,8 +43,11 @@ async function openLuts(files: File[]) {
     if (!lutHandler || !usePhotoStore.getState().order.length) {
       toast.add({
         type: 'info',
-        title: 'Open a photo first',
-        description: `Then drop ${shortenMiddle(file.name)} again to put its colors on the photo.`,
+        title: translate('Open a photo first'),
+        description: translate(
+          'Then drop {name} again to put its colors on the photo.',
+          { name: shortenMiddle(file.name) },
+        ),
       });
       continue;
     }
@@ -52,9 +56,13 @@ async function openLuts(files: File[]) {
     } catch (error) {
       toast.add({
         type: 'error',
-        title: `Couldn’t read ${shortenMiddle(file.name)}`,
+        title: translate('Couldn’t read {name}', {
+          name: shortenMiddle(file.name),
+        }),
         description:
-          error instanceof Error ? error.message : 'It is not a .cube file.',
+          error instanceof Error
+            ? error.message
+            : translate('It is not a .cube file.'),
       });
     }
   }
@@ -79,8 +87,11 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   if (skipped > 0) {
     toast.add({
       type: 'warning',
-      title: skipped === 1 ? '1 file skipped' : `${skipped} files skipped`,
-      description: 'Open JPEG, PNG, WebP or HEIC photos.',
+      title:
+        skipped === 1
+          ? translate('1 file skipped')
+          : translate('{count} files skipped', { count: skipped }),
+      description: translate('Open JPEG, PNG, WebP or HEIC photos.'),
     });
   }
 
@@ -91,8 +102,8 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
         type: 'loading',
         title:
           heic === 1
-            ? 'Converting the HEIC photo…'
-            : `Converting ${heic} HEIC photos…`,
+            ? translate('Converting the HEIC photo…')
+            : translate('Converting {count} HEIC photos…', { count: heic }),
         timeout: 0,
       })
     : null;
@@ -104,8 +115,10 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
           type: 'loading',
           title:
             supported.length === 1
-              ? 'Opening the photo…'
-              : `Opening ${supported.length} photos…`,
+              ? translate('Opening the photo…')
+              : translate('Opening {count} photos…', {
+                  count: supported.length,
+                }),
           timeout: 0,
         });
       }, SLOW_OPEN_MS);
@@ -124,10 +137,14 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
     } catch {
       toast.add({
         type: 'error',
-        title: `Couldn't open ${shortenMiddle(name)}`,
+        title: translate("Couldn't open {name}", {
+          name: shortenMiddle(name),
+        }),
         description: heicFile
-          ? 'This HEIC photo couldn’t be converted. Check your connection, or try another photo.'
-          : 'The file may be damaged. Try another photo.',
+          ? translate(
+              'This HEIC photo couldn’t be converted. Check your connection, or try another photo.',
+            )
+          : translate('The file may be damaged. Try another photo.'),
       });
     }
   }
@@ -153,12 +170,25 @@ function announceScaled(scaled: Scaled[]) {
     type: 'info',
     title:
       scaled.length === 1
-        ? 'Opened at a smaller size'
-        : `${scaled.length} photos opened at a smaller size`,
+        ? translate('Opened at a smaller size')
+        : translate('{count} photos opened at a smaller size', {
+            count: scaled.length,
+          }),
     description:
       scaled.length === 1
-        ? `${shortenMiddle(first.name)} is ${dimensions(first.from)}. ${deviceTitle()} edits it at ${dimensions(first.to)}, and saves it at that size.`
-        : `They are larger than ${hostWords().device} can edit, so they are edited and saved at the largest size it can.`,
+        ? translate(
+            '{name} is {from}. {device} edits it at {to}, and saves it at that size.',
+            {
+              name: shortenMiddle(first.name),
+              from: dimensions(first.from),
+              device: translate(deviceTitle()),
+              to: dimensions(first.to),
+            },
+          )
+        : translate(
+            'They are larger than {device} can edit, so they are edited and saved at the largest size it can.',
+            { device: translate(hostWords().device) },
+          ),
     timeout: 8000,
   });
 }

@@ -3,6 +3,7 @@
 import { Kbd } from '@photo/ui/components/kbd';
 import { IconButton } from '@photo/ui-fields';
 import { SearchIcon } from 'lucide-react';
+import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
 import { useCommandPaletteStore } from '../model/store';
@@ -10,6 +11,7 @@ import { useCommandPaletteStore } from '../model/store';
 /** A search field look-alike on desktop, an icon on phones. */
 export function CommandPaletteTrigger({ className }: { className?: string }) {
   const setOpen = useCommandPaletteStore((s) => s.setOpen);
+  const t = useT();
   return (
     <>
       <button
@@ -22,12 +24,14 @@ export function CommandPaletteTrigger({ className }: { className?: string }) {
         )}
       >
         <SearchIcon className="size-4" />
-        <span className="flex-1 truncate">Search tools and commands</span>
+        <span className="flex-1 truncate">
+          {t('Search tools and commands')}
+        </span>
         <Kbd>⌘K</Kbd>
       </button>
       <IconButton
         className="lg:hidden"
-        label="Search tools and commands"
+        label={t('Search tools and commands')}
         data-tour="search"
         icon={<SearchIcon />}
         onClick={() => setOpen(true)}

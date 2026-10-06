@@ -13,6 +13,7 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { MoveIcon } from 'lucide-react';
+import { useT } from '../../../shared/i18n';
 
 import { KnobEnds } from './knob-ends';
 import { PropControl } from './prop-control';
@@ -34,6 +35,7 @@ export function KnobForm({
   onChange: (index: number, changes: FormValues) => void;
   onPhoto?: { stepId: string; key: string };
 }) {
+  const t = useT();
   const controls = steps.flatMap(({ id, request, knobs }, index) => {
     const tool = getTool(request.toolId);
     if (!tool || !knobs) return [];
@@ -55,13 +57,13 @@ export function KnobForm({
           return (
             <div key={`${id}-${key}`} className="grid grid-cols-1 gap-1.5">
               <span className="min-w-0 text-xs font-medium [overflow-wrap:anywhere]">
-                {knob.label ?? base.label}
+                {t(knob.label ?? base.label)}
               </span>
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <MoveIcon className="size-3.5 shrink-0" />
                 {base.type === 'rect'
-                  ? 'Drag the frame on the photo.'
-                  : 'Drag the box on the photo.'}
+                  ? t('Drag the frame on the photo.')
+                  : t('Drag the box on the photo.')}
               </p>
             </div>
           );
@@ -82,7 +84,7 @@ export function KnobForm({
   if (!controls.length) {
     return (
       <p className="text-sm text-muted-foreground">
-        Nothing to adjust. It applies as it is.
+        {t('Nothing to adjust. It applies as it is.')}
       </p>
     );
   }

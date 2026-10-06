@@ -3,6 +3,7 @@
 import { LoaderCircleIcon } from 'lucide-react';
 import { usePhotoStore } from '../../../entities/photo';
 import { Image } from '../../../shared/host';
+import { useT } from '../../../shared/i18n';
 import { useDelayed } from '../../../shared/lib/hooks/use-delayed';
 import { cn } from '../../../shared/lib/utils';
 import { useProposalPreview } from '../lib/use-proposal-preview';
@@ -22,14 +23,15 @@ export function ProposalPreview({
   className?: string;
 }) {
   const proposed = useProposalStore((s) => photoId in s.proposals);
-  const name = usePhotoStore((s) => s.photos[photoId]?.name ?? 'Photo');
+  const name = usePhotoStore((s) => s.photos[photoId]?.name);
   const holding = useProposalCompare((s) => s.holding);
   const { url, rendering } = useProposalPreview(photoId);
   const slow = useDelayed(rendering);
+  const t = useT();
   if (!proposed) return null;
   return (
     <section
-      aria-label="Proposed photo"
+      aria-label={t('Proposed photo')}
       aria-busy={rendering}
       className={cn(
         'absolute inset-0 z-10',
@@ -42,7 +44,7 @@ export function ProposalPreview({
         <div className={cn('absolute inset-3', holding && 'invisible')}>
           <Image
             src={url}
-            alt={`${name}, as proposed`}
+            alt={t('{name}, as proposed', { name: name ?? t('Photo') })}
             fill
             unoptimized
             className="object-contain"
@@ -55,7 +57,7 @@ export function ProposalPreview({
           className="absolute top-3 left-3 flex items-center gap-1.5 rounded-full border bg-background/90 px-2.5 py-1 text-xs font-medium whitespace-nowrap"
         >
           <LoaderCircleIcon className="size-3.5 animate-spin" />
-          Updating the preview
+          {t('Updating the preview')}
         </p>
       ) : null}
     </section>

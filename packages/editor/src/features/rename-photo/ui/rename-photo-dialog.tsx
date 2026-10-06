@@ -11,6 +11,7 @@ import {
 import { Input } from '@photo/ui/components/input';
 import { useId, useState } from 'react';
 import { usePhotoStore } from '../../../entities/photo';
+import { useT } from '../../../shared/i18n';
 
 import { useRenamePhotoStore } from '../model/store';
 
@@ -22,6 +23,7 @@ export function RenamePhotoDialog() {
   const [name, setName] = useState('');
   const [shownFor, setShownFor] = useState<string | null>(null);
   const nameId = useId();
+  const t = useT();
   // A new photo to rename starts from its name.
   if (photo && shownFor !== photo.id) {
     setShownFor(photo.id);
@@ -46,11 +48,11 @@ export function RenamePhotoDialog() {
           }}
         >
           <DialogHeader>
-            <DialogTitle>Rename photo</DialogTitle>
+            <DialogTitle>{t('Rename photo')}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-1.5">
             <label htmlFor={nameId} className="text-xs font-medium">
-              Name
+              {t('Name')}
             </label>
             <Input
               id={nameId}
@@ -62,10 +64,10 @@ export function RenamePhotoDialog() {
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={close}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button type="submit" disabled={!name.trim()}>
-              Rename
+              {t('Rename')}
             </Button>
           </DialogFooter>
         </form>

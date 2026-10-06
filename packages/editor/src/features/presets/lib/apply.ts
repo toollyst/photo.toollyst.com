@@ -2,6 +2,7 @@ import type { PresetStep } from '@photo/engine';
 import { presets } from '@photo/engine-tools';
 import { toast } from '@photo/ui/components/toast';
 import { usePhotoStore } from '../../../entities/photo';
+import { translate } from '../../../shared/i18n';
 
 type Applicable = { id: string; name: string; steps: PresetStep[] };
 
@@ -21,8 +22,8 @@ export function applyPreset(preset: Applicable): boolean {
   const { activeId, applySteps } = usePhotoStore.getState();
   if (!activeId) {
     toast.add({
-      title: 'Open a photo first',
-      description: 'Recipes are applied to the photo you have open.',
+      title: translate('Open a photo first'),
+      description: translate('Recipes are applied to the photo you have open.'),
     });
     return false;
   }
@@ -38,10 +39,10 @@ export function applyPresetToAll(preset: Applicable) {
   }
   toast.add({
     type: 'success',
-    title: `${preset.name} applied`,
+    title: translate('{name} applied', { name: translate(preset.name) }),
     description:
       order.length === 1
-        ? 'Added to 1 photo.'
-        : `Added to ${order.length} photos.`,
+        ? translate('Added to 1 photo.')
+        : translate('Added to {count} photos.', { count: order.length }),
   });
 }

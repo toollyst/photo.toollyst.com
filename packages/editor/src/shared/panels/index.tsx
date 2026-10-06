@@ -38,7 +38,10 @@ const DOCKS = {
 /** Closes ⌘K, then runs the action: what a command's `onSelect` takes. */
 export type RunCommand = (action: () => void) => () => void;
 
-/** A panel's keys, as one group of the shortcuts list. */
+/**
+ * A panel's keys, as one group of the shortcuts list. Its texts are English,
+ * marked with `msg()`; the list says them in the reader's language.
+ */
 export type ShortcutGroup = {
   title: string;
   /** The key as shown ("⌘J") and what it does. */
@@ -51,7 +54,10 @@ export type PanelDefinition = {
    * view, so it stays the same once people have saved layouts.
    */
   id: string;
-  /** The window's name in menus, tabs and ⌘K. */
+  /**
+   * The window's name in menus, tabs and ⌘K: in English (`msg('Layers')`),
+   * said in the reader's language where the shell shows it.
+   */
   title: string;
   icon: LucideIcon;
   /** Has a tab of its own in the phone's bottom bar. */

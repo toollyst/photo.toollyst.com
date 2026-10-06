@@ -20,15 +20,16 @@ import {
 import { IconButton } from '@photo/ui-fields';
 import { RotateCcwIcon } from 'lucide-react';
 import { useContext, useRef, useState } from 'react';
+import { msg, useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
 import { CurveBackdrop } from '../model/curve-backdrop';
 
 const CHANNEL_NAMES: Record<CurveChannel, string> = {
   rgb: 'RGB',
-  red: 'Red',
-  green: 'Green',
-  blue: 'Blue',
+  red: msg('Red'),
+  green: msg('Green'),
+  blue: msg('Blue'),
 };
 
 const CHANNEL_STROKE: Record<CurveChannel, string> = {
@@ -76,6 +77,7 @@ export function CurveControl({
   value: Curve;
   onChange: (value: Curve) => void;
 }) {
+  const t = useT();
   const [channel, setChannel] = useState<CurveChannel>('rgb');
   const backdrop = useContext(CurveBackdrop);
   const [active, setActive] = useState<number | null>(null);
@@ -208,7 +210,7 @@ export function CurveControl({
     <div className="grid grid-cols-1 gap-2">
       <div className="flex items-center gap-1.5">
         <ToggleGroup
-          aria-label={`${spec.label} channel`}
+          aria-label={t('{name} channel', { name: t(spec.label) })}
           variant="outline"
           size="sm"
           spacing={0}
@@ -228,12 +230,14 @@ export function CurveControl({
               value={option}
               className="flex-auto whitespace-nowrap aria-pressed:bg-brand/10 aria-pressed:text-brand"
             >
-              {CHANNEL_NAMES[option]}
+              {t(CHANNEL_NAMES[option])}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
         <IconButton
-          label={`Reset the ${CHANNEL_NAMES[channel]} curve`}
+          label={t('Reset the {channel} curve', {
+            channel: t(CHANNEL_NAMES[channel]),
+          })}
           icon={<RotateCcwIcon />}
           disabled={isLinearCurve(points)}
           className="shrink-0"
@@ -246,7 +250,9 @@ export function CurveControl({
       <fieldset
         id={id}
         ref={areaRef}
-        aria-label={`${CHANNEL_NAMES[channel]} curve`}
+        aria-label={t('{channel} curve', {
+          channel: t(CHANNEL_NAMES[channel]),
+        })}
         onPointerDown={onAreaDown}
         className="relative aspect-square w-full min-w-0 touch-none rounded-lg border border-border bg-muted/40 select-none"
       >
@@ -319,8 +325,17 @@ export function CurveControl({
               buttons.current[index] = node;
             }}
             type="button"
-            aria-roledescription="movable point"
-            aria-label={`${CHANNEL_NAMES[channel]} curve point ${index + 1} of ${pairs.length}: in ${level(x)}, out ${level(y)}`}
+            aria-roledescription={t('movable point')}
+            aria-label={t(
+              '{channel} curve point {index} of {count}: in {in}, out {out}',
+              {
+                channel: t(CHANNEL_NAMES[channel]),
+                index: index + 1,
+                count: pairs.length,
+                in: level(x),
+                out: level(y),
+              },
+            )}
             onFocus={() => setActive(index)}
             onBlur={() => setActive(null)}
             onKeyDown={onKeyDown(index)}
@@ -347,7 +362,10 @@ export function CurveControl({
       >
         {shown === null
           ? ''
-          : `In ${level(pairs[shown][0])} · Out ${level(pairs[shown][1])}`}
+          : t('In {in} · Out {out}', {
+              in: level(pairs[shown][0]),
+              out: level(pairs[shown][1]),
+            })}
       </output>
     </div>
   );

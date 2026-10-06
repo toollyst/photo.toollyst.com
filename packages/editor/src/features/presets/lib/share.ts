@@ -3,6 +3,7 @@ import { getTool } from '@photo/engine-tools';
 import { toast } from '@photo/ui/components/toast';
 import { usePhotoStore } from '../../../entities/photo';
 import { appConfig } from '../../../shared/config/app';
+import { localePath, pageLocale, translate } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
 import { clipboard } from '../../../shared/platform';
 import { usePresetStore } from '../model/store';
@@ -51,7 +52,8 @@ export async function recipeLink(recipe: Shared): Promise<string> {
   const origin = location.protocol.startsWith('http')
     ? location.origin
     : appConfig.webUrl;
-  return `${origin}/${PREFIX}${text}`;
+  // In the language of the page it was copied from.
+  return `${origin}${localePath(pageLocale(), '/')}${PREFIX}${text}`;
 }
 
 /** The recipe in a link's text, checked; null when it is not one. */
@@ -72,7 +74,10 @@ async function readRecipe(text: string): Promise<Shared | null> {
         (step.board === undefined || typeof step.board === 'string'),
     );
     if (!steps.length) return null;
-    return { name: data.name.slice(0, 80) || 'Shared recipe', steps };
+    return {
+      name: data.name.slice(0, 80) || translate('Shared recipe'),
+      steps,
+    };
   } catch {
     return null;
   }
@@ -85,14 +90,17 @@ export async function copyRecipeLink(recipe: Shared) {
     await clipboard().writeText(link);
     toast.add({
       type: 'success',
-      title: 'Link copied',
-      description: `Whoever opens it gets “${shortenMiddle(recipe.name)}” on their photos.`,
+      title: translate('Link copied'),
+      description: translate(
+        'Whoever opens it gets “{name}” on their photos.',
+        { name: shortenMiddle(recipe.name) },
+      ),
     });
   } catch {
     toast.add({
       type: 'error',
-      title: 'Couldn’t copy the link',
-      description: 'This browser blocked the clipboard. Try again.',
+      title: translate('Couldn’t copy the link'),
+      description: translate('This browser blocked the clipboard. Try again.'),
     });
   }
 }
@@ -111,8 +119,8 @@ export async function importSharedRecipe(quick: () => boolean) {
   if (!recipe) {
     toast.add({
       type: 'error',
-      title: 'This recipe link doesn’t work',
-      description: 'It may be cut short. Ask for the link again.',
+      title: translate('This recipe link doesn’t work'),
+      description: translate('It may be cut short. Ask for the link again.'),
     });
     return;
   }
@@ -130,10 +138,12 @@ export async function importSharedRecipe(quick: () => boolean) {
   }
   toast.add({
     type: 'success',
-    title: `“${shortenMiddle(saved.name)}” added to your recipes`,
+    title: translate('“{name}” added to your recipes', {
+      name: shortenMiddle(saved.name),
+    }),
     description: open
-      ? 'It is on your photos now.'
-      : 'Open photos and it goes on them.',
+      ? translate('It is on your photos now.')
+      : translate('Open photos and it goes on them.'),
   });
   if (open) return;
   const stop = usePhotoStore.subscribe((state) => {

@@ -2,6 +2,7 @@
 
 import type { Placement, Size } from '@photo/engine';
 import { useState } from 'react';
+import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
 import { hits, type PlacedItem } from '../lib/placed-items';
@@ -39,6 +40,7 @@ export function CanvasPicker({
   onEmpty,
   picked = [],
 }: CanvasPickerProps) {
+  const t = useT();
   const [hovered, setHovered] = useState<PlacedItem | null>(null);
 
   const at = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -129,7 +131,7 @@ export function CanvasPicker({
           }}
         >
           <span className="absolute bottom-full left-0 mb-1 rounded-md bg-brand px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-brand-foreground">
-            {shown.name}
+            {t(shown.name)}
           </span>
         </span>
       ) : null}

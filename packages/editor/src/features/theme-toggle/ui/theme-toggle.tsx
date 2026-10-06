@@ -5,13 +5,15 @@ import { MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { msg, useT } from '../../../shared/i18n';
+
 const NEXT = { system: 'light', light: 'dark', dark: 'system' } as const;
 type Theme = keyof typeof NEXT;
 
 const LABEL: Record<Theme, string> = {
-  system: 'Theme: system',
-  light: 'Theme: light',
-  dark: 'Theme: dark',
+  system: msg('Theme: system'),
+  light: msg('Theme: light'),
+  dark: msg('Theme: dark'),
 };
 
 const noop = () => () => {};
@@ -24,6 +26,7 @@ export const themeBootScript = `(function(){try{document.documentElement.setAttr
 /** Cycles system → light → dark. */
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
+  const t = useT();
   // The theme is only known in the browser.
   const mounted = useSyncExternalStore(
     noop,
@@ -40,7 +43,7 @@ export function ThemeToggle() {
 
   return (
     <IconButton
-      label={LABEL[current]}
+      label={t(LABEL[current])}
       // All three icons render; CSS shows the one for <html data-theme-choice>,
       // so the right icon shows from the first paint.
       icon={

@@ -2,14 +2,16 @@
 
 import { IconButton } from '@photo/ui-fields';
 import { MessageSquareTextIcon } from 'lucide-react';
+import { useT } from '../../../shared/i18n';
 import { useFeedbackStore } from '../model/store';
 
 export function FeedbackButton({ className }: { className?: string }) {
   const openFeedback = useFeedbackStore((s) => s.openFeedback);
+  const t = useT();
   return (
     <IconButton
       className={className}
-      label="Send feedback"
+      label={t('Send feedback')}
       icon={<MessageSquareTextIcon />}
       onClick={() => openFeedback()}
     />

@@ -10,6 +10,7 @@ import {
   showSamples,
   useSamplesStore,
 } from '../../../features/samples';
+import { useT } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
 import { cn } from '../../../shared/lib/utils';
 
@@ -18,6 +19,7 @@ const tabClass =
 
 /** Start, Samples and one tab per open photo. Closing a tab keeps the photo in Photos. */
 export function EditorTabs() {
+  const t = useT();
   const tabs = usePhotoStore((s) => s.tabs);
   const photos = usePhotoStore((s) => s.photos);
   const activeId = usePhotoStore((s) => s.activeId);
@@ -31,7 +33,7 @@ export function EditorTabs() {
     <div className="flex h-9 shrink-0 items-stretch overflow-x-auto border-b bg-sidebar scrollbar-none">
       <div
         role="tablist"
-        aria-label="Open photos"
+        aria-label={t('Open photos')}
         className="ws-tabs flex items-stretch"
       >
         <button
@@ -46,7 +48,7 @@ export function EditorTabs() {
           className={tabClass}
         >
           <HomeIcon className="size-4" />
-          Start
+          {t('Start')}
         </button>
         {samplesTab ? (
           <div className={cn(tabClass, 'pr-1')} data-selected={onSamples}>
@@ -58,11 +60,11 @@ export function EditorTabs() {
               className="flex items-center gap-2 outline-none"
             >
               <LayoutGridIcon className="size-4" />
-              Samples
+              {t('Samples')}
             </button>
             <button
               type="button"
-              aria-label="Close Samples"
+              aria-label={t('Close Samples')}
               onClick={closeSamples}
               className="grid size-5 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
             >
@@ -92,7 +94,7 @@ export function EditorTabs() {
               </button>
               <button
                 type="button"
-                aria-label={`Close ${photo.name}`}
+                aria-label={t('Close {name}', { name: photo.name })}
                 onClick={() => closeTab(id)}
                 className="grid size-5 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
               >

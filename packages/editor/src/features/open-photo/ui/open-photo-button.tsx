@@ -2,6 +2,7 @@
 
 import { IconButton } from '@photo/ui-fields';
 import { ImagePlusIcon } from 'lucide-react';
+import { useT } from '../../../shared/i18n';
 import { openPhotosFromPicker } from '../model/open-photos';
 
 export function OpenPhotoButton({
@@ -11,9 +12,10 @@ export function OpenPhotoButton({
   className?: string;
   onOpened?: (photoIds: string[]) => void;
 }) {
+  const t = useT();
   return (
     <IconButton
-      label="Open photo"
+      label={t('Open photo')}
       icon={<ImagePlusIcon />}
       className={className}
       onClick={async () => {
