@@ -23,10 +23,10 @@ export const blackAndWhite = defineTool({
     },
     amount: { bind: 'look.amount' },
   },
-  summarize: (values) =>
+  summarize: (values, t) =>
     values.look === 'noir'
-      ? 'Noir'
+      ? t('Noir')
       : values.look === 'sepia'
-        ? 'Sepia'
-        : 'Black & white',
+        ? t('Sepia')
+        : t('Black & white'),
 });

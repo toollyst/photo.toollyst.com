@@ -15,5 +15,6 @@ export const blurBackground = defineTool({
     blur: { bind: 'cut.blur' },
     edge: { bind: 'cut.edge' },
   },
-  summarize: (values) => `Background blur ${values.blur}%`,
+  summarize: (values, t) =>
+    t('Background blur {blur}%', { blur: values.blur as number }),
 });

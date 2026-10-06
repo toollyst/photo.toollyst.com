@@ -31,7 +31,7 @@ export function formatConversion(conversion: Conversion): AnyTool {
     fields: lossy
       ? { quality: { bind: 'out.quality' }, matte: { bind: 'out.matte' } }
       : {},
-    summarize: (values) =>
-      lossy ? `${conversion.name} · ${values.quality}%` : conversion.name,
+    summarize: (values, t) =>
+      lossy ? `${t(conversion.name)} · ${values.quality}%` : t(conversion.name),
   });
 }

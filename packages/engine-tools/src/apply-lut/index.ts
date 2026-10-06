@@ -25,9 +25,9 @@ export const applyLut = defineTool({
     lut: { bind: 'lut.lut' },
     strength: { bind: 'lut.opacity', label: 'Strength' },
   },
-  summarize: (values) => {
+  summarize: (values, t) => {
     const { name, data } = values.lut as Lut;
-    if (!data) return 'No LUT yet';
+    if (!data) return t('No LUT yet');
     if (values.strength === 100) return fitName(name, 'LUT');
     const strength = ` · ${values.strength}%`;
     return fitName(name, 'LUT', strength.length) + strength;

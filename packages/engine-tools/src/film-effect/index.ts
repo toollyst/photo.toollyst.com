@@ -39,5 +39,6 @@ export const filmEffect = defineTool({
     grain: { bind: 'grain.amount', label: 'Grain' },
     vignette: { bind: 'edges.amount', label: 'Dark corners' },
   },
-  summarize: (values) => `Film · grain ${values.grain}%`,
+  summarize: (values, t) =>
+    t('Film · grain {grain}%', { grain: values.grain as number }),
 });

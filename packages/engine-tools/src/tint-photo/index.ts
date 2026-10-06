@@ -20,5 +20,9 @@ export const tintPhoto = defineTool({
     amount: { bind: 'tint.opacity', label: 'Tint amount' },
   },
   knobs: { color: {}, strength: {} },
-  summarize: (values) => `Tint ${values.color}° · ${values.strength}%`,
+  summarize: (values, t) =>
+    t('Tint {color}° · {strength}%', {
+      color: values.color as number,
+      strength: values.strength as number,
+    }),
 });

@@ -16,6 +16,8 @@ export const changeHue = defineTool({
     saturation: { bind: 'hue.saturation' },
     lightness: { bind: 'hue.lightness' },
   },
-  summarize: (values) =>
-    `Hue ${Number(values.shift) > 0 ? '+' : ''}${values.shift}°`,
+  summarize: (values, t) =>
+    t('Hue {shift}°', {
+      shift: `${Number(values.shift) > 0 ? '+' : ''}${values.shift}`,
+    }),
 });

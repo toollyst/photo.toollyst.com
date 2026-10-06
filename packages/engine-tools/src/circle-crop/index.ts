@@ -23,5 +23,5 @@ export const circleCrop = defineTool({
     area: { bind: 'crop.area', hint: 'Drag the frame on the photo.' },
     color: { bind: 'shape.color', label: 'Outside color' },
   },
-  summarize: () => 'Circle',
+  summarize: (_values, t) => t('Circle'),
 });

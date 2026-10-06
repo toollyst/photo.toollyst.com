@@ -53,5 +53,9 @@ export const lightLeak = defineTool({
     strength: { bind: 'leak.opacity', label: 'Strength' },
   },
   knobs: { corner: {}, color: {}, strength: {} },
-  summarize: (values) => `Leak from ${String(values.corner).replace('-', ' ')}`,
+  // "Leak from top left": the corner reads as its words.
+  summarize: (values, t) =>
+    t('Leak from {corner}', {
+      corner: t(String(values.corner).replace('-', ' ')),
+    }),
 });

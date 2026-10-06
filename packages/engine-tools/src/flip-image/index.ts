@@ -21,8 +21,8 @@ export const flipImage = defineTool({
     flipH: { bind: 'turn.flipH' },
     flipV: { bind: 'turn.flipV' },
   },
-  summarize: (values) =>
-    [values.flipH && 'Mirrored', values.flipV && 'Upside down']
+  summarize: (values, t) =>
+    [values.flipH && t('Mirrored'), values.flipV && t('Upside down')]
       .filter(Boolean)
-      .join(' · ') || 'No change',
+      .join(' · ') || t('No change'),
 });

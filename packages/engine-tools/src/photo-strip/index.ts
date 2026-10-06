@@ -85,10 +85,10 @@ export const photoStrip = defineTool({
       knobs: { text: { label: 'Caption' } },
     },
   ],
-  summarize: (values) =>
+  summarize: (values, t) =>
     values.layout === 'strip-3'
-      ? 'Strip of 3'
+      ? t('Strip of 3')
       : values.layout === 'double-strip'
-        ? '2 strips of 4'
-        : 'Strip of 4',
+        ? t('2 strips of 4')
+        : t('Strip of 4'),
 });

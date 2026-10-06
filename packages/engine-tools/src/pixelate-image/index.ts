@@ -20,8 +20,10 @@ export const pixelateImage = defineTool({
     shape: { bind: 'mosaic.shape' },
   },
   knobs: { size: {}, scope: {}, area: {} },
-  summarize: (values) =>
+  summarize: (values, t) =>
     values.scope === 'all'
-      ? `Pixels ${values.size}%`
-      : `Pixelate ${values.scope} the frame`,
+      ? t('Pixels {size}%', { size: values.size as number })
+      : values.scope === 'outside'
+        ? t('Pixelate outside the frame')
+        : t('Pixelate inside the frame'),
 });

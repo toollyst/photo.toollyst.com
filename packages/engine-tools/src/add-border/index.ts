@@ -16,5 +16,6 @@ export const addBorder = defineTool({
     color: { bind: 'frame.color' },
     radius: { bind: 'frame.radius' },
   },
-  summarize: (values) => `${values.size}% border`,
+  summarize: (values, t) =>
+    t('{size}% border', { size: values.size as number }),
 });

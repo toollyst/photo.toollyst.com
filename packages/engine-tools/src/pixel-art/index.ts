@@ -15,8 +15,11 @@ export const pixelArt = defineTool({
     size: { bind: 'pixels.size' },
     levels: { bind: 'pixels.levels' },
   },
-  summarize: (values) =>
+  summarize: (values, t) =>
     Number(values.levels) >= 2
-      ? `${values.size}% pixels · ${values.levels} levels`
-      : `${values.size}% pixels`,
+      ? t('{size}% pixels · {levels} levels', {
+          size: values.size as number,
+          levels: values.levels as number,
+        })
+      : t('{size}% pixels', { size: values.size as number }),
 });

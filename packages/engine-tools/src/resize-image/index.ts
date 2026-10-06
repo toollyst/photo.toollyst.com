@@ -30,18 +30,23 @@ export const resizeImage = defineTool({
     enlarge: { bind: 'size.enlarge' },
   },
   knobs: { mode: {}, scale: {}, width: {}, height: {}, longest: {} },
-  summarize: (values) => {
+  summarize: (values, t) => {
     switch (values.mode) {
       case 'scale':
         return `${values.scale}%`;
       case 'width':
-        return `${values.width} px wide`;
+        return t('{width} px wide', { width: values.width as number });
       case 'height':
-        return `${values.height} px tall`;
+        return t('{height} px tall', { height: values.height as number });
       case 'longest':
-        return `Longest side ${values.longest} px`;
+        return t('Longest side {longest} px', {
+          longest: values.longest as number,
+        });
       case 'fit':
-        return `Fit in ${values.width}×${values.height}`;
+        return t('Fit in {width}×{height}', {
+          width: values.width as number,
+          height: values.height as number,
+        });
       default:
         return `${values.width}×${values.height}`;
     }

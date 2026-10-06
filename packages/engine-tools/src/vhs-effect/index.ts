@@ -55,5 +55,6 @@ export const vhsEffect = defineTool({
       knobs: { text: { label: 'Label' } },
     },
   ],
-  summarize: (values) => `VHS · noise ${values.noise}%`,
+  summarize: (values, t) =>
+    t('VHS · noise {noise}%', { noise: values.noise as number }),
 });

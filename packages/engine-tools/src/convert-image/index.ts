@@ -35,5 +35,6 @@ export const convertImage = defineTool({
     quality: { bind: 'out.quality' },
     matte: { bind: 'out.matte' },
   },
-  summarize: (values) => `To ${formatLabel(values.format)}`,
+  summarize: (values, t) =>
+    t('To {format}', { format: formatLabel(values.format, t) }),
 });

@@ -34,5 +34,9 @@ export const tiltShift = defineTool({
     saturation: { bind: 'pop.saturation', label: 'Color boost' },
   },
   knobs: { area: {}, radius: {} },
-  summarize: (values) => `Blur ${values.radius}% · color +${values.saturation}`,
+  summarize: (values, t) =>
+    t('Blur {radius}% · color +{saturation}', {
+      radius: values.radius as number,
+      saturation: values.saturation as number,
+    }),
 });

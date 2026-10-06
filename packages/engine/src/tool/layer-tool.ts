@@ -33,7 +33,9 @@ export function layerTool(
     icon,
     layers: [{ id: 'layer', kind }],
     fields,
-    summarize: look.summarize ?? (() => `${spec.label} layer`),
+    summarize:
+      look.summarize ??
+      ((_values, t) => t('{label} layer', { label: t(spec.label) })),
     lab: true,
   };
   cache.set(kind, tool);

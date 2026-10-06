@@ -58,5 +58,9 @@ export const gridSplit = defineTool({
       hint: 'Drag the frame to choose the part of the photo to split.',
     },
   },
-  summarize: (values) => `${values.columns} × ${values.rows} tiles`,
+  summarize: (values, t) =>
+    t('{columns} × {rows} tiles', {
+      columns: values.columns as number,
+      rows: values.rows as number,
+    }),
 });

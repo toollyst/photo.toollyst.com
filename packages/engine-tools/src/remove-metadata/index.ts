@@ -18,5 +18,5 @@ export const removeMetadata = defineTool({
       hint: 'JPEG and WebP photos are saved again at this quality. PNG stays lossless.',
     },
   },
-  summarize: () => 'No location, camera or date',
+  summarize: (_values, t) => t('No location, camera or date'),
 });

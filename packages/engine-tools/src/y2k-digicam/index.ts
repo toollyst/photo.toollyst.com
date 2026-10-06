@@ -66,5 +66,6 @@ export const y2kDigicam = defineTool({
       knobs: { text: { label: 'Date stamp' } },
     },
   ],
-  summarize: (values) => `Digicam · noise ${values.noise}%`,
+  summarize: (values, t) =>
+    t('Digicam · noise {noise}%', { noise: values.noise as number }),
 });

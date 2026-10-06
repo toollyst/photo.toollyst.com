@@ -63,5 +63,9 @@ export const carouselSplitter = defineTool({
       hint: 'Drag the frame to choose the part of the panorama to use.',
     },
   },
-  summarize: (values) => `${values.slides} slides · ${values.shape}`,
+  summarize: (values, t) =>
+    t('{slides} slides · {shape}', {
+      slides: values.slides as number,
+      shape: values.shape as string,
+    }),
 });

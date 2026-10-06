@@ -3,6 +3,7 @@ import {
   type AnyTool,
   hasHeavyLayer,
   materialize,
+  plainText,
   valuesOf,
 } from '@photo/engine';
 import {
@@ -53,7 +54,7 @@ export function describeStep(photo: PhotoDocument, step: Step): JsonObject {
     toolId: step.toolId,
     name: tool?.name ?? step.toolId,
     ...(tool
-      ? { summary: tool.summarize(valuesOf(tool, step)) }
+      ? { summary: tool.summarize(valuesOf(tool, step), plainText) }
       : { note: 'This tool is not available.' }),
     hidden: !isStepOn(photo, step),
     locked: isStepLocked(photo, step),

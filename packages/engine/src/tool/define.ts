@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 
+import type { Translate } from '../core/translate';
 import type { Option, PropSpec } from '../schema';
 
 /*
@@ -91,8 +92,11 @@ export type ToolDefinition<
    * dragged there. Left out, every field is an input. Pro shows every field.
    */
   knobs?: { [K in keyof F]?: Knob };
-  /** Short text shown under the step name, e.g. "50% → 1200×800". */
-  summarize(values: { [K in keyof F]: unknown }): string;
+  /**
+   * Short text shown under the step name, e.g. "50% → 1200×800". Words go
+   * through `t`, so the line reads in the reader's language.
+   */
+  summarize(values: { [K in keyof F]: unknown }, t: Translate): string;
   /** Only listed in lab mode (engine layers exposed as raw tools). */
   lab?: boolean;
   /**

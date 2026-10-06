@@ -51,5 +51,6 @@ export const disposableCamera = defineTool({
       knobs: { text: { label: 'Date stamp' } },
     },
   ],
-  summarize: (values) => `Disposable · grain ${values.grain}%`,
+  summarize: (values, t) =>
+    t('Disposable · grain {grain}%', { grain: values.grain as number }),
 });

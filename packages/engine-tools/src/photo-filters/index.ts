@@ -1,8 +1,10 @@
-import { defineTool, FILTER_LOOKS } from '@photo/engine';
+import { defineTool, FILTER_LOOKS, type Translate } from '@photo/engine';
 import { SparklesIcon } from 'lucide-react';
 
-const lookLabel = (look: unknown) =>
-  FILTER_LOOKS.find((option) => option.value === look)?.label ?? 'Filter';
+const lookLabel = (look: unknown, t: Translate) => {
+  const option = FILTER_LOOKS.find((option) => option.value === look);
+  return option ? t(option.label) : t('Filter');
+};
 
 export const photoFilters = defineTool({
   id: 'photo-filters',
@@ -18,5 +20,5 @@ export const photoFilters = defineTool({
     look: { bind: 'look.look' },
     amount: { bind: 'look.amount' },
   },
-  summarize: (values) => `${lookLabel(values.look)} · ${values.amount}%`,
+  summarize: (values, t) => `${lookLabel(values.look, t)} · ${values.amount}%`,
 });

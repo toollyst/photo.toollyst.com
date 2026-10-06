@@ -18,6 +18,8 @@ export const cropImage = defineTool({
       hint: 'Drag the frame or its handles on the photo.',
     },
   },
-  summarize: (values) =>
-    values.aspect === 'free' ? 'Free crop' : `${values.aspect} crop`,
+  summarize: (values, t) =>
+    values.aspect === 'free'
+      ? t('Free crop')
+      : t('{aspect} crop', { aspect: values.aspect as string }),
 });

@@ -24,5 +24,5 @@ export const changeBackgroundColor = defineTool({
     color: { bind: 'cut.color' },
     edge: { bind: 'cut.edge' },
   },
-  summarize: (values) => `On ${String(values.color)}`,
+  summarize: (values, t) => t('On {color}', { color: String(values.color) }),
 });

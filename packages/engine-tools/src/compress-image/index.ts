@@ -25,5 +25,6 @@ export const compressImage = defineTool({
       ],
     },
   },
-  summarize: (values) => `${values.quality}% · ${formatLabel(values.format)}`,
+  summarize: (values, t) =>
+    `${values.quality}% · ${formatLabel(values.format, t)}`,
 });

@@ -29,5 +29,6 @@ export const blurFace = defineTool({
     feather: { bind: 'blur.feather' },
   },
   knobs: { area: {}, radius: {} },
-  summarize: (values) => `Blur ${values.radius}% inside the frame`,
+  summarize: (values, t) =>
+    t('Blur {radius}% inside the frame', { radius: values.radius as number }),
 });

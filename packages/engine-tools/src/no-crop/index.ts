@@ -23,5 +23,6 @@ export const noCrop = defineTool({
     color: { bind: 'pad.color', label: 'Padding color' },
     size: { bind: 'pad.size', label: 'Extra margin' },
   },
-  summarize: (values) => `Padded to ${values.aspect}`,
+  summarize: (values, t) =>
+    t('Padded to {aspect}', { aspect: values.aspect as string }),
 });

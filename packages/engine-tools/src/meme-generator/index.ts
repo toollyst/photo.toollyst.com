@@ -59,6 +59,6 @@ export const memeGenerator = defineTool({
       },
     },
   },
-  summarize: (values) =>
-    [values.top, values.bottom].filter(Boolean).join(' / ') || 'Meme',
+  summarize: (values, t) =>
+    [values.top, values.bottom].filter(Boolean).join(' / ') || t('Meme'),
 });

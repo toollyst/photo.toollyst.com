@@ -43,6 +43,6 @@ export const watermark = defineTool({
     font: { bind: 'mark.font' },
   },
   knobs: { text: {}, repeat: {}, opacity: {}, position: {}, placement: {} },
-  summarize: (values) =>
-    `${values.repeat ? 'Tiled' : values.position === 'free' ? 'Placed' : 'Corner'} · ${values.opacity}% · ${String(values.text)}`,
+  summarize: (values, t) =>
+    `${values.repeat ? t('Tiled') : values.position === 'free' ? t('Placed') : t('Corner')} · ${values.opacity}% · ${String(values.text)}`,
 });

@@ -59,10 +59,11 @@ export const adjustColors = defineTool({
     saturation: { ends: ['Gray', 'Vivid'] },
     temperature: { label: 'Warmth', ends: ['Cooler', 'Warmer'] },
   },
-  summarize: (values) =>
+  summarize: (values, t) =>
     listChanges(
       Object.entries(values)
         .filter(([, value]) => value !== 0)
-        .map(([key, value]) => signed(LABELS[key] ?? key, value)),
+        .map(([key, value]) => signed(t(LABELS[key] ?? key), value)),
+      t,
     ),
 });

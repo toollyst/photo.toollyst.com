@@ -43,8 +43,8 @@ export const removeBackground = defineTool({
     color: { bind: 'cut.color' },
     edge: { bind: 'cut.edge' },
   },
-  summarize: (values) =>
+  summarize: (values, t) =>
     values.background === 'color'
-      ? `On ${String(values.color)} · JPEG`
-      : 'Transparent · PNG',
+      ? `${t('On {color}', { color: String(values.color) })} · JPEG`
+      : `${t('Transparent')} · PNG`,
 });

@@ -39,13 +39,13 @@ export const toneCurve = defineTool({
   fields: {
     curve: { bind: 'curve.curve' },
   },
-  summarize: (values) => {
+  summarize: (values, t) => {
     const curve = values.curve as Curve;
     const bent = CURVE_CHANNELS.filter(
       (channel) => !isLinearCurve(curve[channel]),
     );
     return bent.length
-      ? `Curve · ${bent.map((channel) => NAMES[channel]).join(', ')}`
-      : 'Straight curve';
+      ? `${t('Curve')} · ${bent.map((channel) => t(NAMES[channel])).join(', ')}`
+      : t('Straight curve');
   },
 });

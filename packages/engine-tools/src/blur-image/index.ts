@@ -26,8 +26,10 @@ export const blurImage = defineTool({
     feather: { bind: 'blur.feather' },
   },
   knobs: { radius: {}, scope: {}, area: {} },
-  summarize: (values) =>
+  summarize: (values, t) =>
     values.scope === 'all'
-      ? `Blur ${values.radius}%`
-      : `Blur ${values.scope} the frame`,
+      ? t('Blur {radius}%', { radius: values.radius as number })
+      : values.scope === 'outside'
+        ? t('Blur outside the frame')
+        : t('Blur inside the frame'),
 });

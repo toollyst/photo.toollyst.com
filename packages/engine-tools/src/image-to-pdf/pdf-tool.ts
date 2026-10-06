@@ -37,10 +37,11 @@ export function pdfTool(tool: PdfTool): AnyTool {
       quality: { bind: 'pdf.quality' },
     },
     knobs: { photos: {}, size: {}, orientation: {} },
-    summarize: (values) => {
+    summarize: (values, t) => {
       const pages =
         1 + (Array.isArray(values.photos) ? values.photos.length : 0);
-      return `${pages} ${pages === 1 ? 'page' : 'pages'} · ${PAGE_LABELS[String(values.size)] ?? ''}`;
+      const size = PAGE_LABELS[String(values.size)];
+      return `${pages === 1 ? t('1 page') : t('{count} pages', { count: pages })} · ${size ? t(size) : ''}`;
     },
   });
 }

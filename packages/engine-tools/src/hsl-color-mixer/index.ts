@@ -58,13 +58,20 @@ export const hslColorMixer = defineTool({
     },
     ...sliders,
   },
-  summarize: (values: FormValues) =>
+  summarize: (values: FormValues, t) =>
     listChanges(
       MIXER_BANDS.flatMap((band) =>
         CHANNELS.flatMap((channel) => {
           const value = values[`${band.id}${channel.value}`];
-          return value ? signed(`${band.id} ${channel.short}`, value) : [];
+          if (!value) return [];
+          // "red sat": the color, then what of it changed.
+          const label = t('{color} {channel}', {
+            color: t(band.id),
+            channel: t(channel.short),
+          });
+          return signed(label, value);
         }),
       ),
+      t,
     ),
 });

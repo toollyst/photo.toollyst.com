@@ -30,6 +30,7 @@ export function sizeLimit(targetKB: number, description: string): AnyTool {
       targetKB: { bind: 'out.targetKB', label: 'Size limit' },
       shrink: { bind: 'out.shrink' },
     },
-    summarize: (values) => `Under ${values.targetKB} KB`,
+    summarize: (values, t) =>
+      t('Under {size} KB', { size: values.targetKB as number }),
   });
 }

@@ -27,12 +27,14 @@ export const rotateFlip = defineTool({
     background: { bind: 'turn.background' },
   },
   knobs: { rotate: {}, flipH: {}, flipV: {}, angle: {} },
-  summarize: (values) => {
+  summarize: (values, t) => {
     const parts = [];
     if (values.rotate) parts.push(`${values.rotate}°`);
-    if (values.flipH) parts.push('flipped');
-    if (values.flipV) parts.push('upside down');
-    if (values.angle) parts.push(`straightened ${values.angle}°`);
-    return parts.join(' · ') || 'No change';
+    if (values.flipH) parts.push(t('flipped'));
+    if (values.flipV) parts.push(t('upside down'));
+    if (values.angle) {
+      parts.push(t('straightened {angle}°', { angle: values.angle as number }));
+    }
+    return parts.join(' · ') || t('No change');
   },
 });

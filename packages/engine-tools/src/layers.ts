@@ -11,6 +11,7 @@ import {
   type PropSpec,
   stableStringify,
   type ToolDefinition,
+  type Translate,
 } from '@photo/engine';
 import {
   ArrowRightIcon,
@@ -57,7 +58,7 @@ type Look = {
   name: string;
   icon: ToolDefinition['icon'];
   /** What the layer holds, in a word or two. Blend changes follow it. */
-  lead?: (values: FormValues) => string;
+  lead?: (values: FormValues, t: Translate) => string;
 };
 
 const optionLabel = (spec: PropSpec, value: unknown) =>
@@ -66,25 +67,33 @@ const optionLabel = (spec: PropSpec, value: unknown) =>
       String(value))
     : String(value);
 
-const lower = (label: string) => label.charAt(0).toLowerCase() + label.slice(1);
+/**
+ * A label inside a line: "Opacity" reads "opacity". Only English is
+ * lowered; a translated label is said as it is.
+ */
+function lower(label: string, t: Translate) {
+  const said = t(label);
+  return said === label ? label.charAt(0).toLowerCase() + label.slice(1) : said;
+}
 
 /** One change as a short label, e.g. `shadows +40`, `Multiply`, `color #ff0000`. */
-function change(spec: PropSpec, value: unknown): string {
+function change(spec: PropSpec, value: unknown, t: Translate): string {
+  const label = lower(spec.label, t);
   switch (spec.type) {
     case 'number':
       return spec.min < 0
-        ? signed(lower(spec.label), value)
-        : `${lower(spec.label)} ${value}${spec.unit ?? ''}`;
+        ? signed(label, value)
+        : `${label} ${value}${spec.unit ?? ''}`;
     case 'select':
-      return optionLabel(spec, value);
+      return t(optionLabel(spec, value));
     case 'boolean':
-      return value ? lower(spec.label) : `no ${lower(spec.label)}`;
+      return value ? label : t('no {label}', { label });
     case 'color':
       return value === 'transparent'
-        ? `no ${lower(spec.label)}`
-        : `${lower(spec.label)} ${value}`;
+        ? t('no {label}', { label })
+        : `${label} ${value}`;
     default:
-      return lower(spec.label);
+      return label;
   }
 }
 
@@ -92,6 +101,7 @@ function change(spec: PropSpec, value: unknown): string {
 function changes(
   kind: string,
   values: FormValues,
+  t: Translate,
   only?: Set<string>,
 ): string[] {
   const spec = getLayerSpec(kind);
@@ -105,10 +115,12 @@ function changes(
       return [];
     }
     // The mask's kind says enough; its frame, points and strokes are details.
-    if (key === 'mask')
-      return [`${lower(optionLabel(prop, values[key]))} mask`];
+    if (key === 'mask') {
+      const mask = lower(optionLabel(prop, values[key]), t);
+      return [t('{kind} mask', { kind: mask })];
+    }
     if (key in MASK_PROPS) return [];
-    return [change(prop, values[key])];
+    return [change(prop, values[key], t)];
   });
 }
 
@@ -117,23 +129,26 @@ const LOOKS: Partial<Record<string, Look>> = {
   paint: {
     name: 'Paint',
     icon: BrushIcon,
-    lead: (values) => {
+    lead: (values, t) => {
       const count = (values.strokes as unknown[]).length;
-      return count === 1 ? '1 stroke' : `${count} strokes`;
+      return count === 1 ? t('1 stroke') : t('{count} strokes', { count });
     },
   },
   text: { name: 'Text', icon: TypeIcon },
   image: {
     name: 'Image',
     icon: ImageIcon,
-    lead: (values) =>
-      (values.photos as string[]).length ? 'Placed image' : 'Open an image too',
+    lead: (values, t) =>
+      (values.photos as string[]).length
+        ? t('Placed image')
+        : t('Open an image too'),
   },
   path: { name: 'Path', icon: PenToolIcon },
   shape: {
     name: 'Shape',
     icon: SquareIcon,
-    lead: (values) => optionLabel(layerSpecs.shape.props.shape, values.shape),
+    lead: (values, t) =>
+      t(optionLabel(layerSpecs.shape.props.shape, values.shape)),
   },
   fill: {
     name: 'Color fill',
@@ -148,9 +163,9 @@ const LOOKS: Partial<Record<string, Look>> = {
   lut: {
     name: 'LUT',
     icon: FileSlidersIcon,
-    lead: (values) => {
+    lead: (values, t) => {
       const { name, data } = values.lut as Lut;
-      return data ? fitName(name, 'LUT', 8) : 'No LUT yet';
+      return data ? fitName(name, 'LUT', 8) : t('No LUT yet');
     },
   },
   hue: { name: 'Hue & saturation', icon: RainbowIcon },
@@ -167,16 +182,16 @@ const LOOKS: Partial<Record<string, Look>> = {
 const BLEND_KEYS = new Set([...Object.keys(COMMON_PIXEL_PROPS), 'mask']);
 
 /** One line for the Steps row: what the layer holds, or what it changes. */
-function summarize(kind: string, values: FormValues): string {
+function summarize(kind: string, values: FormValues, t: Translate): string {
   // Text reads as itself, like the Add Text tool.
   if (kind === 'text') {
     const first = String(values.text).split('\n')[0];
-    return first.trim() ? `“${first}”` : 'No text yet';
+    return first.trim() ? `“${first}”` : t('No text yet');
   }
   const lead = LOOKS[kind]?.lead;
-  if (!lead) return listChanges(changes(kind, values));
-  const blend = changes(kind, values, BLEND_KEYS);
-  return listChanges([lead(values), ...blend]);
+  if (!lead) return listChanges(changes(kind, values, t), t);
+  const blend = changes(kind, values, t, BLEND_KEYS);
+  return listChanges([lead(values, t), ...blend], t);
 }
 
 /** The raw tool for a layer kind, named for people when it is a manual layer. */
@@ -184,7 +199,7 @@ export function manualLayerTool(kind: string): AnyTool | undefined {
   const look = LOOKS[kind];
   return layerTool(kind, look?.icon ?? LayersIcon, {
     name: look?.name,
-    summarize: (values) => summarize(kind, values),
+    summarize: (values, t) => summarize(kind, values, t),
   });
 }
 

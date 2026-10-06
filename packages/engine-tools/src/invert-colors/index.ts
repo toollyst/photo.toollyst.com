@@ -14,6 +14,8 @@ export const invertColors = defineTool({
   fields: {
     amount: { bind: 'negative.amount' },
   },
-  summarize: (values) =>
-    values.amount === 100 ? 'Inverted' : `Inverted ${values.amount}%`,
+  summarize: (values, t) =>
+    values.amount === 100
+      ? t('Inverted')
+      : t('Inverted {amount}%', { amount: values.amount as number }),
 });

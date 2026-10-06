@@ -30,5 +30,9 @@ export const glitchEffect = defineTool({
     },
   },
   knobs: { split: {}, tear: {}, seed: {} },
-  summarize: (values) => `Split ${values.split}% · ${values.slices} slices`,
+  summarize: (values, t) =>
+    t('Split {split}% · {slices} slices', {
+      split: values.split as number,
+      slices: values.slices as number,
+    }),
 });

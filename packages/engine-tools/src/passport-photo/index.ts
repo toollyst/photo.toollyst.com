@@ -55,8 +55,8 @@ export const passportPhoto = defineTool({
       hint: 'Drag the frame so the head sits in the middle, with a little space above it.',
     },
   },
-  summarize: (values) => {
+  summarize: (values, t) => {
     const size = sizeOf(values.document);
-    return `${size.label.split(' · ')[0]} · ${size.width}×${size.height}`;
+    return `${t(size.label).split(' · ')[0]} · ${size.width}×${size.height}`;
   },
 });

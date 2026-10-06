@@ -33,8 +33,8 @@ export const addLogo = defineTool({
     placement: { bind: 'logo.placement', label: 'Position' },
     opacity: { bind: 'logo.opacity' },
   },
-  summarize: (values) =>
+  summarize: (values, t) =>
     (values.logo as string[]).length
-      ? `Logo · ${values.opacity}%`
-      : 'Open a logo too',
+      ? t('Logo · {opacity}%', { opacity: values.opacity as number })
+      : t('Open a logo too'),
 });

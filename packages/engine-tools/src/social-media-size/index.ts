@@ -123,8 +123,8 @@ export const socialMediaSize = defineTool({
     },
   },
   knobs: { preset: {}, fit: {}, area: {} },
-  summarize: (values) => {
+  summarize: (values, t) => {
     const preset = presetOf(values.preset);
-    return `${preset.label} · ${preset.width}×${preset.height}`;
+    return `${t(preset.label)} · ${preset.width}×${preset.height}`;
   },
 });

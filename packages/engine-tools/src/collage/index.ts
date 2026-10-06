@@ -46,6 +46,8 @@ export const collage = defineTool({
     width: { bind: 'grid.width' },
   },
   knobs: { layout: {}, photos: {}, gap: {}, background: {} },
-  summarize: (values) =>
-    `${LAYOUT_NAMES[String(values.layout)] ?? 'Collage'} · ${(values.photos as string[]).length + 1} photos`,
+  summarize: (values, t) => {
+    const layout = LAYOUT_NAMES[String(values.layout)];
+    return `${layout ? t(layout) : t('Collage')} · ${t('{count} photos', { count: (values.photos as string[]).length + 1 })}`;
+  },
 });

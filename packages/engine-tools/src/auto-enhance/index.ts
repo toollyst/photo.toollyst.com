@@ -31,6 +31,6 @@ export const autoEnhance = defineTool({
     sharpen: { bind: 'crisp.amount', label: 'Sharpen' },
   },
   knobs: { amount: {} },
-  summarize: (values) =>
-    values.perChannel ? 'Auto tones and color' : 'Auto tones',
+  summarize: (values, t) =>
+    values.perChannel ? t('Auto tones and color') : t('Auto tones'),
 });

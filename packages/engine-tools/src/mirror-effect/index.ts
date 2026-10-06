@@ -14,5 +14,7 @@ export const mirrorEffect = defineTool({
   fields: {
     keep: { bind: 'mirror.keep' },
   },
-  summarize: (values) => `Mirror ${values.keep}`,
+  // "Mirror left": the kept side by its value, which is its word.
+  summarize: (values, t) =>
+    t('Mirror {side}', { side: t(String(values.keep)) }),
 });

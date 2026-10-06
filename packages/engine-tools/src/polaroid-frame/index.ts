@@ -44,5 +44,5 @@ export const polaroidFrame = defineTool({
       knobs: { text: { label: 'Caption' } },
     },
   ],
-  summarize: () => 'Polaroid frame',
+  summarize: (_values, t) => t('Polaroid frame'),
 });

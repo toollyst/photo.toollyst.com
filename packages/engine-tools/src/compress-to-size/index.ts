@@ -38,6 +38,6 @@ export const compressToSize = defineTool({
     },
     shrink: { bind: 'out.shrink' },
   },
-  summarize: (values) =>
-    `Under ${values.targetKB} KB · ${formatLabel(values.format)}`,
+  summarize: (values, t) =>
+    `${t('Under {size} KB', { size: values.targetKB as number })} · ${formatLabel(values.format, t)}`,
 });

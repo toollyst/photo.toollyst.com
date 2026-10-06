@@ -22,5 +22,6 @@ export const roundCorners = defineTool({
     radius: { bind: 'shape.radius', min: 0.5 },
     color: { bind: 'shape.color', label: 'Corner color' },
   },
-  summarize: (values) => `${values.radius}% corners`,
+  summarize: (values, t) =>
+    t('{radius}% corners', { radius: values.radius as number }),
 });

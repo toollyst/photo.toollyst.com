@@ -22,5 +22,6 @@ export const photoToSketch = defineTool({
     darkness: { bind: 'pencil.darkness' },
     color: { bind: 'pencil.color' },
   },
-  summarize: (values) => (values.color ? 'Colored pencil' : 'Pencil sketch'),
+  summarize: (values, t) =>
+    values.color ? t('Colored pencil') : t('Pencil sketch'),
 });

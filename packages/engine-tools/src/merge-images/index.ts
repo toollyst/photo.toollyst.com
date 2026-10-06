@@ -40,6 +40,6 @@ export const mergeImages = defineTool({
     width: { bind: 'join.width' },
   },
   knobs: { layout: {}, photos: {}, gap: {} },
-  summarize: (values) =>
-    `${values.layout === 'join-column' ? 'Top to bottom' : 'Side by side'} · ${(values.photos as string[]).length + 1} photos`,
+  summarize: (values, t) =>
+    `${values.layout === 'join-column' ? t('Top to bottom') : t('Side by side')} · ${t('{count} photos', { count: (values.photos as string[]).length + 1 })}`,
 });

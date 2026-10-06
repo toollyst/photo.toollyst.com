@@ -32,10 +32,12 @@ export const highlightsShadows = defineTool({
     whites: { bind: 'tone.whites' },
     blacks: { bind: 'tone.blacks' },
   },
-  summarize: (values) =>
+  // The keys read as their own labels: highlights, shadows, whites, blacks.
+  summarize: (values, t) =>
     listChanges(
       Object.entries(values)
         .filter(([, value]) => value !== 0)
-        .map(([key, value]) => signed(key, value)),
+        .map(([key, value]) => signed(t(key), value)),
+      t,
     ),
 });
