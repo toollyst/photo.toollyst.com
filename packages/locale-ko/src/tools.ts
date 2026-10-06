@@ -186,7 +186,7 @@ export const tools: Messages = {
   'Photo Collage': '사진 콜라주',
   'Put several open photos together in a grid or mosaic, with gaps, margins, rounded corners and a background color.':
     '열린 사진 여러 장을 격자나 모자이크로 모읍니다. 간격, 여백, 둥근 모서리, 배경 색을 정할 수 있습니다.',
-  'Photo Booth Strip': '네컷 사진',
+  'Photo Booth Strip': '네컷사진',
   'Make a photo booth strip from three or four photos, with a colored frame and a caption at the bottom.':
     '사진 서너 장으로 포토부스 스트립을 만듭니다. 색 프레임과 아래쪽 캡션이 들어갑니다.',
   'Merge Images': '이미지 합치기',
@@ -198,9 +198,9 @@ export const tools: Messages = {
   'Carousel Splitter': '캐러셀 분할',
   'Cut a wide photo or panorama into equal slides for a seamless Instagram carousel that scrolls as one picture.':
     '넓은 사진이나 파노라마를 같은 크기의 슬라이드로 잘라, 한 장처럼 이어서 넘어가는 Instagram 캐러셀을 만듭니다.',
-  'Split Image into Grid': '이미지 격자 분할',
+  'Split Image into Grid': '이미지 그리드 분할',
   'Cut one photo into a grid of tiles, such as a 3 × 3 Instagram profile grid, and download them numbered in order.':
-    '사진 한 장을 3 × 3 Instagram 프로필 격자처럼 여러 타일로 자르고, 순서대로 번호를 붙여 다운로드합니다.',
+    '사진 한 장을 3 × 3 Instagram 프로필 그리드처럼 여러 타일로 자르고, 순서대로 번호를 붙여 다운로드합니다.',
   'Image to PDF': '이미지를 PDF로',
   'Put one or more photos into a single PDF, one photo per page, on A4, Letter or pages the size of each photo.':
     '사진 한 장 이상을 PDF 하나로 만듭니다. 한 페이지에 사진 한 장씩, A4, 레터 또는 사진 크기의 페이지에 넣습니다.',
@@ -215,7 +215,7 @@ export const tools: Messages = {
   'Convert Image': '이미지 변환',
   'Change a photo to JPEG, PNG or WebP. Transparent areas get a background color when the format has no transparency.':
     '사진을 JPEG, PNG, WebP로 바꿉니다. 투명도가 없는 형식에서는 투명한 부분이 배경 색으로 채워집니다.',
-  'Remove Metadata': '메타데이터 제거',
+  'Remove Metadata': '메타데이터 삭제',
   'Save a copy of a photo without its hidden details: GPS location, camera, date taken and other EXIF data.':
     '사진에 숨어 있는 정보(GPS 위치, 카메라, 촬영 날짜, 그 밖의 EXIF 데이터)를 뺀 사본을 저장합니다.',
   'HEIC to JPG': 'HEIC를 JPG로',
@@ -308,7 +308,8 @@ export const tools: Messages = {
   Flatter: '밋밋하게',
   Punchier: '강렬하게',
   Gray: '회색',
-  Vivid: '생생하게',
+  Vivid: '비비드',
+  'Vivid {{slider-end}}': '생생하게',
   Warmth: '따뜻함',
   Cooler: '차갑게',
   Warmer: '따뜻하게',
@@ -484,8 +485,8 @@ export const tools: Messages = {
   Filter: '필터',
   Film: '필름',
   'Golden hour': '골든 아워',
-  Warm: '따뜻하게',
-  Cool: '차갑게',
+  Warm: '웜',
+  Cool: '쿨',
   Chrome: '크롬',
   Invert: '반전',
   'Strip of 3': '3컷 스트립',

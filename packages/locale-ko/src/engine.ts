@@ -321,9 +321,9 @@ export const engine: Messages = {
   Film: '필름',
   Faded: '페이드',
   'Golden hour': '골든 아워',
-  Warm: '따뜻하게',
-  Cool: '차갑게',
-  Vivid: '생생하게',
+  Warm: '웜',
+  Cool: '쿨',
+  Vivid: '비비드',
   Chrome: '크롬',
   Invert: '반전',
 
