@@ -1,0 +1,628 @@
+import type { Messages } from './messages';
+
+// packages/engine: layer names, setting labels, hints and options.
+export const engine: Messages = {
+  // tool/define.ts: the tool categories
+  Edit: '편집',
+  Adjust: '보정',
+  Effects: '효과',
+  Text: '텍스트',
+  'Combine & split': '합치기·나누기',
+  Convert: '변환',
+  Info: '정보',
+
+  // tool/layer-tool.ts: a manual layer's line in the Layers window
+  '{label} layer': '{label} 레이어',
+
+  // Words many layers share
+  Color: '색',
+  Size: '크기',
+  Width: '너비',
+  Height: '높이',
+  Background: '배경',
+  Fill: '채우기',
+  Shape: '도형',
+  Rectangle: '사각형',
+  Ellipse: '타원',
+  Gradient: '그라데이션',
+  Contrast: '대비',
+  Saturation: '채도',
+  Hue: '색상',
+  Shadows: '섀도',
+  Highlights: '하이라이트',
+  Strength: '강도',
+  Amount: '양',
+  Seed: '시드',
+  Fit: '맞춤',
+  Stretch: '늘이기',
+  Margin: '여백',
+  Angle: '각도',
+  Placement: '배치',
+  None: '없음',
+  Quality: '품질',
+  Image: '이미지',
+  Left: '왼쪽',
+  Center: '가운데',
+  Right: '오른쪽',
+  'Aspect ratio': '가로세로 비율',
+  'Corner radius': '모서리 둥글기',
+  'Fill the box': '상자 채우기',
+  'A share of the shorter side of the image.':
+    '이미지 짧은 변에 대한 비율입니다.',
+  'Drag it on the photo. The corners resize it, the round handle turns it.':
+    '사진 위에서 끌어 옮기세요. 모서리로 크기를 바꾸고, 둥근 핸들로 회전합니다.',
+
+  // layers/define.ts: what every pixel layer has
+  Opacity: '불투명도',
+  'How strongly this layer shows over what is under it.':
+    '이 레이어가 아래 그림 위에 얼마나 진하게 보이는지 정합니다.',
+  'Blend mode': '블렌드 모드',
+  Normal: '표준',
+  Multiply: '곱하기',
+  Screen: '스크린',
+  Overlay: '오버레이',
+  Darken: '어둡게',
+  Lighten: '밝게',
+  'Color dodge': '색상 닷지',
+  'Color burn': '색상 번',
+  'Hard light': '하드 라이트',
+  'Soft light': '소프트 라이트',
+  Difference: '차이',
+  Exclusion: '제외',
+  Luminosity: '광도',
+
+  // layers/mask.ts
+  Mask: '마스크',
+  'Shows this layer only on part of the photo.':
+    '이 레이어를 사진의 일부에만 표시합니다.',
+  'Linear gradient': '선형 그라데이션',
+  Subject: '피사체',
+  Brush: '브러시',
+  'Mask frame': '마스크 프레임',
+  'Drag the frame on the photo.': '사진 위의 프레임을 끌어 조절하세요.',
+  'Full effect at the first point, fading to none at the second. Drag the points on the photo.':
+    '첫 번째 점에서는 효과가 모두 적용되고, 두 번째 점으로 갈수록 사라집니다. 사진 위의 점을 끌어 옮기세요.',
+  'Brush strokes': '브러시 획',
+  'Paint on the photo where this layer shows. Erase takes strokes back.':
+    '이 레이어가 보일 곳을 사진 위에 칠하세요. 지우기로 칠한 획을 되돌립니다.',
+  'Mask soft edge': '마스크 페더',
+  'Invert mask': '마스크 반전',
+
+  // layers/region.ts
+  'Apply to': '적용 범위',
+  Everywhere: '전체',
+  Inside: '안쪽',
+  Outside: '바깥쪽',
+  Frame: '프레임',
+  'Soft edge': '페더',
+
+  // layers/options.ts
+  Free: '자유',
+  'Same as original': '원본과 같게',
+
+  // crop
+  Crop: '자르기',
+  'Keeps an area of the image. A fixed ratio shrinks the area to fit.':
+    '이미지의 한 영역만 남깁니다. 비율을 고정하면 영역이 그 비율에 맞게 줄어듭니다.',
+  Area: '영역',
+  'Any ratio written as width:height works, e.g. 1080:566.':
+    '1080:566처럼 너비:높이로 쓴 비율이면 무엇이든 됩니다.',
+
+  // transform
+  'Rotate and flip': '회전 및 뒤집기',
+  'Turns the image in quarter turns, mirrors it or straightens it.':
+    '이미지를 90°씩 돌리거나, 뒤집거나, 수평을 맞춥니다.',
+  Rotate: '회전',
+  'Flip horizontally': '좌우 뒤집기',
+  'Flip vertically': '상하 뒤집기',
+  Straighten: '수평 맞추기',
+  Edges: '가장자리',
+  'Straightening leaves empty corners. Crop them off or grow the canvas.':
+    '수평을 맞추면 모서리가 비게 됩니다. 잘라 내거나 캔버스를 넓히세요.',
+  'Crop to fill': '잘라서 채우기',
+  'Expand canvas': '캔버스 확장',
+  'Corner color': '모서리 색',
+
+  // resize
+  Resize: '크기 조절',
+  'Changes the image size in pixels.': '이미지 크기를 픽셀 단위로 바꿉니다.',
+  'Resize by': '조절 기준',
+  Percentage: '퍼센트',
+  'Longest side': '긴 변',
+  'Fit inside a box': '상자 안에 맞춤',
+  'Exact size': '정확한 크기',
+  Scale: '배율',
+  'What happens when the photo has a different shape from the size.':
+    '사진의 비율이 지정한 크기와 다를 때 맞추는 방법입니다.',
+  'Fill and crop': '채우고 자르기',
+  'Fit with padding': '여백 두고 맞춤',
+  'Padding color': '여백 색',
+  'Allow enlarging': '확대 허용',
+  'When off, photos smaller than the size are left as they are.':
+    '끄면 지정한 크기보다 작은 사진은 그대로 둡니다.',
+  Resampling: '리샘플링',
+  Smooth: '부드럽게',
+  Balanced: '균형',
+  Fast: '빠르게',
+  Pixelated: '픽셀 그대로',
+
+  // border
+  Border: '테두리',
+  'Adds space around the image, pads it to a ratio and rounds the corners.':
+    '이미지 둘레에 여백을 더하고, 비율에 맞게 여백을 채우고, 모서리를 둥글게 합니다.',
+  Even: '균일',
+  'Pad to a ratio': '비율에 맞춰 여백',
+  'Extra at the bottom': '아래쪽 추가 여백',
+  'More space below the photo, like a Polaroid.':
+    '폴라로이드처럼 사진 아래에 여백을 더 둡니다.',
+  'A share of the shorter side. 50% makes a circle or a pill.':
+    '짧은 변에 대한 비율입니다. 50%면 원이나 알약 모양이 됩니다.',
+
+  // collage
+  Collage: '콜라주',
+  'Lays this photo out with other open photos in a grid, a strip or a mosaic.':
+    '이 사진을 열려 있는 다른 사진과 함께 격자, 스트립, 모자이크로 배치합니다.',
+  Layout: '레이아웃',
+  'Joined side by side': '옆으로 이어 붙이기',
+  'Joined top to bottom': '아래로 이어 붙이기',
+  'Side by side': '좌우 나란히',
+  Stacked: '위아래로',
+  'Three across': '가로 3장',
+  '2 × 2 grid': '2 × 2 격자',
+  '3 × 2 grid': '3 × 2 격자',
+  '3 × 3 grid': '3 × 3 격자',
+  'One big, two small': '1장 크게, 2장 작게',
+  'One wide, three below': '1장 넓게, 아래 3장',
+  'Photo strip of 4': '4컷 스트립',
+  'Photo strip of 3': '3컷 스트립',
+  'Two photo strips': '스트립 2줄',
+  'Other photos': '다른 사진',
+  'This photo takes the first spot. Pick open photos for the rest.':
+    '이 사진이 첫 자리에 들어갑니다. 나머지 자리는 열려 있는 사진에서 고르세요.',
+  'Cell shape': '칸 모양',
+  'Like this photo': '이 사진과 같게',
+  'Fill cells': '칸 채우기',
+  'Show whole photos': '사진 전체 표시',
+  Gap: '간격',
+  'Space between photos, as a share of the width.':
+    '사진 사이의 간격이며, 너비에 대한 비율입니다.',
+  'Outer margin': '바깥 여백',
+
+  // board
+  Layer: '레이어',
+  'A layer to put text, shapes, images and effects on. Its opacity, blend mode and mask apply to everything on it, and its effects touch only its own content.':
+    '텍스트, 도형, 이미지, 효과를 올려놓는 레이어입니다. 불투명도, 블렌드 모드, 마스크는 레이어 위의 모든 것에 적용되고, 효과는 이 레이어의 내용에만 적용됩니다.',
+
+  // adjust
+  'Light and color corrections.': '빛과 색을 보정합니다.',
+  Exposure: '노출',
+  'Brightens or darkens like more or less light.':
+    '빛이 많거나 적은 것처럼 밝게 또는 어둡게 합니다.',
+  Brightness: '밝기',
+  Vibrance: '생동감',
+  'Boosts muted colors more than strong ones.':
+    '강한 색보다 흐린 색을 더 살립니다.',
+  Temperature: '색온도',
+  'Cooler (blue) or warmer (yellow).':
+    '더 차갑게(파랑) 또는 더 따뜻하게(노랑) 합니다.',
+  Tint: '틴트',
+  'Greener or more magenta.': '초록 또는 마젠타 쪽으로 옮깁니다.',
+
+  // tone
+  Tone: '톤',
+  'Brightens or darkens the dark and bright parts of a photo separately.':
+    '사진의 어두운 부분과 밝은 부분을 따로 밝게 하거나 어둡게 합니다.',
+  'Brings back detail in bright areas like skies (left), or brightens them (right).':
+    '하늘처럼 밝은 부분의 디테일을 되살리거나(왼쪽) 더 밝게 합니다(오른쪽).',
+  'Lifts detail out of dark areas (right), or deepens them (left).':
+    '어두운 부분의 디테일을 살리거나(오른쪽) 더 짙게 합니다(왼쪽).',
+  Whites: '화이트',
+  'Sets how bright the brightest parts get.':
+    '가장 밝은 부분이 얼마나 밝아질지 정합니다.',
+  Blacks: '블랙',
+  'Sets how dark the darkest parts get.':
+    '가장 어두운 부분이 얼마나 어두워질지 정합니다.',
+
+  // levels
+  Levels: '레벨',
+  'Sets the black and white points. Auto finds them from the photo, which fixes flat or hazy shots.':
+    '블랙 포인트와 화이트 포인트를 정합니다. 자동은 사진에서 찾아 주어, 밋밋하거나 뿌연 사진을 바로잡습니다.',
+  Automatic: '자동',
+  'Fix color cast': '색 치우침 보정',
+  'Balances red, green and blue separately, which removes yellow or blue tints.':
+    '빨강, 초록, 파랑을 따로 맞춰 노랗거나 푸른 색조를 없앱니다.',
+  Clip: '클리핑',
+  'Share of the darkest and brightest pixels allowed to turn pure black or white.':
+    '완전한 검정이나 흰색이 되어도 되는 가장 어두운 픽셀과 가장 밝은 픽셀의 비율입니다.',
+  'Black point': '블랙 포인트',
+  'White point': '화이트 포인트',
+  Midtones: '중간 톤',
+  'Above 1 brightens the middle tones, below 1 darkens them.':
+    '1보다 크면 중간 톤이 밝아지고, 1보다 작으면 어두워집니다.',
+
+  // curve
+  Curves: '커브',
+  'Remaps tones along a curve: an S shape adds contrast, raising the black end fades it, and a single channel tints the shadows or highlights.':
+    '커브를 따라 톤을 바꿉니다. S자 모양은 대비를 더하고, 검정 쪽 끝을 올리면 바랜 느낌이 나며, 채널 하나만 바꾸면 섀도나 하이라이트에 색이 돕니다.',
+  Curve: '커브',
+  'Drag a point to bend the curve. Press on the line to add a point; drag one off the box, or press Delete, to remove it. The two ends stay.':
+    '점을 끌어 커브를 구부리세요. 선을 누르면 점이 추가되고, 점을 상자 밖으로 끌거나 Delete를 누르면 삭제됩니다. 양 끝 점은 남습니다.',
+
+  // lut
+  'Recolors the photo through a color lookup table from a .cube file, the format video and photo apps export looks in.':
+    '.cube 파일의 색 조회 테이블로 사진의 색을 바꿉니다. 영상·사진 앱이 색감을 내보낼 때 쓰는 형식입니다.',
+  'LUT file': 'LUT 파일',
+  'A .cube file, 3D or 1D. Big tables are resampled to 17 points per side, a common LUT size.':
+    '3D 또는 1D .cube 파일입니다. 큰 테이블은 흔히 쓰는 LUT 크기인 한 변 17점으로 다시 샘플링합니다.',
+
+  // hue
+  'Turns every color around the color wheel, or tints the whole photo one color.':
+    '모든 색을 색상환을 따라 돌리거나, 사진 전체를 한 가지 색으로 물들입니다.',
+  Mode: '모드',
+  'Shift hue': '색상 이동',
+  Colorize: '색 입히기',
+  'A position on the color wheel: 0 is red, 120 green, 240 blue.':
+    '색상환에서의 위치입니다. 0은 빨강, 120은 초록, 240은 파랑입니다.',
+  'Color strength': '색 강도',
+  Lightness: '명도',
+
+  // mixer
+  'Color mixer': '색 혼합',
+  'Changes the hue, saturation and brightness of one color at a time, like only the blues of a sky.':
+    '하늘의 파란색만 바꾸듯이, 한 번에 한 가지 색의 색상, 채도, 밝기를 바꿉니다.',
+  Red: '빨강',
+  Orange: '주황',
+  Yellow: '노랑',
+  Green: '초록',
+  Aqua: '청록',
+  Blue: '파랑',
+  Purple: '보라',
+  Magenta: '마젠타',
+  'Red hue': '빨강 색상',
+  'Red saturation': '빨강 채도',
+  'Red luminance': '빨강 광도',
+  'Orange hue': '주황 색상',
+  'Orange saturation': '주황 채도',
+  'Orange luminance': '주황 광도',
+  'Yellow hue': '노랑 색상',
+  'Yellow saturation': '노랑 채도',
+  'Yellow luminance': '노랑 광도',
+  'Green hue': '초록 색상',
+  'Green saturation': '초록 채도',
+  'Green luminance': '초록 광도',
+  'Aqua hue': '청록 색상',
+  'Aqua saturation': '청록 채도',
+  'Aqua luminance': '청록 광도',
+  'Blue hue': '파랑 색상',
+  'Blue saturation': '파랑 채도',
+  'Blue luminance': '파랑 광도',
+  'Purple hue': '보라 색상',
+  'Purple saturation': '보라 채도',
+  'Purple luminance': '보라 광도',
+  'Magenta hue': '마젠타 색상',
+  'Magenta saturation': '마젠타 채도',
+  'Magenta luminance': '마젠타 광도',
+  'Turns this color toward its neighbours.':
+    '이 색을 이웃한 색 쪽으로 돌립니다.',
+  'Makes this color stronger or grayer.':
+    '이 색을 더 진하게 또는 더 회색에 가깝게 합니다.',
+  'Makes this color brighter or darker.':
+    '이 색을 더 밝게 또는 더 어둡게 합니다.',
+
+  // filter
+  Filter: '필터',
+  'A ready-made color look, mixed in by strength.':
+    '미리 만든 색감을 강도만큼 입힙니다.',
+  Look: '색감',
+  'Black & white': '흑백',
+  Noir: '누아르',
+  Sepia: '세피아',
+  Vintage: '빈티지',
+  Film: '필름',
+  Faded: '페이드',
+  'Golden hour': '골든 아워',
+  Warm: '따뜻하게',
+  Cool: '차갑게',
+  Vivid: '생생하게',
+  Chrome: '크롬',
+  Invert: '반전',
+
+  // duotone
+  Duotone: '듀오톤',
+  'Maps the dark parts to one color and the light parts to another.':
+    '어두운 부분은 한 색으로, 밝은 부분은 다른 색으로 바꿉니다.',
+
+  // gradient
+  'Paints a two-color gradient over the image, mixed in with a blend mode: color washes, light leaks, sky tints.':
+    '이미지 위에 두 가지 색의 그라데이션을 칠하고 블렌드 모드로 섞습니다. 색 입히기, 빛샘, 하늘 색조에 씁니다.',
+  Linear: '선형',
+  Radial: '방사형',
+  'Start color': '시작 색',
+  'End color': '끝 색',
+  Direction: '방향',
+  'Center across': '가로 중심',
+  'Center down': '세로 중심',
+  Reach: '범위',
+  'How far the gradient spreads before it reaches the end color.':
+    '끝 색에 닿기까지 그라데이션이 퍼지는 거리입니다.',
+  Mix: '혼합',
+  'How the gradient mixes with the photo. Screen lightens, multiply darkens.':
+    '그라데이션이 사진과 섞이는 방식입니다. 스크린은 밝게, 곱하기는 어둡게 합니다.',
+
+  // fill
+  'Color fill': '색 채우기',
+  'Covers the image with one color. Lower its opacity or pick a blend mode to tint the photo.':
+    '이미지를 한 가지 색으로 덮습니다. 불투명도를 낮추거나 블렌드 모드를 골라 사진에 색을 입히세요.',
+
+  // blur
+  Blur: '블러',
+  'Softens the image, everywhere or only inside or outside a frame.':
+    '이미지를 흐리게 합니다. 전체에, 또는 프레임 안쪽이나 바깥쪽에만 적용합니다.',
+
+  // cutout
+  Cutout: '배경 제거',
+  'Finds the main subject with an AI model that runs on the device, then clears, recolors or blurs the background.':
+    '기기에서 실행되는 AI 모델로 주요 피사체를 찾은 뒤, 배경을 지우거나 색을 바꾸거나 흐리게 합니다.',
+  Transparent: '투명',
+  Blurred: '블러',
+  'Background color': '배경 색',
+  'Blur strength': '블러 강도',
+  'Edge sharpness': '가장자리 선명도',
+  'Low keeps soft edges such as hair. High cuts cleanly.':
+    '낮추면 머리카락 같은 부드러운 가장자리가 남고, 높이면 깔끔하게 잘립니다.',
+  'Loading the background remover…': '배경 제거 모델 불러오는 중…',
+  'Finding the subject…': '피사체 찾는 중…',
+  'Couldn’t load the background remover. Check your connection and try again.':
+    '배경 제거 모델을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
+
+  // sharpen
+  Sharpen: '선명하게',
+  'Crisper edges and detail (unsharp mask).':
+    '가장자리와 디테일을 더 또렷하게 합니다(언샤프 마스크).',
+  Radius: '반경',
+  'Small values sharpen fine detail; larger ones add punch.':
+    '작은 값은 미세한 디테일을 선명하게 하고, 큰 값은 힘을 더합니다.',
+  Threshold: '한계값',
+  'Leaves smooth areas such as skin and sky alone.':
+    '피부나 하늘 같은 매끈한 부분은 그대로 둡니다.',
+
+  // pixelate
+  Pixelate: '픽셀화',
+  'Turns the image into big square pixels, with optional fewer colors.':
+    '이미지를 큰 정사각형 픽셀로 바꿉니다. 색 수를 줄일 수도 있습니다.',
+  'Pixel size': '픽셀 크기',
+  'A share of the longer side of the image.': '이미지 긴 변에 대한 비율입니다.',
+  'Colors per channel': '채널당 색 수',
+  '0 keeps every color. 2–8 gives a retro, poster look.':
+    '0이면 모든 색을 유지합니다. 2–8이면 레트로 포스터 느낌이 납니다.',
+
+  // halftone
+  Halftone: '하프톤',
+  'Redraws the image as printed dots, bigger where it is darker.':
+    '이미지를 인쇄 망점으로 다시 그립니다. 어두울수록 점이 커집니다.',
+  'Dot spacing': '점 간격',
+  'Screen angle': '망점 각도',
+  Ink: '잉크',
+  Paper: '종이',
+
+  // sketch
+  'Pencil sketch': '연필 스케치',
+  'Turns the photo into a pencil drawing from its edges and shading.':
+    '사진의 윤곽과 음영으로 연필 그림을 만듭니다.',
+  'Line width': '선 굵기',
+  'Small values give fine lines, larger ones soft, broad shading.':
+    '작은 값은 가는 선을, 큰 값은 부드럽고 넓은 음영을 만듭니다.',
+  Darkness: '진하기',
+  'Keep colors': '색 유지',
+  'Colored pencil instead of graphite.': '흑연 대신 색연필로 그립니다.',
+
+  // glitch
+  Glitch: '글리치',
+  'Digital damage: color channels pulled apart, torn horizontal slices and scan lines.':
+    '디지털 손상 효과입니다. 색 채널이 어긋나고, 가로 조각이 찢기고, 주사선이 생깁니다.',
+  'Color split': '색 분리',
+  'How far red and blue slide apart, as a share of the width.':
+    '빨강과 파랑이 벌어지는 거리이며, 너비에 대한 비율입니다.',
+  'Torn slices': '찢긴 조각',
+  'Tear distance': '찢김 거리',
+  'Scan lines': '주사선',
+
+  // mirror
+  Mirror: '미러',
+  'Reflects one half of the image onto the other for a symmetrical picture, or one quarter into all four.':
+    '이미지의 한쪽 절반을 반대쪽에 비춰 대칭 그림을 만들거나, 4분의 1을 네 곳 모두에 비춥니다.',
+  Reflect: '반사',
+  'Left onto right': '왼쪽을 오른쪽에',
+  'Right onto left': '오른쪽을 왼쪽에',
+  'Top onto bottom': '위쪽을 아래쪽에',
+  'Bottom onto top': '아래쪽을 위쪽에',
+  'Top left into all four': '왼쪽 위를 네 곳에',
+
+  // grain
+  Grain: '그레인',
+  'Film-like noise. The same seed always gives the same grain.':
+    '필름 같은 노이즈입니다. 시드가 같으면 늘 같은 그레인이 나옵니다.',
+  'Grain size': '그레인 크기',
+  'Colored grain': '컬러 그레인',
+  'Off is gray grain, like black and white film.':
+    '끄면 흑백 필름 같은 회색 그레인입니다.',
+
+  // vignette
+  Vignette: '비네팅',
+  'Darkens (or lightens) the edges to draw the eye to the middle.':
+    '가장자리를 어둡게(또는 밝게) 해서 시선을 가운데로 모읍니다.',
+  'Below 0 lightens the edges instead.': '0보다 작으면 가장자리를 밝게 합니다.',
+  'How much of the middle stays untouched.':
+    '가운데가 얼마나 그대로 남는지 정합니다.',
+  Softness: '부드러움',
+  Roundness: '둥글기',
+  '0 follows the shape of the photo, 100 is a circle.':
+    '0은 사진 모양을 따르고, 100은 원입니다.',
+
+  // image
+  'Places another open photo, like a logo or a sticker, anywhere on this one.':
+    '로고나 스티커처럼 열려 있는 다른 사진을 이 사진 위 원하는 곳에 놓습니다.',
+  'Open it next to this photo, then pick it here.':
+    '이 사진과 함께 연 다음 여기에서 고르세요.',
+  'Whole image': '이미지 전체',
+
+  // path
+  Path: '패스',
+  'Draws a vector path, as a pen tool makes it: straight and curved lines, open or closed, filled and outlined.':
+    '펜 도구로 만드는 벡터 패스를 그립니다. 직선과 곡선, 열린 패스와 닫힌 패스를 그리고, 채우기와 윤곽선을 넣습니다.',
+  'Draw it with the pen (P), and edit its points on the canvas.':
+    '펜(P)으로 그리고, 캔버스에서 점을 편집하세요.',
+  'Fill type': '채우기 유형',
+  'Gradient end': '그라데이션 끝 색',
+  'Gradient angle': '그라데이션 각도',
+  Holes: '구멍',
+  'Where a path crosses itself or one shape sits inside another: Even-odd leaves a hole, Fill all fills it.':
+    '패스가 스스로 교차하거나 도형 안에 다른 도형이 있을 때, 짝홀은 구멍을 남기고 모두 채우기는 채웁니다.',
+  'Even-odd': '짝홀',
+  'Fill all': '모두 채우기',
+  Outline: '윤곽선',
+  'Width of the outline, as a share of the photo’s shorter side.':
+    '윤곽선 굵기이며, 사진 짧은 변에 대한 비율입니다.',
+  'Outline color': '윤곽선 색',
+  'Outline style': '윤곽선 스타일',
+  Solid: '실선',
+  Dashed: '파선',
+  Dotted: '점선',
+
+  // shape
+  'Draws a shape over the photo: a rectangle, an ellipse, a line, a polygon, a star, an arrow or a speech bubble, filled with a color or a gradient, with a solid, dashed or dotted outline.':
+    '사진 위에 도형을 그립니다. 사각형, 타원, 선, 다각형, 별, 화살표, 말풍선을 색이나 그라데이션으로 채우고, 실선·파선·점선 윤곽선을 넣습니다.',
+  Line: '선',
+  Polygon: '다각형',
+  Star: '별',
+  Arrow: '화살표',
+  'Speech bubble': '말풍선',
+  Points: '꼭짓점',
+  'Sides of a polygon, or points of a star.':
+    '다각형의 변 수 또는 별의 꼭짓점 수입니다.',
+  'Star depth': '별 깊이',
+  'How far the star’s inner corners reach in, as a share of its size.':
+    '별의 안쪽 꼭짓점이 들어가는 깊이이며, 크기에 대한 비율입니다.',
+  'Round corners': '둥근 모서리',
+
+  // paint
+  Paint: '페인트',
+  'Brush strokes painted on the photo, each in its own color and softness. The eraser takes paint away.':
+    '사진 위에 칠한 브러시 획입니다. 획마다 색과 부드러움이 따로 있고, 지우개로 지웁니다.',
+  Strokes: '획',
+
+  // text
+  'Writes text on the image: captions, memes, watermarks and date stamps. Uses fonts the device already has.':
+    '이미지에 텍스트를 씁니다. 캡션, 밈, 워터마크, 날짜 표시에 씁니다. 기기에 이미 있는 글꼴을 사용합니다.',
+  Font: '글꼴',
+  'This device': '이 기기',
+  Sans: '고딕',
+  Serif: '명조',
+  Display: '장식',
+  Mono: '고정폭',
+  Korean: '한글',
+  Weight: '굵기',
+  Regular: '보통',
+  Bold: '굵게',
+  // Also the black of a new canvas (editor-photo): 블랙 reads right in both.
+  Black: '블랙',
+  'All caps': '대문자',
+  Align: '정렬',
+  'How the lines line up. Auto follows where the text sits.':
+    '줄을 맞추는 방식입니다. 자동은 텍스트가 놓인 위치를 따릅니다.',
+  Auto: '자동',
+  'Line spacing': '줄 간격',
+  'Distance between lines, per line of text.':
+    '줄 사이의 거리입니다. 텍스트 한 줄의 높이가 1입니다.',
+  'Letter spacing': '자간',
+  'Room between letters, as a share of the font size.':
+    '글자 사이의 간격이며, 글꼴 크기에 대한 비율입니다.',
+  Position: '위치',
+  'Anywhere lets you drag the text on the photo, resize it and turn it.':
+    '자유 배치를 고르면 사진 위에서 텍스트를 끌어 옮기고, 크기를 바꾸고, 회전할 수 있습니다.',
+  'Top left': '왼쪽 위',
+  Top: '위쪽',
+  'Top right': '오른쪽 위',
+  'Bottom left': '왼쪽 아래',
+  Bottom: '아래쪽',
+  'Bottom right': '오른쪽 아래',
+  Anywhere: '자유 배치',
+  Box: '상자',
+  'Drag it on the photo. The corners resize the text, the round handle turns it.':
+    '사진 위에서 끌어 옮기세요. 모서리로 텍스트 크기를 바꾸고, 둥근 핸들로 회전합니다.',
+  'In the box': '상자 안에서',
+  'Fill: the text grows to fill its box. Wrap: the text keeps its size and breaks into lines at the box’s width, like a paragraph.':
+    '상자 채우기: 텍스트가 상자를 채울 만큼 커집니다. 줄바꿈: 텍스트 크기는 그대로이고, 문단처럼 상자 너비에서 줄이 바뀝니다.',
+  'Wrap lines': '줄바꿈',
+  'Space from the edge, as a share of the shorter side.':
+    '가장자리에서 떨어진 거리이며, 짧은 변에 대한 비율입니다.',
+  'Outline width': '윤곽선 굵기',
+  Shadow: '그림자',
+  'Box behind text': '텍스트 뒤 상자',
+  'Repeat across the image': '이미지 전체에 반복',
+  'Tiles the text, like a watermark.':
+    '워터마크처럼 텍스트를 바둑판식으로 반복합니다.',
+  Spacing: '간격',
+
+  // split
+  'Split into files': '파일로 나누기',
+  'Cuts the result into a grid of separate images, e.g. carousel slides or a profile grid. The pixels pass through.':
+    '결과를 격자로 잘라 따로따로 이미지로 만듭니다. 캐러셀 슬라이드나 프로필 그리드에 씁니다. 픽셀은 그대로 지나갑니다.',
+  Columns: '열',
+  Rows: '행',
+
+  // pdf
+  'Save as PDF': 'PDF로 저장',
+  'Saves the result as a PDF, one photo per page, with other open photos as the pages after it. The pixels pass through.':
+    '결과를 한 페이지에 사진 한 장씩 PDF로 저장하고, 열려 있는 다른 사진을 다음 페이지로 넣습니다. 픽셀은 그대로 지나갑니다.',
+  'More pages': '추가 페이지',
+  'This photo is page 1. Pick open photos for the pages after it.':
+    '이 사진이 1페이지입니다. 다음 페이지에 넣을 사진을 열려 있는 사진에서 고르세요.',
+  'Page size': '페이지 크기',
+  'US Letter': 'US 레터',
+  'US Legal': 'US 리걸',
+  'Same as photo': '사진과 같게',
+  Orientation: '방향',
+  'Match each photo': '사진마다 맞춤',
+  Portrait: '세로',
+  Landscape: '가로',
+  Small: '작게',
+  Large: '크게',
+  'Image quality': '이미지 품질',
+  'Lower makes a smaller PDF.': '낮출수록 PDF가 작아집니다.',
+
+  // encode
+  'Output format': '출력 형식',
+  'Sets the file format and compression of the result. Pixels pass through.':
+    '결과의 파일 형식과 압축을 정합니다. 픽셀은 그대로 지나갑니다.',
+  Format: '형식',
+  'Compress by': '압축 기준',
+  'Target size': '목표 크기',
+  'Lower is smaller. Around 80% is hard to tell apart from the original.':
+    '낮출수록 파일이 작아집니다. 80% 안팎이면 원본과 구별하기 어렵습니다.',
+  'The file ends up at or just under this size.':
+    '파일이 이 크기와 같거나 조금 작게 만들어집니다.',
+  'Shrink if needed': '필요하면 축소',
+  'Reduces the pixel size when quality alone can’t reach the target.':
+    '품질만으로 목표에 닿지 못하면 픽셀 크기를 줄입니다.',
+  'JPEG has no transparency, so transparent areas get this color.':
+    'JPEG에는 투명도가 없어서 투명한 부분은 이 색으로 채워집니다.',
+
+  // What the render worker says when a layer fails (the Layers window).
+  'This step failed.': '이 레이어를 처리하지 못했습니다.',
+  'This photo is not open.': '이 사진은 열려 있지 않습니다.',
+  'This step has not been calculated yet.':
+    '이 레이어는 아직 계산되지 않았습니다.',
+  'The photo engine stopped.': '사진 엔진이 멈췄습니다.',
+  'Canvas is not available.': '캔버스를 사용할 수 없습니다.',
+  'The gaps leave no room for photos.':
+    '간격이 너무 커서 사진이 들어갈 자리가 없습니다.',
+
+  // core/lut.ts: why a .cube file could not be read
+  'This is not a .cube file: no LUT size.':
+    '.cube 파일이 아닙니다. LUT 크기가 없습니다.',
+  'A table line is not three numbers.':
+    '테이블의 한 줄이 숫자 세 개가 아닙니다.',
+  'DOMAIN_MAX must be above DOMAIN_MIN.':
+    'DOMAIN_MAX는 DOMAIN_MIN보다 커야 합니다.',
+};

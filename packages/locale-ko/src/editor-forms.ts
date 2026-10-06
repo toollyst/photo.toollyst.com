@@ -1,0 +1,130 @@
+import type { Messages } from './messages';
+
+// packages/editor: the tool forms, the handles on the canvas and Add layer.
+export const editorForms: Messages = {
+  // features/step-form: the controls
+  'About {name}': '{name} 도움말',
+  'Custom ({value})': '사용자 지정 ({value})',
+  '{name} hex': '{name} HEX 값',
+  None: '없음',
+  '{name} left': '{name} 왼쪽',
+  '{name} top': '{name} 위쪽',
+  '{name} width': '{name} 너비',
+  '{name} height': '{name} 높이',
+  '{name} rotation': '{name} 회전',
+  '{name} start left': '{name} 시작점 왼쪽',
+  '{name} start top': '{name} 시작점 위쪽',
+  '{name} end left': '{name} 끝점 왼쪽',
+  '{name} end top': '{name} 끝점 위쪽',
+  'Reset {name}': '{name} 초기화',
+  'Nothing painted yet': '아직 칠한 곳 없음',
+  '1 stroke': '획 1개',
+  '{count} strokes': '획 {count}개',
+  'Clear {name}': '{name} 지우기',
+  Clear: '지우기',
+  '1 point · edit them on the canvas': '점 1개 · 캔버스에서 편집',
+  '{count} points · edit them on the canvas': '점 {count}개 · 캔버스에서 편집',
+  '1 point in {parts} parts · edit them on the canvas':
+    '점 1개, 부분 {parts}개 · 캔버스에서 편집',
+  '{count} points in {parts} parts · edit them on the canvas':
+    '점 {count}개, 부분 {parts}개 · 캔버스에서 편집',
+
+  // features/step-form: the form
+  Content: '내용',
+  Adjustment: '보정',
+  Settings: '설정',
+  Placement: '배치',
+  Area: '영역',
+  Mask: '마스크',
+  Blend: '블렌드',
+  'This tool has nothing to set. It applies as it is.':
+    '이 도구는 설정할 것이 없습니다. 그대로 적용됩니다.',
+  'Pin {name} to Quick': 'Quick에 {name} 고정',
+  'Unpin {name} from Quick': 'Quick에서 {name} 고정 해제',
+  'In Quick as': 'Quick 이름',
+  '{name} name in Quick': 'Quick에 표시할 {name} 이름',
+  'Drag the frame on the photo.': '사진 위의 프레임을 끌어 조절하세요.',
+  'Drag the box on the photo.': '사진 위의 상자를 끌어 조절하세요.',
+  'Nothing to adjust. It applies as it is.':
+    '조절할 것이 없습니다. 그대로 적용됩니다.',
+
+  // features/step-form: LUT
+  'Couldn’t read {name}': '{name} 파일을 읽지 못했습니다',
+  'It is not a .cube file.': '.cube 파일이 아닙니다.',
+  'Unnamed LUT': '이름 없는 LUT',
+  'No LUT loaded yet': '아직 불러온 LUT가 없습니다',
+  'Remove the {name}': '{name} 삭제',
+  'Load a .cube file': '.cube 파일 불러오기',
+  'Load another .cube file': '다른 .cube 파일 불러오기',
+
+  // features/step-form: photos
+  'This photo': '이 사진',
+  'Closed photo': '닫힌 사진',
+  'Remove photo {number}': '사진 {number} 삭제',
+  'Remove {name}': '{name} 삭제',
+  'Add a photo': '사진 추가',
+  'Open more photos to combine them. Drop them anywhere on this page.':
+    '합칠 사진을 더 여세요. 이 페이지 아무 곳에나 놓으면 됩니다.',
+  'Open the picture next to this photo to place it. Drop it anywhere on this page.':
+    '배치할 그림을 이 사진과 함께 여세요. 이 페이지 아무 곳에나 놓으면 됩니다.',
+
+  // features/step-form: the curve
+  Red: '빨강',
+  Green: '초록',
+  Blue: '파랑',
+  '{name} channel': '{name} 채널',
+  'Reset the {channel} curve': '{channel} 커브 초기화',
+  '{channel} curve': '{channel} 커브',
+  'movable point': '이동 가능한 점',
+  '{channel} curve point {index} of {count}: in {in}, out {out}':
+    '{channel} 커브 점 {index}/{count}: 입력 {in}, 출력 {out}',
+  'In {in} · Out {out}': '입력 {in} · 출력 {out}',
+
+  // features/step-form: the searchable list
+  'Search {name}s': '{name} 검색',
+  'Nothing by that name.': '그런 이름이 없습니다.',
+
+  // features/canvas-handles
+  'movable frame': '이동 가능한 프레임',
+  'movable box': '이동 가능한 상자',
+  '{label}. Arrow keys move it, Alt with arrow keys resizes it.':
+    '{label}. 방향키로 이동하고, Alt+방향키로 크기를 조절합니다.',
+  '{label}. Arrow keys move it, Alt with arrow keys resizes it, [ and ] turn it.':
+    '{label}. 방향키로 이동하고, Alt+방향키로 크기를 조절하고, [ 와 ] 로 회전합니다.',
+  '{label} middle, moves both points. Arrow keys move it.':
+    '{label} 가운데, 두 점을 함께 옮깁니다. 방향키로 이동합니다.',
+  '{label} full effect point. Arrow keys move it.':
+    '{label} 효과가 모두 적용되는 점. 방향키로 이동합니다.',
+  '{label} faded out point. Arrow keys move it.':
+    '{label} 효과가 사라지는 점. 방향키로 이동합니다.',
+  'brush mask': '브러시 마스크',
+  '{label}. Paint where the layer shows; Erase takes it back. [ and ] change the brush size, X swaps paint and erase.':
+    '{label}. 레이어가 보일 곳을 칠하고, 지우기로 되돌립니다. [ 와 ] 로 브러시 크기를 바꾸고, X로 칠하기와 지우기를 전환합니다.',
+  Brush: '브러시',
+  Paint: '페인트',
+  'Paint (X swaps)': '페인트 (X로 전환)',
+  Erase: '지우기',
+  'Erase (X swaps)': '지우기 (X로 전환)',
+  'Brush size': '브러시 크기',
+  'Brush size ([ and ])': '브러시 크기 ([ 와 ])',
+  '{label} points': '{label} 점',
+  'curve handle': '곡선 핸들',
+  'anchor point': '기준점',
+  '{label}, point {number}, incoming curve handle. Arrow keys move it.':
+    '{label}, 점 {number}, 들어오는 곡선 핸들. 방향키로 이동합니다.',
+  '{label}, point {number}, outgoing curve handle. Arrow keys move it.':
+    '{label}, 점 {number}, 나가는 곡선 핸들. 방향키로 이동합니다.',
+  '{label}, point {number}, smooth. Drag to move, ⌥-click to switch corner and smooth, Delete to remove.':
+    '{label}, 점 {number}, 매끄러운 점. 끌어서 이동하고, ⌥-클릭으로 모서리와 매끄러운 점을 전환하고, Delete로 삭제합니다.',
+  '{label}, point {number}, corner. Drag to move, ⌥-click to switch corner and smooth, Delete to remove.':
+    '{label}, 점 {number}, 모서리 점. 끌어서 이동하고, ⌥-클릭으로 모서리와 매끄러운 점을 전환하고, Delete로 삭제합니다.',
+
+  // features/add-layer
+  'Add layer': '레이어 추가',
+  'Ready-made': '준비된 레이어',
+  Text: '텍스트',
+  Rectangle: '사각형',
+  Ellipse: '타원',
+  Line: '선',
+  Path: '패스',
+};

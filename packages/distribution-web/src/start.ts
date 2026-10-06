@@ -1,4 +1,5 @@
 import { type Host, registerHost } from '@photo/editor/host';
+import { LOCALES } from '@photo/editor/i18n';
 import { registerPlatform } from '@photo/editor/platform';
 import { createWebPlatform } from '@photo/platform-web';
 import type { ComponentType } from 'react';
@@ -20,6 +21,6 @@ export function startWebDistribution({
   useNavigate,
 }: WebRouter) {
   registerPlatform(createWebPlatform());
-  registerHost({ Link, Image, useNavigate });
+  registerHost({ Link, Image, useNavigate, locales: LOCALES });
   setScript(Script);
 }

@@ -1,0 +1,19 @@
+{
+  "name": "@photo/locale-ko",
+  "private": true,
+  "type": "module",
+  "description": "Korean: every text of the editor, its panels, the tool catalog and the site's chrome, by its English. Plain data; the web distribution registers it on the /ko pages only.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*",
+    "@photo/engine": "workspace:*",
+    "@photo/engine-tools": "workspace:*",
+    "@types/node": "^24.19.0"
+  }
+}

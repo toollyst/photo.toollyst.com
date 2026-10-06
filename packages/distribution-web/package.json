@@ -4,7 +4,8 @@
   "type": "module",
   "description": "The web distribution: what the product ships on the web (ads, analytics, the providers), composed once at start. Knows no router: the app hands in its link, image and script loader.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./ko": "./src/locales/ko.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -20,6 +21,7 @@
     "@photo/editor-quick": "workspace:*",
     "@photo/editor-samples": "workspace:*",
     "@photo/editor-tools": "workspace:*",
+    "@photo/locale-ko": "workspace:*",
     "@photo/platform-web": "workspace:*",
     "@photo/ui": "workspace:*",
     "lucide-react": "^1.48.0",

@@ -1,20 +1,30 @@
 'use client';
 
+import { type Locale, LocaleProvider } from '@photo/editor';
 import { Toaster } from '@photo/ui/components/toast';
 import { TooltipProvider } from '@photo/ui/components/tooltip';
 import { ThemeProvider } from 'next-themes';
 
-export function WebProviders({ children }: { children: React.ReactNode }) {
+export function WebProviders({
+  locale = 'en',
+  children,
+}: {
+  /** The page's language; its texts are registered before this renders. */
+  locale?: Locale;
+  children: React.ReactNode;
+}) {
   return (
-    <ThemeProvider
-      attribute="class"
-      defaultTheme="system"
-      enableSystem
-      disableTransitionOnChange
-    >
-      <TooltipProvider>
-        <Toaster>{children}</Toaster>
-      </TooltipProvider>
-    </ThemeProvider>
+    <LocaleProvider locale={locale}>
+      <ThemeProvider
+        attribute="class"
+        defaultTheme="system"
+        enableSystem
+        disableTransitionOnChange
+      >
+        <TooltipProvider>
+          <Toaster>{children}</Toaster>
+        </TooltipProvider>
+      </ThemeProvider>
+    </LocaleProvider>
   );
 }

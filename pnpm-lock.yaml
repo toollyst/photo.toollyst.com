@@ -304,6 +304,9 @@ importers:
       '@photo/editor-tools':
         specifier: workspace:*
         version: link:../editor-tools
+      '@photo/locale-ko':
+        specifier: workspace:*
+        version: link:../locale-ko
       '@photo/platform-web':
         specifier: workspace:*
         version: link:../platform-web
@@ -712,6 +715,21 @@ importers:
       lucide-react:
         specifier: ^1.48.0
         version: 1.48.0(react@19.3.0)
+
+  packages/locale-ko:
+    devDependencies:
+      '@photo/config':
+        specifier: workspace:*
+        version: link:../config
+      '@photo/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@photo/engine-tools':
+        specifier: workspace:*
+        version: link:../engine-tools
+      '@types/node':
+        specifier: ^24.19.0
+        version: 24.19.0
 
   packages/platform:
     devDependencies:
