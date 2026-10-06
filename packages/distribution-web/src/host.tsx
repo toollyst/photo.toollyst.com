@@ -13,15 +13,16 @@ export type ScriptProps = {
   children?: ReactNode;
 };
 
-let script: ComponentType<ScriptProps> | null = null;
+// Capitalized where it is kept: React Compiler folds a local alias back into
+// this name, and a lowercase one compiles to a real <script> tag.
+let AppScript: ComponentType<ScriptProps> | null = null;
 
 export function setScript(next: ComponentType<ScriptProps>) {
-  script = next;
+  AppScript = next;
 }
 
 /** The app's script loader. */
 export function Script(props: ScriptProps) {
-  if (!script) throw new Error('The web distribution was not started.');
-  const AppScript = script;
+  if (!AppScript) throw new Error('The web distribution was not started.');
   return <AppScript {...props} />;
 }
