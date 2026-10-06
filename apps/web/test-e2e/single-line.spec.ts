@@ -7,6 +7,7 @@ import {
   photo,
   test,
   ui,
+  wrappedLabels,
 } from './fixtures';
 
 /*
@@ -15,34 +16,6 @@ import {
  * narrowest layout. Prose (sentences in paragraphs, empty-state text, the
  * Start page article) wraps like any text.
  */
-
-/** Every visible text on more than one line, outside prose. */
-async function wrappedLabels(page: Page) {
-  return page.evaluate(() => {
-    const PROSE =
-      'p, dd, [data-slot="empty-description"], .ws-start-content :is(h1, h2, h3), [role="tooltip"], [data-slot="tooltip-content"]';
-    const out: string[] = [];
-    const walker = document.createTreeWalker(
-      document.body,
-      NodeFilter.SHOW_TEXT,
-    );
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = node.textContent?.trim();
-      const el = node.parentElement;
-      if (!text || !el || el.closest(PROSE)) continue;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      const rects = [...range.getClientRects()].filter((r) => r.width > 1);
-      const lines = new Set(rects.map((r) => Math.round(r.top)));
-      if (lines.size > 1) {
-        const where =
-          el.closest('[aria-label]')?.getAttribute('aria-label') ?? '';
-        out.push(`${where} › "${text.slice(0, 40)}" on ${lines.size} lines`);
-      }
-    }
-    return [...new Set(out)];
-  });
-}
 
 async function narrowestWorkspace(page: Page) {
   await page.setViewportSize({ width: 1024, height: 800 });
