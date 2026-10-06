@@ -1,4 +1,6 @@
+import { DEFAULT_LOCALE, type Locale, translatorFor } from '@photo/editor/i18n';
 import { tools } from '@photo/engine-tools';
+import type { PageMetadata } from '../../../shared/lib/metadata';
 import {
   breadcrumbSchema,
   itemListSchema,
@@ -9,21 +11,34 @@ import {
   toolPath,
 } from '../../../shared/lib/seo';
 
-export const toolsIndexMetadata = pageMetadata({
-  title: 'Free photo tools',
-  description:
-    'Every Toollyst Photo tool in one place: compress, resize, crop, convert, rotate and more. Free, in your browser, and your photos are never uploaded.',
-  path: TOOLS_PATH,
-});
+export function toolsIndexMetadata(
+  locale: Locale = DEFAULT_LOCALE,
+): PageMetadata {
+  const t = translatorFor(locale);
+  return pageMetadata({
+    title: t('Free photo tools'),
+    description: t(
+      'Every Toollyst Photo tool in one place: compress, resize, crop, convert, rotate and more. Free, in your browser, and your photos are never uploaded.',
+    ),
+    path: TOOLS_PATH,
+    locale,
+  });
+}
 
-export const toolsIndexJsonLd = () =>
-  jsonLdGraph([
+export function toolsIndexJsonLd(locale: Locale = DEFAULT_LOCALE) {
+  const t = translatorFor(locale);
+  return jsonLdGraph([
     organizationSchema(),
     itemListSchema(
-      tools.map((tool) => ({ name: tool.name, path: toolPath(tool) })),
+      tools.map((tool) => ({ name: t(tool.name), path: toolPath(tool) })),
+      locale,
     ),
-    breadcrumbSchema([
-      { name: 'Home', path: '/' },
-      { name: 'Tools', path: TOOLS_PATH },
-    ]),
+    breadcrumbSchema(
+      [
+        { name: t('Home'), path: '/' },
+        { name: t('Tools'), path: TOOLS_PATH },
+      ],
+      locale,
+    ),
   ]);
+}

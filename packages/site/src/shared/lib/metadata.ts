@@ -6,7 +6,11 @@
 export type PageMetadata = {
   title: string | { absolute: string };
   description?: string;
-  alternates?: { canonical: string };
+  alternates?: {
+    canonical: string;
+    /** The same page in each language, for `hreflang`. */
+    languages?: Record<'en' | 'ko' | 'x-default', string>;
+  };
   openGraph?: {
     type: 'website';
     siteName: string;
@@ -35,7 +39,12 @@ export type RobotsData = {
   sitemap: string;
 };
 
-export type SitemapData = { url: string; priority: number }[];
+export type SitemapData = {
+  url: string;
+  priority: number;
+  /** The same page in each language. */
+  alternates: { languages: Record<'en' | 'ko' | 'x-default', string> };
+}[];
 
 export type ManifestData = {
   name: string;

@@ -1,10 +1,27 @@
-import { siteConfig } from '../config/site';
+import {
+  DEFAULT_LOCALE,
+  LOCALES,
+  type Locale,
+  localePath,
+  translatorFor,
+} from '@photo/editor/i18n';
+import { OG_LOCALES, siteConfig, siteDescription } from '../config/site';
 import type { PageMetadata, Verification } from './metadata';
 
 type JsonLdNode = Record<string, unknown>;
 
 export const absoluteUrl = (path: string): string =>
   new URL(path, siteConfig.url).toString();
+
+/** A page in every language, for `hreflang`: English is also the default. */
+export const languagePaths = (
+  path: string,
+): Record<Locale | 'x-default', string> => ({
+  ...(Object.fromEntries(
+    LOCALES.map((locale) => [locale, localePath(locale, path)]),
+  ) as Record<Locale, string>),
+  'x-default': path,
+});
 
 /**
  * Metadata for one page: canonical URL plus Open Graph and Twitter cards.
@@ -14,26 +31,30 @@ export function pageMetadata({
   title,
   description,
   path,
+  locale = DEFAULT_LOCALE,
   absoluteTitle = false,
 }: {
   title: string;
   description: string;
-  /** Route path, e.g. "/tools/resize". */
+  /** Route path without the language, e.g. "/tools/resize". */
   path: string;
+  /** The language the page is written in. */
+  locale?: Locale;
   /** Skip the "| Toollyst Photo" template, for the home page. */
   absoluteTitle?: boolean;
 }): PageMetadata {
   const shareTitle = absoluteTitle ? title : `${title} | ${siteConfig.name}`;
   const images = siteConfig.ogImage ? [siteConfig.ogImage] : undefined;
+  const url = localePath(locale, path);
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description,
-    alternates: { canonical: path },
+    alternates: { canonical: url, languages: languagePaths(path) },
     openGraph: {
       type: 'website',
       siteName: siteConfig.name,
-      locale: siteConfig.locale,
-      url: path,
+      locale: OG_LOCALES[locale],
+      url,
       title: shareTitle,
       description,
       images,
@@ -74,14 +95,14 @@ export function organizationSchema(): JsonLdNode {
   };
 }
 
-export function websiteSchema(): JsonLdNode {
+export function websiteSchema(locale: Locale = DEFAULT_LOCALE): JsonLdNode {
   return {
     '@type': 'WebSite',
     '@id': WEBSITE_ID,
     name: siteConfig.name,
-    url: siteConfig.url,
-    description: siteConfig.description,
-    inLanguage: 'en',
+    url: absoluteUrl(localePath(locale, '/')),
+    description: siteDescription(locale),
+    inLanguage: locale,
     publisher: { '@id': ORGANIZATION_ID },
   };
 }
@@ -92,20 +113,24 @@ export function webApplicationSchema({
   description,
   path,
   features,
+  locale = DEFAULT_LOCALE,
 }: {
   name: string;
   description: string;
   path: string;
   features?: readonly string[];
+  locale?: Locale;
 }): JsonLdNode {
+  const t = translatorFor(locale);
   return {
     '@type': 'WebApplication',
     name,
     description,
-    url: absoluteUrl(path),
+    url: absoluteUrl(localePath(locale, path)),
+    inLanguage: locale,
     applicationCategory: 'MultimediaApplication',
     operatingSystem: 'Any',
-    browserRequirements: 'Requires JavaScript and a modern web browser.',
+    browserRequirements: t('Requires JavaScript and a modern web browser.'),
     isAccessibleForFree: true,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     featureList: features?.length ? features : undefined,
@@ -120,18 +145,21 @@ export function softwareApplicationSchema({
   path,
   features,
   downloadUrl,
+  locale = DEFAULT_LOCALE,
 }: {
   name: string;
   description: string;
   path: string;
   features: readonly string[];
   downloadUrl: string | null;
+  locale?: Locale;
 }): JsonLdNode {
   return {
     '@type': 'SoftwareApplication',
     name,
     description,
-    url: absoluteUrl(path),
+    url: absoluteUrl(localePath(locale, path)),
+    inLanguage: locale,
     applicationCategory: 'MultimediaApplication',
     operatingSystem: 'macOS',
     isAccessibleForFree: true,
@@ -175,6 +203,7 @@ export function howToSchema({
 
 export function breadcrumbSchema(
   items: readonly { name: string; path: string }[],
+  locale: Locale = DEFAULT_LOCALE,
 ): JsonLdNode {
   return {
     '@type': 'BreadcrumbList',
@@ -182,7 +211,7 @@ export function breadcrumbSchema(
       '@type': 'ListItem',
       position: index + 1,
       name: item.name,
-      item: absoluteUrl(item.path),
+      item: absoluteUrl(localePath(locale, item.path)),
     })),
   };
 }
@@ -196,6 +225,7 @@ export const jsonLdGraph = (nodes: readonly JsonLdNode[]): JsonLdNode => ({
 /** A list of pages, e.g. the tool directory. */
 export function itemListSchema(
   items: readonly { name: string; path: string }[],
+  locale: Locale = DEFAULT_LOCALE,
 ): JsonLdNode {
   return {
     '@type': 'ItemList',
@@ -203,7 +233,7 @@ export function itemListSchema(
       '@type': 'ListItem',
       position: index + 1,
       name: item.name,
-      url: absoluteUrl(item.path),
+      url: absoluteUrl(localePath(locale, item.path)),
     })),
   };
 }
@@ -236,6 +266,7 @@ export type ToolPageContent = {
   related: readonly string[];
 };
 
+/** A tool's page, without the language: links and metadata add it. */
 export const toolPath = (tool: Pick<ToolRef, 'slug'>): string =>
   `/tools/${tool.slug}`;
 
@@ -243,18 +274,25 @@ export const TOOLS_PATH = '/tools';
 /** The desktop app's page. */
 export const DESKTOP_PATH = '/desktop';
 
-/** "Resize an image" → "How to resize an image". */
-export const howToTitle = (title: string): string =>
-  `How to ${title.charAt(0).toLowerCase()}${title.slice(1)}`;
+/** "Resize an image" → "How to resize an image"; "이미지 크기 조절" → "이미지 크기 조절 방법". */
+export const howToTitle = (
+  title: string,
+  locale: Locale = DEFAULT_LOCALE,
+): string =>
+  locale === 'ko'
+    ? `${title} 방법`
+    : `How to ${title.charAt(0).toLowerCase()}${title.slice(1)}`;
 
 export function toolPageMetadata(
   tool: ToolRef,
   content: ToolPageContent,
+  locale: Locale = DEFAULT_LOCALE,
 ): PageMetadata {
   return pageMetadata({
     title: content.title,
     description: content.description,
     path: toolPath(tool),
+    locale,
   });
 }
 
@@ -262,22 +300,32 @@ export function toolPageMetadata(
 export function toolPageJsonLd(
   tool: ToolRef,
   content: ToolPageContent,
+  locale: Locale = DEFAULT_LOCALE,
 ): JsonLdNode {
+  const t = translatorFor(locale);
   const path = toolPath(tool);
+  const name = t(tool.name);
   return jsonLdGraph([
     organizationSchema(),
     webApplicationSchema({
-      name: tool.name,
+      name,
       description: content.description,
       path,
       features: content.features,
+      locale,
     }),
-    howToSchema({ name: howToTitle(content.title), steps: content.steps }),
+    howToSchema({
+      name: howToTitle(content.title, locale),
+      steps: content.steps,
+    }),
     faqSchema(content.faq),
-    breadcrumbSchema([
-      { name: 'Home', path: '/' },
-      { name: 'Tools', path: TOOLS_PATH },
-      { name: tool.name, path },
-    ]),
+    breadcrumbSchema(
+      [
+        { name: t('Home'), path: '/' },
+        { name: t('Tools'), path: TOOLS_PATH },
+        { name, path },
+      ],
+      locale,
+    ),
   ]);
 }

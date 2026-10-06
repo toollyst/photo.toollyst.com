@@ -2,7 +2,8 @@
 // files every crawler reads (robots, sitemap, llms.txt, the web manifest).
 // The app's routes export these as Next's route data.
 
-export { siteConfig } from './shared/config/site';
+export type { Locale } from '@photo/editor/i18n';
+export { siteConfig, siteDescription } from './shared/config/site';
 export { llmsTxt } from './shared/lib/llms';
 export { manifest } from './shared/lib/manifest';
 export type {

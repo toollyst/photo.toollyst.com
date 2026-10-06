@@ -1,13 +1,21 @@
 import { Link } from '@photo/editor/host';
+import {
+  DEFAULT_LOCALE,
+  type Locale,
+  localePath,
+  translatorFor,
+} from '@photo/editor/i18n';
 import { ChevronRightIcon, ShieldCheckIcon } from 'lucide-react';
 
 import {
   howToTitle,
   TOOLS_PATH,
   toolPageJsonLd,
+  toolPath,
 } from '../../../shared/lib/seo';
 import { FaqList } from '../../../shared/ui/faq-list';
 import { JsonLd } from '../../../shared/ui/json-ld';
+import { LocaleLinks } from '../../../shared/ui/locale-links';
 import { StepList } from '../../../shared/ui/step-list';
 import { ToolDirectory } from '../../../widgets/tool-directory';
 
@@ -18,23 +26,33 @@ const crumbClass =
   'rounded-sm transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40';
 
 /** Start tab content for /tools/<slug>: the landing page for one task. Rendered into the static HTML. */
-export function ToolPage({ slug }: { slug: string }) {
-  const { tool, content, related } = getToolPage(slug);
+export function ToolPage({
+  slug,
+  locale = DEFAULT_LOCALE,
+}: {
+  slug: string;
+  locale?: Locale;
+}) {
+  const { tool, content, related } = getToolPage(slug, locale);
+  const t = translatorFor(locale);
 
   return (
     <article className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-8 px-4 py-8 lg:px-8 lg:py-12">
       <header className="grid grid-cols-1 gap-3">
-        <nav aria-label="Breadcrumb" className="min-w-0">
+        <nav aria-label={t('Breadcrumb')} className="min-w-0">
           <ol className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
             <li className="shrink-0">
-              <Link href="/" className={crumbClass}>
-                Home
+              <Link href={localePath(locale, '/')} className={crumbClass}>
+                {t('Home')}
               </Link>
             </li>
             <ChevronRightIcon aria-hidden className="size-3 shrink-0" />
             <li className="shrink-0">
-              <Link href={TOOLS_PATH} className={crumbClass}>
-                Tools
+              <Link
+                href={localePath(locale, TOOLS_PATH)}
+                className={crumbClass}
+              >
+                {t('Tools')}
               </Link>
             </li>
             <ChevronRightIcon aria-hidden className="size-3 shrink-0" />
@@ -42,7 +60,7 @@ export function ToolPage({ slug }: { slug: string }) {
               aria-current="page"
               className="min-w-0 text-foreground [overflow-wrap:anywhere]"
             >
-              {tool.name}
+              {t(tool.name)}
             </li>
           </ol>
         </nav>
@@ -54,7 +72,7 @@ export function ToolPage({ slug }: { slug: string }) {
         </p>
         <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-success/10 px-3 py-1 text-xs font-semibold text-success">
           <ShieldCheckIcon className="size-3.5" />
-          Free · Runs on your device · No uploads
+          {t('Free · Runs on your device · No uploads')}
         </span>
       </header>
 
@@ -62,14 +80,14 @@ export function ToolPage({ slug }: { slug: string }) {
 
       <section aria-labelledby="how-to" className="grid gap-3">
         <h2 id="how-to" className="font-heading text-lg font-semibold">
-          {howToTitle(content.title)}
+          {howToTitle(content.title, locale)}
         </h2>
         <StepList steps={content.steps} />
       </section>
 
       <section aria-labelledby="features" className="grid gap-3">
         <h2 id="features" className="font-heading text-lg font-semibold">
-          What you can do
+          {t('What you can do')}
         </h2>
         <ul className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
           {content.features.map((feature) => (
@@ -86,19 +104,21 @@ export function ToolPage({ slug }: { slug: string }) {
 
       <section aria-labelledby="questions" className="grid gap-3">
         <h2 id="questions" className="font-heading text-lg font-semibold">
-          Questions
+          {t('Questions')}
         </h2>
         <FaqList items={content.faq} />
       </section>
 
       <section aria-labelledby="related" className="grid gap-3">
         <h2 id="related" className="font-heading text-lg font-semibold">
-          Related tools
+          {t('Related tools')}
         </h2>
-        <ToolDirectory tools={related} grouped={false} />
+        <ToolDirectory tools={related} grouped={false} locale={locale} />
       </section>
 
-      <JsonLd data={toolPageJsonLd(tool, content)} />
+      <LocaleLinks locale={locale} path={toolPath(tool)} />
+
+      <JsonLd data={toolPageJsonLd(tool, content, locale)} />
     </article>
   );
 }

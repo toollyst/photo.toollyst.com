@@ -1,9 +1,9 @@
 import { appConfig } from '@photo/editor/config';
+import { DEFAULT_LOCALE, type Locale } from '@photo/editor/i18n';
 
 export const siteConfig = {
   name: appConfig.name,
   url: 'https://photo.toollyst.com',
-  locale: 'en_US',
   contactEmail: appConfig.contactEmail,
   description:
     'Photo tools that run in your browser. Stack tools on a photo, reorder them, and download the result. Nothing is uploaded.',
@@ -31,3 +31,18 @@ export const siteConfig = {
     naver: null as string | null,
   },
 } as const;
+
+/** Open Graph's name for each language. */
+export const OG_LOCALES: Record<Locale, string> = {
+  en: 'en_US',
+  ko: 'ko_KR',
+};
+
+const DESCRIPTIONS: Record<Locale, string> = {
+  en: siteConfig.description,
+  ko: '브라우저에서 바로 쓰는 사진 도구입니다. 사진에 도구를 쌓고 순서를 바꾼 뒤 결과를 내려받으세요. 사진은 어디에도 업로드되지 않습니다.',
+};
+
+/** What the site is, in one or two sentences. */
+export const siteDescription = (locale: Locale = DEFAULT_LOCALE): string =>
+  DESCRIPTIONS[locale];
