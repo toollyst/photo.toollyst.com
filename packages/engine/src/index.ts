@@ -39,6 +39,12 @@ export {
   resampleLut,
 } from './core/lut';
 export { readPath, splitPath } from './core/path';
+export {
+  fillText,
+  plainText,
+  type TextVars,
+  type Translate,
+} from './core/translate';
 export type {
   Curve,
   CurveChannel,
