@@ -1,3 +1,4 @@
+import { msg, type Translate } from '@photo/editor';
 import {
   type AnyTool,
   CURVE_CHANNELS,
@@ -8,8 +9,21 @@ import {
   propAt,
 } from '@photo/engine';
 
+/** A curve's channels, as words. */
+const CHANNEL_NAMES = {
+  rgb: 'RGB',
+  red: msg('red'),
+  green: msg('green'),
+  blue: msg('blue'),
+} as const;
+
 /** One setting as people read it: `+60`, `JPEG`, `on`. */
-function formatValue(tool: AnyTool, key: string, value: unknown): string {
+function formatValue(
+  tool: AnyTool,
+  key: string,
+  value: unknown,
+  t: Translate,
+): string {
   const spec = fieldSpec(tool, key);
   switch (spec.type) {
     case 'number': {
@@ -18,11 +32,13 @@ function formatValue(tool: AnyTool, key: string, value: unknown): string {
       return `${sign ? '+' : ''}${number}${spec.unit ?? ''}`;
     }
     case 'select':
-      return String(
-        spec.options.find((option) => option.value === value)?.label ?? value,
+      return t(
+        String(
+          spec.options.find((option) => option.value === value)?.label ?? value,
+        ),
       );
     case 'boolean':
-      return value ? 'on' : 'off';
+      return value ? t('on') : t('off');
     default:
       return String(value);
   }
@@ -35,9 +51,10 @@ function formatValue(tool: AnyTool, key: string, value: unknown): string {
  */
 export function stepRecipe(
   tool: AnyTool,
-  values: Record<string, unknown> = {},
+  values: Record<string, unknown> | undefined,
+  t: Translate,
 ): string {
-  return Object.entries(values)
+  return Object.entries(values ?? {})
     .flatMap(([key, value]) => {
       const field = tool.fields[key];
       if (!field) return [];
@@ -47,12 +64,19 @@ export function stepRecipe(
         const bent = CURVE_CHANNELS.filter(
           (channel) =>
             !isLinearCurve((value as Curve | undefined)?.[channel] ?? []),
-        ).map((channel) => (channel === 'rgb' ? 'RGB' : channel));
-        return bent.length ? [`${spec.label} on ${bent.join(', ')}`] : [];
+        ).map((channel) => t(CHANNEL_NAMES[channel]));
+        return bent.length
+          ? [
+              t('{label} on {channels}', {
+                label: t(spec.label),
+                channels: bent.join(', '),
+              }),
+            ]
+          : [];
       }
       if (spec.type === 'lut') {
         const { name } = value as { name?: string };
-        return name ? [`${spec.label} “${name}”`] : [];
+        return name ? [`${t(spec.label)} “${name}”`] : [];
       }
       if (
         ['rect', 'transform', 'line', 'strokes', 'photos'].includes(spec.type)
@@ -61,7 +85,7 @@ export function stepRecipe(
       const label = isBound(field)
         ? propAt(tool, field.bind).label
         : spec.label;
-      return `${label} ${formatValue(tool, key, value)}`;
+      return `${t(label)} ${formatValue(tool, key, value, t)}`;
     })
     .join(', ');
 }

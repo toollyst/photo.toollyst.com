@@ -12,6 +12,7 @@ import {
   shortenMiddle,
   useHistoryStore,
   usePhotoStore,
+  useT,
 } from '@photo/editor';
 import { hostWords, Image } from '@photo/editor/host';
 import {
@@ -44,6 +45,7 @@ function RemovePhoto({
   photo: Photo;
   className?: string;
 }) {
+  const t = useT();
   const historyOn = useHistoryStore((s) => s.mode === 'on');
   return (
     <AlertDialog>
@@ -51,7 +53,7 @@ function RemovePhoto({
         render={
           <IconButton
             size="icon-xs"
-            label={`Remove ${photo.name}`}
+            label={t('Remove {name}', { name: photo.name })}
             icon={<Trash2Icon />}
             className={cn('hover:text-destructive', className)}
           />
@@ -60,21 +62,26 @@ function RemovePhoto({
       <AlertDialogContent size="sm">
         <AlertDialogHeader>
           <AlertDialogTitle className="break-all">
-            Remove {shortenMiddle(photo.name)}?
+            {t('Remove {name}?', { name: shortenMiddle(photo.name) })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            The photo and its layers are discarded
-            {historyOn ? ` and deleted from ${hostWords().device}` : ''}.
-            Download the output first if you need it.
+            {historyOn
+              ? t(
+                  'The photo and its layers are discarded and deleted from {device}. Download the output first if you need it.',
+                  { device: t(hostWords().device) },
+                )
+              : t(
+                  'The photo and its layers are discarded. Download the output first if you need it.',
+                )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
           <Button
             variant="destructive"
             onClick={() => usePhotoStore.getState().removePhoto(photo.id)}
           >
-            Remove
+            {t('Remove')}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -83,6 +90,7 @@ function RemovePhoto({
 }
 
 function PhotoRow({ photo }: { photo: Photo }) {
+  const t = useT();
   const results = usePhotoStore((s) => s.results[photo.id]);
   const active = usePhotoStore((s) => s.activeId === photo.id);
   const computing = usePhotoStore((s) => s.computing[photo.id] ?? false);
@@ -109,7 +117,7 @@ function PhotoRow({ photo }: { photo: Photo }) {
           {computing ? (
             <span className="absolute inset-0 grid place-items-center bg-background/60">
               <LoaderCircleIcon className="size-4 animate-spin text-muted-foreground" />
-              <span className="sr-only">Updating</span>
+              <span className="sr-only">{t('Updating')}</span>
             </span>
           ) : null}
         </span>
@@ -123,7 +131,7 @@ function PhotoRow({ photo }: { photo: Photo }) {
             {photo.name}
           </span>
           <span className="block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
-            {count} layer{count === 1 ? '' : 's'} ·{' '}
+            {count === 1 ? t('1 layer') : t('{count} layers', { count })} ·{' '}
             {formatDimensions(output.width, output.height)}
           </span>
         </span>
@@ -143,12 +151,13 @@ export function PhotosPanel({
   className?: string;
   style?: React.CSSProperties;
 }) {
+  const t = useT();
   const order = usePhotoStore((s) => s.order);
   const photos = usePhotoStore((s) => s.photos);
 
   return (
     <Panel
-      title="Photos"
+      title={t('Photos')}
       meta={
         order.length ? (
           <span className="font-mono text-xs text-muted-foreground">
@@ -180,21 +189,21 @@ export function PhotosPanel({
             className="photos-restoring flex-1 flex-col items-center justify-center gap-2 text-sm text-muted-foreground"
           >
             <LoaderCircleIcon className="size-5 animate-spin" />
-            Restoring saved photos…
+            {t('Restoring saved photos…')}
           </div>
           <Empty className="photos-empty p-6">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <ImagesIcon />
               </EmptyMedia>
-              <EmptyTitle>No photos yet</EmptyTitle>
+              <EmptyTitle>{t('No photos yet')}</EmptyTitle>
               <EmptyDescription>
-                Open a photo, then add tools to it in order.
+                {t('Open a photo, then add tools to it in order.')}
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
               <Button size="sm" onClick={() => void openPhotosFromPicker()}>
-                Open photo
+                {t('Open photo')}
               </Button>
             </EmptyContent>
           </Empty>

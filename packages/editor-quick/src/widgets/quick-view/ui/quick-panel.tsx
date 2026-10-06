@@ -17,6 +17,7 @@ import {
   isLook,
   KnobEnds,
   KnobForm,
+  msg,
   outputOf,
   type Photo,
   PropControl,
@@ -33,6 +34,7 @@ import {
   useAppViewStore,
   usePhotoStore,
   usePresetStore,
+  useT,
 } from '@photo/editor';
 import { settings } from '@photo/editor/platform';
 import { type FormValues, prop } from '@photo/engine';
@@ -59,7 +61,7 @@ const EMPTY = new Blob();
 
 /** One slider for how much of a look shows, for recipes that are only a look. */
 const STRENGTH = prop.number({
-  label: 'Strength',
+  label: msg('Strength'),
   default: 100,
   min: 0,
   max: 100,
@@ -126,6 +128,7 @@ function keepRoom(bar: HTMLDivElement | null) {
 
 /** Where the photos are going, what they save as, and the button that saves them. */
 function SaveBar({ photoId }: { photoId: string }) {
+  const t = useT();
   const photo = usePhotoStore((s) => s.photos[photoId]);
   const results = usePhotoStore((s) => s.results[photoId]);
   const computing = usePhotoStore((s) => s.computing[photoId] ?? false);
@@ -188,7 +191,7 @@ function SaveBar({ photoId }: { photoId: string }) {
     >
       {choosable ? (
         <ToggleGroup
-          aria-label="Save for"
+          aria-label={t('Save for')}
           variant="outline"
           size="sm"
           spacing={0}
@@ -203,12 +206,12 @@ function SaveBar({ photoId }: { photoId: string }) {
             <ToggleGroupItem
               key={option.id}
               value={option.id}
-              aria-label={`${option.label}, ${option.note}`}
+              aria-label={`${t(option.label)}, ${t(option.note)}`}
               className="grid h-auto min-w-0 flex-1 gap-0.5 py-1.5 leading-tight whitespace-nowrap aria-pressed:bg-brand/10 aria-pressed:text-brand"
             >
-              <span className="text-xs font-semibold">{option.label}</span>
+              <span className="text-xs font-semibold">{t(option.label)}</span>
               <span className="font-mono text-[10px] font-normal text-muted-foreground">
-                {option.note}
+                {t(option.note)}
               </span>
             </ToggleGroupItem>
           ))}
@@ -225,12 +228,13 @@ function SaveBar({ photoId }: { photoId: string }) {
               {document ? 'PDF' : formatImageType(shown.type)}
             </span>
             <span>
-              {formatBytes(shown.size)}
-              {count > 1 ? ' this photo' : ''}
+              {count > 1
+                ? t('{size} this photo', { size: formatBytes(shown.size) })
+                : formatBytes(shown.size)}
             </span>
           </>
         ) : (
-          <span>Making the file…</span>
+          <span>{t('Making the file…')}</span>
         )}
       </p>
       <Button
@@ -240,7 +244,7 @@ function SaveBar({ photoId }: { photoId: string }) {
         className="h-11 rounded-xl bg-brand text-[15px] whitespace-nowrap text-brand-foreground hover:bg-brand/90"
       >
         {count > 1 ? <FolderArchiveIcon /> : <DownloadIcon />}
-        {count > 1 ? `Download ${count} photos` : 'Download'}
+        {count > 1 ? t('Download {count} photos', { count }) : t('Download')}
       </Button>
     </div>
   );
@@ -271,6 +275,7 @@ export function QuickPanel({
   ad?: React.ReactNode;
   className?: string;
 }) {
+  const t = useT();
   const photo = usePhotoStore((s) => s.photos[photoId]);
   const count = usePhotoStore((s) => s.order.length);
   const userPresets = usePresetStore((s) => s.userPresets);
@@ -297,7 +302,7 @@ export function QuickPanel({
   return (
     <aside
       id={ADJUST_PANEL_ID}
-      aria-label="Adjust"
+      aria-label={t('Adjust')}
       className={cn(
         'flex min-h-0 flex-col bg-sidebar max-lg:pb-(--quick-save-h)',
         className,
@@ -317,14 +322,14 @@ export function QuickPanel({
                   <Icon className="size-4.5 shrink-0 text-brand" />
                 ) : null}
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                  {group.name}
+                  {t(group.name)}
                 </span>
                 {recipe?.mine ? (
                   // Your own recipe, for someone else's photos.
                   <IconButton
                     size="icon-xs"
                     className="shrink-0"
-                    label="Copy a link to this recipe"
+                    label={t('Copy a link to this recipe')}
                     icon={<LinkIcon />}
                     onClick={() => void copyRecipeLink(recipe)}
                   />
@@ -332,7 +337,7 @@ export function QuickPanel({
               </h2>
               {recipe?.description ? (
                 <p className="text-sm text-muted-foreground">
-                  {recipe.description}
+                  {t(recipe.description)}
                 </p>
               ) : null}
               {recipe ? (
@@ -351,20 +356,20 @@ export function QuickPanel({
                   }
                 >
                   <RotateCcwIcon className="size-3.5" />
-                  Reset all
+                  {t('Reset all')}
                 </button>
               ) : null}
             </header>
             {look ? (
               <PropControl
                 id={`strength-${group.id}`}
-                spec={STRENGTH}
+                spec={{ ...STRENGTH, label: t(STRENGTH.label) }}
                 value={group.strength ?? 100}
                 onChange={(value) =>
                   group.presetId &&
                   setQuickStrength(group.presetId, Number(value))
                 }
-                footer={<KnobEnds ends={['Subtle', 'Full']} />}
+                footer={<KnobEnds ends={[t('Subtle'), t('Full')]} />}
               />
             ) : null}
             <KnobForm
@@ -386,25 +391,29 @@ export function QuickPanel({
           </>
         ) : (
           <header className="grid grid-cols-1 gap-1">
-            <h2 className="font-heading text-lg font-bold">Pick a look</h2>
+            <h2 className="font-heading text-lg font-bold">
+              {t('Pick a look')}
+            </h2>
             <p className="text-sm text-muted-foreground">
-              Choose one below.{' '}
+              {t('Choose one below.')}{' '}
               {count > 1
-                ? `It goes on all ${count} photos.`
-                : 'It shows on your photo right away.'}
+                ? t('It goes on all {count} photos.', { count })
+                : t('It shows on your photo right away.')}
             </p>
           </header>
         )}
         <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
           <span className="whitespace-nowrap">
-            {photo.steps.length} {photo.steps.length === 1 ? 'layer' : 'layers'}
+            {photo.steps.length === 1
+              ? t('1 layer')
+              : t('{count} layers', { count: photo.steps.length })}
           </span>
           <button
             type="button"
             onClick={openInPro}
             className="inline-flex items-center gap-1 font-semibold whitespace-nowrap text-brand outline-none hover:underline focus-visible:underline"
           >
-            See every layer in Pro
+            {t('See every layer in Pro')}
             <ArrowRightIcon className="size-3.5" />
           </button>
         </p>

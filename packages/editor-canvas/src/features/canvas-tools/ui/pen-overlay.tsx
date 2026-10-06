@@ -1,5 +1,6 @@
 'use client';
 
+import { useT } from '@photo/editor';
 import type { PathPoint, PathXY } from '@photo/engine';
 import { useEffect, useRef, useState } from 'react';
 
@@ -47,6 +48,7 @@ export function PenOverlay({
   color: string;
   onPath: (points: PathPoint[], closed: boolean) => void;
 }) {
+  const t = useT();
   const area = useRef<HTMLDivElement>(null);
   const [points, setPoints] = useState<PathPoint[]>([]);
   const [hover, setHover] = useState<PathXY | null>(null);
@@ -141,9 +143,16 @@ export function PenOverlay({
       ref={area}
       role="application"
       aria-label={
-        points.length
-          ? `Pen: ${points.length} ${points.length === 1 ? 'point' : 'points'}. Click to add, drag for a curve, click the first point to close, Enter to end.`
-          : 'Pen: click to start a path, drag for a curve'
+        points.length === 1
+          ? t(
+              'Pen: 1 point. Click to add, drag for a curve, click the first point to close, Enter to end.',
+            )
+          : points.length
+            ? t(
+                'Pen: {count} points. Click to add, drag for a curve, click the first point to close, Enter to end.',
+                { count: points.length },
+              )
+            : t('Pen: click to start a path, drag for a curve')
       }
       onPointerDown={onPointerDown}
       onPointerMove={(event) => {

@@ -1,5 +1,6 @@
 'use client';
 
+import { useT } from '@photo/editor';
 import { cn } from '@photo/ui/lib/utils';
 import { IconButton } from '@photo/ui-fields';
 import { StarIcon } from 'lucide-react';
@@ -18,6 +19,7 @@ type StarButtonProps = {
  * `invisible` keeps its room so nothing in the row moves.
  */
 export function StarButton({ kind, id, name }: StarButtonProps) {
+  const t = useT();
   const starred = useStarredStore((s) => s[kind].includes(id));
   return (
     <span className="flex shrink-0 items-center pr-1">
@@ -30,7 +32,11 @@ export function StarButton({ kind, id, name }: StarButtonProps) {
             ? 'text-warning [&_svg]:fill-current'
             : 'invisible group-hover/row:visible group-focus-within/row:visible pointer-coarse:visible',
         )}
-        label={starred ? `Unstar ${name}` : `Star ${name}`}
+        label={
+          starred
+            ? t('Unstar {name}', { name: t(name) })
+            : t('Star {name}', { name: t(name) })
+        }
         aria-pressed={starred}
         icon={<StarIcon />}
         onClick={() => useStarredStore.getState().toggle(kind, id)}

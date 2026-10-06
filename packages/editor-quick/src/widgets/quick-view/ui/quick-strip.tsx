@@ -11,6 +11,7 @@ import {
   scrollAreaClass,
   usePhotoStore,
   usePresetStore,
+  useT,
 } from '@photo/editor';
 import { Image } from '@photo/editor/host';
 import { cn } from '@photo/ui/lib/utils';
@@ -33,6 +34,7 @@ const rowClass = cn(
 );
 
 function PhotoThumb({ photo, active }: { photo: Photo; active: boolean }) {
+  const t = useT();
   const results = usePhotoStore((s) => s.results[photo.id]);
   const computing = usePhotoStore((s) => s.computing[photo.id] ?? false);
   const output = outputOf(photo, results);
@@ -61,7 +63,7 @@ function PhotoThumb({ photo, active }: { photo: Photo; active: boolean }) {
       </button>
       <button
         type="button"
-        aria-label={`Remove ${photo.name}`}
+        aria-label={t('Remove {name}', { name: photo.name })}
         onClick={() => usePhotoStore.getState().removePhoto(photo.id)}
         className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-foreground text-background opacity-0 outline-none group-focus-within/thumb:opacity-100 group-hover/thumb:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/40 max-lg:opacity-100"
       >
@@ -73,6 +75,7 @@ function PhotoThumb({ photo, active }: { photo: Photo; active: boolean }) {
 
 /** The open photos. The recipe goes on all of them. */
 function PhotoTray() {
+  const t = useT();
   const order = usePhotoStore((s) => s.order);
   const photos = usePhotoStore((s) => s.photos);
   const activeId = usePhotoStore((s) => s.activeId);
@@ -81,13 +84,15 @@ function PhotoTray() {
     <div className="flex min-w-0 items-center gap-3 border-t bg-sidebar py-2.5 pl-3">
       <p className="grid shrink-0 text-xs leading-tight text-muted-foreground">
         <span className="font-semibold whitespace-nowrap text-foreground">
-          {count} {count === 1 ? 'photo' : 'photos'}
+          {count === 1 ? t('1 photo') : t('{count} photos', { count })}
         </span>
         <span className="whitespace-nowrap">
-          {count === 1 ? 'Add more to edit together' : 'The look goes on all'}
+          {count === 1
+            ? t('Add more to edit together')
+            : t('The look goes on all')}
         </span>
       </p>
-      <ul aria-label="Open photos" className={cn(rowClass, 'py-1.5 pl-1')}>
+      <ul aria-label={t('Open photos')} className={cn(rowClass, 'py-1.5 pl-1')}>
         {order.map((id) =>
           photos[id] ? (
             <PhotoThumb key={id} photo={photos[id]} active={id === activeId} />
@@ -96,8 +101,8 @@ function PhotoTray() {
         <li className="shrink-0">
           <button
             type="button"
-            aria-label="Add photos"
-            title="Add photos"
+            aria-label={t('Add photos')}
+            title={t('Add photos')}
             onClick={() => void openPhotosFromPicker()}
             className="grid size-12 place-items-center rounded-xl border-[1.5px] border-dashed text-muted-foreground outline-none transition-colors hover:border-brand/50 hover:bg-brand/5 hover:text-brand focus-visible:ring-2 focus-visible:ring-ring/40"
           >
@@ -125,6 +130,7 @@ function RecipeCard({
   recipe: Recipe;
   current: boolean;
 }) {
+  const t = useT();
   const heavy = isHeavy(recipe.steps);
   const example = examplePreview.get(recipe.id);
   const rendered = useRecipeThumb(photo, heavy ? null : recipe);
@@ -156,7 +162,7 @@ function RecipeCard({
             <span className="size-full animate-pulse bg-muted motion-reduce:animate-none" />
           )}
         </span>
-        <span className={nameClass}>{recipe.name}</span>
+        <span className={nameClass}>{t(recipe.name)}</span>
       </button>
     </li>
   );
@@ -164,12 +170,13 @@ function RecipeCard({
 
 /** Ready-made recipes, each shown on the user's own photo. */
 function RecipeReel({ photo }: { photo: Photo }) {
+  const t = useT();
   const userPresets = usePresetStore((s) => s.userPresets);
   const [tabId, setTabId] = useState('all');
   const reel = useRef<HTMLUListElement>(null);
   useEffect(() => usePresetStore.getState().load(), []);
   const tabs = recipeTabs(userPresets);
-  const tab = tabs.find((t) => t.id === tabId) ?? tabs[0];
+  const tab = tabs.find((item) => item.id === tabId) ?? tabs[0];
   const current = quickGroupOf(photo)?.presetId;
   // A tool from its tool page stays in reach while other looks are tried.
   const tool = recipeOfTool(current);
@@ -204,7 +211,7 @@ function RecipeReel({ photo }: { photo: Photo }) {
 
   return (
     <section
-      aria-label="Recipes"
+      aria-label={t('Recipes')}
       className="grid min-w-0 grid-cols-1 border-t bg-background"
     >
       <div
@@ -213,30 +220,30 @@ function RecipeReel({ photo }: { photo: Photo }) {
           'items-center gap-0 border-b px-2 [scrollbar-width:none]',
         )}
       >
-        {tabs.map((t) => (
+        {tabs.map((item) => (
           <button
-            key={t.id}
+            key={item.id}
             type="button"
-            aria-pressed={t.id === tab.id}
+            aria-pressed={item.id === tab.id}
             onClick={() => {
-              setTabId(t.id);
+              setTabId(item.id);
               reel.current?.scrollTo({ left: 0 });
             }}
             className="relative h-9 shrink-0 px-2 text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase outline-none after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 hover:text-foreground focus-visible:text-foreground aria-pressed:text-foreground aria-pressed:after:bg-brand"
           >
-            {t.label}
+            {t(item.label)}
             <span className="ml-1.5 font-mono text-[10.5px] font-normal tracking-normal">
-              {t.recipes.length}
+              {item.recipes.length}
             </span>
           </button>
         ))}
         <span className="ml-auto shrink-0 pr-1 pl-3 text-[11px] whitespace-nowrap text-muted-foreground max-lg:hidden">
-          ← → to browse
+          {t('← → to browse')}
         </span>
       </div>
       <ul
         ref={reel}
-        aria-label={`${tab.label} recipes`}
+        aria-label={t('{name} recipes', { name: t(tab.label) })}
         className={cn(rowClass, 'py-3')}
         onKeyDown={browse}
       >
@@ -258,7 +265,7 @@ function RecipeReel({ photo }: { photo: Photo }) {
                 className="object-contain"
               />
             </span>
-            <span className={nameClass}>Original</span>
+            <span className={nameClass}>{t('Original')}</span>
           </button>
         </li>
         {shown.map((recipe) => (

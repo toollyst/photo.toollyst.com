@@ -1,4 +1,5 @@
 import {
+  msg,
   SAMPLE_SECTIONS,
   toolOfRecipe,
   toolRecipe,
@@ -49,11 +50,11 @@ export function recipeTabs(userPresets: UserPreset[]): RecipeTab[] {
   return [
     {
       id: 'all',
-      label: 'All',
+      label: msg('All'),
       recipes: [...mine, ...sections.flatMap((s) => s.recipes), ...rest],
     },
     ...sections,
-    ...(mine.length ? [{ id: 'mine', label: 'Mine', recipes: mine }] : []),
+    ...(mine.length ? [{ id: 'mine', label: msg('Mine'), recipes: mine }] : []),
   ];
 }
 

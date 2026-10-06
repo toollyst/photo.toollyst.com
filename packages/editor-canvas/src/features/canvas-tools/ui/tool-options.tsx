@@ -1,5 +1,6 @@
 'use client';
 
+import { useT } from '@photo/editor';
 import { Slider } from '@photo/ui/components/slider';
 import { cn } from '@photo/ui/lib/utils';
 
@@ -60,12 +61,13 @@ function Amount({
 
 /** The chosen tool's options, over the canvas: brush color, size and softness, or a shape's color. */
 export function ToolOptions({ className }: { className?: string }) {
+  const t = useT();
   const { tool, color, size, soft, shapeColor, set } = useCanvasTools();
   const brush = tool === 'brush' || tool === 'eraser';
   if (!brush && !isShapeTool(tool) && tool !== 'pen') return null;
   return (
     <fieldset
-      aria-label="Tool options"
+      aria-label={t('Tool options')}
       className={cn(
         'flex max-w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border bg-background/95 px-3 py-1.5 shadow-sm',
         className,
@@ -73,7 +75,7 @@ export function ToolOptions({ className }: { className?: string }) {
     >
       {tool === 'brush' ? (
         <Swatch
-          label="Color"
+          label={t('Color')}
           value={color}
           onChange={(value) => set({ color: value })}
         />
@@ -81,7 +83,7 @@ export function ToolOptions({ className }: { className?: string }) {
       {brush ? (
         <>
           <Amount
-            label="Size"
+            label={t('Size')}
             value={size}
             min={BRUSH_SIZES.min}
             max={BRUSH_SIZES.max}
@@ -89,7 +91,7 @@ export function ToolOptions({ className }: { className?: string }) {
             onChange={(value) => set({ size: value })}
           />
           <Amount
-            label="Softness"
+            label={t('Softness')}
             value={soft}
             min={0}
             max={100}
@@ -101,10 +103,10 @@ export function ToolOptions({ className }: { className?: string }) {
         <Swatch
           label={
             tool === 'line'
-              ? 'Line color'
+              ? t('Line color')
               : tool === 'pen'
-                ? 'Color: a closed shape’s fill, an open line’s outline'
-                : 'Fill'
+                ? t('Color: a closed shape’s fill, an open line’s outline')
+                : t('Fill')
           }
           value={shapeColor}
           onChange={(value) => set({ shapeColor: value })}

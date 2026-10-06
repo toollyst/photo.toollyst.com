@@ -1,6 +1,6 @@
 'use client';
 
-import type { Frame } from '@photo/editor';
+import { type Frame, useT } from '@photo/editor';
 import { renderEngine } from '@photo/engine';
 import { cn } from '@photo/ui/lib/utils';
 import { useEffect, useState } from 'react';
@@ -45,6 +45,7 @@ export function Histogram({
   /** Behind something else (the curve editor): not announced. */
   decorative?: boolean;
 }) {
+  const t = useT();
   const [paths, setPaths] = useState<Paths | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `version` changes when the pixels do
@@ -65,7 +66,7 @@ export function Histogram({
   return (
     <svg
       role={decorative ? undefined : 'img'}
-      aria-label={decorative ? undefined : 'Histogram'}
+      aria-label={decorative ? undefined : t('Histogram')}
       aria-hidden={decorative || undefined}
       viewBox={`0 0 256 ${HISTOGRAM_HEIGHT}`}
       preserveAspectRatio="none"

@@ -5,6 +5,7 @@ import {
   showSamples,
   usePhotoStore,
   useSamplesStore,
+  useT,
 } from '@photo/editor';
 import { cn } from '@photo/ui/lib/utils';
 import { HomeIcon, ImagesIcon, LayoutGridIcon } from 'lucide-react';
@@ -17,6 +18,7 @@ const itemClass =
  * you have open, so a sample or a photo never leaves you stuck.
  */
 export function QuickNav({ className }: { className?: string }) {
+  const t = useT();
   const activeId = usePhotoStore((s) => s.activeId);
   const tabs = usePhotoStore((s) => s.tabs);
   const photos = usePhotoStore((s) => s.photos);
@@ -30,7 +32,11 @@ export function QuickNav({ className }: { className?: string }) {
       aria-label="Quick"
       className={cn('shrink-0 border-b bg-sidebar px-3 py-1', className)}
     >
-      <div role="tablist" aria-label="Show" className="flex items-center gap-1">
+      <div
+        role="tablist"
+        aria-label={t('Show')}
+        className="flex items-center gap-1"
+      >
         <button
           type="button"
           role="tab"
@@ -42,7 +48,7 @@ export function QuickNav({ className }: { className?: string }) {
           }}
         >
           <HomeIcon />
-          Start
+          {t('Start')}
         </button>
         <button
           type="button"
@@ -52,7 +58,7 @@ export function QuickNav({ className }: { className?: string }) {
           onClick={showSamples}
         >
           <LayoutGridIcon />
-          Samples
+          {t('Samples')}
         </button>
         {last ? (
           <button
@@ -63,7 +69,9 @@ export function QuickNav({ className }: { className?: string }) {
             onClick={() => usePhotoStore.getState().openPhoto(last)}
           >
             <ImagesIcon />
-            {open.length === 1 ? 'Your photo' : `Your photos (${open.length})`}
+            {open.length === 1
+              ? t('Your photo')
+              : t('Your photos ({count})', { count: open.length })}
           </button>
         ) : null}
       </div>

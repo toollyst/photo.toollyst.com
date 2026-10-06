@@ -1,3 +1,4 @@
+import { useT } from '@photo/editor';
 import { cn } from '@photo/ui/lib/utils';
 import { AdfitUnit } from './adfit-unit';
 import { type AdZone, adsConfig } from './config';
@@ -14,10 +15,11 @@ export function AdSlot({
   zone: AdZone;
   className?: string;
 }) {
+  const t = useT();
   if (!isAdSlotVisible()) return null;
   return (
     <aside
-      aria-label="Advertisement"
+      aria-label={t('Advertisement')}
       data-ad-zone={zone}
       className={cn(
         'mx-auto max-w-full shrink-0 overflow-hidden',

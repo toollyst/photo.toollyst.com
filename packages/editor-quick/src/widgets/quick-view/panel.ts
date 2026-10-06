@@ -1,4 +1,4 @@
-import { definePanel } from '@photo/editor';
+import { definePanel, msg } from '@photo/editor';
 import { ZapIcon } from 'lucide-react';
 import { QuickNav } from './ui/quick-nav';
 import { QuickPanel } from './ui/quick-panel';
@@ -19,8 +19,8 @@ export const quickPanel = definePanel({
   shortcuts: {
     title: 'Quick',
     keys: [
-      ['← / →', 'Next recipe in the reel'],
-      ['Hold Compare', 'See the photo before'],
+      ['← / →', msg('Next recipe in the reel')],
+      [msg('Hold Compare'), msg('See the photo before')],
     ],
   },
 });

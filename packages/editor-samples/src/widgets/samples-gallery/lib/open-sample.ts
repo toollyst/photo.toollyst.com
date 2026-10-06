@@ -1,4 +1,9 @@
-import { createPhoto, type Photo, usePhotoStore } from '@photo/editor';
+import {
+  createPhoto,
+  type Photo,
+  translate,
+  usePhotoStore,
+} from '@photo/editor';
 import type { PresetDefinition } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
@@ -23,8 +28,8 @@ export async function openSample(
   } catch {
     toast.add({
       type: 'error',
-      title: 'Couldn’t open the sample',
-      description: 'Check your connection and try again.',
+      title: translate('Couldn’t open the sample'),
+      description: translate('Check your connection and try again.'),
     });
     return;
   }

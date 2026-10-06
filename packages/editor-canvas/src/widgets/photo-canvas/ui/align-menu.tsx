@@ -1,6 +1,6 @@
 'use client';
 
-import { type Photo, usePhotoStore, usePicked } from '@photo/editor';
+import { msg, type Photo, usePhotoStore, usePicked, useT } from '@photo/editor';
 import {
   type Alignment,
   alignSteps,
@@ -36,21 +36,21 @@ import {
 } from 'lucide-react';
 
 const LINE_UP: [Alignment, string, LucideIcon][] = [
-  ['left', 'Left', AlignStartVerticalIcon],
-  ['center', 'Center', AlignCenterVerticalIcon],
-  ['right', 'Right', AlignEndVerticalIcon],
-  ['top', 'Top', AlignStartHorizontalIcon],
-  ['middle', 'Middle', AlignCenterHorizontalIcon],
-  ['bottom', 'Bottom', AlignEndHorizontalIcon],
+  ['left', msg('Left'), AlignStartVerticalIcon],
+  ['center', msg('Center'), AlignCenterVerticalIcon],
+  ['right', msg('Right'), AlignEndVerticalIcon],
+  ['top', msg('Top'), AlignStartHorizontalIcon],
+  ['middle', msg('Middle'), AlignCenterHorizontalIcon],
+  ['bottom', msg('Bottom'), AlignEndHorizontalIcon],
 ];
 
 const SPREAD: [Alignment, string, LucideIcon][] = [
   [
     'distribute-horizontal',
-    'Space across',
+    msg('Space across'),
     AlignHorizontalDistributeCenterIcon,
   ],
-  ['distribute-vertical', 'Space down', AlignVerticalDistributeCenterIcon],
+  ['distribute-vertical', msg('Space down'), AlignVerticalDistributeCenterIcon],
 ];
 
 /** What Align works on: the items picked in Layers, else the selection. */
@@ -91,13 +91,15 @@ export function AlignMenu({
   photo: Photo;
   className?: string;
 }) {
+  const t = useT();
   const pickedIds = usePicked((s) =>
     s.photoId === photo.id && s.ids.length > 1 ? s.ids : null,
   );
   const ids = targetsOf(photo, pickedIds);
   const count = placedCount(photo, ids);
   if (!count) return null;
-  const label = count > 1 ? `Align ${count} items` : 'Align to the canvas';
+  const label =
+    count > 1 ? t('Align {count} items', { count }) : t('Align to the canvas');
   const run = (how: Alignment) =>
     usePhotoStore.getState().edit(photo.id, (now) => alignSteps(now, ids, how));
 
@@ -133,7 +135,7 @@ export function AlignMenu({
           {LINE_UP.map(([how, name, Icon]) => (
             <DropdownMenuItem key={how} onClick={() => run(how)}>
               <Icon />
-              <span className="whitespace-nowrap">{name}</span>
+              <span className="whitespace-nowrap">{t(name)}</span>
             </DropdownMenuItem>
           ))}
         </DropdownMenuGroup>
@@ -146,7 +148,7 @@ export function AlignMenu({
               onClick={() => run(how)}
             >
               <Icon />
-              <span className="whitespace-nowrap">{name}</span>
+              <span className="whitespace-nowrap">{t(name)}</span>
             </DropdownMenuItem>
           ))}
         </DropdownMenuGroup>

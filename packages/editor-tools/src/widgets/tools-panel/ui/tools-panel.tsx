@@ -13,6 +13,7 @@ import {
   useLabMode,
   usePhotoStore,
   usePresetStore,
+  useT,
 } from '@photo/editor';
 import { type AnyTool, TOOL_CATEGORIES } from '@photo/engine';
 import {
@@ -61,6 +62,7 @@ function ToolSection({
   starrable,
   starredOnly,
 }: ToolSectionProps) {
+  const t = useT();
   if (!items.length) return null;
   return (
     <section
@@ -97,8 +99,11 @@ function ToolSection({
                 type="button"
                 title={
                   photo
-                    ? `Add ${tool.name} above the selected layer, or drag it into Layers`
-                    : tool.description
+                    ? t(
+                        'Add {name} above the selected layer, or drag it into Layers',
+                        { name: t(tool.name) },
+                      )
+                    : t(tool.description)
                 }
                 aria-current={tool.id === selectedTool}
                 onClick={() => onAdd(tool.id)}
@@ -106,7 +111,7 @@ function ToolSection({
               >
                 <tool.icon className="size-4 shrink-0" />
                 <span className="min-w-0 flex-1 whitespace-nowrap">
-                  {tool.name}
+                  {t(tool.name)}
                 </span>
                 {uses ? (
                   <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground">
@@ -137,6 +142,12 @@ function LayerSection({
   photo: Photo | undefined;
   onAdd: (item: LayerChoice) => void;
 }) {
+  const t = useT();
+  // English says the name inside the sentence, in lower case.
+  const inSentence = (name: string) => {
+    const said = t(name);
+    return said === name ? said.toLowerCase() : said;
+  };
   return (
     <section aria-label={label}>
       <h3 className="px-2 pt-2 pb-1 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
@@ -161,7 +172,10 @@ function LayerSection({
               type="button"
               title={
                 photo
-                  ? `Add a ${item.name.toLowerCase()} layer above the selected one, or drag it into Layers`
+                  ? t(
+                      'Add a {name} layer above the selected one, or drag it into Layers',
+                      { name: inSentence(item.name) },
+                    )
                   : undefined
               }
               onClick={() => onAdd(item)}
@@ -169,7 +183,7 @@ function LayerSection({
             >
               <item.icon className="size-4 shrink-0" />
               <span className="min-w-0 flex-1 whitespace-nowrap">
-                {item.label}
+                {t(item.label)}
               </span>
             </button>
           </li>
@@ -191,10 +205,11 @@ function ReadyMadeSection({
   photo: Photo | undefined;
   onAdd: (preset: LayerPreset) => void;
 }) {
+  const t = useT();
   return (
-    <section aria-label="Ready-made" className="grid grid-cols-1 gap-0.5">
+    <section aria-label={t('Ready-made')} className="grid grid-cols-1 gap-0.5">
       <h3 className="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase">
-        Ready-made
+        {t('Ready-made')}
       </h3>
       <ul className="grid grid-cols-1 gap-0.5">
         {layerPresets.map((preset) => (
@@ -204,13 +219,13 @@ function ReadyMadeSection({
           >
             <button
               type="button"
-              title={photo ? preset.description : undefined}
+              title={photo ? t(preset.description) : undefined}
               onClick={() => onAdd(preset)}
               className="flex min-h-8 w-full min-w-0 items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             >
               <preset.icon className="size-4 shrink-0" />
               <span className="min-w-0 flex-1 whitespace-nowrap">
-                {preset.name}
+                {t(preset.name)}
               </span>
             </button>
           </li>
@@ -231,6 +246,7 @@ const countClass =
 
 /** Tools, layers and presets, as three tabs. Click adds after the selected step; drag places a tool or layer anywhere in Steps. */
 export function ToolsPanel({ className, style }: ToolsPanelProps) {
+  const t = useT();
   const photo = usePhotoStore((s) =>
     s.activeId ? s.photos[s.activeId] : undefined,
   );
@@ -250,8 +266,8 @@ export function ToolsPanel({ className, style }: ToolsPanelProps) {
   const add = (toolId: string) => {
     if (!photo) {
       toast.add({
-        title: 'Open a photo first',
-        description: 'Tools are added to the photo you have open.',
+        title: t('Open a photo first'),
+        description: t('Tools are added to the photo you have open.'),
       });
       return;
     }
@@ -265,8 +281,8 @@ export function ToolsPanel({ className, style }: ToolsPanelProps) {
   const addHandMade = (item: LayerChoice) => {
     if (!photo) {
       toast.add({
-        title: 'Open a photo first',
-        description: 'Layers are added to the photo you have open.',
+        title: t('Open a photo first'),
+        description: t('Layers are added to the photo you have open.'),
       });
       return;
     }
@@ -282,23 +298,23 @@ export function ToolsPanel({ className, style }: ToolsPanelProps) {
       className="contents"
     >
       <Panel
-        aria-label="Tools"
-        title={<span className="sr-only">Tools</span>}
+        aria-label={t('Tools')}
+        title={<span className="sr-only">{t('Tools')}</span>}
         meta={
           <TabsList
             variant="line"
             className="-ml-2 h-10 gap-0 rounded-none p-0"
           >
             <TabsTrigger value="tools" className={tabClass}>
-              Tools
+              {t('Tools')}
               <span className={countClass}>{listedTools.length}</span>
             </TabsTrigger>
             <TabsTrigger value="layers" className={tabClass}>
-              Elements
+              {t('Elements')}
               <span className={countClass}>{layerCount}</span>
             </TabsTrigger>
             <TabsTrigger value="presets" className={tabClass}>
-              Recipes
+              {t('Recipes')}
               <span className={countClass}>{presetCount}</span>
             </TabsTrigger>
           </TabsList>
@@ -312,7 +328,7 @@ export function ToolsPanel({ className, style }: ToolsPanelProps) {
         >
           {/* Every tool, in panel order; only the starred rows show. */}
           <ToolSection
-            label="Starred"
+            label={t('Starred')}
             items={TOOL_CATEGORIES.flatMap((category) =>
               listedTools.filter((tool) => tool.category === category.id),
             )}
@@ -325,7 +341,7 @@ export function ToolsPanel({ className, style }: ToolsPanelProps) {
           {TOOL_CATEGORIES.map((category) => (
             <ToolSection
               key={category.id}
-              label={category.label}
+              label={t(category.label)}
               items={listedTools.filter(
                 (tool) => tool.category === category.id,
               )}
@@ -350,16 +366,19 @@ export function ToolsPanel({ className, style }: ToolsPanelProps) {
           className="grid grid-cols-1 content-start gap-1"
         >
           <p className="px-2 pt-2 text-xs text-muted-foreground">
-            A layer holds text, shapes and images. Start from a ready-made one,
-            or add things one by one.
+            {t(
+              'A layer holds text, shapes and images. Start from a ready-made one, or add things one by one.',
+            )}
           </p>
           <ReadyMadeSection
             photo={photo}
             onAdd={(preset) => {
               if (!photo) {
                 toast.add({
-                  title: 'Open a photo first',
-                  description: 'Layers are added to the photo you have open.',
+                  title: t('Open a photo first'),
+                  description: t(
+                    'Layers are added to the photo you have open.',
+                  ),
                 });
                 return;
               }
@@ -370,7 +389,7 @@ export function ToolsPanel({ className, style }: ToolsPanelProps) {
           {layerMenu.map((group) => (
             <LayerSection
               key={group.label}
-              label={group.label}
+              label={t(group.label)}
               items={group.items}
               photo={photo}
               onAdd={addHandMade}
@@ -382,8 +401,9 @@ export function ToolsPanel({ className, style }: ToolsPanelProps) {
           className="grid grid-cols-1 content-start gap-2"
         >
           <p className="px-2 pt-2 text-xs text-muted-foreground">
-            A recipe adds several layers at once. Save your own from the Layers
-            window.
+            {t(
+              'A recipe adds several layers at once. Save your own from the Layers window.',
+            )}
           </p>
           <PresetList
             onApplied={() => showNewStep()}

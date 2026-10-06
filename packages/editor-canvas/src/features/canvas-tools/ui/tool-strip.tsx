@@ -1,5 +1,6 @@
 'use client';
 
+import { msg, useT } from '@photo/editor';
 import { cn } from '@photo/ui/lib/utils';
 import { IconButton } from '@photo/ui-fields';
 import {
@@ -23,44 +24,49 @@ const TOOLS: {
 }[] = [
   {
     tool: 'move',
-    label: 'Move and select',
+    label: msg('Move and select'),
     shortcut: 'V',
     icon: <MousePointer2Icon />,
   },
   {
     tool: 'text',
-    label: 'Text: click to place',
+    label: msg('Text: click to place'),
     shortcut: 'T',
     icon: <TypeIcon />,
   },
-  { tool: 'brush', label: 'Brush: paint', shortcut: 'B', icon: <BrushIcon /> },
+  {
+    tool: 'brush',
+    label: msg('Brush: paint'),
+    shortcut: 'B',
+    icon: <BrushIcon />,
+  },
   {
     tool: 'eraser',
-    label: 'Eraser: take paint away',
+    label: msg('Eraser: take paint away'),
     shortcut: 'E',
     icon: <EraserIcon />,
   },
   {
     tool: 'pen',
-    label: 'Pen: click for corners, drag for curves',
+    label: msg('Pen: click for corners, drag for curves'),
     shortcut: 'P',
     icon: <PenToolIcon />,
   },
   {
     tool: 'rect',
-    label: 'Rectangle: drag to draw',
+    label: msg('Rectangle: drag to draw'),
     shortcut: 'U',
     icon: <SquareIcon />,
   },
   {
     tool: 'ellipse',
-    label: 'Ellipse: drag to draw',
+    label: msg('Ellipse: drag to draw'),
     shortcut: 'U',
     icon: <CircleIcon />,
   },
   {
     tool: 'line',
-    label: 'Line: drag to draw',
+    label: msg('Line: drag to draw'),
     shortcut: 'U',
     icon: <MinusIcon />,
   },
@@ -68,12 +74,13 @@ const TOOLS: {
 
 /** Photoshop's toolbar, down the side of the canvas: what a press on the photo does. */
 export function ToolStrip({ className }: { className?: string }) {
+  const t = useT();
   const tool = useCanvasTools((s) => s.tool);
   const setTool = useCanvasTools((s) => s.setTool);
   return (
     <div
       role="toolbar"
-      aria-label="Canvas tools"
+      aria-label={t('Canvas tools')}
       data-tour="canvas-tools"
       aria-orientation="vertical"
       className={cn('flex flex-col items-center gap-0.5', className)}
@@ -81,7 +88,7 @@ export function ToolStrip({ className }: { className?: string }) {
       {TOOLS.map((item) => (
         <IconButton
           key={item.tool}
-          label={item.label}
+          label={t(item.label)}
           shortcut={item.shortcut}
           icon={item.icon}
           aria-pressed={tool === item.tool}

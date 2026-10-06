@@ -5,10 +5,12 @@ import {
   addLayerPreset,
   applyPreset,
   insertionIndex,
+  msg,
   type RunCommand,
   showNewStep,
   usePhotoStore,
   usePresetStore,
+  useT,
 } from '@photo/editor';
 import { type AnyTool, TOOL_CATEGORIES } from '@photo/engine';
 import {
@@ -30,6 +32,7 @@ const toolsInPanelOrder = TOOL_CATEGORIES.flatMap((category) =>
 
 /** What the Tools window adds, in ⌘K: tools, elements, ready-made layers and recipes. Starred ones come first. */
 export function ToolsCommands({ run }: { run: RunCommand }) {
+  const t = useT();
   const photo = usePhotoStore((s) =>
     s.activeId ? s.photos[s.activeId] : undefined,
   );
@@ -40,8 +43,8 @@ export function ToolsCommands({ run }: { run: RunCommand }) {
   const addTool = (toolId: string) => {
     if (!photo) {
       toast.add({
-        title: 'Open a photo first',
-        description: 'Tools are added to the photo you have open.',
+        title: t('Open a photo first'),
+        description: t('Tools are added to the photo you have open.'),
       });
       return;
     }
@@ -55,8 +58,8 @@ export function ToolsCommands({ run }: { run: RunCommand }) {
   const addHandMade = (item: LayerChoice) => {
     if (!photo) {
       toast.add({
-        title: 'Open a photo first',
-        description: 'Layers are added to the photo you have open.',
+        title: t('Open a photo first'),
+        description: t('Layers are added to the photo you have open.'),
       });
       return;
     }
@@ -76,69 +79,81 @@ export function ToolsCommands({ run }: { run: RunCommand }) {
     (preset) => !starredPresets.includes(preset.id),
   );
 
+  // What is searched: the English as it was, and the reader's words next to
+  // it when they differ, so "resize" finds a tool in any language.
+  const both = (text: string) => {
+    const said = t(text);
+    return said === text ? text : `${text} ${said}`;
+  };
+  const starredWords = `${both(msg('starred'))} `;
+
   const toolItem = (tool: AnyTool, keywords = '') => (
     <CommandItem
       key={tool.id}
-      value={`${keywords}${tool.name} ${tool.category} ${tool.slug} ${tool.keywords?.join(' ') ?? ''}`}
+      value={`${keywords}${both(tool.name)} ${tool.category} ${tool.slug} ${tool.keywords?.join(' ') ?? ''}`}
       onSelect={run(() => addTool(tool.id))}
     >
       <tool.icon />
-      {photo ? `Add ${tool.name}` : tool.name}
+      {photo ? t('Add {name}', { name: t(tool.name) }) : t(tool.name)}
     </CommandItem>
   );
 
   const presetItem = (preset: (typeof allPresets)[number], keywords = '') => (
     <CommandItem
       key={preset.id}
-      value={`${keywords}preset ${preset.name}`}
+      value={`${keywords}${both(msg('preset'))} ${both(preset.name)}`}
       onSelect={run(() => applyPreset(preset))}
     >
       {'icon' in preset ? <preset.icon /> : <BookmarkIcon />}
-      {photo ? `Apply ${preset.name}` : preset.name}
+      {photo ? t('Apply {name}', { name: t(preset.name) }) : t(preset.name)}
     </CommandItem>
   );
 
   return (
     <>
       {starred.tools.length || starred.presets.length ? (
-        <CommandGroup heading="Starred">
-          {starred.tools.map((tool) => toolItem(tool, 'starred '))}
-          {starred.presets.map((preset) => presetItem(preset, 'starred '))}
+        <CommandGroup heading={t('Starred')}>
+          {starred.tools.map((tool) => toolItem(tool, starredWords))}
+          {starred.presets.map((preset) => presetItem(preset, starredWords))}
         </CommandGroup>
       ) : null}
 
       {otherTools.length ? (
-        <CommandGroup heading="Tools">
+        <CommandGroup heading={t('Tools')}>
           {otherTools.map((tool) => toolItem(tool))}
         </CommandGroup>
       ) : null}
 
-      <CommandGroup heading="Elements">
+      <CommandGroup heading={t('Elements')}>
         {layerMenu.flatMap((group, i) =>
           group.items.map((item) => (
             <CommandItem
               key={item.id}
               // Submenu names help ("shape", "effect"); the top group's doesn't.
-              value={`${item.name} layer${i ? ` ${group.label}` : ''}`}
+              value={`${both(item.name)} ${both(msg('layer'))}${i ? ` ${both(group.label)}` : ''}`}
               onSelect={run(() => addHandMade(item))}
             >
               <item.icon />
-              {photo ? `Add ${item.name} layer` : `${item.name} layer`}
+              {photo
+                ? t('Add {name} layer', { name: t(item.name) })
+                : t('{name} layer', { name: t(item.name) })}
             </CommandItem>
           )),
         )}
       </CommandGroup>
 
-      <CommandGroup heading="Ready-made layers">
+      <CommandGroup heading={t('Ready-made layers')}>
         {layerPresets.map((preset) => (
           <CommandItem
             key={preset.id}
-            value={`${preset.name} ready-made layer`}
+            value={`${both(preset.name)} ${both(msg('ready-made layer'))}`}
             onSelect={run(() => {
               if (!photo) {
                 toast.add({
-                  title: 'Open a photo first',
-                  description: 'Layers are added to the photo you have open.',
+                  title: t('Open a photo first'),
+                  description: t(
+                    'Layers are added to the photo you have open.',
+                  ),
                 });
                 return;
               }
@@ -146,13 +161,13 @@ export function ToolsCommands({ run }: { run: RunCommand }) {
             })}
           >
             <preset.icon />
-            {photo ? `Add ${preset.name}` : preset.name}
+            {photo ? t('Add {name}', { name: t(preset.name) }) : t(preset.name)}
           </CommandItem>
         ))}
       </CommandGroup>
 
       {otherPresets.length ? (
-        <CommandGroup heading="Recipes">
+        <CommandGroup heading={t('Recipes')}>
           {otherPresets.map((preset) => presetItem(preset))}
         </CommandGroup>
       ) : null}

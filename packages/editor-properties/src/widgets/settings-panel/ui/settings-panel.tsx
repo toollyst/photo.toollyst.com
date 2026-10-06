@@ -26,6 +26,7 @@ import {
   ToolForm,
   useLabMode,
   usePhotoStore,
+  useT,
 } from '@photo/editor';
 import { layerKindOf } from '@photo/engine';
 import { getTool, presets } from '@photo/engine-tools';
@@ -67,12 +68,13 @@ function LayerName({
   name: string;
   onChange: (name: string) => void;
 }) {
+  const t = useT();
   const id = useId();
   const [draft, setDraft] = useState(name);
   return (
     <div className="mb-4 grid grid-cols-1 gap-1.5">
       <label htmlFor={id} className="text-xs font-medium">
-        Name
+        {t('Name')}
       </label>
       <Input
         id={id}
@@ -94,18 +96,22 @@ function LayerName({
 function Header({
   icon,
   title,
-  srSuffix,
+  spoken,
   before,
   children,
 }: {
   icon: React.ReactNode;
   title: string;
-  /** Read after the title; the window is already called Properties. */
-  srSuffix?: string;
+  /**
+   * How the title is read, with `{name}` where the title is: "{name}
+   * settings". The window is already called Properties.
+   */
+  spoken?: string;
   /** Before the icon, e.g. a way back to where this came from. */
   before?: React.ReactNode;
   children?: React.ReactNode;
 }) {
+  const [spokenBefore, spokenAfter] = spoken?.split('{name}') ?? [];
   return (
     <header
       className={cn(
@@ -116,8 +122,9 @@ function Header({
       {before}
       <span className="text-brand [&_svg]:size-4">{icon}</span>
       <h2 className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">
+        {spokenBefore ? <span className="sr-only">{spokenBefore}</span> : null}
         {title}
-        {srSuffix ? <span className="sr-only">{srSuffix}</span> : null}
+        {spokenAfter ? <span className="sr-only">{spokenAfter}</span> : null}
       </h2>
       {children}
     </header>
@@ -165,35 +172,40 @@ function useMetadata(blob: Blob): PhotoMetadata | null {
 }
 
 function SourceSettings({ photo }: { photo: Photo }) {
+  const t = useT();
   const metadata = useMetadata(photo.source.blob);
   const removing = photo.steps.some(
     (step) => step.toolId === 'remove-metadata',
   );
   return (
     <>
-      <Header icon={<ImageIcon />} title="Background">
-        <HelpTip label="About the background">
+      <Header icon={<ImageIcon />} title={t('Background')}>
+        <HelpTip label={t('About the background')}>
           <p>
-            The photo as you opened it, under every layer. Layers never change
-            it.
+            {t(
+              'The photo as you opened it, under every layer. Layers never change it.',
+            )}
           </p>
         </HelpTip>
       </Header>
       <NodeHistogram photoId={photo.id} frame={sourceFrame(photo)} />
       <Facts
         rows={[
-          ['File', photo.name],
-          ['Size', formatDimensions(photo.source.width, photo.source.height)],
-          ['Format', formatImageType(photo.source.type)],
-          ['File size', formatBytes(photo.source.size)],
+          [t('File'), photo.name],
+          [
+            t('Size'),
+            formatDimensions(photo.source.width, photo.source.height),
+          ],
+          [t('Format'), formatImageType(photo.source.type)],
+          [t('File size'), formatBytes(photo.source.size)],
           ...(metadata?.camera
-            ? ([['Camera', metadata.camera]] as [string, string][])
+            ? ([[t('Camera'), metadata.camera]] as [string, string][])
             : []),
           ...(metadata?.taken
-            ? ([['Taken', metadata.taken]] as [string, string][])
+            ? ([[t('Taken'), metadata.taken]] as [string, string][])
             : []),
           ...(metadata?.location
-            ? ([['Location', 'Included']] as [string, string][])
+            ? ([[t('Location'), t('Included')]] as [string, string][])
             : []),
         ]}
       />
@@ -201,8 +213,9 @@ function SourceSettings({ photo }: { photo: Photo }) {
         <div className="mx-4 grid grid-cols-1 gap-2 rounded-xl bg-warning/10 px-3 py-3 text-xs text-warning">
           <p className="flex gap-2 [overflow-wrap:anywhere]">
             <MapPinIcon className="mt-px size-3.5 shrink-0" />
-            This file records where the photo was taken. Anyone you send it to
-            can see the place.
+            {t(
+              'This file records where the photo was taken. Anyone you send it to can see the place.',
+            )}
           </p>
           <Button
             type="button"
@@ -215,7 +228,7 @@ function SourceSettings({ photo }: { photo: Photo }) {
                 .insertStep(photo.id, 'remove-metadata', insertionIndex(photo))
             }
           >
-            Remove metadata
+            {t('Remove metadata')}
           </Button>
         </div>
       ) : null}
@@ -224,6 +237,7 @@ function SourceSettings({ photo }: { photo: Photo }) {
 }
 
 function PhotoSettings({ photo }: { photo: Photo }) {
+  const t = useT();
   const results = usePhotoStore((s) => s.results[photo.id]);
   const lab = useLabMode();
   const node = nodeOf(photo, results);
@@ -234,13 +248,16 @@ function PhotoSettings({ photo }: { photo: Photo }) {
       (group.toolId ? getTool(group.toolId)?.icon : undefined) ??
       presets.find((preset) => preset.id === group.presetId)?.icon ??
       BookmarkIcon;
-    const kind = group.toolId ? 'tool' : 'recipe';
     const store = usePhotoStore.getState();
     return (
       <>
-        <Header icon={<Icon />} title={group.name} srSuffix={` ${kind}`}>
+        <Header
+          icon={<Icon />}
+          title={t(group.name)}
+          spoken={group.toolId ? t('{name} tool') : t('{name} recipe')}
+        >
           <span className="shrink-0 rounded-md bg-brand/10 px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-brand">
-            {group.toolId ? 'Tool' : 'Recipe'}
+            {group.toolId ? t('Tool') : t('Recipe')}
           </span>
         </Header>
         <NodeHistogram photoId={photo.id} frame={node.frame} />
@@ -251,7 +268,9 @@ function PhotoSettings({ photo }: { photo: Photo }) {
           )}
         >
           <p className="text-sm text-muted-foreground">
-            These steps were added together. Pick one to change its settings.
+            {t(
+              'These steps were added together. Pick one to change its settings.',
+            )}
           </p>
           <ol className="grid grid-cols-1 gap-1">
             {photo.steps.slice(start, end + 1).map((step) => {
@@ -273,7 +292,7 @@ function PhotoSettings({ photo }: { photo: Photo }) {
                         !step.enabled && 'line-through opacity-60',
                       )}
                     >
-                      {tool?.name ?? 'Unavailable tool'}
+                      {tool ? t(tool.name) : t('Unavailable tool')}
                     </span>
                   </button>
                 </li>
@@ -288,7 +307,7 @@ function PhotoSettings({ photo }: { photo: Photo }) {
               onClick={() => store.ungroup(photo.id, group.id)}
             >
               <UngroupIcon data-icon="inline-start" />
-              Ungroup steps
+              {t('Ungroup steps')}
             </Button>
             <Button
               type="button"
@@ -298,7 +317,7 @@ function PhotoSettings({ photo }: { photo: Photo }) {
               onClick={() => store.removeGroup(photo.id, group.id)}
             >
               <Trash2Icon data-icon="inline-start" />
-              Remove {kind}
+              {group.toolId ? t('Remove tool') : t('Remove recipe')}
             </Button>
           </div>
         </div>
@@ -312,9 +331,14 @@ function PhotoSettings({ photo }: { photo: Photo }) {
     if (!tool) {
       return (
         <>
-          <Header icon={<SlidersHorizontalIcon />} title="Unavailable tool" />
+          <Header
+            icon={<SlidersHorizontalIcon />}
+            title={t('Unavailable tool')}
+          />
           <p className="px-4 py-4 text-sm text-muted-foreground">
-            This tool is no longer available. Remove the step to continue.
+            {t(
+              'This tool is no longer available. Remove the step to continue.',
+            )}
           </p>
         </>
       );
@@ -327,13 +351,17 @@ function PhotoSettings({ photo }: { photo: Photo }) {
       <>
         <Header
           icon={<tool.icon />}
-          title={board?.name || tool.name}
-          srSuffix={layerKindOf(tool.id) ? ' layer settings' : ' settings'}
+          title={t(board?.name || tool.name)}
+          spoken={
+            layerKindOf(tool.id)
+              ? t('{name} layer settings')
+              : t('{name} settings')
+          }
           before={
             ofOutput ? (
               <IconButton
                 size="icon-xs"
-                label="Back to Output"
+                label={t('Back to Output')}
                 icon={<ChevronLeftIcon />}
                 onClick={() =>
                   usePhotoStore.getState().select(photo.id, { kind: 'output' })
@@ -344,13 +372,15 @@ function PhotoSettings({ photo }: { photo: Photo }) {
         >
           {layerKindOf(tool.id) ? (
             <span className="shrink-0 rounded-md bg-brand/10 px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-brand">
-              Layer
+              {t('Layer')}
             </span>
           ) : null}
-          <HelpTip label={`About ${tool.name}`}>
-            <p>{tool.description}</p>
+          <HelpTip label={t('About {name}', { name: t(tool.name) })}>
+            <p>{t(tool.description)}</p>
             <p className="text-muted-foreground">
-              Changes apply as you edit and the steps below update. ⌘Z undoes.
+              {t(
+                'Changes apply as you edit and the steps below update. ⌘Z undoes.',
+              )}
             </p>
           </HelpTip>
         </Header>
@@ -359,7 +389,7 @@ function PhotoSettings({ photo }: { photo: Photo }) {
           {board ? (
             <LayerName
               key={board.id}
-              name={board.name}
+              name={t(board.name)}
               onChange={(name) =>
                 usePhotoStore.getState().renameGroup(photo.id, board.id, name)
               }
@@ -423,11 +453,12 @@ function PhotoSettings({ photo }: { photo: Photo }) {
     const change = percentChange(photo.source.size, file.size);
     return (
       <>
-        <Header icon={<DiamondIcon />} title="Output">
-          <HelpTip label="About the output">
+        <Header icon={<DiamondIcon />} title={t('Output')}>
+          <HelpTip label={t('About the output')}>
             <p>
-              The output is what all the layers make together, framed by the
-              canvas settings and saved with the export settings below.
+              {t(
+                'The output is what all the layers make together, framed by the canvas settings and saved with the export settings below.',
+              )}
             </p>
           </HelpTip>
         </Header>
@@ -437,13 +468,13 @@ function PhotoSettings({ photo }: { photo: Photo }) {
         />
         <Facts
           rows={[
-            ['Size', formatDimensions(output.width, output.height)],
-            ['Format', formatImageType(file.type)],
+            [t('Size'), formatDimensions(output.width, output.height)],
+            [t('Format'), formatImageType(file.type)],
             ...(document
-              ? ([['Pages', String(document.pages)]] as [string, string][])
+              ? ([[t('Pages'), String(document.pages)]] as [string, string][])
               : []),
             [
-              'File size',
+              t('File size'),
               <>
                 {formatBytes(file.size)}{' '}
                 <span className={change <= 0 ? 'text-success' : 'text-warning'}>
@@ -452,13 +483,13 @@ function PhotoSettings({ photo }: { photo: Photo }) {
                 </span>
               </>,
             ],
-            ['Layers shown', `${layers.shown} of ${layers.all}`],
+            [t('Layers shown'), t('{shown} of {all}', layers)],
           ]}
         />
         <OutputSteps photo={photo} />
         {results?.note ? (
           <p className="mx-4 rounded-xl bg-warning/10 px-3 py-2 text-xs text-warning">
-            {results.note}
+            {t(results.note)}
           </p>
         ) : null}
         {results?.tiles?.length ? (
@@ -498,12 +529,13 @@ function PhotoSettings({ photo }: { photo: Photo }) {
 
 /** Settings of whatever is selected in Steps: a step's tool settings, or read-only facts. */
 export function SettingsPanel({ className, style }: SettingsPanelProps) {
+  const t = useT();
   const photo = usePhotoStore((s) =>
     s.activeId ? s.photos[s.activeId] : undefined,
   );
   return (
     <section
-      aria-label="Properties"
+      aria-label={t('Properties')}
       className={cn(
         'flex min-h-0 flex-col bg-sidebar',
         scrollAreaClass,
@@ -515,15 +547,15 @@ export function SettingsPanel({ className, style }: SettingsPanelProps) {
         <PhotoSettings photo={photo} />
       ) : (
         <>
-          <Header icon={<SlidersHorizontalIcon />} title="Properties" />
+          <Header icon={<SlidersHorizontalIcon />} title={t('Properties')} />
           <Empty className="p-6">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <SlidersHorizontalIcon />
               </EmptyMedia>
-              <EmptyTitle>Nothing selected</EmptyTitle>
+              <EmptyTitle>{t('Nothing selected')}</EmptyTitle>
               <EmptyDescription>
-                Open a photo and pick a step. Its settings show up here.
+                {t('Open a photo and pick a step. Its settings show up here.')}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>

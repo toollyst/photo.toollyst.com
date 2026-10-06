@@ -1,6 +1,13 @@
 'use client';
 
-import { isStepOn, type Photo, RowActions, usePhotoStore } from '@photo/editor';
+import {
+  isStepOn,
+  msg,
+  type Photo,
+  RowActions,
+  usePhotoStore,
+  useT,
+} from '@photo/editor';
 import { valuesOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { cn } from '@photo/ui/lib/utils';
@@ -8,8 +15,18 @@ import { cn } from '@photo/ui/lib/utils';
 import { zoneSteps } from '../lib/zones';
 
 const SECTIONS = [
-  { zone: 'canvas', title: 'Canvas', empty: 'Crop, resize and rotate' },
-  { zone: 'export', title: 'Export', empty: 'Format, quality and file size' },
+  {
+    zone: 'canvas',
+    title: msg('Canvas'),
+    label: msg('Canvas settings'),
+    empty: msg('Crop, resize and rotate from Tools show here.'),
+  },
+  {
+    zone: 'export',
+    title: msg('Export'),
+    label: msg('Export settings'),
+    empty: msg('Format, quality and file size from Tools show here.'),
+  },
 ] as const;
 
 /**
@@ -18,25 +35,22 @@ const SECTIONS = [
  * layers, so they live here rather than in the Layers window.
  */
 export function OutputSteps({ photo }: { photo: Photo }) {
+  const t = useT();
   const { select, toggleStep, removeStep } = usePhotoStore.getState();
   return (
     <div className="grid grid-cols-1 gap-4 px-4 pb-4">
-      {SECTIONS.map(({ zone, title, empty }) => {
+      {SECTIONS.map(({ zone, title, label, empty }) => {
         const steps = zoneSteps(photo, zone);
         return (
-          <section
-            key={zone}
-            aria-label={`${title} settings`}
-            className="grid gap-1.5"
-          >
+          <section key={zone} aria-label={t(label)} className="grid gap-1.5">
             <h3 className="text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase">
-              {title}
+              {t(title)}
             </h3>
             {steps.length ? (
               <ol className="grid grid-cols-1 gap-1">
                 {steps.map(({ step, index }) => {
                   const tool = getTool(step.toolId);
-                  const name = tool?.name ?? 'Unavailable tool';
+                  const name = tool ? t(tool.name) : t('Unavailable tool');
                   const on = isStepOn(photo, step);
                   return (
                     <li
@@ -66,9 +80,9 @@ export function OutputSteps({ photo }: { photo: Photo }) {
                         <span className="block font-mono text-[11px] whitespace-nowrap text-muted-foreground">
                           {on
                             ? tool
-                              ? tool.summarize(valuesOf(tool, step))
+                              ? tool.summarize(valuesOf(tool, step), t)
                               : ''
-                            : 'hidden'}
+                            : t('hidden')}
                         </span>
                       </button>
                       <span className="absolute top-1 right-0">
@@ -85,7 +99,7 @@ export function OutputSteps({ photo }: { photo: Photo }) {
               </ol>
             ) : (
               <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                {empty} from Tools show here.
+                {t(empty)}
               </p>
             )}
           </section>

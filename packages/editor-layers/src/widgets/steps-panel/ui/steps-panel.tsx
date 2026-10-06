@@ -32,6 +32,7 @@ import {
   stepZone,
   usePhotoStore,
   usePicked,
+  useT,
   zoneSpans,
 } from '@photo/editor';
 import { Image } from '@photo/editor/host';
@@ -121,6 +122,7 @@ function Pipeline({
   results: PhotoResults | undefined;
 }) {
   const [mark, setMark] = useState<DropMark>(null);
+  const t = useT();
   const picked = usePicked((s) => (s.photoId === photo.id ? s.ids : NONE));
   // Picking ends when the selection moves on.
   const selectionKey = JSON.stringify(photo.selection);
@@ -215,12 +217,16 @@ function Pipeline({
     const tool = getTool(step.toolId);
     const result = results?.steps[step.id];
     const Icon = tool?.icon ?? ListOrderedIcon;
-    const name = tool?.name ?? 'Unavailable tool';
+    const name = tool ? t(tool.name) : t('Unavailable tool');
     const on = isStepOn(photo, step);
     const detail = !on
-      ? 'hidden'
+      ? t('hidden')
       : // From the step as it is now: a result can be from before an undo.
-        (result?.error ?? (tool ? tool.summarize(valuesOf(tool, step)) : ''));
+        result?.error !== undefined
+        ? t(result.error)
+        : tool
+          ? tool.summarize(valuesOf(tool, step), t)
+          : '';
     return (
       <li
         key={step.id}
@@ -333,13 +339,26 @@ function Pipeline({
         )
       : undefined;
     const items = size - (own ? 1 : 0);
+    const name = t(group.name);
     const detail = !group.enabled
-      ? 'hidden'
+      ? t('hidden')
       : group.board
         ? items
-          ? `Layer · ${items} ${group.adjusts ? (items === 1 ? 'tool' : 'tools') : items === 1 ? 'item' : 'items'}`
-          : 'Empty layer'
-        : `${group.toolId ? 'Tool' : 'Recipe'} · ${size} ${size === 1 ? 'layer' : 'layers'}`;
+          ? group.adjusts
+            ? items === 1
+              ? t('Layer · 1 tool')
+              : t('Layer · {count} tools', { count: items })
+            : items === 1
+              ? t('Layer · 1 item')
+              : t('Layer · {count} items', { count: items })
+          : t('Empty layer')
+        : group.toolId
+          ? size === 1
+            ? t('Tool · 1 layer')
+            : t('Tool · {count} layers', { count: size })
+          : size === 1
+            ? t('Recipe · 1 layer')
+            : t('Recipe · {count} layers', { count: size });
     return (
       <Fragment key={group.id}>
         <li
@@ -367,7 +386,11 @@ function Pipeline({
           <button
             type="button"
             aria-expanded={open}
-            aria-label={`${open ? 'Hide' : 'Show'} the layers in ${group.name}`}
+            aria-label={
+              open
+                ? t('Hide the layers in {name}', { name })
+                : t('Show the layers in {name}', { name })
+            }
             onClick={() => toggle(group.id)}
             className="grid size-4 shrink-0 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
           >
@@ -401,7 +424,7 @@ function Pipeline({
                     !group.enabled && 'line-through',
                   )}
                 >
-                  {group.name}
+                  {name}
                 </span>
               </span>
               <span className="block font-mono text-[11px] whitespace-nowrap text-muted-foreground">
@@ -412,7 +435,7 @@ function Pipeline({
           <GroupActions
             photoId={photo.id}
             groupId={group.id}
-            name={group.name}
+            name={name}
             enabled={group.enabled}
             locked={!!group.locked}
           />
@@ -473,7 +496,7 @@ function Pipeline({
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5 text-sm font-medium">
             <ImageIcon className="size-3.5 text-muted-foreground" />
-            Background
+            {t('Background')}
           </span>
           <span className="block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
             {formatImageType(photo.source.type)} ·{' '}
@@ -488,7 +511,7 @@ function Pipeline({
   return (
     <ol
       className="@container grid grid-cols-1 gap-0.5"
-      aria-label={`${photo.name} layers`}
+      aria-label={t('{name} layers', { name: photo.name })}
     >
       {/* Only layers: canvas and export steps are the Output's, in Properties. */}
       {renderRows(...spans.layer)}
@@ -504,6 +527,7 @@ function OutputRow({
   photo: Photo;
   results: PhotoResults | undefined;
 }) {
+  const t = useT();
   const computing = usePhotoStore((s) => s.computing[photo.id] ?? false);
   const output = outputOf(photo, results);
   const { selection } = photo;
@@ -532,7 +556,7 @@ function OutputRow({
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5 text-sm font-semibold">
               <DiamondIcon className="size-3.5 text-brand" />
-              Output
+              {t('Output')}
               {computing ? (
                 <span className="size-2.5 animate-spin rounded-full border-[1.5px] border-brand border-r-transparent" />
               ) : null}
@@ -552,6 +576,7 @@ function OutputRow({
 }
 
 export function StepsPanel({ className, style }: StepsPanelProps) {
+  const t = useT();
   const photo = usePhotoStore((s) =>
     s.activeId ? s.photos[s.activeId] : undefined,
   );
@@ -561,7 +586,7 @@ export function StepsPanel({ className, style }: StepsPanelProps) {
 
   return (
     <Panel
-      title="Layers"
+      title={t('Layers')}
       className={className}
       style={style}
       actions={
@@ -571,7 +596,7 @@ export function StepsPanel({ className, style }: StepsPanelProps) {
             <SavePresetButton photo={photo} />
             <AddLayerMenu photo={photo} onAdded={() => showNewStep()} />
             <IconButton
-              label="Add a tool"
+              label={t('Add a tool')}
               icon={<PlusIcon />}
               onClick={() => showTools()}
             />
@@ -588,9 +613,9 @@ export function StepsPanel({ className, style }: StepsPanelProps) {
             <EmptyMedia variant="icon">
               <ListOrderedIcon />
             </EmptyMedia>
-            <EmptyTitle>No photo selected</EmptyTitle>
+            <EmptyTitle>{t('No photo selected')}</EmptyTitle>
             <EmptyDescription>
-              What you add to a photo stacks up here, newest on top.
+              {t('What you add to a photo stacks up here, newest on top.')}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>

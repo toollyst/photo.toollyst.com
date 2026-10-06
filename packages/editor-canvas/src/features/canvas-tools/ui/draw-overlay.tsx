@@ -1,5 +1,6 @@
 'use client';
 
+import { useT } from '@photo/editor';
 import type { PathPoint, Rect, Size, Stroke } from '@photo/engine';
 import { cn } from '@photo/ui/lib/utils';
 import { useRef, useState } from 'react';
@@ -37,6 +38,7 @@ export function DrawOverlay({
   onStroke: (stroke: Stroke) => void;
   onPath: (points: PathPoint[], closed: boolean) => void;
 }) {
+  const t = useT();
   const { tool, color, size, soft, shapeColor } = useCanvasTools();
   const area = useRef<HTMLDivElement>(null);
   const [drawing, setDrawing] = useState<Drawing | null>(null);
@@ -124,12 +126,12 @@ export function DrawOverlay({
       role="application"
       aria-label={
         tool === 'text'
-          ? 'Click to place text'
+          ? t('Click to place text')
           : isShapeTool(tool)
-            ? 'Drag to draw a shape'
+            ? t('Drag to draw a shape')
             : tool === 'eraser'
-              ? 'Drag to erase paint'
-              : 'Drag to paint'
+              ? t('Drag to erase paint')
+              : t('Drag to paint')
       }
       onPointerDown={onPointerDown}
       className={cn(

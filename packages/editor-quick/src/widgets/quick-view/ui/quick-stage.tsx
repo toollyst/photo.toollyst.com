@@ -7,16 +7,20 @@ import {
   inputAt,
   isLook,
   matchesQuery,
+  msg,
   outputOf,
   type Photo,
   placedItems,
   quickGroupOf,
   quickStepsOf,
   RectHandles,
+  rich,
   stageOf,
   TransformHandles,
+  type Translate,
   useDelayed,
   usePhotoStore,
+  useT,
 } from '@photo/editor';
 import { fieldSpec, fitAspect, type Placement, type Size } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -36,7 +40,7 @@ import { type OnPhotoInput, onPhotoInput } from '../lib/on-photo';
  * Texts on the finished photo whose words the recipe pins, each with the
  * box in the Adjust panel that changes it.
  */
-function pinnedTexts(photo: Photo, frame: Size) {
+function pinnedTexts(photo: Photo, frame: Size, t: Translate) {
   const group = quickGroupOf(photo);
   if (!group) return [];
   const aspect = (id: string) => {
@@ -60,7 +64,7 @@ function pinnedTexts(photo: Photo, frame: Size) {
       return [
         {
           ...item,
-          name: step.knobs[key].label ?? fieldSpec(tool, key).label,
+          name: t(step.knobs[key].label ?? fieldSpec(tool, key).label),
           inputId: `knob-${step.id}-${key}`,
         },
       ];
@@ -76,7 +80,10 @@ function PhotoInputHandles({
   photoId: string;
   input: OnPhotoInput;
 }) {
+  const t = useT();
   const { step, handles, frame } = input;
+  // Named as the Pro canvas names them, in the reader's language.
+  const name = t(getTool(step.toolId)?.name ?? '');
   // Width / height of the picture a box follows, e.g. a logo.
   const shapeAspect = usePhotoStore((s) => {
     const id = handles.shapeOf;
@@ -92,7 +99,7 @@ function PhotoInputHandles({
         placement={handles.value as Placement}
         aspect={shapeAspect || handles.measured}
         image={frame}
-        label={handles.label.replace(/ frame$/, ' box')}
+        label={t('{name} box', { name })}
         onChange={(placement) => {
           // Text in a fixed spot is placed by hand once it moves.
           if (handles.anchored) {
@@ -112,7 +119,7 @@ function PhotoInputHandles({
       rect={fitAspect(handles.rect, handles.aspect, frame)}
       image={frame}
       aspect={handles.aspect}
-      label={handles.label}
+      label={t('{name} frame', { name })}
       // Over the finished photo the effect stays in view; a crop dims the rest.
       variant={input.final ? 'mask' : 'crop'}
       ellipse={input.ellipse}
@@ -131,6 +138,7 @@ export function QuickStage({
   photoId: string;
   className?: string;
 }) {
+  const t = useT();
   const photo = usePhotoStore((s) => s.photos[photoId]);
   const results = usePhotoStore((s) => s.results[photoId]);
   const computing = usePhotoStore((s) => s.computing[photoId] ?? false);
@@ -164,7 +172,7 @@ export function QuickStage({
   const texts =
     before || framing || results?.tiles?.length
       ? []
-      : pinnedTexts(photo, picture).filter(
+      : pinnedTexts(photo, picture, t).filter(
           (item) => item.stepId !== input?.step.id,
         );
   const quickSteps = quickStepsOf(photo);
@@ -177,7 +185,7 @@ export function QuickStage({
 
   return (
     <section
-      aria-label="Photo"
+      aria-label={t('Photo')}
       className={cn('relative flex min-h-0 flex-1 flex-col', className)}
     >
       <ImageStage
@@ -226,14 +234,23 @@ export function QuickStage({
             ) : null}
           </>
         }
-        labels={{ before: 'Original', after: recipe ?? 'Edited' }}
-        alt={`${photo.name}, ${
-          before ? 'before' : (recipe ?? (changed ? 'edited' : 'original'))
-        }`}
+        labels={{
+          before: t('Original'),
+          after: t(recipe ?? msg('Edited')),
+        }}
+        alt={
+          before
+            ? t('{name}, before', { name: photo.name })
+            : recipe !== undefined
+              ? `${photo.name}, ${t(recipe)}`
+              : changed
+                ? t('{name}, edited', { name: photo.name })
+                : t('{name}, original', { name: photo.name })
+        }
       >
         {before ? (
           <span className="pointer-events-none absolute top-3 left-3 z-20 rounded-md bg-black/60 px-2 py-0.5 font-mono text-[11px] text-white">
-            Before
+            {t('Before')}
           </span>
         ) : null}
         {adjustable ? (
@@ -250,14 +267,20 @@ export function QuickStage({
             className="absolute right-3 bottom-3 z-20 inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs font-semibold whitespace-nowrap text-brand shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40 lg:hidden"
           >
             <SlidersHorizontalIcon className="size-3.5" />
-            Adjust
+            {t('Adjust')}
           </button>
         ) : null}
         {texts.length ? (
           <p className="pointer-events-none absolute bottom-3 left-3 z-20 inline-flex items-center gap-1.5 rounded-full border bg-background/90 px-3 py-1 text-xs font-medium whitespace-nowrap text-muted-foreground shadow-sm">
             <TypeIcon className="size-3.5" />
-            <span className="max-lg:hidden">Click</span>
-            <span className="lg:hidden">Tap</span> the text to change it
+            {rich(t('{press} the text to change it'), {
+              press: (
+                <>
+                  <span className="max-lg:hidden">{t('Click')}</span>
+                  <span className="lg:hidden">{t('Tap')}</span>
+                </>
+              ),
+            })}
           </p>
         ) : null}
         <span className="absolute top-3 right-3 z-20 flex items-center gap-2">
@@ -267,7 +290,7 @@ export function QuickStage({
               className="inline-flex items-center gap-1.5 rounded-2xl border bg-background px-3 py-1 text-xs font-medium whitespace-nowrap text-brand shadow-sm"
             >
               <LoaderCircleIcon className="size-3.5 animate-spin" />
-              {status ?? 'Updating'}
+              {t(status ?? msg('Updating'))}
             </span>
           ) : null}
           <Button
@@ -275,7 +298,7 @@ export function QuickStage({
             size="sm"
             aria-pressed={before}
             disabled={!changed}
-            title="Hold to see the photo before the recipe"
+            title={t('Hold to see the photo before the recipe')}
             onPointerDown={(event) => {
               event.preventDefault();
               setHolding(true);
@@ -296,7 +319,7 @@ export function QuickStage({
             )}
           >
             <SplitSquareHorizontalIcon />
-            Hold to compare
+            {t('Hold to compare')}
           </Button>
         </span>
       </ImageStage>

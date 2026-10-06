@@ -26,6 +26,7 @@ import {
   MaskTint,
   maskHandles,
   maskOverlayShown,
+  msg,
   nodeOf,
   outputFile,
   outputOf,
@@ -49,6 +50,7 @@ import {
   useMaskOverlay,
   usePhotoStore,
   usePicked,
+  useT,
 } from '@photo/editor';
 import {
   fitAspect,
@@ -148,9 +150,6 @@ function SplitLines({ columns, count }: { columns: number; count: number }) {
   );
 }
 
-const pagesLabel = (pages: number) =>
-  pages === 1 ? '1 page' : `${pages} pages`;
-
 const NO_IDS: string[] = [];
 
 /** Puts the caret in a Settings field once it is there, e.g. new text's box. */
@@ -170,6 +169,7 @@ function focusField(id: string) {
 }
 
 function CanvasView({ photo }: { photo: Photo }) {
+  const t = useT();
   const results = usePhotoStore((s) => s.results[photo.id]);
   const tiles = results?.tiles ?? [];
   const document = results?.document;
@@ -388,14 +388,14 @@ function CanvasView({ photo }: { photo: Photo }) {
 
   const title =
     node.kind === 'source'
-      ? 'Background'
+      ? t('Background')
       : node.kind === 'output'
-        ? 'Output'
+        ? t('Output')
         : node.kind === 'group'
-          ? node.group.name
+          ? t(node.group.name)
           : node.step.toolId === BOARD_TOOL
-            ? (boardOf(photo, node.step)?.name ?? 'Layer')
-            : (tool?.name ?? 'Unavailable tool');
+            ? t(boardOf(photo, node.step)?.name ?? msg('Layer'))
+            : t(tool?.name ?? msg('Unavailable tool'));
   const Icon =
     node.kind === 'source'
       ? ImageIcon
@@ -407,7 +407,7 @@ function CanvasView({ photo }: { photo: Photo }) {
     node.kind === 'step' ? node.index : node.kind === 'group' ? node.start : 0;
   const previous =
     first > 0 ? getTool(photo.steps[first - 1].toolId) : undefined;
-  const before = previous?.name ?? 'Background';
+  const before = t(previous?.name ?? msg('Background'));
   const baseName = stripExtension(photo.name);
   const part =
     node.kind === 'step'
@@ -444,16 +444,18 @@ function CanvasView({ photo }: { photo: Photo }) {
   const detail =
     node.kind === 'group'
       ? node.group.enabled
-        ? `${node.group.toolId ? 'Tool' : 'Recipe'} · ${node.end - node.start + 1} layers`
-        : 'hidden · shows what is under it'
+        ? node.group.toolId
+          ? t('Tool · {count} layers', { count: node.end - node.start + 1 })
+          : t('Recipe · {count} layers', { count: node.end - node.start + 1 })
+        : t('hidden · shows what is under it')
       : node.kind === 'step'
         ? isStepOn(photo, node.step)
           ? tool
-            ? tool.summarize(valuesOf(tool, node.step))
+            ? tool.summarize(valuesOf(tool, node.step), t)
             : ''
-          : 'hidden · shows what is under it'
+          : t('hidden · shows what is under it')
         : node.kind === 'output'
-          ? `${layerCount(photo).shown} of ${layerCount(photo).all} layers shown`
+          ? t('{shown} of {all} layers shown', layerCount(photo))
           : photo.name;
 
   const stepFile = (key: string) => () => {
@@ -480,7 +482,7 @@ function CanvasView({ photo }: { photo: Photo }) {
               'bg-background',
               showRulers && 'bg-brand/10 text-brand',
             )}
-            label={showRulers ? 'Hide rulers' : 'Show rulers'}
+            label={showRulers ? t('Hide rulers') : t('Show rulers')}
             shortcut="⌘R"
             aria-pressed={showRulers}
             icon={<RulerIcon />}
@@ -493,7 +495,7 @@ function CanvasView({ photo }: { photo: Photo }) {
                 'bg-background',
                 editingMask && tinted && 'bg-brand/10 text-brand',
               )}
-              label="Show the mask"
+              label={t('Show the mask')}
               aria-pressed={editingMask && tinted}
               icon={<EyeIcon />}
               onClick={() => {
@@ -514,7 +516,7 @@ function CanvasView({ photo }: { photo: Photo }) {
                 'bg-background',
                 editingMask && 'bg-brand/10 text-brand',
               )}
-              label="Edit the mask"
+              label={t('Edit the mask')}
               aria-pressed={editingMask}
               icon={<SquareDashedIcon />}
               onClick={() => {
@@ -531,7 +533,7 @@ function CanvasView({ photo }: { photo: Photo }) {
                 'bg-background',
                 editingPoints && 'bg-brand/10 text-brand',
               )}
-              label={editingPoints ? 'Edit the box' : 'Edit points'}
+              label={editingPoints ? t('Edit the box') : t('Edit points')}
               aria-pressed={editingPoints}
               icon={<PenLineIcon />}
               onClick={() => {
@@ -550,15 +552,15 @@ function CanvasView({ photo }: { photo: Photo }) {
               label={
                 maskMode
                   ? editing
-                    ? 'Show the result'
-                    : 'Edit the mask'
+                    ? t('Show the result')
+                    : t('Edit the mask')
                   : handles?.type === 'transform'
                     ? editing
-                      ? 'Hide the box'
-                      : 'Show the box'
+                      ? t('Hide the box')
+                      : t('Show the box')
                     : editing
-                      ? 'Show the result'
-                      : 'Edit the frame'
+                      ? t('Show the result')
+                      : t('Edit the frame')
               }
               aria-pressed={editing}
               icon={<ScanIcon />}
@@ -574,11 +576,11 @@ function CanvasView({ photo }: { photo: Photo }) {
             label={
               !compareWith
                 ? editing
-                  ? 'Compare is off while editing the frame'
-                  : 'Nothing comes before the source'
+                  ? t('Compare is off while editing the frame')
+                  : t('Nothing comes before the source')
                 : comparing
-                  ? 'Stop comparing'
-                  : `Compare with ${before}`
+                  ? t('Stop comparing')
+                  : t('Compare with {name}', { name: before })
             }
             aria-pressed={comparing && !!compareWith}
             disabled={!compareWith}
@@ -590,20 +592,28 @@ function CanvasView({ photo }: { photo: Photo }) {
               className="bg-background"
               getFile={() => outputFile(photo.id)}
               fileName={baseName}
-              label={`Download PDF (${pagesLabel(document.pages)})`}
+              label={
+                document.pages === 1
+                  ? t('Download PDF (1 page)')
+                  : t('Download PDF ({count} pages)', {
+                      count: document.pages,
+                    })
+              }
             />
           ) : node.kind === 'step' || node.kind === 'group' ? (
             <DownloadButton
               className="bg-background"
               getFile={stepFile(node.frame.key)}
               fileName={`${baseName}-${part}`}
-              label={`Download ${title}`}
+              label={t('Download {name}', { name: title })}
             />
           ) : node.kind === 'output' && tiles.length ? (
             <IconButton
               variant="outline"
               className="bg-background"
-              label={`Download ${tiles.length} images (ZIP)`}
+              label={t('Download {count} images (ZIP)', {
+                count: tiles.length,
+              })}
               icon={<FolderArchiveIcon />}
               onClick={() => void downloadOutputTiles(photo.id, baseName)}
             />
@@ -613,7 +623,11 @@ function CanvasView({ photo }: { photo: Photo }) {
               asset={node.kind === 'source' ? photo.source : undefined}
               getFile={() => outputFile(photo.id)}
               fileName={`${baseName}-${part}`}
-              label={`Download ${node.kind}`}
+              label={
+                node.kind === 'source'
+                  ? t('Download source')
+                  : t('Download output')
+              }
             />
           )}
         </ButtonGroup>
@@ -717,7 +731,9 @@ function CanvasView({ photo }: { photo: Photo }) {
                       <LineHandles
                         line={mask.value}
                         image={node.frame}
-                        label={`${tool?.name ?? 'Layer'} gradient`}
+                        label={t('{name} gradient', {
+                          name: t(tool?.name ?? msg('Layer')),
+                        })}
                         onChange={(line) =>
                           usePhotoStore
                             .getState()
@@ -736,7 +752,9 @@ function CanvasView({ photo }: { photo: Photo }) {
                         invert={mask.invert}
                         tinted={tinted}
                         image={node.frame}
-                        label={`${tool?.name ?? 'Layer'} mask`}
+                        label={t('{name} mask', {
+                          name: t(tool?.name ?? msg('Layer')),
+                        })}
                         onStroke={(strokes) =>
                           usePhotoStore
                             .getState()
@@ -758,7 +776,9 @@ function CanvasView({ photo }: { photo: Photo }) {
                         rect={mask.value}
                         image={node.frame}
                         aspect={0}
-                        label={`${tool?.name ?? 'Layer'} mask frame`}
+                        label={t('{name} mask frame', {
+                          name: t(tool?.name ?? msg('Layer')),
+                        })}
                         onChange={(rect) =>
                           usePhotoStore
                             .getState()
@@ -779,7 +799,7 @@ function CanvasView({ photo }: { photo: Photo }) {
                       path={pathOf.path}
                       placement={handles.value as Placement}
                       image={node.frame}
-                      label={tool?.name ?? 'Path'}
+                      label={t(tool?.name ?? msg('Path'))}
                       onChange={(path) =>
                         usePhotoStore
                           .getState()
@@ -798,7 +818,9 @@ function CanvasView({ photo }: { photo: Photo }) {
                       placement={handles.value as Placement}
                       aspect={shapeAspect || handles.measured}
                       image={node.frame}
-                      label={`${tool?.name ?? 'Overlay'} box`}
+                      label={t('{name} box', {
+                        name: t(tool?.name ?? msg('Overlay')),
+                      })}
                       onChange={(placement) => {
                         const store = usePhotoStore.getState();
                         // Text in a fixed spot is placed by hand once it moves.
@@ -822,7 +844,11 @@ function CanvasView({ photo }: { photo: Photo }) {
                       rect={fitAspect(handles.rect, handles.aspect, node.input)}
                       image={node.input}
                       aspect={handles.aspect}
-                      label={handles.label}
+                      label={
+                        tool
+                          ? t('{name} frame', { name: t(tool.name) })
+                          : handles.label
+                      }
                       onChange={(rect) =>
                         usePhotoStore
                           .getState()
@@ -881,9 +907,10 @@ function CanvasView({ photo }: { photo: Photo }) {
                       if (now && !paintStroke(now, stroke)) {
                         toast.add({
                           type: 'info',
-                          title: 'Nothing to erase here',
-                          description:
+                          title: t('Nothing to erase here'),
+                          description: t(
                             'Select a Paint layer first. The eraser takes away its paint.',
+                          ),
                         });
                       }
                     }}
@@ -900,38 +927,46 @@ function CanvasView({ photo }: { photo: Photo }) {
               {slow ? (
                 <Chip tone="busy">
                   <LoaderCircleIcon className="animate-spin" />
-                  <span>{status ?? 'Recalculating'}</span>
+                  <span>{status ? t(status) : t('Recalculating')}</span>
                 </Chip>
               ) : node.kind === 'step' && node.result?.error ? (
                 <Chip tone="error">
                   <TriangleAlertIcon />
-                  <span>{node.result.error}</span>
+                  <span>{t(node.result.error)}</span>
                 </Chip>
               ) : (node.kind === 'step' && !isStepOn(photo, node.step)) ||
                 (node.kind === 'group' && !node.group.enabled) ? (
                 <Chip tone="warn">
                   <EyeOffIcon />
-                  <span>Hidden · showing what is under it</span>
+                  <span>{t('Hidden · showing what is under it')}</span>
                 </Chip>
               ) : overInput ? (
                 <Chip tone="info">
                   <EyeIcon />
-                  <span>Showing the input · drag the frame</span>
+                  <span>{t('Showing the input · drag the frame')}</span>
                 </Chip>
               ) : node.kind === 'output' && results?.note ? (
                 <Chip tone="warn">
                   <InfoIcon />
-                  <span>{results.note}</span>
+                  <span>{t(results.note)}</span>
                 </Chip>
               ) : node.kind === 'output' && document ? (
                 <Chip tone="info">
                   <FileTextIcon />
-                  <span>Saves as a PDF · {pagesLabel(document.pages)}</span>
+                  <span>
+                    {document.pages === 1
+                      ? t('Saves as a PDF · 1 page')
+                      : t('Saves as a PDF · {count} pages', {
+                          count: document.pages,
+                        })}
+                  </span>
                 </Chip>
               ) : node.kind === 'output' && tiles.length ? (
                 <Chip tone="info">
                   <GridIcon />
-                  <span>Saves as {tiles.length} images</span>
+                  <span>
+                    {t('Saves as {count} images', { count: tiles.length })}
+                  </span>
                 </Chip>
               ) : null}
             </ImageStage>
@@ -956,7 +991,7 @@ function CanvasView({ photo }: { photo: Photo }) {
             <span>{formatBytes(photo.source.size)}</span>
           </>
         ) : (
-          <span>Lossless preview</span>
+          <span>{t('Lossless preview')}</span>
         )}
       </div>
     </>
