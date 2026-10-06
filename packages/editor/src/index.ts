@@ -173,6 +173,17 @@ export {
   registerHost,
 } from './shared/host';
 export {
+  type Locale,
+  LocaleProvider,
+  msg,
+  rich,
+  type Translate,
+  translate,
+  useLocale,
+  useLocalePath,
+  useT,
+} from './shared/i18n';
+export {
   formatBytes,
   formatDimensions,
   formatImageType,

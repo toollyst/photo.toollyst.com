@@ -4,6 +4,8 @@ import type {
   ReactEventHandler,
 } from 'react';
 
+import { type Locale, msg } from '../i18n';
+
 // The host: what the page around the editor decides, not the editor. Links
 // belong to its router and images to its renderer. The app registers one at
 // start, next to the distribution's services (docs/ai-and-platform.md §3).
@@ -34,15 +36,16 @@ export type HostWords = {
   history: { storage: string; notSynced: string; removedBy: string };
 };
 
-/** The web's words: the editor in a browser tab. */
+/** The web's words: the editor in a browser tab. Said where they are shown. */
 const WEB_WORDS: HostWords = {
-  device: 'this browser',
-  window: 'this tab',
+  device: msg('this browser'),
+  window: msg('this tab'),
   history: {
-    storage:
+    storage: msg(
       'History uses this browser’s private file storage for this site (OPFS).',
-    notSynced: 'It isn’t synced. Other browsers and devices won’t see it.',
-    removedBy: 'Clearing site data or using a private window removes it.',
+    ),
+    notSynced: msg('It isn’t synced. Other browsers and devices won’t see it.'),
+    removedBy: msg('Clearing site data or using a private window removes it.'),
   },
 };
 
@@ -63,6 +66,11 @@ export type Host = {
    * <html data-app-view> must then name it, for the first paint.
    */
   views?: readonly ('quick' | 'pro')[];
+  /**
+   * The languages it has pages in: English at the root, the others under
+   * their code ("/ko"). Only English when not given, and nowhere to switch.
+   */
+  locales?: readonly Locale[];
 };
 
 let host: Host | null = null;
@@ -87,6 +95,9 @@ export function useHostNavigate(): (href: string) => void {
 /** The views the host offers, Quick first when both. */
 export const hostViews = (): readonly ('quick' | 'pro')[] =>
   host?.views?.length ? host.views : ['quick', 'pro'];
+
+/** The languages the host has pages in. */
+export const hostLocales = (): readonly Locale[] => host?.locales ?? ['en'];
 
 /** How to name where the editor runs, as the host says. */
 export const hostWords = (): HostWords => host?.words ?? WEB_WORDS;
