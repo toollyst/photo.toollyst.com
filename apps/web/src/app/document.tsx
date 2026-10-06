@@ -2,45 +2,60 @@ import '@/src/app/styles/app.css';
 import '@/src/app/host';
 
 import { GoogleAnalytics } from '@photo/distribution-web';
-import { siteConfig, siteVerification } from '@photo/site/seo';
+import {
+  type Locale,
+  siteConfig,
+  siteDescription,
+  siteVerification,
+} from '@photo/site/seo';
 import type { Metadata, Viewport } from 'next';
-import { Providers } from '@/src/app/providers';
+import type { ComponentType, ReactNode } from 'react';
+
+// What every language's root layout shares. Each language is a root layout
+// of its own (app/(en), app/ko), because <html lang> is the layout's.
 
 // Fonts are served from the Google Fonts CDN, never self-hosted on Vercel.
 const FONTS_URL =
   'https://fonts.googleapis.com/css2?family=Geist+Mono:wght@100..900&family=Montserrat:wght@100..900&family=Oxanium:wght@200..800&display=swap';
 
-export const metadata: Metadata = {
+const OG_LOCALES: Record<Locale, string> = { en: 'en_US', ko: 'ko_KR' };
+
+export const rootMetadata = (locale: Locale): Metadata => ({
   metadataBase: new URL(siteConfig.url),
   title: {
     default: siteConfig.name,
     template: `%s | ${siteConfig.name}`,
   },
-  description: siteConfig.description,
+  description: siteDescription(locale),
   applicationName: siteConfig.name,
   openGraph: {
     type: 'website',
     siteName: siteConfig.name,
-    locale: siteConfig.locale,
+    locale: OG_LOCALES[locale],
   },
   formatDetection: { telephone: false, email: false, address: false },
   verification: siteVerification(),
-};
+});
 
-export const viewport: Viewport = {
+export const rootViewport: Viewport = {
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#ffffff' },
     { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
   ],
 };
 
-export default function RootLayout({
+export function RootDocument({
+  locale,
+  Providers,
   children,
 }: Readonly<{
-  children: React.ReactNode;
+  locale: Locale;
+  /** The client providers, with this language's texts. */
+  Providers: ComponentType<{ children: ReactNode }>;
+  children: ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className="h-full antialiased">
+    <html lang={locale} suppressHydrationWarning className="h-full antialiased">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link

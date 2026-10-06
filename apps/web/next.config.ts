@@ -21,6 +21,7 @@ const nextConfig: NextConfig = {
     '@photo/engine',
     '@photo/engine-director',
     '@photo/engine-tools',
+    '@photo/locale-ko',
     '@photo/platform',
     '@photo/platform-web',
     '@photo/site',
@@ -28,6 +29,11 @@ const nextConfig: NextConfig = {
     '@photo/ui-fields',
   ],
   poweredByHeader: false,
+  experimental: {
+    // Each language has a root layout of its own (app/(en), app/ko), so the
+    // 404 page is a whole document (app/global-not-found.tsx).
+    globalNotFound: true,
+  },
   env: {
     // Always a constant in the bundle, so what only test builds load (the
     // MCP client in the page, with the Director behind it) is dropped from
