@@ -52,7 +52,7 @@ photo.toollyst.com 에서 작업하는 모든 에이전트가 반드시 지켜�
 - **웹 배포판**(`packages/distribution-web`, `@photo/distribution-web`)은 웹에서 내놓는 것을 조립합니다: 워크스페이스(`Workspace`: 패널 등록과 셸), 플랫폼(`createWebPlatform()`), 광고(AdFit), 분석(GA), Provider(테마, 툴팁, 토스트). 라우터를 모릅니다: 앱이 시작할 때 Next의 `Link`, `Image`, `Script`를 `startWebDistribution`으로 넘기고, 배포판이 에디터의 호스트와 플랫폼(`registerPlatform`)을 등록합니다.
 - **desktop 배포판**(`packages/distribution-desktop`)은 desktop 앱에서 내놓는 것을 조립합니다: Quick을 뺀 패널과 Connections(`connectionsPanel`), `createDesktopPlatform(windowBridge)`, 에이전트 세션(`startAgents()`), Start 화면(`DesktopStart`), 호스트의 말(`words`: "this app"). 광고·분석·사이트는 없습니다. 에디터의 화면 글에서 "this browser", "this tab"은 직접 쓰지 않고 `hostWords()`·`deviceTitle()`(`@photo/editor/host`)를 씁니다.
 - **웹에서 Mac 앱으로**: 웹은 desktop 앱을 권합니다(사이트의 `/desktop` 페이지: 앱이 더하는 것, 브라우저와 비교, Claude 연결 단계, FAQ, `SoftwareApplication` JSON-LD; Start의 "Want more? Get the Mac app"; 헤더의 "Mac app" 링크(lg 이상); ⌘K의 "Get the Mac app"·"Connect an AI agent…"). 헤더 링크와 ⌘K는 `distribution-web`의 `desktopAppPanel`(헤더 `header` 자리). 다운로드 주소는 `siteConfig.desktopDownload.mac`이고 첫 릴리스 전에는 null이라 "Coming soon for Mac"(링크 없음)이 나옵니다. 릴리스는 공개 저장소 `toollyst/photo-desktop`(소스 저장소는 비공개), `.dmg`는 고정 이름 `Toollyst-Photo.dmg`(universal). ⌘K처럼 코드에서 페이지를 옮길 때는 `useHostNavigate()`(웹은 Next 라우터, 열린 사진이 남음).
-- **앱**(`apps/web`)은 조립만 합니다: 라우트(`app/`), 시작(`src/app/host.ts`: 루트 layout과 클라이언트 Provider가 함께 import해서 서버·클라이언트 모듈 그래프 둘 다에서 `startWebDistribution`을 부름), 폰트, 스타일 진입점(`src/app/styles/app.css`).
+- **앱**(`apps/web`)은 조립만 합니다: 라우트(`app/`), 시작(`src/app/host.ts`: 루트 layout과 클라이언트 Provider가 함께 import해서 서버·클라이언트 모듈 그래프 둘 다에서 `startWebDistribution`을 부름), 폰트, 스타일 진입점(`src/app/styles/app.css`). 언어마다 루트 layout이 따로입니다(`app/(en)`, `app/ko`: `<html lang>`이 layout의 것이라서). 둘이 같이 쓰는 문서 틀은 `src/app/document.tsx`이고, 404는 문서 전체를 그리는 `app/global-not-found.tsx`입니다(`experimental.globalNotFound`). 아래 "언어" 참고.
 - **desktop 앱**(`apps/desktop`, Electron)도 조립만 합니다: 창은 같은 모양의 Next 정적 빌드(`app/`, `src/app`)를 `app://photo/`로 서빙하고, `electron/`은 main(창, 메뉴, 파일·저장·클립보드 IPC, CSP(빌드와 고정한 CDN만, HEIC 디코더 때문에 `unsafe-eval`), `mailto:`·웹 링크는 밖에서 엶, `electron-updater`), `open-files.ts`(File › Open ⌘O, macOS `open-file`, 실행 인자; `electron-builder.yml`의 `fileAssociations`), preload(다리, 채널은 `channels.ts`), `agents.ts`(짝짓기 `agents.json`, `director-http` 서버 `127.0.0.1:17468/mcp`, 세션을 창의 Director로 넘김)입니다. 창 코드는 Node·Electron을 import하지 않고, main은 에디터를 import하지 않습니다(Biome). `pnpm --filter @photo/desktop dev`(Next dev + Electron), `package`(서명 없는 macOS 빌드, `electron-builder.yml`).
 
 ```text
@@ -91,6 +91,7 @@ packages/platform        @photo/platform        기기 인터페이스(Settings,
 packages/platform-web    @photo/platform-web    브라우저 구현
 packages/platform-desktop @photo/platform-desktop desktop 앱 구현(preload 다리 위)과 `./main`(데이터 폴더의 파일, Node)
 packages/platform-memory @photo/platform-memory 메모리 구현(테스트용)
+packages/locale-ko       @photo/locale-ko       한국어 세트: 영어 글 → 한국어. 아무것도 import하지 않는 데이터, /ko 페이지에서만 로드
 ```
 
 - pnpm 워크스페이스 패키지입니다(`pnpm-workspace.yaml`). 소스(TypeScript) 그대로 쓰고, Next가 `transpilePackages`로 빌드합니다.
@@ -108,7 +109,7 @@ packages/platform-memory @photo/platform-memory 메모리 구현(테스트용)
 
 | 무엇 | 어디에 |
 | --- | --- |
-| 라우트 | `app/(workspace)/` — 공통 layout이 워크스페이스 셸을 그리고, 각 `page.tsx`는 Start 탭에 보일 내용(SEO용 글)만 렌더링 |
+| 라우트 | `app/(en)/(workspace)/`와 `app/ko/(workspace)/` — 공통 layout이 워크스페이스 셸을 그리고, 각 `page.tsx`는 Start 탭에 보일 내용(SEO용 글)만 렌더링. 한국어 쪽은 같은 페이지에 `'ko'`만 넘김 |
 | 셸 조합 | `packages/editor/src/pages/workspace`(`WorkspaceShell`: 자리 배치, 전역 단축키, 기록 동기화 시작). 셸은 창을 import하지 않고 자리(`Place`)에 등록된 패널을 그림 |
 | 패널 레지스트리 | `packages/editor/src/shared/panels` — 패널은 `definePanel({ id, title, icon, mobileTab, places })`로 한 번 정의하고(패널 패키지의 `src/widgets/<창>/panel.ts`), 웹 배포판의 `packages/distribution-web/src/workspace.tsx`에 한 줄로 등록(`'use client'`: 클라이언트 그래프에서 등록한 뒤 셸을 그리는 `Workspace`를 내놓고, 앱의 `(workspace)/layout.tsx`가 그것을 씀). 자리는 Pro의 옆 창 넷(`left-top`, `left-bottom`, `right-top`, `right-bottom`), 가운데 사진(`stage`), Quick의 넷(`quick-nav`, `quick-stage`, `quick-strip`, `quick-panel`), Start를 대신하는 화면(`start`). Windows 메뉴, ⇧⌘1–9, ⌘K의 Windows, 폰의 아래 탭, 단축키 목록의 그룹은 이 목록에서 나옴(순서는 등록 순서). 패널은 자기 ⌘K 그룹(`commands`: `CommandGroup`을 그리는 컴포넌트, 셸의 그룹 앞에 나옴), 단축키 그룹(`shortcuts`), 첫 페인트 전 스크립트(`boot`)도 정의에 둠. ⌘K의 Layer·Photo·Windows·History·Help·Feedback·Theme과 단축키의 General은 셸의 것(`widgets/command-palette`, `features/shortcuts-help`). 패널의 `id`는 CSS(`ws-<id>`), 저장된 레이아웃의 키, 폰의 보기 이름이라 바꾸지 않음 |
 | 패널 사이 넘기기 | 패널끼리는 서로 import하지 않고 콜백 prop도 받지 않음. 다른 창으로 넘어갈 때는 `packages/editor/src/features/workspace-layout`의 `showCanvas()`(폰: 사진으로), `showTools()`(Tools 창을 보임), `showNewStep()`(폰: 새 레이어를 고치는 곳으로)를 부름 |
@@ -165,7 +166,8 @@ packages/platform-memory @photo/platform-memory 메모리 구현(테스트용)
 1. 필요한 능력이 엔진에 있는지 봅니다. 없으면 레이어부터 추가합니다(`packages/engine/src/layers/<kind>/`, `layers/index.ts`, `layers/renderers.ts`). 일부 영역에만 적용되는 레이어는 `REGION_PROPS`와 `withinRegion`을 씁니다. 여러 툴이 다시 쓸 수 있게 일반적으로 만듭니다.
 2. `packages/engine-tools/src/<slug>/index.ts`에 신청서를 만들고 `packages/engine-tools/src/index.ts` 목록에 추가합니다. 검색 페이지만 따로 필요한 변형(예: png-to-jpg)은 `listed: false`로 두면 워크스페이스 도구 목록과 ⌘K에는 나오지 않고 페이지만 생깁니다. 설정 UI는 스키마에서 자동으로 만들어지므로 UI 코드를 쓰지 않습니다.
 3. `packages/site/src/pages/tool/content/<slug>.ts`에 도구 페이지 내용(`ToolPageContent`)을 쓰고 `content/index.ts`에 추가합니다. `/tools/<slug>` 페이지는 자동으로 생성되고, 내용이 없으면 빌드가 실패합니다(아래 SEO / AEO 참고).
-4. `apps/web/test-e2e/tools.spec.ts`에 동작 테스트를 추가합니다.
+4. 한국어를 넣습니다: 툴의 이름·설명·필드·요약의 글은 `packages/locale-ko/src/tools.ts`(새 레이어의 글은 `engine.ts`), 한국어 도구 페이지는 `content/ko/<slug>.ts`(위 "언어" 참고).
+5. `apps/web/test-e2e/tools.spec.ts`에 동작 테스트를 추가합니다.
 
 툴을 없앨 때는 폴더와 목록의 한 줄만 지웁니다. 엔진 레이어는 남겨 둡니다.
 
@@ -190,6 +192,27 @@ packages/platform-memory @photo/platform-memory 메모리 구현(테스트용)
 - 무거운 연산은 렌더 워커에서 처리해 메인 스레드를 막지 않습니다.
 - 무거운 라이브러리(WASM, AI 모델 등)는 그 레이어의 `render.ts` 안에서 dynamic import합니다.
 - 도구 페이지는 정적(`○`)으로 빌드되어야 합니다.
+
+## 언어 (영어, 한국어)
+
+영어는 `/`, 한국어는 `/ko/...`입니다(2026-10-06 사용자 결정: 정적 `/ko` 경로, 화면과 사이트 전부). 서버가 없으므로 언어는 주소가 정하고, 두 언어 모두 빌드할 때 정적으로 만듭니다. 언어를 바꾸면 다른 문서라서 페이지를 새로 로드합니다. desktop 앱은 영어만입니다.
+
+- **코드는 영어로 쓰고, 글이 곧 키입니다**(`packages/editor/src/shared/i18n`, 패널과 배포판은 `@photo/editor`에서, 서버 컴포넌트와 데이터는 `@photo/editor/i18n`에서 가져옴). 영어는 글을 그대로 돌려주므로 영어 화면은 번역 구조가 없을 때와 같습니다.
+  - 렌더링 중에는 `const t = useT()`, `t('Download')`, `t('{count} photos', { count })`. 정적 HTML에도 그 언어로 들어갑니다.
+  - 렌더링 밖(클릭 핸들러, 스토어 액션, toast)에서는 `translate('…')`. 렌더링 중에 부르면 정적 HTML은 영어라 hydration이 어긋납니다.
+  - 상수에 둔 글은 `msg('Tools')`로 표시하고, 그리는 곳에서 `t(tab.label)`.
+  - 문장 안에 요소가 들어가면 `rich(t('Press {key} to search'), { key: <Kbd>⌘K</Kbd> })`. 번역한 조각을 이어 붙이지 않습니다(어순이 다름). 복수형은 갈래마다 온전한 문장으로 씁니다.
+  - 서버 컴포넌트(사이트)는 `locale`을 prop으로 받아 `translatorFor(locale)`.
+  - 사이트 안 링크와 `navigate`는 `useLocalePath()`(서버는 `localePath(locale, path)`)를 거칩니다.
+  - 같은 영어가 두 뜻이면 문맥을 줍니다: `t('Black', undefined, 'color')`는 한국어 세트의 `'Black {{color}}'`를 먼저 찾고 없으면 `'Black'`.
+- **카탈로그(엔진, 툴)는 영어 데이터 그대로**이고, 그리는 쪽이 `t(tool.name)`, `t(field.label)`, `t(option.label)`처럼 말합니다. 사용자가 지은 이름(파일, 저장한 레시피, 고친 레이어 이름)은 세트에 없어서 그대로 나옵니다. 사진의 문서와 설정에는 영어(또는 사용자가 쓴 글)를 저장하고, 보여 줄 때 번역합니다. 툴의 `summarize(values, t)`는 낱말을 `t`로 말합니다(MCP는 `plainText`).
+- **한국어 세트**(`packages/locale-ko/src/<패키지>.ts`): `{ '영어 글': '한국어' }`. 웹 배포판의 `@photo/distribution-web/ko`가 등록하고, `/ko` layout(서버 그래프)과 한국어 Provider(클라이언트 그래프)만 import하므로 영어 페이지의 번들에는 들어가지 않습니다.
+  - `packages/locale-ko/test`가 지킵니다: 코드의 `t('…')`·`translate('…')`·`msg('…')` 글자마다 한국어가 있는지, 템플릿 문자열로 만든 키가 없는지(`'Add {name}'`과 `{ name }`으로 씀), `{자리}`가 같은지, 한 글을 파일마다 다르게 옮기지 않았는지, 엔진의 모든 레이어·속성·옵션과 툴 카탈로그(이름, 설명, 필드, 핀, 요약, 레시피, 준비된 레이어)에 한국어가 있는지. **화면 글이나 툴을 추가하면 한국어도 같이 넣어야 `pnpm test`가 통과합니다.**
+  - 한국어는 번역투가 아니라 제품의 말로 씁니다. 라벨·버튼은 명사형("레이어 추가"), 문장은 합니다체("~하세요"). 한글은 라틴 글자 두 개 폭이므로 한 줄 라벨은 영어보다 넓지 않게 짧게 씁니다. Quick, Pro, 상품 이름, 파일 형식, 단위는 영어 그대로입니다.
+- **도구 페이지는 한국어 검색에 맞춰 따로 씁니다**: `packages/site/src/pages/tool/content/ko/<slug>.ts`(영어 파일과 같은 이름을 export, `content/ko/index.ts`에 추가). `title`은 뒤에 " 방법"을 붙여 읽히는 명사구("이미지 크기 조절"), `description`은 70~90자, 사실(숫자, 형식, 동작)은 영어 페이지와 같게, 본문에 나오는 도구·설정 이름은 화면의 한국어와 같게 씁니다. 없으면 빌드가 실패합니다. 사이트의 나머지 글은 `t('…')`이고 한국어는 `locale-ko/src/site.ts`.
+- **검색**: 페이지마다 `canonical`은 자기 언어 주소, `hreflang`은 `en`·`ko`·`x-default`(영어)이고(`pageMetadata`의 `locale`), `sitemap.xml`은 두 언어를 모두 싣고, `/ko/llms.txt`가 있습니다. 페이지 끝의 언어 링크(`LocaleLinks`)와 ⌘K의 Language가 같은 페이지의 다른 언어로 갑니다.
+- **아직 영어로 남는 것**: Undo 툴팁의 편집 이름(`engine-director`의 `label`), 렌더 워커가 숫자를 넣어 만드는 안내문(용량 맞춤, 너무 큰 이미지, LUT 파일 오류), 사진에 들어가는 기본값("Your text"), desktop 앱과 Connections.
+- 새 언어는 `LOCALES`에 코드, `packages/locale-<코드>`, 배포판의 등록 모듈, `app/<코드>` 라우트, 도구 페이지 글입니다.
 
 ## AI 에이전트 (Director)
 
