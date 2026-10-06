@@ -295,7 +295,9 @@ test('the pen draws a closed shape, and its points move on the canvas', async ({
   await page.mouse.up();
   await page.mouse.click(...at(0.2, 0.8));
   // A layer of its own, with the path on it.
-  await expect(stepsPanel.getByRole('button', { name: /^Path/ })).toHaveCount(2);
+  await expect(stepsPanel.getByRole('button', { name: /^Path/ })).toHaveCount(
+    2,
+  );
   await page.keyboard.press('v');
   const [inside] = await pixels(page, [[0.5, 0.6]]);
   // The pen's color fills a closed shape (white by default on white: check the layer).
@@ -306,7 +308,9 @@ test('the pen draws a closed shape, and its points move on the canvas', async ({
   // Edit points: the anchors are buttons on the canvas.
   await stepsPanel.getByRole('button', { name: /^Path/ }).last().click();
   await page.getByRole('button', { name: 'Edit points' }).click();
-  const anchors = page.getByRole('button', { name: /^Path, point \d+, (corner|smooth)/ });
+  const anchors = page.getByRole('button', {
+    name: /^Path, point \d+, (corner|smooth)/,
+  });
   await expect(anchors).toHaveCount(3);
   await expect(page.getByRole('button', { name: /curve handle/ })).toHaveCount(
     2,
