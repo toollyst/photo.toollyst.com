@@ -9,6 +9,7 @@ import { crop } from './crop/spec';
 import { curve } from './curve/spec';
 import { cutout } from './cutout/spec';
 import type { LayerSpec } from './define';
+import { denoise } from './denoise/spec';
 import { dodge } from './dodge/spec';
 import { duotone } from './duotone/spec';
 import { encode } from './encode/spec';
@@ -71,6 +72,7 @@ export const layerSpecs = {
   heal,
   inpaint,
   dodge,
+  denoise,
   sharpen,
   pixelate,
   halftone,

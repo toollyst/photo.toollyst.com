@@ -9,6 +9,7 @@ import { renderCrop } from './crop/render';
 import { renderCurve } from './curve/render';
 import { renderCutout } from './cutout/render';
 import type { LayerRenderer } from './define';
+import { renderDenoise } from './denoise/render';
 import { renderDodge } from './dodge/render';
 import { renderDuotone } from './duotone/render';
 import { renderEncode } from './encode/render';
@@ -76,6 +77,7 @@ export const renderers: {
   heal: renderHeal,
   inpaint: renderInpaint,
   dodge: renderDodge,
+  denoise: renderDenoise,
   sharpen: renderSharpen,
   pixelate: renderPixelate,
   grain: renderGrain,

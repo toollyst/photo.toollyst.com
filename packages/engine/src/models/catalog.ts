@@ -162,6 +162,33 @@ export const LAMA: ModelEntry = {
   ],
 };
 
+/**
+ * SCUNet (Apache-2.0) trained on real noise, its GAN weights: takes out the
+ * grain of low light and high ISO and the blocks of JPEG compression,
+ * keeping the texture of skin and fabric (the PSNR weights of the same
+ * model leave skin waxy). Any size; the layer runs it in tiles. The ONNX
+ * export is deepghs' (MIT), of the weights KAIR released (MIT).
+ */
+export const SCUNET_GAN: ModelEntry = {
+  id: 'scunet-real-gan-1',
+  item: 'denoise',
+  model: 'SCUNet real (GAN)',
+  license: 'Apache-2.0',
+  licenseUrl:
+    'https://github.com/cszn/SCUNet/blob/52e440a80a655b01e0b41e9dd9bfe599bc11625e/LICENSE',
+  runner: 'onnx',
+  faster: ['webgpu'],
+  files: [
+    {
+      name: 'model.onnx',
+      url: 'https://huggingface.co/deepghs/image_restoration/resolve/77885239ff28876d6b37dd080ab86aa1de2c49cc/SCUNet-GAN.onnx',
+      sha256:
+        '79ae6073c91c2d25d1f199137a67c8d0f0807df27219cdd7d890f3cc6d5b43e7',
+      bytes: 91_264_256,
+    },
+  ],
+};
+
 /** Every item, in the order a list of downloads shows them. */
 export const MODEL_ITEMS: readonly ModelItem[] = [
   {
@@ -184,6 +211,13 @@ export const MODEL_ITEMS: readonly ModelItem[] = [
     does: 'Remove people and things, filling where they were',
     features: ['Remove Tool', 'Content-Aware Fill'],
     models: [LAMA],
+  },
+  {
+    id: 'denoise',
+    name: 'Noise',
+    does: 'Clean up grainy low-light photos and blocky JPEGs',
+    features: ['Reduce Noise', 'Denoise'],
+    models: [SCUNET_GAN],
   },
 ];
 
