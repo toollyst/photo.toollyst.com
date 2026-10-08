@@ -40,6 +40,7 @@ import { split } from './split/spec';
 import { text } from './text/spec';
 import { tone } from './tone/spec';
 import { transform } from './transform/spec';
+import { upscale } from './upscale/spec';
 import { vignette } from './vignette/spec';
 
 /**
@@ -51,6 +52,7 @@ export const layerSpecs = {
   crop,
   transform,
   resize,
+  upscale,
   border,
   collage,
   board,

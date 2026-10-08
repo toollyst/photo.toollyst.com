@@ -1,0 +1,260 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  blendTile,
+  halve,
+  type TileModel,
+  type TileSink,
+  tileStarts,
+  tilesOf,
+  upscaleTiles,
+} from '../../../src/layers/upscale/tiles';
+import type { Pixels } from '../../../src/retouch/pixels';
+
+/** A picture of noise, the same every run. */
+function noise(width: number, height: number, alpha = () => 255): Pixels {
+  const data = new Uint8ClampedArray(width * height * 4);
+  let seed = 7;
+  for (let i = 0; i < data.length; i++) {
+    seed = (seed * 1103515245 + 12345) % 2 ** 31;
+    data[i] = (i + 1) % 4 ? seed % 256 : alpha();
+  }
+  return { width, height, data };
+}
+
+/** Nearest neighbour, `scale` times larger: what a perfectly local model would draw. */
+function nearest(picture: Pixels, scale: number): Pixels {
+  const width = picture.width * scale;
+  const height = picture.height * scale;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const from =
+        (Math.floor(y / scale) * picture.width + Math.floor(x / scale)) * 4;
+      data.set(picture.data.subarray(from, from + 4), (y * width + x) * 4);
+    }
+  }
+  return { width, height, data };
+}
+
+/** A stand-in model: nearest neighbour of its tile, plus `edge` near the tile's sides. */
+const standIn =
+  (scale: number, edge = 0, calls: number[][] = []): TileModel =>
+  async (planes, width, height) => {
+    calls.push([width, height]);
+    const count = width * height;
+    const out = width * scale * (height * scale);
+    const drawn = new Float32Array(3 * out);
+    for (let y = 0; y < height * scale; y++) {
+      for (let x = 0; x < width * scale; x++) {
+        const from = Math.floor(y / scale) * width + Math.floor(x / scale);
+        const near =
+          Math.min(x, y, width * scale - 1 - x, height * scale - 1 - y) <
+          4 * scale;
+        for (let c = 0; c < 3; c++) {
+          drawn[c * out + y * width * scale + x] =
+            planes[c * count + from] + (near ? edge : 0);
+        }
+      }
+    }
+    return drawn;
+  };
+
+/** Whether two pixel arrays are the same, byte for byte. */
+function same(a: Pixels, b: Pixels) {
+  if (a.data.length !== b.data.length) return false;
+  for (let i = 0; i < a.data.length; i++) {
+    if (a.data[i] !== b.data[i]) return false;
+  }
+  return true;
+}
+
+/** A sink over plain pixels. */
+function sinkOf(width: number, height: number): TileSink & { pixels: Pixels } {
+  const pixels = {
+    width,
+    height,
+    data: new Uint8ClampedArray(width * height * 4),
+  };
+  return {
+    pixels,
+    read: (box) => {
+      const data = new Uint8ClampedArray(box.width * box.height * 4);
+      for (let y = 0; y < box.height; y++) {
+        const from = ((box.y + y) * width + box.x) * 4;
+        data.set(
+          pixels.data.subarray(from, from + box.width * 4),
+          y * box.width * 4,
+        );
+      }
+      return { width: box.width, height: box.height, data };
+    },
+    write: (tile, x, y) => {
+      for (let row = 0; row < tile.height; row++) {
+        pixels.data.set(
+          tile.data.subarray(row * tile.width * 4, (row + 1) * tile.width * 4),
+          ((y + row) * width + x) * 4,
+        );
+      }
+    },
+  };
+}
+
+describe('tiles', () => {
+  it('cover every side, each overlapping the one before by at least the overlap', () => {
+    for (const size of [1, 100, 128, 129, 240, 241, 500, 1000, 1777]) {
+      const starts = tileStarts(size, 128, 16);
+      expect(starts[0]).toBe(0);
+      expect(Math.min(128, size) + starts[starts.length - 1]).toBe(size);
+      for (let i = 1; i < starts.length; i++) {
+        expect(starts[i]).toBeGreaterThan(starts[i - 1]);
+        expect(starts[i - 1] + 128 - starts[i]).toBeGreaterThanOrEqual(16);
+      }
+    }
+  });
+
+  it('know how much the tiles left of and above them cover', () => {
+    const tiles = tilesOf(300, 130, 128, 16);
+    // Columns at 0, 112, 172; rows at 0, 2.
+    expect(tiles.map(({ x, y, left, top }) => [x, y, left, top])).toEqual([
+      [0, 0, 0, 0],
+      [112, 0, 16, 0],
+      [172, 0, 68, 0],
+      [0, 2, 0, 126],
+      [112, 2, 16, 126],
+      [172, 2, 68, 126],
+    ]);
+    expect(tilesOf(50, 40, 128, 16)).toEqual([
+      { x: 0, y: 0, width: 50, height: 40, left: 0, top: 0 },
+    ]);
+  });
+});
+
+describe('blending a tile in', () => {
+  const solid = (value: number): Pixels => ({
+    width: 8,
+    height: 8,
+    data: new Uint8ClampedArray(8 * 8 * 4).fill(value),
+  });
+
+  it('fades from what is under it to the tile across the overlap', () => {
+    const blended = blendTile(solid(200), solid(0), 4, 0);
+    const at = (x: number, y: number) => blended.data[(y * 8 + x) * 4];
+    // The first column is mostly what was there, the overlap's end the tile.
+    expect(at(0, 3)).toBe(Math.round(200 * (0.5 / 4)));
+    expect(at(3, 3)).toBe(Math.round(200 * (3.5 / 4)));
+    expect(at(4, 3)).toBe(200);
+    expect(at(7, 7)).toBe(200);
+  });
+
+  it('fades in both ways at a corner, and leaves a first tile as it is', () => {
+    const blended = blendTile(solid(200), solid(0), 4, 4);
+    expect(blended.data[0]).toBe(Math.round(200 * (0.5 / 4) ** 2));
+    expect(blended.data[(7 * 8 + 1) * 4]).toBe(Math.round(200 * (1.5 / 4)));
+    const first = solid(200);
+    expect(blendTile(first, null, 0, 0)).toBe(first);
+  });
+});
+
+describe('upscaling in tiles', () => {
+  it('draws a local model the same as on the whole picture: no seams', async () => {
+    const picture = noise(300, 200);
+    const sink = sinkOf(1200, 800);
+    const calls: number[][] = [];
+    await upscaleTiles(
+      picture,
+      { tile: 128, overlap: 16, scale: 4, factor: 4 },
+      standIn(4, 0, calls),
+      sink,
+    );
+    expect(same(sink.pixels, nearest(picture, 4))).toBe(true);
+    // Every tile the model saw is at most the tile size.
+    expect(calls.every(([w, h]) => w <= 128 && h <= 128)).toBe(true);
+    expect(calls).toHaveLength(3 * 2);
+  });
+
+  it('halves a ×4 model for ×2', async () => {
+    const picture = noise(150, 90);
+    const sink = sinkOf(300, 180);
+    await upscaleTiles(
+      picture,
+      { tile: 64, overlap: 16, scale: 4, factor: 2 },
+      standIn(4),
+      sink,
+    );
+    expect(same(sink.pixels, nearest(picture, 2))).toBe(true);
+  });
+
+  it('hides what a model gets wrong at a tile’s sides', async () => {
+    // Flat grey, and a model that brightens 4 px along every side of a tile.
+    const picture: Pixels = {
+      width: 240,
+      height: 40,
+      data: new Uint8ClampedArray(240 * 40 * 4).fill(128),
+    };
+    const sink = sinkOf(480, 80);
+    await upscaleTiles(
+      picture,
+      { tile: 128, overlap: 32, scale: 2, factor: 2 },
+      standIn(2, 0.3),
+      sink,
+    );
+    // Across the seams between the tiles (starting at 96 and 112 in the
+    // picture), the brightened sides fade out: no column jumps by much.
+    // The picture's own sides have no tile next to them and stay bright.
+    const row = 40;
+    let jump = 0;
+    for (let x = 12; x < 468; x++) {
+      const at = (column: number) => sink.pixels.data[(row * 480 + column) * 4];
+      jump = Math.max(jump, Math.abs(at(x) - at(x - 1)));
+    }
+    expect(jump).toBeLessThan(12);
+  });
+
+  it('keeps the picture’s transparency, scaled smoothly', async () => {
+    // Clear on the left half, opaque on the right.
+    const picture = noise(64, 16);
+    for (let i = 0; i < 64 * 16; i++) {
+      picture.data[i * 4 + 3] = i % 64 < 32 ? 0 : 255;
+    }
+    const sink = sinkOf(128, 32);
+    await upscaleTiles(
+      picture,
+      { tile: 32, overlap: 8, scale: 2, factor: 2 },
+      standIn(2),
+      sink,
+    );
+    const alpha = (x: number) => sink.pixels.data[(10 * 128 + x) * 4 + 3];
+    expect(alpha(0)).toBe(0);
+    expect(alpha(60)).toBe(0);
+    expect(alpha(64)).toBeGreaterThan(0);
+    expect(alpha(64)).toBeLessThan(255);
+    expect(alpha(127)).toBe(255);
+  });
+
+  it('says how far along it is', async () => {
+    const said: number[] = [];
+    await upscaleTiles(
+      noise(40, 40),
+      { tile: 24, overlap: 8, scale: 2, factor: 2 },
+      standIn(2),
+      sinkOf(80, 80),
+      (done) => said.push(done),
+    );
+    expect(said).toEqual([0, 0.25, 0.5, 0.75, 1]);
+  });
+});
+
+describe('halving', () => {
+  it('averages each four pixels', () => {
+    const pixels: Pixels = {
+      width: 2,
+      height: 2,
+      data: new Uint8ClampedArray([
+        0, 0, 0, 255, 100, 100, 100, 255, 200, 200, 200, 255, 100, 100, 100,
+        255,
+      ]),
+    };
+    expect([...halve(pixels).data]).toEqual([100, 100, 100, 255]);
+  });
+});
