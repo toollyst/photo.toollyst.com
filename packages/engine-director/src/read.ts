@@ -14,6 +14,12 @@ export function stepZone(step: Pick<Step, 'toolId'>): Zone {
 /** The tool of a board's own step, which holds its opacity, blend and mask. */
 export const BOARD_TOOL = 'layer:board';
 
+/** The path layer's tool: what outlines become (Convert to path and the like). */
+export const PATH_TOOL = 'layer:path';
+
+/** The shape layer's tool. */
+export const SHAPE_TOOL = 'layer:shape';
+
 /** Where step `id` is in the photo's steps; −1 when it is not there. */
 export const stepIndex = (photo: Pick<PhotoDocument, 'steps'>, id: string) =>
   photo.steps.findIndex((step) => step.id === id);

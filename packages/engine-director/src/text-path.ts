@@ -13,6 +13,7 @@ import { getTool } from '@photo/engine-tools';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, mixValues, replaceStep } from './edit';
 import { placePath, turnedPlacement } from './place';
+import { PATH_TOOL, SHAPE_TOOL } from './read';
 
 /*
  * Text turned into shapes (Illustrator's Create Outlines): its letters as
@@ -20,9 +21,6 @@ import { placePath, turnedPlacement } from './place';
  * outlines come from the font's files, which only the window (or the worker)
  * can load; this takes them (`TextOutline`, engine) and stays pure.
  */
-
-const PATH = 'layer:path';
-const SHAPE = 'layer:shape';
 
 /**
  * The props of a step that draws only text (a text layer, or a tool whose
@@ -85,13 +83,13 @@ export function convertTextToPath(
       : 0,
     ...(stroked ? { stroke: props.outline } : {}),
   };
-  const path = replaceStep(step, PATH, values);
+  const path = replaceStep(step, PATH_TOOL, values);
   const made: Step[] = [path];
   if (outline.background) {
     const { x, y, width, height, radius } = outline.background;
     const box = turnedPlacement({ x, y, width, height }, outline, frame);
     made.unshift(
-      replaceStep(step, SHAPE, {
+      replaceStep(step, SHAPE_TOOL, {
         ...mixValues(props),
         shape: 'rect',
         placement: box.placement,
