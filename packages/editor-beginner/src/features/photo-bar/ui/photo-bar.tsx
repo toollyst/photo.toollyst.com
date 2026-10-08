@@ -331,7 +331,7 @@ const PANELS: Record<PhotoPanel, typeof AdjustPanel> = {
 
 /**
  * The photo's own bar: its look, light and warmth, crop, cutting out the
- * person and erasing, each opening its panel above the chips.
+ * person and erasing, each opening its panel under the chips.
  */
 export function PhotoBar({ photo }: { photo: Photo }) {
   const t = useT();
@@ -349,14 +349,6 @@ export function PhotoBar({ photo }: { photo: Photo }) {
 
   return (
     <div className="flex flex-col items-center gap-2">
-      {Panel ? (
-        <section
-          aria-label={t(CHIPS.find((chip) => chip.id === panel)?.name ?? '')}
-          className={cn(GLASS, 'w-80 rounded-[14px] p-4 text-foreground')}
-        >
-          <Panel photo={photo} />
-        </section>
-      ) : null}
       <GlassBar label={t('Photo')}>
         <BarChip onClick={() => useBeginner.getState().setSheet('looks')}>
           <span className="relative size-[18px] overflow-hidden rounded-[5px]">
@@ -377,6 +369,14 @@ export function PhotoBar({ photo }: { photo: Photo }) {
           </BarChip>
         ))}
       </GlassBar>
+      {Panel ? (
+        <section
+          aria-label={t(CHIPS.find((chip) => chip.id === panel)?.name ?? '')}
+          className={cn(GLASS, 'w-80 rounded-[14px] p-4 text-foreground')}
+        >
+          <Panel photo={photo} />
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -85,13 +85,21 @@ function FontPicker({
       <PopoverTrigger
         render={
           <BarChip
-            aria-label={t('Font')}
-            style={{ fontFamily: fontFamilyOf(current) }}
-            className="text-[15px] text-foreground"
+            title={t('Font')}
+            className="gap-2 pr-2.5 pl-2 text-foreground"
           />
         }
       >
-        {shown ? t(shown.name) : 'Aa'}
+        <span
+          aria-hidden="true"
+          className="text-lg leading-none"
+          style={{ fontFamily: fontFamilyOf(current) }}
+        >
+          Aa
+        </span>
+        <span className="text-muted-foreground">
+          {shown ? t(shown.name) : t('Font')}
+        </span>
       </PopoverTrigger>
       <PopoverContent
         side="top"
