@@ -115,7 +115,7 @@ function AdjustPanel({ photo }: { photo: Photo }) {
         id={`${photo.id}-warmth`}
         label={t('Warmth')}
         value={Number(values.temperature ?? 0)}
-        track="**:data-[slot=slider-track]:from-sky **:data-[slot=slider-track]:to-warning"
+        track="**:data-[slot=slider-track]:from-mark-2 **:data-[slot=slider-track]:to-warning"
         onChange={(value) => set('temperature', value)}
       />
       <Button
