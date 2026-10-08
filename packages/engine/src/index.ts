@@ -183,9 +183,10 @@ export {
   type SplitSettings,
 } from './layers/define';
 export {
+  type FaceChange,
   type FaceShape,
+  faceChange,
   isPlainShape,
-  outlineChange,
 } from './layers/face/field';
 export {
   FACE_LANDMARKS,

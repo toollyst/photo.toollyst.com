@@ -37,9 +37,9 @@ const MOST = {
   chin: 0.12,
   forehead: 0.1,
   head: 0.15,
-  eyeSize: 0.25,
+  eyeSize: 0.4,
   eyeDistance: 0.06,
-  smile: 0.18,
+  smile: 0.6,
   mouthWidth: 0.18,
 };
 
@@ -393,23 +393,37 @@ export function faceField(
   return { ...size, dx, dy, touched: [left, top, right, bottom] };
 }
 
+/** How far a face's parts move, each the most any of its points does, in % of the face's width. */
+export type FaceChange = { outline: number; eyes: number; mouth: number };
+
 /**
- * The most the settings move the face's outline, in % of the face's width,
- * on an image of `width` × `height`: what a change amounts to, for checks.
+ * How far the settings move the face's outline, eyes and mouth, on an image
+ * of `width` × `height`: what a change amounts to, for checks and for
+ * telling an agent (a smile moves the mouth, not the outline).
  */
-export function outlineChange(
+export function faceChange(
   points: readonly number[],
   shape: FaceShape,
   width: number,
   height: number,
-) {
+): FaceChange {
+  const none = { outline: 0, eyes: 0, mouth: 0 };
   const parts = faceParts(points, width, height);
-  if (!parts) return 0;
-  const axes = axesOf(parts);
-  const most = Math.max(
-    ...outlineHandles(parts, axes, shape).map((h) =>
-      Math.hypot(h.by.x, h.by.y),
-    ),
-  );
-  return Math.round((most / (2 * axes.a)) * 1000) / 10;
+  if (!parts || isPlainShape(shape)) return none;
+  const plan = planOf(parts, shape);
+  if (!plan) return none;
+  const most = (part: readonly Vec[]) => {
+    const moved = Math.max(
+      ...part.map((p) => {
+        const d = displacementAt(plan, p);
+        return Math.hypot(d.x, d.y);
+      }),
+    );
+    return Math.round((moved / (2 * plan.axes.a)) * 1000) / 10;
+  };
+  return {
+    outline: most(parts.oval),
+    eyes: most(parts.eyes.flat()),
+    mouth: most(parts.lips),
+  };
 }

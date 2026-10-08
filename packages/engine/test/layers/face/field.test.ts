@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type FaceShape,
+  faceChange,
   faceField,
-  outlineChange,
 } from '../../../src/layers/face/field';
 import {
   FACE_POINT_COUNT,
@@ -117,10 +117,21 @@ describe('faceField', () => {
     expect(a.dy).toBeCloseTo(b.dy, 4);
   });
 
-  it('tells how far the outline moves, in % of the face width', () => {
-    expect(outlineChange(FACE, PLAIN, 1000, 1000)).toBe(0);
-    const slim = outlineChange(FACE, { ...PLAIN, width: -25 }, 1000, 1000);
-    expect(slim).toBeGreaterThan(1);
-    expect(slim).toBeLessThan(5);
+  it('tells how far the outline, eyes and mouth move, in % of the face width', () => {
+    expect(faceChange(FACE, PLAIN, 1000, 1000)).toEqual({
+      outline: 0,
+      eyes: 0,
+      mouth: 0,
+    });
+    const slim = faceChange(FACE, { ...PLAIN, width: -25 }, 1000, 1000);
+    expect(slim.outline).toBeGreaterThan(1);
+    expect(slim.outline).toBeLessThan(5);
+    // A smile moves the mouth, visibly at "a little", not the outline.
+    const smile = faceChange(FACE, { ...PLAIN, smile: 25 }, 1000, 1000);
+    expect(smile.mouth).toBeGreaterThan(1);
+    expect(smile.outline).toBeLessThan(0.5);
+    expect(
+      faceChange(FACE, { ...PLAIN, eyeSize: 20 }, 1000, 1000).eyes,
+    ).toBeGreaterThan(0.5);
   });
 });
