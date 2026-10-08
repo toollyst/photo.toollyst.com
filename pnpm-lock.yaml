@@ -470,6 +470,9 @@ importers:
 
   packages/editor-beginner:
     dependencies:
+      '@photo/ai-scene':
+        specifier: workspace:*
+        version: link:../ai-scene
       '@photo/editor':
         specifier: workspace:*
         version: link:../editor
@@ -510,6 +513,9 @@ importers:
 
   packages/editor-home:
     dependencies:
+      '@photo/ai-scene':
+        specifier: workspace:*
+        version: link:../ai-scene
       '@photo/editor':
         specifier: workspace:*
         version: link:../editor

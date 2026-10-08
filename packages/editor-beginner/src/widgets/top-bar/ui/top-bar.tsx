@@ -1,5 +1,6 @@
 'use client';
 
+import { AiMark } from '@photo/ai-scene';
 import {
   appConfig,
   cn,
@@ -33,18 +34,6 @@ function useEditedLabel(updatedAt: number | undefined): string {
   return hours === 1
     ? t('Edited 1 hour ago')
     : t('Edited {count} hours ago', { count: hours });
-}
-
-/** Four dots, as the studio's mark. */
-function Logo() {
-  return (
-    <span aria-hidden="true" className="grid grid-cols-[5px_5px] gap-[3px]">
-      <span className="size-[5px] rounded-full bg-mark-1" />
-      <span className="size-[5px] rounded-full bg-mark-2" />
-      <span className="size-[5px] rounded-full bg-mark-3" />
-      <span className="size-[5px] rounded-full bg-mark-4" />
-    </span>
-  );
 }
 
 type TopBarProps = {
@@ -86,7 +75,7 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
         title={t('Home')}
         className="flex shrink-0 items-center gap-[9px] rounded-md font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Logo />
+        <AiMark />
         {appConfig.name}
       </button>
       <span className="flex-1" />

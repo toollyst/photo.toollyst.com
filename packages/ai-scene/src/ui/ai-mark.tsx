@@ -1,10 +1,9 @@
 import { cn } from '@photo/ui/lib/utils';
 
-import { MARK } from '../palette';
-
 /**
  * The AI's mark: four dots in its colours, two by two. On the "Start with
- * AI" button and on what an AI made. `dot` is each dot's size in px.
+ * AI" button, on what an AI made and as the studio's logo. `dot` is each
+ * dot's size in px. The colours are the design tokens `--mark-1`…`--mark-4`.
  */
 export function AiMark({
   dot = 5,
@@ -20,11 +19,11 @@ export function AiMark({
       className={cn('grid shrink-0', className)}
       style={{ gridTemplateColumns: `repeat(2, ${dot}px)`, gap }}
     >
-      {MARK.map((color) => (
+      {[1, 2, 3, 4].map((n) => (
         <span
-          key={color}
+          key={n}
           className="rounded-full"
-          style={{ width: dot, height: dot, background: color }}
+          style={{ width: dot, height: dot, background: `var(--mark-${n})` }}
         />
       ))}
     </span>

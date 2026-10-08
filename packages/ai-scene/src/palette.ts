@@ -76,6 +76,3 @@ export function rimColor(deg: number): [number, number, number] {
 /** The glow behind the small orb while it is awake. */
 export const GLOW =
   'radial-gradient(circle, rgba(156,140,255,0.38) 0%, rgba(124,200,242,0.14) 45%, rgba(0,0,0,0) 70%)';
-
-/** The four dots of the AI's mark (the "Start with AI" button, sample badges). */
-export const MARK = ['#9C8CFF', '#7CC8F2', '#6FD6B2', '#F2A27E'] as const;

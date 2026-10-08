@@ -5,7 +5,6 @@
 // web with a sample's replay.
 
 export { burst, holdBusy, ripple, speak } from './motion';
-export { MARK } from './palette';
 export { AiMark } from './ui/ai-mark';
 export { DotOrb, type OrbState } from './ui/dot-orb';
 export { DotWater } from './ui/dot-water';
