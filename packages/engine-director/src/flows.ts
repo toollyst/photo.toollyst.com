@@ -1,0 +1,208 @@
+// Edits that need the window first (docs/solid-audit.md, D): paper.js to
+// combine outlines, a font's files for letters, the render worker to draw
+// pixels. A flow reads the document, asks the window's ports for what it
+// needs, and gives back the pure edit to make of the document as it is by
+// then. The editor's store commits it; the agent's tools hand it to the
+// window. Written once, for both.
+
+import {
+  type AreaJob,
+  isOutlineProblem,
+  type OutlineProblem,
+  type PathOp,
+  type Size,
+  type TextOutline,
+} from '@photo/engine';
+
+import {
+  areaFillFor,
+  areaMaskFor,
+  type Combine,
+  copyArea,
+  copyPlan,
+  eraseInArea,
+  erasePlan,
+  fillArea,
+  maskWithArea,
+} from './area';
+import {
+  type Bake,
+  type Baked,
+  type BakePlan,
+  bakeLayers,
+  bakePlan,
+} from './bake';
+import type { PhotoDocument } from './document';
+import type { Edit } from './edit';
+import {
+  convertToPath,
+  isShapeStep,
+  replaceWithPath,
+  shapeOutlines,
+} from './paths';
+import { convertTextToPath, pathFits, textStepProps } from './text-path';
+
+/** What the window does for an edit of one photo: the work outside a pure function. */
+export type PhotoPorts = {
+  /** The picture the layers draw on, in pixels. */
+  frame: Size;
+  /** Outlines (pixels) combined into one, on their curves (paper.js). */
+  combine: Combine;
+  /** Letters of text (its props) as outlines laid out in `frame`, its font's files loaded. */
+  outlineText(
+    props: Record<string, unknown>,
+    frame: Size,
+  ): Promise<TextOutline | OutlineProblem>;
+  /** Draws a bake's plan into pixels kept as an asset; null when they draw nothing. */
+  bake(plan: BakePlan): Promise<Baked | null>;
+  /** Draws an area (`areaJob`) as a mask kept as an asset; null when it is empty. */
+  maskAsset(job: AreaJob): Promise<string | null>;
+};
+
+/** Why a flow has nothing to give. */
+export type FlowProblem =
+  /** There is nothing it works on: no selection, not a shape or text, nothing to bake. */
+  | { problem: 'nothing' }
+  /** Combining takes two or more shapes; `count` are. */
+  | { problem: 'too-few'; count: number }
+  /** What the window made is empty: nothing left of shapes, nothing drawn. */
+  | { problem: 'empty' }
+  /** More letters than one path holds. */
+  | { problem: 'too-long' }
+  /** The text's letters can't be outlines. */
+  | OutlineProblem;
+
+/**
+ * What a flow worked out: the edit to make of the document as it is when
+ * it is committed (the window's work done meanwhile), and the assets kept
+ * for it, to let go of when the edit does not happen.
+ */
+export type Prepared<R> = {
+  make: (now: PhotoDocument, others: string[]) => Edit<R> | null;
+  assets: string[];
+};
+
+export type Flow<R> = Prepared<R> | FlowProblem;
+
+export const isFlowProblem = <R>(flow: Flow<R>): flow is FlowProblem =>
+  'problem' in flow;
+
+const prepared = <R>(
+  make: Prepared<R>['make'],
+  assets: (string | null | undefined)[] = [],
+): Prepared<R> => ({
+  make,
+  assets: assets.filter((id): id is string => !!id),
+});
+
+/**
+ * Combine shapes (Illustrator's Pathfinder): two or more filled shapes and
+ * paths among `ids` into one path in the bottom one's place and style.
+ */
+export async function combineFlow(
+  photo: PhotoDocument,
+  ids: readonly string[],
+  op: PathOp,
+  ports: Pick<PhotoPorts, 'frame' | 'combine'>,
+): Promise<Flow<string>> {
+  const { frame } = ports;
+  const { stepIds, outlines } = shapeOutlines(photo, ids, frame);
+  if (stepIds.length < 2) return { problem: 'too-few', count: stepIds.length };
+  const path = await ports.combine(op, outlines);
+  if (!path.length) return { problem: 'empty' };
+  return prepared((now) => replaceWithPath(now, { stepIds, path, frame, op }));
+}
+
+/**
+ * A shape, or text (its letters, from the font's files), into a path that
+ * draws the same. The result is the path's id.
+ */
+export async function toPathFlow(
+  photo: PhotoDocument,
+  stepId: string,
+  ports: Pick<PhotoPorts, 'frame' | 'outlineText'>,
+): Promise<Flow<string>> {
+  const { frame } = ports;
+  const props = textStepProps(photo, stepId);
+  if (props) {
+    const outline = await ports.outlineText(props, frame);
+    if (isOutlineProblem(outline)) return outline;
+    if (!pathFits(outline.path)) return { problem: 'too-long' };
+    return prepared((now) => convertTextToPath(now, stepId, outline, frame));
+  }
+  const step = photo.steps.find((each) => each.id === stepId);
+  if (!isShapeStep(step)) return { problem: 'nothing' };
+  return prepared((now) => convertToPath(now, stepId, frame));
+}
+
+/** Merge, rasterize or stamp: the layers drawn into one Pixels layer. Its id is the result. */
+export async function bakeFlow(
+  photo: PhotoDocument,
+  bake: Bake,
+  ports: Pick<PhotoPorts, 'bake'>,
+): Promise<Flow<string>> {
+  const plan = bakePlan(photo, bake);
+  if (!plan) return { problem: 'nothing' };
+  const baked = await ports.bake(plan);
+  if (!baked) return { problem: 'empty' };
+  return prepared((now) => bakeLayers(now, bake, baked), [baked.assetId]);
+}
+
+/** The selection as the mask of layers `ids`. The steps masked are the result. */
+export async function maskFlow(
+  photo: PhotoDocument,
+  ids: string[],
+  ports: Pick<PhotoPorts, 'frame' | 'combine' | 'maskAsset'>,
+): Promise<Flow<string[]>> {
+  const mask = await areaMaskFor(photo, ports);
+  if (!mask) return { problem: 'nothing' };
+  return prepared(
+    (now) => maskWithArea(now, { ids, mask }),
+    [mask.kind === 'pixels' ? mask.assetId : null],
+  );
+}
+
+/** The selection filled with `color` on a new layer on top. The new step is the result. */
+export async function fillFlow(
+  photo: PhotoDocument,
+  color: string,
+  ports: Pick<PhotoPorts, 'frame' | 'combine' | 'maskAsset'>,
+): Promise<Flow<string>> {
+  const mask = await areaFillFor(photo, ports);
+  if (!mask) return { problem: 'nothing' };
+  return prepared(
+    (now, others) => fillArea(now, { color, mask }, others),
+    [mask.kind === 'pixels' ? mask.assetId : null],
+  );
+}
+
+/**
+ * The selection deleted from Pixels step `stepId`. The result is the step,
+ * or null when nothing is left of its pixels.
+ */
+export async function eraseFlow(
+  photo: PhotoDocument,
+  stepId: string,
+  ports: Pick<PhotoPorts, 'bake'>,
+): Promise<Flow<string | null>> {
+  const plan = erasePlan(photo, stepId);
+  if (!plan) return { problem: 'nothing' };
+  const baked = await ports.bake(plan);
+  return prepared(
+    (now) => eraseInArea(now, { stepId, plan, baked }),
+    [baked?.assetId],
+  );
+}
+
+/** The selection copied to a new Pixels layer: what shows, or one layer (`from`). */
+export async function copyFlow(
+  photo: PhotoDocument,
+  from: string | undefined,
+  ports: Pick<PhotoPorts, 'bake'>,
+): Promise<Flow<string>> {
+  const plan = copyPlan(photo, from);
+  if (!plan) return { problem: 'nothing' };
+  const baked = await ports.bake(plan);
+  if (!baked) return { problem: 'empty' };
+  return prepared((now) => copyArea(now, { from, baked }), [baked.assetId]);
+}

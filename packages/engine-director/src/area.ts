@@ -26,6 +26,7 @@ import { type Baked, type BakePlan, BITMAP_TOOL } from './bake';
 import { maskStepOf } from './clip';
 import type { PhotoDocument } from './document';
 import { type Edit, toolSteps } from './edit';
+import type { PhotoPorts } from './flows';
 import { aloneJobs, jobOf } from './jobs';
 import { addLayer, nextLayerName } from './layers';
 import { placePath } from './place';
@@ -345,14 +346,7 @@ export function simpleAreaMask(area: Area): AreaMask | null {
 }
 
 /** What using an area needs from whoever holds the photo. */
-export type AreaTools = {
-  /** paper.js combining (`combinePaths` with the loaded library). */
-  combine: Combine;
-  /** The picture the layers draw on, in pixels (`PhotoView.frame`). */
-  frame: Size;
-  /** Draws the area (`areaJob`) and keeps it as an asset; null when it is empty. */
-  maskAsset(job: AreaJob): Promise<string | null>;
-};
+type AreaPorts = Pick<PhotoPorts, 'frame' | 'combine' | 'maskAsset'>;
 
 /**
  * The selection as a mask: one rectangle or ellipse as itself, outlines as
@@ -361,7 +355,7 @@ export type AreaTools = {
  */
 export async function areaMaskFor(
   photo: Pick<PhotoDocument, 'steps' | 'groups' | 'area'>,
-  tools: AreaTools,
+  tools: AreaPorts,
 ): Promise<AreaMask | null> {
   const { area } = photo;
   if (!area) return null;
@@ -392,7 +386,7 @@ const PICTURE = { width: 1, height: 1 };
  */
 export async function areaFillFor(
   photo: Pick<PhotoDocument, 'steps' | 'groups' | 'area'>,
-  tools: AreaTools,
+  tools: AreaPorts,
 ): Promise<AreaMask | null> {
   const { area } = photo;
   if (!area) return null;

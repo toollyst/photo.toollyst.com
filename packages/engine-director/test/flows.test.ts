@@ -1,0 +1,179 @@
+import {
+  type AreaJob,
+  combinePaths,
+  type Paper,
+  type TextOutline,
+} from '@photo/engine';
+import paper from 'paper/dist/paper-core.js';
+import { describe, expect, it } from 'vitest';
+
+import {
+  type BakePlan,
+  BITMAP_TOOL,
+  bakeFlow,
+  combineFlow,
+  copyFlow,
+  eraseFlow,
+  type Flow,
+  fillFlow,
+  isFlowProblem,
+  maskFlow,
+  type PhotoDocument,
+  type PhotoPorts,
+  selectArea,
+  toPathFlow,
+} from '../src';
+import { after, EMPTY, layered, tools } from './fixtures';
+
+const FRAME = { width: 1000, height: 500 };
+
+/** Ports as a window gives them, writing down what they were asked. */
+function portsFor(): PhotoPorts & { asked: string[] } {
+  const asked: string[] = [];
+  return {
+    asked,
+    frame: FRAME,
+    combine: async (op, outlines) => {
+      asked.push(`combine ${op}`);
+      return combinePaths(paper as unknown as Paper, op, outlines);
+    },
+    outlineText: async (props): Promise<TextOutline> => {
+      asked.push(`letters ${String(props.text)}`);
+      return {
+        cx: 500,
+        cy: 250,
+        angle: 0,
+        px: 40,
+        background: null,
+        path: [
+          {
+            closed: true,
+            points: [
+              { x: 480, y: 230 },
+              { x: 520, y: 230 },
+              { x: 520, y: 270 },
+            ],
+          },
+        ],
+      };
+    },
+    bake: async (plan: BakePlan) => {
+      asked.push(`bake ${plan.draw.length}`);
+      return {
+        assetId: `asset-${asked.length}`,
+        placement: { x: 0.1, y: 0.1, width: 0.5, height: 0.5, rotation: 0 },
+        plan,
+      };
+    },
+    maskAsset: async (_job: AreaJob) => {
+      asked.push('mask');
+      return `mask-${asked.length}`;
+    },
+  };
+}
+
+const square = (photo: PhotoDocument, x: number) =>
+  layered(photo, 'layer:shape', {
+    values: {
+      shape: 'rect',
+      fill: '#ff0000',
+      placement: { x, y: 0.2, width: 0.2, height: 0.4, rotation: 0 },
+    },
+  });
+
+/** What a flow gives, made of `photo` as it is then. */
+async function made<R>(flow: Promise<Flow<R>>, photo: PhotoDocument) {
+  const got = await flow;
+  if (isFlowProblem(got)) throw new Error(got.problem);
+  return { edit: got.make(photo, []), assets: got.assets };
+}
+
+describe('flows through the window', () => {
+  it('combine shapes: the window combines, the edit is made of the photo as it is then', async () => {
+    const one = square(EMPTY, 0.1);
+    const two = square(one.photo, 0.2);
+    const ports = portsFor();
+    const { edit } = await made(
+      combineFlow(two.photo, [one.id, two.id], 'unite', ports),
+      two.photo,
+    );
+    expect(ports.asked).toEqual(['combine unite']);
+    expect(tools(after(two.photo, edit))).toContain('layer:path');
+    expect(await combineFlow(one.photo, [one.id], 'unite', portsFor())).toEqual(
+      { problem: 'too-few', count: 1 },
+    );
+  });
+
+  it('to a path: a shape at once, text through its letters', async () => {
+    const shape = square(EMPTY, 0.1);
+    const ports = portsFor();
+    const { edit } = await made(
+      toPathFlow(shape.photo, shape.id, ports),
+      shape.photo,
+    );
+    expect(ports.asked).toEqual([]);
+    expect(tools(after(shape.photo, edit))).toContain('layer:path');
+    const text = layered(EMPTY, 'layer:text', {
+      values: { text: 'Hi', font: 'g:Inter', position: 'free' },
+    });
+    const lettered = await made(
+      toPathFlow(text.photo, text.id, ports),
+      text.photo,
+    );
+    expect(ports.asked).toEqual(['letters Hi']);
+    expect(tools(after(text.photo, lettered.edit))).toContain('layer:path');
+    const fill = layered(EMPTY, 'layer:fill');
+    expect(await toPathFlow(fill.photo, fill.id, ports)).toEqual({
+      problem: 'nothing',
+    });
+  });
+
+  it('bake: the window draws, the assets are said so they can be let go', async () => {
+    const one = square(EMPTY, 0.1);
+    const ports = portsFor();
+    const flow = await bakeFlow(
+      one.photo,
+      { kind: 'rasterize', id: one.id },
+      ports,
+    );
+    if (isFlowProblem(flow)) throw new Error(flow.problem);
+    expect(flow.assets).toEqual(['asset-1']);
+    expect(tools(after(one.photo, flow.make(one.photo, [])))).toContain(
+      BITMAP_TOOL,
+    );
+    // An adjustment draws nothing of its own to rasterize.
+    const adjust = layered(EMPTY, 'layer:adjust');
+    expect(
+      await bakeFlow(
+        adjust.photo,
+        { kind: 'rasterize', id: adjust.id },
+        portsFor(),
+      ),
+    ).toEqual({ problem: 'nothing' });
+  });
+
+  it('the selection: mask, fill, delete and copy, nothing without one', async () => {
+    const one = square(EMPTY, 0.1);
+    const ports = portsFor();
+    expect(await maskFlow(one.photo, [one.id], ports)).toEqual({
+      problem: 'nothing',
+    });
+    expect(await fillFlow(one.photo, '#00ff00', ports)).toEqual({
+      problem: 'nothing',
+    });
+    const selected = after(
+      one.photo,
+      selectArea(one.photo, { kind: 'subject' }),
+    );
+    const masked = await made(maskFlow(selected, [one.id], ports), selected);
+    expect(masked.assets).toEqual(['mask-1']);
+    expect(masked.edit?.result).toEqual([one.id]);
+    const filled = await made(fillFlow(selected, '#00ff00', ports), selected);
+    expect(tools(after(selected, filled.edit)).at(-1)).toBe('layer:fill');
+    const copied = await made(copyFlow(selected, undefined, ports), selected);
+    expect(tools(after(selected, copied.edit))).toContain(BITMAP_TOOL);
+    expect(await eraseFlow(selected, one.id, ports)).toEqual({
+      problem: 'nothing',
+    });
+  });
+});

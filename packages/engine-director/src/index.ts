@@ -7,7 +7,6 @@ export { type Alignment, alignSteps, placedBox } from './align';
 export {
   type AreaChange,
   type AreaMask,
-  type AreaTools,
   areaFillFor,
   areaJob,
   areaMaskFor,
@@ -98,6 +97,20 @@ export {
   ungroup,
   updateStepValues,
 } from './edits';
+export {
+  bakeFlow,
+  combineFlow,
+  copyFlow,
+  eraseFlow,
+  type Flow,
+  type FlowProblem,
+  fillFlow,
+  isFlowProblem,
+  maskFlow,
+  type PhotoPorts,
+  type Prepared,
+  toPathFlow,
+} from './flows';
 export {
   aloneJobs,
   drawsVectors,
