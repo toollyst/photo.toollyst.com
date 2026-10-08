@@ -151,6 +151,7 @@ describe('reading an SVG file', () => {
       kind: 'gradient',
       from: '#a8dadc',
       to: '#457b9d',
+      stops: [],
       angle: 90,
       opacity: 1,
     });
@@ -289,6 +290,59 @@ describe('clip paths', () => {
   });
 });
 
+describe('gradients with more colors', () => {
+  const read = (stops: string) =>
+    readSvg(`<svg width="100" height="100">
+      <linearGradient id="sky">${stops}</linearGradient>
+      <rect width="100" height="100" fill="url(#sky)"/>
+    </svg>`);
+  const fill = (drawing: ReturnType<typeof readSvg>) => {
+    const item = drawing.groups[0].items[0];
+    return item.type === 'shape' ? item.fill : null;
+  };
+
+  it('keep every color, each at its place', () => {
+    const drawing = read(
+      '<stop offset="0" stop-color="#ff0000"/><stop offset="40%" stop-color="#00ff00"/><stop offset="1" stop-color="#0000ff"/>',
+    );
+    expect(fill(drawing)).toMatchObject({
+      kind: 'gradient',
+      from: '#ff0000',
+      to: '#0000ff',
+      stops: [{ at: 40, color: '#00ff00' }],
+    });
+    expect(drawing.skipped).toEqual([]);
+  });
+
+  it('keep the colors before the first stop and after the last', () => {
+    const drawing = read(
+      '<stop offset="0.2" stop-color="#ff0000"/><stop offset="0.1" stop-color="#00ff00" stop-opacity="0"/><stop offset="0.8" stop-color="#0000ff"/>',
+    );
+    // A stop before the one ahead of it sits where that one does.
+    expect(fill(drawing)).toMatchObject({
+      from: '#ff0000',
+      to: '#0000ff',
+      stops: [
+        { at: 20, color: '#ff0000' },
+        { at: 20, color: 'transparent' },
+        { at: 80, color: '#0000ff' },
+      ],
+    });
+  });
+
+  it('say so past 16 colors', () => {
+    const many = Array.from(
+      { length: 20 },
+      (_, i) => `<stop offset="${i / 19}" stop-color="#ff0000"/>`,
+    ).join('');
+    const drawing = read(many);
+    expect(fill(drawing)).toMatchObject({ stops: { length: 14 } });
+    expect(drawing.skipped).toEqual([
+      'gradients with more than 16 colors (some are left out)',
+    ]);
+  });
+});
+
 describe('radial gradients', () => {
   const read = (attrs: string) =>
     readSvg(`<svg width="100" height="100">
@@ -303,6 +357,7 @@ describe('radial gradients', () => {
       kind: 'radial',
       from: '#ffffff',
       to: '#000000',
+      stops: [],
       opacity: 1,
     });
     expect(drawing.skipped).toEqual([]);

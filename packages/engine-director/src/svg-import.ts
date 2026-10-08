@@ -142,11 +142,17 @@ function fillValues(paint: SvgPaint | null): {
   return {
     values:
       paint.kind === 'radial'
-        ? { fillStyle: 'radial', fill: paint.from, fillEnd: paint.to }
+        ? {
+            fillStyle: 'radial',
+            fill: paint.from,
+            fillEnd: paint.to,
+            fillStops: paint.stops,
+          }
         : {
             fillStyle: 'gradient',
             fill: paint.from,
             fillEnd: paint.to,
+            fillStops: paint.stops,
             fillAngle: Math.round(paint.angle),
           },
     opacity: paint.opacity,
