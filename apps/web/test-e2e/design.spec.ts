@@ -477,7 +477,14 @@ test('an agent converts a shape to a path and intersects shapes', async ({
   const made = await callTool(
     page,
     'layer',
-    { photoId: null, id: star, action: 'to_path', name: null, strength: null },
+    {
+      photoId: null,
+      id: star,
+      action: 'to_path',
+      name: null,
+      strength: null,
+      with: null,
+    },
     'auto',
   );
   expect(made.data).toMatchObject({ changed: true, did: 'Convert to path' });
