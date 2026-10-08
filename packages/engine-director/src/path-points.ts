@@ -264,7 +264,7 @@ export function extendPath(
   frame: Size,
 ): Edit<string> | null {
   const found = pathStepOf(photo, stepId);
-  if (!found || points.length < 2) return null;
+  if (!found || !points.length) return null;
   const toBox = (p: PathXY) => imageToBox(p, found.placement, frame);
   const inBox = points.map((point) => ({
     ...toBox(point),

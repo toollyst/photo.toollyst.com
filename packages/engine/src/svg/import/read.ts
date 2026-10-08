@@ -521,7 +521,7 @@ class Reader {
         element.children.length === 0 &&
         !KNOWN.has(element.name)
       ) {
-        this.skip(`<${element.name}> elements`);
+        this.skip('other kinds of elements');
       }
       return;
     }
@@ -920,9 +920,6 @@ export function readSvg(text: string): SvgDrawing {
   }
   const groups = reader.groups.filter((group) => group.items.length);
   const skipped = [...reader.skipped];
-  if (reader.extra)
-    skipped.push(
-      `${reader.extra} more shapes (a file brings in ${MAX_SVG_ITEMS} at most)`,
-    );
+  if (reader.extra) skipped.push(`shapes past the first ${MAX_SVG_ITEMS}`);
   return { width, height, groups, skipped };
 }
