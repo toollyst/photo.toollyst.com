@@ -205,7 +205,7 @@ export function createWorkspaceProvider(deps: WorkspaceDeps): Provider {
         name: 'capture_window',
         title: 'See the editor’s window',
         description:
-          'A picture of the editor’s window as the person sees it now: the photo, the Layers and Properties windows, any proposal waiting. Use it to see what the person sees; render_photo is better for the photo itself. The picture goes to you and your provider.',
+          'A picture of the editor’s window as the person sees it now: the photo, its windows, any proposal waiting. render_photo is better for the photo itself.',
         scope: 'render',
         readOnly: true,
         input: z.object({}).describe('Nothing.'),

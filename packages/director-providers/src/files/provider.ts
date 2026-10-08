@@ -15,7 +15,7 @@ import { z } from 'zod';
 
 import type { DocumentDeps } from '../document/deps';
 import { PhotoId, photoOf } from '../document/target';
-import { type FileFormat, FileFormatInput } from '../render/provider';
+import { type FileFormat, FileFormatInput, SaveFor } from '../render/provider';
 
 export type FilesDeps = Pick<DocumentDeps, 'photos'> & {
   /** Reads the file through the app and opens it as a photo. */
@@ -63,9 +63,7 @@ export const createFilesProvider = (deps: FilesDeps): Provider => ({
         .object({
           photoId: PhotoId,
           path: Path,
-          saveFor: z
-            .enum(['original', 'instagram', 'small'])
-            .describe('How big the image is; a PDF or ZIP ignores it.'),
+          saveFor: SaveFor,
           format: FileFormatInput,
         })
         .describe('Which photo, where, for where, and in what format.'),

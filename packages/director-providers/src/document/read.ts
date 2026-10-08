@@ -36,7 +36,7 @@ export function readTools(deps: DocumentDeps): Tool[] {
       name: 'list_photos',
       title: 'Look at the open photos',
       description:
-        'The photos open in the editor, in order: id, file name, size in pixels, how many layers each has, which one the person is editing, and whether it holds changes proposed and not yet accepted. Start here.',
+        'The open photos in order: id, file name, size in pixels, how many steps each has, which one the person is editing, and whether it holds changes proposed and not accepted yet. Start here.',
       scope: 'read',
       readOnly: true,
       input: z.object({}).describe('Nothing.'),
@@ -59,7 +59,7 @@ export function readTools(deps: DocumentDeps): Tool[] {
       name: 'get_photo',
       title: 'Look at a photo’s layers',
       description:
-        'What is done to one photo, as the Layers window shows it: canvas steps (crop, size), the layers bottom up (a tool, or a group: a layer holding text, shapes and images, or a recipe), export settings. Each step: id, tool, one-line summary; hidden/locked only when so. Ask for values only when you need them. No pixels: render_photo and check look.',
+        'One photo’s steps as the Layers window shows them: canvas steps (crop, size), the layers bottom up (a tool, or a group: a layer of text, shapes and images, or a recipe), export settings. A line each: id, tool, summary; hidden or locked when so. Ask for values only when needed. No pixels.',
       scope: 'read',
       readOnly: true,
       input: z

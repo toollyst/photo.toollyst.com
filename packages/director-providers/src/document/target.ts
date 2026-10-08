@@ -7,9 +7,7 @@ export const PhotoId = z
   .string()
   .min(1)
   .nullable()
-  .describe(
-    'Id of the photo, from list_photos; null for the one the person is editing.',
-  );
+  .describe('From list_photos; null for the photo the person is editing.');
 
 /** The photo a call is about, and the ids of the other open photos in order. */
 export function photoOf(

@@ -5,7 +5,6 @@ import {
   DirectorServer,
   type Mode,
   type Principal,
-  type Provider,
   RUN_META,
   scopesFor,
   type ToolContext,
@@ -19,6 +18,7 @@ import {
   createWorkspaceProvider,
   DIRECTOR_INSTRUCTIONS,
   type DocumentDeps,
+  LISTED_TOOLS,
   type PhotoView,
 } from '@photo/director-providers';
 import {
@@ -242,12 +242,6 @@ const documentDeps: DocumentDeps = {
   },
 };
 
-/** The providers, and a script that calls all of them in one go. */
-const withRun = (providers: Provider[]): Provider[] => [
-  ...providers,
-  createRunProvider({ sandbox: workerSandbox }, providers),
-];
-
 let server: DirectorServer | null = null;
 
 /**
@@ -261,7 +255,9 @@ export function windowDirector(): DirectorServer {
     name: 'toollyst-photo',
     version: '1.0.0',
     instructions: DIRECTOR_INSTRUCTIONS,
-    providers: withRun([
+    // A few tools listed; the rest are run's methods, found with help.
+    listed: LISTED_TOOLS,
+    providers: [
       createDocumentProvider(documentDeps),
       createRenderProvider({
         photos: documentDeps.photos,
@@ -278,7 +274,9 @@ export function windowDirector(): DirectorServer {
       ...(host
         ? [createFilesProvider(filesDeps(host, documentDeps.photos))]
         : []),
-    ]),
+      // A script that calls every tool above in one go, and help.
+      createRunProvider({ sandbox: workerSandbox }),
+    ],
     async authenticate(credential): Promise<Caller> {
       if (isAgentCredential(credential)) {
         const agent = await currentAgent(credential.agentId);

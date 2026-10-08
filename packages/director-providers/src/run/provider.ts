@@ -1,7 +1,9 @@
 // One script instead of many calls (docs/desktop-strategy.md §1, C0): an
 // agent sends a short JavaScript body that calls the other tools through a
 // `photo` object, and gets back only what the script returns, what it
-// logged and what changed. Each call the script makes is an ordinary call
+// logged and what changed. The methods are every tool the server has,
+// listed or not (`ToolContext.tools`), so this is how an agent that sees
+// only the few listed tools reaches the rest; `help` describes them. Each call the script makes is an ordinary call
 // of this caller (`ToolContext.call`): its scope, its check, its record,
 // its proposal or commit, its toast. The script runs where the window
 // says (`RunDeps.sandbox`: a worker without network in the browser); this
@@ -22,6 +24,9 @@ import {
   tool,
 } from '@photo/director';
 import { z } from 'zod';
+
+import { helpTool } from './help';
+import { camel, scriptTools, sdkIndex } from './sdk';
 
 /** What the window runs: the script and the calls it may make. */
 export type SandboxJob = {
@@ -64,10 +69,6 @@ const MAX_VALUE = 8000;
 const MAX_LOG_LINES = 40;
 const MAX_LOG_LINE = 400;
 const MAX_CHANGES = 40;
-
-/** `add_layer` → `addLayer`. */
-const camel = (name: string) =>
-  name.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
 
 /** A tool's input with the fields that may be null and were left out set to null. */
 function withNulls(found: Tool, args: JsonValue): JsonValue {
@@ -141,49 +142,20 @@ const cut = (text: string, max: number) =>
 let runs = 0;
 
 /**
- * The `run` tool, over the tools of `providers`: each becomes a method of
- * the script's `photo` object, named in camelCase.
+ * The `run` tool, and `help` that describes what a script can call: every
+ * tool the server has but `run`, each a method of the script's `photo`
+ * object, named in camelCase. `_providers` is not needed any more (the
+ * methods come from the server); it is still taken from callers that pass it.
  */
 export function createRunProvider(
   deps: RunDeps,
-  providers: Provider[],
+  _providers?: Provider[],
 ): Provider {
-  const tools = new Map(
-    providers.flatMap((provider) =>
-      provider.tools.map((each): [string, Tool] => [each.name, each]),
-    ),
-  );
-  const methods = Object.fromEntries(
-    [...tools.keys()].map((name) => [camel(name), name]),
-  );
-  const declaration = [
-    '// The script is the body of an async function; `return` a JSON value.',
-    '// Each method calls the tool of that name (snake_case) with the same',
-    '// arguments; fields that take null may be left out. It resolves with',
-    "// the tool's JSON result (images and files only by type) and throws",
-    "// Error(the tool's message) when the call fails or is not allowed.",
-    'declare const photo: {',
-    ...[...tools.values()].map((each) => {
-      const shape =
-        each.input instanceof z.ZodObject
-          ? Object.entries(each.input.shape).map(
-              ([key, field]) =>
-                `${key}${(field as z.ZodType).safeParse(null).success ? '?' : ''}`,
-            )
-          : [];
-      const optional = shape.every((key) => key.endsWith('?'));
-      return `  ${camel(each.name)}(${shape.length ? `a${optional ? '?' : ''}: { ${shape.join(', ')} }` : ''}): Promise<any>;`;
-    }),
-    '  call(tool: string, args?: object): Promise<any>;',
-    '};',
-    'declare const console: { log(...a: any[]): void }; // returned as logs',
-  ].join('\n');
-
   const run = tool({
     name: 'run',
     title: 'Run a script',
     description:
-      'Runs a short JavaScript script that calls the other tools, so many steps take one call. The script is an async function body given `photo`: each tool is a method in camelCase with the same arguments (fields that take null may be left out), e.g. await photo.addLayer({ toolId: "layer:text", values: {…} }); photo.call(name, args) also works. A failed call throws. Each call is checked and taken as a call of its own: proposed, or applied (one Undo per photo), as this connection allows. No network or page: only `photo` and `console`. Returns the script\'s return value (JSON), its console lines and what changed. code null returns the typed method list.',
+      'Does anything the editor does, many steps in one call: an async JavaScript function body given `photo`, with a method per editor action (help() lists them), e.g. await photo.addLayer({ toolId: "layer:text", values: { text: "Sale" } }). A failed call throws. Each call is proposed or applied (one Undo per photo) as this connection allows. No network. Returns the return value, console lines and what changed.',
     scope: 'read',
     readOnly: false,
     input: z
@@ -194,7 +166,7 @@ export function createRunProvider(
           .max(50_000)
           .nullable()
           .describe(
-            'JavaScript: the body of an async function using `photo`, e.g. "const p = await photo.listPhotos(); return p.editing;". null returns the methods.',
+            'The function body, e.g. "const p = await photo.listPhotos(); return p.editing;"; null lists the methods.',
           ),
         timeoutSeconds: z
           .number()
@@ -208,7 +180,16 @@ export function createRunProvider(
       })
       .describe('The script, and how long it may take.'),
     run: async ({ code, timeoutSeconds }, context: ToolContext) => {
-      if (code === null) return textResult(declaration);
+      const tools = new Map(
+        scriptTools(context.tools()).map((each): [string, Tool] => [
+          each.name,
+          each,
+        ]),
+      );
+      if (code === null) return textResult(sdkIndex([...tools.values()]));
+      const methods = Object.fromEntries(
+        [...tools.keys()].map((name) => [camel(name), name]),
+      );
       const runId = `run-${Date.now().toString(36)}-${++runs}`;
       const stop = cancellation();
       const changes: JsonObject[] = [];
@@ -218,7 +199,7 @@ export function createRunProvider(
         const found = tools.get(name);
         if (!found) {
           throw new Error(
-            `There is no tool "${name}". Send code null to list the methods.`,
+            `There is no tool "${name}". help() lists the methods.`,
           );
         }
         calls += 1;
@@ -298,5 +279,5 @@ export function createRunProvider(
         : { ...result, isError: true };
     },
   });
-  return { name: 'run', tools: [run] };
+  return { name: 'run', tools: [run, helpTool] };
 }

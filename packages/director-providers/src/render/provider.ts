@@ -66,7 +66,14 @@ export const FileFormatInput = z
   .enum(['svg', 'project'])
   .nullable()
   .describe(
-    'null for the file Download saves. "svg" for an SVG file: shapes, paths and color fills on top stay vectors, other layers on top (text, pictures) go in as see-through pictures of their own, and everything under them as one picture. "project" for a .toollyst project: every layer kept editable, opened again with open_file. saveFor does not size these.',
+    'null: the file Download saves. "svg": shapes, paths and fills on top as vectors, text and pictures on top as pictures of their own, the rest as one picture. "project": a .toollyst file, every layer editable (open_file opens it).',
+  );
+
+/** How big the finished image is. */
+export const SaveFor = z
+  .enum(['original', 'instagram', 'small'])
+  .describe(
+    'Image size: full, 1080 px wide, or small for chats. Not for a PDF, ZIP, SVG or project.',
   );
 
 /** A finished file handed to the agent. */
@@ -161,7 +168,7 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
     tool({
       name: 'render_photo',
       title: 'Look at a photo',
-      description: `Renders a photo as it comes out now, proposals included, as an image. Use it for a first and a last look; check answers most questions for far fewer tokens. Longer side ${DEFAULT_SIZE} px unless asked; region looks closer at a part.`,
+      description: `The photo as it comes out now (proposals included), as an image, its longer side ${DEFAULT_SIZE} px unless asked; region looks closer at a part. check answers most questions for far fewer tokens.`,
       scope: 'render',
       readOnly: true,
       input: z
@@ -235,15 +242,13 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
       name: 'export',
       title: 'Get the finished file',
       description:
-        'The photo’s finished file, as Download saves it: the image in the format its export settings chose (JPEG when none), a PDF when it makes one, or a ZIP of every file when it is split; or, with format "svg", an SVG file of the design. saveFor sizes the image: "original" (full size), "instagram" (1080 px wide) or "small" (for chats). What is proposed and not accepted is not in it. Returns the file as an embedded resource with its name, type and size.',
+        'The finished file as Download saves it (an image in the format its export settings chose, JPEG when none; its PDF; a ZIP when split), or as SVG or the project. Not what is still proposed. Returns an embedded resource, with name, type and size.',
       scope: 'render',
       readOnly: true,
       input: z
         .object({
           photoId: PhotoId,
-          saveFor: z
-            .enum(['original', 'instagram', 'small'])
-            .describe('How big the image is; a PDF or ZIP ignores it.'),
+          saveFor: SaveFor,
           format: FileFormatInput,
         })
         .describe('Which photo, for where, and in what format.'),

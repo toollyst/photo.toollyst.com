@@ -20,13 +20,14 @@ import {
   createRenderProvider,
   createRunProvider,
   createWorkspaceProvider,
+  LISTED_TOOLS,
 } from '../src';
 import { createMemoryWindow, type MemoryWindow, testSandbox } from '../testing';
 
 /** The providers, and the script that calls them, as the window serves them. */
 const withRun = (providers: Provider[]) => [
   ...providers,
-  createRunProvider({ sandbox: testSandbox }, providers),
+  createRunProvider({ sandbox: testSandbox }),
 ];
 
 const caller = (mode: Mode): Caller => ({
@@ -46,6 +47,7 @@ async function connect(window: MemoryWindow, mode: Mode = 'propose') {
       createCheckProvider(window),
       createWorkspaceProvider(window),
     ]),
+    listed: LISTED_TOOLS,
     authenticate: async (credential) => caller(credential as Mode),
     onCall: (record) => records.push(record),
   });
@@ -72,56 +74,26 @@ const toolsOf = (window: MemoryWindow, photoId = 'beach.jpg') =>
   );
 
 describe('the tools as listed', () => {
-  test('are named in snake_case, described, and every field says what it is', async () => {
+  test('are a few, named in snake_case, described, every field saying what it is', async () => {
     const { client } = await connect(createMemoryWindow());
     const tools = await client.listTools();
+    // The rest are run's methods, found with help (inventory.test.ts).
     expect(tools.map((tool) => tool.name)).toEqual([
       'list_photos',
       'get_photo',
-      'list_tools',
-      'get_tool',
-      'list_recipes',
-      'add_tool',
-      'add_layer',
-      'add_ready_made',
-      'apply_recipe',
-      'set_values',
-      'set_hidden',
-      'remove',
-      'move',
-      'group_into_layer',
-      'layer',
-      'copy_to_all_photos',
-      'undo',
-      'align',
-      'combine_shapes',
-      'transform',
-      'save_recipe',
-      'recipe',
-      'recipe_link',
-      'new_canvas',
-      'open_image',
-      'duplicate_photo',
-      'rename_photo',
       'render_photo',
       'export',
       'check',
-      'get_workspace',
-      'show',
-      'select',
-      'set_window',
-      'close_photo',
       'run',
+      'help',
     ]);
     for (const tool of tools) {
       expect(tool.name).toMatch(/^[a-z_]+$/);
       expect(tool.description.length).toBeGreaterThan(60);
       expect(undescribedFields(tool.inputSchema), tool.name).toEqual([]);
     }
-    // The whole list stays small: tools are looked up, not all listed. Raised
-    // for a while as run, check and combine_shapes merge; it comes down when
-    // the list is cut to its core (docs/desktop-strategy.md §1, item 2).
-    expect(JSON.stringify(tools).length).toBeLessThan(38_000);
+    // The whole list stays small (docs/desktop-strategy.md §1, item 2).
+    expect(JSON.stringify(tools).length).toBeLessThan(7_500);
   });
 });
 

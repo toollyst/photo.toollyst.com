@@ -10,13 +10,25 @@ import {
   createCheckProvider,
   createDocumentProvider,
   createRenderProvider,
+  createRunProvider,
   createWorkspaceProvider,
+  LISTED_TOOLS,
 } from '../src';
-import type { MemoryWindow } from '../testing';
+import { type MemoryWindow, testSandbox } from '../testing';
+
+/** JSON text as its value; other text as it is (help's answers). */
+const parsed = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+};
 
 /**
- * An agent connected to a window in memory: `call` gives a tool's data, the
- * text the model reads, and how many bytes that text is.
+ * An agent connected to a window in memory, as the window serves it (the
+ * listed tools, run and help): `call` gives a tool's data, the text the
+ * model reads, and how many bytes that text is.
  */
 export async function connectAgent(
   window: MemoryWindow,
@@ -30,7 +42,9 @@ export async function connectAgent(
       createRenderProvider(window),
       createCheckProvider(window),
       createWorkspaceProvider(window),
+      createRunProvider({ sandbox: testSandbox }),
     ],
+    listed: LISTED_TOOLS,
     authenticate: async () => ({
       principal: { userId: 'local' },
       client: { id: 'test', kind: 'external', name: 'Test agent' },
@@ -49,7 +63,7 @@ export async function connectAgent(
     if (result.isError) throw new Error(`${name}: ${text}`);
     return {
       // biome-ignore lint/suspicious/noExplicitAny: test data, read freely
-      data: (result.structuredContent ?? JSON.parse(text)) as any,
+      data: (result.structuredContent ?? parsed(text)) as any,
       text,
       bytes: new TextEncoder().encode(text).length,
     };
