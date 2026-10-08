@@ -1,0 +1,136 @@
+import { describe, expect, test } from 'vitest';
+
+import { createMemoryWindow, type MemoryWindow } from '../testing';
+import { connectAgent } from './connect';
+
+const stepsOf = (window: MemoryWindow, photoId = 'beach.jpg') =>
+  (window.drafts.get(photoId) ?? window.committed.get(photoId))?.steps ?? [];
+
+const retouch = (args: Record<string, unknown>) => ({
+  photoId: null,
+  strokes: null,
+  box: null,
+  stepId: null,
+  ...args,
+});
+
+describe('retouching', () => {
+  test('removes what is in a box with a content-aware fill masked to it', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window);
+    const { data } = await call(
+      'retouch',
+      retouch({ kind: 'remove', box: [0.4, 0.3, 0.2, 0.25] }),
+    );
+    expect(data).toMatchObject({ changed: true, proposed: true });
+    const [step] = stepsOf(window);
+    expect(step).toMatchObject({
+      id: data.stepId,
+      toolId: 'layer:inpaint',
+      values: {
+        mask: 'rect',
+        maskArea: { x: 0.4, y: 0.3, width: 0.2, height: 0.25 },
+      },
+    });
+  });
+
+  test('clones with soft strokes from their source, and adds more to the same layer', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window);
+    const stroke = { points: [0.5, 0.5, 0.6, 0.5], size: 3, from: [0.2, 0.5] };
+    const first = (
+      await call('retouch', retouch({ kind: 'clone', strokes: [stroke] }))
+    ).data;
+    await call(
+      'retouch',
+      retouch({
+        kind: 'clone',
+        strokes: [{ ...stroke, points: [0.7, 0.7] }],
+        stepId: first.stepId,
+      }),
+    );
+    const steps = stepsOf(window);
+    expect(steps).toHaveLength(1);
+    expect(steps[0].values.strokes).toEqual([
+      {
+        erase: false,
+        size: 3,
+        points: [0.5, 0.5, 0.6, 0.5],
+        soft: 50,
+        from: { x: 0.2, y: 0.5 },
+      },
+      {
+        erase: false,
+        size: 3,
+        points: [0.7, 0.7],
+        soft: 50,
+        from: { x: 0.2, y: 0.5 },
+      },
+    ]);
+  });
+
+  test('heals spots without a source, and burns with the dodge layer', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window);
+    await call(
+      'retouch',
+      retouch({
+        kind: 'spot',
+        strokes: [{ points: [0.3, 0.3], size: 2, from: [0.1, 0.1] }],
+      }),
+    );
+    await call(
+      'retouch',
+      retouch({
+        kind: 'burn',
+        strokes: [{ points: [0.5, 0.5, 0.5, 0.9], size: 10, from: null }],
+      }),
+    );
+    const [spot, burn] = stepsOf(window);
+    expect(spot.toolId).toBe('layer:heal');
+    // Spot healing finds its own source.
+    expect(spot.values.strokes).toEqual([
+      { erase: false, size: 2, points: [0.3, 0.3], soft: 50 },
+    ]);
+    expect(burn).toMatchObject({
+      toolId: 'layer:dodge',
+      values: { mode: 'burn' },
+    });
+  });
+
+  test('says what is missing or does not fit', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window);
+    await expect(
+      call(
+        'retouch',
+        retouch({
+          kind: 'heal',
+          strokes: [{ points: [0.3, 0.3], size: 2, from: null }],
+        }),
+      ),
+    ).rejects.toThrow('needs "from"');
+    await expect(call('retouch', retouch({ kind: 'remove' }))).rejects.toThrow(
+      'box or strokes',
+    );
+    const dodge = (
+      await call(
+        'retouch',
+        retouch({
+          kind: 'dodge',
+          strokes: [{ points: [0.5, 0.5], size: 5, from: null }],
+        }),
+      )
+    ).data;
+    await expect(
+      call(
+        'retouch',
+        retouch({
+          kind: 'clone',
+          strokes: [{ points: [0.5, 0.5], size: 5, from: [0.1, 0.1] }],
+          stepId: dodge.stepId,
+        }),
+      ),
+    ).rejects.toThrow('not a clone layer');
+  });
+});
