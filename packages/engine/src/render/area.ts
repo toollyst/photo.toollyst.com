@@ -1,8 +1,7 @@
 import { cachedSubjectMask, maskCanvas } from '../layers/cutout/segment';
 import type { RenderContext } from '../layers/define';
-import { blurCanvas } from './blur';
 import { createCanvas } from './canvas';
-import { fillPath, invert } from './mask';
+import { fillBox, fillPath, softenAndInvert } from './mask';
 import type { AreaDraw, AreaShapeJob, SampledJob, StepJob } from './protocol';
 import { selectColor } from './select-color';
 
@@ -57,22 +56,7 @@ async function shapeCanvas(
   switch (shape.kind) {
     case 'rect':
     case 'ellipse': {
-      const { x, y, width: w, height: h } = shape.rect;
-      context.beginPath();
-      if (shape.kind === 'ellipse') {
-        context.ellipse(
-          (x + w / 2) * width,
-          (y + h / 2) * height,
-          (w / 2) * width,
-          (h / 2) * height,
-          0,
-          0,
-          Math.PI * 2,
-        );
-      } else {
-        context.rect(x * width, y * height, w * width, h * height);
-      }
-      context.fill();
+      fillBox(context, shape.kind, shape.rect, width, height);
       return canvas;
     }
     case 'lasso':
@@ -122,22 +106,14 @@ export async function areaCanvas(
   sources: AreaSources,
 ): Promise<OffscreenCanvas> {
   const { width, height } = picture;
-  let [canvas, context] = createCanvas(width, height);
+  const [canvas, context] = createCanvas(width, height);
   for (const { op, shape } of area.parts) {
     const drawn = await shapeCanvas(shape, picture, sources);
     context.globalCompositeOperation = FOLD[op] ?? 'source-over';
     context.drawImage(drawn, 0, 0);
   }
   context.globalCompositeOperation = 'source-over';
-  if (area.feather > 0) {
-    const sigma = (Math.min(width, height) * area.feather) / 200;
-    canvas = blurCanvas(canvas, sigma);
-    const soft = canvas.getContext('2d');
-    if (!soft) throw new Error('Canvas is not available.');
-    context = soft;
-  }
-  if (area.invert) invert(context);
-  return canvas;
+  return softenAndInvert(canvas, area.feather, area.invert);
 }
 
 /** Whether any pixel of the mask is (even a little) in the area. */

@@ -1,0 +1,133 @@
+import { held, reading, retire } from './cache';
+import { createCanvas, fitScale, scaledCopy } from './canvas';
+import { thumbnailOf } from './encode';
+import type { SourceInfo } from './protocol';
+import { type PhotoState, photos, tick } from './state';
+
+/*
+ * Worker only. Each photo's file: decoded when it opens, decoded again when
+ * its pixels were let go, and what other photos read of it.
+ */
+
+async function decode(photo: PhotoState): Promise<ImageBitmap> {
+  const full = await createImageBitmap(photo.blob);
+  const scale = fitScale(full.width, full.height);
+  if (scale >= 1) return full;
+  photo.original = { width: full.width, height: full.height };
+  try {
+    return scaledCopy(
+      full,
+      Math.max(1, Math.floor(full.width * scale)),
+      Math.max(1, Math.floor(full.height * scale)),
+    );
+  } finally {
+    full.close();
+  }
+}
+
+/** The decoded source, decoding it again if it was let go. */
+export function sourceOf(photo: PhotoState): Promise<ImageBitmap> {
+  if (photo.source) return Promise.resolve(photo.source);
+  photo.decoding ??= decode(photo).then(
+    (bitmap) => {
+      photo.decoding = null;
+      if (photo.dropped) {
+        bitmap.close();
+        throw new Error('This photo is not open.');
+      }
+      photo.source = bitmap;
+      photo.size = { width: bitmap.width, height: bitmap.height };
+      return bitmap;
+    },
+    (error: unknown) => {
+      photo.decoding = null;
+      throw error;
+    },
+  );
+  return photo.decoding;
+}
+
+/** Starts decoding the file, and resolves with the size and thumbnail the main thread shows. */
+export function openPhoto(photoId: string, blob: Blob): Promise<SourceInfo> {
+  const previous = photos.get(photoId);
+  if (previous) drop(previous);
+  const photo: PhotoState = {
+    blob,
+    sourceType: blob.type,
+    source: null,
+    decoding: null,
+    size: null,
+    proxy: null,
+    previews: new Map(),
+    wake: null,
+    revision: 0,
+    jobs: [],
+    chains: [],
+    steps: new Map(),
+    reports: new Map(),
+    computing: new Map(),
+    final: null,
+    output: null,
+    queue: Promise.resolve(),
+    used: tick(),
+    dropped: false,
+  };
+  photos.set(photoId, photo);
+  return sourceOf(photo).then(async (bitmap) =>
+    reading([bitmap], async () => {
+      const file = photo.original ? await shrunkFile(bitmap, blob.type) : null;
+      if (file && !photo.dropped) {
+        photo.blob = file;
+        photo.sourceType = file.type;
+      }
+      return {
+        width: bitmap.width,
+        height: bitmap.height,
+        thumb: await thumbnailOf(bitmap),
+        original: photo.original,
+        file: file ?? undefined,
+      };
+    }),
+  );
+}
+
+/**
+ * A photo too large for this device becomes a file of the size it is edited
+ * at, as photo apps do on phones: its output, history and later decodes all
+ * match what the page shows, and the original is never decoded again.
+ */
+function shrunkFile(bitmap: ImageBitmap, type: string): Promise<Blob> {
+  const [canvas, context] = createCanvas(bitmap.width, bitmap.height);
+  context.drawImage(bitmap, 0, 0);
+  const lossless = type === 'image/png' || type === 'image/webp';
+  return canvas.convertToBlob({
+    type: lossless ? type : 'image/jpeg',
+    quality: 0.92,
+  });
+}
+
+export function drop(photo: PhotoState) {
+  photo.dropped = true;
+  photo.revision = -1;
+  const bitmaps = held(photo);
+  photo.source = null;
+  photo.proxy = null;
+  photo.steps.clear();
+  photo.previews.clear();
+  photo.final = null;
+  photo.wake?.();
+  retire([...bitmaps]);
+}
+
+/** What another photo shows: its last result, else its source. May be `null` if let go. */
+export const photoPixels = (photoId: string): ImageBitmap | null => {
+  const photo = photos.get(photoId);
+  return photo?.final?.bitmap ?? photo?.source ?? null;
+};
+
+/** Identifies what `photoPixels` returns, so steps that read it rerun when it changes. */
+export const photoChain = (photoId: string): string => {
+  const photo = photos.get(photoId);
+  if (!photo) return `missing:${photoId}`;
+  return photo.final?.chain ?? `source:${photoId}`;
+};
