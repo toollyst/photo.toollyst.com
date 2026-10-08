@@ -71,7 +71,8 @@ export const editorBeginner: Messages = {
   'Sharp edges, keeps transparency.': '가장자리가 선명하고 투명함을 지킵니다.',
   'Smaller files for the web.': '웹용으로 더 작은 파일입니다.',
   'One page, ready to print.': '인쇄할 수 있는 한 쪽입니다.',
-  'Opens in Photoshop with every layer.': '모든 레이어째 Photoshop에서 열립니다.',
+  'Opens in Photoshop with every layer.':
+    '모든 레이어째 Photoshop에서 열립니다.',
   Project: '프로젝트',
   'A .toollyst file: open it here later and keep editing.':
     '.toollyst 파일: 나중에 여기서 열어 이어서 편집합니다.',
