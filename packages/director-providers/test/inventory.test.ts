@@ -185,6 +185,29 @@ const CAPABILITIES: {
     names: ['"push"', '"bloat"', '"pucker"', '"twirl"', '"restore"', 'stepId'],
   },
   {
+    what: 'find the faces',
+    tool: 'get_scene',
+    names: ['photoId'],
+  },
+  {
+    what: 'reshape a face',
+    tool: 'reshape_face',
+    names: [
+      'face',
+      'set',
+      'by',
+      'width',
+      'jawline',
+      'chin',
+      'forehead',
+      'head',
+      'eyeSize',
+      'eyeDistance',
+      'smile',
+      'mouthWidth',
+    ],
+  },
+  {
     what: 'edit a path’s points',
     tool: 'edit_path',
     names: [
@@ -408,9 +431,11 @@ describe('every tool of the catalogue and every engine layer', () => {
       );
       // Pixels come from merging or rasterizing: the layer tool's merge,
       // rasterize and stamp (above). A pixel mask comes from the selection
-      // (selection's mask).
+      // (selection's mask). A face's points come from the face model
+      // (reshape_face).
       for (const key of left) {
         if (key === 'maskImage') continue;
+        if (key === 'points' && each.id === 'layer:face') continue;
         expect(getTool(each.id)?.id, `${each.id}.${key}`).toBe('layer:bitmap');
       }
     }

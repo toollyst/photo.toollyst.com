@@ -1,0 +1,90 @@
+import { describe, expect, test } from 'vitest';
+
+import { createMemoryWindow, faceAt } from '../testing';
+import { connectAgent } from './connect';
+
+const LEFT = faceAt(0.3, 0.5, 0.2);
+const RIGHT = faceAt(0.7, 0.45, 0.2);
+
+const steps = (window: ReturnType<typeof createMemoryWindow>) =>
+  (window.drafts.get('beach.jpg') ?? window.committed.get('beach.jpg'))
+    ?.steps ?? [];
+
+describe('faces', () => {
+  test('get_scene numbers the faces left to right, with their boxes', async () => {
+    const window = createMemoryWindow();
+    window.faces.set('beach.jpg', [RIGHT, LEFT]);
+    const { call } = await connectAgent(window);
+    const { data } = await call('get_scene', { photoId: null });
+    expect(data.faces).toHaveLength(2);
+    expect(data.faces[0]).toMatchObject({ face: 1, box: { x: 0.2 } });
+    expect(data.faces[1].box.x).toBeCloseTo(0.6, 3);
+  });
+
+  test('says when there is no face', async () => {
+    const { call } = await connectAgent(createMemoryWindow());
+    expect((await call('get_scene', { photoId: null })).data).toMatchObject({
+      faces: [],
+      note: 'No face was found.',
+    });
+  });
+
+  test('reshape_face proposes a face layer with the settings, then more of them', async () => {
+    const window = createMemoryWindow();
+    window.faces.set('beach.jpg', [LEFT, RIGHT]);
+    const { call } = await connectAgent(window);
+    const made = await call('reshape_face', {
+      photoId: null,
+      face: 2,
+      set: { width: -25, jawline: -20 },
+    });
+    expect(made.data).toMatchObject({
+      changed: true,
+      proposed: true,
+      settings: { width: -25, jawline: -20 },
+    });
+    expect(made.data.outlineMoves).toMatch(/^\d+(\.\d)?% of the face width$/);
+    expect(made.data.note).toBeUndefined();
+    // The face's points stay in the document, not in what the agent reads.
+    expect(made.text).not.toMatch(/points/);
+    const stepId = made.data.stepId as string;
+    expect(steps(window).find((step) => step.id === stepId)?.values.points).toEqual(RIGHT);
+
+    const more = await call('reshape_face', {
+      photoId: null,
+      face: 2,
+      by: { width: -20, smile: 40 },
+    });
+    expect(more.data).toMatchObject({
+      stepId,
+      settings: { width: -45, jawline: -20, smile: 40 },
+      note: expect.stringContaining('±30'),
+    });
+    expect(steps(window).filter((step) => step.toolId === 'layer:face')).toHaveLength(1);
+    const scene = await call('get_scene', { photoId: null });
+    expect(scene.data.faces[1]).toMatchObject({ stepId, settings: { smile: 40 } });
+    const layers = await call('get_photo', { photoId: null, detail: 'layers' });
+    expect(layers.text).not.toContain(String(RIGHT[0]));
+  });
+
+  test('says how many faces there are when the one asked for is not there', async () => {
+    const window = createMemoryWindow();
+    window.faces.set('beach.jpg', [LEFT]);
+    const { attempt } = await connectAgent(window);
+    const missing = await attempt('reshape_face', {
+      photoId: null,
+      face: 2,
+      set: { eyeSize: 20 },
+    });
+    expect(missing.result.isError).toBe(true);
+    expect(missing.text).toContain('1 face was found');
+  });
+
+  test('help("faces") says how words become settings', async () => {
+    const { help } = await connectAgent(createMemoryWindow());
+    const words = await help('faces');
+    expect(words).toContain('조금 25');
+    expect(words).toContain('width −A, jawline −0.8A');
+    expect(await help('reshapeFace')).toContain('help("faces")');
+  });
+});

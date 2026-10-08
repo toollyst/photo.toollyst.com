@@ -55,6 +55,10 @@ function readable(
   if (type === 'strokes' && !all && Array.isArray(value)) {
     return `${value.length} strokes`;
   }
+  // A face's points are the model's, not for reading.
+  if (type === 'landmarks') {
+    return Array.isArray(value) && value.length ? 'found' : 'none';
+  }
   return value as JsonValue;
 }
 

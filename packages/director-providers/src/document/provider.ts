@@ -5,6 +5,7 @@ import { areaTools } from './areas';
 import { changeTools } from './change';
 import type { DocumentDeps } from './deps';
 import { distortTools } from './distort';
+import { faceTools } from './face';
 import { layerTools } from './layer';
 import { photoTools } from './photos';
 import { placeTools } from './place';
@@ -30,6 +31,7 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...vectorTools(deps),
     ...distortTools(deps),
     ...retouchTools(deps),
+    ...faceTools(deps),
     ...areaTools(deps),
     ...recipeTools(deps),
     ...photoTools(deps),
