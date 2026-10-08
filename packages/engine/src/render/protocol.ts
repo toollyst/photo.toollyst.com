@@ -1,5 +1,6 @@
 import type { AreaOp, AreaShape } from '../core/area';
 import type { LayerData, Size } from '../core/types';
+import type { TraceSettings } from '../trace/settings';
 import type { CanvasLimit } from './canvas';
 
 /** What the device allows, measured on the main thread and sent when the worker starts. */
@@ -75,6 +76,13 @@ export type AreaDraw = {
  * `under` makes: that gives its size, and what Subject and Color look at.
  */
 export type AreaJob = AreaDraw & { under: StepJob[] };
+
+/**
+ * What Image Trace looks at: the picture `under` makes (what shows, before
+ * export settings), or `jobs`, a layer's steps, drawn alone on a clear
+ * picture that size.
+ */
+export type TraceJob = { under: StepJob[]; jobs?: StepJob[] };
 
 /** An area drawn as a mask over its whole picture: opaque where it is. */
 export type AreaReport = { blob: Blob; frame: Size };
@@ -211,6 +219,17 @@ export type WorkerRequest =
    * replies with an AreaReport, or null when the area is empty.
    */
   | { type: 'area'; id: number; photoId: string; area: AreaJob }
+  /**
+   * Traces a picture (`job`) into vector shapes with VTracer, after the run
+   * in progress, and replies with the SVG file's text.
+   */
+  | {
+      type: 'trace';
+      id: number;
+      photoId: string;
+      job: TraceJob;
+      settings: TraceSettings;
+    }
   /** Stops waiting to settle and computes at full size now. */
   | { type: 'flush'; photoId: string }
   | { type: 'drop'; photoId: string };

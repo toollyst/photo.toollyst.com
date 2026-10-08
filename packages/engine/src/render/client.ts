@@ -1,4 +1,5 @@
 import type { Size } from '../core/types';
+import type { TraceSettings } from '../trace/settings';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type {
   AreaJob,
@@ -11,6 +12,7 @@ import type {
   SourceInfo,
   StepJob,
   StepReport,
+  TraceJob,
   WorkerMessage,
   WorkerRequest,
 } from './protocol';
@@ -301,6 +303,14 @@ export const renderEngine = {
    */
   area: (photoId: string, area: AreaJob) =>
     ask<AreaReport | null>((id) => ({ type: 'area', id, photoId, area })),
+
+  /**
+   * Traces a picture (what shows, or a layer alone) into vector shapes,
+   * after the run in progress: the SVG file's text, in pixels of a copy at
+   * most TRACE_SIDE long. VTracer loads from the CDN the first time.
+   */
+  trace: (photoId: string, job: TraceJob, settings: TraceSettings) =>
+    ask<string>((id) => ({ type: 'trace', id, photoId, job, settings })),
 
   /** Ends a run's wait to settle, so it computes at full size now. */
   flush(photoId: string) {

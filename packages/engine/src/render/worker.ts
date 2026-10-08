@@ -10,6 +10,7 @@ import type { WorkerMessage, WorkerRequest } from './protocol';
 import { run } from './run';
 import { drop, openPhoto } from './sources';
 import { message, type PhotoState, photos, STALE } from './state';
+import { traceSvg } from './trace';
 
 /*
  * The render worker. It owns every photo's pixels: the decoded source and the
@@ -20,7 +21,8 @@ import { message, type PhotoState, photos, STALE } from './state';
  * This file only answers messages. What it holds is `state.ts`; letting
  * pixels go under memory pressure, `cache.ts`; decoding, `sources.ts` and
  * `assets.ts`; computing steps, `pipeline.ts` (and `previews.ts` for large
- * photos); runs, `run.ts`; files, `export/`; baking and areas, `bake.ts`.
+ * photos); runs, `run.ts`; files, `export/`; baking and areas, `bake.ts`;
+ * Image Trace, `trace.ts`.
  */
 
 const scope = self as unknown as {
@@ -134,6 +136,14 @@ scope.onmessage = ({ data }) => {
         // After the run in progress, so its pixels can be used.
         await photo.queue;
         return areaFile(photo, data.area);
+      });
+      break;
+    case 'trace':
+      void reply(data.id, async () => {
+        const photo = photoFor(data.photoId);
+        // After the run in progress, so its pixels can be used.
+        await photo.queue;
+        return traceSvg(photo, data.job, data.settings);
       });
       break;
     case 'flush':

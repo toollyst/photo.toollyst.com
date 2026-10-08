@@ -10,7 +10,8 @@ import { NO_SETTINGS, type Node, type PhotoState, type Work } from './state';
 /*
  * Worker only. Steps drawn into pixels of their own (the `bake` request:
  * merge, rasterize, stamp, a copy of a selection) and area selections drawn
- * as masks (the `area` request), at full size.
+ * as masks (the `area` request), at full size. A trace (`trace.ts`) reads
+ * its picture the same way (`underOf`).
  */
 
 /**
@@ -18,7 +19,7 @@ import { NO_SETTINGS, type Node, type PhotoState, type Work } from './state';
  * run's pixels when it ran the same steps, else drawn from the source (a
  * proposal that was never run). `owned` pixels are the caller's to close.
  */
-async function underOf(
+export async function underOf(
   photo: PhotoState,
   under: StepJob[],
   work: Work,

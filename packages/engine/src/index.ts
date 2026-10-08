@@ -282,6 +282,7 @@ export type {
   StepJob,
   StepReport,
   TileReport,
+  TraceJob,
 } from './render/protocol';
 export {
   type AssetProp,
@@ -348,3 +349,12 @@ export {
   propAt,
   valuesOf,
 } from './tool/materialize';
+export {
+  MAX_TRACE_COLORS,
+  MIN_TRACE_COLORS,
+  TRACE_COLORS,
+  TRACE_PRESETS,
+  TRACE_SIDE,
+  type TracePreset,
+  type TraceSettings,
+} from './trace/settings';
