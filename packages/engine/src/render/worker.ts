@@ -4,6 +4,7 @@ import { reading, scheduleSweep, setMemoryBudget } from './cache';
 import { setCanvasLimit } from './canvas';
 import { DEFAULT_OUTPUT, encodeBitmap } from './encode';
 import { encodeSvg } from './export/svg';
+import { encodeVectorPdf } from './export/vector-pdf';
 import { copyOf, frameOf } from './frames';
 import type { WorkerMessage, WorkerRequest } from './protocol';
 import { run } from './run';
@@ -106,6 +107,13 @@ scope.onmessage = ({ data }) => {
         // After the run in progress, so the file has the latest edits.
         await photo.queue;
         return encodeSvg(photo);
+      });
+      break;
+    case 'vector-pdf':
+      void reply(data.id, async () => {
+        const photo = photoFor(data.photoId);
+        await photo.queue;
+        return encodeVectorPdf(photo);
       });
       break;
     case 'asset':

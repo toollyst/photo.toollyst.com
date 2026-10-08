@@ -1,0 +1,299 @@
+import type { Fill } from '../core/paint-geometry';
+import { placementLinear } from '../core/placement';
+import type { Size } from '../core/types';
+import { tracePath } from '../core/vector-path';
+import type { VectorDrawing, VectorMark, VectorStroke } from '../layers/vector';
+import {
+  PdfFile,
+  PdfResources,
+  pdfCatalog,
+  pdfNumber,
+  photoPageScale,
+} from '../render/export/pdf-file';
+import type { DrawnPart, LayerDrawing } from '../vector/drawing';
+import { PdfPathWriter } from './path-writer';
+
+/*
+ * The PDF writer of vector artwork: what a layer draws (its kind's
+ * `vector`, see `layers/vector.ts`) as PDF content that looks as the
+ * renderer draws it, as SVG does (`svg/vectors.ts`): the same outlines
+ * (traced through the same calls), fills (`core/paint-geometry.ts`: colors,
+ * linear and radial gradients as shadings, a see-through end through a
+ * soft mask), outline widths, dashes, joins and caps, turned with its box;
+ * a layer's or a board's opacity as a transparency group, a vector mask as
+ * a clipping path, and a clip by layers as a soft mask of their alpha.
+ * Content is written in picture pixels, y down: the page turns it once.
+ * Plain strings and bytes; the worker adds the pictures
+ * (`render/export/vector-pdf.ts`).
+ */
+
+const n = (value: number) => pdfNumber(value);
+/** Colors, and the turn of a box, need finer steps than positions. */
+const fine = (value: number) => pdfNumber(value, 4);
+
+/** A `#rrggbb` color as PDF's 0–1 `r g b`; null for `transparent`. */
+export function pdfRgb(color: string): string | null {
+  const match = /^#([0-9a-f]{6})$/i.exec(color);
+  if (!match) return null;
+  const value = Number.parseInt(match[1], 16);
+  return [value >> 16, (value >> 8) & 255, value & 255]
+    .map((channel) => pdfNumber(channel / 255, 3))
+    .join(' ');
+}
+
+const drawsWithShadow = ({ drawing }: LayerDrawing) =>
+  drawing.marks.some((mark) => mark.shadow);
+
+/**
+ * Whether PDF writes a drawn part as vectors. PDF can't blur, so a part
+ * with a shadow (text's) goes in as a picture instead.
+ */
+export function pdfWrites(part: DrawnPart): boolean {
+  const clip = part.clip?.type === 'layers' ? part.clip.layers : [];
+  return ![...part.layers, ...clip].some(drawsWithShadow);
+}
+
+/** An outline's width, dashes, join, cap and color, as the canvas strokes it. */
+function strokeState(stroke: VectorStroke): string | null {
+  const rgb = pdfRgb(stroke.color);
+  if (!rgb) return null;
+  // A dot's near-zero dash would round to none.
+  const dashes = (stroke.dashes ?? [])
+    .map((value) => (value < 0.01 ? String(value) : n(value)))
+    .join(' ');
+  return `${n(stroke.width)} w ${stroke.join === 'round' ? 1 : 0} j ${stroke.cap === 'round' ? 1 : 0} J [${dashes}] 0 d ${rgb} RG`;
+}
+
+type Gradient = Extract<Fill, { type: 'linear' | 'radial' }>;
+
+/** A gradient's end as a color, and how much of it shows (SVG's stops). */
+const stopOf = (color: string) => ({
+  rgb: pdfRgb(color) ?? '0 0 0',
+  alpha: pdfRgb(color) ? 1 : 0,
+});
+
+type Bounds = { left: number; top: number; right: number; bottom: number };
+
+/**
+ * Vector content for one PDF file: every picture, group, shading and
+ * graphics state goes in its objects, named in one resources dictionary
+ * shared by the page and its forms.
+ */
+export class PdfVectors {
+  readonly file = new PdfFile();
+  readonly resources = new PdfResources(this.file);
+  private readonly states = new Map<string, string>();
+
+  /** A graphics state, by its entries, named once. */
+  private state(entries: string): string {
+    let name = this.states.get(entries);
+    if (!name) {
+      const id = this.file.add(`/Type /ExtGState ${entries}`);
+      name = this.resources.name('ExtGState', id);
+      this.states.set(entries, name);
+    }
+    return name;
+  }
+
+  /** Paints fills and outlines at `alpha` (0–1). */
+  private alpha(alpha: number) {
+    const a = pdfNumber(alpha, 3);
+    return this.state(`/ca ${a} /CA ${a}`);
+  }
+
+  /** A form XObject of `content` in `bounds`, as a transparency group. */
+  private form(content: string, bounds: Bounds, group = '') {
+    const box = [bounds.left, bounds.top, bounds.right, bounds.bottom]
+      .map(n)
+      .join(' ');
+    return this.file.add(
+      `/Type /XObject /Subtype /Form /BBox [${box}] /Group << /S /Transparency${group} >> /Resources ${this.resources.id} 0 R`,
+      PdfFile.content(content),
+    );
+  }
+
+  /** A soft mask from what `content` draws in `bounds` (`/Alpha` or `/Luminosity`). */
+  private softMask(
+    content: string,
+    bounds: Bounds,
+    kind: 'Alpha' | 'Luminosity',
+  ) {
+    const form = this.form(
+      content,
+      bounds,
+      kind === 'Luminosity' ? ' /CS /DeviceGray' : '',
+    );
+    return this.state(`/SMask << /Type /Mask /S /${kind} /G ${form} 0 R >>`);
+  }
+
+  /**
+   * `content` (picture pixels) drawn as one, at `opacity` (0–100): what
+   * overlaps inside it mixes first, as SVG's group opacity does.
+   */
+  group(content: string, opacity: number, image: Size): string {
+    if (!content || opacity <= 0) return '';
+    if (opacity >= 100) return content;
+    const form = this.form(content, pageBounds(image));
+    const name = this.resources.name('XObject', form);
+    return `q ${this.alpha(opacity / 100)} gs ${name} Do Q`;
+  }
+
+  /** A gradient shading, in colors or (`gray`) in how much shows. */
+  private shading(fill: Gradient, gray: boolean) {
+    const [from, to] = [stopOf(fill.from), stopOf(fill.to)];
+    const ends = gray
+      ? `/C0 [${from.alpha}] /C1 [${to.alpha}]`
+      : `/C0 [${from.rgb}] /C1 [${to.rgb}]`;
+    const coords =
+      fill.type === 'linear'
+        ? `2 /Coords [${[fill.x1, fill.y1, fill.x2, fill.y2].map(n).join(' ')}]`
+        : // A circle of radius 1, stretched to the ellipse (`stretch`).
+          '3 /Coords [0 0 0 0 0 1]';
+    const id = this.file.add(
+      `/ShadingType ${coords} /ColorSpace /Device${gray ? 'Gray' : 'RGB'} /Function << /FunctionType 2 /Domain [0 1] ${ends} /N 1 >> /Extend [true true]`,
+    );
+    return this.resources.name('Shading', id);
+  }
+
+  /**
+   * A gradient filling `path` (traced already): the path clips, the shading
+   * paints, and a see-through end fades it through a soft mask of a gray
+   * shading the same shape.
+   */
+  private gradient(
+    fill: Gradient,
+    path: string,
+    bounds: Bounds,
+    evenOdd: boolean,
+  ) {
+    const stretch =
+      fill.type === 'radial'
+        ? `${fine(Math.max(fill.rx, 0.01))} 0 0 ${fine(Math.max(fill.ry, 0.01))} 0 0 cm `
+        : '';
+    const fades = stopOf(fill.from).alpha < 1 || stopOf(fill.to).alpha < 1;
+    const mask = fades
+      ? `${this.softMask(`${stretch}${this.shading(fill, true)} sh`, bounds, 'Luminosity')} gs `
+      : '';
+    return `q\n${path}\n${evenOdd ? 'W*' : 'W'} n ${mask}${stretch}${this.shading(fill, false)} sh Q`;
+  }
+
+  /** One mark: its path filled, then outlined. */
+  mark(mark: VectorMark): string {
+    const writer = new PdfPathWriter();
+    mark.trace(writer);
+    const { bounds } = writer;
+    if (!bounds) return '';
+    const path = writer.ops;
+    const evenOdd = mark.fillRule === 'evenodd';
+    const stroke = mark.stroke ? strokeState(mark.stroke) : null;
+    const { fill } = mark;
+    const color = fill.type === 'color' ? pdfRgb(fill.color) : null;
+    if (color) {
+      // Filled, then outlined over it, in one go.
+      const paint = stroke ? (evenOdd ? 'B*' : 'B') : evenOdd ? 'f*' : 'f';
+      return `q ${color} rg${stroke ? ` ${stroke}` : ''}\n${path}\n${paint} Q`;
+    }
+    const out: string[] = [];
+    if (fill.type === 'linear' || fill.type === 'radial') {
+      out.push(this.gradient(fill, path, bounds, evenOdd));
+    }
+    if (stroke) out.push(`q ${stroke}\n${path}\nS Q`);
+    return out.join('\n');
+  }
+
+  /** A drawing's marks, in its box: mirrored, slanted and turned with it. */
+  drawing({ place, marks }: VectorDrawing): string {
+    const body = marks
+      .map((mark) => this.mark(mark))
+      .filter(Boolean)
+      .join('\n');
+    if (!body || !place) return body;
+    const [a, b, c, d] = placementLinear(place.placement).map(fine);
+    return `q ${a} ${b} ${c} ${d} ${n(place.cx)} ${n(place.cy)} cm\n${body}\nQ`;
+  }
+
+  /** A layer's drawing at its opacity; nothing at none. */
+  layer({ opacity, drawing }: LayerDrawing, image: Size): string {
+    return opacity <= 0
+      ? ''
+      : this.group(this.drawing(drawing), opacity, image);
+  }
+
+  /** Content shown only inside `clip` (`vectorPlan`'s VectorClip). */
+  clipped(clip: NonNullable<DrawnPart['clip']>, body: string, image: Size) {
+    if (!body) return '';
+    if (clip.type === 'path') {
+      const writer = new PdfPathWriter();
+      tracePath(writer, clip.path, (point) => ({
+        x: point.x * image.width,
+        y: point.y * image.height,
+      }));
+      return `q\n${writer.ops}\nW n\n${body}\nQ`;
+    }
+    // The clipping layers' alpha (their opacity and all) as a soft mask.
+    const shape = this.group(
+      clip.layers.map((layer) => this.layer(layer, image)).join('\n'),
+      clip.opacity,
+      image,
+    );
+    const mask = this.softMask(shape, pageBounds(image), 'Alpha');
+    return `q ${mask} gs\n${body}\nQ`;
+  }
+
+  /** A vector part (`drawPart`): its layers, its board, its mask. */
+  part(part: DrawnPart, image: Size): string {
+    const layers = part.layers
+      .map((layer) => this.layer(layer, image))
+      .filter(Boolean);
+    const body =
+      part.board === null
+        ? (layers[0] ?? '')
+        : this.group(layers.join('\n'), part.board, image);
+    return part.clip ? this.clipped(part.clip, body, image) : body;
+  }
+
+  /** An image XObject (`pdfImage`) over a box of picture pixels. */
+  picture(
+    imageId: number,
+    box: { x: number; y: number; width: number; height: number },
+  ) {
+    const name = this.resources.name('XObject', imageId);
+    // An image fills the unit square from its last row up: flipped back.
+    return `q ${n(box.width)} 0 0 ${n(-box.height)} ${n(box.x)} ${n(box.y + box.height)} cm ${name} Do Q`;
+  }
+
+  /** A plain color over the whole picture, at `alpha` (0–1). */
+  color(image: Size, rgb: string, alpha: number) {
+    if (alpha <= 0) return '';
+    const state = alpha < 1 ? ` ${this.alpha(alpha)} gs` : '';
+    return `q ${rgb} rg${state} 0 0 ${image.width} ${image.height} re f Q`;
+  }
+
+  /**
+   * The file: one page the size of the picture (as the `pdf` output's
+   * "Same as photo" page), its contents from the bottom up.
+   */
+  page(image: Size, contents: string[]): Blob {
+    const scale = photoPageScale(image.width, image.height);
+    const width = image.width * scale;
+    const height = image.height * scale;
+    // Picture pixels, y down, onto the page's points, y up.
+    const content = `q ${fine(scale)} 0 0 ${fine(-scale)} 0 ${n(height)} cm\n${contents
+      .filter(Boolean)
+      .join('\n')}\nQ`;
+    this.resources.write();
+    const pagesId = this.file.reserve();
+    const contentId = this.file.add('', PdfFile.content(content));
+    const page = this.file.add(
+      `/Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(width)} ${n(height)}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${this.resources.id} 0 R /Contents ${contentId} 0 R`,
+    );
+    return this.file.blob(pdfCatalog(this.file, pagesId, [page]));
+  }
+}
+
+const pageBounds = (image: Size): Bounds => ({
+  left: 0,
+  top: 0,
+  right: image.width,
+  bottom: image.height,
+});

@@ -1,0 +1,382 @@
+import { describe, expect, it } from 'vitest';
+
+import type { VectorMark } from '../../src/layers/vector';
+import { PdfPathWriter } from '../../src/pdf/path-writer';
+import { PdfVectors, pdfRgb, pdfWrites } from '../../src/pdf/vectors';
+import {
+  pdfImage,
+  rgbaPlanes,
+  writePdf,
+} from '../../src/render/export/pdf-file';
+import {
+  type DrawnPart,
+  type LayerDrawing,
+  layerDrawing,
+} from '../../src/vector/drawing';
+
+const IMAGE = { width: 200, height: 100 };
+
+const drawn = (kind: string, props: Record<string, unknown>) => {
+  const layer = layerDrawing(kind, props, IMAGE);
+  if (!layer) throw new Error(`no drawing of ${kind}`);
+  return layer;
+};
+
+const one = (
+  layer: LayerDrawing,
+  more: Partial<DrawnPart> = {},
+): DrawnPart => ({
+  layers: [layer],
+  board: null,
+  ...more,
+});
+
+/** Every object of a file, by number, as text (streams are text here). */
+async function objects(blob: Blob) {
+  const text = new TextDecoder('latin1').decode(await blob.arrayBuffer());
+  const found = new Map<number, string>();
+  for (const match of text.matchAll(/(\d+) 0 obj\n([\s\S]*?)endobj\n/g)) {
+    found.set(Number(match[1]), match[2]);
+  }
+  return { text, found };
+}
+
+/** Checks the cross-reference table points at every object it lists. */
+async function expectWellFormed(blob: Blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const text = new TextDecoder('latin1').decode(bytes);
+  expect(text.startsWith('%PDF-1.4\n')).toBe(true);
+  expect(text.endsWith('%%EOF\n')).toBe(true);
+  const xref = Number(/startxref\n(\d+)\n%%EOF\n$/.exec(text)?.[1]);
+  expect(text.slice(xref, xref + 5)).toBe('xref\n');
+  const [, first, count] = /^xref\n(\d+) (\d+)\n/.exec(text.slice(xref)) ?? [];
+  expect(Number(first)).toBe(0);
+  const size = Number(/\/Size (\d+)/.exec(text.slice(xref))?.[1]);
+  expect(Number(count)).toBe(size);
+  const entries = text
+    .slice(xref)
+    .split('\n')
+    .slice(2, 2 + size);
+  expect(entries[0]).toBe('0000000000 65535 f ');
+  for (let id = 1; id < size; id++) {
+    const offset = Number(entries[id].slice(0, 10));
+    expect(entries[id].endsWith(' 00000 n ')).toBe(true);
+    // latin1 decoding keeps one character per byte.
+    expect(text.slice(offset, offset + `${id} 0 obj`.length)).toBe(
+      `${id} 0 obj`,
+    );
+  }
+  // Every stream is as long as it says.
+  for (const match of text.matchAll(
+    /\/Length (\d+) >>\nstream\n([\s\S]*?)\nendstream/g,
+  )) {
+    expect(match[2].length).toBe(Number(match[1]));
+  }
+  const root = Number(/\/Root (\d+) 0 R/.exec(text)?.[1]);
+  expect(text).toContain(`${root} 0 obj\n<< /Type /Catalog`);
+  return size;
+}
+
+describe('pdf path writer', () => {
+  it('writes each call a canvas path takes as its operator', () => {
+    const writer = new PdfPathWriter();
+    writer.moveTo(1, 2);
+    writer.lineTo(3.456, 4);
+    writer.bezierCurveTo(1, 1, 2, 2, 3, 3);
+    writer.closePath();
+    expect(writer.ops).toBe('1 2 m\n3.46 4 l\n1 1 2 2 3 3 c\nh');
+    expect(writer.bounds).toEqual({ left: 1, top: 1, right: 3.456, bottom: 4 });
+  });
+
+  it('rounds a corner with curves, as canvas arcTo does', () => {
+    const writer = new PdfPathWriter();
+    writer.moveTo(0, 0);
+    writer.arcTo(10, 0, 10, 10, 2);
+    const ops = writer.ops.split('\n');
+    expect(ops[1]).toBe('8 0 l');
+    expect(ops.at(-1)).toMatch(/ 10 2 c$/);
+  });
+
+  it('draws a whole ellipse as four curves, closed', () => {
+    const writer = new PdfPathWriter();
+    writer.ellipse(0, 0, 10, 5, 0, 0, Math.PI * 2);
+    const ops = writer.ops.split('\n');
+    expect(ops[0]).toBe('10 0 m');
+    expect(ops.filter((op) => op.endsWith(' c'))).toHaveLength(4);
+    expect(ops.at(-1)).toBe('h');
+  });
+
+  it('writes a round rectangle as lines and corner curves', () => {
+    const writer = new PdfPathWriter();
+    writer.roundRect(0, 0, 20, 10, 2);
+    const ops = writer.ops.split('\n');
+    expect(ops[0]).toBe('2 0 m');
+    expect(ops.filter((op) => op.endsWith(' c'))).toHaveLength(4);
+    expect(ops.at(-1)).toBe('h');
+  });
+
+  it('starts again where a closed path began, as canvas does', () => {
+    const writer = new PdfPathWriter();
+    writer.lineTo(5, 5);
+    writer.lineTo(6, 5);
+    writer.closePath();
+    writer.lineTo(9, 9);
+    expect(writer.ops).toBe('5 5 m\n6 5 l\nh\n5 5 m\n9 9 l');
+  });
+});
+
+describe('pdf vector content', () => {
+  it('writes a shape in its turned box, filled and outlined', () => {
+    const vectors = new PdfVectors();
+    const content = vectors.part(
+      one(
+        drawn('shape', {
+          shape: 'rect',
+          placement: {
+            x: 0.25,
+            y: 0.25,
+            width: 0.5,
+            height: 0.5,
+            rotation: 90,
+          },
+          fill: '#ff0000',
+          strokeWidth: 2,
+        }),
+      ),
+      IMAGE,
+    );
+    // Turned a quarter about the box's middle (100, 50).
+    expect(content).toContain('q 0 1 -1 0 100 50 cm');
+    expect(content).toContain('q 1 0 0 rg 2 w 1 j 0 J [] 0 d 0 0 0 RG');
+    expect(content).toContain(
+      '-50 -25 m\n50 -25 l\n50 25 l\n-50 25 l\n-50 -25 l\nh\nB Q',
+    );
+  });
+
+  it('writes dashes, dots and an opacity group', async () => {
+    const vectors = new PdfVectors();
+    const dashed = vectors.part(
+      one(drawn('shape', { shape: 'line', strokeWidth: 2, dash: 'dashed' })),
+      IMAGE,
+    );
+    expect(dashed).toContain('2 w 0 j 1 J [6 4] 0 d');
+    expect(dashed).toContain('S Q');
+    const dotted = vectors.part(
+      one(
+        drawn('path', {
+          strokeWidth: 1,
+          dash: 'dotted',
+          fill: 'transparent',
+          opacity: 50,
+        }),
+      ),
+      IMAGE,
+    );
+    // At half opacity, as one group.
+    expect(dotted).toMatch(/^q \/GS\d+ gs \/X\d+ Do Q$/);
+    const { found } = await objects(vectors.page(IMAGE, [dotted]));
+    const states = [...found.values()].filter((body) =>
+      body.includes('/Type /ExtGState'),
+    );
+    expect(states.some((body) => body.includes('/ca 0.5 /CA 0.5'))).toBe(true);
+    const forms = [...found.values()].filter((body) =>
+      body.includes('/Subtype /Form'),
+    );
+    expect(forms[0]).toContain('/BBox [0 0 200 100]');
+    expect(forms[0]).toContain('/Group << /S /Transparency >>');
+    // Dots: near-zero dashes with round caps.
+    expect(forms[0]).toContain('1 J [0.001 2] 0 d');
+  });
+
+  it('paints gradients as shadings in the path, fading through a soft mask', async () => {
+    const vectors = new PdfVectors();
+    const linear = vectors.part(
+      one(
+        drawn('shape', {
+          shape: 'rect',
+          fillStyle: 'gradient',
+          fill: '#ffffff',
+          fillEnd: '#000000',
+          fillAngle: 0,
+          placement: { x: 0.25, y: 0.25, width: 0.5, height: 0.5, rotation: 0 },
+        }),
+      ),
+      IMAGE,
+    );
+    expect(linear).toMatch(/h\nW n \/Sh\d+ sh Q/);
+    const radial = vectors.part(
+      one(
+        drawn('shape', {
+          shape: 'rect',
+          fillStyle: 'radial',
+          fill: '#ffffff',
+          fillEnd: 'transparent',
+          placement: { x: 0.25, y: 0.25, width: 0.5, height: 0.5, rotation: 0 },
+        }),
+      ),
+      IMAGE,
+    );
+    // The fade's mask, then a circle stretched to the box's sides.
+    expect(radial).toMatch(/W n \/GS\d+ gs 50 0 0 25 0 0 cm \/Sh\d+ sh Q/);
+    const { found } = await objects(vectors.page(IMAGE, [linear, radial]));
+    const bodies = [...found.values()];
+    expect(
+      bodies.some((body) =>
+        body.includes(
+          '/ShadingType 2 /Coords [-50 0 50 0] /ColorSpace /DeviceRGB /Function << /FunctionType 2 /Domain [0 1] /C0 [1 1 1] /C1 [0 0 0] /N 1 >> /Extend [true true]',
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      bodies.some((body) =>
+        body.includes(
+          '/ShadingType 3 /Coords [0 0 0 0 0 1] /ColorSpace /DeviceGray /Function << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0]',
+        ),
+      ),
+    ).toBe(true);
+    expect(bodies.some((body) => body.includes('/S /Luminosity /G'))).toBe(
+      true,
+    );
+    const mask = bodies.find((body) => body.includes('/CS /DeviceGray'));
+    expect(mask).toContain('/BBox [-50 -25 50 25]');
+  });
+
+  it('clips by a vector mask, and by layers through a soft mask of their alpha', async () => {
+    const vectors = new PdfVectors();
+    const shape = drawn('shape', { shape: 'ellipse' });
+    const byPath = vectors.part(
+      one(shape, {
+        clip: {
+          type: 'path',
+          path: [
+            {
+              closed: true,
+              points: [
+                { x: 0, y: 0 },
+                { x: 0.5, y: 0 },
+                { x: 0.5, y: 1 },
+              ],
+            },
+          ],
+        },
+      }),
+      IMAGE,
+    );
+    // In picture pixels.
+    expect(byPath).toMatch(/^q\n0 0 m\n100 0 l\n100 100 l\n0 0 l\nh\nW n\n/);
+    const byLayers = vectors.part(
+      one(shape, {
+        clip: {
+          type: 'layers',
+          opacity: 100,
+          layers: [drawn('shape', { shape: 'rect' })],
+        },
+      }),
+      IMAGE,
+    );
+    expect(byLayers).toMatch(/^q \/GS\d+ gs\n/);
+    const { found } = await objects(vectors.page(IMAGE, [byPath, byLayers]));
+    expect(
+      [...found.values()].some((body) => body.includes('/S /Alpha /G')),
+    ).toBe(true);
+  });
+
+  it('leaves a part with a shadow to a picture: PDF cannot blur', () => {
+    const shadowed: VectorMark = {
+      trace: (to) => to.roundRect(0, 0, 10, 10, 0),
+      fill: { type: 'color', color: '#000000' },
+      shadow: { offsetX: 0, offsetY: 2, blur: 4, color: '#000000', alpha: 1 },
+    };
+    const part = one({
+      opacity: 100,
+      drawing: { place: null, marks: [shadowed] },
+    });
+    expect(pdfWrites(part)).toBe(false);
+    expect(pdfWrites(one(drawn('shape', {})))).toBe(true);
+  });
+
+  it('places a picture over its box, rows top down', () => {
+    const vectors = new PdfVectors();
+    const id = pdfImage(vectors.file, {
+      width: 2,
+      height: 1,
+      filter: 'FlateDecode',
+      colorSpace: 'DeviceRGB',
+      bytes: new Uint8Array(6),
+    });
+    expect(vectors.picture(id, { x: 10, y: 20, width: 30, height: 40 })).toBe(
+      `q 30 0 0 -40 10 60 cm /X${id} Do Q`,
+    );
+  });
+
+  it('reads colors, and nothing for transparent', () => {
+    expect(pdfRgb('#ff8000')).toBe('1 0.502 0');
+    expect(pdfRgb('transparent')).toBeNull();
+  });
+});
+
+describe('pdf file', () => {
+  it('splits pixels into colors and, when any shows through, alpha', () => {
+    const opaque = rgbaPlanes(new Uint8Array([1, 2, 3, 255, 4, 5, 6, 255]));
+    expect([...opaque.rgb]).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(opaque.alpha).toBeNull();
+    const clear = rgbaPlanes(new Uint8Array([1, 2, 3, 0]));
+    expect([...(clear.alpha ?? [])]).toEqual([0]);
+  });
+
+  it('writes a vector page whose table points at every object', async () => {
+    const vectors = new PdfVectors();
+    const picture = vectors.picture(
+      pdfImage(vectors.file, {
+        width: 1,
+        height: 1,
+        filter: 'FlateDecode',
+        colorSpace: 'DeviceRGB',
+        bytes: new Uint8Array(3),
+      }),
+      { x: 0, y: 0, width: 200, height: 100 },
+    );
+    const shape = vectors.part(
+      one(
+        drawn('shape', {
+          fillStyle: 'radial',
+          fillEnd: 'transparent',
+          opacity: 60,
+        }),
+      ),
+      IMAGE,
+    );
+    const blob = vectors.page(IMAGE, [picture, shape]);
+    expect(blob.type).toBe('application/pdf');
+    const size = await expectWellFormed(blob);
+    const { found, text } = await objects(blob);
+    expect(found.size).toBe(size - 1);
+    // 96 pixels to the inch, as the pdf output's "Same as photo" page.
+    expect(text).toContain('/MediaBox [0 0 150 75]');
+    expect(text).toContain('q 0.75 0 0 -0.75 0 75 cm');
+  });
+
+  it('keeps the pdf output well-formed', async () => {
+    const blob = writePdf([
+      {
+        image: {
+          jpeg: new Uint8Array([255, 216, 255, 217]),
+          width: 1,
+          height: 1,
+        },
+        place: {
+          pageWidth: 100,
+          pageHeight: 50,
+          x: 0,
+          y: 0,
+          width: 100,
+          height: 50,
+        },
+      },
+    ]);
+    await expectWellFormed(blob);
+    const { text } = await objects(blob);
+    expect(text).toContain('/Filter /DCTDecode');
+    expect(text).toContain('/Count 1');
+  });
+});
