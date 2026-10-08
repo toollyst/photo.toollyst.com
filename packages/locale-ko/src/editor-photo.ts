@@ -67,8 +67,8 @@ export const editorPhoto: Messages = {
   'It is not a .cube file.': '.cube 파일이 아닙니다.',
   '1 file skipped': '파일 1개를 건너뛰었습니다',
   '{count} files skipped': '파일 {count}개를 건너뛰었습니다',
-  'Open JPEG, PNG, WebP, HEIC or SVG files.':
-    'JPEG, PNG, WebP, HEIC, SVG 파일을 여세요.',
+  'Open JPEG, PNG, WebP, HEIC, SVG or PSD files.':
+    'JPEG, PNG, WebP, HEIC, SVG, PSD 파일을 여세요.',
   'Converting the HEIC photo…': 'HEIC 사진 변환 중…',
   'Converting {count} HEIC photos…': 'HEIC 사진 {count}장 변환 중…',
   'Opening the photo…': '사진 여는 중…',
@@ -102,6 +102,35 @@ export const editorPhoto: Messages = {
     '한 글자 안의 여러 스타일(첫 스타일만 남김)',
   'other kinds of elements': '그 밖의 요소',
   'shapes past the first 400': '400개를 넘는 모양',
+  // Photoshop files (.psd) come in as layers (engine-director psdLayers says what it leaves out).
+  'It is not a Photoshop file, or it is damaged.':
+    '포토샵 파일이 아니거나 손상되었습니다.',
+  'Opening Photoshop files needs a connection the first time. Check your connection and try again.':
+    '포토샵 파일을 처음 열 때는 인터넷 연결이 필요합니다. 연결 상태를 확인하고 다시 시도하세요.',
+  'warped, vertical or path text (as pixels)':
+    '뒤틀거나 세로로 쓰거나 패스 위에 쓴 글자(픽셀로)',
+  'text with mixed styles (as pixels)': '여러 스타일이 섞인 글자(픽셀로)',
+  'stretched, skewed or italic text (as pixels)':
+    '늘이거나 기울이거나 이탤릭인 글자(픽셀로)',
+  'text in fonts this app doesn’t have (as pixels)':
+    '이 앱에 없는 글꼴의 글자(픽셀로)',
+  'text styles this app doesn’t have (as pixels)':
+    '이 앱에 없는 글자 스타일(픽셀로)',
+  'vector mask shapes that intersect or exclude':
+    '교차하거나 제외하는 벡터 마스크 모양',
+  'blend modes this app doesn’t have (as Normal)':
+    '이 앱에 없는 블렌드 모드(표준으로)',
+  'clipping masks on what did not come in':
+    '가져오지 못한 레이어에 걸린 클리핑 마스크',
+  'adjustment layers': '조정 레이어',
+  'layer styles (shadows, strokes, glows)': '레이어 스타일(그림자, 획, 광선)',
+  'smart objects (as pixels)': '고급 개체(픽셀로)',
+  'more masks on one layer than it can keep':
+    '한 레이어에 담을 수 있는 것보다 많은 마스크',
+  'blend modes of groups inside groups': '그룹 안 그룹의 블렌드 모드',
+  'masks of groups inside groups': '그룹 안 그룹의 마스크',
+  'groups that pass blend modes through (blended within the group)':
+    '블렌드 모드를 통과시키는 그룹(그룹 안에서 혼합)',
   // Project files (.toollyst).
   'Project saved': '프로젝트를 저장했습니다',
   'Couldn’t save the project': '프로젝트를 저장하지 못했습니다',

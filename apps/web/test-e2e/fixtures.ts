@@ -286,6 +286,31 @@ export async function stubPaper(page: Page) {
   return asked;
 }
 
+/**
+ * Serves ag-psd, which the editor loads from jsDelivr to read and write
+ * Photoshop files, from node_modules at the same pinned version: its
+ * browser bundle (with pako) wrapped as the ES module jsDelivr's `+esm`
+ * build is. Returns how many times it was asked for.
+ */
+export async function stubAgPsd(page: Page) {
+  const source = readFileSync(
+    join(dirname(require.resolve('ag-psd/package.json')), 'dist/bundle.js'),
+    'utf8',
+  );
+  const asked = { count: 0 };
+  await page
+    .context()
+    .route('https://cdn.jsdelivr.net/npm/ag-psd@*/**', (route) => {
+      asked.count++;
+      return route.fulfill({
+        contentType: 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: `const module = { exports: {} };\nconst exports = module.exports;\n${source}\nexport const { readPsd, writePsdUint8Array } = module.exports;\nexport default module.exports;`,
+      });
+    });
+  return asked;
+}
+
 export async function stubCutoutModel(
   page: Page,
   { delay = 0, fail = false } = {},

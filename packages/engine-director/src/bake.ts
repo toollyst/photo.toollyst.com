@@ -107,7 +107,7 @@ function unitOf(photo: PhotoDocument, id: string): Unit | null {
 }
 
 /** Whether the first layer of a step draws on top (text, shapes, images…). */
-function drawsOnTop(step: Step): boolean {
+export function drawsOnTop(step: Step): boolean {
   const tool = getTool(step.toolId);
   if (!tool) return false;
   const [first] = materialize(tool, step);
@@ -228,8 +228,12 @@ export function bakePlan(photo: PhotoDocument, bake: Bake): BakePlan | null {
   };
 }
 
-/** A Pixels step drawing the asset, in `groupId`. */
-function bitmapStep(baked: Baked, groupId?: string, mix: FormValues = {}) {
+/** A Pixels step drawing the asset in its box, in `groupId`. */
+export function bitmapStep(
+  baked: Pick<Baked, 'assetId' | 'placement'>,
+  groupId?: string,
+  mix: FormValues = {},
+) {
   const tool = getTool(BITMAP_TOOL);
   if (!tool) return null;
   const [step] = toolSteps(

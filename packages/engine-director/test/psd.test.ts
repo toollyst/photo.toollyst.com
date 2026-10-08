@@ -1,0 +1,573 @@
+import { initializeCanvas, readPsd, writePsdUint8Array } from 'ag-psd';
+import { describe, expect, it } from 'vitest';
+
+import {
+  BITMAP_TOOL,
+  BOARD_TOOL,
+  blendFromPsd,
+  blendToPsd,
+  eightBit,
+  importPsdLayers,
+  insertStep,
+  maskAlpha,
+  type PhotoDocument,
+  type PsdFile,
+  type PsdLayer,
+  pixelsBox,
+  psdExportPlan,
+  psdFont,
+  psdLayers,
+  psdPixels,
+  settle,
+} from '../src';
+import { add, EMPTY, tools } from './fixtures';
+
+/*
+ * Photoshop files (F4a), as ag-psd reads them: built in code here, and
+ * once written and read back by the library itself, so these shapes are
+ * its shapes.
+ */
+
+// Node has no canvas: ag-psd reads pixels into plain image data.
+initializeCanvas(
+  () => {
+    throw new Error('No canvas here');
+  },
+  (width, height) =>
+    ({
+      width,
+      height,
+      data: new Uint8ClampedArray(width * height * 4),
+    }) as ImageData,
+);
+
+const pixels = (width: number, height: number, rgba = [255, 0, 0, 255]) => ({
+  width,
+  height,
+  data: new Uint8ClampedArray(
+    Array.from({ length: width * height }, () => rgba).flat(),
+  ),
+});
+
+const pixelLayer = (
+  name: string,
+  box: { left: number; top: number; width: number; height: number },
+  more: Partial<PsdLayer> = {},
+): PsdLayer => ({
+  name,
+  left: box.left,
+  top: box.top,
+  right: box.left + box.width,
+  bottom: box.top + box.height,
+  imageData: pixels(box.width, box.height),
+  ...more,
+});
+
+/** Every picture `psdPixels` lists, as an asset id named for its key. */
+const assetsFor = (psd: PsdFile) =>
+  Object.fromEntries(
+    psdPixels(psd).map((picture) => [picture.key, `asset-${picture.key}`]),
+  );
+
+const imported = (psd: PsdFile) =>
+  psdLayers(psd, { name: 'poster', assets: assetsFor(psd) });
+
+const TEXT = {
+  text: 'Hello\rworld',
+  transform: [1, 0, 0, 1, 20, 50],
+  style: {
+    font: { name: 'Inter-Bold' },
+    fontSize: 20,
+    fillColor: { r: 255, g: 0, b: 0 },
+  },
+  paragraphStyle: { justification: 'center' },
+};
+
+describe('psdLayers', () => {
+  it('makes a board for each layer at the top, a group with what is in it', () => {
+    const psd: PsdFile = {
+      width: 200,
+      height: 100,
+      children: [
+        pixelLayer('Photo', { left: 0, top: 0, width: 200, height: 100 }),
+        {
+          name: 'Badge',
+          opacity: 0.5,
+          blendMode: 'multiply',
+          hidden: true,
+          children: [
+            pixelLayer('Back', { left: 10, top: 10, width: 50, height: 40 }),
+            pixelLayer(
+              'Shine',
+              { left: 20, top: 20, width: 10, height: 10 },
+              {
+                opacity: 0.25,
+                blendMode: 'screen',
+              },
+            ),
+          ],
+        },
+      ],
+    };
+    const made = imported(psd);
+    expect(made.skipped).toEqual([]);
+    expect(made.layerIds).toHaveLength(2);
+    expect(made.steps.map((step) => step.toolId)).toEqual([
+      BOARD_TOOL,
+      BITMAP_TOOL,
+      BOARD_TOOL,
+      BITMAP_TOOL,
+      BITMAP_TOOL,
+    ]);
+    const [photo, badge] = made.layerIds.map((id) => made.groups[id]);
+    expect(photo).toMatchObject({ name: 'Photo', board: true, enabled: true });
+    expect(badge).toMatchObject({ name: 'Badge', enabled: false });
+    // The group's opacity and blend on its board; a layer's on its step.
+    expect(made.steps[2].values).toMatchObject({
+      opacity: 50,
+      blend: 'multiply',
+    });
+    expect(made.steps[4].values).toMatchObject({
+      opacity: 25,
+      blend: 'screen',
+      asset: 'asset-1/1',
+      placement: { x: 0.1, y: 0.2, width: 0.05, height: 0.1, rotation: 0 },
+    });
+    expect(made.steps[1].values).toMatchObject({
+      asset: 'asset-0',
+      placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
+    });
+  });
+
+  it('puts the layers on top of the photo in one undo', () => {
+    const psd: PsdFile = {
+      width: 100,
+      height: 100,
+      children: [pixelLayer('A', { left: 0, top: 0, width: 50, height: 50 })],
+    };
+    const made = imported(psd);
+    const edit = importPsdLayers(EMPTY, made, 'poster');
+    expect(edit?.label).toBe('Import poster');
+    const after = settle(
+      EMPTY,
+      edit ?? { steps: [], selection: EMPTY.selection },
+    );
+    expect(tools(after)).toEqual([BOARD_TOOL, BITMAP_TOOL]);
+    expect(after.selection).toEqual({
+      kind: 'group',
+      groupId: made.layerIds[0],
+    });
+    expect(importPsdLayers(EMPTY, { ...made, layerIds: [] }, 'x')).toBeNull();
+  });
+
+  it('keeps text as text when its font and look can be set the same way', () => {
+    const psd: PsdFile = {
+      width: 400,
+      height: 200,
+      children: [
+        {
+          ...pixelLayer('Title', { left: 0, top: 30, width: 60, height: 30 }),
+          text: TEXT,
+        },
+        {
+          ...pixelLayer('Logo type', {
+            left: 0,
+            top: 100,
+            width: 60,
+            height: 30,
+          }),
+          text: {
+            ...TEXT,
+            style: { ...TEXT.style, font: { name: 'BrandSans-Regular' } },
+          },
+        },
+      ],
+    };
+    // Only the text that stays pixels has its pixels kept.
+    expect(psdPixels(psd).map((picture) => picture.key)).toEqual(['1']);
+    const made = imported(psd);
+    expect(made.steps.map((step) => step.toolId)).toEqual([
+      BOARD_TOOL,
+      'layer:text',
+      BOARD_TOOL,
+      BITMAP_TOOL,
+    ]);
+    expect(made.steps[1].values).toMatchObject({
+      text: 'Hello\nworld',
+      font: 'g:Inter',
+      weight: 700,
+      color: '#ff0000',
+      align: 'center',
+      position: 'free',
+      size: 10,
+    });
+    expect(made.skipped).toEqual([
+      'text in fonts this app doesn’t have (as pixels)',
+    ]);
+  });
+
+  it('keeps layer masks, vector masks and clipping masks', () => {
+    const psd: PsdFile = {
+      width: 100,
+      height: 100,
+      children: [
+        pixelLayer(
+          'Base',
+          { left: 0, top: 0, width: 100, height: 100 },
+          {
+            mask: {
+              left: 10,
+              top: 10,
+              right: 90,
+              bottom: 90,
+              defaultColor: 0,
+              imageData: pixels(80, 80, [255, 255, 255, 255]),
+            },
+          },
+        ),
+        pixelLayer(
+          'Clipped',
+          { left: 0, top: 0, width: 100, height: 100 },
+          {
+            clipping: true,
+            vectorMask: {
+              paths: [
+                {
+                  open: false,
+                  knots: [
+                    { points: [0, 0, 0, 0, 0, 0] },
+                    { points: [50, 0, 50, 0, 50, 0] },
+                    { points: [50, 50, 50, 50, 50, 50] },
+                  ],
+                },
+              ],
+            },
+          },
+        ),
+      ],
+    };
+    const made = imported(psd);
+    const [base, clipped] = made.layerIds;
+    // On a layer of its own, the first mask is its board's, a second its own.
+    expect(made.steps[0].values).toMatchObject({
+      mask: 'pixels',
+      maskImage: 'asset-0:mask',
+    });
+    expect(made.steps[2].values).toMatchObject({
+      mask: 'layer',
+      maskLayer: base,
+      maskFeather: 0,
+    });
+    expect(made.steps[3].values).toMatchObject({
+      mask: 'path',
+      maskPath: [
+        {
+          closed: true,
+          points: [
+            { x: 0, y: 0, in: null, out: null },
+            { x: 0.5, y: 0, in: null, out: null },
+            { x: 0.5, y: 0.5, in: null, out: null },
+          ],
+        },
+      ],
+    });
+    expect(made.groups[clipped].name).toBe('Clipped');
+  });
+
+  it('says what does not come in', () => {
+    const psd: PsdFile = {
+      width: 100,
+      height: 100,
+      children: [
+        { name: 'Curves', adjustment: { type: 'curves' } },
+        pixelLayer(
+          'Grain',
+          { left: 0, top: 0, width: 100, height: 100 },
+          {
+            blendMode: 'linear burn',
+            effects: { dropShadow: [{}] },
+          },
+        ),
+        pixelLayer(
+          'Lost',
+          { left: 0, top: 0, width: 10, height: 10 },
+          {
+            clipping: true,
+          },
+        ),
+      ],
+    };
+    const made = imported(psd);
+    expect(made.layerIds).toHaveLength(2);
+    expect(made.steps[0].values).toMatchObject({ blend: 'source-over' });
+    expect(made.skipped).toEqual([
+      'adjustment layers',
+      'blend modes this app doesn’t have (as Normal)',
+      'layer styles (shadows, strokes, glows)',
+    ]);
+  });
+
+  it('opens groups inside groups onto the outer layer', () => {
+    const psd: PsdFile = {
+      width: 100,
+      height: 100,
+      children: [
+        {
+          name: 'Outer',
+          children: [
+            {
+              name: 'Inner',
+              opacity: 0.5,
+              hidden: true,
+              children: [
+                pixelLayer('Dot', { left: 0, top: 0, width: 10, height: 10 }),
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const made = imported(psd);
+    expect(made.steps.map((step) => step.toolId)).toEqual([
+      BOARD_TOOL,
+      BITMAP_TOOL,
+    ]);
+    expect(made.steps[1]).toMatchObject({
+      enabled: false,
+      values: { opacity: 50 },
+    });
+  });
+
+  it('reads what ag-psd writes', () => {
+    const bytes = writePsdUint8Array({
+      width: 64,
+      height: 32,
+      children: [
+        {
+          name: 'Back',
+          left: 0,
+          top: 0,
+          right: 64,
+          bottom: 32,
+          imageData: pixels(64, 32, [0, 0, 255, 255]),
+        },
+        {
+          name: 'Group',
+          opacity: 0.6,
+          children: [
+            {
+              name: 'Square',
+              left: 8,
+              top: 8,
+              right: 24,
+              bottom: 24,
+              blendMode: 'multiply',
+              imageData: pixels(16, 16),
+              mask: {
+                left: 8,
+                top: 8,
+                right: 16,
+                bottom: 24,
+                defaultColor: 0,
+                imageData: pixels(8, 16, [255, 255, 255, 255]),
+              },
+            },
+          ],
+        },
+        {
+          name: 'Title',
+          left: 4,
+          top: 2,
+          right: 40,
+          bottom: 12,
+          imageData: pixels(36, 10),
+          text: {
+            text: 'Hi',
+            transform: [1, 0, 0, 1, 4, 10],
+            style: {
+              font: { name: 'Inter-Bold' },
+              fontSize: 8,
+              fillColor: { r: 0, g: 128, b: 0 },
+            },
+          },
+        },
+      ],
+    });
+    const psd = readPsd(bytes, {
+      useImageData: true,
+      skipThumbnail: true,
+    }) as PsdFile;
+    expect(psdPixels(psd).map((picture) => picture.key)).toEqual([
+      '0',
+      '1/0:mask',
+      '1/0',
+    ]);
+    const made = imported(psd);
+    // A group passes its layers' blend modes through, unless told otherwise.
+    expect(made.skipped).toEqual([
+      'groups that pass blend modes through (blended within the group)',
+    ]);
+    expect(made.steps.map((step) => step.toolId)).toEqual([
+      BOARD_TOOL,
+      BITMAP_TOOL,
+      BOARD_TOOL,
+      BITMAP_TOOL,
+      BOARD_TOOL,
+      'layer:text',
+    ]);
+    expect(made.steps[5].values).toMatchObject({
+      text: 'Hi',
+      font: 'g:Inter',
+      color: '#008000',
+      size: 25,
+    });
+    expect(made.steps[2].values).toMatchObject({ opacity: 60 });
+    expect(made.steps[3].values).toMatchObject({
+      blend: 'multiply',
+      mask: 'pixels',
+      maskImage: 'asset-1/0:mask',
+      placement: { x: 0.125, y: 0.25, width: 0.25, height: 0.5 },
+    });
+  });
+});
+
+describe('pixels', () => {
+  it('keeps a layer’s pixels in a box no smaller than a box can be', () => {
+    const file = { width: 1000, height: 1000 };
+    expect(
+      pixelsBox({ left: 100, top: 100, right: 104, bottom: 300 }, file),
+    ).toEqual({ x: 97, y: 100, width: 10, height: 200 });
+    expect(pixelsBox({ left: 0, top: 0, right: 0, bottom: 10 }, file)).toBe(
+      null,
+    );
+  });
+
+  it('turns deep pixels into 8-bit ones, and a mask’s gray into alpha', () => {
+    expect([
+      ...eightBit({
+        width: 1,
+        height: 1,
+        data: new Uint16Array([0, 65535, 257, 65535]),
+      }),
+    ]).toEqual([0, 255, 1, 255]);
+    expect([
+      ...eightBit({
+        width: 1,
+        height: 1,
+        data: new Float32Array([0, 1, 0.5, 1]),
+      }),
+    ]).toEqual([0, 255, 128, 255]);
+    expect([
+      ...maskAlpha({
+        width: 2,
+        height: 1,
+        data: new Uint8ClampedArray([200, 200, 200, 255, 0, 0, 0, 255]),
+      }),
+    ]).toEqual([0, 0, 0, 200, 0, 0, 0, 0]);
+  });
+});
+
+describe('fonts and blends', () => {
+  it('maps a PostScript font name to a family the text layer has', () => {
+    expect(psdFont('Inter-Bold')).toEqual({ font: 'g:Inter', weight: 700 });
+    expect(psdFont('OpenSans-Regular')).toEqual({
+      font: 'g:Open Sans',
+      weight: 400,
+    });
+    expect(psdFont('ArialMT')).toEqual({ font: 'sans', weight: 400 });
+    expect(psdFont('Arial-BoldMT')).toEqual({ font: 'sans', weight: 700 });
+    expect(psdFont('Montserrat-Black')).toEqual({
+      font: 'g:Montserrat',
+      weight: 900,
+    });
+    expect(psdFont('Inter-Italic')).toBeNull();
+    expect(psdFont('BrandSans-Regular')).toBeNull();
+  });
+
+  it('names blend modes both ways', () => {
+    expect(blendFromPsd('color dodge')).toBe('color-dodge');
+    expect(blendFromPsd('pass through')).toBe('source-over');
+    expect(blendFromPsd(undefined)).toBe('source-over');
+    expect(blendFromPsd('dissolve')).toBeNull();
+    expect(blendToPsd('source-over')).toBe('normal');
+    expect(blendToPsd('soft-light')).toBe('soft light');
+  });
+});
+
+describe('psdExportPlan', () => {
+  /** A tone adjustment, a text layer and a hidden shape layer at 40 % multiply. */
+  function stack(): PhotoDocument {
+    const toned = settle(
+      EMPTY,
+      insertStep(EMPTY, { toolId: 'layer:tone', index: 0, others: [] }) ?? {
+        steps: [],
+        selection: EMPTY.selection,
+      },
+    );
+    const withText = add(toned, 'layer:text', { name: 'Title' });
+    const shaped = add(withText, 'layer:shape', { name: 'Box' });
+    const board = shaped.steps.at(-2);
+    if (!board?.groupId) throw new Error('no board');
+    return {
+      ...shaped,
+      steps: shaped.steps.map((step) =>
+        step.id === board.id
+          ? {
+              ...step,
+              values: { ...step.values, opacity: 40, blend: 'multiply' },
+            }
+          : step,
+      ),
+      groups: {
+        ...shaped.groups,
+        [board.groupId]: { ...shaped.groups[board.groupId], enabled: false },
+      },
+    };
+  }
+
+  it('draws the picture under the layers, then each layer alone', () => {
+    const photo = stack();
+    const plan = psdExportPlan(photo);
+    expect(plan.layers.map(({ name, hidden }) => [name, hidden])).toEqual([
+      ['Background', false],
+      ['Highlights & shadows', false],
+      ['Title', false],
+      ['Box', true],
+    ]);
+    const [background, tone, title, box] = plan.layers;
+    expect(background.plan).toEqual({ under: [], draw: [], clear: false });
+    // An adjustment is the picture up to it.
+    expect(tone.plan).toMatchObject({ draw: [], clear: false });
+    expect(tone.plan.under).toHaveLength(1);
+    // A layer drawn alone on a clear picture, over what is under it.
+    expect(title.plan.clear).toBe(true);
+    expect(title.plan.under).toHaveLength(1);
+    expect(title.plan.draw.map((job) => job.layers[0]?.kind)).toEqual([
+      'board',
+      'text',
+    ]);
+    // How it mixes goes in the file, not in its pixels.
+    expect(box).toMatchObject({ opacity: 40, blend: 'multiply' });
+    expect(box.plan.draw[0].layers[0].props).toMatchObject({
+      opacity: 100,
+      blend: 'source-over',
+    });
+    expect(box.plan.draw[0].enabled).toBe(true);
+    expect(plan.composite.under).toHaveLength(photo.steps.length);
+  });
+
+  it('leaves out an adjustment that is hidden', () => {
+    const photo = stack();
+    const hidden = {
+      ...photo,
+      steps: photo.steps.map((step, index) =>
+        index === 0 ? { ...step, enabled: false } : step,
+      ),
+    };
+    expect(psdExportPlan(hidden).layers.map((layer) => layer.name)).toEqual([
+      'Background',
+      'Title',
+      'Box',
+    ]);
+  });
+});

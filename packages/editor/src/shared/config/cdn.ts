@@ -12,6 +12,12 @@ export const cdnConfig = {
    */
   paper: 'https://cdn.jsdelivr.net/npm/paper@0.12.18/dist/paper-core.js/+esm',
   /**
+   * ag-psd (MIT), which reads and writes Photoshop files: opening a .psd as
+   * layers, saving a photo as one. The jsDelivr ES module build, about 80 KB
+   * gzipped with pako, the first time a PSD is opened or saved.
+   */
+  agPsd: 'https://cdn.jsdelivr.net/npm/ag-psd@31.0.2/+esm',
+  /**
    * Our own images (sample photos and their results), from the public
    * toollyst/assets repository through jsDelivr. Bump the tag to publish new files.
    */

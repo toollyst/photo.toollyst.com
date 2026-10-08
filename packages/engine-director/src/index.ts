@@ -131,6 +131,31 @@ export {
 } from './paths';
 export { placePath, turnedPlacement } from './place';
 export {
+  blendFromPsd,
+  blendToPsd,
+  type PsdFile,
+  type PsdLayer,
+  type PsdMask,
+  type PsdPixels,
+} from './psd';
+export {
+  type PsdExportLayer,
+  type PsdExportPlan,
+  psdExportPlan,
+} from './psd-export';
+export {
+  eightBit,
+  importPsdLayers,
+  maskAlpha,
+  type PsdBox,
+  type PsdLayers,
+  type PsdPicture,
+  pixelsBox,
+  psdFont,
+  psdLayers,
+  psdPixels,
+} from './psd-import';
+export {
   BOARD_TOOL,
   boardOf,
   boardsFirst,
@@ -158,7 +183,12 @@ export {
   RETOUCH_KINDS,
   type RetouchKind,
 } from './retouch';
-export { fontForFamily, importSvgLayers } from './svg-import';
+export {
+  fontForFamily,
+  importSvgLayers,
+  type PointText,
+  pointTextValues,
+} from './svg-import';
 export { convertTextToPath, pathFits, textStepProps } from './text-path';
 export {
   type GroupTransform,

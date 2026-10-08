@@ -51,11 +51,78 @@ export function fontForFamily(family: string): string {
   return 'sans';
 }
 
-const weightFor = (weight: number) =>
+/** A CSS or font weight as one a text layer has: 400, 700 or 900. */
+export const weightFor = (weight: number) =>
   weight >= 800 ? 900 : weight >= 600 ? 700 : 400;
 
 const clamp = (n: number, min: number, max: number) =>
   Math.min(max, Math.max(min, n));
+
+/**
+ * Text set from a point, as SVG's `<text>` and Photoshop's point text are:
+ * the start of its first baseline (`x`, `y`, in pixels of the frame), how
+ * the lines hang from it (`anchor`), turned by `angle` (radians). `size` is
+ * in pixels, `lineHeight` per size, `opacity` 0–1.
+ */
+export type PointText = {
+  text: string;
+  font: string;
+  weight: number;
+  size: number;
+  color: string;
+  anchor: 'start' | 'middle' | 'end';
+  x: number;
+  y: number;
+  angle: number;
+  lineHeight: number;
+  opacity: number;
+  /** Room between letters, % of the size. */
+  letterSpacing?: number;
+};
+
+/**
+ * A text layer's values for text set from a point: free, in a box wide
+ * enough that no line breaks, so it keeps its size and its lines.
+ */
+export function pointTextValues(item: PointText, frame: Size): FormValues {
+  const short = Math.min(frame.width, frame.height);
+  const { size } = item;
+  const lines = item.text.split('\n');
+  const longest = Math.max(...lines.map((line) => line.length));
+  const lineHeight = clamp(item.lineHeight, 0.7, 3);
+  // Wide enough that no line breaks: the text keeps its size and lines.
+  const width = longest * size * 0.7 + size;
+  const height = size * (1 + lineHeight * (lines.length - 1)) + size * 0.4;
+  // The box from the first baseline's start, by how the text is anchored.
+  const left =
+    item.anchor === 'start' ? 0 : item.anchor === 'end' ? -width : -width / 2;
+  return {
+    text: item.text,
+    font: item.font,
+    weight: item.weight,
+    size: clamp((size / short) * 100, 1, 40),
+    color: item.color,
+    align:
+      item.anchor === 'start'
+        ? 'left'
+        : item.anchor === 'end'
+          ? 'right'
+          : 'center',
+    lineHeight,
+    ...(item.letterSpacing
+      ? { letterSpacing: clamp(item.letterSpacing, -10, 60) }
+      : {}),
+    position: 'free',
+    fit: 'wrap',
+    placement: turnedPlacement(
+      // The em's top sits about 0.8 em above the baseline.
+      { x: left, y: -size * 0.8, width, height },
+      { cx: item.x, cy: item.y, angle: item.angle },
+      frame,
+    ).placement,
+    opacity: Math.round(item.opacity * 100),
+  };
+}
 
 /** A fill as a layer's fill props, and how see-through it is. */
 function fillValues(paint: SvgPaint | null): {
@@ -213,47 +280,25 @@ export function importSvgLayers(
         };
       }
       case 'text': {
-        const size = item.size * scale;
-        const lines = item.text.split('\n');
-        const longest = Math.max(...lines.map((line) => line.length));
-        const lineHeight = clamp(item.lineHeight / item.size, 0.7, 3);
-        // Wide enough that no line breaks: the text keeps its size and lines.
-        const width = longest * size * 0.7 + size;
-        const height =
-          size * (1 + lineHeight * (lines.length - 1)) + size * 0.4;
-        // The box from the first baseline's start, by how the text is anchored.
-        const left =
-          item.anchor === 'start'
-            ? 0
-            : item.anchor === 'end'
-              ? -width
-              : -width / 2;
         const start = at({ x: item.x, y: item.y });
         return {
           toolId: 'layer:text',
-          values: {
-            text: item.text,
-            font: fontForFamily(item.family),
-            weight: weightFor(item.weight),
-            size: clamp((size / short) * 100, 1, 40),
-            color: item.color,
-            align:
-              item.anchor === 'start'
-                ? 'left'
-                : item.anchor === 'end'
-                  ? 'right'
-                  : 'center',
-            lineHeight,
-            position: 'free',
-            fit: 'wrap',
-            placement: turnedPlacement(
-              // The em's top sits about 0.8 em above the baseline.
-              { x: left, y: -size * 0.8, width, height },
-              { cx: start.x, cy: start.y, angle: item.angle },
-              frame,
-            ).placement,
-            opacity: Math.round(item.opacity * 100),
-          },
+          values: pointTextValues(
+            {
+              text: item.text,
+              font: fontForFamily(item.family),
+              weight: weightFor(item.weight),
+              size: item.size * scale,
+              color: item.color,
+              anchor: item.anchor,
+              x: start.x,
+              y: start.y,
+              angle: item.angle,
+              lineHeight: item.lineHeight / item.size,
+              opacity: item.opacity,
+            },
+            frame,
+          ),
         };
       }
       case 'image': {
