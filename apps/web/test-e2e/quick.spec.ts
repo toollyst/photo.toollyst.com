@@ -467,9 +467,14 @@ test.describe('a tool page', () => {
     test.setTimeout(300_000);
     await stubCutoutModel(page);
     const sitemap = await (await request.get('/sitemap.xml')).text();
+    // Each tool once: the Korean page's address ends in the same path.
     const paths = [
-      ...sitemap.matchAll(/<loc>[^<]*?(\/tools\/[^<]+)<\/loc>/g),
-    ].map((match) => match[1]);
+      ...new Set(
+        [...sitemap.matchAll(/<loc>[^<]*?(\/tools\/[^<]+)<\/loc>/g)].map(
+          (match) => match[1],
+        ),
+      ),
+    ];
     expect(paths.length).toBeGreaterThan(40);
     const { panel } = quick(page);
     for (const path of paths) {

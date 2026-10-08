@@ -74,6 +74,7 @@ test('an agent opens a picture it brings, and puts it on another photo', async (
     .photos as { photoId: string }[];
   const beach = photos[0].photoId;
   const opened = await callTool(page, 'open_image', {
+    photoId: null,
     name: 'logo',
     mimeType: 'image/png',
     data: makePng(40, 20, { color: [10, 200, 10], stripe: false }).toString(

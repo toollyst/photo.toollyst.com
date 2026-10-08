@@ -67,6 +67,14 @@ const reshape = (page: Page, args: Record<string, unknown>) =>
     'auto',
   );
 
+/** The output's colors at `points`, with the output shown on the canvas. */
+async function outputAt(page: Page, points: [number, number][]) {
+  await ui(page)
+    .stepsPanel.getByRole('button', { name: /^Output/ })
+    .click();
+  return outputPixels(page, points);
+}
+
 const rect = (x: number, y: number, width: number, height: number) => ({
   x,
   y,
@@ -93,7 +101,7 @@ test.describe('flip and skew', () => {
       flip: 'horizontal',
     });
     expect(flipped.data).toMatchObject({ changed: true });
-    const [left, right] = await outputPixels(page, [
+    const [left, right] = await outputAt(page, [
       [0.2, 0.5],
       [0.7, 0.5],
     ]);
@@ -110,7 +118,7 @@ test.describe('flip and skew', () => {
     });
     await reshape(page, { ids: [bar], skew: [45, 0] });
     // 45° across: the top leans left and the bottom right, by the height.
-    const [top, topMiddle, bottom, bottomMiddle] = await outputPixels(page, [
+    const [top, topMiddle, bottom, bottomMiddle] = await outputAt(page, [
       [0.3, 0.25],
       [0.5, 0.25],
       [0.7, 0.75],
@@ -136,7 +144,7 @@ test.describe('perspective and warp', () => {
     });
     expect(bent.data).toMatchObject({ changed: true, did: 'Distort' });
     // A trapezoid: narrow at the top, wide at the bottom.
-    const [topSide, topMiddle, bottomSide, outside] = await outputPixels(page, [
+    const [topSide, topMiddle, bottomSide, outside] = await outputAt(page, [
       [0.3, 0.15],
       [0.5, 0.15],
       [0.2, 0.85],
@@ -162,7 +170,7 @@ test.describe('perspective and warp', () => {
       warp: { style: 'arc', bend: 100, mesh: null },
     });
     // The arc lifts the middle above where the top edge was; the corners stay.
-    const [lifted, corner] = await outputPixels(page, [
+    const [lifted, corner] = await outputAt(page, [
       [0.5, 0.33],
       [0.27, 0.33],
     ]);
@@ -206,7 +214,7 @@ test.describe('perspective and warp', () => {
     // The bent picture's corners show, to drag on.
     await expect(canvas.getByTestId('perspective-corner')).toHaveCount(4);
     // The far corner reached past where the box was.
-    const [past] = await outputPixels(page, [[0.78, 0.82]]);
+    const [past] = await outputAt(page, [[0.78, 0.82]]);
     expect(near(past, RED)).toBe(true);
   });
 });
@@ -218,7 +226,7 @@ test('liquify pushes the picture along a stroke', async ({ page }) => {
     fill: '#ff0000',
     placement: rect(0.45, 0.1, 0.1, 0.8),
   });
-  const before = await outputPixels(page, [[0.65, 0.5]]);
+  const before = await outputAt(page, [[0.65, 0.5]]);
   expect(near(before[0], WHITE)).toBe(true);
   const made = await callTool(
     page,
@@ -238,7 +246,7 @@ test('liquify pushes the picture along a stroke', async ({ page }) => {
     'auto',
   );
   expect(made.data).toMatchObject({ changed: true });
-  const [pushed, above] = await outputPixels(page, [
+  const [pushed, above] = await outputAt(page, [
     [0.65, 0.5],
     [0.65, 0.15],
   ]);

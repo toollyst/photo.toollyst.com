@@ -174,9 +174,9 @@ test('clicking a path’s segment adds a point there; the pen carries an open pa
   page,
 }) => {
   await canvas(page);
-  await add(page, 'layer:path', LINE);
-  const { canvas: stage, stepsPanel } = ui(page);
-  await stepsPanel.getByRole('button', { name: /^Path/ }).click();
+  const { stepId } = (await add(page, 'layer:path', LINE)).data;
+  const { canvas: stage } = ui(page);
+  await callTool(page, 'select', { photoId: null, id: stepId }, 'auto');
   await page.getByRole('button', { name: 'Edit points' }).click();
   const anchors = page.getByRole('button', {
     name: /^Path, point \d+, (corner|smooth)/,
@@ -207,10 +207,8 @@ test('clicking a path’s segment adds a point there; the pen carries an open pa
   await page.mouse.click(end.x + end.width / 2, end.y + end.height / 2);
   await page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.2);
   await page.keyboard.press('Enter');
-  await expect(stepsPanel.getByRole('button', { name: /^Path/ })).toHaveCount(
-    1,
-  );
   const listed = await layers(page);
+  expect(listed.match(/layer:path/g)).toHaveLength(1);
   // Still one path, now three points long.
   expect(listed.match(/"x":/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
 });
