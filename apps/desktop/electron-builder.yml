@@ -11,8 +11,8 @@ files:
   - dist/**
   - out/**
   - package.json
-# Finder's "Open With" lists the app for photos, its projects, SVG drawings
-# and .cube looks (electron/open-files.ts opens them).
+# Finder's "Open With" lists the app for photos, its projects, SVG drawings,
+# Photoshop files and .cube looks (electron/open-files.ts opens them).
 fileAssociations:
   - ext: toollyst
     name: Toollyst project
@@ -25,6 +25,10 @@ fileAssociations:
     name: SVG drawing
     role: Editor
     mimeType: image/svg+xml
+  - ext: psd
+    name: Photoshop file
+    role: Editor
+    mimeType: image/vnd.adobe.photoshop
   - ext: cube
     name: Color look
     role: Editor
