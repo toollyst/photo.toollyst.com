@@ -358,7 +358,7 @@ export async function stubVtracer(page: Page) {
 async function keepModelFiles(page: Page, files: KeptFile[]) {
   await page.addInitScript((files) => {
     void (async () => {
-      for (const { path, bytes } of files) {
+      for (const { path, bytes, model } of files) {
         let folder = await navigator.storage.getDirectory();
         for (const name of path.slice(0, -1)) {
           folder = await folder.getDirectoryHandle(name, { create: true });
@@ -369,6 +369,12 @@ async function keepModelFiles(page: Page, files: KeptFile[]) {
         const writable = await file.createWritable();
         // Zeros without holding them: only the size is checked when read.
         await writable.truncate(bytes);
+        // The model's id first, for the stand-in runtime (`standInOnnx`).
+        await writable.write({
+          type: 'write',
+          position: 0,
+          data: new TextEncoder().encode(model),
+        });
         await writable.close();
       }
     })();
@@ -417,14 +423,18 @@ async function standInOnnx(page: Page, delay = 0) {
             for (let c = 0; c < 3; c++) data.fill((sum[c] / (seen || 1)) * 255, c * count, (c + 1) * count);
             return { output: { data, dims: image.dims } };
           };
+          // Each model by its id, which keepModelFiles writes at the file's start.
+          const MODELS = {
+            'birefnet-lite-1024-f16-1': { inputNames: ['input'], outputNames: ['mask'], run: subject },
+            'u2netp-320-1': { inputNames: ['input'], outputNames: ['mask'], run: subject },
+            'lama-512-f32-1': { inputNames: ['image', 'mask'], outputNames: ['output'], run: remove },
+          };
           export const InferenceSession = {
             async create(model) {
-              if (!model.length) throw new Error('no model');
-              // The remove model is the largest (208 MB; the subject's 115 MB).
-              const removes = model.length > 200000000;
-              return removes
-                ? { inputNames: ['image', 'mask'], outputNames: ['output'], run: async (feeds) => remove(feeds) }
-                : { inputNames: ['input'], outputNames: ['mask'], run: async (feeds) => subject(feeds) };
+              const id = new TextDecoder().decode(model.subarray(0, 64)).replace(/\\0[\\s\\S]*$/, '');
+              const found = MODELS[id];
+              if (!found) throw new Error('no model');
+              return { ...found, run: async (feeds) => found.run(feeds) };
             },
           };`,
         });

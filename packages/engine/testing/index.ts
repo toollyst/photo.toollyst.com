@@ -60,13 +60,19 @@ export const FaceLandmarker = {
 };`;
 
 /** A model file as kept on the device: its folders, then the file, and its size. */
-export type KeptFile = { path: string[]; bytes: number };
+/** A model file as kept on the device, and the model it is (`model`, its id). */
+export type KeptFile = { path: string[]; bytes: number; model: string };
 
-/** Where a model's files are kept: a file of zeros that size stands in for one downloaded. */
+/**
+ * Where a model's files are kept: a file of zeros that size stands in for
+ * one downloaded (only the size is checked when read). A stand-in runtime
+ * may write the model's id at its start to know which model it was given.
+ */
 export const keptFiles = (model: ModelEntry): KeptFile[] =>
   model.files.map((file) => ({
     path: modelPath(model, file).split('/'),
     bytes: file.bytes,
+    model: model.id,
   }));
 
 /** The face model's file as kept on the device. */
