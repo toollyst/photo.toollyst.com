@@ -4,6 +4,11 @@ import { clipboard } from '@photo/editor/platform';
 import type { AgentMode, PairedAgent } from '@photo/platform';
 import { Button } from '@photo/ui/components/button';
 import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@photo/ui/components/collapsible';
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -19,7 +24,9 @@ import {
 import { toast } from '@photo/ui/components/toast';
 import { HelpTip, IconButton } from '@photo/ui-fields';
 import {
+  ChevronRightIcon,
   CopyIcon,
+  DownloadIcon,
   EyeIcon,
   FolderIcon,
   FolderPlusIcon,
@@ -30,7 +37,7 @@ import {
   TriangleAlertIcon,
   XIcon,
 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 
 import { useAgents } from '../model/agents';
 
@@ -66,16 +73,17 @@ const FACTS = [
 /** The lines to paste into each agent, with its token. */
 function setups(url: string, token: string) {
   const header = `Authorization: Bearer ${token}`;
-  return [
-    {
+  return {
+    claudeCode: {
       id: 'claude-code',
       title: 'Claude Code',
       hint: 'Run this in a terminal.',
       text: `claude mcp add --scope user --transport http toollyst-photo ${url} --header "${header}"`,
     },
-    {
+    // Instead of the extension: any MCP client that runs a command.
+    claudeDesktop: {
       id: 'claude-desktop',
-      title: 'Claude Desktop',
+      title: 'Claude Desktop manual',
       hint: 'Add this to claude_desktop_config.json (Settings › Developer › Edit Config), then restart Claude Desktop. Needs Node.js.',
       text: JSON.stringify(
         {
@@ -90,8 +98,10 @@ function setups(url: string, token: string) {
         2,
       ),
     },
-  ];
+  };
 }
+
+type Setup = ReturnType<typeof setups>['claudeCode'];
 
 function seen(agent: PairedAgent) {
   if (agent.sessions > 0) return 'Connected';
@@ -296,6 +306,116 @@ function AddAgent({
   );
 }
 
+/** One setup's text, to copy. */
+function SetupText({
+  setup,
+  children,
+}: {
+  setup: Setup;
+  /** What the row is called. */
+  children: ReactNode;
+}) {
+  return (
+    <div className="grid min-w-0 grid-cols-1 gap-1.5">
+      <div className="flex min-w-0 items-center gap-1">
+        {children}
+        <HelpTip label={`About the ${setup.title} setup`}>{setup.hint}</HelpTip>
+        <IconButton
+          className="ml-auto"
+          label={`Copy the ${setup.title} setup`}
+          icon={<CopyIcon />}
+          onClick={() => void copy(setup.text, setup.title)}
+        />
+      </div>
+      <pre
+        data-testid={`setup-${setup.id}`}
+        className="max-h-40 overflow-auto rounded-lg bg-muted p-2.5 font-mono text-xs whitespace-pre-wrap [overflow-wrap:anywhere] scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent"
+      >
+        {setup.text}
+      </pre>
+    </div>
+  );
+}
+
+/**
+ * Claude Desktop: one click makes the extension (.mcpb) and opens it, and
+ * Claude Desktop asks to install it. It runs on Claude's own Node.js. The
+ * config to paste stays under Manual setup.
+ */
+function ClaudeDesktopSetup({ token, setup }: { token: string; setup: Setup }) {
+  const host = useAgents((s) => s.host);
+  const [busy, setBusy] = useState(false);
+  const install = async () => {
+    if (!host || busy) return;
+    setBusy(true);
+    try {
+      await host.installClaudeExtension(token);
+      toast.add({
+        title: 'Opened in Claude Desktop',
+        description:
+          'Click Install there. Claude reaches your photos while this app is open.',
+      });
+    } catch {
+      toast.add({
+        title: 'Could not open Claude Desktop',
+        description:
+          'Install Claude Desktop and try again, or use Manual setup.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section
+      aria-label="Claude Desktop"
+      className="grid min-w-0 grid-cols-1 gap-1.5"
+    >
+      <div className="flex min-w-0 items-center gap-1">
+        <h3 className="text-sm font-medium whitespace-nowrap">
+          Claude Desktop
+        </h3>
+        <HelpTip label="About the Claude Desktop extension">
+          Claude Desktop asks you to install the Toollyst Photo extension. It
+          runs with Claude’s own Node.js and talks only to this app, on this
+          computer.
+        </HelpTip>
+      </div>
+      <Button
+        className="justify-self-start whitespace-nowrap"
+        disabled={!host || busy}
+        onClick={() => void install()}
+      >
+        <DownloadIcon data-icon="inline-start" />
+        Install in Claude Desktop
+      </Button>
+      <Collapsible>
+        <CollapsibleTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="sm"
+              className="group justify-self-start whitespace-nowrap"
+            />
+          }
+        >
+          <ChevronRightIcon
+            data-icon="inline-start"
+            className="transition-transform group-data-[panel-open]:rotate-90 motion-reduce:transition-none"
+          />
+          Manual setup
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <SetupText setup={setup}>
+            <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">
+              claude_desktop_config.json
+            </span>
+          </SetupText>
+        </CollapsibleContent>
+      </Collapsible>
+    </section>
+  );
+}
+
 /** The setup to paste, with the token shown this once. */
 function PairedSetup({
   name,
@@ -306,40 +426,24 @@ function PairedSetup({
   token: string;
   url: string;
 }) {
+  const { claudeCode, claudeDesktop } = setups(url, token);
   return (
     <div className="grid grid-cols-1 gap-3">
       <p className="text-sm [overflow-wrap:anywhere]">
-        Paste one of these into {name}. The token in it is shown only now: to
-        set it up again, remove the agent and add it again.
+        Set up {name} with one of these. Its token is shown only now: to set it
+        up again, remove the agent and add it again.
       </p>
-      {setups(url, token).map((setup) => (
-        <section
-          key={setup.id}
-          aria-label={setup.title}
-          className="grid min-w-0 grid-cols-1 gap-1.5"
-        >
-          <div className="flex min-w-0 items-center gap-1">
-            <h3 className="text-sm font-medium whitespace-nowrap">
-              {setup.title}
-            </h3>
-            <HelpTip label={`About the ${setup.title} setup`}>
-              {setup.hint}
-            </HelpTip>
-            <IconButton
-              className="ml-auto"
-              label={`Copy the ${setup.title} setup`}
-              icon={<CopyIcon />}
-              onClick={() => void copy(setup.text, setup.title)}
-            />
-          </div>
-          <pre
-            data-testid={`setup-${setup.id}`}
-            className="max-h-40 overflow-auto rounded-lg bg-muted p-2.5 font-mono text-xs whitespace-pre-wrap [overflow-wrap:anywhere] scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent"
-          >
-            {setup.text}
-          </pre>
-        </section>
-      ))}
+      <section
+        aria-label={claudeCode.title}
+        className="grid min-w-0 grid-cols-1 gap-1.5"
+      >
+        <SetupText setup={claudeCode}>
+          <h3 className="text-sm font-medium whitespace-nowrap">
+            {claudeCode.title}
+          </h3>
+        </SetupText>
+      </section>
+      <ClaudeDesktopSetup token={token} setup={claudeDesktop} />
     </div>
   );
 }
