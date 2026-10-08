@@ -801,6 +801,46 @@ export function editStepProp(
   };
 }
 
+/**
+ * Sets a layer prop of the photo's step of a tool, adding the step at
+ * `index` (with the value) when the photo has none: a slider that adds its
+ * tool on the first move. Adding and moving share a key, so one drag is one
+ * undo.
+ */
+export function setToolProp(
+  photo: PhotoDocument,
+  {
+    toolId,
+    path,
+    value,
+    index,
+    others,
+  }: {
+    toolId: string;
+    path: string;
+    value: unknown;
+    index: number;
+    others: string[];
+  },
+): Edit<string> | null {
+  const key = `tool-prop:${toolId}:${path}`;
+  const found = photo.steps.find((step) => step.toolId === toolId);
+  if (found) {
+    const set = editStepProp(photo, found.id, path, value);
+    return set && { ...set, key, result: found.id };
+  }
+  const added = insertStep(photo, { toolId, index, others });
+  if (!added) return null;
+  const now = {
+    ...photo,
+    steps: added.steps,
+    groups: added.groups ?? photo.groups,
+    selection: added.selection,
+  };
+  const set = editStepProp(now, added.result, path, value);
+  return set && { ...added, steps: set.steps, key, live: true };
+}
+
 /** Sets several layer props as one edit, e.g. text becoming free where it was. */
 export function editStepProps(
   photo: PhotoDocument,

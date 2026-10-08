@@ -5,7 +5,7 @@ import {
   usePhotoStore,
   zoneSpans,
 } from '@photo/editor';
-import type { Step } from '@photo/engine-director';
+import { type Step, setToolProp } from '@photo/engine-director';
 
 import { type PhotoPanel, useBeginner } from '../model/beginner';
 
@@ -44,21 +44,38 @@ export function onPhotoIndex(photo: Photo): number {
   return end;
 }
 
-/**
- * The photo's step of a tool, added right on the photo when it has none
- * (`values` then set). Returns its id.
- */
+/** The photo's step of a tool, added right on the photo when it has none. Returns its id. */
 export function ensurePhotoStep(
   photoId: string,
   toolId: string,
-  values?: Record<string, unknown>,
 ): string | null {
   const store = usePhotoStore.getState();
   const photo = store.photos[photoId];
   if (!photo) return null;
   const found = photoStep(photoId, toolId);
   if (found) return found.id;
-  return store.insertStep(photoId, toolId, onPhotoIndex(photo), values);
+  return store.insertStep(photoId, toolId, onPhotoIndex(photo));
+}
+
+/**
+ * Sets a prop of the photo's tool (`<layer>.<prop>`), adding the tool right
+ * on the photo on the first move: one drag of a slider is one undo.
+ */
+export function setPhotoToolProp(
+  photoId: string,
+  toolId: string,
+  path: string,
+  value: unknown,
+) {
+  usePhotoStore.getState().edit(photoId, (photo, others) =>
+    setToolProp(photo, {
+      toolId,
+      path,
+      value,
+      index: onPhotoIndex(photo),
+      others,
+    }),
+  );
 }
 
 /** The photo (its bottom layer) selected, its bar open at `panel`. */

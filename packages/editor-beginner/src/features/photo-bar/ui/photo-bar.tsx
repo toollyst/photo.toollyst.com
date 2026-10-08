@@ -31,6 +31,7 @@ import {
   isPhotoTool,
   openPhotoPanel,
   PHOTO_TOOLS,
+  setPhotoToolProp,
   startCrop,
 } from '../../../shared/lib/photo-tools';
 import { type PhotoPanel, useBeginner } from '../../../shared/model/beginner';
@@ -93,15 +94,8 @@ function AdjustPanel({ photo }: { photo: Photo }) {
   const adjust = photo.steps.find((step) => step.toolId === PHOTO_TOOLS.adjust);
   const auto = photo.steps.find((step) => step.toolId === PHOTO_TOOLS.auto);
   const values = toolValues(adjust);
-  const set = (field: 'brightness' | 'temperature', value: number) => {
-    if (adjust) {
-      usePhotoStore
-        .getState()
-        .editStepProp(photo.id, adjust.id, `light.${field}`, value);
-    } else {
-      ensurePhotoStep(photo.id, PHOTO_TOOLS.adjust, { [field]: value });
-    }
-  };
+  const set = (field: 'brightness' | 'temperature', value: number) =>
+    setPhotoToolProp(photo.id, PHOTO_TOOLS.adjust, `light.${field}`, value);
   return (
     <div className="grid grid-cols-1 gap-4">
       <TintedSlider
