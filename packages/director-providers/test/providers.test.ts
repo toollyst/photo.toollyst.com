@@ -1,34 +1,19 @@
 import {
   type Caller,
-  type CallRecord,
   DirectorClient,
   DirectorServer,
   EDIT_META,
   type JsonObject,
   type Mode,
-  type Provider,
   scopesFor,
   undescribedFields,
 } from '@photo/director';
 import { BOARD_TOOL } from '@photo/engine-director';
 import { describe, expect, test } from 'vitest';
 
-import {
-  createCheckProvider,
-  createDocumentProvider,
-  createFilesProvider,
-  createRenderProvider,
-  createRunProvider,
-  createWorkspaceProvider,
-  LISTED_TOOLS,
-} from '../src';
-import { createMemoryWindow, type MemoryWindow, testSandbox } from '../testing';
-
-/** The providers, and the script that calls them, as the window serves them. */
-const withRun = (providers: Provider[]) => [
-  ...providers,
-  createRunProvider({ sandbox: testSandbox }),
-];
+import { createFilesProvider } from '../src';
+import { createMemoryWindow, type MemoryWindow } from '../testing';
+import { connectAgent } from './connect';
 
 const caller = (mode: Mode): Caller => ({
   principal: { userId: 'local' },
@@ -36,36 +21,10 @@ const caller = (mode: Mode): Caller => ({
   scopes: scopesFor(mode),
 });
 
+/** An agent whose failed calls come back to look at, not thrown. */
 async function connect(window: MemoryWindow, mode: Mode = 'propose') {
-  const records: CallRecord[] = [];
-  const server = new DirectorServer({
-    name: 'photo',
-    version: '0',
-    providers: withRun([
-      createDocumentProvider(window),
-      createRenderProvider(window),
-      createCheckProvider(window),
-      createWorkspaceProvider(window),
-    ]),
-    listed: LISTED_TOOLS,
-    authenticate: async (credential) => caller(credential as Mode),
-    onCall: (record) => records.push(record),
-  });
-  const client = await DirectorClient.connect(server, mode, {
-    name: 'test',
-    version: '0',
-  });
-  const call = async (name: string, args: JsonObject) => {
-    const result = await client.callTool(name, args);
-    return {
-      result,
-      data: (result.structuredContent ?? {}) as Record<string, never>,
-      text: result.content
-        .map((part) => (part.type === 'text' ? part.text : ''))
-        .join(''),
-    };
-  };
-  return { server, client, call, records };
+  const agent = await connectAgent(window, mode);
+  return { ...agent, call: agent.attempt };
 }
 
 const toolsOf = (window: MemoryWindow, photoId = 'beach.jpg') =>

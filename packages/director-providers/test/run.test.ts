@@ -1,62 +1,9 @@
-import {
-  type Caller,
-  type CallRecord,
-  DirectorClient,
-  DirectorServer,
-  type Mode,
-  RUN_META,
-  scopesFor,
-} from '@photo/director';
+import { RUN_META } from '@photo/director';
 import { BOARD_TOOL } from '@photo/engine-director';
 import { describe, expect, test } from 'vitest';
 
-import {
-  createDocumentProvider,
-  createRenderProvider,
-  createRunProvider,
-  createWorkspaceProvider,
-} from '../src';
-import { createMemoryWindow, type MemoryWindow, testSandbox } from '../testing';
-
-const caller = (mode: Mode): Caller => ({
-  principal: { userId: 'local' },
-  client: { id: 'test', kind: 'external', name: 'Test agent' },
-  scopes: scopesFor(mode),
-});
-
-async function connect(window: MemoryWindow, mode: Mode) {
-  const records: CallRecord[] = [];
-  const providers = [
-    createDocumentProvider(window),
-    createRenderProvider(window),
-    createWorkspaceProvider(window),
-  ];
-  const server = new DirectorServer({
-    name: 'photo',
-    version: '0',
-    providers: [...providers, createRunProvider({ sandbox: testSandbox })],
-    authenticate: async (credential) => caller(credential as Mode),
-    onCall: (record) => records.push(record),
-  });
-  const client = await DirectorClient.connect(server, mode, {
-    name: 'test',
-    version: '0',
-  });
-  const run = async (
-    code: string | null,
-    timeoutSeconds: number | null = null,
-  ) => {
-    const result = await client.callTool('run', { code, timeoutSeconds });
-    return {
-      result,
-      data: (result.structuredContent ?? {}) as Record<string, never>,
-      text: result.content
-        .map((part) => (part.type === 'text' ? part.text : ''))
-        .join(''),
-    };
-  };
-  return { run, records };
-}
+import { createMemoryWindow } from '../testing';
+import { connectAgent as connect } from './connect';
 
 const toolsOf = (document: { steps: { toolId: string }[] } | undefined) =>
   document?.steps.map((step) => step.toolId);
