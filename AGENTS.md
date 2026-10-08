@@ -9,7 +9,7 @@ photo.toollyst.com 에서 작업하는 모든 에이전트가 반드시 지켜�
 - **서버가 없습니다.** 사진 처리는 브라우저에서 합니다(Canvas, OffscreenCanvas, Web Worker, WASM 등). 사용자의 사진을 서버로 업로드하지 않습니다.
   - 예외는 AI 하나이고 opt-in입니다: desktop 앱에서 사람이 직접 짝지은 에이전트(Claude Code 등)가 사진을 보겠다고 할 때만 그 에이전트에게 그림이 갑니다. 짝지을 때 무엇이 어디로 가는지 먼저 보여 줍니다(Connections).
 - **UI/UX는 최고 수준이어야 합니다.** 아래 UI/UX 원칙을 따릅니다.
-- 저장소 구조(video와 같게, 패널마다 패키지)·AI(MCP)·플랫폼(데스크톱) 계획은 [docs/ai-and-platform.md](docs/ai-and-platform.md)에 있습니다. 2026-10-01부터 실행 중이고, 어디까지 했는지는 그 문서의 "진행 기록"에 적습니다. 에이전트가 사람만큼 하게 하는 계획(창, 레시피, 빈 캔버스, 일러스트레이터)은 [docs/agent-parity.md](docs/agent-parity.md)에 있습니다.
+- 저장소 구조(video와 같게, 패널마다 패키지)·AI(MCP)·플랫폼(데스크톱) 계획은 [docs/ai-and-platform.md](docs/ai-and-platform.md)에 있습니다. 2026-10-01부터 실행 중이고, 어디까지 했는지는 그 문서의 "진행 기록"에 적습니다. 에이전트가 사람만큼 하게 하는 계획(창, 레시피, 빈 캔버스, 일러스트레이터)은 [docs/agent-parity.md](docs/agent-parity.md)에 있습니다. desktop을 Claude로 다루는 포토샵 + 일러스트레이터로 만드는 전략(토큰, UX, 단계)은 [docs/desktop-strategy.md](docs/desktop-strategy.md)에 있습니다.
 
 ## 대전제: Vercel 무료(Hobby) 플랜 배포
 
