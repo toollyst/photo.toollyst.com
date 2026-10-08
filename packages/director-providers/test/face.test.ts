@@ -95,3 +95,35 @@ describe('faces', () => {
     expect(await help('reshapeFace')).toContain('help("faces")');
   });
 });
+
+describe('models', () => {
+  test('lists the items, and keeps one by the person’s leave', async () => {
+    const window = createMemoryWindow();
+    const { call, attempt } = await connectAgent(window, 'auto');
+    const { data } = await call('models', {});
+    expect(data.items[0]).toMatchObject({
+      item: 'faces',
+      features: ['Face-Aware Liquify'],
+      state: 'downloads when first used',
+    });
+    expect(data.items[0].model).toContain('Apache-2.0, 3.8 MB');
+    expect(
+      (await call('manage_model', { item: 'faces', action: 'download' })).data,
+    ).toMatchObject({ state: 'on this device' });
+    const missing = await attempt('manage_model', {
+      item: 'nothing',
+      action: 'remove',
+    });
+    expect(missing.text).toContain('There is no model item nothing');
+  });
+
+  test('removing a model needs permission to change things directly', async () => {
+    const { attempt } = await connectAgent(createMemoryWindow(), 'propose');
+    const denied = await attempt('manage_model', {
+      item: 'faces',
+      action: 'remove',
+    });
+    expect(denied.result.isError).toBe(true);
+    expect(denied.text).toContain('Not allowed');
+  });
+});

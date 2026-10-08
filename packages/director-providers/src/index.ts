@@ -28,6 +28,11 @@ export { createDocumentProvider } from './document/provider';
 export { createFilesProvider, type FilesDeps } from './files/provider';
 export { DIRECTOR_INSTRUCTIONS, LISTED_TOOLS } from './instructions';
 export {
+  createModelsProvider,
+  type ModelItemView,
+  type ModelsDeps,
+} from './models/provider';
+export {
   createRenderProvider,
   DEFAULT_SIZE,
   type ExportedFile,

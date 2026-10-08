@@ -27,6 +27,8 @@ import paper from 'paper/dist/paper-core.js';
 import type {
   CheckDeps,
   DocumentDeps,
+  ModelItemView,
+  ModelsDeps,
   PhotoView,
   RenderDeps,
   RunDeps,
@@ -72,7 +74,10 @@ const EMPTY: PhotoDocument = {
 export type MemoryWindow = DocumentDeps &
   RenderDeps &
   CheckDeps &
-  WorkspaceDeps & {
+  WorkspaceDeps &
+  ModelsDeps & {
+    /** The on-device model items, as `models` reads them. */
+    modelItems_: ModelItemView[];
     /** The photos as committed. */
     committed: Map<string, PhotoDocument>;
     /** Drafts not accepted yet, by photo. */
@@ -141,6 +146,27 @@ export function createMemoryWindow(
     baked: [],
     areas: [],
     faces: new Map(),
+    modelItems_: [
+      {
+        item: 'faces',
+        name: 'Faces',
+        does: 'Face shape, eyes and smile',
+        features: ['Face-Aware Liquify'],
+        model: 'MediaPipe Face Landmarker',
+        license: 'Apache-2.0',
+        bytes: 3_758_596,
+        onDevice: false,
+        update: false,
+      },
+    ],
+    modelItems: async () => window.modelItems_,
+    async manageModel(_context, item, action) {
+      window.modelItems_ = window.modelItems_.map((each) =>
+        each.item === item
+          ? { ...each, onDevice: action !== 'remove', update: false }
+          : each,
+      );
+    },
     activeId: names[0] ?? null,
     page: 'start',
     shownWindows: {},

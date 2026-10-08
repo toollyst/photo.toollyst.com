@@ -207,6 +207,12 @@ const CAPABILITIES: {
       'mouthWidth',
     ],
   },
+  { what: 'see the on-device models', tool: 'models' },
+  {
+    what: 'download, update or remove a model',
+    tool: 'manage_model',
+    names: ['item', '"download"', '"update"', '"remove"'],
+  },
   {
     what: 'edit a path’s points',
     tool: 'edit_path',

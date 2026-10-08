@@ -12,6 +12,7 @@ import {
   createCheckProvider,
   createDocumentProvider,
   createFilesProvider,
+  createModelsProvider,
   createRenderProvider,
   createRunProvider,
   createWorkspaceProvider,
@@ -66,6 +67,7 @@ export function providersOf(
           }),
         ]
       : []),
+    createModelsProvider(window),
     ...more,
     createRunProvider({ sandbox: testSandbox }),
   ];

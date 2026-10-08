@@ -13,6 +13,7 @@ import {
   createCheckProvider,
   createDocumentProvider,
   createFilesProvider,
+  createModelsProvider,
   createRenderProvider,
   createRunProvider,
   createWorkspaceProvider,
@@ -46,6 +47,7 @@ import { workerSandbox } from '../lib/sandbox';
 import { currentAgent, useAgents } from './agents';
 import { useCallLog } from './call-log';
 import { filesDeps } from './files';
+import { modelsDeps } from './models';
 import { workspaceDeps } from './workspace';
 
 /** The person at this device. There is no sign-in; every caller acts for them. */
@@ -281,6 +283,7 @@ export function windowDirector(): DirectorServer {
         pixels: pixelsForAgent,
       }),
       createWorkspaceProvider(workspaceDeps(documentDeps.photos)),
+      createModelsProvider(modelsDeps),
       // Files on the computer: only where the app has a host for agents.
       ...(host
         ? [createFilesProvider(filesDeps(host, documentDeps.photos))]
