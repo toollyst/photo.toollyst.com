@@ -9,11 +9,7 @@ export type CanvasTool =
   | 'pen'
   | 'rect'
   | 'ellipse'
-  | 'line'
-  /** Drags the picture when zoomed in. */
-  | 'hand'
-  /** Click zooms in, Alt-click out, a drag sideways zooms smoothly. */
-  | 'zoom';
+  | 'line';
 
 export const SHAPE_TOOLS = ['rect', 'ellipse', 'line'] as const;
 export type ShapeTool = (typeof SHAPE_TOOLS)[number];

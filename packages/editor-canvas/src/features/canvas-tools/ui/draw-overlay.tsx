@@ -43,7 +43,7 @@ export function DrawOverlay({
   const area = useRef<HTMLDivElement>(null);
   const [drawing, setDrawing] = useState<Drawing | null>(null);
   const [box, setBox] = useState({ width: 1, height: 1 });
-  if (tool === 'move' || tool === 'hand' || tool === 'zoom') return null;
+  if (tool === 'move') return null;
   if (tool === 'pen') return <PenOverlay color={shapeColor} onPath={onPath} />;
 
   const pointOf = (event: { clientX: number; clientY: number }) => {

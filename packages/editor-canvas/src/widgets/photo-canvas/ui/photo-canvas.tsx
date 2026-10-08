@@ -103,7 +103,6 @@ import {
   useCanvasView,
   useToolShortcuts,
   useZoomShortcuts,
-  ZoomControl,
 } from '../../../features/canvas-tools';
 import { AlignMenu } from './align-menu';
 
@@ -198,15 +197,9 @@ function CanvasView({ photo }: { photo: Photo }) {
   useToolShortcuts(pro);
   useLayerShortcuts(photo.id, pro);
   useZoomShortcuts(photo.id, pro);
-  // The hand (H, or Space held) drags the picture; the magnifier (Z) zooms.
+  // Space held: the hand drags the picture.
   const canvasTool = useCanvasTools((s) => s.tool);
-  const spaceHand = useCanvasTools((s) => s.spaceHand);
-  const hand =
-    spaceHand || canvasTool === 'hand'
-      ? 'pan'
-      : canvasTool === 'zoom'
-        ? 'zoom'
-        : null;
+  const hand = useCanvasTools((s) => s.spaceHand) ? 'pan' : null;
   const showRulers = useCanvasView((s) => s.rulers);
   const toggleRulers = useCanvasView((s) => s.toggleRulers);
   useEffect(() => useCanvasView.getState().load(), []);
@@ -1151,7 +1144,6 @@ function CanvasView({ photo }: { photo: Photo }) {
         ) : (
           <span>{t('Lossless preview')}</span>
         )}
-        <ZoomControl photoId={photo.id} className="ml-auto" />
       </div>
     </>
   );

@@ -10,5 +10,3 @@ export { useCanvasView } from './model/view';
 export { DrawOverlay } from './ui/draw-overlay';
 export { ToolOptions } from './ui/tool-options';
 export { ToolStrip } from './ui/tool-strip';
-export { ViewCommands } from './ui/view-commands';
-export { ZoomControl } from './ui/zoom-control';
