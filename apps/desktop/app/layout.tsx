@@ -12,11 +12,10 @@ export const metadata: Metadata = {
   title: 'Toollyst Photo',
 };
 
+// Dark only, as the studio is (the design's background).
 export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
-  ],
+  themeColor: '#0e0e12',
+  colorScheme: 'dark',
 };
 
 export default function RootLayout({
@@ -25,12 +24,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    // Pro from the first paint: the app has no Quick (host views).
     <html
       lang="en"
-      data-app-view="pro"
       suppressHydrationWarning
-      className="h-full antialiased"
+      className="dark h-full antialiased"
     >
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />

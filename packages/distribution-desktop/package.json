@@ -2,7 +2,7 @@
   "name": "@photo/distribution-desktop",
   "private": true,
   "type": "module",
-  "description": "The desktop distribution: what the desktop app ships, composed once at start: the workspace with every panel and Connections, the app's platform over its preload bridge, and outside agents served by the window's Director. No ads, no analytics, no site. Knows no router: the app hands in its link and image.",
+  "description": "The desktop distribution: what the desktop app ships, composed once at start: the studio (Home, the Beginner editor, samples, the AI's screens), the app's platform over its preload bridge, and outside agents served by the window's Director. No ads, no analytics, no site. Knows no router: the app hands in its link and image.",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -13,12 +13,9 @@
   "dependencies": {
     "@photo/editor": "workspace:*",
     "@photo/editor-assistant": "workspace:*",
-    "@photo/editor-canvas": "workspace:*",
-    "@photo/editor-layers": "workspace:*",
-    "@photo/editor-photos": "workspace:*",
-    "@photo/editor-properties": "workspace:*",
+    "@photo/editor-beginner": "workspace:*",
+    "@photo/editor-home": "workspace:*",
     "@photo/editor-samples": "workspace:*",
-    "@photo/editor-tools": "workspace:*",
     "@photo/platform-desktop": "workspace:*",
     "@photo/ui": "workspace:*",
     "lucide-react": "^1.48.0",
