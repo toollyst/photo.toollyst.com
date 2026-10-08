@@ -384,8 +384,8 @@ async function keepModelFiles(page: Page, files: KeptFile[]) {
 /**
  * A stand-in for ONNX Runtime Web (jsDelivr) for the models it runs. The
  * subject models call the left half of the picture the subject; the remove
- * model fills the hole with the average color around it. `delay` holds the
- * runtime back.
+ * model fills the hole with the average color around it; the denoise model
+ * blurs each tile. `delay` holds the runtime back.
  */
 async function standInOnnx(page: Page, delay = 0) {
   await page
@@ -423,11 +423,32 @@ async function standInOnnx(page: Page, delay = 0) {
             for (let c = 0; c < 3; c++) data.fill((sum[c] / (seen || 1)) * 255, c * count, (c + 1) * count);
             return { output: { data, dims: image.dims } };
           };
+          // Denoise: a 5 × 5 box blur of the tile, edges clamped, 0–1 as the model gives.
+          const denoise = ({ input }) => {
+            const [, , h, w] = input.dims;
+            const count = w * h;
+            const data = new Float32Array(3 * count);
+            for (let c = 0; c < 3; c++) {
+              const plane = input.data.subarray(c * count, (c + 1) * count);
+              for (let y = 0; y < h; y++) {
+                for (let x = 0; x < w; x++) {
+                  let sum = 0;
+                  for (let dy = -2; dy <= 2; dy++) {
+                    const row = Math.min(h - 1, Math.max(0, y + dy)) * w;
+                    for (let dx = -2; dx <= 2; dx++) sum += plane[row + Math.min(w - 1, Math.max(0, x + dx))];
+                  }
+                  data[c * count + y * w + x] = sum / 25;
+                }
+              }
+            }
+            return { output: { data, dims: input.dims } };
+          };
           // Each model by its id, which keepModelFiles writes at the file's start.
           const MODELS = {
             'birefnet-lite-1024-f16-1': { inputNames: ['input'], outputNames: ['mask'], run: subject },
             'u2netp-320-1': { inputNames: ['input'], outputNames: ['mask'], run: subject },
             'lama-512-f32-1': { inputNames: ['image', 'mask'], outputNames: ['output'], run: remove },
+            'scunet-real-gan-1': { inputNames: ['input'], outputNames: ['output'], run: denoise },
           };
           export const InferenceSession = {
             async create(model) {
@@ -470,6 +491,22 @@ export async function stubCutoutModel(
 export async function stubEraseModel(page: Page) {
   await standInOnnx(page);
   await keepModelFiles(page, keptItem('erase'));
+}
+
+/**
+ * The denoise model, kept on the device, over the stand-in runtime: a box
+ * blur of each tile. The model's host answers nothing, counted in
+ * `downloads`, so a test can tell nothing was downloaded.
+ */
+export async function stubDenoiseModel(page: Page) {
+  await standInOnnx(page);
+  const downloads = { count: 0 };
+  await page.context().route('https://huggingface.co/deepghs/**', (route) => {
+    downloads.count++;
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await keepModelFiles(page, keptItem('denoise'));
+  return { downloads };
 }
 
 /**
