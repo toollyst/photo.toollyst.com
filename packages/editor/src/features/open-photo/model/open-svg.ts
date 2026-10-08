@@ -4,7 +4,6 @@ import { toast } from '@photo/ui/components/toast';
 
 import {
   addAsset,
-  createPhoto,
   inputAt,
   type Photo,
   stepZone,
@@ -12,6 +11,7 @@ import {
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
+import { openClearPhoto } from './clear-photo';
 
 /*
  * SVG files come in as layers, not as a picture: on a blank canvas the
@@ -130,14 +130,8 @@ export async function openSvg(svg: {
   text: string;
 }): Promise<SvgOpened> {
   const drawing = readSvg(svg.text);
-  const { width, height } = canvasSize(drawing);
-  const canvas = new OffscreenCanvas(width, height);
-  // A canvas encodes only once it has a context: clear, as drawn.
-  canvas.getContext('2d');
-  const blob = await canvas.convertToBlob({ type: 'image/png' });
   const name = baseName(svg.name);
-  const { photo } = await createPhoto(blob, `${name}.png`);
-  usePhotoStore.getState().addPhotos([photo]);
+  const photo = await openClearPhoto(canvasSize(drawing), name);
   const assets = svgAssets(picturesIn(drawing));
   const made = usePhotoStore.getState().edit(photo.id, (now) =>
     importSvgLayers(now, drawing, {
