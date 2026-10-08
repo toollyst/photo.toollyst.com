@@ -5,6 +5,7 @@ import {
   FIT_VIEW,
   nextZoom,
   panBy,
+  SLACK,
   zoomAt,
 } from '../../src/features/compare-view/lib/view';
 
@@ -47,10 +48,53 @@ describe('the stage view', () => {
     // Far past an edge: its middle stays on the picture.
     const far = panBy(view, 1e6, 0, area, image);
     expect(far.center.x).toBe(0);
-    // A picture that fits stays in the middle.
-    expect(panBy(FIT_VIEW, 100, 0, area, image).zoom).toBe(0.5);
-    expect(boxOf(panBy(FIT_VIEW, 100, 0, area, image), area, image).left).toBe(
-      24,
+  });
+
+  it('moves a fitted picture a little, and it stays fitted', () => {
+    const moved = panBy(FIT_VIEW, 40, -30, area, image);
+    expect(moved.zoom).toBeNull();
+    expect(boxOf(moved, area, image)).toEqual({
+      left: 64,
+      top: -6,
+      width: 800,
+      height: 600,
+    });
+    // Only as far as the slack, and a pull past it is not stored up.
+    const far = panBy(FIT_VIEW, 0, -1e6, area, image);
+    expect(boxOf(far, area, image).top).toBe(24 - SLACK);
+    expect(boxOf(panBy(far, 0, 10, area, image), area, image).top).toBe(
+      34 - SLACK,
+    );
+    // A small picture too, about its place in the middle.
+    const small = { width: 400, height: 300 };
+    expect(boxOf(panBy(FIT_VIEW, 1e6, 0, area, small), area, small).left).toBe(
+      224 + SLACK,
+    );
+    // A small stage: a quarter of its room at most.
+    const narrow = { left: 0, top: 0, width: 200, height: 160 };
+    expect(
+      boxOf(panBy(FIT_VIEW, 0, 1e6, narrow, image), narrow, image),
+    ).toEqual({ left: 0, top: 5 + 40, width: 200, height: 150 });
+  });
+
+  it('refits a moved picture when the stage changes size, still moved', () => {
+    const moved = panBy(FIT_VIEW, 0, -30, area, image);
+    const larger = { left: 24, top: 24, width: 1600, height: 1200 };
+    const box = boxOf(moved, larger, image);
+    expect(box.width).toBe(1600);
+    // The same part of it is in the middle, now twice the size.
+    expect(box.top).toBeCloseTo(24 - 30 * 2);
+  });
+
+  it('zooms in from a moved fit about what is in the middle', () => {
+    const moved = panBy(FIT_VIEW, 0, -60, area, image);
+    const zoomed = zoomAt(moved, 1, area, image);
+    const before = boxOf(moved, area, image);
+    const after = boxOf(zoomed, area, image);
+    // The picture's point in the middle of the area stays there.
+    const middle = area.top + area.height / 2;
+    expect((middle - after.top) / after.height).toBeCloseTo(
+      (middle - before.top) / before.height,
     );
   });
 

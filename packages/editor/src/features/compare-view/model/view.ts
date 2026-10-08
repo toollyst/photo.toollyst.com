@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { FIT_VIEW, nextZoom, type StageView } from '../lib/view';
 
 type StageViewState = {
-  /** Each photo's zoom and pan in the Pro canvas: for this visit only. */
+  /** Each photo's zoom and pan on the stage: for this visit only. */
   views: Record<string, StageView>;
   /** The scale each stage shows at, CSS pixels per image pixel, as laid out. */
   scales: Record<string, number>;
@@ -43,8 +43,5 @@ export function zoomStage(id: string, to: ZoomTo) {
   const scale = scales[id] ?? 1;
   const zoom =
     to === 'in' ? nextZoom(scale, 1) : to === 'out' ? nextZoom(scale, -1) : to;
-  set(id, {
-    zoom,
-    center: view.zoom === null ? FIT_VIEW.center : view.center,
-  });
+  set(id, { zoom, center: view.center });
 }
