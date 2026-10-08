@@ -96,3 +96,23 @@ const byKind: Record<string, LayerSpec> = layerSpecs;
 
 export const getLayerSpec = (kind: string): LayerSpec | undefined =>
   Object.hasOwn(byKind, kind) ? byKind[kind] : undefined;
+
+/** Capabilities a spec declares as a flag (see `LayerSpec`). */
+export type LayerFlag = 'picture' | 'content' | 'retouch';
+
+/** The kinds whose spec declares `flag`, e.g. `KindWith<'retouch'>`. */
+export type KindWith<F extends LayerFlag> = {
+  [K in LayerKind]: (typeof layerSpecs)[K] extends { [P in F]: true }
+    ? K
+    : never;
+}[LayerKind];
+
+/** The kinds whose spec declares `flag`, in inspector order. */
+export const kindsWith = <F extends LayerFlag>(flag: F): KindWith<F>[] =>
+  Object.values(byKind)
+    .filter((spec) => spec[flag] === true)
+    .map((spec) => spec.kind as KindWith<F>);
+
+/** Whether `kind`'s spec declares `flag`. */
+export const layerIs = (kind: string, flag: LayerFlag) =>
+  getLayerSpec(kind)?.[flag] === true;

@@ -34,9 +34,6 @@ export const MAX_SKEW = 80;
 export const MIN_WARP_POINTS = 2;
 export const MAX_WARP_POINTS = 8;
 
-/** Layers that draw a picture in their box: perspective and warp bend them. */
-export const PICTURE_KINDS: readonly string[] = ['image', 'bitmap'];
-
 /** Whether a box draws its picture bent: perspective corners or a warp. */
 export const isDistorted = (placement: Placement) =>
   !!(placement.corners || placement.warp);

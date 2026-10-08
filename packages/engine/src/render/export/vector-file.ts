@@ -1,18 +1,18 @@
 import type { Size } from '../../core/types';
-import { type SvgPart, svgPlan } from '../../svg/plan';
+import { type DrawnPart, drawPart } from '../../vector/drawing';
+import { vectorPlan } from '../../vector/plan';
 import { reading } from '../cache';
 import { drawOnClear, pixelsAt } from '../pipeline';
 import type { PhotoState, Work } from '../state';
 
 /*
  * Worker only. The photo's last run as a vector file, whatever its format:
- * the plan (`svgPlan`) says where the picture at the bottom ends and which
- * parts above it stay vectors; a `VectorWriter` writes each in its format.
- * The SVG download is one writer (`export/svg.ts`); another vector format
- * is another writer over the same loop.
+ * the plan (`vectorPlan`) says where the picture at the bottom ends and
+ * which parts above it stay vectors, each kind says what it draws
+ * (`drawPart`, from its spec's `vector`), and a `VectorWriter` writes each
+ * in its format. The SVG download is one writer (`export/svg.ts`); another
+ * vector format is another writer over the same loop.
  */
-
-export type VectorPart = Exclude<SvgPart, { type: 'picture' }>;
 
 /** One vector format: what each part of the plan becomes, and the file. */
 export type VectorWriter<Mark> = {
@@ -20,8 +20,12 @@ export type VectorWriter<Mark> = {
   base(bitmap: ImageBitmap, sourceType: string): Promise<Mark>;
   /** Steps drawn on a clear picture the size of the file (see `cropToDrawn`). */
   picture(bitmap: ImageBitmap): Promise<Mark>;
-  /** A vector part; null when it goes in as a picture after all. */
-  vectors(part: VectorPart, image: Size): Promise<Mark | null>;
+  /**
+   * A vector part, drawn: its layers' marks (outlines traced through a
+   * `VectorTracer`, with their fills, strokes and shadows), each layer's
+   * opacity, a board's opacity, and a mask (clip path or layers).
+   */
+  vectors(part: DrawnPart, image: Size): Mark;
   /** The file, with the marks from the bottom up. */
   file(image: Size, marks: Mark[]): Blob;
 };
@@ -32,7 +36,7 @@ export async function writeVectorFile<Mark>(
   writer: VectorWriter<Mark>,
 ): Promise<Blob> {
   const work: Work = { live: () => !photo.dropped, status: () => {} };
-  const plan = svgPlan(photo.jobs);
+  const plan = vectorPlan(photo.jobs);
   const base = await pixelsAt(photo, plan.base, work);
   return reading([base.bitmap], async () => {
     const image = { width: base.bitmap.width, height: base.bitmap.height };
@@ -46,18 +50,20 @@ export async function writeVectorFile<Mark>(
         drawn.close();
       }
     };
-    const marks = [await writer.base(base.bitmap, photo.sourceType)];
+    const marks: Mark[] = [await writer.base(base.bitmap, photo.sourceType)];
     for (const part of plan.parts) {
       if (part.type === 'picture') {
         marks.push(await picture(part.start, part.end));
         continue;
       }
-      const vectors = await writer.vectors(part, image);
+      // What a layer loads to draw (text's outlines) may fail: a picture.
+      const drawn = await drawPart(part, image);
       marks.push(
-        vectors ??
-          (part.type === 'vector'
+        drawn
+          ? writer.vectors(drawn, image)
+          : part.type === 'vector'
             ? await picture(part.index, part.index)
-            : await picture(part.start, part.end)),
+            : await picture(part.start, part.end),
       );
     }
     return writer.file(image, marks);

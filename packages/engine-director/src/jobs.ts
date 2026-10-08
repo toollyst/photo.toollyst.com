@@ -1,5 +1,6 @@
 import {
   atStrength,
+  getLayerSpec,
   hasHeavyLayer,
   isLookOnly,
   layerKindOf,
@@ -151,16 +152,17 @@ export const jobsOf = (photo: Pick<PhotoDocument, 'steps' | 'groups'>) =>
   photo.steps.map((step) => jobOf(photo, step));
 
 /**
- * Whether the photo draws vector artwork (a shape or a path) that an SVG
- * file keeps as vectors, so saving it as SVG is worth offering.
+ * Whether the photo draws vector artwork that a vector file (SVG) keeps as
+ * vectors, so saving one is worth offering: a layer with an outline of its
+ * own (its spec's `outline`: a shape, a path). A color fill also stays a
+ * vector but alone is a tint, and text only when its font loads; neither
+ * makes a photo worth a vector file.
  */
 export const drawsVectors = (photo: Pick<PhotoDocument, 'steps' | 'groups'>) =>
   jobsOf(photo).some(
     (job) =>
       job.enabled &&
-      job.layers.some(
-        (layer) => layer.kind === 'shape' || layer.kind === 'path',
-      ),
+      job.layers.some((layer) => !!getLayerSpec(layer.kind)?.outline),
   );
 
 /**

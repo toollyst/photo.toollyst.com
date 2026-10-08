@@ -1,5 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { shapeOutline, shapeVector } from './vector';
 
 const outlined = (values: Record<string, unknown>) =>
   Number(values.strokeWidth) > 0;
@@ -22,6 +23,9 @@ export const shape = defineLayer({
   description:
     'Draws a shape over the photo: a rectangle, an ellipse, a line, a polygon, a star, an arrow or a speech bubble, filled with a color or a gradient, with a solid, dashed or dotted outline.',
   role: 'pixel',
+  content: true,
+  vector: shapeVector,
+  outline: shapeOutline,
   overlay: true,
   handles: { type: 'transform', prop: 'placement' },
   props: {

@@ -1,5 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { pathOutline, pathVector } from './vector';
 
 const gradient = (values: Record<string, unknown>) =>
   values.fillStyle === 'gradient';
@@ -27,6 +28,9 @@ export const path = defineLayer({
   description:
     'Draws a vector path, as a pen tool makes it: straight and curved lines, open or closed, filled and outlined.',
   role: 'pixel',
+  content: true,
+  vector: pathVector,
+  outline: pathOutline,
   overlay: true,
   handles: { type: 'transform', prop: 'placement' },
   props: {

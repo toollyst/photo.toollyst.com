@@ -1,5 +1,8 @@
 import {
   type FormValues,
+  type KindWith,
+  kindsWith,
+  layerIs,
   layerKindOf,
   type Stroke,
   valuesOf,
@@ -18,13 +21,13 @@ import { addLayer } from './layers';
  * content-aware fill whose mask is the area.
  */
 
-/** The engine's retouching layers, by kind. */
-export const RETOUCH_KINDS = ['clone', 'heal', 'inpaint', 'dodge'] as const;
-export type RetouchKind = (typeof RETOUCH_KINDS)[number];
+/** The engine's retouching layers, by kind: those whose spec says `retouch`. */
+export type RetouchKind = KindWith<'retouch'>;
+export const RETOUCH_KINDS: readonly RetouchKind[] = kindsWith('retouch');
 
 /** Whether a step is a retouching layer. */
 export const isRetouchStep = (step: { toolId: string }) =>
-  (RETOUCH_KINDS as readonly string[]).includes(layerKindOf(step.toolId) ?? '');
+  layerIs(layerKindOf(step.toolId) ?? '', 'retouch');
 
 /** Mask soft edge (% of the short side) a filled area gets: it reaches a little past the area and fades in. */
 export const FILL_FEATHER = 1;

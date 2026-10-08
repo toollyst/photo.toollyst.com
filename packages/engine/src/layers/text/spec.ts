@@ -2,6 +2,7 @@ import { prop } from '../../schema';
 import { defineLayer } from '../define';
 import { GOOGLE_FONT, GOOGLE_FONTS } from './fonts';
 import { anchoredBox, textAspect } from './layout';
+import { textVector } from './vector';
 
 const tiled = (values: Record<string, unknown>) => values.repeat === true;
 const single = (values: Record<string, unknown>) => values.repeat !== true;
@@ -48,6 +49,8 @@ export const text = defineLayer({
   description:
     'Writes text on the image: captions, memes, watermarks and date stamps. Uses fonts the device already has.',
   role: 'pixel',
+  content: true,
+  vector: textVector,
   overlay: true,
   handles: {
     type: 'transform',

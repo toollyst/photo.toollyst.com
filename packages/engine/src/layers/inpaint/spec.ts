@@ -13,6 +13,7 @@ export const inpaint = defineLayer({
   description:
     'Removes what is in the masked area, filling it from the picture around it. Set the area with the mask: a rectangle, an ellipse or brush strokes.',
   role: 'pixel',
+  retouch: true,
   overlay: true,
   props: {
     around: prop.number({

@@ -3,8 +3,8 @@ import {
   fitAspect,
   flipPlacement,
   isDistorted,
+  layerIs,
   materialize,
-  PICTURE_KINDS,
   type Placement,
   placementExtras,
   type Size,
@@ -121,7 +121,7 @@ function pictureOf(photo: PhotoDocument, stepId: string) {
   if (!step) return null;
   const tool = getTool(step.toolId);
   const [first] = tool ? materialize(tool, step) : [];
-  if (!first || !PICTURE_KINDS.includes(first.kind)) return null;
+  if (!first || !layerIs(first.kind, 'picture')) return null;
   const placed = placedBox(step);
   return placed ? { step, first, ...placed } : null;
 }

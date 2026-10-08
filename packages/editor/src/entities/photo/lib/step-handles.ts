@@ -2,8 +2,8 @@ import {
   boundKey,
   type FormValues,
   isFieldVisible,
+  layerIs,
   materialize,
-  PICTURE_KINDS,
   type Placement,
   parseAspect,
   type Rect,
@@ -59,7 +59,7 @@ export function stepHandles(step: ToolRequest, lab = false, image?: Size) {
     // The shape of what the box holds when its props tell, e.g. text.
     measured: layer && handles.aspect ? handles.aspect(layer.props) : 0,
     /** It draws a picture: ⌘-dragging a corner bends it (perspective). */
-    bends: !!layer && PICTURE_KINDS.includes(layer.kind),
+    bends: !!layer && layerIs(layer.kind, 'picture'),
     value: anchored ? anchored.value : readPath(layers, handles.path),
     /** Set while the text sits in a fixed spot: a drag also sets this prop to `free`. */
     anchored: anchored

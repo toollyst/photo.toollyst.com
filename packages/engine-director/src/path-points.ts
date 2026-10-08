@@ -23,6 +23,7 @@ import { getTool } from '@photo/engine-tools';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, withoutSteps } from './edit';
 import { placePath } from './place';
+import { PATH_TOOL } from './read';
 import { pathFits } from './text-path';
 
 /*
@@ -32,15 +33,13 @@ import { pathFits } from './text-path';
  * `get_photo` and the canvas count them.
  */
 
-const PATH = 'layer:path';
-
 /** A path step's path and box. Null for any other step. */
 export function pathStepOf(
   photo: PhotoDocument,
   stepId: string,
 ): { step: Step; path: PathData; placement: Placement } | null {
   const step = photo.steps.find((each) => each.id === stepId);
-  const tool = step?.toolId === PATH ? getTool(PATH) : undefined;
+  const tool = step?.toolId === PATH_TOOL ? getTool(PATH_TOOL) : undefined;
   if (!step || !tool) return null;
   const [layer] = materialize(tool, step);
   if (!layer) return null;

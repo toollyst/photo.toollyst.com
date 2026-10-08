@@ -8,6 +8,7 @@ export const clone = defineLayer({
   description:
     'Copies pixels from one part of the photo onto another with soft brush strokes, e.g. to cover a blemish or double an object.',
   role: 'pixel',
+  retouch: true,
   overlay: true,
   props: {
     strokes: prop.strokes({

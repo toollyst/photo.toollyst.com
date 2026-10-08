@@ -2,6 +2,7 @@ import {
   boxToImage,
   type FormValues,
   getLayerSpec,
+  layerKindOf,
   mapPath,
   materialize,
   type Outline,
@@ -10,14 +11,13 @@ import {
   type PathXY,
   type Placement,
   type Size,
-  shapePath,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import { type Edit, mixValues, replaceStep, withoutSteps } from './edit';
 import { placePath } from './place';
-import { BOARD_TOOL, inGroup, isStepLocked, isStepOn } from './read';
+import { BOARD_TOOL, inGroup, isStepLocked, isStepOn, PATH_TOOL } from './read';
 
 /*
  * Shapes and paths as outlines: a shape turned into a path (Convert to path),
@@ -27,52 +27,46 @@ import { BOARD_TOOL, inGroup, isStepLocked, isStepOn } from './read';
  * in pixels (any scale): a box's corners depend on its proportions.
  */
 
-const SHAPE = 'layer:shape';
-const PATH = 'layer:path';
+/** The outline its kind's spec gives a manual layer (`layer:<kind>`). */
+const outlineFor = (step: Step) =>
+  getLayerSpec(layerKindOf(step.toolId) ?? '')?.outline;
 
-/** A shape or path step's first layer props, every one filled in. */
+/** An outlined step's first layer props, every one filled in. */
 function propsOf(step: Step): Record<string, unknown> | null {
-  if (step.toolId !== SHAPE && step.toolId !== PATH) return null;
+  if (!outlineFor(step)) return null;
   const tool = getTool(step.toolId);
   const [layer] = tool ? materialize(tool, step) : [];
   return layer?.props ?? null;
 }
 
-/** The step's outline in 0–1 units of its box, with the box. */
-function outlineOf(
-  step: Step,
-  frame: Size,
-): { path: PathData; box: Placement; props: Record<string, unknown> } | null {
+/**
+ * The step's outline in 0–1 units of its box (its kind's `outline`), how
+ * it fills, and the box.
+ */
+function outlineOf(step: Step, frame: Size) {
+  const outline = outlineFor(step);
   const props = propsOf(step);
-  if (!props) return null;
+  if (!outline || !props) return null;
   const box = props.placement as Placement;
-  if (step.toolId === PATH) {
-    return { path: props.path as PathData, box, props };
-  }
   const size = {
     width: box.width * frame.width,
     height: box.height * frame.height,
   };
-  return {
-    path: shapePath(
-      props as { shape: string; points: number; depth: number; radius: number },
-      size,
-    ),
-    box,
-    props,
-  };
+  return { ...outline(props, size), box, props };
 }
 
-/** A shape that Convert to path turns into a path. */
+/**
+ * A layer that Convert to path turns into a path: one with an outline
+ * (its spec's `outline`), not a path already.
+ */
 export const isShapeStep = (step: Step | undefined): step is Step =>
-  step?.toolId === SHAPE;
+  !!step && step.toolId !== PATH_TOOL && !!outlineFor(step);
 
-/** A filled shape or path: one Combine shapes can work with. */
+/** A filled outline (a shape, a closed path): one Combine shapes can work with. */
 export function isCombinable(step: Step | undefined): step is Step {
-  const props = step ? propsOf(step) : null;
-  if (!props) return false;
-  if (step?.toolId === SHAPE) return props.shape !== 'line';
-  return (props.path as PathData).some((subpath) => subpath.closed);
+  // Closed or not does not depend on the box's size.
+  const outline = step ? outlineOf(step, { width: 1, height: 1 }) : null;
+  return !!outline && outline.path.some((subpath) => subpath.closed);
 }
 
 /**
@@ -111,7 +105,7 @@ export function convertToPath(
     // A line draws at least a hairline; the path only its outline.
     values.strokeWidth = Math.max(Number(props.strokeWidth) || 0, 0.1);
   }
-  const converted = replaceStep(step, PATH, values);
+  const converted = replaceStep(step, PATH_TOOL, values);
   return {
     label: 'Convert to path',
     steps: photo.steps.map((each) => (each.id === stepId ? converted : each)),
@@ -167,10 +161,7 @@ export function shapeOutlines(
     outlines.push({
       path: mapPath(outline.path, toFrame),
       // A shape has no holes of its own; a path keeps its rule.
-      fillRule:
-        step.toolId === PATH && outline.props.fillRule !== 'nonzero'
-          ? 'evenodd'
-          : 'nonzero',
+      fillRule: outline.fillRule,
     });
   }
   return { stepIds, outlines };
@@ -210,7 +201,7 @@ export function replaceWithPath(
     // Combined outlines never overlap themselves: even-odd keeps holes.
     fillRule: 'evenodd',
   };
-  const combined = replaceStep(bottom, PATH, values);
+  const combined = replaceStep(bottom, PATH_TOOL, values);
   // The others go, and a layer they leave empty with them.
   const steps = withoutSteps(
     {

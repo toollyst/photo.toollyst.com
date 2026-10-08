@@ -1,20 +1,9 @@
-import { type FormValues, layerKindOf } from '@photo/engine';
+import { type FormValues, layerIs, layerKindOf } from '@photo/engine';
 
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
 import { addBoard, insertStep } from './edits';
 import { BOARD_TOOL, groupSpan, insertionIndex, selectedBoard } from './read';
-
-/** What goes on a layer rather than changing what is under it. */
-const CONTENT = new Set([
-  'text',
-  'image',
-  'shape',
-  'path',
-  'fill',
-  'gradient',
-  'paint',
-]);
 
 /** `Layer 3` for a photo with two layers already. */
 export const nextLayerName = (photo: Pick<PhotoDocument, 'groups'>) =>
@@ -53,7 +42,8 @@ export function addLayer(
     });
   }
   const kind = layerKindOf(choice.toolId);
-  if (kind && CONTENT.has(kind)) {
+  // Content (its spec says so) goes on a layer of its own.
+  if (kind && layerIs(kind, 'content')) {
     return addBoard(photo, {
       name: choice.name,
       contents: [{ toolId: choice.toolId, values: choice.values }],

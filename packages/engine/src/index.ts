@@ -97,7 +97,6 @@ export {
   moveCorner,
   normalizeCorners,
   normalizeWarp,
-  PICTURE_KINDS,
   pictureMap,
   placeContext,
   placementAffine,
@@ -155,7 +154,15 @@ export {
   type Subpath,
   tracePath,
 } from './core/vector-path';
-export { getLayerSpec, type LayerKind, layerSpecs } from './layers';
+export {
+  getLayerSpec,
+  type KindWith,
+  kindsWith,
+  type LayerFlag,
+  type LayerKind,
+  layerIs,
+  layerSpecs,
+} from './layers';
 export { LAYOUT_OPTIONS, LAYOUTS } from './layers/collage/spec';
 export {
   BLEND_MODES,

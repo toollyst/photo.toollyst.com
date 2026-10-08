@@ -100,11 +100,11 @@ edit combinator outside engine-director.
 | B | **Done** (the export loop is `render/export/vector-file.ts`: `writeVectorFile` + a `VectorWriter`; `drawOnClear` in `pipeline.ts`, `cropToDrawn` in `drawn.ts`, `fillBox`/`softenAndInvert` in `mask.ts`). Split the worker: `render/cache.ts` (pins, trim using `jobRefs`), `render/pipeline.ts` (`compose`, `computeBoard`, `drawOnClear`), `render/export/{svg,pdf,tiles}.ts`, `render/bake.ts`; one `cropToDrawn()`; shared mask shapes for `mask.ts` and `area.ts` | engine `src/render/*` only | engine render/svg tests; e2e bake, svg, areas | — |
 | A ✅ | Done: `core/affine.ts` (`Affine`, `multiplyAffine`, `applyAffine`/`affinePoint`, `invertAffine`, translate/rotate/scale/skew, `decomposeAffine`) replaced `Matrix` in `svg/import` and the copy in `placement.ts` (which re-exports the three `vector-path.ts` reads); `core/paint-geometry.ts` (`fillOf`, `gradientLine`, `dashPattern`) feeds `layers/paint.ts` and `svg/vectors.ts`, with a radial fill; SVG import keeps clip paths (vector masks) and radial gradients | engine `core/placement.ts`, `svg/import/*`, `layers/paint.ts`, `svg/vectors.ts` (not `core/vector-path.ts`) | engine svg and placement tests | — |
 | D | MCP seam: one edit-and-diff helper; strokes via `propInput`; write.ts split by concern; `DocumentDeps` split; `check` on `turnedBounds` and one `placedItems`; one catalogue view for JSON and help; window ports implemented once with async orchestrators in engine-director for editor and MCP; `arrange` (grid, circle, center) as a tool | director-providers, `testing/index.ts`, editor-assistant `model/director.ts`, editor `area-selection`, `combine-shapes`, `canvas-handles/lib/placed-items.ts`, engine-director | director-providers tests; e2e agent | C |
-| F | Capabilities on `LayerSpec` (`vector`, `picture`, `content`, `retouch`) replacing the kind lists and chains | `layers/define.ts`, kind specs, `svg/*`, engine-director | svg tests, engine-director, locale-ko | A, C |
-| F4b | Vector PDF: `svgPlan` → format-neutral `vectorPlan`, `PdfPathWriter implements ShapeTracer`, B's export loop and `cropToDrawn`, A's paint geometry | engine | engine tests; e2e | A, B, F |
+| F | **Done** (see "F, done" below). Capabilities on `LayerSpec` (`vector`, `picture`, `content`, `retouch`) replacing the kind lists and chains | `layers/define.ts`, kind specs, `svg/*`, engine-director | svg tests, engine-director, locale-ko | A, C |
+| F4b | Vector PDF: a `VectorWriter` over `vectorPlan` (done in F) whose `vectors` writes each `DrawnPart`'s marks, `PdfPathWriter implements VectorTracer`, B's export loop and `cropToDrawn`, A's paint geometry | engine | engine tests; e2e | A, B, F |
 | F4a | PSD import/export: rasters by `drawOnClear` + `cropToDrawn`, boards by `aloneJobs`, values by `mixValues`, masks by `AreaMask`, one `Edit` like `importSvgLayers`, `bitmapStep`, `placePath` | engine, engine-director, editor, director-providers | new tests; e2e | B, C |
 
-Gaps that fall out: board bent like a picture (F + B), SVG import radial
+Gaps that fall out: board bent like a picture (F + B; left in F, see below), SVG import radial
 gradients and clip paths (done in A; its point mapping now uses C's
 `mapPath`), trim through clips (B, done), heaviness through clips (C, done),
 `check` on slanted boxes (D).
@@ -151,3 +151,55 @@ Left, and why:
   `withoutSteps` is there if that should change.
 - editor `canvas-handles/ui/path-handles.tsx` shifts a point's handles
   itself; it keeps `null` handles, a UI concern left alone.
+
+## F, done (2026-10-08)
+
+What a kind can do is on its spec (`layers/define.ts`); code asks the spec:
+
+- `vector?: VectorLayer` (`layers/vector.ts`): `draw(props, image, loaded?)`
+  → `VectorDrawing { place, marks }`, each mark a `trace(VectorTracer)`
+  with `fill` (`Fill`), `fillRule`, `stroke` (`VectorStroke`, dashes
+  resolved) and `shadow`; `can(props)` and `load(props, image)` for text,
+  whose outlines load. Declared in `shape/`, `path/`, `fill/`, `text/`
+  `vector.ts`. Replaced `VECTOR_KINDS`, `vectorMarkup`'s kind chain
+  (`shapeMarkup`, `pathMarkup`, `textMarkup`, the fill `<rect>`, now a
+  path), the plan's `VECTOR_KINDS`/`isOutlinable` checks and the worker's
+  `layer.kind === 'text'` load in `svgVectors`.
+- `outline?: LayerOutline` (`(props, box) → { path, fillRule }`, 0–1 of
+  the box) on shape and path: replaced `SHAPE`/`PATH` and `outlineOf` in
+  `paths.ts` (`isShapeStep`, `isCombinable`, `shapeOutlines`' rule) and
+  the kinds in `drawsVectors`. The tools a conversion makes are
+  `PATH_TOOL`/`SHAPE_TOOL` in `read.ts` (`text-path.ts`, `path-points.ts`).
+- Flags `picture`, `content`, `retouch`, looked up by `layerIs`,
+  `kindsWith` and the type `KindWith<F>` (defineLayer keeps declared
+  types): replaced `PICTURE_KINDS` (`distort.ts`, editor `step-handles.ts`),
+  `CONTENT` (engine-director `layers.ts`; the audit said engine-tools) and
+  `RETOUCH_KINDS`/`RetouchKind` (now derived, still exported).
+- `drawsVectors` vs `fill`: kinds with an `outline` (shape, path). A fill
+  stays a vector in the file, but alone it is a tint and the file would be
+  the photo plus a rectangle, so it is not offered (unchanged behaviour,
+  tested).
+- Format-neutral: `svg/plan.ts` → `vector/plan.ts` (`vectorPlan`,
+  `PlanPart`, `VectorPart`, `VectorClip`); `vector/drawing.ts`
+  (`layerDrawing`, `drawPart` → `DrawnPart`) loads and draws each part, so
+  `VectorWriter.vectors(part: DrawnPart, image)` only writes marks and is
+  no longer async or nullable (the loop falls back to a picture).
+- Tests: engine `test/layers/capabilities.test.ts` registers a kind and
+  engine-director `test/capabilities.test.ts` patches specs, showing each
+  capability alone switches it on.
+
+Left, and why:
+
+- **Board bent like a picture**: not clean here. A board has no props of
+  its own and no box; bending one needs a stored corners/warp (a new prop
+  kind or a hidden `prop.transform`, shown in Properties, MCP schemas and
+  locale-ko), the box to bend from (what is drawn, which changes as items
+  move), canvas handles on `GroupHandles`, `vectorPlan` treating a bent
+  board as a picture, and `reshape` reaching boards (D's providers). The
+  worker part is small: in `computeBoard`, `drawDistorted(buffer, box,
+  size)` before `blendOver`.
+- `bitmap` is not `content`, as before (`CONTENT` left it out): Pixels come
+  from baking or import, already on a board. Declaring it is one line.
+- `textStepProps` (`kind === 'text'`) and `svg-import.ts`'s tool ids name
+  one kind on purpose; `layout.ts`, director-providers and the editor's
+  `draw.ts`/`draw-overlay.tsx` kind checks are D's or UI.

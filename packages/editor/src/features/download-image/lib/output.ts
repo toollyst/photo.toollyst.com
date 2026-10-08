@@ -43,7 +43,7 @@ export async function downloadOutput(
 
 /**
  * The photo as an SVG file, full size: shapes and paths on top stay
- * vectors, the rest goes in as pictures (the engine's `svgPlan`).
+ * vectors, the rest goes in as pictures (the engine's `vectorPlan`).
  */
 async function svgOf(photoId: string) {
   const latest = await latestResults(photoId);
