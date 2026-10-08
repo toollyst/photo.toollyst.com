@@ -10,6 +10,7 @@
     "start": "electron .",
     "typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p electron",
     "test:e2e": "playwright test",
+    "bench": "turbo run build --filter=@photo/desktop && playwright test -c bench/playwright.config.ts",
     "package": "pnpm build && electron-builder --mac --publish never"
   },
   "dependencies": {

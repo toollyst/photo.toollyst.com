@@ -1,0 +1,138 @@
+// The token benchmark: each task launches the app on its own data folder
+// and port, pairs "Claude Code" in Change directly, lets it use one folder,
+// opens the task's photos, and hands the task to Claude Code headless
+// (`claude -p`). Then a checker reads the document over MCP and says
+// whether it was done. One result file per task; global-teardown.ts sums
+// them up. It costs the person's Claude usage: run it on purpose
+// (docs/bench/README.md).
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { connectHttp } from '@photo/director-http/testing';
+import type { ElectronApplication } from '@playwright/test';
+
+import {
+  test as e2e,
+  expect,
+  openConnections,
+  openPhotos,
+  pairAgent,
+} from '../test-e2e/fixtures';
+import { runClaude } from './claude';
+import { resultsFolder, type TaskResult } from './report';
+import { TASKS } from './tasks';
+
+/** How long a task may take, and how many turns, unless it says. */
+const TIMEOUT = 10 * 60_000;
+const MAX_TURNS = 40;
+
+const test = e2e.extend({
+  // The app's console errors are recorded, not a failure: the run is judged
+  // by its result.
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from this pattern.
+  consoleErrors: async ({}, use) => {
+    await use([]);
+  },
+  // Apart from the end-to-end tests' ports.
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from this pattern.
+  mcpPort: async ({}, use, testInfo) => {
+    await use(18_900 + testInfo.workerIndex);
+  },
+});
+
+/**
+ * The system's dialogs: the first open dialog picks `folder` (the folder
+ * the agent may use), every other one is cancelled, so a run never waits
+ * on a person.
+ */
+async function answerDialogs(app: ElectronApplication, folder: string) {
+  await app.evaluate(({ dialog }, folder) => {
+    let open: string[] | null = [folder];
+    dialog.showOpenDialog = (async () => {
+      const filePaths = open;
+      open = null;
+      return filePaths
+        ? { canceled: false, filePaths }
+        : { canceled: true, filePaths: [] };
+    }) as typeof dialog.showOpenDialog;
+    dialog.showSaveDialog = (async () => ({
+      canceled: true,
+      filePath: '',
+    })) as typeof dialog.showSaveDialog;
+  }, folder);
+}
+
+// Electron's own Node mode (VS Code's shell sets it) would start no window.
+delete process.env.ELECTRON_RUN_AS_NODE;
+
+const only = process.env.BENCH_TASKS?.split(',').map((id) => id.trim());
+
+for (const task of TASKS) {
+  if (only && !only.includes(task.id)) continue;
+
+  test(task.id, async ({ launch, consoleErrors }, testInfo) => {
+    const timeoutMs = task.timeoutMs ?? TIMEOUT;
+    testInfo.setTimeout(timeoutMs + 5 * 60_000);
+    const results = resultsFolder();
+    mkdirSync(results, { recursive: true });
+
+    const { app, page } = await launch();
+    const folder = mkdtempSync(join(tmpdir(), 'photo-bench-files-'));
+    await answerDialogs(app, folder);
+    const { url, token } = await pairAgent(
+      page,
+      'Claude Code',
+      'Change directly',
+    );
+    await openConnections(page);
+    await page.getByRole('button', { name: 'Add a folder…' }).click();
+    await expect(
+      page.getByRole('list', { name: 'Folders Claude Code may use' }),
+    ).toContainText(folder);
+    await page.keyboard.press('Escape');
+
+    const photos = task.photos?.() ?? [];
+    if (photos.length) await openPhotos(page, photos);
+    const agent = await connectHttp(url, token);
+    const context = { agent, page, folder, photos };
+    await task.setup?.(context);
+
+    const prompt = task.prompt(context);
+    const run = await runClaude({
+      prompt,
+      url,
+      token,
+      maxTurns: task.maxTurns ?? MAX_TURNS,
+      timeoutMs,
+      log: join(results, `${task.id}.jsonl`),
+    });
+
+    let problems: string[];
+    try {
+      problems = await task.check(context);
+    } catch (error) {
+      problems = [`checker: ${(error as Error).message}`];
+    }
+    if (!run.connected) problems.unshift('Claude Code never connected');
+
+    const result: TaskResult = {
+      task: task.id,
+      title: task.title,
+      prompt,
+      ok: problems.length === 0,
+      problems,
+      ...run,
+      consoleErrors: [...consoleErrors],
+    };
+    writeFileSync(
+      join(results, `${task.id}.json`),
+      `${JSON.stringify(result, null, 2)}\n`,
+    );
+    testInfo.annotations.push({
+      type: result.ok ? 'done' : 'not done',
+      description: problems.join('; ') || run.said,
+    });
+    await agent.close().catch(() => {});
+  });
+}
