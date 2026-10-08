@@ -196,3 +196,34 @@ describe('project files', () => {
     expect(isProjectFile(new File([''], 'trip.zip'))).toBe(false);
   });
 });
+
+describe('how a sample was made', () => {
+  const making = {
+    by: 'ai' as const,
+    asked: 'A poster',
+    steps: [{ label: 'Pixels', tool: 'layer', document: DOCUMENT }],
+  };
+
+  it('comes back with every moment', async () => {
+    const back = await unpackProject(
+      await packProject({ ...project(), making }),
+    );
+    expect(back.making).toEqual(making);
+  });
+
+  it('packs the pixels a moment draws even when the photo no longer does', async () => {
+    const back = await unpackProject(
+      await packProject({
+        ...project(),
+        document: { ...DOCUMENT, steps: [] },
+        making,
+      }),
+    );
+    expect([...back.assets.keys()]).toEqual(['asset-1']);
+  });
+
+  it('is left out of files without one', async () => {
+    const back = await unpackProject(await packProject(project()));
+    expect(back.making).toBeUndefined();
+  });
+});

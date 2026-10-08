@@ -137,6 +137,14 @@ export {
   placedItems,
 } from './layout';
 export {
+  type Making,
+  type MakingStep,
+  makingAssets,
+  readMaking,
+  type SavedMaking,
+  savedMaking,
+} from './making';
+export {
   editPathPoints,
   extendPath,
   joinPaths,
