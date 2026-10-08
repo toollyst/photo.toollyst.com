@@ -173,6 +173,7 @@ export {
   useLayerShortcuts,
   usePicked,
 } from './features/edit-steps';
+export { tracePhoto } from './features/image-trace';
 export {
   canMakeOne,
   handleMakeOne,

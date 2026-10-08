@@ -1,11 +1,18 @@
-// Vectors as tools: combining shapes, a path's points, and SVG drawings
-// brought in as layers (through open_image). Text into shapes is `layer`'s
-// to_path (layer.ts).
+// Vectors as tools: combining shapes, a path's points, Image Trace, and
+// SVG drawings brought in as layers (through open_image). Text into shapes
+// is `layer`'s to_path (layer.ts).
 // Edits go to the window as every other edit does; opening an SVG as a new
 // photo is done at once.
 
 import { jsonResult, type Tool, type ToolContext, tool } from '@photo/director';
-import { PATH_OPS, type PathEnd, readSvg } from '@photo/engine';
+import {
+  MAX_TRACE_COLORS,
+  MIN_TRACE_COLORS,
+  PATH_OPS,
+  type PathEnd,
+  readSvg,
+  TRACE_PRESETS,
+} from '@photo/engine';
 import {
   combineFlow,
   type Edit,
@@ -16,6 +23,7 @@ import {
   type PathPointEdit,
   type PhotoDocument,
   pathStepOf,
+  traceFlow,
 } from '@photo/engine-director';
 import { z } from 'zod';
 
@@ -130,6 +138,66 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             `Combining takes two or more filled shapes or paths that are shown and not locked; ${problem.problem === 'too-few' ? problem.count : 0} of these are.`,
         );
         return edit(context, photo.id, ready.make, added);
+      },
+    }),
+    tool({
+      name: 'trace',
+      title: 'Image Trace',
+      description:
+        'Traces the photo as it shows, or one layer alone (from), into filled vector paths on a new layer on top, as Illustrator’s Image Trace: logo (flat art, few colors), sketch (black lines and ink), photo (a poster of flat color regions). Each color is one path (or a few); a white ground is a path too, remove it if not wanted. The tracer loads once (under 1 MB). Returns the new layerId and each path’s stepId and fill.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          preset: z.enum(TRACE_PRESETS).describe('What the picture is.'),
+          colors: z
+            .number()
+            .int()
+            .min(MIN_TRACE_COLORS)
+            .max(MAX_TRACE_COLORS)
+            .nullable()
+            .describe(
+              'The most colors; null for 6 (logo) or 16 (photo). Not for sketch.',
+            ),
+          from: z
+            .string()
+            .min(1)
+            .nullable()
+            .describe(
+              'A stepId or layer groupId traced alone; null for what shows.',
+            ),
+        })
+        .describe('What to trace, and how.'),
+      run: async ({ photoId, preset, colors, from }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const ready = preparedOr(
+          await traceFlow(
+            photo.document,
+            {
+              preset,
+              ...(colors === null ? {} : { colors }),
+              ...(from === null ? {} : { from }),
+            },
+            deps.ports(context, photo.id),
+          ),
+          (problem) =>
+            problem.problem === 'too-detailed'
+              ? `Too detailed: ${problem.points} points. Use fewer colors, or the logo preset.`
+              : problem.problem === 'nothing'
+                ? `There is no layer ${from}.`
+                : 'Nothing was traced: the picture is empty there.',
+        );
+        return edit(context, photo.id, ready.make, (after, made) => ({
+          layerId: made.result.layerId,
+          // Which path is which color, e.g. to remove a white ground.
+          paths: made.result.stepIds.map((stepId) => ({
+            stepId,
+            fill: String(
+              after.steps.find((step) => step.id === stepId)?.values.fill,
+            ),
+          })),
+        }));
       },
     }),
     tool({

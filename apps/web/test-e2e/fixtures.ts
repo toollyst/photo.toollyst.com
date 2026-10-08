@@ -322,6 +322,35 @@ export async function stubAgPsd(page: Page) {
 }
 
 /**
+ * Serves VTracer's WebAssembly, which the render worker downloads from
+ * jsDelivr for Image Trace, from node_modules at the same pinned version
+ * (so its hash checks out). Returns how many times it was asked for.
+ */
+export async function stubVtracer(page: Page) {
+  const wasm = readFileSync(
+    join(
+      dirname(require.resolve('@visioncortex/vtracer/package.json')),
+      'pkg/vtracer_wasm_bg.wasm',
+    ),
+  );
+  const asked = { count: 0 };
+  await page
+    .context()
+    .route(
+      'https://cdn.jsdelivr.net/npm/@visioncortex/vtracer@*/**',
+      (route) => {
+        asked.count++;
+        return route.fulfill({
+          contentType: 'application/wasm',
+          headers: { 'Access-Control-Allow-Origin': '*' },
+          body: wasm,
+        });
+      },
+    );
+  return asked;
+}
+
+/**
  * Puts model files where the editor keeps models (OPFS), as a past download
  * left them, so nothing downloads: files of zeros the right size, written
  * as each page loads (before any photo is opened). Call before the page opens.

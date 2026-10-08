@@ -93,6 +93,13 @@ export const editorShell: Messages = {
   'One face was found in this photo.': '이 사진에서 얼굴 하나를 찾았습니다.',
   '{count} faces were found in this photo.':
     '이 사진에서 얼굴 {count}개를 찾았습니다.',
+  'Could not trace the image': '이미지를 추적하지 못했습니다',
+  'The image tracer did not load. Check the connection and try again.':
+    '이미지 추적 도구를 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
+  'Too detailed to trace': '너무 세밀해서 추적하지 못했습니다',
+  'Try fewer colors, or the Logo preset.':
+    '색 수를 줄이거나 로고 프리셋을 쓰세요.',
+  'Nothing to trace': '추적할 그림이 없습니다',
   'Could not make shapes of the text': '글자를 모양으로 바꾸지 못했습니다',
   'Only text in one of the Google fonts can become shapes, and not when it repeats across the photo. Pick a Google font in Font.':
     'Google 글꼴로 쓴 글자만 모양으로 바꿀 수 있고, 사진 전체에 반복하는 글자는 바꿀 수 없습니다. 글꼴에서 Google 글꼴을 고르세요.',

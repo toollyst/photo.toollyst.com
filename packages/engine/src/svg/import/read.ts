@@ -252,7 +252,10 @@ class Reader {
   private dropped = 0;
   private using = new Set<XmlElement>();
 
-  constructor(root: XmlElement) {
+  constructor(
+    root: XmlElement,
+    private readonly maxItems: number,
+  ) {
     this.index(root);
   }
 
@@ -463,7 +466,7 @@ class Reader {
   }
 
   add(group: SvgGroup, item: SvgItem, clip: PathData | undefined) {
-    if (this.count >= MAX_SVG_ITEMS) {
+    if (this.count >= this.maxItems) {
       this.dropped++;
       return;
     }
@@ -1061,9 +1064,13 @@ function viewBoxMatrix(
 /**
  * An SVG file's drawing: its size from width and height (or the viewBox),
  * and its items in groups: each top-level `<g>` one group, the items
- * between them together. Throws when it is not an SVG file.
+ * between them together, at most `maxItems` (more are left out and named
+ * in `skipped`). Throws when it is not an SVG file.
  */
-export function readSvg(text: string): SvgDrawing {
+export function readSvg(
+  text: string,
+  { maxItems = MAX_SVG_ITEMS }: { maxItems?: number } = {},
+): SvgDrawing {
   const root = parseXml(text);
   if (root.name !== 'svg') throw new Error('Not an SVG file: it has no <svg>.');
   const box = numbersOf(root.attrs.viewBox ?? '');
@@ -1072,7 +1079,7 @@ export function readSvg(text: string): SvgDrawing {
     length(root.attrs.width, hasBox ? box[2] : 300) ?? (hasBox ? box[2] : 300);
   const height =
     length(root.attrs.height, hasBox ? box[3] : 150) ?? (hasBox ? box[3] : 150);
-  const reader = new Reader(root);
+  const reader = new Reader(root, maxItems);
   const top: Context = {
     matrix: viewBoxMatrix(root, width, height),
     style: reader.styleOf(root, {}),
@@ -1104,6 +1111,6 @@ export function readSvg(text: string): SvgDrawing {
   }
   const groups = reader.groups.filter((group) => group.items.length);
   const skipped = [...reader.skipped];
-  if (reader.extra) skipped.push(`shapes past the first ${MAX_SVG_ITEMS}`);
+  if (reader.extra) skipped.push(`shapes past the first ${maxItems}`);
   return { width, height, groups, skipped };
 }

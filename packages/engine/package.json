@@ -23,6 +23,7 @@
   "devDependencies": {
     "@photo/config": "workspace:*",
     "@types/react": "^19.3.0",
+    "@visioncortex/vtracer": "1.0.0-alpha.4",
     "opentype.js": "2.0.0",
     "paper": "0.12.18"
   }

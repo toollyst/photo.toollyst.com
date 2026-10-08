@@ -188,8 +188,11 @@ const drawOf = (
   invert: area.invert,
 });
 
-/** The steps whose result is the picture the layers draw: what an area sits on. */
-const visibleJobs = (photo: Pick<PhotoDocument, 'steps' | 'groups'>) =>
+/**
+ * The steps whose result is the picture as it shows, before export
+ * settings: what an area sits on, and what a trace looks at.
+ */
+export const visibleJobs = (photo: Pick<PhotoDocument, 'steps' | 'groups'>) =>
   photo.steps
     .slice(0, zoneSpans(photo).layer[1])
     .map((step) => jobOf(photo, step));

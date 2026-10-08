@@ -3,7 +3,7 @@
 // write). With it the providers run with no store and no render worker.
 
 import type { JsonValue, ToolContext } from '@photo/director';
-import type { AreaJob } from '@photo/engine';
+import type { AreaJob, TraceJob, TraceSettings } from '@photo/engine';
 import {
   combinePaths,
   isOutlinable,
@@ -66,6 +66,19 @@ export function faceAt(x: number, y: number, size = 0.3): number[] {
   ].map((n) => Math.round(n * 10000) / 10000);
 }
 
+/**
+ * What the tracer gives for a picture here, as VTracer writes a trace: a
+ * white ground with a hole, a red disc where the hole is, and a blue
+ * square, 200 × 150.
+ */
+export const TRACED_SVG = `<?xml version="1.0" encoding="UTF-8"?>
+<!-- Generator: visioncortex VTracer 1.0.0-alpha.4 -->
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="150">
+<path d="M0,0L200,0L200,150L0,150ZM20,20L60,20L60,60L20,60Z" fill="#FFFFFF"/>
+<path d="M40,20C51,20,60,29,60,40C60,51,51,60,40,60C29,60,20,51,20,40C20,29,29,20,40,20Z" fill="#DC1414"/>
+<path d="M120,40L180,40L180,100L120,100Z" fill="#1428DC"/>
+</svg>`;
+
 const EMPTY: PhotoDocument = {
   steps: [],
   groups: {},
@@ -99,6 +112,8 @@ export type MemoryWindow = DocumentDeps &
     areas: { photoId: string; job: AreaJob }[];
     /** The faces the face model finds on each photo (`faceAt`); none if not set. */
     faces: Map<string, number[][]>;
+    /** Every trace asked for, in order; each gives TRACED_SVG. */
+    traced: { photoId: string; job: TraceJob; settings: TraceSettings }[];
     activeId: string | null;
     renamed: Record<string, string>;
     /**
@@ -142,6 +157,7 @@ export function createMemoryWindow(
     baked: [],
     areas: [],
     faces: new Map(),
+    traced: [],
     modelItems_: [
       {
         item: 'faces',
@@ -380,6 +396,10 @@ export function createMemoryWindow(
           return `mask-${window.areas.length}`;
         },
         faces: async () => window.faces.get(photoId) ?? [],
+        async trace(job, settings) {
+          window.traced.push({ photoId, job, settings });
+          return TRACED_SVG;
+        },
       };
     },
     history(_context, photoId, action) {

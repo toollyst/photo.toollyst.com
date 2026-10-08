@@ -67,8 +67,8 @@ export async function areaPixels(
 /**
  * What this window does for an edit of a photo (engine-director's flows):
  * paper.js from the CDN to combine outlines, a font's files for letters,
- * the render worker to draw pixels on the photo as it is computed now, the
- * face model on the picture under the layers. The
+ * the render worker to draw pixels on the photo as it is computed now (and
+ * to trace them), the face model on the picture under the layers. The
  * editor's features and the agent's tools (editor-assistant) use the same.
  */
 export function photoPorts(photoId: string): PhotoPorts {
@@ -102,6 +102,12 @@ export function photoPorts(photoId: string): PhotoPorts {
       } finally {
         bitmap.close();
       }
+    },
+    async trace(job, settings) {
+      await computed();
+      // The worker traces the photo's pixels, so it must have it open.
+      void renderEngine.open(photoId, photo.source.blob);
+      return renderEngine.trace(photoId, job, settings);
     },
   };
 }

@@ -243,6 +243,18 @@ export {
 } from './text-look';
 export { convertTextToPath, pathFits, textStepProps } from './text-path';
 export {
+  addTrace,
+  drawingPoints,
+  joinColors,
+  MAX_TRACE_POINTS,
+  TRACE_ITEMS,
+  TRACE_NAME,
+  type Traced,
+  type TraceRequest,
+  traceFlow,
+  traceJob,
+} from './trace';
+export {
   type GroupTransform,
   placedBounds,
   transformBox,

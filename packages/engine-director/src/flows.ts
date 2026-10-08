@@ -12,6 +12,8 @@ import {
   type PathOp,
   type Size,
   type TextOutline,
+  type TraceJob,
+  type TraceSettings,
 } from '@photo/engine';
 
 import {
@@ -62,6 +64,11 @@ export type PhotoPorts = {
    * the face model on the device: each face's kept points (`facePoints`, 0–1).
    */
   faces(): Promise<number[][]>;
+  /**
+   * A picture (`job`: what shows, or a layer alone) traced into vector
+   * shapes: an SVG file's text, in pixels of the copy traced.
+   */
+  trace(job: TraceJob, settings: TraceSettings): Promise<string>;
 };
 
 /** Why a flow has nothing to give. */
@@ -76,6 +83,8 @@ export type FlowProblem =
   | { problem: 'too-long' }
   /** There is no face number so-and-so: `count` faces were found. */
   | { problem: 'no-face'; count: number }
+  /** A trace with more points than the layers hold well: fewer colors would do. */
+  | { problem: 'too-detailed'; points: number }
   /** The text's letters can't be outlines. */
   | OutlineProblem;
 

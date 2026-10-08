@@ -220,6 +220,11 @@ const CAPABILITIES: {
     names: ['item', '"download"', '"update"', '"remove"'],
   },
   {
+    what: 'trace a picture into vector shapes (Image Trace)',
+    tool: 'trace',
+    names: ['"logo"', '"sketch"', '"photo"', 'colors', 'from'],
+  },
+  {
     what: 'edit a path’s points',
     tool: 'edit_path',
     names: [
