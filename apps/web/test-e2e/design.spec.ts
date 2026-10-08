@@ -111,7 +111,6 @@ test('a gradient fill runs from one color to the other', async ({ page }) => {
 });
 
 const green = ([r, g, b]: number[]) => g > 150 && r < 90 && b < 90;
-const blue = ([r, g, b]: number[]) => b > 150 && r < 90 && g < 90;
 
 test('a gradient runs through every color between its ends', async ({
   page,
