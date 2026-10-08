@@ -89,7 +89,12 @@ export {
   FIXED_ASPECT_OPTIONS,
   FORMAT_OPTIONS,
 } from './layers/options';
-export { hasHeavyLayer, isHeavyLayer, photoRefs } from './layers/refs';
+export {
+  assetRefs,
+  hasHeavyLayer,
+  isHeavyLayer,
+  photoRefs,
+} from './layers/refs';
 export { REGION_PROPS } from './layers/region';
 export { type ResizeProps, resizeTarget } from './layers/resize/spec';
 export { atStrength, isLookOnly } from './layers/strength';
@@ -103,6 +108,7 @@ export {
   renderEngine,
 } from './render/client';
 export type {
+  BakeReport,
   DocumentReport,
   FrameKey,
   OutputReport,
@@ -113,6 +119,7 @@ export type {
   TileReport,
 } from './render/protocol';
 export {
+  type AssetProp,
   type BooleanProp,
   type ColorProp,
   type CurveProp,

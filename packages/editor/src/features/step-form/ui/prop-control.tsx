@@ -442,6 +442,18 @@ function PathControl({ id, value }: { id: string; value: PathData }) {
   );
 }
 
+/** Kept pixels are made by merging or rasterizing, not typed: where to change them. */
+function AssetControl({ id }: { id: string }) {
+  const t = useT();
+  return (
+    <output id={id} className="text-xs text-muted-foreground">
+      <p className="[overflow-wrap:anywhere]">
+        {t('Move, resize or turn them on the canvas.')}
+      </p>
+    </output>
+  );
+}
+
 type PropControlProps = {
   id: string;
   spec: PropSpec;
@@ -569,6 +581,8 @@ export function PropControl({
           value={value as Lut}
           onChange={onChange}
         />
+      ) : spec.type === 'asset' ? (
+        <AssetControl id={id} />
       ) : spec.type === 'path' ? (
         <PathControl
           id={id}

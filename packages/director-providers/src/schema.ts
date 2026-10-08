@@ -223,6 +223,8 @@ export function propInput(spec: PropSpec): z.ZodType | null {
     }
     case 'strokes':
     case 'lut':
+    // Pixels come from merging or rasterizing (the layer tool), not typed.
+    case 'asset':
       return null;
   }
 }

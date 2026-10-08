@@ -81,6 +81,21 @@ export type PreviewReport = {
   height: number;
 };
 
+/**
+ * Steps drawn into pixels of their own (merge, rasterize, stamp): the
+ * picture cut to what they drew, as a PNG, and where it sits on the frame.
+ */
+export type BakeReport = {
+  blob: Blob;
+  /** The cut, in pixels of the frame. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** The frame the steps were drawn on. */
+  frame: Size;
+};
+
 /** A node whose pixels can be fetched: the source or a step. */
 export type FrameKey = 'source' | (string & {});
 
@@ -122,6 +137,25 @@ export type WorkerRequest =
    * rest goes in as pictures (see `svgPlan`).
    */
   | { type: 'svg'; id: number; photoId: string }
+  /**
+   * Pixels kept apart from the steps (an asset), by id, for the layers that
+   * draw them; `null` forgets them. Assets never change, so an id always
+   * means the same pixels.
+   */
+  | { type: 'asset'; assetId: string; blob: Blob | null }
+  /**
+   * Draws `draw` at full size over the result of `under` (the photo's steps
+   * below them), or over a clear picture the same size when `clear`, and
+   * replies with a BakeReport, or null when nothing was drawn.
+   */
+  | {
+      type: 'bake';
+      id: number;
+      photoId: string;
+      under: StepJob[];
+      draw: StepJob[];
+      clear: boolean;
+    }
   /** Stops waiting to settle and computes at full size now. */
   | { type: 'flush'; photoId: string }
   | { type: 'drop'; photoId: string };

@@ -143,6 +143,11 @@ export type RenderContext = {
    */
   photo: (photoId: string) => ImageBitmap | null;
   /**
+   * Pixels kept apart from the steps (an asset), decoded, or null when this
+   * worker has none by that id. Draw them right away, before another await.
+   */
+  asset: (assetId: string) => Promise<ImageBitmap | null>;
+  /**
    * Tells the user what a slow layer is doing, e.g. loading a model the first
    * time. Shown while the photo is being calculated.
    */

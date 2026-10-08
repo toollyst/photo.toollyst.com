@@ -22,6 +22,8 @@ export const editorForms: Messages = {
   '{count} strokes': '획 {count}개',
   'Clear {name}': '{name} 지우기',
   Clear: '지우기',
+  'Move, resize or turn them on the canvas.':
+    '캔버스에서 옮기고, 크기를 바꾸고, 돌리세요.',
   '1 point · edit them on the canvas': '점 1개 · 캔버스에서 편집',
   '{count} points · edit them on the canvas': '점 {count}개 · 캔버스에서 편집',
   '1 point in {parts} parts · edit them on the canvas':

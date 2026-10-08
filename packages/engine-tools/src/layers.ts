@@ -23,6 +23,7 @@ import {
   DropletIcon,
   FileSlidersIcon,
   FocusIcon,
+  Grid3x3Icon,
   HexagonIcon,
   ImageIcon,
   LayersIcon,
@@ -144,6 +145,11 @@ const LOOKS: Partial<Record<string, Look>> = {
         : t('Open an image too'),
   },
   path: { name: 'Path', icon: PenToolIcon },
+  bitmap: {
+    name: 'Pixels',
+    icon: Grid3x3Icon,
+    lead: (_values, t) => t('Kept as pixels'),
+  },
   shape: {
     name: 'Shape',
     icon: SquareIcon,

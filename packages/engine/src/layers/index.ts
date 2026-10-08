@@ -1,4 +1,5 @@
 import { adjust } from './adjust/spec';
+import { bitmap } from './bitmap/spec';
 import { blur } from './blur/spec';
 import { board } from './board/spec';
 import { border } from './border/spec';
@@ -69,6 +70,7 @@ export const layerSpecs = {
   grain,
   vignette,
   image,
+  bitmap,
   path,
   shape,
   paint,

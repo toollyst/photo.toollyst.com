@@ -87,6 +87,12 @@ export type PhotosProp = Base<string[]> & {
   selfFirst?: boolean;
 };
 
+/**
+ * Pixels kept apart from the steps (an asset), by id: what merging or
+ * rasterizing layers made. Set by the editor, never typed; '' is none.
+ */
+export type AssetProp = Base<string> & { type: 'asset' };
+
 export type TextProp = Base<string> & {
   type: 'text';
   multiline?: boolean;
@@ -107,7 +113,8 @@ export type PropSpec =
   | CurveProp
   | LutProp
   | TextProp
-  | PhotosProp;
+  | PhotosProp
+  | AssetProp;
 
 export type PropSchema = Record<string, PropSpec>;
 
@@ -137,7 +144,9 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                         ? string
                         : P extends PhotosProp
                           ? string[]
-                          : never;
+                          : P extends AssetProp
+                            ? string
+                            : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -183,10 +192,16 @@ export const prop = {
     type: 'photos',
     ...spec,
   }),
+  asset: (spec: Omit<AssetProp, 'type'>): AssetProp => ({
+    type: 'asset',
+    ...spec,
+  }),
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+/** An asset's id: letters, digits and dashes, as ids are made. */
+const ASSET_ID = /^[A-Za-z0-9-]{1,64}$/;
 
 const isRect = (value: unknown): value is Rect =>
   typeof value === 'object' &&
@@ -296,6 +311,10 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
     case 'text':
       return typeof value === 'string'
         ? value.slice(0, spec.maxLength ?? 500)
+        : spec.default;
+    case 'asset':
+      return typeof value === 'string' && ASSET_ID.test(value)
+        ? value
         : spec.default;
   }
 }

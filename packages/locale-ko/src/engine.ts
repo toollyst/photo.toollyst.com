@@ -466,6 +466,11 @@ export const engine: Messages = {
     '이 사진과 함께 연 다음 여기에서 고르세요.',
   'Whole image': '이미지 전체',
 
+  // bitmap
+  Pixels: '픽셀',
+  'Pixels kept as they are, made by merging or rasterizing layers. Move, resize or turn them like an image.':
+    '레이어를 병합하거나 래스터화해서 만든 픽셀을 그대로 둡니다. 이미지처럼 옮기고, 크기를 바꾸고, 돌리세요.',
+
   // path
   Path: '패스',
   'Draws a vector path, as a pen tool makes it: straight and curved lines, open or closed, filled and outlined.':
