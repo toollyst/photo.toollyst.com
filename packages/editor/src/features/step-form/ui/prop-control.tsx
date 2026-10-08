@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  type ColorProp,
+  type ColorStop,
   type Curve,
   FULL_RECT,
   type Line,
@@ -25,15 +25,15 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from '@photo/ui/components/toggle-group';
-import { HelpTip, IconButton, inputClass, NumberInput } from '@photo/ui-fields';
+import { HelpTip, IconButton, NumberInput } from '@photo/ui-fields';
 import { RotateCcwIcon, Trash2Icon } from 'lucide-react';
-import { useState } from 'react';
 import { msg, useT } from '../../../shared/i18n';
-import { cn } from '../../../shared/lib/utils';
+import { ColorControl } from './color-control';
 import { CurveControl } from './curve-control';
 import { LutControl } from './lut-control';
 import { PhotosControl } from './photos-control';
 import { SearchSelect } from './search-select';
+import { StopsControl } from './stops-control';
 import { TextControl } from './text-control';
 
 type ControlProps<S extends PropSpec, V> = {
@@ -153,64 +153,6 @@ function SelectControl({
         </NativeSelectOption>
       ))}
     </NativeSelect>
-  );
-}
-
-function ColorControl({
-  id,
-  spec,
-  value,
-  onChange,
-}: ControlProps<ColorProp, string>) {
-  const t = useT();
-  const transparent = value === 'transparent';
-  const [draft, setDraft] = useState<string | null>(null);
-  return (
-    <div className="flex items-center gap-2">
-      <span
-        className={cn(
-          'relative size-8 shrink-0 overflow-hidden rounded-xl border',
-          transparent && 'bg-checkerboard',
-        )}
-      >
-        <input
-          id={id}
-          type="color"
-          aria-label={t(spec.label)}
-          value={transparent ? '#ffffff' : value}
-          onChange={(event) => onChange(event.target.value)}
-          className={cn(
-            'absolute -inset-2 size-12 cursor-pointer border-0 bg-transparent p-0',
-            transparent && 'opacity-0',
-          )}
-        />
-      </span>
-      <input
-        aria-label={t('{name} hex', { name: t(spec.label) })}
-        className={cn(inputClass, 'uppercase placeholder:normal-case')}
-        placeholder={transparent ? t('None') : undefined}
-        value={draft ?? (transparent ? '' : value)}
-        onChange={(event) => {
-          const text = event.target.value.trim();
-          setDraft(text);
-          const hex = text.startsWith('#') ? text : `#${text}`;
-          if (/^#[0-9a-f]{6}$/i.test(hex)) onChange(hex.toLowerCase());
-        }}
-        onBlur={() => setDraft(null)}
-      />
-      {spec.alpha ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-pressed={transparent}
-          className="shrink-0 aria-pressed:bg-brand/10 aria-pressed:text-brand"
-          onClick={() => onChange(transparent ? '#ffffff' : 'transparent')}
-        >
-          {t('None')}
-        </Button>
-      ) : null}
-    </div>
   );
 }
 
@@ -463,7 +405,24 @@ type PropControlProps = {
   badge?: React.ReactNode;
   /** Shown under the control, e.g. what a slider's ends mean. */
   footer?: React.ReactNode;
+  /**
+   * The values beside it, by the same keys as the spec's (a layer's
+   * props): a control that shows them reads them, e.g. a gradient's ends.
+   */
+  values?: Record<string, unknown>;
 };
+
+/** The sibling colors a gradient's stops run between, when both are given. */
+function endsOf(
+  ends: readonly [string, string] | undefined,
+  values: Record<string, unknown> | undefined,
+): [string, string] | undefined {
+  const from = ends && values?.[ends[0]];
+  const to = ends && values?.[ends[1]];
+  return typeof from === 'string' && typeof to === 'string'
+    ? [from, to]
+    : undefined;
+}
 
 /** The control for any engine prop, chosen by its spec. */
 export function PropControl({
@@ -473,6 +432,7 @@ export function PropControl({
   onChange,
   badge,
   footer,
+  values,
 }: PropControlProps) {
   const t = useT();
   const label = (
@@ -579,6 +539,13 @@ export function PropControl({
           id={id}
           spec={spec}
           value={value as Lut}
+          onChange={onChange}
+        />
+      ) : spec.type === 'stops' ? (
+        <StopsControl
+          id={id}
+          value={Array.isArray(value) ? (value as ColorStop[]) : []}
+          ends={endsOf(spec.ends, values)}
           onChange={onChange}
         />
       ) : spec.type === 'asset' ? (

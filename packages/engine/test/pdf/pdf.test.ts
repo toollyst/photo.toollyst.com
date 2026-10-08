@@ -241,6 +241,56 @@ describe('pdf vector content', () => {
     expect(mask).toContain('/BBox [-50 -25 50 25]');
   });
 
+  it('stitches a gradient of more colors from one piece between each two', async () => {
+    const vectors = new PdfVectors();
+    const part = vectors.part(
+      one(
+        drawn('shape', {
+          shape: 'rect',
+          fillStyle: 'gradient',
+          fill: '#ff0000',
+          fillEnd: '#0000ff',
+          fillStops: [
+            { at: 50, color: '#00ff00' },
+            // At one place with the stop before: the color changes at once.
+            { at: 50, color: '#ffffff' },
+            { at: 25, color: 'transparent' },
+          ],
+          fillAngle: 0,
+        }),
+      ),
+      IMAGE,
+    );
+    const { found } = await objects(vectors.page(IMAGE, [part]));
+    const bodies = [...found.values()];
+    const piece = (c0: string, c1: string) =>
+      `<< /FunctionType 2 /Domain [0 1] /C0 [${c0}] /C1 [${c1}] /N 1 >>`;
+    // The see-through stop takes red on its way in and green on its way out.
+    expect(
+      bodies.some((body) =>
+        body.includes(
+          `/ColorSpace /DeviceRGB /Function << /FunctionType 3 /Domain [0 1] /Functions [${[
+            piece('1 0 0', '1 0 0'),
+            piece('0 1 0', '0 1 0'),
+            piece('1 1 1', '0 0 1'),
+          ].join(' ')}] /Bounds [0.25 0.5] /Encode [0 1 0 1 0 1] >>`,
+        ),
+      ),
+    ).toBe(true);
+    // How much shows, through the soft mask.
+    expect(
+      bodies.some((body) =>
+        body.includes(
+          `/ColorSpace /DeviceGray /Function << /FunctionType 3 /Domain [0 1] /Functions [${[
+            piece('1', '0'),
+            piece('0', '1'),
+            piece('1', '1'),
+          ].join(' ')}] /Bounds [0.25 0.5] /Encode [0 1 0 1 0 1] >>`,
+        ),
+      ),
+    ).toBe(true);
+  });
+
   it('clips by a vector mask, and by layers through a soft mask of their alpha', async () => {
     const vectors = new PdfVectors();
     const shape = drawn('shape', { shape: 'ellipse' });

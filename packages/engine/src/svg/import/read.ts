@@ -7,6 +7,12 @@ import {
   multiplyAffine,
   translateAffine,
 } from '../../core/affine';
+import {
+  type ColorStop,
+  type GradientStop,
+  MAX_STOPS,
+  stopsAsEnds,
+} from '../../core/paint-geometry';
 import type { PathData, PathXY } from '../../core/vector-path';
 import {
   ellipsePath,
@@ -35,8 +41,10 @@ import { parseXml, textOf, type XmlElement } from './xml';
  */
 
 /**
- * A fill or outline: a color, a gradient from one color to another at an
- * angle, or one from the middle of the item out to its sides.
+ * A fill or outline: a color, a gradient through its colors at an angle,
+ * or one from the middle of the item out to its sides. A gradient has its
+ * colors as layers keep them (`stopsAsEnds`): the start, the end, and the
+ * stops between.
  */
 export type SvgPaint =
   | { kind: 'color'; color: string; opacity: number }
@@ -44,11 +52,18 @@ export type SvgPaint =
       kind: 'gradient';
       from: string;
       to: string;
+      stops: ColorStop[];
       /** Degrees, 0 left to right, 90 top to bottom, as the layers' gradients. */
       angle: number;
       opacity: number;
     }
-  | { kind: 'radial'; from: string; to: string; opacity: number };
+  | {
+      kind: 'radial';
+      from: string;
+      to: string;
+      stops: ColorStop[];
+      opacity: number;
+    };
 
 /** An item's own bounds, in its own units. */
 type Bounds = { x: number; y: number; width: number; height: number };
@@ -285,6 +300,22 @@ class Reader {
     return linked ? this.stopsOf(linked, depth + 1) : [];
   }
 
+  /**
+   * A gradient's colors in order along it (0–1), placed as SVG places them:
+   * none before the one ahead of it. A stop that shows not at all is
+   * `transparent`.
+   */
+  private gradientStops(gradient: XmlElement): GradientStop[] {
+    let last = 0;
+    return this.stopsOf(gradient).map((stop) => {
+      const color = this.stopColor(stop);
+      const offset = (stop.attrs.offset ?? '0').trim();
+      const at = Number.parseFloat(offset) / (offset.endsWith('%') ? 100 : 1);
+      last = Math.max(last, Number.isFinite(at) ? clamp01(at) : last);
+      return { at: last, color: color.alpha > 0 ? color.hex : 'transparent' };
+    });
+  }
+
   private stopColor(stop: XmlElement): Rgba {
     const style = ownStyle(stop, this.sheet, STYLE_PROPS);
     const color = parseColor(style['stop-color'] ?? 'black') ?? {
@@ -316,19 +347,18 @@ class Reader {
           ? this.paintOf(fallback, opacityValue, style, matrix, bounds)
           : null;
       }
-      const stops = this.stopsOf(target).map((stop) => this.stopColor(stop));
+      const stops = this.gradientStops(target);
       if (!stops.length) return null;
-      const first = stops[0];
-      const last = stops[stops.length - 1];
+      const first = this.stopColor(this.stopsOf(target)[0]);
       const gradient =
         target.name === 'linearGradient' || target.name === 'radialGradient';
-      if (gradient && stops.length > 2) {
-        this.skip(
-          'gradients with more than two colors (their first and last are kept)',
-        );
+      const colors = stopsAsEnds(stops);
+      if (
+        gradient &&
+        stops.filter((stop) => stop.at > 0 && stop.at < 1).length > MAX_STOPS
+      ) {
+        this.skip('gradients with more than 16 colors (some are left out)');
       }
-      const from = first.alpha > 0 ? first.hex : 'transparent';
-      const to = last.alpha > 0 ? last.hex : 'transparent';
       const box =
         (target.attrs.gradientUnits ?? 'objectBoundingBox') ===
         'objectBoundingBox';
@@ -354,7 +384,7 @@ class Reader {
         if (!middle || !focus || target.attrs.gradientTransform) {
           this.skip('radial gradients off the middle (drawn from the middle)');
         }
-        return { kind: 'radial', from, to, opacity };
+        return { kind: 'radial', ...colors, opacity };
       }
       if (target.name === 'linearGradient' && stops.length > 1) {
         const x1 = coord('x1', '0%', bounds.width);
@@ -374,7 +404,7 @@ class Reader {
         dx = through.x;
         dy = through.y;
         const angle = ((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360;
-        return { kind: 'gradient', from, to, angle, opacity };
+        return { kind: 'gradient', ...colors, angle, opacity };
       }
       if (!gradient) this.skip('pattern fills');
       return {

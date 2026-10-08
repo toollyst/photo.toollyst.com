@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  colorAt,
   dashPattern,
   fillOf,
   gradientLine,
+  gradientStops,
+  MAX_STOPS,
+  normalizeStops,
+  paintStops,
+  stopsAsEnds,
 } from '../../src/core/paint-geometry';
+import { getLayerSpec } from '../../src/layers';
+import { normalizeValue, prop } from '../../src/schema';
 
 const FILL = {
   fillStyle: 'solid',
@@ -34,19 +42,158 @@ describe('paint geometry', () => {
     });
     expect(fillOf({ ...FILL, fillStyle: 'gradient' }, 10, 10)).toMatchObject({
       type: 'linear',
-      from: '#ff0000',
-      to: '#0000ff',
+      stops: [
+        { at: 0, color: '#ff0000' },
+        { at: 1, color: '#0000ff' },
+      ],
       x1: -5,
       x2: 5,
     });
     // Radial: from the middle out to the box's sides.
     expect(fillOf({ ...FILL, fillStyle: 'radial' }, 10, 4)).toEqual({
       type: 'radial',
-      from: '#ff0000',
-      to: '#0000ff',
+      stops: [
+        { at: 0, color: '#ff0000' },
+        { at: 1, color: '#0000ff' },
+      ],
       rx: 5,
       ry: 2,
     });
+  });
+
+  it('keeps stops valid, in place and in their order', () => {
+    expect(normalizeStops('nope')).toEqual([]);
+    expect(
+      normalizeStops([
+        { at: 70, color: '#00FF00' },
+        { at: -5, color: '#ff0000' },
+        { at: 140.04, color: 'transparent' },
+        { at: 30, color: 'red' },
+        { at: Number.NaN, color: '#000000' },
+        null,
+      ]),
+    ).toEqual([
+      { at: 70, color: '#00ff00' },
+      { at: 0, color: '#ff0000' },
+      { at: 100, color: 'transparent' },
+    ]);
+    const many = Array.from({ length: 30 }, (_, i) => ({
+      at: i,
+      color: '#ffffff',
+    }));
+    expect(normalizeStops(many)).toHaveLength(MAX_STOPS);
+    // The prop: none is the default, a two-color gradient.
+    const spec = prop.stops({ label: 'Stops', default: [] });
+    expect(normalizeValue(spec, undefined)).toEqual([]);
+    expect(normalizeValue(spec, [{ at: 50, color: '#ABCDEF' }])).toEqual([
+      { at: 50, color: '#abcdef' },
+    ]);
+    for (const kind of ['shape', 'path']) {
+      expect(getLayerSpec(kind)?.props.fillStops?.default).toEqual([]);
+    }
+  });
+
+  it('runs a gradient through its stops, sorted, between its ends', () => {
+    expect(
+      gradientStops(
+        '#ff0000',
+        [
+          { at: 75, color: '#0000ff' },
+          { at: 25, color: '#00ff00' },
+          { at: 25, color: '#ffff00' },
+        ],
+        '#000000',
+      ),
+    ).toEqual([
+      { at: 0, color: '#ff0000' },
+      // One place: the color changes there at once, in the list's order.
+      { at: 0.25, color: '#00ff00' },
+      { at: 0.25, color: '#ffff00' },
+      { at: 0.75, color: '#0000ff' },
+      { at: 1, color: '#000000' },
+    ]);
+    const three = fillOf(
+      {
+        ...FILL,
+        fillStyle: 'radial',
+        fillStops: [{ at: 50, color: '#00ff00' }],
+      },
+      10,
+      10,
+    );
+    expect(three.type === 'radial' && three.stops).toHaveLength(3);
+  });
+
+  it('finds a gradient’s color along it', () => {
+    const stops = gradientStops(
+      '#000000',
+      [{ at: 50, color: 'transparent' }],
+      '#ffffff',
+    );
+    expect(colorAt(stops, 0)).toBe('#000000');
+    expect(colorAt(stops, 1)).toBe('#ffffff');
+    // Next to a see-through stop: the color that shows.
+    expect(colorAt(stops, 0.25)).toBe('#000000');
+    expect(colorAt(stops, 0.75)).toBe('#ffffff');
+    expect(colorAt(gradientStops('#000000', [], '#ffffff'), 0.5)).toBe(
+      '#808080',
+    );
+  });
+
+  it('reads a file’s stops as a start, an end and the stops between', () => {
+    expect(
+      stopsAsEnds([
+        { at: 0, color: '#111111' },
+        { at: 0, color: '#222222' },
+        { at: 0.5, color: '#333333' },
+        { at: 1, color: '#444444' },
+        { at: 1, color: '#555555' },
+      ]),
+    ).toEqual({
+      from: '#222222',
+      to: '#444444',
+      stops: [{ at: 50, color: '#333333' }],
+    });
+    // Inside 0–1: the outer colors run to the ends.
+    expect(
+      stopsAsEnds([
+        { at: 0.2, color: '#111111' },
+        { at: 0.8, color: '#222222' },
+      ]),
+    ).toEqual({
+      from: '#111111',
+      to: '#222222',
+      stops: [
+        { at: 20, color: '#111111' },
+        { at: 80, color: '#222222' },
+      ],
+    });
+  });
+
+  it('gives a see-through stop the colors next to it, for SVG and PDF', () => {
+    expect(
+      paintStops([
+        { at: 0, color: 'transparent' },
+        { at: 0.5, color: '#ff0000' },
+        { at: 0.7, color: 'transparent' },
+        { at: 1, color: '#0000ff' },
+      ]),
+    ).toEqual([
+      { at: 0, color: '#ff0000', alpha: 0 },
+      { at: 0.5, color: '#ff0000', alpha: 1 },
+      { at: 0.7, color: '#ff0000', alpha: 0 },
+      { at: 0.7, color: '#0000ff', alpha: 0 },
+      { at: 1, color: '#0000ff', alpha: 1 },
+    ]);
+    expect(
+      paintStops([
+        { at: 0, color: 'transparent' },
+        { at: 1, color: 'transparent' },
+      ]),
+    ).toEqual([
+      { at: 0, color: '#000000', alpha: 0 },
+      { at: 1, color: '#000000', alpha: 0 },
+    ]);
   });
 
   it('dashes and dots lines by their width', () => {

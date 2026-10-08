@@ -55,6 +55,14 @@ export {
   parseCube,
   resampleLut,
 } from './core/lut';
+export {
+  type ColorStop,
+  colorAt,
+  type GradientStop,
+  gradientStops,
+  MAX_STOPS,
+  normalizeStops,
+} from './core/paint-geometry';
 export { readPath, splitPath } from './core/path';
 export {
   addPoint,
@@ -249,6 +257,7 @@ export {
   prop,
   type RectProp,
   type SelectProp,
+  type StopsProp,
   type StrokesProp,
   type TextProp,
   type TransformProp,

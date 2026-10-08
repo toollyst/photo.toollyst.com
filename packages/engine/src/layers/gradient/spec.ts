@@ -7,7 +7,7 @@ export const gradient = defineLayer({
   kind: 'gradient',
   label: 'Gradient',
   description:
-    'Paints a two-color gradient over the image, mixed in with a blend mode: color washes, light leaks, sky tints.',
+    'Paints a gradient over the image, mixed in with a blend mode: color washes, light leaks, sky tints.',
   role: 'pixel',
   content: true,
   props: {
@@ -21,6 +21,12 @@ export const gradient = defineLayer({
     }),
     from: prop.color({ label: 'Start color', default: '#ff6a3d', alpha: true }),
     to: prop.color({ label: 'End color', default: 'transparent', alpha: true }),
+    stops: prop.stops({
+      label: 'Gradient colors',
+      hint: 'Colors between the start and end colors, each at its place along the gradient.',
+      default: [],
+      ends: ['from', 'to'],
+    }),
     angle: prop.number({
       label: 'Direction',
       default: 90,

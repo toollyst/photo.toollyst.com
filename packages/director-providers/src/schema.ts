@@ -13,6 +13,7 @@ import {
   encodeLut,
   fieldSpec,
   MAX_CURVE_POINTS,
+  MAX_STOPS,
   MIN_PLACEMENT,
   type PropSpec,
   parseCube,
@@ -337,6 +338,21 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             spec,
             'A color look from a .cube file’s text; kept as a 17-point table.',
           ),
+        );
+    case 'stops':
+      return z
+        .array(
+          z.object({
+            at: z.number().min(0).max(100).describe('Place along it, in %.'),
+            color: z
+              .string()
+              .regex(/^(#[0-9a-fA-F]{6}|transparent)$/)
+              .describe('#rrggbb or "transparent".'),
+          }),
+        )
+        .max(MAX_STOPS)
+        .describe(
+          describe(spec, '[] for two colors. Sorted by place when drawn.'),
         );
     // Pixels come from merging or rasterizing (the layer tool), not typed.
     case 'asset':

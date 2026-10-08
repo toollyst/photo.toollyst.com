@@ -152,6 +152,34 @@ describe('svg markup', () => {
     expect(first).toContain('<linearGradient id="gradient1"');
   });
 
+  it('writes every color of a gradient as a stop, in order', () => {
+    const markup = vectorMarkup(
+      'shape',
+      {
+        shape: 'rect',
+        fillStyle: 'gradient',
+        fill: '#ff0000',
+        fillEnd: '#0000ff',
+        fillStops: [
+          { at: 80, color: 'transparent' },
+          { at: 30, color: '#00ff00' },
+        ],
+      },
+      IMAGE,
+      svgIds(),
+    );
+    expect(markup).toContain(
+      [
+        '<stop offset="0" stop-color="#ff0000"/>',
+        '<stop offset="0.3" stop-color="#00ff00"/>',
+        // See-through: the colors either side, so it fades without darkening.
+        '<stop offset="0.8" stop-color="#00ff00" stop-opacity="0"/>',
+        '<stop offset="0.8" stop-color="#0000ff" stop-opacity="0"/>',
+        '<stop offset="1" stop-color="#0000ff"/>',
+      ].join(''),
+    );
+  });
+
   it('writes a radial fill as an ellipse reaching the box’s sides', () => {
     const markup = vectorMarkup(
       'shape',

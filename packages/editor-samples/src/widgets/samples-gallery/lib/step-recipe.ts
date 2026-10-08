@@ -1,6 +1,7 @@
 import { msg, type Translate } from '@photo/editor';
 import {
   type AnyTool,
+  type ColorStop,
   CURVE_CHANNELS,
   type Curve,
   fieldSpec,
@@ -39,6 +40,14 @@ function formatValue(
       );
     case 'boolean':
       return value ? t('on') : t('off');
+    case 'stops':
+      // A gradient's colors between its ends, each where it sits.
+      return (value as ColorStop[])
+        .map(
+          (stop) =>
+            `${stop.color === 'transparent' ? t('None') : stop.color} ${stop.at}%`,
+        )
+        .join(' · ');
     default:
       return String(value);
   }
@@ -74,6 +83,8 @@ export function stepRecipe(
             ]
           : [];
       }
+      if (spec.type === 'stops' && !(value as ColorStop[] | undefined)?.length)
+        return [];
       if (spec.type === 'lut') {
         const { name } = value as { name?: string };
         return name ? [`${t(spec.label)} “${name}”`] : [];

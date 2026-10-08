@@ -1,4 +1,8 @@
-import { dashPattern, type Fill } from '../core/paint-geometry';
+import {
+  dashPattern,
+  type Fill,
+  type GradientStop,
+} from '../core/paint-geometry';
 
 /*
  * Filled and outlined artwork (shapes, paths) painted on a canvas, as
@@ -10,10 +14,12 @@ type Ctx = OffscreenCanvasRenderingContext2D;
 const stop = (color: string) =>
   color === 'transparent' ? 'rgba(0,0,0,0)' : color;
 
-/** A gradient from one color to another. */
-function twoStops(gradient: CanvasGradient, from: string, to: string) {
-  gradient.addColorStop(0, stop(from));
-  gradient.addColorStop(1, stop(to));
+/** A gradient through its colors, in order along it (0–1). */
+export function withStops(
+  gradient: CanvasGradient,
+  stops: readonly GradientStop[],
+) {
+  for (const each of stops) gradient.addColorStop(each.at, stop(each.color));
   return gradient;
 }
 
@@ -27,19 +33,17 @@ export function fillWith(
   ctx.save();
   if (fill.type === 'color') ctx.fillStyle = fill.color;
   else if (fill.type === 'linear') {
-    ctx.fillStyle = twoStops(
+    ctx.fillStyle = withStops(
       ctx.createLinearGradient(fill.x1, fill.y1, fill.x2, fill.y2),
-      fill.from,
-      fill.to,
+      fill.stops,
     );
   } else {
     // A circle of radius 1 stretched to the ellipse: the path, traced
     // already, stays where it is while the fill is scaled.
     ctx.scale(Math.max(fill.rx, 1e-3), Math.max(fill.ry, 1e-3));
-    ctx.fillStyle = twoStops(
+    ctx.fillStyle = withStops(
       ctx.createRadialGradient(0, 0, 0, 0, 0, 1),
-      fill.from,
-      fill.to,
+      fill.stops,
     );
   }
   ctx.fill(rule);

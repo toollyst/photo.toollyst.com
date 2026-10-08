@@ -31,7 +31,9 @@ describe('convertToPath', () => {
       shape: 'rect',
       radius: 20,
       placement: { x: 0.1, y: 0.2, width: 0.4, height: 0.5, rotation: 15 },
+      fillStyle: 'gradient',
       fill: '#ff0000',
+      fillStops: [{ at: 40, color: '#ffff00' }],
       strokeWidth: 1,
       stroke: '#00ff00',
       opacity: 60,
@@ -49,7 +51,9 @@ describe('convertToPath', () => {
     expect(after.selection).toEqual({ kind: 'step', stepId: edit.result });
     expect(step.values).toMatchObject({
       placement: { x: 0.1, y: 0.2, width: 0.4, height: 0.5, rotation: 15 },
+      fillStyle: 'gradient',
       fill: '#ff0000',
+      fillStops: [{ at: 40, color: '#ffff00' }],
       strokeWidth: 1,
       stroke: '#00ff00',
       opacity: 60,

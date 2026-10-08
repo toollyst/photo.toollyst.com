@@ -636,6 +636,9 @@ export const tools: Messages = {
   Ticket: '티켓',
   'An amber ticket with round notches cut from its sides: ADMIT ONE.':
     '양옆이 둥글게 파인 호박색 티켓에 ADMIT ONE을 넣습니다.',
+  'Gradient banner': '그라데이션 배너',
+  'A rounded banner in a four-color sunset gradient with a bold white title.':
+    '노을빛 네 가지 색 그라데이션의 둥근 배너에 굵은 흰색 제목을 넣습니다.',
 
   // ── Recipes: names, descriptions and pinned settings ──────────────────
 
@@ -805,4 +808,7 @@ export const tools: Messages = {
   'A square post with an amber ticket in the middle, its sides notched, and your event on it.':
     '양옆이 파인 호박색 티켓을 가운데에 두고 행사 이름을 넣은 정사각형 게시물을 만듭니다.',
   'Ticket text': '티켓 문구',
+  'Sunset Banner': '노을 배너',
+  'A square post with a rounded banner in a sunset gradient of four colors and your title on it.':
+    '네 가지 색 노을 그라데이션의 둥근 배너에 제목을 넣은 정사각형 게시물을 만듭니다.',
 };

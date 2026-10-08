@@ -70,6 +70,12 @@ export const editorForms: Messages = {
   'Open the picture next to this photo to place it. Drop it anywhere on this page.':
     '배치할 그림을 이 사진과 함께 여세요. 이 페이지 아무 곳에나 놓으면 됩니다.',
 
+  // features/step-form: a gradient's colors
+  'Color {number}': '색 {number}',
+  'Place of color {number}': '색 {number} 위치',
+  'Remove color {number}': '색 {number} 삭제',
+  'Add color': '색 추가',
+
   // features/step-form: the curve
   Red: '빨강',
   Green: '초록',

@@ -110,6 +110,72 @@ test('a gradient fill runs from one color to the other', async ({ page }) => {
   expect(right[2]).toBeGreaterThan(right[0]);
 });
 
+const green = ([r, g, b]: number[]) => g > 150 && r < 90 && b < 90;
+
+test('a gradient runs through every color between its ends', async ({
+  page,
+}) => {
+  await canvas(page);
+  await shape(page, {
+    shape: 'rect',
+    fillStyle: 'gradient',
+    fillEnd: '#0000ff',
+    fillStops: [{ at: 50, color: '#00ff00' }],
+    fillAngle: 0,
+  });
+  // The box runs 0.25–0.75 across: its start, its middle and its end.
+  const [start, middle, end] = await pixels(page, [
+    [0.26, 0.5],
+    [0.5, 0.5],
+    [0.74, 0.5],
+  ]);
+  expect(red(start)).toBe(true);
+  expect(green(middle)).toBe(true);
+  expect(blue(end)).toBe(true);
+});
+
+test('Properties adds, changes and removes a gradient’s colors', async ({
+  page,
+}) => {
+  await canvas(page);
+  const added = await shape(page, {
+    shape: 'rect',
+    fillStyle: 'gradient',
+    fillEnd: '#0000ff',
+    fillAngle: 0,
+  });
+  await callTool(
+    page,
+    'select',
+    { photoId: null, id: added.data.stepId as string },
+    'auto',
+  );
+  const { settingsPanel } = ui(page);
+  await settingsPanel.getByRole('button', { name: 'Add color' }).click();
+  // In the middle, in the color the gradient has there: nothing changes yet.
+  const hex = settingsPanel.getByRole('textbox', { name: 'Color 1 hex' });
+  await expect(hex).toHaveValue('#800080');
+  await expect(
+    settingsPanel.getByRole('spinbutton', { name: 'Place of color 1' }),
+  ).toHaveValue('50');
+
+  await hex.fill('00ff00');
+  await expect
+    .poll(async () => green((await pixels(page, [[0.5, 0.5]]))[0]))
+    .toBe(true);
+
+  await callTool(
+    page,
+    'select',
+    { photoId: null, id: added.data.stepId as string },
+    'auto',
+  );
+  await settingsPanel.getByRole('button', { name: 'Remove color 1' }).click();
+  await expect(hex).toHaveCount(0);
+  const [middle] = await pixels(page, [[0.5, 0.5]]);
+  expect(green(middle)).toBe(false);
+});
+
 const text = (page: Page, values: Record<string, unknown>) =>
   callTool(
     page,

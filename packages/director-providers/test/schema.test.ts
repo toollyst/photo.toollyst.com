@@ -146,6 +146,26 @@ describe('a prop as an agent sets it', () => {
     expect(JSON.stringify(wrong?.error?.issues)).toContain('.cube');
   });
 
+  test('a gradient’s colors between its ends are places in % and colors', () => {
+    const stops = propInput(
+      prop.stops({ label: 'Gradient colors', default: [] }),
+    );
+    const sunset = [
+      { at: 40, color: '#ff8a00' },
+      { at: 70, color: 'transparent' },
+    ];
+    expect(stops?.parse(sunset)).toEqual(sunset);
+    expect(stops?.safeParse([{ at: 120, color: '#ffffff' }]).success).toBe(
+      false,
+    );
+    expect(stops?.safeParse([{ at: 50, color: 'red' }]).success).toBe(false);
+    expect(
+      stops?.safeParse(
+        Array.from({ length: 15 }, () => ({ at: 50, color: '#ffffff' })),
+      ).success,
+    ).toBe(false);
+  });
+
   test('pixels kept as an asset are not typed', () => {
     expect(propInput(prop.asset({ label: 'Pixels', default: '' }))).toBeNull();
   });

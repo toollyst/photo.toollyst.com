@@ -96,6 +96,7 @@ export function LayerInspector({
                   spec={propSpec}
                   value={layer.props[key]}
                   onChange={(value) => onEdit(path, value)}
+                  values={layer.props}
                   badge={
                     bound ? (
                       <span className="rounded bg-brand/10 px-1 font-mono text-[10px] text-brand">

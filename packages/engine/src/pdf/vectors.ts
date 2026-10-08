@@ -1,4 +1,4 @@
-import type { Fill } from '../core/paint-geometry';
+import { type Fill, paintStops } from '../core/paint-geometry';
 import { placementLinear } from '../core/placement';
 import type { Size } from '../core/types';
 import { tracePath } from '../core/vector-path';
@@ -66,11 +66,35 @@ function strokeState(stroke: VectorStroke): string | null {
 
 type Gradient = Extract<Fill, { type: 'linear' | 'radial' }>;
 
-/** A gradient's end as a color, and how much of it shows (SVG's stops). */
-const stopOf = (color: string) => ({
-  rgb: pdfRgb(color) ?? '0 0 0',
-  alpha: pdfRgb(color) ? 1 : 0,
-});
+type PaintStop = ReturnType<typeof paintStops>[number];
+
+/**
+ * A gradient's colors (`paintStops`) as a PDF function of 0–1, each stop's
+ * `value` (its color, or how much shows) mixed evenly to the next: one
+ * exponential function for two, stitched together for more. A color that
+ * changes at once (two stops at one place) starts a new piece there.
+ */
+export function stopsFunction(
+  stops: readonly PaintStop[],
+  value: (stop: PaintStop) => string,
+): string {
+  const piece = (from: PaintStop, to: PaintStop) =>
+    `<< /FunctionType 2 /Domain [0 1] /C0 [${value(from)}] /C1 [${value(to)}] /N 1 >>`;
+  const pieces = stops
+    .slice(1)
+    .map((to, index) => ({ from: stops[index], to }))
+    .filter(({ from, to }) => to.at > from.at);
+  if (pieces.length <= 1) {
+    const only = pieces[0] ?? { from: stops[0], to: stops[stops.length - 1] };
+    return piece(only.from, only.to);
+  }
+  const bounds = pieces.slice(1).map(({ from }) => fine(from.at));
+  return `<< /FunctionType 3 /Domain [0 1] /Functions [${pieces
+    .map(({ from, to }) => piece(from, to))
+    .join(' ')}] /Bounds [${bounds.join(' ')}] /Encode [${pieces
+    .map(() => '0 1')
+    .join(' ')}] >>`;
+}
 
 type Bounds = { left: number; top: number; right: number; bottom: number };
 
@@ -140,24 +164,23 @@ export class PdfVectors {
 
   /** A gradient shading, in colors or (`gray`) in how much shows. */
   private shading(fill: Gradient, gray: boolean) {
-    const [from, to] = [stopOf(fill.from), stopOf(fill.to)];
-    const ends = gray
-      ? `/C0 [${from.alpha}] /C1 [${to.alpha}]`
-      : `/C0 [${from.rgb}] /C1 [${to.rgb}]`;
+    const colors = stopsFunction(paintStops(fill.stops), (stop) =>
+      gray ? String(stop.alpha) : (pdfRgb(stop.color) ?? '0 0 0'),
+    );
     const coords =
       fill.type === 'linear'
         ? `2 /Coords [${[fill.x1, fill.y1, fill.x2, fill.y2].map(n).join(' ')}]`
         : // A circle of radius 1, stretched to the ellipse (`stretch`).
           '3 /Coords [0 0 0 0 0 1]';
     const id = this.file.add(
-      `/ShadingType ${coords} /ColorSpace /Device${gray ? 'Gray' : 'RGB'} /Function << /FunctionType 2 /Domain [0 1] ${ends} /N 1 >> /Extend [true true]`,
+      `/ShadingType ${coords} /ColorSpace /Device${gray ? 'Gray' : 'RGB'} /Function ${colors} /Extend [true true]`,
     );
     return this.resources.name('Shading', id);
   }
 
   /**
    * A gradient filling `path` (traced already): the path clips, the shading
-   * paints, and a see-through end fades it through a soft mask of a gray
+   * paints, and a see-through stop fades it through a soft mask of a gray
    * shading the same shape.
    */
   private gradient(
@@ -170,7 +193,7 @@ export class PdfVectors {
       fill.type === 'radial'
         ? `${fine(Math.max(fill.rx, 0.01))} 0 0 ${fine(Math.max(fill.ry, 0.01))} 0 0 cm `
         : '';
-    const fades = stopOf(fill.from).alpha < 1 || stopOf(fill.to).alpha < 1;
+    const fades = fill.stops.some((stop) => stop.color === 'transparent');
     const mask = fades
       ? `${this.softMask(`${stretch}${this.shading(fill, true)} sh`, bounds, 'Luminosity')} gs `
       : '';

@@ -293,6 +293,29 @@ describe('importSvgLayers', () => {
     });
   });
 
+  it('keeps every color of a gradient', () => {
+    const sky = readSvg(`<svg width="200" height="100">
+      <linearGradient id="sky" x2="0" y2="1">
+        <stop offset="0" stop-color="#1e3a8a"/>
+        <stop offset="0.5" stop-color="#f97316"/>
+        <stop offset="1" stop-color="#fde68a"/>
+      </linearGradient>
+      <rect width="200" height="100" fill="url(#sky)"/>
+    </svg>`);
+    expect(sky.skipped).toEqual([]);
+    const edit = importSvgLayers(EMPTY, sky, { frame: FRAME, name: 'sky' });
+    if (!edit) throw new Error('nothing came in');
+    const after = settle(EMPTY, edit);
+    expect(after.steps.at(-1)?.values).toMatchObject({
+      shape: 'rect',
+      fillStyle: 'gradient',
+      fill: '#1e3a8a',
+      fillEnd: '#fde68a',
+      fillStops: [{ at: 50, color: '#f97316' }],
+      fillAngle: 90,
+    });
+  });
+
   it('keeps clip paths as vector masks, and radial gradients as radial fills', () => {
     const clipped = readSvg(`<svg width="200" height="100">
       <defs>

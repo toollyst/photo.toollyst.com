@@ -1,9 +1,8 @@
+import { gradientStops } from '../../core/paint-geometry';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
+import { withStops } from '../paint';
 import type { gradient } from './spec';
-
-const colorOf = (color: string) =>
-  color === 'transparent' ? 'rgba(0,0,0,0)' : color;
 
 export const renderGradient: LayerRenderer<typeof gradient.props> = (
   input,
@@ -38,8 +37,7 @@ export const renderGradient: LayerRenderer<typeof gradient.props> = (
       height / 2 + dy,
     );
   }
-  paint.addColorStop(0, colorOf(props.from));
-  paint.addColorStop(1, colorOf(props.to));
+  withStops(paint, gradientStops(props.from, props.stops, props.to));
   context.globalCompositeOperation = props.mix as GlobalCompositeOperation;
   context.fillStyle = paint;
   context.fillRect(0, 0, width, height);
