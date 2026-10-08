@@ -91,7 +91,11 @@ const CAPABILITIES: {
   },
   { what: 'read a tool’s JSON Schema', tool: 'get_tool', names: ['toolId'] },
   { what: 'list the recipes', tool: 'list_recipes' },
-  { what: 'add a tool', tool: 'add_tool', names: ['toolId', 'values'] },
+  {
+    what: 'add a tool, to the picture or on a layer',
+    tool: 'add_tool',
+    names: ['toolId', 'values', 'layerId'],
+  },
   {
     what: 'add any engine layer, on a layer or alone',
     tool: 'add_layer',

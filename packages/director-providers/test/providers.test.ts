@@ -169,6 +169,38 @@ describe('editing as a proposal', () => {
     expect(wrong.text).toContain('add_tool');
   });
 
+  test('puts a tool on a layer when asked: it changes only what is on it', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const text = (
+      await call('add_layer', {
+        photoId: null,
+        toolId: 'layer:text',
+        values: null,
+        layerId: null,
+      })
+    ).data;
+    const blur = (
+      await call('add_tool', {
+        photoId: null,
+        toolId: 'blur-image',
+        values: null,
+        layerId: text.layerId,
+      })
+    ).data;
+    const steps = window.drafts.get('beach.jpg')?.steps ?? [];
+    expect(steps.find((step) => step.id === blur.stepId)?.groupId).toBe(
+      text.layerId,
+    );
+    const wrong = await call('add_tool', {
+      photoId: null,
+      toolId: 'blur-image',
+      values: null,
+      layerId: 'nope',
+    });
+    expect(wrong.text).toContain('no layer nope');
+  });
+
   test('names a new layer for what is on it', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window);

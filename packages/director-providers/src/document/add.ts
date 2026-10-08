@@ -10,6 +10,7 @@ import {
   applySteps,
   insertionIndex,
   insertStep,
+  type PhotoDocument,
 } from '@photo/engine-director';
 import { getLayerPreset, layerMenu, presets } from '@photo/engine-tools';
 import { z } from 'zod';
@@ -19,6 +20,18 @@ import { editHelpers } from './hand-over';
 import { PhotoId, unselected } from './target';
 import { checked, toolOf, Values } from './values';
 
+const LayerId = z.string().min(1).nullable();
+
+/** The photo with a layer (a board) selected: what is added goes on it. */
+function onLayer(photo: PhotoDocument, layerId: string): PhotoDocument {
+  if (!photo.groups[layerId]?.board) {
+    throw new Error(
+      `The photo has no layer ${layerId}. get_photo shows its layers (groups of kind "layer").`,
+    );
+  }
+  return { ...photo, selection: { kind: 'group', groupId: layerId } };
+}
+
 export function addTools(deps: Editing & Pick<RecipeBook, 'recipes'>): Tool[] {
   const { edit, added } = editHelpers(deps);
   return [
@@ -26,7 +39,7 @@ export function addTools(deps: Editing & Pick<RecipeBook, 'recipes'>): Tool[] {
       name: 'add_tool',
       title: 'Add a tool to a photo',
       description:
-        'Adds a tool from the catalogue (list_tools) as a step of a photo, with the values given and defaults for the rest. Crop, size and rotation go to the canvas, formats and file size to the export, everything else on top of the layers, wherever it is added. Returns its stepId and what changed.',
+        'Adds a tool from the catalogue (list_tools) as a step of a photo, with the values given and defaults for the rest. Crop, size and rotation go to the canvas, formats and file size to the export; everything else on top of the layers, or on the layer given, where it changes only what is on that layer. Returns its stepId and what changed.',
       scope: 'propose',
       readOnly: false,
       strict: false,
@@ -38,9 +51,12 @@ export function addTools(deps: Editing & Pick<RecipeBook, 'recipes'>): Tool[] {
             .min(1)
             .describe('Id of the tool, from list_tools (not an element).'),
           values: Values,
+          layerId: LayerId.optional().describe(
+            'groupId of the layer to put it on, from get_photo; left out or null for the whole picture.',
+          ),
         })
         .describe('The tool and how it is set.'),
-      run: async ({ photoId, toolId, values }, context) => {
+      run: async ({ photoId, toolId, values, layerId }, context) => {
         const found = toolOf(toolId);
         if (layerKindOf(toolId)) {
           throw new Error(
@@ -52,6 +68,13 @@ export function addTools(deps: Editing & Pick<RecipeBook, 'recipes'>): Tool[] {
           context,
           photoId,
           (photo, others) => {
+            if (layerId) {
+              return addLayer(
+                onLayer(photo, layerId),
+                { toolId, values: given, name: found.name },
+                others,
+              );
+            }
             const top = unselected(photo);
             return insertStep(top, {
               toolId,
@@ -80,13 +103,9 @@ export function addTools(deps: Editing & Pick<RecipeBook, 'recipes'>): Tool[] {
             .min(1)
             .describe('Id of the element, from list_tools: "layer:text" …'),
           values: Values,
-          layerId: z
-            .string()
-            .min(1)
-            .nullable()
-            .describe(
-              'groupId of the layer to put it on, from get_photo; null for a new layer (or, for an adjustment, the whole picture).',
-            ),
+          layerId: LayerId.describe(
+            'groupId of the layer to put it on, from get_photo; null for a new layer (or, for an adjustment, the whole picture).',
+          ),
         })
         .describe('The element, how it is set and where it goes.'),
       run: async ({ photoId, toolId, values, layerId }, context) => {
@@ -115,15 +134,8 @@ export function addTools(deps: Editing & Pick<RecipeBook, 'recipes'>): Tool[] {
           context,
           photoId,
           (photo, others) => {
-            if (layerId && !photo.groups[layerId]?.board) {
-              throw new Error(
-                `The photo has no layer ${layerId}. get_photo shows its layers (groups of kind "layer").`,
-              );
-            }
             return addLayer(
-              layerId
-                ? { ...photo, selection: { kind: 'group', groupId: layerId } }
-                : unselected(photo),
+              layerId ? onLayer(photo, layerId) : unselected(photo),
               { toolId, values: given, name: item?.name ?? found.name },
               others,
             );
