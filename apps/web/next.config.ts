@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   // Workspace packages ship TypeScript source.
   transpilePackages: [
+    '@photo/ai-scene',
     '@photo/director',
     '@photo/director-providers',
     '@photo/distribution-web',
