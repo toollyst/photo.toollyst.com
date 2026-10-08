@@ -36,6 +36,9 @@ export function registerLayerBars(bars: LayerBarDefinition[]) {
   registered = bars;
 }
 
+/** The bars registered, in the order they are asked. */
+export const layerBars = (): readonly LayerBarDefinition[] => registered;
+
 /** The bar for a target: the first registered one that takes it. */
 export const layerBarFor = (
   step: BarTarget,
