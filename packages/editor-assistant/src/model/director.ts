@@ -35,7 +35,6 @@ import {
   proposedDocument,
   recipeLink,
   shortenMiddle,
-  showCanvas,
   svgAssets,
   usePhotoStore,
   usePresetStore,
@@ -171,11 +170,10 @@ const documentDeps: DocumentDeps = {
     useProposalStore
       .getState()
       .propose(photoId, context.caller.client.name, edit);
-    // The person sees what is proposed: its photo opens, on phones the picture.
+    // The person sees what is proposed: its photo opens.
     if (usePhotoStore.getState().activeId !== photoId) {
       usePhotoStore.getState().openPhoto(photoId);
     }
-    showCanvas();
     return 'proposed';
   },
   saveRecipe(context, name, steps) {
@@ -207,7 +205,6 @@ const documentDeps: DocumentDeps = {
           ? `${shortenMiddle(name)} is open. Left out: ${opened.skipped.join(', ')}.`
           : `${shortenMiddle(name)} is open in the editor.`,
       });
-      showCanvas();
       return { photoId: opened.photoId, skipped: opened.skipped };
     }
     // As dropping the file does: HEIC is converted, a huge one scaled.
@@ -217,7 +214,6 @@ const documentDeps: DocumentDeps = {
       title: `${context.caller.client.name} opened a picture`,
       description: `${shortenMiddle(name)} is open in the editor.`,
     });
-    showCanvas();
     return { photoId };
   },
   async openSvg(context, svg) {
@@ -229,7 +225,6 @@ const documentDeps: DocumentDeps = {
         ? `${shortenMiddle(svg.name)} is open. Left out: ${opened.skipped.join(', ')}.`
         : `${shortenMiddle(svg.name)} is open in the editor.`,
     });
-    showCanvas();
     return opened;
   },
   svgAssets: (_context, hrefs) => Promise.resolve(svgAssets(hrefs)),
@@ -240,7 +235,6 @@ const documentDeps: DocumentDeps = {
       title: `${context.caller.client.name} duplicated a photo`,
       description: `${shortenMiddle(name)} is open.`,
     });
-    showCanvas();
     return copy;
   },
   renamePhoto(context, photoId, name) {
@@ -279,7 +273,6 @@ const documentDeps: DocumentDeps = {
       title: `${context.caller.client.name} opened a recent work`,
       description: `${shortenMiddle(usePhotoStore.getState().photos[opened.opened]?.name ?? '')} is open in the editor.`,
     });
-    showCanvas();
     return { photoId: opened.opened };
   },
   async newCanvas(context, spec) {
@@ -290,7 +283,6 @@ const documentDeps: DocumentDeps = {
       title: `${context.caller.client.name} started a canvas`,
       description: `${spec.width}×${spec.height} px. It is open in the editor.`,
     });
-    showCanvas();
     return photoId;
   },
   // The editor's own ports (paper.js, a font's files, the render worker):

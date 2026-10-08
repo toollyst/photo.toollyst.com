@@ -31,7 +31,6 @@ const QUIET = new Set([
   'list_recipes',
   'help',
   'get_workspace',
-  'set_window',
   'recipe_link',
   'run',
 ]);

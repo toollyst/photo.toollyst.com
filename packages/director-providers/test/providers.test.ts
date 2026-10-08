@@ -1206,41 +1206,29 @@ describe('files on the computer', () => {
 });
 
 describe('the workspace', () => {
-  test('says what shows and how the windows stand, and moves them', async () => {
+  test('says what shows and moves it', async () => {
     const window = createMemoryWindow(['a.jpg', 'b.jpg']);
     const { call } = await connect(window);
-    const before = (await call('get_workspace', {})).data;
-    expect(before).toMatchObject({
-      view: 'pro',
+    expect((await call('get_workspace', {})).data).toEqual({
       showing: { kind: 'photo', photoId: 'a.jpg', name: 'a.jpg' },
-      tabs: [{ photoId: 'a.jpg' }, { photoId: 'b.jpg' }],
+      open: [
+        { photoId: 'a.jpg', name: 'a.jpg' },
+        { photoId: 'b.jpg', name: 'b.jpg' },
+      ],
     });
-    expect(
-      (before.windows as { id: string; shown: boolean }[]).every(
-        (each) => each.shown,
-      ),
-    ).toBe(true);
 
     await call('show', { what: 'photo', photoId: 'b.jpg' });
     expect(window.activeId).toBe('b.jpg');
-    await call('show', { what: 'samples', photoId: null });
+    await call('show', { what: 'home', photoId: null });
     expect((await call('get_workspace', {})).data.showing).toEqual({
-      kind: 'samples',
+      kind: 'home',
     });
+    expect(window.activeId).toBeNull();
     const noId = await call('show', { what: 'photo', photoId: null });
     expect(noId.text).toContain('Give the photoId');
-
-    const hidden = (
-      await call('set_window', { windowId: 'layers', shown: false })
-    ).data;
-    expect(hidden.windows).toContainEqual(
-      expect.objectContaining({ id: 'layers', shown: false }),
-    );
-    const unknown = await call('set_window', { windowId: 'nope', shown: true });
-    expect(unknown.text).toContain('Windows: photos, layers');
   });
 
-  test('selects a step so Properties shows it, and shows its photo', async () => {
+  test('selects a step and shows its photo', async () => {
     const window = createMemoryWindow(['a.jpg', 'b.jpg']);
     const { call } = await connect(window, 'auto');
     const step = (

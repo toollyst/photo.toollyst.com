@@ -65,9 +65,6 @@ export type MemoryWindow = DocumentDeps &
     /** Every area drawn as a mask, in order. */
     areas: { photoId: string; job: AreaJob }[];
     activeId: string | null;
-    /** Start or Samples while no photo shows. */
-    page: 'start' | 'samples';
-    shownWindows: Record<string, boolean>;
     renamed: Record<string, string>;
     /**
      * Works edited before, newest first; one whose photo the device can't
@@ -75,13 +72,6 @@ export type MemoryWindow = DocumentDeps &
      */
     recent: (RecentWork & { lost?: boolean })[];
   };
-
-const WINDOWS = [
-  { id: 'photos', title: 'Photos', side: 'left' },
-  { id: 'layers', title: 'Layers', side: 'left' },
-  { id: 'tools', title: 'Tools', side: 'right' },
-  { id: 'properties', title: 'Properties', side: 'right' },
-] as const;
 
 type History = { past: PhotoDocument[]; future: PhotoDocument[] };
 
@@ -117,8 +107,6 @@ export function createMemoryWindow(
     baked: [],
     areas: [],
     activeId: names[0] ?? null,
-    page: 'start',
-    shownWindows: {},
     renamed: {},
     recent: [
       {
@@ -179,30 +167,19 @@ export function createMemoryWindow(
     },
     maxSize: 2048,
     workspace: (): WorkspaceView => ({
-      view: 'pro',
       showing: window.activeId
         ? { kind: 'photo', photoId: window.activeId }
-        : { kind: window.page },
-      tabs: [...open],
-      windows: WINDOWS.map((each) => ({
-        ...each,
-        shown: window.shownWindows[each.id] !== false,
-      })),
+        : { kind: 'home' },
+      open: [...open],
+      replaying: null,
     }),
     show(_context, target) {
-      if (target.kind === 'photo') window.activeId = target.photoId;
-      else {
-        window.activeId = null;
-        window.page = target.kind;
-      }
+      window.activeId = target.kind === 'photo' ? target.photoId : null;
     },
     select(_context, photoId, selection) {
       const now = committed.get(photoId) ?? EMPTY;
       committed.set(photoId, { ...now, selection });
       window.activeId = photoId;
-    },
-    setWindow(_context, windowId, shown) {
-      window.shownWindows[windowId] = shown;
     },
     close(_context, photoId) {
       open.splice(open.indexOf(photoId), 1);
