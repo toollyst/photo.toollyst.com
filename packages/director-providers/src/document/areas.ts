@@ -5,52 +5,28 @@
 // photo as the calls before it left it and hands it to the window, as every
 // edit does; pixels the window draws (a mask, a cut) come first.
 
-import {
-  EDIT_META,
-  type JsonObject,
-  jsonResult,
-  type Tool,
-  type ToolContext,
-  type ToolResult,
-  tool,
-} from '@photo/director';
+import { type Tool, tool } from '@photo/director';
 import type { AreaShape } from '@photo/engine';
 import {
-  type AreaTools,
-  areaFillFor,
-  areaMaskFor,
   BITMAP_TOOL,
   clearArea,
   clipSourceId,
   clipTo,
-  copyArea,
-  copyPlan,
-  diffDocuments,
-  type Edit,
-  eraseInArea,
-  erasePlan,
+  copyFlow,
+  eraseFlow,
   featherArea,
-  fillArea,
+  fillFlow,
   invertArea,
-  maskWithArea,
+  maskFlow,
   type PhotoDocument,
   releaseClip,
-  sameArea,
-  sameSteps,
   selectArea,
-  settle,
 } from '@photo/engine-director';
 import { z } from 'zod';
 
-import type { DocumentDeps, PhotoView } from './deps';
-import { describeArea, describeDiff } from './describe';
-import { PhotoId, photoOf } from './target';
-
-const Ids = (what: string) =>
-  z
-    .array(z.string().min(1).describe('A stepId or groupId, from get_photo.'))
-    .min(1)
-    .describe(what);
+import type { Editing, WindowPorts } from './deps';
+import { editHelpers, type HandOver, preparedOr } from './hand-over';
+import { Ids, PhotoId, photoOf } from './target';
 
 /** A shape from select_area's flat input; throws saying what is missing. */
 function shapeOf(input: {
@@ -114,54 +90,17 @@ function pixelsStep(photo: PhotoDocument, id: string): string {
   return on[0].id;
 }
 
-export function areaTools(deps: DocumentDeps): Tool[] {
-  /** Works an edit out and hands it over, saying what changed and the area after. */
-  const edit = async <R>(
-    context: ToolContext,
-    photoId: string | null,
-    make: (photo: PhotoDocument) => Edit<R> | null,
-    more: (made: Edit<R>) => JsonObject = () => ({}),
-  ): Promise<ToolResult> => {
-    const { photo } = photoOf(deps, context, photoId);
-    const made = make(photo.document);
-    const after = made ? settle(photo.document, made) : null;
-    if (
-      !made ||
-      !after ||
-      (sameSteps(after, photo.document) && sameArea(after, photo.document))
-    ) {
-      return jsonResult({
-        changed: false,
-        photoId: photo.id,
-        note: 'Nothing changed: the photo already is that way.',
-      });
-    }
-    const taken = await deps.apply(context, photo.id, made);
-    return jsonResult(
-      {
-        changed: true,
-        photoId: photo.id,
-        did: made.label,
-        proposed: taken === 'proposed',
-        ...more(made),
-        area: after.area ? describeArea(after.area) : null,
-        ...describeDiff(after, diffDocuments(photo.document, after)),
-      },
-      { _meta: { [EDIT_META]: { photoId: photo.id, label: made.label } } },
-    );
-  };
+export function areaTools(deps: Editing & WindowPorts): Tool[] {
+  const helpers = editHelpers(deps);
+  /** Hands an edit over, saying what changed and the area after. */
+  const edit: HandOver = (context, photoId, make, more, options) =>
+    helpers.edit(context, photoId, make, more, { ...options, area: true });
 
-  /** What using the selection needs from the window. */
-  const toolsFor = (context: ToolContext, photo: PhotoView): AreaTools => ({
-    combine: (op, outlines) => deps.combinePaths(context, op, outlines),
-    frame: photo.frame,
-    maskAsset: (job) => deps.areaMask(context, photo.id, job),
-  });
+  const NOTHING =
+    'Nothing is selected, or nothing is left of it: select_area first.';
 
   const nothing = (): never => {
-    throw new Error(
-      'Nothing is selected, or nothing is left of it: select_area first.',
-    );
+    throw new Error(NOTHING);
   };
 
   return [
@@ -256,8 +195,10 @@ export function areaTools(deps: DocumentDeps): Tool[] {
         })
         .describe('The action, and what it needs.'),
       run: async ({ photoId, action, ids, amount, color }, context) => {
-        const { photo, others } = photoOf(deps, context, photoId);
-        const document = photo.document;
+        const { photo } = photoOf(deps, context, photoId);
+        const { document } = photo;
+        const ports = deps.ports(context, photo.id);
+        const say = () => NOTHING;
         switch (action) {
           case 'feather':
             return edit(context, photo.id, (now) =>
@@ -269,51 +210,42 @@ export function areaTools(deps: DocumentDeps): Tool[] {
             return edit(context, photo.id, clearArea);
           case 'mask': {
             if (!ids) throw new Error('Give the layers to mask (ids).');
-            const mask =
-              (await areaMaskFor(document, toolsFor(context, photo))) ??
-              nothing();
-            return edit(
-              context,
-              photo.id,
-              (now) => maskWithArea(now, { ids, mask }),
-              (made) => ({ masked: made.result }),
-            );
+            const ready = preparedOr(await maskFlow(document, ids, ports), say);
+            return edit(context, photo.id, ready.make, (_after, made) => ({
+              masked: made.result,
+            }));
           }
           case 'fill': {
             if (!color) throw new Error('Give the color to fill with.');
-            const fill =
-              (await areaFillFor(document, toolsFor(context, photo))) ??
-              nothing();
-            return edit(
-              context,
-              photo.id,
-              (now) => fillArea(now, { color, mask: fill }, others),
-              (made) => ({ stepId: made.result }),
+            const ready = preparedOr(
+              await fillFlow(document, color, ports),
+              say,
             );
+            return edit(context, photo.id, ready.make, (_after, made) => ({
+              stepId: made.result,
+            }));
           }
           case 'delete': {
             const [id] = ids ?? [];
             if (!id) throw new Error('Give the Pixels layer (ids: one).');
             const stepId = pixelsStep(document, id);
-            const plan = erasePlan(document, stepId) ?? nothing();
-            const baked = await deps.bake(context, photo.id, plan);
-            return edit(context, photo.id, (now) =>
-              eraseInArea(now, { stepId, plan, baked }),
+            const ready = preparedOr(
+              await eraseFlow(document, stepId, ports),
+              say,
             );
+            return edit(context, photo.id, ready.make);
           }
           case 'copy': {
-            const from = ids?.[0];
-            const plan = copyPlan(document, from) ?? nothing();
-            const baked = await deps.bake(context, photo.id, plan);
-            if (!baked) {
-              throw new Error('Nothing shows inside the selection to copy.');
-            }
-            return edit(
-              context,
-              photo.id,
-              (now) => copyArea(now, { from, baked }),
-              (made) => ({ stepId: made.result }),
+            const ready = preparedOr(
+              await copyFlow(document, ids?.[0], ports),
+              ({ problem }) =>
+                problem === 'empty'
+                  ? 'Nothing shows inside the selection to copy.'
+                  : NOTHING,
             );
+            return edit(context, photo.id, ready.make, (_after, made) => ({
+              stepId: made.result,
+            }));
           }
         }
       },
@@ -353,7 +285,7 @@ export function areaTools(deps: DocumentDeps): Tool[] {
             }
             return clipTo(photo, { ids, by, hide: hide ?? false });
           },
-          (made) => ({ steps: made.result }),
+          (_after, made) => ({ steps: made.result }),
         ),
     }),
   ];

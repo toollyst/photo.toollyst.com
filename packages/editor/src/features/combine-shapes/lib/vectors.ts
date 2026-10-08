@@ -1,21 +1,20 @@
+import type { OutlineProblem, PathEnd } from '@photo/engine';
 import {
-  isOutlineProblem,
-  type OutlineProblem,
-  outlineText,
-  type PathEnd,
-  type TextOutline,
-} from '@photo/engine';
-import {
-  convertTextToPath,
   editPathPoints,
   joinPaths,
   type PathPointEdit,
-  pathFits,
   textStepProps,
+  toPathFlow,
 } from '@photo/engine-director';
 import { toast } from '@photo/ui/components/toast';
 
-import { layerFrame, type Photo, usePhotoStore } from '../../../entities/photo';
+import {
+  commitFlow,
+  layerFrame,
+  type Photo,
+  photoPorts,
+  usePhotoStore,
+} from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 
 /*
@@ -30,29 +29,6 @@ export function selectedText(photo: Photo) {
   if (selection.kind !== 'step') return undefined;
   return textStepProps(photo, selection.stepId) ? selection.stepId : undefined;
 }
-
-/**
- * A text step's letters as outlines in the picture its layers draw on,
- * its font's files loaded first. A problem when they can't be made: a
- * device font, files that did not load, a letter the font lacks.
- */
-export async function textOutlineOf(
-  photo: Photo,
-  stepId: string,
-): Promise<TextOutline | OutlineProblem> {
-  const props = textStepProps(photo, stepId);
-  if (!props) return { problem: 'not-outlinable' };
-  return outlineText(props, layerFrame(photo));
-}
-
-/**
- * Letters as outlines from a text step's values, in `frame`: for an agent,
- * whose step may be one it proposed and the photo does not have yet.
- */
-export const outlineTextIn = (
-  props: Record<string, unknown>,
-  frame: { width: number; height: number },
-) => outlineText(props, frame);
 
 /** What to tell the person when text can't become shapes. */
 export function outlineProblemText(problem: OutlineProblem): {
@@ -98,12 +74,20 @@ export async function convertTextToShapes(
   const photo = usePhotoStore.getState().photos[photoId];
   const id = stepId ?? (photo ? selectedText(photo) : undefined);
   if (!photo || !id) return false;
-  const outline = await textOutlineOf(photo, id);
-  if (isOutlineProblem(outline)) {
-    toast.add({ type: 'error', ...outlineProblemText(outline) });
+  if (!textStepProps(photo, id)) {
+    toast.add({
+      type: 'error',
+      ...outlineProblemText({ problem: 'not-outlinable' }),
+    });
     return false;
   }
-  if (!pathFits(outline.path)) {
+  const outcome = commitFlow(
+    photoId,
+    await toPathFlow(photo, id, photoPorts(photoId)),
+  );
+  if (outcome.done) return true;
+  const why = outcome.problem;
+  if (why.problem === 'too-long') {
     toast.add({
       type: 'error',
       title: translate('Could not make shapes of the text'),
@@ -111,14 +95,14 @@ export async function convertTextToShapes(
         'There is too much text for one shape. Split it into shorter texts.',
       ),
     });
-    return false;
+  } else if (
+    why.problem === 'not-outlinable' ||
+    why.problem === 'unavailable' ||
+    why.problem === 'missing-letter'
+  ) {
+    toast.add({ type: 'error', ...outlineProblemText(why) });
   }
-  const done = usePhotoStore
-    .getState()
-    .edit(photoId, (now) =>
-      convertTextToPath(now, id, outline, layerFrame(now)),
-    );
-  return done !== undefined;
+  return false;
 }
 
 /**

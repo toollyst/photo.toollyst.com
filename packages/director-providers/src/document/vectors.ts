@@ -1,33 +1,26 @@
-// Vectors as tools: a path's points, and SVG drawings brought in as layers
-// (through open_image). Text into shapes is `layer`'s to_path (write.ts).
+// Vectors as tools: combining shapes, a path's points, and SVG drawings
+// brought in as layers (through open_image). Text into shapes is `layer`'s
+// to_path (layer.ts).
 // Edits go to the window as every other edit does; opening an SVG as a new
 // photo is done at once.
 
+import { jsonResult, type Tool, type ToolContext, tool } from '@photo/director';
+import { PATH_OPS, type PathEnd, readSvg } from '@photo/engine';
 import {
-  EDIT_META,
-  type JsonObject,
-  jsonResult,
-  type Tool,
-  type ToolContext,
-  tool,
-} from '@photo/director';
-import { type PathEnd, readSvg } from '@photo/engine';
-import {
-  diffDocuments,
+  combineFlow,
   type Edit,
   editPathPoints,
   importSvgLayers,
+  isFlowProblem,
   joinPaths,
   type PathPointEdit,
   type PhotoDocument,
   pathStepOf,
-  sameSteps,
-  settle,
 } from '@photo/engine-director';
 import { z } from 'zod';
 
-import type { DocumentDeps } from './deps';
-import { describeDiff } from './describe';
+import type { Editing, PhotoOpening, WindowPorts } from './deps';
+import { editHelpers, preparedOr } from './hand-over';
 import { PhotoId, photoOf } from './target';
 
 /** Which end of an open subpath `point` is: its first or its last. */
@@ -46,37 +39,12 @@ function needPointIf(action: string, point: number | null): number {
   return 0;
 }
 
-/** Hands an edit to the window and says what changed; null when nothing would. */
-async function take<R>(
-  deps: DocumentDeps,
-  context: ToolContext,
-  photoId: string,
-  document: PhotoDocument,
-  made: Edit<R> | null,
-  more: JsonObject = {},
-) {
-  const after = made ? settle(document, made) : null;
-  if (!made || !after || sameSteps(after, document)) return null;
-  const taken = await deps.apply(context, photoId, made);
-  return jsonResult(
-    {
-      changed: true,
-      photoId,
-      did: made.label,
-      proposed: taken === 'proposed',
-      ...more,
-      ...describeDiff(after, diffDocuments(document, after)),
-    },
-    { _meta: { [EDIT_META]: { photoId, label: made.label } } },
-  );
-}
-
 /**
  * SVG markup brought in as layers, as opening an .svg does (open_image):
  * a new photo, made at once, or onto `photoId` as an edit.
  */
 export async function bringSvg(
-  deps: DocumentDeps,
+  deps: Editing & Pick<PhotoOpening, 'openSvg' | 'svgAssets'>,
   context: ToolContext,
   svg: { name: string; text: string; photoId: string | null },
 ) {
@@ -94,23 +62,76 @@ export async function bringSvg(
     group.items.flatMap((item) => (item.type === 'image' ? [item.href] : [])),
   );
   const assets = hrefs.length ? await deps.svgAssets(context, hrefs) : {};
-  const made = importSvgLayers(photo.document, drawing, {
-    frame: photo.frame,
-    name: svg.name.replace(/\.svg$/i, '').trim() || 'Drawing',
-    assets,
-  });
-  const taken = await take(deps, context, photo.id, photo.document, made, {
-    layerIds: made?.result.layerIds ?? [],
-    skipped: drawing.skipped,
-  });
-  if (taken) return taken;
-  throw new Error(
-    `Nothing in it could come in${drawing.skipped.length ? `: ${drawing.skipped.join(', ')}` : ''}.`,
+  const name = svg.name.replace(/\.svg$/i, '').trim() || 'Drawing';
+  return editHelpers(deps).edit(
+    context,
+    photo.id,
+    (document) => {
+      const made = importSvgLayers(document, drawing, {
+        frame: photo.frame,
+        name,
+        assets,
+      });
+      if (made) return made;
+      throw new Error(
+        `Nothing in it could come in${drawing.skipped.length ? `: ${drawing.skipped.join(', ')}` : ''}.`,
+      );
+    },
+    (_after, made) => ({
+      layerIds: made.result.layerIds,
+      skipped: drawing.skipped,
+    }),
   );
 }
 
-export function vectorTools(deps: DocumentDeps): Tool[] {
+export function vectorTools(deps: Editing & WindowPorts): Tool[] {
+  const { edit, added } = editHelpers(deps);
   return [
+    tool({
+      name: 'combine_shapes',
+      title: 'Combine shapes',
+      description:
+        'Makes one path of two or more filled shapes and paths, as Illustrator’s Pathfinder: "unite" joins them, "subtract" takes the ones in front away from the bottom one, "intersect" keeps where all overlap, "exclude" keeps where only one is. The path takes the bottom one’s place and style; the others go. A layer’s groupId stands for what is on it; lines, hidden and locked ones are left out. Returns the path’s stepId.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          ids: z
+            .array(
+              z
+                .string()
+                .min(1)
+                .describe('A stepId or groupId, from get_photo.'),
+            )
+            .min(2)
+            .describe('The shapes and paths to combine.'),
+          op: z.enum(PATH_OPS).describe('How to combine them.'),
+        })
+        .describe('The shapes, and how to combine them.'),
+      run: async ({ photoId, ids, op }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const flow = await combineFlow(
+          photo.document,
+          ids,
+          op,
+          deps.ports(context, photo.id),
+        );
+        if (isFlowProblem(flow) && flow.problem === 'empty') {
+          return jsonResult({
+            changed: false,
+            photoId: photo.id,
+            note: 'Nothing would be left, so nothing changed.',
+          });
+        }
+        const ready = preparedOr(
+          flow,
+          (problem) =>
+            `Combining takes two or more filled shapes or paths that are shown and not locked; ${problem.problem === 'too-few' ? problem.count : 0} of these are.`,
+        );
+        return edit(context, photo.id, ready.make, added);
+      },
+    }),
     tool({
       name: 'edit_path',
       title: 'Edit path points',
@@ -157,21 +178,36 @@ export function vectorTools(deps: DocumentDeps): Tool[] {
         { photoId, stepId, action, subpath, point, with: other },
         context,
       ) => {
-        const { photo } = photoOf(deps, context, photoId);
-        const { document, frame } = photo;
-        const found = pathStepOf(document, stepId);
-        if (!found) {
-          throw new Error(
-            `${stepId} is not a path layer. get_photo shows the steps.`,
-          );
-        }
+        const { frame } = photoOf(deps, context, photoId).photo;
         const s = Math.floor(subpath ?? 0);
         const needPoint = () => {
           if (point === null) throw new Error(`${action} needs the point.`);
           return point;
         };
-        let made: Edit<string> | null;
-        if (action === 'join') {
+        const make = (document: PhotoDocument): Edit<string> | null => {
+          const found = pathStepOf(document, stepId);
+          if (!found) {
+            throw new Error(
+              `${stepId} is not a path layer. get_photo shows the steps.`,
+            );
+          }
+          if (action !== 'join') {
+            const at = needPointIf(action, point);
+            const change: PathPointEdit =
+              action === 'add_point'
+                ? {
+                    action,
+                    subpath: s,
+                    segment: Math.floor(at),
+                    t: at - Math.floor(at) || 0.5,
+                  }
+                : action === 'delete_point' || action === 'cut'
+                  ? { action, subpath: s, point: Math.floor(at) }
+                  : action === 'reverse'
+                    ? { action, subpath: subpath === null ? null : s }
+                    : { action, subpath: s };
+            return editPathPoints(document, stepId, change);
+          }
           const otherPath = other && pathStepOf(document, other.stepId);
           const end = endOf(found.path[s]?.points.length, needPoint());
           const otherEnd =
@@ -185,7 +221,7 @@ export function vectorTools(deps: DocumentDeps): Tool[] {
               'join takes two open ends: point 0 or the last point of each subpath.',
             );
           }
-          made = joinPaths(
+          return joinPaths(
             document,
             { stepId, subpath: s, end },
             {
@@ -195,31 +231,11 @@ export function vectorTools(deps: DocumentDeps): Tool[] {
             },
             frame,
           );
-        } else {
-          const at = needPointIf(action, point);
-          const edit: PathPointEdit =
-            action === 'add_point'
-              ? {
-                  action,
-                  subpath: s,
-                  segment: Math.floor(at),
-                  t: at - Math.floor(at) || 0.5,
-                }
-              : action === 'delete_point' || action === 'cut'
-                ? { action, subpath: s, point: Math.floor(at) }
-                : action === 'reverse'
-                  ? { action, subpath: subpath === null ? null : s }
-                  : { action, subpath: s };
-          made = editPathPoints(document, stepId, edit);
-        }
-        return (
-          (await take(deps, context, photo.id, document, made, { stepId })) ??
-          jsonResult({
-            changed: false,
-            photoId: photo.id,
-            note: 'Nothing changed: there is no such point, or nothing would be left.',
-          })
-        );
+        };
+        return edit(context, photoId, make, () => ({ stepId }), {
+          unchanged:
+            'Nothing changed: there is no such point, or nothing would be left.',
+        });
       },
     }),
   ];

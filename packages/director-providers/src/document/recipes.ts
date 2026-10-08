@@ -8,7 +8,7 @@ import { recipeSteps } from '@photo/engine-director';
 import { presets } from '@photo/engine-tools';
 import { z } from 'zod';
 
-import type { DocumentDeps } from './deps';
+import type { PhotoAccess, RecipeBook } from './deps';
 import { PhotoId, photoOf } from './target';
 
 const RecipeId = z
@@ -16,11 +16,8 @@ const RecipeId = z
   .min(1)
   .describe('Id of a recipe, from list_recipes.');
 
-export function recipeTools(deps: DocumentDeps): Tool[] {
-  const saved = (
-    context: Parameters<DocumentDeps['recipes']>[0],
-    id: string,
-  ) => {
+export function recipeTools(deps: PhotoAccess & RecipeBook): Tool[] {
+  const saved = (context: Parameters<RecipeBook['recipes']>[0], id: string) => {
     const recipe = deps.recipes(context).find((each) => each.id === id);
     if (recipe) return recipe;
     throw new Error(

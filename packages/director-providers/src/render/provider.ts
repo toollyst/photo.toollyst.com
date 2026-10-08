@@ -12,7 +12,7 @@ import {
 } from '@photo/engine-director';
 import { z } from 'zod';
 
-import type { DocumentDeps } from '../document/deps';
+import type { PhotoAccess } from '../document/deps';
 import { PhotoId, photoOf } from '../document/target';
 
 /** A rendered photo, as an image the model can read. */
@@ -24,7 +24,7 @@ export type RenderedPhoto = {
   height: number;
 };
 
-export type RenderDeps = Pick<DocumentDeps, 'photos'> & {
+export type RenderDeps = PhotoAccess & {
   /**
    * Renders a photo's document (with what is proposed) with the window's
    * render worker, its longer side at most `longestSide` pixels.

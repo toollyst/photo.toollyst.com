@@ -2,31 +2,21 @@
 // that keeps its strokes (engine-director's `addRetouch`, `addStrokes`,
 // `contentAwareFill`). Like every edit, worked out here and handed to the window.
 
-import {
-  EDIT_META,
-  jsonResult,
-  type Tool,
-  type ToolContext,
-  tool,
-} from '@photo/director';
+import { type Tool, tool } from '@photo/director';
 import type { FormValues, Stroke } from '@photo/engine';
 import {
   type AreaMask,
   addRetouch,
   addStrokes,
   contentAwareFill,
-  diffDocuments,
-  type Edit,
   type PhotoDocument,
   type RetouchKind,
-  sameSteps,
-  settle,
 } from '@photo/engine-director';
 import { z } from 'zod';
 
-import type { DocumentDeps } from './deps';
-import { describeDiff } from './describe';
-import { PhotoId, photoOf } from './target';
+import type { Editing } from './deps';
+import { editHelpers } from './hand-over';
+import { PhotoId } from './target';
 
 /** What each way to retouch adds: a layer kind and its settings. */
 const KINDS: Record<string, { kind: RetouchKind; values?: FormValues }> = {
@@ -55,36 +45,8 @@ const StrokeInput = z
   })
   .describe('A stroke.');
 
-export function retouchTools(deps: DocumentDeps): Tool[] {
-  const handOver = async (
-    context: ToolContext,
-    photoId: string | null,
-    make: (photo: PhotoDocument, others: string[]) => Edit<unknown> | null,
-    stepOf: (made: Edit<unknown>) => string | null,
-  ) => {
-    const { photo, others } = photoOf(deps, context, photoId);
-    const made = make(photo.document, others);
-    const after = made ? settle(photo.document, made) : null;
-    if (!made || !after || sameSteps(after, photo.document)) {
-      return jsonResult({
-        changed: false,
-        photoId: photo.id,
-        note: 'Nothing changed.',
-      });
-    }
-    const taken = await deps.apply(context, photo.id, made);
-    return jsonResult(
-      {
-        changed: true,
-        photoId: photo.id,
-        did: made.label,
-        proposed: taken === 'proposed',
-        stepId: stepOf(made),
-        ...describeDiff(after, diffDocuments(photo.document, after)),
-      },
-      { _meta: { [EDIT_META]: { photoId: photo.id, label: made.label } } },
-    );
-  };
+export function retouchTools(deps: Editing): Tool[] {
+  const { edit } = editHelpers(deps);
 
   return [
     tool({
@@ -138,7 +100,7 @@ export function retouchTools(deps: DocumentDeps): Tool[] {
               : 'Give at least one stroke.',
           );
         }
-        return handOver(
+        return edit(
           context,
           photoId,
           (photo, others) => {
@@ -183,7 +145,10 @@ export function retouchTools(deps: DocumentDeps): Tool[] {
               others,
             );
           },
-          (made) => (typeof made.result === 'string' ? made.result : stepId),
+          (_after, made) => ({
+            stepId: typeof made.result === 'string' ? made.result : stepId,
+          }),
+          { unchanged: 'Nothing changed.' },
         );
       },
     }),

@@ -22,10 +22,17 @@ export {
   stepZone,
   zoneSpans,
 } from '@photo/engine-director';
-export { type BakeOutcome, bakePhoto, bakePixels } from './lib/bake';
+export { type BakeOutcome, bakePhoto } from './lib/bake';
 export { type CreatedPhoto, createPhoto } from './lib/create-photo';
 export { copyName, duplicatePhoto } from './lib/duplicate-photo';
 export { layerFrame } from './lib/frame';
+export {
+  areaPixels,
+  bakePixels,
+  commitFlow,
+  type FlowOutcome,
+  photoPorts,
+} from './lib/ports';
 export {
   openProject,
   projectFile,

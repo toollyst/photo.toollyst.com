@@ -23,7 +23,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 import { z } from 'zod';
 
-import type { DocumentDeps } from '../document/deps';
+import type { PhotoAccess } from '../document/deps';
 import { PhotoId, photoOf } from '../document/target';
 import {
   contrastRatio,
@@ -41,7 +41,7 @@ export type PhotoPixels = Pixels & {
   frame: Size;
 };
 
-export type CheckDeps = Pick<DocumentDeps, 'photos'> & {
+export type CheckDeps = PhotoAccess & {
   /**
    * Renders a document with the window's render worker and gives its
    * pixels, the longer side at most `longestSide`.

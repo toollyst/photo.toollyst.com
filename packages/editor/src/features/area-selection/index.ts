@@ -1,6 +1,5 @@
 export {
   type AreaOutcome,
-  areaAsset,
   clipLayers,
   copySelection,
   deleteInSelection,

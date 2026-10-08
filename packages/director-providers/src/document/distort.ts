@@ -1,13 +1,7 @@
 // Mirror, slant, perspective, warp and liquify as tools: the edits of
 // @photo/engine-director's distort.ts, chained into one undo per call.
 
-import {
-  type JsonObject,
-  type Tool,
-  type ToolContext,
-  type ToolResult,
-  tool,
-} from '@photo/director';
+import { type Tool, type ToolContext, tool } from '@photo/director';
 import {
   LIQUIFY_MODES,
   materialize,
@@ -20,7 +14,6 @@ import {
   addLiquifyStrokes,
   chained,
   distortStep,
-  type Edit,
   flipSteps,
   isBendable,
   LIQUIFY_TOOL,
@@ -31,29 +24,12 @@ import {
 import { getTool } from '@photo/engine-tools';
 import { z } from 'zod';
 
-import type { DocumentDeps } from './deps';
-import { PhotoId, photoOf } from './target';
+import type { Editing } from './deps';
+import { editHelpers } from './hand-over';
+import { Ids, PhotoId, photoOf } from './target';
 
-/** How `writeTools` hands an edit over, and reads back what it added. */
-type EditHelpers = {
-  edit: <R>(
-    context: ToolContext,
-    photoId: string | null,
-    make: (photo: PhotoDocument, others: string[]) => Edit<R> | null,
-    more?: (after: PhotoDocument, made: Edit<R>) => JsonObject,
-  ) => Promise<ToolResult>;
-  added: (after: PhotoDocument, made: Edit<string>) => JsonObject;
-};
-
-const Ids = z
-  .array(z.string().min(1).describe('A stepId or groupId, from get_photo.'))
-  .min(1)
-  .describe('What to change.');
-
-export function distortTools(
-  deps: DocumentDeps,
-  { edit, added }: EditHelpers,
-): Tool[] {
+export function distortTools(deps: Editing): Tool[] {
+  const { edit, added } = editHelpers(deps);
   /** Width over height of the picture an image layer places, when known. */
   const pictureAspect = (
     context: ToolContext,
@@ -80,7 +56,7 @@ export function distortTools(
       input: z
         .object({
           photoId: PhotoId,
-          ids: Ids,
+          ids: Ids('What to change.'),
           flip: z
             .enum(['horizontal', 'vertical'])
             .nullable()

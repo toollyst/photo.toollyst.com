@@ -15,7 +15,7 @@ import {
 import type { Selection } from '@photo/engine-director';
 import { z } from 'zod';
 
-import type { DocumentDeps } from '../document/deps';
+import type { PhotoAccess } from '../document/deps';
 import { PhotoId, photoOf } from '../document/target';
 import type { RenderedPhoto } from '../render/provider';
 
@@ -44,7 +44,7 @@ export type ShowTarget =
   | { kind: 'samples' }
   | { kind: 'photo'; photoId: string };
 
-export type WorkspaceDeps = Pick<DocumentDeps, 'photos'> & {
+export type WorkspaceDeps = PhotoAccess & {
   workspace(context: ToolContext): WorkspaceView;
   show(context: ToolContext, target: ShowTarget): void;
   /** Selects in a photo, and shows that photo: the Properties window shows it. */

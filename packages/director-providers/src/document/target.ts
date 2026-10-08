@@ -1,7 +1,8 @@
 import type { ToolContext } from '@photo/director';
+import { BOARD_TOOL, type PhotoDocument } from '@photo/engine-director';
 import { z } from 'zod';
 
-import type { DocumentDeps, PhotoView } from './deps';
+import type { PhotoAccess, PhotoView } from './deps';
 
 export const PhotoId = z
   .string()
@@ -9,9 +10,16 @@ export const PhotoId = z
   .nullable()
   .describe('From list_photos; null for the photo the person is editing.');
 
+/** Ids of steps or groups a tool works on. */
+export const Ids = (what: string) =>
+  z
+    .array(z.string().min(1).describe('A stepId or groupId, from get_photo.'))
+    .min(1)
+    .describe(what);
+
 /** The photo a call is about, and the ids of the other open photos in order. */
 export function photoOf(
-  deps: Pick<DocumentDeps, 'photos'>,
+  deps: PhotoAccess,
   context: ToolContext,
   photoId: string | null,
 ): { photo: PhotoView; others: string[] } {
@@ -33,4 +41,28 @@ export function photoOf(
     photo,
     others: photos.filter((each) => each.id !== id).map((each) => each.id),
   };
+}
+
+/** With nothing selected, an edit goes on top by itself, as an agent means it. */
+export const unselected = (photo: PhotoDocument): PhotoDocument => ({
+  ...photo,
+  selection: { kind: 'output' },
+});
+
+/** A step or a group of the photo, by id. */
+export function find(photo: PhotoDocument, id: string) {
+  const index = photo.steps.findIndex((step) => step.id === id);
+  if (index >= 0) {
+    const step = photo.steps[index];
+    // A layer's own step stands for the layer.
+    if (step.toolId === BOARD_TOOL && step.groupId) {
+      return { kind: 'group' as const, group: photo.groups[step.groupId] };
+    }
+    return { kind: 'step' as const, step, index };
+  }
+  const group = photo.groups[id];
+  if (group) return { kind: 'group' as const, group };
+  throw new Error(
+    `The photo has no step or group ${id}. get_photo shows them.`,
+  );
 }

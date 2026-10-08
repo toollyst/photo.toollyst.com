@@ -14,9 +14,15 @@ export {
 } from './check/provider';
 export type {
   DocumentDeps,
+  Editing,
+  PhotoAccess,
+  PhotoOpening,
   PhotoView,
+  RecipeBook,
   SavedRecipe,
   Taken,
+  UndoHistory,
+  WindowPorts,
 } from './document/deps';
 export { createDocumentProvider } from './document/provider';
 export { createFilesProvider, type FilesDeps } from './files/provider';

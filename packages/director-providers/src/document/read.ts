@@ -16,7 +16,7 @@ import {
 import { z } from 'zod';
 
 import { toolFields, toolInput } from '../schema';
-import type { DocumentDeps } from './deps';
+import type { PhotoAccess, RecipeBook } from './deps';
 import {
   combinesPhotos,
   describePhoto,
@@ -30,7 +30,9 @@ const CATEGORIES = TOOL_CATEGORIES.map((category) => category.id) as [
   ...string[],
 ];
 
-export function readTools(deps: DocumentDeps): Tool[] {
+export function readTools(
+  deps: PhotoAccess & Pick<RecipeBook, 'recipes'>,
+): Tool[] {
   return [
     tool({
       name: 'list_photos',

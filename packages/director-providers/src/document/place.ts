@@ -1,0 +1,120 @@
+// Where boxed items sit: lining them up, moving, scaling and turning them
+// together, and arranging them (grid, circle, row, column, centered).
+
+import { type Tool, tool } from '@photo/director';
+import {
+  alignSteps,
+  placedBounds,
+  transformSteps,
+} from '@photo/engine-director';
+import { z } from 'zod';
+
+import type { Editing } from './deps';
+import { editHelpers } from './hand-over';
+import { PhotoId, photoOf } from './target';
+
+export function placeTools(deps: Editing): Tool[] {
+  const { edit } = editHelpers(deps);
+  return [
+    tool({
+      name: 'align',
+      title: 'Align or distribute',
+      description:
+        'Lines up items that sit in a box (text placed anywhere, shapes, images, fills), as Align does in Illustrator: one item to the canvas, two or more to the box around them all. "left", "center", "right" line up sideways; "top", "middle", "bottom" up and down; "distribute-horizontal" and "distribute-vertical" space three or more evenly. A layer’s groupId stands for what is on it. Text in a fixed spot (bottom right …) does not move.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          ids: z
+            .array(
+              z
+                .string()
+                .min(1)
+                .describe('A stepId or groupId, from get_photo.'),
+            )
+            .min(1)
+            .describe('What to line up.'),
+          how: z
+            .enum([
+              'left',
+              'center',
+              'right',
+              'top',
+              'middle',
+              'bottom',
+              'distribute-horizontal',
+              'distribute-vertical',
+            ])
+            .describe('Which way.'),
+        })
+        .describe('The items, and how to line them up.'),
+      run: async ({ photoId, ids, how }, context) =>
+        edit(context, photoId, (photo) => alignSteps(photo, ids, how)),
+    }),
+    tool({
+      name: 'transform',
+      title: 'Move, scale or turn together',
+      description:
+        'Moves, scales or turns items in a box (as align takes them) as one, about the box around them all: one undo. Units are 0–1 of the photo.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          ids: z
+            .array(z.string().min(1).describe('A stepId or groupId.'))
+            .min(1)
+            .describe('What to change.'),
+          to: z
+            .array(z.number())
+            .length(4)
+            .nullable()
+            .describe(
+              'New box around them: [x, y, width, height]; null to keep.',
+            ),
+          by: z
+            .array(z.number())
+            .length(2)
+            .nullable()
+            .describe('Move by [x, y]; null for not.'),
+          scale: z
+            .number()
+            .positive()
+            .nullable()
+            .describe('Size factor about the middle; null for 1.'),
+          rotate: z
+            .number()
+            .nullable()
+            .describe('Degrees clockwise; null for 0.'),
+        })
+        .describe('The items, and where they go.'),
+      run: async ({ photoId, ids, to, by, scale, rotate }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const size = { width: photo.width, height: photo.height };
+        return edit(context, photoId, (document) => {
+          const from = placedBounds(document, ids, size);
+          if (!from) return null;
+          const k = scale ?? 1;
+          const [x, y, width, height] = to ?? [
+            from.x + (from.width * (1 - k)) / 2,
+            from.y + (from.height * (1 - k)) / 2,
+            from.width * k,
+            from.height * k,
+          ];
+          return transformSteps(document, ids, {
+            from,
+            to: {
+              x: x + (by?.[0] ?? 0),
+              y: y + (by?.[1] ?? 0),
+              width: Math.max(width, 0.001),
+              height: Math.max(height, 0.001),
+            },
+            rotation: rotate ?? 0,
+            size,
+          });
+        });
+      },
+    }),
+  ];
+}

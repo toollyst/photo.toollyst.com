@@ -6,7 +6,7 @@
 import { jsonResult, type Tool, tool } from '@photo/director';
 import { z } from 'zod';
 
-import type { DocumentDeps } from './deps';
+import type { Editing, PhotoOpening } from './deps';
 import { PhotoId, photoOf } from './target';
 import { bringSvg } from './vectors';
 
@@ -44,7 +44,7 @@ const Side = (which: string) =>
     .max(MAX_SIDE)
     .describe(`The ${which} in pixels, 1–${MAX_SIDE}.`);
 
-export function photoTools(deps: DocumentDeps): Tool[] {
+export function photoTools(deps: Editing & PhotoOpening): Tool[] {
   return [
     tool({
       name: 'new_canvas',
