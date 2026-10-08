@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  FeedbackButton,
   forgetWork,
   loadWorks,
   openNewCanvas,
@@ -201,6 +202,7 @@ export function HomeScreen({ content }: { content: ReactNode }) {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col bg-deep font-studio text-foreground">
       <HomeStyle />
+      <FeedbackButton className="absolute top-2 right-3 z-20 size-8 rounded-[10px] text-muted-foreground" />
       <div
         ref={setScroller}
         className="home-scroll min-h-0 flex-1 scrollbar-thin overflow-x-hidden overflow-y-auto scrollbar-thumb-border scrollbar-track-transparent [container-type:size]"

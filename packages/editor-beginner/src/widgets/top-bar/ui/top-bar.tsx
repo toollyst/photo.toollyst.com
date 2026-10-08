@@ -4,10 +4,12 @@ import { AiMark } from '@photo/ai-scene';
 import {
   appConfig,
   cn,
+  FeedbackButton,
   shortenMiddle,
   usePhotoStore,
   useT,
 } from '@photo/editor';
+import { Separator } from '@photo/ui/components/separator';
 import { type ReactNode, useEffect, useState } from 'react';
 
 const MINUTE = 60_000;
@@ -93,6 +95,12 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
         {edited}
       </span>
       {actions}
+      {/*
+       * Feedback at the bar's very end: a quiet icon past a divider, so
+       * Export stays the one button that stands out.
+       */}
+      <Separator orientation="vertical" className="my-3.5" />
+      <FeedbackButton className="-mx-1 size-8 rounded-[10px] text-muted-foreground" />
     </header>
   );
 }

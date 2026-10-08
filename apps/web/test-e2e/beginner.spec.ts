@@ -287,3 +287,29 @@ test('a pasted picture goes on the photo as a layer of its own', async ({
   expect(photos).toHaveLength(1);
   expect(JSON.stringify((await read(page)).layers)).toContain('layer:bitmap');
 });
+
+test('the top bar ends with Export, then the feedback icon', async ({
+  page,
+}) => {
+  const { topBar } = ui(page);
+  await page.goto('/');
+  await openWithPicker(page, [photo('one.png', 640, 400)]);
+  const exportButton = topBar.getByRole('button', { name: 'Export' });
+  const feedback = topBar.getByRole('button', { name: 'Send feedback' });
+  const [exportBox, feedbackBox, barBox] = await Promise.all([
+    exportButton.boundingBox(),
+    feedback.boundingBox(),
+    topBar.boundingBox(),
+  ]);
+  // Feedback at the bar's very end, past Export, and the two never touch.
+  expect(feedbackBox?.x ?? 0).toBeGreaterThan(
+    (exportBox?.x ?? 0) + (exportBox?.width ?? 0) + 8,
+  );
+  expect(
+    (barBox?.x ?? 0) + (barBox?.width ?? 0) - (feedbackBox?.x ?? 0),
+  ).toBeLessThan(56);
+  await feedback.click();
+  await expect(
+    page.getByRole('dialog', { name: 'Send feedback' }),
+  ).toBeVisible();
+});

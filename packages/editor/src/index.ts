@@ -256,7 +256,7 @@ export {
   openSampleProject,
   type SampleEntry,
 } from './features/samples';
-export { useFeedbackStore } from './features/send-feedback';
+export { FeedbackButton, useFeedbackStore } from './features/send-feedback';
 export {
   CurveBackdrop,
   copyToolSnippet,
