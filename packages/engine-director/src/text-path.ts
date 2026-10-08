@@ -1,7 +1,6 @@
 import {
   type FormValues,
   getLayerSpec,
-  layerSchema,
   MAX_POINTS,
   MAX_SUBPATHS,
   materialize,
@@ -12,7 +11,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
+import { type Edit, mixValues, replaceStep } from './edit';
 import { placePath, turnedPlacement } from './place';
 
 /*
@@ -49,21 +48,6 @@ export const pathFits = (path: PathData) =>
   path.length <= MAX_SUBPATHS &&
   path.reduce((sum, subpath) => sum + subpath.points.length, 0) <= MAX_POINTS;
 
-/** What both a layer kind's props and `props` have: opacity, blend, mask. */
-function shared(kind: string, props: Record<string, unknown>): FormValues {
-  const spec = getLayerSpec(kind);
-  const keys = spec ? Object.keys(layerSchema(spec)) : [];
-  const values: FormValues = {};
-  for (const key of [
-    'opacity',
-    'blend',
-    ...keys.filter((key) => key.startsWith('mask')),
-  ]) {
-    if (keys.includes(key) && key in props) values[key] = props[key];
-  }
-  return values;
-}
-
 /**
  * Turns a text step into a path layer of its letters (Convert text to
  * shapes): `outline` is its outlines in `frame` (pixels of the picture the
@@ -88,7 +72,7 @@ export function convertTextToPath(
   const placed = placePath(letters, frame, outline);
   const stroked = props.outline !== 'transparent';
   const values: FormValues = {
-    ...shared('path', props),
+    ...mixValues(props),
     ...placed,
     fillStyle: 'solid',
     fill: props.color,
@@ -101,29 +85,25 @@ export function convertTextToPath(
       : 0,
     ...(stroked ? { stroke: props.outline } : {}),
   };
-  const { knobs: _pins, overrides: _overrides, ...kept } = step;
-  const id = crypto.randomUUID();
-  const made: Step[] = [{ ...kept, id, toolId: PATH, values }];
+  const path = replaceStep(step, PATH, values);
+  const made: Step[] = [path];
   if (outline.background) {
     const { x, y, width, height, radius } = outline.background;
     const box = turnedPlacement({ x, y, width, height }, outline, frame);
-    made.unshift({
-      ...kept,
-      id: crypto.randomUUID(),
-      toolId: SHAPE,
-      values: {
-        ...shared('shape', props),
+    made.unshift(
+      replaceStep(step, SHAPE, {
+        ...mixValues(props),
         shape: 'rect',
         placement: box.placement,
         fill: props.background,
         radius: Math.min(50, (radius / Math.min(width, height)) * 100),
-      },
-    });
+      }),
+    );
   }
   return {
     label: 'Convert text to shapes',
     steps: photo.steps.flatMap((each) => (each.id === stepId ? made : [each])),
-    selection: { kind: 'step', stepId: id },
-    result: id,
+    selection: { kind: 'step', stepId: path.id },
+    result: path.id,
   };
 }

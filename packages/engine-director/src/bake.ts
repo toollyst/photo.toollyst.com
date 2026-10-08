@@ -1,11 +1,9 @@
 import {
   type AreaJob,
   assetRefs,
-  COMMON_PIXEL_PROPS,
   type FormValues,
   getLayerSpec,
   layerKindOf,
-  MASK_PROPS,
   materialize,
   type Placement,
   type StepJob,
@@ -14,7 +12,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step, StepGroup } from './document';
-import { type Edit, toolName, toolSteps } from './edit';
+import { type Edit, mixValues, toolName, toolSteps } from './edit';
 import { jobOf } from './jobs';
 import { nextLayerName } from './layers';
 import {
@@ -196,12 +194,6 @@ function rasterizeUnit(photo: PhotoDocument, id: string): Unit | null {
   return unit;
 }
 
-/** Keys of how a pixel layer mixes with what is under it. */
-const MIX_KEYS = [
-  ...Object.keys(COMMON_PIXEL_PROPS),
-  ...Object.keys(MASK_PROPS),
-];
-
 /** A manual layer's step drawn as it is, at full strength, without its mask. */
 function unmixed(step: Step): Step {
   return {
@@ -214,17 +206,6 @@ function unmixed(step: Step): Step {
       mask: 'none',
     },
   };
-}
-
-/** How a manual layer mixes, to keep on the pixels it becomes. */
-function mixOf(step: Step): FormValues {
-  if (!layerKindOf(step.toolId)) return {};
-  return Object.fromEntries(
-    MIX_KEYS.filter((key) => key in step.values).map((key) => [
-      key,
-      structuredClone(step.values[key]),
-    ]),
-  );
 }
 
 /** Groups with this one and the recipe it is in shown, so hidden layers still draw. */
@@ -426,7 +407,9 @@ export function bakeLayers(
     };
   }
   const { step } = unit;
-  const made = bitmapStep(baked, step.groupId, mixOf(step));
+  // A manual layer's opacity, blend and mask stay on its pixels.
+  const mix = layerKindOf(step.toolId) ? mixValues(step.values) : {};
+  const made = bitmapStep(baked, step.groupId, mix);
   if (!made) return null;
   const pixels: Step = {
     ...made,

@@ -63,11 +63,14 @@ export {
 export type { PhotoDocument, Selection, Step, StepGroup } from './document';
 export {
   type Edit,
+  mixValues,
   photoFields,
+  replaceStep,
   sameArea,
   sameSteps,
   settle,
   validSelection,
+  withoutSteps,
 } from './edit';
 export {
   addBoard,

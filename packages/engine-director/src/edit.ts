@@ -1,16 +1,18 @@
 import {
   type AnyTool,
   type Area,
+  COMMON_PIXEL_PROPS,
   defaultValues,
   type FormValues,
   fieldSpec,
   type Knobs,
+  MASK_PROPS,
   stableStringify,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Selection, Step, StepGroup } from './document';
-import { boardsFirst, inZoneOrder, outerGroupId } from './read';
+import { BOARD_TOOL, boardsFirst, inZoneOrder, outerGroupId } from './read';
 
 /**
  * A change to one photo's document, worked out but not applied. Whoever
@@ -130,6 +132,71 @@ export function landing(
   if (down) while (outer(steps[edge]) === groupId) edge++;
   else while (outer(steps[edge - 1]) === groupId) edge--;
   return edge;
+}
+
+/** Keys of how a pixel layer mixes with what is under it: opacity, blend and mask. */
+const MIX_KEYS = [
+  ...Object.keys(COMMON_PIXEL_PROPS),
+  ...Object.keys(MASK_PROPS),
+];
+
+/**
+ * How a layer mixes with what is under it (opacity, blend, mask), from its
+ * props or a manual layer's values: what the layer it becomes keeps (a
+ * shape turned into a path, text into shapes, a layer into pixels).
+ */
+export function mixValues(values: Record<string, unknown>): FormValues {
+  return Object.fromEntries(
+    MIX_KEYS.filter((key) => key in values).map((key) => [
+      key,
+      structuredClone(values[key]),
+    ]),
+  );
+}
+
+/**
+ * A new step in `step`'s place, as another tool with `values`: on the
+ * same layer, shown and locked as it was. Its pins and overrides were the
+ * old tool's, and go.
+ */
+export function replaceStep(
+  step: Step,
+  toolId: string,
+  values: FormValues,
+): Step {
+  const { knobs: _pins, overrides: _overrides, ...kept } = step;
+  return { ...kept, id: crypto.randomUUID(), toolId, values };
+}
+
+/**
+ * The steps but `ids`, and a layer's own step when they leave nothing else
+ * on it: a layer (board) emptied by an edit goes with what was on it.
+ */
+export function withoutSteps(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  ids: Iterable<string>,
+): Step[] {
+  const gone = new Set(ids);
+  const kept = photo.steps.filter((step) => !gone.has(step.id));
+  const holding = new Set(
+    kept.flatMap((step) =>
+      step.toolId !== BOARD_TOOL && step.groupId ? [step.groupId] : [],
+    ),
+  );
+  // Only layers something left: a layer empty before stays as it was.
+  const emptied = new Set(
+    photo.steps.flatMap((step) =>
+      gone.has(step.id) &&
+      step.groupId &&
+      photo.groups[step.groupId]?.board &&
+      !holding.has(step.groupId)
+        ? [step.groupId]
+        : [],
+    ),
+  );
+  return kept.filter(
+    (step) => !(step.toolId === BOARD_TOOL && emptied.has(step.groupId ?? '')),
+  );
 }
 
 export const toolName = (toolId: string) => getTool(toolId)?.name ?? 'step';

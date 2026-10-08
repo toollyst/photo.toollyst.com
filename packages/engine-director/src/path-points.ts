@@ -21,9 +21,8 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
+import { type Edit, withoutSteps } from './edit';
 import { placePath } from './place';
-import { BOARD_TOOL } from './read';
 import { pathFits } from './text-path';
 
 /*
@@ -192,34 +191,22 @@ export function joinPaths(
   if (!joined || !pathFits(joined)) return null;
   const fitted = refit(joined, first.placement, frame);
   const rest = second.path.filter((_, i) => i !== b.subpath);
-  const board = second.step.groupId;
-  const emptied =
-    !rest.length &&
-    !!board &&
-    !!photo.groups[board]?.board &&
-    board !== first.step.groupId &&
-    photo.steps.every(
-      (step) =>
-        step.groupId !== board ||
-        step.toolId === BOARD_TOOL ||
-        step.id === second.step.id,
-    );
-  const steps = photo.steps.flatMap((step) => {
+  const joinedSteps = photo.steps.map((step) => {
     if (step.id === first.step.id) {
-      return [{ ...step, values: { ...step.values, ...fitted } }];
+      return { ...step, values: { ...step.values, ...fitted } };
     }
-    if (step.id === second.step.id) {
-      return rest.length
-        ? [{ ...step, values: { ...step.values, path: rest } }]
-        : [];
+    if (step.id === second.step.id && rest.length) {
+      return { ...step, values: { ...step.values, path: rest } };
     }
-    if (emptied && step.groupId === board && step.toolId === BOARD_TOOL)
-      return [];
-    return [step];
+    return step;
   });
   return {
     label: 'Join paths',
-    steps,
+    // With nothing left of it, `b`'s layer goes, and its board if emptied.
+    steps: withoutSteps(
+      { ...photo, steps: joinedSteps },
+      rest.length ? [] : [second.step.id],
+    ),
     selection: { kind: 'step', stepId: first.step.id },
     result: first.step.id,
   };
