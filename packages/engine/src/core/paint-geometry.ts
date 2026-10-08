@@ -1,9 +1,120 @@
 /*
  * How filled and outlined artwork (shapes, paths) paints, worked out once
- * for every way it is drawn: the canvas (`layers/paint.ts`) and SVG
- * (`svg/vectors.ts`) both draw what these say, so they agree. Plain math,
- * in pixels around the box's middle (0, 0).
+ * for every way it is drawn: the canvas (`layers/paint.ts`), SVG
+ * (`svg/vectors.ts`) and PDF (`pdf/vectors.ts`) all draw what these say, so
+ * they agree. Plain math, in pixels around the box's middle (0, 0).
  */
+
+/**
+ * A color part of the way along a gradient, between its start color and
+ * its end color, as a layer keeps it: `at` 0–100 (%), the color `#rrggbb`
+ * or `transparent`.
+ */
+export type ColorStop = { at: number; color: string };
+
+/** A gradient's color `at` 0–1 of the way along it, ends included. */
+export type GradientStop = { at: number; color: string };
+
+/** Colors a gradient may have between its ends: 16 in all. */
+export const MAX_STOPS = 14;
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+const isStop = (value: unknown): value is ColorStop => {
+  if (typeof value !== 'object' || value === null) return false;
+  const { at, color } = value as Record<string, unknown>;
+  return (
+    Number.isFinite(at) &&
+    typeof color === 'string' &&
+    (HEX.test(color) || color === 'transparent')
+  );
+};
+
+/**
+ * Stops as they are kept: valid ones only, `at` within 0–100 to a tenth,
+ * colors in lower case, at most `MAX_STOPS`. Their order stays as given
+ * (a list being edited does not jump about); a gradient sorts them when
+ * drawn (`gradientStops`).
+ */
+export function normalizeStops(value: unknown): ColorStop[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(isStop)
+    .slice(0, MAX_STOPS)
+    .map((stop) => ({
+      at: Math.round(Math.min(100, Math.max(0, stop.at)) * 10) / 10,
+      color: stop.color.toLowerCase(),
+    }));
+}
+
+/**
+ * A gradient's colors from its start color, the stops between and its end
+ * color, in order along it (0–1). Stops at the same place keep their
+ * order: the color changes there at once.
+ */
+export function gradientStops(
+  from: string,
+  between: readonly ColorStop[] | undefined,
+  to: string,
+): GradientStop[] {
+  const middle = normalizeStops(between)
+    .map((stop) => ({ at: stop.at / 100, color: stop.color }))
+    // A stable sort: stops at one place keep their order.
+    .sort((a, b) => a.at - b.at);
+  return [{ at: 0, color: from }, ...middle, { at: 1, color: to }];
+}
+
+/**
+ * A gradient from a file's stops (SVG's: in order, 0–1) as a layer keeps
+ * it: its start and end colors and the stops between (`fill`, `fillEnd`,
+ * `fillStops`). Before the first stop is the first's color and after the
+ * last the last's, as files draw them.
+ */
+export function stopsAsEnds(stops: readonly GradientStop[]): {
+  from: string;
+  to: string;
+  stops: ColorStop[];
+} {
+  const first = stops[0]?.color ?? 'transparent';
+  const last = stops[stops.length - 1]?.color ?? first;
+  return {
+    from: stops.filter((stop) => stop.at <= 0).at(-1)?.color ?? first,
+    to: stops.find((stop) => stop.at >= 1)?.color ?? last,
+    stops: normalizeStops(
+      stops
+        .filter((stop) => stop.at > 0 && stop.at < 1)
+        .map((stop) => ({ at: stop.at * 100, color: stop.color })),
+    ),
+  };
+}
+
+/**
+ * A gradient's stops as SVG and PDF paint them: a color and how much of it
+ * shows (0 or 1) each. They mix colors as they are, not by how much shows
+ * as the canvas does, so a see-through stop takes the color of its nearest
+ * colored stops and a fade does not darken through black. Between two
+ * colors it takes both, one each side.
+ */
+export function paintStops(
+  stops: readonly GradientStop[],
+): { at: number; color: string; alpha: number }[] {
+  const nearest = (index: number, step: number) => {
+    for (let i = index; i >= 0 && i < stops.length; i += step) {
+      if (stops[i].color !== 'transparent') return stops[i].color;
+    }
+    return null;
+  };
+  return stops.flatMap((stop, index) => {
+    if (stop.color !== 'transparent') return [{ ...stop, alpha: 1 }];
+    const before = nearest(index, -1);
+    const after = nearest(index, 1);
+    const colors =
+      before && after && before !== after
+        ? [before, after]
+        : [before ?? after ?? '#000000'];
+    return colors.map((color) => ({ at: stop.at, color, alpha: 0 }));
+  });
+}
 
 /** What fills a w×h box. */
 export type Fill =
@@ -11,8 +122,8 @@ export type Fill =
   | { type: 'color'; color: string }
   | {
       type: 'linear';
-      from: string;
-      to: string;
+      /** Its colors along it, the start at 0 and the end at 1. */
+      stops: GradientStop[];
       /** From the first point to the second, across the box. */
       x1: number;
       y1: number;
@@ -21,8 +132,8 @@ export type Fill =
     }
   | {
       type: 'radial';
-      from: string;
-      to: string;
+      /** Its colors from the middle (0) out (1). */
+      stops: GradientStop[];
       /** From the middle out to an ellipse touching the box's sides. */
       rx: number;
       ry: number;
@@ -33,6 +144,8 @@ export type FillProps = {
   fillStyle: string;
   fill: string;
   fillEnd: string;
+  /** The colors between the two: none for a two-color gradient. */
+  fillStops?: readonly ColorStop[];
   fillAngle: number;
 };
 
@@ -59,16 +172,14 @@ export function fillOf(props: FillProps, w: number, h: number): Fill {
   if (props.fillStyle === 'gradient') {
     return {
       type: 'linear',
-      from: props.fill,
-      to: props.fillEnd,
+      stops: gradientStops(props.fill, props.fillStops, props.fillEnd),
       ...gradientLine(w, h, props.fillAngle),
     };
   }
   if (props.fillStyle === 'radial') {
     return {
       type: 'radial',
-      from: props.fill,
-      to: props.fillEnd,
+      stops: gradientStops(props.fill, props.fillStops, props.fillEnd),
       rx: w / 2,
       ry: h / 2,
     };

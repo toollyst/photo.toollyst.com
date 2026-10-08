@@ -343,8 +343,8 @@ export const engine: Messages = {
     '어두운 부분은 한 색으로, 밝은 부분은 다른 색으로 바꿉니다.',
 
   // gradient
-  'Paints a two-color gradient over the image, mixed in with a blend mode: color washes, light leaks, sky tints.':
-    '이미지 위에 두 가지 색의 그라데이션을 칠하고 블렌드 모드로 섞습니다. 색 입히기, 빛샘, 하늘 색조에 씁니다.',
+  'Paints a gradient over the image, mixed in with a blend mode: color washes, light leaks, sky tints.':
+    '이미지 위에 그라데이션을 칠하고 블렌드 모드로 섞습니다. 색 입히기, 빛샘, 하늘 색조에 씁니다.',
   Linear: '선형',
   Radial: '방사형',
   'Start color': '시작 색',
@@ -533,6 +533,11 @@ export const engine: Messages = {
     '펜(P)으로 그리고, 캔버스에서 점을 편집하세요.',
   'Fill type': '채우기 유형',
   'Gradient end': '그라데이션 끝 색',
+  'Gradient colors': '그라데이션 중간 색',
+  'Colors between the fill and the gradient end, each at its place along the gradient.':
+    '채우기 색과 그라데이션 끝 색 사이에 들어가는 색입니다. 색마다 그라데이션 위의 자리가 있습니다.',
+  'Colors between the start and end colors, each at its place along the gradient.':
+    '시작 색과 끝 색 사이에 들어가는 색입니다. 색마다 그라데이션 위의 자리가 있습니다.',
   'Gradient angle': '그라데이션 각도',
   Holes: '구멍',
   'Where a path crosses itself or one shape sits inside another: Even-odd leaves a hole, Fill all fills it.':

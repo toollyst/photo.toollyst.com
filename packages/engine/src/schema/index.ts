@@ -1,6 +1,7 @@
 import { CURVE_CHANNELS, normalizeCurve } from '../core/curve';
 import { clamp, clampPlacement, clampRect, FULL_RECT } from '../core/geometry';
 import { LUT_BYTES } from '../core/lut';
+import { type ColorStop, normalizeStops } from '../core/paint-geometry';
 import type {
   Curve,
   Line,
@@ -84,6 +85,16 @@ export type CurveProp = Base<Curve> & { type: 'curve' };
 /** A color lookup table, loaded from a `.cube` file. */
 export type LutProp = Base<Lut> & { type: 'lut' };
 
+/**
+ * The colors a gradient passes through between its start and end colors,
+ * each at its place along it (`ColorStop`). None: two colors.
+ */
+export type StopsProp = Base<ColorStop[]> & {
+  type: 'stops';
+  /** The sibling props of the colors at its start and end, for a preview. */
+  ends?: readonly [string, string];
+};
+
 /** Other photos in the workspace, by id, in order. */
 export type PhotosProp = Base<string[]> & {
   type: 'photos';
@@ -120,6 +131,7 @@ export type PropSpec =
   | PathProp
   | CurveProp
   | LutProp
+  | StopsProp
   | TextProp
   | PhotosProp
   | AssetProp;
@@ -148,13 +160,15 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                     ? Curve
                     : P extends LutProp
                       ? Lut
-                      : P extends TextProp
-                        ? string
-                        : P extends PhotosProp
-                          ? string[]
-                          : P extends AssetProp
-                            ? string
-                            : never;
+                      : P extends StopsProp
+                        ? ColorStop[]
+                        : P extends TextProp
+                          ? string
+                          : P extends PhotosProp
+                            ? string[]
+                            : P extends AssetProp
+                              ? string
+                              : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -195,6 +209,10 @@ export const prop = {
     ...spec,
   }),
   lut: (spec: Omit<LutProp, 'type'>): LutProp => ({ type: 'lut', ...spec }),
+  stops: (spec: Omit<StopsProp, 'type'>): StopsProp => ({
+    type: 'stops',
+    ...spec,
+  }),
   text: (spec: Omit<TextProp, 'type'>): TextProp => ({ type: 'text', ...spec }),
   photos: (spec: Omit<PhotosProp, 'type'>): PhotosProp => ({
     type: 'photos',
@@ -342,6 +360,8 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
         ? { name: typeof name === 'string' ? name.slice(0, 120) : '', data }
         : spec.default;
     }
+    case 'stops':
+      return Array.isArray(value) ? normalizeStops(value) : spec.default;
     case 'photos':
       return Array.isArray(value)
         ? value.filter((id) => typeof id === 'string').slice(0, spec.max)

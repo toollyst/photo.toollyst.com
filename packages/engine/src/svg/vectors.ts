@@ -1,4 +1,8 @@
-import type { Fill } from '../core/paint-geometry';
+import {
+  type Fill,
+  type GradientStop,
+  paintStops,
+} from '../core/paint-geometry';
 import { placementSvg } from '../core/placement';
 import type { Size } from '../core/types';
 import { tracePath } from '../core/vector-path';
@@ -46,12 +50,18 @@ type Paint = { attrs: string; defs: string };
 
 const NONE: Paint = { attrs: ' fill="none"', defs: '' };
 
-const stop = (offset: number, color: string) =>
-  `<stop${attrs({
-    offset,
-    'stop-color': color === 'transparent' ? '#000000' : color,
-    'stop-opacity': color === 'transparent' ? 0 : null,
-  })}/>`;
+/** A gradient's colors as SVG stops (`paintStops`). */
+const stopsMarkup = (stops: readonly GradientStop[]) =>
+  paintStops(stops)
+    .map(
+      (stop) =>
+        `<stop${attrs({
+          offset: Number(stop.at.toFixed(4)),
+          'stop-color': stop.color,
+          'stop-opacity': stop.alpha < 1 ? stop.alpha : null,
+        })}/>`,
+    )
+    .join('');
 
 /** A fill (`fillOf`) as SVG paint, as the canvas fills it (`fillWith`). */
 function paintOf(fill: Fill, ids: SvgIds): Paint {
@@ -59,7 +69,7 @@ function paintOf(fill: Fill, ids: SvgIds): Paint {
   if (fill.type === 'color')
     return { attrs: attrs({ fill: fill.color }), defs: '' };
   const id = ids.next('gradient');
-  const stops = `${stop(0, fill.from)}${stop(1, fill.to)}`;
+  const stops = stopsMarkup(fill.stops);
   if (fill.type === 'radial') {
     return {
       attrs: attrs({ fill: `url(#${id})` }),

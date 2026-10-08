@@ -5,7 +5,7 @@ import { pathOutline, pathVector } from './vector';
 const gradient = (values: Record<string, unknown>) =>
   values.fillStyle === 'gradient';
 
-const twoColors = (values: Record<string, unknown>) =>
+const graded = (values: Record<string, unknown>) =>
   values.fillStyle === 'gradient' || values.fillStyle === 'radial';
 
 const outlined = (values: Record<string, unknown>) =>
@@ -58,7 +58,14 @@ export const path = defineLayer({
       label: 'Gradient end',
       default: '#3366ff',
       alpha: true,
-      visible: twoColors,
+      visible: graded,
+    }),
+    fillStops: prop.stops({
+      label: 'Gradient colors',
+      hint: 'Colors between the fill and the gradient end, each at its place along the gradient.',
+      default: [],
+      ends: ['fill', 'fillEnd'],
+      visible: graded,
     }),
     fillAngle: prop.number({
       label: 'Gradient angle',
