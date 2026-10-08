@@ -117,6 +117,11 @@ export type WorkerRequest =
       format: string;
       quality: number;
     }
+  /**
+   * The last run as an SVG file: vector layers on top stay vectors, the
+   * rest goes in as pictures (see `svgPlan`).
+   */
+  | { type: 'svg'; id: number; photoId: string }
   /** Stops waiting to settle and computes at full size now. */
   | { type: 'flush'; photoId: string }
   | { type: 'drop'; photoId: string };

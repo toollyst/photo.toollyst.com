@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest';
+
+import type { StepJob } from '../../src/render/protocol';
+import { SvgPathWriter } from '../../src/svg/path-writer';
+import { svgPlan } from '../../src/svg/plan';
+import { svgDocument, svgIds, vectorMarkup } from '../../src/svg/vectors';
+
+const step = (
+  id: string,
+  kind: string,
+  props: Record<string, unknown> = {},
+  extra: Partial<StepJob> = {},
+): StepJob => ({
+  id,
+  enabled: true,
+  layers: [{ id: 'a', kind, props }],
+  ...extra,
+});
+
+const IMAGE = { width: 200, height: 100 };
+
+describe('svg plan', () => {
+  it('keeps shapes and paths on top as vectors, the rest as one picture', () => {
+    const plan = svgPlan([
+      step('crop', 'crop'),
+      step('tone', 'adjust'),
+      step('box', 'shape'),
+      step('pen', 'path'),
+      step('format', 'encode'),
+    ]);
+    expect(plan.base).toBe(1);
+    expect(plan.parts.map((part) => part.type)).toEqual(['vector', 'vector']);
+  });
+
+  it('puts text, and vectors that blend or are masked, in as their own pictures', () => {
+    const plan = svgPlan([
+      step('title', 'text'),
+      step('tinted', 'shape', { blend: 'multiply' }),
+      step('masked', 'shape', { mask: 'ellipse' }),
+      step('box', 'shape'),
+    ]);
+    // A blend mode mixes with what is under it: it and below are the picture.
+    expect(plan.base).toBe(1);
+    expect(plan.parts).toEqual([
+      { type: 'picture', start: 2, end: 2 },
+      { type: 'vector', layer: expect.objectContaining({ kind: 'shape' }) },
+    ]);
+  });
+
+  it('stops at a mask the cutout model makes', () => {
+    const plan = svgPlan([
+      step('label', 'text', { mask: 'subject' }),
+      step('box', 'shape'),
+    ]);
+    expect(plan.base).toBe(0);
+  });
+
+  it('skips hidden steps', () => {
+    const plan = svgPlan([
+      step('tone', 'adjust', {}, { enabled: false }),
+      step('box', 'shape'),
+    ]);
+    expect(plan.base).toBe(-1);
+    expect(plan.parts).toHaveLength(1);
+  });
+
+  it('keeps a board of vectors as a group, and a board with more as a picture', () => {
+    const board = (id: string, props: Record<string, unknown> = {}) =>
+      step(`${id}-board`, 'board', props, { board: id });
+    const plan = svgPlan([
+      board('a', { opacity: 50 }),
+      step('a1', 'shape', {}, { board: 'a' }),
+      step('a2', 'path', {}, { board: 'a' }),
+      board('b'),
+      step('b1', 'shape', {}, { board: 'b' }),
+      step('b2', 'blur', {}, { board: 'b' }),
+    ]);
+    expect(plan.base).toBe(-1);
+    expect(plan.parts).toEqual([
+      {
+        type: 'group',
+        opacity: 50,
+        layers: [
+          expect.objectContaining({ kind: 'shape' }),
+          expect.objectContaining({ kind: 'path' }),
+        ],
+      },
+      { type: 'picture', start: 3, end: 5 },
+    ]);
+  });
+
+  it('puts a board that changes what is under it in the picture', () => {
+    const plan = svgPlan([
+      step('a-board', 'board', {}, { board: 'a', boardFrom: 'below' }),
+      step('a1', 'adjust', {}, { board: 'a' }),
+      step('box', 'shape'),
+    ]);
+    expect(plan.base).toBe(1);
+    expect(plan.parts).toHaveLength(1);
+  });
+});
+
+describe('svg markup', () => {
+  it('writes a shape in its turned box, with its fill and outline', () => {
+    const markup = vectorMarkup(
+      'shape',
+      {
+        shape: 'rect',
+        placement: { x: 0.25, y: 0.25, width: 0.5, height: 0.5, rotation: 90 },
+        fill: '#ff0000',
+        strokeWidth: 2,
+        dash: 'dashed',
+        opacity: 40,
+      },
+      IMAGE,
+      svgIds(),
+    );
+    expect(markup).toContain('transform="translate(100 50) rotate(90)"');
+    expect(markup).toContain('opacity="0.4"');
+    expect(markup).toContain('fill="#ff0000"');
+    // 2% of the shorter side.
+    expect(markup).toContain('stroke-width="2"');
+    expect(markup).toContain('stroke-dasharray="6 4"');
+    expect(markup).toContain(
+      'd="M -50 -25 L 50 -25 L 50 25 L -50 25 L -50 -25 Z"',
+    );
+  });
+
+  it('gives each gradient its own id', () => {
+    const ids = svgIds();
+    const gradient = { shape: 'ellipse', fillStyle: 'gradient' };
+    const first = vectorMarkup('shape', gradient, IMAGE, ids);
+    const second = vectorMarkup('shape', gradient, IMAGE, ids);
+    expect(first).toContain('url(#gradient1)');
+    expect(second).toContain('url(#gradient2)');
+    expect(first).toContain('<linearGradient id="gradient1"');
+  });
+
+  it('fills only closed paths, by their rule', () => {
+    const open = vectorMarkup(
+      'path',
+      {
+        path: [
+          {
+            closed: false,
+            points: [
+              { x: 0, y: 0 },
+              { x: 1, y: 1 },
+            ],
+          },
+        ],
+        strokeWidth: 1,
+      },
+      IMAGE,
+      svgIds(),
+    );
+    expect(open).toContain('fill="none"');
+    expect(open).not.toContain('fill-rule');
+    const closed = vectorMarkup('path', {}, IMAGE, svgIds());
+    expect(closed).toContain('fill="#ffffff"');
+    expect(closed).toContain('fill-rule="evenodd"');
+    expect(closed).toContain(' C ');
+  });
+
+  it('leaves out what SVG cannot say as a vector', () => {
+    const ids = svgIds();
+    expect(vectorMarkup('shape', { blend: 'screen' }, IMAGE, ids)).toBeNull();
+    expect(vectorMarkup('shape', { mask: 'rect' }, IMAGE, ids)).toBeNull();
+    expect(vectorMarkup('text', {}, IMAGE, ids)).toBeNull();
+    expect(vectorMarkup('shape', { opacity: 0 }, IMAGE, ids)).toBe('');
+  });
+
+  it('writes a whole document the size of the image', () => {
+    const fill = vectorMarkup('fill', { color: '#123456' }, IMAGE, svgIds());
+    const file = svgDocument(IMAGE, [fill ?? '', '']);
+    expect(file).toContain('width="200" height="100" viewBox="0 0 200 100"');
+    expect(file).toContain('<rect width="200" height="100" fill="#123456"/>');
+    expect(file.trim().endsWith('</svg>')).toBe(true);
+  });
+});
+
+describe('svg path writer', () => {
+  it('rounds a corner as canvas arcTo does', () => {
+    const writer = new SvgPathWriter();
+    writer.moveTo(0, 0);
+    writer.arcTo(10, 0, 10, 10, 2);
+    expect(writer.d).toBe('M 0 0 L 8 0 A 2 2 0 0 1 10 2');
+  });
+
+  it('draws a whole ellipse in two arcs', () => {
+    const writer = new SvgPathWriter();
+    writer.ellipse(0, 0, 4, 2);
+    expect(writer.d).toBe('M 4 0 A 4 2 0 1 1 -4 0 A 4 2 0 1 1 4 0');
+  });
+});

@@ -234,6 +234,12 @@ export const renderEngine = {
   export: (photoId: string, key: FrameKey, format: string, quality = 92) =>
     ask<Blob>((id) => ({ type: 'export', id, photoId, key, format, quality })),
 
+  /**
+   * The photo's last run as an SVG file, after the run finishes: its vector
+   * layers on top as vectors, the rest as pictures.
+   */
+  svg: (photoId: string) => ask<Blob>((id) => ({ type: 'svg', id, photoId })),
+
   /** Ends a run's wait to settle, so it computes at full size now. */
   flush(photoId: string) {
     if (worker) post({ type: 'flush', photoId });

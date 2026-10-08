@@ -11,6 +11,14 @@ import { PAGE_SIZES } from '../layers/pdf/spec';
 import { photoRefs } from '../layers/refs';
 import { renderers } from '../layers/renderers';
 import { normalizeProps, type PropSchema } from '../schema';
+import { type SvgPart, svgPlan } from '../svg/plan';
+import {
+  groupMarkup,
+  type SvgIds,
+  svgDocument,
+  svgIds,
+  vectorMarkup,
+} from '../svg/vectors';
 import {
   createCanvas,
   fitScale,
@@ -32,6 +40,7 @@ import type {
   WorkerMessage,
   WorkerRequest,
 } from './protocol';
+import { baseMarkup, pictureMarkup } from './svg';
 
 /*
  * The render worker. It owns every photo's pixels: the decoded source and the
@@ -1042,6 +1051,67 @@ async function encodeOutput(
   };
 }
 
+/** Steps `start`–`end` (one step or a whole board) on a clear picture, cut to what they draw. */
+async function svgPicture(
+  photo: PhotoState,
+  part: Extract<SvgPart, { type: 'picture' }>,
+  image: Size,
+  work: Work,
+): Promise<string> {
+  const [blank] = createCanvas(image.width, image.height);
+  const clear: Node = {
+    bitmap: blank.transferToImageBitmap(),
+    settings: NO_SETTINGS,
+  };
+  const jobs = photo.jobs.slice(part.start, part.end + 1);
+  try {
+    const computed = await reading([clear.bitmap], () =>
+      jobs[0].board
+        ? computeBoard(clear, jobs, work, 1)
+        : computeWith(clear, jobs[0], work, 1),
+    );
+    try {
+      return await pictureMarkup(computed.bitmap);
+    } finally {
+      if (computed.bitmap !== clear.bitmap) computed.bitmap.close();
+    }
+  } finally {
+    clear.bitmap.close();
+  }
+}
+
+function svgVectors(
+  part: Exclude<SvgPart, { type: 'picture' }>,
+  image: Size,
+  ids: SvgIds,
+): string {
+  const one = (layer: (typeof part & { type: 'vector' })['layer']) =>
+    vectorMarkup(layer.kind, layer.props, image, ids) ?? '';
+  return part.type === 'vector'
+    ? one(part.layer)
+    : groupMarkup(part.opacity, part.layers.map(one));
+}
+
+/** The photo's last run as an SVG file, at full size (see `svgPlan`). */
+async function encodeSvg(photo: PhotoState): Promise<Blob> {
+  const work: Work = { live: () => !photo.dropped, status: () => {} };
+  const plan = svgPlan(photo.jobs);
+  const base = await pixelsAt(photo, plan.base, work);
+  return reading([base.bitmap], async () => {
+    const image = { width: base.bitmap.width, height: base.bitmap.height };
+    const ids = svgIds();
+    const parts = [await baseMarkup(base.bitmap, photo.sourceType)];
+    for (const part of plan.parts) {
+      parts.push(
+        part.type === 'picture'
+          ? await svgPicture(photo, part, image, work)
+          : svgVectors(part, image, ids),
+      );
+    }
+    return new Blob([svgDocument(image, parts)], { type: 'image/svg+xml' });
+  });
+}
+
 async function run(
   photoId: string,
   photo: PhotoState,
@@ -1242,6 +1312,14 @@ scope.onmessage = ({ data }) => {
           );
           return encoded.blob;
         });
+      });
+      break;
+    case 'svg':
+      void reply(data.id, async () => {
+        const photo = photoFor(data.photoId);
+        // After the run in progress, so the file has the latest edits.
+        await photo.queue;
+        return encodeSvg(photo);
       });
       break;
     case 'flush':
