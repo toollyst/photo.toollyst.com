@@ -129,6 +129,18 @@ packages/locale-ko       @photo/locale-ko       한국어 세트: 영어 글 →
   - 문서를 읽는 함수(`stepRows`, `groupSpan`, `stepZone`, `selectedBoard`, `isStepOn` …)와 워커에 보낼 작업(`jobsOf`)도 `engine-director`에 있고, `entities/photo`가 다시 내보냅니다. 결과(프레임, 출력 파일)를 읽는 것(`nodeOf`, `inputAt`, `outputOf`)만 `entities/photo`에 남습니다.
 - 정적 HTML과 첫 렌더가 달라지지 않도록, 브라우저에서만 알 수 있는 값(localStorage, OPFS, 테마)은 mount 후에 반영합니다.
 
+### 설계 원칙: SOLID, 조합과 재사용 (2026-10-08 사용자)
+
+기능은 계속 늘어나고(포토샵 + 일러스트레이터) 서로 맞물려야 하므로, **새 기능은 있는 조각을 조합해 만들고 같은 일을 두 번 쓰지 않습니다.** 코드를 쓰기 전에 그 일을 이미 하는 인터페이스·등록부를 찾고 그것을 넓힙니다.
+
+- **단일 책임**: 모듈 하나는 한 가지 일. 순수 계산(엔진 `core/`, `retouch/`, `engine-director`)과 부작용(워커, 스토어, 플랫폼)을 섞지 않습니다. 파일이 여러 일을 하게 되면 나눕니다.
+- **개방·폐쇄**: 종류가 늘어나는 것(레이어, 마스크, 툴, MCP 도구, 내보내기 형식, 플랫폼 기능)은 등록부나 종류마다의 정의로 늘리고, 여러 파일의 `switch`를 고치게 만들지 않습니다. 지금 있는 확장점: 레이어 spec·`renderers.ts`, 툴 카탈로그, `layerMenu`·`LOOKS`, provider와 `ToolContext.tools()`(새 도구는 `run`·`help`에 저절로), `VECTOR_KINDS`·`vectorMarkup`, `propInput`, `MIGRATIONS`, 패널 레지스트리.
+- **리스코프 치환**: 같은 인터페이스의 구현은 바꿔 끼워도 같게 동작합니다(플랫폼 계약 테스트 `@photo/platform/contract`, 같은 `ShapeTracer`에 캔버스·`Path2D`·SVG가 같은 윤곽).
+- **인터페이스 분리**: 부르는 쪽이 쓰는 것만 받습니다(director-providers의 `Deps`는 도구 묶음마다, 플랫폼은 `Settings`·`FileStore`·`FileSaver`처럼 일마다).
+- **의존 역전**: 위는 아래의 구현이 아니라 인터페이스에 기댑니다(에디터 → 플랫폼 인터페이스, director-providers → 창이 채우는 `Deps`, 엔진 → `RenderContext`).
+- **조합**: 새 출력 형식은 있는 계획과 그리기 인터페이스를 다시 씁니다(SVG는 `svgPlan` + `ShapeTracer`; 다른 벡터 형식도 같은 계획에 자기 writer). 새 편집은 있는 순수 편집을 이어 만들고(`bakePlan` → 워커 `bake` → `bakeLayers`처럼), 같은 기하(상자·배치·윤곽·히트 테스트)는 `core/`의 한 곳(`placement.ts`, `geometry.ts`, `vector-path.ts`)을 씁니다.
+- 두 곳이 같은 일을 하게 되면 그때 하나로 뽑습니다. 병렬 작업(워크트리)은 시작할 때 다른 쪽이 만들 것과 겹치지 않는지 보고, 합칠 때 같은 이름·같은 일이 두 번 생겼는지 확인합니다.
+
 ### 캔버스 엔진과 툴
 
 캔버스(엔진)가 모든 능력을 가집니다. 툴은 캔버스에 "이 레이어들을 이렇게 설정해 줘"라고 요청하는 **신청서**이고, 사용자는 신청서의 칸만 채웁니다.
