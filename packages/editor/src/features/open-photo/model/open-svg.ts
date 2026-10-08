@@ -132,6 +132,8 @@ export async function openSvg(svg: {
   const drawing = readSvg(svg.text);
   const { width, height } = canvasSize(drawing);
   const canvas = new OffscreenCanvas(width, height);
+  // A canvas encodes only once it has a context: clear, as drawn.
+  canvas.getContext('2d');
   const blob = await canvas.convertToBlob({ type: 'image/png' });
   const name = baseName(svg.name);
   const { photo } = await createPhoto(blob, `${name}.png`);
