@@ -263,13 +263,14 @@ const CAPABILITIES: {
   },
   { what: 'clipping masks', tool: 'clip', names: ['by'] },
   {
-    what: 'retouch: clone, heal, remove, dodge and burn',
+    what: 'retouch: clone, heal, remove (model) or fill (texture), dodge and burn',
     tool: 'retouch',
     names: [
       '"clone"',
       '"heal"',
       '"spot"',
       '"remove"',
+      '"fill"',
       '"dodge"',
       '"burn"',
       '"desaturate"',

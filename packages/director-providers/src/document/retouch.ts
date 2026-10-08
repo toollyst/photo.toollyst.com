@@ -24,7 +24,8 @@ const KINDS: Record<string, { kind: RetouchKind; values?: FormValues }> = {
   clone: { kind: 'clone' },
   heal: { kind: 'heal' },
   spot: { kind: 'heal' },
-  remove: { kind: 'inpaint' },
+  remove: { kind: 'inpaint', values: { fill: 'model' } },
+  fill: { kind: 'inpaint', values: { fill: 'texture' } },
   dodge: { kind: 'dodge', values: { mode: 'dodge' } },
   burn: { kind: 'dodge', values: { mode: 'burn' } },
   desaturate: { kind: 'dodge', values: { mode: 'desaturate' } },
@@ -50,7 +51,7 @@ export function retouchTools(deps: Editing): Tool[] {
       name: 'retouch',
       title: 'Retouch',
       description:
-        'Retouches as a layer of strokes (0–1 units). clone copies from `from`; heal too, color matched; spot heals from nearby; remove fills `box` or the strokes from around; dodge, burn, desaturate, saturate. Returns its stepId.',
+        'Retouches as a layer of strokes (0–1 units). clone copies from `from`; heal too, color matched; spot heals from nearby; remove erases `box` or the strokes with the remove model (downloaded once); fill fills them from the texture around; dodge, burn, desaturate, saturate. Returns its stepId.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -64,7 +65,7 @@ export function retouchTools(deps: Editing): Tool[] {
             .array(z.number())
             .length(4)
             .nullable()
-            .describe('remove: x, y, width, height.'),
+            .describe('remove, fill: x, y, width, height.'),
           stepId: z
             .string()
             .nullable()
@@ -90,9 +91,10 @@ export function retouchTools(deps: Editing): Tool[] {
             `Every ${kind} stroke needs "from", the point it copies from. spot heals without one.`,
           );
         }
-        if (kind === 'remove' ? !box && !given.length : !given.length) {
+        const area = way.kind === 'inpaint';
+        if (area ? !box && !given.length : !given.length) {
           throw new Error(
-            kind === 'remove'
+            area
               ? 'Give a box or strokes over what to remove.'
               : 'Give at least one stroke.',
           );
@@ -108,7 +110,7 @@ export function retouchTools(deps: Editing): Tool[] {
                   `${stepId} is not a ${way.kind} layer of this photo. get_photo shows its layers.`,
                 );
               }
-              if (kind === 'remove') {
+              if (area) {
                 throw new Error(
                   'A fill’s area is its mask: change it with set_values.',
                 );
@@ -120,8 +122,8 @@ export function retouchTools(deps: Editing): Tool[] {
               ...photo,
               selection: { kind: 'output' },
             };
-            if (kind === 'remove') {
-              const area: AreaMask = box
+            if (area) {
+              const mask: AreaMask = box
                 ? {
                     kind: 'rect',
                     rect: {
@@ -134,7 +136,7 @@ export function retouchTools(deps: Editing): Tool[] {
                     invert: false,
                   }
                 : { kind: 'brush', strokes: given, feather: 0, invert: false };
-              return contentAwareFill(target, area, others);
+              return contentAwareFill(target, mask, others, way.values);
             }
             return addRetouch(
               target,

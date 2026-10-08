@@ -48,12 +48,17 @@ export function retouchStroke(
 }
 
 /**
- * Removes what is in `area` (a box, brush strokes or a mask), filling it
- * from around it, as a content-aware fill layer. Returns its step id.
+ * Removes what is in `area` (a box, brush strokes or a mask) with the
+ * remove model, or fills it from the texture around it, as a content-aware
+ * fill layer. Returns its step id.
  */
-export const removeArea = (photo: Photo, area: AreaMask): string | null =>
+export const removeArea = (
+  photo: Photo,
+  area: AreaMask,
+  fill: 'model' | 'texture' = 'model',
+): string | null =>
   usePhotoStore
     .getState()
     .edit(photo.id, (current, others) =>
-      contentAwareFill(current, area, others),
+      contentAwareFill(current, area, others, { fill }),
     ) ?? null;

@@ -28,9 +28,26 @@ describe('retouching', () => {
       id: data.stepId,
       toolId: 'layer:inpaint',
       values: {
+        fill: 'model',
         mask: 'rect',
         maskArea: { x: 0.4, y: 0.3, width: 0.2, height: 0.25 },
       },
+    });
+  });
+
+  test('fills from the texture around, with nothing to download', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window);
+    await call(
+      'retouch',
+      retouch({
+        kind: 'fill',
+        strokes: [{ points: [0.5, 0.5], size: 4, from: null }],
+      }),
+    );
+    expect(stepsOf(window)[0]).toMatchObject({
+      toolId: 'layer:inpaint',
+      values: { fill: 'texture', mask: 'brush' },
     });
   });
 
