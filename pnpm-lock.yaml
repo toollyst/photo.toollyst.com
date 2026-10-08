@@ -692,6 +692,9 @@ importers:
 
   packages/editor-samples:
     dependencies:
+      '@photo/ai-scene':
+        specifier: workspace:*
+        version: link:../ai-scene
       '@photo/editor':
         specifier: workspace:*
         version: link:../editor

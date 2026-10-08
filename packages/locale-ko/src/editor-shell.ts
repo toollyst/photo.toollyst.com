@@ -16,6 +16,8 @@ export const editorShell: Messages = {
 
   // The studio (release 1).
   Home: '홈',
+  'How it was made': '만든 과정',
+  '{name}, after step {step}': '{step}단계 뒤의 {name}',
 
   // Header, tabs, status bar, phone tabs, the workspace.
   'Pick a look, adjust a little, save': '스타일 선택, 간단히 조정, 저장',

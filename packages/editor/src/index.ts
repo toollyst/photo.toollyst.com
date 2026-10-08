@@ -167,12 +167,16 @@ export {
 } from './features/edit-steps';
 export { startTour, useFirstVisitTour } from './features/guided-tour';
 export {
+  canMakeOne,
+  handleMakeOne,
+  makeOneWithMyPhoto,
   makingOf,
   momentOf,
   noteAsked,
   pauseReplay,
   playReplay,
   putSampleOn,
+  ReplayPicture,
   sampleFile,
   showMoment,
   startReplay,

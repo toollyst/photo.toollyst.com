@@ -5,6 +5,11 @@ export { makingFromHistory } from './lib/from-history';
 export { momentOf } from './lib/moments';
 export { useReplayPicture } from './lib/use-replay-picture';
 export {
+  canMakeOne,
+  handleMakeOne,
+  makeOneWithMyPhoto,
+} from './model/make-one';
+export {
   makingOf,
   noteAsked,
   sampleFile,
@@ -21,3 +26,4 @@ export {
   useReplayStore,
 } from './model/replay';
 export { putSampleOn } from './model/use-on-photo';
+export { ReplayPicture } from './ui/replay-picture';
