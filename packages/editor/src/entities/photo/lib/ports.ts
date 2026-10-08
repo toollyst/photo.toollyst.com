@@ -1,0 +1,108 @@
+import {
+  type AreaJob,
+  type AreaReport,
+  combinePaths,
+  outlineText,
+  renderEngine,
+} from '@photo/engine';
+import {
+  type Baked,
+  type BakePlan,
+  type Flow,
+  type FlowProblem,
+  isFlowProblem,
+  type PhotoPorts,
+} from '@photo/engine-director';
+
+import { loadPaper } from '../../../shared/lib/paper';
+import { addAsset, forgetAssets } from '../model/assets';
+import { usePhotoStore } from '../model/store';
+import { layerFrame } from './frame';
+
+/**
+ * Draws a bake's plan into pixels in the render worker and keeps them as an
+ * asset: what `bakeLayers` puts in place of the layers. Null when the
+ * layers draw nothing.
+ */
+export async function bakePixels(
+  photoId: string,
+  plan: BakePlan,
+): Promise<Baked | null> {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) throw new Error(`There is no photo ${photoId}.`);
+  // The worker draws on the photo's pixels, so it must have it open.
+  void renderEngine.open(photoId, photo.source.blob);
+  const report = await renderEngine.bake(photoId, plan);
+  if (!report) return null;
+  const { frame } = report;
+  return {
+    assetId: addAsset(report.blob),
+    placement: {
+      x: report.x / frame.width,
+      y: report.y / frame.height,
+      width: report.width / frame.width,
+      height: report.height / frame.height,
+      rotation: 0,
+    },
+    plan,
+  };
+}
+
+/** An area drawn as a mask over its picture (PNG) in the render worker. */
+export async function areaPixels(
+  photoId: string,
+  job: AreaJob,
+): Promise<AreaReport | null> {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) throw new Error(`There is no photo ${photoId}.`);
+  // The worker draws on the photo's pixels, so it must have it open.
+  void renderEngine.open(photoId, photo.source.blob);
+  return renderEngine.area(photoId, job);
+}
+
+/**
+ * What this window does for an edit of a photo (engine-director's flows):
+ * paper.js from the CDN to combine outlines, a font's files for letters,
+ * the render worker to draw pixels on the photo as it is computed now. The
+ * editor's features and the agent's tools (editor-assistant) use the same.
+ */
+export function photoPorts(photoId: string): PhotoPorts {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) throw new Error(`There is no photo ${photoId}.`);
+  const computed = () => usePhotoStore.getState().computePhoto(photoId);
+  return {
+    frame: layerFrame(photo),
+    combine: async (op, outlines) =>
+      combinePaths(await loadPaper(), op, outlines),
+    // The font's files load when first needed.
+    outlineText: (props, frame) => outlineText(props, frame),
+    async bake(plan) {
+      // The worker draws on the photo's latest pixels.
+      await computed();
+      return bakePixels(photoId, plan);
+    },
+    async maskAsset(job) {
+      await computed();
+      const report = await areaPixels(photoId, job);
+      return report ? addAsset(report.blob) : null;
+    },
+  };
+}
+
+/** How committing what a flow prepared went. */
+export type FlowOutcome<R> =
+  | { done: true; result: R }
+  /** Why not: the flow's problem, or the photo changed meanwhile. */
+  | { done: false; problem: FlowProblem | { problem: 'changed' } };
+
+/**
+ * Commits what a flow prepared, made of the photo as it is now: one undo.
+ * When it does not happen, the assets kept for it are let go.
+ */
+export function commitFlow<R>(photoId: string, flow: Flow<R>): FlowOutcome<R> {
+  if (isFlowProblem(flow)) return { done: false, problem: flow };
+  const result = usePhotoStore.getState().edit(photoId, flow.make);
+  if (result !== undefined) return { done: true, result };
+  forgetAssets(flow.assets);
+  return { done: false, problem: { problem: 'changed' } };
+}

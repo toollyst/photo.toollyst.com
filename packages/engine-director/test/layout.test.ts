@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addBoard,
+  drawnPlacement,
   insertStep,
   type LayoutItem,
   layoutFindings,
   placedItems,
   toggleStep,
 } from '../src';
-import { after, EMPTY } from './fixtures';
+import { after, EMPTY, layered } from './fixtures';
 
 const box = (x: number, y: number, width: number, height: number) => ({
   x,
@@ -66,6 +67,27 @@ describe('placedItems', () => {
     const index = photo.steps.findIndex((step) => step.toolId === 'layer:text');
     const hidden = after(photo, toggleStep(photo, index));
     expect(placedItems(hidden, FRAME)).toHaveLength(1);
+  });
+});
+
+describe('drawnPlacement', () => {
+  it('measures an image drawn whole by its picture’s shape, as the canvas shows it', () => {
+    const { photo, id } = layered(EMPTY, 'layer:image', {
+      values: { photos: ['wide.jpg'], placement: box(0.2, 0.2, 0.4, 0.4) },
+    });
+    const step = photo.steps.find((each) => each.id === id);
+    if (!step) throw new Error('no image');
+    // A picture twice as wide as tall, in a square box: half as tall.
+    const wide = (photoId: string) => (photoId === 'wide.jpg' ? 2 : 0);
+    const drawn = drawnPlacement(step, box(0.2, 0.2, 0.4, 0.4), FRAME, wide);
+    expect(drawn.y).toBeCloseTo(0.3);
+    expect(drawn.height).toBeCloseTo(0.2);
+    expect(drawn.width).toBeCloseTo(0.4);
+    // Not known: the box as it is.
+    expect(drawnPlacement(step, box(0.2, 0.2, 0.4, 0.4), FRAME)).toEqual(
+      box(0.2, 0.2, 0.4, 0.4),
+    );
+    expect(placedItems(photo, FRAME, wide)[0]?.box).toEqual(drawn);
   });
 });
 

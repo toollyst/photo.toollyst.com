@@ -13,33 +13,17 @@ import {
   isStepLocked,
   isStepOn,
   type PhotoDocument,
-  photoFields,
   type Step,
   type StepGroup,
   type StepRow,
   stepRows,
-  stepsAreHeavy,
   stepZone,
   zoneSpans,
 } from '@photo/engine-director';
-import { getTool, toolZone } from '@photo/engine-tools';
+import { getTool } from '@photo/engine-tools';
 
 import { toolFields } from '../schema';
 import type { PhotoView } from './deps';
-
-/** A tool in a line or two, for a list. */
-export const toolLine = (tool: AnyTool): JsonObject => ({
-  toolId: tool.id,
-  name: tool.name,
-  what: tool.description,
-  category: tool.category,
-  // Where its step goes: the canvas (crop, size), a layer, or the export.
-  zone: toolZone(tool),
-});
-
-/** Whether a tool downloads and runs a model (subject cutout) the first time. */
-export const isHeavyTool = (tool: AnyTool) =>
-  stepsAreHeavy([{ toolId: tool.id }]);
 
 /** How much of a photo get_photo gives. */
 export type Detail =
@@ -319,8 +303,5 @@ export function describeArea(area: Area): JsonObject {
     ...(area.invert ? { inverted: true } : {}),
   };
 }
-
-/** The other photos a step of this tool starts filled with. */
-export const combinesPhotos = (tool: AnyTool) => photoFields(tool).length > 0;
 
 export { stepZone };

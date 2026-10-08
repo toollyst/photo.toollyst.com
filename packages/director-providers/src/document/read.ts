@@ -5,24 +5,21 @@ import {
   type Tool,
   tool,
 } from '@photo/director';
-import { defaultValues, TOOL_CATEGORIES } from '@photo/engine';
-import {
-  getTool,
-  layerMenu,
-  layerPresets,
-  listedTools,
-  presets,
-} from '@photo/engine-tools';
+import { TOOL_CATEGORIES } from '@photo/engine';
+import { getTool } from '@photo/engine-tools';
 import { z } from 'zod';
 
-import { toolFields, toolInput } from '../schema';
-import type { DocumentDeps } from './deps';
 import {
-  combinesPhotos,
-  describePhoto,
-  isHeavyTool,
+  catalogueTools,
+  elementGroups,
+  MODEL_NOTE,
+  readyMadeLayers,
+  recipeEntries,
+  toolDetail,
   toolLine,
-} from './describe';
+} from '../catalogue';
+import type { PhotoAccess, RecipeBook } from './deps';
+import { describePhoto } from './describe';
 import { PhotoId, photoOf } from './target';
 
 const CATEGORIES = TOOL_CATEGORIES.map((category) => category.id) as [
@@ -30,7 +27,9 @@ const CATEGORIES = TOOL_CATEGORIES.map((category) => category.id) as [
   ...string[],
 ];
 
-export function readTools(deps: DocumentDeps): Tool[] {
+export function readTools(
+  deps: PhotoAccess & Pick<RecipeBook, 'recipes'>,
+): Tool[] {
   return [
     tool({
       name: 'list_photos',
@@ -105,13 +104,11 @@ export function readTools(deps: DocumentDeps): Tool[] {
         .describe('What to list.'),
       run: async ({ category }) =>
         jsonResult({
-          tools: listedTools
-            .filter((each) => !category || each.category === category)
-            .map(toolLine),
+          tools: catalogueTools(category).map(toolLine),
           ...(category
             ? {}
             : {
-                elements: layerMenu.flatMap((group) =>
+                elements: elementGroups().flatMap((group) =>
                   group.items.map((item) => ({
                     toolId: item.toolId,
                     name: item.name,
@@ -121,11 +118,9 @@ export function readTools(deps: DocumentDeps): Tool[] {
                       : {}),
                   })),
                 ),
-                readyMade: layerPresets.map((preset) => ({
-                  presetId: preset.id,
-                  name: preset.name,
-                  what: preset.description,
-                })),
+                readyMade: readyMadeLayers().map(
+                  ({ presetId, name, what }) => ({ presetId, name, what }),
+                ),
               }),
         }),
     }),
@@ -151,21 +146,14 @@ export function readTools(deps: DocumentDeps): Tool[] {
             `There is no tool "${toolId}". list_tools lists them.`,
           );
         }
-        const defaults = defaultValues(found);
-        const heavy = isHeavyTool(found);
+        const detail = toolDetail(found);
         return jsonResult({
           ...toolLine(found),
-          fields: plainJsonSchema(toolInput(found)),
-          defaults: Object.fromEntries(
-            Object.keys(toolFields(found)).map((key) => [key, defaults[key]]),
-          ) as JsonObject,
-          usuallyChanged: Object.keys(found.knobs ?? found.fields),
-          combinesPhotos: combinesPhotos(found),
-          ...(heavy
-            ? {
-                note: 'Finds the subject with a model that is downloaded the first time (about 5 MB) and takes a few seconds to run.',
-              }
-            : {}),
+          fields: plainJsonSchema(detail.input),
+          defaults: detail.defaults,
+          usuallyChanged: detail.knobs ?? Object.keys(found.fields),
+          combinesPhotos: detail.combinesPhotos,
+          ...(detail.heavy ? { note: MODEL_NOTE } : {}),
         });
       },
     }),
@@ -177,20 +165,26 @@ export function readTools(deps: DocumentDeps): Tool[] {
       scope: 'read',
       readOnly: true,
       input: z.object({}).describe('Nothing.'),
-      run: async (_input, context) =>
-        jsonResult({
-          builtIn: presets.map((preset) => ({
-            recipeId: preset.id,
-            name: preset.name,
-            what: preset.description,
-            tools: preset.steps.map((step) => step.toolId),
-          })),
-          saved: deps.recipes(context).map((recipe) => ({
-            recipeId: recipe.id,
-            name: recipe.name,
-            tools: recipe.steps.map((step) => step.toolId),
-          })),
-        }),
+      run: async (_input, context) => {
+        const entries = recipeEntries(deps.recipes(context));
+        return jsonResult({
+          builtIn: entries
+            .filter((recipe) => recipe.builtIn)
+            .map(({ recipeId, name, what = '', steps }) => ({
+              recipeId,
+              name,
+              what,
+              tools: steps.map((step) => step.toolId),
+            })),
+          saved: entries
+            .filter((recipe) => !recipe.builtIn)
+            .map(({ recipeId, name, steps }) => ({
+              recipeId,
+              name,
+              tools: steps.map((step) => step.toolId),
+            })),
+        });
+      },
     }),
   ];
 }

@@ -45,6 +45,28 @@ const withoutNulls = <T extends Record<string, unknown>>(value: T) =>
   ) as { [K in keyof T]: Exclude<T[K], null> };
 
 /**
+ * A brush stroke as an agent gives it: where the brush goes and how wide.
+ * A prop of strokes, retouching and liquify take it, each adding what it
+ * takes besides (`extra`).
+ */
+export const strokeInput = <T extends z.ZodRawShape>(extra: T) =>
+  z.object({
+    points: z
+      .array(z.number())
+      .min(2)
+      .max(8000)
+      .describe(
+        'Where the brush goes, as flat x, y pairs in 0–1 of the picture: [x1, y1, x2, y2, …]. One pair is a dot.',
+      ),
+    size: z
+      .number()
+      .min(0.1)
+      .max(100)
+      .describe('Brush width, in % of the picture’s shorter side.'),
+    ...extra,
+  });
+
+/**
  * The Zod type of a prop's value, described, or null for the props an agent
  * does not set: an asset's pixels come from merging or rasterizing (the
  * `layer` tool), never typed.
@@ -244,39 +266,24 @@ export function propInput(spec: PropSpec): z.ZodType | null {
     case 'strokes':
       return z
         .array(
-          z
-            .object({
-              points: z
-                .array(z.number())
-                .min(2)
-                .max(8000)
-                .describe(
-                  'Where the brush goes, as flat x, y pairs in 0–1 of the picture: [x1, y1, x2, y2, …]. One pair is a dot.',
-                ),
-              size: z
-                .number()
-                .min(0.1)
-                .max(100)
-                .describe('Brush width, in % of the picture’s shorter side.'),
-              erase: z
-                .boolean()
-                .describe('True takes away what earlier strokes painted.'),
-              color: z
-                .string()
-                .regex(/^#[0-9a-fA-F]{6}$/)
-                .nullable()
-                .describe(
-                  'Paint as #rrggbb; null for black. A mask ignores it.',
-                ),
-              soft: z
-                .number()
-                .min(0)
-                .max(100)
-                .nullable()
-                .describe(
-                  'How much the edge fades: 0 hard to 100 fully soft; null for hard.',
-                ),
-            })
+          strokeInput({
+            erase: z
+              .boolean()
+              .describe('True takes away what earlier strokes painted.'),
+            color: z
+              .string()
+              .regex(/^#[0-9a-fA-F]{6}$/)
+              .nullable()
+              .describe('Paint as #rrggbb; null for black. A mask ignores it.'),
+            soft: z
+              .number()
+              .min(0)
+              .max(100)
+              .nullable()
+              .describe(
+                'How much the edge fades: 0 hard to 100 fully soft; null for hard.',
+              ),
+          })
             .transform(withoutNulls)
             .describe('One brush stroke.'),
         )

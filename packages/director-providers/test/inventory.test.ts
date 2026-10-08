@@ -11,13 +11,10 @@
 //   itself, and fails here if it can't be reached.
 
 import {
-  DirectorClient,
-  DirectorServer,
   type JsonObject,
   jsonResult,
   type Mode,
   type Provider,
-  scopesFor,
   tool,
 } from '@photo/director';
 import { getLayerSpec, layerSchema, layerSpecs } from '@photo/engine';
@@ -33,58 +30,14 @@ import {
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
-import {
-  createCheckProvider,
-  createDocumentProvider,
-  createFilesProvider,
-  createRenderProvider,
-  createRunProvider,
-  createWorkspaceProvider,
-  LISTED_TOOLS,
-  propInput,
-  toolFields,
-} from '../src';
-import { createMemoryWindow, type MemoryWindow, testSandbox } from '../testing';
+import { propInput, toolFields } from '../src';
+import { createMemoryWindow, type MemoryWindow } from '../testing';
+import { connectAgent } from './connect';
 
-const unused = async () => {
-  throw new Error('not in this test');
-};
-
-/** The providers as a window serves them: the desktop app has files and a picture of its window. */
-function providersOf(
-  window: MemoryWindow,
-  { desktop }: { desktop: boolean },
-): Provider[] {
-  return [
-    createDocumentProvider(window),
-    createRenderProvider(window),
-    createCheckProvider(window),
-    createWorkspaceProvider(
-      desktop
-        ? {
-            ...window,
-            capture: async () => ({
-              data: '',
-              mimeType: 'image/png',
-              width: 1,
-              height: 1,
-            }),
-          }
-        : window,
-    ),
-    ...(desktop
-      ? [
-          createFilesProvider({
-            photos: window.photos,
-            openFile: unused,
-            saveFile: unused,
-          }),
-        ]
-      : []),
-    createRunProvider({ sandbox: testSandbox }),
-  ];
-}
-
+/**
+ * An agent of the window as served (by default changing photos directly),
+ * whose scripts throw what fails and give back what they did.
+ */
 async function connect(
   window: MemoryWindow,
   {
@@ -93,37 +46,13 @@ async function connect(
     more = [],
   }: { desktop?: boolean; mode?: Mode; more?: Provider[] } = {},
 ) {
-  const server = new DirectorServer({
-    name: 'photo',
-    version: '0',
-    providers: [...providersOf(window, { desktop }), ...more],
-    listed: LISTED_TOOLS,
-    authenticate: async () => ({
-      principal: { userId: 'local' },
-      client: { id: 'test', kind: 'external', name: 'Test agent' },
-      scopes: scopesFor(mode),
-    }),
-  });
-  const client = await DirectorClient.connect(server, null, {
-    name: 'test',
-    version: '0',
-  });
-  const text = async (name: string, args: JsonObject) => {
-    const result = await client.callTool(name, args);
-    const said = result.content
-      .map((part) => (part.type === 'text' ? part.text : ''))
-      .join('');
-    if (result.isError) throw new Error(`${name}: ${said}`);
-    return said;
-  };
-  const help = (topic: string | null) => text('help', { topic });
+  const agent = await connectAgent(window, mode, { desktop, more });
   const run = async (code: string) => {
-    const result = await client.callTool('run', { code, timeoutSeconds: 60 });
-    const data = result.structuredContent as JsonObject;
+    const { result, data } = await agent.run(code, 60);
     if (result.isError) throw new Error(String(data.error));
-    return data;
+    return data as JsonObject;
   };
-  return { server, client, help, run };
+  return { ...agent, run };
 }
 
 /** `add_layer` → `addLayer`. */
@@ -220,6 +149,19 @@ const CAPABILITIES: {
     what: 'move, scale and turn several together',
     tool: 'transform',
     names: ['to', 'by', 'scale', 'rotate'],
+  },
+  {
+    what: 'lay several out in a grid, a row, a column or a circle, or center them',
+    tool: 'arrange',
+    names: [
+      '"grid"',
+      '"row"',
+      '"column"',
+      '"circle"',
+      '"center"',
+      'within',
+      'gap',
+    ],
   },
   {
     what: 'flip, skew, perspective and warp',

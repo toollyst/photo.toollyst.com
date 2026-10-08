@@ -1,29 +1,21 @@
+import type { PathOp } from '@photo/engine';
 import {
-  combinePaths,
-  type Outline,
-  type Paper,
-  type PathData,
-  type PathOp,
-} from '@photo/engine';
-import {
+  combineFlow,
   convertToPath,
+  type Flow,
   isShapeStep,
-  replaceWithPath,
   shapeOutlines,
 } from '@photo/engine-director';
 import { toast } from '@photo/ui/components/toast';
 
-import { layerFrame, type Photo, usePhotoStore } from '../../../entities/photo';
+import {
+  commitFlow,
+  layerFrame,
+  type Photo,
+  photoPorts,
+  usePhotoStore,
+} from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
-import { loadPaper } from '../../../shared/lib/paper';
-
-/** Outlines combined into one, in the units they come in (pixels). */
-export async function combineOutlines(
-  op: PathOp,
-  outlines: Outline[],
-): Promise<PathData> {
-  return combinePaths(await loadPaper(), op, outlines);
-}
 
 /** The selected step, when it is a shape Convert to path works on. */
 export function selectedShape(photo: Photo) {
@@ -60,9 +52,10 @@ export async function combineShapes(
 ): Promise<boolean> {
   const before = usePhotoStore.getState().photos[photoId];
   if (!before || combinableCount(before, ids) < 2) return false;
-  let lib: Paper;
+  let flow: Flow<string>;
   try {
-    lib = await loadPaper();
+    // Loads paper.js the first time.
+    flow = await combineFlow(before, ids, op, photoPorts(photoId));
   } catch {
     toast.add({
       type: 'error',
@@ -73,15 +66,8 @@ export async function combineShapes(
     });
     return false;
   }
-  // The photo as it is once paper.js is here.
-  const done = usePhotoStore.getState().edit(photoId, (now) => {
-    const frame = layerFrame(now);
-    const { stepIds, outlines } = shapeOutlines(now, ids, frame);
-    if (stepIds.length < 2) return null;
-    const path = combinePaths(lib, op, outlines);
-    return replaceWithPath(now, { stepIds, path, frame, op });
-  });
-  if (done === undefined) {
+  const outcome = commitFlow(photoId, flow);
+  if (!outcome.done) {
     toast.add({
       title: translate('Nothing would be left of the shapes'),
       description: translate('Nothing changed.'),

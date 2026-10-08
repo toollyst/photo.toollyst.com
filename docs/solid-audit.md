@@ -99,7 +99,7 @@ edit combinator outside engine-director.
 | C | **Done** (see "C, done" below). engine-director core: `mapPath` in `core/vector-path.ts`; one `placePath(path, frame, turn?)` → `{ path, placement }` for A1–A6; `withoutSteps(ids)` dropping emptied boards; one step-replace helper; `mixValues` from `COMMON_PIXEL_PROPS` + `MASK_PROPS`; `aloneJobs(doc, id, { unmixed })` in `jobs.ts` for E; export `maskValues`, `contentAwareFill` and `fillArea` take `AreaMask` (drop `FillArea`); `chained` into `edit.ts`; `layout.ts` uses `turnedBounds`; one `stepsAreHeavy` walking clips; shared test fixtures | engine-director src and tests, engine `core/vector-path.ts`, `layers/refs.ts`, editor `add-layer/lib/draw.ts`, the `isHeavy` call sites | engine-director Vitest; director-providers inventory/tokens; e2e quick/samples | — |
 | B | **Done** (the export loop is `render/export/vector-file.ts`: `writeVectorFile` + a `VectorWriter`; `drawOnClear` in `pipeline.ts`, `cropToDrawn` in `drawn.ts`, `fillBox`/`softenAndInvert` in `mask.ts`). Split the worker: `render/cache.ts` (pins, trim using `jobRefs`), `render/pipeline.ts` (`compose`, `computeBoard`, `drawOnClear`), `render/export/{svg,pdf,tiles}.ts`, `render/bake.ts`; one `cropToDrawn()`; shared mask shapes for `mask.ts` and `area.ts` | engine `src/render/*` only | engine render/svg tests; e2e bake, svg, areas | — |
 | A ✅ | Done: `core/affine.ts` (`Affine`, `multiplyAffine`, `applyAffine`/`affinePoint`, `invertAffine`, translate/rotate/scale/skew, `decomposeAffine`) replaced `Matrix` in `svg/import` and the copy in `placement.ts` (which re-exports the three `vector-path.ts` reads); `core/paint-geometry.ts` (`fillOf`, `gradientLine`, `dashPattern`) feeds `layers/paint.ts` and `svg/vectors.ts`, with a radial fill; SVG import keeps clip paths (vector masks) and radial gradients | engine `core/placement.ts`, `svg/import/*`, `layers/paint.ts`, `svg/vectors.ts` (not `core/vector-path.ts`) | engine svg and placement tests | — |
-| D | MCP seam: one edit-and-diff helper; strokes via `propInput`; write.ts split by concern; `DocumentDeps` split; `check` on `turnedBounds` and one `placedItems`; one catalogue view for JSON and help; window ports implemented once with async orchestrators in engine-director for editor and MCP; `arrange` (grid, circle, center) as a tool | director-providers, `testing/index.ts`, editor-assistant `model/director.ts`, editor `area-selection`, `combine-shapes`, `canvas-handles/lib/placed-items.ts`, engine-director | director-providers tests; e2e agent | C |
+| D | **Done** (see "D, done" below). MCP seam: one edit-and-diff helper; strokes via `propInput`; write.ts split by concern; `DocumentDeps` split; `check` on `turnedBounds` and one `placedItems`; one catalogue view for JSON and help; window ports implemented once with async orchestrators in engine-director for editor and MCP; `arrange` (grid, circle, center) as a tool | director-providers, `testing/index.ts`, editor-assistant `model/director.ts`, editor `area-selection`, `combine-shapes`, `canvas-handles/lib/placed-items.ts`, engine-director | director-providers tests; e2e agent | C |
 | F | **Done** (see "F, done" below). Capabilities on `LayerSpec` (`vector`, `picture`, `content`, `retouch`) replacing the kind lists and chains | `layers/define.ts`, kind specs, `svg/*`, engine-director | svg tests, engine-director, locale-ko | A, C |
 | F4b | Vector PDF: a `VectorWriter` over `vectorPlan` (done in F) whose `vectors` writes each `DrawnPart`'s marks, `PdfPathWriter implements VectorTracer`, B's export loop and `cropToDrawn`, A's paint geometry | engine | engine tests; e2e | A, B, F |
 | F4a | **Done** (2026-10-08). PSD import/export with ag-psd 31.0.2 from jsDelivr. Import: engine-director `psd-import.ts` (`psdPixels` → the window's assets → `psdLayers` → `importPsdLayers`, one `Edit` like `importSvgLayers`), boards per top-level layer, `bitmapStep`, `pointTextValues` (shared with SVG import), masks by `maskValues` (`pixels`, `path`) and clips as `mask: 'layer'`, mixes as `mixValues`' keys; `openClearPhoto` shared with SVG. Export: `psdExportPlan` (boards by `aloneJobs`, adjustments as the picture up to them) drawn by the worker's existing `bake` request (`drawOnClear` + `cropToDrawn`, no new worker request), written on the main thread in `download-image/lib/psd.ts`; `exportedFile(…, 'psd')`. director-providers untouched: `format: "psd"` and `.psd` in `open_image` are the integrator's one-liners | engine-director, editor | `test/psd.test.ts` (with ag-psd's own writer/reader); e2e `psd.spec.ts` | B, C |
@@ -146,7 +146,8 @@ Left, and why:
 - engine `svg/import/geometry.ts:103` still maps points itself: branch A
   owns the file and switches to `mapPath`.
 - `check/provider.ts` rotation-only bounds and the editor's second
-  `placedItems`, and director-providers' `connect()` copies in tests: D.
+  `placedItems`, and director-providers' `connect()` copies in tests: D
+  (done).
 - `eraseInArea` keeps a board it empties (Photoshop keeps an empty layer);
   `withoutSteps` is there if that should change.
 - editor `canvas-handles/ui/path-handles.tsx` shifts a point's handles
@@ -203,3 +204,69 @@ Left, and why:
 - `textStepProps` (`kind === 'text'`) and `svg-import.ts`'s tool ids name
   one kind on purpose; `layout.ts`, director-providers and the editor's
   `draw.ts`/`draw-overlay.tsx` kind checks are D's or UI.
+
+## D, done (2026-10-08)
+
+What each shared piece replaced (J, the D bounds, L's `connect()`, the
+Dependencies section), and the agent-turn work beside it (C2):
+
+- **One hand-over**: `editHelpers(deps)` in director-providers
+  `document/hand-over.ts` (`edit`, `added`; options `unchanged` and `area`)
+  replaced write.ts's `edit`, retouch's `handOver`, vectors' `take` and
+  areas' own `edit`; distort's `EditHelpers` is now that type. Flows hand
+  over through `preparedOr(flow, say)`.
+- **Strokes**: `strokeInput(extra)` in `schema.ts` is the points and size
+  of `propInput('strokes')`; retouch adds `from`, liquify `mode` and
+  `strength` (both now held to the same ranges).
+- **write.ts split**: `values.ts` (`Values`, `checked`, `checkedProps`,
+  `toolOf`), `add.ts`, `change.ts`, `layer.ts`, `place.ts` (align,
+  transform, arrange), combine_shapes into `vectors.ts`; `find`,
+  `unselected`, `Ids` into `target.ts`.
+- **DocumentDeps split** (`document/deps.ts`): `PhotoAccess`, `Editing`,
+  `UndoHistory`, `RecipeBook`, `PhotoOpening`, `WindowPorts`; each group of
+  tools takes its part. render, check, workspace and files take
+  `PhotoAccess`. The four window methods (`combinePaths`, `outlineText`,
+  `bake`, `areaMask`) became `ports(context, photoId)`.
+- **Window orchestration once**: engine-director `flows.ts`: `PhotoPorts`
+  (`frame`, `combine`, `outlineText`, `bake`, `maskAsset`; it replaced
+  `AreaTools`) and `combineFlow`, `toPathFlow`, `bakeFlow`, `maskFlow`,
+  `fillFlow`, `eraseFlow`, `copyFlow`, each giving `Prepared` (`make` of
+  the document as it is then, `assets` to let go) or a `FlowProblem`. The
+  editor's `photoPorts(photoId)` and `commitFlow` (entities/photo) are the
+  one implementation; `bakePhoto`, Combine shapes, Convert text to shapes
+  and the area selection's mask/fill/delete/copy use them, and
+  editor-assistant hands the same ports to the agent's tools.
+  `combinePaths(await loadPaper(), …)` is written once. Removed from the
+  editor's API: `combineOutlines`, `outlineTextIn`, `textOutlineOf`,
+  `areaAsset` (now `areaPixels`, `bakePixels`, `photoPorts`, `commitFlow`).
+- **Catalogue once**: `catalogue.ts` (`toolLine`, `toolCategories`,
+  `elementGroups`, `engineLayers`, `readyMadeLayers`, `recipeEntries`,
+  `toolDetail`, `MODEL_NOTE`) feeds `list_tools`/`get_tool`/`list_recipes`
+  and `help`.
+- **Bounds**: engine-director `drawnPlacement`/`drawnAspect` (moved from
+  the editor's canvas handles, which now call it) fit a box to the picture
+  an image draws whole or to measured text; `placedItems(doc, frame,
+  pictureAspect?)` uses it, so `check`, render's `region` and the canvas
+  measure one box. `check`'s contrast area and render's region take
+  `turnedBounds`/`unionOf` instead of their own rotation.
+- **Tests**: `test/connect.ts` `connectAgent(window, mode, { desktop,
+  more })` with `call`, `attempt`, `help`, `run`, `records` replaced the
+  three `connect()` copies.
+- **C2, fewer turns**: `arrangeSteps` (`arrange.ts`, grid, row, column,
+  circle with `turn`, center; `within`, `gap`) over `transformSteps`, the
+  MCP tool `arrange` (a `run` method and help entry, not listed), and
+  `DIRECTOR_INSTRUCTIONS` naming the common methods with their arguments
+  and pointing layout to `arrange`/`align` and `check` (1,528 bytes).
+  `help()`'s bound in `tokens.test.ts` went from 3,500 to 3,600 for
+  arrange's line.
+
+Left, and why:
+
+- svg-import assembled twice (`vectors.ts` `bringSvg` and the editor's
+  `open-svg.ts`) is not in D's list; it still is.
+- The editor's sync `convertSelectedToPath` (a shape only, no window
+  work) calls `convertToPath` directly rather than `toPathFlow`.
+- A flow's assets are let go by the editor when its edit does not happen;
+  the agent's tools (as before) do not.
+- `transform` still measures on the photo's file size, `arrange` on its
+  frame; they differ only after a crop or resize.

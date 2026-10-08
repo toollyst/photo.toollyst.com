@@ -22,15 +22,12 @@ import {
   type PhotoView,
 } from '@photo/director-providers';
 import {
-  areaAsset,
-  bakePixels,
-  combineOutlines,
   duplicatePhoto,
   layerFrame,
   newCanvas,
   openPhotoFiles,
   openSvg,
-  outlineTextIn,
+  photoPorts,
   proposedDocument,
   recipeLink,
   shortenMiddle,
@@ -188,7 +185,6 @@ const documentDeps: DocumentDeps = {
   removeRecipe: (_context, recipeId) =>
     usePresetStore.getState().remove(recipeId),
   recipeLink: (_context, recipe) => recipeLink(recipe),
-  combinePaths: (_context, op, outlines) => combineOutlines(op, outlines),
   async openImage(context, { name, mimeType, data }) {
     const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
     // As dropping the file does: HEIC is converted, a huge one scaled.
@@ -203,8 +199,6 @@ const documentDeps: DocumentDeps = {
     showCanvas();
     return photoId;
   },
-  // Letters as outlines: the font's files load when first needed.
-  outlineText: (_context, props, frame) => outlineTextIn(props, frame),
   async openSvg(context, svg) {
     const opened = await openSvg(svg);
     // A new photo, not a change to one: made at once, and the person is told.
@@ -247,18 +241,10 @@ const documentDeps: DocumentDeps = {
     showCanvas();
     return photoId;
   },
-  // Drawn by the render worker on the document the caller sees (with what
-  // it proposed); the edit that uses the pixels is applied as any other.
-  async bake(_context, photoId, plan) {
-    // The worker draws on the photo's latest pixels.
-    await usePhotoStore.getState().computePhoto(photoId);
-    return bakePixels(photoId, plan);
-  },
-  async areaMask(_context, photoId, job) {
-    // The worker draws on the photo's latest pixels.
-    await usePhotoStore.getState().computePhoto(photoId);
-    return areaAsset(photoId, job);
-  },
+  // The editor's own ports (paper.js, a font's files, the render worker):
+  // drawn on the document the caller sees (with what it proposed); the
+  // edit that uses what they make is applied as any other.
+  ports: (_context, photoId) => photoPorts(photoId),
   // ⌘Z's own path: the photo's undo history.
   history(context, photoId, action) {
     const run = runOf(context);

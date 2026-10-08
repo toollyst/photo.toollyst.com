@@ -13,25 +13,23 @@ import {
 } from '@photo/director';
 import {
   type AnyTool,
-  defaultValues,
   getLayerSpec,
   layerKindOf,
-  layerSpecs,
   TOOL_CATEGORIES,
 } from '@photo/engine';
-import {
-  getLayerPreset,
-  getTool,
-  layerMenu,
-  layerPresets,
-  listedTools,
-  presets,
-  toolZone,
-} from '@photo/engine-tools';
+import { getLayerPreset, getTool, presets } from '@photo/engine-tools';
 import { z } from 'zod';
 
-import { combinesPhotos, isHeavyTool } from '../document/describe';
-import { toolFields, toolInput } from '../schema';
+import {
+  catalogueTools,
+  elementGroups,
+  engineLayers,
+  MODEL_NOTE,
+  readyMadeLayers,
+  recipeEntries,
+  toolCategories,
+  toolDetail,
+} from '../catalogue';
 import { camel, formLines, methodHelp, scriptTools, sdkIndex } from './sdk';
 
 /** The most a search says at once. */
@@ -46,45 +44,36 @@ const ZONE_WORDS = {
 
 /** A tool or element of the catalogue, with the fields it takes. */
 function catalogHelp(found: AnyTool): string {
-  const kind = layerKindOf(found.id);
-  const fields = Object.keys(toolFields(found));
-  const defaults = defaultValues(found);
+  const detail = toolDetail(found);
+  const { kind } = detail;
   const lines = [
     `${found.id} — ${found.name}${kind ? ' (an element)' : ` (${found.category})`}: ${found.description}`,
     kind
-      ? `Add: photo.addLayer({ toolId: "${found.id}", values, layerId }). It is ${ZONE_WORDS[toolZone(found)]}.`
-      : `Add: photo.addTool({ toolId: "${found.id}", values }). It is ${ZONE_WORDS[toolZone(found)]}.`,
+      ? `Add: photo.addLayer({ toolId: "${found.id}", values, layerId }). It is ${ZONE_WORDS[detail.zone]}.`
+      : `Add: photo.addTool({ toolId: "${found.id}", values }). It is ${ZONE_WORDS[detail.zone]}.`,
     'Change: photo.setValues({ stepId, values, props }).',
-    fields.length
+    Object.keys(detail.defaults).length
       ? 'values (left out: the default after = when added, as it was when set):'
       : 'It has no values to set.',
-    ...formLines(
-      toolInput(found),
-      Object.fromEntries(fields.map((key) => [key, defaults[key]])),
-    ),
+    ...formLines(detail.input, detail.defaults),
   ];
-  const knobs = Object.keys(found.knobs ?? {});
-  if (knobs.length && !kind)
-    lines.push(`Usually changed: ${knobs.join(', ')}.`);
+  if (detail.knobs?.length && !kind) {
+    lines.push(`Usually changed: ${detail.knobs.join(', ')}.`);
+  }
   if (!kind) {
     lines.push(
-      `Its engine layers, for setValues props "<layer>.<prop>": ${found.layers.map((layer) => `${layer.id} (help("layer:${layer.kind}"))`).join(', ')}.`,
+      `Its engine layers, for setValues props "<layer>.<prop>": ${detail.layers.map((layer) => `${layer.id} (help("layer:${layer.kind}"))`).join(', ')}.`,
     );
   }
-  if (combinesPhotos(found)) {
+  if (detail.combinesPhotos) {
     lines.push(
       'It brings in other open photos: its photos field starts with the others, in order.',
     );
   }
-  if (isHeavyTool(found)) {
+  if (detail.heavy) lines.push(MODEL_NOTE);
+  if (detail.companions.length) {
     lines.push(
-      'It finds the subject with a model downloaded the first time (about 5 MB), and takes a few seconds.',
-    );
-  }
-  const companions = found.companions?.() ?? [];
-  if (companions.length) {
-    lines.push(
-      `It adds with it, in one group: ${companions.map((step) => step.toolId).join(', ')} (each changed on its own).`,
+      `It adds with it, in one group: ${detail.companions.join(', ')} (each changed on its own).`,
     );
   }
   return lines.join('\n');
@@ -94,14 +83,10 @@ function catalogHelp(found: AnyTool): string {
 function toolsHelp(): string {
   return [
     'Tools, by category (help("<category>") for what each does; help("<toolId>") for its fields). Add one with photo.addTool({ toolId, values }).',
-    ...TOOL_CATEGORIES.flatMap((category) => {
-      const inIt = listedTools.filter((each) => each.category === category.id);
-      return inIt.length
-        ? [
-            `${category.id}: ${inIt.map((each) => `${each.id} (${each.name})`).join(', ')}`,
-          ]
-        : [];
-    }),
+    ...toolCategories().map(
+      (category) =>
+        `${category.id}: ${category.tools.map((each) => `${each.id} (${each.name})`).join(', ')}`,
+    ),
   ].join('\n');
 }
 
@@ -109,16 +94,14 @@ function categoryHelp(id: string): string {
   const category = TOOL_CATEGORIES.find((each) => each.id === id);
   return [
     `${category?.label ?? id} tools (help("<toolId>") for the fields):`,
-    ...listedTools
-      .filter((each) => each.category === id)
-      .map((each) => `  ${each.id} — ${each.description}`),
+    ...catalogueTools(id).map((each) => `  ${each.id} — ${each.description}`),
   ].join('\n');
 }
 
 function elementsHelp(): string {
   return [
     'Elements, as the Add layer menu has them: photo.addLayer({ toolId, values, layerId }). Text, images, shapes and fills go on a layer of their own (or layerId’s); adjustments change everything under them. help("<toolId>") for the fields.',
-    ...layerMenu.map(
+    ...elementGroups().map(
       (group) =>
         `${group.label}: ${group.items
           .map(
@@ -134,18 +117,17 @@ function elementsHelp(): string {
 function layersHelp(): string {
   return [
     'Every engine layer, as an element with all its props as values (help("layer:<kind>") for them). Opacity, blend and mask come with every layer that draws.',
-    ...Object.keys(layerSpecs).map((kind) => {
-      const spec = getLayerSpec(kind);
-      return `  layer:${kind} — ${spec?.label}: ${spec?.description ?? ''}`;
-    }),
+    ...engineLayers().map(
+      (layer) => `  layer:${layer.kind} — ${layer.label}: ${layer.description}`,
+    ),
   ].join('\n');
 }
 
 function readyMadeHelp(): string {
   return [
     'Ready-made layers: one layer already holding text, shapes and fills, each changed on its own after. photo.addReadyMade({ presetId }).',
-    ...layerPresets.map(
-      (preset) => `  ${preset.id} — ${preset.name}: ${preset.description}`,
+    ...readyMadeLayers().map(
+      (preset) => `  ${preset.presetId} — ${preset.name}: ${preset.what}`,
     ),
   ].join('\n');
 }
@@ -163,8 +145,8 @@ async function recipesHelp(context: ToolContext): Promise<string> {
   const saved = await savedRecipes(context);
   return [
     'Recipes: several tools for a use, applied as one group. photo.applyRecipe({ recipeId }); help("<recipeId>") for its steps.',
-    ...presets.map(
-      (preset) => `  ${preset.id} — ${preset.name}: ${preset.description}`,
+    ...recipeEntries([]).map(
+      (recipe) => `  ${recipe.recipeId} — ${recipe.name}: ${recipe.what}`,
     ),
     ...(saved.length
       ? [
@@ -200,24 +182,21 @@ function searchable(tools: readonly Tool[]): { line: string; text: string }[] {
       line: `method photo.${camel(each.name)} — ${each.title}`,
       text: `${each.name} ${camel(each.name)} ${each.title} ${each.description}`,
     })),
-    ...[...listedTools].map((each) => ({
+    ...catalogueTools().map((each) => ({
       line: `tool ${each.id} — ${each.name}: ${each.description}`,
       text: `${each.id} ${each.name} ${each.description} ${(each.keywords ?? []).join(' ')} ${each.category}`,
     })),
-    ...Object.keys(layerSpecs).map((kind) => {
-      const spec = getLayerSpec(kind);
-      return {
-        line: `element layer:${kind} — ${spec?.label}: ${spec?.description ?? ''}`,
-        text: `layer:${kind} ${kind} ${spec?.label} ${spec?.description}`,
-      };
-    }),
-    ...layerPresets.map((preset) => ({
-      line: `ready-made ${preset.id} — ${preset.name}: ${preset.description}`,
-      text: `${preset.id} ${preset.name} ${preset.description}`,
+    ...engineLayers().map(({ kind, label, description }) => ({
+      line: `element layer:${kind} — ${label}: ${description}`,
+      text: `layer:${kind} ${kind} ${label} ${description}`,
     })),
-    ...presets.map((preset) => ({
-      line: `recipe ${preset.id} — ${preset.name}: ${preset.description}`,
-      text: `${preset.id} ${preset.name} ${preset.description} ${preset.steps.map((step) => step.toolId).join(' ')}`,
+    ...readyMadeLayers().map(({ presetId, name, what }) => ({
+      line: `ready-made ${presetId} — ${name}: ${what}`,
+      text: `${presetId} ${name} ${what}`,
+    })),
+    ...recipeEntries([]).map(({ recipeId, name, what, steps }) => ({
+      line: `recipe ${recipeId} — ${name}: ${what}`,
+      text: `${recipeId} ${name} ${what} ${steps.map((step) => step.toolId).join(' ')}`,
     })),
   ];
 }
@@ -268,7 +247,7 @@ async function topicHelp(
   if (found) {
     const kind = layerKindOf(found.id);
     const using = kind
-      ? [...listedTools].filter((each) =>
+      ? catalogueTools().filter((each) =>
           each.layers.some((layer) => layer.kind === kind),
         )
       : [];

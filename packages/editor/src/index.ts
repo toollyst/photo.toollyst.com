@@ -18,9 +18,11 @@ export {
   bakePixels,
   boardOf,
   canBake,
+  commitFlow,
   createPhoto,
   drawsVectors,
   duplicatePhoto,
+  type FlowOutcome,
   type Frame,
   freeWhereItWas,
   groupSpan,
@@ -38,6 +40,7 @@ export {
   type Photo,
   type PhotoResults,
   PROJECT_EXTENSION,
+  photoPorts,
   projectFile,
   renderDocument,
   renderSteps,
@@ -69,7 +72,6 @@ export { useAppViewStore } from './features/app-view';
 // Area selections and clipping masks; no screen offers them yet.
 export {
   type AreaOutcome,
-  areaAsset,
   clipLayers,
   copySelection,
   deleteInSelection,
@@ -104,17 +106,14 @@ export {
 export {
   COMBINE_OPS,
   combinableCount,
-  combineOutlines,
   combineShapes,
   convertSelectedToPath,
   convertTextToShapes,
   editPath,
   joinPathLayers,
   outlineProblemText,
-  outlineTextIn,
   selectedShape,
   selectedText,
-  textOutlineOf,
 } from './features/combine-shapes';
 export {
   ImageStage,

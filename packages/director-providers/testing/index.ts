@@ -7,9 +7,11 @@ import type { AreaJob } from '@photo/engine';
 import {
   combinePaths,
   isOutlinable,
+  type OutlineProblem,
   type Paper,
   planText,
   readSvg,
+  type TextOutline,
 } from '@photo/engine';
 import {
   type BakePlan,
@@ -163,39 +165,6 @@ export function createMemoryWindow(
       ),
     }),
     recipes: () => recipes,
-    // The window loads paper.js from a CDN; here it is the copy in node_modules.
-    combinePaths: async (_context, op, outlines) =>
-      combinePaths(paper as unknown as Paper, op, outlines),
-    // A box for each letter stands in for the font's outlines, set where
-    // the text's lines go (letters half an em wide).
-    async outlineText(_context, props, frame) {
-      if (!isOutlinable(props)) return { problem: 'not-outlinable' };
-      const plan = planText(props, frame, (px) => ({
-        measureText: (text) => ({ width: (text.length * px) / 2 }),
-      }));
-      if (!plan) return { problem: 'not-outlinable' };
-      return {
-        cx: plan.cx,
-        cy: plan.cy,
-        angle: plan.angle,
-        px: plan.px,
-        background: plan.background,
-        path: plan.lines.flatMap((line) =>
-          Array.from(line.text, (_, i) => {
-            const x = line.x + (i * plan.px) / 2;
-            return {
-              closed: true,
-              points: [
-                { x, y: line.y },
-                { x: x + plan.px / 3, y: line.y },
-                { x: x + plan.px / 3, y: line.y + plan.px },
-                { x, y: line.y + plan.px },
-              ],
-            };
-          }),
-        ),
-      };
-    },
     async openSvg(_context, { name, text }) {
       const drawing = readSvg(text);
       const id = `${name.replace(/\.svg$/i, '')}.svg`;
@@ -275,19 +244,42 @@ export function createMemoryWindow(
       drafts.set(photoId, after);
       return 'proposed';
     },
-    async bake(_context, photoId, plan) {
-      window.baked.push({ photoId, plan });
-      return plan.draw.length || !plan.clear
-        ? {
-            assetId: `asset-${window.baked.length}`,
-            placement: { x: 0.1, y: 0.1, width: 0.5, height: 0.5, rotation: 0 },
-            plan,
-          }
-        : null;
-    },
-    async areaMask(_context, photoId, job) {
-      window.areas.push({ photoId, job });
-      return `mask-${window.areas.length}`;
+    // What the window does for an edit that needs more than the document,
+    // written down as it is asked.
+    ports: (_context, photoId) => {
+      const canvas = canvases.get(photoId);
+      return {
+        frame: {
+          width: canvas?.width ?? 1600,
+          height: canvas?.height ?? 1200,
+        },
+        // The window loads paper.js from a CDN; here it is the copy in node_modules.
+        combine: async (op, outlines) =>
+          combinePaths(paper as unknown as Paper, op, outlines),
+        // A box for each letter stands in for the font's outlines, set
+        // where the text's lines go (letters half an em wide).
+        outlineText: async (props, frame) => letterBoxes(props, frame),
+        async bake(plan) {
+          window.baked.push({ photoId, plan });
+          return plan.draw.length || !plan.clear
+            ? {
+                assetId: `asset-${window.baked.length}`,
+                placement: {
+                  x: 0.1,
+                  y: 0.1,
+                  width: 0.5,
+                  height: 0.5,
+                  rotation: 0,
+                },
+                plan,
+              }
+            : null;
+        },
+        async maskAsset(job) {
+          window.areas.push({ photoId, job });
+          return `mask-${window.areas.length}`;
+        },
+      };
     },
     history(_context, photoId, action) {
       const history = historyOf(photoId);
@@ -333,6 +325,39 @@ export function createMemoryWindow(
     },
   };
   return window;
+}
+
+/** A box for each letter, set where the text's lines go (letters half an em wide). */
+function letterBoxes(
+  props: Record<string, unknown>,
+  frame: { width: number; height: number },
+): TextOutline | OutlineProblem {
+  if (!isOutlinable(props)) return { problem: 'not-outlinable' };
+  const plan = planText(props, frame, (px) => ({
+    measureText: (text) => ({ width: (text.length * px) / 2 }),
+  }));
+  if (!plan) return { problem: 'not-outlinable' };
+  return {
+    cx: plan.cx,
+    cy: plan.cy,
+    angle: plan.angle,
+    px: plan.px,
+    background: plan.background,
+    path: plan.lines.flatMap((line) =>
+      Array.from(line.text, (_, i) => {
+        const x = line.x + (i * plan.px) / 2;
+        return {
+          closed: true,
+          points: [
+            { x, y: line.y },
+            { x: x + plan.px / 3, y: line.y },
+            { x: x + plan.px / 3, y: line.y + plan.px },
+            { x, y: line.y + plan.px },
+          ],
+        };
+      }),
+    ),
+  };
 }
 
 /**

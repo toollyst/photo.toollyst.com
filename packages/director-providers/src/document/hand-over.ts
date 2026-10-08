@@ -1,0 +1,117 @@
+// How every edit tool hands its edit over: worked out from the photo as the
+// calls before it left it, given to the window (which drafts or commits
+// it), and said back as what changed, not the whole photo. One copy for
+// every group of tools.
+
+import {
+  EDIT_META,
+  type JsonObject,
+  jsonResult,
+  type ToolContext,
+  type ToolResult,
+} from '@photo/director';
+import {
+  diffDocuments,
+  type Edit,
+  type Flow,
+  type FlowProblem,
+  isFlowProblem,
+  type PhotoDocument,
+  type Prepared,
+  sameArea,
+  sameSteps,
+  settle,
+} from '@photo/engine-director';
+
+import type { Editing } from './deps';
+import { describeArea, describeDiff } from './describe';
+import { photoOf } from './target';
+
+/** What else a tool says when it hands an edit over. */
+export type HandOverOptions = {
+  /** The note when nothing would change. */
+  unchanged?: string;
+  /** The edit is of the area selection: a change to it counts, and the result says it. */
+  area?: boolean;
+};
+
+/**
+ * Works out an edit of a photo (`photoId`, null for the one being edited)
+ * and hands it to the window. `more` adds to the result what the caller
+ * wants to know about the photo afterwards. A result saying nothing
+ * changed when the edit is null or changes nothing.
+ */
+export type HandOver = <R>(
+  context: ToolContext,
+  photoId: string | null,
+  make: (photo: PhotoDocument, others: string[]) => Edit<R> | null,
+  more?: (after: PhotoDocument, made: Edit<R>) => JsonObject,
+  options?: HandOverOptions,
+) => Promise<ToolResult>;
+
+export type EditHelpers = {
+  edit: HandOver;
+  /** The id of the step an edit added (its result), and of the layer it sits on if any. */
+  added: (after: PhotoDocument, made: Edit<string>) => JsonObject;
+};
+
+const UNCHANGED = 'Nothing changed: the photo already is that way.';
+
+export function editHelpers(deps: Editing): EditHelpers {
+  const edit: HandOver = async (
+    context,
+    photoId,
+    make,
+    more = () => ({}),
+    { unchanged = UNCHANGED, area = false } = {},
+  ) => {
+    const { photo, others } = photoOf(deps, context, photoId);
+    const before = photo.document;
+    const made = make(before, others);
+    const after = made ? settle(before, made) : null;
+    if (
+      !made ||
+      !after ||
+      (sameSteps(after, before) && (!area || sameArea(after, before)))
+    ) {
+      return jsonResult({ changed: false, photoId: photo.id, note: unchanged });
+    }
+    const taken = await deps.apply(context, photo.id, made);
+    return jsonResult(
+      {
+        changed: true,
+        photoId: photo.id,
+        did: made.label,
+        proposed: taken === 'proposed',
+        ...more(after, made),
+        ...(area ? { area: after.area ? describeArea(after.area) : null } : {}),
+        // What changed, not the whole photo: get_photo reads the rest.
+        ...describeDiff(after, diffDocuments(before, after)),
+      },
+      { _meta: { [EDIT_META]: { photoId: photo.id, label: made.label } } },
+    );
+  };
+
+  const added = (after: PhotoDocument, made: Edit<string>): JsonObject => {
+    const step = after.steps.find((each) => each.id === made.result);
+    const group = step?.groupId ? after.groups[step.groupId] : undefined;
+    return {
+      ...(step ? { stepId: step.id } : {}),
+      ...(group?.board ? { layerId: group.id } : {}),
+    };
+  };
+
+  return { edit, added };
+}
+
+/**
+ * What a flow of engine-director prepared (an edit that needed the window
+ * first), to hand over; throws its problem in the agent's words.
+ */
+export function preparedOr<R>(
+  flow: Flow<R>,
+  say: (problem: FlowProblem) => string,
+): Prepared<R> {
+  if (isFlowProblem(flow)) throw new Error(say(flow));
+  return flow;
+}

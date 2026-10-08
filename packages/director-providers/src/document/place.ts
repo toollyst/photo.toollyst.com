@@ -1,0 +1,210 @@
+// Where boxed items sit: lining them up, moving, scaling and turning them
+// together, and arranging them (grid, circle, row, column, centered).
+
+import { type Tool, tool } from '@photo/director';
+import {
+  type Arrangement,
+  alignSteps,
+  arrangeSteps,
+  placedBounds,
+  transformSteps,
+} from '@photo/engine-director';
+import { z } from 'zod';
+
+import type { Editing } from './deps';
+import { editHelpers } from './hand-over';
+import { Ids, PhotoId, photoOf } from './target';
+
+export function placeTools(deps: Editing): Tool[] {
+  const { edit } = editHelpers(deps);
+  return [
+    tool({
+      name: 'align',
+      title: 'Align or distribute',
+      description:
+        'Lines up items that sit in a box (text placed anywhere, shapes, images, fills), as Align does in Illustrator: one item to the canvas, two or more to the box around them all. "left", "center", "right" line up sideways; "top", "middle", "bottom" up and down; "distribute-horizontal" and "distribute-vertical" space three or more evenly. A layer’s groupId stands for what is on it. Text in a fixed spot (bottom right …) does not move.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          ids: z
+            .array(
+              z
+                .string()
+                .min(1)
+                .describe('A stepId or groupId, from get_photo.'),
+            )
+            .min(1)
+            .describe('What to line up.'),
+          how: z
+            .enum([
+              'left',
+              'center',
+              'right',
+              'top',
+              'middle',
+              'bottom',
+              'distribute-horizontal',
+              'distribute-vertical',
+            ])
+            .describe('Which way.'),
+        })
+        .describe('The items, and how to line them up.'),
+      run: async ({ photoId, ids, how }, context) =>
+        edit(context, photoId, (photo) => alignSteps(photo, ids, how)),
+    }),
+    tool({
+      name: 'transform',
+      title: 'Move, scale or turn together',
+      description:
+        'Moves, scales or turns items in a box (as align takes them) as one, about the box around them all: one undo. Units are 0–1 of the photo.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          ids: z
+            .array(z.string().min(1).describe('A stepId or groupId.'))
+            .min(1)
+            .describe('What to change.'),
+          to: z
+            .array(z.number())
+            .length(4)
+            .nullable()
+            .describe(
+              'New box around them: [x, y, width, height]; null to keep.',
+            ),
+          by: z
+            .array(z.number())
+            .length(2)
+            .nullable()
+            .describe('Move by [x, y]; null for not.'),
+          scale: z
+            .number()
+            .positive()
+            .nullable()
+            .describe('Size factor about the middle; null for 1.'),
+          rotate: z
+            .number()
+            .nullable()
+            .describe('Degrees clockwise; null for 0.'),
+        })
+        .describe('The items, and where they go.'),
+      run: async ({ photoId, ids, to, by, scale, rotate }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const size = { width: photo.width, height: photo.height };
+        return edit(context, photoId, (document) => {
+          const from = placedBounds(document, ids, size);
+          if (!from) return null;
+          const k = scale ?? 1;
+          const [x, y, width, height] = to ?? [
+            from.x + (from.width * (1 - k)) / 2,
+            from.y + (from.height * (1 - k)) / 2,
+            from.width * k,
+            from.height * k,
+          ];
+          return transformSteps(document, ids, {
+            from,
+            to: {
+              x: x + (by?.[0] ?? 0),
+              y: y + (by?.[1] ?? 0),
+              width: Math.max(width, 0.001),
+              height: Math.max(height, 0.001),
+            },
+            rotation: rotate ?? 0,
+            size,
+          });
+        });
+      },
+    }),
+    tool({
+      name: 'arrange',
+      title: 'Arrange in a grid, row, column or circle',
+      description:
+        'Lays boxed items out at once, each id one item (a layer’s groupId moves what is on it): "grid", "row" or "column" in the order given, "circle" evenly round (first at the top, clockwise), "center" together as they sit. Each keeps its shape, shrunk only to fit. Units: 0–1 of the photo. One undo.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          ids: Ids('The items, in order.'),
+          how: z
+            .enum(['grid', 'row', 'column', 'circle', 'center'])
+            .describe('The layout.'),
+          within: z
+            .array(z.number())
+            .length(4)
+            .nullable()
+            .describe('[x, y, width, height] to lay out in; null: the canvas.'),
+          gap: z
+            .number()
+            .min(0)
+            .max(0.5)
+            .nullable()
+            .describe('Room between, share of the shorter side; null: 0.02.'),
+          columns: z
+            .number()
+            .int()
+            .min(1)
+            .max(50)
+            .nullable()
+            .describe('grid: columns; null: as square as it goes.'),
+          align: z
+            .enum(['start', 'center', 'end'])
+            .nullable()
+            .describe('row, column: across the line; null: center.'),
+          radius: z
+            .number()
+            .min(0)
+            .max(1)
+            .nullable()
+            .describe(
+              'circle: share of the shorter side; null: as large as fits.',
+            ),
+          start: z
+            .number()
+            .nullable()
+            .describe('circle: degrees of the first, 0 at the top; null: 0.'),
+          turn: z
+            .boolean()
+            .nullable()
+            .describe('circle: turn each to face out; null: no.'),
+        })
+        .describe('The items, and how to lay them out.'),
+      run: async (
+        { photoId, ids, how, within, gap, columns, align, radius, start, turn },
+        context,
+      ) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const arrangement: Arrangement =
+          how === 'grid'
+            ? { kind: how, columns: columns ?? undefined }
+            : how === 'row' || how === 'column'
+              ? { kind: how, align: align ?? undefined }
+              : how === 'circle'
+                ? {
+                    kind: how,
+                    radius: radius ?? undefined,
+                    start: start ?? undefined,
+                    turn: turn ?? undefined,
+                  }
+                : { kind: how };
+        return edit(context, photo.id, (document) =>
+          arrangeSteps(document, ids, arrangement, {
+            within: within
+              ? {
+                  x: within[0],
+                  y: within[1],
+                  width: within[2],
+                  height: within[3],
+                }
+              : undefined,
+            gap: gap ?? undefined,
+            size: photo.frame,
+          }),
+        );
+      },
+    }),
+  ];
+}

@@ -13,11 +13,11 @@ import {
 } from '@photo/director';
 import { z } from 'zod';
 
-import type { DocumentDeps } from '../document/deps';
+import type { PhotoAccess } from '../document/deps';
 import { PhotoId, photoOf } from '../document/target';
 import { type FileFormat, FileFormatInput, SaveFor } from '../render/provider';
 
-export type FilesDeps = Pick<DocumentDeps, 'photos'> & {
+export type FilesDeps = PhotoAccess & {
   /** Reads the file through the app and opens it as a photo. */
   openFile(
     context: ToolContext,

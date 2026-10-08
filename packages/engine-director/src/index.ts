@@ -7,7 +7,6 @@ export { type Alignment, alignSteps, placedBox } from './align';
 export {
   type AreaChange,
   type AreaMask,
-  type AreaTools,
   areaFillFor,
   areaJob,
   areaMaskFor,
@@ -26,6 +25,11 @@ export {
   selectArea,
   simpleAreaMask,
 } from './area';
+export {
+  type Arrangement,
+  type ArrangeOptions,
+  arrangeSteps,
+} from './arrange';
 export {
   type Bake,
   type Baked,
@@ -99,6 +103,20 @@ export {
   updateStepValues,
 } from './edits';
 export {
+  bakeFlow,
+  combineFlow,
+  copyFlow,
+  eraseFlow,
+  type Flow,
+  type FlowProblem,
+  fillFlow,
+  isFlowProblem,
+  maskFlow,
+  type PhotoPorts,
+  type Prepared,
+  toPathFlow,
+} from './flows';
+export {
   aloneJobs,
   drawsVectors,
   isHeavyJob,
@@ -109,9 +127,12 @@ export {
 } from './jobs';
 export { addLayer, nextLayerName } from './layers';
 export {
+  drawnAspect,
+  drawnPlacement,
   type LayoutFinding,
   type LayoutItem,
   layoutFindings,
+  type PictureAspect,
   type PlacedItem,
   placedItems,
 } from './layout';

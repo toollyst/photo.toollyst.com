@@ -1,6 +1,5 @@
 export {
   combinableCount,
-  combineOutlines,
   combineShapes,
   convertSelectedToPath,
   selectedShape,
@@ -10,8 +9,6 @@ export {
   editPath,
   joinPathLayers,
   outlineProblemText,
-  outlineTextIn,
   selectedText,
-  textOutlineOf,
 } from './lib/vectors';
 export { COMBINE_OPS } from './model/ops';

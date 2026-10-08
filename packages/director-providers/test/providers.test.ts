@@ -1,34 +1,19 @@
 import {
   type Caller,
-  type CallRecord,
   DirectorClient,
   DirectorServer,
   EDIT_META,
   type JsonObject,
   type Mode,
-  type Provider,
   scopesFor,
   undescribedFields,
 } from '@photo/director';
 import { BOARD_TOOL } from '@photo/engine-director';
 import { describe, expect, test } from 'vitest';
 
-import {
-  createCheckProvider,
-  createDocumentProvider,
-  createFilesProvider,
-  createRenderProvider,
-  createRunProvider,
-  createWorkspaceProvider,
-  LISTED_TOOLS,
-} from '../src';
-import { createMemoryWindow, type MemoryWindow, testSandbox } from '../testing';
-
-/** The providers, and the script that calls them, as the window serves them. */
-const withRun = (providers: Provider[]) => [
-  ...providers,
-  createRunProvider({ sandbox: testSandbox }),
-];
+import { createFilesProvider } from '../src';
+import { createMemoryWindow, type MemoryWindow } from '../testing';
+import { connectAgent } from './connect';
 
 const caller = (mode: Mode): Caller => ({
   principal: { userId: 'local' },
@@ -36,36 +21,10 @@ const caller = (mode: Mode): Caller => ({
   scopes: scopesFor(mode),
 });
 
+/** An agent whose failed calls come back to look at, not thrown. */
 async function connect(window: MemoryWindow, mode: Mode = 'propose') {
-  const records: CallRecord[] = [];
-  const server = new DirectorServer({
-    name: 'photo',
-    version: '0',
-    providers: withRun([
-      createDocumentProvider(window),
-      createRenderProvider(window),
-      createCheckProvider(window),
-      createWorkspaceProvider(window),
-    ]),
-    listed: LISTED_TOOLS,
-    authenticate: async (credential) => caller(credential as Mode),
-    onCall: (record) => records.push(record),
-  });
-  const client = await DirectorClient.connect(server, mode, {
-    name: 'test',
-    version: '0',
-  });
-  const call = async (name: string, args: JsonObject) => {
-    const result = await client.callTool(name, args);
-    return {
-      result,
-      data: (result.structuredContent ?? {}) as Record<string, never>,
-      text: result.content
-        .map((part) => (part.type === 'text' ? part.text : ''))
-        .join(''),
-    };
-  };
-  return { server, client, call, records };
+  const agent = await connectAgent(window, mode);
+  return { ...agent, call: agent.attempt };
 }
 
 const toolsOf = (window: MemoryWindow, photoId = 'beach.jpg') =>
@@ -684,6 +643,31 @@ describe('aligning', () => {
       how: 'distribute-horizontal',
     });
     expect(two.data.changed).toBe(false);
+  });
+
+  test('arranges several in a grid or round a circle from a script, one undo each', async () => {
+    const window = createMemoryWindow();
+    const { run } = await connect(window, 'auto');
+    const { data } = await run(`
+      const ids = [];
+      for (let i = 0; i < 4; i++) {
+        const { layerId } = await photo.addLayer({ toolId: 'layer:shape', values: { placement: { x: 0, y: 0, width: 0.1, height: 0.1, rotation: 0 } } });
+        ids.push(layerId);
+      }
+      const grid = await photo.arrange({ ids, how: 'grid', gap: 0 });
+      const ring = await photo.arrange({ ids, how: 'circle', radius: 0.3 });
+      return [grid.did, ring.did];
+    `);
+    expect(data.value).toEqual(['Arrange in a grid', 'Arrange in a circle']);
+    const xs = (window.committed.get('beach.jpg')?.steps ?? []).flatMap(
+      (step) => {
+        const placement = step.values.placement as { x: number } | undefined;
+        return placement ? [placement.x] : [];
+      },
+    );
+    // Round a circle on the 1600 × 1200 canvas: the first at the top middle.
+    expect(xs[0]).toBeCloseTo(0.5 - 0.1 / 2);
+    expect(window.taken.at(-1)?.label).toBe('Arrange in a circle');
   });
 
   test('moves, scales and turns several together, in one undo', async () => {

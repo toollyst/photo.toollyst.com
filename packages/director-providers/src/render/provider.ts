@@ -8,12 +8,15 @@ import type { Rect, Size } from '@photo/engine';
 import {
   inGroup,
   type PhotoDocument,
+  type PictureAspect,
   placedItems,
+  turnedBounds,
+  unionOf,
 } from '@photo/engine-director';
 import { z } from 'zod';
 
-import type { DocumentDeps } from '../document/deps';
-import { PhotoId, photoOf } from '../document/target';
+import type { PhotoAccess } from '../document/deps';
+import { PhotoId, photoOf, pictureAspectIn } from '../document/target';
 
 /** A rendered photo, as an image the model can read. */
 export type RenderedPhoto = {
@@ -24,7 +27,7 @@ export type RenderedPhoto = {
   height: number;
 };
 
-export type RenderDeps = Pick<DocumentDeps, 'photos'> & {
+export type RenderDeps = PhotoAccess & {
   /**
    * Renders a photo's document (with what is proposed) with the window's
    * render worker, its longer side at most `longestSide` pixels.
@@ -107,8 +110,13 @@ const rounded = (rect: Rect) =>
  * The part of the picture a step or group is drawn in (everything on a
  * layer, for a layer), with a fifth of its size around it as room.
  */
-function regionOf(document: PhotoDocument, id: string, frame: Size): Rect {
-  const items = placedItems(document, frame).filter(
+function regionOf(
+  document: PhotoDocument,
+  id: string,
+  frame: Size,
+  pictureAspect: PictureAspect,
+): Rect {
+  const items = placedItems(document, frame, pictureAspect).filter(
     ({ step }) => step.id === id || inGroup(document.groups, step, id),
   );
   if (!items.length) {
@@ -116,30 +124,13 @@ function regionOf(document: PhotoDocument, id: string, frame: Size): Rect {
       `${id} is not drawn in a box on the photo (get_photo shows ids). Give region as a rect instead.`,
     );
   }
-  // Turned in pixels (the frame need not be square), back to 0–1 after.
-  const { width: w, height: h } = frame;
-  const corners = items.flatMap(({ box }) => {
-    const angle = (box.rotation * Math.PI) / 180;
-    const cx = (box.x + box.width / 2) * w;
-    const cy = (box.y + box.height / 2) * h;
-    return [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, 1],
-    ].map(([sx, sy]) => {
-      const dx = (sx * box.width * w) / 2;
-      const dy = (sy * box.height * h) / 2;
-      return {
-        x: (cx + dx * Math.cos(angle) - dy * Math.sin(angle)) / w,
-        y: (cy + dx * Math.sin(angle) + dy * Math.cos(angle)) / h,
-      };
-    });
-  });
-  const left = Math.min(...corners.map((c) => c.x));
-  const right = Math.max(...corners.map((c) => c.x));
-  const top = Math.min(...corners.map((c) => c.y));
-  const bottom = Math.max(...corners.map((c) => c.y));
+  // Turned, slanted or bent, in pixels (the frame need not be square).
+  const around = unionOf(items.map(({ box }) => turnedBounds(box, frame)));
+  if (!around) throw new Error(`${id} is not drawn in a box on the photo.`);
+  const left = around.x;
+  const top = around.y;
+  const right = around.x + around.width;
+  const bottom = around.y + around.height;
   const padX = Math.max(0.02, (right - left) / 5);
   const padY = Math.max(0.02, (bottom - top) / 5);
   return inside({
@@ -206,7 +197,12 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
         const { photo } = photoOf(deps, context, photoId);
         const part =
           typeof region === 'string'
-            ? regionOf(photo.document, region, photo)
+            ? regionOf(
+                photo.document,
+                region,
+                photo.frame,
+                pictureAspectIn(deps.photos(context).photos),
+              )
             : region && inside(region);
         const rendered = await deps.render(
           {
