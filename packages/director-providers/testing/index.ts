@@ -3,7 +3,9 @@
 // write). With it the providers run with no store and no render worker.
 
 import type { ToolContext } from '@photo/director';
+import { combinePaths, type Paper } from '@photo/engine';
 import { type Edit, type PhotoDocument, settle } from '@photo/engine-director';
+import paper from 'paper/dist/paper-core.js';
 
 import type {
   DocumentDeps,
@@ -114,12 +116,16 @@ export function createMemoryWindow(
           name: window.renamed[name] ?? name,
           width: 1600,
           height: 1200,
+          frame: { width: 1600, height: 1200 },
           document: drafts.get(name) ?? committed.get(name) ?? EMPTY,
           proposed: drafts.has(name),
         }),
       ),
     }),
     recipes: () => recipes,
+    // The window loads paper.js from a CDN; here it is the copy in node_modules.
+    combinePaths: async (_context, op, outlines) =>
+      combinePaths(paper as unknown as Paper, op, outlines),
     saveRecipe(_context, name, steps) {
       const recipe = { id: `recipe-${recipes.length + 1}`, name, steps };
       recipes.push(recipe);

@@ -84,6 +84,7 @@ describe('the tools as listed', () => {
       'copy_to_all_photos',
       'undo',
       'align',
+      'combine_shapes',
       'save_recipe',
       'recipe',
       'recipe_link',
@@ -921,5 +922,108 @@ describe('what a caller may do', () => {
     const { result, text } = await call('get_photo', { photoId: null });
     expect(result.isError).toBe(true);
     expect(text).toContain('No photo is open');
+  });
+});
+
+describe('shapes as paths', () => {
+  /** A shape on a layer of its own; returns its stepId. */
+  async function shape(
+    call: Awaited<ReturnType<typeof connect>>['call'],
+    values: JsonObject,
+  ) {
+    const added = await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:shape',
+      values,
+      layerId: null,
+    });
+    return (added.data.step as { stepId: string }).stepId;
+  }
+
+  test('turns a shape into a path that draws the same', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'auto');
+    const id = await shape(call, { shape: 'star', fill: '#ff0000' });
+    const made = await call('layer', {
+      photoId: null,
+      id,
+      action: 'to_path',
+      name: null,
+      strength: null,
+    });
+    expect(made.data).toMatchObject({ changed: true, did: 'Convert to path' });
+    expect(toolsOf(window)).toEqual([BOARD_TOOL, 'layer:path']);
+    const step = window.committed.get('beach.jpg')?.steps[1];
+    expect(step?.id).toBe(made.data.pathId);
+    expect(step?.values).toMatchObject({ fill: '#ff0000' });
+    // A star's ten corners.
+    expect(
+      (step?.values.path as { points: unknown[] }[] | undefined)?.[0]?.points,
+    ).toHaveLength(10);
+    const again = await call('layer', {
+      photoId: null,
+      id: made.data.pathId,
+      action: 'to_path',
+      name: null,
+      strength: null,
+    });
+    expect(again.result.isError).toBe(true);
+    expect(again.text).toContain('works on a shape step');
+  });
+
+  test('combines shapes into one path, proposed as one change', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'propose');
+    const square = await shape(call, {
+      shape: 'rect',
+      fill: '#00ff00',
+      placement: { x: 0.1, y: 0.1, width: 0.3, height: 0.4, rotation: 0 },
+    });
+    const circle = await shape(call, {
+      shape: 'ellipse',
+      placement: { x: 0.2, y: 0.1, width: 0.3, height: 0.4, rotation: 0 },
+    });
+    const combined = await call('combine_shapes', {
+      photoId: null,
+      ids: [circle, square],
+      op: 'unite',
+    });
+    expect(combined.data).toMatchObject({
+      changed: true,
+      proposed: true,
+      did: 'Unite shapes',
+    });
+    expect(toolsOf(window)).toEqual([BOARD_TOOL, 'layer:path']);
+    const step = window.drafts.get('beach.jpg')?.steps[1];
+    expect(step?.values.fill).toBe('#00ff00');
+    expect(step?.values.placement).toMatchObject({
+      x: 0.1,
+      width: expect.closeTo(0.4, 3),
+    });
+  });
+
+  test('says when there is not enough to combine, or nothing would be left', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'auto');
+    const one = await shape(call, {
+      placement: { x: 0, y: 0, width: 0.1, height: 0.1, rotation: 0 },
+    });
+    const line = await shape(call, { shape: 'line' });
+    const few = await call('combine_shapes', {
+      photoId: null,
+      ids: [one, line],
+      op: 'unite',
+    });
+    expect(few.result.isError).toBe(true);
+    expect(few.text).toContain('two or more filled shapes');
+    const two = await shape(call, {
+      placement: { x: 0.5, y: 0.5, width: 0.1, height: 0.1, rotation: 0 },
+    });
+    const apart = await call('combine_shapes', {
+      photoId: null,
+      ids: [one, two],
+      op: 'intersect',
+    });
+    expect(apart.data).toMatchObject({ changed: false });
   });
 });

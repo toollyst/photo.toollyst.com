@@ -16,7 +16,9 @@ import {
   type PhotoView,
 } from '@photo/director-providers';
 import {
+  combineOutlines,
   duplicatePhoto,
+  layerFrame,
   newCanvas,
   openPhotoFiles,
   proposedDocument,
@@ -99,6 +101,7 @@ const documentDeps: DocumentDeps = {
             name: photo.name,
             width: photo.source.width,
             height: photo.source.height,
+            frame: layerFrame(photo),
             document: direct
               ? {
                   steps: photo.steps,
@@ -151,6 +154,7 @@ const documentDeps: DocumentDeps = {
   removeRecipe: (_context, recipeId) =>
     usePresetStore.getState().remove(recipeId),
   recipeLink: (_context, recipe) => recipeLink(recipe),
+  combinePaths: (_context, op, outlines) => combineOutlines(op, outlines),
   async openImage(context, { name, mimeType, data }) {
     const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
     // As dropping the file does: HEIC is converted, a huge one scaled.
