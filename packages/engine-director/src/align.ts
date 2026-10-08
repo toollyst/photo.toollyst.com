@@ -23,7 +23,7 @@ export type Alignment =
   | 'distribute-vertical';
 
 /** A step drawn in a box that can be moved: where the box is and which prop holds it. */
-type Placed = { step: Step; path: string; box: Placement };
+export type Placed = { step: Step; path: string; box: Placement };
 
 /**
  * The box a step draws in, when it has one that moves: the first layer's
@@ -48,7 +48,10 @@ export function placedBox(step: Step): Omit<Placed, 'step'> | null {
 }
 
 /** The steps named, a group's id naming the steps in it, that have a box. */
-function placedOf(photo: PhotoDocument, ids: readonly string[]): Placed[] {
+export function placedOf(
+  photo: PhotoDocument,
+  ids: readonly string[],
+): Placed[] {
   const wanted = new Set(ids);
   return photo.steps.flatMap((step) => {
     const named =

@@ -58,3 +58,11 @@ export {
   stepZone,
   zoneSpans,
 } from './read';
+export {
+  type GroupTransform,
+  placedBounds,
+  transformBox,
+  transformSteps,
+  turnedBounds,
+  unionOf,
+} from './transform';
