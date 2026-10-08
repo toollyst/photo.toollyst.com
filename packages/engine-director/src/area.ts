@@ -5,6 +5,7 @@ import {
   type AreaOp,
   type AreaShape,
   type AreaShapeJob,
+  type FormValues,
   isVectorArea,
   MAX_AREA_PARTS,
   mapPath,
@@ -15,6 +16,7 @@ import {
   type PathOp,
   type Rect,
   type Size,
+  type Stroke,
   shapePath,
   stableStringify,
 } from '@photo/engine';
@@ -305,11 +307,25 @@ export async function areaPath(
 
 /* ---------- using it ---------- */
 
-/** A mask made from an area: a shape a mask has, a vector path, or pixels. */
+/**
+ * A region of the picture as a mask takes it, the one way every edit that
+ * uses a region gets it (a selection made a mask, filled, or removed by
+ * content-aware fill): a shape a mask has, a vector path, brush strokes,
+ * what a model finds, or pixels. `feather` is the soft edge (% of the
+ * shorter side) and `invert` takes everything else.
+ */
 export type AreaMask =
   | { kind: 'rect' | 'ellipse'; rect: Rect; feather: number; invert: boolean }
   /** In 0–1 units of the picture, without the area's own inversion. */
   | { kind: 'path'; path: PathData; feather: number; invert: boolean }
+  /** Strokes painted in 0–1 units of the picture. */
+  | { kind: 'brush'; strokes: Stroke[]; feather: number; invert: boolean }
+  /** The subject or the background, as the model finds them. */
+  | {
+      kind: 'subject' | 'background';
+      feather: number;
+      invert: boolean;
+    }
   /** The area drawn by the worker (an asset over the whole picture), soft edge and all. */
   | { kind: 'pixels'; assetId: string };
 
@@ -370,27 +386,33 @@ const FULL = { x: 0, y: 0, width: 1, height: 1 };
 const PICTURE = { width: 1, height: 1 };
 
 /**
- * What fills the selection: a vector path when it is hard-edged outlines,
- * else pixels the worker draws. Null when nothing is selected or left.
+ * What fills the selection: a vector path (its inversion folded in) when
+ * it is hard-edged outlines, else pixels the worker draws. Null when
+ * nothing is selected or left.
  */
 export async function areaFillFor(
   photo: Pick<PhotoDocument, 'steps' | 'groups' | 'area'>,
   tools: AreaTools,
-): Promise<AreaFill | null> {
+): Promise<AreaMask | null> {
   const { area } = photo;
   if (!area) return null;
   if (area.feather === 0) {
     const path = await areaPath(area, tools.frame, tools.combine, {
       inverted: true,
     });
-    if (path) return path.length ? { kind: 'path', path } : null;
+    if (path) {
+      return path.length
+        ? { kind: 'path', path, feather: 0, invert: false }
+        : null;
+    }
   }
   const job = areaJob(photo, area);
   const assetId = job ? await tools.maskAsset(job) : null;
   return assetId ? { kind: 'pixels', assetId } : null;
 }
 
-function maskValues(mask: AreaMask) {
+/** A region as the mask props every maskable layer has (`MASK_PROPS`). */
+export function maskValues(mask: AreaMask): FormValues {
   switch (mask.kind) {
     case 'rect':
     case 'ellipse':
@@ -404,6 +426,20 @@ function maskValues(mask: AreaMask) {
       return {
         mask: 'path',
         maskPath: mask.path,
+        maskFeather: mask.feather,
+        maskInvert: mask.invert,
+      };
+    case 'brush':
+      return {
+        mask: 'brush',
+        maskStrokes: mask.strokes,
+        maskFeather: mask.feather,
+        maskInvert: mask.invert,
+      };
+    case 'subject':
+    case 'background':
+      return {
+        mask: mask.kind,
         maskFeather: mask.feather,
         maskInvert: mask.invert,
       };
@@ -441,27 +477,23 @@ export function maskWithArea(
   };
 }
 
-/** What fills an area: a vector path (inversion folded in), or a mask asset. */
-export type AreaFill =
-  | { kind: 'path'; path: PathData }
-  | { kind: 'pixels'; assetId: string };
-
 /**
- * Fills the selection with `color` on a new layer on top: a filled path
- * when the area is outlines (Illustrator's side: its points stay editable),
- * else a color fill masked by the area's pixels. One undo; the result is
- * the new step's id. Null when there is nothing to fill.
+ * Fills a region (`areaFillFor` gives the selection's) with `color` on a
+ * new layer on top: a filled path when it is a hard-edged path
+ * (Illustrator's side: its points stay editable), else a color fill
+ * masked by it. One undo; the result is the new step's id. Null when
+ * there is nothing to fill.
  */
 export function fillArea(
   photo: PhotoDocument,
-  { color, fill }: { color: string; fill: AreaFill },
+  { color, mask }: { color: string; mask: AreaMask },
   others: string[] = [],
 ): Edit<string> | null {
   const top: PhotoDocument = { ...photo, selection: { kind: 'output' } };
   const name = nextLayerName(photo);
   let made: Edit<string> | null;
-  if (fill.kind === 'path') {
-    const drawn = fill.path.filter((subpath) => subpath.points.length > 1);
+  if (mask.kind === 'path' && !mask.feather && !mask.invert) {
+    const drawn = mask.path.filter((subpath) => subpath.points.length > 1);
     if (!drawn.length) return null;
     made = addLayer(
       top,
@@ -483,10 +515,7 @@ export function fillArea(
       top,
       {
         toolId: 'layer:fill',
-        values: {
-          color,
-          ...maskValues({ kind: 'pixels', assetId: fill.assetId }),
-        },
+        values: { color, ...maskValues(mask) },
         name,
       },
       others,

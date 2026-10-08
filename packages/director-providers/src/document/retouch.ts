@@ -11,12 +11,12 @@ import {
 } from '@photo/director';
 import type { FormValues, Stroke } from '@photo/engine';
 import {
+  type AreaMask,
   addRetouch,
   addStrokes,
   contentAwareFill,
   diffDocuments,
   type Edit,
-  type FillArea,
   type PhotoDocument,
   type RetouchKind,
   sameSteps,
@@ -162,17 +162,19 @@ export function retouchTools(deps: DocumentDeps): Tool[] {
               selection: { kind: 'output' },
             };
             if (kind === 'remove') {
-              const area: FillArea = box
+              const area: AreaMask = box
                 ? {
-                    shape: 'rect',
-                    box: {
+                    kind: 'rect',
+                    rect: {
                       x: box[0],
                       y: box[1],
                       width: box[2],
                       height: box[3],
                     },
+                    feather: 0,
+                    invert: false,
                   }
-                : { shape: 'brush', strokes: given };
+                : { kind: 'brush', strokes: given, feather: 0, invert: false };
               return contentAwareFill(target, area, others);
             }
             return addRetouch(

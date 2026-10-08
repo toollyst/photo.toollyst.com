@@ -317,7 +317,7 @@ describe('using an area', () => {
       photo,
       fillArea(photo, {
         color: '#00ff00',
-        fill: { kind: 'path', path: RIGHTPATH },
+        mask: { kind: 'path', path: RIGHTPATH, feather: 0, invert: false },
       }),
     );
     const top = path.steps.at(-1);
@@ -332,13 +332,30 @@ describe('using an area', () => {
       photo,
       fillArea(photo, {
         color: '#00ff00',
-        fill: { kind: 'pixels', assetId: 'mask-2' },
+        mask: { kind: 'pixels', assetId: 'mask-2' },
       }),
     );
     expect(color.steps.at(-1)?.values).toMatchObject({
       color: '#00ff00',
       mask: 'pixels',
       maskImage: 'mask-2',
+    });
+    // A soft or inverted path is a mask, not a shape of its own.
+    const soft = apply(
+      photo,
+      fillArea(photo, {
+        color: '#00ff00',
+        mask: { kind: 'path', path: RIGHTPATH, feather: 4, invert: true },
+      }),
+    );
+    expect(soft.steps.at(-1)).toMatchObject({
+      toolId: 'layer:fill',
+      values: {
+        mask: 'path',
+        maskPath: RIGHTPATH,
+        maskFeather: 4,
+        maskInvert: true,
+      },
     });
   });
 

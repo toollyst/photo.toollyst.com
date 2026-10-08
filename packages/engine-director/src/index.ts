@@ -6,7 +6,6 @@
 export { type Alignment, alignSteps, placedBox } from './align';
 export {
   type AreaChange,
-  type AreaFill,
   type AreaMask,
   type AreaTools,
   areaFillFor,
@@ -22,6 +21,7 @@ export {
   featherArea,
   fillArea,
   invertArea,
+  maskValues,
   maskWithArea,
   selectArea,
   simpleAreaMask,
@@ -143,10 +143,8 @@ export {
 export {
   addRetouch,
   addStrokes,
-  areaMask,
   contentAwareFill,
   FILL_FEATHER,
-  type FillArea,
   isRetouchStep,
   RETOUCH_KINDS,
   type RetouchKind,
