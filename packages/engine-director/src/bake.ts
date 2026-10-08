@@ -1,4 +1,5 @@
 import {
+  type AreaJob,
   assetRefs,
   COMMON_PIXEL_PROPS,
   type FormValues,
@@ -57,6 +58,8 @@ export type BakePlan = {
   draw: StepJob[];
   /** Draw on a clear picture the size of `under`'s result. */
   clear: boolean;
+  /** Keep only what is inside this area (a copy of an area selection). */
+  area?: AreaJob;
 };
 
 /** The pixels a bake made: the asset, its box on the frame, and the plan drawn. */
@@ -266,7 +269,9 @@ export function bakePlan(photo: PhotoDocument, bake: Bake): BakePlan | null {
     const contents = unit.steps.filter((step) => step.toolId !== BOARD_TOOL);
     return {
       under: under(indexOf(photo, unit.steps[0])),
-      draw: contents.map((step) => loose(jobOf({ groups }, step))),
+      draw: contents.map((step) =>
+        loose(jobOf({ steps: photo.steps, groups }, step)),
+      ),
       clear: true,
     };
   }
@@ -277,7 +282,9 @@ export function bakePlan(photo: PhotoDocument, bake: Bake): BakePlan | null {
     : { ...step, enabled: true };
   return {
     under: under(indexOf(photo, step)),
-    draw: [loose(jobOf({ groups: shown(photo, group) }, drawn))],
+    draw: [
+      loose(jobOf({ steps: photo.steps, groups: shown(photo, group) }, drawn)),
+    ],
     clear: true,
   };
 }

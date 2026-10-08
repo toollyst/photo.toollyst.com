@@ -22,6 +22,7 @@ import {
   type PhotoView,
 } from '@photo/director-providers';
 import {
+  areaAsset,
   bakePixels,
   combineOutlines,
   duplicatePhoto,
@@ -127,6 +128,7 @@ const documentDeps: DocumentDeps = {
                   steps: photo.steps,
                   groups: photo.groups,
                   selection: photo.selection,
+                  ...(photo.area ? { area: photo.area } : {}),
                 }
               : seen.document,
             proposed: !direct && seen.proposed,
@@ -233,6 +235,11 @@ const documentDeps: DocumentDeps = {
     // The worker draws on the photo's latest pixels.
     await usePhotoStore.getState().computePhoto(photoId);
     return bakePixels(photoId, plan);
+  },
+  async areaMask(_context, photoId, job) {
+    // The worker draws on the photo's latest pixels.
+    await usePhotoStore.getState().computePhoto(photoId);
+    return areaAsset(photoId, job);
   },
   // ⌘Z's own path: the photo's undo history.
   history(context, photoId, action) {

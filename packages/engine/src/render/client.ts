@@ -1,6 +1,8 @@
 import type { Size } from '../core/types';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type {
+  AreaJob,
+  AreaReport,
   BakeReport,
   EngineConfig,
   FrameKey,
@@ -273,7 +275,8 @@ export const renderEngine = {
       under,
       draw,
       clear,
-    }: { under: StepJob[]; draw: StepJob[]; clear: boolean },
+      area,
+    }: { under: StepJob[]; draw: StepJob[]; clear: boolean; area?: AreaJob },
   ) =>
     ask<BakeReport | null>((id) => ({
       type: 'bake',
@@ -282,7 +285,15 @@ export const renderEngine = {
       under,
       draw,
       clear,
+      ...(area ? { area } : {}),
     })),
+
+  /**
+   * Draws an area selection as a mask over its whole picture (a PNG, opaque
+   * where the area is), after the run in progress. Null when it is empty.
+   */
+  area: (photoId: string, area: AreaJob) =>
+    ask<AreaReport | null>((id) => ({ type: 'area', id, photoId, area })),
 
   /** Ends a run's wait to settle, so it computes at full size now. */
   flush(photoId: string) {

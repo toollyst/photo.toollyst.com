@@ -85,6 +85,16 @@ export const engine: Messages = {
   'Brush strokes': '브러시 획',
   'Paint on the photo where this layer shows. Erase takes strokes back.':
     '이 레이어가 보일 곳을 사진 위에 칠하세요. 지우기로 칠한 획을 되돌립니다.',
+  Clipping: '클리핑',
+  Vector: '벡터',
+  Pixel: '픽셀',
+  'Clipped by': '클리핑 기준',
+  'The stepId or layer id of the layer whose shape this one shows through.':
+    '이 레이어가 비쳐 보일 모양을 가진 레이어의 id입니다.',
+  'Mask path': '마스크 패스',
+  'Where this layer shows, in 0–1 units of the whole picture (not of a box).':
+    '이 레이어가 보일 곳입니다. 상자가 아닌 사진 전체를 0–1로 잰 좌표입니다.',
+  'Mask pixels': '마스크 픽셀',
   'Mask soft edge': '마스크 페더',
   'Invert mask': '마스크 반전',
 

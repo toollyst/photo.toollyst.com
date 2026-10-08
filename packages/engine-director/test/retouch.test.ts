@@ -6,9 +6,9 @@ import {
   addRetouch,
   addStrokes,
   BOARD_TOOL,
+  contentAwareFill,
   type Edit,
   FILL_FEATHER,
-  fillArea,
   isRetouchStep,
   type PhotoDocument,
   settle,
@@ -104,7 +104,7 @@ describe('retouching edits', () => {
     const box = { x: 0.4, y: 0.3, width: 0.2, height: 0.25 };
     const { photo, result } = apply(
       EMPTY,
-      fillArea(EMPTY, { shape: 'rect', box }, []),
+      contentAwareFill(EMPTY, { shape: 'rect', box }, []),
     );
     const step = photo.steps.find((each) => each.id === result);
     expect(step?.toolId).toBe('layer:inpaint');
@@ -116,7 +116,7 @@ describe('retouching edits', () => {
   });
 
   it('takes brush strokes or any mask as the area', () => {
-    const brushed = fillArea(
+    const brushed = contentAwareFill(
       EMPTY,
       { shape: 'brush', strokes: [dot(0.5, 0.5)] },
       [],
@@ -125,7 +125,7 @@ describe('retouching edits', () => {
       mask: 'brush',
       maskStrokes: [dot(0.5, 0.5)],
     });
-    const subject = fillArea(EMPTY, { mask: { mask: 'subject' } }, []);
+    const subject = contentAwareFill(EMPTY, { mask: { mask: 'subject' } }, []);
     expect(subject?.steps[0].values).toMatchObject({ mask: 'subject' });
   });
 });

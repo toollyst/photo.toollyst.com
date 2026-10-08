@@ -31,6 +31,7 @@ export {
   isStepLocked,
   isStepOn,
   layerCount,
+  layerFrame,
   nodeOf,
   openProject,
   outputOf,
@@ -63,6 +64,22 @@ export {
   retouchStroke,
 } from './features/add-layer';
 export { useAppViewStore } from './features/app-view';
+// Area selections and clipping masks; no screen offers them yet.
+export {
+  type AreaOutcome,
+  areaAsset,
+  clipLayers,
+  copySelection,
+  deleteInSelection,
+  deselect,
+  featherSelection,
+  fillSelection,
+  invertSelection,
+  maskFromSelection,
+  releaseClips,
+  selectArea,
+  selectionMask,
+} from './features/area-selection';
 export {
   BrushHandles,
   boundsOf,
@@ -88,7 +105,6 @@ export {
   combineOutlines,
   combineShapes,
   convertSelectedToPath,
-  layerFrame,
   selectedShape,
 } from './features/combine-shapes';
 export {

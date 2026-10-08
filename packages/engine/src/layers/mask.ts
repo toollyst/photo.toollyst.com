@@ -28,6 +28,9 @@ export const MASK_PROPS = {
       { value: 'subject', label: 'Subject' },
       { value: 'background', label: 'Background' },
       { value: 'brush', label: 'Brush' },
+      { value: 'layer', label: 'Clipping' },
+      { value: 'path', label: 'Vector' },
+      { value: 'pixels', label: 'Pixel' },
     ],
   }),
   maskArea: prop.rect({
@@ -48,6 +51,42 @@ export const MASK_PROPS = {
     default: [],
     visible: maskIs('brush'),
   }),
+  /*
+   * A clipping mask: the layer shows only where another layer (a step, or a
+   * layer's group id) draws, by what that one draws as it is shown (its
+   * alpha, its opacity and its own mask), even when it is hidden. Set by
+   * `clipTo`, never typed into a form.
+   */
+  maskLayer: prop.text({
+    label: 'Clipped by',
+    hint: 'The stepId or layer id of the layer whose shape this one shows through.',
+    default: '',
+    maxLength: 64,
+    visible: () => false,
+  }),
+  /** A vector mask: an outline in 0–1 units of the whole picture, filled nonzero. */
+  maskPath: prop.path({
+    label: 'Mask path',
+    hint: 'Where this layer shows, in 0–1 units of the whole picture (not of a box).',
+    default: [
+      {
+        closed: true,
+        points: [
+          { x: 0.25, y: 0.25 },
+          { x: 0.75, y: 0.25 },
+          { x: 0.75, y: 0.75 },
+          { x: 0.25, y: 0.75 },
+        ],
+      },
+    ],
+    visible: maskIs('path'),
+  }),
+  /** A pixel mask: kept pixels (an asset) over the whole picture, shown where opaque. */
+  maskImage: prop.asset({
+    label: 'Mask pixels',
+    default: '',
+    visible: maskIs('pixels'),
+  }),
   maskFeather: prop.number({
     label: 'Mask soft edge',
     default: 5,
@@ -56,7 +95,16 @@ export const MASK_PROPS = {
     step: 0.5,
     unit: '%',
     slider: true,
-    visible: maskIs('rect', 'ellipse', 'subject', 'background', 'brush'),
+    visible: maskIs(
+      'rect',
+      'ellipse',
+      'subject',
+      'background',
+      'brush',
+      'layer',
+      'path',
+      'pixels',
+    ),
   }),
   maskInvert: prop.boolean({
     label: 'Invert mask',

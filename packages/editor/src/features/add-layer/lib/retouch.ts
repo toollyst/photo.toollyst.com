@@ -2,8 +2,8 @@ import type { FormValues, Stroke } from '@photo/engine';
 import {
   addRetouch,
   addStrokes,
+  contentAwareFill,
   type FillArea,
-  fillArea,
   type RetouchKind,
 } from '@photo/engine-director';
 import { type Photo, usePhotoStore } from '../../../entities/photo';
@@ -54,5 +54,6 @@ export function retouchStroke(
 export const removeArea = (photo: Photo, area: FillArea): string | null =>
   usePhotoStore
     .getState()
-    .edit(photo.id, (current, others) => fillArea(current, area, others)) ??
-  null;
+    .edit(photo.id, (current, others) =>
+      contentAwareFill(current, area, others),
+    ) ?? null;

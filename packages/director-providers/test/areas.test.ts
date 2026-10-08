@@ -1,0 +1,225 @@
+import { BITMAP_TOOL, BOARD_TOOL } from '@photo/engine-director';
+import { describe, expect, test } from 'vitest';
+
+import { createMemoryWindow, type MemoryWindow } from '../testing';
+import { connectAgent } from './connect';
+
+const SELECT = {
+  photoId: null,
+  xy: null,
+  tolerance: null,
+  contiguous: null,
+  layerId: null,
+};
+
+const USE = { photoId: null, ids: null, amount: null, color: null };
+
+const documentOf = (window: MemoryWindow, photoId = 'beach.jpg') =>
+  window.drafts.get(photoId) ?? window.committed.get(photoId);
+
+async function setUp(mode: 'propose' | 'auto' = 'auto') {
+  const window = createMemoryWindow();
+  const { call } = await connectAgent(window, mode);
+  const add = async (toolId: string, values: Record<string, unknown> = {}) =>
+    (
+      await call('add_layer', {
+        photoId: null,
+        toolId,
+        values: values as never,
+        layerId: null,
+      })
+    ).data as { stepId: string; layerId: string };
+  return { window, call, add };
+}
+
+describe('selecting an area', () => {
+  test('makes, combines and changes the selection, which get_photo shows', async () => {
+    const { window, call } = await setUp();
+    const made = await call('select_area', {
+      ...SELECT,
+      kind: 'rect',
+      how: 'replace',
+      xy: [0.1, 0.1, 0.5, 0.5],
+    });
+    expect(made.data).toMatchObject({
+      changed: true,
+      did: 'Select',
+      area: { shapes: 'rect' },
+    });
+    await call('select_area', {
+      ...SELECT,
+      kind: 'color',
+      how: 'subtract',
+      xy: [0.2, 0.2],
+    });
+    const soft = await call('selection', {
+      ...USE,
+      action: 'feather',
+      amount: 4,
+    });
+    expect(soft.data.area).toEqual({
+      shapes: 'rect, subtract color',
+      feather: 4,
+    });
+    const photo = await call('get_photo', { photoId: null, detail: null });
+    expect(photo.data.area).toEqual({
+      shapes: 'rect, subtract color',
+      feather: 4,
+    });
+    // Only the area changed: the layers are as they were.
+    expect(documentOf(window)?.steps).toEqual([]);
+    const gone = await call('selection', { ...USE, action: 'deselect' });
+    expect(gone.data).toMatchObject({ did: 'Deselect', area: null });
+  });
+
+  test('says what a shape is missing, and changes nothing without a selection', async () => {
+    const { call } = await setUp();
+    await expect(
+      call('select_area', { ...SELECT, kind: 'lasso', how: 'replace' }),
+    ).rejects.toThrow('needs xy');
+    const none = await call('selection', { ...USE, action: 'invert' });
+    expect(none.data.changed).toBe(false);
+    await expect(
+      call('selection', { ...USE, action: 'fill', color: '#ff0000' }),
+    ).rejects.toThrow('select_area');
+  });
+
+  test('a selection by an agent that proposes is part of its proposal', async () => {
+    const { window, call } = await setUp('propose');
+    await call('select_area', { ...SELECT, kind: 'all', how: 'replace' });
+    expect(window.drafts.get('beach.jpg')?.area).toBeDefined();
+    expect(window.committed.get('beach.jpg')?.area).toBeUndefined();
+  });
+});
+
+describe('using the selection', () => {
+  test('fills outlines with a vector path, and the rest through a mask', async () => {
+    const { window, call } = await setUp();
+    await call('select_area', {
+      ...SELECT,
+      kind: 'rect',
+      how: 'replace',
+      xy: [0, 0, 0.5, 1],
+    });
+    await call('select_area', {
+      ...SELECT,
+      kind: 'ellipse',
+      how: 'add',
+      xy: [0.4, 0.4, 0.2, 0.2],
+    });
+    const vector = await call('selection', {
+      ...USE,
+      action: 'fill',
+      color: '#00ff00',
+    });
+    expect(vector.data).toMatchObject({ changed: true, did: 'Fill selection' });
+    expect(documentOf(window)?.steps.at(-1)?.toolId).toBe('layer:path');
+    expect(window.areas).toHaveLength(0);
+
+    await call('select_area', { ...SELECT, kind: 'subject', how: 'replace' });
+    await call('selection', { ...USE, action: 'fill', color: '#0000ff' });
+    const fill = documentOf(window)?.steps.at(-1);
+    expect(fill?.toolId).toBe('layer:fill');
+    expect(fill?.values).toMatchObject({ mask: 'pixels', maskImage: 'mask-1' });
+    expect(window.areas[0].job.parts[0].shape.kind).toBe('subject');
+  });
+
+  test('masks layers with it', async () => {
+    const { window, call, add } = await setUp();
+    const text = await add('layer:text');
+    await call('select_area', {
+      ...SELECT,
+      kind: 'ellipse',
+      how: 'replace',
+      xy: [0.2, 0.2, 0.6, 0.6],
+    });
+    const masked = await call('selection', {
+      ...USE,
+      action: 'mask',
+      ids: [text.layerId],
+    });
+    const own = documentOf(window)?.steps.find(
+      (step) => step.groupId === text.layerId && step.toolId === BOARD_TOOL,
+    );
+    expect(masked.data.masked).toEqual([own?.id]);
+    expect(own?.values).toMatchObject({
+      mask: 'ellipse',
+      maskArea: { x: 0.2, y: 0.2, width: 0.6, height: 0.6 },
+    });
+  });
+
+  test('deletes it from Pixels, and copies it to a new layer', async () => {
+    const { window, call, add } = await setUp();
+    const shape = await add('layer:shape', { fill: '#ff0000' });
+    await call('layer', {
+      photoId: null,
+      id: shape.layerId,
+      action: 'rasterize',
+      name: null,
+      strength: null,
+      with: null,
+    });
+    const pixels = documentOf(window)?.steps.find(
+      (step) => step.toolId === BITMAP_TOOL,
+    );
+    await call('select_area', {
+      ...SELECT,
+      kind: 'rect',
+      how: 'replace',
+      xy: [0, 0, 0.5, 0.5],
+    });
+    const cut = await call('selection', {
+      ...USE,
+      action: 'delete',
+      ids: [pixels?.id ?? ''],
+    });
+    expect(cut.data).toMatchObject({ did: 'Delete in selection' });
+    expect(window.baked.at(-1)?.plan.area?.invert).toBe(true);
+
+    const copy = await call('selection', { ...USE, action: 'copy' });
+    expect(copy.data).toMatchObject({ did: 'Copy selection to new layer' });
+    expect(window.baked.at(-1)?.plan).toMatchObject({ clear: false, draw: [] });
+
+    await expect(
+      call('selection', { ...USE, action: 'delete', ids: [shape.layerId] }),
+    ).resolves.toBeDefined();
+    const text = await add('layer:text');
+    await expect(
+      call('selection', { ...USE, action: 'delete', ids: [text.stepId] }),
+    ).rejects.toThrow('Rasterize it first');
+  });
+});
+
+describe('clipping masks', () => {
+  test('clips layers by another, hidden, and releases them', async () => {
+    const { window, call, add } = await setUp();
+    const text = await add('layer:text', { text: 'SALE' });
+    const image = await add('layer:shape', { fill: '#ff0000' });
+    const clipped = await call('clip', {
+      photoId: null,
+      ids: [image.layerId],
+      by: text.layerId,
+      hide: true,
+    });
+    expect(clipped.data).toMatchObject({
+      changed: true,
+      did: 'Create clipping mask',
+    });
+    expect(documentOf(window)?.groups[text.layerId]?.enabled).toBe(false);
+    const released = await call('clip', {
+      photoId: null,
+      ids: [text.layerId],
+      by: null,
+      hide: null,
+    });
+    expect(released.data).toMatchObject({ did: 'Release clipping mask' });
+    await expect(
+      call('clip', {
+        photoId: null,
+        ids: [image.layerId],
+        by: 'nope',
+        hide: null,
+      }),
+    ).rejects.toThrow('get_photo');
+  });
+});

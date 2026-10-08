@@ -232,6 +232,36 @@ const CAPABILITIES: {
     names: ['"push"', '"bloat"', '"pucker"', '"twirl"', '"restore"', 'stepId'],
   },
   {
+    what: 'select an area, and add to it, take from it or cross it',
+    tool: 'select_area',
+    names: [
+      '"rect"',
+      '"ellipse"',
+      '"lasso"',
+      '"subject"',
+      '"color"',
+      '"layer"',
+      '"all"',
+      '"add"',
+      '"subtract"',
+      '"intersect"',
+    ],
+  },
+  {
+    what: 'change the selection and use it',
+    tool: 'selection',
+    names: [
+      '"feather"',
+      '"invert"',
+      '"deselect"',
+      '"mask"',
+      '"fill"',
+      '"delete"',
+      '"copy"',
+    ],
+  },
+  { what: 'clipping masks', tool: 'clip', names: ['by'] },
+  {
     what: 'retouch: clone, heal, remove, dodge and burn',
     tool: 'retouch',
     names: [
@@ -361,34 +391,32 @@ describe('every tool any provider has', () => {
 
   test('a tool added to any provider is called, found and described with nothing else changed', async () => {
     const later = tool({
-      name: 'clip_to_shape',
-      title: 'Clip to a shape',
+      name: 'weave_shape',
+      title: 'Weave into a shape',
       description: 'A tool another branch adds later, to show it plugs in.',
       scope: 'propose',
       readOnly: false,
       input: z
         .object({
-          stepId: z.string().min(1).describe('Id of the step to clip.'),
+          stepId: z.string().min(1).describe('Id of the step to weave.'),
           shapeId: z.string().min(1).nullable().describe('The shape.'),
         })
-        .describe('What to clip, to what.'),
-      run: async ({ stepId }) => jsonResult({ clipped: stepId }),
+        .describe('What to weave, into what.'),
+      run: async ({ stepId }) => jsonResult({ woven: stepId }),
     });
     const { client, help, run } = await connect(createMemoryWindow(), {
       more: [{ name: 'later', tools: [later] }],
     });
     expect((await client.listTools()).map((each) => each.name)).not.toContain(
-      'clip_to_shape',
+      'weave_shape',
     );
-    expect(await help(null)).toContain('clipToShape({ stepId, shapeId? })');
-    expect(await help('clip')).toContain('method photo.clipToShape');
-    expect(await help('clipToShape')).toContain(
-      'shapeId?: string — The shape.',
-    );
-    const done = await run(`return await photo.clipToShape({ stepId: 'a' });`);
-    expect(done.value).toEqual({ clipped: 'a' });
+    expect(await help(null)).toContain('weaveShape({ stepId, shapeId? })');
+    expect(await help('weave')).toContain('method photo.weaveShape');
+    expect(await help('weaveShape')).toContain('shapeId?: string — The shape.');
+    const done = await run(`return await photo.weaveShape({ stepId: 'a' });`);
+    expect(done.value).toEqual({ woven: 'a' });
     expect(done.changed).toEqual([
-      expect.objectContaining({ tool: 'clip_to_shape' }),
+      expect.objectContaining({ tool: 'weave_shape' }),
     ]);
   });
 });
@@ -401,8 +429,10 @@ describe('every tool of the catalogue and every engine layer', () => {
         (key) => !settable.includes(key),
       );
       // Pixels come from merging or rasterizing: the layer tool's merge,
-      // rasterize and stamp (above).
+      // rasterize and stamp (above). A pixel mask comes from the selection
+      // (selection's mask).
       for (const key of left) {
+        if (key === 'maskImage') continue;
         expect(getTool(each.id)?.id, `${each.id}.${key}`).toBe('layer:bitmap');
       }
     }

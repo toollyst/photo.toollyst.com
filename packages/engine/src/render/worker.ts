@@ -13,12 +13,14 @@ import { renderers } from '../layers/renderers';
 import { normalizeProps, type PropSchema } from '../schema';
 import { type SvgPart, svgPlan } from '../svg/plan';
 import {
+  clippedMarkup,
   groupMarkup,
   type SvgIds,
   svgDocument,
   svgIds,
   vectorMarkup,
 } from '../svg/vectors';
+import { areaCanvas, isEmptyMask } from './area';
 import {
   createCanvas,
   fitScale,
@@ -27,9 +29,11 @@ import {
   toBitmap,
 } from './canvas';
 import { DEFAULT_OUTPUT, encodeBitmap, thumbnailOf } from './encode';
-import { type MaskValues, maskOf } from './mask';
+import { type MaskSources, type MaskValues, maskOf } from './mask';
 import { type PdfPlacement, writePdf } from './pdf';
 import type {
+  AreaJob,
+  AreaReport,
   BakeReport,
   DocumentReport,
   OutputReport,
@@ -575,6 +579,7 @@ async function computeStep(
   status: RenderContext['status'],
   others: Map<string, ImageBitmap | null>,
   scale: number,
+  sources: MaskSources,
   under: ImageBitmap | null = null,
 ) {
   const context: RenderContext = {
@@ -600,7 +605,12 @@ async function computeStep(
       let out = toBitmap(await render(current, props, context));
       if (spec.role === 'pixel' && out !== current) {
         const mask = isMaskable(spec)
-          ? await maskOf(props as unknown as MaskValues, current, status)
+          ? await maskOf(
+              props as unknown as MaskValues,
+              current,
+              status,
+              sources,
+            )
           : null;
         out = blendOver(
           current,
@@ -634,11 +644,19 @@ async function computeStep(
   }
 }
 
+/** Other photos a step reads: its layers', and those of what it clips by. */
+const jobRefs = (step: StepJob): string[] => [
+  ...photoRefs(step.layers),
+  ...Object.values(step.clips ?? {})
+    .flat()
+    .flatMap(jobRefs),
+];
+
 /** Chains of every step: each covers the step, the ones before it, and the photos it reads. */
 function chainsOf(steps: StepJob[]): string[] {
   let chain = 'source';
   return steps.map((step) => {
-    const refs = step.enabled ? photoRefs(step.layers) : [];
+    const refs = step.enabled ? jobRefs(step) : [];
     chain = hashString(
       chain + stableStringify(step) + refs.map(photoChain).join(','),
     );
@@ -726,11 +744,50 @@ async function computeWith(
       work.status,
       others,
       scale,
+      maskSources(input.bitmap, step, work, scale),
       under,
     );
   } finally {
     unpin([...others.values()]);
   }
+}
+
+/**
+ * What a step's masks draw from: kept pixels by asset id, and what it clips
+ * by, drawn alone on a clear picture the size of `size` at `scale`.
+ */
+function maskSources(
+  size: Size,
+  step: StepJob,
+  work: Work,
+  scale: number,
+): MaskSources {
+  return {
+    asset: assetPixels,
+    clip: async (id) => {
+      const jobs = step.clips?.[id];
+      return jobs?.length ? drawAlone(jobs, size, work, scale) : null;
+    },
+  };
+}
+
+/** `jobs` drawn on a clear picture `size` big: new pixels the caller closes. */
+async function drawAlone(
+  jobs: StepJob[],
+  size: Size,
+  work: Work,
+  scale: number,
+): Promise<ImageBitmap> {
+  const [blank] = createCanvas(size.width, size.height);
+  const clear: Node = {
+    bitmap: blank.transferToImageBitmap(),
+    settings: NO_SETTINGS,
+  };
+  const drawn = await reading([clear.bitmap], () =>
+    compose(clear, jobs, work, scale),
+  );
+  if (drawn.bitmap !== clear.bitmap) clear.bitmap.close();
+  return drawn.bitmap;
 }
 
 /** Index of the first step of the board that step `index` is on. */
@@ -784,7 +841,12 @@ async function computeBoard(
     own?.kind === 'board' ? own.props : {},
   );
   const mask = await reading([buffer.bitmap], () =>
-    maskOf(props as unknown as MaskValues, base.bitmap, work.status),
+    maskOf(
+      props as unknown as MaskValues,
+      base.bitmap,
+      work.status,
+      maskSources(base.bitmap, first, work, scale),
+    ),
   );
   const bitmap = blendOver(
     base.bitmap,
@@ -1165,9 +1227,17 @@ function svgVectors(
 ): string {
   const one = (layer: (typeof part & { type: 'vector' })['layer']) =>
     vectorMarkup(layer.kind, layer.props, image, ids) ?? '';
-  return part.type === 'vector'
-    ? one(part.layer)
-    : groupMarkup(part.opacity, part.layers.map(one));
+  if (!part.clip) {
+    return part.type === 'vector'
+      ? one(part.layer)
+      : groupMarkup(part.opacity, part.layers.map(one));
+  }
+  // The mask goes around it; what is in it draws unmasked.
+  const body =
+    part.type === 'vector'
+      ? one({ ...part.layer, props: { ...part.layer.props, mask: 'none' } })
+      : groupMarkup(part.opacity, part.layers.map(one));
+  return clippedMarkup(part.clip, body, image, ids);
 }
 
 /** The photo's last run as an SVG file, at full size (see `svgPlan`). */
@@ -1193,14 +1263,16 @@ async function encodeSvg(photo: PhotoState): Promise<Blob> {
 /* ---------- baking ---------- */
 
 /**
- * `jobs` drawn over `start` at full size, a board's steps together as a run
- * draws them. `start` must be pinned; the result is `start` itself when
- * nothing changed it, otherwise new pixels the caller closes.
+ * `jobs` drawn over `start` (at full size unless `scale` says less), a
+ * board's steps together as a run draws them. `start` must be pinned; the
+ * result is `start` itself when nothing changed it, otherwise new pixels
+ * the caller closes.
  */
 async function compose(
   start: Node,
   jobs: StepJob[],
   work: Work,
+  scale = 1,
 ): Promise<Node> {
   let node = start;
   for (let i = 0; i < jobs.length; ) {
@@ -1212,8 +1284,8 @@ async function compose(
     const input = node;
     const computed = await reading([input.bitmap], () =>
       job.board
-        ? computeBoard(input, jobs.slice(i, end), work, 1)
-        : computeWith(input, job, work, 1),
+        ? computeBoard(input, jobs.slice(i, end), work, scale)
+        : computeWith(input, job, work, scale),
     );
     if (computed.bitmap !== input.bitmap && input.bitmap !== start.bitmap) {
       input.bitmap.close();
@@ -1315,12 +1387,69 @@ async function cutOut(bitmap: ImageBitmap): Promise<BakeReport | null> {
   };
 }
 
+/**
+ * An area selection as a mask over its picture (the result of `area.under`),
+ * at full size.
+ */
+async function areaMask(
+  photo: PhotoState,
+  area: AreaJob,
+  work: Work,
+): Promise<OffscreenCanvas> {
+  const base = await underOf(photo, area.under, work);
+  try {
+    const picture = base.node.bitmap;
+    return await reading([picture], () =>
+      areaCanvas(area, picture, {
+        status: work.status,
+        layer: (jobs) => drawAlone(jobs, picture, work, 1),
+        under: async (jobs, use) => {
+          const sample = await underOf(photo, jobs, work);
+          try {
+            return await reading([sample.node.bitmap], () =>
+              use(sample.node.bitmap),
+            );
+          } finally {
+            if (sample.owned) sample.node.bitmap.close();
+          }
+        },
+      }),
+    );
+  } finally {
+    if (base.owned) base.node.bitmap.close();
+  }
+}
+
+/** An area as a PNG mask over its whole picture (the `area` request). */
+async function areaFile(
+  photo: PhotoState,
+  area: AreaJob,
+): Promise<AreaReport | null> {
+  const work: Work = { live: () => !photo.dropped, status: () => {} };
+  const mask = await areaMask(photo, area, work);
+  if (isEmptyMask(mask)) return null;
+  return {
+    blob: await mask.convertToBlob({ type: 'image/png' }),
+    frame: { width: mask.width, height: mask.height },
+  };
+}
+
+/** Pixels with only what is inside the mask kept, as new pixels. */
+function keepInside(bitmap: ImageBitmap, mask: OffscreenCanvas): ImageBitmap {
+  const [canvas, context] = createCanvas(bitmap.width, bitmap.height);
+  context.drawImage(bitmap, 0, 0);
+  context.globalCompositeOperation = 'destination-in';
+  context.drawImage(mask, 0, 0, bitmap.width, bitmap.height);
+  return canvas.transferToImageBitmap();
+}
+
 /** Steps drawn into pixels of their own, at full size (see the `bake` request). */
 async function bake(
   photo: PhotoState,
   under: StepJob[],
   draw: StepJob[],
   clear: boolean,
+  area?: AreaJob,
 ): Promise<BakeReport | null> {
   const work: Work = { live: () => !photo.dropped, status: () => {} };
   const base = await underOf(photo, under, work);
@@ -1340,7 +1469,16 @@ async function bake(
           compose(start, draw, work),
         );
         try {
-          return await cutOut(result.bitmap);
+          if (!area) return await cutOut(result.bitmap);
+          const mask = await reading([result.bitmap], () =>
+            areaMask(photo, area, work),
+          );
+          const inside = keepInside(result.bitmap, mask);
+          try {
+            return await cutOut(inside);
+          } finally {
+            inside.close();
+          }
         } finally {
           if (result.bitmap !== start.bitmap) result.bitmap.close();
         }
@@ -1572,7 +1710,15 @@ scope.onmessage = ({ data }) => {
         const photo = photoFor(data.photoId);
         // After the run in progress, so its pixels can be used.
         await photo.queue;
-        return bake(photo, data.under, data.draw, data.clear);
+        return bake(photo, data.under, data.draw, data.clear, data.area);
+      });
+      break;
+    case 'area':
+      void reply(data.id, async () => {
+        const photo = photoFor(data.photoId);
+        // After the run in progress, so its pixels can be used.
+        await photo.queue;
+        return areaFile(photo, data.area);
       });
       break;
     case 'flush':

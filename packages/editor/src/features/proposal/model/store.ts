@@ -40,6 +40,7 @@ const documentOf = (photo: PhotoDocument): PhotoDocument => ({
   steps: photo.steps,
   groups: photo.groups,
   selection: photo.selection,
+  ...(photo.area ? { area: photo.area } : {}),
 });
 
 /** What undo calls an accepted proposal. */
@@ -84,6 +85,7 @@ export const useProposalStore = create<ProposalState>()((set, get) => ({
             steps: proposal.draft.steps,
             groups: proposal.draft.groups,
             selection: proposal.draft.selection,
+            area: proposal.draft.area ?? null,
             result: undefined,
           }
         : null,

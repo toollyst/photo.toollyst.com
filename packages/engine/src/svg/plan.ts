@@ -1,4 +1,5 @@
 import type { LayerData } from '../core/types';
+import type { PathData } from '../core/vector-path';
 import { getLayerSpec } from '../layers';
 import { layerSchema } from '../layers/define';
 import { MODEL_MASKS } from '../layers/mask';
@@ -15,11 +16,21 @@ import { VECTOR_KINDS } from './vectors';
  * filter, a blend mode, a crop) and everything below it are one picture.
  */
 
+/**
+ * A mask SVG can say: a vector mask as a clip path, or a clipping mask by
+ * vector layers as a mask of what they draw (their alpha, opacity and all).
+ */
+export type SvgClip =
+  /** In 0–1 units of the picture, filled nonzero. */
+  | { type: 'path'; path: PathData }
+  /** The layers it clips by, with the opacity they are drawn at (0–100). */
+  | { type: 'layers'; opacity: number; layers: LayerData[] };
+
 export type SvgPart =
   /** One step's one vector layer. */
-  | { type: 'vector'; layer: LayerData }
+  | { type: 'vector'; layer: LayerData; clip?: SvgClip }
   /** A board of vector layers only, with the board's opacity. */
-  | { type: 'group'; opacity: number; layers: LayerData[] }
+  | { type: 'group'; opacity: number; layers: LayerData[]; clip?: SvgClip }
   /** Steps `start`–`end` (one step or a whole board) drawn on a clear picture. */
   | { type: 'picture'; start: number; end: number };
 
@@ -67,6 +78,43 @@ function vectorOf(job: StepJob): LayerData | null {
   return propsOf(layer)?.mask === 'none' ? layer : null;
 }
 
+/**
+ * A layer's mask as SVG says it, when it can: a vector mask, or a clip by
+ * vector layers alone, either hard and not inverted. Null otherwise.
+ */
+function clipOf(
+  props: Record<string, unknown>,
+  clips: StepJob['clips'],
+): SvgClip | null {
+  if (Number(props.maskFeather) > 0 || props.maskInvert === true) return null;
+  if (props.mask === 'path') {
+    return { type: 'path', path: props.maskPath as PathData };
+  }
+  const jobs = props.mask === 'layer' ? clips?.[String(props.maskLayer)] : null;
+  if (!jobs?.length) return null;
+  if (jobs[0].board) {
+    const part = boardPart(jobs, 0, jobs.length - 1);
+    return part?.type === 'group' && !part.clip
+      ? { type: 'layers', opacity: part.opacity, layers: part.layers }
+      : null;
+  }
+  const layer = jobs.length === 1 ? vectorOf(jobs[0]) : null;
+  return layer ? { type: 'layers', opacity: 100, layers: [layer] } : null;
+}
+
+/** The step as a vector part: its layer, and its mask when SVG can say it. */
+function vectorPart(job: StepJob): SvgPart | null {
+  const plain = vectorOf(job);
+  if (plain) return { type: 'vector', layer: plain };
+  const drawing = job.layers.filter((layer) => !isOutput(layer));
+  if (drawing.length !== 1) return null;
+  const [layer] = drawing;
+  if (!VECTOR_KINDS.includes(layer.kind) || !drawsOver(layer)) return null;
+  const props = propsOf(layer);
+  const clip = props ? clipOf(props, job.clips) : null;
+  return clip ? { type: 'vector', layer, clip } : null;
+}
+
 /** Index of the first step of the board that step `index` is on. */
 function boardStart(jobs: StepJob[], index: number) {
   let start = index;
@@ -97,9 +145,14 @@ function boardPart(
     if (!vector) return { type: 'picture', start, end };
     layers.push(vector);
   }
-  return props.mask === 'none'
-    ? { type: 'group', opacity: Number(props.opacity), layers }
-    : { type: 'picture', start, end };
+  const group = {
+    type: 'group' as const,
+    opacity: Number(props.opacity),
+    layers,
+  };
+  if (props.mask === 'none') return group;
+  const clip = clipOf(props, first.clips);
+  return clip ? { ...group, clip } : { type: 'picture', start, end };
 }
 
 export function svgPlan(jobs: StepJob[]): SvgPlan {
@@ -119,8 +172,8 @@ export function svgPlan(jobs: StepJob[]): SvgPlan {
     }
     const drawing = job.layers.filter((layer) => !isOutput(layer));
     if (job.enabled && drawing.length) {
-      const vector = vectorOf(job);
-      if (vector) parts.unshift({ type: 'vector', layer: vector });
+      const vector = vectorPart(job);
+      if (vector) parts.unshift(vector);
       else if (drawing.every(drawsOver)) {
         parts.unshift({ type: 'picture', start: index, end: index });
       } else break;

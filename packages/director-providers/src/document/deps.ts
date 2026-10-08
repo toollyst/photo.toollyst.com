@@ -1,5 +1,11 @@
 import type { ToolContext } from '@photo/director';
-import type { Outline, PathData, PathOp, PresetStep } from '@photo/engine';
+import type {
+  AreaJob,
+  Outline,
+  PathData,
+  PathOp,
+  PresetStep,
+} from '@photo/engine';
 import type {
   Baked,
   BakePlan,
@@ -122,6 +128,16 @@ export type DocumentDeps = {
     photoId: string,
     plan: BakePlan,
   ): Promise<Baked | null>;
+  /**
+   * Draws an area selection (`areaJob`, worked out from the photo's
+   * `document` above) as a mask over its picture, and keeps it as an asset.
+   * Returns the asset's id; null when the area is empty.
+   */
+  areaMask(
+    context: ToolContext,
+    photoId: string,
+    job: AreaJob,
+  ): Promise<string | null>;
   /**
    * Undoes or redoes the photo's last change, as ⌘Z does. Returns what it
    * took back or did again, or null when there was nothing.

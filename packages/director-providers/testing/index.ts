@@ -3,6 +3,7 @@
 // write). With it the providers run with no store and no render worker.
 
 import type { JsonValue, ToolContext } from '@photo/director';
+import type { AreaJob } from '@photo/engine';
 import { combinePaths, type Paper } from '@photo/engine';
 import {
   type BakePlan,
@@ -51,6 +52,8 @@ export type MemoryWindow = DocumentDeps &
     exported: { photoId: string; saveFor: string; format: string | null }[];
     /** Every bake drawn, in order. */
     baked: { photoId: string; plan: BakePlan }[];
+    /** Every area drawn as a mask, in order. */
+    areas: { photoId: string; job: AreaJob }[];
     activeId: string | null;
     /** Start or Samples while no photo shows. */
     page: 'start' | 'samples';
@@ -97,6 +100,7 @@ export function createMemoryWindow(
     canvases,
     exported: [],
     baked: [],
+    areas: [],
     activeId: names[0] ?? null,
     page: 'start',
     shownWindows: {},
@@ -219,6 +223,10 @@ export function createMemoryWindow(
             plan,
           }
         : null;
+    },
+    async areaMask(_context, photoId, job) {
+      window.areas.push({ photoId, job });
+      return `mask-${window.areas.length}`;
     },
     history(_context, photoId, action) {
       const history = historyOf(photoId);

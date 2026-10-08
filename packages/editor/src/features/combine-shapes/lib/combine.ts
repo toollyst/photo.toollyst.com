@@ -4,7 +4,6 @@ import {
   type Paper,
   type PathData,
   type PathOp,
-  type Size,
 } from '@photo/engine';
 import {
   convertToPath,
@@ -14,31 +13,9 @@ import {
 } from '@photo/engine-director';
 import { toast } from '@photo/ui/components/toast';
 
-import {
-  inputAt,
-  type Photo,
-  stepZone,
-  usePhotoStore,
-} from '../../../entities/photo';
-import { cdnConfig } from '../../../shared/config/cdn';
+import { layerFrame, type Photo, usePhotoStore } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
-
-let paper: Promise<Paper> | null = null;
-
-/** paper.js, loaded from the CDN the first time shapes are combined. */
-function loadPaper(): Promise<Paper> {
-  paper ??= import(
-    /* webpackIgnore: true */ /* turbopackIgnore: true */ cdnConfig.paper
-  ).then(
-    (module: { default: Paper }) => module.default,
-    (error: unknown) => {
-      // Let the next try load it again, e.g. once the connection is back.
-      paper = null;
-      throw error;
-    },
-  );
-  return paper;
-}
+import { loadPaper } from '../../../shared/lib/paper';
 
 /** Outlines combined into one, in the units they come in (pixels). */
 export async function combineOutlines(
@@ -46,21 +23,6 @@ export async function combineOutlines(
   outlines: Outline[],
 ): Promise<PathData> {
   return combinePaths(await loadPaper(), op, outlines);
-}
-
-/**
- * The picture a photo's layers draw on, in pixels: after its crops and
- * resizes (a preview's size while one is on; only its proportions matter).
- */
-export function layerFrame(photo: Photo): Size {
-  const results = usePhotoStore.getState().results[photo.id];
-  const first = photo.steps.findIndex((step) => stepZone(step) !== 'canvas');
-  const { width, height } = inputAt(
-    photo,
-    results,
-    first < 0 ? photo.steps.length : first,
-  );
-  return { width, height };
 }
 
 /** The selected step, when it is a shape Convert to path works on. */

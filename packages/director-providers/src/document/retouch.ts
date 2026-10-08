@@ -1,6 +1,6 @@
 // Retouching for agents: clone, heal, remove, dodge and burn as a layer
 // that keeps its strokes (engine-director's `addRetouch`, `addStrokes`,
-// `fillArea`). Like every edit, worked out here and handed to the window.
+// `contentAwareFill`). Like every edit, worked out here and handed to the window.
 
 import {
   EDIT_META,
@@ -13,10 +13,10 @@ import type { FormValues, Stroke } from '@photo/engine';
 import {
   addRetouch,
   addStrokes,
+  contentAwareFill,
   diffDocuments,
   type Edit,
   type FillArea,
-  fillArea,
   type PhotoDocument,
   type RetouchKind,
   sameSteps,
@@ -173,7 +173,7 @@ export function retouchTools(deps: DocumentDeps): Tool[] {
                     },
                   }
                 : { shape: 'brush', strokes: given };
-              return fillArea(target, area, others);
+              return contentAwareFill(target, area, others);
             }
             return addRetouch(
               target,

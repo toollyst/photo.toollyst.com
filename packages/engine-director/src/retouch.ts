@@ -106,7 +106,7 @@ export function areaMask(area: FillArea): FormValues {
  * Removes what is in `area`: a content-aware fill layer whose mask is the
  * area, filled from the picture around it. The result is its step's id.
  */
-export function fillArea(
+export function contentAwareFill(
   photo: PhotoDocument,
   area: FillArea,
   others: string[],

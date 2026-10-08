@@ -1,5 +1,6 @@
 import type { Provider } from '@photo/director';
 
+import { areaTools } from './areas';
 import type { DocumentDeps } from './deps';
 import { photoTools } from './photos';
 import { readTools } from './read';
@@ -18,6 +19,7 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...readTools(deps),
     ...writeTools(deps),
     ...retouchTools(deps),
+    ...areaTools(deps),
     ...recipeTools(deps),
     ...photoTools(deps),
   ],
