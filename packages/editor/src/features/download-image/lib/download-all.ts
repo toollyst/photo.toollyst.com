@@ -2,10 +2,10 @@ import { toast } from '@photo/ui/components/toast';
 import { outputOf, usePhotoStore } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
+import { createZip, type ZipEntry } from '../../../shared/lib/zip';
 import { saveBlob } from './save';
 import { fileFor, type SaveFor } from './save-for';
 import { tileFileName } from './tiles';
-import { createZip, type ZipEntry } from './zip';
 
 /** "sunset.jpg", then "sunset-2.jpg" if two photos share a name. */
 function uniqueName(used: Set<string>, name: string): string {

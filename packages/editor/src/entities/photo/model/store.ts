@@ -27,6 +27,7 @@ import {
   setGroupStrength,
   setStepKnobs,
   settle,
+  stepAssets,
   stepRefs,
   toggleGroup,
   toggleLock,
@@ -39,6 +40,7 @@ import { getTool } from '@photo/engine-tools';
 import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '../../../shared/lib/image';
 
+import { forgetAssets } from './assets';
 import { cancelPipeline, flushPipeline, schedulePipeline } from './pipeline';
 import type {
   HistoryEntry,
@@ -261,6 +263,24 @@ function omit<T>(record: Record<string, T>, key: string): Record<string, T> {
 }
 
 const EMPTY_RESULTS: PhotoResults = { steps: {} };
+
+/** Assets a photo uses: in its steps, and in what undo and redo bring back. */
+function assetsOf(state: PhotoState, photoId: string): Set<string> {
+  const photo = state.photos[photoId];
+  const entries = [
+    ...(state.undoStack[photoId] ?? []),
+    ...(state.redoStack[photoId] ?? []),
+  ];
+  return new Set(
+    stepAssets([
+      ...(photo?.steps ?? []),
+      ...entries.flatMap((entry) => [
+        ...entry.before.steps,
+        ...entry.after.steps,
+      ]),
+    ]),
+  );
+}
 
 function releaseResults(results: PhotoResults | undefined, keep?: Set<string>) {
   if (!results) return;
@@ -507,6 +527,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       releaseImageAsset(photo.source);
       if (photo.savedOutput) releaseImageAsset(photo.savedOutput);
       releaseResults(results[photoId]);
+      const used = assetsOf(get(), photoId);
       set((state) => {
         const tabs = state.tabs.filter((id) => id !== photoId);
         return {
@@ -522,6 +543,13 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           redoStack: omit(state.redoStack, photoId),
         };
       });
+      // Its assets go, unless another photo uses them too (a copy of it).
+      if (used.size) {
+        for (const other of get().order) {
+          for (const id of assetsOf(get(), other)) used.delete(id);
+        }
+        forgetAssets(used);
+      }
       // Photos that combined this one redraw without it.
       for (const other of Object.values(get().photos)) {
         if (stepRefs(other.steps).includes(photoId)) schedulePipeline(other.id);

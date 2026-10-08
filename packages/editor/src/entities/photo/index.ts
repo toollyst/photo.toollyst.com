@@ -1,6 +1,9 @@
 export {
+  type Bake,
+  BITMAP_TOOL,
   BOARD_TOOL,
   boardOf,
+  canBake,
   drawsVectors,
   groupSpan,
   inGroup,
@@ -13,14 +16,30 @@ export {
   recipeSteps,
   type StepRow,
   selectedBoard,
+  stepAssets,
   stepRows,
   stepZone,
   zoneSpans,
 } from '@photo/engine-director';
+export { type BakeOutcome, bakePhoto, bakePixels } from './lib/bake';
 export { type CreatedPhoto, createPhoto } from './lib/create-photo';
 export { copyName, duplicatePhoto } from './lib/duplicate-photo';
+export {
+  openProject,
+  projectFile,
+  projectPlace,
+  rememberProjectPlace,
+} from './lib/project';
+export {
+  isProjectFile,
+  PROJECT_EXTENSION,
+  type Project,
+  packProject,
+  unpackProject,
+} from './lib/project-format';
 export { renderDocument, renderSteps } from './lib/render-steps';
 export { freeWhereItWas, stepHandles } from './lib/step-handles';
+export { addAsset, assetBlob, forgetAssets } from './model/assets';
 export { inputAt, nodeOf, outputOf, sourceFrame } from './model/selectors';
 export {
   type PendingTool,

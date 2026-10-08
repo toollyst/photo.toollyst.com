@@ -1,3 +1,4 @@
+export { bakeLayers } from './lib/bake-layers';
 export {
   LAYER_KEYS,
   type LayerAction,

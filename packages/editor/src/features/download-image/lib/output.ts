@@ -1,11 +1,10 @@
 import { renderEngine } from '@photo/engine';
-import { outputOf, usePhotoStore } from '../../../entities/photo';
+import { outputOf, projectFile, usePhotoStore } from '../../../entities/photo';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
-
+import { createZip } from '../../../shared/lib/zip';
 import { downloadBlob } from '../ui/download-button';
 import { fileFor, type SaveFor } from './save-for';
 import { downloadTilesZip, tileFileName } from './tiles';
-import { createZip } from './zip';
 
 /**
  * A photo's results once edits still settling are computed, so a download
@@ -65,14 +64,16 @@ export async function downloadSvg(photoId: string) {
  * The finished file of a photo, as Download makes it, with its name: the
  * PDF when it makes one, every file of a split output as one ZIP, else the
  * image as made for `saveFor`; with `format` `svg`, the SVG file Download
- * as SVG makes. For an agent that asks for the result.
+ * as SVG makes, and with `project` the project file (.toollyst) Save
+ * project makes. For an agent that asks for the result.
  */
 export async function exportedFile(
   photoId: string,
   saveFor: SaveFor = 'original',
-  format: 'svg' | null = null,
+  format: 'svg' | 'project' | null = null,
 ): Promise<{ blob: Blob; name: string }> {
   if (format === 'svg') return svgOf(photoId);
+  if (format === 'project') return projectFile(photoId);
   const latest = await latestResults(photoId);
   if (!latest) throw new Error('This photo is not open.');
   const base = stripExtension(latest.photo.name);

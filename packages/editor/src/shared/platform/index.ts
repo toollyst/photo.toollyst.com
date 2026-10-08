@@ -2,6 +2,7 @@ import type {
   AgentHost,
   AppMenu,
   Clipboard,
+  DocumentFiles,
   FileSaver,
   FileStore,
   OpenedFiles,
@@ -30,6 +31,8 @@ export const settings = (): Settings => get().settings;
 export const files = (): FileStore => get().files;
 export const saver = (): FileSaver => get().saver;
 export const clipboard = (): Clipboard => get().clipboard;
+/** Documents (project files) kept where the person picks, saved there again. */
+export const documents = (): DocumentFiles => get().documents;
 /** Files the system asks the editor to open. */
 export const opened = (): OpenedFiles => get().opened;
 /** The app's own menu bar; null where there is none (the web). */
