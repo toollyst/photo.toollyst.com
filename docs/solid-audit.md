@@ -101,7 +101,7 @@ edit combinator outside engine-director.
 | A ✅ | Done: `core/affine.ts` (`Affine`, `multiplyAffine`, `applyAffine`/`affinePoint`, `invertAffine`, translate/rotate/scale/skew, `decomposeAffine`) replaced `Matrix` in `svg/import` and the copy in `placement.ts` (which re-exports the three `vector-path.ts` reads); `core/paint-geometry.ts` (`fillOf`, `gradientLine`, `dashPattern`) feeds `layers/paint.ts` and `svg/vectors.ts`, with a radial fill; SVG import keeps clip paths (vector masks) and radial gradients | engine `core/placement.ts`, `svg/import/*`, `layers/paint.ts`, `svg/vectors.ts` (not `core/vector-path.ts`) | engine svg and placement tests | — |
 | D | MCP seam: one edit-and-diff helper; strokes via `propInput`; write.ts split by concern; `DocumentDeps` split; `check` on `turnedBounds` and one `placedItems`; one catalogue view for JSON and help; window ports implemented once with async orchestrators in engine-director for editor and MCP; `arrange` (grid, circle, center) as a tool | director-providers, `testing/index.ts`, editor-assistant `model/director.ts`, editor `area-selection`, `combine-shapes`, `canvas-handles/lib/placed-items.ts`, engine-director | director-providers tests; e2e agent | C |
 | F | **Done** (see "F, done" below). Capabilities on `LayerSpec` (`vector`, `picture`, `content`, `retouch`) replacing the kind lists and chains | `layers/define.ts`, kind specs, `svg/*`, engine-director | svg tests, engine-director, locale-ko | A, C |
-| F4b | Vector PDF: a `VectorWriter` over `vectorPlan` (done in F) whose `vectors` writes each `DrawnPart`'s marks, `PdfPathWriter implements VectorTracer`, B's export loop and `cropToDrawn`, A's paint geometry | engine | engine tests; e2e | A, B, F |
+| F4b | **Done** (see "F4b, done" below). Vector PDF: a `VectorWriter` over `vectorPlan` (done in F) whose `vectors` writes each `DrawnPart`'s marks, `PdfPathWriter implements VectorTracer`, B's export loop and `cropToDrawn`, A's paint geometry | engine | engine tests; e2e | A, B, F |
 | F4a | PSD import/export: rasters by `drawOnClear` + `cropToDrawn`, boards by `aloneJobs`, values by `mixValues`, masks by `AreaMask`, one `Edit` like `importSvgLayers`, `bitmapStep`, `placePath` | engine, engine-director, editor, director-providers | new tests; e2e | B, C |
 
 Gaps that fall out: board bent like a picture (F + B; left in F, see below), SVG import radial
@@ -203,3 +203,37 @@ Left, and why:
 - `textStepProps` (`kind === 'text'`) and `svg-import.ts`'s tool ids name
   one kind on purpose; `layout.ts`, director-providers and the editor's
   `draw.ts`/`draw-overlay.tsx` kind checks are D's or UI.
+
+## F4b, done (2026-10-08)
+
+Vector PDF is a second `VectorWriter` over the same plan and loop; nothing
+in the plan or the kinds changed.
+
+- **Reused**: `vectorPlan`, `drawPart`/`DrawnPart`, `writeVectorFile` (B),
+  each kind's `vector` (F), `fillOf`/`gradientLine`/`dashPattern` through
+  the marks (A), `placementLinear` for the box, `tracePath` for vector
+  masks, `drawOnClear` + `cutToDrawn` for pictures.
+- **Extracted, now shared**: `core/arcs.ts` (`arcCubics`, `cornerArc`,
+  `traceRoundRect`) from `PathRecorder`, used by it, `PdfPathWriter` and
+  `SvgPathWriter`'s round rectangle; `basePicture` (plain color, JPEG or
+  lossless) from the SVG writer; `cutToDrawn` under `cropToDrawn`;
+  `photoPageScale` from the `pdf` output.
+- **Extended, not duplicated**: `render/export/pdf-file.ts` became the one
+  PDF byte writer (`PdfFile` objects and xref, `PdfResources`, `pdfImage`,
+  `pdfCatalog`, `rgbaPlanes`); `writePdf` (the `pdf` output) runs on it.
+- **New**: `pdf/path-writer.ts` (`PdfPathWriter implements VectorTracer`),
+  `pdf/vectors.ts` (`PdfVectors`: marks, shadings, soft masks, groups,
+  clips, pictures, the page), `render/export/vector-pdf.ts` (worker:
+  pictures as Flate/JPEG XObjects), worker request `vector-pdf`,
+  `renderEngine.vectorPdf`, editor `exportedFile(…, 'pdf')`.
+- **Open/closed**: `VectorWriter.writes?(part)` lets a format send a part
+  it can't say to a picture; PDF uses it for shadows (no blur in PDF).
+
+Left, and why:
+
+- MCP `export`/`save_file` `format: "pdf"`: director-providers was being
+  reshaped on another branch; one enum value and its description.
+- `apps/web/test-e2e/vector-pdf.spec.ts` uses that MCP format, so it runs
+  once the enum has `pdf`.
+- A transparent gradient end fades the color to black as SVG and the
+  canvas do (`rgba(0,0,0,0)`); content streams are not compressed.
