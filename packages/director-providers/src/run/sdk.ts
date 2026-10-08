@@ -154,6 +154,7 @@ export function fieldLines(
   schema: Node,
   defaults: Record<string, unknown> = {},
   indent = '  ',
+  keep: (key: string) => boolean = () => true,
 ): string[] {
   const defs = isNode(schema.$defs) ? schema.$defs : {};
   const own = resolve(schema, defs);
@@ -162,7 +163,7 @@ export function fieldLines(
     Array.isArray(own.required) ? (own.required as string[]) : [],
   );
   return Object.entries(properties).flatMap(([key, child]) => {
-    if (!isNode(child)) return [];
+    if (!isNode(child) || !keep(key)) return [];
     const optional = !required.has(key) || takesNull(child, defs);
     const shown = optional ? withoutNull(child, defs) : resolve(child, defs);
     const start =
@@ -233,4 +234,5 @@ export function sdkIndex(tools: readonly Tool[]): string {
 export const formLines = (
   schema: z.ZodType,
   defaults: Record<string, unknown>,
-) => fieldLines(plainJsonSchema(schema), defaults);
+  keep?: (key: string) => boolean,
+) => fieldLines(plainJsonSchema(schema), defaults, '  ', keep);

@@ -15,6 +15,7 @@ import {
   type AnyTool,
   getLayerSpec,
   layerKindOf,
+  MASK_PROPS,
   TOOL_CATEGORIES,
 } from '@photo/engine';
 import { getLayerPreset, getTool, presets } from '@photo/engine-tools';
@@ -30,6 +31,7 @@ import {
   toolCategories,
   toolDetail,
 } from '../catalogue';
+import { toolFields } from '../schema';
 import { camel, formLines, methodHelp, scriptTools, sdkIndex } from './sdk';
 
 /** The most a search says at once. */
@@ -42,10 +44,30 @@ const ZONE_WORDS = {
   export: 'an export setting: it goes last',
 };
 
+/**
+ * Where a mask is, for each kind of mask: the same on every layer that
+ * takes one, so a layer's page names them and help("masks") says them.
+ */
+const MASK_PLACES = Object.keys(MASK_PROPS).filter((key) => key !== 'mask');
+
+/** The mask's values, from a layer that takes a mask. */
+function masksHelp(): string {
+  const masked = engineLayers()
+    .map(({ kind }) => getTool(`layer:${kind}`))
+    .find((each): each is AnyTool => !!each && 'mask' in toolFields(each));
+  if (!masked) return 'No layer takes a mask.';
+  const { input, defaults } = toolDetail(masked);
+  return [
+    'A layer shows only where its mask is: set mask (on the layer’s own page) to the kind, and the values for that kind:',
+    ...formLines(input, defaults, (key) => MASK_PLACES.includes(key)),
+  ].join('\n');
+}
+
 /** A tool or element of the catalogue, with the fields it takes. */
 function catalogHelp(found: AnyTool): string {
   const detail = toolDetail(found);
   const { kind } = detail;
+  const folded = MASK_PLACES.filter((key) => key in detail.defaults);
   const lines = [
     `${found.id} — ${found.name}${kind ? ' (an element)' : ` (${found.category})`}: ${found.description}`,
     kind
@@ -55,7 +77,10 @@ function catalogHelp(found: AnyTool): string {
     Object.keys(detail.defaults).length
       ? 'values (left out: the default after = when added, as it was when set):'
       : 'It has no values to set.',
-    ...formLines(detail.input, detail.defaults),
+    ...formLines(detail.input, detail.defaults, (key) => !folded.includes(key)),
+    ...(folded.length
+      ? [`  ${folded.join(', ')}: where the mask is; help("masks").`]
+      : []),
   ];
   if (detail.knobs?.length && !kind) {
     lines.push(`Usually changed: ${detail.knobs.join(', ')}.`);
@@ -237,6 +262,9 @@ async function topicHelp(
       return readyMadeHelp();
     case 'recipes':
       return recipesHelp(context);
+    case 'mask':
+    case 'masks':
+      return masksHelp();
   }
   if (TOOL_CATEGORIES.some((category) => category.id === key)) {
     return categoryHelp(key);
@@ -307,7 +335,7 @@ export const helpTool = tool({
   name: 'help',
   title: 'Look up a method, tool or field',
   description:
-    'Short exact text on all the listed tools don’t show, when needed. help() lists run’s `photo` methods (every editor action); help("addLayer") a method’s arguments; help("tools" | "elements" | "layers" | "ready-made" | "recipes") the catalogue; help("blur-image") or help("layer:text") the values a tool or element takes, with defaults; other words search.',
+    'Short exact text on all the listed tools don’t show, when needed. help() lists run’s `photo` methods (every editor action); help("addLayer") a method’s arguments; help("tools" | "elements" | "layers" | "ready-made" | "recipes" | "masks") the catalogue; help("blur-image") or help("layer:text") the values a tool or element takes, with defaults; other words search.',
   scope: 'read',
   readOnly: true,
   input: z

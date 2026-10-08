@@ -17,7 +17,12 @@ import {
   type Provider,
   tool,
 } from '@photo/director';
-import { getLayerSpec, layerSchema, layerSpecs } from '@photo/engine';
+import {
+  getLayerSpec,
+  layerSchema,
+  layerSpecs,
+  MASK_PROPS,
+} from '@photo/engine';
 import {
   tools as catalogue,
   getTool,
@@ -415,11 +420,20 @@ describe('every tool of the catalogue and every engine layer', () => {
 
   test('help gives every field of every tool and element', async () => {
     const { help } = await connect(createMemoryWindow());
+    // Where a mask is: named on the page, said on help("masks").
+    const masks = await help('masks');
     for (const each of [...catalogue, ...labTools]) {
       const said = await help(each.id);
       expect(said, each.id).toContain(`${each.id} — `);
       for (const key of Object.keys(toolFields(each))) {
-        expect(said, `${each.id}.${key}`).toContain(`  ${key}?: `);
+        if (key !== 'mask' && key in MASK_PROPS) {
+          expect(said, `${each.id}.${key}`).toMatch(
+            new RegExp(`\\b${key}\\b[^\\n]*help\\("masks"\\)`),
+          );
+          expect(masks, key).toContain(`  ${key}?: `);
+        } else {
+          expect(said, `${each.id}.${key}`).toContain(`  ${key}?: `);
+        }
       }
     }
   });

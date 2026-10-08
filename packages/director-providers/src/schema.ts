@@ -28,6 +28,13 @@ const unit = (min: number, max: number, what: string) =>
 
 const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 
+/** Letters and digits only, lower case: `g:Inter` → `ginter`. */
+const bare = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** An option's label says nothing its value does not (`"g:Inter" (Inter)`). */
+const repeats = (value: unknown, label: string) =>
+  bare(label) !== '' && bare(String(value)).endsWith(bare(label));
+
 /** What a prop is, for the model: its label, its hint, and what the type cannot say. */
 function describe(spec: PropSpec, extra = ''): string {
   return [sentence(spec.label), spec.hint ? sentence(spec.hint) : '', extra]
@@ -88,7 +95,11 @@ export function propInput(spec: PropSpec): z.ZodType | null {
       return z.boolean().describe(describe(spec));
     case 'select': {
       const labels = spec.options
-        .map((option) => `${JSON.stringify(option.value)} (${option.label})`)
+        .map((option) =>
+          repeats(option.value, option.label)
+            ? JSON.stringify(option.value)
+            : `${JSON.stringify(option.value)} (${option.label})`,
+        )
         .join(', ');
       const values = spec.options.map((option) => option.value);
       const own = typeof spec.default === 'number' ? z.number() : z.string();
