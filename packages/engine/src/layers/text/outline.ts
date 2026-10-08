@@ -1,0 +1,296 @@
+import type { Size } from '../../core/types';
+import type { PathData, PathXY } from '../../core/vector-path';
+import { PathRecorder } from '../shape/to-path';
+import { googleFamily } from './fonts';
+import { type Measures, setFont, textLines } from './layout';
+import { type Measurer, planText, type TextPlan } from './plan';
+
+/*
+ * Text as vector outlines: each letter's shape from the font file, set
+ * where the worker draws it (planText), for Convert text to shapes and for
+ * SVG files. Only fonts whose files we can read have outlines: the Google
+ * families. A device's own fonts (Sans, Serif …) stay pictures.
+ */
+
+/** What of an opentype.js glyph is used here. */
+export type OutlineGlyph = {
+  index: number;
+  advanceWidth?: number;
+  getPath(x: number, y: number, fontSize: number): { commands: PathCommand[] };
+};
+
+type PathCommand =
+  | { type: 'M' | 'L'; x: number; y: number }
+  | {
+      type: 'C';
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+      x: number;
+      y: number;
+    }
+  | { type: 'Q'; x1: number; y1: number; x: number; y: number }
+  | { type: 'Z' };
+
+/** What of an opentype.js font is used here. */
+export type OutlineFont = {
+  unitsPerEm: number;
+  charToGlyph(char: string): OutlineGlyph;
+  tables: {
+    os2?: { sTypoAscender?: number; sTypoDescender?: number };
+    hhea?: { ascender?: number; descender?: number };
+  };
+};
+
+/** A font file for some letters: `ranges` of code points (all when null), as CSS unicode-range. */
+export type OutlineFace = {
+  font: OutlineFont;
+  ranges: [number, number][] | null;
+};
+
+/**
+ * A text layer's letters as outlines, in pixels around (cx, cy), turned by
+ * `angle`: the same place the worker draws them.
+ */
+export type TextOutline = {
+  cx: number;
+  cy: number;
+  angle: number;
+  /** Font size, in pixels. */
+  px: number;
+  /** Every letter, one compound path (fill it nonzero, as fonts are). */
+  path: PathData;
+  background: TextPlan['background'];
+};
+
+/**
+ * Whether a text layer can be drawn as outlines at all: one block of text
+ * (not tiled), in a font whose files can be read.
+ */
+export const isOutlinable = (props: Record<string, unknown>) =>
+  props.repeat !== true &&
+  googleFamily(props.font) !== null &&
+  textLines(props as Parameters<typeof textLines>[0]).length > 0;
+
+const covers = (face: OutlineFace, code: number) =>
+  !face.ranges || face.ranges.some(([from, to]) => code >= from && code <= to);
+
+/** The face that draws `char`, with its glyph; null when none has it. */
+function glyphOf(faces: OutlineFace[], char: string) {
+  const code = char.codePointAt(0) ?? 0;
+  for (const face of faces) {
+    if (!covers(face, code)) continue;
+    const glyph = face.font.charToGlyph(char);
+    if (glyph && glyph.index > 0) return { face, glyph };
+  }
+  return null;
+}
+
+/**
+ * From the top of a line (where the worker sets it, textBaseline `top`)
+ * down to its baseline, as Chromium puts "top": the font's typographic
+ * ascent and descent made to add up to one em.
+ */
+export function topToBaseline(font: OutlineFont, px: number): number {
+  const os2 = font.tables.os2;
+  const hhea = font.tables.hhea;
+  const pairs = [
+    [os2?.sTypoAscender, os2?.sTypoDescender],
+    [hhea?.ascender, hhea?.descender],
+  ];
+  for (const [ascent, descent] of pairs) {
+    if (typeof ascent !== 'number' || typeof descent !== 'number') continue;
+    const height = ascent - descent;
+    if (height > 0 && ascent >= 0 && ascent <= height) {
+      return (px * ascent) / height;
+    }
+  }
+  return px * 0.8;
+}
+
+/** Measures from the font files: advances and letter spacing, no kerning. */
+export function fontMeasurer(
+  faces: OutlineFace[],
+  props: Record<string, unknown>,
+): Measurer {
+  return (px) => ({
+    measureText(text: string) {
+      const spacing = (px * Number(props.letterSpacing ?? 0)) / 100;
+      let width = 0;
+      for (const char of text) {
+        const found = glyphOf(faces, char);
+        const units = found?.glyph.advanceWidth ?? 0;
+        const em = found?.face.font.unitsPerEm ?? 1000;
+        width += (units * px) / em + spacing;
+      }
+      return { width };
+    },
+  });
+}
+
+let measuring: OffscreenCanvasRenderingContext2D | null | undefined;
+
+/**
+ * Measures as the worker draws: a canvas set to the layer's font (load it
+ * first, `ensureFont`), so line breaks, kerning and alignment come out the
+ * same. Null where there is no canvas (tests).
+ */
+export function canvasMeasurer(
+  props: Record<string, unknown>,
+): (Measurer & { baseline: (px: number) => number | null }) | null {
+  if (typeof OffscreenCanvas === 'undefined') return null;
+  measuring ??= new OffscreenCanvas(1, 1).getContext('2d');
+  const context = measuring;
+  if (!context) return null;
+  const style = props as Parameters<typeof setFont>[1];
+  let size = -1;
+  const at = (px: number): Measures => {
+    if (px !== size) {
+      setFont(context, style, px);
+      context.textBaseline = 'top';
+      size = px;
+    }
+    return context;
+  };
+  const measurer = (px: number): Measures => ({
+    measureText: (text) => at(px).measureText(text),
+  });
+  return Object.assign(measurer, {
+    baseline(px: number) {
+      // How far below `top` the alphabetic baseline sits, as this browser sets it.
+      at(px);
+      const offset = context.measureText('H').alphabeticBaseline;
+      return Number.isFinite(offset) ? -offset : null;
+    },
+  });
+}
+
+/** A glyph's outline (y down, at its pen position) traced into `recorder`. */
+function traceGlyph(
+  recorder: PathRecorder,
+  commands: PathCommand[],
+  map: (x: number, y: number) => PathXY,
+) {
+  let at: PathXY = { x: 0, y: 0 };
+  for (const command of commands) {
+    switch (command.type) {
+      case 'M': {
+        const p = map(command.x, command.y);
+        recorder.moveTo(p.x, p.y);
+        at = { x: command.x, y: command.y };
+        break;
+      }
+      case 'L': {
+        const p = map(command.x, command.y);
+        recorder.lineTo(p.x, p.y);
+        at = { x: command.x, y: command.y };
+        break;
+      }
+      case 'C': {
+        const c1 = map(command.x1, command.y1);
+        const c2 = map(command.x2, command.y2);
+        const p = map(command.x, command.y);
+        recorder.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, p.x, p.y);
+        at = { x: command.x, y: command.y };
+        break;
+      }
+      case 'Q': {
+        // A quadratic is a cubic with its controls two thirds of the way to its one.
+        const c1 = map(
+          at.x + ((command.x1 - at.x) * 2) / 3,
+          at.y + ((command.y1 - at.y) * 2) / 3,
+        );
+        const c2 = map(
+          command.x + ((command.x1 - command.x) * 2) / 3,
+          command.y + ((command.y1 - command.y) * 2) / 3,
+        );
+        const p = map(command.x, command.y);
+        recorder.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, p.x, p.y);
+        at = { x: command.x, y: command.y };
+        break;
+      }
+      case 'Z':
+        recorder.closePath();
+        break;
+    }
+  }
+}
+
+/** Why a text layer's outlines could not be made. */
+export type OutlineProblem =
+  /** Tiled text, no text, or a device font (its files can't be read). */
+  | { problem: 'not-outlinable' }
+  /** The font's files did not load. */
+  | { problem: 'unavailable' }
+  /** A letter the font does not have: the canvas draws it in another font. */
+  | { problem: 'missing-letter'; letter: string };
+
+export const isOutlineProblem = (
+  value: TextOutline | OutlineProblem,
+): value is OutlineProblem => 'problem' in value;
+
+/**
+ * A text layer's letters as outlines, laid out in `image` as the worker
+ * draws them, from the font files in `faces` (OutlineFace). `measure` sets
+ * the lines (a canvas measures as drawn); without it the files' advances
+ * do. A letter none of the files has makes it a problem: the canvas would
+ * draw it in another font.
+ */
+export function textOutline(
+  props: Record<string, unknown>,
+  image: Size,
+  faces: OutlineFace[],
+  measure?: Measurer & { baseline?: (px: number) => number | null },
+): TextOutline | OutlineProblem {
+  if (!isOutlinable(props) || !faces.length) {
+    return { problem: 'not-outlinable' };
+  }
+  const measurer = measure ?? fontMeasurer(faces, props);
+  const plan = planText(props, image, measurer);
+  if (!plan) return { problem: 'not-outlinable' };
+  const { px } = plan;
+  const spacing = (px * Number(props.letterSpacing ?? 0)) / 100;
+  const measures = measurer(px);
+  const first = faces[0].font;
+  const down = measure?.baseline?.(px) ?? topToBaseline(first, px);
+  const recorder = new PathRecorder();
+  for (const line of plan.lines) {
+    const chars = Array.from(line.text);
+    const width = measures.measureText(line.text).width;
+    const start =
+      plan.align === 'left'
+        ? line.x
+        : plan.align === 'right'
+          ? line.x - width
+          : line.x - width / 2;
+    const baseline = line.y + down;
+    let prefix = '';
+    for (const char of chars) {
+      prefix += char;
+      const found = glyphOf(faces, char);
+      if (!found) {
+        if (/\s/.test(char)) continue;
+        return { problem: 'missing-letter', letter: char };
+      }
+      const { glyph, face } = found;
+      const advance =
+        ((glyph.advanceWidth ?? 0) * px) / face.font.unitsPerEm + spacing;
+      // Where the letter starts: the width up to and with it, less its own
+      // advance, so kerning before it counts as the canvas sets it.
+      const x = start + measures.measureText(prefix).width - advance;
+      traceGlyph(recorder, glyph.getPath(0, 0, px).commands, (gx, gy) => ({
+        x: x + gx,
+        y: baseline + gy,
+      }));
+    }
+  }
+  return {
+    cx: plan.cx,
+    cy: plan.cy,
+    angle: plan.angle,
+    px,
+    path: recorder.subpaths.filter((subpath) => subpath.points.length > 1),
+    background: plan.background,
+  };
+}

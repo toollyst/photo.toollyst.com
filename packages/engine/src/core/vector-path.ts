@@ -22,9 +22,9 @@ export type Subpath = { closed: boolean; points: PathPoint[] };
 
 export type PathData = Subpath[];
 
-/** Enough for real artwork (an imported logo), bounded for storage. */
-const MAX_SUBPATHS = 400;
-const MAX_POINTS = 8000;
+/** Enough for real artwork (an imported logo, a heading as letters), bounded for storage. */
+export const MAX_SUBPATHS = 1000;
+export const MAX_POINTS = 16000;
 
 const round5 = (n: number) => Math.round(n * 100000) / 100000;
 const finite = (n: unknown): n is number =>
