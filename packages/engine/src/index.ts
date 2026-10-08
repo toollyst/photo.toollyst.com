@@ -183,6 +183,15 @@ export {
   type TransformProp,
 } from './schema';
 export {
+  MAX_SVG_ITEMS,
+  readSvg,
+  type SvgBox,
+  type SvgDrawing,
+  type SvgGroup,
+  type SvgItem,
+  type SvgPaint,
+} from './svg/import/read';
+export {
   type AnyTool,
   type BoundField,
   type ComputedField,
