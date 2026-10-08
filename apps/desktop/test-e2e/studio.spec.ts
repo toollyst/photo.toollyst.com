@@ -135,3 +135,14 @@ test('an opened photo shows in the Beginner editor, the AI at the dock’s end',
     page.getByRole('list', { name: 'Recent' }).getByRole('button'),
   ).toHaveAccessibleName(/^red\.png, /);
 });
+
+test('Help › Send Feedback… opens the feedback form', async ({ launch }) => {
+  const { app, page } = await launch();
+  await app.evaluate(({ Menu }) =>
+    Menu.getApplicationMenu()?.getMenuItemById('feedback')?.click(),
+  );
+  const form = page.getByRole('dialog', { name: 'Send feedback' });
+  await expect(form).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(form).toBeHidden();
+});

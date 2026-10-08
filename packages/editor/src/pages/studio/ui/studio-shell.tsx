@@ -17,7 +17,10 @@ import {
 } from '../../../features/open-photo';
 import { importSharedRecipe } from '../../../features/presets';
 import { startProposalSync } from '../../../features/proposal';
-import { FeedbackDialog } from '../../../features/send-feedback';
+import {
+  FeedbackDialog,
+  useFeedbackStore,
+} from '../../../features/send-feedback';
 import { useUndoRedoShortcuts } from '../../../features/undo-redo';
 import { migratePhotoHistory, startWorkSync } from '../../../features/works';
 import { useT } from '../../../shared/i18n';
@@ -38,7 +41,7 @@ function putLut(lut: Lut) {
  * draws neither: the distribution registers the screens and their parts in
  * the studio's places (`home`, `editor`, `home-hero`, `dock-end`, `overlay`).
  * What works anywhere lives here: dropping, pasting and the system handing
- * over files, Undo and Redo, the app's menu, agents' proposals, recipe
+ * over files, Undo and Redo, the app's menu (File, Help › Send Feedback), agents' proposals, recipe
  * links and keeping each photo's work. `children` is the route's own content, shown on Home.
  */
 export function StudioShell({
@@ -63,6 +66,7 @@ export function StudioShell({
         const { activeId } = usePhotoStore.getState();
         if (command === 'export-svg' && activeId) void downloadSvg(activeId);
         if (command === 'save-as-sample' && activeId) void saveSample(activeId);
+        if (command === 'feedback') useFeedbackStore.getState().openFeedback();
       }),
     [],
   );

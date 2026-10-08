@@ -366,9 +366,24 @@ function buildMenu(chooseFiles: () => void) {
     },
     {
       label: 'Agents',
-      submenu: [{ label: 'Connections…', click: showConnections }],
+      submenu: [
+        { id: 'connections', label: 'Connections…', click: showConnections },
+      ],
     },
     { role: 'windowMenu' },
+    {
+      role: 'help',
+      submenu: [
+        {
+          id: 'feedback',
+          label: 'Send Feedback…',
+          click: () => {
+            showWindow();
+            main?.webContents.send(CHANNELS.menuCommand, 'feedback');
+          },
+        },
+      ],
+    },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
