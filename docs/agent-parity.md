@@ -107,6 +107,7 @@ MCP 도구 15개(`packages/director-providers`): 읽기 `list_photos`·`get_phot
 - **P5 끝**(일러스트레이터 (a)): 도형(다각형·별·화살표·말풍선, 그라디언트 채우기, 점선·점 외곽선), 글자(정렬, 줄 간격, 자간, 상자 안 줄바꿈 `fit: 'wrap'`), Google Fonts 46종(`layers/text/fonts.ts`: 쓸 때 CDN에서, 글자에 필요한 서브셋만, 패밀리마다 있는 굵기만 요청하고 없으면 가까운 굵기로 그림), 정렬·분포(`engine-director`의 `alignSteps`, 캔버스 툴바의 Align, MCP `align`), Samples의 Design(이벤트 포스터, 썸네일 콜아웃, 리뷰 카드 레시피와 준비된 레이어).
 - 도구 32개(desktop 35개).
 - **P6 진행**(사용자가 이어서 하라고 함): 경로 레이어(`path`, `prop.path`)와 펜(P: 클릭은 모서리, 끌기는 곡선, 첫 점을 누르면 닫힘, Enter·더블클릭은 열린 선), Edit points(점·핸들 끌기, ⌥로 핸들 따로, ⌥-클릭으로 모서리↔곡선, 방향키, Delete), 에이전트는 `add_layer`의 `layer:path`. **SVG 내보내기(2026-10-08)**: Download as SVG(Pro 캔버스 머리의 Output, ⌘K, desktop File › Export as SVG…), 에이전트는 `export`·`save_file`의 `format: "svg"`. 맨 위의 도형·경로·채우기는 벡터, 글자·이미지 등 위에 얹힌 레이어는 각각 투명 그림, 그 아래는 한 장의 그림(빈 캔버스면 색 `<rect>`).
+- **C0 `run`(2026-10-08, [desktop-strategy.md](desktop-strategy.md) §1의 1)**: 스크립트 한 번으로 여러 도구를 부름. 모든 도구가 `photo.*` 메서드(camelCase), 결과는 반환값·로그·바뀐 것 요약. 창의 워커(네트워크 없음, 시간 제한)에서 돌고, 호출마다 그 Caller의 보통 호출(scope·제안·기록 그대로). Auto에서는 한 실행이 사진마다 Undo 한 번(같은 undo key: 편집 사이가 1.5초를 넘으면 나뉨). 기존 도구는 그대로 두었고, 도구 목록(웹 테스트 기준) 약 31.5 KB로 32 KB 상한 안.
 - **P6 남은 것**: SVG 가져오기(경로로), 경로 합치기(합·차·교차), 글자를 벡터로(윤곽선이나 `<text>`), 벡터 PDF.
 
 ## 4. 정한 것 (2026-10-02 사용자)
