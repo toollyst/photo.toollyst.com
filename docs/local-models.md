@@ -27,15 +27,15 @@ LLM(Claude)은 "무엇을, 어디를, 얼마나"를 정하는 데 강하고, 픽
 
 | 일 | 먼저 | 대신 | 라이선스(확인)·크기·실행 |
 | --- | --- | --- | --- |
-| 얼굴 찾기와 랜드마크 | MediaPipe Face Landmarker(점 478개, 표정 52개) | — | Apache-2.0(세 모델 카드 모두), 3.6 MB. `@mediapipe/tasks-vision`(Apache-2.0, WASM·WebGL)이 브라우저와 desktop 창에서 같게 돎. 단체 사진의 작은 얼굴은 YuNet(MIT, OpenCV Zoo, ONNX)으로 먼저 찾고 얼굴마다 메시 |
+| 얼굴 찾기와 랜드마크 | MediaPipe Face Landmarker(점 478개, 표정 52개) | — | Apache-2.0(세 모델 카드 모두), 3.6 MB. `@mediapipe/tasks-vision`(Apache-2.0, WASM·WebGL)이 브라우저와 desktop 창에서 같게 돎. 단체 사진의 작은 얼굴은 BlazeFace **full-range** 검출기(Apache-2.0, 1.1 MB)를 640 px 타일로 돌려 먼저 찾고(합성 24명 사진에서 28 px 얼굴 23/24), 얼굴마다 3배 상자를 512 px로 잘라 메시. YuNet(MIT)은 WIDER FACE(CC BY-NC-ND)로 배워 학습 데이터 문제가 있음 |
 | 얼굴 부분(피부·머리카락·눈·입술) | 메시의 다각형 + MediaPipe Hair·Selfie Multiclass 분할 | — | Apache-2.0(모델 카드), 수십 ms. 이도 입술 안쪽 다각형 + 밝기. 19종 얼굴 분할(SegFace, BiSeNet)은 연구용 데이터(CelebAMask-HQ)로 배워서 쓰지 않음 |
 | 몸 자세 | MediaPipe Pose(점 33개, 사람 마스크) | RTMW(133점, ONNX) | Apache-2.0(모델 카드), 3–26 MB / RTMW는 mmpose의 Apache-2.0(가중치 따로 적힌 것 없음). "다리 길게·허리"는 점 + 사람 마스크로 충분 |
-| 클릭·상자로 고르기 | SAM 2.1 (tiny–base+) | EdgeTAM | 둘 다 코드·가중치 Apache-2.0, ONNX(`onnx-community`)도 Apache. 150–320 MB. 인코더 한 번(0.3–1초 추정) 뒤 클릭마다 수십 ms |
-| 글로 찾기("강아지", "왼쪽 사람") | Grounding DINO-Tiny → SAM 2.1 | OWLv2 base → SAM 2.1 | 모두 Apache-2.0(ONNX도). 작은 기기·웹에서도 돌아 **어디서나 같은 모델**. SAM 3.1(글 한 줄 → 모든 개체 마스크, 더 정확)은 상업 가능하지만 조건이 많아(아래) 정리한 뒤의 선택지 |
-| 피사체·배경(누끼) | BiRefNet(lite 44M, 머리카락까지) | BEN2 Base | 둘 다 MIT(ONNX도). fp16 약 90 MB, 웹도 WebGPU로 돌 크기. 지금의 U²-Netp(Apache-2.0) 다음 모델: 새 레이어부터 BiRefNet, 예전 문서는 U²-Netp 그대로 |
-| 하늘·풀·물·건물 | EoMT의 **DINOv2** 체크포인트(ADE20K 150종) | Grounding DINO → SAM 2.1에 "sky" | EoMT 코드·가중치 MIT, DINOv2 Apache-2.0. DINOv3 체크포인트는 잠긴(gated) DINOv3 가중치에 대한 차이라 쓰지 않음 |
-| 깊이 | Depth Anything V2 **Small** | Depth Anything 3 **Base** | 둘 다 Apache-2.0, 25M–120M. **같은 이름의 큰 모델은 비상업**이라 허용 목록으로 막음(아래) |
-| 장면 글(선택) | Florence-2-base | Qwen3.5-2B/4B(ONNX) | MIT / Apache-2.0(ONNX 저장소는 라이선스 칸이 비어 원본을 따름). Claude가 그림을 볼 수 있으므로 꼭 필요하지는 않음: 토큰을 아낄 때만 |
+| 클릭·상자로 고르기 | SAM 2.1 **small**(46M) | EdgeTAM(인코더 9.7 MB, 낮은 기기) | 둘 다 코드·가중치 Apache-2.0, ONNX(`onnx-community`)도 Apache. fp16 약 92 MB(인코더 81 MB + 디코더 10 MB). 인코더 한 번(0.3–1초 추정) 뒤 클릭마다 수십 ms. 경계는 상자를 1.2배로 잘라 BiRefNet_lite로 다듬음 |
+| 글로 찾기("강아지", "왼쪽 사람") | **Florence-2-base-ft** → SAM 2.1 small → 상자 안 BiRefNet | Grounding DINO-Tiny("모든 X") → SAM 2.1 | Florence-2 MIT, 약 357 MB(WebGPU에서 도는 조합이 공개돼 있음). 구절로 찾기가 RefCOCO 92.6으로 Grounding DINO-T(약 50, 미확인)보다 훨씬 나음. 한 모델이 장면 목록(`<DENSE_REGION_CAPTION>`)과 글자 위치(`<OCR_WITH_REGION>`)도 줌 / Grounding DINO Apache-2.0. 작은 기기·웹에서도 돌아 **어디서나 같은 모델**. SAM 3.1(글 한 줄 → 모든 개체 마스크, 더 정확)은 상업 가능하지만 조건이 많아(아래) 정리한 뒤의 선택지 |
+| 피사체·배경(누끼) | BiRefNet(lite 44M, 머리카락까지) | BEN2 Base | 둘 다 MIT(ONNX도). fp16 **114.5 MB**. `onnx-community`의 1024 변환은 WebGPU에서 안 돎(Split 출력 32개, GatherND가 WASM 메모리 부족) → 가중치는 같고 그래프만 고친 MIT 변환(`jiabins0303/birefnet-lite-1024-webgpu`, 브라우저 약 3.4초)을 우리 저장소에 다시 올려 씀. WebGPU가 없으면 512 변환이나 U²-Netp. 지금의 U²-Netp(Apache-2.0) 다음 모델: 새 레이어부터 BiRefNet, 예전 문서는 U²-Netp 그대로 |
+| 하늘 | 깊이 모델의 하늘(MoGe-2의 무효 영역, Depth Anything의 0에 가까운 곳) + 위쪽에 닿은 영역 + 색 검사, 나무 경계는 ViTMatte | Florence-2의 "sky" 상자 → SAM 2.1 | 모델을 더 받지 않음. 품질은 실제 사진으로 재야 함. 허용되는 라이선스의 ADE20K 분할 ONNX는 없음(SegFormer는 NVIDIA 비상업, EoMT·Mask2Former는 ONNX 없음) |
+| 깊이·면의 방향 | **MoGe-2**(한 번에 깊이, 미터 크기, 법선, 하늘 마스크; 아무 비율) | DA3MONO-LARGE(Apache-2.0, 깊이만, 정사각형) / 가장 작게 Depth Anything V2 Small(Apache-2.0, 49.6 MB) | MIT(GitHub, HF 카드). ViT-L 1.32 GB(desktop) · ViT-B 419 MB · ViT-S 141 MB(웹), 모두 fp32(작성자의 ONNX). 경계 F1이 DA V2보다 높음(Sintel 17.9 대 13.9). 후처리(`recover_focal_shift`)는 TypeScript로 옮김. **DA3-LARGE-1.1은 HF 카드가 Apache지만 GitHub 표가 CC BY-NC라 막음** |
+| 장면 글(선택) | Florence-2-base-ft(위의 글로 찾기와 같은 파일) | Qwen3.5-2B/4B(ONNX) | MIT / Apache-2.0(ONNX 저장소는 라이선스 칸이 비어 원본을 따름). Claude가 그림을 볼 수 있으므로 꼭 필요하지는 않음: 토큰을 아낄 때만 |
 
 **한 OS에만 있는 모델은 쓰지 않습니다.** Apple Vision이나 Windows ML의 내장 모델은 받을 것이 없고 빠르지만, 그 OS에서만 돌고 다른 모델과 점·마스크가 다릅니다. 같은 문서가 Mac에서 만든 얼굴과 Windows·웹에서 다시 계산한 얼굴이 달라지므로 쓰지 않습니다. 모든 모델은 한 파일(이해·변환은 ONNX, 생성은 GGUF, 얼굴·자세는 MediaPipe)을 모든 플랫폼이 같이 씁니다.
 
@@ -43,18 +43,19 @@ LLM(Claude)은 "무엇을, 어디를, 얼마나"를 정하는 데 강하고, 픽
 
 | 일 | 먼저 | 대신 | 라이선스(확인)·크기·속도 |
 | --- | --- | --- | --- |
-| 지우기(글 없음) | LaMa(big-lama) | MI-GAN 512 | Apache-2.0(`smartywu/big-lama`, ONNX `Carve/LaMa-ONNX`도) 51M, ONNX 약 200 MB, 0.3–1초(추정) / MIT(`LICENSE-WEIGHTS`도, 공식 ONNX도), 10배 작음. 받을 것 없는 PatchMatch는 그대로 둠 |
-| 키우기(×4) | Real-ESRGAN x4plus | Swin2SR(`caidas` 가중치) | BSD-3-Clause(ONNX `qualcomm/Real-ESRGAN-x4plus`도), fp16 약 33 MB, 타일당 약 1초(Apple Silicon) / Apache-2.0 |
-| 노이즈·흔들림 | SCUNet | NAFNet | Apache-2.0 9M / MIT + BasicSR의 Apache-2.0. 가중치 라이선스는 저장소의 것을 따름. 큰 그림은 타일 |
-| 흑백 → 색 | DDColor(tiny) | 생성 모델로 | Apache-2.0(ModelScope 가중치, ONNX `edgetools/ddcolor`도) |
-| 얼굴 복원 | RestoreFormer++ | — | Apache-2.0(가중치는 Google Drive뿐이라 저장소의 것을 따름: 체크섬 고정, 우리가 고지와 함께 올림). GFPGAN은 자기 LICENSE에 비상업 부품(StyleGAN2, DFDNet)이 있어 쓰지 않음 |
+| 지우기(글 없음) | LaMa(big-lama) | MI-GAN 512(웹·낮은 메모리) | Apache-2.0(`smartywu/big-lama`, ONNX `Carve/LaMa-ONNX`도) 51M, fp32 208 MB(int8 가중치 `opencv/inpainting_lama` 92.6 MB), 입력이 512 고정이라 미리보기와 원본이 같은 채움. 큰 구멍은 LaMa 결과에서 PatchMatch를 시작해 원본 해상도 질감 / MIT(`LICENSE-WEIGHTS`도, 공식 ONNX 파이프라인 v2 28 MB: 자르기·512·합치기가 그래프 안, 마스크는 255 = 남김). 받을 것 없는 PatchMatch는 그대로 둠 |
+| 키우기(×2·×4) | Real-ESRGAN x2plus·x4plus(빠른 미리보기 realesr-general-x4v3 4.9 MB) | RealPLKSR ×2·×4(MIT, GAN이 아니라 자연스러움, 입력 고정) | BSD-3-Clause. 원본 가중치를 1:1로 옮긴 동적 크기 ONNX(`SceneWorks/real-esrgan-onnx`) 67 MB씩, fp32. `qualcomm`의 것은 128 고정 zip이라 쓰지 않음. 노이즈·JPEG도 같이 지움. 타일 256–512, 겹침 10–16 px. Swin2SR은 내림 |
+| 노이즈·JPEG 블록 | SCUNet `color_real_psnr`(실제 카메라 노이즈·JPEG를 하나로) | DRUNet(MIT, σ 입력으로 세기 조절) / FBCNN(Apache-2.0, JPEG 품질 입력) | Apache-2.0, fp32 77 MB · fp16 37.7 MB. 64의 배수로 채우고 512 타일. SIDD로 배운 모델은 다른 카메라에 약해 먼저 쓰지 않음 |
+| 흔들림 | NAFNet-GoPro width64 | REDS 변형(흔들림 + JPEG) | MIT, 275 MB(웹은 fp16이나 width32 약 34 MB를 우리가 만듦) |
+| 흑백 → 색 | DDColor-tiny | DDColor-large(우리가 fp16 변환, 약 456 MB) | Apache-2.0, fp16 135 MB. 512에서 색(ab)만 만들고 원본 크기의 밝기(L)에 붙임. `ddcolor_artistic`은 "private data"라 쓰지 않음 |
+| 얼굴 복원 | RestoreFormer++ | RestoreFormer v1 | Apache-2.0. 이제 HF에 ONNX가 있음(fp16 가중치 147.5 MB, int8 74 MB). Face Landmarker의 5점으로 FFHQ 틀에 맞춰 512로 복원하고 되돌려 붙임. GFPGAN은 자기 LICENSE에 비상업 부품(StyleGAN2, DFDNet)이 있어 쓰지 않음 |
 
 ### 생성
 
 | 일 | 먼저 | 대신 | 라이선스(확인)·크기·속도 |
 | --- | --- | --- | --- |
-| 생성 채우기·넓히기·배경·글로 고치기("해 질 녘으로") | **FLUX.2 klein 4B** (2026-01) | — | Apache-2.0: 가중치, 함께 든 글 인코더(Qwen3-4B), VAE, GGUF(`leejet/FLUX.2-klein-4B-GGUF`) 모두. 모델 하나가 채우기·넓히기·글로 고치기·여러 그림 참고를 다 함. 4-bit 약 4 GB, 4단계. 512² 약 9초, 1024² 30–40초(M1 Max; 다른 GPU는 잼). **함정**: stable-diffusion.cpp 안내서는 VAE를 FLUX.2-dev(비상업)에서 받으라고 함 → klein 4B 저장소의 VAE를 씀 |
-| 붙인 물체의 빛 맞추기 | klein 4B에 배경을 참고로 | PCT-Net(고전 방식) | 위와 같음 / MPL-2.0(가중치 그대로 쓰면 고지만) |
+| 생성 채우기·넓히기·배경·글로 고치기("해 질 녘으로") | **FLUX.2 klein 4B** (2026-01) | — | Apache-2.0: 가중치, 함께 든 글 인코더(Qwen3-4B), VAE, GGUF(`leejet/FLUX.2-klein-4B-GGUF`) 모두. 모델 하나가 채우기·넓히기·글로 고치기·여러 그림 참고를 다 함. 4-bit 약 4 GB, 4단계. 512² 약 9초, 1024² 30–40초(M1 Max; 다른 GPU는 잼). **함정**: stable-diffusion.cpp 안내서는 VAE를 FLUX.2-dev(잠긴 비상업 저장소)에서 받으라고 함. VAE 자체는 BFL README가 Apache-2.0이라 밝히므로, 잠기지 않은 BFL의 `FLUX.2-small-decoder`(249.5 MB, 디코더가 1.4배 빠름) 또는 바이트가 같은 Comfy-Org 사본을 받음. 파일: diffusion Q4_0 2.46 GB(Q8_0 4.30 GB), 글 인코더 Qwen3-4B Q4_K_M 2.50 GB. stable-diffusion.cpp `master-945-a1ded76` 고정. 마스크 채우기는 일반 `--mask` 길(학습된 인페인트 모델이 아니라 품질은 재야 함), 이어지는 무늬는 `--circular` |
+| 붙인 물체의 빛 맞추기 | PCT-Net ViT(MPL-2.0, 19 MB, ONNX는 우리가 만듦: 256에서 픽셀마다 색 변환을 얻고 원본 크기에 셰이더로) | klein 4B에 배경을 참고로 / 받을 것 없는 Reinhard 색 맞추기 | iHarmony4 원본 해상도 PSNR 39.28(Harmonizer 37.23, CC BY-NC-SA라 못 씀) |
 | 더 좋은 품질(메모리 32 GB·VRAM 16 GB 이상) | Qwen-Image-Edit-2511 | — | Apache-2.0(글 인코더 Qwen2.5-VL-7B도). 20B + 7B, Q4로도 약 18 GB, 장당 수 분. 고급 선택지로만 |
 | 키우기(생성형, 큰 기기) | SeedVR2-3B | — | Apache-2.0. 약 6 GB 이상 |
 
@@ -76,8 +77,8 @@ SDXL Inpainting + Lightning/LCM(OpenRAIL++-M)도 상업 가능하지만 사용 �
 
 **쓰지 않음**
 
-- 원문으로 확인: Depth Anything V2 Base·Large·Giant, Depth Anything 3 Large·Giant·Nested(CC BY-NC 4.0), `onnx-community/depth-anything-v3-large`(어느 체크포인트인지 밝히지 않음), FLUX.2 klein 9B·FLUX.2-dev와 그 VAE(비상업), Qwen-Image-2.1(Qwen Research License, 비상업), GFPGAN(비상업 부품).
-- 조사에서 비상업이나 맞지 않는 조건으로 나온 것: RMBG-2.0(CC BY-NC), InsightFace 가중치, Sapiens v1, NVIDIA SegFormer 가중치, YOLO-World(GPL)·YOLOE/Ultralytics(AGPL), CodeFormer, Harmonizer, IC-Light v2, FLUX.1-dev·Fill-dev·Kontext-dev, SANA, SD 3.5(매출 기준).
+- 원문으로 확인: Depth Anything V2 Base·Large·Giant, Depth Anything 3 Large(-1.1)·Giant·Nested(CC BY-NC 4.0; DA3MONO-LARGE·DA3METRIC-LARGE는 Apache-2.0), `onnx-community/depth-anything-v3-large`(어느 체크포인트인지 밝히지 않음), FLUX.2 klein 9B·FLUX.2-dev와 그 VAE(비상업), Qwen-Image-2.1(Qwen Research License, 비상업), GFPGAN(비상업 부품).
+- 조사에서 비상업이나 맞지 않는 조건으로 나온 것: Mage-Flow-Edit(MIT지만 공식 저장소가 내려갔고 "연구 목적만"), MAT(CC BY-NC), FcF(NVIDIA 소스 라이선스), CodeFormer·DifFace(S-Lab), PromptIR·MPRNet·MIRNet-v2(Academic Public License), 4x-UltraSharp(CC BY-NC-SA), OpenModelDB의 CC-BY 모델, Potrace(GPL), imagetracerjs(Unlicense, 허용 목록 밖), StarVector(OpenRAIL 기반), OmniSVG 3B·4B(Qwen 연구 라이선스 기반), ZIM(CC BY-NC), MatAnyone(S-Lab), RMBG-1.4, RMBG-2.0(CC BY-NC), InsightFace 가중치, Sapiens v1, NVIDIA SegFormer 가중치, YOLO-World(GPL)·YOLOE/Ultralytics(AGPL), CodeFormer, Harmonizer, IC-Light v2, FLUX.1-dev·Fill-dev·Kontext-dev, SANA, SD 3.5(매출 기준).
 - 법무가 정할 것: Sapiens2(생체 처리·딥페이크 금지 조항이 몸 다듬기에 걸리는지), Apple Depth Pro, Moondream 3(BSL), 학습 데이터의 회색 지대(DIS5K, Objects365, ADE20K, FFHQ 등. 쓰기로 한 모델의 카드는 이것을 조건으로 두지 않음).
 
 **우리가 지킬 것**
@@ -86,6 +87,83 @@ SDXL Inpainting + Lightning/LCM(OpenRAIL++-M)도 상업 가능하지만 사용 �
 2. **desktop 묶음**: ONNX Runtime의 LICENSE와 ThirdPartyNotices, MediaPipe의 LICENSE, stable-diffusion.cpp·ggml의 MIT를 싣습니다.
 3. **테스트로 막습니다**: 카탈로그의 모델마다 `license`와 받는 저장소·커밋을 적고, Vitest가 허용 목록(Apache-2.0, MIT, BSD-3-Clause, MPL-2.0)에 없는 라이선스나 막은 체크포인트(위 "쓰지 않음")를 넣으면 실패합니다. 같은 이름에 비상업 크기가 있는 모델(Depth Anything)은 체크포인트 이름까지 봅니다.
 4. **생성의 안전**: Apache라 법적 의무는 아니지만 BFL이 권하는 대로 생성 결과에 성인물·아동 학대물 필터를 두고, 만든 그림에 출처 표시(C2PA)를 넣습니다.
+
+### 기능 → 모델 → 엔진에 들어가는 자리 (2026-10-08, 사용자: "포토샵·일러스트레이터 기능에서 쓸 수 있게, 그 기준으로")
+
+모델은 따로 쓰는 장난감이 아니라 포토샵·일러스트레이터의 기능을 돌립니다. 아래 표는 기능에서 시작해 어떤 모델이 필요한지(모델이 필요 없으면 그렇다고), 그 결과가 엔진의 어디(레이어, 마스크, 영역 모양, 편집, flow)에 들어가는지입니다. 카탈로그의 항목(`MODEL_ITEMS`)은 이 표의 "항목"이고, 항목의 `features`가 이 표의 기능 이름입니다. 파일마다 고정 URL·크기·sha256은 조사 노트에 있고(모두 받아서 HF LFS oid와 같은지 확인, 실행은 하지 않음), 카탈로그에 넣을 때 다시 봅니다.
+
+**포토샵: 고르기**
+
+| 기능 | 항목 | 모델 | 엔진에 들어가는 자리 |
+| --- | --- | --- | --- |
+| Select Subject, 배경 지우기 | cutout | BiRefNet_lite | 지금의 `subject`·`background` 마스크와 `subject` 영역. 레이어의 값에 모델 id: 예전 문서는 U²-Netp 그대로, 새 레이어는 BiRefNet. 마스크는 에셋 |
+| Object Selection(클릭·상자·올가미) | objects | SAM 2.1 small + 상자 안 BiRefNet_lite | 새 영역 모양 `object { points, box, upTo }`(add·subtract·intersect는 지금처럼). 256² 마스크를 상자로 키우고 경계를 BiRefNet으로 |
+| Object Selection(말: "빨간 차") | objects + words | Florence-2-base-ft → SAM 2.1 → BiRefNet | 대상 문법의 `"…"`. 장면이 후보 상자와 이름을 갖고, 에이전트가 "왼쪽/오른쪽"을 고름 |
+| Select Sky, Sky Replacement | depth | MoGe-2(무효 영역) + 색 검사, 경계는 ViTMatte | 대상 `sky`(장면 마스크). 새 하늘은 하늘 마스크의 이미지 레이어 + 앞쪽 색 맞춤 LUT, 또는 생성 채우기 |
+| Select and Mask / Refine Edge(머리카락, 베일) | matting | ViTMatte-B(D646) | 아무 거친 마스크(피사체·물체·하늘·브러시) → 침식·팽창으로 trimap → 알파. `pixels` 마스크 에셋. "Decontaminate colors"는 모델 없이(pymatting의 다단계 전경 추정, MIT) |
+| Focus Area | — | 모델 없음: 여러 크기의 선명도(라플라시안) + guided filter | 새 영역 모양 `focus { threshold }`, 워커가 `color`처럼 그림 |
+| Select People, 사람마다 | faces + parts | 얼굴 상자 + MediaPipe Selfie Multiclass(사람마다 자른 것), 몸 전체는 Florence "person" → SAM | 대상 `person:N` |
+
+**포토샵: 사람**
+
+| 기능 | 항목 | 모델 | 엔진에 들어가는 자리 |
+| --- | --- | --- | --- |
+| Face-Aware Liquify | faces | MediaPipe Face Landmarker + BlazeFace full-range(타일) | 지금의 `face` 레이어(만든 것). 작은 얼굴은 검출기 → 3배 상자 → 메시. 옆얼굴(60° 넘음)은 자세 행렬로 보이는 쪽 손잡이만 |
+| Smart Portrait의 부분(피부·눈썹·눈·입술·이·머리카락) | faces + parts | Selfie Multiclass(256, 원하면 512) + Hair Segmenter + 랜드마크 다각형 | 대상 `face:1.skin`·`.lips`·`.eyes`·`.brows`·`.teeth`·`hair`. 허용되는 얼굴 분할 모델은 없음(모두 CelebAMask-HQ·LaPa·HELEN). 귀·안경·목은 없음 |
+| Skin Smoothing | faces + parts | 모델 없음: 피부 마스크 + 주파수 분리(guided filter), 질감 비율이 슬라이더 | 새 `skin` pixel 레이어, `face` 레이어의 점을 씀. 잡티는 `heal` |
+| 머리 색 | parts + matting | Hair Segmenter → ViTMatte | 조정 레이어의 `hair` 마스크 |
+| 얼굴 복원(Super Zoom의 얼굴, 오래된 사진) | restore-faces | RestoreFormer++ | 얼굴마다 정렬 → 복원 → 되돌려 붙이는 pixel 레이어 |
+| 고르기 도움(culling) | faces | Face Landmarker의 blink + 눈 비율(EAR) + squint(셋을 함께, 한 장의 점수만 믿지 않음), 자세 행렬, 홍채 점, `mouthSmile*`; 흐림은 눈 부분 라플라시안 분산 | 레이어가 아니라 MCP `check` 같은 측정 |
+
+**포토샵: 지우기·키우기·복원**
+
+| 기능 | 항목 | 모델 | 엔진에 들어가는 자리 |
+| --- | --- | --- | --- |
+| Remove Tool, Content-Aware Fill(사람·물체·전선) | erase | Big-LaMa(웹·낮은 메모리는 MI-GAN), 받을 것 없는 PatchMatch | 지금의 `inpaint` 리터치 레이어에 방식 선택(모델·PatchMatch). 마스크 둘레를 잘라 512로 `context.infer`, 마스크 안에만 붙임. 영역은 레이어의 마스크라 선택·브러시·SAM 무엇이든 |
+| 큰 잡티 Spot Healing | erase | LaMa의 채움 + 우리 막(membrane) | `heal` 스팟: 작은 것은 지금처럼, 큰 획은 LaMa로 채운 것을 원본으로 |
+| Super Resolution / Super Zoom ×2·×4 | enlarge | Real-ESRGAN x2plus·x4plus(미리보기 realesr-general-x4v3) | `resize`에 방식(매끈하게·자세히), 자세히는 타일로 모델. 얼굴 켜면 얼굴마다 RestoreFormer++ |
+| Raw Details | enlarge | RealPLKSR ×2 → ½ | `denoise` 레이어의 "detail" |
+| AI Denoise, JPEG Artifacts Removal | clean | SCUNet real_psnr(FBCNN은 JPEG 품질 입력) | 새 `denoise` pixel 레이어(노이즈·JPEG 방식), 불투명도가 세기, 마스크·블렌드는 저절로. 크기에 따라 결과가 달라 원본 크기로 셈하고 줄여 보임 |
+| Shake Reduction | deblur | NAFNet-GoPro | 새 `deblur` pixel 레이어, 타일 |
+| Photo Restoration(긁힘·오래된 사진) | restore | 긁힘 검출(Microsoft "Bringing Old Photos Back to Life", MIT) → PatchMatch·LaMa → SCUNet → RestoreFormer++ → DDColor | **레시피**: 검출 결과가 `inpaint` 레이어의 픽셀 마스크, 그 위에 denoise·얼굴·색 레이어. 그 프로젝트의 얼굴 단계(dlib, 비상업 iBUG)는 쓰지 않음 |
+| Colorize | colorize | DDColor-tiny | 새 `colorize` pixel 레이어 |
+| Harmonization | harmonize | PCT-Net ViT(ONNX는 우리가), 없으면 Reinhard | 판 위의 pixel 레이어가 `context.under`로 배경을 읽고 판 내용에 픽셀마다 색 변환 |
+| Match Color | — | 모델 없음(Reinhard·히스토그램) | `prop.photos`로 참고 사진을 받는 pixel 레이어 |
+| Style Transfer | style | MicroAST(MIT, 1.9 MB, ONNX는 우리가) | 새 `stylize` 레이어, 스타일은 사진·에셋. 우리가 주는 스타일 그림은 공공 영역만 |
+| Auto Tone·Auto Color·화이트 밸런스 | — | 모델 없음(백분위 레벨, 포토샵의 "어두운 곳·밝은 곳 찾기", shades-of-gray) | 레이어가 아니라 `engine-director`의 편집: 사진을 재고 `levels`·`curve`·`adjust` 단계에 값을 써서 사람이 고칠 수 있게. 배운 모델은 모두 MIT-Adobe FiveK(상업적 이용 금지)로 배움 |
+
+**포토샵: 깊이·생성**
+
+| 기능 | 항목 | 모델 | 엔진에 들어가는 자리 |
+| --- | --- | --- | --- |
+| Lens Blur, Depth Blur | depth + cutout | MoGe-2 깊이 + BiRefNet 매트 | 새 `lens-blur` pixel 레이어(초점은 대상: 점이나 `subject`, 양은 짧은 변의 %, 조리개 날, 밝은 점 키우기). 깊이는 장면에 캐시하고 16비트 에셋으로 저장. 원본 크기로 guided filter 업샘플, 매트로 앞뒤를 나눠 흐려 후광 없음 |
+| Lighting Effects, 다시 비추기 | depth | MoGe-2 법선(정해진 계산: Lambert·Blinn-Phong) / klein 4B(생성) | 새 `relight` pixel 레이어(빛 방향·색·세기·주변광). 생성 쪽은 `generateFlow`. 허용되는 전용 모델 없음(IC-Light v1은 SD1.5 OpenRAIL, v2 비공개, LBM CC BY-NC) |
+| Generative Fill | generate | FLUX.2 klein 4B(stable-diffusion.cpp) | `generateFlow`(굽기 길): 창의 포트 `generate({ image, mask, prompt, seed, variants })` → 에셋 → 영역 선택의 마스크를 단 Pixels, Undo 하나 |
+| Generative Expand | generate | klein 4B | 캔버스 크기 단계 + 늘어난 테두리에 Generative Fill, 편집 하나 |
+| 배경 바꾸기 | cutout + generate | BiRefNet + klein 4B | 지우기는 지금의 `background` 마스크, 바꾸기는 피사체를 참고로 배경 생성 → 피사체 판을 위에 |
+| 참고 그림으로 생성, Landscape Mixer | generate | klein 4B(여러 그림 참고, 글로 고치기) | 다른 열린 사진을 `prop.photos`로 참고, 결과는 Strength(불투명도)가 있는 생성 레이어 |
+| 성인물 등 걸러내기 | safety | Freepik nsfw_image_detector(MIT, ONNX는 우리가) / AdamCodd ViT(Apache-2.0, ONNX 있음, 생성 그림에 약함) | 생성 결과마다. 열린 아동 학대물 분류기는 없음: klein의 안전 학습 + 이 필터 + 글 필터 |
+
+**일러스트레이터**
+
+| 기능 | 항목 | 모델 | 엔진에 들어가는 자리 |
+| --- | --- | --- | --- |
+| Image Trace | trace | 모델 없음: **VTracer** 1.0.0-alpha.4(WASM 668 KB, MIT; 비교에서 학습된 벡터화 모델들보다 충실도 높음) | `traceFlow`: 워커가 VTracer → `readSvg` → 색마다 경로 하나(`evenodd`)로 합쳐 `importSvgLayers`(400개 한도 때문에 합침), Undo 하나. 프리셋 logo(2–8색, cutout, simplify)·sketch(bw, adaptive)·photo(watershed 16–32색). 같은 포트로 영역 → 작업 경로(Make Work Path). npm 글루는 Node용이라 웹용으로 다시 빌드해 고정 |
+| Text to Vector | — | Claude가 SVG를 씀 → `open_image` → `importSvgLayers`(지금 됨). desktop에서 AI 없이는 klein 4B → BiRefNet → VTracer | 앞쪽은 받을 것 없음, 뒤쪽은 `generateFlow` 다음 `traceFlow`. 학습된 SVG 생성 모델(StarVector, OmniSVG, LLM4SVG …)은 라이선스나 기기 실행에서 모두 떨어짐 |
+| Retype(글꼴 찾기), 사진 속 글자 | ocr + fonts | PP-OCRv6 small 검출 9.9 MB + 인식 21.2 MB(한글은 v6 사전에 없어 korean_PP-OCRv5_mobile_rec 13.4 MB), Storia font-classify(MIT, 64 MB, Google Fonts 약 1,681 패밀리) | `retypeFlow`: OCR 상자·글 → 줄마다 글꼴 후보 20개 → 우리 `planText`·`outlineText`로 그려 맞춰 보기(크기·굵기·자간) → `layer:text`(`g:<family>`) + 원래 글자 밑은 `contentAwareFill`, Undo 하나. 먼저 `GOOGLE_FONTS`(지금 약 33개)를 Google Fonts 메타데이터에서 굵기까지 만들어야 함. 공식 PaddleOCR JS는 고정 안 된 URL과 BSL-1.0 `clipper-lib`라 우리 파이프라인(약 300줄)을 씀 |
+| Generative Recolor | — | 모델 없음: Claude가 팔레트를 고르고 OKLab에서 대응 | 순수 `recolor` 편집: 스키마의 `prop.color`·`prop.stops`(스타일 색까지)를 다 걸어 OKLab 군집 → 밝기 순서로 새 팔레트 → `check` 대비. 그림 레이어는 `lutFromFunction`의 팔레트 LUT 레이어 |
+| Pencil, Blob Brush, 모양 알아보기 | — | 모델 없음: paper.js `simplify`(이미 CDN), perfect-freehand 1.2.3(MIT), 우리 기하 맞춤(`core/shape-fit.ts`) | Pencil → `layer:path`. Blob Brush → 윤곽 → `combinePaths`로 같은 색과 합침. 맞춤은 닫힘·모서리·최소 제곱 타원(Fitzgibbon)으로 `layer:shape`, 아니면 단순화한 경로 |
+| Generative Shape Fill | generate | klein 4B(+ BiRefNet으로 투명) | 도형 상자 비율로 생성해 Pixels, 경로에 클립(`clip`) |
+| Text to Pattern | generate | klein 4B + `--circular` | 이어지는 타일을 에셋으로. 엔진에 무늬 채우기가 없어 `fillStyle: 'pattern'`(에셋 id, 크기)을 더해야 함 |
+| AI Mockup(물건 사진에 그림 붙이기) | objects + depth | SAM 2.1(면 클릭) + MoGe-2 점·법선 | 면의 3D 점을 평면에 맞추면 `distortStep`의 `corners`, 굽은 면이면 `warpStep`의 `WarpMesh`(8×8까지). 음영은 면 밝기의 high-pass를 곱하기 레이어로 그림에 클립 |
+
+**모델 하나가 여러 기능을**: LaMa(Remove, Content-Aware Fill, 큰 Spot Healing, 넓은 긁힘), SCUNet(Denoise, JPEG, 복원의 입자), Real-ESRGAN(Super Zoom이 노이즈·JPEG도 지움), RestoreFormer++(Super Zoom의 얼굴, 복원), MoGe-2(Lens Blur, 하늘, 다시 비추기, Mockup), SAM 2.1(Object Selection, 사람, Mockup의 면), klein 4B(채우기, 넓히기, 배경, Shape Fill, 무늬, Text to Vector), Florence-2(말로 고르기, 장면 목록, 글자 위치).
+
+**정할 것**
+
+1. **학습 데이터**: 모델 카드는 조건으로 두지 않지만 데이터의 약관이 배운 모델까지 막는 것이 있습니다: DIS5K("복사·가공 뒤에도 상업적 이용 금지"; BiRefNet, BEN2), CelebAMask-HQ("파생 데이터"; 얼굴 분할), Adobe Composition-1k(ViTMatte의 Comp-1k 변형), DIV2K("학술 연구만"; SCUNet, FBCNN, Real-ESRGAN), FFHQ(CC BY-NC-SA; RestoreFormer++), MIT-Adobe FiveK(자동 보정 모델 전부, PCT-Net의 일부 데이터), WIDER FACE(CC BY-NC-ND; YuNet), Places(LaMa, MI-GAN; 약관 미확인). 지금은 얼굴 분할에만 엄격하게 적용했습니다. 엄격하게 하면 남는 것은 만든 곳의 자기 데이터로 배운 모델(SAM 2.1, Florence-2 base(-ft 아님), MediaPipe, Depth Anything V2 Small, 아마 MoGe-2)뿐입니다.
+2. **깊이 모델의 크기**: "어디서나 같은 모델"이면 MoGe-2 ViT-B(419 MB) 하나, 웹 ViT-S(141 MB)와 desktop ViT-L(1.32 GB)을 다른 id로 두면 같은 문서의 깊이가 기기마다 다름.
+3. **우리가 다시 올리기**: ONNX의 대부분이 내려받기 0인 개인 저장소입니다(SceneWorks, Heliosoph, Saimon8420, edgetools, colpona, deepghs, jiabins0303 …). 출시 전에 원본 가중치에서 다시 변환해(저장소마다 변환 스크립트가 있음) 같은 출력인지 보고, 우리 HF 조직에 LICENSE·NOTICE와 함께 고정해 올립니다. 그 전에는 커밋·sha256으로 고정합니다.
 
 ### 실행 방식: 모델은 하나, 실행기는 플랫폼마다
 
@@ -100,7 +178,7 @@ SDXL Inpainting + Lightning/LCM(OpenRAIL++-M)도 상업 가능하지만 사용 �
 
 - stable-diffusion.cpp(MIT, C++)는 한 소스로 Metal·Vulkan·CUDA·CPU를 빌드하므로, OS마다 그 백엔드로 빌드한 바이너리를 앱에 싣습니다. Python은 싣지 않습니다(mflux는 Python이고 Mac 전용이라 쓰지 않음).
 - 실행기가 다르면 GPU의 부동소수점 때문에 숫자가 아주 조금 다릅니다. 카탈로그의 모델마다 테스트 벡터(작은 그림 몇 장, 기대 출력, 허용 오차)를 두고, 플랫폼의 계약 테스트처럼 모든 실행기가 통과합니다. 변형(얼굴 다듬기)은 점이 1–2 px 달라도 눈에 띄지 않게 매끈하게 만듭니다.
-- 가속기가 받지 못하는 연산은 CPU로 떨어집니다(CoreML·DirectML 모두. LaMa의 FFT가 위험). 모델과 플랫폼마다 재고, 너무 느린 조합은 카탈로그에 적어 그 기기에서 미리 "느립니다"라고 말합니다.
+- 가속기가 받지 못하는 연산은 CPU로 떨어집니다(CoreML·DirectML 모두. LaMa의 Carve ONNX에는 DFT 연산이 없어(FFT를 MatMul·Sin/Cos로 씀) 그 걱정은 없지만, Einsum은 CoreML에서 갈라질 수 있음). 모델과 플랫폼마다 재고, 너무 느린 조합은 카탈로그에 적어 그 기기에서 미리 "느립니다"라고 말합니다.
 
 **기기가 할 수 있는 것은 플랫폼이 말합니다.** `ModelStore`의 `device()`가 메모리, GPU와 그 메모리(VRAM 또는 통합 메모리), 쓸 수 있는 가속을 돌려주고, 카탈로그에 모델마다 적힌 요구와 맞춰 봅니다.
 
