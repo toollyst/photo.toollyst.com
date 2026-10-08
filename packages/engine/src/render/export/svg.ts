@@ -14,9 +14,8 @@ import {
   vectorMarkup,
 } from '../../svg/vectors';
 import { reading } from '../cache';
-import { createCanvas } from '../canvas';
-import { computeBoard, computeWith, pixelsAt } from '../pipeline';
-import { NO_SETTINGS, type Node, type PhotoState, type Work } from '../state';
+import { drawOnClear, pixelsAt } from '../pipeline';
+import type { PhotoState, Work } from '../state';
 import { baseMarkup, pictureMarkup } from '../svg';
 
 /*
@@ -31,25 +30,12 @@ async function svgPicture(
   image: Size,
   work: Work,
 ): Promise<string> {
-  const [blank] = createCanvas(image.width, image.height);
-  const clear: Node = {
-    bitmap: blank.transferToImageBitmap(),
-    settings: NO_SETTINGS,
-  };
   const jobs = photo.jobs.slice(part.start, part.end + 1);
+  const drawn = await drawOnClear(jobs, image, work, 1);
   try {
-    const computed = await reading([clear.bitmap], () =>
-      jobs[0].board
-        ? computeBoard(clear, jobs, work, 1)
-        : computeWith(clear, jobs[0], work, 1),
-    );
-    try {
-      return await pictureMarkup(computed.bitmap);
-    } finally {
-      if (computed.bitmap !== clear.bitmap) computed.bitmap.close();
-    }
+    return await pictureMarkup(drawn);
   } finally {
-    clear.bitmap.close();
+    drawn.close();
   }
 }
 

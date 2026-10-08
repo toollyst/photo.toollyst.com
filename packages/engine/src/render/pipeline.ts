@@ -238,28 +238,36 @@ function maskSources(
     asset: assetPixels,
     clip: async (id) => {
       const jobs = step.clips?.[id];
-      return jobs?.length ? drawAlone(jobs, size, work, scale) : null;
+      return jobs?.length ? drawOnClear(jobs, size, work, scale) : null;
     },
   };
 }
 
-/** `jobs` drawn on a clear picture `size` big: new pixels the caller closes. */
-export async function drawAlone(
+/**
+ * `jobs` drawn on a clear picture `size` big, a board's steps together as
+ * `compose` draws them, starting from the output `settings` given: new
+ * pixels the caller closes. What a clipping mask clips by, an SVG's
+ * pictures, and baked layers are drawn this way.
+ */
+export async function drawOnClear(
   jobs: StepJob[],
   size: Size,
   work: Work,
   scale: number,
+  settings: Settings = NO_SETTINGS,
 ): Promise<ImageBitmap> {
   const [blank] = createCanvas(size.width, size.height);
-  const clear: Node = {
-    bitmap: blank.transferToImageBitmap(),
-    settings: NO_SETTINGS,
-  };
-  const drawn = await reading([clear.bitmap], () =>
-    compose(clear, jobs, work, scale),
-  );
-  if (drawn.bitmap !== clear.bitmap) clear.bitmap.close();
-  return drawn.bitmap;
+  const clear: Node = { bitmap: blank.transferToImageBitmap(), settings };
+  try {
+    const drawn = await reading([clear.bitmap], () =>
+      compose(clear, jobs, work, scale),
+    );
+    if (drawn.bitmap !== clear.bitmap) clear.bitmap.close();
+    return drawn.bitmap;
+  } catch (error) {
+    clear.bitmap.close();
+    throw error;
+  }
 }
 
 /** Index of the first step of the board that step `index` is on. */

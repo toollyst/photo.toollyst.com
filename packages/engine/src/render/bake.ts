@@ -1,7 +1,7 @@
 import { areaCanvas, isEmptyMask } from './area';
 import { reading } from './cache';
 import { createCanvas } from './canvas';
-import { chainsOf, compose, drawAlone, pixelsAt } from './pipeline';
+import { chainsOf, compose, drawOnClear, pixelsAt } from './pipeline';
 import type { AreaJob, AreaReport, BakeReport, StepJob } from './protocol';
 import { sourceOf } from './sources';
 import { NO_SETTINGS, type Node, type PhotoState, type Work } from './state';
@@ -118,7 +118,7 @@ async function areaMask(
     return await reading([picture], () =>
       areaCanvas(area, picture, {
         status: work.status,
-        layer: (jobs) => drawAlone(jobs, picture, work, 1),
+        layer: (jobs) => drawOnClear(jobs, picture, work, 1),
         under: async (jobs, use) => {
           const sample = await underOf(photo, jobs, work);
           try {
@@ -171,35 +171,20 @@ export async function bake(
   const base = await underOf(photo, under, work);
   try {
     return await reading([base.node.bitmap], async () => {
-      const { width, height } = base.node.bitmap;
-      let start = base.node;
-      if (clear) {
-        const [blank] = createCanvas(width, height);
-        start = {
-          bitmap: blank.transferToImageBitmap(),
-          settings: base.node.settings,
-        };
-      }
+      const drawn = clear
+        ? await drawOnClear(draw, base.node.bitmap, work, 1, base.node.settings)
+        : (await compose(base.node, draw, work)).bitmap;
       try {
-        const result = await reading([start.bitmap], () =>
-          compose(start, draw, work),
-        );
+        if (!area) return await cutOut(drawn);
+        const mask = await reading([drawn], () => areaMask(photo, area, work));
+        const inside = keepInside(drawn, mask);
         try {
-          if (!area) return await cutOut(result.bitmap);
-          const mask = await reading([result.bitmap], () =>
-            areaMask(photo, area, work),
-          );
-          const inside = keepInside(result.bitmap, mask);
-          try {
-            return await cutOut(inside);
-          } finally {
-            inside.close();
-          }
+          return await cutOut(inside);
         } finally {
-          if (result.bitmap !== start.bitmap) result.bitmap.close();
+          inside.close();
         }
       } finally {
-        if (clear) start.bitmap.close();
+        if (clear || drawn !== base.node.bitmap) drawn.close();
       }
     });
   } finally {
