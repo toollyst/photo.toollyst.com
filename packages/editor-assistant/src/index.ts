@@ -21,7 +21,7 @@ export {
   windowDirector,
 } from './model/director';
 export { useAiOverlayOpen } from './model/scene';
-export { agentsPanel, connectionsPanel } from './panel';
+export { agentsPanel } from './panel';
 
 /**
  * Serves the outside agents of the distribution's AgentHost (the desktop

@@ -103,4 +103,6 @@ export const editorBeginner: Messages = {
   Export: '내보내기',
   Show: '표시',
   All: '전체',
+  Looks: '스타일',
+  Story: '스토리',
 };

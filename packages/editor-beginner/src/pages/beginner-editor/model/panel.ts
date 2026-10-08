@@ -12,16 +12,4 @@ export const beginnerPanel = definePanel({
   title: msg('Editor'),
   icon: ImageIcon,
   places: { editor: BeginnerEditor },
-  shortcuts: {
-    title: msg('Editor'),
-    keys: [
-      ['V', msg('Select')],
-      ['+', msg('Add')],
-      ['T', msg('Text')],
-      ['L', msg('Looks')],
-      ['C', msg('Crop')],
-      ['⌘Z / ⇧⌘Z', msg('Undo / Redo')],
-      ['Esc', msg('Leave painting, cropping or a panel')],
-    ],
-  },
 });

@@ -61,12 +61,6 @@ export type Host = {
   /** Where the editor runs, in words; the web's when not given. */
   words?: HostWords;
   /**
-   * The views it offers: Quick and Pro on the web (the default); one view
-   * (the desktop app: Pro) hides the switch and fixes the view. The page's
-   * <html data-app-view> must then name it, for the first paint.
-   */
-  views?: readonly ('quick' | 'pro')[];
-  /**
    * The languages it has pages in: English at the root, the others under
    * their code ("/ko"). Only English when not given, and nowhere to switch.
    */
@@ -91,10 +85,6 @@ export function useHostNavigate(): (href: string) => void {
   const useNavigate = host?.useNavigate ?? useReload;
   return useNavigate();
 }
-
-/** The views the host offers, Quick first when both. */
-export const hostViews = (): readonly ('quick' | 'pro')[] =>
-  host?.views?.length ? host.views : ['quick', 'pro'];
 
 /** The languages the host has pages in. */
 export const hostLocales = (): readonly Locale[] => host?.locales ?? ['en'];

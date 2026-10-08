@@ -11,11 +11,4 @@ export const homePanel = definePanel({
   icon: HouseIcon,
   places: { home: HomeScreen },
   overlay: HomeDialogs,
-  shortcuts: {
-    title: msg('Home'),
-    keys: [
-      ['⌘O', msg('Open a photo')],
-      ['⌘N', msg('New canvas')],
-    ],
-  },
 });

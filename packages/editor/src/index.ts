@@ -84,7 +84,6 @@ export {
   removeArea,
   retouchStroke,
 } from './features/add-layer';
-export { useAppViewStore } from './features/app-view';
 // Area selections and clipping masks; no screen offers them yet.
 export {
   type AreaOutcome,
@@ -253,14 +252,9 @@ export {
   useProposalStore,
 } from './features/proposal';
 export {
-  leaveSamples,
   loadSampleCatalog,
   openSampleProject,
-  SAMPLE_SECTIONS,
   type SampleEntry,
-  type SampleUse,
-  showSamples,
-  useSamplesStore,
 } from './features/samples';
 export { useFeedbackStore } from './features/send-feedback';
 export {
@@ -282,13 +276,6 @@ export {
   useWorkSaveText,
   type WorkSaveState,
 } from './features/works';
-export {
-  isPaneShown,
-  showCanvas,
-  showNewStep,
-  showTools,
-  useLayoutStore,
-} from './features/workspace-layout';
 // The shell and its panels.
 export { StudioShell } from './pages/studio';
 // Small things everyone uses.
@@ -331,10 +318,7 @@ export {
   type PlaceName,
   type PlaceProps,
   placeFilled,
-  type RunCommand,
   registerPanels,
-  type ShortcutGroup,
-  windowPanels,
 } from './shared/panels';
 export { Panel, scrollAreaClass } from './shared/ui/panel';
 // The photo's stage: what is picked, dragged and shown for the selection.
