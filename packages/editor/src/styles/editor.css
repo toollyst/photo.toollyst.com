@@ -13,7 +13,7 @@
   --histogram-red: oklch(0.63 0.22 27);
   --histogram-green: oklch(0.65 0.18 145);
   --histogram-blue: oklch(0.55 0.2 260);
-  /* The studio is dark only (release 1); these keep light mode readable. */
+  /* The studio's own tokens in light; `.dark` below sets the design's dark. */
   --faint: oklch(0.6 0 0);
   --deep: var(--background);
   --dot: oklch(0 0 0 / 8%);
@@ -36,9 +36,9 @@
 }
 
 /*
- * The studio's dark look (release 1 is dark only): the design's colors set
- * as shadcn's own tokens, so every shadcn component and every portal (menus,
- * dialogs, toasts) wears them. Unlayered after the ui stylesheet, so these
+ * The studio's dark look: the design's colors set as shadcn's own tokens,
+ * so every shadcn component and every portal (menus, dialogs, toasts)
+ * wears them. Unlayered after the ui stylesheet, so these
  * win over its `.dark`.
  */
 .dark {

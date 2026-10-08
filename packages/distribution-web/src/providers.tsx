@@ -15,10 +15,10 @@ export function WebProviders({
 }) {
   return (
     <LocaleProvider locale={locale}>
-      {/* Dark only in release 1 (docs/release-plan.md §5). */}
       <ThemeProvider
         attribute="class"
-        forcedTheme="dark"
+        defaultTheme="system"
+        enableSystem
         disableTransitionOnChange
       >
         <TooltipProvider>

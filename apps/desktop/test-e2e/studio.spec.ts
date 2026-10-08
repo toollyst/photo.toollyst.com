@@ -11,21 +11,24 @@ import {
 /*
  * The app is the studio (docs/release-plan.md): Home while nothing is open,
  * the Beginner editor once a photo is, the AI at Home's top and at the
- * dock's end. Dark only.
+ * dock's end. Light or dark, as the system is.
  */
 
 const RED: [number, number, number] = [200, 40, 40];
 
-test('the app opens on Home, dark from the first paint', async ({ page }) => {
-  // The page as it is served, before any script: dark already.
-  const served = await page.evaluate(async () => (await fetch('/')).text());
-  expect(served).toMatch(/<html[^>]*class="dark[ "]/);
-  expect(
-    await page.evaluate(() => ({
+test('the app opens on Home, light or dark as the system is', async ({
+  page,
+}) => {
+  const theme = () =>
+    page.evaluate(() => ({
       dark: document.documentElement.classList.contains('dark'),
       scheme: getComputedStyle(document.documentElement).colorScheme,
-    })),
-  ).toEqual({ dark: true, scheme: 'dark' });
+    }));
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.reload();
+    await expect.poll(theme).toEqual({ dark: scheme === 'dark', scheme });
+  }
 
   const home = page.getByRole('region', { name: 'Home' });
   await expect(

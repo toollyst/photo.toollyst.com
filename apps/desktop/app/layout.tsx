@@ -12,10 +12,11 @@ export const metadata: Metadata = {
   title: 'Toollyst Photo',
 };
 
-// Dark only, as the studio is (the design's background).
 export const viewport: Viewport = {
-  themeColor: '#0e0e12',
-  colorScheme: 'dark',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0e0e12' },
+  ],
 };
 
 export default function RootLayout({
@@ -24,11 +25,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className="dark h-full antialiased"
-    >
+    <html lang="en" suppressHydrationWarning className="h-full antialiased">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
