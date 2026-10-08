@@ -78,6 +78,8 @@ export {
   drawPath,
   drawShape,
   paintStroke,
+  placePictureFile,
+  placePictureFromPicker,
   placeText,
   removeArea,
   retouchStroke,

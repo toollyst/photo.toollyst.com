@@ -125,7 +125,7 @@ export {
   stepRefs,
   stepsAreHeavy,
 } from './jobs';
-export { addLayer, nextLayerName } from './layers';
+export { addLayer, nextLayerName, placePicture } from './layers';
 export {
   drawnAspect,
   drawnPlacement,
