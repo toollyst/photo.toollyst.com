@@ -23,6 +23,8 @@ async function canvas(page: Page) {
     height: 400,
     background: '#ffffff',
     name: null,
+    pages: null,
+    gap: null,
   });
   await expect(ui(page).photoRows).toHaveCount(1);
 }

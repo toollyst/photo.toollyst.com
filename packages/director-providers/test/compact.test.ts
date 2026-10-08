@@ -176,6 +176,8 @@ describe('checking a photo by its numbers', () => {
       height: 1350,
       background: '#1d3557',
       name: 'Poster',
+      pages: null,
+      gap: null,
     });
     await call('add_layer', {
       photoId: null,
@@ -198,6 +200,8 @@ describe('checking a photo by its numbers', () => {
       height: 1000,
       background: '#ffffff',
       name: null,
+      pages: null,
+      gap: null,
     });
     const add = async (values: ReturnType<typeof text>) =>
       (await call('add_layer', { photoId: null, ...values })).data

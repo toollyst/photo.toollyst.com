@@ -257,6 +257,16 @@ const CAPABILITIES: {
     names: ['width', 'height', 'background'],
   },
   {
+    what: 'a document of several pages at once',
+    tool: 'new_canvas',
+    names: ['pages', 'gap'],
+  },
+  {
+    what: 'a design’s pages (artboards)',
+    tool: 'artboards',
+    names: ['"list"', '"add"', '"remove"', '"change"', 'which', 'rect', 'gap'],
+  },
+  {
     what: 'open a picture brought along',
     tool: 'open_image',
     names: ['data', 'image/vnd.adobe.photoshop'],

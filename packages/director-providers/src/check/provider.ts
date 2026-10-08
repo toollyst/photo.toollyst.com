@@ -14,6 +14,7 @@ import {
 } from '@photo/director';
 import { plainText, type Size, valuesOf } from '@photo/engine';
 import {
+  artboardsOf,
   type LayoutFinding,
   layoutFindings,
   type PhotoDocument,
@@ -66,7 +67,9 @@ const MOST = 12;
 
 const RANK = [
   'outside',
+  'off-artboard',
   'clipped',
+  'artboard-edge',
   'overflow',
   'broken-word',
   'contrast',
@@ -142,6 +145,8 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
             ...(text ? { text } : {}),
           })),
           frame,
+          undefined,
+          artboardsOf(document)?.boards,
         ).map((finding: LayoutFinding) =>
           'ids' in finding
             ? { ...finding, what: finding.ids.map(named) }

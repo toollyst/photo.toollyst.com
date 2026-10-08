@@ -18,6 +18,8 @@ async function canvasWithShape(page: Page) {
     height: 800,
     background: '#ffffff',
     name: null,
+    pages: null,
+    gap: null,
   });
   await expect(ui(page).photoRows).toHaveCount(1);
   await callTool(
@@ -174,6 +176,8 @@ test('each photo keeps its own zoom for the visit', async ({ page }) => {
     height: 400,
     background: '#000000',
     name: null,
+    pages: null,
+    gap: null,
   });
   await expect(ui(page).photoRows).toHaveCount(2);
   await expect(stage(page)).not.toHaveAttribute('data-zoom', '2');

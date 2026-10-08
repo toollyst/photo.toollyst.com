@@ -16,6 +16,8 @@ async function square(page: Page): Promise<string> {
     height: 400,
     background: '#ffffff',
     name: null,
+    pages: null,
+    gap: null,
   });
   await expect(ui(page).photoRows).toHaveCount(1);
   const added = await callTool(

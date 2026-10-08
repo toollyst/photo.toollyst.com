@@ -57,6 +57,8 @@ test('⌘K starts one too, and an agent can', async ({ page }) => {
     height: 720,
     background: '#ff0000',
     name: 'Thumbnail',
+    pages: null,
+    gap: null,
   });
   expect(made.data.photoId).toEqual(expect.any(String));
   await expect(page.getByText('Test agent started a canvas')).toBeVisible();

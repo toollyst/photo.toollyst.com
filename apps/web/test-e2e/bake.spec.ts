@@ -24,6 +24,8 @@ async function poster(page: Page) {
     height: 300,
     background: '#ffffff',
     name: 'poster',
+    pages: null,
+    gap: null,
   });
   await expect(ui(page).photoRows).toHaveCount(1);
   const add = async (values: Record<string, unknown>) =>

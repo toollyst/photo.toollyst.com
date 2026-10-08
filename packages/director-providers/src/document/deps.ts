@@ -113,6 +113,9 @@ export type PhotoOpening = {
       height: number;
       background: string;
       name?: string;
+      /** Pages of `width` × `height`, as artboards `gap` pixels apart. */
+      pages?: number;
+      gap?: number;
     },
   ): Promise<string>;
   /**

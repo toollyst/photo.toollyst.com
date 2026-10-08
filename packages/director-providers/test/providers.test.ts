@@ -970,6 +970,8 @@ describe('photos as documents', () => {
         height: 1920,
         background: 'transparent',
         name: 'Story',
+        pages: null,
+        gap: null,
       })
     ).data;
     expect(made.photoId).toEqual(expect.any(String));
@@ -983,6 +985,8 @@ describe('photos as documents', () => {
       height: 10,
       background: '#ffffff',
       name: null,
+      pages: null,
+      gap: null,
     });
     expect(huge.text).toContain('width');
     const color = await call('new_canvas', {
@@ -990,6 +994,8 @@ describe('photos as documents', () => {
       height: 10,
       background: 'blue',
       name: null,
+      pages: null,
+      gap: null,
     });
     expect(color.result.isError).toBe(true);
   });

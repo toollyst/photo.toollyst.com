@@ -174,6 +174,8 @@ test('dropping a Photoshop file opens it as layers too', async ({ page }) => {
     height: 300,
     background: '#ffffff',
     name: 'poster',
+    pages: null,
+    gap: null,
   });
   await expect(ui(page).photoRows).toHaveCount(1);
   await dragFiles(ui(page).canvas, [psdFile('dropped.psd')], 'drop');
@@ -224,6 +226,8 @@ test('a photo saves as a Photoshop file with a layer for each layer', async ({
     height: 300,
     background: '#ffffff',
     name: 'poster',
+    pages: null,
+    gap: null,
   });
   const { layerId } = (
     await callTool(

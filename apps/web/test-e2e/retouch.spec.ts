@@ -21,6 +21,8 @@ async function canvas(
     height: 300,
     background,
     name: 'retouch',
+    pages: null,
+    gap: null,
   });
   await expect(ui(page).photoRows).toHaveCount(1);
   if (!shape) return;

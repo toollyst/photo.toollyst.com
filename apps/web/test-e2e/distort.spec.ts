@@ -24,6 +24,8 @@ async function canvases(page: Page) {
       height: 200,
       background: '#ff0000',
       name: 'red',
+      pages: null,
+      gap: null,
     })
   ).data.photoId as string;
   const white = (
@@ -32,6 +34,8 @@ async function canvases(page: Page) {
       height: 300,
       background: '#ffffff',
       name: 'white',
+      pages: null,
+      gap: null,
     })
   ).data.photoId as string;
   await expect(ui(page).photoRows).toHaveCount(2);

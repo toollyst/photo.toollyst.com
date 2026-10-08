@@ -70,7 +70,7 @@ export const FileFormatInput = z
   .enum(['svg', 'pdf', 'project', 'psd'])
   .nullable()
   .describe(
-    'null: the file Download saves. "svg": shapes, paths and fills on top as vectors, text and pictures on top as pictures of their own, the rest as one picture. "pdf": the same as a one-page vector PDF the size of the photo (text with a shadow as a picture). "project": a .toollyst file, every layer editable (open_file opens it). "psd": a Photoshop file, a layer per layer, and the whole picture.',
+    'null: the file Download saves. "svg": shapes, paths and fills on top as vectors, text and pictures on top as pictures of their own, the rest as one picture (artboards: a ZIP). "pdf": the same as a vector PDF, a page the size of the photo or each artboard (text with a shadow as a picture). "project": a .toollyst file, every layer editable (open_file opens it). "psd": a Photoshop file, a layer per layer, and the whole picture.',
   );
 
 /** How big the finished image is. */
@@ -239,7 +239,7 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
       name: 'export',
       title: 'Get the finished file',
       description:
-        'The finished file as Download saves it (an image in the format its export settings chose, JPEG when none; its PDF; a ZIP when split), or as SVG or the project. Not what is still proposed. Returns an embedded resource, with name, type and size.',
+        'The finished file as Download saves it (an image in the format its export settings chose, JPEG when none; its PDF; a ZIP when split or with artboards), or as SVG or the project. Not what is still proposed. Returns an embedded resource, with name, type and size.',
       scope: 'render',
       readOnly: true,
       input: z
