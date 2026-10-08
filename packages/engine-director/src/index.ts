@@ -97,7 +97,7 @@ export {
   ungroup,
   updateStepValues,
 } from './edits';
-export { clipJobs, drawsVectors, jobOf, jobsOf, stepRefs } from './jobs';
+export { aloneJobs, drawsVectors, jobOf, jobsOf, stepRefs } from './jobs';
 export { addLayer, nextLayerName } from './layers';
 export {
   type LayoutFinding,

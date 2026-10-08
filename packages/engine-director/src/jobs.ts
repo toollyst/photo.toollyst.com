@@ -1,13 +1,14 @@
 import {
   atStrength,
   isLookOnly,
+  layerKindOf,
   materialize,
   photoRefs,
   type StepJob,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
+import type { PhotoDocument, Step, StepGroup } from './document';
 import { BOARD_TOOL, isStepOn } from './read';
 
 /** Other photos these steps read, e.g. the photos in a collage. */
@@ -22,7 +23,7 @@ export function stepRefs(steps: Step[]): string[] {
  * A step as the render worker sees it. `enabled` is false when it or its
  * group is bypassed. A group's strength dials down the steps that are only a
  * look. With the photo's `steps`, a clipping mask carries what it clips by
- * (`clipJobs`); `seen` are the ids already being resolved, so clips that
+ * (`aloneJobs`); `seen` are the ids already being resolved, so clips that
  * name each other end.
  */
 export function jobOf(
@@ -47,11 +48,9 @@ export function jobOf(
       const by = layer.props.maskLayer;
       if (layer.props.mask !== 'layer' || typeof by !== 'string') continue;
       if (!by || own.has(by) || by in clips) continue;
-      const jobs = clipJobs(
-        { steps: photo.steps, groups: photo.groups },
-        by,
-        new Set([...own, by]),
-      );
+      const jobs = aloneJobs({ steps: photo.steps, groups: photo.groups }, by, {
+        seen: new Set([...own, by]),
+      });
       if (jobs.length) clips[by] = jobs;
     }
   }
@@ -68,38 +67,81 @@ export function jobOf(
   };
 }
 
+/** A job drawn on its own, not as part of a board. */
+export const loose = ({
+  board: _board,
+  boardFrom: _from,
+  ...job
+}: StepJob): StepJob => job;
+
+/** A manual layer's step as it draws at full strength, without its mask. */
+const unmixed = (step: Step): Step =>
+  layerKindOf(step.toolId)
+    ? {
+        ...step,
+        values: {
+          ...step.values,
+          opacity: 100,
+          blend: 'source-over',
+          mask: 'none',
+        },
+      }
+    : step;
+
+/** The groups with `group`, and the recipe it is in, shown. */
+function shownGroups(
+  groups: PhotoDocument['groups'],
+  group: StepGroup,
+): PhotoDocument['groups'] {
+  const shown = { ...groups, [group.id]: { ...group, enabled: true } };
+  const parent = group.parentId ? groups[group.parentId] : undefined;
+  if (parent) shown[parent.id] = { ...parent, enabled: true };
+  return shown;
+}
+
 /**
- * What a clip by `id` draws: a step on its own, or a whole layer (its
- * group id, or its own step's id) as a board. Shown even when hidden: a
- * layer can be only a clip. Empty when there is no such step or layer.
+ * What one layer draws on its own: a step, or a whole layer (its group id,
+ * or its own step's id). Shown even when hidden: a layer can be only a
+ * clip. As a clip takes it, a layer draws as a board (with its own
+ * opacity, blend and mask) and a step as it mixes; `unmixed`, as a bake
+ * or a copy takes it, a layer's contents draw loose and a manual layer's
+ * step at full strength without its mask. Empty when there is no such
+ * step or layer, or nothing on it.
  */
-export function clipJobs(
+export function aloneJobs(
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   id: string,
-  seen: ReadonlySet<string> = new Set([id]),
+  {
+    unmixed: bare = false,
+    seen = new Set([id]),
+  }: { unmixed?: boolean; seen?: ReadonlySet<string> } = {},
 ): StepJob[] {
   const step = photo.steps.find((each) => each.id === id);
   const groupId =
     step?.toolId === BOARD_TOOL ? step.groupId : step ? undefined : id;
   const group = groupId ? photo.groups[groupId] : undefined;
   if (group?.board) {
-    const groups = { ...photo.groups, [group.id]: { ...group, enabled: true } };
-    const parent = group.parentId ? groups[group.parentId] : undefined;
-    if (parent) groups[parent.id] = { ...parent, enabled: true };
-    const shown = { steps: photo.steps, groups };
-    return photo.steps
-      .filter((each) => each.groupId === group.id)
-      .map((each) =>
-        jobOf(
-          shown,
-          each.toolId === BOARD_TOOL ? { ...each, enabled: true } : each,
-          seen,
-        ),
-      );
+    const shown = {
+      steps: photo.steps,
+      groups: shownGroups(photo.groups, group),
+    };
+    const steps = photo.steps.filter((each) => each.groupId === group.id);
+    if (bare) {
+      return steps
+        .filter((each) => each.toolId !== BOARD_TOOL)
+        .map((each) => loose(jobOf(shown, each, seen)));
+    }
+    return steps.map((each) =>
+      jobOf(
+        shown,
+        each.toolId === BOARD_TOOL ? { ...each, enabled: true } : each,
+        seen,
+      ),
+    );
   }
   if (!step) return [];
-  const { board: _board, boardFrom: _from, ...job } = jobOf(photo, step, seen);
-  return [{ ...job, enabled: true }];
+  const job = jobOf(photo, bare ? unmixed(step) : step, seen);
+  return [{ ...loose(job), enabled: true }];
 }
 
 /** The photo's steps as the render worker runs them, in order. */

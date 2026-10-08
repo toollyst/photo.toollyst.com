@@ -15,7 +15,6 @@ import {
   type PathOp,
   type Rect,
   type Size,
-  type StepJob,
   shapePath,
   stableStringify,
 } from '@photo/engine';
@@ -23,12 +22,18 @@ import { getTool } from '@photo/engine-tools';
 
 import { type Baked, type BakePlan, BITMAP_TOOL } from './bake';
 import { maskStepOf } from './clip';
-import type { PhotoDocument, Step } from './document';
+import type { PhotoDocument } from './document';
 import { type Edit, toolSteps } from './edit';
-import { clipJobs, jobOf } from './jobs';
+import { aloneJobs, jobOf } from './jobs';
 import { addLayer, nextLayerName } from './layers';
 import { placePath } from './place';
-import { BOARD_TOOL, groupSpan, outerGroupId, zoneSpans } from './read';
+import {
+  BOARD_TOOL,
+  groupSpan,
+  outerGroupId,
+  stepIndex,
+  zoneSpans,
+} from './read';
 
 /*
  * Area selections (the model is the engine's `Area`): making and combining
@@ -144,11 +149,11 @@ function shapeJob(
 ): AreaShapeJob {
   switch (shape.kind) {
     case 'layer':
-      return { kind: 'layer', jobs: clipJobs(photo, shape.id) };
+      return { kind: 'layer', jobs: aloneJobs(photo, shape.id) };
     case 'subject':
     case 'color': {
       const { from, upTo, ...rest } = shape;
-      if (from) return { ...rest, jobs: clipJobs(photo, from) };
+      if (from) return { ...rest, jobs: aloneJobs(photo, from) };
       // The picture as it showed when selected, while layers came since.
       const at = upTo ? photo.steps.findIndex((step) => step.id === upTo) : -1;
       const end = zoneSpans(photo).layer[1];
@@ -490,21 +495,6 @@ export function fillArea(
   return made && { ...made, label: 'Fill selection' };
 }
 
-/** A job drawn on its own, not as part of a board. */
-const loose = ({ board: _board, boardFrom: _from, ...job }: StepJob) => job;
-
-/** A manual layer drawn as it is, at full strength, without its mask. */
-const unmixed = (step: Step): Step => ({
-  ...step,
-  enabled: true,
-  values: step.toolId.startsWith('layer:')
-    ? { ...step.values, opacity: 100, blend: 'source-over', mask: 'none' }
-    : step.values,
-});
-
-const indexOf = (photo: PhotoDocument, id: string) =>
-  photo.steps.findIndex((step) => step.id === id);
-
 const samePlan = (a: BakePlan | null, b: BakePlan) =>
   !!a && stableStringify(a) === stableStringify(b);
 
@@ -517,13 +507,13 @@ export function erasePlan(
   photo: PhotoDocument,
   stepId: string,
 ): BakePlan | null {
-  const at = indexOf(photo, stepId);
+  const at = stepIndex(photo, stepId);
   const step = photo.steps[at];
   if (!photo.area || step?.toolId !== BITMAP_TOOL) return null;
   const outside = { ...photo.area, invert: !photo.area.invert };
   return {
     under: photo.steps.slice(0, at).map((each) => jobOf(photo, each)),
-    draw: [loose(jobOf(photo, unmixed(step)))],
+    draw: aloneJobs(photo, stepId, { unmixed: true }),
     clear: true,
     area: areaJob(photo, outside) ?? undefined,
   };
@@ -574,30 +564,6 @@ export function eraseInArea(
   };
 }
 
-/** The steps a layer is drawn from alone: a step, or a layer's contents. */
-function drawnAlone(
-  photo: PhotoDocument,
-  id: string,
-): { steps: Step[]; jobs: StepJob[] } | null {
-  const step = photo.steps.find((each) => each.id === id);
-  const groupId =
-    step?.toolId === BOARD_TOOL ? step.groupId : step ? undefined : id;
-  const group = groupId ? photo.groups[groupId] : undefined;
-  if (group?.board) {
-    const groups = { ...photo.groups, [group.id]: { ...group, enabled: true } };
-    const steps = photo.steps.filter((each) => each.groupId === group.id);
-    const contents = steps.filter((each) => each.toolId !== BOARD_TOOL);
-    return {
-      steps,
-      jobs: contents.map((each) =>
-        loose(jobOf({ steps: photo.steps, groups }, each)),
-      ),
-    };
-  }
-  if (!step) return null;
-  return { steps: [step], jobs: [loose(jobOf(photo, unmixed(step)))] };
-}
-
 /**
  * What the worker bakes to copy the selection to a new layer: what shows
  * (as Copy Merged does), or one layer alone (`from`, a step or a layer's
@@ -607,12 +573,15 @@ export function copyPlan(photo: PhotoDocument, from?: string): BakePlan | null {
   const area = areaJob(photo);
   if (!area) return null;
   if (!from) return { under: area.under, draw: [], clear: false, area };
-  const alone = drawnAlone(photo, from);
-  if (!alone?.jobs.length) return null;
-  const at = indexOf(photo, alone.steps[0].id);
+  const draw = aloneJobs(photo, from, { unmixed: true });
+  if (!draw.length) return null;
+  // Under the step, or under the layer's own step (its first).
+  const at = photo.steps.findIndex(
+    (each) => each.id === from || each.groupId === from,
+  );
   return {
     under: photo.steps.slice(0, at).map((each) => jobOf(photo, each)),
-    draw: alone.jobs,
+    draw,
     clear: true,
     area,
   };
@@ -627,7 +596,7 @@ function after(photo: PhotoDocument, id: string | undefined): number {
   if (!step) return zoneSpans(photo).layer[1] - 1;
   const outer = outerGroupId(photo.groups, step);
   const span = outer ? groupSpan(photo, outer) : null;
-  return span ? span.end : indexOf(photo, step.id);
+  return span ? span.end : stepIndex(photo, step.id);
 }
 
 /**
