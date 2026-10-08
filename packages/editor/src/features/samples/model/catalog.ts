@@ -1,4 +1,4 @@
-import { openProject } from '../../../entities/photo';
+import { openProject, usePhotoStore } from '../../../entities/photo';
 import { cdnConfig } from '../../../shared/config/cdn';
 
 /** Where the samples are: a list and, beside it, each one's project file and picture. */
@@ -68,5 +68,8 @@ export async function loadSampleCatalog(): Promise<SampleEntry[]> {
 export async function openSampleProject(sample: SampleEntry): Promise<string> {
   const response = await fetch(sample.file);
   if (!response.ok) throw new Error('The sample could not be loaded.');
-  return openProject(await response.blob());
+  const photoId = await openProject(await response.blob());
+  // Nothing selected, whatever its maker last touched: its card comes first.
+  usePhotoStore.getState().select(photoId, { kind: 'output' });
+  return photoId;
 }

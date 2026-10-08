@@ -93,6 +93,15 @@ test('a sample made with AI shows its request, and replays how it was made', asy
   await expect(page.getByText('Sample · made with AI')).toBeVisible();
 });
 
+test('a sample opens with nothing selected: its card comes first', async ({
+  page,
+}) => {
+  // Its last step added text, which was selected as it was made.
+  await openSample(page, /^Beach poster, made with AI/);
+  await expect(page.getByText('Sample · made with AI')).toBeVisible();
+  await expect(ui(page).selectionBar).toHaveCount(0);
+});
+
 test('on the web, Make one with my photo leads to the Mac app', async ({
   page,
 }) => {
