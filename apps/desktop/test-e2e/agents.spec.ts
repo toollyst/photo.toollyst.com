@@ -45,10 +45,19 @@ test('a paired agent sees the open photos, and its edit waits for Accept', async
     'Connections · Claude Code connected',
   );
 
+  // A few tools are listed (the desktop app's picture of its window among
+  // them); every other one is still called by name, and is run's method.
   const tools = (await agent.listTools()).map((tool) => tool.name);
   expect(tools).toEqual(
-    expect.arrayContaining(['list_photos', 'add_tool', 'render_photo']),
+    expect.arrayContaining([
+      'list_photos',
+      'run',
+      'help',
+      'render_photo',
+      'capture_window',
+    ]),
   );
+  expect(tools).not.toContain('add_tool');
   const photos = await agent.callTool('list_photos');
   expect(JSON.stringify(photos.structuredContent)).toContain('red.png');
 

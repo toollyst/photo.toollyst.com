@@ -184,3 +184,54 @@ test('a script has no network, and cannot make code to get some', async ({
   expect(imported.isError).toBe(true);
   expect(imported.data.error).toContain('cannot import');
 });
+
+test('an agent sees a few tools, and finds and does the rest with help and run', async ({
+  page,
+}) => {
+  const listed = await page.evaluate(async () =>
+    (
+      await (
+        window as unknown as {
+          __photoE2E: { listTools(): Promise<{ name: string }[]> };
+        }
+      ).__photoE2E.listTools()
+    ).map((tool) => tool.name),
+  );
+  expect(listed).toEqual([
+    'list_photos',
+    'get_photo',
+    'render_photo',
+    'export',
+    'check',
+    'run',
+    'help',
+  ]);
+  const index = await callTool(page, 'help', { topic: null }, 'ask');
+  expect(index.text).toContain(
+    'addLayer({ photoId?, toolId, values?, layerId? })',
+  );
+  const fields = await callTool(page, 'help', { topic: 'blur-image' }, 'ask');
+  expect(fields.text).toContain('radius?: number');
+
+  const { stepsPanel } = ui(page);
+  const rows = stepsPanel.getByRole('listitem');
+  const { bar, accept } = proposal(page);
+  const done = await run(
+    page,
+    `
+      const blur = await photo.addTool({ toolId: 'blur-image', values: { radius: 3 } });
+      await photo.setValues({ stepId: blur.stepId, props: { 'blur.opacity': 60 } });
+      await photo.addLayer({
+        toolId: 'layer:paint',
+        values: { strokes: [{ points: [0.1, 0.5, 0.9, 0.5], size: 4, erase: false, color: '#00ff00', soft: null }] },
+      });
+      return (await photo.getPhoto({ detail: 'layers' })).layers.length;
+    `,
+  );
+  expect(done.isError).toBeFalsy();
+  expect(done.data.value).toBe(2);
+  await expect(bar).toContainText('3 proposed changes');
+  await accept.click();
+  await expect(bar).toBeHidden();
+  await expect.poll(() => rows.count()).toBeGreaterThan(2);
+});
