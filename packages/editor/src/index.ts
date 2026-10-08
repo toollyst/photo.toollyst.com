@@ -153,6 +153,7 @@ export {
   usePicked,
 } from './features/edit-steps';
 export { startTour, useFirstVisitTour } from './features/guided-tour';
+export { tracePhoto } from './features/image-trace';
 export {
   CANVAS_SIZES,
   type CanvasBackground,
