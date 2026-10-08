@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { pathExtent } from '../../src/core/vector-path';
+import { type PathData, pathExtent } from '../../src/core/vector-path';
 import { parsePathData, parseTransform } from '../../src/svg/import/geometry';
 import { readSvg, type SvgItem } from '../../src/svg/import/read';
 import { parseColor, parseStyleSheet } from '../../src/svg/import/style';
@@ -213,7 +213,8 @@ describe('reading an SVG file', () => {
       href: 'data:image/png;base64,iVBORw0KGgo=',
       box: { cx: 15, cy: 10, width: 20, height: 10 },
     });
-    expect(drawing.skipped).toContain('clip paths');
+    // A clip path that isn't there clips nothing, as browsers draw it.
+    expect(drawing.skipped).not.toContain('clip paths');
   });
 
   it('reads lines of text from tspans, and rotated or skewed parts', () => {
@@ -237,5 +238,91 @@ describe('reading an SVG file', () => {
 
   it('refuses a file that is not SVG', () => {
     expect(() => readSvg('<html></html>')).toThrow(/Not an SVG file/);
+  });
+});
+
+describe('clip paths', () => {
+  const drawing = readSvg(`<svg width="100" height="100">
+    <defs>
+      <clipPath id="frame"><rect x="10" y="10" width="30" height="20"/></clipPath>
+      <clipPath id="round" clipPathUnits="objectBoundingBox"><circle cx="0.5" cy="0.5" r="0.5"/></clipPath>
+      <clipPath id="words"><text x="0" y="10">Hi</text></clipPath>
+    </defs>
+    <g id="Framed" clip-path="url(#frame)" transform="translate(5 0)"><rect width="50" height="50"/></g>
+    <rect id="Pill" x="20" y="20" width="40" height="20" clip-path="url(#round)"/>
+    <g id="Deep"><g clip-path="url(#frame)"><rect id="Inner" x="0" y="0" width="80" height="80" clip-path="url(#round)"/><rect id="Outer" width="10" height="10"/></g></g>
+    <rect id="Worded" width="10" height="10" clip-path="url(#words)"/>
+  </svg>`);
+  const group = (name: string) =>
+    drawing.groups.find((each) => each.name === name);
+  const item = (name: string) =>
+    drawing.groups
+      .flatMap((each) => each.items)
+      .find((each) => each.name === name) as SvgItem;
+  const extent = (path: PathData | undefined) => {
+    const { x, y, width, height } = pathExtent(path ?? []);
+    return [x, y, width, height].map((n) => Math.round(n * 1000) / 1000 + 0);
+  };
+
+  it('keeps a top-level group’s clip path on its layer, in its user space', () => {
+    // The group's own transform moves its clip too.
+    expect(extent(group('Framed')?.clip)).toEqual([15, 10, 30, 20]);
+    expect(group('Framed')?.items[0].clip).toBeUndefined();
+  });
+
+  it('keeps an item’s clip path, sized to the item for bounding-box units', () => {
+    expect(extent(item('Pill').clip)).toEqual([20, 20, 40, 20]);
+    expect(item('Pill').clip?.every((subpath) => subpath.closed)).toBe(true);
+  });
+
+  it('passes a group’s clip down to its items, the inner one kept within another', () => {
+    expect(extent(item('Outer').clip)).toEqual([10, 10, 30, 20]);
+    expect(extent(item('Inner').clip)).toEqual([0, 0, 80, 80]);
+    expect(drawing.skipped).toContain(
+      'clip paths within clip paths (the inner one is kept)',
+    );
+  });
+
+  it('says so when a clip path has no outline to keep', () => {
+    expect(item('Worded').clip).toBeUndefined();
+    expect(drawing.skipped).toContain('clip paths');
+  });
+});
+
+describe('radial gradients', () => {
+  const read = (attrs: string) =>
+    readSvg(`<svg width="100" height="100">
+      <radialGradient id="glow" ${attrs}><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#000000"/></radialGradient>
+      <circle cx="50" cy="50" r="40" fill="url(#glow)"/>
+    </svg>`);
+
+  it('come in as radial fills from the middle out', () => {
+    const drawing = read('');
+    const circle = drawing.groups[0].items[0];
+    expect(circle.type === 'shape' && circle.fill).toEqual({
+      kind: 'radial',
+      from: '#ffffff',
+      to: '#000000',
+      opacity: 1,
+    });
+    expect(drawing.skipped).toEqual([]);
+  });
+
+  it('match in user space when they sit on the middle', () => {
+    const drawing = read(
+      'gradientUnits="userSpaceOnUse" cx="50" cy="50" r="40"',
+    );
+    expect(drawing.skipped).toEqual([]);
+  });
+
+  it('say so when they sit off the middle', () => {
+    const drawing = read('cx="0.3" fx="0.2"');
+    const circle = drawing.groups[0].items[0];
+    expect(circle.type === 'shape' && circle.fill).toMatchObject({
+      kind: 'radial',
+    });
+    expect(drawing.skipped).toEqual([
+      'radial gradients off the middle (drawn from the middle)',
+    ]);
   });
 });
