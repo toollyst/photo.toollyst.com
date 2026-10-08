@@ -1,4 +1,5 @@
 import { placementBox } from '../core/geometry';
+import { placementSvg } from '../core/placement';
 import type { Size } from '../core/types';
 import { tracePath } from '../core/vector-path';
 import { getLayerSpec } from '../layers';
@@ -103,12 +104,6 @@ function outline(
   });
 }
 
-/** A layer's box: its centre and turn, as a group's transform. */
-const turned = (cx: number, cy: number, angle: number) =>
-  `translate(${n(cx)} ${n(cy)})${
-    angle ? ` rotate(${n((angle * 180) / Math.PI)})` : ''
-  }`;
-
 function shapeMarkup(
   props: PropsOf<typeof shape.props>,
   image: Size,
@@ -127,7 +122,7 @@ function shapeMarkup(
       cap: 'round',
     });
     return {
-      transform: turned(box.cx, box.cy, box.angle),
+      transform: placementSvg(props.placement, box.cx, box.cy, n),
       defs: '',
       body: `<path d="${writer.d}" fill="none"${stroke}/>`,
     };
@@ -140,7 +135,7 @@ function shapeMarkup(
   const stroke =
     line > 0 ? outline(props.stroke, line, props.dash, { join: 'round' }) : '';
   return {
-    transform: turned(box.cx, box.cy, box.angle),
+    transform: placementSvg(props.placement, box.cx, box.cy, n),
     defs: fill.defs,
     body: `<path d="${writer.d}"${fill.attrs}${stroke}/>`,
   };
@@ -180,7 +175,7 @@ function pathMarkup(
       ? outline(props.stroke, line, props.dash, { join: 'round', cap: 'round' })
       : '';
   return {
-    transform: turned(box.cx, box.cy, box.angle),
+    transform: placementSvg(props.placement, box.cx, box.cy, n),
     defs: fill.defs,
     body: `<path d="${writer.d}"${fill.attrs}${rule}${stroke}/>`,
   };

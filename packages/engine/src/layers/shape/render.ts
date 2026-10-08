@@ -1,4 +1,5 @@
 import { placementBox } from '../../core/geometry';
+import { placeContext } from '../../core/placement';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
 import { dashes, gradientFill } from '../paint';
@@ -17,8 +18,7 @@ export const renderShape: LayerRenderer<typeof shape.props> = (
   const line = (props.strokeWidth / 100) * Math.min(input.width, input.height);
   const corner = (props.radius / 100) * Math.min(w, h);
 
-  ctx.translate(box.cx, box.cy);
-  ctx.rotate(box.angle);
+  placeContext(ctx, props.placement, input);
   ctx.beginPath();
   if (props.shape === 'line') {
     // Across the middle of the box; at least a hairline so it shows.

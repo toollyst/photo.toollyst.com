@@ -1,7 +1,15 @@
 import { CURVE_CHANNELS, normalizeCurve } from '../core/curve';
 import { clamp, clampPlacement, clampRect, FULL_RECT } from '../core/geometry';
 import { LUT_BYTES } from '../core/lut';
-import type { Curve, Line, Lut, Placement, Rect, Stroke } from '../core/types';
+import type {
+  Curve,
+  Line,
+  LiquifyMode,
+  Lut,
+  Placement,
+  Rect,
+  Stroke,
+} from '../core/types';
 import { normalizePath, type PathData } from '../core/vector-path';
 
 /*
@@ -229,12 +237,19 @@ const MAX_POINTS = 4000;
 
 const round4 = (n: number) => Math.round(n * 10000) / 10000;
 
+/** What a liquify stroke can do (`LiquifyMode`). */
+export const LIQUIFY_MODES: readonly LiquifyMode[] = [
+  'push',
+  'bloat',
+  'pucker',
+  'twirl',
+  'restore',
+];
+
 function normalizeStroke(value: unknown): Stroke | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { erase, size, points, color, soft, from } = value as Record<
-    string,
-    unknown
-  >;
+  const { erase, size, points, color, soft, from, mode, strength } =
+    value as Record<string, unknown>;
   if (!Array.isArray(points) || !Number.isFinite(size)) return null;
   const xy = points
     .slice(0, MAX_POINTS * 2)
@@ -256,6 +271,12 @@ function normalizeStroke(value: unknown): Stroke | null {
             y: round4(clamp(from.y, -0.5, 1.5)),
           },
         }
+      : {}),
+    ...(LIQUIFY_MODES.includes(mode as LiquifyMode)
+      ? { mode: mode as LiquifyMode }
+      : {}),
+    ...(Number.isFinite(strength)
+      ? { strength: clamp(strength as number, 1, 100) }
       : {}),
   };
 }

@@ -1,7 +1,9 @@
 import {
   clampPlacement,
   editRequest,
+  isDistorted,
   type Placement,
+  placementBounds,
   type Rect,
   type Size,
 } from '@photo/engine';
@@ -27,8 +29,14 @@ export type GroupTransform = {
 
 const SQUARE: Size = { width: 1, height: 1 };
 
-/** The upright bounds of a turned box, in 0–1 units of a frame of `size`. */
+/**
+ * The upright bounds of a turned box, in 0–1 units of a frame of `size`:
+ * of what it draws, when it is also slanted or bent.
+ */
 export function turnedBounds(box: Placement, size: Size = SQUARE): Rect {
+  if (box.skewX || box.skewY || isDistorted(box)) {
+    return placementBounds(box, size);
+  }
   const w = box.width * size.width;
   const h = box.height * size.height;
   const angle = (box.rotation * Math.PI) / 180;
@@ -96,7 +104,9 @@ export function transformBox(box: Placement, how: GroupTransform): Placement {
     x = mx + (dx * Math.cos(turn) - dy * Math.sin(turn)) / size.width;
     y = my + (dx * Math.sin(turn) + dy * Math.cos(turn)) / size.height;
   }
+  // Mirror, slant, corners and warp go with the box.
   return clampPlacement({
+    ...box,
     x: x - width / 2,
     y: y - height / 2,
     width,

@@ -15,8 +15,11 @@ import {
 import {
   type AnyTool,
   type FormValues,
+  fieldSpec,
   layerKindOf,
   PATH_OPS,
+  type Placement,
+  placementExtras,
   propAt,
 } from '@photo/engine';
 import {
@@ -67,6 +70,7 @@ import { z } from 'zod';
 import { propInput, toolFields } from '../schema';
 import type { DocumentDeps } from './deps';
 import { describeDiff } from './describe';
+import { distortTools } from './distort';
 import { PhotoId, photoOf } from './target';
 
 const Values = z
@@ -463,6 +467,16 @@ export function writeTools(deps: DocumentDeps): Tool[] {
           }
           const found = toolOf(step.toolId);
           const given = checked(found, values);
+          // A box set anew keeps its mirror, slant and bend (reshape changes them).
+          for (const [key, value] of Object.entries(given)) {
+            const old = step.values[key];
+            if (fieldSpec(found, key).type === 'transform' && old) {
+              given[key] = {
+                ...(value as Placement),
+                ...placementExtras(old as Placement),
+              };
+            }
+          }
           const paths = checkedProps(found, props ?? {});
           const set = Object.keys(given).length
             ? updateStepValues(photo, step.id, { ...step.values, ...given })
@@ -951,5 +965,6 @@ export function writeTools(deps: DocumentDeps): Tool[] {
         });
       },
     }),
+    ...distortTools(deps, { edit, added }),
   ];
 }

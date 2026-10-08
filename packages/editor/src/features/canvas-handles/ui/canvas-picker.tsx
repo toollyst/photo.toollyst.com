@@ -1,6 +1,11 @@
 'use client';
 
-import type { Placement, Rect, Size } from '@photo/engine';
+import {
+  type Placement,
+  placementCss,
+  type Rect,
+  type Size,
+} from '@photo/engine';
 import { useState } from 'react';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
@@ -212,7 +217,7 @@ export function CanvasPicker({
               top: `${item.placement.y * 100}%`,
               width: `${item.placement.width * 100}%`,
               height: `${item.placement.height * 100}%`,
-              transform: `rotate(${item.placement.rotation}deg)`,
+              transform: placementCss(item.placement),
             }}
           />
         ))}
@@ -224,7 +229,7 @@ export function CanvasPicker({
             top: `${shown.placement.y * 100}%`,
             width: `${shown.placement.width * 100}%`,
             height: `${shown.placement.height * 100}%`,
-            transform: `rotate(${shown.placement.rotation}deg)`,
+            transform: placementCss(shown.placement),
           }}
         >
           <span className="absolute bottom-full left-0 mb-1 rounded-md bg-brand px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-brand-foreground">

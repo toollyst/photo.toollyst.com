@@ -1,4 +1,5 @@
 import { placementBox } from '../../core/geometry';
+import { placeContext } from '../../core/placement';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
 import { ensureFont } from './fonts';
@@ -96,8 +97,7 @@ export const renderText: LayerRenderer<typeof text.props> = async (
 
   if (!props.repeat && props.position === 'free') {
     const box = placementBox(props.placement, input);
-    context.translate(box.cx, box.cy);
-    context.rotate(box.angle);
+    placeContext(context, props.placement, input);
     if (props.fit === 'wrap') {
       // A paragraph: its size set, its lines broken at the box's width.
       const px = (short * props.size) / 100;

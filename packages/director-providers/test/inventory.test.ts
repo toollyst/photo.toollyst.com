@@ -222,6 +222,16 @@ const CAPABILITIES: {
     names: ['to', 'by', 'scale', 'rotate'],
   },
   {
+    what: 'flip, skew, perspective and warp',
+    tool: 'reshape',
+    names: ['flip', 'skew', 'corners', 'warp'],
+  },
+  {
+    what: 'liquify',
+    tool: 'liquify',
+    names: ['"push"', '"bloat"', '"pucker"', '"twirl"', '"restore"', 'stepId'],
+  },
+  {
     what: 'retouch: clone, heal, remove, dodge and burn',
     tool: 'retouch',
     names: [

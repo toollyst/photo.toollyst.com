@@ -2,8 +2,14 @@
 
 import {
   clampPlacement,
+  cornersOnImage,
   fitAspect,
+  isDistorted,
+  moveCorner,
   type Placement,
+  placementCss,
+  placementLinear,
+  placementOutline,
   type Size,
 } from '@photo/engine';
 import { useRef, useState } from 'react';
@@ -45,13 +51,22 @@ type Point = { x: number; y: number };
 type Box = { cx: number; cy: number; w: number; h: number; angle: number };
 type Area = { width: number; height: number };
 type Guides = { x?: number; y?: number };
-type Gesture = 'move' | 'resize' | 'turn';
+type Gesture = 'move' | 'resize' | 'turn' | 'distort';
+/** What a box keeps while it moves, sizes and turns: its slant, mirror, corners and warp. */
+type Extras = Omit<Placement, 'x' | 'y' | 'width' | 'height' | 'rotation'>;
 /** What a drag is changing, shown by the pointer while it lasts. */
-type Readout = { gesture: Gesture; placement: Placement; at: Point };
+type Readout = {
+  gesture: Gesture;
+  placement: Placement;
+  at: Point;
+  /** A dragged corner, in pixels of the image. */
+  corner?: Point;
+};
 
 /** The numbers a drag changes, in pixels of the image when known. */
-function readoutText({ gesture, placement }: Readout, image?: Size) {
+function readoutText({ gesture, placement, corner }: Readout, image?: Size) {
   if (gesture === 'turn') return `${Math.round(placement.rotation)}°`;
+  if (corner) return `X ${Math.round(corner.x)} · Y ${Math.round(corner.y)} px`;
   const w = image?.width ?? 100;
   const h = image?.height ?? 100;
   const unit = image ? ' px' : '%';
@@ -68,8 +83,9 @@ const toBox = (p: Placement, area: Area): Box => ({
   angle: (p.rotation * Math.PI) / 180,
 });
 
-const fromBox = (box: Box, area: Area): Placement =>
+const fromBox = (box: Box, area: Area, extras: Extras): Placement =>
   clampPlacement({
+    ...extras,
     x: (box.cx - box.w / 2) / area.width,
     y: (box.cy - box.h / 2) / area.height,
     width: box.w / area.width,
@@ -77,26 +93,52 @@ const fromBox = (box: Box, area: Area): Placement =>
     rotation: (box.angle * 180) / Math.PI,
   });
 
-/** Turns a vector by `angle` radians. */
-const turn = (v: Point, angle: number): Point => ({
-  x: v.x * Math.cos(angle) - v.y * Math.sin(angle),
-  y: v.x * Math.sin(angle) + v.y * Math.cos(angle),
-});
+/** The box's turn and slant on a vector (its mirror draws the same outline). */
+const outlineMap = (angle: number, extras: Extras) =>
+  placementLinear({
+    x: 0,
+    y: 0,
+    width: 1,
+    height: 1,
+    rotation: (angle * 180) / Math.PI,
+    skewX: extras.skewX,
+    skewY: extras.skewY,
+  });
+
+/** Turns (and slants) a vector, or with `back` undoes it. */
+function turn(v: Point, angle: number, extras: Extras, back = false): Point {
+  const [a, b, c, d] = outlineMap(angle, extras);
+  if (!back) return { x: a * v.x + c * v.y, y: b * v.x + d * v.y };
+  const det = a * d - b * c || 1;
+  return {
+    x: (d * v.x - c * v.y) / det,
+    y: (-b * v.x + a * v.y) / det,
+  };
+}
 
 /**
  * Resizes around the opposite side, which stays put, in the box's own turned
  * frame. Corners keep the proportions unless `free`.
  */
-function resize(handle: Resize, start: Box, point: Point, free: boolean): Box {
+function resize(
+  handle: Resize,
+  start: Box,
+  point: Point,
+  free: boolean,
+  extras: Extras,
+): Box {
   const [sx, sy] = SIGNS[handle];
   const anchorOffset = turn(
     { x: (-sx * start.w) / 2, y: (-sy * start.h) / 2 },
     start.angle,
+    extras,
   );
   const anchor = { x: start.cx + anchorOffset.x, y: start.cy + anchorOffset.y };
   const local = turn(
     { x: point.x - anchor.x, y: point.y - anchor.y },
-    -start.angle,
+    start.angle,
+    extras,
+    true,
   );
   let w = sx ? Math.max(MIN_SIDE, sx * local.x) : start.w;
   let h = sy ? Math.max(MIN_SIDE, sy * local.y) : start.h;
@@ -105,7 +147,11 @@ function resize(handle: Resize, start: Box, point: Point, free: boolean): Box {
     w = start.w * scale;
     h = start.h * scale;
   }
-  const centerOffset = turn({ x: (sx * w) / 2, y: (sy * h) / 2 }, start.angle);
+  const centerOffset = turn(
+    { x: (sx * w) / 2, y: (sy * h) / 2 },
+    start.angle,
+    extras,
+  );
   return {
     ...start,
     w,
@@ -148,6 +194,12 @@ type TransformHandlesProps = {
   aspect?: number;
   /** The image the box is on, in pixels, to keep `aspect` true. */
   image?: Size;
+  /**
+   * It draws a picture (image, Pixels): ⌘- or Ctrl-dragging a corner puts
+   * that corner of the picture anywhere (perspective, as Photoshop's
+   * Distort). Once bent, its corners show and drag the same way.
+   */
+  bends?: boolean;
   label: string;
   onChange: (placement: Placement) => void;
 };
@@ -155,21 +207,36 @@ type TransformHandlesProps = {
 /**
  * A box to move, resize and turn an overlay on the canvas, drawn over the
  * result. Arrow keys move it, Alt with arrow keys resizes it, [ and ] turn it.
+ * A slanted or mirrored box keeps its slant and mirror; a picture's corners
+ * are ⌘-dragged into perspective.
  */
 export function TransformHandles({
   placement: stored,
   aspect = 0,
   image,
+  bends = false,
   label,
   onChange,
 }: TransformHandlesProps) {
   const t = useT();
-  const keepShape = aspect > 0 && !!image;
+  const bent = isDistorted(stored);
+  // A bent picture fills its box, whatever its shape.
+  const keepShape = aspect > 0 && !!image && !bent;
   // The box as drawn: the stored one, shrunk to the picture's shape.
   const placement: Placement =
     keepShape && image
-      ? { ...fitAspect(stored, aspect, image), rotation: stored.rotation }
+      ? { ...stored, ...fitAspect(stored, aspect, image) }
       : stored;
+  // The image's pixels (a square while it is not known).
+  const frame = image ?? { width: 1, height: 1 };
+  const {
+    x: _x,
+    y: _y,
+    width: _w,
+    height: _h,
+    rotation: _r,
+    ...extras
+  } = placement;
   const areaRef = useRef<HTMLDivElement>(null);
   const [guides, setGuides] = useState<Guides>({});
   const [readout, setReadout] = useState<Readout | null>(null);
@@ -204,7 +271,7 @@ export function TransformHandles({
         const next = update(start, point, origin, e);
         const box = 'box' in next ? next.box : next;
         setGuides('guides' in next ? next.guides : {});
-        const placement = fromBox(box, area);
+        const placement = fromBox(box, area, extras);
         setReadout({ gesture, placement, at: point });
         onChange(placement);
       };
@@ -230,8 +297,80 @@ export function TransformHandles({
   );
   const startResize = (handle: Resize) =>
     drag('resize', (start, point, _origin, e) =>
-      resize(handle, start, point, !keepShape && e.shiftKey),
+      resize(handle, start, point, !keepShape && e.shiftKey, extras),
     );
+
+  /**
+   * Drags the picture's corner `index` (0 top left, clockwise) to the
+   * pointer, the others staying: perspective, one undo per drag.
+   */
+  const startDistort = (index: number) => (event: React.PointerEvent) => {
+    const areaElement = areaRef.current;
+    if (!areaElement || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const target = event.currentTarget as HTMLElement;
+    target.setPointerCapture(event.pointerId);
+    const bounds = areaElement.getBoundingClientRect();
+    const size = image ?? { width: bounds.width, height: bounds.height };
+    // Bending starts from the box as drawn: a picture kept whole is its box.
+    const start = placement;
+    const onMove = (e: PointerEvent) => {
+      const at = { x: e.clientX - bounds.left, y: e.clientY - bounds.top };
+      const next = moveCorner(
+        start,
+        index,
+        { x: at.x / bounds.width, y: at.y / bounds.height },
+        size,
+      );
+      if (!next) return;
+      setReadout({
+        gesture: 'distort',
+        placement: next,
+        at,
+        corner: {
+          x: (at.x / bounds.width) * size.width,
+          y: (at.y / bounds.height) * size.height,
+        },
+      });
+      onChange(clampPlacement(next));
+    };
+    target.addEventListener('pointermove', onMove);
+    target.addEventListener(
+      'pointerup',
+      () => {
+        target.removeEventListener('pointermove', onMove);
+        setReadout(null);
+      },
+      { once: true },
+    );
+  };
+
+  /** The picture corner nearest a box corner handle, for ⌘-dragging it. */
+  const cornerAt = (handle: Resize) => {
+    const [sx, sy] = SIGNS[handle];
+    // Handles are drawn unmirrored; the picture's corners are mirrored.
+    const hx = placement.flipX ? (1 - sx) / 2 : (sx + 1) / 2;
+    const hy = placement.flipY ? (1 - sy) / 2 : (sy + 1) / 2;
+    const quad = placement.corners ?? [0, 0, 1, 0, 1, 1, 0, 1];
+    let best = 0;
+    let far = Infinity;
+    for (let i = 0; i < 4; i++) {
+      const d = Math.hypot(quad[i * 2] - hx, quad[i * 2 + 1] - hy);
+      if (d < far) {
+        far = d;
+        best = i;
+      }
+    }
+    return best;
+  };
+  const onCorner = (handle: Resize) => {
+    const sizing = startResize(handle);
+    return (event: React.PointerEvent) =>
+      bends && handle.length === 2 && (event.metaKey || event.ctrlKey)
+        ? startDistort(cornerAt(handle))(event)
+        : sizing(event);
+  };
   const startTurn = drag('turn', (start, point, _origin, e) => {
     let degrees =
       (Math.atan2(point.y - start.cy, point.x - start.cx) * 180) / Math.PI + 90;
@@ -345,7 +484,7 @@ export function TransformHandles({
           top: `${placement.y * 100}%`,
           width: `${placement.width * 100}%`,
           height: `${placement.height * 100}%`,
-          transform: `rotate(${placement.rotation}deg)`,
+          transform: placementCss(placement),
         }}
       >
         {/* The turn handle, on a short stem above the top edge. */}
@@ -367,7 +506,7 @@ export function TransformHandles({
             <span
               key={handle}
               aria-hidden="true"
-              onPointerDown={startResize(handle)}
+              onPointerDown={onCorner(handle)}
               className={cn(
                 'absolute grid size-7 -translate-1/2 cursor-pointer place-items-center',
                 POSITIONS[handle],
@@ -382,6 +521,46 @@ export function TransformHandles({
             </span>
           ))}
       </button>
+      {bent ? (
+        // What a bent picture covers, and (in perspective) its corners to drag.
+        <svg
+          aria-hidden="true"
+          className="absolute inset-0 size-full overflow-visible"
+          viewBox="0 0 1 1"
+          preserveAspectRatio="none"
+        >
+          <polygon
+            points={placementOutline(placement, frame)
+              .map(([x, y]) => `${x / frame.width},${y / frame.height}`)
+              .join(' ')}
+            fill="none"
+            stroke="white"
+            strokeWidth={1}
+            strokeDasharray="4 3"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      ) : null}
+      {bends && placement.corners && !placement.warp
+        ? [0, 1, 2, 3].map((index) => {
+            const corners = cornersOnImage(placement, frame);
+            return (
+              <span
+                key={index}
+                aria-hidden="true"
+                data-testid="perspective-corner"
+                onPointerDown={startDistort(index)}
+                className="pointer-events-auto absolute grid size-7 -translate-1/2 cursor-crosshair place-items-center"
+                style={{
+                  left: `${corners[index * 2] * 100}%`,
+                  top: `${corners[index * 2 + 1] * 100}%`,
+                }}
+              >
+                <span className="block size-2.5 rounded-full border border-black/30 bg-white shadow-sm" />
+              </span>
+            );
+          })
+        : null}
     </div>
   );
 }

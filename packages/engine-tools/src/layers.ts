@@ -49,6 +49,7 @@ import {
   SwatchBookIcon,
   TypeIcon,
   WandSparklesIcon,
+  WavesIcon,
 } from 'lucide-react';
 
 import { fitName, listChanges, signed } from './labels';
@@ -162,6 +163,14 @@ const LOOKS: Partial<Record<string, Look>> = {
         : t('Open an image too'),
   },
   path: { name: 'Path', icon: PenToolIcon },
+  liquify: {
+    name: 'Liquify',
+    icon: WavesIcon,
+    lead: (values, t) => {
+      const count = (values.strokes as unknown[]).length;
+      return count === 1 ? t('1 stroke') : t('{count} strokes', { count });
+    },
+  },
   bitmap: {
     name: 'Pixels',
     icon: Grid3x3Icon,

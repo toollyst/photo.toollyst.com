@@ -1,0 +1,239 @@
+import {
+  editRequest,
+  fitAspect,
+  flipPlacement,
+  isDistorted,
+  materialize,
+  PICTURE_KINDS,
+  type Placement,
+  placementExtras,
+  type Size,
+  type Stroke,
+  valuesOf,
+  type WarpMesh,
+  withCorners,
+  withWarp,
+} from '@photo/engine';
+import { getTool } from '@photo/engine-tools';
+
+import { placedBox, placedOf } from './align';
+import type { PhotoDocument, Step } from './document';
+import type { Edit } from './edit';
+import { placedBounds } from './transform';
+
+/*
+ * Mirror, slant, perspective, warp and liquify as edits. The math is the
+ * engine's (`core/placement.ts`, `render/liquify.ts`); these only find the
+ * boxes and write them back, one undo each.
+ */
+
+/** Which way to mirror: left to right, or top to bottom. */
+export type FlipAxis = 'horizontal' | 'vertical';
+
+/** The liquify layer added by hand. */
+export const LIQUIFY_TOOL = 'layer:liquify';
+
+/** The steps given new boxes, as an edit; null when none changed. */
+function writeBoxes(
+  photo: PhotoDocument,
+  moved: Map<string, [path: string, box: Placement]>,
+  label: string,
+  key?: string,
+): Edit | null {
+  if (!moved.size) return null;
+  return {
+    label,
+    steps: photo.steps.map((step) => {
+      const change = moved.get(step.id);
+      const tool = getTool(step.toolId);
+      return change && tool
+        ? { ...step, ...editRequest(tool, step, change[0], change[1]) }
+        : step;
+    }),
+    selection: photo.selection,
+    ...(key ? { key, live: true } : {}),
+    result: undefined,
+  };
+}
+
+const same = (a: Placement, b: Placement) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Mirrors the items of `ids` (steps, or groups standing for the steps on
+ * them) as one, about the middle of the box around them all, as Photoshop's
+ * Flip Horizontal does to a selection: each box moves to its mirrored spot
+ * and its picture, text or shape is drawn mirrored. One item mirrors in
+ * place. `size` is the frame in pixels, for the box around turned items.
+ */
+export function flipSteps(
+  photo: PhotoDocument,
+  ids: readonly string[],
+  axis: FlipAxis,
+  size?: Size,
+): Edit | null {
+  const items = placedOf(photo, ids);
+  const bounds = placedBounds(photo, ids, size);
+  if (!items.length || !bounds) return null;
+  const about =
+    axis === 'horizontal'
+      ? bounds.x + bounds.width / 2
+      : bounds.y + bounds.height / 2;
+  const moved = new Map<string, [string, Placement]>();
+  for (const { step, path, box } of items) {
+    moved.set(step.id, [path, flipPlacement(box, axis, about)]);
+  }
+  return writeBoxes(
+    photo,
+    moved,
+    axis === 'horizontal' ? 'Flip horizontal' : 'Flip vertical',
+  );
+}
+
+/**
+ * Slants each item of `ids` about its own middle: `x` degrees leans its
+ * verticals (positive to the right at the bottom), `y` its horizontals
+ * (positive down at the right), −80 to 80. Left out, a slant stays as it is.
+ */
+export function skewSteps(
+  photo: PhotoDocument,
+  ids: readonly string[],
+  skew: { x?: number; y?: number },
+): Edit | null {
+  const moved = new Map<string, [string, Placement]>();
+  for (const { step, path, box } of placedOf(photo, ids)) {
+    const next: Placement = {
+      ...box,
+      ...(skew.x !== undefined ? { skewX: skew.x } : {}),
+      ...(skew.y !== undefined ? { skewY: skew.y } : {}),
+    };
+    const kept = { ...next, ...placementExtras(next) };
+    if (!kept.skewX) delete kept.skewX;
+    if (!kept.skewY) delete kept.skewY;
+    if (!same(kept, box)) moved.set(step.id, [path, kept]);
+  }
+  return writeBoxes(photo, moved, 'Skew');
+}
+
+/** A step that draws a picture in a box: an image or Pixels layer. */
+function pictureOf(photo: PhotoDocument, stepId: string) {
+  const step = photo.steps.find((each) => each.id === stepId);
+  if (!step) return null;
+  const tool = getTool(step.toolId);
+  const [first] = tool ? materialize(tool, step) : [];
+  if (!first || !PICTURE_KINDS.includes(first.kind)) return null;
+  const placed = placedBox(step);
+  return placed ? { step, first, ...placed } : null;
+}
+
+/** Whether perspective and warp work on a step: it draws a picture. */
+export const isBendable = (photo: PhotoDocument, stepId: string) =>
+  !!pictureOf(photo, stepId);
+
+/**
+ * The box a picture starts bending from: a picture kept whole (an image
+ * fitted to its box) gets the box of what shows, `aspect` being its width
+ * over height in pixels, so its corners are the picture's.
+ */
+function startBox(
+  first: { props: Record<string, unknown> },
+  box: Placement,
+  frame: Size,
+  aspect?: number,
+): Placement {
+  if (isDistorted(box) || !aspect || first.props.fit === 'stretch') return box;
+  return { ...box, ...fitAspect(box, aspect, frame) };
+}
+
+/**
+ * Puts the picture's corners on points of the frame (0–1 units: top left,
+ * top right, bottom right, bottom left), as Photoshop's Distort and
+ * Perspective: an image or Pixels layer drawn in perspective. Null `points`
+ * takes the perspective off. `aspect` is the picture's width over height,
+ * for an image that keeps its shape in its box. Null when the step draws
+ * no picture, or the points do not make a quad that bulges out.
+ */
+export function distortStep(
+  photo: PhotoDocument,
+  stepId: string,
+  points: readonly number[] | null,
+  frame: Size,
+  aspect?: number,
+): Edit | null {
+  const found = pictureOf(photo, stepId);
+  if (!found) return null;
+  const { step, path, box, first } = found;
+  let next: Placement | null;
+  if (points) {
+    next = withCorners(startBox(first, box, frame, aspect), points, frame);
+  } else {
+    const { corners: _gone, ...rest } = box;
+    next = rest;
+  }
+  if (!next || same(next, box)) return null;
+  return writeBoxes(
+    photo,
+    new Map([[step.id, [path, next]]]),
+    points ? 'Distort' : 'Remove perspective',
+    `distort:${step.id}`,
+  );
+}
+
+/**
+ * Bends an image or Pixels layer through a mesh (0–1 of its box, as
+ * `WarpMesh` says; `warpStyle` makes ready ones), the box growing to hold
+ * the bent picture, as Photoshop's Warp. Null `mesh` takes the warp off.
+ * Null when the step draws no picture or nothing changes.
+ */
+export function warpStep(
+  photo: PhotoDocument,
+  stepId: string,
+  mesh: WarpMesh | null,
+  frame: Size,
+  aspect?: number,
+): Edit | null {
+  const found = pictureOf(photo, stepId);
+  if (!found) return null;
+  const { step, path, box, first } = found;
+  const next = withWarp(startBox(first, box, frame, aspect), mesh, frame);
+  if (same(next, box)) return null;
+  return writeBoxes(
+    photo,
+    new Map([[step.id, [path, next]]]),
+    mesh ? 'Warp' : 'Remove warp',
+    `warp:${step.id}`,
+  );
+}
+
+/** Whether a step is a liquify layer added by hand. */
+export const isLiquifyStep = (step: Step | undefined): step is Step =>
+  step?.toolId === LIQUIFY_TOOL;
+
+/**
+ * Adds liquify strokes (0–1 units of the frame, `Stroke.mode` and
+ * `strength` set) to a liquify layer, after the ones it has: one undo.
+ * Null when the step is not one, or no stroke is given.
+ */
+export function addLiquifyStrokes(
+  photo: PhotoDocument,
+  stepId: string,
+  strokes: readonly Stroke[],
+): Edit | null {
+  const step = photo.steps.find((each) => each.id === stepId);
+  const tool = step ? getTool(step.toolId) : undefined;
+  if (!isLiquifyStep(step) || !tool || !strokes.length) return null;
+  const had = (valuesOf(tool, step).strokes as Stroke[] | undefined) ?? [];
+  return {
+    label: 'Liquify',
+    steps: photo.steps.map((each) =>
+      each.id === step.id
+        ? {
+            ...each,
+            ...editRequest(tool, each, 'layer.strokes', [...had, ...strokes]),
+          }
+        : each,
+    ),
+    selection: photo.selection,
+    result: undefined,
+  };
+}

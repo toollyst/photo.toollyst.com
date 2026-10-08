@@ -7,8 +7,37 @@ export type Rect = { x: number; y: number; width: number; height: number };
 /**
  * Where an overlay sits: a box in 0–1 units of the image, turned `rotation`
  * degrees (clockwise) about its center. It may reach past the edges.
+ *
+ * The rest is optional and left out when unused, so older documents read the
+ * same. A point of the box (0–1 of it) lands on the image as: warp, then
+ * corners (both pictures only: image and Pixels), then mirror, slant and
+ * turn about the box's middle (`core/placement.ts`).
  */
-export type Placement = Rect & { rotation: number };
+export type Placement = Rect & {
+  rotation: number;
+  /** Mirrored left to right, about the box's middle. */
+  flipX?: boolean;
+  /** Mirrored top to bottom, about the box's middle. */
+  flipY?: boolean;
+  /** Slant in degrees: verticals lean right for more (x += tan · y). */
+  skewX?: number;
+  /** Slant in degrees: horizontals lean down for more (y += tan · x). */
+  skewY?: number;
+  /**
+   * Perspective: where the picture's corners land, top left, top right,
+   * bottom right, bottom left, as x, y pairs in 0–1 of the box.
+   */
+  corners?: number[];
+  /** A mesh the picture is bent through, in 0–1 of the box. */
+  warp?: WarpMesh;
+};
+
+/**
+ * A warp: `columns` × `rows` points, row by row from the top left, as flat
+ * x, y pairs in 0–1 of the box. The picture's grid point at column i, row j
+ * goes to point (i, j); between them it bends smoothly through the points.
+ */
+export type WarpMesh = { columns: number; rows: number; points: number[] };
 
 /** A line from (x1, y1) to (x2, y2), in 0–1 units of the image it sits on. */
 export type Line = { x1: number; y1: number; x2: number; y2: number };
@@ -31,7 +60,18 @@ export type Stroke = {
    * the same offset. Left out, a healing stroke finds a source itself.
    */
   from?: { x: number; y: number };
+  /** Liquify only: what the brush does to the picture under it. */
+  mode?: LiquifyMode;
+  /** Liquify only: 1–100, how strongly. */
+  strength?: number;
 };
+
+/**
+ * What a liquify stroke does: `push` drags the picture along the stroke
+ * (forward warp), `bloat` swells it from the brush's middle, `pucker` pulls
+ * it in, `twirl` turns it clockwise and `restore` brings back the original.
+ */
+export type LiquifyMode = 'push' | 'bloat' | 'pucker' | 'twirl' | 'restore';
 
 /** The channels a curve can bend: all of them at once, or one. */
 export type CurveChannel = 'rgb' | 'red' | 'green' | 'blue';

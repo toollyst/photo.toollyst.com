@@ -24,6 +24,7 @@ import { renderImage } from './image/render';
 import type { LayerKind, layerSpecs } from './index';
 import { renderInpaint } from './inpaint/render';
 import { renderLevels } from './levels/render';
+import { renderLiquify } from './liquify/render';
 import { renderLut } from './lut/render';
 import { renderMirror } from './mirror/render';
 import { renderMixer } from './mixer/render';
@@ -64,6 +65,7 @@ export const renderers: {
   halftone: renderHalftone,
   sketch: renderSketch,
   mirror: renderMirror,
+  liquify: renderLiquify,
   filter: renderFilter,
   duotone: renderDuotone,
   blur: renderBlur,
