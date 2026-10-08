@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   BOARD_TOOL,
+  chained,
   mixValues,
   type PhotoDocument,
+  renameGroup,
   replaceStep,
   type Step,
   withoutSteps,
@@ -101,5 +103,22 @@ describe('withoutSteps', () => {
     const kept = withoutSteps(text.photo, [text.id]);
     // The text's own layer goes; the empty one under it stays.
     expect(kept).toEqual([empty.steps[0]]);
+  });
+});
+
+describe('chained', () => {
+  it('makes each edit on what the last one left, as one', () => {
+    const text = layered(EMPTY, 'layer:text');
+    const layerId =
+      text.photo.steps.find((step) => step.id === text.id)?.groupId ?? '';
+    const edit = chained(text.photo, [
+      (now) => renameGroup(now, layerId, 'Title'),
+      () => null,
+      // Sees the name the first one gave.
+      (now) => renameGroup(now, layerId, `${now.groups[layerId].name} 2`),
+    ]);
+    expect(edit?.label.split(', ')).toHaveLength(2);
+    expect(edit?.groups?.[layerId].name).toBe('Title 2');
+    expect(chained(text.photo, [() => null])).toBeNull();
   });
 });

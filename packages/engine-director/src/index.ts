@@ -62,6 +62,7 @@ export {
 } from './distort';
 export type { PhotoDocument, Selection, Step, StepGroup } from './document';
 export {
+  chained,
   type Edit,
   mixValues,
   photoFields,

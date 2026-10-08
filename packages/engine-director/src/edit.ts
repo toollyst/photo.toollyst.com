@@ -100,6 +100,34 @@ export function settle(
   };
 }
 
+/**
+ * Several edits one after another as one: each made on the document the
+ * last one left, the whole one undo, with the last selection. Edits with
+ * nothing to do are skipped; null when none had anything.
+ */
+export function chained(
+  photo: PhotoDocument,
+  makers: ((now: PhotoDocument) => Edit<unknown> | null)[],
+): Edit | null {
+  let now = photo;
+  const labels: string[] = [];
+  for (const make of makers) {
+    const made = make(now);
+    if (!made) continue;
+    now = settle(now, made);
+    labels.push(made.label);
+  }
+  if (!labels.length) return null;
+  return {
+    label: labels.join(', '),
+    steps: now.steps,
+    groups: now.groups,
+    selection: now.selection,
+    ...(now.area !== photo.area ? { area: now.area ?? null } : {}),
+    result: undefined,
+  };
+}
+
 /** Whether two documents have the same area selection. */
 export const sameArea = (
   a: Pick<PhotoDocument, 'area'>,
