@@ -17,6 +17,7 @@ const SPEAKERS = [
   'editor-quick',
   'editor-samples',
   'editor-tools',
+  'editor-beginner',
   'distribution-web',
   'site',
 ];
