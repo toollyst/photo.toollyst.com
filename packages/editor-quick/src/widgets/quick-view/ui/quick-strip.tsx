@@ -9,6 +9,7 @@ import {
   quickGroupOf,
   removeQuickRecipe,
   scrollAreaClass,
+  stepsAreHeavy,
   usePhotoStore,
   usePresetStore,
   useT,
@@ -21,7 +22,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useRecipeThumb } from '../lib/recipe-thumbs';
 import {
   examplePreview,
-  isHeavy,
   type Recipe,
   recipeOfTool,
   recipeTabs,
@@ -131,7 +131,7 @@ function RecipeCard({
   current: boolean;
 }) {
   const t = useT();
-  const heavy = isHeavy(recipe.steps);
+  const heavy = stepsAreHeavy(recipe.steps);
   const example = examplePreview.get(recipe.id);
   const rendered = useRecipeThumb(photo, heavy ? null : recipe);
   const url = heavy ? example : rendered.url;

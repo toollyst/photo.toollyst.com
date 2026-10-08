@@ -18,6 +18,7 @@ export {
   selectedBoard,
   stepAssets,
   stepRows,
+  stepsAreHeavy,
   stepZone,
   zoneSpans,
 } from '@photo/engine-director';

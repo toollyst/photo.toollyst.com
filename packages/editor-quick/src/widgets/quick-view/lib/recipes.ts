@@ -5,13 +5,8 @@ import {
   toolRecipe,
   type UserPreset,
 } from '@photo/editor';
-import {
-  defaultValues,
-  hasHeavyLayer,
-  materialize,
-  type PresetStep,
-} from '@photo/engine';
-import { getTool, presets } from '@photo/engine-tools';
+import type { PresetStep } from '@photo/engine';
+import { presets } from '@photo/engine-tools';
 import { BookmarkIcon } from 'lucide-react';
 
 /** A recipe as Quick lists it: built in, or saved in this browser. */
@@ -75,21 +70,6 @@ export const findRecipe = (
       recipeOfTool(id) ??
       userPresets.filter((p) => p.id === id).map(fromUser)[0])
     : undefined;
-
-/** Whether a recipe runs a model, which Quick never starts just for a preview. */
-export const isHeavy = (steps: PresetStep[]) =>
-  steps.some((step) => {
-    const tool = getTool(step.toolId);
-    return (
-      !!tool &&
-      hasHeavyLayer(
-        materialize(tool, {
-          toolId: tool.id,
-          values: { ...defaultValues(tool), ...step.values },
-        }),
-      )
-    );
-  });
 
 /** Results made ahead for recipes that run a model, from Samples. */
 export const examplePreview = new Map(

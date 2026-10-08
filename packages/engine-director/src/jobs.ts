@@ -1,8 +1,10 @@
 import {
   atStrength,
+  hasHeavyLayer,
   isLookOnly,
   layerKindOf,
   materialize,
+  type PresetStep,
   photoRefs,
   type StepJob,
 } from '@photo/engine';
@@ -160,3 +162,37 @@ export const drawsVectors = (photo: Pick<PhotoDocument, 'steps' | 'groups'>) =>
         (layer) => layer.kind === 'shape' || layer.kind === 'path',
       ),
   );
+
+/**
+ * Whether a job runs a model or other large code (a subject mask, a
+ * cutout): one of its layers, or a layer it is clipped by, which draws
+ * though hidden. A hidden job runs nothing.
+ */
+export const isHeavyJob = (job: StepJob): boolean =>
+  job.enabled &&
+  (hasHeavyLayer(job.layers) ||
+    Object.values(job.clips ?? {}).some((jobs) => jobs.some(isHeavyJob)));
+
+/**
+ * Whether steps run a model, which previews (Samples, Quick's recipe
+ * cards) never start unasked: a photo's steps, as the worker runs them,
+ * or a recipe's (steps without ids, each shown, its tool's defaults
+ * filling what it leaves out).
+ */
+export function stepsAreHeavy(
+  steps: readonly (Step | PresetStep)[],
+  groups: PhotoDocument['groups'] = {},
+): boolean {
+  const full = steps.map(
+    (step, index): Step =>
+      'id' in step
+        ? step
+        : {
+            id: `step-${index}`,
+            toolId: step.toolId,
+            values: step.values ?? {},
+            enabled: true,
+          },
+  );
+  return jobsOf({ steps: full, groups }).some(isHeavyJob);
+}

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { aloneJobs, BOARD_TOOL, type PhotoDocument } from '../src';
-import { EMPTY, layered } from './fixtures';
+import {
+  aloneJobs,
+  BOARD_TOOL,
+  clipTo,
+  type PhotoDocument,
+  stepsAreHeavy,
+} from '../src';
+import { after as commit, EMPTY, layered } from './fixtures';
 
 /** Text at 40% on a hidden layer of its own. */
 function hiddenText() {
@@ -63,5 +69,44 @@ describe('aloneJobs', () => {
 
   it('draws nothing for what is not there', () => {
     expect(aloneJobs(EMPTY, 'nothing')).toEqual([]);
+  });
+});
+
+describe('stepsAreHeavy', () => {
+  it('sees a recipe that runs a model, by its tools and values', () => {
+    expect(stepsAreHeavy([{ toolId: 'adjust-colors' }])).toBe(false);
+    expect(stepsAreHeavy([{ toolId: 'remove-background' }])).toBe(true);
+    expect(
+      stepsAreHeavy([{ toolId: 'layer:fill', values: { mask: 'subject' } }]),
+    ).toBe(true);
+  });
+
+  /** A shape clipped by text masked to the subject, the text hidden. */
+  function clippedBySubject() {
+    const text = layered(EMPTY, 'layer:text', { values: { mask: 'subject' } });
+    const shape = layered(text.photo, 'layer:shape');
+    const layerId =
+      shape.photo.steps.find((step) => step.id === shape.id)?.groupId ?? '';
+    const photo = commit(
+      shape.photo,
+      clipTo(shape.photo, { ids: [layerId], by: text.id, hide: true }),
+    );
+    return { photo, text: text.id };
+  }
+
+  it('sees a model in what a layer is clipped by, though it is hidden', () => {
+    const { photo } = clippedBySubject();
+    expect(stepsAreHeavy(photo.steps, photo.groups)).toBe(true);
+  });
+
+  it('leaves out what is hidden and clips nothing', () => {
+    const { photo, text } = clippedBySubject();
+    // Without the shape, the hidden text runs no model.
+    const alone = photo.steps.filter(
+      (step) =>
+        step.id === text ||
+        step.groupId === photo.steps.find((each) => each.id === text)?.groupId,
+    );
+    expect(stepsAreHeavy(alone, photo.groups)).toBe(false);
   });
 });
