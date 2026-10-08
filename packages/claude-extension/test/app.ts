@@ -53,6 +53,7 @@ export async function startApp(port = 0, kept: Kept = { text: null }) {
     },
   });
   const events: string[] = [];
+  const latencies: number[] = [];
   const director = new DirectorServer({
     name: 'toollyst-photo',
     version: '1.0.0',
@@ -73,8 +74,9 @@ export async function startApp(port = 0, kept: Kept = { text: null }) {
     authorize: (token) => pairings.authorize(token),
     connect: (agent) => director.connect(agent),
     onSession: ({ type }) => events.push(type),
+    onLatency: ({ ms }) => latencies.push(ms),
   });
-  return { server, pairings, events, kept, url: server.url };
+  return { server, pairings, events, latencies, kept, url: server.url };
 }
 
 /** A port nothing listens on. */
@@ -98,12 +100,22 @@ export function stdioClient(url: string, token: string, retryEvery = 50) {
   const input = new PassThrough();
   const received: Message[] = [];
   const waiters: (() => void)[] = [];
+  let pings = 0;
   const done = startBridge({
     url,
     token,
     input,
     write: (line) => {
-      received.push(JSON.parse(line));
+      const message = JSON.parse(line) as Message;
+      // As Claude Desktop does: the app's pings are answered at once.
+      if (message.method === 'ping') {
+        pings += 1;
+        input.write(
+          `${JSON.stringify({ jsonrpc: '2.0', id: message.id, result: {} })}\n`,
+        );
+        return;
+      }
+      received.push(message);
       for (const wake of waiters.splice(0)) wake();
     },
     retryEvery,
@@ -135,6 +147,8 @@ export function stdioClient(url: string, token: string, retryEvery = 50) {
     notify,
     next,
     received,
+    /** How many pings from the app it answered. */
+    pings: () => pings,
     write: (line: string) => input.write(`${line}\n`),
     initialize: () =>
       request('initialize', {
