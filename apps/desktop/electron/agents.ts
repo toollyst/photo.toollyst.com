@@ -2,9 +2,13 @@
 // in the data folder, the localhost MCP endpoint, and the sessions passed to
 // the window, whose Director answers them. The window serves sessions once
 // it has started; until then a new session waits for it a little.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import {
+  buildClaudeExtension,
+  EXTENSION_FILE_NAME,
+} from '@photo/claude-extension';
 import { AuthError, type JsonRpcResponse } from '@photo/director';
 import {
   createPairings,
@@ -39,11 +43,21 @@ export function startAgents({
   dataFolder,
   port,
   window: appWindow,
+  claudeExtension,
 }: {
   dataFolder: string;
   port: number;
   /** The app's window, for the dialogs that ask the person. */
   window: () => BrowserWindow | null;
+  /** What Claude Desktop's extension is made of, and how to hand it over. */
+  claudeExtension: {
+    /** The app's version: the extension's. */
+    version: string;
+    /** The bridge, bundled into one file. */
+    server(): string;
+    /** Opens a file with the system; resolves to '' or what went wrong. */
+    open(path: string): Promise<string>;
+  };
 }) {
   const file = join(dataFolder, 'agents.json');
   const pairings = createPairings({
@@ -153,9 +167,13 @@ export function startAgents({
     pairings.setMode(id, mode);
     changed();
   });
+  /** Where an agent's Claude Desktop extension is kept, until it is removed. */
+  const extensionFolder = (id: string) => join(dataFolder, 'extensions', id);
+
   ipcMain.handle(CHANNELS.agents.unpair, (_, id: string) => {
     pairings.remove(id);
     files.forget(id);
+    rmSync(extensionFolder(id), { recursive: true, force: true });
     server?.closeAgent(id);
     changed();
   });
@@ -189,6 +207,33 @@ export function startAgents({
     (_, agentId: string, path: string, data: Uint8Array) => {
       paired(agentId);
       return files.save(agentId, String(path), data);
+    },
+  );
+
+  // The token comes from the window, which shows it once; only a pairing's
+  // token makes a file. The file stays in the data folder (Claude Desktop
+  // reads it when the person clicks Install) and goes with the pairing.
+  ipcMain.handle(
+    CHANNELS.agents.installClaudeExtension,
+    async (_, token: string) => {
+      const agentId = pairings.authorize(String(token));
+      if (!agentId) throw new Error('No agent is paired with this token.');
+      if (!server) throw new Error(`Agents can't connect: ${endpoint.error}`);
+      const folder = extensionFolder(agentId);
+      mkdirSync(folder, { recursive: true, mode: 0o700 });
+      const file = join(folder, EXTENSION_FILE_NAME);
+      writeFileSync(
+        file,
+        buildClaudeExtension({
+          url: server.url,
+          token: String(token),
+          version: claudeExtension.version,
+          server: claudeExtension.server(),
+        }),
+        { mode: 0o600 },
+      );
+      const problem = await claudeExtension.open(file);
+      if (problem) throw new Error(problem);
     },
   );
 
