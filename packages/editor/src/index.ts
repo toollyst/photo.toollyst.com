@@ -181,6 +181,7 @@ export {
   useReplayStore,
 } from './features/making';
 export {
+  CANVAS_PRESETS,
   CANVAS_SIZES,
   type CanvasBackground,
   type CanvasSpec,
@@ -201,6 +202,7 @@ export {
   pickPhotoFiles,
   putSvgOnPhoto,
   svgAssets,
+  useNewCanvasStore,
   type WorkOpening,
 } from './features/open-photo';
 export { useHistoryStore } from './features/photo-history';

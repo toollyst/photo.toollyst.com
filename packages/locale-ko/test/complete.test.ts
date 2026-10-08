@@ -10,6 +10,7 @@ const PACKAGES = join(import.meta.dirname, '..', '..');
 const SPEAKERS = [
   'editor',
   'editor-canvas',
+  'editor-home',
   'editor-layers',
   'editor-photos',
   'editor-properties',

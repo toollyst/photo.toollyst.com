@@ -45,4 +45,15 @@ export const editorHome: Messages = {
     '{device}에는 레이어만 남고 사진 사본은 남지 않습니다. {name}을 다시 고르면 레이어가 그 위에 돌아갑니다.',
   'Not now': '나중에',
   'Pick the photo': '사진 고르기',
+
+  // New canvas (features/new-canvas).
+  'Any size': '원하는 크기',
+  'white background': '흰색 배경',
+  'black background': '검정 배경',
+  'color background': '색 배경',
+  'clear background': '투명 배경',
+  '{size} at {dpi} dpi': '{size}, {dpi} dpi',
+  '{size}, {pixels}, {background}': '{size}, {pixels}, {background}',
+  'Pick the color': '색 고르기',
+  Create: '만들기',
 };

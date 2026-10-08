@@ -1,5 +1,6 @@
 export { usePastePhotos } from './lib/use-paste-photos';
 export {
+  CANVAS_PRESETS,
   CANVAS_SIZES,
   type CanvasBackground,
   type CanvasSize,
@@ -8,6 +9,7 @@ export {
   MAX_CANVAS_SIDE,
   newCanvas,
   openNewCanvas,
+  useNewCanvasStore,
 } from './model/new-canvas';
 export {
   handleLutFiles,
