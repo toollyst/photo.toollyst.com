@@ -16,7 +16,7 @@ import { useBeginner } from '../../../shared/model/beginner';
  * WebP) goes on the photo as a layer rather than opening as a photo of its
  * own; anything else (a Photoshop file, a drawing, a HEIC photo, a LUT, a
  * project) is the studio's to open, as on Home. Escape
- * leaves what is going on (painting, a panel of the photo's bar).
+ * leaves what is going on (painting, a panel of the photo's bar, the hand).
  */
 export function useEditorKeys(photoId: string) {
   useEffect(() => {
@@ -41,6 +41,7 @@ export function useEditorKeys(photoId: string) {
       if (view.painting) view.setPainting(false);
       else if (view.panel === 'crop') endCrop(photoId);
       else if (view.panel) view.setPanel(null);
+      else if (view.hand) view.setHand(false);
       else return;
       event.preventDefault();
     };

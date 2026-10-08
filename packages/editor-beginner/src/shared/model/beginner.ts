@@ -20,6 +20,10 @@ type BeginnerState = {
   painting: boolean;
   /** The brush's color: the paint's own data (#rrggbb). */
   paintColor: string;
+  /** The hand is picked (H): a press on the stage moves the view. */
+  hand: boolean;
+  /** Space is held: the hand, for as long as it is. */
+  spaceHand: boolean;
   setSheet: (sheet: Sheet | null) => void;
   setStackOpen: (open: boolean) => void;
   setPanel: (panel: PhotoPanel | null) => void;
@@ -27,6 +31,8 @@ type BeginnerState = {
   setSettings: (open: boolean) => void;
   setPainting: (painting: boolean) => void;
   setPaintColor: (color: string) => void;
+  setHand: (hand: boolean) => void;
+  setSpaceHand: (held: boolean) => void;
 };
 
 /**
@@ -41,6 +47,8 @@ export const useBeginner = create<BeginnerState>((set) => ({
   settings: false,
   painting: false,
   paintColor: '#ffffff',
+  hand: false,
+  spaceHand: false,
   setSheet: (sheet) => set({ sheet }),
   setStackOpen: (stackOpen) => set({ stackOpen }),
   // Painting starts over whenever the panel changes.
@@ -49,4 +57,6 @@ export const useBeginner = create<BeginnerState>((set) => ({
   setSettings: (settings) => set({ settings }),
   setPainting: (painting) => set({ painting }),
   setPaintColor: (paintColor) => set({ paintColor }),
+  setHand: (hand) => set({ hand }),
+  setSpaceHand: (spaceHand) => set({ spaceHand }),
 }));
