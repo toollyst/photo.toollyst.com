@@ -39,6 +39,7 @@ export const editorForms: Messages = {
   Area: '영역',
   Mask: '마스크',
   Blend: '블렌드',
+  Style: '스타일',
   'This tool has nothing to set. It applies as it is.':
     '이 도구는 설정할 것이 없습니다. 그대로 적용됩니다.',
   'Pin {name} to Quick': 'Quick에 {name} 고정',
