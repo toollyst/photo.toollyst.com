@@ -971,6 +971,7 @@ function CanvasView({ photo }: { photo: Photo }) {
                       placement={handles.value as Placement}
                       aspect={shapeAspect || handles.measured}
                       image={node.frame}
+                      bends={handles.bends}
                       label={t('{name} box', {
                         name: t(tool?.name ?? msg('Overlay')),
                       })}

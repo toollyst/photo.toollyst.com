@@ -1,8 +1,11 @@
 import {
   fitAspect,
   getLayerSpec,
+  isDistorted,
   materialize,
   type Placement,
+  placementBounds,
+  placementHits,
   type Rect,
   type Size,
 } from '@photo/engine';
@@ -29,8 +32,9 @@ export function drawnPlacement(
   const aspect = handles.shapeOf
     ? pictureAspect(handles.shapeOf)
     : handles.measured;
-  return aspect > 0
-    ? { ...fitAspect(stored, aspect, image), rotation: stored.rotation }
+  // A bent picture fills its box, whatever its shape.
+  return aspect > 0 && !isDistorted(stored)
+    ? { ...stored, ...fitAspect(stored, aspect, image) }
     : stored;
 }
 
@@ -84,35 +88,10 @@ export function placedItems(
   return items;
 }
 
-/** Whether a point, in 0–1 units of the image, falls in a turned box. */
-export function hits(placement: Placement, point: Size, image: Size) {
-  const w = placement.width * image.width;
-  const h = placement.height * image.height;
-  const cx = placement.x * image.width + w / 2;
-  const cy = placement.y * image.height + h / 2;
-  const angle = (-placement.rotation * Math.PI) / 180;
-  const dx = point.width * image.width - cx;
-  const dy = point.height * image.height - cy;
-  const x = dx * Math.cos(angle) - dy * Math.sin(angle);
-  const y = dx * Math.sin(angle) + dy * Math.cos(angle);
-  return Math.abs(x) <= w / 2 && Math.abs(y) <= h / 2;
-}
+/** Whether a point, in 0–1 units of the image, falls on what a box draws. */
+export const hits = (placement: Placement, point: Size, image: Size) =>
+  placementHits(placement, { x: point.width, y: point.height }, image);
 
-/** The upright bounds of a turned box, in 0–1 units, e.g. to mark on rulers. */
-export function boundsOf(placement: Placement, image: Size): Rect {
-  const w = placement.width * image.width;
-  const h = placement.height * image.height;
-  const cx = placement.x * image.width + w / 2;
-  const cy = placement.y * image.height + h / 2;
-  const angle = (placement.rotation * Math.PI) / 180;
-  const halfW =
-    (Math.abs(Math.cos(angle)) * w + Math.abs(Math.sin(angle)) * h) / 2;
-  const halfH =
-    (Math.abs(Math.sin(angle)) * w + Math.abs(Math.cos(angle)) * h) / 2;
-  return {
-    x: (cx - halfW) / image.width,
-    y: (cy - halfH) / image.height,
-    width: (halfW * 2) / image.width,
-    height: (halfH * 2) / image.height,
-  };
-}
+/** The upright bounds of what a box draws, in 0–1 units, e.g. to mark on rulers. */
+export const boundsOf = (placement: Placement, image: Size): Rect =>
+  placementBounds(placement, image);
