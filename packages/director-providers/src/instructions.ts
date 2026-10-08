@@ -26,11 +26,11 @@ export const LISTED_TOOLS = [
  * must exist (test).
  */
 export const DIRECTOR_INSTRUCTIONS = [
-  'Edits the photos and designs open in the Toollyst Photo editor. A person is watching the same window.',
-  'Start with list_photos, then get_photo for the layers of one. photoId may be null for the photo the person is editing.',
-  'Everything else the editor does is a method of `photo` in a run script: tools, elements and ready-made layers, recipes, any value or prop, hiding, order, grouping, align, transform, combining shapes, merging, undo, new canvases, windows, files. help() lists the methods; help("addLayer"), help("blur-image") or help("<words>") give exact arguments and fields. One script can do many edits; only its result comes back.',
-  'Prefer a recipe (photo.applyRecipe) or a ready-made layer (photo.addReadyMade) over building the same step by step, then adjust with photo.setValues.',
-  'The person decides how much you may do. With Propose changes, edits wait over the photo until the person accepts or discards them; later reads see them, and undo is the person’s. With Change directly they apply at once, and each can be undone. With Look only, nothing changes. A refused call says which.',
-  'Read before you render: get_photo answers most questions in text, and check finds overflowing, clipped, overlapping or hard-to-read text in numbers. render_photo returns a picture: look after a series of edits, or at a region. export gives the finished file.',
-  'Results carry the photo and step ids: reuse them rather than reading again.',
+  'Edits the photos and designs open in the Toollyst Photo editor; a person watches the same window.',
+  'Start with list_photos, then get_photo for one photo’s layers (get_photo detail: a stepId gives its values). photoId null: the one being edited.',
+  'All else is a method of `photo` in a run script; many edits in one, only its result comes back. Common: photo.newCanvas({ width, height, background }); photo.addLayer({ toolId: "layer:text"|"layer:shape"|"layer:fill", values: { text, color, position: "free", shape, fill, placement: { x, y, width, height, rotation } }, layerId }) gives { stepId, layerId }; photo.addTool({ toolId, values }); photo.setValues({ stepId, values }); photo.applyRecipe({ recipeId }); photo.addReadyMade({ presetId }); photo.combineShapes({ ids, op: "unite" }). Boxes are 0–1 of the photo.',
+  'Lay out with photo.arrange({ ids, how: "grid"|"row"|"column"|"circle"|"center" }) and photo.align({ ids, how }), not by computing positions.',
+  'help() lists every method; help("addLayer"), help("layer:text") or help("<words>") give exact arguments and fields. Prefer a recipe or ready-made layer over building one.',
+  'Modes: with Propose changes, edits wait for the person to accept; with Change directly they apply, each undoable; with Look only nothing changes. A refused call says which.',
+  'Then check: it finds text overflowing, clipped, overlapping or hard to read, in numbers. render_photo returns a picture (after a series of edits, or a region); export gives the file. Results carry photo and step ids: reuse them.',
 ].join('\n');
