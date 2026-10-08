@@ -2,8 +2,9 @@
 
 LLM(Claude)은 "무엇을, 어디를, 얼마나"를 정하는 데 강하고, 픽셀을 만드는 데는 약합니다. 얼굴의 윤곽을 찾고, 물체를 지운 자리를 메우고, 사진을 키우는 일은 전용 모델이 훨씬 잘합니다. 이 문서는 그런 모델을 **사용자의 기기에서** 돌려 사람의 화면과 외부 AI가 같이 쓰게 하는 계획입니다. 사진은 여전히 기기를 떠나지 않습니다. 이것은 클라우드에서 도는 포토샵의 생성 기능과 다른 점입니다.
 
-- 무거운 모델은 desktop 앱이 먼저입니다. 데이터 폴더에 수 GB를 둘 수 있고, CoreML·Metal로 돌리며, 창과 다른 프로세스에서 돕니다.
-- 작은 모델(수 MB–수십 MB)은 지금의 `cutout`처럼 웹에서도 돕니다. 같은 레이어, 같은 편집이고 실행하는 곳만 다릅니다.
+- **크로스플랫폼입니다.** 웹(모든 브라우저, 폰 포함)과 desktop(Electron: macOS, Windows, Linux), 나중의 다른 배포판이 같은 모델을 씁니다. 한 OS에만 있는 모델이나 API(Apple Vision, Core ML 전용 모델, Windows ML 내장 모델 등)는 쓰지 않습니다.
+- **같은 문서는 어디서나 같은 결과입니다.** 어떤 모델을 쓰는지는 레이어의 값이라 문서에 남고, 플랫폼이 몰래 바꾸지 않습니다. 플랫폼마다 다른 것은 실행기와 가속(WebGPU, CoreML, DirectML, CUDA, CPU)뿐입니다. 그 기기에서 못 돌리는 모델이면 다른 모델로 대신하지 않고 "이 기기에서는 못 합니다/느립니다"라고 말합니다.
+- 무거운 모델(수백 MB–수 GB)은 desktop이 먼저입니다. 데이터 폴더에 둘 수 있고, 창과 다른 프로세스에서 그 OS의 GPU로 돕니다. 작은 모델(수 MB–수십 MB)은 지금의 `cutout`처럼 웹에서도 돕니다.
 - [desktop-strategy.md](desktop-strategy.md)의 원칙(모델은 "무엇을", 앱은 "어떻게"; 엔진 → 순수 편집 → 스키마 UI → 스키마 MCP)을 그대로 따릅니다.
 
 ## 1. 세 가지 일, 세 가지 방식
@@ -12,7 +13,7 @@ LLM(Claude)은 "무엇을, 어디를, 얼마나"를 정하는 데 강하고, 픽
 
 | 종류 | 모델이 주는 것 | 문서에 남는 것 | 다시 고치기 | 예 |
 | --- | --- | --- | --- | --- |
-| **이해** | 구조: 얼굴과 랜드마크, 사람, 하늘·머리카락·피부 영역, 물체, 깊이 | 아무것도 없음. 대상의 이름과 자리(`face`, 앵커 점)만. 분석은 캐시 | 그대로. 아래 사진이 바뀌면 다시 분석 | 얼굴 다듬기, "하늘만 밝게", "왼쪽 사람 골라" |
+| **이해** | 구조: 얼굴과 랜드마크, 사람, 하늘·머리카락·피부 영역, 물체, 깊이 | 대상의 이름과 자리(`face`, 앵커 점), 그리고 마지막 분석 결과(점·마스크, 에셋) | 그대로. 아래 사진이 바뀌면 다시 분석 | 얼굴 다듬기, "하늘만 밝게", "왼쪽 사람 골라" |
 | **변환** | 픽셀. 같은 입력이면 같은 결과 | 레이어(`heavy`)와 그 값. 결과는 캐시 | 값을 바꾸고 숨기고 지움(비파괴) | 지우기(채우기), 키우기, 노이즈 없애기, 누끼 |
 | **생성** | 픽셀. 매번 다르고 느림 | 구운 그림(에셋, Pixels 레이어)과 프롬프트·seed·모델 | "다시 만들기"(새 seed), 후보 중 고르기, 마스크·불투명도 | 생성 채우기, 바깥 넓히기, 배경 바꾸기 |
 
@@ -20,56 +21,96 @@ LLM(Claude)은 "무엇을, 어디를, 얼마나"를 정하는 데 강하고, 픽
 
 ## 2. 모델 고르기
 
-2026-10-08에 조사했습니다. 라이선스는 공식 저장소·모델 카드에서 봤지만, **넣을 때 그 모델의 카드를 다시 확인하고 커밋을 고정합니다**. 속도는 대부분 추정이므로 단계마다 실제 Mac(8 GB M1, 16 GB)에서 잽니다. 수익이 광고라 상업적 사용이 되는 것만 고릅니다.
+2026-10-08에 조사했고, 아래 표의 모델은 모두 **상업적으로 쓸 수 있는지 1차 출처(GitHub LICENSE, Hugging Face 모델 카드와 LICENSE, MediaPipe 모델 카드)의 원문으로 확인했습니다.** 코드, 가중치, 실제로 받을 변환 파일(ONNX·GGUF)의 라이선스를 따로 봤습니다(아래 "라이선스 확인"). 라이선스는 커밋마다 바뀔 수 있으므로 커밋을 고정하고, 버전을 올릴 때 다시 봅니다. 속도는 대부분 추정이고 Apple Silicon 숫자가 많으므로, 단계마다 플랫폼별로 낮은 기기와 보통 기기에서 잽니다(웹: 폰과 노트북의 Chrome·Safari·Firefox; macOS: 8 GB M1·16 GB; Windows: 내장 GPU·VRAM 8 GB GPU; Linux: CPU·CUDA). 수익이 광고라 상업적 사용이 되는 것만 고릅니다.
 
 ### 이해
 
-| 일 | 먼저 | 대신 | 라이선스·크기·실행 |
+| 일 | 먼저 | 대신 | 라이선스(확인)·크기·실행 |
 | --- | --- | --- | --- |
-| 얼굴 찾기와 랜드마크 | MediaPipe Face Landmarker(점 478개, 표정 52개) | Apple Vision 얼굴 랜드마크(76점) | Apache-2.0, 3.6 MB, 렌더러 WASM·WebGL(웹도). 단체 사진의 작은 얼굴은 YuNet(MIT, 75k 파라미터)으로 먼저 찾고 얼굴마다 메시 |
-| 얼굴 부분(피부·머리카락·눈·입술) | 메시의 다각형 + MediaPipe Hair·Selfie Multiclass 분할 | — | Apache-2.0, 수십 ms. 이도 입술 안쪽 다각형 + 밝기. 19종 얼굴 분할(SegFace, BiSeNet)은 가중치는 MIT지만 연구용 데이터(CelebAMask-HQ)로 배워서 쓰지 않음 |
-| 몸 자세 | MediaPipe Pose(점 33개, 사람 마스크) | Apple Vision 자세(19점), RTMW(133점, 데이터 조건 확인 필요) | Apache-2.0, 3–26 MB. "다리 길게·허리"는 점 + 사람 마스크로 충분 |
-| 클릭·상자로 고르기 | SAM 2.1 (tiny–base+) | EdgeTAM | Apache-2.0, 150–320 MB. 인코더 한 번(0.3–1초 추정) 뒤 클릭마다 수십 ms |
-| 글로 찾기("강아지", "왼쪽 사람") | SAM 3.1(16 GB 이상: 글 한 줄 → 모든 개체의 마스크) | Grounding DINO-Tiny 또는 OWLv2 → SAM 2.1 | SAM 3는 SAM License(상업 가능, 사용 제한·고지 조건), 약 1.5 GB fp16, M 시리즈 0.5–2초. 대신은 Apache-2.0 |
-| 피사체·배경(누끼) | BiRefNet(lite 44M, 머리카락까지) | Apple Vision 피사체·사람 마스크, BEN2 | MIT, fp16 약 90 MB. 지금의 U²-Netp를 desktop에서 바꿈 |
-| 하늘·풀·물·건물 | EoMT(ADE20K 150종) | OneFormer·Mask2Former | 코드 MIT. ADE20K 데이터 조건은 업계 공통의 회색 지대라 확인 필요. 하늘만이면 SAM 3에 "sky"로도 |
-| 깊이 | Depth Anything V2 **Small** | Depth Anything 3 **Base** | Apache-2.0, 25M–120M, 0.1–0.3초. Base 이상(V2)·Large 이상(3)은 비상업 |
-| 장면 글(선택) | Florence-2-base | Qwen3.5-2B/4B(MLX) | MIT 0.5 GB / Apache-2.0. Claude가 그림을 볼 수 있으므로 꼭 필요하지는 않음: 토큰을 아낄 때만 |
+| 얼굴 찾기와 랜드마크 | MediaPipe Face Landmarker(점 478개, 표정 52개) | — | Apache-2.0(세 모델 카드 모두), 3.6 MB. `@mediapipe/tasks-vision`(Apache-2.0, WASM·WebGL)이 브라우저와 desktop 창에서 같게 돎. 단체 사진의 작은 얼굴은 YuNet(MIT, OpenCV Zoo, ONNX)으로 먼저 찾고 얼굴마다 메시 |
+| 얼굴 부분(피부·머리카락·눈·입술) | 메시의 다각형 + MediaPipe Hair·Selfie Multiclass 분할 | — | Apache-2.0(모델 카드), 수십 ms. 이도 입술 안쪽 다각형 + 밝기. 19종 얼굴 분할(SegFace, BiSeNet)은 연구용 데이터(CelebAMask-HQ)로 배워서 쓰지 않음 |
+| 몸 자세 | MediaPipe Pose(점 33개, 사람 마스크) | RTMW(133점, ONNX) | Apache-2.0(모델 카드), 3–26 MB / RTMW는 mmpose의 Apache-2.0(가중치 따로 적힌 것 없음). "다리 길게·허리"는 점 + 사람 마스크로 충분 |
+| 클릭·상자로 고르기 | SAM 2.1 (tiny–base+) | EdgeTAM | 둘 다 코드·가중치 Apache-2.0, ONNX(`onnx-community`)도 Apache. 150–320 MB. 인코더 한 번(0.3–1초 추정) 뒤 클릭마다 수십 ms |
+| 글로 찾기("강아지", "왼쪽 사람") | Grounding DINO-Tiny → SAM 2.1 | OWLv2 base → SAM 2.1 | 모두 Apache-2.0(ONNX도). 작은 기기·웹에서도 돌아 **어디서나 같은 모델**. SAM 3.1(글 한 줄 → 모든 개체 마스크, 더 정확)은 상업 가능하지만 조건이 많아(아래) 정리한 뒤의 선택지 |
+| 피사체·배경(누끼) | BiRefNet(lite 44M, 머리카락까지) | BEN2 Base | 둘 다 MIT(ONNX도). fp16 약 90 MB, 웹도 WebGPU로 돌 크기. 지금의 U²-Netp(Apache-2.0) 다음 모델: 새 레이어부터 BiRefNet, 예전 문서는 U²-Netp 그대로 |
+| 하늘·풀·물·건물 | EoMT의 **DINOv2** 체크포인트(ADE20K 150종) | Grounding DINO → SAM 2.1에 "sky" | EoMT 코드·가중치 MIT, DINOv2 Apache-2.0. DINOv3 체크포인트는 잠긴(gated) DINOv3 가중치에 대한 차이라 쓰지 않음 |
+| 깊이 | Depth Anything V2 **Small** | Depth Anything 3 **Base** | 둘 다 Apache-2.0, 25M–120M. **같은 이름의 큰 모델은 비상업**이라 허용 목록으로 막음(아래) |
+| 장면 글(선택) | Florence-2-base | Qwen3.5-2B/4B(ONNX) | MIT / Apache-2.0(ONNX 저장소는 라이선스 칸이 비어 원본을 따름). Claude가 그림을 볼 수 있으므로 꼭 필요하지는 않음: 토큰을 아낄 때만 |
 
-**Apple Vision**은 macOS에 들어 있어 받을 것도 라이선스 걱정도 없고 Neural Engine에서 돕니다(얼굴 랜드마크, 사람·개체별 사람 마스크, 피사체 마스크, 자세, 동물). 작은 Swift 도우미 하나로 부르며, desktop에서 M1의 기본값이나 대신으로 씁니다.
+**한 OS에만 있는 모델은 쓰지 않습니다.** Apple Vision이나 Windows ML의 내장 모델은 받을 것이 없고 빠르지만, 그 OS에서만 돌고 다른 모델과 점·마스크가 다릅니다. 같은 문서가 Mac에서 만든 얼굴과 Windows·웹에서 다시 계산한 얼굴이 달라지므로 쓰지 않습니다. 모든 모델은 한 파일(이해·변환은 ONNX, 생성은 GGUF, 얼굴·자세는 MediaPipe)을 모든 플랫폼이 같이 씁니다.
 
 ### 변환
 
-| 일 | 먼저 | 대신 | 라이선스·크기·속도 |
+| 일 | 먼저 | 대신 | 라이선스(확인)·크기·속도 |
 | --- | --- | --- | --- |
-| 지우기(글 없음) | LaMa(big-lama) | MI-GAN 512 | Apache-2.0 51M, Core ML 187 MB, 0.3–1초 / MIT(가중치도), 10배 작음. 받을 것 없는 PatchMatch는 그대로 둠 |
-| 키우기(×4) | Real-ESRGAN x4plus | HAT-S, Swin2SR | BSD-3, Core ML 33 MB, 타일당 약 1초. 4x-Nomos8kSC는 CC-BY-4.0(출처 표시) |
-| 노이즈·흔들림 | SCUNet | NAFNet | Apache-2.0 9M / MIT. 큰 그림은 타일 |
-| 흑백 → 색 | DDColor(tiny) | 생성 모델로 | Apache-2.0, ONNX 있음 |
-| 얼굴 복원 | RestoreFormer++ | — | 코드 Apache-2.0, 가중치 라이선스 불분명. 가장 위험해서 맨 뒤로(아래 "피할 것") |
+| 지우기(글 없음) | LaMa(big-lama) | MI-GAN 512 | Apache-2.0(`smartywu/big-lama`, ONNX `Carve/LaMa-ONNX`도) 51M, ONNX 약 200 MB, 0.3–1초(추정) / MIT(`LICENSE-WEIGHTS`도, 공식 ONNX도), 10배 작음. 받을 것 없는 PatchMatch는 그대로 둠 |
+| 키우기(×4) | Real-ESRGAN x4plus | Swin2SR(`caidas` 가중치) | BSD-3-Clause(ONNX `qualcomm/Real-ESRGAN-x4plus`도), fp16 약 33 MB, 타일당 약 1초(Apple Silicon) / Apache-2.0 |
+| 노이즈·흔들림 | SCUNet | NAFNet | Apache-2.0 9M / MIT + BasicSR의 Apache-2.0. 가중치 라이선스는 저장소의 것을 따름. 큰 그림은 타일 |
+| 흑백 → 색 | DDColor(tiny) | 생성 모델로 | Apache-2.0(ModelScope 가중치, ONNX `edgetools/ddcolor`도) |
+| 얼굴 복원 | RestoreFormer++ | — | Apache-2.0(가중치는 Google Drive뿐이라 저장소의 것을 따름: 체크섬 고정, 우리가 고지와 함께 올림). GFPGAN은 자기 LICENSE에 비상업 부품(StyleGAN2, DFDNet)이 있어 쓰지 않음 |
 
 ### 생성
 
-| 일 | 먼저 | 대신 | 라이선스·크기·속도 |
+| 일 | 먼저 | 대신 | 라이선스(확인)·크기·속도 |
 | --- | --- | --- | --- |
-| 생성 채우기·넓히기·배경·글로 고치기("해 질 녘으로") | **FLUX.2 klein 4B** (2026-01) | SDXL Inpainting 0.1 + Lightning/LCM(4–8단계) | Apache-2.0. 모델 하나가 채우기·넓히기·글로 고치기·여러 그림 참고를 다 함. 4-bit 약 4 GB, 4단계. 512² 약 9초, 1024² 30–40초(M1 Max) / OpenRAIL++-M(상업 가능, 사용 제한 고지), 약 7 GB |
-| 붙인 물체의 빛 맞추기 | klein 4B에 배경을 참고로 | PCT-Net(MPL-2.0, 고전 방식) | 위와 같음 |
-| 더 좋은 품질(32 GB 이상) | Qwen-Image-Edit-2511 | — | Apache-2.0이지만 20B + 7B, Q4로도 약 18 GB, 장당 수 분. 고급 선택지로만 |
+| 생성 채우기·넓히기·배경·글로 고치기("해 질 녘으로") | **FLUX.2 klein 4B** (2026-01) | — | Apache-2.0: 가중치, 함께 든 글 인코더(Qwen3-4B), VAE, GGUF(`leejet/FLUX.2-klein-4B-GGUF`) 모두. 모델 하나가 채우기·넓히기·글로 고치기·여러 그림 참고를 다 함. 4-bit 약 4 GB, 4단계. 512² 약 9초, 1024² 30–40초(M1 Max; 다른 GPU는 잼). **함정**: stable-diffusion.cpp 안내서는 VAE를 FLUX.2-dev(비상업)에서 받으라고 함 → klein 4B 저장소의 VAE를 씀 |
+| 붙인 물체의 빛 맞추기 | klein 4B에 배경을 참고로 | PCT-Net(고전 방식) | 위와 같음 / MPL-2.0(가중치 그대로 쓰면 고지만) |
+| 더 좋은 품질(메모리 32 GB·VRAM 16 GB 이상) | Qwen-Image-Edit-2511 | — | Apache-2.0(글 인코더 Qwen2.5-VL-7B도). 20B + 7B, Q4로도 약 18 GB, 장당 수 분. 고급 선택지로만 |
+| 키우기(생성형, 큰 기기) | SeedVR2-3B | — | Apache-2.0. 약 6 GB 이상 |
 
-### 피할 것 (비상업, 또는 닫힌 앱에 맞지 않음)
+SDXL Inpainting + Lightning/LCM(OpenRAIL++-M)도 상업 가능하지만 사용 제한을 우리 약관에 넣어 사용자에게 지워야 합니다. klein 4B가 Apache라 넣지 않습니다.
 
-RMBG-2.0(CC BY-NC), InsightFace 가중치(SCRFD 등, 비상업), Sapiens v1(CC BY-NC), NVIDIA SegFormer 가중치, Depth Anything V2 Base 이상·3 Large 이상, YOLO-World(GPL)·YOLOE/Ultralytics(AGPL), CodeFormer(S-Lab), Harmonizer(CC BY-NC-SA), IC-Light v2, FLUX.1-dev·Fill-dev·Kontext-dev·FLUX.2-dev·FLUX.2 klein **9B**, SANA(NVIDIA GPU 전용 조건), Qwen-Image-2.1(연구용 라이선스라는 보도, 확인 필요), SD 3.5(매출 100만 달러까지만). 법무 검토가 필요한 것: Sapiens2(생체 처리·딥페이크 금지 조항이 몸 다듬기에 걸리는지), Apple Depth Pro, Moondream 3(BSL), GFPGAN(StyleGAN2 부품), 그리고 연구용 데이터로 배운 MIT 가중치 전반.
+### 라이선스 확인 (2026-10-08, 원문)
 
-### 실행 방식: 세 갈래
+**고지만 하면 되는 것**(Apache-2.0, MIT, BSD-3-Clause): 위 표의 이해·변환·생성 모델 전부와 런타임(ONNX Runtime MIT, MediaPipe Apache-2.0, stable-diffusion.cpp·ggml MIT). 생성한 그림에 권리를 주장하는 라이선스는 없어서 사용자가 결과를 팔아도 됩니다.
 
-| 갈래 | 무엇 | 왜 |
-| --- | --- | --- |
-| 렌더러(웹과 같이) | MediaPipe(얼굴·자세·머리카락), Depth Anything V2 Small, BiRefNet lite: onnxruntime-web·WebGPU | 작고 웹에서도 쓰는 것. 지금의 `cutout` 방식 |
-| `utilityProcess` + onnxruntime-node(CoreML EP) | SAM 2.1/3, Grounding DINO, LaMa, MI-GAN, Real-ESRGAN, SCUNet, DDColor, BiRefNet | 창이 막히지 않고, 죽어도 창은 살고, 메모리 한계가 없음. CoreML EP는 지원하는 연산만 가속하므로 모델마다 잼(LaMa의 FFT가 위험) |
-| Swift 도우미(앱과 같이 서명) | Apple Vision, Core ML `.mlpackage`(Neural Engine이 꼭 필요한 것) | 받을 것 없는 이해, 가장 빠른 길. 두 번째 코드베이스라 작게 유지 |
-| 생성 도우미 | stable-diffusion.cpp(MIT, C++, Metal, GGUF: FLUX.2·Qwen Image Edit·ESRGAN) 바이너리 하나 | **Python을 싣지 않음.** mflux(MLX)가 더 빠르지만 Python 런타임 1–2 GB가 필요함. 빠른 Mac 앱(Draw Things, Pixelmator)도 Python 없이 Metal·Core ML |
+**조건이 붙는 것**
 
-메모리에 따라 고릅니다. 8 GB는 이해·변환만(글로 찾기는 Grounding DINO + SAM 2.1), 무거운 모델은 한 번에 하나. 16 GB는 klein 4B 4-bit까지(1024 px). 32 GB 이상은 Qwen-Image-Edit도 선택지입니다. 가중치는 앱에 넣지 않고 Hugging Face에서 커밋을 고정해 처음 쓸 때 받습니다.
+| 무엇 | 조건 |
+| --- | --- |
+| SAM 3/3.1, DINOv3 (SAM License·DINOv3 License) | 상업 가능. 대신 사용자에게 전할 때 계약서를 같이 줌, 금지 용도(무기·군사·핵·첩보 등)를 약관으로 전함, 무역 제재 대상에게 주지 않음, Meta를 상대로 IP 소송하면 끝남, Meta가 언제든 바꿀 수 있음(릴리스마다 다시 봄). 공식 저장소가 잠겨 있어(gated) 앱이 바로 받지 못함 → 우리가 계약서와 함께 올려야 함. 그래서 지금은 쓰지 않음 |
+| PCT-Net (MPL-2.0) | 고친 파일은 MPL로 공개. 그대로 쓰면 고지만 |
+| ONNX Runtime의 Windows 파일 | onnxruntime-node가 `DirectML.dll`을 함께 싣고 Microsoft DirectML 조건(Windows 앱에 넣어 배포 가능)을 따름. `dxcompiler.dll`·`dxil.dll`은 라이선스 미확인. CUDA·cuDNN은 싣지 않음(설치할 때 받는 선택, NVIDIA 조건을 따로 봄) |
+| 가중치 라이선스가 따로 적히지 않은 것 | SCUNet, NAFNet, HAT, RestoreFormer++, RTMW: 저장소의 라이선스를 따른다고 보고 고지에 그렇게 적음. 라이선스가 적힌 저장소(`smartywu/big-lama`, `caidas`, `piddnad`)를 먼저 씀 |
+| `onnx-community` 저장소의 빈 라이선스 칸 | sam2.1·owlv2·Qwen3.5 ONNX: 원본의 라이선스를 기록하고 커밋 고정 |
+
+**쓰지 않음**
+
+- 원문으로 확인: Depth Anything V2 Base·Large·Giant, Depth Anything 3 Large·Giant·Nested(CC BY-NC 4.0), `onnx-community/depth-anything-v3-large`(어느 체크포인트인지 밝히지 않음), FLUX.2 klein 9B·FLUX.2-dev와 그 VAE(비상업), Qwen-Image-2.1(Qwen Research License, 비상업), GFPGAN(비상업 부품).
+- 조사에서 비상업이나 맞지 않는 조건으로 나온 것: RMBG-2.0(CC BY-NC), InsightFace 가중치, Sapiens v1, NVIDIA SegFormer 가중치, YOLO-World(GPL)·YOLOE/Ultralytics(AGPL), CodeFormer, Harmonizer, IC-Light v2, FLUX.1-dev·Fill-dev·Kontext-dev, SANA, SD 3.5(매출 기준).
+- 법무가 정할 것: Sapiens2(생체 처리·딥페이크 금지 조항이 몸 다듬기에 걸리는지), Apple Depth Pro, Moondream 3(BSL), 학습 데이터의 회색 지대(DIS5K, Objects365, ADE20K, FFHQ 등. 쓰기로 한 모델의 카드는 이것을 조건으로 두지 않음).
+
+**우리가 지킬 것**
+
+1. **"모델과 라이선스" 목록**(웹과 desktop 모두): 모델마다 이름, 받는 저장소와 커밋, 라이선스 전문, 저작권 줄, NOTICE, 우리가 바꿨으면 그 표시(양자화·변환 등, Apache §4b). 앱이 Hugging Face에서 바로 받아도 보여 주고, 우리가 올리면 필수입니다. 우리가 올리는 파일 옆에는 LICENSE·NOTICE를 같이 둡니다.
+2. **desktop 묶음**: ONNX Runtime의 LICENSE와 ThirdPartyNotices, MediaPipe의 LICENSE, stable-diffusion.cpp·ggml의 MIT를 싣습니다.
+3. **테스트로 막습니다**: 카탈로그의 모델마다 `license`와 받는 저장소·커밋을 적고, Vitest가 허용 목록(Apache-2.0, MIT, BSD-3-Clause, MPL-2.0)에 없는 라이선스나 막은 체크포인트(위 "쓰지 않음")를 넣으면 실패합니다. 같은 이름에 비상업 크기가 있는 모델(Depth Anything)은 체크포인트 이름까지 봅니다.
+4. **생성의 안전**: Apache라 법적 의무는 아니지만 BFL이 권하는 대로 생성 결과에 성인물·아동 학대물 필터를 두고, 만든 그림에 출처 표시(C2PA)를 넣습니다.
+
+### 실행 방식: 모델은 하나, 실행기는 플랫폼마다
+
+모델 파일의 형식은 셋뿐입니다(ONNX, MediaPipe, GGUF). 실행기는 `RenderContext.infer` 뒤에서 플랫폼마다 갈리고, 같은 모델 파일을 그 기기의 가속으로 돌립니다.
+
+| | 웹(브라우저) | desktop macOS | desktop Windows | desktop Linux |
+| --- | --- | --- | --- | --- |
+| 이해·변환(ONNX) | onnxruntime-web: WebGPU, 없으면 WASM(지금의 `cutout`) | onnxruntime-node(`utilityProcess`), CoreML EP | 같은 실행기, DirectML EP | 같은 실행기, CUDA EP(사용자가 CUDA를 받았으면), 없으면 CPU |
+| 얼굴·자세(MediaPipe) | tasks-vision WASM·WebGL | 창(렌더러)에서 웹과 같게 | 같게 | 같게 |
+| 생성(GGUF) | 없음(desktop을 권함) | stable-diffusion.cpp, Metal | stable-diffusion.cpp, Vulkan 또는 CUDA | Vulkan 또는 CUDA(CPU는 권하지 않음) |
+| 모델 파일 | Cache API(작은 것만) | 데이터 폴더 | 데이터 폴더 | 데이터 폴더 |
+
+- stable-diffusion.cpp(MIT, C++)는 한 소스로 Metal·Vulkan·CUDA·CPU를 빌드하므로, OS마다 그 백엔드로 빌드한 바이너리를 앱에 싣습니다. Python은 싣지 않습니다(mflux는 Python이고 Mac 전용이라 쓰지 않음).
+- 실행기가 다르면 GPU의 부동소수점 때문에 숫자가 아주 조금 다릅니다. 카탈로그의 모델마다 테스트 벡터(작은 그림 몇 장, 기대 출력, 허용 오차)를 두고, 플랫폼의 계약 테스트처럼 모든 실행기가 통과합니다. 변형(얼굴 다듬기)은 점이 1–2 px 달라도 눈에 띄지 않게 매끈하게 만듭니다.
+- 가속기가 받지 못하는 연산은 CPU로 떨어집니다(CoreML·DirectML 모두. LaMa의 FFT가 위험). 모델과 플랫폼마다 재고, 너무 느린 조합은 카탈로그에 적어 그 기기에서 미리 "느립니다"라고 말합니다.
+
+**기기가 할 수 있는 것은 플랫폼이 말합니다.** `ModelStore`의 `device()`가 메모리, GPU와 그 메모리(VRAM 또는 통합 메모리), 쓸 수 있는 가속을 돌려주고, 카탈로그에 모델마다 적힌 요구와 맞춰 봅니다.
+
+| 기기 | 되는 것 |
+| --- | --- |
+| 폰·약한 노트북의 브라우저, 메모리 8 GB | 이해(얼굴·자세·누끼·작은 분할, 글로 찾기)와 작은 변환(MI-GAN). 무거운 모델은 한 번에 하나 |
+| 메모리 16 GB, 또는 VRAM 8 GB 이상 GPU | 위 + LaMa, 키우기, 생성 klein 4B 4-bit(1024 px) |
+| 메모리 32 GB, 또는 VRAM 16 GB 이상 | 위 + Qwen-Image-Edit |
+
+가중치는 앱에 넣지 않고 Hugging Face에서 커밋을 고정해 처음 쓸 때 받습니다.
 
 ## 3. 구조
 
@@ -78,7 +119,8 @@ RMBG-2.0(CC BY-NC), InsightFace 가중치(SCRFD 등, 비상업), Sapiens v1(CC B
 - **카탈로그**: 엔진의 `packages/engine/src/models/<id>.ts`에 모델 하나씩 둡니다. 파일 목록(Hugging Face의 커밋 고정 URL과 sha256), 크기, 라이선스, 필요한 메모리, 실행 방식, 앞뒤 처리(그림 → 텐서, 텐서 → 마스크·점)를 담습니다. 앞뒤 처리는 캔버스 없는 순수 함수라서 Vitest로 봅니다. 새 모델은 파일 하나와 등록 한 줄입니다(개방·폐쇄). URL은 AGENTS.md의 규칙대로 그 엔진 폴더에 둡니다.
 - **실행은 포트로**: 레이어의 렌더러는 모델을 직접 불러오지 않고 `RenderContext.infer(modelId, inputs)`를 부릅니다. 무엇이 실행하는지는 배포판이 정합니다(의존 역전).
   - 웹: 지금 `cutout`의 방식(onnxruntime-web, jsDelivr, Cache API)을 이 포트 뒤로 옮깁니다. WebGPU가 있으면 씁니다. 작은 모델만 허락합니다.
-  - desktop: 렌더 워커 → (MessagePort) → Electron `utilityProcess`. 이 프로세스가 onnxruntime-node와 CoreML EP로 이해·변환 모델을 돌리고, Apple Vision은 Swift 도우미, 생성은 stable-diffusion.cpp 도우미에 넘깁니다(§2 "실행 방식"). 창도 워커도 막히지 않고, 죽어도 다시 띄웁니다. 카탈로그의 모델마다 어느 갈래로 도는지 적고, 같은 일에 웹용과 desktop용 모델이 따로 있을 수 있습니다(누끼: 웹 U²-Netp, desktop BiRefNet).
+  - desktop(macOS, Windows, Linux 모두): 렌더 워커 → (MessagePort) → Electron `utilityProcess`. 이 프로세스가 onnxruntime-node로 이해·변환 모델을 그 OS의 가속(§2 "실행 방식"의 표)으로 돌리고, 생성은 그 OS용으로 빌드한 stable-diffusion.cpp에 넘깁니다. 창도 워커도 막히지 않고, 죽어도 다시 띄웁니다.
+  - 어느 모델을 쓰는지는 레이어의 값(`model`)이고 플랫폼이 바꾸지 않습니다. 더 좋은 모델로 옮길 때(누끼: U²-Netp → BiRefNet)는 새 레이어부터 새 모델이고, 예전 문서는 예전 모델 그대로입니다. 기본 모델은 기기와 상관없이 하나입니다(글로 찾기도 모든 기기에서 Grounding DINO + SAM 2.1).
 - **모델 받기**: 기기 기능이므로 플랫폼 인터페이스입니다. `@photo/platform`에 `ModelStore`(있는지, 크기, 받기와 진행, 지우기)를 두고, 계약 테스트를 거쳐 `platform-web`(Cache API), `platform-desktop`(데이터 폴더 `models/<id>/<sha>`, 받은 뒤 해시 확인), `platform-memory`를 만듭니다. 받는 곳은 Hugging Face의 커밋 고정 URL입니다. Vercel은 아무것도 서빙하지 않습니다.
 - **테스트**: 실제 모델은 받지 않습니다. 테스트용 포트(`infer`)가 정해진 랜드마크·마스크를 돌려주고, E2E는 지금의 `stubCutoutModel`처럼 대역을 씁니다.
 
@@ -87,7 +129,8 @@ RMBG-2.0(CC BY-NC), InsightFace 가중치(SCRFD 등, 비상업), Sapiens v1(CC B
 사진마다 "무엇이 어디에 있는지"를 한 번 분석해 캐시합니다. 입력은 "그 단계까지의 그림"(`upTo`, 영역 선택의 피사체와 같은 규칙)이고, 키는 그 그림과 모델 버전입니다.
 
 - 처음에는 싼 것만 합니다: 얼굴 찾기와 랜드마크, 사람 마스크. 그 밖(하늘·머리카락 같은 영역, 글로 찾는 물체, 깊이)은 누가 처음 물을 때 합니다.
-- 결과는 문서에 넣지 않습니다. 문서에는 **대상**만 남습니다: 종류(`face`, `person`, `sky`, `hair`, `skin`, `object`)와 고를 때의 앵커 점(0–1). 다시 분석하면 앵커에 가장 가까운 것을 고릅니다. 그래서 사진이 조금 바뀌어도(크롭 전 단계를 고쳐도) 같은 얼굴을 가리킵니다.
+- 문서의 값에는 **대상**만 남습니다: 종류(`face`, `person`, `sky`, `hair`, `skin`, `object`)와 고를 때의 앵커 점(0–1). 다시 분석하면 앵커에 가장 가까운 것을 고릅니다. 그래서 사진이 조금 바뀌어도(크롭 전 단계를 고쳐도) 같은 얼굴을 가리킵니다.
+- **마지막 분석 결과는 문서와 같이 저장합니다**(점은 작은 JSON, 마스크는 에셋; 입력 그림·모델 버전이 키). 기록과 프로젝트 파일에 들어가므로, 다른 플랫폼에서 열어도 모델을 돌리지 않고 같은 결과가 보입니다. Mac에서 만든 프로젝트를 웹이나 Windows에서 열어도, 그 기기에 모델이 없어도 같습니다. 그 레이어 아래가 바뀌어 다시 분석해야 할 때만 모델이 필요하고, 그 기기에서 못 돌리면 이전 결과를 두고 말합니다.
 - 모델 버전을 올리면 결과가 조금 달라질 수 있습니다. 카탈로그 id에 버전을 넣고, 버전을 바꿀 때는 예전 문서가 예전 모델을 계속 쓸지, 새 모델로 갈지(migration)를 정합니다.
 
 ### 대상 문법: 이름 하나로 어디든
@@ -144,8 +187,8 @@ background        subject의 반대
    - 영역: 지우기, 채우기(글로), 넓히기.
 4. **AI와 사람이 같은 손잡이를 씁니다.** "얼굴 조금 작게"라고 말하면 AI가 `face` 레이어를 제안하고, 제안 바와 함께 그 얼굴의 맥락 막대가 AI가 고른 값으로 열립니다. 사람은 Accept하거나 손잡이를 조금 옮깁니다. AI는 시작점을 정하고 사람은 마무리합니다.
 5. **생성은 고르는 경험입니다.** 후보 3장이 사진 위에서 바로 바뀌어 보이고(좌우로 넘김), "다시 만들기"는 같은 자리에 있습니다.
-6. **받기는 일 앞에서 한 번.** 처음 지우기를 누르면 그 자리에서 "지우기 모델 52 MB를 받습니다"와 진행이 보입니다. 받은 뒤에는 오프라인으로 됩니다. 생성처럼 큰 묶음은 기기 메모리를 먼저 보고, 모자라면 "이 Mac에서는 느립니다"라고 말합니다.
-7. **웹은 Mac 앱을 권하는 자리입니다.** 웹에서 생성을 누르면 `/desktop`으로 이어집니다("생성 채우기는 Mac 앱에서, 기기 안에서").
+6. **받기는 일 앞에서 한 번.** 처음 지우기를 누르면 그 자리에서 "지우기 모델 52 MB를 받습니다"와 진행이 보입니다. 받은 뒤에는 오프라인으로 됩니다. 생성처럼 큰 묶음은 기기 메모리를 먼저 보고, 모자라면 "이 기기에서는 느립니다"라고 말합니다.
+7. **웹은 desktop 앱을 권하는 자리입니다.** 웹에서 생성을 누르면 `/desktop`으로 이어집니다("생성 채우기는 desktop 앱에서, 기기 안에서"). 웹에서도 되는 것(이해, 작은 변환)은 웹에서 그대로 합니다.
 
 ## 5. 외부 AI가 쓰게
 
@@ -205,11 +248,11 @@ return { changed: r.measured, check: await photo.check({ photoId, only: ['reshap
 
 | 단계 | 무엇 | 끝의 확인 |
 | --- | --- | --- |
-| M0 기반 | 모델 카탈로그, `RenderContext.infer`, `ModelStore`(웹·desktop·메모리, 계약 테스트), desktop의 `utilityProcess` 실행기, `cutout`을 포트 뒤로 옮김 | 지금의 누끼가 웹·desktop에서 그대로, desktop은 더 좋은 모델로 |
+| M0 기반 | 모델 카탈로그와 테스트 벡터, `RenderContext.infer`, `ModelStore`와 `device()`(웹·desktop·메모리, 계약 테스트), desktop의 `utilityProcess` 실행기(OS마다 CoreML·DirectML·CUDA·CPU), 분석 결과 저장, `cutout`을 포트 뒤로 옮김 | 지금의 누끼가 모든 플랫폼에서 그대로, 새 레이어는 BiRefNet. 모든 실행기가 테스트 벡터를 통과 |
 | M1 장면과 대상 | 얼굴·랜드마크·사람 마스크, 영역(하늘·머리카락·피부), 글로 찾기 + 클릭 분할, `get_scene`, 대상 문법, `scene` 마스크, `select_area`의 `target` | "하늘만 밝게", "왼쪽 사람 골라"가 한 호출 |
 | M2 얼굴 다듬기 | `face` 레이어, 말 → 손잡이 표와 눈금, `reshape_face`, `check` 항목, 벤치 작업 "얼굴 조금 작게" | 벤치에서 한두 호출로 자연스러운 결과 |
 | M3 지우기·고치기 | 모델 채우기(`inpaint`의 방식에 `model`), 키우기, 노이즈 없애기, 깊이로 배경 흐림, 몸 다듬기 | 큰 물체 지우기가 PatchMatch보다 나음(비교 그림) |
-| M4 생성 | FLUX.2 klein 4B를 stable-diffusion.cpp로 시험(16 GB M1/M2에서 512·768·1024 px의 시간과 최대 메모리), 생성 묶음(선택해서 받음, 메모리 확인), `generateFlow`, 후보(작게 만들고 고른 것만 원본 크기), 넓히기·배경 바꾸기 | 16 GB Mac에서 1분 안에 후보 3장 |
+| M4 생성 | FLUX.2 klein 4B를 stable-diffusion.cpp로 시험(Mac 16 GB의 Metal, Windows VRAM 8 GB GPU의 Vulkan·CUDA에서 512·768·1024 px의 시간과 최대 메모리), 생성 묶음(선택해서 받음, 메모리 확인), `generateFlow`, 후보(작게 만들고 고른 것만 원본 크기), 넓히기·배경 바꾸기 | 기준 기기(Mac 16 GB, Windows VRAM 8 GB)에서 1분 안에 후보 3장 |
 
 넣기 전에 정리할 것: 라이선스 고지(Apache NOTICE, CC-BY 출처, OpenRAIL 사용 제한을 사용자에게 전함)를 앱의 "모델" 목록과 `/desktop` 페이지에 두고, 법무 검토가 필요한 것(위 "피할 것"의 뒷부분)은 쓰기 전에 정합니다.
 
