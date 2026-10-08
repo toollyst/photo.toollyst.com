@@ -1,7 +1,8 @@
 /*
  * A Gaussian-like blur as three box blurs, on interleaved bytes: RGBA
- * pixels (the blur layer, masks) or one channel (a layer style's alpha).
- * Plain arithmetic, no canvas.
+ * pixels (the blur layer, masks) or one channel (a layer style's alpha), or
+ * on floats where the precision matters (the skin's low band, the guided
+ * filter's means). Plain arithmetic, no canvas.
  */
 
 /** Widths of three box blurs that together approximate a Gaussian with `sigma`. */
@@ -19,8 +20,8 @@ function boxSizes(sigma: number): number[] {
 
 /** One horizontal or vertical box blur pass, edges clamped. */
 function boxPass(
-  from: Uint8ClampedArray,
-  to: Uint8ClampedArray,
+  from: Uint8ClampedArray | Float32Array,
+  to: Uint8ClampedArray | Float32Array,
   width: number,
   height: number,
   radius: number,
@@ -54,17 +55,37 @@ function boxPass(
  * like a Gaussian with `sigma` pixels. Below 0.3 it is left as it is.
  */
 export function boxBlur(
-  data: Uint8ClampedArray,
+  data: Uint8ClampedArray | Float32Array,
   width: number,
   height: number,
   sigma: number,
   channels = 4,
 ): void {
   if (sigma < 0.3) return;
-  const buffer = new Uint8ClampedArray(data.length);
+  const buffer =
+    data instanceof Float32Array
+      ? new Float32Array(data.length)
+      : new Uint8ClampedArray(data.length);
   for (const size of boxSizes(sigma)) {
     const r = Math.max(0, (size - 1) / 2);
     boxPass(data, buffer, width, height, r, true, channels);
     boxPass(buffer, data, width, height, r, false, channels);
   }
+}
+
+/**
+ * Each value becomes the mean of the box `radius` pixels round it (edges
+ * clamped), on `data` with `channels` floats a pixel, in place.
+ */
+export function boxMean(
+  data: Float32Array,
+  width: number,
+  height: number,
+  radius: number,
+  channels = 1,
+): void {
+  if (radius < 1) return;
+  const buffer = new Float32Array(data.length);
+  boxPass(data, buffer, width, height, radius, true, channels);
+  boxPass(buffer, data, width, height, radius, false, channels);
 }

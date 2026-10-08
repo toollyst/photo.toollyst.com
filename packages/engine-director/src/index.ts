@@ -104,9 +104,13 @@ export {
   updateStepValues,
 } from './edits';
 export {
+  changedSettings,
+  FACE_DEFAULTS,
   FACE_SETTINGS,
   FACE_TOOL,
   type FacePorts,
+  type FaceSettings,
+  type FaceSkin,
   type FoundFace,
   faceFlow,
   faceShapeOf,
@@ -114,6 +118,7 @@ export {
   isFaceStep,
   orderFaces,
   reshapeFace,
+  SKIN_SETTINGS,
 } from './face';
 export {
   bakeFlow,

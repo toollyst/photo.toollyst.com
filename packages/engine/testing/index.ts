@@ -13,7 +13,7 @@ import { modelPath } from '../src/models/fetch';
 /** A face drawn as rings: centre and size as 0–1 of the photo. */
 export type StandInFace = { x: number; y: number; size: number };
 
-/** The 478 points MediaPipe gives for each face: an outline, eyes and mouth as rings. */
+/** The 478 points MediaPipe gives for each face: an outline, eyes, mouth, brows and nostrils as rings. */
 export function standInLandmarks(faces: StandInFace[]) {
   return faces.map(({ x, y, size }) => {
     const a = size / 2;
@@ -35,6 +35,9 @@ export function standInLandmarks(faces: StandInFace[]) {
       ...ring(x + a * 0.4, y - a * 0.4, a * 0.2, a * 0.08, 16, 0),
       ...ring(x, y + a * 0.65, a * 0.33, a * 0.1, 20, Math.PI),
       { x, y: y + a * 0.15 },
+      ...ring(x - a * 0.4, y - a * 0.6, a * 0.24, a * 0.05, 10, Math.PI),
+      ...ring(x + a * 0.4, y - a * 0.6, a * 0.24, a * 0.05, 10, 0),
+      ...ring(x, y + a * 0.25, a * 0.12, a * 0.05, 8, Math.PI),
     ];
     const all = Array.from({ length: 478 }, () => ({ x, y, z: 0 }));
     FACE_LANDMARKS.forEach((index, i) => {

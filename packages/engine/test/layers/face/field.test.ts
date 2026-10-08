@@ -11,6 +11,7 @@ import {
   faceParts,
   facePoints,
 } from '../../../src/layers/face/points';
+import { FACE } from './drawn-face';
 
 const PLAIN: FaceShape = {
   width: 0,
@@ -23,31 +24,6 @@ const PLAIN: FaceShape = {
   smile: 0,
   mouthWidth: 0,
 };
-
-const ellipse = (
-  cx: number,
-  cy: number,
-  rx: number,
-  ry: number,
-  count: number,
-  start = -Math.PI / 2,
-) =>
-  Array.from({ length: count }, (_, i) => {
-    const t = start + (i / count) * Math.PI * 2;
-    return [cx + Math.cos(t) * rx, cy + Math.sin(t) * ry];
-  }).flat();
-
-/** A drawn face in 0–1 of a square image: outline, two eyes, lips, nose. */
-const FACE = [
-  // Outline clockwise from the top: 36 points, the chin at 18.
-  ...ellipse(0.5, 0.5, 0.15, 0.2, 36),
-  ...ellipse(0.44, 0.44, 0.03, 0.012, 16, Math.PI),
-  ...ellipse(0.56, 0.44, 0.03, 0.012, 16, 0),
-  // Lips from the left corner round the bottom: 20 points, corners at 0 and 10.
-  ...ellipse(0.5, 0.6, 0.05, 0.015, 20, Math.PI),
-  0.5,
-  0.52,
-];
 
 const at = (field: ReturnType<typeof faceField>, x: number, y: number) => {
   if (!field) throw new Error('no field');

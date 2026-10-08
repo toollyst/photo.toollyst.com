@@ -167,8 +167,8 @@ export const MODEL_ITEMS: readonly ModelItem[] = [
   {
     id: 'faces',
     name: 'Faces',
-    does: 'Face shape, eyes and smile',
-    features: ['Face-Aware Liquify'],
+    does: 'Face shape, eyes, smile and skin',
+    features: ['Face-Aware Liquify', 'Smooth Skin'],
     models: [FACE_LANDMARKER],
   },
   {

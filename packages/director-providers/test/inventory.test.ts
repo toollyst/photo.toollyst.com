@@ -196,7 +196,7 @@ const CAPABILITIES: {
     names: ['photoId'],
   },
   {
-    what: 'reshape a face',
+    what: 'reshape a face, smooth its skin',
     tool: 'reshape_face',
     names: [
       'face',
@@ -211,6 +211,8 @@ const CAPABILITIES: {
       'eyeDistance',
       'smile',
       'mouthWidth',
+      'skin',
+      'texture',
     ],
   },
   { what: 'see the on-device models', tool: 'models' },

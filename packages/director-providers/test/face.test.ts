@@ -76,6 +76,30 @@ describe('faces', () => {
     expect(layers.text).not.toContain(String(RIGHT[0]));
   });
 
+  test('reshape_face smooths the skin in the same face layer, with no moves', async () => {
+    const window = createMemoryWindow();
+    window.faces.set('beach.jpg', [LEFT]);
+    const { call } = await connectAgent(window, 'auto');
+    const shaped = await call('reshape_face', {
+      photoId: null,
+      face: 1,
+      set: { skin: 50 },
+    });
+    expect(shaped.data).toMatchObject({ settings: { skin: 50 } });
+    expect(shaped.data.moves).toBeUndefined();
+    expect(shaped.data.note).toBeUndefined();
+    const softer = await call('reshape_face', {
+      photoId: null,
+      face: 1,
+      set: { texture: 70, width: -20 },
+    });
+    expect(softer.data).toMatchObject({
+      stepId: shaped.data.stepId,
+      settings: { skin: 50, texture: 70, width: -20 },
+      moves: expect.stringContaining('outline'),
+    });
+  });
+
   test('says how many faces there are when the one asked for is not there', async () => {
     const window = createMemoryWindow();
     window.faces.set('beach.jpg', [LEFT]);
@@ -95,6 +119,7 @@ describe('faces', () => {
     expect(words).toContain('조금, 살짝 25');
     expect(words).toContain('do both in one run');
     expect(words).toContain('width −A, jawline −0.8A');
+    expect(words).toContain('피부 보정 50');
     expect(await help('reshapeFace')).toContain('help("faces")');
   });
 });
@@ -106,7 +131,7 @@ describe('models', () => {
     const { data } = await call('models', {});
     expect(data.items[0]).toMatchObject({
       item: 'faces',
-      features: ['Face-Aware Liquify'],
+      features: ['Face-Aware Liquify', 'Smooth Skin'],
       state: 'downloads when first used',
     });
     expect(data.items[0].model).toContain('Apache-2.0, 3.8 MB');

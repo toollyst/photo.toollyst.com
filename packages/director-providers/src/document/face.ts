@@ -1,11 +1,13 @@
 // Faces as tools: what faces a photo has (a model on the device finds them,
-// in the window), and reshaping one. The edit goes to the window as every
-// other edit does. How words like "a little slimmer" become settings is
-// help("faces") (FACE_WORDS), read only when needed.
+// in the window), and reshaping one or smoothing its skin. The edit goes to
+// the window as every other edit does. How words like "a little slimmer" or
+// "피부 보정" become settings is help("faces") (FACE_WORDS), read only when
+// needed.
 
 import { jsonResult, type Tool, tool } from '@photo/director';
-import { type FaceChange, type FaceShape, faceChange } from '@photo/engine';
+import { type FaceChange, faceChange } from '@photo/engine';
 import {
+  changedSettings,
   FACE_SETTINGS,
   faceFlow,
   faceShapeOf,
@@ -33,11 +35,12 @@ export const FACE_WORDS = [
   '  smile / 웃게 / 입꼬리: smile +A; wider mouth: mouthWidth +A; smaller mouth / 입 작게: mouthWidth −A',
   '  taller forehead / 이마 넓게: forehead +A; lower forehead: forehead −A',
   'Example, "the person on the right, a little slimmer": const { faces } = await photo.getScene({}); const right = faces.at(-1).face; return photo.reshapeFace({ face: right, set: { width: -25, jawline: -20 } });',
+  'Skin / 피부 보정·잡티·피부 톤 (smooth skin, blemishes, redness, even tone): skin 0–100 (0 off); it evens tone and blemishes on the face’s skin only (not eyes, brows, lips), pores stay. Naturally / 자연스럽게 35 · smooth skin (no amount) / 피부 보정 50 · a lot / 많이·뽀얗게 75. texture 100 keeps every pore (as found); smoother, porcelain / 더 매끈하게·도자기 피부: texture 70; under 50 looks plastic, only if asked. Everyone: one reshapeFace per face from getScene.',
   'The result’s `moves` says how far the outline, eyes and mouth moved (% of the face width; about 1% is subtle, 3% clear). Say what you set in the person’s words ("a little slimmer: width −25, jawline −20"); render_photo with a region on the face only if you need to look.',
 ].join('\n');
 
-const Setting = (what: string) =>
-  z.number().int().min(-100).max(100).optional().describe(what);
+const Setting = (what: string, min = -100) =>
+  z.number().int().min(min).max(100).optional().describe(what);
 
 const Settings = z
   .object({
@@ -50,16 +53,12 @@ const Settings = z
     eyeDistance: Setting('Above 0 eyes farther apart.'),
     smile: Setting('Above 0 the mouth’s corners lifted.'),
     mouthWidth: Setting('Above 0 a wider mouth.'),
+    skin: Setting('Smooth skin, 0–100: blemishes, redness, even tone.', 0),
+    texture: Setting('Skin texture kept, 0–100 (100 as found).', 0),
   })
   .strict();
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
-
-/** The settings that are not 0. */
-const changedOf = (shape: FaceShape) =>
-  Object.fromEntries(
-    FACE_SETTINGS.filter((key) => shape[key]).map((key) => [key, shape[key]]),
-  );
 
 /** What moved, in % of the face width, the parts that did. */
 const movesOf = (change: FaceChange) =>
@@ -88,7 +87,7 @@ export function faceTools(deps: Editing & WindowPorts): Tool[] {
           photoId: photo.id,
           faces: found.map((face, i) => {
             const step = faceStepFor(photo.document, face);
-            const shape = step ? changedOf(faceShapeOf(step)) : {};
+            const shape = step ? changedSettings(faceShapeOf(step)) : {};
             return {
               face: i + 1,
               box: {
@@ -108,7 +107,7 @@ export function faceTools(deps: Editing & WindowPorts): Tool[] {
       name: 'reshape_face',
       title: 'Reshape a face',
       description:
-        'Slimmer or wider, a softer jaw, a longer chin, a smaller head, bigger eyes, a smile: one face’s settings, in its own face layer under every other layer (text on top is not bent). `set` gives values, `by` adds to what they are. help("faces") turns words like "a little slimmer" into settings. Returns the face layer’s stepId and how far the outline, eyes and mouth moved.',
+        'Slimmer or wider, a softer jaw, a longer chin, a smaller head, bigger eyes, a smile, smoother skin: one face’s settings, in its own face layer under every other layer (text on top is not bent). `set` gives values, `by` adds to what they are. help("faces") turns words like "a little slimmer" or "smooth skin" into settings. Returns the face layer’s stepId and how far the outline, eyes and mouth moved.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -151,17 +150,22 @@ export function faceTools(deps: Editing & WindowPorts): Tool[] {
             const strong = FACE_SETTINGS.some(
               (key) => Math.abs(shape[key]) > 30,
             );
+            const reshaped = FACE_SETTINGS.some((key) => shape[key]);
             return {
               ...added(after, made),
-              settings: changedOf(shape),
-              moves: movesOf(
-                faceChange(
-                  points,
-                  shape,
-                  photo.frame.width,
-                  photo.frame.height,
-                ),
-              ),
+              settings: changedSettings(shape),
+              ...(reshaped
+                ? {
+                    moves: movesOf(
+                      faceChange(
+                        points,
+                        shape,
+                        photo.frame.width,
+                        photo.frame.height,
+                      ),
+                    ),
+                  }
+                : {}),
               ...(strong
                 ? {
                     note: 'Past ±30 it may look unnatural; look with render_photo.',
