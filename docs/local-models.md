@@ -116,12 +116,12 @@ SDXL Inpainting + Lightning/LCM(OpenRAIL++-M)도 상업 가능하지만 사용 �
 
 ### 모델 카탈로그와 실행
 
-- **카탈로그**: 엔진의 `packages/engine/src/models/<id>.ts`에 모델 하나씩 둡니다. 파일 목록(Hugging Face의 커밋 고정 URL과 sha256), 크기, 라이선스, 필요한 메모리, 실행 방식, 앞뒤 처리(그림 → 텐서, 텐서 → 마스크·점)를 담습니다. 앞뒤 처리는 캔버스 없는 순수 함수라서 Vitest로 봅니다. 새 모델은 파일 하나와 등록 한 줄입니다(개방·폐쇄). URL은 AGENTS.md의 규칙대로 그 엔진 폴더에 둡니다.
+- **카탈로그**: 엔진의 `packages/engine/src/models/catalog.ts`(`MODELS`)에 모델 하나씩 둡니다. 파일마다 고정 URL(버전·커밋이 들어간 주소), sha256, 크기, 그리고 라이선스(`MODEL_LICENSES`: Apache-2.0·MIT·BSD-3-Clause·MPL-2.0만)와 그 출처. `packages/engine/test/models`가 모든 항목을 이 규칙과 쓰지 않는 체크포인트 목록으로 검사합니다. 받기는 `modelFile`(`models/fetch.ts`): 기기에 있으면 읽고, 없으면 받아서 해시를 확인한 뒤 둡니다(두는 곳은 부르는 쪽이 줌). 모델이 많아져 앞뒤 처리가 생기면 그때 `models/<id>.ts`로 나눕니다.
 - **실행은 포트로**: 레이어의 렌더러는 모델을 직접 불러오지 않고 `RenderContext.infer(modelId, inputs)`를 부릅니다. 무엇이 실행하는지는 배포판이 정합니다(의존 역전).
   - 웹: 지금 `cutout`의 방식(onnxruntime-web, jsDelivr, Cache API)을 이 포트 뒤로 옮깁니다. WebGPU가 있으면 씁니다. 작은 모델만 허락합니다.
   - desktop(macOS, Windows, Linux 모두): 렌더 워커 → (MessagePort) → Electron `utilityProcess`. 이 프로세스가 onnxruntime-node로 이해·변환 모델을 그 OS의 가속(§2 "실행 방식"의 표)으로 돌리고, 생성은 그 OS용으로 빌드한 stable-diffusion.cpp에 넘깁니다. 창도 워커도 막히지 않고, 죽어도 다시 띄웁니다.
   - 어느 모델을 쓰는지는 레이어의 값(`model`)이고 플랫폼이 바꾸지 않습니다. 더 좋은 모델로 옮길 때(누끼: U²-Netp → BiRefNet)는 새 레이어부터 새 모델이고, 예전 문서는 예전 모델 그대로입니다. 기본 모델은 기기와 상관없이 하나입니다(글로 찾기도 모든 기기에서 Grounding DINO + SAM 2.1).
-- **모델 받기**: 기기 기능이므로 플랫폼 인터페이스입니다. `@photo/platform`에 `ModelStore`(있는지, 크기, 받기와 진행, 지우기)를 두고, 계약 테스트를 거쳐 `platform-web`(Cache API), `platform-desktop`(데이터 폴더 `models/<id>/<sha>`, 받은 뒤 해시 확인), `platform-memory`를 만듭니다. 받는 곳은 Hugging Face의 커밋 고정 URL입니다. Vercel은 아무것도 서빙하지 않습니다.
+- **모델 받기**: 새 플랫폼 인터페이스를 만들지 않고 있는 `FileStore`(플랫폼마다 구현과 계약 테스트가 이미 있음: 웹 OPFS, desktop 데이터 폴더, 메모리) 아래 `models/<id>/<sha 앞 16자>/<파일>`에 둡니다. 에디터의 `shared/models`(`modelBytes`: 한 모델은 한 번만 받음, 진행은 `useModelDownloads`; `modelsOnDevice`, `removeModel`)가 부릅니다. 둘 수 없으면(사생활 창) 이번만 메모리로 씁니다. 받는 곳은 그 모델의 공식 고정 주소(Hugging Face 커밋, MediaPipe는 Google의 버전 경로 `storage.googleapis.com/mediapipe-models/…/float16/1/`)이고 desktop CSP의 `connect-src`에 그 경로만 더합니다. Vercel은 아무것도 서빙하지 않습니다.
 - **테스트**: 실제 모델은 받지 않습니다. 테스트용 포트(`infer`)가 정해진 랜드마크·마스크를 돌려주고, E2E는 지금의 `stubCutoutModel`처럼 대역을 씁니다.
 
 ### 장면(scene): 이해 결과를 한곳에
@@ -257,3 +257,16 @@ return { changed: r.measured, check: await photo.check({ photoId, only: ['reshap
 넣기 전에 정리할 것: 라이선스 고지(Apache NOTICE, CC-BY 출처, OpenRAIL 사용 제한을 사용자에게 전함)를 앱의 "모델" 목록과 `/desktop` 페이지에 두고, 법무 검토가 필요한 것(위 "피할 것"의 뒷부분)은 쓰기 전에 정합니다.
 
 각 단계는 지금의 계약 그대로입니다: 엔진 → 순수 편집과 Vitest → 스키마 UI → MCP(저절로) → 한국어 → 테스트. 화면은 새 화면 설계에서 붙입니다.
+
+## 진행 기록
+
+브랜치 `feat/local-models`.
+
+- **2026-10-08 M0 일부 + M2 얼굴 다듬기**:
+  - 엔진: 모델 카탈로그와 받기·검증(`models/`), 첫 항목 MediaPipe Face Landmarker(3.76 MB, Apache-2.0). 새 속성 종류 `prop.landmarks`(모델이 찾은 점, 0–1, 사람이 입력하지 않고 MCP 스키마·요약·에이전트가 읽는 값에서 빠짐). `face` 레이어(`layers/face/`): 478점 중 89점(윤곽 36, 눈 16 × 2, 바깥 입술 20, 코끝)을 값으로 저장하므로 다른 기기에서 모델 없이 같게 그려짐. 손잡이 9개(얼굴 폭, 턱선, 턱, 이마, 머리 크기, 눈 크기, 눈 사이, 미소, 입 너비, 모두 −100–100)가 얼굴의 점을 옮기고, 그 둘레를 매끈한 변위장(가우시안 가중, 눈·코·입과 얼굴 밖 고리는 고정점)이 따라가며 리퀴파이의 `LiquifyField`·`displacePixels`로 읽음. 장은 4칸마다 셈하고 사이를 채움(4000 px 사진의 큰 얼굴 100–150 ms). 얼굴의 축을 따르므로 기운 얼굴도 그 축으로 휨.
+  - engine-director: `reshapeFace`(그 얼굴의 레이어가 있으면 거기서 `set`/`by`, 없으면 캔버스 단계 바로 위·모든 레이어 아래에 새로: 위의 글자·도형은 휘지 않음), `faceFlow`와 창의 새 포트 `faces()`(레이어 아래 그림의 얼굴, 왼쪽부터 번호).
+  - 에디터: `shared/models`의 `findFaces`(MediaPipe Tasks Vision 1.1.0, jsDelivr 고정, CPU delegate라 모든 기기에서 같은 점; 모델은 `modelBytes`), `photoPorts`의 `faces`(레이어 아래 프레임을 긴 변 1280 px로), 화면이 부를 `reshapeFace(photoId, { face, set, by })`(아직 버튼 없음).
+  - MCP: `get_scene`(얼굴 번호와 상자, 다듬은 얼굴은 그 레이어와 값), `reshape_face`(`set`·`by`, 결과에 바뀐 값·윤곽이 움직인 정도·±30을 넘으면 알림), `help("faces")`(말 → 손잡이와 정도: §6의 표). `DIRECTOR_INSTRUCTIONS`는 상한까지 8바이트만 남아 줄을 더하지 않았고, `help()` 목록과 `reshape_face` 설명이 `help("faces")`로 이끕니다.
+  - 테스트: 엔진(장의 방향·범위, 미리보기와 원본이 같음, 카탈로그 규칙, 받기·해시 거절·저장 실패), engine-director(레이어 자리, 같은 얼굴의 레이어 고침, ±100, 없는 얼굴), director-providers(도구와 `help("faces")`, 점이 에이전트에 가지 않음), E2E `faces.spec.ts`(대역 모델 `stubFaceModel`: OPFS에 둔 모델이라 받지 않음, 턱이 들어오고 얼굴 밖은 그대로).
+- **아직**: 사람 마스크로 배경 지키기(지금은 얼굴 둘레의 고정 고리만), `get_scene`의 `main`과 사람·영역, 대상 문법, `RenderContext.infer`와 desktop `utilityProcess` 실행기(지금 얼굴은 창에서 한 번 찾고 점만 저장하므로 필요 없음), `cutout`을 BiRefNet과 같은 받기로 옮기기, 모델 목록 화면(V2 디자인 보드 "On this device"), Samples의 얼굴 예시(얼굴 사진을 assets에 올려야 함), 벤치 작업 "얼굴 조금 작게".
+
