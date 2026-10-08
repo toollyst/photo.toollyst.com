@@ -30,7 +30,10 @@ type ToolsState = {
   soft: number;
   /** Fill of new rectangles and ellipses; the stroke of lines. */
   shapeColor: string;
+  /** Space is held: the hand, for as long as it is. */
+  spaceHand: boolean;
   setTool: (tool: CanvasTool) => void;
+  setSpaceHand: (held: boolean) => void;
   set: (
     values: Partial<Pick<ToolsState, 'color' | 'size' | 'soft' | 'shapeColor'>>,
   ) => void;
@@ -43,6 +46,8 @@ export const useCanvasTools = create<ToolsState>((set) => ({
   size: 2,
   soft: 0,
   shapeColor: '#ffffff',
+  spaceHand: false,
+  setSpaceHand: (held) => set({ spaceHand: held }),
   setTool: (tool) =>
     set((state) => ({
       tool,

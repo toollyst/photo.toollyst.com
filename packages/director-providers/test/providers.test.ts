@@ -95,6 +95,7 @@ describe('the tools as listed', () => {
       'undo',
       'align',
       'combine_shapes',
+      'transform',
       'save_recipe',
       'recipe',
       'recipe_link',
@@ -572,6 +573,66 @@ describe('aligning', () => {
       how: 'distribute-horizontal',
     });
     expect(two.data.changed).toBe(false);
+  });
+
+  test('moves, scales and turns several together, in one undo', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'auto');
+    const add = async (x: number) =>
+      (
+        await call('add_layer', {
+          photoId: null,
+          toolId: 'layer:shape',
+          values: {
+            placement: { x, y: 0.2, width: 0.1, height: 0.1, rotation: 0 },
+          },
+          layerId: null,
+        })
+      ).data.layerId as string;
+    const a = await add(0.1);
+    const b = await add(0.5);
+    const boxes = async () => {
+      const photo = (
+        await call('get_photo', { photoId: null, detail: 'layers' })
+      ).data;
+      return [
+        ...JSON.stringify(photo.layers).matchAll(
+          /"placement":\{"x":(-?[\d.]+)/g,
+        ),
+      ].map((match) => Number(match[1]));
+    };
+    const moved = await call('transform', {
+      photoId: null,
+      ids: [a, b],
+      to: null,
+      by: [0.1, 0],
+      scale: null,
+      rotate: null,
+    });
+    expect(moved.data).toMatchObject({ changed: true, did: 'Move items' });
+    expect((await boxes()).map((x) => Math.round(x * 100))).toEqual([20, 60]);
+    // Twice the size about the middle of the box around them (0.2–0.7).
+    const scaled = await call('transform', {
+      photoId: null,
+      ids: [a, b],
+      to: null,
+      by: null,
+      scale: 2,
+      rotate: null,
+    });
+    expect(scaled.data).toMatchObject({ did: 'Scale items' });
+    expect((await boxes()).map((x) => Math.round(x * 100))).toEqual([-5, 75]);
+    await call('undo', { photoId: null, redo: false });
+    expect((await boxes()).map((x) => Math.round(x * 100))).toEqual([20, 60]);
+    const none = await call('transform', {
+      photoId: null,
+      ids: ['nothing'],
+      to: null,
+      by: [0.1, 0],
+      scale: null,
+      rotate: null,
+    });
+    expect(none.data.changed).toBe(false);
   });
 });
 

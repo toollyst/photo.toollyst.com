@@ -35,6 +35,7 @@ import {
   moveGroup,
   moveStep,
   type PhotoDocument,
+  placedBounds,
   removeGroup,
   removeStep,
   renameGroup,
@@ -46,6 +47,7 @@ import {
   toggleGroup,
   toggleLock,
   toggleStep,
+  transformSteps,
   ungroup,
   updateStepValues,
 } from '@photo/engine-director';
@@ -782,6 +784,70 @@ export function writeTools(deps: DocumentDeps): Tool[] {
           (now) => replaceWithPath(now, { stepIds, path, frame, op }),
           added,
         );
+      },
+    }),
+    tool({
+      name: 'transform',
+      title: 'Move, scale or turn together',
+      description:
+        'Moves, scales or turns items in a box (as align takes them) as one, about the box around them all: one undo. Units are 0–1 of the photo.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          ids: z
+            .array(z.string().min(1).describe('A stepId or groupId.'))
+            .min(1)
+            .describe('What to change.'),
+          to: z
+            .array(z.number())
+            .length(4)
+            .nullable()
+            .describe(
+              'New box around them: [x, y, width, height]; null to keep.',
+            ),
+          by: z
+            .array(z.number())
+            .length(2)
+            .nullable()
+            .describe('Move by [x, y]; null for not.'),
+          scale: z
+            .number()
+            .positive()
+            .nullable()
+            .describe('Size factor about the middle; null for 1.'),
+          rotate: z
+            .number()
+            .nullable()
+            .describe('Degrees clockwise; null for 0.'),
+        })
+        .describe('The items, and where they go.'),
+      run: async ({ photoId, ids, to, by, scale, rotate }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const size = { width: photo.width, height: photo.height };
+        return edit(context, photoId, (document) => {
+          const from = placedBounds(document, ids, size);
+          if (!from) return null;
+          const k = scale ?? 1;
+          const [x, y, width, height] = to ?? [
+            from.x + (from.width * (1 - k)) / 2,
+            from.y + (from.height * (1 - k)) / 2,
+            from.width * k,
+            from.height * k,
+          ];
+          return transformSteps(document, ids, {
+            from,
+            to: {
+              x: x + (by?.[0] ?? 0),
+              y: y + (by?.[1] ?? 0),
+              width: Math.max(width, 0.001),
+              height: Math.max(height, 0.001),
+            },
+            rotation: rotate ?? 0,
+            size,
+          });
+        });
       },
     }),
   ];

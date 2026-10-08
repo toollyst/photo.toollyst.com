@@ -9,6 +9,11 @@ export {
 export { maskOverlayShown, useMaskOverlay } from './model/brush';
 export { BrushHandles } from './ui/brush-handles';
 export { CanvasPicker } from './ui/canvas-picker';
+export {
+  type GroupChange,
+  GroupHandles,
+  groupBounds,
+} from './ui/group-handles';
 export { LineHandles } from './ui/line-handles';
 export { MaskTint } from './ui/mask-tint';
 export { PathHandles } from './ui/path-handles';

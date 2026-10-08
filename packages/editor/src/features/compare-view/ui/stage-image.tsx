@@ -1,7 +1,13 @@
 'use client';
 
 import { renderEngine } from '@photo/engine';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Image } from '../../../shared/host';
 import { cn } from '../../../shared/lib/utils';
 
@@ -18,23 +24,37 @@ export type StageImage = {
   frame?: { photoId: string; key: string; version: string; preview?: boolean };
 };
 
+/** The part of the picture on screen, in CSS pixels of its displayed size. */
+export type StageClip = { x: number; y: number; width: number; height: number };
+
 type StageLayerProps = {
   image: StageImage;
   alt: string;
-  /** Displayed size in CSS pixels. */
+  /** Displayed size in CSS pixels: past the stage when zoomed in. */
   size: { width: number; height: number };
+  /** The part of it on the stage; only that is drawn. The whole of it if left out. */
+  clip?: StageClip | null;
   className?: string;
 };
 
-/** Frames are fetched in steps of this many pixels, so small resizes reuse them. */
+/** The smallest frame fetched, in pixels on its long side. */
 const FRAME_STEP = 512;
 
-/** The long side, in device pixels, to fetch a frame at for this display size. */
-const frameSide = (size: { width: number; height: number }) =>
-  Math.ceil(
-    (Math.max(size.width, size.height) * (window.devicePixelRatio || 1)) /
-      FRAME_STEP,
-  ) * FRAME_STEP;
+/**
+ * The long side, in device pixels, to fetch a frame at for this display
+ * size: doubling steps, so zooming fetches a few sizes, never past `full`
+ * (the frame's own size), where the full-size pixels show.
+ */
+const frameSide = (size: { width: number; height: number }, full: number) => {
+  const needed =
+    Math.max(size.width, size.height) * (window.devicePixelRatio || 1);
+  let side = FRAME_STEP;
+  while (side < needed) side *= 2;
+  return full > 0 ? Math.min(side, full) : side;
+};
+
+/** Device pixels per frame pixel past which pixels show as squares, as in an image editor. */
+const PIXELATED = 3;
 
 /**
  * Draws worker pixels at display resolution. The worker scales them down
@@ -47,6 +67,8 @@ function FrameCanvas({
   version,
   preview,
   size,
+  clip,
+  full,
   thumbUrl,
   alt,
   className,
@@ -58,6 +80,9 @@ function FrameCanvas({
   version: string;
   preview?: boolean;
   size: { width: number; height: number };
+  clip?: StageClip | null;
+  /** The frame's long side in its own pixels. */
+  full: number;
   thumbUrl?: string;
   alt: string;
   className?: string;
@@ -70,7 +95,8 @@ function FrameCanvas({
   const [bitmap, setBitmap] = useState<ImageBitmap | null>(null);
   /** The bitmap on screen, closed once the next one replaces it. */
   const shown = useRef<ImageBitmap | null>(null);
-  const side = frameSide(size);
+  const side = frameSide(size, full);
+  const part = clip ?? { x: 0, y: 0, width: size.width, height: size.height };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `version` changes when the pixels do
   useEffect(() => {
@@ -103,22 +129,48 @@ function FrameCanvas({
     [],
   );
 
-  useEffect(() => {
+  // Before paint: the canvas moves with the picture as it pans, so it is
+  // drawn in the same frame.
+  useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !bitmap) return;
     const ratio = window.devicePixelRatio || 1;
-    canvas.width = Math.max(1, Math.round(size.width * ratio));
-    canvas.height = Math.max(1, Math.round(size.height * ratio));
+    canvas.width = Math.max(1, Math.round(part.width * ratio));
+    canvas.height = Math.max(1, Math.round(part.height * ratio));
     const context = canvas.getContext('2d');
     if (!context) return;
+    const across = bitmap.width / size.width;
+    const down = bitmap.height / size.height;
+    context.imageSmoothingEnabled = ratio / across < PIXELATED;
     context.imageSmoothingQuality = 'high';
     try {
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      if (part.width > 0 && part.height > 0) {
+        context.drawImage(
+          bitmap,
+          part.x * across,
+          part.y * down,
+          part.width * across,
+          part.height * down,
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+      }
       onReady?.();
     } catch {
       // Replaced while resizing; the new bitmap draws next.
     }
-  }, [bitmap, size.width, size.height, onReady]);
+  }, [
+    bitmap,
+    size.width,
+    size.height,
+    part.x,
+    part.y,
+    part.width,
+    part.height,
+    onReady,
+  ]);
 
   return (
     <>
@@ -136,7 +188,13 @@ function FrameCanvas({
         role={hidden ? undefined : 'img'}
         aria-label={hidden ? undefined : alt}
         aria-hidden={hidden || undefined}
-        className={cn('absolute inset-0 size-full', className)}
+        className={cn('absolute', className)}
+        style={{
+          left: part.x,
+          top: part.y,
+          width: part.width,
+          height: part.height,
+        }}
       />
     </>
   );
@@ -152,6 +210,7 @@ function Layer({
   image,
   alt,
   size,
+  clip,
   className,
   onReady,
   hidden = false,
@@ -164,6 +223,8 @@ function Layer({
         version={image.frame.version}
         preview={image.frame.preview}
         size={size}
+        clip={clip}
+        full={Math.max(image.width, image.height)}
         thumbUrl={image.thumbUrl}
         alt={alt}
         className={className}
@@ -190,7 +251,13 @@ function Layer({
  * the last one stays underneath until the new one is drawn, so switching
  * layers or finishing an edit never blinks.
  */
-export function StageLayer({ image, alt, size, className }: StageLayerProps) {
+export function StageLayer({
+  image,
+  alt,
+  size,
+  clip,
+  className,
+}: StageLayerProps) {
   const slot = slotOf(image);
   const [settled, setSettled] = useState<{ slot: string; image: StageImage }>({
     slot,
@@ -212,6 +279,7 @@ export function StageLayer({ image, alt, size, className }: StageLayerProps) {
             image={behind.image}
             alt=""
             size={size}
+            clip={clip}
             className={className}
             hidden
           />,
@@ -222,6 +290,7 @@ export function StageLayer({ image, alt, size, className }: StageLayerProps) {
       image={image}
       alt={alt}
       size={size}
+      clip={clip}
       className={className}
       onReady={behind ? ready : undefined}
     />,

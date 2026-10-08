@@ -1,4 +1,5 @@
 export { useToolShortcuts } from './lib/use-tool-shortcuts';
+export { useZoomShortcuts } from './lib/use-zoom-shortcuts';
 export {
   type CanvasTool,
   isShapeTool,

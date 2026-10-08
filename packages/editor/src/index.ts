@@ -56,6 +56,9 @@ export {
   boundsOf,
   CanvasPicker,
   drawnPlacement,
+  type GroupChange,
+  GroupHandles,
+  groupBounds,
   LineHandles,
   lastInFrame,
   MaskTint,
@@ -78,8 +81,14 @@ export {
 } from './features/combine-shapes';
 export {
   ImageStage,
+  type StageHand,
   type StageImage,
+  type StageView,
   stageOf,
+  useStageView,
+  ZOOM_LEVELS,
+  type ZoomTo,
+  zoomStage,
 } from './features/compare-view';
 export {
   DownloadAllButton,

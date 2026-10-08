@@ -7,10 +7,25 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
+import {
+  type StageGeometry,
+  useStageGestures,
+} from '../lib/use-stage-gestures';
+import {
+  boxOf,
+  FIT_VIEW,
+  nextZoom,
+  panBy,
+  type StageArea,
+  scaleOf,
+  zoomAt,
+} from '../lib/view';
+import { useStageView, viewOf } from '../model/view';
 import { Rulers } from './rulers';
 import { type StageImage, StageLayer } from './stage-image';
 
-type Box = { left: number; top: number; width: number; height: number };
+/** What a press on a zoomable stage does instead of reaching the overlays. */
+export type StageHand = 'pan' | 'zoom';
 
 type ImageStageProps = {
   image: StageImage;
@@ -32,9 +47,37 @@ type ImageStageProps = {
   rulers?: { highlight?: Rect | null } | null;
   /** Pixels are being worked out; said to assistive tech (and tests) at once. */
   busy?: boolean;
+  /**
+   * Zoom and pan, kept under this id (the photo's) for the visit: ⌘-scroll
+   * and pinches zoom, scrolling pans. The picture and every overlay sit in
+   * one box, so they stay together at any zoom. Left out, it fits.
+   */
+  zoom?: string;
+  /** A press drags the picture (`pan`) or zooms it (`zoom`), as the hand and the magnifier do. */
+  hand?: StageHand | null;
 };
 
-/** Fits the image into the stage without upscaling, compares it with another image and hosts on-image overlays. */
+/** A press that moves less than this (in CSS px) is a click. */
+const CLICK = 3;
+
+type StageSize = { width: number; height: number };
+
+/** The part of a box (stage pixels) that is on a stage of `stage` size, in the box's own pixels. */
+function visiblePart(box: StageArea, stage: StageSize) {
+  const x = Math.max(0, -box.left);
+  const y = Math.max(0, -box.top);
+  return {
+    x,
+    y,
+    width: Math.max(0, Math.min(box.width, stage.width - box.left) - x),
+    height: Math.max(0, Math.min(box.height, stage.height - box.top) - y),
+  };
+}
+
+/**
+ * Fits the image into the stage without upscaling, or zooms and pans it,
+ * compares it with another image and hosts on-image overlays.
+ */
 export function ImageStage({
   image,
   compareWith,
@@ -46,41 +89,126 @@ export function ImageStage({
   overlay,
   rulers,
   busy = false,
+  zoom,
+  hand,
 }: ImageStageProps) {
   const t = useT();
   const stageRef = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState<Box | null>(null);
-  const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
+  /** The stage's size, and the part inside its padding that pictures fit. */
+  const [area, setArea] = useState<{
+    stage: StageSize;
+    inner: StageArea;
+  } | null>(null);
   const [position, setPosition] = useState(50);
   const { width, height } = image;
+  const view = useStageView((s) =>
+    zoom ? (s.views[zoom] ?? FIT_VIEW) : FIT_VIEW,
+  );
 
   // Before paint, so a new picture never shows an empty stage for a frame.
   useLayoutEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    const fit = () => {
+    const measure = () => {
       const style = getComputedStyle(stage);
       const padX = Number.parseFloat(style.paddingLeft);
       const padY = Number.parseFloat(style.paddingTop);
       const w = stage.clientWidth - padX * 2;
       const h = stage.clientHeight - padY * 2;
       if (w <= 0 || h <= 0) return;
-      setStageSize({ width: stage.clientWidth, height: stage.clientHeight });
-      const scale = Math.min(w / width, h / height, 1);
-      const fw = width * scale;
-      const fh = height * scale;
-      setBox({
-        left: padX + (w - fw) / 2,
-        top: padY + (h - fh) / 2,
-        width: fw,
-        height: fh,
-      });
+      setArea((now) =>
+        now &&
+        now.stage.width === stage.clientWidth &&
+        now.stage.height === stage.clientHeight &&
+        now.inner.left === padX &&
+        now.inner.top === padY
+          ? now
+          : {
+              stage: { width: stage.clientWidth, height: stage.clientHeight },
+              inner: { left: padX, top: padY, width: w, height: h },
+            },
+      );
     };
-    fit();
-    const observer = new ResizeObserver(fit);
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(stage);
     return () => observer.disconnect();
-  }, [width, height]);
+  }, []);
+
+  // Where the picture is, fitted or zoomed and panned. Every overlay is
+  // drawn in this box, so they all follow it at any zoom.
+  const box = area ? boxOf(view, area.inner, image) : null;
+  const scale = area ? scaleOf(view, area.inner, image) : 1;
+  // Only the part of the box on the stage is drawn.
+  const clip = box && area ? visiblePart(box, area.stage) : null;
+
+  // What the gestures and the zoom readout go by, once laid out.
+  const geometry = useRef<StageGeometry | null>(null);
+  useLayoutEffect(() => {
+    geometry.current = area
+      ? { area: area.inner, image: { width, height } }
+      : null;
+    if (zoom && area) useStageView.getState().report(zoom, scale);
+  }, [area, width, height, zoom, scale]);
+  useStageGestures(stageRef, zoom, geometry);
+
+  /** The hand drags the picture; the magnifier zooms in where clicked, out with Alt, or by dragging sideways. */
+  const onHandDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    const stage = stageRef.current;
+    const shape = geometry.current;
+    if (!zoom || !hand || !stage || !shape || event.button !== 0) return;
+    event.preventDefault();
+    const target = event.currentTarget;
+    target.setPointerCapture(event.pointerId);
+    const bounds = stage.getBoundingClientRect();
+    const from = {
+      x: event.clientX - bounds.left,
+      y: event.clientY - bounds.top,
+    };
+    const start = viewOf(zoom);
+    const startScale = scaleOf(start, shape.area, shape.image);
+    const { set } = useStageView.getState();
+    let moved = false;
+    const move = (e: PointerEvent) => {
+      const dx = e.clientX - bounds.left - from.x;
+      const dy = e.clientY - bounds.top - from.y;
+      if (!moved && Math.hypot(dx, dy) < CLICK) return;
+      moved = true;
+      set(
+        zoom,
+        hand === 'zoom'
+          ? zoomAt(
+              start,
+              startScale * Math.exp(dx / 150),
+              shape.area,
+              shape.image,
+              from,
+            )
+          : panBy(start, dx, dy, shape.area, shape.image),
+      );
+    };
+    const end = () => target.removeEventListener('pointermove', move);
+    target.addEventListener('pointermove', move);
+    target.addEventListener(
+      'pointerup',
+      (e: PointerEvent) => {
+        end();
+        if (moved || hand !== 'zoom') return;
+        set(
+          zoom,
+          zoomAt(
+            start,
+            nextZoom(startScale, e.altKey ? -1 : 1),
+            shape.area,
+            shape.image,
+            from,
+          ),
+        );
+      },
+      { once: true },
+    );
+    target.addEventListener('pointercancel', end, { once: true });
+  };
 
   const active = comparing && !!compareWith;
   const clamp = (value: number) => Math.max(0, Math.min(100, value));
@@ -121,16 +249,20 @@ export function ImageStage({
     <div
       ref={stageRef}
       aria-busy={busy}
+      data-stage
+      data-zoom={zoom ? scale : undefined}
       className={cn(
         'relative min-h-0 flex-1 overflow-hidden bg-checkerboard p-6',
+        // Pinches zoom the picture, not the page.
+        zoom && 'touch-none',
         className,
       )}
     >
       {children}
-      {box && rulers && !active ? (
+      {box && area && rulers && !active ? (
         <Rulers
           stage={stageRef.current}
-          stageSize={stageSize}
+          stageSize={area.stage}
           box={box}
           image={image}
           highlight={rulers.highlight}
@@ -144,12 +276,22 @@ export function ImageStage({
         >
           {active && compareWith ? (
             <>
-              <StageLayer image={compareWith} alt={labels.before} size={box} />
+              <StageLayer
+                image={compareWith}
+                alt={labels.before}
+                size={box}
+                clip={clip}
+              />
               <div
                 className="absolute inset-0"
                 style={{ clipPath: `inset(0 0 0 ${position}%)` }}
               >
-                <StageLayer image={image} alt={labels.after} size={box} />
+                <StageLayer
+                  image={image}
+                  alt={labels.after}
+                  size={box}
+                  clip={clip}
+                />
               </div>
               <div
                 className="absolute inset-y-0 -ml-px w-0.5 bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.3)]"
@@ -181,12 +323,27 @@ export function ImageStage({
                 image={image}
                 alt={alt}
                 size={box}
+                clip={clip}
                 className="drop-shadow-lg"
               />
               {overlay}
             </>
           )}
         </div>
+      ) : null}
+      {zoom && hand ? (
+        // Over the picture and its handles, under the chips and tool options.
+        <div
+          data-testid="stage-hand"
+          aria-hidden="true"
+          onPointerDown={onHandDown}
+          className={cn(
+            'absolute inset-0 z-19 touch-none select-none',
+            hand === 'pan'
+              ? 'cursor-grab active:cursor-grabbing'
+              : 'cursor-zoom-in',
+          )}
+        />
       ) : null}
     </div>
   );
