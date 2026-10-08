@@ -217,6 +217,12 @@ const isLine = (value: unknown): value is Line =>
     Number.isFinite((value as Record<string, unknown>)[key]),
   );
 
+const isPoint = (value: unknown): value is { x: number; y: number } =>
+  typeof value === 'object' &&
+  value !== null &&
+  Number.isFinite((value as Record<string, unknown>).x) &&
+  Number.isFinite((value as Record<string, unknown>).y);
+
 /** Brush strokes kept per step, and points per stroke. Enough for real masks, bounded for storage. */
 const MAX_STROKES = 300;
 const MAX_POINTS = 4000;
@@ -225,7 +231,10 @@ const round4 = (n: number) => Math.round(n * 10000) / 10000;
 
 function normalizeStroke(value: unknown): Stroke | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { erase, size, points, color, soft } = value as Record<string, unknown>;
+  const { erase, size, points, color, soft, from } = value as Record<
+    string,
+    unknown
+  >;
   if (!Array.isArray(points) || !Number.isFinite(size)) return null;
   const xy = points
     .slice(0, MAX_POINTS * 2)
@@ -239,6 +248,14 @@ function normalizeStroke(value: unknown): Stroke | null {
     ...(typeof color === 'string' && HEX.test(color) ? { color } : {}),
     ...(Number.isFinite(soft) && (soft as number) > 0
       ? { soft: clamp(soft as number, 0, 100) }
+      : {}),
+    ...(isPoint(from)
+      ? {
+          from: {
+            x: round4(clamp(from.x, -0.5, 1.5)),
+            y: round4(clamp(from.y, -0.5, 1.5)),
+          },
+        }
       : {}),
   };
 }

@@ -375,6 +375,43 @@ export const engine: Messages = {
   'Couldn’t load the background remover. Check your connection and try again.':
     '배경 제거 모델을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
 
+  // retouching: clone, heal, inpaint, dodge
+  Sample: '샘플',
+  'On a layer: copy from what shows, or from that layer alone.':
+    '레이어 위에서는 보이는 그림 전체에서, 또는 그 레이어에서만 가져옵니다.',
+  'Current and below': '현재 및 아래',
+  'Current layer': '현재 레이어',
+  'Clone stamp': '복제 도장',
+  'Copies pixels from one part of the photo onto another with soft brush strokes, e.g. to cover a blemish or double an object.':
+    '사진의 한 곳에서 다른 곳으로 부드러운 브러시 획으로 픽셀을 복사합니다. 잡티를 가리거나 물체를 하나 더 만들 때 씁니다.',
+  'Each stroke copies from the point it was sampled at, keeping the same offset.':
+    '획마다 샘플을 찍은 곳에서 같은 간격을 유지하며 복사합니다.',
+  'Healing brush': '복구 브러시',
+  'Brush over blemishes and spots: texture comes from a source, or from nearby, and takes on the color around the stroke so the fix doesn’t show.':
+    '잡티와 얼룩 위를 칠하세요. 질감은 원본 위치나 주변에서 가져오고, 색은 획 둘레에 맞춰 고친 자리가 드러나지 않습니다.',
+  'A stroke with a source copies its texture from there. Without one it finds a source nearby (spot healing).':
+    '원본 위치가 있는 획은 그곳의 질감을 복사합니다. 없으면 주변에서 찾습니다(스팟 복구).',
+  'Content-aware fill': '내용 인식 채우기',
+  'Removes what is in the masked area, filling it from the picture around it. Set the area with the mask: a rectangle, an ellipse or brush strokes.':
+    '마스크 영역의 내용을 지우고 둘레의 그림으로 채웁니다. 영역은 마스크로 정합니다: 사각형, 타원, 브러시 획.',
+  'Look around': '참고 범위',
+  'How far around the area the fill takes texture from, in times its size.':
+    '채우기가 질감을 가져오는 범위이며, 영역 크기의 배수입니다.',
+  'Another number gives another fill.': '숫자를 바꾸면 다르게 채웁니다.',
+  'Filling the area…': '영역 채우는 중…',
+  'Dodge & burn': '닷지 및 번',
+  'Lightens (dodge) or darkens (burn) where you brush, or takes color out or adds it (sponge). Strokes build up.':
+    '칠한 곳을 밝게(닷지) 또는 어둡게(번) 하거나, 색을 빼거나 더합니다(스펀지). 획이 겹치면 더 강해집니다.',
+  'Dodge: lighten': '닷지: 밝게',
+  'Burn: darken': '번: 어둡게',
+  'Sponge: less color': '스펀지: 색 빼기',
+  'Sponge: more color': '스펀지: 색 더하기',
+  Range: '범위',
+  'The tones changed most. The others change less.':
+    '가장 많이 바뀌는 톤입니다. 나머지 톤은 덜 바뀝니다.',
+  'Where to lighten, darken or change color. Overlapping strokes build up.':
+    '밝게, 어둡게, 또는 색을 바꿀 곳입니다. 겹친 획은 더 강해집니다.',
+
   // sharpen
   Sharpen: '선명하게',
   'Crisper edges and detail (unsharp mask).':

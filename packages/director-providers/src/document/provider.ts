@@ -4,6 +4,7 @@ import type { DocumentDeps } from './deps';
 import { photoTools } from './photos';
 import { readTools } from './read';
 import { recipeTools } from './recipes';
+import { retouchTools } from './retouch';
 import { writeTools } from './write';
 
 /**
@@ -16,6 +17,7 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
   tools: [
     ...readTools(deps),
     ...writeTools(deps),
+    ...retouchTools(deps),
     ...recipeTools(deps),
     ...photoTools(deps),
   ],

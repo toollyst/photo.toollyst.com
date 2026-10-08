@@ -575,6 +575,7 @@ async function computeStep(
   status: RenderContext['status'],
   others: Map<string, ImageBitmap | null>,
   scale: number,
+  under: ImageBitmap | null = null,
 ) {
   const context: RenderContext = {
     ...inherited,
@@ -582,6 +583,7 @@ async function computeStep(
     asset: assetPixels,
     status,
     scale,
+    under,
   };
   if (!step.enabled) {
     return { bitmap: input, settings: inherited, passthrough: true };
@@ -697,12 +699,16 @@ function pixelsAt(photo: PhotoState, index: number, work: Work): Promise<Node> {
   });
 }
 
-/** Computes a step on `input`, with the other photos it reads. `input` must be pinned. */
+/**
+ * Computes a step on `input`, with the other photos it reads. On a board,
+ * `under` is the picture under the board. Both must be pinned.
+ */
 async function computeWith(
   input: Node,
   step: StepJob,
   work: Work,
   scale: number,
+  under: ImageBitmap | null = null,
 ) {
   if (!work.live()) throw STALE;
   const refs = step.enabled ? photoRefs(step.layers) : [];
@@ -720,6 +726,7 @@ async function computeWith(
       work.status,
       others,
       scale,
+      under,
     );
   } finally {
     unpin([...others.values()]);
@@ -758,10 +765,12 @@ async function computeBoard(
     settings: base.settings,
   };
   let error: string | undefined;
+  // A board that starts as a copy of what is under it already shows it.
+  const under = first.boardFrom === 'below' ? null : base.bitmap;
   for (const job of jobs) {
     const input = buffer;
     const computed = await reading([input.bitmap], () =>
-      computeWith(input, job, work, scale),
+      computeWith(input, job, work, scale, under),
     );
     error ??= computed.error;
     // Buffers belong to this computation alone: no photo holds them.

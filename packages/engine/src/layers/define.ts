@@ -158,6 +158,12 @@ export type RenderContext = {
    * pixels by it, so a preview looks like the full-size result, only smaller.
    */
   scale: number;
+  /**
+   * On a layer (board), the picture under the layer; the input is then
+   * only what is on the layer so far. Null elsewhere: the input is all of
+   * it. Retouching reads it to copy from what shows.
+   */
+  under: ImageBitmap | null;
 };
 
 export type Raster = ImageBitmap | OffscreenCanvas;

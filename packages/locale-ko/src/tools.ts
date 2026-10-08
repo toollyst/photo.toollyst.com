@@ -553,6 +553,8 @@ export const tools: Messages = {
   'Kept as pixels': '픽셀로 둠',
   'Open an image too': '이미지도 여세요',
   'No text yet': '텍스트 없음',
+  'No area yet': '영역 없음',
+  'Filled from around': '주변으로 채움',
 
   // ── Manual layers and the Add layer menu ──────────────────────────────
 

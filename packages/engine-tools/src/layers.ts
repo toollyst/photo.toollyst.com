@@ -15,6 +15,7 @@ import {
 } from '@photo/engine';
 import {
   ArrowRightIcon,
+  BandageIcon,
   BlendIcon,
   BrushIcon,
   ChartColumnIcon,
@@ -40,11 +41,14 @@ import {
   SprayCanIcon,
   SquareIcon,
   SquareStackIcon,
+  StampIcon,
   StarIcon,
   SunMediumIcon,
+  SunMoonIcon,
   SunsetIcon,
   SwatchBookIcon,
   TypeIcon,
+  WandSparklesIcon,
 } from 'lucide-react';
 
 import { fitName, listChanges, signed } from './labels';
@@ -125,15 +129,28 @@ function changes(
   });
 }
 
+/** How many strokes a brush layer holds: `3 strokes`. */
+const strokeCount = (values: FormValues, t: Translate) => {
+  const count = (values.strokes as unknown[]).length;
+  return count === 1 ? t('1 stroke') : t('{count} strokes', { count });
+};
+
 const LOOKS: Partial<Record<string, Look>> = {
   board: { name: 'Layer', icon: SquareStackIcon },
-  paint: {
-    name: 'Paint',
-    icon: BrushIcon,
-    lead: (values, t) => {
-      const count = (values.strokes as unknown[]).length;
-      return count === 1 ? t('1 stroke') : t('{count} strokes', { count });
-    },
+  paint: { name: 'Paint', icon: BrushIcon, lead: strokeCount },
+  clone: { name: 'Clone stamp', icon: StampIcon, lead: strokeCount },
+  heal: { name: 'Healing brush', icon: BandageIcon, lead: strokeCount },
+  inpaint: {
+    name: 'Content-aware fill',
+    icon: WandSparklesIcon,
+    lead: (values, t) =>
+      values.mask === 'none' ? t('No area yet') : t('Filled from around'),
+  },
+  dodge: {
+    name: 'Dodge & burn',
+    icon: SunMoonIcon,
+    lead: (values, t) =>
+      t(optionLabel(layerSpecs.dodge.props.mode, values.mode)),
   },
   text: { name: 'Text', icon: TypeIcon },
   image: {

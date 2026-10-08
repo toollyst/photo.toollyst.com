@@ -88,6 +88,17 @@ export {
   zoneSpans,
 } from './read';
 export {
+  addRetouch,
+  addStrokes,
+  areaMask,
+  FILL_FEATHER,
+  type FillArea,
+  fillArea,
+  isRetouchStep,
+  RETOUCH_KINDS,
+  type RetouchKind,
+} from './retouch';
+export {
   type GroupTransform,
   placedBounds,
   transformBox,

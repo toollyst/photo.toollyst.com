@@ -221,6 +221,23 @@ const CAPABILITIES: {
     tool: 'transform',
     names: ['to', 'by', 'scale', 'rotate'],
   },
+  {
+    what: 'retouch: clone, heal, remove, dodge and burn',
+    tool: 'retouch',
+    names: [
+      '"clone"',
+      '"heal"',
+      '"spot"',
+      '"remove"',
+      '"dodge"',
+      '"burn"',
+      '"desaturate"',
+      '"saturate"',
+      'from',
+      'box',
+      'stepId',
+    ],
+  },
   { what: 'save layers as a recipe', tool: 'save_recipe', names: ['ids'] },
   {
     what: 'rename or remove a saved recipe',

@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+
+import { dilate, spotOffset } from '../../src/retouch/spot';
+import { discHole, picture } from './helpers';
+
+describe('dilate', () => {
+  it('grows a mask by a square of the radius', () => {
+    const mask = new Uint8Array(25);
+    mask[12] = 1;
+    expect([...dilate(mask, 5, 5, 1)]).toEqual([
+      0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0,
+    ]);
+  });
+});
+
+describe('spotOffset', () => {
+  it('copies from where the surroundings look alike, outside the spot', () => {
+    const [w, h] = [160, 80];
+    // Vertical stripes on the left, horizontal stripes on the right, and a
+    // red blemish in the horizontal ones.
+    const image = picture(w, h, (x, y) => {
+      if ((x - 110) ** 2 + (y - 40) ** 2 <= 25) return [255, 0, 0];
+      const on = x < 80 ? x % 6 < 3 : y % 6 < 3;
+      return on ? [220, 220, 220] : [40, 40, 40];
+    });
+    const hole = discHole(w, h, 110, 40, 6);
+    const offset = spotOffset(image, hole, 12);
+    expect(offset).not.toBeNull();
+    if (!offset) return;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (!hole[y * w + x]) continue;
+        const sx = x + offset.dx;
+        const sy = y + offset.dy;
+        // From the horizontal stripes, in step with them, not the spot.
+        expect(sx).toBeGreaterThanOrEqual(80);
+        expect((sx - 110) ** 2 + (sy - 40) ** 2).toBeGreaterThan(36);
+      }
+    }
+    expect(Math.abs(offset.dy) % 6).toBe(0);
+  });
+
+  it('finds nothing when there is no spot', () => {
+    const image = picture(20, 20, () => [0, 0, 0]);
+    expect(spotOffset(image, new Uint8Array(400), 4)).toBeNull();
+  });
+});
