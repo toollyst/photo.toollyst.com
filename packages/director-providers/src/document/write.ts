@@ -12,13 +12,19 @@ import {
   type ToolResult,
   tool,
 } from '@photo/director';
-import { type AnyTool, type FormValues, layerKindOf } from '@photo/engine';
+import {
+  type AnyTool,
+  type FormValues,
+  layerKindOf,
+  PATH_OPS,
+} from '@photo/engine';
 import {
   addBoard,
   addLayer,
   alignSteps,
   applySteps,
   BOARD_TOOL,
+  convertToPath,
   copySteps,
   duplicate,
   type Edit,
@@ -31,9 +37,11 @@ import {
   removeGroup,
   removeStep,
   renameGroup,
+  replaceWithPath,
   sameSteps,
   setGroupStrength,
   settle,
+  shapeOutlines,
   toggleGroup,
   toggleLock,
   toggleStep,
@@ -541,9 +549,9 @@ export function writeTools(deps: DocumentDeps): Tool[] {
     }),
     tool({
       name: 'layer',
-      title: 'Lock, duplicate, ungroup, rename or set a layer’s strength',
+      title: 'Lock, duplicate, ungroup, rename, set strength, or make a path',
       description:
-        'What the Layers window does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer or recipe (keeps what is in it), rename a group, or set a recipe’s strength (0–100, how much of its look it gives). Returns what changed; a duplicate returns the copy’s id.',
+        'What the Layers window does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer or recipe (keeps what is in it), rename a group, set a recipe’s strength (0–100, how much of its look it gives), or turn a shape step into a path that draws the same (to_path; its points can then be edited). Returns what changed; a duplicate returns the copy’s id, to_path the path’s.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -558,6 +566,7 @@ export function writeTools(deps: DocumentDeps): Tool[] {
               'ungroup',
               'rename',
               'strength',
+              'to_path',
             ])
             .describe('What to do.'),
           name: z
@@ -580,6 +589,18 @@ export function writeTools(deps: DocumentDeps): Tool[] {
           photoId,
           (photo) => {
             const found = find(photo, id);
+            if (action === 'to_path') {
+              if (
+                found.kind !== 'step' ||
+                found.step.toolId !== 'layer:shape'
+              ) {
+                throw new Error(
+                  `to_path works on a shape step; ${id} is not one.`,
+                );
+              }
+              const { frame } = photoOf(deps, context, photoId).photo;
+              return convertToPath(photo, id, frame);
+            }
             const group = found.kind === 'group' ? found.group : null;
             const needGroup = () => {
               if (!group) {
@@ -619,7 +640,8 @@ export function writeTools(deps: DocumentDeps): Tool[] {
                 return setGroupStrength(photo, needGroup().id, strength);
             }
           },
-          (after): JsonObject => {
+          (after, made): JsonObject => {
+            if (action === 'to_path') return { pathId: made.result ?? null };
             if (action === 'duplicate') {
               const { selection } = after;
               const copy =
@@ -731,6 +753,53 @@ export function writeTools(deps: DocumentDeps): Tool[] {
         .describe('The items, and how to line them up.'),
       run: async ({ photoId, ids, how }, context) =>
         edit(context, photoId, (photo) => alignSteps(photo, ids, how)),
+    }),
+    tool({
+      name: 'combine_shapes',
+      title: 'Combine shapes',
+      description:
+        'Makes one path of two or more filled shapes and paths, as Illustrator’s Pathfinder: "unite" joins them, "subtract" takes the ones in front away from the bottom one, "intersect" keeps where all overlap, "exclude" keeps where only one is. The path takes the bottom one’s place and style; the others go. A layer’s groupId stands for what is on it; lines, hidden and locked ones are left out. Returns the path’s stepId.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          ids: z
+            .array(
+              z
+                .string()
+                .min(1)
+                .describe('A stepId or groupId, from get_photo.'),
+            )
+            .min(2)
+            .describe('The shapes and paths to combine.'),
+          op: z.enum(PATH_OPS).describe('How to combine them.'),
+        })
+        .describe('The shapes, and how to combine them.'),
+      run: async ({ photoId, ids, op }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const { frame, document } = photo;
+        const { stepIds, outlines } = shapeOutlines(document, ids, frame);
+        if (stepIds.length < 2) {
+          throw new Error(
+            `Combining takes two or more filled shapes or paths that are shown and not locked; ${stepIds.length} of these are.`,
+          );
+        }
+        const path = await deps.combinePaths(context, op, outlines);
+        if (!path.length) {
+          return jsonResult({
+            changed: false,
+            photoId: photo.id,
+            note: 'Nothing would be left, so nothing changed.',
+          });
+        }
+        return edit(
+          context,
+          photo.id,
+          (now) => replaceWithPath(now, { stepIds, path, frame, op }),
+          added,
+        );
+      },
     }),
   ];
 }

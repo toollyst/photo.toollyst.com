@@ -68,6 +68,15 @@ export {
   useMaskOverlay,
 } from './features/canvas-handles';
 export {
+  COMBINE_OPS,
+  combinableCount,
+  combineOutlines,
+  combineShapes,
+  convertSelectedToPath,
+  layerFrame,
+  selectedShape,
+} from './features/combine-shapes';
+export {
   ImageStage,
   type StageImage,
   stageOf,

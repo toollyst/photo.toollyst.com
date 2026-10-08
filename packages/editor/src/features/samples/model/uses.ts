@@ -387,6 +387,12 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
         title: msg('Review card'),
         tip: msg('A 1080×1080 square: five stars and your rating on a band.'),
       },
+      {
+        presetId: 'event-ticket',
+        tag: msg('Instagram · Events'),
+        title: msg('Event ticket'),
+        tip: msg('A ticket shape made with Combine shapes. Type your event.'),
+      },
     ],
   },
 ];

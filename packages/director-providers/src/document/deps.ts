@@ -1,5 +1,5 @@
 import type { ToolContext } from '@photo/director';
-import type { PresetStep } from '@photo/engine';
+import type { Outline, PathData, PathOp, PresetStep } from '@photo/engine';
 import type { Edit, PhotoDocument } from '@photo/engine-director';
 
 /** An open photo, as a call sees it. */
@@ -10,6 +10,11 @@ export type PhotoView = {
   /** The file as opened, in pixels. */
   width: number;
   height: number;
+  /**
+   * The picture its layers draw on, in pixels: the file after its crops and
+   * resizes. A box's shape (round corners, an arrow's head) depends on it.
+   */
+  frame: { width: number; height: number };
   /**
    * What is done to it: its steps, groups and selection, with the changes
    * proposed and not yet accepted applied, so a call reads what the calls
@@ -93,6 +98,15 @@ export type DocumentDeps = {
     photoId: string,
     edit: Edit<unknown>,
   ): Taken | Promise<Taken>;
+  /**
+   * Outlines (in pixels) combined into one, as Combine shapes does: on their
+   * curves, with paper.js, which the window loads when first needed.
+   */
+  combinePaths(
+    context: ToolContext,
+    op: PathOp,
+    outlines: Outline[],
+  ): Promise<PathData>;
   /**
    * Undoes or redoes the photo's last change, as ⌘Z does. Returns what it
    * took back or did again, or null when there was nothing.

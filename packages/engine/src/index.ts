@@ -40,6 +40,13 @@ export {
 } from './core/lut';
 export { readPath, splitPath } from './core/path';
 export {
+  combinePaths,
+  type Outline,
+  PATH_OPS,
+  type Paper,
+  type PathOp,
+} from './core/path-ops';
+export {
   fillText,
   plainText,
   type TextVars,
@@ -92,6 +99,7 @@ export {
 export { hasHeavyLayer, isHeavyLayer, photoRefs } from './layers/refs';
 export { REGION_PROPS } from './layers/region';
 export { type ResizeProps, resizeTarget } from './layers/resize/spec';
+export { shapePath } from './layers/shape/to-path';
 export { atStrength, isLookOnly } from './layers/strength';
 export { ensureFont, GOOGLE_FONTS } from './layers/text/fonts';
 export { fontFamilyOf } from './layers/text/layout';

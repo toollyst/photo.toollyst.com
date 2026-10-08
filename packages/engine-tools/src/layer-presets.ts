@@ -13,6 +13,7 @@ import {
   SparkleIcon,
   StarIcon,
   TagIcon,
+  TicketIcon,
   TvMinimalIcon,
   TypeIcon,
 } from 'lucide-react';
@@ -484,6 +485,61 @@ export const layerPresets: readonly LayerPreset[] = [
           align: 'left',
           position: 'free',
           placement: box(0.48, 0.84, 0.42, 0.06),
+        },
+      },
+    ],
+  },
+  {
+    id: 'ticket',
+    name: 'Ticket',
+    description:
+      'An amber ticket with round notches cut from its sides: ADMIT ONE.',
+    icon: TicketIcon,
+    items: [
+      {
+        // A rectangle with two circles subtracted (Combine shapes), as a path.
+        toolId: 'layer:path',
+        values: {
+          path: [
+            {
+              closed: true,
+              points: [
+                { x: 0, y: 0 },
+                { x: 1, y: 0 },
+                { x: 1, y: 0.37143, out: { x: 0.96686, y: 0.37143 } },
+                {
+                  x: 0.94,
+                  y: 0.5,
+                  in: { x: 0.94, y: 0.42899 },
+                  out: { x: 0.94, y: 0.57101 },
+                },
+                { x: 1, y: 0.62857, in: { x: 0.96686, y: 0.62857 } },
+                { x: 1, y: 1 },
+                { x: 0, y: 1 },
+                { x: 0, y: 0.62857, out: { x: 0.03314, y: 0.62857 } },
+                {
+                  x: 0.06,
+                  y: 0.5,
+                  in: { x: 0.06, y: 0.57101 },
+                  out: { x: 0.06, y: 0.42899 },
+                },
+                { x: 0, y: 0.37143, in: { x: 0.03314, y: 0.37143 } },
+              ],
+            },
+          ],
+          fill: '#f59e0b',
+          placement: box(0.3, 0.375, 0.4, 0.25),
+        },
+      },
+      {
+        toolId: 'layer:text',
+        values: {
+          text: 'ADMIT ONE',
+          font: 'g:Bebas Neue',
+          weight: 400,
+          color: '#1f2937',
+          position: 'free',
+          placement: box(0.37, 0.44, 0.26, 0.12),
         },
       },
     ],

@@ -56,6 +56,7 @@ export const editorCanvas: Messages = {
   'Space down': '세로로 분배',
   'Align {count} items': '항목 {count}개 정렬',
   'Align to the canvas': '캔버스에 정렬',
+  'Combine {count} shapes': '모양 {count}개 합치기',
 
   // What the canvas shows.
   Background: '배경',

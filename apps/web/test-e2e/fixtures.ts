@@ -170,6 +170,31 @@ export async function stubGoogleFonts(context: BrowserContext) {
   return asked;
 }
 
+/**
+ * Serves paper.js, which the editor loads from jsDelivr to combine shapes,
+ * from node_modules at the same pinned version: its core wrapped as the ES
+ * module jsDelivr's `+esm` build is (paper as the default export). Returns
+ * how many times it was asked for.
+ */
+export async function stubPaper(page: Page) {
+  const source = readFileSync(
+    require.resolve('paper/dist/paper-core.js'),
+    'utf8',
+  );
+  const asked = { count: 0 };
+  await page
+    .context()
+    .route('https://cdn.jsdelivr.net/npm/paper@*/**', (route) => {
+      asked.count++;
+      return route.fulfill({
+        contentType: 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: `const module = { exports: {} };\n${source}\nexport default module.exports;`,
+      });
+    });
+  return asked;
+}
+
 export async function stubCutoutModel(
   page: Page,
   { delay = 0, fail = false } = {},

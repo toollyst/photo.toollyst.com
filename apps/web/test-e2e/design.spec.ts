@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, outputPixels, test, ui } from './fixtures';
+import {
+  callTool,
+  expect,
+  outputPixels,
+  stubPaper,
+  test,
+  ui,
+} from './fixtures';
 
 /*
  * Composing on a blank canvas, as a person or an agent: shapes beyond
@@ -322,4 +329,199 @@ test('the pen draws a closed shape, and its points move on the canvas', async ({
   expect(JSON.stringify(after.data.layers)).not.toEqual(
     JSON.stringify(seen.data.layers),
   );
+});
+
+const blue = ([r, g, b]: number[]) => r < 60 && g < 60 && b > 200;
+
+/** A shape's step id, from what add_layer returns. */
+const stepOf = (added: Awaited<ReturnType<typeof shape>>) =>
+  (added.data.step as { stepId: string }).stepId;
+
+test('Convert to path turns a shape into a path that draws the same', async ({
+  page,
+}) => {
+  await canvas(page);
+  await shape(page, { shape: 'rect', radius: 30 });
+  const { stepsPanel } = ui(page);
+  await stepsPanel.getByRole('button', { name: /^Shape/ }).click();
+  await page.getByRole('button', { name: 'Convert to path' }).click();
+  await expect(stepsPanel.getByRole('button', { name: /^Shape/ })).toHaveCount(
+    0,
+  );
+  await expect(stepsPanel.getByRole('button', { name: /^Path/ })).toHaveCount(
+    1,
+  );
+  // Its points can be edited now: four round corners, two points each.
+  await page.getByRole('button', { name: 'Edit points' }).click();
+  await expect(
+    page.getByRole('button', { name: /^Path, point \d+, (corner|smooth)/ }),
+  ).toHaveCount(8);
+  // The round corner still leaves the box's very corner clear.
+  const [middle, corner] = await pixels(page, [
+    [0.5, 0.5],
+    [0.255, 0.255],
+  ]);
+  expect(red(middle)).toBe(true);
+  expect(white(corner)).toBe(true);
+
+  // ⌘Z brings the shape back; ⌘K converts it too.
+  await page.keyboard.press('ControlOrMeta+z');
+  await stepsPanel.getByRole('button', { name: /^Shape/ }).click();
+  await page.keyboard.press('ControlOrMeta+k');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox').fill('convert to path');
+  await dialog.getByRole('option', { name: 'Convert to path' }).click();
+  await expect(stepsPanel.getByRole('button', { name: /^Path/ })).toHaveCount(
+    1,
+  );
+});
+
+test('Combine shapes unites two picked shapes in the bottom one’s color, and Undo splits them', async ({
+  page,
+}) => {
+  const paper = await stubPaper(page);
+  await canvas(page);
+  await shape(page, {
+    shape: 'rect',
+    placement: { x: 0.2, y: 0.2, width: 0.4, height: 0.4, rotation: 0 },
+  });
+  await shape(page, {
+    shape: 'ellipse',
+    fill: '#0000ff',
+    placement: { x: 0.4, y: 0.4, width: 0.4, height: 0.4, rotation: 0 },
+  });
+  const { stepsPanel } = ui(page);
+  const rows = stepsPanel.getByRole('button', { name: /^Shape/ });
+  await rows.nth(0).click();
+  await rows.nth(1).click({ modifiers: ['Shift'] });
+  await page.getByRole('button', { name: 'Combine 2 shapes' }).click();
+  await page.getByRole('menuitem', { name: 'Unite' }).click();
+  await expect(stepsPanel.getByRole('button', { name: /^Path/ })).toHaveCount(
+    1,
+  );
+  await expect(rows).toHaveCount(0);
+  expect(paper.count).toBe(1);
+  let [front, bottom, outside] = await pixels(page, [
+    [0.7, 0.7],
+    [0.3, 0.3],
+    [0.75, 0.25],
+  ]);
+  expect(red(front)).toBe(true);
+  expect(red(bottom)).toBe(true);
+  expect(white(outside)).toBe(true);
+
+  // One undo takes it back to the two shapes.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(rows).toHaveCount(2);
+  [front] = await pixels(page, [[0.7, 0.7]]);
+  expect(blue(front)).toBe(true);
+});
+
+test('Subtract front cuts a hole where the front shape was', async ({
+  page,
+}) => {
+  await stubPaper(page);
+  await canvas(page);
+  await shape(page, {
+    shape: 'rect',
+    placement: { x: 0.1, y: 0.1, width: 0.8, height: 0.8, rotation: 0 },
+  });
+  await shape(page, {
+    shape: 'ellipse',
+    fill: '#0000ff',
+    placement: { x: 0.4, y: 0.4, width: 0.2, height: 0.2, rotation: 0 },
+  });
+  const { stepsPanel } = ui(page);
+  const rows = stepsPanel.getByRole('button', { name: /^Shape/ });
+  await rows.nth(0).click();
+  await rows.nth(1).click({ modifiers: ['Shift'] });
+  await page.getByRole('button', { name: 'Combine 2 shapes' }).click();
+  await page.getByRole('menuitem', { name: 'Subtract front' }).click();
+  await expect(stepsPanel.getByRole('button', { name: /^Path/ })).toHaveCount(
+    1,
+  );
+  const [hole, ring] = await pixels(page, [
+    [0.5, 0.5],
+    [0.2, 0.2],
+  ]);
+  expect(white(hole)).toBe(true);
+  expect(red(ring)).toBe(true);
+});
+
+test('an agent converts a shape to a path and intersects shapes', async ({
+  page,
+}) => {
+  await stubPaper(page);
+  await canvas(page);
+  const star = stepOf(
+    await shape(page, {
+      shape: 'star',
+      placement: { x: 0.05, y: 0.05, width: 0.2, height: 0.2, rotation: 0 },
+    }),
+  );
+  const made = await callTool(
+    page,
+    'layer',
+    { photoId: null, id: star, action: 'to_path', name: null, strength: null },
+    'auto',
+  );
+  expect(made.data).toMatchObject({ changed: true, did: 'Convert to path' });
+
+  const one = stepOf(
+    await shape(page, {
+      placement: { x: 0.3, y: 0.3, width: 0.4, height: 0.4, rotation: 0 },
+    }),
+  );
+  const two = stepOf(
+    await shape(page, {
+      fill: '#0000ff',
+      placement: { x: 0.5, y: 0.5, width: 0.4, height: 0.4, rotation: 0 },
+    }),
+  );
+  const combined = await callTool(
+    page,
+    'combine_shapes',
+    { photoId: null, ids: [one, two], op: 'intersect' },
+    'auto',
+  );
+  expect(combined.data).toMatchObject({
+    changed: true,
+    did: 'Intersect shapes',
+  });
+  const [shared, onlyOne, onlyTwo, starMiddle] = await pixels(page, [
+    [0.6, 0.6],
+    [0.35, 0.35],
+    [0.85, 0.85],
+    [0.15, 0.16],
+  ]);
+  expect(red(shared)).toBe(true);
+  expect(white(onlyOne)).toBe(true);
+  expect(white(onlyTwo)).toBe(true);
+  expect(red(starMiddle)).toBe(true);
+  const seen = await callTool(page, 'get_photo', { photoId: null }, 'ask');
+  const listed = JSON.stringify(seen.data.layers);
+  expect(listed).not.toContain('layer:shape');
+  expect(listed).toContain('layer:path');
+});
+
+test('the Ticket ready-made is a path with notches cut from its sides', async ({
+  page,
+  googleFonts,
+}) => {
+  await canvas(page);
+  await callTool(
+    page,
+    'add_ready_made',
+    { photoId: null, presetId: 'ticket' },
+    'auto',
+  );
+  // Its box spans 0.3–0.7 across; the notches bite into both sides.
+  const [body, notch] = await pixels(page, [
+    [0.33, 0.4],
+    [0.305, 0.5],
+  ]);
+  const amber = ([r, g, b]: number[]) => r > 200 && g > 120 && b < 60;
+  expect(amber(body)).toBe(true);
+  expect(white(notch)).toBe(true);
+  expect(googleFonts).toContain('Bebas Neue');
 });

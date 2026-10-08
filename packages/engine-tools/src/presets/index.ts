@@ -39,6 +39,7 @@ import {
   StarIcon,
   StoreIcon,
   SunDimIcon,
+  TicketIcon,
   TvMinimalIcon,
   UserRoundIcon,
   VideoIcon,
@@ -723,6 +724,17 @@ export const presets: readonly PresetDefinition[] = [
     steps: [
       { toolId: 'social-media-size', values: { preset: 'instagram-square' } },
       ...onLayer('star-rating', { 6: { text: { label: 'Rating' } } }),
+    ],
+  }),
+  definePreset({
+    id: 'event-ticket',
+    name: 'Event Ticket',
+    description:
+      'A square post with an amber ticket in the middle, its sides notched, and your event on it.',
+    icon: TicketIcon,
+    steps: [
+      { toolId: 'social-media-size', values: { preset: 'instagram-square' } },
+      ...onLayer('ticket', { 1: { text: { label: 'Ticket text' } } }),
     ],
   }),
 ];

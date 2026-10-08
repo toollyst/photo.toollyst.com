@@ -1,0 +1,133 @@
+import paper from 'paper/dist/paper-core.js';
+import { describe, expect, it } from 'vitest';
+
+import {
+  combinePaths,
+  type Outline,
+  type Paper,
+} from '../../src/core/path-ops';
+import type { PathData, PathXY } from '../../src/core/vector-path';
+import { shapePath } from '../../src/layers/shape/to-path';
+import { flatten } from './flatten';
+
+const lib = paper as unknown as Paper;
+
+/** The filled area, even-odd, counted on a half-pixel grid. */
+function area(path: PathData): number {
+  const rings = flatten(path);
+  const all = rings.flat();
+  const xs = all.map((point) => point.x);
+  const ys = all.map((point) => point.y);
+  const inside = (x: number, y: number) =>
+    rings.reduce((odd, ring) => {
+      let crossing = odd;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const a = ring[i];
+        const b = ring[j];
+        if (
+          a.y > y !== b.y > y &&
+          x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x
+        ) {
+          crossing = !crossing;
+        }
+      }
+      return crossing;
+    }, false);
+  let count = 0;
+  for (let x = Math.min(...xs) + 0.25; x < Math.max(...xs); x += 0.5) {
+    for (let y = Math.min(...ys) + 0.25; y < Math.max(...ys); y += 0.5) {
+      if (inside(x, y)) count++;
+    }
+  }
+  return count * 0.25;
+}
+
+const square = (x: number, y: number, size: number): Outline => ({
+  path: [
+    {
+      closed: true,
+      points: [
+        { x, y },
+        { x: x + size, y },
+        { x: x + size, y: y + size },
+        { x, y: y + size },
+      ],
+    },
+  ],
+  fillRule: 'nonzero',
+});
+
+/** A circle, from the ellipse shape, put at cx, cy in pixels. */
+const circle = (cx: number, cy: number, r: number): Outline => ({
+  path: shapePath(
+    { shape: 'ellipse', points: 5, depth: 50, radius: 0 },
+    { width: 2 * r, height: 2 * r },
+  ).map(({ closed, points }) => ({
+    closed,
+    points: points.map((point) => {
+      const move = (p: PathXY) => ({
+        x: cx - r + p.x * 2 * r,
+        y: cy - r + p.y * 2 * r,
+      });
+      return {
+        ...move(point),
+        ...(point.in ? { in: move(point.in) } : {}),
+        ...(point.out ? { out: move(point.out) } : {}),
+      };
+    }),
+  })),
+  fillRule: 'nonzero',
+});
+
+describe('combining outlines', () => {
+  it('unites overlapping squares into one outline', () => {
+    const result = combinePaths(lib, 'unite', [
+      square(0, 0, 100),
+      square(50, 50, 100),
+    ]);
+    expect(result).toHaveLength(1);
+    expect(area(result)).toBeCloseTo(17500, -2);
+  });
+
+  it('subtracts the ones in front from the bottom one, leaving a hole', () => {
+    const result = combinePaths(lib, 'subtract', [
+      square(0, 0, 100),
+      circle(50, 50, 20),
+    ]);
+    expect(result).toHaveLength(2);
+    expect(area(result)).toBeCloseTo(10000 - Math.PI * 400, -2);
+    // The hole keeps its curves: points with handles, not a polygon.
+    expect(result.some(({ points }) => points.some((p) => p.in || p.out))).toBe(
+      true,
+    );
+  });
+
+  it('keeps what all of them share, or nothing when they do not meet', () => {
+    const shared = combinePaths(lib, 'intersect', [
+      square(0, 0, 100),
+      square(50, 50, 100),
+      square(75, 0, 100),
+    ]);
+    expect(area(shared)).toBeCloseTo(25 * 50, -2);
+    expect(
+      combinePaths(lib, 'intersect', [square(0, 0, 10), square(50, 50, 10)]),
+    ).toEqual([]);
+  });
+
+  it('excludes the overlap', () => {
+    const result = combinePaths(lib, 'exclude', [
+      square(0, 0, 100),
+      square(50, 50, 100),
+    ]);
+    expect(area(result)).toBeCloseTo(15000, -2);
+  });
+
+  it('respects an even-odd hole in what it is given', () => {
+    const ring: Outline = {
+      path: [...square(0, 0, 100).path, ...square(25, 25, 50).path],
+      fillRule: 'evenodd',
+    };
+    const result = combinePaths(lib, 'unite', [ring, square(200, 0, 10)]);
+    expect(area(result)).toBeCloseTo(10000 - 2500 + 100, -2);
+  });
+});
