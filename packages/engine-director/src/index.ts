@@ -40,6 +40,13 @@ export {
 export { drawsVectors, jobOf, jobsOf, stepRefs } from './jobs';
 export { addLayer, nextLayerName } from './layers';
 export {
+  convertToPath,
+  isCombinable,
+  isShapeStep,
+  replaceWithPath,
+  shapeOutlines,
+} from './paths';
+export {
   BOARD_TOOL,
   boardOf,
   boardsFirst,
