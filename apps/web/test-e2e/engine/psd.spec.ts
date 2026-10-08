@@ -128,15 +128,23 @@ test('opening a Photoshop file makes a canvas with its layers', async ({
 }) => {
   const asked = await stubAgPsd(page);
   await page.goto('/');
-  await openImage(page, psdFile());
+  const file = psdFile();
+  const opened = (
+    await callTool(page, 'open_image', {
+      name: file.name,
+      mimeType: file.mimeType,
+      data: file.buffer.toString('base64'),
+      photoId: null,
+    })
+  ).data;
   expect(asked.count).toBeGreaterThan(0);
+  // What did not come in, a blend mode, is said to the agent too.
+  expect(opened.skipped.join(' ')).toMatch(/blend/i);
   const read = await layers(page);
   for (const name of ['Back', 'Badge', 'Glow']) {
     expect(read).toContain(`"name":"${name}"`);
   }
   expect(read.match(/layer:bitmap/g)).toHaveLength(3);
-  // (What did not come in, a blend mode, is told to the person; open_image
-  // does not say it to an agent yet.)
   const [back, badge, shown, masked] = await outputAt(page, [
     [0.05, 0.9],
     [0.225, 0.4],

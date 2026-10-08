@@ -23,11 +23,13 @@ import {
 } from '@photo/director-providers';
 import {
   duplicatePhoto,
+  isPsdFile,
   layerFrame,
   loadWorks,
   newCanvas,
   noteEditedBy,
   openPhotoFiles,
+  openPsd,
   openSvg,
   openWork,
   photoPorts,
@@ -192,17 +194,28 @@ const documentDeps: DocumentDeps = {
   recipeLink: (_context, recipe) => recipeLink(recipe),
   async openImage(context, { name, mimeType, data }) {
     const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+    const file = new File([bytes], name, { type: mimeType });
+    // A layered file opens with its layers, saying what it left out.
+    if (isPsdFile(file)) {
+      const opened = await openPsd({ name, bytes: bytes.buffer });
+      toast.add({
+        title: `${context.caller.client.name} opened a picture`,
+        description: opened.skipped.length
+          ? `${shortenMiddle(name)} is open. Left out: ${opened.skipped.join(', ')}.`
+          : `${shortenMiddle(name)} is open in the editor.`,
+      });
+      showCanvas();
+      return { photoId: opened.photoId, skipped: opened.skipped };
+    }
     // As dropping the file does: HEIC is converted, a huge one scaled.
-    const [photoId] = await openPhotoFiles([
-      new File([bytes], name, { type: mimeType }),
-    ]);
+    const [photoId] = await openPhotoFiles([file]);
     if (!photoId) throw new Error(`${name} could not be opened as a picture.`);
     toast.add({
       title: `${context.caller.client.name} opened a picture`,
       description: `${shortenMiddle(name)} is open in the editor.`,
     });
     showCanvas();
-    return photoId;
+    return { photoId };
   },
   async openSvg(context, svg) {
     const opened = await openSvg(svg);

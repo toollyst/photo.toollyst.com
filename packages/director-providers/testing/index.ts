@@ -275,11 +275,14 @@ export function createMemoryWindow(
       window.activeId = id;
       return id;
     },
-    async openImage(_context, { name }) {
+    async openImage(_context, { name, mimeType }) {
       open.push(name);
       committed.set(name, EMPTY);
       window.activeId = name;
-      return name;
+      // A layered file says what it couldn't bring, as a real one may.
+      return mimeType === 'image/vnd.adobe.photoshop'
+        ? { photoId: name, skipped: ['Adjustment layers'] }
+        : { photoId: name };
     },
     async duplicatePhoto(_context, photoId) {
       const id = `${photoId} copy`;

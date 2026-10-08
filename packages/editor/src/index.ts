@@ -186,6 +186,7 @@ export {
   type CanvasBackground,
   type CanvasSpec,
   canvasProblem,
+  isPsdFile,
   MAX_CANVAS_SIDE,
   NewCanvasButton,
   newCanvas,

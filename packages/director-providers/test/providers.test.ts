@@ -1034,6 +1034,22 @@ describe('opening a picture an agent brings', () => {
     });
     expect(bad.text).toContain('not base64');
   });
+
+  test('says what a Photoshop file left out', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const opened = await call('open_image', {
+      name: 'poster.psd',
+      mimeType: 'image/vnd.adobe.photoshop',
+      data: 'OEJQUw==',
+      photoId: null,
+    });
+    expect(opened.data).toEqual({
+      photoId: 'poster.psd',
+      name: 'poster.psd',
+      skipped: ['Adjustment layers'],
+    });
+  });
 });
 
 describe('duplicating and renaming', () => {
