@@ -99,6 +99,81 @@ describe('faces', () => {
   });
 });
 
+describe('id_photo', () => {
+  test('proposes the crop and leaves the background where the rules reject an edited one', async () => {
+    const window = createMemoryWindow();
+    window.faces.set('beach.jpg', [LEFT, RIGHT]);
+    const { call } = await connectAgent(window);
+    const made = await call('id_photo', {
+      photoId: null,
+      face: 2,
+      spec: '35x45',
+    });
+    expect(made.data).toMatchObject({
+      changed: true,
+      proposed: true,
+      spec: '35 × 45 mm · Korea passport · 413×531 px JPEG',
+      head: { size: '34.0 mm', rule: '32–36 mm, chin to crown', ok: true },
+      centred: true,
+      limitKB: 500,
+      background: expect.stringContaining('reject a background removed'),
+      file: expect.stringContaining('once the person accepts'),
+    });
+    expect(steps(window).map((step) => step.toolId)).toEqual([
+      'passport-photo',
+    ]);
+    expect(window.exported).toEqual([]);
+  });
+
+  test('applied, replaces the background and says the file’s size against the limit', async () => {
+    const window = createMemoryWindow();
+    window.faces.set('beach.jpg', [faceAt(0.5, 0.45, 0.15)]);
+    const { call } = await connectAgent(window, 'auto');
+    const made = await call('id_photo', {
+      photoId: null,
+      spec: '30x40',
+      maxKB: 100,
+    });
+    expect(made.data).toMatchObject({
+      proposed: false,
+      head: { size: '28.0 mm', rule: 'none set' },
+      background: expect.stringContaining('replaced with #ffffff'),
+      limitKB: 100,
+      file: { kb: 0, ok: true },
+    });
+    expect(made.data.head.ok).toBeUndefined();
+    expect(steps(window).map((step) => step.toolId)).toEqual([
+      'passport-photo',
+      'layer:cutout',
+    ]);
+    expect(window.exported).toEqual([
+      { photoId: 'beach.jpg', saveFor: 'original', format: null },
+    ]);
+  });
+
+  test('says where the photo ran out, and refuses with other crops on', async () => {
+    const window = createMemoryWindow();
+    window.faces.set('beach.jpg', [faceAt(0.5, 0.15, 0.25)]);
+    const { call, attempt } = await connectAgent(window, 'auto');
+    const made = await call('id_photo', { photoId: null, spec: '2x2in' });
+    expect(made.data).toMatchObject({
+      head: { rule: '1–1.375 in, chin to crown' },
+      short: ['top'],
+    });
+    await call('add_tool', {
+      photoId: null,
+      toolId: 'crop-image',
+      values: {},
+    });
+    const refused = await attempt('id_photo', {
+      photoId: null,
+      spec: '2x2in',
+    });
+    expect(refused.result.isError).toBe(true);
+    expect(refused.text).toContain('hide or remove them first');
+  });
+});
+
 describe('models', () => {
   test('lists the items, and keeps one by the person’s leave', async () => {
     const window = createMemoryWindow();

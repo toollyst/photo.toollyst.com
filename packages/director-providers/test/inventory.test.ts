@@ -213,6 +213,23 @@ const CAPABILITIES: {
       'mouthWidth',
     ],
   },
+  {
+    what: 'make an ID photo around a face, to a document’s rules',
+    tool: 'id_photo',
+    names: [
+      'face',
+      'spec',
+      'maxKB',
+      'background',
+      '"35x45"',
+      '"30x40"',
+      '"2x2in"',
+      '"jp-35x45"',
+      '"fr-35x45"',
+      '"33x48"',
+      '"50x70"',
+    ],
+  },
   { what: 'see the on-device models', tool: 'models' },
   {
     what: 'download, update or remove a model',

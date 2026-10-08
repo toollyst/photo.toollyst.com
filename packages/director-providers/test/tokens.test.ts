@@ -58,10 +58,11 @@ describe('what an agent reads', () => {
     expect(listed).toBeLessThan(7_500);
     // Read once, when needed: the methods, one method, one element. The
     // methods' list grows a line a tool (3 500 before arrange, 3 600 before
-    // list_recent and open_recent, then the faces, the models and trace).
+    // list_recent and open_recent, then the faces, the models and trace;
+    // 3 900 before id_photo).
     const help = async (topic: string | null) =>
       (await agent.call('help', { topic })).text.length;
-    expect(await help(null)).toBeLessThan(3_900);
+    expect(await help(null)).toBeLessThan(3_950);
     expect(await help('addLayer')).toBeLessThan(1_000);
     expect(await help('layer:shape')).toBeLessThan(6_000);
   });
