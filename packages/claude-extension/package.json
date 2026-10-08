@@ -1,0 +1,23 @@
+{
+  "name": "@photo/claude-extension",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "description": "Claude Desktop's extension for the desktop app: the .mcpb file (MCP Bundle) made for a pairing, and the dependency-free stdio↔HTTP bridge in it that Claude runs with its own Node. Node only.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*",
+    "@photo/director": "workspace:*",
+    "@photo/director-http": "workspace:*",
+    "@types/node": "^24.19.0",
+    "esbuild": "0.28.2",
+    "zod": "4.6.5"
+  }
+}

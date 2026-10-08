@@ -2,6 +2,7 @@
 // (served as app://photo/, a secure origin of its own), the window's bridge
 // (files in the data folder, a save dialog, the clipboard), the app's menu,
 // outside agents over localhost MCP, and updates from GitHub Releases.
+import { appendFileSync, readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -71,6 +72,18 @@ const CSP = [
   "form-action 'none'",
   "frame-ancestors 'none'",
 ].join('; ');
+
+/**
+ * Opens a file with the app the system picks for it (a .mcpb: Claude
+ * Desktop). Resolves to '' or what went wrong. Tests write the path to a
+ * file instead, so no other app starts.
+ */
+const openWithSystem = async (path: string) => {
+  const log = process.env.PHOTO_DESKTOP_OPEN_LOG;
+  if (!log) return shell.openPath(path);
+  appendFileSync(log, `${path}\n`);
+  return '';
+};
 
 /** Links that leave the app: the browser, or the mail app. */
 const openOutside = (url: string) => {
@@ -312,6 +325,13 @@ if (!app.requestSingleInstanceLock()) {
     dataFolder: app.getPath('userData'),
     port,
     window: () => main,
+    claudeExtension: {
+      version: app.getVersion(),
+      // The bridge, bundled next to the main process (build-electron.mjs).
+      server: () =>
+        readFileSync(join(__dirname, 'claude-extension.js'), 'utf8'),
+      open: openWithSystem,
+    },
   });
 
   void app.whenReady().then(() => {

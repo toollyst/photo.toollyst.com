@@ -96,6 +96,8 @@ export function createMemoryClipboard(): Clipboard & { text: string } {
  * endpoint does.
  */
 export function createMemoryAgentHost(): AgentHost & {
+  /** The agents the Claude Desktop extension was installed for, in order. */
+  installed: string[];
   connect(token: string): Promise<{
     send(message: unknown): Promise<unknown>;
     close(): void;
@@ -125,7 +127,9 @@ export function createMemoryAgentHost(): AgentHost & {
     );
     changed();
   };
+  const installed: string[] = [];
   return {
+    installed,
     endpoint: async () => ({ url: 'memory://agents' }),
     agents: async () => agents,
     async pair(name, mode) {
@@ -182,6 +186,11 @@ export function createMemoryAgentHost(): AgentHost & {
       allowed(agentId, path);
       disk.set(path, data);
       return path;
+    },
+    async installClaudeExtension(token) {
+      const id = tokens.get(token);
+      if (!id) throw new Error('No agent is paired with this token.');
+      installed.push(id);
     },
     onChange(listener) {
       listeners.add(listener);

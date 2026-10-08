@@ -25,7 +25,7 @@ desktop 앱의 목표는 포토샵과 일러스트레이터를 하나로 합치�
 3. **의도 단위의 높은 도구**: 좌표 대신 배치 규칙을 받습니다. 예: `place { what: text, where: "top-center", margin: "s" }`, `layout { items, as: "stack" | "grid" }`, `fit_text`, `match_colors`. 계산은 앱의 레이아웃 엔진이 합니다. 준비된 레이어·레시피(이미 있음)는 "포스터 틀 하나 = 한 줄"의 재료입니다.
 4. **눈 대신 숫자(`check`)**: 글자가 상자를 넘쳤는지, 겹침, 대비(읽기 어려운 글자), 가장자리 여백, 색 팔레트, 히스토그램을 텍스트로 돌려줍니다. 그림은 마지막 확인이나 사람이 원할 때만, 기본 512 px, 필요하면 일부만 잘라서(`look { region }`).
 5. **짧은 상태와 변화만**: `read`는 단계적으로(요약 → 레이어 목록 → 한 레이어 전체). 기본값과 같은 값은 빼고, id는 짧게(`L3`), 편집 결과에는 바뀐 것(diff)만.
-6. **설치를 쉽게, 설명은 한 번만**: Claude Desktop용 확장(.mcpb, 한 번 눌러 설치, Node.js 필요 없음: Claude가 런타임을 가짐)과 Claude Code 플러그인. 작업 요령(언제 `check`를 쓰는지, 포스터 순서 등)은 Skill 파일 하나에 두어 필요할 때만 읽히고, 도구 설명은 짧게 유지합니다.
+6. **설치를 쉽게, 설명은 한 번만**: Claude Desktop용 확장(.mcpb, 한 번 눌러 설치, Node.js 필요 없음: Claude가 런타임을 가짐)과 Claude Code 플러그인. 작업 요령(언제 `check`를 쓰는지, 포스터 순서 등)은 Skill 파일 하나에 두어 필요할 때만 읽히고, 도구 설명은 짧게 유지합니다. **진행(2026-10-08)**: .mcpb(Connections의 Install in Claude Desktop, `packages/claude-extension`)와 `initialize`의 짧은 사용 요령(`DIRECTOR_INSTRUCTIONS`)까지. Claude Code 플러그인과 Skill은 아직.
 
 ### 재는 법
 
@@ -89,7 +89,7 @@ desktop 앱의 목표는 포토샵과 일러스트레이터를 하나로 합치�
 
 1. C0를 먼저 할지(지금 기능을 Claude로 잘 쓰게) F1을 먼저 할지.
 2. `run` 스크립트: 앱 안에서 에이전트가 보낸 코드를 실행합니다(샌드박스, 네트워크 없음, 모드 그대로). 이 접근을 허락할지.
-3. Claude Desktop은 확장(.mcpb)으로 배포할지(지금의 `npx mcp-remote` 설정 대신).
+3. ~~Claude Desktop은 확장(.mcpb)으로 배포할지(지금의 `npx mcp-remote` 설정 대신)~~ → 확장으로(2026-10-08). 설정은 Manual setup에 남김.
 
 ## 부록: 2026-10-08 점검
 

@@ -68,6 +68,8 @@ type Launch = (options?: {
    * tour counts as seen (a first run reloads once for that).
    */
   firstRun?: boolean;
+  /** More of the app's environment (test hooks such as PHOTO_DESKTOP_OPEN_LOG). */
+  env?: Record<string, string>;
 }) => Promise<{
   app: ElectronApplication;
   page: Page;
@@ -112,6 +114,7 @@ export const test = base.extend<{
           PHOTO_DESKTOP_USER_DATA: options.dataFolder ?? dataFolder,
           PHOTO_DESKTOP_MCP_PORT: String(mcpPort),
           PHOTO_DESKTOP_NO_UPDATES: '1',
+          ...options.env,
         },
       });
       apps.push(app);

@@ -31,6 +31,8 @@ export const CHANNELS = {
     removeFolder: 'agents:remove-folder',
     openFile: 'agents:open-file',
     saveFile: 'agents:save-file',
+    /** window → main: make Claude Desktop's extension for a token and open it. */
+    installClaudeExtension: 'agents:install-claude-extension',
     /** main → window: the agents or their sessions changed. */
     changed: 'agents:changed',
     /** main → window: the menu asks for Connections. */

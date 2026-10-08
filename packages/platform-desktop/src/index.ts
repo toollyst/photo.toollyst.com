@@ -115,6 +115,8 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       openFile: (agentId, path) => bridge().agents.openFile(agentId, path),
       saveFile: (agentId, path, data) =>
         bridge().agents.saveFile(agentId, path, data),
+      installClaudeExtension: (token) =>
+        bridge().agents.installClaudeExtension(token),
       onChange: (listener) => bridge().agents.onChange(listener),
       serve: (sessions) => bridge().agents.serve(sessions),
       onShowConnections: (listener) =>

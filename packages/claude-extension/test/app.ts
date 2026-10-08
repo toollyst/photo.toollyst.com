@@ -1,0 +1,150 @@
+// The app's side, as the desktop app arranges it: pairings, the localhost
+// endpoint (@photo/director-http) and a Director with a tool or two.
+import { createServer } from 'node:net';
+import { PassThrough } from 'node:stream';
+
+import {
+  AuthError,
+  DirectorServer,
+  scopesFor,
+  textResult,
+  tool,
+} from '@photo/director';
+import {
+  createPairings,
+  type McpHttpServer,
+  startMcpHttpServer,
+} from '@photo/director-http';
+import { z } from 'zod';
+
+import { startBridge } from '../src';
+
+const listPhotos = tool({
+  name: 'list_photos',
+  title: 'List photos',
+  description: 'The open photos.',
+  scope: 'read',
+  readOnly: true,
+  input: z.object({}),
+  run: async () => textResult('beach.jpg'),
+});
+
+const echo = tool({
+  name: 'echo',
+  title: 'Echo',
+  description: 'Says the text back.',
+  scope: 'read',
+  readOnly: true,
+  input: z.object({ text: z.string().describe('What to say.') }),
+  run: async ({ text }) => textResult(text),
+});
+
+export const INSTRUCTIONS = 'Start with list_photos.';
+
+/** Where the app keeps its pairings: kept across a restart. */
+export type Kept = { text: string | null };
+
+/** The app, on `port` (0: any free one). */
+export async function startApp(port = 0, kept: Kept = { text: null }) {
+  const pairings = createPairings({
+    read: () => kept.text,
+    write: (next) => {
+      kept.text = next;
+    },
+  });
+  const events: string[] = [];
+  const director = new DirectorServer({
+    name: 'toollyst-photo',
+    version: '1.0.0',
+    instructions: INSTRUCTIONS,
+    providers: [{ name: 'test', tools: [listPhotos, echo] }],
+    async authenticate(credential) {
+      const pairing = pairings.get(String(credential));
+      if (!pairing) throw new AuthError();
+      return {
+        principal: { userId: 'local' },
+        client: { id: pairing.id, kind: 'external', name: pairing.name },
+        scopes: scopesFor(pairing.mode),
+      };
+    },
+  });
+  const server: McpHttpServer = await startMcpHttpServer({
+    port,
+    authorize: (token) => pairings.authorize(token),
+    connect: (agent) => director.connect(agent),
+    onSession: ({ type }) => events.push(type),
+  });
+  return { server, pairings, events, kept, url: server.url };
+}
+
+/** A port nothing listens on. */
+export async function freePort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
+  const { port } = probe.address() as { port: number };
+  await new Promise((resolve) => probe.close(resolve));
+  return port;
+}
+
+type Message = {
+  id?: number | string | null;
+  method?: string;
+  result?: Record<string, unknown>;
+  error?: { code: number; message: string };
+};
+
+/** The client's end of a bridge: what Claude Desktop does over stdio. */
+export function stdioClient(url: string, token: string, retryEvery = 50) {
+  const input = new PassThrough();
+  const received: Message[] = [];
+  const waiters: (() => void)[] = [];
+  const done = startBridge({
+    url,
+    token,
+    input,
+    write: (line) => {
+      received.push(JSON.parse(line));
+      for (const wake of waiters.splice(0)) wake();
+    },
+    retryEvery,
+  });
+  let nextId = 1;
+
+  /** Waits for the first message `match` accepts. */
+  const next = async (match: (message: Message) => boolean) => {
+    for (;;) {
+      const found = received.find(match);
+      if (found) {
+        received.splice(received.indexOf(found), 1);
+        return found;
+      }
+      await new Promise<void>((resolve) => waiters.push(resolve));
+    }
+  };
+
+  const request = (method: string, params: Record<string, unknown> = {}) => {
+    const id = nextId++;
+    input.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+    return next((message) => message.id === id);
+  };
+  const notify = (method: string, params: Record<string, unknown> = {}) =>
+    input.write(`${JSON.stringify({ jsonrpc: '2.0', method, params })}\n`);
+
+  return {
+    request,
+    notify,
+    next,
+    received,
+    write: (line: string) => input.write(`${line}\n`),
+    initialize: () =>
+      request('initialize', {
+        protocolVersion: '2025-11-25',
+        capabilities: {},
+        clientInfo: { name: 'claude-ai', version: '1' },
+      }),
+    async close() {
+      input.end();
+      await done;
+    },
+  };
+}

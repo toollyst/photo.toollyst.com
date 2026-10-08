@@ -14,6 +14,7 @@ export type {
 } from './document/deps';
 export { createDocumentProvider } from './document/provider';
 export { createFilesProvider, type FilesDeps } from './files/provider';
+export { DIRECTOR_INSTRUCTIONS } from './instructions';
 export {
   createRenderProvider,
   DEFAULT_SIZE,

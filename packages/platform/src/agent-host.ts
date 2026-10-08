@@ -81,6 +81,13 @@ export interface AgentHost {
    * rejects when they cancel.
    */
   saveFile(agentId: string, path: string, data: Uint8Array): Promise<string>;
+  /**
+   * Hands Claude Desktop its extension (.mcpb) for the agent paired with
+   * `token`: the host makes the file, keeps it on this computer and opens
+   * it, so Claude Desktop offers to install it. Rejects when the token is
+   * not a pairing's or nothing could open the file.
+   */
+  installClaudeExtension(token: string): Promise<void>;
   /** Told whenever the agents or their sessions change. Returns how to stop. */
   onChange(listener: () => void): () => void;
   /** Takes the sessions agents open, until the returned function is called. */

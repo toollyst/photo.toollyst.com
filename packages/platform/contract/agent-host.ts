@@ -48,6 +48,15 @@ export function agentHostContract(name: string, make: () => AgentHost) {
       expect((await host.agents())[0]?.folders).toEqual([]);
     });
 
+    it('installs the Claude Desktop extension only for a paired token', async () => {
+      const host = make();
+      const { token } = await host.pair('Claude Desktop', 'propose');
+      await expect(host.installClaudeExtension(token)).resolves.toBeUndefined();
+      await expect(
+        host.installClaudeExtension('not-a-token'),
+      ).rejects.toThrow();
+    });
+
     it('tells its listeners about every change until they stop', async () => {
       const host = make();
       let changes = 0;
