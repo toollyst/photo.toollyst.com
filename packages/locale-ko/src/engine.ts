@@ -98,6 +98,58 @@ export const engine: Messages = {
   'Mask soft edge': '마스크 페더',
   'Invert mask': '마스크 반전',
 
+  // layers/style.ts: layer styles
+  'Drop shadow': '드롭 섀도',
+  'A shadow under what is on this layer.':
+    '이 레이어 위의 것 아래에 그림자를 드리웁니다.',
+  'Shadow color': '그림자 색',
+  'Shadow opacity': '그림자 불투명도',
+  'Shadow angle': '그림자 각도',
+  'Where the light comes from: 120° is the top left, so the shadow falls down and to the right.':
+    '빛이 오는 방향입니다. 120°는 왼쪽 위라서 그림자가 오른쪽 아래로 집니다.',
+  'Shadow distance': '그림자 거리',
+  'How far it is set off, as % of the picture’s shorter side.':
+    '떨어진 거리이며, 그림의 짧은 변에 대한 %입니다.',
+  'Shadow size': '그림자 크기',
+  'How far it fades out, as % of the picture’s shorter side.':
+    '흐려지며 퍼지는 거리이며, 그림의 짧은 변에 대한 %입니다.',
+  'Shadow spread': '그림자 스프레드',
+  'How much of the size is solid before it fades.':
+    '흐려지기 전에 진하게 채워지는 부분이 크기에서 차지하는 비율입니다.',
+  'Outer glow': '외부 광선',
+  'A soft light around what is on this layer.':
+    '이 레이어 위의 것 둘레에 부드러운 빛을 더합니다.',
+  'Outer glow color': '외부 광선 색',
+  'Outer glow opacity': '외부 광선 불투명도',
+  'Outer glow size': '외부 광선 크기',
+  'Outer glow spread': '외부 광선 스프레드',
+  'Inner shadow': '내부 그림자',
+  'A shadow inside the edges, as if cut into the picture.':
+    '가장자리 안쪽에 그림자를 넣어 파인 것처럼 보이게 합니다.',
+  'Inner shadow color': '내부 그림자 색',
+  'Inner shadow opacity': '내부 그림자 불투명도',
+  'Inner shadow angle': '내부 그림자 각도',
+  'Inner shadow distance': '내부 그림자 거리',
+  'Inner shadow size': '내부 그림자 크기',
+  'Inner glow': '내부 광선',
+  'A soft light inside the edges.': '가장자리 안쪽에 부드러운 빛을 더합니다.',
+  'Inner glow color': '내부 광선 색',
+  'Inner glow opacity': '내부 광선 불투명도',
+  'Inner glow size': '내부 광선 크기',
+  Stroke: '획',
+  'A line along the edges of what is on this layer.':
+    '이 레이어 위의 것 가장자리를 따라 선을 그립니다.',
+  'Stroke color': '획 색',
+  'Stroke width': '획 두께',
+  'Stroke position': '획 위치',
+  'Stroke opacity': '획 불투명도',
+  'Color overlay': '색상 오버레이',
+  'Paints what is on this layer one color.':
+    '이 레이어 위의 것을 한 가지 색으로 칠합니다.',
+  'Overlay color': '오버레이 색',
+  'Overlay opacity': '오버레이 불투명도',
+  'Overlay blend': '오버레이 블렌드',
+
   // layers/region.ts
   'Apply to': '적용 범위',
   Everywhere: '전체',
@@ -200,8 +252,8 @@ export const engine: Messages = {
 
   // board
   Layer: '레이어',
-  'A layer to put text, shapes, images and effects on. Its opacity, blend mode and mask apply to everything on it, and its effects touch only its own content.':
-    '텍스트, 도형, 이미지, 효과를 올려놓는 레이어입니다. 불투명도, 블렌드 모드, 마스크는 레이어 위의 모든 것에 적용되고, 효과는 이 레이어의 내용에만 적용됩니다.',
+  'A layer to put text, shapes, images and effects on. Its opacity, blend mode, mask and style (shadows, glows, stroke, color overlay) apply to everything on it, and its effects touch only its own content.':
+    '텍스트, 도형, 이미지, 효과를 올려놓는 레이어입니다. 불투명도, 블렌드 모드, 마스크, 스타일(그림자, 광선, 획, 색상 오버레이)은 레이어 위의 모든 것에 적용되고, 효과는 이 레이어의 내용에만 적용됩니다.',
 
   // adjust
   'Light and color corrections.': '빛과 색을 보정합니다.',

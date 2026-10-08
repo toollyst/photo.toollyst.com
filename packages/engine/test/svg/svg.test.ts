@@ -105,6 +105,20 @@ describe('svg plan', () => {
     ]);
   });
 
+  it('puts a board of vectors with a layer style in as a picture', () => {
+    const plan = vectorPlan([
+      step('a-board', 'board', { styleShadow: true }, { board: 'a' }),
+      step('a1', 'shape', {}, { board: 'a' }),
+      step('b-board', 'board', { styleStroke: false }, { board: 'b' }),
+      step('b1', 'shape', {}, { board: 'b' }),
+    ]);
+    expect(plan.base).toBe(-1);
+    expect(plan.parts).toEqual([
+      { type: 'picture', start: 0, end: 1 },
+      expect.objectContaining({ type: 'group', start: 2, end: 3 }),
+    ]);
+  });
+
   it('puts a board that changes what is under it in the picture', () => {
     const plan = vectorPlan([
       step('a-board', 'board', {}, { board: 'a', boardFrom: 'below' }),
