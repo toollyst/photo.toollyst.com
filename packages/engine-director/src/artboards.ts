@@ -1,0 +1,350 @@
+// Artboards (Illustrator's): the pages of a design on one canvas, each a
+// named rectangle in pixels that saves as an image, a PDF page or an SVG
+// file of its own. They are an export setting (`layer:artboards`, the
+// engine's `artboards` output layer), not a layer; a new page beside the
+// others grows the canvas (`layer:canvas`) and keeps what is on it in
+// place (`reframeSteps`).
+
+import {
+  type Artboard,
+  getLayerSpec,
+  MAX_ARTBOARDS,
+  MAX_CANVAS,
+  normalizeValue,
+  type Size,
+  valuesOf,
+} from '@photo/engine';
+import { getTool } from '@photo/engine-tools';
+
+import type { PhotoDocument, Step } from './document';
+import { type Edit, toolSteps } from './edit';
+import { isStepOn, zoneSpans } from './read';
+import { reframeSteps } from './reframe';
+
+/** The artboards' step: an export setting holding the pages. */
+export const ARTBOARDS_TOOL = 'layer:artboards';
+
+/** Canvas size: the canvas grown (or cut) around the picture, at an anchor. */
+export const CANVAS_TOOL = 'layer:canvas';
+
+/** Room between pages side by side, in pixels, when none is given. */
+export const ARTBOARD_GAP = 100;
+
+/** The artboards' step that counts (the last one on) and its pages; null when there are none. */
+export function artboardsOf(
+  photo: PhotoDocument,
+): { step: Step; boards: Artboard[] } | null {
+  const tool = getTool(ARTBOARDS_TOOL);
+  if (!tool) return null;
+  for (let i = photo.steps.length - 1; i >= 0; i--) {
+    const step = photo.steps[i];
+    if (step.toolId !== ARTBOARDS_TOOL || !isStepOn(photo, step)) continue;
+    const boards = valuesOf(tool, step).boards as Artboard[];
+    return boards.length ? { step, boards } : null;
+  }
+  return null;
+}
+
+/** Pages as the prop keeps them: whole pixels, names, at most `MAX_ARTBOARDS`. */
+function cleanBoards(boards: readonly Artboard[]): Artboard[] {
+  const spec = getLayerSpec('artboards')?.props.boards;
+  return spec ? (normalizeValue(spec, boards) as Artboard[]) : [...boards];
+}
+
+/** A name no page has yet: "Artboard 3". */
+export function freeArtboardName(boards: readonly Artboard[]): string {
+  const taken = new Set(boards.map((board) => board.name));
+  let number = boards.length + 1;
+  while (taken.has(`Artboard ${number}`)) number += 1;
+  return `Artboard ${number}`;
+}
+
+/**
+ * Sets the photo's pages: on the artboards step that counts, or a new one
+ * after the export settings. None removes it, and the picture saves whole
+ * again. Null when nothing changes.
+ */
+export function setArtboards(
+  photo: PhotoDocument,
+  boards: readonly Artboard[],
+): Edit | null {
+  const clean = cleanBoards(boards);
+  const tool = getTool(ARTBOARDS_TOOL);
+  if (!tool) return null;
+  const current = artboardsOf(photo);
+  const step =
+    current?.step ??
+    [...photo.steps].reverse().find((each) => each.toolId === ARTBOARDS_TOOL);
+  if (step) {
+    const before = valuesOf(tool, step).boards;
+    if (JSON.stringify(before) === JSON.stringify(clean) && step.enabled) {
+      return null;
+    }
+    return {
+      label: clean.length ? 'Artboards' : 'Remove artboards',
+      steps: clean.length
+        ? photo.steps.map((each) =>
+            each.id === step.id
+              ? {
+                  ...each,
+                  enabled: true,
+                  values: { ...each.values, boards: clean },
+                }
+              : each,
+          )
+        : photo.steps.filter((each) => each.id !== step.id),
+      selection: photo.selection,
+      result: undefined,
+    };
+  }
+  if (!clean.length) return null;
+  return {
+    label: 'Artboards',
+    steps: [
+      ...photo.steps,
+      ...toolSteps(tool, { boards: clean }, undefined, []),
+    ],
+    selection: photo.selection,
+    result: undefined,
+  };
+}
+
+/** The last canvas step, when it is a Canvas size that is on: the canvas is then its size. */
+function lastCanvasStep(photo: PhotoDocument): Step | undefined {
+  const [, end] = zoneSpans(photo).canvas;
+  const last = photo.steps[end - 1];
+  return last?.toolId === CANVAS_TOOL && isStepOn(photo, last)
+    ? last
+    : undefined;
+}
+
+/**
+ * The size of the picture the layers draw on: a Canvas size's when that
+ * is the last canvas step (known before anything is drawn), else `frame`
+ * (the picture as last drawn).
+ */
+export function canvasSize(photo: PhotoDocument, frame: Size): Size {
+  const step = lastCanvasStep(photo);
+  const tool = getTool(CANVAS_TOOL);
+  if (!step || !tool) return frame;
+  const values = valuesOf(tool, step);
+  return { width: Number(values.width), height: Number(values.height) };
+}
+
+/**
+ * The canvas grown to `to` (never cut) from `frame`, its picture kept at
+ * the top left, and the layers kept in place on it: the last Canvas size
+ * step when it is anchored at the top left, else a new one with `color`
+ * in the new space. The steps, or null when the canvas is big enough.
+ */
+export function growCanvas(
+  photo: PhotoDocument,
+  frame: Size,
+  to: Size,
+  color = '#ffffff',
+): Step[] | null {
+  const from = canvasSize(photo, frame);
+  const size = {
+    width: Math.max(from.width, Math.round(to.width)),
+    height: Math.max(from.height, Math.round(to.height)),
+  };
+  if (size.width === from.width && size.height === from.height) return null;
+  const tool = getTool(CANVAS_TOOL);
+  if (!tool) return null;
+  const steps = reframeSteps(photo, { from, to: size, at: { x: 0, y: 0 } });
+  const last = lastCanvasStep(photo);
+  if (last && valuesOf(tool, last).anchor === 'top-left') {
+    return steps.map((step) =>
+      step.id === last.id
+        ? { ...step, values: { ...step.values, ...size } }
+        : step,
+    );
+  }
+  const [, end] = zoneSpans(photo).canvas;
+  const added = toolSteps(
+    tool,
+    { ...size, anchor: 'top-left', color },
+    undefined,
+    [],
+  );
+  return [...steps.slice(0, end), ...added, ...steps.slice(end)];
+}
+
+/** Where a page of `size` goes after the others: to the right, or in a new row when too wide. */
+function nextPlace(
+  boards: readonly Artboard[],
+  size: Size,
+  gap: number,
+): { x: number; y: number } | null {
+  const last = boards[boards.length - 1];
+  const right = Math.max(...boards.map((board) => board.x + board.width));
+  const x = right + gap;
+  if (x + size.width <= MAX_CANVAS) return { x, y: last.y };
+  const bottom = Math.max(...boards.map((board) => board.y + board.height));
+  const y = bottom + gap;
+  return y + size.height <= MAX_CANVAS ? { x: 0, y } : null;
+}
+
+/**
+ * Adds a page beside the others (Illustrator's new artboard): `width` ×
+ * `height` (the last page's size when left out), `gap` pixels to the right
+ * of them, or under them when the canvas would grow too wide. Without
+ * pages yet, the canvas as it is becomes the first. The canvas grows to
+ * hold it, its new space `background`, and what is on it stays where it
+ * is. `frame` is the picture the layers draw on, as last drawn. The result
+ * is the new page; null when it can't fit.
+ */
+export function addArtboard(
+  photo: PhotoDocument,
+  frame: Size,
+  {
+    name,
+    width,
+    height,
+    gap = ARTBOARD_GAP,
+    background,
+  }: {
+    name?: string;
+    width?: number;
+    height?: number;
+    gap?: number;
+    background?: string;
+  } = {},
+): Edit<Artboard> | null {
+  const canvas = canvasSize(photo, frame);
+  const boards = artboardsOf(photo)?.boards ?? [
+    { name: freeArtboardName([]), x: 0, y: 0, ...canvas },
+  ];
+  if (boards.length >= MAX_ARTBOARDS) return null;
+  const last = boards[boards.length - 1];
+  const size = {
+    width: Math.round(width ?? last.width),
+    height: Math.round(height ?? last.height),
+  };
+  const place = nextPlace(boards, size, Math.max(0, Math.round(gap)));
+  if (!place || size.width < 1 || size.height < 1) return null;
+  const board: Artboard = {
+    name: name?.trim() || freeArtboardName(boards),
+    ...place,
+    ...size,
+  };
+  const grown =
+    growCanvas(
+      photo,
+      frame,
+      {
+        width: board.x + board.width,
+        height: board.y + board.height,
+      },
+      background,
+    ) ?? photo.steps;
+  const edit = setArtboards({ ...photo, steps: grown }, [...boards, board]);
+  if (!edit) return null;
+  return { ...edit, label: 'Add artboard', result: board };
+}
+
+/** The page named `which`, or at that place (from 0); −1 when there is none. */
+export function artboardIndex(
+  boards: readonly Artboard[],
+  which: string | number,
+): number {
+  if (typeof which === 'number') {
+    return Number.isInteger(which) && which >= 0 && which < boards.length
+      ? which
+      : -1;
+  }
+  return boards.findIndex((board) => board.name === which);
+}
+
+/** Removes a page; the canvas stays as it is. The result is the page removed. */
+export function removeArtboard(
+  photo: PhotoDocument,
+  which: string | number,
+): Edit<Artboard> | null {
+  const boards = artboardsOf(photo)?.boards ?? [];
+  const index = artboardIndex(boards, which);
+  if (index < 0) return null;
+  const edit = setArtboards(
+    photo,
+    boards.filter((_, i) => i !== index),
+  );
+  return edit && { ...edit, label: 'Remove artboard', result: boards[index] };
+}
+
+/**
+ * Renames, moves or resizes a page (pixels of the canvas). The result is
+ * the page as it is after.
+ */
+export function editArtboard(
+  photo: PhotoDocument,
+  which: string | number,
+  change: Partial<Artboard>,
+): Edit<Artboard> | null {
+  const boards = artboardsOf(photo)?.boards ?? [];
+  const index = artboardIndex(boards, which);
+  if (index < 0) return null;
+  const next = cleanBoards(
+    boards.map((board, i) => (i === index ? { ...board, ...change } : board)),
+  );
+  const edit = setArtboards(photo, next);
+  return edit && { ...edit, label: 'Change artboard', result: next[index] };
+}
+
+/**
+ * `count` pages of `page` size in a row, `gap` apart, wrapping to rows
+ * under them when the row would be wider than `maxSide`: the canvas they
+ * need and the pages, named "Artboard 1" on. An N-page document in one go
+ * (a carousel, a card's two sides).
+ */
+export function artboardGrid(
+  page: Size,
+  count: number,
+  gap = ARTBOARD_GAP,
+  maxSide = MAX_CANVAS,
+): { size: Size; boards: Artboard[] } {
+  const columns = Math.max(
+    1,
+    Math.min(count, Math.floor((maxSide + gap) / (page.width + gap))),
+  );
+  const boards = Array.from({ length: count }, (_, index) => ({
+    name: `Artboard ${index + 1}`,
+    x: (index % columns) * (page.width + gap),
+    y: Math.floor(index / columns) * (page.height + gap),
+    width: page.width,
+    height: page.height,
+  }));
+  const rows = Math.ceil(count / columns);
+  return {
+    size: {
+      width: columns * page.width + (columns - 1) * gap,
+      height: rows * page.height + (rows - 1) * gap,
+    },
+    boards,
+  };
+}
+
+/**
+ * The page a box (pixels of the canvas) is on: the one it covers most of;
+ * −1 when it is on none.
+ */
+export function artboardAt(
+  boards: readonly Artboard[],
+  box: { x: number; y: number; width: number; height: number },
+): number {
+  let best = -1;
+  let most = 0;
+  boards.forEach((board, index) => {
+    const width =
+      Math.min(box.x + box.width, board.x + board.width) -
+      Math.max(box.x, board.x);
+    const height =
+      Math.min(box.y + box.height, board.y + board.height) -
+      Math.max(box.y, board.y);
+    const area = Math.max(0, width) * Math.max(0, height);
+    if (area > most) {
+      most = area;
+      best = index;
+    }
+  });
+  return best;
+}

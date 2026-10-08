@@ -1,0 +1,244 @@
+import { valuesOf } from '@photo/engine';
+import { getTool } from '@photo/engine-tools';
+import { describe, expect, it } from 'vitest';
+
+import {
+  ARTBOARDS_TOOL,
+  addArtboard,
+  artboardAt,
+  artboardGrid,
+  artboardsOf,
+  CANVAS_TOOL,
+  canvasSize,
+  editArtboard,
+  type PhotoDocument,
+  reframeStep,
+  reframeValue,
+  removeArtboard,
+  setArtboards,
+  stepZone,
+} from '../src';
+import { add, after, EMPTY, layered, tools } from './fixtures';
+
+const CARD = { width: 1050, height: 600 };
+const FRONT = { name: 'Front', x: 0, y: 0, width: 1050, height: 600 };
+
+const valuesOfStep = (photo: PhotoDocument, toolId: string) => {
+  const step = photo.steps.find((each) => each.toolId === toolId);
+  const tool = getTool(toolId);
+  if (!step || !tool) throw new Error(`no ${toolId}`);
+  return valuesOf(tool, step);
+};
+
+describe('artboards', () => {
+  it('keeps the pages in an export setting, after the layers', () => {
+    const photo = after(EMPTY, setArtboards(EMPTY, [FRONT]));
+    const text = add(EMPTY, 'layer:text');
+    const withText = after(text, setArtboards(text, [FRONT]));
+    expect(tools(photo)).toEqual([ARTBOARDS_TOOL]);
+    expect(stepZone({ toolId: ARTBOARDS_TOOL })).toBe('export');
+    expect(tools(withText).at(-1)).toBe(ARTBOARDS_TOOL);
+    expect(artboardsOf(photo)?.boards).toEqual([FRONT]);
+    // The same pages again change nothing; none takes the step away.
+    expect(setArtboards(photo, [FRONT])).toBeNull();
+    expect(tools(after(photo, setArtboards(photo, [])))).toEqual([]);
+    expect(artboardsOf(EMPTY)).toBeNull();
+  });
+
+  it('adds a page beside the canvas, growing it and keeping the layers in place', () => {
+    const { photo: start, id } = layered(EMPTY, 'layer:text', {
+      values: {
+        position: 'free',
+        placement: { x: 0.1, y: 0.2, width: 0.5, height: 0.25, rotation: 0 },
+      },
+    });
+    const edit = addArtboard(start, CARD, { name: 'Back' });
+    const photo = after(start, edit);
+    expect(edit?.result).toEqual({
+      name: 'Back',
+      x: 1150,
+      y: 0,
+      width: 1050,
+      height: 600,
+    });
+    expect(artboardsOf(photo)?.boards.map((board) => board.name)).toEqual([
+      'Artboard 1',
+      'Back',
+    ]);
+    // A Canvas size first, anchored where the picture was.
+    expect(tools(photo)[0]).toBe(CANVAS_TOOL);
+    expect(valuesOfStep(photo, CANVAS_TOOL)).toMatchObject({
+      width: 2200,
+      height: 600,
+      anchor: 'top-left',
+    });
+    expect(canvasSize(photo, CARD)).toEqual({ width: 2200, height: 600 });
+    const text = photo.steps.find((step) => step.id === id);
+    const placement = text?.values.placement as Record<string, number>;
+    expect(placement.x).toBeCloseTo((0.1 * 1050) / 2200);
+    expect(placement.width).toBeCloseTo((0.5 * 1050) / 2200);
+    expect(placement.y).toBeCloseTo(0.2);
+    expect(placement.height).toBeCloseTo(0.25);
+  });
+
+  it('grows the same canvas for the next page, whatever was last drawn', () => {
+    const two = after(EMPTY, addArtboard(EMPTY, CARD));
+    // The frame given is stale (the canvas grew but was not drawn yet).
+    const three = after(two, addArtboard(two, CARD, { height: 800 }));
+    expect(three.steps.filter((s) => s.toolId === CANVAS_TOOL)).toHaveLength(1);
+    expect(canvasSize(three, CARD)).toEqual({ width: 3350, height: 800 });
+    expect(artboardsOf(three)?.boards.at(-1)).toEqual({
+      name: 'Artboard 3',
+      x: 2300,
+      y: 0,
+      width: 1050,
+      height: 800,
+    });
+  });
+
+  it('starts a new row when the canvas would grow too wide', () => {
+    const wide = { width: 9000, height: 500 };
+    const photo = after(EMPTY, addArtboard(EMPTY, wide, { gap: 0 }));
+    expect(artboardsOf(photo)?.boards.at(-1)).toMatchObject({ x: 0, y: 500 });
+  });
+
+  it('removes, renames and moves pages by name or place', () => {
+    const photo = after(EMPTY, addArtboard(EMPTY, CARD));
+    const renamed = after(
+      photo,
+      editArtboard(photo, 'Artboard 2', { name: 'Back', y: 10 }),
+    );
+    expect(artboardsOf(renamed)?.boards[1]).toMatchObject({
+      name: 'Back',
+      y: 10,
+    });
+    const removed = removeArtboard(renamed, 0);
+    expect(removed?.result.name).toBe('Artboard 1');
+    expect(artboardsOf(after(renamed, removed))?.boards).toHaveLength(1);
+    expect(removeArtboard(renamed, 'Nope')).toBeNull();
+    expect(editArtboard(renamed, 5, { name: 'X' })).toBeNull();
+  });
+
+  it('lays out an N-page document in rows', () => {
+    const { size, boards } = artboardGrid({ width: 1080, height: 1350 }, 3);
+    expect(size).toEqual({ width: 3440, height: 1350 });
+    expect(boards.map((board) => board.x)).toEqual([0, 1180, 2360]);
+    const many = artboardGrid({ width: 1080, height: 1080 }, 20, 20);
+    expect(many.size.width).toBeLessThanOrEqual(16384);
+    expect(many.boards.at(-1)?.y).toBe(1100);
+  });
+
+  it('says which page a box is on', () => {
+    const boards = [FRONT, { ...FRONT, name: 'Back', x: 1150 }];
+    expect(artboardAt(boards, { x: 1000, y: 0, width: 400, height: 10 })).toBe(
+      1,
+    );
+    expect(artboardAt(boards, { x: 1060, y: 0, width: 80, height: 10 })).toBe(
+      -1,
+    );
+  });
+});
+
+describe('reframe', () => {
+  const how = {
+    from: { width: 1000, height: 500 },
+    to: { width: 2000, height: 1000 },
+    at: { x: 500, y: 0 },
+  };
+
+  it('keeps boxes, points, strokes and vector masks on their pixels', () => {
+    expect(
+      reframeValue(
+        {
+          type: 'rect',
+          label: '',
+          default: { x: 0, y: 0, width: 1, height: 1 },
+        },
+        { x: 0, y: 0, width: 1, height: 1 },
+        how,
+      ),
+    ).toEqual({ x: 0.25, y: 0, width: 0.5, height: 0.5 });
+    expect(
+      reframeValue(
+        { type: 'line', label: '', default: { x1: 0, y1: 0, x2: 0, y2: 0 } },
+        { x1: 0, y1: 0, x2: 1, y2: 1 },
+        how,
+      ),
+    ).toEqual({ x1: 0.25, y1: 0, x2: 0.75, y2: 0.5 });
+    expect(
+      reframeValue(
+        { type: 'strokes', label: '', default: [] },
+        [
+          {
+            erase: false,
+            size: 10,
+            points: [0, 0, 1, 1],
+            from: { x: 1, y: 0 },
+          },
+        ],
+        how,
+      ),
+    ).toEqual([
+      {
+        erase: false,
+        size: 5,
+        points: [0.25, 0, 0.75, 0.5],
+        from: { x: 0.75, y: 0 },
+      },
+    ]);
+    const path = [{ closed: true, points: [{ x: 1, y: 1 }] }];
+    expect(
+      reframeValue(
+        { type: 'path', label: '', default: [], whole: true },
+        path,
+        how,
+      ),
+    ).toEqual([{ closed: true, points: [{ x: 0.75, y: 0.5 }] }]);
+    // A path in its own box stays.
+    expect(
+      reframeValue({ type: 'path', label: '', default: [] }, path, how),
+    ).toBe(path);
+  });
+
+  it('keeps lengths given as a share of a side', () => {
+    const number = (of?: 'short' | 'long' | 'width') => ({
+      type: 'number' as const,
+      label: '',
+      default: 0,
+      min: 0,
+      max: 100,
+      ...(of ? { of } : {}),
+    });
+    expect(reframeValue(number('short'), 10, how)).toBe(5);
+    expect(reframeValue(number('width'), 10, how)).toBe(5);
+    expect(reframeValue(number(), 10, how)).toBe(10);
+  });
+
+  it('writes a layer’s new places through its form, and only what shows', () => {
+    const { photo, id } = layered(EMPTY, 'layer:shape', {
+      values: {
+        placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
+        strokeWidth: 2,
+        mask: 'rect',
+      },
+    });
+    const step = photo.steps.find((each) => each.id === id);
+    if (!step) throw new Error('no shape');
+    const moved = reframeStep(step, how);
+    expect(moved.values.placement).toMatchObject({
+      x: 0.25,
+      width: 0.5,
+      height: 0.5,
+    });
+    expect(moved.values.strokeWidth).toBe(1);
+    expect(moved.values.maskArea).toEqual({
+      x: 0.375,
+      y: 0.125,
+      width: 0.25,
+      height: 0.25,
+    });
+    // The brush strokes of a mask it doesn't use stay as they were.
+    expect(moved.values.maskStrokes).toEqual(step.values.maskStrokes);
+    expect(moved.overrides).toBeUndefined();
+  });
+});

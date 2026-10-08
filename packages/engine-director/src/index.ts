@@ -31,6 +31,22 @@ export {
   arrangeSteps,
 } from './arrange';
 export {
+  ARTBOARD_GAP,
+  ARTBOARDS_TOOL,
+  addArtboard,
+  artboardAt,
+  artboardGrid,
+  artboardIndex,
+  artboardsOf,
+  CANVAS_TOOL,
+  canvasSize,
+  editArtboard,
+  freeArtboardName,
+  growCanvas,
+  removeArtboard,
+  setArtboards,
+} from './artboards';
+export {
   type Bake,
   type Baked,
   type BakePlan,
@@ -197,6 +213,12 @@ export {
   stepZone,
   zoneSpans,
 } from './read';
+export {
+  type Reframe,
+  reframeStep,
+  reframeSteps,
+  reframeValue,
+} from './reframe';
 export {
   addRetouch,
   addStrokes,
