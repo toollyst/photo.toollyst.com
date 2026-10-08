@@ -1,17 +1,27 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { expect, solidPhoto, test } from './fixtures';
+import {
+  answerDialogs,
+  clickMenu,
+  expect,
+  layerRows,
+  photoName,
+  solidPhoto,
+  test,
+} from './fixtures';
 
 /*
- * Photos the system asks the app to open: given at launch, chosen with
- * File › Open, double-clicked in Finder. They open like dropped ones.
+ * Files the system asks the app to open: given at launch, chosen with
+ * File › Open, double-clicked in Finder. They open like dropped ones: the
+ * last one in the editor, each one a work on Home's Recent.
  */
 
 const RED: [number, number, number] = [200, 40, 40];
 
-/** Writes test files to a folder, as photos on the disk. */
+/** Writes test files to a folder, as files on the disk. */
 function onDisk(...files: { name: string; buffer: Buffer | string }[]) {
   const folder = mkdtempSync(join(tmpdir(), 'photo-open-'));
   return files.map(({ name, buffer }) => {
@@ -21,10 +31,11 @@ function onDisk(...files: { name: string; buffer: Buffer | string }[]) {
   });
 }
 
-const photoRows = (page: import('@playwright/test').Page) =>
-  page
-    .getByRole('region', { name: 'Photos', exact: true })
-    .getByRole('listitem');
+/** Home's Recent, its cards named by the works' names. */
+async function recentOnHome(page: import('@playwright/test').Page) {
+  await page.getByRole('button', { name: 'Toollyst Photo' }).click();
+  return page.getByRole('list', { name: 'Recent' }).getByRole('button');
+}
 
 /** A 2-point identity .cube look, with red pulled down. */
 const CUBE = [
@@ -39,45 +50,47 @@ const CUBE = [
   '0.5 1 1',
 ].join('\n');
 
+/** Chooses `files` in File › Open's dialog. */
+async function chooseInFileOpen(
+  app: import('@playwright/test').ElectronApplication,
+  files: string[],
+) {
+  await answerDialogs(app, { open: files, save: null });
+  await app.evaluate(({ Menu }) =>
+    Menu.getApplicationMenu()?.getMenuItemById('open-photos')?.click(),
+  );
+}
+
 test('a photo the app is opened with opens, even before the window is ready', async ({
   launch,
 }) => {
   const [path] = onDisk(solidPhoto('from-finder.png', 80, 60, RED));
-  // A first run, as from Finder: no reload.
-  const { page } = await launch({ files: [path], firstRun: true });
-  await expect(photoRows(page)).toHaveCount(1);
-  await expect(photoRows(page)).toContainText('from-finder.png');
+  const { page } = await launch({ files: [path] });
+  await expect(photoName(page)).toHaveText('from-finder.png');
+  await expect(layerRows(page)).toHaveCount(1);
 });
 
-test('File › Open opens the photos chosen, and a .cube look goes on them', async ({
+test('File › Open opens the photos chosen, and a .cube look goes on the one shown', async ({
   launch,
 }) => {
   const { app, page } = await launch();
-  const paths = onDisk(
-    solidPhoto('one.png', 80, 60, RED),
-    solidPhoto('two.png', 80, 60, RED),
+  await chooseInFileOpen(
+    app,
+    onDisk(
+      solidPhoto('one.png', 80, 60, RED),
+      solidPhoto('two.png', 80, 60, RED),
+    ),
   );
-  const chooseOnce = async (chosen: string[]) => {
-    await app.evaluate(({ dialog }, files) => {
-      dialog.showOpenDialog = (async () => ({
-        canceled: false,
-        filePaths: files,
-      })) as typeof dialog.showOpenDialog;
-    }, chosen);
-    await app.evaluate(({ Menu }) =>
-      Menu.getApplicationMenu()?.getMenuItemById('open-photos')?.click(),
-    );
-  };
-  await chooseOnce(paths);
-  await expect(photoRows(page)).toHaveCount(2);
+  await expect(photoName(page)).toHaveText('two.png');
 
-  const [look] = onDisk({ name: 'cool.cube', buffer: CUBE });
-  await chooseOnce([look]);
-  await expect(
-    page
-      .getByRole('region', { name: 'Layers', exact: true })
-      .getByRole('listitem'),
-  ).toHaveCount(2);
+  await chooseInFileOpen(app, onDisk({ name: 'cool.cube', buffer: CUBE }));
+  await expect(layerRows(page)).toHaveCount(2);
+  await expect(photoName(page)).toHaveText('two.png');
+
+  const recent = await recentOnHome(page);
+  await expect(recent).toHaveCount(2);
+  await expect(recent.filter({ hasText: 'one.png' })).toHaveCount(1);
+  await expect(recent.filter({ hasText: 'two.png' })).toHaveCount(1);
 });
 
 test('photos double-clicked in Finder while the app runs open together', async ({
@@ -94,19 +107,47 @@ test('photos double-clicked in Finder while the app runs open together', async (
       app.emit('open-file', { preventDefault() {} }, path);
     }
   }, paths);
-  await expect(photoRows(page)).toHaveCount(2);
   // The last of them is the one that shows.
-  await expect(
-    page
-      .getByRole('tablist', { name: 'Open photos' })
-      .getByRole('tab', { selected: true }),
-  ).toContainText('b.png');
+  await expect(photoName(page)).toHaveText('b.png');
+  const recent = await recentOnHome(page);
+  await expect(recent).toHaveCount(2);
+  await expect(recent.filter({ hasText: 'a.png' })).toHaveCount(1);
+  await expect(recent.filter({ hasText: 'notes.txt' })).toHaveCount(0);
 });
 
 test('File › New Canvas opens the New canvas dialog', async ({ launch }) => {
   const { app, page } = await launch();
-  await app.evaluate(({ Menu }) =>
-    Menu.getApplicationMenu()?.getMenuItemById('new-canvas')?.click(),
-  );
+  await clickMenu(app, 'File', 'New Canvas…');
   await expect(page.getByRole('dialog', { name: 'New canvas' })).toBeVisible();
+});
+
+test('File › Save as Sample… keeps the photo with how it was made, and the project opens again', async ({
+  launch,
+}) => {
+  const { app, page } = await launch();
+  await chooseInFileOpen(app, onDisk(solidPhoto('look.png', 80, 60, RED)));
+  await expect(photoName(page)).toHaveText('look.png');
+  await chooseInFileOpen(app, onDisk({ name: 'cool.cube', buffer: CUBE }));
+  await expect(layerRows(page)).toHaveCount(2);
+
+  const file = join(
+    mkdtempSync(join(tmpdir(), 'photo-sample-')),
+    'look.toollyst',
+  );
+  await answerDialogs(app, { open: null, save: file });
+  await clickMenu(app, 'File', 'Save as Sample…');
+  await expect(page.getByText('Sample saved')).toBeVisible();
+  expect(existsSync(file)).toBe(true);
+  const project = JSON.parse(
+    execFileSync('unzip', ['-p', file, 'project.json'], { encoding: 'utf8' }),
+  );
+  expect(project.making).toBeTruthy();
+
+  // Opened as the system hands it over, it is the photo with its layers.
+  const again = await launch({
+    dataFolder: mkdtempSync(join(tmpdir(), 'photo-desktop-')),
+    files: [file],
+  });
+  await expect(photoName(again.page)).toHaveText('look.png');
+  await expect(layerRows(again.page)).toHaveCount(2);
 });

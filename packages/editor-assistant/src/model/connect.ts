@@ -134,10 +134,13 @@ export async function connectAi() {
   } catch {
     // Half made is not kept: the pairing goes with its failed setup.
     if (paired) void host.unpair(paired).catch(() => {});
+    // The app's endpoint did not start (its port is taken): say why.
+    const problem = useAgents.getState().endpoint?.error;
     toast.add({
       title: `Could not connect ${APP_NAMES[app]}`,
-      description:
-        app === 'claude-desktop'
+      description: problem
+        ? `Agents can’t connect: ${problem}`
+        : app === 'claude-desktop'
           ? 'Open Claude Desktop once, then try again.'
           : 'This app could not start its connection. Restart it and try again.',
     });

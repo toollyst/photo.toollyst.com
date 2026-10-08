@@ -1,49 +1,58 @@
+import { request } from 'node:http';
 import { createServer } from 'node:net';
 
 import { connectHttp, post } from '@photo/director-http/testing';
 
 import {
+  connectClaudeCode,
   expect,
+  layerRows,
+  leaveConnect,
   openConnections,
   openPhotos,
-  pairAgent,
+  photoName,
   solidPhoto,
+  startWithAi,
   test,
 } from './fixtures';
 
 /*
  * An outside agent (Claude Code, Claude Desktop) reaches the app over
  * localhost MCP. Here the tests are the agent: they speak MCP over HTTP with
- * the token the person got in Connections, as Claude Code does.
+ * the token the person got from Start with AI, as Claude Code does.
  */
 
 const RED: [number, number, number] = [200, 40, 40];
 
-const proposal = (page: import('@playwright/test').Page) =>
-  page.getByRole('region', { name: 'Proposed changes' });
+const INVERT = { photoId: null, toolId: 'invert-colors', values: null };
 
-const layerRows = (page: import('@playwright/test').Page) =>
-  page
-    .getByRole('region', { name: 'Layers', exact: true })
-    .getByRole('listitem');
-
-test('a paired agent sees the open photos, and its edit waits for Accept', async ({
-  page,
-}) => {
-  await openPhotos(page, [solidPhoto('red.png', 80, 60, RED)]);
-  const { url, token } = await pairAgent(page, 'Claude Code');
-  expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
-
-  // The header's Connections button shows a dot while an agent is on.
-  const status = page.getByRole('banner').getByRole('button', {
-    name: /^Connections/,
+/** The AI's orb at the dock's end, named by its state. */
+const orb = (page: import('@playwright/test').Page) =>
+  page.getByRole('toolbar', { name: 'Tools' }).getByRole('button', {
+    name: /^AI · /,
   });
-  await expect(status).toHaveAccessibleName('Connections');
-  const agent = await connectHttp(url, token);
-  await expect(page.getByText('Claude Code connected')).toBeVisible();
-  await expect(status).toHaveAccessibleName(
-    'Connections · Claude Code connected',
+
+test('Claude Code connects with the line Start with AI gives, and its suggestion waits for Keep all', async ({
+  launch,
+}) => {
+  const { app, page } = await launch();
+  await openPhotos(page, [solidPhoto('red.png', 80, 60, RED)]);
+  await expect(orb(page)).toHaveAccessibleName('AI · not connected');
+  const { url, token, command, waiting } = await connectClaudeCode(page);
+  expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
+  await waiting.getByRole('button', { name: 'Copy' }).click();
+  await expect(page.getByText('Copied the setup')).toBeVisible();
+  expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(
+    command,
   );
+
+  // Its hello over the open photo: the waiting screen steps aside.
+  const agent = await connectHttp(url, token);
+  await expect(waiting).toBeHidden();
+  await expect(
+    page.getByText('Connected. I can see red.png. What should we make?'),
+  ).toBeVisible();
+  await expect(orb(page)).toHaveAccessibleName('AI · connected');
 
   // A few tools are listed (the desktop app's picture of its window among
   // them); every other one is still called by name, and is run's method.
@@ -61,18 +70,22 @@ test('a paired agent sees the open photos, and its edit waits for Accept', async
   const photos = await agent.callTool('list_photos');
   expect(JSON.stringify(photos.structuredContent)).toContain('red.png');
 
-  const added = await agent.callTool('add_tool', {
-    photoId: null,
-    toolId: 'invert-colors',
-    values: null,
-  });
+  // Suggest changes: the edit waits on the review screen. Discard drops it.
+  const added = await agent.callTool('add_tool', INVERT);
   expect(added.isError).toBeFalsy();
   expect(added.structuredContent).toMatchObject({ proposed: true });
-  await expect(proposal(page)).toContainText('1 proposed change');
+  const review = page.getByRole('status').filter({ hasText: 'Suggested' });
+  await expect(review).toHaveText('Suggested · 1 change');
+  await expect(layerRows(page)).toHaveCount(1);
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await expect(review).toBeHidden();
   await expect(layerRows(page)).toHaveCount(1);
 
-  await proposal(page).getByRole('button', { name: 'Accept' }).click();
-  await expect(proposal(page)).toBeHidden();
+  // Keep all makes it the photo's: one layer more.
+  await agent.callTool('add_tool', INVERT);
+  await expect(review).toHaveText('Suggested · 1 change');
+  await page.getByRole('button', { name: 'Keep all' }).click();
+  await expect(page.getByText('Kept 1 change from Claude Code')).toBeVisible();
   await expect(layerRows(page)).toHaveCount(2);
 
   // It can look at the result: pictures leave only when it asks.
@@ -94,114 +107,121 @@ test('a paired agent sees the open photos, and its edit waits for Accept', async
     mimeType: 'image/jpeg',
   });
 
-  // Connections lists it as connected.
-  await openConnections(page);
-  const row = page.getByTestId('paired-agent');
-  await expect(row).toContainText('Claude Code');
-  await expect(row).toContainText('Connected');
+  // Connections says it is connected, and when it goes, that it was.
+  const sheet = await openConnections(app, page);
+  await expect(sheet).toContainText('Connected');
   expect(await agent.close()).toBe(204);
-  await expect(row).toContainText('Last connected');
-  await page.keyboard.press('Escape');
-  await expect(status).toHaveAccessibleName('Connections');
-  await status.click();
-  await expect(page.getByRole('dialog', { name: 'Connections' })).toBeVisible();
+  await expect(sheet).toContainText('Last connected');
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(orb(page)).toHaveAccessibleName('AI · not connected');
 });
 
-test('what an agent may do changes at once, and removing it cuts it off', async ({
-  page,
+test('what the AI may do changes at once, and removing it cuts it off', async ({
+  launch,
 }) => {
+  const { app, page } = await launch();
   await openPhotos(page, [solidPhoto('red.png', 80, 60, RED)]);
-  const { url, token } = await pairAgent(
-    page,
-    'Claude Desktop',
-    'Change directly',
-  );
+  const { url, token } = await connectClaudeCode(page, 'Make changes');
   const agent = await connectHttp(url, token);
 
-  // Change directly: no Accept.
-  await agent.callTool('add_tool', {
-    photoId: null,
-    toolId: 'invert-colors',
-    values: null,
-  });
+  // Make changes: straight in, told with an Undo once its turn is over.
+  await agent.callTool('add_tool', INVERT);
   await expect(layerRows(page)).toHaveCount(2);
-  await expect(proposal(page)).toBeHidden();
+  await expect(page.getByText('Claude Code made 1 change')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Keep all' })).toHaveCount(0);
 
-  await openConnections(page);
-  const row = page.getByTestId('paired-agent');
-  const mode = row.getByLabel('What Claude Desktop may do');
-  await mode.selectOption({ label: 'Look only' });
-  await expect(mode).toHaveValue('ask');
-  const refused = await agent.callTool('add_tool', {
-    photoId: null,
-    toolId: 'invert-colors',
-    values: null,
-  });
+  const sheet = await openConnections(app, page);
+  const look = sheet
+    .getByRole('group', { name: 'Mode' })
+    .getByRole('button', { name: 'Look only' });
+  await look.click();
+  await expect(look).toHaveAttribute('aria-pressed', 'true');
+  const refused = await agent.callTool('add_tool', INVERT);
   expect(refused.isError).toBe(true);
   expect(JSON.stringify(refused.content)).toContain('Not allowed');
 
-  await row.getByRole('button', { name: 'Remove Claude Desktop' }).click();
-  await expect(row).toBeHidden();
+  await sheet.getByRole('button', { name: 'Remove Claude Code' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Remove Claude Code?' })
+    .getByRole('button', { name: 'Remove' })
+    .click();
+  await expect(sheet).toBeHidden();
   await expect(agent.listTools()).rejects.toThrow(/401/);
   await expect(connectHttp(url, token)).rejects.toThrow(/401/);
-  await page.keyboard.press('Escape');
+  // Back on the photo, as it was; nothing else opens.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(layerRows(page)).toHaveCount(2);
+  await expect(orb(page)).toHaveAccessibleName('AI · not connected');
 });
 
-test('pairings and kept photos survive a restart', async ({
-  launch,
-  dataFolder,
-}) => {
+test('pairings and works survive a restart', async ({ launch, dataFolder }) => {
   const first = await launch();
   await openPhotos(first.page, [solidPhoto('kept.png', 80, 60, RED)]);
-  const { url, token } = await pairAgent(first.page, 'Claude Code');
-  // History keeps the open photos in the app's data folder.
-  const history = first.page
-    .locator('footer')
-    .getByRole('button', { name: /History/ });
-  await history.click();
-  // The app's own words: its data folder, not a browser's storage.
-  await expect(first.page.getByRole('alertdialog')).toContainText(
-    'Keep history in this app?',
-  );
-  await expect(first.page.getByRole('alertdialog')).toContainText(
-    'the app’s data folder on this computer',
-  );
-  await first.page.getByRole('button', { name: 'Turn on history' }).click();
-  await expect(history).toHaveText('History on · Saved', {
-    useInnerText: true,
-  });
+  const { url, token } = await connectClaudeCode(first.page);
+  await leaveConnect(first.page);
+  // Home's Recent keeps the work, in the app's data folder.
+  await first.page.getByRole('button', { name: 'Toollyst Photo' }).click();
+  const recent = (page: import('@playwright/test').Page) =>
+    page.getByRole('list', { name: 'Recent' }).getByRole('button');
+  await expect(recent(first.page)).toHaveCount(1);
   await first.app.close();
 
   const second = await launch({ dataFolder });
-  await expect(
-    second.page
-      .getByRole('region', { name: 'Photos', exact: true })
-      .getByRole('listitem'),
-  ).toContainText(['kept.png']);
+  await expect(recent(second.page)).toHaveCount(1);
+  await expect(recent(second.page)).toHaveAccessibleName(/^kept\.png, /);
   const agent = await connectHttp(url, token);
+  await recent(second.page).click();
+  await expect(photoName(second.page)).toHaveText('kept.png');
   const photos = await agent.callTool('list_photos');
   expect(JSON.stringify(photos.structuredContent)).toContain('kept.png');
+  await openConnections(second.app, second.page);
 });
 
 test('a web page cannot call the endpoint, even with a token', async ({
   page,
 }) => {
-  const { url, token } = await pairAgent(page);
-  const reply = await post(
-    url,
-    {
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'initialize',
-      params: { protocolVersion: '2025-11-25', capabilities: {} },
-    },
-    { Authorization: `Bearer ${token}`, Origin: 'https://example.com' },
-  );
-  expect(reply.status).toBe(403);
+  const { url, token } = await connectClaudeCode(page);
+  const hello = {
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: { protocolVersion: '2025-11-25', capabilities: {} },
+  };
+  const fromPage = await post(url, hello, {
+    Authorization: `Bearer ${token}`,
+    Origin: 'https://example.com',
+  });
+  expect(fromPage.status).toBe(403);
+
+  // Nor a name that only points here (DNS rebinding).
+  const { port } = new URL(url);
+  const rebound = await new Promise<number>((resolve, reject) => {
+    const body = JSON.stringify(hello);
+    const sent = request(
+      url,
+      {
+        method: 'POST',
+        headers: {
+          Host: `attacker.example:${port}`,
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          'Content-Length': Buffer.byteLength(body),
+        },
+      },
+      (reply) => {
+        reply.resume();
+        resolve(reply.statusCode ?? 0);
+      },
+    );
+    sent.on('error', reject);
+    sent.end(body);
+  });
+  expect(rebound).toBe(403);
 });
 
-test('Connections says so when the port is taken', async ({
+test('Start with AI says so when the port is taken', async ({
   launch,
   mcpPort,
 }) => {
@@ -211,13 +231,13 @@ test('Connections says so when the port is taken', async ({
   );
   try {
     const { page } = await launch();
-    await page
-      .getByRole('main')
-      .getByRole('button', { name: 'Connections' })
-      .click();
-    await expect(page.getByRole('alert')).toContainText(
-      `port ${mcpPort} is in use`,
-    );
+    await startWithAi(page);
+    await page.getByRole('button', { name: /^Claude Code/ }).click();
+    await page.getByRole('button', { name: 'Connect Claude Code' }).click();
+    await expect(page.getByText('Could not connect Claude Code')).toBeVisible();
+    await expect(
+      page.getByText(`port ${mcpPort} is in use`, { exact: false }),
+    ).toBeVisible();
   } finally {
     blocker.close();
   }

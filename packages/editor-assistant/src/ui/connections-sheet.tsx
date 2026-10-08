@@ -172,7 +172,12 @@ function RemoveAgent({ agent }: { agent: PairedAgent }) {
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
-            onClick={() => void host?.unpair(agent.id)}
+            onClick={() => {
+              // The last one gone, Connections closes: nothing else opens.
+              const { agents, setOpen } = useAgents.getState();
+              if (agents.length === 1) setOpen(false);
+              void host?.unpair(agent.id);
+            }}
           >
             Remove
           </AlertDialogAction>
