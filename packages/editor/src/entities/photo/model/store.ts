@@ -428,6 +428,38 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     if (missing) schedulePipeline(photoId);
   };
 
+  /** Waits until the photo's queued and running calculations are done. */
+  const computed = (photoId: string) => {
+    ensureComputed(photoId);
+    flushPipeline(photoId);
+    return new Promise<void>((resolve) => {
+      const settled = (state: PhotoStore) =>
+        !state.photos[photoId] || !state.computing[photoId];
+      if (settled(get())) return resolve();
+      const stop = usePhotoStore.subscribe((state) => {
+        if (!settled(state)) return;
+        stop();
+        resolve();
+      });
+    });
+  };
+
+  /**
+   * The photos it reads first (a merge, a collage): a change to one of them
+   * recalculates this one only once its new result is in.
+   */
+  const computeWithRefs = async (
+    photoId: string,
+    seen: Set<string>,
+  ): Promise<void> => {
+    seen.add(photoId);
+    const photo = get().photos[photoId];
+    for (const refId of photo ? stepRefs(photo.steps) : []) {
+      if (!seen.has(refId)) await computeWithRefs(refId, seen);
+    }
+    await computed(photoId);
+  };
+
   const travel = (photoId: string, direction: 'undo' | 'redo') => {
     const state = get();
     const from = direction === 'undo' ? state.undoStack : state.redoStack;
@@ -659,20 +691,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       return copied;
     },
 
-    computePhoto: (photoId) => {
-      ensureComputed(photoId);
-      flushPipeline(photoId);
-      return new Promise<void>((resolve) => {
-        const settled = (state: PhotoStore) =>
-          !state.photos[photoId] || !state.computing[photoId];
-        if (settled(get())) return resolve();
-        const stop = usePhotoStore.subscribe((state) => {
-          if (!settled(state)) return;
-          stop();
-          resolve();
-        });
-      });
-    },
+    computePhoto: (photoId) => computeWithRefs(photoId, new Set()),
 
     setGroupStrength: (photoId, groupId, strength) => {
       edit(photoId, (photo) => setGroupStrength(photo, groupId, strength));
