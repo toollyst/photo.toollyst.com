@@ -231,7 +231,9 @@ export {
 export { saveProject } from './features/project-file';
 export {
   type Proposal,
+  ProposalPreview,
   proposedDocument,
+  useProposalCompare,
   useProposalStore,
 } from './features/proposal';
 export {

@@ -2,6 +2,7 @@
 // (one proposal per photo), the bar and the preview over the stage. Whoever
 // proposes (an outside agent over MCP, later the AI panel) goes through here.
 
+export { useProposalCompare } from './model/compare';
 export {
   type Proposal,
   proposedDocument,
