@@ -15,6 +15,7 @@ import { encode } from './encode/spec';
 import { face } from './face/spec';
 import { fill } from './fill/spec';
 import { filter } from './filter/spec';
+import { framing } from './framing/spec';
 import { glitch } from './glitch/spec';
 import { gradient } from './gradient/spec';
 import { grain } from './grain/spec';
@@ -52,6 +53,7 @@ export const layerSpecs = {
   transform,
   resize,
   border,
+  framing,
   collage,
   board,
   adjust,

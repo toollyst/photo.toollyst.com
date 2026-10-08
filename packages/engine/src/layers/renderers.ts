@@ -15,6 +15,7 @@ import { renderEncode } from './encode/render';
 import { renderFace } from './face/render';
 import { renderFill } from './fill/render';
 import { renderFilter } from './filter/render';
+import { renderFraming } from './framing/render';
 import { renderGlitch } from './glitch/render';
 import { renderGradient } from './gradient/render';
 import { renderGrain } from './grain/render';
@@ -51,6 +52,7 @@ export const renderers: {
   transform: renderTransform,
   resize: renderResize,
   border: renderBorder,
+  framing: renderFraming,
   collage: renderCollage,
   board: renderBoard,
   adjust: renderAdjust,
