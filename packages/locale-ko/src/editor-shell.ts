@@ -14,6 +14,9 @@ export const editorShell: Messages = {
     '사이트 데이터를 지우거나 시크릿 창을 사용하면 삭제됩니다.',
   'The file is over 40 MB.': '파일이 40 MB를 넘습니다.',
 
+  // The studio (release 1).
+  Home: '홈',
+
   // Header, tabs, status bar, phone tabs, the workspace.
   'Pick a look, adjust a little, save': '스타일 선택, 간단히 조정, 저장',
   'Every layer and setting': '모든 레이어와 설정',

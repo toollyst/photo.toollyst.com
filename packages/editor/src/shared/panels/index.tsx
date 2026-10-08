@@ -24,6 +24,18 @@ export type PlaceProps = {
   start: { quick: boolean };
   /** In the header, before feedback and the theme: a panel's own button. */
   header: { className?: string };
+  // The studio (release 1): Home while nothing is open, the editor once a
+  // photo is. Each distribution fills these with its own screens and parts.
+  /** The Home screen; `content` is the route's own (the web's site text). */
+  home: { content: ReactNode };
+  /** Home's top: the orb and the two ways in (desktop), the site's heading (web). */
+  'home-hero': Record<string, never>;
+  /** The editor for the open photo. */
+  editor: { photoId: string };
+  /** At the dock's end: the AI's orb on desktop, nothing on the web. */
+  'dock-end': { photoId: string };
+  /** One layer over the whole editor: the AI at work, a sample replaying. */
+  overlay: { photoId: string };
 };
 
 export type PlaceName = keyof PlaceProps;
@@ -129,3 +141,7 @@ export function Place<P extends PlaceName>({
       : undefined;
   return <Component {...props} {...(className ? { className } : {})} />;
 }
+
+/** Whether a registered panel fills the place, e.g. to leave room for it. */
+export const placeFilled = (name: PlaceName): boolean =>
+  registered.some((panel) => panel.places[name]);

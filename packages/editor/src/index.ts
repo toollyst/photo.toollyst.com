@@ -226,6 +226,7 @@ export {
   useLayoutStore,
 } from './features/workspace-layout';
 // The shell and its panels.
+export { StudioShell } from './pages/studio';
 export { type WorkspaceAds, WorkspaceShell } from './pages/workspace';
 // Small things everyone uses.
 export { appConfig } from './shared/config/app';
@@ -263,8 +264,10 @@ export { cn } from './shared/lib/utils';
 export {
   definePanel,
   type PanelDefinition,
+  Place,
   type PlaceName,
   type PlaceProps,
+  placeFilled,
   type RunCommand,
   registerPanels,
   type ShortcutGroup,

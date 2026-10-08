@@ -6,7 +6,7 @@ import { Providers } from '@/src/app/providers';
 
 // Fonts come from the Google Fonts CDN, as on the web.
 const FONTS_URL =
-  'https://fonts.googleapis.com/css2?family=Geist+Mono:wght@100..900&family=Montserrat:wght@100..900&family=Oxanium:wght@200..800&display=swap';
+  'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Geist:wght@300..500&family=Geist+Mono:wght@100..900&family=Montserrat:wght@100..900&family=Oxanium:wght@200..800&display=swap';
 
 export const metadata: Metadata = {
   title: 'Toollyst Photo',

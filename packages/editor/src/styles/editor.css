@@ -13,6 +13,11 @@
   --histogram-red: oklch(0.63 0.22 27);
   --histogram-green: oklch(0.65 0.18 145);
   --histogram-blue: oklch(0.55 0.2 260);
+  /* The studio is dark only (release 1); these keep light mode readable. */
+  --faint: oklch(0.6 0 0);
+  --deep: var(--background);
+  --dot: oklch(0 0 0 / 8%);
+  --glass: oklch(1 0 0 / 90%);
 }
 
 .dark {
@@ -24,6 +29,64 @@
   --histogram-red: oklch(0.7 0.19 25);
   --histogram-green: oklch(0.75 0.17 145);
   --histogram-blue: oklch(0.68 0.16 255);
+}
+
+/*
+ * The studio's dark look (release 1 is dark only): the design's colors set
+ * as shadcn's own tokens, so every shadcn component and every portal (menus,
+ * dialogs, toasts) wears them. Unlayered after the ui stylesheet, so these
+ * win over its `.dark`.
+ */
+.dark {
+  --background: #0e0e12;
+  --foreground: #edecf3;
+  --card: #16151d;
+  --card-foreground: #edecf3;
+  --popover: #18171f;
+  --popover-foreground: #edecf3;
+  --primary: #edecf3;
+  --primary-foreground: #08080b;
+  --secondary: rgb(255 255 255 / 4%);
+  --secondary-foreground: #edecf3;
+  --muted: rgb(255 255 255 / 4%);
+  --muted-foreground: #9a98ac;
+  --accent: rgb(255 255 255 / 7%);
+  --accent-foreground: #edecf3;
+  --destructive: #f4a38b;
+  --border: rgb(255 255 255 / 8%);
+  --input: rgb(255 255 255 / 10%);
+  --ring: #9c8cff;
+  --sidebar: #0b0b0f;
+  --sidebar-border: rgb(255 255 255 / 8%);
+  --brand: #9c8cff;
+  --brand-foreground: #08080b;
+  --success: #7fe3b8;
+  --warning: #f4c98b;
+  --checker: #22212a;
+  /* Quieter than muted text: hints, counts, shortcut keys. */
+  --faint: #66647a;
+  /* Home and the AI screens sit on a deeper black than the editor. */
+  --deep: #08080b;
+  /* The editor's dot grid. */
+  --dot: rgb(255 255 255 / 7%);
+  /* Bars and sheets over the photo: glass that lets the dots through. */
+  --glass: rgb(22 21 29 / 86%);
+}
+
+@theme inline {
+  --color-faint: var(--faint);
+  --color-deep: var(--deep);
+  --color-glass: var(--glass);
+  --font-studio: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    'Bricolage Grotesque', 'Arial Black', ui-sans-serif, sans-serif;
+}
+
+/* The editor's dot grid, 22 px apart as in the design. */
+@utility bg-dots {
+  background-color: var(--background);
+  background-image: radial-gradient(var(--dot) 1px, transparent 1.2px);
+  background-size: 22px 22px;
 }
 
 @theme inline {
