@@ -268,5 +268,10 @@ return { changed: r.measured, check: await photo.check({ photoId, only: ['reshap
   - 에디터: `shared/models`의 `findFaces`(MediaPipe Tasks Vision 1.1.0, jsDelivr 고정, CPU delegate라 모든 기기에서 같은 점; 모델은 `modelBytes`), `photoPorts`의 `faces`(레이어 아래 프레임을 긴 변 1280 px로), 화면이 부를 `reshapeFace(photoId, { face, set, by })`(아직 버튼 없음).
   - MCP: `get_scene`(얼굴 번호와 상자, 다듬은 얼굴은 그 레이어와 값), `reshape_face`(`set`·`by`, 결과에 바뀐 값·윤곽이 움직인 정도·±30을 넘으면 알림), `help("faces")`(말 → 손잡이와 정도: §6의 표). `DIRECTOR_INSTRUCTIONS`는 상한까지 8바이트만 남아 줄을 더하지 않았고, `help()` 목록과 `reshape_face` 설명이 `help("faces")`로 이끕니다.
   - 테스트: 엔진(장의 방향·범위, 미리보기와 원본이 같음, 카탈로그 규칙, 받기·해시 거절·저장 실패), engine-director(레이어 자리, 같은 얼굴의 레이어 고침, ±100, 없는 얼굴), director-providers(도구와 `help("faces")`, 점이 에이전트에 가지 않음), E2E `faces.spec.ts`(대역 모델 `stubFaceModel`: OPFS에 둔 모델이라 받지 않음, 턱이 들어오고 얼굴 밖은 그대로).
+- **2026-10-08 모델 관리와 Claude Code 기준 다듬기**(사용자: "항목에 최적 모델을 찾아서 제공, 업그레이드/교체/삭제, 클로드 코드 기준으로 최적화 — 잘되면서 작아지는 것"):
+  - 카탈로그를 항목별로(`MODEL_ITEMS`: id, 이름, 하는 일, 포토샵·일러스트레이터 기능 이름, 모델 목록은 지금 것 먼저). 기기에 둔 자리는 `models/<항목>/<모델 id>/<해시 16자>/<파일>`.
+  - 에디터: `modelFor`(지금 모델이 기기에 있으면 그것, 아니면 기기에 있는 예전 것(업데이트 전까지), 아니면 지금 것을 받음), `updateModel`(지금 것을 받은 뒤 예전 것을 지움), `removeModel`(받는 중이면 멈추고 항목 폴더를 지움, 다음에 쓸 때 다시 받음), `modelStates`(항목마다 지금 모델·기기에 있는 것·업데이트 있음·용량). 사진 기록의 용량에서 모델을 뺌. Vitest(`editor/test/shared/models.test.ts`: 한 번만 받음, 업데이트 전까지 예전 것, 지우고 다시 받음).
+  - MCP: `models`(read)와 `manage_model`(write: 사람이 허락한 Change directly에서만, 업데이트·삭제는 toast로 알림).
+  - 벤치(`docs/bench/README.md` "얼굴"): face-slim(한국어), face-pick(두 사람 중 오른쪽). 처음 109k → 46k 입력 토큰, 15 → 8턴, 모두 성공. `help("faces")`에 부르는 꼴과 한 스크립트 예, 결과의 `moves`(윤곽·눈·입), 미소·눈 크기를 "조금"이 보이게 키움.
 - **아직**: 사람 마스크로 배경 지키기(지금은 얼굴 둘레의 고정 고리만), `get_scene`의 `main`과 사람·영역, 대상 문법, `RenderContext.infer`와 desktop `utilityProcess` 실행기(지금 얼굴은 창에서 한 번 찾고 점만 저장하므로 필요 없음), `cutout`을 BiRefNet과 같은 받기로 옮기기, 모델 목록 화면(V2 디자인 보드 "On this device"), Samples의 얼굴 예시(얼굴 사진을 assets에 올려야 함), 벤치 작업 "얼굴 조금 작게".
 
