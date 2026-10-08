@@ -319,6 +319,22 @@ function buildMenu(chooseFiles: () => void) {
             main?.webContents.send(CHANNELS.menuCommand, 'export-svg');
           },
         },
+        // Lab: making the samples Home shows, from a photo and its history.
+        ...(!app.isPackaged || process.env.PHOTO_DESKTOP_LAB
+          ? [
+              {
+                id: 'save-as-sample',
+                label: 'Save as Sample…',
+                click: () => {
+                  showWindow();
+                  main?.webContents.send(
+                    CHANNELS.menuCommand,
+                    'save-as-sample',
+                  );
+                },
+              },
+            ]
+          : []),
         { type: 'separator' },
         { role: process.platform === 'darwin' ? 'close' : 'quit' },
       ],

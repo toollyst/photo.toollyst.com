@@ -9,6 +9,7 @@ import { usePhotoStore } from '../../../entities/photo';
 import { useAppViewStore, ViewBootScript } from '../../../features/app-view';
 import { useCommandPaletteShortcut } from '../../../features/command-palette';
 import { downloadSvg } from '../../../features/download-image';
+import { saveSample } from '../../../features/making';
 import {
   FileDropArea,
   handleLutFiles,
@@ -128,6 +129,7 @@ export function WorkspaceShell({
         if (command === 'new-canvas') openNewCanvas();
         const { activeId } = usePhotoStore.getState();
         if (command === 'export-svg' && activeId) void downloadSvg(activeId);
+        if (command === 'save-as-sample' && activeId) void saveSample(activeId);
       }),
     [],
   );

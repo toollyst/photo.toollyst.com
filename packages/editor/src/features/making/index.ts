@@ -8,6 +8,7 @@ export {
   makingOf,
   noteAsked,
   sampleFile,
+  saveSample,
   useMakingStore,
 } from './model/making';
 export {

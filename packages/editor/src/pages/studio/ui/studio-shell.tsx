@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 
 import { usePhotoStore } from '../../../entities/photo';
 import { downloadSvg } from '../../../features/download-image';
+import { saveSample } from '../../../features/making';
 import {
   FileDropArea,
   handleLutFiles,
@@ -59,6 +60,7 @@ export function StudioShell({
         if (command === 'new-canvas') openNewCanvas();
         const { activeId } = usePhotoStore.getState();
         if (command === 'export-svg' && activeId) void downloadSvg(activeId);
+        if (command === 'save-as-sample' && activeId) void saveSample(activeId);
       }),
     [],
   );
