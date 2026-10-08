@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { rich, useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 import { openNewCanvas } from '../model/new-canvas';
-import { openPhotoFiles, openPhotosFromPicker } from '../model/open-photos';
+import { openDroppedFiles, openPhotosFromPicker } from '../model/open-photos';
 import { hasFiles } from './file-drop-area';
 
 /** The large drop target on tool pages. Paste works anywhere in the app. */
@@ -30,7 +30,7 @@ export function PhotoDropzone({ className }: { className?: string }) {
         // preventDefault tells the surrounding drop area the files are handled.
         event.preventDefault();
         setOver(false);
-        void openPhotoFiles(event.dataTransfer.files);
+        void openDroppedFiles(event.dataTransfer);
       }}
       className={cn(
         'grid justify-items-center gap-3 rounded-3xl border-[1.5px] border-dashed border-brand/40 bg-brand/5 px-6 py-10 text-center transition-colors',

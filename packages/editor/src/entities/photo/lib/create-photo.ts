@@ -17,8 +17,9 @@ export type CreatedPhoto = {
 export async function createPhoto(
   blob: Blob,
   name: string,
+  /** Its id when it has one already: a work opened again keeps its own. */
+  id: string = crypto.randomUUID(),
 ): Promise<CreatedPhoto> {
-  const id = crypto.randomUUID();
   let info: Awaited<ReturnType<typeof renderEngine.open>>;
   try {
     info = await renderEngine.open(id, blob);

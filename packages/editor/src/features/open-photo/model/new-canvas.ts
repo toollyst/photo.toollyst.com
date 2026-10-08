@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { setPhotoOrigin } from '../../../entities/photo';
 import { msg, translate } from '../../../shared/i18n';
 
 import { openPhotoFiles } from './open-photos';
@@ -120,6 +121,22 @@ export function canvasProblem({
   return null;
 }
 
+/** A blank canvas's picture: one color, or clear. */
+export async function blankCanvas(
+  width: number,
+  height: number,
+  background: CanvasBackground,
+): Promise<Blob> {
+  const canvas = new OffscreenCanvas(width, height);
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error(translate('This device can’t draw a canvas.'));
+  if (background !== 'transparent') {
+    context.fillStyle = background;
+    context.fillRect(0, 0, width, height);
+  }
+  return canvas.convertToBlob({ type: 'image/png' });
+}
+
 /**
  * Makes a blank canvas and opens it as a photo. Returns its photo id, or
  * null when it couldn't open (the person is told why).
@@ -128,19 +145,19 @@ export async function newCanvas(spec: CanvasSpec): Promise<string | null> {
   const problem = canvasProblem(spec);
   if (problem) throw new Error(problem);
   const { width, height, background } = spec;
-  const canvas = new OffscreenCanvas(width, height);
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error(translate('This device can’t draw a canvas.'));
-  if (background !== 'transparent') {
-    context.fillStyle = background;
-    context.fillRect(0, 0, width, height);
-  }
-  const blob = await canvas.convertToBlob({ type: 'image/png' });
+  const blob = await blankCanvas(width, height, background);
   const base = (spec.name?.trim() || 'Canvas').replace(/[\\/:*?"<>|]/g, '-');
   const file = new File([blob], `${base} ${width}×${height}.png`, {
     type: 'image/png',
   });
   const [id] = await openPhotoFiles([file]);
+  // Made here, so made again: its work keeps no picture of it.
+  if (id) {
+    setPhotoOrigin(id, {
+      kind: 'canvas',
+      background: background === 'transparent' ? null : background,
+    });
+  }
   return id ?? null;
 }
 

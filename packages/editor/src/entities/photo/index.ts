@@ -51,6 +51,12 @@ export { renderDocument, renderSteps } from './lib/render-steps';
 export { freeWhereItWas, stepHandles } from './lib/step-handles';
 export { useRenderedDocument } from './lib/use-rendered-document';
 export { addAsset, assetBlob, forgetAssets } from './model/assets';
+export {
+  forgetPhotoOrigin,
+  type PhotoOrigin,
+  photoOrigin,
+  setPhotoOrigin,
+} from './model/origins';
 export { inputAt, nodeOf, outputOf, sourceFrame } from './model/selectors';
 export {
   type PendingTool,

@@ -3,6 +3,7 @@ import type { Size } from '@photo/engine';
 import {
   createPhoto,
   type Photo,
+  setPhotoOrigin,
   usePhotoStore,
 } from '../../../entities/photo';
 
@@ -16,6 +17,8 @@ export async function openClearPhoto(size: Size, name: string): Promise<Photo> {
   canvas.getContext('2d');
   const blob = await canvas.convertToBlob({ type: 'image/png' });
   const { photo } = await createPhoto(blob, `${name}.png`);
+  // Made here, so made again: its work keeps no picture of it.
+  setPhotoOrigin(photo.id, { kind: 'canvas', background: null });
   usePhotoStore.getState().addPhotos([photo]);
   return photo;
 }
