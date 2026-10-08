@@ -1,6 +1,7 @@
 import type { OutputSettings, Placement, Size } from '../core/types';
 import { type PropSchema, type PropsOf, prop } from '../schema';
 import { MASK_PROPS } from './mask';
+import type { LayerOutline, VectorLayer } from './vector';
 
 /**
  * - `pixel` changes pixels in place. Opacity and blend mode come for free.
@@ -59,11 +60,47 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
    * run without being asked (the Samples tab) leave such layers out.
    */
   heavy?: boolean;
+
+  /*
+   * Capabilities: what the kind can do beyond drawing, said here once
+   * rather than in lists of kinds elsewhere. Code asks the spec.
+   */
+
+  /** Written as vectors in vector files (SVG); see `layers/vector.ts`. */
+  vector?: VectorLayer;
+  /**
+   * Its outline as a path in its box: Convert to path and Combine shapes
+   * work on it, and it is vector artwork worth a vector file of its own.
+   */
+  outline?: LayerOutline;
+  /**
+   * Draws a picture in its box (`placement`): perspective corners and a
+   * warp bend it.
+   */
+  picture?: true;
+  /**
+   * Content: added with no layer (board) selected, it gets a board of its
+   * own rather than changing everything under it.
+   */
+  content?: true;
+  /**
+   * Retouching: strokes that copy, heal, fill or tone from the picture
+   * under it (clone stamp, healing brush, content-aware fill, dodge and
+   * burn).
+   */
+  retouch?: true;
 };
 
-export const defineLayer = <const S extends PropSchema>(
-  spec: LayerSpec<S>,
-): LayerSpec<S> => spec;
+/**
+ * A layer kind's spec. Its type keeps what the spec says (its props and
+ * capabilities), so kinds can be picked out by capability (`KindWith`).
+ */
+export const defineLayer = <
+  const S extends PropSchema,
+  const T extends LayerSpec<S>,
+>(
+  spec: T & LayerSpec<S>,
+): T => spec;
 
 export const BLEND_MODES = [
   { value: 'source-over', label: 'Normal' },

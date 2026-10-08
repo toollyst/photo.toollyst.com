@@ -1,33 +1,21 @@
-import type { LayerData, Size } from '../../core/types';
-import { getLayerSpec } from '../../layers';
-import { layerSchema } from '../../layers/define';
-import { isOutlineProblem, type TextOutline } from '../../layers/text/outline';
-import { outlineText } from '../../layers/text/outline-fonts';
-import { normalizeProps } from '../../schema';
+import type { Size } from '../../core/types';
 import {
-  clippedMarkup,
   colorMarkup,
-  groupMarkup,
   imageMarkup,
-  type SvgIds,
+  partMarkup,
   svgDocument,
   svgIds,
-  vectorMarkup,
 } from '../../svg/vectors';
 import { createCanvas } from '../canvas';
 import { cropToDrawn } from '../drawn';
 import type { PhotoState } from '../state';
-import {
-  type VectorPart,
-  type VectorWriter,
-  writeVectorFile,
-} from './vector-file';
+import { type VectorWriter, writeVectorFile } from './vector-file';
 
 /*
  * Worker only. Download as SVG: the vector file loop (`writeVectorFile`)
  * with SVG marks. The picture at the bottom, the see-through pictures of
  * layers SVG can't keep as vectors (cut to where they draw), and the
- * vectors, text as outlines.
+ * vectors (`partMarkup`), text as outlines.
  */
 
 function pixelsOf(bitmap: ImageBitmap) {
@@ -100,64 +88,18 @@ async function pictureMarkup(bitmap: ImageBitmap): Promise<string> {
   );
 }
 
-/**
- * A vector part as SVG; its text as outlines, loaded here. Null when some
- * text could not be outlined (its font's files did not load, a letter it
- * lacks): the part then goes in as a picture.
- */
-async function svgVectors(
-  part: VectorPart,
-  image: Size,
-  ids: SvgIds,
-): Promise<string | null> {
-  const layers = part.type === 'vector' ? [part.layer] : part.layers;
-  const marks: string[] = [];
-  // A clipped vector's mask goes around it; what is in it draws unmasked.
-  const unmasked = (layer: LayerData) =>
-    part.clip && part.type === 'vector'
-      ? { ...layer, props: { ...layer.props, mask: 'none' } }
-      : layer;
-  for (const each of layers) {
-    const layer = unmasked(each);
-    let text: TextOutline | undefined;
-    if (layer.kind === 'text') {
-      const props = normalizedProps(layer);
-      const outline = props ? await outlineText(props, image) : null;
-      if (!outline || isOutlineProblem(outline)) return null;
-      text = outline;
-    }
-    marks.push(vectorMarkup(layer.kind, layer.props, image, ids, text) ?? '');
-  }
-  const body =
-    part.type === 'vector'
-      ? (marks[0] ?? '')
-      : groupMarkup(part.opacity, marks);
-  return part.clip ? clippedMarkup(part.clip, body, image, ids) : body;
-}
-
-/** A layer's props with every one filled in, as its renderer gets them. */
-function normalizedProps(layer: LayerData) {
-  const spec = getLayerSpec(layer.kind);
-  return spec
-    ? (normalizeProps(layerSchema(spec), layer.props) as Record<
-        string,
-        unknown
-      >)
-    : null;
-}
-
 /** SVG marks for one file; ids (gradients, clips) are unique within it. */
 function svgWriter(): VectorWriter<string> {
   const ids = svgIds();
   return {
     base: baseMarkup,
     picture: pictureMarkup,
-    vectors: (part, image) => svgVectors(part, image, ids),
+    vectors: (part, image) => partMarkup(part, image, ids),
     file: (image, marks) =>
       new Blob([svgDocument(image, marks)], { type: 'image/svg+xml' }),
   };
 }
 
-/** The photo's last run as an SVG file, at full size (see `svgPlan`). */
+/** The photo's last run as an SVG file, at full size (see `vectorPlan`). */
 export const encodeSvg = (photo: PhotoState): Promise<Blob> =>
   writeVectorFile(photo, svgWriter());

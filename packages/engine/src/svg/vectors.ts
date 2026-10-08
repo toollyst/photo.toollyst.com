@@ -1,26 +1,26 @@
-import { placementBox } from '../core/geometry';
-import { dashPattern, type Fill, fillOf } from '../core/paint-geometry';
+import type { Fill } from '../core/paint-geometry';
 import { placementSvg } from '../core/placement';
 import type { Size } from '../core/types';
-import { type PathData, tracePath } from '../core/vector-path';
-import { getLayerSpec } from '../layers';
-import { layerSchema } from '../layers/define';
-import type { path } from '../layers/path/spec';
-import { traceShape } from '../layers/shape/geometry';
-import type { shape } from '../layers/shape/spec';
-import type { TextOutline } from '../layers/text/outline';
-import { normalizeProps, type PropsOf } from '../schema';
+import { tracePath } from '../core/vector-path';
+import type {
+  VectorDrawing,
+  VectorMark,
+  VectorShadow,
+  VectorStroke,
+} from '../layers/vector';
+import {
+  type DrawnPart,
+  type LayerDrawing,
+  layerDrawing,
+} from '../vector/drawing';
 import { SvgPathWriter } from './path-writer';
 
 /*
- * A layer the canvas draws as vector artwork (a shape, a path, a color fill),
- * written as SVG markup that looks as the renderer draws it: the same
- * outline (traced through the same calls), gradient, outline width and
- * dashes, turned with its box.
+ * The SVG writer of vector artwork: what a layer draws (its kind's
+ * `vector`, see `layers/vector.ts`) as SVG markup that looks as the
+ * renderer draws it: the same outlines (traced through the same calls),
+ * gradients, outline widths and dashes, turned with its box.
  */
-
-/** Layers SVG can keep as vectors. Others go in as pictures. */
-export const VECTOR_KINDS: readonly string[] = ['shape', 'path', 'fill'];
 
 const n = (value: number) => Number(value.toFixed(2));
 
@@ -86,217 +86,120 @@ function paintOf(fill: Fill, ids: SvgIds): Paint {
   };
 }
 
-/** An outline `width` wide, solid, dashed or dotted, as `dashes` sets it. */
-function outline(
-  color: string,
-  width: number,
-  dash: string,
-  { join, cap }: { join?: string; cap?: string },
-) {
-  const pattern = dashPattern(dash, width);
-  return attrs({
-    stroke: color,
-    'stroke-width': n(width),
-    'stroke-linejoin': join,
-    'stroke-linecap': pattern.round ? 'round' : cap,
+/** An outline, as the canvas strokes it. */
+const strokeAttrs = (stroke: VectorStroke) =>
+  attrs({
+    stroke: stroke.color,
+    'stroke-width': n(stroke.width),
+    'stroke-linejoin': stroke.join,
+    'stroke-linecap': stroke.cap,
     // A dot's near-zero dash would round to none.
     'stroke-dasharray':
-      pattern.dashes?.map((v) => (v < 0.01 ? v : n(v))).join(' ') ?? null,
-  });
-}
-
-function shapeMarkup(
-  props: PropsOf<typeof shape.props>,
-  image: Size,
-  ids: SvgIds,
-) {
-  const box = placementBox(props.placement, image);
-  const w = box.width;
-  const h = box.height;
-  const line = (props.strokeWidth / 100) * Math.min(image.width, image.height);
-  const corner = (props.radius / 100) * Math.min(w, h);
-  const writer = new SvgPathWriter();
-  if (props.shape === 'line') {
-    writer.moveTo(-w / 2, 0);
-    writer.lineTo(w / 2, 0);
-    const stroke = outline(props.stroke, Math.max(line, 1), props.dash, {
-      cap: 'round',
-    });
-    return {
-      transform: placementSvg(props.placement, box.cx, box.cy, n),
-      defs: '',
-      body: `<path d="${writer.d}" fill="none"${stroke}/>`,
-    };
-  }
-  traceShape(writer, props, w, h, corner);
-  const fill = paintOf(fillOf(props, w, h), ids);
-  const stroke =
-    line > 0 ? outline(props.stroke, line, props.dash, { join: 'round' }) : '';
-  return {
-    transform: placementSvg(props.placement, box.cx, box.cy, n),
-    defs: fill.defs,
-    body: `<path d="${writer.d}"${fill.attrs}${stroke}/>`,
-  };
-}
-
-function pathMarkup(
-  props: PropsOf<typeof path.props>,
-  image: Size,
-  ids: SvgIds,
-) {
-  const box = placementBox(props.placement, image);
-  const w = box.width;
-  const h = box.height;
-  const line = (props.strokeWidth / 100) * Math.min(image.width, image.height);
-  const writer = new SvgPathWriter();
-  tracePath(writer, props.path, (point) => ({
-    x: (point.x - 0.5) * w,
-    y: (point.y - 0.5) * h,
-  }));
-  // Only closed shapes fill; an open line is drawn by its outline.
-  const closed = props.path.some((subpath) => subpath.closed);
-  const fill = closed ? paintOf(fillOf(props, w, h), ids) : NONE;
-  const rule = attrs({
-    'fill-rule':
-      closed && fill !== NONE
-        ? props.fillRule === 'nonzero'
-          ? 'nonzero'
-          : 'evenodd'
-        : null,
-  });
-  const stroke =
-    line > 0
-      ? outline(props.stroke, line, props.dash, { join: 'round', cap: 'round' })
-      : '';
-  return {
-    transform: placementSvg(props.placement, box.cx, box.cy, n),
-    defs: fill.defs,
-    body: `<path d="${writer.d}"${fill.attrs}${rule}${stroke}/>`,
-  };
-}
-
-/** A text outline's stroke, as strokeText draws it: round joins. */
-const textStroke = (color: string, width: number) =>
-  attrs({
-    stroke: color,
-    'stroke-width': n(width),
-    'stroke-linejoin': 'round',
+      stroke.dashes?.map((v) => (v < 0.01 ? v : n(v))).join(' ') ?? null,
   });
 
-/**
- * Text as its letters' outlines (`outline`, from `textOutline`), drawn as
- * the worker draws it: the box behind, the outline under the letters (the
- * canvas strokes first, then fills over it), the letters, and their shadow
- * straight down whatever the turn, as a canvas shadow falls.
- */
-function textMarkup(
-  props: Record<string, unknown>,
-  outline: TextOutline,
-  ids: SvgIds,
-) {
-  const writer = new SvgPathWriter();
-  tracePath(writer, outline.path, (point) => point);
-  // Only turned: mirrored or slanted text is not outlined (`isOutlinable`).
-  const transform = placementSvg(
-    {
-      x: 0,
-      y: 0,
-      width: 1,
-      height: 1,
-      rotation: (outline.angle * 180) / Math.PI,
-    },
-    outline.cx,
-    outline.cy,
-    n,
-  );
-  const under: string[] = [];
-  if (outline.background) {
-    const { x, y, width, height, radius } = outline.background;
-    const box = new SvgPathWriter();
-    box.roundRect(x, y, width, height, radius);
-    under.push(`<path${attrs({ d: box.d, fill: String(props.background) })}/>`);
-  }
-  if (props.outline !== 'transparent') {
-    under.push(
-      `<path${attrs({ d: writer.d, fill: 'none' })}${textStroke(
-        String(props.outline),
-        (outline.px * Number(props.outlineWidth)) / 100,
-      )}/>`,
-    );
-  }
-  const letters = `<path${attrs({ d: writer.d, fill: String(props.color) })}/>`;
-  if (props.shadow !== true) {
-    return {
-      transform,
-      defs: '',
-      body: [...under, letters].join(''),
-    };
-  }
-  const id = ids.next('shadow');
-  // A canvas shadow is blurred by half its blur as a standard deviation.
-  const filter = `<filter${attrs({
+/** A canvas shadow as a filter: blurred by half its blur as a deviation. */
+const shadowFilter = (id: string, shadow: VectorShadow) =>
+  `<filter${attrs({
     id,
     x: '-50%',
     y: '-50%',
     width: '200%',
     height: '200%',
   })}><feDropShadow${attrs({
-    dx: 0,
-    dy: n(outline.px * 0.06),
-    stdDeviation: n(outline.px * 0.09),
-    'flood-color': '#000000',
-    'flood-opacity': 0.55,
+    dx: n(shadow.offsetX),
+    dy: n(shadow.offsetY),
+    stdDeviation: n(shadow.blur / 2),
+    'flood-color': shadow.color,
+    'flood-opacity': shadow.alpha,
   })}/></filter>`;
-  const g = (inner: string) => `<g${attrs({ transform })}>${inner}</g>`;
+
+/** One mark as a path, with the gradient its fill needs. */
+function markMarkup(mark: VectorMark, ids: SvgIds) {
+  const writer = new SvgPathWriter();
+  mark.trace(writer);
+  const fill = paintOf(mark.fill, ids);
+  const rule = attrs({
+    'fill-rule': fill === NONE ? null : mark.fillRule,
+  });
+  const stroke = mark.stroke ? strokeAttrs(mark.stroke) : '';
   return {
-    transform: null,
-    defs: filter,
-    body: `${under.length ? g(under.join('')) : ''}<g${attrs({ filter: `url(#${id})` })}>${g(letters)}</g>`,
+    defs: fill.defs,
+    body: `<path d="${writer.d}"${fill.attrs}${rule}${stroke}/>`,
   };
 }
 
 /**
+ * A drawing as SVG at `opacity` (0–100): a group with its opacity around
+ * the marks, turned with its box. A mark with a shadow is wrapped in its
+ * filter outside the turn, so the shadow falls straight down.
+ */
+function drawingMarkup(
+  { place, marks }: VectorDrawing,
+  opacity: number,
+  ids: SvgIds,
+) {
+  const transform = place
+    ? placementSvg(place.placement, place.cx, place.cy, n)
+    : null;
+  const defs: string[] = [];
+  const drawn = marks.map((mark) => {
+    const made = markMarkup(mark, ids);
+    if (made.defs) defs.push(made.defs);
+    if (!mark.shadow) return { body: made.body, filter: null };
+    const id = ids.next('shadow');
+    defs.push(shadowFilter(id, mark.shadow));
+    return { body: made.body, filter: id };
+  });
+  const shadowed = drawn.some((mark) => mark.filter);
+  const turned = (inner: string) =>
+    transform ? `<g${attrs({ transform })}>${inner}</g>` : inner;
+  let body = '';
+  if (!shadowed) body = drawn.map((mark) => mark.body).join('');
+  else {
+    // Runs of marks without a shadow share one turned group.
+    let run: string[] = [];
+    const flush = () => {
+      if (run.length) body += turned(run.join(''));
+      run = [];
+    };
+    for (const mark of drawn) {
+      if (!mark.filter) {
+        run.push(mark.body);
+        continue;
+      }
+      flush();
+      body += `<g${attrs({ filter: `url(#${mark.filter})` })}>${turned(mark.body)}</g>`;
+    }
+    flush();
+  }
+  const defsMarkup = defs.length ? `<defs>${defs.join('')}</defs>` : '';
+  return `<g${attrs({
+    transform: shadowed ? null : transform,
+    opacity: opacity < 100 ? n(opacity / 100) : null,
+  })}>${defsMarkup}${body}</g>`;
+}
+
+/**
  * A vector layer as SVG, in an image `image` pixels big: a group with its
- * opacity around what it draws. `null` when the layer is not one SVG keeps
- * as vectors, or mixes in a way SVG can't say (a blend mode, a mask). Text
- * comes as vectors given its outlines (`text`).
+ * opacity around what it draws. `null` when the layer is not vector
+ * artwork, or mixes in a way SVG can't say (a blend mode, a mask); `loaded`
+ * is what its kind loads to draw (text: its outlines, see `layerDrawing`).
  */
 export function vectorMarkup(
   kind: string,
   raw: Record<string, unknown>,
   image: Size,
   ids: SvgIds,
-  text?: TextOutline,
+  loaded?: unknown,
 ): string | null {
-  const spec = getLayerSpec(kind);
-  if (!spec || !(VECTOR_KINDS.includes(kind) || (kind === 'text' && text))) {
-    return null;
-  }
-  const props = normalizeProps(layerSchema(spec), raw) as Record<
-    string,
-    unknown
-  >;
-  if (props.blend !== 'source-over' || props.mask !== 'none') return null;
-  const opacity = Number(props.opacity);
-  if (opacity <= 0) return '';
-  const drawn =
-    kind === 'text' && text
-      ? textMarkup(props, text, ids)
-      : kind === 'shape'
-        ? shapeMarkup(props as PropsOf<typeof shape.props>, image, ids)
-        : kind === 'path'
-          ? pathMarkup(props as PropsOf<typeof path.props>, image, ids)
-          : {
-              transform: null,
-              defs: '',
-              body: `<rect${attrs({ width: image.width, height: image.height, fill: String(props.color) })}/>`,
-            };
-  const defs = drawn.defs ? `<defs>${drawn.defs}</defs>` : '';
-  return `<g${attrs({
-    transform: drawn.transform,
-    opacity: opacity < 100 ? n(opacity / 100) : null,
-  })}>${defs}${drawn.body}</g>`;
+  const layer = layerDrawing(kind, raw, image, loaded);
+  return layer ? layerMarkup(layer, ids) : null;
 }
+
+/** A layer's drawing as SVG; nothing at no opacity. */
+const layerMarkup = ({ opacity, drawing }: LayerDrawing, ids: SvgIds) =>
+  opacity <= 0 ? '' : drawingMarkup(drawing, opacity, ids);
 
 /** Vector layers of one board, with the board's opacity (0–100). */
 export const groupMarkup = (opacity: number, parts: string[]) =>
@@ -305,18 +208,12 @@ export const groupMarkup = (opacity: number, parts: string[]) =>
     : `<g${attrs({ opacity: opacity < 100 ? n(opacity / 100) : null })}>${parts.join('')}</g>`;
 
 /**
- * Markup shown only inside `clip` (`svgPlan`'s SvgClip): a vector mask as a
- * clip path; a clip by layers as a mask of what they draw, its color made
- * white so the mask is their alpha, as the canvas clips by it.
+ * Markup shown only inside `clip` (`vectorPlan`'s VectorClip): a vector
+ * mask as a clip path; a clip by layers as a mask of what they draw, its
+ * color made white so the mask is their alpha, as the canvas clips by it.
  */
 export function clippedMarkup(
-  clip:
-    | { type: 'path'; path: PathData }
-    | {
-        type: 'layers';
-        opacity: number;
-        layers: { kind: string; props: Record<string, unknown> }[];
-      },
+  clip: NonNullable<DrawnPart['clip']>,
   body: string,
   image: Size,
   ids: SvgIds,
@@ -333,9 +230,7 @@ export function clippedMarkup(
   }
   const shape = groupMarkup(
     clip.opacity,
-    clip.layers.map(
-      (layer) => vectorMarkup(layer.kind, layer.props, image, ids) ?? '',
-    ),
+    clip.layers.map((layer) => layerMarkup(layer, ids)),
   );
   const id = ids.next('mask');
   const white = ids.next('white');
@@ -346,6 +241,14 @@ export function clippedMarkup(
     height: image.height,
   };
   return `<defs><filter${attrs({ id: white, filterUnits: 'userSpaceOnUse', ...area })}><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/></filter><mask${attrs({ id, maskUnits: 'userSpaceOnUse', ...area })}><g${attrs({ filter: `url(#${white})` })}>${shape}</g></mask></defs><g${attrs({ mask: `url(#${id})` })}>${body}</g>`;
+}
+
+/** A vector part (`drawPart`) as SVG: its layers, its board, its mask. */
+export function partMarkup(part: DrawnPart, image: Size, ids: SvgIds) {
+  const marks = part.layers.map((layer) => layerMarkup(layer, ids));
+  const body =
+    part.board === null ? (marks[0] ?? '') : groupMarkup(part.board, marks);
+  return part.clip ? clippedMarkup(part.clip, body, image, ids) : body;
 }
 
 /** A picture placed at x, y (pixels), as base64 data. */

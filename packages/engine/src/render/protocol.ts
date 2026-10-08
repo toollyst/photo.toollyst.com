@@ -180,7 +180,7 @@ export type WorkerRequest =
     }
   /**
    * The last run as an SVG file: vector layers on top stay vectors, the
-   * rest goes in as pictures (see `svgPlan`).
+   * rest goes in as pictures (see `vectorPlan`).
    */
   | { type: 'svg'; id: number; photoId: string }
   /**

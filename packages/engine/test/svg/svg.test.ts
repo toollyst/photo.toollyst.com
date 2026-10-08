@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import type { StepJob } from '../../src/render/protocol';
 import { SvgPathWriter } from '../../src/svg/path-writer';
-import { svgPlan } from '../../src/svg/plan';
 import {
   clippedMarkup,
   svgDocument,
   svgIds,
   vectorMarkup,
 } from '../../src/svg/vectors';
+import { layerDrawing } from '../../src/vector/drawing';
+import { vectorPlan } from '../../src/vector/plan';
 
 const step = (
   id: string,
@@ -24,9 +25,13 @@ const step = (
 
 const IMAGE = { width: 200, height: 100 };
 
+const fail = (what: string): never => {
+  throw new Error(`no drawing of ${what}`);
+};
+
 describe('svg plan', () => {
   it('keeps shapes and paths on top as vectors, the rest as one picture', () => {
-    const plan = svgPlan([
+    const plan = vectorPlan([
       step('crop', 'crop'),
       step('tone', 'adjust'),
       step('box', 'shape'),
@@ -38,7 +43,7 @@ describe('svg plan', () => {
   });
 
   it('puts text, and vectors that blend or are masked, in as their own pictures', () => {
-    const plan = svgPlan([
+    const plan = vectorPlan([
       step('title', 'text'),
       step('tinted', 'shape', { blend: 'multiply' }),
       step('masked', 'shape', { mask: 'ellipse' }),
@@ -57,7 +62,7 @@ describe('svg plan', () => {
   });
 
   it('stops at a mask the cutout model makes', () => {
-    const plan = svgPlan([
+    const plan = vectorPlan([
       step('label', 'text', { mask: 'subject' }),
       step('box', 'shape'),
     ]);
@@ -65,7 +70,7 @@ describe('svg plan', () => {
   });
 
   it('skips hidden steps', () => {
-    const plan = svgPlan([
+    const plan = vectorPlan([
       step('tone', 'adjust', {}, { enabled: false }),
       step('box', 'shape'),
     ]);
@@ -76,7 +81,7 @@ describe('svg plan', () => {
   it('keeps a board of vectors as a group, and a board with more as a picture', () => {
     const board = (id: string, props: Record<string, unknown> = {}) =>
       step(`${id}-board`, 'board', props, { board: id });
-    const plan = svgPlan([
+    const plan = vectorPlan([
       board('a', { opacity: 50 }),
       step('a1', 'shape', {}, { board: 'a' }),
       step('a2', 'path', {}, { board: 'a' }),
@@ -101,7 +106,7 @@ describe('svg plan', () => {
   });
 
   it('puts a board that changes what is under it in the picture', () => {
-    const plan = svgPlan([
+    const plan = vectorPlan([
       step('a-board', 'board', {}, { board: 'a', boardFrom: 'below' }),
       step('a1', 'adjust', {}, { board: 'a' }),
       step('box', 'shape'),
@@ -205,7 +210,9 @@ describe('svg markup', () => {
     const fill = vectorMarkup('fill', { color: '#123456' }, IMAGE, svgIds());
     const file = svgDocument(IMAGE, [fill ?? '', '']);
     expect(file).toContain('width="200" height="100" viewBox="0 0 200 100"');
-    expect(file).toContain('<rect width="200" height="100" fill="#123456"/>');
+    expect(file).toContain(
+      '<path d="M 0 0 L 200 0 L 200 100 L 0 100 Z" fill="#123456"/>',
+    );
     expect(file.trim().endsWith('</svg>')).toBe(true);
   });
 });
@@ -239,7 +246,7 @@ describe('svg masks', () => {
   ];
 
   it('keeps a vector mask as a clip path, and a soft one as a picture', () => {
-    const plan = svgPlan([
+    const plan = vectorPlan([
       step('soft', 'shape', { mask: 'path', maskPath: HALF, maskFeather: 3 }),
       step('hard', 'shape', { mask: 'path', maskPath: HALF, maskFeather: 0 }),
     ]);
@@ -263,7 +270,7 @@ describe('svg masks', () => {
         { mask: 'layer', maskLayer: by, maskFeather: 0 },
         { clips },
       );
-    const plan = svgPlan([
+    const plan = vectorPlan([
       clipped('by-text', 'text', { text: [step('text', 'text')] }),
       clipped('by-shape', 'shape', { shape: [step('shape', 'shape')] }),
     ]);
@@ -295,7 +302,9 @@ describe('svg masks', () => {
       {
         type: 'layers',
         opacity: 100,
-        layers: [{ kind: 'shape', props: { fill: '#ff0000' } }],
+        layers: [
+          layerDrawing('shape', { fill: '#ff0000' }, IMAGE) ?? fail('shape'),
+        ],
       },
       body,
       IMAGE,

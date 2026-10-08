@@ -9,6 +9,7 @@ export const gradient = defineLayer({
   description:
     'Paints a two-color gradient over the image, mixed in with a blend mode: color washes, light leaks, sky tints.',
   role: 'pixel',
+  content: true,
   props: {
     shape: prop.select({
       label: 'Shape',

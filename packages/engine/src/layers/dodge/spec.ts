@@ -8,6 +8,7 @@ export const dodge = defineLayer({
   description:
     'Lightens (dodge) or darkens (burn) where you brush, or takes color out or adds it (sponge). Strokes build up.',
   role: 'pixel',
+  retouch: true,
   overlay: true,
   props: {
     mode: prop.select({

@@ -7,6 +7,8 @@ export const image = defineLayer({
   description:
     'Places another open photo, like a logo or a sticker, anywhere on this one.',
   role: 'pixel',
+  picture: true,
+  content: true,
   overlay: true,
   handles: { type: 'transform', prop: 'placement', shapeOf: 'photos' },
   props: {

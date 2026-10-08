@@ -12,6 +12,7 @@ export const bitmap = defineLayer({
   description:
     'Pixels kept as they are, made by merging or rasterizing layers. Move, resize or turn them like an image.',
   role: 'pixel',
+  picture: true,
   overlay: true,
   handles: { type: 'transform', prop: 'placement' },
   props: {
