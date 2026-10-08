@@ -89,6 +89,29 @@ function withNulls(found: Tool, args: JsonValue): JsonValue {
   return filled;
 }
 
+/**
+ * Ids as a script often passes them: the result of the call that made the
+ * thing (`const c = await photo.newCanvas(…)`, then `photoId: c`) stands
+ * for the id it holds.
+ */
+function withIds(args: JsonValue): JsonValue {
+  if (typeof args !== 'object' || args === null || Array.isArray(args)) {
+    return args;
+  }
+  return Object.fromEntries(
+    Object.entries(args).map(([key, value]): [string, JsonValue] => {
+      const held =
+        key.endsWith('Id') &&
+        typeof value === 'object' &&
+        value !== null &&
+        !Array.isArray(value)
+          ? value[key]
+          : undefined;
+      return [key, typeof held === 'string' ? held : value];
+    }),
+  );
+}
+
 /** What a call's result is to a script: its JSON, and what came besides. */
 function scriptValue(result: ToolResult): JsonValue {
   if (result.structuredContent) return result.structuredContent;
@@ -203,10 +226,14 @@ export function createRunProvider(
           );
         }
         calls += 1;
-        const result = await context.call(name, withNulls(found, args ?? {}), {
-          meta: { [RUN_META]: runId },
-          signal: stop.signal,
-        });
+        const result = await context.call(
+          name,
+          withNulls(found, withIds(args ?? {})),
+          {
+            meta: { [RUN_META]: runId },
+            signal: stop.signal,
+          },
+        );
         if (result.isError) {
           failed += 1;
           throw new Error(textOf(result));

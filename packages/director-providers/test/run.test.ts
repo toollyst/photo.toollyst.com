@@ -136,6 +136,23 @@ describe('run', () => {
     expect(data.value).toEqual({ layers: 1, proposed: true });
   });
 
+  test('takes the result that made a thing for its id', async () => {
+    const window = createMemoryWindow();
+    const { run } = await connect(window, 'auto');
+    const { data, result } = await run(`
+      const canvas = await photo.newCanvas({ width: 200, height: 100, background: '#ffffff' });
+      const text = await photo.addLayer({ photoId: canvas, toolId: 'layer:text' });
+      await photo.setValues({ photoId: canvas, stepId: text, values: { text: 'Hi' } });
+      return canvas.photoId;
+    `);
+    expect(result.isError).toBeFalsy();
+    expect(data.failed).toBeUndefined();
+    const made = window.committed.get(data.value as string);
+    expect(
+      made?.steps.find((step) => step.toolId === 'layer:text')?.values,
+    ).toMatchObject({ text: 'Hi' });
+  });
+
   test('stops a script that runs too long', async () => {
     const { run } = await connect(createMemoryWindow(), 'propose');
     const { data, result } = await run('await new Promise(() => {});', 1);
