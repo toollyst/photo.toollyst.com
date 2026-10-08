@@ -3,6 +3,7 @@ import { outputOf, projectFile, usePhotoStore } from '../../../entities/photo';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { createZip } from '../../../shared/lib/zip';
 import { downloadBlob } from '../ui/download-button';
+import { psdFile } from './psd';
 import { fileFor, type SaveFor } from './save-for';
 import { downloadTilesZip, tileFileName } from './tiles';
 
@@ -64,16 +65,18 @@ export async function downloadSvg(photoId: string) {
  * The finished file of a photo, as Download makes it, with its name: the
  * PDF when it makes one, every file of a split output as one ZIP, else the
  * image as made for `saveFor`; with `format` `svg`, the SVG file Download
- * as SVG makes, and with `project` the project file (.toollyst) Save
- * project makes. For an agent that asks for the result.
+ * as SVG makes, with `project` the project file (.toollyst) Save
+ * project makes, and with `psd` a Photoshop file of its layers. For an
+ * agent that asks for the result.
  */
 export async function exportedFile(
   photoId: string,
   saveFor: SaveFor = 'original',
-  format: 'svg' | 'project' | null = null,
+  format: 'svg' | 'project' | 'psd' | null = null,
 ): Promise<{ blob: Blob; name: string }> {
   if (format === 'svg') return svgOf(photoId);
   if (format === 'project') return projectFile(photoId);
+  if (format === 'psd') return psdFile(photoId);
   const latest = await latestResults(photoId);
   if (!latest) throw new Error('This photo is not open.');
   const base = stripExtension(latest.photo.name);
