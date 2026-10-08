@@ -1,3 +1,4 @@
+import type { Piece } from '../../core/pieces';
 import type { Size } from '../../core/types';
 import {
   colorMarkup,
@@ -7,6 +8,7 @@ import {
   svgIds,
 } from '../../svg/vectors';
 import { cropToDrawn } from '../drawn';
+import type { SvgPage } from '../protocol';
 import type { PhotoState } from '../state';
 import { basePicture } from './base-picture';
 import { type VectorWriter, writeVectorFile } from './vector-file';
@@ -69,18 +71,29 @@ async function pictureMarkup(bitmap: ImageBitmap): Promise<string> {
   );
 }
 
-/** SVG marks for one file; ids (gradients, clips) are unique within it. */
-function svgWriter(): VectorWriter<string> {
+/**
+ * SVG marks for one design; ids (gradients, clips) are unique within it.
+ * A file per page, each the same marks seen through its page.
+ */
+function svgWriter(): VectorWriter<string, SvgPage[]> {
   const ids = svgIds();
   return {
     base: baseMarkup,
     picture: pictureMarkup,
     vectors: (part, image) => partMarkup(part, image, ids),
-    file: (image, marks) =>
-      new Blob([svgDocument(image, marks)], { type: 'image/svg+xml' }),
+    file: (image, marks, pages) =>
+      pages.map((page: Piece) => ({
+        ...(page.name === undefined ? {} : { name: page.name }),
+        blob: new Blob([svgDocument(image, marks, page)], {
+          type: 'image/svg+xml',
+        }),
+      })),
   };
 }
 
-/** The photo's last run as an SVG file, at full size (see `vectorPlan`). */
-export const encodeSvg = (photo: PhotoState): Promise<Blob> =>
+/**
+ * The photo's last run as SVG, at full size (see `vectorPlan`): one file,
+ * or one per artboard.
+ */
+export const encodeSvg = (photo: PhotoState): Promise<SvgPage[]> =>
   writeVectorFile(photo, svgWriter());

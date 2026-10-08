@@ -1,5 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { ANCHOR_OPTIONS } from '../options';
 import { GOOGLE_FONT, GOOGLE_FONTS } from './fonts';
 import { anchoredBox, textAspect } from './layout';
 import { textVector } from './vector';
@@ -31,15 +32,7 @@ export const TEXT_FONTS = [
 ];
 
 export const TEXT_POSITIONS = [
-  { value: 'top-left', label: 'Top left' },
-  { value: 'top', label: 'Top' },
-  { value: 'top-right', label: 'Top right' },
-  { value: 'left', label: 'Left' },
-  { value: 'center', label: 'Center' },
-  { value: 'right', label: 'Right' },
-  { value: 'bottom-left', label: 'Bottom left' },
-  { value: 'bottom', label: 'Bottom' },
-  { value: 'bottom-right', label: 'Bottom right' },
+  ...ANCHOR_OPTIONS,
   { value: 'free', label: 'Anywhere' },
 ] as const;
 
@@ -82,6 +75,7 @@ export const text = defineLayer({
       ],
     }),
     size: prop.number({
+      of: 'short',
       label: 'Size',
       hint: 'A share of the shorter side of the image.',
       default: 8,
@@ -149,6 +143,7 @@ export const text = defineLayer({
       visible: free,
     }),
     margin: prop.number({
+      of: 'short',
       label: 'Margin',
       hint: 'Space from the edge, as a share of the shorter side.',
       default: 5,

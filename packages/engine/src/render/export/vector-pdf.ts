@@ -87,10 +87,13 @@ function pdfWriter(): VectorWriter<string> {
     },
     vectors: (part, image) => vectors.part(part, image),
     writes: pdfWrites,
-    file: (image, marks) => vectors.page(image, marks),
+    file: (image, marks, pages) => vectors.page(image, marks, pages),
   };
 }
 
-/** The photo's last run as a vector PDF, at full size (see `vectorPlan`). */
+/**
+ * The photo's last run as a vector PDF, at full size (see `vectorPlan`): a
+ * page, or a page per artboard.
+ */
 export const encodeVectorPdf = (photo: PhotoState): Promise<Blob> =>
   writeVectorFile(photo, pdfWriter());

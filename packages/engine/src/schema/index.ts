@@ -3,6 +3,7 @@ import { clamp, clampPlacement, clampRect, FULL_RECT } from '../core/geometry';
 import { LUT_BYTES } from '../core/lut';
 import { type ColorStop, normalizeStops } from '../core/paint-geometry';
 import type {
+  Artboard,
   Curve,
   Line,
   LiquifyMode,
@@ -43,6 +44,12 @@ export type NumberProp = Base<number> & {
   unit?: string;
   /** Pairs the number input with a slider. */
   slider?: boolean;
+  /**
+   * A length in % of a side of the picture the layer draws on (the shorter,
+   * the longer, or the width), so it keeps its pixels when the canvas
+   * changes size around it (`reframe`).
+   */
+  of?: 'short' | 'long' | 'width';
 };
 
 export type BooleanProp = Base<boolean> & { type: 'boolean' };
@@ -77,7 +84,14 @@ export type LineProp = Base<Line> & { type: 'line' };
 export type StrokesProp = Base<Stroke[]> & { type: 'strokes' };
 
 /** A vector path, drawn with the pen and edited point by point on the canvas. */
-export type PathProp = Base<PathData> & { type: 'path' };
+export type PathProp = Base<PathData> & {
+  type: 'path';
+  /**
+   * In 0–1 units of the whole picture (a vector mask), not of a box: it
+   * moves with the picture when the canvas changes size around it.
+   */
+  whole?: boolean;
+};
 
 /** A tone curve for each channel, bent by dragging points. */
 export type CurveProp = Base<Curve> & { type: 'curve' };
@@ -112,6 +126,15 @@ export type PhotosProp = Base<string[]> & {
  */
 export type AssetProp = Base<string> & { type: 'asset' };
 
+/**
+ * The pages of a design (`Artboard`): named rectangles in pixels of the
+ * canvas, in order.
+ */
+export type ArtboardsProp = Base<Artboard[]> & {
+  type: 'artboards';
+  max: number;
+};
+
 export type TextProp = Base<string> & {
   type: 'text';
   multiline?: boolean;
@@ -134,7 +157,8 @@ export type PropSpec =
   | StopsProp
   | TextProp
   | PhotosProp
-  | AssetProp;
+  | AssetProp
+  | ArtboardsProp;
 
 export type PropSchema = Record<string, PropSpec>;
 
@@ -168,7 +192,9 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                             ? string[]
                             : P extends AssetProp
                               ? string
-                              : never;
+                              : P extends ArtboardsProp
+                                ? Artboard[]
+                                : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -222,6 +248,10 @@ export const prop = {
     type: 'asset',
     ...spec,
   }),
+  artboards: (spec: Omit<ArtboardsProp, 'type'>): ArtboardsProp => ({
+    type: 'artboards',
+    ...spec,
+  }),
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -263,6 +293,31 @@ export const LIQUIFY_MODES: readonly LiquifyMode[] = [
   'twirl',
   'restore',
 ];
+
+/** The largest artboard side and how far one may sit from the canvas, in pixels. */
+export const MAX_ARTBOARD_SIDE = 16384;
+/** How long an artboard's name may be. */
+export const MAX_ARTBOARD_NAME = 60;
+
+function normalizeArtboard(value: unknown, index: number): Artboard | null {
+  if (!isRect(value)) return null;
+  const { x, y, width, height } = value;
+  if (![x, y, width, height].every(Number.isFinite)) return null;
+  const name = (value as { name?: unknown }).name;
+  const side = (n: number) => clamp(Math.round(n), 1, MAX_ARTBOARD_SIDE);
+  const place = (n: number) =>
+    clamp(Math.round(n), -MAX_ARTBOARD_SIDE, MAX_ARTBOARD_SIDE);
+  return {
+    name:
+      typeof name === 'string' && name.trim()
+        ? name.trim().slice(0, MAX_ARTBOARD_NAME)
+        : `Artboard ${index + 1}`,
+    x: place(x),
+    y: place(y),
+    width: side(width),
+    height: side(height),
+  };
+}
 
 function normalizeStroke(value: unknown): Stroke | null {
   if (typeof value !== 'object' || value === null) return null;
@@ -373,6 +428,13 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
     case 'asset':
       return typeof value === 'string' && ASSET_ID.test(value)
         ? value
+        : spec.default;
+    case 'artboards':
+      return Array.isArray(value)
+        ? value
+            .slice(0, spec.max)
+            .map(normalizeArtboard)
+            .filter((board): board is Artboard => board !== null)
         : spec.default;
   }
 }

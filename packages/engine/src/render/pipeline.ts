@@ -120,6 +120,7 @@ async function computeStep(
         output: context.output,
         split: context.split,
         pdf: context.pdf,
+        artboards: context.artboards,
       },
       passthrough: current === input,
     };

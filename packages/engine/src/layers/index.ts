@@ -1,8 +1,10 @@
 import { adjust } from './adjust/spec';
+import { artboards } from './artboards/spec';
 import { bitmap } from './bitmap/spec';
 import { blur } from './blur/spec';
 import { board } from './board/spec';
 import { border } from './border/spec';
+import { canvas } from './canvas/spec';
 import { clone } from './clone/spec';
 import { collage } from './collage/spec';
 import { crop } from './crop/spec';
@@ -50,6 +52,7 @@ export const layerSpecs = {
   crop,
   transform,
   resize,
+  canvas,
   border,
   collage,
   board,
@@ -86,6 +89,7 @@ export const layerSpecs = {
   paint,
   text,
   split,
+  artboards,
   pdf,
   encode,
 } as const;

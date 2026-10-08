@@ -1,4 +1,4 @@
-import type { OutputSettings, Placement, Size } from '../core/types';
+import type { Artboard, OutputSettings, Placement, Size } from '../core/types';
 import { type PropSchema, type PropsOf, prop } from '../schema';
 import { MASK_PROPS } from './mask';
 import type { LayerOutline, VectorLayer } from './vector';
@@ -174,6 +174,11 @@ export type RenderContext = {
   split: SplitSettings | null;
   /** Set by a `pdf` layer. The last one wins. */
   pdf: PdfSettings | null;
+  /**
+   * Set by an `artboards` layer, in pixels of this picture: the pages it
+   * saves as. The last one wins; with any, they win over a split.
+   */
+  artboards: Artboard[] | null;
   /**
    * The latest result of another photo in the workspace, or its source when
    * it has no steps yet. Draw it right away: it may be replaced after an await.

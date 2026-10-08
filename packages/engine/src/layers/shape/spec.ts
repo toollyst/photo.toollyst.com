@@ -106,6 +106,7 @@ export const shape = defineLayer({
       visible: gradient,
     }),
     strokeWidth: prop.number({
+      of: 'short',
       label: 'Outline',
       hint: 'Width of the outline, as a share of the photo’s shorter side.',
       default: 0,

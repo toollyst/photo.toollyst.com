@@ -1,6 +1,6 @@
 import { type Fill, paintStops } from '../core/paint-geometry';
 import { placementLinear } from '../core/placement';
-import type { Size } from '../core/types';
+import type { Rect, Size } from '../core/types';
 import { tracePath } from '../core/vector-path';
 import type { VectorDrawing, VectorMark, VectorStroke } from '../layers/vector';
 import {
@@ -293,24 +293,44 @@ export class PdfVectors {
   }
 
   /**
-   * The file: one page the size of the picture (as the `pdf` output's
-   * "Same as photo" page), its contents from the bottom up.
+   * The file: a page per rect of `pages` (pixels of the picture: the
+   * design's artboards, or the whole picture), each the size of its rect
+   * (as the `pdf` output's "Same as photo" page), showing the contents
+   * from the bottom up. More pages than one draw the contents once, as a
+   * form each page shows its part of.
    */
-  page(image: Size, contents: string[]): Blob {
-    const scale = photoPageScale(image.width, image.height);
-    const width = image.width * scale;
-    const height = image.height * scale;
-    // Picture pixels, y down, onto the page's points, y up.
-    const content = `q ${fine(scale)} 0 0 ${fine(-scale)} 0 ${n(height)} cm\n${contents
-      .filter(Boolean)
-      .join('\n')}\nQ`;
-    this.resources.write();
+  page(
+    image: Size,
+    contents: string[],
+    pages: readonly Rect[] = [{ x: 0, y: 0, ...image }],
+  ): Blob {
+    const drawn = contents.filter(Boolean).join('\n');
+    const whole =
+      pages.length === 1 &&
+      pages[0].x === 0 &&
+      pages[0].y === 0 &&
+      pages[0].width === image.width &&
+      pages[0].height === image.height;
+    const shown = whole
+      ? drawn
+      : `${this.resources.name('XObject', this.form(drawn, pageBounds(image)))} Do`;
     const pagesId = this.file.reserve();
-    const contentId = this.file.add('', PdfFile.content(content));
-    const page = this.file.add(
-      `/Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(width)} ${n(height)}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${this.resources.id} 0 R /Contents ${contentId} 0 R`,
-    );
-    return this.file.blob(pdfCatalog(this.file, pagesId, [page]));
+    const pageIds = pages.map((rect) => {
+      const scale = photoPageScale(rect.width, rect.height);
+      const width = rect.width * scale;
+      const height = rect.height * scale;
+      // Picture pixels, y down, onto the page's points, y up, with the
+      // rect's top left at the page's.
+      const move =
+        rect.x || rect.y ? ` 1 0 0 1 ${n(-rect.x)} ${n(-rect.y)} cm` : '';
+      const content = `q ${fine(scale)} 0 0 ${fine(-scale)} 0 ${n(height)} cm${move}\n${shown}\nQ`;
+      const contentId = this.file.add('', PdfFile.content(content));
+      return this.file.add(
+        `/Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(width)} ${n(height)}] /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${this.resources.id} 0 R /Contents ${contentId} 0 R`,
+      );
+    });
+    this.resources.write();
+    return this.file.blob(pdfCatalog(this.file, pagesId, pageIds));
   }
 }
 

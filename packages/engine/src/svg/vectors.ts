@@ -4,7 +4,7 @@ import {
   paintStops,
 } from '../core/paint-geometry';
 import { placementSvg } from '../core/placement';
-import type { Size } from '../core/types';
+import type { Rect, Size } from '../core/types';
 import { tracePath } from '../core/vector-path';
 import type {
   VectorDrawing,
@@ -281,15 +281,23 @@ export const colorMarkup = (image: Size, color: string, alpha: number) =>
     'fill-opacity': alpha < 1 ? n(alpha) : null,
   })}/>`;
 
-/** A whole SVG file `image` pixels big, its parts from the bottom up. */
-export function svgDocument(image: Size, parts: string[]) {
+/**
+ * A whole SVG file of a picture `image` pixels big, its parts from the
+ * bottom up, showing `page` of it (in pixels; all of it when left out),
+ * as one artboard of a design.
+ */
+export function svgDocument(
+  image: Size,
+  parts: string[],
+  page: Rect = { x: 0, y: 0, ...image },
+) {
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${attrs(
       {
-        width: image.width,
-        height: image.height,
-        viewBox: `0 0 ${image.width} ${image.height}`,
+        width: page.width,
+        height: page.height,
+        viewBox: `${page.x} ${page.y} ${page.width} ${page.height}`,
       },
     )}>`,
     ...parts.filter(Boolean),

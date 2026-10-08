@@ -16,9 +16,17 @@ import type {
  */
 
 /** What `output` layers set; carried from step to step. */
-export type Settings = Pick<RenderContext, 'output' | 'split' | 'pdf'>;
+export type Settings = Pick<
+  RenderContext,
+  'output' | 'split' | 'pdf' | 'artboards'
+>;
 
-export const NO_SETTINGS: Settings = { output: null, split: null, pdf: null };
+export const NO_SETTINGS: Settings = {
+  output: null,
+  split: null,
+  pdf: null,
+  artboards: null,
+};
 
 /** Pixels after a step, and the output settings so far. */
 export type Node = { bitmap: ImageBitmap; settings: Settings };

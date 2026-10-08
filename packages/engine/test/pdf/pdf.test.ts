@@ -406,6 +406,32 @@ describe('pdf file', () => {
     expect(text).toContain('q 0.75 0 0 -0.75 0 75 cm');
   });
 
+  it('writes a page per artboard, each its size, showing its part once drawn', async () => {
+    const vectors = new PdfVectors();
+    const shape = vectors.part(one(drawn('shape', {})), IMAGE);
+    const blob = vectors.page(
+      IMAGE,
+      [shape],
+      [
+        { x: 0, y: 0, width: 80, height: 100 },
+        { x: 120, y: 20, width: 80, height: 60 },
+      ],
+    );
+    const size = await expectWellFormed(blob);
+    const { found, text } = await objects(blob);
+    expect(found.size).toBe(size - 1);
+    expect(text).toContain('/Count 2');
+    expect(text).toContain('/MediaBox [0 0 60 75]');
+    expect(text).toContain('/MediaBox [0 0 60 45]');
+    // The artwork is one form; the second page moves its rect to the corner.
+    const forms = [...found.values()].filter((object) =>
+      object.includes('/Subtype /Form /BBox [0 0 200 100]'),
+    );
+    expect(forms).toHaveLength(1);
+    expect(text).toContain('q 0.75 0 0 -0.75 0 45 cm 1 0 0 1 -120 -20 cm');
+    expect(text.match(/\/X\d+ Do/g)).toHaveLength(2);
+  });
+
   it('keeps the pdf output well-formed', async () => {
     const blob = writePdf([
       {

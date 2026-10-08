@@ -257,6 +257,19 @@ describe('svg markup', () => {
     );
     expect(file.trim().endsWith('</svg>')).toBe(true);
   });
+
+  it('shows one artboard of the picture through its view box', () => {
+    const fill = vectorMarkup('fill', { color: '#123456' }, IMAGE, svgIds());
+    const file = svgDocument(IMAGE, [fill ?? ''], {
+      x: 110,
+      y: 0,
+      width: 90,
+      height: 50,
+    });
+    expect(file).toContain('width="90" height="50" viewBox="110 0 90 50"');
+    // The marks stay where they are on the picture.
+    expect(file).toContain('M 0 0 L 200 0 L 200 100 L 0 100 Z');
+  });
 });
 
 describe('svg path writer', () => {

@@ -67,6 +67,7 @@ export const MASK_PROPS = {
   /** A vector mask: an outline in 0–1 units of the whole picture, filled nonzero. */
   maskPath: prop.path({
     label: 'Mask path',
+    whole: true,
     hint: 'Where this layer shows, in 0–1 units of the whole picture (not of a box).',
     default: [
       {
@@ -89,6 +90,7 @@ export const MASK_PROPS = {
   }),
   maskFeather: prop.number({
     label: 'Mask soft edge',
+    of: 'short',
     default: 5,
     min: 0,
     max: 50,

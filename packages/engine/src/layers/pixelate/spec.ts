@@ -10,6 +10,7 @@ export const pixelate = defineLayer({
   role: 'pixel',
   props: {
     size: prop.number({
+      of: 'long',
       label: 'Pixel size',
       hint: 'A share of the longer side of the image.',
       default: 2,
