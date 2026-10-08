@@ -741,4 +741,5 @@ export const engine: Messages = {
     '테이블의 한 줄이 숫자 세 개가 아닙니다.',
   'DOMAIN_MAX must be above DOMAIN_MIN.':
     'DOMAIN_MAX는 DOMAIN_MIN보다 커야 합니다.',
+  Tool: '도구',
 };

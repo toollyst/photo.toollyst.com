@@ -97,4 +97,10 @@ export const editorBeginner: Messages = {
   More: '더 보기',
   'Align on the photo': '사진에 정렬',
   'All settings': '모든 설정',
+
+  // Said elsewhere before too.
+  Middle: '중간',
+  Export: '내보내기',
+  Show: '표시',
+  All: '전체',
 };

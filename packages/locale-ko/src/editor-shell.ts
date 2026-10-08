@@ -249,4 +249,11 @@ export const editorShell: Messages = {
   'Paste a photo or a .cube LUT': '사진 또는 .cube LUT 붙여넣기',
   'Hide or show the left / right windows': '왼쪽 / 오른쪽 창 숨기기 또는 표시',
   'These shortcuts': '이 단축키 목록',
+
+  // The photo's stage: its handles' names.
+  '{name} gradient': '{name} 그라데이션',
+  '{name} mask': '{name} 마스크',
+  '{name} mask frame': '{name} 마스크 프레임',
+  '{name} box': '{name} 상자',
+  '{name} frame': '{name} 프레임',
 };
