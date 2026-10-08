@@ -182,6 +182,17 @@ export {
   layerSchema,
   type SplitSettings,
 } from './layers/define';
+export {
+  type FaceShape,
+  isPlainShape,
+  outlineChange,
+} from './layers/face/field';
+export {
+  FACE_LANDMARKS,
+  FACE_POINT_COUNT,
+  faceBox,
+  facePoints,
+} from './layers/face/points';
 export { FILTER_LOOKS } from './layers/filter/spec';
 export { NO_LUT } from './layers/lut/spec';
 export { MASK_PROPS, MODEL_MASKS } from './layers/mask';
@@ -271,6 +282,7 @@ export {
   type ColorProp,
   type CurveProp,
   defaultsOf,
+  type LandmarksProp,
   LIQUIFY_MODES,
   type LineProp,
   type LutProp,

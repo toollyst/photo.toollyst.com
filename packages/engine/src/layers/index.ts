@@ -12,6 +12,7 @@ import type { LayerSpec } from './define';
 import { dodge } from './dodge/spec';
 import { duotone } from './duotone/spec';
 import { encode } from './encode/spec';
+import { face } from './face/spec';
 import { fill } from './fill/spec';
 import { filter } from './filter/spec';
 import { glitch } from './glitch/spec';
@@ -77,6 +78,7 @@ export const layerSpecs = {
   glitch,
   mirror,
   liquify,
+  face,
   grain,
   vignette,
   image,

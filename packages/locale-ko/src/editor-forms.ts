@@ -22,6 +22,9 @@ export const editorForms: Messages = {
   '{count} strokes': '획 {count}개',
   'Clear {name}': '{name} 지우기',
   Clear: '지우기',
+  'Found on this device and kept with the layer.':
+    '이 기기에서 찾아 레이어에 함께 저장했습니다.',
+  'No face found yet.': '아직 찾은 얼굴이 없습니다.',
   'Move, resize or turn them on the canvas.':
     '캔버스에서 옮기고, 크기를 바꾸고, 돌리세요.',
   '1 point · edit them on the canvas': '점 1개 · 캔버스에서 편집',

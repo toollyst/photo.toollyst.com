@@ -396,6 +396,19 @@ function AssetControl({ id }: { id: string }) {
   );
 }
 
+function LandmarksControl({ id, found }: { id: string; found: boolean }) {
+  const t = useT();
+  return (
+    <output id={id} className="text-xs text-muted-foreground">
+      <p className="[overflow-wrap:anywhere]">
+        {found
+          ? t('Found on this device and kept with the layer.')
+          : t('No face found yet.')}
+      </p>
+    </output>
+  );
+}
+
 type PropControlProps = {
   id: string;
   spec: PropSpec;
@@ -550,6 +563,11 @@ export function PropControl({
         />
       ) : spec.type === 'asset' ? (
         <AssetControl id={id} />
+      ) : spec.type === 'landmarks' ? (
+        <LandmarksControl
+          id={id}
+          found={Array.isArray(value) && value.length > 0}
+        />
       ) : spec.type === 'path' ? (
         <PathControl
           id={id}

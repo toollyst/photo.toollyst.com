@@ -36,6 +36,7 @@ import {
   PaletteIcon,
   PenToolIcon,
   RainbowIcon,
+  ScanFaceIcon,
   ShapesIcon,
   SlidersHorizontalIcon,
   SparklesIcon,
@@ -128,6 +129,8 @@ function changes(
       return [t('{kind} mask', { kind: mask })];
     }
     if (key in MASK_PROPS) return [];
+    // A face's points are where it is, not a change.
+    if (prop.type === 'landmarks') return [];
     // A style says which effects are on; their settings are details.
     if (
       key in STYLE_PROPS &&
@@ -172,6 +175,7 @@ const LOOKS: Partial<Record<string, Look>> = {
         : t('Open an image too'),
   },
   path: { name: 'Path', icon: PenToolIcon },
+  face: { name: 'Face', icon: ScanFaceIcon },
   liquify: {
     name: 'Liquify',
     icon: WavesIcon,

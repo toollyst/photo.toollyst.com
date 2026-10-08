@@ -418,7 +418,7 @@ describe('every tool of the catalogue and every engine layer', () => {
       const spec = getLayerSpec(kind);
       if (!spec) continue;
       for (const [key, prop] of Object.entries(layerSchema(spec))) {
-        if (prop.type === 'asset') continue;
+        if (prop.type === 'asset' || prop.type === 'landmarks') continue;
         expect(propInput(prop), `${kind}.${key}`).not.toBeNull();
       }
     }

@@ -112,6 +112,17 @@ export type PhotosProp = Base<string[]> & {
  */
 export type AssetProp = Base<string> & { type: 'asset' };
 
+/**
+ * Points a model found on the picture (a face's outline, eyes and mouth), as
+ * x, y pairs in 0–1 of the image, `count` points or none. Kept with the layer
+ * so it draws the same on any device, with or without the model. Set by the
+ * editor, never typed.
+ */
+export type LandmarksProp = Base<number[]> & {
+  type: 'landmarks';
+  count: number;
+};
+
 export type TextProp = Base<string> & {
   type: 'text';
   multiline?: boolean;
@@ -134,7 +145,8 @@ export type PropSpec =
   | StopsProp
   | TextProp
   | PhotosProp
-  | AssetProp;
+  | AssetProp
+  | LandmarksProp;
 
 export type PropSchema = Record<string, PropSpec>;
 
@@ -168,7 +180,9 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                             ? string[]
                             : P extends AssetProp
                               ? string
-                              : never;
+                              : P extends LandmarksProp
+                                ? number[]
+                                : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -220,6 +234,10 @@ export const prop = {
   }),
   asset: (spec: Omit<AssetProp, 'type'>): AssetProp => ({
     type: 'asset',
+    ...spec,
+  }),
+  landmarks: (spec: Omit<LandmarksProp, 'type'>): LandmarksProp => ({
+    type: 'landmarks',
     ...spec,
   }),
 };
@@ -373,6 +391,12 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
     case 'asset':
       return typeof value === 'string' && ASSET_ID.test(value)
         ? value
+        : spec.default;
+    case 'landmarks':
+      return Array.isArray(value) &&
+        value.length === spec.count * 2 &&
+        value.every((n) => Number.isFinite(n))
+        ? value.map((n: number) => round4(clamp(n, -0.5, 1.5)))
         : spec.default;
   }
 }

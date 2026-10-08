@@ -354,8 +354,10 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         .describe(
           describe(spec, '[] for two colors. Sorted by place when drawn.'),
         );
-    // Pixels come from merging or rasterizing (the layer tool), not typed.
+    // Pixels come from merging or rasterizing (the layer tool), not typed;
+    // a face's points from the model (reshape_face).
     case 'asset':
+    case 'landmarks':
       return null;
   }
 }

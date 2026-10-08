@@ -12,6 +12,7 @@ import type { LayerRenderer } from './define';
 import { renderDodge } from './dodge/render';
 import { renderDuotone } from './duotone/render';
 import { renderEncode } from './encode/render';
+import { renderFace } from './face/render';
 import { renderFill } from './fill/render';
 import { renderFilter } from './filter/render';
 import { renderGlitch } from './glitch/render';
@@ -66,6 +67,7 @@ export const renderers: {
   sketch: renderSketch,
   mirror: renderMirror,
   liquify: renderLiquify,
+  face: renderFace,
   filter: renderFilter,
   duotone: renderDuotone,
   blur: renderBlur,
