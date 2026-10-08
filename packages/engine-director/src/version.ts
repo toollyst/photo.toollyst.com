@@ -1,0 +1,99 @@
+import type { PhotoDocument, Selection, Step, StepGroup } from './document';
+import { validSelection } from './edit';
+
+/*
+ * A document kept outside the editor (a project file) carries the version
+ * of its shape. Reading one brings it up to this version, a migration at a
+ * time, so documents saved long ago still open with every layer editable.
+ */
+
+/** The shape of a document as this version of the app writes it. */
+export const DOCUMENT_VERSION = 1;
+
+/** A document as it is kept: its shape's version, then its steps and groups. */
+export type SavedDocument = PhotoDocument & { version: number };
+
+/**
+ * Brings a kept document from the version it is keyed by to the next. Add
+ * one here whenever the shape of steps or groups changes, and bump
+ * DOCUMENT_VERSION.
+ */
+export type Migration = (
+  document: Record<string, unknown>,
+) => Record<string, unknown>;
+
+export const MIGRATIONS: Record<number, Migration> = {};
+
+/** The document as it is kept: a copy, with this version. */
+export const savedDocument = (document: PhotoDocument): SavedDocument => ({
+  version: DOCUMENT_VERSION,
+  steps: structuredClone(document.steps),
+  groups: structuredClone(document.groups),
+  selection: structuredClone(document.selection),
+});
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isStep = (value: unknown): value is Step =>
+  isObject(value) &&
+  typeof value.id === 'string' &&
+  typeof value.toolId === 'string' &&
+  isObject(value.values) &&
+  typeof value.enabled === 'boolean';
+
+const isGroup = (value: unknown): value is StepGroup =>
+  isObject(value) &&
+  typeof value.id === 'string' &&
+  typeof value.name === 'string' &&
+  typeof value.enabled === 'boolean';
+
+/**
+ * A kept document as this version reads it: migrated from its version,
+ * checked, with a selection that exists. Throws when it is damaged or was
+ * written by a newer version of the app.
+ */
+export function readDocument(
+  kept: unknown,
+  {
+    migrations = MIGRATIONS,
+    current = DOCUMENT_VERSION,
+  }: { migrations?: Record<number, Migration>; current?: number } = {},
+): PhotoDocument {
+  if (!isObject(kept) || !Number.isInteger(kept.version)) {
+    throw new Error('The document is damaged.');
+  }
+  let document = kept;
+  let version = kept.version as number;
+  if (version > current) {
+    throw new Error(
+      'It was saved by a newer version of the app. Update the app to open it.',
+    );
+  }
+  while (version < current) {
+    const migrate = migrations[version];
+    if (!migrate) throw new Error('The document is damaged.');
+    document = migrate(document);
+    version += 1;
+  }
+  const { steps, groups, selection } = document;
+  if (
+    !Array.isArray(steps) ||
+    !steps.every(isStep) ||
+    !isObject(groups) ||
+    !Object.values(groups).every(isGroup)
+  ) {
+    throw new Error('The document is damaged.');
+  }
+  const kinds = new Set(['source', 'output', 'step', 'group']);
+  const picked =
+    isObject(selection) && kinds.has(String(selection.kind))
+      ? (selection as Selection)
+      : ({ kind: 'output' } as const);
+  const typedGroups = groups as Record<string, StepGroup>;
+  return {
+    steps,
+    groups: typedGroups,
+    selection: validSelection(picked, steps, typedGroups),
+  };
+}

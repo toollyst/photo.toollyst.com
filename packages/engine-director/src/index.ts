@@ -4,6 +4,16 @@
 // about a store, React, the render worker or MCP.
 
 export { type Alignment, alignSteps, placedBox } from './align';
+export {
+  type Bake,
+  type Baked,
+  type BakePlan,
+  BITMAP_TOOL,
+  bakeLayers,
+  bakePlan,
+  canBake,
+  stepAssets,
+} from './bake';
 export type { PhotoDocument, Selection, Step, StepGroup } from './document';
 export {
   type Edit,
@@ -58,3 +68,11 @@ export {
   stepZone,
   zoneSpans,
 } from './read';
+export {
+  DOCUMENT_VERSION,
+  MIGRATIONS,
+  type Migration,
+  readDocument,
+  type SavedDocument,
+  savedDocument,
+} from './version';
