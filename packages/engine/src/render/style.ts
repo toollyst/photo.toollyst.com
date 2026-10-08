@@ -127,9 +127,11 @@ export function styled(buffer: ImageBitmap, style: LayerStyle): ImageBitmap {
   const strokes = stroke
     ? strokeMasks(alpha, stroke.width, stroke.position, unit)
     : null;
-  // Under the content.
+  // Under the content. As in Photoshop, an outside stroke is part of the
+  // shape that casts the shadow and the glow (a sticker's border does).
+  const caster = strokes?.outside ?? alpha;
   if (dropShadow) {
-    const mask = dropShadowMask(alpha, dropShadow, unit);
+    const mask = dropShadowMask(caster, dropShadow, unit);
     draw(
       outContext,
       colored(mask, dropShadow.color),
@@ -138,7 +140,7 @@ export function styled(buffer: ImageBitmap, style: LayerStyle): ImageBitmap {
     );
   }
   if (outerGlow) {
-    const mask = outerGlowMask(alpha, outerGlow, unit);
+    const mask = outerGlowMask(caster, outerGlow, unit);
     draw(
       outContext,
       colored(mask, outerGlow.color),
