@@ -1,10 +1,10 @@
+import { runTiles, type TilePlan } from '../../core/tiles';
 import { REAL_ESRGAN_PLUS, REALESR_GENERAL } from '../../models/catalog';
 import { createCanvas, fitScale } from '../../render/canvas';
 import { modelFiles } from '../../render/models';
 import { onnxSession } from '../../render/onnx';
 import type { LayerRenderer, RenderContext } from '../define';
 import { type upscale, upscaleFactor } from './spec';
-import { type TilePlan, upscaleTiles } from './tiles';
 
 /*
  * Worker only. Upscales with the upscale item's model (see the catalog):
@@ -98,7 +98,7 @@ async function upscaleWithModel(
     outContext.drawImage(last.picture, 0, 0);
     return out;
   }
-  await upscaleTiles(
+  await runTiles(
     picture,
     { ...run, factor },
     async (planes, w, h) => {

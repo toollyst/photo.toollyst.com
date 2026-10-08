@@ -1,5 +1,6 @@
-import { mapTiles, type TilePixels } from '../../core/tiles';
+import { pixelSink, runTiles } from '../../core/tiles';
 import { onnxSession } from '../../render/onnx';
+import type { Pixels } from '../../retouch/pixels';
 import type { RenderContext } from '../define';
 
 /*
@@ -8,12 +9,12 @@ import type { RenderContext } from '../define';
  * the model sees the pixels it is given, never a copy scaled to its liking.
  * It runs in tiles of a fixed size, so memory stays the same for any
  * photo and WebGPU compiles its shaders once; they overlap and blend, so no
- * seam shows (`mapTiles`).
+ * seam shows (`runTiles`).
  */
 
 /**
  * Each tile the model sees: a multiple of 64, the model’s own step. Larger
- * tiles run faster a pixel and less of each is shared: on WebGPU 512 is
+ * tiles run faster a pixel and less of each is shared: on WebGPU 512
  * takes about a quarter less time than 256 for the whole picture.
  */
 const TILE = 512;
@@ -22,9 +23,9 @@ const OVERLAP = 32;
 
 /** The picture with its noise taken out; alpha as it was. */
 export async function denoisePixels(
-  picture: TilePixels,
+  picture: Pixels,
   status: RenderContext['status'],
-): Promise<TilePixels> {
+): Promise<Pixels> {
   const { ort, session } = await onnxSession(
     'denoise',
     status,
@@ -37,10 +38,17 @@ export async function denoisePixels(
   status('Reducing noise…');
   const [input] = session.inputNames;
   const [output] = session.outputNames;
-  return mapTiles(picture, { size: TILE, overlap: OVERLAP }, async (tile) => {
-    const outputs = await session.run({
-      [input]: new ort.Tensor('float32', tile, [1, 3, TILE, TILE]),
-    });
-    return outputs[output].data;
-  });
+  const sink = pixelSink(picture.width, picture.height);
+  await runTiles(
+    picture,
+    { tile: TILE, overlap: OVERLAP, scale: 1, factor: 1, fixed: true },
+    async (tile) => {
+      const outputs = await session.run({
+        [input]: new ort.Tensor('float32', tile, [1, 3, TILE, TILE]),
+      });
+      return outputs[output].data;
+    },
+    sink,
+  );
+  return sink.pixels;
 }
