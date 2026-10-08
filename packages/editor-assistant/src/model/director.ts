@@ -12,6 +12,7 @@ import {
   createFilesProvider,
   createRenderProvider,
   createWorkspaceProvider,
+  DIRECTOR_INSTRUCTIONS,
   type DocumentDeps,
   type PhotoView,
 } from '@photo/director-providers';
@@ -211,8 +212,7 @@ export function windowDirector(): DirectorServer {
   server ??= new DirectorServer({
     name: 'toollyst-photo',
     version: '1.0.0',
-    instructions:
-      'Edits the photos open in the Toollyst photo editor. Start with list_photos, look with render_photo, and find tools with list_tools and get_tool. Changes are proposed: the person sees a preview and accepts or discards them.',
+    instructions: DIRECTOR_INSTRUCTIONS,
     providers: [
       createDocumentProvider(documentDeps),
       createRenderProvider({
