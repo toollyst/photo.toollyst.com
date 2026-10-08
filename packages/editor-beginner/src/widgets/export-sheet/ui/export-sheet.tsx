@@ -1,0 +1,261 @@
+'use client';
+
+import {
+  cn,
+  exportedFile,
+  formatBytes,
+  type ImageFormat,
+  msg,
+  SAVE_FOR,
+  type SaveFor,
+  saveProject,
+  translate,
+  usePhotoStore,
+  useT,
+} from '@photo/editor';
+import { clipboard, saver } from '@photo/editor/platform';
+import { Button } from '@photo/ui/components/button';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@photo/ui/components/popover';
+import { RadioGroup, RadioGroupItem } from '@photo/ui/components/radio-group';
+import { toast } from '@photo/ui/components/toast';
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from '@photo/ui/components/toggle-group';
+import { CopyIcon, DownloadIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
+
+type Format = ImageFormat | 'pdf' | 'psd' | 'project';
+
+const FORMATS: { id: Format; name: string; hint: string }[] = [
+  { id: 'image/jpeg', name: 'JPEG', hint: msg('For sharing and posting.') },
+  {
+    id: 'image/png',
+    name: 'PNG',
+    hint: msg('Sharp edges, keeps transparency.'),
+  },
+  { id: 'image/webp', name: 'WebP', hint: msg('Smaller files for the web.') },
+  { id: 'pdf', name: 'PDF', hint: msg('One page, ready to print.') },
+  {
+    id: 'psd',
+    name: 'PSD',
+    hint: msg('Opens in Photoshop with every layer.'),
+  },
+  {
+    id: 'project',
+    name: msg('Project'),
+    hint: msg('A .toollyst file: open it here later and keep editing.'),
+  },
+];
+
+const isImage = (format: Format): format is ImageFormat =>
+  format.startsWith('image/');
+
+/** How much a format and size weigh, from the file itself, a moment after a change. */
+function useWeight(
+  photoId: string,
+  format: Format,
+  size: SaveFor,
+  on: boolean,
+) {
+  const updatedAt = usePhotoStore((s) => s.photos[photoId]?.updatedAt);
+  const [weight, setWeight] = useState<{ key: string; bytes: number } | null>(
+    null,
+  );
+  const key = `${photoId}|${format}|${size}|${updatedAt}`;
+  // A PSD or a project file is built only when saved: no guess for them.
+  const measured = on && (isImage(format) || format === 'pdf');
+  useEffect(() => {
+    if (!measured) return;
+    let live = true;
+    const timer = window.setTimeout(() => {
+      exportedFile(photoId, size, format as ImageFormat | 'pdf')
+        .then(({ blob }) => live && setWeight({ key, bytes: blob.size }))
+        .catch(() => {});
+    }, 300);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [measured, photoId, format, size, key]);
+  return measured && weight?.key === key ? weight.bytes : null;
+}
+
+function ExportPanel({
+  photoId,
+  open,
+  onDone,
+}: {
+  photoId: string;
+  open: boolean;
+  onDone: () => void;
+}) {
+  const t = useT();
+  const [format, setFormat] = useState<Format>('image/jpeg');
+  const [size, setSize] = useState<SaveFor>('original');
+  const [busy, setBusy] = useState(false);
+  const weight = useWeight(photoId, format, size, open);
+  const sized = isImage(format);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      if (format === 'project') {
+        if (await saveProject(photoId, { as: true })) onDone();
+        return;
+      }
+      const { blob, name } = await exportedFile(
+        photoId,
+        sized ? size : 'original',
+        format,
+      );
+      saver().save(blob, name);
+      onDone();
+    } catch {
+      toast.add({
+        type: 'error',
+        title: translate('Couldn’t export the photo'),
+        description: translate('Try again.'),
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copy = async () => {
+    setBusy(true);
+    try {
+      const { blob } = await exportedFile(photoId, size, 'image/png');
+      await clipboard().writeImage(blob);
+      toast.add({ type: 'success', title: translate('Copied') });
+      onDone();
+    } catch {
+      toast.add({
+        type: 'error',
+        title: translate('Couldn’t copy the photo'),
+        description: translate('Save it instead.'),
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-1 gap-4">
+      <RadioGroup
+        aria-label={t('Format')}
+        value={format}
+        onValueChange={(value) => setFormat(value as Format)}
+        className="gap-0.5"
+      >
+        {FORMATS.map(({ id, name, hint }) => (
+          // biome-ignore lint/a11y/noLabelWithoutControl: the radio inside is its control.
+          <label
+            key={id}
+            className={cn(
+              'flex cursor-pointer items-center gap-3 rounded-[10px] px-2.5 py-2 hover:bg-accent',
+              format === id && 'bg-accent',
+            )}
+          >
+            <RadioGroupItem value={id} />
+            <span className="grid min-w-0 flex-1 grid-cols-1">
+              <span className="text-[13px] font-medium whitespace-nowrap">
+                {t(name)}
+              </span>
+              <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                {t(hint)}
+              </span>
+            </span>
+          </label>
+        ))}
+      </RadioGroup>
+      <div className="grid grid-cols-1 gap-2">
+        <span className="text-xs font-medium text-muted-foreground">
+          {t('Size')}
+        </span>
+        <ToggleGroup
+          aria-label={t('Size')}
+          value={[size]}
+          onValueChange={(value) => {
+            const [next] = value as SaveFor[];
+            if (next) setSize(next);
+          }}
+          disabled={!sized}
+          variant="outline"
+          className="w-full"
+        >
+          {SAVE_FOR.map((option) => (
+            <ToggleGroupItem
+              key={option.id}
+              value={option.id}
+              className="flex-1 whitespace-nowrap"
+            >
+              {t(option.label)}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <p className="min-h-4 text-xs text-muted-foreground">
+          {weight === null
+            ? ''
+            : t('About {size}', { size: formatBytes(weight) })}
+        </p>
+      </div>
+      <div className="flex gap-2">
+        <Button
+          variant="secondary"
+          className="flex-1"
+          disabled={busy || !sized}
+          onClick={() => void copy()}
+        >
+          <CopyIcon />
+          {t('Copy')}
+        </Button>
+        <Button className="flex-1" disabled={busy} onClick={() => void save()}>
+          <DownloadIcon />
+          {t('Save…')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Export, from the top bar: a format (each with what it is for), a size,
+ * what the file will weigh, and Copy or Save…. The files are the ones
+ * Download makes (`exportedFile`); a project file is saved where the person
+ * picks.
+ */
+export function ExportButton({ photoId }: { photoId: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-[9px] px-3.5"
+          />
+        }
+      >
+        {t('Export')}
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        sideOffset={8}
+        className="w-[360px] max-w-[calc(100vw-32px)] rounded-2xl"
+      >
+        <ExportPanel
+          photoId={photoId}
+          open={open}
+          onDone={() => setOpen(false)}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
