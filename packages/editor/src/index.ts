@@ -151,6 +151,7 @@ export {
   downloadSvg,
   exportedFile,
   fileFor,
+  type ImageFormat,
   outputFile,
   SAVE_FOR,
   type SaveFor,
