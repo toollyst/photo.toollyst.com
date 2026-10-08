@@ -10,9 +10,12 @@
 import {
   type AnyTool,
   CURVE_CHANNELS,
+  encodeLut,
   fieldSpec,
   MAX_CURVE_POINTS,
   type PropSpec,
+  parseCube,
+  resampleLut,
 } from '@photo/engine';
 import { z } from 'zod';
 
@@ -28,10 +31,19 @@ function describe(spec: PropSpec, extra = ''): string {
     .join(' ');
 }
 
+/** The text of a `.cube` file an agent may send: a 65-point table, written out long. */
+const MAX_CUBE = 16 * 1024 * 1024;
+
+/** Without the fields given as null: what a value keeps is what was set. */
+const withoutNulls = <T extends Record<string, unknown>>(value: T) =>
+  Object.fromEntries(
+    Object.entries(value).filter(([, field]) => field !== null),
+  ) as { [K in keyof T]: Exclude<T[K], null> };
+
 /**
  * The Zod type of a prop's value, described, or null for the props an agent
- * does not set: brush strokes are painted by hand, and a LUT comes from a
- * `.cube` file.
+ * does not set: an asset's pixels come from merging or rasterizing (the
+ * `layer` tool), never typed.
  */
 export function propInput(spec: PropSpec): z.ZodType | null {
   switch (spec.type) {
@@ -222,7 +234,87 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         );
     }
     case 'strokes':
+      return z
+        .array(
+          z
+            .object({
+              points: z
+                .array(z.number())
+                .min(2)
+                .max(8000)
+                .describe(
+                  'Where the brush goes, as flat x, y pairs in 0–1 of the picture: [x1, y1, x2, y2, …]. One pair is a dot.',
+                ),
+              size: z
+                .number()
+                .min(0.1)
+                .max(100)
+                .describe('Brush width, in % of the picture’s shorter side.'),
+              erase: z
+                .boolean()
+                .describe('True takes away what earlier strokes painted.'),
+              color: z
+                .string()
+                .regex(/^#[0-9a-fA-F]{6}$/)
+                .nullable()
+                .describe(
+                  'Paint as #rrggbb; null for black. A mask ignores it.',
+                ),
+              soft: z
+                .number()
+                .min(0)
+                .max(100)
+                .nullable()
+                .describe(
+                  'How much the edge fades: 0 hard to 100 fully soft; null for hard.',
+                ),
+            })
+            .transform(withoutNulls)
+            .describe('One brush stroke.'),
+        )
+        .max(300)
+        .describe(
+          describe(
+            spec,
+            'Brush strokes in the order painted; later ones go over earlier ones.',
+          ),
+        );
     case 'lut':
+      return z
+        .object({
+          name: z
+            .string()
+            .max(120)
+            .describe('A name for the look, as the person will read it.'),
+          cube: z
+            .string()
+            .min(1)
+            .max(MAX_CUBE)
+            .describe(
+              'The text of a .cube file (a 3D table or 1D curves), as Resolve and Photoshop write it.',
+            ),
+        })
+        .transform(({ name, cube }, check) => {
+          try {
+            const parsed = parseCube(cube);
+            return {
+              name: name || parsed.title,
+              data: encodeLut(resampleLut(parsed)),
+            };
+          } catch (error) {
+            check.addIssue({
+              code: 'custom',
+              message: error instanceof Error ? error.message : String(error),
+            });
+            return z.NEVER;
+          }
+        })
+        .describe(
+          describe(
+            spec,
+            'A color look from a .cube file’s text; kept as a 17-point table.',
+          ),
+        );
     // Pixels come from merging or rasterizing (the layer tool), not typed.
     case 'asset':
       return null;

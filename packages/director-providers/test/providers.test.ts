@@ -324,6 +324,94 @@ describe('editing as a proposal', () => {
     expect(gone.result.isError).toBe(true);
   });
 
+  test('sets any prop of a step’s layers by path, with its fields in one change', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'auto');
+    const { stepId } = (
+      await call('add_tool', {
+        photoId: null,
+        toolId: 'blur-image',
+        values: null,
+      })
+    ).data as unknown as { stepId: string };
+    const taken = window.taken.length;
+    const set = (
+      await call('set_values', {
+        photoId: null,
+        stepId,
+        values: { radius: 5 },
+        props: { 'blur.opacity': 40, 'blur.blend': 'multiply' },
+      })
+    ).data;
+    expect(set.edited).toMatchObject([
+      {
+        stepId,
+        set: { radius: 5 },
+        props: { 'blur.opacity': 40, 'blur.blend': 'multiply' },
+      },
+    ]);
+    expect(window.taken.length).toBe(taken + 1);
+    const wrong = await call('set_values', {
+      photoId: null,
+      stepId,
+      values: null,
+      props: { 'blur.sparkle': 1, 'nope.opacity': 1, 'blur.opacity': 500 },
+    });
+    expect(wrong.result.isError).toBe(true);
+    expect(wrong.text).toContain('- blur.sparkle: not a prop');
+    expect(wrong.text).toContain('- nope.opacity: not a prop');
+    expect(wrong.text).toContain('- blur.opacity:');
+  });
+
+  test('paints brush strokes and puts on a color look from a .cube file', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'auto');
+    const painted = (
+      await call('add_layer', {
+        photoId: null,
+        toolId: 'layer:paint',
+        values: {
+          strokes: [
+            {
+              points: [0.1, 0.1, 0.9, 0.9],
+              size: 3,
+              erase: false,
+              color: '#ff0000',
+              soft: null,
+            },
+          ],
+        },
+        layerId: null,
+      })
+    ).data;
+    // What was painted is counted, not said back point by point.
+    expect(painted.added).toContainEqual(
+      expect.objectContaining({ toolId: 'layer:paint', summary: '1 stroke' }),
+    );
+    const full = (
+      await call('get_photo', { photoId: null, detail: painted.stepId })
+    ).data;
+    expect((full.values as { strokes: unknown }).strokes).toEqual([
+      { points: [0.1, 0.1, 0.9, 0.9], size: 3, erase: false, color: '#ff0000' },
+    ]);
+    const cube = [
+      'LUT_3D_SIZE 2',
+      ...['0 0 0', '1 0 0', '0 1 0', '1 1 0'],
+      ...['0 0 1', '1 0 1', '0 1 1', '1 1 1'],
+    ].join('\n');
+    const look = await call('add_tool', {
+      photoId: null,
+      toolId: 'apply-lut',
+      values: { lut: { name: 'Same', cube } },
+    });
+    expect(look.result.isError).toBeFalsy();
+    // The table is named, never spelled out.
+    expect(look.text.length).toBeLessThan(600);
+    const read = (await call('get_photo', { photoId: null, detail: 'layers' }))
+      .text;
+    expect(read).toContain('"lut":{"name":"Same"}');
+  });
+
   test('applies a recipe as one group and a ready-made layer as one layer', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window);

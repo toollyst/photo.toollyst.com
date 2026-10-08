@@ -97,11 +97,57 @@ describe('a prop as an agent sets it', () => {
     expect(curve?.safeParse({ rgb: [0, 0, 1, 1] }).success).toBe(false);
   });
 
-  test('brush strokes and LUT files are not an agent’s to set', () => {
-    expect(propInput(prop.strokes({ label: 'Mask', default: [] }))).toBeNull();
+  test('brush strokes are points in 0–1 and a size; a null color or softness is left out', () => {
+    const strokes = propInput(prop.strokes({ label: 'Mask', default: [] }));
     expect(
-      propInput(prop.lut({ label: 'LUT', default: { name: '', data: '' } })),
-    ).toBeNull();
+      strokes?.parse([
+        {
+          points: [0.1, 0.1, 0.5, 0.5],
+          size: 4,
+          erase: false,
+          color: null,
+          soft: 20,
+        },
+      ]),
+    ).toEqual([
+      { points: [0.1, 0.1, 0.5, 0.5], size: 4, erase: false, soft: 20 },
+    ]);
+    expect(
+      strokes?.safeParse([{ points: [0.1], size: 4, erase: false }]).success,
+    ).toBe(false);
+  });
+
+  test('a LUT is read from a .cube file’s text into the table a step keeps', () => {
+    const lut = propInput(
+      prop.lut({ label: 'LUT', default: { name: '', data: '' } }),
+    );
+    const cube = [
+      'TITLE "Same"',
+      'LUT_3D_SIZE 2',
+      ...[
+        '0 0 0',
+        '1 0 0',
+        '0 1 0',
+        '1 1 0',
+        '0 0 1',
+        '1 0 1',
+        '0 1 1',
+        '1 1 1',
+      ],
+    ].join('\n');
+    const read = lut?.parse({ name: '', cube }) as {
+      name: string;
+      data: string;
+    };
+    expect(read.name).toBe('Same');
+    expect(read.data.length).toBeGreaterThan(10_000);
+    const wrong = lut?.safeParse({ name: 'x', cube: 'hello' });
+    expect(wrong?.success).toBe(false);
+    expect(JSON.stringify(wrong?.error?.issues)).toContain('.cube');
+  });
+
+  test('pixels kept as an asset are not typed', () => {
+    expect(propInput(prop.asset({ label: 'Pixels', default: '' }))).toBeNull();
   });
 });
 
