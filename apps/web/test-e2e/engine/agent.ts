@@ -56,6 +56,106 @@ export async function openImage(page: Page, file: TestFile) {
   return data.photoId as string;
 }
 
+/**
+ * Pastes files as if copied from another app: the way in for files no
+ * tool opens (a .cube LUT). It goes to the page, not to a screen element.
+ */
+export async function paste(page: Page, files: TestFile[]) {
+  await page.evaluate(
+    (files) => {
+      const transfer = new DataTransfer();
+      for (const file of files) {
+        const bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
+        transfer.items.add(new File([bytes], file.name, { type: file.type }));
+      }
+      document.dispatchEvent(
+        new ClipboardEvent('paste', { bubbles: true, clipboardData: transfer }),
+      );
+    },
+    files.map((file) => ({
+      name: file.name,
+      type: file.mimeType,
+      data: file.buffer.toString('base64'),
+    })),
+  );
+}
+
+/** Pastes a file that opens as a photo; waits for it, and gives its id. */
+export const pasteFile = (page: Page, file: TestFile) =>
+  newPhotoAfter(page, () => paste(page, [file]));
+
+/**
+ * Puts a stand-in for window.launchQueue on the page (before it loads):
+ * the way the installed web app is handed files the system opens with it
+ * ("Open with"), project files too. It delivers as Chromium does, files
+ * sent before the app listens waiting for it.
+ */
+export async function standInLaunchQueue(page: Page) {
+  await page.addInitScript(() => {
+    type Consumer = (params: { files: unknown[] }) => void;
+    const state: {
+      consumer: Consumer | null;
+      waiting: { files: unknown[] }[];
+    } = { consumer: null, waiting: [] };
+    // Chromium has its own (read-only) launchQueue; this one stands over it.
+    Object.defineProperty(window, 'launchQueue', {
+      configurable: true,
+      value: {
+        setConsumer(consumer: Consumer) {
+          state.consumer = consumer;
+          for (const params of state.waiting.splice(0)) consumer(params);
+        },
+      },
+    });
+    (window as unknown as { __launch: unknown }).__launch = (
+      sent: { name: string; type: string; data: string }[],
+    ) => {
+      const files = sent.map(({ name, type, data }) => {
+        const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+        const file = new File([bytes], name, { type });
+        return { kind: 'file', name, getFile: async () => file };
+      });
+      if (state.consumer) state.consumer({ files });
+      else state.waiting.push({ files });
+    };
+  });
+}
+
+/** Hands files to the app as the system's "Open with" does (see above). */
+export async function launch(page: Page, files: TestFile[]) {
+  await page.evaluate(
+    (files) =>
+      (window as unknown as { __launch: (files: unknown[]) => void }).__launch(
+        files,
+      ),
+    files.map((file) => ({
+      name: file.name,
+      type: file.mimeType,
+      data: file.buffer.toString('base64'),
+    })),
+  );
+}
+
+/** Opens a file with the app, as the system does; its photo's id. */
+export const launchFile = (page: Page, file: TestFile) =>
+  newPhotoAfter(page, () => launch(page, [file]));
+
+/** Does `act`, waits for a photo to open, and gives its id. */
+async function newPhotoAfter(page: Page, act: () => Promise<void>) {
+  const before = (await photos(page)).map((each) => each.photoId);
+  await act();
+  let added: string | undefined;
+  await expect
+    .poll(async () => {
+      added = (await photos(page)).find(
+        (each) => !before.includes(each.photoId),
+      )?.photoId;
+      return added;
+    })
+    .toBeTruthy();
+  return added as string;
+}
+
 /** A blank canvas; its id. */
 export async function newCanvas(
   page: Page,
