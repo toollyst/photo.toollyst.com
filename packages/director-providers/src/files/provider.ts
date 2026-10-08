@@ -45,7 +45,7 @@ export const createFilesProvider = (deps: FilesDeps): Provider => ({
       name: 'open_file',
       title: 'Open a photo from this computer',
       description:
-        'Opens a photo (or a .cube color look) from a path on this computer, as a new photo. The app reads it for you: at once inside the folders the person allowed for you (Connections), otherwise the person is shown the open dialog at that path and decides; if they cancel, this fails. Returns the photo’s id and the path actually opened.',
+        'Opens a photo (or a .cube color look, or a .toollyst project with its layers) from a path on this computer, as a new photo. The app reads it for you: at once inside the folders the person allowed for you (Connections), otherwise the person is shown the open dialog at that path and decides; if they cancel, this fails. Returns the photo’s id and the path actually opened.',
       scope: 'propose',
       readOnly: false,
       input: z.object({ path: Path }).describe('The file to open.'),
