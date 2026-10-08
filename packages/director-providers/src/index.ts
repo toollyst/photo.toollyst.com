@@ -39,6 +39,8 @@ export {
 export {
   createRunProvider,
   type RunDeps,
+  type RunNarration,
+  type RunNarrator,
   type SandboxJob,
   type SandboxOutcome,
 } from './run/provider';

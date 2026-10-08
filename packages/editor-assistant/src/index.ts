@@ -11,14 +11,17 @@ import { serveAgents } from './model/agents';
 import { agentCredential, windowDirector } from './model/director';
 
 export { installTestClient, type TestClient } from './lib/test-client';
+export { type AiState, aiStateOf, useAiState } from './model/agent-state';
 export { useAgents } from './model/agents';
 export { type LoggedCall, useCallLog } from './model/call-log';
+export { startWithAi } from './model/connect';
 export {
   type PageCredential,
   pageCredential,
   windowDirector,
 } from './model/director';
-export { connectionsPanel } from './panel';
+export { useAiOverlayOpen } from './model/scene';
+export { agentsPanel, connectionsPanel } from './panel';
 
 /**
  * Serves the outside agents of the distribution's AgentHost (the desktop

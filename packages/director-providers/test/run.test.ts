@@ -173,4 +173,74 @@ describe('run', () => {
     expect(String(data.value).length).toBeLessThan(8100);
     expect(String(data.value)).toContain('more characters');
   });
+
+  test('tells the window what it says it does, each change and its end', async () => {
+    const heard: unknown[] = [];
+    const { run } = await connect(createMemoryWindow(), 'propose', {
+      narrate: {
+        start: (narration) => heard.push(['start', narration]),
+        change: (runId, change) => heard.push(['change', runId, change]),
+        end: (runId, outcome) => heard.push(['end', runId, outcome]),
+      },
+    });
+    await run(POSTER, null, {
+      say: 'Three lines of sale text.',
+      steps: ['Add the words', 'x'.repeat(100)],
+      asked: 'a sale poster',
+    });
+    const runId = (heard[0] as [string, { runId: string }])[1].runId;
+    expect(heard[0]).toEqual([
+      'start',
+      {
+        runId,
+        by: expect.objectContaining({ name: 'Test agent' }),
+        asked: 'a sale poster',
+        say: 'Three lines of sale text.',
+        steps: ['Add the words', 'x'.repeat(60)],
+        stop: expect.any(Function),
+      },
+    ]);
+    expect(heard.slice(1)).toEqual([
+      ...Array(3).fill([
+        'change',
+        runId,
+        { tool: 'add_layer', did: expect.any(String) },
+      ]),
+      ['end', runId, {}],
+    ]);
+    // Left out, it says nothing; a script that fails ends with its error.
+    heard.length = 0;
+    await run('throw new Error("no");');
+    expect(heard[0]).toEqual([
+      'start',
+      expect.objectContaining({ asked: null, say: null, steps: [] }),
+    ]);
+    expect(heard[1]).toEqual([
+      'end',
+      expect.any(String),
+      { error: expect.stringContaining('no') },
+    ]);
+  });
+
+  test('stops when the person stops it, and says so', async () => {
+    const window = createMemoryWindow();
+    let stop = () => {};
+    const { run } = await connect(window, 'propose', {
+      narrate: {
+        start: (narration) => {
+          stop = narration.stop;
+        },
+        change: () => stop(),
+        end: () => {},
+      },
+    });
+    const { data, result } = await run(POSTER);
+    expect(result.isError).toBe(true);
+    expect(data.error).toContain('The person stopped this script.');
+    // The first layer was made before the person stopped it; no more.
+    expect(toolsOf(window.drafts.get('beach.jpg'))).toEqual([
+      BOARD_TOOL,
+      'layer:text',
+    ]);
+  });
 });

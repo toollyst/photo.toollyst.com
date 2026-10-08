@@ -16,6 +16,12 @@ import { basename, dirname, join, resolve, sep } from 'node:path';
 
 import type { DesktopFiles, DiskPhoto } from '../src/bridge';
 
+export {
+  CLAUDE_BUNDLE_ID,
+  claudeDesktopPlaces,
+  findClaudeDesktop,
+} from './claude-desktop';
+
 export function createDiskFiles(root: string): DesktopFiles {
   const base = resolve(root);
   const at = (path: string) => {

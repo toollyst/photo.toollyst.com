@@ -3,11 +3,13 @@
 // and hands them in. Nothing here knows about a browser or Electron.
 
 export type {
+  AgentApp,
   AgentEndpoint,
   AgentFile,
   AgentHost,
   AgentMode,
   AgentSessions,
+  ClaudeDesktopCheck,
   PairedAgent,
 } from './agent-host';
 export type { AppCommand, AppMenu } from './app-menu';

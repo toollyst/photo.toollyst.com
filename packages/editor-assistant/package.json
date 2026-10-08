@@ -11,6 +11,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@photo/ai-scene": "workspace:*",
     "@photo/director": "workspace:*",
     "@photo/director-providers": "workspace:*",
     "@photo/editor": "workspace:*",

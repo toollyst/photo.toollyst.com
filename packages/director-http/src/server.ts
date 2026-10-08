@@ -2,8 +2,10 @@
 // https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
 // An outside agent POSTs JSON-RPC messages to one endpoint; `initialize`
 // opens a session (`Mcp-Session-Id`) and every later message names it. Each
-// request answers with plain JSON: the Director sends no requests of its
-// own, so there is no event stream (GET is refused, as the spec allows).
+// request answers with plain JSON. A session may also hold one event
+// stream open (GET): the endpoint pings over it to know how far the agent's
+// app is, and when the stream drops (the app quit, Claude Desktop closed)
+// the session ends with it, so the app never shows a gone agent as here.
 //
 // Who may call: every request carries the bearer token of a paired agent,
 // checked each time, so revoking a pairing ends its sessions on their next
@@ -50,6 +52,10 @@ export type McpHttpOptions = {
   connect(agent: string): Promise<HttpConnection>;
   /** Told when a session opens or ends, for the app's list of connections. */
   onSession?(event: { type: 'open' | 'close'; agent: string }): void;
+  /** Told how long an agent's app took to answer a ping on its stream, ms. */
+  onLatency?(event: { agent: string; ms: number }): void;
+  /** How often a session's stream is pinged, ms. Default 5000. */
+  pingEvery?: number;
 };
 
 export type McpHttpServer = {
@@ -69,7 +75,15 @@ export type McpHttpServer = {
  */
 const MAX_BODY = 24 * 1024 * 1024;
 
-type Session = { agent: string; connection: HttpConnection };
+type Session = {
+  agent: string;
+  connection: HttpConnection;
+  /** The session's event stream, while the agent holds one open. */
+  stream?: ServerResponse;
+  /** The ping waiting for its answer. */
+  ping?: { id: string; at: number };
+  pinging?: ReturnType<typeof setInterval>;
+};
 
 class HttpError extends Error {
   constructor(
@@ -95,8 +109,19 @@ export async function startMcpHttpServer(
     const session = sessions.get(id);
     if (!session) return;
     sessions.delete(id);
+    if (session.pinging) clearInterval(session.pinging);
+    session.stream?.end();
     session.connection.close();
     options.onSession?.({ type: 'close', agent: session.agent });
+  };
+
+  /** An answer to the endpoint's own ping: how far the agent's app is. */
+  const pong = (session: Session, message: JsonRpcMessage) => {
+    const id = 'id' in message ? message.id : undefined;
+    if (!session.ping || id !== session.ping.id) return;
+    const ms = Math.max(0, Math.round(performance.now() - session.ping.at));
+    session.ping = undefined;
+    options.onLatency?.({ agent: session.agent, ms });
   };
 
   /** Turns away what is not an agent on this machine talking to this port. */
@@ -184,9 +209,15 @@ export async function startMcpHttpServer(
     }
     checkVersion(request);
     const { session } = sessionOf(request, agent);
+    if (!('method' in message)) {
+      // An answer: to a ping on the stream, as the Director itself sends
+      // no requests.
+      pong(session, message);
+      response.writeHead(202).end();
+      return;
+    }
     if (!isRequest(message)) {
-      // A notification, or a response to a request the Director never sends.
-      if ('method' in message) await session.connection.handle(message);
+      await session.connection.handle(message);
       response.writeHead(202).end();
       return;
     }
@@ -210,6 +241,42 @@ export async function startMcpHttpServer(
     json(response, 200, answer);
   };
 
+  /**
+   * The session's event stream: held open, pinged now and then. When it
+   * drops, the agent's app is gone, and so is the session.
+   */
+  const listen = async (request: IncomingMessage, response: ServerResponse) => {
+    const agent = await agentOf(request);
+    checkVersion(request);
+    const { id, session } = sessionOf(request, agent);
+    if (session.stream) {
+      throw new HttpError(409, 'This session has its stream open already.');
+    }
+    response.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-store',
+      Connection: 'keep-alive',
+    });
+    response.write(': open\n\n');
+    session.stream = response;
+    const ping = () => {
+      const pingId = `ping-${randomUUID()}`;
+      session.ping = { id: pingId, at: performance.now() };
+      const message = { jsonrpc: '2.0', id: pingId, method: 'ping' };
+      response.write(`event: message\ndata: ${JSON.stringify(message)}\n\n`);
+    };
+    ping();
+    session.pinging = setInterval(ping, options.pingEvery ?? 5000);
+    session.pinging.unref?.();
+    response.on('close', () => {
+      if (session.stream !== response) return;
+      session.stream = undefined;
+      if (session.pinging) clearInterval(session.pinging);
+      session.pinging = undefined;
+      end(id);
+    });
+  };
+
   const remove = async (request: IncomingMessage, response: ServerResponse) => {
     const agent = await agentOf(request);
     const { id } = sessionOf(request, agent);
@@ -225,11 +292,13 @@ export async function startMcpHttpServer(
       switch (request.method) {
         case 'POST':
           return await post(request, response);
+        case 'GET':
+          return await listen(request, response);
         case 'DELETE':
           return await remove(request, response);
         default:
           throw new HttpError(405, 'Use POST to send messages.', {
-            Allow: 'POST, DELETE',
+            Allow: 'GET, POST, DELETE',
           });
       }
     } catch (error) {

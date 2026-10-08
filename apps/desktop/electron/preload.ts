@@ -87,6 +87,10 @@ const bridge: DesktopBridge = {
       ipcRenderer.invoke(CHANNELS.agents.saveFile, agentId, path, data),
     installClaudeExtension: (token) =>
       ipcRenderer.invoke(CHANNELS.agents.installClaudeExtension, token),
+    findClaudeDesktop: () =>
+      ipcRenderer.invoke(CHANNELS.agents.findClaudeDesktop),
+    openClaudeDesktop: () =>
+      ipcRenderer.invoke(CHANNELS.agents.openClaudeDesktop),
     onChange: (listener) => listen(CHANNELS.agents.changed, listener),
     onShowConnections: (listener) =>
       listen(CHANNELS.agents.showConnections, listener),

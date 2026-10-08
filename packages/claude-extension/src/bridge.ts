@@ -12,6 +12,13 @@
 // `initialize` is answered here, so Claude keeps the extension, and the
 // bridge looks for the app every few seconds; once it answers, Claude is
 // told the tools changed and lists them again.
+//
+// Each session also holds the app's event stream open (GET): what the app
+// sends there (its pings) goes on to the client, and the client's answers
+// come back as any message. The stream is how the app knows Claude Desktop
+// is still here: when Claude Desktop quits, the bridge goes, the stream
+// drops and the app ends the session. When the app goes (or ends the
+// session), the bridge looks for it again.
 import { createInterface } from 'node:readline';
 
 type Json = Record<string, unknown>;
@@ -54,7 +61,13 @@ class Refused extends Error {
   }
 }
 
-type Session = { id: string; version: string | null; result: Json };
+type Session = {
+  id: string;
+  version: string | null;
+  result: Json;
+  /** Stops the session's event stream. */
+  stream?: AbortController;
+};
 
 const isRequest = (message: Message) =>
   typeof message.method === 'string' &&
@@ -163,6 +176,7 @@ export function startBridge(options: BridgeOptions): Promise<void> {
     };
     await post({ jsonrpc: '2.0', method: 'notifications/initialized' }, opened);
     session = opened;
+    listen(opened);
     log(`Connected to Toollyst Photo at ${url}.`);
     if (waiting) {
       waiting = false;
@@ -170,6 +184,55 @@ export function startBridge(options: BridgeOptions): Promise<void> {
       send({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
     }
     return opened;
+  };
+
+  /**
+   * Holds the session's event stream open and passes on what comes. When
+   * it ends, the app went away or ended the session: look for it again.
+   */
+  const listen = (current: Session) => {
+    const stop = new AbortController();
+    current.stream = stop;
+    const headers: Record<string, string> = {
+      Accept: 'text/event-stream',
+      Authorization: `Bearer ${token}`,
+      'Mcp-Session-Id': current.id,
+    };
+    if (current.version) headers['MCP-Protocol-Version'] = current.version;
+    const gone = () => {
+      if (stop.signal.aborted || session !== current) return;
+      session = null;
+      log('The app went away or ended the session. Looking for it again.');
+      waiting = true;
+      startWatching();
+    };
+    void (async () => {
+      const response = await fetch(url, {
+        method: 'GET',
+        headers,
+        signal: stop.signal,
+      });
+      // Ended before the stream opened.
+      if (response.status === 404) return gone();
+      // An app without streams: sessions work as before.
+      if (!response.ok || !response.body) return;
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let text = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        text += decoder.decode(value, { stream: true });
+        const events = text.split(/\r?\n\r?\n/);
+        text = events.pop() ?? '';
+        for (const event of events) {
+          for (const message of messagesOf('text/event-stream', event)) {
+            send(message);
+          }
+        }
+      }
+      gone();
+    })().catch(gone);
   };
 
   const ensure = (): Promise<Session> => {
@@ -190,7 +253,10 @@ export function startBridge(options: BridgeOptions): Promise<void> {
     if (watch) return;
     watch = setInterval(() => {
       if (session || opening) return;
-      ensure().catch(() => {});
+      ensure().catch((error) => {
+        // Removed in the app: looking again will not help.
+        if (error instanceof Refused && error.status === 401) stopWatching();
+      });
     }, retryEvery);
     watch.unref?.();
   };
@@ -223,6 +289,9 @@ export function startBridge(options: BridgeOptions): Promise<void> {
 
   const initialize = async (message: Message) => {
     hello = (message.params as Json) ?? hello;
+    // A client starting over: the old session's stream goes, and with it
+    // the session on the app.
+    session?.stream?.abort();
     session = null;
     try {
       const opened = await ensure();
@@ -320,6 +389,7 @@ export function startBridge(options: BridgeOptions): Promise<void> {
       await Promise.allSettled([...running]);
       const ended = session;
       session = null;
+      ended?.stream?.abort();
       if (ended) {
         await fetch(url, {
           method: 'DELETE',

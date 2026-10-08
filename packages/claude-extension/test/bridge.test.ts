@@ -63,6 +63,34 @@ describe('the stdio bridge', () => {
     expect(bridge.received).toEqual([]);
   });
 
+  test('holds the app’s stream: pings reach Claude, and its quitting ends the session', async () => {
+    const { url, pairings, events, latencies } = await app();
+    const { token } = pairings.add('Claude Desktop', 'propose');
+    const bridge = client(url, token);
+    await bridge.initialize();
+    bridge.notify('notifications/initialized');
+    // The app pings over the stream; Claude answers through the bridge.
+    await expect.poll(() => latencies.length).toBeGreaterThan(0);
+    expect(bridge.pings()).toBeGreaterThan(0);
+    expect(events).toEqual(['open']);
+    // Claude Desktop quits: its end of stdio closes, and the session ends.
+    await bridge.close();
+    await expect.poll(() => events).toEqual(['open', 'close']);
+  });
+
+  test('opens the session again by itself when the app ends it', async () => {
+    const { server, url, pairings, events } = await app();
+    const { token, pairing } = pairings.add('Claude Desktop', 'ask');
+    const bridge = client(url, token);
+    await bridge.initialize();
+    server.closeAgent(pairing.id);
+    // Without a message from Claude: the stream ended, so it looks again.
+    await expect.poll(() => events).toEqual(['open', 'close', 'open']);
+    await bridge.next(
+      (message) => message.method === 'notifications/tools/list_changed',
+    );
+  });
+
   test('initializes again when the app ended the session', async () => {
     const { server, url, pairings, events } = await app();
     const { token, pairing } = pairings.add('Claude Desktop', 'ask');
@@ -157,6 +185,11 @@ describe('the stdio bridge', () => {
         body += chunk;
       });
       request.on('end', () => {
+        // An app without event streams.
+        if (request.method === 'GET') {
+          response.writeHead(405).end();
+          return;
+        }
         if (request.method === 'DELETE') {
           seen.push(`DELETE:${request.headers['mcp-session-id']}`);
           response.writeHead(204).end();
