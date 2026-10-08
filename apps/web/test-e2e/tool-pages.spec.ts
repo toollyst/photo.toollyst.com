@@ -54,8 +54,8 @@ test('a pasted photo on a tool page starts with that tool too', async ({
   expect(await toolsOn(page)).toContain('crop-image');
 });
 
-test('Home links to every tool page', async ({ page }) => {
-  await page.goto('/');
+test('the tools list links to every tool page', async ({ page }) => {
+  await page.goto('/tools');
   await page
     .getByRole('link', { name: /^Crop Image/ })
     .first()
@@ -66,10 +66,10 @@ test('Home links to every tool page', async ({ page }) => {
   ).toBeAttached();
 });
 
-test('a link in Home’s text shows the next page’s text from its top', async ({
+test('a link in a page’s text shows the next page’s text from its top', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/tools');
   const link = ui(page)
     .home.getByRole('link', { name: /^Crop Image/ })
     .first();

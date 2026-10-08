@@ -50,13 +50,11 @@ async function openPhoto(page: Page, name = 'photo.png') {
 test('the Korean Home is Korean in the static HTML', async ({ request }) => {
   const html = await (await request.get('/ko')).text();
   expect(html).toContain('<html lang="ko"');
-  expect(html).toMatch(/<h1[^>]*>[^<]*[가-힣]/);
-  expect(html).toContain('사진이 업로드되나요?');
   expect(html).toContain('property="og:locale" content="ko_KR"');
   expect(html).toContain(
     '<link rel="canonical" href="https://photo.toollyst.com/ko"',
   );
-  // The studio around the page too, not only the article.
+  // The studio, in Korean from the first byte.
   expect(html).toContain('무엇을 만들까요?');
   expect(html).toContain('사진 열기');
   expect(html).not.toContain('Open a photo');

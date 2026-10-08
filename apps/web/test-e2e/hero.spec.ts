@@ -76,18 +76,14 @@ test('the Mac app page says what it adds, and that the download is coming', asyn
   await expectNoCutText(page);
 });
 
-test('the site’s own link leads to the Mac app, and an open photo stays open', async ({
-  page,
-}) => {
+test('Home’s way to the Mac app keeps an open photo open', async ({ page }) => {
   const { home, topBar } = ui(page);
-  await page.goto('/');
-  await home.getByRole('link', { name: 'See the Mac app' }).click();
-  await expect(page).toHaveURL(/\/desktop$/);
-
   await page.goto('/');
   await openWithPicker(page, [photo('kept.png')]);
   await topBar.getByRole('button', { name: 'Toollyst Photo' }).click();
-  await home.getByRole('link', { name: 'See the Mac app' }).click();
+  await home
+    .getByRole('link', { name: 'Make it with AI in the Mac app' })
+    .click();
   await expect(page).toHaveURL(/\/desktop$/);
   // Home again, with the photo still open behind it: Recent opens it.
   await expect(home.getByRole('button', { name: /^kept\.png/ })).toBeVisible();
