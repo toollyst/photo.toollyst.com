@@ -139,7 +139,7 @@ test('opening a Photoshop file makes a canvas with its layers', async ({
   ).data;
   expect(asked.count).toBeGreaterThan(0);
   // What did not come in, a blend mode, is said to the agent too.
-  expect(opened.skipped.join(' ')).toMatch(/blend/i);
+  expect((opened.skipped as string[]).join(' ')).toMatch(/blend/i);
   const read = await layers(page);
   for (const name of ['Back', 'Badge', 'Glow']) {
     expect(read).toContain(`"name":"${name}"`);
