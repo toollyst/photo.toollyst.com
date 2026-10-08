@@ -1032,6 +1032,33 @@
       }
     },
     {
+      "includes": ["packages/claude-extension/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/**",
+                      "@photo/**",
+                      "react",
+                      "react-dom",
+                      "zustand",
+                      "electron"
+                    ],
+                    "message": "Claude Desktop runs the extension's bridge alone, with its own Node: it imports nothing but Node's modules. The desktop app hands it the address and the token."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/director-providers/**"],
       "linter": {
         "rules": {
@@ -1075,6 +1102,7 @@
                       "@photo/**",
                       "!@photo/director",
                       "!@photo/director-http",
+                      "!@photo/claude-extension",
                       "!@photo/platform",
                       "!@photo/platform-desktop",
                       "!@photo/platform-desktop/**",
@@ -1107,6 +1135,8 @@
                       "node:*",
                       "@photo/director-http",
                       "@photo/director-http/**",
+                      "@photo/claude-extension",
+                      "@photo/claude-extension/**",
                       "@photo/platform-desktop/main"
                     ],
                     "message": "The window gets no Node and no Electron: it reaches the app through the bridge (window.photoDesktop)."
