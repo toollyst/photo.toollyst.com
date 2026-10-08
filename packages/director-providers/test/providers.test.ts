@@ -6,6 +6,7 @@ import {
   EDIT_META,
   type JsonObject,
   type Mode,
+  type Provider,
   scopesFor,
   undescribedFields,
 } from '@photo/director';
@@ -16,9 +17,16 @@ import {
   createDocumentProvider,
   createFilesProvider,
   createRenderProvider,
+  createRunProvider,
   createWorkspaceProvider,
 } from '../src';
-import { createMemoryWindow, type MemoryWindow } from '../testing';
+import { createMemoryWindow, type MemoryWindow, testSandbox } from '../testing';
+
+/** The providers, and the script that calls them, as the window serves them. */
+const withRun = (providers: Provider[]) => [
+  ...providers,
+  createRunProvider({ sandbox: testSandbox }, providers),
+];
 
 const caller = (mode: Mode): Caller => ({
   principal: { userId: 'local' },
@@ -31,11 +39,11 @@ async function connect(window: MemoryWindow, mode: Mode = 'propose') {
   const server = new DirectorServer({
     name: 'photo',
     version: '0',
-    providers: [
+    providers: withRun([
       createDocumentProvider(window),
       createRenderProvider(window),
       createWorkspaceProvider(window),
-    ],
+    ]),
     authenticate: async (credential) => caller(credential as Mode),
     onCall: (record) => records.push(record),
   });
@@ -98,6 +106,7 @@ describe('the tools as listed', () => {
       'select',
       'set_window',
       'close_photo',
+      'run',
     ]);
     for (const tool of tools) {
       expect(tool.name).toMatch(/^[a-z_]+$/);

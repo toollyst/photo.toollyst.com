@@ -2,13 +2,14 @@
 // window does with an edit (drafts it, or commits it for callers that may
 // write). With it the providers run with no store and no render worker.
 
-import type { ToolContext } from '@photo/director';
+import type { JsonValue, ToolContext } from '@photo/director';
 import { type Edit, type PhotoDocument, settle } from '@photo/engine-director';
 
 import type {
   DocumentDeps,
   PhotoView,
   RenderDeps,
+  RunDeps,
   SavedRecipe,
   WorkspaceDeps,
   WorkspaceView,
@@ -207,3 +208,58 @@ export function createMemoryWindow(
   };
   return window;
 }
+
+/**
+ * A sandbox for tests: runs the script in this realm, with only `photo`
+ * and `console` given. It does not keep the script from anything (the
+ * window's worker does); it runs the calls and the timeout as that does.
+ */
+export const testSandbox: RunDeps['sandbox'] = async (job) => {
+  const logs: string[] = [];
+  const say = (...values: unknown[]) =>
+    logs.push(
+      values
+        .map((value) =>
+          typeof value === 'string' ? value : JSON.stringify(value),
+        )
+        .join(' '),
+    );
+  const photo: Record<string, unknown> = {
+    call: (name: string, args: JsonValue = {}) => job.call(name, args),
+  };
+  for (const [method, name] of Object.entries(job.methods)) {
+    photo[method] = (args: JsonValue = {}) => job.call(name, args);
+  }
+  const AsyncFunction = Object.getPrototypeOf(async () => {})
+    .constructor as new (
+    ...args: string[]
+  ) => (...values: unknown[]) => Promise<unknown>;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const script = new AsyncFunction('photo', 'console', job.code);
+    const value = await Promise.race([
+      script(photo, { log: say, info: say, warn: say, error: say }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(Object.assign(new Error('Too slow.'), { timedOut: true })),
+          job.timeoutMs,
+        );
+      }),
+    ]);
+    return {
+      logs,
+      ...(value === undefined
+        ? {}
+        : { value: JSON.parse(JSON.stringify(value)) as JsonValue }),
+    };
+  } catch (error) {
+    return {
+      logs,
+      error: error instanceof Error ? error.message : String(error),
+      ...((error as { timedOut?: boolean }).timedOut ? { timedOut: true } : {}),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+};
