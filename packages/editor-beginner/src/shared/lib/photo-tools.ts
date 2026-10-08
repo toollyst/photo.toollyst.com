@@ -1,4 +1,10 @@
-import { layerFrame, placeText, usePhotoStore } from '@photo/editor';
+import {
+  layerFrame,
+  type Photo,
+  placeText,
+  usePhotoStore,
+  zoneSpans,
+} from '@photo/editor';
 import type { Step } from '@photo/engine-director';
 
 import { type PhotoPanel, useBeginner } from '../model/beginner';
@@ -24,6 +30,37 @@ export function photoStep(photoId: string, toolId: string): Step | undefined {
     .photos[photoId]?.steps.find((step) => step.toolId === toolId);
 }
 
+/**
+ * Where a photo tool goes: right on the photo, under every layer (text,
+ * shapes, pictures), after a look and the photo's other tools.
+ */
+export function onPhotoIndex(photo: Photo): number {
+  const [start, end] = zoneSpans(photo).layer;
+  for (let index = start; index < end; index++) {
+    const group = photo.groups[photo.steps[index].groupId ?? ''];
+    const outer = group?.parentId ? photo.groups[group.parentId] : group;
+    if (group?.board || (outer && !outer.quick)) return index;
+  }
+  return end;
+}
+
+/**
+ * The photo's step of a tool, added right on the photo when it has none
+ * (`values` then set). Returns its id.
+ */
+export function ensurePhotoStep(
+  photoId: string,
+  toolId: string,
+  values?: Record<string, unknown>,
+): string | null {
+  const store = usePhotoStore.getState();
+  const photo = store.photos[photoId];
+  if (!photo) return null;
+  const found = photoStep(photoId, toolId);
+  if (found) return found.id;
+  return store.insertStep(photoId, toolId, onPhotoIndex(photo), values);
+}
+
 /** The photo (its bottom layer) selected, its bar open at `panel`. */
 export function openPhotoPanel(photoId: string, panel: PhotoPanel | null) {
   usePhotoStore.getState().select(photoId, { kind: 'source' });
@@ -37,6 +74,7 @@ export function openPhotoPanel(photoId: string, panel: PhotoPanel | null) {
 export function startCrop(photoId: string) {
   const store = usePhotoStore.getState();
   const crop = photoStep(photoId, PHOTO_TOOLS.crop);
+  // A crop is a canvas step: the store keeps it before every layer.
   const id = crop?.id ?? store.insertStep(photoId, PHOTO_TOOLS.crop, 0);
   if (id) store.select(photoId, { kind: 'step', stepId: id });
   useBeginner.getState().setPanel('crop');
