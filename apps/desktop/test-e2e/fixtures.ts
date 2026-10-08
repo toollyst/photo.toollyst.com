@@ -125,9 +125,12 @@ export const test = base.extend<{
       page.on('pageerror', (error) => consoleErrors.push(error.message));
       await page.waitForLoadState('load');
       if (options.firstRun) return { app, page };
-      // The tour seen, so it never covers what the tests drive.
+      // The tour seen, so it never covers what the tests drive. Under load
+      // it can start (and count itself seen) before this runs: reload then too.
       const fresh = await page.evaluate(() => {
-        const fresh = !localStorage.getItem('toollyst:tour');
+        const fresh =
+          !localStorage.getItem('toollyst:tour') ||
+          document.body.classList.contains('driver-active');
         localStorage.setItem('toollyst:tour', 'seen');
         return fresh;
       });
