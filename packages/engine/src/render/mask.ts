@@ -127,26 +127,9 @@ export async function maskOf(
 
   switch (values.mask) {
     case 'rect':
-    case 'ellipse': {
-      const { x, y, width: w, height: h } = values.maskArea;
-      context.fillStyle = '#000';
-      context.beginPath();
-      if (values.mask === 'ellipse') {
-        context.ellipse(
-          (x + w / 2) * width,
-          (y + h / 2) * height,
-          (w / 2) * width,
-          (h / 2) * height,
-          0,
-          0,
-          Math.PI * 2,
-        );
-      } else {
-        context.rect(x * width, y * height, w * width, h * height);
-      }
-      context.fill();
+    case 'ellipse':
+      fillBox(context, values.mask, values.maskArea, width, height);
       break;
-    }
     case 'linear': {
       const { x1, y1, x2, y2 } = values.maskLine;
       const gradient = context.createLinearGradient(
@@ -187,16 +170,62 @@ export async function maskOf(
   }
 
   // A gradient is soft already; the others get the soft edge asked for.
-  if (values.mask !== 'linear' && values.maskFeather > 0) {
-    const sigma = (Math.min(width, height) * values.maskFeather) / 200;
-    const soft = blurCanvas(canvas, sigma);
-    const softContext = soft.getContext('2d');
-    if (!softContext) throw new Error('Canvas is not available.');
-    canvas = soft;
-    context = softContext;
+  return softenAndInvert(
+    canvas,
+    values.mask === 'linear' ? 0 : values.maskFeather,
+    values.maskInvert,
+  );
+}
+
+/**
+ * Fills a box (0–1 units of a width × height picture) or the ellipse in it,
+ * in black: rect and ellipse masks and area shapes.
+ */
+export function fillBox(
+  context: OffscreenCanvasRenderingContext2D,
+  kind: 'rect' | 'ellipse',
+  box: Rect,
+  width: number,
+  height: number,
+) {
+  const { x, y, width: w, height: h } = box;
+  context.fillStyle = '#000';
+  context.beginPath();
+  if (kind === 'ellipse') {
+    context.ellipse(
+      (x + w / 2) * width,
+      (y + h / 2) * height,
+      (w / 2) * width,
+      (h / 2) * height,
+      0,
+      0,
+      Math.PI * 2,
+    );
+  } else {
+    context.rect(x * width, y * height, w * width, h * height);
   }
-  if (values.maskInvert) invert(context);
-  return canvas;
+  context.fill();
+}
+
+/**
+ * A drawn mask's soft edge (`feather`, % of the short side, 0 for none) and
+ * inversion, as layer masks and area selections both take them: the canvas
+ * to use from then on.
+ */
+export function softenAndInvert(
+  canvas: OffscreenCanvas,
+  feather: number,
+  inverted: boolean,
+): OffscreenCanvas {
+  let out = canvas;
+  if (feather > 0) {
+    const sigma = (Math.min(canvas.width, canvas.height) * feather) / 200;
+    out = blurCanvas(canvas, sigma);
+  }
+  const context = out.getContext('2d');
+  if (!context) throw new Error('Canvas is not available.');
+  if (inverted) invert(context);
+  return out;
 }
 
 /** Turns clear into opaque and opaque into clear. */
