@@ -280,10 +280,22 @@ export function TransformHandles({
     );
   };
 
-  const flipX =
-    !!readout && readout.at.x > (areaRef.current?.clientWidth ?? 0) - 140;
-  const flipY =
-    !!readout && readout.at.y > (areaRef.current?.clientHeight ?? 0) - 40;
+  // The far edges of what shows: the picture's, or the stage's when zoomed in.
+  const drawn = areaRef.current;
+  const shown = readout && drawn ? drawn.closest('[data-stage]') : null;
+  const [right, bottom] =
+    drawn && shown
+      ? (() => {
+          const own = drawn.getBoundingClientRect();
+          const stage = shown.getBoundingClientRect();
+          return [
+            Math.min(drawn.clientWidth, stage.right - own.left),
+            Math.min(drawn.clientHeight, stage.bottom - own.top),
+          ];
+        })()
+      : [drawn?.clientWidth ?? 0, drawn?.clientHeight ?? 0];
+  const flipX = !!readout && readout.at.x > right - 140;
+  const flipY = !!readout && readout.at.y > bottom - 40;
 
   return (
     <div

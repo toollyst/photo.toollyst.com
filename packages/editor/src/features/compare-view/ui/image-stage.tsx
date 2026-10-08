@@ -249,6 +249,7 @@ export function ImageStage({
     <div
       ref={stageRef}
       aria-busy={busy}
+      data-stage
       data-zoom={zoom ? scale : undefined}
       className={cn(
         'relative min-h-0 flex-1 overflow-hidden bg-checkerboard p-6',
