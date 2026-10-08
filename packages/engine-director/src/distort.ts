@@ -19,6 +19,7 @@ import { getTool } from '@photo/engine-tools';
 import { placedBox, placedOf } from './align';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
+import { isStepLocked } from './read';
 import { placedBounds } from './transform';
 
 /*
@@ -118,7 +119,7 @@ export function skewSteps(
 /** A step that draws a picture in a box: an image or Pixels layer. */
 function pictureOf(photo: PhotoDocument, stepId: string) {
   const step = photo.steps.find((each) => each.id === stepId);
-  if (!step) return null;
+  if (!step || isStepLocked(photo, step)) return null;
   const tool = getTool(step.toolId);
   const [first] = tool ? materialize(tool, step) : [];
   if (!first || !layerIs(first.kind, 'picture')) return null;

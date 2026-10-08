@@ -8,7 +8,7 @@ import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
-import { inGroup } from './read';
+import { inGroup, isStepLocked } from './read';
 
 /** Lining items up, as Illustrator's Align does. */
 export type Alignment =
@@ -47,7 +47,10 @@ export function placedBox(step: Step): Omit<Placed, 'step'> | null {
   return box ? { path: `${first.id}.${handles.prop}`, box } : null;
 }
 
-/** The steps named, a group's id naming the steps in it, that have a box. */
+/**
+ * The steps named, a group's id naming the steps in it, that have a box. A
+ * locked one stays put, for an agent as on the canvas.
+ */
 export function placedOf(
   photo: PhotoDocument,
   ids: readonly string[],
@@ -59,7 +62,7 @@ export function placedOf(
       [...wanted].some(
         (id) => photo.groups[id] && inGroup(photo.groups, step, id),
       );
-    if (!named) return [];
+    if (!named || isStepLocked(photo, step)) return [];
     const placed = placedBox(step);
     return placed ? [{ step, ...placed }] : [];
   });
