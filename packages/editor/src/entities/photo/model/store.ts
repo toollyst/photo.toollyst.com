@@ -16,6 +16,8 @@ import {
   editStepProps,
   groupIntoBoard,
   insertStep,
+  type Making,
+  makingAssets,
   moveGroup,
   moveGroupTo,
   moveStep,
@@ -91,6 +93,8 @@ type PhotoState = {
   status: Record<string, string>;
   undoStack: Record<string, HistoryEntry[]>;
   redoStack: Record<string, HistoryEntry[]>;
+  /** How a photo opened from a sample was made, for its replay. */
+  makings: Record<string, Making>;
   pendingTool: PendingTool | null;
 };
 
@@ -232,6 +236,8 @@ type PhotoActions = {
   ) => void;
   /** Notes who made the photo's last edit (an agent's tool and words). */
   noteLastEdit: (photoId: string, note: EditNote) => void;
+  /** Keeps how the photo was made (a sample's); its assets stay while it is open. */
+  keepMaking: (photoId: string, making: Making) => void;
   /** Returns the label of what was undone. */
   undo: (photoId: string) => string | null;
   redo: (photoId: string) => string | null;
@@ -281,15 +287,17 @@ function assetsOf(state: PhotoState, photoId: string): Set<string> {
     ...(state.undoStack[photoId] ?? []),
     ...(state.redoStack[photoId] ?? []),
   ];
-  return new Set(
-    stepAssets([
+  const making = state.makings[photoId];
+  return new Set([
+    ...stepAssets([
       ...(photo?.steps ?? []),
       ...entries.flatMap((entry) => [
         ...entry.before.steps,
         ...entry.after.steps,
       ]),
     ]),
-  );
+    ...(making ? makingAssets(making) : []),
+  ]);
 }
 
 function releaseResults(results: PhotoResults | undefined, keep?: Set<string>) {
@@ -489,6 +497,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     status: {},
     undoStack: {},
     redoStack: {},
+    makings: {},
     pendingTool: null,
 
     edit,
@@ -589,6 +598,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           status: omit(state.status, photoId),
           undoStack: omit(state.undoStack, photoId),
           redoStack: omit(state.redoStack, photoId),
+          makings: omit(state.makings, photoId),
         };
       });
       // Its assets go, unless another photo uses them too (a copy of it).
@@ -787,6 +797,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           },
         };
       }),
+    keepMaking: (photoId, making) =>
+      set((state) => ({ makings: { ...state.makings, [photoId]: making } })),
     undo: (photoId) => travel(photoId, 'undo'),
     redo: (photoId) => travel(photoId, 'redo'),
 

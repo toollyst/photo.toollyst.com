@@ -9,11 +9,9 @@ import { packProject, projectName, unpackProject } from './project-format';
 /** Where each open photo's project file was saved or opened, for ⌘S. */
 const places = new Map<string, DocumentPlace>();
 
-/** How each sample opened from a project file was made, for its replay. */
-const makings = new Map<string, Making>();
-
 /** How the photo was made, when it opened from a sample that keeps it. */
-export const projectMaking = (photoId: string) => makings.get(photoId) ?? null;
+export const projectMaking = (photoId: string): Making | null =>
+  usePhotoStore.getState().makings[photoId] ?? null;
 
 /** Where the photo's project file is, when it was saved or opened as one. */
 export const projectPlace = (photoId: string) => places.get(photoId) ?? null;
@@ -79,7 +77,7 @@ export async function openProject(file: Blob): Promise<string> {
     // Not as a new photo: a tool waiting for one (a tool page) stays off it.
     { open: false },
   );
-  if (project.making) makings.set(photo.id, project.making);
+  if (project.making) store.keepMaking(photo.id, project.making);
   usePhotoStore.getState().openPhoto(photo.id);
   return photo.id;
 }
