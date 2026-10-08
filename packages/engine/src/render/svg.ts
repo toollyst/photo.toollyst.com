@@ -1,6 +1,7 @@
 import type { Size } from '../core/types';
 import { colorMarkup, imageMarkup } from '../svg/vectors';
 import { createCanvas } from './canvas';
+import { cropToDrawn } from './drawn';
 
 /*
  * Worker only. The pictures an SVG file holds: the one at the bottom, and
@@ -66,32 +67,14 @@ export async function baseMarkup(
 
 /** A see-through picture, cut to where it draws; nothing when it draws nothing. */
 export async function pictureMarkup(bitmap: ImageBitmap): Promise<string> {
-  const { canvas, data } = pixelsOf(bitmap);
-  const { width, height } = canvas;
-  let left = width;
-  let top = height;
-  let right = -1;
-  let bottom = -1;
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      if (!data.data[(y * width + x) * 4 + 3]) continue;
-      if (x < left) left = x;
-      if (x > right) right = x;
-      if (y < top) top = y;
-      if (y > bottom) bottom = y;
-    }
-  }
-  if (right < 0) return '';
-  const w = right - left + 1;
-  const h = bottom - top + 1;
-  const [cut, context] = createCanvas(w, h);
-  context.drawImage(canvas, left, top, w, h, 0, 0, w, h);
-  const blob = await cut.convertToBlob({ type: 'image/png' });
+  const cut = await cropToDrawn(bitmap);
+  if (!cut) return '';
+  const { x, y, width, height } = cut.box;
   return imageMarkup(
-    { type: 'image/png', base64: await base64Of(blob) },
-    left,
-    top,
-    w,
-    h,
+    { type: 'image/png', base64: await base64Of(cut.png) },
+    x,
+    y,
+    width,
+    height,
   );
 }

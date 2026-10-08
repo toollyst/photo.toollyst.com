@@ -1,6 +1,7 @@
 import { areaCanvas, isEmptyMask } from './area';
 import { reading } from './cache';
 import { createCanvas } from './canvas';
+import { cropToDrawn } from './drawn';
 import { chainsOf, compose, drawOnClear, pixelsAt } from './pipeline';
 import type { AreaJob, AreaReport, BakeReport, StepJob } from './protocol';
 import { sourceOf } from './sources';
@@ -45,62 +46,12 @@ async function underOf(
 /** The share of the frame the smallest cut takes, so its box never grows. */
 const MIN_CUT = 0.01;
 
-/** Grows a cut `[from, from + size)` to at least `least`, inside `[0, total)`. */
-function atLeast(from: number, size: number, least: number, total: number) {
-  if (size >= least) return [from, size];
-  const grown = Math.min(total, least);
-  const start = Math.max(
-    0,
-    Math.min(from - Math.floor((grown - size) / 2), total - grown),
-  );
-  return [start, grown];
-}
-
 /** The pixels cut to what is drawn on them, as a PNG; null when nothing is. */
 async function cutOut(bitmap: ImageBitmap): Promise<BakeReport | null> {
-  const { width, height } = bitmap;
-  const [canvas, context] = createCanvas(width, height);
-  context.drawImage(bitmap, 0, 0);
-  const { data } = context.getImageData(0, 0, width, height);
-  let left = width;
-  let top = height;
-  let right = -1;
-  let bottom = -1;
-  for (let y = 0; y < height; y++) {
-    const row = y * width * 4;
-    for (let x = 0; x < width; x++) {
-      if (data[row + x * 4 + 3] === 0) continue;
-      if (x < left) left = x;
-      if (x > right) right = x;
-      if (y < top) top = y;
-      bottom = y;
-    }
-  }
-  if (right < 0) return null;
   // The box of a layer is never under 1% of the frame: a smaller cut gets a
   // clear margin rather than being stretched.
-  const [x, w] = atLeast(
-    left,
-    right - left + 1,
-    Math.ceil(width * MIN_CUT),
-    width,
-  );
-  const [y, h] = atLeast(
-    top,
-    bottom - top + 1,
-    Math.ceil(height * MIN_CUT),
-    height,
-  );
-  const [cut, cutContext] = createCanvas(w, h);
-  cutContext.drawImage(canvas, -x, -y);
-  return {
-    blob: await cut.convertToBlob({ type: 'image/png' }),
-    x,
-    y,
-    width: w,
-    height: h,
-    frame: { width, height },
-  };
+  const cut = await cropToDrawn(bitmap, MIN_CUT);
+  return cut && { blob: cut.png, ...cut.box, frame: cut.frame };
 }
 
 /**
