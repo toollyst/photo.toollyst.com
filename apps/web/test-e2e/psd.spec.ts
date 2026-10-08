@@ -111,6 +111,14 @@ const psdFile = (name = 'poster.psd'): TestFile => ({
   ),
 });
 
+/** The output's colors at `points`, with the output shown on the canvas. */
+async function outputAt(page: Page, points: [number, number][]) {
+  await ui(page)
+    .stepsPanel.getByRole('button', { name: /^Output/ })
+    .click();
+  return outputPixels(page, points);
+}
+
 const layers = async (page: Page) =>
   JSON.stringify(
     (
@@ -135,7 +143,7 @@ test('opening a Photoshop file makes a canvas with its layers', async ({
   await openWithPicker(page, [psdFile()]);
   expect(asked.count).toBeGreaterThan(0);
   const { stepsPanel } = ui(page);
-  for (const name of [/^Back/, /^Badge/, /^Glow/]) {
+  for (const name of [/^Back Layer/, /^Badge Layer/, /^Glow Layer/]) {
     await expect(stepsPanel.getByRole('button', { name })).toHaveCount(1);
   }
   expect((await layers(page)).match(/layer:bitmap/g)).toHaveLength(3);
@@ -144,7 +152,7 @@ test('opening a Photoshop file makes a canvas with its layers', async ({
     page.getByText('Some of poster.psd did not come in'),
   ).toBeVisible();
   await expect(page.getByText(/blend modes this app/)).toBeVisible();
-  const [back, badge, shown, masked] = await outputPixels(page, [
+  const [back, badge, shown, masked] = await outputAt(page, [
     [0.05, 0.9],
     [0.225, 0.4],
     [0.65, 0.4],
@@ -217,20 +225,32 @@ test('a photo saves as a Photoshop file with a layer for each layer', async ({
     background: '#ffffff',
     name: 'poster',
   });
+  const { layerId } = (
+    await callTool(
+      page,
+      'add_layer',
+      {
+        photoId: null,
+        toolId: 'layer:shape',
+        values: {
+          shape: 'rect',
+          fill: '#ff0000',
+          placement: { x: 0.1, y: 0.1, width: 0.4, height: 0.4, rotation: 0 },
+        },
+        layerId: null,
+      },
+      'auto',
+    )
+  ).data;
+  // How the layer mixes with what is under it: the layer's own (a blend on
+  // an item stays inside its layer, as the canvas draws it).
   await callTool(
     page,
-    'add_layer',
+    'set_values',
     {
       photoId: null,
-      toolId: 'layer:shape',
-      values: {
-        shape: 'rect',
-        fill: '#ff0000',
-        opacity: 40,
-        blend: 'multiply',
-        placement: { x: 0.1, y: 0.1, width: 0.4, height: 0.4, rotation: 0 },
-      },
-      layerId: null,
+      stepId: layerId,
+      values: { opacity: 40, blend: 'multiply' },
     },
     'auto',
   );
