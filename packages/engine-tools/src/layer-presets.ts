@@ -1,4 +1,4 @@
-import type { PresetStep, ToolDefinition } from '@photo/engine';
+import type { FormValues, PresetStep, ToolDefinition } from '@photo/engine';
 import {
   BadgePercentIcon,
   CalendarIcon,
@@ -12,6 +12,7 @@ import {
   QuoteIcon,
   SparkleIcon,
   StarIcon,
+  StickerIcon,
   TagIcon,
   TicketIcon,
   TvMinimalIcon,
@@ -31,6 +32,11 @@ export type LayerPreset = {
   /** One sentence: what it looks like. */
   description: string;
   icon: ToolDefinition['icon'];
+  /**
+   * The layer's own values, when not its defaults: its opacity, blend,
+   * mask and style (shadows, glows, stroke, color overlay).
+   */
+  values?: FormValues;
   /** What is on the layer, bottom first. */
   items: PresetStep[];
 };
@@ -540,6 +546,38 @@ export const layerPresets: readonly LayerPreset[] = [
           color: '#1f2937',
           position: 'free',
           placement: box(0.37, 0.44, 0.26, 0.12),
+        },
+      },
+    ],
+  },
+  {
+    id: 'sticker-title',
+    name: 'Sticker title',
+    description:
+      'A big white word with a thick pink outline and a drop shadow, like a sticker: the layer’s style.',
+    icon: StickerIcon,
+    // The outline and the shadow are the layer's style, so whatever is put
+    // on the layer gets them too.
+    values: {
+      styleStroke: true,
+      styleStrokeColor: '#db2777',
+      styleStrokeWidth: 1.4,
+      styleShadow: true,
+      styleShadowOpacity: 45,
+      styleShadowDistance: 1.4,
+      styleShadowSize: 1,
+    },
+    items: [
+      {
+        toolId: 'layer:text',
+        values: {
+          text: 'WOW!',
+          font: 'g:Bangers',
+          weight: 400,
+          color: '#ffffff',
+          letterSpacing: 4,
+          position: 'free',
+          placement: { ...box(0.18, 0.36, 0.64, 0.24), rotation: -6 },
         },
       },
     ],

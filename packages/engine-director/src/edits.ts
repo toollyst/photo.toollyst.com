@@ -171,17 +171,20 @@ export function appendTool(
 
 /**
  * Adds a layer (a board) above the selection, or above the board it is in,
- * with `contents` drawn on it. Selects the first content, or the board. The
- * result is the selected step's id.
+ * with `contents` drawn on it and its own `values` (opacity, blend, mask,
+ * style) when given. Selects the first content, or the board. The result
+ * is the selected step's id.
  */
 export function addBoard(
   photo: PhotoDocument,
   {
     name,
+    values,
     contents = [],
     others,
   }: {
     name: string;
+    values?: FormValues;
     contents?: { toolId: string; values?: FormValues }[];
     others: string[];
   },
@@ -197,7 +200,7 @@ export function addBoard(
     ? span.end + 1
     : landing(steps, insertionIndex(photo), true, photo.groups);
   const added = [
-    ...toolSteps(board, undefined, undefined, others, groupId),
+    ...toolSteps(board, values, undefined, others, groupId),
     ...contents.flatMap(({ toolId, values }) => {
       const tool = getTool(toolId);
       return tool ? toolSteps(tool, values, undefined, others, groupId) : [];

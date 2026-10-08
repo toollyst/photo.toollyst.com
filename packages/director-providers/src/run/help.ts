@@ -339,7 +339,12 @@ async function topicHelp(
         ? [
             `Ready-made layer ${readyMade.id} — ${readyMade.name}: ${readyMade.description}`,
             `photo.addReadyMade({ presetId: "${readyMade.id}" }) adds one layer holding, bottom first:`,
-            ...stepsText(readyMade.items),
+            ...stepsText([
+              ...(readyMade.values
+                ? [{ toolId: 'layer:board', values: readyMade.values }]
+                : []),
+              ...readyMade.items,
+            ]),
           ]
         : []),
     ].join('\n');

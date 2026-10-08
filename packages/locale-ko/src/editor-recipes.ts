@@ -216,4 +216,7 @@ export const editorRecipes: Messages = {
   'Event ticket': '행사 티켓',
   'A ticket shape made with Combine shapes. Type your event.':
     '모양 합치기로 만든 티켓 모양입니다. 행사 이름을 입력하세요.',
+  'Sticker title': '스티커 제목',
+  'An outline and a drop shadow from the layer’s style: type any word.':
+    '윤곽선과 드롭 섀도는 레이어 스타일입니다. 아무 글자나 입력하세요.',
 };

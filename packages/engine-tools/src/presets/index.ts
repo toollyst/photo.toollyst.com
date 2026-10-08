@@ -37,6 +37,7 @@ import {
   SparkleIcon,
   SparklesIcon,
   StarIcon,
+  StickerIcon,
   StoreIcon,
   SunDimIcon,
   TicketIcon,
@@ -57,7 +58,11 @@ function onLayer(id: string, knobs: Record<number, Knobs> = {}): PresetStep[] {
   const preset = getLayerPreset(id);
   if (!preset) throw new Error(`No ready-made layer "${id}".`);
   return [
-    { toolId: 'layer:board', board: preset.name },
+    {
+      toolId: 'layer:board',
+      board: preset.name,
+      ...(preset.values ? { values: preset.values } : {}),
+    },
     ...preset.items.map((item, index) => ({
       ...item,
       board: preset.name,
@@ -735,6 +740,17 @@ export const presets: readonly PresetDefinition[] = [
     steps: [
       { toolId: 'social-media-size', values: { preset: 'instagram-square' } },
       ...onLayer('ticket', { 1: { text: { label: 'Ticket text' } } }),
+    ],
+  }),
+  definePreset({
+    id: 'sticker-title',
+    name: 'Sticker Title',
+    description:
+      'A 1280×720 thumbnail with a big white word in a thick pink outline and a drop shadow, drawn by the layer’s style.',
+    icon: StickerIcon,
+    steps: [
+      { toolId: 'social-media-size', values: { preset: 'youtube-thumbnail' } },
+      ...onLayer('sticker-title', { 0: { text: { label: 'Sticker text' } } }),
     ],
   }),
 ];

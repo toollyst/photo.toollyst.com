@@ -636,6 +636,9 @@ export const tools: Messages = {
   Ticket: '티켓',
   'An amber ticket with round notches cut from its sides: ADMIT ONE.':
     '양옆이 둥글게 파인 호박색 티켓에 ADMIT ONE을 넣습니다.',
+  'Sticker title': '스티커 제목',
+  'A big white word with a thick pink outline and a drop shadow, like a sticker: the layer’s style.':
+    '두꺼운 분홍 윤곽선과 드롭 섀도가 있는 큰 흰 글자를 스티커처럼 넣습니다. 레이어 스타일로 그립니다.',
 
   // ── Recipes: names, descriptions and pinned settings ──────────────────
 
@@ -805,4 +808,8 @@ export const tools: Messages = {
   'A square post with an amber ticket in the middle, its sides notched, and your event on it.':
     '양옆이 파인 호박색 티켓을 가운데에 두고 행사 이름을 넣은 정사각형 게시물을 만듭니다.',
   'Ticket text': '티켓 문구',
+  'Sticker Title': '스티커 제목',
+  'A 1280×720 thumbnail with a big white word in a thick pink outline and a drop shadow, drawn by the layer’s style.':
+    '두꺼운 분홍 윤곽선과 드롭 섀도가 있는 큰 흰 글자를 넣은 1280×720 썸네일을 만듭니다. 레이어 스타일로 그립니다.',
+  'Sticker text': '스티커 문구',
 };

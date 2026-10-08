@@ -25,4 +25,6 @@ export function addLayer(
 
 /** A ready-made layer, everything on it set up, above the selection. */
 export const addLayerPreset = (photo: Photo, preset: LayerPreset) =>
-  usePhotoStore.getState().addBoard(photo.id, preset.name, preset.items);
+  usePhotoStore
+    .getState()
+    .addBoard(photo.id, preset.name, preset.items, preset.values);

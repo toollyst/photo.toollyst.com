@@ -93,6 +93,7 @@ export const readyMadeLayers = () =>
     presetId: preset.id,
     name: preset.name,
     what: preset.description,
+    ...(preset.values ? { values: preset.values } : {}),
     items: preset.items,
   }));
 

@@ -393,6 +393,14 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
         title: msg('Event ticket'),
         tip: msg('A ticket shape made with Combine shapes. Type your event.'),
       },
+      {
+        presetId: 'sticker-title',
+        tag: 'YouTube',
+        title: msg('Sticker title'),
+        tip: msg(
+          'An outline and a drop shadow from the layer’s style: type any word.',
+        ),
+      },
     ],
   },
 ];
