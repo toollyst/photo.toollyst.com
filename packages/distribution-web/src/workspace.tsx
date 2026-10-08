@@ -4,7 +4,9 @@ import {
   handleMakeOne,
   registerPanels,
   StudioShell,
+  stopReplay,
   useLocalePath,
+  usePhotoStore,
 } from '@photo/editor';
 import { useHostNavigate } from '@photo/editor/host';
 import { beginnerPanel } from '@photo/editor-beginner';
@@ -38,13 +40,20 @@ if (process.env.NEXT_PUBLIC_E2E === 'true' && typeof window !== 'undefined') {
  * The studio as the web ships it. `children` is the route's own text (the
  * site's Start, a tool's page), on Home under the cards. Ads wait for their
  * place (docs/release-plan.md §5), and a sample's "Make one with my photo"
- * goes to the Mac app's page.
+ * goes Home, to the Mac app's page.
  */
 export function Workspace({ children }: { children: React.ReactNode }) {
   const navigate = useHostNavigate();
   const path = useLocalePath();
   useEffect(
-    () => handleMakeOne(() => navigate(path(DESKTOP_APP_PATH))),
+    () =>
+      handleMakeOne(() => {
+        // The page's text shows on Home only: leave the sample (and its
+        // replay) for Home, where the Mac app's page then shows.
+        stopReplay();
+        usePhotoStore.getState().showStart();
+        navigate(path(DESKTOP_APP_PATH));
+      }),
     [navigate, path],
   );
   return <StudioShell>{children}</StudioShell>;
