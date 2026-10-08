@@ -64,6 +64,39 @@ export function gradientStops(
   return [{ at: 0, color: from }, ...middle, { at: 1, color: to }];
 }
 
+const channels = (hex: string) => {
+  const value = Number.parseInt(hex.slice(1), 16);
+  return [value >> 16, (value >> 8) & 255, value & 255];
+};
+
+/**
+ * A gradient's color `at` 0–1 of the way along its stops (`gradientStops`),
+ * mixed evenly between the two either side; a see-through one gives way
+ * to the other, as the canvas mixes them. `transparent` where neither
+ * shows.
+ */
+export function colorAt(stops: readonly GradientStop[], at: number): string {
+  const after = stops.findIndex((stop) => stop.at > at);
+  if (after <= 0) {
+    return (after === 0 ? stops[0] : stops[stops.length - 1])?.color ?? '';
+  }
+  const a = stops[after - 1];
+  const b = stops[after];
+  if (a.color === 'transparent' || b.color === 'transparent') {
+    return a.color === 'transparent' ? b.color : a.color;
+  }
+  const t = (at - a.at) / (b.at - a.at);
+  const from = channels(a.color);
+  const to = channels(b.color);
+  return `#${from
+    .map((channel, i) =>
+      Math.round(channel + (to[i] - channel) * t)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+}
+
 /**
  * A gradient from a file's stops (SVG's: in order, 0–1) as a layer keeps
  * it: its start and end colors and the stops between (`fill`, `fillEnd`,

@@ -134,6 +134,7 @@ export function ToolForm({
           spec={spec}
           value={isBound(field) ? readPath(layers, field.bind) : values[key]}
           onChange={(value) => onChange({ ...values, [key]: value })}
+          values={values}
           badge={pin(key, t(spec.label))}
           footer={
             knob && onKnobsChange ? (

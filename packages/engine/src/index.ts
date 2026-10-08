@@ -56,6 +56,7 @@ export {
 } from './core/lut';
 export {
   type ColorStop,
+  colorAt,
   type GradientStop,
   gradientStops,
   MAX_STOPS,

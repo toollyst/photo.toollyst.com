@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  colorAt,
   dashPattern,
   fillOf,
   gradientLine,
@@ -121,6 +122,22 @@ describe('paint geometry', () => {
       10,
     );
     expect(three.type === 'radial' && three.stops).toHaveLength(3);
+  });
+
+  it('finds a gradient’s color along it', () => {
+    const stops = gradientStops(
+      '#000000',
+      [{ at: 50, color: 'transparent' }],
+      '#ffffff',
+    );
+    expect(colorAt(stops, 0)).toBe('#000000');
+    expect(colorAt(stops, 1)).toBe('#ffffff');
+    // Next to a see-through stop: the color that shows.
+    expect(colorAt(stops, 0.25)).toBe('#000000');
+    expect(colorAt(stops, 0.75)).toBe('#ffffff');
+    expect(colorAt(gradientStops('#000000', [], '#ffffff'), 0.5)).toBe(
+      '#808080',
+    );
   });
 
   it('reads a file’s stops as a start, an end and the stops between', () => {
