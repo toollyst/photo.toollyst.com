@@ -10,8 +10,6 @@ import {
   type PathOp,
   type PathXY,
   type Placement,
-  pathExtent,
-  pathInto,
   type Size,
   shapePath,
 } from '@photo/engine';
@@ -19,6 +17,7 @@ import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
+import { placePath } from './place';
 import { BOARD_TOOL, inGroup, isStepLocked, isStepOn } from './read';
 
 /*
@@ -184,9 +183,6 @@ const OP_LABELS: Record<PathOp, string> = {
   exclude: 'Exclude shape overlap',
 };
 
-/** The smallest side of a path's box, so a flat result still has one. */
-const THIN = 0.002;
-
 /**
  * Puts one path in place of `stepIds`: where the bottom one was, styled as
  * it is (fill, outline, opacity, blend, mask), the others gone, and a layer
@@ -208,19 +204,9 @@ export function replaceWithPath(
   const props = bottom ? propsOf(bottom) : null;
   const drawn = path.filter((subpath) => subpath.points.length > 1);
   if (!bottom || !props || !drawn.length) return null;
-  const extent = pathExtent(drawn);
-  const width = Math.max(extent.width, THIN * frame.width);
-  const height = Math.max(extent.height, THIN * frame.height);
-  const rect = { x: extent.x, y: extent.y, width, height };
-  const placement: Placement = {
-    x: rect.x / frame.width,
-    y: rect.y / frame.height,
-    width: rect.width / frame.width,
-    height: rect.height / frame.height,
-    rotation: 0,
-  };
+  const placed = placePath(drawn, frame);
   const values = {
-    ...pathValues(props, pathInto(drawn, rect), placement),
+    ...pathValues(props, placed.path, placed.placement),
     // Combined outlines never overlap themselves: even-odd keeps holes.
     fillRule: 'evenodd',
   };

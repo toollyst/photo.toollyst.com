@@ -6,10 +6,6 @@ import {
   MAX_SUBPATHS,
   materialize,
   type PathData,
-  type Placement,
-  pathExtent,
-  pathInto,
-  type Rect,
   type Size,
   type TextOutline,
 } from '@photo/engine';
@@ -17,6 +13,7 @@ import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
+import { placePath, turnedPlacement } from './place';
 
 /*
  * Text turned into shapes (Illustrator's Create Outlines): its letters as
@@ -67,45 +64,6 @@ function shared(kind: string, props: Record<string, unknown>): FormValues {
   return values;
 }
 
-/** Placements are at least this share of the picture (clampPlacement). */
-const MIN_SIDE = 0.01;
-
-/**
- * A box in pixels around (cx, cy) turned by `angle`, given as a rectangle
- * before turning (relative to cx, cy): as a placement in 0–1 units of
- * `frame`, made no smaller than a placement can be (around its middle).
- */
-export function turnedPlacement(
-  rect: Rect,
-  turn: { cx: number; cy: number; angle: number },
-  frame: Size,
-): { placement: Placement; rect: Rect } {
-  const width = Math.max(rect.width, frame.width * MIN_SIDE * 1.01);
-  const height = Math.max(rect.height, frame.height * MIN_SIDE * 1.01);
-  const grown = {
-    x: rect.x - (width - rect.width) / 2,
-    y: rect.y - (height - rect.height) / 2,
-    width,
-    height,
-  };
-  const mx = grown.x + width / 2;
-  const my = grown.y + height / 2;
-  const cos = Math.cos(turn.angle);
-  const sin = Math.sin(turn.angle);
-  const cx = turn.cx + mx * cos - my * sin;
-  const cy = turn.cy + mx * sin + my * cos;
-  return {
-    placement: {
-      x: (cx - width / 2) / frame.width,
-      y: (cy - height / 2) / frame.height,
-      width: width / frame.width,
-      height: height / frame.height,
-      rotation: Math.round(((turn.angle * 180) / Math.PI) * 10) / 10,
-    },
-    rect: grown,
-  };
-}
-
 /**
  * Turns a text step into a path layer of its letters (Convert text to
  * shapes): `outline` is its outlines in `frame` (pixels of the picture the
@@ -127,16 +85,11 @@ export function convertTextToPath(
   const letters = outline.path.filter((subpath) => subpath.points.length > 1);
   if (!props || !step || !letters.length || !pathFits(letters)) return null;
   const short = Math.min(frame.width, frame.height);
-  const { placement, rect } = turnedPlacement(
-    pathExtent(letters),
-    outline,
-    frame,
-  );
+  const placed = placePath(letters, frame, outline);
   const stroked = props.outline !== 'transparent';
   const values: FormValues = {
     ...shared('path', props),
-    path: pathInto(letters, rect),
-    placement,
+    ...placed,
     fillStyle: 'solid',
     fill: props.color,
     fillRule: 'nonzero',

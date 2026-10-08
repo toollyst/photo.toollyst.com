@@ -117,6 +117,7 @@ export {
   replaceWithPath,
   shapeOutlines,
 } from './paths';
+export { placePath, turnedPlacement } from './place';
 export {
   BOARD_TOOL,
   boardOf,
@@ -148,12 +149,7 @@ export {
   type RetouchKind,
 } from './retouch';
 export { fontForFamily, importSvgLayers } from './svg-import';
-export {
-  convertTextToPath,
-  pathFits,
-  textStepProps,
-  turnedPlacement,
-} from './text-path';
+export { convertTextToPath, pathFits, textStepProps } from './text-path';
 export {
   type GroupTransform,
   placedBounds,

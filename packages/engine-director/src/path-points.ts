@@ -14,8 +14,6 @@ import {
   type PathPoint,
   type PathXY,
   type Placement,
-  pathExtent,
-  pathInto,
   reversePath,
   type Size,
   setSubpathClosed,
@@ -24,8 +22,9 @@ import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
+import { placePath } from './place';
 import { BOARD_TOOL } from './read';
-import { pathFits, turnedPlacement } from './text-path';
+import { pathFits } from './text-path';
 
 /*
  * Editing a path layer's points, as the pen and direct selection do in
@@ -144,16 +143,11 @@ function refit(path: PathData, placement: Placement, frame: Size) {
     x: (p.x - 0.5) * width,
     y: (p.y - 0.5) * height,
   }));
-  const fitted = turnedPlacement(
-    pathExtent(local),
-    {
-      cx: (placement.x + placement.width / 2) * frame.width,
-      cy: (placement.y + placement.height / 2) * frame.height,
-      angle: (placement.rotation * Math.PI) / 180,
-    },
-    frame,
-  );
-  return { path: pathInto(local, fitted.rect), placement: fitted.placement };
+  return placePath(local, frame, {
+    cx: (placement.x + placement.width / 2) * frame.width,
+    cy: (placement.y + placement.height / 2) * frame.height,
+    angle: (placement.rotation * Math.PI) / 180,
+  });
 }
 
 /** A path's points carried from one layer's box into another's. */

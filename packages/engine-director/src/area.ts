@@ -13,8 +13,6 @@ import {
   type Outline,
   type PathData,
   type PathOp,
-  pathExtent,
-  pathInto,
   type Rect,
   type Size,
   type StepJob,
@@ -29,6 +27,7 @@ import type { PhotoDocument, Step } from './document';
 import { type Edit, toolSteps } from './edit';
 import { clipJobs, jobOf } from './jobs';
 import { addLayer, nextLayerName } from './layers';
+import { placePath } from './place';
 import { BOARD_TOOL, groupSpan, outerGroupId, zoneSpans } from './read';
 
 /*
@@ -362,6 +361,9 @@ export async function areaMaskFor(
 
 const FULL = { x: 0, y: 0, width: 1, height: 1 };
 
+/** The picture in its own 0–1 units: what a path in them is placed on. */
+const PICTURE = { width: 1, height: 1 };
+
 /**
  * What fills the selection: a vector path when it is hard-edged outlines,
  * else pixels the worker draws. Null when nothing is selected or left.
@@ -439,9 +441,6 @@ export type AreaFill =
   | { kind: 'path'; path: PathData }
   | { kind: 'pixels'; assetId: string };
 
-/** The smallest side of a path's box, so a flat one still has one. */
-const THIN = 0.002;
-
 /**
  * Fills the selection with `color` on a new layer on top: a filled path
  * when the area is outlines (Illustrator's side: its points stay editable),
@@ -459,20 +458,12 @@ export function fillArea(
   if (fill.kind === 'path') {
     const drawn = fill.path.filter((subpath) => subpath.points.length > 1);
     if (!drawn.length) return null;
-    const extent = pathExtent(drawn);
-    const rect = {
-      x: extent.x,
-      y: extent.y,
-      width: Math.max(extent.width, THIN),
-      height: Math.max(extent.height, THIN),
-    };
     made = addLayer(
       top,
       {
         toolId: 'layer:path',
         values: {
-          path: pathInto(drawn, rect),
-          placement: { ...rect, rotation: 0 },
+          ...placePath(drawn, PICTURE),
           fillStyle: 'solid',
           fill: color,
           strokeWidth: 0,
