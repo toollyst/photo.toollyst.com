@@ -25,7 +25,10 @@ export type Ort = {
   InferenceSession: {
     create(
       model: Uint8Array,
-      options?: { executionProviders?: string[] },
+      options?: {
+        executionProviders?: string[];
+        logSeverityLevel?: number;
+      },
     ): Promise<Session>;
   };
   Tensor: new (type: 'float32', data: Float32Array, dims: number[]) => unknown;
@@ -77,6 +80,9 @@ export function onnxSession(
       const ort = await runtime(gpu);
       const session = await ort.InferenceSession.create(files[0], {
         executionProviders: gpu ? ['webgpu'] : ['wasm'],
+        // The graph's own notes (unused constants, CPU shape ops) are warnings
+        // ONNX Runtime prints as console errors; only errors are.
+        logSeverityLevel: 3,
       });
       return { ort, session, model };
     })();
