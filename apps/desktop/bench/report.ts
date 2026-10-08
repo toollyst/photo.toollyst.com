@@ -67,7 +67,7 @@ export function summarize(folder: string) {
   ];
   const row = (cells: (string | number)[]) => `| ${cells.join(' | ')} |`;
   const markdown = [
-    `Run ${folder.split('/').at(-1)}, model ${models.join(', ')}, ${totals.done}/${totals.tasks} done.`,
+    `Run ${folder.split('/').at(-1)}, model ${models.join(', ')}, ${[...new Set(results.map((result) => result.toolsListed))].join('/')} MCP tools listed, ${totals.done}/${totals.tasks} done.`,
     '',
     row([
       'Task',
@@ -114,7 +114,7 @@ export function summarize(folder: string) {
     '',
     ...results.map(
       (result) =>
-        `- ${result.task}: ${callsOf(result.calls) || 'none'}${result.ok ? '' : `. Not done: ${result.problems.join('; ')}`}`,
+        `- ${result.task}: ${callsOf(result.calls) || 'none'}${result.failures?.length ? `. Failed: ${callsOf(result.failures.map((failure) => failure.tool))}` : ''}${result.ok ? '' : `. Not done: ${result.problems.join('; ')}`}`,
     ),
   ].join('\n');
   const summary = { models, totals, results };

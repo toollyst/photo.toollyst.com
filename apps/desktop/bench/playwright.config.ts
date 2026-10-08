@@ -12,7 +12,9 @@ export default defineConfig({
   // One at a time: the timings stay comparable, and so does the load.
   workers: 1,
   fullyParallel: false,
-  retries: 0,
+  // A launch or pairing that trips (rarely: an overlay over ⌘K) goes again.
+  // Claude's run and the checker don't throw, so a task is never paid twice.
+  retries: 1,
   reporter: 'list',
   globalSetup: './global-setup.ts',
   globalTeardown: './global-teardown.ts',

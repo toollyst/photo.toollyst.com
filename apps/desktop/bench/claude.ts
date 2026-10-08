@@ -40,6 +40,8 @@ export type ClaudeRun = {
   calls: string[];
   /** Calls whose result was an error. */
   failedCalls: number;
+  /** Each failed call: the tool, and the start of what it answered. */
+  failures: { tool: string; said: string }[];
   /** The model's last words. */
   said: string;
   /** The model saw this many tools at the start. */
@@ -69,8 +71,11 @@ type Event = {
     };
     content?: {
       type: string;
+      id?: string;
       name?: string;
+      tool_use_id?: string;
       is_error?: boolean;
+      content?: string | { type: string; text?: string }[];
     }[];
   };
   result?: string;
@@ -103,6 +108,7 @@ export function readRun(lines: string[], durationMs: number): ClaudeRun {
     connected: false,
     calls: [],
     failedCalls: 0,
+    failures: [],
     said: '',
     toolsListed: 0,
   };
@@ -110,6 +116,7 @@ export function readRun(lines: string[], durationMs: number): ClaudeRun {
   // Each answer's usage, for a run cut off before Claude Code's own totals.
   const answers = new Map<string, TokenCount>();
   let totals = false;
+  const toolOfCall = new Map<string, string>();
   for (const line of lines) {
     let event: Event;
     try {
@@ -137,10 +144,25 @@ export function readRun(lines: string[], durationMs: number): ClaudeRun {
     }
     for (const part of event.message?.content ?? []) {
       if (event.type === 'assistant' && part.type === 'tool_use' && part.name) {
-        run.calls.push(part.name.replace(prefix, ''));
+        const tool = part.name.replace(prefix, '');
+        run.calls.push(tool);
+        if (part.id) toolOfCall.set(part.id, tool);
       }
-      if (event.type === 'user' && part.type === 'tool_result' && part.is_error)
+      if (
+        event.type === 'user' &&
+        part.type === 'tool_result' &&
+        part.is_error
+      ) {
         run.failedCalls += 1;
+        const said =
+          typeof part.content === 'string'
+            ? part.content
+            : (part.content ?? []).map((each) => each.text ?? '').join(' ');
+        run.failures.push({
+          tool: toolOfCall.get(part.tool_use_id ?? '') ?? 'unknown',
+          said: said.slice(0, 300),
+        });
+      }
     }
     if (event.type === 'result') {
       run.ending = event.subtype ?? 'result';
