@@ -96,6 +96,7 @@ describe('the tools as listed', () => {
       'align',
       'combine_shapes',
       'transform',
+      'edit_path',
       'save_recipe',
       'recipe',
       'recipe_link',
@@ -119,9 +120,10 @@ describe('the tools as listed', () => {
       expect(undescribedFields(tool.inputSchema), tool.name).toEqual([]);
     }
     // The whole list stays small: tools are looked up, not all listed. Raised
-    // for a while as run, check and combine_shapes merge; it comes down when
-    // the list is cut to its core (docs/desktop-strategy.md §1, item 2).
-    expect(JSON.stringify(tools).length).toBeLessThan(38_000);
+    // for a while as run, check, combine_shapes and edit_path merge; it comes
+    // down when the list is cut to its core (docs/desktop-strategy.md §1,
+    // item 2).
+    expect(JSON.stringify(tools).length).toBeLessThan(38_400);
   });
 });
 
@@ -808,6 +810,7 @@ describe('opening a picture an agent brings', () => {
         name: 'logo',
         mimeType: 'image/png',
         data: 'iVBORw0KGgo=',
+        photoId: null,
       })
     ).data;
     expect(opened).toEqual({ photoId: 'logo.png', name: 'logo.png' });
@@ -816,6 +819,7 @@ describe('opening a picture an agent brings', () => {
       name: 'x.png',
       mimeType: 'image/png',
       data: 'data:image/png;base64,iVBOR',
+      photoId: null,
     });
     expect(bad.text).toContain('not base64');
   });
@@ -1170,7 +1174,7 @@ describe('shapes as paths', () => {
       with: null,
     });
     expect(again.result.isError).toBe(true);
-    expect(again.text).toContain('works on a shape step');
+    expect(again.text).toContain('works on a shape or text step');
   });
 
   test('combines shapes into one path, proposed as one change', async () => {

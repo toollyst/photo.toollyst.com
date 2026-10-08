@@ -15,7 +15,9 @@ import {
 import {
   type AnyTool,
   type FormValues,
+  isOutlineProblem,
   layerKindOf,
+  type OutlineProblem,
   PATH_OPS,
 } from '@photo/engine';
 import {
@@ -27,6 +29,7 @@ import {
   BOARD_TOOL,
   bakeLayers,
   bakePlan,
+  convertTextToPath,
   convertToPath,
   copySteps,
   diffDocuments,
@@ -47,6 +50,7 @@ import {
   setGroupStrength,
   settle,
   shapeOutlines,
+  textStepProps,
   toggleGroup,
   toggleLock,
   toggleStep,
@@ -114,6 +118,14 @@ function toolOf(toolId: string): AnyTool {
   }
   return found;
 }
+
+/** Why text can't become shapes, for the agent. */
+const OUTLINE_PROBLEMS: Record<OutlineProblem['problem'], string> = {
+  'not-outlinable':
+    'Only text in a Google font (font "g:…") that does not repeat across the photo can become shapes.',
+  unavailable: 'The font’s files did not load; try again.',
+  'missing-letter': 'The font lacks a letter of the text.',
+};
 
 /** With nothing selected, an edit goes on top by itself, as an agent means it. */
 const unselected = (photo: PhotoDocument): PhotoDocument => ({
@@ -533,7 +545,7 @@ export function writeTools(deps: DocumentDeps): Tool[] {
       title:
         'Lock, duplicate, ungroup, rename, merge, rasterize or make a path',
       description:
-        'What the Layers window does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer or recipe (keeps what is in it), rename a group, or set a recipe’s strength (0–100, how much of its look it gives). to_path: a shape step into a path that draws the same (its points can then be edited). merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
+        'What the Layers window does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer or recipe (keeps what is in it), rename a group, or set a recipe’s strength (0–100, how much of its look it gives). to_path: a shape, or Google-font text, into a path that draws the same (its points can then be edited). merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -606,6 +618,24 @@ export function writeTools(deps: DocumentDeps): Tool[] {
             (_after, made) => ({ stepId: made.result }),
           );
         }
+        if (action === 'to_path') {
+          // Text: its letters, from the font's files the window loads.
+          const { photo } = photoOf(deps, context, photoId);
+          const props = textStepProps(photo.document, id);
+          if (props) {
+            const outline = await deps.outlineText(context, props, photo.frame);
+            if (isOutlineProblem(outline)) {
+              throw new Error(OUTLINE_PROBLEMS[outline.problem]);
+            }
+            return edit(
+              context,
+              photo.id,
+              (document) =>
+                convertTextToPath(document, id, outline, photo.frame),
+              (_after, made) => ({ pathId: made.result ?? null }),
+            );
+          }
+        }
         return edit(
           context,
           photoId,
@@ -617,7 +647,7 @@ export function writeTools(deps: DocumentDeps): Tool[] {
                 found.step.toolId !== 'layer:shape'
               ) {
                 throw new Error(
-                  `to_path works on a shape step; ${id} is not one.`,
+                  `to_path works on a shape or text step; ${id} is not one.`,
                 );
               }
               const { frame } = photoOf(deps, context, photoId).photo;

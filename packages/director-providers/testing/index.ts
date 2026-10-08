@@ -3,10 +3,17 @@
 // write). With it the providers run with no store and no render worker.
 
 import type { JsonValue, ToolContext } from '@photo/director';
-import { combinePaths, type Paper } from '@photo/engine';
+import {
+  combinePaths,
+  isOutlinable,
+  type Paper,
+  planText,
+  readSvg,
+} from '@photo/engine';
 import {
   type BakePlan,
   type Edit,
+  importSvgLayers,
   isStepOn,
   type PhotoDocument,
   placedItems,
@@ -155,6 +162,60 @@ export function createMemoryWindow(
     // The window loads paper.js from a CDN; here it is the copy in node_modules.
     combinePaths: async (_context, op, outlines) =>
       combinePaths(paper as unknown as Paper, op, outlines),
+    // A box for each letter stands in for the font's outlines, set where
+    // the text's lines go (letters half an em wide).
+    async outlineText(_context, props, frame) {
+      if (!isOutlinable(props)) return { problem: 'not-outlinable' };
+      const plan = planText(props, frame, (px) => ({
+        measureText: (text) => ({ width: (text.length * px) / 2 }),
+      }));
+      if (!plan) return { problem: 'not-outlinable' };
+      return {
+        cx: plan.cx,
+        cy: plan.cy,
+        angle: plan.angle,
+        px: plan.px,
+        background: plan.background,
+        path: plan.lines.flatMap((line) =>
+          Array.from(line.text, (_, i) => {
+            const x = line.x + (i * plan.px) / 2;
+            return {
+              closed: true,
+              points: [
+                { x, y: line.y },
+                { x: x + plan.px / 3, y: line.y },
+                { x: x + plan.px / 3, y: line.y + plan.px },
+                { x, y: line.y + plan.px },
+              ],
+            };
+          }),
+        ),
+      };
+    },
+    async openSvg(_context, { name, text }) {
+      const drawing = readSvg(text);
+      const id = `${name.replace(/\.svg$/i, '')}.svg`;
+      const width = Math.round(drawing.width);
+      const height = Math.round(drawing.height);
+      open.push(id);
+      canvases.set(id, { width, height, color: 'transparent' });
+      const made = importSvgLayers(EMPTY, drawing, {
+        frame: { width, height },
+        name,
+      });
+      committed.set(id, made ? settle(EMPTY, made) : EMPTY);
+      window.activeId = id;
+      return {
+        photoId: id,
+        layerIds: made?.result.layerIds ?? [],
+        skipped: drawing.skipped,
+      };
+    },
+    async svgAssets(_context, hrefs) {
+      return Object.fromEntries(
+        hrefs.map((href, i) => [href, `svg-asset-${i + 1}`]),
+      );
+    },
     saveRecipe(_context, name, steps) {
       const recipe = { id: `recipe-${recipes.length + 1}`, name, steps };
       recipes.push(recipe);

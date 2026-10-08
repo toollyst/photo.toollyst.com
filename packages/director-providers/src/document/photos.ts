@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 import type { DocumentDeps } from './deps';
 import { PhotoId, photoOf } from './target';
+import { bringSvg } from './vectors';
 
 /** The largest picture an agent may bring, in bytes. */
 const MAX_IMAGE = 16 * 1024 * 1024;
@@ -19,7 +20,18 @@ const IMAGE_TYPES = {
   'image/gif': 'gif',
   'image/avif': 'avif',
   'image/heic': 'heic',
+  'image/svg+xml': 'svg',
 } as const;
+
+/** SVG given as markup, or its bytes as base64 (UTF-8). */
+const svgText = (data: string) =>
+  data.trimStart().startsWith('<')
+    ? data
+    : new TextDecoder().decode(
+        Uint8Array.from(atob(data.replace(/\s+/g, '')), (char) =>
+          char.charCodeAt(0),
+        ),
+      );
 
 /** The longest side of a canvas, as the editor allows. */
 const MAX_SIDE = 8192;
@@ -75,7 +87,7 @@ export function photoTools(deps: DocumentDeps): Tool[] {
       name: 'open_image',
       title: 'Open a picture you bring',
       description:
-        'Opens a picture you have (a logo, a texture, a generated image) as a new photo, as dropping a file does. Give it as base64 (at most 16 MB). To put it on another photo, then use add_layer with layer:image and this photo’s id. Returns the new photo’s id; it becomes the one being edited.',
+        'Opens a picture you have (a logo, a texture, a generated image) as a new photo, as dropping a file does. Give it as base64 (at most 16 MB). To put it on another photo, then use add_layer with layer:image and this photo’s id. An SVG comes in as layers. Returns the new photo’s id; it becomes the one being edited.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -91,10 +103,23 @@ export function photoTools(deps: DocumentDeps): Tool[] {
           data: z
             .string()
             .min(1)
-            .describe('The picture’s bytes, base64, without a data: prefix.'),
+            .describe(
+              'The picture’s bytes, base64, without a data: prefix (SVG: or markup).',
+            ),
+          photoId: PhotoId.describe('SVG: onto this photo instead.'),
         })
         .describe('The picture.'),
-      run: async ({ name, mimeType, data }, context) => {
+      run: async ({ name, mimeType, data, photoId }, context) => {
+        if (mimeType === 'image/svg+xml') {
+          if (data.length > MAX_IMAGE * 1.4) {
+            throw new Error('The picture is larger than 16 MB.');
+          }
+          return bringSvg(deps, context, {
+            name,
+            text: svgText(data),
+            photoId,
+          });
+        }
         const clean = data.replace(/\s+/g, '');
         if (!/^[A-Za-z0-9+/]+={0,2}$/.test(clean)) {
           throw new Error('data is not base64 (leave out any data: prefix).');
@@ -104,12 +129,12 @@ export function photoTools(deps: DocumentDeps): Tool[] {
         }
         const ext = IMAGE_TYPES[mimeType];
         const fileName = /\.[a-z0-9]+$/i.test(name) ? name : `${name}.${ext}`;
-        const photoId = await deps.openImage(context, {
+        const opened = await deps.openImage(context, {
           name: fileName,
           mimeType,
           data: clean,
         });
-        return jsonResult({ photoId, name: fileName });
+        return jsonResult({ photoId: opened, name: fileName });
       },
     }),
     tool({
