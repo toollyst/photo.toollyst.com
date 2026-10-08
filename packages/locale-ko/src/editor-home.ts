@@ -1,0 +1,48 @@
+import type { Messages } from './messages';
+
+// Home (packages/editor-home) and the works behind its Recent: when a work
+// was edited, the top bar's save state, opening a work again
+// (packages/editor: entities/work, features/works, features/open-photo).
+export const editorHome: Messages = {
+  // When a work was edited (entities/work).
+  Today: '오늘',
+  Yesterday: '어제',
+  '{count} days ago': '{count}일 전',
+  'Last week': '지난주',
+  '{count} weeks ago': '{count}주 전',
+  'Last month': '지난달',
+  '{count} months ago': '{count}개월 전',
+  'Edited just now': '방금 수정함',
+  'Edited {count} min ago': '{count}분 전 수정함',
+  'Edited today': '오늘 수정함',
+  'Edited yesterday': '어제 수정함',
+  'Edited {count} days ago': '{count}일 전 수정함',
+  'Edited last week': '지난주 수정함',
+  'Edited {count} weeks ago': '{count}주 전 수정함',
+  'Edited last month': '지난달 수정함',
+  'Edited {count} months ago': '{count}개월 전 수정함',
+
+  // Keeping works (features/works).
+  'Couldn’t save your work': '작업을 저장하지 못했습니다',
+  '{device} may be out of space. Your photo is still open.':
+    '{device}의 저장 공간이 부족할 수 있습니다. 사진은 그대로 열려 있습니다.',
+
+  // Opening a work again (features/open-photo).
+  'This photo has a different shape': '사진의 비율이 다릅니다',
+  '{name} was edited on a photo of another shape, so its layers may sit differently.':
+    '{name}은 비율이 다른 사진에서 편집했습니다. 레이어 위치가 달라 보일 수 있습니다.',
+  'This photo is a different size': '사진의 크기가 다릅니다',
+  '{name} was edited on a photo of another size. Its layers keep their places on it.':
+    '{name}은 크기가 다른 사진에서 편집했습니다. 레이어는 같은 자리에 놓입니다.',
+  'The photo changed': '사진이 바뀌었습니다',
+  '{name} was saved again since you edited it. Your layers are on it as it is now.':
+    '편집한 뒤 {name}이 다시 저장되었습니다. 레이어를 지금의 사진 위에 올렸습니다.',
+  'Its settings are damaged.': '설정이 손상되었습니다.',
+  'Pick the photo again': '사진 다시 고르기',
+  '{name} isn’t where it was. Pick it again, and your layers go back on it.':
+    '{name}이 있던 자리에 없습니다. 다시 고르면 레이어가 그 위에 돌아갑니다.',
+  '{device} keeps your layers, never a copy of your photo. Pick {name} again, and your layers go back on it.':
+    '{device}에는 레이어만 남고 사진 사본은 남지 않습니다. {name}을 다시 고르면 레이어가 그 위에 돌아갑니다.',
+  'Not now': '나중에',
+  'Pick the photo': '사진 고르기',
+};
