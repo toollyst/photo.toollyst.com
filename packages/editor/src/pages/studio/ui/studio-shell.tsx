@@ -5,6 +5,7 @@ import { getTool } from '@photo/engine-tools';
 import { useEffect } from 'react';
 
 import { usePhotoStore } from '../../../entities/photo';
+import { loadWorks } from '../../../entities/work';
 import { downloadSvg } from '../../../features/download-image';
 import { saveSample } from '../../../features/making';
 import {
@@ -16,8 +17,9 @@ import {
 } from '../../../features/open-photo';
 import { importSharedRecipe } from '../../../features/presets';
 import { startProposalSync } from '../../../features/proposal';
+import { FeedbackDialog } from '../../../features/send-feedback';
 import { useUndoRedoShortcuts } from '../../../features/undo-redo';
-import { startWorkSync } from '../../../features/works';
+import { migratePhotoHistory, startWorkSync } from '../../../features/works';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 import { Place, panels } from '../../../shared/panels';
@@ -67,6 +69,12 @@ export function StudioShell({
   useEffect(() => startProposalSync(), []);
   // Each open photo's work is kept as it changes: Home's Recent.
   useEffect(() => startWorkSync(), []);
+  // The old photo history becomes works once, then Recent shows them.
+  useEffect(() => {
+    void migratePhotoHistory().then((made) => {
+      if (made) void loadWorks();
+    });
+  }, []);
   // A recipe someone sent as a link joins this browser's recipes.
   useEffect(() => {
     const open = () => void importSharedRecipe(() => false);
@@ -105,6 +113,7 @@ export function StudioShell({
       {panels().map((panel) =>
         panel.overlay ? <panel.overlay key={panel.id} /> : null,
       )}
+      <FeedbackDialog />
     </div>
   );
 }
