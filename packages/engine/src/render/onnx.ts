@@ -1,5 +1,5 @@
-import { modelById } from '../models/catalog';
-import { forgetModel, modelFiles } from './models';
+import { modelById, onWebgpu } from '../models/catalog';
+import { forgetModel, modelFiles, workerAbilities } from './models';
 
 /*
  * Worker only. ONNX models run by ONNX Runtime Web: on WebGPU when the model
@@ -76,7 +76,8 @@ export function onnxSession(
     pending = (async () => {
       const { model, files } = await modelFiles(item);
       // The main thread picked a model this worker can run.
-      const gpu = Boolean(modelById(model)?.needs?.includes('webgpu'));
+      const entry = modelById(model);
+      const gpu = Boolean(entry && onWebgpu(entry, await workerAbilities()));
       const ort = await runtime(gpu);
       const session = await ort.InferenceSession.create(files[0], {
         executionProviders: gpu ? ['webgpu'] : ['wasm'],

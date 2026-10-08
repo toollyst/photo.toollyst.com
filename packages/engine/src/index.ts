@@ -247,6 +247,7 @@ export {
   canRun,
   currentModel,
   FACE_LANDMARKER,
+  LAMA,
   MODEL_ITEMS,
   MODEL_LICENSES,
   MODELS,
@@ -264,6 +265,7 @@ export {
   modelFolder,
   modelItem,
   modelPath,
+  onWebgpu,
   U2NETP,
 } from './models';
 export {

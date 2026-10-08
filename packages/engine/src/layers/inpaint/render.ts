@@ -4,6 +4,7 @@ import { alphaOf, canvasOf, samplePicture } from '../../render/retouch';
 import { inpaint as fill } from '../../retouch/patch-match';
 import { boundsOf, clipBox } from '../../retouch/pixels';
 import type { LayerRenderer } from '../define';
+import { modelFill } from './model-fill';
 import type { inpaint } from './spec';
 
 /**
@@ -38,15 +39,18 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
       'The area to fill is too large. Fill at most half the picture.',
     );
   }
-  context.status('Filling the area…');
+  const byModel = props.fill === 'model';
+  if (!byModel) context.status('Filling the area…');
   const room = Math.ceil(Math.max(bounds.width, bounds.height) * props.around);
   const area = clipBox(
-    {
-      x: bounds.x - room,
-      y: bounds.y - room,
-      width: bounds.width + 2 * room,
-      height: bounds.height + 2 * room,
-    },
+    byModel
+      ? squareAround(bounds, room, width, height)
+      : {
+          x: bounds.x - room,
+          y: bounds.y - room,
+          width: bounds.width + 2 * room,
+          height: bounds.height + 2 * room,
+        },
     width,
     height,
   );
@@ -63,11 +67,14 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
     const from = (y + area.y) * width + area.x;
     own.set(hole.subarray(from, from + area.width), y * area.width);
   }
-  const filled = fill(
-    { width: area.width, height: area.height, data: picture.data },
-    own,
-    { seed: props.seed },
-  );
+  const cropped = {
+    width: area.width,
+    height: area.height,
+    data: picture.data,
+  };
+  const filled = byModel
+    ? await modelFill(cropped, own, context.status)
+    : fill(cropped, own, { seed: props.seed });
   // Only the fill: the rest stays clear, over the photo as it is.
   for (let i = 0; i < own.length; i++) {
     if (!own[i]) filled.data[i * 4 + 3] = 0;
@@ -76,3 +83,25 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
   outContext.drawImage(canvasOf(filled), area.x, area.y);
   return out;
 };
+
+/**
+ * A square around the hole, `room` past its longer side, moved (not cut)
+ * to stay on the picture where it can: the model sees a square, so the
+ * picture isn't stretched on the way in.
+ */
+function squareAround(
+  bounds: { x: number; y: number; width: number; height: number },
+  room: number,
+  width: number,
+  height: number,
+) {
+  const side = Math.max(bounds.width, bounds.height) + 2 * room;
+  const place = (start: number, length: number, most: number) =>
+    Math.max(0, Math.min(most - side, start + length / 2 - side / 2));
+  return {
+    x: Math.round(place(bounds.x, bounds.width, width)),
+    y: Math.round(place(bounds.y, bounds.height, height)),
+    width: side,
+    height: side,
+  };
+}

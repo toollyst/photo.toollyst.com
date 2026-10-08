@@ -3,6 +3,7 @@ export {
   canRun,
   currentModel,
   FACE_LANDMARKER,
+  LAMA,
   MODEL_ITEMS,
   MODEL_LICENSES,
   MODELS,
@@ -15,6 +16,7 @@ export {
   modelById,
   modelBytes,
   modelItem,
+  onWebgpu,
   U2NETP,
 } from './catalog';
 export {

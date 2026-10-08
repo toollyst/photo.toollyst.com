@@ -4,6 +4,7 @@ import {
   BIREFNET_LITE,
   canRun,
   currentModel,
+  LAMA,
   MODEL_ITEMS,
   MODEL_LICENSES,
   MODELS,
@@ -12,6 +13,7 @@ import {
   modelFile,
   modelItem,
   modelPath,
+  onWebgpu,
   U2NETP,
 } from '../../src/models';
 import { sha256 } from '../../src/models/fetch';
@@ -67,6 +69,14 @@ describe('the model catalog', () => {
     expect(currentModel(cutout, { webgpu: true })).toBe(BIREFNET_LITE);
     expect(currentModel(cutout, { webgpu: false })).toBe(U2NETP);
     expect(currentModel(cutout)).toBe(U2NETP);
+  });
+
+  it('runs a model on WebGPU when it needs it, or runs faster there and the device has it', () => {
+    expect(onWebgpu(BIREFNET_LITE)).toBe(true);
+    expect(onWebgpu(U2NETP, { webgpu: true })).toBe(false);
+    expect(onWebgpu(LAMA, { webgpu: true })).toBe(true);
+    expect(onWebgpu(LAMA, { webgpu: false })).toBe(false);
+    expect(canRun(LAMA)).toBe(true);
   });
 });
 

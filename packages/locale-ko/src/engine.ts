@@ -456,6 +456,15 @@ export const engine: Messages = {
   'Content-aware fill': '내용 인식 채우기',
   'Removes what is in the masked area, filling it from the picture around it. Set the area with the mask: a rectangle, an ellipse or brush strokes.':
     '마스크 영역의 내용을 지우고 둘레의 그림으로 채웁니다. 영역은 마스크로 정합니다: 사각형, 타원, 브러시 획.',
+  'Fill with': '채우는 방식',
+  'The model draws what was behind it, large areas too; it is downloaded once. Texture repeats what is around it.':
+    '모델은 가려진 뒤쪽을 그려 넓은 영역도 채우며, 한 번만 받습니다. 질감은 둘레를 되풀이합니다.',
+  'Texture around it': '둘레 질감',
+  'Remove model': '지우기 모델',
+  'Loading the remove model…': '지우기 모델 불러오는 중…',
+  'Removing…': '지우는 중…',
+  'Couldn’t load the remove model. Check your connection and try again.':
+    '지우기 모델을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
   'Look around': '참고 범위',
   'How far around the area the fill takes texture from, in times its size.':
     '채우기가 질감을 가져오는 범위이며, 영역 크기의 배수입니다.',

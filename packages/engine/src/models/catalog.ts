@@ -52,6 +52,8 @@ export type ModelEntry = {
   runner: ModelRunner;
   /** What the device must have to run it; a device without uses a later model of the item. */
   needs?: readonly (keyof ModelAbilities)[];
+  /** What it runs faster with when the device has it; it runs without too. */
+  faster?: readonly (keyof ModelAbilities)[];
   files: readonly ModelFile[];
 };
 
@@ -135,6 +137,31 @@ export const U2NETP: ModelEntry = {
   ],
 };
 
+/**
+ * Big LaMa (Apache-2.0), exported to ONNX with its Fourier units as plain
+ * operators, at 512 px: fills a hole from what is around it, large ones too.
+ * Runs on every device; on WebGPU a fill takes about 2 s, on the CPU 16 s.
+ */
+export const LAMA: ModelEntry = {
+  id: 'lama-512-f32-1',
+  item: 'erase',
+  model: 'Big LaMa (512)',
+  license: 'Apache-2.0',
+  licenseUrl:
+    'https://huggingface.co/Carve/LaMa-ONNX/blob/c3c0c9e468934d62e79c329e35d82dd09ff8c444/README.md',
+  runner: 'onnx',
+  faster: ['webgpu'],
+  files: [
+    {
+      name: 'model.onnx',
+      url: 'https://huggingface.co/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx',
+      sha256:
+        '1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6',
+      bytes: 208_044_816,
+    },
+  ],
+};
+
 /** Every item, in the order a list of downloads shows them. */
 export const MODEL_ITEMS: readonly ModelItem[] = [
   {
@@ -150,6 +177,13 @@ export const MODEL_ITEMS: readonly ModelItem[] = [
     does: 'Remove or blur the background, select the subject',
     features: ['Remove Background', 'Select Subject'],
     models: [BIREFNET_LITE, U2NETP],
+  },
+  {
+    id: 'erase',
+    name: 'Remove',
+    does: 'Remove people and things, filling where they were',
+    features: ['Remove Tool', 'Content-Aware Fill'],
+    models: [LAMA],
   },
 ];
 
@@ -167,6 +201,11 @@ export const modelById = (id: string) =>
 /** True when a device with these abilities can run the model. */
 export const canRun = (model: ModelEntry, can: ModelAbilities = {}) =>
   (model.needs ?? []).every((need) => can[need]);
+
+/** True when the model runs on WebGPU on a device with these abilities. */
+export const onWebgpu = (model: ModelEntry, can: ModelAbilities = {}) =>
+  Boolean(model.needs?.includes('webgpu')) ||
+  Boolean(can.webgpu && model.faster?.includes('webgpu'));
 
 /** The model an item uses now on a device with these abilities: the first it can run. */
 export const currentModel = (item: ModelItem, can: ModelAbilities = {}) =>

@@ -5,7 +5,8 @@ import { SAMPLE_PROP } from '../retouch';
 /**
  * The area to fill is the layer's mask, so whatever can make a mask (a
  * frame, brush strokes, the subject, and selections and paths as they come)
- * can say what to remove.
+ * can say what to remove. It is filled by the erase model (Remove) or from
+ * the texture around it, with nothing to download (Content-Aware Fill).
  */
 export const inpaint = defineLayer({
   kind: 'inpaint',
@@ -16,6 +17,16 @@ export const inpaint = defineLayer({
   retouch: true,
   overlay: true,
   props: {
+    fill: prop.select({
+      label: 'Fill with',
+      hint: 'The model draws what was behind it, large areas too; it is downloaded once. Texture repeats what is around it.',
+      options: [
+        { value: 'texture', label: 'Texture around it' },
+        { value: 'model', label: 'Remove model' },
+      ],
+      // Fills made before the model keep theirs.
+      default: 'texture',
+    }),
     around: prop.number({
       label: 'Look around',
       hint: 'How far around the area the fill takes texture from, in times its size.',
@@ -33,6 +44,7 @@ export const inpaint = defineLayer({
       min: 1,
       max: 99,
       step: 1,
+      visible: (values) => values.fill !== 'model',
     }),
     sample: SAMPLE_PROP,
   },
