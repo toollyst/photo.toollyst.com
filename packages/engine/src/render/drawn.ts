@@ -2,9 +2,9 @@ import type { Size } from '../core/types';
 import { createCanvas } from './canvas';
 
 /*
- * Pixels cut to where something is drawn on them: baked layers and an SVG's
- * see-through pictures. `cropToDrawn` is worker only; `drawnBox` is plain
- * arithmetic on RGBA bytes.
+ * Pixels cut to where something is drawn on them: baked layers and a vector
+ * file's see-through pictures. `cutToDrawn` and `cropToDrawn` are worker
+ * only; `drawnBox` is plain arithmetic on RGBA bytes.
  */
 
 /** A box in pixels of the picture it was cut from. */
@@ -63,14 +63,11 @@ export function drawnBox(
 }
 
 /**
- * The pixels cut to what is drawn on them (see `drawnBox`), as a PNG, with
- * the box and the size of the picture it was cut from; null when nothing is
- * drawn.
+ * The pixels cut to what is drawn on them (see `drawnBox`), on a canvas of
+ * their own, with the box and the size of the picture they were cut from;
+ * null when nothing is drawn.
  */
-export async function cropToDrawn(
-  bitmap: ImageBitmap,
-  least = 0,
-): Promise<{ png: Blob; box: DrawnBox; frame: Size } | null> {
+export function cutToDrawn(bitmap: ImageBitmap, least = 0) {
   const { width, height } = bitmap;
   const [canvas, context] = createCanvas(width, height);
   context.drawImage(bitmap, 0, 0);
@@ -79,9 +76,20 @@ export async function cropToDrawn(
   if (!box) return null;
   const [cut, cutContext] = createCanvas(box.width, box.height);
   cutContext.drawImage(canvas, -box.x, -box.y);
+  const frame: Size = { width, height };
+  return { canvas: cut, context: cutContext, box, frame };
+}
+
+/** `cutToDrawn` as a PNG (baked layers, an SVG's see-through pictures). */
+export async function cropToDrawn(
+  bitmap: ImageBitmap,
+  least = 0,
+): Promise<{ png: Blob; box: DrawnBox; frame: Size } | null> {
+  const cut = cutToDrawn(bitmap, least);
+  if (!cut) return null;
   return {
-    png: await cut.convertToBlob({ type: 'image/png' }),
-    box,
-    frame: { width, height },
+    png: await cut.canvas.convertToBlob({ type: 'image/png' }),
+    box: cut.box,
+    frame: cut.frame,
   };
 }
