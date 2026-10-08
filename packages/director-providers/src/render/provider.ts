@@ -61,22 +61,23 @@ export type RenderDeps = PhotoAccess & {
 
 /**
  * `svg`: the design as an SVG file, as Download as SVG makes it; `project`:
- * the project file Save project makes; else the usual file.
+ * the project file Save project makes; `psd`: a Photoshop file; else the
+ * usual file.
  */
-export type FileFormat = 'svg' | 'project' | null;
+export type FileFormat = 'svg' | 'project' | 'psd' | null;
 
 export const FileFormatInput = z
-  .enum(['svg', 'project'])
+  .enum(['svg', 'project', 'psd'])
   .nullable()
   .describe(
-    'null: the file Download saves. "svg": shapes, paths and fills on top as vectors, text and pictures on top as pictures of their own, the rest as one picture. "project": a .toollyst file, every layer editable (open_file opens it).',
+    'null: the file Download saves. "svg": shapes, paths and fills on top as vectors, text and pictures on top as pictures of their own, the rest as one picture. "project": a .toollyst file, every layer editable (open_file opens it). "psd": a Photoshop file, a layer per layer, and the whole picture.',
   );
 
 /** How big the finished image is. */
 export const SaveFor = z
   .enum(['original', 'instagram', 'small'])
   .describe(
-    'Image size: full, 1080 px wide, or small for chats. Not for a PDF, ZIP, SVG or project.',
+    'Image size: full, 1080 px wide, or small for chats. Not for a PDF, ZIP, SVG, project or PSD.',
   );
 
 /** A finished file handed to the agent. */

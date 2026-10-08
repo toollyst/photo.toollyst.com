@@ -21,6 +21,7 @@ const IMAGE_TYPES = {
   'image/avif': 'avif',
   'image/heic': 'heic',
   'image/svg+xml': 'svg',
+  'image/vnd.adobe.photoshop': 'psd',
 } as const;
 
 /** SVG given as markup, or its bytes as base64 (UTF-8). */

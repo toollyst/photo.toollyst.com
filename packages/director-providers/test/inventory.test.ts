@@ -245,7 +245,11 @@ const CAPABILITIES: {
     tool: 'new_canvas',
     names: ['width', 'height', 'background'],
   },
-  { what: 'open a picture brought along', tool: 'open_image', names: ['data'] },
+  {
+    what: 'open a picture brought along',
+    tool: 'open_image',
+    names: ['data', 'image/vnd.adobe.photoshop'],
+  },
   { what: 'duplicate a photo', tool: 'duplicate_photo' },
   { what: 'rename a photo', tool: 'rename_photo' },
   {
@@ -256,7 +260,14 @@ const CAPABILITIES: {
   {
     what: 'the finished file, in every format and size',
     tool: 'export',
-    names: ['"original"', '"instagram"', '"small"', '"svg"', '"project"'],
+    names: [
+      '"original"',
+      '"instagram"',
+      '"small"',
+      '"svg"',
+      '"project"',
+      '"psd"',
+    ],
   },
   { what: 'check by numbers', tool: 'check' },
   { what: 'how the editor stands', tool: 'get_workspace' },
@@ -279,7 +290,7 @@ const CAPABILITIES: {
   {
     what: 'save the finished file on the computer',
     tool: 'save_file',
-    names: ['path', '"svg"', '"project"'],
+    names: ['path', '"svg"', '"project"', '"psd"'],
     desktop: true,
   },
 ];
