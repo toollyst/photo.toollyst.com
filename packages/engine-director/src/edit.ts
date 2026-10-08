@@ -1,5 +1,6 @@
 import {
   type AnyTool,
+  type Area,
   defaultValues,
   type FormValues,
   fieldSpec,
@@ -24,6 +25,8 @@ export type Edit<Result = undefined> = {
   /** Left out, the groups stay as they are. */
   groups?: Record<string, StepGroup>;
   selection: Selection;
+  /** The area selection after it: left out, it stays; null clears it. */
+  area?: Area | null;
   /** Edits with the same key close together merge into one undo entry. */
   key?: string;
   /**
@@ -81,17 +84,25 @@ export function validSelection(
  */
 export function settle(
   photo: PhotoDocument,
-  edit: Pick<Edit<unknown>, 'steps' | 'groups' | 'selection'>,
+  edit: Pick<Edit<unknown>, 'steps' | 'groups' | 'selection' | 'area'>,
 ): PhotoDocument {
   const next = edit.groups ?? photo.groups;
   const steps = boardsFirst(inZoneOrder(edit.steps), next);
   const groups = liveGroups(next, steps);
+  const area = edit.area === undefined ? photo.area : edit.area;
   return {
     steps,
     groups,
     selection: validSelection(edit.selection, steps, groups),
+    ...(area ? { area } : {}),
   };
 }
+
+/** Whether two documents have the same area selection. */
+export const sameArea = (
+  a: Pick<PhotoDocument, 'area'>,
+  b: Pick<PhotoDocument, 'area'>,
+) => stableStringify(a.area ?? null) === stableStringify(b.area ?? null);
 
 /** Whether two documents have the same steps and groups (the selection aside). */
 export const sameSteps = (

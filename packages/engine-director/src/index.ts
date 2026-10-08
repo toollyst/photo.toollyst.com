@@ -5,6 +5,28 @@
 
 export { type Alignment, alignSteps, placedBox } from './align';
 export {
+  type AreaChange,
+  type AreaFill,
+  type AreaMask,
+  type AreaTools,
+  areaFillFor,
+  areaJob,
+  areaMaskFor,
+  areaPath,
+  type Combine,
+  clearArea,
+  copyArea,
+  copyPlan,
+  eraseInArea,
+  erasePlan,
+  featherArea,
+  fillArea,
+  invertArea,
+  maskWithArea,
+  selectArea,
+  simpleAreaMask,
+} from './area';
+export {
   type Bake,
   type Baked,
   type BakePlan,
@@ -15,6 +37,14 @@ export {
   stepAssets,
 } from './bake';
 export {
+  clippedBy,
+  clippedLayers,
+  clipSourceId,
+  clipTo,
+  maskStepOf,
+  releaseClip,
+} from './clip';
+export {
   type DocumentDiff,
   diffDocuments,
   type EditedStep,
@@ -23,6 +53,7 @@ export type { PhotoDocument, Selection, Step, StepGroup } from './document';
 export {
   type Edit,
   photoFields,
+  sameArea,
   sameSteps,
   settle,
   validSelection,
@@ -52,7 +83,7 @@ export {
   ungroup,
   updateStepValues,
 } from './edits';
-export { drawsVectors, jobOf, jobsOf, stepRefs } from './jobs';
+export { clipJobs, drawsVectors, jobOf, jobsOf, stepRefs } from './jobs';
 export { addLayer, nextLayerName } from './layers';
 export {
   type LayoutFinding,

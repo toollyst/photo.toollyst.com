@@ -1,4 +1,4 @@
-import type { Knobs, ToolRequest } from '@photo/engine';
+import type { Area, Knobs, ToolRequest } from '@photo/engine';
 
 /** One tool applied to a photo: the tool's filled-in form. */
 export type Step = ToolRequest & {
@@ -61,4 +61,10 @@ export type PhotoDocument = {
   steps: Step[];
   groups: Record<string, StepGroup>;
   selection: Selection;
+  /**
+   * The area selected on the picture (marquee, lasso, subject …), as the
+   * marching ants show it: not part of the output, but undone and redone
+   * with the rest. None when nothing is selected.
+   */
+  area?: Area;
 };
