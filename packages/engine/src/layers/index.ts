@@ -19,6 +19,7 @@ import { halftone } from './halftone/spec';
 import { hue } from './hue/spec';
 import { image } from './image/spec';
 import { levels } from './levels/spec';
+import { liquify } from './liquify/spec';
 import { lut } from './lut/spec';
 import { mirror } from './mirror/spec';
 import { mixer } from './mixer/spec';
@@ -67,6 +68,7 @@ export const layerSpecs = {
   sketch,
   glitch,
   mirror,
+  liquify,
   grain,
   vignette,
   image,

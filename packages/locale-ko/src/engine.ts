@@ -471,6 +471,13 @@ export const engine: Messages = {
   'Pixels kept as they are, made by merging or rasterizing layers. Move, resize or turn them like an image.':
     '레이어를 병합하거나 래스터화해서 만든 픽셀을 그대로 둡니다. 이미지처럼 옮기고, 크기를 바꾸고, 돌리세요.',
 
+  // liquify
+  Liquify: '유동화',
+  'Pushes, swells, pinches or twirls the picture under it with brush strokes. Restore strokes bring it back.':
+    '브러시 획으로 아래 그림을 밀고, 부풀리고, 오므리고, 돌립니다. 복원 획은 원래대로 되돌립니다.',
+  'Each stroke pushes, swells, pinches, twirls or restores the picture.':
+    '획마다 그림을 밀거나, 부풀리거나, 오므리거나, 돌리거나, 되돌립니다.',
+
   // path
   Path: '패스',
   'Draws a vector path, as a pen tool makes it: straight and curved lines, open or closed, filled and outlined.':

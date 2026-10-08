@@ -1,3 +1,4 @@
+import { placementExtras } from './placement';
 import type { Placement, Rect, Size } from './types';
 
 export const FULL_RECT: Rect = { x: 0, y: 0, width: 1, height: 1 };
@@ -37,7 +38,11 @@ export function clampRect(rect: Rect, min = 0.01): Rect {
   };
 }
 
-/** Keeps an overlay's box a sensible size, near the image, turned −180–180°. */
+/**
+ * Keeps an overlay's box a sensible size, near the image, turned −180–180°.
+ * Its mirror, slant, corners and warp stay when they are valid and do
+ * something, and are left out otherwise (`placementExtras`).
+ */
 export function clampPlacement(placement: Placement): Placement {
   const width = clamp(placement.width, 0.01, 4);
   const height = clamp(placement.height, 0.01, 4);
@@ -48,10 +53,14 @@ export function clampPlacement(placement: Placement): Placement {
     width,
     height,
     rotation: Math.round(turned * 10) / 10,
+    ...placementExtras(placement),
   };
 }
 
-/** An overlay's box in pixels of `image`: its center, size and angle in radians. */
+/**
+ * An overlay's box in pixels of `image`: its center, size and angle in
+ * radians. Draw in it with `placeContext`, which also mirrors and slants.
+ */
 export function placementBox(placement: Placement, image: Size) {
   const width = placement.width * image.width;
   const height = placement.height * image.height;

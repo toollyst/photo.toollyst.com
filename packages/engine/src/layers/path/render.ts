@@ -1,4 +1,5 @@
 import { placementBox } from '../../core/geometry';
+import { placeContext } from '../../core/placement';
 import { tracePath } from '../../core/vector-path';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
@@ -13,8 +14,7 @@ export const renderPath: LayerRenderer<typeof path.props> = (input, props) => {
   const h = box.height;
   const line = (props.strokeWidth / 100) * Math.min(input.width, input.height);
 
-  ctx.translate(box.cx, box.cy);
-  ctx.rotate(box.angle);
+  placeContext(ctx, props.placement, input);
   const shape = new Path2D();
   // 0–1 in the box to pixels around its centre.
   tracePath(shape, props.path, (point) => ({

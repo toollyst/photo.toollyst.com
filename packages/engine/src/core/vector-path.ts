@@ -1,4 +1,4 @@
-import { placementBox } from './geometry';
+import { applyAffine, invertAffine, placementAffine } from './placement';
 import type { Placement, Rect, Size } from './types';
 
 /*
@@ -152,28 +152,23 @@ export function pathInto(path: PathData, rect: Rect): PathData {
   }));
 }
 
-/** A point in a layer's box (0–1, turned with the box) in 0–1 units of the image. */
+/**
+ * A point in a layer's box (0–1, turned, slanted and mirrored with the box)
+ * in 0–1 units of the image.
+ */
 export function boxToImage(point: PathXY, box: Placement, image: Size): PathXY {
-  const { cx, cy, width, height, angle } = placementBox(box, image);
-  const lx = (point.x - 0.5) * width;
-  const ly = (point.y - 0.5) * height;
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  return {
-    x: (cx + lx * cos - ly * sin) / image.width,
-    y: (cy + lx * sin + ly * cos) / image.height,
-  };
+  const [x, y] = applyAffine(placementAffine(box, image), point.x, point.y);
+  return { x: x / image.width, y: y / image.height };
 }
 
-/** A point in 0–1 units of the image in a layer's box (0–1, turned with the box). */
+/** A point in 0–1 units of the image in a layer's box (0–1, as `boxToImage` takes it). */
 export function imageToBox(point: PathXY, box: Placement, image: Size): PathXY {
-  const { cx, cy, width, height, angle } = placementBox(box, image);
-  const dx = point.x * image.width - cx;
-  const dy = point.y * image.height - cy;
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  return {
-    x: round5((dx * cos + dy * sin) / (width || 1) + 0.5),
-    y: round5((-dx * sin + dy * cos) / (height || 1) + 0.5),
-  };
+  const inverse = invertAffine(placementAffine(box, image));
+  if (!inverse) return { x: 0.5, y: 0.5 };
+  const [x, y] = applyAffine(
+    inverse,
+    point.x * image.width,
+    point.y * image.height,
+  );
+  return { x: round5(x), y: round5(y) };
 }
