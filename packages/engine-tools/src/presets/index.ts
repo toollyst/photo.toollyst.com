@@ -21,6 +21,7 @@ import {
   HeartIcon,
   HourglassIcon,
   IdCardIcon,
+  LampIcon,
   MailIcon,
   MessageSquareIcon,
   MonitorPlayIcon,
@@ -442,6 +443,31 @@ export const presets: readonly PresetDefinition[] = [
         knobs: {
           shadows: { label: 'Dark areas', ends: ['Deeper', 'Lifted'] },
           highlights: { label: 'Sky', ends: ['Pulled back', 'Brighter'] },
+        },
+      },
+    ],
+  }),
+  definePreset({
+    id: 'low-light-rescue',
+    categories: ['portrait', 'food'],
+    name: 'Low-Light Rescue',
+    description:
+      'Cleans the grain out of a dark indoor or night photo, then lifts the shadows and warms it a little.',
+    icon: LampIcon,
+    steps: [
+      {
+        toolId: 'reduce-noise',
+        values: { strength: 100 },
+        knobs: {
+          strength: { label: 'Clean up', ends: ['Some grain', 'Clean'] },
+        },
+      },
+      {
+        toolId: 'adjust-colors',
+        values: { exposure: 15, shadows: 45, blacks: 8, temperature: 8 },
+        knobs: {
+          shadows: { label: 'Dark areas', ends: ['Deeper', 'Lifted'] },
+          temperature: { label: 'Warmth', ends: ['Cool', 'Warm'] },
         },
       },
     ],

@@ -733,6 +733,11 @@ export const tools: Messages = {
   Lifted: '더 환하게',
   Sky: '하늘',
   'Pulled back': '덜 밝게',
+  'Low-Light Rescue': '어두운 사진 살리기',
+  'Cleans the grain out of a dark indoor or night photo, then lifts the shadows and warms it a little.':
+    '어두운 실내·야간 사진의 노이즈를 걷어 낸 뒤 그림자를 밝히고 조금 따뜻하게 합니다.',
+  'Clean up': '깨끗하게',
+  'Some grain': '조금 남김',
   'Golden Hour': '골든 아워',
   'Warmer light with richer, brighter oranges and yellows, like the hour before sunset.':
     '해 지기 한 시간 전처럼 빛은 더 따뜻하게, 주황과 노랑은 더 진하고 밝게 합니다.',
