@@ -99,6 +99,7 @@ export {
   selectionMask,
 } from './features/area-selection';
 export {
+  BRUSH_SIZE,
   BrushHandles,
   boundsOf,
   CanvasPicker,
@@ -115,6 +116,7 @@ export {
   placedItems,
   RectHandles,
   TransformHandles,
+  useBrush,
   useMaskOverlay,
 } from './features/canvas-handles';
 export {
