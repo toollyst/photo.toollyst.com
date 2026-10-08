@@ -1,6 +1,8 @@
 // The Node side of the desktop app's files: what its main process answers
 // when the window reads or writes (DesktopFiles). Paths stay inside the
-// folder it is given; nothing outside it can be named.
+// folder it is given; nothing outside it can be named. Documents (project
+// files) are written where the person picked or opened them, and nowhere
+// else without asking.
 import {
   mkdir,
   readdir,
@@ -83,6 +85,46 @@ export function createDiskFiles(root: string): DesktopFiles {
         if (missing(error)) return 0;
         throw error;
       }
+    },
+  };
+}
+
+/** Writes a whole file, never a half one: beside it first, then swapped in. */
+async function writeWhole(path: string, data: Uint8Array) {
+  const temporary = `${path}.writing`;
+  await writeFile(temporary, data);
+  await rename(temporary, path);
+}
+
+/**
+ * Where the window may save documents (DesktopBridge.saveDocument): a path
+ * the person picked in the save dialog or opened is written again without
+ * asking; anything else goes through `pick` (the save dialog), so the
+ * window never names a place on its own.
+ */
+export function createDocumentWriter({
+  pick,
+}: {
+  /** Asks the person where to save; null when they cancel. */
+  pick: (fileName: string) => Promise<string | null>;
+}) {
+  const known = new Set<string>();
+  return {
+    /** A document the person opened: it may be saved back there. */
+    allow(path: string) {
+      known.add(resolve(path));
+    },
+    async save(
+      fileName: string,
+      data: Uint8Array,
+      path: string | null,
+    ): Promise<string | null> {
+      const target =
+        path && known.has(resolve(path)) ? resolve(path) : await pick(fileName);
+      if (!target) return null;
+      await writeWhole(target, data);
+      known.add(resolve(target));
+      return resolve(target);
     },
   };
 }

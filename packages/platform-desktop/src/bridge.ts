@@ -22,6 +22,16 @@ export type DesktopBridge = {
   files: DesktopFiles;
   /** Opens the save dialog and writes the file there; false when canceled. */
   saveFile(fileName: string, data: Uint8Array): Promise<boolean>;
+  /**
+   * Writes a document (a project file) to `path` when the person picked or
+   * opened it there, else where they pick in the save dialog. Returns the
+   * path written, or null when they cancel.
+   */
+  saveDocument(
+    fileName: string,
+    data: Uint8Array,
+    path: string | null,
+  ): Promise<string | null>;
   writeClipboard(text: string): Promise<void>;
   /** A JPEG of the app's window, the longer side at most `longestSide`. */
   captureWindow(longestSide: number): Promise<WindowPicture>;
@@ -36,7 +46,13 @@ export type DesktopBridge = {
 };
 
 /** A file as it crosses from the app to the window. */
-export type OpenedFile = { name: string; type: string; data: Uint8Array };
+export type OpenedFile = {
+  name: string;
+  type: string;
+  data: Uint8Array;
+  /** Where a document (a project file) lives, to save it back there. */
+  path?: string;
+};
 
 declare global {
   interface Window {

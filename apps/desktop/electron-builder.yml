@@ -11,9 +11,13 @@ files:
   - dist/**
   - out/**
   - package.json
-# Finder's "Open With" lists the app for photos and .cube looks
+# Finder's "Open With" lists the app for photos, its projects and .cube looks
 # (electron/open-files.ts opens them).
 fileAssociations:
+  - ext: toollyst
+    name: Toollyst project
+    role: Editor
+    mimeType: application/vnd.toollyst.project+zip
   - ext: [jpg, jpeg, png, webp, gif, avif, heic, heif]
     name: Photo
     role: Editor

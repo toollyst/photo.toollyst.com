@@ -36,6 +36,8 @@ const bridge: DesktopBridge = {
   },
   saveFile: (fileName, data) =>
     ipcRenderer.invoke(CHANNELS.saveFile, fileName, data),
+  saveDocument: (fileName, data, path) =>
+    ipcRenderer.invoke(CHANNELS.saveDocument, fileName, data, path),
   writeClipboard: (text) => ipcRenderer.invoke(CHANNELS.writeClipboard, text),
   onMenuCommand(listener) {
     menuListeners.add(listener);

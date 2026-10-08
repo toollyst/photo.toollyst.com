@@ -89,6 +89,7 @@ desktop 앱의 목표는 포토샵과 일러스트레이터를 하나로 합치�
 
 - **F1 확대·이동**(2026-10-08): ⌘+/⌘−/⌘0/⌘1, ⌘-스크롤·핀치(포인터 쪽으로), 스크롤·Space로 이동. 그림과 화면이 만나는 곳을 `ImageStage`의 상자 하나로 두어 모든 오버레이와 눈금자가 따라오고, 확대하면 원본 픽셀까지 보이는 부분만 그림. Quick은 그대로. 보이는 컨트롤(배율, 손·돋보기 도구)은 화면을 설계할 때 놓음(`zoomStage`, `useStageView`, `ImageStage`의 `hand`).
 - **F1 여러 개 함께 옮기기·그룹째 변형**(2026-10-08): 상자로 고르기(marquee), 고른 것들이나 판을 감싸는 상자 하나로 옮기기·크기·회전, 방향키, Undo 한 번(`transformSteps`), MCP `transform`.
+- **F1 그림 조각·굽기·프로젝트 파일(2026-10-08)**: 문서에는 에셋 id만(`prop.asset`, Pixels 레이어 `layer:bitmap`), 파일은 에디터가 갖고 워커가 id로 캐시, 기록(FileStore)과 프로젝트 파일에 같이 저장. 병합(⌘E)·래스터화·보이는 것 새 레이어로(⌥⇧⌘E)는 `bakePlan` → 워커 `bake` → `bakeLayers`(Undo 하나). `.toollyst`(ZIP: 버전 있는 manifest, 원본, 에셋; 문서·파일 구조 migration), 플랫폼 `DocumentFiles`(desktop은 고른 곳·연 곳에 다시 저장), Finder·드롭으로 열기, MCP `layer`의 merge·rasterize·stamp와 `export`·`save_file`의 `format: "project"`. 화면(버튼·키·메뉴)은 새 Pro·Quick·AI 화면에서 붙임: `bakeLayers`·`bakePhoto`·`canBake`, `saveProject`·`projectFile`·`openProject`.
 
 ## 4. 사용자가 정할 것
 

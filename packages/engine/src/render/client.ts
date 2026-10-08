@@ -1,6 +1,7 @@
 import type { Size } from '../core/types';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type {
+  BakeReport,
   EngineConfig,
   FrameKey,
   OutputReport,
@@ -47,6 +48,8 @@ const pending = new Map<number, Pending>();
 const runs = new Map<string, Run>();
 const revisions = new Map<string, number>();
 const sources = new Map<string, { blob: Blob; info: Promise<SourceInfo> }>();
+/** Assets the worker has, sent again if it starts over. */
+const assets = new Map<string, Blob>();
 
 const MB = 1024 * 1024;
 
@@ -144,6 +147,9 @@ function connect(): Worker {
   for (const [photoId, { blob }] of sources) {
     post({ type: 'open', photoId, blob });
   }
+  for (const [assetId, blob] of assets) {
+    post({ type: 'asset', assetId, blob });
+  }
   return next;
 }
 
@@ -239,6 +245,44 @@ export const renderEngine = {
    * layers on top as vectors, the rest as pictures.
    */
   svg: (photoId: string) => ask<Blob>((id) => ({ type: 'svg', id, photoId })),
+
+  /**
+   * Gives the worker an asset (kept pixels) the layers draw by id, or
+   * forgets it (`null`). An id always means the same pixels.
+   */
+  asset(assetId: string, blob: Blob | null) {
+    if (blob) {
+      if (assets.get(assetId) === blob) return;
+      assets.set(assetId, blob);
+    } else {
+      if (!assets.has(assetId)) return;
+      assets.delete(assetId);
+    }
+    // A worker that starts later gets every asset as it starts.
+    if (worker) post({ type: 'asset', assetId, blob });
+  },
+
+  /**
+   * Draws steps into pixels of their own, at full size: `draw` over the
+   * result of `under` (the photo's steps below them), or over a clear
+   * picture when `clear`. Null when they draw nothing.
+   */
+  bake: (
+    photoId: string,
+    {
+      under,
+      draw,
+      clear,
+    }: { under: StepJob[]; draw: StepJob[]; clear: boolean },
+  ) =>
+    ask<BakeReport | null>((id) => ({
+      type: 'bake',
+      id,
+      photoId,
+      under,
+      draw,
+      clear,
+    })),
 
   /** Ends a run's wait to settle, so it computes at full size now. */
   flush(photoId: string) {

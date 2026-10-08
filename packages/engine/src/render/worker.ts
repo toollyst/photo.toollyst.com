@@ -30,6 +30,7 @@ import { DEFAULT_OUTPUT, encodeBitmap, thumbnailOf } from './encode';
 import { type MaskValues, maskOf } from './mask';
 import { type PdfPlacement, writePdf } from './pdf';
 import type {
+  BakeReport,
   DocumentReport,
   OutputReport,
   PreviewReport,
@@ -129,6 +130,20 @@ type PhotoState = {
 
 const photos = new Map<string, PhotoState>();
 
+/**
+ * Assets (pixels kept apart from the steps), by id. An id always means the
+ * same pixels, so every photo shares them. The file stays; the decoded
+ * pixels are a cache like the steps', let go under memory pressure.
+ */
+type AssetState = {
+  blob: Blob;
+  bitmap: ImageBitmap | null;
+  decoding: Promise<ImageBitmap> | null;
+  used: number;
+};
+
+const assets = new Map<string, AssetState>();
+
 /** Previews are computed on a copy this many pixels on the long side. */
 const PREVIEW_SIDE = 2048;
 /** Photos up to this long side are quick enough to preview at full size. */
@@ -225,6 +240,9 @@ function sweep() {
   for (const photo of photos.values()) {
     for (const bitmap of held(photo)) live.add(bitmap);
   }
+  for (const asset of assets.values()) {
+    if (asset.bitmap) live.add(asset.bitmap);
+  }
   for (const bitmap of retired) {
     if (live.has(bitmap) || pins.has(bitmap)) continue;
     bitmap.close();
@@ -257,8 +275,19 @@ function linked(): Set<PhotoState> {
  */
 function trim() {
   const all = [...photos.values()];
-  let total = bytesOf(new Set(all.flatMap((photo) => [...held(photo)])));
+  const decoded = [...assets.values()].filter((asset) => asset.bitmap);
+  let total =
+    bytesOf(new Set(all.flatMap((photo) => [...held(photo)]))) +
+    bytesOf(decoded.map((asset) => asset.bitmap as ImageBitmap));
   if (total <= memoryBudget) return;
+  // Decoded assets first: decoding them again is quick.
+  for (const asset of decoded.sort((a, b) => a.used - b.used)) {
+    if (total <= memoryBudget) return;
+    const bitmap = asset.bitmap as ImageBitmap;
+    asset.bitmap = null;
+    total -= bytesOf([bitmap]);
+    retire([bitmap]);
+  }
   const byAge = all.sort((a, b) => a.used - b.used);
   const newest = byAge.at(-1);
   const keep = linked();
@@ -410,6 +439,45 @@ function drop(photo: PhotoState) {
   retire([...bitmaps]);
 }
 
+/* ---------- assets ---------- */
+
+/** An asset's pixels, decoded again if they were let go; null when unknown. */
+function assetPixels(assetId: string): Promise<ImageBitmap | null> {
+  const asset = assets.get(assetId);
+  if (!asset) return Promise.resolve(null);
+  asset.used = tick();
+  if (asset.bitmap) return Promise.resolve(asset.bitmap);
+  asset.decoding ??= createImageBitmap(asset.blob).then(
+    (bitmap) => {
+      asset.decoding = null;
+      if (assets.get(assetId) !== asset) {
+        retire([bitmap]);
+        throw new Error('These pixels are gone.');
+      }
+      asset.bitmap = bitmap;
+      scheduleSweep();
+      return bitmap;
+    },
+    (error: unknown) => {
+      asset.decoding = null;
+      throw error;
+    },
+  );
+  return asset.decoding;
+}
+
+function setAsset(assetId: string, blob: Blob | null) {
+  const previous = assets.get(assetId);
+  if (previous?.blob === blob) return;
+  if (previous) {
+    assets.delete(assetId);
+    retire([previous.bitmap]);
+  }
+  if (blob) {
+    assets.set(assetId, { blob, bitmap: null, decoding: null, used: tick() });
+  }
+}
+
 /* ---------- steps ---------- */
 
 /** What another photo shows: its last result, else its source. May be `null` if let go. */
@@ -511,6 +579,7 @@ async function computeStep(
   const context: RenderContext = {
     ...inherited,
     photo: (id) => (others.has(id) ? (others.get(id) ?? null) : null),
+    asset: assetPixels,
     status,
     scale,
   };
@@ -1112,6 +1181,169 @@ async function encodeSvg(photo: PhotoState): Promise<Blob> {
   });
 }
 
+/* ---------- baking ---------- */
+
+/**
+ * `jobs` drawn over `start` at full size, a board's steps together as a run
+ * draws them. `start` must be pinned; the result is `start` itself when
+ * nothing changed it, otherwise new pixels the caller closes.
+ */
+async function compose(
+  start: Node,
+  jobs: StepJob[],
+  work: Work,
+): Promise<Node> {
+  let node = start;
+  for (let i = 0; i < jobs.length; ) {
+    const job = jobs[i];
+    let end = i + 1;
+    if (job.board) {
+      while (end < jobs.length && jobs[end].board === job.board) end++;
+    }
+    const input = node;
+    const computed = await reading([input.bitmap], () =>
+      job.board
+        ? computeBoard(input, jobs.slice(i, end), work, 1)
+        : computeWith(input, job, work, 1),
+    );
+    if (computed.bitmap !== input.bitmap && input.bitmap !== start.bitmap) {
+      input.bitmap.close();
+    }
+    node = { bitmap: computed.bitmap, settings: computed.settings };
+    i = end;
+  }
+  return node;
+}
+
+/**
+ * The result of `under`, the steps at the bottom of the photo: the last
+ * run's pixels when it ran the same steps, else drawn from the source (a
+ * proposal that was never run). `owned` pixels are the caller's to close.
+ */
+async function underOf(
+  photo: PhotoState,
+  under: StepJob[],
+  work: Work,
+): Promise<{ node: Node; owned: boolean }> {
+  if (!under.length) {
+    return {
+      node: { bitmap: await sourceOf(photo), settings: NO_SETTINGS },
+      owned: false,
+    };
+  }
+  const index = under.length - 1;
+  if (
+    photo.jobs[index]?.id === under[index].id &&
+    photo.chains[index] === chainsOf(under)[index]
+  ) {
+    return { node: await pixelsAt(photo, index, work), owned: false };
+  }
+  const source = await sourceOf(photo);
+  const node = await reading([source], () =>
+    compose({ bitmap: source, settings: NO_SETTINGS }, under, work),
+  );
+  return { node, owned: node.bitmap !== source };
+}
+
+/** The share of the frame the smallest cut takes, so its box never grows. */
+const MIN_CUT = 0.01;
+
+/** Grows a cut `[from, from + size)` to at least `least`, inside `[0, total)`. */
+function atLeast(from: number, size: number, least: number, total: number) {
+  if (size >= least) return [from, size];
+  const grown = Math.min(total, least);
+  const start = Math.max(
+    0,
+    Math.min(from - Math.floor((grown - size) / 2), total - grown),
+  );
+  return [start, grown];
+}
+
+/** The pixels cut to what is drawn on them, as a PNG; null when nothing is. */
+async function cutOut(bitmap: ImageBitmap): Promise<BakeReport | null> {
+  const { width, height } = bitmap;
+  const [canvas, context] = createCanvas(width, height);
+  context.drawImage(bitmap, 0, 0);
+  const { data } = context.getImageData(0, 0, width, height);
+  let left = width;
+  let top = height;
+  let right = -1;
+  let bottom = -1;
+  for (let y = 0; y < height; y++) {
+    const row = y * width * 4;
+    for (let x = 0; x < width; x++) {
+      if (data[row + x * 4 + 3] === 0) continue;
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      bottom = y;
+    }
+  }
+  if (right < 0) return null;
+  // The box of a layer is never under 1% of the frame: a smaller cut gets a
+  // clear margin rather than being stretched.
+  const [x, w] = atLeast(
+    left,
+    right - left + 1,
+    Math.ceil(width * MIN_CUT),
+    width,
+  );
+  const [y, h] = atLeast(
+    top,
+    bottom - top + 1,
+    Math.ceil(height * MIN_CUT),
+    height,
+  );
+  const [cut, cutContext] = createCanvas(w, h);
+  cutContext.drawImage(canvas, -x, -y);
+  return {
+    blob: await cut.convertToBlob({ type: 'image/png' }),
+    x,
+    y,
+    width: w,
+    height: h,
+    frame: { width, height },
+  };
+}
+
+/** Steps drawn into pixels of their own, at full size (see the `bake` request). */
+async function bake(
+  photo: PhotoState,
+  under: StepJob[],
+  draw: StepJob[],
+  clear: boolean,
+): Promise<BakeReport | null> {
+  const work: Work = { live: () => !photo.dropped, status: () => {} };
+  const base = await underOf(photo, under, work);
+  try {
+    return await reading([base.node.bitmap], async () => {
+      const { width, height } = base.node.bitmap;
+      let start = base.node;
+      if (clear) {
+        const [blank] = createCanvas(width, height);
+        start = {
+          bitmap: blank.transferToImageBitmap(),
+          settings: base.node.settings,
+        };
+      }
+      try {
+        const result = await reading([start.bitmap], () =>
+          compose(start, draw, work),
+        );
+        try {
+          return await cutOut(result.bitmap);
+        } finally {
+          if (result.bitmap !== start.bitmap) result.bitmap.close();
+        }
+      } finally {
+        if (clear) start.bitmap.close();
+      }
+    });
+  } finally {
+    if (base.owned) base.node.bitmap.close();
+  }
+}
+
 async function run(
   photoId: string,
   photo: PhotoState,
@@ -1320,6 +1552,18 @@ scope.onmessage = ({ data }) => {
         // After the run in progress, so the file has the latest edits.
         await photo.queue;
         return encodeSvg(photo);
+      });
+      break;
+    case 'asset':
+      setAsset(data.assetId, data.blob);
+      scheduleSweep();
+      break;
+    case 'bake':
+      void reply(data.id, async () => {
+        const photo = photoFor(data.photoId);
+        // After the run in progress, so its pixels can be used.
+        await photo.queue;
+        return bake(photo, data.under, data.draw, data.clear);
       });
       break;
     case 'flush':

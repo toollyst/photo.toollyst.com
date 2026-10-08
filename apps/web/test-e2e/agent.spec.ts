@@ -171,7 +171,14 @@ test('an agent locks and duplicates a layer as the Layers window does, and undoe
     callTool(
       page,
       'layer',
-      { photoId: null, id: stepId, action, name: null, strength: null },
+      {
+        photoId: null,
+        id: stepId,
+        action,
+        name: null,
+        strength: null,
+        with: null,
+      },
       'auto',
     );
   await act('lock');

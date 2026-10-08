@@ -3,6 +3,10 @@
 // runs them in Node, the web one in the browser (end-to-end tests for now).
 
 export { agentHostContract } from './agent-host';
+export {
+  type DocumentFilesUnderTest,
+  documentFilesContract,
+} from './document-files';
 export { fileStoreContract } from './file-store';
 export {
   type OpenedFilesUnderTest,

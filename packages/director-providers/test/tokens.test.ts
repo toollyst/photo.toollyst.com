@@ -54,7 +54,7 @@ describe('what an agent reads', () => {
     const listed = JSON.stringify(await client.listTools()).length;
     // Was 30 048 before check; raised with run and combine_shapes until the
     // list is cut to its core (docs/desktop-strategy.md §1, item 2).
-    expect(listed).toBeLessThan(36_000);
+    expect(listed).toBeLessThan(38_000);
   });
 
   test('a poster on a blank canvas', async () => {

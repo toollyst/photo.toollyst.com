@@ -550,6 +550,7 @@ export const tools: Messages = {
   '1 stroke': '획 1개',
   '{count} strokes': '획 {count}개',
   'Placed image': '놓은 이미지',
+  'Kept as pixels': '픽셀로 둠',
   'Open an image too': '이미지도 여세요',
   'No text yet': '텍스트 없음',
 

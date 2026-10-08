@@ -1,14 +1,16 @@
 import { mkdtempSync } from 'node:fs';
+import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  documentFilesContract,
   fileStoreContract,
   openedFilesContract,
 } from '@photo/platform/contract';
 import { expect, it } from 'vitest';
 
-import { createDiskFiles } from '../main';
+import { createDiskFiles, createDocumentWriter } from '../main';
 import {
   createDesktopFileStore,
   createDesktopPlatform,
@@ -58,4 +60,63 @@ openedFilesContract('desktop', () => {
       else kept.push(crossing);
     },
   };
+});
+
+// Documents over the main process's writer, the save dialog standing in as
+// "the person picks this folder", and the app opening a project from disk.
+documentFilesContract('desktop', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'photo-documents-'));
+  const writer = createDocumentWriter({
+    pick: async (fileName) => join(folder, fileName),
+  });
+  let deliver: ((files: OpenedFile[]) => void) | null = null;
+  const bridge = {
+    saveDocument: writer.save,
+    onOpenFiles(next: (files: OpenedFile[]) => void) {
+      deliver = next;
+      return () => {};
+    },
+  } as unknown as DesktopBridge;
+  const platform = createDesktopPlatform(() => bridge);
+  return {
+    documents: platform.documents,
+    async read(place) {
+      try {
+        return new Blob([await readFile(place.id)]);
+      } catch {
+        return null;
+      }
+    },
+    async open(name, data) {
+      const path = join(mkdtempSync(join(tmpdir(), 'photo-opened-')), name);
+      const bytes = new Uint8Array(await data.arrayBuffer());
+      await writeFile(path, bytes);
+      writer.allow(path);
+      const got = new Promise<File>((resolve) => {
+        const stop = platform.opened.listen((files) => {
+          stop();
+          resolve(files[0]);
+        });
+      });
+      deliver?.([{ name, type: '', data: bytes, path }]);
+      return got;
+    },
+  };
+});
+
+it('asks before writing a document anywhere it was not saved or opened', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'photo-documents-'));
+  const asked: string[] = [];
+  const writer = createDocumentWriter({
+    pick: async (fileName) => {
+      asked.push(fileName);
+      return null;
+    },
+  });
+  const elsewhere = join(folder, 'elsewhere.toollyst');
+  expect(await writer.save('x.toollyst', new Uint8Array([1]), elsewhere)).toBe(
+    null,
+  );
+  expect(asked).toEqual(['x.toollyst']);
+  await expect(readFile(elsewhere)).rejects.toThrow();
 });

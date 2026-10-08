@@ -74,6 +74,13 @@ export const editorPhoto: Messages = {
   'Opening the photo…': '사진 여는 중…',
   'Opening {count} photos…': '사진 {count}장 여는 중…',
   "Couldn't open {name}": '{name} 파일을 열지 못했습니다',
+  'It was saved by a newer version of the app. Update the app to open it.':
+    '더 새로운 버전의 앱에서 저장한 파일입니다. 앱을 업데이트한 뒤 여세요.',
+  'It is not a project file, or it is damaged.':
+    '프로젝트 파일이 아니거나 손상되었습니다.',
+  // Project files (.toollyst).
+  'Project saved': '프로젝트를 저장했습니다',
+  'Couldn’t save the project': '프로젝트를 저장하지 못했습니다',
   'This HEIC photo couldn’t be converted. Check your connection, or try another photo.':
     '이 HEIC 사진을 변환하지 못했습니다. 연결 상태를 확인하거나 다른 사진으로 시도하세요.',
   'The file may be damaged. Try another photo.':

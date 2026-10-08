@@ -121,7 +121,7 @@ describe('the tools as listed', () => {
     // The whole list stays small: tools are looked up, not all listed. Raised
     // for a while as run, check and combine_shapes merge; it comes down when
     // the list is cut to its core (docs/desktop-strategy.md §1, item 2).
-    expect(JSON.stringify(tools).length).toBeLessThan(36_000);
+    expect(JSON.stringify(tools).length).toBeLessThan(38_000);
   });
 });
 
@@ -414,6 +414,7 @@ describe('the rest of what the Layers window does', () => {
         photoId: null,
         name: null,
         strength: null,
+        with: null,
         ...args,
       });
     expect((await lock({ id: layerId, action: 'lock' })).data.changed).toBe(
@@ -438,7 +439,13 @@ describe('the rest of what the Layers window does', () => {
     const { call } = await connect(window);
     const { layerId } = await layered(call);
     const act = (args: object) =>
-      call('layer', { photoId: null, name: null, strength: null, ...args });
+      call('layer', {
+        photoId: null,
+        name: null,
+        strength: null,
+        with: null,
+        ...args,
+      });
     const copy = (await act({ id: layerId, action: 'duplicate' })).data;
     expect(copy.copyId).toEqual(expect.any(String));
     expect(copy.copyId).not.toBe(layerId);
@@ -489,10 +496,54 @@ describe('the rest of what the Layers window does', () => {
       action: 'strength',
       name: null,
       strength: 40,
+      with: null,
     });
     const photo = (await call('get_photo', { photoId: null, detail: null }))
       .data;
     expect(JSON.stringify(photo.layers)).toContain('"strength":40');
+  });
+
+  test('merges layers, rasterizes one and stamps the photo into Pixels layers', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const { layerId, textId } = await layered(call);
+    const act = (args: object) =>
+      call('layer', {
+        photoId: null,
+        name: null,
+        strength: null,
+        with: null,
+        ...args,
+      });
+    // Nothing under the only layer: there is nothing to merge it into.
+    const alone = await act({ id: layerId, action: 'merge' });
+    expect(alone.result.isError).toBe(true);
+    expect(alone.text).toContain('Nothing to merge');
+    const flat = (await act({ id: textId, action: 'rasterize' })).data;
+    expect(flat.changed).toBe(true);
+    expect(flat.stepId).toEqual(expect.any(String));
+    expect(toolsOf(window)).toEqual([
+      BOARD_TOOL,
+      'layer:bitmap',
+      'layer:shape',
+    ]);
+    const second = await layered(call);
+    await act({ id: layerId, action: 'merge', with: [second.layerId] });
+    expect(toolsOf(window)).toEqual([BOARD_TOOL, 'layer:bitmap']);
+    await act({ id: layerId, action: 'stamp' });
+    expect(toolsOf(window)).toEqual([
+      BOARD_TOOL,
+      'layer:bitmap',
+      BOARD_TOOL,
+      'layer:bitmap',
+    ]);
+    expect(window.baked.map(({ plan }) => plan.clear)).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    // Proposed, like every edit: the person accepts or discards it.
+    expect(window.committed.get('beach.jpg')?.steps).toEqual([]);
   });
 
   test('copies a photo’s layers to every other photo, each as its own change', async () => {
@@ -807,9 +858,15 @@ describe('the finished file', () => {
       resource: { mimeType: 'image/jpeg', blob: '/9j/4AAQ' },
     });
     await call('export', { photoId: null, saveFor: 'original', format: 'svg' });
+    await call('export', {
+      photoId: null,
+      saveFor: 'original',
+      format: 'project',
+    });
     expect(window.exported).toEqual([
       { photoId: 'beach.jpg', saveFor: 'instagram', format: null },
       { photoId: 'beach.jpg', saveFor: 'original', format: 'svg' },
+      { photoId: 'beach.jpg', saveFor: 'original', format: 'project' },
     ]);
   });
 });
@@ -1093,6 +1150,7 @@ describe('shapes as paths', () => {
       action: 'to_path',
       name: null,
       strength: null,
+      with: null,
     });
     expect(made.data).toMatchObject({ changed: true, did: 'Convert to path' });
     expect(toolsOf(window)).toEqual([BOARD_TOOL, 'layer:path']);
@@ -1109,6 +1167,7 @@ describe('shapes as paths', () => {
       action: 'to_path',
       name: null,
       strength: null,
+      with: null,
     });
     expect(again.result.isError).toBe(true);
     expect(again.text).toContain('works on a shape step');

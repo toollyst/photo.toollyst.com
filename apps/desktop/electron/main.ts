@@ -8,7 +8,10 @@ import { join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import type { WindowPicture } from '@photo/platform';
-import { createDiskFiles } from '@photo/platform-desktop/main';
+import {
+  createDiskFiles,
+  createDocumentWriter,
+} from '@photo/platform-desktop/main';
 import {
   app,
   BrowserWindow,
@@ -24,7 +27,7 @@ import {
 
 import { MCP_PORT, startAgents } from './agents';
 import { CHANNELS } from './channels';
-import { pathsIn, startOpenFiles } from './open-files';
+import { PROJECT_EXTENSION, pathsIn, startOpenFiles } from './open-files';
 
 const SCHEME = 'app';
 const ORIGIN = `${SCHEME}://photo`;
@@ -113,6 +116,25 @@ function serveBuild() {
   });
 }
 
+/** Where projects are saved: picked in the save dialog, or opened before. */
+const documents = createDocumentWriter({
+  async pick(fileName) {
+    const name = String(fileName).endsWith(PROJECT_EXTENSION)
+      ? String(fileName)
+      : `${fileName}${PROJECT_EXTENSION}`;
+    const options = {
+      defaultPath: join(app.getPath('documents'), name),
+      filters: [
+        { name: 'Toollyst project', extensions: [PROJECT_EXTENSION.slice(1)] },
+      ],
+    };
+    const { canceled, filePath } = main
+      ? await dialog.showSaveDialog(main, options)
+      : await dialog.showSaveDialog(options);
+    return canceled || !filePath ? null : filePath;
+  },
+});
+
 function handleBridge() {
   const files = createDiskFiles(join(app.getPath('userData'), 'files'));
   ipcMain.handle(CHANNELS.files.read, (_, path: string) => files.read(path));
@@ -141,6 +163,15 @@ function handleBridge() {
       await writeFile(filePath, data);
       return true;
     },
+  );
+  ipcMain.handle(
+    CHANNELS.saveDocument,
+    (_, fileName: string, data: Uint8Array, path: string | null) =>
+      documents.save(
+        String(fileName),
+        data,
+        typeof path === 'string' ? path : null,
+      ),
   );
   ipcMain.handle(CHANNELS.writeClipboard, (_, text: string) => {
     clipboard.writeText(String(text));
@@ -313,7 +344,10 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   // Before ready: macOS hands over the files the app was opened with early.
-  const openFiles = startOpenFiles({ showWindow });
+  const openFiles = startOpenFiles({
+    showWindow,
+    allowDocument: documents.allow,
+  });
   openFiles.open(pathsIn(process.argv.slice(1)));
 
   app.on('second-instance', (_, argv) => {

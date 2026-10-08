@@ -10,8 +10,14 @@
 
 // The photos: what is open, each photo's document and its results.
 export {
+  type Bake,
+  type BakeOutcome,
+  BITMAP_TOOL,
   BOARD_TOOL,
+  bakePhoto,
+  bakePixels,
   boardOf,
+  canBake,
   createPhoto,
   drawsVectors,
   duplicatePhoto,
@@ -21,13 +27,17 @@ export {
   inGroup,
   inputAt,
   insertionIndex,
+  isProjectFile,
   isStepLocked,
   isStepOn,
   layerCount,
   nodeOf,
+  openProject,
   outputOf,
   type Photo,
   type PhotoResults,
+  PROJECT_EXTENSION,
+  projectFile,
   renderDocument,
   renderSteps,
   type Selection,
@@ -105,6 +115,7 @@ export {
   TileDownloads,
 } from './features/download-image';
 export {
+  bakeLayers,
   CopyStepsButton,
   currentStepDrag,
   endStepDrag,
@@ -152,6 +163,7 @@ export {
   type UserPreset,
   usePresetStore,
 } from './features/presets';
+export { saveProject } from './features/project-file';
 export {
   type Proposal,
   proposedDocument,

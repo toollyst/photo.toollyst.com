@@ -5,6 +5,8 @@ import type {
   AgentHost,
   AgentSessions,
   Clipboard,
+  DocumentFiles,
+  DocumentPlace,
   FileSaver,
   FileStore,
   OpenedFiles,
@@ -76,6 +78,42 @@ export function createMemoryFileSaver(): FileSaver & {
     canShare: () => false,
     share: async () => {
       throw new Error('Nothing to share to.');
+    },
+  };
+}
+
+/**
+ * Documents on a pretend disk: the save dialog answers with the name it was
+ * given (in a folder of its own each time), and `open` stands in for the
+ * system opening a document kept there.
+ */
+export function createMemoryDocumentFiles(): {
+  documents: DocumentFiles;
+  read(place: DocumentPlace): Promise<Blob | null>;
+  open(name: string, data: Blob): Promise<File>;
+} {
+  const disk = new Map<string, Blob>();
+  const places = new WeakMap<File, DocumentPlace>();
+  let folders = 0;
+  return {
+    documents: {
+      async saveAs(data, fileName) {
+        const place = { name: fileName, id: `/${++folders}/${fileName}` };
+        disk.set(place.id, data);
+        return place;
+      },
+      async save(place, data) {
+        disk.set(place.id, data);
+      },
+      placeOf: (file) => places.get(file) ?? null,
+    },
+    read: async (place) => disk.get(place.id) ?? null,
+    async open(name, data) {
+      const place = { name, id: `/${++folders}/${name}` };
+      disk.set(place.id, data);
+      const file = new File([data], name);
+      places.set(file, place);
+      return file;
     },
   };
 }

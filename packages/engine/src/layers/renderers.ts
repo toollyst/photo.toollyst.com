@@ -1,4 +1,5 @@
 import { renderAdjust } from './adjust/render';
+import { renderBitmap } from './bitmap/render';
 import { renderBlur } from './blur/render';
 import { renderBoard } from './board/render';
 import { renderBorder } from './border/render';
@@ -68,6 +69,7 @@ export const renderers: {
   grain: renderGrain,
   vignette: renderVignette,
   image: renderImage,
+  bitmap: renderBitmap,
   path: renderPath,
   shape: renderShape,
   paint: renderPaint,

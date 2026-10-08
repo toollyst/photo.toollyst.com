@@ -11,6 +11,7 @@ export const CHANNELS = {
     usage: 'files:usage',
   },
   saveFile: 'save-file',
+  saveDocument: 'save-document',
   opened: {
     /** main → window: files the app was asked to open. */
     files: 'opened:files',

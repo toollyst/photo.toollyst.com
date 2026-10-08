@@ -5,6 +5,7 @@
 import type { JsonValue, ToolContext } from '@photo/director';
 import { combinePaths, type Paper } from '@photo/engine';
 import {
+  type BakePlan,
   type Edit,
   isStepOn,
   type PhotoDocument,
@@ -48,6 +49,8 @@ export type MemoryWindow = DocumentDeps &
     /** Each photo's size and background, as opened. */
     canvases: Map<string, { width: number; height: number; color: string }>;
     exported: { photoId: string; saveFor: string; format: string | null }[];
+    /** Every bake drawn, in order. */
+    baked: { photoId: string; plan: BakePlan }[];
     activeId: string | null;
     /** Start or Samples while no photo shows. */
     page: 'start' | 'samples';
@@ -93,6 +96,7 @@ export function createMemoryWindow(
     rendered: [],
     canvases,
     exported: [],
+    baked: [],
     activeId: names[0] ?? null,
     page: 'start',
     shownWindows: {},
@@ -205,6 +209,16 @@ export function createMemoryWindow(
       }
       drafts.set(photoId, after);
       return 'proposed';
+    },
+    async bake(_context, photoId, plan) {
+      window.baked.push({ photoId, plan });
+      return plan.draw.length || !plan.clear
+        ? {
+            assetId: `asset-${window.baked.length}`,
+            placement: { x: 0.1, y: 0.1, width: 0.5, height: 0.5, rotation: 0 },
+            plan,
+          }
+        : null;
     },
     history(_context, photoId, action) {
       const history = historyOf(photoId);

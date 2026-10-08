@@ -22,6 +22,7 @@ import {
   type PhotoView,
 } from '@photo/director-providers';
 import {
+  bakePixels,
   combineOutlines,
   duplicatePhoto,
   layerFrame,
@@ -225,6 +226,13 @@ const documentDeps: DocumentDeps = {
     });
     showCanvas();
     return photoId;
+  },
+  // Drawn by the render worker on the document the caller sees (with what
+  // it proposed); the edit that uses the pixels is applied as any other.
+  async bake(_context, photoId, plan) {
+    // The worker draws on the photo's latest pixels.
+    await usePhotoStore.getState().computePhoto(photoId);
+    return bakePixels(photoId, plan);
   },
   // ⌘Z's own path: the photo's undo history.
   history(context, photoId, action) {

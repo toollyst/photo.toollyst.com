@@ -1,0 +1,200 @@
+import type { Page } from '@playwright/test';
+
+import {
+  callTool,
+  dragFiles,
+  expect,
+  outputPixels,
+  test,
+  ui,
+} from './fixtures';
+
+/*
+ * Pixels kept as layers (assets): merging, rasterizing and stamping layers
+ * into Pixels layers, and project files (.toollyst) that bring every layer
+ * back. No screen offers these yet, so an agent does them, through the same
+ * functions a screen will call.
+ */
+
+/** A white canvas with a red box layer under a blue ellipse layer. */
+async function poster(page: Page) {
+  await page.goto('/');
+  await callTool(page, 'new_canvas', {
+    width: 400,
+    height: 300,
+    background: '#ffffff',
+    name: 'poster',
+  });
+  await expect(ui(page).photoRows).toHaveCount(1);
+  const add = async (values: Record<string, unknown>) =>
+    (
+      await callTool(
+        page,
+        'add_layer',
+        { photoId: null, toolId: 'layer:shape', values, layerId: null },
+        'auto',
+      )
+    ).data;
+  const red = await add({
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: { x: 0.1, y: 0.1, width: 0.4, height: 0.4, rotation: 0 },
+  });
+  const blue = await add({
+    shape: 'ellipse',
+    fill: '#0000ff',
+    placement: { x: 0.35, y: 0.35, width: 0.4, height: 0.4, rotation: 0 },
+  });
+  return {
+    red: red.layerId as string,
+    blue: blue.layerId as string,
+    redShape: (red.step as { stepId: string }).stepId,
+  };
+}
+
+/** Inside the red box, where the two overlap, inside the ellipse, and blank. */
+const POINTS: [number, number][] = [
+  [0.15, 0.15],
+  [0.45, 0.45],
+  [0.6, 0.6],
+  [0.95, 0.95],
+];
+
+const layersOf = async (page: Page) =>
+  (await callTool(page, 'get_photo', { photoId: null })).data.layers as Record<
+    string,
+    unknown
+  >[];
+
+const act = (page: Page, args: Record<string, unknown>) =>
+  callTool(
+    page,
+    'layer',
+    {
+      photoId: null,
+      name: null,
+      strength: null,
+      with: null,
+      ...args,
+    },
+    'auto',
+  );
+
+/** Within a step of 8 on each channel, as encoding may round. */
+const same = (a: number[][], b: number[][]) =>
+  a.every((color, i) =>
+    color.every((value, c) => Math.abs(value - b[i][c]) <= 8),
+  );
+
+test('merging two layers keeps the look in one Pixels layer, and one undo brings them back', async ({
+  page,
+}) => {
+  const { blue } = await poster(page);
+  const before = await outputPixels(page, POINTS);
+  expect(await layersOf(page)).toHaveLength(2);
+
+  const merged = await act(page, { id: blue, action: 'merge' });
+  expect(merged.data).toMatchObject({ changed: true, did: 'Merge down' });
+  const layers = await layersOf(page);
+  expect(layers).toHaveLength(1);
+  expect(JSON.stringify(layers)).toContain('layer:bitmap');
+  expect(same(await outputPixels(page, POINTS), before)).toBe(true);
+
+  await callTool(page, 'undo', { photoId: null, redo: false }, 'auto');
+  expect(await layersOf(page)).toHaveLength(2);
+  expect(same(await outputPixels(page, POINTS), before)).toBe(true);
+});
+
+test('rasterizing a shape and stamping the picture keep the look', async ({
+  page,
+}) => {
+  const { redShape } = await poster(page);
+  const before = await outputPixels(page, POINTS);
+
+  await act(page, { id: redShape, action: 'rasterize' });
+  const layers = await layersOf(page);
+  expect(layers).toHaveLength(2);
+  expect(JSON.stringify(layers[0])).toContain('layer:bitmap');
+  expect(same(await outputPixels(page, POINTS), before)).toBe(true);
+
+  await act(page, { id: redShape, action: 'stamp' });
+  expect(await layersOf(page)).toHaveLength(3);
+  expect(same(await outputPixels(page, POINTS), before)).toBe(true);
+});
+
+test('a project file opens again with every layer, still editable', async ({
+  page,
+}) => {
+  const { blue, red } = await poster(page);
+  // Pixels too: the merged layer's asset goes in the file.
+  await act(page, { id: blue, action: 'merge', with: [red] });
+  const before = await outputPixels(page, POINTS);
+  const layersBefore = await layersOf(page);
+
+  const exported = await page.evaluate(() =>
+    (
+      window as unknown as {
+        __photoE2E: {
+          callTool(
+            name: string,
+            args: object,
+            mode: string,
+          ): Promise<{
+            content: {
+              type: string;
+              resource?: { mimeType: string; blob: string };
+            }[];
+          }>;
+        };
+      }
+    ).__photoE2E.callTool(
+      'export',
+      { photoId: null, saveFor: 'original', format: 'project' },
+      'ask',
+    ),
+  );
+  const [file, about] = exported.content;
+  expect(file.resource?.mimeType).toBe('application/vnd.toollyst.project+zip');
+  expect(JSON.parse((about as unknown as { text: string }).text)).toMatchObject(
+    { name: 'poster.toollyst' },
+  );
+
+  await callTool(page, 'close_photo', { photoId: null }, 'auto');
+  await expect(ui(page).photoRows).toHaveCount(0);
+  await dragFiles(
+    page.getByRole('region', { name: 'Open a photo' }),
+    [
+      {
+        name: 'poster.toollyst',
+        mimeType: '',
+        buffer: Buffer.from(file.resource?.blob ?? '', 'base64'),
+      },
+    ],
+    'drop',
+    { opens: 1 },
+  );
+  const reopened = await layersOf(page);
+  expect(reopened).toHaveLength(layersBefore.length);
+  expect(JSON.stringify(reopened)).toContain('layer:bitmap');
+  expect(same(await outputPixels(page, POINTS), before)).toBe(true);
+
+  // Editable: the Pixels layer moves like any other.
+  const pixels = (
+    (reopened[0].contains as { stepId: string; toolId: string }[]) ?? []
+  ).find((step) => step.toolId === 'layer:bitmap');
+  expect(pixels).toBeTruthy();
+  const moved = await callTool(
+    page,
+    'set_values',
+    {
+      photoId: null,
+      stepId: pixels?.stepId,
+      values: {
+        placement: { x: 0.5, y: 0.5, width: 0.4, height: 0.4, rotation: 0 },
+      },
+    },
+    'auto',
+  );
+  expect(moved.data).toMatchObject({ changed: true });
+  expect(same(await outputPixels(page, POINTS), before)).toBe(false);
+});

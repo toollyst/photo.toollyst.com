@@ -79,7 +79,9 @@ export function stepRecipe(
         return name ? [`${t(spec.label)} “${name}”`] : [];
       }
       if (
-        ['rect', 'transform', 'line', 'strokes', 'photos'].includes(spec.type)
+        ['rect', 'transform', 'line', 'strokes', 'photos', 'asset'].includes(
+          spec.type,
+        )
       )
         return [];
       const label = isBound(field)

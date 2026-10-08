@@ -1,0 +1,198 @@
+import {
+  BOARD_TOOL,
+  DOCUMENT_VERSION,
+  type PhotoDocument,
+} from '@photo/engine-director';
+import { describe, expect, it } from 'vitest';
+
+import {
+  isProjectFile,
+  PROJECT_TYPE,
+  PROJECT_VERSION,
+  packProject,
+  projectName,
+  unpackProject,
+} from '../../src/entities/photo/lib/project-format';
+import { createZip, readZip } from '../../src/shared/lib/zip';
+
+const DOCUMENT: PhotoDocument = {
+  steps: [
+    {
+      id: 'board',
+      toolId: BOARD_TOOL,
+      values: {},
+      enabled: true,
+      groupId: 'layer',
+    },
+    {
+      id: 'pixels',
+      toolId: 'layer:bitmap',
+      values: {
+        asset: 'asset-1',
+        placement: { x: 0.25, y: 0.25, width: 0.5, height: 0.5, rotation: 0 },
+      },
+      enabled: true,
+      groupId: 'layer',
+    },
+    {
+      id: 'text',
+      toolId: 'layer:text',
+      values: { text: 'Hello' },
+      enabled: false,
+    },
+  ],
+  groups: {
+    layer: { id: 'layer', name: 'Merged', enabled: true, board: true },
+  },
+  selection: { kind: 'step', stepId: 'pixels' },
+};
+
+const project = () => ({
+  name: 'beach.jpg',
+  createdAt: 1,
+  updatedAt: 2,
+  source: {
+    blob: new Blob(['jpeg bytes'], { type: 'image/jpeg' }),
+    width: 40,
+    height: 30,
+  },
+  document: DOCUMENT,
+  assets: new Map([
+    ['asset-1', new Blob(['png bytes'], { type: 'image/png' })],
+    // Not drawn by any layer: left out.
+    ['asset-2', new Blob(['unused'], { type: 'image/png' })],
+  ]),
+});
+
+describe('zip', () => {
+  it('reads back what it writes, by name', async () => {
+    const zip = await createZip([
+      { name: 'a.txt', blob: new Blob(['first']) },
+      { name: 'folder/b.txt', blob: new Blob(['second, longer']) },
+    ]);
+    const files = await readZip(zip);
+    expect([...files.keys()]).toEqual(['a.txt', 'folder/b.txt']);
+    expect(await files.get('folder/b.txt')?.text()).toBe('second, longer');
+  });
+
+  it('reads deflated files, as other apps write them', async () => {
+    // A stored entry rewritten as deflated: data, both headers, the end.
+    const data = new TextEncoder().encode('deflated text '.repeat(20));
+    const packed = new Uint8Array(
+      await new Response(
+        new Blob([data])
+          .stream()
+          .pipeThrough(new CompressionStream('deflate-raw')),
+      ).arrayBuffer(),
+    );
+    const zip = new Uint8Array(
+      await (
+        await createZip([{ name: 'x.txt', blob: new Blob([data]) }])
+      ).arrayBuffer(),
+    );
+    const view = new DataView(zip.buffer);
+    const nameLength = view.getUint16(26, true);
+    const start = 30 + nameLength;
+    const rest = zip.slice(start + data.length);
+    const out = new Uint8Array(start + packed.length + rest.length);
+    out.set(zip.slice(0, start));
+    out.set(packed, start);
+    out.set(rest, start + packed.length);
+    const outView = new DataView(out.buffer);
+    outView.setUint16(8, 8, true);
+    outView.setUint32(18, packed.length, true);
+    const central = start + packed.length;
+    outView.setUint16(central + 10, 8, true);
+    outView.setUint32(central + 20, packed.length, true);
+    const end = out.length - 22;
+    outView.setUint32(end + 16, central, true);
+    const files = await readZip(new Blob([out]));
+    expect(await files.get('x.txt')?.text()).toBe('deflated text '.repeat(20));
+  });
+
+  it('refuses what is not a zip, and damaged files', async () => {
+    await expect(readZip(new Blob(['not a zip at all']))).rejects.toThrow(
+      /not a ZIP/,
+    );
+    const zip = new Uint8Array(
+      await (
+        await createZip([{ name: 'a.txt', blob: new Blob(['first']) }])
+      ).arrayBuffer(),
+    );
+    zip[30 + 'a.txt'.length] ^= 0xff;
+    await expect(readZip(new Blob([zip]))).rejects.toThrow(/damaged/);
+  });
+});
+
+describe('project files', () => {
+  it('give back the photo, every layer and the pixels its layers draw', async () => {
+    const file = await packProject(project());
+    expect(file.type).toBe(PROJECT_TYPE);
+    const read = await unpackProject(file);
+    expect(read.name).toBe('beach.jpg');
+    expect(read.document).toEqual(DOCUMENT);
+    expect(read.source).toMatchObject({ width: 40, height: 30 });
+    expect(read.source.blob.type).toBe('image/jpeg');
+    expect(await read.source.blob.text()).toBe('jpeg bytes');
+    expect([...read.assets.keys()]).toEqual(['asset-1']);
+    expect(await read.assets.get('asset-1')?.text()).toBe('png bytes');
+  });
+
+  it('say their versions, and keep the files where they are named', async () => {
+    const files = await readZip(await packProject(project()));
+    const manifest = JSON.parse(
+      (await files.get('project.json')?.text()) ?? '',
+    );
+    expect(manifest).toMatchObject({
+      format: 'toollyst-photo-project',
+      version: PROJECT_VERSION,
+      document: { version: DOCUMENT_VERSION },
+      source: { file: 'source.jpg' },
+      assets: { 'asset-1': { file: 'assets/asset-1.png' } },
+    });
+    expect([...files.keys()]).toEqual([
+      'project.json',
+      'source.jpg',
+      'assets/asset-1.png',
+    ]);
+  });
+
+  it('refuse a newer layout, other zips and missing pixels', async () => {
+    const files = await readZip(await packProject(project()));
+    const manifest = JSON.parse(
+      (await files.get('project.json')?.text()) ?? '',
+    );
+    const repack = (next: unknown, without?: string) =>
+      createZip(
+        [...files]
+          .filter(([name]) => name !== without)
+          .map(([name, blob]) => ({
+            name,
+            blob:
+              name === 'project.json' ? new Blob([JSON.stringify(next)]) : blob,
+          })),
+      );
+    await expect(
+      unpackProject(
+        await repack({ ...manifest, version: PROJECT_VERSION + 1 }),
+      ),
+    ).rejects.toThrow(/newer version/);
+    await expect(
+      unpackProject(await repack(manifest, 'assets/asset-1.png')),
+    ).rejects.toThrow(/damaged/);
+    await expect(
+      unpackProject(
+        await createZip([{ name: 'a.txt', blob: new Blob(['a']) }]),
+      ),
+    ).rejects.toThrow(/not a project file/);
+    const missing = { ...project(), assets: new Map() };
+    await expect(packProject(missing)).rejects.toThrow(/missing/);
+  });
+
+  it('are named for the photo and known by their name', () => {
+    expect(projectName('beach.jpg')).toBe('beach.toollyst');
+    expect(projectName('notes')).toBe('notes.toollyst');
+    expect(isProjectFile(new File([''], 'Trip.TOOLLYST'))).toBe(true);
+    expect(isProjectFile(new File([''], 'trip.zip'))).toBe(false);
+  });
+});

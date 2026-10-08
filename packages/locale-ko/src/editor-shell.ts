@@ -90,6 +90,22 @@ export const editorShell: Messages = {
   'Rename photo…': '사진 이름 바꾸기…',
   'Download output': '출력 다운로드',
   'Download as SVG': 'SVG로 다운로드',
+  // Merging, rasterizing and stamping layers (bakeLayers).
+  'Merging layers…': '레이어 병합 중…',
+  'Rasterizing…': '래스터화 중…',
+  'Stamping visible layers…': '보이는 레이어로 새 레이어 만드는 중…',
+  'Nothing to merge': '병합할 레이어 없음',
+  'Nothing to rasterize': '래스터화할 레이어 없음',
+  'Nothing to stamp': '새 레이어로 만들 것 없음',
+  'The layers changed meanwhile. Try again.':
+    '그사이 레이어가 바뀌었습니다. 다시 시도하세요.',
+  'They draw nothing.': '그려지는 것이 없습니다.',
+  'Pick two or more layers, or one over a layer that draws.':
+    '레이어를 두 개 이상 고르거나, 그림이 있는 레이어 위의 레이어를 고르세요.',
+  'Pick text, a shape, an image or a layer.':
+    '글자, 도형, 이미지 또는 레이어를 고르세요.',
+  'The layers could not be drawn.': '레이어를 그리지 못했습니다.',
+  'Try again.': '다시 시도하세요.',
   'Use these layers on all photos': '이 레이어를 모든 사진에 사용',
   // Search words, not shown: the English ones stay so either language finds it.
   'use these layers on all photos copy batch steps':

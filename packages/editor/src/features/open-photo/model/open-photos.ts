@@ -2,7 +2,10 @@ import type { Lut, Size } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import {
   createPhoto,
+  isProjectFile,
+  openProject,
   type Photo,
+  rememberProjectPlace,
   usePhotoStore,
 } from '../../../entities/photo';
 import { deviceTitle, hostWords } from '../../../shared/host';
@@ -18,6 +21,7 @@ import {
   OPENABLE_IMAGE_ACCEPT,
 } from '../../../shared/lib/image';
 import { isLutFile, lutFromFile } from '../../../shared/lib/lut-file';
+import { documents } from '../../../shared/platform';
 
 import { heicToJpeg } from '../lib/heic';
 
@@ -68,17 +72,48 @@ async function openLuts(files: File[]) {
   }
 }
 
+/** Opens project files (.toollyst) with their layers. Returns their photo ids. */
+async function openProjects(files: File[]): Promise<string[]> {
+  const ids: string[] = [];
+  for (const file of files) {
+    try {
+      const id = await openProject(file);
+      // Saved again (⌘S) where it came from, when the device allows.
+      const place = documents().placeOf(file);
+      if (place) rememberProjectPlace(id, place);
+      ids.push(id);
+    } catch (error) {
+      toast.add({
+        type: 'error',
+        title: translate("Couldn't open {name}", {
+          name: shortenMiddle(file.name),
+        }),
+        description:
+          error instanceof Error && /newer version/.test(error.message)
+            ? translate(
+                'It was saved by a newer version of the app. Update the app to open it.',
+              )
+            : translate('It is not a project file, or it is damaged.'),
+      });
+    }
+  }
+  return ids;
+}
+
 /**
  * Adds photos to the workspace and opens the last one. A `.cube` LUT file
- * among them goes on the photos. Returns the new photo ids.
+ * among them goes on the photos; a project file (.toollyst) opens as a
+ * photo with its layers. Returns the new photo ids.
  */
 export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   const all = [...files];
   const luts = all.filter(isLutFile);
-  const list = all.filter((file) => !isLutFile(file));
+  const projects = all.filter(isProjectFile);
+  const list = all.filter((file) => !isLutFile(file) && !isProjectFile(file));
+  const opened = await openProjects(projects);
   if (!list.length) {
     await openLuts(luts);
-    return [];
+    return opened;
   }
   const supported = list.filter(
     (file) => isSupportedImage(file) || isHeic(file),
@@ -153,7 +188,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   usePhotoStore.getState().addPhotos(photos);
   if (scaled.length) announceScaled(scaled);
   await openLuts(luts);
-  return photos.map((photo) => photo.id);
+  return [...opened, ...photos.map((photo) => photo.id)];
 }
 
 type Scaled = { name: string; from: Size; to: Size };

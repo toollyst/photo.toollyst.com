@@ -1,6 +1,6 @@
-// Files the app is asked to open: File › Open, a photo double-clicked in
-// Finder or dropped on the Dock icon (macOS `open-file`), or paths given at
-// launch (Windows, Linux). They go to the window once it listens; until
+// Files the app is asked to open: File › Open, a photo or project
+// double-clicked in Finder or dropped on the Dock icon (macOS `open-file`),
+// or paths given at launch (Windows, Linux). They go to the window once it listens; until
 // then, and while it starts, they wait here. Files that arrive together go
 // together, so the last one of them is the photo that shows.
 import { existsSync, statSync } from 'node:fs';
@@ -12,8 +12,12 @@ import { app, dialog, ipcMain, type WebContents } from 'electron';
 
 import { CHANNELS } from './channels';
 
-/** What the editor opens: photos, and .cube color looks. */
+/** A project file: a photo with its layers, as File › Save writes it. */
+export const PROJECT_EXTENSION = '.toollyst';
+
+/** What the editor opens: photos, projects and .cube color looks. */
 const TYPES: Record<string, string> = {
+  [PROJECT_EXTENSION]: 'application/vnd.toollyst.project+zip',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.png': 'image/png',
@@ -46,7 +50,14 @@ export const pathsIn = (argv: string[]) =>
     (arg) => !arg.startsWith('-') && existsSync(arg) && isOpenable(arg),
   );
 
-export function startOpenFiles({ showWindow }: { showWindow: () => void }) {
+export function startOpenFiles({
+  showWindow,
+  allowDocument,
+}: {
+  showWindow: () => void;
+  /** A project the person opened may be saved back where it is. */
+  allowDocument: (path: string) => void;
+}) {
   let listener: WebContents | null = null;
   let kept: OpenedFile[][] = [];
   let gathering: string[] = [];
@@ -65,10 +76,14 @@ export function startOpenFiles({ showWindow }: { showWindow: () => void }) {
     const files = await Promise.all(
       paths.filter(isOpenable).map(async (path): Promise<OpenedFile | null> => {
         try {
+          const extension = extname(path).toLowerCase();
+          const project = extension === PROJECT_EXTENSION;
+          if (project) allowDocument(path);
           return {
             name: basename(path),
-            type: TYPES[extname(path).toLowerCase()] ?? '',
+            type: TYPES[extension] ?? '',
             data: new Uint8Array(await readFile(path)),
+            ...(project ? { path } : {}),
           };
         } catch {
           return null;

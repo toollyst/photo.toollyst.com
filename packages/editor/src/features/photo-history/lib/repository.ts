@@ -1,18 +1,23 @@
-import type {
-  Photo,
-  Selection,
-  Step,
-  StepGroup,
+import {
+  addAsset,
+  assetBlob,
+  type Photo,
+  type Selection,
+  type Step,
+  type StepGroup,
+  stepAssets,
 } from '../../../entities/photo';
 import { createImageAsset, type ImageAsset } from '../../../shared/lib/image';
 import { files } from '../../../shared/platform';
 
 /*
- * Layout in the Origin Private File System:
+ * Layout in the device's file store (the platform's FileStore):
  *   history/settings.json
  *   history/photos/<id>/{meta.json, source, source-thumb, output, output-thumb}
- * Only the source, the final output and the step recipe are kept; steps
- * rerun from the source when a photo is opened again.
+ *   history/photos/<id>/assets/<asset id>   pixels its layers draw (merged…)
+ * Only the source, the final output, the step recipe and the assets the
+ * steps use are kept; steps rerun from the source when a photo is opened
+ * again. Assets the steps no longer use go when the photo is saved.
  */
 
 const ROOT = 'history';
@@ -33,6 +38,8 @@ type StoredMeta = {
   updatedAt: number;
   source: StoredImage;
   output: StoredImage | null;
+  /** Added later without a version bump: the assets kept with it. */
+  assets?: string[];
 };
 
 /** Version 1 stored tool settings as `params`; version 2 calls them `values`. */
@@ -83,6 +90,9 @@ export async function writeHistoryEnabled(enabled: boolean): Promise<void> {
   else await files().remove(ROOT);
 }
 
+/** Assets in each saved photo's folder, as last written or read. */
+const keptAssets = new Map<string, Set<string>>();
+
 export async function savePhoto(
   photo: Photo,
   output: ImageAsset | null,
@@ -100,6 +110,12 @@ export async function savePhoto(
     await files().remove(`${dir}/output`);
     await files().remove(`${dir}/output-thumb`);
   }
+  const kept = keptAssets.get(photo.id) ?? new Set<string>();
+  const used = stepAssets(photo.steps).filter((id) => assetBlob(id));
+  for (const id of used) {
+    const blob = assetBlob(id);
+    if (blob && !kept.has(id)) await files().write(`${dir}/assets/${id}`, blob);
+  }
   const meta: StoredMeta = {
     version: 2,
     id: photo.id,
@@ -111,13 +127,21 @@ export async function savePhoto(
     updatedAt: photo.updatedAt,
     source: describe(photo.source),
     output: output ? describe(output) : null,
+    assets: used,
   };
   // Written last, so a photo only counts as saved once its files are in place.
   await files().write(`${dir}/meta.json`, JSON.stringify(meta));
+  // Pixels no layer draws any more go, now that the meta no longer names them.
+  for (const id of kept) {
+    if (!used.includes(id)) await files().remove(`${dir}/assets/${id}`);
+  }
+  keptAssets.set(photo.id, new Set(used));
 }
 
-export const deleteSavedPhoto = (photoId: string) =>
-  files().remove(`${PHOTOS}/${photoId}`);
+export const deleteSavedPhoto = (photoId: string) => {
+  keptAssets.delete(photoId);
+  return files().remove(`${PHOTOS}/${photoId}`);
+};
 
 export const listSavedPhotoIds = () => files().folders(PHOTOS);
 
@@ -167,6 +191,14 @@ export async function loadSavedPhoto(id: string): Promise<Photo | null> {
     const savedOutput = meta.output
       ? ((await readAsset(dir, 'output', meta.output)) ?? undefined)
       : undefined;
+    // The pixels its layers draw, before its steps run again.
+    const assets = meta.assets ?? [];
+    for (const id of assets) {
+      if (assetBlob(id)) continue;
+      const file = await files().read(`${dir}/assets/${id}`);
+      if (file) addAsset(new Blob([file], { type: 'image/png' }), id);
+    }
+    keptAssets.set(meta.id, new Set(assets));
     return {
       id: meta.id,
       name: meta.name,

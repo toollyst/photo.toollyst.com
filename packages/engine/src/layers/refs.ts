@@ -33,3 +33,19 @@ export function photoRefs(layers: readonly LayerData[]): string[] {
   }
   return [...ids];
 }
+
+/** Ids of the assets (kept pixels) these layers draw, from their `asset` props. */
+export function assetRefs(layers: readonly LayerData[]): string[] {
+  const ids = new Set<string>();
+  for (const layer of layers) {
+    const spec = getLayerSpec(layer.kind);
+    if (!spec) continue;
+    for (const [key, prop] of Object.entries(layerSchema(spec))) {
+      const value = layer.props[key];
+      if (prop.type === 'asset' && typeof value === 'string' && value) {
+        ids.add(value);
+      }
+    }
+  }
+  return [...ids];
+}

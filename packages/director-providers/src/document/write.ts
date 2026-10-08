@@ -23,7 +23,10 @@ import {
   addLayer,
   alignSteps,
   applySteps,
+  type Bake,
   BOARD_TOOL,
+  bakeLayers,
+  bakePlan,
   convertToPath,
   copySteps,
   diffDocuments,
@@ -527,9 +530,10 @@ export function writeTools(deps: DocumentDeps): Tool[] {
     }),
     tool({
       name: 'layer',
-      title: 'Lock, duplicate, ungroup, rename, set strength, or make a path',
+      title:
+        'Lock, duplicate, ungroup, rename, merge, rasterize or make a path',
       description:
-        'What the Layers window does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer or recipe (keeps what is in it), rename a group, set a recipe’s strength (0–100, how much of its look it gives), or turn a shape step into a path that draws the same (to_path; its points can then be edited). Returns what changed; a duplicate returns the copy’s id, to_path the path’s.',
+        'What the Layers window does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer or recipe (keeps what is in it), rename a group, or set a recipe’s strength (0–100, how much of its look it gives). to_path: a shape step into a path that draws the same (its points can then be edited). merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -545,8 +549,15 @@ export function writeTools(deps: DocumentDeps): Tool[] {
               'rename',
               'strength',
               'to_path',
+              'merge',
+              'rasterize',
+              'stamp',
             ])
             .describe('What to do.'),
+          with: z
+            .array(z.string().min(1).describe('A stepId or groupId.'))
+            .nullable()
+            .describe('For merge: the others to merge with; null merges down.'),
           name: z
             .string()
             .min(1)
@@ -561,8 +572,41 @@ export function writeTools(deps: DocumentDeps): Tool[] {
             .describe('For strength: 0–100. Otherwise null.'),
         })
         .describe('The step or group, and what to do to it.'),
-      run: async ({ photoId, id, action, name, strength }, context) =>
-        edit(
+      run: async (
+        { photoId, id, action, name, strength, with: others },
+        context,
+      ) => {
+        if (
+          action === 'merge' ||
+          action === 'rasterize' ||
+          action === 'stamp'
+        ) {
+          const { photo } = photoOf(deps, context, photoId);
+          const bake: Bake =
+            action === 'stamp'
+              ? { kind: 'stamp' }
+              : action === 'rasterize'
+                ? { kind: 'rasterize', id }
+                : { kind: 'merge', ids: [id, ...(others ?? [])] };
+          const plan = bakePlan(photo.document, bake);
+          if (!plan) {
+            throw new Error(
+              action === 'merge'
+                ? 'Nothing to merge: give two or more layers, or one over a layer that draws (not an adjustment).'
+                : 'Nothing to rasterize: give text, a shape, an image or a layer that draws.',
+            );
+          }
+          const baked = await deps.bake(context, photo.id, plan);
+          if (!baked)
+            throw new Error('They draw nothing: there are no pixels to keep.');
+          return edit(
+            context,
+            photo.id,
+            (document) => bakeLayers(document, bake, baked),
+            (_after, made) => ({ stepId: made.result }),
+          );
+        }
+        return edit(
           context,
           photoId,
           (photo) => {
@@ -637,7 +681,8 @@ export function writeTools(deps: DocumentDeps): Tool[] {
             }
             return {};
           },
-        ),
+        );
+      },
     }),
     tool({
       name: 'copy_to_all_photos',
