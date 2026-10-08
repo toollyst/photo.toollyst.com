@@ -1,12 +1,12 @@
 import {
   type FormValues,
   layerKindOf,
-  type Rect,
   type Stroke,
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
+import { type AreaMask, maskValues } from './area';
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
 import { addLayer } from './layers';
@@ -85,36 +85,28 @@ export function addStrokes(
 }
 
 /**
- * Where to remove what is there: a box (rectangle or ellipse) or brush
- * strokes in 0–1 units, or the props of any mask (`mask`, `maskArea`,
- * `maskStrokes` …), such as a selection turned into one.
- */
-export type FillArea =
-  | { shape: 'rect' | 'ellipse'; box: Rect }
-  | { shape: 'brush'; strokes: Stroke[] }
-  | { mask: FormValues };
-
-/** The mask props of an area. */
-export function areaMask(area: FillArea): FormValues {
-  if ('mask' in area) return { maskFeather: FILL_FEATHER, ...area.mask };
-  return area.shape === 'brush'
-    ? { mask: 'brush', maskStrokes: area.strokes, maskFeather: FILL_FEATHER }
-    : { mask: area.shape, maskArea: area.box, maskFeather: FILL_FEATHER };
-}
-
-/**
- * Removes what is in `area`: a content-aware fill layer whose mask is the
- * area, filled from the picture around it. The result is its step's id.
+ * Removes what is in `area` (a box, brush strokes, a selection made a
+ * mask: any `AreaMask`): a content-aware fill layer whose mask is the
+ * area, filled from the picture around it. Its edge is softened by at
+ * least `FILL_FEATHER`. The result is its step's id.
  */
 export function contentAwareFill(
   photo: PhotoDocument,
-  area: FillArea,
+  area: AreaMask,
   others: string[],
   values: FormValues = {},
 ): Edit<string> | null {
+  const mask = maskValues(area);
   return addRetouch(
     photo,
-    { kind: 'inpaint', values: { ...values, ...areaMask(area) } },
+    {
+      kind: 'inpaint',
+      values: {
+        ...values,
+        ...mask,
+        maskFeather: Math.max(FILL_FEATHER, Number(mask.maskFeather) || 0),
+      },
+    },
     others,
   );
 }

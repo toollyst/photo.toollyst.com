@@ -2,14 +2,12 @@ import {
   getLayerSpec,
   type PathEnd,
   type PathPoint,
-  pathExtent,
-  pathInto,
   type Rect,
   type Size,
   type Stroke,
   valuesOf,
 } from '@photo/engine';
-import { extendPath } from '@photo/engine-director';
+import { extendPath, placePath } from '@photo/engine-director';
 import { getTool } from '@photo/engine-tools';
 import { type Photo, usePhotoStore } from '../../../entities/photo';
 import { msg } from '../../../shared/i18n';
@@ -92,8 +90,8 @@ export function drawShape(
   });
 }
 
-/** The smallest side of a drawn path's box, so a straight line still has one. */
-const THIN = 0.002;
+/** The picture in its own 0–1 units, as the pen gives its points. */
+const PICTURE = { width: 1, height: 1 };
 
 /**
  * A path drawn with the pen, its points in 0–1 units of the picture: its
@@ -107,21 +105,12 @@ export function drawPath(
   color: string,
 ): string | null {
   if (points.length < 2) return null;
-  const drawn = [{ closed, points }];
-  const extent = pathExtent(drawn);
-  // A flat line has no height (or width): give its box a little.
-  const box = {
-    x: extent.width < THIN ? extent.x - THIN / 2 : extent.x,
-    y: extent.height < THIN ? extent.y - THIN / 2 : extent.y,
-    width: Math.max(extent.width, THIN),
-    height: Math.max(extent.height, THIN),
-  };
   return addLayer(photo, {
     name: msg('Path'),
     toolId: 'layer:path',
     values: {
-      path: pathInto(drawn, box),
-      placement: { ...box, rotation: 0 },
+      // A flat line's box gets the smallest height (or width) a box has.
+      ...placePath([{ closed, points }], PICTURE),
       ...(closed
         ? { fill: color }
         : { fill: 'transparent', stroke: color, strokeWidth: 0.6 }),

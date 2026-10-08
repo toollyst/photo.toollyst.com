@@ -6,14 +6,14 @@ import {
   extendSubpath,
   imageToBox,
   joinEnds,
+  mapPath,
+  mapPoint,
   materialize,
   type PathData,
   type PathEnd,
   type PathPoint,
   type PathXY,
   type Placement,
-  pathExtent,
-  pathInto,
   reversePath,
   type Size,
   setSubpathClosed,
@@ -21,9 +21,9 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
-import { BOARD_TOOL } from './read';
-import { pathFits, turnedPlacement } from './text-path';
+import { type Edit, withoutSteps } from './edit';
+import { placePath } from './place';
+import { pathFits } from './text-path';
 
 /*
  * Editing a path layer's points, as the pen and direct selection do in
@@ -138,43 +138,22 @@ function refit(path: PathData, placement: Placement, frame: Size) {
   const width = placement.width * frame.width;
   const height = placement.height * frame.height;
   // Into pixels around the box's middle, unturned.
-  const local = path.map(({ closed, points }) => ({
-    closed,
-    points: points.map((point) => {
-      const px = (p: PathXY) => ({
-        x: (p.x - 0.5) * width,
-        y: (p.y - 0.5) * height,
-      });
-      return {
-        ...px(point),
-        ...(point.in ? { in: px(point.in) } : {}),
-        ...(point.out ? { out: px(point.out) } : {}),
-      };
-    }),
+  const local = mapPath(path, (p) => ({
+    x: (p.x - 0.5) * width,
+    y: (p.y - 0.5) * height,
   }));
-  const fitted = turnedPlacement(
-    pathExtent(local),
-    {
-      cx: (placement.x + placement.width / 2) * frame.width,
-      cy: (placement.y + placement.height / 2) * frame.height,
-      angle: (placement.rotation * Math.PI) / 180,
-    },
-    frame,
-  );
-  return { path: pathInto(local, fitted.rect), placement: fitted.placement };
+  return placePath(local, frame, {
+    cx: (placement.x + placement.width / 2) * frame.width,
+    cy: (placement.y + placement.height / 2) * frame.height,
+    angle: (placement.rotation * Math.PI) / 180,
+  });
 }
 
 /** A path's points carried from one layer's box into another's. */
 function between(path: PathData, from: Placement, to: Placement, frame: Size) {
-  const map = (p: PathXY) => imageToBox(boxToImage(p, from, frame), to, frame);
-  return path.map(({ closed, points }) => ({
-    closed,
-    points: points.map((point) => ({
-      ...map(point),
-      ...(point.in ? { in: map(point.in) } : {}),
-      ...(point.out ? { out: map(point.out) } : {}),
-    })),
-  }));
+  return mapPath(path, (p) =>
+    imageToBox(boxToImage(p, from, frame), to, frame),
+  );
 }
 
 /**
@@ -212,34 +191,22 @@ export function joinPaths(
   if (!joined || !pathFits(joined)) return null;
   const fitted = refit(joined, first.placement, frame);
   const rest = second.path.filter((_, i) => i !== b.subpath);
-  const board = second.step.groupId;
-  const emptied =
-    !rest.length &&
-    !!board &&
-    !!photo.groups[board]?.board &&
-    board !== first.step.groupId &&
-    photo.steps.every(
-      (step) =>
-        step.groupId !== board ||
-        step.toolId === BOARD_TOOL ||
-        step.id === second.step.id,
-    );
-  const steps = photo.steps.flatMap((step) => {
+  const joinedSteps = photo.steps.map((step) => {
     if (step.id === first.step.id) {
-      return [{ ...step, values: { ...step.values, ...fitted } }];
+      return { ...step, values: { ...step.values, ...fitted } };
     }
-    if (step.id === second.step.id) {
-      return rest.length
-        ? [{ ...step, values: { ...step.values, path: rest } }]
-        : [];
+    if (step.id === second.step.id && rest.length) {
+      return { ...step, values: { ...step.values, path: rest } };
     }
-    if (emptied && step.groupId === board && step.toolId === BOARD_TOOL)
-      return [];
-    return [step];
+    return step;
   });
   return {
     label: 'Join paths',
-    steps,
+    // With nothing left of it, `b`'s layer goes, and its board if emptied.
+    steps: withoutSteps(
+      { ...photo, steps: joinedSteps },
+      rest.length ? [] : [second.step.id],
+    ),
     selection: { kind: 'step', stepId: first.step.id },
     result: first.step.id,
   };
@@ -266,11 +233,7 @@ export function extendPath(
   const found = pathStepOf(photo, stepId);
   if (!found || !points.length) return null;
   const toBox = (p: PathXY) => imageToBox(p, found.placement, frame);
-  const inBox = points.map((point) => ({
-    ...toBox(point),
-    ...(point.in ? { in: toBox(point.in) } : {}),
-    ...(point.out ? { out: toBox(point.out) } : {}),
-  }));
+  const inBox = points.map((point) => mapPoint(point, toBox));
   const extended = extendSubpath(found.path, subpath, end, inBox, close);
   if (!extended || !pathFits(extended)) return null;
   return withPath(

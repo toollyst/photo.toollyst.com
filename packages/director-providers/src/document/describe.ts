@@ -4,8 +4,6 @@ import {
   type Area,
   defaultValues,
   fieldSpec,
-  hasHeavyLayer,
-  materialize,
   plainText,
   valuesOf,
 } from '@photo/engine';
@@ -20,6 +18,7 @@ import {
   type StepGroup,
   type StepRow,
   stepRows,
+  stepsAreHeavy,
   stepZone,
   zoneSpans,
 } from '@photo/engine-director';
@@ -40,7 +39,7 @@ export const toolLine = (tool: AnyTool): JsonObject => ({
 
 /** Whether a tool downloads and runs a model (subject cutout) the first time. */
 export const isHeavyTool = (tool: AnyTool) =>
-  hasHeavyLayer(materialize(tool, { toolId: tool.id, values: {} }));
+  stepsAreHeavy([{ toolId: tool.id }]);
 
 /** How much of a photo get_photo gives. */
 export type Detail =

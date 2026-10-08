@@ -17,6 +17,7 @@ import { getTool } from '@photo/engine-tools';
 import { placedBox } from './align';
 import type { PhotoDocument, Step } from './document';
 import { isStepOn, zoneSpans } from './read';
+import { turnedBounds } from './transform';
 
 /** A step drawn in a box on the canvas, as it is drawn. */
 export type PlacedItem = {
@@ -90,24 +91,16 @@ export type LayoutFinding =
 
 type Bounds = { left: number; top: number; right: number; bottom: number };
 
-/** The box around a turned box, in pixels of the frame. */
+/** The upright box around what an item draws (turned, slanted, bent), in pixels of the frame. */
 function boundsOf({ box, text }: LayoutItem, frame: Size): Bounds {
-  const width = box.width * frame.width;
   // Wrapped text that runs past its box takes the room it is drawn in.
-  const height = box.height * frame.height * (1 + (text?.overflow ?? 0));
-  const cx = box.x * frame.width + width / 2;
-  const top = box.y * frame.height;
-  const cy = top + height / 2;
-  const angle = (box.rotation * Math.PI) / 180;
-  const cos = Math.abs(Math.cos(angle));
-  const sin = Math.abs(Math.sin(angle));
-  const halfW = (width * cos + height * sin) / 2;
-  const halfH = (width * sin + height * cos) / 2;
+  const drawn = { ...box, height: box.height * (1 + (text?.overflow ?? 0)) };
+  const { x, y, width, height } = turnedBounds(drawn, frame);
   return {
-    left: cx - halfW,
-    top: cy - halfH,
-    right: cx + halfW,
-    bottom: cy + halfH,
+    left: x * frame.width,
+    top: y * frame.height,
+    right: (x + width) * frame.width,
+    bottom: (y + height) * frame.height,
   };
 }
 

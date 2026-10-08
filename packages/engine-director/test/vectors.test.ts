@@ -1,5 +1,6 @@
 import {
   boxToImage,
+  type FormValues,
   type PathData,
   type Placement,
   readSvg,
@@ -8,7 +9,6 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import {
-  addLayer,
   BOARD_TOOL,
   convertTextToPath,
   editPathPoints,
@@ -21,28 +21,13 @@ import {
   settle,
   textStepProps,
 } from '../src';
+import { EMPTY, layered } from './fixtures';
 
 const FRAME = { width: 1000, height: 500 };
 
-const EMPTY: PhotoDocument = {
-  steps: [],
-  groups: {},
-  selection: { kind: 'output' },
-};
-
-function add(
-  photo: PhotoDocument,
-  toolId: string,
-  values: Record<string, unknown>,
-) {
-  const edit = addLayer(
-    { ...photo, selection: { kind: 'output' } },
-    { toolId, values, name: 'Layer' },
-    [],
-  );
-  if (!edit) throw new Error('nothing to do');
-  return { photo: settle(photo, edit), id: edit.result };
-}
+/** An element on a layer of its own: the photo after and its step's id. */
+const add = (photo: PhotoDocument, toolId: string, values: FormValues) =>
+  layered(photo, toolId, { values });
 
 const LINE: PathData = [
   {

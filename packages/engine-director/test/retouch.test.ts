@@ -13,12 +13,7 @@ import {
   type PhotoDocument,
   settle,
 } from '../src';
-
-const EMPTY: PhotoDocument = {
-  steps: [],
-  groups: {},
-  selection: { kind: 'output' },
-};
+import { EMPTY } from './fixtures';
 
 const dot = (
   x: number,
@@ -104,7 +99,11 @@ describe('retouching edits', () => {
     const box = { x: 0.4, y: 0.3, width: 0.2, height: 0.25 };
     const { photo, result } = apply(
       EMPTY,
-      contentAwareFill(EMPTY, { shape: 'rect', box }, []),
+      contentAwareFill(
+        EMPTY,
+        { kind: 'rect', rect: box, feather: 0, invert: false },
+        [],
+      ),
     );
     const step = photo.steps.find((each) => each.id === result);
     expect(step?.toolId).toBe('layer:inpaint');
@@ -115,17 +114,35 @@ describe('retouching edits', () => {
     });
   });
 
-  it('takes brush strokes or any mask as the area', () => {
+  it('takes brush strokes or any region as the area, its edge at least a little soft', () => {
     const brushed = contentAwareFill(
       EMPTY,
-      { shape: 'brush', strokes: [dot(0.5, 0.5)] },
+      { kind: 'brush', strokes: [dot(0.5, 0.5)], feather: 0, invert: false },
       [],
     );
     expect(brushed?.steps[0].values).toMatchObject({
       mask: 'brush',
       maskStrokes: [dot(0.5, 0.5)],
+      maskFeather: FILL_FEATHER,
     });
-    const subject = contentAwareFill(EMPTY, { mask: { mask: 'subject' } }, []);
-    expect(subject?.steps[0].values).toMatchObject({ mask: 'subject' });
+    const subject = contentAwareFill(
+      EMPTY,
+      { kind: 'subject', feather: 5, invert: false },
+      [],
+    );
+    expect(subject?.steps[0].values).toMatchObject({
+      mask: 'subject',
+      maskFeather: 5,
+    });
+    const selected = contentAwareFill(
+      EMPTY,
+      { kind: 'pixels', assetId: 'mask-1' },
+      [],
+    );
+    expect(selected?.steps[0].values).toMatchObject({
+      mask: 'pixels',
+      maskImage: 'mask-1',
+      maskFeather: FILL_FEATHER,
+    });
   });
 });

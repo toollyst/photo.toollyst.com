@@ -154,7 +154,7 @@ export async function fillSelection(
   const others = usePhotoStore.getState().order.filter((id) => id !== photoId);
   const done = usePhotoStore
     .getState()
-    .edit(photoId, (now) => fillArea(now, { color, fill }, others));
+    .edit(photoId, (now) => fillArea(now, { color, mask: fill }, others));
   if (!done && fill.kind === 'pixels') forgetAssets([fill.assetId]);
   return done ?? null;
 }

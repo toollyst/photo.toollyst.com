@@ -18,13 +18,13 @@ import {
 import {
   addLayer,
   addLiquifyStrokes,
+  chained,
   distortStep,
   type Edit,
   flipSteps,
   isBendable,
   LIQUIFY_TOOL,
   type PhotoDocument,
-  settle,
   skewSteps,
   warpStep,
 } from '@photo/engine-director';
@@ -44,29 +44,6 @@ type EditHelpers = {
   ) => Promise<ToolResult>;
   added: (after: PhotoDocument, made: Edit<string>) => JsonObject;
 };
-
-/** Several edits one after another, as one: one undo, the last selection. */
-function chained(
-  photo: PhotoDocument,
-  makers: ((now: PhotoDocument) => Edit | null)[],
-): Edit | null {
-  let now = photo;
-  const labels: string[] = [];
-  for (const make of makers) {
-    const made = make(now);
-    if (!made) continue;
-    now = settle(now, made);
-    labels.push(made.label);
-  }
-  if (!labels.length) return null;
-  return {
-    label: labels.join(', '),
-    steps: now.steps,
-    groups: now.groups,
-    selection: now.selection,
-    result: undefined,
-  };
-}
 
 const Ids = z
   .array(z.string().min(1).describe('A stepId or groupId, from get_photo.'))

@@ -8,15 +8,11 @@ import {
   percentChange,
   SAMPLE_SECTIONS,
   type SampleUse,
+  stepsAreHeavy,
   useT,
 } from '@photo/editor';
 import { Image } from '@photo/editor/host';
-import {
-  defaultValues,
-  hasHeavyLayer,
-  materialize,
-  type PresetDefinition,
-} from '@photo/engine';
+import type { PresetDefinition } from '@photo/engine';
 import { getTool, presets, withCompanions } from '@photo/engine-tools';
 import { Skeleton } from '@photo/ui/components/skeleton';
 import { cn } from '@photo/ui/lib/utils';
@@ -34,21 +30,6 @@ type Rendered = {
   /** Not rendered here: the preset runs a model, so it runs when opened. */
   idle?: boolean;
 };
-
-/** Whether a preset runs a model, which the tab never starts unasked. */
-const isHeavy = (preset: PresetDefinition) =>
-  preset.steps.some((step) => {
-    const tool = getTool(step.toolId);
-    return (
-      !!tool &&
-      hasHeavyLayer(
-        materialize(tool, {
-          toolId: tool.id,
-          values: { ...defaultValues(tool), ...step.values },
-        }),
-      )
-    );
-  });
 
 /** Renders once the sample (or a preset's version of it) is ready. `null` renders nothing. */
 function useRendered(render: (() => Promise<SampleResult>) | null): Rendered {
@@ -253,7 +234,9 @@ function UseCard({
   const t = useT();
   const example = use?.example;
   const render = useCallback(() => renderPresetSample(preset), [preset]);
-  const rendered = useRendered(example || isHeavy(preset) ? null : render);
+  const rendered = useRendered(
+    example || stepsAreHeavy(preset.steps) ? null : render,
+  );
   // An example was made ahead, from a photo of its own.
   const state: Rendered = example
     ? { result: { url: example.preview, ...example.output } }

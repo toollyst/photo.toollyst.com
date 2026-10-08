@@ -1,11 +1,9 @@
 import {
   type AreaJob,
   assetRefs,
-  COMMON_PIXEL_PROPS,
   type FormValues,
   getLayerSpec,
   layerKindOf,
-  MASK_PROPS,
   materialize,
   type Placement,
   type StepJob,
@@ -14,14 +12,15 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step, StepGroup } from './document';
-import { type Edit, toolName, toolSteps } from './edit';
-import { jobOf } from './jobs';
+import { type Edit, mixValues, toolName, toolSteps } from './edit';
+import { aloneJobs, jobOf, loose } from './jobs';
 import { nextLayerName } from './layers';
 import {
   BOARD_TOOL,
   boardOf,
   inGroup,
   outerGroupId,
+  stepIndex,
   stepRows,
   stepZone,
   zoneSpans,
@@ -122,13 +121,10 @@ function draws(unit: Unit): boolean {
   return unit.steps.some(drawsOnTop);
 }
 
-const indexOf = (photo: PhotoDocument, step: Step) =>
-  photo.steps.findIndex((each) => each.id === step.id);
-
 /** The layer right under one, in the Layers window: on its layer, or in the stack. */
 function unitBelow(photo: PhotoDocument, unit: Unit): Unit | null {
   const first = unitSteps(unit)[0];
-  const at = indexOf(photo, first);
+  const at = stepIndex(photo, first.id);
   const board = unit.kind === 'step' ? boardOf(photo, unit.step) : undefined;
   if (board) {
     for (let i = at - 1; i >= 0; i--) {
@@ -178,7 +174,9 @@ function mergeUnits(photo: PhotoDocument, ids: string[]): Unit[] | null {
   }
   if (units.length < 2) return null;
   units.sort(
-    (a, b) => indexOf(photo, unitSteps(a)[0]) - indexOf(photo, unitSteps(b)[0]),
+    (a, b) =>
+      stepIndex(photo, unitSteps(a)[0].id) -
+      stepIndex(photo, unitSteps(b)[0].id),
   );
   // Merged onto an adjustment, the pixels would lose what it did below.
   return draws(units[0]) ? units : null;
@@ -196,49 +194,6 @@ function rasterizeUnit(photo: PhotoDocument, id: string): Unit | null {
   return unit;
 }
 
-/** Keys of how a pixel layer mixes with what is under it. */
-const MIX_KEYS = [
-  ...Object.keys(COMMON_PIXEL_PROPS),
-  ...Object.keys(MASK_PROPS),
-];
-
-/** A manual layer's step drawn as it is, at full strength, without its mask. */
-function unmixed(step: Step): Step {
-  return {
-    ...step,
-    enabled: true,
-    values: {
-      ...step.values,
-      opacity: 100,
-      blend: 'source-over',
-      mask: 'none',
-    },
-  };
-}
-
-/** How a manual layer mixes, to keep on the pixels it becomes. */
-function mixOf(step: Step): FormValues {
-  if (!layerKindOf(step.toolId)) return {};
-  return Object.fromEntries(
-    MIX_KEYS.filter((key) => key in step.values).map((key) => [
-      key,
-      structuredClone(step.values[key]),
-    ]),
-  );
-}
-
-/** Groups with this one and the recipe it is in shown, so hidden layers still draw. */
-function shown(photo: PhotoDocument, group: StepGroup | undefined) {
-  if (!group) return photo.groups;
-  const groups = { ...photo.groups, [group.id]: { ...group, enabled: true } };
-  const parent = group.parentId ? photo.groups[group.parentId] : undefined;
-  if (parent) groups[parent.id] = { ...parent, enabled: true };
-  return groups;
-}
-
-/** A job drawn on its own, not as part of a board. */
-const loose = ({ board: _board, boardFrom: _from, ...job }: StepJob) => job;
-
 /** What a bake draws, as the render worker takes it; null when it can't be done. */
 export function bakePlan(photo: PhotoDocument, bake: Bake): BakePlan | null {
   const under = (end: number) =>
@@ -252,7 +207,7 @@ export function bakePlan(photo: PhotoDocument, bake: Bake): BakePlan | null {
     if (!units) return null;
     const first = unitSteps(units[0])[0];
     return {
-      under: under(indexOf(photo, first)),
+      under: under(stepIndex(photo, first.id)),
       // A layer goes as a layer; a thing taken off its layer goes alone.
       draw: units.flatMap((unit) =>
         unit.kind === 'group'
@@ -264,27 +219,11 @@ export function bakePlan(photo: PhotoDocument, bake: Bake): BakePlan | null {
   }
   const unit = rasterizeUnit(photo, bake.id);
   if (!unit) return null;
-  if (unit.kind === 'group') {
-    const groups = shown(photo, unit.group);
-    const contents = unit.steps.filter((step) => step.toolId !== BOARD_TOOL);
-    return {
-      under: under(indexOf(photo, unit.steps[0])),
-      draw: contents.map((step) =>
-        loose(jobOf({ steps: photo.steps, groups }, step)),
-      ),
-      clear: true,
-    };
-  }
-  const { step } = unit;
-  const group = step.groupId ? photo.groups[step.groupId] : undefined;
-  const drawn = layerKindOf(step.toolId)
-    ? unmixed(step)
-    : { ...step, enabled: true };
+  const id = unit.kind === 'group' ? unit.group.id : unit.step.id;
   return {
-    under: under(indexOf(photo, step)),
-    draw: [
-      loose(jobOf({ steps: photo.steps, groups: shown(photo, group) }, drawn)),
-    ],
+    under: under(stepIndex(photo, unitSteps(unit)[0].id)),
+    // How it mixes stays on the Pixels layer it becomes, not in its pixels.
+    draw: aloneJobs(photo, id, { unmixed: true }),
     clear: true,
   };
 }
@@ -380,7 +319,7 @@ export function bakeLayers(
     const steps = units.flatMap(unitSteps);
     const replaced = new Set(steps.map((step) => step.id));
     const top = units[units.length - 1];
-    const last = indexOf(photo, unitSteps(top).at(-1) as Step);
+    const last = stepIndex(photo, (unitSteps(top).at(-1) as Step).id);
     const label = bake.ids.length === 1 ? 'Merge down' : 'Merge layers';
     // Things on one layer merge into one thing on it.
     const boards = new Set(
@@ -415,7 +354,7 @@ export function bakeLayers(
     const pixels = bitmapStep(baked, unit.group.id);
     if (!pixels) return null;
     const replaced = new Set(contents.map((step) => step.id));
-    const last = indexOf(photo, contents.at(-1) as Step);
+    const last = stepIndex(photo, (contents.at(-1) as Step).id);
     return {
       label,
       steps: photo.steps.flatMap((step, index) =>
@@ -426,7 +365,9 @@ export function bakeLayers(
     };
   }
   const { step } = unit;
-  const made = bitmapStep(baked, step.groupId, mixOf(step));
+  // A manual layer's opacity, blend and mask stay on its pixels.
+  const mix = layerKindOf(step.toolId) ? mixValues(step.values) : {};
+  const made = bitmapStep(baked, step.groupId, mix);
   if (!made) return null;
   const pixels: Step = {
     ...made,

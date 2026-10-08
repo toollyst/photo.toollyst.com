@@ -6,7 +6,6 @@
 export { type Alignment, alignSteps, placedBox } from './align';
 export {
   type AreaChange,
-  type AreaFill,
   type AreaMask,
   type AreaTools,
   areaFillFor,
@@ -22,6 +21,7 @@ export {
   featherArea,
   fillArea,
   invertArea,
+  maskValues,
   maskWithArea,
   selectArea,
   simpleAreaMask,
@@ -62,12 +62,16 @@ export {
 } from './distort';
 export type { PhotoDocument, Selection, Step, StepGroup } from './document';
 export {
+  chained,
   type Edit,
+  mixValues,
   photoFields,
+  replaceStep,
   sameArea,
   sameSteps,
   settle,
   validSelection,
+  withoutSteps,
 } from './edit';
 export {
   addBoard,
@@ -94,7 +98,15 @@ export {
   ungroup,
   updateStepValues,
 } from './edits';
-export { clipJobs, drawsVectors, jobOf, jobsOf, stepRefs } from './jobs';
+export {
+  aloneJobs,
+  drawsVectors,
+  isHeavyJob,
+  jobOf,
+  jobsOf,
+  stepRefs,
+  stepsAreHeavy,
+} from './jobs';
 export { addLayer, nextLayerName } from './layers';
 export {
   type LayoutFinding,
@@ -117,6 +129,7 @@ export {
   replaceWithPath,
   shapeOutlines,
 } from './paths';
+export { placePath, turnedPlacement } from './place';
 export {
   BOARD_TOOL,
   boardOf,
@@ -139,21 +152,14 @@ export {
 export {
   addRetouch,
   addStrokes,
-  areaMask,
   contentAwareFill,
   FILL_FEATHER,
-  type FillArea,
   isRetouchStep,
   RETOUCH_KINDS,
   type RetouchKind,
 } from './retouch';
 export { fontForFamily, importSvgLayers } from './svg-import';
-export {
-  convertTextToPath,
-  pathFits,
-  textStepProps,
-  turnedPlacement,
-} from './text-path';
+export { convertTextToPath, pathFits, textStepProps } from './text-path';
 export {
   type GroupTransform,
   placedBounds,

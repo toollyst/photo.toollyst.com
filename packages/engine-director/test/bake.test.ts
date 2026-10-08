@@ -16,27 +16,9 @@ import {
   settle,
   stepAssets,
 } from '../src';
-
-const EMPTY: PhotoDocument = {
-  steps: [],
-  groups: {},
-  selection: { kind: 'output' },
-};
+import { add, EMPTY, tools } from './fixtures';
 
 const PLACEMENT = { x: 0.1, y: 0.2, width: 0.3, height: 0.4, rotation: 0 };
-
-const tools = (photo: PhotoDocument) => photo.steps.map((step) => step.toolId);
-
-/** Adds a layer with nothing selected, so it gets a layer of its own. */
-function add(photo: PhotoDocument, toolId: string, name = 'Text') {
-  const edit = addLayer(
-    { ...photo, selection: { kind: 'output' } },
-    { toolId, name },
-    [],
-  );
-  if (!edit) throw new Error('nothing to do');
-  return settle(photo, edit);
-}
 
 /** Plans a bake and does it, as the editor does once the pixels are drawn. */
 function baked(photo: PhotoDocument, bake: Bake) {
@@ -64,7 +46,7 @@ function stack() {
       others: [],
     }) ?? { steps: [], selection: { kind: 'output' } },
   );
-  return add(add(toned, 'layer:text'), 'layer:shape', 'Shape');
+  return add(add(toned, 'layer:text'), 'layer:shape');
 }
 
 describe('merge', () => {

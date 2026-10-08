@@ -5,19 +5,18 @@ import {
   type AreaOp,
   type AreaShape,
   type AreaShapeJob,
+  type FormValues,
   isVectorArea,
   MAX_AREA_PARTS,
+  mapPath,
   normalizeArea,
   normalizeAreaShape,
   type Outline,
   type PathData,
   type PathOp,
-  type PathXY,
-  pathExtent,
-  pathInto,
   type Rect,
   type Size,
-  type StepJob,
+  type Stroke,
   shapePath,
   stableStringify,
 } from '@photo/engine';
@@ -25,11 +24,18 @@ import { getTool } from '@photo/engine-tools';
 
 import { type Baked, type BakePlan, BITMAP_TOOL } from './bake';
 import { maskStepOf } from './clip';
-import type { PhotoDocument, Step } from './document';
+import type { PhotoDocument } from './document';
 import { type Edit, toolSteps } from './edit';
-import { clipJobs, jobOf } from './jobs';
+import { aloneJobs, jobOf } from './jobs';
 import { addLayer, nextLayerName } from './layers';
-import { BOARD_TOOL, groupSpan, outerGroupId, zoneSpans } from './read';
+import { placePath } from './place';
+import {
+  BOARD_TOOL,
+  groupSpan,
+  outerGroupId,
+  stepIndex,
+  zoneSpans,
+} from './read';
 
 /*
  * Area selections (the model is the engine's `Area`): making and combining
@@ -145,11 +151,11 @@ function shapeJob(
 ): AreaShapeJob {
   switch (shape.kind) {
     case 'layer':
-      return { kind: 'layer', jobs: clipJobs(photo, shape.id) };
+      return { kind: 'layer', jobs: aloneJobs(photo, shape.id) };
     case 'subject':
     case 'color': {
       const { from, upTo, ...rest } = shape;
-      if (from) return { ...rest, jobs: clipJobs(photo, from) };
+      if (from) return { ...rest, jobs: aloneJobs(photo, from) };
       // The picture as it showed when selected, while layers came since.
       const at = upTo ? photo.steps.findIndex((step) => step.id === upTo) : -1;
       const end = zoneSpans(photo).layer[1];
@@ -206,16 +212,6 @@ export type Combine = (
   op: PathOp,
   outlines: Outline[],
 ) => PathData | Promise<PathData>;
-
-const mapPath = (path: PathData, map: (point: PathXY) => PathXY): PathData =>
-  path.map(({ closed, points }) => ({
-    closed,
-    points: points.map((point) => ({
-      ...map(point),
-      ...(point.in ? { in: map(point.in) } : {}),
-      ...(point.out ? { out: map(point.out) } : {}),
-    })),
-  }));
 
 const box = ({ x, y, width, height }: Rect): PathData => [
   {
@@ -311,11 +307,25 @@ export async function areaPath(
 
 /* ---------- using it ---------- */
 
-/** A mask made from an area: a shape a mask has, a vector path, or pixels. */
+/**
+ * A region of the picture as a mask takes it, the one way every edit that
+ * uses a region gets it (a selection made a mask, filled, or removed by
+ * content-aware fill): a shape a mask has, a vector path, brush strokes,
+ * what a model finds, or pixels. `feather` is the soft edge (% of the
+ * shorter side) and `invert` takes everything else.
+ */
 export type AreaMask =
   | { kind: 'rect' | 'ellipse'; rect: Rect; feather: number; invert: boolean }
   /** In 0–1 units of the picture, without the area's own inversion. */
   | { kind: 'path'; path: PathData; feather: number; invert: boolean }
+  /** Strokes painted in 0–1 units of the picture. */
+  | { kind: 'brush'; strokes: Stroke[]; feather: number; invert: boolean }
+  /** The subject or the background, as the model finds them. */
+  | {
+      kind: 'subject' | 'background';
+      feather: number;
+      invert: boolean;
+    }
   /** The area drawn by the worker (an asset over the whole picture), soft edge and all. */
   | { kind: 'pixels'; assetId: string };
 
@@ -372,28 +382,37 @@ export async function areaMaskFor(
 
 const FULL = { x: 0, y: 0, width: 1, height: 1 };
 
+/** The picture in its own 0–1 units: what a path in them is placed on. */
+const PICTURE = { width: 1, height: 1 };
+
 /**
- * What fills the selection: a vector path when it is hard-edged outlines,
- * else pixels the worker draws. Null when nothing is selected or left.
+ * What fills the selection: a vector path (its inversion folded in) when
+ * it is hard-edged outlines, else pixels the worker draws. Null when
+ * nothing is selected or left.
  */
 export async function areaFillFor(
   photo: Pick<PhotoDocument, 'steps' | 'groups' | 'area'>,
   tools: AreaTools,
-): Promise<AreaFill | null> {
+): Promise<AreaMask | null> {
   const { area } = photo;
   if (!area) return null;
   if (area.feather === 0) {
     const path = await areaPath(area, tools.frame, tools.combine, {
       inverted: true,
     });
-    if (path) return path.length ? { kind: 'path', path } : null;
+    if (path) {
+      return path.length
+        ? { kind: 'path', path, feather: 0, invert: false }
+        : null;
+    }
   }
   const job = areaJob(photo, area);
   const assetId = job ? await tools.maskAsset(job) : null;
   return assetId ? { kind: 'pixels', assetId } : null;
 }
 
-function maskValues(mask: AreaMask) {
+/** A region as the mask props every maskable layer has (`MASK_PROPS`). */
+export function maskValues(mask: AreaMask): FormValues {
   switch (mask.kind) {
     case 'rect':
     case 'ellipse':
@@ -407,6 +426,20 @@ function maskValues(mask: AreaMask) {
       return {
         mask: 'path',
         maskPath: mask.path,
+        maskFeather: mask.feather,
+        maskInvert: mask.invert,
+      };
+    case 'brush':
+      return {
+        mask: 'brush',
+        maskStrokes: mask.strokes,
+        maskFeather: mask.feather,
+        maskInvert: mask.invert,
+      };
+    case 'subject':
+    case 'background':
+      return {
+        mask: mask.kind,
         maskFeather: mask.feather,
         maskInvert: mask.invert,
       };
@@ -444,45 +477,30 @@ export function maskWithArea(
   };
 }
 
-/** What fills an area: a vector path (inversion folded in), or a mask asset. */
-export type AreaFill =
-  | { kind: 'path'; path: PathData }
-  | { kind: 'pixels'; assetId: string };
-
-/** The smallest side of a path's box, so a flat one still has one. */
-const THIN = 0.002;
-
 /**
- * Fills the selection with `color` on a new layer on top: a filled path
- * when the area is outlines (Illustrator's side: its points stay editable),
- * else a color fill masked by the area's pixels. One undo; the result is
- * the new step's id. Null when there is nothing to fill.
+ * Fills a region (`areaFillFor` gives the selection's) with `color` on a
+ * new layer on top: a filled path when it is a hard-edged path
+ * (Illustrator's side: its points stay editable), else a color fill
+ * masked by it. One undo; the result is the new step's id. Null when
+ * there is nothing to fill.
  */
 export function fillArea(
   photo: PhotoDocument,
-  { color, fill }: { color: string; fill: AreaFill },
+  { color, mask }: { color: string; mask: AreaMask },
   others: string[] = [],
 ): Edit<string> | null {
   const top: PhotoDocument = { ...photo, selection: { kind: 'output' } };
   const name = nextLayerName(photo);
   let made: Edit<string> | null;
-  if (fill.kind === 'path') {
-    const drawn = fill.path.filter((subpath) => subpath.points.length > 1);
+  if (mask.kind === 'path' && !mask.feather && !mask.invert) {
+    const drawn = mask.path.filter((subpath) => subpath.points.length > 1);
     if (!drawn.length) return null;
-    const extent = pathExtent(drawn);
-    const rect = {
-      x: extent.x,
-      y: extent.y,
-      width: Math.max(extent.width, THIN),
-      height: Math.max(extent.height, THIN),
-    };
     made = addLayer(
       top,
       {
         toolId: 'layer:path',
         values: {
-          path: pathInto(drawn, rect),
-          placement: { ...rect, rotation: 0 },
+          ...placePath(drawn, PICTURE),
           fillStyle: 'solid',
           fill: color,
           strokeWidth: 0,
@@ -497,10 +515,7 @@ export function fillArea(
       top,
       {
         toolId: 'layer:fill',
-        values: {
-          color,
-          ...maskValues({ kind: 'pixels', assetId: fill.assetId }),
-        },
+        values: { color, ...maskValues(mask) },
         name,
       },
       others,
@@ -508,21 +523,6 @@ export function fillArea(
   }
   return made && { ...made, label: 'Fill selection' };
 }
-
-/** A job drawn on its own, not as part of a board. */
-const loose = ({ board: _board, boardFrom: _from, ...job }: StepJob) => job;
-
-/** A manual layer drawn as it is, at full strength, without its mask. */
-const unmixed = (step: Step): Step => ({
-  ...step,
-  enabled: true,
-  values: step.toolId.startsWith('layer:')
-    ? { ...step.values, opacity: 100, blend: 'source-over', mask: 'none' }
-    : step.values,
-});
-
-const indexOf = (photo: PhotoDocument, id: string) =>
-  photo.steps.findIndex((step) => step.id === id);
 
 const samePlan = (a: BakePlan | null, b: BakePlan) =>
   !!a && stableStringify(a) === stableStringify(b);
@@ -536,13 +536,13 @@ export function erasePlan(
   photo: PhotoDocument,
   stepId: string,
 ): BakePlan | null {
-  const at = indexOf(photo, stepId);
+  const at = stepIndex(photo, stepId);
   const step = photo.steps[at];
   if (!photo.area || step?.toolId !== BITMAP_TOOL) return null;
   const outside = { ...photo.area, invert: !photo.area.invert };
   return {
     under: photo.steps.slice(0, at).map((each) => jobOf(photo, each)),
-    draw: [loose(jobOf(photo, unmixed(step)))],
+    draw: aloneJobs(photo, stepId, { unmixed: true }),
     clear: true,
     area: areaJob(photo, outside) ?? undefined,
   };
@@ -593,30 +593,6 @@ export function eraseInArea(
   };
 }
 
-/** The steps a layer is drawn from alone: a step, or a layer's contents. */
-function drawnAlone(
-  photo: PhotoDocument,
-  id: string,
-): { steps: Step[]; jobs: StepJob[] } | null {
-  const step = photo.steps.find((each) => each.id === id);
-  const groupId =
-    step?.toolId === BOARD_TOOL ? step.groupId : step ? undefined : id;
-  const group = groupId ? photo.groups[groupId] : undefined;
-  if (group?.board) {
-    const groups = { ...photo.groups, [group.id]: { ...group, enabled: true } };
-    const steps = photo.steps.filter((each) => each.groupId === group.id);
-    const contents = steps.filter((each) => each.toolId !== BOARD_TOOL);
-    return {
-      steps,
-      jobs: contents.map((each) =>
-        loose(jobOf({ steps: photo.steps, groups }, each)),
-      ),
-    };
-  }
-  if (!step) return null;
-  return { steps: [step], jobs: [loose(jobOf(photo, unmixed(step)))] };
-}
-
 /**
  * What the worker bakes to copy the selection to a new layer: what shows
  * (as Copy Merged does), or one layer alone (`from`, a step or a layer's
@@ -626,12 +602,15 @@ export function copyPlan(photo: PhotoDocument, from?: string): BakePlan | null {
   const area = areaJob(photo);
   if (!area) return null;
   if (!from) return { under: area.under, draw: [], clear: false, area };
-  const alone = drawnAlone(photo, from);
-  if (!alone?.jobs.length) return null;
-  const at = indexOf(photo, alone.steps[0].id);
+  const draw = aloneJobs(photo, from, { unmixed: true });
+  if (!draw.length) return null;
+  // Under the step, or under the layer's own step (its first).
+  const at = photo.steps.findIndex(
+    (each) => each.id === from || each.groupId === from,
+  );
   return {
     under: photo.steps.slice(0, at).map((each) => jobOf(photo, each)),
-    draw: alone.jobs,
+    draw,
     clear: true,
     area,
   };
@@ -646,7 +625,7 @@ function after(photo: PhotoDocument, id: string | undefined): number {
   if (!step) return zoneSpans(photo).layer[1] - 1;
   const outer = outerGroupId(photo.groups, step);
   const span = outer ? groupSpan(photo, outer) : null;
-  return span ? span.end : indexOf(photo, step.id);
+  return span ? span.end : stepIndex(photo, step.id);
 }
 
 /**

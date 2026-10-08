@@ -287,7 +287,7 @@ export function areaTools(deps: DocumentDeps): Tool[] {
             return edit(
               context,
               photo.id,
-              (now) => fillArea(now, { color, fill }, others),
+              (now) => fillArea(now, { color, mask: fill }, others),
               (made) => ({ stepId: made.result }),
             );
           }

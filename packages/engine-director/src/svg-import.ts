@@ -1,10 +1,9 @@
 import {
   type FormValues,
   GOOGLE_FONTS,
+  mapPath,
   type PathData,
   type PathXY,
-  pathExtent,
-  pathInto,
   type Size,
   type SvgDrawing,
   type SvgItem,
@@ -13,8 +12,9 @@ import {
 
 import type { PhotoDocument, Step, StepGroup } from './document';
 import type { Edit } from './edit';
+import { MIN_SIDE, placePath, turnedPlacement } from './place';
 import { BOARD_TOOL } from './read';
-import { pathFits, turnedPlacement } from './text-path';
+import { pathFits } from './text-path';
 
 /*
  * An SVG drawing (engine `readSvg`) put on a photo as layers: each of its
@@ -26,8 +26,6 @@ import { pathFits, turnedPlacement } from './text-path';
  * `assets` maps each picture's `href` to its asset id; any without one is
  * left out.
  */
-
-const MIN_SIDE = 0.01;
 
 /** The text layer's font for a CSS font-family list: a Google family we offer, or the nearest device kind. */
 export function fontForFamily(family: string): string {
@@ -129,23 +127,13 @@ export function importSvgLayers(
     x: p.x * scale + ox,
     y: p.y * scale + oy,
   });
-  // Every point and handle through `map`.
-  const mapped = (path: PathData, map: (p: PathXY) => PathXY): PathData =>
-    path.map(({ closed, points }) => ({
-      closed,
-      points: points.map((point) => ({
-        ...map(point),
-        ...(point.in ? { in: map(point.in) } : {}),
-        ...(point.out ? { out: map(point.out) } : {}),
-      })),
-    }));
-  const toFrame = (path: PathData) => mapped(path, at);
+  const toFrame = (path: PathData): PathData => mapPath(path, at);
   /** A clip path as a vector mask: hard-edged, in 0–1 of the picture. */
   const maskOf = (clip: PathData | undefined): FormValues =>
     clip
       ? {
           mask: 'path',
-          maskPath: mapped(clip, (p) => {
+          maskPath: mapPath(clip, (p) => {
             const q = at(p);
             return { x: q.x / frame.width, y: q.y / frame.height };
           }),
@@ -164,15 +152,9 @@ export function importSvgLayers(
         : path,
     );
     if (!drawn.length || !pathFits(drawn)) return null;
-    const { placement, rect } = turnedPlacement(
-      pathExtent(drawn),
-      { cx: 0, cy: 0, angle: 0 },
-      frame,
-    );
     const fill = fillValues(item.fill);
     return {
-      path: pathInto(drawn, rect),
-      placement,
+      ...placePath(drawn, frame),
       ...fill.values,
       fillRule: item.fillRule,
       ...strokeValues(item, scale, short),

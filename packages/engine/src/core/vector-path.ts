@@ -134,21 +134,33 @@ export function pathExtent(path: PathData): Rect {
   };
 }
 
+/** A point moved by `map`, its curve handles with it. */
+export const mapPoint = (
+  point: PathPoint,
+  map: (point: PathXY) => PathXY,
+): PathPoint => ({
+  ...map(point),
+  ...(point.in ? { in: map(point.in) } : {}),
+  ...(point.out ? { out: map(point.out) } : {}),
+});
+
+/** Every point of a path moved by `map` (into other units, another box), handles and all. */
+export const mapPath = (
+  path: PathData,
+  map: (point: PathXY) => PathXY,
+): PathData =>
+  path.map(({ closed, points }) => ({
+    closed,
+    points: points.map((point) => mapPoint(point, map)),
+  }));
+
 /** A path given in some units, put in 0–1 units of `rect` (in those units). */
 export function pathInto(path: PathData, rect: Rect): PathData {
   const w = rect.width || 1;
   const h = rect.height || 1;
-  const map = (point: PathXY): PathXY => ({
+  return mapPath(path, (point) => ({
     x: round5((point.x - rect.x) / w),
     y: round5((point.y - rect.y) / h),
-  });
-  return path.map(({ closed, points }) => ({
-    closed,
-    points: points.map((point) => ({
-      ...map(point),
-      ...(point.in ? { in: map(point.in) } : {}),
-      ...(point.out ? { out: map(point.out) } : {}),
-    })),
   }));
 }
 

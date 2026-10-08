@@ -1,9 +1,9 @@
 import type { FormValues, Stroke } from '@photo/engine';
 import {
+  type AreaMask,
   addRetouch,
   addStrokes,
   contentAwareFill,
-  type FillArea,
   type RetouchKind,
 } from '@photo/engine-director';
 import { type Photo, usePhotoStore } from '../../../entities/photo';
@@ -51,7 +51,7 @@ export function retouchStroke(
  * Removes what is in `area` (a box, brush strokes or a mask), filling it
  * from around it, as a content-aware fill layer. Returns its step id.
  */
-export const removeArea = (photo: Photo, area: FillArea): string | null =>
+export const removeArea = (photo: Photo, area: AreaMask): string | null =>
   usePhotoStore
     .getState()
     .edit(photo.id, (current, others) =>

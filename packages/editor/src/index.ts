@@ -47,6 +47,7 @@ export {
   sourceFrame,
   stepHandles,
   stepRows,
+  stepsAreHeavy,
   stepZone,
   usePhotoStore,
   zoneSpans,

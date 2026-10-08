@@ -6,29 +6,17 @@ import {
   addLayer,
   addLiquifyStrokes,
   distortStep,
-  type Edit,
   flipSteps,
   isBendable,
   type PhotoDocument,
   placedBox,
-  settle,
   skewSteps,
   transformSteps,
   warpStep,
 } from '../src';
-
-const EMPTY: PhotoDocument = {
-  steps: [],
-  groups: {},
-  selection: { kind: 'output' },
-};
+import { after, EMPTY } from './fixtures';
 
 const FRAME = { width: 1000, height: 500 };
-
-const after = <R>(photo: PhotoDocument, edit: Edit<R> | null) => {
-  if (!edit) throw new Error('nothing to do');
-  return settle(photo, edit);
-};
 
 /** An element on a layer of its own, with the box given. */
 function placed(photo: PhotoDocument, toolId: string, placement: Placement) {

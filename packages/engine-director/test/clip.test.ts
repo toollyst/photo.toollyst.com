@@ -2,7 +2,6 @@ import { stableStringify } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
-  addLayer,
   BOARD_TOOL,
   bakePlan,
   clippedBy,
@@ -14,12 +13,7 @@ import {
   settle,
   updateStepValues,
 } from '../src';
-
-const EMPTY: PhotoDocument = {
-  steps: [],
-  groups: {},
-  selection: { kind: 'output' },
-};
+import { after as commit, EMPTY, layered } from './fixtures';
 
 /** Adds an element on a layer of its own; returns the photo, its step and layer. */
 function add(
@@ -27,16 +21,10 @@ function add(
   toolId: string,
   values: Record<string, unknown> = {},
 ) {
-  const edit = addLayer(
-    { ...photo, selection: { kind: 'output' } },
-    { toolId, values, name: toolId },
-    [],
-  );
-  if (!edit) throw new Error('nothing to do');
-  const after = settle(photo, edit);
-  const step = after.steps.find((each) => each.id === edit.result);
+  const made = layered(photo, toolId, { values });
+  const step = made.photo.steps.find((each) => each.id === made.id);
   if (!step?.groupId) throw new Error('no layer');
-  return { photo: after, stepId: step.id, layerId: step.groupId };
+  return { photo: made.photo, stepId: step.id, layerId: step.groupId };
 }
 
 /** A photo with text over an image: the image is clipped by the text. */
@@ -45,14 +33,6 @@ function poster() {
   const image = add(text.photo, 'layer:shape', { fill: '#ff0000' });
   return { photo: image.photo, text, image };
 }
-
-const commit = (
-  photo: PhotoDocument,
-  edit: ReturnType<typeof clipTo> | ReturnType<typeof releaseClip>,
-) => {
-  if (!edit) throw new Error('nothing to do');
-  return settle(photo, edit);
-};
 
 describe('clipping masks', () => {
   it('clips a layer by another one, with a hard edge, in one edit', () => {

@@ -9,11 +9,12 @@ import {
   skewYAffine,
   translateAffine,
 } from '../../core/affine';
-import type {
-  PathData,
-  PathPoint,
-  PathXY,
-  Subpath,
+import {
+  mapPath,
+  type PathData,
+  type PathPoint,
+  type PathXY,
+  type Subpath,
 } from '../../core/vector-path';
 
 /*
@@ -62,15 +63,7 @@ export function parseTransform(value: string | undefined): Affine {
 
 /** A path with every point and handle put through `m`. */
 export function transformPath(path: PathData, m: Affine): PathData {
-  const map = (p: PathXY) => affinePoint(m, p);
-  return path.map(({ closed, points }) => ({
-    closed,
-    points: points.map((point) => ({
-      ...map(point),
-      ...(point.in ? { in: map(point.in) } : {}),
-      ...(point.out ? { out: map(point.out) } : {}),
-    })),
-  }));
+  return mapPath(path, (p) => affinePoint(m, p));
 }
 
 const near = (a: PathXY, b: PathXY) =>

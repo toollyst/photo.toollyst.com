@@ -2,22 +2,21 @@ import {
   boxToImage,
   type FormValues,
   getLayerSpec,
-  layerSchema,
+  mapPath,
   materialize,
   type Outline,
   type PathData,
   type PathOp,
   type PathXY,
   type Placement,
-  pathExtent,
-  pathInto,
   type Size,
   shapePath,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
-import type { Edit } from './edit';
+import { type Edit, mixValues, replaceStep, withoutSteps } from './edit';
+import { placePath } from './place';
 import { BOARD_TOOL, inGroup, isStepLocked, isStepOn } from './read';
 
 /*
@@ -76,17 +75,20 @@ export function isCombinable(step: Step | undefined): step is Step {
   return (props.path as PathData).some((subpath) => subpath.closed);
 }
 
-/** A path step's values from another step's props: what both layers have. */
+/**
+ * A path step's values from a shape's or path's props: the fill and
+ * outline both draw, and how it mixes.
+ */
 function pathValues(
   props: Record<string, unknown>,
   path: PathData,
   placement: Placement,
 ): FormValues {
-  const spec = getLayerSpec('path');
-  const keys = spec ? Object.keys(layerSchema(spec)) : [];
-  const values: FormValues = {};
-  for (const key of keys) if (key in props) values[key] = props[key];
-  return { ...values, path, placement };
+  const own = Object.keys(getLayerSpec('path')?.props ?? {});
+  const paint = Object.fromEntries(
+    own.filter((key) => key in props).map((key) => [key, props[key]]),
+  );
+  return { ...paint, ...mixValues(props), path, placement };
 }
 
 /**
@@ -109,14 +111,12 @@ export function convertToPath(
     // A line draws at least a hairline; the path only its outline.
     values.strokeWidth = Math.max(Number(props.strokeWidth) || 0, 0.1);
   }
-  const id = crypto.randomUUID();
-  const { knobs: _pins, overrides: _overrides, ...kept } = step;
-  const converted: Step = { ...kept, id, toolId: PATH, values };
+  const converted = replaceStep(step, PATH, values);
   return {
     label: 'Convert to path',
     steps: photo.steps.map((each) => (each.id === stepId ? converted : each)),
-    selection: { kind: 'step', stepId: id },
-    result: id,
+    selection: { kind: 'step', stepId: converted.id },
+    result: converted.id,
   };
 }
 
@@ -165,14 +165,7 @@ export function shapeOutlines(
     };
     stepIds.push(step.id);
     outlines.push({
-      path: outline.path.map(({ closed, points }) => ({
-        closed,
-        points: points.map((point) => ({
-          ...toFrame(point),
-          ...(point.in ? { in: toFrame(point.in) } : {}),
-          ...(point.out ? { out: toFrame(point.out) } : {}),
-        })),
-      })),
+      path: mapPath(outline.path, toFrame),
       // A shape has no holes of its own; a path keeps its rule.
       fillRule:
         step.toolId === PATH && outline.props.fillRule !== 'nonzero'
@@ -189,9 +182,6 @@ const OP_LABELS: Record<PathOp, string> = {
   intersect: 'Intersect shapes',
   exclude: 'Exclude shape overlap',
 };
-
-/** The smallest side of a path's box, so a flat result still has one. */
-const THIN = 0.002;
 
 /**
  * Puts one path in place of `stepIds`: where the bottom one was, styled as
@@ -214,55 +204,27 @@ export function replaceWithPath(
   const props = bottom ? propsOf(bottom) : null;
   const drawn = path.filter((subpath) => subpath.points.length > 1);
   if (!bottom || !props || !drawn.length) return null;
-  const extent = pathExtent(drawn);
-  const width = Math.max(extent.width, THIN * frame.width);
-  const height = Math.max(extent.height, THIN * frame.height);
-  const rect = { x: extent.x, y: extent.y, width, height };
-  const placement: Placement = {
-    x: rect.x / frame.width,
-    y: rect.y / frame.height,
-    width: rect.width / frame.width,
-    height: rect.height / frame.height,
-    rotation: 0,
-  };
+  const placed = placePath(drawn, frame);
   const values = {
-    ...pathValues(props, pathInto(drawn, rect), placement),
+    ...pathValues(props, placed.path, placed.placement),
     // Combined outlines never overlap themselves: even-odd keeps holes.
     fillRule: 'evenodd',
   };
-  const id = crypto.randomUUID();
-  const { knobs: _pins, overrides: _overrides, ...kept } = bottom;
-  const combined: Step = { ...kept, id, toolId: PATH, values };
-  const gone = new Set(replaced.slice(1).map((step) => step.id));
-  // Layers the others leave empty go with them.
-  const emptied = new Set(
-    replaced
-      .slice(1)
-      .map((step) => step.groupId)
-      .filter(
-        (groupId): groupId is string =>
-          !!groupId &&
-          groupId !== bottom.groupId &&
-          !!photo.groups[groupId]?.board &&
-          photo.steps.every(
-            (step) =>
-              step.groupId !== groupId ||
-              step.toolId === BOARD_TOOL ||
-              gone.has(step.id),
-          ),
+  const combined = replaceStep(bottom, PATH, values);
+  // The others go, and a layer they leave empty with them.
+  const steps = withoutSteps(
+    {
+      ...photo,
+      steps: photo.steps.map((step) =>
+        step.id === bottom.id ? combined : step,
       ),
+    },
+    replaced.slice(1).map((step) => step.id),
   );
   return {
     label: OP_LABELS[op],
-    steps: photo.steps.flatMap((step) => {
-      if (step.id === bottom.id) return [combined];
-      if (gone.has(step.id)) return [];
-      if (step.toolId === BOARD_TOOL && emptied.has(step.groupId ?? '')) {
-        return [];
-      }
-      return [step];
-    }),
-    selection: { kind: 'step', stepId: id },
-    result: id,
+    steps,
+    selection: { kind: 'step', stepId: combined.id },
+    result: combined.id,
   };
 }

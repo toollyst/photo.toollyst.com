@@ -2,26 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addBoard,
-  type Edit,
   insertStep,
   type LayoutItem,
   layoutFindings,
-  type PhotoDocument,
   placedItems,
-  settle,
   toggleStep,
 } from '../src';
-
-const EMPTY: PhotoDocument = {
-  steps: [],
-  groups: {},
-  selection: { kind: 'output' },
-};
-
-const after = <R>(photo: PhotoDocument, edit: Edit<R> | null) => {
-  if (!edit) throw new Error('nothing to do');
-  return settle(photo, edit);
-};
+import { after, EMPTY } from './fixtures';
 
 const box = (x: number, y: number, width: number, height: number) => ({
   x,
@@ -131,16 +118,25 @@ describe('layoutFindings', () => {
         text('a', box(0.1, 0.1, 0.4, 0.1)),
         text('b', box(0.45, 0.15, 0.4, 0.1)),
         // Turned 90°, a wide thin box stands up past the bottom.
-        { id: 'turned', box: { ...box(0.3, 0.9, 0.4, 0.02), rotation: 90 } },
+        { id: 'turned', box: { ...box(0.3, 0.9, 0.4, 0.04), rotation: 90 } },
       ],
       FRAME,
     );
     expect(findings).toEqual([{ issue: 'overlap', ids: ['a', 'b'], share: 6 }]);
     expect(
       layoutFindings(
-        [text('turned', { ...box(0.3, 0.9, 0.4, 0.02), rotation: 90 })],
+        [text('turned', { ...box(0.3, 0.9, 0.4, 0.04), rotation: 90 })],
         FRAME,
       ),
-    ).toEqual([{ issue: 'clipped', id: 'turned', off: 28 }]);
+    ).toEqual([{ issue: 'clipped', id: 'turned', off: 30 }]);
+  });
+
+  it('measures a slanted box by what it draws', () => {
+    const upright = box(0.5, 0.3, 0.4, 0.4);
+    expect(layoutFindings([text('slanted', upright)], FRAME)).toEqual([]);
+    // Slanted 40°, its corners reach past the right edge.
+    expect(
+      layoutFindings([text('slanted', { ...upright, skewX: 40 })], FRAME),
+    ).toMatchObject([{ issue: 'clipped', id: 'slanted' }]);
   });
 });
