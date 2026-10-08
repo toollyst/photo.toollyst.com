@@ -55,7 +55,7 @@
 
 ### 배포판과 앱
 
-- `distribution-desktop`: `StudioShell`에 `editor-home`, `editor-beginner`, `editor-agents`(hero·dock-end·overlay)를 등록, `startAgents()`, `createDesktopPlatform`, 말(`words`), 다크. 광고·분석·사이트 없음.
+- `distribution-desktop`: `StudioShell`에 `editor-home`, `editor-beginner`, `editor-agents`(hero·dock-end·overlay)를 등록, `startAgents()`, `createDesktopPlatform`, 말(`words`), 테마는 시스템을 따름. 광고·분석·사이트 없음.
 - `distribution-web`: `editor-home`, `editor-beginner`, 다시 보기용 `ai-scene`, `ad` 자리의 `AdSlot`, GA, 한국어 등록, `home-hero`의 Mac 앱 권유(`desktopAppPanel`을 옮김). 테스트 빌드만 Director(지금처럼).
 - `apps/web`, `apps/desktop`: 라우트와 시작만. 웹의 라우트(`/`, `/tools/<slug>`, `/tools`, `/desktop`, `/ko/...`)는 그대로이고, 각 라우트의 글이 `home-hero`·`home-after`에 들어갑니다.
 
@@ -106,7 +106,7 @@
 ## 5. 웹만의 일
 
 - 휴대폰·태블릿: **디자인 캔버스에 지금의 프로덕션 화면을 기준으로 폰 한 세트, 태블릿 한 세트를 더 그립니다**(사용자, 2026-10-08). 웹이 쓰는 화면만: 홈(01·01b·02·18), 비기너 편집(11–15), 샘플(19–21). 폰 390×844, 태블릿 1024×1366(세로)와 1366×1024(가로) 중 고른 것. 새 세트는 가안 구역에 두고, 사용자가 고르면 프로덕션으로 옮깁니다. 웹 S2는 이 세트가 정해진 뒤.
-- 테마: **1차는 다크만**(사용자, 2026-10-08: 라이트는 shadcn 토큰으로 나중에 쉬움). 웹·desktop 모두 다크 하나. AGENTS.md의 "라이트/다크 모두"는 새 화면이 들어갈 때(S3) 고칩니다.
+- 테마: **라이트·다크 모두, 시스템 설정을 따름**(사용자, 2026-10-08: "다크만 하라고 하지 않았다, shadcn이 알아서 지원한다"). 디자인의 색은 다크(`editor.css`의 `.dark`가 shadcn 토큰을 바꿈), 라이트는 shadcn 토큰과 우리 토큰의 라이트 값.
 - 광고: **보류**(사용자, 2026-10-08). 구조에는 `ad` 자리를 두되 1차 웹 배포판은 아무것도 등록하지 않습니다. 자리를 정하면 등록 한 줄.
 - SEO: 정적 HTML에 글이 있어야 합니다. 홈의 `home-hero`(h1, intro)와 `home-after`(본문, FAQ)를 라우트가 서버에서 그립니다. 도구 페이지에서 사진을 열면 그 도구가 레이어로 들어가고 그 레이어의 기본 막대(툴의 `knobs`)가 열립니다(`setPendingTool` 그대로). 여러 사진을 쓰는 툴(콜라주, PDF)은 기본 막대에 다른 열린 사진 고르기.
 - Recent와 저장은 아래 §5a.
@@ -176,7 +176,7 @@
 AskUserQuestion으로 묻고 답을 여기에 적습니다.
 
 - ~~폰 배치~~ → 프로덕션 기준으로 폰·태블릿 세트를 그림(§5)
-- ~~라이트 모드~~ → 1차는 다크만(§5)
+- 라이트 모드: 시스템 설정을 따라 라이트·다크 모두(§5)
 - 광고 자리: 보류(§5)
 - ~~기록 기본값~~ → 사진은 참조, 우리 것만 저장, 기본으로 켬(§5a)
 - ~~핸들이 없을 때~~ → 사본 없음, 설정만 두고 다시 고름(§5a)
