@@ -35,6 +35,34 @@ import type {
   WorkspaceView,
 } from '../src';
 
+/**
+ * A face's kept points (`facePoints`) for a face centred at `x`, `y` (0–1),
+ * `size` wide: an oval outline, two eyes, lips and a nose, as a model finds them.
+ */
+export function faceAt(x: number, y: number, size = 0.3): number[] {
+  const ring = (
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    count: number,
+    start: number,
+  ) =>
+    Array.from({ length: count }, (_, i) => {
+      const t = start + (i / count) * Math.PI * 2;
+      return [cx + Math.cos(t) * rx, cy + Math.sin(t) * ry];
+    }).flat();
+  const a = size / 2;
+  return [
+    ...ring(x, y, a, a * 1.3, 36, -Math.PI / 2),
+    ...ring(x - a * 0.4, y - a * 0.4, a * 0.2, a * 0.08, 16, Math.PI),
+    ...ring(x + a * 0.4, y - a * 0.4, a * 0.2, a * 0.08, 16, 0),
+    ...ring(x, y + a * 0.65, a * 0.33, a * 0.1, 20, Math.PI),
+    x,
+    y + a * 0.15,
+  ].map((n) => Math.round(n * 10000) / 10000);
+}
+
 const EMPTY: PhotoDocument = {
   steps: [],
   groups: {},
@@ -63,6 +91,8 @@ export type MemoryWindow = DocumentDeps &
     baked: { photoId: string; plan: BakePlan }[];
     /** Every area drawn as a mask, in order. */
     areas: { photoId: string; job: AreaJob }[];
+    /** The faces the face model finds on each photo (`faceAt`); none if not set. */
+    faces: Map<string, number[][]>;
     activeId: string | null;
     /** Start or Samples while no photo shows. */
     page: 'start' | 'samples';
@@ -110,6 +140,7 @@ export function createMemoryWindow(
     exported: [],
     baked: [],
     areas: [],
+    faces: new Map(),
     activeId: names[0] ?? null,
     page: 'start',
     shownWindows: {},
@@ -279,6 +310,7 @@ export function createMemoryWindow(
           window.areas.push({ photoId, job });
           return `mask-${window.areas.length}`;
         },
+        faces: async () => window.faces.get(photoId) ?? [],
       };
     },
     history(_context, photoId, action) {

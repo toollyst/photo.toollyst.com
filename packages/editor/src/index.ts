@@ -262,6 +262,12 @@ export { useLabMode } from './shared/lib/lab';
 export { COMPACT_QUERY, matchesQuery } from './shared/lib/use-media-query';
 export { cn } from './shared/lib/utils';
 export {
+  type ModelDownload,
+  modelsOnDevice,
+  removeModel,
+  useModelDownloads,
+} from './shared/models';
+export {
   definePanel,
   type PanelDefinition,
   Place,

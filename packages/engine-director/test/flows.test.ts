@@ -69,6 +69,10 @@ function portsFor(): PhotoPorts & { asked: string[] } {
       asked.push('mask');
       return `mask-${asked.length}`;
     },
+    faces: async () => {
+      asked.push('faces');
+      return [];
+    },
   };
 }
 

@@ -18,6 +18,17 @@ export const cdnConfig = {
    */
   agPsd: 'https://cdn.jsdelivr.net/npm/ag-psd@31.0.2/+esm',
   /**
+   * MediaPipe Tasks Vision (Apache-2.0), which runs the face landmark model:
+   * its ES module (about 40 KB gzipped) and the folder of its WebAssembly
+   * runtime (about 13 MB, cached by the browser), the first time a face is
+   * looked for. The model itself is in the engine's catalog (`MODELS`).
+   */
+  mediapipe: {
+    module:
+      'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.1.0/vision_bundle.mjs',
+    wasm: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.1.0/wasm',
+  },
+  /**
    * Our own images (sample photos and their results), from the public
    * toollyst/assets repository through jsDelivr. Bump the tag to publish new files.
    */

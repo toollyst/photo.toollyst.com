@@ -1,5 +1,5 @@
-import type { Size } from '@photo/engine';
-import { stepZone } from '@photo/engine-director';
+import type { FrameKey, Size } from '@photo/engine';
+import { isStepOn, stepZone } from '@photo/engine-director';
 
 import { inputAt } from '../model/selectors';
 import { usePhotoStore } from '../model/store';
@@ -18,4 +18,14 @@ export function layerFrame(photo: Photo): Size {
     first < 0 ? photo.steps.length : first,
   );
   return { width, height };
+}
+
+/**
+ * Which frame is the picture under every layer: the last crop or resize on,
+ * or the photo itself.
+ */
+export function layerFrameKey(photo: Photo): FrameKey {
+  const first = photo.steps.findIndex((step) => stepZone(step) !== 'canvas');
+  const canvas = photo.steps.slice(0, first < 0 ? photo.steps.length : first);
+  return canvas.filter((step) => isStepOn(photo, step)).at(-1)?.id ?? 'source';
 }

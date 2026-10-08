@@ -15,9 +15,13 @@ import {
 } from '@photo/engine-director';
 
 import { loadPaper } from '../../../shared/lib/paper';
+import { findFaces } from '../../../shared/models';
 import { addAsset, forgetAssets } from '../model/assets';
 import { usePhotoStore } from '../model/store';
-import { layerFrame } from './frame';
+import { layerFrame, layerFrameKey } from './frame';
+
+/** The long side, in pixels, of the copy faces are looked for on. */
+const FACE_SIDE = 1280;
 
 /**
  * Draws a bake's plan into pixels in the render worker and keeps them as an
@@ -63,7 +67,8 @@ export async function areaPixels(
 /**
  * What this window does for an edit of a photo (engine-director's flows):
  * paper.js from the CDN to combine outlines, a font's files for letters,
- * the render worker to draw pixels on the photo as it is computed now. The
+ * the render worker to draw pixels on the photo as it is computed now, the
+ * face model on the picture under the layers. The
  * editor's features and the agent's tools (editor-assistant) use the same.
  */
 export function photoPorts(photoId: string): PhotoPorts {
@@ -85,6 +90,18 @@ export function photoPorts(photoId: string): PhotoPorts {
       await computed();
       const report = await areaPixels(photoId, job);
       return report ? addAsset(report.blob) : null;
+    },
+    async faces() {
+      await computed();
+      const now = usePhotoStore.getState().photos[photoId] ?? photo;
+      const bitmap = await renderEngine.frame(photoId, layerFrameKey(now), {
+        maxSide: FACE_SIDE,
+      });
+      try {
+        return await findFaces(bitmap);
+      } finally {
+        bitmap.close();
+      }
     },
   };
 }

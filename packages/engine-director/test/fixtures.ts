@@ -46,3 +46,31 @@ export const add = (...args: Parameters<typeof layered>) =>
 /** The tools of the photo's steps, in order. */
 export const tools = (photo: PhotoDocument) =>
   photo.steps.map((step) => step.toolId);
+
+/**
+ * A face's kept points (`facePoints`) for a face centred at `x`, `y` (0–1),
+ * `size` wide: an oval outline, two eyes, lips and a nose, as a model finds them.
+ */
+export function faceAt(x: number, y: number, size = 0.3): number[] {
+  const ring = (
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    count: number,
+    start: number,
+  ) =>
+    Array.from({ length: count }, (_, i) => {
+      const t = start + (i / count) * Math.PI * 2;
+      return [cx + Math.cos(t) * rx, cy + Math.sin(t) * ry];
+    }).flat();
+  const a = size / 2;
+  return [
+    ...ring(x, y, a, a * 1.3, 36, -Math.PI / 2),
+    ...ring(x - a * 0.4, y - a * 0.4, a * 0.2, a * 0.08, 16, Math.PI),
+    ...ring(x + a * 0.4, y - a * 0.4, a * 0.2, a * 0.08, 16, 0),
+    ...ring(x, y + a * 0.65, a * 0.33, a * 0.1, 20, Math.PI),
+    x,
+    y + a * 0.15,
+  ].map((n) => Math.round(n * 10000) / 10000);
+}

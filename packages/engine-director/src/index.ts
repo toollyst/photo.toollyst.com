@@ -103,6 +103,18 @@ export {
   updateStepValues,
 } from './edits';
 export {
+  FACE_SETTINGS,
+  FACE_TOOL,
+  type FacePorts,
+  type FoundFace,
+  faceFlow,
+  faceShapeOf,
+  faceStepFor,
+  isFaceStep,
+  orderFaces,
+  reshapeFace,
+} from './face';
+export {
   bakeFlow,
   combineFlow,
   copyFlow,

@@ -57,6 +57,11 @@ export type PhotoPorts = {
   bake(plan: BakePlan): Promise<Baked | null>;
   /** Draws an area (`areaJob`) as a mask kept as an asset; null when it is empty. */
   maskAsset(job: AreaJob): Promise<string | null>;
+  /**
+   * The faces on the picture the layers draw on (under every layer), found by
+   * the face model on the device: each face's kept points (`facePoints`, 0–1).
+   */
+  faces(): Promise<number[][]>;
 };
 
 /** Why a flow has nothing to give. */
@@ -69,6 +74,8 @@ export type FlowProblem =
   | { problem: 'empty' }
   /** More letters than one path holds. */
   | { problem: 'too-long' }
+  /** There is no face number so-and-so: `count` faces were found. */
+  | { problem: 'no-face'; count: number }
   /** The text's letters can't be outlines. */
   | OutlineProblem;
 
