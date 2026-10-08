@@ -3,6 +3,12 @@
 // (widgets/samples-gallery).
 
 export {
+  loadSampleCatalog,
+  openSampleProject,
+  readSampleEntry,
+  type SampleEntry,
+} from './model/catalog';
+export {
   closeSamples,
   leaveSamples,
   showSamples,

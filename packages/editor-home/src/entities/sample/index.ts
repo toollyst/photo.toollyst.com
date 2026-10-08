@@ -1,3 +1,4 @@
+export { cdnSampleSource } from './model/cdn';
 export {
   emptySampleSource,
   registerSampleSource,

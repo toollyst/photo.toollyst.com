@@ -3,6 +3,7 @@
 // other panel, and the distribution registers it (and its samples' source).
 
 export {
+  cdnSampleSource,
   emptySampleSource,
   registerSampleSource,
   type Sample,

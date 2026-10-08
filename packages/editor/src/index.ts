@@ -236,7 +236,10 @@ export {
 } from './features/proposal';
 export {
   leaveSamples,
+  loadSampleCatalog,
+  openSampleProject,
   SAMPLE_SECTIONS,
+  type SampleEntry,
   type SampleUse,
   showSamples,
   useSamplesStore,
