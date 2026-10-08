@@ -51,6 +51,7 @@ import { workerSandbox } from '../lib/sandbox';
 import { currentAgent, useAgents } from './agents';
 import { useCallLog } from './call-log';
 import { filesDeps } from './files';
+import { noteCall, sceneNarrator } from './scene';
 import { workspaceDeps } from './workspace';
 
 /** The person at this device. There is no sign-in; every caller acts for them. */
@@ -335,7 +336,8 @@ export function windowDirector(): DirectorServer {
         ? [createFilesProvider(filesDeps(host, documentDeps.photos))]
         : []),
       // A script that calls every tool above in one go, and help.
-      createRunProvider({ sandbox: workerSandbox }),
+      // What a script says it does goes to the person watching.
+      createRunProvider({ sandbox: workerSandbox, narrate: sceneNarrator }),
     ],
     async authenticate(credential): Promise<Caller> {
       if (isAgentCredential(credential)) {
@@ -362,7 +364,7 @@ export function windowDirector(): DirectorServer {
         scopes: scopesFor(credential.mode),
       };
     },
-    onCall: (record) => useCallLog.getState().record(record),
+    onCall: (record) => noteCall(useCallLog.getState().record(record)),
   });
   return server;
 }

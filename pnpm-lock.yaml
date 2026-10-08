@@ -439,6 +439,9 @@ importers:
 
   packages/editor-assistant:
     dependencies:
+      '@photo/ai-scene':
+        specifier: workspace:*
+        version: link:../ai-scene
       '@photo/director':
         specifier: workspace:*
         version: link:../director

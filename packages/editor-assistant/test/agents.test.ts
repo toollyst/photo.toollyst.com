@@ -10,6 +10,7 @@ import { afterEach, expect, test } from 'vitest';
 import { z } from 'zod';
 
 import { serveAgents, useAgents } from '../src/model/agents';
+import { useScene } from '../src/model/scene';
 
 const whoami = tool({
   name: 'whoami',
@@ -60,6 +61,13 @@ test('an agent’s session reaches the Director as that agent, until it is stopp
   })) as { result: { content: { text: string }[] } };
   expect(answer.result.content[0]?.text).toBe('Claude Code');
   await expect.poll(() => useAgents.getState().agents[0]?.sessions).toBe(1);
+  // The person watches it work: its turn began with the call, and the
+  // call is over.
+  expect(useScene.getState().turn).toMatchObject({
+    by: 'Claude Code',
+    busy: 0,
+    ended: false,
+  });
 
   stop();
   await expect(host.connect(token)).rejects.toThrow();

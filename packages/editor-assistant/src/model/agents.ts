@@ -3,6 +3,8 @@ import type { AgentEndpoint, AgentHost, PairedAgent } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 
+import { agentClosed, agentConnected, beginCall, endCall } from './scene';
+
 /** The paired agents and where they connect, as the host last said. */
 export const useAgents = create<{
   host: AgentHost | null;
@@ -11,12 +13,18 @@ export const useAgents = create<{
   /** The Connections dialog. */
   open: boolean;
   setOpen: (open: boolean) => void;
+  /**
+   * A toast when an agent connects. The agent screens say so themselves
+   * (the orb lights, the AI says hello), so they turn it off.
+   */
+  announce: boolean;
 }>()((set) => ({
   host: null,
   endpoint: null,
   agents: [],
   open: false,
   setOpen: (open) => set({ open }),
+  announce: true,
 }));
 
 /** Asks the host again; tells the person when an agent connects. */
@@ -25,14 +33,21 @@ async function refresh(host: AgentHost) {
     host.endpoint(),
     host.agents(),
   ]);
-  const before = useAgents.getState().agents;
+  const { agents: before, announce } = useAgents.getState();
   for (const agent of agents) {
     const was = before.find((candidate) => candidate.id === agent.id);
     if (agent.sessions > 0 && (was?.sessions ?? 0) === 0) {
-      toast.add({
-        title: `${agent.name} connected`,
-        description: 'It can see your open photos. Connections lists it.',
-      });
+      agentConnected(agent.id, agent.name);
+      if (announce) {
+        toast.add({
+          title: `${agent.name} connected`,
+          description: 'It can see your open photos. Connections lists it.',
+        });
+      }
+    }
+    // Its app went away (Claude Desktop quit): its stream to this app dropped.
+    if (agent.sessions === 0 && (was?.sessions ?? 0) > 0 && agent.app) {
+      agentClosed(agent.id, agent.name);
     }
   }
   useAgents.setState({ endpoint, agents });
@@ -58,6 +73,7 @@ export function serveAgents(
 ): () => void {
   useAgents.setState({ host });
   const connections = new Map<string, DirectorConnection>();
+  const agentOf = new Map<string, string>();
   const update = () => void refresh(host).catch(() => {});
   update();
   const stopChanges = host.onChange(update);
@@ -67,15 +83,31 @@ export function serveAgents(
   const stopServing = host.serve({
     async open(session, agentId) {
       connections.set(session, await connect(agentId));
+      agentOf.set(session, agentId);
     },
     async message(session, message) {
       const connection = connections.get(session);
       if (!connection) throw new Error('This session has ended.');
-      return connection.handle(message as JsonRpcMessage);
+      const rpc = message as JsonRpcMessage;
+      const agentId = agentOf.get(session);
+      // A tool call is the agent at work: the person sees it while it runs.
+      if (!agentId || !('method' in rpc) || rpc.method !== 'tools/call') {
+        return connection.handle(rpc);
+      }
+      const name =
+        useAgents.getState().agents.find((agent) => agent.id === agentId)
+          ?.name ?? 'The AI';
+      beginCall(agentId, name);
+      try {
+        return await connection.handle(rpc);
+      } finally {
+        endCall();
+      }
     },
     close(session) {
       connections.get(session)?.close();
       connections.delete(session);
+      agentOf.delete(session);
     },
   });
   return () => {
