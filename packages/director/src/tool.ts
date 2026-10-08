@@ -38,6 +38,12 @@ export type ToolContext = {
     input: JsonValue,
     options?: { meta?: JsonObject; signal?: Signal },
   ): Promise<ToolResult>;
+  /**
+   * Every tool the server has, listed or not, in provider order: what
+   * `call` can reach. A tool that offers the others (a script, a lookup)
+   * reads them here, so a tool added to any provider joins it.
+   */
+  tools(): readonly Tool[];
 };
 
 export type Tool<Input = unknown> = {
