@@ -14,6 +14,10 @@ type Frame = {
   tabs: string;
 };
 
+// Dark from the system: the page must be dark from its first paint, never
+// light first.
+test.use({ colorScheme: 'dark' });
+
 /**
  * Samples what is visible on every animation frame while the page loads, so a
  * test can assert that nothing switches after the first paint.
