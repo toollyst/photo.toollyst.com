@@ -19,6 +19,17 @@ export {
   diffDocuments,
   type EditedStep,
 } from './diff';
+export {
+  addLiquifyStrokes,
+  distortStep,
+  type FlipAxis,
+  flipSteps,
+  isBendable,
+  isLiquifyStep,
+  LIQUIFY_TOOL,
+  skewSteps,
+  warpStep,
+} from './distort';
 export type { PhotoDocument, Selection, Step, StepGroup } from './document';
 export {
   type Edit,
