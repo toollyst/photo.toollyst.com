@@ -106,6 +106,11 @@ const CAPABILITIES: {
     tool: 'set_values',
     names: ['values', 'props'],
   },
+  {
+    what: 'set a layer’s style: shadows, glows, stroke, color overlay',
+    tool: 'set_values',
+    names: ['help("styles")'],
+  },
   { what: 'hide and show', tool: 'set_hidden', names: ['hidden'] },
   { what: 'remove', tool: 'remove' },
   { what: 'move up and down', tool: 'move', names: ['"up"', '"down"'] },
