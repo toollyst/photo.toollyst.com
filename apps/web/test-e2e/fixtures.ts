@@ -347,15 +347,12 @@ async function keepModelFiles(page: Page, files: KeptFile[]) {
 }
 
 /**
- * The subject model: a stand-in for ONNX Runtime Web (jsDelivr) whose model
- * calls the left half of the picture the subject, whichever cutout model the
- * device picks (both are kept, see `keepModelFiles`). `delay` holds the
- * runtime back; `fail` keeps nothing and fails the download instead.
+ * A stand-in for ONNX Runtime Web (jsDelivr) for the models it runs. The
+ * subject models call the left half of the picture the subject; the remove
+ * model fills the hole with the average color around it. `delay` holds the
+ * runtime back.
  */
-export async function stubCutoutModel(
-  page: Page,
-  { delay = 0, fail = false } = {},
-) {
+async function standInOnnx(page: Page, delay = 0) {
   await page
     .context()
     .route(
@@ -365,30 +362,57 @@ export async function stubCutoutModel(
         await route.fulfill({
           contentType: 'text/javascript',
           headers: { 'Access-Control-Allow-Origin': '*' },
-          // Large either way: a sigmoid and a min–max both read it as 1 and 0.
+          // Subject: large either way, so a sigmoid and a min–max both read
+          // it as 1 and 0. Remove: 0–255, as the model gives.
           body: `
           export const env = { wasm: {} };
           export class Tensor {
             constructor(type, data, dims) { Object.assign(this, { type, data, dims }); }
           }
+          const subject = (feeds) => {
+            const [, , h, w] = feeds.input.dims;
+            const data = new Float32Array(w * h);
+            for (let i = 0; i < data.length; i++) data[i] = i % w < w / 2 ? 20 : -20;
+            return { mask: { data, dims: [1, 1, h, w] } };
+          };
+          const remove = ({ image, mask }) => {
+            const count = mask.data.length;
+            const sum = [0, 0, 0];
+            let seen = 0;
+            for (let i = 0; i < count; i++) {
+              if (mask.data[i]) continue;
+              seen++;
+              for (let c = 0; c < 3; c++) sum[c] += image.data[c * count + i];
+            }
+            const data = new Float32Array(3 * count);
+            for (let c = 0; c < 3; c++) data.fill((sum[c] / (seen || 1)) * 255, c * count, (c + 1) * count);
+            return { output: { data, dims: image.dims } };
+          };
           export const InferenceSession = {
             async create(model) {
               if (!model.length) throw new Error('no model');
-              return {
-                inputNames: ['input'],
-                outputNames: ['mask'],
-                async run(feeds) {
-                  const [, , h, w] = feeds.input.dims;
-                  const data = new Float32Array(w * h);
-                  for (let i = 0; i < data.length; i++) data[i] = i % w < w / 2 ? 20 : -20;
-                  return { mask: { data, dims: [1, 1, h, w] } };
-                },
-              };
+              // The remove model is the largest (208 MB; the subject's 115 MB).
+              const removes = model.length > 200000000;
+              return removes
+                ? { inputNames: ['image', 'mask'], outputNames: ['output'], run: async (feeds) => remove(feeds) }
+                : { inputNames: ['input'], outputNames: ['mask'], run: async (feeds) => subject(feeds) };
             },
           };`,
         });
       },
     );
+}
+
+/**
+ * The subject model, kept on the device (both of the item's models, see
+ * `keepModelFiles`), over the stand-in runtime. `fail` keeps nothing and
+ * fails the download instead.
+ */
+export async function stubCutoutModel(
+  page: Page,
+  { delay = 0, fail = false } = {},
+) {
+  await standInOnnx(page, delay);
   if (fail) {
     // A download that arrives broken (not the file the catalog names): it
     // fails the check, as a dropped connection does, without the browser's
@@ -401,6 +425,12 @@ export async function stubCutoutModel(
     return;
   }
   await keepModelFiles(page, keptItem('cutout'));
+}
+
+/** The remove model, kept on the device, over the stand-in runtime. */
+export async function stubEraseModel(page: Page) {
+  await standInOnnx(page);
+  await keepModelFiles(page, keptItem('erase'));
 }
 
 /**

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { callTool, expect, test } from '../fixtures';
+import { callTool, expect, stubEraseModel, test } from '../fixtures';
 import { colorsAt as outputColors } from './agent';
 
 /*
@@ -59,31 +59,41 @@ async function colorsAt(page: Page, points: [number, number][]) {
 const near = (color: number[], target: number[], by = 12) =>
   color.every((value, c) => Math.abs(value - target[c]) <= by);
 
-test('removing a box fills it from around, and one undo brings it back', async ({
-  page,
-}) => {
-  await canvas(page, '#ffffff', {
-    shape: 'ellipse',
-    fill: '#ff0000',
-    box: [0.45, 0.4, 0.1, 0.2],
-  });
-  expect(near((await colorsAt(page, [[0.5, 0.5]]))[0], [255, 0, 0])).toBe(true);
+for (const [kind, how] of [
+  ['remove', 'with the remove model'],
+  ['fill', 'from the texture around, with no model'],
+] as const) {
+  test(`${kind} fills a box ${how}, and one undo brings it back`, async ({
+    page,
+  }) => {
+    if (kind === 'remove') await stubEraseModel(page);
+    await canvas(page, '#ffffff', {
+      shape: 'ellipse',
+      fill: '#ff0000',
+      box: [0.45, 0.4, 0.1, 0.2],
+    });
+    expect(near((await colorsAt(page, [[0.5, 0.5]]))[0], [255, 0, 0])).toBe(
+      true,
+    );
 
-  const removed = await retouch(page, {
-    kind: 'remove',
-    box: [0.42, 0.36, 0.16, 0.28],
-  });
-  expect(removed.data).toMatchObject({ changed: true });
-  const [middle, edge] = await colorsAt(page, [
-    [0.5, 0.5],
-    [0.46, 0.45],
-  ]);
-  expect(near(middle, [255, 255, 255])).toBe(true);
-  expect(near(edge, [255, 255, 255])).toBe(true);
+    const removed = await retouch(page, {
+      kind,
+      box: [0.42, 0.36, 0.16, 0.28],
+    });
+    expect(removed.data).toMatchObject({ changed: true });
+    const [middle, edge] = await colorsAt(page, [
+      [0.5, 0.5],
+      [0.46, 0.45],
+    ]);
+    expect(near(middle, [255, 255, 255])).toBe(true);
+    expect(near(edge, [255, 255, 255])).toBe(true);
 
-  await callTool(page, 'undo', { photoId: null, redo: false }, 'auto');
-  expect(near((await colorsAt(page, [[0.5, 0.5]]))[0], [255, 0, 0])).toBe(true);
-});
+    await callTool(page, 'undo', { photoId: null, redo: false }, 'auto');
+    expect(near((await colorsAt(page, [[0.5, 0.5]]))[0], [255, 0, 0])).toBe(
+      true,
+    );
+  });
+}
 
 test('the clone stamp copies a color from where it samples', async ({
   page,
