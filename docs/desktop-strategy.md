@@ -90,16 +90,4 @@ desktop 앱의 목표는 포토샵과 일러스트레이터를 하나로 합치�
 - **F1 확대·이동**(2026-10-08): ⌘+/⌘−/⌘0/⌘1, ⌘-스크롤·핀치(포인터 쪽으로), 스크롤·Space로 이동. 그림과 화면이 만나는 곳을 `ImageStage`의 상자 하나로 두어 모든 오버레이와 눈금자가 따라오고, 확대하면 원본 픽셀까지 보이는 부분만 그림. Quick은 그대로. 보이는 컨트롤(배율, 손·돋보기 도구)은 화면을 설계할 때 놓음(`zoomStage`, `useStageView`, `ImageStage`의 `hand`).
 - **F1 여러 개 함께 옮기기·그룹째 변형**(2026-10-08): 상자로 고르기(marquee), 고른 것들이나 판을 감싸는 상자 하나로 옮기기·크기·회전, 방향키, Undo 한 번(`transformSteps`), MCP `transform`.
 - **F1 그림 조각·굽기·프로젝트 파일(2026-10-08)**: 문서에는 에셋 id만(`prop.asset`, Pixels 레이어 `layer:bitmap`), 파일은 에디터가 갖고 워커가 id로 캐시, 기록(FileStore)과 프로젝트 파일에 같이 저장. 병합(⌘E)·래스터화·보이는 것 새 레이어로(⌥⇧⌘E)는 `bakePlan` → 워커 `bake` → `bakeLayers`(Undo 하나). `.toollyst`(ZIP: 버전 있는 manifest, 원본, 에셋; 문서·파일 구조 migration), 플랫폼 `DocumentFiles`(desktop은 고른 곳·연 곳에 다시 저장), Finder·드롭으로 열기, MCP `layer`의 merge·rasterize·stamp와 `export`·`save_file`의 `format: "project"`. 화면(버튼·키·메뉴)은 새 Pro·Quick·AI 화면에서 붙임: `bakeLayers`·`bakePhoto`·`canBake`, `saveProject`·`projectFile`·`openProject`.
-
-## 4. 사용자가 정할 것
-
-1. C0를 먼저 할지(지금 기능을 Claude로 잘 쓰게) F1을 먼저 할지.
-2. `run` 스크립트: 앱 안에서 에이전트가 보낸 코드를 실행합니다(샌드박스, 네트워크 없음, 모드 그대로). 이 접근을 허락할지.
-3. ~~Claude Desktop은 확장(.mcpb)으로 배포할지(지금의 `npx mcp-remote` 설정 대신)~~ → 확장으로(2026-10-08). 설정은 Manual setup에 남김.
-
-## 부록: 2026-10-08 점검
-
-- **연결**: Claude Code는 desktop E2E가 짝짓고 HTTP로 붙음. Claude Desktop은 Connections가 보여 주는 설정(`npx mcp-remote … --header`) 그대로 실제 앱에 붙어 도구 35개를 받고 편집·SVG 내보내기까지 확인(Claude.app 안에서는 아직 안 해 봄). ChatGPT desktop은 로컬 stdio MCP를 받는다는 자료와 터널이 필요하다는 자료가 갈림, Connections에 설정 없음. 웹의 커스텀 커넥터는 localhost에 닿지 못함.
-- **포토샵 쪽 큰 빈칸**: 픽셀 영역 고르기, 리터치, 합치기·래스터화, 확대·이동, 프로젝트 파일·PSD, 변형(기울이기·원근·워프), 일부 보정·필터, 스포이드·채우기 통.
-- **일러스트레이터 쪽 큰 빈칸**: 모양 합치기, 글자 벡터, 클리핑 마스크, 경로 편집 일부, SVG 가져오기, 여러 개 함께 변형·영역 고르기, 획 끝·이음·방사 그라디언트·여러 색 지점, 벡터 PDF.
-- **에이전트가 못 하는 것**: 있는 기능은 거의 다 됨. 예외는 브러시 마스크·붓질, LUT 넣기(손으로만).
+- **F3 왜곡(2026-10-08)**: 모든 상자(글자·도형·경로·이미지·Pixels)의 뒤집기·기울이기, 그림(이미지·Pixels)의 원근(네 모서리, ⌘-끌기로도)과 워프(메시, 준비된 휨 8가지), 픽셀 유동화 레이어(끌기·부풀리기·오므리기·돌리기·되돌리기 획). 상자의 값은 쓰일 때만 저장해 예전 문서는 그대로이고, 워커는 메시를 mip으로 읽어 줄어든 곳도 매끈함. 편집 `flipSteps`·`skewSteps`·`distortStep`·`warpStep`·`addLiquifyStrokes`, MCP `reshape`·`liquify`. 화면(메시를 끄는 캔버스, 유동화 브러시, 메뉴)은 새 화면에서. 판(레이어 전체)을 그림처럼 휘는 것은 아직.
