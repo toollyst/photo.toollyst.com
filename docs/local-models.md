@@ -161,8 +161,8 @@ SDXL Inpainting + Lightning/LCM(OpenRAIL++-M)도 상업 가능하지만 사용 �
 
 **정할 것**
 
-1. **학습 데이터**: 모델 카드는 조건으로 두지 않지만 데이터의 약관이 배운 모델까지 막는 것이 있습니다: DIS5K("복사·가공 뒤에도 상업적 이용 금지"; BiRefNet, BEN2), CelebAMask-HQ("파생 데이터"; 얼굴 분할), Adobe Composition-1k(ViTMatte의 Comp-1k 변형), DIV2K("학술 연구만"; SCUNet, FBCNN, Real-ESRGAN), FFHQ(CC BY-NC-SA; RestoreFormer++), MIT-Adobe FiveK(자동 보정 모델 전부, PCT-Net의 일부 데이터), WIDER FACE(CC BY-NC-ND; YuNet), Places(LaMa, MI-GAN; 약관 미확인). 지금은 얼굴 분할에만 엄격하게 적용했습니다. 엄격하게 하면 남는 것은 만든 곳의 자기 데이터로 배운 모델(SAM 2.1, Florence-2 base(-ft 아님), MediaPipe, Depth Anything V2 Small, 아마 MoGe-2)뿐입니다.
-2. **깊이 모델의 크기**: "어디서나 같은 모델"이면 MoGe-2 ViT-B(419 MB) 하나, 웹 ViT-S(141 MB)와 desktop ViT-L(1.32 GB)을 다른 id로 두면 같은 문서의 깊이가 기기마다 다름.
+1. **학습 데이터**(정함, 사용자 2026-10-08: 업계처럼 모델의 라이선스를 기준으로 쓰고, 엄격하게 하려면 그때 말함): 모델 카드는 조건으로 두지 않지만 데이터의 약관이 배운 모델까지 막는 것이 있습니다: DIS5K("복사·가공 뒤에도 상업적 이용 금지"; BiRefNet, BEN2), CelebAMask-HQ("파생 데이터"; 얼굴 분할), Adobe Composition-1k(ViTMatte의 Comp-1k 변형), DIV2K("학술 연구만"; SCUNet, FBCNN, Real-ESRGAN), FFHQ(CC BY-NC-SA; RestoreFormer++), MIT-Adobe FiveK(자동 보정 모델 전부, PCT-Net의 일부 데이터), WIDER FACE(CC BY-NC-ND; YuNet), Places(LaMa, MI-GAN; 약관 미확인). 지금은 얼굴 분할에만 엄격하게 적용했습니다. 엄격하게 하면 남는 것은 만든 곳의 자기 데이터로 배운 모델(SAM 2.1, Florence-2 base(-ft 아님), MediaPipe, Depth Anything V2 Small, 아마 MoGe-2)뿐입니다.
+2. **깊이 모델의 크기**(정함, 사용자 2026-10-08: ViT-B 하나): "어디서나 같은 모델"이면 MoGe-2 ViT-B(419 MB) 하나, 웹 ViT-S(141 MB)와 desktop ViT-L(1.32 GB)을 다른 id로 두면 같은 문서의 깊이가 기기마다 다름.
 3. **우리가 다시 올리기**: ONNX의 대부분이 내려받기 0인 개인 저장소입니다(SceneWorks, Heliosoph, Saimon8420, edgetools, colpona, deepghs, jiabins0303 …). 출시 전에 원본 가중치에서 다시 변환해(저장소마다 변환 스크립트가 있음) 같은 출력인지 보고, 우리 HF 조직에 LICENSE·NOTICE와 함께 고정해 올립니다. 그 전에는 커밋·sha256으로 고정합니다.
 
 ### 실행 방식: 모델은 하나, 실행기는 플랫폼마다
@@ -352,5 +352,11 @@ return { changed: r.measured, check: await photo.check({ photoId, only: ['reshap
   - MCP: `models`(read)와 `manage_model`(write: 사람이 허락한 Change directly에서만, 업데이트·삭제는 toast로 알림).
   - 벤치(`docs/bench/README.md` "얼굴"): face-slim(한국어), face-pick(두 사람 중 오른쪽). 처음 109k → 46k 입력 토큰, 15 → 8턴, 모두 성공. `help("faces")`에 부르는 꼴과 한 스크립트 예, 결과의 `moves`(윤곽·눈·입), 미소·눈 크기를 "조금"이 보이게 키움.
 - **2026-10-08 이미지 추적**(브랜치 `feat/image-trace`): VTracer 1.0.0-alpha.4의 WASM(jsDelivr 고정, sha256 확인)을 렌더 워커에서 돌리는 글루(`engine/src/trace/vtracer.ts`, npm 글루는 Node용이라 바이트에서 만들게 옮김), 워커 `trace` 요청(보이는 그림이나 레이어 하나, 긴 변 1200 px), 프리셋 logo·sketch·photo와 색 2–32. `traceFlow`(포트 `trace`) → `readSvg` → 색마다 경로를 이어 `evenodd`(`joinColors`) → `importSvgLayers`로 새 판 하나, Undo 하나, 점 48 000개 상한. 에디터 `tracePhoto`(버튼 없음), MCP `trace`(경로마다 색). 테스트: 엔진(실제 WASM으로 글루), engine-director(합치기·흐름), director-providers(도구), E2E `trace.spec.ts`(`stubVtracer`). 아직: 영역 → 작업 경로(Make Work Path), 흰 배경 빼기(Ignore white) 같은 선택지.
-- **아직**: 사람 마스크로 배경 지키기(지금은 얼굴 둘레의 고정 고리만), `get_scene`의 `main`과 사람·영역, 대상 문법, `RenderContext.infer`와 desktop `utilityProcess` 실행기(지금 얼굴은 창에서 한 번 찾고 점만 저장하므로 필요 없음), `cutout`을 BiRefNet과 같은 받기로 옮기기, 모델 목록 화면(V2 디자인 보드 "On this device"), Samples의 얼굴 예시(얼굴 사진을 assets에 올려야 함), 벤치 작업 "얼굴 조금 작게".
+- **2026-10-08 누끼는 BiRefNet, 지우기는 LaMa**(사용자: "누끼를 BiRefNet으로, 지우기를 LaMa로"):
+  - 카탈로그: `cutout` 항목 = BiRefNet lite 1024 float16(MIT, 114.8 MB, WebGPU 필요, `needs`) 다음 U²-Netp 320(Apache-2.0, 4.6 MB, 모든 기기). `erase` 항목 = Big LaMa 512(Apache-2.0, Carve의 ONNX, 208 MB, `faster: ['webgpu']`: WebGPU면 그것으로, 아니면 CPU). 기기는 돌릴 수 있는 첫 모델을 씀(`currentModel`, `onWebgpu`).
+  - 워커가 모델을 받는 길: 워커가 `{ type: 'model', item, can }`을 보내면 창의 모델 저장소(`provideModelsToEngine`, `modelFor`: 받기·해시 확인·보관)가 파일 바이트를 넘김(transfer). 워커의 `onnxSession(item)`(`render/onnx.ts`)이 ONNX Runtime Web 1.23(jsDelivr, WebGPU 모델은 `ort.webgpu` 묶음)으로 세션을 한 번 만들고, 업데이트·지우기는 `forget-model`로 놓음. 그래프의 경고는 `logSeverityLevel: 3`으로 콘솔에 내지 않음.
+  - `inpaint` 레이어의 `fill`: `model`(지우기 모델: 구멍 둘레의 정사각형을 512로 줄여 채우고 다시 키워 구멍 안에만) 또는 `texture`(PatchMatch, 받을 것 없음; 기본값이라 예전 문서는 그대로). MCP `retouch`의 `remove`는 모델, `fill`은 질감. 에디터 `removeArea(photo, area, fill = 'model')`.
+  - 실제 모델로 확인(Chrome, 실제 CDN): BiRefNet은 가방·머리카락이 깨끗(받기 포함 25 초). LaMa는 가방의 로고를 천의 질감으로 지움: WebGPU 1.7 초, CPU 16 초(첫 번째는 208 MB 받기 포함 35–47 초). VTracer는 실제 사진에서 0.2–1.6 초.
+  - E2E: 모델 파일을 OPFS에 미리 둠(`keepModelFiles`, 크기만 맞춘 0과 맨 앞의 모델 id), 대역 런타임(`standInOnnx`)이 id로 모델을 고름(누끼: 왼쪽 절반, 지우기: 둘레 평균색). `stubCutoutModel`·`stubEraseModel`. 망가진 받기는 해시가 틀린 파일로(HTTP 오류는 브라우저가 콘솔에 씀).
+- **아직**: 사람 마스크로 배경 지키기(지금은 얼굴 둘레의 고정 고리만), `get_scene`의 `main`과 사람·영역, 대상 문법, `RenderContext.infer`와 desktop `utilityProcess` 실행기(지금 얼굴은 창에서 한 번 찾고 점만 저장하고, 누끼·지우기는 워커의 ONNX Runtime Web), 큰 구멍을 LaMa 결과에서 PatchMatch로 원본 해상도 질감, 웹·낮은 메모리용 MI-GAN, 모델 목록 화면(V2 디자인 보드 "On this device"), Samples의 얼굴 예시(얼굴 사진을 assets에 올려야 함), 벤치 작업 "얼굴 조금 작게".
 
