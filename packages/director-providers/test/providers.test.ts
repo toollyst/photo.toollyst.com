@@ -20,13 +20,14 @@ import {
   createRenderProvider,
   createRunProvider,
   createWorkspaceProvider,
+  LISTED_TOOLS,
 } from '../src';
 import { createMemoryWindow, type MemoryWindow, testSandbox } from '../testing';
 
 /** The providers, and the script that calls them, as the window serves them. */
 const withRun = (providers: Provider[]) => [
   ...providers,
-  createRunProvider({ sandbox: testSandbox }, providers),
+  createRunProvider({ sandbox: testSandbox }),
 ];
 
 const caller = (mode: Mode): Caller => ({
@@ -46,6 +47,7 @@ async function connect(window: MemoryWindow, mode: Mode = 'propose') {
       createCheckProvider(window),
       createWorkspaceProvider(window),
     ]),
+    listed: LISTED_TOOLS,
     authenticate: async (credential) => caller(credential as Mode),
     onCall: (record) => records.push(record),
   });
@@ -72,56 +74,26 @@ const toolsOf = (window: MemoryWindow, photoId = 'beach.jpg') =>
   );
 
 describe('the tools as listed', () => {
-  test('are named in snake_case, described, and every field says what it is', async () => {
+  test('are a few, named in snake_case, described, every field saying what it is', async () => {
     const { client } = await connect(createMemoryWindow());
     const tools = await client.listTools();
+    // The rest are run's methods, found with help (inventory.test.ts).
     expect(tools.map((tool) => tool.name)).toEqual([
       'list_photos',
       'get_photo',
-      'list_tools',
-      'get_tool',
-      'list_recipes',
-      'add_tool',
-      'add_layer',
-      'add_ready_made',
-      'apply_recipe',
-      'set_values',
-      'set_hidden',
-      'remove',
-      'move',
-      'group_into_layer',
-      'layer',
-      'copy_to_all_photos',
-      'undo',
-      'align',
-      'combine_shapes',
-      'transform',
-      'save_recipe',
-      'recipe',
-      'recipe_link',
-      'new_canvas',
-      'open_image',
-      'duplicate_photo',
-      'rename_photo',
       'render_photo',
       'export',
       'check',
-      'get_workspace',
-      'show',
-      'select',
-      'set_window',
-      'close_photo',
       'run',
+      'help',
     ]);
     for (const tool of tools) {
       expect(tool.name).toMatch(/^[a-z_]+$/);
       expect(tool.description.length).toBeGreaterThan(60);
       expect(undescribedFields(tool.inputSchema), tool.name).toEqual([]);
     }
-    // The whole list stays small: tools are looked up, not all listed. Raised
-    // for a while as run, check and combine_shapes merge; it comes down when
-    // the list is cut to its core (docs/desktop-strategy.md §1, item 2).
-    expect(JSON.stringify(tools).length).toBeLessThan(38_000);
+    // The whole list stays small (docs/desktop-strategy.md §1, item 2).
+    expect(JSON.stringify(tools).length).toBeLessThan(7_500);
   });
 });
 
@@ -322,6 +294,94 @@ describe('editing as a proposal', () => {
     expect(toolsOf(window)).toEqual(['adjust-colors']);
     const gone = await call('remove', { photoId: null, id: b.stepId });
     expect(gone.result.isError).toBe(true);
+  });
+
+  test('sets any prop of a step’s layers by path, with its fields in one change', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'auto');
+    const { stepId } = (
+      await call('add_tool', {
+        photoId: null,
+        toolId: 'blur-image',
+        values: null,
+      })
+    ).data as unknown as { stepId: string };
+    const taken = window.taken.length;
+    const set = (
+      await call('set_values', {
+        photoId: null,
+        stepId,
+        values: { radius: 5 },
+        props: { 'blur.opacity': 40, 'blur.blend': 'multiply' },
+      })
+    ).data;
+    expect(set.edited).toMatchObject([
+      {
+        stepId,
+        set: { radius: 5 },
+        props: { 'blur.opacity': 40, 'blur.blend': 'multiply' },
+      },
+    ]);
+    expect(window.taken.length).toBe(taken + 1);
+    const wrong = await call('set_values', {
+      photoId: null,
+      stepId,
+      values: null,
+      props: { 'blur.sparkle': 1, 'nope.opacity': 1, 'blur.opacity': 500 },
+    });
+    expect(wrong.result.isError).toBe(true);
+    expect(wrong.text).toContain('- blur.sparkle: not a prop');
+    expect(wrong.text).toContain('- nope.opacity: not a prop');
+    expect(wrong.text).toContain('- blur.opacity:');
+  });
+
+  test('paints brush strokes and puts on a color look from a .cube file', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'auto');
+    const painted = (
+      await call('add_layer', {
+        photoId: null,
+        toolId: 'layer:paint',
+        values: {
+          strokes: [
+            {
+              points: [0.1, 0.1, 0.9, 0.9],
+              size: 3,
+              erase: false,
+              color: '#ff0000',
+              soft: null,
+            },
+          ],
+        },
+        layerId: null,
+      })
+    ).data;
+    // What was painted is counted, not said back point by point.
+    expect(painted.added).toContainEqual(
+      expect.objectContaining({ toolId: 'layer:paint', summary: '1 stroke' }),
+    );
+    const full = (
+      await call('get_photo', { photoId: null, detail: painted.stepId })
+    ).data;
+    expect((full.values as { strokes: unknown }).strokes).toEqual([
+      { points: [0.1, 0.1, 0.9, 0.9], size: 3, erase: false, color: '#ff0000' },
+    ]);
+    const cube = [
+      'LUT_3D_SIZE 2',
+      ...['0 0 0', '1 0 0', '0 1 0', '1 1 0'],
+      ...['0 0 1', '1 0 1', '0 1 1', '1 1 1'],
+    ].join('\n');
+    const look = await call('add_tool', {
+      photoId: null,
+      toolId: 'apply-lut',
+      values: { lut: { name: 'Same', cube } },
+    });
+    expect(look.result.isError).toBeFalsy();
+    // The table is named, never spelled out.
+    expect(look.text.length).toBeLessThan(600);
+    const read = (await call('get_photo', { photoId: null, detail: 'layers' }))
+      .text;
+    expect(read).toContain('"lut":{"name":"Same"}');
   });
 
   test('applies a recipe as one group and a ready-made layer as one layer', async () => {

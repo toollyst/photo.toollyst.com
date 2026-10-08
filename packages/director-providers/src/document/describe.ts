@@ -2,6 +2,7 @@ import type { JsonObject, JsonValue } from '@photo/director';
 import {
   type AnyTool,
   defaultValues,
+  fieldSpec,
   hasHeavyLayer,
   materialize,
   plainText,
@@ -52,6 +53,28 @@ export type Detail =
 type Values = 'none' | 'changed' | 'all';
 
 /**
+ * A field's value as an agent reads it: a color table by its name (its
+ * bytes say nothing to a model), brush strokes counted unless it asked for
+ * every value.
+ */
+function readable(
+  tool: AnyTool,
+  key: string,
+  value: unknown,
+  all: boolean,
+): JsonValue {
+  if (!(key in tool.fields)) return value as JsonValue;
+  const { type } = fieldSpec(tool, key);
+  if (type === 'lut') {
+    return { name: (value as { name?: string } | undefined)?.name ?? '' };
+  }
+  if (type === 'strokes' && !all && Array.isArray(value)) {
+    return `${value.length} strokes`;
+  }
+  return value as JsonValue;
+}
+
+/**
  * The values of a step an agent can read and set, by field: all of them, or
  * only those that differ from the tool's defaults.
  */
@@ -61,7 +84,7 @@ function settableValues(tool: AnyTool, step: Step, all: boolean): JsonObject {
   return Object.fromEntries(
     Object.keys(toolFields(tool)).flatMap((key) =>
       all || JSON.stringify(values[key]) !== JSON.stringify(defaults[key])
-        ? [[key, values[key] as JsonValue]]
+        ? [[key, readable(tool, key, values[key], all)]]
         : [],
     ),
   );
@@ -239,7 +262,12 @@ export function describeDiff(
         ...(change.fields.length
           ? {
               set: Object.fromEntries(
-                change.fields.map((key) => [key, values[key] as JsonValue]),
+                change.fields.map((key) => [
+                  key,
+                  tool
+                    ? readable(tool, key, values[key], false)
+                    : (values[key] as JsonValue),
+                ]),
               ),
             }
           : {}),

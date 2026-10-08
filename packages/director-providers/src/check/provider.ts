@@ -130,7 +130,7 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
       name: 'check',
       title: 'Check a photo by its numbers',
       description:
-        'Checks a photo as it comes out (proposals included) by numbers, not an image: text past its box or cut off, items over text, low text contrast (WCAG ratio), items near an edge or off the canvas; main colors and tones. Use after changes instead of render_photo. Returns findings by step id ([] when fine), colors, tone.',
+        'The photo as it comes out (proposals included), checked by numbers instead of an image: text past its box or cut off, items over text, low text contrast (WCAG), items near or off an edge; main colors and tones. Use after edits. Returns findings by step id ([] when fine).',
       scope: 'read',
       readOnly: true,
       input: z.object({ photoId: PhotoId }).describe('Which photo.'),

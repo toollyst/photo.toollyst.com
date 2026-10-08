@@ -1,0 +1,236 @@
+// The script's `photo` object as a model reads it (docs/desktop-strategy.md
+// §1, item 2): every tool the server has is a method, named in camelCase,
+// and its arguments are printed from the tool's own schema, short and
+// exact. Nothing here names a tool: a tool added to any provider is a
+// method, with its signature, the moment the server has it.
+
+import {
+  type JsonObject,
+  type JsonValue,
+  plainJsonSchema,
+  type Tool,
+  toolInputSchema,
+} from '@photo/director';
+import type { z } from 'zod';
+
+/** `add_layer` → `addLayer`. */
+export const camel = (name: string) =>
+  name.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+
+/** The tools a script calls: every one but the script itself. */
+export const scriptTools = (tools: readonly Tool[]) =>
+  tools.filter((each) => each.name !== 'run');
+
+type Node = JsonObject;
+
+const isNode = (value: JsonValue | undefined): value is Node =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** A schema node, or what its `$ref` points at. */
+const resolve = (node: Node, defs: Node): Node => {
+  const ref = node.$ref;
+  if (typeof ref !== 'string') return node;
+  const found = defs[ref.replace('#/$defs/', '')];
+  return isNode(found) ? resolve(found, defs) : node;
+};
+
+const isNull = (node: JsonValue) => isNode(node) && node.type === 'null';
+
+/** Whether a node takes null (null means "leave it" or "none"). */
+const takesNull = (node: Node, defs: Node) => {
+  const own = resolve(node, defs);
+  if (Array.isArray(own.type)) return own.type.includes('null');
+  const options = own.anyOf ?? own.oneOf;
+  return Array.isArray(options) && options.some(isNull);
+};
+
+/** The node without its null option. */
+const withoutNull = (node: Node, defs: Node): Node => {
+  const own = resolve(node, defs);
+  if (Array.isArray(own.type)) {
+    const rest = own.type.filter((type) => type !== 'null');
+    return { ...own, type: rest.length === 1 ? (rest[0] ?? null) : rest };
+  }
+  const options = own.anyOf ?? own.oneOf;
+  if (!Array.isArray(options)) return own;
+  const rest = options.filter((option) => !isNull(option)).filter(isNode);
+  return rest.length === 1 && rest[0]
+    ? { description: own.description ?? null, ...resolve(rest[0], defs) }
+    : { ...own, anyOf: rest };
+};
+
+const range = (node: Node) => {
+  if (node.exclusiveMinimum !== undefined && node.maximum === undefined) {
+    return ` >${node.exclusiveMinimum}`;
+  }
+  const min = node.minimum ?? node.exclusiveMinimum;
+  const max = node.maximum ?? node.exclusiveMaximum;
+  if (min === undefined && max === undefined) return '';
+  return ` ${min ?? ''}..${max ?? ''}`;
+};
+
+/** A schema node as a short type: `number 0..100`, `"a"|"b"`, `{ x, y }[]`. */
+export function typeText(given: Node, defs: Node): string {
+  const node = resolve(given, defs);
+  const options = node.anyOf ?? node.oneOf;
+  if (Array.isArray(options)) {
+    return options
+      .filter(isNode)
+      .map((option) => typeText(option, defs))
+      .join(' | ');
+  }
+  if (Array.isArray(node.type)) {
+    return node.type
+      .map((type) => typeText({ ...node, type }, defs))
+      .join(' | ');
+  }
+  if ('const' in node) return JSON.stringify(node.const);
+  if (Array.isArray(node.enum)) {
+    // A select says its values, with what each is called, in its description.
+    return typeof node.description === 'string' &&
+      node.description.includes('One of:')
+      ? 'enum'
+      : node.enum.map((value) => JSON.stringify(value)).join('|');
+  }
+  switch (node.type) {
+    case 'string':
+      return typeof node.pattern === 'string' && node.pattern.includes('a-f')
+        ? '"#rrggbb"'
+        : 'string';
+    case 'number':
+    case 'integer':
+      return `${node.type === 'integer' ? 'integer' : 'number'}${range(node)}`;
+    case 'boolean':
+      return 'boolean';
+    case 'null':
+      return 'null';
+    case 'array': {
+      const items = isNode(node.items) ? typeText(node.items, defs) : 'any';
+      const fixed =
+        node.minItems !== undefined && node.minItems === node.maxItems
+          ? ` (${node.minItems})`
+          : '';
+      return `${items.includes(' ') && !items.startsWith('{') ? `(${items})` : items}[]${fixed}`;
+    }
+    case 'object': {
+      const properties = isNode(node.properties) ? node.properties : null;
+      if (!properties) return '{ [key]: any }';
+      const required = new Set(
+        Array.isArray(node.required) ? (node.required as string[]) : [],
+      );
+      const fields = Object.entries(properties)
+        .filter(([, child]) => isNode(child))
+        .map(([key, child]) => {
+          const optional = !required.has(key);
+          return `${key}${optional ? '?' : ''}: ${typeText(child as Node, defs)}`;
+        });
+      return `{ ${fields.join(', ')} }`;
+    }
+    default:
+      return 'any';
+  }
+}
+
+/** The descriptions of an object's fields, one level down, for a field's lines. */
+function innerLines(node: Node, defs: Node, indent: string): string[] {
+  const own = withoutNull(node, defs);
+  const object =
+    own.type === 'array' && isNode(own.items) ? resolve(own.items, defs) : own;
+  const properties = isNode(object.properties) ? object.properties : null;
+  if (!properties) return [];
+  return Object.entries(properties).flatMap(([key, child]) =>
+    isNode(child) && typeof resolve(child, defs).description === 'string'
+      ? [`${indent}.${key}: ${resolve(child, defs).description}`]
+      : [],
+  );
+}
+
+/**
+ * An object schema's fields, a line each: `name?: type = default — what it
+ * is`. A field that takes null may be left out (`?`); `defaults` adds what
+ * a field starts as.
+ */
+export function fieldLines(
+  schema: Node,
+  defaults: Record<string, unknown> = {},
+  indent = '  ',
+): string[] {
+  const defs = isNode(schema.$defs) ? schema.$defs : {};
+  const own = resolve(schema, defs);
+  const properties = isNode(own.properties) ? own.properties : {};
+  const required = new Set(
+    Array.isArray(own.required) ? (own.required as string[]) : [],
+  );
+  return Object.entries(properties).flatMap(([key, child]) => {
+    if (!isNode(child)) return [];
+    const optional = !required.has(key) || takesNull(child, defs);
+    const shown = optional ? withoutNull(child, defs) : resolve(child, defs);
+    const start =
+      key in defaults ? ` = ${JSON.stringify(defaults[key] ?? null)}` : '';
+    const description =
+      typeof shown.description === 'string' ? ` — ${shown.description}` : '';
+    return [
+      `${indent}${key}${optional ? '?' : ''}: ${typeText(shown, defs)}${start}${description}`,
+      ...innerLines(child, defs, `${indent}  `),
+    ];
+  });
+}
+
+/** A tool's input schema, whole. */
+const inputOf = (tool: Tool): Node => toolInputSchema(tool);
+
+/** The names of a tool's arguments, `?` on those that may be left out. */
+function argumentNames(tool: Tool): string[] {
+  const schema = inputOf(tool);
+  const defs = isNode(schema.$defs) ? schema.$defs : {};
+  const properties = isNode(schema.properties) ? schema.properties : {};
+  const required = new Set(
+    Array.isArray(schema.required) ? (schema.required as string[]) : [],
+  );
+  return Object.entries(properties).map(([key, child]) =>
+    !required.has(key) || (isNode(child) && takesNull(child, defs))
+      ? `${key}?`
+      : key,
+  );
+}
+
+/** `addLayer({ photoId?, toolId, values?, layerId? })`. */
+export function signature(tool: Tool): string {
+  const names = argumentNames(tool);
+  return `${camel(tool.name)}(${names.length ? `{ ${names.join(', ')} }` : ''})`;
+}
+
+/** What only some connections may call, said on the method. */
+const NEEDS: Record<string, string> = {
+  write: ' [Change directly only]',
+};
+
+/** One tool as a method, in full: what it does and every argument. */
+export function methodHelp(tool: Tool): string {
+  return [
+    `photo.${signature(tool)}${NEEDS[tool.scope] ?? ''} — the ${tool.name} tool.`,
+    tool.description,
+    ...fieldLines(inputOf(tool)),
+  ].join('\n');
+}
+
+/**
+ * Every method of `photo`, a line each, and how to learn more. What `run`
+ * with no code and `help` with no topic give.
+ */
+export function sdkIndex(tools: readonly Tool[]): string {
+  return [
+    'In run, `photo` has a method per tool below; each takes one object (fields marked ? may be left out), resolves with the tool’s JSON result and throws its error. photo.call(name, args) calls a tool by its snake_case name. Pictures and files come back only from render_photo, export and capture_window called as tools.',
+    'help("<method>") gives its exact arguments; help("tools" | "elements" | "layers" | "ready-made" | "recipes") the catalogue; help("<toolId>") such as "blur-image" or "layer:text" the fields add_tool, add_layer and set_values take, with defaults; help("<words>") searches all of it.',
+    ...scriptTools(tools).map(
+      (each) =>
+        `  ${signature(each)}${NEEDS[each.scope] ?? ''} — ${each.title}`,
+    ),
+  ].join('\n');
+}
+
+/** A Zod schema's fields as lines (a catalogue tool's form). */
+export const formLines = (
+  schema: z.ZodType,
+  defaults: Record<string, unknown>,
+) => fieldLines(plainJsonSchema(schema), defaults);

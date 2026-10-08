@@ -64,6 +64,13 @@ export type DirectorOptions = {
    */
   authenticate(credential: unknown): Promise<Caller>;
   providers: Provider[];
+  /**
+   * The tools `tools/list` gives, by name; null or left out for all. The
+   * others are still called by name (`tools/call`, `ToolContext.call`), and
+   * a tool that reaches the rest (a script, a lookup) can reach them: a
+   * long list costs a model on every turn, a short one only when it asks.
+   */
+  listed?: readonly string[] | null;
   /** Called after every tool call, with how it went. */
   onCall?(record: CallRecord): void;
 };
@@ -119,9 +126,17 @@ export class DirectorServer {
     }
   }
 
-  /** Every tool, in provider order. */
+  /** Every tool, in provider order: listed or not, all can be called. */
   tools(): Tool[] {
     return [...this.toolsByName.values()];
+  }
+
+  /** The tools `tools/list` gives, in provider order. */
+  listedTools(): Tool[] {
+    const { listed } = this.options;
+    if (!listed) return this.tools();
+    const names = new Set(listed);
+    return this.tools().filter((each) => names.has(each.name));
   }
 
   /**
@@ -223,7 +238,7 @@ class Connection implements DirectorConnection {
     }
     switch (method) {
       case 'tools/list':
-        return { tools: this.server.tools().map(toolInfo) };
+        return { tools: this.server.listedTools().map(toolInfo) };
       case 'tools/call':
         return this.call(params, id);
       case 'resources/list':
@@ -307,6 +322,7 @@ class Connection implements DirectorConnection {
       meta,
       call: (name, input, options) =>
         this.within({ signal, meta }, name, input, options),
+      tools: () => this.server.tools(),
       progress: (done, total, message) => {
         if (typeof token !== 'string' && typeof token !== 'number') return;
         if (signal.aborted) return;
@@ -367,6 +383,7 @@ class Connection implements DirectorConnection {
       meta,
       call: (inner, innerInput, innerOptions) =>
         this.within({ signal, meta }, inner, innerInput, innerOptions),
+      tools: () => this.server.tools(),
       progress: () => {},
     };
     const result = await this.invoke(tool, input, context);

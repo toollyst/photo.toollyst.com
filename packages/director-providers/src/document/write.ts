@@ -17,6 +17,7 @@ import {
   type FormValues,
   layerKindOf,
   PATH_OPS,
+  propAt,
 } from '@photo/engine';
 import {
   addBoard,
@@ -32,6 +33,7 @@ import {
   diffDocuments,
   duplicate,
   type Edit,
+  editStepProps,
   groupIntoBoard,
   insertionIndex,
   insertStep,
@@ -62,7 +64,7 @@ import {
 } from '@photo/engine-tools';
 import { z } from 'zod';
 
-import { toolFields } from '../schema';
+import { propInput, toolFields } from '../schema';
 import type { DocumentDeps } from './deps';
 import { describeDiff } from './describe';
 import { PhotoId, photoOf } from './target';
@@ -102,6 +104,47 @@ function checked(tool: AnyTool, values: FormValues | null): FormValues {
   if (problems.length) {
     throw new Error(
       `The values do not fit ${tool.name} (get_tool shows its fields):\n${problems.join('\n')}`,
+    );
+  }
+  return out;
+}
+
+/**
+ * Checks props given by path (`<layer>.<prop>`) against the step's layers;
+ * throws saying what does not fit.
+ */
+function checkedProps(
+  tool: AnyTool,
+  props: Record<string, unknown>,
+): [string, unknown][] {
+  const out: [string, unknown][] = [];
+  const problems: string[] = [];
+  const layers = tool.layers.map((layer) => `${layer.id} (${layer.kind})`);
+  for (const [path, value] of Object.entries(props)) {
+    let input: ReturnType<typeof propInput>;
+    try {
+      input = propInput(propAt(tool, path));
+    } catch {
+      problems.push(
+        `- ${path}: not a prop of ${tool.name}'s layers: ${layers.join(', ')}. help("layer:<kind>") lists a kind's props.`,
+      );
+      continue;
+    }
+    if (!input) {
+      problems.push(`- ${path}: this prop is set by the editor, not here.`);
+      continue;
+    }
+    const parsed = input.safeParse(value);
+    if (parsed.success) out.push([path, parsed.data]);
+    else {
+      for (const issue of parsed.error.issues) {
+        problems.push(`- ${[path, ...issue.path].join('.')}: ${issue.message}`);
+      }
+    }
+  }
+  if (problems.length) {
+    throw new Error(
+      `The props do not fit ${tool.name}:\n${problems.join('\n')}`,
     );
   }
   return out;
@@ -384,7 +427,7 @@ export function writeTools(deps: DocumentDeps): Tool[] {
       name: 'set_values',
       title: 'Change a step’s settings',
       description:
-        'Sets fields of a step already on a photo (get_photo gives ids and values; get_tool the fields of its tool). Fields left out keep their value. A layer’s groupId sets the layer’s own opacity, blend and mask. Returns the values as they were stored.',
+        'Sets fields of a step already on a photo (get_photo gives ids and values; get_tool the fields of its tool). Fields left out keep their value. A layer’s groupId sets the layer’s own opacity, blend and mask. props reaches any prop of the step’s engine layers by path, past what its fields offer. Returns what changed.',
       scope: 'propose',
       readOnly: false,
       strict: false,
@@ -396,9 +439,16 @@ export function writeTools(deps: DocumentDeps): Tool[] {
             .min(1)
             .describe('Id of the step (or a layer’s groupId), from get_photo.'),
           values: Values,
+          props: z
+            .record(z.string(), z.unknown())
+            .nullable()
+            .default(null)
+            .describe(
+              'Props of the step’s engine layers by "<layer>.<prop>" (get_tool names its layers; a layer:<kind> tool has one, "layer"), set as they are; null for none.',
+            ),
         })
         .describe('The step and the fields to change.'),
-      run: async ({ photoId, stepId, values }, context) =>
+      run: async ({ photoId, stepId, values, props }, context) =>
         edit(context, photoId, (photo) => {
           // A layer stands for its own step, which holds its blend and mask.
           const step =
@@ -411,11 +461,17 @@ export function writeTools(deps: DocumentDeps): Tool[] {
               `The photo has no step ${stepId}. get_photo shows them.`,
             );
           }
-          const given = checked(toolOf(step.toolId), values);
-          return updateStepValues(photo, step.id, {
-            ...step.values,
-            ...given,
-          });
+          const found = toolOf(step.toolId);
+          const given = checked(found, values);
+          const paths = checkedProps(found, props ?? {});
+          const set = Object.keys(given).length
+            ? updateStepValues(photo, step.id, { ...step.values, ...given })
+            : null;
+          if (!paths.length) return set;
+          // The props go on the step as the fields left it: one edit.
+          const after = set ? settle(photo, set) : photo;
+          const both = editStepProps(after, step.id, paths);
+          return both && set ? { ...both, label: set.label } : both;
         }),
     }),
     tool({

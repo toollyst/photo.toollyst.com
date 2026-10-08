@@ -5,8 +5,9 @@
 // when the numbers go down for good.
 //
 // The "was" numbers are from 2026-10-08, before edits said only what
-// changed, get_photo gave a line per step unless asked for more, and check
-// answered without an image.
+// changed, get_photo gave a line per step unless asked for more, check
+// answered without an image, and the tool list was cut to a few with the
+// rest reached through run and help.
 
 import type { JsonObject } from '@photo/director';
 import { describe, expect, test } from 'vitest';
@@ -49,12 +50,46 @@ async function reads(agent: Agent, photoId: string, one: string) {
 }
 
 describe('what an agent reads', () => {
-  test('the tool list', async () => {
-    const { client } = await connectAgent(createMemoryWindow());
-    const listed = JSON.stringify(await client.listTools()).length;
-    // Was 30 048 before check; raised with run and combine_shapes until the
-    // list is cut to its core (docs/desktop-strategy.md §1, item 2).
-    expect(listed).toBeLessThan(38_000);
+  test('the tool list, and what a model looks up to start', async () => {
+    const agent = await connectAgent(createMemoryWindow());
+    const listed = JSON.stringify(await agent.client.listTools()).length;
+    // Was about 36 500 for 36 tools, sent with every turn; now the few
+    // listed ones (docs/desktop-strategy.md §1, item 2).
+    expect(listed).toBeLessThan(7_500);
+    // Read once, when needed: the methods, one method, one element.
+    const help = async (topic: string | null) =>
+      (await agent.call('help', { topic })).text.length;
+    expect(await help(null)).toBeLessThan(3_500);
+    expect(await help('addLayer')).toBeLessThan(1_000);
+    expect(await help('layer:shape')).toBeLessThan(6_000);
+  });
+
+  test('a poster in one script instead of six calls', async () => {
+    const agent = await connectAgent(createMemoryWindow([]));
+    const { photoId } = (
+      await agent.call('new_canvas', {
+        width: 1080,
+        height: 1350,
+        background: '#ffffff',
+        name: 'Poster',
+      })
+    ).data;
+    const { text } = await agent.call('run', {
+      code: `
+        const photoId = ${JSON.stringify(photoId)};
+        const box = (x, y, width, height) => ({ x, y, width, height, rotation: 0 });
+        await photo.addLayer({ photoId, toolId: 'layer:fill', values: { color: '#1d3557' } });
+        const title = await photo.addLayer({ photoId, toolId: 'layer:text', values: { text: 'Summer Sale', position: 'free', placement: box(0.1, 0.1, 0.8, 0.2) } });
+        await photo.addLayer({ photoId, toolId: 'layer:text', values: { text: 'Up to 50% off', position: 'free', placement: box(0.2, 0.35, 0.6, 0.08) } });
+        await photo.addLayer({ photoId, toolId: 'layer:shape', values: { shape: 'star', placement: box(0.4, 0.55, 0.2, 0.16) } });
+        await photo.addReadyMade({ photoId, presetId: 'sale-badge' });
+        await photo.setValues({ photoId, stepId: title.stepId, values: { color: '#ffcc00' } });
+        return title.stepId;
+      `,
+      timeoutSeconds: null,
+    });
+    // The same six edits one call each read about 2 100 characters.
+    expect(text.length).toBeLessThan(900);
   });
 
   test('a poster on a blank canvas', async () => {

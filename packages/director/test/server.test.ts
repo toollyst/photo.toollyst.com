@@ -199,6 +199,46 @@ describe('tools', () => {
     });
   });
 
+  test('only the listed ones are listed; every one can be called and reached', async () => {
+    const reach = tool({
+      name: 'reach',
+      title: 'Reach',
+      description: 'Names every tool, and calls one that is not listed.',
+      scope: 'read',
+      readOnly: true,
+      input: z.object({}).describe('Nothing.'),
+      run: async (_input, context) =>
+        jsonResult({
+          tools: context.tools().map((each) => each.name),
+          echoed: (await context.call('echo', { text: 'in' }))
+            .structuredContent as never,
+        }),
+    });
+    const server = new DirectorServer({
+      name: 'photo-director',
+      version: '1.0.0',
+      providers: [sample, { name: 'reach', tools: [reach] }],
+      listed: ['reach', 'boom', 'gone'],
+      authenticate: async () => callerWith(['read']),
+    });
+    const client = await DirectorClient.connect(server, null, {
+      name: 'test',
+      version: '0',
+    });
+    // In provider order; a listed name no tool has is left out.
+    expect((await client.listTools()).map((each) => each.name)).toEqual([
+      'boom',
+      'reach',
+    ]);
+    expect(
+      (await client.callTool('echo', { text: 'hi' })).structuredContent,
+    ).toEqual({ text: 'hi', user: 'user-1' });
+    expect((await client.callTool('reach', {})).structuredContent).toEqual({
+      tools: ['echo', 'change_it', 'boom', 'reach'],
+      echoed: { text: 'in', user: 'user-1' },
+    });
+  });
+
   test('run as the caller and are recorded', async () => {
     const records: CallRecord[] = [];
     const client = await connect(director([sample], records), ['read']);

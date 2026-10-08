@@ -7,7 +7,7 @@
 1. **사람이 앱에서 할 수 있는 일은 에이전트도 할 수 있다.** 새 동작을 UI에 더하면 MCP 도구도 같이 더합니다(같은 커밋 또는 바로 다음).
 2. **같은 함수를 부른다.** 사진의 문서를 바꾸는 일은 `engine-director`의 편집, 창을 바꾸는 일은 에디터가 UI에서 부르는 그 함수입니다. 도구 전용 로직을 따로 만들지 않습니다.
 3. **권한은 일의 무게대로**(아래 표). 사진을 바꾸는 일은 지금처럼 Propose에서 제안이 되고, 그 밖의 바뀜은 사람이 알아보게 toast로 알립니다.
-4. 도구 수는 작게 유지합니다: 비슷한 동작은 하나의 도구에 `action`으로 묶습니다(지금 15개 → 목표 30개 안팎). 툴마다 도구를 만들지 않는 원칙(`add_tool` + `get_tool`)은 그대로입니다.
+4. 도구 수는 작게 유지합니다: 비슷한 동작은 하나의 도구에 `action`으로 묶습니다(지금 15개 → 목표 30개 안팎). 툴마다 도구를 만들지 않는 원칙(`add_tool` + `get_tool`)은 그대로입니다. (2026-10-08부터 목록에는 여덟만 나오고 나머지는 `run`의 메서드와 `help`로 닿으므로, 도구 수는 목록 크기를 늘리지 않습니다.)
 
 | 무게 | 예 | 필요한 scope | Propose 모드에서 |
 | --- | --- | --- | --- |
@@ -112,6 +112,7 @@ MCP 도구 15개(`packages/director-providers`): 읽기 `list_photos`·`get_phot
 - **P6 모양 핵심(F1, 2026-10-08)**: 모든 도형 → 경로(Convert to path, `shapePath`·`convertToPath`), 모양 합치기(Unite·Subtract front·Intersect·Exclude, paper.js를 CDN에서, `combinePaths`·`replaceWithPath`). 사람은 캔버스 툴바와 ⌘K, 에이전트는 `layer`의 `to_path`와 `combine_shapes`.
 - **토큰 줄이기(2026-10-08, desktop-strategy C0의 4·5)**: `check`(그림 대신 숫자: 넘침·잘림·겹침·대비·가장자리·색·톤), `get_photo`의 `detail`(기본은 한 줄씩), 편집 결과는 바뀐 것만(`added`·`edited`·`removed`·`moved`), `render_photo` 기본 512 px와 `region`. 대표 작업에서 에이전트가 읽는 글자 수: 포스터 편집 6번 5 659 → 2 107, 10레이어 `get_photo` 8 447 → 2 066, 10레이어 편집 8 626 → 3 645(`director-providers/test/tokens.test.ts`). 도구 33개(desktop 36개), 목록 31.7 KB.
 - **P6 남은 것**: SVG 가져오기(경로로), 글자를 벡터로(윤곽선이나 `<text>`), 벡터 PDF.
+- **작은 목록, 완전한 제어(2026-10-08, [desktop-strategy.md](desktop-strategy.md) §1의 2)**: `tools/list`는 `list_photos`·`get_photo`·`render_photo`·`export`·`check`·`capture_window`(desktop)·`run`·`help`(웹 7.2 KB, desktop 7.7 KB). 다른 도구는 하나도 빠지지 않고 이름으로 불리며, 모델은 `run`의 `photo.*`로 부르고 `help`로 인자와 카탈로그를 찾습니다. 새 도구는 provider에 더하기만 하면 메서드와 `help`에 들어갑니다(서버의 `ToolContext.tools()`). 사람만 하던 붓질(`strokes`)과 LUT(`.cube` 글)도 이제 값으로 넣고, `set_values`의 `props`로 툴 단계의 엔진 레이어 속성까지 바꿉니다. `director-providers/test/inventory.test.ts`가 이때까지 할 수 있던 일(도구와 그 선택지)과 카탈로그·엔진 레이어·속성·레시피·준비된 레이어 전부가 닿는지 지킵니다.
 
 ## 4. 정한 것 (2026-10-02 사용자)
 

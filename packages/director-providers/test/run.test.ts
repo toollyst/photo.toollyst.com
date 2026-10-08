@@ -34,10 +34,7 @@ async function connect(window: MemoryWindow, mode: Mode) {
   const server = new DirectorServer({
     name: 'photo',
     version: '0',
-    providers: [
-      ...providers,
-      createRunProvider({ sandbox: testSandbox }, providers),
-    ],
+    providers: [...providers, createRunProvider({ sandbox: testSandbox })],
     authenticate: async (credential) => caller(credential as Mode),
     onCall: (record) => records.push(record),
   });
@@ -80,14 +77,12 @@ describe('run', () => {
     const { run } = await connect(createMemoryWindow(), 'ask');
     const { text, result } = await run(null);
     expect(result.isError).toBeFalsy();
-    expect(text).toContain('declare const photo');
-    expect(text).toContain(
-      'addLayer(a: { photoId?, toolId, values?, layerId? })',
-    );
+    expect(text).toContain('addLayer({ photoId?, toolId, values?, layerId? })');
     expect(text).toContain('listPhotos()');
-    expect(text).toContain('call(tool: string');
+    expect(text).toContain('help({ topic? })');
+    expect(text).toContain('photo.call(name, args)');
     expect(text).not.toContain(' run(');
-    expect(text.length).toBeLessThan(3000);
+    expect(text.length).toBeLessThan(4500);
   });
 
   test('proposes what a script adds, every call recorded as its own', async () => {

@@ -135,7 +135,9 @@ test('Install in Claude Desktop hands over an extension that reaches the app', a
     const names = (listed.result?.tools as { name: string }[] | undefined)?.map(
       (tool) => tool.name,
     );
-    expect(names).toEqual(expect.arrayContaining(['list_photos', 'add_tool']));
+    expect(names).toEqual(
+      expect.arrayContaining(['list_photos', 'run', 'help']),
+    );
     const photos = await claude.request('tools/call', {
       name: 'list_photos',
       arguments: {},

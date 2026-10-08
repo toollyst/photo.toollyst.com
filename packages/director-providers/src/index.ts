@@ -3,8 +3,9 @@
 // layers, the tool catalogue and recipes to read, and every edit of
 // @photo/engine-director as a tool), rendering a photo to look at, the
 // workspace (what the person sees, the windows), and a script that calls
-// them all at once. Each is made from a small Deps type the window fills
-// in, so none knows the store, the render worker or a model.
+// them all at once with a lookup that describes them. Each is made from a
+// small Deps type the window fills in, so none knows the store, the render
+// worker or a model. Only LISTED_TOOLS are listed; every tool is callable.
 
 export {
   type CheckDeps,
@@ -19,7 +20,7 @@ export type {
 } from './document/deps';
 export { createDocumentProvider } from './document/provider';
 export { createFilesProvider, type FilesDeps } from './files/provider';
-export { DIRECTOR_INSTRUCTIONS } from './instructions';
+export { DIRECTOR_INSTRUCTIONS, LISTED_TOOLS } from './instructions';
 export {
   createRenderProvider,
   DEFAULT_SIZE,
