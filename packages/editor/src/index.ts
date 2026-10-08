@@ -46,6 +46,7 @@ export {
   projectMaking,
   renderDocument,
   renderSteps,
+  rowThumbUrl,
   type Selection,
   type Step,
   type StepRow,

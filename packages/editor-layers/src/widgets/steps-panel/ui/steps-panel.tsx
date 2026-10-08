@@ -11,13 +11,13 @@ import {
   formatImageType,
   GroupActions,
   groupSpan,
-  inputAt,
   isStepOn,
   outputOf,
   Panel,
   type Photo,
   type PhotoResults,
   percentChange,
+  rowThumbUrl,
   SavePresetButton,
   SavePresetDialog,
   type Selection,
@@ -272,7 +272,7 @@ function Pipeline({
           }}
         >
           <Thumb
-            src={result?.thumbUrl ?? inputAt(photo, results, index).thumbUrl}
+            src={rowThumbUrl(photo, results, { kind: 'step', step, index })}
           />
           <span className={cn('min-w-0 flex-1', !on && 'opacity-55')}>
             <span className="flex items-center gap-1.5 text-sm font-medium">
@@ -412,7 +412,7 @@ function Pipeline({
               )
             }
           >
-            <Thumb src={inputAt(photo, results, end + 1).thumbUrl} />
+            <Thumb src={rowThumbUrl(photo, results, row)} />
             <span
               className={cn('min-w-0 flex-1', !group.enabled && 'opacity-55')}
             >

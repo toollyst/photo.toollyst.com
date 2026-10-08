@@ -57,7 +57,13 @@ export {
   photoOrigin,
   setPhotoOrigin,
 } from './model/origins';
-export { inputAt, nodeOf, outputOf, sourceFrame } from './model/selectors';
+export {
+  inputAt,
+  nodeOf,
+  outputOf,
+  rowThumbUrl,
+  sourceFrame,
+} from './model/selectors';
 export {
   type PendingTool,
   type PhotoStore,
