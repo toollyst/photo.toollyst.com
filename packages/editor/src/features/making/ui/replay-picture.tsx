@@ -15,9 +15,12 @@ import { useReplayStore } from '../model/replay';
 export function ReplayPicture({
   photoId,
   className,
+  pictureClassName = 'absolute inset-3',
 }: {
   photoId: string;
   className?: string;
+  /** Where the picture sits in it: by default a little in from its edges. */
+  pictureClassName?: string;
 }) {
   const watching = useReplayStore((s) => s.photoId === photoId);
   const at = useReplayStore((s) => s.at);
@@ -36,7 +39,7 @@ export function ReplayPicture({
       )}
     >
       {url ? (
-        <div className="absolute inset-3">
+        <div className={pictureClassName}>
           <Image
             src={url}
             alt={t('{name}, after step {step}', {

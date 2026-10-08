@@ -3,9 +3,13 @@
 import {
   cn,
   LAYER_KEYS,
+  momentOf,
   type Photo,
+  projectMaking,
   runLayerAction,
+  showMoment,
   usePhotoStore,
+  useReplayStore,
   useT,
 } from '@photo/editor';
 import { Image } from '@photo/editor/host';
@@ -58,8 +62,22 @@ export function LayerStack({
   const open = useBeginner((s) => s.stackOpen);
   const setOpen = useBeginner((s) => s.setStackOpen);
   const rows = stackRows(photo, results);
-  const choose = (row: StackRow) =>
-    usePhotoStore.getState().select(photo.id, row.select);
+  const replaying = useReplayStore((s) => s.photoId === photo.id);
+  const choose = (row: StackRow) => {
+    // A sample being replayed: the photo as it was when the layer came in.
+    const making = replaying ? projectMaking(photo.id) : null;
+    const { select } = row;
+    if (making && (select.kind === 'step' || select.kind === 'group')) {
+      const at = momentOf(
+        making,
+        select.kind === 'step'
+          ? { stepId: select.stepId }
+          : { groupId: select.groupId },
+      );
+      if (at >= 0) return showMoment(at);
+    }
+    usePhotoStore.getState().select(photo.id, select);
+  };
 
   return (
     <nav
