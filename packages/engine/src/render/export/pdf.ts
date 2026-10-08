@@ -5,7 +5,7 @@ import { createCanvas } from '../canvas';
 import { shownPixels } from '../pipeline';
 import type { DocumentReport } from '../protocol';
 import { STALE } from '../state';
-import { type PdfPlacement, writePdf } from './pdf-file';
+import { type PdfPlacement, photoPageScale, writePdf } from './pdf-file';
 
 /*
  * Worker only. A `pdf` output: this photo's result and the photos it names,
@@ -13,10 +13,6 @@ import { type PdfPlacement, writePdf } from './pdf-file';
  */
 
 const PDF_MARGINS: Record<string, number> = { none: 0, small: 24, large: 54 };
-/** "Same as photo" pages are 96 pixels to the inch, as screens show them. */
-const PDF_FIT_SCALE = 0.75;
-/** The largest page PDF readers accept, in points. */
-const PDF_MAX_SIDE = 14400;
 
 /** Fits an image on its page: centered inside the margins, or the page is the image. */
 function pdfPlacement(
@@ -26,10 +22,7 @@ function pdfPlacement(
 ): PdfPlacement {
   const paper = PAGE_SIZES[pdf.size];
   if (!paper) {
-    const scale = Math.min(
-      PDF_FIT_SCALE,
-      PDF_MAX_SIDE / Math.max(width, height),
-    );
+    const scale = photoPageScale(width, height);
     const [w, h] = [width * scale, height * scale];
     return { pageWidth: w, pageHeight: h, x: 0, y: 0, width: w, height: h };
   }
