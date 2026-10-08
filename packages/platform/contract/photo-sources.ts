@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+
+import type { PhotoSources } from '../src';
+
+/** An implementation, with a stand-in for the photos on the device. */
+export type PhotoSourcesUnderTest = {
+  sources: PhotoSources;
+  /**
+   * A photo on the device, as the app got it in a way it can find again
+   * (picked, dropped, or opened by the system).
+   */
+  opened(name: string, data: Uint8Array): Promise<File>;
+  /** The photo changes on the device (another app saved over it). */
+  change(file: File, data: Uint8Array): Promise<void>;
+  /** The photo goes (deleted, moved, its disk unplugged). */
+  remove(file: File): Promise<void>;
+  /**
+   * The device stops letting the app read the photo until the person
+   * allows it again (a browser after a reload). Missing where it never
+   * does (the desktop app).
+   */
+  revoke?(file: File): Promise<void>;
+};
+
+const bytes = (...values: number[]) => new Uint8Array(values);
+
+const read = async (found: unknown) =>
+  found instanceof Blob
+    ? [...new Uint8Array(await found.arrayBuffer())]
+    : found;
+
+export function photoSourcesContract(
+  name: string,
+  make: () => PhotoSourcesUnderTest | Promise<PhotoSourcesUnderTest>,
+) {
+  describe(`${name}: PhotoSources`, () => {
+    it('finds a remembered photo again, as it is', async () => {
+      const { sources, opened } = await make();
+      const file = await opened('beach.jpg', bytes(1, 2, 3));
+      const ref = await sources.remember(file);
+      expect(ref).not.toBeNull();
+      if (!ref) return;
+      const found = await sources.open(ref);
+      expect(await read(found)).toEqual([1, 2, 3]);
+      expect((found as File).name).toBe('beach.jpg');
+    });
+
+    it('remembers nothing it could not find again (a pasted picture)', async () => {
+      const { sources } = await make();
+      const pasted = new File([bytes(9)], 'image.png', { type: 'image/png' });
+      expect(await sources.remember(pasted)).toBeNull();
+    });
+
+    it('reads the photo as it is now when it changed', async () => {
+      const { sources, opened, change } = await make();
+      const file = await opened('beach.jpg', bytes(1, 2, 3));
+      const ref = await sources.remember(file);
+      if (!ref) throw new Error('Not remembered.');
+      await change(file, bytes(4, 5, 6, 7));
+      const found = await sources.open(ref);
+      expect(await read(found)).toEqual([4, 5, 6, 7]);
+      expect((found as File).size).toBe(4);
+    });
+
+    it('says when the photo is gone', async () => {
+      const { sources, opened, remove } = await make();
+      const file = await opened('beach.jpg', bytes(1));
+      const ref = await sources.remember(file);
+      if (!ref) throw new Error('Not remembered.');
+      await remove(file);
+      expect(await sources.open(ref)).toBe('missing');
+    });
+
+    it('forgets', async () => {
+      const { sources, opened } = await make();
+      const file = await opened('beach.jpg', bytes(1));
+      const ref = await sources.remember(file);
+      if (!ref) throw new Error('Not remembered.');
+      await sources.forget(ref);
+      expect(await sources.open(ref)).toBe('missing');
+      await sources.forget(ref);
+    });
+
+    it('knows nothing of a reference it never gave out', async () => {
+      const { sources } = await make();
+      expect(await sources.open('never-given')).toBe('missing');
+    });
+
+    it('asks the person before reading again where the device wants it', async () => {
+      const { sources, opened, revoke } = await make();
+      const file = await opened('beach.jpg', bytes(1, 2));
+      const ref = await sources.remember(file);
+      if (!ref) throw new Error('Not remembered.');
+      if (!revoke) {
+        // Never asks: always readable, and asking is a yes.
+        expect(await sources.request(ref)).toBe(true);
+        return;
+      }
+      await revoke(file);
+      expect(await sources.open(ref)).toBe('needs-permission');
+      expect(await sources.request(ref)).toBe(true);
+      expect(await read(await sources.open(ref))).toEqual([1, 2]);
+    });
+  });
+}

@@ -12,9 +12,9 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises';
-import { dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 
-import type { DesktopFiles } from '../src/bridge';
+import type { DesktopFiles, DiskPhoto } from '../src/bridge';
 
 export function createDiskFiles(root: string): DesktopFiles {
   const base = resolve(root);
@@ -125,6 +125,80 @@ export function createDocumentWriter({
       await writeWhole(target, data);
       known.add(resolve(target));
       return resolve(target);
+    },
+  };
+}
+
+/**
+ * Where the person's photos are on disk (PhotoSources): paths the window may
+ * open again, kept in `listFile` across launches. The window never names a
+ * path on its own: a path is remembered only when the preload script read
+ * it from a file the person dropped or picked (`picked`), or the app was
+ * asked to open it (`opened`, told by `opened()`). Nothing else is read.
+ */
+export function createPhotoKeeper(listFile: string) {
+  const opened = new Set<string>();
+  let kept: Promise<Set<string>> | null = null;
+  const load = () => {
+    kept ??= readFile(listFile, 'utf8').then(
+      (text) => {
+        const list: unknown = JSON.parse(text);
+        return new Set(
+          Array.isArray(list)
+            ? list.filter((each): each is string => typeof each === 'string')
+            : [],
+        );
+      },
+      () => new Set<string>(),
+    );
+    return kept;
+  };
+  const save = async (paths: Set<string>) => {
+    await mkdir(dirname(listFile), { recursive: true });
+    await writeWhole(
+      listFile,
+      new TextEncoder().encode(JSON.stringify([...paths])),
+    );
+  };
+  return {
+    /** A photo the app was asked to open: the window may remember it. */
+    opened(path: string) {
+      opened.add(resolve(path));
+    },
+    /** Remembers a photo's path; null when the window may not name it. */
+    async remember(
+      path: string,
+      how: 'picked' | 'opened',
+    ): Promise<string | null> {
+      if (typeof path !== 'string' || !path) return null;
+      const full = resolve(path);
+      if (how === 'opened' && !opened.has(full)) return null;
+      const paths = await load();
+      if (!paths.has(full)) {
+        paths.add(full);
+        await save(paths);
+      }
+      return full;
+    },
+    /** The photo as it is now, or null when it is gone or not remembered. */
+    async open(path: string): Promise<DiskPhoto | null> {
+      const full = resolve(String(path));
+      if (!(await load()).has(full)) return null;
+      try {
+        const info = await stat(full);
+        if (!info.isFile()) return null;
+        return {
+          name: basename(full),
+          data: new Uint8Array(await readFile(full)),
+          modified: info.mtimeMs,
+        };
+      } catch {
+        return null;
+      }
+    },
+    async forget(path: string) {
+      const paths = await load();
+      if (paths.delete(resolve(String(path)))) await save(paths);
     },
   };
 }

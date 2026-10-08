@@ -36,6 +36,8 @@ export type DesktopBridge = {
   /** A JPEG of the app's window, the longer side at most `longestSide`. */
   captureWindow(longestSide: number): Promise<WindowPicture>;
   agents: AgentHost;
+  /** Where the person's photos are on disk, to open them again. */
+  photos: DesktopPhotos;
   /**
    * Files the app was asked to open (File › Open, Finder, the Dock). The
    * app keeps them until the window listens.
@@ -50,8 +52,30 @@ export type OpenedFile = {
   name: string;
   type: string;
   data: Uint8Array;
-  /** Where a document (a project file) lives, to save it back there. */
+  /** Where it is on disk: a photo's, to open it again. */
   path?: string;
+  /** A document (a project file): it may be saved back at `path`. */
+  document?: boolean;
+};
+
+/** A photo as the app reads it from disk. */
+export type DiskPhoto = { name: string; data: Uint8Array; modified: number };
+
+/**
+ * Photos on disk the window may open again. It names a photo by its path
+ * only after the app gave it out: read by the preload script from a file
+ * the person dropped or picked, or a file the app was asked to open.
+ */
+export type DesktopPhotos = {
+  /**
+   * Remembers where `file` is: the path the preload script reads from a
+   * dropped or picked file, else `openedPath` (an OpenedFile's path).
+   * Returns the path, or null when it has none the app may read.
+   */
+  remember(file: File, openedPath: string | null): Promise<string | null>;
+  /** The photo as it is now; null when it is gone or not remembered. */
+  open(path: string): Promise<DiskPhoto | null>;
+  forget(path: string): Promise<void>;
 };
 
 declare global {

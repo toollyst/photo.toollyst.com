@@ -3,6 +3,7 @@ import {
   documentFilesContract,
   fileStoreContract,
   openedFilesContract,
+  photoSourcesContract,
   settingsContract,
 } from '@photo/platform/contract';
 
@@ -11,6 +12,7 @@ import {
   createMemoryDocumentFiles,
   createMemoryFileStore,
   createMemoryOpenedFiles,
+  createMemoryPhotoSources,
   createMemorySettings,
 } from '../src';
 
@@ -19,3 +21,4 @@ fileStoreContract('memory', createMemoryFileStore);
 agentHostContract('memory', createMemoryAgentHost);
 openedFilesContract('memory', createMemoryOpenedFiles);
 documentFilesContract('memory', createMemoryDocumentFiles);
+photoSourcesContract('memory', createMemoryPhotoSources);

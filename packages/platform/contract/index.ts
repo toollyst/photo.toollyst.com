@@ -12,4 +12,8 @@ export {
   type OpenedFilesUnderTest,
   openedFilesContract,
 } from './opened-files';
+export {
+  type PhotoSourcesUnderTest,
+  photoSourcesContract,
+} from './photo-sources';
 export { settingsContract } from './settings';

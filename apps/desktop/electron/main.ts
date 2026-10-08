@@ -11,6 +11,7 @@ import type { WindowPicture } from '@photo/platform';
 import {
   createDiskFiles,
   createDocumentWriter,
+  createPhotoKeeper,
 } from '@photo/platform-desktop/main';
 import {
   app,
@@ -117,6 +118,14 @@ function serveBuild() {
 }
 
 /** Where projects are saved: picked in the save dialog, or opened before. */
+/**
+ * Where the person's photos are, to open a work's photo again: only paths
+ * they dropped, picked or opened; never a copy of the photo.
+ */
+const photos = createPhotoKeeper(
+  join(app.getPath('userData'), 'photo-sources.json'),
+);
+
 const documents = createDocumentWriter({
   async pick(fileName) {
     const name = String(fileName).endsWith(PROJECT_EXTENSION)
@@ -172,6 +181,17 @@ function handleBridge() {
         data,
         typeof path === 'string' ? path : null,
       ),
+  );
+  ipcMain.handle(
+    CHANNELS.photos.remember,
+    (_, path: string, how: 'picked' | 'opened') =>
+      photos.remember(String(path), how === 'picked' ? 'picked' : 'opened'),
+  );
+  ipcMain.handle(CHANNELS.photos.open, (_, path: string) =>
+    photos.open(String(path)),
+  );
+  ipcMain.handle(CHANNELS.photos.forget, (_, path: string) =>
+    photos.forget(String(path)),
   );
   ipcMain.handle(CHANNELS.writeClipboard, (_, text: string) => {
     clipboard.writeText(String(text));
@@ -347,6 +367,7 @@ if (!app.requestSingleInstanceLock()) {
   const openFiles = startOpenFiles({
     showWindow,
     allowDocument: documents.allow,
+    allowPhoto: photos.opened,
   });
   openFiles.open(pathsIn(process.argv.slice(1)));
 

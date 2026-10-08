@@ -1,5 +1,5 @@
 import { mkdtempSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -7,10 +7,15 @@ import {
   documentFilesContract,
   fileStoreContract,
   openedFilesContract,
+  photoSourcesContract,
 } from '@photo/platform/contract';
 import { expect, it } from 'vitest';
 
-import { createDiskFiles, createDocumentWriter } from '../main';
+import {
+  createDiskFiles,
+  createDocumentWriter,
+  createPhotoKeeper,
+} from '../main';
 import {
   createDesktopFileStore,
   createDesktopPlatform,
@@ -98,7 +103,7 @@ documentFilesContract('desktop', () => {
           resolve(files[0]);
         });
       });
-      deliver?.([{ name, type: '', data: bytes, path }]);
+      deliver?.([{ name, type: '', data: bytes, path, document: true }]);
       return got;
     },
   };
@@ -119,4 +124,69 @@ it('asks before writing a document anywhere it was not saved or opened', async (
   );
   expect(asked).toEqual(['x.toollyst']);
   await expect(readFile(elsewhere)).rejects.toThrow();
+});
+
+// Photos the app opened from disk, through the main process's keeper and a
+// stand-in bridge (the preload script's own path reading needs Electron).
+photoSourcesContract('desktop', () => {
+  const keeper = createPhotoKeeper(
+    join(mkdtempSync(join(tmpdir(), 'photo-data-')), 'photo-sources.json'),
+  );
+  let deliver: ((files: OpenedFile[]) => void) | null = null;
+  const bridge = {
+    onOpenFiles(next: (files: OpenedFile[]) => void) {
+      deliver = next;
+      return () => {};
+    },
+    photos: {
+      remember: async (_file: File, openedPath: string | null) =>
+        openedPath ? keeper.remember(openedPath, 'opened') : null,
+      open: keeper.open,
+      forget: keeper.forget,
+    },
+  } as unknown as DesktopBridge;
+  const platform = createDesktopPlatform(() => bridge);
+  const paths = new WeakMap<File, string>();
+  return {
+    sources: platform.photos,
+    async opened(name, data) {
+      const path = join(mkdtempSync(join(tmpdir(), 'photo-opened-')), name);
+      await writeFile(path, data);
+      keeper.opened(path);
+      const got = new Promise<File>((resolve) => {
+        const stop = platform.opened.listen((files) => {
+          stop();
+          resolve(files[0]);
+        });
+      });
+      deliver?.([{ name, type: 'image/jpeg', data, path }]);
+      const file = await got;
+      paths.set(file, path);
+      return file;
+    },
+    change: (file, data) => writeFile(paths.get(file) ?? '', data),
+    remove: (file) => rm(paths.get(file) ?? '', { force: true }),
+  };
+});
+
+it('reads no photo the app was not given', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'photo-data-'));
+  const secret = join(folder, 'secret.jpg');
+  await writeFile(secret, 'x');
+  const keeper = createPhotoKeeper(join(folder, 'photo-sources.json'));
+  expect(await keeper.remember(secret, 'opened')).toBeNull();
+  expect(await keeper.open(secret)).toBeNull();
+});
+
+it('remembers photos across launches', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'photo-data-'));
+  const photo = join(folder, 'beach.jpg');
+  await writeFile(photo, new Uint8Array([1, 2]));
+  const list = join(folder, 'photo-sources.json');
+  const first = createPhotoKeeper(list);
+  const ref = await first.remember(photo, 'picked');
+  expect(ref).toBe(photo);
+  const again = await createPhotoKeeper(list).open(photo);
+  expect([...(again?.data ?? [])]).toEqual([1, 2]);
+  expect(again?.name).toBe('beach.jpg');
 });
