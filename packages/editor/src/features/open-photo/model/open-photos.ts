@@ -5,6 +5,7 @@ import {
   isProjectFile,
   openProject,
   type Photo,
+  PROJECT_EXTENSION,
   rememberProjectPlace,
   setPhotoOrigin,
   usePhotoStore,
@@ -264,16 +265,21 @@ const OPENABLE_EXTENSIONS = [
 /**
  * Opens the system file picker: the device's own where picking lets it
  * find the photos again (a browser's file handles), else a file input
- * without needing one in the page.
+ * without needing one in the page. `projects` offers project files
+ * (.toollyst) too, for opening rather than picking a photo again.
  */
 export async function pickPhotoFiles({
   multiple = true,
+  projects = false,
 }: {
   multiple?: boolean;
+  projects?: boolean;
 } = {}): Promise<File[]> {
   try {
     const picked = await photoSources().pick({
-      extensions: OPENABLE_EXTENSIONS,
+      extensions: projects
+        ? [...OPENABLE_EXTENSIONS, PROJECT_EXTENSION]
+        : OPENABLE_EXTENSIONS,
       multiple,
     });
     if (picked) return picked;
@@ -284,7 +290,9 @@ export async function pickPhotoFiles({
     const input = document.createElement('input');
     input.type = 'file';
     input.multiple = multiple;
-    input.accept = OPENABLE_IMAGE_ACCEPT;
+    input.accept = projects
+      ? `${OPENABLE_IMAGE_ACCEPT},${PROJECT_EXTENSION}`
+      : OPENABLE_IMAGE_ACCEPT;
     input.addEventListener('change', () => resolve([...(input.files ?? [])]), {
       once: true,
     });
@@ -294,7 +302,7 @@ export async function pickPhotoFiles({
 }
 
 export async function openPhotosFromPicker(): Promise<string[]> {
-  const files = await pickPhotoFiles();
+  const files = await pickPhotoFiles({ projects: true });
   return files.length ? openPhotoFiles(files) : [];
 }
 

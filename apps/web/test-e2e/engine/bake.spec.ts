@@ -4,6 +4,7 @@ import { callTool, expect, test } from '../fixtures';
 import {
   launchFile,
   colorsAt as outputColors,
+  pasteFile,
   photos,
   standInLaunchQueue,
 } from './agent';
@@ -164,13 +165,18 @@ test('a project file opens again with every layer, still editable', async ({
 
   await callTool(page, 'close_photo', { photoId: null }, 'auto');
   expect(await photos(page)).toEqual([]);
-  // Opened with the app, as the system hands it over (no tool opens a
-  // project on the web).
-  await launchFile(page, {
+  const project = {
     name: 'poster 400×300.toollyst',
     mimeType: '',
     buffer: Buffer.from(file.resource?.blob ?? '', 'base64'),
-  });
+  };
+  // Pasted from another app, it opens with its layers.
+  await pasteFile(page, project);
+  expect(await layersOf(page)).toHaveLength(layersBefore.length);
+  await callTool(page, 'close_photo', { photoId: null }, 'auto');
+  // Opened with the app, as the system hands it over (no tool opens a
+  // project on the web).
+  await launchFile(page, project);
   const reopened = await layersOf(page);
   expect(reopened).toHaveLength(layersBefore.length);
   expect(JSON.stringify(reopened)).toContain('layer:bitmap');
