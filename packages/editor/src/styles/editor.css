@@ -18,6 +18,10 @@
   --deep: var(--background);
   --dot: oklch(0 0 0 / 8%);
   --glass: oklch(1 0 0 / 90%);
+  --mark-1: oklch(0.55 0.2 285);
+  --mark-2: oklch(0.6 0.12 230);
+  --mark-3: oklch(0.6 0.12 165);
+  --mark-4: oklch(0.65 0.14 45);
 }
 
 .dark {
@@ -69,6 +73,11 @@
   --deep: #08080b;
   /* The editor's dot grid. */
   --dot: rgb(255 255 255 / 7%);
+  /* The AI's mark: four dots ("Start with AI", "Made with AI"). */
+  --mark-1: #9c8cff;
+  --mark-2: #7cc8f2;
+  --mark-3: #6fd6b2;
+  --mark-4: #f2a27e;
   /* Bars and sheets over the photo: glass that lets the dots through. */
   --glass: rgb(22 21 29 / 86%);
 }
@@ -77,6 +86,10 @@
   --color-faint: var(--faint);
   --color-deep: var(--deep);
   --color-glass: var(--glass);
+  --color-mark-1: var(--mark-1);
+  --color-mark-2: var(--mark-2);
+  --color-mark-3: var(--mark-3);
+  --color-mark-4: var(--mark-4);
   --font-studio: 'Geist', ui-sans-serif, system-ui, sans-serif;
   --font-display:
     'Bricolage Grotesque', 'Arial Black', ui-sans-serif, sans-serif;
