@@ -1,0 +1,96 @@
+import { modelById } from '../models/catalog';
+import { forgetModel, modelFiles } from './models';
+
+/*
+ * Worker only. ONNX models run by ONNX Runtime Web: on WebGPU when the model
+ * needs it (`needs` in the catalog), else on the CPU (WASM), which every
+ * device has and where results match everywhere. The runtime
+ * loads from jsDelivr the first time, pinned; the model's file comes from
+ * the device's model store (`modelFiles`). One session per item.
+ */
+
+const ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.0/dist/';
+
+export type Tensor = { data: Float32Array; dims: readonly number[] };
+
+export type Session = {
+  inputNames: readonly string[];
+  outputNames: readonly string[];
+  run(feeds: Record<string, unknown>): Promise<Record<string, Tensor>>;
+  release?(): Promise<void>;
+};
+
+export type Ort = {
+  env: { logLevel?: string; wasm: { wasmPaths?: string; numThreads?: number } };
+  InferenceSession: {
+    create(
+      model: Uint8Array,
+      options?: { executionProviders?: string[] },
+    ): Promise<Session>;
+  };
+  Tensor: new (type: 'float32', data: Float32Array, dims: number[]) => unknown;
+};
+
+const runtimes = new Map<string, Promise<Ort>>();
+
+/** The runtime build for a backend: WebGPU's includes the CPU one. */
+function runtime(gpu: boolean): Promise<Ort> {
+  const file = gpu ? 'ort.webgpu.min.mjs' : 'ort.wasm.min.mjs';
+  let loading = runtimes.get(file);
+  if (!loading) {
+    loading = (async () => {
+      const ort: Ort = await import(
+        /* webpackIgnore: true */ /* turbopackIgnore: true */ `${ORT_BASE}${file}`
+      );
+      ort.env.wasm.wasmPaths = ORT_BASE;
+      // Threads need cross-origin isolation, which a static host can't promise.
+      ort.env.wasm.numThreads = 1;
+      ort.env.logLevel = 'error';
+      return ort;
+    })();
+    runtimes.set(file, loading);
+    loading.catch(() => runtimes.delete(file));
+  }
+  return loading;
+}
+
+type Loaded = { ort: Ort; session: Session; model: string };
+
+const sessions = new Map<string, Promise<Loaded>>();
+
+/**
+ * The item's model ready to run on this device: which model it is (its id),
+ * the runtime and the session. `loading` is said while it loads.
+ */
+export function onnxSession(
+  item: string,
+  status: (message: string) => void,
+  loading: string,
+): Promise<Loaded> {
+  let pending = sessions.get(item);
+  if (!pending) {
+    status(loading);
+    pending = (async () => {
+      const { model, files } = await modelFiles(item);
+      // The main thread picked a model this worker can run.
+      const gpu = Boolean(modelById(model)?.needs?.includes('webgpu'));
+      const ort = await runtime(gpu);
+      const session = await ort.InferenceSession.create(files[0], {
+        executionProviders: gpu ? ['webgpu'] : ['wasm'],
+      });
+      return { ort, session, model };
+    })();
+    sessions.set(item, pending);
+    pending.catch(() => sessions.delete(item));
+  }
+  return pending;
+}
+
+/** Lets an item's session go: its model was removed or updated. */
+export async function dropSession(item: string) {
+  const pending = sessions.get(item);
+  sessions.delete(item);
+  forgetModel(item);
+  const loaded = await pending?.catch(() => null);
+  await loaded?.session.release?.().catch(() => undefined);
+}

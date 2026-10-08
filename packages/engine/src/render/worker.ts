@@ -6,6 +6,8 @@ import { DEFAULT_OUTPUT, encodeBitmap } from './encode';
 import { encodeSvg } from './export/svg';
 import { encodeVectorPdf } from './export/vector-pdf';
 import { copyOf, frameOf } from './frames';
+import { answerModel, connectModels } from './models';
+import { dropSession } from './onnx';
 import type { WorkerMessage, WorkerRequest } from './protocol';
 import { run } from './run';
 import { drop, openPhoto } from './sources';
@@ -20,7 +22,8 @@ import { message, type PhotoState, photos, STALE } from './state';
  * This file only answers messages. What it holds is `state.ts`; letting
  * pixels go under memory pressure, `cache.ts`; decoding, `sources.ts` and
  * `assets.ts`; computing steps, `pipeline.ts` (and `previews.ts` for large
- * photos); runs, `run.ts`; files, `export/`; baking and areas, `bake.ts`.
+ * photos); runs, `run.ts`; files, `export/`; baking and areas, `bake.ts`;
+ * models' files from the main thread, `models.ts`.
  */
 
 const scope = self as unknown as {
@@ -29,6 +32,7 @@ const scope = self as unknown as {
 };
 
 const post = (msg: WorkerMessage) => scope.postMessage(msg);
+connectModels(post);
 
 async function reply(id: number, work: () => Promise<unknown>) {
   try {
@@ -135,6 +139,12 @@ scope.onmessage = ({ data }) => {
         await photo.queue;
         return areaFile(photo, data.area);
       });
+      break;
+    case 'model':
+      answerModel(data.id, data);
+      break;
+    case 'forget-model':
+      void dropSession(data.item);
       break;
     case 'flush':
       photos.get(data.photoId)?.wake?.();

@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  BIREFNET_LITE,
+  canRun,
+  currentModel,
   MODEL_ITEMS,
   MODEL_LICENSES,
   MODELS,
   type ModelEntry,
   ModelFileError,
   modelFile,
+  modelItem,
   modelPath,
+  U2NETP,
 } from '../../src/models';
 import { sha256 } from '../../src/models/fetch';
 
@@ -21,6 +26,8 @@ const BLOCKED = [
   /stable-diffusion-xl/i,
   /GFPGAN/i,
   /Depth-Anything-V2-(Base|Large)/i,
+  /DA3-LARGE/i,
+  /CodeFormer/i,
 ];
 
 describe('the model catalog', () => {
@@ -49,7 +56,17 @@ describe('the model catalog', () => {
       expect(item.models.length).toBeGreaterThan(0);
       expect(item.features.length).toBeGreaterThan(0);
       for (const model of item.models) expect(model.item).toBe(item.id);
+      // Every device runs some model of every item.
+      expect(item.models.some((model) => canRun(model, {}))).toBe(true);
     }
+  });
+
+  it('gives each device the first model it can run', () => {
+    const cutout = modelItem('cutout');
+    if (!cutout) throw new Error('No cutout item.');
+    expect(currentModel(cutout, { webgpu: true })).toBe(BIREFNET_LITE);
+    expect(currentModel(cutout, { webgpu: false })).toBe(U2NETP);
+    expect(currentModel(cutout)).toBe(U2NETP);
   });
 });
 

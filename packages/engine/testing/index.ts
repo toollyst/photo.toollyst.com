@@ -3,7 +3,11 @@
 // modules it needs: the engine's index pulls in the worker, which Node
 // (Playwright) cannot load.
 import { FACE_LANDMARKS } from '../src/layers/face/points';
-import { FACE_LANDMARKER } from '../src/models/catalog';
+import {
+  FACE_LANDMARKER,
+  MODEL_ITEMS,
+  type ModelEntry,
+} from '../src/models/catalog';
 import { modelPath } from '../src/models/fetch';
 
 /** A face drawn as rings: centre and size as 0–1 of the photo. */
@@ -55,8 +59,21 @@ export const FaceLandmarker = {
   },
 };`;
 
-/** The face model's file as kept on the device (folders, then the file), and its size: zeros of that size stand in. */
-export const keptFaceModel = {
-  path: modelPath(FACE_LANDMARKER, FACE_LANDMARKER.files[0]).split('/'),
-  bytes: FACE_LANDMARKER.files[0].bytes,
-};
+/** A model file as kept on the device: its folders, then the file, and its size. */
+export type KeptFile = { path: string[]; bytes: number };
+
+/** Where a model's files are kept: a file of zeros that size stands in for one downloaded. */
+export const keptFiles = (model: ModelEntry): KeptFile[] =>
+  model.files.map((file) => ({
+    path: modelPath(model, file).split('/'),
+    bytes: file.bytes,
+  }));
+
+/** The face model's file as kept on the device. */
+export const keptFaceModel = keptFiles(FACE_LANDMARKER)[0];
+
+/** Every model an item may run with, kept, so any device finds its own. */
+export const keptItem = (item: string): KeptFile[] =>
+  (MODEL_ITEMS.find((each) => each.id === item)?.models ?? []).flatMap(
+    keptFiles,
+  );

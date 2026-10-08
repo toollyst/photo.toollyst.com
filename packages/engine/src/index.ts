@@ -242,11 +242,14 @@ export { outlineText } from './layers/text/outline-fonts';
 export { planText, type TextPlan } from './layers/text/plan';
 export { TEXT_FONTS, TEXT_POSITIONS } from './layers/text/spec';
 export {
+  BIREFNET_LITE,
+  canRun,
   currentModel,
   FACE_LANDMARKER,
   MODEL_ITEMS,
   MODEL_LICENSES,
   MODELS,
+  type ModelAbilities,
   type ModelEntry,
   type ModelFile,
   ModelFileError,
@@ -260,9 +263,11 @@ export {
   modelFolder,
   modelItem,
   modelPath,
+  U2NETP,
 } from './models';
 export {
   editableSize,
+  type ModelSource,
   type RunHandlers,
   type RunResult,
   renderEngine,

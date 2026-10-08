@@ -1,5 +1,6 @@
 import type { AreaOp, AreaShape } from '../core/area';
 import type { LayerData, Size } from '../core/types';
+import type { ModelAbilities } from '../models/catalog';
 import type { CanvasLimit } from './canvas';
 
 /** What the device allows, measured on the main thread and sent when the worker starts. */
@@ -211,6 +212,19 @@ export type WorkerRequest =
    * replies with an AreaReport, or null when the area is empty.
    */
   | { type: 'area'; id: number; photoId: string; area: AreaJob }
+  /**
+   * The answer to a `model` message: the model the item runs with here and
+   * its files' bytes (transferred), or why there are none.
+   */
+  | {
+      type: 'model';
+      id: number;
+      model?: string;
+      files?: ArrayBuffer[];
+      error?: string;
+    }
+  /** Drops an item's model (removed or updated): the next use asks again. */
+  | { type: 'forget-model'; item: string }
   /** Stops waiting to settle and computes at full size now. */
   | { type: 'flush'; photoId: string }
   | { type: 'drop'; photoId: string };
@@ -226,4 +240,9 @@ export type WorkerMessage =
       revision: number;
       report: PreviewReport;
     }
-  | { type: 'reply'; id: number; value?: unknown; error?: string };
+  | { type: 'reply'; id: number; value?: unknown; error?: string }
+  /**
+   * A layer needs an item's model: the main thread, which keeps the models,
+   * answers with a `model` request. `can` is what this worker can run.
+   */
+  | { type: 'model'; id: number; item: string; can: ModelAbilities };

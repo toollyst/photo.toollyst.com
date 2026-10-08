@@ -1,4 +1,5 @@
 import type { Size } from '../core/types';
+import type { ModelAbilities } from '../models/catalog';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type {
   AreaJob,
@@ -52,6 +53,31 @@ const revisions = new Map<string, number>();
 const sources = new Map<string, { blob: Blob; info: Promise<SourceInfo> }>();
 /** Assets the worker has, sent again if it starts over. */
 const assets = new Map<string, Blob>();
+
+/** What the worker's layers get their models from: the editor's model store. */
+export type ModelSource = (
+  item: string,
+  can: ModelAbilities,
+) => Promise<{ model: string; files: Uint8Array[] }>;
+
+let modelSource: ModelSource | null = null;
+
+/** Answers the worker's `model` message from the model source. */
+async function answerModel(id: number, item: string, can: ModelAbilities) {
+  try {
+    if (!modelSource) throw new Error('Models are not available here.');
+    const { model, files } = await modelSource(item, can);
+    // Copies, so what the source keeps stays usable here.
+    const buffers = files.map((bytes) => bytes.slice().buffer);
+    worker?.postMessage({ type: 'model', id, model, files: buffers }, buffers);
+  } catch (error) {
+    worker?.postMessage({
+      type: 'model',
+      id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
 
 const MB = 1024 * 1024;
 
@@ -108,6 +134,10 @@ function fail(error: Error) {
 }
 
 function receive({ data }: MessageEvent<WorkerMessage>) {
+  if (data.type === 'model') {
+    void answerModel(data.id, data.item, data.can);
+    return;
+  }
   if (data.type === 'reply') {
     const request = pending.get(data.id);
     if (!request) return;
@@ -168,6 +198,16 @@ function ask<T>(request: (id: number) => WorkerRequest): Promise<T> {
 }
 
 export const renderEngine = {
+  /** Where the worker's layers get models' files (set once by the editor). */
+  provideModels(source: ModelSource) {
+    modelSource = source;
+  },
+
+  /** The item's model was removed or updated: the worker lets its copy go. */
+  forgetModel(item: string) {
+    worker?.postMessage({ type: 'forget-model', item });
+  },
+
   /**
    * Registers a photo's source file; needed before `run`. The worker decodes
    * it once, off the main thread, and resolves with its size and thumbnail.

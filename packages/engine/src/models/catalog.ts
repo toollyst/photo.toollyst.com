@@ -22,8 +22,14 @@ export const MODEL_LICENSES = [
 
 export type ModelLicense = (typeof MODEL_LICENSES)[number];
 
-/** What runs a model's files (the window picks the code for it). */
-export type ModelRunner = 'mediapipe-face-landmarker';
+/** What runs a model's files (the window or the worker picks the code for it). */
+export type ModelRunner = 'mediapipe-face-landmarker' | 'onnx';
+
+/** What a device may lack that a model needs. */
+export type ModelAbilities = {
+  /** WebGPU with enough storage buffers for large graphs. */
+  webgpu?: boolean;
+};
 
 export type ModelFile = {
   /** The file's name where it is kept on the device. */
@@ -44,6 +50,8 @@ export type ModelEntry = {
   /** Where the license is stated. */
   licenseUrl: string;
   runner: ModelRunner;
+  /** What the device must have to run it; a device without uses a later model of the item. */
+  needs?: readonly (keyof ModelAbilities)[];
   files: readonly ModelFile[];
 };
 
@@ -55,7 +63,11 @@ export type ModelItem = {
   does: string;
   /** The editor's features it powers, as Photoshop and Illustrator name them. */
   features: readonly string[];
-  /** Its models, the one in use first, then the ones it replaced. */
+  /**
+   * Its models, the one in use first, then the ones it replaced. A device
+   * uses the first one it can run (`needs`), so a model for devices without
+   * WebGPU goes after the one that needs it.
+   */
   models: readonly ModelEntry[];
 };
 
@@ -79,6 +91,50 @@ export const FACE_LANDMARKER: ModelEntry = {
   ],
 };
 
+/**
+ * BiRefNet lite (MIT) at 1024 px: the subject, hair and all. The graph is
+ * the upstream export rewritten to run on WebGPU (same weights, bit-identical
+ * on the CPU); at 1024 the WASM runner runs out of memory, so it needs WebGPU.
+ */
+export const BIREFNET_LITE: ModelEntry = {
+  id: 'birefnet-lite-1024-f16-1',
+  item: 'cutout',
+  model: 'BiRefNet lite (1024, float16)',
+  license: 'MIT',
+  licenseUrl:
+    'https://huggingface.co/jiabins0303/birefnet-lite-1024-webgpu/blob/1ad01cef0f4101a285c5a3e0bd7f15597d93403f/README.md',
+  runner: 'onnx',
+  needs: ['webgpu'],
+  files: [
+    {
+      name: 'model.onnx',
+      url: 'https://huggingface.co/jiabins0303/birefnet-lite-1024-webgpu/resolve/1ad01cef0f4101a285c5a3e0bd7f15597d93403f/onnx/model_fp16.onnx',
+      sha256:
+        '4059896039dfccb0f15b9080ff06d11d90e499449bb045e797055eb8901cf5f4',
+      bytes: 114_834_127,
+    },
+  ],
+};
+
+/** U²-Netp (Apache-2.0): the subject at 320 px, on any device. */
+export const U2NETP: ModelEntry = {
+  id: 'u2netp-320-1',
+  item: 'cutout',
+  model: 'U²-Netp (320)',
+  license: 'Apache-2.0',
+  licenseUrl: 'https://github.com/xuebinqin/U-2-Net/blob/master/LICENSE',
+  runner: 'onnx',
+  files: [
+    {
+      name: 'model.onnx',
+      url: 'https://huggingface.co/BritishWerewolf/U-2-Netp/resolve/7112208dbac3a3642496c8d54e2f0f9bb3dc1dc8/onnx/model.onnx',
+      sha256:
+        '309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8',
+      bytes: 4_574_861,
+    },
+  ],
+};
+
 /** Every item, in the order a list of downloads shows them. */
 export const MODEL_ITEMS: readonly ModelItem[] = [
   {
@@ -87,6 +143,13 @@ export const MODEL_ITEMS: readonly ModelItem[] = [
     does: 'Face shape, eyes and smile',
     features: ['Face-Aware Liquify'],
     models: [FACE_LANDMARKER],
+  },
+  {
+    id: 'cutout',
+    name: 'Subject',
+    does: 'Remove or blur the background, select the subject',
+    features: ['Remove Background', 'Select Subject'],
+    models: [BIREFNET_LITE, U2NETP],
   },
 ];
 
@@ -101,8 +164,14 @@ export const modelItem = (id: string) =>
 export const modelById = (id: string) =>
   MODELS.find((model) => model.id === id) ?? null;
 
-/** The model an item uses now. */
-export const currentModel = (item: ModelItem) => item.models[0];
+/** True when a device with these abilities can run the model. */
+export const canRun = (model: ModelEntry, can: ModelAbilities = {}) =>
+  (model.needs ?? []).every((need) => can[need]);
+
+/** The model an item uses now on a device with these abilities: the first it can run. */
+export const currentModel = (item: ModelItem, can: ModelAbilities = {}) =>
+  item.models.find((model) => canRun(model, can)) ??
+  item.models[item.models.length - 1];
 
 /** Bytes a model takes on the device. */
 export const modelBytes = (model: ModelEntry) =>

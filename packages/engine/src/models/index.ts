@@ -1,9 +1,12 @@
 export {
+  BIREFNET_LITE,
+  canRun,
   currentModel,
   FACE_LANDMARKER,
   MODEL_ITEMS,
   MODEL_LICENSES,
   MODELS,
+  type ModelAbilities,
   type ModelEntry,
   type ModelFile,
   type ModelItem,
@@ -12,6 +15,7 @@ export {
   modelById,
   modelBytes,
   modelItem,
+  U2NETP,
 } from './catalog';
 export {
   ModelFileError,
