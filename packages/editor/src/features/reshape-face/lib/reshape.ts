@@ -20,7 +20,7 @@ export async function reshapeFace(
   if (!before) return null;
   let flow: Flow<string>;
   try {
-    flow = await faceFlow(before, change, photoPorts(photoId));
+    flow = await faceFlow(change, photoPorts(photoId));
   } catch {
     toast.add({
       type: 'error',

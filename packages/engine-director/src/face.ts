@@ -143,7 +143,6 @@ export type FacePorts = Pick<PhotoPorts, 'faces'>;
  * (1 is the leftmost). The result is the face layer's id.
  */
 export async function faceFlow(
-  photo: PhotoDocument,
   change: { face: number; set?: Partial<FaceShape>; by?: Partial<FaceShape> },
   ports: FacePorts,
 ): Promise<Flow<string>> {

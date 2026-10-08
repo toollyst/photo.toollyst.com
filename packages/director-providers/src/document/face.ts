@@ -119,7 +119,6 @@ export function faceTools(deps: Editing & WindowPorts): Tool[] {
       run: async ({ photoId, face, set, by }, context) => {
         const { photo } = photoOf(deps, context, photoId);
         const flow = await faceFlow(
-          photo.document,
           { face, set, by },
           deps.ports(context, photo.id),
         );

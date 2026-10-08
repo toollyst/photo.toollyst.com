@@ -48,7 +48,9 @@ describe('faces', () => {
     // The face's points stay in the document, not in what the agent reads.
     expect(made.text).not.toMatch(/points/);
     const stepId = made.data.stepId as string;
-    expect(steps(window).find((step) => step.id === stepId)?.values.points).toEqual(RIGHT);
+    expect(
+      steps(window).find((step) => step.id === stepId)?.values.points,
+    ).toEqual(RIGHT);
 
     const more = await call('reshape_face', {
       photoId: null,
@@ -60,9 +62,14 @@ describe('faces', () => {
       settings: { width: -45, jawline: -20, smile: 40 },
       note: expect.stringContaining('±30'),
     });
-    expect(steps(window).filter((step) => step.toolId === 'layer:face')).toHaveLength(1);
+    expect(
+      steps(window).filter((step) => step.toolId === 'layer:face'),
+    ).toHaveLength(1);
     const scene = await call('get_scene', { photoId: null });
-    expect(scene.data.faces[1]).toMatchObject({ stepId, settings: { smile: 40 } });
+    expect(scene.data.faces[1]).toMatchObject({
+      stepId,
+      settings: { smile: 40 },
+    });
     const layers = await call('get_photo', { photoId: null, detail: 'layers' });
     expect(layers.text).not.toContain(String(RIGHT[0]));
   });
