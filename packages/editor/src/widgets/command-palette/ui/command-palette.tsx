@@ -17,6 +17,7 @@ import {
   CopyPlusIcon,
   DatabaseIcon,
   DownloadIcon,
+  FileCodeIcon,
   FolderArchiveIcon,
   HomeIcon,
   ImagePlusIcon,
@@ -35,12 +36,17 @@ import {
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useEffect } from 'react';
-import { duplicatePhoto, usePhotoStore } from '../../../entities/photo';
+import {
+  drawsVectors,
+  duplicatePhoto,
+  usePhotoStore,
+} from '../../../entities/photo';
 import { useAppViewStore } from '../../../features/app-view';
 import { useCommandPaletteStore } from '../../../features/command-palette';
 import {
   downloadAllPhotos,
   downloadOutput,
+  downloadSvg,
 } from '../../../features/download-image';
 import {
   copyStepsToAll,
@@ -213,6 +219,15 @@ export function CommandPalette() {
               <CommandItem onSelect={run(() => void downloadOutput(photo.id))}>
                 <DownloadIcon />
                 {t('Download output')}
+              </CommandItem>
+            ) : null}
+            {photo && drawsVectors(photo) ? (
+              <CommandItem
+                keywords={['svg', 'vector', 'export', '벡터']}
+                onSelect={run(() => void downloadSvg(photo.id))}
+              >
+                <FileCodeIcon />
+                {t('Download as SVG')}
               </CommandItem>
             ) : null}
             {photo?.steps.length && photoCount > 1 ? (

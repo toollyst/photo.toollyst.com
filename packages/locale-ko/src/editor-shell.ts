@@ -69,6 +69,7 @@ export const editorShell: Messages = {
   'Duplicate photo': '사진 복제',
   'Rename photo…': '사진 이름 바꾸기…',
   'Download output': '출력 다운로드',
+  'Download as SVG': 'SVG로 다운로드',
   'Use these layers on all photos': '이 레이어를 모든 사진에 사용',
   // Search words, not shown: the English ones stay so either language finds it.
   'use these layers on all photos copy batch steps':

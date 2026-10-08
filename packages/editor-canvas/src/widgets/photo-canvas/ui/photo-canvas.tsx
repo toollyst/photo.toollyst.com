@@ -8,9 +8,11 @@ import {
   CanvasPicker,
   DownloadButton,
   downloadOutputTiles,
+  downloadSvg,
   drawnPlacement,
   drawPath,
   drawShape,
+  drawsVectors,
   formatBytes,
   formatDimensions,
   formatImageType,
@@ -70,6 +72,7 @@ import {
   DiamondIcon,
   EyeIcon,
   EyeOffIcon,
+  FileCodeIcon,
   FileTextIcon,
   FolderArchiveIcon,
   GridIcon,
@@ -173,6 +176,8 @@ function CanvasView({ photo }: { photo: Photo }) {
   const results = usePhotoStore((s) => s.results[photo.id]);
   const tiles = results?.tiles ?? [];
   const document = results?.document;
+  // Shapes and paths keep their vectors in an SVG file.
+  const savesSvg = !document && !tiles.length && drawsVectors(photo);
   const computing = usePhotoStore((s) => s.computing[photo.id] ?? false);
   const status = usePhotoStore((s) => s.status[photo.id]);
   // Quick edits never flash a spinner over the other notes; slow layers say what they do.
@@ -630,6 +635,22 @@ function CanvasView({ photo }: { photo: Photo }) {
               }
             />
           )}
+          {node.kind === 'output' && savesSvg ? (
+            <IconButton
+              variant="outline"
+              className="bg-background"
+              label={t('Download as SVG')}
+              icon={<FileCodeIcon />}
+              onClick={() =>
+                void downloadSvg(photo.id).catch(() =>
+                  toast.add({
+                    type: 'error',
+                    title: t('Couldn’t download'),
+                  }),
+                )
+              }
+            />
+          ) : null}
         </ButtonGroup>
       </div>
 

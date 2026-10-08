@@ -8,6 +8,7 @@ import { useEffect, useRef } from 'react';
 import { usePhotoStore } from '../../../entities/photo';
 import { useAppViewStore, ViewBootScript } from '../../../features/app-view';
 import { useCommandPaletteShortcut } from '../../../features/command-palette';
+import { downloadSvg } from '../../../features/download-image';
 import {
   FileDropArea,
   handleLutFiles,
@@ -125,6 +126,8 @@ export function WorkspaceShell({
     () =>
       appMenu()?.listen((command) => {
         if (command === 'new-canvas') openNewCanvas();
+        const { activeId } = usePhotoStore.getState();
+        if (command === 'export-svg' && activeId) void downloadSvg(activeId);
       }),
     [],
   );

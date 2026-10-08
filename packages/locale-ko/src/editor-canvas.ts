@@ -92,6 +92,7 @@ export const editorCanvas: Messages = {
   'Download {count} images (ZIP)': '이미지 {count}개 다운로드 (ZIP)',
   'Download source': '원본 다운로드',
   'Download output': '출력 다운로드',
+  'Download as SVG': 'SVG로 다운로드',
 
   // Handles on the photo, for screen readers.
   '{name} gradient': '{name} 그라데이션',

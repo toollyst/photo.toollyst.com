@@ -1,6 +1,7 @@
 export {
   BOARD_TOOL,
   boardOf,
+  drawsVectors,
   groupSpan,
   inGroup,
   insertionIndex,

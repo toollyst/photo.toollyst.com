@@ -4,6 +4,7 @@ const TYPE_LABELS: Record<string, string> = {
   'image/webp': 'WebP',
   'image/avif': 'AVIF',
   'application/pdf': 'PDF',
+  'image/svg+xml': 'SVG',
 };
 
 const TYPE_EXTENSIONS: Record<string, string> = {
@@ -12,6 +13,7 @@ const TYPE_EXTENSIONS: Record<string, string> = {
   'image/webp': 'webp',
   'image/avif': 'avif',
   'application/pdf': 'pdf',
+  'image/svg+xml': 'svg',
 };
 
 export function formatBytes(bytes: number): string {
