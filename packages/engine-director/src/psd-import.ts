@@ -1,0 +1,608 @@
+import {
+  type FormValues,
+  GOOGLE_FONTS,
+  type PathData,
+  type PathXY,
+  type Placement,
+  reverseSubpath,
+  type Size,
+  type Subpath,
+} from '@photo/engine';
+import { getTool } from '@photo/engine-tools';
+
+import { maskValues } from './area';
+import { BITMAP_TOOL, bitmapStep } from './bake';
+import type { PhotoDocument, Step, StepGroup } from './document';
+import { type Edit, toolSteps } from './edit';
+import { turnedPlacement } from './place';
+import {
+  blendFromPsd,
+  type PsdColor,
+  type PsdFile,
+  type PsdLayer,
+  type PsdMask,
+  type PsdPixels,
+  type PsdText,
+  type PsdTextStyle,
+} from './psd';
+import { BOARD_TOOL } from './read';
+import { pointTextValues, weightFor } from './svg-import';
+
+/*
+ * A Photoshop file opened as layers (F4a). Each layer at the top of the
+ * file becomes a layer here (a board): a group with what is in it, a
+ * single layer on a board of its own. Pixel layers are Pixels (their
+ * pixels kept as assets by the window first: `psdPixels` says which),
+ * text is text when its font and look can be set the same way, else its
+ * pixels. Opacity, blend, visibility, layer masks (pixel masks), vector
+ * masks and clipping masks come with them. What does not come in is
+ * said in plain words (`skipped`), as an SVG import does.
+ */
+
+/** A layer's place in the file: indexes from the top level, `0/2/1`. */
+type Key = string;
+
+/** The pixels an import keeps as assets, by key: a layer's own, and a layer mask's. */
+export type PsdPicture =
+  | { key: Key; kind: 'layer'; layer: PsdLayer; box: PsdBox }
+  | { key: Key; kind: 'mask'; mask: PsdMask };
+
+/** A box in pixels of the file. */
+export type PsdBox = { x: number; y: number; width: number; height: number };
+
+/** The share of the file the smallest Pixels box takes (a placement's smallest side). */
+const MIN_BOX = 0.01;
+
+/** Grows `[from, from + size)` to `least` about its middle. */
+function grown(from: number, size: number, least: number): [number, number] {
+  if (size >= least) return [from, size];
+  return [from - Math.floor((least - size) / 2), least];
+}
+
+/**
+ * The box a layer's pixels are kept in: its own, grown about its middle
+ * to the smallest a box can be (clear around), so they are never stretched.
+ */
+export function pixelsBox(layer: PsdLayer, file: Size): PsdBox | null {
+  const left = layer.left ?? 0;
+  const top = layer.top ?? 0;
+  const width = (layer.right ?? left) - left;
+  const height = (layer.bottom ?? top) - top;
+  if (width <= 0 || height <= 0) return null;
+  const [x, w] = grown(left, width, Math.ceil(file.width * MIN_BOX));
+  const [y, h] = grown(top, height, Math.ceil(file.height * MIN_BOX));
+  return { x, y, width: w, height: h };
+}
+
+const hasBox = (box: Pick<PsdMask, 'top' | 'left' | 'bottom' | 'right'>) =>
+  (box.right ?? 0) > (box.left ?? 0) && (box.bottom ?? 0) > (box.top ?? 0);
+
+/** Every layer, with its key, the top level first and bottom up. */
+function* layersOf(
+  layers: PsdLayer[] | undefined,
+  prefix = '',
+): Generator<[Key, PsdLayer]> {
+  for (const [index, layer] of (layers ?? []).entries()) {
+    const key = `${prefix}${index}`;
+    yield [key, layer];
+    if (layer.children) yield* layersOf(layer.children, `${key}/`);
+  }
+}
+
+/**
+ * The pixels to keep as assets before `psdLayers`: each pixel layer's (and
+ * text's that can't be set as text), in its `pixelsBox`, and each layer
+ * mask in use. Masks spread over the whole file: gray as how much shows,
+ * `defaultColor` outside their box.
+ */
+export function psdPixels(psd: PsdFile): PsdPicture[] {
+  const file = { width: psd.width, height: psd.height };
+  const pictures: PsdPicture[] = [];
+  for (const [key, layer] of layersOf(psd.children)) {
+    const { mask } = layer;
+    if (mask && !mask.disabled && mask.imageData && hasBox(mask)) {
+      pictures.push({ key: `${key}:mask`, kind: 'mask', mask });
+    }
+    if (layer.children || layer.adjustment || !layer.imageData) continue;
+    if (layer.text && 'values' in textOf(layer.text, layer, file)) continue;
+    const box = pixelsBox(layer, file);
+    if (box) pictures.push({ key, kind: 'layer', layer, box });
+  }
+  return pictures;
+}
+
+/* Pixels */
+
+/** 16- and 32-bit pixels as 8-bit ones; 8-bit ones as they are. */
+export function eightBit(pixels: PsdPixels): Uint8ClampedArray {
+  const { data } = pixels;
+  if (data instanceof Uint8ClampedArray) return data;
+  if (data instanceof Uint8Array) return new Uint8ClampedArray(data);
+  const out = new Uint8ClampedArray(data.length);
+  const scale = data instanceof Uint16Array ? 1 / 257 : 255;
+  for (let i = 0; i < data.length; i++) out[i] = data[i] * scale;
+  return out;
+}
+
+/** A layer mask's gray pixels as how much shows: their gray as alpha. */
+export function maskAlpha(pixels: PsdPixels): Uint8ClampedArray {
+  const gray = eightBit(pixels);
+  const out = new Uint8ClampedArray(gray.length);
+  for (let i = 0; i < gray.length; i += 4) out[i + 3] = gray[i];
+  return out;
+}
+
+/* Text */
+
+const hex = (n: number) =>
+  Math.round(Math.min(255, Math.max(0, n)))
+    .toString(16)
+    .padStart(2, '0');
+
+/** A Photoshop color as `#rrggbb`; null for kinds other than RGB. */
+function colorOf(color: PsdColor | undefined): string | null {
+  if (!color) return '#000000';
+  if ('r' in color && 'g' in color && 'b' in color) {
+    return `#${hex(color.r)}${hex(color.g)}${hex(color.b)}`;
+  }
+  if ('fr' in color && 'fg' in color && 'fb' in color) {
+    return `#${hex(color.fr * 255)}${hex(color.fg * 255)}${hex(color.fb * 255)}`;
+  }
+  return null;
+}
+
+const compact = (name: string) => name.replace(/[\s_-]/g, '').toLowerCase();
+
+/** Device families by their PostScript names: the text layer's own kinds. */
+const DEVICE: [RegExp, string][] = [
+  [/^(arial|helvetica|helveticaneue|segoeui|verdana|tahoma|sfpro\w*)$/, 'sans'],
+  [/^(times\w*|georgia|garamond\w*)$/, 'serif'],
+  [/^(courier\w*|consolas|menlo|monaco|sfmono\w*)$/, 'mono'],
+  [/^impact$/, 'impact'],
+  [/^(comicsans\w*|markerfelt\w*)$/, 'hand'],
+];
+
+/**
+ * The text layer's font and weight for a PostScript font name
+ * ("OpenSans-Bold", "ArialMT"): a Google family we offer or a device kind;
+ * null for other fonts, and for italics (a text layer is upright).
+ */
+export function psdFont(
+  postscript: string,
+  fauxBold = false,
+): { font: string; weight: number } | null {
+  const [family = '', style = ''] = postscript.split('-');
+  if (/italic|oblique/i.test(style)) return null;
+  const name = compact(family.replace(/(PS)?MT$|PS$/, ''));
+  const google = GOOGLE_FONTS.find((each) => compact(each.family) === name);
+  const device = DEVICE.find(([pattern]) => pattern.test(name))?.[1];
+  const font = google ? `g:${google.family}` : device;
+  if (!font) return null;
+  const weight = /black|heavy|extrabold|ultrabold/i.test(style)
+    ? 900
+    : /bold/i.test(style)
+      ? 700
+      : 400;
+  return { font, weight: weightFor(fauxBold ? Math.max(weight, 700) : weight) };
+}
+
+/** Whether every run of a text has the same font, size and color. */
+function oneStyle(text: PsdText): boolean {
+  const runs = text.styleRuns ?? [];
+  const look = (style: PsdTextStyle) =>
+    JSON.stringify([style.font?.name, style.fontSize, style.fillColor]);
+  return runs.every((run) => look(run.style) === look(runs[0].style));
+}
+
+/** The 1–40 % a text layer's size can be. */
+const SIZES = [1, 40];
+
+/**
+ * A text layer's values for Photoshop text, without its opacity and
+ * blend; else why it goes in as its pixels, in plain words.
+ */
+function textOf(
+  text: PsdText,
+  layer: PsdLayer,
+  file: Size,
+): { values: FormValues } | { reason: string } {
+  const style = text.styleRuns?.[0]?.style ?? text.style ?? {};
+  if (
+    (text.warp?.style && text.warp.style !== 'none') ||
+    text.textPath ||
+    text.orientation === 'vertical'
+  ) {
+    return { reason: 'warped, vertical or path text (as pixels)' };
+  }
+  if (!oneStyle(text)) return { reason: 'text with mixed styles (as pixels)' };
+  const [xx, xy, yx, yy, tx, ty] = text.transform ?? [
+    1,
+    0,
+    0,
+    1,
+    layer.left ?? 0,
+    layer.bottom ?? 0,
+  ];
+  const across = Math.hypot(xx, xy);
+  const down = Math.hypot(yx, yy);
+  const skewed = Math.abs(xx * yx + xy * yy) / (across * down) > 0.01;
+  const stretched =
+    Math.abs(across - down) / down > 0.01 ||
+    Math.abs((style.horizontalScale ?? 1) - 1) > 0.01 ||
+    Math.abs((style.verticalScale ?? 1) - 1) > 0.01;
+  if (skewed || stretched || style.fauxItalic) {
+    return { reason: 'stretched, skewed or italic text (as pixels)' };
+  }
+  const font = psdFont(style.font?.name ?? '', style.fauxBold);
+  if (!font) {
+    return { reason: 'text in fonts this app doesn’t have (as pixels)' };
+  }
+  const color = colorOf(style.fillColor);
+  const fontSize = style.fontSize ?? 12;
+  const size = fontSize * down;
+  const share = (size / Math.min(file.width, file.height)) * 100;
+  if (
+    !color ||
+    style.strokeFlag ||
+    style.underline ||
+    style.strikethrough ||
+    share < SIZES[0] ||
+    share > SIZES[1]
+  ) {
+    return { reason: 'text styles this app doesn’t have (as pixels)' };
+  }
+  // Photoshop ends paragraphs with a carriage return.
+  const content = text.text.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+  const justification = text.paragraphStyle?.justification ?? 'left';
+  const anchor = /center/.test(justification)
+    ? 'middle'
+    : /right/.test(justification)
+      ? 'end'
+      : 'start';
+  const angle = Math.atan2(xy, xx);
+  const values = pointTextValues(
+    {
+      text: content,
+      ...font,
+      size,
+      color,
+      anchor,
+      x: tx,
+      y: ty,
+      angle,
+      lineHeight:
+        style.autoLeading === false && style.leading
+          ? style.leading / fontSize
+          : (text.paragraphStyle?.autoLeading ?? 1.2),
+      opacity: 1,
+      letterSpacing: (style.tracking ?? 0) / 10,
+    },
+    file,
+  );
+  const [left, top, right, bottom] = text.boxBounds ?? [];
+  if (text.shapeType !== 'box' || right === undefined) return { values };
+  // A box text keeps its box: its lines break at its width.
+  const placement = turnedPlacement(
+    {
+      x: left * across,
+      y: top * down,
+      width: (right - left) * across,
+      height: (bottom - top) * down,
+    },
+    { cx: tx, cy: ty, angle },
+    file,
+  ).placement;
+  return { values: { ...values, placement } };
+}
+
+/* Masks */
+
+const scaled = (point: PathXY, file: Size): PathXY => ({
+  x: point.x / file.width,
+  y: point.y / file.height,
+});
+
+/**
+ * A vector mask's paths in 0–1 of the file: added shapes as they are, a
+ * subtracted one turned the other way (a hole where it is inside the
+ * rest); shapes that intersect or exclude are left out.
+ */
+function vectorMaskPath(
+  paths: NonNullable<PsdLayer['vectorMask']>['paths'],
+  file: Size,
+  skip: (phrase: string) => void,
+): PathData {
+  const path: PathData = [];
+  for (const each of paths) {
+    if (each.operation === 'intersect' || each.operation === 'exclude') {
+      skip('vector mask shapes that intersect or exclude');
+      continue;
+    }
+    const points = each.knots.flatMap(({ points: p }) => {
+      if (p.length < 6) return [];
+      const at = (x: number, y: number) => scaled({ x, y }, file);
+      const point = at(p[2], p[3]);
+      const corner = (x: number, y: number) =>
+        x === p[2] && y === p[3] ? null : at(x, y);
+      return [{ ...point, in: corner(p[0], p[1]), out: corner(p[4], p[5]) }];
+    });
+    if (points.length < 2) continue;
+    const subpath: Subpath = { closed: !each.open, points };
+    path.push(
+      each.operation === 'subtract' ? reverseSubpath(subpath) : subpath,
+    );
+  }
+  return path;
+}
+
+/* Layers */
+
+/** What one import made: new layers' steps and groups, and what didn't come in. */
+export type PsdLayers = {
+  steps: Step[];
+  groups: Record<string, StepGroup>;
+  /** The layers made (their group ids), bottom first. */
+  layerIds: string[];
+  /** What did not come in, in plain words. */
+  skipped: string[];
+};
+
+const opacityOf = (layer: PsdLayer) =>
+  (layer.opacity ?? 1) * (layer.children ? 1 : (layer.fillOpacity ?? 1));
+
+const hasStyles = (effects: unknown) =>
+  typeof effects === 'object' &&
+  effects !== null &&
+  !(effects as { disabled?: boolean }).disabled &&
+  Object.keys(effects).some((key) => key !== 'scale' && key !== 'disabled');
+
+const boxPlacement = (box: PsdBox, file: Size): Placement => ({
+  x: box.x / file.width,
+  y: box.y / file.height,
+  width: box.width / file.width,
+  height: box.height / file.height,
+  rotation: 0,
+});
+
+/**
+ * A Photoshop file's layers as layers here (see above). `assets` are the
+ * ids of the pixels `psdPixels` listed, by key; a layer without its pixels
+ * is left out. `name` names layers that have no name.
+ */
+export function psdLayers(
+  psd: PsdFile,
+  { name, assets }: { name: string; assets: Record<string, string> },
+): PsdLayers {
+  const file = { width: psd.width, height: psd.height };
+  const board = getTool(BOARD_TOOL);
+  const textTool = getTool('layer:text');
+  const said = new Set<string>();
+  const skip = (phrase: string) => said.add(phrase);
+  const steps: Step[] = [];
+  const groups: Record<string, StepGroup> = {};
+  const layerIds: string[] = [];
+  if (!board || !textTool || !getTool(BITMAP_TOOL)) {
+    return { steps, groups, layerIds, skipped: [] };
+  }
+
+  /** How a layer mixes: its opacity (times `times`) and blend. */
+  const mixOf = (layer: PsdLayer, times = 1): FormValues => {
+    const blend = blendFromPsd(layer.blendMode);
+    if (!blend) skip('blend modes this app doesn’t have (as Normal)');
+    return {
+      opacity: Math.round(opacityOf(layer) * times * 100),
+      blend: blend ?? 'source-over',
+    };
+  };
+
+  /** A layer's masks as mask values, in order: clipping, pixels, vector. */
+  const masksOf = (
+    layer: PsdLayer,
+    key: Key,
+    clipBy: string | null | undefined,
+  ): FormValues[] => {
+    const masks: FormValues[] = [];
+    if (layer.clipping) {
+      if (clipBy) {
+        masks.push({ mask: 'layer', maskLayer: clipBy, maskFeather: 0 });
+      } else if (clipBy === null) {
+        skip('clipping masks on what did not come in');
+      }
+    }
+    const pixels = assets[`${key}:mask`];
+    if (pixels) masks.push(maskValues({ kind: 'pixels', assetId: pixels }));
+    const vector = layer.vectorMask;
+    if (vector && !vector.disable) {
+      const path = vectorMaskPath(vector.paths, file, skip);
+      if (path.length) {
+        masks.push(
+          maskValues({
+            kind: 'path',
+            path,
+            feather: 0,
+            invert: !!vector.invert,
+          }),
+        );
+      }
+    }
+    return masks;
+  };
+
+  /** What one layer that is not a group draws: text or Pixels; null for nothing. */
+  const contentOf = (
+    layer: PsdLayer,
+    key: Key,
+    groupId: string,
+    mix: FormValues,
+  ): Step | null => {
+    if (layer.adjustment) {
+      skip('adjustment layers');
+      return null;
+    }
+    if (hasStyles(layer.effects)) {
+      skip('layer styles (shadows, strokes, glows)');
+    }
+    if (layer.text) {
+      const text = textOf(layer.text, layer, file);
+      if ('values' in text) {
+        const [step] = toolSteps(
+          textTool,
+          { ...text.values, ...mix },
+          undefined,
+          [],
+          groupId,
+        );
+        return step;
+      }
+      skip(text.reason);
+    } else if (layer.placedLayer) {
+      skip('smart objects (as pixels)');
+    }
+    const assetId = assets[key];
+    const box = pixelsBox(layer, file);
+    if (!assetId || !box) return null;
+    return bitmapStep(
+      { assetId, placement: boxPlacement(box, file) },
+      groupId,
+      mix,
+    );
+  };
+
+  /** A new board for a layer at the top of the file, its masks on it. */
+  const newBoard = (layer: PsdLayer, index: number, values: FormValues) => {
+    const groupId = crypto.randomUUID();
+    groups[groupId] = {
+      id: groupId,
+      name: layer.name?.trim() || `${name} ${index + 1}`,
+      enabled: !layer.hidden,
+      board: true,
+    };
+    const [own] = toolSteps(board, values, undefined, [], groupId);
+    return { groupId, own };
+  };
+
+  /** Masks for the slots there are; the rest said. */
+  const fit = (masks: FormValues[], slots: number) => {
+    if (masks.length > slots) skip('more masks on one layer than it can keep');
+    return masks.slice(0, slots);
+  };
+
+  /**
+   * The layers of a group on its board, bottom first: groups inside it
+   * are opened onto the board, their opacity and visibility passed down.
+   */
+  const contentsOf = (
+    layers: PsdLayer[],
+    prefix: Key,
+    groupId: string,
+    passed: { opacity: number; hidden: boolean },
+  ): Step[] => {
+    const made: Step[] = [];
+    // The id the next clipped layer clips by: null when its base did not come in.
+    let base: string | null = null;
+    for (const [index, layer] of layers.entries()) {
+      const key = `${prefix}${index}`;
+      const hidden = passed.hidden || !!layer.hidden;
+      if (layer.children) {
+        const blend = blendFromPsd(layer.blendMode);
+        if (blend !== 'source-over')
+          skip('blend modes of groups inside groups');
+        if (layer.mask || layer.vectorMask || layer.clipping) {
+          skip('masks of groups inside groups');
+        }
+        made.push(
+          ...contentsOf(layer.children, `${key}/`, groupId, {
+            opacity: passed.opacity * opacityOf(layer),
+            hidden,
+          }),
+        );
+        base = null;
+        continue;
+      }
+      const [mask] = fit(masksOf(layer, key, base), 1);
+      const step = contentOf(layer, key, groupId, {
+        ...mixOf(layer, passed.opacity),
+        ...mask,
+      });
+      if (!layer.clipping) base = step?.id ?? null;
+      if (step) made.push({ ...step, enabled: !hidden });
+    }
+    return made;
+  };
+
+  let base: string | null = null;
+  for (const [index, layer] of (psd.children ?? []).entries()) {
+    const key = `${index}`;
+    const masks = masksOf(layer, key, base);
+    if (layer.children) {
+      const blend = blendFromPsd(layer.blendMode);
+      if (
+        layer.blendMode === 'pass through' &&
+        [...layersOf(layer.children)].some(
+          ([, each]) => (blendFromPsd(each.blendMode) ?? '') !== 'source-over',
+        )
+      ) {
+        skip('groups that pass blend modes through (blended within the group)');
+      }
+      const [mask] = fit(masks, 1);
+      const made = newBoard(layer, index, {
+        opacity: Math.round((layer.opacity ?? 1) * 100),
+        blend: blend ?? 'source-over',
+        ...mask,
+      });
+      if (!blend) skip('blend modes this app doesn’t have (as Normal)');
+      const contents = contentsOf(layer.children, `${key}/`, made.groupId, {
+        opacity: 1,
+        hidden: false,
+      });
+      if (!layer.clipping) base = contents.length ? made.groupId : null;
+      if (!contents.length) {
+        delete groups[made.groupId];
+        continue;
+      }
+      steps.push(made.own, ...contents);
+      layerIds.push(made.groupId);
+      continue;
+    }
+    // A layer of its own: how it mixes and its first mask on its board, a second on it.
+    const [outer, inner] = fit(masks, 2);
+    const made = newBoard(layer, index, { ...mixOf(layer), ...outer });
+    const content = contentOf(layer, key, made.groupId, inner ?? {});
+    if (!layer.clipping) base = content ? made.groupId : null;
+    if (!content) {
+      delete groups[made.groupId];
+      continue;
+    }
+    steps.push(made.own, content);
+    layerIds.push(made.groupId);
+  }
+  return { steps, groups, layerIds, skipped: [...said] };
+}
+
+/**
+ * The layers `psdLayers` made, put on the photo on top of its layers: one
+ * undo. The result is the layers' ids and every step's. Null when none
+ * came in.
+ */
+export function importPsdLayers(
+  photo: PhotoDocument,
+  layers: PsdLayers,
+  name: string,
+): Edit<{ layerIds: string[]; stepIds: string[] }> | null {
+  if (!layers.layerIds.length) return null;
+  return {
+    label: `Import ${name}`,
+    steps: [...photo.steps, ...layers.steps],
+    groups: { ...photo.groups, ...layers.groups },
+    selection: {
+      kind: 'group',
+      groupId: layers.layerIds[layers.layerIds.length - 1],
+    },
+    result: {
+      layerIds: layers.layerIds,
+      stepIds: layers.steps
+        .filter((step) => step.toolId !== BOARD_TOOL)
+        .map((step) => step.id),
+    },
+  };
+}
