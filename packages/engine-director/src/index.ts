@@ -142,6 +142,7 @@ export {
   makingAssets,
   readMaking,
   type SavedMaking,
+  sampleOnPhoto,
   savedMaking,
 } from './making';
 export {
