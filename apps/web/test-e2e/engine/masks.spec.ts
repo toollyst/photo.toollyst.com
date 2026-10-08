@@ -149,6 +149,8 @@ test('a brush mask is painted and erased, one undo per stroke', async ({
   expect(near(onStroke, FILL)).toBe(true);
   expect(near(away, PHOTO)).toBe(true);
 
+  // Changes to one step close together are one undo, as a slider's are.
+  await page.waitForTimeout(1600);
   await setValues(page, step, {
     maskStrokes: [painted, stroke([0.4, 0.5, 0.6, 0.5], true)],
   });

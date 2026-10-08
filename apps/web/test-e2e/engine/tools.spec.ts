@@ -153,10 +153,14 @@ test('merging keeps each photo whole at a shared height, and redraws when one ch
 
   // The wide photo cropped to a square: the merge becomes two squares.
   await addTool(page, 'crop-image', { aspect: '1:1' }, wide);
-  expect(await output(page, [], square)).toMatchObject({
-    width: 2400,
-    height: 1200,
-  });
+  // (Exported at once, the merge may still be the one before the crop: it
+  // is redrawn once the wide photo's new result is in.)
+  await expect
+    .poll(async () => {
+      const { width, height } = await output(page, [], square);
+      return { width, height };
+    })
+    .toEqual({ width: 2400, height: 1200 });
 });
 
 test('a carousel saves numbered slides as a ZIP', async ({ page }) => {
