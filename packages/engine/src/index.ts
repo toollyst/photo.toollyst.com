@@ -22,6 +22,7 @@ export {
   MAX_AREA_PARTS,
   normalizeArea,
   normalizeAreaShape,
+  type Sampled,
   VECTOR_AREA_KINDS,
 } from './core/area';
 export {
@@ -139,6 +140,7 @@ export type {
   FrameKey,
   OutputReport,
   PreviewReport,
+  SampledJob,
   SourceInfo,
   StepJob,
   StepReport,

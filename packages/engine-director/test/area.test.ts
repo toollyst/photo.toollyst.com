@@ -155,6 +155,41 @@ describe('drawing an area', () => {
     }
     expect(areaJob(EMPTY)).toBeNull();
   });
+
+  it('lets the wand look at the picture as it was when selected', () => {
+    const photo = apply(
+      EMPTY,
+      addLayer(EMPTY, { toolId: 'layer:text', name: 'Text' }, []),
+    );
+    const wand = apply(
+      photo,
+      selectArea(photo, {
+        kind: 'color',
+        x: 0.5,
+        y: 0.5,
+        tolerance: 10,
+        contiguous: true,
+      }),
+    );
+    const top = photo.steps.at(-1)?.id;
+    expect(wand.area?.parts[0].shape).toMatchObject({ upTo: top });
+    // As it is, the picture it looks at is the area's own.
+    const now = areaJob(wand)?.parts[0].shape;
+    expect(now && 'under' in now).toBe(false);
+    // A fill added since is not in what it looks at.
+    const filled = apply(
+      wand,
+      addLayer(
+        { ...wand, selection: { kind: 'output' } },
+        { toolId: 'layer:fill', name: 'Fill' },
+        [],
+      ),
+    );
+    const later = areaJob(filled)?.parts[0].shape;
+    expect(
+      later && 'under' in later && later.under?.map((job) => job.id),
+    ).toEqual(photo.steps.map((step) => step.id));
+  });
 });
 
 describe('an area as a vector path', () => {
@@ -405,10 +440,7 @@ describe('which way an area is used', () => {
     expect((await areaMaskFor(one, tools))?.kind).toBe('rect');
     const two = apply(one, selectArea(one, RIGHT, 'subtract'));
     expect(await areaMaskFor(two, tools)).toMatchObject({ kind: 'path' });
-    const wand = apply(
-      two,
-      selectArea(two, { kind: 'subject' }, 'add'),
-    );
+    const wand = apply(two, selectArea(two, { kind: 'subject' }, 'add'));
     expect(await areaMaskFor(wand, tools)).toEqual({
       kind: 'pixels',
       assetId: 'mask-1',

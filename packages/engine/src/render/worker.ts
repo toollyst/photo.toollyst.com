@@ -1394,6 +1394,16 @@ async function areaMask(
       areaCanvas(area, picture, {
         status: work.status,
         layer: (jobs) => drawAlone(jobs, picture, work, 1),
+        under: async (jobs, use) => {
+          const sample = await underOf(photo, jobs, work);
+          try {
+            return await reading([sample.node.bitmap], () =>
+              use(sample.node.bitmap),
+            );
+          } finally {
+            if (sample.owned) sample.node.bitmap.close();
+          }
+        },
       }),
     );
   } finally {

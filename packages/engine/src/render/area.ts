@@ -3,7 +3,7 @@ import type { RenderContext } from '../layers/define';
 import { blurCanvas } from './blur';
 import { createCanvas } from './canvas';
 import { fillPath, invert } from './mask';
-import type { AreaDraw, AreaShapeJob, StepJob } from './protocol';
+import type { AreaDraw, AreaShapeJob, SampledJob, StepJob } from './protocol';
 import { selectColor } from './select-color';
 
 /*
@@ -21,8 +21,29 @@ const FOLD: Record<string, GlobalCompositeOperation> = {
 export type AreaSources = {
   /** Steps drawn alone on a clear picture the size of `picture`; the caller's to close. */
   layer(jobs: StepJob[]): Promise<ImageBitmap | null>;
+  /** The result of the photo's first steps, read while `use` runs. */
+  under<T>(
+    jobs: StepJob[],
+    use: (pixels: ImageBitmap) => Promise<T>,
+  ): Promise<T>;
   status: RenderContext['status'];
 };
+
+/** Runs `use` on what Subject or Color looks at (`SampledJob`). */
+async function sampled<T>(
+  shape: SampledJob,
+  picture: ImageBitmap,
+  sources: AreaSources,
+  use: (pixels: ImageBitmap) => Promise<T>,
+): Promise<T> {
+  if (shape.under) return sources.under(shape.under, use);
+  const alone = shape.jobs ? await sources.layer(shape.jobs) : null;
+  try {
+    return await use(alone ?? picture);
+  } finally {
+    alone?.close();
+  }
+}
 
 /** One shape, opaque where it is, on a canvas the picture's size. */
 async function shapeCanvas(
@@ -58,19 +79,16 @@ async function shapeCanvas(
       fillPath(context, shape.path, width, height);
       return canvas;
     case 'subject': {
-      const alone = shape.jobs ? await sources.layer(shape.jobs) : null;
-      try {
-        const mask = await cachedSubjectMask(alone ?? picture, sources.status);
-        return maskCanvas(mask, width, height);
-      } finally {
-        alone?.close();
-      }
+      const mask = await sampled(shape, picture, sources, (pixels) =>
+        cachedSubjectMask(pixels, sources.status),
+      );
+      return maskCanvas(mask, width, height);
     }
     case 'color': {
       const [, copyContext] = createCanvas(width, height);
-      const alone = shape.jobs ? await sources.layer(shape.jobs) : null;
-      copyContext.drawImage(alone ?? picture, 0, 0, width, height);
-      alone?.close();
+      await sampled(shape, picture, sources, async (pixels) => {
+        copyContext.drawImage(pixels, 0, 0, width, height);
+      });
       const { data } = copyContext.getImageData(0, 0, width, height);
       const chosen = selectColor(
         data,

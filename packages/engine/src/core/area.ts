@@ -23,23 +23,22 @@ export type AreaShape =
   /** A freehand or polygon outline, closed, filled nonzero. */
   | { kind: 'lasso'; path: PathData }
   /**
-   * The main subject, as the cutout model finds it: in the picture as it
-   * shows, or in one layer drawn alone (`from`, a step or layer id).
+   * The main subject, as the cutout model finds it, in what it looks at
+   * (`Sampled`).
    */
-  | { kind: 'subject'; from?: string }
+  | ({ kind: 'subject' } & Sampled)
   /**
    * Pixels like the one at x, y (0–1): each channel within `tolerance`
    * (0–255) of it. Contiguous: only those joined to it, as the magic wand.
-   * In the picture as it shows, or in one layer drawn alone (`from`).
+   * In what it looks at (`Sampled`).
    */
-  | {
+  | ({
       kind: 'color';
       x: number;
       y: number;
       tolerance: number;
       contiguous: boolean;
-      from?: string;
-    }
+    } & Sampled)
   /** Where a layer (a step, or a layer's group id) draws, as it is shown. */
   | { kind: 'layer'; id: string }
   /**
@@ -47,6 +46,14 @@ export type AreaShape =
    * a shape is added to once the selection was softened or inverted.
    */
   | { kind: 'area'; area: Area };
+
+/**
+ * What Subject and Color look at: one layer drawn alone (`from`, a step or
+ * layer id), or the picture as it showed up to step `upTo` (set when it is
+ * selected, so layers added later, a fill of it, don't change it), or, with
+ * neither, the picture as it shows.
+ */
+export type Sampled = { from?: string; upTo?: string };
 
 export type AreaPart = { op: AreaOp; shape: AreaShape };
 
@@ -105,7 +112,10 @@ export function normalizeAreaShape(
 ): AreaShape | null {
   if (typeof value !== 'object' || value === null) return null;
   const raw = value as Record<string, unknown>;
-  const from = isId(raw.from) ? { from: raw.from } : {};
+  const sampled = {
+    ...(isId(raw.from) ? { from: raw.from } : {}),
+    ...(isId(raw.upTo) ? { upTo: raw.upTo } : {}),
+  };
   switch (raw.kind) {
     case 'rect':
     case 'ellipse':
@@ -121,7 +131,7 @@ export function normalizeAreaShape(
       return closed.length ? { kind: 'lasso', path: closed } : null;
     }
     case 'subject':
-      return { kind: 'subject', ...from };
+      return { kind: 'subject', ...sampled };
     case 'color':
       if (!finite(raw.x) || !finite(raw.y)) return null;
       return {
@@ -136,7 +146,7 @@ export function normalizeAreaShape(
           ),
         ),
         contiguous: raw.contiguous !== false,
-        ...from,
+        ...sampled,
       };
     case 'layer':
       return isId(raw.id) ? { kind: 'layer', id: raw.id } : null;

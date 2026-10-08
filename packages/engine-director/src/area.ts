@@ -69,6 +69,20 @@ const areaEdit = (
 });
 
 /**
+ * Subject and Color looking at the picture as it shows now: up to the top
+ * step on it, so layers added later (a fill of the selection) leave it be.
+ */
+function sampledNow(
+  photo: PhotoDocument,
+  shape: AreaShape | null,
+): AreaShape | null {
+  if (shape?.kind !== 'subject' && shape?.kind !== 'color') return shape;
+  if (shape.from || shape.upTo) return shape;
+  const top = photo.steps[zoneSpans(photo).layer[1] - 1];
+  return top ? { ...shape, upTo: top.id } : shape;
+}
+
+/**
  * Selects a shape: in place of the selection, or combined with it. A
  * selection that was softened or inverted is kept whole inside the new one,
  * so the shape is added to what showed. Null when nothing changes (taking
@@ -79,7 +93,7 @@ export function selectArea(
   shape: AreaShape,
   change: AreaChange = 'replace',
 ): Edit<true> | null {
-  const normal = normalizeAreaShape(shape);
+  const normal = sampledNow(photo, normalizeAreaShape(shape));
   if (!normal) return null;
   const now = photo.area;
   if (!now && change !== 'replace' && change !== 'add') return null;
@@ -134,8 +148,19 @@ function shapeJob(
       return { kind: 'layer', jobs: clipJobs(photo, shape.id) };
     case 'subject':
     case 'color': {
-      const { from, ...rest } = shape;
-      return from ? { ...rest, jobs: clipJobs(photo, from) } : rest;
+      const { from, upTo, ...rest } = shape;
+      if (from) return { ...rest, jobs: clipJobs(photo, from) };
+      // The picture as it showed when selected, while layers came since.
+      const at = upTo ? photo.steps.findIndex((step) => step.id === upTo) : -1;
+      const end = zoneSpans(photo).layer[1];
+      return at >= 0 && at < end - 1
+        ? {
+            ...rest,
+            under: photo.steps
+              .slice(0, at + 1)
+              .map((step) => jobOf(photo, step)),
+          }
+        : rest;
     }
     case 'area':
       return { kind: 'area', area: drawOf(photo, shape.area) };

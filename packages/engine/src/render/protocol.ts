@@ -41,20 +41,25 @@ export type StepJob = {
 };
 
 /**
+ * What Subject or Color looks at, when not the area's picture: a layer's
+ * steps drawn alone (`jobs`), or the photo's first steps (`under`).
+ */
+export type SampledJob = { jobs?: StepJob[]; under?: StepJob[] };
+
+/**
  * A shape of an area selection as the worker draws it: a layer comes as
- * its steps, and so does the layer Subject or Color looks at alone.
+ * its steps, and so does what Subject or Color looks at.
  */
 export type AreaShapeJob =
   | Extract<AreaShape, { kind: 'rect' | 'ellipse' | 'lasso' }>
-  | { kind: 'subject'; jobs?: StepJob[] }
-  | {
+  | ({ kind: 'subject' } & SampledJob)
+  | ({
       kind: 'color';
       x: number;
       y: number;
       tolerance: number;
       contiguous: boolean;
-      jobs?: StepJob[];
-    }
+    } & SampledJob)
   | { kind: 'layer'; jobs: StepJob[] }
   | { kind: 'area'; area: AreaDraw };
 
