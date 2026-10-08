@@ -13,8 +13,8 @@ import { call, near, output, start } from './agent';
  * row 278. Bands mark them: blue above the crown, skin to the chin, dark
  * under it, and noise down the left edge to give the JPEG something to
  * squeeze. A 3 × 4 cm résumé photo has no head size in its rules, so the
- * head is 70% of the height, with a third of the 30% left above it: the
- * crown at 10% of the print and the chin at 80%.
+ * head is 60% of the height, with a third of the 40% left above it: the
+ * crown at 13.3% of the print and the chin at 73.3%.
  */
 
 const BLUE = [40, 80, 200];
@@ -73,8 +73,8 @@ test('makes a 3 × 4 cm résumé photo around the face, on white, under a size l
     changed: true,
     proposed: false,
     spec: '3 × 4 cm · Korea résumé · 354×472 px JPEG',
-    head: { size: '28.0 mm', rule: 'none set' },
-    above: '4.0 mm',
+    head: { size: '24.0 mm', rule: 'none set' },
+    above: '5.3 mm',
     centred: true,
     background: expect.stringContaining('replaced with #ffffff'),
   });
@@ -87,14 +87,14 @@ test('makes a 3 × 4 cm résumé photo around the face, on white, under a size l
   });
   expect(capped).toMatchObject({ limitKB: 20, file: { ok: true } });
 
-  // Crown at 10% and chin at 80% of the print; the face's middle in the
+  // Crown at 13.3% and chin at 73.3% of the print; the face's middle in the
   // middle (the stand-in cutout keeps the left half as the person, so the
   // bands are read there and the white on the right).
   const file = await output(page, [
-    [0.42, 0.06],
-    [0.42, 0.14],
-    [0.42, 0.76],
-    [0.42, 0.85],
+    [0.45, 0.09],
+    [0.45, 0.18],
+    [0.45, 0.69],
+    [0.45, 0.78],
     [0.75, 0.5],
   ]);
   expect(file).toMatchObject({

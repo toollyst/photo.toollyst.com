@@ -35,8 +35,11 @@ const OLD_BACKGROUND_TOOL = 'change-background-color';
 
 /** How far the crown is above the top of the forehead, in face heights. */
 export const CROWN_SHARE = 0.35;
-/** The head's share of the photo's height when the rules give no head size. */
-export const HEAD_SHARE = 0.7;
+/**
+ * The head's share of the photo's height when the rules give no head size
+ * (a résumé photo): smaller than a passport's, so the hair and shoulders fit.
+ */
+export const HEAD_SHARE = 0.6;
 /** The room above the crown, as a share of the height the head leaves. */
 const ROOM_ABOVE = 1 / 3;
 
@@ -186,7 +189,10 @@ function swapped(
   step: Step,
   values: Step['values'],
 ): Edit<string> {
-  const layer = { ...replaceStep(step, ID_BACKGROUND_TOOL, values), enabled: true };
+  const layer = {
+    ...replaceStep(step, ID_BACKGROUND_TOOL, values),
+    enabled: true,
+  };
   return {
     label: 'ID photo background',
     steps: photo.steps.map((each) => (each.id === step.id ? layer : each)),

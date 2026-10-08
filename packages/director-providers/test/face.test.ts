@@ -136,7 +136,7 @@ describe('id_photo', () => {
     });
     expect(made.data).toMatchObject({
       proposed: false,
-      head: { size: '28.0 mm', rule: 'none set' },
+      head: { size: '24.0 mm', rule: 'none set' },
       background: expect.stringContaining('replaced with #ffffff'),
       limitKB: 100,
       file: { kb: 0, ok: true },
