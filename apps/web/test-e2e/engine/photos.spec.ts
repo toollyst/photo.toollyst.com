@@ -120,9 +120,8 @@ test('a duplicate keeps the layers and is the photo edited next', async ({
   const beach = await openImage(page, photo('beach.png'));
   await openImage(page, photo('other.png'));
   await addTool(page, 'invert-colors', null, beach);
-  const { photoId: copy } = await call(page, 'duplicate_photo', {
-    photoId: beach,
-  });
+  const copy = (await call(page, 'duplicate_photo', { photoId: beach }))
+    .photoId as string;
   const listed = await call(page, 'list_photos', {}, 'ask');
   expect(listed.editing).toBe(copy);
   const list = await photos(page);
