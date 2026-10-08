@@ -66,13 +66,14 @@ export type KeptFile = { path: string[]; bytes: number; model: string };
 /**
  * Where a model's files are kept: a file of zeros that size stands in for
  * one downloaded (only the size is checked when read). A stand-in runtime
- * may write the model's id at its start to know which model it was given.
+ * may write the model's id at its start to know which model it was given;
+ * a model of several files (a graph per scale) is `<id>#<file>`.
  */
 export const keptFiles = (model: ModelEntry): KeptFile[] =>
-  model.files.map((file) => ({
+  model.files.map((file, index) => ({
     path: modelPath(model, file).split('/'),
     bytes: file.bytes,
-    model: model.id,
+    model: model.files.length > 1 ? `${model.id}#${index}` : model.id,
   }));
 
 /** The face model's file as kept on the device. */
