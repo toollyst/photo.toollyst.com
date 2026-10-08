@@ -207,6 +207,7 @@ packages/locale-ko       @photo/locale-ko       한국어 세트: 영어 글 →
 - `split` 레이어(`role: 'output'`)는 결과를 격자로 잘라 여러 파일로 인코딩합니다. 출력 화면은 자른 선과 파일 목록, ZIP 다운로드, 공유(지원하는 브라우저만)를 보여 줍니다.
 - `pdf` 레이어(`role: 'output'`)는 이 사진을 1쪽으로, `photos`의 사진을 다음 쪽으로 해서 PDF 하나를 만듭니다(`render/export/pdf.ts`, 각 쪽은 JPEG 그대로). 이미지 출력은 미리보기로 남고, 다운로드와 "Download all"은 PDF를 저장합니다.
 - `cutout` 레이어는 U²-Netp(4.5 MB, Apache-2.0)를 ONNX Runtime Web(CPU)으로 돌려 피사체를 찾습니다. 런타임과 모델은 CDN에서 처음 한 번 불러오고, 모델은 Cache API에 둡니다. 같은 입력의 마스크는 다시 계산하지 않습니다.
+- `denoise` 레이어(툴 Reduce Noise, 레시피 Low-Light Rescue)는 모델 항목 `denoise`(SCUNet real GAN, 91 MB, WebGPU면 빠름)로 어두운 곳·높은 ISO의 노이즈와 JPEG 깍두기를 걷어 냅니다. 사진을 512 px 타일로 나눠 겹친 곳을 섞어 돌리고(`core/tiles.ts`의 `mapTiles`: 크기가 고정된 모델을 아무 사진에나 쓸 때 다시 씀), `strength`가 입력과 섞습니다(0이면 모델을 돌리지 않음). 미리보기는 2048 사본에 모델을 돌립니다(줄인 사본도 같은 깨끗한 그림이 됨). ONNX Runtime Web은 1.30입니다(1.23의 WebGPU는 SCUNet을 못 돌림).
 - 느린 레이어는 `context.status('…')`로 지금 하는 일을 알립니다. 계산하는 동안 캔버스에 "Recalculating" 대신 보입니다.
 
 **프리셋**은 여러 단계를 한 번에 적용하는 묶음입니다. 한 번의 Undo로 되돌려지고, 적용된 단계는 각각 따로 고칠 수 있습니다.
