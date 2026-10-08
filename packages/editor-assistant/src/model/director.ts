@@ -5,12 +5,16 @@ import {
   DirectorServer,
   type Mode,
   type Principal,
+  type Provider,
+  RUN_META,
   scopesFor,
+  type ToolContext,
 } from '@photo/director';
 import {
   createDocumentProvider,
   createFilesProvider,
   createRenderProvider,
+  createRunProvider,
   createWorkspaceProvider,
   type DocumentDeps,
   type PhotoView,
@@ -32,6 +36,7 @@ import { agentHost } from '@photo/editor/platform';
 import { toast } from '@photo/ui/components/toast';
 
 import { exportForAgent, renderForAgent } from '../lib/render';
+import { workerSandbox } from '../lib/sandbox';
 import { currentAgent, useAgents } from './agents';
 import { useCallLog } from './call-log';
 import { filesDeps } from './files';
@@ -80,6 +85,18 @@ export const agentCredential = (agentId: string): AgentCredential => ({
 const isAgentCredential = (value: unknown): value is AgentCredential =>
   typeof value === 'object' && value !== null && AGENT in value;
 
+/**
+ * A script's edits of a photo (the `run` tool), committed directly, merge
+ * into one undo entry: they share a key until an undo in the script starts
+ * a new part. By run: how many undos it has made.
+ */
+const runParts = new Map<string, number>();
+
+const runOf = (context: ToolContext) => {
+  const run = context.meta[RUN_META];
+  return typeof run === 'string' ? run : null;
+};
+
 /** What the window gives the document provider: the open photos and the proposal state. */
 const documentDeps: DocumentDeps = {
   photos(context) {
@@ -121,7 +138,16 @@ const documentDeps: DocumentDeps = {
   },
   apply(context, photoId, edit) {
     if (context.caller.scopes.includes('write')) {
-      usePhotoStore.getState().edit(photoId, () => edit);
+      const run = runOf(context);
+      usePhotoStore.getState().edit(photoId, () =>
+        run
+          ? {
+              ...edit,
+              key: `${run}:${runParts.get(run) ?? 0}`,
+              label: `Changes by ${context.caller.client.name}`,
+            }
+          : edit,
+      );
       return 'applied';
     }
     useProposalStore
@@ -195,9 +221,18 @@ const documentDeps: DocumentDeps = {
     return photoId;
   },
   // ⌘Z's own path: the photo's undo history.
-  history: (_context, photoId, action) =>
-    usePhotoStore.getState()[action](photoId),
+  history(context, photoId, action) {
+    const run = runOf(context);
+    if (run) runParts.set(run, (runParts.get(run) ?? 0) + 1);
+    return usePhotoStore.getState()[action](photoId);
+  },
 };
+
+/** The providers, and a script that calls all of them in one go. */
+const withRun = (providers: Provider[]): Provider[] => [
+  ...providers,
+  createRunProvider({ sandbox: workerSandbox }, providers),
+];
 
 let server: DirectorServer | null = null;
 
@@ -212,8 +247,8 @@ export function windowDirector(): DirectorServer {
     name: 'toollyst-photo',
     version: '1.0.0',
     instructions:
-      'Edits the photos open in the Toollyst photo editor. Start with list_photos, look with render_photo, and find tools with list_tools and get_tool. Changes are proposed: the person sees a preview and accepts or discards them.',
-    providers: [
+      'Edits the photos open in the Toollyst photo editor. Start with list_photos, look with render_photo, and find tools with list_tools and get_tool. For several steps, send one script with run. Changes are proposed: the person sees a preview and accepts or discards them.',
+    providers: withRun([
       createDocumentProvider(documentDeps),
       createRenderProvider({
         photos: documentDeps.photos,
@@ -226,7 +261,7 @@ export function windowDirector(): DirectorServer {
       ...(host
         ? [createFilesProvider(filesDeps(host, documentDeps.photos))]
         : []),
-    ],
+    ]),
     async authenticate(credential): Promise<Caller> {
       if (isAgentCredential(credential)) {
         const agent = await currentAgent(credential.agentId);
