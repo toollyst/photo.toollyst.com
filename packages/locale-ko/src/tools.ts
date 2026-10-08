@@ -630,6 +630,9 @@ export const tools: Messages = {
   'Star rating': '별점',
   'Five stars and a rating on a dark rounded band at the bottom.':
     '아래쪽의 어둡고 둥근 띠에 별 다섯 개와 평점을 넣습니다.',
+  Ticket: '티켓',
+  'An amber ticket with round notches cut from its sides: ADMIT ONE.':
+    '양옆이 둥글게 파인 호박색 티켓에 ADMIT ONE을 넣습니다.',
 
   // ── Recipes: names, descriptions and pinned settings ──────────────────
 
@@ -795,4 +798,8 @@ export const tools: Messages = {
   'A square post with five stars and your rating on a dark band at the bottom.':
     '아래쪽 어두운 띠에 별 다섯 개와 평점이 있는 정사각형 게시물을 만듭니다.',
   Rating: '평점',
+  'Event Ticket': '행사 티켓',
+  'A square post with an amber ticket in the middle, its sides notched, and your event on it.':
+    '양옆이 파인 호박색 티켓을 가운데에 두고 행사 이름을 넣은 정사각형 게시물을 만듭니다.',
+  'Ticket text': '티켓 문구',
 };

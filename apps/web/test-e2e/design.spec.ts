@@ -503,3 +503,25 @@ test('an agent converts a shape to a path and intersects shapes', async ({
   expect(listed).not.toContain('layer:shape');
   expect(listed).toContain('layer:path');
 });
+
+test('the Ticket ready-made is a path with notches cut from its sides', async ({
+  page,
+  googleFonts,
+}) => {
+  await canvas(page);
+  await callTool(
+    page,
+    'add_ready_made',
+    { photoId: null, presetId: 'ticket' },
+    'auto',
+  );
+  // Its box spans 0.3–0.7 across; the notches bite into both sides.
+  const [body, notch] = await pixels(page, [
+    [0.33, 0.4],
+    [0.305, 0.5],
+  ]);
+  const amber = ([r, g, b]: number[]) => r > 200 && g > 120 && b < 60;
+  expect(amber(body)).toBe(true);
+  expect(white(notch)).toBe(true);
+  expect(googleFonts).toContain('Bebas Neue');
+});

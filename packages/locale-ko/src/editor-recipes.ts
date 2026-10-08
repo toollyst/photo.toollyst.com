@@ -213,4 +213,7 @@ export const editorRecipes: Messages = {
   'Review card': '리뷰 카드',
   'A 1080×1080 square: five stars and your rating on a band.':
     '1080×1080 정사각형: 띠 위에 별 다섯 개와 평점이 있습니다.',
+  'Event ticket': '행사 티켓',
+  'A ticket shape made with Combine shapes. Type your event.':
+    '모양 합치기로 만든 티켓 모양입니다. 행사 이름을 입력하세요.',
 };
