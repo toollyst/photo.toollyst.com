@@ -62,6 +62,7 @@ import { pngToJpg } from './png-to-jpg';
 import { pngToPdf } from './png-to-pdf';
 import { pngToWebp } from './png-to-webp';
 import { polaroidFrame } from './polaroid-frame';
+import { reduceNoise } from './reduce-noise';
 import { removeBackground } from './remove-background';
 import { removeMetadata } from './remove-metadata';
 import { resizeImage } from './resize-image';
@@ -116,6 +117,7 @@ export const tools: readonly AnyTool[] = [
   autoEnhance,
   changeHue,
   sharpenImage,
+  reduceNoise,
   // Effects
   photoFilters,
   blackAndWhite,
