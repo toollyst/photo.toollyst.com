@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  MODEL_LICENSES,
+  MODELS,
+  type ModelEntry,
+  ModelFileError,
+  modelFile,
+  modelPath,
+} from '../../src/models';
+import { sha256 } from '../../src/models/fetch';
+
+/** Weights we must never ship: licenses with conditions, or no commercial use (docs/local-models.md §2). */
+const BLOCKED = [
+  /FLUX\.1-dev/i,
+  /FLUX\.2-dev/i,
+  /FLUX\.2-klein-9B/i,
+  /RMBG-2\.0/i,
+  /sam3/i,
+  /stable-diffusion-xl/i,
+  /GFPGAN/i,
+  /Depth-Anything-V2-(Base|Large)/i,
+];
+
+describe('the model catalog', () => {
+  it.each(MODELS)(
+    '$id is pinned, checked and licensed for commercial use',
+    (model) => {
+      expect(MODEL_LICENSES).toContain(model.license);
+      expect(model.licenseUrl).toMatch(/^https:\/\//);
+      expect(model.files.length).toBeGreaterThan(0);
+      for (const file of model.files) {
+        expect(file.url).toMatch(/^https:\/\//);
+        expect(file.url).not.toMatch(/latest|\/main\/|@main|resolve\/main/);
+        expect(file.sha256).toMatch(/^[0-9a-f]{64}$/);
+        expect(file.bytes).toBeGreaterThan(0);
+        for (const blocked of BLOCKED) expect(file.url).not.toMatch(blocked);
+      }
+    },
+  );
+
+  it('has one id per model', () => {
+    const ids = MODELS.map((model) => model.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('modelFile', () => {
+  const bytes = new TextEncoder().encode('model weights');
+  const entry = async (): Promise<ModelEntry> => ({
+    id: 'test-model',
+    name: 'Test',
+    does: 'Tests',
+    model: 'Test model',
+    license: 'MIT',
+    licenseUrl: 'https://example.com/license',
+    files: [
+      {
+        name: 'model.bin',
+        url: 'https://example.com/v1/model.bin',
+        sha256: await sha256(bytes),
+        bytes: bytes.length,
+      },
+    ],
+  });
+  const keeping = () => {
+    const kept = new Map<string, Blob>();
+    return {
+      kept,
+      read: async (path: string) => kept.get(path) ?? null,
+      write: async (path: string, data: Blob) => void kept.set(path, data),
+    };
+  };
+  const serving = (body: Uint8Array) => {
+    const calls: string[] = [];
+    const fake = (async (url: string) => {
+      calls.push(url);
+      return new Response(body as BodyInit);
+    }) as unknown as typeof fetch;
+    return { calls, fake };
+  };
+
+  it('downloads once, checks it and keeps it', async () => {
+    const model = await entry();
+    const store = keeping();
+    const server = serving(bytes);
+    const progress: number[] = [];
+    const first = await modelFile(model, model.files[0], {
+      keeping: store,
+      fetch: server.fake,
+      onProgress: (received) => progress.push(received),
+    });
+    expect(new TextDecoder().decode(first)).toBe('model weights');
+    expect(progress.at(-1)).toBe(bytes.length);
+    expect(store.kept.has(modelPath(model, model.files[0]))).toBe(true);
+    const again = await modelFile(model, model.files[0], {
+      keeping: store,
+      fetch: server.fake,
+    });
+    expect(new TextDecoder().decode(again)).toBe('model weights');
+    expect(server.calls).toHaveLength(1);
+  });
+
+  it('refuses a file whose hash is not the pinned one, and keeps nothing', async () => {
+    const model = await entry();
+    const store = keeping();
+    const server = serving(new TextEncoder().encode('model weightz'));
+    await expect(
+      modelFile(model, model.files[0], { keeping: store, fetch: server.fake }),
+    ).rejects.toBeInstanceOf(ModelFileError);
+    expect(store.kept.size).toBe(0);
+  });
+
+  it('still runs when it cannot keep the file', async () => {
+    const model = await entry();
+    const server = serving(bytes);
+    const broken = {
+      read: async () => null,
+      write: async () => {
+        throw new Error('full');
+      },
+    };
+    const got = await modelFile(model, model.files[0], {
+      keeping: broken,
+      fetch: server.fake,
+    });
+    expect(got.length).toBe(bytes.length);
+  });
+});

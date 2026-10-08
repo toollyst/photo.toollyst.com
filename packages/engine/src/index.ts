@@ -230,6 +230,20 @@ export { outlineText } from './layers/text/outline-fonts';
 export { planText, type TextPlan } from './layers/text/plan';
 export { TEXT_FONTS, TEXT_POSITIONS } from './layers/text/spec';
 export {
+  FACE_LANDMARKER,
+  MODEL_LICENSES,
+  MODELS,
+  type ModelEntry,
+  type ModelFile,
+  ModelFileError,
+  type ModelKeeping,
+  type ModelLicense,
+  modelById,
+  modelBytes,
+  modelFile,
+  modelPath,
+} from './models';
+export {
   editableSize,
   type RunHandlers,
   type RunResult,
