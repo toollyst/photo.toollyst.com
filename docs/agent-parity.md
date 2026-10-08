@@ -111,7 +111,8 @@ MCP 도구 15개(`packages/director-providers`): 읽기 `list_photos`·`get_phot
 - **C0 `run`(2026-10-08, [desktop-strategy.md](desktop-strategy.md) §1의 1)**: 스크립트 한 번으로 여러 도구를 부름. 모든 도구가 `photo.*` 메서드(camelCase), 결과는 반환값·로그·바뀐 것 요약. 창의 워커(네트워크 없음, 시간 제한)에서 돌고, 호출마다 그 Caller의 보통 호출(scope·제안·기록 그대로). Auto에서는 한 실행이 사진마다 Undo 한 번(같은 undo key: 편집 사이가 1.5초를 넘으면 나뉨). 기존 도구는 그대로 두었고, 도구 목록(웹 테스트 기준) 약 31.5 KB로 32 KB 상한 안.
 - **P6 모양 핵심(F1, 2026-10-08)**: 모든 도형 → 경로(Convert to path, `shapePath`·`convertToPath`), 모양 합치기(Unite·Subtract front·Intersect·Exclude, paper.js를 CDN에서, `combinePaths`·`replaceWithPath`). 사람은 캔버스 툴바와 ⌘K, 에이전트는 `layer`의 `to_path`와 `combine_shapes`.
 - **토큰 줄이기(2026-10-08, desktop-strategy C0의 4·5)**: `check`(그림 대신 숫자: 넘침·잘림·겹침·대비·가장자리·색·톤), `get_photo`의 `detail`(기본은 한 줄씩), 편집 결과는 바뀐 것만(`added`·`edited`·`removed`·`moved`), `render_photo` 기본 512 px와 `region`. 대표 작업에서 에이전트가 읽는 글자 수: 포스터 편집 6번 5 659 → 2 107, 10레이어 `get_photo` 8 447 → 2 066, 10레이어 편집 8 626 → 3 645(`director-providers/test/tokens.test.ts`). 도구 33개(desktop 36개), 목록 31.7 KB.
-- **P6 남은 것**: SVG 가져오기(경로로), 글자를 벡터로(윤곽선이나 `<text>`), 벡터 PDF.
+- **P6 글자·SVG·경로 편집(F2, 2026-10-08)**: 글자를 모양으로(Google 글꼴 파일을 CDN의 opentype.js로 읽어 윤곽, 워커와 같은 배치 `planText`; `convertTextToPath`), SVG 내보내기에서 그런 글자는 경로로(못 내면 그림), SVG 가져오기(`readSvg` → `importSvgLayers`: 그룹마다 판, 경로·도형·단순한 글자·그림, 못 가져온 것은 알림), 경로 편집 마저(점 더하기·지우기·자르기·잇기·뒤집기·닫기·열기, 펜으로 이어 그리기). 사람은 .svg 열기·드롭·desktop File › Open, 캔버스의 선분 클릭과 펜. 에이전트는 `layer`의 `to_path`(글자도), `edit_path`, `open_image`의 SVG. 글자를 모양으로의 버튼·메뉴는 새 화면에서(`convertTextToShapes`, `editPath`, `joinPathLayers`).
+- **P6 남은 것**: 벡터 PDF, 기기 글꼴 글자의 윤곽(파일을 읽을 수 없음), SVG의 클리핑·마스크·필터·패턴·원형 그라디언트.
 
 ## 4. 정한 것 (2026-10-02 사용자)
 
