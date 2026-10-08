@@ -1,4 +1,8 @@
+import { type Affine, applyAffine, invertAffine } from './affine';
 import type { Placement, Rect, Size, WarpMesh } from './types';
+
+// `vector-path.ts` reads these from here; their home is `affine.ts`.
+export { type Affine, applyAffine, invertAffine } from './affine';
 
 /*
  * How a box (`Placement`) lands on the image, past moving, sizing and
@@ -12,16 +16,6 @@ import type { Placement, Rect, Size, WarpMesh } from './types';
  * edits use the same functions, and SVG writes the affine part as a
  * transform, so all of them agree. Everything here is plain math.
  */
-
-/** Six numbers of a 2D affine map, as canvas and SVG take them: x' = a x + c y + e, y' = b x + d y + f. */
-export type Affine = [
-  a: number,
-  b: number,
-  c: number,
-  d: number,
-  e: number,
-  f: number,
-];
 
 /** A projective map of the plane, row by row (3 × 3, the last 1). */
 export type Homography = number[];
@@ -178,25 +172,6 @@ export function placementAffine(placement: Placement, image: Size): Affine {
   const C = c * h;
   const D = d * h;
   return [A, B, C, D, cx - (A + C) / 2, cy - (B + D) / 2];
-}
-
-export const applyAffine = (
-  [a, b, c, d, e, f]: Affine,
-  x: number,
-  y: number,
-): [number, number] => [a * x + c * y + e, b * x + d * y + f];
-
-export function invertAffine([a, b, c, d, e, f]: Affine): Affine | null {
-  const det = a * d - b * c;
-  if (Math.abs(det) < 1e-12) return null;
-  return [
-    d / det,
-    -b / det,
-    -c / det,
-    a / det,
-    (c * f - d * e) / det,
-    (b * e - a * f) / det,
-  ];
 }
 
 /**

@@ -1,12 +1,15 @@
+import {
+  type Affine,
+  affinePoint,
+  affineScale,
+  decomposeAffine,
+  IDENTITY_AFFINE,
+  multiplyAffine,
+  translateAffine,
+} from '../../core/affine';
 import type { PathData, PathXY } from '../../core/vector-path';
 import {
-  applyMatrix,
-  decompose,
   ellipsePath,
-  IDENTITY,
-  type Matrix,
-  matrixScale,
-  multiply,
   numbersOf,
   parsePathData,
   parseTransform,
@@ -192,7 +195,7 @@ function length(value: string | undefined, whole = 0): number | null {
 }
 
 type Context = {
-  matrix: Matrix;
+  matrix: Affine;
   style: Record<string, string>;
   opacity: number;
 };
@@ -272,7 +275,7 @@ class Reader {
     value: string | undefined,
     opacityValue: string | undefined,
     style: Record<string, string>,
-    matrix: Matrix,
+    matrix: Affine,
     bounds: { width: number; height: number },
   ): SvgPaint | null {
     const opacity = clamp01(Number.parseFloat(opacityValue ?? '1'));
@@ -304,7 +307,7 @@ class Reader {
         const y2 = coord('y2', '0%', bounds.height);
         let dx = (x2 - x1) * (box ? bounds.width : 1);
         let dy = (y2 - y1) * (box ? bounds.height : 1);
-        const turn = multiply(
+        const turn = multiplyAffine(
           matrix,
           parseTransform(target.attrs.gradientTransform),
         );
@@ -348,7 +351,7 @@ class Reader {
     context: Context,
     bounds: { width: number; height: number },
   ): Look {
-    const scale = matrixScale(context.matrix);
+    const scale = affineScale(context.matrix);
     const width = (length(style['stroke-width'] ?? '1', 100) ?? 1) * scale;
     const stroke =
       width > 0
@@ -400,7 +403,7 @@ class Reader {
     if (NOT_DRAWN.has(element.name)) return;
     const style = this.styleOf(element, parent.style);
     if (style.display === 'none') return;
-    const matrix = multiply(
+    const matrix = multiplyAffine(
       parent.matrix,
       parseTransform(element.attrs.transform),
     );
@@ -438,15 +441,14 @@ class Reader {
         return;
       }
       case 'svg': {
-        const inner = multiply(
-          multiply(matrix, [
-            1,
-            0,
-            0,
-            1,
-            length(element.attrs.x) ?? 0,
-            length(element.attrs.y) ?? 0,
-          ]),
+        const inner = multiplyAffine(
+          multiplyAffine(
+            matrix,
+            translateAffine(
+              length(element.attrs.x) ?? 0,
+              length(element.attrs.y) ?? 0,
+            ),
+          ),
           viewBoxMatrix(
             element,
             length(element.attrs.width) ?? 0,
@@ -465,14 +467,13 @@ class Reader {
           ? this.ids.get(href.slice(1))
           : undefined;
         if (!target || this.using.has(target)) return;
-        const moved = multiply(matrix, [
-          1,
-          0,
-          0,
-          1,
-          length(element.attrs.x) ?? 0,
-          length(element.attrs.y) ?? 0,
-        ]);
+        const moved = multiplyAffine(
+          matrix,
+          translateAffine(
+            length(element.attrs.x) ?? 0,
+            length(element.attrs.y) ?? 0,
+          ),
+        );
         this.using.add(target);
         const drawn =
           target.name === 'symbol' ? { ...target, name: 'g' } : target;
@@ -531,10 +532,10 @@ class Reader {
     const look = this.lookOf(style, context, bounds);
     if (!look.fill && !look.stroke) return;
     const label = name || LABELS[element.name] || 'Path';
-    const turned = shape.rect ? decompose(matrix) : null;
+    const turned = shape.rect ? decomposeAffine(matrix) : null;
     if (shape.rect && turned) {
       const { x, y, width, height, rx, ry, ellipse } = shape.rect;
-      const centre = applyMatrix(matrix, {
+      const centre = affinePoint(matrix, {
         x: x + width / 2,
         y: y + height / 2,
       });
@@ -720,7 +721,7 @@ class Reader {
       { width: 1, height: 1 },
     );
     if (!fill) return;
-    const turned = decompose(context.matrix);
+    const turned = decomposeAffine(context.matrix);
     if (!turned) {
       this.skip('skewed text');
       return;
@@ -740,7 +741,7 @@ class Reader {
       : size * 1.2;
     const anchorOf = (value: string | undefined) =>
       value === 'middle' ? 'middle' : value === 'end' ? 'end' : 'start';
-    const at = applyMatrix(context.matrix, start);
+    const at = affinePoint(context.matrix, start);
     const scale = (turned.sx + turned.sy) / 2;
     const weight = weightOf(style['font-weight']);
     this.add(group, {
@@ -812,15 +813,15 @@ function boundsOf(path: PathData) {
 
 /** A rectangle through a matrix as a box; null when the matrix skews it. */
 function boxOf(
-  matrix: Matrix,
+  matrix: Affine,
   x: number,
   y: number,
   w: number,
   h: number,
 ): SvgBox | null {
-  const turned = decompose(matrix);
+  const turned = decomposeAffine(matrix);
   if (!turned || w <= 0 || h <= 0) return null;
-  const centre = applyMatrix(matrix, { x: x + w / 2, y: y + h / 2 });
+  const centre = affinePoint(matrix, { x: x + w / 2, y: y + h / 2 });
   return {
     cx: centre.x,
     cy: centre.y,
@@ -835,10 +836,10 @@ function viewBoxMatrix(
   element: XmlElement,
   width: number,
   height: number,
-): Matrix {
+): Affine {
   const box = numbersOf(element.attrs.viewBox ?? '');
   if (box.length !== 4 || box[2] <= 0 || box[3] <= 0 || !width || !height) {
-    return IDENTITY;
+    return IDENTITY_AFFINE;
   }
   const [vx, vy, vw, vh] = box;
   const [align = 'xMidYMid', fit = 'meet'] = (
