@@ -25,7 +25,13 @@ export {
   DirectorError,
   type McpClient,
 } from './client';
-export { EDIT_META, OUTCOME_META, SCOPE_META, STRICT_META } from './meta';
+export {
+  EDIT_META,
+  OUTCOME_META,
+  RUN_META,
+  SCOPE_META,
+  STRICT_META,
+} from './meta';
 export {
   type Content,
   ErrorCode,

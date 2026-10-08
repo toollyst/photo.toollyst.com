@@ -16,3 +16,9 @@ export const SCOPE_META = 'photo/scope';
 
 /** The `_meta` key of a listed tool: whether a strict provider can take its schema. */
 export const STRICT_META = 'photo/strict';
+
+/**
+ * The `_meta` key of a call a script makes (the `run` tool): the run it
+ * belongs to, so the window can take a run's edits as one.
+ */
+export const RUN_META = 'photo/run';

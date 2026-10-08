@@ -311,6 +311,95 @@ describe('tools', () => {
     ]);
   });
 
+  test('a tool calls others as the same caller, checked and recorded', async () => {
+    const records: CallRecord[] = [];
+    const both = tool({
+      name: 'both',
+      title: 'Both',
+      description: 'Calls echo, then change_it, then echo with nothing.',
+      scope: 'read',
+      readOnly: true,
+      input: z.object({}).describe('Nothing.'),
+      run: async (_input, context) => {
+        const said = await context.call(
+          'echo',
+          { text: 'hi' },
+          { meta: { 'photo/run': 'r1' } },
+        );
+        const changed = await context.call('change_it', {});
+        const wrong = await context.call('echo', {});
+        const missing = await context.call('nope', {});
+        return jsonResult({
+          said: said.structuredContent ?? null,
+          changed: changed.isError ?? false,
+          wrong: wrong.isError ?? false,
+          missing: missing.isError ?? false,
+        });
+      },
+    });
+    const client = await connect(
+      director([sample, { name: 'both', tools: [both] }], records),
+      scopesFor('ask'),
+    );
+    const result = await client.callTool(
+      'both',
+      {},
+      { meta: { 'photo/turn': 't1' } },
+    );
+    expect(result.structuredContent).toEqual({
+      said: { text: 'hi', user: 'user-1' },
+      changed: true,
+      wrong: true,
+      missing: true,
+    });
+    expect(
+      records.map(({ tool, outcome, meta }) => ({ tool, outcome, meta })),
+    ).toEqual([
+      {
+        tool: 'echo',
+        outcome: 'ok',
+        meta: { 'photo/turn': 't1', 'photo/run': 'r1' },
+      },
+      { tool: 'change_it', outcome: 'denied', meta: { 'photo/turn': 't1' } },
+      { tool: 'echo', outcome: 'invalid', meta: { 'photo/turn': 't1' } },
+      { tool: 'both', outcome: 'ok', meta: { 'photo/turn': 't1' } },
+    ]);
+  });
+
+  test('a call made by a tool stops with its own signal', async () => {
+    const wait = tool({
+      name: 'wait',
+      title: 'Wait',
+      description: 'Waits.',
+      scope: 'read',
+      readOnly: true,
+      input: z.object({}).describe('Nothing.'),
+      run: () => new Promise(() => {}),
+    });
+    const outer = tool({
+      name: 'outer',
+      title: 'Outer',
+      description: 'Waits on wait, and gives up.',
+      scope: 'read',
+      readOnly: true,
+      input: z.object({}).describe('Nothing.'),
+      run: async (_input, context) => {
+        const { signal, cancel } = cancellation();
+        const waiting = context.call('wait', {}, { signal });
+        cancel();
+        await waiting.catch(() => {});
+        return textResult('Gave up.');
+      },
+    });
+    const client = await connect(
+      director([{ name: 'w', tools: [wait, outer] }]),
+      ['read'],
+    );
+    expect((await client.callTool('outer', {})).content[0]).toMatchObject({
+      text: 'Gave up.',
+    });
+  });
+
   test('closing the connection cancels what runs', async () => {
     let signal: { aborted: boolean } | null = null;
     const wait = tool({

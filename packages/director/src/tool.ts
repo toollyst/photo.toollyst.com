@@ -26,6 +26,18 @@ export type ToolContext = {
    * an assistant's call belongs to.
    */
   meta: JsonObject;
+  /**
+   * Calls another tool as the same caller, the way a request does: its
+   * scope is checked, its input too, and the call is recorded. A refused or
+   * failed call resolves with `isError`; a canceled one rejects with
+   * `CanceledError`. `meta` is added to this call's `_meta`; `signal`
+   * cancels it besides this call's own.
+   */
+  call(
+    name: string,
+    input: JsonValue,
+    options?: { meta?: JsonObject; signal?: Signal },
+  ): Promise<ToolResult>;
 };
 
 export type Tool<Input = unknown> = {

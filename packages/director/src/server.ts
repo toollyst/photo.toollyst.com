@@ -21,7 +21,13 @@ import {
   type ToolInfo,
   type ToolResult,
 } from './protocol';
-import { CanceledError, cancellation } from './signal';
+import {
+  anySignal,
+  CanceledError,
+  cancellation,
+  type Signal,
+  throwIfCanceled,
+} from './signal';
 import {
   errorResult,
   matchTemplate,
@@ -299,6 +305,8 @@ class Connection implements DirectorConnection {
       caller: this.caller,
       signal,
       meta,
+      call: (name, input, options) =>
+        this.within({ signal, meta }, name, input, options),
       progress: (done, total, message) => {
         if (typeof token !== 'string' && typeof token !== 'number') return;
         if (signal.aborted) return;
@@ -331,8 +339,51 @@ class Connection implements DirectorConnection {
     }
     const input = (params.arguments ?? {}) as JsonValue;
     const context = this.context(id, params);
-    const record = (outcome: CallOutcome, given: ToolResult | null) => {
+    try {
+      return (await this.invoke(tool, input, context)) as JsonObject | null;
+    } finally {
       context.done();
+    }
+  }
+
+  /**
+   * A call a running tool makes (`ToolContext.call`): the same caller, the
+   * same checks and record, canceled with the call it is made in.
+   */
+  private async within(
+    parent: { signal: Signal; meta: JsonObject },
+    name: string,
+    input: JsonValue,
+    options: { meta?: JsonObject; signal?: Signal } = {},
+  ): Promise<ToolResult> {
+    const tool = this.server.tool(name);
+    if (!tool) return errorResult(`There is no tool named "${name}".`);
+    const signal = anySignal(parent.signal, options.signal);
+    throwIfCanceled(signal);
+    const meta = { ...parent.meta, ...options.meta };
+    const context: ToolContext = {
+      caller: this.caller,
+      signal,
+      meta,
+      call: (inner, innerInput, innerOptions) =>
+        this.within({ signal, meta }, inner, innerInput, innerOptions),
+      progress: () => {},
+    };
+    const result = await this.invoke(tool, input, context);
+    if (!result) throw new CanceledError();
+    return result;
+  }
+
+  /**
+   * Runs a tool as this connection's caller: checks its scope and its
+   * input, runs it and records how it went. Null when it was canceled.
+   */
+  private async invoke(
+    tool: Tool,
+    input: JsonValue,
+    context: ToolContext,
+  ): Promise<ToolResult | null> {
+    const record = (outcome: CallOutcome, given: ToolResult | null) => {
       // The client learns how the call went, for its own record.
       const result: ToolResult | null = given && {
         ...given,
@@ -346,7 +397,7 @@ class Connection implements DirectorConnection {
         outcome,
         result,
       });
-      return result as JsonObject | null;
+      return result;
     };
 
     if (!this.caller.scopes.includes(tool.scope)) {
