@@ -42,6 +42,7 @@ export {
   clampRect,
   FULL_RECT,
   fitAspect,
+  MIN_PLACEMENT,
   parseAspect,
   pixelRect,
 } from './core/geometry';

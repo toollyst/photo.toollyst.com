@@ -13,6 +13,7 @@ import {
   encodeLut,
   fieldSpec,
   MAX_CURVE_POINTS,
+  MIN_PLACEMENT,
   type PropSpec,
   parseCube,
   resampleLut,
@@ -157,12 +158,8 @@ export function propInput(spec: PropSpec): z.ZodType | null {
           y: z
             .number()
             .describe('Top edge of the box, in parts of the image height.'),
-          width: unit(0.01, 4, 'Width of the box'),
-          height: unit(
-            0.01,
-            4,
-            'Height of the box (a thin line: a line shape, its stroke sets the thickness)',
-          ),
+          width: unit(MIN_PLACEMENT, 4, 'Width of the box'),
+          height: unit(MIN_PLACEMENT, 4, 'Height of the box'),
           rotation: z
             .number()
             .min(-180)

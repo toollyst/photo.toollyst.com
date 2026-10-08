@@ -37,6 +37,17 @@ const close = (a: number[], b: number[], digits = 6) => {
   });
 };
 
+describe('placement: size', () => {
+  it('takes a hairline rule, kept on the image', () => {
+    const rule = { x: 0, y: 0.5, width: 1, height: 0.003, rotation: 0 };
+    expect(clampPlacement(rule)).toEqual(rule);
+    expect(clampPlacement({ ...rule, height: 0 }).height).toBe(0.001);
+    // A box thinner than 1% of the image stays wholly on it at the edge.
+    expect(clampPlacement({ ...rule, y: 1 }).y).toBeCloseTo(0.997);
+    expect(clampPlacement({ ...rule, y: -1 }).y).toBe(0);
+  });
+});
+
 describe('placement: mirror and slant', () => {
   it('keeps older boxes exactly as they were', () => {
     expect(clampPlacement(box)).toEqual(box);

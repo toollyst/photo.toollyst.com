@@ -38,18 +38,24 @@ export function clampRect(rect: Rect, min = 0.01): Rect {
   };
 }
 
+/** The thinnest a box may be, in parts of the image: a hairline rule. */
+export const MIN_PLACEMENT = 0.001;
+
 /**
  * Keeps an overlay's box a sensible size, near the image, turned −180–180°.
+ * At least 1% of it (all of a thinner box) stays on the image.
  * Its mirror, slant, corners and warp stay when they are valid and do
  * something, and are left out otherwise (`placementExtras`).
  */
 export function clampPlacement(placement: Placement): Placement {
-  const width = clamp(placement.width, 0.01, 4);
-  const height = clamp(placement.height, 0.01, 4);
+  const width = clamp(placement.width, MIN_PLACEMENT, 4);
+  const height = clamp(placement.height, MIN_PLACEMENT, 4);
   const turned = ((((placement.rotation + 180) % 360) + 360) % 360) - 180;
+  const showsX = Math.min(width, 0.01);
+  const showsY = Math.min(height, 0.01);
   return {
-    x: clamp(placement.x, -width + 0.01, 0.99),
-    y: clamp(placement.y, -height + 0.01, 0.99),
+    x: clamp(placement.x, -width + showsX, 1 - showsX),
+    y: clamp(placement.y, -height + showsY, 1 - showsY),
     width,
     height,
     rotation: Math.round(turned * 10) / 10,
