@@ -22,6 +22,7 @@ export {
   createPhoto,
   drawsVectors,
   duplicatePhoto,
+  type EditNote,
   type FlowOutcome,
   type Frame,
   freeWhereItWas,
@@ -42,6 +43,7 @@ export {
   PROJECT_EXTENSION,
   photoPorts,
   projectFile,
+  projectMaking,
   renderDocument,
   renderSteps,
   type Selection,
@@ -53,6 +55,7 @@ export {
   stepsAreHeavy,
   stepZone,
   usePhotoStore,
+  useRenderedDocument,
   zoneSpans,
 } from './entities/photo';
 // What several panels do with them.
@@ -153,6 +156,20 @@ export {
   usePicked,
 } from './features/edit-steps';
 export { startTour, useFirstVisitTour } from './features/guided-tour';
+export {
+  makingOf,
+  momentOf,
+  noteAsked,
+  pauseReplay,
+  playReplay,
+  putSampleOn,
+  sampleFile,
+  showMoment,
+  startReplay,
+  stopReplay,
+  useReplayPicture,
+  useReplayStore,
+} from './features/making';
 export {
   CANVAS_SIZES,
   type CanvasBackground,

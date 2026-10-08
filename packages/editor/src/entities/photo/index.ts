@@ -36,6 +36,7 @@ export {
 export {
   openProject,
   projectFile,
+  projectMaking,
   projectPlace,
   rememberProjectPlace,
 } from './lib/project';
@@ -57,6 +58,7 @@ export {
   usePhotoStore,
 } from './model/store';
 export type {
+  EditNote,
   Frame,
   HistoryEntry,
   Photo,

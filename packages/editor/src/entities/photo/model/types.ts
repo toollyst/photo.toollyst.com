@@ -47,7 +47,12 @@ export type HistoryEntry = {
   /** Edits with the same key close together merge into one undo step. */
   key?: string;
   at: number;
+  /** Who made it and what they said, when an agent did: a sample's making. */
+  note?: EditNote;
 };
+
+/** An agent's words on an edit: the tool it called and what it told the person. */
+export type EditNote = { tool?: string; say?: string };
 
 /** A large photo's step, computed on a smaller copy while its full-size result is pending. */
 export type StepPreview = {

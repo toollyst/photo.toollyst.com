@@ -44,6 +44,7 @@ import { type ImageAsset, releaseImageAsset } from '../../../shared/lib/image';
 import { forgetAssets } from './assets';
 import { cancelPipeline, flushPipeline, schedulePipeline } from './pipeline';
 import type {
+  EditNote,
   HistoryEntry,
   Photo,
   PhotoResults,
@@ -226,6 +227,8 @@ type PhotoActions = {
     photoId: string,
     target: { stepId: string } | { groupId: string },
   ) => void;
+  /** Notes who made the photo's last edit (an agent's tool and words). */
+  noteLastEdit: (photoId: string, note: EditNote) => void;
   /** Returns the label of what was undone. */
   undo: (photoId: string) => string | null;
   redo: (photoId: string) => string | null;
@@ -745,6 +748,21 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       edit(photoId, (photo) => toggleLock(photo, target));
     },
 
+    noteLastEdit: (photoId, note) =>
+      set((state) => {
+        const stack = state.undoStack[photoId];
+        const last = stack?.at(-1);
+        if (!stack || !last) return {};
+        return {
+          undoStack: {
+            ...state.undoStack,
+            [photoId]: [
+              ...stack.slice(0, -1),
+              { ...last, note: { ...last.note, ...note } },
+            ],
+          },
+        };
+      }),
     undo: (photoId) => travel(photoId, 'undo'),
     redo: (photoId) => travel(photoId, 'redo'),
 

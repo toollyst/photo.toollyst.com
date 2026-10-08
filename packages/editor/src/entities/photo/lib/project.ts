@@ -1,4 +1,4 @@
-import { stepAssets } from '@photo/engine-director';
+import { type Making, makingAssets, stepAssets } from '@photo/engine-director';
 import type { DocumentPlace } from '@photo/platform';
 
 import { addAsset, assetBlob } from '../model/assets';
@@ -9,6 +9,12 @@ import { packProject, projectName, unpackProject } from './project-format';
 /** Where each open photo's project file was saved or opened, for ⌘S. */
 const places = new Map<string, DocumentPlace>();
 
+/** How each sample opened from a project file was made, for its replay. */
+const makings = new Map<string, Making>();
+
+/** How the photo was made, when it opened from a sample that keeps it. */
+export const projectMaking = (photoId: string) => makings.get(photoId) ?? null;
+
 /** Where the photo's project file is, when it was saved or opened as one. */
 export const projectPlace = (photoId: string) => places.get(photoId) ?? null;
 
@@ -16,14 +22,22 @@ export function rememberProjectPlace(photoId: string, place: DocumentPlace) {
   places.set(photoId, place);
 }
 
-/** A photo as a project file (.toollyst), with every layer kept editable. */
+/**
+ * A photo as a project file (.toollyst), with every layer kept editable. A
+ * sample also keeps how it was made (`making`).
+ */
 export async function projectFile(
   photoId: string,
+  { making }: { making?: Making } = {},
 ): Promise<{ blob: Blob; name: string }> {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   const assets = new Map<string, Blob>();
-  for (const id of stepAssets(photo.steps)) {
+  const used = [
+    ...stepAssets(photo.steps),
+    ...(making ? makingAssets(making) : []),
+  ];
+  for (const id of used) {
     const blob = assetBlob(id);
     if (blob) assets.set(id, blob);
   }
@@ -38,6 +52,7 @@ export async function projectFile(
     },
     document: photo,
     assets,
+    making,
   });
   return { blob, name: projectName(photo.name) };
 }
@@ -64,6 +79,7 @@ export async function openProject(file: Blob): Promise<string> {
     // Not as a new photo: a tool waiting for one (a tool page) stays off it.
     { open: false },
   );
+  if (project.making) makings.set(photo.id, project.making);
   usePhotoStore.getState().openPhoto(photo.id);
   return photo.id;
 }
