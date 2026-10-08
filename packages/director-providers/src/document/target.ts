@@ -43,6 +43,14 @@ export function photoOf(
   };
 }
 
+/** The shape of each open photo's picture, for images that draw one whole. */
+export const pictureAspectIn =
+  (photos: readonly PhotoView[]) =>
+  (photoId: string): number => {
+    const frame = photos.find((each) => each.id === photoId)?.frame;
+    return frame ? frame.width / frame.height : 0;
+  };
+
 /** With nothing selected, an edit goes on top by itself, as an agent means it. */
 export const unselected = (photo: PhotoDocument): PhotoDocument => ({
   ...photo,

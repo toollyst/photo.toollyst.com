@@ -122,9 +122,12 @@ export {
 } from './jobs';
 export { addLayer, nextLayerName } from './layers';
 export {
+  drawnAspect,
+  drawnPlacement,
   type LayoutFinding,
   type LayoutItem,
   layoutFindings,
+  type PictureAspect,
   type PlacedItem,
   placedItems,
 } from './layout';

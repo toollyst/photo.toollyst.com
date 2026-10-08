@@ -5,7 +5,9 @@
 // pixels (contrast, colors) are measured by whoever renders.
 
 import {
+  fitAspect,
   getLayerSpec,
+  isDistorted,
   type LayerData,
   materialize,
   type Placement,
@@ -19,12 +21,59 @@ import type { PhotoDocument, Step } from './document';
 import { isStepOn, zoneSpans } from './read';
 import { turnedBounds } from './transform';
 
+/** Width over height of an open photo's picture, by id; 0 when unknown. */
+export type PictureAspect = (photoId: string) => number;
+
+/**
+ * The width over height of what a layer draws in its box when that is not
+ * the box's own: a picture drawn whole (its photo's, from `pictureAspect`)
+ * or text that fills its box (measured where text can be). 0 when it
+ * takes the box's shape.
+ */
+export function drawnAspect(
+  layer: LayerData,
+  pictureAspect?: PictureAspect,
+): number {
+  const handles = getLayerSpec(layer.kind)?.handles;
+  if (handles?.type !== 'transform') return 0;
+  const pictures = handles.shapeOf
+    ? (layer.props[handles.shapeOf] as string[] | undefined)
+    : undefined;
+  if (layer.props.fit === 'contain' && pictures?.[0]) {
+    return pictureAspect?.(pictures[0]) ?? 0;
+  }
+  return handles.aspect ? handles.aspect(layer.props) : 0;
+}
+
+/**
+ * The box a step draws in, as drawn: `box` (its stored or anchored one)
+ * fitted to the shape of what it holds, in a frame of `frame` pixels. A
+ * bent picture fills its box, whatever its shape. The canvas's handles
+ * and the layout check measure the same box.
+ */
+export function drawnPlacement(
+  step: Step,
+  box: Placement,
+  frame: Size,
+  pictureAspect?: PictureAspect,
+): Placement {
+  const tool = getTool(step.toolId);
+  const [layer] = tool ? materialize(tool, step) : [];
+  const aspect = layer ? drawnAspect(layer, pictureAspect) : 0;
+  return aspect > 0 && !isDistorted(box)
+    ? { ...box, ...fitAspect(box, aspect, frame) }
+    : box;
+}
+
 /** A step drawn in a box on the canvas, as it is drawn. */
 export type PlacedItem = {
   step: Step;
   /** Its first layer, with every prop: what it draws and how. */
   layer: LayerData;
-  /** Its box in 0–1 units of the canvas (it may reach past it), turned by `rotation`°. */
+  /**
+   * Its box as drawn (`drawnPlacement`) in 0–1 units of the canvas (it may
+   * reach past it), turned by `rotation`°.
+   */
   box: Placement;
   /** Text: the share of its box its lines run past the bottom (0 when they fit), and whether a word broke. */
   text?: { overflow: number; broken: boolean };
@@ -33,9 +82,14 @@ export type PlacedItem = {
 /**
  * What the visible layers draw in boxes, bottom to top: text, shapes,
  * images and fills placed anywhere, and text in a fixed spot (where it can
- * be measured). `frame` is the canvas in pixels, as the layers draw on it.
+ * be measured). `frame` is the canvas in pixels, as the layers draw on it;
+ * `pictureAspect` gives the shape of the photos images draw whole.
  */
-export function placedItems(photo: PhotoDocument, frame: Size): PlacedItem[] {
+export function placedItems(
+  photo: PhotoDocument,
+  frame: Size,
+  pictureAspect?: PictureAspect,
+): PlacedItem[] {
   const [start, end] = zoneSpans(photo).layer;
   return photo.steps.slice(start, end).flatMap((step): PlacedItem[] => {
     if (!isStepOn(photo, step)) return [];
@@ -44,12 +98,13 @@ export function placedItems(photo: PhotoDocument, frame: Size): PlacedItem[] {
     const [layer] = materialize(tool, step);
     if (!layer) return [];
     const handles = getLayerSpec(layer.kind)?.handles;
-    const box =
+    const stored =
       placedBox(step)?.box ??
       (handles?.type === 'transform'
         ? handles.anchor?.box(layer.props, frame)
         : null);
-    if (!box) return [];
+    if (!stored) return [];
+    const box = drawnPlacement(step, stored, frame, pictureAspect);
     if (layer.kind !== 'text') return [{ step, layer, box }];
     const fit = wrappedTextFit(layer.props, frame);
     return [

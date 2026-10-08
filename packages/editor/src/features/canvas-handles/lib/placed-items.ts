@@ -1,7 +1,5 @@
 import {
-  fitAspect,
   getLayerSpec,
-  isDistorted,
   materialize,
   type Placement,
   placementBounds,
@@ -9,6 +7,7 @@ import {
   type Rect,
   type Size,
 } from '@photo/engine';
+import { drawnPlacement as drawnBox } from '@photo/engine-director';
 import { getTool } from '@photo/engine-tools';
 import { isStepOn, type Photo, stepHandles } from '../../../entities/photo';
 
@@ -28,14 +27,7 @@ export function drawnPlacement(
 ): Placement | null {
   const handles = stepHandles(step, false, image);
   if (handles?.type !== 'transform') return null;
-  const stored = handles.value as Placement;
-  const aspect = handles.shapeOf
-    ? pictureAspect(handles.shapeOf)
-    : handles.measured;
-  // A bent picture fills its box, whatever its shape.
-  return aspect > 0 && !isDistorted(stored)
-    ? { ...stored, ...fitAspect(stored, aspect, image) }
-    : stored;
+  return drawnBox(step, handles.value as Placement, image, pictureAspect);
 }
 
 /** Whether a step changes the frame (crop, resize), so boxes before it move. */

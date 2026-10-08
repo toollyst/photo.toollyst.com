@@ -19,12 +19,13 @@ import {
   type PhotoDocument,
   type PlacedItem,
   placedItems,
+  turnedBounds,
 } from '@photo/engine-director';
 import { getTool } from '@photo/engine-tools';
 import { z } from 'zod';
 
 import type { PhotoAccess } from '../document/deps';
-import { PhotoId, photoOf } from '../document/target';
+import { PhotoId, photoOf, pictureAspectIn } from '../document/target';
 import {
   contrastRatio,
   contrastUnder,
@@ -99,23 +100,6 @@ function textPx(item: PlacedItem, frame: Size): number {
   return (Math.min(frame.width, frame.height) * Number(props.size)) / 100;
 }
 
-/** The box around an item's (maybe turned) box, 0–1 of the picture. */
-function boundsOf({ box }: PlacedItem, frame: Size) {
-  const angle = (box.rotation * Math.PI) / 180;
-  const w = box.width * frame.width;
-  const h = box.height * frame.height;
-  const cos = Math.abs(Math.cos(angle));
-  const sin = Math.abs(Math.sin(angle));
-  const width = (w * cos + h * sin) / frame.width;
-  const height = (w * sin + h * cos) / frame.height;
-  return {
-    x: box.x + box.width / 2 - width / 2,
-    y: box.y + box.height / 2 - height / 2,
-    width,
-    height,
-  };
-}
-
 const hidden = (document: PhotoDocument, ids: Set<string>): PhotoDocument => ({
   ...document,
   steps: document.steps.map((step) =>
@@ -136,6 +120,7 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
       input: z.object({ photoId: PhotoId }).describe('Which photo.'),
       run: async ({ photoId }, context) => {
         const { photo } = photoOf(deps, context, photoId);
+        const { photos } = deps.photos(context);
         const { document } = photo;
         const look = (doc: PhotoDocument) =>
           deps.pixels(
@@ -144,7 +129,7 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
           );
         const whole = await look(document);
         const { frame } = whole;
-        const items = placedItems(document, frame);
+        const items = placedItems(document, frame, pictureAspectIn(photos));
         const byId = new Map(items.map((item) => [item.step.id, item]));
         const named = (id: string) => {
           const item = byId.get(id);
@@ -178,7 +163,7 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
             const own = rgbOf(props.background);
             const measured = own
               ? contrastRatio(ink, luminance(...own))
-              : contrastUnder(under, boundsOf(item, frame), color)?.low;
+              : contrastUnder(under, turnedBounds(item.box, frame), color)?.low;
             if (measured === undefined) continue;
             // An outline of another color keeps text apart from anything.
             const outline = rgbOf(props.outline);
