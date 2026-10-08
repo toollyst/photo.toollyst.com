@@ -125,7 +125,11 @@ function stepFlares(now: number, level: number, busy: boolean) {
 /** Moves everything on to `now` (a frame's time): once per frame. */
 export function advance(now: number) {
   if (now === motion.last) return;
-  const dt = motion.last < 0 ? 0 : Math.min(0.1, (now - motion.last) / 1000);
+  // A clock that went back (another source of time) moves nothing.
+  const dt =
+    motion.last < 0
+      ? 0
+      : Math.max(0, Math.min(0.1, (now - motion.last) / 1000));
   motion.last = now;
   motion.clock += dt;
   stepVoice(dt, now);

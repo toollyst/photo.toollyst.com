@@ -76,6 +76,8 @@ describe('the motion', () => {
   });
 
   test('speaking raises the voice; rings are kept to twelve', () => {
+    // The clock may stand before the last test's made-up times.
+    advance(0);
     speak(10_000);
     const start = performance.now();
     for (let i = 1; i < 200; i++) advance(start + i * 16);
