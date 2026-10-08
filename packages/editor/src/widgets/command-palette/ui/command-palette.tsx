@@ -30,6 +30,7 @@ import {
   PencilIcon,
   Redo2Icon,
   RotateCcwIcon,
+  SplineIcon,
   SquarePlusIcon,
   SunIcon,
   Undo2Icon,
@@ -42,6 +43,13 @@ import {
   usePhotoStore,
 } from '../../../entities/photo';
 import { useAppViewStore } from '../../../features/app-view';
+import {
+  COMBINE_OPS,
+  combinableCount,
+  combineShapes,
+  convertSelectedToPath,
+  selectedShape,
+} from '../../../features/combine-shapes';
 import { useCommandPaletteStore } from '../../../features/command-palette';
 import {
   downloadAllPhotos,
@@ -53,6 +61,7 @@ import {
   LAYER_KEYS,
   type LayerAction,
   runLayerAction,
+  usePicked,
 } from '../../../features/edit-steps';
 import { startTour } from '../../../features/guided-tour';
 import {
@@ -110,6 +119,11 @@ export function CommandPalette() {
     s.activeId ? s.redoStack[s.activeId]?.at(-1)?.label : undefined,
   );
   const photoCount = usePhotoStore((s) => s.order.length);
+  const picked = usePicked((s) =>
+    photo && s.photoId === photo.id && s.ids.length > 1 ? s.ids : null,
+  );
+  // Two or more shapes picked in Layers combine into one.
+  const combining = photo && picked && combinableCount(photo, picked) > 1;
   const panes = useLayoutStore((s) => s.panes);
   // Saved recipes are read once here, so they are in ⌘K before any window lists them.
   useEffect(() => usePresetStore.getState().load(), []);
@@ -156,6 +170,29 @@ export function CommandPalette() {
                   <CommandShortcut>{LAYER_KEYS[action]}</CommandShortcut>
                 </CommandItem>
               ))}
+              {selectedShape(photo) && !picked ? (
+                <CommandItem
+                  keywords={['vector', 'outline', 'pen', '패스', '경로']}
+                  onSelect={run(() => convertSelectedToPath(photo.id))}
+                >
+                  <SplineIcon />
+                  {t('Convert to path')}
+                </CommandItem>
+              ) : null}
+              {combining
+                ? COMBINE_OPS.map(({ op, command, icon: Icon }) => (
+                    <CommandItem
+                      key={op}
+                      keywords={['combine', 'pathfinder', 'boolean', '합치기']}
+                      onSelect={run(
+                        () => void combineShapes(photo.id, picked, op),
+                      )}
+                    >
+                      <Icon />
+                      {t(command)}
+                    </CommandItem>
+                  ))
+                : null}
             </CommandGroup>
           ) : null}
 
