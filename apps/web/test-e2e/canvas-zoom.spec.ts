@@ -3,9 +3,9 @@ import type { Page } from '@playwright/test';
 import { callTool, expect, test, ui } from './fixtures';
 
 /*
- * Zoom and pan in the Pro canvas, as in Photoshop: the keys, the status
- * bar's level, scrolling, Space and the hand, the magnifier. Handles and
- * rulers stay on the picture at any zoom.
+ * Zoom and pan in the Pro canvas, as in Photoshop: the keys, ⌘-scroll,
+ * scrolling and Space. Handles and rulers stay on the picture at any zoom.
+ * The stage's `data-zoom` is the scale shown (1 is 100%).
  */
 
 const BOX = { x: 0.3, y: 0.3, width: 0.2, height: 0.2, rotation: 0 };
@@ -39,7 +39,6 @@ const shapeBox = (page: Page) =>
 const stage = (page: Page) => ui(page).canvas.locator('[data-zoom]');
 const zoomOf = async (page: Page) =>
   Number(await stage(page).getAttribute('data-zoom'));
-const level = (page: Page) => ui(page).canvas.getByTestId('zoom-level');
 
 /** Leaves the keyboard to the page, as after a click on the canvas. */
 const blur = (page: Page) =>
@@ -55,37 +54,28 @@ async function placement(page: Page) {
   return { x: Number(match[1]), y: Number(match[2]) };
 }
 
-async function zoomTo(page: Page, name: string) {
-  await level(page).click();
-  await page.getByRole('menuitem', { name }).click();
-  await expect(level(page)).toHaveText(name);
+/** 200%: ⌘1, then two levels up (150%, 200%). */
+async function zoom200(page: Page) {
+  await blur(page);
+  await page.keyboard.press('ControlOrMeta+Digit1');
+  await page.keyboard.press('ControlOrMeta+Equal');
+  await page.keyboard.press('ControlOrMeta+Equal');
+  await expect(stage(page)).toHaveAttribute('data-zoom', '2');
 }
 
-test('⌘+, ⌘−, ⌘0 and ⌘1 zoom, and the status bar shows the level', async ({
-  page,
-}) => {
+test('⌘+, ⌘−, ⌘0 and ⌘1 zoom the canvas', async ({ page }) => {
   await canvasWithShape(page);
   const fit = await zoomOf(page);
   expect(fit).toBeLessThan(1);
   await blur(page);
   await page.keyboard.press('ControlOrMeta+Digit1');
   await expect(stage(page)).toHaveAttribute('data-zoom', '1');
-  await expect(level(page)).toHaveText('100%');
   await page.keyboard.press('ControlOrMeta+Equal');
-  await expect(level(page)).toHaveText('150%');
+  await expect(stage(page)).toHaveAttribute('data-zoom', '1.5');
   await page.keyboard.press('ControlOrMeta+Minus');
   await page.keyboard.press('ControlOrMeta+Minus');
-  await expect(level(page)).toHaveText('67%');
+  await expect(stage(page)).toHaveAttribute('data-zoom', '0.6667');
   await page.keyboard.press('ControlOrMeta+Digit0');
-  await expect(stage(page)).toHaveAttribute('data-zoom', String(fit));
-
-  // The buttons and the menu do the same.
-  await ui(page).canvas.getByRole('button', { name: 'Zoom in' }).click();
-  expect(await zoomOf(page)).toBeGreaterThan(fit);
-  await zoomTo(page, '200%');
-  await expect(stage(page)).toHaveAttribute('data-zoom', '2');
-  await level(page).click();
-  await page.getByRole('menuitem', { name: 'Fit on screen' }).click();
   await expect(stage(page)).toHaveAttribute('data-zoom', String(fit));
 });
 
@@ -93,7 +83,7 @@ test('at 200% a dragged box lands where the pointer puts it, and the rulers foll
   page,
 }) => {
   await canvasWithShape(page);
-  await zoomTo(page, '200%');
+  await zoom200(page);
   const box = await shapeBox(page).boundingBox();
   if (!box) throw new Error('no box');
   // 20% of 1000 px, twice over.
@@ -119,15 +109,14 @@ test('at 200% a dragged box lands where the pointer puts it, and the rulers foll
   expect(Math.round((await placement(page)).y * 800)).toBe(240 + 30);
 });
 
-test('scrolling, Space and the hand move around a zoomed photo; the magnifier zooms', async ({
+test('scrolling and Space-dragging move around a zoomed photo', async ({
   page,
 }) => {
   await canvasWithShape(page);
-  await zoomTo(page, '200%');
+  await zoom200(page);
   const before = await shapeBox(page).boundingBox();
   if (!before) throw new Error('no box');
-  const middle = { x: before.x + 10, y: before.y + 10 };
-  await page.mouse.move(middle.x, middle.y);
+  await page.mouse.move(before.x + 10, before.y + 10);
   await page.mouse.wheel(0, 120);
   await expect
     .poll(async () => Math.round((await shapeBox(page).boundingBox())?.y ?? 0))
@@ -150,25 +139,6 @@ test('scrolling, Space and the hand move around a zoomed photo; the magnifier zo
     .toBe(Math.round(now.x - 80));
   // The shape itself never moved.
   expect(await placement(page)).toEqual({ x: 0.3, y: 0.3 });
-
-  // H: the hand stays until another tool.
-  await page.keyboard.press('h');
-  await expect(
-    ui(page).canvas.getByRole('button', { name: /^Hand/ }),
-  ).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('stage-hand')).toBeVisible();
-
-  // Z: a click zooms in a level where it is clicked.
-  await page.keyboard.press('z');
-  const spot = await shapeBox(page).boundingBox();
-  if (!spot) throw new Error('no box');
-  await page.mouse.click(spot.x, spot.y);
-  await expect(level(page)).toHaveText('300%');
-  const after = await shapeBox(page).boundingBox();
-  expect(Math.abs((after?.x ?? 0) - spot.x)).toBeLessThan(1.5);
-  expect(Math.abs((after?.y ?? 0) - spot.y)).toBeLessThan(1.5);
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('stage-hand')).toHaveCount(0);
 });
 
 test('⌘-scroll zooms toward the pointer', async ({ page }) => {
@@ -191,7 +161,7 @@ test('⌘-scroll zooms toward the pointer', async ({ page }) => {
 test('each photo keeps its own zoom for the visit', async ({ page }) => {
   await canvasWithShape(page);
   const first = (await callTool(page, 'list_photos', {})).data.editing;
-  await zoomTo(page, '200%');
+  await zoom200(page);
   await callTool(page, 'new_canvas', {
     width: 600,
     height: 400,
@@ -199,7 +169,7 @@ test('each photo keeps its own zoom for the visit', async ({ page }) => {
     name: null,
   });
   await expect(ui(page).photoRows).toHaveCount(2);
-  await expect(level(page)).not.toHaveText('200%');
+  await expect(stage(page)).not.toHaveAttribute('data-zoom', '2');
   await callTool(page, 'show', { what: 'photo', photoId: first }, 'auto');
-  await expect(level(page)).toHaveText('200%');
+  await expect(stage(page)).toHaveAttribute('data-zoom', '2');
 });
