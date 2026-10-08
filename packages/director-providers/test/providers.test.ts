@@ -702,16 +702,20 @@ describe('duplicating and renaming', () => {
 describe('the finished file', () => {
   test('comes back as an embedded file, for an agent that may look', async () => {
     const window = createMemoryWindow();
-    const { result } = await (await connect(window, 'ask')).call('export', {
+    const { call } = await connect(window, 'ask');
+    const { result } = await call('export', {
       photoId: null,
       saveFor: 'instagram',
+      format: null,
     });
     expect(result.content[0]).toMatchObject({
       type: 'resource',
       resource: { mimeType: 'image/jpeg', blob: '/9j/4AAQ' },
     });
+    await call('export', { photoId: null, saveFor: 'original', format: 'svg' });
     expect(window.exported).toEqual([
-      { photoId: 'beach.jpg', saveFor: 'instagram' },
+      { photoId: 'beach.jpg', saveFor: 'instagram', format: null },
+      { photoId: 'beach.jpg', saveFor: 'original', format: 'svg' },
     ]);
   });
 });
@@ -733,8 +737,8 @@ describe('files on the computer', () => {
             }
             return { photoId: 'opened.jpg', path };
           },
-          async saveFile(_context, photoId, path, saveFor) {
-            asked.push(`save ${photoId} ${path} ${saveFor}`);
+          async saveFile(_context, photoId, path, saveFor, format) {
+            asked.push(`save ${photoId} ${path} ${saveFor} ${format}`);
             return { path, bytes: 10 };
           },
         }),
@@ -758,11 +762,19 @@ describe('files on the computer', () => {
       photoId: null,
       path: '~/out.jpg',
       saveFor: 'small',
+      format: null,
+    });
+    await client.callTool('save_file', {
+      photoId: null,
+      path: '~/out.svg',
+      saveFor: 'original',
+      format: 'svg',
     });
     expect(asked).toEqual([
       'open ~/a.jpg',
       'open /outside/b.jpg',
-      'save beach.jpg ~/out.jpg small',
+      'save beach.jpg ~/out.jpg small null',
+      'save beach.jpg ~/out.svg original svg',
     ]);
   });
 });

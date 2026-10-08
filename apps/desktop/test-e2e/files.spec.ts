@@ -93,6 +93,7 @@ test('inside an allowed folder files open and save without asking', async ({
     photoId: null,
     path: join(folder, 'out.png'),
     saveFor: 'original',
+    format: null,
   });
   expect(saved.isError, JSON.stringify(saved.content)).toBeFalsy();
   expect(existsSync(join(folder, 'out.png'))).toBe(true);
@@ -119,6 +120,7 @@ test('anywhere else the person decides in the dialog, or says no', async ({
     photoId: null,
     path: asked,
     saveFor: 'original',
+    format: null,
   });
   expect(refused.isError).toBe(true);
   expect(JSON.stringify(refused.content)).toContain('did not allow');
@@ -130,6 +132,7 @@ test('anywhere else the person decides in the dialog, or says no', async ({
     photoId: null,
     path: asked,
     saveFor: 'original',
+    format: null,
   });
   expect(saved.structuredContent).toMatchObject({ path: chosen });
   expect(existsSync(chosen)).toBe(true);
@@ -162,6 +165,7 @@ test('a path can’t reach out of an allowed folder', async ({ launch }) => {
     photoId: null,
     path: join(allowed, '..', 'other', 'x.png'),
     saveFor: 'original',
+    format: null,
   });
   expect(sneaky.isError).toBe(true);
   expect(existsSync(join(other, 'x.png'))).toBe(false);

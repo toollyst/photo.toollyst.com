@@ -34,8 +34,8 @@ export function filesDeps(
       showCanvas();
       return { photoId, path: file.path };
     },
-    async saveFile(context, photoId, path, saveFor) {
-      const { blob } = await exportedFile(photoId, saveFor);
+    async saveFile(context, photoId, path, saveFor, format) {
+      const { blob } = await exportedFile(photoId, saveFor, format);
       const data = new Uint8Array(await blob.arrayBuffer());
       const written = await host.saveFile(context.caller.client.id, path, data);
       toast.add({

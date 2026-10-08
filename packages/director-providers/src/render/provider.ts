@@ -41,8 +41,19 @@ export type RenderDeps = Pick<DocumentDeps, 'photos'> & {
     context: ToolContext,
     photoId: string,
     saveFor: 'original' | 'instagram' | 'small',
+    format: FileFormat,
   ): Promise<ExportedFile>;
 };
+
+/** `svg`: the design as an SVG file, as Download as SVG makes it; else the usual file. */
+export type FileFormat = 'svg' | null;
+
+export const FileFormatInput = z
+  .enum(['svg'])
+  .nullable()
+  .describe(
+    'null for the file Download saves. "svg" for an SVG file: shapes, paths and color fills on top stay vectors, other layers on top (text, pictures) go in as see-through pictures of their own, and everything under them as one picture. saveFor does not size it.',
+  );
 
 /** A finished file handed to the agent. */
 export type ExportedFile = {
@@ -117,7 +128,7 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
       name: 'export',
       title: 'Get the finished file',
       description:
-        'The photo’s finished file, as Download saves it: the image in the format its export settings chose (JPEG when none), a PDF when it makes one, or a ZIP of every file when it is split. saveFor sizes the image: "original" (full size), "instagram" (1080 px wide) or "small" (for chats). What is proposed and not accepted is not in it. Returns the file as an embedded resource with its name, type and size.',
+        'The photo’s finished file, as Download saves it: the image in the format its export settings chose (JPEG when none), a PDF when it makes one, or a ZIP of every file when it is split; or, with format "svg", an SVG file of the design. saveFor sizes the image: "original" (full size), "instagram" (1080 px wide) or "small" (for chats). What is proposed and not accepted is not in it. Returns the file as an embedded resource with its name, type and size.',
       scope: 'render',
       readOnly: true,
       input: z
@@ -126,11 +137,17 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
           saveFor: z
             .enum(['original', 'instagram', 'small'])
             .describe('How big the image is; a PDF or ZIP ignores it.'),
+          format: FileFormatInput,
         })
-        .describe('Which photo, and for where.'),
-      run: async ({ photoId, saveFor }, context) => {
+        .describe('Which photo, for where, and in what format.'),
+      run: async ({ photoId, saveFor, format }, context) => {
         const { photo } = photoOf(deps, context, photoId);
-        const file = await deps.exportFile(context, photo.id, saveFor);
+        const file = await deps.exportFile(
+          context,
+          photo.id,
+          saveFor,
+          format ?? null,
+        );
         if (file.bytes > MAX_EXPORT) {
           throw new Error(
             `The file is ${Math.round(file.bytes / 1024 / 1024)} MB, more than can be handed back. Ask for saveFor "instagram" or "small", or save it where the person chooses.`,

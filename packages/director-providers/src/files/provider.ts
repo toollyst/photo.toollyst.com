@@ -15,6 +15,7 @@ import { z } from 'zod';
 
 import type { DocumentDeps } from '../document/deps';
 import { PhotoId, photoOf } from '../document/target';
+import { type FileFormat, FileFormatInput } from '../render/provider';
 
 export type FilesDeps = Pick<DocumentDeps, 'photos'> & {
   /** Reads the file through the app and opens it as a photo. */
@@ -28,6 +29,7 @@ export type FilesDeps = Pick<DocumentDeps, 'photos'> & {
     photoId: string,
     path: string,
     saveFor: 'original' | 'instagram' | 'small',
+    format: FileFormat,
   ): Promise<{ path: string; bytes: number }>;
 };
 
@@ -64,11 +66,18 @@ export const createFilesProvider = (deps: FilesDeps): Provider => ({
           saveFor: z
             .enum(['original', 'instagram', 'small'])
             .describe('How big the image is; a PDF or ZIP ignores it.'),
+          format: FileFormatInput,
         })
-        .describe('Which photo, where, and for where.'),
-      run: async ({ photoId, path, saveFor }, context) => {
+        .describe('Which photo, where, for where, and in what format.'),
+      run: async ({ photoId, path, saveFor, format }, context) => {
         const { photo } = photoOf(deps, context, photoId);
-        const saved = await deps.saveFile(context, photo.id, path, saveFor);
+        const saved = await deps.saveFile(
+          context,
+          photo.id,
+          path,
+          saveFor,
+          format ?? null,
+        );
         return jsonResult({ photoId: photo.id, ...saved });
       },
     }),

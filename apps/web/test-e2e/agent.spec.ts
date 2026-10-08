@@ -319,7 +319,7 @@ test('an agent gets the finished file, sized for where it goes', async ({
       }
     ).__photoE2E.callTool(
       'export',
-      { photoId: null, saveFor: 'original' },
+      { photoId: null, saveFor: 'original', format: null },
       'ask',
     ),
   );

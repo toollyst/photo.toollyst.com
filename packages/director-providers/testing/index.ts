@@ -30,7 +30,7 @@ export type MemoryWindow = DocumentDeps &
     /** Every edit taken, in order. */
     taken: { photoId: string; label: string }[];
     rendered: { photoId: string; longestSide: number }[];
-    exported: { photoId: string; saveFor: string }[];
+    exported: { photoId: string; saveFor: string; format: string | null }[];
     activeId: string | null;
     /** Start or Samples while no photo shows. */
     page: 'start' | 'samples';
@@ -186,8 +186,8 @@ export function createMemoryWindow(
       committed.set(photoId, back);
       return 'the last change';
     },
-    async exportFile(_context, photoId, saveFor) {
-      window.exported.push({ photoId, saveFor });
+    async exportFile(_context, photoId, saveFor, format) {
+      window.exported.push({ photoId, saveFor, format });
       return {
         name: `${photoId}-output.jpg`,
         mimeType: 'image/jpeg',
