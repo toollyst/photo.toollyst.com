@@ -1,0 +1,504 @@
+import type { PathData, PathPoint, PathXY, Subpath } from './vector-path';
+
+/*
+ * Editing a path's points, as Illustrator's pen and scissors do: add a point
+ * on a segment (the curve keeps its shape), delete one (the curve around it
+ * kept as close as one segment can), cut a path at a point, join two open
+ * ends, reverse, close and open. Pure functions on path data: each returns
+ * new data, or null when there is nothing to do.
+ */
+
+/** Which end of an open subpath. */
+export type PathEnd = 'start' | 'end';
+
+/** A segment as a cubic curve: from, its two controls, to. A line has its controls on its ends. */
+export type Cubic = [PathXY, PathXY, PathXY, PathXY];
+
+const EPSILON = 1e-6;
+
+const lerp = (a: PathXY, b: PathXY, t: number): PathXY => ({
+  x: a.x + (b.x - a.x) * t,
+  y: a.y + (b.y - a.y) * t,
+});
+
+const same = (a: PathXY, b: PathXY, tolerance = EPSILON) =>
+  Math.abs(a.x - b.x) <= tolerance && Math.abs(a.y - b.y) <= tolerance;
+
+const xy = ({ x, y }: PathXY): PathXY => ({ x, y });
+
+/** A point with its handles set; a handle on its anchor is no handle. */
+function point(
+  at: PathXY,
+  handleIn?: PathXY | null,
+  handleOut?: PathXY | null,
+) {
+  const made: PathPoint = xy(at);
+  if (handleIn && !same(handleIn, at)) made.in = xy(handleIn);
+  if (handleOut && !same(handleOut, at)) made.out = xy(handleOut);
+  return made;
+}
+
+/** How many segments a subpath has: one fewer than its points when open. */
+export const segmentCount = ({ closed, points }: Subpath) =>
+  points.length < 2 ? 0 : closed ? points.length : points.length - 1;
+
+/** Segment `index` of a subpath (from point `index` to the next) as a cubic. */
+export function segmentOf(subpath: Subpath, index: number): Cubic | null {
+  const { points } = subpath;
+  if (index < 0 || index >= segmentCount(subpath)) return null;
+  const from = points[index];
+  const to = points[(index + 1) % points.length];
+  return [from, from.out ?? from, to.in ?? to, to];
+}
+
+/** Whether a segment is straight: neither end has a handle on its side. */
+export function isStraight(subpath: Subpath, index: number) {
+  const { points } = subpath;
+  const from = points[index];
+  const to = points[(index + 1) % points.length];
+  return !from?.out && !to?.in;
+}
+
+/** The point at `t` (0–1) along a cubic. */
+export function cubicAt([p0, c1, c2, p3]: Cubic, t: number): PathXY {
+  const u = 1 - t;
+  const a = u * u * u;
+  const b = 3 * u * u * t;
+  const c = 3 * u * t * t;
+  const d = t * t * t;
+  return {
+    x: a * p0.x + b * c1.x + c * c2.x + d * p3.x,
+    y: a * p0.y + b * c1.y + c * c2.y + d * p3.y,
+  };
+}
+
+/** A cubic split at `t` (de Casteljau): the two halves draw the same curve. */
+export function splitCubic(curve: Cubic, t: number): [Cubic, Cubic] {
+  const [p0, c1, c2, p3] = curve;
+  const a = lerp(p0, c1, t);
+  const b = lerp(c1, c2, t);
+  const c = lerp(c2, p3, t);
+  const d = lerp(a, b, t);
+  const e = lerp(b, c, t);
+  const f = lerp(d, e, t);
+  return [
+    [p0, a, d, f],
+    [f, e, c, p3],
+  ];
+}
+
+const withSubpath = (
+  path: PathData,
+  index: number,
+  replace: (subpath: Subpath) => Subpath[],
+): PathData =>
+  path.flatMap((each, i) => (i === index ? replace(each) : [each]));
+
+/**
+ * A point added on segment `segment` of subpath `subpath` at `t` (0–1). On a
+ * curve its handles split the curve so it draws the same; on a straight
+ * segment it is a corner. Null when there is no such segment.
+ */
+export function addPoint(
+  path: PathData,
+  subpath: number,
+  segment: number,
+  t: number,
+): PathData | null {
+  const target = path[subpath];
+  const curve = target ? segmentOf(target, segment) : null;
+  if (!target || !curve) return null;
+  const at = Math.min(1 - 1e-4, Math.max(1e-4, t));
+  const { points } = target;
+  const fromIndex = segment;
+  const toIndex = (segment + 1) % points.length;
+  const from = points[fromIndex];
+  const to = points[toIndex];
+  if (isStraight(target, segment)) {
+    const added = xy(lerp(from, to, at));
+    const next = [...points];
+    next.splice(segment + 1, 0, added);
+    return withSubpath(path, subpath, () => [{ ...target, points: next }]);
+  }
+  const [first, second] = splitCubic(curve, at);
+  const next = points.map((each, i) => {
+    if (i === fromIndex) return point(each, each.in, first[1]);
+    if (i === toIndex) return point(each, second[2], each.out);
+    return each;
+  });
+  next.splice(segment + 1, 0, point(first[3], first[2], second[1]));
+  return withSubpath(path, subpath, () => [{ ...target, points: next }]);
+}
+
+/** Where on a path a point is closest: its subpath, segment and `t`, and how far. */
+export type PathHit = {
+  subpath: number;
+  segment: number;
+  t: number;
+  distance: number;
+};
+
+/**
+ * The place on `path` closest to `target`, measured after `map` (e.g. box
+ * units to pixels, so distances are even both ways). Null for an empty path.
+ */
+export function nearestOnPath(
+  path: PathData,
+  target: PathXY,
+  map: (point: PathXY) => PathXY = (p) => p,
+): PathHit | null {
+  let best: PathHit | null = null;
+  const at = map(target);
+  const distanceTo = (curve: Cubic, t: number) => {
+    const p = cubicAt(curve, t);
+    return Math.hypot(p.x - at.x, p.y - at.y);
+  };
+  path.forEach((subpath, s) => {
+    const count = segmentCount(subpath);
+    for (let segment = 0; segment < count; segment++) {
+      const raw = segmentOf(subpath, segment) as Cubic;
+      // An affine map keeps a cubic a cubic: map its four points.
+      const curve = raw.map(map) as Cubic;
+      const SAMPLES = 24;
+      let bestT = 0;
+      let bestD = Number.POSITIVE_INFINITY;
+      for (let i = 0; i <= SAMPLES; i++) {
+        const t = i / SAMPLES;
+        const d = distanceTo(curve, t);
+        if (d < bestD) {
+          bestD = d;
+          bestT = t;
+        }
+      }
+      // Narrow down around the best sample.
+      let step = 1 / SAMPLES;
+      for (let round = 0; round < 12; round++) {
+        step /= 2;
+        for (const t of [bestT - step, bestT + step]) {
+          if (t < 0 || t > 1) continue;
+          const d = distanceTo(curve, t);
+          if (d < bestD) {
+            bestD = d;
+            bestT = t;
+          }
+        }
+      }
+      if (!best || bestD < best.distance) {
+        best = { subpath: s, segment, t: bestT, distance: bestD };
+      }
+    }
+  });
+  return best;
+}
+
+/** Samples of a cubic, with their place (0–1) by length along the samples. */
+function samples(curves: Cubic[], count: number) {
+  const points: PathXY[] = [];
+  for (const curve of curves) {
+    for (let i = points.length ? 1 : 0; i <= count; i++) {
+      points.push(cubicAt(curve, i / count));
+    }
+  }
+  const lengths = [0];
+  for (let i = 1; i < points.length; i++) {
+    lengths.push(
+      lengths[i - 1] +
+        Math.hypot(
+          points[i].x - points[i - 1].x,
+          points[i].y - points[i - 1].y,
+        ),
+    );
+  }
+  const total = lengths.at(-1) || 1;
+  return points.map((p, i) => ({ p, u: lengths[i] / total }));
+}
+
+const unit = (from: PathXY, to: PathXY): PathXY | null => {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const length = Math.hypot(dx, dy);
+  return length > EPSILON ? { x: dx / length, y: dy / length } : null;
+};
+
+/**
+ * One cubic from `p0` to `p3` that follows `curves` (which run from p0 to
+ * p3) as closely as it can, leaving each end in the direction it left
+ * before (least squares on the handles' lengths, as Schneider's fit).
+ */
+function fitCubic(
+  p0: PathXY,
+  p3: PathXY,
+  t1: PathXY,
+  t2: PathXY,
+  curves: Cubic[],
+): Cubic {
+  const data = samples(curves, 16);
+  let c00 = 0;
+  let c01 = 0;
+  let c11 = 0;
+  let x0 = 0;
+  let x1 = 0;
+  for (const { p, u } of data) {
+    const v = 1 - u;
+    const b0 = v * v * v;
+    const b1 = 3 * v * v * u;
+    const b2 = 3 * v * u * u;
+    const b3 = u * u * u;
+    const a1 = { x: t1.x * b1, y: t1.y * b1 };
+    const a2 = { x: t2.x * b2, y: t2.y * b2 };
+    c00 += a1.x * a1.x + a1.y * a1.y;
+    c01 += a1.x * a2.x + a1.y * a2.y;
+    c11 += a2.x * a2.x + a2.y * a2.y;
+    const rest = {
+      x: p.x - (p0.x * (b0 + b1) + p3.x * (b2 + b3)),
+      y: p.y - (p0.y * (b0 + b1) + p3.y * (b2 + b3)),
+    };
+    x0 += rest.x * a1.x + rest.y * a1.y;
+    x1 += rest.x * a2.x + rest.y * a2.y;
+  }
+  const det = c00 * c11 - c01 * c01;
+  const chord = Math.hypot(p3.x - p0.x, p3.y - p0.y);
+  let alpha1 = det ? (x0 * c11 - x1 * c01) / det : 0;
+  let alpha2 = det ? (c00 * x1 - c01 * x0) / det : 0;
+  // A fit that turns a handle back on itself is worse than a plain one.
+  if (!(alpha1 > EPSILON) || !(alpha2 > EPSILON)) {
+    alpha1 = chord / 3;
+    alpha2 = chord / 3;
+  }
+  return [
+    p0,
+    { x: p0.x + t1.x * alpha1, y: p0.y + t1.y * alpha1 },
+    { x: p3.x + t2.x * alpha2, y: p3.y + t2.y * alpha2 },
+    p3,
+  ];
+}
+
+/**
+ * Point `index` of subpath `subpath` taken out. Between two curves the
+ * segment that replaces them keeps the curve as close as one cubic can;
+ * between straight segments it is straight. An open subpath's end just
+ * goes. A subpath left with one point goes whole; null when the path would
+ * have nothing left.
+ */
+export function deletePoint(
+  path: PathData,
+  subpath: number,
+  index: number,
+): PathData | null {
+  const target = path[subpath];
+  if (!target || index < 0 || index >= target.points.length) return null;
+  const { points, closed } = target;
+  const minimum = closed ? 3 : 2;
+  if (points.length <= minimum) {
+    const rest = path.filter((_, i) => i !== subpath);
+    return rest.length ? rest : null;
+  }
+  if (!closed && (index === 0 || index === points.length - 1)) {
+    const next = points.filter((_, i) => i !== index);
+    // The new end has no curve on its outer side.
+    const end = index === 0 ? 0 : next.length - 1;
+    next[end] =
+      index === 0
+        ? point(next[end], null, next[end].out)
+        : point(next[end], next[end].in, null);
+    return withSubpath(path, subpath, () => [{ ...target, points: next }]);
+  }
+  const before = (index - 1 + points.length) % points.length;
+  const after = (index + 1) % points.length;
+  const prev = points[before];
+  const gone = points[index];
+  const next = points[after];
+  const straight = !prev.out && !gone.in && !gone.out && !next.in;
+  let prevOut: PathXY | null = null;
+  let nextIn: PathXY | null = null;
+  if (!straight) {
+    const curves = [
+      [prev, prev.out ?? prev, gone.in ?? gone, gone],
+      [gone, gone.out ?? gone, next.in ?? next, next],
+    ] as Cubic[];
+    // Each end leaves the way it did: along its handle, else toward the point that goes.
+    const t1 = unit(prev, prev.out ?? gone.in ?? gone) ??
+      unit(prev, next) ?? {
+        x: 1,
+        y: 0,
+      };
+    const t2 = unit(next, next.in ?? gone.out ?? gone) ??
+      unit(next, prev) ?? {
+        x: -1,
+        y: 0,
+      };
+    const fitted = fitCubic(xy(prev), xy(next), t1, t2, curves);
+    prevOut = fitted[1];
+    nextIn = fitted[2];
+  }
+  const kept = points.map((each, i) => {
+    if (i === before) return point(each, each.in, prevOut);
+    if (i === after) return point(each, nextIn, each.out);
+    return each;
+  });
+  return withSubpath(path, subpath, () => [
+    { ...target, points: kept.filter((_, i) => i !== index) },
+  ]);
+}
+
+/**
+ * A path cut at point `index` of subpath `subpath`, as the scissors do: a
+ * closed subpath opens there (it starts and ends at that point), an open one
+ * becomes two that meet there. Null at an open subpath's end, where there is
+ * nothing to cut.
+ */
+export function cutPath(
+  path: PathData,
+  subpath: number,
+  index: number,
+): PathData | null {
+  const target = path[subpath];
+  if (!target || index < 0 || index >= target.points.length) return null;
+  const { points, closed } = target;
+  const at = points[index];
+  const head = point(at, null, at.out);
+  const tail = point(at, at.in, null);
+  if (closed) {
+    const around = [...points.slice(index + 1), ...points.slice(0, index)];
+    return withSubpath(path, subpath, () => [
+      { closed: false, points: [head, ...around, tail] },
+    ]);
+  }
+  if (index === 0 || index === points.length - 1) return null;
+  return withSubpath(path, subpath, () => [
+    { closed: false, points: [...points.slice(0, index), tail] },
+    { closed: false, points: [head, ...points.slice(index + 1)] },
+  ]);
+}
+
+/** A subpath the other way round: its points reversed, each one's handles swapped. */
+export function reverseSubpath({ closed, points }: Subpath): Subpath {
+  const swapped = points.map((each) => point(each, each.out, each.in));
+  // A closed one keeps where it starts.
+  const reversed = closed
+    ? [swapped[0], ...swapped.slice(1).reverse()]
+    : swapped.reverse();
+  return { closed, points: reversed };
+}
+
+/** The path, or one subpath of it, reversed. */
+export function reversePath(path: PathData, subpath: number | null = null) {
+  if (subpath !== null && !path[subpath]) return null;
+  return path.map((each, i) =>
+    subpath === null || i === subpath ? reverseSubpath(each) : each,
+  );
+}
+
+/** How close two ends must be (in path units) to become one point when joined. */
+const MEET = 1e-4;
+
+/**
+ * Two open ends joined, as Illustrator's Join does: a subpath's own two ends
+ * close it, ends of two subpaths make them one (the second's points follow
+ * the first's). Ends on the same spot become one point; else a segment
+ * joins them. Null when an end is not an open subpath's or both are the same.
+ */
+export function joinEnds(
+  path: PathData,
+  a: { subpath: number; end: PathEnd },
+  b: { subpath: number; end: PathEnd },
+): PathData | null {
+  const first = path[a.subpath];
+  const second = path[b.subpath];
+  if (!first || !second || first.closed || second.closed) return null;
+  if (a.subpath === b.subpath) {
+    if (a.end === b.end || first.points.length < 2) return null;
+    const points = [...first.points];
+    const start = points[0];
+    const last = points[points.length - 1];
+    if (points.length > 2 && same(start, last, MEET)) {
+      points[0] = point(start, last.in, start.out);
+      points.pop();
+    }
+    return withSubpath(path, a.subpath, () => [{ closed: true, points }]);
+  }
+  // The first ends at the join, the second starts there.
+  const lead = a.end === 'end' ? first : reverseSubpath(first);
+  const follow = b.end === 'start' ? second : reverseSubpath(second);
+  const left = lead.points;
+  const right = follow.points;
+  const meeting = left[left.length - 1];
+  const joined = same(meeting, right[0], MEET)
+    ? [
+        ...left.slice(0, -1),
+        point(meeting, meeting.in, right[0].out),
+        ...right.slice(1),
+      ]
+    : [...left, ...right];
+  const merged: Subpath = { closed: false, points: joined };
+  return path.flatMap((each, i) =>
+    i === a.subpath ? [merged] : i === b.subpath ? [] : [each],
+  );
+}
+
+/**
+ * A subpath closed (its ends joined, as `joinEnds`) or opened (its closing
+ * segment taken away). Null when it already is that way.
+ */
+export function setSubpathClosed(
+  path: PathData,
+  subpath: number,
+  closed: boolean,
+): PathData | null {
+  const target = path[subpath];
+  if (!target || target.closed === closed) return null;
+  if (closed) {
+    return joinEnds(path, { subpath, end: 'start' }, { subpath, end: 'end' });
+  }
+  const { points } = target;
+  const opened = points.map((each, i) =>
+    i === 0
+      ? point(each, null, each.out)
+      : i === points.length - 1
+        ? point(each, each.in, null)
+        : each,
+  );
+  return withSubpath(path, subpath, () => [{ closed: false, points: opened }]);
+}
+
+/** The ends of the path's open subpaths, where a pen can carry on. */
+export function openEnds(
+  path: PathData,
+): { subpath: number; end: PathEnd; point: PathPoint }[] {
+  return path.flatMap(({ closed, points }, subpath) => {
+    if (closed || points.length < 1) return [];
+    const first = points[0];
+    const last = points[points.length - 1];
+    return points.length === 1
+      ? [{ subpath, end: 'end' as const, point: last }]
+      : [
+          { subpath, end: 'start' as const, point: first },
+          { subpath, end: 'end' as const, point: last },
+        ];
+  });
+}
+
+/**
+ * An open subpath carried on from one end, as the pen does: `points` start
+ * at that end (the first one replaces it, with the handles the pen gave it)
+ * and go on from there. With `close`, the last point joins the subpath's
+ * other end. Null when that end is not an open subpath's.
+ */
+export function extendSubpath(
+  path: PathData,
+  subpath: number,
+  end: PathEnd,
+  points: PathPoint[],
+  close = false,
+): PathData | null {
+  const target = path[subpath];
+  if (!target || target.closed || !points.length) return null;
+  const lead = end === 'end' ? target : reverseSubpath(target);
+  const kept = lead.points.slice(0, -1);
+  const extended: Subpath = {
+    closed: false,
+    points: [...kept, ...points.map((each) => point(each, each.in, each.out))],
+  };
+  const next = withSubpath(path, subpath, () => [extended]);
+  return close ? (setSubpathClosed(next, subpath, true) ?? next) : next;
+}

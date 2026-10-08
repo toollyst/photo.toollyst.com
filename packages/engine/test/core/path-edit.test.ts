@@ -1,0 +1,247 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  addPoint,
+  cubicAt,
+  cutPath,
+  deletePoint,
+  extendSubpath,
+  joinEnds,
+  nearestOnPath,
+  openEnds,
+  reversePath,
+  segmentOf,
+  setSubpathClosed,
+} from '../../src/core/path-edit';
+import type { PathData, PathXY } from '../../src/core/vector-path';
+import { flatten } from './flatten';
+
+/** An S curve: two curved segments through three points. */
+const S: PathData = [
+  {
+    closed: false,
+    points: [
+      { x: 0, y: 0, out: { x: 0.2, y: -0.3 } },
+      { x: 0.5, y: 0.5, in: { x: 0.3, y: 0.3 }, out: { x: 0.7, y: 0.7 } },
+      { x: 1, y: 1, in: { x: 0.8, y: 1.3 } },
+    ],
+  },
+];
+
+const SQUARE: PathData = [
+  {
+    closed: true,
+    points: [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 1, y: 1 },
+      { x: 0, y: 1 },
+    ],
+  },
+];
+
+/** The farthest any point of `a` drawn is from `b` drawn: how far apart two paths look. */
+function apart(a: PathData, b: PathData) {
+  const pa = flatten(a).flat();
+  const pb = flatten(b).flat();
+  const near = (p: PathXY) =>
+    Math.min(...pb.map((q) => Math.hypot(p.x - q.x, p.y - q.y)));
+  return Math.max(...pa.map(near));
+}
+
+describe('adding a point', () => {
+  it('splits a curve where it is, so it draws the same', () => {
+    const added = addPoint(S, 0, 0, 0.4) as PathData;
+    expect(added[0].points).toHaveLength(4);
+    const curve = segmentOf(S[0], 0);
+    const at = cubicAt(curve as never, 0.4);
+    expect(added[0].points[1].x).toBeCloseTo(at.x, 9);
+    expect(added[0].points[1].y).toBeCloseTo(at.y, 9);
+    // Each half runs along its part of the curve exactly.
+    const first = segmentOf(added[0], 0) as never;
+    const second = segmentOf(added[0], 1) as never;
+    for (const s of [0.1, 0.5, 0.9]) {
+      const a = cubicAt(first, s);
+      const b = cubicAt(curve as never, 0.4 * s);
+      expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(1e-9);
+      const c = cubicAt(second, s);
+      const d = cubicAt(curve as never, 0.4 + 0.6 * s);
+      expect(Math.hypot(c.x - d.x, c.y - d.y)).toBeLessThan(1e-9);
+    }
+  });
+
+  it('puts a corner on a straight segment', () => {
+    const added = addPoint(SQUARE, 0, 3, 0.5) as PathData;
+    expect(added[0].points).toHaveLength(5);
+    expect(added[0].points[4]).toEqual({ x: 0, y: 0.5 });
+  });
+
+  it('finds where a click is closest on the path', () => {
+    const hit = nearestOnPath(SQUARE, { x: 0.5, y: 1.02 });
+    expect(hit).toMatchObject({ subpath: 0, segment: 2 });
+    expect(hit?.t).toBeCloseTo(0.5, 3);
+    expect(hit?.distance).toBeCloseTo(0.02, 3);
+  });
+});
+
+describe('deleting a point', () => {
+  it('keeps the curve close where two curves meet', () => {
+    const finer = addPoint(S, 0, 1, 0.5) as PathData;
+    const deleted = deletePoint(finer, 0, 2) as PathData;
+    expect(deleted[0].points).toHaveLength(3);
+    // The one curve that replaces the two stays near the line they drew.
+    expect(apart(deleted, S)).toBeLessThan(0.02);
+  });
+
+  it('keeps straight sides straight', () => {
+    const deleted = deletePoint(SQUARE, 0, 1) as PathData;
+    expect(deleted[0].points).toEqual([
+      { x: 0, y: 0 },
+      { x: 1, y: 1 },
+      { x: 0, y: 1 },
+    ]);
+  });
+
+  it('takes an open path’s end with the curve handle past it', () => {
+    const deleted = deletePoint(S, 0, 0) as PathData;
+    expect(deleted[0].points[0].in).toBeUndefined();
+    expect(deleted[0].points).toHaveLength(2);
+  });
+
+  it('takes a subpath too small to draw, or says there is nothing left', () => {
+    const two: PathData = [
+      {
+        closed: false,
+        points: [
+          { x: 0, y: 0 },
+          { x: 1, y: 1 },
+        ],
+      },
+      ...SQUARE,
+    ];
+    expect(deletePoint(two, 0, 0)).toEqual(SQUARE);
+    expect(deletePoint([two[0]], 0, 1)).toBeNull();
+  });
+});
+
+describe('cutting', () => {
+  it('opens a closed subpath at a point', () => {
+    const cut = cutPath(SQUARE, 0, 2) as PathData;
+    expect(cut).toHaveLength(1);
+    expect(cut[0].closed).toBe(false);
+    expect(cut[0].points.map(({ x, y }) => [x, y])).toEqual([
+      [1, 1],
+      [0, 1],
+      [0, 0],
+      [1, 0],
+      [1, 1],
+    ]);
+  });
+
+  it('splits an open subpath in two that meet there', () => {
+    const cut = cutPath(S, 0, 1) as PathData;
+    expect(cut).toHaveLength(2);
+    expect(cut[0].points.at(-1)).toEqual({
+      x: 0.5,
+      y: 0.5,
+      in: { x: 0.3, y: 0.3 },
+    });
+    expect(cut[1].points[0]).toEqual({
+      x: 0.5,
+      y: 0.5,
+      out: { x: 0.7, y: 0.7 },
+    });
+    expect(cutPath(S, 0, 0)).toBeNull();
+  });
+});
+
+describe('joining, reversing, closing', () => {
+  it('closes a subpath by joining its own ends', () => {
+    const open = setSubpathClosed(SQUARE, 0, false) as PathData;
+    expect(open[0].closed).toBe(false);
+    const closed = joinEnds(
+      open,
+      { subpath: 0, end: 'end' },
+      { subpath: 0, end: 'start' },
+    ) as PathData;
+    expect(closed[0]).toEqual(SQUARE[0]);
+  });
+
+  it('merges ends that meet into one point', () => {
+    const cut = cutPath(S, 0, 1) as PathData;
+    const joined = joinEnds(
+      cut,
+      { subpath: 0, end: 'end' },
+      { subpath: 1, end: 'start' },
+    ) as PathData;
+    expect(joined).toEqual(S);
+  });
+
+  it('joins two paths end to end, turning one round when needed', () => {
+    const a: PathData = [
+      {
+        closed: false,
+        points: [
+          { x: 0, y: 0 },
+          { x: 1, y: 0 },
+        ],
+      },
+    ];
+    const b: PathData = [
+      {
+        closed: false,
+        points: [
+          { x: 3, y: 0 },
+          { x: 2, y: 0 },
+        ],
+      },
+    ];
+    const joined = joinEnds(
+      [...a, ...b],
+      { subpath: 0, end: 'end' },
+      { subpath: 1, end: 'end' },
+    ) as PathData;
+    expect(joined).toHaveLength(1);
+    expect(joined[0].points.map((p) => p.x)).toEqual([0, 1, 2, 3]);
+    expect(
+      joinEnds(
+        SQUARE,
+        { subpath: 0, end: 'end' },
+        { subpath: 0, end: 'start' },
+      ),
+    ).toBeNull();
+  });
+
+  it('reverses a path and back', () => {
+    const reversed = reversePath(S) as PathData;
+    expect(reversed[0].points[0]).toEqual({
+      x: 1,
+      y: 1,
+      out: { x: 0.8, y: 1.3 },
+    });
+    expect(apart(reversed, S)).toBeLessThan(1e-9);
+    expect(reversePath(reversed)).toEqual(S);
+  });
+
+  it('carries an open path on from either end, as the pen does', () => {
+    expect(openEnds(S).map(({ end }) => end)).toEqual(['start', 'end']);
+    const longer = extendSubpath(S, 0, 'end', [
+      { x: 1, y: 1, in: { x: 0.8, y: 1.3 } },
+      { x: 2, y: 1 },
+    ]) as PathData;
+    expect(longer[0].points).toHaveLength(4);
+    expect(longer[0].points[3]).toEqual({ x: 2, y: 1 });
+    const before = extendSubpath(
+      S,
+      0,
+      'start',
+      [
+        { x: 0, y: 0 },
+        { x: -1, y: 0 },
+      ],
+      true,
+    ) as PathData;
+    expect(before[0].closed).toBe(true);
+    expect(before[0].points.at(-1)).toEqual({ x: -1, y: 0 });
+  });
+});
