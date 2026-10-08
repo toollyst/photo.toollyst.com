@@ -4,6 +4,12 @@
  */
 export type AgentMode = 'ask' | 'propose' | 'auto';
 
+/**
+ * The app an agent runs in, when this app knows it: Claude Desktop once
+ * its extension was made for the pairing.
+ */
+export type AgentApp = 'claude-desktop';
+
 /** An outside agent the person paired with this app. */
 export type PairedAgent = {
   id: string;
@@ -13,8 +19,18 @@ export type PairedAgent = {
   createdAt: number;
   /** When it last connected; null until it has. */
   lastSeenAt: number | null;
-  /** How many sessions it has open now. */
+  /**
+   * How many sessions it has open now. A session ends when the agent says
+   * so, or when the app it runs in goes away (its stream to this app drops).
+   */
   sessions: number;
+  /** The app it runs in, when known. */
+  app: AgentApp | null;
+  /**
+   * How long its app took to answer this app's last ping, in ms; null while
+   * no session can be pinged.
+   */
+  latency: number | null;
   /**
    * Folders the person lets it read and write without asking. Anywhere
    * else, the app asks with the system's open or save dialog.
@@ -29,6 +45,13 @@ export type AgentFile = {
   name: string;
   type: string;
   data: Uint8Array;
+};
+
+/** Claude Desktop on this computer, as far as the app can tell. */
+export type ClaudeDesktopCheck = {
+  /** This computer can run it: its system is new enough. */
+  supported: boolean;
+  installed: boolean;
 };
 
 /** Where agents connect, or why they can't. */
@@ -88,6 +111,13 @@ export interface AgentHost {
    * not a pairing's or nothing could open the file.
    */
   installClaudeExtension(token: string): Promise<void>;
+  /** Whether Claude Desktop is installed, and whether this computer runs it. */
+  findClaudeDesktop(): Promise<ClaudeDesktopCheck>;
+  /**
+   * Opens Claude Desktop, or brings it forward. Rejects when it is not
+   * installed or did not open.
+   */
+  openClaudeDesktop(): Promise<void>;
   /** Told whenever the agents or their sessions change. Returns how to stop. */
   onChange(listener: () => void): () => void;
   /** Takes the sessions agents open, until the returned function is called. */

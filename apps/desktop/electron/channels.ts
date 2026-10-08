@@ -40,6 +40,10 @@ export const CHANNELS = {
     saveFile: 'agents:save-file',
     /** window → main: make Claude Desktop's extension for a token and open it. */
     installClaudeExtension: 'agents:install-claude-extension',
+    /** window → main: is Claude Desktop installed, can this Mac run it. */
+    findClaudeDesktop: 'agents:find-claude-desktop',
+    /** window → main: open Claude Desktop. */
+    openClaudeDesktop: 'agents:open-claude-desktop',
     /** main → window: the agents or their sessions changed. */
     changed: 'agents:changed',
     /** main → window: the menu asks for Connections. */

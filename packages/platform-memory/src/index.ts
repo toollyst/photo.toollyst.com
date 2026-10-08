@@ -4,6 +4,7 @@
 import type {
   AgentHost,
   AgentSessions,
+  ClaudeDesktopCheck,
   Clipboard,
   DocumentFiles,
   DocumentPlace,
@@ -133,16 +134,27 @@ export function createMemoryClipboard(): Clipboard & { text: string } {
 /**
  * Pairings kept in memory, with no listener: `connect` stands in for an
  * agent opening a session with its token, as the desktop app's localhost
- * endpoint does.
+ * endpoint does. Claude Desktop is what `claudeDesktop` says (installed,
+ * unless told otherwise), and opening it only counts.
  */
-export function createMemoryAgentHost(): AgentHost & {
+export type MemoryAgentHost = AgentHost & {
   /** The agents the Claude Desktop extension was installed for, in order. */
   installed: string[];
+  /** Claude Desktop on the "computer": change it to look again. */
+  claudeDesktop: ClaudeDesktopCheck;
+  /** How many times Claude Desktop was opened. */
+  openedClaudeDesktop: number;
   connect(token: string): Promise<{
     send(message: unknown): Promise<unknown>;
     close(): void;
   }>;
-} {
+};
+
+export function createMemoryAgentHost({
+  claudeDesktop = { supported: true, installed: true },
+}: {
+  claudeDesktop?: ClaudeDesktopCheck;
+} = {}): MemoryAgentHost {
   let agents: PairedAgent[] = [];
   const tokens = new Map<string, string>();
   const listeners = new Set<() => void>();
@@ -168,8 +180,10 @@ export function createMemoryAgentHost(): AgentHost & {
     changed();
   };
   const installed: string[] = [];
-  return {
+  const host: MemoryAgentHost = {
     installed,
+    claudeDesktop,
+    openedClaudeDesktop: 0,
     endpoint: async () => ({ url: 'memory://agents' }),
     agents: async () => agents,
     async pair(name, mode) {
@@ -180,6 +194,8 @@ export function createMemoryAgentHost(): AgentHost & {
         createdAt: Date.now(),
         lastSeenAt: null,
         sessions: 0,
+        app: null,
+        latency: null,
         folders: [],
       };
       const token = `memory-${crypto.randomUUID()}`;
@@ -231,6 +247,14 @@ export function createMemoryAgentHost(): AgentHost & {
       const id = tokens.get(token);
       if (!id) throw new Error('No agent is paired with this token.');
       installed.push(id);
+      update(id, { app: 'claude-desktop' });
+    },
+    findClaudeDesktop: async () => ({ ...host.claudeDesktop }),
+    async openClaudeDesktop() {
+      if (!host.claudeDesktop.installed) {
+        throw new Error('Claude Desktop is not installed.');
+      }
+      host.openedClaudeDesktop += 1;
     },
     onChange(listener) {
       listeners.add(listener);
@@ -253,17 +277,22 @@ export function createMemoryAgentHost(): AgentHost & {
       update(id, {
         lastSeenAt: Date.now(),
         sessions: (agent?.sessions ?? 0) + 1,
+        latency: 0,
       });
       return {
         send: (message) => sessions.message(session, message),
         close() {
           sessions.close(session);
           const now = agents.find((candidate) => candidate.id === id);
-          if (now) update(id, { sessions: now.sessions - 1 });
+          if (now) {
+            const sessions = now.sessions - 1;
+            update(id, { sessions, latency: sessions ? now.latency : null });
+          }
         },
       };
     },
   };
+  return host;
 }
 
 /** Files the system opens, by hand: `open` stands in for Finder or the menu. */
