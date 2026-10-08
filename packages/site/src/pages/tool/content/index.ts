@@ -13,6 +13,7 @@ import { blurBackground } from './blur-background';
 import { blurFace } from './blur-face';
 import { blurImage } from './blur-image';
 import { carouselSplitter } from './carousel-splitter';
+import { centerProductPhoto } from './center-product-photo';
 import { changeBackgroundColor } from './change-background-color';
 import { changeHue } from './change-hue';
 import { circleCrop } from './circle-crop';
@@ -89,6 +90,7 @@ export const toolPageContent: Readonly<Record<string, ToolPageContent>> = {
   'blur-image': blurImage,
   'carousel-splitter': carouselSplitter,
   'change-background-color': changeBackgroundColor,
+  'center-product-photo': centerProductPhoto,
   'change-hue': changeHue,
   'circle-crop': circleCrop,
   collage: collage,

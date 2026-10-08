@@ -40,6 +40,14 @@ export const tools: Messages = {
   'Change Background Color': '배경색 바꾸기',
   'Replace the background of a photo with white or any color. AI finds the person or object on your device.':
     '사진의 배경을 흰색이나 원하는 색으로 바꿉니다. AI가 기기에서 사람이나 물체를 찾습니다.',
+  'Center Product Photo': '제품 사진 가운데 맞추기',
+  'Center the product in a square or any ratio with the same margin on every side, at the size Amazon, Etsy or Naver Smartstore asks for. AI finds the product on your device.':
+    '제품을 정사각형이나 원하는 비율 가운데에 사방 같은 여백으로 놓고, 아마존·Etsy·네이버 스마트스토어가 요구하는 크기로 맞춥니다. AI가 기기에서 제품을 찾습니다.',
+  'No resize': '크기 그대로',
+  'Amazon · 2000×2000': '아마존 · 2000×2000',
+  'Etsy · 2667×2000': 'Etsy · 2667×2000',
+  'Naver Smartstore · 1000×1000': '네이버 스마트스토어 · 1000×1000',
+  '{shape} · {margin}% margin': '{shape} · 여백 {margin}%',
   'Resize for Social Media': 'SNS용 크기 조절',
   'Fit a photo to the exact size Instagram, TikTok, YouTube, X, Facebook, LinkedIn or Pinterest expects. Crop to fill, or keep the whole photo with padding.':
     'Instagram, TikTok, YouTube, X, Facebook, LinkedIn, Pinterest가 요구하는 정확한 크기에 사진을 맞춥니다. 잘라서 채우거나, 여백을 두고 사진 전체를 유지할 수 있습니다.',
@@ -659,6 +667,12 @@ export const tools: Messages = {
   'White Background': '흰색 배경',
   'The product cut out onto plain white, at most 1600 px, as marketplaces ask.':
     '오픈마켓이 요구하는 대로 상품을 오려 흰 배경에 놓고 최대 1600 px로 줄입니다.',
+  'Marketplace Ready': '오픈마켓 대표 이미지',
+  'The product cut out onto pure white, centred in a square with the same margin in every photo, a soft shadow under it, at 2000×2000 for Amazon (or Etsy’s or Smartstore’s size).':
+    '제품을 오려 순백색 위에 놓고, 사진마다 같은 여백으로 정사각형 가운데에 맞춘 뒤 아래에 부드러운 그림자를 넣어 아마존용 2000×2000(또는 Etsy·스마트스토어 크기)으로 만듭니다.',
+  Marketplace: '마켓',
+  Tight: '좁게',
+  Roomy: '넉넉하게',
   'ID Photo': '증명사진',
   'A white background and the 35 × 45 mm passport size, at 300 dpi.':
     '흰색 배경에 35 × 45 mm 여권 규격, 300 dpi로 만듭니다.',
