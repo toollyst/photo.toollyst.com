@@ -17,6 +17,8 @@ export {
   modelBytes,
   modelItem,
   onWebgpu,
+  REAL_ESRGAN_PLUS,
+  REALESR_GENERAL,
   U2NETP,
 } from './catalog';
 export {

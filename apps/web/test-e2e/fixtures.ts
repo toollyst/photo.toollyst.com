@@ -384,7 +384,8 @@ async function keepModelFiles(page: Page, files: KeptFile[]) {
 /**
  * A stand-in for ONNX Runtime Web (jsDelivr) for the models it runs. The
  * subject models call the left half of the picture the subject; the remove
- * model fills the hole with the average color around it. `delay` holds the
+ * model fills the hole with the average color around it; the upscale models
+ * draw each pixel as a block (nearest neighbour). `delay` holds the
  * runtime back.
  */
 async function standInOnnx(page: Page, delay = 0) {
@@ -423,8 +424,23 @@ async function standInOnnx(page: Page, delay = 0) {
             for (let c = 0; c < 3; c++) data.fill((sum[c] / (seen || 1)) * 255, c * count, (c + 1) * count);
             return { output: { data, dims: image.dims } };
           };
+          // Upscale: nearest neighbour, the model's scale times larger.
+          const larger = (scale) => ({ input }) => {
+            const [, , h, w] = input.dims;
+            const data = new Float32Array(3 * h * scale * w * scale);
+            const plane = h * scale * w * scale;
+            for (let c = 0; c < 3; c++)
+              for (let y = 0; y < h * scale; y++)
+                for (let x = 0; x < w * scale; x++)
+                  data[c * plane + y * w * scale + x] =
+                    input.data[c * h * w + Math.floor(y / scale) * w + Math.floor(x / scale)];
+            return { output: { data, dims: [1, 3, h * scale, w * scale] } };
+          };
           // Each model by its id, which keepModelFiles writes at the file's start.
           const MODELS = {
+            'realesrgan-plus-x2-x4-f16-1#0': { inputNames: ['input'], outputNames: ['output'], run: larger(2) },
+            'realesrgan-plus-x2-x4-f16-1#1': { inputNames: ['input'], outputNames: ['output'], run: larger(4) },
+            'realesr-general-x4v3-1': { inputNames: ['input'], outputNames: ['output'], run: larger(4) },
             'birefnet-lite-1024-f16-1': { inputNames: ['input'], outputNames: ['mask'], run: subject },
             'u2netp-320-1': { inputNames: ['input'], outputNames: ['mask'], run: subject },
             'lama-512-f32-1': { inputNames: ['image', 'mask'], outputNames: ['output'], run: remove },
@@ -470,6 +486,15 @@ export async function stubCutoutModel(
 export async function stubEraseModel(page: Page) {
   await standInOnnx(page);
   await keepModelFiles(page, keptItem('erase'));
+}
+
+/**
+ * The upscale models (each device's own), kept on the device, over the
+ * stand-in runtime: nearest neighbour, so an edge stays where it was.
+ */
+export async function stubUpscaleModel(page: Page) {
+  await standInOnnx(page);
+  await keepModelFiles(page, keptItem('upscale'));
 }
 
 /**

@@ -457,6 +457,20 @@ export const engine: Messages = {
   'Softens the image, everywhere or only inside or outside a frame.':
     '이미지를 흐리게 합니다. 전체에, 또는 프레임 안쪽이나 바깥쪽에만 적용합니다.',
 
+  // upscale
+  Upscale: '업스케일',
+  'Makes the image 2 or 4 times larger with an AI model that runs on the device, drawing real detail instead of blur.':
+    '기기에서 실행되는 AI 모델로 이미지를 2배나 4배로 키웁니다. 흐릿하게 늘리지 않고 실제 디테일을 그립니다.',
+  '2× keeps the most natural texture. 4× for very small photos.':
+    '2×가 질감을 가장 자연스럽게 지킵니다. 아주 작은 사진에는 4×를 쓰세요.',
+  'Loading the upscaler…': '업스케일 모델 불러오는 중…',
+  'Upscaling…': '업스케일하는 중…',
+  'Upscaling… a quarter done': '업스케일하는 중… 4분의 1 완료',
+  'Upscaling… half done': '업스케일하는 중… 절반 완료',
+  'Upscaling… almost done': '업스케일하는 중… 거의 완료',
+  'Couldn’t load the upscaler. Check your connection and try again.':
+    '업스케일 모델을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
+
   // cutout
   Cutout: '배경 제거',
   'Finds the main subject with an AI model that runs on the device, then clears, recolors or blurs the background.':

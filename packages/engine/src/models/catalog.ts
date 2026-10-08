@@ -162,6 +162,69 @@ export const LAMA: ModelEntry = {
   ],
 };
 
+/** Where Real-ESRGAN's weights and its license come from (BSD-3-Clause). */
+const REAL_ESRGAN_LICENSE =
+  'https://github.com/xinntao/Real-ESRGAN/blob/a4abfb2979a7bbff3f69f58f58ae324608821e27/LICENSE';
+
+/**
+ * Real-ESRGAN x2plus and x4plus (BSD-3-Clause; ONNX converted 1:1 from the
+ * release weights, float16 weights): the ×2 file and the ×4 file, each
+ * trained for its scale. Natural detail and skin texture, JPEG blocks and
+ * noise cleaned; about 7 s (×2) and 28 s (×4) per megapixel of the photo
+ * on an Apple M-series GPU. Too slow on the CPU (minutes per megapixel),
+ * so it needs WebGPU.
+ */
+export const REAL_ESRGAN_PLUS: ModelEntry = {
+  id: 'realesrgan-plus-x2-x4-f16-1',
+  item: 'upscale',
+  model: 'Real-ESRGAN x2plus and x4plus (float16)',
+  license: 'BSD-3-Clause',
+  licenseUrl: REAL_ESRGAN_LICENSE,
+  runner: 'onnx',
+  needs: ['webgpu'],
+  files: [
+    {
+      name: 'x2.onnx',
+      url: 'https://huggingface.co/skillsafe-ai/realesrgan-x2plus/resolve/8166b63ed4baafea3c2867a01050c6af919527d7/model_fp16.onnx',
+      sha256:
+        '382dc047b478d71200ff76e9fdb920953106a8ac63380ca7370aba357c44cc5f',
+      bytes: 33_771_615,
+    },
+    {
+      name: 'x4.onnx',
+      url: 'https://huggingface.co/skillsafe-ai/realesrgan-x4plus/resolve/107475e49b7d46412cc966481efccc3500955801/model_fp16.onnx',
+      sha256:
+        '38fe853c9cd8e1d6fd0ff387f2d43c51c1352feb9d7b3e2533d4c07b1b932f68',
+      bytes: 33_754_617,
+    },
+  ],
+};
+
+/**
+ * Real-ESRGAN realesr-general-x4v3 (BSD-3-Clause), the small ×4 model (×2 is
+ * its ×4 halved, as upstream does): runs on every device, about a minute
+ * per megapixel on the CPU and 10 s on WebGPU. Sharper and flatter than
+ * x2plus / x4plus, with less texture.
+ */
+export const REALESR_GENERAL: ModelEntry = {
+  id: 'realesr-general-x4v3-1',
+  item: 'upscale',
+  model: 'Real-ESRGAN general x4v3',
+  license: 'BSD-3-Clause',
+  licenseUrl: REAL_ESRGAN_LICENSE,
+  runner: 'onnx',
+  faster: ['webgpu'],
+  files: [
+    {
+      name: 'model.onnx',
+      url: 'https://huggingface.co/skillsafe-ai/realesr-general-x4v3/resolve/042a40bc4c918349ad3e2e607a68ae509a4c27b5/model.onnx',
+      sha256:
+        'a946f7a9397021b9b6b7e71df3d2821b04cc09ff244423b7ca79cb191ce4a00e',
+      bytes: 4_866_428,
+    },
+  ],
+};
+
 /** Every item, in the order a list of downloads shows them. */
 export const MODEL_ITEMS: readonly ModelItem[] = [
   {
@@ -184,6 +247,13 @@ export const MODEL_ITEMS: readonly ModelItem[] = [
     does: 'Remove people and things, filling where they were',
     features: ['Remove Tool', 'Content-Aware Fill'],
     models: [LAMA],
+  },
+  {
+    id: 'upscale',
+    name: 'Upscale',
+    does: 'Make small photos larger with real detail',
+    features: ['Super Resolution', 'Preserve Details 2.0'],
+    models: [REAL_ESRGAN_PLUS, REALESR_GENERAL],
   },
 ];
 

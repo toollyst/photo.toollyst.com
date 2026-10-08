@@ -70,6 +70,7 @@ import { socialMediaSize } from './social-media-size';
 import { tiltShift } from './tilt-shift';
 import { tintPhoto } from './tint-photo';
 import { toneCurve } from './tone-curve';
+import { upscaleImage } from './upscale-image';
 import { vhsEffect } from './vhs-effect';
 import { watermark } from './watermark';
 import { webpToJpg } from './webp-to-jpg';
@@ -150,6 +151,7 @@ export const toolPageContent: Readonly<Record<string, ToolPageContent>> = {
   'social-media-size': socialMediaSize,
   'tilt-shift': tiltShift,
   'tint-photo': tintPhoto,
+  'upscale-image': upscaleImage,
   'vhs-effect': vhsEffect,
   watermark: watermark,
   'webp-to-jpg': webpToJpg,

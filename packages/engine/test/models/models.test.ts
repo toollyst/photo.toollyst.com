@@ -14,6 +14,8 @@ import {
   modelItem,
   modelPath,
   onWebgpu,
+  REAL_ESRGAN_PLUS,
+  REALESR_GENERAL,
   U2NETP,
 } from '../../src/models';
 import { sha256 } from '../../src/models/fetch';
@@ -69,6 +71,12 @@ describe('the model catalog', () => {
     expect(currentModel(cutout, { webgpu: true })).toBe(BIREFNET_LITE);
     expect(currentModel(cutout, { webgpu: false })).toBe(U2NETP);
     expect(currentModel(cutout)).toBe(U2NETP);
+    // Upscaling: the model per scale on WebGPU, the small one on any device.
+    const upscale = modelItem('upscale');
+    if (!upscale) throw new Error('No upscale item.');
+    expect(currentModel(upscale, { webgpu: true })).toBe(REAL_ESRGAN_PLUS);
+    expect(currentModel(upscale)).toBe(REALESR_GENERAL);
+    expect(onWebgpu(REALESR_GENERAL, { webgpu: true })).toBe(true);
   });
 
   it('runs a model on WebGPU when it needs it, or runs faster there and the device has it', () => {

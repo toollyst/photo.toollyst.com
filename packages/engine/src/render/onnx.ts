@@ -59,18 +59,22 @@ function runtime(gpu: boolean): Promise<Ort> {
 
 type Loaded = { ort: Ort; session: Session; model: string };
 
+/** Sessions by item and file: `<item>#<file>`. */
 const sessions = new Map<string, Promise<Loaded>>();
 
 /**
  * The item's model ready to run on this device: which model it is (its id),
- * the runtime and the session. `loading` is said while it loads.
+ * the runtime and the session. `loading` is said while it loads. A model of
+ * more than one graph (one per scale) runs its `file`th file.
  */
 export function onnxSession(
   item: string,
   status: (message: string) => void,
   loading: string,
+  file = 0,
 ): Promise<Loaded> {
-  let pending = sessions.get(item);
+  const key = `${item}#${file}`;
+  let pending = sessions.get(key);
   if (!pending) {
     status(loading);
     pending = (async () => {
@@ -79,7 +83,9 @@ export function onnxSession(
       const entry = modelById(model);
       const gpu = Boolean(entry && onWebgpu(entry, await workerAbilities()));
       const ort = await runtime(gpu);
-      const session = await ort.InferenceSession.create(files[0], {
+      const bytes = files[file];
+      if (!bytes) throw new Error('The model has no such file.');
+      const session = await ort.InferenceSession.create(bytes, {
         executionProviders: gpu ? ['webgpu'] : ['wasm'],
         // The graph's own notes (unused constants, CPU shape ops) are warnings
         // ONNX Runtime prints as console errors; only errors are.
@@ -87,17 +93,19 @@ export function onnxSession(
       });
       return { ort, session, model };
     })();
-    sessions.set(item, pending);
-    pending.catch(() => sessions.delete(item));
+    sessions.set(key, pending);
+    pending.catch(() => sessions.delete(key));
   }
   return pending;
 }
 
-/** Lets an item's session go: its model was removed or updated. */
+/** Lets an item's sessions go: its model was removed or updated. */
 export async function dropSession(item: string) {
-  const pending = sessions.get(item);
-  sessions.delete(item);
+  const pending = [...sessions].filter(([key]) => key.startsWith(`${item}#`));
+  for (const [key] of pending) sessions.delete(key);
   forgetModel(item);
-  const loaded = await pending?.catch(() => null);
-  await loaded?.session.release?.().catch(() => undefined);
+  for (const [, session] of pending) {
+    const loaded = await session.catch(() => null);
+    await loaded?.session.release?.().catch(() => undefined);
+  }
 }

@@ -44,6 +44,7 @@ import { renderSplit } from './split/render';
 import { renderText } from './text/render';
 import { renderTone } from './tone/render';
 import { renderTransform } from './transform/render';
+import { renderUpscale } from './upscale/render';
 import { renderVignette } from './vignette/render';
 
 /** Worker only. One renderer per layer kind; the type keeps the two lists in sync. */
@@ -53,6 +54,7 @@ export const renderers: {
   crop: renderCrop,
   transform: renderTransform,
   resize: renderResize,
+  upscale: renderUpscale,
   border: renderBorder,
   framing: renderFraming,
   collage: renderCollage,
