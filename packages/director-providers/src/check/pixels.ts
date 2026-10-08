@@ -2,14 +2,9 @@
 // 4): its main colors, its tones, and how well text of a color reads on a
 // part of it. Pure functions over RGBA bytes, so they run anywhere.
 
-import type { Rect } from '@photo/engine';
+import { palette as mainColors, type Pixels, type Rect } from '@photo/engine';
 
-/** A picture's pixels: RGBA, row by row. */
-export type Pixels = {
-  width: number;
-  height: number;
-  data: Uint8ClampedArray | Uint8Array;
-};
+export type { Pixels };
 
 const linear = (channel: number) => {
   const value = channel / 255;
@@ -39,41 +34,16 @@ export function rgbOf(color: unknown): [number, number, number] | null {
     : null;
 }
 
-const hex = (value: number) => Math.round(value).toString(16).padStart(2, '0');
-
 const oneDecimal = (value: number) => Math.round(value * 10) / 10;
 
 /**
- * The main colors of the visible pixels, most first, as "#rrggbb 62%": up
- * to `count` of them, each at least 2% of the picture. Near colors count as
- * one (16 levels a channel), shown as their average.
+ * The main colors of the visible pixels, most first, as "#rrggbb 62%": the
+ * engine's `palette`, said in a few characters for an agent.
  */
-export function palette(pixels: Pixels, count = 5): string[] {
-  const { data } = pixels;
-  const buckets = new Map<number, [number, number, number, number]>();
-  let seen = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] < 128) continue;
-    const key =
-      ((data[i] >> 4) << 8) | ((data[i + 1] >> 4) << 4) | (data[i + 2] >> 4);
-    const bucket = buckets.get(key) ?? [0, 0, 0, 0];
-    bucket[0] += data[i];
-    bucket[1] += data[i + 1];
-    bucket[2] += data[i + 2];
-    bucket[3] += 1;
-    buckets.set(key, bucket);
-    seen += 1;
-  }
-  if (!seen) return [];
-  return [...buckets.values()]
-    .sort((a, b) => b[3] - a[3])
-    .filter(([, , , n]) => n / seen >= 0.02)
-    .slice(0, count)
-    .map(
-      ([r, g, b, n]) =>
-        `#${hex(r / n)}${hex(g / n)}${hex(b / n)} ${Math.round((n / seen) * 100)}%`,
-    );
-}
+export const palette = (pixels: Pixels, count = 5): string[] =>
+  mainColors(pixels, count).map(
+    ({ color, share }) => `${color} ${Math.round(share * 100)}%`,
+  );
 
 /** How light the picture is, in percents of the visible pixels. */
 export type Tone = {

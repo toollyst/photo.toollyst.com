@@ -54,6 +54,8 @@ const bridge: DesktopBridge = {
     forget: (path) => ipcRenderer.invoke(CHANNELS.photos.forget, path),
   },
   writeClipboard: (text) => ipcRenderer.invoke(CHANNELS.writeClipboard, text),
+  writeClipboardImage: (png) =>
+    ipcRenderer.invoke(CHANNELS.writeClipboardImage, png),
   onMenuCommand(listener) {
     menuListeners.add(listener);
     for (const command of earlyCommands.splice(0)) listener(command);

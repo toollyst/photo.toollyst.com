@@ -1,0 +1,29 @@
+{
+  "name": "@photo/editor-beginner",
+  "private": true,
+  "type": "module",
+  "description": "The Beginner editor: the photo on a dot grid, a layer stack, a dock, a bar beside what is selected, and sheets to add things, give the photo a look and export it.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@photo/editor": "workspace:*",
+    "@photo/engine": "workspace:*",
+    "@photo/engine-director": "workspace:*",
+    "@photo/engine-tools": "workspace:*",
+    "@photo/ui": "workspace:*",
+    "@photo/ui-fields": "workspace:*",
+    "lucide-react": "^1.48.0",
+    "react": "19.3.0",
+    "zustand": "^5.0.15"
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0"
+  }
+}

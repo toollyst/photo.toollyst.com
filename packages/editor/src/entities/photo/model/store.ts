@@ -143,7 +143,8 @@ type PhotoActions = {
    * Adds several steps at once, e.g. a preset, after the selected step (or at
    * the end). One undo removes them all. Unknown tools are skipped. A Quick
    * group (`group.quick`) replaces the photo's last one, in its place, or goes
-   * last, and leaves the output selected.
+   * last, and leaves the output selected. `under` puts them right on the
+   * photo, under every layer (engine-director's `applySteps`).
    */
   applySteps: (
     photoId: string,
@@ -151,6 +152,7 @@ type PhotoActions = {
     label: string,
     options?: {
       group?: Pick<StepGroup, 'name' | 'presetId' | 'quick' | 'strength'>;
+      under?: boolean;
     },
   ) => void;
   /**
@@ -674,6 +676,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           steps,
           label,
           group: options.group,
+          under: options.under,
           others: othersOf(photoId),
         }),
       );

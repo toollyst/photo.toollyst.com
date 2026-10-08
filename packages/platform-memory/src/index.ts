@@ -121,11 +121,18 @@ export function createMemoryDocumentFiles(): {
   };
 }
 
-export function createMemoryClipboard(): Clipboard & { text: string } {
+export function createMemoryClipboard(): Clipboard & {
+  text: string;
+  image: Blob | null;
+} {
   const clipboard = {
     text: '',
+    image: null as Blob | null,
     async writeText(text: string) {
       clipboard.text = text;
+    },
+    async writeImage(png: Blob) {
+      clipboard.image = png;
     },
   };
   return clipboard;

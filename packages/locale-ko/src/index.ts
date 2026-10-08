@@ -4,6 +4,7 @@
 // a text in the code has no Korean, or two files disagree about one.
 
 import { distributionWeb } from './distribution-web';
+import { editorBeginner } from './editor-beginner';
 import { editorCanvas } from './editor-canvas';
 import { editorForms } from './editor-forms';
 import { editorHome } from './editor-home';
@@ -36,6 +37,7 @@ export const koSets = {
   'editor-quick': editorQuick,
   'editor-samples': editorSamples,
   'editor-tools': editorTools,
+  'editor-beginner': editorBeginner,
   'distribution-web': distributionWeb,
   site,
   engine,

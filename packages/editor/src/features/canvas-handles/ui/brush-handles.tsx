@@ -24,6 +24,11 @@ type BrushHandlesProps = {
   label: string;
   /** Called once per stroke, when the pointer lifts. */
   onStroke: (strokes: Stroke[]) => void;
+  /**
+   * The brush's own bar (paint or erase, size) at the bottom. Left out, it
+   * shows; a screen that sets the brush elsewhere hides it.
+   */
+  bar?: boolean;
 };
 
 /** Points closer than this (in 0–1 of the shorter side) add nothing to a stroke. */
@@ -43,6 +48,7 @@ export function BrushHandles({
   image,
   label,
   onStroke,
+  bar = true,
 }: BrushHandlesProps) {
   const t = useT();
   const areaRef = useRef<HTMLDivElement>(null);
@@ -168,55 +174,57 @@ export function BrushHandles({
           }}
         />
       ) : null}
-      <div
-        data-testid="brush-bar"
-        className="absolute bottom-2 left-1/2 flex w-max -translate-x-1/2 cursor-default items-center gap-2 rounded-full border bg-background/95 p-1 pr-3 shadow-md"
-        onPointerDown={(event) => event.stopPropagation()}
-        onPointerMove={(event) => {
-          event.stopPropagation();
-          setCursor(null);
-        }}
-      >
-        <ToggleGroup
-          aria-label={t('Brush')}
-          variant="outline"
-          size="sm"
-          spacing={0}
-          value={[erase ? 'erase' : 'paint']}
-          onValueChange={(next) => {
-            if (next[0]) setErase(next[0] === 'erase');
+      {bar ? (
+        <div
+          data-testid="brush-bar"
+          className="absolute bottom-2 left-1/2 flex w-max -translate-x-1/2 cursor-default items-center gap-2 rounded-full border bg-background/95 p-1 pr-3 shadow-md"
+          onPointerDown={(event) => event.stopPropagation()}
+          onPointerMove={(event) => {
+            event.stopPropagation();
+            setCursor(null);
           }}
         >
-          <ToggleGroupItem
-            value="paint"
-            title={t('Paint (X swaps)')}
-            className="rounded-l-full whitespace-nowrap aria-pressed:bg-brand/10 aria-pressed:text-brand"
+          <ToggleGroup
+            aria-label={t('Brush')}
+            variant="outline"
+            size="sm"
+            spacing={0}
+            value={[erase ? 'erase' : 'paint']}
+            onValueChange={(next) => {
+              if (next[0]) setErase(next[0] === 'erase');
+            }}
           >
-            <BrushIcon />
-            {t('Paint')}
-          </ToggleGroupItem>
-          <ToggleGroupItem
-            value="erase"
-            title={t('Erase (X swaps)')}
-            className="rounded-r-full whitespace-nowrap aria-pressed:bg-brand/10 aria-pressed:text-brand"
-          >
-            <EraserIcon />
-            {t('Erase')}
-          </ToggleGroupItem>
-        </ToggleGroup>
-        <Slider
-          aria-label={t('Brush size')}
-          title={t('Brush size ([ and ])')}
-          value={[size]}
-          min={BRUSH_SIZE.min}
-          max={BRUSH_SIZE.max}
-          step={1}
-          onValueChange={(next) =>
-            setSize(Array.isArray(next) ? next[0] : next)
-          }
-          className="shrink-0 data-horizontal:w-20"
-        />
-      </div>
+            <ToggleGroupItem
+              value="paint"
+              title={t('Paint (X swaps)')}
+              className="rounded-l-full whitespace-nowrap aria-pressed:bg-brand/10 aria-pressed:text-brand"
+            >
+              <BrushIcon />
+              {t('Paint')}
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="erase"
+              title={t('Erase (X swaps)')}
+              className="rounded-r-full whitespace-nowrap aria-pressed:bg-brand/10 aria-pressed:text-brand"
+            >
+              <EraserIcon />
+              {t('Erase')}
+            </ToggleGroupItem>
+          </ToggleGroup>
+          <Slider
+            aria-label={t('Brush size')}
+            title={t('Brush size ([ and ])')}
+            value={[size]}
+            min={BRUSH_SIZE.min}
+            max={BRUSH_SIZE.max}
+            step={1}
+            onValueChange={(next) =>
+              setSize(Array.isArray(next) ? next[0] : next)
+            }
+            className="shrink-0 data-horizontal:w-20"
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

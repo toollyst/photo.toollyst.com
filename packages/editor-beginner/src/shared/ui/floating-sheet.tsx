@@ -1,0 +1,78 @@
+'use client';
+
+import { cn, useT } from '@photo/editor';
+import { IconButton } from '@photo/ui-fields';
+import { XIcon } from 'lucide-react';
+import { type ReactNode, useEffect, useEffectEvent, useRef } from 'react';
+
+import { GLASS } from './glass';
+
+/**
+ * A sheet floating over the editor, not over a dimmed page: the photo stays
+ * in view and in reach, so a tile can be dragged onto it. Escape or × closes
+ * it; it takes the focus when it opens and gives it back when it closes.
+ */
+export function FloatingSheet({
+  title,
+  open,
+  onClose,
+  className,
+  children,
+}: {
+  title: string;
+  open: boolean;
+  onClose: () => void;
+  className?: string;
+  children: ReactNode;
+}) {
+  const t = useT();
+  const ref = useRef<HTMLElement>(null);
+  const close = useEffectEvent(onClose);
+
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    ref.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      before?.focus?.();
+    };
+  }, [open]);
+
+  if (!open) return null;
+  return (
+    <section
+      ref={ref}
+      tabIndex={-1}
+      role="dialog"
+      aria-label={title}
+      className={cn(
+        GLASS,
+        'absolute left-1/2 z-30 flex max-w-[calc(100%-32px)] -translate-x-1/2 flex-col gap-3 rounded-2xl p-4 text-foreground outline-none',
+        'animate-in fade-in-0 zoom-in-95 duration-150 motion-reduce:animate-none',
+        className,
+      )}
+    >
+      <header className="flex items-center gap-2">
+        <h2 className="flex-1 text-sm font-medium whitespace-nowrap">
+          {title}
+        </h2>
+        <IconButton
+          label={t('Close')}
+          shortcut="Esc"
+          onClick={onClose}
+          icon={<XIcon className="size-4" />}
+          className="size-8 rounded-[10px]"
+        />
+      </header>
+      {children}
+    </section>
+  );
+}

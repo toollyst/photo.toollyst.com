@@ -161,6 +161,11 @@ export type PresetDefinition = {
   description: string;
   icon: ComponentType<{ className?: string }>;
   steps: PresetStep[];
+  /**
+   * Where a look is listed besides All, by category id (the catalog's
+   * `LOOK_CATEGORIES`, e.g. `portrait`, `film`, `food`).
+   */
+  categories?: readonly string[];
 };
 
 export const definePreset = (preset: PresetDefinition): PresetDefinition =>

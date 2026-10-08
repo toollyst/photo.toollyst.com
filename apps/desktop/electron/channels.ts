@@ -25,6 +25,7 @@ export const CHANNELS = {
     forget: 'photos:forget',
   },
   writeClipboard: 'clipboard:write',
+  writeClipboardImage: 'clipboard:write-image',
   captureWindow: 'window:capture',
   /** main → window: a command from the menu bar. */
   menuCommand: 'menu:command',

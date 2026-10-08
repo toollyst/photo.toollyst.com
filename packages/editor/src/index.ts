@@ -46,6 +46,7 @@ export {
   projectMaking,
   renderDocument,
   renderSteps,
+  rowThumbUrl,
   type Selection,
   type Step,
   type StepRow,
@@ -77,6 +78,8 @@ export {
   drawPath,
   drawShape,
   paintStroke,
+  placePictureFile,
+  placePictureFromPicker,
   placeText,
   removeArea,
   retouchStroke,
@@ -98,6 +101,7 @@ export {
   selectionMask,
 } from './features/area-selection';
 export {
+  BRUSH_SIZE,
   BrushHandles,
   boundsOf,
   CanvasPicker,
@@ -114,6 +118,7 @@ export {
   placedItems,
   RectHandles,
   TransformHandles,
+  useBrush,
   useMaskOverlay,
 } from './features/canvas-handles';
 export {
@@ -148,6 +153,7 @@ export {
   downloadSvg,
   exportedFile,
   fileFor,
+  type ImageFormat,
   outputFile,
   SAVE_FOR,
   type SaveFor,
@@ -159,7 +165,10 @@ export {
   currentStepDrag,
   endStepDrag,
   GroupActions,
+  LAYER_KEYS,
+  type LayerAction,
   RowActions,
+  runLayerAction,
   StepActions,
   startStepDrag,
   useLayerShortcuts,
@@ -212,6 +221,7 @@ export {
 } from './features/open-photo';
 export { useHistoryStore } from './features/photo-history';
 export {
+  applyLook,
   applyPreset,
   applyQuickRecipe,
   combinesPhotos,
@@ -222,15 +232,19 @@ export {
   quickGroupOf,
   quickRecipeChanged,
   quickStepsOf,
+  type RecipeThumb,
   recipeLink,
+  removeLook,
   removeQuickRecipe,
   SavePresetButton,
   SavePresetDialog,
   setQuickStrength,
+  type ThumbRecipe,
   toolOfRecipe,
   toolRecipe,
   type UserPreset,
   usePresetStore,
+  useRecipeThumb,
 } from './features/presets';
 export { saveProject } from './features/project-file';
 export {
@@ -326,6 +340,14 @@ export {
   windowPanels,
 } from './shared/panels';
 export { Panel, scrollAreaClass } from './shared/ui/panel';
+// The photo's stage: what is picked, dragged and shown for the selection.
+export {
+  type StageEdit,
+  type StageEditOptions,
+  StageHandles,
+  useNudgeKeys,
+  useStageEdit,
+} from './widgets/photo-stage';
 
 // The panels still inside this package. Each leaves for a package of its own
 // (packages/editor-*), and its line here goes with it.

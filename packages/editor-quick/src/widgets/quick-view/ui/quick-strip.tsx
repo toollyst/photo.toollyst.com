@@ -12,6 +12,7 @@ import {
   stepsAreHeavy,
   usePhotoStore,
   usePresetStore,
+  useRecipeThumb,
   useT,
 } from '@photo/editor';
 import { Image } from '@photo/editor/host';
@@ -19,7 +20,6 @@ import { cn } from '@photo/ui/lib/utils';
 import { ImageOffIcon, LoaderCircleIcon, PlusIcon, XIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { useRecipeThumb } from '../lib/recipe-thumbs';
 import {
   examplePreview,
   type Recipe,

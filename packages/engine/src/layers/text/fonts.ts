@@ -37,8 +37,9 @@ export const GOOGLE_FONTS: {
     'Work Sans',
     'DM Sans',
     'Rubik',
+    'Geist',
   ]),
-  ...kind('Sans', BOLD, ['Open Sans', 'Oswald']),
+  ...kind('Sans', BOLD, ['Open Sans', 'Oswald', 'Bricolage Grotesque']),
   ...kind('Sans', ONE, ['Bebas Neue', 'Anton', 'Archivo Black']),
   ...kind('Serif', ALL, ['Playfair Display', 'Merriweather']),
   ...kind('Serif', BOLD, [
@@ -62,6 +63,7 @@ export const GOOGLE_FONTS: {
     'Righteous',
     'Great Vibes',
   ]),
+  ...kind('Mono', ALL, ['Geist Mono']),
   ...kind('Mono', BOLD, ['Space Mono', 'JetBrains Mono', 'Fira Code']),
   ...kind('Korean', ALL, ['Noto Sans KR', 'Noto Serif KR']),
   ...kind('Korean', BOLD, ['Nanum Gothic', 'Nanum Myeongjo', 'Gaegu']),

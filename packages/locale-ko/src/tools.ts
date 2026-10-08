@@ -818,4 +818,12 @@ export const tools: Messages = {
   'A 1280×720 thumbnail with a big white word in a thick pink outline and a drop shadow, drawn by the layer’s style.':
     '두꺼운 분홍 윤곽선과 드롭 섀도가 있는 큰 흰 글자를 넣은 1280×720 썸네일을 만듭니다. 레이어 스타일로 그립니다.',
   'Sticker text': '스티커 문구',
+
+  // Texts to add in one click (textPresets) and the looks' categories.
+  'Big title': '큰 제목',
+  Subtitle: '부제목',
+  Body: '본문',
+  Handwritten: '손글씨',
+  'Outline title': '윤곽 제목',
+  Food: '음식',
 };

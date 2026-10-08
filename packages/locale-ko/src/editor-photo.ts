@@ -251,6 +251,11 @@ export const editorPhoto: Messages = {
   'Show {name}': '{name} 표시',
   'Remove {name}': '{name} 삭제',
 
+  // features/add-layer: a picture put on the photo
+  'Put a JPEG, PNG or WebP picture on the photo.':
+    '사진에는 JPEG, PNG, WebP 그림을 넣을 수 있습니다.',
+  Picture: '그림',
+
   // features/compare-view
   'Compare position': '비교 위치',
 };

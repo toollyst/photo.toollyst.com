@@ -1,5 +1,6 @@
 export { applyPreset, applyPresetToAll } from './lib/apply';
 export {
+  applyLook,
   applyQuickRecipe,
   combinesPhotos,
   editQuickStep,
@@ -7,12 +8,18 @@ export {
   quickGroupOf,
   quickRecipeChanged,
   quickStepsOf,
+  removeLook,
   removeQuickRecipe,
   setQuickStrength,
   startQuickSync,
   toolOfRecipe,
   toolRecipe,
 } from './lib/quick';
+export {
+  type RecipeThumb,
+  type ThumbRecipe,
+  useRecipeThumb,
+} from './lib/recipe-thumbs';
 export {
   copyRecipeLink,
   importSharedRecipe,

@@ -23,6 +23,7 @@ import {
   OPENABLE_IMAGE_ACCEPT,
 } from '../../../shared/lib/image';
 import { isLutFile, lutFromFile } from '../../../shared/lib/lut-file';
+import { pickFiles } from '../../../shared/lib/pick-files';
 import { documents, photoSources } from '../../../shared/platform';
 
 import { heicToJpeg } from '../lib/heic';
@@ -286,18 +287,11 @@ export async function pickPhotoFiles({
   } catch {
     // The device's picker failed: the page's own still works.
   }
-  return new Promise((resolve) => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.multiple = multiple;
-    input.accept = projects
+  return pickFiles({
+    accept: projects
       ? `${OPENABLE_IMAGE_ACCEPT},${PROJECT_EXTENSION}`
-      : OPENABLE_IMAGE_ACCEPT;
-    input.addEventListener('change', () => resolve([...(input.files ?? [])]), {
-      once: true,
-    });
-    input.addEventListener('cancel', () => resolve([]), { once: true });
-    input.click();
+      : OPENABLE_IMAGE_ACCEPT,
+    multiple,
   });
 }
 

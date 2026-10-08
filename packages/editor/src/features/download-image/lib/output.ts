@@ -4,7 +4,7 @@ import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { createZip } from '../../../shared/lib/zip';
 import { downloadBlob } from '../ui/download-button';
 import { psdFile } from './psd';
-import { fileFor, type SaveFor } from './save-for';
+import { fileFor, type ImageFormat, type SaveFor } from './save-for';
 import { downloadTilesZip, tileFileName } from './tiles';
 
 /**
@@ -74,13 +74,14 @@ export async function downloadSvg(photoId: string) {
  * image as made for `saveFor`; with `format` `svg`, the SVG file Download
  * as SVG makes, with `pdf` the same as a vector PDF (one page the size of
  * the photo), with `project` the project file (.toollyst) Save project
- * makes, and with `psd` a Photoshop file of its layers. For an agent that
- * asks for the result.
+ * makes, and with `psd` a Photoshop file of its layers; with an image type
+ * (`image/png`…) the image in that format. For an agent that asks for the
+ * result, and the export sheet.
  */
 export async function exportedFile(
   photoId: string,
   saveFor: SaveFor = 'original',
-  format: 'svg' | 'pdf' | 'project' | 'psd' | null = null,
+  format: 'svg' | 'pdf' | 'project' | 'psd' | ImageFormat | null = null,
 ): Promise<{ blob: Blob; name: string }> {
   if (format === 'svg' || format === 'pdf') {
     return vectorFileOf(photoId, format);
@@ -108,7 +109,12 @@ export async function exportedFile(
     return { blob, name: `${base}.zip` };
   }
   const output = outputOf(latest.photo, latest.results).blob;
-  const blob = await fileFor(latest.photo, output, saveFor);
+  const blob = await fileFor(
+    latest.photo,
+    output,
+    saveFor,
+    format ?? undefined,
+  );
   return { blob, name: `${base}-output.${extensionFor(blob.type)}` };
 }
 
