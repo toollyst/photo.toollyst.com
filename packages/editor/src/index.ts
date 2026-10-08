@@ -59,6 +59,8 @@ export {
   drawShape,
   paintStroke,
   placeText,
+  removeArea,
+  retouchStroke,
 } from './features/add-layer';
 export { useAppViewStore } from './features/app-view';
 export {
