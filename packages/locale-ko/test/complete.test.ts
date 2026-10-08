@@ -102,6 +102,19 @@ describe('the Korean set', () => {
     expect(phrases.filter((phrase) => !(phrase in ko))).toEqual([]);
   });
 
+  it('says what a Photoshop file leaves out', () => {
+    // The editor says psdLayers' `skipped` phrases through `translate`.
+    const mapper = readFileSync(
+      join(PACKAGES, 'engine-director', 'src', 'psd-import.ts'),
+      'utf8',
+    );
+    const phrases = [
+      ...mapper.matchAll(/(?:skip\(|reason: )\s*'([^']*)'/g),
+    ].map((match) => match[1]);
+    expect(phrases.length).toBeGreaterThan(10);
+    expect(phrases.filter((phrase) => !(phrase in ko))).toEqual([]);
+  });
+
   it('leaves no text empty', () => {
     const empty = Object.entries(ko)
       .filter(([, korean]) => !korean.trim())

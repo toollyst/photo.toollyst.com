@@ -1,0 +1,139 @@
+import {
+  importPsdLayers,
+  psdLayers,
+  psdPixels,
+  stepAssets,
+} from '@photo/engine-director';
+import { toast } from '@photo/ui/components/toast';
+
+import {
+  addAsset,
+  createPhoto,
+  forgetAssets,
+  usePhotoStore,
+} from '../../../entities/photo';
+import { translate } from '../../../shared/i18n';
+import { loadAgPsd } from '../../../shared/lib/ag-psd';
+import { shortenMiddle } from '../../../shared/lib/format';
+import { compositeFile, pictureFile } from '../lib/psd-pictures';
+import { openClearPhoto } from './clear-photo';
+import { announceSkipped } from './open-svg';
+
+/*
+ * Photoshop files (.psd) come in as layers (F4a): a see-through canvas the
+ * file's size with each of its layers as a layer, as an SVG file does. The
+ * library that reads them (ag-psd) loads from the CDN the first time;
+ * engine-director maps what it read (`psdLayers`). A flattened file, with
+ * no layers, opens as its picture.
+ */
+
+/** A Photoshop file, by its type or its name. */
+export const isPsdFile = (file: File) =>
+  file.type === 'image/vnd.adobe.photoshop' || /\.psd$/i.test(file.name);
+
+const baseName = (name: string) =>
+  name.replace(/\.psd$/i, '').trim() || 'Photoshop file';
+
+export type PsdOpened = {
+  photoId: string;
+  /** The layers made, one per layer at the top of the file. */
+  layerIds: string[];
+  /** What did not come in, in plain words. */
+  skipped: string[];
+};
+
+/**
+ * A Photoshop file opened as a new photo with its layers. Throws when the
+ * library can't load or the file is not one it reads.
+ */
+export async function openPsd(file: {
+  name: string;
+  bytes: ArrayBuffer;
+}): Promise<PsdOpened> {
+  const library = await loadAgPsd();
+  const psd = library.readPsd(file.bytes, {
+    useImageData: true,
+    skipThumbnail: true,
+    skipLinkedFilesData: true,
+  });
+  const name = baseName(file.name);
+  if (!psd.children?.length) {
+    const picture = compositeFile(psd);
+    if (!picture) throw new Error('There is no picture in this file.');
+    const { photo } = await createPhoto(await picture, `${name}.png`);
+    usePhotoStore.getState().addPhotos([photo]);
+    return { photoId: photo.id, layerIds: [], skipped: [] };
+  }
+  const photo = await openClearPhoto(psd, name);
+  const assets: Record<string, string> = {};
+  for (const picture of psdPixels(psd)) {
+    assets[picture.key] = addAsset(await pictureFile(psd, picture));
+  }
+  const layers = psdLayers(psd, { name, assets });
+  const made = usePhotoStore
+    .getState()
+    .edit(photo.id, (now) => importPsdLayers(now, layers, name));
+  // Pixels nothing came to draw (a group's mask inside a group …) go.
+  const used = new Set(made ? stepAssets(layers.steps) : []);
+  forgetAssets(Object.values(assets).filter((id) => !used.has(id)));
+  return {
+    photoId: photo.id,
+    layerIds: made?.layerIds ?? [],
+    skipped: layers.skipped,
+  };
+}
+
+/** How long opening may take before it says so. */
+const SLOW_OPEN_MS = 400;
+
+/** Opens Photoshop files as new photos with their layers. Returns their photo ids. */
+export async function openPsdFiles(files: File[]): Promise<string[]> {
+  const ids: string[] = [];
+  for (const file of files) {
+    let busy: ReturnType<typeof toast.add> | null = null;
+    // The first file loads the library, and large ones take a moment.
+    const slow = setTimeout(() => {
+      busy = toast.add({
+        type: 'loading',
+        title: translate('Opening the photo…'),
+        timeout: 0,
+      });
+    }, SLOW_OPEN_MS);
+    try {
+      const loaded = await loadAgPsd().then(
+        () => true,
+        () => false,
+      );
+      if (!loaded) {
+        toast.add({
+          type: 'error',
+          title: translate("Couldn't open {name}", {
+            name: shortenMiddle(file.name),
+          }),
+          description: translate(
+            'Opening Photoshop files needs a connection the first time. Check your connection and try again.',
+          ),
+        });
+        continue;
+      }
+      const opened = await openPsd({
+        name: file.name,
+        bytes: await file.arrayBuffer(),
+      });
+      ids.push(opened.photoId);
+      announceSkipped(file.name, opened.skipped);
+    } catch {
+      toast.add({
+        type: 'error',
+        title: translate("Couldn't open {name}", {
+          name: shortenMiddle(file.name),
+        }),
+        description: translate('It is not a Photoshop file, or it is damaged.'),
+      });
+    } finally {
+      clearTimeout(slow);
+      if (busy) toast.close(busy);
+    }
+  }
+  return ids;
+}

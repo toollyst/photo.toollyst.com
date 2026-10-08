@@ -166,8 +166,10 @@ export {
   openNewCanvas,
   openPhotoFiles,
   openPhotosFromPicker,
+  openPsd,
   openSvg,
   PhotoDropzone,
+  type PsdOpened,
   putSvgOnPhoto,
   svgAssets,
 } from './features/open-photo';

@@ -14,6 +14,7 @@ export {
   openPhotoFiles,
   openPhotosFromPicker,
 } from './model/open-photos';
+export { isPsdFile, openPsd, type PsdOpened } from './model/open-psd';
 export {
   isSvgFile,
   openSvg,
