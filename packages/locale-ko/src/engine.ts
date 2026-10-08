@@ -588,8 +588,8 @@ export const engine: Messages = {
 
   // face
   Face: '얼굴',
-  'Reshapes one face: its width, jawline, chin, forehead, head size, eyes and mouth. The face is found on the device.':
-    '얼굴 하나의 모양을 바꿉니다. 얼굴 폭, 턱선, 턱, 이마, 머리 크기, 눈과 입을 바꾸고, 얼굴은 이 기기에서 찾습니다.',
+  'Reshapes one face (its width, jawline, chin, forehead, head size, eyes and mouth) and smooths its skin. The face is found on the device.':
+    '얼굴 하나의 모양(얼굴 폭, 턱선, 턱, 이마, 머리 크기, 눈과 입)을 바꾸고 피부를 매끈하게 합니다. 얼굴은 이 기기에서 찾습니다.',
   'Face points': '얼굴 점',
   'Face width': '얼굴 폭',
   'Below 0 makes the face slimmer.': '0보다 작으면 얼굴이 갸름해집니다.',
@@ -611,6 +611,12 @@ export const engine: Messages = {
   'Above 0 lifts the corners of the mouth.': '0보다 크면 입꼬리가 올라갑니다.',
   'Mouth width': '입 너비',
   'Above 0 makes the mouth wider.': '0보다 크면 입이 넓어집니다.',
+  'Smooth skin': '피부 보정',
+  'Evens out blemishes, redness and blotches on the skin, keeping its texture.':
+    '피부의 잡티, 붉은기, 얼룩을 고르게 하고 피부결은 남깁니다.',
+  'Skin texture': '피부결',
+  'How much of the fine texture, like pores, stays when the skin is smoothed. Below 100 is softer.':
+    '피부를 보정할 때 모공 같은 고운 결을 얼마나 남길지 정합니다. 100보다 작으면 더 부드러워집니다.',
 
   // path
   Path: '패스',

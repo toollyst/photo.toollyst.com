@@ -1,8 +1,9 @@
 /*
  * The points of a face the face layer keeps: from the 478 a face landmark
  * model (MediaPipe Face Mesh topology) finds, only the outline, the eyes, the
- * outer lips and the tip of the nose. That is what reshaping needs, and it
- * keeps a face to under 200 numbers in the document.
+ * outer lips, the tip of the nose, the brows and the nostrils. That is what
+ * reshaping and smoothing the skin need, and it keeps a face to under 250
+ * numbers in the document.
  */
 
 /** The face's outline, clockwise from the top of the forehead; 18 is the chin. */
@@ -26,6 +27,12 @@ const LIPS = [
   39, 40, 185,
 ];
 const NOSE = [1];
+/** One brow (the eye A side): its lower edge out to in, then its upper edge in to out. */
+const BROW_A = [46, 53, 52, 65, 55, 107, 66, 105, 63, 70];
+/** The other brow, the same way round. */
+const BROW_B = [276, 283, 282, 295, 285, 336, 296, 334, 293, 300];
+/** Round the nostrils: from one wing along the nose's underside to the other, and up to the tip. */
+const NOSTRILS = [64, 98, 97, 2, 326, 327, 294, 1];
 
 /** The model's landmark indices, in the order the layer keeps them. */
 export const FACE_LANDMARKS: readonly number[] = [
@@ -34,6 +41,9 @@ export const FACE_LANDMARKS: readonly number[] = [
   ...EYE_B,
   ...LIPS,
   ...NOSE,
+  ...BROW_A,
+  ...BROW_B,
+  ...NOSTRILS,
 ];
 
 /** How many points a face keeps. */
@@ -46,6 +56,8 @@ export type FaceParts = {
   eyes: [Point[], Point[]];
   lips: Point[];
   nose: Point;
+  brows: [Point[], Point[]];
+  nostrils: Point[];
 };
 
 /** Index of the chin in `oval`. */
@@ -82,11 +94,16 @@ export function faceParts(
   const eyeA = OVAL.length;
   const eyeB = eyeA + EYE_A.length;
   const lips = eyeB + EYE_B.length;
+  const browA = lips + LIPS.length + NOSE.length;
+  const browB = browA + BROW_A.length;
+  const nostrils = browB + BROW_B.length;
   return {
     oval: run(0, OVAL.length),
     eyes: [run(eyeA, EYE_A.length), run(eyeB, EYE_B.length)],
     lips: run(lips, LIPS.length),
     nose: at(lips + LIPS.length),
+    brows: [run(browA, BROW_A.length), run(browB, BROW_B.length)],
+    nostrils: run(nostrils, NOSTRILS.length),
   };
 }
 
