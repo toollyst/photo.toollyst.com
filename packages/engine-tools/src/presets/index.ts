@@ -88,6 +88,16 @@ const CROSS_PROCESS = encodeLut(
 );
 
 /**
+ * The categories looks are listed under besides All, by a preset's
+ * `categories`. Labels are English, said in the reader's language.
+ */
+export const LOOK_CATEGORIES: readonly { id: string; label: string }[] = [
+  { id: 'portrait', label: 'Portraits' },
+  { id: 'film', label: 'Film' },
+  { id: 'food', label: 'Food' },
+];
+
+/**
  * Built-in presets: common jobs as ready-made steps. Values use each tool's
  * field keys; anything left out keeps the tool's default.
  */
@@ -275,6 +285,7 @@ export const presets: readonly PresetDefinition[] = [
   }),
   definePreset({
     id: 'moody-black-and-white',
+    categories: ['portrait', 'film'],
     name: 'Moody Black & White',
     description: 'High-contrast noir with fine grain and dark corners.',
     icon: MoonStarIcon,
@@ -363,6 +374,7 @@ export const presets: readonly PresetDefinition[] = [
   }),
   definePreset({
     id: 'travel-pop',
+    categories: ['food'],
     name: 'Travel Pop',
     description:
       'Auto-fixed tones with richer color and crisp detail for holiday shots.',
@@ -397,6 +409,7 @@ export const presets: readonly PresetDefinition[] = [
   }),
   definePreset({
     id: 'dreamy-glow',
+    categories: ['portrait', 'film'],
     name: 'Dreamy Glow',
     description:
       'Soft, bright tones with a pink glow from the corner and fine grain.',
@@ -417,6 +430,7 @@ export const presets: readonly PresetDefinition[] = [
   // Light and color recipes: the new tools, set the way a photo editor would.
   definePreset({
     id: 'backlit-rescue',
+    categories: ['portrait', 'food'],
     name: 'Backlit Rescue',
     description:
       'Lifts dark land and faces against a bright sky, and pulls the sky back so both show.',
@@ -434,6 +448,7 @@ export const presets: readonly PresetDefinition[] = [
   }),
   definePreset({
     id: 'golden-hour',
+    categories: ['portrait', 'food'],
     name: 'Golden Hour',
     description:
       'Warmer light with richer, brighter oranges and yellows, like the hour before sunset.',
@@ -458,6 +473,7 @@ export const presets: readonly PresetDefinition[] = [
   }),
   definePreset({
     id: 'teal-and-orange',
+    categories: ['film'],
     name: 'Teal & Orange',
     description:
       'Blues and purples turned toward teal and warm tones kept orange: the classic film grade.',
@@ -485,6 +501,7 @@ export const presets: readonly PresetDefinition[] = [
   }),
   definePreset({
     id: 'color-splash',
+    categories: ['food'],
     name: 'Color Splash',
     description:
       'Every color turned gray except reds, oranges and yellows, so the warm parts stand out.',
@@ -504,6 +521,7 @@ export const presets: readonly PresetDefinition[] = [
   }),
   definePreset({
     id: 'matte-fade',
+    categories: ['portrait', 'film'],
     name: 'Matte Fade',
     description:
       'Faded blacks, softer whites and cool shadows, like a matte film print.',
@@ -526,6 +544,7 @@ export const presets: readonly PresetDefinition[] = [
   }),
   definePreset({
     id: 'cross-process',
+    categories: ['film'],
     name: 'Cross Process',
     description:
       'Punchy contrast, yellow-green highlights and blue-washed blacks, like slide film developed the wrong way.',
@@ -564,6 +583,7 @@ export const presets: readonly PresetDefinition[] = [
   }),
   definePreset({
     id: 'spotlight',
+    categories: ['portrait', 'food'],
     name: 'Spotlight',
     description:
       'Darkens everything outside a soft oval, so the middle of the photo stands out.',

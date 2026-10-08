@@ -15,9 +15,11 @@ import {
 } from '@photo/engine';
 import {
   getTool,
+  LOOK_CATEGORIES,
   layerMenu,
   layerPresets,
   presets,
+  textPresets,
   tools,
 } from '@photo/engine-tools';
 import { describe, expect, it } from 'vitest';
@@ -227,6 +229,19 @@ describe('the Korean of the tool catalog', () => {
             saidBy(`Add layer menu, ${group.label}`, [item.label, item.name]),
           ),
         ]),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('names every text to add and every category of looks', () => {
+    expect(
+      missing([
+        ...textPresets.flatMap((preset) =>
+          saidBy(`text preset ${preset.id}`, [preset.name]),
+        ),
+        ...LOOK_CATEGORIES.flatMap((category) =>
+          saidBy(`look category ${category.id}`, [category.label]),
+        ),
       ]),
     ).toEqual([]);
   });
