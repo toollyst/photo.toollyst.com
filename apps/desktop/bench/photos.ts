@@ -108,3 +108,36 @@ export const coolScenes = (): Photo[] =>
       sun: colors.sun as Rgb,
     }),
   );
+
+/**
+ * People's faces on a wall, drawn plainly: an oval face, eyes and a mouth
+ * for each, centred at `x`, `y` (0–1) and `size` wide, where the face
+ * stand-in (`@photo/engine/testing`) puts them, so a look at the photo shows
+ * what the model found. Square, as the stand-in's rings are in 0–1 of each side.
+ */
+export function portrait(
+  name: string,
+  side: number,
+  faces: { x: number; y: number; size: number }[],
+): Photo {
+  const skin: Rgb[] = [
+    [233, 196, 170],
+    [176, 128, 96],
+  ];
+  return png(name, side, side, (u, v) => {
+    for (const [index, { x, y, size }] of faces.entries()) {
+      // In units of the face's half width.
+      const fx = (u - x) / (size / 2);
+      const fy = (v - y) / (size / 2);
+      const inside = (cx: number, cy: number, rx: number, ry: number) =>
+        ((fx - cx) / rx) ** 2 + ((fy - cy) / ry) ** 2 < 1;
+      if (!inside(0, 0, 1, 1.3)) continue;
+      if (inside(-0.4, -0.4, 0.2, 0.08) || inside(0.4, -0.4, 0.2, 0.08)) {
+        return [40, 30, 30];
+      }
+      if (inside(0, 0.65, 0.33, 0.1)) return [170, 70, 80];
+      return skin[index % skin.length];
+    }
+    return mix([200, 205, 215], [150, 160, 175], v);
+  });
+}

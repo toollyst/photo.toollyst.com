@@ -140,6 +140,22 @@ export async function addElement(
   return String(added.stepId);
 }
 
+export type SceneFace = {
+  face: number;
+  box: { x: number; y: number; width: number; height: number };
+  stepId?: string;
+  settings?: Record<string, number>;
+};
+
+/** The faces the app finds on a photo, left to right, with how each is reshaped. */
+export async function facesOf(
+  agent: HttpClient,
+  photoId: string,
+): Promise<SceneFace[]> {
+  const scene = await call(agent, 'get_scene', { photoId });
+  return scene.faces as unknown as SceneFace[];
+}
+
 /* ---------- pixels, measured by the app's window ---------- */
 
 export type Pixels = {

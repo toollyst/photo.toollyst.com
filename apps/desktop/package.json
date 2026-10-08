@@ -23,6 +23,7 @@
     "@photo/director-http": "workspace:*",
     "@photo/distribution-desktop": "workspace:*",
     "@photo/editor": "workspace:*",
+    "@photo/engine": "workspace:*",
     "@photo/platform": "workspace:*",
     "@photo/platform-desktop": "workspace:*",
     "@photo/ui": "workspace:*",

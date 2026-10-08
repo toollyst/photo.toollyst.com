@@ -39,8 +39,10 @@ BENCH_MODEL=sonnet pnpm --filter @photo/desktop bench        # 모델을 정해�
 | tone | 열린 사진(검정→흰색 그라디언트)의 어두운 곳은 밝게, 밝은 곳은 어둡게 | 내보낸 파일의 휘도 10% 지점 +4 이상, 90% 지점 −4 이상 |
 | merge | 열린 사진의 도형 레이어 둘(준비 단계에서 넣음)을 Pixels 레이어 하나로 | Pixels(`layer:bitmap`) 하나, 도형 없음 |
 | project | 열린 사진에 캡션 "Hello from the bench"를 넣고 허락한 폴더에 프로젝트 파일(.toollyst)로 저장 | `.toollyst` 파일이 있고, 다시 열면 캡션이 글 레이어로 있음 |
+| face-slim | (한국어) "열린 사진 속 얼굴을 조금 갸름하게 해 줘." | 얼굴 1의 `width` −45…−10(`jawline`이 있으면 −45…−5), 다른 설정은 0 |
+| face-pick | 두 사람 중 오른쪽 사람에게 미소와 조금 큰 눈, 왼쪽은 그대로 | 오른쪽 얼굴 `smile` 10…60, `eyeSize` 5…45, 왼쪽 얼굴은 설정 없음 |
 
-배경 지우기(누끼)처럼 모델을 CDN에서 받는 작업은 넣지 않았습니다(네트워크와 첫 다운로드 시간이 숫자를 흔듦).
+배경 지우기(누끼)처럼 모델을 CDN에서 받는 작업은 넣지 않았습니다(네트워크와 첫 다운로드 시간이 숫자를 흔듦). 얼굴 작업(face-*)은 모델을 돌리지 않습니다: 작업의 `faces`가 있으면 벤치가 데이터 폴더에 모델 파일을 받은 것처럼 두고(같은 크기의 0), MediaPipe 런타임을 대역(`@photo/engine/testing`의 `standInRuntime`: 주어진 자리에서 얼굴을 찾음)으로 답합니다. 사진은 그 자리에 얼굴을 그린 것이라(`portrait`) 모델이 `render_photo`로 보는 것과 맞습니다. 재는 것은 사람의 말 → 얼굴과 설정입니다.
 
 ## 결과
 
@@ -166,3 +168,17 @@ BENCH_MODEL=sonnet pnpm --filter @photo/desktop bench        # 모델을 정해�
 - 턴마다 바닥과 그때까지의 대화를 다시 읽으므로 작업당 입력은 대략 "턴 수 × (바닥 + 쌓인 결과)"이고 입력의 80–90%가 캐시 읽기입니다. 비용은 캐시가 데워진 정도(Claude Code는 1시간 캐시)에 따라 달라지므로 비교는 **입력 토큰 합계**와 턴·호출 수로 합니다.
 - 같은 날 BASELINE을 한 번 더 돌린 결과(체커를 고치기 전)는 합계 입력 1157.7k, 출력 11.9k, 65턴, 55호출, $1.39였습니다(flyer는 제목을 글 레이어 둘로 나눠 체커가 놓침 → 체커가 여러 글에 걸친 문구도 받게 고침). 작업 하나는 실행마다 두 배까지 흔들립니다(poster 121k ↔ 235k). 바꾼 뒤 비교할 때는 두세 번 돌려 합계를 봅니다.
 - 하네스 쪽 흔들림: C1 뒤 실행에서 한 번, 짝짓기 전 ⌘K 위에 안내 투어(driver.js) 덮개가 떠서 Connections를 누르지 못했습니다. 그래서 벤치는 한 번 다시 시도합니다(`retries: 1`; Claude 실행과 체커는 던지지 않으므로 작업 값을 두 번 내지 않음). 표의 merge는 그 다시 돌린 값입니다.
+
+### 얼굴 (기기의 모델, `feat/local-models`)
+
+2026-10-08, 같은 Claude Code와 모델, face-slim·face-pick 두 작업. 세 번 돌리며 고쳤습니다. 모두 2/2 성공.
+
+| 실행 | 입력 합계 | 턴 / 호출 | 호출 |
+| --- | ---: | ---: | --- |
+| 처음 | 109.3k | 15 / 13 | slim: help×2(`faces`, `reshapeFace`), run×2(`getScene`, `reshapeFace`), get_photo, render_photo · pick: help×2, run×2, render_photo×2, list_photos |
+| help("faces")에 부르는 꼴·한 스크립트 예와 `moves` | 63.8k | 10 / 8 | slim: list_photos, help, run · pick: list_photos, help, run×2, render_photo |
+| "slightly"를 "a little"로 | **46.0k** | **8 / 6** | 둘 다 list_photos, help, run |
+
+- 처음에는 두 작업 모두 `help("faces")`(말 → 설정) 다음에 `help("reshapeFace")`(인자)를 따로 읽고, 얼굴 찾기와 고치기를 스크립트 둘로 했습니다. `help("faces")`의 첫 줄에 두 메서드의 꼴과 "한 번의 run으로", 끝에 예(오른쪽 사람 조금 갸름하게)를 두자 한 번 읽고 한 스크립트로 끝냈습니다.
+- `reshape_face`의 결과가 윤곽만 재서(`outlineMoves`) 미소는 "0%"로 나와, 모델이 "미소가 거의 안 보인다"고 했습니다. 결과를 윤곽·눈·입이 각각 얼마나 움직였는지로 바꾸고(`moves: "eyes 0.5%, mouth 1.5% of the face width"`, 엔진 `faceChange`), 안내에 "1%면 은은함, 3%면 뚜렷함"을 적었습니다. 미소(±100에서 입 너비 절반의 18% → 60%)와 눈 크기(25% → 40%)는 "조금"이 보이도록 키웠습니다.
+- 두 번째 실행에서 모델은 "slightly bigger eyes"를 "a touch"(15 × 0.8 = 12)로 읽고, `moves`의 0.5%를 보고 스스로 20으로 올렸습니다(스크립트 하나 더). 낱말 표에서 slightly·a bit·살짝을 "a little"(25)로 옮기고, 눈의 0.8배를 없앴습니다.

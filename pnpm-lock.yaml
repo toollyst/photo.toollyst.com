@@ -45,6 +45,9 @@ importers:
       '@photo/editor':
         specifier: workspace:*
         version: link:../../packages/editor
+      '@photo/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@photo/platform':
         specifier: workspace:*
         version: link:../../packages/platform

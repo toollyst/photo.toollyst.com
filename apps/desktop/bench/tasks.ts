@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { HttpClient } from '@photo/director-http/testing';
+import type { StandInFace } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 
 import {
@@ -13,13 +14,14 @@ import {
   type Checked,
   checkPhoto,
   exportPhoto,
+  facesOf,
   type Item,
   itemsOf,
   listPhotos,
   measure,
   openFile,
 } from './app';
-import { coolScenes, grayRamp, type Photo, scene } from './photos';
+import { coolScenes, grayRamp, type Photo, portrait, scene } from './photos';
 
 export type TaskContext = {
   /** The bench's own MCP session with the app. */
@@ -38,6 +40,8 @@ export type Task = {
   prompt(context: TaskContext): string;
   /** Opened with the Start page's picker before the run. */
   photos?: () => Photo[];
+  /** Faces the face model finds in any photo (a stand-in, no model runs). */
+  faces?: StandInFace[];
   /** Anything else in place before the run. */
   setup?(context: TaskContext): Promise<void>;
   maxTurns?: number;
@@ -429,6 +433,73 @@ const PROJECT: Task = {
   },
 };
 
+/** What is off about a face's settings: each wanted one in its range, every other one 0. */
+function faceProblems(
+  label: string,
+  settings: Record<string, number> | undefined,
+  wanted: Record<string, [number, number]>,
+) {
+  const set = settings ?? {};
+  return [
+    ...Object.entries(wanted).flatMap(([key, [low, high]]) =>
+      (set[key] ?? 0) >= low && (set[key] ?? 0) <= high
+        ? []
+        : [`${label} ${key} ${set[key] ?? 0}, not ${low}…${high}`],
+    ),
+    ...Object.entries(set)
+      .filter(([key, value]) => !(key in wanted) && Math.abs(value) > 0)
+      .map(([key, value]) => `${label} ${key} ${value} changed too`),
+  ];
+}
+
+const ONE_FACE: StandInFace[] = [{ x: 0.5, y: 0.45, size: 0.36 }];
+
+const FACE_SLIM: Task = {
+  id: 'face-slim',
+  title: 'A face a little slimmer, asked in Korean',
+  faces: ONE_FACE,
+  photos: () => [portrait('selfie.png', 1000, ONE_FACE)],
+  prompt: () => '열린 사진 속 얼굴을 조금 갸름하게 해 줘.',
+  async check({ agent }) {
+    const [face, ...more] = await facesOf(agent, await firstPhoto(agent));
+    if (!face) return ['no face found'];
+    return [
+      ...(more.length ? [`${more.length + 1} faces`] : []),
+      // "A little" slimmer: narrower, the jaw softer or left, never much.
+      ...faceProblems('face 1', face.settings, {
+        width: [-45, -10],
+        ...(face.settings?.jawline ? { jawline: [-45, -5] } : {}),
+      }),
+    ];
+  },
+};
+
+const TWO_FACES: StandInFace[] = [
+  { x: 0.28, y: 0.45, size: 0.3 },
+  { x: 0.72, y: 0.45, size: 0.3 },
+];
+
+const FACE_PICK: Task = {
+  id: 'face-pick',
+  title: 'One of two faces: a smile and bigger eyes',
+  faces: TWO_FACES,
+  photos: () => [portrait('friends.png', 1000, TWO_FACES)],
+  prompt: () =>
+    'In the open photo, give the person on the right a smile and slightly bigger eyes. Leave the person on the left as they are.',
+  async check({ agent }) {
+    const faces = await facesOf(agent, await firstPhoto(agent));
+    if (faces.length !== 2) return [`${faces.length} faces, not 2`];
+    const [left, right] = faces;
+    return [
+      ...faceProblems('left', left.settings, {}),
+      ...faceProblems('right', right.settings, {
+        smile: [10, 60],
+        eyeSize: [5, 45],
+      }),
+    ];
+  },
+};
+
 export const TASKS: Task[] = [
   POSTER,
   THUMBNAIL,
@@ -440,4 +511,6 @@ export const TASKS: Task[] = [
   TONE,
   MERGE,
   PROJECT,
+  FACE_SLIM,
+  FACE_PICK,
 ];

@@ -7,9 +7,14 @@
 // (docs/bench/README.md).
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { connectHttp } from '@photo/director-http/testing';
+import {
+  FACE_RUNTIME_URLS,
+  keptFaceModel,
+  standInRuntime,
+} from '@photo/engine/testing';
 import type { ElectronApplication } from '@playwright/test';
 
 import {
@@ -19,6 +24,7 @@ import {
   openPhotos,
   pairAgent,
 } from '../test-e2e/fixtures';
+import { facesOf, listPhotos } from './app';
 import { runClaude } from './claude';
 import { resultsFolder, type TaskResult } from './report';
 import { TASKS } from './tasks';
@@ -71,13 +77,29 @@ const only = process.env.BENCH_TASKS?.split(',').map((id) => id.trim());
 for (const task of TASKS) {
   if (only && !only.includes(task.id)) continue;
 
-  test(task.id, async ({ launch, consoleErrors }, testInfo) => {
+  test(task.id, async ({ launch, dataFolder, consoleErrors }, testInfo) => {
     const timeoutMs = task.timeoutMs ?? TIMEOUT;
     testInfo.setTimeout(timeoutMs + 5 * 60_000);
     const results = resultsFolder();
     mkdirSync(results, { recursive: true });
 
+    if (task.faces) {
+      // The face model as a past download left it, so nothing downloads.
+      const kept = join(dataFolder, 'files', ...keptFaceModel.path);
+      mkdirSync(dirname(kept), { recursive: true });
+      writeFileSync(kept, new Uint8Array(keptFaceModel.bytes));
+    }
     const { app, page } = await launch();
+    if (task.faces) {
+      const runtime = standInRuntime(task.faces);
+      await app.context().route(FACE_RUNTIME_URLS, (route) =>
+        route.fulfill({
+          contentType: 'text/javascript',
+          headers: { 'Access-Control-Allow-Origin': '*' },
+          body: runtime,
+        }),
+      );
+    }
     const folder = mkdtempSync(join(tmpdir(), 'photo-bench-files-'));
     await answerDialogs(app, folder);
     const { url, token } = await pairAgent(
@@ -97,6 +119,13 @@ for (const task of TASKS) {
     const agent = await connectHttp(url, token);
     const context = { agent, page, folder, photos };
     await task.setup?.(context);
+    if (task.faces) {
+      // The stand-in answers, as the model would.
+      const found = await facesOf(agent, (await listPhotos(agent))[0].photoId);
+      if (found.length !== task.faces.length) {
+        throw new Error(`The stand-in found ${found.length} faces.`);
+      }
+    }
 
     const prompt = task.prompt(context);
     const run = await runClaude({
