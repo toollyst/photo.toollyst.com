@@ -29,5 +29,9 @@ export function createWebFileSaver(): FileSaver {
 }
 
 export function createWebClipboard(): Clipboard {
-  return { writeText: (text) => navigator.clipboard.writeText(text) };
+  return {
+    writeText: (text) => navigator.clipboard.writeText(text),
+    writeImage: (png) =>
+      navigator.clipboard.write([new ClipboardItem({ [png.type]: png })]),
+  };
 }

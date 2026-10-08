@@ -3,6 +3,7 @@
 // runs them in Node, the web one in the browser (end-to-end tests for now).
 
 export { agentHostContract } from './agent-host';
+export { clipboardContract } from './clipboard';
 export {
   type DocumentFilesUnderTest,
   documentFilesContract,

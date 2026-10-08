@@ -1,5 +1,6 @@
 import {
   agentHostContract,
+  clipboardContract,
   documentFilesContract,
   fileStoreContract,
   openedFilesContract,
@@ -9,6 +10,7 @@ import {
 
 import {
   createMemoryAgentHost,
+  createMemoryClipboard,
   createMemoryDocumentFiles,
   createMemoryFileStore,
   createMemoryOpenedFiles,
@@ -22,3 +24,4 @@ agentHostContract('memory', createMemoryAgentHost);
 openedFilesContract('memory', createMemoryOpenedFiles);
 documentFilesContract('memory', createMemoryDocumentFiles);
 photoSourcesContract('memory', createMemoryPhotoSources);
+clipboardContract('memory', createMemoryClipboard);

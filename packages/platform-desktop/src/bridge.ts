@@ -33,6 +33,8 @@ export type DesktopBridge = {
     path: string | null,
   ): Promise<string | null>;
   writeClipboard(text: string): Promise<void>;
+  /** Puts a PNG picture on the system clipboard. */
+  writeClipboardImage(png: Uint8Array): Promise<void>;
   /** A JPEG of the app's window, the longer side at most `longestSide`. */
   captureWindow(longestSide: number): Promise<WindowPicture>;
   agents: AgentHost;

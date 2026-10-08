@@ -153,7 +153,11 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       },
       placeOf: (file) => places.get(file) ?? null,
     },
-    clipboard: { writeText: (text) => bridge().writeClipboard(text) },
+    clipboard: {
+      writeText: (text) => bridge().writeClipboard(text),
+      writeImage: async (png) =>
+        bridge().writeClipboardImage(new Uint8Array(await png.arrayBuffer())),
+    },
     menu: { listen: (listener) => bridge().onMenuCommand(listener) },
     windowCapture: {
       capture: (longestSide) => bridge().captureWindow(longestSide),

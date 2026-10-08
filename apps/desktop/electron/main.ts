@@ -16,6 +16,7 @@ import {
 import {
   app,
   BrowserWindow,
+  ClipboardItem,
   clipboard,
   dialog,
   ipcMain,
@@ -196,6 +197,13 @@ function handleBridge() {
   ipcMain.handle(CHANNELS.writeClipboard, (_, text: string) => {
     clipboard.writeText(String(text));
   });
+  ipcMain.handle(CHANNELS.writeClipboardImage, (_, png: Uint8Array) =>
+    clipboard.write([
+      new ClipboardItem({
+        'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }),
+      }),
+    ]),
+  );
   // The window as the person sees it, for an agent that looks.
   ipcMain.handle(
     CHANNELS.captureWindow,
