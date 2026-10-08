@@ -302,3 +302,17 @@ test('a recipe goes to someone else as a link, layers and all', async ({
   expect(errors).toEqual([]);
   await other.close();
 });
+
+test('recipes built on Auto Enhance sharpen once, through its own controls', async ({
+  page,
+}) => {
+  await start(page);
+  await openImage(page, photo('photo.png', 320, 200));
+  for (const recipeId of ['travel-pop', 'video-thumbnail']) {
+    await apply(page, recipeId);
+    const tools = textOf((await photoOf(page)).layers);
+    expect(tools).toContain('auto-enhance');
+    expect(tools).not.toContain('sharpen-image');
+    await undo(page);
+  }
+});
