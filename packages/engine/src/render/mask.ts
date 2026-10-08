@@ -228,6 +228,18 @@ export function softenAndInvert(
   return out;
 }
 
+/** Pixels with only what is inside the mask kept, as new pixels. */
+export function keepInside(
+  bitmap: ImageBitmap,
+  mask: OffscreenCanvas,
+): ImageBitmap {
+  const [canvas, context] = createCanvas(bitmap.width, bitmap.height);
+  context.drawImage(bitmap, 0, 0);
+  context.globalCompositeOperation = 'destination-in';
+  context.drawImage(mask, 0, 0, bitmap.width, bitmap.height);
+  return canvas.transferToImageBitmap();
+}
+
 /** Turns clear into opaque and opaque into clear. */
 export function invert(context: OffscreenCanvasRenderingContext2D) {
   context.save();
