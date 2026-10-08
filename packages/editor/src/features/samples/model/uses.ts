@@ -407,6 +407,14 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
           'An outline and a drop shadow from the layer’s style: type any word.',
         ),
       },
+      {
+        presetId: 'business-card',
+        tag: msg('Print · 2 sides'),
+        title: msg('Business card'),
+        tip: msg(
+          'Front and back as artboards: a file per side, or a two-page PDF.',
+        ),
+      },
     ],
   },
 ];

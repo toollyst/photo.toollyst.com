@@ -13,6 +13,7 @@ import {
   ClapperboardIcon,
   CloudIcon,
   CloudSunIcon,
+  ContactRoundIcon,
   CopyrightIcon,
   FilmIcon,
   FlaskConicalIcon,
@@ -71,6 +72,20 @@ function onLayer(id: string, knobs: Record<number, Knobs> = {}): PresetStep[] {
     })),
   ];
 }
+
+/**
+ * A business card's two sides on one canvas, 1050 × 600 px each (3.5 × 2
+ * in at 300 dpi), 100 px apart: the photo is the front, the back is beside
+ * it. Boxes are given in pixels of that canvas.
+ */
+const CARD_CANVAS = { width: 2200, height: 600 };
+const onCard = (x: number, y: number, width: number, height: number) => ({
+  x: x / CARD_CANVAS.width,
+  y: y / CARD_CANVAS.height,
+  width: width / CARD_CANVAS.width,
+  height: height / CARD_CANVAS.height,
+  rotation: 0,
+});
 
 /** S-curve contrast that keeps black and white where they are. */
 const smooth = (v: number) => v * v * (3 - 2 * v);
@@ -755,6 +770,81 @@ export const presets: readonly PresetDefinition[] = [
         0: { fillAngle: {} },
         1: { text: { label: 'Title' } },
       }),
+    ],
+  }),
+  definePreset({
+    id: 'business-card',
+    name: 'Business Card, Front and Back',
+    description:
+      'A two-sided business card on one canvas: your photo with your name as the front, your details on a navy back. Saves a file per side, or a two-page PDF.',
+    icon: ContactRoundIcon,
+    steps: [
+      {
+        toolId: 'resize-image',
+        values: { mode: 'exact', width: 1050, height: 600, fill: 'cover' },
+      },
+      {
+        toolId: 'layer:canvas',
+        values: { ...CARD_CANVAS, anchor: 'top-left', color: '#e2e8f0' },
+      },
+      { toolId: 'layer:board', board: 'Front side' },
+      {
+        toolId: 'layer:shape',
+        board: 'Front side',
+        values: {
+          shape: 'rect',
+          fill: '#0f172a',
+          opacity: 80,
+          placement: onCard(0, 430, 1050, 170),
+        },
+      },
+      {
+        toolId: 'layer:text',
+        board: 'Front side',
+        values: {
+          text: 'ALEX KIM',
+          font: 'g:Bebas Neue',
+          weight: 400,
+          color: '#ffffff',
+          letterSpacing: 4,
+          position: 'free',
+          placement: onCard(60, 460, 520, 110),
+        },
+        knobs: { text: { label: 'Name' } },
+      },
+      { toolId: 'layer:board', board: 'Back side' },
+      {
+        toolId: 'layer:shape',
+        board: 'Back side',
+        values: {
+          shape: 'rect',
+          fill: '#0f172a',
+          placement: onCard(1150, 0, 1050, 600),
+        },
+      },
+      {
+        toolId: 'layer:text',
+        board: 'Back side',
+        values: {
+          text: 'hello@alexkim.com\n010-1234-5678',
+          font: 'g:Inter',
+          weight: 500,
+          color: '#e2e8f0',
+          lineHeight: 1.5,
+          position: 'free',
+          placement: onCard(1300, 200, 750, 200),
+        },
+        knobs: { text: { label: 'Details' } },
+      },
+      {
+        toolId: 'layer:artboards',
+        values: {
+          boards: [
+            { name: 'Front', x: 0, y: 0, width: 1050, height: 600 },
+            { name: 'Back', x: 1150, y: 0, width: 1050, height: 600 },
+          ],
+        },
+      },
     ],
   }),
   definePreset({

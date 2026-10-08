@@ -222,4 +222,7 @@ export const editorRecipes: Messages = {
   'Sticker title': '스티커 제목',
   'An outline and a drop shadow from the layer’s style: type any word.':
     '윤곽선과 드롭 섀도는 레이어 스타일입니다. 아무 글자나 입력하세요.',
+  'Print · 2 sides': '인쇄 · 양면',
+  'Front and back as artboards: a file per side, or a two-page PDF.':
+    '앞뒷면이 아트보드입니다. 면마다 파일 하나, 또는 2쪽 PDF로 저장됩니다.',
 };

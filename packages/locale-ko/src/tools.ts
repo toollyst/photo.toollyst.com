@@ -548,6 +548,8 @@ export const tools: Messages = {
   'no {label}': '{label} 없음',
   '{kind} mask': '{kind} 마스크',
   '1 stroke': '획 1개',
+  '1 artboard': '아트보드 1개',
+  '{count} artboards': '아트보드 {count}개',
   '{count} strokes': '획 {count}개',
   'Placed image': '놓은 이미지',
   'Kept as pixels': '픽셀로 둠',
@@ -818,4 +820,9 @@ export const tools: Messages = {
   'A 1280×720 thumbnail with a big white word in a thick pink outline and a drop shadow, drawn by the layer’s style.':
     '두꺼운 분홍 윤곽선과 드롭 섀도가 있는 큰 흰 글자를 넣은 1280×720 썸네일을 만듭니다. 레이어 스타일로 그립니다.',
   'Sticker text': '스티커 문구',
+  'Business Card, Front and Back': '명함 앞뒷면',
+  'A two-sided business card on one canvas: your photo with your name as the front, your details on a navy back. Saves a file per side, or a two-page PDF.':
+    '한 캔버스에 앞뒷면을 둔 명함을 만듭니다. 사진과 이름이 앞면, 연락처가 남색 뒷면입니다. 면마다 파일 하나, 또는 2쪽 PDF로 저장됩니다.',
+  'Front side': '앞면',
+  'Back side': '뒷면',
 };
