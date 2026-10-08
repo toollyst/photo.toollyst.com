@@ -3,7 +3,12 @@
 // write). With it the providers run with no store and no render worker.
 
 import type { ToolContext } from '@photo/director';
-import { type Edit, type PhotoDocument, settle } from '@photo/engine-director';
+import {
+  type BakePlan,
+  type Edit,
+  type PhotoDocument,
+  settle,
+} from '@photo/engine-director';
 
 import type {
   DocumentDeps,
@@ -31,6 +36,8 @@ export type MemoryWindow = DocumentDeps &
     taken: { photoId: string; label: string }[];
     rendered: { photoId: string; longestSide: number }[];
     exported: { photoId: string; saveFor: string; format: string | null }[];
+    /** Every bake drawn, in order. */
+    baked: { photoId: string; plan: BakePlan }[];
     activeId: string | null;
     /** Start or Samples while no photo shows. */
     page: 'start' | 'samples';
@@ -69,6 +76,7 @@ export function createMemoryWindow(
     taken: [],
     rendered: [],
     exported: [],
+    baked: [],
     activeId: names[0] ?? null,
     page: 'start',
     shownWindows: {},
@@ -173,6 +181,16 @@ export function createMemoryWindow(
       }
       drafts.set(photoId, after);
       return 'proposed';
+    },
+    async bake(_context, photoId, plan) {
+      window.baked.push({ photoId, plan });
+      return plan.draw.length || !plan.clear
+        ? {
+            assetId: `asset-${window.baked.length}`,
+            placement: { x: 0.1, y: 0.1, width: 0.5, height: 0.5, rotation: 0 },
+            plan,
+          }
+        : null;
     },
     history(_context, photoId, action) {
       const history = historyOf(photoId);

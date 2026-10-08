@@ -1,6 +1,11 @@
 import type { ToolContext } from '@photo/director';
 import type { PresetStep } from '@photo/engine';
-import type { Edit, PhotoDocument } from '@photo/engine-director';
+import type {
+  Baked,
+  BakePlan,
+  Edit,
+  PhotoDocument,
+} from '@photo/engine-director';
 
 /** An open photo, as a call sees it. */
 export type PhotoView = {
@@ -93,6 +98,16 @@ export type DocumentDeps = {
     photoId: string,
     edit: Edit<unknown>,
   ): Taken | Promise<Taken>;
+  /**
+   * Draws a bake's plan (merge, rasterize, stamp; worked out from the
+   * photo's `document` above) into pixels the window keeps as an asset.
+   * Null when they draw nothing. Nothing about the photo changes yet.
+   */
+  bake(
+    context: ToolContext,
+    photoId: string,
+    plan: BakePlan,
+  ): Promise<Baked | null>;
   /**
    * Undoes or redoes the photo's last change, as ⌘Z does. Returns what it
    * took back or did again, or null when there was nothing.

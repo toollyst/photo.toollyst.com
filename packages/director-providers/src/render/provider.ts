@@ -45,14 +45,17 @@ export type RenderDeps = Pick<DocumentDeps, 'photos'> & {
   ): Promise<ExportedFile>;
 };
 
-/** `svg`: the design as an SVG file, as Download as SVG makes it; else the usual file. */
-export type FileFormat = 'svg' | null;
+/**
+ * `svg`: the design as an SVG file, as Download as SVG makes it; `project`:
+ * the project file Save project makes; else the usual file.
+ */
+export type FileFormat = 'svg' | 'project' | null;
 
 export const FileFormatInput = z
-  .enum(['svg'])
+  .enum(['svg', 'project'])
   .nullable()
   .describe(
-    'null for the file Download saves. "svg" for an SVG file: shapes, paths and color fills on top stay vectors, other layers on top (text, pictures) go in as see-through pictures of their own, and everything under them as one picture. saveFor does not size it.',
+    'null for the file Download saves. "svg" for an SVG file: shapes, paths and color fills on top stay vectors, other layers on top (text, pictures) go in as see-through pictures of their own, and everything under them as one picture. "project" for a .toollyst project: every layer kept editable, opened again with open_file. saveFor does not size these.',
   );
 
 /** A finished file handed to the agent. */
