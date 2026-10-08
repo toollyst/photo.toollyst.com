@@ -313,3 +313,40 @@ test('the top bar ends with Export, then the feedback icon', async ({
     page.getByRole('dialog', { name: 'Send feedback' }),
   ).toBeVisible();
 });
+
+test('the bar beside a selection near the photo’s side stays on the stage', async ({
+  page,
+}) => {
+  // The photo as wide as the stage: its side is the stage's side.
+  await page.setViewportSize({ width: 1024, height: 720 });
+  const { selectionBar, dock } = ui(page);
+  await dock.getByRole('button', { name: 'Text' }).click();
+  await expect(selectionBar).toHaveAttribute('data-bar', 'text');
+  const text = await textStep(page);
+  await callTool(
+    page,
+    'set_values',
+    {
+      photoId: null,
+      stepId: text?.stepId,
+      values: {
+        placement: { x: 0, y: 0.45, width: 0.12, height: 0.08, rotation: 0 },
+      },
+    },
+    'auto',
+  );
+  const stage = page.locator('[data-stage]').first();
+  await expect
+    .poll(async () => {
+      const [bar, room] = await Promise.all([
+        selectionBar.boundingBox(),
+        stage.boundingBox(),
+      ]);
+      if (!bar || !room) return null;
+      return {
+        left: bar.x >= room.x,
+        right: bar.x + bar.width <= room.x + room.width,
+      };
+    })
+    .toEqual({ left: true, right: true });
+});
