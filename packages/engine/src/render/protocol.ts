@@ -183,6 +183,8 @@ export type WorkerRequest =
    * rest goes in as pictures (see `vectorPlan`).
    */
   | { type: 'svg'; id: number; photoId: string }
+  /** The last run as a vector PDF, by the same plan as the SVG file. */
+  | { type: 'vector-pdf'; id: number; photoId: string }
   /**
    * Pixels kept apart from the steps (an asset), by id, for the layers that
    * draw them; `null` forgets them. Assets never change, so an id always

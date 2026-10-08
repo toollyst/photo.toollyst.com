@@ -6,9 +6,9 @@ import {
   svgDocument,
   svgIds,
 } from '../../svg/vectors';
-import { createCanvas } from '../canvas';
 import { cropToDrawn } from '../drawn';
 import type { PhotoState } from '../state';
+import { basePicture } from './base-picture';
 import { type VectorWriter, writeVectorFile } from './vector-file';
 
 /*
@@ -17,15 +17,6 @@ import { type VectorWriter, writeVectorFile } from './vector-file';
  * layers SVG can't keep as vectors (cut to where they draw), and the
  * vectors (`partMarkup`), text as outlines.
  */
-
-function pixelsOf(bitmap: ImageBitmap) {
-  const [canvas, context] = createCanvas(bitmap.width, bitmap.height);
-  context.drawImage(bitmap, 0, 0);
-  return {
-    canvas,
-    data: context.getImageData(0, 0, canvas.width, canvas.height),
-  };
-}
 
 async function base64Of(blob: Blob) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -47,24 +38,14 @@ async function baseMarkup(
   bitmap: ImageBitmap,
   sourceType: string,
 ): Promise<string> {
-  const { canvas, data } = pixelsOf(bitmap);
-  const pixels = new Uint32Array(data.data.buffer);
-  const first = pixels[0];
-  let uniform = true;
-  let opaque = true;
-  for (let index = 0; index < data.data.length; index += 4) {
-    if (data.data[index + 3] < 255) opaque = false;
-    if (uniform && pixels[index / 4] !== first) uniform = false;
-    if (!uniform && !opaque) break;
-  }
-  const image: Size = { width: canvas.width, height: canvas.height };
-  if (uniform) {
-    const [r, g, b, a] = data.data;
+  const base = basePicture(bitmap, sourceType);
+  const image: Size = { width: bitmap.width, height: bitmap.height };
+  if (base.type === 'color') {
+    const [r, g, b, a] = base.rgba;
     return a ? colorMarkup(image, `#${hex(r)}${hex(g)}${hex(b)}`, a / 255) : '';
   }
-  const type =
-    opaque && sourceType !== 'image/png' ? 'image/jpeg' : 'image/png';
-  const blob = await canvas.convertToBlob({ type, quality: 0.92 });
+  const type = base.jpeg ? 'image/jpeg' : 'image/png';
+  const blob = await base.canvas.convertToBlob({ type, quality: 0.92 });
   return imageMarkup(
     { type, base64: await base64Of(blob) },
     0,

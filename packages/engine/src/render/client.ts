@@ -249,6 +249,13 @@ export const renderEngine = {
   svg: (photoId: string) => ask<Blob>((id) => ({ type: 'svg', id, photoId })),
 
   /**
+   * The photo's last run as a vector PDF, one page the size of the photo,
+   * after the run finishes: what the SVG file keeps as vectors, as vectors.
+   */
+  vectorPdf: (photoId: string) =>
+    ask<Blob>((id) => ({ type: 'vector-pdf', id, photoId })),
+
+  /**
    * Gives the worker an asset (kept pixels) the layers draw by id, or
    * forgets it (`null`). An id always means the same pixels.
    */

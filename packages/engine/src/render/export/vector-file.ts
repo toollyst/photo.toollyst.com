@@ -10,8 +10,9 @@ import type { PhotoState, Work } from '../state';
  * the plan (`vectorPlan`) says where the picture at the bottom ends and
  * which parts above it stay vectors, each kind says what it draws
  * (`drawPart`, from its spec's `vector`), and a `VectorWriter` writes each
- * in its format. The SVG download is one writer (`export/svg.ts`); another
- * vector format is another writer over the same loop.
+ * in its format. SVG (`export/svg.ts`) and vector PDF
+ * (`export/vector-pdf.ts`) are writers over this loop; another vector
+ * format is another writer.
  */
 
 /** One vector format: what each part of the plan becomes, and the file. */
@@ -26,6 +27,12 @@ export type VectorWriter<Mark> = {
    * opacity, a board's opacity, and a mask (clip path or layers).
    */
   vectors(part: DrawnPart, image: Size): Mark;
+  /**
+   * Whether the format says a drawn part as vectors; when not (PDF has no
+   * blurred shadows), the part goes in as a picture. Every part, when left
+   * out.
+   */
+  writes?(part: DrawnPart): boolean;
   /** The file, with the marks from the bottom up. */
   file(image: Size, marks: Mark[]): Blob;
 };
@@ -56,10 +63,11 @@ export async function writeVectorFile<Mark>(
         marks.push(await picture(part.start, part.end));
         continue;
       }
-      // What a layer loads to draw (text's outlines) may fail: a picture.
+      // What a layer loads to draw (text's outlines) may fail, or the
+      // format may not say what it draws: a picture.
       const drawn = await drawPart(part, image);
       marks.push(
-        drawn
+        drawn && (writer.writes?.(drawn) ?? true)
           ? writer.vectors(drawn, image)
           : part.type === 'vector'
             ? await picture(part.index, part.index)

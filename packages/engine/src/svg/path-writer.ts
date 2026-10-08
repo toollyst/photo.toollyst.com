@@ -1,3 +1,4 @@
+import { traceRoundRect } from '../core/arcs';
 import type { ShapeTracer } from '../layers/shape/geometry';
 
 const n = (value: number) => Number(value.toFixed(2));
@@ -80,13 +81,7 @@ export class SvgPathWriter implements ShapeTracer {
   }
 
   roundRect(x: number, y: number, w: number, h: number, radius: number) {
-    const r = Math.max(0, Math.min(radius, Math.abs(w) / 2, Math.abs(h) / 2));
-    this.moveTo(x + r, y);
-    this.arcTo(x + w, y, x + w, y + h, r);
-    this.arcTo(x + w, y + h, x, y + h, r);
-    this.arcTo(x, y + h, x, y, r);
-    this.arcTo(x, y, x + w, y, r);
-    this.closePath();
+    traceRoundRect(this, x, y, w, h, radius);
   }
 
   closePath() {
