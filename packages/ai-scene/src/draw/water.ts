@@ -4,9 +4,12 @@
 // water is twice as fine (every other dot is a background dot, the ones
 // between fade in with it). Swells roll across it, and a slow ring spreads
 // where something lands. Colour and light only in an oval around the
-// words; everywhere else the water stays a quiet grey.
+// words; everywhere else the water stays a quiet grey. Its colours and
+// strength are the theme's (`--orb-*` hues, `--water-*`): light over a
+// photo, never strong.
 
 import { motion } from '../motion';
+import type { ScenePalette } from '../palette';
 import { sprite } from './sprites';
 
 /** The board's dot grid: 22 px apart, so the water's is 11. */
@@ -41,6 +44,7 @@ export function drawWater(
   context: CanvasRenderingContext2D,
   view: WaterView,
   open: number,
+  palette: ScenePalette,
 ) {
   const { width: vw, height: vh, left, top, px } = view;
   const t = motion.clock;
@@ -54,7 +58,7 @@ export function drawWater(
   const y0 = view.gridTop + GRID_STEP / 2;
   const bottom = top + view.canvasHeight;
   const right = left + view.canvasWidth;
-  context.globalCompositeOperation = 'lighter';
+  context.globalCompositeOperation = palette.glow ? 'lighter' : 'source-over';
   const first = Math.ceil((top - y0) / FINE);
   const firstX = Math.max(0, Math.ceil((left - FINE - x0) / FINE));
   for (let j = first; ; j++) {
@@ -94,7 +98,10 @@ export function drawWater(
       );
       const a = Math.min(
         0.85,
-        env * (0.04 + 0.32 * light * light + 0.4 * ring) * (0.12 + 1.5 * focus),
+        env *
+          (0.04 + 0.32 * light * light + 0.4 * ring) *
+          (0.12 + 1.5 * focus) *
+          palette.water,
       );
       if (a < 0.006) continue;
       const r =
@@ -104,8 +111,9 @@ export function drawWater(
       context.globalAlpha = a;
       sprite(
         context,
+        palette,
         (x / vw) * 0.9 + t * 0.03,
-        focus < 0.3 ? 'soft' : light > 0.85 || ring > 0.25 ? 'bright' : 'tint',
+        focus < 0.3 ? 'quiet' : light > 0.85 || ring > 0.25 ? 'bright' : 'rim',
         (x - left) * px,
         (Y - top) * px,
         r * px,

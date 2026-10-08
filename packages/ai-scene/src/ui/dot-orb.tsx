@@ -7,12 +7,13 @@ import { drawOrb, drawSmallOrb } from '../draw/orb';
 import { type Frame, useCanvasFrames } from '../frames';
 import { advance, holdBusy, motion } from '../motion';
 import { GLOW } from '../palette';
+import { scenePalette } from '../theme';
 import { SceneStyles } from './scene-styles';
 
 /**
  * What the AI is doing, as the orb shows it: connected (full colour,
  * still), working (it turns and its glow breathes), not connected or its
- * app closed (grey and faded).
+ * app closed (grey and faded). Its colours follow the theme (`--orb-*`).
  */
 export type OrbState = 'on' | 'working' | 'off' | 'closed';
 
@@ -43,6 +44,7 @@ function LargeOrb({
         asleep: !awake(state),
         level: motion.voice.level,
         px,
+        palette: scenePalette(),
       });
     },
     { animate: true },
@@ -79,7 +81,7 @@ function SmallOrb({
         turn.angle += (Math.min(100, now - turn.last) / 1000) * SMALL_SPIN;
       }
       turn.last = working ? now : -1;
-      drawSmallOrb(context, size, px, turn.angle, awake(state));
+      drawSmallOrb(context, scenePalette(), size, px, turn.angle, awake(state));
     },
     { animate: working, maxPx: 3 },
   );

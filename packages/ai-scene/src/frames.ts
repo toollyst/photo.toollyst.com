@@ -2,6 +2,8 @@
 
 import { type RefObject, useEffect, useRef } from 'react';
 
+import { onSceneTheme } from './theme';
+
 /** One frame to draw: the canvas is cleared and sized to its box. */
 export type Frame = {
   context: CanvasRenderingContext2D;
@@ -26,7 +28,7 @@ export const prefersReducedMotion = () =>
 /**
  * Draws into the canvas: every frame while `animate` and the canvas can be
  * seen (on screen, the page visible, motion allowed), else once whenever it
- * renders or changes size. The canvas is kept at the device's pixel ratio
+ * renders, changes size or the theme changes its colours. The canvas is kept at the device's pixel ratio
  * (at most `maxPx`), so dots stay sharp and the drawings work in device px.
  */
 export function useCanvasFrames(
@@ -114,6 +116,7 @@ export function useCanvasFrames(
       start();
     };
     window.addEventListener('resize', moved);
+    const unwatchTheme = onSceneTheme(start);
 
     return () => {
       if (frame) cancelAnimationFrame(frame);
@@ -123,6 +126,7 @@ export function useCanvasFrames(
       document.removeEventListener('visibilitychange', shown);
       motionQuery.removeEventListener('change', motionChanged);
       window.removeEventListener('resize', moved);
+      unwatchTheme();
     };
   }, [ref, animate, maxPx]);
 

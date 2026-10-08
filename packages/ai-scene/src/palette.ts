@@ -1,78 +1,82 @@
-// The AI's light, as the frozen Dots prototype (v8) and the dock's orb
-// draw it. Canvas colours, so data rather than tokens: the screens around
-// them use the design tokens.
+// The AI's light. Its colours are design tokens (`--orb-*`, `--water-*` in
+// the editor's stylesheet), one set for light and one for dark; `theme.ts`
+// reads them as numbers for the canvases, and these are the sums the
+// drawings do with them.
 
-type Rgb = readonly [number, number, number];
+export type Rgb = readonly [number, number, number];
 
-/** Pastel light: lavender, sky, mint, peach. */
-export const STOPS: readonly Rgb[] = [
-  [204, 190, 255],
-  [174, 218, 255],
-  [174, 242, 222],
-  [255, 207, 178],
-];
+/** The AI's colours in the theme now, as the canvases draw them. */
+export type ScenePalette = {
+  /** Its four hues around the orb: lavender, sky, mint, peach (`--orb-1…4`). */
+  hues: readonly [Rgb, Rgb, Rgb, Rgb];
+  /** The orb asleep (not connected, its app closed): `--orb-asleep`. */
+  asleep: Rgb;
+  /** The small orb's face, before the rim's colour mixes in: `--orb-face`. */
+  face: Rgb;
+  /** The water away from the words, as the board's own dots: `--water-quiet`. */
+  quiet: Rgb;
+  /**
+   * Light that adds up toward white, on dark (`--orb-blend: lighter`); or
+   * colour laid over, on light (`source-over`).
+   */
+  glow: boolean;
+  /** How strongly the water lights, 0…2 (1 as drawn): `--water-strength`. */
+  water: number;
+};
 
-/** The pastel at `t` (0…1 around the four stops, wrapping): "r,g,b". */
-export function pal(t: number): string {
-  const wrapped = ((t % 1) + 1) % 1;
-  const s = wrapped * 4;
+export const WHITE: Rgb = [255, 255, 255];
+export const BLACK: Rgb = [0, 0, 0];
+
+/** `a` moved `k` (0…1) of the way to `b`. */
+export function mix(a: Rgb, b: Rgb, k: number): Rgb {
+  return [
+    Math.round(a[0] + (b[0] - a[0]) * k),
+    Math.round(a[1] + (b[1] - a[1]) * k),
+    Math.round(a[2] + (b[2] - a[2]) * k),
+  ];
+}
+
+export const rgba = (c: Rgb, alpha: number) =>
+  `rgba(${c[0]},${c[1]},${c[2]},${alpha})`;
+
+/** The hue at `t` (0…1 around the four, wrapping), eased between them. */
+export function hueAt(palette: ScenePalette, t: number): Rgb {
+  const s = (((t % 1) + 1) % 1) * 4;
   const i = Math.floor(s);
   const f = s - i;
-  const a = STOPS[i % 4] as Rgb;
-  const b = STOPS[(i + 1) % 4] as Rgb;
-  const e = f * f * (3 - 2 * f);
-  return `${Math.round(a[0] + (b[0] - a[0]) * e)},${Math.round(a[1] + (b[1] - a[1]) * e)},${Math.round(a[2] + (b[2] - a[2]) * e)}`;
+  return mix(
+    palette.hues[i % 4] as Rgb,
+    palette.hues[(i + 1) % 4] as Rgb,
+    f * f * (3 - 2 * f),
+  );
 }
 
-/**
- * Pearl tint: the pastel mixed toward white, so marks read as light rather
- * than paint. A negative mix pushes it deeper, so colour reads on black.
- */
-export function pearl(t: number, alpha: number, mix = 0.35): string {
-  const [r, g, b] = pal(t)
-    .split(',')
-    .map(Number)
-    .map((v) => Math.round(v + (255 - v) * mix)) as [number, number, number];
-  return `rgba(${r},${g},${b},${alpha})`;
-}
-
-/** The orb asleep (not connected, its app closed): one cool grey. */
-export const ASLEEP: Rgb = [119, 117, 138];
-
-export const asleep = (alpha: number) =>
-  `rgba(${ASLEEP[0]},${ASLEEP[1]},${ASLEEP[2]},${alpha})`;
-
-/** The small orb's colours around its rim, by angle in degrees. */
-export const RIM_STOPS: readonly (readonly [number, Rgb])[] = [
-  [0, [111, 214, 178]],
-  [60, [124, 200, 242]],
-  [150, [156, 140, 255]],
-  [225, [242, 162, 126]],
-  [300, [156, 140, 255]],
-  [360, [111, 214, 178]],
+/** The small orb's rim by angle (degrees): mint, sky, lavender, peach, lavender. */
+const RIM: readonly (readonly [number, number])[] = [
+  [0, 2],
+  [60, 1],
+  [150, 0],
+  [225, 3],
+  [300, 0],
+  [360, 2],
 ];
 
-/** The small orb's face, before the rim's colour mixes in. */
-export const PALE: Rgb = [185, 183, 200];
-
-/** The rim colour at `deg` (0…360). */
-export function rimColor(deg: number): [number, number, number] {
-  for (let i = 1; i < RIM_STOPS.length; i++) {
-    const [d1, c1] = RIM_STOPS[i] as readonly [number, Rgb];
+/** The small orb's rim colour at `deg` (0…360). */
+export function rimColor(palette: ScenePalette, deg: number): Rgb {
+  for (let i = 1; i < RIM.length; i++) {
+    const [d1, h1] = RIM[i] as readonly [number, number];
     if (deg <= d1) {
-      const [d0, c0] = RIM_STOPS[i - 1] as readonly [number, Rgb];
-      const k = (deg - d0) / (d1 - d0);
-      return [
-        c0[0] + (c1[0] - c0[0]) * k,
-        c0[1] + (c1[1] - c0[1]) * k,
-        c0[2] + (c1[2] - c0[2]) * k,
-      ];
+      const [d0, h0] = RIM[i - 1] as readonly [number, number];
+      return mix(
+        palette.hues[h0] as Rgb,
+        palette.hues[h1] as Rgb,
+        (deg - d0) / (d1 - d0),
+      );
     }
   }
-  const [, first] = RIM_STOPS[0] as readonly [number, Rgb];
-  return [first[0], first[1], first[2]];
+  return palette.hues[2];
 }
 
-/** The glow behind the small orb while it is awake. */
+/** The glow behind the small orb while it is awake (CSS, from the tokens). */
 export const GLOW =
-  'radial-gradient(circle, rgba(156,140,255,0.38) 0%, rgba(124,200,242,0.14) 45%, rgba(0,0,0,0) 70%)';
+  'radial-gradient(circle, color-mix(in oklab, var(--orb-1) 38%, transparent) 0%, color-mix(in oklab, var(--orb-2) 14%, transparent) 45%, transparent 70%)';

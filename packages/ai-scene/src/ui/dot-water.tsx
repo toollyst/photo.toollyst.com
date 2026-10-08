@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import { drawWater } from '../draw/water';
 import { type Frame, prefersReducedMotion, useCanvasFrames } from '../frames';
 import { advance, ripple, stepDrops } from '../motion';
+import { scenePalette } from '../theme';
 
 /**
  * The water along the bottom, where the AI's words rise: the editor's dot
@@ -65,6 +66,7 @@ export function DotWater({
           px,
         },
         state.level,
+        scenePalette(),
       );
     },
     { animate: true, maxPx: 1.5 },
