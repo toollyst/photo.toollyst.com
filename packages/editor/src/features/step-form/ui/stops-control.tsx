@@ -76,9 +76,11 @@ export function StopsControl({
   };
   return (
     <div className="grid grid-cols-1 gap-2">
-      <div
-        aria-hidden="true"
-        className="relative h-6 overflow-hidden rounded-lg border bg-checkerboard"
+      {/* The field's label names the gradient itself, so every color and
+          the Add button keep their own names. */}
+      <output
+        id={id}
+        className="relative block h-6 overflow-hidden rounded-lg border bg-checkerboard"
       >
         <div
           className="absolute inset-0"
@@ -92,7 +94,7 @@ export function StopsControl({
             style={{ left: `${stop.at}%` }}
           />
         ))}
-      </div>
+      </output>
       {value.length ? (
         <ul className="grid grid-cols-1 gap-1.5">
           {value.map((stop, index) => {
@@ -105,7 +107,7 @@ export function StopsControl({
               >
                 <div className="min-w-0 flex-1">
                   <ColorControl
-                    id={index ? `${id}-${index}` : id}
+                    id={`${id}-${index}`}
                     spec={{ label: name }}
                     value={stop.color}
                     onChange={(color) => set(index, { ...stop, color })}
@@ -137,7 +139,6 @@ export function StopsControl({
         variant="outline"
         size="sm"
         className="justify-self-start"
-        id={value.length ? undefined : id}
         disabled={value.length >= MAX_STOPS}
         onClick={add}
       >
