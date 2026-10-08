@@ -237,7 +237,8 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 - 이어서(2026-10-02): CSP(실제 네트워크로 HEIC·배경 지우기·샘플 확인), `mailto:`를 메일 앱으로, 헤더의 Connections 버튼(에이전트가 붙어 있으면 점), 시스템이 넘긴 파일 열기(`platform`의 `OpenedFiles`: desktop은 File › Open·Finder·Dock·실행 인자와 `fileAssociations`, 웹은 W 단계의 `file_handlers`·`launchQueue`).
 - **desktop은 Pro만, 웹은 Quick과 Pro**(2026-10-02 사용자 결정). 웹은 `/desktop` 페이지와 Start·헤더·⌘K에서 Mac 앱을 권함("더 하려면 앱을 받으세요"). 다운로드는 첫 릴리스 전까지 "Coming soon".
 - 실제 Claude Code(`claude -p --mcp-config`)로 붙여 제안까지 확인함. Claude Desktop(`mcp-remote`)은 아직.
-- **남은 것**: macOS 서명·공증(Apple Developer ID 필요, 없으면 자동 업데이트도 안 됨), 첫 릴리스, Claude Desktop 확인, Windows.
+- **Claude Desktop 확장**(2026-10-08 사용자 결정: `npx mcp-remote` 설정 대신 .mcpb): `packages/claude-extension`(MCPB manifest_version 0.3, 의존성 없는 stdio↔HTTP 다리, Vitest 8개: 세션 다시 열기, 앱 재시작, 앱 없이 시작 → `tools/list_changed`, 401, event-stream, 실제 .mcpb를 `unzip`하고 `node`로 돌리기). Connections의 Install in Claude Desktop(`AgentHost.installClaudeExtension`, main이 파일을 만들어 `shell.openPath`), 예전 설정은 Manual setup. `initialize`의 `instructions`를 사용 요령으로(`DIRECTOR_INSTRUCTIONS`). desktop E2E `claude-extension.spec.ts`(설치 → 파일 풀기 → stdio로 initialize·tools/list·list_photos → Remove하면 파일 지움). 실제 Claude.app에 설치는 아직 안 해 봄.
+- **남은 것**: macOS 서명·공증(Apple Developer ID 필요, 없으면 자동 업데이트도 안 됨), 첫 릴리스, Claude.app에 확장 설치해 확인, Windows.
 
 - 2차 점검: import 그래프가 §4의 표와 같음(달라진 것 없음).
 - 정리 1 패널 레지스트리: `packages/editor/src/shared/panels`(`definePanel`, `registerPanels`, `Place`, `windowPanels`, `mobileTabs`), 창마다 `panel.ts`, 등록은 `src/app/panels.ts`, 진입점 `@photo/editor/workspace`는 `src/app/workspace.tsx`(클라이언트 그래프에서 등록한 뒤 셸을 그림). 셸(`pages/workspace`의 `WorkspaceShell`)은 창을 import하지 않음. 패널 사이 콜백 prop은 `features/workspace-layout`의 `showCanvas`·`showTools`·`showNewStep`으로 바꿈. `stepHandles`·`freeWhereItWas`는 `entities/photo`로 옮김. 저장된 레이아웃의 `panes`는 "false일 때만 숨김"(새 패널은 저장값 없이 보임).
