@@ -185,6 +185,22 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/ai-scene:
+    dependencies:
+      '@photo/ui':
+        specifier: workspace:*
+        version: link:../ui
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+    devDependencies:
+      '@photo/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+
   packages/claude-extension:
     devDependencies:
       '@photo/config':
