@@ -1,4 +1,5 @@
 import { placementBox } from '../core/geometry';
+import { dashPattern, type Fill, fillOf } from '../core/paint-geometry';
 import { placementSvg } from '../core/placement';
 import type { Size } from '../core/types';
 import { type PathData, tracePath } from '../core/vector-path';
@@ -45,10 +46,6 @@ type Paint = { attrs: string; defs: string };
 
 const NONE: Paint = { attrs: ' fill="none"', defs: '' };
 
-/** A color, or `transparent`, as SVG paint. */
-const solid = (color: string): Paint =>
-  color === 'transparent' ? NONE : { attrs: attrs({ fill: color }), defs: '' };
-
 const stop = (offset: number, color: string) =>
   `<stop${attrs({
     offset,
@@ -56,30 +53,22 @@ const stop = (offset: number, color: string) =>
     'stop-opacity': color === 'transparent' ? 0 : null,
   })}/>`;
 
-/** As `gradientFill` paints: across the box at `angle`, far enough to reach its corners. */
-function gradient(
-  w: number,
-  h: number,
-  angle: number,
-  from: string,
-  to: string,
-  ids: SvgIds,
-): Paint {
-  const rad = (angle * Math.PI) / 180;
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-  const reach = Math.abs((w / 2) * cos) + Math.abs((h / 2) * sin);
+/** A fill (`fillOf`) as SVG paint, as the canvas fills it (`fillWith`). */
+function paintOf(fill: Fill, ids: SvgIds): Paint {
+  if (fill.type === 'none') return NONE;
+  if (fill.type === 'color')
+    return { attrs: attrs({ fill: fill.color }), defs: '' };
   const id = ids.next('gradient');
   return {
     attrs: attrs({ fill: `url(#${id})` }),
     defs: `<linearGradient${attrs({
       id,
       gradientUnits: 'userSpaceOnUse',
-      x1: n(-reach * cos),
-      y1: n(-reach * sin),
-      x2: n(reach * cos),
-      y2: n(reach * sin),
-    })}>${stop(0, from)}${stop(1, to)}</linearGradient>`,
+      x1: n(fill.x1),
+      y1: n(fill.y1),
+      x2: n(fill.x2),
+      y2: n(fill.y2),
+    })}>${stop(0, fill.from)}${stop(1, fill.to)}</linearGradient>`,
   };
 }
 
@@ -90,18 +79,15 @@ function outline(
   dash: string,
   { join, cap }: { join?: string; cap?: string },
 ) {
-  const dotted = dash === 'dotted';
+  const pattern = dashPattern(dash, width);
   return attrs({
     stroke: color,
     'stroke-width': n(width),
     'stroke-linejoin': join,
-    'stroke-linecap': dotted ? 'round' : cap,
+    'stroke-linecap': pattern.round ? 'round' : cap,
+    // A dot's near-zero dash would round to none.
     'stroke-dasharray':
-      dash === 'dashed'
-        ? `${n(width * 3)} ${n(width * 2)}`
-        : dotted
-          ? `0.001 ${n(width * 2)}`
-          : null,
+      pattern.dashes?.map((v) => (v < 0.01 ? v : n(v))).join(' ') ?? null,
   });
 }
 
@@ -129,10 +115,7 @@ function shapeMarkup(
     };
   }
   traceShape(writer, props, w, h, corner);
-  const fill =
-    props.fillStyle === 'gradient'
-      ? gradient(w, h, props.fillAngle, props.fill, props.fillEnd, ids)
-      : solid(props.fill);
+  const fill = paintOf(fillOf(props, w, h), ids);
   const stroke =
     line > 0 ? outline(props.stroke, line, props.dash, { join: 'round' }) : '';
   return {
@@ -158,11 +141,7 @@ function pathMarkup(
   }));
   // Only closed shapes fill; an open line is drawn by its outline.
   const closed = props.path.some((subpath) => subpath.closed);
-  const fill = !closed
-    ? NONE
-    : props.fillStyle === 'gradient'
-      ? gradient(w, h, props.fillAngle, props.fill, props.fillEnd, ids)
-      : solid(props.fill);
+  const fill = closed ? paintOf(fillOf(props, w, h), ids) : NONE;
   const rule = attrs({
     'fill-rule':
       closed && fill !== NONE

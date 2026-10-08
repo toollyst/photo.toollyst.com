@@ -1,8 +1,9 @@
 import { placementBox } from '../../core/geometry';
+import { fillOf } from '../../core/paint-geometry';
 import { placeContext } from '../../core/placement';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
-import { dashes, gradientFill } from '../paint';
+import { dashes, fillWith } from '../paint';
 import { traceShape } from './geometry';
 import type { shape } from './spec';
 
@@ -32,14 +33,7 @@ export const renderShape: LayerRenderer<typeof shape.props> = (
     return canvas;
   }
   traceShape(ctx, props, w, h, corner);
-  const fill =
-    props.fillStyle === 'gradient'
-      ? gradientFill(ctx, w, h, props.fillAngle, props.fill, props.fillEnd)
-      : props.fill;
-  if (fill !== 'transparent') {
-    ctx.fillStyle = fill;
-    ctx.fill();
-  }
+  fillWith(ctx, fillOf(props, w, h));
   if (line > 0) {
     ctx.lineWidth = line;
     ctx.lineJoin = 'round';
