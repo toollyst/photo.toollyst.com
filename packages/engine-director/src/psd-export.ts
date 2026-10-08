@@ -1,4 +1,10 @@
-import { layerKindOf } from '@photo/engine';
+import {
+  isStyled,
+  type LayerStyle,
+  layerKindOf,
+  layerStyle,
+  STYLE_OFF,
+} from '@photo/engine';
 
 import { type BakePlan, drawsOnTop } from './bake';
 import type { PhotoDocument, Step } from './document';
@@ -12,7 +18,8 @@ import { BOARD_TOOL, isStepOn, stepRows, zoneSpans } from './read';
  * cut to what was drawn). At the bottom the picture under every layer (the
  * photo after its crops and resizes), then a layer of the file for each
  * layer here: a board or a layer of its own drawn alone with its masks and
- * clips, its opacity, blend and visibility kept apart as the file's. What
+ * clips, its opacity, blend, visibility and layer style kept apart as the
+ * file's (the style as layer effects, `psd-style.ts`). What
  * changes everything under it (an adjustment, a recipe) has no pixels of
  * its own: it goes in as the picture up to it, so the file looks the same.
  * And the whole picture once more, as the file's composite.
@@ -26,6 +33,8 @@ export type PsdExportLayer = {
   /** The engine's blend mode (`blendToPsd` names Photoshop's). */
   blend: string;
   hidden: boolean;
+  /** Its layer style, for the file's layer effects (`styleToPsd`). */
+  style?: LayerStyle;
   plan: BakePlan;
 };
 
@@ -43,14 +52,22 @@ const mixOf = (step: Step) => ({
     typeof step.values.blend === 'string' ? step.values.blend : 'source-over',
 });
 
-/** The photo with `step` drawn at full strength and plain: how it mixes goes in the file. */
+/**
+ * The photo with `step` drawn at full strength and plain: how it mixes
+ * and its style go in the file, for Photoshop to apply once.
+ */
 const plain = (photo: PhotoDocument, step: Step): PhotoDocument => ({
   ...photo,
   steps: photo.steps.map((each) =>
     each.id === step.id
       ? {
           ...each,
-          values: { ...each.values, opacity: 100, blend: 'source-over' },
+          values: {
+            ...each.values,
+            opacity: 100,
+            blend: 'source-over',
+            ...(isStyled(each.values) ? STYLE_OFF : {}),
+          },
         }
       : each,
   ),
@@ -88,10 +105,12 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
     at: number,
     mixes: boolean,
   ) => {
+    const style = mixes ? layerStyle(own.values) : null;
     layers.push({
       name,
       ...(mixes ? mixOf(own) : { opacity: 100, blend: 'source-over' }),
       hidden: !isStepOn(photo, own),
+      ...(style ? { style } : {}),
       plan: {
         under: under(at),
         draw: aloneJobs(mixes ? plain(photo, own) : photo, id),

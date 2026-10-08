@@ -123,7 +123,16 @@ export const editorPhoto: Messages = {
   'clipping masks on what did not come in':
     '가져오지 못한 레이어에 걸린 클리핑 마스크',
   'adjustment layers': '조정 레이어',
-  'layer styles (shadows, strokes, glows)': '레이어 스타일(그림자, 획, 광선)',
+  'layer styles of layers inside groups': '그룹 안 레이어의 레이어 스타일',
+  'more than one shadow, stroke or color overlay of a kind':
+    '같은 종류가 둘 이상인 그림자, 획, 색상 오버레이',
+  'blend modes of layer styles (as Normal)':
+    '레이어 스타일의 블렌드 모드(표준으로)',
+  'inner glows from the center (from the edges)':
+    '가운데에서 나오는 내부 광선(가장자리에서)',
+  'gradient and pattern strokes (as a color)': '그라데이션·패턴 획(색으로)',
+  'bevels, satin, and gradient and pattern overlays':
+    '경사와 엠보스, 새틴, 그라데이션·패턴 오버레이',
   'smart objects (as pixels)': '고급 개체(픽셀로)',
   'more masks on one layer than it can keep':
     '한 레이어에 담을 수 있는 것보다 많은 마스크',
