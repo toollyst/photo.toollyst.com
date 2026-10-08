@@ -1,5 +1,6 @@
 import {
   getLayerSpec,
+  type PathEnd,
   type PathPoint,
   pathExtent,
   pathInto,
@@ -8,6 +9,7 @@ import {
   type Stroke,
   valuesOf,
 } from '@photo/engine';
+import { extendPath } from '@photo/engine-director';
 import { getTool } from '@photo/engine-tools';
 import { type Photo, usePhotoStore } from '../../../entities/photo';
 import { msg } from '../../../shared/i18n';
@@ -125,6 +127,27 @@ export function drawPath(
         : { fill: 'transparent', stroke: color, strokeWidth: 0.6 }),
     },
   });
+}
+
+/**
+ * The pen carrying on an open path from one of its ends: `points` (0–1
+ * units of the picture, `frame` pixels big) start at that end. One undo.
+ * Returns whether it took.
+ */
+export function continuePath(
+  photo: Photo,
+  stepId: string,
+  from: { subpath: number; end: PathEnd },
+  points: PathPoint[],
+  close: boolean,
+  frame: Size,
+): boolean {
+  const done = usePhotoStore
+    .getState()
+    .edit(photo.id, (now) =>
+      extendPath(now, stepId, { ...from, points, close }, frame),
+    );
+  return done !== undefined;
 }
 
 /**

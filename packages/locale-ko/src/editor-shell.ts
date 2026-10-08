@@ -79,6 +79,14 @@ export const editorShell: Messages = {
     '모양 도구를 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
   'Nothing would be left of the shapes': '남는 모양이 없습니다',
   'Nothing changed.': '아무것도 바뀌지 않았습니다.',
+  'Could not make shapes of the text': '글자를 모양으로 바꾸지 못했습니다',
+  'Only text in one of the Google fonts can become shapes, and not when it repeats across the photo. Pick a Google font in Font.':
+    'Google 글꼴로 쓴 글자만 모양으로 바꿀 수 있고, 사진 전체에 반복하는 글자는 바꿀 수 없습니다. 글꼴에서 Google 글꼴을 고르세요.',
+  'The font did not load. Check the connection and try again.':
+    '글꼴을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
+  'The font has no “{letter}”.': '이 글꼴에는 “{letter}” 글자가 없습니다.',
+  'There is too much text for one shape. Split it into shorter texts.':
+    '한 모양에 담기에는 글자가 너무 많습니다. 짧은 글자 여러 개로 나누세요.',
   Photo: '사진',
   'Open photo…': '사진 열기…',
   'New canvas…': '새 캔버스…',

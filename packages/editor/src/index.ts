@@ -55,6 +55,7 @@ export {
   AddLayerMenu,
   addLayer,
   addLayerPreset,
+  continuePath,
   drawPath,
   drawShape,
   paintStroke,
@@ -86,8 +87,15 @@ export {
   combineOutlines,
   combineShapes,
   convertSelectedToPath,
+  convertTextToShapes,
+  editPath,
+  joinPathLayers,
   layerFrame,
+  outlineProblemText,
+  outlineTextIn,
   selectedShape,
+  selectedText,
+  textOutlineOf,
 } from './features/combine-shapes';
 export {
   ImageStage,
