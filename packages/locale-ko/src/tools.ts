@@ -31,6 +31,9 @@ export const tools: Messages = {
   'Resize Image': '이미지 크기 조절',
   'Change the size of a photo in pixels or by percentage. Keep its shape, or fit it to an exact size.':
     '사진 크기를 픽셀이나 퍼센트로 바꿉니다. 비율을 유지하거나 정확한 크기에 맞출 수 있습니다.',
+  'Upscale Image': '이미지 업스케일',
+  'Make a small or low-resolution photo 2 or 4 times larger with AI that runs on your device. It draws real detail instead of blur, so the photo prints sharper.':
+    '작거나 해상도가 낮은 사진을 기기에서 실행되는 AI로 2배나 4배 키웁니다. 흐릿하게 늘리지 않고 실제 디테일을 그려서 인쇄해도 선명합니다.',
   'Crop Image': '이미지 자르기',
   'Cut a photo down to the part you want. Drag the frame on the photo, or pick a ratio such as 1:1 or 16:9.':
     '사진에서 원하는 부분만 남기고 잘라냅니다. 사진 위의 프레임을 끌거나 1:1, 16:9 같은 비율을 고르세요.',

@@ -73,6 +73,7 @@ import { socialMediaSize } from './social-media-size';
 import { tiltShift } from './tilt-shift';
 import { tintPhoto } from './tint-photo';
 import { toneCurve } from './tone-curve';
+import { upscaleImage } from './upscale-image';
 import { vhsEffect } from './vhs-effect';
 import { watermark } from './watermark';
 import { webpToJpg } from './webp-to-jpg';
@@ -94,6 +95,7 @@ export const tools: readonly AnyTool[] = [
   compressTo100kb,
   compressTo500kb,
   resizeImage,
+  upscaleImage,
   cropImage,
   removeBackground,
   changeBackgroundColor,
