@@ -5,6 +5,7 @@ import {
   photo,
   solidPhoto,
   stubCutoutModel,
+  stubDenoiseModel,
   test,
   zipNames,
 } from '../fixtures';
@@ -145,6 +146,7 @@ test('every built-in recipe applies cleanly and gives a file', async ({
   // Applies the recipes one by one, so it grows with the recipe list.
   test.setTimeout(180_000);
   await stubCutoutModel(page);
+  await stubDenoiseModel(page);
   await start(page);
   await openImage(page, photo('photo.png', 320, 200));
   const { builtIn } = (await call(page, 'list_recipes', {}, 'ask')) as {

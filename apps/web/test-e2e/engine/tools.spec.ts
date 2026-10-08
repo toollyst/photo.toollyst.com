@@ -6,6 +6,7 @@ import {
   photo,
   solidPhoto,
   stubCutoutModel,
+  stubDenoiseModel,
   test,
   zipNames,
 } from '../fixtures';
@@ -391,6 +392,7 @@ test('every tool adds to a photo and makes a file', async ({ page }) => {
   // Adds the tools one by one, so it grows with the catalogue.
   test.setTimeout(180_000);
   await stubCutoutModel(page);
+  await stubDenoiseModel(page);
   await start(page);
   await openImage(page, photo('second photo.png'));
   await openImage(page, photo('photo.png', 320, 200));

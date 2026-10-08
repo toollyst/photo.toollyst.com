@@ -113,6 +113,9 @@ export const tools: Messages = {
   'Sharpen Image': '이미지 선명하게',
   'Make a soft photo look crisper by bringing out edges and fine detail.':
     '가장자리와 미세한 디테일을 살려 흐릿한 사진을 더 또렷하게 만듭니다.',
+  'Reduce Noise': '노이즈 줄이기',
+  'Clean up grainy night and indoor photos and blocky JPEGs with AI that runs on your device, keeping the detail of skin and fabric.':
+    '기기에서 실행되는 AI로 자글자글한 야간·실내 사진과 깍두기 진 JPEG를 깨끗하게 만듭니다. 피부와 옷감의 디테일은 지킵니다.',
 
   // Effects
   'Photo Filters': '사진 필터',
@@ -537,6 +540,7 @@ export const tools: Messages = {
   'straightened {angle}°': '수평 맞추기 {angle}°',
   '{radius}% corners': '모서리 {radius}%',
   'Sharpen {amount}% · {radius}px': '선명하게 {amount}% · {radius}px',
+  'Noise reduced {strength}%': '노이즈 줄임 {strength}%',
   'Blur {radius}% · color +{saturation}': '블러 {radius}% · 색 +{saturation}',
   'Tint {color}° · {strength}%': '틴트 {color}° · {strength}%',
   Curve: '커브',
@@ -763,6 +767,11 @@ export const tools: Messages = {
   Lifted: '더 환하게',
   Sky: '하늘',
   'Pulled back': '덜 밝게',
+  'Low-Light Rescue': '어두운 사진 살리기',
+  'Cleans the grain out of a dark indoor or night photo, then lifts the shadows and warms it a little.':
+    '어두운 실내·야간 사진의 노이즈를 걷어 낸 뒤 그림자를 밝히고 조금 따뜻하게 합니다.',
+  'Clean up': '깨끗하게',
+  'Some grain': '조금 남김',
   'Golden Hour': '골든 아워',
   'Warmer light with richer, brighter oranges and yellows, like the hour before sunset.':
     '해 지기 한 시간 전처럼 빛은 더 따뜻하게, 주황과 노랑은 더 진하고 밝게 합니다.',

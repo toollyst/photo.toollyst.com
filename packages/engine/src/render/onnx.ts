@@ -9,7 +9,9 @@ import { forgetModel, modelFiles, workerAbilities } from './models';
  * the device's model store (`modelFiles`). One session per item.
  */
 
-const ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.0/dist/';
+// 1.30: 1.23's WebGPU kernels fail to compile on SCUNet (denoise); the
+// other models give the same results on both.
+const ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/';
 
 export type Tensor = { data: Float32Array; dims: readonly number[] };
 

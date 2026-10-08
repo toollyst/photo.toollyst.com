@@ -59,6 +59,7 @@ import { pngToJpg } from './png-to-jpg';
 import { pngToPdf } from './png-to-pdf';
 import { pngToWebp } from './png-to-webp';
 import { polaroidFrame } from './polaroid-frame';
+import { reduceNoise } from './reduce-noise';
 import { removeBackground } from './remove-background';
 import { removeMetadata } from './remove-metadata';
 import { resizeImage } from './resize-image';
@@ -141,6 +142,7 @@ export const toolPageContent: Readonly<Record<string, ToolPageContent>> = {
   'png-to-pdf': pngToPdf,
   'png-to-webp': pngToWebp,
   'polaroid-frame': polaroidFrame,
+  'reduce-noise': reduceNoise,
   'remove-background': removeBackground,
   'remove-metadata': removeMetadata,
   'resize-image': resizeImage,

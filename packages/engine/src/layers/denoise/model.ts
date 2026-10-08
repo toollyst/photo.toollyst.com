@@ -1,0 +1,46 @@
+import { mapTiles, type TilePixels } from '../../core/tiles';
+import { onnxSession } from '../../render/onnx';
+import type { RenderContext } from '../define';
+
+/*
+ * Worker only. Takes the noise out of a picture with the denoise item's
+ * model (SCUNet, see the catalog), pixel for pixel: noise is per pixel, so
+ * the model sees the pixels it is given, never a copy scaled to its liking.
+ * It runs in tiles of a fixed size, so memory stays the same for any
+ * photo and WebGPU compiles its shaders once; they overlap and blend, so no
+ * seam shows (`mapTiles`).
+ */
+
+/**
+ * Each tile the model sees: a multiple of 64, the model’s own step. Larger
+ * tiles run faster a pixel and less of each is shared: on WebGPU 512 is
+ * takes about a quarter less time than 256 for the whole picture.
+ */
+const TILE = 512;
+/** What neighbouring tiles share, blended across. */
+const OVERLAP = 32;
+
+/** The picture with its noise taken out; alpha as it was. */
+export async function denoisePixels(
+  picture: TilePixels,
+  status: RenderContext['status'],
+): Promise<TilePixels> {
+  const { ort, session } = await onnxSession(
+    'denoise',
+    status,
+    'Loading the noise reduction model…',
+  ).catch(() => {
+    throw new Error(
+      'Couldn’t load the noise reduction model. Check your connection and try again.',
+    );
+  });
+  status('Reducing noise…');
+  const [input] = session.inputNames;
+  const [output] = session.outputNames;
+  return mapTiles(picture, { size: TILE, overlap: OVERLAP }, async (tile) => {
+    const outputs = await session.run({
+      [input]: new ort.Tensor('float32', tile, [1, 3, TILE, TILE]),
+    });
+    return outputs[output].data;
+  });
+}
