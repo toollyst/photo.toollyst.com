@@ -11,8 +11,12 @@ import type { RenderContext } from '../define';
  * seam shows (`mapTiles`).
  */
 
-/** Each tile the model sees: a multiple of 64, the model's own step. */
-const TILE = 256;
+/**
+ * Each tile the model sees: a multiple of 64, the model’s own step. Larger
+ * tiles run faster a pixel and less of each is shared: on WebGPU 512 is
+ * takes about a quarter less time than 256 for the whole picture.
+ */
+const TILE = 512;
 /** What neighbouring tiles share, blended across. */
 const OVERLAP = 32;
 

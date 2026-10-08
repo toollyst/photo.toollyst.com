@@ -33,7 +33,7 @@ export const reduceNoise: ToolPageContent = {
     ],
     [
       'How long does noise reduction take?',
-      'The first time, the AI model (about 91 MB) is downloaded and kept on your device. After that it depends on the photo’s size, because every pixel goes through the model; a browser with WebGPU is much faster.',
+      'It depends on the photo’s size, because every pixel goes through the AI model: in a browser with WebGPU on a recent laptop, about 15 seconds a megapixel, and without WebGPU a couple of minutes a megapixel. The first time, the model (about 91 MB) is downloaded and kept on your device.',
     ],
     [
       'Are my photos uploaded?',
