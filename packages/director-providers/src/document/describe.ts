@@ -142,11 +142,17 @@ function describeRow(
   const own = photo.steps
     .slice(start, end + 1)
     .find((step) => step.groupId === group.id && step.toolId === BOARD_TOOL);
+  // Its own values: all of them in full, else those it changed, beside its line.
+  const set =
+    own && values === 'changed'
+      ? describeStep(photo, own, values).values
+      : null;
   return {
     ...groupLine(group),
     ...(own && values === 'all'
       ? { settings: describeStep(photo, own, 'all') }
       : {}),
+    ...(set ? { values: set } : {}),
     contains: stepRows(photo, start, end + 1, group.id)
       .filter((inner) => inner.kind !== 'step' || inner.step.id !== own?.id)
       .map((inner) => describeRow(photo, inner, values)),

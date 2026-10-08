@@ -645,6 +645,34 @@ describe('aligning', () => {
     expect(two.data.changed).toBe(false);
   });
 
+  test('a layer’s own opacity and blend show where its line is', async () => {
+    const { call } = await connect(createMemoryWindow(), 'auto');
+    const { layerId } = (
+      await call('add_layer', {
+        photoId: null,
+        toolId: 'layer:shape',
+        values: {},
+        layerId: null,
+      })
+    ).data;
+    await call('set_values', {
+      photoId: null,
+      stepId: layerId,
+      values: { opacity: 40, blend: 'multiply' },
+    });
+    const { layers } = (
+      await call('get_photo', { photoId: null, detail: 'layers' })
+    ).data;
+    expect(layers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          groupId: layerId,
+          values: { opacity: 40, blend: 'multiply' },
+        }),
+      ]),
+    );
+  });
+
   test('arranges several in a grid or round a circle from a script, one undo each', async () => {
     const window = createMemoryWindow();
     const { run } = await connect(window, 'auto');
