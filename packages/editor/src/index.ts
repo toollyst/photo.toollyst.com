@@ -174,7 +174,6 @@ export {
   useLayerShortcuts,
   usePicked,
 } from './features/edit-steps';
-export { startTour, useFirstVisitTour } from './features/guided-tour';
 export {
   canMakeOne,
   handleMakeOne,
@@ -219,7 +218,6 @@ export {
   useNewCanvasStore,
   type WorkOpening,
 } from './features/open-photo';
-export { useHistoryStore } from './features/photo-history';
 export {
   applyLook,
   applyPreset,
@@ -293,7 +291,6 @@ export {
 } from './features/workspace-layout';
 // The shell and its panels.
 export { StudioShell } from './pages/studio';
-export { type WorkspaceAds, WorkspaceShell } from './pages/workspace';
 // Small things everyone uses.
 export { appConfig } from './shared/config/app';
 export {
