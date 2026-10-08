@@ -4,42 +4,101 @@ import { layerSchema } from '../../layers/define';
 import { isOutlineProblem, type TextOutline } from '../../layers/text/outline';
 import { outlineText } from '../../layers/text/outline-fonts';
 import { normalizeProps } from '../../schema';
-import { type SvgPart, svgPlan } from '../../svg/plan';
 import {
   clippedMarkup,
+  colorMarkup,
   groupMarkup,
+  imageMarkup,
   type SvgIds,
   svgDocument,
   svgIds,
   vectorMarkup,
 } from '../../svg/vectors';
-import { reading } from '../cache';
-import { drawOnClear, pixelsAt } from '../pipeline';
-import type { PhotoState, Work } from '../state';
-import { baseMarkup, pictureMarkup } from '../svg';
+import { createCanvas } from '../canvas';
+import { cropToDrawn } from '../drawn';
+import type { PhotoState } from '../state';
+import {
+  type VectorPart,
+  type VectorWriter,
+  writeVectorFile,
+} from './vector-file';
 
 /*
- * Worker only. Download as SVG: the photo's last run as an SVG file (see
- * `svgPlan`).
+ * Worker only. Download as SVG: the vector file loop (`writeVectorFile`)
+ * with SVG marks. The picture at the bottom, the see-through pictures of
+ * layers SVG can't keep as vectors (cut to where they draw), and the
+ * vectors, text as outlines.
  */
 
-/** Steps `start`–`end` (one step or a whole board) on a clear picture, cut to what they draw. */
-async function svgPicture(
-  photo: PhotoState,
-  part: Extract<SvgPart, { type: 'picture' }>,
-  image: Size,
-  work: Work,
-): Promise<string> {
-  const jobs = photo.jobs.slice(part.start, part.end + 1);
-  const drawn = await drawOnClear(jobs, image, work, 1);
-  try {
-    return await pictureMarkup(drawn);
-  } finally {
-    drawn.close();
-  }
+function pixelsOf(bitmap: ImageBitmap) {
+  const [canvas, context] = createCanvas(bitmap.width, bitmap.height);
+  context.drawImage(bitmap, 0, 0);
+  return {
+    canvas,
+    data: context.getImageData(0, 0, canvas.width, canvas.height),
+  };
 }
 
-type VectorPart = Exclude<SvgPart, { type: 'picture' }>;
+async function base64Of(blob: Blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let text = '';
+  const chunk = 0x8000;
+  for (let at = 0; at < bytes.length; at += chunk) {
+    text += String.fromCharCode(...bytes.subarray(at, at + chunk));
+  }
+  return btoa(text);
+}
+
+const hex = (value: number) => value.toString(16).padStart(2, '0');
+
+/**
+ * The picture under everything: a plain color when it is all one (a blank
+ * canvas), else the picture, as JPEG when it is opaque and not from a PNG.
+ */
+async function baseMarkup(
+  bitmap: ImageBitmap,
+  sourceType: string,
+): Promise<string> {
+  const { canvas, data } = pixelsOf(bitmap);
+  const pixels = new Uint32Array(data.data.buffer);
+  const first = pixels[0];
+  let uniform = true;
+  let opaque = true;
+  for (let index = 0; index < data.data.length; index += 4) {
+    if (data.data[index + 3] < 255) opaque = false;
+    if (uniform && pixels[index / 4] !== first) uniform = false;
+    if (!uniform && !opaque) break;
+  }
+  const image: Size = { width: canvas.width, height: canvas.height };
+  if (uniform) {
+    const [r, g, b, a] = data.data;
+    return a ? colorMarkup(image, `#${hex(r)}${hex(g)}${hex(b)}`, a / 255) : '';
+  }
+  const type =
+    opaque && sourceType !== 'image/png' ? 'image/jpeg' : 'image/png';
+  const blob = await canvas.convertToBlob({ type, quality: 0.92 });
+  return imageMarkup(
+    { type, base64: await base64Of(blob) },
+    0,
+    0,
+    image.width,
+    image.height,
+  );
+}
+
+/** A see-through picture, cut to where it draws; nothing when it draws nothing. */
+async function pictureMarkup(bitmap: ImageBitmap): Promise<string> {
+  const cut = await cropToDrawn(bitmap);
+  if (!cut) return '';
+  const { x, y, width, height } = cut.box;
+  return imageMarkup(
+    { type: 'image/png', base64: await base64Of(cut.png) },
+    x,
+    y,
+    width,
+    height,
+  );
+}
 
 /**
  * A vector part as SVG; its text as outlines, loaded here. Null when some
@@ -87,33 +146,18 @@ function normalizedProps(layer: LayerData) {
     : null;
 }
 
-/** The photo's last run as an SVG file, at full size (see `svgPlan`). */
-export async function encodeSvg(photo: PhotoState): Promise<Blob> {
-  const work: Work = { live: () => !photo.dropped, status: () => {} };
-  const plan = svgPlan(photo.jobs);
-  const base = await pixelsAt(photo, plan.base, work);
-  return reading([base.bitmap], async () => {
-    const image = { width: base.bitmap.width, height: base.bitmap.height };
-    const ids = svgIds();
-    const parts = [await baseMarkup(base.bitmap, photo.sourceType)];
-    for (const part of plan.parts) {
-      if (part.type === 'picture') {
-        parts.push(await svgPicture(photo, part, image, work));
-        continue;
-      }
-      const vectors = await svgVectors(part, image, ids);
-      parts.push(
-        vectors ??
-          (await svgPicture(
-            photo,
-            part.type === 'vector'
-              ? { type: 'picture', start: part.index, end: part.index }
-              : { type: 'picture', start: part.start, end: part.end },
-            image,
-            work,
-          )),
-      );
-    }
-    return new Blob([svgDocument(image, parts)], { type: 'image/svg+xml' });
-  });
+/** SVG marks for one file; ids (gradients, clips) are unique within it. */
+function svgWriter(): VectorWriter<string> {
+  const ids = svgIds();
+  return {
+    base: baseMarkup,
+    picture: pictureMarkup,
+    vectors: (part, image) => svgVectors(part, image, ids),
+    file: (image, marks) =>
+      new Blob([svgDocument(image, marks)], { type: 'image/svg+xml' }),
+  };
 }
+
+/** The photo's last run as an SVG file, at full size (see `svgPlan`). */
+export const encodeSvg = (photo: PhotoState): Promise<Blob> =>
+  writeVectorFile(photo, svgWriter());
