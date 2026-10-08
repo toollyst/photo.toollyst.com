@@ -48,6 +48,7 @@ import { jpgToPng } from './jpg-to-png';
 import { jpgToWebp } from './jpg-to-webp';
 import { manualLayerTool } from './layers';
 import { lightLeak } from './light-leak';
+import { matchColor } from './match-color';
 import { memeGenerator } from './meme-generator';
 import { mergeImages } from './merge-images';
 import { mirrorEffect } from './mirror-effect';
@@ -77,6 +78,7 @@ import { vhsEffect } from './vhs-effect';
 import { watermark } from './watermark';
 import { webpToJpg } from './webp-to-jpg';
 import { webpToPng } from './webp-to-png';
+import { whiteBalance } from './white-balance';
 import { y2kDigicam } from './y2k-digicam';
 
 /**
@@ -114,6 +116,8 @@ export const tools: readonly AnyTool[] = [
   toneCurve,
   applyLut,
   autoEnhance,
+  whiteBalance,
+  matchColor,
   changeHue,
   sharpenImage,
   // Effects
