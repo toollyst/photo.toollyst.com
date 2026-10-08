@@ -4,8 +4,9 @@ import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { createZip } from '../../../shared/lib/zip';
 import { downloadBlob } from '../ui/download-button';
 import { psdFile } from './psd';
+import { saveBlob } from './save';
 import { fileFor, type SaveFor } from './save-for';
-import { downloadTilesZip, tileFileName } from './tiles';
+import { downloadTilesZip, pieceFileName, tileFileName } from './tiles';
 
 /**
  * A photo's results once edits still settling are computed, so a download
@@ -42,40 +43,48 @@ export async function downloadOutput(
   downloadBlob(await fileFor(latest.photo, output, saveFor), `${base}-output`);
 }
 
-/** What the photo's vector files are made by, by format. */
-const VECTOR_FILES = {
-  svg: renderEngine.svg,
-  pdf: renderEngine.vectorPdf,
-} satisfies Record<string, (photoId: string) => Promise<Blob>>;
-
 /**
- * The photo as a vector file (SVG, or a one-page PDF), full size: shapes
- * and paths on top stay vectors, the rest goes in as pictures (the
- * engine's `vectorPlan`).
+ * The photo as a vector file, full size: shapes and paths on top stay
+ * vectors, the rest goes in as pictures (the engine's `vectorPlan`). A
+ * PDF has a page, or a page per artboard; SVG is one file, or a ZIP of a
+ * file per artboard.
  */
-async function vectorFileOf(photoId: string, format: 'svg' | 'pdf') {
+async function vectorFileOf(
+  photoId: string,
+  format: 'svg' | 'pdf',
+): Promise<{ blob: Blob; name: string }> {
   const latest = await latestResults(photoId);
   if (!latest) throw new Error('This photo is not open.');
-  return {
-    blob: await VECTOR_FILES[format](photoId),
-    name: `${stripExtension(latest.photo.name)}.${format}`,
-  };
+  const base = stripExtension(latest.photo.name);
+  if (format === 'pdf') {
+    return { blob: await renderEngine.vectorPdf(photoId), name: `${base}.pdf` };
+  }
+  const pages = await renderEngine.svg(photoId);
+  if (pages.length === 1) return { blob: pages[0].blob, name: `${base}.svg` };
+  const blob = await createZip(
+    pages.map((page, index) => ({
+      name: pieceFileName(base, index, 'svg', page.name),
+      blob: page.blob,
+    })),
+  );
+  return { blob, name: `${base}.zip` };
 }
 
-/** Saves the photo as an SVG file. */
+/** Saves the photo as an SVG file, or a ZIP of one per artboard. */
 export async function downloadSvg(photoId: string) {
   const { blob, name } = await vectorFileOf(photoId, 'svg');
-  downloadBlob(blob, stripExtension(name));
+  saveBlob(blob, name);
 }
 
 /**
  * The finished file of a photo, as Download makes it, with its name: the
- * PDF when it makes one, every file of a split output as one ZIP, else the
- * image as made for `saveFor`; with `format` `svg`, the SVG file Download
- * as SVG makes, with `pdf` the same as a vector PDF (one page the size of
- * the photo), with `project` the project file (.toollyst) Save project
- * makes, and with `psd` a Photoshop file of its layers. For an agent that
- * asks for the result.
+ * PDF when it makes one, every file of a split output (or of its
+ * artboards) as one ZIP, else the image as made for `saveFor`; with
+ * `format` `svg`, the SVG Download as SVG makes (a ZIP of one per
+ * artboard), with `pdf` the same as a vector PDF (a page the size of the
+ * photo, or of each artboard), with `project` the project file
+ * (.toollyst) Save project makes, and with `psd` a Photoshop file of its
+ * layers. For an agent that asks for the result.
  */
 export async function exportedFile(
   photoId: string,
@@ -98,6 +107,10 @@ export async function exportedFile(
     };
   }
   const tiles = latest.results?.tiles ?? [];
+  // One artboard is the file on its own.
+  if (tiles.length === 1) {
+    return { blob: tiles[0].blob, name: tileFileName(base, 0, tiles[0]) };
+  }
   if (tiles.length > 1) {
     const blob = await createZip(
       tiles.map((tile, index) => ({

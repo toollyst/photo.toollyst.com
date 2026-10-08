@@ -1,4 +1,6 @@
+import { artboardGrid, setArtboards } from '@photo/engine-director';
 import { create } from 'zustand';
+import { usePhotoStore } from '../../../entities/photo';
 import { msg, translate } from '../../../shared/i18n';
 
 import { openPhotoFiles } from './open-photos';
@@ -99,6 +101,13 @@ export type CanvasSpec = {
   background: CanvasBackground;
   /** The file name, without extension; "Canvas" when not given. */
   name?: string;
+  /**
+   * Pages of `width` × `height` (artboards), side by side `gap` pixels
+   * apart, wrapping to rows on a canvas too wide: a carousel, a card's
+   * two sides. One, or left out, is a plain canvas.
+   */
+  pages?: number;
+  gap?: number;
 };
 
 /** Why a canvas can't be made at that size, or null. */
@@ -121,13 +130,26 @@ export function canvasProblem({
 }
 
 /**
- * Makes a blank canvas and opens it as a photo. Returns its photo id, or
- * null when it couldn't open (the person is told why).
+ * Makes a blank canvas and opens it as a photo, with its pages as
+ * artboards when it has more than one. Returns its photo id, or null when
+ * it couldn't open (the person is told why).
  */
 export async function newCanvas(spec: CanvasSpec): Promise<string | null> {
-  const problem = canvasProblem(spec);
+  const page = canvasProblem(spec);
+  if (page) throw new Error(page);
+  const grid =
+    (spec.pages ?? 1) > 1
+      ? artboardGrid(
+          { width: spec.width, height: spec.height },
+          spec.pages ?? 1,
+          spec.gap,
+          MAX_CANVAS_SIDE,
+        )
+      : null;
+  const { width, height } = grid?.size ?? spec;
+  const problem = canvasProblem({ width, height });
   if (problem) throw new Error(problem);
-  const { width, height, background } = spec;
+  const { background } = spec;
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext('2d');
   if (!context) throw new Error(translate('This device can’t draw a canvas.'));
@@ -141,6 +163,11 @@ export async function newCanvas(spec: CanvasSpec): Promise<string | null> {
     type: 'image/png',
   });
   const [id] = await openPhotoFiles([file]);
+  if (id && grid) {
+    usePhotoStore
+      .getState()
+      .edit(id, (photo) => setArtboards(photo, grid.boards));
+  }
   return id ?? null;
 }
 

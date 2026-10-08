@@ -53,6 +53,7 @@ import type {
   StepGroup,
   StepPreview,
   StepResult,
+  TileAsset,
 } from './types';
 
 const UNDO_LIMIT = 100;
@@ -240,7 +241,7 @@ type PhotoActions = {
     photoId: string,
     output: ImageAsset | null,
     note: string | undefined,
-    tiles: ImageAsset[],
+    tiles: TileAsset[],
     document?: DocumentReport,
   ) => void;
   setOutputNote: (photoId: string, note: string) => void;

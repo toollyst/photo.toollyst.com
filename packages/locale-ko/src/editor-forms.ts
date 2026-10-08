@@ -77,6 +77,10 @@ export const editorForms: Messages = {
   'Remove color {number}': '색 {number} 삭제',
   'Add color': '색 추가',
 
+  // features/step-form: artboards
+  '{name} name': '{name} 이름',
+  'Add artboard': '아트보드 추가',
+
   // features/step-form: the curve
   Red: '빨강',
   Green: '초록',

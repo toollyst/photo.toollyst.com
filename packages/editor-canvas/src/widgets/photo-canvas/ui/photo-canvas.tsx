@@ -55,8 +55,10 @@ import {
   usePhotoStore,
   usePicked,
   useT,
+  zoneSpans,
 } from '@photo/editor';
 import {
+  type Artboard,
   boxToImage,
   fitAspect,
   layerKindOf,
@@ -65,9 +67,11 @@ import {
   type PathXY,
   type Placement,
   renderEngine,
+  type Size,
   valuesOf,
 } from '@photo/engine';
 import {
+  artboardsOf,
   type GroupTransform,
   inGroup,
   type PhotoDocument,
@@ -168,6 +172,45 @@ function SplitLines({ columns, count }: { columns: number; count: number }) {
   );
 }
 
+/**
+ * The design's pages over the picture, each with its name, as Illustrator
+ * draws its artboards. `frame` is the picture in pixels, as the pages are.
+ */
+function ArtboardFrames({
+  boards,
+  frame,
+}: {
+  boards: readonly Artboard[];
+  frame: Size;
+}) {
+  const share = (value: number, of: number) => `${(value / of) * 100}%`;
+  return (
+    <div
+      aria-hidden="true"
+      data-artboards={boards.length}
+      className="pointer-events-none absolute inset-0"
+    >
+      {boards.map((board, i) => (
+        <span
+          // biome-ignore lint/suspicious/noArrayIndexKey: pages are kept in order
+          key={i}
+          className="absolute border border-dashed border-white/80 shadow-[inset_0_0_0_1px_rgb(0_0_0/0.25)]"
+          style={{
+            left: share(board.x, frame.width),
+            top: share(board.y, frame.height),
+            width: share(board.width, frame.width),
+            height: share(board.height, frame.height),
+          }}
+        >
+          <span className="absolute top-1.5 left-1.5 max-w-[calc(100%-0.75rem)] rounded-md bg-black/60 px-1.5 font-mono text-[11px] text-white [overflow-wrap:anywhere]">
+            {board.name}
+          </span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 const NO_IDS: string[] = [];
 
 /** Puts the caret in a Settings field once it is there, e.g. new text's box. */
@@ -190,9 +233,11 @@ function CanvasView({ photo }: { photo: Photo }) {
   const t = useT();
   const results = usePhotoStore((s) => s.results[photo.id]);
   const tiles = results?.tiles ?? [];
+  // Files cut in a grid; an artboard's file is named.
+  const split = tiles.length > 0 && tiles[0].name === undefined;
   const document = results?.document;
-  // Shapes and paths keep their vectors in an SVG file.
-  const savesSvg = !document && !tiles.length && drawsVectors(photo);
+  // Shapes and paths keep their vectors in an SVG file (one per artboard).
+  const savesSvg = !document && !split && drawsVectors(photo);
   const computing = usePhotoStore((s) => s.computing[photo.id] ?? false);
   const status = usePhotoStore((s) => s.status[photo.id]);
   // Quick edits never flash a spinner over the other notes; slow layers say what they do.
@@ -352,8 +397,14 @@ function CanvasView({ photo }: { photo: Photo }) {
           ? photo.steps.length - 1
           : -1;
   const shownFrame = inputAt(photo, results, shownIndex + 1);
+  // The design's pages, over any picture of the finished canvas: after its
+  // canvas steps, and not while a frame is dragged over a step's input.
+  const boards =
+    !overInput && shownIndex >= zoneSpans(photo).canvas[1] - 1
+      ? (artboardsOf(photo)?.boards ?? [])
+      : [];
   const pickable =
-    !overInput && !editingMask && !comparing && !tiles.length && shownIndex >= 0
+    !overInput && !editingMask && !comparing && !split && shownIndex >= 0
       ? placedItems(photo, shownIndex, shownFrame, pictureAspect).filter(
           (item) =>
             !isStepLocked(
@@ -789,6 +840,9 @@ function CanvasView({ photo }: { photo: Photo }) {
               busy={computing}
               overlay={
                 <>
+                  {boards.length ? (
+                    <ArtboardFrames boards={boards} frame={shownFrame} />
+                  ) : null}
                   {pickable.length ? (
                     <CanvasPicker
                       items={pickable}
@@ -1043,7 +1097,7 @@ function CanvasView({ photo }: { photo: Photo }) {
                           )
                       }
                     />
-                  ) : node.kind === 'output' && tiles.length > 1 ? (
+                  ) : node.kind === 'output' && split && tiles.length > 1 ? (
                     <SplitLines
                       columns={Math.max(
                         1,

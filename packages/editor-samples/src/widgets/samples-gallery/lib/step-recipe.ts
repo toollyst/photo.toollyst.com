@@ -1,6 +1,7 @@
 import { msg, type Translate } from '@photo/editor';
 import {
   type AnyTool,
+  type Artboard,
   type ColorStop,
   CURVE_CHANNELS,
   type Curve,
@@ -47,6 +48,11 @@ function formatValue(
           (stop) =>
             `${stop.color === 'transparent' ? t('None') : stop.color} ${stop.at}%`,
         )
+        .join(' · ');
+    case 'artboards':
+      // Each page by its name and size.
+      return (value as Artboard[])
+        .map((board) => `${board.name} ${board.width}×${board.height}`)
         .join(' · ');
     default:
       return String(value);

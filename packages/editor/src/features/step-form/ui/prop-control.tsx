@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type Artboard,
   type ColorStop,
   type Curve,
   FULL_RECT,
@@ -28,6 +29,7 @@ import {
 import { HelpTip, IconButton, NumberInput } from '@photo/ui-fields';
 import { RotateCcwIcon, Trash2Icon } from 'lucide-react';
 import { msg, useT } from '../../../shared/i18n';
+import { ArtboardsControl } from './artboards-control';
 import { ColorControl } from './color-control';
 import { CurveControl } from './curve-control';
 import { LutControl } from './lut-control';
@@ -546,6 +548,13 @@ export function PropControl({
           id={id}
           value={Array.isArray(value) ? (value as ColorStop[]) : []}
           ends={endsOf(spec.ends, values)}
+          onChange={onChange}
+        />
+      ) : spec.type === 'artboards' ? (
+        <ArtboardsControl
+          id={id}
+          spec={spec}
+          value={Array.isArray(value) ? (value as Artboard[]) : []}
           onChange={onChange}
         />
       ) : spec.type === 'asset' ? (

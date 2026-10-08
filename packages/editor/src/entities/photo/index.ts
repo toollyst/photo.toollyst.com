@@ -65,4 +65,5 @@ export type {
   Step,
   StepGroup,
   StepResult,
+  TileAsset,
 } from './model/types';
