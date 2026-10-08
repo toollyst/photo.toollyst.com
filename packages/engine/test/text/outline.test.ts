@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest';
+
+import { pathExtent } from '../../src/core/vector-path';
+import {
+  isOutlinable,
+  isOutlineProblem,
+  type OutlineFace,
+  type TextOutline,
+  textOutline,
+  topToBaseline,
+} from '../../src/layers/text/outline';
+import {
+  fontsourceCss,
+  parseFaceRules,
+  parseUnicodeRange,
+  rulesFor,
+} from '../../src/layers/text/outline-fonts';
+import { svgIds, vectorMarkup } from '../../src/svg/vectors';
+import { standInFont } from './stand-in-font';
+
+const font = standInFont({ H: 600, i: 300 });
+const FACES: OutlineFace[] = [{ font, ranges: null }];
+const IMAGE = { width: 1000, height: 500 };
+
+/** A text layer's props: free in a box, wrapped at 10% of the short side (50 px). */
+const text = (more: Record<string, unknown> = {}) => ({
+  text: 'HH',
+  font: 'g:Inter',
+  weight: 400,
+  size: 10,
+  color: '#ff0000',
+  uppercase: false,
+  align: 'left',
+  lineHeight: 1.2,
+  letterSpacing: 0,
+  position: 'free',
+  placement: { x: 0.1, y: 0.1, width: 0.8, height: 0.5, rotation: 0 },
+  fit: 'wrap',
+  margin: 5,
+  outline: 'transparent',
+  outlineWidth: 12,
+  shadow: false,
+  background: 'transparent',
+  repeat: false,
+  angle: -30,
+  gap: 80,
+  ...more,
+});
+
+const outlineOf = (props: Record<string, unknown>) => {
+  const made = textOutline(props, IMAGE, FACES);
+  if (isOutlineProblem(made)) throw new Error(made.problem);
+  return made;
+};
+
+/** The outline's extent in the image, for an upright one. */
+const placed = (made: TextOutline) => {
+  const extent = pathExtent(made.path);
+  return {
+    left: made.cx + extent.x,
+    top: made.cy + extent.y,
+    right: made.cx + extent.x + extent.width,
+    bottom: made.cy + extent.y + extent.height,
+  };
+};
+
+describe('text outlines', () => {
+  it('sets each letter where the worker draws it', () => {
+    const made = outlineOf(text());
+    // Two letters, one box each.
+    expect(made.path).toHaveLength(2);
+    expect(made.px).toBe(50);
+    // The box's left edge at 100 px, the em's top 40 px above the baseline
+    // (ascent 800 of an em of 1000 with descent 200), letters 700 units tall.
+    const at = placed(made);
+    expect(at.left).toBeCloseTo(100 + 5, 6);
+    expect(at.right).toBeCloseTo(100 + 30 + 25, 6);
+    expect(at.top).toBeCloseTo(50 + 40 - 35, 6);
+    expect(at.bottom).toBeCloseTo(50 + 40, 6);
+  });
+
+  it('lines up by align, with letter spacing', () => {
+    const right = placed(outlineOf(text({ align: 'right' })));
+    expect(right.right).toBeCloseTo(900 - 5, 6);
+    const spaced = placed(outlineOf(text({ letterSpacing: 20 })));
+    // 10 px more after each letter: the second starts 10 px later.
+    expect(spaced.right).toBeCloseTo(100 + 30 + 10 + 25, 6);
+    const centred = placed(outlineOf(text({ align: 'center' })));
+    expect((centred.left + centred.right) / 2).toBeCloseTo(500, 6);
+  });
+
+  it('breaks lines where a wrapped box does', () => {
+    const narrow = outlineOf(
+      text({
+        text: 'HH HH',
+        placement: { x: 0.1, y: 0.1, width: 0.08, height: 0.5, rotation: 0 },
+      }),
+    );
+    const at = placed(narrow);
+    // Two lines, 60 px apart (1.2 × 50).
+    expect(at.bottom - at.top).toBeCloseTo(60 + 35, 6);
+  });
+
+  it('fills its box when not wrapped, and turns with it', () => {
+    const made = outlineOf(
+      text({
+        fit: 'fill',
+        placement: { x: 0, y: 0, width: 0.6, height: 0.4, rotation: 30 },
+      }),
+    );
+    expect(made.angle).toBeCloseTo(Math.PI / 6, 9);
+    expect(made.cx).toBe(300);
+    expect(made.cy).toBe(100);
+    // 'HH' is 1.2 em wide by 1 em tall: the box's height sets the size.
+    expect(made.px).toBeCloseTo(200, 6);
+  });
+
+  it('says when it can’t outline', () => {
+    expect(isOutlinable(text({ font: 'sans' }))).toBe(false);
+    expect(isOutlinable(text({ repeat: true }))).toBe(false);
+    expect(isOutlinable(text({ text: '  ' }))).toBe(false);
+    // Outlines are only turned: a mirrored or slanted box draws as a picture.
+    const box = { x: 0.1, y: 0.1, width: 0.8, height: 0.5, rotation: 20 };
+    expect(isOutlinable(text({ placement: box }))).toBe(true);
+    expect(isOutlinable(text({ placement: { ...box, skewX: 15 } }))).toBe(
+      false,
+    );
+    expect(isOutlinable(text({ placement: { ...box, flipX: true } }))).toBe(
+      false,
+    );
+    expect(textOutline(text({ font: 'serif' }), IMAGE, FACES)).toEqual({
+      problem: 'not-outlinable',
+    });
+    expect(textOutline(text({ text: 'Hx' }), IMAGE, FACES)).toEqual({
+      problem: 'missing-letter',
+      letter: 'x',
+    });
+  });
+
+  it('takes each letter from the file that has it', () => {
+    const other = standInFont({ x: 1000 });
+    const made = textOutline(text({ text: 'Hx' }), IMAGE, [
+      { font, ranges: [[0x48, 0x48]] },
+      { font: other, ranges: [[0x78, 0x78]] },
+    ]);
+    expect(isOutlineProblem(made)).toBe(false);
+    const at = placed(made as TextOutline);
+    expect(at.right).toBeCloseTo(100 + 30 + 45, 6);
+  });
+
+  it('puts the baseline where Chromium puts it below `top`', () => {
+    expect(topToBaseline(font, 100)).toBeCloseTo(80, 9);
+  });
+});
+
+describe('outline font files', () => {
+  const CSS = `
+/* inter-latin-700-normal */
+@font-face {
+  font-family: 'Inter';
+  font-weight: 700;
+  src: url(./files/inter-latin-700-normal.woff2) format('woff2'), url(./files/inter-latin-700-normal.woff) format('woff');
+  unicode-range: U+0000-00FF,U+0131,U+2000-206F;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url(./files/inter-greek-700-normal.woff2) format('woff2'), url(./files/inter-greek-700-normal.woff) format('woff');
+  unicode-range: U+0370-03FF;
+}
+@font-face {
+  font-family: 'Only2';
+  src: url(./files/x.woff2) format('woff2');
+}`;
+  const base = fontsourceCss('Inter', 700);
+
+  it('asks Fontsource for the family and weight, at a pinned version', () => {
+    expect(base).toBe(
+      'https://cdn.jsdelivr.net/npm/@fontsource/inter@5.3.0/700.css',
+    );
+    expect(fontsourceCss('Noto Sans KR', 400)).toContain(
+      '/@fontsource/noto-sans-kr@5.3.0/400.css',
+    );
+  });
+
+  it('reads the WOFF file and letters of each face', () => {
+    const rules = parseFaceRules(CSS, base);
+    expect(rules).toEqual([
+      {
+        url: 'https://cdn.jsdelivr.net/npm/@fontsource/inter@5.3.0/files/inter-latin-700-normal.woff',
+        ranges: [
+          [0, 0xff],
+          [0x131, 0x131],
+          [0x2000, 0x206f],
+        ],
+      },
+      {
+        url: 'https://cdn.jsdelivr.net/npm/@fontsource/inter@5.3.0/files/inter-greek-700-normal.woff',
+        ranges: [[0x370, 0x3ff]],
+      },
+    ]);
+    expect(rulesFor(rules, 'Hi')).toHaveLength(1);
+    expect(rulesFor(rules, 'Hi λ')).toHaveLength(2);
+    expect(parseUnicodeRange('U+4??')).toEqual([[0x400, 0x4ff]]);
+  });
+});
+
+describe('text in SVG', () => {
+  it('writes the letters as a path, the outline under them and the shadow straight down', () => {
+    const props = text({
+      outline: '#000000',
+      background: '#00ff00',
+      shadow: true,
+      placement: { x: 0.1, y: 0.1, width: 0.8, height: 0.5, rotation: 90 },
+    });
+    const made = outlineOf(props);
+    const svg = vectorMarkup('text', props, IMAGE, svgIds(), made) ?? '';
+    expect(svg).toContain('fill="#ff0000"');
+    expect(svg).toContain('stroke="#000000"');
+    expect(svg).toContain('fill="#00ff00"');
+    // The background and outline come before the letters.
+    expect(svg.indexOf('#00ff00')).toBeLessThan(
+      svg.indexOf('stroke="#000000"'),
+    );
+    expect(svg.indexOf('stroke="#000000"')).toBeLessThan(
+      svg.indexOf('fill="#ff0000"'),
+    );
+    // The shadow's group is not turned; the letters inside it are.
+    expect(svg).toMatch(
+      /<g filter="url\(#shadow1\)"><g transform="translate\(500 175\) rotate\(90\)">/,
+    );
+    expect(vectorMarkup('text', props, IMAGE, svgIds())).toBeNull();
+  });
+});

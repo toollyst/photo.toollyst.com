@@ -48,7 +48,11 @@ describe('svg plan', () => {
     expect(plan.base).toBe(1);
     expect(plan.parts).toEqual([
       { type: 'picture', start: 2, end: 2 },
-      { type: 'vector', layer: expect.objectContaining({ kind: 'shape' }) },
+      {
+        type: 'vector',
+        layer: expect.objectContaining({ kind: 'shape' }),
+        index: 3,
+      },
     ]);
   });
 
@@ -89,6 +93,8 @@ describe('svg plan', () => {
           expect.objectContaining({ kind: 'shape' }),
           expect.objectContaining({ kind: 'path' }),
         ],
+        start: 0,
+        end: 2,
       },
       { type: 'picture', start: 3, end: 5 },
     ]);
@@ -223,6 +229,7 @@ describe('svg masks', () => {
       {
         type: 'vector',
         layer: expect.objectContaining({ kind: 'shape' }),
+        index: 1,
         clip: { type: 'path', path: HALF },
       },
     ]);
@@ -245,6 +252,7 @@ describe('svg masks', () => {
       {
         type: 'vector',
         layer: expect.objectContaining({ kind: 'path' }),
+        index: 1,
         clip: {
           type: 'layers',
           opacity: 100,

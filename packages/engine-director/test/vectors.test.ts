@@ -1,0 +1,319 @@
+import {
+  boxToImage,
+  type PathData,
+  type Placement,
+  readSvg,
+  type TextOutline,
+} from '@photo/engine';
+import { describe, expect, it } from 'vitest';
+
+import {
+  addLayer,
+  BOARD_TOOL,
+  convertTextToPath,
+  editPathPoints,
+  extendPath,
+  fontForFamily,
+  importSvgLayers,
+  joinPaths,
+  type PhotoDocument,
+  pathStepOf,
+  settle,
+  textStepProps,
+} from '../src';
+
+const FRAME = { width: 1000, height: 500 };
+
+const EMPTY: PhotoDocument = {
+  steps: [],
+  groups: {},
+  selection: { kind: 'output' },
+};
+
+function add(
+  photo: PhotoDocument,
+  toolId: string,
+  values: Record<string, unknown>,
+) {
+  const edit = addLayer(
+    { ...photo, selection: { kind: 'output' } },
+    { toolId, values, name: 'Layer' },
+    [],
+  );
+  if (!edit) throw new Error('nothing to do');
+  return { photo: settle(photo, edit), id: edit.result };
+}
+
+const LINE: PathData = [
+  {
+    closed: false,
+    points: [
+      { x: 0, y: 0 },
+      { x: 1, y: 1 },
+    ],
+  },
+];
+
+const BOX: Placement = { x: 0.1, y: 0.1, width: 0.2, height: 0.4, rotation: 0 };
+
+describe('convertTextToPath', () => {
+  const square = (x: number): PathData[number] => ({
+    closed: true,
+    points: [
+      { x, y: -20 },
+      { x: x + 20, y: -20 },
+      { x: x + 20, y: 0 },
+      { x, y: 0 },
+    ],
+  });
+  const outline: TextOutline = {
+    cx: 500,
+    cy: 250,
+    angle: Math.PI / 2,
+    px: 50,
+    path: [square(-40), square(0)],
+    background: { x: -60, y: -40, width: 120, height: 60, radius: 12.5 },
+  };
+
+  it('puts the letters in a path layer where the text was, in its color and turn', () => {
+    const { photo, id } = add(EMPTY, 'layer:text', {
+      text: 'Hi',
+      color: '#ff0000',
+      outline: '#0000ff',
+      outlineWidth: 10,
+      background: '#00ff00',
+      opacity: 70,
+      blend: 'multiply',
+    });
+    expect(textStepProps(photo, id)).toMatchObject({ text: 'Hi' });
+    const edit = convertTextToPath(photo, id, outline, FRAME);
+    expect(edit?.label).toBe('Convert text to shapes');
+    if (!edit) return;
+    const after = settle(photo, edit);
+    expect(after.steps.map((step) => step.toolId)).toEqual([
+      BOARD_TOOL,
+      'layer:shape',
+      'layer:path',
+    ]);
+    const path = after.steps[2];
+    expect(path.id).toBe(edit.result);
+    expect(path.groupId).toBe(photo.steps[1].groupId);
+    expect(path.values).toMatchObject({
+      fill: '#ff0000',
+      fillRule: 'nonzero',
+      stroke: '#0000ff',
+      // 10% of 50 px, as a share of the 500 px short side.
+      strokeWidth: 1,
+      opacity: 70,
+      blend: 'multiply',
+    });
+    // The letters' box, turned with the text around its middle.
+    const placement = path.values.placement as Placement;
+    expect(placement.rotation).toBe(90);
+    expect(placement.width * FRAME.width).toBeCloseTo(60, 6);
+    expect(placement.height * FRAME.height).toBeCloseTo(20, 6);
+    // The local box's middle (−10, −10) turned a quarter: (10, −10) from the centre.
+    expect((placement.x + placement.width / 2) * FRAME.width).toBeCloseTo(
+      510,
+      6,
+    );
+    expect((placement.y + placement.height / 2) * FRAME.height).toBeCloseTo(
+      240,
+      6,
+    );
+    expect(after.steps[1].values).toMatchObject({
+      shape: 'rect',
+      fill: '#00ff00',
+      radius: (12.5 / 60) * 100,
+    });
+  });
+
+  it('works only on text', () => {
+    const { photo, id } = add(EMPTY, 'layer:shape', {});
+    expect(convertTextToPath(photo, id, outline, FRAME)).toBeNull();
+  });
+});
+
+describe('editing a path layer’s points', () => {
+  const { photo, id } = add(EMPTY, 'layer:path', {
+    path: LINE,
+    placement: BOX,
+  });
+
+  it('adds, cuts, reverses and closes as one undo each', () => {
+    const added = editPathPoints(photo, id, {
+      action: 'add_point',
+      subpath: 0,
+      segment: 0,
+      t: 0.5,
+    });
+    expect(added?.label).toBe('Add point');
+    const withPoint = settle(photo, added as never);
+    expect(pathStepOf(withPoint, id)?.path[0].points).toEqual([
+      { x: 0, y: 0 },
+      { x: 0.5, y: 0.5 },
+      { x: 1, y: 1 },
+    ]);
+    const cut = settle(
+      withPoint,
+      editPathPoints(withPoint, id, {
+        action: 'cut',
+        subpath: 0,
+        point: 1,
+      }) as never,
+    );
+    expect(pathStepOf(cut, id)?.path).toHaveLength(2);
+    const closed = editPathPoints(withPoint, id, {
+      action: 'close',
+      subpath: 0,
+    });
+    expect(closed?.label).toBe('Close path');
+    expect(
+      editPathPoints(photo, id, {
+        action: 'delete_point',
+        subpath: 0,
+        point: 0,
+      }),
+    ).toBeNull();
+    expect(
+      editPathPoints(photo, 'nope', { action: 'reverse', subpath: null }),
+    ).toBeNull();
+  });
+
+  it('carries the path on from an end, growing its box around the new points', () => {
+    // The line's end is at the box's bottom right: (0.3, 0.5) of the picture.
+    const edit = extendPath(
+      photo,
+      id,
+      {
+        subpath: 0,
+        end: 'end',
+        points: [
+          { x: 0.3, y: 0.5 },
+          { x: 0.6, y: 0.5 },
+        ],
+      },
+      FRAME,
+    );
+    expect(edit?.label).toBe('Continue path');
+    const after = settle(photo, edit as never);
+    const found = pathStepOf(after, id);
+    expect(found?.path[0].points).toHaveLength(3);
+    expect(found?.placement.x).toBeCloseTo(0.1, 6);
+    expect(found?.placement.width).toBeCloseTo(0.5, 6);
+    const last = found?.path[0].points[2];
+    const at = boxToImage(last as never, found?.placement as Placement, FRAME);
+    expect(at.x).toBeCloseTo(0.6, 6);
+    expect(at.y).toBeCloseTo(0.5, 6);
+  });
+
+  it('joins two path layers into one, the second leaving with its layer', () => {
+    const second = add(photo, 'layer:path', {
+      path: LINE,
+      placement: { x: 0.5, y: 0.5, width: 0.2, height: 0.2, rotation: 0 },
+    });
+    const edit = joinPaths(
+      second.photo,
+      { stepId: id, subpath: 0, end: 'end' },
+      { stepId: second.id, subpath: 0, end: 'start' },
+      FRAME,
+    );
+    expect(edit?.label).toBe('Join paths');
+    const after = settle(second.photo, edit as never);
+    expect(after.steps.map((step) => step.toolId)).toEqual([
+      BOARD_TOOL,
+      'layer:path',
+    ]);
+    const joined = pathStepOf(after, id);
+    expect(joined?.path).toHaveLength(1);
+    expect(joined?.path[0].points).toHaveLength(4);
+    const end = boxToImage(
+      joined?.path[0].points[3] as never,
+      joined?.placement as Placement,
+      FRAME,
+    );
+    expect(end.x).toBeCloseTo(0.7, 6);
+    expect(end.y).toBeCloseTo(0.7, 6);
+  });
+});
+
+describe('importSvgLayers', () => {
+  const drawing = readSvg(`<svg width="200" height="100">
+    <rect x="0" y="0" width="200" height="100" fill="#ffffff"/>
+    <g id="Badge" opacity="0.5">
+      <circle cx="50" cy="50" r="40" fill="#ff0000" stroke="#000" stroke-width="5"/>
+      <path d="M 100 10 L 190 10 L 190 90 Z" fill="#00ff00" fill-opacity="0.5"/>
+      <text x="100" y="60" font-family="Lobster" font-size="20" text-anchor="middle">Sale</text>
+      <image x="0" y="0" width="20" height="20" href="data:image/png;base64,AAAA"/>
+      <image x="0" y="0" width="20" height="20" href="data:image/png;base64,BBBB"/>
+    </g>
+  </svg>`);
+
+  it('makes a layer of each group, fitted into the picture', () => {
+    const edit = importSvgLayers(EMPTY, drawing, {
+      frame: FRAME,
+      name: 'logo',
+      assets: { 'data:image/png;base64,AAAA': 'asset-1' },
+    });
+    expect(edit?.label).toBe('Import logo');
+    if (!edit) return;
+    const after = settle(EMPTY, edit);
+    expect(edit.result.layerIds).toHaveLength(2);
+    expect(Object.values(after.groups).map((group) => group.name)).toEqual([
+      'logo 1',
+      'Badge',
+    ]);
+    expect(after.steps.map((step) => step.toolId)).toEqual([
+      BOARD_TOOL,
+      'layer:shape',
+      BOARD_TOOL,
+      'layer:shape',
+      'layer:path',
+      'layer:text',
+      // The picture without an asset is left out.
+      'layer:bitmap',
+    ]);
+    // 200 × 100 into 1000 × 500: five times as big, and it fills the frame.
+    expect(after.steps[1].values.placement).toEqual({
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+      rotation: 0,
+    });
+    expect(after.steps[2].values).toEqual({ opacity: 50 });
+    expect(after.steps[3].values).toMatchObject({
+      shape: 'ellipse',
+      fill: '#ff0000',
+      stroke: '#000000',
+      // 5 px × 5 of a 500 px short side.
+      strokeWidth: 5,
+    });
+    expect(after.steps[4].values).toMatchObject({
+      fill: '#00ff00',
+      opacity: 50,
+    });
+    expect(after.steps[5].values).toMatchObject({
+      text: 'Sale',
+      font: 'g:Lobster',
+      align: 'center',
+      size: 20,
+      position: 'free',
+      fit: 'wrap',
+    });
+    expect(after.steps[6].values).toMatchObject({ asset: 'asset-1' });
+    expect(after.selection).toEqual({
+      kind: 'group',
+      groupId: edit.result.layerIds[1],
+    });
+  });
+
+  it('maps font families to fonts the editor has', () => {
+    expect(fontForFamily("'Playfair Display', serif")).toBe(
+      'g:Playfair Display',
+    );
+    expect(fontForFamily('Georgia, serif')).toBe('serif');
+    expect(fontForFamily('Menlo, monospace')).toBe('mono');
+    expect(fontForFamily('Helvetica')).toBe('sans');
+  });
+});

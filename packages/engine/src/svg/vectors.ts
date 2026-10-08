@@ -7,6 +7,7 @@ import { layerSchema } from '../layers/define';
 import type { path } from '../layers/path/spec';
 import { traceShape } from '../layers/shape/geometry';
 import type { shape } from '../layers/shape/spec';
+import type { TextOutline } from '../layers/text/outline';
 import { normalizeProps, type PropsOf } from '../schema';
 import { SvgPathWriter } from './path-writer';
 
@@ -181,19 +182,103 @@ function pathMarkup(
   };
 }
 
+/** A text outline's stroke, as strokeText draws it: round joins. */
+const textStroke = (color: string, width: number) =>
+  attrs({
+    stroke: color,
+    'stroke-width': n(width),
+    'stroke-linejoin': 'round',
+  });
+
+/**
+ * Text as its letters' outlines (`outline`, from `textOutline`), drawn as
+ * the worker draws it: the box behind, the outline under the letters (the
+ * canvas strokes first, then fills over it), the letters, and their shadow
+ * straight down whatever the turn, as a canvas shadow falls.
+ */
+function textMarkup(
+  props: Record<string, unknown>,
+  outline: TextOutline,
+  ids: SvgIds,
+) {
+  const writer = new SvgPathWriter();
+  tracePath(writer, outline.path, (point) => point);
+  // Only turned: mirrored or slanted text is not outlined (`isOutlinable`).
+  const transform = placementSvg(
+    {
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+      rotation: (outline.angle * 180) / Math.PI,
+    },
+    outline.cx,
+    outline.cy,
+    n,
+  );
+  const under: string[] = [];
+  if (outline.background) {
+    const { x, y, width, height, radius } = outline.background;
+    const box = new SvgPathWriter();
+    box.roundRect(x, y, width, height, radius);
+    under.push(`<path${attrs({ d: box.d, fill: String(props.background) })}/>`);
+  }
+  if (props.outline !== 'transparent') {
+    under.push(
+      `<path${attrs({ d: writer.d, fill: 'none' })}${textStroke(
+        String(props.outline),
+        (outline.px * Number(props.outlineWidth)) / 100,
+      )}/>`,
+    );
+  }
+  const letters = `<path${attrs({ d: writer.d, fill: String(props.color) })}/>`;
+  if (props.shadow !== true) {
+    return {
+      transform,
+      defs: '',
+      body: [...under, letters].join(''),
+    };
+  }
+  const id = ids.next('shadow');
+  // A canvas shadow is blurred by half its blur as a standard deviation.
+  const filter = `<filter${attrs({
+    id,
+    x: '-50%',
+    y: '-50%',
+    width: '200%',
+    height: '200%',
+  })}><feDropShadow${attrs({
+    dx: 0,
+    dy: n(outline.px * 0.06),
+    stdDeviation: n(outline.px * 0.09),
+    'flood-color': '#000000',
+    'flood-opacity': 0.55,
+  })}/></filter>`;
+  const g = (inner: string) => `<g${attrs({ transform })}>${inner}</g>`;
+  return {
+    transform: null,
+    defs: filter,
+    body: `${under.length ? g(under.join('')) : ''}<g${attrs({ filter: `url(#${id})` })}>${g(letters)}</g>`,
+  };
+}
+
 /**
  * A vector layer as SVG, in an image `image` pixels big: a group with its
  * opacity around what it draws. `null` when the layer is not one SVG keeps
- * as vectors, or mixes in a way SVG can't say (a blend mode, a mask).
+ * as vectors, or mixes in a way SVG can't say (a blend mode, a mask). Text
+ * comes as vectors given its outlines (`text`).
  */
 export function vectorMarkup(
   kind: string,
   raw: Record<string, unknown>,
   image: Size,
   ids: SvgIds,
+  text?: TextOutline,
 ): string | null {
   const spec = getLayerSpec(kind);
-  if (!spec || !VECTOR_KINDS.includes(kind)) return null;
+  if (!spec || !(VECTOR_KINDS.includes(kind) || (kind === 'text' && text))) {
+    return null;
+  }
   const props = normalizeProps(layerSchema(spec), raw) as Record<
     string,
     unknown
@@ -202,15 +287,17 @@ export function vectorMarkup(
   const opacity = Number(props.opacity);
   if (opacity <= 0) return '';
   const drawn =
-    kind === 'shape'
-      ? shapeMarkup(props as PropsOf<typeof shape.props>, image, ids)
-      : kind === 'path'
-        ? pathMarkup(props as PropsOf<typeof path.props>, image, ids)
-        : {
-            transform: null,
-            defs: '',
-            body: `<rect${attrs({ width: image.width, height: image.height, fill: String(props.color) })}/>`,
-          };
+    kind === 'text' && text
+      ? textMarkup(props, text, ids)
+      : kind === 'shape'
+        ? shapeMarkup(props as PropsOf<typeof shape.props>, image, ids)
+        : kind === 'path'
+          ? pathMarkup(props as PropsOf<typeof path.props>, image, ids)
+          : {
+              transform: null,
+              defs: '',
+              body: `<rect${attrs({ width: image.width, height: image.height, fill: String(props.color) })}/>`,
+            };
   const defs = drawn.defs ? `<defs>${drawn.defs}</defs>` : '';
   return `<g${attrs({
     transform: drawn.transform,

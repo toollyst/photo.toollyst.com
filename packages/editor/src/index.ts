@@ -56,6 +56,7 @@ export {
   AddLayerMenu,
   addLayer,
   addLayerPreset,
+  continuePath,
   drawPath,
   drawShape,
   paintStroke,
@@ -105,7 +106,14 @@ export {
   combineOutlines,
   combineShapes,
   convertSelectedToPath,
+  convertTextToShapes,
+  editPath,
+  joinPathLayers,
+  outlineProblemText,
+  outlineTextIn,
   selectedShape,
+  selectedText,
+  textOutlineOf,
 } from './features/combine-shapes';
 export {
   ImageStage,
@@ -157,7 +165,10 @@ export {
   openNewCanvas,
   openPhotoFiles,
   openPhotosFromPicker,
+  openSvg,
   PhotoDropzone,
+  putSvgOnPhoto,
+  svgAssets,
 } from './features/open-photo';
 export { useHistoryStore } from './features/photo-history';
 export {

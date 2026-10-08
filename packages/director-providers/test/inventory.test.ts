@@ -232,6 +232,19 @@ const CAPABILITIES: {
     names: ['"push"', '"bloat"', '"pucker"', '"twirl"', '"restore"', 'stepId'],
   },
   {
+    what: 'edit a path’s points',
+    tool: 'edit_path',
+    names: [
+      '"add_point"',
+      '"delete_point"',
+      '"cut"',
+      '"join"',
+      '"reverse"',
+      '"close"',
+      '"open"',
+    ],
+  },
+  {
     what: 'select an area, and add to it, take from it or cross it',
     tool: 'select_area',
     names: [

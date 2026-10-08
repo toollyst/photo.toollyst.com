@@ -171,6 +171,97 @@ export async function stubGoogleFonts(context: BrowserContext) {
 }
 
 /**
+ * A font made in code for text outlines: every letter and digit a box on
+ * the baseline, 600 units of a 1000-unit em wide. Its TrueType bytes.
+ */
+function standInOutlineFont(): Buffer {
+  const { Font, Glyph, Path } = require('opentype.js');
+  const box = (code: number) => {
+    const path = new Path();
+    path.moveTo(80, 0);
+    path.lineTo(520, 0);
+    path.lineTo(520, 700);
+    path.lineTo(80, 700);
+    path.close();
+    return new Glyph({
+      name: `u${code}`,
+      unicode: code,
+      advanceWidth: 600,
+      path,
+    });
+  };
+  const codes = [
+    ...Array.from({ length: 26 }, (_, i) => 65 + i),
+    ...Array.from({ length: 26 }, (_, i) => 97 + i),
+    ...Array.from({ length: 10 }, (_, i) => 48 + i),
+  ];
+  const font = new Font({
+    familyName: 'Stand In',
+    styleName: 'Regular',
+    unitsPerEm: 1000,
+    ascender: 800,
+    descender: -200,
+    glyphs: [
+      new Glyph({ name: '.notdef', advanceWidth: 500, path: new Path() }),
+      new Glyph({
+        name: 'space',
+        unicode: 32,
+        advanceWidth: 250,
+        path: new Path(),
+      }),
+      ...codes.map(box),
+    ],
+  });
+  return Buffer.from(font.toArrayBuffer());
+}
+
+/**
+ * The files text outlines load from jsDelivr (Convert text to shapes, text
+ * in an SVG download): opentype.js from node_modules at the pinned version,
+ * and every Fontsource family's CSS naming one face, a font made in code.
+ * Returns the CSS addresses asked for.
+ */
+export async function stubOutlineFonts(context: BrowserContext) {
+  const asked: string[] = [];
+  const opentype = readFileSync(
+    join(
+      dirname(require.resolve('opentype.js/package.json')),
+      'dist/opentype.mjs',
+    ),
+  );
+  const font = standInOutlineFont();
+  await context.route(
+    'https://cdn.jsdelivr.net/npm/opentype.js@*/**',
+    (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: opentype,
+      }),
+  );
+  await context.route(
+    'https://cdn.jsdelivr.net/npm/@fontsource/**',
+    (route) => {
+      const url = route.request().url();
+      if (url.endsWith('.css')) {
+        asked.push(url);
+        return route.fulfill({
+          contentType: 'text/css',
+          headers: { 'Access-Control-Allow-Origin': '*' },
+          body: `@font-face { font-family: 'Stand In'; src: url(./files/stand-in.woff) format('woff'); unicode-range: U+0000-00FF; }`,
+        });
+      }
+      return route.fulfill({
+        contentType: 'font/ttf',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: font,
+      });
+    },
+  );
+  return asked;
+}
+
+/**
  * Serves paper.js, which the editor loads from jsDelivr to combine shapes,
  * from node_modules at the same pinned version: its core wrapped as the ES
  * module jsDelivr's `+esm` build is (paper as the default export). Returns
@@ -544,6 +635,8 @@ export const test = base.extend<{
   cdnAssets: undefined;
   /** Google Fonts for text, stood in for; the families asked for. */
   googleFonts: string[];
+  /** Fonts' files for text outlines, stood in for; the CSS addresses asked for. */
+  outlineFonts: string[];
   /** Keep the guided tour's first-visit start; off so it never covers other tests. */
   firstVisit: boolean;
   tourSeen: undefined;
@@ -577,6 +670,12 @@ export const test = base.extend<{
   googleFonts: [
     async ({ context }, use) => {
       await use(await stubGoogleFonts(context));
+    },
+    { auto: true },
+  ],
+  outlineFonts: [
+    async ({ context }, use) => {
+      await use(await stubOutlineFonts(context));
     },
     { auto: true },
   ],

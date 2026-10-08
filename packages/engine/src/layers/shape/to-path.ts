@@ -18,7 +18,7 @@ const same = (a: PathXY, b: PathXY) =>
   Math.abs(a.x - b.x) < EPSILON && Math.abs(a.y - b.y) < EPSILON;
 
 /** Records the calls a canvas path takes as path data, around 0,0. */
-class PathRecorder implements ShapeTracer {
+export class PathRecorder implements ShapeTracer {
   readonly subpaths: Subpath[] = [];
   private current: Subpath | null = null;
   private at: PathXY = { x: 0, y: 0 };

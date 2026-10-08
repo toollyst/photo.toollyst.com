@@ -3,6 +3,7 @@ import type { PathData } from '../core/vector-path';
 import { getLayerSpec } from '../layers';
 import { layerSchema } from '../layers/define';
 import { MODEL_MASKS } from '../layers/mask';
+import { isOutlinable } from '../layers/text/outline';
 import type { StepJob } from '../render/protocol';
 import { normalizeProps } from '../schema';
 import { VECTOR_KINDS } from './vectors';
@@ -14,6 +15,8 @@ import { VECTOR_KINDS } from './vectors';
  * strokes, a board with effects on it) as a see-through picture of only that
  * layer. The first one that changes what is under it (an adjustment, a
  * filter, a blend mode, a crop) and everything below it are one picture.
+ * Text in a font whose files can be read is planned as vectors (its letters'
+ * outlines); when they can't be made, the worker draws it as a picture.
  */
 
 /**
@@ -27,10 +30,17 @@ export type SvgClip =
   | { type: 'layers'; opacity: number; layers: LayerData[] };
 
 export type SvgPart =
-  /** One step's one vector layer. */
-  | { type: 'vector'; layer: LayerData; clip?: SvgClip }
-  /** A board of vector layers only, with the board's opacity. */
-  | { type: 'group'; opacity: number; layers: LayerData[]; clip?: SvgClip }
+  /** Step `index`'s one vector layer. */
+  | { type: 'vector'; layer: LayerData; index: number; clip?: SvgClip }
+  /** A board (steps `start`–`end`) of vector layers only, with the board's opacity. */
+  | {
+      type: 'group';
+      opacity: number;
+      layers: LayerData[];
+      start: number;
+      end: number;
+      clip?: SvgClip;
+    }
   /** Steps `start`–`end` (one step or a whole board) drawn on a clear picture. */
   | { type: 'picture'; start: number; end: number };
 
@@ -74,9 +84,16 @@ function vectorOf(job: StepJob): LayerData | null {
   const drawing = job.layers.filter((layer) => !isOutput(layer));
   if (drawing.length !== 1) return null;
   const [layer] = drawing;
-  if (!VECTOR_KINDS.includes(layer.kind) || !drawsOver(layer)) return null;
-  return propsOf(layer)?.mask === 'none' ? layer : null;
+  if (!drawsOver(layer)) return null;
+  const props = propsOf(layer);
+  if (props?.mask !== 'none') return null;
+  if (VECTOR_KINDS.includes(layer.kind)) return layer;
+  // Text, as its letters' outlines.
+  return layer.kind === 'text' && isOutlinable(props) ? layer : null;
 }
+
+/** Vector artwork, not text: a clip by text is a picture. */
+const drawn = (layer: LayerData) => VECTOR_KINDS.includes(layer.kind);
 
 /**
  * A layer's mask as SVG says it, when it can: a vector mask, or a clip by
@@ -94,25 +111,27 @@ function clipOf(
   if (!jobs?.length) return null;
   if (jobs[0].board) {
     const part = boardPart(jobs, 0, jobs.length - 1);
-    return part?.type === 'group' && !part.clip
+    return part?.type === 'group' && !part.clip && part.layers.every(drawn)
       ? { type: 'layers', opacity: part.opacity, layers: part.layers }
       : null;
   }
   const layer = jobs.length === 1 ? vectorOf(jobs[0]) : null;
-  return layer ? { type: 'layers', opacity: 100, layers: [layer] } : null;
+  return layer && drawn(layer)
+    ? { type: 'layers', opacity: 100, layers: [layer] }
+    : null;
 }
 
 /** The step as a vector part: its layer, and its mask when SVG can say it. */
-function vectorPart(job: StepJob): SvgPart | null {
+function vectorPart(job: StepJob, index: number): SvgPart | null {
   const plain = vectorOf(job);
-  if (plain) return { type: 'vector', layer: plain };
+  if (plain) return { type: 'vector', layer: plain, index };
   const drawing = job.layers.filter((layer) => !isOutput(layer));
   if (drawing.length !== 1) return null;
   const [layer] = drawing;
   if (!VECTOR_KINDS.includes(layer.kind) || !drawsOver(layer)) return null;
   const props = propsOf(layer);
   const clip = props ? clipOf(props, job.clips) : null;
-  return clip ? { type: 'vector', layer, clip } : null;
+  return clip ? { type: 'vector', layer, index, clip } : null;
 }
 
 /** Index of the first step of the board that step `index` is on. */
@@ -149,6 +168,8 @@ function boardPart(
     type: 'group' as const,
     opacity: Number(props.opacity),
     layers,
+    start,
+    end,
   };
   if (props.mask === 'none') return group;
   const clip = clipOf(props, first.clips);
@@ -172,7 +193,7 @@ export function svgPlan(jobs: StepJob[]): SvgPlan {
     }
     const drawing = job.layers.filter((layer) => !isOutput(layer));
     if (job.enabled && drawing.length) {
-      const vector = vectorPart(job);
+      const vector = vectorPart(job, index);
       if (vector) parts.unshift(vector);
       else if (drawing.every(drawsOver)) {
         parts.unshift({ type: 'picture', start: index, end: index });

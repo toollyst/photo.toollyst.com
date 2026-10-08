@@ -992,6 +992,7 @@ describe('opening a picture an agent brings', () => {
         name: 'logo',
         mimeType: 'image/png',
         data: 'iVBORw0KGgo=',
+        photoId: null,
       })
     ).data;
     expect(opened).toEqual({ photoId: 'logo.png', name: 'logo.png' });
@@ -1000,6 +1001,7 @@ describe('opening a picture an agent brings', () => {
       name: 'x.png',
       mimeType: 'image/png',
       data: 'data:image/png;base64,iVBOR',
+      photoId: null,
     });
     expect(bad.text).toContain('not base64');
   });
@@ -1354,7 +1356,7 @@ describe('shapes as paths', () => {
       with: null,
     });
     expect(again.result.isError).toBe(true);
-    expect(again.text).toContain('works on a shape step');
+    expect(again.text).toContain('works on a shape or text step');
   });
 
   test('combines shapes into one path, proposed as one change', async () => {

@@ -2,9 +2,11 @@ import type { ToolContext } from '@photo/director';
 import type {
   AreaJob,
   Outline,
+  OutlineProblem,
   PathData,
   PathOp,
   PresetStep,
+  TextOutline,
 } from '@photo/engine';
 import type {
   Baked,
@@ -118,6 +120,30 @@ export type DocumentDeps = {
     op: PathOp,
     outlines: Outline[],
   ): Promise<PathData>;
+  /**
+   * A text layer's letters as outlines (`props` filled in, from its step),
+   * laid out in `frame` as the worker draws them: the window loads the
+   * font's files when first needed. A problem when they can't be made.
+   */
+  outlineText(
+    context: ToolContext,
+    props: Record<string, unknown>,
+    frame: { width: number; height: number },
+  ): Promise<TextOutline | OutlineProblem>;
+  /**
+   * Opens SVG markup as a new photo, as opening an .svg file does: a
+   * see-through canvas the drawing's size with it on as layers. Made at
+   * once (a new photo is not proposed); the person is told.
+   */
+  openSvg(
+    context: ToolContext,
+    svg: { name: string; text: string },
+  ): Promise<{ photoId: string; layerIds: string[]; skipped: string[] }>;
+  /** Keeps the pictures inside an SVG drawing as assets: their ids by address. */
+  svgAssets(
+    context: ToolContext,
+    hrefs: string[],
+  ): Promise<Record<string, string>>;
   /**
    * Draws a bake's plan (merge, rasterize, stamp; worked out from the
    * photo's `document` above) into pixels the window keeps as an asset.

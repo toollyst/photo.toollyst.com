@@ -55,6 +55,26 @@ export {
 } from './core/lut';
 export { readPath, splitPath } from './core/path';
 export {
+  addPoint,
+  type Cubic,
+  cubicAt,
+  cutPath,
+  deletePoint,
+  extendSubpath,
+  isStraight,
+  joinEnds,
+  nearestOnPath,
+  openEnds,
+  type PathEnd,
+  type PathHit,
+  reversePath,
+  reverseSubpath,
+  segmentCount,
+  segmentOf,
+  setSubpathClosed,
+  splitCubic,
+} from './core/path-edit';
+export {
   combinePaths,
   type Outline,
   PATH_OPS,
@@ -124,6 +144,8 @@ export type {
 export {
   boxToImage,
   imageToBox,
+  MAX_POINTS,
+  MAX_SUBPATHS,
   normalizePath,
   type PathData,
   type PathPoint,
@@ -165,6 +187,17 @@ export { shapePath } from './layers/shape/to-path';
 export { atStrength, isLookOnly } from './layers/strength';
 export { ensureFont, GOOGLE_FONTS } from './layers/text/fonts';
 export { fontFamilyOf, wrappedTextFit } from './layers/text/layout';
+export {
+  isOutlinable,
+  isOutlineProblem,
+  type OutlineFace,
+  type OutlineFont,
+  type OutlineProblem,
+  type TextOutline,
+  textOutline,
+} from './layers/text/outline';
+export { outlineText } from './layers/text/outline-fonts';
+export { planText, type TextPlan } from './layers/text/plan';
 export { TEXT_FONTS, TEXT_POSITIONS } from './layers/text/spec';
 export {
   editableSize,
@@ -212,6 +245,15 @@ export {
   type TextProp,
   type TransformProp,
 } from './schema';
+export {
+  MAX_SVG_ITEMS,
+  readSvg,
+  type SvgBox,
+  type SvgDrawing,
+  type SvgGroup,
+  type SvgItem,
+  type SvgPaint,
+} from './svg/import/read';
 export {
   type AnyTool,
   type BoundField,

@@ -1,0 +1,203 @@
+import type { Size } from '../../core/types';
+import { ensureFont, googleFamily, weightFor } from './fonts';
+import { textLines } from './layout';
+import {
+  canvasMeasurer,
+  isOutlinable,
+  type OutlineFace,
+  type OutlineFont,
+  type OutlineProblem,
+  type TextOutline,
+  textOutline,
+} from './outline';
+
+/*
+ * The font files text outlines are read from, on either thread. The
+ * browser draws Google families from Google's own files (WOFF2), which
+ * need a Brotli decoder to read; the same families are on jsDelivr as
+ * Fontsource packages in WOFF, which opentype.js reads as they are. Both
+ * the parser and the files load from jsDelivr the first time text is
+ * outlined, at pinned versions, and only the files for the letters used.
+ */
+
+/** opentype.js, its ES module build: reads WOFF, TTF and OTF. */
+export const OPENTYPE_URL =
+  'https://cdn.jsdelivr.net/npm/opentype.js@2.0.0/dist/opentype.min.mjs';
+
+/** Fontsource packages are versioned together; every family offered is at this one. */
+const FONTSOURCE_VERSION = '5.3.0';
+
+/** A family's Fontsource CSS for one weight: its faces, a file per range of letters. */
+export const fontsourceCss = (family: string, weight: number) =>
+  `https://cdn.jsdelivr.net/npm/@fontsource/${family
+    .toLowerCase()
+    .replace(/\s+/g, '-')}@${FONTSOURCE_VERSION}/${weight}.css`;
+
+/** What of opentype.js (its module) is used here. */
+export type OpenType = { parse(buffer: ArrayBuffer): OutlineFont };
+
+let opentype: Promise<OpenType> | null = null;
+
+/** opentype.js, loaded the first time text is outlined. */
+export function loadOpenType(): Promise<OpenType> {
+  opentype ??= import(
+    /* webpackIgnore: true */ /* turbopackIgnore: true */ OPENTYPE_URL
+  ).then(
+    (module: OpenType) => module,
+    (error: unknown) => {
+      // Let the next try load it again, e.g. once the connection is back.
+      opentype = null;
+      throw error;
+    },
+  );
+  return opentype;
+}
+
+/** A face of a CSS file: its WOFF file and the code points it has. */
+export type FaceRule = { url: string; ranges: [number, number][] | null };
+
+/** `U+0000-00FF, U+0131, U+3?? …` as ranges of code points. */
+export function parseUnicodeRange(value: string): [number, number][] {
+  return value
+    .split(',')
+    .map((part) => part.trim().replace(/^u\+/i, ''))
+    .filter(Boolean)
+    .flatMap((part): [number, number][] => {
+      if (part.includes('?')) {
+        return [
+          [
+            Number.parseInt(part.replace(/\?/g, '0'), 16),
+            Number.parseInt(part.replace(/\?/g, 'f'), 16),
+          ],
+        ];
+      }
+      const [from, to = from] = part.split('-');
+      const a = Number.parseInt(from, 16);
+      const b = Number.parseInt(to, 16);
+      return Number.isFinite(a) && Number.isFinite(b) ? [[a, b]] : [];
+    });
+}
+
+/**
+ * The faces of a CSS file at `base`: each one's WOFF (or else TrueType or
+ * OpenType) file, and its unicode-range. WOFF2-only faces are left out:
+ * opentype.js can't read them.
+ */
+export function parseFaceRules(css: string, base: string): FaceRule[] {
+  const rules: FaceRule[] = [];
+  for (const [, block] of css.matchAll(/@font-face\s*{([^}]*)}/g)) {
+    const sources = [
+      ...block.matchAll(
+        /url\(\s*['"]?([^'")]+)['"]?\s*\)\s*format\(\s*['"]?([\w-]+)['"]?\s*\)/g,
+      ),
+    ];
+    const readable = sources.find(([, , format]) =>
+      ['woff', 'truetype', 'opentype'].includes(format.toLowerCase()),
+    );
+    if (!readable) continue;
+    const range = /unicode-range:\s*([^;]+);?/i.exec(block)?.[1];
+    rules.push({
+      url: new URL(readable[1], base).href,
+      ranges: range ? parseUnicodeRange(range) : null,
+    });
+  }
+  return rules;
+}
+
+/** The rules whose letters `text` uses, in their order. */
+export function rulesFor(rules: FaceRule[], text: string): FaceRule[] {
+  const codes = new Set(Array.from(text, (char) => char.codePointAt(0) ?? 0));
+  return rules.filter(
+    (rule) =>
+      !rule.ranges ||
+      [...codes].some((code) =>
+        (rule.ranges as [number, number][]).some(
+          ([from, to]) => code >= from && code <= to,
+        ),
+      ),
+  );
+}
+
+const sheets = new Map<string, Promise<FaceRule[]>>();
+const files = new Map<string, Promise<OutlineFont | null>>();
+
+async function sheetOf(url: string): Promise<FaceRule[]> {
+  let sheet = sheets.get(url);
+  if (!sheet) {
+    sheet = fetch(url).then(async (response) => {
+      if (!response.ok)
+        throw new Error(`The font list did not load (${response.status}).`);
+      return parseFaceRules(await response.text(), url);
+    });
+    sheets.set(url, sheet);
+    // A failure is tried again next time.
+    sheet.catch(() => sheets.delete(url));
+  }
+  return sheet;
+}
+
+function fileOf(lib: OpenType, url: string): Promise<OutlineFont | null> {
+  let file = files.get(url);
+  if (!file) {
+    file = fetch(url)
+      .then((response) => (response.ok ? response.arrayBuffer() : null))
+      .then((buffer) => (buffer ? lib.parse(buffer) : null))
+      .catch(() => null);
+    files.set(url, file);
+    file.then((font) => {
+      if (!font) files.delete(url);
+    });
+  }
+  return file;
+}
+
+/**
+ * The font files that draw `text` in a text layer's font and weight, for
+ * outlines; null when the font is the device's own (its files can't be
+ * read) or they did not load.
+ */
+export async function outlineFaces(
+  font: unknown,
+  weight: unknown,
+  text: string,
+): Promise<OutlineFace[] | null> {
+  const family = googleFamily(font);
+  if (!family) return null;
+  const w = weightFor(family, Number(weight) || 400);
+  try {
+    const [lib, rules] = await Promise.all([
+      loadOpenType(),
+      sheetOf(fontsourceCss(family, w)),
+    ]);
+    const wanted = rulesFor(rules, text);
+    const fonts = await Promise.all(
+      wanted.map((rule) => fileOf(lib, rule.url)),
+    );
+    const faces = wanted.flatMap((rule, i) => {
+      const parsed = fonts[i];
+      return parsed ? [{ font: parsed, ranges: rule.ranges }] : [];
+    });
+    return faces.length ? faces : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A text layer's outlines in `image`, on this thread: its font's files
+ * loaded (and the font itself, so the canvas measures the lines as the
+ * worker draws them), then `textOutline`.
+ */
+export async function outlineText(
+  props: Record<string, unknown>,
+  image: Size,
+): Promise<TextOutline | OutlineProblem> {
+  if (!isOutlinable(props)) return { problem: 'not-outlinable' };
+  const text = textLines(props as Parameters<typeof textLines>[0]).join('');
+  const [faces] = await Promise.all([
+    outlineFaces(props.font, props.weight, text),
+    ensureFont(props.font, props.weight, text),
+  ]);
+  if (!faces) return { problem: 'unavailable' };
+  return textOutline(props, image, faces, canvasMeasurer(props) ?? undefined);
+}

@@ -18,6 +18,9 @@ const FONT_STACKS: Record<string, string> = {
     'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif',
 };
 
+/** What measuring takes: a canvas context set to the font, or a font file's advances. */
+export type Measures = { measureText(text: string): { width: number } };
+
 type TextStyle = {
   text: unknown;
   uppercase: unknown;
@@ -69,7 +72,7 @@ export const lineHeightOf = (props: TextStyle) =>
  * the word alone is wider.
  */
 export function wrapLines(
-  context: OffscreenCanvasRenderingContext2D,
+  context: Measures,
   lines: string[],
   width: number,
 ): string[] {
@@ -112,7 +115,7 @@ export const BOX_PAD = 0.35;
 
 /** The text block at font size `px`: its widest line and its height. */
 export function blockSize(
-  context: OffscreenCanvasRenderingContext2D,
+  context: Measures,
   lines: string[],
   px: number,
   lineHeight = LINE_HEIGHT,
@@ -125,7 +128,7 @@ export function blockSize(
 
 /** The block with its background box, if any, at font size `px`. */
 export function framedSize(
-  context: OffscreenCanvasRenderingContext2D,
+  context: Measures,
   props: TextStyle,
   lines: string[],
   px: number,

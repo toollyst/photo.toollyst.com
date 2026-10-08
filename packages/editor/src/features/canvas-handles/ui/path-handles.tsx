@@ -1,12 +1,17 @@
 'use client';
 
 import {
+  addPoint,
   boxToImage,
+  deletePoint,
   imageToBox,
+  nearestOnPath,
   type PathData,
   type PathXY,
   type Placement,
   type Size,
+  segmentCount,
+  segmentOf,
 } from '@photo/engine';
 import { useRef } from 'react';
 import { useT } from '../../../shared/i18n';
@@ -40,7 +45,9 @@ const mirror = (handle: PathXY, anchor: PathXY): PathXY => ({
  * square anchors, round curve handles on lines from their anchor. Drag an
  * anchor to move it with its handles, a handle to bend the curve (the other
  * side follows unless ⌥ is held). ⌥-click an anchor to make it a corner or
- * smooth; Delete removes a focused anchor; arrow keys nudge it.
+ * smooth; Delete removes a focused anchor (the curve around it kept as
+ * close as one segment can); arrow keys nudge it. Click a segment to add a
+ * point there: the curve keeps its shape.
  */
 export function PathHandles({
   path,
@@ -153,16 +160,8 @@ export function PathHandles({
       // A path keeps two points at least; fewer is nothing to draw.
       if (points.length <= 2) return;
       event.preventDefault();
-      onChange(
-        path.map((subpath, s) =>
-          s !== grip.subpath
-            ? subpath
-            : {
-                ...subpath,
-                points: subpath.points.filter((_, p) => p !== grip.point),
-              },
-        ),
-      );
+      const next = deletePoint(path, grip.subpath, grip.point);
+      if (next) onChange(next);
       return;
     }
     const step = event.shiftKey ? 0.05 : 0.005;
@@ -194,6 +193,40 @@ export function PathHandles({
     subpath.points.map((point, p) => ({ point, s, p })),
   );
 
+  /** A press on a segment: a point there, the curve keeping its shape. */
+  const addOnSegment = (event: React.PointerEvent) => {
+    const area = areaRef.current;
+    if (!area || event.button !== 0 || event.altKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const bounds = area.getBoundingClientRect();
+    const at = toBox({
+      x: (event.clientX - bounds.left) / bounds.width,
+      y: (event.clientY - bounds.top) / bounds.height,
+    });
+    const hit = nearestOnPath(path, at, (point) => {
+      const placed = toImage(point);
+      return { x: placed.x * image.width, y: placed.y * image.height };
+    });
+    const next = hit && addPoint(path, hit.subpath, hit.segment, hit.t);
+    if (next) onChange(next);
+  };
+
+  /** Each segment in 0–1 units of the picture, to press on. */
+  const segments = path.flatMap((subpath, s) =>
+    Array.from({ length: segmentCount(subpath) }, (_, i) => {
+      const curve = segmentOf(subpath, i);
+      if (!curve) return [];
+      const [a, b, c, d] = curve.map(toImage);
+      return [
+        {
+          key: `${s}-${i}`,
+          d: `M ${a.x} ${a.y} C ${b.x} ${b.y} ${c.x} ${c.y} ${d.x} ${d.y}`,
+        },
+      ];
+    }).flat(),
+  );
+
   return (
     <fieldset
       ref={areaRef}
@@ -206,6 +239,18 @@ export function PathHandles({
         viewBox="0 0 1 1"
         preserveAspectRatio="none"
       >
+        {segments.map(({ key, d }) => (
+          <path
+            key={key}
+            d={d}
+            fill="none"
+            stroke="transparent"
+            strokeWidth={14}
+            vectorEffect="non-scaling-stroke"
+            onPointerDown={addOnSegment}
+            className="cursor-copy [pointer-events:stroke]"
+          />
+        ))}
         {grips.flatMap(({ point, s, p }) =>
           (['in', 'out'] as const).flatMap((part) => {
             const handle = point[part];

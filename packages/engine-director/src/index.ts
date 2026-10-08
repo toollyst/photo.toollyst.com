@@ -104,6 +104,13 @@ export {
   placedItems,
 } from './layout';
 export {
+  editPathPoints,
+  extendPath,
+  joinPaths,
+  type PathPointEdit,
+  pathStepOf,
+} from './path-points';
+export {
   convertToPath,
   isCombinable,
   isShapeStep,
@@ -140,6 +147,13 @@ export {
   RETOUCH_KINDS,
   type RetouchKind,
 } from './retouch';
+export { fontForFamily, importSvgLayers } from './svg-import';
+export {
+  convertTextToPath,
+  pathFits,
+  textStepProps,
+  turnedPlacement,
+} from './text-path';
 export {
   type GroupTransform,
   placedBounds,

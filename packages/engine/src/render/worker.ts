@@ -1,5 +1,5 @@
 import { hashString, stableStringify } from '../core/hash';
-import type { Size } from '../core/types';
+import type { LayerData, Size } from '../core/types';
 import { getLayerSpec, type LayerKind } from '../layers';
 import type {
   LayerRenderer,
@@ -10,6 +10,8 @@ import { isMaskable, layerSchema } from '../layers/define';
 import { PAGE_SIZES } from '../layers/pdf/spec';
 import { photoRefs } from '../layers/refs';
 import { renderers } from '../layers/renderers';
+import { isOutlineProblem, type TextOutline } from '../layers/text/outline';
+import { outlineText } from '../layers/text/outline-fonts';
 import { normalizeProps, type PropSchema } from '../schema';
 import { type SvgPart, svgPlan } from '../svg/plan';
 import {
@@ -1220,24 +1222,52 @@ async function svgPicture(
   }
 }
 
-function svgVectors(
-  part: Exclude<SvgPart, { type: 'picture' }>,
+type VectorPart = Exclude<SvgPart, { type: 'picture' }>;
+
+/**
+ * A vector part as SVG; its text as outlines, loaded here. Null when some
+ * text could not be outlined (its font's files did not load, a letter it
+ * lacks): the part then goes in as a picture.
+ */
+async function svgVectors(
+  part: VectorPart,
   image: Size,
   ids: SvgIds,
-): string {
-  const one = (layer: (typeof part & { type: 'vector' })['layer']) =>
-    vectorMarkup(layer.kind, layer.props, image, ids) ?? '';
-  if (!part.clip) {
-    return part.type === 'vector'
-      ? one(part.layer)
-      : groupMarkup(part.opacity, part.layers.map(one));
+): Promise<string | null> {
+  const layers = part.type === 'vector' ? [part.layer] : part.layers;
+  const marks: string[] = [];
+  // A clipped vector's mask goes around it; what is in it draws unmasked.
+  const unmasked = (layer: LayerData) =>
+    part.clip && part.type === 'vector'
+      ? { ...layer, props: { ...layer.props, mask: 'none' } }
+      : layer;
+  for (const each of layers) {
+    const layer = unmasked(each);
+    let text: TextOutline | undefined;
+    if (layer.kind === 'text') {
+      const props = normalizedProps(layer);
+      const outline = props ? await outlineText(props, image) : null;
+      if (!outline || isOutlineProblem(outline)) return null;
+      text = outline;
+    }
+    marks.push(vectorMarkup(layer.kind, layer.props, image, ids, text) ?? '');
   }
-  // The mask goes around it; what is in it draws unmasked.
   const body =
     part.type === 'vector'
-      ? one({ ...part.layer, props: { ...part.layer.props, mask: 'none' } })
-      : groupMarkup(part.opacity, part.layers.map(one));
-  return clippedMarkup(part.clip, body, image, ids);
+      ? (marks[0] ?? '')
+      : groupMarkup(part.opacity, marks);
+  return part.clip ? clippedMarkup(part.clip, body, image, ids) : body;
+}
+
+/** A layer's props with every one filled in, as its renderer gets them. */
+function normalizedProps(layer: LayerData) {
+  const spec = getLayerSpec(layer.kind);
+  return spec
+    ? (normalizeProps(layerSchema(spec), layer.props) as Record<
+        string,
+        unknown
+      >)
+    : null;
 }
 
 /** The photo's last run as an SVG file, at full size (see `svgPlan`). */
@@ -1250,10 +1280,21 @@ async function encodeSvg(photo: PhotoState): Promise<Blob> {
     const ids = svgIds();
     const parts = [await baseMarkup(base.bitmap, photo.sourceType)];
     for (const part of plan.parts) {
+      if (part.type === 'picture') {
+        parts.push(await svgPicture(photo, part, image, work));
+        continue;
+      }
+      const vectors = await svgVectors(part, image, ids);
       parts.push(
-        part.type === 'picture'
-          ? await svgPicture(photo, part, image, work)
-          : svgVectors(part, image, ids),
+        vectors ??
+          (await svgPicture(
+            photo,
+            part.type === 'vector'
+              ? { type: 'picture', start: part.index, end: part.index }
+              : { type: 'picture', start: part.start, end: part.end },
+            image,
+            work,
+          )),
       );
     }
     return new Blob([svgDocument(image, parts)], { type: 'image/svg+xml' });

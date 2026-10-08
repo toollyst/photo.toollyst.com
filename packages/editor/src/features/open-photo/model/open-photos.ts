@@ -24,6 +24,7 @@ import { isLutFile, lutFromFile } from '../../../shared/lib/lut-file';
 import { documents } from '../../../shared/platform';
 
 import { heicToJpeg } from '../lib/heic';
+import { isSvgFile, openSvgFiles } from './open-svg';
 
 /** How long opening may take before it says so. */
 const SLOW_OPEN_MS = 400;
@@ -103,14 +104,21 @@ async function openProjects(files: File[]): Promise<string[]> {
 /**
  * Adds photos to the workspace and opens the last one. A `.cube` LUT file
  * among them goes on the photos; a project file (.toollyst) opens as a
- * photo with its layers. Returns the new photo ids.
+ * photo with its layers, an SVG file as a canvas with its drawing as
+ * layers. Returns the new photo ids.
  */
 export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   const all = [...files];
   const luts = all.filter(isLutFile);
   const projects = all.filter(isProjectFile);
-  const list = all.filter((file) => !isLutFile(file) && !isProjectFile(file));
-  const opened = await openProjects(projects);
+  const svgs = all.filter(isSvgFile);
+  const list = all.filter(
+    (file) => !isLutFile(file) && !isProjectFile(file) && !isSvgFile(file),
+  );
+  const opened = [
+    ...(await openProjects(projects)),
+    ...(await openSvgFiles(svgs)),
+  ];
   if (!list.length) {
     await openLuts(luts);
     return opened;
@@ -126,7 +134,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
         skipped === 1
           ? translate('1 file skipped')
           : translate('{count} files skipped', { count: skipped }),
-      description: translate('Open JPEG, PNG, WebP or HEIC photos.'),
+      description: translate('Open JPEG, PNG, WebP, HEIC or SVG files.'),
     });
   }
 

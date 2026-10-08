@@ -1,0 +1,925 @@
+import type { PathData, PathXY } from '../../core/vector-path';
+import {
+  applyMatrix,
+  decompose,
+  ellipsePath,
+  IDENTITY,
+  type Matrix,
+  matrixScale,
+  multiply,
+  numbersOf,
+  parsePathData,
+  parseTransform,
+  rectPath,
+  transformPath,
+} from './geometry';
+import {
+  ownStyle,
+  parseColor,
+  parseStyleSheet,
+  type Rgba,
+  type StyleSheet,
+} from './style';
+import { parseXml, textOf, type XmlElement } from './xml';
+
+/*
+ * An SVG file read as what the editor can make of it: groups of paths,
+ * rectangles and ellipses, text and pictures, in the file's own pixels,
+ * transforms flattened into them. What it can't make (clip paths, masks,
+ * filters, patterns, text on a path …) is named in `skipped`. Pure: the
+ * editor turns a drawing into layers (engine-director `importSvgLayers`).
+ */
+
+/** A fill or outline: a color, or a gradient from one color to another at an angle. */
+export type SvgPaint =
+  | { kind: 'color'; color: string; opacity: number }
+  | {
+      kind: 'gradient';
+      from: string;
+      to: string;
+      /** Degrees, 0 left to right, 90 top to bottom, as the layers' gradients. */
+      angle: number;
+      opacity: number;
+    };
+
+type Look = {
+  fill: SvgPaint | null;
+  fillRule: 'nonzero' | 'evenodd';
+  stroke: SvgPaint | null;
+  /** In the drawing's pixels. */
+  strokeWidth: number;
+  dash: 'solid' | 'dashed' | 'dotted';
+  /** 0–1, the element's own and its groups' together. */
+  opacity: number;
+};
+
+/** A box in the drawing's pixels: its centre, sides and turn (radians). */
+export type SvgBox = {
+  cx: number;
+  cy: number;
+  width: number;
+  height: number;
+  angle: number;
+};
+
+export type SvgItem =
+  | ({ type: 'path'; name: string; path: PathData } & Look)
+  | ({
+      type: 'shape';
+      name: string;
+      shape: 'rect' | 'ellipse';
+      box: SvgBox;
+      /** A rectangle's corner radius, in pixels. */
+      radius: number;
+      /** The same outline as path data, for when a shape won't do. */
+      path: PathData;
+    } & Look)
+  | {
+      type: 'text';
+      name: string;
+      text: string;
+      /** Where the first line's baseline starts (by `anchor`), in pixels. */
+      x: number;
+      y: number;
+      angle: number;
+      /** Font size and line spacing, in pixels. */
+      size: number;
+      lineHeight: number;
+      anchor: 'start' | 'middle' | 'end';
+      family: string;
+      weight: number;
+      color: string;
+      opacity: number;
+    }
+  | { type: 'image'; name: string; href: string; box: SvgBox; opacity: number };
+
+/** A group the editor makes one layer of. */
+export type SvgGroup = { name: string; opacity: number; items: SvgItem[] };
+
+export type SvgDrawing = {
+  /** The drawing's size, in pixels. */
+  width: number;
+  height: number;
+  groups: SvgGroup[];
+  /** What it has that does not come in, in plain words, each once. */
+  skipped: string[];
+};
+
+/** More than this many items in one file is more than the editor's layers hold well. */
+export const MAX_SVG_ITEMS = 400;
+
+const STYLE_PROPS = [
+  'fill',
+  'fill-opacity',
+  'fill-rule',
+  'stroke',
+  'stroke-width',
+  'stroke-opacity',
+  'stroke-dasharray',
+  'opacity',
+  'display',
+  'visibility',
+  'color',
+  'font-family',
+  'font-size',
+  'font-weight',
+  'text-anchor',
+  'clip-path',
+  'mask',
+  'filter',
+  'stop-color',
+  'stop-opacity',
+] as const;
+
+/** Properties children take from their parents. */
+const INHERITED = new Set([
+  'fill',
+  'fill-opacity',
+  'fill-rule',
+  'stroke',
+  'stroke-width',
+  'stroke-opacity',
+  'stroke-dasharray',
+  'visibility',
+  'color',
+  'font-family',
+  'font-size',
+  'font-weight',
+  'text-anchor',
+]);
+
+/** Not drawn where they stand. */
+const NOT_DRAWN = new Set([
+  'defs',
+  'symbol',
+  'clipPath',
+  'mask',
+  'pattern',
+  'marker',
+  'linearGradient',
+  'radialGradient',
+  'filter',
+  'style',
+  'title',
+  'desc',
+  'metadata',
+  'namedview',
+  'script',
+  'foreignObject',
+]);
+
+const UNITS: Record<string, number> = {
+  px: 1,
+  pt: 4 / 3,
+  pc: 16,
+  mm: 96 / 25.4,
+  cm: 96 / 2.54,
+  in: 96,
+  em: 16,
+  ex: 8,
+};
+
+/** A length in pixels; `%` of `whole`. */
+function length(value: string | undefined, whole = 0): number | null {
+  if (value === undefined) return null;
+  const match =
+    /^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*([a-z%]*)\s*$/i.exec(value);
+  if (!match) return null;
+  const n = Number(match[1]);
+  const unit = match[2].toLowerCase();
+  if (unit === '%') return (n * whole) / 100;
+  return n * (UNITS[unit || 'px'] ?? 1);
+}
+
+type Context = {
+  matrix: Matrix;
+  style: Record<string, string>;
+  opacity: number;
+};
+
+class Reader {
+  readonly ids = new Map<string, XmlElement>();
+  readonly sheet: StyleSheet = [];
+  readonly skipped = new Set<string>();
+  readonly groups: SvgGroup[] = [];
+  private count = 0;
+  private dropped = 0;
+  private using = new Set<XmlElement>();
+
+  constructor(root: XmlElement) {
+    this.index(root);
+  }
+
+  private index(element: XmlElement) {
+    if (element.attrs.id) this.ids.set(element.attrs.id, element);
+    if (element.name === 'style') parseStyleSheet(textOf(element), this.sheet);
+    for (const child of element.children) {
+      if (typeof child !== 'string') this.index(child);
+    }
+  }
+
+  get extra() {
+    return this.dropped;
+  }
+
+  skip(what: string) {
+    this.skipped.add(what);
+  }
+
+  /** The element's style, with what its parents pass down. */
+  styleOf(element: XmlElement, parent: Record<string, string>) {
+    const inherited = Object.fromEntries(
+      Object.entries(parent).filter(([key]) => INHERITED.has(key)),
+    );
+    const own = ownStyle(element, this.sheet, STYLE_PROPS);
+    return { ...inherited, ...own };
+  }
+
+  private referenced(value: string | undefined) {
+    const id = /url\(\s*['"]?#([^'")]+)['"]?\s*\)/.exec(value ?? '')?.[1];
+    return id ? this.ids.get(id) : undefined;
+  }
+
+  /** A gradient's stops, following `href` to the one that has them. */
+  private stopsOf(gradient: XmlElement, depth = 0): XmlElement[] {
+    const stops = gradient.children.filter(
+      (child): child is XmlElement =>
+        typeof child !== 'string' && child.name === 'stop',
+    );
+    if (stops.length || depth > 4) return stops;
+    const href = gradient.attrs.href ?? gradient.attrs['xlink:href'];
+    const linked = href?.startsWith('#')
+      ? this.ids.get(href.slice(1))
+      : undefined;
+    return linked ? this.stopsOf(linked, depth + 1) : [];
+  }
+
+  private stopColor(stop: XmlElement): Rgba {
+    const style = ownStyle(stop, this.sheet, STYLE_PROPS);
+    const color = parseColor(style['stop-color'] ?? 'black') ?? {
+      hex: '#000000',
+      alpha: 1,
+    };
+    const opacity = Number.parseFloat(style['stop-opacity'] ?? '1');
+    return {
+      hex: color.hex,
+      alpha: color.alpha * (Number.isFinite(opacity) ? opacity : 1),
+    };
+  }
+
+  /** A fill or stroke value as paint; null for none. */
+  paintOf(
+    value: string | undefined,
+    opacityValue: string | undefined,
+    style: Record<string, string>,
+    matrix: Matrix,
+    bounds: { width: number; height: number },
+  ): SvgPaint | null {
+    const opacity = clamp01(Number.parseFloat(opacityValue ?? '1'));
+    if (value === undefined || value === 'none') return null;
+    if (value.startsWith('url(')) {
+      const target = this.referenced(value);
+      if (!target) {
+        const fallback = value.replace(/^url\([^)]*\)\s*/, '');
+        return fallback
+          ? this.paintOf(fallback, opacityValue, style, matrix, bounds)
+          : null;
+      }
+      const stops = this.stopsOf(target).map((stop) => this.stopColor(stop));
+      if (!stops.length) return null;
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      if (target.name === 'linearGradient' && stops.length > 1) {
+        if (stops.length > 2)
+          this.skip(
+            'gradients with more than two colors (their first and last are kept)',
+          );
+        const units = target.attrs.gradientUnits ?? 'objectBoundingBox';
+        const box = units === 'objectBoundingBox';
+        const coord = (key: string, fallback: string, whole: number) =>
+          length(target.attrs[key] ?? fallback, box ? 1 : whole) ?? 0;
+        const x1 = coord('x1', '0%', bounds.width);
+        const y1 = coord('y1', '0%', bounds.height);
+        const x2 = coord('x2', '100%', bounds.width);
+        const y2 = coord('y2', '0%', bounds.height);
+        let dx = (x2 - x1) * (box ? bounds.width : 1);
+        let dy = (y2 - y1) * (box ? bounds.height : 1);
+        const turn = multiply(
+          matrix,
+          parseTransform(target.attrs.gradientTransform),
+        );
+        const through = {
+          x: turn[0] * dx + turn[2] * dy,
+          y: turn[1] * dx + turn[3] * dy,
+        };
+        dx = through.x;
+        dy = through.y;
+        const angle = ((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360;
+        return {
+          kind: 'gradient',
+          from: first.alpha > 0 ? first.hex : 'transparent',
+          to: last.alpha > 0 ? last.hex : 'transparent',
+          angle,
+          opacity,
+        };
+      }
+      if (target.name === 'radialGradient') {
+        this.skip('radial gradients (their first color is kept)');
+      } else if (target.name !== 'linearGradient') {
+        this.skip('pattern fills');
+      }
+      return {
+        kind: 'color',
+        color: first.hex,
+        opacity: opacity * first.alpha,
+      };
+    }
+    const resolved =
+      value === 'currentColor' || value === 'currentcolor'
+        ? (style.color ?? 'black')
+        : value;
+    const color = parseColor(resolved);
+    if (!color) return null;
+    return { kind: 'color', color: color.hex, opacity: opacity * color.alpha };
+  }
+
+  lookOf(
+    style: Record<string, string>,
+    context: Context,
+    bounds: { width: number; height: number },
+  ): Look {
+    const scale = matrixScale(context.matrix);
+    const width = (length(style['stroke-width'] ?? '1', 100) ?? 1) * scale;
+    const stroke =
+      width > 0
+        ? this.paintOf(
+            style.stroke,
+            style['stroke-opacity'],
+            style,
+            context.matrix,
+            bounds,
+          )
+        : null;
+    const dashes = numbersOf(style['stroke-dasharray'] ?? 'none').filter(
+      (n) => n > 0,
+    );
+    return {
+      fill: this.paintOf(
+        style.fill ?? 'black',
+        style['fill-opacity'],
+        style,
+        context.matrix,
+        bounds,
+      ),
+      fillRule: style['fill-rule'] === 'evenodd' ? 'evenodd' : 'nonzero',
+      stroke,
+      strokeWidth: stroke ? width : 0,
+      dash: !dashes.length
+        ? 'solid'
+        : Math.min(...dashes) * scale <= width * 1.01
+          ? 'dotted'
+          : 'dashed',
+      opacity: context.opacity,
+    };
+  }
+
+  add(group: SvgGroup, item: SvgItem) {
+    if (this.count >= MAX_SVG_ITEMS) {
+      this.dropped++;
+      return;
+    }
+    this.count++;
+    group.items.push(item);
+  }
+
+  /**
+   * What an element draws into `group`, its children's too. A top-level
+   * group's own opacity (`own` false) is its layer's, not its items'.
+   */
+  walk(element: XmlElement, parent: Context, group: SvgGroup, own = true) {
+    if (NOT_DRAWN.has(element.name)) return;
+    const style = this.styleOf(element, parent.style);
+    if (style.display === 'none') return;
+    const matrix = multiply(
+      parent.matrix,
+      parseTransform(element.attrs.transform),
+    );
+    const context: Context = {
+      matrix,
+      style,
+      opacity:
+        parent.opacity *
+        (own ? clamp01(Number.parseFloat(style.opacity ?? '1')) : 1),
+    };
+    if (style['clip-path'] && style['clip-path'] !== 'none')
+      this.skip('clip paths');
+    if (style.mask && style.mask !== 'none') this.skip('masks');
+    if (style.filter && style.filter !== 'none')
+      this.skip('filters (blurs, shadows)');
+    const hidden =
+      style.visibility === 'hidden' || style.visibility === 'collapse';
+    const name =
+      element.attrs['inkscape:label'] ??
+      element.attrs['data-name'] ??
+      element.attrs.id ??
+      '';
+    switch (element.name) {
+      case 'g':
+      case 'a':
+      case 'switch': {
+        const children = element.children.filter(
+          (child): child is XmlElement => typeof child !== 'string',
+        );
+        for (const child of element.name === 'switch'
+          ? children.slice(0, 1)
+          : children) {
+          this.walk(child, context, group);
+        }
+        return;
+      }
+      case 'svg': {
+        const inner = multiply(
+          multiply(matrix, [
+            1,
+            0,
+            0,
+            1,
+            length(element.attrs.x) ?? 0,
+            length(element.attrs.y) ?? 0,
+          ]),
+          viewBoxMatrix(
+            element,
+            length(element.attrs.width) ?? 0,
+            length(element.attrs.height) ?? 0,
+          ),
+        );
+        for (const child of element.children) {
+          if (typeof child !== 'string')
+            this.walk(child, { ...context, matrix: inner }, group);
+        }
+        return;
+      }
+      case 'use': {
+        const href = element.attrs.href ?? element.attrs['xlink:href'];
+        const target = href?.startsWith('#')
+          ? this.ids.get(href.slice(1))
+          : undefined;
+        if (!target || this.using.has(target)) return;
+        const moved = multiply(matrix, [
+          1,
+          0,
+          0,
+          1,
+          length(element.attrs.x) ?? 0,
+          length(element.attrs.y) ?? 0,
+        ]);
+        this.using.add(target);
+        const drawn =
+          target.name === 'symbol' ? { ...target, name: 'g' } : target;
+        this.walk(drawn, { ...context, matrix: moved }, group);
+        this.using.delete(target);
+        return;
+      }
+      case 'image': {
+        if (hidden) return;
+        const href = element.attrs.href ?? element.attrs['xlink:href'] ?? '';
+        if (!href.startsWith('data:')) {
+          this.skip('linked pictures (only pictures inside the file come in)');
+          return;
+        }
+        if (href.startsWith('data:image/svg')) {
+          this.skip('SVG pictures inside the file');
+          return;
+        }
+        const w = length(element.attrs.width) ?? 0;
+        const h = length(element.attrs.height) ?? 0;
+        const x = length(element.attrs.x) ?? 0;
+        const y = length(element.attrs.y) ?? 0;
+        const box = boxOf(matrix, x, y, w, h);
+        if (!box) {
+          this.skip('skewed pictures');
+          return;
+        }
+        this.add(group, {
+          type: 'image',
+          name: name || 'Picture',
+          href,
+          box,
+          opacity: context.opacity,
+        });
+        return;
+      }
+      case 'text':
+        if (!hidden) this.text(element, context, group, name);
+        return;
+    }
+    if (hidden) return;
+    const shape = this.shapeOf(element);
+    if (!shape) {
+      if (
+        !['g', 'svg'].includes(element.name) &&
+        element.children.length === 0 &&
+        !KNOWN.has(element.name)
+      ) {
+        this.skip('other kinds of elements');
+      }
+      return;
+    }
+    const drawnPath = transformPath(shape.path, matrix);
+    if (!drawnPath.length) return;
+    const bounds = shape.bounds;
+    const look = this.lookOf(style, context, bounds);
+    if (!look.fill && !look.stroke) return;
+    const label = name || LABELS[element.name] || 'Path';
+    const turned = shape.rect ? decompose(matrix) : null;
+    if (shape.rect && turned) {
+      const { x, y, width, height, rx, ry, ellipse } = shape.rect;
+      const centre = applyMatrix(matrix, {
+        x: x + width / 2,
+        y: y + height / 2,
+      });
+      const w = width * turned.sx;
+      const h = height * turned.sy;
+      const rX = rx * turned.sx;
+      const rY = ry * turned.sy;
+      // Rounded corners as a shape only when they are round, not oval.
+      if (ellipse || Math.abs(rX - rY) < 0.5) {
+        this.add(group, {
+          type: 'shape',
+          name: label,
+          shape: ellipse ? 'ellipse' : 'rect',
+          box: {
+            cx: centre.x,
+            cy: centre.y,
+            width: w,
+            height: h,
+            angle: turned.rotation,
+          },
+          radius: ellipse ? 0 : rX,
+          path: drawnPath,
+          ...look,
+        });
+        return;
+      }
+    }
+    this.add(group, { type: 'path', name: label, path: drawnPath, ...look });
+  }
+
+  /** The outline an element draws, in its own units, and its own bounds. */
+  private shapeOf(element: XmlElement): {
+    path: PathData;
+    bounds: { width: number; height: number };
+    rect?: {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      rx: number;
+      ry: number;
+      ellipse: boolean;
+    };
+  } | null {
+    const a = element.attrs;
+    const num = (key: string) => length(a[key]) ?? 0;
+    switch (element.name) {
+      case 'path': {
+        const path = parsePathData(a.d ?? '');
+        return { path, bounds: boundsOf(path) };
+      }
+      case 'rect': {
+        const width = num('width');
+        const height = num('height');
+        if (width <= 0 || height <= 0) return null;
+        let rx = length(a.rx) ?? length(a.ry) ?? 0;
+        let ry = length(a.ry) ?? length(a.rx) ?? 0;
+        rx = Math.min(rx, width / 2);
+        ry = Math.min(ry, height / 2);
+        return {
+          path: rectPath(num('x'), num('y'), width, height, rx, ry),
+          bounds: { width, height },
+          rect: {
+            x: num('x'),
+            y: num('y'),
+            width,
+            height,
+            rx,
+            ry,
+            ellipse: false,
+          },
+        };
+      }
+      case 'circle':
+      case 'ellipse': {
+        const rx = element.name === 'circle' ? num('r') : num('rx');
+        const ry = element.name === 'circle' ? num('r') : num('ry');
+        if (rx <= 0 || ry <= 0) return null;
+        const cx = num('cx');
+        const cy = num('cy');
+        return {
+          path: ellipsePath(cx, cy, rx, ry),
+          bounds: { width: rx * 2, height: ry * 2 },
+          rect: {
+            x: cx - rx,
+            y: cy - ry,
+            width: rx * 2,
+            height: ry * 2,
+            rx: 0,
+            ry: 0,
+            ellipse: true,
+          },
+        };
+      }
+      case 'line': {
+        const path: PathData = [
+          {
+            closed: false,
+            points: [
+              { x: num('x1'), y: num('y1') },
+              { x: num('x2'), y: num('y2') },
+            ],
+          },
+        ];
+        return { path, bounds: boundsOf(path) };
+      }
+      case 'polyline':
+      case 'polygon': {
+        const n = numbersOf(a.points ?? '');
+        const points: PathXY[] = [];
+        for (let i = 0; i + 1 < n.length; i += 2)
+          points.push({ x: n[i], y: n[i + 1] });
+        if (points.length < 2) return null;
+        const path: PathData = [{ closed: element.name === 'polygon', points }];
+        return { path, bounds: boundsOf(path) };
+      }
+    }
+    return null;
+  }
+
+  /** Text: one text layer when it is simple, its lines from tspans that start new lines. */
+  private text(
+    element: XmlElement,
+    context: Context,
+    group: SvgGroup,
+    name: string,
+  ) {
+    const style = context.style;
+    const lines: {
+      text: string;
+      x: number | null;
+      y: number | null;
+      dy: number;
+    }[] = [];
+    let current = {
+      text: '',
+      x: null as number | null,
+      y: null as number | null,
+      dy: 0,
+    };
+    lines.push(current);
+    const size = length(style['font-size'] ?? '16', 16) ?? 16;
+    const visit = (node: XmlElement, inherited: Record<string, string>) => {
+      for (const child of node.children) {
+        if (typeof child === 'string') {
+          current.text += child;
+          continue;
+        }
+        if (child.name === 'textPath') {
+          this.skip('text on a path');
+          continue;
+        }
+        if (child.name !== 'tspan') continue;
+        const tspanStyle = this.styleOf(child, inherited);
+        const own = ownStyle(child, this.sheet, STYLE_PROPS);
+        if (
+          own.fill ||
+          own['font-size'] ||
+          own['font-weight'] ||
+          own['font-family']
+        ) {
+          this.skip('mixed styles within one text (the first style is kept)');
+        }
+        const y = length(child.attrs.y);
+        const dy = numbersOf(child.attrs.dy ?? '')[0] ?? 0;
+        if (y !== null || dy) {
+          current = { text: '', x: length(child.attrs.x), y, dy };
+          lines.push(current);
+        }
+        visit(child, tspanStyle);
+      }
+    };
+    visit(element, style);
+    const kept = lines
+      .map((line) => ({ ...line, text: line.text.replace(/\s+/g, ' ').trim() }))
+      .filter((line) => line.text);
+    if (!kept.length) return;
+    const fill = this.paintOf(
+      style.fill ?? 'black',
+      style['fill-opacity'],
+      style,
+      context.matrix,
+      { width: 1, height: 1 },
+    );
+    if (!fill) return;
+    const turned = decompose(context.matrix);
+    if (!turned) {
+      this.skip('skewed text');
+      return;
+    }
+    const x0 =
+      length(element.attrs.x) ?? numbersOf(element.attrs.x ?? '')[0] ?? 0;
+    const y0 =
+      length(element.attrs.y) ?? numbersOf(element.attrs.y ?? '')[0] ?? 0;
+    const first = kept[0];
+    const start = {
+      x: first.x ?? x0,
+      y: first.y ?? y0 + (first === lines[0] ? 0 : first.dy),
+    };
+    const second = kept[1];
+    const spacing = second
+      ? (second.y !== null ? second.y - start.y : second.dy) || size * 1.2
+      : size * 1.2;
+    const anchorOf = (value: string | undefined) =>
+      value === 'middle' ? 'middle' : value === 'end' ? 'end' : 'start';
+    const at = applyMatrix(context.matrix, start);
+    const scale = (turned.sx + turned.sy) / 2;
+    const weight = weightOf(style['font-weight']);
+    this.add(group, {
+      type: 'text',
+      name: name || 'Text',
+      text: kept.map((line) => line.text).join('\n'),
+      x: at.x,
+      y: at.y,
+      angle: turned.rotation,
+      size: size * scale,
+      lineHeight: Math.abs(spacing) * scale,
+      anchor: anchorOf(style['text-anchor']),
+      family: style['font-family'] ?? 'sans-serif',
+      weight,
+      color:
+        fill.kind === 'color'
+          ? fill.color
+          : fill.from === 'transparent'
+            ? '#000000'
+            : fill.from,
+      opacity: context.opacity * fill.opacity,
+    });
+  }
+}
+
+const KNOWN = new Set([
+  'path',
+  'rect',
+  'circle',
+  'ellipse',
+  'line',
+  'polyline',
+  'polygon',
+  'text',
+  'image',
+  'use',
+  'tspan',
+]);
+
+const LABELS: Record<string, string> = {
+  rect: 'Rectangle',
+  circle: 'Ellipse',
+  ellipse: 'Ellipse',
+  line: 'Line',
+  polyline: 'Path',
+  polygon: 'Polygon',
+  path: 'Path',
+};
+
+const clamp01 = (n: number) =>
+  Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 1;
+
+function weightOf(value: string | undefined): number {
+  if (!value || value === 'normal') return 400;
+  if (value === 'bold' || value === 'bolder') return 700;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 400;
+}
+
+function boundsOf(path: PathData) {
+  const xs = path.flatMap((subpath) => subpath.points.map((point) => point.x));
+  const ys = path.flatMap((subpath) => subpath.points.map((point) => point.y));
+  if (!xs.length) return { width: 0, height: 0 };
+  return {
+    width: Math.max(...xs) - Math.min(...xs),
+    height: Math.max(...ys) - Math.min(...ys),
+  };
+}
+
+/** A rectangle through a matrix as a box; null when the matrix skews it. */
+function boxOf(
+  matrix: Matrix,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): SvgBox | null {
+  const turned = decompose(matrix);
+  if (!turned || w <= 0 || h <= 0) return null;
+  const centre = applyMatrix(matrix, { x: x + w / 2, y: y + h / 2 });
+  return {
+    cx: centre.x,
+    cy: centre.y,
+    width: w * turned.sx,
+    height: h * turned.sy,
+    angle: turned.rotation,
+  };
+}
+
+/** How an `<svg>`'s viewBox maps onto its width and height (preserveAspectRatio). */
+function viewBoxMatrix(
+  element: XmlElement,
+  width: number,
+  height: number,
+): Matrix {
+  const box = numbersOf(element.attrs.viewBox ?? '');
+  if (box.length !== 4 || box[2] <= 0 || box[3] <= 0 || !width || !height) {
+    return IDENTITY;
+  }
+  const [vx, vy, vw, vh] = box;
+  const [align = 'xMidYMid', fit = 'meet'] = (
+    element.attrs.preserveAspectRatio ?? 'xMidYMid meet'
+  )
+    .trim()
+    .split(/\s+/);
+  if (align === 'none') {
+    return [
+      width / vw,
+      0,
+      0,
+      height / vh,
+      -vx * (width / vw),
+      -vy * (height / vh),
+    ];
+  }
+  const scale =
+    fit === 'slice'
+      ? Math.max(width / vw, height / vh)
+      : Math.min(width / vw, height / vh);
+  const extraX = width - vw * scale;
+  const extraY = height - vh * scale;
+  const fx = align.includes('xMin') ? 0 : align.includes('xMax') ? 1 : 0.5;
+  const fy = align.includes('YMin') ? 0 : align.includes('YMax') ? 1 : 0.5;
+  return [
+    scale,
+    0,
+    0,
+    scale,
+    -vx * scale + extraX * fx,
+    -vy * scale + extraY * fy,
+  ];
+}
+
+/**
+ * An SVG file's drawing: its size from width and height (or the viewBox),
+ * and its items in groups: each top-level `<g>` one group, the items
+ * between them together. Throws when it is not an SVG file.
+ */
+export function readSvg(text: string): SvgDrawing {
+  const root = parseXml(text);
+  if (root.name !== 'svg') throw new Error('Not an SVG file: it has no <svg>.');
+  const box = numbersOf(root.attrs.viewBox ?? '');
+  const hasBox = box.length === 4 && box[2] > 0 && box[3] > 0;
+  const width =
+    length(root.attrs.width, hasBox ? box[2] : 300) ?? (hasBox ? box[2] : 300);
+  const height =
+    length(root.attrs.height, hasBox ? box[3] : 150) ?? (hasBox ? box[3] : 150);
+  const reader = new Reader(root);
+  const top: Context = {
+    matrix: viewBoxMatrix(root, width, height),
+    style: reader.styleOf(root, {}),
+    opacity: 1,
+  };
+  let loose: SvgGroup | null = null;
+  for (const child of root.children) {
+    if (typeof child === 'string' || NOT_DRAWN.has(child.name)) continue;
+    if (child.name === 'g') {
+      loose = null;
+      const name =
+        child.attrs['inkscape:label'] ??
+        child.attrs['data-name'] ??
+        child.attrs.id ??
+        '';
+      const own = clamp01(
+        Number.parseFloat(reader.styleOf(child, top.style).opacity ?? '1'),
+      );
+      const group: SvgGroup = { name, opacity: own, items: [] };
+      reader.walk(child, top, group, false);
+      if (group.items.length) reader.groups.push(group);
+      continue;
+    }
+    if (!loose) {
+      loose = { name: '', opacity: 1, items: [] };
+      reader.groups.push(loose);
+    }
+    reader.walk(child, top, loose);
+  }
+  const groups = reader.groups.filter((group) => group.items.length);
+  const skipped = [...reader.skipped];
+  if (reader.extra) skipped.push(`shapes past the first ${MAX_SVG_ITEMS}`);
+  return { width, height, groups, skipped };
+}

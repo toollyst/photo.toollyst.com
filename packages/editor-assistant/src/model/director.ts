@@ -29,10 +29,13 @@ import {
   layerFrame,
   newCanvas,
   openPhotoFiles,
+  openSvg,
+  outlineTextIn,
   proposedDocument,
   recipeLink,
   shortenMiddle,
   showCanvas,
+  svgAssets,
   usePhotoStore,
   usePresetStore,
   useProposalStore,
@@ -200,6 +203,21 @@ const documentDeps: DocumentDeps = {
     showCanvas();
     return photoId;
   },
+  // Letters as outlines: the font's files load when first needed.
+  outlineText: (_context, props, frame) => outlineTextIn(props, frame),
+  async openSvg(context, svg) {
+    const opened = await openSvg(svg);
+    // A new photo, not a change to one: made at once, and the person is told.
+    toast.add({
+      title: `${context.caller.client.name} opened a drawing`,
+      description: opened.skipped.length
+        ? `${shortenMiddle(svg.name)} is open. Left out: ${opened.skipped.join(', ')}.`
+        : `${shortenMiddle(svg.name)} is open in the editor.`,
+    });
+    showCanvas();
+    return opened;
+  },
+  svgAssets: (_context, hrefs) => Promise.resolve(svgAssets(hrefs)),
   async duplicatePhoto(context, photoId) {
     const copy = await duplicatePhoto(photoId);
     const name = usePhotoStore.getState().photos[copy]?.name ?? 'a copy';
