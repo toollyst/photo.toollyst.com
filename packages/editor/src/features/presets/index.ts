@@ -1,5 +1,6 @@
 export { applyPreset, applyPresetToAll } from './lib/apply';
 export {
+  applyLook,
   applyQuickRecipe,
   combinesPhotos,
   editQuickStep,
@@ -7,6 +8,7 @@ export {
   quickGroupOf,
   quickRecipeChanged,
   quickStepsOf,
+  removeLook,
   removeQuickRecipe,
   setQuickStrength,
   startQuickSync,

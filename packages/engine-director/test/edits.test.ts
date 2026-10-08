@@ -184,6 +184,20 @@ describe('applySteps', () => {
     expect(photo.selection).toEqual({ kind: 'output' });
   });
 
+  it('puts a look under every layer when asked, and keeps it there', () => {
+    let photo = add(EMPTY, 'add-vignette');
+    photo = after(
+      photo,
+      applySteps(photo, { ...recipe('Warm', 'adjust-colors'), under: true }),
+    );
+    expect(tools(photo)).toEqual(['adjust-colors', 'add-vignette']);
+    photo = after(
+      photo,
+      applySteps(photo, { ...recipe('Mono', 'black-and-white'), under: true }),
+    );
+    expect(tools(photo)).toEqual(['black-and-white', 'add-vignette']);
+  });
+
   it('does nothing when no step is of a known tool', () => {
     expect(
       applySteps(EMPTY, {

@@ -209,6 +209,7 @@ export {
 } from './features/open-photo';
 export { useHistoryStore } from './features/photo-history';
 export {
+  applyLook,
   applyPreset,
   applyQuickRecipe,
   combinesPhotos,
@@ -221,6 +222,7 @@ export {
   quickStepsOf,
   type RecipeThumb,
   recipeLink,
+  removeLook,
   removeQuickRecipe,
   SavePresetButton,
   SavePresetDialog,
