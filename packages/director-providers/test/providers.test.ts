@@ -645,6 +645,31 @@ describe('aligning', () => {
     expect(two.data.changed).toBe(false);
   });
 
+  test('arranges several in a grid or round a circle from a script, one undo each', async () => {
+    const window = createMemoryWindow();
+    const { run } = await connect(window, 'auto');
+    const { data } = await run(`
+      const ids = [];
+      for (let i = 0; i < 4; i++) {
+        const { layerId } = await photo.addLayer({ toolId: 'layer:shape', values: { placement: { x: 0, y: 0, width: 0.1, height: 0.1, rotation: 0 } } });
+        ids.push(layerId);
+      }
+      const grid = await photo.arrange({ ids, how: 'grid', gap: 0 });
+      const ring = await photo.arrange({ ids, how: 'circle', radius: 0.3 });
+      return [grid.did, ring.did];
+    `);
+    expect(data.value).toEqual(['Arrange in a grid', 'Arrange in a circle']);
+    const xs = (window.committed.get('beach.jpg')?.steps ?? []).flatMap(
+      (step) => {
+        const placement = step.values.placement as { x: number } | undefined;
+        return placement ? [placement.x] : [];
+      },
+    );
+    // Round a circle on the 1600 × 1200 canvas: the first at the top middle.
+    expect(xs[0]).toBeCloseTo(0.5 - 0.1 / 2);
+    expect(window.taken.at(-1)?.label).toBe('Arrange in a circle');
+  });
+
   test('moves, scales and turns several together, in one undo', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window, 'auto');

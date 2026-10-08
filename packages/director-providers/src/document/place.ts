@@ -3,7 +3,9 @@
 
 import { type Tool, tool } from '@photo/director';
 import {
+  type Arrangement,
   alignSteps,
+  arrangeSteps,
   placedBounds,
   transformSteps,
 } from '@photo/engine-director';
@@ -11,7 +13,7 @@ import { z } from 'zod';
 
 import type { Editing } from './deps';
 import { editHelpers } from './hand-over';
-import { PhotoId, photoOf } from './target';
+import { Ids, PhotoId, photoOf } from './target';
 
 export function placeTools(deps: Editing): Tool[] {
   const { edit } = editHelpers(deps);
@@ -114,6 +116,94 @@ export function placeTools(deps: Editing): Tool[] {
             size,
           });
         });
+      },
+    }),
+    tool({
+      name: 'arrange',
+      title: 'Arrange in a grid, row, column or circle',
+      description:
+        'Lays boxed items out at once, each id one item (a layer’s groupId moves what is on it): "grid", "row" or "column" in the order given, "circle" evenly round (first at the top, clockwise), "center" together as they sit. Each keeps its shape, shrunk only to fit. Units: 0–1 of the photo. One undo.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          ids: Ids('The items, in order.'),
+          how: z
+            .enum(['grid', 'row', 'column', 'circle', 'center'])
+            .describe('The layout.'),
+          within: z
+            .array(z.number())
+            .length(4)
+            .nullable()
+            .describe('[x, y, width, height] to lay out in; null: the canvas.'),
+          gap: z
+            .number()
+            .min(0)
+            .max(0.5)
+            .nullable()
+            .describe('Room between, share of the shorter side; null: 0.02.'),
+          columns: z
+            .number()
+            .int()
+            .min(1)
+            .max(50)
+            .nullable()
+            .describe('grid: columns; null: as square as it goes.'),
+          align: z
+            .enum(['start', 'center', 'end'])
+            .nullable()
+            .describe('row, column: across the line; null: center.'),
+          radius: z
+            .number()
+            .min(0)
+            .max(1)
+            .nullable()
+            .describe(
+              'circle: share of the shorter side; null: as large as fits.',
+            ),
+          start: z
+            .number()
+            .nullable()
+            .describe('circle: degrees of the first, 0 at the top; null: 0.'),
+          turn: z
+            .boolean()
+            .nullable()
+            .describe('circle: turn each to face out; null: no.'),
+        })
+        .describe('The items, and how to lay them out.'),
+      run: async (
+        { photoId, ids, how, within, gap, columns, align, radius, start, turn },
+        context,
+      ) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const arrangement: Arrangement =
+          how === 'grid'
+            ? { kind: how, columns: columns ?? undefined }
+            : how === 'row' || how === 'column'
+              ? { kind: how, align: align ?? undefined }
+              : how === 'circle'
+                ? {
+                    kind: how,
+                    radius: radius ?? undefined,
+                    start: start ?? undefined,
+                    turn: turn ?? undefined,
+                  }
+                : { kind: how };
+        return edit(context, photo.id, (document) =>
+          arrangeSteps(document, ids, arrangement, {
+            within: within
+              ? {
+                  x: within[0],
+                  y: within[1],
+                  width: within[2],
+                  height: within[3],
+                }
+              : undefined,
+            gap: gap ?? undefined,
+            size: photo.frame,
+          }),
+        );
       },
     }),
   ];

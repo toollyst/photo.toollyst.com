@@ -26,6 +26,11 @@ export {
   simpleAreaMask,
 } from './area';
 export {
+  type Arrangement,
+  type ArrangeOptions,
+  arrangeSteps,
+} from './arrange';
+export {
   type Bake,
   type Baked,
   type BakePlan,

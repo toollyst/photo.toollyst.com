@@ -151,6 +151,19 @@ const CAPABILITIES: {
     names: ['to', 'by', 'scale', 'rotate'],
   },
   {
+    what: 'lay several out in a grid, a row, a column or a circle, or center them',
+    tool: 'arrange',
+    names: [
+      '"grid"',
+      '"row"',
+      '"column"',
+      '"circle"',
+      '"center"',
+      'within',
+      'gap',
+    ],
+  },
+  {
     what: 'flip, skew, perspective and warp',
     tool: 'reshape',
     names: ['flip', 'skew', 'corners', 'warp'],
