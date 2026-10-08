@@ -1,6 +1,10 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 
+/** A shadow under the subject shows on a plain or clear background. */
+const casts = (values: Record<string, unknown>) =>
+  values.background !== 'blur' && Number(values.shadow) > 0;
+
 export const cutout = defineLayer({
   kind: 'cutout',
   label: 'Cutout',
@@ -42,6 +46,35 @@ export const cutout = defineLayer({
       max: 100,
       unit: '%',
       slider: true,
+    }),
+    shadow: prop.number({
+      label: 'Shadow',
+      hint: 'A soft shadow under the subject, so it stands on the background instead of floating.',
+      default: 0,
+      min: 0,
+      max: 100,
+      unit: '%',
+      slider: true,
+      visible: (values) => values.background !== 'blur',
+    }),
+    shadowSize: prop.number({
+      label: 'Shadow width',
+      hint: 'A share of the subject’s width.',
+      default: 90,
+      min: 20,
+      max: 200,
+      unit: '%',
+      slider: true,
+      visible: casts,
+    }),
+    shadowSoftness: prop.number({
+      label: 'Shadow softness',
+      default: 50,
+      min: 0,
+      max: 100,
+      unit: '%',
+      slider: true,
+      visible: casts,
     }),
   },
 });

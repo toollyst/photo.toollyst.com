@@ -42,6 +42,7 @@ export const removeBackground = defineTool({
     },
     color: { bind: 'cut.color' },
     edge: { bind: 'cut.edge' },
+    shadow: { bind: 'cut.shadow' },
   },
   summarize: (values, t) =>
     values.background === 'color'

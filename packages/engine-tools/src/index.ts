@@ -17,6 +17,7 @@ import { blurBackground } from './blur-background';
 import { blurFace } from './blur-face';
 import { blurImage } from './blur-image';
 import { carouselSplitter } from './carousel-splitter';
+import { centerProductPhoto } from './center-product-photo';
 import { changeBackgroundColor } from './change-background-color';
 import { changeHue } from './change-hue';
 import { circleCrop } from './circle-crop';
@@ -99,6 +100,7 @@ export const tools: readonly AnyTool[] = [
   cropImage,
   removeBackground,
   changeBackgroundColor,
+  centerProductPhoto,
   socialMediaSize,
   passportPhoto,
   rotateFlip,

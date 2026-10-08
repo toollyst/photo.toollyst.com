@@ -23,6 +23,7 @@ export const changeBackgroundColor = defineTool({
   fields: {
     color: { bind: 'cut.color' },
     edge: { bind: 'cut.edge' },
+    shadow: { bind: 'cut.shadow' },
   },
   summarize: (values, t) => t('On {color}', { color: String(values.color) }),
 });

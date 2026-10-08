@@ -26,6 +26,7 @@ import {
   MonitorPlayIcon,
   MoonStarIcon,
   MountainIcon,
+  PackageIcon,
   PaintBucketIcon,
   PaintbrushIcon,
   PartyPopperIcon,
@@ -158,6 +159,29 @@ export const presets: readonly PresetDefinition[] = [
       {
         toolId: 'resize-image',
         values: { mode: 'longest', longest: 1600, enlarge: false },
+      },
+    ],
+  }),
+  definePreset({
+    id: 'marketplace-ready',
+    name: 'Marketplace Ready',
+    description:
+      'The product cut out onto pure white, centred in a square with the same margin in every photo, a soft shadow under it, at 2000×2000 for Amazon (or Etsy’s or Smartstore’s size).',
+    icon: PackageIcon,
+    steps: [
+      {
+        toolId: 'center-product-photo',
+        values: { market: 'amazon' },
+        knobs: {
+          market: { label: 'Marketplace' },
+          margin: { label: 'Margin', ends: ['Tight', 'Roomy'] },
+          align: { label: 'Position' },
+        },
+      },
+      {
+        toolId: 'change-background-color',
+        values: { color: '#ffffff', shadow: 50 },
+        knobs: { shadow: { label: 'Shadow', ends: ['None', 'Strong'] } },
       },
     ],
   }),

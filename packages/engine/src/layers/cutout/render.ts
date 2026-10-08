@@ -1,3 +1,4 @@
+import { contactShadow, type ShadowPart, subjectBox } from '../../core/subject';
 import { blurCanvas } from '../../render/blur';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
@@ -65,6 +66,24 @@ function blurredBackground(
   return canvas;
 }
 
+/** The soft shadow the subject stands on, drawn under where it will go. */
+function drawShadow(
+  context: OffscreenCanvasRenderingContext2D,
+  parts: readonly ShadowPart[],
+) {
+  for (const { cx, cy, rx, ry, blur, alpha } of parts) {
+    const pad = Math.ceil(blur * 3) + 1;
+    const [part, partContext] = createCanvas(2 * (rx + pad), 2 * (ry + pad));
+    partContext.beginPath();
+    partContext.ellipse(rx + pad, ry + pad, rx, ry, 0, 0, 2 * Math.PI);
+    partContext.fill();
+    context.save();
+    context.globalAlpha = alpha;
+    context.drawImage(blurCanvas(part, blur), cx - rx - pad, cy - ry - pad);
+    context.restore();
+  }
+}
+
 export const renderCutout: LayerRenderer<typeof cutout.props> = async (
   input,
   props,
@@ -86,16 +105,33 @@ export const renderCutout: LayerRenderer<typeof cutout.props> = async (
   subjectContext.putImageData(alpha, 0, 0);
   subjectContext.globalCompositeOperation = 'source-in';
   subjectContext.drawImage(input, 0, 0);
-  if (props.background === 'transparent') return subject;
+  const box = props.background === 'blur' ? null : subjectBox(mask);
+  const shadow = box
+    ? contactShadow(
+        {
+          x: box.x * width,
+          y: box.y * height,
+          width: box.width * width,
+          height: box.height * height,
+        },
+        {
+          strength: props.shadow,
+          size: props.shadowSize,
+          softness: props.shadowSoftness,
+        },
+      )
+    : [];
+  if (props.background === 'transparent' && !shadow.length) return subject;
 
   const [canvas, canvasContext] = createCanvas(width, height);
   if (props.background === 'blur') {
     const radius = (Math.min(width, height) * props.blur) / 100;
     canvasContext.drawImage(blurredBackground(input, alpha.data, radius), 0, 0);
-  } else {
+  } else if (props.background === 'color') {
     canvasContext.fillStyle = props.color;
     canvasContext.fillRect(0, 0, width, height);
   }
+  drawShadow(canvasContext, shadow);
   canvasContext.drawImage(subject, 0, 0);
   return canvas;
 };

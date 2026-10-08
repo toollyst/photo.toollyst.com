@@ -220,6 +220,19 @@ export const engine: Messages = {
   'A share of the shorter side. 50% makes a circle or a pill.':
     '짧은 변에 대한 비율입니다. 50%면 원이나 알약 모양이 됩니다.',
 
+  // framing
+  'Center subject': '피사체 가운데에',
+  'Finds the main subject with an AI model that runs on the device, then makes the image a ratio around it, centred with the same margin on every side. Space past the photo is filled with a color.':
+    '기기에서 실행되는 AI 모델로 주요 피사체를 찾은 뒤, 그 둘레로 이미지를 고른 비율로 만들어 사방 같은 여백으로 가운데에 놓습니다. 사진 바깥의 빈 곳은 색으로 채웁니다.',
+  'Space between the subject and the edges, a share of the shorter side. 7.5% makes the subject 85% of the image.':
+    '피사체와 가장자리 사이의 거리로, 짧은 변에 대한 비율입니다. 7.5%면 피사체가 이미지의 85%를 채웁니다.',
+  'On the bottom margin suits shoes and bottles: they stand on the same line in every photo.':
+    '아래 여백 위는 신발이나 병에 잘 맞습니다. 모든 사진에서 같은 선 위에 섭니다.',
+  Centered: '가운데',
+  'On the bottom margin': '아래 여백 위',
+  'Fills the space past the edges of the photo.':
+    '사진 가장자리 바깥의 빈 곳을 채웁니다.',
+
   // collage
   Collage: '콜라주',
   'Lays this photo out with other open photos in a grid, a strip or a mosaic.':
@@ -455,6 +468,11 @@ export const engine: Messages = {
   'Edge sharpness': '가장자리 선명도',
   'Low keeps soft edges such as hair. High cuts cleanly.':
     '낮추면 머리카락 같은 부드러운 가장자리가 남고, 높이면 깔끔하게 잘립니다.',
+  'A soft shadow under the subject, so it stands on the background instead of floating.':
+    '피사체 아래에 부드러운 그림자를 넣어, 떠 있지 않고 배경 위에 선 것처럼 보이게 합니다.',
+  'Shadow width': '그림자 너비',
+  'A share of the subject’s width.': '피사체 너비에 대한 비율입니다.',
+  'Shadow softness': '그림자 부드러움',
   'Loading the background remover…': '배경 제거 모델 불러오는 중…',
   'Finding the subject…': '피사체 찾는 중…',
   'Couldn’t load the background remover. Check your connection and try again.':
