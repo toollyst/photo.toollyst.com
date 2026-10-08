@@ -2,13 +2,6 @@ import type { Messages } from './messages';
 
 // packages/editor-beginner: the Beginner editor.
 export const editorBeginner: Messages = {
-  // widgets/top-bar
-  'Edited just now': '방금 수정함',
-  'Edited 1 minute ago': '1분 전에 수정함',
-  'Edited {count} minutes ago': '{count}분 전에 수정함',
-  'Edited 1 hour ago': '1시간 전에 수정함',
-  'Edited {count} hours ago': '{count}시간 전에 수정함',
-
   // widgets/dock
   Select: '선택',
   Add: '추가',
