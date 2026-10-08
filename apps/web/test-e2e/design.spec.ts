@@ -277,7 +277,12 @@ test('a path layer fills its closed shape and outlines an open line', async ({
   ]);
   expect(red(inside)).toBe(true);
   expect(white(corner)).toBe(true);
-  const seen = await callTool(page, 'get_photo', { photoId: null }, 'ask');
+  const seen = await callTool(
+    page,
+    'get_photo',
+    { photoId: null, detail: null },
+    'ask',
+  );
   expect(JSON.stringify(seen.data.layers)).toContain('"name":"Path"');
 });
 
@@ -308,7 +313,12 @@ test('the pen draws a closed shape, and its points move on the canvas', async ({
   await page.keyboard.press('v');
   const [inside] = await pixels(page, [[0.5, 0.6]]);
   // The pen's color fills a closed shape (white by default on white: check the layer).
-  const seen = await callTool(page, 'get_photo', { photoId: null }, 'ask');
+  const seen = await callTool(
+    page,
+    'get_photo',
+    { photoId: null, detail: 'layers' },
+    'ask',
+  );
   expect(JSON.stringify(seen.data.layers)).toContain('"closed":true');
   expect(inside).toBeDefined();
 
@@ -325,7 +335,12 @@ test('the pen draws a closed shape, and its points move on the canvas', async ({
   const first = anchors.first();
   await first.focus();
   await page.keyboard.press('ArrowRight');
-  const after = await callTool(page, 'get_photo', { photoId: null }, 'ask');
+  const after = await callTool(
+    page,
+    'get_photo',
+    { photoId: null, detail: 'layers' },
+    'ask',
+  );
   expect(JSON.stringify(after.data.layers)).not.toEqual(
     JSON.stringify(seen.data.layers),
   );
@@ -335,7 +350,7 @@ const blue = ([r, g, b]: number[]) => r < 60 && g < 60 && b > 200;
 
 /** A shape's step id, from what add_layer returns. */
 const stepOf = (added: Awaited<ReturnType<typeof shape>>) =>
-  (added.data.step as { stepId: string }).stepId;
+  added.data.stepId as string;
 
 test('Convert to path turns a shape into a path that draws the same', async ({
   page,
@@ -498,7 +513,12 @@ test('an agent converts a shape to a path and intersects shapes', async ({
   expect(white(onlyOne)).toBe(true);
   expect(white(onlyTwo)).toBe(true);
   expect(red(starMiddle)).toBe(true);
-  const seen = await callTool(page, 'get_photo', { photoId: null }, 'ask');
+  const seen = await callTool(
+    page,
+    'get_photo',
+    { photoId: null, detail: 'layers' },
+    'ask',
+  );
   const listed = JSON.stringify(seen.data.layers);
   expect(listed).not.toContain('layer:shape');
   expect(listed).toContain('layer:path');

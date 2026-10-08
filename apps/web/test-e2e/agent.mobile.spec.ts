@@ -31,6 +31,9 @@ test('on a phone the proposal bar fits, and brings the picture up', async ({
   await expectNoHorizontalOverflow(page);
   await accept.click();
   await expect(bar).toBeHidden();
-  const seen = await callTool(page, 'get_photo', { photoId: null });
+  const seen = await callTool(page, 'get_photo', {
+    photoId: null,
+    detail: null,
+  });
   expect(seen.data.layers).toHaveLength(1);
 });

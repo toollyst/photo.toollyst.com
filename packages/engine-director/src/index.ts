@@ -4,6 +4,11 @@
 // about a store, React, the render worker or MCP.
 
 export { type Alignment, alignSteps, placedBox } from './align';
+export {
+  type DocumentDiff,
+  diffDocuments,
+  type EditedStep,
+} from './diff';
 export type { PhotoDocument, Selection, Step, StepGroup } from './document';
 export {
   type Edit,
@@ -39,6 +44,13 @@ export {
 } from './edits';
 export { drawsVectors, jobOf, jobsOf, stepRefs } from './jobs';
 export { addLayer, nextLayerName } from './layers';
+export {
+  type LayoutFinding,
+  type LayoutItem,
+  layoutFindings,
+  type PlacedItem,
+  placedItems,
+} from './layout';
 export {
   convertToPath,
   isCombinable,

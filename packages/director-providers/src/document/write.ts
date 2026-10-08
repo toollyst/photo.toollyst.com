@@ -26,6 +26,7 @@ import {
   BOARD_TOOL,
   convertToPath,
   copySteps,
+  diffDocuments,
   duplicate,
   type Edit,
   groupIntoBoard,
@@ -58,7 +59,7 @@ import { z } from 'zod';
 
 import { toolFields } from '../schema';
 import type { DocumentDeps } from './deps';
-import { describeStep } from './describe';
+import { describeDiff } from './describe';
 import { PhotoId, photoOf } from './target';
 
 const Values = z
@@ -160,24 +161,21 @@ export function writeTools(deps: DocumentDeps): Tool[] {
         changed: true,
         photoId: photo.id,
         did: made.label,
-        ...(taken === 'proposed'
-          ? {
-              proposed: true,
-              note: 'Proposed: the person sees it in the editor and accepts or discards it.',
-            }
-          : { proposed: false }),
+        proposed: taken === 'proposed',
         ...more(after, made),
+        // What changed, not the whole photo: get_photo reads the rest.
+        ...describeDiff(after, diffDocuments(photo.document, after)),
       },
       { _meta: { [EDIT_META]: { photoId: photo.id, label: made.label } } },
     );
   };
 
-  /** The step just added, and the layer it sits on if any. */
+  /** The id of the step just added, and of the layer it sits on if any. */
   const added = (after: PhotoDocument, made: Edit<string>): JsonObject => {
     const step = after.steps.find((each) => each.id === made.result);
     const group = step?.groupId ? after.groups[step.groupId] : undefined;
     return {
-      ...(step ? { step: describeStep(after, step) } : {}),
+      ...(step ? { stepId: step.id } : {}),
       ...(group?.board ? { layerId: group.id } : {}),
     };
   };
@@ -187,7 +185,7 @@ export function writeTools(deps: DocumentDeps): Tool[] {
       name: 'add_tool',
       title: 'Add a tool to a photo',
       description:
-        'Adds a tool from the catalogue (list_tools) as a step of a photo, with the values given and defaults for the rest. Crop, size and rotation go to the canvas, formats and file size to the export, everything else on top of the layers, wherever it is added. Returns the new step with its id.',
+        'Adds a tool from the catalogue (list_tools) as a step of a photo, with the values given and defaults for the rest. Crop, size and rotation go to the canvas, formats and file size to the export, everything else on top of the layers, wherever it is added. Returns its stepId and what changed.',
       scope: 'propose',
       readOnly: false,
       strict: false,
@@ -229,7 +227,7 @@ export function writeTools(deps: DocumentDeps): Tool[] {
       name: 'add_layer',
       title: 'Add an element on a layer',
       description:
-        'Adds an element (list_tools: text, a shape, a fill, an image, an adjustment …) by hand, as in Photoshop. Text, shapes, fills and images go on a layer: the one given, or a new one of their own. Adjustments and effects change everything under them unless put on a layer. "layer:board" adds an empty layer. Returns the new step and the id of its layer.',
+        'Adds an element (list_tools: text, a shape, a fill, an image, an adjustment …) by hand, as in Photoshop. Text, shapes, fills and images go on a layer: the one given, or a new one of their own. Adjustments and effects change everything under them unless put on a layer. "layer:board" adds an empty layer. Returns its stepId, its layerId and what changed.',
       scope: 'propose',
       readOnly: false,
       strict: false,
@@ -297,7 +295,7 @@ export function writeTools(deps: DocumentDeps): Tool[] {
       name: 'add_ready_made',
       title: 'Add a ready-made layer',
       description:
-        'Adds a ready-made layer (list_tools: a sale badge, a caption bar, a watermark …) on top: one layer already holding text, shapes and fills. Everything on it can be changed afterwards with set_values. Returns the layer.',
+        'Adds a ready-made layer (list_tools: a sale badge, a caption bar, a watermark …) on top: one layer already holding text, shapes and fills. Everything on it can be changed afterwards with set_values. Returns its layerId and what it added.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -325,19 +323,11 @@ export function writeTools(deps: DocumentDeps): Tool[] {
               contents: preset.items,
               others,
             }),
-          (after, made) => {
-            const step = after.steps.find((each) => each.id === made.result);
-            return {
-              layerId: step?.groupId ?? null,
-              contains: after.steps
-                .filter(
-                  (each) =>
-                    each.groupId === step?.groupId &&
-                    each.toolId !== BOARD_TOOL,
-                )
-                .map((each) => describeStep(after, each)),
-            };
-          },
+          (after, made) => ({
+            layerId:
+              after.steps.find((each) => each.id === made.result)?.groupId ??
+              null,
+          }),
         );
       },
     }),
@@ -345,7 +335,7 @@ export function writeTools(deps: DocumentDeps): Tool[] {
       name: 'apply_recipe',
       title: 'Apply a recipe',
       description:
-        'Applies a recipe (list_recipes) to a photo: its tools go on as one group, each still changeable with set_values. Returns the steps it added.',
+        'Applies a recipe (list_recipes) to a photo: its tools go on as one group, each still changeable with set_values. Returns its groupId and the steps it added.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -379,23 +369,9 @@ export function writeTools(deps: DocumentDeps): Tool[] {
               },
               others,
             }),
-          (after) => {
-            const { selection } = after;
-            const groupId =
-              selection.kind === 'group' ? selection.groupId : undefined;
-            return {
-              groupId: groupId ?? null,
-              steps: after.steps
-                .filter(
-                  (step) =>
-                    groupId !== undefined &&
-                    (step.groupId === groupId ||
-                      after.groups[step.groupId ?? '']?.parentId === groupId) &&
-                    step.toolId !== BOARD_TOOL,
-                )
-                .map((step) => describeStep(after, step)),
-            };
-          },
+          ({ selection }) => ({
+            groupId: selection.kind === 'group' ? selection.groupId : null,
+          }),
         );
       },
     }),
@@ -403,39 +379,39 @@ export function writeTools(deps: DocumentDeps): Tool[] {
       name: 'set_values',
       title: 'Change a step’s settings',
       description:
-        'Sets fields of a step that is already on a photo (get_photo gives step ids and current values; get_tool the fields of its tool). Fields left out keep their value. Returns the step as it is now.',
+        'Sets fields of a step already on a photo (get_photo gives ids and values; get_tool the fields of its tool). Fields left out keep their value. A layer’s groupId sets the layer’s own opacity, blend and mask. Returns the values as they were stored.',
       scope: 'propose',
       readOnly: false,
       strict: false,
       input: z
         .object({
           photoId: PhotoId,
-          stepId: z.string().min(1).describe('Id of the step, from get_photo.'),
+          stepId: z
+            .string()
+            .min(1)
+            .describe('Id of the step (or a layer’s groupId), from get_photo.'),
           values: Values,
         })
         .describe('The step and the fields to change.'),
       run: async ({ photoId, stepId, values }, context) =>
-        edit(
-          context,
-          photoId,
-          (photo) => {
-            const step = photo.steps.find((each) => each.id === stepId);
-            if (!step) {
-              throw new Error(
-                `The photo has no step ${stepId}. get_photo shows them.`,
-              );
-            }
-            const given = checked(toolOf(step.toolId), values);
-            return updateStepValues(photo, stepId, {
-              ...step.values,
-              ...given,
-            });
-          },
-          (after): JsonObject => {
-            const step = after.steps.find((each) => each.id === stepId);
-            return step ? { step: describeStep(after, step) } : {};
-          },
-        ),
+        edit(context, photoId, (photo) => {
+          // A layer stands for its own step, which holds its blend and mask.
+          const step =
+            photo.steps.find((each) => each.id === stepId) ??
+            photo.steps.find(
+              (each) => each.groupId === stepId && each.toolId === BOARD_TOOL,
+            );
+          if (!step) {
+            throw new Error(
+              `The photo has no step ${stepId}. get_photo shows them.`,
+            );
+          }
+          const given = checked(toolOf(step.toolId), values);
+          return updateStepValues(photo, step.id, {
+            ...step.values,
+            ...given,
+          });
+        }),
     }),
     tool({
       name: 'set_hidden',
@@ -684,7 +660,14 @@ export function writeTools(deps: DocumentDeps): Tool[] {
           const result = await edit(context, other, () =>
             copySteps(photo.document, photo.name),
           );
-          results.push((result.structuredContent ?? {}) as JsonObject);
+          // Whether each took it; what every photo now holds is the same.
+          const { changed, proposed } = (result.structuredContent ??
+            {}) as JsonObject;
+          results.push({
+            photoId: other,
+            changed: changed ?? false,
+            proposed: proposed ?? false,
+          });
         }
         return jsonResult({ from: photo.id, photos: results });
       },

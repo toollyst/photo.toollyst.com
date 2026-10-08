@@ -4,7 +4,12 @@
 // wrong. This is the one place pixels leave the editor.
 
 import { type Provider, type ToolContext, tool } from '@photo/director';
-import type { PhotoDocument } from '@photo/engine-director';
+import type { Rect, Size } from '@photo/engine';
+import {
+  inGroup,
+  type PhotoDocument,
+  placedItems,
+} from '@photo/engine-director';
 import { z } from 'zod';
 
 import type { DocumentDeps } from '../document/deps';
@@ -25,7 +30,13 @@ export type RenderDeps = Pick<DocumentDeps, 'photos'> & {
    * render worker, its longer side at most `longestSide` pixels.
    */
   render(
-    request: { photoId: string; document: PhotoDocument; longestSide: number },
+    request: {
+      photoId: string;
+      document: PhotoDocument;
+      longestSide: number;
+      /** Only this part of the picture (0–1 of it), or all of it. */
+      region: Rect | null;
+    },
     context: ToolContext,
   ): Promise<RenderedPhoto>;
   /**
@@ -68,8 +79,78 @@ export type ExportedFile = {
 const MAX_EXPORT = 20 * 1024 * 1024;
 
 /** Longest side of a picture the model gets unless it asks otherwise. */
-export const DEFAULT_SIZE = 1024;
+export const DEFAULT_SIZE = 512;
 const MIN_SIZE = 64;
+
+const Unit = (what: string) =>
+  z.number().min(0).max(1).describe(`${what}, 0–1.`);
+
+const rounded = (rect: Rect) =>
+  Object.fromEntries(
+    Object.entries(rect).map(([key, value]) => [
+      key,
+      Math.round(value * 1000) / 1000,
+    ]),
+  );
+
+/**
+ * The part of the picture a step or group is drawn in (everything on a
+ * layer, for a layer), with a fifth of its size around it as room.
+ */
+function regionOf(document: PhotoDocument, id: string, frame: Size): Rect {
+  const items = placedItems(document, frame).filter(
+    ({ step }) => step.id === id || inGroup(document.groups, step, id),
+  );
+  if (!items.length) {
+    throw new Error(
+      `${id} is not drawn in a box on the photo (get_photo shows ids). Give region as a rect instead.`,
+    );
+  }
+  // Turned in pixels (the frame need not be square), back to 0–1 after.
+  const { width: w, height: h } = frame;
+  const corners = items.flatMap(({ box }) => {
+    const angle = (box.rotation * Math.PI) / 180;
+    const cx = (box.x + box.width / 2) * w;
+    const cy = (box.y + box.height / 2) * h;
+    return [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].map(([sx, sy]) => {
+      const dx = (sx * box.width * w) / 2;
+      const dy = (sy * box.height * h) / 2;
+      return {
+        x: (cx + dx * Math.cos(angle) - dy * Math.sin(angle)) / w,
+        y: (cy + dx * Math.sin(angle) + dy * Math.cos(angle)) / h,
+      };
+    });
+  });
+  const left = Math.min(...corners.map((c) => c.x));
+  const right = Math.max(...corners.map((c) => c.x));
+  const top = Math.min(...corners.map((c) => c.y));
+  const bottom = Math.max(...corners.map((c) => c.y));
+  const padX = Math.max(0.02, (right - left) / 5);
+  const padY = Math.max(0.02, (bottom - top) / 5);
+  return inside({
+    x: left - padX,
+    y: top - padY,
+    width: right - left + padX * 2,
+    height: bottom - top + padY * 2,
+  });
+}
+
+/** The part of a rect on the picture, never empty. */
+function inside(rect: Rect): Rect {
+  const x = Math.min(0.99, Math.max(0, rect.x));
+  const y = Math.min(0.99, Math.max(0, rect.y));
+  return {
+    x,
+    y,
+    width: Math.max(0.01, Math.min(1, rect.x + rect.width) - x),
+    height: Math.max(0.01, Math.min(1, rect.y + rect.height) - y),
+  };
+}
 
 export const createRenderProvider = (deps: RenderDeps): Provider => ({
   name: 'render',
@@ -77,7 +158,7 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
     tool({
       name: 'render_photo',
       title: 'Look at a photo',
-      description: `Renders a photo as it comes out now, every layer and what is proposed included, and returns it as an image to look at. Use it to see the photo before changing it and to check a change. The picture is scaled so its longer side is ${DEFAULT_SIZE} px unless asked otherwise; the saved file keeps its full size.`,
+      description: `Renders a photo as it comes out now, proposals included, as an image. Use it for a first and a last look; check answers most questions for far fewer tokens. Longer side ${DEFAULT_SIZE} px unless asked; region looks closer at a part.`,
       scope: 'render',
       readOnly: true,
       input: z
@@ -90,17 +171,39 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
             .max(deps.maxSize)
             .nullable()
             .describe(
-              `Longer side of the picture in pixels, ${MIN_SIZE} to ${deps.maxSize}; null for ${Math.min(DEFAULT_SIZE, deps.maxSize)}. Smaller is faster and enough to judge color and layout.`,
+              `Longer side of the picture in pixels, ${MIN_SIZE} to ${deps.maxSize}; null for ${Math.min(DEFAULT_SIZE, deps.maxSize)}.`,
             ),
+          region: z
+            .union([
+              z
+                .object({
+                  x: Unit('Left'),
+                  y: Unit('Top'),
+                  width: Unit('Width'),
+                  height: Unit('Height'),
+                })
+                .describe('A part, 0–1 of the picture.'),
+              z
+                .string()
+                .min(1)
+                .describe('A stepId or groupId: its box, with room around.'),
+            ])
+            .nullable()
+            .describe('Only this part, at longestSide; null for all.'),
         })
-        .describe('Which photo, and how big.'),
-      run: async ({ photoId, longestSide }, context) => {
+        .describe('Which photo, how big, and which part.'),
+      run: async ({ photoId, longestSide, region }, context) => {
         const { photo } = photoOf(deps, context, photoId);
+        const part =
+          typeof region === 'string'
+            ? regionOf(photo.document, region, photo)
+            : region && inside(region);
         const rendered = await deps.render(
           {
             photoId: photo.id,
             document: photo.document,
             longestSide: longestSide ?? Math.min(DEFAULT_SIZE, deps.maxSize),
+            region: part,
           },
           context,
         );
@@ -117,6 +220,7 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
                 photoId: photo.id,
                 name: photo.name,
                 shown: { width: rendered.width, height: rendered.height },
+                ...(part ? { region: rounded(part) } : {}),
                 proposed: photo.proposed,
               }),
             },

@@ -158,6 +158,39 @@ export function textAspect(props: Record<string, unknown>): number {
 }
 
 /**
+ * How text wrapped in its box (`fit: 'wrap'`) comes out in `image`, as the
+ * worker draws it: the height its lines take with any background box, in
+ * 0–1 units of the image, and whether a word wider than the box had to
+ * break. `null` when the text is not wrapped or can't be measured here.
+ */
+export function wrappedTextFit(
+  props: Record<string, unknown>,
+  image: Size,
+): { height: number; broken: boolean } | null {
+  if (props.repeat === true || props.position !== 'free') return null;
+  if (props.fit !== 'wrap') return null;
+  const style = props as TextStyle;
+  const lines = textLines(style);
+  if (!lines.length || typeof OffscreenCanvas === 'undefined') return null;
+  measurer ??= new OffscreenCanvas(1, 1).getContext('2d');
+  if (!measurer) return null;
+  const placement = props.placement as Placement;
+  const px = (Math.min(image.width, image.height) * Number(props.size)) / 100;
+  setFont(measurer, style, px);
+  const pad = style.background === 'transparent' ? 0 : px * BOX_PAD;
+  const width = placement.width * image.width - pad * 2;
+  const context = measurer;
+  const broken = lines.some((line) =>
+    line
+      .split(/\s+/)
+      .some((word) => word && context.measureText(word).width > width),
+  );
+  const wrapped = wrapLines(measurer, lines, width);
+  const block = blockSize(measurer, wrapped, px, lineHeightOf(style));
+  return { height: (block.height + pad * 2) / image.height, broken };
+}
+
+/**
  * The box text in a fixed spot (e.g. bottom right) is drawn in, in 0–1 units
  * of `image`, as `free` placement would draw it: the same size and place.
  * `null` when there is nothing to measure. Lets such text be dragged: it

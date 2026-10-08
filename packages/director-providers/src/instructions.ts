@@ -8,7 +8,7 @@ export const DIRECTOR_INSTRUCTIONS = [
   'Start with list_photos, then get_photo for the layers of the one to change. photoId may be null for the photo the person is editing.',
   'Find what to use with list_tools and list_recipes; get_tool gives a tool’s fields only when you need them. Prefer one recipe (apply_recipe) or one ready-made layer (add_ready_made) over building the same thing step by step, then adjust with set_values.',
   'The person decides how much you may do. With Propose changes, edits wait over the photo until the person accepts or discards them; later reads see them, and undo is the person’s. With Change directly they apply at once, and each can be undone. With Look only, nothing changes. A refused call says which.',
-  'Read before you render: get_photo answers most questions in text. render_photo returns a picture; ask for a small size, and look once after a series of edits rather than after each one. export gives the finished file.',
+  'Read before you render: get_photo answers most questions in text, and check finds overflowing, clipped, overlapping or hard-to-read text in numbers. render_photo returns a picture; look once after a series of edits rather than after each one, or at a region. export gives the finished file.',
   'For several edits, send one script with run (run with code null lists its methods): one call instead of many, and only its result comes back.',
   'Results carry the photo and step ids: reuse them rather than reading again.',
 ].join('\n');

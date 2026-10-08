@@ -186,8 +186,8 @@ describe('run', () => {
     const window = createMemoryWindow();
     const { run } = await connect(window, 'propose');
     const { data } = await run(`
-      const { step } = await photo.addTool({ toolId: 'adjust-colors' });
-      await photo.setValues({ stepId: step.stepId, values: { brightness: 30 } });
+      const { stepId } = await photo.addTool({ toolId: 'adjust-colors' });
+      await photo.setValues({ stepId, values: { brightness: 30 } });
       const { layers, proposed } = await photo.getPhoto();
       return { layers: layers.length, proposed };
     `);

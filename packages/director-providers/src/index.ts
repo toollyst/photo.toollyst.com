@@ -6,6 +6,11 @@
 // them all at once. Each is made from a small Deps type the window fills
 // in, so none knows the store, the render worker or a model.
 
+export {
+  type CheckDeps,
+  createCheckProvider,
+  type PhotoPixels,
+} from './check/provider';
 export type {
   DocumentDeps,
   PhotoView,

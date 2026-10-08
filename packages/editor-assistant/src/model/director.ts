@@ -11,6 +11,7 @@ import {
   type ToolContext,
 } from '@photo/director';
 import {
+  createCheckProvider,
   createDocumentProvider,
   createFilesProvider,
   createRenderProvider,
@@ -38,7 +39,7 @@ import {
 import { agentHost } from '@photo/editor/platform';
 import { toast } from '@photo/ui/components/toast';
 
-import { exportForAgent, renderForAgent } from '../lib/render';
+import { exportForAgent, pixelsForAgent, renderForAgent } from '../lib/render';
 import { workerSandbox } from '../lib/sandbox';
 import { currentAgent, useAgents } from './agents';
 import { useCallLog } from './call-log';
@@ -259,6 +260,10 @@ export function windowDirector(): DirectorServer {
         render: renderForAgent,
         maxSize: MAX_LOOK,
         exportFile: exportForAgent,
+      }),
+      createCheckProvider({
+        photos: documentDeps.photos,
+        pixels: pixelsForAgent,
       }),
       createWorkspaceProvider(workspaceDeps(documentDeps.photos)),
       // Files on the computer: only where the app has a host for agents.

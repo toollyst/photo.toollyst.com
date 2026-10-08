@@ -14,6 +14,7 @@ import { BOARD_TOOL } from '@photo/engine-director';
 import { describe, expect, test } from 'vitest';
 
 import {
+  createCheckProvider,
   createDocumentProvider,
   createFilesProvider,
   createRenderProvider,
@@ -42,6 +43,7 @@ async function connect(window: MemoryWindow, mode: Mode = 'propose') {
     providers: withRun([
       createDocumentProvider(window),
       createRenderProvider(window),
+      createCheckProvider(window),
       createWorkspaceProvider(window),
     ]),
     authenticate: async (credential) => caller(credential as Mode),
@@ -102,6 +104,7 @@ describe('the tools as listed', () => {
       'rename_photo',
       'render_photo',
       'export',
+      'check',
       'get_workspace',
       'show',
       'select',
@@ -178,12 +181,15 @@ describe('editing as a proposal', () => {
       changed: true,
       proposed: true,
       photoId: 'beach.jpg',
-      step: { toolId: 'adjust-colors', values: { brightness: 20 } },
+      stepId: expect.any(String),
+      added: [{ toolId: 'adjust-colors', summary: expect.any(String) }],
     });
     expect(result._meta?.[EDIT_META]).toMatchObject({ photoId: 'beach.jpg' });
     // Drafted, not committed.
     expect(window.committed.get('beach.jpg')?.steps).toEqual([]);
-    const photo = (await call('get_photo', { photoId: 'beach.jpg' })).data;
+    const photo = (
+      await call('get_photo', { photoId: 'beach.jpg', detail: null })
+    ).data;
     expect(photo.proposed).toBe(true);
     expect(photo.layers).toMatchObject([{ toolId: 'adjust-colors' }]);
   });
@@ -250,7 +256,8 @@ describe('editing as a proposal', () => {
         layerId: null,
       })
     ).data;
-    const photo = (await call('get_photo', { photoId: null })).data;
+    const photo = (await call('get_photo', { photoId: null, detail: null }))
+      .data;
     const names = Object.fromEntries(
       (photo.layers as { groupId: string; name: string }[]).map((layer) => [
         layer.groupId,
@@ -270,14 +277,14 @@ describe('editing as a proposal', () => {
         toolId: 'adjust-colors',
         values: null,
       })
-    ).data.step as { stepId: string };
+    ).data as unknown as { stepId: string };
     const b = (
       await call('add_tool', {
         photoId: null,
         toolId: 'blur-image',
         values: null,
       })
-    ).data.step as { stepId: string };
+    ).data as unknown as { stepId: string };
     expect(toolsOf(window)).toEqual(['adjust-colors', 'blur-image']);
 
     const set = (
@@ -287,7 +294,11 @@ describe('editing as a proposal', () => {
         values: { contrast: -10 },
       })
     ).data;
-    expect(set.step).toMatchObject({ values: { contrast: -10 } });
+    expect(set.edited).toMatchObject([
+      { stepId: a.stepId, set: { contrast: -10 } },
+    ]);
+    // Only what changed comes back.
+    expect(set.added).toBeUndefined();
     const same = (
       await call('set_values', {
         photoId: null,
@@ -301,8 +312,10 @@ describe('editing as a proposal', () => {
     expect(toolsOf(window)).toEqual(['blur-image', 'adjust-colors']);
 
     await call('set_hidden', { photoId: null, id: b.stepId, hidden: true });
-    const photo = (await call('get_photo', { photoId: null })).data;
-    expect(photo.layers).toMatchObject([{ hidden: true }, { hidden: false }]);
+    const photo = (await call('get_photo', { photoId: null, detail: null }))
+      .data;
+    expect(photo.layers).toMatchObject([{ hidden: true }, {}]);
+    expect((photo.layers as object[])[1]).not.toHaveProperty('hidden');
 
     await call('remove', { photoId: null, id: b.stepId });
     expect(toolsOf(window)).toEqual(['adjust-colors']);
@@ -324,7 +337,7 @@ describe('editing as a proposal', () => {
       })
     ).data;
     expect(recipe.groupId).toEqual(expect.any(String));
-    expect((recipe.steps as unknown[]).length).toBeGreaterThanOrEqual(
+    expect((recipe.added as unknown[]).length).toBeGreaterThanOrEqual(
       recipes[0].tools.length,
     );
     const badge = (
@@ -334,7 +347,12 @@ describe('editing as a proposal', () => {
       })
     ).data;
     expect(badge.layerId).toEqual(expect.any(String));
-    expect((badge.contains as unknown[]).length).toBeGreaterThan(1);
+    // The layer, and each thing on it.
+    expect((badge.added as object[])[0]).toMatchObject({
+      groupId: badge.layerId,
+      kind: 'layer',
+    });
+    expect((badge.added as unknown[]).length).toBeGreaterThan(2);
   });
 
   test('groups steps onto one layer', async () => {
@@ -347,7 +365,7 @@ describe('editing as a proposal', () => {
         toolId,
         values: null,
       });
-      ids.push((data.step as { stepId: string }).stepId);
+      ids.push(data.stepId as string);
     }
     const { data } = await call('group_into_layer', {
       photoId: null,
@@ -382,7 +400,7 @@ describe('the rest of what the Layers window does', () => {
     });
     return {
       layerId: text.layerId as string,
-      textId: (text.step as { stepId: string }).stepId,
+      textId: text.stepId as string,
     };
   }
 
@@ -406,7 +424,8 @@ describe('the rest of what the Layers window does', () => {
     expect((await lock({ id: textId, action: 'lock' })).data.changed).toBe(
       true,
     );
-    const photo = (await call('get_photo', { photoId: null })).data;
+    const photo = (await call('get_photo', { photoId: null, detail: null }))
+      .data;
     expect(photo.layers).toMatchObject([{ groupId: layerId, locked: true }]);
     expect((await lock({ id: layerId, action: 'unlock' })).data.changed).toBe(
       true,
@@ -431,7 +450,8 @@ describe('the rest of what the Layers window does', () => {
       'layer:shape',
     ]);
     await act({ id: copy.copyId, action: 'rename', name: 'Title copy' });
-    const named = (await call('get_photo', { photoId: null })).data;
+    const named = (await call('get_photo', { photoId: null, detail: null }))
+      .data;
     expect(named.layers).toMatchObject([{}, { name: 'Title copy' }]);
     await act({ id: copy.copyId, action: 'ungroup' });
     expect(toolsOf(window)).toEqual([
@@ -469,7 +489,8 @@ describe('the rest of what the Layers window does', () => {
       name: null,
       strength: 40,
     });
-    const photo = (await call('get_photo', { photoId: null })).data;
+    const photo = (await call('get_photo', { photoId: null, detail: null }))
+      .data;
     expect(JSON.stringify(photo.layers)).toContain('"strength":40');
   });
 
@@ -542,7 +563,8 @@ describe('aligning', () => {
       await call('align', { photoId: null, ids: [a, b], how: 'left' })
     ).data;
     expect(done).toMatchObject({ changed: true, did: 'Align left' });
-    const photo = (await call('get_photo', { photoId: null })).data;
+    const photo = (await call('get_photo', { photoId: null, detail: 'layers' }))
+      .data;
     expect(JSON.stringify(photo.layers).match(/"x":0\.1\b/g)).toHaveLength(2);
     const two = await call('align', {
       photoId: null,
@@ -568,13 +590,13 @@ describe('recipes', () => {
       toolId: 'blur-image',
       values: null,
     });
-    const { step } = (
+    const step = (
       await call('add_tool', {
         photoId: null,
         toolId: 'adjust-colors',
         values: null,
       })
-    ).data as unknown as { step: { stepId: string } };
+    ).data as unknown as { stepId: string };
     // A proposal is part of what the agent built: it saves too.
     const saved = (
       await call('save_recipe', { photoId: null, name: 'Soft', ids: null })
@@ -834,7 +856,7 @@ describe('the workspace', () => {
         toolId: 'blur-image',
         values: null,
       })
-    ).data.step as { stepId: string };
+    ).data as unknown as { stepId: string };
     await call('select', { photoId: 'b.jpg', id: 'output' });
     await call('select', { photoId: 'b.jpg', id: step.stepId });
     expect(window.committed.get('b.jpg')?.selection).toEqual({
@@ -911,25 +933,75 @@ describe('what a caller may do', () => {
     const { client } = await connect(window, 'ask');
     const result = await client.callTool('render_photo', {
       photoId: null,
-      longestSide: 512,
+      longestSide: 300,
+      region: null,
     });
     expect(result.content[0]).toMatchObject({
       type: 'image',
       mimeType: 'image/webp',
     });
+    await client.callTool('render_photo', {
+      photoId: null,
+      longestSide: null,
+      region: { x: 0.5, y: 0.5, width: 0.8, height: 0.25 },
+    });
     expect(window.rendered).toEqual([
-      { photoId: 'beach.jpg', longestSide: 512 },
+      { photoId: 'beach.jpg', longestSide: 300 },
+      // 512 unless asked; a part of the picture stays inside it.
+      {
+        photoId: 'beach.jpg',
+        longestSide: 512,
+        region: { x: 0.5, y: 0.5, width: 0.5, height: 0.25 },
+      },
     ]);
     const tooBig = await client.callTool('render_photo', {
       photoId: null,
       longestSide: 99_999,
+      region: null,
     });
     expect(tooBig.isError).toBe(true);
   });
 
+  test('frames a layer to look at it closely', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'auto');
+    const { layerId, stepId } = (
+      await call('add_layer', {
+        photoId: null,
+        toolId: 'layer:shape',
+        values: {
+          placement: { x: 0.4, y: 0.4, width: 0.2, height: 0.1, rotation: 0 },
+        },
+        layerId: null,
+      })
+    ).data as unknown as { layerId: string; stepId: string };
+    for (const id of [layerId, stepId]) {
+      const { text } = await call('render_photo', {
+        photoId: null,
+        longestSide: null,
+        region: id,
+      });
+      expect(JSON.parse(text).region).toEqual({
+        x: 0.36,
+        y: 0.38,
+        width: 0.28,
+        height: 0.14,
+      });
+    }
+    const none = await call('render_photo', {
+      photoId: null,
+      longestSide: null,
+      region: 'nope',
+    });
+    expect(none.text).toContain('not drawn in a box');
+  });
+
   test('says so when no photo is open', async () => {
     const { call } = await connect(createMemoryWindow([]));
-    const { result, text } = await call('get_photo', { photoId: null });
+    const { result, text } = await call('get_photo', {
+      photoId: null,
+      detail: null,
+    });
     expect(result.isError).toBe(true);
     expect(text).toContain('No photo is open');
   });
@@ -947,7 +1019,7 @@ describe('shapes as paths', () => {
       values,
       layerId: null,
     });
-    return (added.data.step as { stepId: string }).stepId;
+    return added.data.stepId as string;
   }
 
   test('turns a shape into a path that draws the same', async () => {

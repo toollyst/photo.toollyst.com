@@ -81,7 +81,10 @@ test('an agent’s changes wait as a proposal, and Accept makes them one undo', 
     values: null,
   });
   await expect(bar).toContainText('2 proposed changes');
-  const seen = await callTool(page, 'get_photo', { photoId: null });
+  const seen = await callTool(page, 'get_photo', {
+    photoId: null,
+    detail: null,
+  });
   expect(seen.data.proposed).toBe(true);
   expect(seen.data.layers).toHaveLength(2);
   await expectNoHorizontalOverflow(page);
@@ -108,7 +111,10 @@ test('Discard leaves the photo as it was', async ({ page }) => {
   await discard.click();
   await expect(bar).toBeHidden();
   await expect(stepsPanel.getByRole('listitem')).toHaveCount(1);
-  const seen = await callTool(page, 'get_photo', { photoId: null });
+  const seen = await callTool(page, 'get_photo', {
+    photoId: null,
+    detail: null,
+  });
   expect(seen.data).toMatchObject({ proposed: false, layers: [] });
 });
 
@@ -160,7 +166,7 @@ test('an agent locks and duplicates a layer as the Layers window does, and undoe
   const { stepsPanel } = ui(page);
   const rows = stepsPanel.getByRole('listitem');
   const added = await invert(page, 'auto');
-  const stepId = (added.data.step as { stepId: string }).stepId;
+  const stepId = added.data.stepId as string;
   const act = (action: string) =>
     callTool(
       page,
@@ -235,7 +241,7 @@ test('an agent moves what the person sees: a photo, Start, a selection, a window
     { photoId, toolId: 'invert-colors', values: null },
     'auto',
   );
-  const stepId = (added.data.step as { stepId: string }).stepId;
+  const stepId = added.data.stepId as string;
   await callTool(page, 'select', { photoId, id: 'output' });
   await callTool(page, 'select', { photoId, id: stepId });
   // The photo shows again, and Properties shows the selected layer.
@@ -365,7 +371,7 @@ test('render_photo gives the photo as proposed, at the size asked', async ({
   const looked = await callTool(
     page,
     'render_photo',
-    { photoId: null, longestSide: 64 },
+    { photoId: null, longestSide: 64, region: null },
     'ask',
   );
   // What is proposed is part of what the person sees, so of what any agent
@@ -394,6 +400,98 @@ test('render_photo gives the photo as proposed, at the size asked', async ({
   expect(near(color, [55, 215, 215])).toBe(true);
 });
 
+test('an agent checks a design by its numbers, reads it in short, and looks closer at a layer', async ({
+  page,
+}) => {
+  await callTool(
+    page,
+    'new_canvas',
+    { width: 600, height: 400, background: '#ffffff', name: 'Card' },
+    'auto',
+  );
+  const text = (words: string, placement: object, more: object) =>
+    callTool(
+      page,
+      'add_layer',
+      {
+        photoId: null,
+        toolId: 'layer:text',
+        values: { text: words, position: 'free', placement, ...more },
+        layerId: null,
+      },
+      'auto',
+    );
+  const pale = (
+    await text(
+      'Pale words',
+      { x: 0.1, y: 0.1, width: 0.5, height: 0.15, rotation: 0 },
+      { color: '#f2f2f2' },
+    )
+  ).data as { stepId: string; layerId: string };
+  const long = (
+    await text(
+      'A paragraph far too long for the small box it was given here',
+      { x: 0.1, y: 0.6, width: 0.3, height: 0.1, rotation: 0 },
+      { color: '#111111', fit: 'wrap', size: 6 },
+    )
+  ).data as { stepId: string };
+
+  // Numbers instead of a picture: what is wrong, by id, and the colors.
+  const checked = await callTool(page, 'check', { photoId: null }, 'ask');
+  expect(checked.isError).toBeFalsy();
+  const findings = checked.data.findings as { issue: string; id?: string }[];
+  expect(findings).toContainEqual(
+    expect.objectContaining({ issue: 'contrast', id: pale.stepId }),
+  );
+  expect(findings).toContainEqual(
+    expect.objectContaining({ issue: 'overflow', id: long.stepId }),
+  );
+  expect((checked.data.colors as string[])[0]).toMatch(/^#ffffff \d+%$/);
+  expect(checked.text.length).toBeLessThan(1_000);
+
+  // A line per layer unless asked for the values.
+  const short = await callTool(
+    page,
+    'get_photo',
+    { photoId: null, detail: null },
+    'ask',
+  );
+  expect(JSON.stringify(short.data)).not.toContain('"values"');
+  const one = await callTool(
+    page,
+    'get_photo',
+    { photoId: null, detail: pale.stepId },
+    'ask',
+  );
+  expect(one.data).toMatchObject({
+    stepId: pale.stepId,
+    values: { text: 'Pale words', color: '#f2f2f2' },
+  });
+
+  // A closer look at one layer: its box, scaled up to the size asked.
+  const looked = await callTool(
+    page,
+    'render_photo',
+    { photoId: null, longestSide: 128, region: pale.layerId },
+    'ask',
+  );
+  expect(looked.isError).toBeFalsy();
+  const said = JSON.parse(
+    looked.content.flatMap((part) =>
+      part.type === 'text' ? [part.text] : [],
+    )[0],
+  ) as {
+    shown: { width: number; height: number };
+    region: { width: number; height: number };
+  };
+  expect(said.region.width).toBeLessThan(1);
+  expect(Math.max(said.shown.width, said.shown.height)).toBe(128);
+  expect(said.shown.width / said.shown.height).toBeCloseTo(
+    (said.region.width * 600) / (said.region.height * 400),
+    0,
+  );
+});
+
 test.describe('in Quick', () => {
   test.use({ view: 'quick' });
 
@@ -409,7 +507,10 @@ test.describe('in Quick', () => {
     await expectNoHorizontalOverflow(page);
     await accept.click();
     await expect(bar).toBeHidden();
-    const seen = await callTool(page, 'get_photo', { photoId: null });
+    const seen = await callTool(page, 'get_photo', {
+      photoId: null,
+      detail: null,
+    });
     expect(seen.data).toMatchObject({
       proposed: false,
       layers: [{ toolId: 'invert-colors' }],
