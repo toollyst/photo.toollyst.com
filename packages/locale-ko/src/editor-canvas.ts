@@ -112,4 +112,20 @@ export const editorCanvas: Messages = {
   'Saves as a PDF · 1 page': 'PDF로 저장 · 1페이지',
   'Saves as a PDF · {count} pages': 'PDF로 저장 · {count}페이지',
   'Saves as {count} images': '이미지 {count}개로 저장',
+
+  // Zoom and pan.
+  'Hand: drag to move around': '손: 드래그하여 이동',
+  'Zoom: click to zoom in, ⌥-click out': '돋보기: 클릭은 확대, ⌥-클릭은 축소',
+  'Zoom in / out': '확대 / 축소',
+  'Fit on screen / 100%': '화면에 맞추기 / 100%',
+  'Zoom at the pointer (or pinch)': '포인터 위치에서 확대·축소 (또는 핀치)',
+  'Move around a zoomed photo': '확대한 사진 안에서 이동',
+  'On empty canvas: pick what the box touches':
+    '빈 캔버스에서: 상자에 닿는 것을 모두 선택',
+  Zoom: '확대/축소',
+  'Zoom in': '확대',
+  'Zoom out': '축소',
+  'Zoom level: {level}': '확대 비율: {level}',
+  'Fit on screen': '화면에 맞추기',
+  'Actual size (100%)': '실제 크기 (100%)',
 };

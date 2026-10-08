@@ -69,8 +69,14 @@ export {
 } from './features/canvas-handles';
 export {
   ImageStage,
+  type StageHand,
   type StageImage,
+  type StageView,
   stageOf,
+  useStageView,
+  ZOOM_LEVELS,
+  type ZoomTo,
+  zoomStage,
 } from './features/compare-view';
 export {
   DownloadAllButton,

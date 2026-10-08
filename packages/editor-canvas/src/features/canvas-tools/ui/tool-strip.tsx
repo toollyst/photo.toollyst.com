@@ -7,11 +7,13 @@ import {
   BrushIcon,
   CircleIcon,
   EraserIcon,
+  HandIcon,
   MinusIcon,
   MousePointer2Icon,
   PenToolIcon,
   SquareIcon,
   TypeIcon,
+  ZoomInIcon,
 } from 'lucide-react';
 
 import { type CanvasTool, useCanvasTools } from '../model/tools';
@@ -69,6 +71,18 @@ const TOOLS: {
     label: msg('Line: drag to draw'),
     shortcut: 'U',
     icon: <MinusIcon />,
+  },
+  {
+    tool: 'hand',
+    label: msg('Hand: drag to move around'),
+    shortcut: 'H',
+    icon: <HandIcon />,
+  },
+  {
+    tool: 'zoom',
+    label: msg('Zoom: click to zoom in, ⌥-click out'),
+    shortcut: 'Z',
+    icon: <ZoomInIcon />,
   },
 ];
 
