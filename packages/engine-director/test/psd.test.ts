@@ -374,6 +374,23 @@ describe('psdLayers', () => {
             },
           ],
         },
+        {
+          name: 'Title',
+          left: 4,
+          top: 2,
+          right: 40,
+          bottom: 12,
+          imageData: pixels(36, 10),
+          text: {
+            text: 'Hi',
+            transform: [1, 0, 0, 1, 4, 10],
+            style: {
+              font: { name: 'Inter-Bold' },
+              fontSize: 8,
+              fillColor: { r: 0, g: 128, b: 0 },
+            },
+          },
+        },
       ],
     });
     const psd = readPsd(bytes, {
@@ -395,7 +412,15 @@ describe('psdLayers', () => {
       BITMAP_TOOL,
       BOARD_TOOL,
       BITMAP_TOOL,
+      BOARD_TOOL,
+      'layer:text',
     ]);
+    expect(made.steps[5].values).toMatchObject({
+      text: 'Hi',
+      font: 'g:Inter',
+      color: '#008000',
+      size: 25,
+    });
     expect(made.steps[2].values).toMatchObject({ opacity: 60 });
     expect(made.steps[3].values).toMatchObject({
       blend: 'multiply',
