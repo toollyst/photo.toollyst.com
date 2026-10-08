@@ -1,6 +1,11 @@
 import type { SceneStep } from '@photo/ai-scene';
 import type { RunNarrator } from '@photo/director-providers';
-import { usePhotoStore, useProposalStore } from '@photo/editor';
+import {
+  noteAsked,
+  noteEditedBy,
+  usePhotoStore,
+  useProposalStore,
+} from '@photo/editor';
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 
@@ -248,13 +253,41 @@ export function finishTurn() {
   });
 }
 
+/** The photo's last undo entry, to tell whether an edit went in. */
+export const lastEdit = (photoId: string) =>
+  usePhotoStore.getState().undoStack[photoId]?.at(-1);
+
+/**
+ * Marks the photo's last edit as the agent's, with what it said and the
+ * person's request: a sample saved from it shows how the AI made it. Only
+ * when an edit went in since `before` (the last entry then): one that
+ * changed nothing leaves the person's own edit as it was.
+ */
+export function noteAgentEdit(
+  photoId: string,
+  by: string,
+  before: ReturnType<typeof lastEdit>,
+) {
+  if (lastEdit(photoId) === before) return;
+  const { turn } = useScene.getState();
+  usePhotoStore.getState().noteLastEdit(photoId, {
+    by,
+    ...(turn?.say ? { say: turn.say } : {}),
+  });
+  if (turn?.asked) noteAsked(photoId, turn.asked);
+  // Recent says so: "Edited with Claude".
+  noteEditedBy(photoId, by);
+}
+
 /** Keep all (09): the suggestion becomes one edit, told with an Undo (10). */
 export function keepSuggestion(photoId: string) {
   const proposal = useProposalStore.getState().proposals[photoId];
   if (!proposal) return;
   const { turn } = useScene.getState();
   const count = proposal.labels.length;
+  const before = lastEdit(photoId);
   useProposalStore.getState().accept(photoId);
+  noteAgentEdit(photoId, proposal.by, before);
   useScene.setState({ shown: false, turn: null });
   if (turn) note(turn.agentId, `You kept ${changes(count)}`);
   toast.add({

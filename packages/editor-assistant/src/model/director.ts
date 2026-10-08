@@ -27,7 +27,6 @@ import {
   layerFrame,
   loadWorks,
   newCanvas,
-  noteEditedBy,
   openPhotoFiles,
   openPsd,
   openSvg,
@@ -51,7 +50,7 @@ import { workerSandbox } from '../lib/sandbox';
 import { currentAgent, useAgents } from './agents';
 import { useCallLog } from './call-log';
 import { filesDeps } from './files';
-import { noteCall, sceneNarrator } from './scene';
+import { lastEdit, noteAgentEdit, noteCall, sceneNarrator } from './scene';
 import { workspaceDeps } from './workspace';
 
 /** The person at this device. There is no sign-in; every caller acts for them. */
@@ -156,6 +155,7 @@ const documentDeps: DocumentDeps = {
       // A call is one decision, so one undo: a person's slider drags merge,
       // an agent's calls don't, however close together.
       const { key: _, ...alone } = edit;
+      const before = lastEdit(photoId);
       usePhotoStore.getState().edit(photoId, () =>
         run
           ? {
@@ -165,8 +165,7 @@ const documentDeps: DocumentDeps = {
             }
           : alone,
       );
-      // Recent says so: "Edited with Claude".
-      noteEditedBy(photoId, context.caller.client.name);
+      noteAgentEdit(photoId, context.caller.client.name, before);
       return 'applied';
     }
     useProposalStore
