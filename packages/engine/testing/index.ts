@@ -1,0 +1,62 @@
+// Stand-ins for tests and the bench: what the face model would find, without
+// the model or a real face. Not part of the app. It imports only the
+// modules it needs: the engine's index pulls in the worker, which Node
+// (Playwright) cannot load.
+import { FACE_LANDMARKS } from '../src/layers/face/points';
+import { FACE_LANDMARKER } from '../src/models/catalog';
+import { modelPath } from '../src/models/fetch';
+
+/** A face drawn as rings: centre and size as 0–1 of the photo. */
+export type StandInFace = { x: number; y: number; size: number };
+
+/** The 478 points MediaPipe gives for each face: an outline, eyes and mouth as rings. */
+export function standInLandmarks(faces: StandInFace[]) {
+  return faces.map(({ x, y, size }) => {
+    const a = size / 2;
+    const ring = (
+      cx: number,
+      cy: number,
+      rx: number,
+      ry: number,
+      count: number,
+      start: number,
+    ) =>
+      Array.from({ length: count }, (_, i) => {
+        const t = start + (i / count) * Math.PI * 2;
+        return { x: cx + Math.cos(t) * rx, y: cy + Math.sin(t) * ry };
+      });
+    const kept = [
+      ...ring(x, y, a, a * 1.3, 36, -Math.PI / 2),
+      ...ring(x - a * 0.4, y - a * 0.4, a * 0.2, a * 0.08, 16, Math.PI),
+      ...ring(x + a * 0.4, y - a * 0.4, a * 0.2, a * 0.08, 16, 0),
+      ...ring(x, y + a * 0.65, a * 0.33, a * 0.1, 20, Math.PI),
+      { x, y: y + a * 0.15 },
+    ];
+    const all = Array.from({ length: 478 }, () => ({ x, y, z: 0 }));
+    FACE_LANDMARKS.forEach((index, i) => {
+      all[index] = { ...kept[i], z: 0 };
+    });
+    return all;
+  });
+}
+
+/** Glob of the MediaPipe runtime's URLs, to answer with `standInRuntime`. */
+export const FACE_RUNTIME_URLS =
+  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@*/**';
+
+/** The MediaPipe runtime as a module that finds these faces in any picture. */
+export const standInRuntime = (faces: StandInFace[]) => `
+const faces = ${JSON.stringify(standInLandmarks(faces))};
+export const FilesetResolver = { async forVisionTasks() { return {}; } };
+export const FaceLandmarker = {
+  async createFromOptions(_fileset, options) {
+    if (!options.baseOptions.modelAssetBuffer.length) throw new Error('no model');
+    return { detect: () => ({ faceLandmarks: faces }) };
+  },
+};`;
+
+/** The face model's file as kept on the device (folders, then the file), and its size: zeros of that size stand in. */
+export const keptFaceModel = {
+  path: modelPath(FACE_LANDMARKER, FACE_LANDMARKER.files[0]).split('/'),
+  bytes: FACE_LANDMARKER.files[0].bytes,
+};

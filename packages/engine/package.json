@@ -5,7 +5,8 @@
   "description": "The canvas engine: prop specs, layer kinds, the render worker and the tool request-form contract.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./testing/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
