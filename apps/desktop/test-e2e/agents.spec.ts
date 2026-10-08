@@ -70,6 +70,7 @@ test('a paired agent sees the open photos, and its edit waits for Accept', async
   const look = await agent.callTool('render_photo', {
     photoId: null,
     longestSide: 64,
+    region: null,
   });
   expect(look.isError, JSON.stringify(look.content)).toBeFalsy();
   expect(look.content[0]).toMatchObject({

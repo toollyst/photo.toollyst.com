@@ -98,6 +98,11 @@ test('an agent opens a picture it brings, and puts it on another photo', async (
     'auto',
   );
   expect(placed.isError).toBeFalsy();
-  const seen = await callTool(page, 'get_photo', { photoId: beach }, 'ask');
+  const seen = await callTool(
+    page,
+    'get_photo',
+    { photoId: beach, detail: null },
+    'ask',
+  );
   expect(JSON.stringify(seen.data.layers)).toContain('layer:image');
 });

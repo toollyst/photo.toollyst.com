@@ -270,7 +270,12 @@ test('a path layer fills its closed shape and outlines an open line', async ({
   ]);
   expect(red(inside)).toBe(true);
   expect(white(corner)).toBe(true);
-  const seen = await callTool(page, 'get_photo', { photoId: null }, 'ask');
+  const seen = await callTool(
+    page,
+    'get_photo',
+    { photoId: null, detail: null },
+    'ask',
+  );
   expect(JSON.stringify(seen.data.layers)).toContain('"name":"Path"');
 });
 
@@ -301,7 +306,12 @@ test('the pen draws a closed shape, and its points move on the canvas', async ({
   await page.keyboard.press('v');
   const [inside] = await pixels(page, [[0.5, 0.6]]);
   // The pen's color fills a closed shape (white by default on white: check the layer).
-  const seen = await callTool(page, 'get_photo', { photoId: null }, 'ask');
+  const seen = await callTool(
+    page,
+    'get_photo',
+    { photoId: null, detail: 'layers' },
+    'ask',
+  );
   expect(JSON.stringify(seen.data.layers)).toContain('"closed":true');
   expect(inside).toBeDefined();
 
@@ -318,7 +328,12 @@ test('the pen draws a closed shape, and its points move on the canvas', async ({
   const first = anchors.first();
   await first.focus();
   await page.keyboard.press('ArrowRight');
-  const after = await callTool(page, 'get_photo', { photoId: null }, 'ask');
+  const after = await callTool(
+    page,
+    'get_photo',
+    { photoId: null, detail: 'layers' },
+    'ask',
+  );
   expect(JSON.stringify(after.data.layers)).not.toEqual(
     JSON.stringify(seen.data.layers),
   );
