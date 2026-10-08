@@ -19,8 +19,12 @@ import {
 } from '@photo/engine';
 import { z } from 'zod';
 
-const unit = (n: number, what: string) =>
-  z.number().describe(`${what}, in parts of the image: 0 to 1.`).min(n);
+const unit = (min: number, max: number, what: string) =>
+  z
+    .number()
+    .describe(`${what}, in parts of the image: ${min} to ${max}.`)
+    .min(min)
+    .max(max);
 
 const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 
@@ -105,10 +109,10 @@ export function propInput(spec: PropSpec): z.ZodType | null {
     case 'rect':
       return z
         .object({
-          x: unit(0, 'Left edge').max(1),
-          y: unit(0, 'Top edge').max(1),
-          width: unit(0.01, 'Width').max(1),
-          height: unit(0.01, 'Height').max(1),
+          x: unit(0, 1, 'Left edge'),
+          y: unit(0, 1, 'Top edge'),
+          width: unit(0.01, 1, 'Width'),
+          height: unit(0.01, 1, 'Height'),
         })
         .describe(describe(spec, 'An area of the image, kept inside it.'));
     case 'transform':
@@ -120,8 +124,12 @@ export function propInput(spec: PropSpec): z.ZodType | null {
           y: z
             .number()
             .describe('Top edge of the box, in parts of the image height.'),
-          width: unit(0.01, 'Width of the box').max(4),
-          height: unit(0.01, 'Height of the box').max(4),
+          width: unit(0.01, 4, 'Width of the box'),
+          height: unit(
+            0.01,
+            4,
+            'Height of the box (a thin line: a line shape, its stroke sets the thickness)',
+          ),
           rotation: z
             .number()
             .min(-180)
