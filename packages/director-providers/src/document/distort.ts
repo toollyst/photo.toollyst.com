@@ -24,6 +24,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 import { z } from 'zod';
 
+import { strokeInput } from '../schema';
 import type { Editing } from './deps';
 import { editHelpers } from './hand-over';
 import { Ids, PhotoId, photoOf } from './target';
@@ -185,23 +186,12 @@ export function distortTools(deps: Editing): Tool[] {
             .describe('Liquify layer to add to; null for a new one on top.'),
           strokes: z
             .array(
-              z
-                .object({
-                  mode: z
-                    .enum(LIQUIFY_MODES as [string, ...string[]])
-                    .describe('Brush.'),
-                  size: z
-                    .number()
-                    .min(0.1)
-                    .max(100)
-                    .describe('Width, % of the shorter side.'),
-                  strength: z.number().min(1).max(100).describe('How strong.'),
-                  points: z
-                    .array(z.number())
-                    .min(2)
-                    .describe('x, y pairs, 0–1; one point is one dab.'),
-                })
-                .describe('One stroke.'),
+              strokeInput({
+                mode: z
+                  .enum(LIQUIFY_MODES as [string, ...string[]])
+                  .describe('Brush.'),
+                strength: z.number().min(1).max(100).describe('How strong.'),
+              }).describe('One stroke.'),
             )
             .min(1)
             .max(50)

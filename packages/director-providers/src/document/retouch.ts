@@ -14,6 +14,7 @@ import {
 } from '@photo/engine-director';
 import { z } from 'zod';
 
+import { strokeInput } from '../schema';
 import type { Editing } from './deps';
 import { editHelpers } from './hand-over';
 import { PhotoId } from './target';
@@ -33,17 +34,13 @@ const KINDS: Record<string, { kind: RetouchKind; values?: FormValues }> = {
 /** Soft edges, as a retouching brush has by default. */
 const SOFT = 50;
 
-const StrokeInput = z
-  .object({
-    points: z.array(z.number()).describe('x, y pairs; one pair is a dab.'),
-    size: z.number().describe('Diameter, % of the shorter side.'),
-    from: z
-      .array(z.number())
-      .length(2)
-      .nullable()
-      .describe('clone, heal: x, y the first point copies from.'),
-  })
-  .describe('A stroke.');
+const StrokeInput = strokeInput({
+  from: z
+    .array(z.number())
+    .length(2)
+    .nullable()
+    .describe('clone, heal: x, y the first point copies from.'),
+}).describe('A stroke.');
 
 export function retouchTools(deps: Editing): Tool[] {
   const { edit } = editHelpers(deps);
