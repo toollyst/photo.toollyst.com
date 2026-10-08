@@ -1,8 +1,12 @@
 import {
-  MODELS,
+  currentModel,
+  MODEL_ITEMS,
   type ModelEntry,
-  modelById,
+  type ModelItem,
+  modelBytes,
   modelFile,
+  modelFolder,
+  modelItem,
   modelPath,
 } from '@photo/engine';
 import { create } from 'zustand';
@@ -12,9 +16,10 @@ import { files } from '../platform';
 /*
  * The models on this device: each downloaded once into the platform's files
  * (the browser's private storage, the desktop app's data folder) under
- * `models/`, checked against its pinned hash, and read from there after
- * that. Downloads in progress are kept here, for a list of downloads and
- * progress where a screen shows them.
+ * `models/<item>/`, checked against its pinned hash, and read from there
+ * after that. An item whose model was replaced keeps using the one on the
+ * device until it is updated (`updateModel`), so nothing large downloads in
+ * the middle of an edit. Downloads in progress are kept here for screens.
  */
 
 export type ModelDownload =
@@ -23,35 +28,87 @@ export type ModelDownload =
 
 type Downloads = { downloads: Record<string, ModelDownload> };
 
+/** Downloads in progress or failed, by item. */
 export const useModelDownloads = create<Downloads>(() => ({ downloads: {} }));
 
-const set = (id: string, download: ModelDownload | null) =>
+const note = (item: string, download: ModelDownload | null) =>
   useModelDownloads.setState(({ downloads }) => {
     const next = { ...downloads };
-    if (download) next[id] = download;
-    else delete next[id];
+    if (download) next[item] = download;
+    else delete next[item];
     return { downloads: next };
   });
 
-const pending = new Map<string, Promise<Uint8Array[]>>();
+/** An item's state on this device. */
+export type ModelState = {
+  item: ModelItem;
+  /** The model the item uses now. */
+  current: ModelEntry;
+  /** Its models on this device, the newest first. */
+  onDevice: ModelEntry[];
+  /** An earlier model is here and the current one is not. */
+  update: boolean;
+  /** Bytes its models take on this device. */
+  bytes: number;
+};
 
-/**
- * A model's files as bytes, in its catalog order: from this device, or
- * downloaded, checked and kept. One download at a time per model.
- */
-export function modelBytes(model: ModelEntry): Promise<Uint8Array[]> {
-  const running = pending.get(model.id);
-  if (running) return running;
-  const total = model.files.reduce((sum, file) => sum + file.bytes, 0);
-  let before = 0;
+async function isKept(model: ModelEntry): Promise<boolean> {
+  const found = await Promise.all(
+    model.files.map(async (file) => {
+      const kept = await files()
+        .read(modelPath(model, file))
+        .catch(() => null);
+      return kept?.size === file.bytes;
+    }),
+  );
+  return found.every(Boolean);
+}
+
+/** Every item's state on this device, in list order. */
+export async function modelStates(): Promise<ModelState[]> {
+  return Promise.all(
+    MODEL_ITEMS.map(async (item) => {
+      const onDevice: ModelEntry[] = [];
+      for (const model of item.models) {
+        if (await isKept(model)) onDevice.push(model);
+      }
+      const current = currentModel(item);
+      return {
+        item,
+        current,
+        onDevice,
+        update: onDevice.length > 0 && !onDevice.includes(current),
+        bytes: onDevice.reduce((sum, model) => sum + modelBytes(model), 0),
+      };
+    }),
+  );
+}
+
+/** Bytes all models take on this device. */
+export const modelsUsage = async () =>
+  (await modelStates()).reduce((sum, state) => sum + state.bytes, 0);
+
+const pending = new Map<
+  string,
+  { loading: Promise<Uint8Array[]>; stop: AbortController }
+>();
+
+/** A model's files as bytes, in catalog order: from this device, or downloaded and kept. */
+function download(model: ModelEntry): Promise<Uint8Array[]> {
+  const running = pending.get(model.item);
+  if (running) return running.loading;
+  const stop = new AbortController();
+  const total = modelBytes(model);
   const loading = (async () => {
     const bytes: Uint8Array[] = [];
+    let before = 0;
     for (const file of model.files) {
       bytes.push(
         await modelFile(model, file, {
           keeping: files(),
+          signal: stop.signal,
           onProgress: (received) =>
-            set(model.id, {
+            note(model.item, {
               status: 'downloading',
               received: before + received,
               total,
@@ -63,41 +120,77 @@ export function modelBytes(model: ModelEntry): Promise<Uint8Array[]> {
     return bytes;
   })().then(
     (bytes) => {
-      set(model.id, null);
+      note(model.item, null);
       return bytes;
     },
     (error: unknown) => {
-      set(model.id, {
-        status: 'failed',
-        message: error instanceof Error ? error.message : String(error),
-      });
+      note(
+        model.item,
+        stop.signal.aborted
+          ? null
+          : {
+              status: 'failed',
+              message: error instanceof Error ? error.message : String(error),
+            },
+      );
       throw error;
     },
   );
-  pending.set(model.id, loading);
-  void loading.finally(() => pending.delete(model.id)).catch(() => undefined);
+  pending.set(model.item, { loading, stop });
+  void loading.finally(() => pending.delete(model.item)).catch(() => undefined);
   return loading;
 }
 
-/** The ids of the models kept on this device, all their files there. */
-export async function modelsOnDevice(): Promise<string[]> {
-  const kept: string[] = [];
-  for (const model of MODELS) {
-    const all = await Promise.all(
-      model.files.map(async (file) => {
-        const found = await files()
-          .read(modelPath(model, file))
-          .catch(() => null);
-        return found?.size === file.bytes;
-      }),
-    );
-    if (all.every(Boolean)) kept.push(model.id);
+const itemOf = (id: string) => {
+  const item = modelItem(id);
+  if (!item) throw new Error(`There is no model item ${id}.`);
+  return item;
+};
+
+/**
+ * The model an item runs with, and its files: the current one if it is on
+ * this device, else an earlier one that is (until the item is updated), else
+ * the current one, downloaded now.
+ */
+export async function modelFor(
+  id: string,
+): Promise<{ model: ModelEntry; bytes: Uint8Array[] }> {
+  const item = itemOf(id);
+  let model = currentModel(item);
+  if (!(await isKept(model))) {
+    for (const earlier of item.models.slice(1)) {
+      if (await isKept(earlier)) {
+        model = earlier;
+        break;
+      }
+    }
   }
-  return kept;
+  return { model, bytes: await download(model) };
 }
 
-/** Removes a model from this device; it downloads again when next needed. */
+/** Downloads an item's current model, if it is not on this device yet. */
+export async function downloadModel(id: string): Promise<void> {
+  await download(currentModel(itemOf(id)));
+}
+
+/** Downloads an item's current model, then removes the ones it replaced. */
+export async function updateModel(id: string): Promise<void> {
+  const item = itemOf(id);
+  await download(currentModel(item));
+  for (const earlier of item.models.slice(1)) {
+    await files().remove(`${modelFolder(item.id)}/${earlier.id}`);
+  }
+}
+
+/** Removes an item's models from this device; it downloads again when next needed. */
 export async function removeModel(id: string): Promise<void> {
-  if (!modelById(id)) return;
-  await files().remove(`models/${id}`);
+  const item = itemOf(id);
+  pending.get(item.id)?.stop.abort();
+  await files().remove(modelFolder(item.id));
+  note(item.id, null);
+}
+
+/** Stops an item's download in progress. */
+export function cancelModelDownload(id: string) {
+  pending.get(id)?.stop.abort();
 }

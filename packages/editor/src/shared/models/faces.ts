@@ -1,12 +1,12 @@
-import { FACE_LANDMARKER, facePoints } from '@photo/engine';
+import { facePoints } from '@photo/engine';
 
 import { cdnConfig } from '../config/cdn';
-import { modelBytes } from './keep';
+import { modelFor } from './keep';
 
 /*
  * Finding faces: MediaPipe Face Landmarker on the CPU, so every device
  * (browser, macOS, Windows, Linux) finds the same points. The runtime comes
- * from the CDN, the model from this device's models (`modelBytes`).
+ * from the CDN, the model from this device's models (`modelFor`).
  */
 
 /** The most faces looked for in one picture. */
@@ -33,18 +33,21 @@ type Vision = {
 let landmarker: Promise<Landmarker> | null = null;
 
 async function load(): Promise<Landmarker> {
-  const [vision, [model]] = await Promise.all([
+  const [vision, { model, bytes }] = await Promise.all([
     import(
       /* webpackIgnore: true */ /* turbopackIgnore: true */ cdnConfig.mediapipe
         .module
     ) as Promise<Vision>,
-    modelBytes(FACE_LANDMARKER),
+    modelFor('faces'),
   ]);
+  if (model.runner !== 'mediapipe-face-landmarker') {
+    throw new Error(`${model.model} is not run here.`);
+  }
   const fileset = await vision.FilesetResolver.forVisionTasks(
     cdnConfig.mediapipe.wasm,
   );
   return vision.FaceLandmarker.createFromOptions(fileset, {
-    baseOptions: { modelAssetBuffer: model, delegate: 'CPU' },
+    baseOptions: { modelAssetBuffer: bytes[0], delegate: 'CPU' },
     runningMode: 'IMAGE',
     numFaces: MAX_FACES,
   });

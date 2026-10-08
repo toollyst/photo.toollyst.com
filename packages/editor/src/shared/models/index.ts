@@ -1,8 +1,13 @@
 export { findFaces } from './faces';
 export {
+  cancelModelDownload,
+  downloadModel,
   type ModelDownload,
-  modelBytes,
-  modelsOnDevice,
+  type ModelState,
+  modelFor,
+  modelStates,
+  modelsUsage,
   removeModel,
+  updateModel,
   useModelDownloads,
 } from './keep';

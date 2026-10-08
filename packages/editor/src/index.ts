@@ -263,9 +263,14 @@ export { useLabMode } from './shared/lib/lab';
 export { COMPACT_QUERY, matchesQuery } from './shared/lib/use-media-query';
 export { cn } from './shared/lib/utils';
 export {
+  cancelModelDownload,
+  downloadModel,
   type ModelDownload,
-  modelsOnDevice,
+  type ModelState,
+  modelStates,
+  modelsUsage,
   removeModel,
+  updateModel,
   useModelDownloads,
 } from './shared/models';
 export {

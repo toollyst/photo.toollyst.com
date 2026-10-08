@@ -3,6 +3,7 @@ import { outputOf, type Photo, usePhotoStore } from '../../../entities/photo';
 import { deviceTitle, hostWords } from '../../../shared/host';
 import { translate } from '../../../shared/i18n';
 import { onWindowResume } from '../../../shared/lib/window-resume';
+import { modelsUsage } from '../../../shared/models';
 import { files } from '../../../shared/platform';
 import {
   deleteSavedPhoto,
@@ -57,7 +58,11 @@ function outputFor(photoId: string) {
 
 async function refreshUsage() {
   try {
-    history({ usage: await files().usage() });
+    // The same files keep the downloaded models; history counts only its own.
+    const used = await files().usage();
+    history({
+      usage: used === null ? null : Math.max(0, used - (await modelsUsage())),
+    });
   } catch {
     history({ usage: null });
   }
