@@ -118,7 +118,11 @@ test('scrolling and Space-dragging move around a zoomed photo', async ({
   await zoom200(page);
   const before = await shapeBox(page).boundingBox();
   if (!before) throw new Error('no box');
-  await page.mouse.move(before.x + 10, before.y + 10);
+  // Its middle: at 200% the box's top can reach past the stage's.
+  await page.mouse.move(
+    before.x + before.width / 2,
+    before.y + before.height / 2,
+  );
   await page.mouse.wheel(0, 120);
   await expect
     .poll(async () => Math.round((await shapeBox(page).boundingBox())?.y ?? 0))
@@ -130,9 +134,10 @@ test('scrolling and Space-dragging move around a zoomed photo', async ({
   await blur(page);
   await page.keyboard.down('Space');
   await expect(page.getByTestId('stage-hand')).toBeVisible();
-  await page.mouse.move(now.x + 10, now.y + 10);
+  const middle = { x: now.x + now.width / 2, y: now.y + now.height / 2 };
+  await page.mouse.move(middle.x, middle.y);
   await page.mouse.down();
-  await page.mouse.move(now.x - 70, now.y + 10, { steps: 4 });
+  await page.mouse.move(middle.x - 80, middle.y, { steps: 4 });
   await page.mouse.up();
   await page.keyboard.up('Space');
   await expect(page.getByTestId('stage-hand')).toHaveCount(0);

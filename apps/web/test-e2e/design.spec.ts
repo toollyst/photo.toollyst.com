@@ -385,7 +385,9 @@ test('Convert to path turns a shape into a path that draws the same', async ({
   await page.keyboard.press('ControlOrMeta+k');
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('combobox').fill('convert to path');
-  await dialog.getByRole('option', { name: 'Convert to path' }).click();
+  await dialog
+    .getByRole('option', { name: 'Convert to path', exact: true })
+    .click();
   await expect(stepsPanel.getByRole('button', { name: /^Path/ })).toHaveCount(
     1,
   );

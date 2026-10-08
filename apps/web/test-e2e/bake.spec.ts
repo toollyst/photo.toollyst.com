@@ -48,7 +48,7 @@ async function poster(page: Page) {
   return {
     red: red.layerId as string,
     blue: blue.layerId as string,
-    redShape: (red.step as { stepId: string }).stepId,
+    redShape: red.stepId as string,
   };
 }
 
@@ -61,10 +61,8 @@ const POINTS: [number, number][] = [
 ];
 
 const layersOf = async (page: Page) =>
-  (await callTool(page, 'get_photo', { photoId: null })).data.layers as Record<
-    string,
-    unknown
-  >[];
+  (await callTool(page, 'get_photo', { photoId: null, detail: 'layers' })).data
+    .layers as Record<string, unknown>[];
 
 const act = (page: Page, args: Record<string, unknown>) =>
   callTool(
@@ -86,11 +84,19 @@ const same = (a: number[][], b: number[][]) =>
     color.every((value, c) => Math.abs(value - b[i][c]) <= 8),
   );
 
+/** The output's colors at POINTS, with the output shown on the canvas. */
+async function outputAt(page: Page) {
+  await ui(page)
+    .stepsPanel.getByRole('button', { name: /^Output/ })
+    .click();
+  return outputPixels(page, POINTS);
+}
+
 test('merging two layers keeps the look in one Pixels layer, and one undo brings them back', async ({
   page,
 }) => {
   const { blue } = await poster(page);
-  const before = await outputPixels(page, POINTS);
+  const before = await outputAt(page);
   expect(await layersOf(page)).toHaveLength(2);
 
   const merged = await act(page, { id: blue, action: 'merge' });
@@ -98,28 +104,28 @@ test('merging two layers keeps the look in one Pixels layer, and one undo brings
   const layers = await layersOf(page);
   expect(layers).toHaveLength(1);
   expect(JSON.stringify(layers)).toContain('layer:bitmap');
-  expect(same(await outputPixels(page, POINTS), before)).toBe(true);
+  expect(same(await outputAt(page), before)).toBe(true);
 
   await callTool(page, 'undo', { photoId: null, redo: false }, 'auto');
   expect(await layersOf(page)).toHaveLength(2);
-  expect(same(await outputPixels(page, POINTS), before)).toBe(true);
+  expect(same(await outputAt(page), before)).toBe(true);
 });
 
 test('rasterizing a shape and stamping the picture keep the look', async ({
   page,
 }) => {
   const { redShape } = await poster(page);
-  const before = await outputPixels(page, POINTS);
+  const before = await outputAt(page);
 
   await act(page, { id: redShape, action: 'rasterize' });
   const layers = await layersOf(page);
   expect(layers).toHaveLength(2);
   expect(JSON.stringify(layers[0])).toContain('layer:bitmap');
-  expect(same(await outputPixels(page, POINTS), before)).toBe(true);
+  expect(same(await outputAt(page), before)).toBe(true);
 
   await act(page, { id: redShape, action: 'stamp' });
   expect(await layersOf(page)).toHaveLength(3);
-  expect(same(await outputPixels(page, POINTS), before)).toBe(true);
+  expect(same(await outputAt(page), before)).toBe(true);
 });
 
 test('a project file opens again with every layer, still editable', async ({
@@ -128,7 +134,7 @@ test('a project file opens again with every layer, still editable', async ({
   const { blue, red } = await poster(page);
   // Pixels too: the merged layer's asset goes in the file.
   await act(page, { id: blue, action: 'merge', with: [red] });
-  const before = await outputPixels(page, POINTS);
+  const before = await outputAt(page);
   const layersBefore = await layersOf(page);
 
   const exported = await page.evaluate(() =>
@@ -156,7 +162,7 @@ test('a project file opens again with every layer, still editable', async ({
   const [file, about] = exported.content;
   expect(file.resource?.mimeType).toBe('application/vnd.toollyst.project+zip');
   expect(JSON.parse((about as unknown as { text: string }).text)).toMatchObject(
-    { name: 'poster.toollyst' },
+    { name: 'poster 400×300.toollyst' },
   );
 
   await callTool(page, 'close_photo', { photoId: null }, 'auto');
@@ -165,7 +171,7 @@ test('a project file opens again with every layer, still editable', async ({
     page.getByRole('region', { name: 'Open a photo' }),
     [
       {
-        name: 'poster.toollyst',
+        name: 'poster 400×300.toollyst',
         mimeType: '',
         buffer: Buffer.from(file.resource?.blob ?? '', 'base64'),
       },
@@ -176,7 +182,7 @@ test('a project file opens again with every layer, still editable', async ({
   const reopened = await layersOf(page);
   expect(reopened).toHaveLength(layersBefore.length);
   expect(JSON.stringify(reopened)).toContain('layer:bitmap');
-  expect(same(await outputPixels(page, POINTS), before)).toBe(true);
+  expect(same(await outputAt(page), before)).toBe(true);
 
   // Editable: the Pixels layer moves like any other.
   const pixels = (
@@ -196,5 +202,5 @@ test('a project file opens again with every layer, still editable', async ({
     'auto',
   );
   expect(moved.data).toMatchObject({ changed: true });
-  expect(same(await outputPixels(page, POINTS), before)).toBe(false);
+  expect(same(await outputAt(page), before)).toBe(false);
 });
