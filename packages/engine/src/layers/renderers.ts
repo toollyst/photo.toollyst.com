@@ -1,4 +1,5 @@
 import { renderAdjust } from './adjust/render';
+import { renderBalance } from './balance/render';
 import { renderBitmap } from './bitmap/render';
 import { renderBlur } from './blur/render';
 import { renderBoard } from './board/render';
@@ -27,6 +28,7 @@ import { renderInpaint } from './inpaint/render';
 import { renderLevels } from './levels/render';
 import { renderLiquify } from './liquify/render';
 import { renderLut } from './lut/render';
+import { renderMatch } from './match/render';
 import { renderMirror } from './mirror/render';
 import { renderMixer } from './mixer/render';
 import { renderPaint } from './paint/render';
@@ -58,6 +60,8 @@ export const renderers: {
   levels: renderLevels,
   curve: renderCurve,
   lut: renderLut,
+  balance: renderBalance,
+  match: renderMatch,
   hue: renderHue,
   mixer: renderMixer,
   gradient: renderGradient,

@@ -317,6 +317,29 @@ export const engine: Messages = {
   'A .cube file, 3D or 1D. Big tables are resampled to 17 points per side, a common LUT size.':
     '3D 또는 1D .cube 파일입니다. 큰 테이블은 흔히 쓰는 LUT 크기인 한 변 17점으로 다시 샘플링합니다.',
 
+  // balance
+  'White balance': '화이트 밸런스',
+  'Makes a part that should be white or grey neutral, which takes the color cast off the whole photo.':
+    '흰색이나 회색이어야 할 부분을 중립색으로 만들어, 사진 전체의 색 치우침을 걷어 냅니다.',
+  'Neutral area': '중립 영역',
+  'Drag the frame onto something that should be white or grey, like a white background or a wall. The lightest part inside it turns neutral, so the frame can be loose.':
+    '흰 배경이나 벽처럼 흰색이나 회색이어야 할 곳으로 프레임을 끌어다 놓으세요. 프레임 안에서 가장 밝은 부분이 중립색이 되므로 프레임을 넉넉하게 잡아도 됩니다.',
+
+  // match
+  'Match color': '색감 맞추기',
+  'Gives this photo the colors and light of another open photo, so a set of photos looks alike.':
+    '열려 있는 다른 사진의 색과 빛을 이 사진에 입혀, 여러 장의 사진이 같은 느낌이 되게 합니다.',
+  Reference: '기준 사진',
+  'The photo whose colors this one takes. Open it next to this photo, then pick it here.':
+    '이 사진이 색을 따라갈 사진입니다. 이 사진과 함께 연 뒤 여기서 고르세요.',
+  "How much of the reference's color this photo takes.":
+    '기준 사진의 색을 얼마나 가져올지 정합니다.',
+  "How much of the reference's brightness and contrast this photo takes.":
+    '기준 사진의 밝기와 대비를 얼마나 가져올지 정합니다.',
+  'Keep whites and blacks': '흰색과 검은색 유지',
+  "White backgrounds and deep shadows stay as they are and don't count, so a product on white keeps its white.":
+    '흰 배경과 깊은 그림자는 그대로 두고 계산에도 넣지 않아서, 흰 배경의 제품 사진은 배경이 흰색으로 남습니다.',
+
   // hue
   'Turns every color around the color wheel, or tints the whole photo one color.':
     '모든 색을 색상환을 따라 돌리거나, 사진 전체를 한 가지 색으로 물들입니다.',
