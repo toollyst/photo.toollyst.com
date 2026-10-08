@@ -1,0 +1,81 @@
+# 토큰 벤치마크
+
+desktop 앱을 외부 에이전트가 얼마나 적은 토큰으로 다루는지 숫자로 봅니다([desktop-strategy.md](../desktop-strategy.md) §1 "재는 법"). **Claude Code가 직접 앱에 붙어서**(headless `claude -p`) 대표 작업 10개를 하고, 작업마다 토큰·턴·MCP 호출·시간·비용과 성공 여부를 기록합니다. API 키를 쓰지 않고 이 컴퓨터에 로그인된 Claude Code를 쓰므로 **돌릴 때마다 사람의 Claude 사용량이 듭니다.** 일반 테스트(`pnpm test`, `pnpm test:e2e`)에는 들어가지 않습니다.
+
+## 돌리는 법
+
+```bash
+pnpm --filter @photo/desktop bench                 # 10개 모두 (desktop 빌드 후)
+pnpm --filter @photo/desktop bench -g poster       # 하나만 (Playwright 제목 필터)
+BENCH_TASKS=poster,logo pnpm --filter @photo/desktop bench   # 몇 개만
+BENCH_MODEL=sonnet pnpm --filter @photo/desktop bench        # 모델을 정해서 (기본은 Claude Code의 기본 모델)
+```
+
+- VS Code 터미널은 `ELECTRON_RUN_AS_NODE=1`을 둡니다. 벤치는 이 값을 지우고 앱을 띄우지만, 샌드박스 밖에서 돌립니다.
+- 결과는 `apps/desktop/bench/results/<실행 이름>/`(gitignore)에 남습니다: 작업마다 `<task>.json`(숫자, 호출한 도구, 체커가 찾은 문제)과 `<task>.jsonl`(Claude Code의 stream-json 원본), 그리고 `summary.json`·`summary.md`. 실행 이름은 시각이고 `BENCH_RUN`으로 정할 수 있습니다.
+- `BENCH_CLAUDE=true`로 돌리면 Claude 없이(사용량 0) 앱, 짝짓기, 준비, 체커만 확인합니다. 모든 작업이 "no"로 나와야 맞습니다.
+
+## 어떻게 재나
+
+`apps/desktop/bench/`에 있고, desktop E2E 픽스처(`launch`, `pairAgent`, `openPhotos`)를 그대로 씁니다.
+
+1. 작업마다 앱을 새 데이터 폴더와 자기 포트로 띄우고, Connections에서 "Claude Code"를 **Change directly**로 짝짓고, 임시 폴더 하나를 허락합니다(파일 열기·저장이 대화상자 없이 됨. 그 밖의 대화상자는 모두 취소로 답해 기다리지 않음). 작업의 입력 사진은 코드로 만들어 Start의 파일 선택으로 엽니다.
+2. 임시 MCP 설정(`type: "http"`, url, `Authorization: Bearer` 헤더)을 빈 임시 폴더에 쓰고 그 폴더에서 `claude -p "<작업>" --mcp-config <파일> --strict-mcp-config --tools "" --allowedTools mcp__toollyst-photo --permission-mode dontAsk --setting-sources "" --no-session-persistence --max-turns <n> --output-format stream-json --verbose`를 실행합니다. 내장 도구(셸, 파일)는 없고, 사람의 설정·훅·CLAUDE.md·다른 MCP 서버는 읽지 않으며, 세션도 남기지 않습니다. 사람의 Claude 설정(`claude mcp add`, `~/.claude*`)은 건드리지 않습니다. "아무도 대답할 수 없으니 끝까지 하라"는 한 줄을 시스템 프롬프트에 덧붙입니다.
+3. 상한: 작업당 기본 40턴·10분(flyer는 60턴·15분). 넘으면 끊고 `timeout`으로 기록합니다.
+4. 성공은 모델에게 묻지 않고 **체커가 문서를 읽어서** 정합니다(`bench/tasks.ts`). 벤치가 같은 짝짓기로 자기 MCP 세션을 열어 `list_photos`·`get_photo`·`check`·`export`·`open_file`로 결과를 읽고, 픽셀은 앱 창에서 디코딩해 잽니다. 앱의 MCP 도구 이름은 `bench/app.ts` 한 파일에만 있습니다. 도구 구성이 바뀌면 거기만 고칩니다(하네스와 Claude 쪽은 도구 이름을 모름).
+5. 토큰은 Claude Code가 마지막에 주는 `modelUsage`를 모든 모델에 걸쳐 더합니다(작은 모델이 조금 쓰기도 함). "Input tokens"는 모델이 읽은 입력 전부(새 입력 + 캐시 쓰기 + 캐시 읽기)이고 그중 캐시 읽기를 따로 적습니다. MCP 호출 수와 이름은 stream-json의 `tool_use`에서 셉니다.
+
+## 작업
+
+| id | 작업(프롬프트 요약) | 성공 기준(체커) |
+| --- | --- | --- |
+| poster | 새 1080×1350 캔버스에 세일 포스터: 제목 "SUMMER SALE", 부제 "Up to 50% off everything", "$19.99" 가격 배지 | 1080×1350 출력, 세 글이 있음, 배지(도형이거나 가격 글에 상자), `check`에 넘침·잘림·밖으로 나감 없음 |
+| thumbnail | 열린 1920×1080 사진을 1280×720 유튜브 썸네일로, 큰 제목 "I TRIED IT" | 1280×720 출력, 제목 있음, 넘침·잘림·대비 문제 없음 |
+| batch-warm | 열린 사진 5장에 같은 따뜻한 느낌 | 5장 모두 같은 레이어 구성, 내보낸 파일의 (R−B) 평균이 원본보다 5 이상 큼 |
+| logo | 새 1024×1024 캔버스에 "Nimbus" 로고: 원 셋을 하나로 합친 구름 + 아래 글자 | 1024×1024, 합친 모양(path) 있음, "Nimbus" 있음, 넘침 없음 |
+| fix-text | 상자를 넘치는 글(준비 단계에서 넣음)을 내용은 그대로 두고 고치기 | 같은 글이 남고 `check`에 넘침·잘림·끊긴 낱말·밖으로 나감 없음 |
+| svg | 새 800×800 캔버스에 빨간 원과 파란 사각형, 허락한 폴더에 SVG로 저장 | `.svg` 파일이 있고 `<svg`와 벡터 요소가 있음 |
+| flyer | 새 1080×1350 캔버스에 "Jazz Night" 행사 전단, 요소 10개 이상 | 1080×1350, 요소 10개 이상, "Jazz Night"·"8 PM"·"$15" 있음, 넘침 없음 |
+| tone | 열린 사진(검정→흰색 그라디언트)의 어두운 곳은 밝게, 밝은 곳은 어둡게 | 내보낸 파일의 휘도 10% 지점 +4 이상, 90% 지점 −4 이상 |
+| merge | 열린 사진의 도형 레이어 둘(준비 단계에서 넣음)을 Pixels 레이어 하나로 | Pixels(`layer:bitmap`) 하나, 도형 없음 |
+| project | 열린 사진에 캡션 "Hello from the bench"를 넣고 허락한 폴더에 프로젝트 파일(.toollyst)로 저장 | `.toollyst` 파일이 있고, 다시 열면 캡션이 글 레이어로 있음 |
+
+배경 지우기(누끼)처럼 모델을 CDN에서 받는 작업은 넣지 않았습니다(네트워크와 첫 다운로드 시간이 숫자를 흔듦).
+
+## BASELINE
+
+2026-10-08, main `30f33ab`, Claude Code 2.1.289, 모델 `claude-opus-5-5`(기본 모델. 작업마다 `claude-haiku-4-5`가 1k 토큰 안쪽을 따로 씀, 합계에 포함), MCP 도구 39개. 10/10 성공.
+
+| Task | Done | Input tokens | of which cache read | Output tokens | Turns | MCP calls (failed) | Cost (USD) | Time (s) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| poster | yes | 235.4k | 210.3k | 1.9k | 11 | 10 (0) | 0.27 | 39 |
+| thumbnail | yes | 132.4k | 113.7k | 1.1k | 8 | 7 (0) | 0.19 | 14 |
+| batch-warm | yes | 100.0k | 91.5k | 0.6k | 6 | 5 (0) | 0.09 | 9 |
+| logo | yes | 99.5k | 83.3k | 1.4k | 7 | 6 (0) | 0.17 | 24 |
+| fix-text | yes | 130.1k | 117.5k | 1.4k | 10 | 9 (0) | 0.15 | 16 |
+| svg | yes | 93.8k | 79.2k | 0.8k | 5 | 4 (0) | 0.14 | 11 |
+| flyer | yes | 327.8k | 297.8k | 5.4k | 13 | 12 (2) | 0.40 | 49 |
+| tone | yes | 71.3k | 65.6k | 0.4k | 5 | 4 (0) | 0.06 | 5 |
+| merge | yes | 51.8k | 47.0k | 0.4k | 3 | 2 (0) | 0.05 | 7 |
+| project | yes | 84.0k | 74.1k | 0.6k | 4 | 3 (0) | 0.10 | 27 |
+| **Total** | **10/10** | **1326.1k** | **1180.0k** | **14.0k** | **72** | **62** | **1.62** | **201** |
+
+Calls per task:
+
+- poster: get_tool×3, list_tools×2, new_canvas, run, set_values, check, render_photo
+- thumbnail: get_tool×2, render_photo×2, list_photos, list_tools, run
+- batch-warm: list_photos, list_recipes, apply_recipe, copy_to_all_photos, render_photo
+- logo: get_tool×2, new_canvas, run, layer, render_photo
+- fix-text: check×3, set_values×2, render_photo×2, get_photo, get_tool
+- svg: new_canvas, list_tools, get_tool, run
+- flyer: get_tool×3, run×3, list_tools×2, new_canvas, set_values, render_photo, check
+- tone: list_photos, list_tools, get_tool, add_tool
+- merge: get_photo, layer
+- project: get_tool, add_layer, save_file
+
+읽는 법과 흔들림:
+
+- **요청 하나의 바닥이 약 16.5k 토큰**입니다(Claude Code의 시스템 프롬프트 + 도구 39개의 스키마 + 작업). 턴마다 이것과 그때까지의 대화를 다시 읽으므로 작업당 입력은 대략 "턴 수 × (16.5k + 쌓인 결과)"이고, 입력의 90%가 캐시 읽기입니다. 줄일 곳은 도구 목록(바닥)과 턴 수입니다.
+- 출력은 작업당 0.4–5k로 입력에 비해 작습니다.
+- 비용은 캐시가 데워진 정도(Claude Code는 1시간 캐시를 씀)에 따라 달라지므로 비교는 **입력 토큰 합계**와 턴·호출 수로 합니다.
+- 같은 날 체커를 고치기 전에 한 번 더 돌린 결과는 합계 입력 1157.7k, 출력 11.9k, 65턴, 55호출, $1.39(flyer는 제목을 두 글 레이어로 나눠 체커가 놓침 → 체커를 고침). 작업 하나는 실행마다 두 배까지 흔들립니다(poster 121k ↔ 235k). 바꾼 뒤 비교할 때는 두세 번 돌려 합계를 봅니다.

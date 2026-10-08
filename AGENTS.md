@@ -333,6 +333,7 @@ pnpm lint       # biome check
 pnpm format     # biome check --write
 pnpm test:e2e   # turbo: 광고·분석을 끈 빌드 후 Playwright E2E (apps/web/test-e2e, apps/desktop/test-e2e는 Electron)
 pnpm verify     # lint → typecheck → test → build
+pnpm --filter @photo/desktop bench  # 토큰 벤치마크: Claude Code(claude -p)가 desktop 앱에 붙어 대표 작업을 함. 사용량이 듦, 일반 테스트 아님 (docs/bench/README.md)
 ```
 
 작업을 마치기 전에 `pnpm verify`와 `pnpm test:e2e`가 모두 통과하는지 확인합니다.
