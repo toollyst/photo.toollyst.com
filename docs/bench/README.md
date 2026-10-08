@@ -125,6 +125,42 @@ BENCH_MODEL=sonnet pnpm --filter @photo/desktop bench        # 모델을 정해�
 - **필수이면서 null을 받는 인자에 걸린 적은 없습니다**: `help`는 늘 `topic`을(첫 호출은 자주 `null`), `run`은 늘 `code`와 `timeoutSeconds`(null, 30 또는 60)를 함께 보냈습니다. `help`의 주제는 `"recipes"`, `"layer:text"`, `"newCanvas"`처럼 정확한 이름 말고도 `"shadows highlights"`, `"save project file path"` 같은 말로도 불렀습니다.
 - 실패한 호출은 두 번 모두 같은 원인입니다(BASELINE flyer 2번, C1 뒤 flyer 1번): 가는 선을 도형으로 그리며 `placement.height`를 0.01보다 작게 줌 → "Too small: expected number to be >=0.01". 모델은 다음 호출에서 고쳤습니다. 도형의 최소 높이(또는 선 도형 안내)가 고칠 곳입니다.
 
+### SOLID 정리 뒤, 그리고 help를 줄인 뒤
+
+2026-10-08, 같은 Claude Code와 모델. 두 번 돌렸습니다: SOLID 정리를 합친 main `70b376b`(`DIRECTOR_INSTRUCTIONS`에 자주 쓰는 메서드와 인자, 배치는 `arrange`·`align`)과, 그 결과를 보고 `help`를 줄인 `12927b6`(아래). 둘 다 10/10 성공.
+
+| Task | SOLID 뒤 입력 | 호출 | help 줄인 뒤 입력 | 호출 |
+| --- | ---: | --- | ---: | --- |
+| poster | 52.1k | help×3, run, check, render_photo | 44.5k | help×3, run, check, render_photo |
+| thumbnail | 57.1k | help×3, render_photo×2, list_photos, run, check | 52.1k | help×3, render_photo×2, list_photos, run, check |
+| batch-warm | 41.8k | help×2, list_photos, run, render_photo | 42.0k | 같음 |
+| logo | 52.3k | help×3, run×2, render_photo, check. 실패 run 1 | 36.2k | help×2, run, render_photo, check |
+| fix-text | 62.9k | check×3, run×2, render_photo×2, get_photo, help | 80.9k | check×4, run×3, render_photo×3, get_photo, help |
+| svg | 54.3k | help×4, run×2, render_photo | 28.3k | help×2, run |
+| flyer | 85.3k | help×3, run×2, check×2, render_photo | 68.3k | help×3, run×3, render_photo, check. 실패 run 1 |
+| tone | 38.5k | help×2, get_photo, run, render_photo | 38.6k | 같음 |
+| merge | 39.0k | get_photo×2, help×2, run | 30.4k | help×2, get_photo, run |
+| project | 66.1k | help×3, run×2, list_photos, check | 51.0k | help×3, run×2, list_photos |
+| **합계** | **549.3k** (출력 12.1k, 77턴, 67호출, $1.15) | | **472.0k** (출력 12.7k, 72턴, 62호출, $1.04) | |
+
+| | BASELINE | C1 뒤 | SOLID 뒤 | help 줄인 뒤 |
+| --- | ---: | ---: | ---: | ---: |
+| 입력 토큰 합계 | 1326.1k | 739.4k | 549.3k | **472.0k** |
+| BASELINE에 대한 비율 | 1 | 0.56 | 0.41 | **0.36** |
+| 턴 / MCP 호출 | 72 / 62 | 77 / 67 | 77 / 67 | 72 / 62 |
+| 비용(USD) | 1.62 | 1.30 | 1.15 | 1.04 |
+
+- **logo**는 168k(C1 뒤) → 52k → 36k: 모양을 그려 보고 고치기를 되풀이하지 않습니다(`combineShapes`가 instructions에 있고, 배치를 계산하지 않음).
+- SOLID 뒤 실행에서 가장 많이 읽은 것은 `help`의 요소 페이지였습니다: `help("layer:text")` 7.6 KB(10개 중 6개 작업), `help("layer:shape")` 5.4 KB(4개). 그래서 `12927b6`까지 세 가지를 고쳤습니다:
+  - 마스크의 자리 값 일곱(`maskArea`…`maskInvert`, 약 2.5 KB)은 모든 pixel 레이어 페이지에 되풀이되던 것이라 한 줄로 접고 `help("masks")`가 말합니다.
+  - 선택지의 이름이 값을 되풀이하면 빼고(`"g:Inter" (Inter)` → `"g:Inter"`, `"multiply" (Multiply)` → `"multiply"`), 다른 말일 때만 둡니다(`"source-over" (Normal)`). MCP 스키마 설명도 같이 짧아집니다.
+  - 그 결과 `layer:text` 4.4 KB, `layer:shape` 2.9 KB, `layer:fill` 3.5 → 1.1 KB.
+  - logo의 실패 한 번(`newCanvas`의 결과 객체를 `photoId`로 넘김)은 스크립트가 받게 했습니다: `…Id` 인자에 그 id를 담은 결과를 넘기면 그 id로 씁니다.
+- 실패한 호출은 이번에도 flyer의 가는 선이었습니다(`placement.height` < 0.01; 세 번의 실행에서 모두). 그래서 상자의 최소 크기를 이미지의 0.1%로 낮췄습니다(`18b2c00`, `MIN_PLACEMENT`).
+- fix-text는 실행마다 흔들립니다(63k ↔ 81k): 넘친 글을 고치고 `check`·`render_photo`로 확인하는 횟수가 그때그때 다릅니다.
+- 남은 큰 몫은 `help` 2–3번입니다(거의 모든 작업). 첫 턴에 글자·도형·캔버스 페이지를 함께 읽습니다.
+- 하네스: 짝짓기 전에 안내 투어가 뜨는 일은 투어가 픽스처보다 먼저 시작해 스스로 "본 것"으로 적었기 때문이었습니다. 픽스처가 투어가 떠 있어도 다시 읽게 고친 뒤(`72739fb`) 두 번째 실행은 다시 시도 없이 10개가 지나갔습니다.
+
 ### 흔들림과 읽는 법
 
 - 턴마다 바닥과 그때까지의 대화를 다시 읽으므로 작업당 입력은 대략 "턴 수 × (바닥 + 쌓인 결과)"이고 입력의 80–90%가 캐시 읽기입니다. 비용은 캐시가 데워진 정도(Claude Code는 1시간 캐시)에 따라 달라지므로 비교는 **입력 토큰 합계**와 턴·호출 수로 합니다.
