@@ -1,22 +1,7 @@
 import { defineTool, prop } from '@photo/engine';
 import { IdCardIcon } from 'lucide-react';
 
-/** Common photo sizes, in pixels at 300 dpi, the resolution photo labs print at. */
-const SIZES = [
-  {
-    id: '35x45',
-    label: '35 × 45 mm · UK, EU, Australia, Korea',
-    width: 413,
-    height: 531,
-  },
-  { id: '2x2in', label: '2 × 2 in · US, India', width: 600, height: 600 },
-  { id: '33x48', label: '33 × 48 mm · China', width: 390, height: 567 },
-  { id: '50x70', label: '50 × 70 mm · Canada', width: 591, height: 827 },
-  { id: '30x40', label: '3 × 4 cm · Résumé, ID card', width: 354, height: 472 },
-] as const;
-
-const sizeOf = (id: unknown) =>
-  SIZES.find((size) => size.id === id) ?? SIZES[0];
+import { ID_PHOTO_SPECS, idPhotoSpec } from './specs';
 
 export const passportPhoto = defineTool({
   id: 'passport-photo',
@@ -40,23 +25,46 @@ export const passportPhoto = defineTool({
     document: {
       prop: prop.select({
         label: 'Photo size',
-        default: SIZES[0].id,
-        options: SIZES.map((size) => ({ value: size.id, label: size.label })),
+        default: ID_PHOTO_SPECS[0].id,
+        options: ID_PHOTO_SPECS.map((spec) => ({
+          value: spec.id,
+          label: spec.label,
+        })),
       }),
       apply: (value, set) => {
-        const size = sizeOf(value);
-        set('crop.aspect', `${size.width}:${size.height}`);
-        set('size.width', size.width);
-        set('size.height', size.height);
+        const { pixels } = idPhotoSpec(value);
+        set('crop.aspect', `${pixels.width}:${pixels.height}`);
+        set('size.width', pixels.width);
+        set('size.height', pixels.height);
       },
     },
     area: {
       bind: 'crop.area',
       hint: 'Drag the frame so the head sits in the middle, with a little space above it.',
     },
+    maxKB: {
+      prop: prop.number({
+        label: 'File size limit',
+        hint: 'For an online form. The JPEG is saved at the best quality under this size, at the same pixels. 0 for no limit.',
+        default: 0,
+        min: 0,
+        max: 5000,
+        unit: 'KB',
+      }),
+      // The pixels stay the document's: only the quality comes down.
+      apply: (value, set) => {
+        if (!(Number(value) > 0)) return;
+        set('out.mode', 'size');
+        set('out.targetKB', Number(value));
+        set('out.shrink', false);
+      },
+    },
   },
   summarize: (values, t) => {
-    const size = sizeOf(values.document);
-    return `${t(size.label).split(' · ')[0]} · ${size.width}×${size.height}`;
+    const { label, pixels } = idPhotoSpec(values.document);
+    const size = `${t(label).split(' · ')[0]} · ${pixels.width}×${pixels.height}`;
+    return Number(values.maxKB) > 0
+      ? `${size} · ${t('Under {size} KB', { size: Number(values.maxKB) })}`
+      : size;
   },
 });

@@ -62,8 +62,9 @@ export type PhotoPorts = {
   /**
    * The faces on the picture the layers draw on (under every layer), found by
    * the face model on the device: each face's kept points (`facePoints`, 0–1).
+   * `'photo'`: on the photo as opened instead, before its crops and resizes.
    */
-  faces(): Promise<number[][]>;
+  faces(on?: 'photo'): Promise<number[][]>;
   /**
    * A picture (`job`: what shows, or a layer alone) traced into vector
    * shapes: an SVG file's text, in pixels of the copy traced.
@@ -83,6 +84,8 @@ export type FlowProblem =
   | { problem: 'too-long' }
   /** There is no face number so-and-so: `count` faces were found. */
   | { problem: 'no-face'; count: number }
+  /** Crops, resizes or turns besides the one the edit sets: undo or hide them first. */
+  | { problem: 'reframed' }
   /** A trace with more points than the layers hold well: fewer colors would do. */
   | { problem: 'too-detailed'; points: number }
   /** The text's letters can't be outlines. */
