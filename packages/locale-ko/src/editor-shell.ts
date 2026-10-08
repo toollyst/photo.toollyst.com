@@ -82,6 +82,15 @@ export const editorShell: Messages = {
     '모양 도구를 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
   'Nothing would be left of the shapes': '남는 모양이 없습니다',
   'Nothing changed.': '아무것도 바뀌지 않았습니다.',
+  'Could not look for faces': '얼굴을 찾지 못했습니다',
+  'The face model did not load. Check the connection and try again.':
+    '얼굴 모델을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
+  'No face found there': '그 얼굴을 찾지 못했습니다',
+  'Nothing changed': '바뀐 것이 없습니다',
+  'No faces were found in this photo.': '이 사진에서 얼굴을 찾지 못했습니다.',
+  'One face was found in this photo.': '이 사진에서 얼굴 하나를 찾았습니다.',
+  '{count} faces were found in this photo.':
+    '이 사진에서 얼굴 {count}개를 찾았습니다.',
   'Could not make shapes of the text': '글자를 모양으로 바꾸지 못했습니다',
   'Only text in one of the Google fonts can become shapes, and not when it repeats across the photo. Pick a Google font in Font.':
     'Google 글꼴로 쓴 글자만 모양으로 바꿀 수 있고, 사진 전체에 반복하는 글자는 바꿀 수 없습니다. 글꼴에서 Google 글꼴을 고르세요.',

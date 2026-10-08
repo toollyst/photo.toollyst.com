@@ -200,6 +200,7 @@ export {
   proposedDocument,
   useProposalStore,
 } from './features/proposal';
+export { reshapeFace } from './features/reshape-face';
 export {
   leaveSamples,
   SAMPLE_SECTIONS,
