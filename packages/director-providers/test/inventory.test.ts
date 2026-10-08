@@ -265,6 +265,7 @@ const CAPABILITIES: {
       '"instagram"',
       '"small"',
       '"svg"',
+      '"pdf"',
       '"project"',
       '"psd"',
     ],
@@ -290,7 +291,7 @@ const CAPABILITIES: {
   {
     what: 'save the finished file on the computer',
     tool: 'save_file',
-    names: ['path', '"svg"', '"project"', '"psd"'],
+    names: ['path', '"svg"', '"pdf"', '"project"', '"psd"'],
     desktop: true,
   },
 ];
