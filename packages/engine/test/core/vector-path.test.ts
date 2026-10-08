@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   boxToImage,
   imageToBox,
+  mapPath,
   normalizePath,
   pathExtent,
   pathInto,
@@ -70,5 +71,28 @@ describe('vector paths', () => {
     const back = imageToBox(corner, box, image);
     expect(back.x).toBeCloseTo(1);
     expect(back.y).toBeCloseTo(0);
+  });
+
+  it('map every point with its curve handles, keeping corners corners', () => {
+    const path = [
+      {
+        closed: false,
+        points: [
+          { x: 0, y: 0, out: { x: 0.5, y: 0 } },
+          { x: 1, y: 1, in: { x: 1, y: 0.5 } },
+          { x: 2, y: 1 },
+        ],
+      },
+    ];
+    expect(mapPath(path, ({ x, y }) => ({ x: x * 10, y: y + 1 }))).toEqual([
+      {
+        closed: false,
+        points: [
+          { x: 0, y: 1, out: { x: 5, y: 1 } },
+          { x: 10, y: 2, in: { x: 10, y: 1.5 } },
+          { x: 20, y: 2 },
+        ],
+      },
+    ]);
   });
 });

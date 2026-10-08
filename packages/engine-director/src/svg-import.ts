@@ -1,6 +1,7 @@
 import {
   type FormValues,
   GOOGLE_FONTS,
+  mapPath,
   type PathData,
   type PathXY,
   pathExtent,
@@ -125,15 +126,7 @@ export function importSvgLayers(
     x: p.x * scale + ox,
     y: p.y * scale + oy,
   });
-  const toFrame = (path: PathData): PathData =>
-    path.map(({ closed, points }) => ({
-      closed,
-      points: points.map((point) => ({
-        ...at(point),
-        ...(point.in ? { in: at(point.in) } : {}),
-        ...(point.out ? { out: at(point.out) } : {}),
-      })),
-    }));
+  const toFrame = (path: PathData): PathData => mapPath(path, at);
 
   const pathStep = (
     item: Extract<SvgItem, { type: 'path' | 'shape' }>,

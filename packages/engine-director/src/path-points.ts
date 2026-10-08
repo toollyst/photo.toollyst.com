@@ -6,6 +6,8 @@ import {
   extendSubpath,
   imageToBox,
   joinEnds,
+  mapPath,
+  mapPoint,
   materialize,
   type PathData,
   type PathEnd,
@@ -138,19 +140,9 @@ function refit(path: PathData, placement: Placement, frame: Size) {
   const width = placement.width * frame.width;
   const height = placement.height * frame.height;
   // Into pixels around the box's middle, unturned.
-  const local = path.map(({ closed, points }) => ({
-    closed,
-    points: points.map((point) => {
-      const px = (p: PathXY) => ({
-        x: (p.x - 0.5) * width,
-        y: (p.y - 0.5) * height,
-      });
-      return {
-        ...px(point),
-        ...(point.in ? { in: px(point.in) } : {}),
-        ...(point.out ? { out: px(point.out) } : {}),
-      };
-    }),
+  const local = mapPath(path, (p) => ({
+    x: (p.x - 0.5) * width,
+    y: (p.y - 0.5) * height,
   }));
   const fitted = turnedPlacement(
     pathExtent(local),
@@ -166,15 +158,9 @@ function refit(path: PathData, placement: Placement, frame: Size) {
 
 /** A path's points carried from one layer's box into another's. */
 function between(path: PathData, from: Placement, to: Placement, frame: Size) {
-  const map = (p: PathXY) => imageToBox(boxToImage(p, from, frame), to, frame);
-  return path.map(({ closed, points }) => ({
-    closed,
-    points: points.map((point) => ({
-      ...map(point),
-      ...(point.in ? { in: map(point.in) } : {}),
-      ...(point.out ? { out: map(point.out) } : {}),
-    })),
-  }));
+  return mapPath(path, (p) =>
+    imageToBox(boxToImage(p, from, frame), to, frame),
+  );
 }
 
 /**
@@ -266,11 +252,7 @@ export function extendPath(
   const found = pathStepOf(photo, stepId);
   if (!found || !points.length) return null;
   const toBox = (p: PathXY) => imageToBox(p, found.placement, frame);
-  const inBox = points.map((point) => ({
-    ...toBox(point),
-    ...(point.in ? { in: toBox(point.in) } : {}),
-    ...(point.out ? { out: toBox(point.out) } : {}),
-  }));
+  const inBox = points.map((point) => mapPoint(point, toBox));
   const extended = extendSubpath(found.path, subpath, end, inBox, close);
   if (!extended || !pathFits(extended)) return null;
   return withPath(

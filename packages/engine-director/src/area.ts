@@ -7,12 +7,12 @@ import {
   type AreaShapeJob,
   isVectorArea,
   MAX_AREA_PARTS,
+  mapPath,
   normalizeArea,
   normalizeAreaShape,
   type Outline,
   type PathData,
   type PathOp,
-  type PathXY,
   pathExtent,
   pathInto,
   type Rect,
@@ -206,16 +206,6 @@ export type Combine = (
   op: PathOp,
   outlines: Outline[],
 ) => PathData | Promise<PathData>;
-
-const mapPath = (path: PathData, map: (point: PathXY) => PathXY): PathData =>
-  path.map(({ closed, points }) => ({
-    closed,
-    points: points.map((point) => ({
-      ...map(point),
-      ...(point.in ? { in: map(point.in) } : {}),
-      ...(point.out ? { out: map(point.out) } : {}),
-    })),
-  }));
 
 const box = ({ x, y, width, height }: Rect): PathData => [
   {

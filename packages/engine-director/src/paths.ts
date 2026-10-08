@@ -3,6 +3,7 @@ import {
   type FormValues,
   getLayerSpec,
   layerSchema,
+  mapPath,
   materialize,
   type Outline,
   type PathData,
@@ -165,14 +166,7 @@ export function shapeOutlines(
     };
     stepIds.push(step.id);
     outlines.push({
-      path: outline.path.map(({ closed, points }) => ({
-        closed,
-        points: points.map((point) => ({
-          ...toFrame(point),
-          ...(point.in ? { in: toFrame(point.in) } : {}),
-          ...(point.out ? { out: toFrame(point.out) } : {}),
-        })),
-      })),
+      path: mapPath(outline.path, toFrame),
       // A shape has no holes of its own; a path keeps its rule.
       fillRule:
         step.toolId === PATH && outline.props.fillRule !== 'nonzero'
