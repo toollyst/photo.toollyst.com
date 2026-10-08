@@ -1,7 +1,7 @@
 import { areaCanvas, isEmptyMask } from './area';
 import { reading } from './cache';
-import { createCanvas } from './canvas';
 import { cropToDrawn } from './drawn';
+import { keepInside } from './mask';
 import { chainsOf, compose, drawOnClear, pixelsAt } from './pipeline';
 import type { AreaJob, AreaReport, BakeReport, StepJob } from './protocol';
 import { sourceOf } from './sources';
@@ -99,15 +99,6 @@ export async function areaFile(
     blob: await mask.convertToBlob({ type: 'image/png' }),
     frame: { width: mask.width, height: mask.height },
   };
-}
-
-/** Pixels with only what is inside the mask kept, as new pixels. */
-function keepInside(bitmap: ImageBitmap, mask: OffscreenCanvas): ImageBitmap {
-  const [canvas, context] = createCanvas(bitmap.width, bitmap.height);
-  context.drawImage(bitmap, 0, 0);
-  context.globalCompositeOperation = 'destination-in';
-  context.drawImage(mask, 0, 0, bitmap.width, bitmap.height);
-  return canvas.transferToImageBitmap();
 }
 
 /** Steps drawn into pixels of their own, at full size (see the `bake` request). */

@@ -399,6 +399,14 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
         title: msg('Sunset banner'),
         tip: msg('A gradient of four colors, purple to gold. Type your title.'),
       },
+      {
+        presetId: 'sticker-title',
+        tag: 'YouTube',
+        title: msg('Sticker title'),
+        tip: msg(
+          'An outline and a drop shadow from the layer’s style: type any word.',
+        ),
+      },
     ],
   },
 ];

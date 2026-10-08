@@ -128,12 +128,14 @@ type PhotoActions = {
   ) => string | null;
   /**
    * Adds a layer (a board) above the selection, or above the board it is
-   * in, with `contents` drawn on it. Selects the first content, or the board.
+   * in, with `contents` drawn on it and its own `values` (opacity, blend,
+   * mask, style). Selects the first content, or the board.
    */
   addBoard: (
     photoId: string,
     name: string,
     contents?: { toolId: string; values?: FormValues }[],
+    values?: FormValues,
   ) => string | null;
   /**
    * Adds several steps at once, e.g. a preset, after the selected step (or at
@@ -624,9 +626,9 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         }),
       ) ?? null,
 
-    addBoard: (photoId, name, contents) =>
+    addBoard: (photoId, name, contents, values) =>
       edit(photoId, (photo) =>
-        addBoard(photo, { name, contents, others: othersOf(photoId) }),
+        addBoard(photo, { name, values, contents, others: othersOf(photoId) }),
       ) ?? null,
 
     applySteps: (photoId, steps, label, options = {}) => {

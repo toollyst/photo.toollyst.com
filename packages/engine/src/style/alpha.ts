@@ -1,0 +1,128 @@
+import { boxBlur } from '../core/box-blur';
+
+/*
+ * Plain arithmetic on an alpha channel (one byte a pixel, `width` ×
+ * `height`), for layer styles: grown, shrunk, blurred, shifted, inverted.
+ * Every function returns new bytes and leaves its input alone.
+ */
+
+export type Alpha = {
+  data: Uint8ClampedArray;
+  width: number;
+  height: number;
+};
+
+const FAR = 1e20;
+
+/**
+ * Squared distances to the nearest zero of `f` along one line (in place),
+ * by the lower envelope of parabolas (Felzenszwalb and Huttenlocher).
+ */
+function distanceLine(
+  f: Float64Array,
+  n: number,
+  d: Float64Array,
+  v: Int32Array,
+  z: Float64Array,
+) {
+  let k = 0;
+  v[0] = 0;
+  z[0] = -FAR;
+  z[1] = FAR;
+  for (let q = 1; q < n; q++) {
+    let s = (f[q] + q * q - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+    while (s <= z[k]) {
+      k--;
+      s = (f[q] + q * q - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+    }
+    k++;
+    v[k] = q;
+    z[k] = s;
+    z[k + 1] = FAR;
+  }
+  k = 0;
+  for (let q = 0; q < n; q++) {
+    while (z[k + 1] < q) k++;
+    d[q] = (q - v[k]) * (q - v[k]) + f[v[k]];
+  }
+  for (let q = 0; q < n; q++) f[q] = d[q];
+}
+
+/** Each pixel's distance, in pixels, to the nearest one at least half opaque. */
+export function distanceToShape({ data, width, height }: Alpha): Float64Array {
+  const grid = new Float64Array(width * height);
+  for (let i = 0; i < grid.length; i++) grid[i] = data[i] >= 128 ? 0 : FAR;
+  const most = Math.max(width, height);
+  const line = new Float64Array(most);
+  const d = new Float64Array(most);
+  const v = new Int32Array(most);
+  const z = new Float64Array(most + 1);
+  for (let x = 0; x < width; x++) {
+    for (let y = 0; y < height; y++) line[y] = grid[y * width + x];
+    distanceLine(line, height, d, v, z);
+    for (let y = 0; y < height; y++) grid[y * width + x] = line[y];
+  }
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) line[x] = grid[row + x];
+    distanceLine(line, width, d, v, z);
+    for (let x = 0; x < width; x++) grid[row + x] = Math.sqrt(line[x]);
+  }
+  return grid;
+}
+
+/**
+ * The shape grown by `radius` pixels all round (round corners), its edge
+ * smooth: a pixel is covered by how much of it the grown shape reaches.
+ */
+export function grow(alpha: Alpha, radius: number): Alpha {
+  const data = new Uint8ClampedArray(alpha.data);
+  if (radius <= 0) return { ...alpha, data };
+  const distance = distanceToShape(alpha);
+  for (let i = 0; i < data.length; i++) {
+    const reach = Math.min(1, Math.max(0, radius + 1 - distance[i])) * 255;
+    if (reach > data[i]) data[i] = reach;
+  }
+  return { ...alpha, data };
+}
+
+/** Every pixel as clear as it was opaque. */
+export function invert(alpha: Alpha): Alpha {
+  const data = new Uint8ClampedArray(alpha.data.length);
+  for (let i = 0; i < data.length; i++) data[i] = 255 - alpha.data[i];
+  return { ...alpha, data };
+}
+
+/** The shape shrunk by `radius` pixels: what is clear grown into it. */
+export const shrink = (alpha: Alpha, radius: number): Alpha =>
+  radius <= 0
+    ? { ...alpha, data: new Uint8ClampedArray(alpha.data) }
+    : invert(grow(invert(alpha), radius));
+
+/** Blurred like a Gaussian with `sigma` pixels. */
+export function blur(alpha: Alpha, sigma: number): Alpha {
+  const data = new Uint8ClampedArray(alpha.data);
+  boxBlur(data, alpha.width, alpha.height, sigma, 1);
+  return { ...alpha, data };
+}
+
+/**
+ * Moved by whole pixels `dx` right and `dy` down; what comes in from
+ * outside is `fill`.
+ */
+export function shift(alpha: Alpha, dx: number, dy: number, fill = 0): Alpha {
+  const { width, height } = alpha;
+  const x0 = Math.round(dx);
+  const y0 = Math.round(dy);
+  const data = new Uint8ClampedArray(width * height).fill(fill);
+  for (let y = 0; y < height; y++) {
+    const from = y - y0;
+    if (from < 0 || from >= height) continue;
+    for (let x = 0; x < width; x++) {
+      const across = x - x0;
+      if (across < 0 || across >= width) continue;
+      data[y * width + x] = alpha.data[from * width + across];
+    }
+  }
+  return { ...alpha, data };
+}

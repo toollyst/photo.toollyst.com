@@ -154,6 +154,7 @@ export { placePath, turnedPlacement } from './place';
 export {
   blendFromPsd,
   blendToPsd,
+  type PsdEffects,
   type PsdFile,
   type PsdLayer,
   type PsdMask,
@@ -176,6 +177,7 @@ export {
   psdLayers,
   psdPixels,
 } from './psd-import';
+export { styleFromPsd, styleToPsd } from './psd-style';
 export {
   BOARD_TOOL,
   boardOf,

@@ -1,0 +1,292 @@
+import { layerStyle, STYLE_PROPS } from '@photo/engine';
+import { initializeCanvas, readPsd, writePsdUint8Array } from 'ag-psd';
+import { describe, expect, it } from 'vitest';
+
+import {
+  BITMAP_TOOL,
+  BOARD_TOOL,
+  type PhotoDocument,
+  type PsdFile,
+  type PsdLayer,
+  psdExportPlan,
+  psdLayers,
+  psdPixels,
+  styleFromPsd,
+  styleToPsd,
+} from '../src';
+import { add, EMPTY } from './fixtures';
+
+/*
+ * Layer styles and Photoshop's layer effects, both ways, with ag-psd's own
+ * writer and reader so the field names are the library's.
+ */
+
+initializeCanvas(
+  () => {
+    throw new Error('No canvas here');
+  },
+  (width, height) =>
+    ({
+      width,
+      height,
+      data: new Uint8ClampedArray(width * height * 4),
+    }) as ImageData,
+);
+
+const FILE = { width: 400, height: 200 };
+
+const square = (more: Partial<PsdLayer> = {}): PsdLayer => ({
+  name: 'Title',
+  left: 40,
+  top: 40,
+  right: 120,
+  bottom: 120,
+  imageData: {
+    width: 80,
+    height: 80,
+    data: new Uint8ClampedArray(80 * 80 * 4).fill(255),
+  },
+  ...more,
+});
+
+const imported = (psd: PsdFile) =>
+  psdLayers(psd, {
+    name: 'poster',
+    assets: Object.fromEntries(
+      psdPixels(psd).map((picture) => [picture.key, `asset-${picture.key}`]),
+    ),
+  });
+
+describe('styleFromPsd', () => {
+  it('reads each effect, its lengths as % of the shorter side', () => {
+    const said: string[] = [];
+    const values = styleFromPsd(
+      {
+        dropShadow: [
+          {
+            enabled: true,
+            color: { r: 10, g: 20, b: 30 },
+            opacity: 0.5,
+            angle: 90,
+            distance: { units: 'Pixels', value: 4 },
+            size: { units: 'Pixels', value: 6 },
+            choke: { units: 'Pixels', value: 25 },
+            blendMode: 'multiply',
+          },
+        ],
+        stroke: [
+          {
+            enabled: true,
+            size: { units: 'Pixels', value: 3 },
+            position: 'inside',
+            color: { fr: 1, fg: 1, fb: 1 },
+            opacity: 1,
+          },
+        ],
+        solidFill: [
+          { enabled: true, color: { r: 0, g: 0, b: 255 }, blendMode: 'screen' },
+        ],
+        outerGlow: { enabled: false, size: { units: 'Pixels', value: 9 } },
+      },
+      FILE,
+      (phrase) => said.push(phrase),
+    );
+    expect(said).toEqual([]);
+    expect(layerStyle(values ?? {})).toEqual({
+      dropShadow: {
+        color: '#0a141e',
+        opacity: 50,
+        angle: 90,
+        distance: 2,
+        size: 3,
+        spread: 25,
+      },
+      stroke: {
+        color: '#ffffff',
+        opacity: 100,
+        width: 1.5,
+        position: 'inside',
+      },
+      colorOverlay: { color: '#0000ff', opacity: 100, blend: 'screen' },
+    });
+    // Every effect it does not turn on is off, so nothing is left over.
+    expect(values).toMatchObject({ styleGlow: false, styleInnerGlow: false });
+    expect(Object.keys(values ?? {}).every((key) => key in STYLE_PROPS)).toBe(
+      true,
+    );
+  });
+
+  it('is nothing when no effect is on, and says what it leaves out', () => {
+    expect(styleFromPsd(undefined, FILE, () => {})).toBeNull();
+    expect(
+      styleFromPsd(
+        { disabled: true, dropShadow: [{ enabled: true }] },
+        FILE,
+        () => {},
+      ),
+    ).toBeNull();
+    const said: string[] = [];
+    const values = styleFromPsd(
+      {
+        dropShadow: [
+          { enabled: true, blendMode: 'color dodge' },
+          { enabled: true },
+        ],
+        innerGlow: { enabled: true, source: 'center' },
+        stroke: [{ enabled: true, fillType: 'gradient' }],
+        satin: { enabled: true },
+        // Far past what a shadow here can be: kept in range.
+        innerShadow: [{ size: { units: 'Pixels', value: 900 } }],
+      },
+      FILE,
+      (phrase) => said.push(phrase),
+    );
+    expect(said).toEqual([
+      'more than one shadow, stroke or color overlay of a kind',
+      'blend modes of layer styles (as Normal)',
+      'inner glows from the center (from the edges)',
+      'gradient and pattern strokes (as a color)',
+      'bevels, satin, and gradient and pattern overlays',
+    ]);
+    expect(values).toMatchObject({
+      styleShadow: true,
+      styleInnerGlow: true,
+      styleStroke: true,
+      styleInnerShadowSize: 20,
+    });
+  });
+});
+
+describe('a Photoshop file’s layer effects', () => {
+  it('come in on the layer’s board, its fill opacity on what is on it', () => {
+    const made = imported({
+      ...FILE,
+      children: [
+        square({
+          opacity: 0.8,
+          fillOpacity: 0.5,
+          effects: {
+            dropShadow: [
+              { enabled: true, size: { units: 'Pixels', value: 4 } },
+            ],
+          },
+        }),
+        {
+          name: 'Group',
+          effects: { stroke: [{ enabled: true }] },
+          children: [
+            square({
+              name: 'Inside',
+              effects: { outerGlow: { enabled: true } },
+            }),
+          ],
+        },
+      ],
+    });
+    expect(made.steps.map((step) => step.toolId)).toEqual([
+      BOARD_TOOL,
+      BITMAP_TOOL,
+      BOARD_TOOL,
+      BITMAP_TOOL,
+    ]);
+    // Photoshop's fill leaves the effects alone: the board keeps the
+    // layer's opacity and its style, the pixels the fill.
+    expect(made.steps[0].values).toMatchObject({
+      opacity: 80,
+      styleShadow: true,
+      styleShadowSize: 2,
+    });
+    expect(made.steps[1].values).toMatchObject({ opacity: 50 });
+    expect(made.steps[2].values).toMatchObject({ styleStroke: true });
+    expect(made.skipped).toEqual(['layer styles of layers inside groups']);
+  });
+
+  it('leaves a layer without effects as it was', () => {
+    const made = imported({
+      ...FILE,
+      children: [square({ opacity: 0.8, fillOpacity: 0.5 })],
+    });
+    expect(made.steps[0].values).toMatchObject({ opacity: 40 });
+    expect(layerStyle(made.steps[0].values)).toBeNull();
+  });
+
+  it('go out and come back as they were, through ag-psd', () => {
+    const style = layerStyle({
+      styleShadow: true,
+      styleShadowColor: '#112233',
+      styleShadowOpacity: 40,
+      styleShadowAngle: 45,
+      styleShadowDistance: 2,
+      styleShadowSize: 3,
+      styleShadowSpread: 10,
+      styleGlow: true,
+      styleInnerShadow: true,
+      styleInnerGlow: true,
+      styleInnerGlowColor: '#00ff00',
+      styleStroke: true,
+      styleStrokeWidth: 1.5,
+      styleStrokePosition: 'center',
+      styleOverlay: true,
+      styleOverlayBlend: 'multiply',
+      styleOverlayOpacity: 70,
+    });
+    if (!style) throw new Error('no style');
+    const effects = styleToPsd(style, FILE);
+    // Lengths in pixels of the file.
+    expect(effects.dropShadow?.[0]).toMatchObject({
+      distance: { units: 'Pixels', value: 4 },
+      size: { units: 'Pixels', value: 6 },
+      blendMode: 'normal',
+      useGlobalLight: false,
+    });
+    const bytes = writePsdUint8Array({
+      ...FILE,
+      children: [{ ...square(), effects } as never],
+    });
+    const read = readPsd(bytes, {
+      useImageData: true,
+      skipThumbnail: true,
+    }) as PsdFile;
+    const said: string[] = [];
+    const back = styleFromPsd(read.children?.[0]?.effects, FILE, (phrase) =>
+      said.push(phrase),
+    );
+    expect(said).toEqual([]);
+    expect(layerStyle(back ?? {})).toEqual(style);
+  });
+});
+
+describe('psdExportPlan', () => {
+  /** A text layer whose board has a drop shadow and a stroke. */
+  function styled(): PhotoDocument {
+    const photo = add(EMPTY, 'layer:text', { name: 'Title' });
+    return {
+      ...photo,
+      steps: photo.steps.map((step) =>
+        step.toolId === BOARD_TOOL
+          ? {
+              ...step,
+              values: { ...step.values, styleShadow: true, styleStroke: true },
+            }
+          : step,
+      ),
+    };
+  }
+
+  it('keeps a layer’s style apart from its pixels', () => {
+    const [, title] = psdExportPlan(styled()).layers;
+    expect(title.style).toEqual(
+      layerStyle({ styleShadow: true, styleStroke: true }),
+    );
+    // Drawn plain, for Photoshop to apply the style once.
+    expect(title.plan.draw[0].layers[0].props).toMatchObject({
+      styleShadow: false,
+      styleStroke: false,
+    });
+  });
+
+  it('gives a layer without a style none', () => {
+    const [, title] = psdExportPlan(add(EMPTY, 'layer:text')).layers;
+    expect(title.style).toBeUndefined();
+  });
+});

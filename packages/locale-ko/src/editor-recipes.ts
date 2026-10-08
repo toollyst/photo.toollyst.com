@@ -219,4 +219,7 @@ export const editorRecipes: Messages = {
   'Sunset banner': '노을 배너',
   'A gradient of four colors, purple to gold. Type your title.':
     '보라에서 금빛까지 네 가지 색의 그라데이션입니다. 제목을 입력하세요.',
+  'Sticker title': '스티커 제목',
+  'An outline and a drop shadow from the layer’s style: type any word.':
+    '윤곽선과 드롭 섀도는 레이어 스타일입니다. 아무 글자나 입력하세요.',
 };

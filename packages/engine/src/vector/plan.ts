@@ -3,6 +3,7 @@ import type { PathData } from '../core/vector-path';
 import { getLayerSpec } from '../layers';
 import { layerSchema } from '../layers/define';
 import { MODEL_MASKS } from '../layers/mask';
+import { isStyled } from '../layers/style';
 import type { StepJob } from '../render/protocol';
 import { normalizeProps } from '../schema';
 
@@ -12,7 +13,7 @@ import { normalizeProps } from '../schema';
  * every layer
  * that only draws over what is under it, in the normal way, stays a part of
  * its own: vector artwork as vectors, anything else (text, a picture, brush
- * strokes, a board with effects on it) as a see-through picture of only that
+ * strokes, a board with effects or a layer style on it) as a see-through picture of only that
  * layer. The first one that changes what is under it (an adjustment, a
  * filter, a blend mode, a crop) and everything below it are one picture.
  * What is vector artwork is the kind's to say (`vector` on its spec). Some
@@ -164,6 +165,8 @@ function boardPart(
   const props = own?.kind === 'board' ? propsOf(own) : null;
   if (props?.blend !== 'source-over') return null;
   if (MODEL_MASKS.includes(String(props.mask))) return null;
+  // A layer style (shadows, glows, a stroke from what is drawn) is pixels.
+  if (isStyled(props)) return { type: 'picture', start, end };
   const items = jobs.slice(start, end + 1).filter((job) => job.enabled);
   const layers: LayerData[] = [];
   for (const job of items) {

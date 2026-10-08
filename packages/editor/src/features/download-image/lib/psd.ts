@@ -4,6 +4,7 @@ import {
   type PsdLayer,
   type PsdPixels,
   psdExportPlan,
+  styleToPsd,
 } from '@photo/engine-director';
 
 import { layerFrame, usePhotoStore } from '../../../entities/photo';
@@ -14,7 +15,8 @@ import { stripExtension } from '../../../shared/lib/format';
  * A photo as a Photoshop file (F4a): engine-director plans each layer
  * (`psdExportPlan`), the render worker draws each one alone and cut to what
  * it drew (the `bake` request, as merging layers does), and ag-psd, loaded
- * from the CDN, writes them with how each mixes and the whole picture.
+ * from the CDN, writes them with how each mixes, its layer effects and the
+ * whole picture.
  */
 
 /** A PNG the worker drew as RGBA bytes, unpremultiplied. */
@@ -61,6 +63,9 @@ export async function psdFile(
       opacity: layer.opacity / 100,
       blendMode: blendToPsd(layer.blend),
       hidden: layer.hidden,
+      ...(layer.style
+        ? { effects: styleToPsd(layer.style, report.frame) }
+        : {}),
       imageData: await pixelsOf(report.blob, report),
     });
   }

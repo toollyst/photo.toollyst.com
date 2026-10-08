@@ -45,6 +45,83 @@ export type PsdColor =
   | { fr: number; fg: number; fb: number }
   | Record<string, number>;
 
+const hex = (n: number) =>
+  Math.round(Math.min(255, Math.max(0, n)))
+    .toString(16)
+    .padStart(2, '0');
+
+/** A Photoshop color as `#rrggbb` (black when there is none); null for kinds other than RGB. */
+export function colorFromPsd(color: PsdColor | undefined): string | null {
+  if (!color) return '#000000';
+  if ('r' in color && 'g' in color && 'b' in color) {
+    return `#${hex(color.r)}${hex(color.g)}${hex(color.b)}`;
+  }
+  if ('fr' in color && 'fg' in color && 'fb' in color) {
+    return `#${hex(color.fr * 255)}${hex(color.fg * 255)}${hex(color.fb * 255)}`;
+  }
+  return null;
+}
+
+/** `#rrggbb` as a Photoshop color. */
+export function colorToPsd(color: string): { r: number; g: number; b: number } {
+  const n = Number.parseInt(color.slice(1), 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+/** A length in a Photoshop file: pixels, or other units (taken as pixels). */
+export type PsdUnits = { units: string; value: number };
+
+/** What every layer effect has: whether it is on, and in the dialog. */
+type PsdEffect = {
+  present?: boolean;
+  showInDialog?: boolean;
+  enabled?: boolean;
+  blendMode?: string;
+  color?: PsdColor;
+  /** 0–1. */
+  opacity?: number;
+};
+
+export type PsdShadow = PsdEffect & {
+  size?: PsdUnits;
+  /** Degrees the light comes from. */
+  angle?: number;
+  distance?: PsdUnits;
+  /** The spread (choke), its value a percent though kept as pixels. */
+  choke?: PsdUnits;
+  useGlobalLight?: boolean;
+};
+
+export type PsdGlow = PsdEffect & {
+  size?: PsdUnits;
+  choke?: PsdUnits;
+  /** An inner glow's: from the edges or the center. */
+  source?: 'edge' | 'center';
+};
+
+export type PsdStroke = PsdEffect & {
+  size?: PsdUnits;
+  position?: 'inside' | 'center' | 'outside';
+  fillType?: 'color' | 'gradient' | 'pattern';
+};
+
+/** A layer's style (Photoshop's layer effects). */
+export type PsdEffects = {
+  disabled?: boolean;
+  /** Scales every effect's lengths, 1 being as they are. */
+  scale?: number;
+  dropShadow?: PsdShadow[];
+  innerShadow?: PsdShadow[];
+  outerGlow?: PsdGlow;
+  innerGlow?: PsdGlow;
+  stroke?: PsdStroke[];
+  solidFill?: PsdEffect[];
+  bevel?: PsdEffect;
+  satin?: PsdEffect;
+  gradientOverlay?: PsdEffect[];
+  patternOverlay?: PsdEffect;
+};
+
 export type PsdTextStyle = {
   font?: { name: string };
   fontSize?: number;
@@ -97,7 +174,7 @@ export type PsdLayer = {
   vectorMask?: PsdVectorMask;
   text?: PsdText;
   adjustment?: unknown;
-  effects?: unknown;
+  effects?: PsdEffects;
   placedLayer?: unknown;
 };
 

@@ -201,6 +201,20 @@ export { REGION_PROPS } from './layers/region';
 export { type ResizeProps, resizeTarget } from './layers/resize/spec';
 export { shapePath } from './layers/shape/to-path';
 export { atStrength, isLookOnly } from './layers/strength';
+export {
+  type GlowStyle,
+  isStyled,
+  type LayerStyle,
+  layerStyle,
+  type OverlayStyle,
+  type ShadowStyle,
+  STYLE_OFF,
+  STYLE_PROPS,
+  STYLE_SWITCHES,
+  type StrokePosition,
+  type StrokeStyle,
+  styleValues,
+} from './layers/style';
 export { ensureFont, GOOGLE_FONTS } from './layers/text/fonts';
 export { fontFamilyOf, wrappedTextFit } from './layers/text/layout';
 export {

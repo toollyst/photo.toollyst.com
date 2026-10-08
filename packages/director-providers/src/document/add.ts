@@ -161,6 +161,7 @@ export function addTools(deps: Editing & Pick<RecipeBook, 'recipes'>): Tool[] {
           (photo, others) =>
             addBoard(unselected(photo), {
               name: preset.name,
+              values: preset.values,
               contents: preset.items,
               others,
             }),

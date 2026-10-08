@@ -639,6 +639,9 @@ export const tools: Messages = {
   'Gradient banner': '그라데이션 배너',
   'A rounded banner in a four-color sunset gradient with a bold white title.':
     '노을빛 네 가지 색 그라데이션의 둥근 배너에 굵은 흰색 제목을 넣습니다.',
+  'Sticker title': '스티커 제목',
+  'A big white word with a thick pink outline and a drop shadow, like a sticker: the layer’s style.':
+    '두꺼운 분홍 윤곽선과 드롭 섀도가 있는 큰 흰 글자를 스티커처럼 넣습니다. 레이어 스타일로 그립니다.',
 
   // ── Recipes: names, descriptions and pinned settings ──────────────────
 
@@ -811,4 +814,8 @@ export const tools: Messages = {
   'Sunset Banner': '노을 배너',
   'A square post with a rounded banner in a sunset gradient of four colors and your title on it.':
     '네 가지 색 노을 그라데이션의 둥근 배너에 제목을 넣은 정사각형 게시물을 만듭니다.',
+  'Sticker Title': '스티커 제목',
+  'A 1280×720 thumbnail with a big white word in a thick pink outline and a drop shadow, drawn by the layer’s style.':
+    '두꺼운 분홍 윤곽선과 드롭 섀도가 있는 큰 흰 글자를 넣은 1280×720 썸네일을 만듭니다. 레이어 스타일로 그립니다.',
+  'Sticker text': '스티커 문구',
 };

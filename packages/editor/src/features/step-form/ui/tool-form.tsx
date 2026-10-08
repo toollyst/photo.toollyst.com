@@ -14,6 +14,7 @@ import {
   materialize,
   REGION_PROPS,
   readPath,
+  STYLE_PROPS,
   type ToolRequest,
   valuesOf,
 } from '@photo/engine';
@@ -48,6 +49,7 @@ function layerSections(tool: AnyTool, kind: string) {
     !!spec && 'scope' in spec.props && key in REGION_PROPS;
   const blend = (key: string) => key in COMMON_PIXEL_PROPS;
   const mask = (key: string) => key in MASK_PROPS;
+  const style = (key: string) => key in STYLE_PROPS;
   return [
     {
       label: spec?.overlay
@@ -56,13 +58,19 @@ function layerSections(tool: AnyTool, kind: string) {
           ? msg('Adjustment')
           : msg('Settings'),
       keys: keys.filter(
-        (key) => !placed(key) && !regional(key) && !blend(key) && !mask(key),
+        (key) =>
+          !placed(key) &&
+          !regional(key) &&
+          !blend(key) &&
+          !mask(key) &&
+          !style(key),
       ),
     },
     { label: msg('Placement'), keys: keys.filter(placed) },
     { label: msg('Area'), keys: keys.filter(regional) },
     { label: msg('Mask'), keys: keys.filter(mask) },
     { label: msg('Blend'), keys: keys.filter(blend) },
+    { label: msg('Style'), keys: keys.filter(style) },
   ];
 }
 

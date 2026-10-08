@@ -16,6 +16,7 @@ import {
   getLayerSpec,
   layerKindOf,
   MASK_PROPS,
+  STYLE_PROPS,
   TOOL_CATEGORIES,
 } from '@photo/engine';
 import { getLayerPreset, getTool, presets } from '@photo/engine-tools';
@@ -45,21 +46,46 @@ const ZONE_WORDS = {
 };
 
 /**
- * Where a mask is, for each kind of mask: the same on every layer that
- * takes one, so a layer's page names them and help("masks") says them.
+ * Values the same on every layer that takes them, so a layer's page only
+ * names them and a topic of their own says them: where a mask is (for
+ * each kind of mask), and a layer style's effects.
  */
-const MASK_PLACES = Object.keys(MASK_PROPS).filter((key) => key !== 'mask');
+type Fold = {
+  topic: string;
+  keys: string[];
+  /** What they are, after their names on a layer's page. */
+  what: string;
+  /** The topic's first line. */
+  intro: string;
+};
 
-/** The mask's values, from a layer that takes a mask. */
-function masksHelp(): string {
-  const masked = engineLayers()
+const FOLDS: Fold[] = [
+  {
+    topic: 'masks',
+    keys: Object.keys(MASK_PROPS).filter((key) => key !== 'mask'),
+    what: 'where the mask is',
+    intro:
+      'A layer shows only where its mask is: set mask (on the layer’s own page) to the kind, and the values for that kind:',
+  },
+  {
+    topic: 'styles',
+    keys: Object.keys(STYLE_PROPS),
+    what: 'the layer’s style',
+    intro:
+      'A layer’s style, as Photoshop’s layer effects drawn from what is on it: photo.setValues({ stepId: layerId, values }) with an effect’s switch (styleShadow, styleGlow, styleInnerShadow, styleInnerGlow, styleStroke, styleOverlay) true and its values. Lengths are % of the picture’s shorter side:',
+  },
+];
+
+/** A fold's values, from a layer that takes them. */
+function foldHelp({ topic, keys, intro }: Fold): string {
+  const taker = engineLayers()
     .map(({ kind }) => getTool(`layer:${kind}`))
-    .find((each): each is AnyTool => !!each && 'mask' in toolFields(each));
-  if (!masked) return 'No layer takes a mask.';
-  const { input, defaults } = toolDetail(masked);
+    .find((each): each is AnyTool => !!each && keys[0] in toolFields(each));
+  if (!taker) return `No layer takes ${topic}.`;
+  const { input, defaults } = toolDetail(taker);
   return [
-    'A layer shows only where its mask is: set mask (on the layer’s own page) to the kind, and the values for that kind:',
-    ...formLines(input, defaults, (key) => MASK_PLACES.includes(key)),
+    intro,
+    ...formLines(input, defaults, (key) => keys.includes(key)),
   ].join('\n');
 }
 
@@ -67,7 +93,11 @@ function masksHelp(): string {
 function catalogHelp(found: AnyTool): string {
   const detail = toolDetail(found);
   const { kind } = detail;
-  const folded = MASK_PLACES.filter((key) => key in detail.defaults);
+  const folds = FOLDS.map((fold) => ({
+    ...fold,
+    named: fold.keys.filter((key) => key in detail.defaults),
+  })).filter((fold) => fold.named.length);
+  const folded = new Set(folds.flatMap((fold) => fold.named));
   const lines = [
     `${found.id} — ${found.name}${kind ? ' (an element)' : ` (${found.category})`}: ${found.description}`,
     kind
@@ -77,10 +107,11 @@ function catalogHelp(found: AnyTool): string {
     Object.keys(detail.defaults).length
       ? 'values (left out: the default after = when added, as it was when set):'
       : 'It has no values to set.',
-    ...formLines(detail.input, detail.defaults, (key) => !folded.includes(key)),
-    ...(folded.length
-      ? [`  ${folded.join(', ')}: where the mask is; help("masks").`]
-      : []),
+    ...formLines(detail.input, detail.defaults, (key) => !folded.has(key)),
+    ...folds.map(
+      (fold) =>
+        `  ${fold.named.join(', ')}: ${fold.what}; help("${fold.topic}").`,
+    ),
   ];
   if (detail.knobs?.length && !kind) {
     lines.push(`Usually changed: ${detail.knobs.join(', ')}.`);
@@ -264,7 +295,12 @@ async function topicHelp(
       return recipesHelp(context);
     case 'mask':
     case 'masks':
-      return masksHelp();
+      return foldHelp(FOLDS[0]);
+    case 'style':
+    case 'styles':
+    case 'layer-style':
+    case 'layer-styles':
+      return foldHelp(FOLDS[1]);
   }
   if (TOOL_CATEGORIES.some((category) => category.id === key)) {
     return categoryHelp(key);
@@ -303,7 +339,12 @@ async function topicHelp(
         ? [
             `Ready-made layer ${readyMade.id} — ${readyMade.name}: ${readyMade.description}`,
             `photo.addReadyMade({ presetId: "${readyMade.id}" }) adds one layer holding, bottom first:`,
-            ...stepsText(readyMade.items),
+            ...stepsText([
+              ...(readyMade.values
+                ? [{ toolId: 'layer:board', values: readyMade.values }]
+                : []),
+              ...readyMade.items,
+            ]),
           ]
         : []),
     ].join('\n');
@@ -335,7 +376,7 @@ export const helpTool = tool({
   name: 'help',
   title: 'Look up a method, tool or field',
   description:
-    'Short exact text on all the listed tools don’t show, when needed. help() lists run’s `photo` methods (every editor action); help("addLayer") a method’s arguments; help("tools" | "elements" | "layers" | "ready-made" | "recipes" | "masks") the catalogue; help("blur-image") or help("layer:text") the values a tool or element takes, with defaults; other words search.',
+    'Short exact text on all the listed tools don’t show, when needed. help() lists run’s `photo` methods (every editor action); help("addLayer") a method’s arguments; help("tools" | "elements" | "layers" | "ready-made" | "recipes" | "masks" | "styles") the catalogue; help("blur-image") or help("layer:text") the values a tool or element takes, with defaults; other words search.',
   scope: 'read',
   readOnly: true,
   input: z

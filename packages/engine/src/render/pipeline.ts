@@ -5,13 +5,14 @@ import type { LayerRenderer, RenderContext } from '../layers/define';
 import { isMaskable, layerSchema } from '../layers/define';
 import { photoRefs } from '../layers/refs';
 import { renderers } from '../layers/renderers';
+import { layerStyle } from '../layers/style';
 import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels } from './assets';
 import { blendOver } from './blend';
 import { pin, reading, retire, scheduleSweep, unpin } from './cache';
 import { createCanvas, toBitmap } from './canvas';
 import { thumbnailOf } from './encode';
-import { type MaskSources, type MaskValues, maskOf } from './mask';
+import { keepInside, type MaskSources, type MaskValues, maskOf } from './mask';
 import type { StepJob, StepReport } from './protocol';
 import { photoChain, photoPixels, sourceOf } from './sources';
 import {
@@ -27,6 +28,7 @@ import {
   tick,
   type Work,
 } from './state';
+import { styled } from './style';
 
 /*
  * Worker only. Steps drawn onto pixels: one step's layers in turn, a board's
@@ -280,8 +282,9 @@ export function boardStart(jobs: StepJob[], index: number): number {
 
 /**
  * A board's steps `jobs`, from its first, drawn onto a see-through buffer
- * the size of `base` and blended onto `base` with the board's opacity, blend
- * mode and mask (the first step's `board` layer). Effects on the board touch
+ * the size of `base`, styled (its shadows, glows, stroke and overlay drawn
+ * from it, `render/style.ts`) and blended onto `base` with the board's
+ * opacity, blend mode and mask (the first step's `board` layer). Effects on the board touch
  * only what is on it; on a board `from` below, the buffer starts as a copy
  * of `base`, so they change the picture under it. `base` must be pinned.
  */
@@ -328,13 +331,27 @@ export async function computeBoard(
       maskSources(base.bitmap, first, work, scale),
     ),
   );
+  let drawn = buffer.bitmap;
+  let mixMask = mask;
+  const style = layerStyle(props);
+  if (style) {
+    // As in Photoshop, the mask shapes what is on the layer and the style
+    // follows that shape.
+    if (mask) {
+      const inside = keepInside(drawn, mask);
+      drawn.close();
+      drawn = inside;
+      mixMask = null;
+    }
+    drawn = styled(drawn, style);
+  }
   const bitmap = blendOver(
     base.bitmap,
-    buffer.bitmap,
+    drawn,
     Number(props.opacity),
     String(props.blend),
     true,
-    mask,
+    mixMask,
   );
   return { bitmap, settings: buffer.settings, passthrough: false, error };
 }

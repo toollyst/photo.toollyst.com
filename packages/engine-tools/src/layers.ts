@@ -9,6 +9,8 @@ import {
   layerTool,
   MASK_PROPS,
   type PropSpec,
+  STYLE_PROPS,
+  STYLE_SWITCHES,
   stableStringify,
   type ToolDefinition,
   type Translate,
@@ -126,6 +128,13 @@ function changes(
       return [t('{kind} mask', { kind: mask })];
     }
     if (key in MASK_PROPS) return [];
+    // A style says which effects are on; their settings are details.
+    if (
+      key in STYLE_PROPS &&
+      !(STYLE_SWITCHES as readonly string[]).includes(key)
+    ) {
+      return [];
+    }
     return [change(prop, values[key], t)];
   });
 }

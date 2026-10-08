@@ -17,7 +17,7 @@ import { type Edit, toolSteps } from './edit';
 import { turnedPlacement } from './place';
 import {
   blendFromPsd,
-  type PsdColor,
+  colorFromPsd,
   type PsdFile,
   type PsdLayer,
   type PsdMask,
@@ -25,6 +25,7 @@ import {
   type PsdText,
   type PsdTextStyle,
 } from './psd';
+import { styleFromPsd } from './psd-style';
 import { BOARD_TOOL } from './read';
 import { pointTextValues, weightFor } from './svg-import';
 
@@ -35,8 +36,9 @@ import { pointTextValues, weightFor } from './svg-import';
  * pixels kept as assets by the window first: `psdPixels` says which),
  * text is text when its font and look can be set the same way, else its
  * pixels. Opacity, blend, visibility, layer masks (pixel masks), vector
- * masks and clipping masks come with them. What does not come in is
- * said in plain words (`skipped`), as an SVG import does.
+ * masks and clipping masks come with them, and the layer styles of the
+ * layers at the top (`psd-style.ts`). What does not come in is said in
+ * plain words (`skipped`), as an SVG import does.
  */
 
 /** A layer's place in the file: indexes from the top level, `0/2/1`. */
@@ -134,23 +136,6 @@ export function maskAlpha(pixels: PsdPixels): Uint8ClampedArray {
 
 /* Text */
 
-const hex = (n: number) =>
-  Math.round(Math.min(255, Math.max(0, n)))
-    .toString(16)
-    .padStart(2, '0');
-
-/** A Photoshop color as `#rrggbb`; null for kinds other than RGB. */
-function colorOf(color: PsdColor | undefined): string | null {
-  if (!color) return '#000000';
-  if ('r' in color && 'g' in color && 'b' in color) {
-    return `#${hex(color.r)}${hex(color.g)}${hex(color.b)}`;
-  }
-  if ('fr' in color && 'fg' in color && 'fb' in color) {
-    return `#${hex(color.fr * 255)}${hex(color.fg * 255)}${hex(color.fb * 255)}`;
-  }
-  return null;
-}
-
 const compact = (name: string) => name.replace(/[\s_-]/g, '').toLowerCase();
 
 /** Device families by their PostScript names: the text layer's own kinds. */
@@ -237,7 +222,7 @@ function textOf(
   if (!font) {
     return { reason: 'text in fonts this app doesn’t have (as pixels)' };
   }
-  const color = colorOf(style.fillColor);
+  const color = colorFromPsd(style.fillColor);
   const fontSize = style.fontSize ?? 12;
   const size = fontSize * down;
   const share = (size / Math.min(file.width, file.height)) * 100;
@@ -350,10 +335,9 @@ export type PsdLayers = {
 const opacityOf = (layer: PsdLayer) =>
   (layer.opacity ?? 1) * (layer.children ? 1 : (layer.fillOpacity ?? 1));
 
-const hasStyles = (effects: unknown) =>
-  typeof effects === 'object' &&
-  effects !== null &&
-  !(effects as { disabled?: boolean }).disabled &&
+const hasStyles = (effects: PsdLayer['effects']) =>
+  !!effects &&
+  !effects.disabled &&
   Object.keys(effects).some((key) => key !== 'scale' && key !== 'disabled');
 
 const boxPlacement = (box: PsdBox, file: Size): Placement => ({
@@ -439,9 +423,6 @@ export function psdLayers(
       skip('adjustment layers');
       return null;
     }
-    if (hasStyles(layer.effects)) {
-      skip('layer styles (shadows, strokes, glows)');
-    }
     if (layer.text) {
       const text = textOf(layer.text, layer, file);
       if ('values' in text) {
@@ -503,6 +484,9 @@ export function psdLayers(
     for (const [index, layer] of layers.entries()) {
       const key = `${prefix}${index}`;
       const hidden = passed.hidden || !!layer.hidden;
+      if (hasStyles(layer.effects)) {
+        skip('layer styles of layers inside groups');
+      }
       if (layer.children) {
         const blend = blendFromPsd(layer.blendMode);
         if (blend !== 'source-over')
@@ -549,6 +533,7 @@ export function psdLayers(
         opacity: Math.round((layer.opacity ?? 1) * 100),
         blend: blend ?? 'source-over',
         ...mask,
+        ...styleFromPsd(layer.effects, file, skip),
       });
       if (!blend) skip('blend modes this app doesn’t have (as Normal)');
       const contents = contentsOf(layer.children, `${key}/`, made.groupId, {
@@ -564,10 +549,22 @@ export function psdLayers(
       layerIds.push(made.groupId);
       continue;
     }
-    // A layer of its own: how it mixes and its first mask on its board, a second on it.
+    // A layer of its own: how it mixes, its first mask and its style on
+    // its board, a second mask on it. With a style, the layer's fill
+    // opacity is its content's (Photoshop's fill leaves effects alone).
     const [outer, inner] = fit(masks, 2);
-    const made = newBoard(layer, index, { ...mixOf(layer), ...outer });
-    const content = contentOf(layer, key, made.groupId, inner ?? {});
+    const style = styleFromPsd(layer.effects, file, skip);
+    const fill = style ? Math.round((layer.fillOpacity ?? 1) * 100) : 100;
+    const made = newBoard(layer, index, {
+      ...(style
+        ? { ...mixOf({ ...layer, fillOpacity: 1 }), ...style }
+        : mixOf(layer)),
+      ...outer,
+    });
+    const content = contentOf(layer, key, made.groupId, {
+      ...inner,
+      ...(fill < 100 ? { opacity: fill } : {}),
+    });
     if (!layer.clipping) base = content ? made.groupId : null;
     if (!content) {
       delete groups[made.groupId];

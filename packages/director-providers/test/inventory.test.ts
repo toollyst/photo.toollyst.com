@@ -22,6 +22,7 @@ import {
   layerSchema,
   layerSpecs,
   MASK_PROPS,
+  STYLE_PROPS,
 } from '@photo/engine';
 import {
   tools as catalogue,
@@ -104,6 +105,11 @@ const CAPABILITIES: {
     what: 'set any field, and any prop of a step’s layers',
     tool: 'set_values',
     names: ['values', 'props'],
+  },
+  {
+    what: 'set a layer’s style: shadows, glows, stroke, color overlay',
+    tool: 'set_values',
+    names: ['help("styles")'],
   },
   { what: 'hide and show', tool: 'set_hidden', names: ['hidden'] },
   { what: 'remove', tool: 'remove' },
@@ -420,17 +426,28 @@ describe('every tool of the catalogue and every engine layer', () => {
 
   test('help gives every field of every tool and element', async () => {
     const { help } = await connect(createMemoryWindow());
-    // Where a mask is: named on the page, said on help("masks").
-    const masks = await help('masks');
+    // Where a mask is and a layer's style: named on the page, said on
+    // help("masks") and help("styles").
+    const topics = {
+      masks: await help('masks'),
+      styles: await help('styles'),
+    };
+    const topicOf = (key: string) =>
+      key !== 'mask' && key in MASK_PROPS
+        ? 'masks'
+        : key in STYLE_PROPS
+          ? 'styles'
+          : null;
     for (const each of [...catalogue, ...labTools]) {
       const said = await help(each.id);
       expect(said, each.id).toContain(`${each.id} — `);
       for (const key of Object.keys(toolFields(each))) {
-        if (key !== 'mask' && key in MASK_PROPS) {
+        const topic = topicOf(key);
+        if (topic) {
           expect(said, `${each.id}.${key}`).toMatch(
-            new RegExp(`\\b${key}\\b[^\\n]*help\\("masks"\\)`),
+            new RegExp(`\\b${key}\\b[^\\n]*help\\("${topic}"\\)`),
           );
-          expect(masks, key).toContain(`  ${key}?: `);
+          expect(topics[topic], key).toContain(`  ${key}?: `);
         } else {
           expect(said, `${each.id}.${key}`).toContain(`  ${key}?: `);
         }

@@ -223,6 +223,24 @@ describe('layers', () => {
     expect(Object.values(photo.groups)[0]).toMatchObject({ board: true });
   });
 
+  it('adds a layer with its own values: a ready-made one’s style', () => {
+    const photo = after(
+      EMPTY,
+      addBoard(EMPTY, {
+        name: 'Sticker',
+        values: { opacity: 80, styleStroke: true, styleStrokeWidth: 2 },
+        contents: [{ toolId: 'layer:text' }],
+        others: [],
+      }),
+    );
+    expect(tools(photo)).toEqual([BOARD_TOOL, 'layer:text']);
+    expect(photo.steps[0].values).toMatchObject({
+      opacity: 80,
+      styleStroke: true,
+      styleStrokeWidth: 2,
+    });
+  });
+
   it('duplicates a group with new ids and "copy" in its name', () => {
     const photo = add(frozen(EMPTY), 'disposable-camera');
     const [group] = Object.values(photo.groups);

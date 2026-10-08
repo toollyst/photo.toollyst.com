@@ -285,7 +285,7 @@ describe('psdLayers', () => {
           { left: 0, top: 0, width: 100, height: 100 },
           {
             blendMode: 'linear burn',
-            effects: { dropShadow: [{}] },
+            effects: { bevel: {} },
           },
         ),
         pixelLayer(
@@ -302,8 +302,8 @@ describe('psdLayers', () => {
     expect(made.steps[0].values).toMatchObject({ blend: 'source-over' });
     expect(made.skipped).toEqual([
       'adjustment layers',
+      'bevels, satin, and gradient and pattern overlays',
       'blend modes this app doesn’t have (as Normal)',
-      'layer styles (shadows, strokes, glows)',
     ]);
   });
 
