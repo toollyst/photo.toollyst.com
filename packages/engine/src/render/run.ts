@@ -1,0 +1,112 @@
+import { reading, retire } from './cache';
+import { encodeOutput } from './export/output';
+import { chainsOf, pixelsAt } from './pipeline';
+import { previewAt, previewScale } from './previews';
+import type { StepJob, WorkerMessage } from './protocol';
+import { type Node, type PhotoState, STALE, tick } from './state';
+
+/*
+ * Worker only. A run: the photo's steps as the main thread last sent them,
+ * computed (previewed first when the photo is large), reported step by step,
+ * and encoded into the file a download gets.
+ */
+
+/** Waits `ms` before a full-size pass; a newer run ends the wait early. */
+function settle(photo: PhotoState, ms: number): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      if (photo.wake === done) photo.wake = null;
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    photo.wake = done;
+  });
+}
+
+export async function run(
+  photoId: string,
+  photo: PhotoState,
+  revision: number,
+  steps: StepJob[],
+  settleMs: number,
+  post: (msg: WorkerMessage) => void,
+) {
+  const live = () => photo.revision === revision && !photo.dropped;
+  if (!live()) return;
+  photo.used = tick();
+
+  const chains = chainsOf(steps);
+  photo.jobs = steps;
+  photo.chains = chains;
+  const ids = new Set(steps.map((step) => step.id));
+  for (const map of [photo.steps, photo.previews]) {
+    for (const [id, entry] of map) {
+      if (ids.has(id)) continue;
+      map.delete(id);
+      retire([entry.bitmap]);
+    }
+  }
+  // Steps that didn't change report right away; the rest as they finish.
+  // Ones computed before (an undo) report as they were.
+  steps.forEach((step, index) => {
+    const entry = photo.steps.get(step.id);
+    const report =
+      entry?.chain === chains[index]
+        ? entry.report
+        : photo.reports.get(chains[index]);
+    if (report) post({ type: 'step', photoId, revision, report });
+  });
+
+  const chain = chains.at(-1) ?? 'source';
+  const cached = photo.output?.chain === chain ? photo.output.report : null;
+  const changed = steps.some(
+    (step, index) => photo.steps.get(step.id)?.chain !== chains[index],
+  );
+  if (!cached && changed && previewScale(photo) < 1) {
+    try {
+      await previewAt(photo, steps.length - 1, {
+        live,
+        status: (text) =>
+          post({ type: 'status', photoId, revision, message: text }),
+        preview: (report) =>
+          post({ type: 'preview', photoId, revision, report }),
+      });
+    } catch (error) {
+      // A preview that fails is skipped; the full-size pass still runs.
+      if (error === STALE) return;
+    }
+    await settle(photo, settleMs);
+    if (!live()) return;
+  }
+  const node = cached
+    ? null
+    : await pixelsAt(photo, steps.length - 1, {
+        live,
+        status: (text) =>
+          post({ type: 'status', photoId, revision, message: text }),
+        report: (report) => post({ type: 'step', photoId, revision, report }),
+      });
+  if (!live()) return;
+  // Without a preview the steps above were quick; the encoding waits instead.
+  if (node && previewScale(photo) >= 1) {
+    await settle(photo, settleMs);
+    if (!live()) return;
+  }
+  if (node) {
+    if (photo.final?.bitmap !== node.bitmap) retire([photo.final?.bitmap]);
+    photo.final = { chain, bitmap: node.bitmap };
+  } else if (photo.final?.chain !== chain) {
+    retire([photo.final?.bitmap]);
+    photo.final = { chain, bitmap: null };
+  }
+  const report =
+    cached ??
+    (await reading([node?.bitmap], () =>
+      encodeOutput(photo, node as Node, live),
+    ));
+  if (!live()) return;
+  photo.output = { chain, report };
+  post({ type: 'output', photoId, revision, report });
+}

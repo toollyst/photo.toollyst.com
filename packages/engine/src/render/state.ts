@@ -1,0 +1,124 @@
+import type { Size } from '../core/types';
+import type { RenderContext } from '../layers/define';
+import { photoRefs } from '../layers/refs';
+import type {
+  OutputReport,
+  PreviewReport,
+  StepJob,
+  StepReport,
+} from './protocol';
+
+/*
+ * Worker only. What the render worker holds: every open photo's pixels (the
+ * decoded source and the result of each step as an ImageBitmap) and the
+ * assets' pixels, with the types the worker's modules pass between them.
+ * Who may let pixels go, and when, is `cache.ts`.
+ */
+
+/** What `output` layers set; carried from step to step. */
+export type Settings = Pick<RenderContext, 'output' | 'split' | 'pdf'>;
+
+export const NO_SETTINGS: Settings = { output: null, split: null, pdf: null };
+
+/** Pixels after a step, and the output settings so far. */
+export type Node = { bitmap: ImageBitmap; settings: Settings };
+
+export type Entry = {
+  chain: string;
+  /** `null` once let go to save memory; computed again when needed. */
+  bitmap: ImageBitmap | null;
+  settings: Settings;
+  report: StepReport;
+  used: number;
+};
+
+/** A step computed on the preview copy. */
+export type Preview = {
+  chain: string;
+  bitmap: ImageBitmap | null;
+  settings: Settings;
+  used: number;
+};
+
+export type PhotoState = {
+  blob: Blob;
+  sourceType: string;
+  /** Set when the file was scaled down to fit this device. */
+  original?: Size;
+  /** The decoded source; `null` until decoded or once let go. */
+  source: ImageBitmap | null;
+  decoding: Promise<ImageBitmap> | null;
+  /** The source's size, known once it is decoded. */
+  size: Size | null;
+  /** The source scaled down for previews; `null` until made or once let go. */
+  proxy: ImageBitmap | null;
+  /** Steps computed on `proxy`, by step id. */
+  previews: Map<string, Preview>;
+  /** Ends a run's wait before its full-size pass, when a newer run arrives. */
+  wake: (() => void) | null;
+  revision: number;
+  /** The last run's steps and their chains, to compute let-go pixels again. */
+  jobs: StepJob[];
+  chains: string[];
+  steps: Map<string, Entry>;
+  /**
+   * Reports of steps computed before, by chain, so going back (an undo) to
+   * pixels the output cache still has reports each step as it was then.
+   */
+  reports: Map<string, StepReport>;
+  /** Steps being computed, by chain, so a run and a frame never compute one twice. */
+  computing: Map<string, Promise<Node>>;
+  /** The last run's result, for other photos that combine this one. */
+  final: { chain: string; bitmap: ImageBitmap | null } | null;
+  /** The last encoded output, reused while the result doesn't change. */
+  output: { chain: string; report: OutputReport } | null;
+  /** Runs one at a time, in order. */
+  queue: Promise<void>;
+  used: number;
+  dropped: boolean;
+};
+
+export const photos = new Map<string, PhotoState>();
+
+/**
+ * Assets (pixels kept apart from the steps), by id. An id always means the
+ * same pixels, so every photo shares them. The file stays; the decoded
+ * pixels are a cache like the steps', let go under memory pressure.
+ */
+export type AssetState = {
+  blob: Blob;
+  bitmap: ImageBitmap | null;
+  decoding: Promise<ImageBitmap> | null;
+  used: number;
+};
+
+export const assets = new Map<string, AssetState>();
+
+let clock = 0;
+export const tick = () => ++clock;
+
+/** Thrown to stop work a newer run replaced. Never reported. */
+export const STALE = new Error('stale');
+
+export const message = (error: unknown) =>
+  error instanceof Error ? error.message : 'This step failed.';
+
+export type Work = {
+  /** False once the work was replaced; it then stops at the next await. */
+  live: () => boolean;
+  status: RenderContext['status'];
+  /** Reports each step computed (or computed again) on the way. */
+  report?: (report: StepReport) => void;
+  /** Reports each preview computed for a step whose full-size result is out of date. */
+  preview?: (report: PreviewReport) => void;
+  /** Computing let-go pixels for another photo: read linked photos as they are. */
+  restoring?: boolean;
+};
+
+/** Other photos a step reads: its layers', and those of what it clips by. */
+export const jobRefs = (step: StepJob): string[] => [
+  ...photoRefs(step.layers),
+  ...Object.values(step.clips ?? {})
+    .flat()
+    .flatMap(jobRefs),
+];

@@ -1,0 +1,432 @@
+import { hashString, stableStringify } from '../core/hash';
+import type { Size } from '../core/types';
+import { getLayerSpec, type LayerKind } from '../layers';
+import type { LayerRenderer, RenderContext } from '../layers/define';
+import { isMaskable, layerSchema } from '../layers/define';
+import { photoRefs } from '../layers/refs';
+import { renderers } from '../layers/renderers';
+import { normalizeProps, type PropSchema } from '../schema';
+import { assetPixels } from './assets';
+import { blendOver } from './blend';
+import { pin, reading, retire, scheduleSweep, unpin } from './cache';
+import { createCanvas, toBitmap } from './canvas';
+import { thumbnailOf } from './encode';
+import { type MaskSources, type MaskValues, maskOf } from './mask';
+import type { StepJob, StepReport } from './protocol';
+import { photoChain, photoPixels, sourceOf } from './sources';
+import {
+  type Entry,
+  jobRefs,
+  message,
+  NO_SETTINGS,
+  type Node,
+  type PhotoState,
+  photos,
+  type Settings,
+  STALE,
+  tick,
+  type Work,
+} from './state';
+
+/*
+ * Worker only. Steps drawn onto pixels: one step's layers in turn, a board's
+ * steps on a buffer of their own, and the photo's steps chained, each
+ * step's result kept by its chain so a run only recomputes from the first
+ * step that actually changed.
+ */
+
+/** Another photo's pixels, computed again if they were let go. `null` if it can't be. */
+export async function shownPixels(
+  photoId: string,
+): Promise<ImageBitmap | null> {
+  const photo = photos.get(photoId);
+  if (!photo) return null;
+  try {
+    const final = photo.final;
+    if (!final) return await sourceOf(photo);
+    if (final.bitmap) return final.bitmap;
+    const index = photo.chains.lastIndexOf(final.chain);
+    if (index < 0) return await sourceOf(photo);
+    const node = await pixelsAt(photo, index, {
+      live: () => !photo.dropped,
+      status: () => {},
+      // A photo read by another is never computed back through a third.
+      restoring: true,
+    });
+    if (photo.final === final) final.bitmap = node.bitmap;
+    return node.bitmap;
+  } catch {
+    return null;
+  }
+}
+
+async function computeStep(
+  input: ImageBitmap,
+  step: StepJob,
+  inherited: Settings,
+  status: RenderContext['status'],
+  others: Map<string, ImageBitmap | null>,
+  scale: number,
+  sources: MaskSources,
+  under: ImageBitmap | null = null,
+) {
+  const context: RenderContext = {
+    ...inherited,
+    photo: (id) => (others.has(id) ? (others.get(id) ?? null) : null),
+    asset: assetPixels,
+    status,
+    scale,
+    under,
+  };
+  if (!step.enabled) {
+    return { bitmap: input, settings: inherited, passthrough: true };
+  }
+  let current = input;
+  try {
+    for (const layer of step.layers) {
+      const spec = getLayerSpec(layer.kind);
+      if (!spec) throw new Error(`Unknown layer "${layer.kind}".`);
+      const render = renderers[
+        layer.kind as LayerKind
+      ] as LayerRenderer<PropSchema>;
+      const props = normalizeProps(layerSchema(spec), layer.props);
+      let out = toBitmap(await render(current, props, context));
+      if (spec.role === 'pixel' && out !== current) {
+        const mask = isMaskable(spec)
+          ? await maskOf(
+              props as unknown as MaskValues,
+              current,
+              status,
+              sources,
+            )
+          : null;
+        out = blendOver(
+          current,
+          out,
+          Number(props.opacity),
+          String(props.blend),
+          spec.overlay,
+          mask,
+        );
+      }
+      if (out !== current && current !== input) current.close();
+      current = out;
+    }
+    return {
+      bitmap: current,
+      settings: {
+        output: context.output,
+        split: context.split,
+        pdf: context.pdf,
+      },
+      passthrough: current === input,
+    };
+  } catch (error) {
+    if (current !== input) current.close();
+    return {
+      bitmap: input,
+      settings: inherited,
+      passthrough: true,
+      error: message(error),
+    };
+  }
+}
+
+/** Chains of every step: each covers the step, the ones before it, and the photos it reads. */
+export function chainsOf(steps: StepJob[]): string[] {
+  let chain = 'source';
+  return steps.map((step) => {
+    const refs = step.enabled ? jobRefs(step) : [];
+    chain = hashString(
+      chain + stableStringify(step) + refs.map(photoChain).join(','),
+    );
+    return chain;
+  });
+}
+
+/**
+ * The pixels after step `index` (−1 is the source) of the photo's last run,
+ * computed from the closest step still kept. Steps already computed for this
+ * chain keep their report; only the pixels come back.
+ */
+export function pixelsAt(
+  photo: PhotoState,
+  index: number,
+  work: Work,
+): Promise<Node> {
+  if (index < 0) {
+    return sourceOf(photo).then((bitmap) => ({
+      bitmap,
+      settings: NO_SETTINGS,
+    }));
+  }
+  const step = photo.jobs[index];
+  const chain = photo.chains[index];
+  const entry = photo.steps.get(step.id);
+  if (entry?.chain === chain && entry.bitmap) {
+    entry.used = tick();
+    return Promise.resolve({ bitmap: entry.bitmap, settings: entry.settings });
+  }
+  let job = photo.computing.get(chain);
+  if (!job) {
+    const started = computeAt(photo, index, step, chain, work);
+    const forget = () => {
+      if (photo.computing.get(chain) === started) {
+        photo.computing.delete(chain);
+      }
+    };
+    started.then(forget, forget);
+    photo.computing.set(chain, started);
+    job = started;
+  }
+  // Whoever started the computation, this work reports the step.
+  return job.then((node) => {
+    const done = photo.steps.get(step.id);
+    if (work.report && done?.chain === chain && work.live()) {
+      work.report(done.report);
+    }
+    return node;
+  });
+}
+
+/**
+ * Computes a step on `input`, with the other photos it reads. On a board,
+ * `under` is the picture under the board. Both must be pinned.
+ */
+export async function computeWith(
+  input: Node,
+  step: StepJob,
+  work: Work,
+  scale: number,
+  under: ImageBitmap | null = null,
+) {
+  if (!work.live()) throw STALE;
+  const refs = step.enabled ? photoRefs(step.layers) : [];
+  const others = new Map<string, ImageBitmap | null>();
+  try {
+    for (const id of refs) {
+      const pixels = work.restoring ? photoPixels(id) : await shownPixels(id);
+      pin([pixels]);
+      others.set(id, pixels);
+    }
+    return await computeStep(
+      input.bitmap,
+      step,
+      input.settings,
+      work.status,
+      others,
+      scale,
+      maskSources(input.bitmap, step, work, scale),
+      under,
+    );
+  } finally {
+    unpin([...others.values()]);
+  }
+}
+
+/**
+ * What a step's masks draw from: kept pixels by asset id, and what it clips
+ * by, drawn alone on a clear picture the size of `size` at `scale`.
+ */
+function maskSources(
+  size: Size,
+  step: StepJob,
+  work: Work,
+  scale: number,
+): MaskSources {
+  return {
+    asset: assetPixels,
+    clip: async (id) => {
+      const jobs = step.clips?.[id];
+      return jobs?.length ? drawAlone(jobs, size, work, scale) : null;
+    },
+  };
+}
+
+/** `jobs` drawn on a clear picture `size` big: new pixels the caller closes. */
+export async function drawAlone(
+  jobs: StepJob[],
+  size: Size,
+  work: Work,
+  scale: number,
+): Promise<ImageBitmap> {
+  const [blank] = createCanvas(size.width, size.height);
+  const clear: Node = {
+    bitmap: blank.transferToImageBitmap(),
+    settings: NO_SETTINGS,
+  };
+  const drawn = await reading([clear.bitmap], () =>
+    compose(clear, jobs, work, scale),
+  );
+  if (drawn.bitmap !== clear.bitmap) clear.bitmap.close();
+  return drawn.bitmap;
+}
+
+/** Index of the first step of the board that step `index` is on. */
+export function boardStart(jobs: StepJob[], index: number): number {
+  const id = jobs[index].board;
+  let start = index;
+  while (start > 0 && jobs[start - 1].board === id) start--;
+  return start;
+}
+
+/**
+ * A board's steps `jobs`, from its first, drawn onto a see-through buffer
+ * the size of `base` and blended onto `base` with the board's opacity, blend
+ * mode and mask (the first step's `board` layer). Effects on the board touch
+ * only what is on it; on a board `from` below, the buffer starts as a copy
+ * of `base`, so they change the picture under it. `base` must be pinned.
+ */
+export async function computeBoard(
+  base: Node,
+  jobs: StepJob[],
+  work: Work,
+  scale: number,
+) {
+  const [first] = jobs;
+  if (!first.enabled) {
+    return { bitmap: base.bitmap, settings: base.settings, passthrough: true };
+  }
+  const [blank, context] = createCanvas(base.bitmap.width, base.bitmap.height);
+  if (first.boardFrom === 'below') context.drawImage(base.bitmap, 0, 0);
+  let buffer: Node = {
+    bitmap: blank.transferToImageBitmap(),
+    settings: base.settings,
+  };
+  let error: string | undefined;
+  // A board that starts as a copy of what is under it already shows it.
+  const under = first.boardFrom === 'below' ? null : base.bitmap;
+  for (const job of jobs) {
+    const input = buffer;
+    const computed = await reading([input.bitmap], () =>
+      computeWith(input, job, work, scale, under),
+    );
+    error ??= computed.error;
+    // Buffers belong to this computation alone: no photo holds them.
+    if (computed.bitmap !== input.bitmap) input.bitmap.close();
+    buffer = { bitmap: computed.bitmap, settings: computed.settings };
+  }
+  const own = first.layers[0];
+  const spec = getLayerSpec('board');
+  const props = normalizeProps(
+    spec ? layerSchema(spec) : {},
+    own?.kind === 'board' ? own.props : {},
+  );
+  const mask = await reading([buffer.bitmap], () =>
+    maskOf(
+      props as unknown as MaskValues,
+      base.bitmap,
+      work.status,
+      maskSources(base.bitmap, first, work, scale),
+    ),
+  );
+  const bitmap = blendOver(
+    base.bitmap,
+    buffer.bitmap,
+    Number(props.opacity),
+    String(props.blend),
+    true,
+    mask,
+  );
+  return { bitmap, settings: buffer.settings, passthrough: false, error };
+}
+
+/**
+ * `jobs` drawn over `start` (at full size unless `scale` says less), a
+ * board's steps together as a run draws them. `start` must be pinned; the
+ * result is `start` itself when nothing changed it, otherwise new pixels
+ * the caller closes.
+ */
+export async function compose(
+  start: Node,
+  jobs: StepJob[],
+  work: Work,
+  scale = 1,
+): Promise<Node> {
+  let node = start;
+  for (let i = 0; i < jobs.length; ) {
+    const job = jobs[i];
+    let end = i + 1;
+    if (job.board) {
+      while (end < jobs.length && jobs[end].board === job.board) end++;
+    }
+    const input = node;
+    const computed = await reading([input.bitmap], () =>
+      job.board
+        ? computeBoard(input, jobs.slice(i, end), work, scale)
+        : computeWith(input, job, work, scale),
+    );
+    if (computed.bitmap !== input.bitmap && input.bitmap !== start.bitmap) {
+      input.bitmap.close();
+    }
+    node = { bitmap: computed.bitmap, settings: computed.settings };
+    i = end;
+  }
+  return node;
+}
+
+/* ---------- a photo's steps ---------- */
+
+/** Reports kept per photo for going back; the oldest go first. */
+const REPORTS_KEPT = 300;
+
+function remember(photo: PhotoState, report: StepReport) {
+  photo.reports.delete(report.chain);
+  photo.reports.set(report.chain, report);
+  if (photo.reports.size > REPORTS_KEPT) {
+    const oldest = photo.reports.keys().next().value;
+    if (oldest !== undefined) photo.reports.delete(oldest);
+  }
+}
+
+async function computeAt(
+  photo: PhotoState,
+  index: number,
+  step: StepJob,
+  chain: string,
+  work: Work,
+): Promise<Node> {
+  // A board's step is its board so far, over what is below the board.
+  const start = step.board ? boardStart(photo.jobs, index) : index;
+  const input = await pixelsAt(photo, start - 1, work);
+  return reading([input.bitmap], async () => {
+    const computed = step.board
+      ? await computeBoard(input, photo.jobs.slice(start, index + 1), work, 1)
+      : await computeWith(input, step, work, 1);
+    const bitmap = computed.bitmap;
+    // Kept even if this run was replaced: the next run may reach the same
+    // chain. Only pixels that belong to no step any more are thrown away.
+    const belongs = () => photo.chains[index] === chain && !photo.dropped;
+    const discard = () => {
+      if (bitmap !== input.bitmap) bitmap.close();
+      return STALE;
+    };
+    if (!belongs()) throw discard();
+    const previous = photo.steps.get(step.id);
+    const kept = previous?.chain === chain ? previous : null;
+    const report: StepReport = kept?.report ?? {
+      stepId: step.id,
+      chain,
+      width: bitmap.width,
+      height: bitmap.height,
+      thumb: await thumbnailOf(bitmap),
+      passthrough: computed.passthrough,
+      error: computed.error,
+    };
+    if (!belongs()) throw discard();
+    const next: Entry = {
+      chain,
+      bitmap,
+      settings: computed.settings,
+      report,
+      used: tick(),
+    };
+    if (previous?.bitmap) retire([previous.bitmap]);
+    photo.steps.set(step.id, next);
+    remember(photo, report);
+    // Keep memory in check between the steps of a long run.
+    scheduleSweep();
+    if (!work.live()) throw STALE;
+    return { bitmap, settings: computed.settings };
+  });
+}
