@@ -125,3 +125,76 @@ export function contrastUnder(
     median: oneDecimal(ratios[Math.floor(ratios.length / 2)]),
   };
 }
+
+/** Cells across the shorter side, when looking for the lightest even part. */
+const CELLS = 16;
+/** Brightness (0–255) an even part must reach to count as white or light grey. */
+const LIGHT = 150;
+/** How much brightness may vary in a part that counts as even (0–255). */
+const EVEN = 10;
+/** A byte this high on every channel is blown out: it has no color to read. */
+const BLOWN = 250;
+
+const hex = (value: number) => Math.round(value).toString(16).padStart(2, '0');
+const threeDecimals = (value: number) => Math.round(value * 1000) / 1000;
+
+/**
+ * The lightest even part of the picture that is not blown out: where a
+ * white background, a wall or paper is, as a box (0–1) to white balance
+ * from, and its color (its cast). Null when no part is light and even.
+ */
+export function lightestPart(
+  pixels: Pixels,
+): { area: Rect; color: string } | null {
+  const { width, height, data } = pixels;
+  const size = Math.max(2, Math.floor(Math.min(width, height) / CELLS));
+  let best: { area: Rect; color: string; light: number } | null = null;
+  for (let top = 0; top + size <= height; top += size) {
+    for (let left = 0; left + size <= width; left += size) {
+      let count = 0;
+      let blown = 0;
+      let sum = 0;
+      let squares = 0;
+      const rgb = [0, 0, 0];
+      for (let y = top; y < top + size; y++) {
+        for (let x = left; x < left + size; x++) {
+          const i = (y * width + x) * 4;
+          if (data[i + 3] < 128) continue;
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          sum += light;
+          squares += light * light;
+          count++;
+          if (r >= BLOWN && g >= BLOWN && b >= BLOWN) {
+            blown++;
+            continue;
+          }
+          rgb[0] += r;
+          rgb[1] += g;
+          rgb[2] += b;
+        }
+      }
+      // Wholly visible, and mostly not blown out.
+      if (count < size * size || blown * 2 > count) continue;
+      const light = sum / count;
+      const spread = Math.sqrt(Math.max(0, squares / count - light * light));
+      if (light < LIGHT || spread > EVEN || (best && light <= best.light)) {
+        continue;
+      }
+      const kept = count - blown;
+      best = {
+        light,
+        area: {
+          x: threeDecimals(left / width),
+          y: threeDecimals(top / height),
+          width: threeDecimals(size / width),
+          height: threeDecimals(size / height),
+        },
+        color: `#${rgb.map((c) => hex(c / kept)).join('')}`,
+      };
+    }
+  }
+  return best && { area: best.area, color: best.color };
+}
