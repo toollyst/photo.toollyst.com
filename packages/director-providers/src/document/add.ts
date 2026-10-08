@@ -211,8 +211,13 @@ export function addTools(deps: Editing & Pick<RecipeBook, 'recipes'>): Tool[] {
               },
               others,
             }),
-          ({ selection }) => ({
-            groupId: selection.kind === 'group' ? selection.groupId : null,
+          // The group the edit made, as it chose it: a recipe of layers
+          // only holds no step of its own, so the settled selection is not it.
+          (after, { selection }) => ({
+            groupId:
+              selection.kind === 'group' && after.groups[selection.groupId]
+                ? selection.groupId
+                : null,
           }),
         );
       },

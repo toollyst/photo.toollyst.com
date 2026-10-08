@@ -375,6 +375,23 @@ describe('editing as a proposal', () => {
     expect((badge.added as unknown[]).length).toBeGreaterThan(2);
   });
 
+  test('names the group of a recipe made only of layers', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const recipe = (
+      await call('apply_recipe', { photoId: null, recipeId: 'shop-promo' })
+    ).data;
+    expect(recipe.groupId).toEqual(expect.any(String));
+    // The id hides the recipe and every layer in it.
+    const hidden = await call('set_hidden', {
+      photoId: null,
+      id: recipe.groupId,
+      hidden: true,
+    });
+    expect(hidden.result.isError).toBeFalsy();
+    expect(hidden.data.changed).toBe(true);
+  });
+
   test('groups steps onto one layer', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window);
