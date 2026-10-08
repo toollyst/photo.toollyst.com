@@ -306,7 +306,11 @@ export {
   stripExtension,
 } from './shared/lib/format';
 export { useDelayed } from './shared/lib/hooks/use-delayed';
-export { canvasToBlob, SUPPORTED_IMAGE_TYPES } from './shared/lib/image';
+export {
+  canvasToBlob,
+  isSupportedImage,
+  SUPPORTED_IMAGE_TYPES,
+} from './shared/lib/image';
 export { isModKey, isTypingTarget } from './shared/lib/keyboard';
 export { useLabMode } from './shared/lib/lab';
 export { COMPACT_QUERY, matchesQuery } from './shared/lib/use-media-query';

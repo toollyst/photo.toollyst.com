@@ -1,14 +1,21 @@
 'use client';
 
-import { isTypingTarget, placePictureFile, usePhotoStore } from '@photo/editor';
+import {
+  isSupportedImage,
+  isTypingTarget,
+  placePictureFile,
+  usePhotoStore,
+} from '@photo/editor';
 import { useEffect } from 'react';
 
 import { endCrop } from '../../../shared/lib/photo-tools';
 import { useBeginner } from '../../../shared/model/beginner';
 
 /**
- * Keys and pastes while the editor is open: a pasted picture goes on the
- * photo as a layer (rather than opening as a photo of its own), and Escape
+ * Keys and pastes while the editor is open: a pasted picture (JPEG, PNG,
+ * WebP) goes on the photo as a layer rather than opening as a photo of its
+ * own; anything else (a Photoshop file, a drawing, a HEIC photo, a LUT, a
+ * project) is the studio's to open, as on Home. Escape
  * leaves what is going on (painting, a panel of the photo's bar).
  */
 export function useEditorKeys(photoId: string) {
@@ -16,8 +23,8 @@ export function useEditorKeys(photoId: string) {
     // Before the studio's own paste, which would open it as a new photo.
     const onPaste = (event: ClipboardEvent) => {
       if (usePhotoStore.getState().activeId !== photoId) return;
-      const [file] = [...(event.clipboardData?.files ?? [])].filter((each) =>
-        each.type.startsWith('image/'),
+      const [file] = [...(event.clipboardData?.files ?? [])].filter(
+        isSupportedImage,
       );
       if (!file) return;
       event.preventDefault();
