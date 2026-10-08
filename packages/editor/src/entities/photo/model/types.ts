@@ -1,4 +1,4 @@
-import type { DocumentReport, FrameKey } from '@photo/engine';
+import type { Area, DocumentReport, FrameKey } from '@photo/engine';
 import type {
   PhotoDocument,
   Selection,
@@ -30,6 +30,8 @@ export type Photo = {
   steps: Step[];
   groups: Record<string, StepGroup>;
   selection: Selection;
+  /** The area selected on the picture, if any (`PhotoDocument.area`). */
+  area?: Area;
   createdAt: number;
   updatedAt: number;
   /** Output restored from browser storage, shown until the steps rerun. */

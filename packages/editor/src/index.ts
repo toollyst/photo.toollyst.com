@@ -62,6 +62,22 @@ export {
   placeText,
 } from './features/add-layer';
 export { useAppViewStore } from './features/app-view';
+// Area selections and clipping masks; no screen offers them yet.
+export {
+  type AreaOutcome,
+  areaAsset,
+  clipLayers,
+  copySelection,
+  deleteInSelection,
+  deselect,
+  featherSelection,
+  fillSelection,
+  invertSelection,
+  maskFromSelection,
+  releaseClips,
+  selectArea,
+  selectionMask,
+} from './features/area-selection';
 export {
   BrushHandles,
   boundsOf,
