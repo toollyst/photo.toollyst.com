@@ -11,6 +11,7 @@ export type {
   PairedAgent,
 } from './agent-host';
 export type { AppCommand, AppMenu } from './app-menu';
+export type { DocumentFiles, DocumentPlace } from './document-files';
 export type { Clipboard, FileSaver } from './file-saver';
 export type { FileStore } from './file-store';
 export { type OpenedFiles, openedFilesQueue } from './opened-files';
@@ -24,6 +25,8 @@ export type Platform = {
   saver: import('./file-saver').FileSaver;
   clipboard: import('./file-saver').Clipboard;
   opened: import('./opened-files').OpenedFiles;
+  /** Documents (project files) kept where the person picks, saved there again. */
+  documents: import('./document-files').DocumentFiles;
   /** Outside agents over MCP: only a distribution that connects them has one. */
   agents?: import('./agent-host').AgentHost;
   /** The app's own menu bar: only an app that has one (the desktop app). */

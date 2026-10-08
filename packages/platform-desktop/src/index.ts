@@ -5,6 +5,7 @@
 // dialog, and outside agents through the app's localhost endpoint.
 
 import {
+  type DocumentPlace,
   type FileStore,
   openedFilesQueue,
   type Platform,
@@ -66,6 +67,9 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
   };
   const opened = openedFilesQueue();
   let listening = false;
+  // Documents the app opened, by the File the window got: saved back there.
+  const places = new WeakMap<File, DocumentPlace>();
+  const nameOf = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
   return {
     settings: createDesktopSettings(),
     files: createDesktopFileStore(files),
@@ -75,10 +79,13 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
           listening = true;
           bridge().onOpenFiles((list) =>
             opened.deliver(
-              list.map(
-                ({ name, type, data }) =>
-                  new File([data as Uint8Array<ArrayBuffer>], name, { type }),
-              ),
+              list.map(({ name, type, data, path }) => {
+                const file = new File([data as Uint8Array<ArrayBuffer>], name, {
+                  type,
+                });
+                if (path) places.set(file, { name: nameOf(path), id: path });
+                return file;
+              }),
             ),
           );
         }
@@ -98,6 +105,25 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       share: async () => {
         throw new Error('Sharing is not available here.');
       },
+    },
+    documents: {
+      async saveAs(data, fileName) {
+        const path = await bridge().saveDocument(
+          fileName,
+          new Uint8Array(await data.arrayBuffer()),
+          null,
+        );
+        return path ? { name: nameOf(path), id: path } : null;
+      },
+      async save(place, data) {
+        const path = await bridge().saveDocument(
+          place.name,
+          new Uint8Array(await data.arrayBuffer()),
+          place.id,
+        );
+        if (!path) throw new Error('The project was not saved.');
+      },
+      placeOf: (file) => places.get(file) ?? null,
     },
     clipboard: { writeText: (text) => bridge().writeClipboard(text) },
     menu: { listen: (listener) => bridge().onMenuCommand(listener) },

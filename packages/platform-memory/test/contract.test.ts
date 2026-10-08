@@ -1,5 +1,6 @@
 import {
   agentHostContract,
+  documentFilesContract,
   fileStoreContract,
   openedFilesContract,
   settingsContract,
@@ -7,6 +8,7 @@ import {
 
 import {
   createMemoryAgentHost,
+  createMemoryDocumentFiles,
   createMemoryFileStore,
   createMemoryOpenedFiles,
   createMemorySettings,
@@ -16,3 +18,4 @@ settingsContract('memory', createMemorySettings);
 fileStoreContract('memory', createMemoryFileStore);
 agentHostContract('memory', createMemoryAgentHost);
 openedFilesContract('memory', createMemoryOpenedFiles);
+documentFilesContract('memory', createMemoryDocumentFiles);
