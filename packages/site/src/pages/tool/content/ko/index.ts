@@ -43,6 +43,7 @@ import { jpgToPdf } from './jpg-to-pdf';
 import { jpgToPng } from './jpg-to-png';
 import { jpgToWebp } from './jpg-to-webp';
 import { lightLeak } from './light-leak';
+import { matchColor } from './match-color';
 import { memeGenerator } from './meme-generator';
 import { mergeImages } from './merge-images';
 import { mirrorEffect } from './mirror-effect';
@@ -72,6 +73,7 @@ import { vhsEffect } from './vhs-effect';
 import { watermark } from './watermark';
 import { webpToJpg } from './webp-to-jpg';
 import { webpToPng } from './webp-to-png';
+import { whiteBalance } from './white-balance';
 import { y2kDigicam } from './y2k-digicam';
 
 /** The Korean pages by tool slug: every English page has one, or the build fails. */
@@ -113,6 +115,8 @@ export const toolPageContentKo: Readonly<Record<string, ToolPageContent>> = {
   'highlights-shadows': highlightsShadows,
   'tone-curve': toneCurve,
   'apply-lut': applyLut,
+  'white-balance': whiteBalance,
+  'match-color': matchColor,
   'hsl-color-mixer': hslColorMixer,
   'image-to-pdf': imageToPdf,
   'invert-colors': invertColors,

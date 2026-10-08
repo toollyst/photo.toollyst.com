@@ -29,6 +29,7 @@ import { PhotoId, photoOf, pictureAspectIn } from '../document/target';
 import {
   contrastRatio,
   contrastUnder,
+  lightestPart,
   luminance,
   type Pixels,
   palette,
@@ -98,6 +99,14 @@ function textPx(item: PlacedItem, frame: Size): number {
     return (item.box.height * frame.height) / (1 + (lines - 1) * lineHeight);
   }
   return (Math.min(frame.width, frame.height) * Number(props.size)) / 100;
+}
+
+/** The lightest even part, when there is one: a white to balance from. */
+function lightest(pixels: Pixels): JsonObject {
+  const part = lightestPart(pixels);
+  return part
+    ? { lightest: { area: { ...part.area }, color: part.color } }
+    : {};
 }
 
 const hidden = (document: PhotoDocument, ids: Set<string>): PhotoDocument => ({
@@ -191,6 +200,7 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
           ...(findings.length > MOST ? { more: findings.length - MOST } : {}),
           colors: palette(whole),
           tone: { ...tone(whole) },
+          ...lightest(whole),
         });
       },
     }),

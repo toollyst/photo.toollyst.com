@@ -1,4 +1,5 @@
 import { adjust } from './adjust/spec';
+import { balance } from './balance/spec';
 import { bitmap } from './bitmap/spec';
 import { blur } from './blur/spec';
 import { board } from './board/spec';
@@ -26,6 +27,7 @@ import { inpaint } from './inpaint/spec';
 import { levels } from './levels/spec';
 import { liquify } from './liquify/spec';
 import { lut } from './lut/spec';
+import { match } from './match/spec';
 import { mirror } from './mirror/spec';
 import { mixer } from './mixer/spec';
 import { paint } from './paint/spec';
@@ -59,6 +61,8 @@ export const layerSpecs = {
   levels,
   curve,
   lut,
+  balance,
+  match,
   hue,
   mixer,
   filter,

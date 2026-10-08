@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import {
   contrastRatio,
   contrastUnder,
+  lightestPart,
   luminance,
   palette,
   rgbOf,
@@ -64,5 +65,27 @@ describe('measuring pixels', () => {
     expect(
       contrastUnder(picture, { x: 0.4, y: 0, width: 0.6, height: 1 }, white),
     ).toEqual({ low: 1, median: 1 });
+  });
+
+  test('the lightest even part: a white to balance from, with its cast', () => {
+    // A dark product on the left, a pinkish white background on the right,
+    // and a blown-out highlight in its top right corner.
+    const picture = split(64, 32, 0.5, [40, 40, 60], [245, 228, 234]);
+    for (let y = 0; y < 4; y++) {
+      for (let x = 60; x < 64; x++)
+        picture.data.set([255, 255, 255], (y * 64 + x) * 4);
+    }
+    const part = lightestPart(picture);
+    expect(part?.color).toBe('#f5e4ea');
+    expect(part?.area.x).toBeGreaterThanOrEqual(0.5);
+    expect(part?.area.width).toBeCloseTo(2 / 64, 3);
+    // Nothing light, or nothing even: nothing to say.
+    expect(
+      lightestPart(split(64, 32, 0.5, [90, 90, 90], [120, 120, 120])),
+    ).toBeNull();
+    const noisy = split(64, 32, 1, [200, 200, 200], [0, 0, 0]);
+    for (let i = 0; i < noisy.data.length; i += 8)
+      noisy.data.set([150, 150, 150], i);
+    expect(lightestPart(noisy)).toBeNull();
   });
 });

@@ -87,6 +87,12 @@ export const tools: Messages = {
   'Apply LUT': 'LUT 적용',
   'Load a .cube LUT file and give the photo its color grade, then dial the strength down to taste.':
     '.cube LUT 파일을 불러와 그 색 보정을 사진에 입히고, 강도를 취향에 맞게 낮춥니다.',
+  'White Balance': '화이트 밸런스',
+  'Take a color cast off a photo: put the frame on something that should be white or grey, like a white background, and it turns neutral.':
+    '사진의 색 치우침을 걷어 냅니다. 흰 배경처럼 흰색이나 회색이어야 할 곳에 프레임을 두면 중립색이 됩니다.',
+  'Match Color': '색감 맞추기',
+  'Make a photo take the colors and light of another one, so a set of shots looks like it was taken together.':
+    '사진이 다른 사진의 색과 빛을 따라가게 해서, 여러 장이 한자리에서 찍은 것처럼 보이게 합니다.',
   'Auto Enhance': '자동 보정',
   'Fix a flat, dull or tinted photo in one step: the tones are stretched, color casts removed and detail sharpened.':
     '밋밋하거나 칙칙하거나 색이 치우친 사진을 한 번에 바로잡습니다. 톤을 넓히고, 색 치우침을 없애고, 디테일을 선명하게 합니다.',
@@ -433,6 +439,12 @@ export const tools: Messages = {
   'Grain {amount}% · size {size}': '그레인 {amount}% · 크기 {size}',
   'Logo · {opacity}%': '로고 · {opacity}%',
   'Open a logo too': '로고도 여세요',
+  'Whole photo': '사진 전체',
+  'From the frame': '프레임에서',
+  'Whole photo · {strength}%': '사진 전체 · {strength}%',
+  'From the frame · {strength}%': '프레임에서 · {strength}%',
+  'Color {color}% · light {light}%': '색 {color}% · 밝기 {light}%',
+  'Open a reference too': '기준 사진도 여세요',
   'Light edges {amount}': '밝은 가장자리 {amount}',
   'Vignette {amount}': '비네팅 {amount}',
   'No LUT yet': 'LUT 없음',
