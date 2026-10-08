@@ -247,6 +247,15 @@ function buildMenu(chooseFiles: () => void) {
           click: chooseFiles,
         },
         { type: 'separator' },
+        {
+          id: 'export-svg',
+          label: 'Export as SVG…',
+          click: () => {
+            showWindow();
+            main?.webContents.send(CHANNELS.menuCommand, 'export-svg');
+          },
+        },
+        { type: 'separator' },
         { role: process.platform === 'darwin' ? 'close' : 'quit' },
       ],
     },

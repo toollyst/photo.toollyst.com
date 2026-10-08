@@ -1,5 +1,8 @@
 /** What an app's own menu can ask the editor to do. */
-export type AppCommand = 'new-canvas';
+export type AppCommand =
+  | 'new-canvas'
+  /** Saves the photo on screen as an SVG file. */
+  | 'export-svg';
 
 /**
  * The app's menu bar (the desktop app's File menu): it asks the editor to
