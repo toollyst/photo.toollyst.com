@@ -393,6 +393,12 @@ export const SAMPLE_SECTIONS: SampleSection[] = [
         title: msg('Event ticket'),
         tip: msg('A ticket shape made with Combine shapes. Type your event.'),
       },
+      {
+        presetId: 'sunset-banner',
+        tag: msg('Instagram · Events'),
+        title: msg('Sunset banner'),
+        tip: msg('A gradient of four colors, purple to gold. Type your title.'),
+      },
     ],
   },
 ];

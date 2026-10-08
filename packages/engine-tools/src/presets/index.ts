@@ -31,6 +31,7 @@ import {
   PartyPopperIcon,
   PlaneIcon,
   QuoteIcon,
+  RainbowIcon,
   ShieldCheckIcon,
   ShoppingBagIcon,
   SmartphoneIcon,
@@ -735,6 +736,20 @@ export const presets: readonly PresetDefinition[] = [
     steps: [
       { toolId: 'social-media-size', values: { preset: 'instagram-square' } },
       ...onLayer('ticket', { 1: { text: { label: 'Ticket text' } } }),
+    ],
+  }),
+  definePreset({
+    id: 'sunset-banner',
+    name: 'Sunset Banner',
+    description:
+      'A square post with a rounded banner in a sunset gradient of four colors and your title on it.',
+    icon: RainbowIcon,
+    steps: [
+      { toolId: 'social-media-size', values: { preset: 'instagram-square' } },
+      ...onLayer('gradient-banner', {
+        0: { fillAngle: {} },
+        1: { text: { label: 'Title' } },
+      }),
     ],
   }),
 ];

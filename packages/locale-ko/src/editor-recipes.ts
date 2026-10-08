@@ -216,4 +216,7 @@ export const editorRecipes: Messages = {
   'Event ticket': '행사 티켓',
   'A ticket shape made with Combine shapes. Type your event.':
     '모양 합치기로 만든 티켓 모양입니다. 행사 이름을 입력하세요.',
+  'Sunset banner': '노을 배너',
+  'A gradient of four colors, purple to gold. Type your title.':
+    '보라에서 금빛까지 네 가지 색의 그라데이션입니다. 제목을 입력하세요.',
 };

@@ -10,6 +10,7 @@ import {
   PanelBottomIcon,
   PartyPopperIcon,
   QuoteIcon,
+  RainbowIcon,
   SparkleIcon,
   StarIcon,
   TagIcon,
@@ -540,6 +541,44 @@ export const layerPresets: readonly LayerPreset[] = [
           color: '#1f2937',
           position: 'free',
           placement: box(0.37, 0.44, 0.26, 0.12),
+        },
+      },
+    ],
+  },
+  {
+    id: 'gradient-banner',
+    name: 'Gradient banner',
+    description:
+      'A rounded banner in a four-color sunset gradient with a bold white title.',
+    icon: RainbowIcon,
+    items: [
+      {
+        toolId: 'layer:shape',
+        values: {
+          shape: 'rect',
+          radius: 18,
+          fillStyle: 'gradient',
+          // Purple through pink and orange to gold, left to right.
+          fill: '#4c1d95',
+          fillStops: [
+            { at: 35, color: '#db2777' },
+            { at: 70, color: '#f97316' },
+          ],
+          fillEnd: '#facc15',
+          fillAngle: 0,
+          placement: box(0.1, 0.38, 0.8, 0.24),
+        },
+      },
+      {
+        toolId: 'layer:text',
+        values: {
+          text: 'GOLDEN HOUR',
+          font: 'g:Bebas Neue',
+          weight: 400,
+          color: '#ffffff',
+          letterSpacing: 6,
+          position: 'free',
+          placement: box(0.16, 0.42, 0.68, 0.16),
         },
       },
     ],
