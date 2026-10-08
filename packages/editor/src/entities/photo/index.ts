@@ -24,6 +24,7 @@ export {
 export { type BakeOutcome, bakePhoto, bakePixels } from './lib/bake';
 export { type CreatedPhoto, createPhoto } from './lib/create-photo';
 export { copyName, duplicatePhoto } from './lib/duplicate-photo';
+export { layerFrame } from './lib/frame';
 export {
   openProject,
   projectFile,

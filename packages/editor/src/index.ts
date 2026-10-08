@@ -31,6 +31,7 @@ export {
   isStepLocked,
   isStepOn,
   layerCount,
+  layerFrame,
   nodeOf,
   openProject,
   outputOf,
@@ -86,7 +87,6 @@ export {
   combineOutlines,
   combineShapes,
   convertSelectedToPath,
-  layerFrame,
   selectedShape,
 } from './features/combine-shapes';
 export {
