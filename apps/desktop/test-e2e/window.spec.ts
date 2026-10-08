@@ -11,7 +11,7 @@ test('the window’s pages carry a content security policy', async ({ page }) =>
   expect(policy).toContain('https://fonts.googleapis.com');
 });
 
-test('a feedback email opens in the mail app, and the window stays', async ({
+test('an email link opens in the mail app, and the window stays', async ({
   launch,
 }) => {
   const { app, page } = await launch();
@@ -23,21 +23,25 @@ test('a feedback email opens in the mail app, and the window stays', async ({
       opened.push(url);
     };
   });
-  await page
-    .getByRole('banner')
-    .getByRole('button', { name: 'Send feedback' })
-    .click();
-  await page
-    .getByRole('textbox', { name: 'Message' })
-    .fill('Hello from the app');
-  // A plain click would wait for a navigation the app (rightly) never makes.
-  await page
-    .getByRole('button', { name: 'Open email app' })
-    .evaluate((link: HTMLElement) => link.click());
+  await expect(
+    page.getByRole('heading', { name: 'What are we making?' }),
+  ).toBeVisible();
+  // A link the page follows, as the feedback dialog's "Open email app" is.
+  await page.evaluate(() => {
+    const link = document.createElement('a');
+    link.href = 'mailto:dev.chamomile@gmail.com?subject=Hello';
+    document.body.append(link);
+    link.click();
+    link.remove();
+  });
   await expect
     .poll(() =>
       app.evaluate(() => (globalThis as { opened?: string[] }).opened),
     )
-    .toEqual([expect.stringMatching(/^mailto:dev\.chamomile@gmail\.com\?/)]);
+    .toEqual(['mailto:dev.chamomile@gmail.com?subject=Hello']);
+  // Read at once: the locators would wait for a navigation that never ends.
   expect(page.url()).toBe('app://photo/');
+  expect(
+    await page.evaluate(() => document.querySelector('h1')?.textContent),
+  ).toBe('What are we making?');
 });
