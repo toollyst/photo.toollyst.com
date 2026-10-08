@@ -326,6 +326,14 @@ export {
   windowPanels,
 } from './shared/panels';
 export { Panel, scrollAreaClass } from './shared/ui/panel';
+// The photo's stage: what is picked, dragged and shown for the selection.
+export {
+  type StageEdit,
+  type StageEditOptions,
+  StageHandles,
+  useNudgeKeys,
+  useStageEdit,
+} from './widgets/photo-stage';
 
 // The panels still inside this package. Each leaves for a package of its own
 // (packages/editor-*), and its line here goes with it.
