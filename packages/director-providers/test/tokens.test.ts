@@ -1,0 +1,157 @@
+// A token proxy (docs/desktop-strategy.md §1, "재는 법"): what an agent
+// reads, in characters, for a few scripted jobs. Not a model's count, but
+// it moves with it and is the same every run, so a change that makes the
+// agent read much more fails here. The bounds have some room; lower them
+// when the numbers go down for good.
+//
+// The "was" numbers are from 2026-10-08, before edits said only what
+// changed, get_photo gave a line per step unless asked for more, and check
+// answered without an image.
+
+import type { JsonObject } from '@photo/director';
+import { describe, expect, test } from 'vitest';
+
+import { createMemoryWindow } from '../testing';
+import { connectAgent } from './connect';
+
+const box = (x: number, y: number, width: number, height: number) => ({
+  x,
+  y,
+  width,
+  height,
+  rotation: 0,
+});
+
+type Agent = Awaited<ReturnType<typeof connectAgent>>;
+
+/** Calls the edits in turn; how many characters their results were. */
+async function edits(agent: Agent, calls: [string, JsonObject][]) {
+  let read = 0;
+  const results = [];
+  for (const [name, args] of calls) {
+    const { data, text } = await agent.call(name, args);
+    read += text.length;
+    results.push(data);
+  }
+  return { read, results };
+}
+
+/** get_photo at each detail, and check: how many characters each is. */
+async function reads(agent: Agent, photoId: string, one: string) {
+  const size = async (name: string, args: JsonObject) =>
+    (await agent.call(name, args)).text.length;
+  return {
+    summary: await size('get_photo', { photoId, detail: null }),
+    layers: await size('get_photo', { photoId, detail: 'layers' }),
+    one: await size('get_photo', { photoId, detail: one }),
+    check: await size('check', { photoId }),
+  };
+}
+
+describe('what an agent reads', () => {
+  test('the tool list', async () => {
+    const { client } = await connectAgent(createMemoryWindow());
+    const listed = JSON.stringify(await client.listTools()).length;
+    expect(listed).toBeLessThan(32_000); // was 30 048, before check
+  });
+
+  test('a poster on a blank canvas', async () => {
+    const agent = await connectAgent(createMemoryWindow([]));
+    const { photoId } = (
+      await agent.call('new_canvas', {
+        width: 1080,
+        height: 1350,
+        background: '#ffffff',
+        name: 'Poster',
+      })
+    ).data;
+    const layer = (
+      toolId: string,
+      values: JsonObject,
+    ): [string, JsonObject] => [
+      'add_layer',
+      { photoId, toolId, values, layerId: null },
+    ];
+    const made = await edits(agent, [
+      layer('layer:fill', { color: '#1d3557' }),
+      layer('layer:text', {
+        text: 'Summer Sale',
+        position: 'free',
+        placement: box(0.1, 0.1, 0.8, 0.2),
+      }),
+      layer('layer:text', {
+        text: 'Up to 50% off',
+        position: 'free',
+        placement: box(0.2, 0.35, 0.6, 0.08),
+      }),
+      layer('layer:shape', {
+        shape: 'star',
+        placement: box(0.4, 0.55, 0.2, 0.16),
+      }),
+      ['add_ready_made', { photoId, presetId: 'sale-badge' }],
+    ]);
+    const title = made.results[1].stepId as string;
+    const set = await edits(agent, [
+      ['set_values', { photoId, stepId: title, values: { color: '#ffcc00' } }],
+    ]);
+    // Six edits: was 5 659 characters with each result giving the whole step.
+    expect(made.read + set.read).toBeLessThan(2_400);
+    const read = await reads(agent, photoId, title);
+    expect(read.summary).toBeLessThan(1_400); // was 4 773
+    expect(read.layers).toBeLessThan(2_200);
+    expect(read.one).toBeLessThan(900);
+    expect(read.check).toBeLessThan(1_000);
+  });
+
+  test('a photo with adjustments', async () => {
+    const agent = await connectAgent(createMemoryWindow());
+    const photoId = 'beach.jpg';
+    const made = await edits(agent, [
+      [
+        'add_tool',
+        { photoId, toolId: 'adjust-colors', values: { brightness: 10 } },
+      ],
+      ['add_tool', { photoId, toolId: 'crop-image', values: null }],
+      ['apply_recipe', { photoId, recipeId: 'instagram-post' }],
+      ['add_tool', { photoId, toolId: 'convert-image', values: null }],
+    ]);
+    expect(made.read).toBeLessThan(1_600); // was 2 505
+    const read = await reads(agent, photoId, made.results[0].stepId);
+    expect(read.summary).toBeLessThan(1_200); // was 2 091
+    expect(read.layers).toBeLessThan(1_400);
+    expect(read.check).toBeLessThan(250);
+  });
+
+  test('a design of ten layers', async () => {
+    const agent = await connectAgent(createMemoryWindow([]));
+    const { photoId } = (
+      await agent.call('new_canvas', {
+        width: 1200,
+        height: 800,
+        background: '#ffffff',
+        name: 'Design',
+      })
+    ).data;
+    const made = await edits(
+      agent,
+      Array.from({ length: 10 }, (_, i): [string, JsonObject] => [
+        'add_layer',
+        {
+          photoId,
+          toolId: i % 2 ? 'layer:text' : 'layer:shape',
+          values: {
+            ...(i % 2 ? { position: 'free', color: '#111111' } : {}),
+            placement: box(i * 0.09, 0.1, 0.08, 0.1),
+          },
+          layerId: null,
+        },
+      ]),
+    );
+    expect(made.read).toBeLessThan(4_200); // was 8 626
+    const read = await reads(agent, photoId, made.results[0].layerId);
+    expect(read.summary).toBeLessThan(2_400); // was 8 447
+    expect(read.layers).toBeLessThan(3_500);
+    expect(read.one).toBeLessThan(1_100);
+    expect(read.check).toBeLessThan(300);
+  });
+});
