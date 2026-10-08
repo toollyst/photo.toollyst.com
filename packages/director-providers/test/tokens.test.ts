@@ -52,9 +52,10 @@ describe('what an agent reads', () => {
   test('the tool list', async () => {
     const { client } = await connectAgent(createMemoryWindow());
     const listed = JSON.stringify(await client.listTools()).length;
-    // Was 30 048 before check; raised with run and combine_shapes until the
+    // Was 30 048 before check; raised with run, combine_shapes and the area
+    // and clip tools (F2) until the
     // list is cut to its core (docs/desktop-strategy.md §1, item 2).
-    expect(listed).toBeLessThan(38_000);
+    expect(listed).toBeLessThan(41_000);
   });
 
   test('a poster on a blank canvas', async () => {

@@ -96,6 +96,9 @@ describe('the tools as listed', () => {
       'align',
       'combine_shapes',
       'transform',
+      'select_area',
+      'selection',
+      'clip',
       'save_recipe',
       'recipe',
       'recipe_link',
@@ -119,9 +122,10 @@ describe('the tools as listed', () => {
       expect(undescribedFields(tool.inputSchema), tool.name).toEqual([]);
     }
     // The whole list stays small: tools are looked up, not all listed. Raised
-    // for a while as run, check and combine_shapes merge; it comes down when
+    // for a while as run, check, combine_shapes and the area and clip tools
+    // (F2) merge; it comes down when
     // the list is cut to its core (docs/desktop-strategy.md §1, item 2).
-    expect(JSON.stringify(tools).length).toBeLessThan(38_000);
+    expect(JSON.stringify(tools).length).toBeLessThan(41_000);
   });
 });
 

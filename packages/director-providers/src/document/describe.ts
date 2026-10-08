@@ -1,7 +1,9 @@
 import type { JsonObject, JsonValue } from '@photo/director';
 import {
   type AnyTool,
+  type Area,
   defaultValues,
+  fieldSpec,
   hasHeavyLayer,
   materialize,
   plainText,
@@ -53,17 +55,19 @@ type Values = 'none' | 'changed' | 'all';
 
 /**
  * The values of a step an agent can read and set, by field: all of them, or
- * only those that differ from the tool's defaults.
+ * only those that differ from the tool's defaults. All leaves out a field
+ * the form hides at its default (a clip's source while there is no clip).
  */
 function settableValues(tool: AnyTool, step: Step, all: boolean): JsonObject {
   const values = valuesOf(tool, step);
   const defaults = defaultValues(tool);
   return Object.fromEntries(
-    Object.keys(toolFields(tool)).flatMap((key) =>
-      all || JSON.stringify(values[key]) !== JSON.stringify(defaults[key])
-        ? [[key, values[key] as JsonValue]]
-        : [],
-    ),
+    Object.keys(toolFields(tool)).flatMap((key) => {
+      const changed =
+        JSON.stringify(values[key]) !== JSON.stringify(defaults[key]);
+      const shown = fieldSpec(tool, key).visible?.(values) ?? true;
+      return changed || (all && shown) ? [[key, values[key] as JsonValue]] : [];
+    }),
   );
 }
 
@@ -210,6 +214,7 @@ export function describePhoto(
         : selection.kind === 'group'
           ? { groupId: selection.groupId }
           : selection.kind,
+    ...(document.area ? { area: describeArea(document.area) } : {}),
     proposed: photo.proposed,
   };
 }
@@ -271,6 +276,19 @@ export function describeDiff(
     ...(edited.length ? { edited } : {}),
     ...(removed.length ? { removed } : {}),
     ...(moved.length ? { moved: [...new Set(moved)] } : {}),
+  };
+}
+
+/** The selection as get_photo says it: its shapes in order, soft edge, inversion. */
+export function describeArea(area: Area): JsonObject {
+  const said = ({ op, shape }: Area['parts'][number]) => {
+    const what = shape.kind === 'area' ? 'earlier selection' : shape.kind;
+    return op === 'add' ? what : `${op} ${what}`;
+  };
+  return {
+    shapes: area.parts.map(said).join(', '),
+    ...(area.feather ? { feather: area.feather } : {}),
+    ...(area.invert ? { inverted: true } : {}),
   };
 }
 
