@@ -221,6 +221,13 @@ export {
   type PointText,
   pointTextValues,
 } from './svg-import';
+export {
+  setTextLook,
+  TEXT_BOX_COLOR,
+  TEXT_LOOKS,
+  type TextLook,
+  textLookOf,
+} from './text-look';
 export { convertTextToPath, pathFits, textStepProps } from './text-path';
 export {
   type GroupTransform,
