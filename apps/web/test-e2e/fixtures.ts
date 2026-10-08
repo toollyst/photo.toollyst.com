@@ -10,6 +10,9 @@ import {
   type Page,
 } from '@playwright/test';
 
+// The face model's kept landmarks, from the engine, to stand in for the model.
+import { FACE_LANDMARKS } from '../../../packages/engine/src/layers/face/points';
+
 /* ---------- test images, generated so no binary fixtures are checked in ---------- */
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
@@ -345,6 +348,86 @@ export async function stubCutoutModel(
     if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
     await route.fulfill(fail ? { status: 503, body: '' } : { body: 'model' });
   });
+}
+
+/**
+ * The face model: a stand-in for MediaPipe Tasks Vision (jsDelivr) whose
+ * landmarker finds the faces given, each centred at `x`, `y` (0–1) and
+ * `size` wide, its kept points on an oval outline, eyes, lips and nose (the
+ * rest of the 478 at its middle). The model file is put where the editor
+ * keeps models (OPFS), as a past download left it, so nothing downloads; a
+ * download would be counted in `downloads`. Call after the page is open.
+ */
+export async function stubFaceModel(
+  page: Page,
+  faces: { x: number; y: number; size: number }[],
+) {
+  const landmarks = faces.map(({ x, y, size }) => {
+    const a = size / 2;
+    const ring = (
+      cx: number,
+      cy: number,
+      rx: number,
+      ry: number,
+      count: number,
+      start: number,
+    ) =>
+      Array.from({ length: count }, (_, i) => {
+        const t = start + (i / count) * Math.PI * 2;
+        return { x: cx + Math.cos(t) * rx, y: cy + Math.sin(t) * ry };
+      });
+    const kept = [
+      ...ring(x, y, a, a * 1.3, 36, -Math.PI / 2),
+      ...ring(x - a * 0.4, y - a * 0.4, a * 0.2, a * 0.08, 16, Math.PI),
+      ...ring(x + a * 0.4, y - a * 0.4, a * 0.2, a * 0.08, 16, 0),
+      ...ring(x, y + a * 0.65, a * 0.33, a * 0.1, 20, Math.PI),
+      { x, y: y + a * 0.15 },
+    ];
+    const all = Array.from({ length: 478 }, () => ({ x, y, z: 0 }));
+    FACE_LANDMARKS.forEach((index, i) => {
+      all[index] = { ...kept[i], z: 0 };
+    });
+    return all;
+  });
+  await page
+    .context()
+    .route(
+      'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@*/**',
+      (route) =>
+        route.fulfill({
+          contentType: 'text/javascript',
+          headers: { 'Access-Control-Allow-Origin': '*' },
+          body: `
+          const faces = ${JSON.stringify(landmarks)};
+          export const FilesetResolver = { async forVisionTasks() { return {}; } };
+          export const FaceLandmarker = {
+            async createFromOptions(_fileset, options) {
+              if (!options.baseOptions.modelAssetBuffer.length) throw new Error('no model');
+              return { detect: () => ({ faceLandmarks: faces }) };
+            },
+          };`,
+        }),
+    );
+  const downloads = { count: 0 };
+  await page
+    .context()
+    .route('https://storage.googleapis.com/mediapipe-models/**', (route) => {
+      downloads.count++;
+      return route.fulfill({ status: 404, body: '' });
+    });
+  await page.evaluate(async () => {
+    let folder = await navigator.storage.getDirectory();
+    for (const name of ['models', 'face-landmarker', '64184e229b263107']) {
+      folder = await folder.getDirectoryHandle(name, { create: true });
+    }
+    const file = await folder.getFileHandle('face_landmarker.task', {
+      create: true,
+    });
+    const writable = await file.createWritable();
+    await writable.write(new Uint8Array(3_758_596));
+    await writable.close();
+  });
+  return { downloads };
 }
 
 /** An EXIF block (little-endian TIFF) with a camera, a date taken and GPS coordinates. */
