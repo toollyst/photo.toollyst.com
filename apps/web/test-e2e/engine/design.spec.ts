@@ -446,8 +446,7 @@ test('a layer’s style is its own values, each effect’s settings kept while o
   const one = await photoOf(page, null, layerId);
   expect(textOf(one)).toContain('"styleShadow":true');
   expect(textOf(one)).toContain('styleShadowDistance');
-  // Changes to one step close together are one undo, as a slider's are.
-  await page.waitForTimeout(1600);
+  // Each call an agent makes is its own undo, however close together.
   await setValues(page, layerId, { styleGlow: true });
   // One undo takes the switch back.
   await undo(page);

@@ -153,6 +153,9 @@ const documentDeps: DocumentDeps = {
   apply(context, photoId, edit) {
     if (context.caller.scopes.includes('write')) {
       const run = runOf(context);
+      // A call is one decision, so one undo: a person's slider drags merge,
+      // an agent's calls don't, however close together.
+      const { key: _, ...alone } = edit;
       usePhotoStore.getState().edit(photoId, () =>
         run
           ? {
@@ -160,7 +163,7 @@ const documentDeps: DocumentDeps = {
               key: `${run}:${runParts.get(run) ?? 0}`,
               label: `Changes by ${context.caller.client.name}`,
             }
-          : edit,
+          : alone,
       );
       // Recent says so: "Edited with Claude".
       noteEditedBy(photoId, context.caller.client.name);
