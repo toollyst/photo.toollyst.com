@@ -4,7 +4,7 @@
 // help("faces") (FACE_WORDS), read only when needed.
 
 import { jsonResult, type Tool, tool } from '@photo/director';
-import { type FaceShape, outlineChange } from '@photo/engine';
+import { type FaceChange, type FaceShape, faceChange } from '@photo/engine';
 import {
   FACE_SETTINGS,
   faceFlow,
@@ -20,19 +20,20 @@ import { PhotoId, photoOf } from './target';
 
 /** How a person's words about a face become settings: help("faces"). */
 export const FACE_WORDS = [
-  'Faces (photo.getScene finds them, photo.reshapeFace changes one). Settings are −100–100, 0 as found; it looks natural up to about ±30.',
-  'Which face: 1 is the leftmost; getScene gives each one’s box (0–1), so "the one on the right" or "the child" is picked by box. With several faces and no clue, ask.',
-  'How much (A): a touch / 살짝 15 · a little / 조금 25 · some / 보통 35 · a lot / 많이 50 · very / 아주 70. "More" / "더" is `by` the same again; "back" / "원래대로" sets 0.',
+  'Faces: photo.getScene({ photoId? }) → { faces: [{ face, box }] }, then photo.reshapeFace({ photoId?, face, set?, by? }); do both in one run. Settings are −100–100, 0 as found; it looks natural up to about ±30.',
+  'Which face: getScene lists them left to right (1 is the leftmost) and gives each one’s box (0–1), so "the one on the right" or "the child" is picked by box. With several faces and no clue, ask.',
+  'How much (A): a touch / 아주 살짝 15 · a little, slightly, a bit / 조금, 살짝 25 · some / 보통 35 · a lot / 많이 50 · very / 아주 70. "More" / "더" is `by` the same again; "back" / "원래대로" sets 0.',
   'Words → settings (A as above, default "a little"):',
   '  slimmer or smaller face / 얼굴 작게·갸름하게: width −A, jawline −0.8A (the face; say so, and offer head if they meant the whole head)',
   '  smaller head / 소두 / 머리 작게: head −A',
   '  V line / 턱선 / sharper jaw: jawline −A',
   '  longer chin / 턱 길게: chin +A; shorter chin: chin −A',
-  '  bigger eyes / 눈 크게: eyeSize +0.8A; smaller eyes: eyeSize −0.8A',
+  '  bigger eyes / 눈 크게: eyeSize +A; smaller eyes: eyeSize −A',
   '  eyes farther apart: eyeDistance +0.6A; closer: eyeDistance −0.6A',
   '  smile / 웃게 / 입꼬리: smile +A; wider mouth: mouthWidth +A; smaller mouth / 입 작게: mouthWidth −A',
   '  taller forehead / 이마 넓게: forehead +A; lower forehead: forehead −A',
-  'Say what you set in the person’s words ("a little slimmer: width −25, jawline −20"), then render_photo with a region on the face to look.',
+  'Example, "the person on the right, a little slimmer": const { faces } = await photo.getScene({}); const right = faces.at(-1).face; return photo.reshapeFace({ face: right, set: { width: -25, jawline: -20 } });',
+  'The result’s `moves` says how far the outline, eyes and mouth moved (% of the face width; about 1% is subtle, 3% clear). Say what you set in the person’s words ("a little slimmer: width −25, jawline −20"); render_photo with a region on the face only if you need to look.',
 ].join('\n');
 
 const Setting = (what: string) =>
@@ -59,6 +60,15 @@ const changedOf = (shape: FaceShape) =>
   Object.fromEntries(
     FACE_SETTINGS.filter((key) => shape[key]).map((key) => [key, shape[key]]),
   );
+
+/** What moved, in % of the face width, the parts that did. */
+const movesOf = (change: FaceChange) =>
+  `${
+    (['outline', 'eyes', 'mouth'] as const)
+      .filter((part) => change[part] > 0)
+      .map((part) => `${part} ${change[part]}%`)
+      .join(', ') || 'nothing'
+  } of the face width`;
 
 export function faceTools(deps: Editing & WindowPorts): Tool[] {
   const { edit, added } = editHelpers(deps);
@@ -98,7 +108,7 @@ export function faceTools(deps: Editing & WindowPorts): Tool[] {
       name: 'reshape_face',
       title: 'Reshape a face',
       description:
-        'Slimmer or wider, a softer jaw, a longer chin, a smaller head, bigger eyes, a smile: one face’s settings, in its own face layer under every other layer (text on top is not bent). `set` gives values, `by` adds to what they are. help("faces") turns words like "a little slimmer" into settings. Returns the face layer’s stepId and how far the outline moved.',
+        'Slimmer or wider, a softer jaw, a longer chin, a smaller head, bigger eyes, a smile: one face’s settings, in its own face layer under every other layer (text on top is not bent). `set` gives values, `by` adds to what they are. help("faces") turns words like "a little slimmer" into settings. Returns the face layer’s stepId and how far the outline, eyes and mouth moved.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -144,7 +154,14 @@ export function faceTools(deps: Editing & WindowPorts): Tool[] {
             return {
               ...added(after, made),
               settings: changedOf(shape),
-              outlineMoves: `${outlineChange(points, shape, photo.frame.width, photo.frame.height)}% of the face width`,
+              moves: movesOf(
+                faceChange(
+                  points,
+                  shape,
+                  photo.frame.width,
+                  photo.frame.height,
+                ),
+              ),
               ...(strong
                 ? {
                     note: 'Past ±30 it may look unnatural; look with render_photo.',

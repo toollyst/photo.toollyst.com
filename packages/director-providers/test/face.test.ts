@@ -43,7 +43,9 @@ describe('faces', () => {
       proposed: true,
       settings: { width: -25, jawline: -20 },
     });
-    expect(made.data.outlineMoves).toMatch(/^\d+(\.\d)?% of the face width$/);
+    expect(made.data.moves).toMatch(
+      /^outline \d+(\.\d)?%(, \w+ \d+(\.\d)?%)* of the face width$/,
+    );
     expect(made.data.note).toBeUndefined();
     // The face's points stay in the document, not in what the agent reads.
     expect(made.text).not.toMatch(/points/);
@@ -90,7 +92,8 @@ describe('faces', () => {
   test('help("faces") says how words become settings', async () => {
     const { help } = await connectAgent(createMemoryWindow());
     const words = await help('faces');
-    expect(words).toContain('조금 25');
+    expect(words).toContain('조금, 살짝 25');
+    expect(words).toContain('do both in one run');
     expect(words).toContain('width −A, jawline −0.8A');
     expect(await help('reshapeFace')).toContain('help("faces")');
   });
