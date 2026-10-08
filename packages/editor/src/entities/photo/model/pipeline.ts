@@ -1,8 +1,9 @@
-import { type OutputReport, renderEngine, valuesOf } from '@photo/engine';
+import { type OutputReport, renderEngine } from '@photo/engine';
 import { jobsOf, stepRefs } from '@photo/engine-director';
 import { getTool } from '@photo/engine-tools';
 import { msg, translate } from '../../../shared/i18n';
 import { createImageAsset, type ImageAsset } from '../../../shared/lib/image';
+import { stepSummary } from '../lib/step-summary';
 
 import { usePhotoStore } from './store';
 
@@ -118,7 +119,9 @@ async function run(photoId: string) {
           const tool = step ? getTool(step.toolId) : undefined;
           const previous = store().results[photoId]?.steps[report.stepId];
           const summary =
-            step && tool ? tool.summarize(valuesOf(tool, step), translate) : '';
+            step && tool
+              ? stepSummary(tool, step, (id) => id in store().photos, translate)
+              : '';
           if (
             previous?.chain === report.chain &&
             previous.summary === summary
