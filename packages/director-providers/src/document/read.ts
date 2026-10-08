@@ -59,12 +59,32 @@ export function readTools(deps: DocumentDeps): Tool[] {
       name: 'get_photo',
       title: 'Look at a photo’s layers',
       description:
-        'Everything done to one photo, as the editor shows it: steps that change the canvas (crop, size), the layers from the bottom up (a tool, or a group: a layer holding text, shapes and images, or a recipe), and the export settings. Each step has its id, tool, one-line summary, whether it is hidden or locked, and its values by field. It does not show pixels: render_photo does.',
+        'What is done to one photo, as the Layers window shows it: canvas steps (crop, size), the layers bottom up (a tool, or a group: a layer holding text, shapes and images, or a recipe), export settings. Each step: id, tool, one-line summary; hidden/locked only when so. Ask for values only when you need them. No pixels: render_photo and check look.',
       scope: 'read',
       readOnly: true,
-      input: z.object({ photoId: PhotoId }).describe('Which photo.'),
-      run: async ({ photoId }, context) =>
-        jsonResult(describePhoto(photoOf(deps, context, photoId).photo)),
+      input: z
+        .object({
+          photoId: PhotoId,
+          detail: z
+            .string()
+            .min(1)
+            .nullable()
+            .describe(
+              'null: a line per step. "layers": also the values that differ from defaults. A stepId or groupId: that one with every value.',
+            ),
+        })
+        .describe('Which photo, and how much of it.'),
+      run: async ({ photoId, detail }, context) =>
+        jsonResult(
+          describePhoto(
+            photoOf(deps, context, photoId).photo,
+            detail === null || detail === 'summary'
+              ? 'summary'
+              : detail === 'layers'
+                ? 'layers'
+                : { id: detail },
+          ),
+        ),
     }),
     tool({
       name: 'list_tools',
