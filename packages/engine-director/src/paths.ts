@@ -185,9 +185,9 @@ export function shapeOutlines(
 
 const OP_LABELS: Record<PathOp, string> = {
   unite: 'Unite shapes',
-  subtract: 'Subtract front',
+  subtract: 'Subtract front shapes',
   intersect: 'Intersect shapes',
-  exclude: 'Exclude overlap',
+  exclude: 'Exclude shape overlap',
 };
 
 /** The smallest side of a path's box, so a flat result still has one. */

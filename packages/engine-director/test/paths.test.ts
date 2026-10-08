@@ -174,7 +174,7 @@ describe('combining shapes', () => {
       width: expect.closeTo(0.2, 3),
       height: expect.closeTo(0.4, 3),
     });
-    const [outline] = values?.path as PathData;
+    const [outline] = (values?.path ?? []) as PathData;
     expect(outline.points.some((point) => point.in || point.out)).toBe(true);
     // More than the square's four corners: where the bite begins and ends.
     expect(outline.points.length).toBeGreaterThan(4);
