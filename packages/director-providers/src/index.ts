@@ -18,6 +18,8 @@ export type {
   PhotoAccess,
   PhotoOpening,
   PhotoView,
+  RecentWork,
+  RecentWorks,
   RecipeBook,
   SavedRecipe,
   Taken,

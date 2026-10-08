@@ -9,6 +9,7 @@ import { layerTools } from './layer';
 import { photoTools } from './photos';
 import { placeTools } from './place';
 import { readTools } from './read';
+import { recentTools } from './recent';
 import { recipeTools } from './recipes';
 import { retouchTools } from './retouch';
 import { vectorTools } from './vectors';
@@ -33,5 +34,6 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...areaTools(deps),
     ...recipeTools(deps),
     ...photoTools(deps),
+    ...recentTools(deps),
   ],
 });

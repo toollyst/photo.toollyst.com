@@ -1059,6 +1059,50 @@ describe('duplicating and renaming', () => {
   });
 });
 
+describe('works edited before', () => {
+  test('finds yesterday’s photo and opens it', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'ask');
+    const listed = (await call('list_recent', { name: null, limit: null }))
+      .data as unknown as {
+      today: string;
+      works: { workId: string; name: string; edited: string }[];
+    };
+    expect(listed.works.map((work) => work.name)).toEqual([
+      'rooftop.jpg',
+      'Spring menu',
+      'image.png',
+    ]);
+    expect(listed.works[0]).toMatchObject({ editedBy: 'Claude' });
+    const byName = (await call('list_recent', { name: 'MENU', limit: 1 }))
+      .data as unknown as { works: { workId: string; canvas?: boolean }[] };
+    expect(byName.works).toEqual([
+      expect.objectContaining({ workId: 'work-menu', canvas: true }),
+    ]);
+
+    // Opening needs more than looking.
+    const asked = await call('open_recent', { workId: 'work-rooftop' });
+    expect(asked.result.isError).toBe(true);
+    const { call: open } = await connect(window, 'propose');
+    const opened = await open('open_recent', { workId: 'work-rooftop' });
+    expect(opened.data).toEqual({ photoId: 'work-rooftop' });
+    expect(window.activeId).toBe('work-rooftop');
+    const again = (await open('list_recent', { name: 'rooftop', limit: null }))
+      .data as unknown as { works: { open?: boolean }[] };
+    expect(again.works[0].open).toBe(true);
+  });
+
+  test('says when the person has to pick the photo again', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'propose');
+    const opened = await call('open_recent', { workId: 'work-pasted' });
+    expect(opened.data).toMatchObject({ photoId: null });
+    expect(String(opened.data.waiting)).toMatch(/pick/);
+    const none = await call('open_recent', { workId: 'nothing' });
+    expect(none.result.isError).toBe(true);
+  });
+});
+
 describe('the finished file', () => {
   test('comes back as an embedded file, for an agent that may look', async () => {
     const window = createMemoryWindow();
