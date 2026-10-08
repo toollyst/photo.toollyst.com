@@ -9,6 +9,10 @@ const filled = (values: Record<string, unknown>) => values.shape !== 'line';
 const gradient = (values: Record<string, unknown>) =>
   filled(values) && values.fillStyle === 'gradient';
 
+const twoColors = (values: Record<string, unknown>) =>
+  filled(values) &&
+  (values.fillStyle === 'gradient' || values.fillStyle === 'radial');
+
 const pointed = (values: Record<string, unknown>) =>
   values.shape === 'polygon' || values.shape === 'star';
 
@@ -65,6 +69,7 @@ export const shape = defineLayer({
       options: [
         { value: 'solid', label: 'Color' },
         { value: 'gradient', label: 'Gradient' },
+        { value: 'radial', label: 'Radial' },
       ],
       visible: filled,
     }),
@@ -78,7 +83,7 @@ export const shape = defineLayer({
       label: 'Gradient end',
       default: '#3366ff',
       alpha: true,
-      visible: gradient,
+      visible: twoColors,
     }),
     fillAngle: prop.number({
       label: 'Gradient angle',

@@ -10,6 +10,7 @@
  * it from anywhere, but never import the app (`@/src`) or `@photo/engine-tools` from here.
  */
 
+export { type Affine, applyAffine, invertAffine } from './core/affine';
 export {
   AREA_OPS,
   type Area,
@@ -82,14 +83,11 @@ export {
   type PathOp,
 } from './core/path-ops';
 export {
-  type Affine,
-  applyAffine,
   applyHomography,
   cornersOnImage,
   flipPlacement,
   type Homography,
   identityWarp,
-  invertAffine,
   invertHomography,
   isConvexQuad,
   isDistorted,

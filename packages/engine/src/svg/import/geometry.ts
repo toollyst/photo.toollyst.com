@@ -1,3 +1,14 @@
+import {
+  type Affine,
+  affinePoint,
+  IDENTITY_AFFINE,
+  multiplyAffine,
+  rotateAffine,
+  scaleAffine,
+  skewXAffine,
+  skewYAffine,
+  translateAffine,
+} from '../../core/affine';
 import type {
   PathData,
   PathPoint,
@@ -6,52 +17,10 @@ import type {
 } from '../../core/vector-path';
 
 /*
- * SVG geometry for reading files: transforms as matrices, and path data
+ * SVG geometry for reading files: transforms as affine maps, and path data
  * (`d`) as anchor points with curve handles, arcs and quadratic curves as
  * cubic ones.
  */
-
-/** [a, b, c, d, e, f]: x' = a·x + c·y + e, y' = b·x + d·y + f. */
-export type Matrix = [number, number, number, number, number, number];
-
-export const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
-
-/** `m` after `n`: a point goes through `n` first. */
-export function multiply(m: Matrix, n: Matrix): Matrix {
-  return [
-    m[0] * n[0] + m[2] * n[1],
-    m[1] * n[0] + m[3] * n[1],
-    m[0] * n[2] + m[2] * n[3],
-    m[1] * n[2] + m[3] * n[3],
-    m[0] * n[4] + m[2] * n[5] + m[4],
-    m[1] * n[4] + m[3] * n[5] + m[5],
-  ];
-}
-
-export const applyMatrix = (m: Matrix, { x, y }: PathXY): PathXY => ({
-  x: m[0] * x + m[2] * y + m[4],
-  y: m[1] * x + m[3] * y + m[5],
-});
-
-/** How much a matrix scales lengths, on average: for stroke widths and font sizes. */
-export const matrixScale = (m: Matrix) =>
-  Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
-
-/**
- * A matrix as a box's turn and its sides' scales, when it has no skew
- * (its two axes stay square to each other); null otherwise.
- */
-export function decompose(
-  m: Matrix,
-): { rotation: number; sx: number; sy: number } | null {
-  const sx = Math.hypot(m[0], m[1]);
-  const sy = Math.hypot(m[2], m[3]);
-  if (!sx || !sy) return null;
-  const dot = (m[0] * m[2] + m[1] * m[3]) / (sx * sy);
-  // A mirror (negative determinant) can't be a box's turn either.
-  if (Math.abs(dot) > 1e-6 || m[0] * m[3] - m[1] * m[2] < 0) return null;
-  return { rotation: Math.atan2(m[1], m[0]), sx, sy };
-}
 
 const NUMBER = /[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi;
 
@@ -59,49 +28,41 @@ const NUMBER = /[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi;
 export const numbersOf = (text: string) =>
   (text.match(NUMBER) ?? []).map(Number);
 
-/** A `transform` attribute as one matrix. */
-export function parseTransform(value: string | undefined): Matrix {
-  let matrix = IDENTITY;
+/** A `transform` attribute as one affine map. */
+export function parseTransform(value: string | undefined): Affine {
+  let matrix = IDENTITY_AFFINE;
   if (!value) return matrix;
   for (const [, name, args] of value.matchAll(/(\w+)\s*\(([^)]*)\)/g)) {
     const n = numbersOf(args);
-    let next: Matrix | null = null;
+    let next: Affine | null = null;
     switch (name) {
       case 'matrix':
-        if (n.length === 6) next = n as Matrix;
+        if (n.length === 6) next = n as Affine;
         break;
       case 'translate':
-        next = [1, 0, 0, 1, n[0] ?? 0, n[1] ?? 0];
+        next = translateAffine(n[0] ?? 0, n[1] ?? 0);
         break;
       case 'scale':
-        next = [n[0] ?? 1, 0, 0, n[1] ?? n[0] ?? 1, 0, 0];
+        next = scaleAffine(n[0] ?? 1, n[1] ?? n[0] ?? 1);
         break;
-      case 'rotate': {
-        const angle = ((n[0] ?? 0) * Math.PI) / 180;
-        const cos = Math.cos(angle);
-        const sin = Math.sin(angle);
-        const [cx = 0, cy = 0] = n.slice(1);
-        next = multiply(
-          multiply([1, 0, 0, 1, cx, cy], [cos, sin, -sin, cos, 0, 0]),
-          [1, 0, 0, 1, -cx, -cy],
-        );
+      case 'rotate':
+        next = rotateAffine(n[0] ?? 0, n[1] ?? 0, n[2] ?? 0);
         break;
-      }
       case 'skewX':
-        next = [1, 0, Math.tan(((n[0] ?? 0) * Math.PI) / 180), 1, 0, 0];
+        next = skewXAffine(n[0] ?? 0);
         break;
       case 'skewY':
-        next = [1, Math.tan(((n[0] ?? 0) * Math.PI) / 180), 0, 1, 0, 0];
+        next = skewYAffine(n[0] ?? 0);
         break;
     }
-    if (next) matrix = multiply(matrix, next);
+    if (next) matrix = multiplyAffine(matrix, next);
   }
   return matrix;
 }
 
 /** A path with every point and handle put through `m`. */
-export function transformPath(path: PathData, m: Matrix): PathData {
-  const map = (p: PathXY) => applyMatrix(m, p);
+export function transformPath(path: PathData, m: Affine): PathData {
+  const map = (p: PathXY) => affinePoint(m, p);
   return path.map(({ closed, points }) => ({
     closed,
     points: points.map((point) => ({

@@ -308,6 +308,49 @@ describe('importSvgLayers', () => {
     });
   });
 
+  it('keeps clip paths as vector masks, and radial gradients as radial fills', () => {
+    const clipped = readSvg(`<svg width="200" height="100">
+      <defs>
+        <clipPath id="left"><rect x="0" y="0" width="100" height="100"/></clipPath>
+        <radialGradient id="glow"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
+      </defs>
+      <g id="Clipped" clip-path="url(#left)">
+        <circle cx="100" cy="50" r="50" fill="url(#glow)" clip-path="url(#left)"/>
+      </g>
+    </svg>`);
+    expect(clipped.skipped).toEqual([]);
+    const edit = importSvgLayers(EMPTY, clipped, {
+      frame: FRAME,
+      name: 'logo',
+    });
+    if (!edit) throw new Error('nothing came in');
+    const after = settle(EMPTY, edit);
+    // The left half of the drawing is the left half of the picture, in its 0–1 units.
+    const mask = {
+      mask: 'path',
+      maskFeather: 0,
+      maskPath: [
+        {
+          closed: true,
+          points: [
+            { x: 0, y: 0 },
+            { x: 0.5, y: 0 },
+            { x: 0.5, y: 1 },
+            { x: 0, y: 1 },
+          ],
+        },
+      ],
+    };
+    expect(after.steps[0].values).toEqual({ opacity: 100, ...mask });
+    expect(after.steps[1].values).toMatchObject({
+      shape: 'ellipse',
+      fillStyle: 'radial',
+      fill: '#ffffff',
+      fillEnd: '#000000',
+      ...mask,
+    });
+  });
+
   it('maps font families to fonts the editor has', () => {
     expect(fontForFamily("'Playfair Display', serif")).toBe(
       'g:Playfair Display',

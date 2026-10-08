@@ -19,7 +19,8 @@ import { pathFits, turnedPlacement } from './text-path';
 /*
  * An SVG drawing (engine `readSvg`) put on a photo as layers: each of its
  * groups a layer (a board) on top, its paths as path layers, rectangles and
- * ellipses as shapes, text as text, pictures as Pixels. The drawing is
+ * ellipses as shapes, text as text, pictures as Pixels, each clip path
+ * as its layer's (or its group's) vector mask. The drawing is
  * fitted into the picture the layers draw on, kept in proportion and
  * centred. Pictures need their files kept as assets first (by the window):
  * `assets` maps each picture's `href` to its asset id; any without one is
@@ -74,12 +75,15 @@ function fillValues(paint: SvgPaint | null): {
     };
   }
   return {
-    values: {
-      fillStyle: 'gradient',
-      fill: paint.from,
-      fillEnd: paint.to,
-      fillAngle: Math.round(paint.angle),
-    },
+    values:
+      paint.kind === 'radial'
+        ? { fillStyle: 'radial', fill: paint.from, fillEnd: paint.to }
+        : {
+            fillStyle: 'gradient',
+            fill: paint.from,
+            fillEnd: paint.to,
+            fillAngle: Math.round(paint.angle),
+          },
     opacity: paint.opacity,
   };
 }
@@ -125,15 +129,29 @@ export function importSvgLayers(
     x: p.x * scale + ox,
     y: p.y * scale + oy,
   });
-  const toFrame = (path: PathData): PathData =>
+  // Every point and handle through `map`.
+  const mapped = (path: PathData, map: (p: PathXY) => PathXY): PathData =>
     path.map(({ closed, points }) => ({
       closed,
       points: points.map((point) => ({
-        ...at(point),
-        ...(point.in ? { in: at(point.in) } : {}),
-        ...(point.out ? { out: at(point.out) } : {}),
+        ...map(point),
+        ...(point.in ? { in: map(point.in) } : {}),
+        ...(point.out ? { out: map(point.out) } : {}),
       })),
     }));
+  const toFrame = (path: PathData) => mapped(path, at);
+  /** A clip path as a vector mask: hard-edged, in 0–1 of the picture. */
+  const maskOf = (clip: PathData | undefined): FormValues =>
+    clip
+      ? {
+          mask: 'path',
+          maskPath: mapped(clip, (p) => {
+            const q = at(p);
+            return { x: q.x / frame.width, y: q.y / frame.height };
+          }),
+          maskFeather: 0,
+        }
+      : {};
 
   const pathStep = (
     item: Extract<SvgItem, { type: 'path' | 'shape' }>,
@@ -167,6 +185,13 @@ export function importSvgLayers(
   };
 
   const stepFor = (item: SvgItem): Pick<Step, 'toolId' | 'values'> | null => {
+    const step = drawnStep(item);
+    return step && item.clip
+      ? { ...step, values: { ...step.values, ...maskOf(item.clip) } }
+      : step;
+  };
+
+  const drawnStep = (item: SvgItem): Pick<Step, 'toolId' | 'values'> | null => {
     switch (item.type) {
       case 'path': {
         const values = pathStep(item, item.path);
@@ -293,7 +318,10 @@ export function importSvgLayers(
       {
         id: crypto.randomUUID(),
         toolId: BOARD_TOOL,
-        values: { opacity: Math.round(group.opacity * 100) },
+        values: {
+          opacity: Math.round(group.opacity * 100),
+          ...maskOf(group.clip),
+        },
         enabled: true,
         groupId,
       },

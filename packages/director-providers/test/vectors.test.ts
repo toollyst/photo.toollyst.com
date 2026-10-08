@@ -179,7 +179,7 @@ describe('open_image with an SVG', () => {
   const SVG = `<svg width="400" height="200">
     <g id="Logo"><rect width="100" height="50" fill="red"/><circle cx="200" cy="100" r="40" fill="blue"/></g>
     <image width="10" height="10" href="data:image/png;base64,AAAA"/>
-    <g clip-path="url(#c)"><path d="M0 0 L10 0 L5 5 Z"/></g>
+    <g mask="url(#m)"><path d="M0 0 L10 0 L5 5 Z"/></g>
   </svg>`;
 
   test('opens a drawing as a new photo, at once', async () => {
@@ -193,7 +193,7 @@ describe('open_image with an SVG', () => {
     });
     expect(opened.data.photoId).toBe('logo.svg');
     expect(opened.data.layerIds).toHaveLength(2);
-    expect(opened.data.skipped).toContain('clip paths');
+    expect(opened.data.skipped).toContain('masks');
     expect(window.canvases.get('logo.svg')).toMatchObject({
       width: 400,
       height: 200,

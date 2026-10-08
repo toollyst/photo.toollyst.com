@@ -89,6 +89,19 @@ describe('the Korean set', () => {
     expect(disagree).toEqual([]);
   });
 
+  it('says what an SVG file leaves out', () => {
+    // The editor says the engine's `skipped` phrases through `translate`.
+    const reader = readFileSync(
+      join(PACKAGES, 'engine', 'src', 'svg', 'import', 'read.ts'),
+      'utf8',
+    );
+    const phrases = [...reader.matchAll(/this\.skip\(\s*'([^']*)'/g)].map(
+      (match) => match[1],
+    );
+    expect(phrases.length).toBeGreaterThan(5);
+    expect(phrases.filter((phrase) => !(phrase in ko))).toEqual([]);
+  });
+
   it('leaves no text empty', () => {
     const empty = Object.entries(ko)
       .filter(([, korean]) => !korean.trim())

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { applyAffine } from '../../src/core/affine';
 import { clampPlacement } from '../../src/core/geometry';
 import {
-  applyAffine,
   applyHomography,
   cornersOnImage,
   flipPlacement,

@@ -86,8 +86,10 @@ export const editorPhoto: Messages = {
   masks: '마스크',
   'filters (blurs, shadows)': '필터(흐림, 그림자)',
   'pattern fills': '패턴 채우기',
-  'radial gradients (their first color is kept)':
-    '원형 그라디언트(첫 색만 남김)',
+  'clip paths within clip paths (the inner one is kept)':
+    '클리핑 패스 안의 클리핑 패스(안쪽 것만 남김)',
+  'radial gradients off the middle (drawn from the middle)':
+    '가운데를 벗어난 방사형 그라디언트(가운데에서 시작)',
   'gradients with more than two colors (their first and last are kept)':
     '세 가지 이상 색의 그라디언트(처음과 끝 색만 남김)',
   'linked pictures (only pictures inside the file come in)':

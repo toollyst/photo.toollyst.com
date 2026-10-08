@@ -219,7 +219,7 @@ const DRAWING = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100
     <circle cx="150" cy="50" r="30" fill="#0000ff"/>
   </g>
   <text x="20" y="90" font-family="Inter" font-size="16" fill="#000000">Hello</text>
-  <g clip-path="url(#c)"><path d="M0 0 L10 0 L5 5 Z"/></g>
+  <g mask="url(#m)"><path d="M0 0 L10 0 L5 5 Z"/></g>
 </svg>`;
 
 const svgFile = (name = 'logo.svg'): TestFile => ({
@@ -234,18 +234,18 @@ test('opening an SVG file makes a canvas with its drawing as layers', async ({
   await page.goto('/');
   await openWithPicker(page, [svgFile()]);
   const { stepsPanel } = ui(page);
-  // A layer per top-level group: the logo, the text, the clipped path.
+  // A layer per top-level group: the logo, the text, the masked path.
   await expect(stepsPanel.getByRole('button', { name: /^Logo/ })).toHaveCount(
     1,
   );
   const listed = await layers(page);
   expect(listed).toContain('layer:shape');
   expect(listed).toContain('layer:text');
-  // The clip path did not come in, and the person is told.
+  // The mask did not come in, and the person is told.
   await expect(
     page.getByText('Some of logo.svg did not come in'),
   ).toBeVisible();
-  await expect(page.getByText(/clip paths/)).toBeVisible();
+  await expect(page.getByText(/masks/)).toBeVisible();
 });
 
 test('dropping an SVG on the canvas opens it as layers too', async ({
@@ -268,7 +268,7 @@ test('an agent brings SVG markup in as a new photo, or onto one as proposed laye
     photoId: null,
   });
   expect(opened.data.layerIds).toHaveLength(3);
-  expect(opened.data.skipped).toContain('clip paths');
+  expect(opened.data.skipped).toContain('masks');
   await expect(ui(page).photoRows).toHaveCount(2);
 
   const listed = await callTool(page, 'list_photos', {}, 'ask');
