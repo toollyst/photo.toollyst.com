@@ -286,24 +286,15 @@ importers:
       '@photo/editor-assistant':
         specifier: workspace:*
         version: link:../editor-assistant
-      '@photo/editor-canvas':
+      '@photo/editor-beginner':
         specifier: workspace:*
-        version: link:../editor-canvas
-      '@photo/editor-layers':
+        version: link:../editor-beginner
+      '@photo/editor-home':
         specifier: workspace:*
-        version: link:../editor-layers
-      '@photo/editor-photos':
-        specifier: workspace:*
-        version: link:../editor-photos
-      '@photo/editor-properties':
-        specifier: workspace:*
-        version: link:../editor-properties
+        version: link:../editor-home
       '@photo/editor-samples':
         specifier: workspace:*
         version: link:../editor-samples
-      '@photo/editor-tools':
-        specifier: workspace:*
-        version: link:../editor-tools
       '@photo/platform-desktop':
         specifier: workspace:*
         version: link:../platform-desktop
@@ -329,33 +320,24 @@ importers:
 
   packages/distribution-web:
     dependencies:
+      '@photo/ai-scene':
+        specifier: workspace:*
+        version: link:../ai-scene
       '@photo/editor':
         specifier: workspace:*
         version: link:../editor
       '@photo/editor-assistant':
         specifier: workspace:*
         version: link:../editor-assistant
-      '@photo/editor-canvas':
+      '@photo/editor-beginner':
         specifier: workspace:*
-        version: link:../editor-canvas
-      '@photo/editor-layers':
+        version: link:../editor-beginner
+      '@photo/editor-home':
         specifier: workspace:*
-        version: link:../editor-layers
-      '@photo/editor-photos':
-        specifier: workspace:*
-        version: link:../editor-photos
-      '@photo/editor-properties':
-        specifier: workspace:*
-        version: link:../editor-properties
-      '@photo/editor-quick':
-        specifier: workspace:*
-        version: link:../editor-quick
+        version: link:../editor-home
       '@photo/editor-samples':
         specifier: workspace:*
         version: link:../editor-samples
-      '@photo/editor-tools':
-        specifier: workspace:*
-        version: link:../editor-tools
       '@photo/locale-ko':
         specifier: workspace:*
         version: link:../locale-ko

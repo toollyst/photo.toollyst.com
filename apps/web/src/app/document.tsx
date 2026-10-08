@@ -37,11 +37,10 @@ export const rootMetadata = (locale: Locale): Metadata => ({
   verification: siteVerification(),
 });
 
+// Dark only in release 1, as the studio is (the design's background).
 export const rootViewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
-  ],
+  themeColor: '#0e0e12',
+  colorScheme: 'dark',
 };
 
 export function RootDocument({
@@ -55,7 +54,11 @@ export function RootDocument({
   children: ReactNode;
 }>) {
   return (
-    <html lang={locale} suppressHydrationWarning className="h-full antialiased">
+    <html
+      lang={locale}
+      suppressHydrationWarning
+      className="dark h-full antialiased"
+    >
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link

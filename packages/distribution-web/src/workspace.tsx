@@ -1,30 +1,29 @@
 'use client';
 
-import { registerPanels, WorkspaceShell } from '@photo/editor';
-import { canvasPanel } from '@photo/editor-canvas';
-import { layersPanel } from '@photo/editor-layers';
-import { photosPanel } from '@photo/editor-photos';
-import { propertiesPanel } from '@photo/editor-properties';
-import { quickPanel } from '@photo/editor-quick';
-import { samplesPanel } from '@photo/editor-samples';
-import { toolsPanel } from '@photo/editor-tools';
-import { workspaceAds } from './ads';
-import { desktopAppPanel } from './desktop-app';
+import {
+  handleMakeOne,
+  registerPanels,
+  StudioShell,
+  useLocalePath,
+} from '@photo/editor';
+import { useHostNavigate } from '@photo/editor/host';
+import { beginnerPanel } from '@photo/editor-beginner';
+import {
+  cdnSampleSource,
+  homePanel,
+  registerSampleSource,
+} from '@photo/editor-home';
+import { samplePanel } from '@photo/editor-samples';
+import { useEffect } from 'react';
 
-// The workspace's panels, one line each, in the order of the Windows menu,
-// the phone's tabs and the shortcuts list. A new panel is a package and a
-// line here. Registered in the client's module graph, before the shell
+import { DESKTOP_APP_PATH, desktopAppPanel } from './desktop-app';
+
+// The studio as the web ships it (docs/release-plan.md): Home with the Mac
+// app at its top, the editor and a sample's card and replay. The AI is the
+// desktop app's. Registered in the client's module graph, before the shell
 // renders (on the server too: this module is part of the page's client code).
-registerPanels([
-  photosPanel,
-  canvasPanel,
-  layersPanel,
-  toolsPanel,
-  propertiesPanel,
-  quickPanel,
-  samplesPanel,
-  desktopAppPanel,
-]);
+registerPanels([homePanel, beginnerPanel, samplePanel, desktopAppPanel]);
+registerSampleSource(cdnSampleSource);
 
 // Test builds put an MCP client of the window's Director on the page
 // (apps/web/test-e2e). A plain web build never loads the Director: outside
@@ -36,9 +35,17 @@ if (process.env.NEXT_PUBLIC_E2E === 'true' && typeof window !== 'undefined') {
 }
 
 /**
- * The workspace as the web ships it: every panel, and the web's ad in the
- * shell's ad places. `children` is the route's own content, on the Start tab.
+ * The studio as the web ships it. `children` is the route's own text (the
+ * site's Start, a tool's page), on Home under the cards. Ads wait for their
+ * place (docs/release-plan.md §5), and a sample's "Make one with my photo"
+ * goes to the Mac app's page.
  */
 export function Workspace({ children }: { children: React.ReactNode }) {
-  return <WorkspaceShell ads={workspaceAds()}>{children}</WorkspaceShell>;
+  const navigate = useHostNavigate();
+  const path = useLocalePath();
+  useEffect(
+    () => handleMakeOne(() => navigate(path(DESKTOP_APP_PATH))),
+    [navigate, path],
+  );
+  return <StudioShell>{children}</StudioShell>;
 }

@@ -12,15 +12,12 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@photo/ai-scene": "workspace:*",
     "@photo/editor": "workspace:*",
     "@photo/editor-assistant": "workspace:*",
-    "@photo/editor-canvas": "workspace:*",
-    "@photo/editor-layers": "workspace:*",
-    "@photo/editor-photos": "workspace:*",
-    "@photo/editor-properties": "workspace:*",
-    "@photo/editor-quick": "workspace:*",
+    "@photo/editor-beginner": "workspace:*",
+    "@photo/editor-home": "workspace:*",
     "@photo/editor-samples": "workspace:*",
-    "@photo/editor-tools": "workspace:*",
     "@photo/locale-ko": "workspace:*",
     "@photo/platform-web": "workspace:*",
     "@photo/ui": "workspace:*",
