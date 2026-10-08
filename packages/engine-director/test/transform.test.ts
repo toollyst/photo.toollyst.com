@@ -2,26 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addBoard,
-  type Edit,
   type PhotoDocument,
   placedBounds,
   placedBox,
-  settle,
   transformBox,
   transformSteps,
   turnedBounds,
 } from '../src';
-
-const EMPTY: PhotoDocument = {
-  steps: [],
-  groups: {},
-  selection: { kind: 'output' },
-};
-
-const after = <R>(photo: PhotoDocument, edit: Edit<R> | null) => {
-  if (!edit) throw new Error('nothing to do');
-  return settle(photo, edit);
-};
+import { after, EMPTY } from './fixtures';
 
 /** A shape on a layer of its own, at x, y with the size given. */
 function shape(

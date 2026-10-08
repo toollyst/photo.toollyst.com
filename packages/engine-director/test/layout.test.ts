@@ -2,26 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addBoard,
-  type Edit,
   insertStep,
   type LayoutItem,
   layoutFindings,
-  type PhotoDocument,
   placedItems,
-  settle,
   toggleStep,
 } from '../src';
-
-const EMPTY: PhotoDocument = {
-  steps: [],
-  groups: {},
-  selection: { kind: 'output' },
-};
-
-const after = <R>(photo: PhotoDocument, edit: Edit<R> | null) => {
-  if (!edit) throw new Error('nothing to do');
-  return settle(photo, edit);
-};
+import { after, EMPTY } from './fixtures';
 
 const box = (x: number, y: number, width: number, height: number) => ({
   x,

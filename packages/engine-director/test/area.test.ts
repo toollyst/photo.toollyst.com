@@ -14,34 +14,21 @@ import {
   clearArea,
   copyArea,
   copyPlan,
-  type Edit,
   eraseInArea,
   erasePlan,
   featherArea,
   fillArea,
   invertArea,
   maskWithArea,
-  type PhotoDocument,
   sameArea,
   selectArea,
-  settle,
   simpleAreaMask,
 } from '../src';
+import { after as apply, EMPTY } from './fixtures';
 
 const lib = paper as unknown as Paper;
 const combine: Combine = (op, outlines) => combinePaths(lib, op, outlines);
 const FRAME = { width: 1000, height: 500 };
-
-const EMPTY: PhotoDocument = {
-  steps: [],
-  groups: {},
-  selection: { kind: 'output' },
-};
-
-const apply = <R>(photo: PhotoDocument, edit: Edit<R> | null) => {
-  if (!edit) throw new Error('nothing to do');
-  return settle(photo, edit);
-};
 
 const RECT = {
   kind: 'rect' as const,

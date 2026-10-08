@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  addLayer,
   BOARD_TOOL,
   drawsVectors,
   insertStep,
@@ -9,20 +8,11 @@ import {
   type PhotoDocument,
   settle,
 } from '../src';
+import { add as added, EMPTY, tools } from './fixtures';
 
-const EMPTY: PhotoDocument = {
-  steps: [],
-  groups: {},
-  selection: { kind: 'output' },
-};
-
-const tools = (photo: PhotoDocument) => photo.steps.map((step) => step.toolId);
-
-function add(photo: PhotoDocument, toolId: string, name = 'Text') {
-  const edit = addLayer(photo, { toolId, name }, []);
-  if (!edit) throw new Error('nothing to do');
-  return settle(photo, edit);
-}
+/** A layer added where the selection puts it. */
+const add = (photo: PhotoDocument, toolId: string) =>
+  added(photo, toolId, { onSelected: true });
 
 describe('addLayer', () => {
   it('gives text a layer of its own, named for it', () => {
@@ -36,7 +26,7 @@ describe('addLayer', () => {
 
   it('puts what is added next on the selected layer', () => {
     const one = add(EMPTY, 'layer:text');
-    const two = add(one, 'layer:shape', 'Shape');
+    const two = add(one, 'layer:shape');
     expect(tools(two)).toEqual([BOARD_TOOL, 'layer:text', 'layer:shape']);
     expect(Object.keys(two.groups)).toHaveLength(1);
   });
@@ -58,7 +48,6 @@ describe('addLayer', () => {
     const photo = add(
       settle(EMPTY, { ...edit, selection: { kind: 'output' } }),
       'layer:tone',
-      'Tone',
     );
     expect(photo.groups).toEqual({});
     expect(tools(photo)).toEqual(['layer:tone', 'compress-image']);
@@ -69,7 +58,7 @@ describe('drawsVectors', () => {
   it('is true once a shape or a path is on, and not for text alone', () => {
     const text = add(EMPTY, 'layer:text');
     expect(drawsVectors(text)).toBe(false);
-    const shape = add(text, 'layer:shape', 'Shape');
+    const shape = add(text, 'layer:shape');
     expect(drawsVectors(shape)).toBe(true);
     const hidden: PhotoDocument = {
       ...shape,

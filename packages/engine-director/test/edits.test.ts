@@ -27,12 +27,7 @@ import {
   ungroup,
   updateStepValues,
 } from '../src';
-
-const EMPTY: PhotoDocument = {
-  steps: [],
-  groups: {},
-  selection: { kind: 'output' },
-};
+import { EMPTY, tools } from './fixtures';
 
 /** Nothing below may change the document it is given. */
 function frozen<T>(value: T): T {
@@ -58,8 +53,6 @@ const add = (photo: PhotoDocument, toolId: string, index?: number) =>
       others: [],
     }),
   );
-
-const tools = (photo: PhotoDocument) => photo.steps.map((step) => step.toolId);
 
 const nameOf = (toolId: string) => getTool(toolId)?.name ?? '';
 

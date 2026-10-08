@@ -13,12 +13,7 @@ import {
   type PhotoDocument,
   settle,
 } from '../src';
-
-const EMPTY: PhotoDocument = {
-  steps: [],
-  groups: {},
-  selection: { kind: 'output' },
-};
+import { EMPTY } from './fixtures';
 
 const dot = (
   x: number,

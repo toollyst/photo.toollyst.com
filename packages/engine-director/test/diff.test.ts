@@ -2,27 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import {
   diffDocuments,
-  type Edit,
   groupIntoBoard,
   insertStep,
   moveStep,
   type PhotoDocument,
   removeStep,
-  settle,
   toggleStep,
   updateStepValues,
 } from '../src';
-
-const EMPTY: PhotoDocument = {
-  steps: [],
-  groups: {},
-  selection: { kind: 'output' },
-};
-
-const after = <R>(photo: PhotoDocument, edit: Edit<R> | null) => {
-  if (!edit) throw new Error('nothing to do');
-  return settle(photo, edit);
-};
+import { after, EMPTY } from './fixtures';
 
 /** A tool on top by itself (nothing selected, so not joined to the one below). */
 const add = (photo: PhotoDocument, toolId: string) => {

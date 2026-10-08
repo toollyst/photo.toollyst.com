@@ -1,24 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  addBoard,
-  alignSteps,
-  type Edit,
-  type PhotoDocument,
-  placedBox,
-  settle,
-} from '../src';
-
-const EMPTY: PhotoDocument = {
-  steps: [],
-  groups: {},
-  selection: { kind: 'output' },
-};
-
-const after = <R>(photo: PhotoDocument, edit: Edit<R> | null) => {
-  if (!edit) throw new Error('nothing to do');
-  return settle(photo, edit);
-};
+import { addBoard, alignSteps, type PhotoDocument, placedBox } from '../src';
+import { after, EMPTY } from './fixtures';
 
 /** A shape on a layer of its own, at x, y with the size given. */
 function shape(photo: PhotoDocument, x: number, y: number, size = 0.1) {

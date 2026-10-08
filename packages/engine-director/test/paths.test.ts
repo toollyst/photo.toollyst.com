@@ -1,9 +1,13 @@
-import { combinePaths, type Paper, type PathData } from '@photo/engine';
+import {
+  combinePaths,
+  type FormValues,
+  type Paper,
+  type PathData,
+} from '@photo/engine';
 import paper from 'paper/dist/paper-core.js';
 import { describe, expect, it } from 'vitest';
 
 import {
-  addLayer,
   BOARD_TOOL,
   convertToPath,
   isCombinable,
@@ -12,28 +16,14 @@ import {
   settle,
   shapeOutlines,
 } from '../src';
+import { EMPTY, layered, tools } from './fixtures';
 
 const lib = paper as unknown as Paper;
 const FRAME = { width: 1000, height: 500 };
 
-const EMPTY: PhotoDocument = {
-  steps: [],
-  groups: {},
-  selection: { kind: 'output' },
-};
-
 /** A shape on a layer of its own, with nothing selected after. */
-function shape(photo: PhotoDocument, values: Record<string, unknown>) {
-  const edit = addLayer(
-    { ...photo, selection: { kind: 'output' } },
-    { toolId: 'layer:shape', values, name: 'Shape' },
-    [],
-  );
-  if (!edit) throw new Error('nothing to do');
-  return { photo: settle(photo, edit), id: edit.result };
-}
-
-const tools = (photo: PhotoDocument) => photo.steps.map((step) => step.toolId);
+const shape = (photo: PhotoDocument, values: FormValues) =>
+  layered(photo, 'layer:shape', { values });
 
 describe('convertToPath', () => {
   it('turns a shape into a path that keeps its box and look, as one edit', () => {
