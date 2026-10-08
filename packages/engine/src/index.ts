@@ -11,6 +11,20 @@
  */
 
 export {
+  AREA_OPS,
+  type Area,
+  type AreaOp,
+  type AreaPart,
+  type AreaShape,
+  DEFAULT_TOLERANCE,
+  isVectorArea,
+  MAX_AREA_FEATHER,
+  MAX_AREA_PARTS,
+  normalizeArea,
+  normalizeAreaShape,
+  VECTOR_AREA_KINDS,
+} from './core/area';
+export {
   CURVE_CHANNELS,
   curveFunction,
   isLinearCurve,
@@ -116,6 +130,10 @@ export {
   renderEngine,
 } from './render/client';
 export type {
+  AreaDraw,
+  AreaJob,
+  AreaReport,
+  AreaShapeJob,
   BakeReport,
   DocumentReport,
   FrameKey,

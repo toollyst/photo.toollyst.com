@@ -1,6 +1,6 @@
 import { placementBox } from '../core/geometry';
 import type { Size } from '../core/types';
-import { tracePath } from '../core/vector-path';
+import { type PathData, tracePath } from '../core/vector-path';
 import { getLayerSpec } from '../layers';
 import { layerSchema } from '../layers/define';
 import type { path } from '../layers/path/spec';
@@ -228,6 +228,50 @@ export const groupMarkup = (opacity: number, parts: string[]) =>
   opacity <= 0 || !parts.join('')
     ? ''
     : `<g${attrs({ opacity: opacity < 100 ? n(opacity / 100) : null })}>${parts.join('')}</g>`;
+
+/**
+ * Markup shown only inside `clip` (`svgPlan`'s SvgClip): a vector mask as a
+ * clip path; a clip by layers as a mask of what they draw, its color made
+ * white so the mask is their alpha, as the canvas clips by it.
+ */
+export function clippedMarkup(
+  clip:
+    | { type: 'path'; path: PathData }
+    | {
+        type: 'layers';
+        opacity: number;
+        layers: { kind: string; props: Record<string, unknown> }[];
+      },
+  body: string,
+  image: Size,
+  ids: SvgIds,
+): string {
+  if (!body) return '';
+  if (clip.type === 'path') {
+    const id = ids.next('clip');
+    const writer = new SvgPathWriter();
+    tracePath(writer, clip.path, (point) => ({
+      x: point.x * image.width,
+      y: point.y * image.height,
+    }));
+    return `<defs><clipPath${attrs({ id, clipPathUnits: 'userSpaceOnUse' })}><path${attrs({ d: writer.d, 'clip-rule': 'nonzero' })}/></clipPath></defs><g${attrs({ 'clip-path': `url(#${id})` })}>${body}</g>`;
+  }
+  const shape = groupMarkup(
+    clip.opacity,
+    clip.layers.map(
+      (layer) => vectorMarkup(layer.kind, layer.props, image, ids) ?? '',
+    ),
+  );
+  const id = ids.next('mask');
+  const white = ids.next('white');
+  const area = {
+    x: 0,
+    y: 0,
+    width: image.width,
+    height: image.height,
+  };
+  return `<defs><filter${attrs({ id: white, filterUnits: 'userSpaceOnUse', ...area })}><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/></filter><mask${attrs({ id, maskUnits: 'userSpaceOnUse', ...area })}><g${attrs({ filter: `url(#${white})` })}>${shape}</g></mask></defs><g${attrs({ mask: `url(#${id})` })}>${body}</g>`;
+}
 
 /** A picture placed at x, y (pixels), as base64 data. */
 export function imageMarkup(

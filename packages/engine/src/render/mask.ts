@@ -1,4 +1,5 @@
 import type { Line, Rect, Stroke } from '../core/types';
+import { type PathData, tracePath } from '../core/vector-path';
 import { cachedSubjectMask, maskCanvas } from '../layers/cutout/segment';
 import type { RenderContext } from '../layers/define';
 import { blurCanvas } from './blur';
@@ -14,9 +15,42 @@ export type MaskValues = {
   maskArea: Rect;
   maskLine: Line;
   maskStrokes: Stroke[];
+  maskLayer: string;
+  maskPath: PathData;
+  maskImage: string;
   maskFeather: number;
   maskInvert: boolean;
 };
+
+/**
+ * What masks that read something else draw from: a clipping mask the layer
+ * it clips by (drawn alone, the input's size, the caller's to close), a
+ * pixel mask an asset. Null when it is missing: the layer then shows.
+ */
+export type MaskSources = {
+  clip(id: string): Promise<ImageBitmap | null>;
+  asset(id: string): Promise<ImageBitmap | null>;
+};
+
+const NO_SOURCES: MaskSources = {
+  clip: async () => null,
+  asset: async () => null,
+};
+
+/** Fills a path in 0–1 units of a width × height picture, nonzero. */
+export function fillPath(
+  context: OffscreenCanvasRenderingContext2D,
+  path: PathData,
+  width: number,
+  height: number,
+) {
+  const outline = new Path2D();
+  tracePath(outline, path, (point) => ({
+    x: point.x * width,
+    y: point.y * height,
+  }));
+  context.fill(outline, 'nonzero');
+}
 
 /**
  * Draws brush strokes (0–1 points, sizes in % of the short side), in their
@@ -72,9 +106,23 @@ export async function maskOf(
   values: MaskValues,
   input: ImageBitmap,
   status: RenderContext['status'],
+  sources: MaskSources = NO_SOURCES,
 ): Promise<OffscreenCanvas | null> {
   if (values.mask === 'none') return null;
   const { width, height } = input;
+  // What the mask draws from, when it reads something else.
+  let from: ImageBitmap | null = null;
+  if (values.mask === 'layer') {
+    from = values.maskLayer ? await sources.clip(values.maskLayer) : null;
+    if (!from) return null;
+  }
+  if (values.mask === 'pixels') {
+    const pixels = values.maskImage
+      ? await sources.asset(values.maskImage)
+      : null;
+    if (!pixels) return null;
+    from = pixels;
+  }
   let [canvas, context] = createCanvas(width, height);
 
   switch (values.mask) {
@@ -126,6 +174,16 @@ export async function maskOf(
     case 'brush':
       paintStrokes(context, values.maskStrokes, width, height);
       break;
+    case 'path':
+      context.fillStyle = '#000';
+      fillPath(context, values.maskPath, width, height);
+      break;
+    case 'layer':
+    case 'pixels':
+      context.drawImage(from as ImageBitmap, 0, 0, width, height);
+      // A clip is drawn for this mask alone; an asset's pixels are kept.
+      if (values.mask === 'layer') from?.close();
+      break;
   }
 
   // A gradient is soft already; the others get the soft edge asked for.
@@ -142,7 +200,7 @@ export async function maskOf(
 }
 
 /** Turns clear into opaque and opaque into clear. */
-function invert(context: OffscreenCanvasRenderingContext2D) {
+export function invert(context: OffscreenCanvasRenderingContext2D) {
   context.save();
   context.globalCompositeOperation = 'xor';
   context.fillStyle = '#000';

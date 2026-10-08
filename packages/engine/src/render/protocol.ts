@@ -1,3 +1,4 @@
+import type { AreaOp, AreaShape } from '../core/area';
 import type { LayerData, Size } from '../core/types';
 import type { CanvasLimit } from './canvas';
 
@@ -31,7 +32,47 @@ export type StepJob = {
    * its steps change everything below (an adjustment layer).
    */
   boardFrom?: 'below';
+  /**
+   * What a clipping mask (`mask: 'layer'`) of this step's layers clips by:
+   * the steps that draw it, by the id the mask names. Carried in the job so
+   * the step's cache key changes whenever they do.
+   */
+  clips?: Record<string, StepJob[]>;
 };
+
+/**
+ * A shape of an area selection as the worker draws it: a layer comes as
+ * its steps, and so does the layer Subject or Color looks at alone.
+ */
+export type AreaShapeJob =
+  | Extract<AreaShape, { kind: 'rect' | 'ellipse' | 'lasso' }>
+  | { kind: 'subject'; jobs?: StepJob[] }
+  | {
+      kind: 'color';
+      x: number;
+      y: number;
+      tolerance: number;
+      contiguous: boolean;
+      jobs?: StepJob[];
+    }
+  | { kind: 'layer'; jobs: StepJob[] }
+  | { kind: 'area'; area: AreaDraw };
+
+/** An area selection's shapes, soft edge and inversion, as the worker draws them. */
+export type AreaDraw = {
+  parts: { op: AreaOp; shape: AreaShapeJob }[];
+  feather: number;
+  invert: boolean;
+};
+
+/**
+ * An area selection (`core/area.ts`) as the worker draws it, on the picture
+ * `under` makes: that gives its size, and what Subject and Color look at.
+ */
+export type AreaJob = AreaDraw & { under: StepJob[] };
+
+/** An area drawn as a mask over its whole picture: opaque where it is. */
+export type AreaReport = { blob: Blob; frame: Size };
 
 export type StepReport = {
   stepId: string;
@@ -155,7 +196,14 @@ export type WorkerRequest =
       under: StepJob[];
       draw: StepJob[];
       clear: boolean;
+      /** Keeps only what is inside this area (a copy of a selection). */
+      area?: AreaJob;
     }
+  /**
+   * Draws an area selection over its whole picture, as a PNG mask, and
+   * replies with an AreaReport, or null when the area is empty.
+   */
+  | { type: 'area'; id: number; photoId: string; area: AreaJob }
   /** Stops waiting to settle and computes at full size now. */
   | { type: 'flush'; photoId: string }
   | { type: 'drop'; photoId: string };

@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 import type { StepJob } from '../../src/render/protocol';
 import { SvgPathWriter } from '../../src/svg/path-writer';
 import { svgPlan } from '../../src/svg/plan';
-import { svgDocument, svgIds, vectorMarkup } from '../../src/svg/vectors';
+import {
+  clippedMarkup,
+  svgDocument,
+  svgIds,
+  vectorMarkup,
+} from '../../src/svg/vectors';
 
 const step = (
   id: string,
@@ -191,5 +196,86 @@ describe('svg path writer', () => {
     const writer = new SvgPathWriter();
     writer.ellipse(0, 0, 4, 2);
     expect(writer.d).toBe('M 4 0 A 4 2 0 1 1 -4 0 A 4 2 0 1 1 4 0');
+  });
+});
+
+describe('svg masks', () => {
+  const HALF = [
+    {
+      closed: true,
+      points: [
+        { x: 0, y: 0 },
+        { x: 0.5, y: 0 },
+        { x: 0.5, y: 1 },
+        { x: 0, y: 1 },
+      ],
+    },
+  ];
+
+  it('keeps a vector mask as a clip path, and a soft one as a picture', () => {
+    const plan = svgPlan([
+      step('soft', 'shape', { mask: 'path', maskPath: HALF, maskFeather: 3 }),
+      step('hard', 'shape', { mask: 'path', maskPath: HALF, maskFeather: 0 }),
+    ]);
+    expect(plan.base).toBe(-1);
+    expect(plan.parts).toEqual([
+      { type: 'picture', start: 0, end: 0 },
+      {
+        type: 'vector',
+        layer: expect.objectContaining({ kind: 'shape' }),
+        clip: { type: 'path', path: HALF },
+      },
+    ]);
+  });
+
+  it('keeps a clip by vector layers as a mask of them, else a picture', () => {
+    const clipped = (id: string, by: string, clips: StepJob['clips']) =>
+      step(
+        id,
+        'path',
+        { mask: 'layer', maskLayer: by, maskFeather: 0 },
+        { clips },
+      );
+    const plan = svgPlan([
+      clipped('by-text', 'text', { text: [step('text', 'text')] }),
+      clipped('by-shape', 'shape', { shape: [step('shape', 'shape')] }),
+    ]);
+    expect(plan.parts).toEqual([
+      { type: 'picture', start: 0, end: 0 },
+      {
+        type: 'vector',
+        layer: expect.objectContaining({ kind: 'path' }),
+        clip: {
+          type: 'layers',
+          opacity: 100,
+          layers: [expect.objectContaining({ kind: 'shape' })],
+        },
+      },
+    ]);
+  });
+
+  it('writes a clip path in picture pixels, and a mask of what clips white', () => {
+    const ids = svgIds();
+    const body = '<rect width="10" height="10"/>';
+    const path = clippedMarkup({ type: 'path', path: HALF }, body, IMAGE, ids);
+    expect(path).toContain(
+      '<clipPath id="clip1" clipPathUnits="userSpaceOnUse">',
+    );
+    expect(path).toContain('d="M 0 0 L 100 0 L 100 100 L 0 100 L 0 0 Z"');
+    expect(path).toContain(`<g clip-path="url(#clip1)">${body}</g>`);
+    const layers = clippedMarkup(
+      {
+        type: 'layers',
+        opacity: 100,
+        layers: [{ kind: 'shape', props: { fill: '#ff0000' } }],
+      },
+      body,
+      IMAGE,
+      ids,
+    );
+    expect(layers).toContain('<mask id="mask2" maskUnits="userSpaceOnUse"');
+    expect(layers).toContain('filter="url(#white3)"');
+    expect(layers).toContain('fill="#ff0000"');
+    expect(layers).toContain(`<g mask="url(#mask2)">${body}</g>`);
   });
 });
