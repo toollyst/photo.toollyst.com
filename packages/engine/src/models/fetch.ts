@@ -13,9 +13,12 @@ export type ModelKeeping = {
   write(path: string, data: Blob): Promise<void>;
 };
 
-/** Where a model's file is kept: under its id and hash, so a new version sits apart. */
+/** Where an item's models are kept. */
+export const modelFolder = (item: string) => `models/${item}`;
+
+/** Where a model's file is kept: under its item, id and hash, so versions sit apart. */
 export const modelPath = (model: ModelEntry, file: ModelFile) =>
-  `models/${model.id}/${file.sha256.slice(0, 16)}/${file.name}`;
+  `${modelFolder(model.item)}/${model.id}/${file.sha256.slice(0, 16)}/${file.name}`;
 
 export class ModelFileError extends Error {}
 
@@ -78,14 +81,14 @@ export async function modelFile(
     signal: options.signal,
   }).catch((error: unknown) => {
     if (options.signal?.aborted) throw error;
-    throw new ModelFileError(`Could not download ${model.name}.`);
+    throw new ModelFileError(`Could not download ${model.model}.`);
   });
   if (!response.ok) {
-    throw new ModelFileError(`Could not download ${model.name}.`);
+    throw new ModelFileError(`Could not download ${model.model}.`);
   }
   const bytes = await readAll(response, file.bytes, options.onProgress);
   if ((await sha256(bytes)) !== file.sha256) {
-    throw new ModelFileError(`${model.name} did not download correctly.`);
+    throw new ModelFileError(`${model.model} did not download correctly.`);
   }
   await options.keeping
     ?.write(path, new Blob([bytes as BlobPart]))

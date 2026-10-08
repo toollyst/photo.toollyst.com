@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  MODEL_ITEMS,
   MODEL_LICENSES,
   MODELS,
   type ModelEntry,
@@ -39,19 +40,26 @@ describe('the model catalog', () => {
     },
   );
 
-  it('has one id per model', () => {
+  it('has one id per model and per item, each model under its own item', () => {
     const ids = MODELS.map((model) => model.id);
     expect(new Set(ids).size).toBe(ids.length);
+    const items = MODEL_ITEMS.map((item) => item.id);
+    expect(new Set(items).size).toBe(items.length);
+    for (const item of MODEL_ITEMS) {
+      expect(item.models.length).toBeGreaterThan(0);
+      expect(item.features.length).toBeGreaterThan(0);
+      for (const model of item.models) expect(model.item).toBe(item.id);
+    }
   });
 });
 
 describe('modelFile', () => {
   const bytes = new TextEncoder().encode('model weights');
   const entry = async (): Promise<ModelEntry> => ({
-    id: 'test-model',
-    name: 'Test',
-    does: 'Tests',
+    id: 'test-model-1',
+    item: 'tests',
     model: 'Test model',
+    runner: 'mediapipe-face-landmarker',
     license: 'MIT',
     licenseUrl: 'https://example.com/license',
     files: [

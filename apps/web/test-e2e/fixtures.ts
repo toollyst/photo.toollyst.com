@@ -417,7 +417,12 @@ export async function stubFaceModel(
     });
   await page.evaluate(async () => {
     let folder = await navigator.storage.getDirectory();
-    for (const name of ['models', 'face-landmarker', '64184e229b263107']) {
+    for (const name of [
+      'models',
+      'faces',
+      'mediapipe-face-landmarker-f16-1',
+      '64184e229b263107',
+    ]) {
       folder = await folder.getDirectoryHandle(name, { create: true });
     }
     const file = await folder.getFileHandle('face_landmarker.task', {

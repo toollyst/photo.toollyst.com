@@ -241,17 +241,23 @@ export { outlineText } from './layers/text/outline-fonts';
 export { planText, type TextPlan } from './layers/text/plan';
 export { TEXT_FONTS, TEXT_POSITIONS } from './layers/text/spec';
 export {
+  currentModel,
   FACE_LANDMARKER,
+  MODEL_ITEMS,
   MODEL_LICENSES,
   MODELS,
   type ModelEntry,
   type ModelFile,
   ModelFileError,
+  type ModelItem,
   type ModelKeeping,
   type ModelLicense,
+  type ModelRunner,
   modelById,
   modelBytes,
   modelFile,
+  modelFolder,
+  modelItem,
   modelPath,
 } from './models';
 export {
