@@ -35,6 +35,7 @@ import {
   rgbOf,
   tone,
 } from './pixels';
+import { paperSize, printCheck } from './print';
 
 /** A small render to measure, and the size of the picture it stands for. */
 export type PhotoPixels = Pixels & {
@@ -112,13 +113,25 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
   tools: [
     tool({
       name: 'check',
-      title: 'Check a photo by its numbers',
+      title: 'Check by numbers',
       description:
-        'The photo as it comes out (proposals included), checked by numbers instead of an image: text past its box or cut off, items over text, low text contrast (WCAG), items near or off an edge; main colors and tones. Use after edits. Returns findings by step id ([] when fine).',
+        'The photo as it comes out (proposals too), by numbers, not an image: text past its box or cut, items over text, low text contrast, items near/off an edge; main colors, tones; print dpi. Findings by step id.',
       scope: 'read',
       readOnly: true,
-      input: z.object({ photoId: PhotoId }).describe('Which photo.'),
-      run: async ({ photoId }, context) => {
+      input: z.object({
+        photoId: PhotoId,
+        print: z
+          .string()
+          .nullable()
+          .optional()
+          .describe('Paper for print dpi: A4, 4x6, 20x30cm.'),
+      }),
+      run: async ({ photoId, print }, context) => {
+        if (print && !paperSize(print)) {
+          throw new Error(
+            `Unknown paper "${print}". Use A6–A1, letter, legal, tabloid, 4x6, 5x7, 8x10, 11x14, or a size such as "20x30cm" or "8x10in".`,
+          );
+        }
         const { photo } = photoOf(deps, context, photoId);
         const { photos } = deps.photos(context);
         const { document } = photo;
@@ -186,6 +199,7 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
         return jsonResult({
           photoId: photo.id,
           size: { width: frame.width, height: frame.height },
+          ...(print ? { print: printCheck(frame, print) } : {}),
           ...(photo.proposed ? { proposed: true } : {}),
           findings: worstFirst(findings).slice(0, MOST),
           ...(findings.length > MOST ? { more: findings.length - MOST } : {}),
