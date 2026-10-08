@@ -147,6 +147,26 @@ describe('svg markup', () => {
     expect(first).toContain('<linearGradient id="gradient1"');
   });
 
+  it('writes a radial fill as an ellipse reaching the box’s sides', () => {
+    const markup = vectorMarkup(
+      'shape',
+      {
+        shape: 'rect',
+        fillStyle: 'radial',
+        fill: '#ffffff',
+        fillEnd: 'transparent',
+        placement: { x: 0.25, y: 0.25, width: 0.5, height: 0.5, rotation: 0 },
+      },
+      IMAGE,
+      svgIds(),
+    );
+    expect(markup).toContain(
+      '<radialGradient id="gradient1" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="scale(50 25)">',
+    );
+    expect(markup).toContain('stop-opacity="0"');
+    expect(markup).toContain('fill="url(#gradient1)"');
+  });
+
   it('fills only closed paths, by their rule', () => {
     const open = vectorMarkup(
       'path',

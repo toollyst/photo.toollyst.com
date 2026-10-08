@@ -18,6 +18,14 @@ export type Fill =
       y1: number;
       x2: number;
       y2: number;
+    }
+  | {
+      type: 'radial';
+      from: string;
+      to: string;
+      /** From the middle out to an ellipse touching the box's sides. */
+      rx: number;
+      ry: number;
     };
 
 /** A layer's fill props, as shapes and paths have them. */
@@ -54,6 +62,15 @@ export function fillOf(props: FillProps, w: number, h: number): Fill {
       from: props.fill,
       to: props.fillEnd,
       ...gradientLine(w, h, props.fillAngle),
+    };
+  }
+  if (props.fillStyle === 'radial') {
+    return {
+      type: 'radial',
+      from: props.fill,
+      to: props.fillEnd,
+      rx: w / 2,
+      ry: h / 2,
     };
   }
   return props.fill === 'transparent'

@@ -59,6 +59,20 @@ function paintOf(fill: Fill, ids: SvgIds): Paint {
   if (fill.type === 'color')
     return { attrs: attrs({ fill: fill.color }), defs: '' };
   const id = ids.next('gradient');
+  const stops = `${stop(0, fill.from)}${stop(1, fill.to)}`;
+  if (fill.type === 'radial') {
+    return {
+      attrs: attrs({ fill: `url(#${id})` }),
+      defs: `<radialGradient${attrs({
+        id,
+        gradientUnits: 'userSpaceOnUse',
+        cx: 0,
+        cy: 0,
+        r: 1,
+        gradientTransform: `scale(${n(fill.rx)} ${n(fill.ry)})`,
+      })}>${stops}</radialGradient>`,
+    };
+  }
   return {
     attrs: attrs({ fill: `url(#${id})` }),
     defs: `<linearGradient${attrs({
@@ -68,7 +82,7 @@ function paintOf(fill: Fill, ids: SvgIds): Paint {
       y1: n(fill.y1),
       x2: n(fill.x2),
       y2: n(fill.y2),
-    })}>${stop(0, fill.from)}${stop(1, fill.to)}</linearGradient>`,
+    })}>${stops}</linearGradient>`,
   };
 }
 

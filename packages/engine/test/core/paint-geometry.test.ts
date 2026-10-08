@@ -39,6 +39,14 @@ describe('paint geometry', () => {
       x1: -5,
       x2: 5,
     });
+    // Radial: from the middle out to the box's sides.
+    expect(fillOf({ ...FILL, fillStyle: 'radial' }, 10, 4)).toEqual({
+      type: 'radial',
+      from: '#ff0000',
+      to: '#0000ff',
+      rx: 5,
+      ry: 2,
+    });
   });
 
   it('dashes and dots lines by their width', () => {

@@ -16,9 +16,9 @@ export const renderPath: LayerRenderer<typeof path.props> = (input, props) => {
   const line = (props.strokeWidth / 100) * Math.min(input.width, input.height);
 
   placeContext(ctx, props.placement, input);
-  const shape = new Path2D();
   // 0–1 in the box to pixels around its centre.
-  tracePath(shape, props.path, (point) => ({
+  ctx.beginPath();
+  tracePath(ctx, props.path, (point) => ({
     x: (point.x - 0.5) * w,
     y: (point.y - 0.5) * h,
   }));
@@ -28,7 +28,6 @@ export const renderPath: LayerRenderer<typeof path.props> = (input, props) => {
       ctx,
       fillOf(props, w, h),
       props.fillRule === 'nonzero' ? 'nonzero' : 'evenodd',
-      shape,
     );
   }
   if (line > 0) {
@@ -37,7 +36,7 @@ export const renderPath: LayerRenderer<typeof path.props> = (input, props) => {
     ctx.lineCap = 'round';
     dashes(ctx, props.dash, line);
     ctx.strokeStyle = props.stroke;
-    ctx.stroke(shape);
+    ctx.stroke();
   }
   return canvas;
 };

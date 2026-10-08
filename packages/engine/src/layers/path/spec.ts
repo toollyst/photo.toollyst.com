@@ -4,6 +4,9 @@ import { defineLayer } from '../define';
 const gradient = (values: Record<string, unknown>) =>
   values.fillStyle === 'gradient';
 
+const twoColors = (values: Record<string, unknown>) =>
+  values.fillStyle === 'gradient' || values.fillStyle === 'radial';
+
 const outlined = (values: Record<string, unknown>) =>
   Number(values.strokeWidth) > 0;
 
@@ -43,6 +46,7 @@ export const path = defineLayer({
       options: [
         { value: 'solid', label: 'Color' },
         { value: 'gradient', label: 'Gradient' },
+        { value: 'radial', label: 'Radial' },
       ],
     }),
     fill: prop.color({ label: 'Fill', default: '#ffffff', alpha: true }),
@@ -50,7 +54,7 @@ export const path = defineLayer({
       label: 'Gradient end',
       default: '#3366ff',
       alpha: true,
-      visible: gradient,
+      visible: twoColors,
     }),
     fillAngle: prop.number({
       label: 'Gradient angle',
