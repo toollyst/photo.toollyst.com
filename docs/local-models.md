@@ -251,7 +251,7 @@ return { changed: r.measured, check: await photo.check({ photoId, only: ['reshap
 | M0 기반 | 모델 카탈로그와 테스트 벡터, `RenderContext.infer`, `ModelStore`와 `device()`(웹·desktop·메모리, 계약 테스트), desktop의 `utilityProcess` 실행기(OS마다 CoreML·DirectML·CUDA·CPU), 분석 결과 저장, `cutout`을 포트 뒤로 옮김 | 지금의 누끼가 모든 플랫폼에서 그대로, 새 레이어는 BiRefNet. 모든 실행기가 테스트 벡터를 통과 |
 | M1 장면과 대상 | 얼굴·랜드마크·사람 마스크, 영역(하늘·머리카락·피부), 글로 찾기 + 클릭 분할, `get_scene`, 대상 문법, `scene` 마스크, `select_area`의 `target` | "하늘만 밝게", "왼쪽 사람 골라"가 한 호출 |
 | M2 얼굴 다듬기 | `face` 레이어, 말 → 손잡이 표와 눈금, `reshape_face`, `check` 항목, 벤치 작업 "얼굴 조금 작게" | 벤치에서 한두 호출로 자연스러운 결과 |
-| M3 지우기·고치기 | 모델 채우기(`inpaint`의 방식에 `model`), 키우기, 노이즈 없애기, 깊이로 배경 흐림, 몸 다듬기 | 큰 물체 지우기가 PatchMatch보다 나음(비교 그림) |
+| M3 지우기·고치기 | 모델 채우기(`inpaint`의 방식에 `model`), 조금 넓히기(캔버스 크기 레이어의 새 테두리를 모델 채우기; 많이는 M4), 키우기, 노이즈 없애기, 깊이로 배경 흐림, 몸 다듬기 | 큰 물체 지우기가 PatchMatch보다 나음(비교 그림) |
 | M4 생성 | FLUX.2 klein 4B를 stable-diffusion.cpp로 시험(Mac 16 GB의 Metal, Windows VRAM 8 GB GPU의 Vulkan·CUDA에서 512·768·1024 px의 시간과 최대 메모리), 생성 묶음(선택해서 받음, 메모리 확인), `generateFlow`, 후보(작게 만들고 고른 것만 원본 크기), 넓히기·배경 바꾸기 | 기준 기기(Mac 16 GB, Windows VRAM 8 GB)에서 1분 안에 후보 3장 |
 
 넣기 전에 정리할 것: 라이선스 고지(Apache NOTICE, CC-BY 출처, OpenRAIL 사용 제한을 사용자에게 전함)를 앱의 "모델" 목록과 `/desktop` 페이지에 두고, 법무 검토가 필요한 것(위 "피할 것"의 뒷부분)은 쓰기 전에 정합니다.
