@@ -6,6 +6,7 @@ import {
   boardOf,
   boundsOf,
   CanvasPicker,
+  continuePath,
   DownloadButton,
   downloadOutputTiles,
   downloadSvg,
@@ -56,9 +57,12 @@ import {
   useT,
 } from '@photo/editor';
 import {
+  boxToImage,
   fitAspect,
   layerKindOf,
+  openEnds,
   type PathData,
+  type PathXY,
   type Placement,
   renderEngine,
   valuesOf,
@@ -97,6 +101,7 @@ import {
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   DrawOverlay,
+  type PenEnd,
   ToolOptions,
   ToolStrip,
   useCanvasTools,
@@ -282,6 +287,30 @@ function CanvasView({ photo }: { photo: Photo }) {
         })()
       : null;
   const editingPoints = editingBox && !!pathOf && target.points;
+  // The selected path's open ends, in 0–1 units of the picture: the pen
+  // started on one carries the path on, the other end closes it.
+  const penEnds: PenEnd[] =
+    pathOf && handles?.type === 'transform' && node.kind === 'step'
+      ? openEnds(pathOf.path).map(({ subpath, end, point }) => {
+          const placement = handles.value as Placement;
+          const toImage = (p: PathXY) => boxToImage(p, placement, node.frame);
+          const points = pathOf.path[subpath].points;
+          // Facing out: the start's handles swap, as if it were an end.
+          const out = end === 'end' ? point.out : point.in;
+          const into = end === 'end' ? point.in : point.out;
+          const other = end === 'end' ? points[0] : points[points.length - 1];
+          return {
+            subpath,
+            end,
+            point: {
+              ...toImage(point),
+              ...(into ? { in: toImage(into) } : {}),
+              ...(out ? { out: toImage(out) } : {}),
+            },
+            other: points.length > 1 ? toImage(other) : null,
+          };
+        })
+      : [];
   const overlayChoice = useMaskOverlay((s) => s.shown);
   const tinted = !!mask && maskOverlayShown(overlayChoice, mask.kind);
   // Width / height of the picture an overlay's box follows, e.g. a logo.
@@ -1043,8 +1072,21 @@ function CanvasView({ photo }: { photo: Photo }) {
                       }
                       useCanvasTools.getState().setTool('move');
                     }}
-                    onPath={(points, closed) => {
+                    penEnds={penEnds}
+                    onPath={(points, closed, from) => {
                       const now = usePhotoStore.getState().photos[photo.id];
+                      // Carried on from the selected path's end.
+                      if (now && from && node.kind === 'step') {
+                        continuePath(
+                          now,
+                          node.step.id,
+                          from,
+                          points,
+                          closed,
+                          node.frame,
+                        );
+                        return;
+                      }
                       // The pen stays: the next click starts another path.
                       if (now) {
                         drawPath(
