@@ -1,16 +1,20 @@
-import { type Photo, renderSteps } from '@photo/editor';
+import type { PresetStep } from '@photo/engine';
 import { useEffect, useState } from 'react';
 
-import type { Recipe } from './recipes';
+import { type Photo, renderSteps } from '../../../entities/photo';
 
 /*
  * Each recipe, previewed on the user's own photo: rendered once on a small
- * copy of it, one recipe at a time, and kept for the page's life.
+ * copy of it, one recipe at a time, and kept for the page's life. Quick's
+ * recipe strip and the looks sheet show them.
  */
 
 const SIDE = 320;
 const copies = new Map<string, Promise<Blob>>();
 const thumbs = new Map<string, Promise<string>>();
+
+/** What a preview is made from: a recipe's id and its steps. */
+export type ThumbRecipe = { id: string; steps: PresetStep[] };
 
 async function smallCopy(photo: Photo): Promise<Blob> {
   const bitmap = await createImageBitmap(photo.source.blob);
@@ -23,7 +27,7 @@ async function smallCopy(photo: Photo): Promise<Blob> {
   return canvas.convertToBlob({ type: 'image/png' });
 }
 
-function thumb(photo: Photo, recipe: Recipe): Promise<string> {
+function thumb(photo: Photo, recipe: ThumbRecipe): Promise<string> {
   const key = `${photo.id}:${recipe.id}:${JSON.stringify(recipe.steps)}`;
   let url = thumbs.get(key);
   if (!url) {
@@ -43,11 +47,14 @@ function thumb(photo: Photo, recipe: Recipe): Promise<string> {
   return url;
 }
 
-export type Thumb = { url?: string; failed?: boolean };
+export type RecipeThumb = { url?: string; failed?: boolean };
 
 /** The recipe on this photo, once rendered. `null` renders nothing. */
-export function useRecipeThumb(photo: Photo, recipe: Recipe | null): Thumb {
-  const [state, setState] = useState<Thumb & { key?: string }>({});
+export function useRecipeThumb(
+  photo: Photo,
+  recipe: ThumbRecipe | null,
+): RecipeThumb {
+  const [state, setState] = useState<RecipeThumb & { key?: string }>({});
   const key = recipe ? `${photo.id}:${recipe.id}` : '';
   useEffect(() => {
     if (!recipe) return;

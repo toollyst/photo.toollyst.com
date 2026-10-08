@@ -14,6 +14,11 @@ export {
   toolRecipe,
 } from './lib/quick';
 export {
+  type RecipeThumb,
+  type ThumbRecipe,
+  useRecipeThumb,
+} from './lib/recipe-thumbs';
+export {
   copyRecipeLink,
   importSharedRecipe,
   recipeLink,

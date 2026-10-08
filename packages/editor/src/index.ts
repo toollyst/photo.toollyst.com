@@ -218,15 +218,18 @@ export {
   quickGroupOf,
   quickRecipeChanged,
   quickStepsOf,
+  type RecipeThumb,
   recipeLink,
   removeQuickRecipe,
   SavePresetButton,
   SavePresetDialog,
   setQuickStrength,
+  type ThumbRecipe,
   toolOfRecipe,
   toolRecipe,
   type UserPreset,
   usePresetStore,
+  useRecipeThumb,
 } from './features/presets';
 export { saveProject } from './features/project-file';
 export {
