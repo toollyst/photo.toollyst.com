@@ -52,3 +52,16 @@ export function jobOf(
 /** The photo's steps as the render worker runs them, in order. */
 export const jobsOf = (photo: Pick<PhotoDocument, 'steps' | 'groups'>) =>
   photo.steps.map((step) => jobOf(photo, step));
+
+/**
+ * Whether the photo draws vector artwork (a shape or a path) that an SVG
+ * file keeps as vectors, so saving it as SVG is worth offering.
+ */
+export const drawsVectors = (photo: Pick<PhotoDocument, 'steps' | 'groups'>) =>
+  jobsOf(photo).some(
+    (job) =>
+      job.enabled &&
+      job.layers.some(
+        (layer) => layer.kind === 'shape' || layer.kind === 'path',
+      ),
+  );

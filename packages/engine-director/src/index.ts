@@ -37,7 +37,7 @@ export {
   ungroup,
   updateStepValues,
 } from './edits';
-export { jobOf, jobsOf, stepRefs } from './jobs';
+export { drawsVectors, jobOf, jobsOf, stepRefs } from './jobs';
 export { addLayer, nextLayerName } from './layers';
 export {
   BOARD_TOOL,

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addLayer,
   BOARD_TOOL,
+  drawsVectors,
   insertStep,
   nextLayerName,
   type PhotoDocument,
@@ -61,5 +62,21 @@ describe('addLayer', () => {
     );
     expect(photo.groups).toEqual({});
     expect(tools(photo)).toEqual(['layer:tone', 'compress-image']);
+  });
+});
+
+describe('drawsVectors', () => {
+  it('is true once a shape or a path is on, and not for text alone', () => {
+    const text = add(EMPTY, 'layer:text');
+    expect(drawsVectors(text)).toBe(false);
+    const shape = add(text, 'layer:shape', 'Shape');
+    expect(drawsVectors(shape)).toBe(true);
+    const hidden: PhotoDocument = {
+      ...shape,
+      steps: shape.steps.map((step) =>
+        step.toolId === 'layer:shape' ? { ...step, enabled: false } : step,
+      ),
+    };
+    expect(drawsVectors(hidden)).toBe(false);
   });
 });
