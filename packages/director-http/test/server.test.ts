@@ -90,14 +90,16 @@ async function start() {
       if (record.outcome === 'canceled') canceled.push(record.tool);
     },
   });
+  const latencies: number[] = [];
   running = await startMcpHttpServer({
     port: 0,
     authorize: (token) => pairings.authorize(token),
     connect: (agent) => director.connect(agent),
     onSession: ({ type, agent }) =>
       events.push(`${type}:${pairings.get(agent)?.name}`),
+    onLatency: ({ ms }) => latencies.push(ms),
   });
-  return { server: running, pairings, canceled, events };
+  return { server: running, pairings, canceled, events, latencies };
 }
 
 const initialize = {
@@ -236,8 +238,10 @@ describe('the localhost endpoint', () => {
       ((await broken.json()) as { error: { code: number } }).error.code,
     ).toBe(-32700);
     const stream = await fetch(server.url, { headers: auth });
-    expect(stream.status).toBe(405);
-    expect(stream.headers.get('allow')).toBe('POST, DELETE');
+    expect(stream.status).toBe(400);
+    const put = await fetch(server.url, { method: 'PUT', headers: auth });
+    expect(put.status).toBe(405);
+    expect(put.headers.get('allow')).toBe('GET, POST, DELETE');
     const elsewhere = await fetch(server.url.replace('/mcp', '/other'), {
       method: 'POST',
       headers: auth,
@@ -255,6 +259,69 @@ describe('the localhost endpoint', () => {
       },
     );
     expect(old.status).toBe(400);
+  });
+
+  test('a session’s stream is pinged, and the answer is how far its app is', async () => {
+    const { server, pairings, latencies } = await start();
+    const { token } = pairings.add('Claude Desktop', 'ask');
+    const client = await connectHttp(server.url, token);
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      'Mcp-Session-Id': client.session,
+      Accept: 'text/event-stream',
+    };
+    const stop = new AbortController();
+    const stream = await fetch(server.url, { headers, signal: stop.signal });
+    expect(stream.status).toBe(200);
+    expect(stream.headers.get('content-type')).toBe('text/event-stream');
+    // Only one stream a session.
+    const again = await fetch(server.url, { headers });
+    expect(again.status).toBe(409);
+    const reader = (stream.body as ReadableStream<Uint8Array>).getReader();
+    let text = '';
+    while (!text.includes('"ping"')) {
+      const { value } = await reader.read();
+      text += new TextDecoder().decode(value);
+    }
+    const ping = JSON.parse(
+      (/data: (.+)/.exec(text) as RegExpExecArray)[1] as string,
+    );
+    expect(ping).toMatchObject({ jsonrpc: '2.0', method: 'ping' });
+    const answer = await post(
+      server.url,
+      { jsonrpc: '2.0', id: ping.id, result: {} },
+      { Authorization: `Bearer ${token}`, 'Mcp-Session-Id': client.session },
+    );
+    expect(answer.status).toBe(202);
+    expect(latencies).toHaveLength(1);
+    expect(latencies[0]).toBeGreaterThanOrEqual(0);
+    stop.abort();
+  });
+
+  test('when the stream drops, its app is gone and the session ends', async () => {
+    const { server, pairings, events } = await start();
+    const { token } = pairings.add('Claude Desktop', 'ask');
+    const client = await connectHttp(server.url, token);
+    const stop = new AbortController();
+    await fetch(server.url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Mcp-Session-Id': client.session,
+      },
+      signal: stop.signal,
+    });
+    expect(events).toEqual(['open:Claude Desktop']);
+    stop.abort();
+    await expect
+      .poll(() => events)
+      .toEqual(['open:Claude Desktop', 'close:Claude Desktop']);
+    // The session is gone: the agent initializes again.
+    const after = await post(
+      server.url,
+      { jsonrpc: '2.0', id: 9, method: 'tools/list', params: {} },
+      { Authorization: `Bearer ${token}`, 'Mcp-Session-Id': client.session },
+    );
+    expect(after.status).toBe(404);
   });
 
   test('an agent that hangs up cancels its call', async () => {
