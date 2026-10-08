@@ -319,6 +319,35 @@ export async function stubAgPsd(page: Page) {
   return asked;
 }
 
+/**
+ * Serves VTracer's WebAssembly, which the render worker downloads from
+ * jsDelivr for Image Trace, from node_modules at the same pinned version
+ * (so its hash checks out). Returns how many times it was asked for.
+ */
+export async function stubVtracer(page: Page) {
+  const wasm = readFileSync(
+    join(
+      dirname(require.resolve('@visioncortex/vtracer/package.json')),
+      'pkg/vtracer_wasm_bg.wasm',
+    ),
+  );
+  const asked = { count: 0 };
+  await page
+    .context()
+    .route(
+      'https://cdn.jsdelivr.net/npm/@visioncortex/vtracer@*/**',
+      (route) => {
+        asked.count++;
+        return route.fulfill({
+          contentType: 'application/wasm',
+          headers: { 'Access-Control-Allow-Origin': '*' },
+          body: wasm,
+        });
+      },
+    );
+  return asked;
+}
+
 export async function stubCutoutModel(
   page: Page,
   { delay = 0, fail = false } = {},
