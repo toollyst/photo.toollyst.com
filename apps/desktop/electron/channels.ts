@@ -18,7 +18,14 @@ export const CHANNELS = {
     /** window → main: it listens now; send what was kept. */
     listening: 'opened:listening',
   },
+  photos: {
+    /** window → main: remember a photo's path (read by the preload script). */
+    remember: 'photos:remember',
+    open: 'photos:open',
+    forget: 'photos:forget',
+  },
   writeClipboard: 'clipboard:write',
+  writeClipboardImage: 'clipboard:write-image',
   captureWindow: 'window:capture',
   /** main → window: a command from the menu bar. */
   menuCommand: 'menu:command',
@@ -34,6 +41,10 @@ export const CHANNELS = {
     saveFile: 'agents:save-file',
     /** window → main: make Claude Desktop's extension for a token and open it. */
     installClaudeExtension: 'agents:install-claude-extension',
+    /** window → main: is Claude Desktop installed, can this Mac run it. */
+    findClaudeDesktop: 'agents:find-claude-desktop',
+    /** window → main: open Claude Desktop. */
+    openClaudeDesktop: 'agents:open-claude-desktop',
     /** main → window: the agents or their sessions changed. */
     changed: 'agents:changed',
     /** main → window: the menu asks for Connections. */

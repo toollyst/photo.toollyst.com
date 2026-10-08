@@ -1,7 +1,15 @@
 import type { FileSaver } from '@photo/platform';
-import { documentFilesContract } from '@photo/platform/contract';
+import {
+  documentFilesContract,
+  photoSourcesContract,
+} from '@photo/platform/contract';
 
 import { createWebDocumentFiles } from '../src/document-files';
+import {
+  createWebPhotoSources,
+  type HandleStore,
+  type PhotoHandle,
+} from '../src/photo-sources';
 
 // Documents over the browser's downloads, with the download recorded in
 // place of the link: each save is a download of that name.
@@ -19,5 +27,66 @@ documentFilesContract('web', () => {
       null,
     // A page opens nothing it can write back.
     open: async () => null,
+  };
+});
+
+// Photos over file handles, with stand-ins for the browser: a disk of
+// files, handles that read it and ask for permission, the picker that hands
+// them out, and a Map in place of IndexedDB.
+photoSourcesContract('web', () => {
+  type Entry = { name: string; data: Uint8Array; allowed: boolean };
+  const disk = new Map<string, Entry>();
+  const handleOf = (path: string): PhotoHandle => ({
+    kind: 'file',
+    name: path.split('/').at(-1) ?? path,
+    async getFile() {
+      const entry = disk.get(path);
+      if (!entry) throw new DOMException('Gone.', 'NotFoundError');
+      if (!entry.allowed) throw new DOMException('No.', 'NotAllowedError');
+      return new File([entry.data as Uint8Array<ArrayBuffer>], entry.name);
+    },
+    queryPermission: async () =>
+      disk.get(path)?.allowed === false ? 'prompt' : 'granted',
+    async requestPermission() {
+      const entry = disk.get(path);
+      if (entry) entry.allowed = true;
+      return 'granted';
+    },
+  });
+  const kept = new Map<string, PhotoHandle>();
+  const store: HandleStore = {
+    get: async (ref) => kept.get(ref),
+    set: async (ref, handle) => void kept.set(ref, handle),
+    delete: async (ref) => void kept.delete(ref),
+  };
+  let next: PhotoHandle[] = [];
+  const sources = createWebPhotoSources({
+    store,
+    picker: () => async () => next,
+  });
+  const paths = new WeakMap<File, string>();
+  let count = 0;
+  return {
+    sources,
+    async opened(name, data) {
+      const path = `/${++count}/${name}`;
+      disk.set(path, { name, data, allowed: true });
+      next = [handleOf(path)];
+      const [file] =
+        (await sources.pick({ extensions: ['.jpg'], multiple: false })) ?? [];
+      paths.set(file, path);
+      return file;
+    },
+    async change(file, data) {
+      const entry = disk.get(paths.get(file) ?? '');
+      if (entry) entry.data = data;
+    },
+    async remove(file) {
+      disk.delete(paths.get(file) ?? '');
+    },
+    async revoke(file) {
+      const entry = disk.get(paths.get(file) ?? '');
+      if (entry) entry.allowed = false;
+    },
   };
 });

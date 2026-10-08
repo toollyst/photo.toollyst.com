@@ -16,6 +16,8 @@ import {
   editStepProps,
   groupIntoBoard,
   insertStep,
+  type Making,
+  makingAssets,
   moveGroup,
   moveGroupTo,
   moveStep,
@@ -42,8 +44,10 @@ import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '../../../shared/lib/image';
 
 import { forgetAssets } from './assets';
+import { forgetPhotoOrigin } from './origins';
 import { cancelPipeline, flushPipeline, schedulePipeline } from './pipeline';
 import type {
+  EditNote,
   HistoryEntry,
   Photo,
   PhotoResults,
@@ -89,6 +93,8 @@ type PhotoState = {
   status: Record<string, string>;
   undoStack: Record<string, HistoryEntry[]>;
   redoStack: Record<string, HistoryEntry[]>;
+  /** How a photo opened from a sample was made, for its replay. */
+  makings: Record<string, Making>;
   pendingTool: PendingTool | null;
 };
 
@@ -141,7 +147,8 @@ type PhotoActions = {
    * Adds several steps at once, e.g. a preset, after the selected step (or at
    * the end). One undo removes them all. Unknown tools are skipped. A Quick
    * group (`group.quick`) replaces the photo's last one, in its place, or goes
-   * last, and leaves the output selected.
+   * last, and leaves the output selected. `under` puts them right on the
+   * photo, under every layer (engine-director's `applySteps`).
    */
   applySteps: (
     photoId: string,
@@ -149,6 +156,7 @@ type PhotoActions = {
     label: string,
     options?: {
       group?: Pick<StepGroup, 'name' | 'presetId' | 'quick' | 'strength'>;
+      under?: boolean;
     },
   ) => void;
   /**
@@ -226,6 +234,10 @@ type PhotoActions = {
     photoId: string,
     target: { stepId: string } | { groupId: string },
   ) => void;
+  /** Notes who made the photo's last edit (an agent's tool and words). */
+  noteLastEdit: (photoId: string, note: EditNote) => void;
+  /** Keeps how the photo was made (a sample's); its assets stay while it is open. */
+  keepMaking: (photoId: string, making: Making) => void;
   /** Returns the label of what was undone. */
   undo: (photoId: string) => string | null;
   redo: (photoId: string) => string | null;
@@ -275,15 +287,17 @@ function assetsOf(state: PhotoState, photoId: string): Set<string> {
     ...(state.undoStack[photoId] ?? []),
     ...(state.redoStack[photoId] ?? []),
   ];
-  return new Set(
-    stepAssets([
+  const making = state.makings[photoId];
+  return new Set([
+    ...stepAssets([
       ...(photo?.steps ?? []),
       ...entries.flatMap((entry) => [
         ...entry.before.steps,
         ...entry.after.steps,
       ]),
     ]),
-  );
+    ...(making ? makingAssets(making) : []),
+  ]);
 }
 
 function releaseResults(results: PhotoResults | undefined, keep?: Set<string>) {
@@ -424,6 +438,38 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     if (missing) schedulePipeline(photoId);
   };
 
+  /** Waits until the photo's queued and running calculations are done. */
+  const computed = (photoId: string) => {
+    ensureComputed(photoId);
+    flushPipeline(photoId);
+    return new Promise<void>((resolve) => {
+      const settled = (state: PhotoStore) =>
+        !state.photos[photoId] || !state.computing[photoId];
+      if (settled(get())) return resolve();
+      const stop = usePhotoStore.subscribe((state) => {
+        if (!settled(state)) return;
+        stop();
+        resolve();
+      });
+    });
+  };
+
+  /**
+   * The photos it reads first (a merge, a collage): a change to one of them
+   * recalculates this one only once its new result is in.
+   */
+  const computeWithRefs = async (
+    photoId: string,
+    seen: Set<string>,
+  ): Promise<void> => {
+    seen.add(photoId);
+    const photo = get().photos[photoId];
+    for (const refId of photo ? stepRefs(photo.steps) : []) {
+      if (!seen.has(refId)) await computeWithRefs(refId, seen);
+    }
+    await computed(photoId);
+  };
+
   const travel = (photoId: string, direction: 'undo' | 'redo') => {
     const state = get();
     const from = direction === 'undo' ? state.undoStack : state.redoStack;
@@ -451,6 +497,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     status: {},
     undoStack: {},
     redoStack: {},
+    makings: {},
     pendingTool: null,
 
     edit,
@@ -551,6 +598,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           status: omit(state.status, photoId),
           undoStack: omit(state.undoStack, photoId),
           redoStack: omit(state.redoStack, photoId),
+          makings: omit(state.makings, photoId),
         };
       });
       // Its assets go, unless another photo uses them too (a copy of it).
@@ -564,6 +612,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       for (const other of Object.values(get().photos)) {
         if (stepRefs(other.steps).includes(photoId)) schedulePipeline(other.id);
       }
+      forgetPhotoOrigin(photoId);
     },
 
     renamePhoto: (photoId, name) => {
@@ -637,6 +686,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           steps,
           label,
           group: options.group,
+          under: options.under,
           others: othersOf(photoId),
         }),
       );
@@ -654,20 +704,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       return copied;
     },
 
-    computePhoto: (photoId) => {
-      ensureComputed(photoId);
-      flushPipeline(photoId);
-      return new Promise<void>((resolve) => {
-        const settled = (state: PhotoStore) =>
-          !state.photos[photoId] || !state.computing[photoId];
-        if (settled(get())) return resolve();
-        const stop = usePhotoStore.subscribe((state) => {
-          if (!settled(state)) return;
-          stop();
-          resolve();
-        });
-      });
-    },
+    computePhoto: (photoId) => computeWithRefs(photoId, new Set()),
 
     setGroupStrength: (photoId, groupId, strength) => {
       edit(photoId, (photo) => setGroupStrength(photo, groupId, strength));
@@ -745,6 +782,23 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       edit(photoId, (photo) => toggleLock(photo, target));
     },
 
+    noteLastEdit: (photoId, note) =>
+      set((state) => {
+        const stack = state.undoStack[photoId];
+        const last = stack?.at(-1);
+        if (!stack || !last) return {};
+        return {
+          undoStack: {
+            ...state.undoStack,
+            [photoId]: [
+              ...stack.slice(0, -1),
+              { ...last, note: { ...last.note, ...note } },
+            ],
+          },
+        };
+      }),
+    keepMaking: (photoId, making) =>
+      set((state) => ({ makings: { ...state.makings, [photoId]: making } })),
     undo: (photoId) => travel(photoId, 'undo'),
     redo: (photoId) => travel(photoId, 'redo'),
 

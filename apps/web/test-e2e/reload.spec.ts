@@ -1,15 +1,17 @@
 import type { Page } from '@playwright/test';
 
-import { expect, pasteFiles, photo, test, ui } from './fixtures';
+import { expect, openWithPicker, photo, test, ui } from './fixtures';
 
 type Frame = {
-  theme: string;
-  status: string;
-  photos: string;
-  rightWidth: number;
-  toolsHidden: boolean;
-  startShown: boolean;
-  canvasRestoring: boolean;
+  studio: string;
+  dark: boolean;
+  question: boolean;
+  waysIn: string;
+  /** Where Home's shelf starts, from the top of the window. */
+  shelfTop: number;
+  /** The first-run heading (no works yet), and the tabs (some). */
+  firstRun: boolean;
+  tabs: string;
 };
 
 /**
@@ -20,36 +22,36 @@ async function recordReload(page: Page): Promise<Frame[]> {
   await page.addInitScript(() => {
     const frames: string[] = [];
     (window as unknown as { __frames: string[] }).__frames = frames;
-    const visible = (selector: string) =>
-      [...document.querySelectorAll(selector)]
-        .filter((el) => el.getClientRects().length > 0)
-        .map((el) => [...el.classList].find((c) => c.includes('-when-')))
-        .join(',');
-    const shown = (selector: string) =>
-      [...document.querySelectorAll(selector)].some(
-        (el) => el.getClientRects().length > 0,
-      );
+    const shown = (el: Element | null) =>
+      !!el && el.getClientRects().length > 0;
     const sample = () => {
-      const footers = document.querySelectorAll('footer');
-      const photos = document.querySelector('section[aria-label="Photos"]');
-      const right = document.querySelector('.ws-right');
-      const tools = document.querySelector('.ws-tools');
-      if (!photos || !right || !tools || !footers.length) return;
+      const home = document.querySelector('section[aria-label="Home"]');
+      if (!home) return;
+      const intro = home.querySelector('.home-intro');
+      const ways = [...home.querySelectorAll('.home-intro button')]
+        .filter(shown)
+        .map((button) => (button as HTMLElement).innerText.trim())
+        .join('|');
+      const tabs = home.querySelector('[role="tablist"]');
+      const shelf = intro?.nextElementSibling;
       frames.push(
         JSON.stringify({
-          theme: visible('[class*="theme-when-"]'),
-          status: (
-            footers[footers.length - 1].querySelector(
-              '.history-tone',
-            ) as HTMLElement
-          ).innerText
-            .replace(/\s+/g, ' ')
-            .trim(),
-          photos: (photos as HTMLElement).innerText.replace(/\s+/g, ' '),
-          rightWidth: Math.round(right.getBoundingClientRect().width),
-          toolsHidden: getComputedStyle(tools).display === 'none',
-          startShown: shown('.ws-start-content'),
-          canvasRestoring: shown('.ws-canvas-restoring'),
+          studio:
+            document
+              .querySelector('[data-studio]')
+              ?.getAttribute('data-studio') ?? '',
+          dark: document.documentElement.classList.contains('dark'),
+          question: (home as HTMLElement).innerText.includes(
+            'What are we making?',
+          ),
+          waysIn: ways.replace(/\s+/g, ' '),
+          shelfTop: Math.round(shelf?.getBoundingClientRect().top ?? -1),
+          firstRun: [...home.querySelectorAll('h2')].some(
+            (h) => h.textContent === 'Samples' && shown(h),
+          ),
+          tabs: tabs
+            ? (tabs as HTMLElement).innerText.replace(/\s+/g, ' ')
+            : '',
         }),
       );
     };
@@ -67,69 +69,48 @@ async function recordReload(page: Page): Promise<Frame[]> {
   return distinct.map((frame) => JSON.parse(frame) as Frame);
 }
 
-test('a fresh visit shows its final state from the first paint', async ({
+test('a fresh visit shows Home as it ends up from the first paint', async ({
   page,
 }) => {
   await page.goto('/');
   const frames = await recordReload(page);
   expect(frames.length).toBeGreaterThan(0);
+  const { shelfTop } = frames[0];
   for (const frame of frames) {
     expect(frame).toMatchObject({
-      theme: 'theme-when-system',
-      status: 'History off · memory only',
-      toolsHidden: false,
+      studio: 'home',
+      dark: true,
+      question: true,
+      waysIn: 'Open a photo ⌘O|New canvas ⌘N',
+      shelfTop,
+      tabs: '',
     });
-    expect(frame.photos).toContain('No photos yet');
-    expect(frame.photos).not.toContain('Restoring');
-    expect(frame).toMatchObject({ startShown: true, canvasRestoring: false });
   }
+  // Nothing kept: the samples, under their heading, once they are known.
+  expect(frames.at(-1)?.firstRun).toBe(true);
 });
 
-test('a returning visit shows the saved theme, layout and history from the first paint', async ({
+test('a returning visit with works never shows the first run’s Samples', async ({
   page,
 }) => {
-  const { photoRows, historyStatus } = ui(page);
   await page.goto('/');
-
-  // Saved state: dark theme, Tools hidden, a wider right column, history on with a photo.
-  await page.keyboard.press('ControlOrMeta+k');
-  await page.getByRole('option', { name: 'Dark', exact: true }).click();
-  await page.keyboard.press('ControlOrMeta+Shift+Digit3');
-  await page
-    .getByRole('separator', { name: 'Resize the right column' })
-    .focus();
-  await page.keyboard.press('ArrowLeft');
-  await pasteFiles(page, [photo('saved.png')]);
-  await expect(photoRows).toHaveCount(1);
-  await historyStatus.click();
-  await page.getByRole('button', { name: 'Turn on history' }).click();
-  await expect(historyStatus).toHaveText('History on · Saved', {
-    useInnerText: true,
-  });
+  await openWithPicker(page, [photo('kept.png')]);
+  await page.keyboard.press('t');
+  await expect(ui(page).layerRows).toHaveCount(2);
+  await ui(page).topBar.getByRole('button', { name: 'Toollyst Photo' }).click();
+  await expect(ui(page).recent.getByRole('listitem')).toHaveCount(1);
 
   const frames = await recordReload(page);
   expect(frames.length).toBeGreaterThan(0);
+  const { shelfTop } = frames[0];
   for (const frame of frames) {
     expect(frame).toMatchObject({
-      theme: 'theme-when-dark',
-      status: 'History on · Saved',
-      rightWidth: 324,
-      // The saved photo was open, so the start page never flashes first.
-      startShown: false,
-      toolsHidden: true,
+      studio: 'home',
+      dark: true,
+      question: true,
+      shelfTop,
+      firstRun: false,
     });
-    // Photos load after the page: "restoring" first, never "No photos yet".
-    expect(frame.photos).not.toContain('No photos yet');
   }
-  expect(frames[0].photos).toContain('Restoring saved photos');
-  expect(frames.at(-1)?.photos).toContain('saved.png');
-  expect(frames[0].canvasRestoring).toBe(true);
-  expect(frames.at(-1)?.canvasRestoring).toBe(false);
-
-  // Clean up browser storage for other tests.
-  await historyStatus.click();
-  await page.getByRole('button', { name: 'Delete and turn off' }).click();
-  await expect(historyStatus).toHaveText('History off · memory only', {
-    useInnerText: true,
-  });
+  expect(frames.at(-1)?.tabs).toMatch(/^Recent 1 Samples/);
 });

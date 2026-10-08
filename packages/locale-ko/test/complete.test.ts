@@ -9,13 +9,9 @@ const PACKAGES = join(import.meta.dirname, '..', '..');
 /** The packages whose texts the web says in Korean. */
 const SPEAKERS = [
   'editor',
-  'editor-canvas',
-  'editor-layers',
-  'editor-photos',
-  'editor-properties',
-  'editor-quick',
+  'editor-home',
   'editor-samples',
-  'editor-tools',
+  'editor-beginner',
   'distribution-web',
   'site',
 ];

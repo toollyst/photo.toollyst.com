@@ -1,10 +1,5 @@
 import type { FilesDeps } from '@photo/director-providers';
-import {
-  exportedFile,
-  openPhotoFiles,
-  shortenMiddle,
-  showCanvas,
-} from '@photo/editor';
+import { exportedFile, openPhotoFiles, shortenMiddle } from '@photo/editor';
 import type { AgentHost } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 
@@ -31,7 +26,6 @@ export function filesDeps(
         title: `${context.caller.client.name} opened a file`,
         description: shortenMiddle(file.path),
       });
-      showCanvas();
       return { photoId, path: file.path };
     },
     async saveFile(context, photoId, path, saveFor, format) {

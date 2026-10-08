@@ -3,7 +3,7 @@
 // and no Electron.
 import type { AgentSessions, AppCommand } from '@photo/platform';
 import type { DesktopBridge, OpenedFile } from '@photo/platform-desktop';
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
 import { CHANNELS, type SessionCall, type SessionReply } from './channels';
 
@@ -38,7 +38,24 @@ const bridge: DesktopBridge = {
     ipcRenderer.invoke(CHANNELS.saveFile, fileName, data),
   saveDocument: (fileName, data, path) =>
     ipcRenderer.invoke(CHANNELS.saveDocument, fileName, data, path),
+  photos: {
+    // A dropped or picked file's path is read here, never named by the
+    // window; otherwise only a path the app itself opened (main checks).
+    remember(file, openedPath) {
+      const picked = webUtils.getPathForFile(file);
+      if (picked) {
+        return ipcRenderer.invoke(CHANNELS.photos.remember, picked, 'picked');
+      }
+      return openedPath
+        ? ipcRenderer.invoke(CHANNELS.photos.remember, openedPath, 'opened')
+        : Promise.resolve(null);
+    },
+    open: (path) => ipcRenderer.invoke(CHANNELS.photos.open, path),
+    forget: (path) => ipcRenderer.invoke(CHANNELS.photos.forget, path),
+  },
   writeClipboard: (text) => ipcRenderer.invoke(CHANNELS.writeClipboard, text),
+  writeClipboardImage: (png) =>
+    ipcRenderer.invoke(CHANNELS.writeClipboardImage, png),
   onMenuCommand(listener) {
     menuListeners.add(listener);
     for (const command of earlyCommands.splice(0)) listener(command);
@@ -72,6 +89,10 @@ const bridge: DesktopBridge = {
       ipcRenderer.invoke(CHANNELS.agents.saveFile, agentId, path, data),
     installClaudeExtension: (token) =>
       ipcRenderer.invoke(CHANNELS.agents.installClaudeExtension, token),
+    findClaudeDesktop: () =>
+      ipcRenderer.invoke(CHANNELS.agents.findClaudeDesktop),
+    openClaudeDesktop: () =>
+      ipcRenderer.invoke(CHANNELS.agents.openClaudeDesktop),
     onChange: (listener) => listen(CHANNELS.agents.changed, listener),
     onShowConnections: (listener) =>
       listen(CHANNELS.agents.showConnections, listener),

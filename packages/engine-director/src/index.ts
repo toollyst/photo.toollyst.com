@@ -96,6 +96,7 @@ export {
   renameGroup,
   setGroupStrength,
   setStepKnobs,
+  setToolProp,
   toggleGroup,
   toggleLock,
   toggleStep,
@@ -137,7 +138,7 @@ export {
   stepRefs,
   stepsAreHeavy,
 } from './jobs';
-export { addLayer, nextLayerName } from './layers';
+export { addLayer, nextLayerName, placePicture } from './layers';
 export {
   drawnAspect,
   drawnPlacement,
@@ -154,6 +155,7 @@ export {
   makingAssets,
   readMaking,
   type SavedMaking,
+  sampleOnPhoto,
   savedMaking,
 } from './making';
 export {
@@ -232,6 +234,13 @@ export {
   type PointText,
   pointTextValues,
 } from './svg-import';
+export {
+  setTextLook,
+  TEXT_BOX_COLOR,
+  TEXT_LOOKS,
+  type TextLook,
+  textLookOf,
+} from './text-look';
 export { convertTextToPath, pathFits, textStepProps } from './text-path';
 export {
   type GroupTransform,

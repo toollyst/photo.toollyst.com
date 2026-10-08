@@ -1,1 +1,0 @@
-export { quickPanel } from './panel';

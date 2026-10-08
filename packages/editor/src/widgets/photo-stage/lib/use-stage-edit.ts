@@ -1,0 +1,352 @@
+import {
+  boxToImage,
+  fitAspect,
+  layerKindOf,
+  openEnds,
+  type PathData,
+  type PathEnd,
+  type PathPoint,
+  type PathXY,
+  type Placement,
+  valuesOf,
+} from '@photo/engine';
+import {
+  type GroupTransform,
+  type PhotoDocument,
+  placedBox,
+  transformSteps,
+} from '@photo/engine-director';
+import { getTool } from '@photo/engine-tools';
+import { useRef, useState } from 'react';
+
+import {
+  BOARD_TOOL,
+  inGroup,
+  inputAt,
+  isStepLocked,
+  isStepOn,
+  nodeOf,
+  outputOf,
+  type Photo,
+  stepHandles,
+  usePhotoStore,
+} from '../../../entities/photo';
+import {
+  boundsOf,
+  drawnPlacement,
+  lastInFrame,
+  maskHandles,
+  maskOverlayShown,
+  placedItems,
+  useMaskOverlay,
+} from '../../../features/canvas-handles';
+import { type StageImage, stageOf } from '../../../features/compare-view';
+import { usePicked } from '../../../features/edit-steps';
+
+/** An open end of the selected path, where the pen carries it on. */
+export type PenEnd = {
+  subpath: number;
+  end: PathEnd;
+  point: PathPoint;
+  /** The other end of that part, where finishing closes it. */
+  other: PathXY | null;
+};
+
+export type StageEditOptions = {
+  /** Lab mode: every layer's handles, raw. */
+  lab: boolean;
+  /** The picture is being compared with what comes before it. */
+  comparing?: boolean;
+  /** The handles are put away to see the result alone. */
+  preview?: boolean;
+  /** The move tool is on, so several picked move as one. */
+  moving?: boolean;
+  /**
+   * Always the whole picture, whatever is selected, from the worker's
+   * latest frame. Left out (Pro), a tool shows its own result and the
+   * output shows its saved file.
+   */
+  whole?: boolean;
+};
+
+/** Which handles of the selected step are dragged: its box, mask or points. */
+type Target = {
+  stepId: string | null;
+  kind: string | null;
+  mask: boolean;
+  points: boolean;
+};
+
+const NO_IDS: string[] = [];
+
+/**
+ * What the photo's stage shows and lets you drag, for the selection: the
+ * picture (its input under a frame, the whole picture under a layer added
+ * by hand), the items that can be picked by clicking, the selected step's
+ * box, frame, mask or path points, and several picked moving as one. Pro's
+ * canvas and the beginner's stage both draw from it.
+ */
+export function useStageEdit(
+  photo: Photo,
+  {
+    lab,
+    comparing = false,
+    preview = false,
+    moving = true,
+    whole = false,
+  }: StageEditOptions,
+) {
+  const results = usePhotoStore((s) => s.results[photo.id]);
+  const picked = usePicked((s) => (s.photoId === photo.id ? s.ids : NO_IDS));
+  const node = nodeOf(photo, results);
+  const tool = node.kind === 'step' ? getTool(node.step.toolId) : undefined;
+
+  // A locked one keeps its place: no handles, no nudging, no picking.
+  const live =
+    node.kind === 'step' &&
+    isStepOn(photo, node.step) &&
+    !isStepLocked(photo, node.step);
+  const handles =
+    live && node.kind === 'step'
+      ? stepHandles(node.step, lab, node.frame)
+      : null;
+  // A layer's mask is shaped on the canvas too: its frame or gradient points.
+  const mask = live && node.kind === 'step' ? maskHandles(node.step) : null;
+  const stepId = node.kind === 'step' ? node.step.id : null;
+  const [target, setTarget] = useState<Target>({
+    stepId,
+    kind: mask?.kind ?? null,
+    mask: false,
+    points: false,
+  });
+  if (target.stepId !== stepId || target.kind !== (mask?.kind ?? null)) {
+    // A mask just chosen for this step is what you want to shape next.
+    setTarget({
+      stepId,
+      kind: mask?.kind ?? null,
+      mask: target.stepId === stepId && !!mask,
+      points: false,
+    });
+  }
+  // With both a box and a mask, a toolbar button picks which one you drag.
+  const maskMode = !!mask && (!handles || target.mask);
+  const editing = (!!handles || !!mask) && !preview;
+  const editingBox = !!handles && !preview && !maskMode;
+  const editingMask = !!mask && !preview && maskMode;
+  // A path's points, edited in place of its box when asked.
+  const pathOf =
+    node.kind === 'step' &&
+    node.step.toolId === 'layer:path' &&
+    handles?.type === 'transform' &&
+    tool
+      ? {
+          path: valuesOf(tool, node.step).path as PathData,
+          prop: handles.path.replace(/placement$/, 'path'),
+        }
+      : null;
+  const editingPoints = editingBox && !!pathOf && target.points;
+  // The selected path's open ends, in 0–1 units of the picture: the pen
+  // started on one carries the path on, the other end closes it.
+  const penEnds: PenEnd[] =
+    pathOf && handles?.type === 'transform' && node.kind === 'step'
+      ? openEnds(pathOf.path).map(({ subpath, end, point }) => {
+          const placement = handles.value as Placement;
+          const toImage = (p: PathXY) => boxToImage(p, placement, node.frame);
+          const points = pathOf.path[subpath].points;
+          // Facing out: the start's handles swap, as if it were an end.
+          const out = end === 'end' ? point.out : point.in;
+          const into = end === 'end' ? point.in : point.out;
+          const other = end === 'end' ? points[0] : points[points.length - 1];
+          return {
+            subpath,
+            end,
+            point: {
+              ...toImage(point),
+              ...(into ? { in: toImage(into) } : {}),
+              ...(out ? { out: toImage(out) } : {}),
+            },
+            other: points.length > 1 ? toImage(other) : null,
+          };
+        })
+      : [];
+  const overlayChoice = useMaskOverlay((s) => s.shown);
+  const tinted = !!mask && maskOverlayShown(overlayChoice, mask.kind);
+  // Width / height of the picture an overlay's box follows, e.g. a logo.
+  const shapeAspect = usePhotoStore((s) => {
+    const id = handles?.shapeOf;
+    const other = id ? s.photos[id] : undefined;
+    if (!id || !other) return 0;
+    const size = outputOf(other, s.results[id]);
+    return size.height ? size.width / size.height : 0;
+  });
+  // A frame (crop, blur area) is drawn over the step's input; an overlay's
+  // box sits over the result, so you see it as you move it.
+  const overInput = editingBox && handles?.type === 'rect';
+  // A layer added by hand is edited over the whole picture, as in an image
+  // editor: the layers above it stay in view. A tool shows its own result,
+  // unless the whole picture is always shown.
+  const composite =
+    node.kind === 'step' &&
+    !comparing &&
+    !overInput &&
+    (whole || (!!layerKindOf(node.step.toolId) && isStepOn(photo, node.step)));
+  // The frame shown, when it is a step's result: texts, images and shapes in
+  // it can be picked by clicking them.
+  const shownIndex =
+    node.kind === 'step'
+      ? composite
+        ? lastInFrame(photo, node.index)
+        : node.index
+      : node.kind === 'group' && !whole
+        ? node.end
+        : node.kind === 'output' || whole
+          ? photo.steps.length - 1
+          : -1;
+  const shownFrame = inputAt(photo, results, shownIndex + 1);
+  const tiles = results?.tiles ?? [];
+  const pictureAspect = (photoId: string) => {
+    const { photos, results: all } = usePhotoStore.getState();
+    const other = photos[photoId];
+    if (!other) return 0;
+    const size = outputOf(other, all[photoId]);
+    return size.height ? size.width / size.height : 0;
+  };
+  const pickable =
+    !overInput && !editingMask && !comparing && !tiles.length && shownIndex >= 0
+      ? placedItems(photo, shownIndex, shownFrame, pictureAspect).filter(
+          (item) =>
+            !isStepLocked(
+              photo,
+              photo.steps.find((step) => step.id === item.stepId),
+            ),
+        )
+      : [];
+  // Several picked (⇧-click, a box dragged), or a layer selected: their
+  // boxes move, scale and turn as one, in one box.
+  const named =
+    picked.length > 1
+      ? picked
+      : node.kind === 'step' &&
+          node.step.toolId === BOARD_TOOL &&
+          node.step.groupId
+        ? [node.step.groupId]
+        : node.kind === 'group' && node.group.board
+          ? [node.group.id]
+          : [];
+  const togetherItems =
+    named.length && moving
+      ? pickable.filter((item) => {
+          const step = photo.steps.find((each) => each.id === item.stepId);
+          return (
+            !!step &&
+            !!placedBox(step) &&
+            named.some((id) => {
+              // A layer's own step stands for the layer.
+              const board = photo.steps.find(
+                (each) => each.id === id && each.toolId === BOARD_TOOL,
+              )?.groupId;
+              const groupId = board ?? (photo.groups[id] ? id : undefined);
+              return groupId
+                ? inGroup(photo.groups, step, groupId)
+                : id === step.id;
+            })
+          );
+        })
+      : [];
+  const group =
+    togetherItems.length > 1 || (named.length === 1 && togetherItems.length)
+      ? { ids: togetherItems.map((item) => item.stepId), items: togetherItems }
+      : null;
+  // What a drag measures from: the photo as it was when the drag began.
+  const dragStart = useRef<PhotoDocument | null>(null);
+  const moveTogether = (how: GroupTransform, first: boolean) => {
+    const store = usePhotoStore.getState();
+    const now = store.photos[photo.id];
+    if (!group || !now) return;
+    if (first || !dragStart.current) {
+      dragStart.current = {
+        steps: now.steps,
+        groups: now.groups,
+        selection: now.selection,
+      };
+    }
+    const start = dragStart.current;
+    store.edit(photo.id, () =>
+      transformSteps(start, group.ids, { ...how, size: shownFrame }),
+    );
+  };
+  /** A new drag of the group's box starts from the photo as it is then. */
+  const startTogether = () => {
+    dragStart.current = null;
+  };
+
+  // A layer added by hand gets an image editor's rulers, marking its box.
+  const drawn =
+    node.kind === 'step' && handles?.type === 'transform'
+      ? drawnPlacement(node.step, node.frame, pictureAspect)
+      : null;
+  /** The selected box on the rulers (0–1 units of the picture), if any. */
+  const highlight =
+    node.kind !== 'step'
+      ? null
+      : editingMask && (mask.kind === 'rect' || mask.kind === 'ellipse')
+        ? mask.value
+        : drawn
+          ? boundsOf(drawn, node.frame)
+          : overInput && handles && node.input
+            ? fitAspect(handles.rect, handles.aspect, node.input)
+            : null;
+
+  // The output is its saved file, unless the whole picture is always shown
+  // from the worker (it follows every drag, without waiting for encoding).
+  const image: StageImage =
+    node.kind === 'output'
+      ? whole
+        ? stageOf(photo.id, shownFrame)
+        : {
+            width: node.asset.width,
+            height: node.asset.height,
+            url: node.asset.url,
+            thumbUrl: node.asset.thumbUrl,
+          }
+      : stageOf(
+          photo.id,
+          overInput && node.input
+            ? node.input
+            : composite || whole
+              ? shownFrame
+              : node.frame,
+        );
+
+  return {
+    results,
+    node,
+    tool,
+    picked,
+    handles,
+    mask,
+    target,
+    setTarget,
+    maskMode,
+    editing,
+    editingBox,
+    editingMask,
+    pathOf,
+    editingPoints,
+    penEnds,
+    tinted,
+    shapeAspect,
+    overInput,
+    composite,
+    shownIndex,
+    shownFrame,
+    pickable,
+    group,
+    moveTogether,
+    startTogether,
+    highlight,
+    image,
+  };
+}
+
+export type StageEdit = ReturnType<typeof useStageEdit>;

@@ -169,6 +169,38 @@ describe('editing as a proposal', () => {
     expect(wrong.text).toContain('add_tool');
   });
 
+  test('puts a tool on a layer when asked: it changes only what is on it', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const text = (
+      await call('add_layer', {
+        photoId: null,
+        toolId: 'layer:text',
+        values: null,
+        layerId: null,
+      })
+    ).data;
+    const blur = (
+      await call('add_tool', {
+        photoId: null,
+        toolId: 'blur-image',
+        values: null,
+        layerId: text.layerId,
+      })
+    ).data;
+    const steps = window.drafts.get('beach.jpg')?.steps ?? [];
+    expect(steps.find((step) => step.id === blur.stepId)?.groupId).toBe(
+      text.layerId,
+    );
+    const wrong = await call('add_tool', {
+      photoId: null,
+      toolId: 'blur-image',
+      values: null,
+      layerId: 'nope',
+    });
+    expect(wrong.text).toContain('no layer nope');
+  });
+
   test('names a new layer for what is on it', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window);
@@ -373,6 +405,23 @@ describe('editing as a proposal', () => {
       kind: 'layer',
     });
     expect((badge.added as unknown[]).length).toBeGreaterThan(2);
+  });
+
+  test('names the group of a recipe made only of layers', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const recipe = (
+      await call('apply_recipe', { photoId: null, recipeId: 'shop-promo' })
+    ).data;
+    expect(recipe.groupId).toEqual(expect.any(String));
+    // The id hides the recipe and every layer in it.
+    const hidden = await call('set_hidden', {
+      photoId: null,
+      id: recipe.groupId,
+      hidden: true,
+    });
+    expect(hidden.result.isError).toBeFalsy();
+    expect(hidden.data.changed).toBe(true);
   });
 
   test('groups steps onto one layer', async () => {
@@ -1017,6 +1066,22 @@ describe('opening a picture an agent brings', () => {
     });
     expect(bad.text).toContain('not base64');
   });
+
+  test('says what a Photoshop file left out', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const opened = await call('open_image', {
+      name: 'poster.psd',
+      mimeType: 'image/vnd.adobe.photoshop',
+      data: 'OEJQUw==',
+      photoId: null,
+    });
+    expect(opened.data).toEqual({
+      photoId: 'poster.psd',
+      name: 'poster.psd',
+      skipped: ['Adjustment layers'],
+    });
+  });
 });
 
 describe('duplicating and renaming', () => {
@@ -1039,6 +1104,50 @@ describe('duplicating and renaming', () => {
       'Sea.jpg',
       'beach.jpg copy',
     ]);
+  });
+});
+
+describe('works edited before', () => {
+  test('finds yesterday’s photo and opens it', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'ask');
+    const listed = (await call('list_recent', { name: null, limit: null }))
+      .data as unknown as {
+      today: string;
+      works: { workId: string; name: string; edited: string }[];
+    };
+    expect(listed.works.map((work) => work.name)).toEqual([
+      'rooftop.jpg',
+      'Spring menu',
+      'image.png',
+    ]);
+    expect(listed.works[0]).toMatchObject({ editedBy: 'Claude' });
+    const byName = (await call('list_recent', { name: 'MENU', limit: 1 }))
+      .data as unknown as { works: { workId: string; canvas?: boolean }[] };
+    expect(byName.works).toEqual([
+      expect.objectContaining({ workId: 'work-menu', canvas: true }),
+    ]);
+
+    // Opening needs more than looking.
+    const asked = await call('open_recent', { workId: 'work-rooftop' });
+    expect(asked.result.isError).toBe(true);
+    const { call: open } = await connect(window, 'propose');
+    const opened = await open('open_recent', { workId: 'work-rooftop' });
+    expect(opened.data).toEqual({ photoId: 'work-rooftop' });
+    expect(window.activeId).toBe('work-rooftop');
+    const again = (await open('list_recent', { name: 'rooftop', limit: null }))
+      .data as unknown as { works: { open?: boolean }[] };
+    expect(again.works[0].open).toBe(true);
+  });
+
+  test('says when the person has to pick the photo again', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'propose');
+    const opened = await call('open_recent', { workId: 'work-pasted' });
+    expect(opened.data).toMatchObject({ photoId: null });
+    expect(String(opened.data.waiting)).toMatch(/pick/);
+    const none = await call('open_recent', { workId: 'nothing' });
+    expect(none.result.isError).toBe(true);
   });
 });
 
@@ -1129,41 +1238,29 @@ describe('files on the computer', () => {
 });
 
 describe('the workspace', () => {
-  test('says what shows and how the windows stand, and moves them', async () => {
+  test('says what shows and moves it', async () => {
     const window = createMemoryWindow(['a.jpg', 'b.jpg']);
     const { call } = await connect(window);
-    const before = (await call('get_workspace', {})).data;
-    expect(before).toMatchObject({
-      view: 'pro',
+    expect((await call('get_workspace', {})).data).toEqual({
       showing: { kind: 'photo', photoId: 'a.jpg', name: 'a.jpg' },
-      tabs: [{ photoId: 'a.jpg' }, { photoId: 'b.jpg' }],
+      open: [
+        { photoId: 'a.jpg', name: 'a.jpg' },
+        { photoId: 'b.jpg', name: 'b.jpg' },
+      ],
     });
-    expect(
-      (before.windows as { id: string; shown: boolean }[]).every(
-        (each) => each.shown,
-      ),
-    ).toBe(true);
 
     await call('show', { what: 'photo', photoId: 'b.jpg' });
     expect(window.activeId).toBe('b.jpg');
-    await call('show', { what: 'samples', photoId: null });
+    await call('show', { what: 'home', photoId: null });
     expect((await call('get_workspace', {})).data.showing).toEqual({
-      kind: 'samples',
+      kind: 'home',
     });
+    expect(window.activeId).toBeNull();
     const noId = await call('show', { what: 'photo', photoId: null });
     expect(noId.text).toContain('Give the photoId');
-
-    const hidden = (
-      await call('set_window', { windowId: 'layers', shown: false })
-    ).data;
-    expect(hidden.windows).toContainEqual(
-      expect.objectContaining({ id: 'layers', shown: false }),
-    );
-    const unknown = await call('set_window', { windowId: 'nope', shown: true });
-    expect(unknown.text).toContain('Windows: photos, layers');
   });
 
-  test('selects a step so Properties shows it, and shows its photo', async () => {
+  test('selects a step and shows its photo', async () => {
     const window = createMemoryWindow(['a.jpg', 'b.jpg']);
     const { call } = await connect(window, 'auto');
     const step = (

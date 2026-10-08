@@ -1,0 +1,21 @@
+{
+  "name": "@photo/ai-scene",
+  "private": true,
+  "type": "module",
+  "description": "The AI's look, pictures only: the dotted orb, the dot water that rises along the bottom and the words over it. Knows no editor, agent or Director, so the web can replay a sample with it without loading them.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@photo/ui": "workspace:*",
+    "react": "19.3.0"
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*",
+    "@types/react": "^19.3.0"
+  }
+}

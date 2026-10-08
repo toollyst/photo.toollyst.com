@@ -224,7 +224,9 @@ export function addBoard(
  * Adds several steps at once, e.g. a preset, after the selected step (or at
  * the end). Unknown tools are skipped. A Quick group (`group.quick`) replaces
  * the photo's last one, in its place, or goes last, and leaves the output
- * selected.
+ * selected. `under` puts them first instead, right on the photo under every
+ * layer (a look worn under the photo's text); a Quick group already there
+ * keeps its place.
  */
 export function applySteps(
   photo: PhotoDocument,
@@ -233,11 +235,13 @@ export function applySteps(
     label,
     group,
     others,
+    under = false,
   }: {
     steps: PresetStep[];
     label: string;
     group?: Pick<StepGroup, 'name' | 'presetId' | 'quick' | 'strength'>;
     others: string[];
+    under?: boolean;
   },
 ): Edit | null {
   const groupId = group ? crypto.randomUUID() : undefined;
@@ -283,7 +287,9 @@ export function applySteps(
   const quick = group?.quick
     ? Object.values(photo.groups).find((g) => g.quick)
     : undefined;
-  let at = landing(steps, insertionIndex(photo), true, photo.groups);
+  let at = under
+    ? 0
+    : landing(steps, insertionIndex(photo), true, photo.groups);
   let kept = steps;
   if (group?.quick) {
     // Its layers may sit apart from its canvas and export steps.
@@ -294,7 +300,9 @@ export function applySteps(
     at =
       first >= 0
         ? first - steps.slice(0, first).filter(member).length
-        : kept.length;
+        : under
+          ? 0
+          : kept.length;
   }
   kept.splice(at, 0, ...added);
   if (!groupId || !group) {
@@ -791,6 +799,46 @@ export function editStepProp(
     live: true,
     result: undefined,
   };
+}
+
+/**
+ * Sets a layer prop of the photo's step of a tool, adding the step at
+ * `index` (with the value) when the photo has none: a slider that adds its
+ * tool on the first move. Adding and moving share a key, so one drag is one
+ * undo.
+ */
+export function setToolProp(
+  photo: PhotoDocument,
+  {
+    toolId,
+    path,
+    value,
+    index,
+    others,
+  }: {
+    toolId: string;
+    path: string;
+    value: unknown;
+    index: number;
+    others: string[];
+  },
+): Edit<string> | null {
+  const key = `tool-prop:${toolId}:${path}`;
+  const found = photo.steps.find((step) => step.toolId === toolId);
+  if (found) {
+    const set = editStepProp(photo, found.id, path, value);
+    return set && { ...set, key, result: found.id };
+  }
+  const added = insertStep(photo, { toolId, index, others });
+  if (!added) return null;
+  const now = {
+    ...photo,
+    steps: added.steps,
+    groups: added.groups ?? photo.groups,
+    selection: added.selection,
+  };
+  const set = editStepProp(now, added.result, path, value);
+  return set && { ...added, steps: set.steps, key, live: true };
 }
 
 /** Sets several layer props as one edit, e.g. text becoming free where it was. */

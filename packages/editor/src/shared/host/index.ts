@@ -6,7 +6,6 @@ export {
   type HostLinkProps,
   type HostWords,
   hostLocales,
-  hostViews,
   hostWords,
   registerHost,
   useHostNavigate,

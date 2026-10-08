@@ -14,7 +14,13 @@ import {
 
 import type { DesktopBridge } from './bridge';
 
-export type { DesktopBridge, DesktopFiles, OpenedFile } from './bridge';
+export type {
+  DesktopBridge,
+  DesktopFiles,
+  DesktopPhotos,
+  DiskPhoto,
+  OpenedFile,
+} from './bridge';
 
 /**
  * Settings in the window's localStorage, as on the web: the boot scripts read
@@ -69,6 +75,8 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
   let listening = false;
   // Documents the app opened, by the File the window got: saved back there.
   const places = new WeakMap<File, DocumentPlace>();
+  // Where each file the app opened is on disk, to open its photo again.
+  const paths = new WeakMap<File, string>();
   const nameOf = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
   return {
     settings: createDesktopSettings(),
@@ -79,11 +87,14 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
           listening = true;
           bridge().onOpenFiles((list) =>
             opened.deliver(
-              list.map(({ name, type, data, path }) => {
+              list.map(({ name, type, data, path, document }) => {
                 const file = new File([data as Uint8Array<ArrayBuffer>], name, {
                   type,
                 });
-                if (path) places.set(file, { name: nameOf(path), id: path });
+                if (path) paths.set(file, path);
+                if (path && document) {
+                  places.set(file, { name: nameOf(path), id: path });
+                }
                 return file;
               }),
             ),
@@ -91,6 +102,23 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
         }
         return opened.opened.listen(listener);
       },
+    },
+    photos: {
+      // The page's file input picks: its files have paths.
+      pick: async () => null,
+      dropped: async (transfer) => [...transfer.files],
+      remember: (file) =>
+        bridge().photos.remember(file, paths.get(file) ?? null),
+      async open(ref) {
+        const photo = await bridge().photos.open(ref);
+        if (!photo) return 'missing';
+        return new File([photo.data as Uint8Array<ArrayBuffer>], photo.name, {
+          lastModified: photo.modified,
+        });
+      },
+      // An app reads what the person let it, without asking again.
+      request: async () => true,
+      forget: (ref) => bridge().photos.forget(ref),
     },
     saver: {
       save(data, fileName) {
@@ -125,7 +153,11 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       },
       placeOf: (file) => places.get(file) ?? null,
     },
-    clipboard: { writeText: (text) => bridge().writeClipboard(text) },
+    clipboard: {
+      writeText: (text) => bridge().writeClipboard(text),
+      writeImage: async (png) =>
+        bridge().writeClipboardImage(new Uint8Array(await png.arrayBuffer())),
+    },
     menu: { listen: (listener) => bridge().onMenuCommand(listener) },
     windowCapture: {
       capture: (longestSide) => bridge().captureWindow(longestSide),
@@ -143,6 +175,8 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
         bridge().agents.saveFile(agentId, path, data),
       installClaudeExtension: (token) =>
         bridge().agents.installClaudeExtension(token),
+      findClaudeDesktop: () => bridge().agents.findClaudeDesktop(),
+      openClaudeDesktop: () => bridge().agents.openClaudeDesktop(),
       onChange: (listener) => bridge().agents.onChange(listener),
       serve: (sessions) => bridge().agents.serve(sessions),
       onShowConnections: (listener) =>

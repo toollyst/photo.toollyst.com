@@ -22,6 +22,7 @@ export {
   createPhoto,
   drawsVectors,
   duplicatePhoto,
+  type EditNote,
   type FlowOutcome,
   type Frame,
   freeWhereItWas,
@@ -42,8 +43,10 @@ export {
   PROJECT_EXTENSION,
   photoPorts,
   projectFile,
+  projectMaking,
   renderDocument,
   renderSteps,
+  rowThumbUrl,
   type Selection,
   type Step,
   type StepRow,
@@ -53,8 +56,19 @@ export {
   stepsAreHeavy,
   stepZone,
   usePhotoStore,
+  useRenderedDocument,
   zoneSpans,
 } from './entities/photo';
+// Works: what was done to each photo, kept without the photo (Home's Recent).
+export {
+  editedText,
+  loadWorks,
+  useWorksStore,
+  type Work,
+  type WorkSource,
+  whenText,
+  worksKept,
+} from './entities/work';
 // What several panels do with them.
 export {
   AddLayerMenu,
@@ -64,11 +78,12 @@ export {
   drawPath,
   drawShape,
   paintStroke,
+  placePictureFile,
+  placePictureFromPicker,
   placeText,
   removeArea,
   retouchStroke,
 } from './features/add-layer';
-export { useAppViewStore } from './features/app-view';
 // Area selections and clipping masks; no screen offers them yet.
 export {
   type AreaOutcome,
@@ -85,6 +100,7 @@ export {
   selectionMask,
 } from './features/area-selection';
 export {
+  BRUSH_SIZE,
   BrushHandles,
   boundsOf,
   CanvasPicker,
@@ -101,6 +117,7 @@ export {
   placedItems,
   RectHandles,
   TransformHandles,
+  useBrush,
   useMaskOverlay,
 } from './features/canvas-handles';
 export {
@@ -135,6 +152,7 @@ export {
   downloadSvg,
   exportedFile,
   fileFor,
+  type ImageFormat,
   outputFile,
   SAVE_FOR,
   type SaveFor,
@@ -146,18 +164,40 @@ export {
   currentStepDrag,
   endStepDrag,
   GroupActions,
+  LAYER_KEYS,
+  type LayerAction,
   RowActions,
+  runLayerAction,
   StepActions,
   startStepDrag,
   useLayerShortcuts,
   usePicked,
 } from './features/edit-steps';
-export { startTour, useFirstVisitTour } from './features/guided-tour';
 export {
+  canMakeOne,
+  handleMakeOne,
+  makeOneWithMyPhoto,
+  makingOf,
+  momentOf,
+  noteAsked,
+  pauseReplay,
+  playReplay,
+  putSampleOn,
+  ReplayPicture,
+  sampleFile,
+  showMoment,
+  startReplay,
+  stopReplay,
+  useReplayPicture,
+  useReplayStore,
+} from './features/making';
+export {
+  CANVAS_PRESETS,
   CANVAS_SIZES,
   type CanvasBackground,
   type CanvasSpec,
   canvasProblem,
+  isPsdFile,
   MAX_CANVAS_SIDE,
   NewCanvasButton,
   newCanvas,
@@ -167,13 +207,18 @@ export {
   openPhotosFromPicker,
   openPsd,
   openSvg,
+  openWork,
   PhotoDropzone,
+  PickAgainDialog,
   type PsdOpened,
+  pickPhotoFiles,
   putSvgOnPhoto,
   svgAssets,
+  useNewCanvasStore,
+  type WorkOpening,
 } from './features/open-photo';
-export { useHistoryStore } from './features/photo-history';
 export {
+  applyLook,
   applyPreset,
   applyQuickRecipe,
   combinesPhotos,
@@ -184,29 +229,33 @@ export {
   quickGroupOf,
   quickRecipeChanged,
   quickStepsOf,
+  type RecipeThumb,
   recipeLink,
+  removeLook,
   removeQuickRecipe,
   SavePresetButton,
   SavePresetDialog,
   setQuickStrength,
+  type ThumbRecipe,
   toolOfRecipe,
   toolRecipe,
   type UserPreset,
   usePresetStore,
+  useRecipeThumb,
 } from './features/presets';
 export { saveProject } from './features/project-file';
 export {
   type Proposal,
+  ProposalPreview,
   proposedDocument,
+  useProposalCompare,
   useProposalStore,
 } from './features/proposal';
 export { reshapeFace } from './features/reshape-face';
 export {
-  leaveSamples,
-  SAMPLE_SECTIONS,
-  type SampleUse,
-  showSamples,
-  useSamplesStore,
+  loadSampleCatalog,
+  openSampleProject,
+  type SampleEntry,
 } from './features/samples';
 export { useFeedbackStore } from './features/send-feedback';
 export {
@@ -220,15 +269,16 @@ export {
 } from './features/step-form';
 export { UndoRedoButtons } from './features/undo-redo';
 export {
-  isPaneShown,
-  showCanvas,
-  showNewStep,
-  showTools,
-  useLayoutStore,
-} from './features/workspace-layout';
+  forgetWork,
+  migratePhotoHistory,
+  noteEditedBy,
+  setWorksKept,
+  useWorkSaveState,
+  useWorkSaveText,
+  type WorkSaveState,
+} from './features/works';
 // The shell and its panels.
 export { StudioShell } from './pages/studio';
-export { type WorkspaceAds, WorkspaceShell } from './pages/workspace';
 // Small things everyone uses.
 export { appConfig } from './shared/config/app';
 export {
@@ -257,7 +307,11 @@ export {
   stripExtension,
 } from './shared/lib/format';
 export { useDelayed } from './shared/lib/hooks/use-delayed';
-export { canvasToBlob, SUPPORTED_IMAGE_TYPES } from './shared/lib/image';
+export {
+  canvasToBlob,
+  isSupportedImage,
+  SUPPORTED_IMAGE_TYPES,
+} from './shared/lib/image';
 export { isModKey, isTypingTarget } from './shared/lib/keyboard';
 export { useLabMode } from './shared/lib/lab';
 export { COMPACT_QUERY, matchesQuery } from './shared/lib/use-media-query';
@@ -280,12 +334,17 @@ export {
   type PlaceName,
   type PlaceProps,
   placeFilled,
-  type RunCommand,
   registerPanels,
-  type ShortcutGroup,
-  windowPanels,
 } from './shared/panels';
 export { Panel, scrollAreaClass } from './shared/ui/panel';
+// The photo's stage: what is picked, dragged and shown for the selection.
+export {
+  type StageEdit,
+  type StageEditOptions,
+  StageHandles,
+  useNudgeKeys,
+  useStageEdit,
+} from './widgets/photo-stage';
 
 // The panels still inside this package. Each leaves for a package of its own
 // (packages/editor-*), and its line here goes with it.

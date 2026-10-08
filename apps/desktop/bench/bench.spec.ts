@@ -1,5 +1,5 @@
 // The token benchmark: each task launches the app on its own data folder
-// and port, pairs "Claude Code" in Change directly, lets it use one folder,
+// and port, connects "Claude Code" in Make changes, lets it use one folder,
 // opens the task's photos, and hands the task to Claude Code headless
 // (`claude -p`). Then a checker reads the document over MCP and says
 // whether it was done. One result file per task; global-teardown.ts sums
@@ -18,11 +18,12 @@ import {
 import type { ElectronApplication } from '@playwright/test';
 
 import {
+  connectClaudeCode,
   test as e2e,
   expect,
+  leaveConnect,
   openConnections,
   openPhotos,
-  pairAgent,
 } from '../test-e2e/fixtures';
 import { facesOf, listPhotos } from './app';
 import { runClaude } from './claude';
@@ -102,17 +103,16 @@ for (const task of TASKS) {
     }
     const folder = mkdtempSync(join(tmpdir(), 'photo-bench-files-'));
     await answerDialogs(app, folder);
-    const { url, token } = await pairAgent(
-      page,
-      'Claude Code',
-      'Change directly',
-    );
-    await openConnections(page);
-    await page.getByRole('button', { name: 'Add a folder…' }).click();
+    const { url, token } = await connectClaudeCode(page, 'Make changes');
+    await leaveConnect(page);
+    const sheet = await openConnections(app, page);
+    await sheet.getByRole('button', { name: 'Add a folder…' }).click();
     await expect(
-      page.getByRole('list', { name: 'Folders Claude Code may use' }),
-    ).toContainText(folder);
-    await page.keyboard.press('Escape');
+      sheet.getByRole('button', {
+        name: `Stop letting Claude Code use ${folder}`,
+      }),
+    ).toBeVisible();
+    await sheet.getByRole('button', { name: 'Done' }).click();
 
     const photos = task.photos?.() ?? [];
     if (photos.length) await openPhotos(page, photos);

@@ -1,5 +1,11 @@
-import { type FormValues, layerIs, layerKindOf } from '@photo/engine';
+import {
+  type FormValues,
+  layerIs,
+  layerKindOf,
+  type Size,
+} from '@photo/engine';
 
+import { BITMAP_TOOL } from './bake';
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
 import { addBoard, insertStep } from './edits';
@@ -54,6 +60,56 @@ export function addLayer(
     toolId: choice.toolId,
     index: insertionIndex(photo),
     values: choice.values,
+    others,
+  });
+}
+
+/** How much of the frame a placed picture takes at most, on either side. */
+const PICTURE_SHARE = 0.6;
+
+/**
+ * A picture (an asset, e.g. a file the person picked or pasted) put on the
+ * photo on a layer of its own, as Pixels: in the middle, with its own shape,
+ * at its own size or smaller, never more than 60% of the frame on a side.
+ * The result is the Pixels step's id.
+ */
+export function placePicture(
+  photo: PhotoDocument,
+  {
+    assetId,
+    picture,
+    frame,
+    name,
+  }: { assetId: string; picture: Size; frame: Size; name: string },
+  others: string[],
+): Edit<string> | null {
+  if (!picture.width || !picture.height || !frame.width || !frame.height) {
+    return null;
+  }
+  const scale = Math.min(
+    1,
+    (PICTURE_SHARE * frame.width) / picture.width,
+    (PICTURE_SHARE * frame.height) / picture.height,
+  );
+  const width = (picture.width * scale) / frame.width;
+  const height = (picture.height * scale) / frame.height;
+  return addBoard(photo, {
+    name,
+    contents: [
+      {
+        toolId: BITMAP_TOOL,
+        values: {
+          asset: assetId,
+          placement: {
+            x: (1 - width) / 2,
+            y: (1 - height) / 2,
+            width,
+            height,
+            rotation: 0,
+          },
+        },
+      },
+    ],
     others,
   });
 }

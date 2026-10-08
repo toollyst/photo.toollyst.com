@@ -9,8 +9,11 @@ type LaunchQueue = {
 /**
  * Photos the system opens with the installed web app (the manifest's
  * `file_handlers`: "Open with" in the OS). Browsers without it never call.
+ * `hold` gets each file with its handle, so its photo can be found again.
  */
-export function createWebOpenedFiles(): OpenedFiles {
+export function createWebOpenedFiles(
+  hold?: (file: File, handle: FileSystemFileHandle) => void,
+): OpenedFiles {
   const { opened, deliver } = openedFilesQueue();
   let started = false;
   return {
@@ -19,9 +22,13 @@ export function createWebOpenedFiles(): OpenedFiles {
         started = true;
         const queue = (window as { launchQueue?: LaunchQueue }).launchQueue;
         queue?.setConsumer((params) => {
-          void Promise.all(params.files.map((handle) => handle.getFile())).then(
-            deliver,
-          );
+          void Promise.all(
+            params.files.map(async (handle) => {
+              const file = await handle.getFile();
+              hold?.(file, handle);
+              return file;
+            }),
+          ).then(deliver);
         });
       }
       return opened.listen(listener);

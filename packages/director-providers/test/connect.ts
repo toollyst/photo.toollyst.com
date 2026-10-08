@@ -17,6 +17,7 @@ import {
   createRunProvider,
   createWorkspaceProvider,
   LISTED_TOOLS,
+  type RunNarrator,
 } from '../src';
 import { type MemoryWindow, testSandbox } from '../testing';
 
@@ -33,13 +34,20 @@ const unused = async () => {
   throw new Error('not in this test');
 };
 
+type Options = {
+  desktop?: boolean;
+  more?: Provider[];
+  narrate?: RunNarrator;
+};
+
 /**
  * The providers as a window serves them: the desktop app also has files
- * and a picture of its window. `more` stands for a provider added later.
+ * and a picture of its window. `more` stands for a provider added later;
+ * `narrate` hears what a script says it does.
  */
 export function providersOf(
   window: MemoryWindow,
-  { desktop = false, more = [] }: { desktop?: boolean; more?: Provider[] } = {},
+  { desktop = false, more = [], narrate }: Options = {},
 ): Provider[] {
   return [
     createDocumentProvider(window),
@@ -69,7 +77,7 @@ export function providersOf(
       : []),
     createModelsProvider(window),
     ...more,
-    createRunProvider({ sandbox: testSandbox }),
+    createRunProvider({ sandbox: testSandbox, narrate }),
   ];
 }
 
@@ -88,7 +96,7 @@ const textOf = (result: Awaited<ReturnType<DirectorClient['callTool']>>) =>
 export async function connectAgent(
   window: MemoryWindow,
   mode: Mode = 'propose',
-  options: { desktop?: boolean; more?: Provider[] } = {},
+  options: Options = {},
 ) {
   const records: CallRecord[] = [];
   const server = new DirectorServer({
@@ -130,7 +138,10 @@ export async function connectAgent(
   const help = async (topic: string | null) =>
     (await call('help', { topic })).text;
   /** A script, as `run` takes it; a failed one comes back to look at. */
-  const run = (code: string | null, timeoutSeconds: number | null = null) =>
-    attempt('run', { code, timeoutSeconds });
+  const run = (
+    code: string | null,
+    timeoutSeconds: number | null = null,
+    told: JsonObject = {},
+  ) => attempt('run', { code, timeoutSeconds, ...told });
   return { server, client, records, attempt, call, help, run };
 }

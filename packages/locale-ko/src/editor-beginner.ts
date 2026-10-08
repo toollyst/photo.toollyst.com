@@ -1,0 +1,108 @@
+import type { Messages } from './messages';
+
+// packages/editor-beginner: the Beginner editor.
+export const editorBeginner: Messages = {
+  // widgets/top-bar
+  'Edited just now': '방금 수정함',
+  'Edited 1 minute ago': '1분 전에 수정함',
+  'Edited {count} minutes ago': '{count}분 전에 수정함',
+  'Edited 1 hour ago': '1시간 전에 수정함',
+  'Edited {count} hours ago': '{count}시간 전에 수정함',
+
+  // widgets/dock
+  Select: '선택',
+  Add: '추가',
+  Redo: '다시 실행',
+
+  // widgets/layer-stack
+  'Show thumbnails only': '썸네일만 보기',
+  'Show layer names': '레이어 이름 보기',
+  Lock: '잠금',
+  Unlock: '잠금 해제',
+  Hide: '숨기기',
+  'Bring forward': '앞으로 가져오기',
+  'Send backward': '뒤로 보내기',
+
+  // features/text-bar
+  Bricolage: '브리콜라주',
+  Clean: '깔끔한',
+  Tall: '날씬한',
+  Hand: '손글씨',
+  Plain: '기본',
+  'Color {color}': '색 {color}',
+
+  // features/shape-bar
+  Rounded: '둥근 사각형',
+  Lavender: '라벤더',
+  Clay: '클레이',
+  Mint: '민트',
+  Cream: '크림',
+
+  // features/photo-bar
+  Square: '정사각형',
+  Wide: '와이드',
+  'Cut out': '오려내기',
+  'Keeps the person and clears the background.':
+    '인물은 남기고 배경을 지웁니다.',
+  'The background is cleared.': '배경을 지웠습니다.',
+  'Cut out the person': '인물 오려내기',
+  'Bring the background back': '배경 되돌리기',
+  'Paint over what should go. The gap fills in from around it.':
+    '지울 곳을 칠하세요. 빈 곳은 주변 모습으로 채워집니다.',
+  'Start over': '다시 칠하기',
+
+  // features/add-items, widgets/add-sheet
+  Shapes: '도형',
+  Images: '이미지',
+  'Rounded rectangle': '둥근 사각형',
+  'From your files': '내 파일에서',
+  'Another open photo': '열린 다른 사진',
+  'Open another photo first': '먼저 다른 사진을 여세요',
+  'Then it can go on this one.': '그러면 이 사진 위에 넣을 수 있습니다.',
+  Paste: '붙여넣기',
+  'Press ⌘V to paste a picture': '⌘V를 눌러 그림을 붙여넣으세요',
+  'It goes on the photo as a layer.': '사진 위에 레이어로 들어갑니다.',
+  'Cut out a person': '인물 오려내기',
+  'Click to add · drag onto the photo': '클릭해서 추가 · 사진 위로 끌어 놓기',
+  Close: '닫기',
+
+  // widgets/export-sheet
+  'For sharing and posting.': '공유하고 올리기에 좋습니다.',
+  'Sharp edges, keeps transparency.': '가장자리가 선명하고 투명함을 지킵니다.',
+  'Smaller files for the web.': '웹용으로 더 작은 파일입니다.',
+  'One page, ready to print.': '인쇄할 수 있는 한 쪽입니다.',
+  'Opens in Photoshop with every layer.':
+    '모든 레이어째 Photoshop에서 열립니다.',
+  Project: '프로젝트',
+  'A .toollyst file: open it here later and keep editing.':
+    '.toollyst 파일: 나중에 여기서 열어 이어서 편집합니다.',
+  'About {size}': '약 {size}',
+  Copy: '복사',
+  'Save…': '저장…',
+  Copied: '복사했습니다',
+  'Couldn’t copy the photo': '사진을 복사하지 못했습니다',
+  'Save it instead.': '대신 저장하세요.',
+  'Couldn’t export the photo': '사진을 내보내지 못했습니다',
+
+  // widgets/all-settings
+  'Every setting, as the Pro editor shows it.':
+    'Pro 편집기에서 보이는 모든 설정입니다.',
+
+  // pages/beginner-editor
+  Editor: '편집기',
+  'Undo / Redo': '실행 취소 / 다시 실행',
+  'Leave painting, cropping or a panel': '칠하기, 자르기, 패널에서 나가기',
+
+  // shared/ui/more-menu
+  More: '더 보기',
+  'Align on the photo': '사진에 정렬',
+  'All settings': '모든 설정',
+
+  // Said elsewhere before too.
+  Middle: '중간',
+  Export: '내보내기',
+  Show: '표시',
+  All: '전체',
+  Looks: '스타일',
+  Story: '스토리',
+};

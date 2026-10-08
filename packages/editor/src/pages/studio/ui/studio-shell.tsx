@@ -5,7 +5,9 @@ import { getTool } from '@photo/engine-tools';
 import { useEffect } from 'react';
 
 import { usePhotoStore } from '../../../entities/photo';
+import { loadWorks } from '../../../entities/work';
 import { downloadSvg } from '../../../features/download-image';
+import { saveSample } from '../../../features/making';
 import {
   FileDropArea,
   handleLutFiles,
@@ -15,7 +17,12 @@ import {
 } from '../../../features/open-photo';
 import { importSharedRecipe } from '../../../features/presets';
 import { startProposalSync } from '../../../features/proposal';
+import {
+  FeedbackDialog,
+  useFeedbackStore,
+} from '../../../features/send-feedback';
 import { useUndoRedoShortcuts } from '../../../features/undo-redo';
+import { migratePhotoHistory, startWorkSync } from '../../../features/works';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 import { Place, panels } from '../../../shared/panels';
@@ -34,8 +41,8 @@ function putLut(lut: Lut) {
  * draws neither: the distribution registers the screens and their parts in
  * the studio's places (`home`, `editor`, `home-hero`, `dock-end`, `overlay`).
  * What works anywhere lives here: dropping, pasting and the system handing
- * over files, Undo and Redo, the app's menu, agents' proposals and recipe
- * links. `children` is the route's own content, shown on Home.
+ * over files, Undo and Redo, the app's menu (File, Help › Send Feedback), agents' proposals, recipe
+ * links and keeping each photo's work. `children` is the route's own content, shown on Home.
  */
 export function StudioShell({
   children,
@@ -58,10 +65,20 @@ export function StudioShell({
         if (command === 'new-canvas') openNewCanvas();
         const { activeId } = usePhotoStore.getState();
         if (command === 'export-svg' && activeId) void downloadSvg(activeId);
+        if (command === 'save-as-sample' && activeId) void saveSample(activeId);
+        if (command === 'feedback') useFeedbackStore.getState().openFeedback();
       }),
     [],
   );
   useEffect(() => startProposalSync(), []);
+  // Each open photo's work is kept as it changes: Home's Recent.
+  useEffect(() => startWorkSync(), []);
+  // The old photo history becomes works once, then Recent shows them.
+  useEffect(() => {
+    void migratePhotoHistory().then((made) => {
+      if (made) void loadWorks();
+    });
+  }, []);
   // A recipe someone sent as a link joins this browser's recipes.
   useEffect(() => {
     const open = () => void importSharedRecipe(() => false);
@@ -100,6 +117,7 @@ export function StudioShell({
       {panels().map((panel) =>
         panel.overlay ? <panel.overlay key={panel.id} /> : null,
       )}
+      <FeedbackDialog />
     </div>
   );
 }

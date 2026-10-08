@@ -5,7 +5,9 @@ import {
   isProjectFile,
   openProject,
   type Photo,
+  PROJECT_EXTENSION,
   rememberProjectPlace,
+  setPhotoOrigin,
   usePhotoStore,
 } from '../../../entities/photo';
 import { deviceTitle, hostWords } from '../../../shared/host';
@@ -21,7 +23,8 @@ import {
   OPENABLE_IMAGE_ACCEPT,
 } from '../../../shared/lib/image';
 import { isLutFile, lutFromFile } from '../../../shared/lib/lut-file';
-import { documents } from '../../../shared/platform';
+import { pickFiles } from '../../../shared/lib/pick-files';
+import { documents, photoSources } from '../../../shared/platform';
 
 import { heicToJpeg } from '../lib/heic';
 import { isPsdFile, openPsdFiles } from './open-psd';
@@ -80,6 +83,8 @@ async function openProjects(files: File[]): Promise<string[]> {
   for (const file of files) {
     try {
       const id = await openProject(file);
+      // Its photo is inside the project file: the work finds it there.
+      setPhotoOrigin(id, { kind: 'file', file });
       // Saved again (⌘S) where it came from, when the device allows.
       const place = documents().placeOf(file);
       if (place) rememberProjectPlace(id, place);
@@ -182,6 +187,8 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
     try {
       const converted = heicFile ? await heicToJpeg(file) : { blob: file };
       const { photo, original } = await createPhoto(converted.blob, name);
+      // The file as the person has it (HEIC too): its work finds it again.
+      setPhotoOrigin(photo.id, { kind: 'file', file });
       photos.push(photo);
       const from = converted.original ?? original;
       if (from) scaled.push({ name, from, to: photo.source });
@@ -244,22 +251,62 @@ function announceScaled(scaled: Scaled[]) {
   });
 }
 
-/** Opens the system file picker without needing an input in the page. */
-export function pickPhotoFiles(): Promise<File[]> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.multiple = true;
-    input.accept = OPENABLE_IMAGE_ACCEPT;
-    input.addEventListener('change', () => resolve([...(input.files ?? [])]), {
-      once: true,
+/** What the pickers offer: every file that opens. */
+const OPENABLE_EXTENSIONS = [
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.heic',
+  '.heif',
+  '.svg',
+  '.psd',
+];
+
+/**
+ * Opens the system file picker: the device's own where picking lets it
+ * find the photos again (a browser's file handles), else a file input
+ * without needing one in the page. `projects` offers project files
+ * (.toollyst) too, for opening rather than picking a photo again.
+ */
+export async function pickPhotoFiles({
+  multiple = true,
+  projects = false,
+}: {
+  multiple?: boolean;
+  projects?: boolean;
+} = {}): Promise<File[]> {
+  try {
+    const picked = await photoSources().pick({
+      extensions: projects
+        ? [...OPENABLE_EXTENSIONS, PROJECT_EXTENSION]
+        : OPENABLE_EXTENSIONS,
+      multiple,
     });
-    input.addEventListener('cancel', () => resolve([]), { once: true });
-    input.click();
+    if (picked) return picked;
+  } catch {
+    // The device's picker failed: the page's own still works.
+  }
+  return pickFiles({
+    accept: projects
+      ? `${OPENABLE_IMAGE_ACCEPT},${PROJECT_EXTENSION}`
+      : OPENABLE_IMAGE_ACCEPT,
+    multiple,
   });
 }
 
 export async function openPhotosFromPicker(): Promise<string[]> {
-  const files = await pickPhotoFiles();
+  const files = await pickPhotoFiles({ projects: true });
   return files.length ? openPhotoFiles(files) : [];
+}
+
+/**
+ * Opens the files of a drop. Call it in the drop event: the device hands
+ * out what finds them again (a browser's file handles) only then.
+ */
+export function openDroppedFiles(transfer: DataTransfer): Promise<string[]> {
+  return photoSources()
+    .dropped(transfer)
+    .catch(() => [...transfer.files])
+    .then(openPhotoFiles);
 }

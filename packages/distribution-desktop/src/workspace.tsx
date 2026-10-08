@@ -1,39 +1,31 @@
 'use client';
 
-import { registerPanels, WorkspaceShell } from '@photo/editor';
-import { connectionsPanel, startAgents } from '@photo/editor-assistant';
-import { canvasPanel } from '@photo/editor-canvas';
-import { layersPanel } from '@photo/editor-layers';
-import { photosPanel } from '@photo/editor-photos';
-import { propertiesPanel } from '@photo/editor-properties';
-import { samplesPanel } from '@photo/editor-samples';
-import { toolsPanel } from '@photo/editor-tools';
+import { handleMakeOne, registerPanels, StudioShell } from '@photo/editor';
+import { agentsPanel, startAgents, startWithAi } from '@photo/editor-assistant';
+import { beginnerPanel } from '@photo/editor-beginner';
+import {
+  cdnSampleSource,
+  homePanel,
+  registerSampleSource,
+} from '@photo/editor-home';
+import { samplePanel } from '@photo/editor-samples';
 import { useEffect } from 'react';
 
-import { DesktopStart } from './start-page';
-
-// The web's panels in the web's order but Quick (the app is Pro only), and
-// Connections, where outside agents are paired. Registered in the client's module graph, before the
-// shell renders.
-registerPanels([
-  photosPanel,
-  canvasPanel,
-  layersPanel,
-  toolsPanel,
-  propertiesPanel,
-  samplesPanel,
-  connectionsPanel,
-]);
+// The studio as the app ships it (docs/release-plan.md): Home, the editor,
+// a sample's card and replay, and the AI (its hero on Home, its orb at the
+// dock's end, its layer over the editor, Connections). Later panels draw
+// over earlier ones in the editor's layer. Registered in the client's
+// module graph, before the shell renders.
+registerPanels([homePanel, beginnerPanel, samplePanel, agentsPanel]);
+registerSampleSource(cdnSampleSource);
 
 /**
- * The workspace as the desktop app ships it: every panel, no ads, and the
- * window's Director serving the agents the person paired.
+ * The studio as the desktop app ships it: no ads, the window's Director
+ * serving the agents the person paired, and a sample's "Make one with my
+ * photo" starting with the AI.
  */
 export function Workspace() {
   useEffect(() => startAgents(), []);
-  return (
-    <WorkspaceShell>
-      <DesktopStart />
-    </WorkspaceShell>
-  );
+  useEffect(() => handleMakeOne(startWithAi), []);
+  return <StudioShell />;
 }

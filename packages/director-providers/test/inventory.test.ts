@@ -4,7 +4,9 @@
 // run's `photo` and is described by help. This file holds both ends:
 //
 // - CAPABILITIES: what an agent could do on 2026-10-08, tool by tool, with
-//   the choices each offers. None may be lost.
+//   the choices each offers. None may be lost, unless the screen it moved
+//   is gone (release 1's studio has no docked windows, Start or Samples
+//   page: set_window went, and show takes Home).
 // - The sweeps: every tool any provider has, every tool of the catalogue,
 //   every engine layer and prop, every element, recipe and ready-made layer
 //   is reachable and described. A tool or layer added later joins by
@@ -89,7 +91,11 @@ const CAPABILITIES: {
   },
   { what: 'read a tool’s JSON Schema', tool: 'get_tool', names: ['toolId'] },
   { what: 'list the recipes', tool: 'list_recipes' },
-  { what: 'add a tool', tool: 'add_tool', names: ['toolId', 'values'] },
+  {
+    what: 'add a tool, to the picture or on a layer',
+    tool: 'add_tool',
+    names: ['toolId', 'values', 'layerId'],
+  },
   {
     what: 'add any engine layer, on a layer or alone',
     tool: 'add_layer',
@@ -293,6 +299,12 @@ const CAPABILITIES: {
   { what: 'duplicate a photo', tool: 'duplicate_photo' },
   { what: 'rename a photo', tool: 'rename_photo' },
   {
+    what: 'find a work edited before, by name or day',
+    tool: 'list_recent',
+    names: ['name', 'limit'],
+  },
+  { what: 'open a work edited before', tool: 'open_recent', names: ['workId'] },
+  {
     what: 'look at a photo, or a part of it',
     tool: 'render_photo',
     names: ['longestSide', 'region'],
@@ -312,17 +324,12 @@ const CAPABILITIES: {
   },
   { what: 'check by numbers', tool: 'check' },
   { what: 'how the editor stands', tool: 'get_workspace' },
+  { what: 'show a photo or Home', tool: 'show', names: ['"photo"', '"home"'] },
   {
-    what: 'show a photo, Start or Samples',
-    tool: 'show',
-    names: ['"photo"', '"start"', '"samples"'],
-  },
-  {
-    what: 'select what Properties shows',
+    what: 'select a layer',
     tool: 'select',
     names: ['"output"', '"source"'],
   },
-  { what: 'show or hide a window', tool: 'set_window' },
   { what: 'close a photo', tool: 'close_photo' },
   { what: 'look up anything', tool: 'help' },
   { what: 'many calls in one', tool: 'run' },

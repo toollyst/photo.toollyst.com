@@ -1,5 +1,11 @@
+import { editRequest, FULL_RECT, toolHandles } from '@photo/engine';
+import { getTool } from '@photo/engine-tools';
+
 import { stepAssets } from './bake';
-import type { PhotoDocument } from './document';
+import type { PhotoDocument, Step } from './document';
+import type { Edit } from './edit';
+import { copySteps } from './edits';
+import { stepZone } from './read';
 import { readDocument, type SavedDocument, savedDocument } from './version';
 
 /*
@@ -89,3 +95,27 @@ export function readMaking(kept: unknown): Making | null {
 export const makingAssets = (making: Making): string[] => [
   ...new Set(making.steps.flatMap((step) => stepAssets(step.document.steps))),
 ];
+
+/**
+ * A frame chosen for one photo (a crop's area) means nothing on another: it
+ * goes back to the whole photo, so a fixed ratio is cut again from the
+ * middle of the new one.
+ */
+function refitFrame(step: Step): Step {
+  const tool = getTool(step.toolId);
+  const handles = tool ? toolHandles(tool) : null;
+  if (!tool || handles?.type !== 'rect' || stepZone(step) !== 'canvas') {
+    return step;
+  }
+  return { ...step, ...editRequest(tool, step, handles.path, FULL_RECT) };
+}
+
+/**
+ * A sample's layers on someone's own photo, in place of its own: fresh
+ * copies, like a recipe, with every frame cut again for this photo.
+ * `name` is the sample's.
+ */
+export function sampleOnPhoto(from: PhotoDocument, name: string): Edit {
+  const copy = copySteps(from, name);
+  return { ...copy, steps: copy.steps.map(refitFrame) };
+}

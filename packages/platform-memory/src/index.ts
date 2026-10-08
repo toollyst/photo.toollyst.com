@@ -4,6 +4,7 @@
 import type {
   AgentHost,
   AgentSessions,
+  ClaudeDesktopCheck,
   Clipboard,
   DocumentFiles,
   DocumentPlace,
@@ -11,6 +12,8 @@ import type {
   FileStore,
   OpenedFiles,
   PairedAgent,
+  PhotoRef,
+  PhotoSources,
   Settings,
 } from '@photo/platform';
 import { openedFilesQueue } from '@photo/platform';
@@ -118,11 +121,18 @@ export function createMemoryDocumentFiles(): {
   };
 }
 
-export function createMemoryClipboard(): Clipboard & { text: string } {
+export function createMemoryClipboard(): Clipboard & {
+  text: string;
+  image: Blob | null;
+} {
   const clipboard = {
     text: '',
+    image: null as Blob | null,
     async writeText(text: string) {
       clipboard.text = text;
+    },
+    async writeImage(png: Blob) {
+      clipboard.image = png;
     },
   };
   return clipboard;
@@ -131,16 +141,27 @@ export function createMemoryClipboard(): Clipboard & { text: string } {
 /**
  * Pairings kept in memory, with no listener: `connect` stands in for an
  * agent opening a session with its token, as the desktop app's localhost
- * endpoint does.
+ * endpoint does. Claude Desktop is what `claudeDesktop` says (installed,
+ * unless told otherwise), and opening it only counts.
  */
-export function createMemoryAgentHost(): AgentHost & {
+export type MemoryAgentHost = AgentHost & {
   /** The agents the Claude Desktop extension was installed for, in order. */
   installed: string[];
+  /** Claude Desktop on the "computer": change it to look again. */
+  claudeDesktop: ClaudeDesktopCheck;
+  /** How many times Claude Desktop was opened. */
+  openedClaudeDesktop: number;
   connect(token: string): Promise<{
     send(message: unknown): Promise<unknown>;
     close(): void;
   }>;
-} {
+};
+
+export function createMemoryAgentHost({
+  claudeDesktop = { supported: true, installed: true },
+}: {
+  claudeDesktop?: ClaudeDesktopCheck;
+} = {}): MemoryAgentHost {
   let agents: PairedAgent[] = [];
   const tokens = new Map<string, string>();
   const listeners = new Set<() => void>();
@@ -166,8 +187,10 @@ export function createMemoryAgentHost(): AgentHost & {
     changed();
   };
   const installed: string[] = [];
-  return {
+  const host: MemoryAgentHost = {
     installed,
+    claudeDesktop,
+    openedClaudeDesktop: 0,
     endpoint: async () => ({ url: 'memory://agents' }),
     agents: async () => agents,
     async pair(name, mode) {
@@ -178,6 +201,8 @@ export function createMemoryAgentHost(): AgentHost & {
         createdAt: Date.now(),
         lastSeenAt: null,
         sessions: 0,
+        app: null,
+        latency: null,
         folders: [],
       };
       const token = `memory-${crypto.randomUUID()}`;
@@ -229,6 +254,14 @@ export function createMemoryAgentHost(): AgentHost & {
       const id = tokens.get(token);
       if (!id) throw new Error('No agent is paired with this token.');
       installed.push(id);
+      update(id, { app: 'claude-desktop' });
+    },
+    findClaudeDesktop: async () => ({ ...host.claudeDesktop }),
+    async openClaudeDesktop() {
+      if (!host.claudeDesktop.installed) {
+        throw new Error('Claude Desktop is not installed.');
+      }
+      host.openedClaudeDesktop += 1;
     },
     onChange(listener) {
       listeners.add(listener);
@@ -251,17 +284,22 @@ export function createMemoryAgentHost(): AgentHost & {
       update(id, {
         lastSeenAt: Date.now(),
         sessions: (agent?.sessions ?? 0) + 1,
+        latency: 0,
       });
       return {
         send: (message) => sessions.message(session, message),
         close() {
           sessions.close(session);
           const now = agents.find((candidate) => candidate.id === id);
-          if (now) update(id, { sessions: now.sessions - 1 });
+          if (now) {
+            const sessions = now.sessions - 1;
+            update(id, { sessions, latency: sessions ? now.latency : null });
+          }
         },
       };
     },
   };
+  return host;
 }
 
 /** Files the system opens, by hand: `open` stands in for Finder or the menu. */
@@ -271,4 +309,90 @@ export function createMemoryOpenedFiles(): {
 } {
   const { opened, deliver } = openedFilesQueue();
   return { opened, open: deliver };
+}
+
+/**
+ * Photos on a pretend disk: `opened` stands in for the person picking,
+ * dropping or the system opening a photo kept there, which the app can find
+ * again; `change`, `remove` and `revoke` for what happens to it meanwhile.
+ * A file the disk doesn't hold (a pasted picture) is never remembered.
+ */
+export function createMemoryPhotoSources(): {
+  sources: PhotoSources;
+  opened(name: string, data: Uint8Array): Promise<File>;
+  change(file: File, data: Uint8Array): Promise<void>;
+  remove(file: File): Promise<void>;
+  revoke(file: File): Promise<void>;
+} {
+  type Entry = {
+    name: string;
+    data: Uint8Array;
+    modified: number;
+    allowed: boolean;
+  };
+  const disk = new Map<string, Entry>();
+  const pathOf = new WeakMap<File, string>();
+  const remembered = new Map<PhotoRef, string>();
+  let paths = 0;
+  let clock = 0;
+  const entryOf = (file: File) => {
+    const path = pathOf.get(file);
+    return path ? disk.get(path) : undefined;
+  };
+  const found = (ref: PhotoRef) => {
+    const path = remembered.get(ref);
+    return path ? disk.get(path) : undefined;
+  };
+  return {
+    sources: {
+      pick: async () => null,
+      dropped: async (transfer) => [...transfer.files],
+      async remember(file) {
+        const path = pathOf.get(file);
+        if (!path || !disk.has(path)) return null;
+        const ref = `memory-photo-${crypto.randomUUID()}`;
+        remembered.set(ref, path);
+        return ref;
+      },
+      async open(ref) {
+        const entry = found(ref);
+        if (!entry) return 'missing';
+        if (!entry.allowed) return 'needs-permission';
+        return new File([entry.data as Uint8Array<ArrayBuffer>], entry.name, {
+          lastModified: entry.modified,
+        });
+      },
+      async request(ref) {
+        const entry = found(ref);
+        if (!entry) return false;
+        entry.allowed = true;
+        return true;
+      },
+      async forget(ref) {
+        remembered.delete(ref);
+      },
+    },
+    async opened(name, data) {
+      const path = `/photos/${++paths}/${name}`;
+      const modified = ++clock;
+      disk.set(path, { name, data, modified, allowed: true });
+      const file = new File([data as Uint8Array<ArrayBuffer>], name, {
+        lastModified: modified,
+      });
+      pathOf.set(file, path);
+      return file;
+    },
+    async change(file, data) {
+      const entry = entryOf(file);
+      if (entry) Object.assign(entry, { data, modified: ++clock });
+    },
+    async remove(file) {
+      const path = pathOf.get(file);
+      if (path) disk.delete(path);
+    },
+    async revoke(file) {
+      const entry = entryOf(file);
+      if (entry) entry.allowed = false;
+    },
+  };
 }

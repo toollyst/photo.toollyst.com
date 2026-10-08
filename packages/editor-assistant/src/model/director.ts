@@ -24,15 +24,18 @@ import {
 } from '@photo/director-providers';
 import {
   duplicatePhoto,
+  isPsdFile,
   layerFrame,
+  loadWorks,
   newCanvas,
   openPhotoFiles,
+  openPsd,
   openSvg,
+  openWork,
   photoPorts,
   proposedDocument,
   recipeLink,
   shortenMiddle,
-  showCanvas,
   svgAssets,
   usePhotoStore,
   usePresetStore,
@@ -48,6 +51,7 @@ import { currentAgent, useAgents } from './agents';
 import { useCallLog } from './call-log';
 import { filesDeps } from './files';
 import { modelsDeps } from './models';
+import { lastEdit, noteAgentEdit, noteCall, sceneNarrator } from './scene';
 import { workspaceDeps } from './workspace';
 
 /** The person at this device. There is no sign-in; every caller acts for them. */
@@ -149,6 +153,10 @@ const documentDeps: DocumentDeps = {
   apply(context, photoId, edit) {
     if (context.caller.scopes.includes('write')) {
       const run = runOf(context);
+      // A call is one decision, so one undo: a person's slider drags merge,
+      // an agent's calls don't, however close together.
+      const { key: _, ...alone } = edit;
+      const before = lastEdit(photoId);
       usePhotoStore.getState().edit(photoId, () =>
         run
           ? {
@@ -156,18 +164,18 @@ const documentDeps: DocumentDeps = {
               key: `${run}:${runParts.get(run) ?? 0}`,
               label: `Changes by ${context.caller.client.name}`,
             }
-          : edit,
+          : alone,
       );
+      noteAgentEdit(photoId, context.caller.client.name, before);
       return 'applied';
     }
     useProposalStore
       .getState()
       .propose(photoId, context.caller.client.name, edit);
-    // The person sees what is proposed: its photo opens, on phones the picture.
+    // The person sees what is proposed: its photo opens.
     if (usePhotoStore.getState().activeId !== photoId) {
       usePhotoStore.getState().openPhoto(photoId);
     }
-    showCanvas();
     return 'proposed';
   },
   saveRecipe(context, name, steps) {
@@ -189,17 +197,26 @@ const documentDeps: DocumentDeps = {
   recipeLink: (_context, recipe) => recipeLink(recipe),
   async openImage(context, { name, mimeType, data }) {
     const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+    const file = new File([bytes], name, { type: mimeType });
+    // A layered file opens with its layers, saying what it left out.
+    if (isPsdFile(file)) {
+      const opened = await openPsd({ name, bytes: bytes.buffer });
+      toast.add({
+        title: `${context.caller.client.name} opened a picture`,
+        description: opened.skipped.length
+          ? `${shortenMiddle(name)} is open. Left out: ${opened.skipped.join(', ')}.`
+          : `${shortenMiddle(name)} is open in the editor.`,
+      });
+      return { photoId: opened.photoId, skipped: opened.skipped };
+    }
     // As dropping the file does: HEIC is converted, a huge one scaled.
-    const [photoId] = await openPhotoFiles([
-      new File([bytes], name, { type: mimeType }),
-    ]);
+    const [photoId] = await openPhotoFiles([file]);
     if (!photoId) throw new Error(`${name} could not be opened as a picture.`);
     toast.add({
       title: `${context.caller.client.name} opened a picture`,
       description: `${shortenMiddle(name)} is open in the editor.`,
     });
-    showCanvas();
-    return photoId;
+    return { photoId };
   },
   async openSvg(context, svg) {
     const opened = await openSvg(svg);
@@ -210,7 +227,6 @@ const documentDeps: DocumentDeps = {
         ? `${shortenMiddle(svg.name)} is open. Left out: ${opened.skipped.join(', ')}.`
         : `${shortenMiddle(svg.name)} is open in the editor.`,
     });
-    showCanvas();
     return opened;
   },
   svgAssets: (_context, hrefs) => Promise.resolve(svgAssets(hrefs)),
@@ -221,7 +237,6 @@ const documentDeps: DocumentDeps = {
       title: `${context.caller.client.name} duplicated a photo`,
       description: `${shortenMiddle(name)} is open.`,
     });
-    showCanvas();
     return copy;
   },
   renamePhoto(context, photoId, name) {
@@ -232,6 +247,36 @@ const documentDeps: DocumentDeps = {
       description: `${shortenMiddle(before ?? '')} is now ${shortenMiddle(name.trim())}.`,
     });
   },
+  async recentWorks() {
+    const { photos } = usePhotoStore.getState();
+    return (await loadWorks()).map((work) => ({
+      id: work.id,
+      name: work.name,
+      editedAt: work.updatedAt,
+      editedBy: work.editedBy,
+      width: work.width,
+      height: work.height,
+      open: Boolean(photos[work.id]),
+      photo: work.source.kind,
+    }));
+  },
+  async openRecent(context, workId) {
+    const opened = await openWork(workId);
+    if ('problem' in opened) throw new Error(opened.problem);
+    if ('pick' in opened) {
+      return {
+        waiting:
+          opened.pick === 'missing'
+            ? 'The photo isn’t where it was. The app asks the person to pick it again.'
+            : 'This device kept only the settings, not the photo. The app asks the person to pick it again.',
+      };
+    }
+    toast.add({
+      title: `${context.caller.client.name} opened a recent work`,
+      description: `${shortenMiddle(usePhotoStore.getState().photos[opened.opened]?.name ?? '')} is open in the editor.`,
+    });
+    return { photoId: opened.opened };
+  },
   async newCanvas(context, spec) {
     const photoId = await newCanvas(spec);
     if (!photoId) throw new Error('The canvas could not open.');
@@ -240,7 +285,6 @@ const documentDeps: DocumentDeps = {
       title: `${context.caller.client.name} started a canvas`,
       description: `${spec.width}×${spec.height} px. It is open in the editor.`,
     });
-    showCanvas();
     return photoId;
   },
   // The editor's own ports (paper.js, a font's files, the render worker):
@@ -289,7 +333,8 @@ export function windowDirector(): DirectorServer {
         ? [createFilesProvider(filesDeps(host, documentDeps.photos))]
         : []),
       // A script that calls every tool above in one go, and help.
-      createRunProvider({ sandbox: workerSandbox }),
+      // What a script says it does goes to the person watching.
+      createRunProvider({ sandbox: workerSandbox, narrate: sceneNarrator }),
     ],
     async authenticate(credential): Promise<Caller> {
       if (isAgentCredential(credential)) {
@@ -316,7 +361,7 @@ export function windowDirector(): DirectorServer {
         scopes: scopesFor(credential.mode),
       };
     },
-    onCall: (record) => useCallLog.getState().record(record),
+    onCall: (record) => noteCall(useCallLog.getState().record(record)),
   });
   return server;
 }

@@ -5,6 +5,7 @@ import {
   type PhotoDocument,
   placedBounds,
   placedBox,
+  toggleLock,
   transformBox,
   transformSteps,
   turnedBounds,
@@ -158,5 +159,30 @@ describe('transformSteps', () => {
       transformSteps(photo, shapeIds(photo), { from: frame, to: frame }),
     ).toBeNull();
     expect(transformSteps(photo, [], { from: frame, to: frame })).toBeNull();
+  });
+});
+
+describe('a locked layer', () => {
+  const two = shape(shape(EMPTY, 0.1, 0.1), 0.5, 0.5);
+  const [first, second] = shapeIds(two);
+  const move = {
+    from: { x: 0, y: 0, width: 1, height: 1 },
+    to: { x: 0.1, y: 0, width: 1, height: 1 },
+  };
+
+  it('stays put while the others move, as on the canvas', () => {
+    if (!first || !second) throw new Error('no shapes');
+    const locked = after(two, toggleLock(two, { stepId: first }));
+    const moved = after(locked, transformSteps(locked, [first, second], move));
+    expect(boxes(moved)[0]).toEqual(boxes(two)[0]);
+    expect(boxes(moved)[1]?.x).toBeCloseTo(0.6);
+  });
+
+  it('stays put in a locked layer, and alone nothing moves', () => {
+    const group = two.steps.find((s) => s.id === first)?.groupId;
+    if (!first || !group) throw new Error('no layer');
+    const locked = after(two, toggleLock(two, { groupId: group }));
+    expect(transformSteps(locked, [first], move)).toBeNull();
+    expect(transformSteps(locked, [group], move)).toBeNull();
   });
 });

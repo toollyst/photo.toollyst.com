@@ -163,6 +163,26 @@ export function applyQuickRecipe(recipe: Applicable, photoIds?: string[]) {
   }
 }
 
+/**
+ * Puts a look on one photo, right on it under every layer (so its text
+ * keeps its colors), in place of the look it wears: one undo.
+ */
+export function applyLook(photoId: string, recipe: Applicable) {
+  usePhotoStore
+    .getState()
+    .applySteps(photoId, recipe.steps, `Apply ${recipe.name}`, {
+      ...quickGroup(recipe),
+      under: true,
+    });
+}
+
+/** Takes the look off one photo. */
+export function removeLook(photoId: string) {
+  const { photos, removeGroup } = usePhotoStore.getState();
+  const group = photos[photoId] && quickGroupOf(photos[photoId]);
+  if (group) removeGroup(photoId, group.id);
+}
+
 /** Takes the Quick recipe off every photo. */
 export function removeQuickRecipe() {
   const { order, photos, removeGroup } = usePhotoStore.getState();

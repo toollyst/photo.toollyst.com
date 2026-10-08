@@ -5,9 +5,7 @@ import {
   expect,
   expectNoHorizontalOverflow,
   openWithPicker,
-  outputPixels,
-  pasteFiles,
-  proposal,
+  proposedPhoto,
   solidPhoto,
   test,
   ui,
@@ -15,7 +13,9 @@ import {
 
 /*
  * An agent edits through the window's Director (MCP). Here the tests are the
- * agent: they call the same tools, through a client in the page.
+ * agent: they call the same tools, through a client in the page. On the web
+ * only test builds have it (agents connect through the desktop app), and
+ * the editor shows what an agent proposes over the photo.
  */
 
 const RED: [number, number, number] = [200, 40, 40];
@@ -53,21 +53,19 @@ const near = (color: number[], [r, g, b]: number[]) =>
   Math.abs(color[1] - g) < 12 &&
   Math.abs(color[2] - b) < 12;
 
-test('an agent’s changes wait as a proposal, and Accept makes them one undo', async ({
+test('an agent’s changes wait as a proposal, drawn over the photo', async ({
   page,
 }) => {
-  const { stepsPanel } = ui(page);
-  const rows = stepsPanel.getByRole('listitem');
-  const { bar, preview, accept } = proposal(page);
-  await expect(bar).toBeHidden();
+  const { layerRows } = ui(page);
+  const preview = proposedPhoto(page);
+  await expect(preview).toBeHidden();
 
   const first = await invert(page);
   expect(first.data).toMatchObject({ changed: true, proposed: true });
-  await expect(bar).toContainText('1 proposed change');
-  // The photo itself is as it was: nothing in Layers yet.
-  await expect(rows).toHaveCount(1);
+  // The photo itself is as it was: no layer yet.
+  await expect(layerRows).toHaveCount(1);
 
-  // The preview shows the photo with the change.
+  // The stage shows the photo with the change.
   const picture = preview.getByRole('img', { name: 'red.png, as proposed' });
   await expect(picture).toBeVisible();
   await expect
@@ -80,91 +78,46 @@ test('an agent’s changes wait as a proposal, and Accept makes them one undo', 
     toolId: 'blur-image',
     values: null,
   });
-  await expect(bar).toContainText('2 proposed changes');
   const seen = await callTool(page, 'get_photo', {
     photoId: null,
     detail: null,
   });
   expect(seen.data.proposed).toBe(true);
   expect(seen.data.layers).toHaveLength(2);
+  await expect(layerRows).toHaveCount(1);
   await expectNoHorizontalOverflow(page);
-
-  await accept.click();
-  await expect(bar).toBeHidden();
-  await expect(preview).toBeHidden();
-  await expect(rows).toHaveCount(3);
-  // The last layer added is selected; the file is what the Output shows.
-  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
-  const [pixel] = await outputPixels(page, [[0.5, 0.5]]);
-  expect(near(pixel, [55, 215, 215])).toBe(true);
-
-  // One undo takes both back.
-  await page.keyboard.press('ControlOrMeta+z');
-  await expect(rows).toHaveCount(1);
-});
-
-test('Discard leaves the photo as it was', async ({ page }) => {
-  const { stepsPanel } = ui(page);
-  const { bar, discard } = proposal(page);
-  await invert(page);
-  await expect(bar).toBeVisible();
-  await discard.click();
-  await expect(bar).toBeHidden();
-  await expect(stepsPanel.getByRole('listitem')).toHaveCount(1);
-  const seen = await callTool(page, 'get_photo', {
-    photoId: null,
-    detail: null,
-  });
-  expect(seen.data).toMatchObject({ proposed: false, layers: [] });
-});
-
-test('holding the eye shows the photo as it is', async ({ page }) => {
-  const { preview, look } = proposal(page);
-  await invert(page);
-  const picture = preview.getByRole('img', { name: 'red.png, as proposed' });
-  await expect(picture).toBeVisible();
-  await look.hover();
-  await page.mouse.down();
-  await expect(picture).toBeHidden();
-  await page.mouse.up();
-  await expect(picture).toBeVisible();
 });
 
 test('editing the photo by hand drops what was proposed on its earlier state', async ({
   page,
-  isMobile,
 }) => {
-  test.skip(isMobile, 'the Tools window is another screen on phones');
-  const { stepsPanel, toolsPanel } = ui(page);
-  const { bar } = proposal(page);
+  const { layerRows } = ui(page);
   await invert(page);
-  await expect(bar).toBeVisible();
-  await toolsPanel
-    .getByRole('button', { name: /^Black & White/ })
-    .first()
-    .click();
-  await expect(bar).toBeHidden();
-  await expect(stepsPanel.getByRole('listitem')).toHaveText([
-    /^Black & White/,
-    /^Background/,
-  ]);
+  await expect(proposedPhoto(page)).toBeVisible();
+  await page.keyboard.press('t');
+  await expect(proposedPhoto(page)).toBeHidden();
+  await expect(layerRows).toHaveCount(2);
+  const seen = await callTool(page, 'get_photo', {
+    photoId: null,
+    detail: null,
+  });
+  expect(seen.data.proposed).toBe(false);
+  expect(JSON.stringify(seen.data.layers)).not.toContain('invert-colors');
 });
 
 test('an agent allowed to change the photos directly needs no Accept', async ({
   page,
 }) => {
-  const { stepsPanel } = ui(page);
   const done = await invert(page, 'auto');
   expect(done.data).toMatchObject({ changed: true, proposed: false });
-  await expect(proposal(page).bar).toBeHidden();
-  await expect(stepsPanel.getByRole('listitem')).toHaveCount(2);
+  await expect(proposedPhoto(page)).toBeHidden();
+  await expect(ui(page).layerRows).toHaveCount(2);
 });
 
-test('an agent locks and duplicates a layer as the Layers window does, and undoes', async ({
+test('an agent locks and duplicates a layer as the layer stack does, and undoes', async ({
   page,
 }) => {
-  const { stepsPanel } = ui(page);
-  const rows = stepsPanel.getByRole('listitem');
+  const { layers, layerRows } = ui(page);
   const added = await invert(page, 'auto');
   const stepId = added.data.stepId as string;
   const act = (action: string) =>
@@ -181,13 +134,14 @@ test('an agent locks and duplicates a layer as the Layers window does, and undoe
       },
       'auto',
     );
+  await layers.getByRole('button', { name: 'Show layer names' }).click();
   await act('lock');
   await expect(
-    stepsPanel.getByRole('button', { name: /^Unlock / }),
-  ).toHaveAttribute('aria-pressed', 'true');
+    layers.getByRole('button', { name: 'Unlock', includeHidden: true }),
+  ).toHaveCount(1);
   const copy = await act('duplicate');
   expect(copy.data.copyId).toEqual(expect.any(String));
-  await expect(rows).toHaveCount(3);
+  await expect(layerRows).toHaveCount(3);
   // ⌘Z's own path: one undo takes the copy back.
   const undone = await callTool(
     page,
@@ -196,51 +150,56 @@ test('an agent locks and duplicates a layer as the Layers window does, and undoe
     'auto',
   );
   expect(undone.data).toMatchObject({ changed: true });
-  await expect(rows).toHaveCount(2);
+  await expect(layerRows).toHaveCount(2);
 });
 
 test('copying a photo’s layers to the others proposes on each of them', async ({
   page,
 }) => {
-  await pasteFiles(page, [solidPhoto('blue.png', 80, 60, [40, 40, 200])]);
-  const photos = (await callTool(page, 'list_photos', {}, 'ask')).data
-    .photos as { photoId: string; name: string }[];
-  const red = photos.find((photo) => photo.name === 'red.png')?.photoId;
+  const red = (
+    (await callTool(page, 'list_photos', {}, 'ask')).data.photos as {
+      photoId: string;
+    }[]
+  )[0].photoId;
+  const blue = solidPhoto('blue.png', 80, 60, [40, 40, 200]);
   await callTool(
     page,
-    'add_tool',
+    'open_image',
     {
-      photoId: red ?? null,
-      toolId: 'invert-colors',
-      values: null,
+      name: blue.name,
+      mimeType: blue.mimeType,
+      data: blue.buffer.toString('base64'),
+      photoId: null,
     },
     'auto',
   );
+  await callTool(
+    page,
+    'add_tool',
+    { photoId: red, toolId: 'invert-colors', values: null },
+    'auto',
+  );
   const copied = await callTool(page, 'copy_to_all_photos', {
-    photoId: red ?? null,
+    photoId: red,
   });
   expect(copied.data.photos).toMatchObject([{ changed: true, proposed: true }]);
-  // The blue photo now shows the proposal to accept.
-  await expect(proposal(page).bar).toContainText('1 proposed change');
-  await proposal(page).accept.click();
-  await expect(ui(page).stepsPanel.getByRole('listitem')).toHaveCount(2);
+  // The blue photo, open in the editor, shows the proposal.
+  await expect(
+    proposedPhoto(page).getByRole('img', { name: 'blue.png, as proposed' }),
+  ).toBeVisible();
 });
 
-test('an agent moves what the person sees: a photo, Start, a selection, a window', async ({
+test('an agent moves what the person sees: Home, a photo, a selection', async ({
   page,
 }) => {
-  const { stepsPanel, settingsPanel, tabs } = ui(page);
+  const { home, editor, selectionBar } = ui(page);
   const before = (await callTool(page, 'get_workspace', {}, 'ask')).data;
   expect(before).toMatchObject({
-    view: 'pro',
     showing: { kind: 'photo', name: 'red.png' },
   });
-  await callTool(page, 'show', { what: 'start', photoId: null });
-  await expect(tabs.filter({ hasText: 'Start' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  // Nothing is being edited on Start: the agent names the photo.
+  await callTool(page, 'show', { what: 'home', photoId: null });
+  await expect(home).toBeVisible();
+  // Nothing is being edited on Home: the agent names the photo.
   const photoId = (before.showing as { photoId: string }).photoId;
   const added = await callTool(
     page,
@@ -249,25 +208,13 @@ test('an agent moves what the person sees: a photo, Start, a selection, a window
     'auto',
   );
   const stepId = added.data.stepId as string;
-  await callTool(page, 'select', { photoId, id: 'output' });
   await callTool(page, 'select', { photoId, id: stepId });
-  // The photo shows again, and Properties shows the selected layer.
-  await expect(settingsPanel).toContainText('Invert');
-  // Window ids come from get_workspace (Layers keeps its old id).
-  const layers = (before.windows as { id: string; title: string }[]).find(
-    (each) => each.title === 'Layers',
-  );
-  const hide = await callTool(page, 'set_window', {
-    windowId: layers?.id ?? '',
-    shown: false,
-  });
-  expect(hide.isError).toBeFalsy();
-  await expect(stepsPanel).toBeHidden();
-  await callTool(page, 'set_window', {
-    windowId: layers?.id ?? '',
-    shown: true,
-  });
-  await expect(stepsPanel).toBeVisible();
+  // The photo shows again, with the bar of the selected layer.
+  await expect(editor).toBeVisible();
+  await expect(selectionBar).toHaveAttribute('data-bar', 'tool');
+  await expect(
+    selectionBar.getByRole('region', { name: 'Invert Colors' }),
+  ).toBeVisible();
 });
 
 test('closing a photo is for an agent allowed to change photos directly', async ({
@@ -276,7 +223,7 @@ test('closing a photo is for an agent allowed to change photos directly', async 
   const refused = await callTool(page, 'close_photo', { photoId: null });
   expect(refused.text).toContain('Not allowed');
   await callTool(page, 'close_photo', { photoId: null }, 'auto');
-  await expect(ui(page).photoRows).toHaveCount(0);
+  await expect(ui(page).home).toBeVisible();
   // The web can't take a picture of its own window.
   const tools = await page.evaluate(async () =>
     (
@@ -301,9 +248,8 @@ test('an agent saves a photo’s layers as a recipe, and the person is told', as
   });
   expect(saved.data).toMatchObject({ tools: ['invert-colors'] });
   await expect(page.getByText('Test agent saved a recipe')).toBeVisible();
-  const { toolsPanel } = ui(page);
-  await toolsPanel.getByRole('tab', { name: /Recipes/ }).click();
-  await expect(toolsPanel).toContainText('Negative look');
+  const recipes = await callTool(page, 'list_recipes', {}, 'ask');
+  expect(JSON.stringify(recipes.data)).toContain('Negative look');
   const link = await callTool(page, 'recipe_link', {
     recipeId: saved.data.recipeId,
   });
@@ -351,6 +297,16 @@ test('an agent gets the finished file, sized for where it goes', async ({
 test('an agent that may only look is refused, and every call is recorded', async ({
   page,
 }) => {
+  const calls = () =>
+    page.evaluate(() =>
+      (
+        window as unknown as {
+          __photoE2E: { calls(): { tool: string; outcome: string }[] };
+        }
+      ).__photoE2E.calls(),
+    );
+  // The test's own look at the open photos, before it starts.
+  const earlier = (await calls()).length;
   const refused = await invert(page, 'ask');
   expect(refused.isError).toBe(true);
   expect(refused.text).toContain('Not allowed');
@@ -358,14 +314,8 @@ test('an agent that may only look is refused, and every call is recorded', async
   expect(photos.data).toMatchObject({
     photos: [{ name: 'red.png', width: 80, height: 60 }],
   });
-  const calls = await page.evaluate(() =>
-    (
-      window as unknown as {
-        __photoE2E: { calls(): { tool: string; outcome: string }[] };
-      }
-    ).__photoE2E.calls(),
-  );
-  expect(calls.map((call) => [call.tool, call.outcome])).toEqual([
+  const made = (await calls()).slice(earlier);
+  expect(made.map((call) => [call.tool, call.outcome])).toEqual([
     ['add_tool', 'denied'],
     ['list_photos', 'ok'],
   ]);
@@ -497,30 +447,4 @@ test('an agent checks a design by its numbers, reads it in short, and looks clos
     (said.region.width * 600) / (said.region.height * 400),
     0,
   );
-});
-
-test.describe('in Quick', () => {
-  test.use({ view: 'quick' });
-
-  test('the proposal shows over the result, and Accept applies it', async ({
-    page,
-  }) => {
-    const { bar, preview, accept } = proposal(page);
-    await invert(page);
-    await expect(bar).toContainText('1 proposed change');
-    await expect(
-      preview.getByRole('img', { name: 'red.png, as proposed' }),
-    ).toBeVisible();
-    await expectNoHorizontalOverflow(page);
-    await accept.click();
-    await expect(bar).toBeHidden();
-    const seen = await callTool(page, 'get_photo', {
-      photoId: null,
-      detail: null,
-    });
-    expect(seen.data).toMatchObject({
-      proposed: false,
-      layers: [{ toolId: 'invert-colors' }],
-    });
-  });
 });

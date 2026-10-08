@@ -2,8 +2,9 @@ import { expect, test } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
+  // From the page's own text, under Home's cards.
   await page
-    .getByRole('banner')
+    .getByRole('region', { name: 'Home', exact: true })
     .getByRole('button', { name: 'Send feedback' })
     .click();
 });
@@ -63,8 +64,7 @@ test('a bug report includes browser details, and the choice is visible', async (
   expect(mail.subject).toBe('[Toollyst Photo] Bug: The canvas went blank');
   expect(mail.body).toContain('The canvas went blank\n\n---\nPage: /');
   expect(mail.body).toContain('Browser: ');
-  expect(mail.body).toContain('History: off');
-  expect(mail.body).toContain('Photos: 0');
+  expect(mail.body).toContain('Window: ');
 
   await page.getByRole('checkbox', { name: 'Include browser details' }).click();
   expect((await mailto(page)).body).toBe('The canvas went blank');
@@ -100,23 +100,14 @@ test('the address and message can be copied for webmail users', async ({
   );
 });
 
-test('feedback also opens from the start page and the command palette', async ({
-  page,
-}) => {
+test('the dialog closes with Escape and opens again', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
   await page
-    .getByRole('main')
+    .getByRole('region', { name: 'Home', exact: true })
     .getByRole('button', { name: 'Send feedback' })
     .click();
   await expect(
     page.getByRole('dialog', { name: 'Send feedback' }),
   ).toBeVisible();
-  await page.keyboard.press('Escape');
-
-  await page.keyboard.press('ControlOrMeta+k');
-  await page.getByRole('option', { name: 'Report a bug…' }).click();
-  await expect(
-    page.getByRole('button', { name: 'Bug', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true');
 });

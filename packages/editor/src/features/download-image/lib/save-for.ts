@@ -45,32 +45,68 @@ export function outputSettingsOf(photo: Photo): FormValues | null {
   return settings;
 }
 
-function stepsFor(target: Target, settings: FormValues | null): PresetStep[] {
+/** An image format a photo can be saved as, whatever its steps chose. */
+export type ImageFormat = 'image/jpeg' | 'image/png' | 'image/webp';
+
+/** Quality for a format asked for at full size. */
+const FULL_QUALITY = 92;
+
+function stepsFor(
+  target: Target | null,
+  settings: FormValues | null,
+  type: ImageFormat | undefined,
+): PresetStep[] {
   return [
-    {
-      toolId: 'resize-image',
-      values: { ...target.size, enlarge: false },
-    },
-    settings
-      ? { toolId: 'layer:encode', values: settings }
-      : {
+    ...(target
+      ? [
+          {
+            toolId: 'resize-image',
+            values: { ...target.size, enlarge: false },
+          },
+        ]
+      : []),
+    type
+      ? {
           toolId: 'convert-image',
-          values: { format: 'image/jpeg', quality: target.quality },
-        },
+          values: {
+            format: type,
+            quality: target?.quality ?? FULL_QUALITY,
+          },
+        }
+      : settings
+        ? { toolId: 'layer:encode', values: settings }
+        : {
+            toolId: 'convert-image',
+            values: {
+              format: 'image/jpeg',
+              quality: target?.quality ?? FULL_QUALITY,
+            },
+          },
   ];
 }
 
 const made = new WeakMap<Blob, Map<string, Promise<Blob>>>();
 let runs = 0;
 
-/** The file a photo's output saves as for `saveFor`, made once per output. */
+/**
+ * The file a photo's output saves as for `saveFor`, made once per output:
+ * in `type` when asked (an export's JPEG, PNG or WebP), else as its steps
+ * chose. Full size in its own format is the output itself.
+ */
 export function fileFor(
   photo: Photo,
   output: Blob,
   saveFor: SaveFor,
+  type?: ImageFormat,
 ): Promise<Blob> {
-  if (saveFor === 'original') return Promise.resolve(output);
-  const steps = stepsFor(TARGETS[saveFor], outputSettingsOf(photo));
+  if (saveFor === 'original' && (!type || output.type === type)) {
+    return Promise.resolve(output);
+  }
+  const steps = stepsFor(
+    saveFor === 'original' ? null : TARGETS[saveFor],
+    outputSettingsOf(photo),
+    type,
+  );
   const key = `${saveFor}:${JSON.stringify(steps)}`;
   let files = made.get(output);
   if (!files) {

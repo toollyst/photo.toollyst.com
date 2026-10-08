@@ -117,12 +117,13 @@ export type PhotoOpening = {
   ): Promise<string>;
   /**
    * Opens a picture the agent brings (base64) as a new photo, as dropping a
-   * file does. Returns its id; throws when it isn't a picture that opens.
+   * file does. Returns its id, and what a layered file (PSD) left out;
+   * throws when it isn't a picture that opens.
    */
   openImage(
     context: ToolContext,
     image: { name: string; mimeType: string; data: string },
-  ): Promise<string>;
+  ): Promise<{ photoId: string; skipped?: string[] }>;
   /** Opens a copy of a photo with its layers; returns the copy's id. */
   duplicatePhoto(context: ToolContext, photoId: string): Promise<string>;
   renamePhoto(
@@ -156,9 +157,45 @@ export type WindowPorts = {
   ports(context: ToolContext, photoId: string): PhotoPorts;
 };
 
+/**
+ * A work Home's Recent lists: a photo edited before, kept on this device as
+ * its settings (never a copy of the photo).
+ */
+export type RecentWork = {
+  /** Also its photo's id once it is open. */
+  id: string;
+  name: string;
+  /** When it was last edited, in ms since 1970. */
+  editedAt: number;
+  /** The agent whose edits came last, if one's did. */
+  editedBy: string | null;
+  width: number;
+  height: number;
+  /** Open in the editor now. */
+  open: boolean;
+  /** A photo the person has (`file`), or a canvas the app made (`canvas`). */
+  photo: 'file' | 'canvas';
+};
+
+/** The works the person edited before, to find one and open it again. */
+export type RecentWorks = {
+  /** Every kept work, newest first. */
+  recentWorks(context: ToolContext): Promise<RecentWork[]>;
+  /**
+   * Opens a work and makes it the photo being edited. When the device can't
+   * find its photo, the app asks the person to pick it again and this says
+   * why (`waiting`); throws when the work can't open.
+   */
+  openRecent(
+    context: ToolContext,
+    workId: string,
+  ): Promise<{ photoId: string } | { waiting: string }>;
+};
+
 /** Everything the document's tools take from the window. */
 export type DocumentDeps = Editing &
   UndoHistory &
   RecipeBook &
   PhotoOpening &
+  RecentWorks &
   WindowPorts;

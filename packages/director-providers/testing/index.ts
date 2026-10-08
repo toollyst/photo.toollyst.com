@@ -30,6 +30,7 @@ import type {
   ModelItemView,
   ModelsDeps,
   PhotoView,
+  RecentWork,
   RenderDeps,
   RunDeps,
   SavedRecipe,
@@ -99,18 +100,13 @@ export type MemoryWindow = DocumentDeps &
     /** The faces the face model finds on each photo (`faceAt`); none if not set. */
     faces: Map<string, number[][]>;
     activeId: string | null;
-    /** Start or Samples while no photo shows. */
-    page: 'start' | 'samples';
-    shownWindows: Record<string, boolean>;
     renamed: Record<string, string>;
+    /**
+     * Works edited before, newest first; one whose photo the device can't
+     * find (`lost`) makes the app ask the person.
+     */
+    recent: (RecentWork & { lost?: boolean })[];
   };
-
-const WINDOWS = [
-  { id: 'photos', title: 'Photos', side: 'left' },
-  { id: 'layers', title: 'Layers', side: 'left' },
-  { id: 'tools', title: 'Tools', side: 'right' },
-  { id: 'properties', title: 'Properties', side: 'right' },
-] as const;
 
 type History = { past: PhotoDocument[]; future: PhotoDocument[] };
 
@@ -168,35 +164,79 @@ export function createMemoryWindow(
       );
     },
     activeId: names[0] ?? null,
-    page: 'start',
-    shownWindows: {},
     renamed: {},
+    recent: [
+      {
+        id: 'work-rooftop',
+        name: 'rooftop.jpg',
+        editedAt: Date.now() - 86_400_000,
+        editedBy: 'Claude',
+        width: 4000,
+        height: 3000,
+        open: false,
+        photo: 'file',
+      },
+      {
+        id: 'work-menu',
+        name: 'Spring menu',
+        editedAt: Date.now() - 3 * 86_400_000,
+        editedBy: null,
+        width: 1080,
+        height: 1350,
+        open: false,
+        photo: 'canvas',
+      },
+      {
+        id: 'work-pasted',
+        name: 'image.png',
+        editedAt: Date.now() - 9 * 86_400_000,
+        editedBy: null,
+        width: 800,
+        height: 600,
+        open: false,
+        photo: 'file',
+        lost: true,
+      },
+    ],
+    async recentWorks() {
+      return window.recent.map(({ lost: _, ...work }) => ({
+        ...work,
+        open: open.includes(work.id),
+      }));
+    },
+    async openRecent(_context, workId) {
+      const work = window.recent.find((each) => each.id === workId);
+      if (!work) throw new Error(`There is no work ${workId}.`);
+      if (work.lost) {
+        return { waiting: 'The person is asked to pick the photo again.' };
+      }
+      if (!open.includes(work.id)) {
+        open.push(work.id);
+        committed.set(work.id, EMPTY);
+        canvases.set(work.id, {
+          width: work.width,
+          height: work.height,
+          color: '#808080',
+        });
+      }
+      window.activeId = work.id;
+      return { photoId: work.id };
+    },
     maxSize: 2048,
     workspace: (): WorkspaceView => ({
-      view: 'pro',
       showing: window.activeId
         ? { kind: 'photo', photoId: window.activeId }
-        : { kind: window.page },
-      tabs: [...open],
-      windows: WINDOWS.map((each) => ({
-        ...each,
-        shown: window.shownWindows[each.id] !== false,
-      })),
+        : { kind: 'home' },
+      open: [...open],
+      replaying: null,
     }),
     show(_context, target) {
-      if (target.kind === 'photo') window.activeId = target.photoId;
-      else {
-        window.activeId = null;
-        window.page = target.kind;
-      }
+      window.activeId = target.kind === 'photo' ? target.photoId : null;
     },
     select(_context, photoId, selection) {
       const now = committed.get(photoId) ?? EMPTY;
       committed.set(photoId, { ...now, selection });
       window.activeId = photoId;
-    },
-    setWindow(_context, windowId, shown) {
-      window.shownWindows[windowId] = shown;
     },
     close(_context, photoId) {
       open.splice(open.indexOf(photoId), 1);
@@ -269,11 +309,14 @@ export function createMemoryWindow(
       window.activeId = id;
       return id;
     },
-    async openImage(_context, { name }) {
+    async openImage(_context, { name, mimeType }) {
       open.push(name);
       committed.set(name, EMPTY);
       window.activeId = name;
-      return name;
+      // A layered file says what it couldn't bring, as a real one may.
+      return mimeType === 'image/vnd.adobe.photoshop'
+        ? { photoId: name, skipped: ['Adjustment layers'] }
+        : { photoId: name };
     },
     async duplicatePhoto(_context, photoId) {
       const id = `${photoId} copy`;

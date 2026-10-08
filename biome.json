@@ -338,6 +338,34 @@
       }
     },
     {
+      "includes": ["packages/ai-scene/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/**",
+                      "@photo/**",
+                      "!@photo/ui",
+                      "!@photo/ui/**",
+                      "next",
+                      "next/**",
+                      "zustand"
+                    ],
+                    "message": "The AI's look is pictures only: React and @photo/ui, no editor, agents or Director, so the web can draw it without loading them."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/editor-*/**"],
       "linter": {
         "rules": {

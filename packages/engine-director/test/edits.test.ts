@@ -20,6 +20,7 @@ import {
   removeStep,
   sameSteps,
   setGroupStrength,
+  setToolProp,
   settle,
   stepRows,
   toggleGroup,
@@ -182,6 +183,20 @@ describe('applySteps', () => {
       'Sharp',
     ]);
     expect(photo.selection).toEqual({ kind: 'output' });
+  });
+
+  it('puts a look under every layer when asked, and keeps it there', () => {
+    let photo = add(EMPTY, 'add-vignette');
+    photo = after(
+      photo,
+      applySteps(photo, { ...recipe('Warm', 'adjust-colors'), under: true }),
+    );
+    expect(tools(photo)).toEqual(['adjust-colors', 'add-vignette']);
+    photo = after(
+      photo,
+      applySteps(photo, { ...recipe('Mono', 'black-and-white'), under: true }),
+    );
+    expect(tools(photo)).toEqual(['black-and-white', 'add-vignette']);
   });
 
   it('does nothing when no step is of a known tool', () => {
@@ -380,5 +395,35 @@ describe('what the render worker gets', () => {
 
     photo = after(photo, toggleGroup(photo, group.id));
     expect(jobsOf(photo)[0].enabled).toBe(false);
+  });
+});
+
+describe('setToolProp', () => {
+  it('adds the tool with the value, then sets it there, as one undo', () => {
+    const first = setToolProp(EMPTY, {
+      toolId: 'adjust-colors',
+      path: 'light.brightness',
+      value: 10,
+      index: 0,
+      others: [],
+    });
+    const added = after(EMPTY, first);
+    expect(added.steps.map((step) => step.toolId)).toEqual(['adjust-colors']);
+    expect(added.steps[0].values.brightness).toBe(10);
+    expect(first?.result).toBe(added.steps[0].id);
+
+    const next = setToolProp(added, {
+      toolId: 'adjust-colors',
+      path: 'light.brightness',
+      value: 25,
+      index: 0,
+      others: [],
+    });
+    const moved = after(added, next);
+    expect(moved.steps).toHaveLength(1);
+    expect(moved.steps[0].values.brightness).toBe(25);
+    // The same key: the store keeps the drag's adding and moving as one undo.
+    expect(next?.key).toBe(first?.key);
+    expect(first?.live).toBe(true);
   });
 });

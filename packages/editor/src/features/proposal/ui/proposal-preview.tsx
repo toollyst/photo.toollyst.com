@@ -18,9 +18,12 @@ import { useProposalStore } from '../model/store';
 export function ProposalPreview({
   photoId,
   className,
+  pictureClassName = 'absolute inset-3',
 }: {
   photoId: string;
   className?: string;
+  /** Where the picture sits in it: by default a little in from its edges. */
+  pictureClassName?: string;
 }) {
   const proposed = useProposalStore((s) => photoId in s.proposals);
   const name = usePhotoStore((s) => s.photos[photoId]?.name);
@@ -41,7 +44,7 @@ export function ProposalPreview({
       )}
     >
       {url ? (
-        <div className={cn('absolute inset-3', holding && 'invisible')}>
+        <div className={cn(pictureClassName, holding && 'invisible')}>
           <Image
             src={url}
             alt={t('{name}, as proposed', { name: name ?? t('Photo') })}

@@ -11,10 +11,12 @@ import type { WindowPicture } from '@photo/platform';
 import {
   createDiskFiles,
   createDocumentWriter,
+  createPhotoKeeper,
 } from '@photo/platform-desktop/main';
 import {
   app,
   BrowserWindow,
+  ClipboardItem,
   clipboard,
   dialog,
   ipcMain,
@@ -117,6 +119,14 @@ function serveBuild() {
 }
 
 /** Where projects are saved: picked in the save dialog, or opened before. */
+/**
+ * Where the person's photos are, to open a work's photo again: only paths
+ * they dropped, picked or opened; never a copy of the photo.
+ */
+const photos = createPhotoKeeper(
+  join(app.getPath('userData'), 'photo-sources.json'),
+);
+
 const documents = createDocumentWriter({
   async pick(fileName) {
     const name = String(fileName).endsWith(PROJECT_EXTENSION)
@@ -173,9 +183,27 @@ function handleBridge() {
         typeof path === 'string' ? path : null,
       ),
   );
+  ipcMain.handle(
+    CHANNELS.photos.remember,
+    (_, path: string, how: 'picked' | 'opened') =>
+      photos.remember(String(path), how === 'picked' ? 'picked' : 'opened'),
+  );
+  ipcMain.handle(CHANNELS.photos.open, (_, path: string) =>
+    photos.open(String(path)),
+  );
+  ipcMain.handle(CHANNELS.photos.forget, (_, path: string) =>
+    photos.forget(String(path)),
+  );
   ipcMain.handle(CHANNELS.writeClipboard, (_, text: string) => {
     clipboard.writeText(String(text));
   });
+  ipcMain.handle(CHANNELS.writeClipboardImage, (_, png: Uint8Array) =>
+    clipboard.write([
+      new ClipboardItem({
+        'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }),
+      }),
+    ]),
+  );
   // The window as the person sees it, for an agent that looks.
   ipcMain.handle(
     CHANNELS.captureWindow,
@@ -299,6 +327,22 @@ function buildMenu(chooseFiles: () => void) {
             main?.webContents.send(CHANNELS.menuCommand, 'export-svg');
           },
         },
+        // Lab: making the samples Home shows, from a photo and its history.
+        ...(!app.isPackaged || process.env.PHOTO_DESKTOP_LAB
+          ? [
+              {
+                id: 'save-as-sample',
+                label: 'Save as Sample…',
+                click: () => {
+                  showWindow();
+                  main?.webContents.send(
+                    CHANNELS.menuCommand,
+                    'save-as-sample',
+                  );
+                },
+              },
+            ]
+          : []),
         { type: 'separator' },
         { role: process.platform === 'darwin' ? 'close' : 'quit' },
       ],
@@ -322,9 +366,24 @@ function buildMenu(chooseFiles: () => void) {
     },
     {
       label: 'Agents',
-      submenu: [{ label: 'Connections…', click: showConnections }],
+      submenu: [
+        { id: 'connections', label: 'Connections…', click: showConnections },
+      ],
     },
     { role: 'windowMenu' },
+    {
+      role: 'help',
+      submenu: [
+        {
+          id: 'feedback',
+          label: 'Send Feedback…',
+          click: () => {
+            showWindow();
+            main?.webContents.send(CHANNELS.menuCommand, 'feedback');
+          },
+        },
+      ],
+    },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
@@ -347,6 +406,7 @@ if (!app.requestSingleInstanceLock()) {
   const openFiles = startOpenFiles({
     showWindow,
     allowDocument: documents.allow,
+    allowPhoto: photos.opened,
   });
   openFiles.open(pathsIn(process.argv.slice(1)));
 

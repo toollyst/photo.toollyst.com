@@ -2,7 +2,13 @@
 // in the data folder, the localhost MCP endpoint, and the sessions passed to
 // the window, whose Director answers them. The window serves sessions once
 // it has started; until then a new session waits for it a little.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -16,7 +22,13 @@ import {
   type McpHttpServer,
   startMcpHttpServer,
 } from '@photo/director-http';
-import type { AgentEndpoint, AgentMode, PairedAgent } from '@photo/platform';
+import type {
+  AgentEndpoint,
+  AgentMode,
+  ClaudeDesktopCheck,
+  PairedAgent,
+} from '@photo/platform';
+import { findClaudeDesktop } from '@photo/platform-desktop/main';
 import { type BrowserWindow, ipcMain, type WebContents } from 'electron';
 
 import { createAgentFiles } from './agent-files';
@@ -74,6 +86,8 @@ export function startAgents({
     },
   });
   const sessions = new Map<string, number>();
+  /** How long each agent's app took to answer the last ping, ms. */
+  const latencies = new Map<string, number>();
   const files = createAgentFiles({
     dataFolder,
     nameOf: (id) => pairings.get(id)?.name ?? 'An agent',
@@ -90,10 +104,18 @@ export function startAgents({
 
   const changed = () => window?.send(CHANNELS.agents.changed);
 
+  /** Where an agent's Claude Desktop extension is kept, until it is removed. */
+  const extensionFolder = (id: string) => join(dataFolder, 'extensions', id);
+
   const list = (): PairedAgent[] =>
     pairings.list().map((pairing) => ({
       ...pairing,
       sessions: sessions.get(pairing.id) ?? 0,
+      // An agent its Claude Desktop extension was made for runs there.
+      app: existsSync(join(extensionFolder(pairing.id), EXTENSION_FILE_NAME))
+        ? 'claude-desktop'
+        : null,
+      latency: latencies.get(pairing.id) ?? null,
       folders: files.folders(pairing.id),
     }));
 
@@ -161,15 +183,21 @@ export function startAgents({
   ipcMain.handle(CHANNELS.agents.pair, (_, name: string, mode: AgentMode) => {
     const { pairing, token } = pairings.add(String(name).slice(0, 60), mode);
     changed();
-    return { agent: { ...pairing, sessions: 0, folders: [] }, token };
+    return {
+      agent: {
+        ...pairing,
+        sessions: 0,
+        app: null,
+        latency: null,
+        folders: [],
+      },
+      token,
+    };
   });
   ipcMain.handle(CHANNELS.agents.setMode, (_, id: string, mode: AgentMode) => {
     pairings.setMode(id, mode);
     changed();
   });
-  /** Where an agent's Claude Desktop extension is kept, until it is removed. */
-  const extensionFolder = (id: string) => join(dataFolder, 'extensions', id);
-
   ipcMain.handle(CHANNELS.agents.unpair, (_, id: string) => {
     pairings.remove(id);
     files.forget(id);
@@ -234,8 +262,29 @@ export function startAgents({
       );
       const problem = await claudeExtension.open(file);
       if (problem) throw new Error(problem);
+      changed();
     },
   );
+
+  // Claude Desktop on this Mac. Tests name where it is (or 'none').
+  const claudeDesktop = () => {
+    const place = process.env.PHOTO_DESKTOP_CLAUDE_APP;
+    return findClaudeDesktop(
+      place === undefined
+        ? {}
+        : { places: place && place !== 'none' ? [place] : [] },
+    );
+  };
+  ipcMain.handle(CHANNELS.agents.findClaudeDesktop, (): ClaudeDesktopCheck => {
+    const { supported, installed } = claudeDesktop();
+    return { supported, installed };
+  });
+  ipcMain.handle(CHANNELS.agents.openClaudeDesktop, async () => {
+    const { path } = claudeDesktop();
+    if (!path) throw new Error('Claude Desktop is not installed.');
+    const problem = await claudeExtension.open(path);
+    if (problem) throw new Error(problem);
+  });
 
   const connect = async (agentId: string): Promise<HttpConnection> => {
     const session = crypto.randomUUID();
@@ -259,10 +308,17 @@ export function startAgents({
     authorize: (token) => pairings.authorize(token),
     connect,
     onSession({ type, agent }) {
-      sessions.set(
-        agent,
-        Math.max(0, (sessions.get(agent) ?? 0) + (type === 'open' ? 1 : -1)),
+      const open = Math.max(
+        0,
+        (sessions.get(agent) ?? 0) + (type === 'open' ? 1 : -1),
       );
+      sessions.set(agent, open);
+      if (!open) latencies.delete(agent);
+      changed();
+    },
+    onLatency({ agent, ms }) {
+      if (latencies.get(agent) === ms) return;
+      latencies.set(agent, ms);
       changed();
     },
   }).then(

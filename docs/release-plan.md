@@ -16,6 +16,7 @@
 - **화면은 shadcn 위에 만듭니다**(사용자, 2026-10-08). 없는 것만 직접 만들고(점 구, 물결, 무대), 다크 모양은 shadcn 토큰을 바꿔서(`editor.css`의 `.dark`).
 - **만드는 순서: 부품 → 조립**(사용자, 2026-10-08). 중간에 멈출 수 있으므로 각 패키지의 부품을 따로 만들어 커밋하고, 배포판에 등록하는 조립은 마지막에 합니다. 조립 전까지 지금의 화면이 그대로 돕니다.
 - 화면 원칙(넘침 없음, 한 줄 라벨, 깜빡임 없음, 덜컹임 없음)과 구조 원칙(SOLID, 등록부, 순수 편집)은 AGENTS.md 그대로입니다. 비기너의 모든 동작은 2차의 Pro가 쓸 것과 같은 `engine-director` 편집을 부릅니다. 비기너만의 로직을 만들지 않습니다.
+- **3차는 따로**(사용자, 2026-10-08): 포토샵·일러스트레이터 기능 더하기, 툴 재배분(룩·캔버스·내보내기 프리셋), LLM 최적화는 3차이고 지금은 계획만 있습니다([roadmap.md](roadmap.md)). 1·2차는 지금의 툴 카탈로그와 엔진 능력을 그대로 씁니다.
 
 ## 1. 화면과 어디에 나오나
 
@@ -54,7 +55,7 @@
 
 ### 배포판과 앱
 
-- `distribution-desktop`: `StudioShell`에 `editor-home`, `editor-beginner`, `editor-agents`(hero·dock-end·overlay)를 등록, `startAgents()`, `createDesktopPlatform`, 말(`words`), 다크. 광고·분석·사이트 없음.
+- `distribution-desktop`: `StudioShell`에 `editor-home`, `editor-beginner`, `editor-agents`(hero·dock-end·overlay)를 등록, `startAgents()`, `createDesktopPlatform`, 말(`words`), 테마는 시스템을 따름. 광고·분석·사이트 없음.
 - `distribution-web`: `editor-home`, `editor-beginner`, 다시 보기용 `ai-scene`, `ad` 자리의 `AdSlot`, GA, 한국어 등록, `home-hero`의 Mac 앱 권유(`desktopAppPanel`을 옮김). 테스트 빌드만 Director(지금처럼).
 - `apps/web`, `apps/desktop`: 라우트와 시작만. 웹의 라우트(`/`, `/tools/<slug>`, `/tools`, `/desktop`, `/ko/...`)는 그대로이고, 각 라우트의 글이 `home-hero`·`home-after`에 들어갑니다.
 
@@ -105,7 +106,7 @@
 ## 5. 웹만의 일
 
 - 휴대폰·태블릿: **디자인 캔버스에 지금의 프로덕션 화면을 기준으로 폰 한 세트, 태블릿 한 세트를 더 그립니다**(사용자, 2026-10-08). 웹이 쓰는 화면만: 홈(01·01b·02·18), 비기너 편집(11–15), 샘플(19–21). 폰 390×844, 태블릿 1024×1366(세로)와 1366×1024(가로) 중 고른 것. 새 세트는 가안 구역에 두고, 사용자가 고르면 프로덕션으로 옮깁니다. 웹 S2는 이 세트가 정해진 뒤.
-- 테마: **1차는 다크만**(사용자, 2026-10-08: 라이트는 shadcn 토큰으로 나중에 쉬움). 웹·desktop 모두 다크 하나. AGENTS.md의 "라이트/다크 모두"는 새 화면이 들어갈 때(S3) 고칩니다.
+- 테마: **라이트·다크 모두, 시스템 설정을 따름**(사용자, 2026-10-08: "다크만 하라고 하지 않았다, shadcn이 알아서 지원한다"). 디자인의 색은 다크(`editor.css`의 `.dark`가 shadcn 토큰을 바꿈), 라이트는 shadcn 토큰과 우리 토큰의 라이트 값.
 - 광고: **보류**(사용자, 2026-10-08). 구조에는 `ad` 자리를 두되 1차 웹 배포판은 아무것도 등록하지 않습니다. 자리를 정하면 등록 한 줄.
 - SEO: 정적 HTML에 글이 있어야 합니다. 홈의 `home-hero`(h1, intro)와 `home-after`(본문, FAQ)를 라우트가 서버에서 그립니다. 도구 페이지에서 사진을 열면 그 도구가 레이어로 들어가고 그 레이어의 기본 막대(툴의 `knobs`)가 열립니다(`setPendingTool` 그대로). 여러 사진을 쓰는 툴(콜라주, PDF)은 기본 막대에 다른 열린 사진 고르기.
 - Recent와 저장은 아래 §5a.
@@ -143,7 +144,7 @@
    → 각자 Vitest와 자기 화면의 E2E 초안. 합칠 때 같은 이름·같은 일이 두 번 생겼는지 봄.
 3. **S2 샘플과 웹**: §4의 5–6과 19–21, 웹의 폰 배치·라이트·광고·SEO 자리·한국어.
 4. **S3 테스트와 문서**: E2E 정리(아래), AGENTS.md의 워크스페이스·Quick/Pro·광고 절을 새 구조로, `HANDOFF.md`, bench 다시 재기.
-5. **S4 내놓기**: desktop 서명·공증과 첫 릴리스(Apple Developer ID 필요), `siteConfig.desktopDownload.mac`, 웹 배포(Vercel Root Directory `apps/web`).
+5. **S4 내놓기**: desktop 서명·공증과 첫 릴리스(Apple Developer ID 필요), `siteConfig.desktopDownload.mac`, 웹 배포(Vercel Root Directory `apps/web`). 단, 1·2차는 공개 배포가 아닙니다(사용자, 2026-10-08): desktop의 서명·업데이트·공개 릴리스는 3차([roadmap.md](roadmap.md) §2d D0).
 
 ### E2E
 
@@ -163,15 +164,19 @@
 - Pro: 같은 화면의 밀도 옵션(창 고정, 모두 펼침, 모든 단축키, ⌘K). 내린 패널 패키지를 다시 쓸지, 새로 만들지
 - 화면이 없는 능력의 화면: 영역 선택(개미 행렬 `selectionMask`), 리터치 붓(clone·heal·dodge), 유동화, 원근·워프 메시, 경로 점 편집·펜, 모양 합치기, 마스크, 레이어 스타일 전체, 확대 컨트롤, 병합·래스터화, 글자를 모양으로
 - 여러 사진: 사진 목록, "Use these layers on all photos", 일괄 레시피
-- 기기 모델([local-models.md](local-models.md)), GPT 연결, 에이전트 턴 줄이기(desktop-strategy "Next")
+- ~~GPT 연결~~ → 나중에(사용자, 2026-10-08)
 - desktop 한국어, Undo 이름 번역
+
+## 8a. 3차 (계획만)
+
+[roadmap.md](roadmap.md): 포토샵·일러스트레이터 빈칸 채우기(대지 합치기부터), 기기 모델([local-models.md](local-models.md)의 M0–M4), 툴 재배분(F5a), LLM 최적화(에이전트 턴·토큰 줄이기). 1·2차가 끝난 뒤 시작합니다.
 
 ## 9. 사용자가 정할 것
 
 AskUserQuestion으로 묻고 답을 여기에 적습니다.
 
 - ~~폰 배치~~ → 프로덕션 기준으로 폰·태블릿 세트를 그림(§5)
-- ~~라이트 모드~~ → 1차는 다크만(§5)
+- 라이트 모드: 시스템 설정을 따라 라이트·다크 모두(§5)
 - 광고 자리: 보류(§5)
 - ~~기록 기본값~~ → 사진은 참조, 우리 것만 저장, 기본으로 켬(§5a)
 - ~~핸들이 없을 때~~ → 사본 없음, 설정만 두고 다시 고름(§5a)

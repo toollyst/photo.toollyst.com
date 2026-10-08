@@ -1,7 +1,9 @@
+import type { Page } from '@playwright/test';
+
 import { expect, openWithPicker, photo, test, ui } from './fixtures';
 
-/** The workspace fills the window; only its windows scroll, never the page. */
-const pageOverflow = (page: import('@playwright/test').Page) =>
+/** The studio fills the window; only Home's own area scrolls, never the page. */
+const pageOverflow = (page: Page) =>
   page.evaluate(() => {
     const root = document.documentElement;
     return {
@@ -10,26 +12,33 @@ const pageOverflow = (page: import('@playwright/test').Page) =>
     };
   });
 
-test.beforeEach(async ({ page }) => {
+test('Home scrolls inside itself, never the page', async ({ page }) => {
   await page.goto('/');
+  expect(await pageOverflow(page)).toEqual({ down: 0, across: 0 });
+  // Down to the page's own text at the bottom.
+  const faq = page.getByRole('heading', { name: 'Questions' });
+  await faq.scrollIntoViewIfNeeded();
+  await expect(faq).toBeInViewport();
+  expect(await pageOverflow(page)).toEqual({ down: 0, across: 0 });
 });
 
-test('long lists never make the page itself scroll', async ({
+test('the editor and its sheets never make the page scroll', async ({
   page,
-  isMobile,
 }) => {
-  test.skip(isMobile, 'phones show the Tools window on its own tab');
-  const { toolsPanel } = ui(page);
-  await openWithPicker(page, [photo('one.png')]);
-  for (const name of [/^Recipes/, /^Elements/, /^Tools/]) {
-    await toolsPanel.getByRole('tab', { name }).click();
-    await expect(toolsPanel.getByRole('tab', { name })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    expect(await pageOverflow(page), String(name)).toEqual({
-      down: 0,
-      across: 0,
-    });
+  await page.goto('/');
+  await openWithPicker(page, [photo('one.png', 640, 400)]);
+  expect(await pageOverflow(page)).toEqual({ down: 0, across: 0 });
+  for (const [key, sheet] of [
+    ['+', 'Add'],
+    ['l', 'Looks'],
+  ]) {
+    await page.keyboard.press(key);
+    await expect(page.getByRole('dialog', { name: sheet })).toBeVisible();
+    expect(await pageOverflow(page), sheet).toEqual({ down: 0, across: 0 });
+    await page.keyboard.press('Escape');
   }
+  // A long stack of layers scrolls inside itself.
+  for (let n = 0; n < 12; n++) await page.keyboard.press('t');
+  await expect(ui(page).layerRows).toHaveCount(13);
+  expect(await pageOverflow(page)).toEqual({ down: 0, across: 0 });
 });

@@ -1,0 +1,27 @@
+{
+  "name": "@photo/editor-home",
+  "private": true,
+  "type": "module",
+  "description": "Home: the two ways in without AI (open a photo, a new canvas), Recent works and Samples in a masonry, and the route's own text below.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@photo/ai-scene": "workspace:*",
+    "@photo/editor": "workspace:*",
+    "@photo/ui": "workspace:*",
+    "@photo/ui-fields": "workspace:*",
+    "@tanstack/react-virtual": "^3.14.13",
+    "lucide-react": "^1.48.0",
+    "react": "19.3.0"
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0"
+  }
+}

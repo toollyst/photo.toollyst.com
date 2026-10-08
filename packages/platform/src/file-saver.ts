@@ -7,7 +7,9 @@ export interface FileSaver {
   share(files: File[]): Promise<void>;
 }
 
-/** Puts text on the system clipboard. */
+/** Puts text, or a picture, on the system clipboard. */
 export interface Clipboard {
   writeText(text: string): Promise<void>;
+  /** A picture, as a PNG (the type every system clipboard takes). */
+  writeImage(png: Blob): Promise<void>;
 }

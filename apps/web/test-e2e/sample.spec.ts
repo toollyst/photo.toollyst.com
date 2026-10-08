@@ -1,0 +1,159 @@
+import type { Page } from '@playwright/test';
+
+import {
+  callTool,
+  expect,
+  expectNoCutText,
+  expectNoHorizontalOverflow,
+  openPhotoCount,
+  photo,
+  test,
+  ui,
+} from './fixtures';
+import { AI_ASKED, buildSamples, serveSamples } from './samples';
+
+/*
+ * Samples (designs 18–21): a finished piece on Home, opened with how it was
+ * made. One made with AI shows its request and replays its steps over the
+ * editor; one made by hand plays its steps in place and goes on the
+ * person's own photo.
+ */
+
+let files: Awaited<ReturnType<typeof buildSamples>>;
+
+test.beforeAll(async ({ browser }, info) => {
+  files = await buildSamples(browser, String(info.project.use.baseURL));
+});
+
+test.beforeEach(async ({ page }) => {
+  await serveSamples(page, [
+    { id: 'beach-poster', name: 'Beach poster', made: 'ai', file: files.ai },
+    {
+      id: 'summer-crop',
+      name: 'Summer crop',
+      made: 'hand',
+      file: files.hand,
+      aspect: 1,
+    },
+  ]);
+  await page.goto('/');
+});
+
+/** Opens a sample from Home's Samples. */
+async function openSample(page: Page, label: RegExp) {
+  const { samples, editor } = ui(page);
+  await samples.getByRole('button', { name: label }).click();
+  await expect(editor).toBeVisible({ timeout: 15_000 });
+}
+
+test('Home lists the samples, each saying how it was made', async ({
+  page,
+}) => {
+  const { samples, home } = ui(page);
+  await expect(home.getByRole('heading', { name: 'Samples' })).toBeVisible();
+  await expect(samples.getByRole('listitem')).toHaveCount(2);
+  await expect(samples).toContainText('Made with AI');
+  await expect(samples).toContainText('Edited by hand');
+  await expectNoHorizontalOverflow(page);
+  await expectNoCutText(page, 'Samples');
+});
+
+test('a sample made with AI shows its request, and replays how it was made', async ({
+  page,
+}) => {
+  await openSample(page, /^Beach poster, made with AI/);
+  const card = page.getByLabel('Sample', { exact: true });
+  await expect(card).toContainText('One prompt · 2 steps');
+  await expect(card).toContainText(AI_ASKED);
+  await expectNoCutText(page, 'AI sample');
+
+  await page.getByRole('button', { name: 'Watch how it was made' }).click();
+  // The card steps aside for the replay.
+  await expect(page.getByText('Sample · made with AI')).toBeHidden();
+  const steps = page.getByRole('group', { name: 'Steps' });
+  await expect(steps.getByRole('button')).toHaveCount(2);
+  await steps.getByRole('button', { name: 'Black and white' }).click();
+  await expect(page.getByText('Replay · 1 of 2')).toBeVisible();
+  await expect(
+    page.getByText('First, a calmer black and white.'),
+  ).toBeVisible();
+  await expect(page.getByText(AI_ASKED).first()).toBeVisible();
+  await expect(
+    steps.getByRole('button', { name: 'Black and white' }),
+  ).toHaveAttribute('aria-current', 'step');
+
+  await steps.getByRole('button', { name: 'The party’s name' }).click();
+  await expect(page.getByText('Replay · 2 of 2')).toBeVisible();
+  await expect(page.getByText('Now the name of the party, big.')).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+
+  // Esc goes back to the sample, as it is.
+  await page.keyboard.press('Escape');
+  await expect(steps).toBeHidden();
+  await expect(page.getByText('Sample · made with AI')).toBeVisible();
+});
+
+test('on the web, Make one with my photo leads to the Mac app', async ({
+  page,
+}) => {
+  await openSample(page, /^Beach poster, made with AI/);
+  await page.getByRole('button', { name: 'Make one with my photo' }).click();
+  await expect(page).toHaveURL(/\/desktop$/);
+  await expect(
+    page.getByRole('heading', {
+      level: 1,
+      name: 'Free photo editor app for Mac',
+    }),
+  ).toBeVisible();
+});
+
+test('a sample made by hand plays its steps, and a layer shows when it came', async ({
+  page,
+}) => {
+  const { layerRows } = ui(page);
+  await openSample(page, /^Summer crop, edited by hand/);
+  const card = page.getByLabel('Sample', { exact: true });
+  await expect(card).toContainText('2 steps · press a layer to see it then');
+
+  await card.getByRole('button', { name: 'Play the steps' }).click();
+  await expect(card).toContainText('After step 1 of 2');
+  await card.getByRole('button', { name: 'Pause' }).click();
+  await expect(
+    card.getByRole('button', { name: 'Play the steps' }),
+  ).toBeVisible();
+
+  // The caption came in the second step.
+  await layerRows.first().getByRole('button').first().click();
+  await expect(card).toContainText('After step 2 of 2');
+});
+
+test('Use these on my photo puts the sample’s layers on a picked photo, the crop cut again', async ({
+  page,
+}) => {
+  await openSample(page, /^Summer crop, edited by hand/);
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: 'Use these on my photo' }).click(),
+  ]);
+  await chooser.setFiles([photo('mine.png', 300, 300)]);
+  await expect.poll(() => openPhotoCount(page)).toBe(2);
+  await expect(ui(page).topBar.getByRole('heading', { level: 1 })).toHaveText(
+    'mine.png',
+  );
+  const mine = (
+    await callTool(
+      page,
+      'get_photo',
+      { photoId: null, detail: 'layers' },
+      'ask',
+    )
+  ).data as {
+    canvas?: { toolId: string; values?: { area?: unknown } }[];
+    layers: unknown[];
+  };
+  expect(JSON.stringify(mine.layers)).toContain('Summer');
+  const crop = mine.canvas?.find((step) => step.toolId === 'crop-image');
+  expect(crop).toBeTruthy();
+  // The sample's frame meant nothing on this photo: the whole of it.
+  expect(JSON.stringify(crop?.values ?? {})).not.toContain('0.25');
+});

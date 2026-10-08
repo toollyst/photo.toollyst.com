@@ -1,4 +1,4 @@
-import { groupSpan } from '@photo/engine-director';
+import { groupSpan, type StepRow } from '@photo/engine-director';
 import type { ImageAsset } from '../../../shared/lib/image';
 
 import type { Frame, Photo, PhotoNode, PhotoResults } from './types';
@@ -49,6 +49,24 @@ export function inputAt(
     }
   }
   return sourceFrame(photo);
+}
+
+/**
+ * A layer row's small picture: the photo as it is once the row is drawn,
+ * from its step's result (or what reaches it, until there is one), or from
+ * the last step of its group.
+ */
+export function rowThumbUrl(
+  photo: Photo,
+  results: PhotoResults | undefined,
+  row: StepRow,
+): string {
+  if (row.kind === 'group')
+    return inputAt(photo, results, row.end + 1).thumbUrl;
+  return (
+    results?.steps[row.step.id]?.thumbUrl ??
+    inputAt(photo, results, row.index).thumbUrl
+  );
 }
 
 export function outputOf(

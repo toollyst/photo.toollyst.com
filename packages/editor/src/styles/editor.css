@@ -13,11 +13,15 @@
   --histogram-red: oklch(0.63 0.22 27);
   --histogram-green: oklch(0.65 0.18 145);
   --histogram-blue: oklch(0.55 0.2 260);
-  /* The studio is dark only (release 1); these keep light mode readable. */
+  /* The studio's own tokens in light; `.dark` below sets the design's dark. */
   --faint: oklch(0.6 0 0);
   --deep: var(--background);
   --dot: oklch(0 0 0 / 8%);
   --glass: oklch(1 0 0 / 90%);
+  --mark-1: oklch(0.55 0.2 285);
+  --mark-2: oklch(0.6 0.12 230);
+  --mark-3: oklch(0.6 0.12 165);
+  --mark-4: oklch(0.65 0.14 45);
 }
 
 .dark {
@@ -32,9 +36,9 @@
 }
 
 /*
- * The studio's dark look (release 1 is dark only): the design's colors set
- * as shadcn's own tokens, so every shadcn component and every portal (menus,
- * dialogs, toasts) wears them. Unlayered after the ui stylesheet, so these
+ * The studio's dark look: the design's colors set as shadcn's own tokens,
+ * so every shadcn component and every portal (menus, dialogs, toasts)
+ * wears them. Unlayered after the ui stylesheet, so these
  * win over its `.dark`.
  */
 .dark {
@@ -69,6 +73,11 @@
   --deep: #08080b;
   /* The editor's dot grid. */
   --dot: rgb(255 255 255 / 7%);
+  /* The AI's mark: four dots ("Start with AI", "Made with AI"). */
+  --mark-1: #9c8cff;
+  --mark-2: #7cc8f2;
+  --mark-3: #6fd6b2;
+  --mark-4: #f2a27e;
   /* Bars and sheets over the photo: glass that lets the dots through. */
   --glass: rgb(22 21 29 / 86%);
 }
@@ -77,6 +86,10 @@
   --color-faint: var(--faint);
   --color-deep: var(--deep);
   --color-glass: var(--glass);
+  --color-mark-1: var(--mark-1);
+  --color-mark-2: var(--mark-2);
+  --color-mark-3: var(--mark-3);
+  --color-mark-4: var(--mark-4);
   --font-studio: 'Geist', ui-sans-serif, system-ui, sans-serif;
   --font-display:
     'Bricolage Grotesque', 'Arial Black', ui-sans-serif, sans-serif;
@@ -109,145 +122,6 @@
     transparent 0
   );
   background-size: 16px 16px;
-}
-
-/*
- * Workspace windows hidden with the layout controls. `data-ws-hide` on <html>
- * lists them and is set before the first paint (see features/workspace-layout).
- * Unlayered, so these win over utility classes. Phones use the bottom tabs.
- */
-@media (width >= 64rem) {
-  [data-ws-hide~='photos'] :is(.ws-photos, .ws-left-stack),
-  [data-ws-hide~='steps'] :is(.ws-steps, .ws-left-stack),
-  [data-ws-hide~='tools'] :is(.ws-tools, .ws-right-stack),
-  [data-ws-hide~='settings'] :is(.ws-settings, .ws-right-stack),
-  [data-ws-hide~='photos'][data-ws-hide~='steps'] :is(.ws-left, .ws-left-edge),
-  [data-ws-hide~='tools'][data-ws-hide~='settings']
-    :is(.ws-right, .ws-right-edge) {
-    display: none;
-  }
-
-  [data-ws-hide~='steps'] .ws-photos,
-  [data-ws-hide~='settings'] .ws-tools {
-    flex: 1 1 0;
-  }
-}
-
-/*
- * History state from <html data-history> (see features/photo-history/model/hint),
- * set before the first paint so icons and labels never switch after load.
- */
-:root:not([data-history='on']) .history-when-on,
-:root:not([data-history='unavailable']) .history-when-unavailable,
-:root:is([data-history='on'], [data-history='unavailable']) .history-when-off {
-  display: none;
-}
-
-.history-tone {
-  color: var(--muted-foreground);
-}
-
-:root[data-history='on'] .history-tone {
-  color: var(--success);
-}
-
-:root[data-history='unavailable'] .history-tone {
-  color: var(--warning);
-}
-
-:root .history-tone.history-busy {
-  color: var(--brand);
-}
-
-:root .history-tone.history-error {
-  color: var(--destructive);
-}
-
-/* While saved photos load, show that instead of "No photos yet". */
-.photos-restoring {
-  display: none;
-}
-
-:root[data-history-restoring] .photos-restoring {
-  display: flex;
-}
-
-:root[data-history-restoring] .photos-empty {
-  display: none;
-}
-
-/* The theme picked last time, from <html data-theme-choice>. */
-:root:is([data-theme-choice='light'], [data-theme-choice='dark'])
-.theme-when-system,
-:root:not([data-theme-choice='light']) .theme-when-light,
-:root:not([data-theme-choice='dark']) .theme-when-dark {
-  display: none;
-}
-
-/* Title bar column toggles look off when their whole column is hidden. */
-.ws-toggle-left,
-.ws-toggle-right {
-  color: var(--foreground);
-}
-
-:root[data-ws-hide~='photos'][data-ws-hide~='steps'] .ws-toggle-left,
-:root[data-ws-hide~='tools'][data-ws-hide~='settings'] .ws-toggle-right {
-  color: var(--muted-foreground);
-}
-
-/* A saved workspace with an open photo: keep the start page and tabs out of
-   the way until the photo is restored, so they don't flash first. */
-.ws-canvas-restoring {
-  display: none;
-}
-
-:root[data-history-restoring-canvas] .ws-canvas-restoring {
-  display: flex;
-}
-
-:root[data-history-restoring-canvas] .ws-start-content {
-  display: none;
-}
-
-:root[data-history-restoring-canvas] .ws-tabs {
-  visibility: hidden;
-}
-
-/*
- * Quick and Pro, from <html data-app-view> (see features/app-view), set
- * before the first paint. No attribute means Quick, as on a first visit.
- * Unlayered, so they win over the responsive utilities.
- */
-:root:not([data-app-view='pro']) .pro-only,
-:root[data-app-view='pro'] .quick-only {
-  display: none;
-}
-
-.view-option {
-  background: transparent;
-}
-
-:root:not([data-app-view='pro']) .view-option[data-view-option='quick'],
-:root[data-app-view='pro'] .view-option[data-view-option='pro'] {
-  @apply bg-background text-foreground shadow-sm;
-}
-
-/* Phones in Quick: one scrolling column, picture first, then photos, recipes and settings. */
-@media (width < 64rem) {
-  :root:not([data-app-view='pro']) .ws-row {
-    flex-direction: column;
-    overflow-y: auto;
-  }
-
-  :root:not([data-app-view='pro']) .ws-main {
-    display: flex;
-    flex: none;
-  }
-
-  :root:not([data-app-view='pro']) .ws-quick-stage {
-    flex: none;
-    height: 56svh;
-  }
 }
 
 /* Korean breaks lines between words, not inside one; a word too long for its

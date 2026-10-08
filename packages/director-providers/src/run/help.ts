@@ -380,7 +380,7 @@ export const helpTool = tool({
   name: 'help',
   title: 'Look up a method, tool or field',
   description:
-    'Short exact text on all the listed tools don’t show, when needed. help() lists run’s `photo` methods (every editor action); help("addLayer") a method’s arguments; help("tools" | "elements" | "layers" | "ready-made" | "recipes" | "masks" | "styles") the catalogue; help("faces") how words about a face become settings; help("blur-image") or help("layer:text") the values a tool or element takes, with defaults; other words search.',
+    'Short exact text on all the listed tools don’t show. help() lists run’s `photo` methods (every editor action); help("addLayer") a method’s arguments; help("tools" | "elements" | "layers" | "ready-made" | "recipes" | "masks" | "styles" | "faces") the catalogue, how-tos; help("blur-image") or help("layer:text") the values a tool or element takes, with defaults; other words search.',
   scope: 'read',
   readOnly: true,
   input: z

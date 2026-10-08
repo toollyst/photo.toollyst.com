@@ -19,6 +19,8 @@ export function agentHostContract(name: string, make: () => AgentHost) {
         mode: 'propose',
         lastSeenAt: null,
         sessions: 0,
+        app: null,
+        latency: null,
       });
       const agents = await host.agents();
       expect(agents.map((agent) => agent.name)).toEqual([
@@ -55,6 +57,22 @@ export function agentHostContract(name: string, make: () => AgentHost) {
       await expect(
         host.installClaudeExtension('not-a-token'),
       ).rejects.toThrow();
+      // From then on the app knows the agent runs in Claude Desktop.
+      expect((await host.agents())[0]?.app).toBe('claude-desktop');
+    });
+
+    it('looks for Claude Desktop, and opens it only when it is there', async () => {
+      const host = make();
+      const found = await host.findClaudeDesktop();
+      expect(found).toEqual({
+        supported: expect.any(Boolean),
+        installed: expect.any(Boolean),
+      });
+      if (found.installed) {
+        await expect(host.openClaudeDesktop()).resolves.toBeUndefined();
+      } else {
+        await expect(host.openClaudeDesktop()).rejects.toThrow();
+      }
     });
 
     it('tells its listeners about every change until they stop', async () => {

@@ -51,6 +51,9 @@ export const editorPhoto: Messages = {
   // Also a blend mode's name in the engine: one Korean has to do for both.
   'Screen {{canvas-size}}': '화면',
   'Instagram post': 'Instagram 게시물',
+  'Instagram story': 'Instagram 스토리',
+  Square: '정사각형',
+  'A4 print': 'A4 인쇄',
   'Instagram portrait': 'Instagram 세로',
   'Story / Reels': '스토리 / 릴스',
   'YouTube thumbnail': 'YouTube 썸네일',
@@ -247,6 +250,11 @@ export const editorPhoto: Messages = {
   'Hide {name}': '{name} 숨기기',
   'Show {name}': '{name} 표시',
   'Remove {name}': '{name} 삭제',
+
+  // features/add-layer: a picture put on the photo
+  'Put a JPEG, PNG or WebP picture on the photo.':
+    '사진에는 JPEG, PNG, WebP 그림을 넣을 수 있습니다.',
+  Picture: '그림',
 
   // features/compare-view
   'Compare position': '비교 위치',

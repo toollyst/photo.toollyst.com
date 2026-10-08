@@ -1,12 +1,7 @@
 'use client';
 
 import {
-  PhotoDropzone,
-  showSamples,
-  startTour,
-  useAppViewStore,
   useFeedbackStore,
-  useFirstVisitTour,
   useLocale,
   useLocalePath,
   useT,
@@ -14,12 +9,7 @@ import {
 import { Link } from '@photo/editor/host';
 import { listedTools } from '@photo/engine-tools';
 import { Button, buttonVariants } from '@photo/ui/components/button';
-import {
-  CompassIcon,
-  LaptopIcon,
-  LayoutGridIcon,
-  ShieldCheckIcon,
-} from 'lucide-react';
+import { LaptopIcon, ShieldCheckIcon } from 'lucide-react';
 import { siteConfig, siteDescription } from '../../../shared/config/site';
 import {
   DESKTOP_PATH,
@@ -39,18 +29,11 @@ import { ToolDirectory } from '../../../widgets/tool-directory';
 
 import { homeFaq, homeSteps } from '../model/content';
 
-/** Start tab content: what the app does, a drop target and answers. Rendered into the static HTML. */
-/** The tour points at Pro's windows. */
-const inPro = () => useAppViewStore.getState().view === 'pro';
-
-/** Shows the windows the tour points at, then starts it. */
-const tourPro = () => {
-  useAppViewStore.getState().setView('pro');
-  startTour();
-};
-
+/**
+ * The site's Start, on Home under the cards: what the app does, the Mac
+ * app, the tools and answers. Rendered into the static HTML.
+ */
 export function HomePage() {
-  useFirstVisitTour(inPro);
   const t = useT();
   const locale = useLocale();
   const path = useLocalePath();
@@ -88,33 +71,6 @@ export function HomePage() {
         </span>
       </header>
 
-      <PhotoDropzone />
-
-      <section
-        aria-labelledby="samples"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3"
-      >
-        <div className="grid min-w-0 gap-0.5">
-          <h2 id="samples" className="font-heading text-base font-semibold">
-            {t('See recipes on a sample photo')}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {t(
-              'Ready-made results for Instagram, shop listings, email and more.',
-            )}
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          data-tour="samples"
-          onClick={showSamples}
-        >
-          <LayoutGridIcon data-icon="inline-start" />
-          {t('See samples')}
-        </Button>
-      </section>
-
       <section
         aria-labelledby="mac-app"
         className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3"
@@ -139,20 +95,9 @@ export function HomePage() {
       </section>
 
       <section aria-labelledby="how-it-works" className="grid gap-3">
-        <div className="flex items-center justify-between gap-4">
-          <h2 id="how-it-works" className="font-heading text-lg font-semibold">
-            {t('How it works')}
-          </h2>
-          <Button
-            variant="outline"
-            size="sm"
-            className="shrink-0"
-            onClick={tourPro}
-          >
-            <CompassIcon data-icon="inline-start" />
-            {t('Take the tour')}
-          </Button>
-        </div>
+        <h2 id="how-it-works" className="font-heading text-lg font-semibold">
+          {t('How it works')}
+        </h2>
         <StepList steps={steps} />
       </section>
 

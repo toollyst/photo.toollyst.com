@@ -63,6 +63,7 @@ export {
   MAX_STOPS,
   normalizeStops,
 } from './core/paint-geometry';
+export { type PaletteColor, type Pixels, palette } from './core/palette';
 export { readPath, splitPath } from './core/path';
 export {
   addPoint,

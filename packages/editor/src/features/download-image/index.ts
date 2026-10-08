@@ -6,7 +6,12 @@ export {
   exportedFile,
   outputFile,
 } from './lib/output';
-export { fileFor, SAVE_FOR, type SaveFor } from './lib/save-for';
+export {
+  fileFor,
+  type ImageFormat,
+  SAVE_FOR,
+  type SaveFor,
+} from './lib/save-for';
 export { downloadTilesZip } from './lib/tiles';
 export { DownloadAllButton } from './ui/download-all-button';
 export {

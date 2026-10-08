@@ -6,7 +6,12 @@ export {
   type PlacedItem,
   placedItems,
 } from './lib/placed-items';
-export { maskOverlayShown, useMaskOverlay } from './model/brush';
+export {
+  BRUSH_SIZE,
+  maskOverlayShown,
+  useBrush,
+  useMaskOverlay,
+} from './model/brush';
 export { BrushHandles } from './ui/brush-handles';
 export { CanvasPicker } from './ui/canvas-picker';
 export {

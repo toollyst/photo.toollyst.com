@@ -2,7 +2,7 @@
 // (docs/ai-and-platform.md §5). The document (the open photos, their
 // layers, the tool catalogue and recipes to read, and every edit of
 // @photo/engine-director as a tool), rendering a photo to look at, the
-// workspace (what the person sees, the windows), and a script that calls
+// workspace (what the person sees), and a script that calls
 // them all at once with a lookup that describes them. Each is made from a
 // small Deps type the window fills in, so none knows the store, the render
 // worker or a model. Only LISTED_TOOLS are listed; every tool is callable.
@@ -18,6 +18,8 @@ export type {
   PhotoAccess,
   PhotoOpening,
   PhotoView,
+  RecentWork,
+  RecentWorks,
   RecipeBook,
   SavedRecipe,
   Taken,
@@ -42,6 +44,8 @@ export {
 export {
   createRunProvider,
   type RunDeps,
+  type RunNarration,
+  type RunNarrator,
   type SandboxJob,
   type SandboxOutcome,
 } from './run/provider';

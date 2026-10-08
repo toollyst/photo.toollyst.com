@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
@@ -8,6 +8,7 @@ import {
   type ElectronApplication,
   _electron as electron,
   expect,
+  type FileChooser,
   type Page,
 } from '@playwright/test';
 
@@ -59,15 +60,14 @@ export function solidPhoto(
 
 /* ---------- the app ---------- */
 
+/** Home's samples (the assets CDN's list): none here, so no test reaches the CDN. */
+const SAMPLES_URL =
+  'https://cdn.jsdelivr.net/gh/toollyst/assets@*/photo/samples/samples.json';
+
 type Launch = (options?: {
   dataFolder?: string;
   /** Files given on the command line, as the system opens the app with them. */
   files?: string[];
-  /**
-   * The app as a person first sees it, the tour included. Otherwise the
-   * tour counts as seen (a first run reloads once for that).
-   */
-  firstRun?: boolean;
   /** More of the app's environment (test hooks such as PHOTO_DESKTOP_OPEN_LOG). */
   env?: Record<string, string>;
 }) => Promise<{
@@ -81,7 +81,7 @@ export const test = base.extend<{
   /** Where agents connect in this test. */
   mcpPort: number;
   launch: Launch;
-  /** The app, launched once on `dataFolder`, in Pro. */
+  /** The app, launched once on `dataFolder`: Home. */
   page: Page;
   consoleErrors: string[];
 }>({
@@ -118,23 +118,17 @@ export const test = base.extend<{
         },
       });
       apps.push(app);
+      await app
+        .context()
+        .route(SAMPLES_URL, (route) =>
+          route.fulfill({ json: { samples: [] } }),
+        );
       const page = await app.firstWindow();
       page.on('console', (message) => {
         if (message.type() === 'error') consoleErrors.push(message.text());
       });
       page.on('pageerror', (error) => consoleErrors.push(error.message));
       await page.waitForLoadState('load');
-      if (options.firstRun) return { app, page };
-      // The tour seen, so it never covers what the tests drive. Under load
-      // it can start (and count itself seen) before this runs: reload then too.
-      const fresh = await page.evaluate(() => {
-        const fresh =
-          !localStorage.getItem('toollyst:tour') ||
-          document.body.classList.contains('driver-active');
-        localStorage.setItem('toollyst:tour', 'seen');
-        return fresh;
-      });
-      if (fresh) await page.reload();
       return { app, page };
     });
     // Under heavy load quitting can stall; the test is over, so end it.
@@ -157,54 +151,164 @@ export const test = base.extend<{
 
 export { expect };
 
-/** Opens photos with the Start page's picker. */
+/** The photo the editor shows: its name, in the middle of the top bar. */
+export const photoName = (page: Page) =>
+  page
+    .getByRole('region', { name: 'Canvas' })
+    .getByRole('heading', { level: 1 });
+
+/** The editor's layer stack, the photo (Background) at its bottom. */
+export const layerRows = (page: Page) =>
+  page.getByRole('navigation', { name: 'Layers' }).getByRole('listitem');
+
+type Dialogs = { asked: string[]; open: string[] | null; save: string | null };
+
+/**
+ * Makes the system's open and save dialogs answer as given (null: the
+ * person cancels), and records the title of each one shown.
+ */
+export async function answerDialogs(
+  app: ElectronApplication,
+  answers: Omit<Dialogs, 'asked'>,
+) {
+  await app.evaluate(({ dialog }, given) => {
+    const state = { asked: [] as string[], ...given };
+    (globalThis as { dialogs?: typeof state }).dialogs = state;
+    dialog.showOpenDialog = (async (...args: unknown[]) => {
+      const options = args.at(-1) as { title?: string };
+      state.asked.push(`open: ${options.title}`);
+      return state.open
+        ? { canceled: false, filePaths: state.open }
+        : { canceled: true, filePaths: [] };
+    }) as typeof dialog.showOpenDialog;
+    dialog.showSaveDialog = (async (...args: unknown[]) => {
+      const options = args.at(-1) as { title?: string };
+      state.asked.push(`save: ${options.title}`);
+      return state.save
+        ? { canceled: false, filePath: state.save }
+        : { canceled: true, filePath: '' };
+    }) as typeof dialog.showSaveDialog;
+  }, answers);
+  return {
+    asked: () =>
+      app.evaluate(
+        () => (globalThis as { dialogs?: Dialogs }).dialogs?.asked ?? [],
+      ),
+  };
+}
+
+/**
+ * Opens photos with Home's "Open a photo", as files on the disk (the app
+ * keeps where each one is); the last one shows in the editor.
+ */
 export async function openPhotos(
   page: Page,
   files: ReturnType<typeof solidPhoto>[],
 ) {
-  // Right after the start's reload the button may not be wired yet: click again.
-  let chooser: import('@playwright/test').FileChooser | null = null;
+  const folder = mkdtempSync(join(tmpdir(), 'photo-picked-'));
+  const paths = files.map(({ name, buffer }) => {
+    const path = join(folder, name);
+    writeFileSync(path, buffer);
+    return path;
+  });
+  // Right after the window loads the button may not be wired yet: click again.
+  let chooser: FileChooser | null = null;
   await expect(async () => {
     [chooser] = await Promise.all([
       page.waitForEvent('filechooser', { timeout: 2_000 }),
-      page.getByRole('button', { name: 'Choose photo' }).click(),
+      page.getByRole('button', { name: /^Open a photo/ }).click(),
     ]);
   }).toPass({ timeout: 20_000 });
   if (!chooser) throw new Error('The file picker never opened.');
-  await (chooser as import('@playwright/test').FileChooser).setFiles(files);
-  await expect(
-    page
-      .getByRole('region', { name: 'Photos', exact: true })
-      .getByRole('listitem'),
-  ).toHaveCount(files.length);
+  await (chooser as FileChooser).setFiles(paths);
+  await expect(photoName(page)).toHaveText(files.at(-1)?.name ?? '');
 }
 
-/** Opens Connections from ⌘K: it is there whatever is open. */
-export async function openConnections(page: Page) {
-  await page.keyboard.press('ControlOrMeta+k');
-  await page.getByRole('option', { name: 'Connections…' }).click();
-  await expect(page.getByRole('dialog', { name: 'Connections' })).toBeVisible();
-}
-
-/** Pairs an agent in Connections, as a person does; gives its token and address. */
-export async function pairAgent(
-  page: Page,
-  name = 'Claude Code',
-  mode: 'Look only' | 'Propose changes' | 'Change directly' = 'Propose changes',
+/** Clicks an item of the app's menu, as the person does. */
+export async function clickMenu(
+  app: ElectronApplication,
+  menu: string,
+  item: string,
 ) {
-  const dialog = page.getByRole('dialog', { name: /Connections|Set up/ });
-  if (!(await dialog.isVisible())) await openConnections(page);
-  await dialog.getByLabel('Name').fill(name);
-  await dialog.getByLabel('It may').selectOption({ label: mode });
-  await dialog.getByRole('button', { name: 'Add agent' }).click();
-  await expect(dialog).toHaveAccessibleName(`Set up ${name}`);
-  const setup = await dialog.getByTestId('setup-claude-code').innerText();
+  await app.evaluate(
+    ({ Menu }, { menu, item }) => {
+      const found = Menu.getApplicationMenu()
+        ?.items.find((candidate) => candidate.label === menu)
+        ?.submenu?.items.find((candidate) => candidate.label === item);
+      if (!found) throw new Error(`No ${menu} › ${item} in the menu.`);
+      found.click();
+    },
+    { menu, item },
+  );
+}
+
+/** What the AI may do, as Start with AI and Connections name it. */
+export type AiMode = 'Look only' | 'Suggest changes' | 'Make changes';
+
+/** Opens Start with AI: Home's button, or the dock's orb in the editor. */
+export async function startWithAi(page: Page) {
+  const home = page.getByRole('button', { name: 'Start with AI' });
+  if (await home.isVisible()) await home.click();
+  else {
+    await page.getByRole('button', { name: /^AI · / }).click();
+    await page.getByRole('button', { name: 'Connect an AI' }).click();
+  }
+  await expect(
+    page.getByRole('dialog', { name: 'Start with AI' }),
+  ).toBeVisible();
+}
+
+/**
+ * Connects Claude Code with Start with AI, as a person does: 03 Choose,
+ * 05 what it may do, Connect, then 06 the line to paste. Gives its token
+ * and address, and leaves the waiting screen open.
+ */
+export async function connectClaudeCode(
+  page: Page,
+  mode: AiMode = 'Suggest changes',
+) {
+  await startWithAi(page);
+  await page
+    .getByRole('dialog', { name: 'Start with AI' })
+    .getByRole('button', { name: /^Claude Code/ })
+    .click();
+  const modes = page.getByRole('dialog', {
+    name: 'When Claude edits your photo',
+  });
+  await modes.getByText(mode, { exact: true }).click();
+  await expect(
+    modes.getByRole('radio', { name: new RegExp(`^${mode}`) }),
+  ).toBeChecked();
+  await modes.getByRole('button', { name: 'Connect Claude Code' }).click();
+  const waiting = page.getByRole('dialog', {
+    name: 'Run this in a terminal, then say hello to Claude.',
+  });
+  await expect(waiting).toBeVisible();
+  const command = await waiting.getByText(/^claude mcp add/).innerText();
   const [, url, token] =
     /--transport http toollyst-photo (\S+) --header "Authorization: Bearer (\S+)"/.exec(
-      setup,
+      command,
     ) ?? [];
-  if (!url || !token) throw new Error(`No setup in: ${setup}`);
-  await dialog.getByRole('button', { name: 'Done' }).click();
-  await expect(dialog).toBeHidden();
-  return { url, token };
+  if (!url || !token) throw new Error(`No setup in: ${command}`);
+  return { url, token, command, waiting };
+}
+
+/** Leaves Start with AI's waiting screen, back where it was opened. */
+export async function leaveConnect(page: Page) {
+  await page
+    .getByRole('button', { name: /^Back to (Home|the photo)$/ })
+    .click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+/** Connections (17) for an AI, from the app's menu: Agents › Connections…. */
+export async function openConnections(
+  app: ElectronApplication,
+  page: Page,
+  name = 'Claude Code',
+) {
+  await clickMenu(app, 'Agents', 'Connections…');
+  const sheet = page.getByRole('dialog', { name, exact: true });
+  await expect(sheet).toBeVisible();
+  return sheet;
 }

@@ -1,5 +1,5 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -10,15 +10,18 @@ import {
   openConnections,
   openPhotos,
   solidPhoto,
+  startWithAi,
   test,
 } from './fixtures';
 
 /*
- * Claude Desktop connects through its extension (.mcpb): Connections makes
- * the file and hands it to the system, and Claude Desktop runs the bridge in
- * it with `node`, over stdio. Here the test is Claude Desktop: the "open"
- * is recorded instead of done (PHOTO_DESKTOP_OPEN_LOG), and the test unpacks
- * the file and runs its server as Claude would.
+ * Claude Desktop connects through its extension (.mcpb): Start with AI
+ * finds Claude Desktop on this Mac, makes the file at Connect and hands it
+ * to the system, and Claude Desktop asks to install it and runs the bridge
+ * in it with `node`, over stdio. Here the test is Claude Desktop: where it
+ * is installed is a folder the test names (PHOTO_DESKTOP_CLAUDE_APP), the
+ * "open" is recorded instead of done (PHOTO_DESKTOP_OPEN_LOG), and the test
+ * unpacks the file and runs its server as Claude would.
  */
 
 const RED: [number, number, number] = [200, 40, 40];
@@ -62,36 +65,48 @@ function stdio(child: ChildProcess) {
   };
 }
 
-test('Install in Claude Desktop hands over an extension that reaches the app', async ({
+test('Start with AI hands Claude Desktop an extension that reaches the app', async ({
   launch,
   dataFolder,
 }) => {
   const log = join(mkdtempSync(join(tmpdir(), 'photo-open-')), 'opened.txt');
-  const { page } = await launch({ env: { PHOTO_DESKTOP_OPEN_LOG: log } });
+  const claudeApp = join(mkdtempSync(join(tmpdir(), 'apps-')), 'Claude.app');
+  mkdirSync(claudeApp);
+  const { app, page } = await launch({
+    env: {
+      PHOTO_DESKTOP_OPEN_LOG: log,
+      PHOTO_DESKTOP_CLAUDE_APP: claudeApp,
+    },
+  });
   await openPhotos(page, [solidPhoto('red.png', 80, 60, RED)]);
+  const orb = page.getByRole('button', { name: /^AI · / });
 
-  await openConnections(page);
-  const connections = page.getByRole('dialog', { name: 'Connections' });
-  await connections.getByLabel('Name').fill('Claude Desktop');
-  await connections.getByRole('button', { name: 'Add agent' }).click();
-  const setup = page.getByRole('dialog', { name: 'Set up Claude Desktop' });
-  await setup
-    .getByRole('button', { name: 'Install in Claude Desktop' })
+  // 03 Choose, 04 found on this Mac, 05 what it may do, Connect.
+  await startWithAi(page);
+  await page
+    .getByRole('dialog', { name: 'Start with AI' })
+    .getByRole('button', { name: /^Claude Desktop/ })
     .click();
-  await expect(page.getByText('Opened in Claude Desktop')).toBeVisible();
+  const modes = page.getByRole('dialog', {
+    name: 'When Claude edits your photo',
+  });
+  await expect(
+    modes.getByRole('radio', { name: /^Suggest changes/ }),
+  ).toBeChecked();
+  await modes.getByRole('button', { name: 'Connect Claude Desktop' }).click();
+  // 06: Claude Desktop asks to install it; the app waits for its hello.
+  const waiting = page.getByRole('dialog', {
+    name: 'Click Install in Claude Desktop, then say hello to Claude.',
+  });
+  await expect(waiting).toBeVisible();
+  await expect(waiting.getByText('Sent to Claude Desktop')).toBeVisible();
 
   // The file was made in the app's data folder and handed to the system.
-  const opened = readFileSync(log, 'utf8').trim().split('\n');
-  expect(opened).toHaveLength(1);
-  const file = opened[0] ?? '';
+  const opened = () => readFileSync(log, 'utf8').trim().split('\n');
+  expect(opened()).toHaveLength(1);
+  const file = opened()[0] ?? '';
   expect(file.startsWith(dataFolder)).toBe(true);
   expect(file).toMatch(/Toollyst Photo\.mcpb$/);
-
-  // The config to paste is still there, folded away.
-  const manual = setup.getByTestId('setup-claude-desktop');
-  await expect(manual).toBeHidden();
-  await setup.getByRole('button', { name: 'Manual setup' }).click();
-  await expect(manual).toContainText('mcp-remote');
 
   // Claude Desktop unpacks it and runs its server with node.
   const folder = mkdtempSync(join(tmpdir(), 'photo-mcpb-'));
@@ -129,7 +144,12 @@ test('Install in Claude Desktop hands over an extension that reaches the app', a
     });
     expect(hello.result?.instructions).toContain('list_photos');
     claude.notify('notifications/initialized');
-    await expect(page.getByText('Claude Desktop connected')).toBeVisible();
+    // Its hello over the open photo: the waiting screen steps aside.
+    await expect(waiting).toBeHidden();
+    await expect(
+      page.getByText('Connected. I can see red.png. What should we make?'),
+    ).toBeVisible();
+    await expect(orb).toHaveAccessibleName('AI · connected');
 
     const listed = await claude.request('tools/list');
     const names = (listed.result?.tools as { name: string }[] | undefined)?.map(
@@ -151,12 +171,34 @@ test('Install in Claude Desktop hands over an extension that reaches the app', a
   }
   expect(await exited).toBe(0);
 
-  // Removing the agent removes its file, and the token in it stops working.
-  await setup.getByRole('button', { name: 'Done' }).click();
-  await openConnections(page);
+  // Claude Desktop quit (16): the photo is safe, and it opens from here.
+  const closed = page
+    .getByRole('status')
+    .filter({ hasText: 'Claude Desktop closed.' });
+  await expect(closed).toContainText('Your photo and edits are safe here.');
+  await expect(orb).toHaveAccessibleName('AI · Claude Desktop is closed');
+  await closed.getByRole('button', { name: 'Open Claude Desktop' }).click();
+  await expect.poll(opened).toEqual([file, claudeApp]);
+
+  // Connections says so; another AI starts with AI again, which knows
+  // Claude Desktop was added and opens it instead.
+  let sheet = await openConnections(app, page, 'Claude Desktop');
+  await expect(sheet).toContainText('Claude Desktop is closed');
+  await sheet.getByRole('button', { name: 'Add another AI' }).click();
   await page
-    .getByTestId('paired-agent')
-    .getByRole('button', { name: 'Remove Claude Desktop' })
+    .getByRole('dialog', { name: 'Start with AI' })
+    .getByRole('button', { name: /^Claude Desktop.*Added already/ })
+    .click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect.poll(opened).toEqual([file, claudeApp, claudeApp]);
+
+  // Removing it removes its file, and the token in it stops working.
+  sheet = await openConnections(app, page, 'Claude Desktop');
+  await sheet.getByRole('button', { name: 'Remove Claude Desktop' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Remove Claude Desktop?' })
+    .getByRole('button', { name: 'Remove' })
     .click();
   await expect.poll(() => existsSync(file)).toBe(false);
+  await expect(orb).toHaveAccessibleName('AI · not connected');
 });

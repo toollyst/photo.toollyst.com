@@ -1,0 +1,31 @@
+import type { PhotoRef } from '@photo/platform';
+
+/**
+ * Where an open photo's pixels came from, so its work can find them again
+ * instead of keeping a copy (docs/release-plan.md §5a):
+ * - `file`: the file it was opened from, as the person had it (a HEIC photo
+ *   before it was converted, a project file whose photo is inside). `ref`
+ *   is the device's reference to it once remembered, null when the device
+ *   can't find it again (a pasted picture), unset until asked.
+ * - `canvas`: made by the app, so made again: a blank canvas of one color
+ *   (`background`), or clear (null) as drawings and Photoshop files open.
+ */
+export type PhotoOrigin =
+  | { kind: 'file'; file: File; ref?: PhotoRef | null }
+  | { kind: 'canvas'; background: string | null };
+
+const origins = new Map<string, PhotoOrigin>();
+
+/** Notes where a photo came from, when it opens. */
+export function setPhotoOrigin(photoId: string, origin: PhotoOrigin) {
+  origins.set(photoId, origin);
+}
+
+/** Where the photo came from; null when nobody said (a sample drawn by code). */
+export const photoOrigin = (photoId: string): PhotoOrigin | null =>
+  origins.get(photoId) ?? null;
+
+/** The photo closed: nothing more to find for it. */
+export function forgetPhotoOrigin(photoId: string) {
+  origins.delete(photoId);
+}

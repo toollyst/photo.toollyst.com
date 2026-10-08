@@ -130,12 +130,16 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
         }
         const ext = IMAGE_TYPES[mimeType];
         const fileName = /\.[a-z0-9]+$/i.test(name) ? name : `${name}.${ext}`;
-        const opened = await deps.openImage(context, {
+        const { photoId: opened, skipped } = await deps.openImage(context, {
           name: fileName,
           mimeType,
           data: clean,
         });
-        return jsonResult({ photoId: opened, name: fileName });
+        return jsonResult({
+          photoId: opened,
+          name: fileName,
+          ...(skipped?.length ? { skipped } : {}),
+        });
       },
     }),
     tool({

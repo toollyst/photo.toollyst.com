@@ -16,6 +16,8 @@ export const editorShell: Messages = {
 
   // The studio (release 1).
   Home: '홈',
+  'How it was made': '만든 과정',
+  '{name}, after step {step}': '{step}단계 뒤의 {name}',
 
   // Header, tabs, status bar, phone tabs, the workspace.
   'Pick a look, adjust a little, save': '스타일 선택, 간단히 조정, 저장',
@@ -256,4 +258,11 @@ export const editorShell: Messages = {
   'Paste a photo or a .cube LUT': '사진 또는 .cube LUT 붙여넣기',
   'Hide or show the left / right windows': '왼쪽 / 오른쪽 창 숨기기 또는 표시',
   'These shortcuts': '이 단축키 목록',
+
+  // The photo's stage: its handles' names.
+  '{name} gradient': '{name} 그라데이션',
+  '{name} mask': '{name} 마스크',
+  '{name} mask frame': '{name} 마스크 프레임',
+  '{name} box': '{name} 상자',
+  '{name} frame': '{name} 프레임',
 };
