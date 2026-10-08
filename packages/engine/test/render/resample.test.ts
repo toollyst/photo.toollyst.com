@@ -166,10 +166,12 @@ describe('liquify', () => {
     const small = liquifyField([push], 100, 100);
     const large = liquifyField([push], 400, 400);
     expect(small?.width).toBe(large?.width);
-    // Byte for byte: comparing a million numbers one by one is slow.
-    const bytes = (values?: Float32Array) =>
-      Buffer.from(values?.buffer ?? new ArrayBuffer(0));
-    expect(bytes(small?.dx).equals(bytes(large?.dx))).toBe(true);
+    // One by one in a loop: expect over a million numbers is slow.
+    const a = small?.dx ?? new Float32Array();
+    const b = large?.dx ?? new Float32Array(1);
+    let same = a.length === b.length;
+    for (let i = 0; same && i < a.length; i++) same = a[i] === b[i];
+    expect(same).toBe(true);
   });
 
   it('swells and pinches about the brush, and restores', () => {
