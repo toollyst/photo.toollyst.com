@@ -1,5 +1,4 @@
-import { photoRefs } from '../layers/refs';
-import { assets, type PhotoState, photos } from './state';
+import { assets, jobRefs, type PhotoState, photos } from './state';
 
 /*
  * Worker only. Pixels are a cache, not the truth: the source file and the
@@ -108,13 +107,16 @@ function sweep() {
 
 /* ---------- trimming ---------- */
 
-/** Photos other photos read (collage, PDF pages) and photos that read others. */
+/**
+ * Photos other photos read (collage, PDF pages, a layer clipped by one) and
+ * photos that read others: the same walk as the chains (`jobRefs`).
+ */
 function linked(): Set<PhotoState> {
   const out = new Set<PhotoState>();
   for (const photo of photos.values()) {
     for (const job of photo.jobs) {
       if (!job.enabled) continue;
-      const refs = photoRefs(job.layers);
+      const refs = jobRefs(job);
       if (!refs.length) continue;
       out.add(photo);
       for (const id of refs) {
