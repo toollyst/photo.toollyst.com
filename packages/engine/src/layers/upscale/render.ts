@@ -49,6 +49,23 @@ function progressOf(status: RenderContext['status']) {
   };
 }
 
+/** A key for a picture's pixels (FNV-1a over every byte, and its size). */
+function keyOf({ width, height, data }: ImageData): string {
+  let hash = 0x811c9dc5;
+  const words = new Uint32Array(data.buffer, data.byteOffset, data.length / 4);
+  for (let i = 0; i < words.length; i++) {
+    hash = Math.imul(hash ^ words[i], 0x01000193);
+  }
+  return `${width}x${height}:${hash >>> 0}`;
+}
+
+/**
+ * The last result, kept: a look at the photo (an agent's render or check)
+ * renders it again apart from the photo, and the model takes seconds to
+ * minutes. Only the last one, so it holds one picture.
+ */
+let last: { key: string; picture: ImageBitmap } | null = null;
+
 async function upscaleWithModel(
   input: ImageBitmap,
   factor: 2 | 4,
@@ -76,6 +93,11 @@ async function upscaleWithModel(
   const picture = sourceContext.getImageData(0, 0, width, height);
   source.width = 0;
   const [out, outContext] = createCanvas(width * factor, height * factor);
+  const key = `${model}:${factor}:${keyOf(picture)}`;
+  if (last?.key === key) {
+    outContext.drawImage(last.picture, 0, 0);
+    return out;
+  }
   await upscaleTiles(
     picture,
     { ...run, factor },
@@ -110,6 +132,8 @@ async function upscaleWithModel(
     },
     progressOf(status),
   );
+  last?.picture.close();
+  last = { key, picture: await createImageBitmap(out) };
   return out;
 }
 
