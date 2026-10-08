@@ -1,0 +1,38 @@
+import { prop } from '../../schema';
+import { defineLayer } from '../define';
+import { SAMPLE_PROP } from '../retouch';
+
+/**
+ * The area to fill is the layer's mask, so whatever can make a mask (a
+ * frame, brush strokes, the subject, and selections and paths as they come)
+ * can say what to remove.
+ */
+export const inpaint = defineLayer({
+  kind: 'inpaint',
+  label: 'Content-aware fill',
+  description:
+    'Removes what is in the masked area, filling it from the picture around it. Set the area with the mask: a rectangle, an ellipse or brush strokes.',
+  role: 'pixel',
+  overlay: true,
+  props: {
+    around: prop.number({
+      label: 'Look around',
+      hint: 'How far around the area the fill takes texture from, in times its size.',
+      default: 2,
+      min: 0.5,
+      max: 6,
+      step: 0.5,
+      unit: '×',
+      slider: true,
+    }),
+    seed: prop.number({
+      label: 'Variation',
+      hint: 'Another number gives another fill.',
+      default: 1,
+      min: 1,
+      max: 99,
+      step: 1,
+    }),
+    sample: SAMPLE_PROP,
+  },
+});

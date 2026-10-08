@@ -25,6 +25,12 @@ export type Stroke = {
   color?: string;
   /** 0–100: how much the edge fades, from hard to fully soft. */
   soft?: number;
+  /**
+   * Retouching that copies (clone stamp, healing brush): where the first
+   * point takes its pixels from, in 0–1 units. The rest of the stroke keeps
+   * the same offset. Left out, a healing stroke finds a source itself.
+   */
+  from?: { x: number; y: number };
 };
 
 /** The channels a curve can bend: all of them at once, or one. */

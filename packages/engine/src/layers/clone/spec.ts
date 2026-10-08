@@ -1,0 +1,20 @@
+import { prop } from '../../schema';
+import { defineLayer } from '../define';
+import { SAMPLE_PROP } from '../retouch';
+
+export const clone = defineLayer({
+  kind: 'clone',
+  label: 'Clone stamp',
+  description:
+    'Copies pixels from one part of the photo onto another with soft brush strokes, e.g. to cover a blemish or double an object.',
+  role: 'pixel',
+  overlay: true,
+  props: {
+    strokes: prop.strokes({
+      label: 'Strokes',
+      hint: 'Each stroke copies from the point it was sampled at, keeping the same offset.',
+      default: [],
+    }),
+    sample: SAMPLE_PROP,
+  },
+});

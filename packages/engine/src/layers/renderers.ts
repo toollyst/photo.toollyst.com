@@ -3,11 +3,13 @@ import { renderBitmap } from './bitmap/render';
 import { renderBlur } from './blur/render';
 import { renderBoard } from './board/render';
 import { renderBorder } from './border/render';
+import { renderClone } from './clone/render';
 import { renderCollage } from './collage/render';
 import { renderCrop } from './crop/render';
 import { renderCurve } from './curve/render';
 import { renderCutout } from './cutout/render';
 import type { LayerRenderer } from './define';
+import { renderDodge } from './dodge/render';
 import { renderDuotone } from './duotone/render';
 import { renderEncode } from './encode/render';
 import { renderFill } from './fill/render';
@@ -16,9 +18,11 @@ import { renderGlitch } from './glitch/render';
 import { renderGradient } from './gradient/render';
 import { renderGrain } from './grain/render';
 import { renderHalftone } from './halftone/render';
+import { renderHeal } from './heal/render';
 import { renderHue } from './hue/render';
 import { renderImage } from './image/render';
 import type { LayerKind, layerSpecs } from './index';
+import { renderInpaint } from './inpaint/render';
 import { renderLevels } from './levels/render';
 import { renderLut } from './lut/render';
 import { renderMirror } from './mirror/render';
@@ -64,6 +68,10 @@ export const renderers: {
   duotone: renderDuotone,
   blur: renderBlur,
   cutout: renderCutout,
+  clone: renderClone,
+  heal: renderHeal,
+  inpaint: renderInpaint,
+  dodge: renderDodge,
   sharpen: renderSharpen,
   pixelate: renderPixelate,
   grain: renderGrain,

@@ -1,0 +1,117 @@
+import type { Stroke } from '../core/types';
+import type { RenderContext } from '../layers/define';
+import { clipBox, type PixelBox, type Pixels } from '../retouch/pixels';
+import { strokeBounds } from '../retouch/strokes';
+import { createCanvas } from './canvas';
+import { paintStrokes } from './mask';
+
+/*
+ * Worker only. How the retouching layers paint: stroke by stroke onto a
+ * clear canvas the engine puts over the layer's input. Each stroke reads
+ * the picture as the strokes before it left it (what it reads, then what
+ * was painted so far), so strokes build on each other as on paper, and
+ * paints its result through its own soft brush.
+ */
+
+/** What retouching reads: the input, or on a layer with `all`, everything under it too. */
+export function samplePicture(
+  input: ImageBitmap,
+  sample: string,
+  context: RenderContext,
+): CanvasImageSource {
+  if (sample !== 'all' || !context.under) return input;
+  const [canvas, ctx] = createCanvas(input.width, input.height);
+  ctx.drawImage(context.under, 0, 0);
+  ctx.drawImage(input, 0, 0);
+  return canvas;
+}
+
+/** `pixels` drawn into a new canvas. */
+export function canvasOf(pixels: Pixels): OffscreenCanvas {
+  const [canvas, ctx] = createCanvas(pixels.width, pixels.height);
+  const image = ctx.createImageData(pixels.width, pixels.height);
+  image.data.set(pixels.data);
+  ctx.putImageData(image, 0, 0);
+  return canvas;
+}
+
+/** Where a canvas is not clear, as 1s. */
+export function alphaOf(canvas: OffscreenCanvas, threshold = 0): Uint8Array {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas is not available.');
+  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const inside = new Uint8Array(canvas.width * canvas.height);
+  for (let i = 0; i < inside.length; i++) {
+    inside[i] = data[i * 4 + 3] > threshold ? 1 : 0;
+  }
+  return inside;
+}
+
+export const moved = (box: PixelBox, by: { dx: number; dy: number }) => ({
+  ...box,
+  x: box.x + by.dx,
+  y: box.y + by.dy,
+});
+
+/** The canvas retouching paints on, and the picture it reads. */
+export class Retouch {
+  readonly out: OffscreenCanvas;
+  private readonly ctx: OffscreenCanvasRenderingContext2D;
+
+  constructor(
+    private readonly picture: CanvasImageSource,
+    readonly width: number,
+    readonly height: number,
+  ) {
+    [this.out, this.ctx] = createCanvas(width, height);
+  }
+
+  /** The pixels a stroke can touch, `margin` more each way, inside the picture. */
+  boxOf(stroke: Stroke, margin = 0): PixelBox | null {
+    return clipBox(
+      strokeBounds(stroke, this.width, this.height, margin),
+      this.width,
+      this.height,
+    );
+  }
+
+  /** The picture as retouched so far, in `box`; clear past its edges. */
+  read(box: PixelBox): Pixels {
+    const [canvas, ctx] = createCanvas(box.width, box.height);
+    ctx.drawImage(this.picture, -box.x, -box.y);
+    ctx.drawImage(this.out, -box.x, -box.y);
+    const { data } = ctx.getImageData(0, 0, box.width, box.height);
+    canvas.width = 0;
+    return { width: box.width, height: box.height, data };
+  }
+
+  /** The stroke's brush in `box`, as the alpha of a canvas the box's size. */
+  coverage(stroke: Stroke, box: PixelBox): OffscreenCanvas {
+    const [canvas, ctx] = createCanvas(box.width, box.height);
+    ctx.translate(-box.x, -box.y);
+    paintStrokes(
+      ctx,
+      [{ ...stroke, erase: false, color: '#000' }],
+      this.width,
+      this.height,
+    );
+    return canvas;
+  }
+
+  /** Paints `pixels` (the box's size) through the brush. */
+  paint(box: PixelBox, pixels: Pixels, coverage: OffscreenCanvas) {
+    const patch = canvasOf(pixels);
+    const ctx = patch.getContext('2d');
+    if (!ctx) throw new Error('Canvas is not available.');
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(coverage, 0, 0);
+    this.ctx.drawImage(patch, box.x, box.y);
+  }
+
+  /** Takes back what was painted under the brush. */
+  erase(box: PixelBox, coverage: OffscreenCanvas) {
+    this.ctx.globalCompositeOperation = 'destination-out';
+    this.ctx.drawImage(coverage, box.x, box.y);
+    this.ctx.globalCompositeOperation = 'source-over';
+  }
+}

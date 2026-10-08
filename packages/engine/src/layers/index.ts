@@ -3,11 +3,13 @@ import { bitmap } from './bitmap/spec';
 import { blur } from './blur/spec';
 import { board } from './board/spec';
 import { border } from './border/spec';
+import { clone } from './clone/spec';
 import { collage } from './collage/spec';
 import { crop } from './crop/spec';
 import { curve } from './curve/spec';
 import { cutout } from './cutout/spec';
 import type { LayerSpec } from './define';
+import { dodge } from './dodge/spec';
 import { duotone } from './duotone/spec';
 import { encode } from './encode/spec';
 import { fill } from './fill/spec';
@@ -16,8 +18,10 @@ import { glitch } from './glitch/spec';
 import { gradient } from './gradient/spec';
 import { grain } from './grain/spec';
 import { halftone } from './halftone/spec';
+import { heal } from './heal/spec';
 import { hue } from './hue/spec';
 import { image } from './image/spec';
+import { inpaint } from './inpaint/spec';
 import { levels } from './levels/spec';
 import { lut } from './lut/spec';
 import { mirror } from './mirror/spec';
@@ -61,6 +65,10 @@ export const layerSpecs = {
   fill,
   blur,
   cutout,
+  clone,
+  heal,
+  inpaint,
+  dodge,
   sharpen,
   pixelate,
   halftone,
