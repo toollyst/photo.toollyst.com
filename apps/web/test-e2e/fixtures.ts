@@ -18,7 +18,7 @@ const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   return c >>> 0;
 });
 
-function crc32(bytes: Buffer) {
+export function crc32(bytes: Buffer) {
   let c = 0xffffffff;
   for (const byte of bytes) c = CRC_TABLE[(c ^ byte) & 0xff] ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
@@ -458,9 +458,25 @@ type OpenOptions = {
   opens?: number;
 };
 
+/** How many photos are open, as the window's Director lists them. */
+export async function openPhotoCount(page: Page) {
+  await page.waitForFunction(() => '__photoE2E' in window);
+  const result = (await page.evaluate(() =>
+    (
+      window as unknown as {
+        __photoE2E: {
+          callTool(n: string, a: unknown, m: string): Promise<unknown>;
+        };
+      }
+    ).__photoE2E.callTool('list_photos', {}, 'ask'),
+  )) as { structuredContent?: { photos?: unknown[] } };
+  return result.structuredContent?.photos?.length ?? 0;
+}
+
 /**
  * Opening decodes in the render worker, so photos appear a moment after the
- * files arrive. Waits for them, as a person would, before the test goes on.
+ * files arrive. Waits for them, and for the editor to show, as a person
+ * would, before the test goes on.
  */
 async function waitForPhotos(
   page: Page,
@@ -468,27 +484,17 @@ async function waitForPhotos(
   open: () => Promise<void>,
   { opens = openable(files) }: OpenOptions = {},
 ) {
-  const { photosPanel, photoRows, canvas } = ui(page);
-  // Phones show one view at a time; there the canvas shows the photo opened.
-  const listed = await photosPanel.isVisible();
-  const before = listed ? await photoRows.count() : 0;
+  const before = await openPhotoCount(page);
   await open();
   if (!opens) return;
   const timeout = 15_000;
-  if (listed) {
-    await expect(photoRows).toHaveCount(before + opens, { timeout });
-    return;
-  }
-  const literal = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const names = new RegExp(
-    `^(${files.map((file) => literal(file.name)).join('|')}),`,
-  );
-  await expect(canvas.getByRole('img', { name: names }).first()).toBeVisible({
-    timeout,
-  });
+  await expect
+    .poll(() => openPhotoCount(page), { timeout })
+    .toBe(before + opens);
+  await expect(ui(page).editor).toBeVisible({ timeout });
 }
 
-/** Opens photos through the system file picker. */
+/** Opens photos through the system file picker (Home's Open a photo). */
 export async function openWithPicker(
   page: Page,
   files: TestFile[],
@@ -501,7 +507,7 @@ export async function openWithPicker(
     async () => {
       const [chooser] = await Promise.all([
         page.waitForEvent('filechooser'),
-        (trigger ?? page.getByRole('button', { name: 'Choose photo' })).click(),
+        (trigger ?? ui(page).openPhoto).click(),
       ]);
       await chooser.setFiles(files);
     },
@@ -558,24 +564,30 @@ export async function dragFiles(
   else await drag();
 }
 
-/** Pastes files as if copied from another app. */
+/** Pastes files as if copied from another app; waits for them to open. */
 export async function pasteFiles(
   page: Page,
   files: TestFile[],
   options?: OpenOptions,
 ) {
-  const paste = () =>
-    page.evaluate((files: Serialized) => {
-      const transfer = new DataTransfer();
-      for (const file of files) {
-        const bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
-        transfer.items.add(new File([bytes], file.name, { type: file.type }));
-      }
-      document.dispatchEvent(
-        new ClipboardEvent('paste', { bubbles: true, clipboardData: transfer }),
-      );
-    }, serialize(files));
-  await waitForPhotos(page, files, paste, options);
+  await waitForPhotos(page, files, () => pasteOnly(page, files), options);
+}
+
+/**
+ * Pastes files and waits for nothing: the editor puts a pasted picture on
+ * the photo rather than opening it.
+ */
+export async function pasteOnly(page: Page, files: TestFile[]) {
+  await page.evaluate((files: Serialized) => {
+    const transfer = new DataTransfer();
+    for (const file of files) {
+      const bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
+      transfer.items.add(new File([bytes], file.name, { type: file.type }));
+    }
+    document.dispatchEvent(
+      new ClipboardEvent('paste', { bubbles: true, clipboardData: transfer }),
+    );
+  }, serialize(files));
 }
 
 /** File names in a ZIP, read from its central directory. */
@@ -591,23 +603,37 @@ export function zipNames(zip: Buffer): string[] {
 
 /* ---------- locators ---------- */
 
+/**
+ * The studio: Home while nothing is open, the editor once a photo is. Named
+ * in English or Korean, so the Korean pages' tests find them too.
+ */
 export function ui(page: Page) {
-  const photosPanel = page.getByRole('region', { name: 'Photos', exact: true });
+  const home = page.getByRole('region', { name: /^(Home|홈)$/ });
+  const editor = page.getByRole('region', { name: /^(Canvas|캔버스)$/ });
+  const layers = editor.getByRole('navigation', { name: /^(Layers|레이어)$/ });
+  const topBar = editor.locator('header').first();
   return {
-    photosPanel,
-    stepsPanel: page.getByRole('region', { name: 'Layers', exact: true }),
-    toolsPanel: page.getByRole('region', { name: 'Tools', exact: true }),
-    settingsPanel: page.getByRole('region', {
-      name: 'Properties',
-      exact: true,
-    }),
-    canvas: page.getByRole('region', { name: 'Canvas', exact: true }),
-    photoRows: photosPanel.getByRole('listitem'),
+    home,
+    /** Home's two ways in that need no AI. */
+    openPhoto: home.getByRole('button', { name: /^(Open a photo|사진 열기)/ }),
+    newCanvas: home.getByRole('button', { name: /^(New canvas|새 캔버스)/ }),
+    /** Home's Recent | Samples tabs. */
+    shelf: home.getByRole('tablist'),
+    recent: home.getByRole('list', { name: /^(Recent|최근)$/ }),
+    samples: home.getByRole('list', { name: /^(Samples|샘플)$/ }),
+    editor,
+    /** The editor's top bar: the studio's name, the photo's, Export. */
+    topBar,
+    /** The studio's name on the top bar: back Home. */
+    homeButton: topBar.getByRole('button', { name: 'Toollyst Photo' }),
+    /** The photo on the stage: things on it are picked and dropped there. */
+    stage: editor.getByRole('region', { name: /^(Photo|사진)$/ }),
+    layers,
+    layerRows: layers.getByRole('listitem'),
+    dock: editor.getByRole('toolbar', { name: /^(Tools|도구)$/ }),
+    /** The bar beside what is selected. */
+    selectionBar: editor.locator('[data-bar]'),
     dropOverlay: page.getByText('Drop to open'),
-    tabs: page.getByRole('tablist', { name: 'Open photos' }).getByRole('tab'),
-    historyStatus: page
-      .locator('footer')
-      .getByRole('button', { name: /History/ }),
   };
 }
 
@@ -623,7 +649,12 @@ export async function expectNoHorizontalOverflow(page: Page) {
     if (document.documentElement.scrollWidth > viewport + 1) {
       out.push(`page is ${document.documentElement.scrollWidth}px wide`);
     }
-    for (const panel of document.querySelectorAll('section[aria-label]')) {
+    // Windows only: what floats inside one (the photo on the stage, the
+    // bar beside a selection) may sit past the photo, inside the window.
+    const windows = [
+      ...document.querySelectorAll('section[aria-label]'),
+    ].filter((panel) => !panel.parentElement?.closest('section[aria-label]'));
+    for (const panel of windows) {
       const box = panel.getBoundingClientRect();
       if (!box.width || !box.height) continue;
       const scrolled = (el: Element) => {
@@ -662,38 +693,9 @@ export const test = base.extend<{
   googleFonts: string[];
   /** Fonts' files for text outlines, stood in for; the CSS addresses asked for. */
   outlineFonts: string[];
-  /** Keep the guided tour's first-visit start; off so it never covers other tests. */
-  firstVisit: boolean;
   /** Pickers are the page's file input, whatever the browser has. */
   filePicker: undefined;
-  tourSeen: undefined;
-  /**
-   * The view a test starts in. Most tests drive Pro's windows; `null` keeps
-   * a real first visit, which opens Quick.
-   */
-  view: 'quick' | 'pro' | null;
-  savedView: undefined;
 }>({
-  firstVisit: [false, { option: true }],
-  view: ['pro', { option: true }],
-  savedView: [
-    async ({ context, view }, use) => {
-      if (view) {
-        // Only when nothing is saved, so a switch in the test survives a reload.
-        await context.addInitScript((value) => {
-          try {
-            if (!localStorage.getItem('toollyst:view')) {
-              localStorage.setItem('toollyst:view', value);
-            }
-          } catch {
-            // about:blank has no storage.
-          }
-        }, view);
-      }
-      await use(undefined);
-    },
-    { auto: true },
-  ],
   googleFonts: [
     async ({ context }, use) => {
       await use(await stubGoogleFonts(context));
@@ -708,11 +710,17 @@ export const test = base.extend<{
   ],
   cdnAssets: [
     async ({ context }, use) => {
-      // Tests never fetch real CDN files: every image there is a stand-in.
+      // Tests never fetch real CDN files: every image there is a stand-in,
+      // and Home has no samples (a test serves its own: `serveSamples`).
       await context.route(
         'https://cdn.jsdelivr.net/gh/toollyst/assets@*/**',
         (route) =>
-          route.fulfill({ contentType: 'image/png', body: makePng(240, 180) }),
+          route.request().url().endsWith('/samples.json')
+            ? route.fulfill({ json: { samples: [] } })
+            : route.fulfill({
+                contentType: 'image/png',
+                body: makePng(240, 180),
+              }),
       );
       await use(undefined);
     },
@@ -725,21 +733,6 @@ export const test = base.extend<{
       await context.addInitScript(() => {
         delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker;
       });
-      await use(undefined);
-    },
-    { auto: true },
-  ],
-  tourSeen: [
-    async ({ context, firstVisit }, use) => {
-      if (!firstVisit) {
-        await context.addInitScript(() => {
-          try {
-            localStorage.setItem('toollyst:tour', 'seen');
-          } catch {
-            // about:blank has no storage.
-          }
-        });
-      }
       await use(undefined);
     },
     { auto: true },
@@ -943,43 +936,6 @@ export function layoutChanges(before: Boxes, after: Boxes, sizeOnly = false) {
   return changes;
 }
 
-/**
- * Canvas and export steps (crop, resize, format…) are the Output's, not
- * layers: selects the Output and gives its Properties, which list them.
- */
-export async function outputSettings(page: Page) {
-  const { stepsPanel, settingsPanel } = ui(page);
-  await stepsPanel.getByRole('button', { name: /^Output/ }).click();
-  return settingsPanel;
-}
-
-/** RGB of the finished output at fractions of its width and height. */
-export async function outputPixels(page: Page, points: [number, number][]) {
-  const { canvas } = ui(page);
-  await expect(canvas.locator('[aria-busy="true"]')).toHaveCount(0, {
-    timeout: 20_000,
-  });
-  const image = canvas.locator('img[alt$="Output"]').first();
-  await expect(image).toBeVisible();
-  return image.evaluate(async (img: HTMLImageElement, points) => {
-    const bitmap = await createImageBitmap(await (await fetch(img.src)).blob());
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('no canvas');
-    context.drawImage(bitmap, 0, 0);
-    return points.map(([x, y]) => [
-      ...context
-        .getImageData(
-          Math.floor(bitmap.width * x),
-          Math.floor(bitmap.height * y),
-          1,
-          1,
-        )
-        .data.slice(0, 3),
-    ]);
-  }, points);
-}
-
 /* ---------- an agent ---------- */
 
 type AgentMode = 'ask' | 'propose' | 'auto';
@@ -1025,22 +981,15 @@ export async function callTool(
   };
 }
 
-/** The bar and the preview that show while an agent's changes wait. */
-export const proposal = (page: Page) => ({
-  bar: page.getByRole('region', { name: 'Proposed changes' }),
-  preview: page.getByRole('region', { name: 'Proposed photo' }),
-  accept: page
-    .getByRole('region', { name: 'Proposed changes' })
-    .getByRole('button', { name: 'Accept' }),
-  discard: page.getByRole('button', { name: 'Discard the proposed changes' }),
-  look: page.getByRole('button', { name: 'Hold to see the photo as it is' }),
-});
+/** The photo as an agent's waiting changes would leave it, over the stage. */
+export const proposedPhoto = (page: Page) =>
+  page.getByRole('region', { name: 'Proposed photo' });
 
 /** Every visible text on more than one line, outside prose. */
 export async function wrappedLabels(page: Page) {
   return page.evaluate(() => {
     const PROSE =
-      'p, dd, [data-slot="empty-description"], .ws-start-content :is(h1, h2, h3), [role="tooltip"], [data-slot="tooltip-content"]';
+      'p, dd, [data-slot="empty-description"], article :is(h1, h2, h3), [role="tooltip"], [data-slot="tooltip-content"]';
     const out: string[] = [];
     const walker = document.createTreeWalker(
       document.body,
@@ -1050,6 +999,8 @@ export async function wrappedLabels(page: Page) {
       const text = node.textContent?.trim();
       const el = node.parentElement;
       if (!text || !el || el.closest(PROSE)) continue;
+      // Names people give (files, recipes) wrap anywhere, as they should.
+      if (getComputedStyle(el).overflowWrap === 'anywhere') continue;
       const range = document.createRange();
       range.selectNodeContents(node);
       const rects = [...range.getClientRects()].filter((r) => r.width > 1);
