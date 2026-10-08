@@ -130,6 +130,21 @@ export {
   toPathFlow,
 } from './flows';
 export {
+  CROWN_SHARE,
+  HEAD_SHARE,
+  ID_BACKGROUND_TOOL,
+  ID_PHOTO_TOOL,
+  type IdPhotoFit,
+  type IdPhotoMade,
+  type IdPhotoPorts,
+  type IdPhotoRequest,
+  type IdPhotoSide,
+  idPhotoFit,
+  idPhotoFlow,
+  makeIdPhoto,
+  otherCanvasSteps,
+} from './id-photo';
+export {
   aloneJobs,
   drawsVectors,
   isHeavyJob,

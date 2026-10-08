@@ -190,9 +190,11 @@ export {
   isPlainShape,
 } from './layers/face/field';
 export {
+  CHIN,
   FACE_LANDMARKS,
   FACE_POINT_COUNT,
   faceBox,
+  faceParts,
   facePoints,
 } from './layers/face/points';
 export { FILTER_LOOKS } from './layers/filter/spec';
