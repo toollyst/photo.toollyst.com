@@ -14,6 +14,13 @@ export {
   openPhotoFiles,
   openPhotosFromPicker,
 } from './model/open-photos';
+export {
+  isSvgFile,
+  openSvg,
+  putSvgOnPhoto,
+  type SvgOpened,
+  svgAssets,
+} from './model/open-svg';
 export { FileDropArea } from './ui/file-drop-area';
 export { NewCanvasButton } from './ui/new-canvas-button';
 export { NewCanvasDialog } from './ui/new-canvas-dialog';

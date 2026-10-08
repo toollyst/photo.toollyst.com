@@ -15,7 +15,7 @@ import { CHANNELS } from './channels';
 /** A project file: a photo with its layers, as File › Save writes it. */
 export const PROJECT_EXTENSION = '.toollyst';
 
-/** What the editor opens: photos, projects and .cube color looks. */
+/** What the editor opens: photos, projects, SVG drawings (as layers) and .cube color looks. */
 const TYPES: Record<string, string> = {
   [PROJECT_EXTENSION]: 'application/vnd.toollyst.project+zip',
   '.jpg': 'image/jpeg',
@@ -26,6 +26,7 @@ const TYPES: Record<string, string> = {
   '.avif': 'image/avif',
   '.heic': 'image/heic',
   '.heif': 'image/heif',
+  '.svg': 'image/svg+xml',
   '.cube': '',
 };
 
@@ -130,7 +131,9 @@ export function startOpenFiles({
       const { canceled, filePaths } = await dialog.showOpenDialog({
         title: 'Open photos',
         properties: ['openFile', 'multiSelections'],
-        filters: [{ name: 'Photos and color looks', extensions: OPENABLE }],
+        filters: [
+          { name: 'Photos, drawings and color looks', extensions: OPENABLE },
+        ],
       });
       if (!canceled) open(filePaths);
     },

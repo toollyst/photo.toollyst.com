@@ -139,7 +139,10 @@ export {
   openNewCanvas,
   openPhotoFiles,
   openPhotosFromPicker,
+  openSvg,
   PhotoDropzone,
+  putSvgOnPhoto,
+  svgAssets,
 } from './features/open-photo';
 export { useHistoryStore } from './features/photo-history';
 export {

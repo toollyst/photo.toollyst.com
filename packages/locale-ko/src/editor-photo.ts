@@ -67,8 +67,8 @@ export const editorPhoto: Messages = {
   'It is not a .cube file.': '.cube 파일이 아닙니다.',
   '1 file skipped': '파일 1개를 건너뛰었습니다',
   '{count} files skipped': '파일 {count}개를 건너뛰었습니다',
-  'Open JPEG, PNG, WebP or HEIC photos.':
-    'JPEG, PNG, WebP, HEIC 사진을 여세요.',
+  'Open JPEG, PNG, WebP, HEIC or SVG files.':
+    'JPEG, PNG, WebP, HEIC, SVG 파일을 여세요.',
   'Converting the HEIC photo…': 'HEIC 사진 변환 중…',
   'Converting {count} HEIC photos…': 'HEIC 사진 {count}장 변환 중…',
   'Opening the photo…': '사진 여는 중…',
@@ -78,6 +78,28 @@ export const editorPhoto: Messages = {
     '더 새로운 버전의 앱에서 저장한 파일입니다. 앱을 업데이트한 뒤 여세요.',
   'It is not a project file, or it is damaged.':
     '프로젝트 파일이 아니거나 손상되었습니다.',
+  // features/open-photo: SVG files come in as layers (engine readSvg says what it leaves out).
+  'It is not an SVG file, or it is damaged.':
+    'SVG 파일이 아니거나 손상되었습니다.',
+  'Some of {name} did not come in': '{name}의 일부를 가져오지 못했습니다',
+  'clip paths': '클리핑 패스',
+  masks: '마스크',
+  'filters (blurs, shadows)': '필터(흐림, 그림자)',
+  'pattern fills': '패턴 채우기',
+  'radial gradients (their first color is kept)':
+    '원형 그라디언트(첫 색만 남김)',
+  'gradients with more than two colors (their first and last are kept)':
+    '세 가지 이상 색의 그라디언트(처음과 끝 색만 남김)',
+  'linked pictures (only pictures inside the file come in)':
+    '링크된 그림(파일 안의 그림만 가져옴)',
+  'SVG pictures inside the file': '파일 안의 SVG 그림',
+  'skewed pictures': '기울인 그림',
+  'skewed text': '기울인 글자',
+  'text on a path': '패스 위의 글자',
+  'mixed styles within one text (the first style is kept)':
+    '한 글자 안의 여러 스타일(첫 스타일만 남김)',
+  'other kinds of elements': '그 밖의 요소',
+  'shapes past the first 400': '400개를 넘는 모양',
   // Project files (.toollyst).
   'Project saved': '프로젝트를 저장했습니다',
   'Couldn’t save the project': '프로젝트를 저장하지 못했습니다',

@@ -30,6 +30,9 @@ export const OPENABLE_IMAGE_ACCEPT = [
   ...HEIC_TYPES,
   '.heic',
   '.heif',
+  // Drawings, opened as layers.
+  'image/svg+xml',
+  '.svg',
 ].join(',');
 
 const THUMBNAIL_SIZE = 176;
