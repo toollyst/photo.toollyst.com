@@ -8,14 +8,9 @@ import type { PathData, PathPoint, PathXY } from './vector-path';
  */
 
 /** Unite: one shape of all. Subtract: the bottom one less the ones in front. Intersect: what all share. Exclude: what only one covers. */
-export type PathOp = 'unite' | 'subtract' | 'intersect' | 'exclude';
+export const PATH_OPS = ['unite', 'subtract', 'intersect', 'exclude'] as const;
 
-export const PATH_OPS: readonly PathOp[] = [
-  'unite',
-  'subtract',
-  'intersect',
-  'exclude',
-];
+export type PathOp = (typeof PATH_OPS)[number];
 
 /** A filled outline: closed subpaths, holes by its fill rule. */
 export type Outline = { path: PathData; fillRule: 'nonzero' | 'evenodd' };
