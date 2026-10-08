@@ -1,0 +1,109 @@
+# SOLID audit (2026-10-08)
+
+A read-only review after cycle 2 merged six branches (30f33ab..bed6bd3), done
+for the rule in AGENTS.md "설계 원칙: SOLID, 조합과 재사용". Line numbers are
+as of `5bb2194`. Each refactor item says which branch does it; when one is
+done, mark it here.
+
+## Duplication
+
+- **A. A path into a path layer, six times** (measure `pathExtent`, a minimum
+  box, `pathInto`, a placement): engine-director `paths.ts:203-232` (`THIN`
+  :194), `area.ts:469-489` (own `THIN` :453), `text-path.ts:78`
+  (`turnedPlacement`, `MIN_SIDE` :71), `svg-import.ts:148-158` (`MIN_SIDE`
+  :29), `path-points.ts:137-165` (`refit`), editor
+  `features/add-layer/lib/draw.ts:96-130` (`drawPath`, a third `THIN`).
+- **B. Mapping every point of a path, eight times**: `area.ts:210`,
+  `paths.ts:172`, `path-points.ts:150,174,271`, `svg-import.ts:133`, engine
+  `svg/import/geometry.ts:103`, `core/vector-path.ts:149`.
+- **C. Affine math twice**: `svg/import/geometry.ts:15-35` (`Matrix`,
+  `multiply`, `applyMatrix`) and `core/placement.ts:17,183,189` (`Affine`,
+  `applyAffine`, `invertAffine`).
+- **D. Bounds of a turned box, four times**: only `transform.ts:36`
+  `turnedBounds` (via `placementBounds`) knows skew, corners and warp;
+  `layout.ts:93` and director-providers `check/provider.ts:103` use rotation
+  only. Two `placedItems`: engine-director `layout.ts:37` and editor
+  `canvas-handles/lib/placed-items.ts` (`drawnPlacement`, which fits the box to
+  the drawn picture or text: `check` measures the stored box instead).
+- **E. "Draw one layer alone" jobs, three times**: `jobs.ts:76` `clipJobs`,
+  `area.ts:597` `drawnAlone`, `bake.ts:266-292`; `bake.ts:231` `shown` repeats
+  `jobs.ts:85-88`; helpers `loose` (`area.ts:513`, `bake.ts:240`, `jobs.ts:105`),
+  `unmixed` (`area.ts:516`, `bake.ts:206`), `indexOf` (`area.ts:524`,
+  `bake.ts:125`).
+- **F. Carrying opacity/blend/mask to another layer, three ways**:
+  `paths.ts:80` `pathValues`, `text-path.ts:56` `shared`, `bake.ts:200-229`
+  `MIX_KEYS`/`mixOf`. Step replace dropping knobs/overrides: `paths.ts:113,234`,
+  `text-path.ts:151`. Removing a board an edit empties: `paths.ts:238`,
+  `path-points.ts:216`.
+- **G. One region, three types**: `area.ts:315` `AreaMask`, `area.ts:448`
+  `AreaFill`, `retouch.ts:93-107` `FillArea` + its own `areaMask()` beside
+  `area.ts:396` `maskValues` (private). Root of `fillArea`/`contentAwareFill`.
+- **H. Raster work in the worker**: drawing on clear `worker.ts:777`
+  `drawAlone`, `:1197` `svgPicture` (re-implements `compose`), the `clear`
+  branch of `:1497` `bake`; crop-to-drawn + PNG `worker.ts:1385` `cutOut` =
+  `render/svg.ts:68` `pictureMarkup`; mask drawing `render/mask.ts:129-148,
+  164-200` = `render/area.ts:58-137`.
+- **I. Paint geometry twice**: `layers/paint.ts:12-45` (gradient, dashes) and
+  `svg/vectors.ts:59-100`.
+- **J. MCP providers**: edit-and-diff four times (`document/write.ts:205`,
+  `retouch.ts:59`, `vectors.ts:51`, `areas.ts:117`; `distort.ts:37` takes
+  write.ts's helpers as `EditHelpers`, the right shape); stroke schemas
+  `retouch.ts:46`, `distort.ts:233` instead of `propInput('strokes')`
+  (`schema.ts:244`); the catalogue formatted twice (`read.ts:90-170`,
+  `run/help.ts:94-150`); svg-import assembled twice (`vectors.ts:93`, editor
+  `open-svg.ts:107-145`).
+- **K. "Is it heavy?" copied, all ignore clips**: `editor-samples/…/
+  samples-gallery.tsx:39` = `editor-quick/…/recipes.ts:80`, and
+  `describe.ts:42`; `layers/refs.ts:7` `isHeavyLayer` sees only the layer's
+  own mask.
+- **L. Test fixtures**: `const EMPTY: PhotoDocument` in 13 engine-director
+  tests, `add()`/`tools()` in 6; `connect()` redeclared in director-providers
+  `run.test.ts:27`, `providers.test.ts:39`, `inventory.test.ts:88` although
+  `test/connect.ts` exists.
+
+## Open/closed
+
+`VECTOR_KINDS` (`svg/vectors.ts:22`: shape, path, fill) disagrees with
+`drawsVectors` (`jobs.ts:112-118`: shape, path). Hard-coded kind lists:
+`PICTURE_KINDS` (`core/placement.ts:44`), `RETOUCH_KINDS` (`retouch.ts:22`),
+`CONTENT` (`layers.ts:9`), `SHAPE`/`PATH` in `paths.ts:31`, `text-path.ts:28`,
+`path-points.ts:35`. Kind chains: `vectorMarkup` (`svg/vectors.ts:~290`),
+`outlineOf` (`paths.ts:43`), `svgVectors` (`worker.ts:1247`). These belong on
+`LayerSpec` as capabilities, like `renderers.ts` is a registry.
+
+## Single responsibility
+
+`render/worker.ts`, 1,775 lines, seven jobs: pins and trim (170-335), sources
+(336-447), assets (448-486), steps and boards (487-927), previews and
+tile/PDF/SVG encoding (928-1303), bake and area (1304-1680), dispatch.
+`linked()` (:265, for trim) misses clips that `jobRefs` (:650) walks.
+director-providers `document/write.ts`, 1,000 lines, 15 tools; `layer` alone
+614-787.
+
+## Dependencies
+
+`DocumentDeps` (`document/deps.ts:51-176`) has 17 methods and every provider
+takes all. Window services wired twice (`AreaTools` `area.ts:338` in editor
+`area-selection/lib/area.ts:112` and in `areas.ts` `toolsFor` +
+`editor-assistant/src/model/director.ts:191,207,257`; `combinePaths(await
+loadPaper(), …)` in both editor `area.ts:115` and `combine.ts:25`).
+Orchestration (document → port → pure edit) is written in the editor and in
+MCP (`to_path`: `write.ts:691-724` and editor `combine-shapes/lib/
+vectors.ts:31-119`, `combine.ts:42`). `chained` (`distort.ts:49`) is a pure
+edit combinator outside engine-director.
+
+## Plan
+
+| # | What | Files | Guards | After |
+| --- | --- | --- | --- | --- |
+| C | engine-director core: `mapPath` in `core/vector-path.ts`; one `placePath(path, frame, turn?)` → `{ path, placement }` for A1–A6; `withoutSteps(ids)` dropping emptied boards; one step-replace helper; `mixValues` from `COMMON_PIXEL_PROPS` + `MASK_PROPS`; `aloneJobs(doc, id, { unmixed })` in `jobs.ts` for E; export `maskValues`, `contentAwareFill` and `fillArea` take `AreaMask` (drop `FillArea`); `chained` into `edit.ts`; `layout.ts` uses `turnedBounds`; one `stepsAreHeavy` walking clips; shared test fixtures | engine-director src and tests, engine `core/vector-path.ts`, `layers/refs.ts`, editor `add-layer/lib/draw.ts`, the `isHeavy` call sites | engine-director Vitest; director-providers inventory/tokens; e2e quick/samples | — |
+| B | Split the worker: `render/cache.ts` (pins, trim using `jobRefs`), `render/pipeline.ts` (`compose`, `computeBoard`, `drawOnClear`), `render/export/{svg,pdf,tiles}.ts`, `render/bake.ts`; one `cropToDrawn()`; shared mask shapes for `mask.ts` and `area.ts` | engine `src/render/*` only | engine render/svg tests; e2e bake, svg, areas | — |
+| A | One `core/affine.ts` (`Matrix` → `Affine`); `paintGeometry` (gradient line, dashes) for `layers/paint.ts` and `svg/vectors.ts` | engine `core/placement.ts`, `svg/import/*`, `layers/paint.ts`, `svg/vectors.ts` (not `core/vector-path.ts`) | engine svg and placement tests | — |
+| D | MCP seam: one edit-and-diff helper; strokes via `propInput`; write.ts split by concern; `DocumentDeps` split; `check` on `turnedBounds` and one `placedItems`; one catalogue view for JSON and help; window ports implemented once with async orchestrators in engine-director for editor and MCP; `arrange` (grid, circle, center) as a tool | director-providers, `testing/index.ts`, editor-assistant `model/director.ts`, editor `area-selection`, `combine-shapes`, `canvas-handles/lib/placed-items.ts`, engine-director | director-providers tests; e2e agent | C |
+| F | Capabilities on `LayerSpec` (`vector`, `picture`, `content`, `retouch`) replacing the kind lists and chains | `layers/define.ts`, kind specs, `svg/*`, engine-director | svg tests, engine-director, locale-ko | A, C |
+| F4b | Vector PDF: `svgPlan` → format-neutral `vectorPlan`, `PdfPathWriter implements ShapeTracer`, B's export loop and `cropToDrawn`, A's paint geometry | engine | engine tests; e2e | A, B, F |
+| F4a | PSD import/export: rasters by `drawOnClear` + `cropToDrawn`, boards by `aloneJobs`, values by `mixValues`, masks by `AreaMask`, one `Edit` like `importSvgLayers`, `bitmapStep`, `placePath` | engine, engine-director, editor, director-providers | new tests; e2e | B, C |
+
+Gaps that fall out: board bent like a picture (F + B), SVG import radial
+gradients and clip paths (A + C), trim through clips (B), heaviness through
+clips (C), `check` on slanted boxes (C + D).
