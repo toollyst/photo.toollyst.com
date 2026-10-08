@@ -144,7 +144,7 @@
    → 각자 Vitest와 자기 화면의 E2E 초안. 합칠 때 같은 이름·같은 일이 두 번 생겼는지 봄.
 3. **S2 샘플과 웹**: §4의 5–6과 19–21, 웹의 폰 배치·라이트·광고·SEO 자리·한국어.
 4. **S3 테스트와 문서**: E2E 정리(아래), AGENTS.md의 워크스페이스·Quick/Pro·광고 절을 새 구조로, `HANDOFF.md`, bench 다시 재기.
-5. **S4 내놓기**: desktop 서명·공증과 첫 릴리스(Apple Developer ID 필요), `siteConfig.desktopDownload.mac`, 웹 배포(Vercel Root Directory `apps/web`).
+5. **S4 내놓기**: desktop 서명·공증과 첫 릴리스(Apple Developer ID 필요), `siteConfig.desktopDownload.mac`, 웹 배포(Vercel Root Directory `apps/web`). 단, 1·2차는 공개 배포가 아닙니다(사용자, 2026-10-08): desktop의 서명·업데이트·공개 릴리스는 3차([roadmap.md](roadmap.md) §2d D0).
 
 ### E2E
 
