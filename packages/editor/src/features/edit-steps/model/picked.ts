@@ -9,6 +9,8 @@ type PickedState = {
   ids: string[];
   /** Adds or takes away a step; the one selected before comes along. */
   toggle: (photoId: string, id: string, selected?: string) => void;
+  /** Picks these, e.g. what a box dragged on the canvas touches. */
+  pick: (photoId: string, ids: string[]) => void;
   clear: () => void;
 };
 
@@ -28,6 +30,7 @@ export const usePicked = create<PickedState>((set, get) => ({
       : [...start, id];
     set({ photoId, ids });
   },
+  pick: (photoId, ids) => set({ photoId, ids: [...new Set(ids)] }),
   clear: () => {
     if (get().ids.length) set({ photoId: null, ids: [] });
   },

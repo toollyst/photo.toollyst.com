@@ -16,6 +16,7 @@ import {
   formatBytes,
   formatDimensions,
   formatImageType,
+  GroupHandles,
   ImageStage,
   inputAt,
   isModKey,
@@ -62,6 +63,13 @@ import {
   renderEngine,
   valuesOf,
 } from '@photo/engine';
+import {
+  type GroupTransform,
+  inGroup,
+  type PhotoDocument,
+  placedBox,
+  transformSteps,
+} from '@photo/engine-director';
 import { getTool, presets } from '@photo/engine-tools';
 import { ButtonGroup } from '@photo/ui/components/button-group';
 import { toast } from '@photo/ui/components/toast';
@@ -86,7 +94,7 @@ import {
   SquareDashedIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   DrawOverlay,
   ToolOptions,
@@ -230,56 +238,6 @@ function CanvasView({ photo }: { photo: Photo }) {
     !isStepLocked(photo, node.step)
       ? stepHandles(node.step, lab, node.frame)
       : null;
-  // Arrow keys nudge the selected box a pixel, Shift ten, as in Photoshop.
-  const nudgeStep = node.kind === 'step' ? node.step.id : null;
-  const nudgeFrame = node.kind === 'step' ? node.frame : null;
-  useEffect(() => {
-    if (!pro || !nudgeStep || handles?.type !== 'transform') return;
-    const placement = handles.value as Placement;
-    const onKeyDown = (event: KeyboardEvent) => {
-      const move = {
-        ArrowLeft: [-1, 0],
-        ArrowRight: [1, 0],
-        ArrowUp: [0, -1],
-        ArrowDown: [0, 1],
-      }[event.key];
-      if (
-        !move ||
-        event.defaultPrevented ||
-        event.altKey ||
-        isModKey(event) ||
-        isTypingTarget(event.target) ||
-        (event.target instanceof Element &&
-          event.target.closest(
-            '[aria-roledescription], [role="slider"], [role="tablist"], [role="radiogroup"], [role="toolbar"], [role="menu"]',
-          ))
-      ) {
-        return;
-      }
-      event.preventDefault();
-      const step = event.shiftKey ? 10 : 1;
-      const size = nudgeFrame;
-      if (!size?.width || !size.height) return;
-      const next = {
-        ...placement,
-        x: placement.x + (move[0] * step) / size.width,
-        y: placement.y + (move[1] * step) / size.height,
-      };
-      const store = usePhotoStore.getState();
-      if (handles.anchored) {
-        store.editStepProps(photo.id, nudgeStep, [
-          [handles.anchored.path, handles.anchored.free],
-          [handles.path, next],
-        ]);
-      } else {
-        store.editStepProp(photo.id, nudgeStep, handles.path, next);
-      }
-    };
-    // `document` here is the photo's PDF output.
-    window.document.addEventListener('keydown', onKeyDown);
-    return () => window.document.removeEventListener('keydown', onKeyDown);
-  });
-
   const PresetIcon =
     node.kind === 'group'
       ? ((node.group.toolId ? getTool(node.group.toolId)?.icon : undefined) ??
@@ -381,6 +339,129 @@ function CanvasView({ photo }: { photo: Photo }) {
             ),
         )
       : [];
+  // Several picked (⇧-click, a box dragged), or a layer selected: their
+  // boxes move, scale and turn as one, in one box.
+  const named =
+    picked.length > 1
+      ? picked
+      : node.kind === 'step' &&
+          node.step.toolId === BOARD_TOOL &&
+          node.step.groupId
+        ? [node.step.groupId]
+        : [];
+  const togetherItems =
+    named.length && canvasTool === 'move'
+      ? pickable.filter((item) => {
+          const step = photo.steps.find((each) => each.id === item.stepId);
+          return (
+            !!step &&
+            !!placedBox(step) &&
+            named.some((id) => {
+              // A layer's own step stands for the layer.
+              const board = photo.steps.find(
+                (each) => each.id === id && each.toolId === BOARD_TOOL,
+              )?.groupId;
+              const groupId = board ?? (photo.groups[id] ? id : undefined);
+              return groupId
+                ? inGroup(photo.groups, step, groupId)
+                : id === step.id;
+            })
+          );
+        })
+      : [];
+  const group =
+    togetherItems.length > 1 || (named.length === 1 && togetherItems.length)
+      ? { ids: togetherItems.map((item) => item.stepId), items: togetherItems }
+      : null;
+  // What a drag measures from: the photo as it was when the drag began.
+  const dragStart = useRef<PhotoDocument | null>(null);
+  const moveTogether = (how: GroupTransform, first: boolean) => {
+    const store = usePhotoStore.getState();
+    const now = store.photos[photo.id];
+    if (!group || !now) return;
+    if (first || !dragStart.current) {
+      dragStart.current = {
+        steps: now.steps,
+        groups: now.groups,
+        selection: now.selection,
+      };
+    }
+    const start = dragStart.current;
+    store.edit(photo.id, () =>
+      transformSteps(start, group.ids, { ...how, size: shownFrame }),
+    );
+  };
+
+  // Arrow keys nudge the selected box a pixel, Shift ten, as in Photoshop.
+  const nudgeStep = node.kind === 'step' ? node.step.id : null;
+  const nudgeFrame = node.kind === 'step' ? node.frame : null;
+  useEffect(() => {
+    if (!pro) return;
+    // Several together: all of them move.
+    const single =
+      !group && nudgeStep && handles?.type === 'transform' ? handles : null;
+    if (!group && !single) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const move = {
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1],
+      }[event.key];
+      if (
+        !move ||
+        event.defaultPrevented ||
+        event.altKey ||
+        isModKey(event) ||
+        isTypingTarget(event.target) ||
+        (event.target instanceof Element &&
+          event.target.closest(
+            '[aria-roledescription], [role="slider"], [role="tablist"], [role="radiogroup"], [role="toolbar"], [role="menu"]',
+          ))
+      ) {
+        return;
+      }
+      event.preventDefault();
+      const step = event.shiftKey ? 10 : 1;
+      if (group) {
+        const { width, height } = shownFrame;
+        if (!width || !height) return;
+        const unit = { x: 0, y: 0, width: 1, height: 1 };
+        usePhotoStore.getState().edit(photo.id, (now) =>
+          transformSteps(now, group.ids, {
+            from: unit,
+            to: {
+              ...unit,
+              x: (move[0] * step) / width,
+              y: (move[1] * step) / height,
+            },
+          }),
+        );
+        return;
+      }
+      const size = nudgeFrame;
+      if (!single || !nudgeStep || !size?.width || !size.height) return;
+      const placement = single.value as Placement;
+      const next = {
+        ...placement,
+        x: placement.x + (move[0] * step) / size.width,
+        y: placement.y + (move[1] * step) / size.height,
+      };
+      const store = usePhotoStore.getState();
+      if (single.anchored) {
+        store.editStepProps(photo.id, nudgeStep, [
+          [single.anchored.path, single.anchored.free],
+          [single.path, next],
+        ]);
+      } else {
+        store.editStepProp(photo.id, nudgeStep, single.path, next);
+      }
+    };
+    // `document` here is the photo's PDF output.
+    window.document.addEventListener('keydown', onKeyDown);
+    return () => window.document.removeEventListener('keydown', onKeyDown);
+  });
+
   // A layer added by hand gets an image editor's rulers, marking its box.
   const drawn =
     node.kind === 'step' && handles?.type === 'transform'
@@ -692,6 +773,34 @@ function CanvasView({ photo }: { photo: Photo }) {
                           ? node.step.id
                           : undefined
                       }
+                      together={group?.ids}
+                      onDragTogether={(offset, first) =>
+                        moveTogether(
+                          {
+                            from: { x: 0, y: 0, width: 1, height: 1 },
+                            to: { ...offset, width: 1, height: 1 },
+                          },
+                          first,
+                        )
+                      }
+                      onMarquee={(ids, adding) => {
+                        const { selection } = photo;
+                        const current =
+                          picked.length > 1
+                            ? picked
+                            : selection.kind === 'step'
+                              ? [selection.stepId]
+                              : [];
+                        const all = adding ? [...current, ...ids] : ids;
+                        if (all.length === 1 && !adding) {
+                          usePicked.getState().clear();
+                          usePhotoStore
+                            .getState()
+                            .select(photo.id, { kind: 'step', stepId: all[0] });
+                          return;
+                        }
+                        usePicked.getState().pick(photo.id, all);
+                      }}
                       onPick={(stepId, adding) => {
                         if (adding) {
                           // ⇧-click picks several, as in the Layers window.
@@ -707,6 +816,7 @@ function CanvasView({ photo }: { photo: Photo }) {
                             );
                           return;
                         }
+                        usePicked.getState().clear();
                         usePhotoStore
                           .getState()
                           .select(photo.id, { kind: 'step', stepId });
@@ -739,15 +849,25 @@ function CanvasView({ photo }: { photo: Photo }) {
                           );
                         }
                       }}
-                      // Off a selected text, shape or image: let go of it.
-                      onEmpty={
-                        composite
-                          ? () =>
-                              usePhotoStore
-                                .getState()
-                                .select(photo.id, { kind: 'output' })
-                          : undefined
-                      }
+                      // Off a selected text, shape or image (or several): let go of it.
+                      onEmpty={() => {
+                        usePicked.getState().clear();
+                        if (composite) {
+                          usePhotoStore
+                            .getState()
+                            .select(photo.id, { kind: 'output' });
+                        }
+                      }}
+                    />
+                  ) : null}
+                  {group ? (
+                    <GroupHandles
+                      items={group.items.map((item) => item.placement)}
+                      image={shownFrame}
+                      onStart={() => {
+                        dragStart.current = null;
+                      }}
+                      onChange={(change) => moveTogether(change, false)}
                     />
                   ) : null}
                   {editingMask &&
@@ -847,6 +967,7 @@ function CanvasView({ photo }: { photo: Photo }) {
                       }
                     />
                   ) : editingBox &&
+                    !group &&
                     node.kind === 'step' &&
                     handles.type === 'transform' ? (
                     <TransformHandles

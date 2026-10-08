@@ -1,11 +1,11 @@
 'use client';
 
-import type { Placement, Size } from '@photo/engine';
+import type { Placement, Rect, Size } from '@photo/engine';
 import { useState } from 'react';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
-import { hits, type PlacedItem } from '../lib/placed-items';
+import { boundsOf, hits, type PlacedItem } from '../lib/placed-items';
 
 type CanvasPickerProps = {
   /** Topmost first. */
@@ -13,7 +13,7 @@ type CanvasPickerProps = {
   image: Size;
   /** The step whose box is already on the canvas. */
   selectedId?: string;
-  /** `adding`: ⇧-click, to pick it along with what is picked already. */
+  /** `adding`: ⇧- or ⌘-click, to pick it along with what is picked already. */
   onPick: (stepId: string, adding?: boolean) => void;
   /** Press and drag moves the thing pressed, as it is picked: its box where it goes. */
   onDrag?: (stepId: string, placement: Placement) => void;
@@ -21,15 +21,35 @@ type CanvasPickerProps = {
   onEmpty?: () => void;
   /** Steps picked together (⇧-click), outlined. */
   picked?: string[];
+  /**
+   * Steps that move as one (the picked ones, or a layer's): dragging any of
+   * them calls `onDragTogether` with how far, in 0–1 units, since the press.
+   */
+  together?: string[];
+  onDragTogether?: (offset: { x: number; y: number }, first: boolean) => void;
+  /** A drag where nothing is draws a box: the steps of everything it touches, topmost first. */
+  onMarquee?: (stepIds: string[], adding: boolean) => void;
 };
 
 /** A press that moves less than this (in CSS px) is a click. */
 const CLICK = 3;
 
+/** Whether two rects in 0–1 units overlap. */
+const overlaps = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width &&
+  b.x < a.x + a.width &&
+  a.y < b.y + b.height &&
+  b.y < a.y + a.height;
+
+/** The items a marquee touches, by their upright bounds. */
+const touchedBy = (items: PlacedItem[], rect: Rect, image: Size) =>
+  items.filter((item) => overlaps(boundsOf(item.placement, image), rect));
+
 /**
  * Click a text, image or shape on the canvas to select its step, like an
- * image editor's auto-select. Hovering one outlines it with its name. The
- * Steps window is the keyboard way to the same steps.
+ * image editor's auto-select. Hovering one outlines it with its name. A drag
+ * on empty canvas picks everything its box touches. The Steps window is the
+ * keyboard way to the same steps.
  */
 export function CanvasPicker({
   items,
@@ -39,9 +59,13 @@ export function CanvasPicker({
   onDrag,
   onEmpty,
   picked = [],
+  together = [],
+  onDragTogether,
+  onMarquee,
 }: CanvasPickerProps) {
   const t = useT();
   const [hovered, setHovered] = useState<PlacedItem | null>(null);
+  const [marquee, setMarquee] = useState<Rect | null>(null);
 
   const at = (event: React.MouseEvent<HTMLDivElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -53,6 +77,35 @@ export function CanvasPicker({
   };
 
   const shown = hovered && hovered.stepId !== selectedId ? hovered : null;
+
+  /** Follows a press until it lets go: `move` with how far it went (CSS px), `up` with whether it moved. */
+  const follow = (
+    event: React.PointerEvent<HTMLDivElement>,
+    move: (dx: number, dy: number, e: PointerEvent) => void,
+    up: (moved: boolean, e: PointerEvent) => void,
+  ) => {
+    const target = event.currentTarget;
+    target.setPointerCapture(event.pointerId);
+    const start = { x: event.clientX, y: event.clientY };
+    let moved = false;
+    const onMove = (e: PointerEvent) => {
+      const dx = e.clientX - start.x;
+      const dy = e.clientY - start.y;
+      if (!moved && Math.hypot(dx, dy) < CLICK) return;
+      moved = true;
+      setHovered(null);
+      move(dx, dy, e);
+    };
+    const onUp = (e: PointerEvent) => {
+      target.removeEventListener('pointermove', onMove);
+      target.removeEventListener('pointerup', onUp);
+      target.removeEventListener('pointercancel', onUp);
+      up(moved && e.type === 'pointerup', e);
+    };
+    target.addEventListener('pointermove', onMove);
+    target.addEventListener('pointerup', onUp);
+    target.addEventListener('pointercancel', onUp);
+  };
 
   return (
     <div
@@ -68,39 +121,83 @@ export function CanvasPicker({
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         const hit = at(event);
+        const bounds = event.currentTarget.getBoundingClientRect();
+        const adding = event.shiftKey || event.metaKey || event.ctrlKey;
         if (!hit) {
-          onEmpty?.();
+          if (!onMarquee) {
+            onEmpty?.();
+            return;
+          }
+          event.preventDefault();
+          // A box from the press to the pointer, in 0–1 units.
+          const from = {
+            x: (event.clientX - bounds.left) / bounds.width,
+            y: (event.clientY - bounds.top) / bounds.height,
+          };
+          let rect: Rect | null = null;
+          follow(
+            event,
+            (dx, dy) => {
+              const to = {
+                x: from.x + dx / bounds.width,
+                y: from.y + dy / bounds.height,
+              };
+              rect = {
+                x: Math.min(from.x, to.x),
+                y: Math.min(from.y, to.y),
+                width: Math.abs(to.x - from.x),
+                height: Math.abs(to.y - from.y),
+              };
+              setMarquee(rect);
+            },
+            (moved) => {
+              setMarquee(null);
+              if (moved && rect) {
+                onMarquee(
+                  touchedBy(items, rect, image).map((item) => item.stepId),
+                  adding,
+                );
+              } else onEmpty?.();
+            },
+          );
           return;
         }
         event.preventDefault();
-        if (event.shiftKey) {
+        if (adding) {
           onPick(hit.stepId, true);
+          return;
+        }
+        if (onDragTogether && together.includes(hit.stepId)) {
+          // One of several that go together: they all move; a click picks it alone.
+          let first = true;
+          follow(
+            event,
+            (dx, dy) => {
+              onDragTogether(
+                { x: dx / bounds.width, y: dy / bounds.height },
+                first,
+              );
+              first = false;
+            },
+            (moved) => {
+              if (!moved) onPick(hit.stepId);
+            },
+          );
           return;
         }
         if (hit.stepId !== selectedId) onPick(hit.stepId);
         if (!onDrag) return;
         // Picked and moved in one go, like an image editor's auto-select.
-        const target = event.currentTarget;
-        target.setPointerCapture(event.pointerId);
-        const bounds = target.getBoundingClientRect();
-        const start = { x: event.clientX, y: event.clientY };
-        let moving = false;
-        const move = (e: PointerEvent) => {
-          const dx = e.clientX - start.x;
-          const dy = e.clientY - start.y;
-          if (!moving && Math.hypot(dx, dy) < CLICK) return;
-          moving = true;
-          setHovered(null);
-          onDrag(hit.stepId, {
-            ...hit.placement,
-            x: hit.placement.x + dx / bounds.width,
-            y: hit.placement.y + dy / bounds.height,
-          });
-        };
-        const up = () => target.removeEventListener('pointermove', move);
-        target.addEventListener('pointermove', move);
-        target.addEventListener('pointerup', up, { once: true });
-        target.addEventListener('pointercancel', up, { once: true });
+        follow(
+          event,
+          (dx, dy) =>
+            onDrag(hit.stepId, {
+              ...hit.placement,
+              x: hit.placement.x + dx / bounds.width,
+              y: hit.placement.y + dy / bounds.height,
+            }),
+          () => {},
+        );
       }}
     >
       {items
@@ -134,6 +231,18 @@ export function CanvasPicker({
             {t(shown.name)}
           </span>
         </span>
+      ) : null}
+      {marquee ? (
+        <span
+          data-testid="marquee"
+          className="pointer-events-none absolute border border-brand border-dashed bg-brand/10"
+          style={{
+            left: `${marquee.x * 100}%`,
+            top: `${marquee.y * 100}%`,
+            width: `${marquee.width * 100}%`,
+            height: `${marquee.height * 100}%`,
+          }}
+        />
       ) : null}
     </div>
   );
