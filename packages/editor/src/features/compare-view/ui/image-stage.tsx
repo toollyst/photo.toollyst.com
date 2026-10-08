@@ -166,6 +166,8 @@ export function ImageStage({
     event.preventDefault();
     const target = event.currentTarget;
     target.setPointerCapture(event.pointerId);
+    // The closed hand, for as long as the press lasts.
+    target.dataset.pressed = '';
     const bounds = stage.getBoundingClientRect();
     const from = {
       x: event.clientX - bounds.left,
@@ -193,7 +195,10 @@ export function ImageStage({
           : panBy(start, dx, dy, shape.area, shape.image),
       );
     };
-    const end = () => target.removeEventListener('pointermove', move);
+    const end = () => {
+      target.removeEventListener('pointermove', move);
+      delete target.dataset.pressed;
+    };
     target.addEventListener('pointermove', move);
     target.addEventListener(
       'pointerup',
@@ -346,7 +351,7 @@ export function ImageStage({
           className={cn(
             'absolute inset-0 z-19 touch-none select-none',
             hand === 'pan'
-              ? 'cursor-grab active:cursor-grabbing'
+              ? 'cursor-grab data-pressed:cursor-grabbing'
               : 'cursor-zoom-in',
           )}
         />
