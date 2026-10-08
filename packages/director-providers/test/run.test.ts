@@ -197,6 +197,7 @@ describe('run', () => {
         asked: 'a sale poster',
         say: 'Three lines of sale text.',
         steps: ['Add the words', 'x'.repeat(60)],
+        stop: expect.any(Function),
       },
     ]);
     expect(heard.slice(1)).toEqual([
@@ -218,6 +219,28 @@ describe('run', () => {
       'end',
       expect.any(String),
       { error: expect.stringContaining('no') },
+    ]);
+  });
+
+  test('stops when the person stops it, and says so', async () => {
+    const window = createMemoryWindow();
+    let stop = () => {};
+    const { run } = await connect(window, 'propose', {
+      narrate: {
+        start: (narration) => {
+          stop = narration.stop;
+        },
+        change: () => stop(),
+        end: () => {},
+      },
+    });
+    const { data, result } = await run(POSTER);
+    expect(result.isError).toBe(true);
+    expect(data.error).toContain('The person stopped this script.');
+    // The first layer was made before the person stopped it; no more.
+    expect(toolsOf(window.drafts.get('beach.jpg'))).toEqual([
+      BOARD_TOOL,
+      'layer:text',
     ]);
   });
 });

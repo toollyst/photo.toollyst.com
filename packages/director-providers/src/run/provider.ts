@@ -67,6 +67,11 @@ export type RunNarration = {
   say: string | null;
   /** What this script does, a few words each. */
   steps: string[];
+  /**
+   * The person stops the script: the call under way is canceled and any
+   * later one fails, so the script ends saying the person stopped it.
+   */
+  stop(): void;
 };
 
 /** Told as a script starts, changes something, and ends. */
@@ -87,6 +92,7 @@ export type RunDeps = {
 };
 
 const DEFAULT_SECONDS = 20;
+const STOPPED = 'The person stopped this script.';
 const MAX_SECONDS = 120;
 const MAX_VALUE = 8000;
 const MAX_LOG_LINES = 40;
@@ -249,6 +255,7 @@ export function createRunProvider(
       const changes: JsonObject[] = [];
       let calls = 0;
       let failed = 0;
+      let stopped = false;
       const narrate = deps.narrate;
       narrate?.start({
         runId,
@@ -256,8 +263,13 @@ export function createRunProvider(
         asked: asked ? asked.slice(0, 120) : null,
         say: say ? say.slice(0, 200) : null,
         steps: (steps ?? []).slice(0, 8).map((step) => step.slice(0, 60)),
+        stop: () => {
+          stopped = true;
+          stop.cancel();
+        },
       });
       const call = async (name: string, args: JsonValue) => {
+        if (stopped) throw new Error(STOPPED);
         const found = tools.get(name);
         if (!found) {
           throw new Error(
@@ -275,7 +287,7 @@ export function createRunProvider(
         );
         if (result.isError) {
           failed += 1;
-          throw new Error(textOf(result));
+          throw new Error(stopped ? STOPPED : textOf(result));
         }
         const value = scriptValue(result);
         const data = result.structuredContent ?? {};
