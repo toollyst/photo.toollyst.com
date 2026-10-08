@@ -10,6 +10,7 @@
 // provider only knows the calls going in and out.
 
 import {
+  type ClientInfo,
   cancellation,
   EDIT_META,
   type JsonObject,
@@ -55,12 +56,34 @@ export type SandboxOutcome = {
   timedOut?: boolean;
 };
 
+/** What a script says it does, for the person watching (never their photo). */
+export type RunNarration = {
+  runId: string;
+  /** The caller's client: who is working. */
+  by: ClientInfo;
+  /** The person's request, in a few words. */
+  asked: string | null;
+  /** One short sentence for the person. */
+  say: string | null;
+  /** What this script does, a few words each. */
+  steps: string[];
+};
+
+/** Told as a script starts, changes something, and ends. */
+export type RunNarrator = {
+  start(narration: RunNarration): void;
+  change(runId: string, change: { tool: string; did?: string }): void;
+  end(runId: string, outcome: { error?: string }): void;
+};
+
 export type RunDeps = {
   /**
    * Runs a script somewhere it can reach nothing but `job.call`: no
    * network, no page, no storage. Resolves when it ends, however it ends.
    */
   sandbox(job: SandboxJob): Promise<SandboxOutcome>;
+  /** The window showing the person what the agent does. */
+  narrate?: RunNarrator;
 };
 
 const DEFAULT_SECONDS = 20;
@@ -178,9 +201,13 @@ export function createRunProvider(
     name: 'run',
     title: 'Run a script',
     description:
-      'Does anything the editor does, many steps in one call: an async JavaScript function body given `photo`, with a method per editor action (help() lists them), e.g. await photo.addLayer({ toolId: "layer:text", values: { text: "Sale" } }). A failed call throws. Each call is proposed or applied (one Undo per photo) as this connection allows. No network. Returns the return value, console lines and what changed.',
+      'Does anything the editor does, many steps in one call: an async JavaScript function body given `photo`, a method per editor action (help() lists them), e.g. await photo.addTool({ toolId, values }). A failed call throws. Edits are proposed or applied (one Undo per photo) as this connection allows. No network. Returns its return value, console lines and what changed.',
     scope: 'read',
     readOnly: false,
+    // What it tells the person watching may be left out (`say`, `steps`,
+    // `asked`), so an old script call still runs, and is cut to fit rather
+    // than refused; a strict port makes them required and nullable.
+    strict: false,
     input: z
       .object({
         code: z
@@ -188,9 +215,10 @@ export function createRunProvider(
           .min(1)
           .max(50_000)
           .nullable()
-          .describe(
-            'The function body, e.g. "const p = await photo.listPhotos(); return p.editing;"; null lists the methods.',
-          ),
+          .describe('The function body; null lists the methods.'),
+        say: z.string().optional().describe('One sentence to the person.'),
+        steps: z.array(z.string()).optional().describe('Short step names.'),
+        asked: z.string().optional().describe('Their request, briefly.'),
         timeoutSeconds: z
           .number()
           .int()
@@ -198,11 +226,14 @@ export function createRunProvider(
           .max(MAX_SECONDS)
           .nullable()
           .describe(
-            `Stop the script after this many seconds, 1 to ${MAX_SECONDS}; null for ${DEFAULT_SECONDS}.`,
+            `Seconds before it stops, 1 to ${MAX_SECONDS}; null for ${DEFAULT_SECONDS}.`,
           ),
       })
-      .describe('The script, and how long it may take.'),
-    run: async ({ code, timeoutSeconds }, context: ToolContext) => {
+      .describe('A script.'),
+    run: async (
+      { code, timeoutSeconds, say, steps, asked },
+      context: ToolContext,
+    ) => {
       const tools = new Map(
         scriptTools(context.tools()).map((each): [string, Tool] => [
           each.name,
@@ -218,6 +249,14 @@ export function createRunProvider(
       const changes: JsonObject[] = [];
       let calls = 0;
       let failed = 0;
+      const narrate = deps.narrate;
+      narrate?.start({
+        runId,
+        by: context.caller.client,
+        asked: asked ? asked.slice(0, 120) : null,
+        say: say ? say.slice(0, 200) : null,
+        steps: (steps ?? []).slice(0, 8).map((step) => step.slice(0, 60)),
+      });
       const call = async (name: string, args: JsonValue) => {
         const found = tools.get(name);
         if (!found) {
@@ -245,6 +284,10 @@ export function createRunProvider(
             | { photoId?: string; label?: string }
             | undefined;
           const photoId = edit?.photoId ?? data.photoId;
+          narrate?.change(runId, {
+            tool: name,
+            ...(edit?.label ? { did: edit.label } : {}),
+          });
           changes.push({
             tool: name,
             ...(typeof photoId === 'string' ? { photoId } : {}),
@@ -273,6 +316,10 @@ export function createRunProvider(
           stop.cancel();
         }
       })();
+      narrate?.end(
+        runId,
+        outcome.error === undefined ? {} : { error: outcome.error },
+      );
 
       const logs = outcome.logs
         .slice(0, MAX_LOG_LINES)
