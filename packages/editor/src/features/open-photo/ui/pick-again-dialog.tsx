@@ -11,7 +11,7 @@ import {
 } from '@photo/ui/components/dialog';
 import { useState } from 'react';
 
-import { hostWords } from '../../../shared/host';
+import { deviceTitle } from '../../../shared/host';
 import { useT } from '../../../shared/i18n';
 
 import { pickWorkPhoto, usePickAgainStore } from '../model/open-work';
@@ -41,7 +41,7 @@ export function PickAgainDialog() {
                 )
               : t(
                   '{device} keeps your layers, never a copy of your photo. Pick {name} again, and your layers go back on it.',
-                  { name, device: t(hostWords().device) },
+                  { name, device: t(deviceTitle()) },
                 )}
           </DialogDescription>
         </DialogHeader>
