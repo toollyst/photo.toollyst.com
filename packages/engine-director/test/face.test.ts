@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  changedSettings,
   FACE_TOOL,
   faceFlow,
   faceShapeOf,
@@ -88,6 +89,53 @@ describe('reshapeFace', () => {
       reshapeFace(more, { face: left, set: { chin: 100 } }, []),
     ).toBeNull();
     expect(reshapeFace(EMPTY, { face: left, set: {} }, [])).toBeNull();
+  });
+
+  it('smooths the skin in the same face layer, within 0–100, its texture kept unless asked', () => {
+    const shaped = after(
+      EMPTY,
+      reshapeFace(EMPTY, { face: left, set: { width: -20 } }, []),
+    );
+    const smooth = after(
+      shaped,
+      reshapeFace(shaped, { face: left, set: { skin: 40 } }, []),
+    );
+    expect(faceSteps(smooth)).toHaveLength(1);
+    const [step] = faceSteps(smooth);
+    expect(faceShapeOf(step)).toMatchObject({
+      width: -20,
+      skin: 40,
+      texture: 100,
+    });
+    expect(changedSettings(faceShapeOf(step))).toEqual({
+      width: -20,
+      skin: 40,
+    });
+    const softer = after(
+      smooth,
+      reshapeFace(
+        smooth,
+        { face: left, set: { texture: 70 }, by: { skin: -60 } },
+        [],
+      ),
+    );
+    expect(faceShapeOf(faceSteps(softer)[0])).toMatchObject({
+      skin: 0,
+      texture: 70,
+    });
+    expect(
+      reshapeFace(softer, { face: left, set: { texture: 170 } }, []),
+    ).not.toBeNull();
+    expect(
+      faceShapeOf(
+        faceSteps(
+          after(
+            softer,
+            reshapeFace(softer, { face: left, set: { texture: 170 } }, []),
+          ),
+        )[0],
+      ).texture,
+    ).toBe(100);
   });
 });
 

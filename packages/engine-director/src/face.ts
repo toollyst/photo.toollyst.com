@@ -2,6 +2,7 @@ import {
   type FaceShape,
   type FormValues,
   faceBox,
+  getLayerSpec,
   layerKindOf,
   valuesOf,
 } from '@photo/engine';
@@ -14,10 +15,11 @@ import type { Flow, PhotoPorts } from './flows';
 import { stepZone } from './read';
 
 /*
- * Reshaping a face as an edit. The face's points come from a model the
- * window runs (the `faces` port); the edit keeps them in a face layer under
- * every other layer (so text and shapes on top are not bent) and sets its
- * settings. A face that already has a layer is changed there.
+ * Reshaping a face and smoothing its skin as an edit. The face's points come
+ * from a model the window runs (the `faces` port); the edit keeps them in a
+ * face layer under every other layer (so text and shapes on top are not
+ * bent) and sets its settings. A face that already has a layer is changed
+ * there.
  */
 
 /** The face layer added by hand or by reshaping. */
@@ -36,6 +38,32 @@ export const FACE_SETTINGS: readonly (keyof FaceShape)[] = [
   'mouthWidth',
 ];
 
+/** The skin settings of a face layer: how much it is smoothed (0–100) and how much texture stays (0–100). */
+export type FaceSkin = { skin: number; texture: number };
+
+export const SKIN_SETTINGS: readonly (keyof FaceSkin)[] = ['skin', 'texture'];
+
+/** Every setting of a face layer: its shape and its skin. */
+export type FaceSettings = FaceShape & FaceSkin;
+
+const ALL_SETTINGS: readonly (keyof FaceSettings)[] = [
+  ...FACE_SETTINGS,
+  ...SKIN_SETTINGS,
+];
+
+/** A setting's default and range, from the face layer's spec. */
+function rangeOf(key: keyof FaceSettings) {
+  const spec = getLayerSpec('face')?.props[key];
+  return spec?.type === 'number'
+    ? { start: spec.default, min: spec.min ?? -100, max: spec.max ?? 100 }
+    : { start: 0, min: -100, max: 100 };
+}
+
+/** A face layer's settings when it is new: nothing changed. */
+export const FACE_DEFAULTS = Object.fromEntries(
+  ALL_SETTINGS.map((key) => [key, rangeOf(key).start]),
+) as FaceSettings;
+
 export const isFaceStep = (step: Pick<Step, 'toolId'> | undefined) =>
   !!step && layerKindOf(step.toolId) === 'face';
 
@@ -52,14 +80,25 @@ export function orderFaces(found: readonly number[][]): FoundFace[] {
     .sort((a, b) => a.box.x - b.box.x || a.box.y - b.box.y);
 }
 
-/** A face layer's settings as they are now. */
-export function faceShapeOf(step: Step): FaceShape {
+/** A face layer's settings as they are now: its shape and its skin. */
+export function faceShapeOf(step: Step): FaceSettings {
   const tool = getTool(step.toolId);
   const values = tool ? valuesOf(tool, step) : {};
   return Object.fromEntries(
-    FACE_SETTINGS.map((key) => [key, Number(values[key]) || 0]),
-  ) as FaceShape;
+    ALL_SETTINGS.map((key) => {
+      const value = Number(values[key]);
+      return [key, Number.isFinite(value) ? value : FACE_DEFAULTS[key]];
+    }),
+  ) as FaceSettings;
 }
+
+/** The settings that differ from a new face layer's. */
+export const changedSettings = (settings: FaceSettings) =>
+  Object.fromEntries(
+    ALL_SETTINGS.filter((key) => settings[key] !== FACE_DEFAULTS[key]).map(
+      (key) => [key, settings[key]],
+    ),
+  ) as Partial<FaceSettings>;
 
 const middle = (box: FoundFace['box']) => ({
   x: box.x + box.width / 2,
@@ -86,14 +125,16 @@ export function faceStepFor(
   });
 }
 
-const clampSetting = (n: number) =>
-  Math.round(Math.min(100, Math.max(-100, n)));
+const clampSetting = (key: keyof FaceSettings, n: number) => {
+  const { min, max } = rangeOf(key);
+  return Math.round(Math.min(max, Math.max(min, n)));
+};
 
 /**
  * Sets a face's settings: `set` to these values, `by` this much more than
- * they are (−100–100 each). In its face layer if it has one (its points
- * renewed), or in a new one under every other layer. The result is the face
- * layer's id; null when nothing would change.
+ * they are (shape −100–100, skin 0–100). In its face layer if it has one
+ * (its points renewed), or in a new one under every other layer. The result
+ * is the face layer's id; null when nothing would change.
  */
 export function reshapeFace(
   photo: PhotoDocument,
@@ -101,16 +142,18 @@ export function reshapeFace(
     face,
     set = {},
     by = {},
-  }: { face: FoundFace; set?: Partial<FaceShape>; by?: Partial<FaceShape> },
+  }: {
+    face: FoundFace;
+    set?: Partial<FaceSettings>;
+    by?: Partial<FaceSettings>;
+  },
   others: string[],
 ): Edit<string> | null {
   const step = faceStepFor(photo, face);
-  const now = step
-    ? faceShapeOf(step)
-    : (Object.fromEntries(FACE_SETTINGS.map((key) => [key, 0])) as FaceShape);
-  const next: Partial<FaceShape> = {};
-  for (const key of FACE_SETTINGS) {
-    const value = clampSetting((set[key] ?? now[key]) + (by[key] ?? 0));
+  const now = step ? faceShapeOf(step) : FACE_DEFAULTS;
+  const next: Partial<FaceSettings> = {};
+  for (const key of ALL_SETTINGS) {
+    const value = clampSetting(key, (set[key] ?? now[key]) + (by[key] ?? 0));
     if (value !== now[key]) next[key] = value;
   }
   if (!Object.keys(next).length) return null;
@@ -140,10 +183,14 @@ export type FacePorts = Pick<PhotoPorts, 'faces'>;
 
 /**
  * Finds the faces (the window's model) and reshapes face number `face`
- * (1 is the leftmost). The result is the face layer's id.
+ * (1 is the leftmost) or smooths its skin. The result is the face layer's id.
  */
 export async function faceFlow(
-  change: { face: number; set?: Partial<FaceShape>; by?: Partial<FaceShape> },
+  change: {
+    face: number;
+    set?: Partial<FaceSettings>;
+    by?: Partial<FaceSettings>;
+  },
   ports: FacePorts,
 ): Promise<Flow<string>> {
   const faces = orderFaces(await ports.faces());

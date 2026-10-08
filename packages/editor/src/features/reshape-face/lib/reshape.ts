@@ -1,20 +1,23 @@
-import type { FaceShape } from '@photo/engine';
-import { type Flow, faceFlow } from '@photo/engine-director';
+import { type FaceSettings, type Flow, faceFlow } from '@photo/engine-director';
 import { toast } from '@photo/ui/components/toast';
 
 import { commitFlow, photoPorts, usePhotoStore } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 
 /**
- * Reshapes face number `face` (1 is the leftmost) of a photo: `set` its
- * settings, or change them `by` this much (−100–100 each), in the face's own
- * layer under every other layer. Finds the faces with the model on this
- * device, downloading it the first time. The face layer's id, or null when
- * nothing changed (a toast says why).
+ * Reshapes face number `face` (1 is the leftmost) of a photo or smooths its
+ * skin: `set` its settings, or change them `by` this much (shape −100–100,
+ * skin 0–100), in the face's own layer under every other layer. Finds the
+ * faces with the model on this device, downloading it the first time. The
+ * face layer's id, or null when nothing changed (a toast says why).
  */
 export async function reshapeFace(
   photoId: string,
-  change: { face: number; set?: Partial<FaceShape>; by?: Partial<FaceShape> },
+  change: {
+    face: number;
+    set?: Partial<FaceSettings>;
+    by?: Partial<FaceSettings>;
+  },
 ): Promise<string | null> {
   const before = usePhotoStore.getState().photos[photoId];
   if (!before) return null;

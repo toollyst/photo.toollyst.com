@@ -49,7 +49,8 @@ export const tools = (photo: PhotoDocument) =>
 
 /**
  * A face's kept points (`facePoints`) for a face centred at `x`, `y` (0–1),
- * `size` wide: an oval outline, two eyes, lips and a nose, as a model finds them.
+ * `size` wide: an oval outline, two eyes, lips, a nose, brows and nostrils, as a
+ * model finds them.
  */
 export function faceAt(x: number, y: number, size = 0.3): number[] {
   const ring = (
@@ -72,5 +73,8 @@ export function faceAt(x: number, y: number, size = 0.3): number[] {
     ...ring(x, y + a * 0.65, a * 0.33, a * 0.1, 20, Math.PI),
     x,
     y + a * 0.15,
+    ...ring(x - a * 0.4, y - a * 0.6, a * 0.24, a * 0.05, 10, Math.PI),
+    ...ring(x + a * 0.4, y - a * 0.6, a * 0.24, a * 0.05, 10, 0),
+    ...ring(x, y + a * 0.25, a * 0.12, a * 0.05, 8, Math.PI),
   ].map((n) => Math.round(n * 10000) / 10000);
 }
