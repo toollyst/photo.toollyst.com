@@ -57,10 +57,11 @@ describe('what an agent reads', () => {
     // listed ones (docs/desktop-strategy.md §1, item 2).
     expect(listed).toBeLessThan(7_500);
     // Read once, when needed: the methods, one method, one element. The
-    // methods' list grows a line a tool (3 500 before arrange).
+    // methods' list grows a line a tool (3 500 before arrange, 3 600 before
+    // list_recent and open_recent).
     const help = async (topic: string | null) =>
       (await agent.call('help', { topic })).text.length;
-    expect(await help(null)).toBeLessThan(3_600);
+    expect(await help(null)).toBeLessThan(3_700);
     expect(await help('addLayer')).toBeLessThan(1_000);
     expect(await help('layer:shape')).toBeLessThan(6_000);
   });

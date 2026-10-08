@@ -29,7 +29,7 @@ export type PlaceProps = {
   /** The Home screen; `content` is the route's own (the web's site text). */
   home: { content: ReactNode };
   /** Home's top: the orb and the two ways in (desktop), the site's heading (web). */
-  'home-hero': Record<string, never>;
+  'home-hero': Record<never, never>;
   /** The editor for the open photo. */
   editor: { photoId: string };
   /** At the dock's end: the AI's orb on desktop, nothing on the web. */

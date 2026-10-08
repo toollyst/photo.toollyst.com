@@ -1,0 +1,174 @@
+import type { PhotoRef, PhotoSources } from '@photo/platform';
+
+/**
+ * A file handle as this needs it (the File System Access API): Chromium
+ * browsers have them; the permission calls are not in every DOM typing yet.
+ */
+export type PhotoHandle = Pick<FileSystemFileHandle, 'kind' | 'name'> & {
+  getFile(): Promise<File>;
+  queryPermission?(descriptor: { mode: 'read' }): Promise<PermissionState>;
+  requestPermission?(descriptor: { mode: 'read' }): Promise<PermissionState>;
+};
+
+/** Where the handles are kept between visits: IndexedDB in the browser. */
+export type HandleStore = {
+  get(ref: PhotoRef): Promise<PhotoHandle | undefined>;
+  set(ref: PhotoRef, handle: PhotoHandle): Promise<void>;
+  delete(ref: PhotoRef): Promise<void>;
+};
+
+const DATABASE = 'toollyst-photo-sources';
+const STORE = 'handles';
+
+/** Handles in IndexedDB, which keeps them (structured clone) across visits. */
+export function createIndexedDbHandleStore(): HandleStore {
+  let database: Promise<IDBDatabase> | null = null;
+  const open = () => {
+    database ??= new Promise((resolve, reject) => {
+      const request = indexedDB.open(DATABASE, 1);
+      request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    return database;
+  };
+  const run = async <T>(
+    mode: IDBTransactionMode,
+    action: (store: IDBObjectStore) => IDBRequest<T>,
+  ): Promise<T> => {
+    const store = (await open()).transaction(STORE, mode).objectStore(STORE);
+    return new Promise((resolve, reject) => {
+      const request = action(store);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  };
+  return {
+    get: (ref) => run('readonly', (store) => store.get(ref)),
+    set: async (ref, handle) => {
+      await run('readwrite', (store) => store.put(handle, ref));
+    },
+    delete: async (ref) => {
+      await run('readwrite', (store) => store.delete(ref));
+    },
+  };
+}
+
+type Picker = (options: {
+  multiple: boolean;
+  types: { description: string; accept: Record<string, string[]> }[];
+}) => Promise<PhotoHandle[]>;
+
+/** The page's File System Access picker, where the browser has one. */
+const pagePicker = (): Picker | null => {
+  if (typeof window === 'undefined') return null;
+  const picker = (window as { showOpenFilePicker?: Picker }).showOpenFilePicker;
+  return picker ? picker.bind(window) : null;
+};
+
+type DropItem = DataTransferItem & {
+  getAsFileSystemHandle?(): Promise<PhotoHandle | null>;
+};
+
+const isFileHandle = (handle: unknown): handle is PhotoHandle =>
+  !!handle && (handle as PhotoHandle).kind === 'file';
+
+/**
+ * Photos in a browser: where it has file handles (Chromium), a photo picked
+ * with its picker, dropped or opened with the installed app is found again
+ * by its handle, kept in IndexedDB; reading it after a visit asks the
+ * person once more, unless they let the site always read it. Elsewhere
+ * (Safari, Firefox, pasted pictures) nothing is remembered. No copy of a
+ * photo is kept either way.
+ */
+export function createWebPhotoSources({
+  store = createIndexedDbHandleStore(),
+  picker = pagePicker,
+}: {
+  store?: HandleStore;
+  picker?: () => Picker | null;
+} = {}): PhotoSources & {
+  /** Ties a file to the handle it came from (the installed app's launch queue). */
+  hold(file: File, handle: PhotoHandle): void;
+} {
+  const held = new WeakMap<File, PhotoHandle>();
+  const hold = (file: File, handle: PhotoHandle) => held.set(file, handle);
+  const fromHandle = async (handle: PhotoHandle) => {
+    const file = await handle.getFile();
+    hold(file, handle);
+    return file;
+  };
+  const allowed = async (handle: PhotoHandle) =>
+    !handle.queryPermission ||
+    (await handle.queryPermission({ mode: 'read' })) === 'granted';
+  return {
+    hold,
+    async pick({ extensions, multiple }) {
+      const show = picker();
+      if (!show) return null;
+      try {
+        const handles = await show({
+          multiple,
+          types: [{ description: 'Photos', accept: { 'image/*': extensions } }],
+        });
+        return await Promise.all(handles.map(fromHandle));
+      } catch (error) {
+        // The person closed the picker.
+        if ((error as Error).name === 'AbortError') return [];
+        throw error;
+      }
+    },
+    dropped(transfer) {
+      const files = [...transfer.files];
+      // Asked for now, while the drop lasts; read once it has.
+      const handles = [...transfer.items]
+        .filter((item) => item.kind === 'file')
+        .map((item) =>
+          Promise.resolve((item as DropItem).getAsFileSystemHandle?.()).catch(
+            () => null,
+          ),
+        );
+      return Promise.all(handles).then((found) => {
+        for (const [index, handle] of found.entries()) {
+          const file = files[index];
+          if (file && isFileHandle(handle) && handle.name === file.name) {
+            hold(file, handle);
+          }
+        }
+        return files;
+      });
+    },
+    async remember(file) {
+      const handle = held.get(file);
+      if (!handle) return null;
+      const ref = crypto.randomUUID();
+      try {
+        await store.set(ref, handle);
+      } catch {
+        return null;
+      }
+      return ref;
+    },
+    async open(ref) {
+      const handle = await store.get(ref).catch(() => undefined);
+      if (!handle) return 'missing';
+      if (!(await allowed(handle))) return 'needs-permission';
+      try {
+        return await handle.getFile();
+      } catch (error) {
+        return (error as Error).name === 'NotAllowedError'
+          ? 'needs-permission'
+          : 'missing';
+      }
+    },
+    async request(ref) {
+      const handle = await store.get(ref).catch(() => undefined);
+      if (!handle) return false;
+      if (!handle.requestPermission) return true;
+      return (await handle.requestPermission({ mode: 'read' })) === 'granted';
+    },
+    async forget(ref) {
+      await store.delete(ref).catch(() => {});
+    },
+  };
+}

@@ -58,6 +58,16 @@ export {
   useRenderedDocument,
   zoneSpans,
 } from './entities/photo';
+// Works: what was done to each photo, kept without the photo (Home's Recent).
+export {
+  editedText,
+  loadWorks,
+  useWorksStore,
+  type Work,
+  type WorkSource,
+  whenText,
+  worksKept,
+} from './entities/work';
 // What several panels do with them.
 export {
   AddLayerMenu,
@@ -171,6 +181,7 @@ export {
   useReplayStore,
 } from './features/making';
 export {
+  CANVAS_PRESETS,
   CANVAS_SIZES,
   type CanvasBackground,
   type CanvasSpec,
@@ -184,10 +195,15 @@ export {
   openPhotosFromPicker,
   openPsd,
   openSvg,
+  openWork,
   PhotoDropzone,
+  PickAgainDialog,
   type PsdOpened,
+  pickPhotoFiles,
   putSvgOnPhoto,
   svgAssets,
+  useNewCanvasStore,
+  type WorkOpening,
 } from './features/open-photo';
 export { useHistoryStore } from './features/photo-history';
 export {
@@ -235,6 +251,15 @@ export {
   ToolForm,
 } from './features/step-form';
 export { UndoRedoButtons } from './features/undo-redo';
+export {
+  forgetWork,
+  migratePhotoHistory,
+  noteEditedBy,
+  setWorksKept,
+  useWorkSaveState,
+  useWorkSaveText,
+  type WorkSaveState,
+} from './features/works';
 export {
   isPaneShown,
   showCanvas,

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
-import { openPhotoFiles } from '../model/open-photos';
+import { openDroppedFiles } from '../model/open-photos';
 
 export const hasFiles = (event: React.DragEvent) =>
   event.dataTransfer.types.includes('Files');
@@ -69,7 +69,7 @@ export function FileDropArea({
         // A drop zone inside already opened the files.
         if (event.defaultPrevented) return;
         event.preventDefault();
-        void openPhotoFiles(event.dataTransfer.files);
+        void openDroppedFiles(event.dataTransfer);
       }}
     >
       {children}

@@ -51,6 +51,9 @@ export const editorPhoto: Messages = {
   // Also a blend mode's name in the engine: one Korean has to do for both.
   'Screen {{canvas-size}}': '화면',
   'Instagram post': 'Instagram 게시물',
+  'Instagram story': 'Instagram 스토리',
+  Square: '정사각형',
+  'A4 print': 'A4 인쇄',
   'Instagram portrait': 'Instagram 세로',
   'Story / Reels': '스토리 / 릴스',
   'YouTube thumbnail': 'YouTube 썸네일',

@@ -6,6 +6,7 @@ import type {
   FileSaver,
   FileStore,
   OpenedFiles,
+  PhotoSources,
   Platform,
   Settings,
   WindowCapture,
@@ -35,6 +36,8 @@ export const clipboard = (): Clipboard => get().clipboard;
 export const documents = (): DocumentFiles => get().documents;
 /** Files the system asks the editor to open. */
 export const opened = (): OpenedFiles => get().opened;
+/** Where the person's photos are, to open a work's photo again (never a copy). */
+export const photoSources = (): PhotoSources => get().photos;
 /** The app's own menu bar; null where there is none (the web). */
 export const appMenu = (): AppMenu | null => get().menu ?? null;
 

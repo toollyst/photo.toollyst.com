@@ -264,6 +264,12 @@ const CAPABILITIES: {
   { what: 'duplicate a photo', tool: 'duplicate_photo' },
   { what: 'rename a photo', tool: 'rename_photo' },
   {
+    what: 'find a work edited before, by name or day',
+    tool: 'list_recent',
+    names: ['name', 'limit'],
+  },
+  { what: 'open a work edited before', tool: 'open_recent', names: ['workId'] },
+  {
     what: 'look at a photo, or a part of it',
     tool: 'render_photo',
     names: ['longestSide', 'region'],

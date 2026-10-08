@@ -28,6 +28,7 @@ import type {
   CheckDeps,
   DocumentDeps,
   PhotoView,
+  RecentWork,
   RenderDeps,
   RunDeps,
   SavedRecipe,
@@ -68,6 +69,11 @@ export type MemoryWindow = DocumentDeps &
     page: 'start' | 'samples';
     shownWindows: Record<string, boolean>;
     renamed: Record<string, string>;
+    /**
+     * Works edited before, newest first; one whose photo the device can't
+     * find (`lost`) makes the app ask the person.
+     */
+    recent: (RecentWork & { lost?: boolean })[];
   };
 
 const WINDOWS = [
@@ -114,6 +120,63 @@ export function createMemoryWindow(
     page: 'start',
     shownWindows: {},
     renamed: {},
+    recent: [
+      {
+        id: 'work-rooftop',
+        name: 'rooftop.jpg',
+        editedAt: Date.now() - 86_400_000,
+        editedBy: 'Claude',
+        width: 4000,
+        height: 3000,
+        open: false,
+        photo: 'file',
+      },
+      {
+        id: 'work-menu',
+        name: 'Spring menu',
+        editedAt: Date.now() - 3 * 86_400_000,
+        editedBy: null,
+        width: 1080,
+        height: 1350,
+        open: false,
+        photo: 'canvas',
+      },
+      {
+        id: 'work-pasted',
+        name: 'image.png',
+        editedAt: Date.now() - 9 * 86_400_000,
+        editedBy: null,
+        width: 800,
+        height: 600,
+        open: false,
+        photo: 'file',
+        lost: true,
+      },
+    ],
+    async recentWorks() {
+      return window.recent.map(({ lost: _, ...work }) => ({
+        ...work,
+        open: open.includes(work.id),
+      }));
+    },
+    async openRecent(_context, workId) {
+      const work = window.recent.find((each) => each.id === workId);
+      if (!work) throw new Error(`There is no work ${workId}.`);
+      if (work.lost) {
+        return { waiting: 'The person is asked to pick the photo again.' };
+      }
+      if (!open.includes(work.id)) {
+        open.push(work.id);
+        committed.set(work.id, EMPTY);
+        canvases.set(work.id, {
+          width: work.width,
+          height: work.height,
+          color: '#808080',
+        });
+      }
+      window.activeId = work.id;
+      return { photoId: work.id };
+    },
     maxSize: 2048,
     workspace: (): WorkspaceView => ({
       view: 'pro',

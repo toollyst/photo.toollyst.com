@@ -55,10 +55,13 @@ export const pathsIn = (argv: string[]) =>
 export function startOpenFiles({
   showWindow,
   allowDocument,
+  allowPhoto,
 }: {
   showWindow: () => void;
   /** A project the person opened may be saved back where it is. */
   allowDocument: (path: string) => void;
+  /** A file the person opened may be opened again from where it is. */
+  allowPhoto: (path: string) => void;
 }) {
   let listener: WebContents | null = null;
   let kept: OpenedFile[][] = [];
@@ -81,11 +84,13 @@ export function startOpenFiles({
           const extension = extname(path).toLowerCase();
           const project = extension === PROJECT_EXTENSION;
           if (project) allowDocument(path);
+          allowPhoto(path);
           return {
             name: basename(path),
             type: TYPES[extension] ?? '',
             data: new Uint8Array(await readFile(path)),
-            ...(project ? { path } : {}),
+            path,
+            ...(project ? { document: true } : {}),
           };
         } catch {
           return null;

@@ -24,9 +24,12 @@ import {
 import {
   duplicatePhoto,
   layerFrame,
+  loadWorks,
   newCanvas,
+  noteEditedBy,
   openPhotoFiles,
   openSvg,
+  openWork,
   photoPorts,
   proposedDocument,
   recipeLink,
@@ -156,6 +159,8 @@ const documentDeps: DocumentDeps = {
             }
           : edit,
       );
+      // Recent says so: "Edited with Claude".
+      noteEditedBy(photoId, context.caller.client.name);
       return 'applied';
     }
     useProposalStore
@@ -229,6 +234,37 @@ const documentDeps: DocumentDeps = {
       title: `${context.caller.client.name} renamed a photo`,
       description: `${shortenMiddle(before ?? '')} is now ${shortenMiddle(name.trim())}.`,
     });
+  },
+  async recentWorks() {
+    const { photos } = usePhotoStore.getState();
+    return (await loadWorks()).map((work) => ({
+      id: work.id,
+      name: work.name,
+      editedAt: work.updatedAt,
+      editedBy: work.editedBy,
+      width: work.width,
+      height: work.height,
+      open: Boolean(photos[work.id]),
+      photo: work.source.kind,
+    }));
+  },
+  async openRecent(context, workId) {
+    const opened = await openWork(workId);
+    if ('problem' in opened) throw new Error(opened.problem);
+    if ('pick' in opened) {
+      return {
+        waiting:
+          opened.pick === 'missing'
+            ? 'The photo isn’t where it was. The app asks the person to pick it again.'
+            : 'This device kept only the settings, not the photo. The app asks the person to pick it again.',
+      };
+    }
+    toast.add({
+      title: `${context.caller.client.name} opened a recent work`,
+      description: `${shortenMiddle(usePhotoStore.getState().photos[opened.opened]?.name ?? '')} is open in the editor.`,
+    });
+    showCanvas();
+    return { photoId: opened.opened };
   },
   async newCanvas(context, spec) {
     const photoId = await newCanvas(spec);

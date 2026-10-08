@@ -11,6 +11,8 @@ import type {
   FileStore,
   OpenedFiles,
   PairedAgent,
+  PhotoRef,
+  PhotoSources,
   Settings,
 } from '@photo/platform';
 import { openedFilesQueue } from '@photo/platform';
@@ -271,4 +273,90 @@ export function createMemoryOpenedFiles(): {
 } {
   const { opened, deliver } = openedFilesQueue();
   return { opened, open: deliver };
+}
+
+/**
+ * Photos on a pretend disk: `opened` stands in for the person picking,
+ * dropping or the system opening a photo kept there, which the app can find
+ * again; `change`, `remove` and `revoke` for what happens to it meanwhile.
+ * A file the disk doesn't hold (a pasted picture) is never remembered.
+ */
+export function createMemoryPhotoSources(): {
+  sources: PhotoSources;
+  opened(name: string, data: Uint8Array): Promise<File>;
+  change(file: File, data: Uint8Array): Promise<void>;
+  remove(file: File): Promise<void>;
+  revoke(file: File): Promise<void>;
+} {
+  type Entry = {
+    name: string;
+    data: Uint8Array;
+    modified: number;
+    allowed: boolean;
+  };
+  const disk = new Map<string, Entry>();
+  const pathOf = new WeakMap<File, string>();
+  const remembered = new Map<PhotoRef, string>();
+  let paths = 0;
+  let clock = 0;
+  const entryOf = (file: File) => {
+    const path = pathOf.get(file);
+    return path ? disk.get(path) : undefined;
+  };
+  const found = (ref: PhotoRef) => {
+    const path = remembered.get(ref);
+    return path ? disk.get(path) : undefined;
+  };
+  return {
+    sources: {
+      pick: async () => null,
+      dropped: async (transfer) => [...transfer.files],
+      async remember(file) {
+        const path = pathOf.get(file);
+        if (!path || !disk.has(path)) return null;
+        const ref = `memory-photo-${crypto.randomUUID()}`;
+        remembered.set(ref, path);
+        return ref;
+      },
+      async open(ref) {
+        const entry = found(ref);
+        if (!entry) return 'missing';
+        if (!entry.allowed) return 'needs-permission';
+        return new File([entry.data as Uint8Array<ArrayBuffer>], entry.name, {
+          lastModified: entry.modified,
+        });
+      },
+      async request(ref) {
+        const entry = found(ref);
+        if (!entry) return false;
+        entry.allowed = true;
+        return true;
+      },
+      async forget(ref) {
+        remembered.delete(ref);
+      },
+    },
+    async opened(name, data) {
+      const path = `/photos/${++paths}/${name}`;
+      const modified = ++clock;
+      disk.set(path, { name, data, modified, allowed: true });
+      const file = new File([data as Uint8Array<ArrayBuffer>], name, {
+        lastModified: modified,
+      });
+      pathOf.set(file, path);
+      return file;
+    },
+    async change(file, data) {
+      const entry = entryOf(file);
+      if (entry) Object.assign(entry, { data, modified: ++clock });
+    },
+    async remove(file) {
+      const path = pathOf.get(file);
+      if (path) disk.delete(path);
+    },
+    async revoke(file) {
+      const entry = entryOf(file);
+      if (entry) entry.allowed = false;
+    },
+  };
 }

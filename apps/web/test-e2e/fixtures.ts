@@ -664,6 +664,8 @@ export const test = base.extend<{
   outlineFonts: string[];
   /** Keep the guided tour's first-visit start; off so it never covers other tests. */
   firstVisit: boolean;
+  /** Pickers are the page's file input, whatever the browser has. */
+  filePicker: undefined;
   tourSeen: undefined;
   /**
    * The view a test starts in. Most tests drive Pro's windows; `null` keeps
@@ -712,6 +714,17 @@ export const test = base.extend<{
         (route) =>
           route.fulfill({ contentType: 'image/png', body: makePng(240, 180) }),
       );
+      await use(undefined);
+    },
+    { auto: true },
+  ],
+  filePicker: [
+    async ({ context }, use) => {
+      // Picking goes through the page's file input, which Playwright's
+      // `filechooser` answers (the File System Access picker it can't).
+      await context.addInitScript(() => {
+        delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker;
+      });
       await use(undefined);
     },
     { auto: true },

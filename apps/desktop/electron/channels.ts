@@ -18,6 +18,12 @@ export const CHANNELS = {
     /** window → main: it listens now; send what was kept. */
     listening: 'opened:listening',
   },
+  photos: {
+    /** window → main: remember a photo's path (read by the preload script). */
+    remember: 'photos:remember',
+    open: 'photos:open',
+    forget: 'photos:forget',
+  },
   writeClipboard: 'clipboard:write',
   captureWindow: 'window:capture',
   /** main → window: a command from the menu bar. */

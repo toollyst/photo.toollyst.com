@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { setPhotoOrigin } from '../../../entities/photo';
 import { msg, translate } from '../../../shared/i18n';
 
 import { openPhotoFiles } from './open-photos';
@@ -87,6 +88,29 @@ export const CANVAS_SIZES: CanvasSizeGroup[] = [
   },
 ];
 
+/**
+ * The sizes the studio's New canvas offers (design 02), and Custom: posts
+ * and stories, a square, print at 300 dpi, a screen. `dpi` when it is for
+ * print.
+ */
+export const CANVAS_PRESETS: (CanvasSize & { dpi?: number })[] = [
+  {
+    id: 'instagram-post',
+    label: msg('Instagram post'),
+    width: 1080,
+    height: 1350,
+  },
+  {
+    id: 'instagram-story',
+    label: msg('Instagram story'),
+    width: 1080,
+    height: 1920,
+  },
+  { id: 'square', label: msg('Square'), width: 1080, height: 1080 },
+  { id: 'a4', label: msg('A4 print'), width: 2480, height: 3508, dpi: 300 },
+  { id: 'screen', label: msg('Screen'), width: 1920, height: 1080 },
+];
+
 /** The longest side a canvas may have, in pixels. */
 export const MAX_CANVAS_SIDE = 8192;
 
@@ -120,6 +144,22 @@ export function canvasProblem({
   return null;
 }
 
+/** A blank canvas's picture: one color, or clear. */
+export async function blankCanvas(
+  width: number,
+  height: number,
+  background: CanvasBackground,
+): Promise<Blob> {
+  const canvas = new OffscreenCanvas(width, height);
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error(translate('This device can’t draw a canvas.'));
+  if (background !== 'transparent') {
+    context.fillStyle = background;
+    context.fillRect(0, 0, width, height);
+  }
+  return canvas.convertToBlob({ type: 'image/png' });
+}
+
 /**
  * Makes a blank canvas and opens it as a photo. Returns its photo id, or
  * null when it couldn't open (the person is told why).
@@ -128,19 +168,19 @@ export async function newCanvas(spec: CanvasSpec): Promise<string | null> {
   const problem = canvasProblem(spec);
   if (problem) throw new Error(problem);
   const { width, height, background } = spec;
-  const canvas = new OffscreenCanvas(width, height);
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error(translate('This device can’t draw a canvas.'));
-  if (background !== 'transparent') {
-    context.fillStyle = background;
-    context.fillRect(0, 0, width, height);
-  }
-  const blob = await canvas.convertToBlob({ type: 'image/png' });
+  const blob = await blankCanvas(width, height, background);
   const base = (spec.name?.trim() || 'Canvas').replace(/[\\/:*?"<>|]/g, '-');
   const file = new File([blob], `${base} ${width}×${height}.png`, {
     type: 'image/png',
   });
   const [id] = await openPhotoFiles([file]);
+  // Made here, so made again: its work keeps no picture of it.
+  if (id) {
+    setPhotoOrigin(id, {
+      kind: 'canvas',
+      background: background === 'transparent' ? null : background,
+    });
+  }
   return id ?? null;
 }
 

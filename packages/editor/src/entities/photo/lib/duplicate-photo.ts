@@ -1,5 +1,6 @@
 import { copySteps } from '@photo/engine-director';
 
+import { photoOrigin, setPhotoOrigin } from '../model/origins';
 import { usePhotoStore } from '../model/store';
 import { createPhoto } from './create-photo';
 
@@ -29,6 +30,9 @@ export async function duplicatePhoto(photoId: string): Promise<string> {
     [{ ...copy, steps: copied.steps, groups: copied.groups ?? {} }],
     { open: false },
   );
+  // The same photo underneath: its work finds it where the original's does.
+  const origin = photoOrigin(photoId);
+  if (origin) setPhotoOrigin(copy.id, origin);
   usePhotoStore.getState().openPhoto(copy.id);
   return copy.id;
 }

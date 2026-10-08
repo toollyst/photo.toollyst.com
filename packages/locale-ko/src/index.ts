@@ -6,6 +6,7 @@
 import { distributionWeb } from './distribution-web';
 import { editorCanvas } from './editor-canvas';
 import { editorForms } from './editor-forms';
+import { editorHome } from './editor-home';
 import { editorLayers } from './editor-layers';
 import { editorPhoto } from './editor-photo';
 import { editorPhotos } from './editor-photos';
@@ -25,6 +26,7 @@ export type { Messages } from './messages';
 export const koSets = {
   'editor-shell': editorShell,
   'editor-photo': editorPhoto,
+  'editor-home': editorHome,
   'editor-forms': editorForms,
   'editor-recipes': editorRecipes,
   'editor-canvas': editorCanvas,

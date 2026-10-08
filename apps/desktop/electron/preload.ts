@@ -3,7 +3,7 @@
 // and no Electron.
 import type { AgentSessions, AppCommand } from '@photo/platform';
 import type { DesktopBridge, OpenedFile } from '@photo/platform-desktop';
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
 import { CHANNELS, type SessionCall, type SessionReply } from './channels';
 
@@ -38,6 +38,21 @@ const bridge: DesktopBridge = {
     ipcRenderer.invoke(CHANNELS.saveFile, fileName, data),
   saveDocument: (fileName, data, path) =>
     ipcRenderer.invoke(CHANNELS.saveDocument, fileName, data, path),
+  photos: {
+    // A dropped or picked file's path is read here, never named by the
+    // window; otherwise only a path the app itself opened (main checks).
+    remember(file, openedPath) {
+      const picked = webUtils.getPathForFile(file);
+      if (picked) {
+        return ipcRenderer.invoke(CHANNELS.photos.remember, picked, 'picked');
+      }
+      return openedPath
+        ? ipcRenderer.invoke(CHANNELS.photos.remember, openedPath, 'opened')
+        : Promise.resolve(null);
+    },
+    open: (path) => ipcRenderer.invoke(CHANNELS.photos.open, path),
+    forget: (path) => ipcRenderer.invoke(CHANNELS.photos.forget, path),
+  },
   writeClipboard: (text) => ipcRenderer.invoke(CHANNELS.writeClipboard, text),
   onMenuCommand(listener) {
     menuListeners.add(listener);

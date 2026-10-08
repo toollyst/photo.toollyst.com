@@ -42,6 +42,7 @@ import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '../../../shared/lib/image';
 
 import { forgetAssets } from './assets';
+import { forgetPhotoOrigin } from './origins';
 import { cancelPipeline, flushPipeline, schedulePipeline } from './pipeline';
 import type {
   EditNote,
@@ -567,6 +568,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       for (const other of Object.values(get().photos)) {
         if (stepRefs(other.steps).includes(photoId)) schedulePipeline(other.id);
       }
+      forgetPhotoOrigin(photoId);
     },
 
     renamePhoto: (photoId, name) => {
