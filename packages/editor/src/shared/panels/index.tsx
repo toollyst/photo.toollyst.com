@@ -122,11 +122,25 @@ export function windowPanels(): WindowPanel[] {
 export const mobileTabs = (): PanelDefinition[] =>
   registered.filter((panel) => panel.mobileTab);
 
-/** What a place shows: the first registered panel that fills it. */
+/** Places that are layers: every panel that fills one draws, in order. */
+const STACKED: ReadonlySet<PlaceName> = new Set(['overlay']);
+
+/**
+ * What a place shows: the first registered panel that fills it, or, for a
+ * layer over the editor (`overlay`), each of them in order.
+ */
 export function Place<P extends PlaceName>({
   name,
   ...props
 }: { name: P } & PlaceProps[P]) {
+  if (STACKED.has(name)) {
+    return registered.map((panel) => {
+      const Layer = panel.places[name] as
+        | ComponentType<Record<string, unknown>>
+        | undefined;
+      return Layer ? <Layer key={panel.id} {...props} /> : null;
+    });
+  }
   const panel = registered.find((candidate) => candidate.places[name]);
   const Component = panel?.places[name] as
     | ComponentType<Record<string, unknown>>
