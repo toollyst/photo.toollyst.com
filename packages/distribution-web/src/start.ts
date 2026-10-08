@@ -21,6 +21,13 @@ export function startWebDistribution({
   useNavigate,
 }: WebRouter) {
   registerPlatform(createWebPlatform());
-  registerHost({ Link, Image, useNavigate, locales: LOCALES });
+  registerHost({
+    Link,
+    Image,
+    useNavigate,
+    locales: LOCALES,
+    // `pnpm dev`: the assets checkout (scripts/assets-server.mjs).
+    assets: process.env.NEXT_PUBLIC_ASSETS_URL || undefined,
+  });
   setScript(Script);
 }

@@ -1,8 +1,9 @@
 import { openProject, usePhotoStore } from '../../../entities/photo';
 import { cdnConfig } from '../../../shared/config/cdn';
+import { hostAssets } from '../../../shared/host';
 
 /** Where the samples are: a list and, beside it, each one's project file and picture. */
-const FOLDER = `${cdnConfig.assets}/photo/samples`;
+const folder = () => `${hostAssets() ?? cdnConfig.assets}/photo/samples`;
 
 /** A sample on the assets CDN: a project file that keeps how it was made. */
 export type SampleEntry = {
@@ -23,7 +24,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 /** A file name beside the list, never an address elsewhere. */
 const beside = (value: unknown) =>
   typeof value === 'string' && /^[\w.-]+$/.test(value)
-    ? `${FOLDER}/${value}`
+    ? `${folder()}/${value}`
     : null;
 
 /** One entry of the list as kept (`samples.json`); null for anything else. */
@@ -50,7 +51,7 @@ export function readSampleEntry(kept: unknown): SampleEntry | null {
 
 /** The samples on the assets CDN, in the list's order. Throws when it can't be read. */
 export async function loadSampleCatalog(): Promise<SampleEntry[]> {
-  const response = await fetch(`${FOLDER}/samples.json`);
+  const response = await fetch(`${folder()}/samples.json`);
   if (!response.ok) throw new Error('The samples could not be loaded.');
   const kept: unknown = await response.json();
   const list =

@@ -19,7 +19,9 @@ export const cdnConfig = {
   agPsd: 'https://cdn.jsdelivr.net/npm/ag-psd@31.0.2/+esm',
   /**
    * Our own images (sample photos and their results), from the public
-   * toollyst/assets repository through jsDelivr. Bump the tag to publish new files.
+   * toollyst/assets repository through jsDelivr. Bump the tag to publish new
+   * files. A host may serve them from elsewhere (`Host.assets`: the assets
+   * checkout in development).
    */
   assets: 'https://cdn.jsdelivr.net/gh/toollyst/assets@v2',
 } as const;
