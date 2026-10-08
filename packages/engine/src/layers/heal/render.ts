@@ -8,6 +8,8 @@ import type { heal } from './spec';
 
 /** Pixels around the stroke whose color the healing meets. */
 const EDGE = 2;
+/** Brush alpha (0–255) at or below which a pixel is left as it is. */
+const FAINT = 2;
 /** How far spot healing looks for a source, in brush sizes each way. */
 const SEARCH = 4;
 
@@ -30,7 +32,9 @@ export const renderHeal: LayerRenderer<typeof heal.props> = (
       retouch.erase(box, coverage);
       continue;
     }
-    const hole = alphaOf(coverage);
+    // The faintest edge of a soft brush shows nothing: it counts as the
+    // ring whose color the healing meets.
+    const hole = alphaOf(coverage, FAINT);
     let shift = strokeShift(stroke, width, height);
     if (!shift) {
       // Spot healing: look around the stroke for a source.
