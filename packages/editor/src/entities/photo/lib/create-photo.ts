@@ -1,5 +1,6 @@
 import { renderEngine, type Size } from '@photo/engine';
 import { createImageAsset } from '../../../shared/lib/image';
+import { provideModelsToEngine } from '../../../shared/models';
 
 import type { Photo } from '../model/types';
 
@@ -19,6 +20,8 @@ export async function createPhoto(
   name: string,
 ): Promise<CreatedPhoto> {
   const id = crypto.randomUUID();
+  // Its layers may need a model (the subject, …): the worker asks the store.
+  provideModelsToEngine();
   let info: Awaited<ReturnType<typeof renderEngine.open>>;
   try {
     info = await renderEngine.open(id, blob);

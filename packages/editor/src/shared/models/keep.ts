@@ -1,6 +1,8 @@
 import {
+  canRun,
   currentModel,
   MODEL_ITEMS,
+  type ModelAbilities,
   type ModelEntry,
   type ModelItem,
   modelBytes,
@@ -8,6 +10,7 @@ import {
   modelFolder,
   modelItem,
   modelPath,
+  renderEngine,
 } from '@photo/engine';
 import { create } from 'zustand';
 
@@ -64,15 +67,38 @@ async function isKept(model: ModelEntry): Promise<boolean> {
   return found.every(Boolean);
 }
 
+let abilities: Promise<ModelAbilities> | null = null;
+
+/** What this device can run: WebGPU with room for large graphs (the worker checks the same). */
+export function deviceAbilities(): Promise<ModelAbilities> {
+  abilities ??= (async () => {
+    const gpu = (
+      navigator as {
+        gpu?: {
+          requestAdapter(): Promise<{
+            limits: { maxStorageBuffersPerShaderStage: number };
+          } | null>;
+        };
+      }
+    ).gpu;
+    const adapter = await gpu?.requestAdapter().catch(() => null);
+    return {
+      webgpu: (adapter?.limits.maxStorageBuffersPerShaderStage ?? 0) >= 8,
+    };
+  })();
+  return abilities;
+}
+
 /** Every item's state on this device, in list order. */
 export async function modelStates(): Promise<ModelState[]> {
+  const can = await deviceAbilities();
   return Promise.all(
     MODEL_ITEMS.map(async (item) => {
       const onDevice: ModelEntry[] = [];
       for (const model of item.models) {
         if (await isKept(model)) onDevice.push(model);
       }
-      const current = currentModel(item);
+      const current = currentModel(item, can);
       return {
         item,
         current,
@@ -154,12 +180,15 @@ const itemOf = (id: string) => {
  */
 export async function modelFor(
   id: string,
+  can?: ModelAbilities,
 ): Promise<{ model: ModelEntry; bytes: Uint8Array[] }> {
   const item = itemOf(id);
-  let model = currentModel(item);
+  const abilities = can ?? (await deviceAbilities());
+  let model = currentModel(item, abilities);
   if (!(await isKept(model))) {
-    for (const earlier of item.models.slice(1)) {
-      if (await isKept(earlier)) {
+    const after = item.models.slice(item.models.indexOf(model) + 1);
+    for (const earlier of after) {
+      if (canRun(earlier, abilities) && (await isKept(earlier))) {
         model = earlier;
         break;
       }
@@ -170,16 +199,18 @@ export async function modelFor(
 
 /** Downloads an item's current model, if it is not on this device yet. */
 export async function downloadModel(id: string): Promise<void> {
-  await download(currentModel(itemOf(id)));
+  await download(currentModel(itemOf(id), await deviceAbilities()));
 }
 
 /** Downloads an item's current model, then removes the ones it replaced. */
 export async function updateModel(id: string): Promise<void> {
   const item = itemOf(id);
-  await download(currentModel(item));
-  for (const earlier of item.models.slice(1)) {
+  const current = currentModel(item, await deviceAbilities());
+  await download(current);
+  for (const earlier of item.models.slice(item.models.indexOf(current) + 1)) {
     await files().remove(`${modelFolder(item.id)}/${earlier.id}`);
   }
+  renderEngine.forgetModel(item.id);
 }
 
 /** Removes an item's models from this device; it downloads again when next needed. */
@@ -188,9 +219,18 @@ export async function removeModel(id: string): Promise<void> {
   pending.get(item.id)?.stop.abort();
   await files().remove(modelFolder(item.id));
   note(item.id, null);
+  renderEngine.forgetModel(item.id);
 }
 
 /** Stops an item's download in progress. */
 export function cancelModelDownload(id: string) {
   pending.get(id)?.stop.abort();
+}
+
+/** Lets the render worker's layers get their models here, as the window's do. */
+export function provideModelsToEngine() {
+  renderEngine.provideModels(async (item, can) => {
+    const { model, bytes } = await modelFor(item, can);
+    return { model: model.id, files: bytes };
+  });
 }
