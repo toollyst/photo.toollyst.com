@@ -286,13 +286,18 @@ export const tools: Messages = {
   'Drag the frame on the photo to choose what stays in.':
     '사진 위의 프레임을 끌어 남길 부분을 고르세요.',
   'Photo size': '사진 크기',
-  '35 × 45 mm · UK, EU, Australia, Korea': '35 × 45 mm · 영국, EU, 호주, 한국',
-  '2 × 2 in · US, India': '2 × 2 in · 미국, 인도',
-  '33 × 48 mm · China': '33 × 48 mm · 중국',
-  '50 × 70 mm · Canada': '50 × 70 mm · 캐나다',
-  '3 × 4 cm · Résumé, ID card': '3 × 4 cm · 이력서, 신분증',
+  '35 × 45 mm · Korea passport': '35 × 45 mm · 한국 여권',
+  '3 × 4 cm · Korea résumé': '3 × 4 cm · 반명함 (이력서)',
+  '2 × 2 in · US passport': '2 × 2 in · 미국 여권',
+  '35 × 45 mm · Japan passport': '35 × 45 mm · 일본 여권',
+  '35 × 45 mm · France ID, passport': '35 × 45 mm · 프랑스 신분증·여권',
+  '33 × 48 mm · China visa': '33 × 48 mm · 중국 비자',
+  '50 × 70 mm · Canada passport': '50 × 70 mm · 캐나다 여권',
   'Drag the frame so the head sits in the middle, with a little space above it.':
     '머리가 가운데에 오고 그 위에 여백이 조금 남도록 프레임을 끄세요.',
+  'File size limit': '파일 용량 제한',
+  'For an online form. The JPEG is saved at the best quality under this size, at the same pixels. 0 for no limit.':
+    '온라인 제출용입니다. 픽셀 크기는 그대로 두고, 이 용량 안에서 가장 좋은 화질의 JPEG로 저장합니다. 0이면 제한이 없습니다.',
 
   // Borders and frames
   'Corner color': '모서리 색',

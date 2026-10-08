@@ -173,6 +173,11 @@ export {
   layerPresets,
 } from './layer-presets';
 export { type LayerChoice, layerMenu } from './layers';
+export {
+  ID_PHOTO_SPECS,
+  type IdPhotoSpec,
+  idPhotoSpec,
+} from './passport-photo/specs';
 export { LOOK_CATEGORIES, presets } from './presets';
 export { type TextPreset, textPresets } from './text-presets';
 export { toolZone, ZONES, type Zone } from './zones';

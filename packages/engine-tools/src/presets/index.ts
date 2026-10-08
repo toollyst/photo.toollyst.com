@@ -167,8 +167,13 @@ export const presets: readonly PresetDefinition[] = [
     description:
       'A white background and the 35 × 45 mm passport size, at 300 dpi.',
     icon: IdCardIcon,
+    // The cutout layer alone: Change Background Color's own JPEG settings
+    // would come after the passport photo's file size limit.
     steps: [
-      { toolId: 'change-background-color', values: { color: '#ffffff' } },
+      {
+        toolId: 'layer:cutout',
+        values: { background: 'color', color: '#ffffff' },
+      },
       {
         toolId: 'passport-photo',
         values: { document: '35x45' },
