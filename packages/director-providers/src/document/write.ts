@@ -15,8 +15,11 @@ import {
 import {
   type AnyTool,
   type FormValues,
+  fieldSpec,
   layerKindOf,
   PATH_OPS,
+  type Placement,
+  placementExtras,
 } from '@photo/engine';
 import {
   addBoard,
@@ -65,6 +68,7 @@ import { z } from 'zod';
 import { toolFields } from '../schema';
 import type { DocumentDeps } from './deps';
 import { describeDiff } from './describe';
+import { distortTools } from './distort';
 import { PhotoId, photoOf } from './target';
 
 const Values = z
@@ -411,7 +415,18 @@ export function writeTools(deps: DocumentDeps): Tool[] {
               `The photo has no step ${stepId}. get_photo shows them.`,
             );
           }
-          const given = checked(toolOf(step.toolId), values);
+          const found = toolOf(step.toolId);
+          const given = checked(found, values);
+          // A box set anew keeps its mirror, slant and bend (reshape changes them).
+          for (const [key, value] of Object.entries(given)) {
+            const old = step.values[key];
+            if (fieldSpec(found, key).type === 'transform' && old) {
+              given[key] = {
+                ...(value as Placement),
+                ...placementExtras(old as Placement),
+              };
+            }
+          }
           return updateStepValues(photo, step.id, {
             ...step.values,
             ...given,
@@ -895,5 +910,6 @@ export function writeTools(deps: DocumentDeps): Tool[] {
         });
       },
     }),
+    ...distortTools(deps, { edit, added }),
   ];
 }

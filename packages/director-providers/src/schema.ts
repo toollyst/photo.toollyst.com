@@ -119,7 +119,7 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         .describe(
           describe(
             spec,
-            'A box on the image: 0,0 is the top left and 1,1 the bottom right. It may reach past the edges.',
+            'A box on the image: 0,0 is the top left and 1,1 the bottom right. It may reach past the edges. Its flip, skew and bend stay (reshape sets them).',
           ),
         );
     case 'line':

@@ -96,6 +96,8 @@ describe('the tools as listed', () => {
       'align',
       'combine_shapes',
       'transform',
+      'reshape',
+      'liquify',
       'save_recipe',
       'recipe',
       'recipe_link',
@@ -119,9 +121,10 @@ describe('the tools as listed', () => {
       expect(undescribedFields(tool.inputSchema), tool.name).toEqual([]);
     }
     // The whole list stays small: tools are looked up, not all listed. Raised
-    // for a while as run, check and combine_shapes merge; it comes down when
-    // the list is cut to its core (docs/desktop-strategy.md §1, item 2).
-    expect(JSON.stringify(tools).length).toBeLessThan(38_000);
+    // for a while as run, check, combine_shapes, reshape and liquify merge;
+    // it comes down when the list is cut to its core
+    // (docs/desktop-strategy.md §1, item 2).
+    expect(JSON.stringify(tools).length).toBeLessThan(40_500);
   });
 });
 
@@ -684,6 +687,130 @@ describe('aligning', () => {
       rotate: null,
     });
     expect(none.data.changed).toBe(false);
+  });
+});
+
+describe('reshape and liquify', () => {
+  const layers = async (call: Awaited<ReturnType<typeof connect>>['call']) =>
+    JSON.stringify(
+      (await call('get_photo', { photoId: null, detail: 'layers' })).data
+        .layers,
+    );
+
+  test('flips and slants items, bends pictures, in one undo per call', async () => {
+    const window = createMemoryWindow(['beach.jpg', 'logo.png']);
+    const { call } = await connect(window, 'auto');
+    const shape = (
+      await call('add_layer', {
+        photoId: 'beach.jpg',
+        toolId: 'layer:shape',
+        values: {
+          placement: { x: 0.1, y: 0.2, width: 0.2, height: 0.2, rotation: 0 },
+        },
+        layerId: null,
+      })
+    ).data.stepId as string;
+    const both = await call('reshape', {
+      photoId: 'beach.jpg',
+      ids: [shape],
+      flip: 'horizontal',
+      skew: [20, 0],
+      corners: null,
+      warp: null,
+    });
+    expect(both.data).toMatchObject({
+      changed: true,
+      did: 'Flip horizontal, Skew',
+    });
+    expect(await layers(call)).toMatch(/"flipX":true,"skewX":20/);
+    // Moving the box anew keeps its flip and slant.
+    await call('set_values', {
+      photoId: 'beach.jpg',
+      stepId: shape,
+      values: {
+        placement: { x: 0.5, y: 0.2, width: 0.2, height: 0.2, rotation: 0 },
+      },
+    });
+    expect(await layers(call)).toMatch(/"x":0.5,.*"flipX":true/);
+    // A shape does not bend.
+    const refused = await call('reshape', {
+      photoId: 'beach.jpg',
+      ids: [shape],
+      flip: null,
+      skew: null,
+      corners: [0, 0, 1, 0, 1, 1, 0, 1],
+      warp: null,
+    });
+    expect(refused.result.isError).toBe(true);
+    expect(refused.text).toContain('image or Pixels');
+
+    const image = (
+      await call('add_layer', {
+        photoId: 'beach.jpg',
+        toolId: 'layer:image',
+        values: { photos: ['logo.png'] },
+        layerId: null,
+      })
+    ).data.stepId as string;
+    const bent = await call('reshape', {
+      photoId: 'beach.jpg',
+      ids: [image],
+      flip: null,
+      skew: null,
+      corners: [0.3, 0.3, 0.7, 0.35, 0.7, 0.65, 0.3, 0.7],
+      warp: { style: 'arc', bend: 40, mesh: null },
+    });
+    expect(bent.data).toMatchObject({ changed: true, did: 'Distort, Warp' });
+    expect(await layers(call)).toMatch(/"corners":\[.*"warp":\{"columns":5/);
+    const crossed = await call('reshape', {
+      photoId: 'beach.jpg',
+      ids: [image],
+      flip: null,
+      skew: null,
+      corners: [0.3, 0.3, 0.7, 0.3, 0.3, 0.7, 0.7, 0.7],
+      warp: null,
+    });
+    expect(crossed.result.isError).toBe(true);
+    await call('undo', { photoId: 'beach.jpg', redo: false });
+    expect(await layers(call)).not.toContain('"corners"');
+  });
+
+  test('adds a liquify layer with strokes, then more to it', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'auto');
+    const stroke = {
+      mode: 'push',
+      size: 20,
+      strength: 80,
+      points: [0.3, 0.5, 0.6, 0.5],
+    };
+    const made = await call('liquify', {
+      photoId: null,
+      stepId: null,
+      strokes: [stroke],
+    });
+    expect(made.data).toMatchObject({ changed: true });
+    const stepId = made.data.stepId as string;
+    expect(toolsOf(window)).toContain('layer:liquify');
+    const more = await call('liquify', {
+      photoId: null,
+      stepId,
+      strokes: [{ ...stroke, mode: 'bloat', points: [0.5, 0.5] }],
+    });
+    expect(more.data).toMatchObject({ changed: true, did: 'Liquify' });
+    expect(await layers(call)).toContain('"summary":"2 strokes"');
+    const strokes = window.committed
+      .get('beach.jpg')
+      ?.steps.find((step) => step.id === stepId)?.values.strokes as {
+      mode: string;
+    }[];
+    expect(strokes.map((each) => each.mode)).toEqual(['push', 'bloat']);
+    const wrong = await call('liquify', {
+      photoId: null,
+      stepId: 'nothing',
+      strokes: [stroke],
+    });
+    expect(wrong.result.isError).toBe(true);
   });
 });
 
