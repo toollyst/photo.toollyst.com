@@ -3,9 +3,16 @@
 // write). With it the providers run with no store and no render worker.
 
 import type { ToolContext } from '@photo/director';
-import { type Edit, type PhotoDocument, settle } from '@photo/engine-director';
+import {
+  type Edit,
+  isStepOn,
+  type PhotoDocument,
+  placedItems,
+  settle,
+} from '@photo/engine-director';
 
 import type {
+  CheckDeps,
   DocumentDeps,
   PhotoView,
   RenderDeps,
@@ -22,6 +29,7 @@ const EMPTY: PhotoDocument = {
 
 export type MemoryWindow = DocumentDeps &
   RenderDeps &
+  CheckDeps &
   WorkspaceDeps & {
     /** The photos as committed. */
     committed: Map<string, PhotoDocument>;
@@ -29,7 +37,13 @@ export type MemoryWindow = DocumentDeps &
     drafts: Map<string, PhotoDocument>;
     /** Every edit taken, in order. */
     taken: { photoId: string; label: string }[];
-    rendered: { photoId: string; longestSide: number }[];
+    rendered: {
+      photoId: string;
+      longestSide: number;
+      region?: { x: number; y: number; width: number; height: number };
+    }[];
+    /** Each photo's size and background, as opened. */
+    canvases: Map<string, { width: number; height: number; color: string }>;
     exported: { photoId: string; saveFor: string; format: string | null }[];
     activeId: string | null;
     /** Start or Samples while no photo shows. */
@@ -53,6 +67,12 @@ export function createMemoryWindow(
 ): MemoryWindow {
   const open = [...names];
   const committed = new Map(names.map((name) => [name, EMPTY]));
+  const canvases = new Map(
+    names.map((name) => [
+      name,
+      { width: 1600, height: 1200, color: '#808080' },
+    ]),
+  );
   const drafts = new Map<string, PhotoDocument>();
   const histories = new Map<string, History>();
   const historyOf = (photoId: string) => {
@@ -68,6 +88,7 @@ export function createMemoryWindow(
     drafts,
     taken: [],
     rendered: [],
+    canvases,
     exported: [],
     activeId: names[0] ?? null,
     page: 'start',
@@ -112,8 +133,8 @@ export function createMemoryWindow(
         (name): PhotoView => ({
           id: name,
           name: window.renamed[name] ?? name,
-          width: 1600,
-          height: 1200,
+          width: canvases.get(name)?.width ?? 1600,
+          height: canvases.get(name)?.height ?? 1200,
           document: drafts.get(name) ?? committed.get(name) ?? EMPTY,
           proposed: drafts.has(name),
         }),
@@ -135,9 +156,10 @@ export function createMemoryWindow(
         1,
       );
     },
-    async newCanvas(_context, { width, height, name }) {
+    async newCanvas(_context, { width, height, name, background }) {
       const id = `${name ?? 'Canvas'} ${width}x${height}.png`;
       open.push(id);
+      canvases.set(id, { width, height, color: background });
       committed.set(id, EMPTY);
       window.activeId = id;
       return id;
@@ -186,6 +208,14 @@ export function createMemoryWindow(
       committed.set(photoId, back);
       return 'the last change';
     },
+    async pixels({ photoId, document, longestSide }) {
+      const canvas = canvases.get(photoId) ?? {
+        width: 1600,
+        height: 1200,
+        color: '#808080',
+      };
+      return paint(document, canvas, longestSide);
+    },
     async exportFile(_context, photoId, saveFor, format) {
       window.exported.push({ photoId, saveFor, format });
       return {
@@ -195,8 +225,12 @@ export function createMemoryWindow(
         bytes: 6,
       };
     },
-    async render({ photoId, longestSide }) {
-      window.rendered.push({ photoId, longestSide });
+    async render({ photoId, longestSide, region }) {
+      window.rendered.push({
+        photoId,
+        longestSide,
+        ...(region ? { region } : {}),
+      });
       return {
         data: 'UklGRg==',
         mimeType: 'image/webp',
@@ -206,4 +240,71 @@ export function createMemoryWindow(
     },
   };
   return window;
+}
+
+const rgb = (color: unknown): number[] | null =>
+  typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)
+    ? [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16))
+    : null;
+
+/**
+ * A rough picture of a document, for the check: the canvas's color, each
+ * fill and shape as its box in its color, each text as a band of its color
+ * across the middle of its box. Enough to measure colors and contrast.
+ */
+function paint(
+  document: PhotoDocument,
+  canvas: { width: number; height: number; color: string },
+  longestSide: number,
+) {
+  const scale = longestSide / Math.max(canvas.width, canvas.height);
+  const width = Math.max(1, Math.round(canvas.width * scale));
+  const height = Math.max(1, Math.round(canvas.height * scale));
+  const data = new Uint8ClampedArray(width * height * 4);
+  const fill = (
+    color: number[] | null,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+  ) => {
+    if (!color) return;
+    for (
+      let y = Math.max(0, Math.floor(y0 * height));
+      y < Math.min(height, Math.ceil(y1 * height));
+      y += 1
+    ) {
+      for (
+        let x = Math.max(0, Math.floor(x0 * width));
+        x < Math.min(width, Math.ceil(x1 * width));
+        x += 1
+      ) {
+        data.set([...color, 255], (y * width + x) * 4);
+      }
+    }
+  };
+  fill(rgb(canvas.color), 0, 0, 1, 1);
+  // Fills cover the canvas: backgrounds, drawn first here.
+  for (const step of document.steps) {
+    if (step.toolId === 'layer:fill' && isStepOn(document, step)) {
+      fill(rgb(step.values.color ?? '#1d4ed8'), 0, 0, 1, 1);
+    }
+  }
+  for (const { layer, box } of placedItems(document, canvas)) {
+    const { props } = layer;
+    const right = box.x + box.width;
+    const bottom = box.y + box.height;
+    if (layer.kind === 'text') {
+      const third = box.height / 3;
+      fill(rgb(props.color), box.x, box.y + third, right, bottom - third);
+    } else {
+      fill(rgb(props.fill ?? props.color), box.x, box.y, right, bottom);
+    }
+  }
+  return {
+    width,
+    height,
+    data,
+    frame: { width: canvas.width, height: canvas.height },
+  };
 }

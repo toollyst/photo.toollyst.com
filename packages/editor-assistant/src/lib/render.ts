@@ -1,4 +1,4 @@
-import type { RenderDeps } from '@photo/director-providers';
+import type { CheckDeps, RenderDeps } from '@photo/director-providers';
 import {
   exportedFile,
   renderDocument,
@@ -33,6 +33,7 @@ export const renderForAgent: RenderDeps['render'] = async ({
   photoId,
   document,
   longestSide,
+  region,
 }) => {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
@@ -43,6 +44,10 @@ export const renderForAgent: RenderDeps['render'] = async ({
     document,
   );
   const small = await renderSteps(`look:${runs}:small`, full, [
+    // A part of it: cut out at full size, so it shows in more detail.
+    ...(region
+      ? [{ toolId: 'crop-image', values: { aspect: 'free', area: region } }]
+      : []),
     {
       toolId: 'resize-image',
       values: { mode: 'longest', longest: longestSide, enlarge: false },
@@ -60,6 +65,44 @@ export const renderForAgent: RenderDeps['render'] = async ({
   const { width, height } = bitmap;
   bitmap.close();
   return { data: await base64Of(small), mimeType: type, width, height };
+};
+
+/**
+ * A photo's document rendered apart from the photo, as pixels to measure
+ * for `check`: scaled down as it is decoded, with the size of the picture
+ * it stands for.
+ */
+export const pixelsForAgent: CheckDeps['pixels'] = async ({
+  photoId,
+  document,
+  longestSide,
+}) => {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) throw new Error(`There is no photo ${photoId}.`);
+  runs += 1;
+  const full = await renderDocument(
+    `check:${runs}`,
+    photo.source.blob,
+    document,
+  );
+  const frame = await createImageBitmap(full);
+  const scale = Math.min(1, longestSide / Math.max(frame.width, frame.height));
+  const width = Math.max(1, Math.round(frame.width * scale));
+  const height = Math.max(1, Math.round(frame.height * scale));
+  try {
+    const canvas = new OffscreenCanvas(width, height);
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('No 2D canvas to measure the photo on.');
+    context.drawImage(frame, 0, 0, width, height);
+    return {
+      width,
+      height,
+      data: context.getImageData(0, 0, width, height).data,
+      frame: { width: frame.width, height: frame.height },
+    };
+  } finally {
+    frame.close();
+  }
 };
 
 /** The photo's finished file, as Download makes it, for an agent. */

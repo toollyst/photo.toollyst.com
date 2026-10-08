@@ -8,6 +8,7 @@ import {
   scopesFor,
 } from '@photo/director';
 import {
+  createCheckProvider,
   createDocumentProvider,
   createFilesProvider,
   createRenderProvider,
@@ -31,7 +32,7 @@ import {
 import { agentHost } from '@photo/editor/platform';
 import { toast } from '@photo/ui/components/toast';
 
-import { exportForAgent, renderForAgent } from '../lib/render';
+import { exportForAgent, pixelsForAgent, renderForAgent } from '../lib/render';
 import { currentAgent, useAgents } from './agents';
 import { useCallLog } from './call-log';
 import { filesDeps } from './files';
@@ -212,7 +213,7 @@ export function windowDirector(): DirectorServer {
     name: 'toollyst-photo',
     version: '1.0.0',
     instructions:
-      'Edits the photos open in the Toollyst photo editor. Start with list_photos, look with render_photo, and find tools with list_tools and get_tool. Changes are proposed: the person sees a preview and accepts or discards them.',
+      'Edits the photos open in the Toollyst photo editor. Start with list_photos, look with render_photo, find tools with list_tools and get_tool, and after changes use check (numbers, not an image). Changes are proposed: the person sees a preview and accepts or discards them.',
     providers: [
       createDocumentProvider(documentDeps),
       createRenderProvider({
@@ -220,6 +221,10 @@ export function windowDirector(): DirectorServer {
         render: renderForAgent,
         maxSize: MAX_LOOK,
         exportFile: exportForAgent,
+      }),
+      createCheckProvider({
+        photos: documentDeps.photos,
+        pixels: pixelsForAgent,
       }),
       createWorkspaceProvider(workspaceDeps(documentDeps.photos)),
       // Files on the computer: only where the app has a host for agents.
