@@ -1,0 +1,289 @@
+import type { Page } from '@playwright/test';
+
+import {
+  callTool,
+  expect,
+  expectNoCutText,
+  expectNoHorizontalOverflow,
+  openWithPicker,
+  pasteOnly,
+  photo,
+  solidPhoto,
+  test,
+  ui,
+} from './fixtures';
+
+/*
+ * The Beginner editor (designs 11–15): the photo on its dot grid, the
+ * layer stack, the dock, the bar beside the selection, and the Add, Looks,
+ * Export and All settings sheets.
+ */
+
+type Row = {
+  stepId?: string;
+  groupId?: string;
+  toolId?: string;
+  kind?: string;
+  hidden?: boolean;
+  values?: Record<string, unknown>;
+  contains?: Row[];
+};
+
+/** The photo as an agent reads it, with the values that differ. */
+const read = async (page: Page) =>
+  (
+    await callTool(
+      page,
+      'get_photo',
+      { photoId: null, detail: 'layers' },
+      'ask',
+    )
+  ).data as { layers: Row[]; canvas?: Row[] };
+
+/** Every step under the layers, groups opened. */
+const stepsOf = (rows: Row[]): Row[] =>
+  rows.flatMap((row) => [row, ...stepsOf(row.contains ?? [])]);
+
+const textStep = async (page: Page) =>
+  stepsOf((await read(page)).layers).find((row) => row.toolId === 'layer:text');
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await openWithPicker(page, [photo('photo.png', 640, 400)]);
+});
+
+test('the top bar names the photo, says when it was edited, and leads Home', async ({
+  page,
+}) => {
+  const { topBar, home, dock } = ui(page);
+  await expect(topBar.getByRole('heading', { level: 1 })).toHaveText(
+    'photo.png',
+  );
+  await expect(topBar.getByRole('button', { name: 'Export' })).toBeVisible();
+  await expect(dock.getByRole('button', { name: 'Undo' })).toBeDisabled();
+  await page.keyboard.press('t');
+  await expect(topBar).toContainText('Edited just now');
+  await expectNoHorizontalOverflow(page);
+  await expectNoCutText(page, 'editor');
+  await topBar.getByRole('button', { name: 'Toollyst Photo' }).click();
+  await expect(home).toBeVisible();
+});
+
+test('T puts text in the middle, and its bar changes the words, the font and the look', async ({
+  page,
+}) => {
+  const { selectionBar, layerRows, dock } = ui(page);
+  await dock.getByRole('button', { name: 'Text' }).click();
+  await expect(layerRows).toHaveCount(2);
+  await expect(selectionBar).toHaveAttribute('data-bar', 'text');
+  const bar = selectionBar.getByRole('toolbar', { name: 'Text' });
+  await bar.getByRole('textbox', { name: 'Text' }).fill('Hello there');
+  await expect
+    .poll(async () => (await textStep(page))?.values?.text)
+    .toBe('Hello there');
+
+  await bar.getByTitle('Font').click();
+  await page.getByRole('option', { name: /Serif/ }).click();
+  await expect
+    .poll(async () => (await textStep(page))?.values?.font)
+    .toBe('g:DM Serif Display');
+
+  const shadow = bar.getByRole('button', { name: 'Shadow' });
+  await shadow.click();
+  await expect(shadow).toHaveAttribute('aria-pressed', 'true');
+  await expect(bar.getByRole('button', { name: 'Plain' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await expectNoHorizontalOverflow(page);
+  await expectNoCutText(page, 'text bar');
+});
+
+test('Looks: one goes on the photo, Strength softens it, Original takes it off', async ({
+  page,
+}) => {
+  await page.keyboard.press('l');
+  const sheet = page.getByRole('dialog', { name: 'Looks' });
+  await expect(sheet).toBeVisible();
+  const original = sheet
+    .getByRole('tabpanel', { name: 'All' })
+    .getByRole('button', { name: 'Original' });
+  await expect(original).toHaveAttribute('aria-pressed', 'true');
+  // Strength keeps its place, unusable (and unseen) without a look.
+  const strength = sheet
+    .getByRole('group', { name: 'Strength' })
+    .getByRole('slider');
+  await expect(strength).toHaveCount(0);
+
+  const look = sheet
+    .getByRole('tabpanel')
+    .getByRole('button')
+    .filter({ hasNotText: 'Original' })
+    .first();
+  await look.click();
+  await expect(look).toHaveAttribute('aria-pressed', 'true');
+  await expect(original).toHaveAttribute('aria-pressed', 'false');
+  await expect(strength).toBeEnabled();
+  await expect
+    .poll(async () => (await read(page)).layers.length)
+    .toBeGreaterThan(0);
+  await expectNoCutText(page, 'Looks');
+
+  // Another kind of look, on its tab.
+  await sheet.getByRole('tab', { name: 'Film' }).click();
+  await expect(
+    sheet.getByRole('tabpanel').getByRole('button').nth(1),
+  ).toBeVisible();
+
+  await sheet.getByRole('tab', { name: 'All' }).click();
+  await original.click();
+  await expect.poll(async () => (await read(page)).layers).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+});
+
+test('Add: a shape goes on a layer of its own, with its bar', async ({
+  page,
+}) => {
+  const { dock, layerRows, selectionBar } = ui(page);
+  await dock.getByRole('button', { name: 'Add' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add' });
+  await expect(sheet).toBeVisible();
+  for (const tab of ['Shapes', 'Ready-made', 'Images', 'Text']) {
+    await sheet.getByRole('tab', { name: tab }).click();
+    await expectNoCutText(page, `Add › ${tab}`);
+  }
+  await sheet.getByRole('tab', { name: 'Shapes' }).click();
+  await sheet.getByRole('button', { name: 'Rectangle', exact: true }).click();
+  await expect(sheet).toBeHidden();
+  await expect(layerRows).toHaveCount(2);
+  await expect(selectionBar).toHaveAttribute('data-bar', 'shape');
+  const outline = selectionBar.getByRole('button', { name: 'Outline' });
+  await outline.click();
+  await expect(outline).toHaveAttribute('aria-pressed', 'true');
+  const shape = stepsOf((await read(page)).layers).find(
+    (row) => row.toolId === 'layer:shape',
+  );
+  expect(Number(shape?.values?.strokeWidth)).toBeGreaterThan(0);
+});
+
+test('the layer stack selects, names, hides and offers the layer keys on a right-click', async ({
+  page,
+}) => {
+  const { layers, layerRows, selectionBar } = ui(page);
+  await page.keyboard.press('t');
+  await expect(layerRows).toHaveCount(2);
+
+  // Thumbnails only, then with names.
+  await layers.getByRole('button', { name: 'Show layer names' }).click();
+  await expect(layerRows.last()).toContainText('Photo');
+  await expectNoCutText(page, 'layer stack');
+
+  // The photo: its own bar.
+  await layerRows.last().getByRole('button', { name: 'Photo' }).click();
+  await expect(selectionBar).toHaveAttribute('data-bar', 'photo');
+  await expect(layerRows.last().locator('[aria-current="true"]')).toHaveCount(
+    1,
+  );
+
+  // The text: hidden from its row.
+  const text = layerRows.first();
+  await text.getByRole('button').first().click();
+  await expect(selectionBar).toHaveAttribute('data-bar', 'text');
+  await text.getByRole('button', { name: 'Hide' }).click();
+  await expect(text.getByRole('button', { name: 'Show' })).toBeVisible();
+  expect(JSON.stringify((await read(page)).layers)).toContain('"hidden":true');
+
+  // A right-click: duplicate, then delete.
+  await text.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /^Duplicate/ }).click();
+  await expect(layerRows).toHaveCount(3);
+  await layerRows.first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /^Delete/ }).click();
+  await expect(layerRows).toHaveCount(2);
+});
+
+test('Undo and Redo, on the dock and with the keys', async ({ page }) => {
+  const { dock, layerRows } = ui(page);
+  await page.keyboard.press('t');
+  await expect(layerRows).toHaveCount(2);
+  await dock.getByRole('button', { name: 'Undo' }).click();
+  await expect(layerRows).toHaveCount(1);
+  await dock.getByRole('button', { name: 'Redo' }).click();
+  await expect(layerRows).toHaveCount(2);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(layerRows).toHaveCount(1);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(layerRows).toHaveCount(2);
+});
+
+test('Crop shows the frame on the photo, and Done ends it', async ({
+  page,
+}) => {
+  const { selectionBar } = ui(page);
+  await page.keyboard.press('c');
+  await expect(selectionBar).toHaveAttribute('data-bar', 'photo');
+  await expect(selectionBar).toContainText('Drag the frame on the photo.');
+  await selectionBar.getByRole('button', { name: 'Done' }).click();
+  await expect(selectionBar).not.toContainText('Drag the frame on the photo.');
+  expect(JSON.stringify((await read(page)).canvas)).toContain('crop-image');
+});
+
+test('Export saves the format and size picked, and a project file', async ({
+  page,
+}) => {
+  const { topBar } = ui(page);
+  await topBar.getByRole('button', { name: 'Export' }).click();
+  const panel = page.getByRole('dialog');
+  await panel.getByRole('radio', { name: /^PNG/ }).click();
+  await panel.getByRole('button', { name: 'Small' }).click();
+  // What the file weighs, from the file itself.
+  await expect(panel.getByText(/^About /)).toBeVisible();
+  await expectNoCutText(page, 'Export');
+  const [png] = await Promise.all([
+    page.waitForEvent('download'),
+    panel.getByRole('button', { name: 'Save…' }).click(),
+  ]);
+  expect(png.suggestedFilename()).toMatch(/\.png$/);
+  await expect(panel).toBeHidden();
+
+  await topBar.getByRole('button', { name: 'Export' }).click();
+  await panel.getByRole('radio', { name: /^Project/ }).click();
+  // Sizes are for pictures only.
+  await expect(panel.getByRole('button', { name: 'Small' })).toBeDisabled();
+  const [project] = await Promise.all([
+    page.waitForEvent('download'),
+    panel.getByRole('button', { name: 'Save…' }).click(),
+  ]);
+  expect(project.suggestedFilename()).toMatch(/\.toollyst$/);
+});
+
+test('All settings shows every setting of the selection in a drawer', async ({
+  page,
+}) => {
+  const { selectionBar } = ui(page);
+  await page.keyboard.press('t');
+  await selectionBar.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'All settings' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Text' });
+  await expect(drawer).toBeVisible();
+  await expect(
+    drawer.getByText('Every setting, as the Pro editor shows it.'),
+  ).toBeVisible();
+  await expectNoCutText(page, 'All settings');
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+});
+
+test('a pasted picture goes on the photo as a layer of its own', async ({
+  page,
+}) => {
+  const { layerRows } = ui(page);
+  await pasteOnly(page, [solidPhoto('logo.png', 60, 60, [20, 120, 220])]);
+  await expect(layerRows).toHaveCount(2);
+  const { photos } = (await callTool(page, 'list_photos', {}, 'ask')).data as {
+    photos: unknown[];
+  };
+  expect(photos).toHaveLength(1);
+  expect(JSON.stringify((await read(page)).layers)).toContain('layer:bitmap');
+});
