@@ -348,7 +348,9 @@ function CanvasView({ photo }: { photo: Photo }) {
           node.step.toolId === BOARD_TOOL &&
           node.step.groupId
         ? [node.step.groupId]
-        : [];
+        : node.kind === 'group' && node.group.board
+          ? [node.group.id]
+          : [];
   const togetherItems =
     named.length && canvasTool === 'move'
       ? pickable.filter((item) => {
