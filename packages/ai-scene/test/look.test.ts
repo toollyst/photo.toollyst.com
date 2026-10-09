@@ -2,37 +2,64 @@ import { describe, expect, test } from 'vitest';
 
 import { smallOrbDots } from '../src/draw/orb';
 import { advance, holdBusy, motion, ripple, speak } from '../src/motion';
-import { pal, pearl, rimColor } from '../src/palette';
+import {
+  hueAt,
+  mix,
+  type Rgb,
+  rimColor,
+  type ScenePalette,
+} from '../src/palette';
+
+// A palette as the tokens give it (the dark set: the Dots prototype's).
+const LAVENDER: Rgb = [204, 190, 255];
+const SKY: Rgb = [174, 218, 255];
+const MINT: Rgb = [174, 242, 222];
+const PEACH: Rgb = [255, 207, 178];
+// The AI's mark, the small orb's rim.
+const MARK_LAVENDER: Rgb = [156, 140, 255];
+const MARK_SKY: Rgb = [124, 200, 242];
+const MARK_MINT: Rgb = [111, 214, 178];
+const MARK_PEACH: Rgb = [242, 162, 126];
+const palette: ScenePalette = {
+  hues: [LAVENDER, SKY, MINT, PEACH],
+  marks: [MARK_LAVENDER, MARK_SKY, MARK_MINT, MARK_PEACH],
+  asleep: [119, 117, 138],
+  face: [185, 183, 200],
+  quiet: [196, 194, 212],
+  glow: true,
+  water: 1,
+};
 
 describe('the palette', () => {
   test('walks lavender, sky, mint and peach, and wraps', () => {
-    expect(pal(0)).toBe('204,190,255');
-    expect(pal(0.25)).toBe('174,218,255');
-    expect(pal(0.5)).toBe('174,242,222');
-    expect(pal(0.75)).toBe('255,207,178');
-    expect(pal(1)).toBe(pal(0));
-    expect(pal(-0.25)).toBe(pal(0.75));
+    expect(hueAt(palette, 0)).toEqual(LAVENDER);
+    expect(hueAt(palette, 0.25)).toEqual(SKY);
+    expect(hueAt(palette, 0.5)).toEqual(MINT);
+    expect(hueAt(palette, 0.75)).toEqual(PEACH);
+    expect(hueAt(palette, 1)).toEqual(hueAt(palette, 0));
+    expect(hueAt(palette, -0.25)).toEqual(hueAt(palette, 0.75));
   });
 
-  test('pearl mixes toward white, or deeper with a negative mix', () => {
-    expect(pearl(0, 1, 1)).toBe('rgba(255,255,255,1)');
-    expect(pearl(0, 0.5, 0)).toBe('rgba(204,190,255,0.5)');
-    const [r] = pearl(0, 1, -0.55).slice(5).split(',').map(Number);
-    expect(r).toBeLessThan(204);
+  test('mixes toward another colour', () => {
+    expect(mix(LAVENDER, [255, 255, 255], 1)).toEqual([255, 255, 255]);
+    expect(mix(LAVENDER, [255, 255, 255], 0)).toEqual(LAVENDER);
+    expect(mix([0, 0, 0], [100, 50, 200], 0.5)).toEqual([50, 25, 100]);
   });
 
-  test('the small orb rim runs mint, sky, lavender, peach and back', () => {
-    expect(rimColor(0)).toEqual([111, 214, 178]);
-    expect(rimColor(150)).toEqual([156, 140, 255]);
-    expect(rimColor(360)).toEqual([111, 214, 178]);
+  test('the small orb rim runs the mark: mint, sky, lavender, peach and back', () => {
+    expect(rimColor(palette, 0)).toEqual(MARK_MINT);
+    expect(rimColor(palette, 60)).toEqual(MARK_SKY);
+    expect(rimColor(palette, 150)).toEqual(MARK_LAVENDER);
+    expect(rimColor(palette, 225)).toEqual(MARK_PEACH);
+    expect(rimColor(palette, 360)).toEqual(MARK_MINT);
   });
 });
 
 describe('the small orb', () => {
   test('has 72 dots, 140 above 48 px, back to front, inside its box', () => {
-    const dots = smallOrbDots(32, 0, true);
+    const dots = smallOrbDots(palette, 32, 0, true);
     expect(dots).toHaveLength(72);
-    expect(smallOrbDots(64, 0, true)).toHaveLength(140);
+    expect(smallOrbDots(palette, 64, 0, true)).toHaveLength(140);
     for (let i = 1; i < dots.length; i++) {
       expect((dots[i] as { z: number }).z).toBeGreaterThanOrEqual(
         (dots[i - 1] as { z: number }).z,
@@ -47,8 +74,8 @@ describe('the small orb', () => {
   });
 
   test('asleep, it is one grey and fainter', () => {
-    const asleep = smallOrbDots(32, 0, false);
-    const awake = smallOrbDots(32, 0, true);
+    const asleep = smallOrbDots(palette, 32, 0, false);
+    const awake = smallOrbDots(palette, 32, 0, true);
     expect(new Set(asleep.map((dot) => dot.color))).toEqual(
       new Set(['rgb(119,117,138)']),
     );

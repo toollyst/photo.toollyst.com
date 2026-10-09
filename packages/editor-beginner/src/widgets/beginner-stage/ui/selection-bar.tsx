@@ -8,11 +8,42 @@ import {
 } from '@photo/editor';
 import type { Rect } from '@photo/engine';
 import { BOARD_TOOL } from '@photo/engine-director';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { barTarget, layerBarFor } from '../../../shared/lib/layer-bars';
 
 /** Below the item when there is room under it, else above it. */
 const ROOM_BELOW = 0.72;
+
+/** The least room kept between the bar and the stage's sides, in px. */
+const EDGE = 12;
+
+/**
+ * How far to move the bar sideways so it stays on the stage: an item near
+ * the photo's side would otherwise push it off. Measured before the paint.
+ */
+function useKeptOnStage() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [shift, setShift] = useState(0);
+  useLayoutEffect(() => {
+    const bar = ref.current;
+    const stage = bar?.closest('[data-stage]');
+    if (!bar || !stage) return;
+    const { left, right } = bar.getBoundingClientRect();
+    const room = stage.getBoundingClientRect();
+    // Where the bar would be without the shift.
+    const from = left - shift;
+    const to = right - shift;
+    const next =
+      from < room.left + EDGE
+        ? room.left + EDGE - from
+        : to > room.right - EDGE
+          ? room.right - EDGE - to
+          : 0;
+    if (Math.abs(next - shift) > 0.5) setShift(next);
+  });
+  return { ref, shift };
+}
 
 /**
  * Where the selected item is on the photo (0–1 of the picture), from what
@@ -55,6 +86,7 @@ export function SelectionBar({
   photo: Photo;
   edit: StageEdit;
 }) {
+  const { ref, shift } = useKeptOnStage();
   const target = barTarget(photo);
   if (target === undefined) return null;
   const bar = layerBarFor(target, photo);
@@ -78,10 +110,11 @@ export function SelectionBar({
         };
   return (
     <div
+      ref={ref}
       data-bar={bar.id}
       // Over the handles; its own presses stay its own.
       className="absolute z-20 w-max max-w-[calc(100vw-32px)]"
-      style={style}
+      style={{ ...style, marginLeft: shift }}
       onPointerDown={(event) => event.stopPropagation()}
     >
       <bar.Bar photo={photo} step={target} />

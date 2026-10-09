@@ -55,6 +55,8 @@ export function BeginnerStage({
   const frame = edit.shownFrame;
   // The brush paints on the selected paint layer, while painting is on.
   const painting = useBeginner((s) => s.painting);
+  // The hand (H, or Space held) moves the view; presses reach nothing else.
+  const hand = useBeginner((s) => s.hand || s.spaceHand);
   const paint =
     painting &&
     edit.node.kind === 'step' &&
@@ -84,7 +86,11 @@ export function BeginnerStage({
       labels={{ before: t('Before'), after: t('After') }}
       alt={photo.name}
       busy={computing}
-      className={cn('bg-dots px-24 pt-16 pb-24', className)}
+      zoom={photo.id}
+      hand={hand ? 'pan' : null}
+      // Its own layer: what floats over it (the dock, the layer stack, the
+      // view's bar) stays over the hand and the bar beside the selection.
+      className={cn('isolate bg-dots px-24 pt-16 pb-24', className)}
       overlay={
         // Where things dragged from the Add sheet land.
         <section

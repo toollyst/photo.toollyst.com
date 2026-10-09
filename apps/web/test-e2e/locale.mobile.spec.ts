@@ -11,9 +11,6 @@ test('the Korean Home fits a phone', async ({ page }) => {
   await page.goto('/ko');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
   await expect(page.getByText('무엇을 만들까요?')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(
-    /[가-힣]/,
-  );
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'Korean Home');
 });

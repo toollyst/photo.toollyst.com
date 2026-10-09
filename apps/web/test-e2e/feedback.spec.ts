@@ -2,11 +2,8 @@ import { expect, test } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
-  // From the page's own text, under Home's cards.
-  await page
-    .getByRole('region', { name: 'Home', exact: true })
-    .getByRole('button', { name: 'Send feedback' })
-    .click();
+  // The icon in Home's top right corner.
+  await page.getByRole('button', { name: 'Send feedback' }).click();
 });
 
 const mailto = async (page: import('@playwright/test').Page) => {
@@ -103,10 +100,7 @@ test('the address and message can be copied for webmail users', async ({
 test('the dialog closes with Escape and opens again', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
-  await page
-    .getByRole('region', { name: 'Home', exact: true })
-    .getByRole('button', { name: 'Send feedback' })
-    .click();
+  await page.getByRole('button', { name: 'Send feedback' }).click();
   await expect(
     page.getByRole('dialog', { name: 'Send feedback' }),
   ).toBeVisible();

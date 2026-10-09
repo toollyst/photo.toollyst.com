@@ -287,3 +287,271 @@ test('a pasted picture goes on the photo as a layer of its own', async ({
   expect(photos).toHaveLength(1);
   expect(JSON.stringify((await read(page)).layers)).toContain('layer:bitmap');
 });
+
+test('the top bar ends with Export, then the feedback icon', async ({
+  page,
+}) => {
+  const { topBar } = ui(page);
+  await page.goto('/');
+  await openWithPicker(page, [photo('one.png', 640, 400)]);
+  const exportButton = topBar.getByRole('button', { name: 'Export' });
+  const feedback = topBar.getByRole('button', { name: 'Send feedback' });
+  const [exportBox, feedbackBox, barBox] = await Promise.all([
+    exportButton.boundingBox(),
+    feedback.boundingBox(),
+    topBar.boundingBox(),
+  ]);
+  // Feedback at the bar's very end, past Export, and the two never touch.
+  expect(feedbackBox?.x ?? 0).toBeGreaterThan(
+    (exportBox?.x ?? 0) + (exportBox?.width ?? 0) + 8,
+  );
+  expect(
+    (barBox?.x ?? 0) + (barBox?.width ?? 0) - (feedbackBox?.x ?? 0),
+  ).toBeLessThan(56);
+  await feedback.click();
+  await expect(
+    page.getByRole('dialog', { name: 'Send feedback' }),
+  ).toBeVisible();
+});
+
+test('the bar beside a selection near the photo’s side stays on the stage', async ({
+  page,
+}) => {
+  // The photo as wide as the stage: its side is the stage's side.
+  await page.setViewportSize({ width: 1024, height: 720 });
+  const { selectionBar, dock } = ui(page);
+  await dock.getByRole('button', { name: 'Text' }).click();
+  await expect(selectionBar).toHaveAttribute('data-bar', 'text');
+  const text = await textStep(page);
+  await callTool(
+    page,
+    'set_values',
+    {
+      photoId: null,
+      stepId: text?.stepId,
+      values: {
+        placement: { x: 0, y: 0.45, width: 0.12, height: 0.08, rotation: 0 },
+      },
+    },
+    'auto',
+  );
+  const stage = page.locator('[data-stage]').first();
+  await expect
+    .poll(async () => {
+      const [bar, room] = await Promise.all([
+        selectionBar.boundingBox(),
+        stage.boundingBox(),
+      ]);
+      if (!bar || !room) return null;
+      return {
+        left: bar.x >= room.x,
+        right: bar.x + bar.width <= room.x + room.width,
+      };
+    })
+    .toEqual({ left: true, right: true });
+});
+
+/** Opens a photo larger than the stage, so it fits below 100%. */
+async function openLarge(page: Page) {
+  await page.goto('/');
+  await openWithPicker(page, [photo('large.png', 3000, 2000)]);
+}
+
+const viewBar = (page: Page) =>
+  ui(page).editor.getByRole('toolbar', { name: 'Zoom' });
+
+/** The level the view bar shows, as its name says it. */
+const levelOf = async (page: Page) =>
+  (await page.getByTestId('zoom-level').getAttribute('aria-label'))?.split(
+    ',',
+  )[0];
+
+/** A press with the left button, moved by `dx`, `dy`. */
+async function dragBy(
+  page: Page,
+  from: { x: number; y: number },
+  dx: number,
+  dy: number,
+) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + dx, from.y + dy, { steps: 6 });
+  await page.mouse.up();
+}
+
+test('the view bar zooms in and out, shows the level, and fits again', async ({
+  page,
+}) => {
+  await openLarge(page);
+  const bar = viewBar(page);
+  const { stage } = ui(page);
+  await expect(page.getByTestId('zoom-level')).toHaveAttribute(
+    'aria-label',
+    '30%, fit on screen',
+  );
+  const fitted = await stage.boundingBox();
+
+  await bar.getByRole('button', { name: 'Zoom in' }).click();
+  await expect.poll(() => levelOf(page)).toBe('33%');
+  await bar.getByRole('button', { name: 'Zoom in' }).click();
+  await expect.poll(() => levelOf(page)).toBe('50%');
+  expect((await stage.boundingBox())?.width).toBeCloseTo(1500, 0);
+  await bar.getByRole('button', { name: 'Zoom out' }).click();
+  await expect.poll(() => levelOf(page)).toBe('33%');
+
+  // The level fits the photo again, where it was.
+  await page.getByTestId('zoom-level').click();
+  await expect.poll(() => levelOf(page)).toBe('30%');
+  expect(await stage.boundingBox()).toEqual(fitted);
+  await expectNoCutText(page, 'view bar');
+  await expectNoHorizontalOverflow(page);
+});
+
+test('the view bar never meets the dock or the layer stack, at any width', async ({
+  page,
+}) => {
+  const { dock, layers } = ui(page);
+  const apart = (
+    a: { x: number; y: number; width: number; height: number } | null,
+    b: { x: number; y: number; width: number; height: number } | null,
+  ) =>
+    !!a &&
+    !!b &&
+    (a.x + a.width <= b.x ||
+      b.x + b.width <= a.x ||
+      a.y + a.height <= b.y ||
+      b.y + b.height <= a.y);
+  for (const width of [1280, 1024, 860, 700, 420]) {
+    await page.setViewportSize({ width, height: 700 });
+    await expect
+      .poll(async () => {
+        const bar = await viewBar(page).boundingBox();
+        return (
+          apart(bar, await dock.boundingBox()) &&
+          apart(bar, await layers.boundingBox())
+        );
+      }, `${width}px`)
+      .toBe(true);
+  }
+});
+
+test('in a short window the photo moves off the dock, a little at fit', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await openLarge(page);
+  const { stage, dock } = ui(page);
+  const dockTop = (await dock.boundingBox())?.y ?? 0;
+  const fitted = await stage.boundingBox();
+  if (!fitted) throw new Error('no photo');
+  // Fitted, it is clear of the dock and of the view's bar.
+  expect(fitted.y + fitted.height).toBeLessThan(dockTop);
+  const barTop = (await viewBar(page).boundingBox())?.y ?? 0;
+  expect(fitted.y + fitted.height).toBeLessThan(barTop);
+
+  // The hand moves a fitted photo a little, and no further.
+  await page.keyboard.press('h');
+  const middle = { x: 512, y: 300 };
+  await dragBy(page, middle, 0, -400);
+  const moved = await stage.boundingBox();
+  expect(moved?.width).toBe(fitted.width);
+  expect(fitted.y - (moved?.y ?? 0)).toBeCloseTo(96, 0);
+  expect(await levelOf(page)).toBe('20%');
+
+  // Zoomed in, it runs under the dock; the hand brings its bottom out.
+  await page.getByTestId('zoom-level').click();
+  await viewBar(page).getByRole('button', { name: 'Zoom in' }).click();
+  await expect
+    .poll(async () => {
+      const box = await stage.boundingBox();
+      return (box?.y ?? 0) + (box?.height ?? 0);
+    })
+    .toBeGreaterThan(dockTop);
+  await dragBy(page, middle, 0, -200);
+  const out = await stage.boundingBox();
+  expect((out?.y ?? 0) + (out?.height ?? 0)).toBeLessThan(dockTop);
+});
+
+test('the hand moves the view and never selects or edits', async ({ page }) => {
+  const { dock, stage, selectionBar } = ui(page);
+  await page.keyboard.press('t');
+  await expect(selectionBar).toHaveAttribute('data-bar', 'text');
+  const before = await textStep(page);
+  const hand = viewBar(page).getByRole('button', {
+    name: 'Hand: drag to move the view',
+  });
+  await hand.click();
+  await expect(hand).toHaveAttribute('aria-pressed', 'true');
+  await expect(dock.getByRole('button', { name: 'Select' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  const layer = page.getByTestId('stage-hand');
+  await expect(layer).toHaveCSS('cursor', 'grab');
+
+  // A drag on the text moves the view, not the text.
+  const from = await stage.boundingBox();
+  if (!from) throw new Error('no photo');
+  const middle = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+  await page.mouse.move(middle.x, middle.y);
+  await page.mouse.down();
+  await page.mouse.move(middle.x + 30, middle.y + 20, { steps: 4 });
+  await expect(layer).toHaveCSS('cursor', 'grabbing');
+  await page.mouse.up();
+  await expect(layer).toHaveCSS('cursor', 'grab');
+  const to = await stage.boundingBox();
+  expect((to?.x ?? 0) - from.x).toBeCloseTo(30, 0);
+  expect((to?.y ?? 0) - from.y).toBeCloseTo(20, 0);
+  expect((await textStep(page))?.values).toEqual(before?.values);
+
+  // A click on the photo or off it picks nothing.
+  await page.mouse.click(from.x + 10, from.y + 10);
+  await page.mouse.click(from.x - 40, from.y + 40);
+  await expect(selectionBar).toHaveAttribute('data-bar', 'text');
+
+  // Select puts the hand down.
+  await dock.getByRole('button', { name: 'Select' }).click();
+  await expect(hand).toHaveAttribute('aria-pressed', 'false');
+  await expect(layer).toHaveCount(0);
+});
+
+test('the view keys: ⌘+, ⌘−, ⌘0, H and Space, never while typing', async ({
+  page,
+}) => {
+  await openLarge(page);
+  const hand = viewBar(page).getByRole('button', {
+    name: 'Hand: drag to move the view',
+  });
+  await page.keyboard.press('ControlOrMeta+=');
+  await expect.poll(() => levelOf(page)).toBe('33%');
+  await page.keyboard.press('ControlOrMeta+=');
+  await expect.poll(() => levelOf(page)).toBe('50%');
+  await page.keyboard.press('ControlOrMeta+-');
+  await expect.poll(() => levelOf(page)).toBe('33%');
+  await page.keyboard.press('ControlOrMeta+0');
+  await expect.poll(() => levelOf(page)).toBe('30%');
+
+  await page.keyboard.press('h');
+  await expect(hand).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('h');
+  await expect(hand).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.down('Space');
+  await expect(page.getByTestId('stage-hand')).toBeVisible();
+  await expect(hand).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.up('Space');
+  await expect(page.getByTestId('stage-hand')).toHaveCount(0);
+
+  // Typing: the keys are the words'.
+  await page.keyboard.press('t');
+  const words = ui(page)
+    .selectionBar.getByRole('toolbar', { name: 'Text' })
+    .getByRole('textbox', { name: 'Text' });
+  await words.fill('');
+  await words.press('h');
+  await words.press('Space');
+  await words.press('ControlOrMeta+=');
+  await expect(words).toHaveValue('h ');
+  await expect(hand).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('stage-hand')).toHaveCount(0);
+  expect(await levelOf(page)).toBe('30%');
+});

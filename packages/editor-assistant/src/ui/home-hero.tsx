@@ -11,7 +11,7 @@ import { startWithAi, useConnect } from '../model/connect';
  * (connected, working, closed or not connected), the question, and Start
  * with AI. Home draws the ways in by hand under it and scrolls it: the
  * words fade (`home-fade`) and the orb dims behind the works (`home-dim`).
- * The orb's middle is its radius and 6% of the window above the words, as
+ * The orb's middle is its radius and 4.5% of the window above the words, as
  * on Start with AI's screens, so it stays put when they open over Home.
  */
 export function HomeHero() {
@@ -24,7 +24,7 @@ export function HomeHero() {
         {connecting ? null : (
           <div
             aria-hidden
-            className="home-dim pointer-events-none absolute bottom-[calc(100%+6vh)] left-1/2 -translate-x-1/2"
+            className="home-dim pointer-events-none absolute bottom-[calc(100%+4.5vh)] left-1/2 -translate-x-1/2"
           >
             <DotOrb state={state} />
           </div>

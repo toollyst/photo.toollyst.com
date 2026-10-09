@@ -1,12 +1,13 @@
-// The orb, ported from the frozen Dots prototype (v8): a shell of soft
+// The orb, as the frozen Dots prototype (v8) draws it: a shell of soft
 // light points, brightest at the rim, with patches lifting off like small
 // solar flares, a wide aura in its own colours and a glow inside the shell
 // from the upper left, as if the ball were glass. And the dock's small orb
 // (the Orb board): a few dots on a golden spiral, tilted, coloured at the
-// rim, grey while asleep.
+// rim, grey while asleep. The colours are the theme's (`ScenePalette`); on
+// dark they are the prototype's.
 
 import { motion } from '../motion';
-import { ASLEEP, PALE, pal, rimColor } from '../palette';
+import { hueAt, mix, rgba, rimColor, type ScenePalette } from '../palette';
 import { sprite } from './sprites';
 
 /**
@@ -48,27 +49,42 @@ function rotator(spin: number, t: number) {
   };
 }
 
-/** The aura and the glass glow. Tinted, never grey. */
+/**
+ * The aura and the glass glow, in the orb's own colours. On light the
+ * colour lies over the page, so it needs less to show.
+ */
 function light(
   context: CanvasRenderingContext2D,
+  palette: ScenePalette,
   cx: number,
   cy: number,
   R: number,
   t: number,
   level: number,
 ) {
+  const k = palette.glow ? 1 : 0.7;
+  // Fading out: to clear black as the prototype on dark; on light, to the
+  // colour's own clear, so the fade never greys over the page.
+  const clear = (at: number) =>
+    palette.glow ? 'rgba(0,0,0,0)' : rgba(hueAt(palette, at), 0);
   const aura = context.createRadialGradient(cx, cy, R * 0.7, cx, cy, R * 2);
-  aura.addColorStop(0, `rgba(${pal(t * 0.03 + 0.1)},${0.045 + level * 0.05})`);
-  aura.addColorStop(1, 'rgba(0,0,0,0)');
+  aura.addColorStop(
+    0,
+    rgba(hueAt(palette, t * 0.03 + 0.1), (0.045 + level * 0.05) * k),
+  );
+  aura.addColorStop(1, clear(t * 0.03 + 0.1));
   context.fillStyle = aura;
   context.fillRect(cx - R * 2, cy - R * 2, R * 4, R * 4);
   const lx = cx - R * 0.38;
   const ly = cy - R * 0.42;
   const inner = context.createRadialGradient(lx, ly, 0, cx, cy, R);
-  inner.addColorStop(0, `rgba(${pal(t * 0.03 + 0.3)},${0.08 + level * 0.06})`);
-  inner.addColorStop(0.55, `rgba(${pal(t * 0.03 + 0.55)},0.03)`);
-  inner.addColorStop(1, 'rgba(0,0,0,0)');
-  context.globalCompositeOperation = 'lighter';
+  inner.addColorStop(
+    0,
+    rgba(hueAt(palette, t * 0.03 + 0.3), (0.08 + level * 0.06) * k),
+  );
+  inner.addColorStop(0.55, rgba(hueAt(palette, t * 0.03 + 0.55), 0.03 * k));
+  inner.addColorStop(1, clear(t * 0.03 + 0.55));
+  context.globalCompositeOperation = palette.glow ? 'lighter' : 'source-over';
   context.fillStyle = inner;
   context.beginPath();
   context.arc(cx, cy, R, 0, Math.PI * 2);
@@ -83,6 +99,8 @@ export type OrbLook = {
   level: number;
   /** Device pixels per CSS pixel. */
   px: number;
+  /** The theme's colours. */
+  palette: ScenePalette;
 };
 
 /** The orb of radius R (device px) centred at cx, cy, as `motion` is now. */
@@ -91,12 +109,12 @@ export function drawOrb(
   cx: number,
   cy: number,
   R: number,
-  { asleep, level, px }: OrbLook,
+  { asleep, level, px, palette }: OrbLook,
 ) {
   const t = motion.clock;
   const now = motion.last;
   const fade = asleep ? 0.6 : 1;
-  if (!asleep) light(context, cx, cy, R, t, level);
+  if (!asleep) light(context, palette, cx, cy, R, t, level);
   const ro = rotator(motion.spin, t);
   const { P, Z, F } = DOTS;
   const live = motion.flares.map((flare) => {
@@ -108,7 +126,10 @@ export function drawOrb(
     ] as const;
   });
   const dotScale = Math.min(1.5, R / (105 * px));
-  context.globalCompositeOperation = 'lighter';
+  // On light, colour lies over the page and nothing adds up: the dots need
+  // more of it.
+  const ink = palette.glow ? 1 : 1.7;
+  context.globalCompositeOperation = palette.glow ? 'lighter' : 'source-over';
   for (let i = 0; i < DOTS.n; i++) {
     const x0 = P[i * 3] as number;
     const y0 = P[i * 3 + 1] as number;
@@ -145,9 +166,10 @@ export function drawOrb(
       px *
       dotScale *
       (1 + hot * 0.4);
-    context.globalAlpha = Math.min(1, a) * fade;
+    context.globalAlpha = Math.min(1, a * ink) * fade;
     sprite(
       context,
+      palette,
       Math.atan2(z0, x0) / (Math.PI * 2) + y0 * 0.15 + t * 0.03,
       asleep ? 'grey' : rim > 0.55 ? 'tint' : 'soft',
       cx + x1,
@@ -175,6 +197,7 @@ export type SmallDot = {
  * 48 px) on a golden spiral, tilted toward the viewer.
  */
 export function smallOrbDots(
+  palette: ScenePalette,
   size: number,
   spin: number,
   awake: boolean,
@@ -198,11 +221,9 @@ export function smallOrbDots(
     const rim = Math.min(1, Math.sqrt(x * x + y2 * y2));
     let deg = (Math.atan2(y2, x) * 180) / Math.PI;
     if (deg < 0) deg += 360;
-    const mix = rim ** 1.6;
-    const tint = rimColor(deg);
     const rgb = awake
-      ? PALE.map((v, j) => Math.round(v + ((tint[j] as number) - v) * mix))
-      : [...ASLEEP];
+      ? mix(palette.face, rimColor(palette, deg), rim ** 1.6)
+      : palette.asleep;
     const s = (0.9 + 1.4 * depth) * Math.min(unit, 1.6);
     dots.push({
       x: C + x * R,
@@ -219,12 +240,13 @@ export function smallOrbDots(
 /** Draws the small orb into a canvas of `size` CSS px at `px` device px each. */
 export function drawSmallOrb(
   context: CanvasRenderingContext2D,
+  palette: ScenePalette,
   size: number,
   px: number,
   spin: number,
   awake: boolean,
 ) {
-  for (const dot of smallOrbDots(size, spin, awake)) {
+  for (const dot of smallOrbDots(palette, size, spin, awake)) {
     context.globalAlpha = dot.opacity;
     context.fillStyle = dot.color;
     context.beginPath();

@@ -59,17 +59,38 @@ export function nextZoom(scale: number, by: 1 | -1) {
 }
 
 /**
- * Keeps a zoomed picture on the stage: on an axis where it fits it sits in
- * the middle, otherwise its middle point stays on the picture.
+ * How far a picture that fits may move off the middle, in stage pixels: a
+ * little, so what floats over it (the dock, a bar) can be moved off it. It
+ * is not a free canvas, and never more than a quarter of the room.
+ */
+export const SLACK = 96;
+
+/**
+ * How far the picture may move off the middle of the area on one axis: the
+ * slack while it fits; while it is larger, until the area's middle reaches
+ * its edge.
+ */
+const reachOf = (room: number, size: number) =>
+  Math.max(Math.min(SLACK, room / 4), size > room ? size / 2 : 0);
+
+/**
+ * Where the picture is drawn: `center` (its point in the middle of the
+ * area) puts it, within reach of the middle on each axis. A fitted view
+ * keeps its center too, so a picture that fits can move a little.
  */
 export function boxOf(view: StageView, area: StageArea, image: Size): StageBox {
   const scale = scaleOf(view, area, image);
   const width = image.width * scale;
   const height = image.height * scale;
-  const axis = (start: number, room: number, size: number, center: number) =>
-    size <= room || view.zoom === null
-      ? start + (room - size) / 2
-      : start + room / 2 - clamp(center, 0, 1) * size;
+  const axis = (start: number, room: number, size: number, center: number) => {
+    const middle = start + (room - size) / 2;
+    const reach = reachOf(room, size);
+    return clamp(
+      start + room / 2 - center * size,
+      middle - reach,
+      middle + reach,
+    );
+  };
   return {
     left: axis(area.left, area.width, width, view.center.x),
     top: axis(area.top, area.height, height, view.center.y),
@@ -78,11 +99,27 @@ export function boxOf(view: StageView, area: StageArea, image: Size): StageBox {
   };
 }
 
-/** The view, its center put back on the picture. */
-export const settled = (view: StageView): StageView => ({
-  zoom: view.zoom === null ? null : clampZoom(view.zoom),
-  center: { x: clamp(view.center.x, 0, 1), y: clamp(view.center.y, 0, 1) },
-});
+/** The view, its zoom in range and its center within reach of the middle. */
+export function settled(
+  view: StageView,
+  area: StageArea,
+  image: Size,
+): StageView {
+  const zoom = view.zoom === null ? null : clampZoom(view.zoom);
+  const scale = scaleOf({ ...view, zoom }, area, image);
+  const axis = (room: number, size: number, center: number) => {
+    if (!size) return 0.5;
+    const reach = reachOf(room, size) / size;
+    return clamp(center, 0.5 - reach, 0.5 + reach);
+  };
+  return {
+    zoom,
+    center: {
+      x: axis(area.width, image.width * scale, view.center.x),
+      y: axis(area.height, image.height * scale, view.center.y),
+    },
+  };
+}
 
 /**
  * Zooms to `zoom`, keeping the picture's point under `at` (stage pixels)
@@ -106,16 +143,24 @@ export function zoomAt(
   const py = (point.y - box.top) / box.height;
   const width = image.width * next;
   const height = image.height * next;
-  return settled({
-    zoom: next,
-    center: {
-      x: (area.left + area.width / 2 - point.x) / width + px,
-      y: (area.top + area.height / 2 - point.y) / height + py,
+  return settled(
+    {
+      zoom: next,
+      center: {
+        x: (area.left + area.width / 2 - point.x) / width + px,
+        y: (area.top + area.height / 2 - point.y) / height + py,
+      },
     },
-  });
+    area,
+    image,
+  );
 }
 
-/** Moves the picture by `dx`, `dy` stage pixels, as a drag with the hand does. */
+/**
+ * Moves the picture by `dx`, `dy` stage pixels, as a drag with the hand
+ * does. A fitted picture stays fitted (it refits with the window) and moves
+ * only as far as the slack.
+ */
 export function panBy(
   view: StageView,
   dx: number,
@@ -123,13 +168,18 @@ export function panBy(
   area: StageArea,
   image: Size,
 ): StageView {
-  const scale = scaleOf(view, area, image);
-  const center = view.zoom === null ? { x: 0.5, y: 0.5 } : view.center;
-  return settled({
-    zoom: scale,
-    center: {
-      x: center.x - dx / (image.width * scale),
-      y: center.y - dy / (image.height * scale),
+  // From where it is drawn, so a pull past the reach is never stored up.
+  const box = boxOf(view, area, image);
+  const center = {
+    x: (area.left + area.width / 2 - box.left) / box.width,
+    y: (area.top + area.height / 2 - box.top) / box.height,
+  };
+  return settled(
+    {
+      zoom: view.zoom,
+      center: { x: center.x - dx / box.width, y: center.y - dy / box.height },
     },
-  });
+    area,
+    image,
+  );
 }

@@ -13,7 +13,8 @@ const pageOverflow = (page: Page) =>
   });
 
 test('Home scrolls inside itself, never the page', async ({ page }) => {
-  await page.goto('/');
+  // A tool page: its text under Home's cards.
+  await page.goto('/tools/flip-image');
   expect(await pageOverflow(page)).toEqual({ down: 0, across: 0 });
   // Down to the page's own text at the bottom.
   const faq = page.getByRole('heading', { name: 'Questions' });

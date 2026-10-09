@@ -339,6 +339,22 @@ export function agentClosed(agentId: string, by: string) {
 
 export const dismissClosed = () => useScene.setState({ closed: null });
 
+/** The person removed an agent: its hello and its turn go with it. */
+export function agentRemoved(agentId: string) {
+  if (useScene.getState().turn?.agentId === agentId) clearTimeout(quiet);
+  useScene.setState(({ turn, hello, closed, shown }) => {
+    const left = {
+      turn: turn?.agentId === agentId ? null : turn,
+      hello: hello?.agentId === agentId ? null : hello,
+    };
+    return {
+      ...left,
+      closed: closed?.agentId === agentId ? null : closed,
+      shown: shown && (left.turn !== null || left.hello !== null),
+    };
+  });
+}
+
 /** Whether the AI's layer covers the editor: the dock steps aside. */
 export const useAiOverlayOpen = () =>
   useScene((s) => s.shown && (s.turn !== null || s.hello !== null));

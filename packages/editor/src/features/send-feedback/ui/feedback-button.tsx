@@ -1,7 +1,7 @@
 'use client';
 
 import { IconButton } from '@photo/ui-fields';
-import { MessageSquareTextIcon } from 'lucide-react';
+import { MessageSquareHeartIcon } from 'lucide-react';
 import { useT } from '../../../shared/i18n';
 import { useFeedbackStore } from '../model/store';
 
@@ -12,7 +12,7 @@ export function FeedbackButton({ className }: { className?: string }) {
     <IconButton
       className={className}
       label={t('Send feedback')}
-      icon={<MessageSquareTextIcon />}
+      icon={<MessageSquareHeartIcon />}
       onClick={() => openFeedback()}
     />
   );

@@ -27,7 +27,7 @@ async function goHome(page: Page) {
   await expect(ui(page).home).toBeVisible();
 }
 
-test('Home shows the question, the ways in and the page’s text, in the static HTML', async ({
+test('Home shows the question and the ways in, and nothing under the samples', async ({
   page,
   request,
 }) => {
@@ -37,36 +37,28 @@ test('Home shows the question, the ways in and the page’s text, in the static 
   await expect(home.getByText('What are we making?')).toBeVisible();
   await expect(openPhoto).toBeVisible();
   await expect(newCanvas).toBeVisible();
-  await expect(
-    page.getByRole('heading', {
-      level: 1,
-      name: 'Free photo editor that runs in your browser',
-    }),
-  ).toBeAttached();
   // Nothing kept yet: the samples, with no tabs to choose.
   await expect(home.getByRole('heading', { name: 'Samples' })).toBeVisible();
   await expect(ui(page).shelf).toHaveCount(0);
   await expect(home.getByText('No samples yet')).toBeVisible();
+  // Home is the studio's, as designed: no site text under the samples.
+  await expect(home.locator('article')).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'Home');
 
   const html = await (await request.get('/')).text();
-  for (const words of [
-    'What are we making?',
-    'Open a photo',
-    'Free photo editor that runs in your browser',
-    'Are my photos uploaded?',
-  ]) {
+  for (const words of ['What are we making?', 'Open a photo']) {
     expect(html).toContain(words);
   }
+  // What search engines read about the site and the app stays.
+  expect(html).toContain('"WebApplication"');
+  expect(html).not.toContain('Are my photos uploaded?');
 });
 
-test('FAQ answers open and close', async ({ page }) => {
-  await page.goto('/');
+test('a tool page’s FAQ answers open and close', async ({ page }) => {
+  await page.goto('/tools/flip-image');
   const question = page.getByText('Are my photos uploaded?');
-  const answer = page.getByText(
-    'Everything runs in your browser, so photos never leave your device.',
-  );
+  const answer = page.getByText(/^No\. The photo is flipped/);
   await question.scrollIntoViewIfNeeded();
   await expect(answer).toBeHidden();
   await question.click();

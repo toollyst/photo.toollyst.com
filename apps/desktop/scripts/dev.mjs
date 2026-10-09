@@ -2,11 +2,18 @@
 // reload the window; edits to electron/ need a restart.
 import { spawn } from 'node:child_process';
 
+import { serveAssets } from '../../../scripts/assets-server.mjs';
+
 const PORT = Number(process.env.PORT ?? 4380);
 const url = `http://localhost:${PORT}`;
 
+// Our images from the assets checkout when there is one, not the CDN.
+const assets = await serveAssets();
 const next = spawn('pnpm', ['exec', 'next', 'dev', '-p', String(PORT)], {
   stdio: 'inherit',
+  env: assets
+    ? { ...process.env, NEXT_PUBLIC_ASSETS_URL: assets }
+    : process.env,
 });
 
 async function ready() {

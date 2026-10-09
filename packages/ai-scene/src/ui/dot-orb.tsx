@@ -7,12 +7,16 @@ import { drawOrb, drawSmallOrb } from '../draw/orb';
 import { type Frame, useCanvasFrames } from '../frames';
 import { advance, holdBusy, motion } from '../motion';
 import { GLOW } from '../palette';
+import { scenePalette } from '../theme';
 import { SceneStyles } from './scene-styles';
 
 /**
  * What the AI is doing, as the orb shows it: connected (full colour,
  * still), working (it turns and its glow breathes), not connected or its
- * app closed (grey and faded).
+ * app closed (the small orb grey and faded). The large orb is the AI's
+ * welcome on Home and while connecting, in full colour before anything is
+ * connected, as the design draws it; it greys only when the AI's app is
+ * closed. Its colours follow the theme (`--orb-*`).
  */
 export type OrbState = 'on' | 'working' | 'off' | 'closed';
 
@@ -40,9 +44,10 @@ function LargeOrb({
       // The canvas is twice the orb's box, for its aura.
       const R = (width / 4) * px;
       drawOrb(context, (width / 2) * px, (width / 2) * px, R, {
-        asleep: !awake(state),
+        asleep: state === 'closed',
         level: motion.voice.level,
         px,
+        palette: scenePalette(),
       });
     },
     { animate: true },
@@ -79,7 +84,7 @@ function SmallOrb({
         turn.angle += (Math.min(100, now - turn.last) / 1000) * SMALL_SPIN;
       }
       turn.last = working ? now : -1;
-      drawSmallOrb(context, size, px, turn.angle, awake(state));
+      drawSmallOrb(context, scenePalette(), size, px, turn.angle, awake(state));
     },
     { animate: working, maxPx: 3 },
   );
@@ -121,7 +126,10 @@ export function DotOrb({
 }: {
   state: OrbState;
   variant?: 'large' | 'small';
-  /** Large: the orb's box (default `min(320px, 36vmin)`). Small: px (default 32). */
+  /**
+   * Large: the orb's box, 40% of the window's height as designed (default
+   * `min(320px, 40vmin)`). Small: px (default 32).
+   */
   size?: number | string;
   className?: string;
 }) {
@@ -134,7 +142,7 @@ export function DotOrb({
   ) : (
     <LargeOrb
       state={state}
-      size={size ?? 'min(320px, 36vmin)'}
+      size={size ?? 'min(320px, 40vmin)'}
       className={className}
     />
   );

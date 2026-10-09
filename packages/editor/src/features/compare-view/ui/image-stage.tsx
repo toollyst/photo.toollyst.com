@@ -113,15 +113,21 @@ export function ImageStage({
       const style = getComputedStyle(stage);
       const padX = Number.parseFloat(style.paddingLeft);
       const padY = Number.parseFloat(style.paddingTop);
-      const w = stage.clientWidth - padX * 2;
-      const h = stage.clientHeight - padY * 2;
+      // Each side's own padding: more room may be kept under the picture
+      // for what floats there (the dock).
+      const w =
+        stage.clientWidth - padX - Number.parseFloat(style.paddingRight);
+      const h =
+        stage.clientHeight - padY - Number.parseFloat(style.paddingBottom);
       if (w <= 0 || h <= 0) return;
       setArea((now) =>
         now &&
         now.stage.width === stage.clientWidth &&
         now.stage.height === stage.clientHeight &&
         now.inner.left === padX &&
-        now.inner.top === padY
+        now.inner.top === padY &&
+        now.inner.width === w &&
+        now.inner.height === h
           ? now
           : {
               stage: { width: stage.clientWidth, height: stage.clientHeight },
@@ -160,6 +166,8 @@ export function ImageStage({
     event.preventDefault();
     const target = event.currentTarget;
     target.setPointerCapture(event.pointerId);
+    // The closed hand, for as long as the press lasts.
+    target.dataset.pressed = '';
     const bounds = stage.getBoundingClientRect();
     const from = {
       x: event.clientX - bounds.left,
@@ -187,7 +195,10 @@ export function ImageStage({
           : panBy(start, dx, dy, shape.area, shape.image),
       );
     };
-    const end = () => target.removeEventListener('pointermove', move);
+    const end = () => {
+      target.removeEventListener('pointermove', move);
+      delete target.dataset.pressed;
+    };
     target.addEventListener('pointermove', move);
     target.addEventListener(
       'pointerup',
@@ -340,7 +351,7 @@ export function ImageStage({
           className={cn(
             'absolute inset-0 z-19 touch-none select-none',
             hand === 'pan'
-              ? 'cursor-grab active:cursor-grabbing'
+              ? 'cursor-grab data-pressed:cursor-grabbing'
               : 'cursor-zoom-in',
           )}
         />

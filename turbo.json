@@ -6,6 +6,7 @@
       "env": [
         "NEXT_PUBLIC_ADS_ENABLED",
         "NEXT_PUBLIC_ANALYTICS_ENABLED",
+        "NEXT_PUBLIC_ASSETS_URL",
         "NEXT_PUBLIC_E2E"
       ],
       "outputs": [

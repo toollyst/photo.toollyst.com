@@ -1,0 +1,102 @@
+'use client';
+
+import { useStageView, useT, ZOOM_LEVELS, zoomStage } from '@photo/editor';
+import { Kbd } from '@photo/ui/components/kbd';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@photo/ui/components/tooltip';
+import { HandIcon, ZoomInIcon, ZoomOutIcon } from 'lucide-react';
+
+import { useBeginner } from '../../../shared/model/beginner';
+import {
+  BarChip,
+  BarSeparator,
+  BarTile,
+  GlassBar,
+} from '../../../shared/ui/glass';
+
+/** A scale as a zoom level: 100%, 6.3%, 3200%. */
+export const zoomPercent = (scale: number) => {
+  const percent = scale * 100;
+  return `${percent < 10 ? Math.round(percent * 10) / 10 : Math.round(percent)}%`;
+};
+
+const MIN = ZOOM_LEVELS[0] ?? 0;
+const MAX = ZOOM_LEVELS[ZOOM_LEVELS.length - 1] ?? Number.POSITIVE_INFINITY;
+/** The widest level, whose room the level always keeps, so nothing moves. */
+const WIDEST = zoomPercent(MAX);
+
+/**
+ * The view, in a corner of the stage: zoom out, the level (a click fits the
+ * photo again), zoom in, and the hand that moves the view.
+ */
+export function ZoomBar({
+  photoId,
+  className,
+}: {
+  photoId: string;
+  className?: string;
+}) {
+  const t = useT();
+  const scale = useStageView((s) => s.scales[photoId] ?? 1);
+  const hand = useBeginner((s) => s.hand || s.spaceHand);
+  const level = zoomPercent(scale);
+  return (
+    <GlassBar label={t('Zoom')} className={className}>
+      <BarTile
+        label={t('Zoom out')}
+        shortcut="⌘−"
+        disabled={scale <= MIN * 1.001}
+        onClick={() => zoomStage(photoId, 'out')}
+        icon={<ZoomOutIcon className="size-[18px]" />}
+      />
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <BarChip
+              aria-label={t('{level}, fit on screen', { level })}
+              data-testid="zoom-level"
+              onClick={() => zoomStage(photoId, 'fit')}
+              className="px-1.5 tabular-nums"
+            />
+          }
+        >
+          {/* The widest level keeps the room; the level sits over it. */}
+          <span className="grid justify-items-center">
+            <span
+              aria-hidden="true"
+              className="invisible col-start-1 row-start-1"
+            >
+              {WIDEST}
+            </span>
+            <span className="col-start-1 row-start-1">{level}</span>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>
+          {t('Fit on screen')}
+          <Kbd>⌘0</Kbd>
+        </TooltipContent>
+      </Tooltip>
+      <BarTile
+        label={t('Zoom in')}
+        shortcut="⌘+"
+        disabled={scale >= MAX / 1.001}
+        onClick={() => zoomStage(photoId, 'in')}
+        icon={<ZoomInIcon className="size-[18px]" />}
+      />
+      <BarSeparator />
+      <BarTile
+        label={t('Hand: drag to move the view')}
+        shortcut="H"
+        pressed={hand}
+        onClick={() => {
+          const view = useBeginner.getState();
+          view.setHand(!view.hand);
+        }}
+        icon={<HandIcon className="size-[18px]" />}
+      />
+    </GlassBar>
+  );
+}

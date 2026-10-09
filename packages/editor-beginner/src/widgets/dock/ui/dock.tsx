@@ -72,6 +72,8 @@ function actionOf(event: KeyboardEvent): DockAction['id'] | null {
 
 function run(photoId: string, id: DockAction['id']) {
   const view = useBeginner.getState();
+  // Every tool puts the hand down.
+  view.setHand(false);
   switch (id) {
     case 'select':
       view.setSheet(null);
@@ -113,6 +115,7 @@ export function Dock({
   const t = useT();
   const sheet = useBeginner((s) => s.sheet);
   const panel = useBeginner((s) => s.panel);
+  const hand = useBeginner((s) => s.hand);
   const canUndo = usePhotoStore((s) => !!s.undoStack[photoId]?.length);
   const canRedo = usePhotoStore((s) => !!s.redoStack[photoId]?.length);
 
@@ -131,7 +134,7 @@ export function Dock({
 
   const pressed = (id: DockAction['id']) =>
     id === 'select'
-      ? !sheet && !panel
+      ? !sheet && !panel && !hand
       : id === 'add' || id === 'looks'
         ? sheet === id
         : id === 'adjust' || id === 'crop'

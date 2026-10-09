@@ -2,17 +2,18 @@ import type { Messages } from './messages';
 
 // packages/editor-beginner: the Beginner editor.
 export const editorBeginner: Messages = {
-  // widgets/top-bar
-  'Edited just now': '방금 수정함',
-  'Edited 1 minute ago': '1분 전에 수정함',
-  'Edited {count} minutes ago': '{count}분 전에 수정함',
-  'Edited 1 hour ago': '1시간 전에 수정함',
-  'Edited {count} hours ago': '{count}시간 전에 수정함',
-
   // widgets/dock
   Select: '선택',
   Add: '추가',
   Redo: '다시 실행',
+
+  // features/view-zoom
+  Zoom: '확대/축소',
+  'Zoom out': '축소',
+  'Zoom in': '확대',
+  'Fit on screen': '화면에 맞추기',
+  '{level}, fit on screen': '{level}, 화면에 맞추기',
+  'Hand: drag to move the view': '손: 드래그하여 화면 이동',
 
   // widgets/layer-stack
   'Show thumbnails only': '썸네일만 보기',

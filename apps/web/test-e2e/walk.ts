@@ -82,7 +82,7 @@ export async function everyPartOfTheEditor(
   await page.keyboard.press('Escape');
 
   // Export, as a picture and as a project.
-  await topBar.getByRole('button').last().click();
+  await topBar.getByRole('button', { name: /^(Export|내보내기)$/ }).click();
   await check('export');
   await page.getByRole('dialog').getByRole('radio').last().click();
   await check('export a project');

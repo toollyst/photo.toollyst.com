@@ -16,7 +16,7 @@
 - **화면은 shadcn 위에 만듭니다**(사용자, 2026-10-08). 없는 것만 직접 만들고(점 구, 물결, 무대), 다크 모양은 shadcn 토큰을 바꿔서(`editor.css`의 `.dark`).
 - **만드는 순서: 부품 → 조립**(사용자, 2026-10-08). 중간에 멈출 수 있으므로 각 패키지의 부품을 따로 만들어 커밋하고, 배포판에 등록하는 조립은 마지막에 합니다. 조립 전까지 지금의 화면이 그대로 돕니다.
 - 화면 원칙(넘침 없음, 한 줄 라벨, 깜빡임 없음, 덜컹임 없음)과 구조 원칙(SOLID, 등록부, 순수 편집)은 AGENTS.md 그대로입니다. 비기너의 모든 동작은 2차의 Pro가 쓸 것과 같은 `engine-director` 편집을 부릅니다. 비기너만의 로직을 만들지 않습니다.
-- **3차는 따로**(사용자, 2026-10-08): 포토샵·일러스트레이터 기능 더하기, 툴 재배분(룩·캔버스·내보내기 프리셋), LLM 최적화는 3차이고 지금은 계획만 있습니다([roadmap.md](roadmap.md)). 1·2차는 지금의 툴 카탈로그와 엔진 능력을 그대로 씁니다.
+- **3차는 따로**(사용자, 2026-10-08): 포토샵·일러스트레이터 기능 더하기, 툴 재배분(룩·캔버스·내보내기 프리셋), LLM 최적화는 3차이고 지금은 계획만 있습니다. 차수마다 넣는 것과 날짜는 [releases.md](releases.md), 기능의 순서는 [roadmap.md](roadmap.md). 1·2차는 지금의 툴 카탈로그와 엔진 능력을 그대로 씁니다.
 
 ## 1. 화면과 어디에 나오나
 
@@ -144,7 +144,7 @@
    → 각자 Vitest와 자기 화면의 E2E 초안. 합칠 때 같은 이름·같은 일이 두 번 생겼는지 봄.
 3. **S2 샘플과 웹**: §4의 5–6과 19–21, 웹의 폰 배치·라이트·광고·SEO 자리·한국어.
 4. **S3 테스트와 문서**: E2E 정리(아래), AGENTS.md의 워크스페이스·Quick/Pro·광고 절을 새 구조로, `HANDOFF.md`, bench 다시 재기.
-5. **S4 내놓기**: desktop 서명·공증과 첫 릴리스(Apple Developer ID 필요), `siteConfig.desktopDownload.mac`, 웹 배포(Vercel Root Directory `apps/web`). 단, 1·2차는 공개 배포가 아닙니다(사용자, 2026-10-08): desktop의 서명·업데이트·공개 릴리스는 3차([roadmap.md](roadmap.md) §2d D0).
+5. **S4 내놓기**: desktop 서명·공증과 첫 릴리스(Apple Developer ID 필요), `siteConfig.desktopDownload.mac`, 웹 배포(Vercel Root Directory `apps/web`). 단, 1·2차는 공개 배포가 아닙니다(사용자, 2026-10-08): desktop의 서명·업데이트·공개 릴리스는 3차([releases.md](releases.md), [roadmap.md](roadmap.md) §2d D0).
 
 ### E2E
 
@@ -188,7 +188,7 @@
 
 ## 8a. 3차 (계획만)
 
-[roadmap.md](roadmap.md): 포토샵·일러스트레이터 빈칸 채우기(대지 합치기부터), 기기 모델([local-models.md](local-models.md)의 M0–M4), 툴 재배분(F5a), LLM 최적화(에이전트 턴·토큰 줄이기). 1·2차가 끝난 뒤 시작합니다.
+3차에 무엇을 넣는지, 언제 정했고 언제 하는지는 [releases.md](releases.md)에, 기능의 순서는 [roadmap.md](roadmap.md)에 있습니다. 1·2차가 끝난 뒤 시작합니다.
 
 ## 9. 사용자가 정할 것
 

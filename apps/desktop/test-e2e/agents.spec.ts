@@ -149,8 +149,12 @@ test('what the AI may do changes at once, and removing it cuts it off', async ({
   await expect(sheet).toBeHidden();
   await expect(agent.listTools()).rejects.toThrow(/401/);
   await expect(connectHttp(url, token)).rejects.toThrow(/401/);
-  // Back on the photo, as it was; nothing else opens.
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // Back on the photo, as it was; nothing else opens (a toast is no dialog,
+  // though it has the role: the turn's "made 1 change" may still show).
+  await expect(
+    page.getByRole('dialog').and(page.locator(':not([data-slot="toast"])')),
+  ).toHaveCount(0);
+  await expect(page.getByText('Connected to Claude Code')).toHaveCount(0);
   await expect(layerRows(page)).toHaveCount(2);
   await expect(orb(page)).toHaveAccessibleName('AI · not connected');
 });

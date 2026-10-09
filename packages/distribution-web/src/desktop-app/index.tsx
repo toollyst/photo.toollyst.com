@@ -27,7 +27,7 @@ function WebHomeHero() {
       <div className="relative flex flex-col items-center gap-5">
         <div
           aria-hidden
-          className="home-dim pointer-events-none absolute bottom-[calc(100%+6vh)] left-1/2 -translate-x-1/2"
+          className="home-dim pointer-events-none absolute bottom-[calc(100%+4.5vh)] left-1/2 -translate-x-1/2"
         >
           <DotOrb state="off" />
         </div>

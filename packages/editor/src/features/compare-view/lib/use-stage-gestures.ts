@@ -76,13 +76,7 @@ export function useStageGestures(
       let dy = event.deltaY * unit;
       // A mouse wheel with Shift scrolls sideways.
       if (event.shiftKey && !dx) [dx, dy] = [dy, 0];
-      if (at.view.zoom === null) {
-        // Fitted: nothing to pan unless it is larger than the stage.
-        const fits =
-          at.image.width * at.scale <= at.area.width + 0.5 &&
-          at.image.height * at.scale <= at.area.height + 0.5;
-        if (fits) return;
-      }
+      // Fitted, it moves only a little: `panBy` keeps it near the middle.
       set(id, panBy(at.view, -dx, -dy, at.area, at.image));
     };
 

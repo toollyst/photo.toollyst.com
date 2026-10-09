@@ -4,16 +4,16 @@ import { AiMark } from '@photo/ai-scene';
 import {
   appConfig,
   cn,
+  editedText,
+  FeedbackButton,
   shortenMiddle,
   usePhotoStore,
   useT,
 } from '@photo/editor';
+import { Separator } from '@photo/ui/components/separator';
 import { type ReactNode, useEffect, useState } from 'react';
 
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-
-/** "Edited just now", "Edited 5 minutes ago": how fresh the last change is. */
+/** "Edited just now", "Edited 3 days ago": how fresh the last change is. */
 function useEditedLabel(updatedAt: number | undefined): string {
   const t = useT();
   const [now, setNow] = useState(() => Date.now());
@@ -21,19 +21,7 @@ function useEditedLabel(updatedAt: number | undefined): string {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
-  if (!updatedAt) return '';
-  const ago = Math.max(0, now - updatedAt);
-  if (ago < MINUTE) return t('Edited just now');
-  if (ago < HOUR) {
-    const minutes = Math.floor(ago / MINUTE);
-    return minutes === 1
-      ? t('Edited 1 minute ago')
-      : t('Edited {count} minutes ago', { count: minutes });
-  }
-  const hours = Math.floor(ago / HOUR);
-  return hours === 1
-    ? t('Edited 1 hour ago')
-    : t('Edited {count} hours ago', { count: hours });
+  return updatedAt ? editedText(updatedAt, t, now) : '';
 }
 
 type TopBarProps = {
@@ -93,6 +81,12 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
         {edited}
       </span>
       {actions}
+      {/*
+       * Feedback at the bar's very end: a quiet icon past a divider, so
+       * Export stays the one button that stands out.
+       */}
+      <Separator orientation="vertical" className="my-3.5" />
+      <FeedbackButton className="-mx-1 size-8 rounded-[10px] text-muted-foreground" />
     </header>
   );
 }

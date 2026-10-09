@@ -7,44 +7,16 @@ export const site: Messages = {
     '무료 온라인 사진 편집기 · 업로드 없음',
   'Free online photo editor that runs in your browser. Resize, crop, compress and convert, add filters, text, frames or a collage, then download. No uploads.':
     '브라우저에서 바로 쓰는 무료 온라인 사진 편집기입니다. 크기 조절, 자르기, 용량 줄이기, 변환, 필터, 텍스트, 프레임, 콜라주까지 업로드 없이 편집하세요.',
-  'Edit a photo in your browser': '브라우저에서 사진 편집하기',
-  'Free photo editor that runs in your browser':
-    '브라우저에서 바로 쓰는 무료 사진 편집기',
-  'Open a photo, stack tools on it in any order, and download the result.':
-    '사진을 열고, 원하는 순서로 도구를 쌓은 뒤, 결과를 다운로드하세요.',
   'Runs on your device · No uploads': '기기에서 실행 · 업로드 없음',
   'See recipes on a sample photo': '샘플 사진으로 레시피 미리보기',
   'Ready-made results for Instagram, shop listings, email and more.':
     'Instagram, 쇼핑몰 상품 사진, 이메일 등에 맞춘 결과를 바로 확인하세요.',
   'See samples': '샘플 보기',
-  'Want more? Get the Mac app': '더 많은 기능은 Mac 앱에서',
-  'The full editor with no ads, and Claude editing your photos with you.':
-    '광고 없는 전체 편집기에서 Claude와 함께 사진을 편집하세요.',
-  'See the Mac app': 'Mac 앱 보기',
-  'How it works': '사용 방법',
   'Take the tour': '둘러보기',
-  'Photo tools': '사진 도구',
-  'See all': '모두 보기',
-  'Have an idea or found a bug?': '아이디어가 있거나 버그를 발견하셨나요?',
   'Send feedback': '피드백 보내기',
   'Open a photo. Drop it here, paste it, or choose a file.':
     '사진을 여세요. 여기에 끌어다 놓거나, 붙여넣거나, 파일을 선택하면 됩니다.',
-  'Add tools in the order you want. Drag them to reorder and the output updates on its own.':
-    '원하는 순서로 도구를 추가하세요. 끌어서 순서를 바꾸면 출력이 자동으로 업데이트됩니다.',
-  'Download the output, or any step along the way.':
-    '출력을 다운로드하세요. 중간 레이어의 결과도 받을 수 있습니다.',
   'Are my photos uploaded?': '사진이 업로드되나요?',
-  'No. Everything runs in your browser, so photos never leave your device.':
-    '아니요. 모든 작업이 브라우저 안에서 이루어지므로 사진은 기기를 벗어나지 않습니다.',
-  'Where is my history kept?': '기록은 어디에 저장되나요?',
-  'Only in this browser, in its private file storage (OPFS), and only if you turn history on. It isn’t synced to other devices, and clearing site data removes it.':
-    '이 브라우저의 비공개 파일 저장소(OPFS)에만 저장되며, 기록을 켰을 때만 남습니다. 다른 기기와 동기화되지 않고, 사이트 데이터를 지우면 함께 삭제됩니다.',
-  'Can I change a step later?': '나중에 레이어를 바꿀 수 있나요?',
-  'Yes. Select any step to change its settings, bypass it, or drag it to a new position. ⌘Z undoes.':
-    '네. 레이어를 선택해 설정을 바꾸거나, 숨기거나, 끌어서 위치를 옮길 수 있습니다. ⌘Z로 실행 취소합니다.',
-  'Is it free?': '무료인가요?',
-  'Yes. Toollyst Photo is supported by ads.':
-    '네, 무료입니다. Toollyst Photo는 광고로 운영됩니다.',
   Questions: '자주 묻는 질문',
 
   // Tool pages (pages/tool) and the tool list (pages/tools-index)

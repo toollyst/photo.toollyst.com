@@ -2,6 +2,8 @@
 
 import { cn, useLayerShortcuts, usePhotoStore } from '@photo/editor';
 
+import { useZoomKeys, ZoomBar } from '../../../features/view-zoom';
+
 import { AddSheet } from '../../../widgets/add-sheet';
 import { AllSettings } from '../../../widgets/all-settings';
 import { BeginnerStage } from '../../../widgets/beginner-stage';
@@ -36,6 +38,7 @@ export function BeginnerEditor({
 }: BeginnerEditorProps) {
   useLayerShortcuts(photoId, true);
   useEditorKeys(photoId);
+  useZoomKeys(photoId);
   const photo = usePhotoStore((s) => s.photos[photoId]);
   if (!photo) return null;
 
@@ -51,7 +54,7 @@ export function BeginnerEditor({
         inset={inset}
         actions={<ExportButton photoId={photoId} />}
       />
-      <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className="@container relative flex min-h-0 flex-1 flex-col">
         <BeginnerStage photo={photo} />
         <LayerStack
           photo={photo}
@@ -60,6 +63,15 @@ export function BeginnerEditor({
         <Dock
           photoId={photoId}
           className="absolute bottom-5 left-1/2 -translate-x-1/2"
+        />
+        {/*
+          The view in the bottom-right corner, level with the dock; on a
+          stage too narrow for both side by side (the dock with the AI's
+          orb is about 430 px, this bar 190), just above its line.
+        */}
+        <ZoomBar
+          photoId={photoId}
+          className="absolute right-5 bottom-[86px] @min-[56rem]:bottom-[25px]"
         />
         <AddSheet photoId={photoId} />
         <LooksSheet photo={photo} />

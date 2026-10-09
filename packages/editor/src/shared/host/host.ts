@@ -65,6 +65,11 @@ export type Host = {
    * their code ("/ko"). Only English when not given, and nowhere to switch.
    */
   locales?: readonly Locale[];
+  /**
+   * Where our images are (samples): the pinned CDN tag when not given. In
+   * development, the assets checkout, so what isn't published yet shows.
+   */
+  assets?: string;
 };
 
 let host: Host | null = null;
@@ -72,6 +77,9 @@ let host: Host | null = null;
 export function registerHost(next: Host) {
   host = next;
 }
+
+/** Where our images are, when the host serves them itself. */
+export const hostAssets = (): string | undefined => host?.assets;
 
 export function getHost(): Host {
   if (!host) throw new Error('No host was registered.');
