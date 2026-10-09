@@ -5,6 +5,7 @@ import type { Rgb, ScenePalette } from './palette';
 // <html> (light or dark, however the app sets it) or the system's scheme.
 
 const HUES = ['--orb-1', '--orb-2', '--orb-3', '--orb-4'] as const;
+const MARKS = ['--mark-1', '--mark-2', '--mark-3', '--mark-4'] as const;
 /** What a missing token draws as: a quiet grey, never a guess at a colour. */
 const GREY: Rgb = [128, 128, 128];
 
@@ -34,6 +35,7 @@ function read(): ScenePalette {
   if (typeof document === 'undefined') {
     return {
       hues: [GREY, GREY, GREY, GREY],
+      marks: [GREY, GREY, GREY, GREY],
       asleep: GREY,
       face: GREY,
       quiet: GREY,
@@ -45,13 +47,16 @@ function read(): ScenePalette {
   const strength = Number.parseFloat(
     style.getPropertyValue('--water-strength'),
   );
+  const four = (names: readonly string[]) =>
+    names.map((name) => colorOf(style, name)) as unknown as [
+      Rgb,
+      Rgb,
+      Rgb,
+      Rgb,
+    ];
   return {
-    hues: HUES.map((name) => colorOf(style, name)) as unknown as [
-      Rgb,
-      Rgb,
-      Rgb,
-      Rgb,
-    ],
+    hues: four(HUES),
+    marks: four(MARKS),
     asleep: colorOf(style, '--orb-asleep'),
     face: colorOf(style, '--orb-face'),
     quiet: colorOf(style, '--water-quiet'),

@@ -10,14 +10,20 @@ import {
   type ScenePalette,
 } from '../src/palette';
 
-// A palette as the tokens give it (the dark set).
-const LAVENDER: Rgb = [168, 152, 255];
-const SKY: Rgb = [134, 205, 245];
-const MINT: Rgb = [122, 219, 184];
-const PEACH: Rgb = [245, 171, 136];
+// A palette as the tokens give it (the dark set: the Dots prototype's).
+const LAVENDER: Rgb = [204, 190, 255];
+const SKY: Rgb = [174, 218, 255];
+const MINT: Rgb = [174, 242, 222];
+const PEACH: Rgb = [255, 207, 178];
+// The AI's mark, the small orb's rim.
+const MARK_LAVENDER: Rgb = [156, 140, 255];
+const MARK_SKY: Rgb = [124, 200, 242];
+const MARK_MINT: Rgb = [111, 214, 178];
+const MARK_PEACH: Rgb = [242, 162, 126];
 const palette: ScenePalette = {
   hues: [LAVENDER, SKY, MINT, PEACH],
-  asleep: [163, 161, 187],
+  marks: [MARK_LAVENDER, MARK_SKY, MARK_MINT, MARK_PEACH],
+  asleep: [119, 117, 138],
   face: [185, 183, 200],
   quiet: [196, 194, 212],
   glow: true,
@@ -40,12 +46,12 @@ describe('the palette', () => {
     expect(mix([0, 0, 0], [100, 50, 200], 0.5)).toEqual([50, 25, 100]);
   });
 
-  test('the small orb rim runs mint, sky, lavender, peach and back', () => {
-    expect(rimColor(palette, 0)).toEqual(MINT);
-    expect(rimColor(palette, 60)).toEqual(SKY);
-    expect(rimColor(palette, 150)).toEqual(LAVENDER);
-    expect(rimColor(palette, 225)).toEqual(PEACH);
-    expect(rimColor(palette, 360)).toEqual(MINT);
+  test('the small orb rim runs the mark: mint, sky, lavender, peach and back', () => {
+    expect(rimColor(palette, 0)).toEqual(MARK_MINT);
+    expect(rimColor(palette, 60)).toEqual(MARK_SKY);
+    expect(rimColor(palette, 150)).toEqual(MARK_LAVENDER);
+    expect(rimColor(palette, 225)).toEqual(MARK_PEACH);
+    expect(rimColor(palette, 360)).toEqual(MARK_MINT);
   });
 });
 
@@ -71,7 +77,7 @@ describe('the small orb', () => {
     const asleep = smallOrbDots(palette, 32, 0, false);
     const awake = smallOrbDots(palette, 32, 0, true);
     expect(new Set(asleep.map((dot) => dot.color))).toEqual(
-      new Set(['rgb(163,161,187)']),
+      new Set(['rgb(119,117,138)']),
     );
     expect(Math.max(...asleep.map((dot) => dot.opacity))).toBeLessThan(
       Math.max(...awake.map((dot) => dot.opacity)),

@@ -1,14 +1,20 @@
-// The AI's light. Its colours are design tokens (`--orb-*`, `--water-*` in
-// the editor's stylesheet), one set for light and one for dark; `theme.ts`
-// reads them as numbers for the canvases, and these are the sums the
-// drawings do with them.
+// The AI's light. Its colours are design tokens (`--orb-*`, `--mark-*`,
+// `--water-*` in the editor's stylesheet), one set for light and one for
+// dark; `theme.ts` reads them as numbers for the canvases, and these are the
+// sums the drawings do with them. The dark set is the frozen Dots prototype's
+// (v8), as the design canvas draws it.
 
 export type Rgb = readonly [number, number, number];
 
 /** The AI's colours in the theme now, as the canvases draw them. */
 export type ScenePalette = {
-  /** Its four hues around the orb: lavender, sky, mint, peach (`--orb-1…4`). */
+  /**
+   * The large orb's and the water's light: lavender, sky, mint, peach
+   * (`--orb-1…4`), pastel on dark.
+   */
   hues: readonly [Rgb, Rgb, Rgb, Rgb];
+  /** The small orb's rim, as the AI's mark: the same four (`--mark-1…4`). */
+  marks: readonly [Rgb, Rgb, Rgb, Rgb];
   /** The orb asleep (not connected, its app closed): `--orb-asleep`. */
   asleep: Rgb;
   /** The small orb's face, before the rim's colour mixes in: `--orb-face`. */
@@ -68,15 +74,15 @@ export function rimColor(palette: ScenePalette, deg: number): Rgb {
     if (deg <= d1) {
       const [d0, h0] = RIM[i - 1] as readonly [number, number];
       return mix(
-        palette.hues[h0] as Rgb,
-        palette.hues[h1] as Rgb,
+        palette.marks[h0] as Rgb,
+        palette.marks[h1] as Rgb,
         (deg - d0) / (d1 - d0),
       );
     }
   }
-  return palette.hues[2];
+  return palette.marks[2];
 }
 
 /** The glow behind the small orb while it is awake (CSS, from the tokens). */
 export const GLOW =
-  'radial-gradient(circle, color-mix(in oklab, var(--orb-1) 38%, transparent) 0%, color-mix(in oklab, var(--orb-2) 14%, transparent) 45%, transparent 70%)';
+  'radial-gradient(circle, color-mix(in oklab, var(--mark-1) 38%, transparent) 0%, color-mix(in oklab, var(--mark-2) 14%, transparent) 45%, transparent 70%)';

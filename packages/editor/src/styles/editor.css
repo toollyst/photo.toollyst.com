@@ -24,11 +24,12 @@
   --mark-4: oklch(0.65 0.14 45);
   /*
    * The AI's drawings (@photo/ai-scene): the orb's four hues (lavender, sky,
-   * mint, peach), its colour asleep and the small orb's face. On light the
-   * colour lies over the page (`--orb-blend: source-over`); on dark light
-   * adds up toward white (`lighter`). The water takes the orb's hues, its
-   * dots away from the words are nearly the board's, and it stays faint
-   * over the photo (`--water-strength`, 0…2, 1 as first drawn).
+   * mint, peach; the small orb's rim takes the mark's), its colour asleep
+   * and the small orb's face. On light the colour lies over the page
+   * (`--orb-blend: source-over`); on dark light adds up toward white
+   * (`lighter`). The water takes the orb's hues; on light its dots away
+   * from the words are nearly the board's (`--water-quiet`), and it stays
+   * faint over the photo (`--water-strength`, 0…2, 1 as first drawn).
    */
   --orb-1: oklch(0.57 0.2 288);
   --orb-2: oklch(0.64 0.13 235);
@@ -95,16 +96,20 @@
   --mark-2: #7cc8f2;
   --mark-3: #6fd6b2;
   --mark-4: #f2a27e;
-  /* The AI's drawings in dark: light that adds up (see :root). */
-  --orb-1: #a898ff;
-  --orb-2: #86cdf5;
-  --orb-3: #7adbb8;
-  --orb-4: #f5ab88;
-  --orb-asleep: #a3a1bb;
+  /*
+   * The AI's drawings in dark: light that adds up (see :root), exactly the
+   * Dots prototype's (v8) as the design canvas draws it. The orb's and the
+   * water's pastel light; the small orb's rim is the mark above.
+   */
+  --orb-1: #ccbeff;
+  --orb-2: #aedaff;
+  --orb-3: #aef2de;
+  --orb-4: #ffcfb2;
+  --orb-asleep: #77758a;
   --orb-face: #b9b7c8;
   --orb-blend: lighter;
   --water-quiet: #c4c2d4;
-  --water-strength: 1.3;
+  --water-strength: 1;
   /* Bars and sheets over the photo: glass that lets the dots through. */
   --glass: rgb(22 21 29 / 86%);
 }

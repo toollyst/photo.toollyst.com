@@ -13,16 +13,16 @@ import {
 // palette: they need a document.
 
 type Sprites = {
-  /** The orb's face and inner dots: the hue, lifted. */
-  face: HTMLCanvasElement[];
-  /** The orb's rim and the water by the words: the hue itself. */
-  rim: HTMLCanvasElement[];
+  /** The orb's face and the water away from the words: the light, soft. */
+  soft: HTMLCanvasElement[];
+  /** The orb's rim and the water by the words: the colour, deeper. */
+  tint: HTMLCanvasElement[];
   /** Crests and rings on the water: the most light. */
   bright: HTMLCanvasElement[];
   /** The water away from the words: nearly the board's own dots. */
   quiet: HTMLCanvasElement[];
-  /** The orb asleep: the hue all but gone into its grey. */
-  asleep: HTMLCanvasElement[];
+  /** The orb asleep: one grey, whatever the hue. */
+  grey: HTMLCanvasElement[];
 };
 
 export type SpriteSet = keyof Sprites;
@@ -48,9 +48,10 @@ function dot(core: Rgb, edge: Rgb) {
 }
 
 /**
- * On dark, light adds up: the face and the crests lift toward white. On
- * light, colour lies over the page and lifting toward white would vanish:
- * more light there is more colour, a little deeper.
+ * On dark, as the Dots prototype: the light mixed toward white (a negative
+ * mix pushes it deeper, so colour reads on black). On light, colour lies
+ * over the page and lifting toward white would vanish: more light there is
+ * more colour, a little deeper.
  */
 function make(palette: ScenePalette): Sprites {
   const set = (look: (hue: Rgb) => [Rgb, Rgb]) =>
@@ -58,20 +59,29 @@ function make(palette: ScenePalette): Sprites {
       const [core, edge] = look(hueAt(palette, i / COUNT));
       return dot(core, edge);
     });
-  const lift = (hue: Rgb, k: number) =>
-    palette.glow ? mix(hue, WHITE, k) : mix(hue, BLACK, k * 0.35);
+  const pearl = (core: number, edge: number) => (hue: Rgb) =>
+    [mix(hue, WHITE, core), mix(hue, WHITE, edge)] as [Rgb, Rgb];
+  const deeper = (hue: Rgb, k: number) => mix(hue, BLACK, k * 0.35);
+  const grey = dot(palette.asleep, palette.asleep);
+  const asleep = Array.from({ length: COUNT }, () => grey);
+  if (palette.glow) {
+    return {
+      soft: set(pearl(0.35, 0.05)),
+      tint: set(pearl(-0.25, -0.55)),
+      bright: set(pearl(0.8, 0.5)),
+      quiet: set(pearl(0.35, 0.05)),
+      grey: asleep,
+    };
+  }
   return {
-    face: set((hue) => [lift(hue, 0.3), hue]),
-    rim: set((hue) => [lift(hue, 0.2), hue]),
-    bright: set((hue) => [lift(hue, 0.6), lift(hue, 0.25)]),
+    soft: set((hue) => [deeper(hue, 0.3), hue]),
+    tint: set((hue) => [deeper(hue, 0.2), hue]),
+    bright: set((hue) => [deeper(hue, 0.6), deeper(hue, 0.25)]),
     quiet: set((hue) => {
-      const grey = mix(hue, palette.quiet, 0.65);
-      return [grey, grey];
+      const quiet = mix(hue, palette.quiet, 0.65);
+      return [quiet, quiet];
     }),
-    asleep: set((hue) => {
-      const grey = mix(hue, palette.asleep, 0.8);
-      return [lift(grey, 0.15), grey];
-    }),
+    grey: asleep,
   };
 }
 

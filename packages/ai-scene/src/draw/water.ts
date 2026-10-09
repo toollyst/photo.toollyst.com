@@ -113,7 +113,7 @@ export function drawWater(
         context,
         palette,
         (x / vw) * 0.9 + t * 0.03,
-        focus < 0.3 ? 'quiet' : light > 0.85 || ring > 0.25 ? 'bright' : 'rim',
+        focus < 0.3 ? 'quiet' : light > 0.85 || ring > 0.25 ? 'bright' : 'tint',
         (x - left) * px,
         (Y - top) * px,
         r * px,
