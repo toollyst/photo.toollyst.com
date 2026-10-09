@@ -11,11 +11,14 @@ import type { ReactNode } from 'react';
  * below it or over the water along the bottom.
  */
 
-/** Where the large orb's box starts: its middle at 32% of the height. */
-const ORB_TOP = 'calc(32vh - min(160px, 18vmin))';
+/**
+ * Where the large orb's box starts: its middle at 32% of the height, its box
+ * `DotOrb`'s (`min(320px, 40vmin)`).
+ */
+const ORB_TOP = 'calc(32vh - min(160px, 20vmin))';
 
-/** Where the words under the orb start. */
-export const BELOW_ORB = 'calc(32vh + min(160px, 18vmin) + 6vh)';
+/** Where the words under the orb start: 4.5% of the height below it. */
+export const BELOW_ORB = 'calc(32vh + min(160px, 20vmin) + 4.5vh)';
 
 /** The large orb, fixed where every AI screen has it. */
 export function OrbStage({
