@@ -3,7 +3,13 @@ import type { AgentEndpoint, AgentHost, PairedAgent } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 
-import { agentClosed, agentConnected, beginCall, endCall } from './scene';
+import {
+  agentClosed,
+  agentConnected,
+  agentRemoved,
+  beginCall,
+  endCall,
+} from './scene';
 
 /** The paired agents and where they connect, as the host last said. */
 export const useAgents = create<{
@@ -49,6 +55,10 @@ async function refresh(host: AgentHost) {
     if (agent.sessions === 0 && (was?.sessions ?? 0) > 0 && agent.app) {
       agentClosed(agent.id, agent.name);
     }
+  }
+  // Removed in Connections: what it was showing goes with it.
+  for (const was of before) {
+    if (!agents.some((agent) => agent.id === was.id)) agentRemoved(was.id);
   }
   useAgents.setState({ endpoint, agents });
   return agents;
