@@ -18,6 +18,7 @@ import {
   recipeSteps,
   removeGroup,
   removeStep,
+  removeTools,
   sameSteps,
   setGroupStrength,
   setToolProp,
@@ -298,6 +299,41 @@ describe('steps', () => {
     expect(tools(photo)).toEqual(['blur-image']);
   });
 
+  it('removes every step of some tools in one edit, and the selection with them', () => {
+    // Each on its own (with a tool selected, the next would join it).
+    const apart = (doc: PhotoDocument) =>
+      frozen({ ...doc, selection: { kind: 'output' } as const });
+    let photo = add(apart(add(frozen(EMPTY), 'blur-image')), 'adjust-colors');
+    photo = add(apart(photo), 'add-vignette');
+    // [blur, adjust, vignette (selected)]
+    const edit = removeTools(photo, ['adjust-colors', 'add-vignette']);
+    expect(edit?.label).toBe('Reset');
+    photo = after(photo, edit);
+    expect(tools(photo)).toEqual(['blur-image']);
+    expect(photo.selection).toEqual({ kind: 'source' });
+    expect(removeTools(photo, ['adjust-colors'])).toBeNull();
+  });
+
+  it('removes only the photo’s own steps of those tools, never a look’s', () => {
+    let photo = after(
+      EMPTY,
+      applySteps(EMPTY, {
+        steps: [{ toolId: 'adjust-colors' }],
+        label: 'Apply Pop',
+        group: { name: 'Pop', quick: true },
+        others: [],
+      }),
+    );
+    expect(removeTools(photo, ['adjust-colors'])).toBeNull();
+    photo = add(
+      frozen({ ...photo, selection: { kind: 'source' } }),
+      'adjust-colors',
+    );
+    photo = after(photo, removeTools(photo, ['adjust-colors']));
+    expect(photo.steps).toHaveLength(1);
+    expect(photo.steps[0].groupId).toBeDefined();
+  });
+
   it('moves a step, and not at all onto itself', () => {
     let photo = add(frozen(EMPTY), 'blur-image');
     photo = after(
@@ -425,5 +461,54 @@ describe('setToolProp', () => {
     // The same key: the store keeps the drag's adding and moving as one undo.
     expect(next?.key).toBe(first?.key);
     expect(first?.live).toBe(true);
+  });
+
+  it('leaves a look’s step of the tool alone: the photo gets its own', () => {
+    const look = after(
+      EMPTY,
+      applySteps(EMPTY, {
+        steps: [{ toolId: 'adjust-colors', values: { contrast: 6 } }],
+        label: 'Apply Pop',
+        group: { name: 'Pop', quick: true },
+        others: [],
+      }),
+    );
+    const photo = after(
+      look,
+      setToolProp(
+        { ...look, selection: { kind: 'source' } },
+        {
+          toolId: 'adjust-colors',
+          path: 'light.brightness',
+          value: 10,
+          index: 1,
+          others: [],
+        },
+      ),
+    );
+    expect(photo.steps).toHaveLength(2);
+    const [inLook, own] = photo.steps;
+    expect(inLook.values.brightness ?? 0).toBe(0);
+    expect(own.groupId).toBeUndefined();
+    expect(own.values.brightness).toBe(10);
+  });
+
+  it('keeps what is selected, so the next tool is the photo’s own too', () => {
+    const photo = frozen({ ...EMPTY, selection: { kind: 'source' } as const });
+    const set = (doc: PhotoDocument, toolId: string, path: string) =>
+      after(
+        doc,
+        setToolProp(doc, { toolId, path, value: 10, index: 0, others: [] }),
+      );
+    const both = set(
+      set(photo, 'adjust-colors', 'light.brightness'),
+      'add-vignette',
+      'edges.amount',
+    );
+    expect(both.selection).toEqual({ kind: 'source' });
+    expect(both.steps.map((step) => step.groupId)).toEqual([
+      undefined,
+      undefined,
+    ]);
   });
 });

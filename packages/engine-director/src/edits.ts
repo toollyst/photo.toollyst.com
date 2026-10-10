@@ -802,10 +802,20 @@ export function editStepProp(
 }
 
 /**
- * Sets a layer prop of the photo's step of a tool, adding the step at
- * `index` (with the value) when the photo has none: a slider that adds its
- * tool on the first move. Adding and moving share a key, so one drag is one
- * undo.
+ * The photo's own step of a tool: one of its own, not in a look, a recipe
+ * or a layer.
+ */
+export const ownStep = (
+  photo: Pick<PhotoDocument, 'steps'>,
+  toolId: string,
+): Step | undefined =>
+  photo.steps.find((step) => step.toolId === toolId && !step.groupId);
+
+/**
+ * Sets a layer prop of the photo's own step of a tool (`ownStep`), adding
+ * the step at `index` (with the value) when the photo has none: a slider
+ * that adds its tool on the first move, the selection as it was. Adding and
+ * moving share a key, so one drag is one undo.
  */
 export function setToolProp(
   photo: PhotoDocument,
@@ -824,7 +834,7 @@ export function setToolProp(
   },
 ): Edit<string> | null {
   const key = `tool-prop:${toolId}:${path}`;
-  const found = photo.steps.find((step) => step.toolId === toolId);
+  const found = ownStep(photo, toolId);
   if (found) {
     const set = editStepProp(photo, found.id, path, value);
     return set && { ...set, key, result: found.id };
@@ -838,7 +848,17 @@ export function setToolProp(
     selection: added.selection,
   };
   const set = editStepProp(now, added.result, path, value);
-  return set && { ...added, steps: set.steps, key, live: true };
+  // A slider: what was selected stays, so the next tool is the photo's own
+  // too rather than joining this one in a layer.
+  return (
+    set && {
+      ...added,
+      steps: set.steps,
+      selection: photo.selection,
+      key,
+      live: true,
+    }
+  );
 }
 
 /** Sets several layer props as one edit, e.g. text becoming free where it was. */
@@ -930,6 +950,34 @@ export function removeStep(photo: PhotoDocument, index: number): Edit | null {
     label: `Remove ${toolName(step.toolId)}`,
     steps,
     selection,
+    result: undefined,
+  };
+}
+
+/**
+ * Removes the photo's own steps of these tools at once (one undo), reset
+ * together; a look's or a layer's are left. The selection goes to the photo
+ * when it was on one.
+ */
+export function removeTools(
+  photo: PhotoDocument,
+  toolIds: readonly string[],
+  label = 'Reset',
+): Edit | null {
+  const steps = photo.steps.filter(
+    (step) => step.groupId || !toolIds.includes(step.toolId),
+  );
+  if (steps.length === photo.steps.length) return null;
+  const wasSelected =
+    photo.selection.kind === 'step' &&
+    !steps.some(
+      (step) =>
+        photo.selection.kind === 'step' && step.id === photo.selection.stepId,
+    );
+  return {
+    label,
+    steps,
+    selection: wasSelected ? { kind: 'source' } : photo.selection,
     result: undefined,
   };
 }
