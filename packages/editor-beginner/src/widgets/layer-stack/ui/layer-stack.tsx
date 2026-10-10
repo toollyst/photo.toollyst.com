@@ -47,7 +47,8 @@ function toggleHidden(photoId: string, hide: NonNullable<StackRow['hide']>) {
 
 /**
  * The photo's layers, floating over the left of the stage: a thumbnail
- * each (56 px), or with their names (240 px). Newest on top, the photo at
+ * each (56 px), or with their names (264 px: the longest look's name fits
+ * beside the row's buttons). Newest on top, the photo at
  * the bottom. A right-click offers what the layer keys do.
  */
 export function LayerStack({
@@ -85,7 +86,7 @@ export function LayerStack({
       className={cn(
         GLASS,
         'flex max-h-full flex-col gap-1 overflow-y-auto rounded-[14px] p-1.5 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent',
-        open ? 'w-60' : 'w-14',
+        open ? 'w-[264px]' : 'w-14',
         className,
       )}
     >
