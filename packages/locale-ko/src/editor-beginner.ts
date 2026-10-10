@@ -99,6 +99,11 @@ export const editorBeginner: Messages = {
   'Align on the photo': '사진에 정렬',
   'All settings': '모든 설정',
 
+  // features/adjust-pop, features/crop-pop
+  Reset: '초기화',
+  'Rotate left 90°': '왼쪽으로 90° 회전',
+  Flip: '뒤집기',
+
   // Said elsewhere before too.
   Middle: '중간',
   Export: '내보내기',

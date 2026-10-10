@@ -10,7 +10,6 @@ import { BeginnerStage } from '../../../widgets/beginner-stage';
 import { Dock } from '../../../widgets/dock';
 import { ExportButton } from '../../../widgets/export-sheet';
 import { LayerStack } from '../../../widgets/layer-stack';
-import { LooksSheet } from '../../../widgets/looks-sheet';
 import { TopBar } from '../../../widgets/top-bar';
 import { useEditorKeys } from '../lib/use-editor-keys';
 import '../model/bars';
@@ -27,8 +26,9 @@ export type BeginnerEditorProps = {
 
 /**
  * The Beginner editor for one photo: the top bar, the photo on its dot
- * grid with the bar beside the selection, the layer stack, the dock, and
- * the Add, Looks, Export and All settings sheets. Every change is the
+ * grid with the bar beside the selection, the layer stack, the dock (Looks,
+ * Adjust and Crop rise over it), and the Add, Export and All settings
+ * sheets. Every change is the
  * editor's own edit, as Pro makes it.
  */
 export function BeginnerEditor({
@@ -74,7 +74,6 @@ export function BeginnerEditor({
           className="absolute right-5 bottom-[86px] @min-[56rem]:bottom-[25px]"
         />
         <AddSheet photoId={photoId} />
-        <LooksSheet photo={photo} />
       </div>
       <AllSettings photo={photo} />
     </div>

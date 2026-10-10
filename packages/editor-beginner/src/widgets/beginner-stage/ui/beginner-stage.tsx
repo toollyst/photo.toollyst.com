@@ -47,6 +47,8 @@ export function BeginnerStage({
 }) {
   const t = useT();
   const panel = useBeginner((s) => s.panel);
+  // A popover over the dock is the bar for now: the one beside goes.
+  const popped = useBeginner((s) => !!s.pop);
   const strokes = useBeginner((s) => s.erase);
   const computing = usePhotoStore((s) => !!s.computing[photo.id]);
   const edit = useStageEdit(photo, { lab: false, whole: true });
@@ -158,7 +160,7 @@ export function BeginnerStage({
               onEmpty={() => selectPhoto(photo.id)}
             />
           )}
-          <SelectionBar photo={photo} edit={edit} />
+          {popped ? null : <SelectionBar photo={photo} edit={edit} />}
           {/* What an agent proposes, and a sample's step being replayed. */}
           <ProposalPreview
             photoId={photo.id}

@@ -36,15 +36,11 @@ export async function everyPartOfTheEditor(
   }
   await page.keyboard.press('Escape');
 
-  // Looks, each tab.
+  // Looks over the dock, and one on.
   await page.keyboard.press('l');
   const looks = page.getByRole('dialog').first();
-  const lookTabs = looks.getByRole('tab');
-  for (let tab = 0; tab < (await lookTabs.count()); tab++) {
-    await lookTabs.nth(tab).click();
-    await check(`looks tab ${tab}`);
-  }
-  await looks.getByRole('tabpanel').getByRole('button').nth(1).click();
+  await check('looks');
+  await looks.getByRole('button').nth(1).click();
   await check('a look on');
   await page.keyboard.press('Escape');
 
@@ -66,13 +62,14 @@ export async function everyPartOfTheEditor(
   await expect(selectionBar).toHaveAttribute('data-bar', 'shape');
   await check('shape bar');
 
-  // The photo's bar, Adjust and Crop.
+  // Adjust and Crop over the dock, then the photo's bar.
   await dock.getByRole('button').nth(4).click();
-  await expect(selectionBar).toHaveAttribute('data-bar', 'photo');
   await check('adjust');
   await page.keyboard.press('c');
   await check('crop');
   await page.keyboard.press('Escape');
+  await expect(selectionBar).toHaveAttribute('data-bar', 'photo');
+  await check('photo bar');
 
   // The stack with names, and its right-click menu.
   await layers.getByRole('button').first().click();

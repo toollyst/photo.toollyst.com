@@ -15,8 +15,8 @@ import {
 
 /*
  * The Beginner editor (designs 11–15): the photo on its dot grid, the
- * layer stack, the dock, the bar beside the selection, and the Add, Looks,
- * Export and All settings sheets.
+ * layer stack, the dock and what rises over it (Looks, Adjust, Crop), the
+ * bar beside the selection, and the Add, Export and All settings sheets.
  */
 
 type Row = {
@@ -99,47 +99,112 @@ test('T puts text in the middle, and its bar changes the words, the font and the
   await expectNoCutText(page, 'text bar');
 });
 
-test('Looks: one goes on the photo, Strength softens it, Original takes it off', async ({
+test('Looks rise over the dock: one goes on the photo, Strength softens it, Original takes it off', async ({
   page,
 }) => {
+  const { dock, selectionBar } = ui(page);
   await page.keyboard.press('l');
-  const sheet = page.getByRole('dialog', { name: 'Looks' });
-  await expect(sheet).toBeVisible();
-  const original = sheet
-    .getByRole('tabpanel', { name: 'All' })
-    .getByRole('button', { name: 'Original' });
+  const pop = page.getByRole('dialog', { name: 'Looks' });
+  await expect(pop).toBeVisible();
+  await expect(dock.getByRole('button', { name: 'Looks' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  // The popover is the bar for now.
+  await expect(selectionBar).toHaveCount(0);
+  const original = pop.getByRole('button', { name: 'Original' });
   await expect(original).toHaveAttribute('aria-pressed', 'true');
   // Strength keeps its place, unusable (and unseen) without a look.
-  const strength = sheet
-    .getByRole('group', { name: 'Strength' })
-    .getByRole('slider');
+  const strength = pop.getByRole('slider', { name: 'Strength' });
   await expect(strength).toHaveCount(0);
 
-  const look = sheet
-    .getByRole('tabpanel')
+  const look = pop
     .getByRole('button')
     .filter({ hasNotText: 'Original' })
     .first();
   await look.click();
   await expect(look).toHaveAttribute('aria-pressed', 'true');
   await expect(original).toHaveAttribute('aria-pressed', 'false');
-  await expect(strength).toBeEnabled();
   await expect
     .poll(async () => (await read(page)).layers.length)
     .toBeGreaterThan(0);
+  await expect(strength).toHaveAttribute('aria-valuenow', '100');
+  await strength.focus();
+  await page.keyboard.press('Shift+ArrowLeft');
+  await expect(strength).toHaveAttribute('aria-valuenow', '90');
   await expectNoCutText(page, 'Looks');
+  await expectNoHorizontalOverflow(page);
 
-  // Another kind of look, on its tab.
-  await sheet.getByRole('tab', { name: 'Film' }).click();
-  await expect(
-    sheet.getByRole('tabpanel').getByRole('button').nth(1),
-  ).toBeVisible();
-
-  await sheet.getByRole('tab', { name: 'All' }).click();
   await original.click();
   await expect.poll(async () => (await read(page)).layers).toEqual([]);
+  // Its icon again closes it.
+  await page.keyboard.press('l');
+  await expect(pop).toBeHidden();
+});
+
+test('Adjust rises over the dock: each setting on the ruler, Auto, and Reset in one undo', async ({
+  page,
+}) => {
+  const { dock } = ui(page);
+  // A look on: its own light and color are not the photo's settings.
+  await page.keyboard.press('l');
+  await page
+    .getByRole('dialog', { name: 'Looks' })
+    .getByRole('button', { name: 'Travel Pop' })
+    .click();
+  await expect
+    .poll(async () => (await read(page)).layers.length)
+    .toBeGreaterThan(0);
+  const look = JSON.stringify((await read(page)).layers);
+  await dock.getByRole('button', { name: 'Adjust' }).click();
+  const pop = page.getByRole('dialog', { name: 'Adjust' });
+  await expect(pop).toBeVisible();
+  const reset = pop.getByRole('button', { name: 'Reset' });
+  await expect(reset).toBeHidden();
+
+  const brightness = pop.getByRole('button', { name: 'Brightness' });
+  await expect(brightness).toHaveAttribute('aria-pressed', 'true');
+  const ruler = pop.getByRole('slider');
+  await expect(ruler).toHaveAccessibleName('Brightness');
+  await pop.getByRole('button', { name: 'Contrast' }).click();
+  await expect(ruler).toHaveAttribute('aria-valuenow', '0');
+  await brightness.click();
+  await ruler.focus();
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(ruler).toHaveAttribute('aria-valuenow', '10');
+  await expect
+    .poll(async () => JSON.stringify(await read(page)))
+    .toContain('"brightness":10');
+
+  // Another setting: its own value on the same ruler.
+  await pop.getByRole('button', { name: 'Vignette' }).click();
+  await expect(ruler).toHaveAccessibleName('Vignette');
+  await expect(ruler).toHaveAttribute('aria-valuenow', '0');
+  await ruler.focus();
+  await page.keyboard.press('Home');
+  await expect(ruler).toHaveAttribute('aria-valuenow', '-100');
+  await expect
+    .poll(async () => JSON.stringify(await read(page)))
+    .toContain('add-vignette');
+
+  const auto = pop.getByRole('button', { name: 'Auto' });
+  await auto.click();
+  await expect(auto).toHaveAttribute('aria-pressed', 'true');
+  await expectNoCutText(page, 'Adjust');
+  await expectNoHorizontalOverflow(page);
+
+  await reset.click();
+  await expect(reset).toBeHidden();
+  await expect(auto).toHaveAttribute('aria-pressed', 'false');
+  // Back to the look alone.
+  expect(JSON.stringify((await read(page)).layers)).toBe(look);
+  // Reset was one edit: one undo brings it all back.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(auto).toHaveAttribute('aria-pressed', 'true');
+  await expect(ruler).toHaveAttribute('aria-valuenow', '-100');
+
   await page.keyboard.press('Escape');
-  await expect(sheet).toBeHidden();
+  await expect(pop).toBeHidden();
 });
 
 test('Add: a shape goes on a layer of its own, with its bar', async ({
@@ -217,16 +282,47 @@ test('Undo and Redo, on the dock and with the keys', async ({ page }) => {
   await expect(layerRows).toHaveCount(2);
 });
 
-test('Crop shows the frame on the photo, and Done ends it', async ({
+test('Crop rises over the dock with the frame on the photo: a ratio, a turn, a flip and straightening', async ({
   page,
 }) => {
   const { selectionBar } = ui(page);
   await page.keyboard.press('c');
+  const pop = page.getByRole('dialog', { name: 'Crop' });
+  await expect(pop).toBeVisible();
+  await expect(selectionBar).toHaveCount(0);
+  const canvas = async () => JSON.stringify((await read(page)).canvas);
+  await expect.poll(canvas).toContain('crop-image');
+  await expect(pop.getByRole('button', { name: 'Free' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  const square = pop.getByRole('button', { name: 'Square' });
+  await square.click();
+  await expect(square).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(canvas).toContain('"aspect":"1:1"');
+
+  await pop.getByRole('button', { name: 'Rotate' }).click();
+  await expect.poll(canvas).toContain('"rotate":270');
+  const flip = pop.getByRole('button', { name: 'Flip' });
+  await flip.click();
+  await expect(flip).toHaveAttribute('aria-pressed', 'true');
+  const straighten = pop.getByRole('slider', { name: 'Straighten' });
+  await straighten.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(straighten).toHaveAttribute('aria-valuetext', '+1°');
+  await expect.poll(canvas).toContain('"angle":1');
+  // Turning keeps the crop's frame on the photo: the popover stays.
+  await expect(pop).toBeVisible();
+  await expectNoCutText(page, 'Crop');
+  await expectNoHorizontalOverflow(page);
+
+  // A press beside it leaves it open; Escape closes it.
+  await page.mouse.click(5, 5);
+  await expect(pop).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(pop).toBeHidden();
   await expect(selectionBar).toHaveAttribute('data-bar', 'photo');
-  await expect(selectionBar).toContainText('Drag the frame on the photo.');
-  await selectionBar.getByRole('button', { name: 'Done' }).click();
-  await expect(selectionBar).not.toContainText('Drag the frame on the photo.');
-  expect(JSON.stringify((await read(page)).canvas)).toContain('crop-image');
 });
 
 test('Export saves the format and size picked, and a project file', async ({

@@ -1,0 +1,128 @@
+'use client';
+
+import { cn } from '@photo/editor';
+import { useRef } from 'react';
+
+/**
+ * A value set by dragging a ruler under a fixed line, as in Photos: the
+ * name and the value above it, the dot where the value changes nothing.
+ * Arrows nudge it (Shift for ten), a double click puts it back.
+ */
+export function Ruler({
+  name,
+  valueText,
+  value,
+  min,
+  max,
+  origin = 0,
+  scale,
+  ticks,
+  step = 1,
+  keyStep = 1,
+  onChange,
+  className,
+}: {
+  name: string;
+  valueText: string;
+  value: number;
+  min: number;
+  max: number;
+  /** The value that changes nothing: where the dot is. */
+  origin?: number;
+  /** Screen pixels per unit. */
+  scale: number;
+  /** Units between the short ticks, and between the long ones. */
+  ticks: readonly [number, number];
+  /** What the value rounds to. */
+  step?: number;
+  /** What an arrow key moves it by. */
+  keyStep?: number;
+  onChange: (value: number) => void;
+  className?: string;
+}) {
+  const drag = useRef<{ x: number; value: number } | null>(null);
+  const set = (next: number) => {
+    const rounded = Math.round(next / step) * step;
+    const clamped = Math.min(max, Math.max(min, Number(rounded.toFixed(4))));
+    if (clamped !== value) onChange(clamped);
+  };
+  const [short, long] = ticks.map((units) => units * scale);
+
+  return (
+    <div className={cn('flex flex-col items-center gap-1', className)}>
+      <span
+        aria-hidden="true"
+        className="flex gap-1.5 text-[11px] tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase"
+      >
+        {name}
+        <span className="tracking-normal text-foreground tabular-nums">
+          {valueText}
+        </span>
+      </span>
+      <div
+        role="slider"
+        tabIndex={0}
+        aria-label={name}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={value}
+        aria-valuetext={valueText}
+        className="relative h-7 w-full cursor-ew-resize touch-none overflow-hidden rounded-md outline-none select-none [--ruler-long:color-mix(in_oklab,var(--foreground)_55%,transparent)] [--ruler-short:color-mix(in_oklab,var(--foreground)_28%,transparent)] [mask-image:linear-gradient(90deg,transparent,black_18%,black_82%,transparent)] focus-visible:ring-2 focus-visible:ring-ring"
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          drag.current = { x: event.clientX, value };
+        }}
+        onPointerMove={(event) => {
+          const start = drag.current;
+          if (start) set(start.value - (event.clientX - start.x) / scale);
+        }}
+        onPointerUp={() => {
+          drag.current = null;
+        }}
+        onPointerCancel={() => {
+          drag.current = null;
+        }}
+        onDoubleClick={() => set(origin)}
+        onKeyDown={(event) => {
+          const by = keyStep * (event.shiftKey ? 10 : 1);
+          const next =
+            event.key === 'ArrowLeft' || event.key === 'ArrowDown'
+              ? value - by
+              : event.key === 'ArrowRight' || event.key === 'ArrowUp'
+                ? value + by
+                : event.key === 'Home'
+                  ? min
+                  : event.key === 'End'
+                    ? max
+                    : null;
+          if (next === null) return;
+          event.preventDefault();
+          set(next);
+        }}
+      >
+        {/* The ruler: it moves, so the line stays on the value. */}
+        <span
+          aria-hidden="true"
+          className="absolute top-1.5 left-1/2 h-4"
+          style={{
+            width: (max - min) * scale + 1,
+            transform: `translateX(${-(value - min) * scale}px)`,
+            backgroundImage: `repeating-linear-gradient(90deg, var(--ruler-long) 0 1px, transparent 1px ${long}px), repeating-linear-gradient(90deg, var(--ruler-short) 0 1px, transparent 1px ${short}px)`,
+            backgroundSize: '100% 16px, 100% 8px',
+            backgroundPosition: '0 0, 0 4px',
+            backgroundRepeat: 'no-repeat',
+          }}
+        >
+          <span
+            className="absolute top-[17px] size-1 rounded-full bg-brand"
+            style={{ left: (origin - min) * scale - 1.5 }}
+          />
+        </span>
+        <span
+          aria-hidden="true"
+          className="absolute top-0.5 left-1/2 h-[22px] w-0.5 -translate-x-1/2 rounded-full bg-foreground"
+        />
+      </div>
+    </div>
+  );
+}

@@ -36,5 +36,4 @@ export { BeginnerStage } from './widgets/beginner-stage';
 export { Dock } from './widgets/dock';
 export { ExportButton } from './widgets/export-sheet';
 export { LayerStack } from './widgets/layer-stack';
-export { LooksSheet } from './widgets/looks-sheet';
 export { TopBar } from './widgets/top-bar';

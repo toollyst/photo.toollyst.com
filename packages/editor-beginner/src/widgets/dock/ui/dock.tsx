@@ -5,10 +5,16 @@ import {
   isModKey,
   isTypingTarget,
   msg,
+  type Photo,
   Place,
   usePhotoStore,
   useT,
 } from '@photo/editor';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@photo/ui/components/popover';
 import {
   CropIcon,
   MousePointer2Icon,
@@ -19,13 +25,18 @@ import {
   TypeIcon,
   Undo2Icon,
 } from 'lucide-react';
-import { useEffect } from 'react';
+import { type ComponentType, useEffect } from 'react';
+
+import { AdjustPop } from '../../../features/adjust-pop';
+import { CropPop } from '../../../features/crop-pop';
+import { LooksPop } from '../../../features/looks-pop';
 import {
   addTextInMiddle,
-  openPhotoPanel,
-  startCrop,
+  closePop,
+  openPop,
+  togglePop,
 } from '../../../shared/lib/photo-tools';
-import { useBeginner } from '../../../shared/model/beginner';
+import { type DockPop, useBeginner } from '../../../shared/model/beginner';
 import { BarSeparator, BarTile, GlassBar } from '../../../shared/ui/glass';
 
 type DockAction = {
@@ -74,13 +85,18 @@ function run(photoId: string, id: DockAction['id']) {
   const view = useBeginner.getState();
   // Every tool puts the hand down.
   view.setHand(false);
+  if (isPop(id)) {
+    togglePop(photoId, id);
+    return;
+  }
+  // Any other tool closes what is open over the dock.
+  closePop(photoId);
   switch (id) {
     case 'select':
       view.setSheet(null);
       view.setPanel(null);
       return;
     case 'add':
-    case 'looks':
       view.setPanel(null);
       view.setSheet(view.sheet === id ? null : id);
       return;
@@ -89,21 +105,41 @@ function run(photoId: string, id: DockAction['id']) {
       view.setPanel(null);
       addTextInMiddle(photoId);
       return;
-    case 'adjust':
-      view.setSheet(null);
-      openPhotoPanel(photoId, 'adjust');
-      return;
-    case 'crop':
-      view.setSheet(null);
-      startCrop(photoId);
-      return;
   }
 }
+
+const isPop = (id: DockAction['id']): id is DockPop =>
+  id === 'looks' || id === 'adjust' || id === 'crop';
+
+/** What each tool opens over the dock. */
+const POPS: Record<DockPop, ComponentType<{ photo: Photo }>> = {
+  looks: LooksPop,
+  adjust: AdjustPop,
+  crop: CropPop,
+};
+
+/** The glass a popover over the dock is made of, rising from its icon. */
+const POP_GLASS =
+  'w-auto max-w-[calc(100vw-32px)] gap-0 overflow-visible rounded-[22px] bg-glass px-4 pt-3.5 pb-3 text-foreground shadow-2xl ring-1 ring-border backdrop-blur-[40px] backdrop-saturate-[1.8] data-open:duration-300 data-open:ease-[cubic-bezier(0.2,0.9,0.25,1.12)] data-[side=top]:slide-in-from-bottom-2 motion-reduce:animate-none';
+
+/** The popover's point, down to the icon it rises from. */
+const PopArrow = () => (
+  <svg
+    aria-hidden="true"
+    width="26"
+    height="11"
+    viewBox="0 0 26 11"
+    className="absolute top-full left-1/2 -mt-px -ml-[13px] fill-glass"
+  >
+    <path d="M0 0h26c-4 0-6.4 1.8-8.7 5.1l-2.1 3.2a2.6 2.6 0 0 1-4.4 0L8.7 5.1C6.4 1.8 4 0 0 0z" />
+  </svg>
+);
 
 /**
  * The dock under the photo: select, add, text, looks, adjust and crop, then
  * Undo and Redo, then what the distribution puts at its end (the AI's orb on
- * desktop). Each has its key, as its tooltip says.
+ * desktop). Each has its key, as its tooltip says. Looks, Adjust and Crop
+ * open a popover right above their icon, one at a time.
  */
 export function Dock({
   photoId,
@@ -115,7 +151,9 @@ export function Dock({
   const t = useT();
   const sheet = useBeginner((s) => s.sheet);
   const panel = useBeginner((s) => s.panel);
+  const pop = useBeginner((s) => s.pop);
   const hand = useBeginner((s) => s.hand);
+  const photo = usePhotoStore((s) => s.photos[photoId]);
   const canUndo = usePhotoStore((s) => !!s.undoStack[photoId]?.length);
   const canRedo = usePhotoStore((s) => !!s.redoStack[photoId]?.length);
 
@@ -134,11 +172,11 @@ export function Dock({
 
   const pressed = (id: DockAction['id']) =>
     id === 'select'
-      ? !sheet && !panel && !hand
-      : id === 'add' || id === 'looks'
+      ? !sheet && !panel && !pop && !hand
+      : id === 'add'
         ? sheet === id
-        : id === 'adjust' || id === 'crop'
-          ? !sheet && panel === id
+        : isPop(id)
+          ? pop === id
           : false;
 
   return (
@@ -146,17 +184,46 @@ export function Dock({
       label={t('Tools')}
       className={cn('h-[54px] gap-1 rounded-2xl px-2', className)}
     >
-      {ACTIONS.map(({ id, label, shortcut, icon: Icon }) => (
-        <BarTile
-          key={id}
-          label={t(label)}
-          shortcut={shortcut}
-          pressed={pressed(id)}
-          onClick={() => run(photoId, id)}
-          icon={<Icon className="size-[18px]" />}
-          className="size-[38px] aria-pressed:bg-brand/20 aria-pressed:text-foreground"
-        />
-      ))}
+      {ACTIONS.map(({ id, label, shortcut, icon: Icon }) => {
+        const tile = {
+          label: t(label),
+          shortcut,
+          pressed: pressed(id),
+          icon: <Icon className="size-[18px]" />,
+          className:
+            'size-[38px] aria-pressed:bg-brand/20 aria-pressed:text-foreground',
+        };
+        if (!isPop(id)) {
+          return (
+            <BarTile key={id} {...tile} onClick={() => run(photoId, id)} />
+          );
+        }
+        const Pop = POPS[id];
+        return (
+          <Popover
+            key={id}
+            open={pop === id}
+            onOpenChange={(open, details) => {
+              // It stays while the photo is worked on: its icon, Escape or
+              // another tool closes it.
+              if (details.reason === 'outside-press') return;
+              if (open) openPop(photoId, id);
+              else closePop(photoId);
+            }}
+          >
+            <PopoverTrigger render={<BarTile {...tile} />} />
+            <PopoverContent
+              side="top"
+              sideOffset={16}
+              aria-label={t(label)}
+              className={POP_GLASS}
+            >
+              {photo ? <Pop photo={photo} /> : null}
+              <PopArrow />
+            </PopoverContent>
+          </Popover>
+        );
+      })}
       <BarSeparator />
       <BarTile
         label={t('Undo')}
