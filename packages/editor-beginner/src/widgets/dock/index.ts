@@ -1,1 +1,1 @@
-export { Dock } from './ui/dock';
+export { DOCK_KEYS, Dock } from './ui/dock';

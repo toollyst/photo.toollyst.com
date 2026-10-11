@@ -14,6 +14,7 @@ import {
   layerTool,
   MASK_PROPS,
   MIXER_BANDS,
+  MODEL_ITEMS,
   type Option,
   type PropSchema,
   plainText,
@@ -158,6 +159,11 @@ describe('the Korean of the engine', () => {
       .map(({ where, text }) => `${where}: ${text}`);
     expect(built).toEqual([]);
     expect(missing(statuses)).toEqual([]);
+  });
+
+  it('names every model on the device and what it does', () => {
+    const texts = MODEL_ITEMS.flatMap((item) => [item.name, item.does]);
+    expect(texts.filter((text) => !(text in ko))).toEqual([]);
   });
 
   it('names a manual layer by its kind', () => {

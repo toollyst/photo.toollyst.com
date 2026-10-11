@@ -6,6 +6,7 @@ import {
   cn,
   editedText,
   FeedbackButton,
+  SettingsButton,
   shortenMiddle,
   usePhotoStore,
   useT,
@@ -38,7 +39,8 @@ type TopBarProps = {
 
 /**
  * The editor's top bar: the studio's name (back Home), the photo's name in
- * the very middle, how fresh the last edit is, and Export.
+ * the very middle, how fresh the last edit is, Export, Send feedback and
+ * Settings.
  */
 export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
   const t = useT();
@@ -82,11 +84,14 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
       </span>
       {actions}
       {/*
-       * Feedback at the bar's very end: a quiet icon past a divider, so
-       * Export stays the one button that stands out.
+       * Feedback and Settings at the bar's very end: quiet icons past a
+       * divider, so Export stays the one button that stands out.
        */}
       <Separator orientation="vertical" className="my-3.5" />
-      <FeedbackButton className="-mx-1 size-8 rounded-[10px] text-muted-foreground" />
+      <div className="-mx-1 flex gap-0.5">
+        <FeedbackButton className="size-8 rounded-[10px] text-muted-foreground" />
+        <SettingsButton className="size-8 rounded-[10px] text-muted-foreground" />
+      </div>
     </header>
   );
 }

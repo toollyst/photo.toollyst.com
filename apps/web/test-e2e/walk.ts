@@ -84,4 +84,14 @@ export async function everyPartOfTheEditor(
   await page.getByRole('dialog').getByRole('radio').last().click();
   await check('export a project');
   await page.keyboard.press('Escape');
+
+  // Settings, each section.
+  await topBar.getByRole('button', { name: /^(Settings|설정)$/ }).click();
+  const settings = page.getByRole('dialog', { name: /^(Settings|설정)$/ });
+  const sections = settings.getByRole('tab');
+  for (let section = 0; section < (await sections.count()); section++) {
+    await sections.nth(section).click();
+    await check(`settings section ${section}`);
+  }
+  await page.keyboard.press('Escape');
 }

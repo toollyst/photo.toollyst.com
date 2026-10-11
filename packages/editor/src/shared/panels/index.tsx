@@ -1,6 +1,8 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentType, ReactNode } from 'react';
 
+import type { KeyGroup, SettingsSection } from '../settings';
+
 // The studio's panels. A panel is defined once (`definePanel`) and
 // registered at start; the shell draws what fills each place. Panels never
 // import each other, and the shell imports none of them.
@@ -35,6 +37,10 @@ export type PanelDefinition = {
   /** Drawn once over the studio, whatever is open: the panel's dialogs. */
   overlay?: ComponentType;
   places: { [P in PlaceName]?: ComponentType<PlaceProps[P]> };
+  /** Its own sections of Settings (the AI's). */
+  settings?: SettingsSection[];
+  /** The keys it answers, listed in Settings › Keys. */
+  keys?: KeyGroup[];
 };
 
 export const definePanel = (panel: PanelDefinition): PanelDefinition => panel;

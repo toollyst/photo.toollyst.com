@@ -4,6 +4,7 @@ import {
   cn,
   isModKey,
   isTypingTarget,
+  type KeyRow,
   msg,
   type Photo,
   Place,
@@ -60,6 +61,11 @@ const ACTIONS: DockAction[] = [
   { id: 'adjust', label: msg('Adjust'), icon: SlidersHorizontalIcon },
   { id: 'crop', label: msg('Crop'), shortcut: 'C', icon: CropIcon },
 ];
+
+/** The dock's keys, for Settings › Keys. */
+export const DOCK_KEYS: KeyRow[] = ACTIONS.flatMap(({ label, shortcut }) =>
+  shortcut ? [{ what: label, key: shortcut }] : [],
+);
 
 /** What a key asks the dock for, if anything. */
 function actionOf(event: KeyboardEvent): DockAction['id'] | null {

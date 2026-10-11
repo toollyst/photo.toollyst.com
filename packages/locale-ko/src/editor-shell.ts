@@ -272,4 +272,69 @@ export const editorShell: Messages = {
   '{name} mask frame': '{name} 마스크 프레임',
   '{name} box': '{name} 상자',
   '{name} frame': '{name} 프레임',
+
+  // Settings (widgets/settings-dialog): one dialog, its sections on the left.
+  'On this device': '이 기기',
+  'Your work': '내 작업',
+  Keys: '단축키',
+  About: '정보',
+  'The page opens again in that language.':
+    '이 페이지가 그 언어로 다시 열립니다.',
+  'Version {version} · updates when it starts':
+    '버전 {version} · 켤 때 업데이트',
+  'Web · updates with the page': '웹 · 페이지와 함께 업데이트',
+  'Your photos are edited on {device} and never uploaded. Only an AI you connect sees them, and only when it asks.':
+    '사진은 {device}에서 편집되고 업로드되지 않습니다. 연결한 AI만, 그것도 요청할 때만 사진을 봅니다.',
+  'Check the connection and try again.': '연결을 확인하고 다시 시도하세요.',
+  'Couldn’t download it': '받지 못했습니다',
+  Download: '받기',
+  'Downloading the {name} model': '{name} 모델 받는 중',
+  Models: '모델',
+  'On device': '기기에 있음',
+  'Remove the {name} model': '{name} 모델 지우기',
+  'Download the {name} model': '{name} 모델 받기',
+  Remove: '지우기',
+  'Stop downloading the {name} model': '{name} 모델 받기 멈추기',
+  'Try again': '다시 시도',
+  'Update the {name} model': '{name} 모델 업데이트',
+  Update: '업데이트',
+  'Nothing downloaded yet. Each downloads when first needed.':
+    '아직 받은 것이 없습니다. 처음 필요할 때 받습니다.',
+  'Using {size} · works offline once downloaded':
+    '{size} 사용 중 · 받은 뒤에는 오프라인에서도 동작',
+  '{device} · runs on the GPU (WebGPU)': '{device} · GPU에서 실행(WebGPU)',
+  '{device} · runs on the processor': '{device} · 프로세서에서 실행',
+  '{received} of {total}': '{total} 중 {received}',
+  '1 work': '작업 1개',
+  '{count} works': '작업 {count}개',
+  'A link carries the recipe itself, never your photo.':
+    '링크에는 레시피만 담기고 사진은 담기지 않습니다.',
+  'Copy link': '링크 복사',
+  'Delete {name}': '{name} 삭제',
+  'Deleted “{name}”': '“{name}” 삭제함',
+  'Keep my work in Recent': '최근 항목에 작업 보관',
+  'Layers and a small picture, on {device}. Never a copy of your photo: it opens from where it is.':
+    '레이어와 작은 그림을 {device}에 둡니다. 사진의 사본은 두지 않고, 사진은 있던 자리에서 엽니다.',
+  'My recipes': '내 레시피',
+  'No recipes yet. A recipe link you open is kept here.':
+    '아직 레시피가 없습니다. 연 레시피 링크가 여기에 남습니다.',
+  'Stop keeping your work?': '작업 보관을 끌까요?',
+  'Stop keeping': '보관 끄기',
+  'The 1 work in Recent goes from {device}. Your photos stay where they are.':
+    '최근 항목의 작업 1개가 {device}에서 지워집니다. 사진은 있던 자리에 그대로 있습니다.',
+  'The {count} works in Recent go from {device}. Your photos stay where they are.':
+    '최근 항목의 작업 {count}개가 {device}에서 지워집니다. 사진은 있던 자리에 그대로 있습니다.',
+  // The models on the device (engine's MODEL_ITEMS), by what they do.
+  Faces: '얼굴',
+  'Face shape, eyes, smile and skin': '얼굴 모양, 눈, 미소, 피부',
+  Subject: '피사체',
+  'Remove or blur the background, select the subject':
+    '배경 지우기·흐리기, 피사체 선택',
+  'Remove people and things, filling where they were':
+    '사람과 물건을 지우고 그 자리를 채움',
+  'Make small photos larger with real detail':
+    '작은 사진을 실제 디테일과 함께 크게',
+  Noise: '노이즈',
+  'Clean up grainy low-light photos and blocky JPEGs':
+    '어두운 사진의 노이즈와 JPEG 깍두기 정리',
 };

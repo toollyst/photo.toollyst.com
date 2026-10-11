@@ -1,0 +1,245 @@
+'use client';
+
+import { modelBytes } from '@photo/engine';
+import { Button } from '@photo/ui/components/button';
+import { Progress } from '@photo/ui/components/progress';
+import { toast } from '@photo/ui/components/toast';
+import { CpuIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
+
+import { deviceTitle } from '../../../shared/host';
+import { translate, useT } from '../../../shared/i18n';
+import { formatBytes } from '../../../shared/lib/format';
+import {
+  cancelModelDownload,
+  deviceAbilities,
+  downloadModel,
+  type ModelState,
+  modelStates,
+  removeModel,
+  updateModel,
+  useModelDownloads,
+} from '../../../shared/models';
+import { SettingsRow } from '../../../shared/settings';
+
+/** Runs a model action; a failure is said, not thrown. */
+async function run(action: () => Promise<void>) {
+  try {
+    await action();
+  } catch (error) {
+    // Cancelled on purpose: nothing to say.
+    if (error instanceof DOMException && error.name === 'AbortError') return;
+    toast.add({
+      type: 'error',
+      title: translate('Couldn’t download it'),
+      description: translate('Check the connection and try again.'),
+    });
+  }
+}
+
+/** The list's badge: a download's progress, while one runs. */
+export function DeviceBadge() {
+  const downloads = useModelDownloads((s) => s.downloads);
+  const running = Object.values(downloads).flatMap((download) =>
+    download.status === 'downloading' ? [download] : [],
+  );
+  if (!running.length) return null;
+  const received = running.reduce((sum, each) => sum + each.received, 0);
+  const total = running.reduce((sum, each) => sum + each.total, 0);
+  return (
+    <span className="font-mono text-[11px] text-brand tabular-nums">
+      {Math.floor((received / Math.max(1, total)) * 100)}%
+    </span>
+  );
+}
+
+/** One item's state at the row's end: on the device, downloading, or not. */
+function ModelAction({
+  state,
+  onChanged,
+}: {
+  state: ModelState;
+  /** After an action ends: what is on the device changed. */
+  onChanged: () => void;
+}) {
+  const t = useT();
+  const act = (action: () => Promise<void>) =>
+    void run(action).finally(onChanged);
+  const download = useModelDownloads((s) => s.downloads[state.item.id]);
+  const id = state.item.id;
+  const name = t(state.item.name);
+  if (download?.status === 'downloading') {
+    const percent = Math.floor(
+      (download.received / Math.max(1, download.total)) * 100,
+    );
+    return (
+      <>
+        <div className="flex w-[92px] flex-col gap-1.5">
+          <Progress
+            value={percent}
+            aria-label={t('Downloading the {name} model', { name })}
+            className="[&_[data-slot=progress-track]]:h-1"
+          />
+          <span className="font-mono text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
+            {t('{received} of {total}', {
+              received: formatBytes(download.received),
+              total: formatBytes(download.total),
+            })}
+          </span>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2.5 text-[13px] font-normal text-muted-foreground"
+          aria-label={t('Stop downloading the {name} model', { name })}
+          onClick={() => cancelModelDownload(id)}
+        >
+          {t('Cancel')}
+        </Button>
+      </>
+    );
+  }
+  if (state.update) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-7 px-2.5 text-[13px]"
+        aria-label={t('Update the {name} model', { name })}
+        onClick={() => act(() => updateModel(id))}
+      >
+        {t('Update')}
+      </Button>
+    );
+  }
+  if (state.onDevice.length) {
+    return (
+      <>
+        <span className="flex items-center gap-2 whitespace-nowrap text-muted-foreground">
+          <span aria-hidden className="size-[7px] rounded-full bg-success" />
+          {t('On device')}
+        </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2.5 text-[13px] font-normal text-muted-foreground"
+          aria-label={t('Remove the {name} model', { name })}
+          onClick={() => act(() => removeModel(id))}
+        >
+          {t('Remove')}
+        </Button>
+      </>
+    );
+  }
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="h-7 px-2.5 text-[13px]"
+      aria-label={t('Download the {name} model', { name })}
+      onClick={() => act(() => downloadModel(id))}
+    >
+      {download?.status === 'failed' ? t('Try again') : t('Download')}
+    </Button>
+  );
+}
+
+/**
+ * On this device: the models the app runs here, each to download, cancel,
+ * update or remove, what it does, its name, license and size, and how much
+ * room they take.
+ */
+export function DevicePane() {
+  const t = useT();
+  const [states, setStates] = useState<ModelState[] | null>(null);
+  const [gpu, setGpu] = useState<boolean | null>(null);
+  // Read again when a download starts, ends or fails, not on each byte.
+  const changes = useModelDownloads((s) =>
+    Object.entries(s.downloads)
+      .map(([item, download]) => `${item}:${download.status}`)
+      .join(),
+  );
+  const [read, setRead] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again when a download starts or ends (`changes`) or an action ends (`read`)
+  useEffect(() => {
+    let live = true;
+    void deviceAbilities().then((can) => live && setGpu(!!can.webgpu));
+    void modelStates().then(
+      (next) => live && setStates(next),
+      () => live && setStates([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, [changes, read]);
+  const used = states?.reduce((sum, state) => sum + state.bytes, 0) ?? null;
+
+  return (
+    <>
+      <SettingsRow className="gap-3 rounded-xl p-3">
+        <span
+          aria-hidden
+          className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-foreground/5"
+        >
+          <CpuIcon className="size-5 text-muted-foreground" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+          <span className="[overflow-wrap:anywhere]">
+            {gpu === null
+              ? deviceTitle()
+              : gpu
+                ? t('{device} · runs on the GPU (WebGPU)', {
+                    device: deviceTitle(),
+                  })
+                : t('{device} · runs on the processor', {
+                    device: deviceTitle(),
+                  })}
+          </span>
+          <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+            {used === null
+              ? ' '
+              : used === 0
+                ? t('Nothing downloaded yet. Each downloads when first needed.')
+                : t('Using {size} · works offline once downloaded', {
+                    size: formatBytes(used),
+                  })}
+          </span>
+        </div>
+      </SettingsRow>
+      <ul
+        aria-label={t('Models')}
+        aria-busy={states === null}
+        className="m-0 flex list-none flex-col gap-1.5 p-0"
+      >
+        {(states ?? []).map((state) => (
+          <li
+            key={state.item.id}
+            className="grid min-h-[52px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-[10px] bg-foreground/[0.03] py-1.5 pr-1.5 pl-3 @md/settings:grid-cols-[minmax(0,1fr)_4.5rem_auto]"
+          >
+            <div className="flex min-w-0 flex-col gap-[3px]">
+              <span className="[overflow-wrap:anywhere]">
+                {t(state.item.name)}
+                <span className="text-muted-foreground">
+                  {' · '}
+                  {t(state.item.does)}
+                </span>
+              </span>
+              <span className="font-mono text-[11px] text-faint [overflow-wrap:anywhere]">
+                {`${state.current.model} · ${state.current.license}`}
+              </span>
+            </div>
+            <span className="hidden text-right font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums @md/settings:block">
+              {formatBytes(modelBytes(state.current))}
+            </span>
+            <div className="flex items-center justify-end gap-1.5">
+              <ModelAction
+                state={state}
+                onChanged={() => setRead((count) => count + 1)}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

@@ -337,6 +337,20 @@ export {
   placeFilled,
   registerPanels,
 } from './shared/panels';
+// Settings: one dialog; a panel adds its sections and keys in its definition.
+export {
+  closeSettings,
+  type KeyGroup,
+  type KeyRow,
+  openSettings,
+  SettingsButton,
+  SettingsGroup,
+  SettingsNote,
+  SettingsRow,
+  type SettingsSection,
+  showSettingsSection,
+  useSettings,
+} from './shared/settings';
 export { Panel, scrollAreaClass } from './shared/ui/panel';
 // The photo's stage: what is picked, dragged and shown for the selection.
 export {

@@ -111,4 +111,11 @@ export const editorBeginner: Messages = {
   All: '전체',
   Looks: '스타일',
   Story: '스토리',
+
+  // Settings › Keys: the editor's keys.
+  'Hand while held': '누르는 동안 손',
+  'Move by 1 px (⇧ 10 px)': '1 px 옮기기(⇧ 10 px)',
+  'Select the layer above': '위 레이어 선택',
+  'Select the layer below': '아래 레이어 선택',
+  'Take apart': '풀기',
 };
