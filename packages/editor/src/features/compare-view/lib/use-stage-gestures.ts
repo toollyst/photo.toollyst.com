@@ -2,7 +2,7 @@ import type { Size } from '@photo/engine';
 import { type RefObject, useEffect } from 'react';
 
 import { useStageView, viewOf } from '../model/view';
-import { panBy, type StageArea, scaleOf, zoomAt } from './view';
+import { FIT_VIEW, panBy, type StageArea, scaleOf, zoomAt } from './view';
 
 /** What the gestures need from the last layout. */
 export type StageGeometry = { area: StageArea; image: Size };
@@ -20,6 +20,13 @@ const pointIn = (
   return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
 };
 
+/** A tap: a finger down and up again this soon, and this near. */
+const TAP_MS = 250;
+const TAP_PX = 10;
+/** Two taps this close in time and place are a double tap. */
+const DOUBLE_TAP_MS = 300;
+const DOUBLE_TAP_PX = 30;
+
 /** Safari's trackpad pinch, which it sends instead of ⌘-scroll. */
 type GestureEvent = Event & { scale: number; clientX: number; clientY: number };
 
@@ -27,7 +34,9 @@ type GestureEvent = Event & { scale: number; clientX: number; clientY: number };
  * Zoom and pan on a stage, as in an image editor: ⌘- or Ctrl-scroll and a
  * trackpad pinch zoom toward the pointer, a plain scroll pans, a pinch with
  * two fingers zooms and pans, and the middle button drags the picture.
- * Overlays never see a gesture: it is caught on the way down to them.
+ * A double tap fits a zoomed picture on the screen again (a finger has no
+ * zoom bar). Overlays never see a gesture: it is caught on the way down to
+ * them.
  */
 export function useStageGestures(
   stageRef: RefObject<HTMLDivElement | null>,
@@ -125,6 +134,10 @@ export function useStageGestures(
         middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
       };
     };
+    // A finger's last taps: where and when it went down, and the tap before.
+    let down: { x: number; y: number; at: number; pinched: boolean } | null =
+      null;
+    let lastTap: { x: number; y: number; at: number } | null = null;
     // The middle button drags the picture.
     let drag: {
       pointerId: number;
@@ -148,6 +161,15 @@ export function useStageGestures(
       }
       if (event.pointerType !== 'touch') return;
       touches.set(event.pointerId, pointIn(stage, event));
+      if (touches.size === 1) {
+        down = {
+          ...pointIn(stage, event),
+          at: event.timeStamp,
+          pinched: false,
+        };
+      } else if (down) {
+        down.pinched = true;
+      }
       if (touches.size === 2) {
         const at = now();
         const two = spread();
@@ -202,8 +224,27 @@ export function useStageGestures(
     };
     const onUp = (event: PointerEvent) => {
       if (drag?.pointerId === event.pointerId) drag = null;
-      touches.delete(event.pointerId);
+      const wasTouch = touches.delete(event.pointerId);
       if (touches.size < 2) pinch = null;
+      if (!wasTouch || touches.size || !down || event.type !== 'pointerup') {
+        return;
+      }
+      const point = pointIn(stage, event);
+      const tap =
+        !down.pinched &&
+        event.timeStamp - down.at < TAP_MS &&
+        Math.hypot(point.x - down.x, point.y - down.y) < TAP_PX;
+      down = null;
+      if (!tap) {
+        lastTap = null;
+        return;
+      }
+      const second =
+        lastTap &&
+        event.timeStamp - lastTap.at < DOUBLE_TAP_MS &&
+        Math.hypot(point.x - lastTap.x, point.y - lastTap.y) < DOUBLE_TAP_PX;
+      lastTap = second ? null : { ...point, at: event.timeStamp };
+      if (second && viewOf(id).zoom !== null) set(id, FIT_VIEW);
     };
 
     stage.addEventListener('wheel', onWheel, { passive: false });
