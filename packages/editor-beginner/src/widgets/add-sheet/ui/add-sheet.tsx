@@ -44,13 +44,16 @@ function Tile({ item, photoId }: { item: AddItem; photoId: string }) {
       {item.font ? (
         <span
           aria-hidden="true"
-          className="text-lg leading-none whitespace-nowrap text-foreground"
+          className="leading-none whitespace-nowrap text-foreground"
           style={{
             fontFamily: fontFamilyOf(item.font.font),
             fontWeight: Number(item.font.weight) || 400,
+            fontSize: item.font.size,
+            letterSpacing: `${item.font.letterSpacing / 100}em`,
+            textTransform: item.font.uppercase ? 'uppercase' : undefined,
           }}
         >
-          Aa
+          {item.font.text}
         </span>
       ) : Icon ? (
         <Icon className="size-6 text-foreground" />
@@ -74,7 +77,9 @@ export function AddSheet({ photoId }: { photoId: string }) {
   useEffect(() => {
     if (!open) return;
     for (const item of ADD_TABS[0].items) {
-      if (item.font) void ensureFont(item.font.font, item.font.weight, 'Aa');
+      if (item.font) {
+        void ensureFont(item.font.font, item.font.weight, item.font.text);
+      }
     }
   }, [open]);
 

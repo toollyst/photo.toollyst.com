@@ -40,8 +40,17 @@ export type AddItem = {
   /** In English, said where it is drawn. */
   name: string;
   icon?: ComponentType<{ className?: string }>;
-  /** A text's look on its tile: its font and weight. */
-  font?: { font: unknown; weight: unknown };
+  /** A text's look on its tile: its own words in its font, at a tile's size. */
+  font?: {
+    text: string;
+    font: unknown;
+    weight: unknown;
+    uppercase: boolean;
+    /** Room between letters, % of the font size. */
+    letterSpacing: number;
+    /** px on the tile. */
+    size: number;
+  };
   /** Whether it can be dragged onto the photo (to land where it drops). */
   draggable: boolean;
   add: (photoId: string, at?: DropPoint) => void;
@@ -87,10 +96,29 @@ function addPlaced(
   });
 }
 
+/** How big each text shows on its tile: a title big, a label small. */
+const TILE_SIZE: Record<string, number> = {
+  'big-title': 30,
+  subtitle: 20,
+  body: 13,
+  quote: 22,
+  label: 13,
+  date: 14,
+  handwritten: 28,
+  'outline-title': 28,
+};
+
 const textItems: AddItem[] = textPresets.map((preset) => ({
   id: `text:${preset.id}`,
   name: preset.name,
-  font: { font: preset.values.font, weight: preset.values.weight },
+  font: {
+    text: String(preset.values.text ?? ''),
+    font: preset.values.font,
+    weight: preset.values.weight,
+    uppercase: preset.values.uppercase === true,
+    letterSpacing: Number(preset.values.letterSpacing ?? 0),
+    size: TILE_SIZE[preset.id] ?? 20,
+  },
   draggable: true,
   add: (photoId, at) =>
     addPlaced(
