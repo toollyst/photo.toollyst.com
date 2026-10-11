@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { readSampleEntry } from '../../src/features/samples/model/catalog';
+import { readSampleEntry } from '../../src/entities/sample/model/catalog';
 
 const entry = {
   id: 'party-poster',

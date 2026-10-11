@@ -6,9 +6,11 @@ import {
   loadWorks,
   openNewCanvas,
   openPhotosFromPicker,
+  openSample,
   openWork,
   Place,
   placeFilled,
+  type Sample,
   SettingsButton,
   useT,
   useWorksStore,
@@ -30,7 +32,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@photo/ui/components/tabs';
 import { type ReactNode, useEffect, useState } from 'react';
 
-import { type Sample, useSamples } from '../../../entities/sample';
+import { useSamples } from '../../../entities/sample';
 import { MadeBadge } from './badges';
 import { HomeCard } from './home-card';
 import { HomeStyle } from './home-style';
@@ -157,7 +159,7 @@ export function HomeScreen({ content }: { content: ReactNode }) {
       }
       badge={<MadeBadge made={sample.made} />}
       busy={opening === `sample:${sample.id}`}
-      onClick={() => void open(`sample:${sample.id}`, () => sample.open())}
+      onClick={() => void open(`sample:${sample.id}`, () => openSample(sample))}
     />
   );
 

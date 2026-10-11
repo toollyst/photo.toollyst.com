@@ -2,6 +2,7 @@ import { type Making, makingAssets, stepAssets } from '@photo/engine-director';
 import type { DocumentPlace } from '@photo/platform';
 
 import { addAsset, assetBlob } from '../model/assets';
+import { setPhotoOrigin } from '../model/origins';
 import { usePhotoStore } from '../model/store';
 import { createPhoto } from './create-photo';
 import { packProject, projectName, unpackProject } from './project-format';
@@ -57,9 +58,14 @@ export async function projectFile(
 
 /**
  * Opens a project file as a photo with its layers, and shows it. Returns
- * the photo's id; throws saying why when the file doesn't open.
+ * the photo's id; throws saying why when the file doesn't open. `sample`:
+ * it is that sample's file, so the photo comes from the sample (its
+ * origin), from before it shows.
  */
-export async function openProject(file: Blob): Promise<string> {
+export async function openProject(
+  file: Blob,
+  { sample }: { sample?: string } = {},
+): Promise<string> {
   const project = await unpackProject(file);
   // The pixels first: the layers draw them as soon as the photo runs.
   for (const [id, blob] of project.assets) addAsset(blob, id);
@@ -78,6 +84,13 @@ export async function openProject(file: Blob): Promise<string> {
     { open: false },
   );
   if (project.making) store.keepMaking(photo.id, project.making);
+  if (sample) {
+    setPhotoOrigin(photo.id, {
+      kind: 'sample',
+      id: sample,
+      asOpened: project.updatedAt,
+    });
+  }
   usePhotoStore.getState().openPhoto(photo.id);
   return photo.id;
 }

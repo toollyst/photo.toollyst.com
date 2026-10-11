@@ -12,6 +12,7 @@ import {
   unpackProject,
   usePhotoStore,
 } from '../../../entities/photo';
+import { findSample } from '../../../entities/sample';
 import {
   readWorkAsset,
   readWorkDocument,
@@ -191,6 +192,26 @@ export async function openWork(
         source.background ?? 'transparent',
       );
       return { opened: await openOn(record, picture, source) };
+    }
+    if (source.kind === 'sample') {
+      // The sample is the photo: opened from it again, never a copy.
+      const sample = await findSample(source.id);
+      if (!sample) {
+        if (ask) {
+          usePickAgainStore.setState({
+            work: { id, name: record.name, reason: 'missing' },
+          });
+        }
+        return { pick: 'missing' };
+      }
+      const file = new File([await sample.file()], `${sample.id}.toollyst`);
+      return {
+        opened: await openOn(record, await pictureOf(file), {
+          kind: 'sample',
+          id: sample.id,
+          asOpened: null,
+        }),
+      };
     }
     let found = source.ref ? await photoSources().open(source.ref) : 'missing';
     if (found === 'needs-permission' && source.ref) {

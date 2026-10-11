@@ -56,6 +56,7 @@ export {
   type PhotoOrigin,
   photoOrigin,
   setPhotoOrigin,
+  untouchedSample,
 } from './model/origins';
 export {
   inputAt,

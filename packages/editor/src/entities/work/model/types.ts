@@ -16,6 +16,7 @@ import type { PhotoRef } from '@photo/platform';
  *   `project`: the photo is inside that project file (.toollyst).
  * - `canvas`: made by the app (a blank canvas, a drawing's or Photoshop
  *   file's clear canvas), so made again: one color, or clear (null).
+ * - `sample`: the photo of a sample (`id`), opened from the sample again.
  */
 export type WorkSource =
   | {
@@ -27,7 +28,8 @@ export type WorkSource =
       modified: number | null;
       project?: boolean;
     }
-  | { kind: 'canvas'; background: string | null };
+  | { kind: 'canvas'; background: string | null }
+  | { kind: 'sample'; id: string };
 
 /** A work's record as kept (`works/<id>/work.json`). */
 export type WorkRecord = {
