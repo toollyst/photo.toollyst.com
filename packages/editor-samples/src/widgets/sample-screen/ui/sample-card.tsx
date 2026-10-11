@@ -40,7 +40,7 @@ export function SampleCard({ photoId }: { photoId: string }) {
     <Card
       size="sm"
       aria-label={t('Sample')}
-      className="absolute top-4 right-4 z-20 w-[280px] gap-3 rounded-2xl bg-glass px-4 shadow-xl backdrop-blur max-sm:inset-x-3 max-sm:top-3 max-sm:w-auto max-sm:gap-2.5"
+      className="absolute top-16 right-4 z-20 w-[280px] gap-3 rounded-2xl bg-glass px-4 shadow-xl backdrop-blur max-sm:inset-x-3 max-sm:w-auto max-sm:gap-2.5"
     >
       <div className="flex items-center gap-2.5">
         <span
@@ -73,7 +73,7 @@ export function SampleCard({ photoId }: { photoId: string }) {
           “{making.asked}”
         </p>
       ) : null}
-      <div className="flex flex-col gap-1.5 max-sm:flex-row max-sm:flex-wrap max-sm:[&>*]:flex-1">
+      <div className="flex flex-col gap-1.5">
         {ai ? (
           <Button variant="outline" onClick={() => startReplay(photoId)}>
             <PlayIcon data-icon="inline-start" />
