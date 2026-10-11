@@ -6,7 +6,8 @@
 //   … --frames=<folder>                # also each moment's picture there,
 //                                      # to read the story while writing it
 //
-// Free: the photos come from Unsplash (or the project made last time), and
+// Free: the photos come from Unsplash (or the project made last time; a
+// sample with `canvas` starts from a blank one instead), and
 // each moment runs as the agent's `run` tool on a test build of the site (its
 // `window.__photoE2E`), with no model and no network but the photos and our
 // CDN. Writes, in
@@ -158,9 +159,12 @@ async function photoOf(sample) {
     );
     if (source) return Buffer.from(source.data);
   }
-  const { unsplash, width } = sample.photo;
+  const { unsplash, image, width } = sample.photo;
+  // The pinned image address first: the download page is rate-limited.
   const response = await fetch(
-    `https://unsplash.com/photos/${unsplash}/download?w=${width}&q=80`,
+    image
+      ? `${image}?w=${width}&q=80&fm=jpg`
+      : `https://unsplash.com/photos/${unsplash}/download?w=${width}&q=80`,
   );
   if (!response.ok) throw new Error(`Unsplash ${unsplash}: ${response.status}`);
   return Buffer.from(await response.arrayBuffer());
@@ -197,12 +201,17 @@ async function make(page, sample) {
     return readStored(Buffer.from(result.content[0].resource.blob, 'base64'));
   };
 
-  await call('open_image', {
-    name: sample.photoName,
-    mimeType: 'image/jpeg',
-    data: (await photoOf(sample)).toString('base64'),
-    photoId: null,
-  });
+  if (sample.canvas) {
+    // Drawn from nothing: a blank canvas, as New canvas makes it.
+    await call('new_canvas', { ...sample.canvas, name: sample.name });
+  } else {
+    await call('open_image', {
+      name: sample.photoName,
+      mimeType: 'image/jpeg',
+      data: (await photoOf(sample)).toString('base64'),
+      photoId: null,
+    });
+  }
   const ai = sample.made === 'ai';
   const steps = [];
   let last = [];
@@ -211,7 +220,7 @@ async function make(page, sample) {
   for (const moment of sample.moments) {
     const result = await call('run', {
       code: `const memo = ${JSON.stringify(memo)};\n${moment.code}`,
-      timeoutSeconds: 60,
+      timeoutSeconds: 90,
       ...(ai
         ? { say: moment.say, asked: sample.asked, steps: [moment.label] }
         : {}),
@@ -333,7 +342,7 @@ function writeCredits() {
   const path = join(ASSETS, 'CREDITS.md');
   const lines = SAMPLES.map(
     ({ id, made, photo }) =>
-      `- \`${id}\` (${made === 'ai' ? 'AI' : 'hand'}): photo by ${photo.by} on [Unsplash](https://unsplash.com/photos/${photo.unsplash})`,
+      `- \`${id}\` (${made === 'ai' ? 'AI' : 'hand'}): ${photo ? `photo by ${photo.by} on [Unsplash](https://unsplash.com/photos/${photo.unsplash})` : 'drawn on a blank canvas, no photo'}`,
   );
   const section = [
     CREDITS_START,
