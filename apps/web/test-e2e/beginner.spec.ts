@@ -114,9 +114,27 @@ test('Looks rise over the dock: one goes on the photo, Strength softens it, Orig
   await expect(selectionBar).toHaveCount(0);
   const original = pop.getByRole('button', { name: 'Original' });
   await expect(original).toHaveAttribute('aria-pressed', 'true');
-  // Strength keeps its place, unusable (and unseen) without a look.
+  // The looks scroll the popover's whole width, the first and the last
+  // inset so a picked one's ring is whole at either end.
+  const insets = await original.evaluate((tile) => {
+    const row = tile.parentElement as HTMLElement;
+    const ring = (each: Element | null) =>
+      (
+        each?.firstElementChild as HTMLElement | undefined
+      )?.getBoundingClientRect() ?? new DOMRect();
+    const room = row.getBoundingClientRect();
+    const start = ring(tile).left - room.left;
+    row.scrollLeft = row.scrollWidth;
+    const end = room.right - ring(row.lastElementChild).right;
+    row.scrollLeft = 0;
+    return { start, end };
+  });
+  expect(insets.start).toBeGreaterThanOrEqual(12);
+  expect(insets.end).toBeGreaterThanOrEqual(12);
+  // No Strength without a look: it would change nothing.
   const strength = pop.getByRole('slider', { name: 'Strength' });
   await expect(strength).toHaveCount(0);
+  const bare = (await pop.boundingBox())?.height ?? 0;
 
   const look = pop
     .getByRole('button')
@@ -129,6 +147,10 @@ test('Looks rise over the dock: one goes on the photo, Strength softens it, Orig
     .poll(async () => (await read(page)).layers.length)
     .toBeGreaterThan(0);
   await expect(strength).toHaveAttribute('aria-valuenow', '100');
+  // With a look on, the popover grows to take it.
+  await expect
+    .poll(async () => (await pop.boundingBox())?.height ?? 0)
+    .toBeGreaterThan(bare + 30);
   await strength.focus();
   await page.keyboard.press('Shift+ArrowLeft');
   await expect(strength).toHaveAttribute('aria-valuenow', '90');
@@ -137,6 +159,11 @@ test('Looks rise over the dock: one goes on the photo, Strength softens it, Orig
 
   await original.click();
   await expect.poll(async () => (await read(page)).layers).toEqual([]);
+  // And folds away again.
+  await expect(strength).toHaveCount(0);
+  await expect
+    .poll(async () => (await pop.boundingBox())?.height ?? 0)
+    .toBeLessThan(bare + 1);
   // Its icon again closes it.
   await page.keyboard.press('l');
   await expect(pop).toBeHidden();

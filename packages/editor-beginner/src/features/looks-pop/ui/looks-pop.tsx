@@ -17,6 +17,7 @@ import { presets } from '@photo/engine-tools';
 import { Skeleton } from '@photo/ui/components/skeleton';
 
 import { Ruler } from '../../../shared/ui/ruler';
+import { Reveal } from './reveal';
 
 /** Every look: a recipe that only changes color and light. */
 const LOOKS = presets.filter((preset) => isLook(preset.steps));
@@ -63,17 +64,22 @@ function LookTile({
 }
 
 /**
- * Looks, over the dock: each one on the photo itself in a row, Strength
- * on a ruler under them. Picking one puts it right on the photo in place of
- * the one before (one undo).
+ * Looks, over the dock: each one on the photo itself in a row that scrolls
+ * the popover's whole width, Strength on a ruler under them once a look is
+ * on (it springs in). Picking one puts it right on the photo in place of the
+ * one before (one undo).
  */
 export function LooksPop({ photo }: { photo: Photo }) {
   const t = useT();
   const current = quickGroupOf(photo);
   const strength = current?.strength ?? 100;
   return (
-    <div className="flex w-[520px] max-w-full flex-col gap-3">
-      <div className="-mx-2 flex snap-x gap-2 overflow-x-auto px-2 pt-1 pb-1.5 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent">
+    <div className="flex w-[520px] max-w-full flex-col">
+      {/*
+       * Edge to edge of the popover, the first and last look inset as far
+       * as its padding, so a picked one's ring is never cut, scrolled or not.
+       */}
+      <div className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pt-1 pb-1.5 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent">
         <LookTile
           photo={photo}
           look={null}
@@ -90,25 +96,27 @@ export function LooksPop({ photo }: { photo: Photo }) {
           />
         ))}
       </div>
-      {/* Always there, unseen without a look: nothing moves. */}
-      <div className={cn(!current && 'invisible')} aria-hidden={!current}>
-        <Ruler
-          name={t('Strength')}
-          valueText={String(strength)}
-          value={strength}
-          min={0}
-          max={100}
-          origin={100}
-          scale={3}
-          ticks={[5, 25]}
-          onChange={(value) => {
-            if (!current) return;
-            usePhotoStore
-              .getState()
-              .setGroupStrength(photo.id, current.id, value);
-          }}
-        />
-      </div>
+      {/* Only with a look on: without one it would change nothing. */}
+      <Reveal open={!!current}>
+        <div className="pt-3 pb-0.5">
+          <Ruler
+            name={t('Strength')}
+            valueText={String(strength)}
+            value={strength}
+            min={0}
+            max={100}
+            origin={100}
+            scale={3}
+            ticks={[5, 25]}
+            onChange={(value) => {
+              if (!current) return;
+              usePhotoStore
+                .getState()
+                .setGroupStrength(photo.id, current.id, value);
+            }}
+          />
+        </div>
+      </Reveal>
     </div>
   );
 }
