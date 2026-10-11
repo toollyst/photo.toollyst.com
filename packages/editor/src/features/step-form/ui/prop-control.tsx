@@ -88,6 +88,17 @@ function NumberSlider({
 
 const SEGMENT_LIMIT = 4;
 const SEGMENT_TEXT_LIMIT = 30;
+/** Past this many letters, the segments go under their name, not beside it. */
+const SEGMENT_BESIDE_LIMIT = 18;
+
+const letters = (options: SelectProp['options']) =>
+  options.reduce((sum, option) => sum + option.label.length, 0);
+
+/** Whether a select shows as segments: a few short options, one picked. */
+const isSegmented = (spec: SelectProp, value: unknown) =>
+  spec.options.some((option) => option.value === value) &&
+  spec.options.length <= SEGMENT_LIMIT &&
+  letters(spec.options) <= SEGMENT_TEXT_LIMIT;
 
 function SelectControl({
   id,
@@ -98,11 +109,7 @@ function SelectControl({
   const t = useT();
   const options = spec.options;
   const known = options.some((option) => option.value === value);
-  const segmented =
-    known &&
-    options.length <= SEGMENT_LIMIT &&
-    options.reduce((sum, option) => sum + option.label.length, 0) <=
-      SEGMENT_TEXT_LIMIT;
+  const segmented = isSegmented(spec, value);
 
   if (segmented) {
     return (
@@ -466,7 +473,8 @@ const UNDER = new Set<PropSpec['type']>([
  * the left and the control on the right (designs 412, 416), in the form's
  * two columns (each control is a subgrid of them, so every name lines up);
  * a slider runs the full width under its name and value, and a wide control
- * (a curve, the photos, a gradient's stops) under its name.
+ * (a curve, the photos, a gradient's stops, segments with long names) under
+ * its name.
  */
 export function PropControl({
   id,
@@ -478,7 +486,13 @@ export function PropControl({
   values,
 }: PropControlProps) {
   const t = useT();
-  const under = UNDER.has(spec.type);
+  // Segments with long names need the form's width to stay on one line.
+  const under =
+    UNDER.has(spec.type) ||
+    (spec.type === 'select' &&
+      !spec.search &&
+      isSegmented(spec, value) &&
+      letters(spec.options) > SEGMENT_BESIDE_LIMIT);
   const label = (
     <span
       className={cn('flex min-h-5 items-center gap-1.5', under && 'col-span-2')}
