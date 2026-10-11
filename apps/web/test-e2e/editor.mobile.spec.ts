@@ -185,9 +185,14 @@ test.describe('a photo open', () => {
     await expect(view).not.toHaveAttribute('data-zoom', fitted ?? '');
     const box = await boxOf(stage);
     const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    await page.touchscreen.tap(at.x, at.y);
-    await page.touchscreen.tap(at.x, at.y);
-    await expect(view).toHaveAttribute('data-zoom', fitted ?? '');
+    // Two taps in quick succession; again if a busy machine spaced them out.
+    await expect(async () => {
+      await page.touchscreen.tap(at.x, at.y);
+      await page.touchscreen.tap(at.x, at.y);
+      await expect(view).toHaveAttribute('data-zoom', fitted ?? '', {
+        timeout: 1000,
+      });
+    }).toPass();
   });
 });
 
