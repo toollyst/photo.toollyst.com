@@ -24,12 +24,24 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         viewport: { width: 1280, height: 800 },
       },
-      testIgnore: /mobile\.spec\.ts/,
+      testIgnore: /(mobile|tablet)\.spec\.ts/,
     },
     {
       name: 'mobile',
       use: { ...devices['Pixel 7'], browserName: 'chromium' },
       testMatch: /mobile\.spec\.ts/,
+    },
+    {
+      // A tablet held upright (the design's 820 × 1180), touch only.
+      name: 'tablet',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 820, height: 1180 },
+        deviceScaleFactor: 2,
+        hasTouch: true,
+        isMobile: true,
+      },
+      testMatch: /tablet\.spec\.ts/,
     },
   ],
   webServer: {
