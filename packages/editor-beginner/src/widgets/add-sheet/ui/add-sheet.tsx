@@ -120,7 +120,8 @@ export function AddSheet({ photoId }: { photoId: string }) {
       title={t('Add')}
       open={open}
       onClose={close}
-      className="top-1/2 w-[640px] -translate-y-1/2"
+      // A tablet held upright: just over the dock, in reach (design 402-T).
+      className="top-1/2 w-[640px] -translate-y-1/2 pointer-coarse:portrait:top-auto pointer-coarse:portrait:bottom-[92px] pointer-coarse:portrait:translate-y-0"
     >
       {tabs}
       <p className="text-center text-xs text-muted-foreground">

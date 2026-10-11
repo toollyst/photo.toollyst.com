@@ -92,8 +92,10 @@ export function BeginnerStage({
       hand={hand ? 'pan' : null}
       // Its own layer: what floats over it (the dock, the layer stack, the
       // view's bar) stays over the hand and the bar beside the selection.
+      // Held upright in a hand, the photo stands over the room the dock's
+      // popovers rise into, so they never cover its edge (designs 405-T/M).
       className={cn(
-        'isolate bg-dots px-24 pt-16 pb-24 max-sm:px-4 max-sm:pt-10 max-sm:pb-[196px]',
+        'isolate bg-dots px-24 pt-16 pb-24 max-sm:px-4 max-sm:pt-10 max-sm:pb-[300px] sm:pointer-coarse:portrait:pb-[320px]',
         className,
       )}
       overlay={
