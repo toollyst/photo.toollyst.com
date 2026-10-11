@@ -4,9 +4,10 @@ import { expect, test, ui } from './fixtures';
 import { buildSamples, serveSamples } from './samples';
 
 /*
- * Opening a sample or a Recent work: until its layers are calculated the
- * stage shows how it ended up (the sample's or the work's picture), never
- * the bare photo and then each step as it comes in.
+ * Pictures never show half ready. Opening a sample or a Recent work: until
+ * its layers are calculated the stage shows how it ended up (the sample's
+ * or the work's picture), never the bare photo and then each step as it
+ * comes in. A picture over the stage (a replayed step) appears only drawn.
  */
 
 let files: Awaited<ReturnType<typeof buildSamples>>;
@@ -115,4 +116,64 @@ test('a Recent work shows its thumbnail until its layers are calculated', async 
   expect(shown.length).toBeGreaterThan(0);
   expect(shown).not.toContain('img:blob:640');
   expect(pictures.at(-1)).toEqual(['frame']);
+});
+
+test('a replay never shows a step half drawn: no bare checkerboard', async ({
+  page,
+}) => {
+  await serveSamples(page, [
+    { id: 'beach-poster', name: 'Beach poster', made: 'ai', file: files.ai },
+  ]);
+  await page.goto('/');
+  await ui(page)
+    .samples.getByRole('button', { name: /^Beach poster, made with AI/ })
+    .click();
+  await expect(page.locator('[data-stage]')).toHaveAttribute(
+    'aria-busy',
+    'false',
+  );
+  // Every frame: a checkerboard over the stage has a drawn picture on it.
+  await page.evaluate(() => {
+    const seen: { bare: number; frames: number; stop: boolean } = {
+      bare: 0,
+      frames: 0,
+      stop: false,
+    };
+    (window as unknown as { __replay: typeof seen }).__replay = seen;
+    requestAnimationFrame(function tick() {
+      const over = document.querySelector(
+        'section[aria-label="How it was made"]',
+      );
+      if (over) {
+        seen.frames += 1;
+        const board =
+          over.matches('.bg-checkerboard') ||
+          !!over.querySelector('.bg-checkerboard');
+        const drawn = [...over.querySelectorAll('img')].some(
+          (img) =>
+            img.complete &&
+            img.naturalWidth > 0 &&
+            getComputedStyle(img).opacity === '1',
+        );
+        if (board && !drawn) seen.bare += 1;
+      }
+      if (!seen.stop) requestAnimationFrame(tick);
+    });
+  });
+  await page.getByRole('button', { name: 'Watch how it was made' }).click();
+  const steps = page.getByRole('group', { name: 'Steps' });
+  await expect(page.getByText('Replay · 1 of 4')).toBeVisible();
+  await steps.getByRole('button', { name: 'The date' }).click();
+  await page.waitForTimeout(800);
+  await steps.getByRole('button', { name: 'Black and white' }).click();
+  await page.waitForTimeout(800);
+  const seen = await page.evaluate(() => {
+    const { __replay } = window as unknown as {
+      __replay: { bare: number; frames: number; stop: boolean };
+    };
+    __replay.stop = true;
+    return __replay;
+  });
+  expect(seen.frames).toBeGreaterThan(10);
+  expect(seen.bare).toBe(0);
 });

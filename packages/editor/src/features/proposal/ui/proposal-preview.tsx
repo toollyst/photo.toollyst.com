@@ -2,10 +2,10 @@
 
 import { LoaderCircleIcon } from 'lucide-react';
 import { usePhotoStore } from '../../../entities/photo';
-import { Image } from '../../../shared/host';
 import { useT } from '../../../shared/i18n';
 import { useDelayed } from '../../../shared/lib/hooks/use-delayed';
 import { cn } from '../../../shared/lib/utils';
+import { SettledPicture } from '../../../shared/ui/settled-picture';
 import { useProposalPreview } from '../lib/use-proposal-preview';
 import { useProposalCompare } from '../model/compare';
 import { useProposalStore } from '../model/store';
@@ -39,20 +39,16 @@ export function ProposalPreview({
       className={cn(
         'absolute inset-0 z-10',
         // Kept in place while held, so letting go never flashes.
-        holding || !url ? 'pointer-events-none' : 'bg-checkerboard',
+        (holding || !url) && 'pointer-events-none',
         className,
       )}
     >
       {url ? (
-        <div className={cn(pictureClassName, holding && 'invisible')}>
-          <Image
-            src={url}
-            alt={t('{name}, as proposed', { name: name ?? t('Photo') })}
-            fill
-            unoptimized
-            className="object-contain"
-          />
-        </div>
+        <SettledPicture
+          url={url}
+          alt={t('{name}, as proposed', { name: name ?? t('Photo') })}
+          className={cn(pictureClassName, holding && 'invisible')}
+        />
       ) : null}
       {slow ? (
         <p

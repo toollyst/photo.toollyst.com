@@ -1,9 +1,9 @@
 'use client';
 
 import { usePhotoStore } from '../../../entities/photo';
-import { Image } from '../../../shared/host';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
+import { SettledPicture } from '../../../shared/ui/settled-picture';
 import { useReplayPicture } from '../lib/use-replay-picture';
 import { useReplayStore } from '../model/replay';
 
@@ -32,25 +32,17 @@ export function ReplayPicture({
     <section
       aria-label={t('How it was made')}
       aria-busy={rendering}
-      className={cn(
-        'pointer-events-none absolute inset-0 z-10',
-        url && 'bg-checkerboard',
-        className,
-      )}
+      className={cn('pointer-events-none absolute inset-0 z-10', className)}
     >
       {url ? (
-        <div className={pictureClassName}>
-          <Image
-            src={url}
-            alt={t('{name}, after step {step}', {
-              name: name ?? t('Photo'),
-              step: at + 1,
-            })}
-            fill
-            unoptimized
-            className="object-contain"
-          />
-        </div>
+        <SettledPicture
+          url={url}
+          alt={t('{name}, after step {step}', {
+            name: name ?? t('Photo'),
+            step: at + 1,
+          })}
+          className={pictureClassName}
+        />
       ) : null}
     </section>
   );
