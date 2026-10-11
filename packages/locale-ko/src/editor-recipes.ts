@@ -4,32 +4,16 @@ import type { Messages } from './messages';
 export const editorRecipes: Messages = {
   // Saving and renaming a recipe.
   'Save as recipe': '레시피로 저장',
-  'Rename recipe': '레시피 이름 바꾸기',
-  'Apply these layers to any photo in one click. Recipes are kept in this browser.':
-    '클릭 한 번으로 이 레이어들을 어느 사진에나 적용합니다. 레시피는 이 브라우저에 보관됩니다.',
-  'Recipe name': '레시피 이름',
   'My recipe': '내 레시피',
-  'Unavailable tool': '사용할 수 없는 도구',
-  'Shown in Quick': 'Quick에 표시',
-  'Nothing pinned, so Quick applies it as it is. Pin settings with the pin next to them in Properties.':
-    '고정한 설정이 없어 Quick은 그대로 적용합니다. 속성에서 설정 옆의 핀으로 고정하세요.',
   Cancel: '취소',
   Rename: '이름 바꾸기',
-  'Save recipe': '레시피 저장',
-  'Recipe saved': '레시피 저장됨',
-  '{name} is in Recipes in the Tools window, and in Quick.':
-    '{name} 레시피는 도구 창의 레시피와 Quick에 있습니다.',
 
   // The recipes list.
   Recipes: '레시피',
-  'Saved from your layers.': '내 레이어에서 저장한 레시피입니다.',
-  ', {count} steps': ', 레이어 {count}개',
   'Copy a link to {name}': '{name} 링크 복사',
 
   // Applying one.
   'Open a photo first': '먼저 사진을 여세요',
-  'Recipes are applied to the photo you have open.':
-    '레시피는 열려 있는 사진에 적용됩니다.',
   '{name} applied': '{name} 적용됨',
   'Added to 1 photo.': '사진 1장에 추가했습니다.',
   'Added to {count} photos.': '사진 {count}장에 추가했습니다.',

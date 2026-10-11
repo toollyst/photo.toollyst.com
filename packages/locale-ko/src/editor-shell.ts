@@ -20,49 +20,24 @@ export const editorShell: Messages = {
   '{name}, after step {step}': '{step}단계 뒤의 {name}',
 
   // Header, tabs, status bar, phone tabs, the workspace.
-  'Pick a look, adjust a little, save': '스타일 선택, 간단히 조정, 저장',
-  'Every layer and setting': '모든 레이어와 설정',
   View: '보기',
-  'Search tools and commands': '도구와 명령 검색',
   'Open photos': '열린 사진',
   Start: '시작',
   Samples: '샘플',
-  'Close Samples': '샘플 닫기',
-  'Close {name}': '{name} 닫기',
   Sections: '섹션',
-  'recalculating · output {size} · {type} · {bytes}':
-    '다시 계산 중 · 출력 {size} · {type} · {bytes}',
-  'output {size} · {type} · {bytes}': '출력 {size} · {type} · {bytes}',
-  'Resize photos and layers': '사진과 레이어 크기 조절',
-  'Resize tools and settings': '도구와 설정 크기 조절',
-  'Resize the left column': '왼쪽 열 크기 조절',
-  'Resize the right column': '오른쪽 열 크기 조절',
   Canvas: '캔버스',
   Layers: '레이어',
-  'Restoring your workspace…': '작업 공간을 복원하는 중…',
 
   // Windows and layout.
-  'Hide photos and layers': '사진과 레이어 숨기기',
-  'Show photos and layers': '사진과 레이어 표시',
-  'Hide tools and settings': '도구와 설정 숨기기',
-  'Show tools and settings': '도구와 설정 표시',
-  'Customize layout': '레이아웃 사용자 지정',
   Windows: '창',
-  'Hide {name}': '{name} 숨기기',
-  'Show {name}': '{name} 표시',
-  'Reset layout': '레이아웃 초기화',
 
   // ⌘K.
-  'No matches.': '일치하는 항목이 없습니다.',
   Layer: '레이어',
   // What ⌘K searches for a layer command, after its name.
   '{label} layer': '{label} 레이어',
   Duplicate: '복제',
   'Put on a layer of its own': '새 레이어로 묶기',
   Ungroup: '그룹 해제',
-  'Move up': '위로 이동',
-  'Move down': '아래로 이동',
-  'Lock or unlock': '잠금 / 잠금 해제',
   Delete: '삭제',
   // Shapes: Convert to path, and Combine shapes (also its undo).
   'Convert to path': '패스로 변환',
@@ -74,11 +49,6 @@ export const editorShell: Messages = {
   'Subtract front shapes': '앞 모양 빼기',
   'Intersect shapes': '모양 교차 영역',
   'Exclude shape overlap': '모양 교차 영역 제외',
-  'One shape of them all.': '모두를 한 모양으로 합칩니다.',
-  'The bottom shape, less the ones in front of it.':
-    '맨 아래 모양에서 앞에 있는 모양을 뺍니다.',
-  'Only where they all overlap.': '모두 겹치는 부분만 남깁니다.',
-  'Only where they do not overlap.': '겹치지 않는 부분만 남깁니다.',
   'Could not combine the shapes': '모양을 합치지 못했습니다',
   'The shape tools did not load. Check the connection and try again.':
     '모양 도구를 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
@@ -109,15 +79,6 @@ export const editorShell: Messages = {
   'There is too much text for one shape. Split it into shorter texts.':
     '한 모양에 담기에는 글자가 너무 많습니다. 짧은 글자 여러 개로 나누세요.',
   Photo: '사진',
-  'Open photo…': '사진 열기…',
-  'New canvas…': '새 캔버스…',
-  'Undo {label}': '실행 취소: {label}',
-  'Redo {label}': '다시 실행: {label}',
-  'Nothing to undo': '실행 취소할 작업 없음',
-  'Nothing to redo': '다시 실행할 작업 없음',
-  'Duplicate photo': '사진 복제',
-  'Rename photo…': '사진 이름 바꾸기…',
-  'Download output': '출력 다운로드',
   'Download as SVG': 'SVG로 다운로드',
   // Merging, rasterizing and stamping layers (bakeLayers).
   'Merging layers…': '레이어 병합 중…',
@@ -137,92 +98,30 @@ export const editorShell: Messages = {
   'Try again.': '다시 시도하세요.',
   'Use these layers on all photos': '이 레이어를 모든 사진에 사용',
   // Search words, not shown: the English ones stay so either language finds it.
-  'use these layers on all photos copy batch steps':
-    '이 레이어를 모든 사진에 사용 복사 일괄 use these layers on all photos copy batch steps',
-  'Download all photos (ZIP)': '모든 사진 다운로드 (ZIP)',
-  'download all photos zip batch':
-    '모든 사진 다운로드 일괄 압축 download all photos zip batch',
-  'Go to Start': '시작으로 이동',
   History: '기록',
-  'Turn off history…': '기록 끄기…',
-  'Turn on history…': '기록 켜기…',
   Help: '도움말',
-  'Take the tour': '둘러보기',
-  'take the tour guide help':
-    '둘러보기 투어 가이드 도움말 take the tour guide help',
   Feedback: '피드백',
-  'Keyboard shortcuts': '키보드 단축키',
-  'keyboard shortcuts keys help':
-    '키보드 단축키 키 도움말 keyboard shortcuts keys help',
-  'Suggest a feature…': '기능 제안…',
-  'Report a bug…': '버그 신고…',
   Theme: '테마',
   Light: '라이트',
   Dark: '다크',
   System: '시스템',
-  'Theme: system': '테마: 시스템',
-  'Theme: light': '테마: 라이트',
-  'Theme: dark': '테마: 다크',
   Language: '언어',
 
   // The tour.
-  '{{current}} of {{total}}': '{{current}} / {{total}}',
   Back: '이전',
   Next: '다음',
   Done: '완료',
-  'Close tour': '둘러보기 닫기',
   'Open a photo': '사진 열기',
-  'Drop it here, paste it with <kbd>⌘V</kbd>, or choose a file. It never leaves your device.':
-    '여기에 놓거나, <kbd>⌘V</kbd>로 붙여넣거나, 파일을 선택하세요. 사진은 기기를 벗어나지 않습니다.',
-  'Choose a photo or paste one. It never leaves your device.':
-    '사진을 선택하거나 붙여넣으세요. 사진은 기기를 벗어나지 않습니다.',
-  'Or start from a sample': '또는 샘플로 시작',
-  'See every recipe on a sample photo, and open the one you like.':
-    '샘플 사진에 적용한 모든 레시피를 보고, 마음에 드는 것을 여세요.',
-  'Add tools, elements and recipes': '도구, 요소, 레시피 추가',
-  'Tools change the photo. Elements are text, shapes and ready-made layers. A recipe adds many at once.':
-    '도구는 사진을 바꿉니다. 요소는 텍스트, 도형, 준비된 레이어입니다. 레시피는 여러 개를 한 번에 추가합니다.',
-  'Stack your layers': '레이어 쌓기',
-  'The newest layer is on top and the photo at the bottom. A layer holds text, shapes and images. Drag to reorder, hide one to compare, and undo anything with <kbd>⌘Z</kbd>.':
-    '가장 새로운 레이어가 맨 위에, 사진이 맨 아래에 있습니다. 레이어에는 텍스트, 도형, 이미지를 담습니다. 끌어서 순서를 바꾸고, 숨겨서 비교하고, <kbd>⌘Z</kbd>로 무엇이든 실행 취소하세요.',
-  'Draw on the photo': '사진 위에 그리기',
-  'Move, text, brush and shapes, as in Photoshop: <kbd>V</kbd>, <kbd>T</kbd>, <kbd>B</kbd>, <kbd>U</kbd>. Press <kbd>?</kbd> for every shortcut.':
-    'Photoshop처럼 이동, 텍스트, 브러시, 도형을 씁니다: <kbd>V</kbd>, <kbd>T</kbd>, <kbd>B</kbd>, <kbd>U</kbd>. <kbd>?</kbd>를 누르면 모든 단축키가 나옵니다.',
-  'Fine-tune in Properties': '속성에서 세부 조정',
-  'Change the selected layer here. The canvas updates as you go.':
-    '선택한 레이어를 여기에서 바꾸세요. 캔버스에 바로 반영됩니다.',
-  'Change the selected layer here.': '선택한 레이어를 여기에서 바꾸세요.',
-  'Work on several photos': '여러 사진 작업',
-  'Each photo keeps its own layers. Switch between them here or with the tabs above the canvas.':
-    '사진마다 레이어가 따로 있습니다. 여기에서 또는 캔버스 위의 탭으로 사진을 전환하세요.',
-  'Find anything': '무엇이든 찾기',
-  'Press <kbd>⌘K</kbd> to search tools, recipes and commands. You can replay this tour from there or from Start.':
-    '<kbd>⌘K</kbd>를 눌러 도구, 레시피, 명령을 검색하세요. 둘러보기는 거기에서 또는 시작에서 다시 볼 수 있습니다.',
-  'Search tools, recipes and commands. You can replay this tour from there or from Start.':
-    '도구, 레시피, 명령을 검색하세요. 둘러보기는 거기에서 또는 시작에서 다시 볼 수 있습니다.',
   'Pick a tool': '도구 선택',
-  'Tap a tool to add it to your photo as a layer.':
-    '도구를 누르면 사진에 레이어로 추가됩니다.',
-  'Photos and layers': '사진과 레이어',
-  'Switch photos, and reorder, hide or remove their layers.':
-    '사진을 전환하고, 레이어의 순서를 바꾸거나 숨기거나 삭제하세요.',
 
   // An agent's proposal.
-  'Proposed changes': '제안된 변경',
-  '1 proposed change': '제안된 변경 1개',
-  '{count} proposed changes': '제안된 변경 {count}개',
   'What is proposed': '제안 내용',
-  'From {name}. The preview shows the photo with these changes; nothing is changed until you accept.':
-    '{name}의 제안입니다. 미리보기는 이 변경을 적용한 사진을 보여 주며, 수락하기 전에는 아무것도 바뀌지 않습니다.',
-  'Hold to see the photo as it is': '누르고 있는 동안 현재 사진 보기',
-  'Discard the proposed changes': '제안된 변경 버리기',
   Accept: '수락',
   'Proposed photo': '제안된 사진',
   '{name}, as proposed': '{name}, 제안된 모습',
   'Updating the preview': '미리보기 업데이트 중',
 
   // Renaming a photo.
-  'Rename photo': '사진 이름 바꾸기',
   Name: '이름',
   Cancel: '취소',
   Rename: '이름 바꾸기',
@@ -257,14 +156,7 @@ export const editorShell: Messages = {
   'Open email app': '이메일 앱 열기',
 
   // Keyboard shortcuts.
-  'On a Mac use ⌘ and ⌥; on Windows, Ctrl and Alt.':
-    'Mac에서는 ⌘와 ⌥, Windows에서는 Ctrl과 Alt를 사용하세요.',
   General: '일반',
-  'Search tools, recipes and commands': '도구, 레시피, 명령 검색',
-  'Undo / redo': '실행 취소 / 다시 실행',
-  'Paste a photo or a .cube LUT': '사진 또는 .cube LUT 붙여넣기',
-  'Hide or show the left / right windows': '왼쪽 / 오른쪽 창 숨기기 또는 표시',
-  'These shortcuts': '이 단축키 목록',
 
   // The photo's stage: its handles' names.
   '{name} gradient': '{name} 그라데이션',

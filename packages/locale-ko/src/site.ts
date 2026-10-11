@@ -8,11 +8,6 @@ export const site: Messages = {
   'Free online photo editor that runs in your browser. Resize, crop, compress and convert, add filters, text, frames or a collage, then download. No uploads.':
     '브라우저에서 바로 쓰는 무료 온라인 사진 편집기입니다. 크기 조절, 자르기, 용량 줄이기, 변환, 필터, 텍스트, 프레임, 콜라주까지 업로드 없이 편집하세요.',
   'Runs on your device · No uploads': '기기에서 실행 · 업로드 없음',
-  'See recipes on a sample photo': '샘플 사진으로 레시피 미리보기',
-  'Ready-made results for Instagram, shop listings, email and more.':
-    'Instagram, 쇼핑몰 상품 사진, 이메일 등에 맞춘 결과를 바로 확인하세요.',
-  'See samples': '샘플 보기',
-  'Take the tour': '둘러보기',
   'Send feedback': '피드백 보내기',
   'Open a photo. Drop it here, paste it, or choose a file.':
     '사진을 여세요. 여기에 끌어다 놓거나, 붙여넣거나, 파일을 선택하면 됩니다.',

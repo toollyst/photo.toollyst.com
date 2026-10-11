@@ -91,8 +91,6 @@ export const editorBeginner: Messages = {
 
   // pages/beginner-editor
   Editor: '편집기',
-  'Undo / Redo': '실행 취소 / 다시 실행',
-  'Leave painting, cropping or a panel': '칠하기, 자르기, 패널에서 나가기',
 
   // shared/ui/more-menu
   More: '더 보기',

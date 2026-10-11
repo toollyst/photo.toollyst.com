@@ -6,7 +6,6 @@ export const editorPhoto: Messages = {
   'this browser': '이 브라우저',
   'This browser': '이 브라우저',
   'this tab': '이 탭',
-  'This tab': '이 탭',
   'History uses this browser’s private file storage for this site (OPFS).':
     '기록은 이 브라우저가 이 사이트에 제공하는 비공개 파일 저장소(OPFS)를 사용합니다.',
   'It isn’t synced. Other browsers and devices won’t see it.':
@@ -38,7 +37,6 @@ export const editorPhoto: Messages = {
   Transparent: '투명',
   Color: '색',
   Cancel: '취소',
-  'Create {size}': '{size} 만들기',
   'Couldn’t make the canvas': '캔버스를 만들지 못했습니다',
   'The width must be a whole number of pixels from 1 to {max}.':
     '너비는 1에서 {max} 사이의 정수 픽셀이어야 합니다.',
@@ -47,7 +45,6 @@ export const editorPhoto: Messages = {
   'This device can’t draw a canvas.':
     '이 기기에서는 캔버스를 그릴 수 없습니다.',
   Social: '소셜',
-  'Print · 300 dpi': '인쇄 · 300 dpi',
   // Also a blend mode's name in the engine: one Korean has to do for both.
   'Screen {{canvas-size}}': '화면',
   'Instagram post': 'Instagram 게시물',
@@ -55,14 +52,11 @@ export const editorPhoto: Messages = {
   Square: '정사각형',
   'A4 print': 'A4 인쇄',
   'Instagram portrait': 'Instagram 세로',
-  'Story / Reels': '스토리 / 릴스',
   'YouTube thumbnail': 'YouTube 썸네일',
   'X post': 'X 게시물',
   'Facebook post': 'Facebook 게시물',
   'US Letter': 'US 레터',
-  'Postcard 6×4 in': '엽서 6×4 in',
   'Business card': '명함',
-  'Phone wallpaper': '휴대폰 배경화면',
   'Open a photo first': '먼저 사진을 여세요',
   'Then drop {name} again to put its colors on the photo.':
     '그런 다음 {name} 파일을 다시 놓으면 그 색이 사진에 적용됩니다.',
@@ -104,7 +98,6 @@ export const editorPhoto: Messages = {
   'mixed styles within one text (the first style is kept)':
     '한 글자 안의 여러 스타일(첫 스타일만 남김)',
   'other kinds of elements': '그 밖의 요소',
-  'shapes past the first 400': '400개를 넘는 모양',
   // Photoshop files (.psd) come in as layers (engine-director psdLayers says what it leaves out).
   'It is not a Photoshop file, or it is damaged.':
     '포토샵 파일이 아니거나 손상되었습니다.',
@@ -159,74 +152,14 @@ export const editorPhoto: Messages = {
     '{device}에서 편집할 수 있는 크기보다 커서, 가능한 가장 큰 크기로 편집하고 저장합니다.',
 
   // features/photo-history
-  'Nothing is uploaded. Your photos stay on this device.':
-    '아무것도 업로드되지 않습니다. 사진은 이 기기에 남습니다.',
-  'Saving to {device}': '{device}에 저장 중',
-  'Deleting from {device}': '{device}에서 삭제 중',
-  'Keep history in {device}?': '{device}에 기록을 보관할까요?',
-  'Turn off history?': '기록을 끌까요?',
-  '{done} of {total} photos': '사진 {total}장 중 {done}장',
-  'Saved photos and their steps are deleted from {device}. The photo you have open stay until you close {window}.':
-    '저장된 사진과 레이어가 {device}에서 삭제됩니다. 열려 있는 사진은 {window} 닫을 때까지 남습니다.',
-  'Saved photos and their steps are deleted from {device}. The {count} photos you have open stay until you close {window}.':
-    '저장된 사진과 레이어가 {device}에서 삭제됩니다. 열려 있는 사진 {count}장은 {window} 닫을 때까지 남습니다.',
-  'Turn on history': '기록 켜기',
-  'Delete and turn off': '삭제하고 끄기',
-  '{device} can’t store files for websites, which happens in private windows and some older browsers. Photos stay in memory until you close {window}.':
-    '{device}에서는 웹사이트의 파일을 저장할 수 없습니다. 시크릿 창이나 일부 오래된 브라우저에서 그렇습니다. 사진은 {window} 닫을 때까지 메모리에 남습니다.',
-  'You can change this again once it finishes.':
-    '완료된 후에 다시 바꿀 수 있습니다.',
-  'The latest changes couldn’t be saved. {device} may be out of space. Select to try again.':
-    '최근 변경 내용을 저장하지 못했습니다. {device}의 저장 공간이 부족할 수 있습니다. 선택하면 다시 시도합니다.',
-  'Photos and their steps are saved in {device} only · {size} used. Nothing is uploaded. Select to turn off.':
-    '사진과 레이어는 {device}에만 저장됩니다 · {size} 사용 중. 아무것도 업로드되지 않습니다. 선택하면 끕니다.',
-  'Photos and their steps are saved in {device} only. Nothing is uploaded. Select to turn off.':
-    '사진과 레이어는 {device}에만 저장됩니다. 아무것도 업로드되지 않습니다. 선택하면 끕니다.',
-  'Photos and their layers stay in memory and disappear when you close {window}. Select to keep them in {device}. Nothing is uploaded.':
-    '사진과 레이어는 메모리에만 있으며 {window} 닫으면 사라집니다. 선택하면 {device}에 보관합니다. 아무것도 업로드되지 않습니다.',
-  'Saving {done}/{total}': '저장 중 {done}/{total}',
-  'Deleting {done}/{total}': '삭제 중 {done}/{total}',
-  'History on ·': '기록 켜짐 ·',
-  'Saving…': '저장 중…',
   'Couldn’t save': '저장 실패',
   Saved: '저장됨',
-  'History off · memory only': '기록 꺼짐 · 메모리에만',
-  'History unavailable': '기록 사용 불가',
-  'Couldn’t save to {device}': '{device}에 저장하지 못했습니다',
-  '{device} may be out of space. Your photos are still open. Select “Couldn’t save” in the status bar to try again.':
-    '{device}의 저장 공간이 부족할 수 있습니다. 사진은 그대로 열려 있습니다. 상태 표시줄에서 "저장 실패"를 선택하면 다시 시도합니다.',
-  'History is on': '기록이 켜졌습니다',
-  '1 photo is saved in {device}.': '사진 1장이 {device}에 저장되었습니다.',
-  '{count} photos are saved in {device}.':
-    '사진 {count}장이 {device}에 저장되었습니다.',
-  'Couldn’t turn on history': '기록을 켜지 못했습니다',
-  '{device} refused to store files. Your photos stay in memory.':
-    '{device}에서 파일 저장이 거부되었습니다. 사진은 메모리에 남습니다.',
-  'History is off': '기록이 꺼졌습니다',
-  'Saved photos were deleted from {device}.':
-    '저장된 사진이 {device}에서 삭제되었습니다.',
-  'History was turned off in another tab': '다른 탭에서 기록을 껐습니다',
-  'Photos open here stay until you close {window}.':
-    '여기 열린 사진은 {window} 닫을 때까지 남습니다.',
-  'History was turned on in another tab': '다른 탭에서 기록을 켰습니다',
-  'Photos open here are saved in {device} too.':
-    '여기 열린 사진도 {device}에 저장됩니다.',
 
   // features/download-image
-  'Download all {count} photos (ZIP)': '사진 {count}장 모두 다운로드 (ZIP)',
   'Couldn’t download': '다운로드하지 못했습니다',
-  'This layer isn’t ready yet. Try again in a moment.':
-    '이 레이어가 아직 준비되지 않았습니다. 잠시 후 다시 시도하세요.',
   'Couldn’t make the ZIP': 'ZIP을 만들지 못했습니다',
-  'Download the images one by one instead.':
-    '대신 이미지를 하나씩 다운로드하세요.',
   'Download the photos one by one instead.':
     '대신 사진을 하나씩 다운로드하세요.',
-  'Split images': '분할된 이미지',
-  '{count} images, in order': '이미지 {count}장, 순서대로',
-  'Download {name}': '{name} 다운로드',
-  'Image {number}': '이미지 {number}',
-  'Download all (ZIP)': '모두 다운로드 (ZIP)',
   Share: '공유',
   'Preparing {count} photos…': '사진 {count}장 준비 중…',
   '1 file saved as a ZIP': '파일 1개를 ZIP으로 저장했습니다',
@@ -238,17 +171,7 @@ export const editorPhoto: Messages = {
 
   // features/edit-steps
   'Use these layers on all photos': '이 레이어를 모든 사진에 사용',
-  'Layers copied to 1 photo': '레이어를 사진 1장에 복사했습니다',
-  'Layers copied to {count} photos': '레이어를 사진 {count}장에 복사했습니다',
-  'Layers that combine photos stay with this one.':
-    '사진을 합치는 레이어는 이 사진에만 남습니다.',
-  'Each photo can still be changed on its own.':
-    '사진마다 따로 바꿀 수 있습니다.',
   Undo: '실행 취소',
-  'Lock {name}': '{name} 잠금',
-  'Unlock {name}': '{name} 잠금 해제',
-  'Hide {name}': '{name} 숨기기',
-  'Show {name}': '{name} 표시',
   'Remove {name}': '{name} 삭제',
 
   // features/add-layer: a picture put on the photo
