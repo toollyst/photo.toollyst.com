@@ -1,6 +1,13 @@
 'use client';
 
-import { cn, msg, type Photo, usePhotoStore, useT } from '@photo/editor';
+import {
+  cn,
+  msg,
+  type Photo,
+  useIsPhone,
+  usePhotoStore,
+  useT,
+} from '@photo/editor';
 import { ensureFont, fontFamilyOf, valuesOf } from '@photo/engine';
 import {
   type Step,
@@ -27,6 +34,7 @@ import {
   Swatch,
 } from '../../../shared/ui/glass';
 import { MoreMenu } from '../../../shared/ui/more-menu';
+import { PhoneSheet } from '../../../shared/ui/phone-sheet';
 
 /** The six fonts to pick from, each shown with a word in it. */
 const FONTS = [
@@ -58,11 +66,19 @@ const LOOK_CLASS: Record<TextLook, string> = {
 function FontPicker({
   current,
   onPick,
+  colors,
+  color,
+  onColor,
 }: {
   current: unknown;
   onPick: (font: string, weight: number) => void;
+  /** The photo's colors, offered beside the fonts on a phone's sheet. */
+  colors: string[];
+  color: string;
+  onColor: (color: string) => void;
 }) {
   const t = useT();
+  const phone = useIsPhone();
   const [open, setOpen] = useState(false);
   const [, setReady] = useState(0);
   // The fonts load when the picker opens, so each tile shows its own face.
@@ -79,7 +95,89 @@ function FontPicker({
     };
   }, [open]);
   const shown = FONTS.find((each) => each.font === current);
+  const face = (
+    <>
+      <span
+        aria-hidden="true"
+        className="text-lg leading-none"
+        style={{ fontFamily: fontFamilyOf(current) }}
+      >
+        Aa
+      </span>
+      <span className="text-muted-foreground">
+        {shown ? t(shown.name) : t('Font')}
+      </span>
+    </>
+  );
+  const list = (
+    <div
+      role="listbox"
+      aria-label={t('Font')}
+      className={cn(
+        'grid gap-1.5',
+        // Two by two on a phone, each in a frame a finger can hit.
+        phone ? 'grid-cols-2 gap-2' : 'grid-cols-3',
+      )}
+    >
+      {FONTS.map(({ font, weight, name }) => (
+        <button
+          key={font}
+          type="button"
+          role="option"
+          aria-selected={font === current}
+          onClick={() => {
+            onPick(font, weight);
+            if (!phone) setOpen(false);
+          }}
+          className={cn(
+            'flex h-[76px] flex-col items-center justify-center gap-1 rounded-[10px] text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-accent aria-selected:text-foreground',
+            phone &&
+              'h-[66px] border border-border aria-selected:border-brand/55',
+          )}
+        >
+          <span
+            className="text-[22px] whitespace-nowrap text-foreground"
+            style={{ fontFamily: fontFamilyOf(font), fontWeight: weight }}
+          >
+            {SAMPLE}
+          </span>
+          <span className="text-[11px] whitespace-nowrap">{t(name)}</span>
+        </button>
+      ))}
+    </div>
+  );
 
+  if (phone) {
+    return (
+      <>
+        <BarChip
+          title={t('Font')}
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+          className="gap-2 pr-2.5 pl-2 text-foreground"
+        >
+          {face}
+        </BarChip>
+        <PhoneSheet title={t('Font')} open={open} onOpenChange={setOpen}>
+          {list}
+          <div className="flex items-center gap-2.5 pt-4">
+            <span className="mr-1 text-xs whitespace-nowrap text-muted-foreground">
+              {t('From the photo')}
+            </span>
+            {colors.map((each) => (
+              <Swatch
+                key={each}
+                paint={each}
+                label={t('Color {color}', { color: each })}
+                selected={color === each}
+                onClick={() => onColor(each)}
+              />
+            ))}
+          </div>
+        </PhoneSheet>
+      </>
+    );
+  }
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -90,49 +188,14 @@ function FontPicker({
           />
         }
       >
-        <span
-          aria-hidden="true"
-          className="text-lg leading-none"
-          style={{ fontFamily: fontFamilyOf(current) }}
-        >
-          Aa
-        </span>
-        <span className="text-muted-foreground">
-          {shown ? t(shown.name) : t('Font')}
-        </span>
+        {face}
       </PopoverTrigger>
       <PopoverContent
         side="top"
         sideOffset={10}
         className="w-[420px] max-w-[calc(100vw-32px)] gap-0 rounded-[14px] p-2"
       >
-        <div
-          role="listbox"
-          aria-label={t('Font')}
-          className="grid grid-cols-3 gap-1.5"
-        >
-          {FONTS.map(({ font, weight, name }) => (
-            <button
-              key={font}
-              type="button"
-              role="option"
-              aria-selected={font === current}
-              onClick={() => {
-                onPick(font, weight);
-                setOpen(false);
-              }}
-              className="flex h-[76px] flex-col items-center justify-center gap-1 rounded-[10px] text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-accent aria-selected:text-foreground"
-            >
-              <span
-                className="text-[22px] whitespace-nowrap text-foreground"
-                style={{ fontFamily: fontFamilyOf(font), fontWeight: weight }}
-              >
-                {SAMPLE}
-              </span>
-              <span className="text-[11px] whitespace-nowrap">{t(name)}</span>
-            </button>
-          ))}
-        </div>
+        {list}
       </PopoverContent>
     </Popover>
   );
@@ -170,6 +233,9 @@ function TextBar({ photo, step }: { photo: Photo; step: Step }) {
             ['layer.weight', weight],
           ])
         }
+        colors={colors}
+        color={color}
+        onColor={(each) => set('color', each)}
       />
       <BarSeparator />
       {colors.map((each) => (

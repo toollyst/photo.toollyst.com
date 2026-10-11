@@ -25,6 +25,7 @@ export const editorBeginner: Messages = {
   'Send backward': '뒤로 보내기',
 
   // features/text-bar
+  'From the photo': '사진의 색',
   Bricolage: '브리콜라주',
   Clean: '깔끔한',
   Tall: '날씬한',
