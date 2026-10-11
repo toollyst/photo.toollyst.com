@@ -158,7 +158,10 @@ const text = (words: string, y: number) => (page: Page) =>
 
 export const AI_ASKED = 'Make it a poster for the beach party';
 
-/** Two samples: one an AI made from a request, one made by hand with a crop. */
+/**
+ * Two samples: one an AI made from a request (four steps, one of them only
+ * looking), one made by hand with a crop.
+ */
 export async function buildSamples(browser: Browser, baseURL: string) {
   const context = await browser.newContext({ baseURL });
   // As the tests' own pages: no CDN, no samples.
@@ -192,6 +195,18 @@ export async function buildSamples(browser: Browser, baseURL: string) {
         tool: 'add_layer',
         say: 'Now the name of the party, big.',
         act: text('Beach party', 0.1),
+      },
+      {
+        label: 'Checked the words',
+        tool: 'check',
+        say: 'Checked it: every word reads.',
+        act: (page) => call(page, 'check', { photoId: null }),
+      },
+      {
+        label: 'The date',
+        tool: 'add_layer',
+        say: 'And the date, under the name.',
+        act: text('Saturday', 0.4),
       },
     ],
   });

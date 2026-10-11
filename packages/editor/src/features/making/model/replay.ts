@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { projectMaking } from '../../../entities/photo';
 
 /** How long each moment shows while the replay plays. */
-export const MOMENT_MS = 1600;
+export const MOMENT_MS = 2400;
 
 type ReplayStore = {
   /** The sample being watched again; null while none is. */

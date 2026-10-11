@@ -21,6 +21,9 @@ import { cn } from '@photo/ui/lib/utils';
 import { PauseIcon, PlayIcon } from 'lucide-react';
 import { useEffect } from 'react';
 
+/** The steps shown at once: older ones go, so what the AI says stays in view. */
+const SHOWN_STEPS = 3;
+
 /**
  * Watching how a sample was made with AI (20), over the editor: the photo
  * at each step shows on the stage underneath, and here the request, what
@@ -47,9 +50,15 @@ export function SampleReplay({ photoId }: { photoId: string }) {
   if (!shown || !making) return null;
   const count = making.steps.length;
   const moment = making.steps[at];
+  const from = Math.max(0, at + 1 - SHOWN_STEPS);
   const steps: SceneStep[] = making.steps
-    .slice(0, at + 1)
-    .map(({ label, tool }) => ({ name: label, tool, state: 'done' }));
+    .slice(from, at + 1)
+    .map(({ label, tool }, index) => ({
+      id: String(from + index),
+      name: label,
+      tool,
+      state: 'done',
+    }));
 
   return (
     <div className="absolute inset-0 z-30">
@@ -71,7 +80,7 @@ export function SampleReplay({ photoId }: { photoId: string }) {
       <span className="pointer-events-none absolute bottom-5 left-6 whitespace-nowrap text-muted-foreground">
         {t('Replay · {step} of {count}', { step: at + 1, count })}
       </span>
-      <p className="pointer-events-none absolute inset-x-0 bottom-5 m-0 text-center text-xs text-faint max-lg:hidden">
+      <p className="pointer-events-none absolute inset-x-0 bottom-5 m-0 text-center text-xs text-faint max-xl:hidden">
         {t('Click anywhere to go back')}
       </p>
       <div className="absolute right-5 bottom-3.5 flex items-center gap-2">

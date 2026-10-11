@@ -63,7 +63,7 @@ test('a sample made with AI shows its request, and replays how it was made', asy
 }) => {
   await openSample(page, /^Beach poster, made with AI/);
   const card = page.getByLabel('Sample', { exact: true });
-  await expect(card).toContainText('One prompt · 2 steps');
+  await expect(card).toContainText('One prompt · 4 steps');
   await expect(card).toContainText(AI_ASKED);
   await expectNoCutText(page, 'AI sample');
 
@@ -71,9 +71,9 @@ test('a sample made with AI shows its request, and replays how it was made', asy
   // The card steps aside for the replay.
   await expect(page.getByText('Sample · made with AI')).toBeHidden();
   const steps = page.getByRole('group', { name: 'Steps' });
-  await expect(steps.getByRole('button')).toHaveCount(2);
+  await expect(steps.getByRole('button')).toHaveCount(4);
   await steps.getByRole('button', { name: 'Black and white' }).click();
-  await expect(page.getByText('Replay · 1 of 2')).toBeVisible();
+  await expect(page.getByText('Replay · 1 of 4')).toBeVisible();
   await expect(
     page.getByText('First, a calmer black and white.'),
   ).toBeVisible();
@@ -83,9 +83,20 @@ test('a sample made with AI shows its request, and replays how it was made', asy
   ).toHaveAttribute('aria-current', 'step');
 
   await steps.getByRole('button', { name: 'The party’s name' }).click();
-  await expect(page.getByText('Replay · 2 of 2')).toBeVisible();
+  await expect(page.getByText('Replay · 2 of 4')).toBeVisible();
   await expect(page.getByText('Now the name of the party, big.')).toBeVisible();
   await expectNoHorizontalOverflow(page);
+
+  // Each step names the tool it called; only the latest three show, so
+  // what the AI says stays in view.
+  const done = page.locator('li[data-step="done"]');
+  await steps.getByRole('button', { name: 'The date' }).click();
+  await expect(page.getByText('Replay · 4 of 4')).toBeVisible();
+  await expect(done).toHaveCount(3);
+  await expect(done.first()).toContainText('The party’s name');
+  await expect(done.nth(1)).toContainText('Checked the words');
+  await expect(done.nth(1)).toContainText('check');
+  await expect(page.getByText('And the date, under the name.')).toBeVisible();
 
   // Esc goes back to the sample, as it is.
   await page.keyboard.press('Escape');

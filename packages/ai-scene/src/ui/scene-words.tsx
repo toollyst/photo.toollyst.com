@@ -8,6 +8,8 @@ import { SceneStyles } from './scene-styles';
 
 /** One thing the AI does, as the person reads it. */
 export type SceneStep = {
+  /** Tells it apart when a list shows only its latest steps. */
+  id?: string;
   /** "Title: Rooftop Sessions" */
   name: string;
   /** The tool it calls, shown small in mono: "add_layer". */
@@ -128,8 +130,7 @@ export function SceneWords({
           {steps.map((step, index) => (
             <li
               // Steps are added in order and never reordered.
-              // biome-ignore lint/suspicious/noArrayIndexKey: an append-only list
-              key={index}
+              key={step.id ?? index}
               data-step={step.state}
               className={cn(
                 'ai-scene-rise flex max-w-full min-w-0 items-center gap-2.5',
