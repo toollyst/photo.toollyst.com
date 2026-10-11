@@ -1,8 +1,4 @@
-export {
-  type WorkFromHistory,
-  workFromHistory,
-} from './lib/from-history';
-export { byEdited, readWorkRecord } from './lib/record';
+export { workFromHistory } from './lib/from-history';
 export {
   listWorkRecords,
   readWorkAsset,
@@ -12,8 +8,11 @@ export {
   removeWorkFiles,
   writeWork,
 } from './lib/repository';
-export { thumbSize, workThumbnail } from './lib/thumbnail';
-export { type Ago, agoOf, editedText, whenText } from './lib/when';
+export { workThumbnail } from './lib/thumbnail';
+export {
+  editedText,
+  whenText,
+} from './lib/when';
 export {
   dropWork,
   loadWorks,

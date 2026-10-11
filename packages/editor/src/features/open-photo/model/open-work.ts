@@ -271,7 +271,7 @@ export async function openWork(
  * Opens a work on a photo the person picked again: its layers go on it, and
  * they are told when it isn't the same shape or size.
  */
-export async function openWorkOn(id: string, file: File): Promise<WorkOpening> {
+async function openWorkOn(id: string, file: File): Promise<WorkOpening> {
   const record = await readWorkRecordOf(id);
   if (!record) return failed(null, new Error('gone'));
   try {

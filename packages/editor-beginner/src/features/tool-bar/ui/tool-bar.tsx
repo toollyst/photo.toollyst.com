@@ -21,7 +21,7 @@ import { MoreMenu } from '../../../shared/ui/more-menu';
  * The bar for anything else (a tool, an effect): its pinned settings,
  * or every setting of a short form, as Quick shows them, and the ⋯ menu.
  */
-export function ToolBar({ photo, step }: { photo: Photo; step: Step }) {
+function ToolBar({ photo, step }: { photo: Photo; step: Step }) {
   const t = useT();
   const tool = getTool(step.toolId);
   if (!tool) return null;

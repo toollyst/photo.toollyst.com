@@ -18,7 +18,7 @@ import {
 import { translate } from '../../../shared/i18n';
 
 /** The selected step, when it is a shape Convert to path works on. */
-export function selectedShape(photo: Photo) {
+function selectedShape(photo: Photo) {
   const { selection } = photo;
   if (selection.kind !== 'step') return undefined;
   const step = photo.steps.find((each) => each.id === selection.stepId);
@@ -36,7 +36,7 @@ export function convertSelectedToPath(photoId: string): boolean {
 }
 
 /** How many of `ids` (steps, or what is on a layer) Combine shapes would take. */
-export function combinableCount(photo: Photo, ids: readonly string[]) {
+function combinableCount(photo: Photo, ids: readonly string[]) {
   return shapeOutlines(photo, ids, { width: 1, height: 1 }).stepIds.length;
 }
 

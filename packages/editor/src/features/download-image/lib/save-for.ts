@@ -31,7 +31,7 @@ const TARGETS: Record<Exclude<SaveFor, 'original'>, Target> = {
 };
 
 /** The file settings the photo's steps chose: its last output layer that is on. */
-export function outputSettingsOf(photo: Photo): FormValues | null {
+function outputSettingsOf(photo: Photo): FormValues | null {
   let settings: FormValues | null = null;
   for (const step of photo.steps) {
     const tool = getTool(step.toolId);

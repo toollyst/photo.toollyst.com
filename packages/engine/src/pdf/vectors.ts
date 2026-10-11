@@ -74,7 +74,7 @@ type PaintStop = ReturnType<typeof paintStops>[number];
  * exponential function for two, stitched together for more. A color that
  * changes at once (two stops at one place) starts a new piece there.
  */
-export function stopsFunction(
+function stopsFunction(
   stops: readonly PaintStop[],
   value: (stop: PaintStop) => string,
 ): string {

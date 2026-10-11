@@ -51,7 +51,7 @@ export function feedbackText(
   return `${message.trim()}${details}`;
 }
 
-export function feedbackSubject(kind: FeedbackKind, message: string): string {
+function feedbackSubject(kind: FeedbackKind, message: string): string {
   const label = FEEDBACK_KINDS.find((k) => k.id === kind)?.label ?? 'Feedback';
   const firstLine = message.trim().split('\n')[0] ?? '';
   const summary =

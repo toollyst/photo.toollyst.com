@@ -31,7 +31,7 @@ const isWide = (code: number) =>
   code > 0xffff;
 
 /** How wide a text is, counted in Latin letters: English is its length. */
-export function textWidth(text: string): number {
+function textWidth(text: string): number {
   let width = 0;
   for (const glyph of text) width += isWide(glyph.codePointAt(0) ?? 0) ? 2 : 1;
   return width;

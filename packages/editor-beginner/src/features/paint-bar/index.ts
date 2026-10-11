@@ -1,1 +1,1 @@
-export { PaintBar, paintBar } from './ui/paint-bar';
+export { paintBar } from './ui/paint-bar';

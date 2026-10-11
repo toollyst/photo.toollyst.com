@@ -26,7 +26,7 @@ const BASICS = [
  * The bar beside paint: the brush on or off, its color (white, black or
  * one of the photo's), its size, and the ⋯ menu. Each stroke is one undo.
  */
-export function PaintBar({ photo, step }: { photo: Photo; step: Step }) {
+function PaintBar({ photo, step }: { photo: Photo; step: Step }) {
   const t = useT();
   const colors = usePhotoPalette(photo, 4);
   const painting = useBeginner((s) => s.painting);

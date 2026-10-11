@@ -12,7 +12,7 @@ import { ZoomInIcon, ZoomOutIcon } from 'lucide-react';
 import { BarChip, BarTile, GlassBar } from '../../../shared/ui/glass';
 
 /** A scale as a zoom level: 100%, 6.3%, 3200%. */
-export const zoomPercent = (scale: number) => {
+const zoomPercent = (scale: number) => {
   const percent = scale * 100;
   return `${percent < 10 ? Math.round(percent * 10) / 10 : Math.round(percent)}%`;
 };

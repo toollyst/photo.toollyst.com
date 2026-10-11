@@ -44,7 +44,7 @@ const documentOf = (photo: PhotoDocument): PhotoDocument => ({
 });
 
 /** What undo calls an accepted proposal. */
-export const proposalLabel = ({ labels, by }: Proposal) =>
+const proposalLabel = ({ labels, by }: Proposal) =>
   labels.length === 1 ? labels[0] : `${labels.length} changes by ${by}`;
 
 export const useProposalStore = create<ProposalState>()((set, get) => ({

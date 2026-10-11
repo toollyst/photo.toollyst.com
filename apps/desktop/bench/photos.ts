@@ -29,7 +29,7 @@ function chunk(type: string, data: Buffer) {
 }
 
 /** A PNG whose pixel at (x, y) is `color(x / width, y / height)`. */
-export function png(
+function png(
   name: string,
   width: number,
   height: number,

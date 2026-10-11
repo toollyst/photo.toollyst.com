@@ -1,8 +1,6 @@
-import { addLayer as layerEdit, nextLayerName } from '@photo/engine-director';
+import { addLayer as layerEdit } from '@photo/engine-director';
 import type { LayerChoice, LayerPreset } from '@photo/engine-tools';
 import { type Photo, usePhotoStore } from '../../../entities/photo';
-
-export { nextLayerName };
 
 /**
  * Adds by hand, as in Photoshop: an empty layer, or something on the

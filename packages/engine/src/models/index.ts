@@ -27,5 +27,4 @@ export {
   modelFile,
   modelFolder,
   modelPath,
-  sha256,
 } from './fetch';

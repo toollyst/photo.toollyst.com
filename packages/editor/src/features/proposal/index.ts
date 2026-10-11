@@ -4,10 +4,8 @@
 
 export { useProposalCompare } from './model/compare';
 export {
-  type Proposal,
   proposedDocument,
   startProposalSync,
   useProposalStore,
 } from './model/store';
-export { ProposalBar } from './ui/proposal-bar';
 export { ProposalPreview } from './ui/proposal-preview';

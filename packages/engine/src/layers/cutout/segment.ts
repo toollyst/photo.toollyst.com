@@ -23,7 +23,7 @@ const RUNS: Record<string, { size: number; output: 'logits' | 'scores' }> = {
 export type SubjectMask = { size: number; data: Float32Array };
 
 /** How likely each pixel belongs to the subject. */
-export async function subjectMask(
+async function subjectMask(
   input: ImageBitmap,
   status: RenderContext['status'],
 ): Promise<SubjectMask> {

@@ -1,1 +1,1 @@
-export { TextBar, textBar } from './ui/text-bar';
+export { textBar } from './ui/text-bar';

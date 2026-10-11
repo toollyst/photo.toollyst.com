@@ -39,7 +39,7 @@ export function fontFamilyOf(font: unknown): string {
     : (FONT_STACKS[String(font)] ?? FONT_STACKS.sans);
 }
 
-export const fontOf = (props: TextStyle, px: number) => {
+const fontOf = (props: TextStyle, px: number) => {
   const family = googleFamily(props.font);
   if (family) {
     // Its own nearest weight, never a made-up bold of a heavy face.
@@ -109,7 +109,7 @@ export function textLines(props: TextStyle): string[] {
   return content.trim() ? content.split('\n') : [];
 }
 
-export const LINE_HEIGHT = 1.2;
+const LINE_HEIGHT = 1.2;
 /** Room around the text inside its background box, per pixel of font size. */
 export const BOX_PAD = 0.35;
 

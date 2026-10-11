@@ -70,7 +70,7 @@ const range = (node: Node) => {
 };
 
 /** A schema node as a short type: `number 0..100`, `"a"|"b"`, `{ x, y }[]`. */
-export function typeText(given: Node, defs: Node): string {
+function typeText(given: Node, defs: Node): string {
   const node = resolve(given, defs);
   const options = node.anyOf ?? node.oneOf;
   if (Array.isArray(options)) {
@@ -150,7 +150,7 @@ function innerLines(node: Node, defs: Node, indent: string): string[] {
  * is`. A field that takes null may be left out (`?`); `defaults` adds what
  * a field starts as.
  */
-export function fieldLines(
+function fieldLines(
   schema: Node,
   defaults: Record<string, unknown> = {},
   indent = '  ',
@@ -196,7 +196,7 @@ function argumentNames(tool: Tool): string[] {
 }
 
 /** `addLayer({ photoId?, toolId, values?, layerId? })`. */
-export function signature(tool: Tool): string {
+function signature(tool: Tool): string {
   const names = argumentNames(tool);
   return `${camel(tool.name)}(${names.length ? `{ ${names.join(', ')} }` : ''})`;
 }

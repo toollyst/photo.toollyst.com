@@ -14,7 +14,7 @@ import { type Measurer, planText, type TextPlan } from './plan';
  */
 
 /** What of an opentype.js glyph is used here. */
-export type OutlineGlyph = {
+type OutlineGlyph = {
   index: number;
   advanceWidth?: number;
   getPath(x: number, y: number, fontSize: number): { commands: PathCommand[] };
@@ -117,7 +117,7 @@ export function topToBaseline(font: OutlineFont, px: number): number {
 }
 
 /** Measures from the font files: advances and letter spacing, no kerning. */
-export function fontMeasurer(
+function fontMeasurer(
   faces: OutlineFace[],
   props: Record<string, unknown>,
 ): Measurer {

@@ -27,7 +27,7 @@ export type SampleSource = {
 };
 
 /** No samples: what there is until a distribution registers its source. */
-export const emptySampleSource: SampleSource = { list: async () => [] };
+const emptySampleSource: SampleSource = { list: async () => [] };
 
 let source: SampleSource = emptySampleSource;
 

@@ -110,10 +110,6 @@ export async function modelStates(): Promise<ModelState[]> {
   );
 }
 
-/** Bytes all models take on this device. */
-export const modelsUsage = async () =>
-  (await modelStates()).reduce((sum, state) => sum + state.bytes, 0);
-
 const pending = new Map<
   string,
   { loading: Promise<Uint8Array[]>; stop: AbortController }

@@ -17,7 +17,6 @@ import {
   type StepGroup,
   type StepRow,
   stepRows,
-  stepZone,
   zoneSpans,
 } from '@photo/engine-director';
 import { getTool } from '@photo/engine-tools';
@@ -83,7 +82,7 @@ function settableValues(tool: AnyTool, step: Step, all: boolean): JsonObject {
 }
 
 /** A step in one line: its id, tool and summary; hidden or locked only when so. */
-export function stepLine(photo: PhotoDocument, step: Step): JsonObject {
+function stepLine(photo: PhotoDocument, step: Step): JsonObject {
   const tool = getTool(step.toolId);
   return {
     stepId: step.id,
@@ -100,7 +99,7 @@ export function stepLine(photo: PhotoDocument, step: Step): JsonObject {
  * One step, as an agent reads it: its line, and its values (those that
  * differ from the defaults, or all of them).
  */
-export function describeStep(
+function describeStep(
   photo: PhotoDocument,
   step: Step,
   values: Values = 'changed',
@@ -313,5 +312,3 @@ export function describeArea(area: Area): JsonObject {
     ...(area.invert ? { inverted: true } : {}),
   };
 }
-
-export { stepZone };

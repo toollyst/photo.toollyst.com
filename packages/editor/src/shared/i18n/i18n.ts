@@ -29,7 +29,7 @@ const translators = new Map<Locale, Translate>([
  * The key of a text said in a context: `t('Black', undefined, 'color')`
  * looks up "Black {{color}}" first, then "Black".
  */
-export const contextKey = (text: string, context: string): string =>
+const contextKey = (text: string, context: string): string =>
   `${text} {{${context}}}`;
 
 /** Adds a language. Call it where the host is registered, before rendering. */

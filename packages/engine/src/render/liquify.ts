@@ -16,7 +16,7 @@ import type { Pixels } from './resample';
  */
 
 /** The field's longer side, in its own cells. */
-export const FIELD_SIDE = 1024;
+const FIELD_SIDE = 1024;
 
 /** How far each spot reads from, in cells of the field (`width` × `height`). */
 export type LiquifyField = {

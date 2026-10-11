@@ -212,7 +212,7 @@ const layerMarkup = ({ opacity, drawing }: LayerDrawing, ids: SvgIds) =>
   opacity <= 0 ? '' : drawingMarkup(drawing, opacity, ids);
 
 /** Vector layers of one board, with the board's opacity (0–100). */
-export const groupMarkup = (opacity: number, parts: string[]) =>
+const groupMarkup = (opacity: number, parts: string[]) =>
   opacity <= 0 || !parts.join('')
     ? ''
     : `<g${attrs({ opacity: opacity < 100 ? n(opacity / 100) : null })}>${parts.join('')}</g>`;

@@ -76,7 +76,7 @@ const OUTLINE = { strokeWidth: 1, stroke: '#ffffff' };
  * The bar beside a shape: its kind, its fill (a color or a gradient), an
  * outline, and the ⋯ menu.
  */
-export function ShapeBar({ photo, step }: { photo: Photo; step: Step }) {
+function ShapeBar({ photo, step }: { photo: Photo; step: Step }) {
   const t = useT();
   const tool = getTool(step.toolId);
   const values = tool ? valuesOf(tool, step) : step.values;

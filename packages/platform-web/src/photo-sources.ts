@@ -21,7 +21,7 @@ const DATABASE = 'toollyst-photo-sources';
 const STORE = 'handles';
 
 /** Handles in IndexedDB, which keeps them (structured clone) across visits. */
-export function createIndexedDbHandleStore(): HandleStore {
+function createIndexedDbHandleStore(): HandleStore {
   let database: Promise<IDBDatabase> | null = null;
   const open = () => {
     database ??= new Promise((resolve, reject) => {

@@ -52,8 +52,7 @@ export function holdBusy(): () => void {
   };
 }
 
-export const isBusy = (now: number) =>
-  busyHolders > 0 || now < motion.burstUntil;
+const isBusy = (now: number) => busyHolders > 0 || now < motion.burstUntil;
 
 /** The AI speaks for about `ms`: the water and the orb swell with it. */
 export function speak(ms: number) {

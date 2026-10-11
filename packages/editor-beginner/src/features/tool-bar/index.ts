@@ -1,1 +1,1 @@
-export { ToolBar, toolBar } from './ui/tool-bar';
+export { toolBar } from './ui/tool-bar';

@@ -2,13 +2,7 @@
 // and their list on the assets CDN.
 
 export {
-  loadSampleCatalog,
-  readSampleEntry,
-  type SampleEntry,
-} from './model/catalog';
-export {
   cdnSampleSource,
-  emptySampleSource,
   findSample,
   registerSampleSource,
   type Sample,

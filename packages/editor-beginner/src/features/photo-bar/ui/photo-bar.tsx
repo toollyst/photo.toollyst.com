@@ -153,7 +153,7 @@ const PANELS: Record<Exclude<PhotoPanel, 'crop'>, typeof CutoutPanel> = {
  * popovers; cutting out the person and erasing open their panel under the
  * chips.
  */
-export function PhotoBar({ photo }: { photo: Photo }) {
+function PhotoBar({ photo }: { photo: Photo }) {
   const t = useT();
   const panel = useBeginner((s) => s.panel);
   const Panel = panel && panel !== 'crop' ? PANELS[panel] : null;

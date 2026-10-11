@@ -37,11 +37,10 @@ export const toolLine = (tool: AnyTool): JsonObject => ({
 });
 
 /** Whether a tool downloads and runs a model (subject cutout) the first time. */
-export const isHeavyTool = (tool: AnyTool) =>
-  stepsAreHeavy([{ toolId: tool.id }]);
+const isHeavyTool = (tool: AnyTool) => stepsAreHeavy([{ toolId: tool.id }]);
 
 /** The other photos a step of this tool starts filled with. */
-export const combinesPhotos = (tool: AnyTool) => photoFields(tool).length > 0;
+const combinesPhotos = (tool: AnyTool) => photoFields(tool).length > 0;
 
 /** What a tool that runs a model takes. */
 export const MODEL_NOTE =

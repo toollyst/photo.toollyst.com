@@ -241,7 +241,7 @@ export function keepInside(
 }
 
 /** Turns clear into opaque and opaque into clear. */
-export function invert(context: OffscreenCanvasRenderingContext2D) {
+function invert(context: OffscreenCanvasRenderingContext2D) {
   context.save();
   context.globalCompositeOperation = 'xor';
   context.fillStyle = '#000';

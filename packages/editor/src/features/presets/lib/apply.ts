@@ -17,20 +17,6 @@ const groupOf = (preset: Applicable) => ({
   },
 });
 
-/** Adds a preset's steps to the open photo. Returns false when no photo is open. */
-export function applyPreset(preset: Applicable): boolean {
-  const { activeId, applySteps } = usePhotoStore.getState();
-  if (!activeId) {
-    toast.add({
-      title: translate('Open a photo first'),
-      description: translate('Recipes are applied to the photo you have open.'),
-    });
-    return false;
-  }
-  applySteps(activeId, preset.steps, `Apply ${preset.name}`, groupOf(preset));
-  return true;
-}
-
 /** Adds a preset's steps to every open photo, each undoable on its own. */
 export function applyPresetToAll(preset: Applicable) {
   const { order, applySteps } = usePhotoStore.getState();

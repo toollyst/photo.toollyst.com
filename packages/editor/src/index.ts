@@ -12,35 +12,18 @@
 export {
   type Bake,
   type BakeOutcome,
-  BITMAP_TOOL,
   BOARD_TOOL,
   bakePhoto,
-  bakePixels,
-  boardOf,
   canBake,
   commitFlow,
-  createPhoto,
-  drawsVectors,
   duplicatePhoto,
-  type EditNote,
   type FlowOutcome,
-  type Frame,
   freeWhereItWas,
   groupSpan,
-  inGroup,
-  inputAt,
-  insertionIndex,
-  isProjectFile,
-  isStepLocked,
-  isStepOn,
-  layerCount,
   layerFrame,
-  nodeOf,
   openProject,
-  outputOf,
   type Photo,
   type PhotoResults,
-  PROJECT_EXTENSION,
   photoPorts,
   projectFile,
   projectMaking,
@@ -48,25 +31,15 @@ export {
   renderSteps,
   rowThumbUrl,
   type Selection,
-  type Step,
-  type StepRow,
-  sourceFrame,
-  stepHandles,
   stepRows,
-  stepsAreHeavy,
-  stepZone,
   usePhotoStore,
-  useRenderedDocument,
   zoneSpans,
 } from './entities/photo';
 // Samples: where they come from (the distribution registers a source).
 export {
   cdnSampleSource,
-  emptySampleSource,
-  loadSampleCatalog,
   registerSampleSource,
   type Sample,
-  type SampleEntry,
   type SampleSource,
   sampleSource,
 } from './entities/sample';
@@ -76,13 +49,10 @@ export {
   loadWorks,
   useWorksStore,
   type Work,
-  type WorkSource,
   whenText,
-  worksKept,
 } from './entities/work';
 // What several panels do with them.
 export {
-  AddLayerMenu,
   addLayer,
   addLayerPreset,
   continuePath,
@@ -114,73 +84,36 @@ export {
   BRUSH_SIZE,
   BrushHandles,
   boundsOf,
-  CanvasPicker,
-  drawnPlacement,
-  type GroupChange,
-  GroupHandles,
   groupBounds,
-  LineHandles,
-  lastInFrame,
-  MaskTint,
-  maskHandles,
-  maskOverlayShown,
-  PathHandles,
-  placedItems,
-  RectHandles,
-  TransformHandles,
   useBrush,
-  useMaskOverlay,
 } from './features/canvas-handles';
 export {
-  COMBINE_OPS,
-  combinableCount,
   combineShapes,
   convertSelectedToPath,
   convertTextToShapes,
   editPath,
   joinPathLayers,
-  outlineProblemText,
-  selectedShape,
-  selectedText,
 } from './features/combine-shapes';
 export {
   ImageStage,
-  type StageHand,
-  type StageImage,
-  type StageView,
-  stageOf,
   useStageView,
   ZOOM_LEVELS,
   type ZoomTo,
   zoomStage,
 } from './features/compare-view';
 export {
-  DownloadAllButton,
-  DownloadButton,
   downloadAllPhotos,
-  downloadOutput,
-  downloadOutputTiles,
   downloadSvg,
   exportedFile,
   fileFor,
   type ImageFormat,
-  outputFile,
   SAVE_FOR,
   type SaveFor,
-  TileDownloads,
 } from './features/download-image';
 export {
   bakeLayers,
-  CopyStepsButton,
-  currentStepDrag,
-  endStepDrag,
-  GroupActions,
   LAYER_KEYS,
-  type LayerAction,
-  RowActions,
   runLayerAction,
-  StepActions,
-  startStepDrag,
   useLayerShortcuts,
   usePicked,
 } from './features/edit-steps';
@@ -189,31 +122,24 @@ export {
   canMakeOne,
   handleMakeOne,
   makeOneWithMyPhoto,
-  makingOf,
   momentOf,
   noteAsked,
   pauseReplay,
   playReplay,
   putSampleOn,
   ReplayPicture,
-  sampleFile,
   showMoment,
   startReplay,
   stopReplay,
-  useReplayPicture,
   useReplayStore,
 } from './features/making';
 export {
   CANVAS_PRESETS,
-  CANVAS_SIZES,
   type CanvasBackground,
-  type CanvasSpec,
   canvasProblem,
   isPsdFile,
   MAX_CANVAS_SIDE,
-  NewCanvasButton,
   newCanvas,
-  OpenPhotoButton,
   openNewCanvas,
   openPhotoFiles,
   openPhotosFromPicker,
@@ -227,63 +153,33 @@ export {
   putSvgOnPhoto,
   svgAssets,
   useNewCanvasStore,
-  type WorkOpening,
 } from './features/open-photo';
 export {
   applyLook,
-  applyPreset,
-  applyQuickRecipe,
-  combinesPhotos,
-  copyRecipeLink,
-  editQuickStep,
   isLook,
-  PresetList,
   quickGroupOf,
-  quickRecipeChanged,
-  quickStepsOf,
-  type RecipeThumb,
   recipeLink,
   removeLook,
-  removeQuickRecipe,
-  SavePresetButton,
-  SavePresetDialog,
-  setQuickStrength,
-  type ThumbRecipe,
-  toolOfRecipe,
-  toolRecipe,
-  type UserPreset,
   usePresetStore,
   useRecipeThumb,
 } from './features/presets';
 export { saveProject } from './features/project-file';
 export {
-  type Proposal,
   ProposalPreview,
   proposedDocument,
   useProposalCompare,
   useProposalStore,
 } from './features/proposal';
 export { reshapeFace } from './features/reshape-face';
-export { openSample, openSampleById } from './features/samples';
-export { FeedbackButton, useFeedbackStore } from './features/send-feedback';
+export { openSample } from './features/samples';
+export { FeedbackButton } from './features/send-feedback';
 export {
-  CurveBackdrop,
-  copyToolSnippet,
-  KnobEnds,
   KnobForm,
-  LayerInspector,
-  PropControl,
   ToolForm,
 } from './features/step-form';
-export { UndoRedoButtons } from './features/undo-redo';
 export {
   forgetWork,
-  migratePhotoHistory,
   noteEditedBy,
-  setWorksKept,
-  useWorkSaveState,
-  useWorkSaveText,
-  type WorkSaveState,
 } from './features/works';
 // The shell and its panels.
 export {
@@ -295,41 +191,27 @@ export {
 // Small things everyone uses.
 export { appConfig } from './shared/config/app';
 export {
-  type Host,
-  type HostImageProps,
-  type HostLinkProps,
-  registerHost,
-} from './shared/host';
-export {
   type Locale,
   LocaleProvider,
   msg,
   rich,
-  type Translate,
   translate,
   useLocale,
   useLocalePath,
   useT,
 } from './shared/i18n';
-export { requestExport, useExportRequest } from './shared/lib/export-request';
+export { useExportRequest } from './shared/lib/export-request';
 export {
   formatBytes,
   formatDimensions,
-  formatImageType,
-  percentChange,
   shortenMiddle,
-  stripExtension,
 } from './shared/lib/format';
-export { useDelayed } from './shared/lib/hooks/use-delayed';
+export { isSupportedImage } from './shared/lib/image';
 export {
-  canvasToBlob,
-  isSupportedImage,
-  SUPPORTED_IMAGE_TYPES,
-} from './shared/lib/image';
-export { isModKey, isTypingTarget } from './shared/lib/keyboard';
-export { useLabMode } from './shared/lib/lab';
-export { holdingLeave, type LeaveHold } from './shared/lib/leave-holds';
-export { COMPACT_QUERY, matchesQuery } from './shared/lib/use-media-query';
+  isModKey,
+  isTypingTarget,
+} from './shared/lib/keyboard';
+export { holdingLeave } from './shared/lib/leave-holds';
 export { cn } from './shared/lib/utils';
 export {
   cancelModelDownload,
@@ -337,7 +219,6 @@ export {
   type ModelDownload,
   type ModelState,
   modelStates,
-  modelsUsage,
   removeModel,
   updateModel,
   useModelDownloads,
@@ -346,8 +227,6 @@ export {
   definePanel,
   type PanelDefinition,
   Place,
-  type PlaceName,
-  type PlaceProps,
   placeFilled,
   registerPanels,
 } from './shared/panels';
@@ -362,14 +241,10 @@ export {
   SettingsNote,
   SettingsRow,
   type SettingsSection,
-  showSettingsSection,
-  useSettings,
 } from './shared/settings';
-export { Panel, scrollAreaClass } from './shared/ui/panel';
 // The photo's stage: what is picked, dragged and shown for the selection.
 export {
   type StageEdit,
-  type StageEditOptions,
   StageHandles,
   useNudgeKeys,
   useStageEdit,

@@ -1,9 +1,8 @@
-export { type MaskHandles, maskHandles } from './lib/mask-handles';
+export { maskHandles } from './lib/mask-handles';
 export {
   boundsOf,
   drawnPlacement,
   lastInFrame,
-  type PlacedItem,
   placedItems,
 } from './lib/placed-items';
 export {
@@ -15,7 +14,6 @@ export {
 export { BrushHandles } from './ui/brush-handles';
 export { CanvasPicker } from './ui/canvas-picker';
 export {
-  type GroupChange,
   GroupHandles,
   groupBounds,
 } from './ui/group-handles';

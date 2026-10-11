@@ -232,7 +232,7 @@ export const REALESR_GENERAL: ModelEntry = {
  * model leave skin waxy). Any size; the layer runs it in tiles. The ONNX
  * export is deepghs' (MIT), of the weights KAIR released (MIT).
  */
-export const SCUNET_GAN: ModelEntry = {
+const SCUNET_GAN: ModelEntry = {
   id: 'scunet-real-gan-1',
   item: 'denoise',
   model: 'SCUNet real (GAN)',

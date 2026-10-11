@@ -91,7 +91,7 @@ const manifestOf = (entries: Entry[]) =>
       '{}',
   ) as Record<string, unknown>;
 
-export type Moment = {
+type Moment = {
   label: string;
   tool?: string;
   say?: string;

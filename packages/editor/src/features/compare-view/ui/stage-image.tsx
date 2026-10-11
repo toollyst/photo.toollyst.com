@@ -25,7 +25,7 @@ export type StageImage = {
 };
 
 /** The part of the picture on screen, in CSS pixels of its displayed size. */
-export type StageClip = { x: number; y: number; width: number; height: number };
+type StageClip = { x: number; y: number; width: number; height: number };
 
 type StageLayerProps = {
   image: StageImage;

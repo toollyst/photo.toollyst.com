@@ -5,7 +5,7 @@
 
 const split = (path: string) => path.split('/').filter(Boolean);
 
-export async function getOpfsRoot(): Promise<FileSystemDirectoryHandle | null> {
+async function getOpfsRoot(): Promise<FileSystemDirectoryHandle | null> {
   try {
     if (typeof navigator === 'undefined' || !navigator.storage?.getDirectory) {
       return null;

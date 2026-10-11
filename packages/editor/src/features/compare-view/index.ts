@@ -1,5 +1,9 @@
 export { stageOf } from './lib/stage-of';
-export { type StageView, ZOOM_LEVELS } from './lib/view';
-export { useStageView, type ZoomTo, zoomStage } from './model/view';
-export { ImageStage, type StageHand } from './ui/image-stage';
+export { ZOOM_LEVELS } from './lib/view';
+export {
+  useStageView,
+  type ZoomTo,
+  zoomStage,
+} from './model/view';
+export { ImageStage } from './ui/image-stage';
 export type { StageImage } from './ui/stage-image';

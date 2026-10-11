@@ -31,7 +31,7 @@ export const isPhotoTool = (step: Step | null): boolean =>
   !!step && PHOTO_TOOL_IDS.includes(step.toolId);
 
 /** The photo's own step of a tool (not a look's), if it has one. */
-export function photoStep(photoId: string, toolId: string): Step | undefined {
+function photoStep(photoId: string, toolId: string): Step | undefined {
   const photo = usePhotoStore.getState().photos[photoId];
   return photo && ownStep(photo, toolId);
 }
@@ -40,7 +40,7 @@ export function photoStep(photoId: string, toolId: string): Step | undefined {
  * Where a photo tool goes: right on the photo, under every layer (text,
  * shapes, pictures), after a look and the photo's other tools.
  */
-export function onPhotoIndex(photo: Photo): number {
+function onPhotoIndex(photo: Photo): number {
   const [start, end] = zoneSpans(photo).layer;
   for (let index = start; index < end; index++) {
     const group = photo.groups[photo.steps[index].groupId ?? ''];
@@ -114,7 +114,7 @@ export function openPhotoPanel(photoId: string, panel: PhotoPanel | null) {
  * Cropping: the photo's crop selected, so its frame shows over the picture
  * (added, uncropped, when there is none yet).
  */
-export function startCrop(photoId: string) {
+function startCrop(photoId: string) {
   const store = usePhotoStore.getState();
   const crop = photoStep(photoId, PHOTO_TOOLS.crop);
   // A crop is a canvas step: the store keeps it before every layer.

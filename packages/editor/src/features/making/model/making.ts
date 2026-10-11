@@ -11,7 +11,7 @@ type MakingStore = {
 };
 
 /** This window's only: a request is kept with a sample when it's saved. */
-export const useMakingStore = create<MakingStore>(() => ({ asked: {} }));
+const useMakingStore = create<MakingStore>(() => ({ asked: {} }));
 
 /** Keeps what the person asked an agent to do with the photo. */
 export function noteAsked(photoId: string, asked: string) {
@@ -23,7 +23,7 @@ export function noteAsked(photoId: string, asked: string) {
 }
 
 /** How the photo was made so far, from its undo history. */
-export function makingOf(photoId: string) {
+function makingOf(photoId: string) {
   const entries = usePhotoStore.getState().undoStack[photoId] ?? [];
   return makingFromHistory(entries, useMakingStore.getState().asked[photoId]);
 }
@@ -32,7 +32,7 @@ export function makingOf(photoId: string) {
  * The photo as a sample: its project file, keeping how it was made so
  * people can watch it again. Throws when nothing was done to it yet.
  */
-export async function sampleFile(photoId: string) {
+async function sampleFile(photoId: string) {
   const making = makingOf(photoId);
   if (!making) throw new Error('Nothing was done to this photo yet.');
   return projectFile(photoId, { making });

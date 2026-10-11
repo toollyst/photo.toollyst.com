@@ -5,12 +5,7 @@
 import type { z } from 'zod';
 
 import type { Caller, Scope } from './caller';
-import type {
-  JsonObject,
-  JsonValue,
-  ResourceContents,
-  ToolResult,
-} from './protocol';
+import type { JsonObject, JsonValue, ToolResult } from './protocol';
 import { plainJsonSchema } from './schema';
 import type { Signal } from './signal';
 
@@ -193,12 +188,3 @@ export function errorResult(message: string, _meta?: JsonObject): ToolResult {
     ...(_meta ? { _meta } : {}),
   };
 }
-
-/** Text of a resource, for `resources/read`. */
-export const resourceContents = (
-  uri: string,
-  mimeType: string,
-  text: string,
-): ResourceContents => ({ uri, mimeType, text });
-
-export type { JsonValue };

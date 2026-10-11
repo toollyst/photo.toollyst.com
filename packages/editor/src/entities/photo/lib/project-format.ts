@@ -53,7 +53,7 @@ type Manifest = {
  * Brings a manifest from the layout version it is keyed by to the next. Add
  * one whenever the layout changes, and bump PROJECT_VERSION.
  */
-export const MANIFEST_MIGRATIONS: Record<
+const MANIFEST_MIGRATIONS: Record<
   number,
   (manifest: Record<string, unknown>) => Record<string, unknown>
 > = {};

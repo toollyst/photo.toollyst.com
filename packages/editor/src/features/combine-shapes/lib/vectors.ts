@@ -24,14 +24,14 @@ import { translate } from '../../../shared/i18n';
  */
 
 /** The selected step, when it draws text that can become shapes. */
-export function selectedText(photo: Photo) {
+function selectedText(photo: Photo) {
   const { selection } = photo;
   if (selection.kind !== 'step') return undefined;
   return textStepProps(photo, selection.stepId) ? selection.stepId : undefined;
 }
 
 /** What to tell the person when text can't become shapes. */
-export function outlineProblemText(problem: OutlineProblem): {
+function outlineProblemText(problem: OutlineProblem): {
   title: string;
   description: string;
 } {

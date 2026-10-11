@@ -1,1 +1,1 @@
-export { BoardBar, boardBar } from './ui/board-bar';
+export { boardBar } from './ui/board-bar';

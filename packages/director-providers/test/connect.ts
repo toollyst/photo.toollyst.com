@@ -45,7 +45,7 @@ type Options = {
  * and a picture of its window. `more` stands for a provider added later;
  * `narrate` hears what a script says it does.
  */
-export function providersOf(
+function providersOf(
   window: MemoryWindow,
   { desktop = false, more = [], narrate }: Options = {},
 ): Provider[] {

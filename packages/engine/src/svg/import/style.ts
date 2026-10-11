@@ -224,7 +224,7 @@ export function parseColor(raw: string): Rgba | null {
 }
 
 /** `fill: red; stroke-width: 2` as properties. */
-export function parseDeclarations(text: string): Record<string, string> {
+function parseDeclarations(text: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const part of text.split(';')) {
     const colon = part.indexOf(':');

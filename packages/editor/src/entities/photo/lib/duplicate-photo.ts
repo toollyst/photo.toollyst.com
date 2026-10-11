@@ -5,7 +5,7 @@ import { usePhotoStore } from '../model/store';
 import { createPhoto } from './create-photo';
 
 /** "beach.jpg" → "beach copy.jpg" */
-export function copyName(name: string): string {
+function copyName(name: string): string {
   const dot = name.lastIndexOf('.');
   return dot > 0
     ? `${name.slice(0, dot)} copy${name.slice(dot)}`

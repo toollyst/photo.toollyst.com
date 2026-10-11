@@ -7,7 +7,6 @@ export {
   type ModelState,
   modelFor,
   modelStates,
-  modelsUsage,
   provideModelsToEngine,
   removeModel,
   updateModel,

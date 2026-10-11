@@ -44,7 +44,7 @@ import { type StageImage, stageOf } from '../../../features/compare-view';
 import { usePicked } from '../../../features/edit-steps';
 
 /** An open end of the selected path, where the pen carries it on. */
-export type PenEnd = {
+type PenEnd = {
   subpath: number;
   end: PathEnd;
   point: PathPoint;

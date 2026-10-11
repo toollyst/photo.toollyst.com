@@ -14,7 +14,7 @@ import type { WorkerMessage } from './protocol';
  * Runtime gives them; each `run` crosses to the model worker and back.
  */
 
-export type Tensor = TensorData;
+type Tensor = TensorData;
 
 /** Inputs as the layers build them, the way ONNX Runtime's Tensor takes them. */
 class LocalTensor {

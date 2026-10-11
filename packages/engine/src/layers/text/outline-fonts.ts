@@ -21,7 +21,7 @@ import {
  */
 
 /** opentype.js, its ES module build: reads WOFF, TTF and OTF. */
-export const OPENTYPE_URL =
+const OPENTYPE_URL =
   'https://cdn.jsdelivr.net/npm/opentype.js@2.0.0/dist/opentype.min.mjs';
 
 /** Fontsource packages are versioned together; every family offered is at this one. */
@@ -34,12 +34,12 @@ export const fontsourceCss = (family: string, weight: number) =>
     .replace(/\s+/g, '-')}@${FONTSOURCE_VERSION}/${weight}.css`;
 
 /** What of opentype.js (its module) is used here. */
-export type OpenType = { parse(buffer: ArrayBuffer): OutlineFont };
+type OpenType = { parse(buffer: ArrayBuffer): OutlineFont };
 
 let opentype: Promise<OpenType> | null = null;
 
 /** opentype.js, loaded the first time text is outlined. */
-export function loadOpenType(): Promise<OpenType> {
+function loadOpenType(): Promise<OpenType> {
   opentype ??= import(
     /* webpackIgnore: true */ /* turbopackIgnore: true */ OPENTYPE_URL
   ).then(
@@ -156,7 +156,7 @@ function fileOf(lib: OpenType, url: string): Promise<OutlineFont | null> {
  * outlines; null when the font is the device's own (its files can't be
  * read) or they did not load.
  */
-export async function outlineFaces(
+async function outlineFaces(
   font: unknown,
   weight: unknown,
   text: string,

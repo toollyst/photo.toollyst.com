@@ -33,7 +33,7 @@ export type Entry = {
 };
 
 /** A step computed on the preview copy. */
-export type Preview = {
+type Preview = {
   chain: string;
   bitmap: ImageBitmap | null;
   settings: Settings;

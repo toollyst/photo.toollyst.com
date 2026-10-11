@@ -23,7 +23,7 @@ import {
 } from './app';
 import { coolScenes, grayRamp, type Photo, portrait, scene } from './photos';
 
-export type TaskContext = {
+type TaskContext = {
   /** The bench's own MCP session with the app. */
   agent: HttpClient;
   /** The app's window. */

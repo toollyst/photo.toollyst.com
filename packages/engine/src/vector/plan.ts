@@ -26,13 +26,13 @@ import { normalizeProps } from '../schema';
  * mask by vector layers as a mask of what they draw (their alpha, opacity
  * and all).
  */
-export type VectorClip =
+type VectorClip =
   /** In 0–1 units of the picture, filled nonzero. */
   | { type: 'path'; path: PathData }
   /** The layers it clips by, with the opacity they are drawn at (0–100). */
   | { type: 'layers'; opacity: number; layers: LayerData[] };
 
-export type PlanPart =
+type PlanPart =
   /** Step `index`'s one vector layer. */
   | { type: 'vector'; layer: LayerData; index: number; clip?: VectorClip }
   /** A board (steps `start`–`end`) of vector layers only, with the board's opacity. */

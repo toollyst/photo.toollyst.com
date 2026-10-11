@@ -21,7 +21,7 @@ const LAYER = msg('Layer');
  * The bar beside a layer with several things on it (a ready-made layer):
  * its name, each thing on it to pick and change on its own, and the ⋯ menu.
  */
-export function BoardBar({ photo, step }: { photo: Photo; step: Step }) {
+function BoardBar({ photo, step }: { photo: Photo; step: Step }) {
   const t = useT();
   const group = step.groupId ? photo.groups[step.groupId] : undefined;
   const items = photo.steps.filter(

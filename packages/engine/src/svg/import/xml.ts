@@ -12,7 +12,7 @@ export type XmlElement = {
   children: XmlNode[];
 };
 
-export type XmlNode = XmlElement | string;
+type XmlNode = XmlElement | string;
 
 const ENTITIES: Record<string, string> = {
   amp: '&',
@@ -24,7 +24,7 @@ const ENTITIES: Record<string, string> = {
 };
 
 /** Text with its character and entity references written out. */
-export function decodeEntities(text: string): string {
+function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (whole, ref: string) => {
     if (ref[0] === '#') {
       const code =

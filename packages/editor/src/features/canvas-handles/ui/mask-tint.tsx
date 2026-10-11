@@ -3,7 +3,7 @@
 import type { Line, Rect, Size, Stroke } from '@photo/engine';
 import { useId } from 'react';
 
-export type TintedMask =
+type TintedMask =
   | { kind: 'rect' | 'ellipse'; value: Rect }
   | { kind: 'linear'; value: Line }
   | { kind: 'brush'; value: Stroke[] };

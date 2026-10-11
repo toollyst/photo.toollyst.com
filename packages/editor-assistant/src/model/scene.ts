@@ -46,7 +46,7 @@ export type Turn = {
 };
 
 /** A line for Connections' "Today" that is the person's, not a call. */
-export type SceneNote = { at: number; agentId: string; what: string };
+type SceneNote = { at: number; agentId: string; what: string };
 
 type SceneState = {
   turn: Turn | null;
@@ -221,7 +221,7 @@ function note(agentId: string, what: string) {
  * (09); changes made directly are told with an Undo, and the layer steps
  * aside; anything else stays said until the person goes back.
  */
-export function finishTurn() {
+function finishTurn() {
   const { turn } = useScene.getState();
   if (!turn || turn.ended) return;
   update(({ steps }) => ({ ended: true, stop: null, steps: allDone(steps) }));

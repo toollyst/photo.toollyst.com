@@ -2,7 +2,7 @@ import type { Stroke } from '@photo/engine';
 import { create } from 'zustand';
 
 /** The sheets over the editor: one at a time. */
-export type Sheet = 'add' | 'export';
+type Sheet = 'add' | 'export';
 
 /**
  * What the photo is in the middle of: cropping (its frame on the photo), or

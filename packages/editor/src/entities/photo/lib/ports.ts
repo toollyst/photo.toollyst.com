@@ -28,7 +28,7 @@ const FACE_SIDE = 1280;
  * asset: what `bakeLayers` puts in place of the layers. Null when the
  * layers draw nothing.
  */
-export async function bakePixels(
+async function bakePixels(
   photoId: string,
   plan: BakePlan,
 ): Promise<Baked | null> {

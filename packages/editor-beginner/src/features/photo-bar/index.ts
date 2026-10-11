@@ -1,1 +1,1 @@
-export { PhotoBar, photoBar } from './ui/photo-bar';
+export { photoBar } from './ui/photo-bar';

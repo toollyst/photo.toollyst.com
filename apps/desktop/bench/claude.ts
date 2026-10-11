@@ -8,13 +8,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /** The server's name in the config: tools are `mcp__toollyst-photo__<name>`. */
-export const SERVER = 'toollyst-photo';
+const SERVER = 'toollyst-photo';
 
 /** Said to the model besides the task: nobody is there to answer. */
 const HEADLESS =
   'You are running unattended: nobody can answer questions or approve anything. Do the whole task with the tools you have, then say in one line what you did.';
 
-export type TokenCount = {
+type TokenCount = {
   /** Input not read from the cache. */
   input: number;
   cacheCreation: number;
@@ -96,7 +96,7 @@ type Event = {
 };
 
 /** Reads Claude Code's stream-json output into one run's numbers. */
-export function readRun(lines: string[], durationMs: number): ClaudeRun {
+function readRun(lines: string[], durationMs: number): ClaudeRun {
   const run: ClaudeRun = {
     model: null,
     models: {},

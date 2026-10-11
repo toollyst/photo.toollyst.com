@@ -1,1 +1,1 @@
-export { ShapeBar, shapeBar } from './ui/shape-bar';
+export { shapeBar } from './ui/shape-bar';

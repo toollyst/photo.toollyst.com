@@ -142,7 +142,7 @@ function FontPicker({
  * The bar beside a text: what it says, its font, a color from the photo,
  * its look (plain, shadow, box, glow) and the ⋯ menu.
  */
-export function TextBar({ photo, step }: { photo: Photo; step: Step }) {
+function TextBar({ photo, step }: { photo: Photo; step: Step }) {
   const t = useT();
   const colors = usePhotoPalette(photo);
   const tool = getTool(step.toolId);

@@ -3,10 +3,15 @@ import { outputOf, projectFile, usePhotoStore } from '../../../entities/photo';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
 import { createZip } from '../../../shared/lib/zip';
-import { downloadBlob } from '../ui/download-button';
+import { saver } from '../../../shared/platform';
 import { psdFile } from './psd';
 import { fileFor, type ImageFormat, type SaveFor } from './save-for';
-import { downloadTilesZip, tileFileName } from './tiles';
+import { tileFileName } from './tiles';
+
+/** Saves a file under its name, with the extension its type asks for. */
+function downloadBlob(blob: Blob, baseName: string) {
+  saver().save(blob, `${baseName}.${extensionFor(blob.type)}`);
+}
 
 /**
  * A photo's results once edits still settling are computed, so a download
@@ -17,30 +22,6 @@ async function latestResults(photoId: string) {
   const { photos, results } = usePhotoStore.getState();
   const photo = photos[photoId];
   return photo ? { photo, results: results[photoId] } : null;
-}
-
-/** The file a photo saves as: its PDF when it makes one, else its image. */
-export async function outputFile(photoId: string): Promise<Blob> {
-  const latest = await latestResults(photoId);
-  if (!latest) throw new Error('This photo is not open.');
-  return (
-    latest.results?.document?.blob ??
-    outputOf(latest.photo, latest.results).blob
-  );
-}
-
-/** Saves the photo's PDF, or its image as made for `saveFor`. */
-export async function downloadOutput(
-  photoId: string,
-  saveFor: SaveFor = 'original',
-) {
-  const latest = await latestResults(photoId);
-  if (!latest) return;
-  const base = stripExtension(latest.photo.name);
-  const document = latest.results?.document;
-  if (document) return downloadBlob(document.blob, base);
-  const output = outputOf(latest.photo, latest.results).blob;
-  downloadBlob(await fileFor(latest.photo, output, saveFor), `${base}-output`);
 }
 
 /** What the photo's vector files are made by, by format. */
@@ -119,10 +100,4 @@ export async function exportedFile(
     format ?? undefined,
   );
   return { blob, name: `${base}-output.${extensionFor(blob.type)}` };
-}
-
-/** Saves every file of a split output as one ZIP. */
-export async function downloadOutputTiles(photoId: string, baseName: string) {
-  const latest = await latestResults(photoId);
-  await downloadTilesZip(latest?.results?.tiles ?? [], baseName);
 }

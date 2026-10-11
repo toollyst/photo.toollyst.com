@@ -118,7 +118,7 @@ export function whiteBalanceMatrix(white: Rgb): Mat3 {
 }
 
 /** Applies a matrix on linear sRGB to RGBA bytes, in place. */
-export function applyLinearMatrix(data: Uint8ClampedArray, m: Mat3) {
+function applyLinearMatrix(data: Uint8ClampedArray, m: Mat3) {
   for (let i = 0; i < data.length; i += 4) {
     const r = LINEAR_OF_BYTE[data[i]];
     const g = LINEAR_OF_BYTE[data[i + 1]];

@@ -13,7 +13,7 @@ import type { ScenePalette } from '../palette';
 import { sprite } from './sprites';
 
 /** The board's dot grid: 22 px apart, so the water's is 11. */
-export const GRID_STEP = 22;
+const GRID_STEP = 22;
 const FINE = GRID_STEP / 2;
 
 /** Where the water is drawn, in CSS px of the screen (the window). */

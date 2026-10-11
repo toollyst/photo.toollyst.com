@@ -25,7 +25,7 @@ import { Rulers } from './rulers';
 import { type StageImage, StageLayer } from './stage-image';
 
 /** What a press on a zoomable stage does instead of reaching the overlays. */
-export type StageHand = 'pan' | 'zoom';
+type StageHand = 'pan' | 'zoom';
 
 type ImageStageProps = {
   image: StageImage;

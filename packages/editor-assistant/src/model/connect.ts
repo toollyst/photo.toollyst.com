@@ -15,10 +15,10 @@ import { useAgents } from './agents';
 export type AiApp = 'claude-desktop' | 'claude-code';
 
 /** 03 choose, 04 find Claude Desktop, 05 what it may do, 06 waiting. */
-export type ConnectScreen = 'choose' | 'find' | 'mode' | 'waiting';
+type ConnectScreen = 'choose' | 'find' | 'mode' | 'waiting';
 
 /** Looking for Claude Desktop on this Mac (04). */
-export type FindState = 'looking' | 'found' | 'missing' | 'unsupported';
+type FindState = 'looking' | 'found' | 'missing' | 'unsupported';
 
 export const APP_NAMES: Record<AiApp, string> = {
   'claude-desktop': 'Claude Desktop',

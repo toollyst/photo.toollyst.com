@@ -151,7 +151,7 @@ function isAppleMobile(): boolean {
 }
 
 /** The largest canvas this browser makes. */
-export function deviceCanvasLimit(): CanvasLimit {
+function deviceCanvasLimit(): CanvasLimit {
   return isAppleMobile()
     ? { pixels: 4096 * 4096, side: 8192 }
     : DESKTOP_CANVAS_LIMIT;

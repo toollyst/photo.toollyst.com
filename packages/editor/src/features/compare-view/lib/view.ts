@@ -24,8 +24,8 @@ export type StageBox = {
 /** The part of the stage pictures are fitted into: inside its padding. */
 export type StageArea = StageBox;
 
-export const MIN_ZOOM = 0.02;
-export const MAX_ZOOM = 32;
+const MIN_ZOOM = 0.02;
+const MAX_ZOOM = 32;
 
 /** The steps ⌘+ and ⌘− go through, as in Photoshop. */
 export const ZOOM_LEVELS = [
@@ -36,10 +36,10 @@ export const ZOOM_LEVELS = [
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 
-export const clampZoom = (zoom: number) => clamp(zoom, MIN_ZOOM, MAX_ZOOM);
+const clampZoom = (zoom: number) => clamp(zoom, MIN_ZOOM, MAX_ZOOM);
 
 /** The scale that fits the picture in the area, never past its own size. */
-export const fitScale = (area: Size, image: Size) =>
+const fitScale = (area: Size, image: Size) =>
   image.width && image.height
     ? Math.min(area.width / image.width, area.height / image.height, 1)
     : 1;
@@ -100,11 +100,7 @@ export function boxOf(view: StageView, area: StageArea, image: Size): StageBox {
 }
 
 /** The view, its zoom in range and its center within reach of the middle. */
-export function settled(
-  view: StageView,
-  area: StageArea,
-  image: Size,
-): StageView {
+function settled(view: StageView, area: StageArea, image: Size): StageView {
   const zoom = view.zoom === null ? null : clampZoom(view.zoom);
   const scale = scaleOf({ ...view, zoom }, area, image);
   const axis = (room: number, size: number, center: number) => {

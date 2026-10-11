@@ -69,7 +69,7 @@ const EDIT_DELAY_MS = 16;
 const EDIT_SETTLE_MS = 250;
 
 /** A tool to add to every photo opened while it is set, e.g. from a tool page. */
-export type PendingTool = {
+type PendingTool = {
   toolId: string;
   values?: FormValues;
   /** Pins for the step, e.g. when it goes in as a one-step Quick recipe. */

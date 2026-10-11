@@ -1,4 +1,4 @@
-const TYPE_LABELS: Record<string, string> = {
+const _TYPE_LABELS: Record<string, string> = {
   'image/jpeg': 'JPEG',
   'image/png': 'PNG',
   'image/webp': 'WebP',
@@ -22,22 +22,12 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function formatImageType(type: string): string {
-  return TYPE_LABELS[type] ?? type.replace('image/', '').toUpperCase();
-}
-
 export function extensionFor(type: string): string {
   return TYPE_EXTENSIONS[type] ?? 'png';
 }
 
 export function formatDimensions(width: number, height: number): string {
   return `${width}×${height}`;
-}
-
-/** Percent change from `from` to `to`, rounded. */
-export function percentChange(from: number, to: number): number {
-  if (from === 0) return 0;
-  return Math.round(((to - from) / from) * 100);
 }
 
 /** Shortens long names in the middle so the extension stays visible: "IMG_2026…final.jpg". */

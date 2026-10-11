@@ -97,7 +97,7 @@ function mirror(at: number, length: number): number {
  * A box of the picture as the model takes it: RGB planes, 0–1. Past the
  * picture's edges, the picture mirrored.
  */
-export function tilePlanes(picture: Pixels, box: PixelBox): Float32Array {
+function tilePlanes(picture: Pixels, box: PixelBox): Float32Array {
   const count = box.width * box.height;
   const planes = new Float32Array(3 * count);
   for (let y = 0; y < box.height; y++) {
@@ -117,7 +117,7 @@ export function tilePlanes(picture: Pixels, box: PixelBox): Float32Array {
  * What the model drew (RGB planes, about 0–1, `stride` wide and `rows` high)
  * as opaque pixels: the `width` × `height` at its top left.
  */
-export function planePixels(
+function planePixels(
   planes: ArrayLike<number>,
   width: number,
   height: number,
@@ -160,7 +160,7 @@ export function halve(pixels: Pixels): Pixels {
 }
 
 /** Whether any pixel is less than opaque. */
-export function hasTransparency({ data }: Pixels): boolean {
+function hasTransparency({ data }: Pixels): boolean {
   for (let i = 3; i < data.length; i += 4) if (data[i] < 255) return true;
   return false;
 }
@@ -169,7 +169,7 @@ export function hasTransparency({ data }: Pixels): boolean {
  * Gives an upscaled tile the picture's transparency, scaled smoothly
  * (bilinear): the model draws colors only.
  */
-export function withAlpha(
+function withAlpha(
   tile: Pixels,
   picture: Pixels,
   box: PixelBox,

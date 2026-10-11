@@ -26,7 +26,7 @@ export type PhotoLine = {
   steps: number;
 };
 
-export type Finding = { issue: string; id?: string; ids?: string[] };
+type Finding = { issue: string; id?: string; ids?: string[] };
 
 export type Checked = {
   size: { width: number; height: number };

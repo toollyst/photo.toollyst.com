@@ -17,7 +17,7 @@ export const SUPPORTED_IMAGE_TYPES = [
 ] as const;
 
 /** iPhone photos. Opened by converting them to JPEG first. */
-export const HEIC_TYPES = [
+const HEIC_TYPES = [
   'image/heic',
   'image/heif',
   'image/heic-sequence',
@@ -66,7 +66,7 @@ export function canvasToBlob(
   });
 }
 
-export async function createThumbnail(
+async function createThumbnail(
   source: CanvasImageSource,
   width: number,
   height: number,
@@ -105,20 +105,6 @@ export async function createImageAsset(
     type: blob.type,
     size: blob.size,
   };
-}
-
-export async function createImageAssetFromCanvas(
-  canvas: HTMLCanvasElement | OffscreenCanvas,
-  type: string,
-  quality?: number,
-): Promise<ImageAsset> {
-  const blob = await canvasToBlob(canvas, type, quality);
-  const thumbBlob = await createThumbnail(canvas, canvas.width, canvas.height);
-  return createImageAsset(blob, {
-    width: canvas.width,
-    height: canvas.height,
-    thumbBlob,
-  });
 }
 
 export function releaseImageAsset(asset: ImageAsset): void {

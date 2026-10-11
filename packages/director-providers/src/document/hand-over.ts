@@ -28,7 +28,7 @@ import { describeArea, describeDiff } from './describe';
 import { photoOf } from './target';
 
 /** What else a tool says when it hands an edit over. */
-export type HandOverOptions = {
+type HandOverOptions = {
   /** The note when nothing would change. */
   unchanged?: string;
   /** The edit is of the area selection: a change to it counts, and the result says it. */

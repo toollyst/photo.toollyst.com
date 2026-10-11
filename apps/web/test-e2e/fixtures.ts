@@ -145,7 +145,7 @@ export async function stubHeicDecoder(page: Page, { fail = false } = {}) {
  * fonts (several families in one request) load as usual. Returns the
  * families asked for.
  */
-export async function stubGoogleFonts(context: BrowserContext) {
+async function stubGoogleFonts(context: BrowserContext) {
   const asked: string[] = [];
   const folder = join(
     dirname(require.resolve('playwright-core/package.json')),
@@ -231,7 +231,7 @@ function standInOutlineFont(): Buffer {
  * and every Fontsource family's CSS naming one face, a font made in code.
  * Returns the CSS addresses asked for.
  */
-export async function stubOutlineFonts(context: BrowserContext) {
+async function stubOutlineFonts(context: BrowserContext) {
   const asked: string[] = [];
   const opentype = readFileSync(
     join(
@@ -677,12 +677,6 @@ export const cubeFile = (
   // Systems give .cube files no image type, often none at all.
   mimeType: '',
   buffer: Buffer.from(text),
-});
-
-export const textFile = (name = 'notes.txt'): TestFile => ({
-  name,
-  mimeType: 'text/plain',
-  buffer: Buffer.from('not a photo'),
 });
 
 export const LONG_NAME =

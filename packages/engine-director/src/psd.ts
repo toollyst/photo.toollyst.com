@@ -24,16 +24,16 @@ export type PsdMask = {
 };
 
 /** A vector mask's point: [in x, in y, x, y, out x, out y], in pixels of the file. */
-export type PsdKnot = { points: number[]; linked?: boolean };
+type PsdKnot = { points: number[]; linked?: boolean };
 
-export type PsdPath = {
+type PsdPath = {
   open: boolean;
   operation?: 'exclude' | 'combine' | 'subtract' | 'intersect';
   knots: PsdKnot[];
   fillRule?: 'even-odd' | 'non-zero';
 };
 
-export type PsdVectorMask = {
+type PsdVectorMask = {
   invert?: boolean;
   disable?: boolean;
   paths: PsdPath[];
@@ -99,7 +99,7 @@ export type PsdGlow = PsdEffect & {
   source?: 'edge' | 'center';
 };
 
-export type PsdStroke = PsdEffect & {
+type PsdStroke = PsdEffect & {
   size?: PsdUnits;
   position?: 'inside' | 'center' | 'outside';
   fillType?: 'color' | 'gradient' | 'pattern';

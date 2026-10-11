@@ -13,7 +13,7 @@ export const MIXER_BANDS = [
   { id: 'magenta', label: 'Magenta', hue: 300 },
 ] as const;
 
-export const MIXER_CHANNELS = [
+const MIXER_CHANNELS = [
   { id: 'Hue', label: 'hue', hint: 'Turns this color toward its neighbours.' },
   {
     id: 'Saturation',

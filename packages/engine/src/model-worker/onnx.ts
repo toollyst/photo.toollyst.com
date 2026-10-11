@@ -14,14 +14,14 @@ import type { OpenedModel, TensorData } from './protocol';
 // other models give the same results on both.
 const ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/';
 
-export type Session = {
+type Session = {
   inputNames: readonly string[];
   outputNames: readonly string[];
   run(feeds: Record<string, unknown>): Promise<Record<string, TensorData>>;
   release?(): Promise<void>;
 };
 
-export type Ort = {
+type Ort = {
   env: { logLevel?: string; wasm: { wasmPaths?: string; numThreads?: number } };
   InferenceSession: {
     create(
