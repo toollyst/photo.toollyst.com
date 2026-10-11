@@ -21,8 +21,8 @@ import { putOnMyPhoto } from '../lib/put-on-my-photo';
  * A sample's card beside the editor (19, 21): how it was made, made with AI
  * (its request, Watch how it was made, Make one with my photo) or by hand
  * (Play the steps, Use these on my photo). A hand-made sample replays in
- * place, the card saying which step shows. On a phone it stays out of the
- * way of the hand: a short card along the top, its buttons side by side.
+ * place, the card saying which step shows. Under the top bar; on a phone a
+ * short card across the top (no request, no footnote), out of the hand's way.
  */
 export function SampleCard({ photoId }: { photoId: string }) {
   const t = useT();
