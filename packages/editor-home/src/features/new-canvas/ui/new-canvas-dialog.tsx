@@ -127,7 +127,8 @@ export function NewCanvasDialog() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent
         showCloseButton={false}
-        className="gap-[22px] rounded-[20px] bg-popover/95 p-[26px] sm:max-w-[720px]"
+        // On a phone, a sheet from the bottom, the sizes two by two.
+        className="gap-[22px] rounded-[20px] bg-popover/95 p-[26px] max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:gap-4 max-sm:rounded-b-none max-sm:p-5 max-sm:pb-[max(20px,env(safe-area-inset-bottom))] sm:max-w-[720px]"
       >
         <DialogHeader className="flex-row items-baseline gap-3">
           <DialogTitle className="flex-1 text-[22px] font-normal tracking-[-0.01em] whitespace-nowrap">
@@ -159,13 +160,13 @@ export function NewCanvasDialog() {
             value={[sizeId]}
             onValueChange={(value) => value[0] && setSizeId(value[0])}
             spacing={2.5}
-            className="grid w-full grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2.5"
+            className="grid w-full grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2.5 max-sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] max-sm:gap-2"
           >
             {CANVAS_PRESETS.map((each) => (
               <ToggleGroupItem
                 key={each.id}
                 value={each.id}
-                className={cn(optionClass, 'p-3')}
+                className={cn(optionClass, 'p-3 max-sm:gap-2 max-sm:p-2.5')}
               >
                 <SizeShape width={each.width} height={each.height} />
                 <span className="grid min-w-0 gap-[3px]">
@@ -178,7 +179,10 @@ export function NewCanvasDialog() {
                 </span>
               </ToggleGroupItem>
             ))}
-            <ToggleGroupItem value={CUSTOM} className={cn(optionClass, 'p-3')}>
+            <ToggleGroupItem
+              value={CUSTOM}
+              className={cn(optionClass, 'p-3 max-sm:gap-2 max-sm:p-2.5')}
+            >
               <SizeShape width={4} height={3} />
               <span className="grid min-w-0 gap-[3px]">
                 <span className="whitespace-nowrap">{t('Custom')}</span>
@@ -240,13 +244,16 @@ export function NewCanvasDialog() {
             value={[ground]}
             onValueChange={(value) => value[0] && setGround(value[0] as Ground)}
             spacing={2.5}
-            className="grid w-full grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2.5"
+            className="grid w-full grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2.5 max-sm:grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] max-sm:gap-2"
           >
             {BACKGROUNDS.map((each) => (
               <ToggleGroupItem
                 key={each.id}
                 value={each.id}
-                className={cn(optionClass, 'h-10 gap-2.5 pr-3 pl-2')}
+                className={cn(
+                  optionClass,
+                  'h-10 gap-2.5 pr-3 pl-2 max-sm:h-auto max-sm:flex-col max-sm:justify-center max-sm:gap-1.5 max-sm:px-2 max-sm:py-2.5 max-sm:text-xs pointer-coarse:h-auto pointer-coarse:flex-col pointer-coarse:justify-center pointer-coarse:gap-1.5 pointer-coarse:py-2.5',
+                )}
               >
                 <span
                   aria-hidden
@@ -284,8 +291,8 @@ export function NewCanvasDialog() {
           ) : null}
         </section>
 
-        <DialogFooter className="flex-row items-center gap-3 pt-1 sm:justify-start">
-          <p className="min-w-0 flex-1 text-muted-foreground [overflow-wrap:anywhere]">
+        <DialogFooter className="flex-row items-center gap-3 pt-1 max-sm:flex-col max-sm:items-stretch pointer-coarse:flex-col pointer-coarse:items-stretch sm:justify-start">
+          <p className="min-w-0 flex-1 text-muted-foreground [overflow-wrap:anywhere] max-sm:text-xs">
             {problem ?? summary}
           </p>
           <Button
