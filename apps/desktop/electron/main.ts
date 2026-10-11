@@ -96,10 +96,10 @@ const openOutside = (url: string) => {
 };
 
 /**
- * A photo's address (shared/lib/studio-path.ts in the editor): the studio's
- * page, which opens what it names.
+ * A photo's address, or a shelf of Home (shared/lib/studio-path.ts in the
+ * editor): the studio's page, which opens what it names.
  */
-const STUDIO_PATH = /^\/(samples|works)\/[^/]+\/?$/;
+const STUDIO_PATH = /^\/(?:(?:samples|works)\/[^/]+|recent|samples)\/?$/;
 
 /**
  * Serves the static build: `/` is index.html, a route is its .html file, a

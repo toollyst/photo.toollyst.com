@@ -12,6 +12,8 @@ import {
   placeFilled,
   type Sample,
   SettingsButton,
+  showShelf,
+  useHomeShelf,
   useT,
   useWorksStore,
   type Work,
@@ -30,7 +32,13 @@ import {
   EmptyTitle,
 } from '@photo/ui/components/empty';
 import { Tabs, TabsList, TabsTrigger } from '@photo/ui/components/tabs';
-import { type ReactNode, useEffect, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { useSamples } from '../../../entities/sample';
 import { MadeBadge } from './badges';
@@ -39,6 +47,9 @@ import { HomeStyle } from './home-style';
 import { Masonry } from './masonry';
 
 type Shelf = 'recent' | 'samples';
+
+/** Where Home was scrolled when a photo took its place: Home again starts there. */
+let left: { shelf: Shelf; top: number } | null = null;
 
 /** One of the two ways in that need no AI: a word and its key. */
 function WayIn({
@@ -74,7 +85,7 @@ export function HomeScreen({ content }: { content: ReactNode }) {
   const t = useT();
   const works = useWorksStore((s) => s.works);
   const samples = useSamples();
-  const [shelf, setShelf] = useState<Shelf>('recent');
+  const shelf = useHomeShelf((s) => s.shelf);
   const [opening, setOpening] = useState<string | null>(null);
   // In state, not a ref: the grid measures itself against it once it is there.
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
@@ -120,6 +131,25 @@ export function HomeScreen({ content }: { content: ReactNode }) {
   const loading = works === null;
   const firstRun = works !== null && works.length === 0;
   const showing: Shelf = firstRun ? 'samples' : shelf;
+
+  // Back from a photo: the shelf where it was opened, scrolled as it was,
+  // once; another shelf picked meanwhile starts at its top as ever.
+  const [back] = useState(() => left);
+  const [firstShelf] = useState(shelf);
+  const [returned, setReturned] = useState(false);
+  if (!returned && shelf !== firstShelf) setReturned(true);
+  const startAt = !returned && back?.shelf === showing ? back.top : undefined;
+  const shown = useRef({ showing, scroller });
+  useLayoutEffect(() => {
+    shown.current = { showing, scroller };
+  });
+  useLayoutEffect(
+    () => () => {
+      const { showing: last, scroller: element } = shown.current;
+      left = element ? { shelf: last, top: element.scrollTop } : null;
+    },
+    [],
+  );
 
   const workCard = (work: Work) => {
     const when = whenText(work.updatedAt, t);
@@ -170,6 +200,8 @@ export function HomeScreen({ content }: { content: ReactNode }) {
       keyOf={(work) => work.id}
       aspectOf={(work) => work.width / work.height}
       scroller={scroller}
+      startAt={startAt}
+      onStarted={() => setReturned(true)}
       label={t('Recent')}
     >
       {workCard}
@@ -181,6 +213,8 @@ export function HomeScreen({ content }: { content: ReactNode }) {
       keyOf={(sample) => sample.id}
       aspectOf={(sample) => sample.aspect}
       scroller={scroller}
+      startAt={startAt}
+      onStarted={() => setReturned(true)}
       label={t('Samples')}
     >
       {sampleCard}
@@ -242,7 +276,7 @@ export function HomeScreen({ content }: { content: ReactNode }) {
             ) : (
               <Tabs
                 value={shelf}
-                onValueChange={(value) => setShelf(value as Shelf)}
+                onValueChange={(value) => showShelf(value as Shelf)}
               >
                 <TabsList
                   variant="line"

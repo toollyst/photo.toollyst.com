@@ -16,6 +16,8 @@ export function Masonry<T>({
   keyOf,
   aspectOf,
   scroller,
+  startAt,
+  onStarted,
   label,
   children,
 }: {
@@ -25,6 +27,10 @@ export function Masonry<T>({
   aspectOf: (item: T) => number;
   /** The element that scrolls (Home), once it is there. */
   scroller: HTMLElement | null;
+  /** Where the scroller starts once the cards are there (Home again). */
+  startAt?: number;
+  /** Said once the scroller is where `startAt` puts it. */
+  onStarted?: () => void;
   label: string;
   children: (item: T) => ReactNode;
 }) {
@@ -77,6 +83,16 @@ export function Masonry<T>({
     if (measured.current === shape) return;
     measured.current = shape;
     virtualizer.measure();
+  });
+
+  // Back where it was, before the cards paint: the virtualizer follows the
+  // scroll (its event comes before the next frame) and draws what is there.
+  useLayoutEffect(() => {
+    if (startAt === undefined || !scroller || !box.width || !items.length) {
+      return;
+    }
+    scroller.scrollTop = startAt;
+    onStarted?.();
   });
 
   return (

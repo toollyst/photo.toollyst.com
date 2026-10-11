@@ -1,8 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
+    { "source": "/recent", "destination": "/" },
+    { "source": "/samples", "destination": "/" },
     { "source": "/samples/:id", "destination": "/" },
     { "source": "/works/:id", "destination": "/" },
+    { "source": "/ko/recent", "destination": "/ko" },
+    { "source": "/ko/samples", "destination": "/ko" },
     { "source": "/ko/samples/:id", "destination": "/ko" },
     { "source": "/ko/works/:id", "destination": "/ko" }
   ]

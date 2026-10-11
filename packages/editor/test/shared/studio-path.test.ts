@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   OPENING_ATTRIBUTE,
   photoPath,
+  readHomePath,
   readPhotoPath,
+  shelfPath,
   studioBootScript,
 } from '../../src/shared/lib/studio-path';
 
@@ -48,6 +50,30 @@ describe('the studio’s addresses', () => {
     expect(photoPath('ko', { kind: 'sample', id: 'x' })).toBe('/ko/samples/x');
   });
 
+  it('name Home’s shelf on the studio’s own Home only', () => {
+    expect(readHomePath('/')).toEqual({ locale: 'en', shelf: null });
+    expect(readHomePath('/ko')).toEqual({ locale: 'ko', shelf: null });
+    expect(readHomePath('/samples')).toEqual({
+      locale: 'en',
+      shelf: 'samples',
+    });
+    expect(readHomePath('/ko/recent/')).toEqual({
+      locale: 'ko',
+      shelf: 'recent',
+    });
+    for (const path of [
+      '/tools/resize-image',
+      '/samples/x',
+      '/works',
+      '/desktop',
+    ]) {
+      expect(readHomePath(path)).toBeNull();
+    }
+    expect(shelfPath('en', 'samples')).toBe('/samples');
+    expect(shelfPath('ko', 'recent')).toBe('/ko/recent');
+    expect(readHomePath(shelfPath('ko', 'samples'))?.shelf).toBe('samples');
+  });
+
   it('mark the page as opening before it paints, for a photo’s address only', () => {
     const marked = (pathname: string) => {
       const attributes = new Map<string, string>();
@@ -66,6 +92,7 @@ describe('the studio’s addresses', () => {
     expect(marked('/works/abc')).toBe(true);
     expect(marked('/ko/samples/beach')).toBe(true);
     expect(marked('/')).toBe(false);
+    expect(marked('/samples')).toBe(false);
     expect(marked('/tools/resize-image')).toBe(false);
   });
 });

@@ -8,10 +8,11 @@ import {
 
 /*
  * The studio's addresses: Home is the page's own (`/`, `/ko`, a tool's
- * page), a sample open is `/samples/<id>` and any other photo is its work,
- * `/works/<id>` (the photo's id, which its work in Recent keeps). Each
- * host serves the studio's page for them (vercel.json, the desktop app's
- * protocol, the tests' server).
+ * page), and the studio's own Home names its shelf, `/recent` or
+ * `/samples`; a sample open is `/samples/<id>` and any other photo is its
+ * work, `/works/<id>` (the photo's id, which its work in Recent keeps).
+ * Each host serves the studio's page for them (vercel.json, the desktop
+ * app's protocol, the tests' server).
  */
 
 /** What a photo's address names: one of the samples, or a work. */
@@ -50,6 +51,34 @@ export function photoPath(locale: Locale, address: PhotoAddress): string {
     `/${FOLDERS[address.kind]}/${encodeURIComponent(address.id)}`,
   );
 }
+
+/** What Home shows below the ways in: the works kept, or the samples. */
+export type HomeShelf = 'recent' | 'samples';
+
+const others = LOCALES.filter((locale) => locale !== DEFAULT_LOCALE).join('|');
+
+/** The studio's own Home in any language: `/`, `/recent`, `/ko/samples`. */
+const HOME_PATH = new RegExp(`^(?:/(?:${others}))?(?:/(recent|samples))?/?$`);
+
+/**
+ * The studio's own Home an address names, and the shelf it says (null for
+ * the plain `/`, which shows the first); null for any other page (a tool's
+ * page keeps its own address).
+ */
+export function readHomePath(
+  pathname: string,
+): { locale: Locale; shelf: HomeShelf | null } | null {
+  const match = HOME_PATH.exec(pathname);
+  if (!match) return null;
+  return {
+    locale: splitLocalePath(pathname).locale,
+    shelf: (match[1] as HomeShelf | undefined) ?? null,
+  };
+}
+
+/** A shelf of Home in a language: "/samples", "/ko/recent". */
+export const shelfPath = (locale: Locale, shelf: HomeShelf): string =>
+  localePath(locale, `/${shelf}`);
 
 /** Set on the page while a photo's address opens: Home stays hidden. */
 export const OPENING_ATTRIBUTE = 'data-studio-opening';

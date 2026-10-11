@@ -286,7 +286,12 @@ export {
   type WorkSaveState,
 } from './features/works';
 // The shell and its panels.
-export { goHome, StudioShell } from './pages/studio';
+export {
+  goHome,
+  StudioShell,
+  showShelf,
+  useHomeShelf,
+} from './pages/studio';
 // Small things everyone uses.
 export { appConfig } from './shared/config/app';
 export {

@@ -18,14 +18,19 @@ import {
   OPENING_ATTRIBUTE,
   type PhotoAddress,
   photoPath,
+  readHomePath,
   readPhotoPath,
+  shelfPath,
 } from '../../../shared/lib/studio-path';
 import { askToLeave, homeRiskNow } from '../../../widgets/leave-guard';
+import { useHomeShelf } from './shelf';
 
 /*
  * The studio's address follows what it shows, and Back and Forward move
  * through it (shared/lib/studio-path.ts): Home is the page's own address,
- * an untouched sample is `/samples/<id>`, any other photo `/works/<id>`.
+ * and on the studio's own Home its shelf too (`/recent`, `/samples`, pushed
+ * as the person picks one), an untouched sample is `/samples/<id>`, any
+ * other photo `/works/<id>`.
  * Opening a photo from Home pushes its address, so Back goes Home; a sample
  * edited becomes its work in place (replaced, as Recent now keeps it); a
  * photo opened elsewhere (a file, a paste, a new canvas, an agent) pushes
@@ -82,6 +87,22 @@ const push = (path: string, entry: Entry) =>
   window.history.pushState({ studio: { ...entry, page } }, '', path);
 const replace = (path: string, entry: Entry) =>
   window.history.replaceState({ studio: entry }, '', path);
+
+/** The shelf the studio's own Home address says, shown; other pages keep theirs. */
+function shelfFromAddress() {
+  const home = readHomePath(here());
+  if (home) useHomeShelf.setState({ shelf: home.shelf ?? 'recent' });
+}
+
+/** A shelf picked on the studio's own Home: its address, pushed. */
+function followShelf() {
+  if (usePhotoStore.getState().activeId) return;
+  const home = readHomePath(here());
+  const { shelf } = useHomeShelf.getState();
+  if (!home || (home.shelf ?? 'recent') === shelf) return;
+  homeHref = shelfPath(locale, shelf);
+  push(homeHref, {});
+}
 
 /** Makes the address say what the studio shows, after any change. */
 function follow() {
@@ -178,6 +199,7 @@ async function onPopState() {
     return;
   }
   homeHref = hereHref();
+  shelfFromAddress();
   const { activeId } = usePhotoStore.getState();
   if (!activeId) return;
   if (wasLeaving || !homeRiskNow(activeId)) {
@@ -221,7 +243,14 @@ export async function goHome() {
 export function startStudioPaths(): () => void {
   const address = readPhotoPath(here());
   locale = address?.locale ?? splitLocalePath(here()).locale;
-  homeHref = address ? localePath(locale, '/') : hereHref();
+  // Home after a sample's address is Samples; after a work's, Recent.
+  homeHref = address
+    ? address.kind === 'sample'
+      ? shelfPath(locale, 'samples')
+      : localePath(locale, '/')
+    : hereHref();
+  if (address?.kind === 'sample') useHomeShelf.setState({ shelf: 'samples' });
+  else shelfFromAddress();
   const stop = usePhotoStore.subscribe((state, prev) => {
     if (
       state.activeId !== prev.activeId ||
@@ -232,6 +261,7 @@ export function startStudioPaths(): () => void {
       follow();
     }
   });
+  const stopShelf = useHomeShelf.subscribe(followShelf);
   const onPop = () => void onPopState();
   window.addEventListener('popstate', onPop);
   const ready = () =>
@@ -243,6 +273,7 @@ export function startStudioPaths(): () => void {
   }
   return () => {
     stop();
+    stopShelf();
     window.removeEventListener('popstate', onPop);
   };
 }
