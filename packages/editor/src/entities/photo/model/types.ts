@@ -36,6 +36,20 @@ export type Photo = {
   updatedAt: number;
   /** Output restored from browser storage, shown until the steps rerun. */
   savedOutput?: ImageAsset;
+  /**
+   * How it ended up last time (a sample's or a Recent work's picture),
+   * shown until its first calculation is done, so it never builds up step
+   * by step on screen.
+   */
+  firstLook?: FirstLook;
+};
+
+/** A picture of a photo's result, by address; `owned` URLs are the photo's to let go of. */
+export type FirstLook = {
+  url: string;
+  width: number;
+  height: number;
+  owned: boolean;
 };
 
 export type PipelineSnapshot = PhotoDocument;

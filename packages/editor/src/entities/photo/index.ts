@@ -71,6 +71,7 @@ export {
 } from './model/store';
 export type {
   EditNote,
+  FirstLook,
   Frame,
   HistoryEntry,
   Photo,

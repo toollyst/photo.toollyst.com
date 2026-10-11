@@ -3,6 +3,7 @@ import type { DocumentPlace } from '@photo/platform';
 
 import { addAsset, assetBlob } from '../model/assets';
 import { usePhotoStore } from '../model/store';
+import type { FirstLook } from '../model/types';
 import { createPhoto } from './create-photo';
 import { packProject, projectName, unpackProject } from './project-format';
 
@@ -57,9 +58,13 @@ export async function projectFile(
 
 /**
  * Opens a project file as a photo with its layers, and shows it. Returns
- * the photo's id; throws saying why when the file doesn't open.
+ * the photo's id; throws saying why when the file doesn't open. `firstLook`
+ * shows until its layers are calculated (a sample's picture).
  */
-export async function openProject(file: Blob): Promise<string> {
+export async function openProject(
+  file: Blob,
+  { firstLook }: { firstLook?: FirstLook } = {},
+): Promise<string> {
   const project = await unpackProject(file);
   // The pixels first: the layers draw them as soon as the photo runs.
   for (const [id, blob] of project.assets) addAsset(blob, id);
@@ -72,6 +77,7 @@ export async function openProject(file: Blob): Promise<string> {
         ...project.document,
         createdAt: project.createdAt,
         updatedAt: project.updatedAt,
+        firstLook,
       },
     ],
     // Not as a new photo: a tool waiting for one (a tool page) stays off it.

@@ -583,6 +583,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       cancelPipeline(photoId);
       releaseImageAsset(photo.source);
       if (photo.savedOutput) releaseImageAsset(photo.savedOutput);
+      if (photo.firstLook?.owned) URL.revokeObjectURL(photo.firstLook.url);
       releaseResults(results[photoId]);
       const used = assetsOf(get(), photoId);
       set((state) => {
@@ -834,7 +835,19 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         const results = state.results[photoId] ?? EMPTY_RESULTS;
         if (results.output) releaseImageAsset(results.output);
         for (const tile of results.tiles ?? []) releaseImageAsset(tile);
+        // Its own result is in: the first look has done its job.
+        const photo = state.photos[photoId];
+        const look = photo?.firstLook;
+        if (look?.owned) URL.revokeObjectURL(look.url);
         return {
+          ...(photo && look
+            ? {
+                photos: {
+                  ...state.photos,
+                  [photoId]: { ...photo, firstLook: undefined },
+                },
+              }
+            : {}),
           results: {
             ...state.results,
             [photoId]: { ...results, output, note, tiles, document },

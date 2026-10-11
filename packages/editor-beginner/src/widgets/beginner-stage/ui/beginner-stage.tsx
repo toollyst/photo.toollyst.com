@@ -107,7 +107,13 @@ export function BeginnerStage({
         >
           <p className="pointer-events-none absolute bottom-full left-0 mb-2.5 flex gap-2.5 text-xs whitespace-nowrap text-muted-foreground">
             {shortenMiddle(photo.name, 40)}
-            <span className="font-mono text-[11px] text-faint">
+            {/* Its size once it is known, never the size of a step on the way. */}
+            <span
+              className={cn(
+                'font-mono text-[11px] text-faint',
+                edit.firstLooking && 'invisible',
+              )}
+            >
               {frame.width} × {frame.height}
             </span>
           </p>

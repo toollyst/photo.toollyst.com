@@ -203,6 +203,12 @@ export function useStageEdit(
           ? photo.steps.length - 1
           : -1;
   const shownFrame = inputAt(photo, results, shownIndex + 1);
+  // Until its first calculation is done, a photo with a picture of how it
+  // ended up (a sample, a Recent work) shows that, not each step as it comes.
+  const firstLook =
+    photo.steps.length && results?.output === undefined
+      ? photo.firstLook
+      : undefined;
   const tiles = results?.tiles ?? [];
   const pictureAspect = (photoId: string) => {
     const { photos, results: all } = usePhotoStore.getState();
@@ -212,7 +218,12 @@ export function useStageEdit(
     return size.height ? size.width / size.height : 0;
   };
   const pickable =
-    !overInput && !editingMask && !comparing && !tiles.length && shownIndex >= 0
+    !firstLook &&
+    !overInput &&
+    !editingMask &&
+    !comparing &&
+    !tiles.length &&
+    shownIndex >= 0
       ? placedItems(photo, shownIndex, shownFrame, pictureAspect).filter(
           (item) =>
             !isStepLocked(
@@ -299,8 +310,9 @@ export function useStageEdit(
 
   // The output is its saved file, unless the whole picture is always shown
   // from the worker (it follows every drag, without waiting for encoding).
-  const image: StageImage =
-    node.kind === 'output'
+  const image: StageImage = firstLook
+    ? { width: firstLook.width, height: firstLook.height, url: firstLook.url }
+    : node.kind === 'output'
       ? whole
         ? stageOf(photo.id, shownFrame)
         : {
@@ -340,6 +352,8 @@ export function useStageEdit(
     composite,
     shownIndex,
     shownFrame,
+    /** Showing the first look: the frame's size isn't known yet. */
+    firstLooking: !!firstLook,
     pickable,
     group,
     moveTogether,

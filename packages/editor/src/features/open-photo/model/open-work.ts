@@ -16,6 +16,7 @@ import {
   readWorkAsset,
   readWorkDocument,
   readWorkRecordOf,
+  readWorkThumb,
   type WorkRecord,
 } from '../../../entities/work';
 import { translate } from '../../../shared/i18n';
@@ -128,6 +129,8 @@ async function openOn(
     const blob = await readWorkAsset(record.id, id);
     if (blob) addAsset(blob, id);
   }
+  // Its thumbnail shows until its layers are calculated, never step by step.
+  const thumb = record.thumb ? await readWorkThumb(record.id) : null;
   const { photo } = await createPhoto(picture, record.name, record.id);
   setPhotoOrigin(photo.id, origin);
   const store = usePhotoStore.getState();
@@ -138,6 +141,15 @@ async function openOn(
         ...document,
         createdAt: record.createdAt,
         updatedAt: record.updatedAt,
+        firstLook:
+          thumb && record.thumb
+            ? {
+                url: URL.createObjectURL(thumb),
+                width: record.thumb.width,
+                height: record.thumb.height,
+                owned: true,
+              }
+            : undefined,
       },
     ],
     // Not as a new photo: a tool waiting for one (a tool page) stays off it.

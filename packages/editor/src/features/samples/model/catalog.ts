@@ -69,7 +69,16 @@ export async function loadSampleCatalog(): Promise<SampleEntry[]> {
 export async function openSampleProject(sample: SampleEntry): Promise<string> {
   const response = await fetch(sample.file);
   if (!response.ok) throw new Error('The sample could not be loaded.');
-  const photoId = await openProject(await response.blob());
+  // Its picture shows until its layers are calculated, never step by step.
+  const side = 1000;
+  const photoId = await openProject(await response.blob(), {
+    firstLook: {
+      url: sample.thumbnail,
+      width: Math.round(sample.aspect >= 1 ? side : side * sample.aspect),
+      height: Math.round(sample.aspect >= 1 ? side / sample.aspect : side),
+      owned: false,
+    },
+  });
   // Nothing selected, whatever its maker last touched: its card comes first.
   usePhotoStore.getState().select(photoId, { kind: 'output' });
   return photoId;
