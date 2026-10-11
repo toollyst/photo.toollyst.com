@@ -167,6 +167,7 @@
 - ~~GPT 연결~~ → 나중에(사용자, 2026-10-08)
 - desktop 한국어, Undo 이름 번역
 - 편집기의 독 팝오버(V2-16 Looks, V2-17 Adjust, V2-18 Crop): 사진을 가리던 Looks 시트와 사진 막대의 Adjust·Crop 패널 대신 독의 아이콘 위로 뜸. 만듦(2026-10-11)
+- 설정 다이얼로그(V2-20–23): 지금 있는 설정만 한 곳에. desktop은 AI(1차 17 연결 설정이 이 칸으로)·On this device(V2-1 모델 목록)·Your work(Recent 보관, 내 레시피)·Keys·About, 웹은 AI 대신 General(언어). 홈 오른쪽 위와 편집기 상단 바의 톱니, desktop 앱 메뉴 Settings… ⌘,. 만듦(2026-10-11)
 
 ### 8b. 사람들이 고통받는 것에서 고른 2차 기능 (2026-10-08)
 
