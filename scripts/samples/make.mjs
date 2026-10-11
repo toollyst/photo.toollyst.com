@@ -3,10 +3,13 @@
 //
 //   pnpm samples:make                  # every sample
 //   pnpm samples:make spring-menu      # some, by id
+//   … --frames=<folder>                # also each moment's picture there,
+//                                      # to read the story while writing it
 //
-// Free: the photos come from Unsplash, and each moment runs as the agent's
-// `run` tool on a test build of the site (its `window.__photoE2E`), with no
-// model and no network but the photos and our CDN. Writes, in
+// Free: the photos come from Unsplash (or the project made last time), and
+// each moment runs as the agent's `run` tool on a test build of the site (its
+// `window.__photoE2E`), with no model and no network but the photos and our
+// CDN. Writes, in
 // <assets>/photo/samples: <id>.toollyst (the project with how it was made),
 // <id>.webp (its result, 720 px), samples.json (in specs order, keeping
 // entries not remade), and the credits in <assets>/CREDITS.md.
@@ -29,7 +32,11 @@ const { chromium } = createRequire(join(WEB, 'package.json'))(
   '@playwright/test',
 );
 
-const only = process.argv.slice(2);
+const args = process.argv.slice(2);
+const FRAMES = args
+  .find((arg) => arg.startsWith('--frames='))
+  ?.slice('--frames='.length);
+const only = args.filter((arg) => !arg.startsWith('--'));
 const chosen = only.length
   ? SAMPLES.filter((sample) => only.includes(sample.id))
   : SAMPLES;
@@ -142,12 +149,31 @@ async function serve() {
 
 // --- One sample.
 
-async function photoOf({ unsplash, width }) {
+async function photoOf(sample) {
+  // The same pinned photo, kept in the project made last time.
+  const kept = join(FOLDER, `${sample.id}.toollyst`);
+  if (existsSync(kept)) {
+    const source = readStored(readFileSync(kept)).find(({ name }) =>
+      name.startsWith('source.'),
+    );
+    if (source) return Buffer.from(source.data);
+  }
+  const { unsplash, width } = sample.photo;
   const response = await fetch(
     `https://unsplash.com/photos/${unsplash}/download?w=${width}&q=80`,
   );
   if (!response.ok) throw new Error(`Unsplash ${unsplash}: ${response.status}`);
   return Buffer.from(await response.arrayBuffer());
+}
+
+/** The tool a moment calls, as the replay names it: its first that isn't a read. */
+function toolOf(code) {
+  const method = [...code.matchAll(/photo\.(\w+)\(/g)]
+    .map(([, name]) => name)
+    .find((name) => !/^(get|list)[A-Z]/.test(name));
+  return method
+    ? method.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)
+    : 'run';
 }
 
 async function make(page, sample) {
@@ -174,28 +200,46 @@ async function make(page, sample) {
   await call('open_image', {
     name: sample.photoName,
     mimeType: 'image/jpeg',
-    data: (await photoOf(sample.photo)).toString('base64'),
+    data: (await photoOf(sample)).toString('base64'),
     photoId: null,
   });
   const ai = sample.made === 'ai';
   const steps = [];
   let last = [];
+  // What earlier moments returned (ids, mostly), as an agent remembers them.
+  let memo = {};
   for (const moment of sample.moments) {
-    await call('run', {
-      code: moment.code,
+    const result = await call('run', {
+      code: `const memo = ${JSON.stringify(memo)};\n${moment.code}`,
       timeoutSeconds: 60,
       ...(ai
-        ? {
-            say: moment.say,
-            asked: sample.asked,
-            steps: moment.steps ?? [moment.label],
-          }
+        ? { say: moment.say, asked: sample.asked, steps: [moment.label] }
         : {}),
     });
+    const value = result.structuredContent?.value;
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      memo = { ...memo, ...value };
+    }
+    if (FRAMES) {
+      console.log(`  ${moment.label}: ${JSON.stringify(value)}`);
+      const shot = await call(
+        'render_photo',
+        { photoId: null, longestSide: 480, region: null },
+        'ask',
+      );
+      const image = shot.content.find((part) => part.type === 'image');
+      writeFileSync(
+        join(
+          FRAMES,
+          `${sample.id}-${steps.length + 1}.${image.mimeType.split('/')[1]}`,
+        ),
+        Buffer.from(image.data, 'base64'),
+      );
+    }
     last = await projectNow();
     steps.push({
       label: moment.label,
-      ...(ai ? { tool: 'run', say: moment.say } : {}),
+      ...(ai ? { tool: toolOf(moment.code), say: moment.say } : {}),
       document: manifestOf(last).document,
     });
   }
