@@ -18,6 +18,7 @@ import {
 import type { ElectronApplication } from '@playwright/test';
 
 import {
+  closeSettings,
   connectClaudeCode,
   test as e2e,
   expect,
@@ -112,7 +113,7 @@ for (const task of TASKS) {
         name: `Stop letting Claude Code use ${folder}`,
       }),
     ).toBeVisible();
-    await sheet.getByRole('button', { name: 'Done' }).click();
+    await closeSettings(page);
 
     const photos = task.photos?.() ?? [];
     if (photos.length) await openPhotos(page, photos);
