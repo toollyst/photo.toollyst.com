@@ -75,16 +75,16 @@ export function SampleReplay({ photoId }: { photoId: string }) {
         }
         say={moment?.say ?? null}
         steps={steps}
-        className="pointer-events-none absolute inset-x-4 bottom-16 h-[34%]"
+        className="pointer-events-none absolute inset-x-4 bottom-16 h-[34%] max-sm:bottom-[120px]"
       />
-      <span className="pointer-events-none absolute bottom-5 left-6 whitespace-nowrap text-muted-foreground">
+      <span className="pointer-events-none absolute bottom-5 left-6 whitespace-nowrap text-muted-foreground max-sm:top-16 max-sm:bottom-auto max-sm:left-4 max-sm:text-xs">
         {t('Replay · {step} of {count}', { step: at + 1, count })}
       </span>
       <p className="pointer-events-none absolute inset-x-0 bottom-5 m-0 text-center text-xs text-faint max-xl:hidden">
         {t('Click anywhere to go back')}
       </p>
-      <div className="absolute right-5 bottom-3.5 flex items-center gap-2">
-        <ButtonGroup aria-label={t('Replay')}>
+      <div className="absolute right-5 bottom-3.5 flex items-center gap-2 max-sm:inset-x-4 max-sm:bottom-4 max-sm:flex-col max-sm:items-stretch">
+        <ButtonGroup aria-label={t('Replay')} className="max-sm:self-center">
           <Button
             variant="outline"
             size="icon"
@@ -122,7 +122,7 @@ export function SampleReplay({ photoId }: { photoId: string }) {
           </ButtonGroupText>
         </ButtonGroup>
         {canMakeOne() ? (
-          <Button onClick={makeOneWithMyPhoto}>
+          <Button onClick={makeOneWithMyPhoto} className="max-sm:h-11">
             {t('Make one with my photo')}
           </Button>
         ) : null}

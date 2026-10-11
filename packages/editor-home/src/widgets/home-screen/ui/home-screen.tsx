@@ -65,10 +65,13 @@ function WayIn({
     <button
       type="button"
       onClick={onClick}
-      className="flex items-baseline gap-2 rounded-md text-[13px] whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="flex items-baseline gap-2 rounded-md text-[13px] whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:py-[13px]"
     >
       {children}
-      <span className="font-mono text-[11px] text-faint">{keys}</span>
+      {/* A phone has no keys to press. */}
+      <span className="font-mono text-[11px] text-faint max-sm:hidden">
+        {keys}
+      </span>
     </button>
   );
 }
@@ -240,8 +243,8 @@ export function HomeScreen({ content }: { content: ReactNode }) {
     <div className="relative flex min-h-0 flex-1 flex-col bg-deep font-studio text-foreground">
       <HomeStyle />
       <div className="absolute top-2 right-3 z-20 flex gap-0.5">
-        <FeedbackButton className="size-8 rounded-[10px] text-muted-foreground" />
-        <SettingsButton className="size-8 rounded-[10px] text-muted-foreground" />
+        <FeedbackButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-10" />
+        <SettingsButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-10" />
       </div>
       <div
         ref={setScroller}
@@ -268,7 +271,7 @@ export function HomeScreen({ content }: { content: ReactNode }) {
         </div>
 
         <div className="relative z-10 px-4 pb-16 sm:px-16">
-          <div className="flex min-h-8 items-center gap-[18px]">
+          <div className="flex min-h-8 flex-wrap items-center gap-x-[18px] gap-y-1">
             {loading ? null : firstRun ? (
               <h2 className="m-0 text-[15px] font-normal whitespace-nowrap">
                 {t('Samples')}
@@ -301,7 +304,7 @@ export function HomeScreen({ content }: { content: ReactNode }) {
               </Tabs>
             )}
             {!loading && showing === 'samples' ? (
-              <p className="m-0 min-w-0 flex-1 text-faint">
+              <p className="m-0 min-w-0 flex-1 text-faint max-sm:basis-full">
                 {t('Open one to see how it was made, then make it yours.')}
               </p>
             ) : null}

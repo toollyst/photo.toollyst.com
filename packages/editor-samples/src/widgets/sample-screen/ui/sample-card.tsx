@@ -21,7 +21,8 @@ import { putOnMyPhoto } from '../lib/put-on-my-photo';
  * A sample's card beside the editor (19, 21): how it was made, made with AI
  * (its request, Watch how it was made, Make one with my photo) or by hand
  * (Play the steps, Use these on my photo). A hand-made sample replays in
- * place, the card saying which step shows.
+ * place, the card saying which step shows. On a phone it stays out of the
+ * way of the hand: a short card along the top, its buttons side by side.
  */
 export function SampleCard({ photoId }: { photoId: string }) {
   const t = useT();
@@ -39,7 +40,7 @@ export function SampleCard({ photoId }: { photoId: string }) {
     <Card
       size="sm"
       aria-label={t('Sample')}
-      className="absolute top-4 right-4 z-20 w-[280px] gap-3 rounded-2xl bg-glass px-4 shadow-xl backdrop-blur"
+      className="absolute top-4 right-4 z-20 w-[280px] gap-3 rounded-2xl bg-glass px-4 shadow-xl backdrop-blur max-sm:inset-x-3 max-sm:top-3 max-sm:w-auto max-sm:gap-2.5"
     >
       <div className="flex items-center gap-2.5">
         <span
@@ -68,11 +69,11 @@ export function SampleCard({ photoId }: { photoId: string }) {
         </div>
       </div>
       {ai && making.asked ? (
-        <p className="m-0 leading-normal text-muted-foreground [overflow-wrap:anywhere]">
+        <p className="m-0 leading-normal text-muted-foreground [overflow-wrap:anywhere] max-sm:hidden">
           “{making.asked}”
         </p>
       ) : null}
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-1.5 max-sm:flex-row max-sm:flex-wrap max-sm:[&>*]:flex-1">
         {ai ? (
           <Button variant="outline" onClick={() => startReplay(photoId)}>
             <PlayIcon data-icon="inline-start" />
@@ -109,7 +110,7 @@ export function SampleCard({ photoId }: { photoId: string }) {
           </Button>
         )}
       </div>
-      <p className="m-0 text-xs leading-normal text-faint">
+      <p className="m-0 text-xs leading-normal text-faint max-sm:hidden">
         {ai
           ? t(
               'Everything here is a layer. Change anything; the sample itself stays as it was.',
