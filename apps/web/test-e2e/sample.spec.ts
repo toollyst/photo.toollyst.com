@@ -104,6 +104,81 @@ test('a sample made with AI shows its request, and replays how it was made', asy
   await expect(page.getByText('Sample · made with AI')).toBeVisible();
 });
 
+test('stepping through a replay never blanks what the AI says, and the lines slide', async ({
+  page,
+}) => {
+  await openSample(page, /^Beach poster, made with AI/);
+  await page.getByRole('button', { name: 'Watch how it was made' }).click();
+  const steps = page.getByRole('group', { name: 'Steps' });
+  await steps.getByRole('button', { name: 'Black and white' }).click();
+  await expect(
+    page.getByText('First, a calmer black and white.'),
+  ).toBeVisible();
+  // Its words are all in.
+  await page.waitForTimeout(1200);
+
+  // Each frame across the next step: how much of a sentence shows, at most.
+  type Seen = { shown: number[]; stop: boolean };
+  await page.evaluate((asked) => {
+    const seen: Seen = { shown: [], stop: false };
+    (window as unknown as { __seen: Seen }).__seen = seen;
+    const opacity = (element: Element) =>
+      Number(getComputedStyle(element).opacity);
+    requestAnimationFrame(function tick() {
+      const sentences = [...document.querySelectorAll('[aria-live] p')].filter(
+        (p) => !p.textContent?.includes(asked),
+      );
+      seen.shown.push(
+        Math.max(
+          0,
+          ...sentences.map((p) => {
+            const words = [...p.querySelectorAll('span')].map(opacity);
+            return opacity(p) * (words.length ? Math.max(...words) : 1);
+          }),
+        ),
+      );
+      if (!seen.stop) requestAnimationFrame(tick);
+    });
+  }, AI_ASKED);
+  await steps.getByRole('button', { name: 'The party’s name' }).click();
+  await expect(page.getByText('Now the name of the party, big.')).toBeVisible();
+  await page.waitForTimeout(1000);
+  const { shown } = await page.evaluate(() => {
+    const { __seen } = window as unknown as { __seen: Seen };
+    __seen.stop = true;
+    return __seen;
+  });
+  expect(shown.length).toBeGreaterThan(10);
+  expect(Math.min(...shown)).toBeGreaterThan(0.3);
+
+  // A line that stays slides up to its new place instead of jumping.
+  await steps.getByRole('button', { name: 'Checked the words' }).click();
+  await page.waitForTimeout(1200);
+  type Watch = { slid: boolean[]; stop: boolean };
+  await page.evaluate(() => {
+    const watch: Watch = { slid: [], stop: false };
+    (window as unknown as { __watch: Watch }).__watch = watch;
+    requestAnimationFrame(function tick() {
+      const kept = [...document.querySelectorAll('li[data-step]')].find((li) =>
+        li.textContent?.includes('The party’s name'),
+      ) as HTMLElement | undefined;
+      watch.slid.push(!!kept && getComputedStyle(kept).translate !== 'none');
+      if (!watch.stop) requestAnimationFrame(tick);
+    });
+  });
+  await steps.getByRole('button', { name: 'The date' }).click();
+  await expect(page.getByText('And the date, under the name.')).toBeVisible();
+  await page.waitForTimeout(1000);
+  const { slid } = await page.evaluate(() => {
+    const { __watch } = window as unknown as { __watch: Watch };
+    __watch.stop = true;
+    return __watch;
+  });
+  expect(slid.some(Boolean)).toBe(true);
+  // And it ends where it belongs.
+  expect(slid.at(-1)).toBe(false);
+});
+
 test('a sample opens with nothing selected: its card comes first', async ({
   page,
 }) => {

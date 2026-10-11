@@ -1,7 +1,15 @@
 'use client';
 
 import { cn } from '@photo/ui/lib/utils';
-import { type CSSProperties, Fragment, useEffect, useRef } from 'react';
+import {
+  type CSSProperties,
+  Fragment,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { ripple, speak } from '../motion';
 import { SceneStyles } from './scene-styles';
@@ -46,11 +54,14 @@ function Mark({ state }: { state: SceneStep['state'] }) {
   );
 }
 
+const SENTENCE =
+  'col-start-1 row-start-1 m-0 w-full text-center text-[clamp(19px,2.6vh,24px)] leading-[1.35] font-light tracking-[-0.012em] [overflow-wrap:anywhere]';
+
 /** The AI's sentence, word by word. */
 function Say({ text }: { text: string }) {
   const words = text.split(/\s+/).filter(Boolean);
   return (
-    <p className="ai-scene-rise m-0 w-full max-w-[640px] text-center text-[clamp(19px,2.6vh,24px)] leading-[1.35] font-light tracking-[-0.012em] [overflow-wrap:anywhere]">
+    <p className={cn('ai-scene-rise', SENTENCE)}>
       {words.map((word, index) => (
         // Words repeat; their place tells them apart.
         // biome-ignore lint/suspicious/noArrayIndexKey: a fixed sentence
@@ -69,10 +80,60 @@ function Say({ text }: { text: string }) {
 }
 
 /**
+ * The sentence: a new one comes in word by word over the last, which fades
+ * where it was, so the place is never empty between them. The faded one
+ * keeps its room until the next sentence, so nothing moves when it ends.
+ */
+function Sentence({ text }: { text: string }) {
+  const [shown, setShown] = useState({ now: text, before: '' });
+  if (shown.now !== text) setShown({ now: text, before: shown.now });
+  return (
+    <div data-glide="say" className="grid w-full max-w-[640px]">
+      {shown.before ? (
+        <p
+          key={shown.before}
+          aria-hidden
+          className={cn('ai-scene-leave', SENTENCE)}
+        >
+          {shown.before}
+        </p>
+      ) : null}
+      <Say key={shown.now} text={shown.now} />
+    </div>
+  );
+}
+
+/**
+ * Lines that stay slide to their new place when lines come or go, instead
+ * of jumping there. Measured by layout (`offsetTop`), so a line still
+ * rising in counts where it will rest.
+ */
+function useGlide(box: RefObject<HTMLElement | null>) {
+  const tops = useRef(new Map<string, number>());
+  useLayoutEffect(() => {
+    const lines = box.current?.querySelectorAll<HTMLElement>('[data-glide]');
+    if (!lines) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const next = new Map<string, number>();
+    for (const line of lines) {
+      const key = line.dataset.glide ?? '';
+      const was = tops.current.get(key);
+      next.set(key, line.offsetTop);
+      if (still || was === undefined || was === line.offsetTop) continue;
+      line.animate(
+        [{ translate: `0 ${was - line.offsetTop}px` }, { translate: '0 0' }],
+        { duration: 450, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+      );
+    }
+    tops.current = next;
+  });
+}
+
+/**
  * The words over the water: who asked and what, the AI's sentence, and the
  * steps it takes (done ✓, working, waiting), each with its tool in mono.
- * New lines rise in, the sentence word by word, and older lines fade out
- * at the top. A new sentence swells the water, a new step rings it. Fills
+ * New lines rise in, the sentence word by word, lines
+ * that stay slide up, and older lines fade out at the top. A new sentence swells the water, a new step rings it. Fills
  * its box from the bottom; place it above the bottom of the window.
  */
 export function SceneWords({
@@ -88,6 +149,8 @@ export function SceneWords({
 }) {
   const said = useRef<string | null>(null);
   const stepCount = useRef(steps.length);
+  const box = useRef<HTMLDivElement>(null);
+  useGlide(box);
 
   useEffect(() => {
     if (!say || say === said.current) return;
@@ -105,6 +168,7 @@ export function SceneWords({
 
   return (
     <div
+      ref={box}
       aria-live="polite"
       className={cn(
         'flex flex-col items-center justify-end gap-2.5 overflow-hidden text-[13px] text-foreground',
@@ -117,6 +181,7 @@ export function SceneWords({
       {request ? (
         <p
           key={`${request.from}·${request.text}`}
+          data-glide="request"
           className="ai-scene-rise m-0 w-full max-w-[640px] text-center text-faint opacity-70 [overflow-wrap:anywhere]"
         >
           <span className="text-muted-foreground">{request.from}</span>
@@ -124,13 +189,14 @@ export function SceneWords({
           {request.text}
         </p>
       ) : null}
-      {say ? <Say key={say} text={say} /> : null}
+      {say ? <Sentence text={say} /> : null}
       {steps.length ? (
         <ul className="m-0 mt-1 flex w-full max-w-[640px] list-none flex-col items-center gap-1.5 p-0">
           {steps.map((step, index) => (
             <li
               // Steps are added in order and never reordered.
               key={step.id ?? index}
+              data-glide={`step:${step.id ?? index}`}
               data-step={step.state}
               className={cn(
                 'ai-scene-rise flex max-w-full min-w-0 items-center gap-2.5',
