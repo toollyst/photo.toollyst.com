@@ -23,7 +23,7 @@ import { PinIcon } from 'lucide-react';
 import { msg, useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
-import { PropControl } from './prop-control';
+import { FORM_GRID, PropControl } from './prop-control';
 
 type ToolFormProps = {
   tool: AnyTool;
@@ -170,7 +170,10 @@ export function ToolForm({
         />
       );
       return knob && onKnobsChange ? (
-        <div key={key} className="-m-2 rounded-xl bg-brand/5 p-2">
+        <div
+          key={key}
+          className="col-span-2 -m-2 grid grid-cols-subgrid rounded-xl bg-brand/5 p-2"
+        >
           {control}
         </div>
       ) : (
@@ -179,20 +182,19 @@ export function ToolForm({
     });
 
   if (!kind) {
-    return (
-      <div className="grid grid-cols-1 gap-5">{fields(sections[0].keys)}</div>
-    );
+    return <div className={FORM_GRID}>{fields(sections[0].keys)}</div>;
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6">
+    // One grid for every section, so the names line up from top to bottom.
+    <div className={cn(FORM_GRID, 'gap-y-6')}>
       {sections.map((section) => (
         <section
           key={section.label}
           aria-label={t(section.label)}
-          className="grid grid-cols-1 gap-5 border-t pt-4 first:border-t-0 first:pt-0"
+          className="col-span-2 grid grid-cols-subgrid gap-y-4 border-t pt-4 first:border-t-0 first:pt-0"
         >
-          <h3 className="text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase">
+          <h3 className="col-span-2 text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase">
             {t(section.label)}
           </h3>
           {fields(section.keys)}

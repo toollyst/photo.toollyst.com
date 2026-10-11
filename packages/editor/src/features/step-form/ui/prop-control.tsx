@@ -28,6 +28,7 @@ import {
 import { HelpTip, IconButton, NumberInput } from '@photo/ui-fields';
 import { RotateCcwIcon, Trash2Icon } from 'lucide-react';
 import { msg, useT } from '../../../shared/i18n';
+import { cn } from '../../../shared/lib/utils';
 import { ColorControl } from './color-control';
 import { CurveControl } from './curve-control';
 import { LutControl } from './lut-control';
@@ -48,9 +49,9 @@ function NumberControl({
   spec,
   value,
   onChange,
-}: ControlProps<NumberProp, number>) {
-  const t = useT();
-  const input = (
+  className,
+}: ControlProps<NumberProp, number> & { className?: string }) {
+  return (
     <NumberInput
       id={id}
       value={value}
@@ -59,24 +60,29 @@ function NumberControl({
       step={spec.step}
       unit={spec.unit}
       onChange={onChange}
-      className={spec.slider ? 'w-24 shrink-0' : undefined}
+      className={className}
     />
   );
-  if (!spec.slider) return input;
+}
+
+/** A number's slider, the full width of the form under its name and value. */
+function NumberSlider({
+  spec,
+  value,
+  onChange,
+}: Omit<ControlProps<NumberProp, number>, 'id'>) {
+  const t = useT();
   return (
-    <div className="flex items-center gap-3">
-      <Slider
-        aria-label={t(spec.label)}
-        // One value in an array: the slider draws a thumb per value.
-        value={[value]}
-        min={spec.min}
-        max={spec.max}
-        step={spec.step ?? 1}
-        onValueChange={(next) => onChange(Array.isArray(next) ? next[0] : next)}
-        className="flex-1"
-      />
-      {input}
-    </div>
+    <Slider
+      aria-label={t(spec.label)}
+      // One value in an array: the slider draws a thumb per value.
+      value={[value]}
+      min={spec.min}
+      max={spec.max}
+      step={spec.step ?? 1}
+      onValueChange={(next) => onChange(Array.isArray(next) ? next[0] : next)}
+      className="col-span-2"
+    />
   );
 }
 
@@ -437,7 +443,31 @@ function endsOf(
     : undefined;
 }
 
-/** The control for any engine prop, chosen by its spec. */
+/** A form's grid: names on the left, controls on the right (`PropControl`). */
+export const FORM_GRID =
+  'grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-4';
+
+/** Controls too wide to stand beside their name: under it, the form's width. */
+const UNDER = new Set<PropSpec['type']>([
+  'photos',
+  'transform',
+  'line',
+  'curve',
+  'lut',
+  'stops',
+  'asset',
+  'landmarks',
+  'path',
+  'strokes',
+]);
+
+/**
+ * The control for any engine prop, chosen by its spec. Its name stands on
+ * the left and the control on the right (designs 412, 416), in the form's
+ * two columns (each control is a subgrid of them, so every name lines up);
+ * a slider runs the full width under its name and value, and a wide control
+ * (a curve, the photos, a gradient's stops) under its name.
+ */
 export function PropControl({
   id,
   spec,
@@ -448,11 +478,14 @@ export function PropControl({
   values,
 }: PropControlProps) {
   const t = useT();
+  const under = UNDER.has(spec.type);
   const label = (
-    <span className="flex min-h-5 items-center gap-1.5">
+    <span
+      className={cn('flex min-h-5 items-center gap-1.5', under && 'col-span-2')}
+    >
       <label
         htmlFor={id}
-        className="min-w-0 text-xs font-medium [overflow-wrap:anywhere]"
+        className="min-w-0 text-xs font-medium whitespace-nowrap text-muted-foreground"
       >
         {t(spec.label)}
       </label>
@@ -467,128 +500,153 @@ export function PropControl({
     </span>
   );
 
+  const row = 'col-span-2 grid grid-cols-subgrid items-center gap-y-1.5';
   if (spec.type === 'boolean') {
     return (
-      <div className="flex items-center justify-between gap-3">
+      <div className={row}>
         {label}
         <Switch
           id={id}
           size="sm"
           checked={value === true}
           onCheckedChange={(checked) => onChange(checked)}
+          className="justify-self-end"
         />
       </div>
     );
   }
-
-  return (
-    <div className="grid grid-cols-1 gap-1.5">
-      {label}
-      {spec.type === 'number' ? (
+  if (spec.type === 'number' && spec.slider) {
+    return (
+      <div className={row}>
+        {label}
         <NumberControl
           id={id}
           spec={spec}
           value={Number(value)}
           onChange={onChange}
+          className="w-20 justify-self-end"
         />
-      ) : spec.type === 'select' && spec.search ? (
-        <SearchSelect
-          id={id}
-          spec={spec}
-          value={value as string | number}
-          onChange={onChange}
-        />
-      ) : spec.type === 'select' ? (
-        <SelectControl
-          id={id}
-          spec={spec}
-          value={value as string | number}
-          onChange={onChange}
-        />
-      ) : spec.type === 'color' ? (
-        <ColorControl
-          id={id}
-          spec={spec}
-          value={String(value)}
-          onChange={onChange}
-        />
-      ) : spec.type === 'photos' ? (
-        <PhotosControl
-          id={id}
-          spec={spec}
-          value={Array.isArray(value) ? (value as string[]) : []}
-          onChange={onChange}
-        />
-      ) : spec.type === 'text' ? (
-        <TextControl
-          id={id}
-          spec={spec}
-          value={String(value)}
-          onChange={onChange}
-        />
-      ) : spec.type === 'transform' ? (
-        <TransformControl
-          id={id}
-          spec={spec}
-          value={value as Placement}
-          onChange={onChange}
-        />
-      ) : spec.type === 'line' ? (
-        <LineControl
-          id={id}
-          spec={spec}
-          value={value as Line}
-          onChange={onChange}
-        />
-      ) : spec.type === 'curve' ? (
-        <CurveControl
-          id={id}
-          spec={spec}
-          value={value as Curve}
-          onChange={onChange}
-        />
-      ) : spec.type === 'lut' ? (
-        <LutControl
-          id={id}
-          spec={spec}
-          value={value as Lut}
-          onChange={onChange}
-        />
-      ) : spec.type === 'stops' ? (
-        <StopsControl
-          id={id}
-          value={Array.isArray(value) ? (value as ColorStop[]) : []}
-          ends={endsOf(spec.ends, values)}
-          onChange={onChange}
-        />
-      ) : spec.type === 'asset' ? (
-        <AssetControl id={id} />
-      ) : spec.type === 'landmarks' ? (
-        <LandmarksControl
-          id={id}
-          found={Array.isArray(value) && value.length > 0}
-        />
-      ) : spec.type === 'path' ? (
-        <PathControl
-          id={id}
-          value={Array.isArray(value) ? (value as PathData) : []}
-        />
-      ) : spec.type === 'strokes' ? (
-        <StrokesControl
-          id={id}
-          spec={spec}
-          value={Array.isArray(value) ? (value as Stroke[]) : []}
-          onChange={onChange}
-        />
-      ) : (
-        <RectControl
-          id={id}
-          spec={spec}
-          value={value as Rect}
-          onChange={onChange}
-        />
-      )}
-      {footer}
+        <NumberSlider spec={spec} value={Number(value)} onChange={onChange} />
+        {footer ? <div className="col-span-2">{footer}</div> : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className={row}>
+      {label}
+      <div
+        className={cn(
+          'grid min-w-0 grid-cols-1 gap-1.5',
+          under && 'col-span-2',
+        )}
+      >
+        {spec.type === 'number' ? (
+          <NumberControl
+            id={id}
+            spec={spec}
+            value={Number(value)}
+            onChange={onChange}
+          />
+        ) : spec.type === 'select' && spec.search ? (
+          <SearchSelect
+            id={id}
+            spec={spec}
+            value={value as string | number}
+            onChange={onChange}
+          />
+        ) : spec.type === 'select' ? (
+          <SelectControl
+            id={id}
+            spec={spec}
+            value={value as string | number}
+            onChange={onChange}
+          />
+        ) : spec.type === 'color' ? (
+          <ColorControl
+            id={id}
+            spec={spec}
+            value={String(value)}
+            onChange={onChange}
+          />
+        ) : spec.type === 'photos' ? (
+          <PhotosControl
+            id={id}
+            spec={spec}
+            value={Array.isArray(value) ? (value as string[]) : []}
+            onChange={onChange}
+          />
+        ) : spec.type === 'text' ? (
+          <TextControl
+            id={id}
+            spec={spec}
+            value={String(value)}
+            onChange={onChange}
+          />
+        ) : spec.type === 'transform' ? (
+          <TransformControl
+            id={id}
+            spec={spec}
+            value={value as Placement}
+            onChange={onChange}
+          />
+        ) : spec.type === 'line' ? (
+          <LineControl
+            id={id}
+            spec={spec}
+            value={value as Line}
+            onChange={onChange}
+          />
+        ) : spec.type === 'curve' ? (
+          <CurveControl
+            id={id}
+            spec={spec}
+            value={value as Curve}
+            onChange={onChange}
+          />
+        ) : spec.type === 'lut' ? (
+          <LutControl
+            id={id}
+            spec={spec}
+            value={value as Lut}
+            onChange={onChange}
+          />
+        ) : spec.type === 'stops' ? (
+          <StopsControl
+            id={id}
+            value={Array.isArray(value) ? (value as ColorStop[]) : []}
+            ends={endsOf(spec.ends, values)}
+            onChange={onChange}
+          />
+        ) : spec.type === 'asset' ? (
+          <AssetControl id={id} />
+        ) : spec.type === 'landmarks' ? (
+          <LandmarksControl
+            id={id}
+            found={Array.isArray(value) && value.length > 0}
+          />
+        ) : spec.type === 'path' ? (
+          <PathControl
+            id={id}
+            value={Array.isArray(value) ? (value as PathData) : []}
+          />
+        ) : spec.type === 'strokes' ? (
+          <StrokesControl
+            id={id}
+            spec={spec}
+            value={Array.isArray(value) ? (value as Stroke[]) : []}
+            onChange={onChange}
+          />
+        ) : (
+          <RectControl
+            id={id}
+            spec={spec}
+            value={value as Rect}
+            onChange={onChange}
+          />
+        )}
+        {footer}
+      </div>
     </div>
   );
 }

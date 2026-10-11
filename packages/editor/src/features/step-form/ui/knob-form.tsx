@@ -16,7 +16,7 @@ import { MoveIcon } from 'lucide-react';
 import { useT } from '../../../shared/i18n';
 
 import { KnobEnds } from './knob-ends';
-import { PropControl } from './prop-control';
+import { FORM_GRID, PropControl } from './prop-control';
 
 export type KnobStep = { id: string; request: ToolRequest; knobs?: Knobs };
 
@@ -55,7 +55,7 @@ export function KnobForm({
         const ends = base.type === 'number' ? knob.ends : undefined;
         if (onPhoto?.stepId === id && onPhoto.key === key) {
           return (
-            <div key={`${id}-${key}`} className="grid grid-cols-1 gap-1.5">
+            <div key={`${id}-${key}`} className="col-span-2 grid gap-1.5">
               <span className="min-w-0 text-xs font-medium [overflow-wrap:anywhere]">
                 {t(knob.label ?? base.label)}
               </span>
@@ -88,5 +88,6 @@ export function KnobForm({
       </p>
     );
   }
-  return <div className="grid grid-cols-1 gap-5">{controls}</div>;
+  // Two columns, names and controls; each control lines up in them.
+  return <div className={FORM_GRID}>{controls}</div>;
 }
