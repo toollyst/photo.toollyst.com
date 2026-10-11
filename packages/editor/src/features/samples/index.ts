@@ -1,8 +1,3 @@
-// The samples: their list on the assets CDN, and opening one.
+// Opening a sample: its photo, its layers and how it was made.
 
-export {
-  loadSampleCatalog,
-  openSampleProject,
-  readSampleEntry,
-  type SampleEntry,
-} from './model/catalog';
+export { openSample, openSampleById } from './model/open-sample';

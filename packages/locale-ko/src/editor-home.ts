@@ -45,6 +45,29 @@ export const editorHome: Messages = {
     '{device}에는 레이어만 남고 사진 사본은 남지 않습니다. {name}을 다시 고르면 레이어가 그 위에 돌아갑니다.',
   'Not now': '나중에',
   'Pick the photo': '사진 고르기',
+  'Open the photo again': '사진 다시 열기',
+  '{device} needs your permission to open {name} again.':
+    '{name}을 다시 열려면 {device}에서 허용해야 합니다.',
+  Allow: '허용',
+
+  // The studio's addresses (pages/studio): a sample or a work by its address.
+  'This sample isn’t here': '이 샘플은 없습니다',
+  'Open another from Samples.': '샘플에서 다른 것을 열어 보세요.',
+  'This photo isn’t in Recent': '이 사진은 최근에 없습니다',
+  'It was removed, or edited in another browser or app.':
+    '지웠거나 다른 브라우저나 앱에서 편집한 사진입니다.',
+
+  // Leaving a photo that would lose something (widgets/leave-guard).
+  'Recent is off': '최근 항목 보관이 꺼져 있습니다',
+  'Your latest edits aren’t saved': '마지막 편집이 저장되지 않았습니다',
+  'Home won’t list this photo, and your edits go when you close {window}. Export it, or turn Recent on to keep it here.':
+    '홈에 이 사진이 나오지 않고, {window}을 닫으면 편집한 내용이 사라집니다. 내보내거나 최근 항목 보관을 켜세요.',
+  'Recent has this photo as it was before them. Export it to keep what you did.':
+    '최근에는 그 편집 전의 사진이 있습니다. 편집한 내용을 남기려면 내보내세요.',
+  'Leave anyway': '그냥 나가기',
+  Stay: '머무르기',
+  'Export…': '내보내기…',
+  'Turn on Recent': '최근 항목 켜기',
 
   // New canvas (features/new-canvas).
   'Any size': '원하는 크기',

@@ -1,13 +1,15 @@
 'use client';
 
-import { handleMakeOne, registerPanels, StudioShell } from '@photo/editor';
-import { agentsPanel, startAgents, startWithAi } from '@photo/editor-assistant';
-import { beginnerPanel } from '@photo/editor-beginner';
 import {
   cdnSampleSource,
-  homePanel,
+  handleMakeOne,
+  registerPanels,
   registerSampleSource,
-} from '@photo/editor-home';
+  StudioShell,
+} from '@photo/editor';
+import { agentsPanel, startAgents, startWithAi } from '@photo/editor-assistant';
+import { beginnerPanel } from '@photo/editor-beginner';
+import { homePanel } from '@photo/editor-home';
 import { samplePanel } from '@photo/editor-samples';
 import { useEffect } from 'react';
 

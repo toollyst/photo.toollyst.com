@@ -29,6 +29,9 @@ export function startDesktopDistribution({
     Link,
     Image,
     words: DESKTOP_WORDS,
+    // A window whose beforeunload asks would just stay open: the app's
+    // works are in its data folder, and in-app leaving still asks.
+    asksBeforeClosing: false,
     version: process.env.NEXT_PUBLIC_APP_VERSION || undefined,
     // `pnpm dev`: the assets checkout (scripts/assets-server.mjs).
     assets: process.env.NEXT_PUBLIC_ASSETS_URL || undefined,

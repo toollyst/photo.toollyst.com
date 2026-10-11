@@ -51,11 +51,13 @@ export { renderDocument, renderSteps } from './lib/render-steps';
 export { freeWhereItWas, stepHandles } from './lib/step-handles';
 export { useRenderedDocument } from './lib/use-rendered-document';
 export { addAsset, assetBlob, forgetAssets } from './model/assets';
+export { editedSinceOpen } from './model/opened';
 export {
   forgetPhotoOrigin,
   type PhotoOrigin,
   photoOrigin,
   setPhotoOrigin,
+  untouchedSample,
 } from './model/origins';
 export {
   inputAt,

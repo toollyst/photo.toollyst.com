@@ -161,3 +161,9 @@
 :root:lang(ko) {
   word-break: keep-all;
 }
+
+/* A photo's address is opening (the boot script, shared/lib/studio-path.ts):
+   the studio keeps its background and never shows Home before the photo. */
+html[data-studio-opening] [data-studio='home'] > * {
+  visibility: hidden;
+}

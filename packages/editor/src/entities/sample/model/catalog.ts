@@ -1,4 +1,3 @@
-import { openProject, usePhotoStore } from '../../../entities/photo';
 import { cdnConfig } from '../../../shared/config/cdn';
 import { hostAssets } from '../../../shared/host';
 
@@ -60,26 +59,4 @@ export async function loadSampleCatalog(): Promise<SampleEntry[]> {
     const sample = readSampleEntry(entry);
     return sample ? [sample] : [];
   });
-}
-
-/**
- * Opens a sample with its layers and how it was made (for its replay), and
- * shows it. Returns the photo's id; throws saying why when it doesn't open.
- */
-export async function openSampleProject(sample: SampleEntry): Promise<string> {
-  const response = await fetch(sample.file);
-  if (!response.ok) throw new Error('The sample could not be loaded.');
-  // Its picture shows until its layers are calculated, never step by step.
-  const side = 1000;
-  const photoId = await openProject(await response.blob(), {
-    firstLook: {
-      url: sample.thumbnail,
-      width: Math.round(sample.aspect >= 1 ? side : side * sample.aspect),
-      height: Math.round(sample.aspect >= 1 ? side / sample.aspect : side),
-      owned: false,
-    },
-  });
-  // Nothing selected, whatever its maker last touched: its card comes first.
-  usePhotoStore.getState().select(photoId, { kind: 'output' });
-  return photoId;
 }

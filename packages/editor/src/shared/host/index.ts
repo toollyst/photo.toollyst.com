@@ -5,6 +5,7 @@ export {
   type HostImageProps,
   type HostLinkProps,
   type HostWords,
+  hostAsksBeforeClosing,
   hostAssets,
   hostLocales,
   hostVersion,

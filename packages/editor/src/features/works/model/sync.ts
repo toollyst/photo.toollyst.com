@@ -24,7 +24,7 @@ import { deviceTitle } from '../../../shared/host';
 import { translate } from '../../../shared/i18n';
 import type { ImageAsset } from '../../../shared/lib/image';
 import { photoSources } from '../../../shared/platform';
-import { clearWorkSaving, setWorkSaving } from './save-state';
+import { clearWorkSaving, setWorkSaving, useWorkSaving } from './save-state';
 
 /*
  * Keeps each open photo's work saved as it changes (docs/release-plan.md
@@ -67,6 +67,12 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 let flushing = false;
 let toldError = false;
 
+/** A sample's photo as it opened, never written: Recent keeps it once edited. */
+const isUntouchedSample = (photo: Photo, origin: PhotoOrigin | null) =>
+  origin?.kind === 'sample' &&
+  origin.asOpened === photo.updatedAt &&
+  !written.has(photo.id);
+
 function schedule(delay = FLUSH_DELAY_MS) {
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => void flush(), delay);
@@ -91,6 +97,7 @@ async function sourceOf(
   if (origin?.kind === 'canvas') {
     return { kind: 'canvas', background: origin.background };
   }
+  if (origin?.kind === 'sample') return { kind: 'sample', id: origin.id };
   if (origin?.kind === 'file') {
     if (origin.ref === undefined) {
       // Asked once per photo; the same object answers next time.
@@ -109,7 +116,7 @@ async function sourceOf(
       ...(isProjectFile(file) ? { project: true } : {}),
     };
   }
-  // Nobody said (a sample drawn by code): as before, or picked again.
+  // Nobody said: as before, or picked again.
   return (
     before?.source ?? {
       kind: 'file',
@@ -223,6 +230,12 @@ async function flush() {
       const photo = gone?.photo ?? photos[id];
       if (!photo) {
         dirty.delete(id);
+        continue;
+      }
+      // A sample nobody edited is still just the sample: nothing to keep.
+      if (isUntouchedSample(photo, gone ? gone.origin : photoOrigin(id))) {
+        dirty.delete(id);
+        closed.delete(id);
         continue;
       }
       // The result comes first: the thumbnail shows it.
@@ -344,6 +357,23 @@ export function markForgotten(id: string) {
   closed.delete(id);
   written.delete(id);
   clearWorkSaving(id);
+}
+
+/**
+ * Whether the photo's work has changes not written yet: waiting for edits
+ * to pause or for its result, or being written now.
+ */
+export function workPending(photoId: string): boolean {
+  return (
+    dirty.has(photoId) ||
+    closed.has(photoId) ||
+    useWorkSaving.getState().state[photoId] === 'saving'
+  );
+}
+
+/** Writes what waits now, as when the window is about to go. */
+export function flushWorks() {
+  if (dirty.size) schedule(0);
 }
 
 /** Works turned off: what was written is no longer known here. */

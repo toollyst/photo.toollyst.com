@@ -44,6 +44,17 @@ describe('work records', () => {
     });
   });
 
+  it('keep a sample by its id, opened from the sample again', () => {
+    const sample = { ...RECORD, source: { kind: 'sample', id: 'beach' } };
+    expect(readWorkRecord(sample)?.source).toEqual({
+      kind: 'sample',
+      id: 'beach',
+    });
+    expect(
+      readWorkRecord({ ...RECORD, source: { kind: 'sample', id: '' } }),
+    ).toBeNull();
+  });
+
   it('are skipped when damaged or from a newer version', () => {
     expect(readWorkRecord(null)).toBeNull();
     expect(readWorkRecord({ ...RECORD, version: WORK_VERSION + 1 })).toBeNull();

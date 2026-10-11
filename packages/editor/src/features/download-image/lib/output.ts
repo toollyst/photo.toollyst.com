@@ -1,6 +1,7 @@
 import { renderEngine } from '@photo/engine';
 import { outputOf, projectFile, usePhotoStore } from '../../../entities/photo';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
+import { holdingLeave } from '../../../shared/lib/leave-holds';
 import { createZip } from '../../../shared/lib/zip';
 import { downloadBlob } from '../ui/download-button';
 import { psdFile } from './psd';
@@ -64,7 +65,9 @@ async function vectorFileOf(photoId: string, format: 'svg' | 'pdf') {
 
 /** Saves the photo as an SVG file. */
 export async function downloadSvg(photoId: string) {
-  const { blob, name } = await vectorFileOf(photoId, 'svg');
+  const { blob, name } = await holdingLeave('export', () =>
+    vectorFileOf(photoId, 'svg'),
+  );
   downloadBlob(blob, stripExtension(name));
 }
 

@@ -1,6 +1,7 @@
 import '@/src/app/styles/app.css';
 import '@/src/app/host';
 
+import { studioBootScript } from '@photo/editor/paths';
 import type { Metadata, Viewport } from 'next';
 import { Providers } from '@/src/app/providers';
 
@@ -34,6 +35,11 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <link rel="stylesheet" href={FONTS_URL} />
+        {/* A photo's address: the studio opens it before Home can show. */}
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: our own constant, run before the first paint.
+          dangerouslySetInnerHTML={{ __html: studioBootScript }}
+        />
       </head>
       <body className="flex min-h-full flex-col">
         <Providers>{children}</Providers>

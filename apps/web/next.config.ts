@@ -37,6 +37,18 @@ const nextConfig: NextConfig = {
     // every other build instead of shipping as a chunk nobody asks for.
     NEXT_PUBLIC_E2E: process.env.NEXT_PUBLIC_E2E === 'true' ? 'true' : 'false',
   },
+  // `pnpm dev` only: a photo's address is the studio's page, as vercel.json
+  // rewrites it on Vercel (a static export ignores rewrites).
+  ...(process.env.NODE_ENV === 'development'
+    ? {
+        rewrites: async () => [
+          { source: '/samples/:id', destination: '/' },
+          { source: '/works/:id', destination: '/' },
+          { source: '/ko/samples/:id', destination: '/ko' },
+          { source: '/ko/works/:id', destination: '/ko' },
+        ],
+      }
+    : {}),
   images: {
     // Vercel Hobby: never route images through Vercel Image Optimization.
     unoptimized: true,

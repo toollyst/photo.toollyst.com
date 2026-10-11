@@ -59,6 +59,17 @@ export {
   useRenderedDocument,
   zoneSpans,
 } from './entities/photo';
+// Samples: where they come from (the distribution registers a source).
+export {
+  cdnSampleSource,
+  emptySampleSource,
+  loadSampleCatalog,
+  registerSampleSource,
+  type Sample,
+  type SampleEntry,
+  type SampleSource,
+  sampleSource,
+} from './entities/sample';
 // Works: what was done to each photo, kept without the photo (Home's Recent).
 export {
   editedText,
@@ -253,11 +264,7 @@ export {
   useProposalStore,
 } from './features/proposal';
 export { reshapeFace } from './features/reshape-face';
-export {
-  loadSampleCatalog,
-  openSampleProject,
-  type SampleEntry,
-} from './features/samples';
+export { openSample, openSampleById } from './features/samples';
 export { FeedbackButton, useFeedbackStore } from './features/send-feedback';
 export {
   CurveBackdrop,
@@ -279,7 +286,7 @@ export {
   type WorkSaveState,
 } from './features/works';
 // The shell and its panels.
-export { StudioShell } from './pages/studio';
+export { goHome, StudioShell } from './pages/studio';
 // Small things everyone uses.
 export { appConfig } from './shared/config/app';
 export {
@@ -299,6 +306,7 @@ export {
   useLocalePath,
   useT,
 } from './shared/i18n';
+export { requestExport, useExportRequest } from './shared/lib/export-request';
 export {
   formatBytes,
   formatDimensions,
@@ -315,6 +323,7 @@ export {
 } from './shared/lib/image';
 export { isModKey, isTypingTarget } from './shared/lib/keyboard';
 export { useLabMode } from './shared/lib/lab';
+export { holdingLeave, type LeaveHold } from './shared/lib/leave-holds';
 export { COMPACT_QUERY, matchesQuery } from './shared/lib/use-media-query';
 export { cn } from './shared/lib/utils';
 export {

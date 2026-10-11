@@ -173,8 +173,11 @@ export type RecentWork = {
   height: number;
   /** Open in the editor now. */
   open: boolean;
-  /** A photo the person has (`file`), or a canvas the app made (`canvas`). */
-  photo: 'file' | 'canvas';
+  /**
+   * A photo the person has (`file`), a canvas the app made (`canvas`), or
+   * one of the app's samples (`sample`).
+   */
+  photo: 'file' | 'canvas' | 'sample';
 };
 
 /** The works the person edited before, to find one and open it again. */

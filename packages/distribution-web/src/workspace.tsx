@@ -1,8 +1,10 @@
 'use client';
 
 import {
+  cdnSampleSource,
   handleMakeOne,
   registerPanels,
+  registerSampleSource,
   StudioShell,
   stopReplay,
   useLocalePath,
@@ -10,11 +12,7 @@ import {
 } from '@photo/editor';
 import { useHostNavigate } from '@photo/editor/host';
 import { beginnerPanel } from '@photo/editor-beginner';
-import {
-  cdnSampleSource,
-  homePanel,
-  registerSampleSource,
-} from '@photo/editor-home';
+import { homePanel } from '@photo/editor-home';
 import { samplePanel } from '@photo/editor-samples';
 import { useEffect } from 'react';
 

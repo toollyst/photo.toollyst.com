@@ -4,12 +4,14 @@ import {
   cn,
   exportedFile,
   formatBytes,
+  holdingLeave,
   type ImageFormat,
   msg,
   SAVE_FOR,
   type SaveFor,
   saveProject,
   translate,
+  useExportRequest,
   usePhotoStore,
   useT,
 } from '@photo/editor';
@@ -105,13 +107,14 @@ function ExportPanel({
     setBusy(true);
     try {
       if (format === 'project') {
-        if (await saveProject(photoId, { as: true })) onDone();
+        const saved = await holdingLeave('export', () =>
+          saveProject(photoId, { as: true }),
+        );
+        if (saved) onDone();
         return;
       }
-      const { blob, name } = await exportedFile(
-        photoId,
-        sized ? size : 'original',
-        format,
+      const { blob, name } = await holdingLeave('export', () =>
+        exportedFile(photoId, sized ? size : 'original', format),
       );
       saver().save(blob, name);
       onDone();
@@ -129,8 +132,10 @@ function ExportPanel({
   const copy = async () => {
     setBusy(true);
     try {
-      const { blob } = await exportedFile(photoId, size, 'image/png');
-      await clipboard().writeImage(blob);
+      await holdingLeave('export', async () => {
+        const { blob } = await exportedFile(photoId, size, 'image/png');
+        await clipboard().writeImage(blob);
+      });
       toast.add({ type: 'success', title: translate('Copied') });
       onDone();
     } catch {
@@ -232,6 +237,13 @@ function ExportPanel({
 export function ExportButton({ photoId }: { photoId: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  // Asked for elsewhere (the leave guard's Export…): opens as if clicked.
+  const asked = useExportRequest((s) => s.photoId === photoId);
+  useEffect(() => {
+    if (!asked) return;
+    setOpen(true);
+    useExportRequest.setState({ photoId: null });
+  }, [asked]);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger

@@ -44,6 +44,7 @@ import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '../../../shared/lib/image';
 
 import { forgetAssets } from './assets';
+import { forgetOpened, noteOpened } from './opened';
 import { forgetPhotoOrigin } from './origins';
 import { cancelPipeline, flushPipeline, schedulePipeline } from './pipeline';
 import type {
@@ -519,6 +520,9 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         ...get().order.filter((id) => !ids.includes(id)),
       ];
       const now = Date.now();
+      for (const photo of list) {
+        if (!get().photos[photo.id]) noteOpened(photo.id, photo.updatedAt);
+      }
       const entries: Record<string, HistoryEntry> = {};
       const added = list.map((photo) => {
         if (!pending || !tool || (combines && photo.id !== target)) {
@@ -614,6 +618,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         if (stepRefs(other.steps).includes(photoId)) schedulePipeline(other.id);
       }
       forgetPhotoOrigin(photoId);
+      forgetOpened(photoId);
     },
 
     renamePhoto: (photoId, name) => {
