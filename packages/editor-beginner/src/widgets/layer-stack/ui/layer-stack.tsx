@@ -3,13 +3,10 @@
 import {
   cn,
   LAYER_KEYS,
-  momentOf,
   type Photo,
-  projectMaking,
   runLayerAction,
-  showMoment,
+  useIsPhone,
   usePhotoStore,
-  useReplayStore,
   useT,
 } from '@photo/editor';
 import { Image } from '@photo/editor/host';
@@ -37,19 +34,16 @@ import {
 
 import { useBeginner } from '../../../shared/model/beginner';
 import { GLASS } from '../../../shared/ui/glass';
-import { type StackRow, stackRows } from '../lib/stack-rows';
-
-function toggleHidden(photoId: string, hide: NonNullable<StackRow['hide']>) {
-  const store = usePhotoStore.getState();
-  if (hide.groupId) store.toggleGroup(photoId, hide.groupId);
-  else if (hide.index !== undefined) store.toggleStep(photoId, hide.index);
-}
+import { stackRows } from '../lib/stack-rows';
+import { chooseRow, toggleHidden } from '../model/rows';
+import { LayerStrip } from './layer-strip';
 
 /**
  * The photo's layers, floating over the left of the stage: a thumbnail
  * each (56 px), or with their names (264 px: the longest look's name fits
  * beside the row's buttons). Newest on top, the photo at
- * the bottom. A right-click offers what the layer keys do.
+ * the bottom. A right-click offers what the layer keys do. On a phone, a
+ * strip over the dock (`LayerStrip`).
  */
 export function LayerStack({
   photo,
@@ -62,23 +56,12 @@ export function LayerStack({
   const results = usePhotoStore((s) => s.results[photo.id]);
   const open = useBeginner((s) => s.stackOpen);
   const setOpen = useBeginner((s) => s.setStackOpen);
+  const phone = useIsPhone();
   const rows = stackRows(photo, results);
-  const replaying = useReplayStore((s) => s.photoId === photo.id);
-  const choose = (row: StackRow) => {
-    // A sample being replayed: the photo as it was when the layer came in.
-    const making = replaying ? projectMaking(photo.id) : null;
-    const { select } = row;
-    if (making && (select.kind === 'step' || select.kind === 'group')) {
-      const at = momentOf(
-        making,
-        select.kind === 'step'
-          ? { stepId: select.stepId }
-          : { groupId: select.groupId },
-      );
-      if (at >= 0) return showMoment(at);
-    }
-    usePhotoStore.getState().select(photo.id, select);
-  };
+  if (phone) {
+    return <LayerStrip photo={photo} rows={rows} className={className} />;
+  }
+  const choose = (row: (typeof rows)[number]) => chooseRow(photo, row);
 
   return (
     <nav

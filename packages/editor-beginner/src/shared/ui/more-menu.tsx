@@ -1,10 +1,12 @@
 'use client';
 
 import {
+  cn,
   LAYER_KEYS,
   msg,
   type Photo,
   runLayerAction,
+  useIsPhone,
   usePhotoStore,
   useT,
 } from '@photo/editor';
@@ -14,6 +16,7 @@ import {
   placedBox,
   type Step,
 } from '@photo/engine-director';
+import { Button } from '@photo/ui/components/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,9 +42,11 @@ import {
   SlidersHorizontalIcon,
   Trash2Icon,
 } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 
 import { useBeginner } from '../model/beginner';
 import { BarTile } from './glass';
+import { PhoneSheet } from './phone-sheet';
 
 const ALIGN: {
   how: Alignment;
@@ -56,14 +61,125 @@ const ALIGN: {
   { how: 'bottom', label: msg('Bottom'), icon: AlignEndHorizontalIcon },
 ];
 
+const align = (photo: Photo, step: Step, how: Alignment) =>
+  usePhotoStore
+    .getState()
+    .edit(photo.id, (now) => alignSteps(now, [step.id], how));
+
+/** A row of the phone's sheet: a whole line for a finger. */
+function SheetRow({
+  icon,
+  label,
+  destructive,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  destructive?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      onClick={onClick}
+      className={cn(
+        'h-12 w-full justify-start gap-3 rounded-[12px] px-3 text-sm font-normal whitespace-nowrap',
+        destructive && 'text-destructive',
+      )}
+    >
+      {icon}
+      {label}
+    </Button>
+  );
+}
+
+/**
+ * The ⋯ on a phone: the same actions in a sheet from the bottom, lining up
+ * as a row of icons.
+ */
+function MoreSheet({ photo, step }: { photo: Photo; step: Step | null }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const setSettings = useBeginner((s) => s.setSettings);
+  const act = (action: Parameters<typeof runLayerAction>[1]) => {
+    setOpen(false);
+    runLayerAction(photo.id, action);
+  };
+  const movable = step && placedBox(step);
+  return (
+    <>
+      <BarTile
+        label={t('More')}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+        icon={<EllipsisIcon className="size-4" />}
+      />
+      <PhoneSheet title={t('More')} open={open} onOpenChange={setOpen}>
+        {movable ? (
+          <section aria-label={t('Align on the photo')} className="mb-2">
+            <h3 className="px-1 pb-2 text-xs font-medium whitespace-nowrap text-muted-foreground">
+              {t('Align on the photo')}
+            </h3>
+            <div className="grid grid-cols-6 gap-1.5">
+              {ALIGN.map(({ how, label, icon: Icon }) => (
+                <Button
+                  key={how}
+                  variant="secondary"
+                  aria-label={t(label)}
+                  title={t(label)}
+                  onClick={() => align(photo, step, how)}
+                  className="h-11 rounded-[10px] px-0"
+                >
+                  <Icon />
+                </Button>
+              ))}
+            </div>
+          </section>
+        ) : null}
+        <SheetRow
+          icon={<ArrowUpIcon />}
+          label={t('Bring forward')}
+          onClick={() => act('up')}
+        />
+        <SheetRow
+          icon={<ArrowDownIcon />}
+          label={t('Send backward')}
+          onClick={() => act('down')}
+        />
+        <SheetRow
+          icon={<CopyIcon />}
+          label={t('Duplicate')}
+          onClick={() => act('duplicate')}
+        />
+        <SheetRow
+          icon={<Trash2Icon />}
+          label={t('Delete')}
+          destructive
+          onClick={() => act('delete')}
+        />
+        <SheetRow
+          icon={<SlidersHorizontalIcon />}
+          label={t('All settings')}
+          onClick={() => {
+            setOpen(false);
+            setSettings(true);
+          }}
+        />
+      </PhoneSheet>
+    </>
+  );
+}
+
 /**
  * The bar's ⋯: line the item up on the photo, move it up or down the
  * stack, duplicate or delete it (the layer keys' own actions, on the
- * selection), and every setting in a drawer.
+ * selection), and every setting in a drawer. On a phone, in a sheet.
  */
 export function MoreMenu({ photo, step }: { photo: Photo; step: Step | null }) {
   const t = useT();
+  const phone = useIsPhone();
   const setSettings = useBeginner((s) => s.setSettings);
+  if (phone) return <MoreSheet photo={photo} step={step} />;
   const act = (action: Parameters<typeof runLayerAction>[1]) =>
     runLayerAction(photo.id, action);
   const movable = step && placedBox(step);
@@ -90,13 +206,7 @@ export function MoreMenu({ photo, step }: { photo: Photo; step: Step | null }) {
                 {ALIGN.map(({ how, label, icon: Icon }) => (
                   <DropdownMenuItem
                     key={how}
-                    onClick={() =>
-                      usePhotoStore
-                        .getState()
-                        .edit(photo.id, (now) =>
-                          alignSteps(now, [step.id], how),
-                        )
-                    }
+                    onClick={() => align(photo, step, how)}
                   >
                     <Icon />
                     {t(label)}

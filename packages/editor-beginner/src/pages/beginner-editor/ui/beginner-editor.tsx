@@ -30,6 +30,10 @@ export type BeginnerEditorProps = {
  * Adjust and Crop rise over it), and the Add, Export and All settings
  * sheets. Every change is the
  * editor's own edit, as Pro makes it.
+ *
+ * On a phone, everything for the hand is at the bottom, under the photo:
+ * the dock across the screen, the layers as a strip over it, and the
+ * selection's bar over that (never beside the item, where a finger is).
  */
 export function BeginnerEditor({
   photoId,
@@ -58,25 +62,30 @@ export function BeginnerEditor({
         <BeginnerStage photo={photo} />
         <LayerStack
           photo={photo}
-          className="absolute top-4 left-4 max-h-[calc(100%-112px)]"
+          className="absolute top-4 left-4 max-h-[calc(100%-112px)] max-sm:inset-x-4 max-sm:top-auto max-sm:bottom-[78px]"
         />
         <Dock
           photoId={photoId}
-          className="absolute bottom-5 left-1/2 -translate-x-1/2"
+          className="absolute bottom-5 left-1/2 -translate-x-1/2 max-sm:inset-x-4 max-sm:bottom-4 max-sm:translate-x-0 max-sm:justify-between"
         />
-        {/* A tool's settings, where Looks and Adjust rise: 16 px over the dock. */}
+        {/*
+          A tool's settings, where Looks and Adjust rise: 16 px over the
+          dock. On a phone, every bar is here, over the layer strip.
+        */}
         <DockBar
           photo={photo}
-          className="absolute bottom-[90px] left-1/2 z-20 -translate-x-1/2"
+          className="absolute bottom-[90px] left-1/2 z-20 -translate-x-1/2 max-sm:bottom-[134px] max-sm:inset-x-4 max-sm:w-auto max-sm:max-w-none max-sm:translate-x-0"
         />
         {/*
           The view in the bottom-right corner, level with the dock; on a
           stage too narrow for both side by side (the dock with the AI's
-          orb is about 430 px, this bar 190), just above its line.
+          orb is about 430 px, this bar 190), just above its line; on a
+          phone-wide window, at the top, clear of the strip and the bars.
+          None for a finger: two fingers zoom.
         */}
         <ZoomBar
           photoId={photoId}
-          className="absolute right-5 bottom-[86px] @min-[56rem]:bottom-[25px]"
+          className="absolute right-5 bottom-[86px] @min-[56rem]:bottom-[25px] max-sm:top-3 max-sm:right-4 max-sm:bottom-auto pointer-coarse:hidden"
         />
         <AddSheet photoId={photoId} />
       </div>

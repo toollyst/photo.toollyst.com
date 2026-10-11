@@ -41,7 +41,8 @@ type TopBarProps = {
 /**
  * The editor's top bar: the studio's name (back Home), the photo's name in
  * the very middle, how fresh the last edit is, Export, Send feedback and
- * Settings.
+ * Settings. Taller for a finger; on a phone, only the studio's mark, Export
+ * and the icons (the photo's name is over the photo).
  */
 export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
   const t = useT();
@@ -56,7 +57,7 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
           : ({ '--top-bar-inset': `${inset}px` } as React.CSSProperties)
       }
       className={cn(
-        'relative flex h-12 shrink-0 items-center gap-3.5 border-b bg-sidebar pr-3.5 pl-[calc(var(--top-bar-inset,0px)+16px)] font-studio text-[13px]',
+        'relative flex h-12 shrink-0 items-center gap-3.5 border-b pointer-coarse:h-13 bg-sidebar pr-3.5 pl-[calc(var(--top-bar-inset,0px)+16px)] font-studio text-[13px]',
         className,
       )}
     >
@@ -67,7 +68,7 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
         className="flex shrink-0 items-center gap-[9px] rounded-md font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <AiMark />
-        {appConfig.name}
+        <span className="max-sm:hidden">{appConfig.name}</span>
       </button>
       <span className="flex-1" />
       {/*
@@ -76,11 +77,11 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
        */}
       <h1
         title={photo?.name}
-        className="pointer-events-none absolute inset-y-0 left-1/2 flex -translate-x-1/2 items-center font-normal whitespace-nowrap"
+        className="pointer-events-none absolute inset-y-0 left-1/2 flex -translate-x-1/2 items-center font-normal whitespace-nowrap max-sm:hidden"
       >
         {photo ? shortenMiddle(photo.name, 36) : null}
       </h1>
-      <span className="min-w-[17ch] text-right whitespace-nowrap text-muted-foreground">
+      <span className="min-w-[17ch] text-right whitespace-nowrap text-muted-foreground max-sm:hidden">
         {edited}
       </span>
       {actions}
@@ -90,8 +91,8 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
        */}
       <Separator orientation="vertical" className="my-3.5" />
       <div className="-mx-1 flex gap-0.5">
-        <FeedbackButton className="size-8 rounded-[10px] text-muted-foreground" />
-        <SettingsButton className="size-8 rounded-[10px] text-muted-foreground" />
+        <FeedbackButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-10" />
+        <SettingsButton className="size-8 rounded-[10px] text-muted-foreground pointer-coarse:size-10" />
       </div>
     </header>
   );

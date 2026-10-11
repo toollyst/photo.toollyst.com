@@ -12,6 +12,7 @@ import {
   saveProject,
   translate,
   useExportRequest,
+  useIsPhone,
   usePhotoStore,
   useT,
 } from '@photo/editor';
@@ -30,6 +31,8 @@ import {
 } from '@photo/ui/components/toggle-group';
 import { CopyIcon, DownloadIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+
+import { PhoneSheet } from '../../../shared/ui/phone-sheet';
 
 type Format = ImageFormat | 'pdf' | 'psd' | 'project';
 
@@ -228,15 +231,19 @@ function ExportPanel({
   );
 }
 
+/** Export on the top bar: taller for a finger. */
+const EXPORT_BUTTON = 'h-8 rounded-[9px] px-3.5 pointer-coarse:h-10';
+
 /**
  * Export, from the top bar: a format (each with what it is for), a size,
  * what the file will weigh, and Copy or Save…. The files are the ones
  * Download makes (`exportedFile`); a project file is saved where the person
- * picks.
+ * picks. On a phone, in a sheet from the bottom.
  */
 export function ExportButton({ photoId }: { photoId: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const phone = useIsPhone();
   // Asked for elsewhere (the leave guard's Export…): opens as if clicked.
   const asked = useExportRequest((s) => s.photoId === photoId);
   useEffect(() => {
@@ -244,15 +251,33 @@ export function ExportButton({ photoId }: { photoId: string }) {
     setOpen(true);
     useExportRequest.setState({ photoId: null });
   }, [asked]);
+  if (phone) {
+    return (
+      <>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+          className={EXPORT_BUTTON}
+        >
+          {t('Export')}
+        </Button>
+        <PhoneSheet title={t('Export')} open={open} onOpenChange={setOpen}>
+          <ExportPanel
+            photoId={photoId}
+            open={open}
+            onDone={() => setOpen(false)}
+          />
+        </PhoneSheet>
+      </>
+    );
+  }
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-[9px] px-3.5"
-          />
+          <Button variant="outline" size="sm" className={EXPORT_BUTTON} />
         }
       >
         {t('Export')}

@@ -28,7 +28,14 @@ import {
   TypeIcon,
   Undo2Icon,
 } from 'lucide-react';
-import { type ComponentType, Fragment, useEffect } from 'react';
+import {
+  type ComponentType,
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { AdjustPop } from '../../../features/adjust-pop';
 import { CropPop } from '../../../features/crop-pop';
@@ -146,29 +153,68 @@ const POPS: Record<DockPop, ComponentType<{ photo: Photo }>> = {
   crop: CropPop,
 };
 
+/** A tool's tile: taller for a finger, and on a phone a share of the width. */
+const TILE =
+  'size-[38px] pointer-coarse:h-11 pointer-coarse:w-10 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1';
+
 /** The glass a popover over the dock is made of, rising from its icon. */
 const POP_GLASS =
   'w-auto max-w-[calc(100vw-32px)] gap-0 overflow-visible rounded-[22px] bg-glass px-4 pt-3.5 pb-3 text-foreground shadow-2xl ring-1 ring-border backdrop-blur-[40px] backdrop-saturate-[1.8] data-open:duration-300 data-open:ease-[cubic-bezier(0.2,0.9,0.25,1.12)] data-[side=top]:slide-in-from-bottom-2 motion-reduce:animate-none';
 
-/** The popover's point, down to the icon it rises from. */
-const PopArrow = () => (
-  <svg
-    aria-hidden="true"
-    width="26"
-    height="11"
-    viewBox="0 0 26 11"
-    className="absolute top-full left-1/2 -mt-px -ml-[13px] fill-glass"
-  >
-    <path d="M0 0h26c-4 0-6.4 1.8-8.7 5.1l-2.1 3.2a2.6 2.6 0 0 1-4.4 0L8.7 5.1C6.4 1.8 4 0 0 0z" />
-  </svg>
-);
+/**
+ * The popover's point, down to the icon it rises from: in the middle, or
+ * over the icon when the popover moved over to stay on a narrow screen.
+ */
+function PopArrow({ pop }: { pop: DockPop }) {
+  const ref = useRef<SVGSVGElement>(null);
+  const [left, setLeft] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const popup = ref.current?.parentElement;
+      const icon = document.querySelector(`[data-dock-pop="${pop}"]`);
+      if (!popup || !icon) return;
+      const from = popup.getBoundingClientRect();
+      const to = icon.getBoundingClientRect();
+      // Kept off the popover's rounded corners.
+      const x = Math.min(
+        Math.max(to.left + to.width / 2 - from.left, 30),
+        from.width - 30,
+      );
+      setLeft(Math.abs(x - from.width / 2) < 1 ? null : x);
+    };
+    measure();
+    // Again once it has risen: it grows into place.
+    const popup = ref.current?.parentElement;
+    popup?.addEventListener('animationend', measure);
+    window.addEventListener('resize', measure);
+    return () => {
+      popup?.removeEventListener('animationend', measure);
+      window.removeEventListener('resize', measure);
+    };
+  }, [pop]);
+  return (
+    <svg
+      ref={ref}
+      aria-hidden="true"
+      width="26"
+      height="11"
+      viewBox="0 0 26 11"
+      style={left === null ? undefined : { left }}
+      className="absolute top-full left-1/2 -mt-px -ml-[13px] fill-glass"
+    >
+      <path d="M0 0h26c-4 0-6.4 1.8-8.7 5.1l-2.1 3.2a2.6 2.6 0 0 1-4.4 0L8.7 5.1C6.4 1.8 4 0 0 0z" />
+    </svg>
+  );
+}
 
 /**
  * The dock under the photo, in groups past dividers: select and the hand
  * (it moves the view), then add, text, looks, adjust and crop, then Undo and
  * Redo, then what the distribution puts at its end (the AI's orb on
  * desktop). Each has its key, as its tooltip says. Looks, Adjust and Crop
- * open a popover right above their icon, one at a time.
+ * open a popover right above their icon, one at a time. A finger has no
+ * hand tool: two fingers move and zoom the view. Taller tiles for a
+ * finger; on a phone the tiles share the screen's width.
  */
 export function Dock({
   photoId,
@@ -226,8 +272,11 @@ export function Dock({
               shortcut,
               pressed: pressed(id),
               icon: <Icon className="size-[18px]" />,
-              className:
-                'size-[38px] aria-pressed:bg-brand/20 aria-pressed:text-foreground',
+              className: cn(
+                TILE,
+                'aria-pressed:bg-brand/20 aria-pressed:text-foreground',
+                id === 'hand' && 'pointer-coarse:hidden',
+              ),
             };
             if (!isPop(id)) {
               return (
@@ -247,7 +296,9 @@ export function Dock({
                   else closePop(photoId);
                 }}
               >
-                <PopoverTrigger render={<BarTile {...tile} />} />
+                <PopoverTrigger
+                  render={<BarTile {...tile} data-dock-pop={id} />}
+                />
                 <PopoverContent
                   side="top"
                   sideOffset={16}
@@ -255,7 +306,7 @@ export function Dock({
                   className={POP_GLASS}
                 >
                   {photo ? <Pop photo={photo} /> : null}
-                  <PopArrow />
+                  <PopArrow pop={id} />
                 </PopoverContent>
               </Popover>
             );
@@ -269,7 +320,7 @@ export function Dock({
         disabled={!canUndo}
         onClick={() => usePhotoStore.getState().undo(photoId)}
         icon={<Undo2Icon className="size-[18px]" />}
-        className="size-[38px]"
+        className={TILE}
       />
       <BarTile
         label={t('Redo')}
@@ -277,7 +328,7 @@ export function Dock({
         disabled={!canRedo}
         onClick={() => usePhotoStore.getState().redo(photoId)}
         icon={<Redo2Icon className="size-[18px]" />}
-        className="size-[38px]"
+        className={TILE}
       />
       {placeFilled('dock-end') ? <BarSeparator /> : null}
       <Place name="dock-end" photoId={photoId} />

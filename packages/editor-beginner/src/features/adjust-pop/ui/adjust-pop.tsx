@@ -129,7 +129,8 @@ export function AdjustPop({ photo }: { photo: Photo }) {
       <div
         role="toolbar"
         aria-label={t('Adjust')}
-        className="flex justify-between"
+        // Edge to edge of the popover when a phone has no room for them all.
+        className="-mx-4 flex justify-between gap-1 overflow-x-auto px-4 py-0.5 scrollbar-none"
       >
         <button
           type="button"

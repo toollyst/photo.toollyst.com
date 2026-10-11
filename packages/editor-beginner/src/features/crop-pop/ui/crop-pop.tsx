@@ -42,7 +42,8 @@ const signedDegrees = (value: number) =>
 
 /**
  * Cropping, over the dock: each ratio as its own shape, a quarter turn and
- * a mirror, and straightening on a ruler. The frame is on the photo.
+ * a mirror, and straightening on a ruler. The frame is on the photo. On a
+ * phone the shapes take the row, the turn and the mirror go under them.
  */
 export function CropPop({ photo }: { photo: Photo }) {
   const t = useT();
@@ -73,11 +74,11 @@ export function CropPop({ photo }: { photo: Photo }) {
 
   return (
     <div className="flex w-[448px] max-w-full flex-col gap-2.5">
-      <div className="flex items-center justify-center">
+      <div className="flex flex-wrap items-center justify-center">
         <div
           role="toolbar"
           aria-label={t('Shape')}
-          className="flex gap-0.5 overflow-x-auto scrollbar-none"
+          className="flex gap-0.5 overflow-x-auto scrollbar-none max-sm:w-full max-sm:justify-between"
         >
           {ratios.map(({ id, name, shape }) => {
             const on = aspect === id;
@@ -115,7 +116,7 @@ export function CropPop({ photo }: { photo: Photo }) {
         </div>
         <span
           aria-hidden="true"
-          className="mx-2 h-[30px] w-px shrink-0 bg-foreground/15"
+          className="mx-2 h-[30px] w-px shrink-0 bg-foreground/15 max-sm:hidden"
         />
         <button
           type="button"

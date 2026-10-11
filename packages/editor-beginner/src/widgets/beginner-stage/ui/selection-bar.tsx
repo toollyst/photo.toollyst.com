@@ -5,6 +5,7 @@ import {
   groupBounds,
   type Photo,
   type StageEdit,
+  useIsPhone,
 } from '@photo/editor';
 import type { Rect } from '@photo/engine';
 import { BOARD_TOOL } from '@photo/engine-director';
@@ -77,7 +78,8 @@ function boxOf(
 /**
  * The bar for what is selected, floating beside it over the photo: under
  * it, or over it near the bottom; the photo's own bar at the top of the
- * photo. Which bar is the registered bars' choice (`layerBarFor`).
+ * photo. Which bar is the registered bars' choice (`layerBarFor`). Not on a
+ * phone: there every bar is under the photo (`DockBar`).
  */
 export function SelectionBar({
   photo,
@@ -87,8 +89,9 @@ export function SelectionBar({
   edit: StageEdit;
 }) {
   const { ref, shift } = useKeptOnStage();
+  const phone = useIsPhone();
   const target = barTarget(photo);
-  if (target === undefined) return null;
+  if (target === undefined || phone) return null;
   const bar = layerBarFor(target, photo);
   // A bar over the dock is the dock's (`DockBar`).
   if (!bar || bar.at === 'dock') return null;
