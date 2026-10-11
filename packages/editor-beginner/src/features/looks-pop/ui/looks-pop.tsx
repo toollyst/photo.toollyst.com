@@ -41,7 +41,7 @@ function LookTile({
       type="button"
       aria-pressed={selected}
       onClick={onPick}
-      className="flex min-w-[52px] shrink-0 snap-start flex-col items-center gap-1.5 rounded-xl text-[11px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-foreground"
+      className="flex w-16 shrink-0 snap-start flex-col items-center gap-1.5 rounded-xl text-[11px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-foreground"
     >
       <span
         className={cn(
@@ -56,7 +56,12 @@ function LookTile({
           <Skeleton className="absolute inset-0 rounded-none" />
         )}
       </span>
-      <span className="whitespace-nowrap">
+      {/*
+       * Every look as wide as the next, so the photos sit evenly apart; a
+       * long name takes a second line, and every name keeps room for two so
+       * the photos stay in a row.
+       */}
+      <span className="min-h-[2lh] w-full text-center leading-tight text-balance [overflow-wrap:anywhere]">
         {look ? t(look.name) : t('Original')}
       </span>
     </button>

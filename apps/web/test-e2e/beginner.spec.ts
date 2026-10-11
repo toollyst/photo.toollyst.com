@@ -131,6 +131,21 @@ test('Looks rise over the dock: one goes on the photo, Strength softens it, Orig
   });
   expect(insets.start).toBeGreaterThanOrEqual(12);
   expect(insets.end).toBeGreaterThanOrEqual(12);
+  // Every look the same width apart, the photos in one line, whatever
+  // their names (a long one takes a second line).
+  const photos = await original.evaluate((tile) =>
+    [...(tile.parentElement?.children ?? [])].map((each) => {
+      const box = (
+        each.firstElementChild as HTMLElement
+      ).getBoundingClientRect();
+      return { left: box.left, top: box.top };
+    }),
+  );
+  const steps = photos
+    .slice(1)
+    .map((each, index) => Math.round(each.left - (photos[index]?.left ?? 0)));
+  expect(new Set(steps).size).toBe(1);
+  expect(new Set(photos.map((each) => Math.round(each.top))).size).toBe(1);
   // No Strength without a look: it would change nothing.
   const strength = pop.getByRole('slider', { name: 'Strength' });
   await expect(strength).toHaveCount(0);
