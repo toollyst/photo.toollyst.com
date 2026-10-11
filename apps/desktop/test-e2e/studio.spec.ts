@@ -116,12 +116,31 @@ test('an opened photo shows in the Beginner editor, the AI at the dock’s end',
   );
   await expect(layerRows(page)).toHaveCount(1);
   const dock = page.getByRole('toolbar', { name: 'Tools' });
-  for (const name of ['Select', 'Add', 'Text', 'Looks', 'Adjust', 'Crop']) {
+  for (const name of [
+    'Select',
+    'Hand tool',
+    'Add',
+    'Text',
+    'Looks',
+    'Adjust',
+    'Crop',
+  ]) {
     await expect(dock.getByRole('button', { name, exact: true })).toBeVisible();
   }
   await expect(dock.getByRole('button').last()).toHaveAccessibleName(
     'AI · not connected',
   );
+  // The AI is a group of its own, past Undo and Redo.
+  const end = await dock.evaluate((bar) =>
+    [...bar.children]
+      .slice(-3)
+      .map((child) =>
+        child.getAttribute('aria-hidden') === 'true'
+          ? '|'
+          : child.getAttribute('aria-label'),
+      ),
+  );
+  expect(end).toEqual(['Redo', '|', 'AI · not connected']);
   await dock.getByRole('button').last().click();
   const ai = page.getByRole('dialog', { name: 'AI' });
   await expect(ai).toContainText('No AI connected');

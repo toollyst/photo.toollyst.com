@@ -7,15 +7,9 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@photo/ui/components/tooltip';
-import { HandIcon, ZoomInIcon, ZoomOutIcon } from 'lucide-react';
+import { ZoomInIcon, ZoomOutIcon } from 'lucide-react';
 
-import { useBeginner } from '../../../shared/model/beginner';
-import {
-  BarChip,
-  BarSeparator,
-  BarTile,
-  GlassBar,
-} from '../../../shared/ui/glass';
+import { BarChip, BarTile, GlassBar } from '../../../shared/ui/glass';
 
 /** A scale as a zoom level: 100%, 6.3%, 3200%. */
 export const zoomPercent = (scale: number) => {
@@ -30,7 +24,7 @@ const WIDEST = zoomPercent(MAX);
 
 /**
  * The view, in a corner of the stage: zoom out, the level (a click fits the
- * photo again), zoom in, and the hand that moves the view.
+ * photo again) and zoom in. The hand that moves the view is in the dock.
  */
 export function ZoomBar({
   photoId,
@@ -41,7 +35,6 @@ export function ZoomBar({
 }) {
   const t = useT();
   const scale = useStageView((s) => s.scales[photoId] ?? 1);
-  const hand = useBeginner((s) => s.hand || s.spaceHand);
   const level = zoomPercent(scale);
   return (
     <GlassBar label={t('Zoom')} className={className}>
@@ -85,17 +78,6 @@ export function ZoomBar({
         disabled={scale >= MAX / 1.001}
         onClick={() => zoomStage(photoId, 'in')}
         icon={<ZoomInIcon className="size-[18px]" />}
-      />
-      <BarSeparator />
-      <BarTile
-        label={t('Hand: drag to move the view')}
-        shortcut="H"
-        pressed={hand}
-        onClick={() => {
-          const view = useBeginner.getState();
-          view.setHand(!view.hand);
-        }}
-        icon={<HandIcon className="size-[18px]" />}
       />
     </GlassBar>
   );

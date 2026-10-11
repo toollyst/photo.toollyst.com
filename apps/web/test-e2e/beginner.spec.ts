@@ -268,6 +268,34 @@ test('the layer stack selects, names, hides and offers the layer keys on a right
   await expect(layerRows).toHaveCount(2);
 });
 
+test('the dock: Select and the hand, then the tools, then Undo and Redo, each group apart', async ({
+  page,
+}) => {
+  const { dock } = ui(page);
+  const row = await dock.evaluate((bar) =>
+    [...bar.children].map((child) =>
+      child.getAttribute('aria-hidden') === 'true'
+        ? '|'
+        : child.getAttribute('aria-label'),
+    ),
+  );
+  expect(row).toEqual([
+    'Select',
+    'Hand tool',
+    '|',
+    'Add',
+    'Text',
+    'Looks',
+    'Adjust',
+    'Crop',
+    '|',
+    'Undo',
+    'Redo',
+  ]);
+  // The view's bar only zooms.
+  await expect(viewBar(page).getByRole('button')).toHaveCount(3);
+});
+
 test('Undo and Redo, on the dock and with the keys', async ({ page }) => {
   const { dock, layerRows } = ui(page);
   await page.keyboard.press('t');
@@ -576,9 +604,7 @@ test('the hand moves the view and never selects or edits', async ({ page }) => {
   await page.keyboard.press('t');
   await expect(selectionBar).toHaveAttribute('data-bar', 'text');
   const before = await textStep(page);
-  const hand = viewBar(page).getByRole('button', {
-    name: 'Hand: drag to move the view',
-  });
+  const hand = dock.getByRole('button', { name: 'Hand tool' });
   await hand.click();
   await expect(hand).toHaveAttribute('aria-pressed', 'true');
   await expect(dock.getByRole('button', { name: 'Select' })).toHaveAttribute(
@@ -618,9 +644,9 @@ test('the view keys: ⌘+, ⌘−, ⌘0, H and Space, never while typing', async
   page,
 }) => {
   await openLarge(page);
-  const hand = viewBar(page).getByRole('button', {
-    name: 'Hand: drag to move the view',
-  });
+  const { dock } = ui(page);
+  const hand = dock.getByRole('button', { name: 'Hand tool' });
+  const select = dock.getByRole('button', { name: 'Select' });
   await page.keyboard.press('ControlOrMeta+=');
   await expect.poll(() => levelOf(page)).toBe('33%');
   await page.keyboard.press('ControlOrMeta+=');
@@ -637,6 +663,7 @@ test('the view keys: ⌘+, ⌘−, ⌘0, H and Space, never while typing', async
   await page.keyboard.down('Space');
   await expect(page.getByTestId('stage-hand')).toBeVisible();
   await expect(hand).toHaveAttribute('aria-pressed', 'true');
+  await expect(select).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.up('Space');
   await expect(page.getByTestId('stage-hand')).toHaveCount(0);
 

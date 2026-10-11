@@ -4,6 +4,7 @@ import type { Messages } from './messages';
 export const editorBeginner: Messages = {
   // widgets/dock
   Select: '선택',
+  'Hand tool': '손 도구',
   Add: '추가',
   Redo: '다시 실행',
 
@@ -13,7 +14,6 @@ export const editorBeginner: Messages = {
   'Zoom in': '확대',
   'Fit on screen': '화면에 맞추기',
   '{level}, fit on screen': '{level}, 화면에 맞추기',
-  'Hand: drag to move the view': '손: 드래그하여 화면 이동',
 
   // widgets/layer-stack
   'Show thumbnails only': '썸네일만 보기',

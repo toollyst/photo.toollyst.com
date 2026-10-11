@@ -8,6 +8,7 @@ import {
   msg,
   type Photo,
   Place,
+  placeFilled,
   usePhotoStore,
   useT,
 } from '@photo/editor';
@@ -18,6 +19,7 @@ import {
 } from '@photo/ui/components/popover';
 import {
   CropIcon,
+  HandIcon,
   MousePointer2Icon,
   PlusIcon,
   Redo2Icon,
@@ -26,7 +28,7 @@ import {
   TypeIcon,
   Undo2Icon,
 } from 'lucide-react';
-import { type ComponentType, useEffect } from 'react';
+import { type ComponentType, Fragment, useEffect } from 'react';
 
 import { AdjustPop } from '../../../features/adjust-pop';
 import { CropPop } from '../../../features/crop-pop';
@@ -41,26 +43,39 @@ import { type DockPop, useBeginner } from '../../../shared/model/beginner';
 import { BarSeparator, BarTile, GlassBar } from '../../../shared/ui/glass';
 
 type DockAction = {
-  id: 'select' | 'add' | 'text' | 'looks' | 'adjust' | 'crop';
+  id: 'select' | 'hand' | 'add' | 'text' | 'looks' | 'adjust' | 'crop';
   label: string;
   /** Shown in the tooltip; the dock's keys are these, without ⌘. */
   shortcut?: string;
   icon: typeof PlusIcon;
 };
 
-const ACTIONS: DockAction[] = [
-  {
-    id: 'select',
-    label: msg('Select'),
-    shortcut: 'V',
-    icon: MousePointer2Icon,
-  },
-  { id: 'add', label: msg('Add'), shortcut: '+', icon: PlusIcon },
-  { id: 'text', label: msg('Text'), shortcut: 'T', icon: TypeIcon },
-  { id: 'looks', label: msg('Looks'), shortcut: 'L', icon: SparklesIcon },
-  { id: 'adjust', label: msg('Adjust'), icon: SlidersHorizontalIcon },
-  { id: 'crop', label: msg('Crop'), shortcut: 'C', icon: CropIcon },
+/** The dock's tools, in groups apart: pointing (select, the hand), then making. */
+const GROUPS: DockAction[][] = [
+  [
+    {
+      id: 'select',
+      label: msg('Select'),
+      shortcut: 'V',
+      icon: MousePointer2Icon,
+    },
+    {
+      id: 'hand',
+      label: msg('Hand tool'),
+      shortcut: 'H',
+      icon: HandIcon,
+    },
+  ],
+  [
+    { id: 'add', label: msg('Add'), shortcut: '+', icon: PlusIcon },
+    { id: 'text', label: msg('Text'), shortcut: 'T', icon: TypeIcon },
+    { id: 'looks', label: msg('Looks'), shortcut: 'L', icon: SparklesIcon },
+    { id: 'adjust', label: msg('Adjust'), icon: SlidersHorizontalIcon },
+    { id: 'crop', label: msg('Crop'), shortcut: 'C', icon: CropIcon },
+  ],
 ];
+
+const ACTIONS = GROUPS.flat();
 
 /** The dock's keys, for Settings › Keys. */
 export const DOCK_KEYS: KeyRow[] = ACTIONS.flatMap(({ label, shortcut }) =>
@@ -73,6 +88,8 @@ function actionOf(event: KeyboardEvent): DockAction['id'] | null {
   switch (event.key.toLowerCase()) {
     case 'v':
       return 'select';
+    case 'h':
+      return 'hand';
     case '+':
     case '=':
       return 'add';
@@ -89,7 +106,12 @@ function actionOf(event: KeyboardEvent): DockAction['id'] | null {
 
 function run(photoId: string, id: DockAction['id']) {
   const view = useBeginner.getState();
-  // Every tool puts the hand down.
+  // The hand is picked up or put down, and leaves the rest as it is.
+  if (id === 'hand') {
+    view.setHand(!view.hand);
+    return;
+  }
+  // Every other tool puts the hand down.
   view.setHand(false);
   if (isPop(id)) {
     togglePop(photoId, id);
@@ -142,8 +164,9 @@ const PopArrow = () => (
 );
 
 /**
- * The dock under the photo: select, add, text, looks, adjust and crop, then
- * Undo and Redo, then what the distribution puts at its end (the AI's orb on
+ * The dock under the photo, in groups past dividers: select and the hand
+ * (it moves the view), then add, text, looks, adjust and crop, then Undo and
+ * Redo, then what the distribution puts at its end (the AI's orb on
  * desktop). Each has its key, as its tooltip says. Looks, Adjust and Crop
  * open a popover right above their icon, one at a time.
  */
@@ -158,7 +181,7 @@ export function Dock({
   const sheet = useBeginner((s) => s.sheet);
   const panel = useBeginner((s) => s.panel);
   const pop = useBeginner((s) => s.pop);
-  const hand = useBeginner((s) => s.hand);
+  const hand = useBeginner((s) => s.hand || s.spaceHand);
   const photo = usePhotoStore((s) => s.photos[photoId]);
   const canUndo = usePhotoStore((s) => !!s.undoStack[photoId]?.length);
   const canRedo = usePhotoStore((s) => !!s.redoStack[photoId]?.length);
@@ -170,6 +193,8 @@ export function Dock({
       const id = actionOf(event);
       if (!id) return;
       event.preventDefault();
+      // A held H would pick the hand up and put it down again and again.
+      if (id === 'hand' && event.repeat) return;
       run(photoId, id);
     };
     document.addEventListener('keydown', onKeyDown);
@@ -179,57 +204,64 @@ export function Dock({
   const pressed = (id: DockAction['id']) =>
     id === 'select'
       ? !sheet && !panel && !pop && !hand
-      : id === 'add'
-        ? sheet === id
-        : isPop(id)
-          ? pop === id
-          : false;
+      : id === 'hand'
+        ? hand
+        : id === 'add'
+          ? sheet === id
+          : isPop(id)
+            ? pop === id
+            : false;
 
   return (
     <GlassBar
       label={t('Tools')}
       className={cn('h-[54px] gap-1 rounded-2xl px-2', className)}
     >
-      {ACTIONS.map(({ id, label, shortcut, icon: Icon }) => {
-        const tile = {
-          label: t(label),
-          shortcut,
-          pressed: pressed(id),
-          icon: <Icon className="size-[18px]" />,
-          className:
-            'size-[38px] aria-pressed:bg-brand/20 aria-pressed:text-foreground',
-        };
-        if (!isPop(id)) {
-          return (
-            <BarTile key={id} {...tile} onClick={() => run(photoId, id)} />
-          );
-        }
-        const Pop = POPS[id];
-        return (
-          <Popover
-            key={id}
-            open={pop === id}
-            onOpenChange={(open, details) => {
-              // It stays while the photo is worked on: its icon, Escape or
-              // another tool closes it.
-              if (details.reason === 'outside-press') return;
-              if (open) openPop(photoId, id);
-              else closePop(photoId);
-            }}
-          >
-            <PopoverTrigger render={<BarTile {...tile} />} />
-            <PopoverContent
-              side="top"
-              sideOffset={16}
-              aria-label={t(label)}
-              className={POP_GLASS}
-            >
-              {photo ? <Pop photo={photo} /> : null}
-              <PopArrow />
-            </PopoverContent>
-          </Popover>
-        );
-      })}
+      {GROUPS.map((group, index) => (
+        <Fragment key={group[0]?.id}>
+          {index > 0 ? <BarSeparator /> : null}
+          {group.map(({ id, label, shortcut, icon: Icon }) => {
+            const tile = {
+              label: t(label),
+              shortcut,
+              pressed: pressed(id),
+              icon: <Icon className="size-[18px]" />,
+              className:
+                'size-[38px] aria-pressed:bg-brand/20 aria-pressed:text-foreground',
+            };
+            if (!isPop(id)) {
+              return (
+                <BarTile key={id} {...tile} onClick={() => run(photoId, id)} />
+              );
+            }
+            const Pop = POPS[id];
+            return (
+              <Popover
+                key={id}
+                open={pop === id}
+                onOpenChange={(open, details) => {
+                  // It stays while the photo is worked on: its icon, Escape or
+                  // another tool closes it.
+                  if (details.reason === 'outside-press') return;
+                  if (open) openPop(photoId, id);
+                  else closePop(photoId);
+                }}
+              >
+                <PopoverTrigger render={<BarTile {...tile} />} />
+                <PopoverContent
+                  side="top"
+                  sideOffset={16}
+                  aria-label={t(label)}
+                  className={POP_GLASS}
+                >
+                  {photo ? <Pop photo={photo} /> : null}
+                  <PopArrow />
+                </PopoverContent>
+              </Popover>
+            );
+          })}
+        </Fragment>
+      ))}
       <BarSeparator />
       <BarTile
         label={t('Undo')}
@@ -247,6 +279,7 @@ export function Dock({
         icon={<Redo2Icon className="size-[18px]" />}
         className="size-[38px]"
       />
+      {placeFilled('dock-end') ? <BarSeparator /> : null}
       <Place name="dock-end" photoId={photoId} />
     </GlassBar>
   );

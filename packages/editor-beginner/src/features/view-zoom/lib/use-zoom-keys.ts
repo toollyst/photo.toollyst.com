@@ -28,8 +28,8 @@ const spaceIsFree = (target: EventTarget | null) =>
 
 /**
  * The view's keys while the photo is open: ⌘+ and ⌘− zoom a level in and
- * out and ⌘0 fits, in place of the browser's own zoom; H picks the hand or
- * puts it down; holding Space gives the hand. None while typing.
+ * out and ⌘0 fits, in place of the browser's own zoom; holding Space gives
+ * the hand (H, the dock's, picks it up). None while typing.
  */
 export function useZoomKeys(photoId: string) {
   useEffect(() => {
@@ -44,11 +44,6 @@ export function useZoomKeys(photoId: string) {
       }
       if (isModKey(event) || event.altKey) return;
       const view = useBeginner.getState();
-      if (event.key === 'h' || event.key === 'H') {
-        event.preventDefault();
-        if (!event.repeat) view.setHand(!view.hand);
-        return;
-      }
       if (event.key !== ' ') return;
       if (!view.spaceHand && !spaceIsFree(event.target)) return;
       event.preventDefault();

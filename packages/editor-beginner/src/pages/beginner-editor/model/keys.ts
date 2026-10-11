@@ -6,7 +6,7 @@ import { DOCK_KEYS } from '../../../widgets/dock';
 export const BEGINNER_KEYS: KeyGroup[] = [
   {
     name: msg('Tools'),
-    keys: [...DOCK_KEYS, { what: msg('Hand'), key: 'H' }],
+    keys: DOCK_KEYS,
   },
   {
     name: msg('View'),
