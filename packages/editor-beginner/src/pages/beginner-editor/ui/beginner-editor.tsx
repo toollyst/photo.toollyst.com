@@ -48,8 +48,9 @@ export function BeginnerEditor({
 
   return (
     <div
+      // Two quick taps on Undo or a tile never zoom the page (iOS).
       className={cn(
-        'flex min-h-0 flex-1 flex-col bg-background font-studio text-foreground',
+        'flex min-h-0 flex-1 touch-manipulation flex-col bg-background font-studio text-foreground',
         className,
       )}
     >
