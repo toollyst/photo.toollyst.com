@@ -1,6 +1,5 @@
 import type { AreaOp, AreaShape } from '../core/area';
 import type { LayerData, Size } from '../core/types';
-import type { ModelAbilities } from '../models/catalog';
 import type { TraceSettings } from '../trace/settings';
 import type { CanvasLimit } from './canvas';
 
@@ -220,17 +219,10 @@ export type WorkerRequest =
    * replies with an AreaReport, or null when the area is empty.
    */
   | { type: 'area'; id: number; photoId: string; area: AreaJob }
-  /**
-   * The answer to a `model` message: the model the item runs with here and
-   * its files' bytes (transferred), or why there are none.
-   */
-  | {
-      type: 'model';
-      id: number;
-      model?: string;
-      files?: ArrayBuffer[];
-      error?: string;
-    }
+  /** The answer to `model-port`: the layers' port to the model worker. */
+  | { type: 'model-port'; port: MessagePort }
+  /** The model worker stopped: what was asked of it fails. */
+  | { type: 'models-lost' }
   /** Drops an item's model (removed or updated): the next use asks again. */
   | { type: 'forget-model'; item: string }
   /**
@@ -261,7 +253,7 @@ export type WorkerMessage =
     }
   | { type: 'reply'; id: number; value?: unknown; error?: string }
   /**
-   * A layer needs an item's model: the main thread, which keeps the models,
-   * answers with a `model` request. `can` is what this worker can run.
+   * A layer needs a model: the main thread starts the model worker, if it
+   * has not yet, and answers with a `model-port` request.
    */
-  | { type: 'model'; id: number; item: string; can: ModelAbilities };
+  | { type: 'model-port' };

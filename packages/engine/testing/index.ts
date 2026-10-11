@@ -51,14 +51,23 @@ export function standInLandmarks(faces: StandInFace[]) {
 export const FACE_RUNTIME_URLS =
   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@*/**';
 
-/** The MediaPipe runtime as a module that finds these faces in any picture. */
-export const standInRuntime = (faces: StandInFace[]) => `
+/**
+ * The MediaPipe runtime as a module that finds these faces in any picture;
+ * each look holds its thread `hold` ms, as the model does.
+ */
+export const standInRuntime = (faces: StandInFace[], hold = 0) => `
 const faces = ${JSON.stringify(standInLandmarks(faces))};
 export const FilesetResolver = { async forVisionTasks() { return {}; } };
 export const FaceLandmarker = {
   async createFromOptions(_fileset, options) {
     if (!options.baseOptions.modelAssetBuffer.length) throw new Error('no model');
-    return { detect: () => ({ faceLandmarks: faces }) };
+    return {
+      detect: () => {
+        const until = Date.now() + ${hold};
+        while (Date.now() < until) {}
+        return { faceLandmarks: faces };
+      },
+    };
   },
 };`;
 

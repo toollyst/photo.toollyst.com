@@ -1,15 +1,16 @@
 import type { ModelAbilities } from '../models/catalog';
-import type { WorkerMessage } from './protocol';
+import type { ModelWorkerMessage } from './protocol';
 
 /*
- * Worker only. Models' files, asked of the main thread, which downloads them
- * once, checks them and keeps them on the device (the editor's model store).
- * Each item's files are asked for once while the worker lives.
+ * Model worker only. Models' files, asked of the main thread, which
+ * downloads them once, checks them and keeps them on the device (the
+ * editor's model store). Each item's files are asked for once while the
+ * worker lives.
  */
 
 type Answer = { model: string; files: Uint8Array[] };
 
-let post: ((message: WorkerMessage) => void) | null = null;
+let post: ((message: ModelWorkerMessage) => void) | null = null;
 let nextId = 1;
 const waiting = new Map<
   number,
@@ -18,7 +19,7 @@ const waiting = new Map<
 const loaded = new Map<string, Promise<Answer>>();
 
 /** Set by the worker: how messages reach the main thread. */
-export function connectModels(send: (message: WorkerMessage) => void) {
+export function connectModels(send: (message: ModelWorkerMessage) => void) {
   post = send;
 }
 

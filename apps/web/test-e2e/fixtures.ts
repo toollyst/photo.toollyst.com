@@ -381,14 +381,27 @@ async function keepModelFiles(page: Page, files: KeptFile[]) {
   }, files);
 }
 
+/** Where a held model run says it started and ended (`/started`, `/ended`). */
+export const HELD_RUN = 'https://held-run.test';
+
 /**
  * A stand-in for ONNX Runtime Web (jsDelivr) for the models it runs. The
  * subject models call the left half of the picture the subject; the remove
  * model fills the hole with the average color around it; the upscale models
  * draw each pixel as a block (nearest neighbour); the denoise model blurs
- * each tile. `delay` holds the runtime back.
+ * each tile. `delay` holds the runtime back; `hold` makes each run hold its
+ * thread that long, as a model on the CPU does, and tell when it starts and
+ * ends (`HELD_RUN`).
  */
-async function standInOnnx(page: Page, delay = 0) {
+async function standInOnnx(page: Page, delay = 0, hold = 0) {
+  if (hold) {
+    await page.context().route(`${HELD_RUN}/**`, (route) =>
+      route.fulfill({
+        status: 204,
+        headers: { 'Access-Control-Allow-Origin': '*' },
+      }),
+    );
+  }
   await page
     .context()
     .route(
@@ -471,7 +484,19 @@ async function standInOnnx(page: Page, delay = 0) {
               const id = new TextDecoder().decode(model.subarray(0, 64)).replace(/\\0[\\s\\S]*$/, '');
               const found = MODELS[id];
               if (!found) throw new Error('no model');
-              return { ...found, run: async (feeds) => found.run(feeds) };
+              return {
+                ...found,
+                run: async (feeds) => {
+                  if (${hold}) {
+                    // Waited for: a worker sends it only once its thread is free.
+                    await fetch('${HELD_RUN}/started').catch(() => {});
+                    const until = Date.now() + ${hold};
+                    while (Date.now() < until) {}
+                    fetch('${HELD_RUN}/ended').catch(() => {});
+                  }
+                  return found.run(feeds);
+                },
+              };
             },
           };`,
         });
@@ -482,13 +507,13 @@ async function standInOnnx(page: Page, delay = 0) {
 /**
  * The subject model, kept on the device (both of the item's models, see
  * `keepModelFiles`), over the stand-in runtime. `fail` keeps nothing and
- * fails the download instead.
+ * fails the download instead; `hold` makes each run hold its thread.
  */
 export async function stubCutoutModel(
   page: Page,
-  { delay = 0, fail = false } = {},
+  { delay = 0, fail = false, hold = 0 } = {},
 ) {
-  await standInOnnx(page, delay);
+  await standInOnnx(page, delay, hold);
   if (fail) {
     // A download that arrives broken (not the file the catalog names): it
     // fails the check, as a dropped connection does, without the browser's
@@ -540,14 +565,19 @@ export async function stubDenoiseModel(page: Page) {
  * `size` wide, its kept points on an oval outline, eyes, lips and nose (the
  * rest of the 478 at its middle). The model file is kept as a past download
  * left it (`keepModelFiles`), so nothing downloads; a download would be
- * counted in `downloads`. Call before the page opens.
+ * counted in `downloads`. `hold` makes each look hold its thread that long,
+ * as the model does. Call before the page opens.
  */
-export async function stubFaceModel(page: Page, faces: StandInFace[]) {
+export async function stubFaceModel(
+  page: Page,
+  faces: StandInFace[],
+  { hold = 0 } = {},
+) {
   await page.context().route(FACE_RUNTIME_URLS, (route) =>
     route.fulfill({
       contentType: 'text/javascript',
       headers: { 'Access-Control-Allow-Origin': '*' },
-      body: standInRuntime(faces),
+      body: standInRuntime(faces, hold),
     }),
   );
   const downloads = { count: 0 };

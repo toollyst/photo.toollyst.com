@@ -1,8 +1,7 @@
 import { runTiles, type TilePlan } from '../../core/tiles';
 import { REAL_ESRGAN_PLUS, REALESR_GENERAL } from '../../models/catalog';
 import { createCanvas, fitScale } from '../../render/canvas';
-import { modelFiles } from '../../render/models';
-import { onnxSession } from '../../render/onnx';
+import { modelOf, onnxSession } from '../../render/onnx';
 import type { LayerRenderer, RenderContext } from '../define';
 import { type upscale, upscaleFactor } from './spec';
 
@@ -77,7 +76,7 @@ async function upscaleWithModel(
     );
   };
   status('Loading the upscaler…');
-  const { model } = await modelFiles('upscale').catch(failed);
+  const model = await modelOf('upscale').catch(failed);
   const run = RUNS[model]?.[factor];
   if (!run) throw new Error('This upscaler is not supported.');
   const { ort, session } = await onnxSession(

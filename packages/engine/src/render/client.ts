@@ -1,4 +1,9 @@
 import type { Size } from '../core/types';
+import type {
+  FaceRuntime,
+  ModelWorkerMessage,
+  ModelWorkerRequest,
+} from '../model-worker/protocol';
 import type { ModelAbilities } from '../models/catalog';
 import type { TraceSettings } from '../trace/settings';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
@@ -19,8 +24,10 @@ import type {
 } from './protocol';
 
 /*
- * Main-thread side of the render worker. The worker starts on first use, so
- * pages that never open a photo don't pay for it.
+ * Main-thread side of the render worker and the model worker. Each starts on
+ * first use, so pages that never open a photo or run a model don't pay for
+ * it. Models run in the model worker, apart from both the window and the
+ * render worker, whose layers reach it over a port of their own.
  */
 
 export type RunHandlers = {
@@ -64,21 +71,72 @@ export type ModelSource = (
 
 let modelSource: ModelSource | null = null;
 
-/** Answers the worker's `model` message from the model source. */
+let models: Worker | null = null;
+const modelPending = new Map<number, Pending>();
+
+function postModels(
+  request: ModelWorkerRequest,
+  transfer: Transferable[] = [],
+) {
+  startModels().postMessage(request, transfer);
+}
+
+/** Answers the model worker's `model` message from the model source. */
 async function answerModel(id: number, item: string, can: ModelAbilities) {
   try {
     if (!modelSource) throw new Error('Models are not available here.');
     const { model, files } = await modelSource(item, can);
     // Copies, so what the source keeps stays usable here.
     const buffers = files.map((bytes) => bytes.slice().buffer);
-    worker?.postMessage({ type: 'model', id, model, files: buffers }, buffers);
+    models?.postMessage({ type: 'model', id, model, files: buffers }, buffers);
   } catch (error) {
-    worker?.postMessage({
+    models?.postMessage({
       type: 'model',
       id,
       error: error instanceof Error ? error.message : String(error),
     });
   }
+}
+
+/** The model worker stopped (out of memory, say): what it was asked fails. */
+function modelsFailed(error: Error) {
+  models?.terminate();
+  models = null;
+  for (const request of modelPending.values()) request.reject(error);
+  modelPending.clear();
+  worker?.postMessage({ type: 'models-lost' });
+}
+
+function startModels(): Worker {
+  if (models) return models;
+  const next = new Worker(
+    new URL('../model-worker/worker.ts', import.meta.url),
+    { type: 'module', name: 'photo-models' },
+  );
+  next.onmessage = ({ data }: MessageEvent<ModelWorkerMessage>) => {
+    if (data.type === 'model') {
+      void answerModel(data.id, data.item, data.can);
+      return;
+    }
+    const request = modelPending.get(data.id);
+    if (!request) return;
+    modelPending.delete(data.id);
+    if (data.error !== undefined) request.reject(new Error(data.error));
+    else request.resolve(data.value);
+  };
+  next.onerror = (event) =>
+    modelsFailed(new Error(event.message || 'The model stopped.'));
+  models = next;
+  return next;
+}
+
+/** Gives the render worker a port to the model worker, which starts now. */
+function connectModelPort() {
+  const channel = new MessageChannel();
+  postModels({ type: 'port', port: channel.port1 }, [channel.port1]);
+  worker?.postMessage({ type: 'model-port', port: channel.port2 }, [
+    channel.port2,
+  ]);
 }
 
 const MB = 1024 * 1024;
@@ -136,8 +194,8 @@ function fail(error: Error) {
 }
 
 function receive({ data }: MessageEvent<WorkerMessage>) {
-  if (data.type === 'model') {
-    void answerModel(data.id, data.item, data.can);
+  if (data.type === 'model-port') {
+    connectModelPort();
     return;
   }
   if (data.type === 'reply') {
@@ -205,9 +263,26 @@ export const renderEngine = {
     modelSource = source;
   },
 
-  /** The item's model was removed or updated: the worker lets its copy go. */
+  /** The item's model was removed or updated: the workers let their copies go. */
   forgetModel(item: string) {
     worker?.postMessage({ type: 'forget-model', item });
+    models?.postMessage({ type: 'forget-model', item });
+  },
+
+  /**
+   * The faces in a picture (handed over: the caller no longer has it), each
+   * face's kept points, found in the model worker by MediaPipe loaded from
+   * `runtime`.
+   */
+  findFaces(image: ImageBitmap, runtime: FaceRuntime): Promise<number[][]> {
+    const id = nextId++;
+    return new Promise((resolve, reject) => {
+      modelPending.set(id, {
+        resolve: resolve as (value: unknown) => void,
+        reject,
+      });
+      postModels({ type: 'faces', id, image, runtime }, [image]);
+    });
   },
 
   /**

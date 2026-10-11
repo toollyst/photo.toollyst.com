@@ -1,0 +1,66 @@
+import type { ModelAbilities } from '../models/catalog';
+
+/*
+ * Messages of the model worker: the thread that runs the models (ONNX
+ * Runtime, MediaPipe), so a model running for seconds never holds up the
+ * window or the render worker. The render worker's layers reach it over a
+ * port of their own (`ModelPortRequest`); the window asks it for faces and
+ * hands it models' files.
+ */
+
+/** A tensor as it crosses threads: its numbers and its shape. */
+export type TensorData = { data: Float32Array; dims: readonly number[] };
+
+/** Where MediaPipe Tasks Vision loads from (the app's CDN config). */
+export type FaceRuntime = { module: string; wasm: string };
+
+/** The render worker asks, over its port. */
+export type ModelPortRequest =
+  /** Loads the item's model (its `file`th graph) and says what it takes. */
+  | { id: number; type: 'open'; item: string; file: number }
+  /** Runs the item's loaded model on these inputs. */
+  | {
+      id: number;
+      type: 'run';
+      item: string;
+      file: number;
+      feeds: Record<string, TensorData>;
+    }
+  /** Which model the item runs with on this device, by id. */
+  | { id: number; type: 'model-of'; item: string };
+
+/** The model worker answers, over the same port. */
+export type ModelPortReply = { id: number; value?: unknown; error?: string };
+
+/** What a loaded model takes and gives, by name. */
+export type OpenedModel = {
+  model: string;
+  inputNames: readonly string[];
+  outputNames: readonly string[];
+};
+
+/** The window tells the model worker. */
+export type ModelWorkerRequest =
+  /** A port the render worker's layers ask on. */
+  | { type: 'port'; port: MessagePort }
+  /** The answer to a `model` message: the files, transferred, or why not. */
+  | {
+      type: 'model';
+      id: number;
+      model?: string;
+      files?: ArrayBuffer[];
+      error?: string;
+    }
+  /** The item's model was removed or updated: the next use loads again. */
+  | { type: 'forget-model'; item: string }
+  /** The faces in a picture (transferred), each face's kept points. */
+  | { type: 'faces'; id: number; image: ImageBitmap; runtime: FaceRuntime };
+
+/** The model worker tells the window. */
+export type ModelWorkerMessage =
+  | { type: 'reply'; id: number; value?: unknown; error?: string }
+  /**
+   * A model needs an item's files: the window, which keeps the models,
+   * answers with a `model` request. `can` is what this worker can run.
+   */
+  | { type: 'model'; id: number; item: string; can: ModelAbilities };

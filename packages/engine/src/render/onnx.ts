@@ -1,68 +1,111 @@
-import { modelById, onWebgpu } from '../models/catalog';
-import { forgetModel, modelFiles, workerAbilities } from './models';
+import type {
+  ModelPortReply,
+  ModelPortRequest,
+  OpenedModel,
+  TensorData,
+} from '../model-worker/protocol';
+import type { WorkerMessage } from './protocol';
 
 /*
- * Worker only. ONNX models run by ONNX Runtime Web: on WebGPU when the model
- * needs it (`needs` in the catalog), else on the CPU (WASM), which every
- * device has and where results match everywhere. The runtime
- * loads from jsDelivr the first time, pinned; the model's file comes from
- * the device's model store (`modelFiles`). One session per item.
+ * Worker only. The render worker's layers run models in the model worker,
+ * over a port the main thread gives on first use: a model holds its thread
+ * for seconds, and this worker keeps answering meanwhile (other photos,
+ * frames, a newer run). A layer sees a runtime and a session as ONNX
+ * Runtime gives them; each `run` crosses to the model worker and back.
  */
 
-// 1.30: 1.23's WebGPU kernels fail to compile on SCUNet (denoise); the
-// other models give the same results on both.
-const ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/';
+export type Tensor = TensorData;
 
-export type Tensor = { data: Float32Array; dims: readonly number[] };
+/** Inputs as the layers build them, the way ONNX Runtime's Tensor takes them. */
+class LocalTensor {
+  constructor(
+    readonly type: 'float32',
+    readonly data: Float32Array,
+    readonly dims: readonly number[],
+  ) {}
+}
 
-export type Session = {
+type Session = {
   inputNames: readonly string[];
   outputNames: readonly string[];
   run(feeds: Record<string, unknown>): Promise<Record<string, Tensor>>;
-  release?(): Promise<void>;
 };
 
-export type Ort = {
-  env: { logLevel?: string; wasm: { wasmPaths?: string; numThreads?: number } };
-  InferenceSession: {
-    create(
-      model: Uint8Array,
-      options?: {
-        executionProviders?: string[];
-        logSeverityLevel?: number;
-      },
-    ): Promise<Session>;
-  };
-  Tensor: new (type: 'float32', data: Float32Array, dims: number[]) => unknown;
+type Loaded = {
+  ort: { Tensor: typeof LocalTensor };
+  session: Session;
+  model: string;
 };
 
-const runtimes = new Map<string, Promise<Ort>>();
+type Waiting = {
+  resolve: (value: unknown) => void;
+  reject: (error: Error) => void;
+};
 
-/** The runtime build for a backend: WebGPU's includes the CPU one. */
-function runtime(gpu: boolean): Promise<Ort> {
-  const file = gpu ? 'ort.webgpu.min.mjs' : 'ort.wasm.min.mjs';
-  let loading = runtimes.get(file);
-  if (!loading) {
-    loading = (async () => {
-      const ort: Ort = await import(
-        /* webpackIgnore: true */ /* turbopackIgnore: true */ `${ORT_BASE}${file}`
-      );
-      ort.env.wasm.wasmPaths = ORT_BASE;
-      // Threads need cross-origin isolation, which a static host can't promise.
-      ort.env.wasm.numThreads = 1;
-      ort.env.logLevel = 'error';
-      return ort;
-    })();
-    runtimes.set(file, loading);
-    loading.catch(() => runtimes.delete(file));
-  }
-  return loading;
+let post: ((message: WorkerMessage) => void) | null = null;
+let port: Promise<MessagePort> | null = null;
+let givePort: ((port: MessagePort) => void) | null = null;
+let nextId = 1;
+const waiting = new Map<number, Waiting>();
+/** What each item's graph takes, by `<item>#<file>`. */
+const sessions = new Map<string, Promise<Loaded>>();
+
+/** Set by the worker: how messages reach the main thread. */
+export function connectModels(send: (message: WorkerMessage) => void) {
+  post = send;
 }
 
-type Loaded = { ort: Ort; session: Session; model: string };
+/** The main thread's answer to `model-port`: the port to the model worker. */
+export function modelPort(given: MessagePort) {
+  given.onmessage = ({ data }: MessageEvent<ModelPortReply>) => {
+    const asked = waiting.get(data.id);
+    if (!asked) return;
+    waiting.delete(data.id);
+    if (data.error !== undefined) asked.reject(new Error(data.error));
+    else asked.resolve(data.value);
+  };
+  givePort?.(given);
+  givePort = null;
+}
 
-/** Sessions by item and file: `<item>#<file>`. */
-const sessions = new Map<string, Promise<Loaded>>();
+/** The model worker stopped: what was asked of it fails, the next use starts it again. */
+export function modelsLost() {
+  port = null;
+  givePort = null;
+  sessions.clear();
+  const error = new Error('The model stopped. Try again.');
+  for (const asked of waiting.values()) asked.reject(error);
+  waiting.clear();
+}
+
+function ask<T>(
+  request: (id: number) => ModelPortRequest,
+  transfer: Transferable[] = [],
+): Promise<T> {
+  if (!port) {
+    if (!post)
+      return Promise.reject(new Error('Models are not available here.'));
+    port = new Promise<MessagePort>((resolve) => {
+      givePort = resolve;
+    });
+    post({ type: 'model-port' });
+  }
+  return port.then(
+    (open) =>
+      new Promise<T>((resolve, reject) => {
+        const id = nextId++;
+        waiting.set(id, {
+          resolve: resolve as (value: unknown) => void,
+          reject,
+        });
+        open.postMessage(request(id), transfer);
+      }),
+  );
+}
+
+/** Which model the item runs with on this device, by id. */
+export const modelOf = (item: string) =>
+  ask<string>((id) => ({ id, type: 'model-of', item }));
 
 /**
  * The item's model ready to run on this device: which model it is (its id),
@@ -79,35 +122,37 @@ export function onnxSession(
   let pending = sessions.get(key);
   if (!pending) {
     status(loading);
-    pending = (async () => {
-      const { model, files } = await modelFiles(item);
-      // The main thread picked a model this worker can run.
-      const entry = modelById(model);
-      const gpu = Boolean(entry && onWebgpu(entry, await workerAbilities()));
-      const ort = await runtime(gpu);
-      const bytes = files[file];
-      if (!bytes) throw new Error('The model has no such file.');
-      const session = await ort.InferenceSession.create(bytes, {
-        executionProviders: gpu ? ['webgpu'] : ['wasm'],
-        // The graph's own notes (unused constants, CPU shape ops) are warnings
-        // ONNX Runtime prints as console errors; only errors are.
-        logSeverityLevel: 3,
-      });
-      return { ort, session, model };
-    })();
+    pending = ask<OpenedModel>((id) => ({ id, type: 'open', item, file })).then(
+      ({ model, inputNames, outputNames }) => ({
+        ort: { Tensor: LocalTensor },
+        model,
+        session: {
+          inputNames,
+          outputNames,
+          async run(feeds) {
+            // Copies of the inputs, transferred: a layer may keep its arrays.
+            const sent: Record<string, TensorData> = {};
+            for (const [name, tensor] of Object.entries(feeds)) {
+              const { data, dims } = tensor as LocalTensor;
+              sent[name] = { data: data.slice(), dims };
+            }
+            return ask<Record<string, Tensor>>(
+              (id) => ({ id, type: 'run', item, file, feeds: sent }),
+              Object.values(sent).map(({ data }) => data.buffer),
+            );
+          },
+        },
+      }),
+    );
     sessions.set(key, pending);
     pending.catch(() => sessions.delete(key));
   }
   return pending;
 }
 
-/** Lets an item's sessions go: its model was removed or updated. */
-export async function dropSession(item: string) {
-  const pending = [...sessions].filter(([key]) => key.startsWith(`${item}#`));
-  for (const [key] of pending) sessions.delete(key);
-  forgetModel(item);
-  for (const [, session] of pending) {
-    const loaded = await session.catch(() => null);
-    await loaded?.session.release?.().catch(() => undefined);
+/** Forgets what an item's model takes: it was removed or updated. */
+export function forgetSessions(item: string) {
+  for (const key of [...sessions.keys()]) {
+    if (key.startsWith(`${item}#`)) sessions.delete(key);
   }
 }

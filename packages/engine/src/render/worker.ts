@@ -6,8 +6,7 @@ import { DEFAULT_OUTPUT, encodeBitmap } from './encode';
 import { encodeSvg } from './export/svg';
 import { encodeVectorPdf } from './export/vector-pdf';
 import { copyOf, frameOf } from './frames';
-import { answerModel, connectModels } from './models';
-import { dropSession } from './onnx';
+import { connectModels, forgetSessions, modelPort, modelsLost } from './onnx';
 import type { WorkerMessage, WorkerRequest } from './protocol';
 import { run } from './run';
 import { drop, openPhoto } from './sources';
@@ -24,7 +23,8 @@ import { traceSvg } from './trace';
  * pixels go under memory pressure, `cache.ts`; decoding, `sources.ts` and
  * `assets.ts`; computing steps, `pipeline.ts` (and `previews.ts` for large
  * photos); runs, `run.ts`; files, `export/`; baking and areas, `bake.ts`;
- * models' files from the main thread, `models.ts`; Image Trace, `trace.ts`.
+ * models, run in the model worker over a port, `onnx.ts`; Image Trace,
+ * `trace.ts`.
  */
 
 const scope = self as unknown as {
@@ -141,11 +141,14 @@ scope.onmessage = ({ data }) => {
         return areaFile(photo, data.area);
       });
       break;
-    case 'model':
-      answerModel(data.id, data);
+    case 'model-port':
+      modelPort(data.port);
+      break;
+    case 'models-lost':
+      modelsLost();
       break;
     case 'forget-model':
-      void dropSession(data.item);
+      forgetSessions(data.item);
       break;
     case 'trace':
       void reply(data.id, async () => {
