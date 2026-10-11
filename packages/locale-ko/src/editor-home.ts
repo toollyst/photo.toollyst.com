@@ -46,6 +46,18 @@ export const editorHome: Messages = {
   'Not now': '나중에',
   'Pick the photo': '사진 고르기',
 
+  // Leaving a photo that would lose something (widgets/leave-guard).
+  'Recent is off': '최근 항목 보관이 꺼져 있습니다',
+  'Your latest edits aren’t saved': '마지막 편집이 저장되지 않았습니다',
+  'Home won’t list this photo, and your edits go when you close {window}. Export it, or turn Recent on to keep it here.':
+    '홈에 이 사진이 나오지 않고, {window}을 닫으면 편집한 내용이 사라집니다. 내보내거나 최근 항목 보관을 켜세요.',
+  'Recent has this photo as it was before them. Export it to keep what you did.':
+    '최근에는 그 편집 전의 사진이 있습니다. 편집한 내용을 남기려면 내보내세요.',
+  'Leave anyway': '그냥 나가기',
+  Stay: '머무르기',
+  'Export…': '내보내기…',
+  'Turn on Recent': '최근 항목 켜기',
+
   // New canvas (features/new-canvas).
   'Any size': '원하는 크기',
   'white background': '흰색 배경',

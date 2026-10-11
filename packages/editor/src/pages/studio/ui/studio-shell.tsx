@@ -28,6 +28,7 @@ import { cn } from '../../../shared/lib/utils';
 import { Place, panels } from '../../../shared/panels';
 import { appMenu, opened } from '../../../shared/platform';
 import { openSettings } from '../../../shared/settings';
+import { LeaveDialog, startCloseGuard } from '../../../widgets/leave-guard';
 import { SettingsDialog } from '../../../widgets/settings-dialog';
 
 /** A dropped or pasted LUT goes on the photo being edited, as a layer. */
@@ -44,7 +45,8 @@ function putLut(lut: Lut) {
  * the studio's places (`home`, `editor`, `home-hero`, `dock-end`, `overlay`).
  * What works anywhere lives here: dropping, pasting and the system handing
  * over files, Undo and Redo, the app's menu (Settings, File, Help › Send Feedback) and Settings itself, agents' proposals, recipe
- * links and keeping each photo's work. `children` is the route's own content, shown on Home.
+ * links, keeping each photo's work and asking before leaving would lose
+ * something. `children` is the route's own content, shown on Home.
  */
 export function StudioShell({
   children,
@@ -74,6 +76,8 @@ export function StudioShell({
     [],
   );
   useEffect(() => startProposalSync(), []);
+  // Closing the window asks when it would lose something.
+  useEffect(() => startCloseGuard(), []);
   // Each open photo's work is kept as it changes: Home's Recent.
   useEffect(() => startWorkSync(), []);
   // The old photo history becomes works once, then Recent shows them.
@@ -122,6 +126,7 @@ export function StudioShell({
       )}
       <FeedbackDialog />
       <SettingsDialog />
+      <LeaveDialog />
     </div>
   );
 }

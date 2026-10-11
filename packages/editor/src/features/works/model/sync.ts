@@ -24,7 +24,7 @@ import { deviceTitle } from '../../../shared/host';
 import { translate } from '../../../shared/i18n';
 import type { ImageAsset } from '../../../shared/lib/image';
 import { photoSources } from '../../../shared/platform';
-import { clearWorkSaving, setWorkSaving } from './save-state';
+import { clearWorkSaving, setWorkSaving, useWorkSaving } from './save-state';
 
 /*
  * Keeps each open photo's work saved as it changes (docs/release-plan.md
@@ -357,6 +357,23 @@ export function markForgotten(id: string) {
   closed.delete(id);
   written.delete(id);
   clearWorkSaving(id);
+}
+
+/**
+ * Whether the photo's work has changes not written yet: waiting for edits
+ * to pause or for its result, or being written now.
+ */
+export function workPending(photoId: string): boolean {
+  return (
+    dirty.has(photoId) ||
+    closed.has(photoId) ||
+    useWorkSaving.getState().state[photoId] === 'saving'
+  );
+}
+
+/** Writes what waits now, as when the window is about to go. */
+export function flushWorks() {
+  if (dirty.size) schedule(0);
 }
 
 /** Works turned off: what was written is no longer known here. */

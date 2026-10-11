@@ -306,6 +306,7 @@ export {
   useLocalePath,
   useT,
 } from './shared/i18n';
+export { requestExport, useExportRequest } from './shared/lib/export-request';
 export {
   formatBytes,
   formatDimensions,
@@ -322,6 +323,7 @@ export {
 } from './shared/lib/image';
 export { isModKey, isTypingTarget } from './shared/lib/keyboard';
 export { useLabMode } from './shared/lib/lab';
+export { holdingLeave, type LeaveHold } from './shared/lib/leave-holds';
 export { COMPACT_QUERY, matchesQuery } from './shared/lib/use-media-query';
 export { cn } from './shared/lib/utils';
 export {

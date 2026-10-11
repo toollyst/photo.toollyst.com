@@ -939,7 +939,29 @@ export const test = base.extend<{
   outlineFonts: string[];
   /** Pickers are the page's file input, whatever the browser has. */
   filePicker: undefined;
+  /**
+   * The browser's own "Leave site?" (the page's beforeunload) on a reload
+   * or a page left, accepted as a person would; the addresses it came on.
+   * Left to Playwright, it is dismissed, and the page then gets no file
+   * chooser.
+   */
+  leavePrompts: string[];
 }>({
+  leavePrompts: [
+    async ({ context }, use) => {
+      const prompts: string[] = [];
+      context.on('dialog', (dialog) => {
+        if (dialog.type() !== 'beforeunload') {
+          void dialog.dismiss();
+          return;
+        }
+        prompts.push(dialog.page()?.url() ?? '');
+        void dialog.accept();
+      });
+      await use(prompts);
+    },
+    { auto: true },
+  ],
   googleFonts: [
     async ({ context }, use) => {
       await use(await stubGoogleFonts(context));

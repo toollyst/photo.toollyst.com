@@ -71,6 +71,13 @@ export type Host = {
    */
   version?: string;
   /**
+   * Whether closing the window asks first when that would lose something
+   * (the browser's own "Leave site?"). Yes when not given: the web. The
+   * desktop app says no: a window's beforeunload that asks keeps it from
+   * closing without a word.
+   */
+  asksBeforeClosing?: boolean;
+  /**
    * Where our images are (samples): the pinned CDN tag when not given. In
    * development, the assets checkout, so what isn't published yet shows.
    */
@@ -98,6 +105,10 @@ export function useHostNavigate(): (href: string) => void {
   const useNavigate = host?.useNavigate ?? useReload;
   return useNavigate();
 }
+
+/** Whether closing the window asks first when that would lose something. */
+export const hostAsksBeforeClosing = (): boolean =>
+  host?.asksBeforeClosing ?? true;
 
 /** The app's version, where the host has one (the desktop app). */
 export const hostVersion = (): string | undefined => host?.version;

@@ -1,6 +1,7 @@
 import { toast } from '@photo/ui/components/toast';
 import { type Bake, bakePhoto } from '../../../entities/photo';
 import { msg, translate } from '../../../shared/i18n';
+import { holdingLeave } from '../../../shared/lib/leave-holds';
 
 /** How long baking may take before it says so. */
 const SLOW_MS = 400;
@@ -33,7 +34,7 @@ export async function bakeLayers(photoId: string, bake: Bake) {
     });
   }, SLOW_MS);
   try {
-    const outcome = await bakePhoto(photoId, bake);
+    const outcome = await holdingLeave('bake', () => bakePhoto(photoId, bake));
     if (outcome.done) return;
     toast.add({
       type: 'info',
