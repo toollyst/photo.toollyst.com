@@ -173,16 +173,24 @@ export function canvasMeasurer(
   });
 }
 
-/** A glyph's outline (y down, at its pen position) traced into `recorder`. */
+/**
+ * A glyph's outline (y down, at its pen position) traced into `recorder`.
+ * A font's contours are always closed, but opentype.js's `getPath` leaves
+ * the closing Z out: each one is closed where the next starts, and at the
+ * end.
+ */
 function traceGlyph(
   recorder: PathRecorder,
   commands: PathCommand[],
   map: (x: number, y: number) => PathXY,
 ) {
   let at: PathXY = { x: 0, y: 0 };
+  let open = false;
   for (const command of commands) {
     switch (command.type) {
       case 'M': {
+        if (open) recorder.closePath();
+        open = true;
         const p = map(command.x, command.y);
         recorder.moveTo(p.x, p.y);
         at = { x: command.x, y: command.y };
@@ -219,9 +227,11 @@ function traceGlyph(
       }
       case 'Z':
         recorder.closePath();
+        open = false;
         break;
     }
   }
+  if (open) recorder.closePath();
 }
 
 /** Why a text layer's outlines could not be made. */

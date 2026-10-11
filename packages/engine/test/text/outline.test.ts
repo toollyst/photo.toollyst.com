@@ -79,6 +79,18 @@ describe('text outlines', () => {
     expect(at.bottom).toBeCloseTo(50 + 40, 6);
   });
 
+  it('closes every letter’s outline, as a font’s contours are', () => {
+    // opentype.js’s getPath leaves the closing Z out; a letter is still a
+    // closed shape (Pathfinder and holes need it).
+    const made = outlineOf(text({ text: 'Hi' }));
+    expect(made.path.length).toBe(2);
+    for (const subpath of made.path) {
+      expect(subpath.closed).toBe(true);
+      // Its start is not repeated at the end.
+      expect(subpath.points.length).toBe(4);
+    }
+  });
+
   it('lines up by align, with letter spacing', () => {
     const right = placed(outlineOf(text({ align: 'right' })));
     expect(right.right).toBeCloseTo(900 - 5, 6);
