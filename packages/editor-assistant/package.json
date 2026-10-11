@@ -15,7 +15,6 @@
     "@photo/director": "workspace:*",
     "@photo/director-providers": "workspace:*",
     "@photo/editor": "workspace:*",
-    "@photo/engine-director": "workspace:*",
     "@photo/platform": "workspace:*",
     "@photo/ui": "workspace:*",
     "@photo/ui-fields": "workspace:*",
@@ -27,7 +26,6 @@
     "@photo/config": "workspace:*",
     "@photo/platform-memory": "workspace:*",
     "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
     "zod": "4.6.5"
   }
 }

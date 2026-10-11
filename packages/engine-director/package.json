@@ -19,7 +19,6 @@
     "@photo/config": "workspace:*",
     "@types/react": "^19.3.0",
     "ag-psd": "31.0.2",
-    "opentype.js": "2.0.0",
     "paper": "0.12.18"
   }
 }
