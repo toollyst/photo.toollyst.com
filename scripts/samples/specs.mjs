@@ -1,6 +1,8 @@
 // The samples on Home (designs 18–21), as made: each from an Unsplash photo
-// (pinned by id, at a working width), what was asked when an AI made it, and
-// each moment as the run script that did it. `pnpm samples:make` makes them
+// (pinned by id, at a working width) or a blank canvas, what was asked when
+// an AI made it, and each moment as the run script that did it. Photo edits
+// and Illustrator's side (shapes, Pathfinder, type to outlines, Image Trace,
+// arranging) take turns, so Home shows both. `pnpm samples:make` makes them
 // again; see make.mjs.
 //
 // An AI sample shows the work, not a plan: each moment is one action (its
@@ -9,6 +11,81 @@
 // earlier moments returned (ids), as an agent remembers them.
 
 export const SAMPLES = [
+  {
+    id: 'roastery-logo',
+    name: 'Roastery logo',
+    made: 'ai',
+    canvas: { width: 1200, height: 1200, background: '#f3ebe0' },
+    asked:
+      'A round logo for my coffee roastery, Ember & Oak, since 2019. It has to print on cups and bags.',
+    moments: [
+      {
+        label: 'Outer circle',
+        say: 'A round badge to start: one dark roast circle.',
+        code: `const c = await photo.addLayer({ toolId: "layer:shape", values: { shape: "ellipse", fill: "#3b2416", placement: { x: 0.1, y: 0.1, width: 0.8, height: 0.8, rotation: 0 } }, layerId: null }); return { outer: c.stepId, outerLayer: c.layerId };`,
+      },
+      {
+        label: 'Inner circle',
+        say: 'A slightly smaller circle on top, where the ring will open.',
+        code: `const c = await photo.addLayer({ toolId: "layer:shape", values: { shape: "ellipse", fill: "#c8873a", placement: { x: 0.13, y: 0.13, width: 0.74, height: 0.74, rotation: 0 } }, layerId: memo.outerLayer }); return { inner: c.stepId };`,
+      },
+      {
+        label: 'Cut the ring',
+        say: 'Subtracting the small circle from the big one: one ring, as a single path.',
+        code: `const r = await photo.combineShapes({ ids: [memo.outer, memo.inner], op: "subtract" }); return { ring: r.stepId };`,
+      },
+      {
+        label: 'Dark center',
+        say: 'Inside the ring, a dark disc with a little air around it, for the mark and the name.',
+        code: `const c = await photo.addLayer({ toolId: "layer:shape", values: { shape: "ellipse", fill: "#3b2416", placement: { x: 0.155, y: 0.155, width: 0.69, height: 0.69, rotation: 0 } }, layerId: memo.outerLayer }); return { disc: c.stepId };`,
+      },
+      {
+        label: 'Coffee bean',
+        say: 'The mark: a coffee bean, an ellipse turned on its side.',
+        code: `const b = await photo.addLayer({ toolId: "layer:shape", values: { shape: "ellipse", fill: "#c8873a", placement: { x: 0.415, y: 0.23, width: 0.17, height: 0.25, rotation: 30 } }, layerId: memo.outerLayer }); return { bean: b.stepId };`,
+      },
+      {
+        label: 'Crease',
+        say: 'Its crease with the pen: an S-shaped sliver down the middle, in the bean’s own box.',
+        code: `const p = (x, y) => ({ x, y }); const c = await photo.addLayer({ toolId: "layer:path", values: { fill: "#f3ebe0", path: [{ closed: true, points: [ { ...p(0.5, 0.02), in: p(0.48, 0.2), out: p(0.39, 0.2) }, { ...p(0.46, 0.5), in: p(0.39, 0.38), out: p(0.53, 0.62) }, { ...p(0.5, 0.98), in: p(0.6, 0.8), out: p(0.68, 0.8) }, { ...p(0.545, 0.5), in: p(0.61, 0.62), out: p(0.48, 0.38) } ] }], placement: { x: 0.415, y: 0.23, width: 0.17, height: 0.25, rotation: 30 } }, layerId: memo.outerLayer }); return { crease: c.stepId };`,
+      },
+      {
+        label: 'Cut the crease',
+        say: 'The crease should be a real gap, not cream paint: subtracting it from the bean, so whatever sits behind shows through.',
+        code: `const r = await photo.combineShapes({ ids: [memo.bean, memo.crease], op: "subtract" }); return { bean: r.stepId };`,
+      },
+      {
+        label: 'Copper gradient',
+        say: 'A roasted-copper gradient across the bean, three colors, light at the top.',
+        code: `await photo.setValues({ stepId: memo.bean, values: { fillStyle: "gradient", fill: "#f0b46a", fillStops: [{ at: 50, color: "#c8873a" }], fillEnd: "#8a4f1e", fillAngle: 160 } });`,
+      },
+      {
+        label: 'Name',
+        say: 'The name under the bean, in a serif with some warmth.',
+        code: `const t = await photo.addLayer({ toolId: "layer:text", values: { text: "EMBER & OAK", font: "g:Playfair Display", weight: 700, color: "#f3ebe0", align: "center", position: "free", placement: { x: 0.22, y: 0.53, width: 0.56, height: 0.09, rotation: 0 } }, layerId: memo.outerLayer }); return { name: t.stepId };`,
+      },
+      {
+        label: 'Roasters line',
+        say: 'What they do, small and spaced out, in copper.',
+        code: `const t = await photo.addLayer({ toolId: "layer:text", values: { text: "COFFEE ROASTERS", font: "g:Montserrat", weight: 700, letterSpacing: 30, color: "#c8873a", align: "center", position: "free", placement: { x: 0.3, y: 0.655, width: 0.4, height: 0.03, rotation: 0 } }, layerId: memo.outerLayer }); return { roasters: t.stepId, findings: (await photo.check({})).findings };`,
+      },
+      {
+        label: 'Year',
+        say: 'The year below, small, in cream.',
+        code: `const t = await photo.addLayer({ toolId: "layer:text", values: { text: "EST. 2019", font: "g:Montserrat", weight: 700, letterSpacing: 20, color: "#f3ebe0", align: "center", position: "free", placement: { x: 0.42, y: 0.73, width: 0.16, height: 0.025, rotation: 0 } }, layerId: memo.outerLayer }); return { est: t.stepId };`,
+      },
+      {
+        label: 'Stars beside it',
+        say: 'Two small stars, set in a row with the year, not placed by eye.',
+        code: `const star = () => photo.addLayer({ toolId: "layer:shape", values: { shape: "star", points: 5, depth: 50, fill: "#c8873a", placement: { x: 0.45, y: 0.73, width: 0.03, height: 0.03, rotation: 0 } }, layerId: memo.outerLayer }); const a = await star(); const b = await star(); await photo.arrange({ ids: [a.stepId, memo.est, b.stepId], how: "row", within: [0.34, 0.715, 0.32, 0.05], gap: 0.02 }); return { stars: [a.stepId, b.stepId] };`,
+      },
+      {
+        label: 'Type to outlines',
+        say: 'The name is the part a printer must get exactly right, so it becomes outlines: paths that draw the same with or without the font.',
+        code: `const a = await photo.layer({ id: memo.name, action: "to_path" }); return { name: a.pathId, findings: (await photo.check({})).findings };`,
+      },
+    ],
+  },
   {
     id: 'postcard',
     name: 'Alps postcard',
@@ -71,6 +148,101 @@ export const SAMPLES = [
     ],
   },
   {
+    id: 'weather-icons',
+    name: 'Weather icons',
+    made: 'ai',
+    canvas: { width: 1600, height: 1000, background: '#eef2f7' },
+    asked:
+      'A set of weather icons for my app: sunny, cloudy, rain, storm, snow and windy. Flat, all in one style.',
+    moments: [
+      {
+        label: 'Sun rays',
+        say: 'Starting with sunny: the rays as one twelve-point star, soft yellow.',
+        code: `const box = (x, y, w, h, rotation = 0) => ({ x: x / 1600, y: y / 1000, width: w / 1600, height: h / 1000, rotation }); const s = await photo.addLayer({ toolId: "layer:shape", values: { shape: "star", points: 12, depth: 30, fill: "#ffd166", placement: box(220, 200, 200, 200) }, layerId: null }); return { sunny: s.layerId };`,
+      },
+      {
+        label: 'Sun disc',
+        say: 'And the sun itself on top, a deeper yellow.',
+        code: `const box = (x, y, w, h, rotation = 0) => ({ x: x / 1600, y: y / 1000, width: w / 1600, height: h / 1000, rotation }); await photo.addLayer({ toolId: "layer:shape", values: { shape: "ellipse", fill: "#f9a826", placement: box(262, 242, 116, 116) }, layerId: memo.sunny });`,
+      },
+      {
+        label: 'Cloud from circles',
+        say: 'Cloudy next. A cloud is three circles on a rounded bar.',
+        code: `const box = (x, y, w, h, rotation = 0) => ({ x: x / 1600, y: y / 1000, width: w / 1600, height: h / 1000, rotation }); const add = (shape, b, radius = 0) => photo.addLayer({ toolId: "layer:shape", values: { shape, radius, fill: "#a9bccf", placement: b }, layerId: memo.cloudy ?? null }); const bar = await add("rect", box(690, 310, 220, 60), 50); memo.cloudy = bar.layerId; const a = await add("ellipse", box(685, 270, 100, 100)); const b = await add("ellipse", box(740, 215, 140, 140)); const c = await add("ellipse", box(828, 278, 84, 84)); return { cloudy: bar.layerId, cloudParts: [bar.stepId, a.stepId, b.stepId, c.stepId] };`,
+      },
+      {
+        label: 'Unite',
+        say: 'Uniting the four into one cloud path, so it can be copied and recolored as one.',
+        code: `const r = await photo.combineShapes({ ids: memo.cloudParts, op: "unite" }); return { cloud: r.stepId };`,
+      },
+      {
+        label: 'Copy for rain',
+        say: 'Rain uses the same cloud: a copy in the next cell, a shade darker.',
+        code: `const d = await photo.layer({ id: memo.cloudy, action: "duplicate" }); const cloud = d.added.find(a => a.stepId).stepId; await photo.transform({ ids: [d.copyId], by: [0.3, 0] }); await photo.setValues({ stepId: cloud, values: { fill: "#8ea3b8" } }); return { rainy: d.copyId };`,
+      },
+      {
+        label: 'Raindrops',
+        say: 'Three drops under it, drawn with the pen: a point at the top, round at the bottom.',
+        code: `const drop = { closed: true, points: [ { x: 0.5, y: 0, in: null, out: { x: 0.5, y: 0.2 } }, { x: 1, y: 0.68, in: { x: 0.9, y: 0.4 }, out: { x: 1, y: 0.86 } }, { x: 0.5, y: 1, in: { x: 0.78, y: 1 }, out: { x: 0.22, y: 1 } }, { x: 0, y: 0.68, in: { x: 0, y: 0.86 }, out: { x: 0.1, y: 0.4 } } ] }; const ids = []; for (const x of [1210, 1270, 1330]) { const d = await photo.addLayer({ toolId: "layer:path", values: { path: [drop], fill: "#4a90d9", placement: { x: x / 1600, y: 0.39, width: 26 / 1600, height: 0.04, rotation: 15 } }, layerId: memo.rainy }); ids.push(d.stepId); } return { drops: ids };`,
+      },
+      {
+        label: 'Copy for storm',
+        say: 'Storm: another copy, on the second row, the darkest of the clouds.',
+        code: `const d = await photo.layer({ id: memo.cloudy, action: "duplicate" }); const cloud = d.added.find(a => a.stepId).stepId; await photo.transform({ ids: [d.copyId], by: [-0.3, 0.4] }); await photo.setValues({ stepId: cloud, values: { fill: "#5f7184" } }); return { stormy: d.copyId };`,
+      },
+      {
+        label: 'Lightning bolt',
+        say: 'A bolt from under the cloud, a zigzag drawn point by point.',
+        code: `const p = (x, y) => ({ x, y, in: null, out: null }); const b = await photo.addLayer({ toolId: "layer:path", values: { path: [{ closed: true, points: [p(0.55, 0), p(0.1, 0.55), p(0.45, 0.55), p(0.3, 1), p(0.9, 0.38), p(0.55, 0.38), p(0.75, 0)] }], fill: "#ffc93c", placement: { x: 300 / 1600, y: 0.735, width: 60 / 1600, height: 0.11, rotation: 0 } }, layerId: memo.stormy }); return { bolt: b.stepId };`,
+      },
+      {
+        label: 'Copy for snow',
+        say: 'Snow: a copy beside the storm, light and cold.',
+        code: `const d = await photo.layer({ id: memo.cloudy, action: "duplicate" }); const cloud = d.added.find(a => a.stepId).stepId; await photo.transform({ ids: [d.copyId], by: [0, 0.4] }); await photo.setValues({ stepId: cloud, values: { fill: "#b9c8d8" } }); return { snowy: d.copyId };`,
+      },
+      {
+        label: 'Snowflakes',
+        say: 'Three flakes: six-point stars with deep cuts, so they read as flakes, not stars.',
+        code: `const ids = []; for (const x of [728, 788, 848]) { const f = await photo.addLayer({ toolId: "layer:shape", values: { shape: "star", points: 6, depth: 72, fill: "#6fa8dc", placement: { x: x / 1600, y: 0.785, width: 32 / 1600, height: 0.032, rotation: 0 } }, layerId: memo.snowy }); ids.push(f.stepId); } return { flakes: ids };`,
+      },
+      {
+        label: 'Wind',
+        say: 'Windy has no cloud: three strokes of wind, open paths with a curl at the end.',
+        code: `const line = (y, len) => ({ closed: false, points: [ { x: 0, y, in: null, out: null }, { x: len, y, in: null, out: { x: len + 0.2, y } }, { x: len + 0.12, y: y - 0.22, in: { x: len + 0.24, y: y - 0.2 }, out: { x: len, y: y - 0.24 } }, { x: len, y: y - 0.12, in: { x: len - 0.02, y: y - 0.2 }, out: null } ] }); const w = await photo.addLayer({ toolId: "layer:path", values: { path: [line(0.3, 0.62), line(0.62, 0.78), line(0.94, 0.5)], fill: "transparent", stroke: "#7f93a8", strokeWidth: 1.2, placement: { x: 1180 / 1600, y: 0.62, width: 200 / 1600, height: 0.16, rotation: 0 } }, layerId: null }); return { windy: w.layerId, wind: w.stepId };`,
+      },
+      {
+        label: 'Bigger details',
+        say: 'Looking at all six, the drops and flakes are too fine to read at icon size: scaling each group up by half.',
+        code: `await photo.transform({ ids: memo.drops, scale: 1.5 }); await photo.transform({ ids: memo.flakes, scale: 1.5 }); await photo.transform({ ids: [memo.bolt], scale: 1.25 });`,
+      },
+      {
+        label: 'Names',
+        say: 'A name under each, small and quiet, on the icon’s own layer.',
+        code: `const at = { [memo.sunny]: [320, 0.43, "Sunny"], [memo.cloudy]: [800, 0.43, "Cloudy"], [memo.rainy]: [1280, 0.43, "Rain"], [memo.stormy]: [320, 0.86, "Storm"], [memo.snowy]: [800, 0.86, "Snow"], [memo.windy]: [1280, 0.86, "Windy"] }; for (const [layerId, [x, y, text]] of Object.entries(at)) { await photo.addLayer({ toolId: "layer:text", values: { text, font: "g:Inter", weight: 400, color: "#5b6b7d", align: "center", position: "free", placement: { x: (x - 80) / 1600, y, width: 160 / 1600, height: 0.035, rotation: 0 } }, layerId }); } return { findings: (await photo.check({})).findings };`,
+      },
+      {
+        label: 'Labels lower',
+        say: 'The check says a drop sits on “Rain” (the bolt over its cloud is meant). Moving every name down the same amount, so the row still lines up.',
+        code: `const p = await photo.getPhoto({}); const names = p.layers.flatMap(l => l.contains ?? []).filter(c => c.toolId === "layer:text").map(c => c.stepId); await photo.transform({ ids: names, by: [0, 0.035] }); return { names, findings: (await photo.check({})).findings };`,
+      },
+      {
+        label: 'Even grid',
+        say: 'Placed by eye, the six sit a little unevenly (wind most of all). Arranging them on a true 3 × 2 grid.',
+        code: `await photo.arrange({ ids: [memo.sunny, memo.cloudy, memo.rainy, memo.stormy, memo.snowy, memo.windy], how: "grid", columns: 3, within: [0.08, 0.1, 0.84, 0.8], gap: 0.08 });`,
+      },
+      {
+        label: 'Name the layers',
+        say: 'Last, each layer named for its icon, so the set is easy to find your way around.',
+        code: `const names = { [memo.sunny]: "Sunny", [memo.cloudy]: "Cloudy", [memo.rainy]: "Rain", [memo.stormy]: "Storm", [memo.snowy]: "Snow", [memo.windy]: "Windy" }; for (const [id, name] of Object.entries(names)) await photo.layer({ id, action: "rename", name });`,
+      },
+      {
+        label: 'Names on one line',
+        say: 'The grid centered each icon in its cell, and the sun is taller than a cloud, so the names no longer line up. Moving each icon down to the lowest name in its row.',
+        code: `const p = await photo.getPhoto({}); const labelOf = async (board) => { const l = p.layers.find(x => (x.id ?? x.groupId) === board); const t = l.contains.find(c => c.toolId === "layer:text"); return (await photo.getPhoto({ detail: t.stepId })).values.placement.y; }; const moved = []; for (const row of [[memo.sunny, memo.cloudy, memo.rainy], [memo.stormy, memo.snowy, memo.windy]]) { const ys = await Promise.all(row.map(labelOf)); const low = Math.max(...ys); for (const [i, board] of row.entries()) if (low - ys[i] > 0.001) { await photo.transform({ ids: [board], by: [0, low - ys[i]] }); moved.push(board); } } return { moved, findings: (await photo.check({})).findings.filter(f => !(f.ids ?? []).includes(memo.bolt)) };`,
+      },
+    ],
+  },
+  {
     id: 'festival-lineup',
     name: 'Festival lineup',
     made: 'ai',
@@ -126,6 +298,56 @@ export const SAMPLES = [
     ],
   },
   {
+    id: 'fox-trace',
+    name: 'Fox poster',
+    made: 'ai',
+    photo: {
+      unsplash: 'Powgsxla7Es',
+      image: 'https://images.unsplash.com/photo-1742787584125-d94d44334047',
+      width: 1400,
+      by: 'Cody Boileau',
+    },
+    photoName: 'fox.jpg',
+    asked: 'Turn my fox photo into a flat vector poster I can print big.',
+    moments: [
+      {
+        label: 'Crop 4:5',
+        say: 'A tall poster frame around the face, the ears near the top.',
+        code: `await photo.addTool({ toolId: "crop-image", values: { aspect: "4:5", area: { x: 0.2, y: 0, width: 0.6, height: 1 } } });`,
+      },
+      {
+        label: 'Trace',
+        say: 'Image Trace, as flat art: six colors to start, the fewest that might still read as a fox.',
+        code: `const t = await photo.trace({ preset: "logo", colors: 6 }); return { trace: t.layerId, paths: t.paths ?? t.added, raw: Object.keys(t) };`,
+      },
+      {
+        label: 'Trace again, 10 colors',
+        say: 'With six, the eyes and nose melt into the grey behind: the face loses its look. Tracing again with ten.',
+        code: `await photo.remove({ id: memo.trace }); const t = await photo.trace({ preset: "logo", colors: 10 }); return { trace: t.layerId, paths: t.paths };`,
+      },
+      {
+        label: 'Recolor the ground',
+        say: 'The traced background is a dull grey. Each color is its own path, so recoloring it is one fill: a deep teal, the orange’s opposite.',
+        code: `const ground = memo.paths[0].stepId; await photo.setValues({ stepId: ground, values: { fill: "#123a40" } }); return { ground };`,
+      },
+      {
+        label: 'Brighter fur',
+        say: 'Against teal the fur looks muddy. Pushing the three fur tones toward a clean, printable orange.',
+        code: `const by = Object.fromEntries(memo.paths.map(p => [p.fill, p.stepId])); const to = { "#955a1e": "#d2621b", "#986a3a": "#d97b35", "#ba884b": "#f0a24f" }; for (const [from, fill] of Object.entries(to)) await photo.setValues({ stepId: by[from], values: { fill } });`,
+      },
+      {
+        label: 'Title',
+        say: 'The name along the bottom, tall and narrow, in the cream of the chest.',
+        code: `const t = await photo.addLayer({ toolId: "layer:text", values: { text: "RED FOX", font: "g:Bebas Neue", weight: 400, color: "#f3ead8", letterSpacing: 8, align: "center", position: "free", placement: { x: 0.18, y: 0.84, width: 0.64, height: 0.12, rotation: 0 } }, layerId: null }); return { title: t.stepId, findings: (await photo.check({})).findings };`,
+      },
+      {
+        label: 'Teal band',
+        say: 'Cream on the pale chest fur only reaches 1.9:1. A band of the ground’s teal across the bottom, under the name: the fox rises out of it.',
+        code: `const p = await photo.getPhoto({}); const layer = p.layers.find(l => (l.contains ?? []).some(c => c.stepId === memo.title)); const b = await photo.addLayer({ toolId: "layer:shape", values: { shape: "rect", fill: "#123a40", placement: { x: -0.01, y: 0.81, width: 1.02, height: 0.2, rotation: 0 } }, layerId: layer.id ?? layer.groupId }); await photo.move({ id: b.stepId, direction: "down" }); return { band: b.stepId, findings: (await photo.check({})).findings.filter(f => f.issue !== "overlap") };`,
+      },
+    ],
+  },
+  {
     id: 'flower-card',
     name: 'Thank-you card',
     made: 'hand',
@@ -160,6 +382,71 @@ export const SAMPLES = [
       {
         label: 'Shade',
         code: `const g = await photo.addLayer({ toolId: "layer:gradient", values: { from: "#0e1a10", to: "transparent", angle: 0, reach: 25, mix: "multiply", opacity: 85, mask: "rect", maskArea: { x: 0, y: 0.82, width: 1, height: 0.18 }, maskFeather: 5 }, layerId: null }); await photo.move({ id: g.layerId, direction: "down" }); return (await photo.check({})).findings;`,
+      },
+    ],
+  },
+  {
+    id: 'mountain-sunset',
+    name: 'Mountain sunset',
+    made: 'ai',
+    canvas: { width: 1600, height: 900, background: '#ffffff' },
+    asked:
+      'A flat illustration of mountains at sunset for my blog header. The blog is called Trail Notes.',
+    moments: [
+      {
+        label: 'Sky',
+        say: 'A dusk sky first: one rectangle, a gradient through three colors, night blue down to peach.',
+        code: `const s = await photo.addLayer({ toolId: "layer:shape", values: { shape: "rect", fillStyle: "gradient", fill: "#2b2d6e", fillStops: [{ at: 55, color: "#e0607e" }], fillEnd: "#f7b267", fillAngle: 90, placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 } }, layerId: null }); return { sky: s.stepId };`,
+      },
+      {
+        label: 'Sun',
+        say: 'A low sun with a soft radial glow, where the ridges will cut it.',
+        code: `const s = await photo.addLayer({ toolId: "layer:shape", values: { shape: "ellipse", fillStyle: "radial", fill: "#fff4cf", fillEnd: "#ffb35c", placement: { x: 0.54, y: 0.42, width: 0.16, height: 0.2844, rotation: 0 } }, layerId: null }); return { sun: s.stepId };`,
+      },
+      {
+        label: 'Far ridge',
+        say: 'The far ridge with the pen, point by point, in a hazy purple.',
+        code: `const ridge = (pts) => [{ closed: true, points: [...pts, [1, 1], [0, 1]].map(([x, y]) => ({ x, y, in: null, out: null })) }]; const r = await photo.addLayer({ toolId: "layer:path", values: { path: ridge([[0, 0.7], [0.12, 0.52], [0.2, 0.6], [0.33, 0.42], [0.45, 0.58], [0.52, 0.5], [0.63, 0.64], [0.75, 0.46], [0.88, 0.6], [1, 0.5]]), fill: "#8a5a8c", placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 } }, layerId: null }); return { far: r.stepId };`,
+      },
+      {
+        label: 'Near ridge',
+        say: 'A nearer ridge in front, darker, its peaks between the far ones.',
+        code: `const ridge = (pts) => [{ closed: true, points: [...pts, [1, 1], [0, 1]].map(([x, y]) => ({ x, y, in: null, out: null })) }]; const r = await photo.addLayer({ toolId: "layer:path", values: { path: ridge([[0, 0.8], [0.1, 0.66], [0.22, 0.78], [0.36, 0.6], [0.5, 0.76], [0.6, 0.68], [0.72, 0.8], [0.86, 0.62], [1, 0.74]]), fill: "#4a3466", placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 } }, layerId: null }); return { near: r.stepId };`,
+      },
+      {
+        label: 'Hill',
+        say: 'A smooth hill in the front, curved with handles, almost black.',
+        code: `const r = await photo.addLayer({ toolId: "layer:path", values: { path: [{ closed: true, points: [ { x: 0, y: 0.86, in: null, out: { x: 0.2, y: 0.8 } }, { x: 0.45, y: 0.88, in: { x: 0.3, y: 0.86 }, out: { x: 0.65, y: 0.91 } }, { x: 1, y: 0.82, in: { x: 0.85, y: 0.8 }, out: null }, { x: 1, y: 1, in: null, out: null }, { x: 0, y: 1, in: null, out: null } ] }], fill: "#211736", placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 } }, layerId: null }); return { hill: r.stepId, hillLayer: r.layerId };`,
+      },
+      {
+        label: 'Haze on the far ridge',
+        say: 'The far ridge reads as flat as the near one. Far things take the sky’s color: a gradient from sky pink at its peaks into purple.',
+        code: `await photo.setValues({ stepId: memo.far, values: { fillStyle: "gradient", fill: "#d06a8a", fillEnd: "#7a4f86", fillAngle: 90 } });`,
+      },
+      {
+        label: 'Pines',
+        say: 'A few pines on the hill: tall triangles, set along a row at their own sizes.',
+        code: `const sizes = [0.07, 0.1, 0.06, 0.12, 0.08]; const ids = []; for (const h of sizes) { const t = await photo.addLayer({ toolId: "layer:shape", values: { shape: "polygon", points: 3, fill: "#211736", placement: { x: 0.05, y: 0.7, width: h * 0.32, height: h, rotation: 0 } }, layerId: memo.hillLayer }); ids.push(t.stepId); } await photo.arrange({ ids, how: "row", within: [0.06, 0.7, 0.28, 0.17], gap: 0.005, align: "end" }); return { pines: ids };`,
+      },
+      {
+        label: 'Taller pines',
+        say: 'Against mountains this big the pines read as grass. Twice the size, their feet kept on the hill.',
+        code: `await photo.transform({ ids: memo.pines, to: [0.04, 0.63, 0.316, 0.24] });`,
+      },
+      {
+        label: 'Plant them',
+        say: 'Now they float above the hill. Down until their feet sink into it, so they grow out of the same dark.',
+        code: `await photo.transform({ ids: memo.pines, by: [0, 0.06] });`,
+      },
+      {
+        label: 'Birds',
+        say: 'Three birds over the sun: open paths, two curves each, a stroke and no fill.',
+        code: `const bird = (x, y, s) => ({ closed: false, points: [ { x, y, in: null, out: { x: x + s * 0.3, y: y - s * 0.35 } }, { x: x + s, y: y + s * 0.15, in: { x: x + s * 0.7, y: y - s * 0.3 }, out: { x: x + s * 1.3, y: y - s * 0.3 } }, { x: x + s * 2, y, in: { x: x + s * 1.7, y: y - s * 0.35 }, out: null } ] }); const b = await photo.addLayer({ toolId: "layer:path", values: { path: [bird(0.1, 0.35, 0.12), bird(0.45, 0.15, 0.09), bird(0.72, 0.42, 0.07)], fill: "transparent", stroke: "#2b2140", strokeWidth: 0.35, placement: { x: 0.52, y: 0.26, width: 0.14, height: 0.12, rotation: 0 } }, layerId: null }); return { birds: b.stepId, findings: (await photo.check({})).findings };`,
+      },
+      {
+        label: 'Blog name',
+        say: 'It’s a header, so the blog’s name in the dark of the sky, top left, away from the sun.',
+        code: `const t = await photo.addLayer({ toolId: "layer:text", values: { text: "Trail Notes", font: "g:DM Serif Display", weight: 400, color: "#fbe7d3", align: "left", position: "free", placement: { x: 0.06, y: 0.1, width: 0.3, height: 0.11, rotation: 0 } }, layerId: null }); return { title: t.stepId, findings: (await photo.check({})).findings };`,
       },
     ],
   },
@@ -240,6 +527,61 @@ export const SAMPLES = [
     ],
   },
   {
+    id: 'lotus-emblem',
+    name: 'Yoga emblem',
+    made: 'ai',
+    canvas: { width: 1200, height: 1200, background: '#f6efe6' },
+    asked:
+      'An emblem for my yoga studio, Lotus Hall. Geometric, in warm colors.',
+    moments: [
+      {
+        label: 'Eight petals',
+        say: 'A lotus from geometry: eight long petals, laid evenly round a circle, each turned to face out.',
+        code: `const ids = []; let layer = null; for (let i = 0; i < 8; i++) { const p = await photo.addLayer({ toolId: "layer:shape", values: { shape: "ellipse", fill: "#c4553b", placement: { x: 0.46, y: 0.3, width: 0.09, height: 0.3, rotation: 0 } }, layerId: layer }); layer = p.layerId; ids.push(p.stepId); } await photo.arrange({ ids, how: "circle", radius: 0.14, turn: true, within: [0.2, 0.15, 0.6, 0.6] }); return { petals: ids, flower: layer };`,
+      },
+      {
+        label: 'Exclude',
+        say: 'As one flat shape it’s a blob in the middle. Pathfinder’s Exclude: where two petals overlap becomes a hole, so the overlaps draw a pattern.',
+        code: `const r = await photo.combineShapes({ ids: memo.petals, op: "exclude" }); return { flowerPath: r.stepId };`,
+      },
+      {
+        label: 'Warm from the middle',
+        say: 'One flat red is heavy. A radial gradient instead: saffron at the heart, deep red at the tips.',
+        code: `await photo.setValues({ stepId: memo.flowerPath, values: { fillStyle: "radial", fill: "#ef9a3c", fillEnd: "#b5372f" } });`,
+      },
+      {
+        label: 'Seed',
+        say: 'A small seed of the same saffron in the open middle.',
+        code: `await photo.addLayer({ toolId: "layer:shape", values: { shape: "ellipse", fill: "#ef9a3c", placement: { x: 0.475, y: 0.425, width: 0.05, height: 0.05, rotation: 0 } }, layerId: memo.flower });`,
+      },
+      {
+        label: 'Ring of dots',
+        say: 'Sixteen dots round it, evenly, a little away from the tips.',
+        code: `const ids = []; for (let i = 0; i < 16; i++) { const d = await photo.addLayer({ toolId: "layer:shape", values: { shape: "ellipse", fill: "#b5372f", placement: { x: 0.49, y: 0.1, width: 0.016, height: 0.016, rotation: 0 } }, layerId: memo.flower }); ids.push(d.stepId); } await photo.arrange({ ids, how: "circle", radius: 0.29, within: [0.2, 0.15, 0.6, 0.6] }); return { dots: ids };`,
+      },
+      {
+        label: 'Dots further out',
+        say: 'They landed on the petals: the radius counts against the box they’re laid in, not the canvas. Again, out past the tips.',
+        code: `await photo.arrange({ ids: memo.dots, how: "circle", radius: 0.5, within: [0.2, 0.15, 0.6, 0.6] });`,
+      },
+      {
+        label: 'Name',
+        say: 'The name under the ring, in a calm serif, the deep red of the tips.',
+        code: `const t = await photo.addLayer({ toolId: "layer:text", values: { text: "LOTUS HALL", font: "g:Cormorant Garamond", weight: 700, letterSpacing: 18, color: "#8c2a24", align: "center", position: "free", placement: { x: 0.24, y: 0.8, width: 0.52, height: 0.07, rotation: 0 } }, layerId: null }); return { name: t.stepId };`,
+      },
+      {
+        label: 'Line under it',
+        say: 'What it is, small, below.',
+        code: `const t = await photo.addLayer({ toolId: "layer:text", values: { text: "YOGA · BREATH · REST", font: "g:Montserrat", weight: 400, letterSpacing: 30, color: "#b5372f", align: "center", position: "free", placement: { x: 0.33, y: 0.895, width: 0.34, height: 0.022, rotation: 0 } }, layerId: null }); return { sub: t.stepId, findings: (await photo.check({})).findings };`,
+      },
+      {
+        label: 'Center it all',
+        say: 'With the name under it the whole emblem sits low on the page. Centering everything together, as one.',
+        code: `const p = await photo.getPhoto({}); await photo.arrange({ ids: p.layers.map(l => l.id ?? l.groupId), how: "center" });`,
+      },
+    ],
+  },
+  {
     id: 'skate-jam',
     name: 'Skate jam poster',
     made: 'ai',
@@ -311,6 +653,46 @@ export const SAMPLES = [
     ],
   },
   {
+    id: 'sales-chart',
+    name: 'Sales chart',
+    made: 'ai',
+    canvas: { width: 1600, height: 1000, background: '#fbf8f3' },
+    asked:
+      'A chart for our newsletter. Cups sold, January to June: 120, 180, 150, 240, 310, 280.',
+    moments: [
+      {
+        label: 'Bars from the numbers',
+        say: 'Six bars, one per month, each as tall as its number of cups (310 the tallest), standing on one line.',
+        code: `const cups = [120, 180, 150, 240, 310, 280]; const ids = []; let layer = null; for (const n of cups) { const b = await photo.addLayer({ toolId: "layer:shape", values: { shape: "rect", fill: "#d9c7b0", radius: 12, placement: { x: 0.1, y: 0.8 - 0.55 * n / 310, width: 0.08, height: 0.55 * n / 310, rotation: 0 } }, layerId: layer }); layer = b.layerId; ids.push(b.stepId); } await photo.arrange({ ids, how: "row", within: [0.1, 0.25, 0.8, 0.55], gap: 0.04, align: "end" }); return { bars: ids, chart: layer };`,
+      },
+      {
+        label: 'May stands out',
+        say: 'The point of the chart is May, the best month: its bar in coffee brown, the rest stay sand.',
+        code: `await photo.setValues({ stepId: memo.bars[4], values: { fill: "#6f4426" } });`,
+      },
+      {
+        label: 'Months and counts',
+        say: 'Under each bar its month, over each its count, read off the bar’s own box so they line up exactly.',
+        code: `const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]; const cups = [120, 180, 150, 240, 310, 280]; const labels = []; for (const [i, id] of memo.bars.entries()) { const b = (await photo.getPhoto({ detail: id })).values.placement; const text = (t, y, color, weight) => photo.addLayer({ toolId: "layer:text", values: { text: t, font: "g:DM Sans", weight, color, align: "center", position: "free", placement: { x: b.x - 0.02, y, width: b.width + 0.04, height: 0.04, rotation: 0 } }, layerId: memo.chart }); labels.push((await text(months[i], 0.83, "#7a6a58", 400)).stepId); labels.push((await text(String(cups[i]), b.y - 0.06, i === 4 ? "#6f4426" : "#a8957d", 700)).stepId); } return { labels };`,
+      },
+      {
+        label: 'Title',
+        say: 'A title that says the finding, not just the subject.',
+        code: `const t = await photo.addLayer({ toolId: "layer:text", values: { text: "May was our best month yet", font: "g:DM Serif Display", weight: 400, color: "#3b2416", align: "left", position: "free", placement: { x: 0.1, y: 0.07, width: 0.5, height: 0.07, rotation: 0 } }, layerId: null }); const s = await photo.addLayer({ toolId: "layer:text", values: { text: "Cups sold at the counter, January to June", font: "g:DM Sans", weight: 400, color: "#7a6a58", align: "left", position: "free", placement: { x: 0.1, y: 0.155, width: 0.36, height: 0.032, rotation: 0 } }, layerId: t.layerId }); return { title: t.stepId, findings: (await photo.check({})).findings };`,
+      },
+      {
+        label: 'Darker counts',
+        say: 'The check says the sand-colored counts are too faint to read (2.7 to 1). The month labels’ brown instead; May keeps its own.',
+        code: `const faint = (await photo.check({})).findings.filter(f => f.issue === "contrast").map(f => f.id); for (const stepId of faint) await photo.setValues({ stepId, values: { color: "#7a6a58" } }); return { findings: (await photo.check({})).findings };`,
+      },
+      {
+        label: 'Room under the title',
+        say: 'May’s 310 nearly touches the subtitle. Moving the whole chart down a little, labels and all.',
+        code: `await photo.transform({ ids: [memo.chart], by: [0, 0.05] }); return { findings: (await photo.check({})).findings };`,
+      },
+    ],
+  },
+  {
     id: 'skyline-title',
     name: 'City of night',
     made: 'hand',
@@ -341,6 +723,56 @@ export const SAMPLES = [
       {
         label: 'Credit',
         code: `await photo.addLayer({ toolId: "layer:text", values: { text: "IN CINEMAS THIS WINTER", font: "g:Montserrat", weight: 700, color: "#7fe3e0", align: "center", position: "free", letterSpacing: 30, placement: { x: 0.35, y: 0.045, width: 0.3, height: 0.025, rotation: 0 } }, layerId: null }); return (await photo.check({})).findings;`,
+      },
+    ],
+  },
+  {
+    id: 'wedding-monogram',
+    name: 'Wedding monogram',
+    made: 'ai',
+    canvas: { width: 1200, height: 1200, background: '#f7f2ea' },
+    asked:
+      'A monogram stamp for our wedding: Jae & Mina, 18 April 2027. We’ll print it on kraft envelopes.',
+    moments: [
+      {
+        label: 'Disc',
+        say: 'A stamp starts as a solid disc, deep green.',
+        code: `const d = await photo.addLayer({ toolId: "layer:shape", values: { shape: "ellipse", fill: "#1f3d33", placement: { x: 0.25, y: 0.22, width: 0.5, height: 0.5, rotation: 0 } }, layerId: null }); return { disc: d.stepId, stamp: d.layerId };`,
+      },
+      {
+        label: 'Letters',
+        say: 'The initials over it in an elegant serif.',
+        code: `const t = await photo.addLayer({ toolId: "layer:text", values: { text: "J&M", font: "g:Playfair Display", weight: 700, color: "#f7f2ea", align: "center", position: "free", placement: { x: 0.32, y: 0.37, width: 0.36, height: 0.2, rotation: 0 } }, layerId: memo.stamp }); return { letters: t.stepId };`,
+      },
+      {
+        label: 'Letters to outlines',
+        say: 'To cut letters out of the disc they must be shapes, not type: converting them to outlines.',
+        code: `const a = await photo.layer({ id: memo.letters, action: "to_path" }); return { letters: a.pathId };`,
+      },
+      {
+        label: 'Cut them out',
+        say: 'Subtracting the letters from the disc: now they are holes, and the paper shows through, as a real stamp prints.',
+        code: `const r = await photo.combineShapes({ ids: [memo.disc, memo.letters], op: "subtract" }); return { disc: r.stepId };`,
+      },
+      {
+        label: 'Outer ring',
+        say: 'A thin ring around it with a gap, like the edge of a wax seal.',
+        code: `await photo.addLayer({ toolId: "layer:shape", values: { shape: "ellipse", fill: "transparent", stroke: "#1f3d33", strokeWidth: 0.4, placement: { x: 0.22, y: 0.19, width: 0.56, height: 0.56, rotation: 0 } }, layerId: memo.stamp });`,
+      },
+      {
+        label: 'Names and date',
+        say: 'Their names and the day under the seal, small, spaced out.',
+        code: `const t = await photo.addLayer({ toolId: "layer:text", values: { text: "JAE & MINA\\n18 · 04 · 2027", font: "g:Cormorant Garamond", weight: 700, letterSpacing: 25, lineHeight: 1.6, color: "#1f3d33", align: "center", position: "free", placement: { x: 0.3, y: 0.79, width: 0.4, height: 0.08, rotation: 0 } }, layerId: null }); return { names: t.stepId, findings: (await photo.check({})).findings };`,
+      },
+      {
+        label: 'On kraft paper',
+        say: 'Trying it where it will be printed, kraft envelopes: a kraft ground underneath. The letters are holes, so they turn kraft too, no repainting.',
+        code: `const k = await photo.addLayer({ toolId: "layer:shape", values: { shape: "rect", fillStyle: "radial", fill: "#d9b98c", fillEnd: "#b88f5f", placement: { x: -0.01, y: -0.01, width: 1.02, height: 1.02, rotation: 0 } }, layerId: null }); for (let i = 0; i < 3; i++) await photo.move({ id: k.layerId, direction: "down" }); return { kraft: k.layerId, findings: (await photo.check({})).findings };`,
+      },
+      {
+        label: 'Center the seal',
+        say: 'With the names under it the seal sits a little low. Centering the seal and names together on the page, the kraft left as it is.',
+        code: `const p = await photo.getPhoto({}); const ids = p.layers.map(l => l.id ?? l.groupId).filter(id => id !== memo.kraft); await photo.arrange({ ids, how: "center" });`,
       },
     ],
   },
@@ -392,6 +824,51 @@ export const SAMPLES = [
         label: 'Time to the corner',
         say: 'So the time gets the bottom right corner to itself, on two lines, right-aligned to the price sticker’s edge above.',
         code: `await photo.setValues({ stepId: memo.when, values: { text: "FRIDAY\\n10 AM", align: "right", placement: { x: 0.69, y: 0.845, width: 0.25, height: 0.09, rotation: 0 } } }); return (await photo.check({})).findings;`,
+      },
+    ],
+  },
+  {
+    id: 'ink-to-vector',
+    name: 'Ink to vector',
+    made: 'ai',
+    photo: {
+      unsplash: 'SGtsBYRm6NE',
+      image: 'https://images.unsplash.com/photo-1789823285320-b545e9ecedf2',
+      width: 1400,
+      by: 'Usynor',
+    },
+    photoName: 'moon-drawing.jpg',
+    asked: 'Turn my ink drawing into a vector I can print on a tote bag.',
+    moments: [
+      {
+        label: 'Crop to the moon',
+        say: 'Just the moon and its flame, square, without the pen and the table.',
+        code: `await photo.addTool({ toolId: "crop-image", values: { aspect: "1:1", area: { x: 0.31, y: 0.235, width: 0.47, height: 0.3525 } } });`,
+      },
+      {
+        label: 'Trace the ink',
+        say: 'Image Trace for ink: the sketch preset reads black lines on paper into filled vector shapes.',
+        code: `const t = await photo.trace({ preset: "sketch" }); return { ink: t.layerId, paths: t.paths };`,
+      },
+      {
+        label: 'Ground under the ink',
+        say: 'The trace is one black path, and the photo still shows around it. A solid ground under the ink, so only the drawing is left.',
+        code: `const g = await photo.addLayer({ toolId: "layer:shape", values: { shape: "rect", fill: "#f4ede1", placement: { x: -0.01, y: -0.01, width: 1.02, height: 1.02, rotation: 0 } }, layerId: null }); await photo.move({ id: g.layerId, direction: "down" }); return { ground: g.stepId };`,
+      },
+      {
+        label: 'Cut the table away',
+        say: 'The dark of the table, top left, traced as ink too. A vector mask along the paper’s edge keeps only the page.',
+        code: `const p = (x, y, i = null, o = null) => ({ x, y, in: i, out: o }); await photo.setValues({ stepId: memo.paths[0].stepId, values: { mask: "path", maskFeather: 0, maskPath: [{ closed: true, points: [p(0.25, 0, null, null), p(1, 0), p(1, 1), p(0, 1), p(0, 0.44, null, { x: 0.12, y: 0.3 }), p(0.25, 0, { x: 0.2, y: 0.12 }, null)] }] } });`,
+      },
+      {
+        label: 'Last sliver',
+        say: 'A sliver of the table edge is still there at the left. The mask’s lower corner a little further down.',
+        code: `const p = (x, y, i = null, o = null) => ({ x, y, in: i, out: o }); await photo.setValues({ stepId: memo.paths[0].stepId, values: { maskPath: [{ closed: true, points: [p(0.25, 0), p(1, 0), p(1, 1), p(0, 1), p(0, 0.5, null, { x: 0.13, y: 0.32 }), p(0.25, 0, { x: 0.2, y: 0.12 }, null)] }] } });`,
+      },
+      {
+        label: 'Tote colors',
+        say: 'For a tote bag: night-navy ground, the ink in warm gold, two colors to screen-print.',
+        code: `await photo.setValues({ stepId: memo.ground, values: { fill: "#16213e" } }); await photo.setValues({ stepId: memo.paths[0].stepId, values: { fill: "#e9c46a" } });`,
       },
     ],
   },
