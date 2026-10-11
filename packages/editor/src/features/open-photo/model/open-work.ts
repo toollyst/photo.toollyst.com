@@ -35,8 +35,12 @@ import { pickPhotoFiles } from './open-photos';
  * keeps no file handles) the person picks it again.
  */
 
-/** Why a work's photo has to be picked again. */
-export type PickReason = 'missing' | 'not-kept';
+/**
+ * Why a work's photo has to be picked again: it isn't where it was, the
+ * device kept no way to find it, or the browser wants the person to allow
+ * reading it again (a click does: opening a work's address asks no one).
+ */
+export type PickReason = 'missing' | 'not-kept' | 'permission';
 
 /** The work whose photo the person is asked to pick again, if any. */
 export const usePickAgainStore = create<{
@@ -215,7 +219,11 @@ export async function openWork(
     }
     let found = source.ref ? await photoSources().open(source.ref) : 'missing';
     if (found === 'needs-permission' && source.ref) {
-      found = (await photoSources().request(source.ref))
+      // Without a click (a work's address opening) the browser won't ask.
+      const allowed = await photoSources()
+        .request(source.ref)
+        .catch(() => false);
+      found = allowed
         ? await photoSources().open(source.ref)
         : 'needs-permission';
     }
@@ -230,7 +238,12 @@ export async function openWork(
       if (photo) tellDifferences(record, photo.source, file);
       return { opened };
     }
-    const reason: PickReason = source.ref ? 'missing' : 'not-kept';
+    const reason: PickReason =
+      found === 'needs-permission'
+        ? 'permission'
+        : source.ref
+          ? 'missing'
+          : 'not-kept';
     if (ask) {
       usePickAgainStore.setState({
         work: { id, name: source.name, reason },

@@ -158,6 +158,33 @@ test('an opened photo shows in the Beginner editor, the AI at the dock’s end',
   ).toHaveAccessibleName(/^red\.png, /);
 });
 
+test('a photo has its address: Back, Forward and a reload find it again', async ({
+  page,
+}) => {
+  await openPhotos(page, [solidPhoto('red.png', 80, 60, RED)]);
+  await page.keyboard.press('t');
+  await expect(layerRows(page)).toHaveCount(2);
+  await expect(page).toHaveURL(/^app:\/\/photo\/works\/[\w-]+$/);
+  const address = page.url();
+
+  // Home is Back; Recent keeps it.
+  await page.getByRole('button', { name: 'Toollyst Photo' }).click();
+  await expect(page).toHaveURL('app://photo/');
+  await expect(
+    page.getByRole('list', { name: 'Recent' }).getByRole('button'),
+  ).toHaveAccessibleName(/^red\.png, /);
+  await page.goForward();
+  await expect(photoName(page)).toHaveText('red.png');
+  await expect(page).toHaveURL(address);
+
+  // The app serves its studio there: the work opens from its address, its
+  // photo found where it is on the disk.
+  await page.reload();
+  await expect(photoName(page)).toHaveText('red.png');
+  await expect(layerRows(page)).toHaveCount(2);
+  await expect(page).toHaveURL(address);
+});
+
 test('Help › Send Feedback… opens the feedback form', async ({ launch }) => {
   const { app, page } = await launch();
   await app.evaluate(({ Menu }) =>

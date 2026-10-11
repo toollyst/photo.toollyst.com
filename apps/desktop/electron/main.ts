@@ -95,7 +95,16 @@ const openOutside = (url: string) => {
   if (/^(https?|mailto):/.test(url)) void shell.openExternal(url);
 };
 
-/** Serves the static build: `/` is index.html, a route is its .html file. */
+/**
+ * A photo's address (shared/lib/studio-path.ts in the editor): the studio's
+ * page, which opens what it names.
+ */
+const STUDIO_PATH = /^\/(samples|works)\/[^/]+\/?$/;
+
+/**
+ * Serves the static build: `/` is index.html, a route is its .html file, a
+ * photo's address the studio's page.
+ */
 function serveBuild() {
   const root = join(app.getAppPath(), 'out');
   protocol.handle(SCHEME, async (request) => {
@@ -104,7 +113,8 @@ function serveBuild() {
     if (path !== root && !path.startsWith(root + sep)) {
       return new Response('Not found', { status: 404 });
     }
-    if (pathname.endsWith('/')) path = join(path, 'index.html');
+    if (STUDIO_PATH.test(pathname)) path = join(root, 'index.html');
+    else if (pathname.endsWith('/')) path = join(path, 'index.html');
     else if (!/\.[a-z0-9]+$/i.test(pathname)) path = `${path}.html`;
     let response = await net.fetch(pathToFileURL(path).toString());
     if (!response.ok) {

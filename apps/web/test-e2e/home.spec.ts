@@ -190,8 +190,9 @@ test('Recent keeps a work once it is edited, and opens it again', async ({
   await expect(layerRows).toHaveCount(2);
 
   // After a reload only the settings are kept: the photo is picked again.
+  // The address names the work, so it asks at once, over Home.
+  await expect(page).toHaveURL(/\/works\/[\w-]+$/);
   await page.reload();
-  await card.click();
   const ask = page.getByRole('dialog', { name: 'Pick the photo again' });
   await expect(ask).toBeVisible();
   const [chooser] = await Promise.all([

@@ -30,6 +30,7 @@ import { appMenu, opened } from '../../../shared/platform';
 import { openSettings } from '../../../shared/settings';
 import { LeaveDialog, startCloseGuard } from '../../../widgets/leave-guard';
 import { SettingsDialog } from '../../../widgets/settings-dialog';
+import { startStudioPaths } from '../model/navigation';
 
 /** A dropped or pasted LUT goes on the photo being edited, as a layer. */
 function putLut(lut: Lut) {
@@ -45,8 +46,9 @@ function putLut(lut: Lut) {
  * the studio's places (`home`, `editor`, `home-hero`, `dock-end`, `overlay`).
  * What works anywhere lives here: dropping, pasting and the system handing
  * over files, Undo and Redo, the app's menu (Settings, File, Help › Send Feedback) and Settings itself, agents' proposals, recipe
- * links, keeping each photo's work and asking before leaving would lose
- * something. `children` is the route's own content, shown on Home.
+ * links, keeping each photo's work, the studio's address (Back and
+ * Forward) and asking before leaving would lose something. `children` is
+ * the route's own content, shown on Home.
  */
 export function StudioShell({
   children,
@@ -76,7 +78,9 @@ export function StudioShell({
     [],
   );
   useEffect(() => startProposalSync(), []);
-  // Closing the window asks when it would lose something.
+  // The address follows what shows (Home, a sample, a work), and Back and
+  // Forward move through it; leaving asks when it would lose something.
+  useEffect(() => startStudioPaths(), []);
   useEffect(() => startCloseGuard(), []);
   // Each open photo's work is kept as it changes: Home's Recent.
   useEffect(() => startWorkSync(), []);

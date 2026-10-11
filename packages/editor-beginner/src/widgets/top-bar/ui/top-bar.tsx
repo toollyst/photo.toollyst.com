@@ -6,6 +6,7 @@ import {
   cn,
   editedText,
   FeedbackButton,
+  goHome,
   SettingsButton,
   shortenMiddle,
   usePhotoStore,
@@ -61,7 +62,7 @@ export function TopBar({ photoId, inset, actions, className }: TopBarProps) {
     >
       <button
         type="button"
-        onClick={() => usePhotoStore.getState().showStart()}
+        onClick={() => void goHome()}
         title={t('Home')}
         className="flex shrink-0 items-center gap-[9px] rounded-md font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >

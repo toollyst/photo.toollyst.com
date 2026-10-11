@@ -8,6 +8,7 @@
     "./config": "./src/shared/config/app.ts",
     "./host": "./src/shared/host/index.ts",
     "./i18n": "./src/shared/i18n/index.ts",
+    "./paths": "./src/shared/lib/studio-path.ts",
     "./platform": "./src/shared/platform/index.ts",
     "./styles.css": "./src/styles/editor.css"
   },
