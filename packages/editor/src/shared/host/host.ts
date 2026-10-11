@@ -66,6 +66,11 @@ export type Host = {
    */
   locales?: readonly Locale[];
   /**
+   * The app's version, for Settings › About: the desktop app's. None on the
+   * web, which is new with every page.
+   */
+  version?: string;
+  /**
    * Where our images are (samples): the pinned CDN tag when not given. In
    * development, the assets checkout, so what isn't published yet shows.
    */
@@ -93,6 +98,9 @@ export function useHostNavigate(): (href: string) => void {
   const useNavigate = host?.useNavigate ?? useReload;
   return useNavigate();
 }
+
+/** The app's version, where the host has one (the desktop app). */
+export const hostVersion = (): string | undefined => host?.version;
 
 /** The languages the host has pages in. */
 export const hostLocales = (): readonly Locale[] => host?.locales ?? ['en'];

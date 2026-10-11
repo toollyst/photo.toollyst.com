@@ -29,6 +29,7 @@ export function startDesktopDistribution({
     Link,
     Image,
     words: DESKTOP_WORDS,
+    version: process.env.NEXT_PUBLIC_APP_VERSION || undefined,
     // `pnpm dev`: the assets checkout (scripts/assets-server.mjs).
     assets: process.env.NEXT_PUBLIC_ASSETS_URL || undefined,
   });

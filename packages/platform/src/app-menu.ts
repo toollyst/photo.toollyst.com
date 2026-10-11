@@ -6,10 +6,12 @@ export type AppCommand =
   /** Lab: saves the photo on screen as a sample, with how it was made. */
   | 'save-as-sample'
   /** Opens the feedback form. */
-  | 'feedback';
+  | 'feedback'
+  /** Opens Settings. */
+  | 'settings';
 
 /**
- * The app's menu bar (the desktop app's File and Help menus): it asks the editor to
+ * The app's menu bar (the desktop app's app, File and Help menus): it asks the editor to
  * do something. A web page has no menu of its own.
  */
 export interface AppMenu {

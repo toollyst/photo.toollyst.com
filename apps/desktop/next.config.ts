@@ -1,5 +1,7 @@
 import type { NextConfig } from 'next';
 
+import pkg from './package.json';
+
 const nextConfig: NextConfig = {
   // The app ships this static build and serves it itself (app://).
   output: 'export',
@@ -23,6 +25,8 @@ const nextConfig: NextConfig = {
     '@photo/ui',
     '@photo/ui-fields',
   ],
+  // The app's version, for Settings › About.
+  env: { NEXT_PUBLIC_APP_VERSION: pkg.version },
   poweredByHeader: false,
   images: { unoptimized: true },
 };

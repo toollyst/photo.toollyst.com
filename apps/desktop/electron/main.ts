@@ -281,6 +281,16 @@ function showWindow() {
 function buildMenu(chooseFiles: () => void) {
   const showConnections = () =>
     main?.webContents.send(CHANNELS.agents.showConnections);
+  // Settings: the app menu on a Mac, the File menu elsewhere, as each system does.
+  const settings: MenuItemConstructorOptions = {
+    id: 'settings',
+    label: 'Settings…',
+    accelerator: 'CommandOrControl+,',
+    click: () => {
+      showWindow();
+      main?.webContents.send(CHANNELS.menuCommand, 'settings');
+    },
+  };
   const template: MenuItemConstructorOptions[] = [
     ...(process.platform === 'darwin'
       ? [
@@ -288,6 +298,8 @@ function buildMenu(chooseFiles: () => void) {
             role: 'appMenu',
             submenu: [
               { role: 'about' },
+              { type: 'separator' },
+              settings,
               { type: 'separator' },
               { role: 'services' },
               { type: 'separator' },
@@ -344,6 +356,9 @@ function buildMenu(chooseFiles: () => void) {
             ]
           : []),
         { type: 'separator' },
+        ...(process.platform === 'darwin'
+          ? []
+          : [settings, { type: 'separator' } as const]),
         { role: process.platform === 'darwin' ? 'close' : 'quit' },
       ],
     },

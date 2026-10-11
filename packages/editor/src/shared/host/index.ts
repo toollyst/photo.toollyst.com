@@ -7,6 +7,7 @@ export {
   type HostWords,
   hostAssets,
   hostLocales,
+  hostVersion,
   hostWords,
   registerHost,
   useHostNavigate,
