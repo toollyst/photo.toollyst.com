@@ -1,3 +1,4 @@
+import { openSettings } from '@photo/editor';
 import type { AgentMode } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
@@ -168,6 +169,15 @@ export async function openClaudeDesktop() {
 export function startWithAi() {
   const { state } = aiStateOf(useAgents.getState().agents, false);
   if (state === 'closed') void openClaudeDesktop();
-  else if (state === 'on') useAgents.getState().setOpen(true);
+  else if (state === 'on') openSettings('ai');
+  else startConnect();
+}
+
+/**
+ * Connections (the app's menu, the orb): Settings at the AI, or Start with
+ * AI while none is connected.
+ */
+export function showConnections() {
+  if (useAgents.getState().agents.length) openSettings('ai');
   else startConnect();
 }

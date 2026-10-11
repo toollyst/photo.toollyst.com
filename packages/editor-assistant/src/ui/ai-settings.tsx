@@ -1,6 +1,13 @@
 'use client';
 
 import { DotOrb, type OrbState } from '@photo/ai-scene';
+import {
+  closeSettings,
+  SettingsGroup,
+  SettingsNote,
+  SettingsRow,
+  type SettingsSection,
+} from '@photo/editor';
 import type { AgentMode, PairedAgent } from '@photo/platform';
 import {
   AlertDialog,
@@ -15,18 +22,13 @@ import {
 } from '@photo/ui/components/alert-dialog';
 import { Button } from '@photo/ui/components/button';
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '@photo/ui/components/dialog';
-import { Tabs, TabsList, TabsTrigger } from '@photo/ui/components/tabs';
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from '@photo/ui/components/toggle-group';
-import { FolderIcon } from 'lucide-react';
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@photo/ui/components/collapsible';
+import { RadioGroup, RadioGroupItem } from '@photo/ui/components/radio-group';
+import { cn } from '@photo/ui/lib/utils';
+import { FolderIcon, SparklesIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
 import { callWords } from '../lib/call-words';
@@ -85,17 +87,6 @@ function statusOf(agent: PairedAgent): {
   return { tone: 'off', text: `Last connected ${time(agent.lastSeenAt)}` };
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <h3 className="m-0 font-mono text-[11px] font-normal tracking-[0.08em] text-faint uppercase">
-        {title}
-      </h3>
-      {children}
-    </section>
-  );
-}
-
 /** Applies from the agent's next call: the Director reads the mode then. */
 async function changeMode(id: string, mode: AgentMode) {
   await useAgents.getState().host?.setMode(id, mode);
@@ -104,6 +95,12 @@ async function changeMode(id: string, mode: AgentMode) {
       agent.id === id ? { ...agent, mode } : agent,
     ),
   }));
+}
+
+/** Another AI: Start with AI, in place of Settings. */
+function connectAnother() {
+  closeSettings();
+  startConnect();
 }
 
 /** Today's calls of one agent and what the person did with them. */
@@ -149,8 +146,9 @@ function Today({ agent }: { agent: PairedAgent }) {
 
 function RemoveAgent({ agent }: { agent: PairedAgent }) {
   const host = useAgents((s) => s.host);
+  const [open, setOpen] = useState(false);
   return (
-    <AlertDialog>
+    <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger
         render={
           <Button
@@ -173,9 +171,7 @@ function RemoveAgent({ agent }: { agent: PairedAgent }) {
           <AlertDialogAction
             variant="destructive"
             onClick={() => {
-              // The last one gone, Connections closes: nothing else opens.
-              const { agents, setOpen } = useAgents.getState();
-              if (agents.length === 1) setOpen(false);
+              setOpen(false);
               void host?.unpair(agent.id);
             }}
           >
@@ -187,154 +183,207 @@ function RemoveAgent({ agent }: { agent: PairedAgent }) {
   );
 }
 
-/** One agent: how it is connected, what it may do, its folders, today. */
+/** One agent's row in the list: its orb, how it is connected, Show. */
+function AgentRow({
+  agent,
+  shown,
+  onShow,
+}: {
+  agent: PairedAgent;
+  shown: boolean;
+  /** Null with a single agent: it is always the one shown. */
+  onShow: (() => void) | null;
+}) {
+  const status = statusOf(agent);
+  return (
+    <SettingsRow
+      className={cn('min-h-[52px] gap-3', shown && 'bg-foreground/[0.07]')}
+    >
+      <DotOrb variant="small" size={28} state={orbOf(agent)} />
+      <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+        <span className="[overflow-wrap:anywhere]">{agent.name}</span>
+        <span className="flex items-center gap-2 text-xs whitespace-nowrap text-muted-foreground">
+          <StatusDot tone={status.tone} />
+          {status.text}
+        </span>
+      </div>
+      {onShow ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={shown}
+          aria-label={`Show ${agent.name}`}
+          className="h-7 px-2.5 text-[13px] font-normal text-muted-foreground disabled:opacity-100"
+          onClick={onShow}
+        >
+          {shown ? 'Shown below' : 'Show'}
+        </Button>
+      ) : null}
+    </SettingsRow>
+  );
+}
+
+/** What one agent may do, the folders it may use, what it did today. */
 function AgentSettings({ agent }: { agent: PairedAgent }) {
   const host = useAgents((s) => s.host);
   const ai = shortName(agent.name);
-  const status = statusOf(agent);
-  const mode = MODES.find((option) => option.mode === agent.mode) ?? MODES[1];
   return (
     <>
-      <div className="flex items-center gap-3">
-        <DotOrb variant="small" size={36} state={orbOf(agent)} />
-        <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-          <DialogTitle className="m-0 text-[17px] font-medium [overflow-wrap:anywhere]">
-            {agent.name}
-          </DialogTitle>
-          <DialogDescription
-            render={<span />}
-            className="flex items-center gap-2 whitespace-nowrap text-muted-foreground"
-          >
-            <StatusDot tone={status.tone} />
-            {status.text}
-          </DialogDescription>
-        </div>
-        <DialogClose
-          render={
-            <Button
-              variant="outline"
-              className="h-[34px] rounded-[10px] px-3.5"
-            />
+      <SettingsGroup title={`What ${ai} can do`}>
+        <RadioGroup
+          aria-label={`What ${ai} can do`}
+          value={agent.mode}
+          onValueChange={(value) =>
+            void changeMode(agent.id, value as AgentMode)
           }
-        >
-          Done
-        </DialogClose>
-      </div>
-      <Section title={`What ${ai} can do`}>
-        <ToggleGroup
-          aria-label="Mode"
-          value={[agent.mode]}
-          onValueChange={(value: unknown[]) => {
-            const next = value[0] as AgentMode | undefined;
-            if (next) void changeMode(agent.id, next);
-          }}
-          spacing={0}
-          className="w-full gap-0.5 rounded-[10px] bg-deep/60 p-[3px]"
+          className="flex flex-col gap-1"
         >
           {MODES.map((option) => (
-            <ToggleGroupItem
+            // biome-ignore lint/a11y/noLabelWithoutControl: the radio is inside
+            <label
               key={option.mode}
-              value={option.mode}
-              className="h-8 flex-1 rounded-lg text-muted-foreground aria-pressed:bg-foreground/10 aria-pressed:text-foreground"
+              className="flex min-h-[46px] cursor-pointer items-center gap-3 rounded-[10px] bg-foreground/[0.03] px-3 py-1.5 transition-colors hover:bg-foreground/[0.06] has-data-checked:bg-brand/12"
             >
-              {option.name}
-            </ToggleGroupItem>
+              <RadioGroupItem
+                value={option.mode}
+                className="data-checked:bg-brand"
+              />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="whitespace-nowrap">{option.name}</span>
+                <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                  {option.text}
+                </span>
+              </span>
+            </label>
           ))}
-        </ToggleGroup>
-        <p className="m-0 text-muted-foreground [overflow-wrap:anywhere]">
-          {`${mode.text} Applies from ${ai}’s next step.`}
-        </p>
-      </Section>
-      <Section title={`Folders ${ai} can use`}>
+        </RadioGroup>
+        <SettingsNote>{`Applies from ${ai}’s next step.`}</SettingsNote>
+      </SettingsGroup>
+      <SettingsGroup title={`Folders ${ai} can use`}>
         {agent.folders.map((folder) => (
-          <div
-            key={folder}
-            title={folder}
-            className="flex min-h-[38px] items-center gap-2.5 rounded-[10px] bg-foreground/[0.03] px-2.5"
-          >
+          <SettingsRow key={folder} className="min-h-10 gap-2.5 pr-1.5">
             <FolderIcon
               aria-hidden
               className="size-4 shrink-0 text-muted-foreground"
             />
-            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+            <span
+              title={folder}
+              className="min-w-0 flex-1 [overflow-wrap:anywhere]"
+            >
               {folderName(folder)}
             </span>
             <Button
               variant="ghost"
-              className="h-7 rounded-lg px-2.5 font-normal text-muted-foreground"
+              size="sm"
+              className="h-7 px-2.5 text-[13px] font-normal text-muted-foreground"
               aria-label={`Stop letting ${agent.name} use ${folder}`}
               onClick={() => void host?.removeFolder(agent.id, folder)}
             >
               Remove
             </Button>
-          </div>
+          </SettingsRow>
         ))}
         <Button
           variant="ghost"
-          className="h-[30px] self-start rounded-lg px-2.5 font-normal text-brand"
+          size="sm"
+          className="h-7 px-2.5 text-[13px] self-start font-normal text-brand"
           onClick={() => void host?.addFolder(agent.id)}
         >
           Add a folder…
         </Button>
-        <p className="m-0 text-xs text-faint">
+        <SettingsNote>
           Anywhere else, you choose in a Save or Open dialog.
-        </p>
-      </Section>
-      <Section title="Today">
-        <Today agent={agent} />
-      </Section>
+        </SettingsNote>
+      </SettingsGroup>
+      <Collapsible className="flex flex-col gap-3 border-t border-border pt-3.5">
+        <div className="flex items-center gap-4">
+          <CollapsibleTrigger
+            render={
+              <Button
+                variant="link"
+                className="h-auto p-0 text-[13px] font-normal text-muted-foreground underline-offset-3 hover:text-foreground"
+              />
+            }
+          >
+            {`What ${ai} did today`}
+          </CollapsibleTrigger>
+          <span className="flex-1" />
+          <RemoveAgent agent={agent} />
+        </div>
+        <CollapsibleContent>
+          <Today agent={agent} />
+        </CollapsibleContent>
+      </Collapsible>
     </>
   );
 }
 
 /**
- * Connections (17): the AI this app is connected to, what it may do, the
- * folders it may use, what it did today; another AI, or removing it. Over
- * Home or the editor, from the dock's orb, ⌘K and the app's menu.
+ * Settings › AI (was Connections, 17): the AIs this app is connected to,
+ * what the shown one may do, the folders it may use, what it did today;
+ * another AI, or removing one.
  */
-export function ConnectionsSheet() {
-  const open = useAgents((s) => s.open);
-  const setOpen = useAgents((s) => s.setOpen);
+function AiPane() {
   const agents = useAgents((s) => s.agents);
   const [picked, setPicked] = useState<string | null>(null);
   const live = [...agents].sort((a, b) => b.sessions - a.sessions);
   const agent = agents.find((candidate) => candidate.id === picked) ?? live[0];
+  if (!agent) {
+    return (
+      <SettingsRow className="justify-between gap-4">
+        <span className="text-muted-foreground">No AI is connected.</span>
+        <Button
+          size="sm"
+          className="h-7 px-2.5 text-[13px]"
+          onClick={connectAnother}
+        >
+          Connect an AI…
+        </Button>
+      </SettingsRow>
+    );
+  }
   return (
-    <Dialog open={open && agent !== undefined} onOpenChange={setOpen}>
-      <DialogContent
-        showCloseButton={false}
-        className="top-20 w-[600px] max-w-[calc(100%-2rem)] translate-y-0 gap-[22px] rounded-[20px] bg-popover/95 p-6 font-studio text-[13px] sm:max-w-[600px]"
-      >
-        {agents.length > 1 ? (
-          <Tabs
-            value={agent?.id ?? null}
-            onValueChange={(value) => setPicked(value as string)}
-          >
-            <TabsList aria-label="Connected AIs">
-              {agents.map((candidate) => (
-                <TabsTrigger key={candidate.id} value={candidate.id}>
-                  {candidate.name}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        ) : null}
-        {agent ? <AgentSettings key={agent.id} agent={agent} /> : null}
-        <div className="flex items-center gap-4 border-t border-border pt-3.5">
-          <Button
-            variant="link"
-            className="h-auto p-0 text-[13px] font-normal text-muted-foreground underline-offset-3 hover:text-foreground"
-            onClick={() => {
-              setOpen(false);
-              startConnect();
-            }}
-          >
-            Add another AI
-          </Button>
-          <span className="flex-1" />
-          {agent ? <RemoveAgent agent={agent} /> : null}
-        </div>
-      </DialogContent>
-    </Dialog>
+    <>
+      <SettingsGroup title="Connected">
+        {live.map((each) => (
+          <AgentRow
+            key={each.id}
+            agent={each}
+            shown={each.id === agent.id}
+            onShow={live.length > 1 ? () => setPicked(each.id) : null}
+          />
+        ))}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2.5 text-[13px] self-start font-normal text-brand"
+          onClick={connectAnother}
+        >
+          Connect another AI…
+        </Button>
+      </SettingsGroup>
+      <AgentSettings key={agent.id} agent={agent} />
+    </>
   );
 }
+
+/** Beside AI in the list: how many are connected now. */
+function AiBadge() {
+  const on = useAgents(
+    (s) => s.agents.filter((agent) => agent.sessions > 0).length,
+  );
+  return on ? (
+    <span className="text-[11px] whitespace-nowrap text-success">{`${on} on`}</span>
+  ) : null;
+}
+
+/** The AI's section of Settings. */
+export const aiSettings: SettingsSection = {
+  id: 'ai',
+  title: 'AI',
+  icon: SparklesIcon,
+  tint: 'bg-brand/70',
+  order: 10,
+  Badge: AiBadge,
+  Pane: AiPane,
+};

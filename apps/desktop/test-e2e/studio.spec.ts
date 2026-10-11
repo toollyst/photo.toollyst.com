@@ -149,3 +149,44 @@ test('Help › Send Feedback… opens the feedback form', async ({ launch }) => 
   await page.keyboard.press('Escape');
   await expect(form).toBeHidden();
 });
+
+test('Settings… (⌘,) opens Settings with the app’s sections', async ({
+  launch,
+}) => {
+  const { app, page } = await launch();
+  const accelerator = await app.evaluate(
+    ({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById('settings')?.accelerator,
+  );
+  expect(accelerator).toBe('CommandOrControl+,');
+  await app.evaluate(({ Menu }) =>
+    Menu.getApplicationMenu()?.getMenuItemById('settings')?.click(),
+  );
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings.getByRole('tab')).toHaveText([
+    'AI',
+    'On this device',
+    'Your work',
+    'Keys',
+    'About',
+  ]);
+  // No AI yet: the section says so, and connecting one starts with AI.
+  await expect(settings).toContainText('No AI is connected.');
+  await settings.getByRole('tab', { name: 'Keys' }).click();
+  await expect(settings.getByRole('tabpanel', { name: 'Keys' })).toContainText(
+    'Settings⌘,',
+  );
+  await settings.getByRole('tab', { name: 'About' }).click();
+  await expect(settings).toContainText(
+    /Version \d+\.\d+\.\d+ · updates when it starts/,
+  );
+  await expect(settings).toContainText(
+    'Your photos are edited on this app and never uploaded.',
+  );
+  await settings.getByRole('tab', { name: 'AI' }).click();
+  await settings.getByRole('button', { name: 'Connect an AI…' }).click();
+  await expect(settings).toBeHidden();
+  await expect(
+    page.getByRole('dialog', { name: 'Start with AI' }),
+  ).toBeVisible();
+});

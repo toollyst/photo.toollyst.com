@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { DIRNAME } from '@photo/claude-extension';
 
 import {
+  closeSettings,
   expect,
   openConnections,
   openPhotos,
@@ -184,7 +185,7 @@ test('Start with AI hands Claude Desktop an extension that reaches the app', asy
   // Claude Desktop was added and opens it instead.
   let sheet = await openConnections(app, page, 'Claude Desktop');
   await expect(sheet).toContainText('Claude Desktop is closed');
-  await sheet.getByRole('button', { name: 'Add another AI' }).click();
+  await sheet.getByRole('button', { name: 'Connect another AI…' }).click();
   await page
     .getByRole('dialog', { name: 'Start with AI' })
     .getByRole('button', { name: /^Claude Desktop.*Added already/ })
@@ -200,5 +201,7 @@ test('Start with AI hands Claude Desktop an extension that reaches the app', asy
     .getByRole('button', { name: 'Remove' })
     .click();
   await expect.poll(() => existsSync(file)).toBe(false);
+  await expect(sheet).toContainText('No AI is connected.');
+  await closeSettings(page);
   await expect(orb).toHaveAccessibleName('AI · not connected');
 });

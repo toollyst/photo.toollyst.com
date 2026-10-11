@@ -3,6 +3,7 @@ import type { AgentEndpoint, AgentHost, PairedAgent } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 
+import { showConnections } from './connect';
 import {
   agentClosed,
   agentConnected,
@@ -16,20 +17,15 @@ export const useAgents = create<{
   host: AgentHost | null;
   endpoint: AgentEndpoint | null;
   agents: PairedAgent[];
-  /** The Connections dialog. */
-  open: boolean;
-  setOpen: (open: boolean) => void;
   /**
    * A toast when an agent connects. The agent screens say so themselves
    * (the orb lights, the AI says hello), so they turn it off.
    */
   announce: boolean;
-}>()((set) => ({
+}>()(() => ({
   host: null,
   endpoint: null,
   agents: [],
-  open: false,
-  setOpen: (open) => set({ open }),
   announce: true,
 }));
 
@@ -47,7 +43,7 @@ async function refresh(host: AgentHost) {
       if (announce) {
         toast.add({
           title: `${agent.name} connected`,
-          description: 'It can see your open photos. Connections lists it.',
+          description: 'It can see your open photos. Settings › AI lists it.',
         });
       }
     }
@@ -87,9 +83,7 @@ export function serveAgents(
   const update = () => void refresh(host).catch(() => {});
   update();
   const stopChanges = host.onChange(update);
-  const stopShowing = host.onShowConnections(() =>
-    useAgents.getState().setOpen(true),
-  );
+  const stopShowing = host.onShowConnections(showConnections);
   const stopServing = host.serve({
     async open(session, agentId) {
       connections.set(session, await connect(agentId));

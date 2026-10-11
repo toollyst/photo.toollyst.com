@@ -14,8 +14,11 @@ import { type ReactNode, useState } from 'react';
 
 import { changesText, shortName } from '../lib/words';
 import { latencyText, useAiState } from '../model/agent-state';
-import { useAgents } from '../model/agents';
-import { openClaudeDesktop, startConnect } from '../model/connect';
+import {
+  openClaudeDesktop,
+  showConnections,
+  startConnect,
+} from '../model/connect';
 import { showScene, useScene } from '../model/scene';
 import { Spinner, StatusDot } from './scene-parts';
 
@@ -109,7 +112,7 @@ export function DockOrb({ photoId }: { photoId: string }) {
     setOpen(false);
     action();
   };
-  const settings = done(() => useAgents.getState().setOpen(true));
+  const settings = done(showConnections);
 
   let body: ReactNode;
   if (state === 'working') {

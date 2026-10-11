@@ -6,6 +6,7 @@ import { connectHttp } from '@photo/director-http/testing';
 
 import {
   answerDialogs,
+  closeSettings,
   connectClaudeCode,
   expect,
   leaveConnect,
@@ -38,8 +39,7 @@ async function allowFolder(
       name: `Stop letting Claude Code use ${folder}`,
     }),
   ).toBeVisible();
-  await sheet.getByRole('button', { name: 'Done' }).click();
-  await expect(sheet).toBeHidden();
+  await closeSettings(page);
 }
 
 test('inside an allowed folder files open and save without asking', async ({
@@ -83,7 +83,7 @@ test('inside an allowed folder files open and save without asking', async ({
   await expect(
     sheet.getByRole('button', { name: /^Stop letting/ }),
   ).toHaveCount(0);
-  await sheet.getByRole('button', { name: 'Done' }).click();
+  await closeSettings(page);
   const again = await agent.callTool('save_file', {
     photoId: null,
     path: join(folder, 'again.png'),

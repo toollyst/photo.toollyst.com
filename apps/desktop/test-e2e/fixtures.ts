@@ -301,14 +301,32 @@ export async function leaveConnect(page: Page) {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
-/** Connections (17) for an AI, from the app's menu: Agents › Connections…. */
+/**
+ * Connections for an AI, from the app's menu (Agents › Connections…):
+ * Settings at its AI section, showing `name`. Gives the section.
+ */
 export async function openConnections(
   app: ElectronApplication,
   page: Page,
   name = 'Claude Code',
 ) {
   await clickMenu(app, 'Agents', 'Connections…');
-  const sheet = page.getByRole('dialog', { name, exact: true });
-  await expect(sheet).toBeVisible();
-  return sheet;
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings.getByRole('tab', { name: /^AI/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  const section = settings.getByRole('tabpanel', { name: /^AI/ });
+  // With several AIs, each has Show; the one shown has it turned off.
+  const show = section.getByRole('button', { name: `Show ${name}` });
+  if ((await show.count()) && (await show.isEnabled())) await show.click();
+  await expect(section.getByText(name, { exact: true })).toBeVisible();
+  return section;
+}
+
+/** Closes Settings with its Close button. */
+export async function closeSettings(page: Page) {
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('button', { name: 'Close' }).click();
+  await expect(settings).toBeHidden();
 }

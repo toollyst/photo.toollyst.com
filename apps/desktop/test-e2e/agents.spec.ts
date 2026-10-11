@@ -4,6 +4,7 @@ import { createServer } from 'node:net';
 import { connectHttp, post } from '@photo/director-http/testing';
 
 import {
+  closeSettings,
   connectClaudeCode,
   expect,
   layerRows,
@@ -112,8 +113,7 @@ test('Claude Code connects with the line Start with AI gives, and its suggestion
   await expect(sheet).toContainText('Connected');
   expect(await agent.close()).toBe(204);
   await expect(sheet).toContainText('Last connected');
-  await sheet.getByRole('button', { name: 'Done' }).click();
-  await expect(sheet).toBeHidden();
+  await closeSettings(page);
   await expect(orb(page)).toHaveAccessibleName('AI · not connected');
 });
 
@@ -133,10 +133,10 @@ test('what the AI may do changes at once, and removing it cuts it off', async ({
 
   const sheet = await openConnections(app, page);
   const look = sheet
-    .getByRole('group', { name: 'Mode' })
-    .getByRole('button', { name: 'Look only' });
+    .getByRole('radiogroup', { name: 'What Claude can do' })
+    .getByRole('radio', { name: /^Look only/ });
   await look.click();
-  await expect(look).toHaveAttribute('aria-pressed', 'true');
+  await expect(look).toBeChecked();
   const refused = await agent.callTool('add_tool', INVERT);
   expect(refused.isError).toBe(true);
   expect(JSON.stringify(refused.content)).toContain('Not allowed');
@@ -146,7 +146,8 @@ test('what the AI may do changes at once, and removing it cuts it off', async ({
     .getByRole('alertdialog', { name: 'Remove Claude Code?' })
     .getByRole('button', { name: 'Remove' })
     .click();
-  await expect(sheet).toBeHidden();
+  await expect(sheet).toContainText('No AI is connected.');
+  await closeSettings(page);
   await expect(agent.listTools()).rejects.toThrow(/401/);
   await expect(connectHttp(url, token)).rejects.toThrow(/401/);
   // Back on the photo, as it was; nothing else opens (a toast is no dialog,
