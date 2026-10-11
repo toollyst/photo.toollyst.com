@@ -41,7 +41,7 @@ export function SettingsDialog() {
     <Dialog open={open} onOpenChange={(next) => !next && closeSettings()}>
       <DialogContent
         showCloseButton={false}
-        className="h-[min(620px,calc(100dvh-2rem))] w-[900px] gap-0 overflow-hidden rounded-[20px] bg-popover/95 p-0 font-studio text-[13px] backdrop-blur-xl sm:max-w-[min(900px,calc(100%-2rem))]"
+        className="h-[min(620px,calc(100dvh-2rem))] w-[900px] max-sm:h-[calc(100dvh-2rem)] gap-0 overflow-hidden rounded-[20px] bg-popover/95 p-0 font-studio text-[13px] backdrop-blur-xl sm:max-w-[min(900px,calc(100%-2rem))]"
       >
         <Tabs
           orientation="vertical"
@@ -49,8 +49,8 @@ export function SettingsDialog() {
           onValueChange={(value) => showSettingsSection(String(value))}
           className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-0 sm:grid-cols-[220px_minmax(0,1fr)] sm:grid-rows-1"
         >
-          <div className="flex min-w-0 flex-col gap-3.5 border-b border-border bg-foreground/[0.025] px-3 pt-5 pb-3 sm:border-r sm:border-b-0 sm:pb-4">
-            <DialogTitle className="mx-2.5 text-[17px] font-medium whitespace-nowrap">
+          <div className="flex min-w-0 flex-col gap-3.5 border-b border-border bg-foreground/[0.025] px-3 pt-5 pb-3 max-sm:pt-3 sm:border-r sm:border-b-0 sm:pb-4">
+            <DialogTitle className="mx-2.5 text-[17px] font-medium whitespace-nowrap max-sm:sr-only">
               {t('Settings')}
             </DialogTitle>
             <TabsList
