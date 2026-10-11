@@ -7,7 +7,7 @@ import { useZoomKeys, ZoomBar } from '../../../features/view-zoom';
 import { AddSheet } from '../../../widgets/add-sheet';
 import { AllSettings } from '../../../widgets/all-settings';
 import { BeginnerStage } from '../../../widgets/beginner-stage';
-import { Dock } from '../../../widgets/dock';
+import { Dock, DockBar } from '../../../widgets/dock';
 import { ExportButton } from '../../../widgets/export-sheet';
 import { LayerStack } from '../../../widgets/layer-stack';
 import { TopBar } from '../../../widgets/top-bar';
@@ -63,6 +63,11 @@ export function BeginnerEditor({
         <Dock
           photoId={photoId}
           className="absolute bottom-5 left-1/2 -translate-x-1/2"
+        />
+        {/* A tool's settings, where Looks and Adjust rise: 16 px over the dock. */}
+        <DockBar
+          photo={photo}
+          className="absolute bottom-[90px] left-1/2 z-20 -translate-x-1/2"
         />
         {/*
           The view in the bottom-right corner, level with the dock; on a

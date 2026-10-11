@@ -323,6 +323,43 @@ test('the dock: Select and the hand, then the tools, then Undo and Redo, each gr
   await expect(viewBar(page).getByRole('button')).toHaveCount(3);
 });
 
+test('a tool’s settings rise over the dock and leave the photo clear', async ({
+  page,
+}) => {
+  const { dock, stage, selectionBar } = ui(page);
+  const { data } = await callTool(
+    page,
+    'add_tool',
+    { photoId: null, toolId: 'apply-lut', values: null },
+    'auto',
+  );
+  await callTool(page, 'select', { photoId: null, id: data.stepId }, 'auto');
+  await expect(selectionBar).toHaveAttribute('data-bar', 'tool');
+  await expect(
+    selectionBar.getByRole('region', { name: 'Apply LUT' }),
+  ).toBeVisible();
+  const under = await dock.boundingBox();
+  const photo = await stage.boundingBox();
+  if (!under || !photo) throw new Error('not laid out');
+  // Right over the dock, once it has risen, as Looks and Adjust open…
+  await expect
+    .poll(async () => {
+      const box = await selectionBar.boundingBox();
+      return Math.round(under.y - (box?.y ?? 0) - (box?.height ?? 0));
+    })
+    .toBe(16);
+  const bar = await selectionBar.boundingBox();
+  if (!bar) throw new Error('no bar');
+  expect(bar.x + bar.width / 2).toBeCloseTo(under.x + under.width / 2, 0);
+  // …so the top of the photo is never under it.
+  expect(bar.y).toBeGreaterThan(photo.y + photo.height / 2);
+  // Looks takes the place while it is open.
+  await page.keyboard.press('l');
+  await expect(selectionBar).toHaveCount(0);
+  await page.keyboard.press('l');
+  await expect(selectionBar).toHaveAttribute('data-bar', 'tool');
+});
+
 test('Undo and Redo, on the dock and with the keys', async ({ page }) => {
   const { dock, layerRows } = ui(page);
   await page.keyboard.press('t');

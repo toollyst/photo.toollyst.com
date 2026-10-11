@@ -18,7 +18,7 @@ import { GLASS } from '../../../shared/ui/glass';
 import { MoreMenu } from '../../../shared/ui/more-menu';
 
 /**
- * The bar beside anything else (a tool, an effect): its pinned settings,
+ * The bar for anything else (a tool, an effect): its pinned settings,
  * or every setting of a short form, as Quick shows them, and the ⋯ menu.
  */
 export function ToolBar({ photo, step }: { photo: Photo; step: Step }) {
@@ -70,9 +70,13 @@ export function ToolBar({ photo, step }: { photo: Photo; step: Step }) {
   );
 }
 
-/** The bar beside anything no other bar takes: goes last. */
+/**
+ * The bar for anything no other bar takes: goes last. A tool works on the
+ * whole photo, so its settings rise over the dock and leave the photo clear.
+ */
 export const toolBar = defineLayerBar({
   id: 'tool',
+  at: 'dock',
   when: (step) => !!step,
   Bar: ({ photo, step }) =>
     step ? <ToolBar photo={photo} step={step} /> : null,

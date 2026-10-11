@@ -90,7 +90,8 @@ export function SelectionBar({
   const target = barTarget(photo);
   if (target === undefined) return null;
   const bar = layerBarFor(target, photo);
-  if (!bar) return null;
+  // A bar over the dock is the dock's (`DockBar`).
+  if (!bar || bar.at === 'dock') return null;
   const box = target
     ? boxOf(photo, edit, target.id, target.toolId === BOARD_TOOL)
     : null;

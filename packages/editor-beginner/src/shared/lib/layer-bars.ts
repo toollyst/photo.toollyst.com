@@ -24,6 +24,11 @@ export type LayerBarDefinition = {
   id: string;
   when: (step: BarTarget, photo: Photo) => boolean;
   Bar: ComponentType<LayerBarProps>;
+  /**
+   * Where it floats: beside its item on the photo (the default), or over
+   * the dock, like Looks and Adjust, for what works on the whole photo.
+   */
+  at?: 'item' | 'dock';
 };
 
 export const defineLayerBar = (bar: LayerBarDefinition): LayerBarDefinition =>
