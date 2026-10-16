@@ -68,7 +68,7 @@ export function SampleReplay({ photoId }: { photoId: string }) {
         onClick={stopReplay}
         className="absolute inset-0 cursor-default bg-[linear-gradient(to_top,color-mix(in_oklab,var(--deep)_94%,transparent)_0%,color-mix(in_oklab,var(--deep)_86%,transparent)_18%,color-mix(in_oklab,var(--deep)_55%,transparent)_30%,transparent_42%)] outline-none"
       />
-      <DotWater className="pointer-events-none absolute inset-x-0 bottom-0 h-[42%]" />
+      <DotWater className="pointer-events-none absolute inset-x-0 bottom-0 h-[42%] w-full" />
       <SceneWords
         request={
           making.asked ? { from: t('The request'), text: making.asked } : null

@@ -81,6 +81,10 @@ test('a sample made with AI shows its request, and replays how it was made', asy
   await expect(
     steps.getByRole('button', { name: 'Black and white' }),
   ).toHaveAttribute('aria-current', 'step');
+  // The water runs the window's full width, not a canvas's own 2:1 shape.
+  const water = page.locator('canvas[aria-hidden]');
+  await expect(water).toHaveCount(1);
+  expect((await water.boundingBox())?.width).toBe(page.viewportSize()?.width);
 
   await steps.getByRole('button', { name: 'The party’s name' }).click();
   await expect(page.getByText('Replay · 2 of 4')).toBeVisible();
