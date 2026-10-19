@@ -152,6 +152,12 @@ export const features: Messages = {
   'Make with top object': '맨 위 개체로 만들기',
   'Bends the shapes and paths under the top one into its outline, together; they stay editable.':
     '맨 위 개체 아래의 모양과 패스를 그 윤곽 안으로 함께 휩니다. 계속 고칠 수 있습니다.',
+  'Symbol sprayer': '심볼 분무기',
+  'Sprays copies of a layer along a stroke, a symbol set whose copies stay editable.':
+    '획을 따라 레이어의 사본을 뿌립니다. 사본을 계속 고칠 수 있는 심볼 세트가 됩니다.',
+  'Symbolism tools': '심볼 도구',
+  'Shifts, scrunches, sizes, spins, stains, screens or removes the copies of a symbol set under a stroke.':
+    '획 아래 심볼 세트의 사본을 옮기고, 모으고, 크기를 바꾸고, 돌리고, 물들이고, 흐리게 하거나 지웁니다.',
   'Removes what is selected, filling it from around, or patches, moves or copies it, matched to where it lands.':
     '선택한 것을 지우고 둘레로 채우거나, 덮거나 옮기거나 복사해 놓인 자리에 맞춥니다.',
   'A color where the selection is, on a new layer.':

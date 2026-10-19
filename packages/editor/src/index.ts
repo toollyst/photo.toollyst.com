@@ -59,6 +59,8 @@ export {
   placeText,
   removeArea,
   retouchStroke,
+  spraySymbols,
+  symbolismStroke,
 } from './features/add-layer';
 // Illustrator's Appearance; no screen offers it yet.
 export { changeAppearance } from './features/appearance';

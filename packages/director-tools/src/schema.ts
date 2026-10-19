@@ -37,6 +37,7 @@ import {
   MAX_PINS,
   MAX_RUNS,
   MAX_STOPS,
+  MAX_SYMBOLS,
   MAX_WIDTH_POINTS,
   MAX_WIDTH_SHARE,
   MIN_DELAY,
@@ -949,6 +950,34 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         .describe(
           describe(spec, 'Between pins the blur passes smoothly; [] is sharp.'),
         );
+    case 'symbols':
+      return z
+        .array(
+          z.object({
+            x: z.number().describe('Its middle across, 0–1 of the box.'),
+            y: z.number().describe('Down, 0–1 of the box.'),
+            size: z
+              .number()
+              .min(0.1)
+              .max(400)
+              .describe('Its height, % of the box’s shorter side.'),
+            rotation: z.number().nullable().describe('Degrees clockwise.'),
+            opacity: z.number().min(0).max(100).nullable().describe('0–100.'),
+            tint: z
+              .string()
+              .regex(/^#[0-9a-fA-F]{6}$/)
+              .nullable()
+              .describe('Stained toward #rrggbb, its light kept.'),
+            tintAmount: z
+              .number()
+              .min(0)
+              .max(100)
+              .nullable()
+              .describe('0–100.'),
+          }),
+        )
+        .max(MAX_SYMBOLS)
+        .describe(describe(spec, 'paint with symbols sprays and pushes them.'));
     case 'artboards':
       return z
         .array(

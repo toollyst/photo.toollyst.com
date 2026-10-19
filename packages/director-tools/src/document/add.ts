@@ -12,8 +12,16 @@ import {
   nextLayerName,
   type PhotoDocument,
   pencilFlow,
+  sprayLayerSymbols,
+  useSymbolism,
 } from '@photo/doc';
-import { type FormValues, normalizeStroke, type Stroke } from '@photo/engine';
+import {
+  type FormValues,
+  normalizeStroke,
+  type Stroke,
+  SYMBOLISM_TOOLS,
+  type SymbolismTool,
+} from '@photo/engine';
 import { layerMenu } from '@photo/engine-tools';
 import { z } from 'zod';
 import { BrushInput, PressureInput, strokeInput } from '../schema';
@@ -128,6 +136,51 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
             .describe(
               'Draw vectors instead of paint, as Illustrator: pencil (each stroke a path fitted to smooth curves, size its width, closed if it ends where it began), blob (filled shapes, joined with those of its color it touches), erase (cut out of the filled shapes and paths it crosses). brush.smoothing smooths the pencil.',
             ),
+          symbols: z
+            .object({
+              action: z
+                .enum([
+                  'spray',
+                  ...(SYMBOLISM_TOOLS as [SymbolismTool, ...SymbolismTool[]]),
+                ])
+                .describe(
+                  'spray lays copies along the strokes (a new set, or into stepId); the others work on the copies of the set stepId under them.',
+                ),
+              of: z
+                .string()
+                .nullable()
+                .describe(
+                  'spray, a new set: the layer to copy (stepId or groupId).',
+                ),
+              density: z
+                .number()
+                .min(1)
+                .max(10)
+                .nullable()
+                .describe('spray: 1–10.'),
+              symbolSize: z
+                .number()
+                .min(0.1)
+                .max(100)
+                .nullable()
+                .describe(
+                  'spray: copy height, % of the shorter side; half the stroke.',
+                ),
+              intensity: z.number().min(1).max(10).nullable().describe('1–10.'),
+              reverse: z
+                .boolean()
+                .nullable()
+                .describe('Apart, smaller, unstained, less faded.'),
+              color: z
+                .string()
+                .regex(/^#[0-9a-fA-F]{6}$/)
+                .nullable()
+                .describe('stain: #rrggbb.'),
+            })
+            .nullish()
+            .describe(
+              'Illustrator’s Symbol Sprayer and symbolism tools (shift, scrunch, size, spin, stain, screen, remove), stroke size the brush.',
+            ),
           strokes: z
             .array(
               strokeInput({
@@ -149,9 +202,83 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
         })
         .describe('Where to paint, the brush and the strokes.'),
       run: async (
-        { photoId, stepId, layerId, brush, vector, strokes },
+        { photoId, stepId, layerId, brush, vector, symbols, strokes },
         context,
       ) => {
+        if (symbols) {
+          const id = photoOf(deps, context, photoId).photo.id;
+          let set = stepId;
+          let last = null;
+          for (const { points, size } of strokes) {
+            const xy: { x: number; y: number }[] = [];
+            for (let i = 0; i + 1 < points.length; i += 2) {
+              xy.push({ x: points[i], y: points[i + 1] });
+            }
+            const { frame } = photoOf(deps, context, id).photo;
+            const { action } = symbols;
+            if (action === 'spray') {
+              last = await edit(
+                context,
+                id,
+                (photo, others) =>
+                  sprayLayerSymbols(
+                    photo,
+                    {
+                      of: symbols.of ?? '',
+                      points: xy,
+                      size,
+                      ...(symbols.density ? { density: symbols.density } : {}),
+                      ...(symbols.symbolSize
+                        ? { symbolSize: symbols.symbolSize }
+                        : {}),
+                    },
+                    others,
+                    frame,
+                    set ?? undefined,
+                  ),
+                (_after, made) => {
+                  set = made.result;
+                  return { stepId: made.result };
+                },
+                {
+                  unchanged:
+                    'Nothing sprayed: give "of" (the layer to copy) or a symbol set as stepId.',
+                },
+              );
+            } else {
+              if (!set)
+                throw new Error(
+                  `${action} works on a symbol set: give its stepId.`,
+                );
+              const on = set;
+              last = await edit(
+                context,
+                id,
+                (photo) =>
+                  useSymbolism(
+                    photo,
+                    on,
+                    action,
+                    {
+                      points: xy,
+                      size,
+                      ...(symbols.intensity
+                        ? { intensity: symbols.intensity }
+                        : {}),
+                      reverse: symbols.reverse === true,
+                      ...(symbols.color ? { color: symbols.color } : {}),
+                    },
+                    frame,
+                  ),
+                (_after) => ({ stepId: on }),
+                {
+                  unchanged: 'No copies of that set under the strokes changed.',
+                },
+              );
+            }
+          }
+          return last as NonNullable<typeof last>;
+        }
         if (vector) {
           const id = photoOf(deps, context, photoId).photo.id;
           let last = null;

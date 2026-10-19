@@ -125,9 +125,19 @@ const FOLDS: Fold[] = [
 
 /** A fold's values, from a layer that takes them. */
 function foldHelp({ topic, keys, intro }: Fold): string {
-  const taker = engineLayers()
-    .map(({ kind }) => getTool(`layer:${kind}`))
-    .find((each): each is AnyTool => !!each && keys[0] in toolFields(each));
+  // The layer that takes the most of them (a symbol set takes a brush's
+  // artwork only); the first of those.
+  let taker: AnyTool | undefined;
+  let most = 0;
+  for (const { kind } of engineLayers()) {
+    const each = getTool(`layer:${kind}`);
+    if (!each) continue;
+    const fields = toolFields(each);
+    if (!(keys[0] in fields)) continue;
+    const taken = keys.filter((key) => key in fields).length;
+    if (taken > most) [taker, most] = [each, taken];
+    if (taken === keys.length) break;
+  }
   if (!taker) return `No layer takes ${topic}.`;
   const { input, defaults } = elementDetail(taker);
   return [

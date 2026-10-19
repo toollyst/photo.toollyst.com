@@ -1,7 +1,13 @@
-import { addInstance as instanceOf } from '@photo/doc';
-import type { Placement } from '@photo/engine';
+import {
+  addInstance as instanceOf,
+  type SprayInput,
+  type SymbolismInput,
+  sprayLayerSymbols,
+  useSymbolism,
+} from '@photo/doc';
+import type { Placement, SymbolismTool } from '@photo/engine';
 
-import { usePhotoStore } from '../../../entities/photo';
+import { layerFrame, usePhotoStore } from '../../../entities/photo';
 
 /**
  * A new layer on top drawing the layer `of` again (a symbol instance, a
@@ -18,4 +24,41 @@ export function addInstance(
       .getState()
       .edit(photoId, (photo) => instanceOf(photo, of, placement)) ?? null
   );
+}
+
+/**
+ * The Symbol Sprayer: copies of `input.of` laid along a stroke, into the
+ * set `setId` or a new one on top. One undo; the set's step id, or null.
+ */
+export function spraySymbols(
+  photoId: string,
+  input: SprayInput,
+  setId?: string,
+): string | null {
+  return (
+    usePhotoStore
+      .getState()
+      .edit(photoId, (photo, others) =>
+        sprayLayerSymbols(photo, input, others, layerFrame(photo), setId),
+      ) ?? null
+  );
+}
+
+/**
+ * A symbolism tool's stroke over the set `setId` (shift, scrunch, size,
+ * spin, stain, screen, remove). One undo; false when nothing changed.
+ */
+export function symbolismStroke(
+  photoId: string,
+  setId: string,
+  tool: SymbolismTool,
+  input: SymbolismInput,
+): boolean {
+  let changed = false;
+  usePhotoStore.getState().edit(photoId, (photo) => {
+    const edit = useSymbolism(photo, setId, tool, input, layerFrame(photo));
+    changed = !!edit;
+    return edit;
+  });
+  return changed;
 }

@@ -192,6 +192,8 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'export-photos': 'export_photos',
   'graphic-style': 'swatches',
   pencil: 'paint',
+  'spray-symbols': 'paint',
+  symbolism: 'paint',
   'blob-brush': 'paint',
   'erase-shapes': 'paint',
   'layer:clone': 'retouch',

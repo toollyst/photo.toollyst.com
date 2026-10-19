@@ -716,6 +716,19 @@ function AreaControl({ id, value }: { id: string; value: unknown }) {
 }
 
 /** A Live Paint's kept colors: how many (they are set with the bucket on the canvas, later). */
+/** A symbol set's copies: how many (sprayed and set on the photo). */
+function SymbolsControl({ id, count }: { id: string; count: number }) {
+  const t = useT();
+  return (
+    <output
+      id={id}
+      className="text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+    >
+      {count === 1 ? t('1 copy') : t('{count} copies', { count })}
+    </output>
+  );
+}
+
 function PaintsControl({
   id,
   count,
@@ -799,6 +812,7 @@ const UNDER = new Set<PropSpec['type']>([
   'mesh',
   'paints',
   'pins',
+  'symbols',
   'frames',
   'runs',
   'asset',
@@ -1003,6 +1017,11 @@ export function PropControl({
             id={id}
             count={Array.isArray(value) ? value.length : 0}
             edges={!!spec.edges}
+          />
+        ) : spec.type === 'symbols' ? (
+          <SymbolsControl
+            id={id}
+            count={Array.isArray(value) ? value.length : 0}
           />
         ) : spec.type === 'pins' ? (
           <PinsControl

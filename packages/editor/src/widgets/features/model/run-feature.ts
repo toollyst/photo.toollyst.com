@@ -60,6 +60,8 @@ import {
   removeGuides,
   resizeCanvas,
   type SimplifySettings,
+  type SprayInput,
+  type SymbolismInput,
   type SyncPart,
   saveComp,
   setGrid,
@@ -89,6 +91,7 @@ import {
   type PersonPart,
   type SnapGrid,
   type Stroke,
+  type SymbolismTool,
   type Unit,
   type WarpMesh,
   type WarpStyle,
@@ -107,6 +110,8 @@ import {
   patchPhotoArea,
   removeArea,
   retouchStroke,
+  spraySymbols,
+  symbolismStroke,
 } from '../../../features/add-layer';
 import { changeAppearance } from '../../../features/appearance';
 import {
@@ -322,6 +327,9 @@ export type FeatureInputs = {
     | { apply: string; merge?: boolean }
     | { unlink: true };
   pencil: PencilInput;
+  /** Into the set `setId`, or a new one. */
+  'spray-symbols': SprayInput & { setId?: string };
+  symbolism: SymbolismInput & { tool: SymbolismTool };
   'blob-brush': BlobInput;
   'erase-shapes': EraseInput;
   'fill-area': { color: string };
@@ -646,6 +654,10 @@ const RUNNERS: Runners = {
     );
   },
   pencil: ({ photo }, input) => drawPencil(photo.id, input),
+  'spray-symbols': ({ photo }, { setId, ...input }) =>
+    spraySymbols(photo.id, input, setId),
+  symbolism: (context, { tool, ...input }) =>
+    symbolismStroke(context.photo.id, layerOf(context), tool, input),
   'blob-brush': ({ photo }, input) => drawBlob(photo.id, input),
   'erase-shapes': ({ photo }, input) => eraseShapes(photo.id, input),
   'fill-area': ({ photo }, { color }) => fillSelection(photo.id, color),

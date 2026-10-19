@@ -553,6 +553,11 @@ const CAPABILITIES: {
     names: ['vector', '"pencil"', '"blob"', '"erase"'],
   },
   {
+    what: 'the Symbol Sprayer and the symbolism tools',
+    tool: 'paint',
+    names: ['symbols', '"spray"', '"scrunch"', '"stain"', '"screen"'],
+  },
+  {
     what: 'export presets kept on the device',
     tool: 'export_presets',
     names: ['"list"', '"save"', '"remove"'],

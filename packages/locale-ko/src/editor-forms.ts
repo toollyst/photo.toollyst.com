@@ -20,6 +20,8 @@ export const editorForms: Messages = {
   'Nothing painted yet': '아직 칠한 곳 없음',
   '1 stroke': '획 1개',
   '{count} strokes': '획 {count}개',
+  '1 copy': '사본 1개',
+  '{count} copies': '사본 {count}개',
   'Clear {name}': '{name} 지우기',
   Clear: '지우기',
   'One part, worked out from the picture under it.':

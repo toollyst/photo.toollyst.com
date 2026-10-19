@@ -6,7 +6,7 @@ export {
   paintStroke,
   placeText,
 } from './lib/draw';
-export { addInstance } from './lib/instance';
+export { addInstance, spraySymbols, symbolismStroke } from './lib/instance';
 export {
   placePictureFile,
   placePictureFromPicker,

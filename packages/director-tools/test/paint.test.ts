@@ -153,4 +153,55 @@ describe('vector strokes', () => {
     });
     expect(erased.data.stepIds).toHaveLength(1);
   });
+
+  test('sprays copies of a layer as a symbol set, then sizes them', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const star = await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:shape',
+      values: { shape: 'star', fill: '#ffcc00' },
+      layerId: null,
+    });
+    const stroke = {
+      points: across,
+      size: 10,
+      color: null,
+      erase: null,
+      pressure: null,
+    };
+    const symbols = {
+      of: star.data.stepId,
+      density: 4,
+      symbolSize: null,
+      intensity: null,
+      reverse: null,
+      color: null,
+    };
+    const sprayed = await call('paint', {
+      photoId: null,
+      stepId: null,
+      layerId: null,
+      brush: null,
+      symbols: { ...symbols, action: 'spray' },
+      strokes: [stroke],
+    });
+    const setOf = () =>
+      (documentOf(window)?.steps ?? []).find(
+        (step) => step.id === sprayed.data.stepId,
+      );
+    expect(setOf()?.toolId).toBe('layer:symbols');
+    const copies = setOf()?.values.instances as { size: number }[];
+    expect(copies.length).toBeGreaterThan(5);
+    await call('paint', {
+      photoId: null,
+      stepId: sprayed.data.stepId,
+      layerId: null,
+      brush: null,
+      symbols: { ...symbols, action: 'size', intensity: 10 },
+      strokes: [{ ...stroke, size: 40 }],
+    });
+    const sized = setOf()?.values.instances as { size: number }[];
+    expect(sized[0].size).toBeGreaterThan(copies[0].size);
+  });
 });
