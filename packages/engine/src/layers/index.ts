@@ -50,6 +50,7 @@ import { mixer } from './mixer/spec';
 import { paint } from './paint/spec';
 import { panorama } from './panorama/spec';
 import { path } from './path/spec';
+import { pattern } from './pattern/spec';
 import { pdf } from './pdf/spec';
 import { perspectiveCrop } from './perspective-crop/spec';
 import { photoFilter } from './photo-filter/spec';
@@ -123,6 +124,7 @@ export const layerSpecs = {
   'lens-flare': lensFlare,
   lighting,
   panorama,
+  pattern,
   'perspective-crop': perspectiveCrop,
   stack,
   'high-pass': highPass,

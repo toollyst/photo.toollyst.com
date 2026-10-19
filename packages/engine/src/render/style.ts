@@ -11,6 +11,7 @@ import {
 } from '../style/effects';
 import { createCanvas } from './canvas';
 import { drawnBox } from './drawn';
+import { builtInTile, patternPaint } from './pattern';
 
 /*
  * Worker only. A layer's style drawn from what is on it, as Photoshop
@@ -107,7 +108,11 @@ function overlaid(
     color,
     opacity,
     blend,
-  }: { color: string | CanvasGradient; opacity: number; blend: string },
+  }: {
+    color: string | CanvasGradient | CanvasPattern;
+    opacity: number;
+    blend: string;
+  },
 ): OffscreenCanvas {
   const context = content.getContext('2d');
   if (!context) return content;
@@ -206,6 +211,17 @@ export function styled(buffer: ImageBitmap, style: LayerStyle): ImageBitmap {
   }
   // On the content, inside its edges.
   let face = content;
+  if (style.patternOverlay) {
+    const { patternOverlay: overlay } = style;
+    const side = Math.max(0.5, overlay.size * unit);
+    const paint = patternPaint(
+      contentContext,
+      builtInTile(overlay.pattern, side, overlay.color, overlay.background),
+      // From the picture's corner, so it stays put as the layer moves.
+      { side, angle: overlay.angle, origin: { x: -area.x, y: -area.y } },
+    );
+    if (paint) face = overlaid(face, { ...overlay, color: paint });
+  }
   if (style.gradientOverlay) {
     const paint = gradientPaint(
       contentContext,

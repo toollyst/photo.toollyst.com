@@ -230,4 +230,6 @@ export const tools: Messages = {
   'Puppet warp': '퍼펫 뒤틀기',
   '1 pin': '핀 1개',
   '{count} pins': '핀 {count}개',
+  'Pattern fill': '패턴 채우기',
+  Pattern: '패턴',
 };

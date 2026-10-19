@@ -1,0 +1,61 @@
+import { expect, test } from '../fixtures';
+import { addLayer, box, colorsAt, newCanvas, setValues, start } from './agent';
+
+/*
+ * Patterns, as Photoshop draws them: a pattern fill layer repeating a
+ * built-in tile (moved by its shift), and a pattern overlay on a layer's
+ * content.
+ */
+
+test('a pattern fill repeats its tile, and its shift moves it', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 200, 200, '#ffffff');
+  // Checkerboard 100 px a repeat: 50 px squares, the color top right.
+  const { stepId } = await addLayer(page, 'layer:pattern', {
+    pattern: 'checker',
+    color: '#000000',
+    background: '#ffffff',
+    size: 50,
+  });
+  const row = [
+    [0.125, 0.125],
+    [0.375, 0.125],
+    [0.625, 0.125],
+    [0.875, 0.125],
+  ] as [number, number][];
+  expect(await colorsAt(page, row)).toEqual([
+    [255, 255, 255],
+    [0, 0, 0],
+    [255, 255, 255],
+    [0, 0, 0],
+  ]);
+  await setValues(page, stepId as string, { offsetX: 50 });
+  expect((await colorsAt(page, row))[0]).toEqual([0, 0, 0]);
+});
+
+test('a pattern overlay paints a layer’s content only', async ({ page }) => {
+  await start(page);
+  await newCanvas(page, 200, 200, '#ffffff');
+  const { layerId } = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#0000ff',
+    placement: box(0, 0, 1, 0.5),
+  });
+  // Stripes 40 px a repeat: the color in the top 20 px of each.
+  await setValues(page, layerId as string, {
+    stylePattern: true,
+    stylePatternName: 'stripes',
+    stylePatternColor: '#ff0000',
+    stylePatternSize: 20,
+  });
+  const [stripe, between, outside] = await colorsAt(page, [
+    [0.5, 10 / 200],
+    [0.5, 30 / 200],
+    [0.5, 0.75],
+  ]);
+  expect(stripe).toEqual([255, 0, 0]);
+  expect(between).toEqual([0, 0, 255]);
+  expect(outside).toEqual([255, 255, 255]);
+});

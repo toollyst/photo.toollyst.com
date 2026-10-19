@@ -4,6 +4,7 @@ import {
   type BlendIfChannel,
   isFullRange,
 } from '../core/blend-if';
+import type { PatternName } from '../core/pattern';
 import { normalizeProps, prop } from '../schema';
 import type {
   BevelKind,
@@ -12,11 +13,12 @@ import type {
   SatinStyle,
 } from '../style/bevel';
 import { BLEND_MODES } from './define';
+import { PATTERN_OPTIONS } from './pattern/spec';
 
 /*
  * Layer styles (Photoshop's layer effects): a drop shadow, an outer glow,
  * an inner shadow, an inner glow, a stroke, bevel & emboss, satin, and a
- * color and a gradient overlay, drawn from
+ * color, a gradient and a pattern overlay, drawn from
  * what a layer draws (its alpha). A layer (board) has them now; any layer
  * could take the same props. Every effect starts off, and a layer with
  * none on costs nothing. Sizes are % of the picture's shorter side, so a
@@ -107,6 +109,7 @@ const overlay = on('styleOverlay');
 const bevel = on('styleBevel');
 const satin = on('styleSatin');
 const gradient = on('styleGradient');
+const pattern = on('stylePattern');
 const blendIf = on('styleBlendIf');
 
 /** One end of a Blend If range, 0–255. */
@@ -295,6 +298,57 @@ export const STYLE_PROPS = {
     visible: gradient,
   }),
 
+  stylePattern: prop.boolean({
+    label: 'Pattern overlay',
+    hint: 'Paints what is on this layer with a repeating pattern.',
+    default: false,
+  }),
+  stylePatternName: prop.select({
+    label: 'Pattern',
+    default: 'dots',
+    options: PATTERN_OPTIONS,
+    visible: pattern,
+  }),
+  stylePatternColor: prop.color({
+    label: 'Pattern color',
+    default: '#000000',
+    alpha: true,
+    visible: pattern,
+  }),
+  stylePatternBackground: prop.color({
+    label: 'Pattern background',
+    default: 'transparent',
+    alpha: true,
+    visible: pattern,
+  }),
+  stylePatternSize: prop.number({
+    label: 'Pattern size',
+    hint: 'How wide one repeat is, as % of the picture’s shorter side.',
+    default: 5,
+    min: 0.5,
+    max: 100,
+    step: 0.1,
+    unit: '%',
+    slider: true,
+    visible: pattern,
+  }),
+  stylePatternAngle: prop.number({
+    label: 'Pattern angle',
+    default: 0,
+    min: -180,
+    max: 180,
+    unit: '°',
+    slider: true,
+    visible: pattern,
+  }),
+  stylePatternOpacity: opacity('Pattern opacity', 100, pattern),
+  stylePatternBlend: prop.select({
+    label: 'Pattern blend',
+    default: 'source-over',
+    options: BLEND_MODES,
+    visible: pattern,
+  }),
+
   styleSatin: prop.boolean({
     label: 'Satin',
     hint: 'A soft sheen inside, as folded cloth has.',
@@ -474,6 +528,7 @@ export const STYLE_SWITCHES = [
   'styleStroke',
   'styleOverlay',
   'styleGradient',
+  'stylePattern',
   'styleSatin',
   'styleBevel',
 ] as const;
@@ -520,6 +575,18 @@ export type GradientStyle = {
   blend: string;
 };
 
+/** A repeating pattern over the content, from the picture's corner. */
+export type PatternStyle = {
+  pattern: PatternName;
+  color: string;
+  background: string;
+  /** How wide one repeat is, % of the picture's shorter side. */
+  size: number;
+  angle: number;
+  opacity: number;
+  blend: string;
+};
+
 export type { BevelStyle, SatinStyle };
 
 /** The effects that are on, each with its settings. */
@@ -531,6 +598,7 @@ export type LayerStyle = {
   stroke?: StrokeStyle;
   colorOverlay?: OverlayStyle;
   gradientOverlay?: GradientStyle;
+  patternOverlay?: PatternStyle;
   satin?: SatinStyle;
   bevel?: BevelStyle;
 };
@@ -606,6 +674,17 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       blend: v.styleGradientBlend,
     };
   }
+  if (v.stylePattern && v.stylePatternOpacity > 0) {
+    style.patternOverlay = {
+      pattern: v.stylePatternName as PatternName,
+      color: v.stylePatternColor,
+      background: v.stylePatternBackground,
+      size: v.stylePatternSize,
+      angle: v.stylePatternAngle,
+      opacity: v.stylePatternOpacity,
+      blend: v.stylePatternBlend,
+    };
+  }
   if (v.styleSatin && v.styleSatinOpacity > 0) {
     style.satin = {
       color: v.styleSatinColor,
@@ -656,6 +735,7 @@ export const STYLE_OFF: Record<(typeof STYLE_SWITCHES)[number], false> = {
   styleStroke: false,
   styleOverlay: false,
   styleGradient: false,
+  stylePattern: false,
   styleSatin: false,
   styleBevel: false,
 };
@@ -673,6 +753,7 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
     stroke,
     colorOverlay,
     gradientOverlay,
+    patternOverlay,
     satin,
     bevel,
   } = style;
@@ -731,6 +812,16 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleGradientReverse: gradientOverlay.reverse,
       styleGradientOpacity: gradientOverlay.opacity,
       styleGradientBlend: gradientOverlay.blend,
+    }),
+    ...(patternOverlay && {
+      stylePattern: true,
+      stylePatternName: patternOverlay.pattern,
+      stylePatternColor: patternOverlay.color,
+      stylePatternBackground: patternOverlay.background,
+      stylePatternSize: patternOverlay.size,
+      stylePatternAngle: patternOverlay.angle,
+      stylePatternOpacity: patternOverlay.opacity,
+      stylePatternBlend: patternOverlay.blend,
     }),
     ...(satin && {
       styleSatin: true,

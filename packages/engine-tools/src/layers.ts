@@ -21,6 +21,7 @@ import {
   ArrowRightIcon,
   BandageIcon,
   BlendIcon,
+  BrickWallIcon,
   BrushIcon,
   ChartColumnIcon,
   CircleDashedIcon,
@@ -248,6 +249,12 @@ const LOOKS: Partial<Record<string, Look>> = {
     lead: (values) => String(values.color),
   },
   gradient: { name: 'Gradient', icon: SwatchBookIcon },
+  pattern: {
+    name: 'Pattern fill',
+    icon: BrickWallIcon,
+    lead: (values, t) =>
+      t(optionLabel(layerSpecs.pattern.props.pattern, values.pattern)),
+  },
   adjust: { name: 'Brightness & color', icon: SunMediumIcon },
   tone: { name: 'Highlights & shadows', icon: SunsetIcon },
   levels: { name: 'Levels', icon: ChartColumnIcon },
@@ -395,6 +402,7 @@ export const layerMenu: {
     items: [
       { ...choice('fill', undefined, 'Color'), name: 'Color fill' },
       choice('gradient', undefined, 'Gradient'),
+      choice('pattern', undefined, 'Pattern'),
     ],
   },
   {

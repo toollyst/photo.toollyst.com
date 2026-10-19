@@ -65,6 +65,7 @@ describe('capability flags', () => {
     expect(kindsWith('content')).toEqual([
       'gradient',
       'fill',
+      'pattern',
       'image',
       'path',
       'shape',

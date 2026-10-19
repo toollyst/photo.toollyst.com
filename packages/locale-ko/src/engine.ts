@@ -1348,4 +1348,33 @@ export const engine: Messages = {
   'Pin reach': '핀이 미치는 범위',
   'How far each pin pulls: low keeps the bend near the pins, high spreads it.':
     '핀마다 얼마나 멀리 당기는지입니다. 낮으면 핀 가까이만 굽고 높으면 넓게 퍼집니다.',
+  'Pattern overlay': '패턴 오버레이',
+  'Paints what is on this layer with a repeating pattern.':
+    '이 레이어에 있는 것을 반복되는 패턴으로 칠합니다.',
+  Pattern: '패턴',
+  Checkerboard: '체커보드',
+  Stripes: '줄무늬',
+  Dots: '물방울',
+  Grid: '격자',
+  'Diagonal stripes': '사선 줄무늬',
+  Crosshatch: '교차 빗금',
+  Bricks: '벽돌',
+  Triangles: '삼각형',
+  'Pattern color': '패턴 색',
+  'Pattern background': '패턴 배경',
+  'Pattern size': '패턴 크기',
+  'How wide one repeat is, as % of the picture’s shorter side.':
+    '한 번 반복되는 폭입니다. 그림의 짧은 변에 대한 %입니다.',
+  'Pattern angle': '패턴 각도',
+  'Pattern opacity': '패턴 불투명도',
+  'Pattern blend': '패턴 블렌드',
+  'Pattern fill': '패턴 채우기',
+  'Covers the image with a repeating pattern, as Photoshop’s Pattern Fill does: a built-in one in two colors, or a picture defined as a pattern; scaled, turned and moved.':
+    '포토샵의 패턴 칠처럼 이미지를 반복되는 패턴으로 덮습니다. 두 색의 기본 패턴이나 패턴으로 정한 그림을 크기·각도·위치를 바꿔 씁니다.',
+  'The picture’s size in the pattern, as % of its own pixels.':
+    '패턴 안 그림의 크기입니다. 그림 자체 픽셀에 대한 %입니다.',
+  'Shift across': '가로 이동',
+  'Shift down': '세로 이동',
+  'Moves the pattern, as % of one repeat.':
+    '패턴을 옮깁니다. 한 번 반복되는 크기에 대한 %입니다.',
 };
