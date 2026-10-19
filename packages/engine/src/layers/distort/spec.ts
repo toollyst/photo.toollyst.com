@@ -1,0 +1,72 @@
+import { prop } from '../../schema';
+import { defineLayer } from '../define';
+
+type Values = Record<string, unknown>;
+const method =
+  (...methods: string[]) =>
+  (values: Values) =>
+    methods.includes(String(values.method ?? 'spherize'));
+
+export const distort = defineLayer({
+  kind: 'distort',
+  label: 'Distort',
+  description:
+    'Bends the picture as Photoshop’s Distort filters do: spherize, pinch, twirl, wave, ripple, zigzag and polar coordinates.',
+  role: 'pixel',
+  props: {
+    method: prop.select({
+      label: 'Method',
+      default: 'spherize',
+      options: [
+        { value: 'spherize', label: 'Spherize' },
+        { value: 'pinch', label: 'Pinch' },
+        { value: 'twirl', label: 'Twirl' },
+        { value: 'wave', label: 'Wave' },
+        { value: 'ripple', label: 'Ripple' },
+        { value: 'zigzag', label: 'Zigzag' },
+        { value: 'polar', label: 'Rectangular to polar' },
+        { value: 'rectangular', label: 'Polar to rectangular' },
+      ],
+    }),
+    amount: prop.number({
+      label: 'Amount',
+      hint: 'Above 0 swells (spherize) or squeezes in (pinch); below 0 the other way.',
+      default: 50,
+      min: -100,
+      max: 100,
+      unit: '%',
+      slider: true,
+      visible: method('spherize', 'pinch', 'zigzag'),
+    }),
+    angle: prop.number({
+      label: 'Angle',
+      hint: 'How far the middle turns; the edge stays.',
+      default: 50,
+      min: -999,
+      max: 999,
+      unit: '°',
+      slider: true,
+      visible: method('twirl'),
+    }),
+    waves: prop.number({
+      label: 'Waves',
+      hint: 'How many waves or ridges across the picture.',
+      default: 5,
+      min: 1,
+      max: 40,
+      slider: true,
+      visible: method('wave', 'ripple', 'zigzag'),
+    }),
+    height: prop.number({
+      label: 'Height',
+      hint: 'How far the waves move pixels, a share of the shorter side.',
+      default: 1.5,
+      min: 0.1,
+      max: 20,
+      step: 0.1,
+      unit: '%',
+      slider: true,
+      visible: method('wave', 'ripple'),
+    }),
+  },
+});

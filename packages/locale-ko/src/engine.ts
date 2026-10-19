@@ -453,8 +453,29 @@ export const engine: Messages = {
 
   // blur
   Blur: '블러',
-  'Softens the image, everywhere or only inside or outside a frame.':
-    '이미지를 흐리게 합니다. 전체에, 또는 프레임 안쪽이나 바깥쪽에만 적용합니다.',
+  'Softens the image, everywhere or only inside or outside a frame: an even blur, or Photoshop’s motion, spin, zoom, surface and lens blurs.':
+    '이미지를 흐리게 합니다. 전체에, 또는 프레임 안쪽이나 바깥쪽에만 적용합니다. 고른 흐림이나 포토샵의 동작·회전·확대·표면·렌즈 흐림입니다.',
+  Gaussian: '가우시안',
+  Motion: '동작',
+  Spin: '회전',
+  Surface: '표면',
+  Lens: '렌즈',
+  Distance: '거리',
+  'The direction things moved in.': '움직인 방향입니다.',
+  'How far things moved, a share of the shorter side.':
+    '움직인 거리입니다. 짧은 변에 대한 비율입니다.',
+  'How far it turned while the shutter was open.':
+    '셔터가 열린 동안 돈 각도입니다.',
+  'How much it zoomed while the shutter was open.':
+    '셔터가 열린 동안 확대된 정도입니다.',
+  'Edge threshold': '가장자리 한계값',
+  'Differences under this are smoothed; bigger ones are edges and stay.':
+    '이보다 작은 차이는 고르게 하고, 큰 차이는 가장자리로 남깁니다.',
+  'Highlight brightness': '하이라이트 밝기',
+  'How much bright spots bloom into bokeh.':
+    '밝은 점이 보케로 번지는 정도입니다.',
+  'Highlight level': '하이라이트 기준',
+  'How bright a spot must be to bloom.': '번지려면 이만큼 밝아야 합니다.',
 
   // upscale
   Upscale: '업스케일',
@@ -1009,4 +1030,49 @@ export const engine: Messages = {
   'Global hue': '전체 색상',
   'Global saturation': '전체 채도',
   'Global luminance': '전체 밝기',
+
+  // filters
+  Distort: '왜곡',
+  'Bends the picture as Photoshop’s Distort filters do: spherize, pinch, twirl, wave, ripple, zigzag and polar coordinates.':
+    '포토샵의 왜곡 필터처럼 그림을 휩니다: 구형화, 핀치, 돌리기, 파형, 잔물결, 지그재그, 극좌표.',
+  Spherize: '구형화',
+  Pinch: '핀치',
+  Twirl: '돌리기',
+  Wave: '파형',
+  Ripple: '잔물결',
+  Zigzag: '지그재그',
+  'Rectangular to polar': '극좌표로',
+  'Polar to rectangular': '직교 좌표로',
+  'Above 0 swells (spherize) or squeezes in (pinch); below 0 the other way.':
+    '0보다 크면 부풀리고(구형화) 오므립니다(핀치). 0보다 작으면 반대입니다.',
+  'How far the middle turns; the edge stays.':
+    '가운데가 도는 정도입니다. 가장자리는 그대로입니다.',
+  Waves: '물결 수',
+  'How many waves or ridges across the picture.':
+    '그림을 가로지르는 물결이나 골의 수입니다.',
+  'How far the waves move pixels, a share of the shorter side.':
+    '물결이 픽셀을 옮기는 거리입니다. 짧은 변에 대한 비율입니다.',
+  Stylize: '스타일화',
+  'Photoshop’s Stylize filters: emboss, find edges, solarize and oil paint.':
+    '포토샵의 스타일화 필터: 엠보스, 가장자리 찾기, 솔라리제이션, 유화.',
+  Emboss: '엠보스',
+  'Find edges': '가장자리 찾기',
+  Solarize: '솔라리제이션',
+  'Oil paint': '유화',
+  'Where the light comes from.': '빛이 오는 방향입니다.',
+  'How deep the relief is.': '돋을새김의 깊이입니다.',
+  'How wide the strokes are.': '붓질의 폭입니다.',
+  Median: '중간값',
+  'Photoshop’s Median, Dust & Scratches, Minimum and Maximum: each pixel from its neighbours, to clear specks or grow and shrink light parts.':
+    '포토샵의 중간값, 먼지와 스크래치, 최소값, 최대값: 픽셀마다 이웃에서 값을 정해 티를 지우거나 밝은 부분을 키우고 줄입니다.',
+  'Dust & scratches': '먼지와 스크래치',
+  Minimum: '최소값',
+  Maximum: '최대값',
+  'How far round each pixel to look.': '픽셀마다 둘레를 볼 거리입니다.',
+  'Only pixels this different from their neighbours change.':
+    '이웃과 이만큼 다른 픽셀만 바뀝니다.',
+  'High pass': '하이 패스',
+  'Keeps only detail finer than the radius, on gray: set its blend to Overlay or Soft light to sharpen.':
+    '반경보다 고운 디테일만 회색 위에 남깁니다. 블렌드를 오버레이나 소프트 라이트로 두면 선명해집니다.',
+  'Detail finer than this stays.': '이보다 고운 디테일이 남습니다.',
 };

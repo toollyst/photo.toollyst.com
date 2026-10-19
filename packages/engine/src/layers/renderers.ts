@@ -15,6 +15,7 @@ import { renderCurve } from './curve/render';
 import { renderCutout } from './cutout/render';
 import type { LayerRenderer } from './define';
 import { renderDenoise } from './denoise/render';
+import { renderDistort } from './distort/render';
 import { renderDodge } from './dodge/render';
 import { renderDuotone } from './duotone/render';
 import { renderEncode } from './encode/render';
@@ -28,6 +29,7 @@ import { renderGradientMap } from './gradient-map/render';
 import { renderGrain } from './grain/render';
 import { renderHalftone } from './halftone/render';
 import { renderHeal } from './heal/render';
+import { renderHighPass } from './high-pass/render';
 import { renderHue } from './hue/render';
 import { renderImage } from './image/render';
 import type { LayerKind, layerSpecs } from './index';
@@ -36,6 +38,7 @@ import { renderLevels } from './levels/render';
 import { renderLiquify } from './liquify/render';
 import { renderLut } from './lut/render';
 import { renderMatch } from './match/render';
+import { renderMedian } from './median/render';
 import { renderMirror } from './mirror/render';
 import { renderMixer } from './mixer/render';
 import { renderPaint } from './paint/render';
@@ -51,6 +54,7 @@ import { renderShape } from './shape/render';
 import { renderSharpen } from './sharpen/render';
 import { renderSketch } from './sketch/render';
 import { renderSplit } from './split/render';
+import { renderStylize } from './stylize/render';
 import { renderText } from './text/render';
 import { renderThreshold } from './threshold/render';
 import { renderTone } from './tone/render';
@@ -100,6 +104,10 @@ export const renderers: {
   filter: renderFilter,
   duotone: renderDuotone,
   blur: renderBlur,
+  distort: renderDistort,
+  stylize: renderStylize,
+  median: renderMedian,
+  'high-pass': renderHighPass,
   cutout: renderCutout,
   clone: renderClone,
   heal: renderHeal,

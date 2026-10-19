@@ -15,6 +15,7 @@ import { curve } from './curve/spec';
 import { cutout } from './cutout/spec';
 import type { LayerSpec } from './define';
 import { denoise } from './denoise/spec';
+import { distort } from './distort/spec';
 import { dodge } from './dodge/spec';
 import { duotone } from './duotone/spec';
 import { encode } from './encode/spec';
@@ -28,6 +29,7 @@ import { gradientMap } from './gradient-map/spec';
 import { grain } from './grain/spec';
 import { halftone } from './halftone/spec';
 import { heal } from './heal/spec';
+import { highPass } from './high-pass/spec';
 import { hue } from './hue/spec';
 import { image } from './image/spec';
 import { inpaint } from './inpaint/spec';
@@ -35,6 +37,7 @@ import { levels } from './levels/spec';
 import { liquify } from './liquify/spec';
 import { lut } from './lut/spec';
 import { match } from './match/spec';
+import { median } from './median/spec';
 import { mirror } from './mirror/spec';
 import { mixer } from './mixer/spec';
 import { paint } from './paint/spec';
@@ -50,6 +53,7 @@ import { shape } from './shape/spec';
 import { sharpen } from './sharpen/spec';
 import { sketch } from './sketch/spec';
 import { split } from './split/spec';
+import { stylize } from './stylize/spec';
 import { text } from './text/spec';
 import { threshold } from './threshold/spec';
 import { tone } from './tone/spec';
@@ -95,6 +99,10 @@ export const layerSpecs = {
   gradient,
   fill,
   blur,
+  distort,
+  stylize,
+  median,
+  'high-pass': highPass,
   cutout,
   clone,
   heal,

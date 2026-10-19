@@ -212,4 +212,8 @@ export const tools: Messages = {
   'Merge down': '아래와 병합',
   'Combine shapes': '모양 합치기',
   Retouch: '리터치',
+  Distort: '왜곡',
+  Stylize: '스타일화',
+  Median: '중간값',
+  'High pass': '하이 패스',
 };

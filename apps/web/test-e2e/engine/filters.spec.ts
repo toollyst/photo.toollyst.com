@@ -1,0 +1,132 @@
+import { expect, test } from '../fixtures';
+import { addLayer, box, colorsAt, newCanvas, setValues, start } from './agent';
+
+/*
+ * Photoshop's Filter menu, each a layer an agent (and later a person)
+ * puts on: the blurs, distort, stylize, median and high pass. The pixel
+ * math is checked in the engine's Vitest; here each one runs in the
+ * worker over a photo and changes only what it should.
+ */
+
+/** A black canvas with a white block in the middle. */
+async function block(page: Parameters<typeof start>[0]) {
+  await start(page);
+  await newCanvas(page, 400, 100, '#000000');
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ffffff',
+    placement: box(0.45, 0.3, 0.1, 0.4),
+  });
+}
+
+test('a motion blur smears along its angle and no other way', async ({
+  page,
+}) => {
+  await block(page);
+  const right: [number, number] = [0.5625, 0.5];
+  const above: [number, number] = [0.5, 0.25];
+  const [before] = await colorsAt(page, [right]);
+  expect(before).toEqual([0, 0, 0]);
+  const { stepId } = (await addLayer(page, 'layer:blur', {
+    method: 'motion',
+    angle: 0,
+    distance: 20,
+  })) as { stepId: string };
+  const [smeared, still] = await colorsAt(page, [right, above]);
+  expect(smeared[0]).toBeGreaterThan(20);
+  expect(still).toEqual([0, 0, 0]);
+  // Turned upright, it smears up and down instead.
+  await setValues(page, stepId, { angle: 90 });
+  const [side, up] = await colorsAt(page, [right, above]);
+  expect(side).toEqual([0, 0, 0]);
+  expect(up[0]).toBeGreaterThan(20);
+});
+
+test('spin, zoom, surface and lens blurs each change the picture', async ({
+  page,
+}) => {
+  await block(page);
+  const edge: [number, number] = [0.552, 0.32];
+  const [before] = await colorsAt(page, [edge]);
+  const { stepId } = (await addLayer(page, 'layer:blur', {
+    method: 'spin',
+    spin: 30,
+  })) as { stepId: string };
+  for (const values of [
+    { method: 'spin', spin: 30 },
+    { method: 'zoom', zoom: 40 },
+    { method: 'lens', radius: 4, highlights: 50 },
+  ]) {
+    await setValues(page, stepId, values);
+    const [after] = await colorsAt(page, [edge]);
+    expect(after, values.method).not.toEqual(before);
+  }
+  // A surface blur keeps a hard edge where it is.
+  await setValues(page, stepId, { method: 'surface', radius: 3, edges: 20 });
+  const [inside, outside] = await colorsAt(page, [
+    [0.5, 0.5],
+    [0.4, 0.5],
+  ]);
+  expect(inside).toEqual([255, 255, 255]);
+  expect(outside).toEqual([0, 0, 0]);
+});
+
+test('distort bends the middle and leaves the corners', async ({ page }) => {
+  await block(page);
+  const corner: [number, number] = [0.01, 0.02];
+  const side: [number, number] = [0.57, 0.5];
+  await addLayer(page, 'layer:distort', { method: 'spherize', amount: 100 });
+  const [still, swollen] = await colorsAt(page, [corner, side]);
+  expect(still).toEqual([0, 0, 0]);
+  // The block swells outward: past its edge is now white.
+  expect(swollen[0]).toBeGreaterThan(128);
+});
+
+test('stylize solarizes, embosses and finds edges', async ({ page }) => {
+  await block(page);
+  const middle: [number, number] = [0.5, 0.5];
+  const out: [number, number] = [0.2, 0.5];
+  const { stepId } = (await addLayer(page, 'layer:stylize', {
+    method: 'solarize',
+  })) as { stepId: string };
+  const [white, black] = await colorsAt(page, [middle, out]);
+  expect(white).toEqual([0, 0, 0]);
+  expect(black).toEqual([0, 0, 0]);
+  await setValues(page, stepId, { method: 'emboss' });
+  const [flat] = await colorsAt(page, [out]);
+  expect(flat).toEqual([128, 128, 128]);
+  await setValues(page, stepId, { method: 'edges' });
+  const [blank, edge] = await colorsAt(page, [out, [0.45, 0.5]]);
+  expect(blank).toEqual([255, 255, 255]);
+  expect(edge[0]).toBeLessThan(128);
+});
+
+test('median clears a speck and high pass leaves flat parts gray', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 100, '#808080');
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ffffff',
+    placement: box(0.5, 0.5, 0.01, 0.04),
+  });
+  const speck: [number, number] = [0.505, 0.52];
+  const [before] = await colorsAt(page, [speck]);
+  expect(before).toEqual([255, 255, 255]);
+  const { stepId } = (await addLayer(page, 'layer:median', {
+    method: 'median',
+    radius: 3,
+  })) as { stepId: string };
+  const [cleared] = await colorsAt(page, [speck]);
+  expect(cleared).toEqual([128, 128, 128]);
+  // Maximum grows the speck instead.
+  await setValues(page, stepId, { method: 'maximum' });
+  const [grown] = await colorsAt(page, [[0.513, 0.52]]);
+  expect(grown).toEqual([255, 255, 255]);
+
+  await setValues(page, stepId, { opacity: 0 });
+  await addLayer(page, 'layer:high-pass', { radius: 3 });
+  const [gray] = await colorsAt(page, [[0.2, 0.5]]);
+  expect(gray).toEqual([128, 128, 128]);
+});
