@@ -7,6 +7,7 @@ import {
   mapPath,
   type OffsetJoin,
   offsetPath,
+  PATTERN_FILL_KEYS,
   type PathData,
   type PathfinderOp,
   type PathXY,
@@ -445,9 +446,14 @@ function fillKey(step: Step | undefined) {
   const props = step ? propsOf(step) : null;
   if (!props) return '';
   return JSON.stringify([
-    ...['fillStyle', 'fill', 'fillEnd', 'fillStops', 'fillAngle'].map(
-      (key) => props[key] ?? null,
-    ),
+    ...[
+      'fillStyle',
+      'fill',
+      'fillEnd',
+      'fillStops',
+      'fillAngle',
+      ...PATTERN_FILL_KEYS,
+    ].map((key) => props[key] ?? null),
     // Its appearance's more fills count too.
     fillsOnly(props.appearance),
   ]);
