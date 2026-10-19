@@ -79,3 +79,39 @@ test('patch covers the square with the white beside it, painted over it', async 
   const [gone] = await colorsAt(page, [[0.15, 0.5]]);
   expect(near(gone, WHITE, 8), `${gone}`).toBe(true);
 });
+
+const selectColor = (page: Page, xy: [number, number]) =>
+  call(page, 'select_area', {
+    photoId: null,
+    kind: 'color',
+    how: 'replace',
+    xy,
+    tolerance: 32,
+    contiguous: true,
+    layerId: null,
+    range: null,
+    colors: null,
+    strokes: null,
+    channel: null,
+    mask: null,
+    people: null,
+  });
+
+test('the selection filled from around, or moved: its mask the selected pixels', async ({
+  page,
+}) => {
+  await redSquare(page);
+  await selectColor(page, [0.15, 0.5]);
+  await retouch(page, { kind: 'move', by: [0.5, 0] });
+  const [was, now] = await colorsAt(page, [
+    [0.15, 0.5],
+    [0.65, 0.5],
+  ]);
+  expect(near(was, WHITE, 8), `${was}`).toBe(true);
+  expect(near(now, RED, 8), `${now}`).toBe(true);
+  // Selected again where it went, and filled.
+  await selectColor(page, [0.65, 0.5]);
+  await retouch(page, { kind: 'fill' });
+  const [gone] = await colorsAt(page, [[0.65, 0.5]]);
+  expect(near(gone, WHITE, 8), `${gone}`).toBe(true);
+});
