@@ -382,6 +382,19 @@ const CAPABILITIES: {
     names: ['"list"', '"add"', '"remove"', '"change"', 'which', 'rect', 'gap'],
   },
   {
+    what: 'frame animation, saved as an animated GIF or PNG',
+    tool: 'animation',
+    names: [
+      '"add"',
+      '"set"',
+      '"tween"',
+      '"settings"',
+      'delay',
+      'clear',
+      'apng',
+    ],
+  },
+  {
     what: 'the canvas’s size, what is on it kept in place',
     tool: 'canvas_size',
     names: ['width', 'height', 'anchor', 'color', '"top-left"'],

@@ -10,6 +10,8 @@
  * it from anywhere, but never import the app (`@/src`) or `@photo/engine-tools` from here.
  */
 
+export { encodeApng } from './codecs/apng';
+export { encodeGif } from './codecs/gif';
 export {
   decodeTiff,
   encodeTiff,
@@ -59,6 +61,14 @@ export {
   MIN_CURVE_GAP,
   normalizeCurve,
 } from './core/curve';
+export {
+  type AnimationFrame,
+  type FrameChange,
+  MAX_DELAY,
+  MAX_FRAME_CHANGES,
+  MAX_FRAMES,
+  MIN_DELAY,
+} from './core/frames';
 export {
   clamp,
   clampPlacement,

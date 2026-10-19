@@ -35,6 +35,7 @@ import {
   EclipseIcon,
   ExpandIcon,
   FileSlidersIcon,
+  FilmIcon,
   FilterIcon,
   FlaskConicalIcon,
   FocusIcon,
@@ -197,6 +198,14 @@ const LOOKS: Partial<Record<string, Look>> = {
     lead: (values, t) => {
       const count = (values.boards as unknown[]).length;
       return count === 1 ? t('1 artboard') : t('{count} artboards', { count });
+    },
+  },
+  animation: {
+    name: 'Animation',
+    icon: FilmIcon,
+    lead: (values, t) => {
+      const count = (values.frames as unknown[]).length;
+      return count === 1 ? t('1 frame') : t('{count} frames', { count });
     },
   },
   paint: { name: 'Paint', icon: BrushIcon, lead: strokeCount },

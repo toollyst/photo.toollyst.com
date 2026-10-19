@@ -64,13 +64,20 @@ export type RenderDeps = PhotoAccess & {
  * the project file Save project makes; `pdf`: the SVG's layout as a vector
  * PDF; `psd`: a Photoshop file; else the usual file.
  */
-export type FileFormat = 'svg' | 'pdf' | 'project' | 'psd' | null;
+export type FileFormat =
+  | 'svg'
+  | 'pdf'
+  | 'project'
+  | 'psd'
+  | 'gif'
+  | 'apng'
+  | null;
 
 export const FileFormatInput = z
-  .enum(['svg', 'pdf', 'project', 'psd'])
+  .enum(['svg', 'pdf', 'project', 'psd', 'gif', 'apng'])
   .nullable()
   .describe(
-    'null: the file Download saves. "svg": shapes, paths and fills on top as vectors, text and pictures on top as pictures of their own, the rest as one picture (artboards: a ZIP). "pdf": the same as a vector PDF, a page the size of the photo or each artboard (text with a shadow as a picture). "project": a .toollyst file, every layer editable (open_file opens it). "psd": a Photoshop file, a layer per layer, and the whole picture.',
+    'null: the file Download saves. "svg": shapes, paths and fills on top as vectors, text and pictures on top as pictures of their own, the rest as one picture (artboards: a ZIP). "pdf": the same as a vector PDF, a page the size of the photo or each artboard. "project": a .toollyst file, every layer editable (open_file opens it). "psd": a Photoshop file, a layer per layer, and the whole picture.',
   );
 
 /** How big the finished image is. */

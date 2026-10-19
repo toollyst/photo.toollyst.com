@@ -1,9 +1,11 @@
+import { animationOf } from '@photo/doc';
 import { renderEngine } from '@photo/engine';
 import { outputOf, projectFile, usePhotoStore } from '../../../entities/photo';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
 import { createZip } from '../../../shared/lib/zip';
 import { saver } from '../../../shared/platform';
+import { animationFile } from './animation';
 import { psdFile } from './psd';
 import { fileFor, type ImageFormat, type SaveFor } from './save-for';
 import { pieceFileName, tileFileName } from './tiles';
@@ -70,15 +72,28 @@ export async function downloadSvg(photoId: string) {
 export async function exportedFile(
   photoId: string,
   saveFor: SaveFor = 'original',
-  format: 'svg' | 'pdf' | 'project' | 'psd' | ImageFormat | null = null,
+  format:
+    | 'svg'
+    | 'pdf'
+    | 'project'
+    | 'psd'
+    | 'gif'
+    | 'apng'
+    | ImageFormat
+    | null = null,
 ): Promise<{ blob: Blob; name: string }> {
   if (format === 'svg' || format === 'pdf') {
     return vectorFileOf(photoId, format);
   }
   if (format === 'project') return projectFile(photoId);
   if (format === 'psd') return psdFile(photoId);
+  if (format === 'gif' || format === 'apng') {
+    return animationFile(photoId, format);
+  }
   const latest = await latestResults(photoId);
   if (!latest) throw new Error('This photo is not open.');
+  // A photo with frames saves its animation, as Photoshop's does.
+  if (!format && animationOf(latest.photo)) return animationFile(photoId);
   const base = stripExtension(latest.photo.name);
   const document = latest.results?.document;
   if (document) {

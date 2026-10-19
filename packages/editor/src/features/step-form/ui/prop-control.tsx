@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type AnimationFrame,
   type Artboard,
   type ColorStop,
   type Curve,
@@ -433,6 +434,32 @@ function ArtboardsControl({ id, value }: { id: string; value: Artboard[] }) {
 }
 
 /** Width points, as the Width tool sets them: each place and its width. */
+/** An animation's frames: each its delay and how many layers it changes. */
+function FramesControl({ id, value }: { id: string; value: AnimationFrame[] }) {
+  const t = useT();
+  if (!value.length) {
+    return (
+      <output id={id} className="text-xs text-muted-foreground">
+        {t('None')}
+      </output>
+    );
+  }
+  return (
+    <ul id={id} className="grid grid-cols-1 gap-1 text-xs tabular-nums">
+      {value.map((frame, index) => (
+        <li
+          // biome-ignore lint/suspicious/noArrayIndexKey: frames are kept in order
+          key={index}
+          className="flex items-baseline justify-between gap-2 whitespace-nowrap"
+        >
+          <span>{index + 1}</span>
+          <span className="text-muted-foreground">{frame.delay} ms</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Field Blur's pins: each place and its blur (set on the photo). */
 function PinsControl({ id, value }: { id: string; value: FieldPin[] }) {
   const t = useT();
@@ -539,6 +566,7 @@ const UNDER = new Set<PropSpec['type']>([
   'stops',
   'widths',
   'pins',
+  'frames',
   'asset',
   'landmarks',
   'artboards',
@@ -712,6 +740,11 @@ export function PropControl({
           <WidthsControl
             id={id}
             value={Array.isArray(value) ? (value as WidthPoint[]) : []}
+          />
+        ) : spec.type === 'frames' ? (
+          <FramesControl
+            id={id}
+            value={Array.isArray(value) ? (value as AnimationFrame[]) : []}
           />
         ) : spec.type === 'pins' ? (
           <PinsControl

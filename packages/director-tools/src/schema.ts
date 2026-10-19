@@ -17,10 +17,14 @@ import {
   MAX_ARTBOARD_NAME,
   MAX_ARTBOARD_SIDE,
   MAX_CURVE_POINTS,
+  MAX_DELAY,
+  MAX_FRAME_CHANGES,
+  MAX_FRAMES,
   MAX_PINS,
   MAX_STOPS,
   MAX_WIDTH_POINTS,
   MAX_WIDTH_SHARE,
+  MIN_DELAY,
   MIN_PLACEMENT,
   PATTERNS,
   type PropSpec,
@@ -533,6 +537,47 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         )
         .max(MAX_WIDTH_POINTS)
         .describe(describe(spec, '[] for one width.'));
+    case 'frames':
+      return z
+        .array(
+          z.object({
+            delay: z
+              .number()
+              .min(MIN_DELAY)
+              .max(MAX_DELAY)
+              .describe('How long it shows, in ms.'),
+            changes: z
+              .array(
+                z.object({
+                  id: z.string().describe('A step id or layer id.'),
+                  hidden: z
+                    .boolean()
+                    .nullable()
+                    .describe(
+                      'Hidden or shown here; null as the document has it.',
+                    ),
+                  dx: z
+                    .number()
+                    .nullable()
+                    .describe('Moved across, in 0–1 of the picture.'),
+                  dy: z
+                    .number()
+                    .nullable()
+                    .describe('Moved down, in 0–1 of the picture.'),
+                  opacity: z
+                    .number()
+                    .min(0)
+                    .max(100)
+                    .nullable()
+                    .describe('Its opacity here; null as it is.'),
+                }),
+              )
+              .max(MAX_FRAME_CHANGES)
+              .describe('How layers differ from the document in this frame.'),
+          }),
+        )
+        .max(MAX_FRAMES)
+        .describe(describe(spec, 'In order; each frame’s changes.'));
     case 'pins':
       return z
         .array(

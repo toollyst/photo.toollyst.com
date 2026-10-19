@@ -1261,6 +1261,18 @@ export const engine: Messages = {
   'Where the light comes from.': '빛이 오는 방향입니다.',
   'How deep the relief is.': '돋을새김의 깊이입니다.',
   'How wide the strokes are.': '붓질의 폭입니다.',
+  'Frames, as Photoshop’s frame animation: each shows for its delay and hides, shows, moves or fades layers; saved as an animated GIF or PNG. The pixels pass through.':
+    '포토샵의 프레임 애니메이션처럼 프레임마다 정한 시간 동안 보이며 레이어를 숨기거나 보이거나 옮기거나 흐리게 합니다. 애니메이션 GIF나 PNG로 저장합니다. 픽셀은 그대로 지나갑니다.',
+  Frames: '프레임',
+  'In order: how long each shows, and how its layers differ from the document.':
+    '순서대로, 각 프레임이 보이는 시간과 레이어가 문서와 어떻게 다른지입니다.',
+  Plays: '재생 횟수',
+  'How many times it plays; 0 forever.': '몇 번 재생할지입니다. 0이면 계속 반복합니다.',
+  GIF: 'GIF',
+  'Animated PNG': '애니메이션 PNG',
+  Dither: '디더링',
+  'Mixes the GIF’s 256 colors in a fine pattern for smoother shades.':
+    'GIF의 256색을 촘촘한 무늬로 섞어 색의 변화를 부드럽게 합니다.',
   'Filter gallery': '필터 갤러리',
   'Photoshop’s Filter Gallery: painted, drawn, sketched, textured and distorted looks made from the picture’s light, edges and colors.':
     '포토샵의 필터 갤러리: 그림의 밝기, 가장자리, 색으로 칠하고 그리고 스케치하고 질감을 입히고 왜곡한 모습을 만듭니다.',

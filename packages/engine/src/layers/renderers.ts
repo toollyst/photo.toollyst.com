@@ -1,4 +1,5 @@
 import { renderAdjust } from './adjust/render';
+import { renderAnimation } from './animation/render';
 import { renderApplyImage } from './apply-image/render';
 import { renderArtboards } from './artboards/render';
 import { renderBalance } from './balance/render';
@@ -141,6 +142,7 @@ export const renderers: {
   distort: renderDistort,
   stylize: renderStylize,
   gallery: renderGallery,
+  animation: renderAnimation,
   median: renderMedian,
   clouds: renderClouds,
   'lens-flare': renderLensFlare,

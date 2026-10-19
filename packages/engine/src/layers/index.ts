@@ -1,4 +1,5 @@
 import { adjust } from './adjust/spec';
+import { animation } from './animation/spec';
 import { applyImage } from './apply-image/spec';
 import { artboards } from './artboards/spec';
 import { balance } from './balance/spec';
@@ -135,6 +136,7 @@ export const layerSpecs = {
   distort,
   stylize,
   gallery,
+  animation,
   median,
   clouds,
   'lens-flare': lensFlare,

@@ -1,3 +1,17 @@
+export {
+  ANIMATION_TOOL,
+  type Animation,
+  type AnimationFormat,
+  addFrame,
+  animationOf,
+  frameDocument,
+  framePlan,
+  moveFrame,
+  removeFrame,
+  setAnimation,
+  setFrame,
+  tweenFrames,
+} from './animation';
 // A photo's document (steps, groups, selection) and every way to read and
 // edit it, as pure functions. The editor's store commits what these return;
 // the AI's tools (director-tools) call the same ones. Nothing here knows

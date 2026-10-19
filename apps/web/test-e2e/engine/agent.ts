@@ -234,7 +234,7 @@ export async function exported(
   }: {
     photoId?: string | null;
     saveFor?: 'original' | 'instagram' | 'small';
-    format?: 'svg' | 'pdf' | 'project' | 'psd' | null;
+    format?: 'svg' | 'pdf' | 'project' | 'psd' | 'gif' | 'apng' | null;
   } = {},
 ): Promise<Exported> {
   const result = await callTool(
