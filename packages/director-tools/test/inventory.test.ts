@@ -148,6 +148,23 @@ const CAPABILITIES: {
     names: ['"unite"', '"subtract"', '"intersect"', '"exclude"'],
   },
   {
+    what: 'the rest of the Pathfinder: pieces of shapes',
+    tool: 'combine_shapes',
+    names: [
+      '"divide"',
+      '"trim"',
+      '"merge"',
+      '"crop"',
+      '"minus_back"',
+      '"outline"',
+    ],
+  },
+  {
+    what: 'outline stroke, offset path, simplify and smooth',
+    tool: 'path_ops',
+    names: ['"outline_stroke"', '"offset"', '"simplify"', '"smooth"'],
+  },
+  {
     what: 'move, scale and turn several together',
     tool: 'transform',
     names: ['to', 'by', 'scale', 'rotate'],
