@@ -34,6 +34,10 @@ export const editorForms: Messages = {
   'Zig zag': '지그재그',
   'Pucker & bloat': '오목과 볼록',
   '{columns} × {rows} points': '점 {columns} × {rows}개',
+  '1 face painted': '칠한 면 1개',
+  '{count} faces painted': '칠한 면 {count}개',
+  '1 edge stroked': '선을 그은 가장자리 1개',
+  '{count} edges stroked': '선을 그은 가장자리 {count}개',
   '1 point in {parts} parts · edit them on the canvas':
     '점 1개, 부분 {parts}개 · 캔버스에서 편집',
   '{count} points in {parts} parts · edit them on the canvas':

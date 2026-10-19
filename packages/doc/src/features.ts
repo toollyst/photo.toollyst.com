@@ -22,6 +22,7 @@ import {
   takesEffects,
   takesEnvelope,
 } from './live-effects';
+import { isLivePaintStep } from './live-paint';
 import { isStrokedStep } from './path-ops';
 import { pathStepOf } from './path-points';
 import { isCombinable, isShapeStep, outlineOf } from './paths';
@@ -406,6 +407,49 @@ const EDITS: readonly Feature[] = [
         (step) => step.id === layer?.stepId && step.toolId === INSTANCE_TOOL,
       ),
   },
+  {
+    id: 'live-paint-bucket',
+    name: 'Live paint bucket',
+    description:
+      'Fills a face of the live paint where it is clicked, or strokes or hides an edge there.',
+    on: 'layer',
+    group: 'layer',
+    use: 'stage',
+    applies: (photo, { layer }) =>
+      isLivePaintStep(stepOf(photo, layer?.stepId)),
+  },
+  {
+    id: 'live-paint-gaps',
+    name: 'Gap options',
+    description:
+      'How far apart the ends of its paths may be and still close a face off.',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+    applies: (photo, { layer }) =>
+      isLivePaintStep(stepOf(photo, layer?.stepId)),
+  },
+  {
+    id: 'expand-live-paint',
+    name: 'Expand live paint',
+    description: 'Each painted face and stroked edge as a plain path.',
+    on: 'layer',
+    group: 'layer',
+    use: 'edit',
+    applies: (photo, { layer }) =>
+      isLivePaintStep(stepOf(photo, layer?.stepId)),
+  },
+  {
+    id: 'release-live-paint',
+    name: 'Release live paint',
+    description:
+      'Its paths back as paths of their own, outlined and not filled.',
+    on: 'layer',
+    group: 'layer',
+    use: 'edit',
+    applies: (photo, { layer }) =>
+      isLivePaintStep(stepOf(photo, layer?.stepId)),
+  },
   // Text.
   {
     id: 'text-to-shapes',
@@ -678,6 +722,20 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
     applies: (photo, { several = [] }) =>
       several.filter((id) => isCombinable(stepOf(photo, id))).length >= 2,
+  },
+  {
+    id: 'make-live-paint',
+    name: 'Make live paint',
+    description:
+      'The shapes and paths as one live paint: faces wherever they close a region off, each filled on its own, and edges between their crossings, each stroked on its own.',
+    on: 'several',
+    group: 'arrange',
+    use: 'edit',
+    applies: (photo, { several = [] }) =>
+      several.some((id) => {
+        const step = stepOf(photo, id);
+        return !!step && !!outlineOf(step, UNIT_FRAME);
+      }),
   },
   {
     id: 'merge',

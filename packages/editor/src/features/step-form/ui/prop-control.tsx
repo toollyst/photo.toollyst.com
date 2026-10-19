@@ -698,6 +698,33 @@ function MeshControl({ id, value }: { id: string; value: WarpMesh }) {
   );
 }
 
+/** A Live Paint's kept colors: how many (they are set with the bucket on the canvas, later). */
+function PaintsControl({
+  id,
+  count,
+  edges,
+}: {
+  id: string;
+  count: number;
+  edges: boolean;
+}) {
+  const t = useT();
+  return (
+    <output
+      id={id}
+      className="text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+    >
+      {edges
+        ? count === 1
+          ? t('1 edge stroked')
+          : t('{count} edges stroked', { count })
+        : count === 1
+          ? t('1 face painted')
+          : t('{count} faces painted', { count })}
+    </output>
+  );
+}
+
 function LandmarksControl({ id, found }: { id: string; found: boolean }) {
   const t = useT();
   return (
@@ -753,6 +780,7 @@ const UNDER = new Set<PropSpec['type']>([
   'appearance',
   'effects',
   'mesh',
+  'paints',
   'pins',
   'frames',
   'runs',
@@ -951,6 +979,12 @@ export function PropControl({
           <RunsControl
             id={id}
             value={Array.isArray(value) ? (value as TextRun[]) : []}
+          />
+        ) : spec.type === 'paints' ? (
+          <PaintsControl
+            id={id}
+            count={Array.isArray(value) ? value.length : 0}
+            edges={!!spec.edges}
           />
         ) : spec.type === 'pins' ? (
           <PinsControl

@@ -19,22 +19,28 @@ import {
   type Edit,
   editPathPoints,
   expandAppearance,
+  expandLivePaint,
   type Flow,
   type FlowProblem,
   importSvgLayers,
   isFlowProblem,
+  isLivePaintStep,
   joinPaths,
   MAX_BLEND_STEPS,
+  makeLivePaint,
   offsetFlow,
   outlineStrokeFlow,
   type PathPointEdit,
   type PhotoDocument,
+  paintFace,
   pathfinderFlow,
   pathStepOf,
   recolorSteps,
+  releaseLivePaint,
   shapeBuilderFlow,
   simplifyFlow,
   smoothFlow,
+  strokeEdge,
   svgPictures,
   traceFlow,
 } from '@photo/doc';
@@ -81,7 +87,7 @@ function needPointIf(action: string, point: number | null): number {
   return 0;
 }
 
-const COMBINE_OPS = [...PATH_OPS, ...PATHFINDER_OPS] as const;
+const COMBINE_OPS = [...PATH_OPS, ...PATHFINDER_OPS, 'live_paint'] as const;
 
 const isPathfinder = (op: string): op is PathfinderOp =>
   (PATHFINDER_OPS as readonly string[]).includes(op);
@@ -150,7 +156,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'combine_shapes',
       title: 'Combine shapes',
       description:
-        'Illustrator’s Pathfinder on two or more filled shapes and paths. One path in the bottom one’s place and style: "unite" joins them, "subtract" takes the ones in front away from the bottom one, "intersect" keeps where all overlap, "exclude" keeps where only one is (returns stepId). Pieces on the bottom one’s layer (returns stepIds): "divide" every face in the color of the one on top there, "trim" the visible parts without outlines, "merge" trim joining touching ones of a color, "crop" the parts inside the front one, "minus_back" the front one less those behind, "outline" each face’s edges as thin lines. The others go. A layer’s groupId stands for what is on it; lines, hidden and locked ones are left out.',
+        'Illustrator’s Pathfinder on two or more filled shapes and paths. One path in the bottom one’s place and style: "unite" joins them, "subtract" takes the ones in front away from the bottom one, "intersect" keeps where all overlap, "exclude" keeps where only one is (returns stepId). Pieces on the bottom one’s layer (returns stepIds): "divide" every face in the color of the one on top there, "trim" the visible parts without outlines, "merge" trim joining touching ones of a color, "crop" the parts inside the front one, "minus_back" the front one less those behind, "outline" each face’s edges as thin lines. The others go. "live_paint" (Make Live Paint) makes them, open lines too (one will do), one Live Paint in the bottom one’s place: faces wherever they close a region off, filled as the fills over them were, edges between crossings stroked as they were; path_ops paint_face and paint_edge paint it (returns stepId). A layer’s groupId stands for what is on it; lines, hidden and locked ones are left out.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -163,13 +169,25 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
                 .min(1)
                 .describe('A stepId or groupId, from get_photo.'),
             )
-            .min(2)
+            .min(1)
             .describe('The shapes and paths to combine.'),
           op: z.enum(COMBINE_OPS).describe('How to combine them.'),
         })
         .describe('The shapes, and how to combine them.'),
       run: async ({ photoId, ids, op }, context) => {
         const { photo } = photoOf(deps, context, photoId);
+        if (op === 'live_paint') {
+          return edit(
+            context,
+            photo.id,
+            (now) => makeLivePaint(now, ids, photo.frame),
+            added,
+            {
+              unchanged:
+                'No live paint: none of these is a shape or path that is shown and not locked.',
+            },
+          );
+        }
         const ports = deps.ports(context, photo.id);
         const flow: Flow<string | string[]> = isPathfinder(op)
           ? await pathfinderFlow(photo.document, ids, op, ports)
@@ -197,7 +215,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'path_ops',
       title: 'Path operations',
       description:
-        'Illustrator’s Object › Path on one shape or path: "outline_stroke" makes its outline (ends, corners, dashes, arrowheads) a filled path of its own above it, the shape keeping its fill (an unfilled one is replaced); "offset" a copy grown (distance > 0) or shrunk all round, under it; "simplify" refits it with fewer points within the tolerance; "smooth" makes every point smooth; "expand" bakes its live effects, warp and brush (values effects, warp, brushType) into plain paths, one per copy; "mesh" (Create Gradient Mesh) puts a gradient mesh of its fill over it, clipped by it (`columns` × `rows` points, `highlight` white to the center or edge), its points and colors then set_values’ mesh. A shape becomes a path in its box. Returns the path’s stepId (expand: stepIds; mesh: the mesh’s).',
+        'Illustrator’s Object › Path on one shape or path: "outline_stroke" makes its outline (ends, corners, dashes, arrowheads) a filled path of its own above it, the shape keeping its fill (an unfilled one is replaced); "offset" a copy grown (distance > 0) or shrunk all round, under it; "simplify" refits it with fewer points within the tolerance; "smooth" makes every point smooth; "expand" bakes its live effects, warp and brush (values effects, warp, brushType) into plain paths, one per copy; "mesh" (Create Gradient Mesh) puts a gradient mesh of its fill over it, clipped by it (`columns` × `rows` points, `highlight` white to the center or edge), its points and colors then set_values’ mesh. A shape becomes a path in its box. Returns the path’s stepId (expand: stepIds; mesh: the mesh’s). On a Live Paint (combine_shapes live_paint), the Live Paint Bucket: "paint_face" fills the face at `at` with `color` (null empties it), "paint_edge" strokes the edge nearest `at` (`color`, `width`; 0 hides it); its gap is set_values’ gap; "expand" makes each painted face and stroked edge a path (stepIds); "release" gives the paths back, outlined, unfilled (stepIds).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -212,6 +230,9 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
               'smooth',
               'expand',
               'mesh',
+              'paint_face',
+              'paint_edge',
+              'release',
             ])
             .describe('What to do.'),
           distance: z
@@ -245,6 +266,24 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             })
             .nullable()
             .describe('mesh: white toward the center or the edges.'),
+          at: z
+            .object({
+              x: z.number().min(0).max(1),
+              y: z.number().min(0).max(1),
+            })
+            .nullable()
+            .describe('paint_*: where, 0–1 of the picture.'),
+          color: z
+            .string()
+            .regex(/^#[0-9a-fA-F]{6}$/)
+            .nullable()
+            .describe('paint_*: #rrggbb; null empties a face.'),
+          width: z
+            .number()
+            .min(0)
+            .max(10)
+            .nullable()
+            .describe('paint_edge: % of the shorter side; 0 hides it.'),
         })
         .describe('The shape, and what to do.'),
       run: async (
@@ -258,10 +297,63 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
           columns,
           rows,
           highlight,
+          at,
+          color,
+          width,
         },
         context,
       ) => {
         const { photo } = photoOf(deps, context, photoId);
+        const live = isLivePaintStep(
+          photo.document.steps.find((step) => step.id === stepId),
+        );
+        if (action === 'paint_face' || action === 'paint_edge') {
+          if (!live) {
+            throw new Error(
+              `${stepId} is no Live Paint: combine_shapes live_paint makes one.`,
+            );
+          }
+          if (!at) throw new Error(`${action} needs the point (at).`);
+          return edit(
+            context,
+            photo.id,
+            (now) =>
+              action === 'paint_face'
+                ? paintFace(now, stepId, { at, color }, photo.frame)
+                : strokeEdge(
+                    now,
+                    stepId,
+                    {
+                      at,
+                      ...(color === null ? {} : { color }),
+                      ...(width === null ? {} : { width }),
+                    },
+                    photo.frame,
+                  ),
+            () => ({ stepId }),
+            {
+              unchanged:
+                action === 'paint_face'
+                  ? 'Nothing changed: no face is there, or it is that color already.'
+                  : 'Nothing changed: no edge is near there.',
+            },
+          );
+        }
+        if (live && (action === 'expand' || action === 'release')) {
+          return edit(
+            context,
+            photo.id,
+            (now) =>
+              action === 'expand'
+                ? expandLivePaint(now, stepId, photo.frame)
+                : releaseLivePaint(now, stepId, photo.frame),
+            (_after, made) => ({ stepIds: made.result }),
+            { unchanged: 'Nothing to expand: nothing in it is painted.' },
+          );
+        }
+        if (action === 'release') {
+          throw new Error(`${stepId} is no Live Paint to release.`);
+        }
         if (action === 'mesh') {
           return edit(
             context,
@@ -380,7 +472,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'edit_path',
       title: 'Edit path points',
       description:
-        'A path layer’s points (get_photo with its stepId lists them): add_point, delete_point, cut there, join an open end to `with`’s, reverse, close, open; smooth a point (its handles in one line) or make it a corner (no handles).',
+        'A path layer’s points, or a Live Paint’s (get_photo with its stepId lists them): add_point, delete_point, cut there, join an open end to `with`’s, reverse, close, open; smooth a point (its handles in one line) or make it a corner (no handles).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -431,7 +523,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
           return point;
         };
         const make = (document: PhotoDocument): Edit<string> | null => {
-          const found = pathStepOf(document, stepId);
+          const found = pathStepOf(document, stepId, action !== 'join');
           if (!found) {
             throw new Error(
               `${stepId} is not a path layer. get_photo shows the steps.`,

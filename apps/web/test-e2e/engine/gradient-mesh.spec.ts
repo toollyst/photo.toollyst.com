@@ -84,6 +84,9 @@ test('Create Gradient Mesh lights an ellipse from its middle, clipped by it', as
     columns: 5,
     rows: 5,
     highlight: { to: 'center', amount: 80 },
+    at: null,
+    color: null,
+    width: null,
   });
   expect(made.stepId).toEqual(expect.any(String));
   const [middle, nearEdge, corner] = await colorsAt(page, [
