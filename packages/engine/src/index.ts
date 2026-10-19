@@ -48,6 +48,7 @@ export {
   FULL_RANGE,
   isFullRange,
 } from './core/blend-if';
+export { hsbOf, labOf } from './core/color-space';
 export {
   CURVE_CHANNELS,
   curveFunction,

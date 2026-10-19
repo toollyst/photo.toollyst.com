@@ -133,3 +133,53 @@ export function rgbOfHex(hex: string): Rgb {
   const value = Number.parseInt(hex.slice(1, 7), 16) || 0;
   return [value >> 16, (value >> 8) & 255, value & 255];
 }
+
+/** CIE D50 white in XYZ: the white Photoshop's Lab numbers are counted from. */
+const D50: Rgb = [0.96422, 1, 0.82521];
+const D65: Rgb = [0.95047, 1, 1.08883];
+
+/** D65 XYZ → D50 XYZ by Bradford, as an ICC profile connects sRGB to Lab. */
+const D50_OF_D65 = (() => {
+  const from = transform(BRADFORD, D65);
+  const to = transform(BRADFORD, D50);
+  return multiply(
+    BRADFORD_INVERSE,
+    multiply(
+      diagonal([to[0] / from[0], to[1] / from[1], to[2] / from[2]]),
+      BRADFORD,
+    ),
+  );
+})();
+
+const labCurve = (t: number) =>
+  t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116;
+
+/**
+ * An sRGB color (0–255 channels) in CIELAB, D50 white, as Photoshop's Info
+ * panel and color picker say it: L 0–100, a and b about ±128.
+ */
+export function labOf(r: number, g: number, b: number): Rgb {
+  const xyz = transform(
+    multiply(D50_OF_D65, XYZ_OF_RGB),
+    [r, g, b].map((v) => toLinear(v / 255)),
+  );
+  const [fx, fy, fz] = xyz.map((v, i) => labCurve(v / D50[i]));
+  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+
+/** An sRGB color (0–255 channels) as hue (degrees), saturation and brightness (0–100). */
+export function hsbOf(r: number, g: number, b: number): Rgb {
+  const max = Math.max(r, g, b);
+  const range = max - Math.min(r, g, b);
+  let hue = 0;
+  if (range) {
+    if (max === r) hue = ((g - b) / range) % 6;
+    else if (max === g) hue = (b - r) / range + 2;
+    else hue = (r - g) / range + 4;
+  }
+  return [
+    (hue * 60 + 360) % 360,
+    max ? (range / max) * 100 : 0,
+    (max / 255) * 100,
+  ];
+}
