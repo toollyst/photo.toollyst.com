@@ -3,6 +3,7 @@ import {
   downloadPhotos,
   exportedFile,
   exportPhotos,
+  proofStep,
   renderDocument,
   renderSteps,
   usePhotoStore,
@@ -36,6 +37,7 @@ export const renderForAgent: RenderDeps['render'] = async ({
   document,
   longestSide,
   region,
+  proof,
 }) => {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
@@ -46,6 +48,8 @@ export const renderForAgent: RenderDeps['render'] = async ({
     document,
   );
   const small = await renderSteps(`look:${runs}:small`, full, [
+    // As it prints, or what will not: a color table over the whole picture.
+    ...(proof ? [proofStep(document.layout?.color, proof)] : []),
     // A part of it: cut out at full size, so it shows in more detail.
     ...(region
       ? [{ toolId: 'layer:crop', values: { aspect: 'free', area: region } }]

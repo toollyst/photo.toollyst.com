@@ -41,6 +41,8 @@ export type RenderDeps = PhotoAccess &
         longestSide: number;
         /** Only this part of the picture (0–1 of it), or all of it. */
         region: Rect | null;
+        /** As it prints (the document's color settings), or with what will not print in gray. */
+        proof?: 'colors' | 'gamut' | null;
       },
       context: ToolContext,
     ): Promise<RenderedPhoto>;
@@ -75,13 +77,14 @@ export type FileFormat =
   | 'apng'
   | 'comps'
   | 'ase'
+  | 'cmyk'
   | null;
 
 export const FileFormatInput = z
-  .enum(['svg', 'pdf', 'project', 'psd', 'gif', 'apng', 'comps', 'ase'])
+  .enum(['svg', 'pdf', 'project', 'psd', 'gif', 'apng', 'comps', 'ase', 'cmyk'])
   .nullable()
   .describe(
-    'null: the file Download saves. "svg": shapes, paths and fills on top as vectors, text and pictures on top as pictures of their own, the rest as one picture (artboards: a ZIP). "pdf": the same as a vector PDF, a page per photo or artboard. "project": a .toollyst file, every layer editable (open_file opens it). "psd": a Photoshop file, a layer per layer. "comps": a ZIP, a file per layer comp. "ase": the swatches.',
+    'null: the file Download saves. svg, pdf: vectors where they can be, the rest as pictures; a file (svg: a ZIP) or page per artboard. project: a .toollyst, every layer editable. psd: a layer per layer. comps: a ZIP of layer comps. ase: swatches. cmyk: a TIFF for color_settings.',
   );
 
 /** How big the finished image is. */
@@ -203,9 +206,14 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
             ])
             .nullable()
             .describe('Only this part, at longestSide; null for all.'),
+          proof: z
+            .enum(['colors', 'gamut'])
+            .nullable()
+            .optional()
+            .describe('As it prints; gamut: unprintable in gray.'),
         })
         .describe('Which photo, how big, and which part.'),
-      run: async ({ photoId, longestSide, region }, context) => {
+      run: async ({ photoId, longestSide, region, proof }, context) => {
         const { photo } = photoOf(deps, context, photoId);
         const part =
           typeof region === 'string'
@@ -222,6 +230,7 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
             document: photo.document,
             longestSide: longestSide ?? Math.min(DEFAULT_SIZE, deps.maxSize),
             region: part,
+            proof,
           },
           context,
         );

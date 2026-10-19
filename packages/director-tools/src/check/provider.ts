@@ -28,6 +28,7 @@ import { z } from 'zod';
 
 import type { PhotoAccess } from '../document/deps';
 import { PhotoId, photoOf, pictureAspectIn } from '../document/target';
+import { gamutOf } from './gamut';
 import {
   contrastRatio,
   contrastUnder,
@@ -195,7 +196,7 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
       name: 'check',
       title: 'Check by numbers',
       description:
-        'The photo as it comes out (proposals too), by numbers, not an image: text past its box or cut, items over text, low text contrast, items near/off an edge or artboard; main colors, tones; print dpi. Findings by step id.',
+        'The photo as it comes out (proposals too), by numbers, not an image: text past its box or cut, items over text, low text contrast, items near/off an edge or artboard; main colors, tones; print dpi and gamut. Findings by step id.',
       scope: 'read',
       readOnly: true,
       input: z.object({
@@ -288,6 +289,10 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
           colors: palette(whole),
           tone: { ...tone(whole) },
           ...lightest(whole),
+          // Set up for print: how much will not print, and where.
+          ...(document.layout?.color
+            ? { gamut: gamutOf(whole, document.layout.color) }
+            : {}),
         });
       },
     }),
@@ -295,7 +300,7 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
       name: 'sample',
       title: 'Sample colors',
       description:
-        'Colors at points of the photo as it comes out (eyedropper, color samplers): hex, RGB, HSB, Lab, averaged over a square; and the histogram of a part or the whole: mean, median, std dev per channel, clipped shadows and highlights, 16 bins. At full size.',
+        'Colors at points of the photo as it comes out (eyedropper, color samplers): hex, RGB, HSB, Lab, CMYK, averaged over a square; and the histogram of a part or the whole: mean, median, std dev per channel, clipped shadows and highlights, 16 bins. At full size.',
       scope: 'read',
       readOnly: true,
       input: z.object({
@@ -368,7 +373,9 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
           ...(squares.length
             ? {
                 samples: squares.map(({ px }, i) => {
-                  const color = got[i] && averageColor(got[i]);
+                  const color =
+                    got[i] &&
+                    averageColor(got[i], photo.document.layout?.color ?? {});
                   return {
                     at: { x: points?.[i].x ?? 0, y: points?.[i].y ?? 0 },
                     px,

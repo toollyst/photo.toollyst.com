@@ -515,6 +515,19 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'color settings: the press for CMYK, intent, black point, proof',
+    tool: 'color_settings',
+    names: [
+      'dotGain',
+      '"gcr"',
+      'blackGeneration',
+      'totalLimit',
+      '"perceptual"',
+      'blackPoint',
+      'paper',
+    ],
+  },
+  {
     what: 'global swatches and named character and paragraph styles',
     tool: 'swatches',
     names: [

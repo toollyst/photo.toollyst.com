@@ -2,7 +2,7 @@
 // Histogram panels, Lightroom's clipping): pure functions over RGBA bytes
 // read at the picture's own size, so the numbers are the file's.
 
-import { hsbOf, labOf } from '@photo/engine';
+import { type ColorSettings, cmykOf, hsbOf, labOf } from '@photo/engine';
 
 import type { Pixels } from './pixels';
 
@@ -17,15 +17,21 @@ export type ColorReading = {
   rgb: [number, number, number];
   hsb: [number, number, number];
   lab: [number, number, number];
+  /** The ink, in %, by the photo's color settings. */
+  cmyk?: [number, number, number, number];
   /** How opaque, 0–1, when not wholly. */
   alpha?: number;
 };
 
 /**
  * The average color of every pixel read (a sampler's square), see-through
- * pixels counting by how much they show. Null when nothing shows.
+ * pixels counting by how much they show, and its ink when `color` settings
+ * are given. Null when nothing shows.
  */
-export function averageColor(pixels: Pixels): ColorReading | null {
+export function averageColor(
+  pixels: Pixels,
+  color?: ColorSettings,
+): ColorReading | null {
   const { data } = pixels;
   const sum = [0, 0, 0];
   let weight = 0;
@@ -45,6 +51,9 @@ export function averageColor(pixels: Pixels): ColorReading | null {
     rgb,
     hsb: hsbOf(r, g, b).map(whole) as [number, number, number],
     lab: labOf(r, g, b).map(whole) as [number, number, number],
+    ...(color
+      ? { cmyk: cmykOf(color, r, g, b) as [number, number, number, number] }
+      : {}),
     ...(alpha < 0.995 ? { alpha: Math.round(alpha * 100) / 100 } : {}),
   };
 }
