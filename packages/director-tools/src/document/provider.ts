@@ -1,4 +1,4 @@
-import type { Provider } from '@photo/director';
+import type { Provider } from '@photo/director-mcp';
 
 import { addTools } from './add';
 import { areaTools } from './areas';

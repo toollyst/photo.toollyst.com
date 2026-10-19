@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@photo/ai-scene": "workspace:*",
-    "@photo/director": "workspace:*",
+    "@photo/director-mcp": "workspace:*",
     "@photo/director-tools": "workspace:*",
     "@photo/editor": "workspace:*",
     "@photo/platform": "workspace:*",

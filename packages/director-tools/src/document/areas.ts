@@ -5,7 +5,7 @@
 // photo as the calls before it left it and hands it to the window, as every
 // edit does; pixels the window draws (a mask, a cut) come first.
 
-import { type Tool, tool } from '@photo/director';
+import { type Tool, tool } from '@photo/director-mcp';
 import {
   BITMAP_TOOL,
   clearArea,

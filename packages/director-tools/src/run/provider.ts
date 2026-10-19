@@ -23,7 +23,7 @@ import {
   type ToolResult,
   textResult,
   tool,
-} from '@photo/director';
+} from '@photo/director-mcp';
 import { z } from 'zod';
 
 import { helpTool } from './help';

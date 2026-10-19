@@ -1006,7 +1006,7 @@
       }
     },
     {
-      "includes": ["packages/director/**"],
+      "includes": ["packages/director-mcp/**"],
       "linter": {
         "rules": {
           "style": {
@@ -1044,7 +1044,7 @@
                     "group": [
                       "@/**",
                       "@photo/**",
-                      "!@photo/director",
+                      "!@photo/director-mcp",
                       "react",
                       "react-dom",
                       "zustand",
@@ -1099,7 +1099,7 @@
                     "group": [
                       "@/**",
                       "@photo/**",
-                      "!@photo/director",
+                      "!@photo/director-mcp",
                       "!@photo/engine",
                       "!@photo/engine-tools",
                       "!@photo/doc",
@@ -1128,7 +1128,7 @@
                   {
                     "group": [
                       "@photo/**",
-                      "!@photo/director",
+                      "!@photo/director-mcp",
                       "!@photo/director-mcp-http",
                       "!@photo/claude-extension",
                       "!@photo/platform",

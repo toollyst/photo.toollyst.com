@@ -7,7 +7,7 @@ import {
   type Mode,
   scopesFor,
   undescribedFields,
-} from '@photo/director';
+} from '@photo/director-mcp';
 import { BOARD_TOOL } from '@photo/doc';
 import { describe, expect, test } from 'vitest';
 

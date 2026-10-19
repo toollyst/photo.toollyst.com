@@ -6,7 +6,7 @@ import {
   PROTOCOL_VERSION,
   type ToolInfo,
   type ToolResult,
-} from '@photo/director';
+} from '@photo/director-mcp';
 
 export type HttpReply = {
   status: number;

@@ -6,7 +6,7 @@ import {
   type Mode,
   type Provider,
   scopesFor,
-} from '@photo/director';
+} from '@photo/director-mcp';
 
 import {
   createCheckProvider,

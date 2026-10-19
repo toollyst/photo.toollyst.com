@@ -3,7 +3,7 @@
 // its render worker; this side only works out how big, and says what went
 // wrong. This is the one place pixels leave the editor.
 
-import { type Provider, type ToolContext, tool } from '@photo/director';
+import { type Provider, type ToolContext, tool } from '@photo/director-mcp';
 import {
   inGroup,
   type PhotoDocument,

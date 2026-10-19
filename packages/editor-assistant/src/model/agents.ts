@@ -1,4 +1,4 @@
-import type { DirectorConnection, JsonRpcMessage } from '@photo/director';
+import type { DirectorConnection, JsonRpcMessage } from '@photo/director-mcp';
 import type { AgentEndpoint, AgentHost, PairedAgent } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';

@@ -4,7 +4,7 @@
 // how much that agent may do (its mode), changed or removed at any time.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
-import type { Mode } from '@photo/director';
+import type { Mode } from '@photo/director-mcp';
 
 export type Pairing = {
   id: string;

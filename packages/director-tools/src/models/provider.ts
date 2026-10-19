@@ -11,7 +11,7 @@ import {
   type Provider,
   type ToolContext,
   tool,
-} from '@photo/director';
+} from '@photo/director-mcp';
 import { z } from 'zod';
 
 /** An item and its models on this device, as the window tells it. */

@@ -1,7 +1,7 @@
 // Mirror, slant, perspective, warp and liquify as tools: the edits of
 // @photo/doc's distort.ts, chained into one undo per call.
 
-import { type Tool, type ToolContext, tool } from '@photo/director';
+import { type Tool, type ToolContext, tool } from '@photo/director-mcp';
 import {
   addLayer,
   addLiquifyStrokes,

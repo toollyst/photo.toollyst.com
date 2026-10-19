@@ -217,7 +217,7 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 
 **A1 진행 중**(2026-10-02, video와 분리해 photo가 직접 만듦):
 
-- `packages/director`(`@photo/director`): MCP 기계. video의 것을 한 번 가져와 photo에 맞춤(scope는 `read`·`render`·`propose`·`write`, `_meta` 키는 `photo/…`, 창 하나, 로컬 Principal). 단위 테스트 18개.
+- `packages/director-mcp`(`@photo/director-mcp`): MCP 기계. video의 것을 한 번 가져와 photo에 맞춤(scope는 `read`·`render`·`propose`·`write`, `_meta` 키는 `photo/…`, 창 하나, 로컬 Principal). 단위 테스트 18개.
 - `packages/director-tools`: `schema.ts`(속성 스키마 → Zod → JSON Schema: 계획의 `propsJsonSchema`. `strokes`·`lut`는 뺌, 모든 필드에 설명, 선택 대신 nullable), document provider(읽기 `list_photos`·`get_photo`·`list_tools`·`get_tool`·`list_recipes`, 쓰기 `add_tool`·`add_layer`·`add_ready_made`·`apply_recipe`·`set_values`·`set_hidden`·`remove`·`move`·`group_into_layer`: 모두 `doc`의 편집을 만들어 창에 넘김), render provider(`render_photo`). 창이 채우는 `Deps`와 테스트용 메모리 창(`/testing`). 단위 테스트 125개(카탈로그의 모든 툴 스키마 포함).
 - 제안 상태와 제안 바(`packages/editor/src/features/proposal`): 사진마다 초안 하나(문서에 편집을 적용한 것), 제안 바(Accept = 편집 하나·Undo 한 번, Discard, 눈 버튼을 누르고 있으면 지금 사진), 미리보기(초안을 `renderDocument`로 따로 렌더해 무대 위에 얹음. Pro와 Quick 둘 다 셸이 그림), 사람이 그 사진을 고치면 제안을 버림.
 - `packages/editor-assistant`: 창의 Director(`windowDirector()`: provider를 스토어·제안 상태·렌더 워커에 묶음), 로컬 Principal, 페이지 안 자격(`pageCredential`), 호출 기록(`useCallLog`), 테스트 빌드의 MCP 클라이언트(`window.__photoE2E.callTool`). `write` scope의 Caller는 바로 커밋하고 사진을 있는 그대로 읽음. 그 밖의 Caller는 제안하고 초안을 읽음.

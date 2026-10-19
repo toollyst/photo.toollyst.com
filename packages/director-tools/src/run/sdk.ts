@@ -10,7 +10,7 @@ import {
   plainJsonSchema,
   type Tool,
   toolInputSchema,
-} from '@photo/director';
+} from '@photo/director-mcp';
 import type { z } from 'zod';
 
 /** `add_layer` → `addLayer`. */

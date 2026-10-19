@@ -2,7 +2,12 @@
 // removing, moving, putting steps on one layer, copying a photo's layers
 // to the others, and undo.
 
-import { type JsonObject, jsonResult, type Tool, tool } from '@photo/director';
+import {
+  type JsonObject,
+  jsonResult,
+  type Tool,
+  tool,
+} from '@photo/director-mcp';
 import {
   BOARD_TOOL,
   copySteps,

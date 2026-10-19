@@ -15,7 +15,7 @@ import {
   buildClaudeExtension,
   EXTENSION_FILE_NAME,
 } from '@photo/claude-extension';
-import { AuthError, type JsonRpcResponse } from '@photo/director';
+import { AuthError, type JsonRpcResponse } from '@photo/director-mcp';
 import {
   createPairings,
   type HttpConnection,

@@ -9,7 +9,7 @@
 // answered without an image, and the tool list was cut to a few with the
 // rest reached through run and help.
 
-import type { JsonObject } from '@photo/director';
+import type { JsonObject } from '@photo/director-mcp';
 import { describe, expect, test } from 'vitest';
 
 import { createMemoryWindow } from '../testing';

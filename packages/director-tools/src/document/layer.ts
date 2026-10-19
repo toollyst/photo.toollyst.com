@@ -3,7 +3,7 @@
 // ones that need the window first (to_path, merge, rasterize, stamp: the
 // flows of doc over the window's ports).
 
-import { type JsonObject, type Tool, tool } from '@photo/director';
+import { type JsonObject, type Tool, tool } from '@photo/director-mcp';
 import {
   type Bake,
   BOARD_TOOL,

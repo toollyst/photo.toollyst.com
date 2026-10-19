@@ -2,7 +2,7 @@
 // ready-made layer, a recipe. Each goes on top unless told where, as an
 // agent means it.
 
-import { type Tool, tool } from '@photo/director';
+import { type Tool, tool } from '@photo/director-mcp';
 import {
   addBoard,
   addLayer,

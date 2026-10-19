@@ -1,4 +1,4 @@
-import type { JsonObject, JsonValue } from '@photo/director';
+import type { JsonObject, JsonValue } from '@photo/director-mcp';
 import {
   BOARD_TOOL,
   type DocumentDiff,

@@ -3,7 +3,7 @@
 // and list_recipes give as JSON and help gives as text. What the editor
 // adds to @photo/engine-tools or the engine shows in both by itself.
 
-import type { JsonObject } from '@photo/director';
+import type { JsonObject } from '@photo/director-mcp';
 import { photoFields, stepsAreHeavy } from '@photo/doc';
 import {
   type AnyTool,

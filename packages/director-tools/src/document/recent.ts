@@ -3,7 +3,7 @@
 // work is the photo's settings kept on this device, never a copy of it:
 // opening one finds the photo where it is, or the app asks the person.
 
-import { jsonResult, type Tool, tool } from '@photo/director';
+import { jsonResult, type Tool, tool } from '@photo/director-mcp';
 import { z } from 'zod';
 
 import type { RecentWorks } from './deps';

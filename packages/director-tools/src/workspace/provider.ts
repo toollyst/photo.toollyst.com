@@ -9,7 +9,7 @@ import {
   type Provider,
   type ToolContext,
   tool,
-} from '@photo/director';
+} from '@photo/director-mcp';
 import type { Selection } from '@photo/doc';
 import { z } from 'zod';
 

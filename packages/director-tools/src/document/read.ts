@@ -4,7 +4,7 @@ import {
   plainJsonSchema,
   type Tool,
   tool,
-} from '@photo/director';
+} from '@photo/director-mcp';
 import { TOOL_CATEGORIES } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { z } from 'zod';

@@ -4,7 +4,7 @@ import {
   type Mode,
   type ToolInfo,
   type ToolResult,
-} from '@photo/director';
+} from '@photo/director-mcp';
 
 import { type LoggedCall, useCallLog } from '../model/call-log';
 import { pageCredential, windowDirector } from '../model/director';

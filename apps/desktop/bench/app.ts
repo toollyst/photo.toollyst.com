@@ -2,7 +2,7 @@
 // reading the result for the checkers. The bench is an agent too, on its
 // own session with the same pairing. This is the one file that names the
 // app's MCP tools; when they are renamed or folded into others, adapt here.
-import type { JsonObject, ToolResult } from '@photo/director';
+import type { JsonObject, ToolResult } from '@photo/director-mcp';
 import type { HttpClient } from '@photo/director-mcp-http/testing';
 import type { Page } from '@playwright/test';
 

@@ -10,7 +10,7 @@ import {
   type ToolContext,
   textResult,
   tool,
-} from '@photo/director';
+} from '@photo/director-mcp';
 import {
   type AnyTool,
   getLayerSpec,

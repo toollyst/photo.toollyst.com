@@ -10,7 +10,7 @@ import {
   type Provider,
   type ToolContext,
   tool,
-} from '@photo/director';
+} from '@photo/director-mcp';
 import { z } from 'zod';
 
 import type { PhotoAccess } from '../document/deps';

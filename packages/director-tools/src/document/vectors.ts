@@ -4,7 +4,12 @@
 // Edits go to the window as every other edit does; opening an SVG as a new
 // photo is done at once.
 
-import { jsonResult, type Tool, type ToolContext, tool } from '@photo/director';
+import {
+  jsonResult,
+  type Tool,
+  type ToolContext,
+  tool,
+} from '@photo/director-mcp';
 import {
   combineFlow,
   type Edit,

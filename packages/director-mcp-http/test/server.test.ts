@@ -7,7 +7,7 @@ import {
   scopesFor,
   textResult,
   tool,
-} from '@photo/director';
+} from '@photo/director-mcp';
 import { afterEach, describe, expect, test } from 'vitest';
 import { z } from 'zod';
 

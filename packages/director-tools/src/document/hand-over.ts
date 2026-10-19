@@ -9,7 +9,7 @@ import {
   jsonResult,
   type ToolContext,
   type ToolResult,
-} from '@photo/director';
+} from '@photo/director-mcp';
 import {
   diffDocuments,
   type Edit,

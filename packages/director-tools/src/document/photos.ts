@@ -3,7 +3,7 @@
 // A new photo is not a change to one, so none of it is proposed: the window
 // does it and says so.
 
-import { jsonResult, type Tool, tool } from '@photo/director';
+import { jsonResult, type Tool, tool } from '@photo/director-mcp';
 import { z } from 'zod';
 
 import type { Editing, PhotoOpening } from './deps';

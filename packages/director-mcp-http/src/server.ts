@@ -27,7 +27,7 @@ import {
   type JsonRpcMessage,
   type JsonRpcResponse,
   SUPPORTED_VERSIONS,
-} from '@photo/director';
+} from '@photo/director-mcp';
 
 /** One session's end of the Director: what `DirectorServer.connect` returns. */
 export type HttpConnection = {

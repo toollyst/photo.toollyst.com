@@ -1,4 +1,4 @@
-import { plainJsonSchema, undescribedFields } from '@photo/director';
+import { plainJsonSchema, undescribedFields } from '@photo/director-mcp';
 import { prop } from '@photo/engine';
 import { labTools, tools } from '@photo/engine-tools';
 import { describe, expect, test } from 'vitest';

@@ -4,7 +4,7 @@ import {
   scopesFor,
   textResult,
   tool,
-} from '@photo/director';
+} from '@photo/director-mcp';
 import { createMemoryAgentHost } from '@photo/platform-memory';
 import { afterEach, expect, test } from 'vitest';
 import { z } from 'zod';

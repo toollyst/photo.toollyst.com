@@ -3,7 +3,7 @@
 // A recipe is new, not a change to a photo, so saving it is not proposed:
 // the window saves it and says so.
 
-import { jsonResult, type Tool, tool } from '@photo/director';
+import { jsonResult, type Tool, tool } from '@photo/director-mcp';
 import { recipeSteps } from '@photo/doc';
 import { presets } from '@photo/engine-tools';
 import { z } from 'zod';

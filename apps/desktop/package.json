@@ -19,7 +19,7 @@
   "devDependencies": {
     "@photo/claude-extension": "workspace:*",
     "@photo/config": "workspace:*",
-    "@photo/director": "workspace:*",
+    "@photo/director-mcp": "workspace:*",
     "@photo/director-mcp-http": "workspace:*",
     "@photo/distribution-desktop": "workspace:*",
     "@photo/editor": "workspace:*",

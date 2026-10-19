@@ -2,7 +2,7 @@
 // window does with an edit (drafts it, or commits it for callers that may
 // write). With it the providers run with no store and no render worker.
 
-import type { JsonValue, ToolContext } from '@photo/director';
+import type { JsonValue, ToolContext } from '@photo/director-mcp';
 import {
   type BakePlan,
   type Edit,

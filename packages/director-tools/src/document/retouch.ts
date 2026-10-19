@@ -2,7 +2,7 @@
 // that keeps its strokes (doc's `addRetouch`, `addStrokes`,
 // `contentAwareFill`). Like every edit, worked out here and handed to the window.
 
-import { type Tool, tool } from '@photo/director';
+import { type Tool, tool } from '@photo/director-mcp';
 import {
   type AreaMask,
   addRetouch,

@@ -1,4 +1,4 @@
-import type { JsonValue } from '@photo/director';
+import type { JsonValue } from '@photo/director-mcp';
 import type { RunDeps, SandboxOutcome } from '@photo/director-tools';
 
 /*

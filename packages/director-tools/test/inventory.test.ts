@@ -18,7 +18,7 @@ import {
   type Mode,
   type Provider,
   tool,
-} from '@photo/director';
+} from '@photo/director-mcp';
 import {
   getLayerSpec,
   layerSchema,

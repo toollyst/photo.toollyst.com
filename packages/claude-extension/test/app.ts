@@ -9,7 +9,7 @@ import {
   scopesFor,
   textResult,
   tool,
-} from '@photo/director';
+} from '@photo/director-mcp';
 import {
   createPairings,
   type McpHttpServer,

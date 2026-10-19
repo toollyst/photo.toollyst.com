@@ -1,7 +1,7 @@
 // Where boxed items sit: lining them up, moving, scaling and turning them
 // together, and arranging them (grid, circle, row, column, centered).
 
-import { type Tool, tool } from '@photo/director';
+import { type Tool, tool } from '@photo/director-mcp';
 import {
   type Arrangement,
   alignSteps,

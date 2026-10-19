@@ -1,4 +1,4 @@
-import { RUN_META } from '@photo/director';
+import { RUN_META } from '@photo/director-mcp';
 import { BOARD_TOOL } from '@photo/doc';
 import { describe, expect, test } from 'vitest';
 

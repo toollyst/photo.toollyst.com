@@ -8,7 +8,7 @@ import {
   RUN_META,
   scopesFor,
   type ToolContext,
-} from '@photo/director';
+} from '@photo/director-mcp';
 import {
   createCheckProvider,
   createDocumentProvider,

@@ -33,9 +33,9 @@ importers:
       '@photo/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@photo/director':
+      '@photo/director-mcp':
         specifier: workspace:*
-        version: link:../../packages/director
+        version: link:../../packages/director-mcp
       '@photo/director-mcp-http':
         specifier: workspace:*
         version: link:../../packages/director-mcp-http
@@ -188,9 +188,9 @@ importers:
       '@photo/config':
         specifier: workspace:*
         version: link:../config
-      '@photo/director':
+      '@photo/director-mcp':
         specifier: workspace:*
-        version: link:../director
+        version: link:../director-mcp
       '@photo/director-mcp-http':
         specifier: workspace:*
         version: link:../director-mcp-http
@@ -206,7 +206,7 @@ importers:
 
   packages/config: {}
 
-  packages/director:
+  packages/director-mcp:
     dependencies:
       zod:
         specifier: 4.6.5
@@ -218,9 +218,9 @@ importers:
 
   packages/director-mcp-http:
     dependencies:
-      '@photo/director':
+      '@photo/director-mcp':
         specifier: workspace:*
-        version: link:../director
+        version: link:../director-mcp
     devDependencies:
       '@photo/config':
         specifier: workspace:*
@@ -234,9 +234,9 @@ importers:
 
   packages/director-tools:
     dependencies:
-      '@photo/director':
+      '@photo/director-mcp':
         specifier: workspace:*
-        version: link:../director
+        version: link:../director-mcp
       '@photo/doc':
         specifier: workspace:*
         version: link:../doc
@@ -419,9 +419,9 @@ importers:
       '@photo/ai-scene':
         specifier: workspace:*
         version: link:../ai-scene
-      '@photo/director':
+      '@photo/director-mcp':
         specifier: workspace:*
-        version: link:../director
+        version: link:../director-mcp
       '@photo/director-tools':
         specifier: workspace:*
         version: link:../director-tools

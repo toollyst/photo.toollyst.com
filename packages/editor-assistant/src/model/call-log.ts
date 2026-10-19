@@ -3,7 +3,7 @@ import {
   type CallRecord,
   EDIT_META,
   RUN_META,
-} from '@photo/director';
+} from '@photo/director-mcp';
 import { create } from 'zustand';
 
 /** One call of a tool, as kept: who, what and how it went. Never the photo. */

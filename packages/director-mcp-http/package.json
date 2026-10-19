@@ -13,7 +13,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@photo/director": "workspace:*"
+    "@photo/director-mcp": "workspace:*"
   },
   "devDependencies": {
     "@photo/config": "workspace:*",

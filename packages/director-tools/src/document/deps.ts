@@ -4,7 +4,7 @@
 // fonts, the render worker) for edits that need them. A window implements
 // all of them as `DocumentDeps`; each group takes only its part.
 
-import type { ToolContext } from '@photo/director';
+import type { ToolContext } from '@photo/director-mcp';
 import type { Edit, PhotoDocument, PhotoPorts } from '@photo/doc';
 import type { PresetStep } from '@photo/engine';
 

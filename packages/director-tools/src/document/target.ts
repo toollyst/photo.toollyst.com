@@ -1,4 +1,4 @@
-import type { ToolContext } from '@photo/director';
+import type { ToolContext } from '@photo/director-mcp';
 import { BOARD_TOOL, type PhotoDocument } from '@photo/doc';
 import { z } from 'zod';
 

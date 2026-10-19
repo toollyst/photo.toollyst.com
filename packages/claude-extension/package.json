@@ -14,7 +14,7 @@
   },
   "devDependencies": {
     "@photo/config": "workspace:*",
-    "@photo/director": "workspace:*",
+    "@photo/director-mcp": "workspace:*",
     "@photo/director-mcp-http": "workspace:*",
     "@types/node": "^24.19.0",
     "esbuild": "0.28.2",

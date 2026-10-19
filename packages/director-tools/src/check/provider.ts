@@ -11,7 +11,7 @@ import {
   type Provider,
   type ToolContext,
   tool,
-} from '@photo/director';
+} from '@photo/director-mcp';
 import {
   type LayoutFinding,
   layoutFindings,

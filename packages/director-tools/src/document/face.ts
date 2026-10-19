@@ -11,7 +11,7 @@ import {
   type ToolContext,
   type ToolResult,
   tool,
-} from '@photo/director';
+} from '@photo/director-mcp';
 import {
   changedSettings,
   FACE_SETTINGS,

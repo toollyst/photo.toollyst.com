@@ -1,4 +1,4 @@
-// @photo/director: the Director's MCP machinery (docs/ai-and-platform.md
+// @photo/director-mcp: the Director's MCP machinery (docs/ai-and-platform.md
 // §5). The MCP messages, the server with authenticated callers and scopes,
 // a client for the same page and the interface any client offers, what a
 // tool, a resource and a provider are, and turning a tool's input schema

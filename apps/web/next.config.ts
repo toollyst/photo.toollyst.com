@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   // Workspace packages ship TypeScript source.
   transpilePackages: [
     '@photo/ai-scene',
-    '@photo/director',
+    '@photo/director-mcp',
     '@photo/director-tools',
     '@photo/distribution-web',
     '@photo/editor',

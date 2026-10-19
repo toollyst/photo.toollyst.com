@@ -1,5 +1,5 @@
 {
-  "name": "@photo/director",
+  "name": "@photo/director-mcp",
   "private": true,
   "type": "module",
   "sideEffects": false,
