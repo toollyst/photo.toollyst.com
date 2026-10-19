@@ -9,6 +9,8 @@ import {
   photoFilter,
 } from '../../src/adjust/channels';
 import { balanceWeights, colorBalance } from '../../src/adjust/color-balance';
+import { colorGrading, gradeWeights } from '../../src/adjust/color-grading';
+import { applyPresence } from '../../src/adjust/presence';
 import {
   selectiveColor,
   selectiveWeights,
@@ -183,5 +185,127 @@ describe('selectiveColor', () => {
       relative: true,
     });
     expect(rgbAt(full, 0)).toEqual([255, 0, 0]);
+  });
+});
+
+describe('applyPresence', () => {
+  const size = 64;
+  const scene = (color: (x: number, y: number) => [number, number, number]) => {
+    const data = new Uint8ClampedArray(size * size * 4);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        data.set([...color(x, y), 255], (y * size + x) * 4);
+      }
+    }
+    return data;
+  };
+  const spread = (data: Uint8ClampedArray) => {
+    let min = 255;
+    let max = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      min = Math.min(min, data[i + 1]);
+      max = Math.max(max, data[i + 1]);
+    }
+    return max - min;
+  };
+
+  it('clarity adds local contrast in the midtones, and takes it out below zero', () => {
+    // Soft stripes on mid gray.
+    const stripes = () =>
+      scene((x) => {
+        const v = 128 + 20 * Math.sin(x / 2);
+        return [v, v, v];
+      });
+    const more = stripes();
+    applyPresence(more, size, size, { texture: 0, clarity: 100, dehaze: 0 });
+    const less = stripes();
+    applyPresence(less, size, size, { texture: 0, clarity: -100, dehaze: 0 });
+    expect(spread(more)).toBeGreaterThan(spread(stripes()));
+    expect(spread(less)).toBeLessThan(spread(stripes()));
+  });
+
+  it('texture changes fine detail and leaves a flat picture flat', () => {
+    const flat = scene(() => [90, 120, 150]);
+    applyPresence(flat, size, size, { texture: 100, clarity: 100, dehaze: 0 });
+    expect(flat.slice(0, 3)).toEqual(Uint8ClampedArray.from([90, 120, 150]));
+    const grain = () =>
+      scene((x, y) => {
+        const v = 128 + ((x * 7 + y * 13) % 5) * 6;
+        return [v, v, v];
+      });
+    const smooth = grain();
+    applyPresence(smooth, size, size, { texture: -100, clarity: 0, dehaze: 0 });
+    expect(spread(smooth)).toBeLessThan(spread(grain()));
+  });
+
+  it('dehaze deepens a hazy picture and haze washes it out', () => {
+    // A hazy scene: dark shapes seen through bright gray air.
+    const hazy = () =>
+      scene((x) => {
+        const v = x < size / 2 ? 150 : 200;
+        return [v, v + 5, v + 10];
+      });
+    const cleared = hazy();
+    applyPresence(cleared, size, size, { texture: 0, clarity: 0, dehaze: 80 });
+    const washed = hazy();
+    applyPresence(washed, size, size, { texture: 0, clarity: 0, dehaze: -80 });
+    expect(spread(cleared)).toBeGreaterThan(spread(hazy()));
+    // The dark shape comes out of the haze; the air itself stays.
+    expect(cleared[1]).toBeLessThan(155 - 40);
+    expect(cleared[(size - 1) * 4 + 1]).toBeGreaterThan(195);
+    expect(spread(washed)).toBeLessThan(spread(hazy()));
+  });
+});
+
+describe('colorGrading', () => {
+  const none = { hue: 0, saturation: 0, luminance: 0 };
+  const grading = (over: Partial<Parameters<typeof colorGrading>[1]>) => ({
+    shadows: none,
+    midtones: none,
+    highlights: none,
+    global: none,
+    blending: 50,
+    balance: 0,
+    ...over,
+  });
+
+  it('splits tones into shadows, midtones and highlights, moved by balance', () => {
+    const dark = gradeWeights(0.1, 50, 0);
+    expect(dark.shadows).toBeGreaterThan(dark.highlights);
+    const bright = gradeWeights(0.9, 50, 0);
+    expect(bright.highlights).toBeGreaterThan(bright.shadows);
+    // More balance toward highlights: a midtone counts as more highlight.
+    expect(gradeWeights(0.5, 50, 80).highlights).toBeGreaterThan(
+      gradeWeights(0.5, 50, 0).highlights,
+    );
+    // More blending: the ranges overlap more.
+    expect(gradeWeights(0.2, 100, 0).highlights).toBeGreaterThan(
+      gradeWeights(0.2, 0, 0).highlights,
+    );
+  });
+
+  it('teal shadows and orange highlights, brightness kept', () => {
+    const data = pixels([40, 40, 40], [220, 220, 220]);
+    colorGrading(
+      data,
+      grading({
+        shadows: { hue: 190, saturation: 80, luminance: 0 },
+        highlights: { hue: 35, saturation: 80, luminance: 0 },
+      }),
+    );
+    const [sr, sg, sb] = rgbAt(data, 0);
+    expect(sb).toBeGreaterThan(sr);
+    expect(0.2126 * sr + 0.7152 * sg + 0.0722 * sb).toBeCloseTo(40, -1);
+    const [hr, , hb] = rgbAt(data, 1);
+    expect(hr).toBeGreaterThan(hb);
+  });
+
+  it('global luminance lifts everything', () => {
+    const data = pixels([100, 100, 100]);
+    colorGrading(
+      data,
+      grading({ global: { hue: 0, saturation: 0, luminance: 50 } }),
+    );
+    expect(rgbAt(data, 0)[0]).toBeGreaterThan(130);
   });
 });

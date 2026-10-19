@@ -976,4 +976,37 @@ export const engine: Messages = {
   'Blacks magenta': '검정 계열 마젠타',
   'Blacks yellow': '검정 계열 노랑',
   'Blacks black': '검정 계열 검정',
+  Balance: '균형',
+  Blending: '혼합',
+  Clarity: '부분 대비',
+  Dehaze: '안개 제거',
+  Texture: '텍스처',
+  'Texture & clarity': '텍스처·부분 대비',
+  'Color grading': '컬러 그레이딩',
+  'Brings out or softens detail: texture for the fine detail of skin and foliage, clarity for local contrast, dehaze for the haze of distance.':
+    '디테일을 살리거나 부드럽게 합니다. 텍스처는 피부·나뭇잎의 고운 결, 부분 대비는 국소 대비, 안개 제거는 먼 곳의 뿌연 기운입니다.',
+  'Gives more of the tones to the highlights (right) or the shadows (left).':
+    '톤을 하이라이트 쪽(오른쪽)이나 섀도 쪽(왼쪽)으로 더 나눕니다.',
+  'How far the shadows, midtones and highlights reach into each other.':
+    '섀도·중간 톤·하이라이트가 서로 얼마나 겹치는지입니다.',
+  'More (right) or less (left) of the middle-sized detail, like pores or leaves; less smooths skin.':
+    '모공·나뭇잎 같은 중간 크기 디테일을 더하거나(오른쪽) 덜어 냅니다(왼쪽). 덜면 피부가 매끈해집니다.',
+  'More punch in the midtones from local contrast (right), or a soft glow (left).':
+    '국소 대비로 중간 톤을 또렷하게(오른쪽), 또는 부드럽게 빛나게(왼쪽) 합니다.',
+  'Takes the haze of distance out (right), or adds mist (left).':
+    '먼 곳의 뿌연 기운을 걷어 내거나(오른쪽) 안개를 더합니다(왼쪽).',
+  'Tints the shadows, midtones and highlights each their own color, like teal shadows and warm highlights, and changes their brightness.':
+    '섀도·중간 톤·하이라이트에 각자 색을 입히고(청록 섀도, 따뜻한 하이라이트처럼) 밝기를 바꿉니다.',
+  'Shadows hue': '섀도 색상',
+  'Shadows saturation': '섀도 채도',
+  'Shadows luminance': '섀도 밝기',
+  'Midtones hue': '중간 톤 색상',
+  'Midtones saturation': '중간 톤 채도',
+  'Midtones luminance': '중간 톤 밝기',
+  'Highlights hue': '하이라이트 색상',
+  'Highlights saturation': '하이라이트 채도',
+  'Highlights luminance': '하이라이트 밝기',
+  'Global hue': '전체 색상',
+  'Global saturation': '전체 채도',
+  'Global luminance': '전체 밝기',
 };

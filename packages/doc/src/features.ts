@@ -127,6 +127,8 @@ const ADJUSTMENTS = new Set([
   'channel-mixer',
   'black-white',
   'selective-color',
+  'presence',
+  'color-grading',
 ]);
 
 /** Retouching layers painted on the photo, the liquify among them. */

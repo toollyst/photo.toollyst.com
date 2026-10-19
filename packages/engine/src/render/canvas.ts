@@ -82,12 +82,12 @@ export function fillBackground(
  */
 export function withPixels(
   input: Raster,
-  change: (data: Uint8ClampedArray) => void,
+  change: (data: Uint8ClampedArray, width: number, height: number) => void,
 ): OffscreenCanvas {
   const [canvas, context] = createCanvas(input.width, input.height);
   context.drawImage(input, 0, 0);
   const image = context.getImageData(0, 0, canvas.width, canvas.height);
-  change(image.data);
+  change(image.data, canvas.width, canvas.height);
   context.putImageData(image, 0, 0);
   return canvas;
 }

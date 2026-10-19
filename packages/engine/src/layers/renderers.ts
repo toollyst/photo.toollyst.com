@@ -9,6 +9,7 @@ import { renderChannelMixer } from './channel-mixer/render';
 import { renderClone } from './clone/render';
 import { renderCollage } from './collage/render';
 import { renderColorBalance } from './color-balance/render';
+import { renderColorGrading } from './color-grading/render';
 import { renderCrop } from './crop/render';
 import { renderCurve } from './curve/render';
 import { renderCutout } from './cutout/render';
@@ -43,6 +44,7 @@ import { renderPdf } from './pdf/render';
 import { renderPhotoFilter } from './photo-filter/render';
 import { renderPixelate } from './pixelate/render';
 import { renderPosterize } from './posterize/render';
+import { renderPresence } from './presence/render';
 import { renderResize } from './resize/render';
 import { renderSelectiveColor } from './selective-color/render';
 import { renderShape } from './shape/render';
@@ -77,6 +79,8 @@ export const renderers: {
   match: renderMatch,
   hue: renderHue,
   mixer: renderMixer,
+  presence: renderPresence,
+  'color-grading': renderColorGrading,
   posterize: renderPosterize,
   threshold: renderThreshold,
   'gradient-map': renderGradientMap,

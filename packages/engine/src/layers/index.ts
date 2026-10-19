@@ -9,6 +9,7 @@ import { channelMixer } from './channel-mixer/spec';
 import { clone } from './clone/spec';
 import { collage } from './collage/spec';
 import { colorBalance } from './color-balance/spec';
+import { colorGrading } from './color-grading/spec';
 import { crop } from './crop/spec';
 import { curve } from './curve/spec';
 import { cutout } from './cutout/spec';
@@ -42,6 +43,7 @@ import { pdf } from './pdf/spec';
 import { photoFilter } from './photo-filter/spec';
 import { pixelate } from './pixelate/spec';
 import { posterize } from './posterize/spec';
+import { presence } from './presence/spec';
 import { resize } from './resize/spec';
 import { selectiveColor } from './selective-color/spec';
 import { shape } from './shape/spec';
@@ -71,6 +73,7 @@ export const layerSpecs = {
   board,
   adjust,
   tone,
+  presence,
   levels,
   curve,
   lut,
@@ -78,6 +81,7 @@ export const layerSpecs = {
   match,
   hue,
   mixer,
+  'color-grading': colorGrading,
   posterize,
   threshold,
   'gradient-map': gradientMap,

@@ -122,3 +122,40 @@ test('channel mixer and black & white rebuild the channels', async ({
   const [, brighter] = await colorsAt(page, at);
   expect(brighter[0]).toBeGreaterThan(red[0] + 40);
 });
+
+test('texture & clarity, dehaze and color grading as in Lightroom', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#c8ccd0');
+  // A hazy scene: a faint dark ridge under pale air.
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#9ca2a8',
+    placement: box(0, 0.5, 1, 0.5),
+  });
+  const [airBefore, ridgeBefore] = await colorsAt(page, [
+    [0.5, 0.2],
+    [0.5, 0.8],
+  ]);
+  const presence = (await addLayer(page, 'layer:presence', {
+    dehaze: 80,
+  })) as { stepId: string };
+  const [, ridge] = await colorsAt(page, [
+    [0.5, 0.2],
+    [0.5, 0.8],
+  ]);
+  // The ridge comes out of the haze: darker against the air.
+  expect(ridge[1]).toBeLessThan(ridgeBefore[1] - 15);
+  await setValues(page, presence.stepId, { opacity: 0 });
+
+  await addLayer(page, 'layer:color-grading', {
+    highlightsHue: 35,
+    highlightsSaturation: 80,
+    shadowsHue: 190,
+    shadowsSaturation: 80,
+  });
+  const [air] = await colorsAt(page, [[0.5, 0.2]]);
+  // The bright air goes warm.
+  expect(air[0] - air[2]).toBeGreaterThan(airBefore[0] - airBefore[2] + 10);
+});
