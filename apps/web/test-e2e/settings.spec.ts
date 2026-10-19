@@ -24,8 +24,12 @@ async function openSettings(
   page: import('@playwright/test').Page,
   section?: string,
 ) {
-  await ui(page).home.getByRole('button', { name: 'Settings' }).click();
-  await expect(settings(page)).toBeVisible();
+  // Right after a load the gear can be pressed before the page answers:
+  // press again until Settings is there.
+  await expect(async () => {
+    await ui(page).home.getByRole('button', { name: 'Settings' }).click();
+    await expect(settings(page)).toBeVisible({ timeout: 1000 });
+  }).toPass();
   if (section) {
     await settings(page)
       .getByRole('tab', { name: new RegExp(`^${section}`) })
@@ -174,8 +178,7 @@ test('Keys binds every command again: it works, asks before taking a key, resets
 
   // Kept on the device: the same after a reload, on Home too.
   await page.goto('/');
-  await ui(page).home.getByRole('button', { name: 'Settings' }).click();
-  await dialog.getByRole('tab', { name: 'Keys' }).click();
+  await openSettings(page, 'Keys');
   await expect(row('Lock')).toHaveText('⌥D');
   await expect(row('Crop')).toHaveText('None');
 
@@ -187,8 +190,7 @@ test('Keys binds every command again: it works, asks before taking a key, resets
   await expect(row('Crop')).toHaveText('C');
   await expect(keys.getByRole('button', { name: 'Reset all' })).toBeDisabled();
   await page.reload();
-  await ui(page).home.getByRole('button', { name: 'Settings' }).click();
-  await dialog.getByRole('tab', { name: 'Keys' }).click();
+  await openSettings(page, 'Keys');
   await expect(row('Duplicate')).toHaveText('⌘J');
 });
 
@@ -198,12 +200,16 @@ test('another language opens the page in it', async ({ page }) => {
   await dialog.getByRole('combobox', { name: 'Language' }).selectOption('ko');
   await expect(page).toHaveURL(/\/ko$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
-  await ui(page).home.getByRole('button', { name: '설정' }).click();
-  await expect(
-    page
-      .getByRole('dialog', { name: '설정' })
-      .getByRole('combobox', { name: '언어' }),
-  ).toHaveValue('ko');
+  // The router moves first and the Korean document loads after it: a click
+  // in between lands on the page that goes, so press again until it opens.
+  const language = page
+    .getByRole('dialog', { name: '설정' })
+    .getByRole('combobox', { name: '언어' });
+  await expect(async () => {
+    await ui(page).home.getByRole('button', { name: '설정' }).click();
+    await expect(language).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expect(language).toHaveValue('ko');
 });
 
 test('On this device lists the models; one can go, a failed download says so', async ({
