@@ -27,6 +27,7 @@ export {
 } from './codecs/swatches';
 export {
   decodeTiff,
+  encodeCmykTiff,
   encodeTiff,
   type Inflate,
 } from './codecs/tiff';
@@ -53,6 +54,7 @@ export {
   rgbProfile,
   srgbProfile,
 } from './color/profiles';
+export { inkToRgb, separatePixels } from './color/separation';
 export {
   type ColorSettings,
   cmykOf,

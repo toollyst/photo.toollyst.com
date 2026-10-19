@@ -1,12 +1,14 @@
 /*
  * TIFF, the file Photoshop and Lightroom hand pictures over in: written
- * as one RGB(A) strip set, LZW with the horizontal predictor (lossless,
- * what Photoshop's "LZW" saves); read from strips or tiles, either byte
- * order, uncompressed, LZW, PackBits or Deflate (the caller inflates),
- * 8 or 16 bits, gray, RGB or with alpha, the pixels side by side. Pure: bytes in,
- * straight RGBA bytes out.
+ * as one RGB(A) or CMYK(A) strip set, LZW with the horizontal predictor
+ * (lossless, what Photoshop's "LZW" saves), its ICC profile embedded;
+ * read from strips or tiles, either byte order, uncompressed, LZW,
+ * PackBits or Deflate (the caller inflates), 8 or 16 bits, gray, RGB,
+ * CMYK (shown through its embedded profile) or with alpha, the pixels
+ * side by side. Pure: bytes in, straight RGBA bytes out.
  */
 
+import { inkToRgb } from '../color/separation';
 import { packBitsDecode } from './packbits';
 
 export type Rgba = { data: Uint8ClampedArray; width: number; height: number };
@@ -33,8 +35,10 @@ const TAG = {
   tileLength: 323,
   tileOffsets: 324,
   tileBytes: 325,
+  inkSet: 332,
   extraSamples: 338,
   sampleFormat: 339,
+  icc: 34675,
 } as const;
 
 // --- LZW (TIFF's variant: MSB first, early change) ---
@@ -158,20 +162,23 @@ export function lzwDecode(input: Uint8Array, expected = 0): Uint8Array {
 
 // --- Writing ---
 
-/**
- * A TIFF of `image`: RGB, or RGBA when any pixel is not opaque, 8 bits,
- * LZW with the horizontal predictor, at `dpi`.
- */
-export function encodeTiff(image: Rgba, dpi = 72): Uint8Array {
-  const { data, width, height } = image;
-  let alpha = false;
-  for (let p = 3; p < data.length; p += 4) {
-    if (data[p] !== 255) {
-      alpha = true;
-      break;
-    }
-  }
-  const samples = alpha ? 4 : 3;
+/** Samples side by side, 8 bits each, as a TIFF holds them. */
+type Raster = {
+  width: number;
+  height: number;
+  /** The bytes, `stride` a pixel; the first `samples` of each are written. */
+  data: Uint8Array | Uint8ClampedArray;
+  stride: number;
+  samples: number;
+  /** 2: RGB; 5: separated, CMYK ink (0 none, 255 full). */
+  photometric: 2 | 5;
+  /** The last sample is (unassociated) alpha. */
+  alpha: boolean;
+};
+
+/** A TIFF of the raster: one strip set, LZW with the horizontal predictor, at `dpi`, its ICC profile embedded when given. */
+function writeTiff(raster: Raster, dpi: number, icc?: Uint8Array): Uint8Array {
+  const { data, width, height, stride, samples, photometric, alpha } = raster;
   const rowsPerStrip = Math.max(1, Math.floor(65536 / (width * samples)));
   const strips: Uint8Array[] = [];
   for (let top = 0; top < height; top += rowsPerStrip) {
@@ -179,19 +186,19 @@ export function encodeTiff(image: Rgba, dpi = 72): Uint8Array {
     const raw = new Uint8Array(rows * width * samples);
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < width; x++) {
-        const from = ((top + y) * width + x) * 4;
+        const from = ((top + y) * width + x) * stride;
         const to = (y * width + x) * samples;
         for (let c = 0; c < samples; c++) {
           // Horizontal predictor: each sample as the step from the one before.
           const value = data[from + c];
-          raw[to + c] = x ? (value - data[from + c - 4]) & 255 : value;
+          raw[to + c] = x ? (value - data[from + c - stride]) & 255 : value;
         }
       }
     }
     strips.push(lzwEncode(raw));
   }
   // Header, then the strips, then the directory and its values.
-  const entries: [number, number, number, number[]][] = [];
+  const entries: [number, number, number, number[] | Uint8Array][] = [];
   const header = 8;
   let offset = header;
   const stripOffsets: number[] = [];
@@ -200,12 +207,12 @@ export function encodeTiff(image: Rgba, dpi = 72): Uint8Array {
     offset += strip.length + (strip.length & 1);
   }
   const extra = new Map<number, number[]>();
-  // [tag, type (3 short, 4 long, 5 rational), count, values]
+  // [tag, type (3 short, 4 long, 5 rational, 7 bytes), count, values]
   entries.push([TAG.width, 4, 1, [width]]);
   entries.push([TAG.height, 4, 1, [height]]);
   entries.push([TAG.bits, 3, samples, new Array(samples).fill(8)]);
   entries.push([TAG.compression, 3, 1, [5]]);
-  entries.push([TAG.photometric, 3, 1, [2]]);
+  entries.push([TAG.photometric, 3, 1, [photometric]]);
   entries.push([TAG.stripOffsets, 4, strips.length, stripOffsets]);
   entries.push([TAG.samples, 3, 1, [samples]]);
   entries.push([TAG.rowsPerStrip, 4, 1, [rowsPerStrip]]);
@@ -220,13 +227,16 @@ export function encodeTiff(image: Rgba, dpi = 72): Uint8Array {
   entries.push([TAG.planar, 3, 1, [1]]);
   entries.push([TAG.resolutionUnit, 3, 1, [2]]);
   entries.push([TAG.predictor, 3, 1, [2]]);
+  if (photometric === 5) entries.push([TAG.inkSet, 3, 1, [1]]);
   if (alpha) entries.push([TAG.extraSamples, 3, 1, [2]]);
+  if (icc) entries.push([TAG.icc, 7, icc.length, icc]);
   const directory = offset;
   const directorySize = 2 + entries.length * 12 + 4;
   let valuesAt = directory + directorySize;
-  const size = (type: number) => (type === 3 ? 2 : type === 5 ? 8 : 4);
+  const size = (type: number) =>
+    type === 3 ? 2 : type === 5 ? 8 : type === 7 ? 1 : 4;
   for (const [tag, type, count] of entries) {
-    const bytes = type === 5 ? count * 8 : count * size(type);
+    const bytes = count * size(type);
     if (bytes > 4) {
       extra.set(tag, [valuesAt]);
       valuesAt += bytes + (bytes & 1);
@@ -240,7 +250,11 @@ export function encodeTiff(image: Rgba, dpi = 72): Uint8Array {
     out.set(strips[k], at);
   });
   view.setUint16(directory, entries.length, true);
-  const write = (at: number, type: number, values: number[]) => {
+  const write = (at: number, type: number, values: number[] | Uint8Array) => {
+    if (type === 7) {
+      out.set(values, at);
+      return;
+    }
     values.forEach((value, k) => {
       if (type === 3) view.setUint16(at + k * 2, value, true);
       else view.setUint32(at + k * 4, value, true);
@@ -259,6 +273,68 @@ export function encodeTiff(image: Rgba, dpi = 72): Uint8Array {
   });
   view.setUint32(directory + directorySize - 4, 0, true);
   return out;
+}
+
+const hasAlpha = (data: Uint8ClampedArray | Uint8Array, stride: number) => {
+  for (let p = stride - 1; p < data.length; p += stride) {
+    if (data[p] !== 255) return true;
+  }
+  return false;
+};
+
+/**
+ * A TIFF of `image`: RGB, or RGBA when any pixel is not opaque, 8 bits,
+ * LZW with the horizontal predictor, at `dpi`, with `icc` embedded when given.
+ */
+export function encodeTiff(
+  image: Rgba,
+  dpi = 72,
+  icc?: Uint8Array,
+): Uint8Array {
+  const alpha = hasAlpha(image.data, 4);
+  return writeTiff(
+    { ...image, stride: 4, samples: alpha ? 4 : 3, photometric: 2, alpha },
+    dpi,
+    icc,
+  );
+}
+
+/**
+ * A CMYK TIFF, as Photoshop saves one in CMYK mode: `ink` four bytes a
+ * pixel (0 no ink, 255 full), with `alpha` (a byte a pixel) as a fifth
+ * sample when any is not opaque, and the press's profile embedded.
+ */
+export function encodeCmykTiff(
+  image: { ink: Uint8Array; alpha?: Uint8Array; width: number; height: number },
+  dpi: number,
+  icc: Uint8Array,
+): Uint8Array {
+  const { ink, alpha, width, height } = image;
+  if (!alpha || !hasAlpha(alpha, 1)) {
+    return writeTiff(
+      {
+        data: ink,
+        width,
+        height,
+        stride: 4,
+        samples: 4,
+        photometric: 5,
+        alpha: false,
+      },
+      dpi,
+      icc,
+    );
+  }
+  const data = new Uint8Array(width * height * 5);
+  for (let p = 0; p < width * height; p++) {
+    data.set(ink.subarray(p * 4, p * 4 + 4), p * 5);
+    data[p * 5 + 4] = alpha[p];
+  }
+  return writeTiff(
+    { data, width, height, stride: 5, samples: 5, photometric: 5, alpha: true },
+    dpi,
+    icc,
+  );
 }
 
 // --- Reading ---
@@ -352,6 +428,11 @@ export async function decodeTiff(
   const counts = tags.get(tiled ? TAG.tileBytes : TAG.stripBytes)?.values ?? [];
   const across = tiled ? Math.ceil(width / pieceWidth) : 1;
   const out = new Uint8ClampedArray(width * height * 4);
+  // Ink, four bytes a pixel, shown through the profile once all is read.
+  const ink =
+    photometric === 5 && samples >= 4
+      ? new Uint8Array(width * height * 4)
+      : null;
   const rowBytes = pieceWidth * samples * bytesPer;
   const pieceBytes = rowBytes * pieceHeight;
   for (let k = 0; k < offsets.length; k++) {
@@ -391,7 +472,14 @@ export async function decodeTiff(
           const value = row[x * samples + c];
           return bytesPer === 1 ? value : value >> 8;
         };
-        if (samples >= 3 && photometric === 2) {
+        if (ink) {
+          const p = (to >> 2) * 4;
+          ink[p] = v(0);
+          ink[p + 1] = v(1);
+          ink[p + 2] = v(2);
+          ink[p + 3] = v(3);
+          out[to + 3] = samples >= 5 ? v(4) : 255;
+        } else if (samples >= 3 && photometric === 2) {
           out[to] = v(0);
           out[to + 1] = v(1);
           out[to + 2] = v(2);
@@ -405,6 +493,10 @@ export async function decodeTiff(
         }
       }
     }
+  }
+  if (ink) {
+    const profile = tags.get(TAG.icc)?.values;
+    inkToRgb(ink, out, profile && Uint8Array.from(profile));
   }
   return { data: out, width, height };
 }
