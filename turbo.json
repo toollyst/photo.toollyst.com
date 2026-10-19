@@ -24,9 +24,7 @@
     "typecheck": {
       "dependsOn": ["^typecheck"]
     },
-    "test": {
-      "dependsOn": ["^typecheck"]
-    },
+    "test": {},
     "test:e2e": {
       "dependsOn": ["build"],
       "env": ["E2E_PORT", "CI", "PHOTO_DESKTOP_*"],
