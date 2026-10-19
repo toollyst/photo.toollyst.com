@@ -1,0 +1,350 @@
+/*
+ * An animated GIF from RGBA frames, with no dependency: one palette of up
+ * to 256 colors for the whole file (median cut over every frame, so a
+ * color keeps its index from frame to frame), see-through pixels as one
+ * transparent index, Floyd–Steinberg dithering when asked, and LZW, as the
+ * GIF89a format sets it. Pure: bytes in, bytes out.
+ */
+
+export type GifFrame = {
+  data: Uint8ClampedArray;
+  width: number;
+  height: number;
+  /** How long it shows, in milliseconds (kept in hundredths of a second). */
+  delay: number;
+};
+
+export type GifOptions = {
+  /** Times to play: 0 forever. */
+  loop: number;
+  /** Mix palette colors in a fine pattern for shades the palette lacks. */
+  dither: boolean;
+};
+
+type Rgb = [number, number, number];
+
+/** Under this alpha a pixel is see-through; at or over it, opaque. */
+const SEE_THROUGH = 128;
+/** At most this many pixels are looked at to choose the palette. */
+const SAMPLES = 120_000;
+
+/**
+ * Up to `count` colors that stand for `colors` (r, g, b triples): boxes of
+ * colors split at the median of their widest channel, each box's mean.
+ */
+export function medianCut(colors: Uint8Array, count: number): Rgb[] {
+  const n = colors.length / 3;
+  if (!n) return [];
+  const order = new Uint32Array(n);
+  for (let i = 0; i < n; i++) order[i] = i;
+  type Box = { start: number; end: number; range: number; channel: number };
+  const measure = (start: number, end: number): Box => {
+    const low = [255, 255, 255];
+    const high = [0, 0, 0];
+    for (let i = start; i < end; i++) {
+      const at = order[i] * 3;
+      for (let c = 0; c < 3; c++) {
+        const v = colors[at + c];
+        if (v < low[c]) low[c] = v;
+        if (v > high[c]) high[c] = v;
+      }
+    }
+    const ranges = [0, 1, 2].map((c) => high[c] - low[c]);
+    const channel = ranges.indexOf(Math.max(...ranges));
+    return { start, end, range: ranges[channel], channel };
+  };
+  const boxes: Box[] = [measure(0, n)];
+  while (boxes.length < count) {
+    // The box with the widest spread of color, if any can still split.
+    let pick = -1;
+    for (let b = 0; b < boxes.length; b++) {
+      const box = boxes[b];
+      if (box.end - box.start < 2 || box.range === 0) continue;
+      if (pick < 0 || box.range > boxes[pick].range) pick = b;
+    }
+    if (pick < 0) break;
+    const { start, end, channel } = boxes[pick];
+    const part = Array.from(order.subarray(start, end)).sort(
+      (a, b) => colors[a * 3 + channel] - colors[b * 3 + channel],
+    );
+    order.set(part, start);
+    const middle = start + (part.length >> 1);
+    boxes.splice(pick, 1, measure(start, middle), measure(middle, end));
+  }
+  return boxes.map(({ start, end }) => {
+    const sum = [0, 0, 0];
+    for (let i = start; i < end; i++) {
+      const at = order[i] * 3;
+      sum[0] += colors[at];
+      sum[1] += colors[at + 1];
+      sum[2] += colors[at + 2];
+    }
+    const size = end - start;
+    return [
+      Math.round(sum[0] / size),
+      Math.round(sum[1] / size),
+      Math.round(sum[2] / size),
+    ];
+  });
+}
+
+/** The nearest palette color's index, remembered by 5 bits a channel. */
+function nearestOf(palette: Rgb[]) {
+  const cache = new Int16Array(32 * 32 * 32).fill(-1);
+  return (r: number, g: number, b: number): number => {
+    const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+    const kept = cache[key];
+    if (kept >= 0) return kept;
+    let best = 0;
+    let distance = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < palette.length; i++) {
+      const [pr, pg, pb] = palette[i];
+      const d = (pr - r) ** 2 + (pg - g) ** 2 + (pb - b) ** 2;
+      if (d < distance) {
+        distance = d;
+        best = i;
+      }
+    }
+    cache[key] = best;
+    return best;
+  };
+}
+
+/** A frame's pixels as palette indices; see-through ones as `clear`. */
+function indexFrame(
+  frame: GifFrame,
+  palette: Rgb[],
+  nearest: (r: number, g: number, b: number) => number,
+  clear: number,
+  dither: boolean,
+): Uint8Array {
+  const { data, width, height } = frame;
+  const out = new Uint8Array(width * height);
+  // Error carried to the pixels not yet chosen: this row and the next.
+  const error = dither ? new Float32Array((width + 2) * 2 * 3) : null;
+  for (let y = 0; y < height; y++) {
+    if (error) {
+      // The next row's errors move up; the new next row starts clean.
+      error.copyWithin(0, (width + 2) * 3);
+      error.fill(0, (width + 2) * 3);
+    }
+    for (let x = 0; x < width; x++) {
+      const p = y * width + x;
+      if (data[p * 4 + 3] < SEE_THROUGH && clear >= 0) {
+        out[p] = clear;
+        continue;
+      }
+      let r = data[p * 4];
+      let g = data[p * 4 + 1];
+      let b = data[p * 4 + 2];
+      const e = (x + 1) * 3;
+      if (error) {
+        r = Math.min(255, Math.max(0, r + error[e]));
+        g = Math.min(255, Math.max(0, g + error[e + 1]));
+        b = Math.min(255, Math.max(0, b + error[e + 2]));
+      }
+      const index = nearest(r, g, b);
+      out[p] = index;
+      if (error) {
+        const [pr, pg, pb] = palette[index];
+        const diff = [r - pr, g - pg, b - pb];
+        const next = (width + 2) * 3;
+        for (let c = 0; c < 3; c++) {
+          error[e + 3 + c] += (diff[c] * 7) / 16;
+          error[next + e - 3 + c] += (diff[c] * 3) / 16;
+          error[next + e + c] += (diff[c] * 5) / 16;
+          error[next + e + 3 + c] += diff[c] / 16;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** Bytes written in order, growing as needed. */
+class Bytes {
+  private data = new Uint8Array(1 << 16);
+  length = 0;
+  byte(value: number) {
+    if (this.length === this.data.length) {
+      const grown = new Uint8Array(this.data.length * 2);
+      grown.set(this.data);
+      this.data = grown;
+    }
+    this.data[this.length++] = value;
+  }
+  word(value: number) {
+    this.byte(value & 255);
+    this.byte((value >> 8) & 255);
+  }
+  text(value: string) {
+    for (const char of value) this.byte(char.charCodeAt(0));
+  }
+  bytes(values: ArrayLike<number>) {
+    for (let i = 0; i < values.length; i++) this.byte(values[i]);
+  }
+  done(): Uint8Array {
+    return this.data.slice(0, this.length);
+  }
+}
+
+/** `indices` compressed with GIF's LZW at `minimum` bits, in sub-blocks. */
+function lzw(out: Bytes, indices: Uint8Array, minimum: number) {
+  out.byte(minimum);
+  const clear = 1 << minimum;
+  const end = clear + 1;
+  let size = minimum + 1;
+  let next = end + 1;
+  let table = new Map<number, number>();
+  // Bits gathered into bytes, bytes into blocks of up to 255.
+  let bits = 0;
+  let count = 0;
+  const block: number[] = [];
+  const flushBlock = () => {
+    if (!block.length) return;
+    out.byte(block.length);
+    out.bytes(block);
+    block.length = 0;
+  };
+  const emit = (code: number) => {
+    bits |= code << count;
+    count += size;
+    while (count >= 8) {
+      block.push(bits & 255);
+      bits >>>= 8;
+      count -= 8;
+      if (block.length === 255) flushBlock();
+    }
+  };
+  emit(clear);
+  if (!indices.length) {
+    emit(end);
+  } else {
+    let prefix = indices[0];
+    for (let i = 1; i < indices.length; i++) {
+      const k = indices[i];
+      const key = (prefix << 8) | k;
+      const known = table.get(key);
+      if (known !== undefined) {
+        prefix = known;
+        continue;
+      }
+      emit(prefix);
+      if (next < 4096) {
+        table.set(key, next++);
+        // Codes grow a bit once the next one no longer fits.
+        if (next > 1 << size && size < 12) size++;
+      } else {
+        emit(clear);
+        table = new Map();
+        size = minimum + 1;
+        next = end + 1;
+      }
+      prefix = k;
+    }
+    emit(prefix);
+    emit(end);
+  }
+  if (count > 0) block.push(bits & 255);
+  flushBlock();
+  out.byte(0);
+}
+
+/** The frames as one animated GIF (all the size of the first). */
+export function encodeGif(frames: GifFrame[], options: GifOptions): Uint8Array {
+  if (!frames.length) throw new Error('An animation needs a frame.');
+  const { width, height } = frames[0];
+  // The palette, from pixels taken evenly across every frame.
+  let opaque = 0;
+  let clearSeen = false;
+  for (const frame of frames) {
+    for (let p = 3; p < frame.data.length; p += 4) {
+      if (frame.data[p] >= SEE_THROUGH) opaque++;
+      else clearSeen = true;
+    }
+  }
+  const stride = Math.max(1, Math.ceil(opaque / SAMPLES));
+  const samples = new Uint8Array(Math.ceil(opaque / stride) * 3 + 3);
+  let taken = 0;
+  let seen = 0;
+  for (const frame of frames) {
+    for (let p = 0; p < frame.data.length; p += 4) {
+      if (frame.data[p + 3] < SEE_THROUGH) continue;
+      if (seen++ % stride) continue;
+      samples[taken * 3] = frame.data[p];
+      samples[taken * 3 + 1] = frame.data[p + 1];
+      samples[taken * 3 + 2] = frame.data[p + 2];
+      taken++;
+    }
+  }
+  const palette = medianCut(
+    samples.subarray(0, taken * 3),
+    clearSeen ? 255 : 256,
+  );
+  if (!palette.length) palette.push([0, 0, 0]);
+  const clear = clearSeen ? palette.length : -1;
+  const colors = palette.length + (clearSeen ? 1 : 0);
+  // The table holds 2^(bits) colors.
+  const bits = Math.max(1, Math.ceil(Math.log2(Math.max(2, colors))));
+  const nearest = nearestOf(palette);
+
+  const out = new Bytes();
+  out.text('GIF89a');
+  out.word(width);
+  out.word(height);
+  out.byte(0x80 | ((bits - 1) << 4) | (bits - 1));
+  out.byte(0);
+  out.byte(0);
+  for (let i = 0; i < 1 << bits; i++) {
+    const [r, g, b] = palette[i] ?? [0, 0, 0];
+    out.byte(r);
+    out.byte(g);
+    out.byte(b);
+  }
+  if (frames.length > 1) {
+    // How many times it plays (NETSCAPE2.0).
+    out.bytes([0x21, 0xff, 11]);
+    out.text('NETSCAPE2.0');
+    out.bytes([3, 1]);
+    out.word(Math.max(0, Math.min(65535, Math.round(options.loop))));
+    out.byte(0);
+  }
+  for (const frame of frames) {
+    const fitted =
+      frame.width === width && frame.height === height
+        ? frame
+        : fit(frame, width, height);
+    // Each frame shows whole: it replaces the last, see-through parts too.
+    out.bytes([0x21, 0xf9, 4]);
+    out.byte((2 << 2) | (clear >= 0 ? 1 : 0));
+    out.word(Math.max(1, Math.round(frame.delay / 10)));
+    out.byte(clear >= 0 ? clear : 0);
+    out.byte(0);
+    out.byte(0x2c);
+    out.word(0);
+    out.word(0);
+    out.word(width);
+    out.word(height);
+    out.byte(0);
+    lzw(
+      out,
+      indexFrame(fitted, palette, nearest, clear, options.dither),
+      Math.max(2, bits),
+    );
+  }
+  out.byte(0x3b);
+  return out.done();
+}
+
+/** A frame cut or padded (see-through) to `width` × `height`. */
+function fit(frame: GifFrame, width: number, height: number): GifFrame {
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < Math.min(height, frame.height); y++) {
+    const row = frame.data.subarray(
+      y * frame.width * 4,
+      (y * frame.width + Math.min(width, frame.width)) * 4,
+    );
+    data.set(row, y * width * 4);
+  }
+  return { ...frame, data, width, height };
+}
