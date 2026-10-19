@@ -301,3 +301,42 @@ test('photos come out in another color space, its profile in the file', async ({
   const plain = await exportPhotos(page, { settings: { format: 'png' } });
   expect(plain.bytes.includes(Buffer.from('iCCP'))).toBe(false);
 });
+
+test('Export for Screens: every scale, and each artboard on its own', async ({
+  page,
+}) => {
+  await start(page);
+  const icon = await newCanvas(page, 100, 50, '#ff0000', 'Icon');
+  const made = await exportPhotos(page, {
+    photoIds: [icon],
+    settings: { screens: 'ios' },
+  });
+  expect(
+    made.files.map(({ name, width, height }) => [name, width, height]),
+  ).toEqual([
+    ['Icon 100×50.png', 100, 50],
+    ['Icon 100×50@2x.png', 200, 100],
+    ['Icon 100×50@3x.png', 300, 150],
+  ]);
+
+  const cards = (await call(page, 'new_canvas', {
+    width: 300,
+    height: 200,
+    background: '#0000ff',
+    name: 'Cards',
+    pages: 2,
+    gap: 50,
+  })) as { photoId: string };
+  const boards = await exportPhotos(page, {
+    photoIds: [cards.photoId],
+    settings: {
+      screens: [{ scale: 2, suffix: '@2x', format: 'webp' }],
+    },
+  });
+  expect(
+    boards.files.map(({ name, width, height }) => [name, width, height]),
+  ).toEqual([
+    ['Cards 650×200-Artboard 1@2x.webp', 600, 400],
+    ['Cards 650×200-Artboard 2@2x.webp', 600, 400],
+  ]);
+});
