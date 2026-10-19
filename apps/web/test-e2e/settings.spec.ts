@@ -80,6 +80,118 @@ test('opens from Home and the editor, with the web’s sections', async ({
   );
 });
 
+test('Keys binds every command again: it works, asks before taking a key, resets, and stays', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openWithPicker(page, [photo('keys.png', 640, 400)]);
+  const { layerRows, topBar, dock } = ui(page);
+  await page.keyboard.press('t');
+  await expect(layerRows).toHaveCount(2);
+  // The text, picked from its row: the keys are the editor's, not the words'.
+  const pickText = () => layerRows.first().getByRole('button').first().click();
+  await pickText();
+
+  const dialog = settings(page);
+  const keys = dialog.getByRole('tabpanel', { name: 'Keys' });
+  const openKeys = async () => {
+    await topBar.getByRole('button', { name: 'Settings' }).click();
+    await dialog.getByRole('tab', { name: 'Keys' }).click();
+  };
+  const row = (name: string) =>
+    keys.getByRole('button', { name: new RegExp(`^${name} `) });
+  await openKeys();
+  await expect(keys.getByRole('button', { name: 'Reset all' })).toBeDisabled();
+  await expect(row('Duplicate')).toHaveText('⌘J');
+  await expectNoHorizontalOverflow(page);
+  await expectNoCutText(page, 'keys');
+
+  // Pressed, it records the next keys: ⌥D for Duplicate.
+  await row('Duplicate').click();
+  await expect(row('Duplicate')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Alt+d');
+  await expect(row('Duplicate')).toHaveAttribute('aria-pressed', 'false');
+  await expect(row('Duplicate')).toHaveText('⌥D');
+  await expect(
+    keys.getByRole('button', { name: 'Reset Duplicate' }),
+  ).toBeVisible();
+  await expect(keys.getByRole('button', { name: 'Reset all' })).toBeEnabled();
+
+  // Esc leaves a binding as it was, and keeps Settings open.
+  await row('Text').click();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  await expect(row('Text')).toHaveText('T');
+
+  // In the editor: ⌥D duplicates, ⌘J no longer does.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await pickText();
+  await page.keyboard.press('ControlOrMeta+j');
+  await expect(layerRows).toHaveCount(2);
+  await page.keyboard.press('Alt+d');
+  await expect(layerRows).toHaveCount(3);
+  // The menus say the new key.
+  await layerRows.first().click({ button: 'right' });
+  await expect(
+    page.getByRole('menuitem', { name: /^Duplicate/ }),
+  ).toContainText('⌥D');
+  await page.keyboard.press('Escape');
+
+  // A key another command has: it asks, and Use here takes it.
+  await openKeys();
+  await row('Lock').click();
+  await page.keyboard.press('Alt+d');
+  const ask = page.getByRole('dialog').filter({ hasText: 'is used by' });
+  await expect(ask).toContainText('⌥D is used by Duplicate.');
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await expect(row('Lock')).toHaveText('/');
+  await row('Lock').click();
+  await page.keyboard.press('Alt+d');
+  await ask.getByRole('button', { name: 'Use here' }).click();
+  await expect(row('Lock')).toHaveText('⌥D');
+  await expect(row('Duplicate')).toHaveText('None');
+
+  // A fixed key is not taken.
+  await row('Crop').click();
+  await page.keyboard.press('ArrowLeft');
+  const kept = page.getByRole('dialog').filter({ hasText: 'is kept for' });
+  await expect(kept).toContainText('← is kept for Move by 1 px (⇧ 10 px).');
+  await kept.getByRole('button', { name: 'OK' }).click();
+  await expect(row('Crop')).toHaveText('C');
+
+  // ⌫ takes a key away: C no longer crops.
+  await row('Crop').click();
+  await page.keyboard.press('Backspace');
+  await expect(row('Crop')).toHaveText('None');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await page.keyboard.press('c');
+  await expect(dock.getByRole('button', { name: 'Crop' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+
+  // Kept on the device: the same after a reload, on Home too.
+  await page.goto('/');
+  await ui(page).home.getByRole('button', { name: 'Settings' }).click();
+  await dialog.getByRole('tab', { name: 'Keys' }).click();
+  await expect(row('Lock')).toHaveText('⌥D');
+  await expect(row('Crop')).toHaveText('None');
+
+  // One back, then all.
+  await keys.getByRole('button', { name: 'Reset Lock' }).click();
+  await expect(row('Lock')).toHaveText('/');
+  await keys.getByRole('button', { name: 'Reset all' }).click();
+  await expect(row('Duplicate')).toHaveText('⌘J');
+  await expect(row('Crop')).toHaveText('C');
+  await expect(keys.getByRole('button', { name: 'Reset all' })).toBeDisabled();
+  await page.reload();
+  await ui(page).home.getByRole('button', { name: 'Settings' }).click();
+  await dialog.getByRole('tab', { name: 'Keys' }).click();
+  await expect(row('Duplicate')).toHaveText('⌘J');
+});
+
 test('another language opens the page in it', async ({ page }) => {
   await page.goto('/');
   const dialog = await openSettings(page);
