@@ -97,7 +97,6 @@ export {
   removeTools,
   renameGroup,
   setGroupStrength,
-  setStepKnobs,
   setToolProp,
   toggleGroup,
   toggleLock,

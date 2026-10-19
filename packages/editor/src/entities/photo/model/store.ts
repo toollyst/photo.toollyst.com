@@ -22,7 +22,6 @@ import {
   sameArea,
   sameSteps,
   setGroupStrength,
-  setStepKnobs,
   settle,
   stepAssets,
   stepRefs,
@@ -207,12 +206,10 @@ type PhotoActions = {
     stepId: string,
     values: FormValues,
   ) => void;
-  /** Sets the settings of a step pinned for Quick view; none unpins them all. */
-  setStepKnobs: (photoId: string, stepId: string, knobs: Knobs) => void;
-  /** Sets one layer prop (`<layerId>.<prop>`), from canvas handles or the lab inspector. */
   /**
-   * Quick edits of the same prop merge into one undo; `separate` keeps this
-   * one on its own, e.g. a brush stroke.
+   * Sets one layer prop (`<layerId>.<prop>`), e.g. from the stage's handles.
+   * Edits of the same prop one after another merge into one undo;
+   * `separate` keeps this one on its own, e.g. a brush stroke.
    */
   editStepProp: (
     photoId: string,
@@ -756,10 +753,6 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
 
     updateStepValues: (photoId, stepId, values) => {
       edit(photoId, (photo) => updateStepValues(photo, stepId, values));
-    },
-
-    setStepKnobs: (photoId, stepId, knobs) => {
-      edit(photoId, (photo) => setStepKnobs(photo, stepId, knobs));
     },
 
     editStepProp: (photoId, stepId, path, value, options) => {

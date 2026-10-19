@@ -753,30 +753,9 @@ export function updateStepValues(
   };
 }
 
-/** Sets the settings of a step pinned for Quick view; none unpins them all. */
-export function setStepKnobs(
-  photo: PhotoDocument,
-  stepId: string,
-  knobs: Knobs,
-): Edit | null {
-  const step = photo.steps.find((s) => s.id === stepId);
-  if (!step) return null;
-  return {
-    label: `Pins on ${toolName(step.toolId)}`,
-    steps: photo.steps.map((s) => {
-      if (s.id !== stepId) return s;
-      const { knobs: _old, ...rest } = s;
-      return Object.keys(knobs).length ? { ...rest, knobs } : rest;
-    }),
-    selection: photo.selection,
-    key: `knobs:${stepId}`,
-    result: undefined,
-  };
-}
-
 /**
- * Sets one layer prop (`<layerId>.<prop>`) of a step, from canvas handles or
- * the lab inspector. Quick edits of the same prop merge into one undo;
+ * Sets one layer prop (`<layerId>.<prop>`) of a step, e.g. from the stage's
+ * handles. Edits of the same prop one after another merge into one undo;
  * `separate` keeps this one on its own, e.g. a brush stroke.
  */
 export function editStepProp(
