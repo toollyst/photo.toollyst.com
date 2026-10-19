@@ -76,7 +76,7 @@ const placedValues = (path: PathData, frame: Size) => placePath(path, frame);
  * closed). The path's id is the result.
  */
 export async function pencilFlow(
-  photo: PhotoDocument,
+  _photo: PhotoDocument,
   input: PencilInput,
   ports: Pick<PhotoPorts, 'frame' | 'paper'>,
 ): Promise<Flow<string>> {
@@ -135,8 +135,7 @@ function blobbable(photo: PhotoDocument, frame: Size, color: string) {
     const step = photo.steps.find((each) => each.id === id);
     const props = step ? propsOf(step) : null;
     if (
-      !props ||
-      props.fillStyle !== 'solid' ||
+      props?.fillStyle !== 'solid' ||
       String(props.fill).toLowerCase() !== color.toLowerCase() ||
       Number(props.strokeWidth) > 0 ||
       (Array.isArray(props.appearance) && props.appearance.length > 0) ||

@@ -138,7 +138,7 @@ export function changeMaskPart(
 ): Edit<string> | null {
   const step = target(photo, id);
   const now = step ? liveMaskOf(photo, step.id) : null;
-  if (!step || !now || !now.parts[index]) return null;
+  if (!step || !now?.parts[index]) return null;
   const parts = [...now.parts];
   if (change) {
     const shape = change.shape ? liveShape(change.shape) : parts[index].shape;

@@ -550,12 +550,12 @@ export {
   removeSwatch,
 } from './swatches';
 export {
+  applySymbolism,
   type SprayInput,
   SYMBOLS_TOOL,
   type SymbolBrush,
   type SymbolismInput,
   sprayLayerSymbols,
-  applySymbolism,
 } from './symbols';
 export {
   type AutoSync,

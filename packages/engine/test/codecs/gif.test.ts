@@ -7,8 +7,10 @@ function decodeGif(bytes: Uint8Array) {
   let at = 0;
   const byte = () => bytes[at++];
   const word = () => byte() | (byte() << 8);
-  const text = (n: number) =>
-    String.fromCharCode(...bytes.subarray(at, (at += n)));
+  const text = (n: number) => {
+    at += n;
+    return String.fromCharCode(...bytes.subarray(at - n, at));
+  };
   expect(text(6)).toBe('GIF89a');
   const width = word();
   const height = word();
