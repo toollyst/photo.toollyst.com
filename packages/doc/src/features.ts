@@ -15,6 +15,7 @@ import { clippedBy, maskStepOf } from './clip';
 import { isBendable } from './distort';
 import type { PhotoDocument, Step } from './document';
 import { photoFields } from './edit';
+import { takesGraphicStyle } from './graphic-style';
 import { INSTANCE_TOOL } from './instance';
 import {
   hasLiveOutline,
@@ -665,6 +666,17 @@ const EDITS: readonly Feature[] = [
     use: 'stage',
     applies: (photo, targets) =>
       !!photo.layout?.perspective && placed(photo, targets),
+  },
+  {
+    id: 'graphic-style',
+    name: 'Graphic style',
+    description:
+      'Keeps its look by name, or puts a kept look on it; what follows a look changes when the look is redefined.',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+    applies: (photo, targets) =>
+      placedIds(targets).some((id) => takesGraphicStyle(photo, id)),
   },
   // The selected area.
   {

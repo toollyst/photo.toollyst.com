@@ -10,6 +10,7 @@ import {
   addLiquifyStrokes,
   alignSteps,
   applyComp,
+  applyGraphicStyle,
   arrangeSteps,
   attachToPlane,
   breakInstance,
@@ -18,6 +19,7 @@ import {
   changeComp,
   changeMaskPart,
   createGradientMesh,
+  defineGraphicStyle,
   distortStep,
   type EffectsChange,
   editArtboard,
@@ -61,6 +63,7 @@ import {
   skewSteps,
   strokeEdge,
   type TraceRequest,
+  unlinkGraphicStyle,
   warpStep,
 } from '@photo/doc';
 import {
@@ -277,6 +280,11 @@ export type FeatureInputs = {
   skew: { x?: number; y?: number };
   /** Onto a plane of the perspective grid at a spot (in its cells), or off it. */
   'attach-to-perspective': Omit<PlanePlacement, 'id'> | { release: true };
+  /** Its look kept by name (or a kept one redefined from it), a kept look put on, merged, or no longer followed. */
+  'graphic-style':
+    | { define: true; id?: string; name?: string }
+    | { apply: string; merge?: boolean }
+    | { unlink: true };
   'fill-area': { color: string };
   'delete-area': undefined;
   'mask-from-area': undefined;
@@ -562,6 +570,20 @@ const RUNNERS: Runners = {
             ids.map((id) => ({ ...input, id })),
             layerFrame(now),
           ),
+    );
+  },
+  'graphic-style': (context, input) => {
+    const ids = placedOf(context);
+    return edit(context.photo.id, (now) =>
+      'define' in input
+        ? defineGraphicStyle(now, {
+            from: ids[0],
+            id: input.id ?? null,
+            name: input.name ?? null,
+          })
+        : 'apply' in input
+          ? applyGraphicStyle(now, ids, input.apply, { merge: input.merge })
+          : unlinkGraphicStyle(now, ids),
     );
   },
   'fill-area': ({ photo }, { color }) => fillSelection(photo.id, color),

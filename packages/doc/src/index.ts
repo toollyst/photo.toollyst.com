@@ -270,6 +270,16 @@ export {
   type MeshHighlight,
 } from './gradient-mesh';
 export {
+  applyGraphicStyle,
+  changeGraphicStyle,
+  defineGraphicStyle,
+  GRAPHIC_KEYS,
+  graphicLook,
+  graphicStylesOf,
+  takesGraphicStyle,
+  unlinkGraphicStyle,
+} from './graphic-style';
+export {
   addGuides,
   type GuideLayout,
   guidesFromLayers,

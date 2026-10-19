@@ -179,6 +179,9 @@ export const features: Messages = {
   'Export all': '모두 내보내기',
   'Every open photo’s file, in one ZIP.': '열린 모든 사진의 파일을 ZIP 하나로.',
   'Export with settings': '설정으로 내보내기',
+  'Graphic style': '그래픽 스타일',
+  'Keeps its look by name, or puts a kept look on it; what follows a look changes when the look is redefined.':
+    '모양새를 이름으로 저장하거나 저장한 모양새를 입힙니다. 모양새를 다시 정의하면 그것을 따르는 것도 같이 바뀝니다.',
   'Chosen photos as files made the same way: size, sharpening, a watermark, file names and metadata, or a preset.':
     '고른 사진을 같은 방식의 파일로 내보냅니다: 크기, 선명하게, 워터마크, 파일 이름과 메타데이터, 또는 사전 설정.',
   'Full size JPEG': '원본 크기 JPEG',

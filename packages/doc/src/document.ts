@@ -27,6 +27,8 @@ export type Step = ToolRequest & {
    * the swatch changes them (those still its color).
    */
   links?: Record<string, string>;
+  /** The graphic style it follows (Illustrator's): redefined, its look changes too. */
+  graphicStyle?: string;
 };
 
 /**
@@ -152,6 +154,8 @@ export type DocumentLibrary = {
   swatches?: Swatch[];
   characterStyles?: NamedStyle<CharacterStyle>[];
   paragraphStyles?: NamedStyle<ParagraphStyle>[];
+  /** Looks by name (Illustrator's graphic styles), by setting name. */
+  graphicStyles?: NamedStyle<Record<string, unknown>>[];
 };
 
 /** A selection saved by name. */

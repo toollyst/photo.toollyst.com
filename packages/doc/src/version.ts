@@ -21,6 +21,7 @@ import type {
   Swatch,
 } from './document';
 import { keptOf, validSelection } from './edit';
+import { graphicLook } from './graphic-style';
 import { cleanParents } from './read';
 
 /*
@@ -172,10 +173,19 @@ export function libraryOf(kept: unknown): DocumentLibrary {
     });
   const characterStyles = styles(kept.characterStyles, false);
   const paragraphStyles = styles(kept.paragraphStyles, true);
+  const graphicStyles = namedOf<NamedStyle<Record<string, unknown>>>(
+    kept.graphicStyles,
+    (item) => ({
+      id: item.id as string,
+      name: nameOf(item, 'Graphic style'),
+      style: graphicLook(item.style),
+    }),
+  );
   return {
     ...(swatches.length ? { swatches } : {}),
     ...(characterStyles.length ? { characterStyles } : {}),
     ...(paragraphStyles.length ? { paragraphStyles } : {}),
+    ...(graphicStyles.length ? { graphicStyles } : {}),
   };
 }
 
