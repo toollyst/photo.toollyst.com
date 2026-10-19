@@ -8,6 +8,7 @@ import paper from 'paper/dist/paper-core.js';
 import { describe, expect, it } from 'vitest';
 
 import {
+  areaRetouchFlow,
   type BakePlan,
   BITMAP_TOOL,
   bakeFlow,
@@ -196,6 +197,41 @@ describe('flows through the window', () => {
     expect(await eraseFlow(selected, one.id, ports)).toEqual({
       problem: 'nothing',
     });
+  });
+
+  it('content-aware fill and move of the selection: its mask the selection', async () => {
+    const one = square(EMPTY, 0.1);
+    const ports = portsFor();
+    const fill = { kind: 'fill', fill: 'texture' } as const;
+    expect(await areaRetouchFlow(one.photo, fill, ports)).toEqual({
+      problem: 'nothing',
+    });
+    const selected = after(
+      one.photo,
+      selectArea(one.photo, { kind: 'subject' }),
+    );
+    const filled = await made(areaRetouchFlow(selected, fill, ports), selected);
+    expect(filled.assets).toEqual(['mask-1']);
+    const inpaint = after(selected, filled.edit).steps.at(-1);
+    expect(inpaint).toMatchObject({
+      toolId: 'layer:inpaint',
+      values: { fill: 'texture', mask: 'pixels', maskImage: 'mask-1' },
+    });
+    const moved = await made(
+      areaRetouchFlow(
+        selected,
+        { kind: 'patch', mode: 'move', by: { x: 20, y: 0 } },
+        ports,
+      ),
+      selected,
+    );
+    const patch = after(selected, moved.edit);
+    expect(patch.steps.at(-1)).toMatchObject({
+      toolId: 'layer:patch',
+      values: { mode: 'move', byX: 20, mask: 'pixels' },
+    });
+    // The selection stays, as after Photoshop's.
+    expect(patch.area).toEqual(selected.area);
   });
 
   it('define pattern: what shows, or one layer, as a new pattern fill or into one', async () => {

@@ -46,6 +46,7 @@ import {
   replaceWithPath,
   shapeOutlines,
 } from './paths';
+import { contentAwareFill, type PatchMode, patchArea } from './retouch';
 import { convertTextToPath, pathFits, textStepProps } from './text-path';
 
 /** What the window does for an edit of one photo: the work outside a pure function. */
@@ -201,6 +202,37 @@ export async function maskFlow(
   if (!mask) return { problem: 'nothing' };
   return prepared(
     (now) => maskWithArea(now, { ids, mask }),
+    [mask.kind === 'pixels' ? mask.assetId : null],
+  );
+}
+
+/** What retouching does with the selection: fill it from around, or patch it (`patchArea`). */
+export type AreaRetouch =
+  | { kind: 'fill'; fill: 'model' | 'texture' }
+  | {
+      kind: 'patch';
+      mode: PatchMode;
+      by: { x: number; y: number };
+      adapt?: 'heal' | 'copy';
+    };
+
+/**
+ * Photoshop's Edit › Content-Aware Fill and Content-Aware Move of the
+ * selection: a content-aware fill or a patch layer whose mask is the
+ * selection (`areaMaskFor`), the selection kept. The new step is the result.
+ */
+export async function areaRetouchFlow(
+  photo: PhotoDocument,
+  use: AreaRetouch,
+  ports: Pick<PhotoPorts, 'frame' | 'combine' | 'maskAsset'>,
+): Promise<Flow<string>> {
+  const mask = await areaMaskFor(photo, ports);
+  if (!mask) return { problem: 'nothing' };
+  return prepared(
+    (now, others) =>
+      use.kind === 'fill'
+        ? contentAwareFill(now, mask, others, { fill: use.fill })
+        : patchArea(now, mask, use, others),
     [mask.kind === 'pixels' ? mask.assetId : null],
   );
 }

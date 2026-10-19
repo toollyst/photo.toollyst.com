@@ -748,6 +748,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'retouch-area',
+    name: 'Content-aware fill or move',
+    description:
+      'Removes what is selected, filling it from around, or patches, moves or copies it, matched to where it lands.',
+    on: 'area',
+    group: 'area',
+    use: 'bar',
+  },
+  {
     id: 'delete-area',
     name: 'Delete',
     description: 'Clears the selected layer’s pixels in the selection.',

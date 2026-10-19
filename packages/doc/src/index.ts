@@ -247,6 +247,8 @@ export {
   getFeature,
 } from './features';
 export {
+  type AreaRetouch,
+  areaRetouchFlow,
   bakeFlow,
   combineFlow,
   copyFlow,
