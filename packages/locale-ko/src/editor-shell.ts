@@ -6,12 +6,6 @@ export const editorShell: Messages = {
   'this browser': '이 브라우저',
   'This browser': '이 브라우저',
   'this tab': '이 탭',
-  'History uses this browser’s private file storage for this site (OPFS).':
-    '기록은 이 브라우저가 이 사이트에 제공하는 비공개 파일 저장소(OPFS)를 사용합니다.',
-  'It isn’t synced. Other browsers and devices won’t see it.':
-    '동기화되지 않습니다. 다른 브라우저와 기기에서는 보이지 않습니다.',
-  'Clearing site data or using a private window removes it.':
-    '사이트 데이터를 지우거나 시크릿 창을 사용하면 삭제됩니다.',
   'The file is over 40 MB.': '파일이 40 MB를 넘습니다.',
 
   // The studio (release 1).

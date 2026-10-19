@@ -427,8 +427,6 @@ type PropControlProps = {
   spec: PropSpec;
   value: unknown;
   onChange: (value: unknown) => void;
-  /** Shown after the label, e.g. a lab badge. */
-  badge?: React.ReactNode;
   /** Shown under the control, e.g. what a slider's ends mean. */
   footer?: React.ReactNode;
   /**
@@ -481,7 +479,6 @@ export function PropControl({
   spec,
   value,
   onChange,
-  badge,
   footer,
   values,
 }: PropControlProps) {
@@ -510,7 +507,6 @@ export function PropControl({
           <p>{t(spec.hint)}</p>
         </HelpTip>
       ) : null}
-      {badge}
     </span>
   );
 

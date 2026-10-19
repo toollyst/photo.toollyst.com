@@ -8,7 +8,7 @@ import { type Locale, msg } from '../i18n';
 
 // The host: what the page around the editor decides, not the editor. Links
 // belong to its router and images to its renderer. The app registers one at
-// start, next to the distribution's services (docs/ai-and-platform.md §3).
+// start, next to the distribution's services.
 
 export type HostLinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
   href: string;
@@ -32,21 +32,12 @@ export type HostWords = {
   device: string;
   /** What closing ends: "this tab", "the app". */
   window: string;
-  /** Where history keeps photos, and what that means. */
-  history: { storage: string; notSynced: string; removedBy: string };
 };
 
 /** The web's words: the editor in a browser tab. Said where they are shown. */
 const WEB_WORDS: HostWords = {
   device: msg('this browser'),
   window: msg('this tab'),
-  history: {
-    storage: msg(
-      'History uses this browser’s private file storage for this site (OPFS).',
-    ),
-    notSynced: msg('It isn’t synced. Other browsers and devices won’t see it.'),
-    removedBy: msg('Clearing site data or using a private window removes it.'),
-  },
 };
 
 export type Host = {

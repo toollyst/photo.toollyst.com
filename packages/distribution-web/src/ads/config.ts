@@ -7,12 +7,6 @@ export const adsConfig = {
   enabled: process.env.NEXT_PUBLIC_ADS_ENABLED !== 'false',
 } as const;
 
-/**
- * One slot on the page: `workspace` at the bottom of the main area, or `quick`
- * under Quick's settings while a photo is open there.
- */
-export type AdZone = 'workspace' | 'quick';
-
 /** Kakao AdFit. The unit is a 320×100 banner, so every slot is that size. */
 export const adfitConfig = {
   scriptSrc: 'https://t1.kakaocdn.net/kas/static/ba.min.js',

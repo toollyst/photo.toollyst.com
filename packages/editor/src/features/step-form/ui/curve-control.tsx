@@ -19,11 +19,9 @@ import {
 } from '@photo/ui/components/toggle-group';
 import { IconButton } from '@photo/ui-fields';
 import { RotateCcwIcon } from 'lucide-react';
-import { useContext, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { msg, useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
-
-import { CurveBackdrop } from '../model/curve-backdrop';
 
 const CHANNEL_NAMES: Record<CurveChannel, string> = {
   rgb: 'RGB',
@@ -79,7 +77,6 @@ export function CurveControl({
 }) {
   const t = useT();
   const [channel, setChannel] = useState<CurveChannel>('rgb');
-  const backdrop = useContext(CurveBackdrop);
   const [active, setActive] = useState<number | null>(null);
   // A point being dragged off the box: drawn faded, removed on release.
   const [leaving, setLeaving] = useState(false);
@@ -256,15 +253,6 @@ export function CurveControl({
         onPointerDown={onAreaDown}
         className="relative aspect-square w-full min-w-0 touch-none rounded-lg border border-border bg-muted/40 select-none"
       >
-        {backdrop ? (
-          <div
-            aria-hidden="true"
-            data-testid="curve-backdrop"
-            className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg opacity-50"
-          >
-            {backdrop}
-          </div>
-        ) : null}
         <svg
           aria-hidden="true"
           viewBox="0 0 100 100"

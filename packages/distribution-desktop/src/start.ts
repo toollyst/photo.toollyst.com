@@ -2,15 +2,10 @@ import { type Host, type HostWords, registerHost } from '@photo/editor/host';
 import { registerPlatform } from '@photo/editor/platform';
 import { createDesktopPlatform, windowBridge } from '@photo/platform-desktop';
 
-/** The editor in the desktop app: history goes to the app's data folder. */
+/** The editor in the desktop app. */
 const DESKTOP_WORDS: HostWords = {
   device: 'this app',
   window: 'the app',
-  history: {
-    storage: 'History uses the app’s data folder on this computer.',
-    notSynced: 'It isn’t synced. Other computers won’t see it.',
-    removedBy: 'Turning history off here deletes it.',
-  },
 };
 
 /**

@@ -8,7 +8,6 @@ import {
   getLayerSpec,
   isBound,
   isFieldVisible,
-  type Knobs,
   layerKindOf,
   MASK_PROPS,
   materialize,
@@ -18,8 +17,6 @@ import {
   type ToolRequest,
   valuesOf,
 } from '@photo/engine';
-import { IconButton } from '@photo/ui-fields';
-import { PinIcon } from 'lucide-react';
 import { msg, useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
@@ -31,13 +28,7 @@ type ToolFormProps = {
   /** Unique per step, so control ids don't clash. */
   idPrefix: string;
   onChange: (values: FormValues) => void;
-  /** Settings pinned for Quick view. Given with `onKnobsChange`, each gets a pin. */
-  knobs?: Knobs;
-  onKnobsChange?: (knobs: Knobs) => void;
 };
-
-const nameInputClass =
-  'h-7 min-w-0 flex-1 rounded-lg border border-transparent bg-background px-2 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30';
 
 /** A manual layer's settings, in the order people look for them. */
 function layerSections(tool: AnyTool, kind: string) {
@@ -78,14 +69,7 @@ function layerSections(tool: AnyTool, kind: string) {
  * The tool's request form: only the fields the tool exposes, with controls
  * from the engine. A manual layer shows every setting, in sections.
  */
-export function ToolForm({
-  tool,
-  request,
-  idPrefix,
-  onChange,
-  knobs,
-  onKnobsChange,
-}: ToolFormProps) {
+export function ToolForm({ tool, request, idPrefix, onChange }: ToolFormProps) {
   const t = useT();
   const values = valuesOf(tool, request);
   const layers = materialize(tool, request);
@@ -107,35 +91,11 @@ export function ToolForm({
     );
   }
 
-  const pin = (key: string, label: string) => {
-    if (!onKnobsChange) return null;
-    const pinned = !!knobs?.[key];
-    return (
-      <IconButton
-        label={
-          pinned
-            ? t('Unpin {name} from Quick', { name: label })
-            : t('Pin {name} to Quick', { name: label })
-        }
-        aria-pressed={pinned}
-        icon={<PinIcon className={cn(pinned && 'fill-current')} />}
-        className={cn('ml-auto size-6', pinned && 'text-brand')}
-        onClick={() => {
-          const next = { ...knobs };
-          if (pinned) delete next[key];
-          else next[key] = {};
-          onKnobsChange(next);
-        }}
-      />
-    );
-  };
-
   const fields = (keys: string[]) =>
     keys.map((key) => {
       const field = tool.fields[key];
       const spec = fieldSpec(tool, key);
-      const knob = knobs?.[key];
-      const control = (
+      return (
         <PropControl
           key={key}
           id={`${idPrefix}-${key}`}
@@ -143,41 +103,7 @@ export function ToolForm({
           value={isBound(field) ? readPath(layers, field.bind) : values[key]}
           onChange={(value) => onChange({ ...values, [key]: value })}
           values={values}
-          badge={pin(key, t(spec.label))}
-          footer={
-            knob && onKnobsChange ? (
-              <label className="flex min-w-0 items-center gap-2 text-[11px] font-medium whitespace-nowrap text-brand">
-                {t('In Quick as')}
-                <input
-                  type="text"
-                  value={knob.label ?? ''}
-                  placeholder={t(spec.label)}
-                  aria-label={t('{name} name in Quick', {
-                    name: t(spec.label),
-                  })}
-                  className={nameInputClass}
-                  onChange={(event) => {
-                    const label = event.target.value;
-                    onKnobsChange({
-                      ...knobs,
-                      [key]: { ...knob, label: label || undefined },
-                    });
-                  }}
-                />
-              </label>
-            ) : null
-          }
         />
-      );
-      return knob && onKnobsChange ? (
-        <div
-          key={key}
-          className="col-span-2 -m-2 grid grid-cols-subgrid rounded-xl bg-brand/5 p-2"
-        >
-          {control}
-        </div>
-      ) : (
-        control
       );
     });
 

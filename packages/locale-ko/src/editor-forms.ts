@@ -45,10 +45,6 @@ export const editorForms: Messages = {
   Style: '스타일',
   'This tool has nothing to set. It applies as it is.':
     '이 도구는 설정할 것이 없습니다. 그대로 적용됩니다.',
-  'Pin {name} to Quick': 'Quick에 {name} 고정',
-  'Unpin {name} from Quick': 'Quick에서 {name} 고정 해제',
-  'In Quick as': 'Quick 이름',
-  '{name} name in Quick': 'Quick에 표시할 {name} 이름',
   'Drag the frame on the photo.': '사진 위의 프레임을 끌어 조절하세요.',
   'Drag the box on the photo.': '사진 위의 상자를 끌어 조절하세요.',
   'Nothing to adjust. It applies as it is.':
