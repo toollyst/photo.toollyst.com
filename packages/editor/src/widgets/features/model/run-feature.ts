@@ -69,6 +69,7 @@ import {
   setGrid,
   setLivePaintGap,
   setMeasure,
+  setPassThrough,
   setPerspectiveGrid,
   skewSteps,
   strokeEdge,
@@ -319,6 +320,8 @@ export type FeatureInputs = {
   appearance: AppearanceChange;
   /** The layer it shows through (a step, or a layer's group id). */
   clip: { by: string; hide?: boolean };
+  'opacity-mask': { by: string; hide?: boolean };
+  'pass-through': { on: boolean };
   'release-clip': undefined;
   flip: { axis: FlipAxis };
   skew: { x?: number; y?: number };
@@ -620,6 +623,10 @@ const RUNNERS: Runners = {
   },
   clip: (context, { by, hide }) =>
     clipLayers(context.photo.id, [layerOf(context)], by, hide),
+  'opacity-mask': (context, { by, hide }) =>
+    clipLayers(context.photo.id, [layerOf(context)], by, hide, true),
+  'pass-through': (context, { on }) =>
+    edit(context.photo.id, (now) => setPassThrough(now, layerOf(context), on)),
   'release-clip': (context) =>
     releaseClips(context.photo.id, [layerOf(context)]),
   flip: (context, { axis }) => {

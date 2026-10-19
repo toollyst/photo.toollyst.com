@@ -189,18 +189,21 @@ export async function copySelection(
 }
 
 /**
- * Clips layers `ids` by `by` (⌥⌘G): they show only where it draws. `hide`
- * hides `by` so it only clips. The ids of the steps clipped; null when none.
+ * Clips layers `ids` by `by` (⌥⌘G): they show only where it draws, or with
+ * `brightness` as much as it is light (an opacity mask). `hide` hides `by`
+ * so it only clips. The ids of the steps clipped; null when none.
  */
 export const clipLayers = (
   photoId: string,
   ids: string[],
   by: string,
   hide = false,
+  brightness = false,
 ) =>
   usePhotoStore
     .getState()
-    .edit(photoId, (photo) => clipTo(photo, { ids, by, hide })) ?? null;
+    .edit(photoId, (photo) => clipTo(photo, { ids, by, hide, brightness })) ??
+  null;
 
 /** Releases layers `ids` from their clips, and what is clipped by them. */
 export const releaseClips = (photoId: string, ids: string[]) =>

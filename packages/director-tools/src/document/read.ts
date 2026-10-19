@@ -168,6 +168,8 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'merge-down': 'layer',
   rasterize: 'layer',
   clip: 'clip',
+  'opacity-mask': 'clip',
+  'pass-through': 'layer',
   'release-clip': 'clip',
   flip: 'reshape',
   skew: 'reshape',

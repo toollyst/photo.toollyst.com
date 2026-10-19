@@ -12,6 +12,7 @@ import {
   duplicate,
   putTextOnPath,
   renameGroup,
+  setPassThrough,
   toggleLock,
   toPathFlow,
   ungroup,
@@ -39,7 +40,7 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
       name: 'layer',
       title: 'A layer’s menu',
       description:
-        'What a layer’s menu does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer (keeps what is on it) or rename it. to_path: a shape, or Google-font text, into a path that draws the same (its points can then be edited). on_path: text (id) set along the path or shape in `with`, which it takes in (Type on a Path); its pathStart, pathEffect, pathFlip and baselineShift are then set_values. merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). break: an instance (layer:instance) into a copy of what it draws, on a layer of its own (Break Link to Symbol). Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
+        'What a layer’s menu does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer (keeps what is on it) or rename it. to_path: a shape, or Google-font text, into a path that draws the same (its points can then be edited). on_path: text (id) set along the path or shape in `with`, which it takes in (Type on a Path); its pathStart, pathEffect, pathFlip and baselineShift are then set_values. merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). break: an instance (layer:instance) into a copy of what it draws, on a layer of its own (Break Link to Symbol). pass_through: the blend modes and adjustments on a layer reach what is under it (Photoshop’s Pass Through for a group); isolate: back to mixing on its own. Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -59,6 +60,8 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
               'rasterize',
               'stamp',
               'break',
+              'pass_through',
+              'isolate',
             ])
             .describe('What to do.'),
           with: z
@@ -170,6 +173,20 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
               case 'rename':
                 if (!name) throw new Error('Give the new name.');
                 return renameGroup(photo, needGroup().id, name);
+              case 'pass_through':
+              case 'isolate': {
+                const layer = needGroup();
+                if (!layer.board || layer.adjusts) {
+                  throw new Error(
+                    `${action} works on a layer that holds things; ${id} is not one (an adjustment layer always passes through).`,
+                  );
+                }
+                return setPassThrough(
+                  photo,
+                  layer.id,
+                  action === 'pass_through',
+                );
+              }
               case 'break': {
                 const made = breakInstance(photo, id);
                 if (!made) {

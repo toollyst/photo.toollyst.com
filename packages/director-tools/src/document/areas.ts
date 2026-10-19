@@ -668,7 +668,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
       name: 'clip',
       title: 'Clip layers by another',
       description:
-        'Clipping mask: layers (ids) show only where `by` draws, e.g. a photo inside text. by null releases them (or what they clip).',
+        'Clipping mask: layers (ids) show only where `by` draws, e.g. a photo inside text; with brightness, as much as `by` is light (an opacity mask). by null releases them (or what they clip).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -684,9 +684,14 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .boolean()
             .nullable()
             .describe('Hide `by` so it only clips; null for no.'),
+          brightness: z
+            .boolean()
+            .nullable()
+            .optional()
+            .describe('By how light `by` is: white shows, black hides.'),
         })
         .describe('What to clip, by what.'),
-      run: async ({ photoId, ids, by, hide }, context) =>
+      run: async ({ photoId, ids, by, hide, brightness }, context) =>
         edit(
           context,
           photoId,
@@ -697,7 +702,12 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
                 `The photo has no step or layer ${by}. get_photo shows them.`,
               );
             }
-            return clipTo(photo, { ids, by, hide: hide ?? false });
+            return clipTo(photo, {
+              ids,
+              by,
+              hide: hide ?? false,
+              brightness: brightness ?? false,
+            });
           },
           (_after, made) => ({ steps: made.result }),
         ),
