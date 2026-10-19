@@ -33,6 +33,13 @@ import { cropImage } from './crop-image';
 import { dateStamp } from './date-stamp';
 import { disposableCamera } from './disposable-camera';
 import { duotoneEffect } from './duotone-effect';
+import {
+  EDIT_FEATURES,
+  FEATURE_GROUPS,
+  type Feature,
+  type FeatureTarget,
+  toolFeature,
+} from './features';
 import { filmEffect } from './film-effect';
 import { flipImage } from './flip-image';
 import { glitchEffect } from './glitch-effect';
@@ -178,6 +185,15 @@ export const tools: readonly AnyTool[] = [
 ];
 
 export {
+  EDIT_FEATURES,
+  FEATURE_GROUPS,
+  type Feature,
+  type FeatureEdit,
+  type FeatureTarget,
+  type FeatureUse,
+  toolFeature,
+} from './features';
+export {
   getLayerPreset,
   type LayerPreset,
   layerPresets,
@@ -196,6 +212,25 @@ export { toolZone, ZONES, type Zone } from './zones';
 export const listedTools: readonly AnyTool[] = tools.filter(
   (tool) => tool.listed !== false,
 );
+
+/**
+ * Every base feature (docs/features-by-object.md): each listed tool, then
+ * the edits, brushes and stage tools that are not a tool.
+ */
+export const features: readonly Feature[] = [
+  ...listedTools.map(toolFeature),
+  ...EDIT_FEATURES,
+];
+
+/** The features of one target, in their groups' order. */
+export function featuresOn(target: FeatureTarget): Feature[] {
+  const order = FEATURE_GROUPS.filter((group) => group.on === target).map(
+    (group) => group.id,
+  );
+  return features
+    .filter((each) => each.on === target)
+    .sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
+}
 
 /** Every engine layer as a raw tool. Lab mode only. */
 export const labTools: readonly AnyTool[] = Object.keys(layerSpecs).flatMap(

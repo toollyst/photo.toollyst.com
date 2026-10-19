@@ -14,6 +14,8 @@ import {
   type Translate,
 } from '@photo/engine';
 import {
+  EDIT_FEATURES,
+  FEATURE_GROUPS,
   getTool,
   LOOK_CATEGORIES,
   layerMenu,
@@ -230,6 +232,19 @@ describe('the Korean of the tool catalog', () => {
             saidBy(`Add layer menu, ${group.label}`, [item.label, item.name]),
           ),
         ]),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('names and describes every feature that is not a tool, and every group', () => {
+    expect(
+      missing([
+        ...EDIT_FEATURES.flatMap((each) =>
+          saidBy(`feature ${each.id}`, [each.name, each.description]),
+        ),
+        ...FEATURE_GROUPS.flatMap((group) =>
+          saidBy(`feature group ${group.id}`, [group.label]),
+        ),
       ]),
     ).toEqual([]);
   });

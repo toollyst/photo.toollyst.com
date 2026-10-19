@@ -869,4 +869,97 @@ export const tools: Messages = {
   Handwritten: '손글씨',
   'Outline title': '윤곽 제목',
   Food: '음식',
+
+  // Base features that are not a tool (features.ts) and their groups.
+  'Paint over a spot with pixels copied from another part of the photo.':
+    '사진의 다른 곳에서 복사한 픽셀로 덧칠합니다.',
+  'Paint over a blemish; it takes on the texture and light around it.':
+    '잡티 위를 칠하면 둘레의 질감과 빛에 맞게 메워집니다.',
+  'Paint over something and it is filled in with what is around it.':
+    '지울 것 위를 칠하면 둘레의 모습으로 채워집니다.',
+  'Dodge and burn': '닷지·번',
+  'Lighten or darken by painting, or soften and boost color.':
+    '칠해서 밝게·어둡게 하거나 색을 빼고 더합니다.',
+  'Push, bloat, pucker or twirl the photo with a brush.':
+    '브러시로 사진을 밀고, 부풀리고, 오므리고, 돌립니다.',
+  'Reshape a face and smooth its skin, keeping its texture.':
+    '얼굴 모양을 다듬고 질감은 살린 채 피부를 매끄럽게 합니다.',
+  'Image trace': '이미지 추적',
+  'Turn the picture into filled shapes you can edit.':
+    '그림을 고칠 수 있는 채운 모양으로 바꿉니다.',
+  Pen: '펜',
+  'Draw a path point by point, with curves.':
+    '점을 하나씩 찍어 곡선이 있는 패스를 그립니다.',
+  'Stamp visible': '보이는 것 합치기',
+  'Put everything you see on one new layer of pixels.':
+    '보이는 것을 모두 새 픽셀 레이어 하나에 담습니다.',
+  'Select a box': '상자 선택',
+  'Drag a rectangle or an ellipse to select that part.':
+    '사각형이나 타원을 끌어 그 부분을 선택합니다.',
+  Lasso: '올가미',
+  'Draw around the part to select.': '선택할 부분을 둘러 그립니다.',
+  'Select subject': '피사체 선택',
+  'Select the person or thing in front.':
+    '앞에 있는 사람이나 물건을 선택합니다.',
+  'Select a color': '색 선택',
+  'Click a color to select it and what is like it.':
+    '색을 누르면 그 색과 비슷한 곳을 선택합니다.',
+  Perspective: '원근',
+  'Move a corner of the picture on its own.':
+    '그림의 모서리 하나를 따로 옮깁니다.',
+  Warp: '뒤틀기',
+  'Bend the picture with a mesh, or a ready-made curve.':
+    '메시나 준비된 곡선으로 그림을 휩니다.',
+  'Convert to shapes': '모양으로 변환',
+  'Turn the words into the font’s outlines, to edit point by point.':
+    '글자를 글꼴의 윤곽으로 바꿔 점마다 고칠 수 있게 합니다.',
+  'Turn the shape into a path with the same look.':
+    '도형을 같은 모습의 패스로 바꿉니다.',
+  'Edit points': '점 편집',
+  'Move, add or remove the points and curves of a path.':
+    '패스의 점과 곡선을 옮기고, 더하고, 지웁니다.',
+  'Mirror the layer across or up and down.':
+    '레이어를 좌우나 위아래로 뒤집습니다.',
+  Skew: '기울이기',
+  'Slant the layer’s box.': '레이어의 상자를 기울입니다.',
+  'Clip to layer': '레이어에 클립',
+  'Show the layer only where another layer draws.':
+    '다른 레이어가 그린 곳에서만 이 레이어를 보입니다.',
+  'Merge down': '아래와 병합',
+  'Merge the layer into the one under it.':
+    '레이어를 바로 아래 레이어와 합칩니다.',
+  Rasterize: '래스터화',
+  'Turn the layer into pixels.': '레이어를 픽셀로 바꿉니다.',
+  'Fill the selection with a color.': '선택 영역을 색으로 채웁니다.',
+  'Clear the selection from a layer of pixels.':
+    '픽셀 레이어에서 선택 영역을 지웁니다.',
+  'Show a layer only inside the selection.':
+    '선택 영역 안에서만 레이어를 보입니다.',
+  'Copy to a layer': '레이어로 복사',
+  'Put what is in the selection on a new layer.':
+    '선택 영역 안의 것을 새 레이어에 담습니다.',
+  Feather: '페더',
+  'Soften the selection’s edge.': '선택 영역의 가장자리를 부드럽게 합니다.',
+  'Select everything else.': '나머지를 모두 선택합니다.',
+  'Line up the picked things with each other.':
+    '고른 것들을 서로에 맞춰 정렬합니다.',
+  Arrange: '배치',
+  'Lay the picked things out in a grid, a row or a circle.':
+    '고른 것들을 격자, 줄, 원으로 늘어놓습니다.',
+  'Combine shapes': '모양 합치기',
+  'Unite, subtract, intersect or exclude the picked shapes.':
+    '고른 모양을 합치고, 빼고, 겹친 곳만 남기거나 겹친 곳을 뺍니다.',
+  Merge: '병합',
+  'Merge the picked layers into one layer of pixels.':
+    '고른 레이어를 픽셀 레이어 하나로 합칩니다.',
+  'Put on every photo': '모든 사진에 넣기',
+  'Put the selected layers on every open photo.':
+    '고른 레이어를 열린 모든 사진에 넣습니다.',
+  'Export all': '모두 내보내기',
+  'Save every open photo in one ZIP.':
+    '열린 사진을 모두 ZIP 하나로 저장합니다.',
+  Retouch: '리터치',
+  Reshape: '모양 바꾸기',
+  Selection: '선택 영역',
+  'Several photos': '여러 사진',
 };
