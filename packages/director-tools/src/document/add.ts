@@ -1,22 +1,25 @@
 // Adding to a photo: an element (one engine layer) on a layer of its own or
 // the one given. It goes on top unless told where, as an agent means it.
 
-import { type Tool, tool } from '@photo/director-mcp';
+import { type JsonObject, type Tool, tool } from '@photo/director-mcp';
 import {
   addBoard,
   addLayer,
   addStrokes,
   BOARD_TOOL,
+  blobBrushFlow,
+  eraseShapesFlow,
   nextLayerName,
   type PhotoDocument,
+  pencilFlow,
 } from '@photo/doc';
 import { type FormValues, normalizeStroke, type Stroke } from '@photo/engine';
 import { layerMenu } from '@photo/engine-tools';
 import { z } from 'zod';
 import { BrushInput, PressureInput, strokeInput } from '../schema';
-import type { Editing } from './deps';
-import { editHelpers } from './hand-over';
-import { PhotoId, unselected } from './target';
+import type { Editing, WindowPorts } from './deps';
+import { editHelpers, preparedOr } from './hand-over';
+import { PhotoId, photoOf, unselected } from './target';
 import { checked, toolOf, Values } from './values';
 
 const LayerId = z.string().min(1).nullable();
@@ -31,7 +34,7 @@ function onLayer(photo: PhotoDocument, layerId: string): PhotoDocument {
   return { ...photo, selection: { kind: 'group', groupId: layerId } };
 }
 
-export function addTools(deps: Editing): Tool[] {
+export function addTools(deps: Editing & WindowPorts): Tool[] {
   const { edit, added } = editHelpers(deps);
   return [
     tool({
@@ -119,6 +122,12 @@ export function addTools(deps: Editing): Tool[] {
             'For new paint: the layer (groupId) to put it on; null for a layer of its own.',
           ),
           brush: BrushInput.nullable(),
+          vector: z
+            .enum(['pencil', 'blob', 'erase'])
+            .nullish()
+            .describe(
+              'Draw vectors instead of paint, as Illustrator: pencil (each stroke a path fitted to smooth curves, size its width, closed if it ends where it began), blob (filled shapes, joined with those of its color it touches), erase (cut out of the filled shapes and paths it crosses). brush.smoothing smooths the pencil.',
+            ),
           strokes: z
             .array(
               strokeInput({
@@ -139,7 +148,59 @@ export function addTools(deps: Editing): Tool[] {
             .describe('In the order painted.'),
         })
         .describe('Where to paint, the brush and the strokes.'),
-      run: async ({ photoId, stepId, layerId, brush, strokes }, context) => {
+      run: async (
+        { photoId, stepId, layerId, brush, vector, strokes },
+        context,
+      ) => {
+        if (vector) {
+          const id = photoOf(deps, context, photoId).photo.id;
+          let last = null;
+          for (const { points, size, color } of strokes) {
+            const xy = [];
+            for (let i = 0; i + 1 < points.length; i += 2) {
+              xy.push({ x: points[i], y: points[i + 1] });
+            }
+            const now = photoOf(deps, context, id).photo.document;
+            const ports = deps.ports(context, id);
+            const paint = color ?? '#000000';
+            const flow =
+              vector === 'pencil'
+                ? await pencilFlow(
+                    now,
+                    {
+                      points: xy,
+                      color: paint,
+                      width: Math.min(10, size),
+                      smooth: brush?.smoothing ?? 50,
+                    },
+                    ports,
+                  )
+                : vector === 'blob'
+                  ? await blobBrushFlow(
+                      now,
+                      { points: xy, color: paint, size },
+                      ports,
+                    )
+                  : await eraseShapesFlow(now, { points: xy, size }, ports);
+            const ready = preparedOr<unknown>(flow, ({ problem }) =>
+              problem === 'empty'
+                ? 'The stroke crosses no filled shape or path.'
+                : 'A stroke needs two or more points.',
+            );
+            last = await edit(
+              context,
+              id,
+              ready.make,
+              (_after, made): JsonObject =>
+                typeof made.result === 'string'
+                  ? { stepId: made.result }
+                  : Array.isArray(made.result)
+                    ? { stepIds: made.result as string[] }
+                    : {},
+            );
+          }
+          return last as NonNullable<typeof last>;
+        }
         const given = strokes
           .map(({ points, size, color, erase, pressure }) =>
             normalizeStroke({

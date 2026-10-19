@@ -507,6 +507,11 @@ const CAPABILITIES: {
     names: ['"graphic"', '"unlink"', 'merge'],
   },
   {
+    what: 'Illustrator’s Pencil, Blob Brush and Eraser on shapes',
+    tool: 'paint',
+    names: ['vector', '"pencil"', '"blob"', '"erase"'],
+  },
+  {
     what: 'export presets kept on the device',
     tool: 'export_presets',
     names: ['"list"', '"save"', '"remove"'],

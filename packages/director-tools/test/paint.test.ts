@@ -77,3 +77,80 @@ describe('painting with a brush', () => {
     expect(step?.values.strokes).toMatchObject([{ brush: { aliased: true } }]);
   });
 });
+
+describe('vector strokes', () => {
+  const across = Array.from({ length: 30 }, (_, i) => [
+    0.1 + (0.8 * i) / 29,
+    0.5,
+  ]).flat();
+  const down = Array.from({ length: 30 }, (_, i) => [
+    0.5,
+    0.1 + (0.8 * i) / 29,
+  ]).flat();
+
+  test('a pencil line, a blob joined with its color, an eraser cutting it', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const pencil = await call('paint', {
+      photoId: null,
+      stepId: null,
+      layerId: null,
+      brush: null,
+      vector: 'pencil',
+      strokes: [
+        {
+          points: across,
+          size: 0.5,
+          color: '#112233',
+          erase: null,
+          pressure: null,
+        },
+      ],
+    });
+    const line = (documentOf(window)?.steps ?? []).find(
+      (step) => step.id === pencil.data.stepId,
+    );
+    expect(line).toMatchObject({
+      toolId: 'layer:path',
+      values: { stroke: '#112233', strokeWidth: 0.5 },
+    });
+    await call('paint', {
+      photoId: null,
+      stepId: null,
+      layerId: null,
+      brush: null,
+      vector: 'blob',
+      strokes: [
+        {
+          points: across,
+          size: 4,
+          color: '#ff0000',
+          erase: null,
+          pressure: null,
+        },
+        {
+          points: down,
+          size: 4,
+          color: '#ff0000',
+          erase: null,
+          pressure: null,
+        },
+      ],
+    });
+    const blobs = (documentOf(window)?.steps ?? []).filter(
+      (step) => step.toolId === 'layer:path' && step.values.fill === '#ff0000',
+    );
+    expect(blobs).toHaveLength(1);
+    const erased = await call('paint', {
+      photoId: null,
+      stepId: null,
+      layerId: null,
+      brush: null,
+      vector: 'erase',
+      strokes: [
+        { points: down, size: 6, color: null, erase: null, pressure: null },
+      ],
+    });
+    expect(erased.data.stepIds).toHaveLength(1);
+  });
+});
