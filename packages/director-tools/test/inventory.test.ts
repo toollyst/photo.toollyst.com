@@ -377,6 +377,11 @@ const CAPABILITIES: {
     ],
   },
   { what: 'check by numbers', tool: 'check' },
+  {
+    what: 'sample colors at points and read the histogram',
+    tool: 'sample',
+    names: ['points', 'size', 'region', 'upTo'],
+  },
   { what: 'how the editor stands', tool: 'get_workspace' },
   { what: 'show a photo or Home', tool: 'show', names: ['"photo"', '"home"'] },
   {

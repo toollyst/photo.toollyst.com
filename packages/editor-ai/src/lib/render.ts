@@ -76,6 +76,7 @@ export const pixelsForAgent: CheckDeps['pixels'] = async ({
   photoId,
   document,
   longestSide,
+  parts = [],
 }) => {
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
@@ -86,19 +87,39 @@ export const pixelsForAgent: CheckDeps['pixels'] = async ({
     document,
   );
   const frame = await createImageBitmap(full);
-  const scale = Math.min(1, longestSide / Math.max(frame.width, frame.height));
-  const width = Math.max(1, Math.round(frame.width * scale));
-  const height = Math.max(1, Math.round(frame.height * scale));
   try {
-    const canvas = new OffscreenCanvas(width, height);
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (!context) throw new Error('No 2D canvas to measure the photo on.');
-    context.drawImage(frame, 0, 0, width, height);
+    const all = { x: 0, y: 0, width: 1, height: 1 };
+    const [whole, ...read] = [{ area: all, longestSide }, ...parts].map(
+      ({ area, longestSide: most }) => {
+        // On whole pixels, so a part at its own size is the file's pixels.
+        const left = Math.round(area.x * frame.width);
+        const top = Math.round(area.y * frame.height);
+        const across = Math.max(
+          1,
+          Math.round((area.x + area.width) * frame.width) - left,
+        );
+        const down = Math.max(
+          1,
+          Math.round((area.y + area.height) * frame.height) - top,
+        );
+        const scale = Math.min(1, most / Math.max(across, down));
+        const width = Math.max(1, Math.round(across * scale));
+        const height = Math.max(1, Math.round(down * scale));
+        const canvas = new OffscreenCanvas(width, height);
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        if (!context) throw new Error('No 2D canvas to measure the photo on.');
+        context.drawImage(frame, left, top, across, down, 0, 0, width, height);
+        return {
+          width,
+          height,
+          data: context.getImageData(0, 0, width, height).data,
+        };
+      },
+    );
     return {
-      width,
-      height,
-      data: context.getImageData(0, 0, width, height).data,
+      ...whole,
       frame: { width: frame.width, height: frame.height },
+      ...(parts.length ? { parts: read } : {}),
     };
   } finally {
     frame.close();

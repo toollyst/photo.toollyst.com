@@ -1,0 +1,135 @@
+import { describe, expect, test } from 'vitest';
+
+import { averageColor, histogramOf } from '../src/check/sample';
+import { createMemoryWindow } from '../testing';
+import { connectAgent } from './connect';
+
+const pixels = (...colors: number[][]) => ({
+  width: colors.length,
+  height: 1,
+  data: new Uint8ClampedArray(colors.flat()),
+});
+
+describe('the color sampler', () => {
+  test('averages what shows, and says the color as the Info panel does', () => {
+    expect(averageColor(pixels([255, 0, 0, 255]))).toEqual({
+      hex: '#ff0000',
+      rgb: [255, 0, 0],
+      hsb: [0, 100, 100],
+      lab: [54, 81, 70],
+    });
+    // A see-through pixel adds nothing to the color, only to the alpha.
+    expect(
+      averageColor(pixels([0, 0, 255, 255], [255, 255, 255, 0])),
+    ).toMatchObject({ hex: '#0000ff', alpha: 0.5 });
+    expect(averageColor(pixels([9, 9, 9, 0]))).toBeNull();
+  });
+});
+
+describe('the histogram', () => {
+  test('gives each channel’s mean, median and spread, and what is clipped', () => {
+    const histogram = histogramOf(
+      pixels(
+        [0, 0, 0, 255],
+        [255, 255, 255, 255],
+        [128, 128, 128, 255],
+        [255, 0, 0, 255],
+        [1, 2, 3, 0],
+      ),
+    );
+    expect(histogram).toMatchObject({
+      pixels: 4,
+      // Luminosity: 0, 255, 128 and 77 (0.3 of red).
+      luminosity: { mean: 115, median: 77 },
+      red: { mean: 159.5, median: 128 },
+      clipped: { shadows: 50, highlights: 50 },
+      clear: 20,
+    });
+    expect(histogram?.bins).toHaveLength(16);
+    expect(histogram?.bins[0]).toBe(25);
+    expect(histogram?.bins[15]).toBe(25);
+    expect(histogramOf(pixels([0, 0, 0, 0]))).toBeNull();
+  });
+});
+
+describe('sample', () => {
+  test('reads colors at points, the histogram, and what is below a layer', async () => {
+    const window = createMemoryWindow([]);
+    const { call, attempt } = await connectAgent(window, 'auto');
+    await call('new_canvas', {
+      width: 400,
+      height: 200,
+      background: '#ffffff',
+      name: null,
+      pages: null,
+      gap: null,
+    });
+    const shape = (fill: string) =>
+      call('add_layer', {
+        photoId: null,
+        toolId: 'layer:shape',
+        values: {
+          shape: 'rect',
+          fill,
+          placement: { x: 0, y: 0, width: 0.5, height: 1, rotation: 0 },
+        },
+        layerId: null,
+      });
+    const red = await shape('#ff0000');
+    await shape('#0000ff');
+    const args = {
+      photoId: null,
+      points: null,
+      size: null,
+      region: null,
+      upTo: null,
+    };
+
+    const { data } = await call('sample', {
+      ...args,
+      points: [
+        { x: 0.25, y: 0.5 },
+        { x: 0.75, y: 0.5 },
+      ],
+      size: 5,
+    });
+    expect(data.size).toEqual({ width: 400, height: 200 });
+    expect(data.samples).toEqual([
+      expect.objectContaining({ px: [100, 100], hex: '#0000ff' }),
+      expect.objectContaining({
+        px: [300, 100],
+        hex: '#ffffff',
+        lab: [100, 0, 0],
+      }),
+    ]);
+    // Points alone: no histogram.
+    expect(data.histogram).toBeUndefined();
+
+    // Nothing asked: the whole picture's histogram.
+    const whole = (await call('sample', args)).data.histogram;
+    expect(whole).toMatchObject({
+      pixels: 400 * 200,
+      clipped: { shadows: 50, highlights: 100 },
+    });
+    // Its right half only.
+    expect(
+      (
+        await call('sample', {
+          ...args,
+          region: { x: 0.5, y: 0, width: 0.5, height: 1 },
+        })
+      ).data.histogram.luminosity,
+    ).toEqual({ mean: 255, median: 255, stdDev: 0 });
+
+    // The red rectangle and below it, without the blue on top.
+    const below = await call('sample', {
+      ...args,
+      points: [{ x: 0.25, y: 0.5 }],
+      upTo: red.data.stepId,
+    });
+    expect(below.data.samples[0].hex).toBe('#ff0000');
+    expect((await attempt('sample', { ...args, upTo: 'nope' })).text).toContain(
+      'no step or layer nope',
+    );
+  });
+});

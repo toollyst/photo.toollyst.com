@@ -10,6 +10,7 @@ export {
   type CheckDeps,
   createCheckProvider,
   type PhotoPixels,
+  type PixelPart,
 } from './check/provider';
 export type {
   DocumentDeps,

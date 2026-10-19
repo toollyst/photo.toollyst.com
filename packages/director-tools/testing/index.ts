@@ -33,6 +33,7 @@ import type {
   ModelItemView,
   ModelsDeps,
   PhotoView,
+  PixelPart,
   RecentWork,
   RenderDeps,
   RunDeps,
@@ -406,13 +407,20 @@ export function createMemoryWindow(
       committed.set(photoId, back);
       return 'the last change';
     },
-    async pixels({ photoId, document, longestSide }) {
+    async pixels({ photoId, document, longestSide, parts }) {
       const canvas = canvases.get(photoId) ?? {
         width: 1600,
         height: 1200,
         color: '#808080',
       };
-      return paint(document, canvas, longestSide);
+      const whole = paint(document, canvas, longestSide);
+      if (!parts?.length) return whole;
+      const full = paint(
+        document,
+        canvas,
+        Math.max(canvas.width, canvas.height),
+      );
+      return { ...whole, parts: parts.map((part) => cut(full, part)) };
     },
     async exportFile(_context, photoId, saveFor, format) {
       window.exported.push({ photoId, saveFor, format });
@@ -593,4 +601,36 @@ function paint(
     data,
     frame: { width: canvas.width, height: canvas.height },
   };
+}
+
+/** A part of a full-size picture, at most `longestSide` long (nearest pixel). */
+function cut(
+  full: { width: number; height: number; data: Uint8ClampedArray },
+  { area, longestSide }: PixelPart,
+) {
+  const left = Math.round(area.x * full.width);
+  const top = Math.round(area.y * full.height);
+  const across = Math.max(
+    1,
+    Math.round((area.x + area.width) * full.width) - left,
+  );
+  const down = Math.max(
+    1,
+    Math.round((area.y + area.height) * full.height) - top,
+  );
+  const scale = Math.min(1, longestSide / Math.max(across, down));
+  const width = Math.max(1, Math.round(across * scale));
+  const height = Math.max(1, Math.round(down * scale));
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const from =
+        ((top + Math.floor(y / scale)) * full.width +
+          left +
+          Math.floor(x / scale)) *
+        4;
+      data.set(full.data.subarray(from, from + 4), (y * width + x) * 4);
+    }
+  }
+  return { width, height, data };
 }

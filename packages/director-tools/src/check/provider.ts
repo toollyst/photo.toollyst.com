@@ -21,7 +21,7 @@ import {
   placedItems,
   turnedBounds,
 } from '@photo/doc';
-import { plainText, type Size, valuesOf } from '@photo/engine';
+import { plainText, type Rect, type Size, valuesOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { z } from 'zod';
 
@@ -38,12 +38,21 @@ import {
   tone,
 } from './pixels';
 import { paperSize, printCheck } from './print';
+import { averageColor, histogramOf } from './sample';
 
 /** A small render to measure, and the size of the picture it stands for. */
 export type PhotoPixels = Pixels & {
   /** The whole picture as it comes out, in pixels. */
   frame: Size;
+  /** The parts asked for, in their order. */
+  parts?: Pixels[];
 };
+
+/**
+ * A part of the picture read on its own: `area` (0–1, on whole pixels of
+ * the frame) at its own size, its longer side at most `longestSide`.
+ */
+export type PixelPart = { area: Rect; longestSide: number };
 
 export type CheckDeps = PhotoAccess & {
   /**
@@ -51,7 +60,12 @@ export type CheckDeps = PhotoAccess & {
    * pixels, the longer side at most `longestSide`.
    */
   pixels(
-    request: { photoId: string; document: PhotoDocument; longestSide: number },
+    request: {
+      photoId: string;
+      document: PhotoDocument;
+      longestSide: number;
+      parts?: PixelPart[];
+    },
     context: ToolContext,
   ): Promise<PhotoPixels>;
 };
@@ -112,6 +126,57 @@ function lightest(pixels: Pixels): JsonObject {
     ? { lightest: { area: { ...part.area }, color: part.color } }
     : {};
 }
+
+/** Longer side a histogram is read at: enough for its numbers. */
+const HISTOGRAM_SIDE = 1024;
+/** The most color samplers at once, as in Photoshop. */
+const MOST_SAMPLERS = 10;
+
+const Unit = (what: string) =>
+  z.number().min(0).max(1).describe(`${what}, 0–1.`);
+
+/**
+ * The picture as drawn up to a step or a layer (group), and what is
+ * below it: Photoshop's "Current & Below". Null when there is no such id.
+ */
+function drawnUpTo(document: PhotoDocument, id: string): PhotoDocument | null {
+  let last = -1;
+  document.steps.forEach((step, i) => {
+    if (step.id === id || step.groupId === id) last = i;
+  });
+  if (last < 0) return null;
+  return {
+    ...document,
+    steps: document.steps.map((step, i) =>
+      i > last ? { ...step, enabled: false } : step,
+    ),
+  };
+}
+
+/** The square a sampler of `size` pixels reads around a point, on whole pixels. */
+function squareAt(x: number, y: number, size: number, frame: Size) {
+  const px = Math.min(frame.width - 1, Math.floor(x * frame.width));
+  const py = Math.min(frame.height - 1, Math.floor(y * frame.height));
+  const half = size >> 1;
+  const left = Math.max(0, px - half);
+  const top = Math.max(0, py - half);
+  const right = Math.min(frame.width, px + half + 1);
+  const bottom = Math.min(frame.height, py + half + 1);
+  return {
+    px: [px, py],
+    part: {
+      area: {
+        x: left / frame.width,
+        y: top / frame.height,
+        width: (right - left) / frame.width,
+        height: (bottom - top) / frame.height,
+      },
+      longestSide: size,
+    },
+  };
+}
+
+const FULL: Rect = { x: 0, y: 0, width: 1, height: 1 };
 
 const hidden = (document: PhotoDocument, ids: Set<string>): PhotoDocument => ({
   ...document,
@@ -220,6 +285,96 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
           colors: palette(whole),
           tone: { ...tone(whole) },
           ...lightest(whole),
+        });
+      },
+    }),
+    tool({
+      name: 'sample',
+      title: 'Sample colors',
+      description:
+        'Colors at points of the photo as it comes out (eyedropper, color samplers): hex, RGB, HSB, Lab, averaged over a square; and the histogram of a part or the whole: mean, median, std dev per channel, clipped shadows and highlights, 16 bins. At full size.',
+      scope: 'read',
+      readOnly: true,
+      input: z.object({
+        photoId: PhotoId,
+        points: z
+          .array(z.object({ x: Unit('Left'), y: Unit('Top') }))
+          .min(1)
+          .max(MOST_SAMPLERS)
+          .nullable()
+          .describe(`Up to ${MOST_SAMPLERS} points, 0–1 of the picture.`),
+        size: z
+          .number()
+          .int()
+          .min(1)
+          .max(101)
+          .nullable()
+          .describe(
+            'Sample size in pixels: 1 (point), or the average of a 3, 5, 11, 31, 51 or 101 square; null for 1.',
+          ),
+        region: z
+          .object({
+            x: Unit('Left'),
+            y: Unit('Top'),
+            width: Unit('Width'),
+            height: Unit('Height'),
+          })
+          .nullable()
+          .describe(
+            'Histogram of this part (0–1); null: of the whole picture when no points are given, else none.',
+          ),
+        upTo: z
+          .string()
+          .nullable()
+          .describe(
+            'A stepId or groupId: sample that layer and what is below it; null for everything.',
+          ),
+      }),
+      run: async ({ photoId, points, size, region, upTo }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const document = upTo
+          ? drawnUpTo(photo.document, upTo)
+          : photo.document;
+        if (!document) {
+          throw new Error(
+            `There is no step or layer ${upTo} on this photo (get_photo shows ids).`,
+          );
+        }
+        const { frame } = photo;
+        // An odd square, so the point is in its middle.
+        const side = (size ?? 1) | 1;
+        const squares = (points ?? []).map(({ x, y }) =>
+          squareAt(x, y, side, frame),
+        );
+        const area = region ?? (points?.length ? null : FULL);
+        const parts: PixelPart[] = [
+          ...squares.map(({ part }) => part),
+          ...(area ? [{ area, longestSide: HISTOGRAM_SIDE }] : []),
+        ];
+        const read = await deps.pixels(
+          { photoId: photo.id, document, longestSide: 1, parts },
+          context,
+        );
+        const got = read.parts ?? [];
+        const histogram =
+          area && got[squares.length] && histogramOf(got[squares.length]);
+        return jsonResult({
+          photoId: photo.id,
+          size: { width: read.frame.width, height: read.frame.height },
+          ...(photo.proposed ? { proposed: true } : {}),
+          ...(squares.length
+            ? {
+                samples: squares.map(({ px }, i) => {
+                  const color = got[i] && averageColor(got[i]);
+                  return {
+                    at: { x: points?.[i].x ?? 0, y: points?.[i].y ?? 0 },
+                    px,
+                    ...(color ?? { clear: true }),
+                  };
+                }),
+              }
+            : {}),
+          ...(area ? { histogram: histogram ?? { pixels: 0 } } : {}),
         });
       },
     }),
