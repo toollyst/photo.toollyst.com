@@ -4,9 +4,15 @@ import {
   type Flow,
   isShapeStep,
   pathfinderFlow,
+  shapeBuilderFlow,
   shapeOutlines,
 } from '@photo/doc';
-import { PATHFINDER_OPS, type PathfinderOp, type PathOp } from '@photo/engine';
+import {
+  PATHFINDER_OPS,
+  type PathfinderOp,
+  type PathOp,
+  type PathXY,
+} from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -51,20 +57,48 @@ const isPathfinder = (op: PathOp | PathfinderOp): op is PathfinderOp =>
  * minus back, outline). Loads paper.js the first time. False when there was
  * nothing to combine.
  */
-export async function combineShapes(
+export function combineShapes(
   photoId: string,
   ids: readonly string[],
   op: PathOp | PathfinderOp,
+): Promise<boolean> {
+  return combineWith(photoId, ids, (before, ports) =>
+    isPathfinder(op)
+      ? pathfinderFlow(before, ids, op, ports)
+      : combineFlow(before, ids, op, ports),
+  );
+}
+
+/**
+ * Illustrator's Shape Builder: two or more filled shapes and paths among
+ * `ids` divided where they overlap, the regions each `merge` stroke passes
+ * through joined, those an `erase` point is in taken away (points in 0–1 of
+ * the picture). One undo. False when nothing changed.
+ */
+export function buildShapes(
+  photoId: string,
+  ids: readonly string[],
+  strokes: { merge?: PathXY[][]; erase?: PathXY[] },
+): Promise<boolean> {
+  return combineWith(photoId, ids, (before, ports) =>
+    shapeBuilderFlow(before, ids, strokes, ports),
+  );
+}
+
+async function combineWith(
+  photoId: string,
+  ids: readonly string[],
+  flowOf: (
+    before: Photo,
+    ports: ReturnType<typeof photoPorts>,
+  ) => Promise<Flow<string | string[]>>,
 ): Promise<boolean> {
   const before = usePhotoStore.getState().photos[photoId];
   if (!before || combinableCount(before, ids) < 2) return false;
   let flow: Flow<string | string[]>;
   try {
     // Loads paper.js the first time.
-    const ports = photoPorts(photoId);
-    flow = isPathfinder(op)
-      ? await pathfinderFlow(before, ids, op, ports)
-      : await combineFlow(before, ids, op, ports);
+    flow = await flowOf(before, photoPorts(photoId));
   } catch {
     toast.add({
       type: 'error',

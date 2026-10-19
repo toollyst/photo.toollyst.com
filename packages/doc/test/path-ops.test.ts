@@ -11,6 +11,7 @@ import {
   type PhotoDocument,
   pathfinderFlow,
   pathStepOf,
+  shapeBuilderFlow,
   simplifyFlow,
   smoothFlow,
 } from '../src';
@@ -227,5 +228,46 @@ describe('the rest of the Pathfinder', () => {
       problem: 'too-few',
       count: 1,
     });
+  });
+});
+
+describe('Shape Builder', () => {
+  // Red 0.1–0.3 wide, blue 0.2–0.4: overlapping 0.2–0.3.
+  const two = () => {
+    const red = shape(EMPTY, {}, 0.1);
+    const blue = shape(red.photo, { fill: '#0000ff' }, 0.2);
+    return { photo: blue.photo, ids: [red.id, blue.id] };
+  };
+  const RED = { x: 0.15, y: 0.4 };
+  const BOTH = { x: 0.25, y: 0.4 };
+  const BLUE = { x: 0.35, y: 0.4 };
+
+  it('merges what a stroke crosses, in the first one’s paint, one undo', async () => {
+    const { photo, ids } = two();
+    const made = await done(
+      shapeBuilderFlow(photo, ids, { merge: [[BOTH, RED]] }, ports),
+      photo,
+    );
+    expect(made.result).toHaveLength(2);
+    expect(made.result.map((id) => values(made.photo, id).fill)).toEqual([
+      '#0000ff',
+      '#0000ff',
+    ]);
+    const got = await shapeBuilderFlow(photo, ids, { merge: [[BOTH]] }, ports);
+    if (isFlowProblem(got)) throw new Error(got.problem);
+    expect(got.make(photo, [])?.label).toBe('Shape builder');
+  });
+
+  it('takes away the regions erased', async () => {
+    const { photo, ids } = two();
+    const made = await done(
+      shapeBuilderFlow(photo, ids, { erase: [BOTH, BLUE] }, ports),
+      photo,
+    );
+    expect(made.result).toHaveLength(1);
+    expect(values(made.photo, made.result[0]).fill).toBe('#ff0000');
+    expect(
+      await shapeBuilderFlow(photo, ids, { erase: [RED, BOTH, BLUE] }, ports),
+    ).toEqual({ problem: 'empty' });
   });
 });

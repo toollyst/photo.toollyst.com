@@ -30,6 +30,7 @@ import {
   pathfinderFlow,
   pathStepOf,
   recolorSteps,
+  shapeBuilderFlow,
   simplifyFlow,
   smoothFlow,
   traceFlow,
@@ -50,6 +51,14 @@ import { z } from 'zod';
 import type { Editing, PhotoOpening, WindowPorts } from './deps';
 import { editHelpers, preparedOr } from './hand-over';
 import { PhotoId, photoOf } from './target';
+
+/** Points in 0–1 of the picture, given flat: x, y, x, y… */
+const FlatPoints = z.array(z.number().min(0).max(1));
+const pointsOf = (flat: readonly number[]) =>
+  Array.from({ length: Math.floor(flat.length / 2) }, (_, i) => ({
+    x: flat[i * 2],
+    y: flat[i * 2 + 1],
+  }));
 
 /** Which end of an open subpath `point` is: its first or its last. */
 function endOf(count: number | undefined, point: number): PathEnd | null {
@@ -530,6 +539,62 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
               'They can’t blend: give two shapes, paths or texts (get_photo ids); a shape and a text, or outlines whose points don’t line up, don’t.',
           },
         );
+      },
+    }),
+    tool({
+      name: 'shape_builder',
+      title: 'Shape Builder',
+      description:
+        'Illustrator’s Shape Builder on two or more filled shapes and paths: they divide where they overlap; each `merge` stroke joins the regions it passes through into one, painted as the first it touches; regions an `erase` point is in go. The rest stay as pieces on the bottom one’s layer. Returns the pieces’ stepIds.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          ids: z
+            .array(
+              z
+                .string()
+                .min(1)
+                .describe('A stepId or groupId, from get_photo.'),
+            )
+            .min(2)
+            .describe('The shapes and paths.'),
+          merge: z
+            .array(FlatPoints.min(2))
+            .nullable()
+            .describe('Strokes, each x, y, x, y… in 0–1 of the picture.'),
+          erase: FlatPoints.nullable().describe(
+            'Points x, y, x, y… in 0–1: the regions they are in go.',
+          ),
+        })
+        .describe('The shapes, and what to merge and take away.'),
+      run: async ({ photoId, ids, merge, erase }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const flow = await shapeBuilderFlow(
+          photo.document,
+          ids,
+          {
+            merge: (merge ?? []).map(pointsOf),
+            erase: pointsOf(erase ?? []),
+          },
+          deps.ports(context, photo.id),
+        );
+        if (isFlowProblem(flow) && flow.problem === 'empty') {
+          return jsonResult({
+            changed: false,
+            photoId: photo.id,
+            note: 'Nothing would be left, so nothing changed.',
+          });
+        }
+        const ready = preparedOr(
+          flow,
+          (problem) =>
+            `Shape Builder takes two or more filled shapes or paths that are shown and not locked; ${problem.problem === 'too-few' ? problem.count : 0} of these are.`,
+        );
+        return edit(context, photo.id, ready.make, (_after, made) => ({
+          stepIds: made.result,
+        }));
       },
     }),
   ];

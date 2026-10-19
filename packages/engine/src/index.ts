@@ -122,6 +122,8 @@ export {
   type PathOp,
   type PathPiece,
   pathfinder,
+  type ShapeBuild,
+  shapeBuilder,
   simplifyPath,
   smoothPath,
 } from './core/path-ops';

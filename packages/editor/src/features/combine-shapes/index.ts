@@ -1,4 +1,5 @@
 export {
+  buildShapes,
   combineShapes,
   convertSelectedToPath,
 } from './lib/combine';

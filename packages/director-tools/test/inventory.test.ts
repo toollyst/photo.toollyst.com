@@ -292,6 +292,11 @@ const CAPABILITIES: {
     names: ['map', 'tolerance', 'hue', 'saturation', 'lightness'],
   },
   {
+    what: 'shape builder: merge and erase regions of overlapping shapes',
+    tool: 'shape_builder',
+    names: ['ids', 'merge', 'erase'],
+  },
+  {
     what: 'blend steps between two shapes',
     tool: 'blend',
     names: ['from', 'to', 'count'],

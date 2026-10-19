@@ -8,6 +8,7 @@ import {
   outlineStroke,
   type Paper,
   pathfinder,
+  shapeBuilder,
   simplifyPath,
   smoothPath,
 } from '../../src/core/path-ops';
@@ -340,6 +341,43 @@ describe('the rest of the Pathfinder', () => {
       [1, 200],
       [1, 200],
     ]);
+  });
+});
+
+describe('Shape Builder', () => {
+  const a: Outline = { path: square(0, 0, 100), fillRule: 'nonzero' };
+  const b: Outline = { path: square(50, 50, 100), fillRule: 'nonzero' };
+  const built = (merge: PathXY[][], erase: PathXY[] = []) =>
+    shapeBuilder(lib, [a, b], { merge, erase }).map((piece) => [
+      piece.from,
+      Math.round(area(piece.path)),
+    ]);
+  const A = { x: 25, y: 25 };
+  const BOTH = { x: 75, y: 75 };
+  const B = { x: 125, y: 125 };
+
+  it('without strokes keeps every region', () => {
+    expect(built([])).toEqual([
+      [0, 7500],
+      [1, 2500],
+      [1, 7500],
+    ]);
+  });
+
+  it('merges the regions a stroke crosses, painted as the first', () => {
+    expect(built([[A, BOTH]])).toEqual([
+      [0, 10000],
+      [1, 7500],
+    ]);
+    expect(built([[B, BOTH, A]])).toEqual([[1, 17500]]);
+  });
+
+  it('takes away the regions erased, and ignores points outside', () => {
+    expect(built([], [BOTH, { x: 500, y: 500 }])).toEqual([
+      [0, 7500],
+      [1, 7500],
+    ]);
+    expect(built([[A, B]], [BOTH])).toEqual([[0, 15000]]);
   });
 });
 

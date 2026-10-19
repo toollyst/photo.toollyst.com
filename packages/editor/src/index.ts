@@ -85,6 +85,7 @@ export {
 } from './features/canvas-handles';
 export {
   blendShapes,
+  buildShapes,
   combineShapes,
   convertSelectedToPath,
   convertTextToShapes,

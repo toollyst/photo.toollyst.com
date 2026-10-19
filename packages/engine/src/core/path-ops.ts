@@ -565,3 +565,51 @@ export function pathfinder(
     }
   }
 }
+
+/** Where Shape Builder merges and takes away, in pixels of the outlines. */
+export type ShapeBuild = {
+  /** Each a stroke across regions: the regions it touches become one. */
+  merge?: PathXY[][];
+  /** Regions to take away, a point in each. */
+  erase?: PathXY[];
+};
+
+/**
+ * Illustrator's Shape Builder: the shapes divided where they overlap, the
+ * regions each `merge` stroke touches made one (painted as the first it
+ * touches), those `erase` points are in taken away, the rest kept.
+ */
+export function shapeBuilder(
+  paper: Paper,
+  outlines: Outline[],
+  { merge = [], erase = [] }: ShapeBuild,
+  { minArea = 0.5 }: { minArea?: number } = {},
+): PathPiece[] {
+  const scope = scopeOf(paper);
+  const regions = pathfinder(paper, 'divide', outlines, { minArea }).map(
+    ({ path, from }) => ({
+      item: tidy(scope, { path, fillRule: 'nonzero' }),
+      from,
+      gone: false,
+    }),
+  );
+  const at = (point: PathXY) =>
+    regions.findIndex(({ item, gone }) => !gone && item.contains(point));
+  for (const point of erase) {
+    const hit = at(point);
+    if (hit >= 0) regions[hit].gone = true;
+  }
+  for (const stroke of merge) {
+    const hits = [...new Set(stroke.map(at).filter((hit) => hit >= 0))];
+    const [first, ...rest] = hits;
+    if (first === undefined) continue;
+    for (const hit of rest) {
+      regions[first].item = regions[first].item.unite(regions[hit].item, NONE);
+      regions[hit].gone = true;
+    }
+  }
+  return regions
+    .filter(({ gone }) => !gone)
+    .map(({ item, from }) => ({ path: fromPaper(item), from }))
+    .filter(({ path }) => path.length > 0);
+}

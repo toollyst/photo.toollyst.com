@@ -261,6 +261,7 @@ export {
   replaceWithPieces,
   reshapedPath,
   type SimplifySettings,
+  shapeBuilderFlow,
   simplifyFlow,
   smoothFlow,
 } from './path-ops';
