@@ -5,7 +5,7 @@ import {
   type PsdPicture,
   type PsdPixels,
 } from '@photo/doc';
-import type { Size } from '@photo/engine';
+import type { PsdPlanes, Size } from '@photo/engine';
 
 /*
  * The pixels of a Photoshop file as PNG files, for the assets its layers
@@ -63,4 +63,30 @@ export function compositeFile(psd: PsdFile): Promise<Blob> | null {
   const pixels = psd.imageData;
   if (!pixels) return null;
   return png(eightBit(pixels), pixels, { x: 0, y: 0 }, pixels);
+}
+
+/** The key of a file's `index`th alpha channel among its parts. */
+export const channelKey = (index: number) => `channel:${index}`;
+
+/** One 8-bit plane as a PNG: black, as opaque as the plane is light. */
+export function channelFile(plane: Uint8Array, size: Size): Promise<Blob> {
+  const data = new Uint8ClampedArray(size.width * size.height * 4);
+  for (let p = 0; p < plane.length; p++) data[p * 4 + 3] = plane[p];
+  return png(data, size, { x: 0, y: 0 }, size);
+}
+
+/**
+ * The file's own picture from its planes (gray or RGB, with its
+ * transparency), as a PNG; null for other modes.
+ */
+export function planesFile(planes: PsdPlanes): Promise<Blob> | null {
+  const { color, transparency, width, height } = planes;
+  const gray = color.length === 1 && planes.mode === 1;
+  if (!gray && planes.mode !== 3) return null;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let p = 0; p < width * height; p++) {
+    for (let c = 0; c < 3; c++) data[p * 4 + c] = color[gray ? 0 : c][p];
+    data[p * 4 + 3] = transparency ? transparency[p] : 255;
+  }
+  return png(data, planes, { x: 0, y: 0 }, planes);
 }

@@ -1,4 +1,5 @@
 import {
+  documentAssets,
   isEmptyInfo,
   type PhotoDocument,
   type PhotoInfo,
@@ -11,7 +12,6 @@ import {
   savedDocument,
   savedSnapshots,
   snapshotAssets,
-  stepAssets,
 } from '@photo/doc';
 import { extensionFor } from '../../../shared/lib/format';
 import { createZip, readZip } from '../../../shared/lib/zip';
@@ -94,7 +94,7 @@ export async function packProject(project: Project): Promise<Blob> {
   ];
   const snapshots = project.snapshots ?? [];
   for (const id of new Set([
-    ...stepAssets(document.steps),
+    ...documentAssets(document),
     ...snapshotAssets(snapshots),
   ])) {
     const blob = project.assets.get(id);

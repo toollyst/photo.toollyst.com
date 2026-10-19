@@ -4,6 +4,7 @@ import {
   carryChanges,
   cloneGroup,
   copySteps,
+  documentAssets,
   duplicate,
   type Edit,
   editStepProp,
@@ -23,7 +24,6 @@ import {
   sameKept,
   sameSteps,
   settle,
-  stepAssets,
   stepRefs,
   toggleGroup,
   toggleLock,
@@ -239,22 +239,19 @@ function omit<T>(record: Record<string, T>, key: string): Record<string, T> {
 
 const EMPTY_RESULTS: PhotoResults = { steps: {} };
 
-/** Assets a photo uses: in its steps, and in what undo and redo bring back. */
+/** Assets a photo uses: in its steps and channels, and in what undo and redo bring back. */
 function assetsOf(state: PhotoState, photoId: string): Set<string> {
   const photo = state.photos[photoId];
   const entries = [
     ...(state.undoStack[photoId] ?? []),
     ...(state.redoStack[photoId] ?? []),
   ];
-  return new Set([
-    ...stepAssets([
-      ...(photo?.steps ?? []),
-      ...entries.flatMap((entry) => [
-        ...entry.before.steps,
-        ...entry.after.steps,
-      ]),
-    ]),
-  ]);
+  return new Set(
+    [
+      ...(photo ? [photo] : []),
+      ...entries.flatMap((entry) => [entry.before, entry.after]),
+    ].flatMap(documentAssets),
+  );
 }
 
 function releaseResults(results: PhotoResults | undefined, keep?: Set<string>) {

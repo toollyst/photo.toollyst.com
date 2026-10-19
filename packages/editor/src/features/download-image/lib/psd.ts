@@ -6,7 +6,13 @@ import {
   psdExportPlan,
   styleToPsd,
 } from '@photo/doc';
-import { type BakeReport, renderEngine, type Size } from '@photo/engine';
+import {
+  type BakeReport,
+  type PsdChannel,
+  renderEngine,
+  type Size,
+  withPsdChannels,
+} from '@photo/engine';
 
 import { layerFrame, usePhotoStore } from '../../../entities/photo';
 import { loadAgPsd } from '../../../shared/lib/ag-psd';
@@ -19,6 +25,8 @@ import { pixelsOf } from './pixels';
  * it drew (the `bake` request, as merging layers does), and ag-psd, loaded
  * from the CDN, writes them with how each mixes, its layer effects and the
  * whole picture. A layer with layers in it can be a group of the file.
+ * The saved selections go in as its alpha channels, which ag-psd leaves
+ * out: drawn as masks by the worker and added to the bytes it wrote.
  */
 
 const boxOf = (report: BakeReport) => ({
@@ -77,13 +85,29 @@ export async function psdFile(
   const children = await write(plan.layers);
   const composite = await renderEngine.bake(photoId, plan.composite);
   const size = composite?.frame ?? frame ?? layerFrame(photo);
-  const bytes = library.writePsdUint8Array({
-    ...size,
-    children,
-    imageData: composite
-      ? await pixelsOf(composite.blob, size, { x: composite.x, y: composite.y })
-      : new ImageData(size.width, size.height),
-  });
+  const channels: PsdChannel[] = [];
+  for (const channel of plan.channels) {
+    const data = new Uint8Array(size.width * size.height);
+    const mask = await renderEngine.area(photoId, channel.area);
+    if (mask) {
+      const { data: rgba } = await pixelsOf(mask.blob, size);
+      for (let p = 0; p < data.length; p++) data[p] = rgba[p * 4 + 3];
+    }
+    channels.push({ name: channel.name, data });
+  }
+  const bytes = withPsdChannels(
+    library.writePsdUint8Array({
+      ...size,
+      children,
+      imageData: composite
+        ? await pixelsOf(composite.blob, size, {
+            x: composite.x,
+            y: composite.y,
+          })
+        : new ImageData(size.width, size.height),
+    }),
+    channels,
+  );
   return {
     blob: new Blob([new Uint8Array(bytes)], {
       type: 'image/vnd.adobe.photoshop',

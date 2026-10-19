@@ -274,3 +274,83 @@ test('a photo saves as a Photoshop file with a layer for each layer', async ({
   expect(listed.match(/layer:bitmap/g)).toHaveLength(2);
   expect(listed).toContain('multiply');
 });
+
+test('saved selections go out as alpha channels and come back as selections', async ({
+  page,
+}) => {
+  await stubAgPsd(page);
+  await page.goto('/');
+  await callTool(page, 'new_canvas', {
+    width: 200,
+    height: 100,
+    background: '#ffffff',
+    name: 'channels',
+    pages: null,
+    gap: null,
+  });
+  const area = {
+    photoId: null,
+    how: 'replace',
+    tolerance: null,
+    contiguous: null,
+    layerId: null,
+    range: null,
+    colors: null,
+    strokes: null,
+    channel: null,
+  };
+  await callTool(
+    page,
+    'select_area',
+    { ...area, kind: 'rect', xy: [0, 0, 0.5, 1] },
+    'auto',
+  );
+  await callTool(
+    page,
+    'channels',
+    { photoId: null, action: 'save', id: null, name: 'Left half', how: null },
+    'auto',
+  );
+  const { psd, bytes } = await exportedPsd(page);
+  expect(psd.imageResources?.alphaChannelNames).toEqual(['Left half']);
+  expect(psd.children?.map((layer) => layer.name)).toEqual(['Background']);
+
+  await openImage(page, {
+    name: 'again.psd',
+    mimeType: 'image/vnd.adobe.photoshop',
+    buffer: bytes,
+  });
+  const read = await callTool(
+    page,
+    'get_photo',
+    { photoId: null, detail: null },
+    'auto',
+  );
+  const [channel] = read.data.channels as { id: string; name: string }[];
+  expect(channel.name).toBe('Left half');
+  await callTool(
+    page,
+    'channels',
+    { photoId: null, action: 'load', id: channel.id, name: null, how: null },
+    'auto',
+  );
+  await callTool(
+    page,
+    'selection',
+    {
+      photoId: null,
+      action: 'fill',
+      ids: null,
+      amount: null,
+      color: '#ff0000',
+      refine: null,
+    },
+    'auto',
+  );
+  const [inside, outside] = await outputColors(page, [
+    [0.25, 0.5],
+    [0.75, 0.5],
+  ]);
+  expect(near(inside, [255, 0, 0])).toBe(true);
+  expect(near(outside, [255, 255, 255])).toBe(true);
+});
