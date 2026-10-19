@@ -77,7 +77,15 @@ export type ColorProp = Base<string> & {
 export type RectProp = Base<Rect> & { type: 'rect' };
 
 /** Where an overlay sits and how it is turned. Dragged on the canvas. */
-export type TransformProp = Base<Placement> & { type: 'transform' };
+export type TransformProp = Base<Placement> & {
+  type: 'transform';
+  /**
+   * Where the whole picture goes (a layer's transform, the whole frame when
+   * untouched), not a box on it: when the canvas changes size around the
+   * picture, it keeps mapping the same pixels.
+   */
+  frame?: boolean;
+};
 
 /** Two points dragged on the canvas, e.g. where a gradient starts and ends. */
 export type LineProp = Base<Line> & { type: 'line' };

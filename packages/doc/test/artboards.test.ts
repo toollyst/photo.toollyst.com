@@ -196,6 +196,30 @@ describe('reframe', () => {
         how,
       ),
     ).toEqual([{ closed: true, points: [{ x: 0.75, y: 0.5 }] }]);
+    // A layer's transform of the whole picture: untouched stays whole; a
+    // moved one keeps its move in pixels.
+    const frame = {
+      type: 'transform' as const,
+      label: '',
+      default: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
+      frame: true,
+    };
+    expect(
+      reframeValue(
+        frame,
+        { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
+        how,
+      ),
+    ).toEqual({ x: 0, y: 0, width: 1, height: 1, rotation: 0 });
+    // Moved 100 px right and halved: still 100 px right of where the
+    // picture now starts (500 px in), half its size.
+    expect(
+      reframeValue(
+        frame,
+        { x: 0.1, y: 0, width: 0.5, height: 1, rotation: 0 },
+        how,
+      ),
+    ).toEqual({ x: 0.175, y: 0, width: 0.5, height: 1, rotation: 0 });
     // Field Blur's pins stay on their pixels, their blur as it was.
     expect(
       reframeValue(

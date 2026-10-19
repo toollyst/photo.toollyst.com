@@ -10,6 +10,7 @@ import {
   materialize,
   type PathData,
   type PathXY,
+  type Placement,
   type PropSpec,
   type Rect,
   type Size,
@@ -53,6 +54,27 @@ function box<B extends Rect>(how: Reframe, value: B): B {
   };
 }
 
+/**
+ * A transform of the whole picture after the canvas changes size: the
+ * same move in pixels, so what it draws stays where it was. Its size in
+ * 0–1 units stays (the picture it maps grew as the canvas did); an
+ * untouched one stays the whole frame.
+ */
+function frameBox(how: Reframe, value: Placement): Placement {
+  const shift = (
+    old: number,
+    size: number,
+    from: number,
+    to: number,
+    at: number,
+  ) => round((old * from) / to + (at / to) * (1 - size));
+  return {
+    ...value,
+    x: shift(value.x, value.width, how.from.width, how.to.width, how.at.x),
+    y: shift(value.y, value.height, how.from.height, how.to.height, how.at.y),
+  };
+}
+
 /** How much a length given as a share of `side` grows (or shrinks) as a number. */
 function lengthScale(how: Reframe, side: 'short' | 'long' | 'width') {
   const measure =
@@ -79,8 +101,11 @@ export function reframeValue(
         ? round(value * lengthScale(how, spec.of))
         : value;
     case 'rect':
-    case 'transform':
       return box(how, value as Rect);
+    case 'transform':
+      return spec.frame
+        ? frameBox(how, value as Placement)
+        : box(how, value as Rect);
     case 'line': {
       const line = value as Line;
       const start = point(how, line.x1, line.y1);

@@ -22,6 +22,7 @@ export const board = defineLayer({
   props: {
     placement: prop.transform({
       label: 'Transform',
+      frame: true,
       hint: 'Moves, scales, turns, slants or bends everything on this layer as one picture, as a smart object. The whole picture when untouched.',
       default: FULL_PLACEMENT,
     }),
