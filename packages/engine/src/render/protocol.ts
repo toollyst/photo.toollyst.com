@@ -19,6 +19,9 @@ export type SourceInfo = Size & {
   file?: Blob;
 };
 
+/** A board inside another, as a step on it carries it (`StepJob.nested`). */
+export type NestedBoard = { board: string; boardFrom?: 'below' };
+
 /**
  * One step as the worker sees it: an ordered list of layers. Steps of one
  * board share `board`; the first holds the board's own `board` layer.
@@ -33,6 +36,12 @@ export type StepJob = {
    * its steps change everything below (an adjustment layer).
    */
   boardFrom?: 'below';
+  /**
+   * The boards inside `board` the step is on, outermost first (a layer in
+   * a layer): each draws on the one around it, as `board` draws on the
+   * picture. The first step of each holds its own `board` layer.
+   */
+  nested?: NestedBoard[];
   /**
    * What a clipping mask (`mask: 'layer'`) of this step's layers clips by:
    * the steps that draw it, by the id the mask names. Carried in the job so
