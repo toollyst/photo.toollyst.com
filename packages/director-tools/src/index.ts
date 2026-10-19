@@ -25,6 +25,7 @@ export type {
   Taken,
   UndoHistory,
   WindowPorts,
+  WorkSyncing,
 } from './document/deps';
 export { createDocumentProvider } from './document/provider';
 export { createFilesProvider, type FilesDeps } from './files/provider';

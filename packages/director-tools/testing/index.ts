@@ -20,6 +20,7 @@ import {
   type PhotoInfo,
   placedItems,
   type Snapshot,
+  type SyncPart,
   setArtboards,
   settle,
 } from '@photo/doc';
@@ -148,6 +149,8 @@ export type MemoryWindow = DocumentDeps &
      * find (`lost`) makes the app ask the person.
      */
     recent: (RecentWork & { lost?: boolean })[];
+    /** Every sync of settings into kept works, in order. */
+    syncedWorks: { from: string; workIds: string[]; parts: SyncPart[] }[];
   };
 
 type History = { past: PhotoDocument[]; future: PhotoDocument[] };
@@ -292,6 +295,16 @@ export function createMemoryWindow(
         } else missing.push(id);
       }
       return { changed, missing };
+    },
+    syncedWorks: [],
+    async syncWorks(_context, from, workIds, parts) {
+      window.syncedWorks.push({ from, workIds, parts });
+      const known = (id: string) =>
+        window.recent.some((each) => each.id === id);
+      return {
+        changed: workIds.filter(known),
+        missing: workIds.filter((id) => !known(id)),
+      };
     },
     async metadata(_context, id) {
       const work = window.recent.find((each) => each.id === id);

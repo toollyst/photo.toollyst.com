@@ -44,6 +44,7 @@ import {
   setAutoSync,
   shortenMiddle,
   svgAssets,
+  syncWorkSettings,
   usePhotoStore,
   useProposalStore,
   virtualCopy,
@@ -270,6 +271,18 @@ const documentDeps: DocumentDeps = {
       toast.add({
         title: `${context.caller.client.name} described ${done.changed.length === 1 ? 'a photo' : `${done.changed.length} photos`}`,
         description: 'Stars, flags, labels, keywords or text changed.',
+      });
+    }
+    return done;
+  },
+  // Settings synced into works that aren't open change their saved
+  // settings at once (no undo), so the person is told.
+  async syncWorks(context, fromId, workIds, parts) {
+    const done = await syncWorkSettings(fromId, workIds, parts);
+    if (done.changed.length) {
+      toast.add({
+        title: `${context.caller.client.name} synced settings into ${done.changed.length === 1 ? 'a work' : `${done.changed.length} works`} in Recent`,
+        description: `From ${shortenMiddle(usePhotoStore.getState().photos[fromId]?.name ?? '')}.`,
       });
     }
     return done;

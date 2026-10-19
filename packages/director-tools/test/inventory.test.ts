@@ -144,6 +144,11 @@ const CAPABILITIES: {
     names: ['to', 'only', '"white-balance"', '"tone"', '"crop"', '"layers"'],
   },
   {
+    what: 'sync chosen settings into works in Recent that aren’t open',
+    tool: 'copy_to_all_photos',
+    names: ['workId', 'list_recent'],
+  },
+  {
     what: 'match other photos’ exposure to one’s brightness, as Lightroom does',
     tool: 'copy_to_all_photos',
     names: ['action', '"match_exposures"'],

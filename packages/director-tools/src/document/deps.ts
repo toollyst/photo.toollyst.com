@@ -15,6 +15,7 @@ import type {
   PhotoInfo,
   PhotoPorts,
   Snapshot,
+  SyncPart,
 } from '@photo/doc';
 
 /** An open photo, as a call sees it. */
@@ -249,6 +250,23 @@ export type AutoSyncing = {
   setAutoSync(context: ToolContext, sync: AutoSync | null): void;
 };
 
+/**
+ * Lightroom's Sync Settings into works kept in Recent that aren't open:
+ * their saved settings changed at once, without opening them (no undo).
+ */
+export type WorkSyncing = {
+  /**
+   * The parts chosen of an open photo's settings into kept works; which
+   * changed and which are no work.
+   */
+  syncWorks(
+    context: ToolContext,
+    fromId: string,
+    workIds: string[],
+    parts: SyncPart[],
+  ): Promise<{ changed: string[]; missing: string[] }>;
+};
+
 /** Everything the document's tools take from the window. */
 export type DocumentDeps = Editing &
   UndoHistory &
@@ -256,4 +274,5 @@ export type DocumentDeps = Editing &
   RecentWorks &
   Library &
   WindowPorts &
-  AutoSyncing;
+  AutoSyncing &
+  WorkSyncing;
