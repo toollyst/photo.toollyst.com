@@ -1,5 +1,4 @@
 export { addLayer } from './lib/add-layer';
-export { addInstance } from './lib/instance';
 export {
   continuePath,
   drawPath,
@@ -7,6 +6,7 @@ export {
   paintStroke,
   placeText,
 } from './lib/draw';
+export { addInstance } from './lib/instance';
 export {
   placePictureFile,
   placePictureFromPicker,

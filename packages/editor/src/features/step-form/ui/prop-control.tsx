@@ -5,6 +5,7 @@ import {
   type ColorStop,
   type Curve,
   FULL_RECT,
+  gradientStops,
   type Line,
   type Lut,
   type NumberProp,
@@ -12,7 +13,9 @@ import {
   type Placement,
   type PropSpec,
   type Rect,
+  resolveEntry,
   type SelectProp,
+  type StoredEntry,
   type Stroke,
   type WidthPoint,
 } from '@photo/engine';
@@ -431,6 +434,69 @@ function ArtboardsControl({ id, value }: { id: string; value: Artboard[] }) {
   );
 }
 
+/**
+ * An object's more fills and outlines, top first, as Illustrator's
+ * Appearance panel lists them: each one's paint, what it is, its width
+ * and how it shows. Read only until a screen is designed for them.
+ */
+function AppearanceControl({
+  id,
+  value,
+}: {
+  id: string;
+  value: StoredEntry[];
+}) {
+  const t = useT();
+  const entries = value.flatMap((stored) => resolveEntry(stored) ?? []);
+  if (!entries.length) {
+    return (
+      <output id={id} className="text-xs text-muted-foreground">
+        {t('None')}
+      </output>
+    );
+  }
+  return (
+    <ul id={id} className="grid grid-cols-1 gap-1 text-xs">
+      {entries.map((entry, index) => {
+        const stops = gradientStops(entry.color, entry.stops, entry.end)
+          .map((stop) => `${stop.color} ${stop.at * 100}%`)
+          .join(', ');
+        const paint =
+          entry.paint === 'color'
+            ? entry.color
+            : entry.paint === 'radial'
+              ? `radial-gradient(${stops})`
+              : `linear-gradient(${entry.angle + 90}deg, ${stops})`;
+        const notes = [
+          entry.type === 'stroke' ? `${entry.width}%` : null,
+          entry.opacity < 100 ? `${entry.opacity}%` : null,
+          entry.behind ? t('Behind') : null,
+          entry.hidden ? t('Hidden') : null,
+        ].filter(Boolean);
+        return (
+          <li
+            // biome-ignore lint/suspicious/noArrayIndexKey: entries are kept in order
+            key={index}
+            className="flex items-center justify-between gap-2 whitespace-nowrap"
+          >
+            <span className="flex items-center gap-1.5">
+              <span
+                aria-hidden
+                className="size-3 shrink-0 rounded-sm border border-border"
+                style={{ background: paint }}
+              />
+              {t(entry.type === 'fill' ? 'Fill' : 'Outline')}
+            </span>
+            <span className="text-muted-foreground tabular-nums">
+              {notes.join(' · ')}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** Width points, as the Width tool sets them: each place and its width. */
 function WidthsControl({ id, value }: { id: string; value: WidthPoint[] }) {
   const t = useT();
@@ -509,6 +575,7 @@ const UNDER = new Set<PropSpec['type']>([
   'lut',
   'stops',
   'widths',
+  'appearance',
   'asset',
   'landmarks',
   'artboards',
@@ -682,6 +749,11 @@ export function PropControl({
           <WidthsControl
             id={id}
             value={Array.isArray(value) ? (value as WidthPoint[]) : []}
+          />
+        ) : spec.type === 'appearance' ? (
+          <AppearanceControl
+            id={id}
+            value={Array.isArray(value) ? (value as StoredEntry[]) : []}
           />
         ) : spec.type === 'asset' ? (
           <AssetControl id={id} />
