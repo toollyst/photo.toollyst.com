@@ -25,7 +25,7 @@ describe('recolorSteps', () => {
     const shape = layered(EMPTY, 'layer:shape', {
       values: {
         fill: '#ff0000',
-        fillStyle: 'linear',
+        fillStyle: 'gradient',
         fillEnd: '#0000ff',
         fillStops: [{ at: 50, color: '#ff0000' }],
       },
@@ -48,5 +48,23 @@ describe('recolorSteps', () => {
       color: '#00ff00',
     });
     expect(recolorSteps(all, [], { map })).toBeNull();
+  });
+
+  it('leaves colors a layer doesn’t use now, a style turned off', () => {
+    const board = layered(EMPTY, 'layer:board');
+    const styled = (overlay: boolean) => ({
+      ...board.photo,
+      steps: board.photo.steps.map((step) => ({
+        ...step,
+        values: {
+          ...step.values,
+          styleOverlay: overlay,
+          styleOverlayColor: '#ff0000',
+        },
+      })),
+    });
+    const map = [{ from: '#ff0000', to: '#00ff00' }];
+    expect(recolorSteps(styled(false), [], { map })).toBeNull();
+    expect(recolorSteps(styled(true), [], { map })?.result).toEqual([board.id]);
   });
 });

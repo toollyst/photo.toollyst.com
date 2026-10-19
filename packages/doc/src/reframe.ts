@@ -2,6 +2,7 @@ import {
   type Area,
   type AreaShape,
   editRequest,
+  type FieldPin,
   getLayerSpec,
   type Line,
   layerSchema,
@@ -114,6 +115,11 @@ export function reframeValue(
       return spec.whole
         ? mapPath(value as PathData, (p: PathXY) => point(how, p.x, p.y))
         : value;
+    case 'pins':
+      return (value as FieldPin[]).map((pin) => ({
+        ...pin,
+        ...point(how, pin.x, pin.y),
+      }));
     case 'landmarks': {
       // x, y pairs in 0–1 of the picture, as a model found them.
       const points = value as number[];

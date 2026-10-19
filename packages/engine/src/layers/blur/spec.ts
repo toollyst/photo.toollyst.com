@@ -12,7 +12,7 @@ export const blur = defineLayer({
   kind: 'blur',
   label: 'Blur',
   description:
-    'Softens the image, everywhere or only inside or outside a frame: an even blur, or Photoshop’s motion, spin, zoom, surface, lens, tilt-shift and iris blurs.',
+    'Softens the image, everywhere or only inside or outside a frame: an even blur, or Photoshop’s motion, spin, zoom, surface, lens, tilt-shift, iris, field and path blurs.',
   role: 'pixel',
   props: {
     method: prop.select({
@@ -28,6 +28,8 @@ export const blur = defineLayer({
         { value: 'lens', label: 'Lens' },
         { value: 'tilt-shift', label: 'Tilt-shift' },
         { value: 'iris', label: 'Iris' },
+        { value: 'field', label: 'Field' },
+        { value: 'path', label: 'Path' },
       ],
     }),
     radius: prop.number({
@@ -47,6 +49,7 @@ export const blur = defineLayer({
         'lens',
         'tilt-shift',
         'iris',
+        'field',
       ),
     }),
     angle: prop.number({
@@ -69,7 +72,7 @@ export const blur = defineLayer({
       step: 0.1,
       unit: '%',
       slider: true,
-      visible: method('motion'),
+      visible: method('motion', 'path'),
     }),
     spin: prop.number({
       label: 'Spin',
@@ -169,6 +172,33 @@ export const blur = defineLayer({
       max: 255,
       slider: true,
       visible: method('lens'),
+    }),
+    pins: prop.pins({
+      label: 'Pins',
+      hint: 'Places on the picture, each with its blur in % of the strength; between them the blur passes smoothly.',
+      default: [{ x: 0.5, y: 0.5, blur: 100 }],
+      visible: method('field'),
+    }),
+    path: prop.path({
+      label: 'Motion path',
+      whole: true,
+      hint: 'Lines the motion follows, in 0–1 units of the whole picture.',
+      default: [
+        {
+          closed: false,
+          points: [
+            { x: 0.2, y: 0.5 },
+            { x: 0.8, y: 0.5 },
+          ],
+        },
+      ],
+      visible: method('path'),
+    }),
+    centered: prop.boolean({
+      label: 'Centered',
+      hint: 'Smear both ways along the path, not only behind.',
+      default: true,
+      visible: method('path'),
     }),
     ...REGION_PROPS,
   },

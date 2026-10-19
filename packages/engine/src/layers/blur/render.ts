@@ -1,4 +1,9 @@
-import { irisMask, mixByMask, tiltShiftMask } from '../../filters/blur-gallery';
+import {
+  fieldMask,
+  irisMask,
+  mixByMask,
+  tiltShiftMask,
+} from '../../filters/blur-gallery';
 import {
   boxBlurPlanes,
   lensBlur,
@@ -7,6 +12,7 @@ import {
   surfaceBlur,
   zoomBlur,
 } from '../../filters/blurs';
+import { pathBlur } from '../../filters/path-blur';
 import { fromPlanes, type Planes, toPlanes } from '../../filters/planes';
 import { blurCanvas } from '../../render/blur';
 import { createCanvas, withPixels } from '../../render/canvas';
@@ -31,6 +37,13 @@ function blurPlanes(planes: Planes, props: Props): Planes {
       return spinBlur(planes, cx, cy, props.spin);
     case 'zoom':
       return zoomBlur(planes, cx, cy, 1 + props.zoom / 100);
+    case 'path':
+      return pathBlur(
+        planes,
+        props.path,
+        (short * props.distance) / 100,
+        props.centered,
+      );
     case 'surface':
       return surfaceBlur(planes, radius, props.edges);
     case 'lens':
@@ -56,7 +69,7 @@ function readPixels(source: Source): Uint8ClampedArray {
 /** Copies blurred to a quarter, half, three quarters and all of the strength. */
 const GALLERY_LEVELS = 4;
 
-/** Tilt-shift and iris: sharp in a zone, blurred more away from it. */
+/** Tilt-shift, iris and field: sharp in places, blurred more in others. */
 function blurGallery(input: Source, props: Props) {
   const { width, height } = input;
   const short = Math.min(width, height);
@@ -73,14 +86,20 @@ function blurGallery(input: Source, props: Props) {
     angle: props.angle,
   };
   const mask =
-    props.method === 'iris'
-      ? irisMask(width, height, zone, props.stretch / 100)
-      : tiltShiftMask(width, height, zone);
+    props.method === 'field'
+      ? fieldMask(width, height, props.pins)
+      : props.method === 'iris'
+        ? irisMask(width, height, zone, props.stretch / 100)
+        : tiltShiftMask(width, height, zone);
   return withPixels(input, (data) => data.set(mixByMask(levels, mask)));
 }
 
 export const renderBlur: LayerRenderer<typeof blur.props> = (input, props) => {
-  if (props.method === 'tilt-shift' || props.method === 'iris') {
+  if (
+    props.method === 'tilt-shift' ||
+    props.method === 'iris' ||
+    props.method === 'field'
+  ) {
     return withinRegion(input, blurGallery(input, props), props);
   }
   if (!props.method || props.method === 'gaussian') {

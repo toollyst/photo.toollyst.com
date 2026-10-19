@@ -107,8 +107,8 @@ const DIAGONAL = [
   {
     closed: false,
     points: [
-      { x: 0, y: 1 },
-      { x: 1, y: 0 },
+      { x: 0, y: 1, in: null, out: null },
+      { x: 1, y: 0, in: null, out: null },
     ],
   },
 ];

@@ -3,6 +3,7 @@ import { CURVE_CHANNELS, normalizeCurve } from '../core/curve';
 import { clamp, clampPlacement, clampRect, FULL_RECT } from '../core/geometry';
 import { LUT_BYTES } from '../core/lut';
 import { type ColorStop, normalizeStops } from '../core/paint-geometry';
+import { type FieldPin, normalizePins } from '../core/pins';
 import { MAX_STROKES, normalizeStroke } from '../core/stroke';
 import type {
   Artboard,
@@ -128,6 +129,12 @@ export type AppearanceProp = Base<StoredEntry[]> & {
   of?: 'short';
 };
 
+/**
+ * Places on the picture, each with an amount (`FieldPin`: 0–1 of the whole
+ * picture, 0–100 %), as Field Blur's pins set its blur.
+ */
+export type PinsProp = Base<FieldPin[]> & { type: 'pins' };
+
 /** Other photos in the workspace, by id, in order. */
 export type PhotosProp = Base<string[]> & {
   type: 'photos';
@@ -187,6 +194,7 @@ export type PropSpec =
   | StopsProp
   | WidthsProp
   | AppearanceProp
+  | PinsProp
   | TextProp
   | PhotosProp
   | AssetProp
@@ -223,17 +231,19 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                           ? WidthPoint[]
                           : P extends AppearanceProp
                             ? StoredEntry[]
-                            : P extends TextProp
-                              ? string
-                              : P extends PhotosProp
-                                ? string[]
-                                : P extends AssetProp
-                                  ? string
-                                  : P extends LandmarksProp
-                                    ? number[]
-                                    : P extends ArtboardsProp
-                                      ? Artboard[]
-                                      : never;
+                            : P extends PinsProp
+                              ? FieldPin[]
+                              : P extends TextProp
+                                ? string
+                                : P extends PhotosProp
+                                  ? string[]
+                                  : P extends AssetProp
+                                    ? string
+                                    : P extends LandmarksProp
+                                      ? number[]
+                                      : P extends ArtboardsProp
+                                        ? Artboard[]
+                                        : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -284,6 +294,10 @@ export const prop = {
   }),
   appearance: (spec: Omit<AppearanceProp, 'type'>): AppearanceProp => ({
     type: 'appearance',
+    ...spec,
+  }),
+  pins: (spec: Omit<PinsProp, 'type'>): PinsProp => ({
+    type: 'pins',
     ...spec,
   }),
   text: (spec: Omit<TextProp, 'type'>): TextProp => ({ type: 'text', ...spec }),
@@ -418,6 +432,8 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       return Array.isArray(value) ? normalizeWidthPoints(value) : spec.default;
     case 'appearance':
       return Array.isArray(value) ? normalizeAppearance(value) : spec.default;
+    case 'pins':
+      return Array.isArray(value) ? normalizePins(value) : spec.default;
     case 'photos':
       return Array.isArray(value)
         ? value.filter((id) => typeof id === 'string').slice(0, spec.max)

@@ -11,7 +11,7 @@ export const stylize = defineLayer({
   kind: 'stylize',
   label: 'Stylize',
   description:
-    'Photoshop’s Stylize filters: emboss, find edges, solarize, oil paint, diffuse, wind, tiles and trace contour.',
+    'Photoshop’s Stylize filters: emboss, find edges, solarize, oil paint, diffuse, wind, tiles, trace contour and extrude.',
   role: 'pixel',
   props: {
     method: prop.select({
@@ -26,6 +26,7 @@ export const stylize = defineLayer({
         { value: 'wind', label: 'Wind' },
         { value: 'tiles', label: 'Tiles' },
         { value: 'contour', label: 'Trace contour' },
+        { value: 'extrude', label: 'Extrude' },
       ],
     }),
     diffuse: prop.select({
@@ -148,6 +149,57 @@ export const stylize = defineLayer({
       unit: 'px',
       slider: true,
       visible: method('oil'),
+    }),
+    extrude: prop.select({
+      label: 'Type',
+      default: 'blocks',
+      options: [
+        { value: 'blocks', label: 'Blocks' },
+        { value: 'pyramids', label: 'Pyramids' },
+      ],
+      visible: method('extrude'),
+    }),
+    blockSize: prop.number({
+      label: 'Size',
+      hint: 'Each block’s side.',
+      default: 30,
+      min: 2,
+      max: 255,
+      unit: 'px',
+      slider: true,
+      visible: method('extrude'),
+    }),
+    depth: prop.number({
+      label: 'Depth',
+      hint: 'How high the highest block rises.',
+      default: 30,
+      min: 1,
+      max: 255,
+      unit: 'px',
+      slider: true,
+      visible: method('extrude'),
+    }),
+    depthBy: prop.select({
+      label: 'Depth by',
+      default: 'random',
+      options: [
+        { value: 'random', label: 'Random' },
+        { value: 'level', label: 'Level-based' },
+      ],
+      visible: method('extrude'),
+    }),
+    solid: prop.boolean({
+      label: 'Solid front faces',
+      hint: 'Each block’s face in its one color, not its piece of the picture.',
+      default: false,
+      visible: (values) =>
+        method('extrude')(values) && values.extrude !== 'pyramids',
+    }),
+    maskIncomplete: prop.boolean({
+      label: 'Mask incomplete blocks',
+      hint: 'Blocks the edge cuts stay flat.',
+      default: false,
+      visible: method('extrude'),
     }),
   },
 });

@@ -361,3 +361,63 @@ test('the filter gallery stamps in ink on paper and leads stained glass', async 
   expect(seen).toContain('0,255,0');
   expect(seen).toContain('0,0,0');
 });
+
+test('a field blur blurs by its pins, a path blur follows its path', async ({
+  page,
+}) => {
+  await block(page);
+  const edge: [number, number] = [0.445, 0.5];
+  const { stepId } = await addLayer(page, 'layer:blur', {
+    method: 'field',
+    radius: 3,
+    pins: [{ x: 0.5, y: 0.5, blur: 0 }],
+  });
+  expect((await colorsAt(page, [edge]))[0]).toEqual([0, 0, 0]);
+  await setValues(page, stepId as string, {
+    pins: [{ x: 0.5, y: 0.5, blur: 100 }],
+  });
+  expect((await colorsAt(page, [edge]))[0][0]).toBeGreaterThan(10);
+  // Along a line down: the block runs up and down, not across.
+  await setValues(page, stepId as string, {
+    method: 'path',
+    distance: 20,
+    centered: true,
+    path: [
+      {
+        closed: false,
+        points: [
+          { x: 0.5, y: 0, in: null, out: null },
+          { x: 0.5, y: 1, in: null, out: null },
+        ],
+      },
+    ],
+  });
+  const [above, right] = await colorsAt(page, [
+    [0.5, 0.25],
+    [0.5625, 0.5],
+  ]);
+  expect(above[0]).toBeGreaterThan(10);
+  expect(right).toEqual([0, 0, 0]);
+});
+
+test('extrude raises pyramids of shaded faces and blocks with sides', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 200, 200, '#c81414');
+  const { stepId } = await addLayer(page, 'layer:stylize', {
+    method: 'extrude',
+    extrude: 'pyramids',
+    blockSize: 40,
+    depth: 60,
+  });
+  const grid = Array.from({ length: 100 }, (_, i) => [
+    ((i % 10) + 0.5) / 10,
+    (Math.floor(i / 10) + 0.5) / 10,
+  ]) as [number, number][];
+  const shades = new Set((await colorsAt(page, grid)).map(([r]) => r));
+  expect(shades.size).toBeGreaterThanOrEqual(3);
+  await setValues(page, stepId as string, { extrude: 'blocks', solid: true });
+  const sides = (await colorsAt(page, grid)).filter(([r]) => r < 190);
+  expect(sides.length).toBeGreaterThan(0);
+});

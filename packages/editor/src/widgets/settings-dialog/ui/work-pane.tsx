@@ -44,7 +44,7 @@ function KeepWork() {
           {kept && count > 0 ? (
             <span className="text-faint">
               {' · '}
-              {asking === 1
+              {count === 1
                 ? t('1 work')
                 : t('{count} works', { count: String(count) })}
             </span>

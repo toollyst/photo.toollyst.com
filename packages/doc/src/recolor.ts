@@ -155,8 +155,15 @@ export function recolorSteps(
     if (!spec) return step;
     const schema = layerSchema(spec);
     let values = step.values;
+    const full = {
+      ...Object.fromEntries(
+        Object.entries(schema).map(([key, prop]) => [key, prop.default]),
+      ),
+      ...step.values,
+    };
     for (const [key, prop] of Object.entries(schema)) {
-      if (!(key in values)) continue;
+      // A color the layer doesn't use now (a style turned off) stays.
+      if (!(key in values) || prop.visible?.(full) === false) continue;
       const next = recolored(values[key], prop.type, change);
       if (JSON.stringify(next) === JSON.stringify(values[key])) continue;
       values = { ...values, [key]: next };

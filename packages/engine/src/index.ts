@@ -153,6 +153,7 @@ export {
   type Piece,
   piecesOf,
 } from './core/pieces';
+export { type FieldPin, MAX_PINS } from './core/pins';
 export {
   applyHomography,
   cornersOnImage,

@@ -453,8 +453,16 @@ export const engine: Messages = {
 
   // blur
   Blur: '블러',
-  'Softens the image, everywhere or only inside or outside a frame: an even blur, or Photoshop’s motion, spin, zoom, surface, lens, tilt-shift and iris blurs.':
-    '이미지를 흐리게 합니다. 전체나 틀의 안·밖만, 고르게 흐리거나 포토샵의 동작·회전·확대·표면·렌즈·틸트-시프트·조리개 흐림으로.',
+  'Softens the image, everywhere or only inside or outside a frame: an even blur, or Photoshop’s motion, spin, zoom, surface, lens, tilt-shift, iris, field and path blurs.':
+    '이미지를 흐리게 합니다. 전체나 틀의 안·밖만, 고르게 흐리거나 포토샵의 동작·회전·확대·표면·렌즈·틸트-시프트·조리개·필드·패스 흐림으로.',
+  Field: '필드',
+  'Places on the picture, each with its blur in % of the strength; between them the blur passes smoothly.':
+    '그림 위의 자리마다 흐림(강도에 대한 %)을 정합니다. 그 사이는 흐림이 부드럽게 이어집니다.',
+  'Motion path': '모션 패스',
+  'Lines the motion follows, in 0–1 units of the whole picture.':
+    '움직임이 따라가는 선입니다. 그림 전체에 대한 0–1 단위입니다.',
+  'Smear both ways along the path, not only behind.':
+    '패스를 따라 뒤로만이 아니라 양쪽으로 번지게 합니다.',
   'Tilt-shift': '틸트-시프트',
   Iris: '조리개',
   'Sharp zone': '선명한 영역',
@@ -1209,8 +1217,22 @@ export const engine: Messages = {
   'How far the waves move pixels, a share of the shorter side.':
     '물결이 픽셀을 옮기는 거리입니다. 짧은 변에 대한 비율입니다.',
   Stylize: '스타일화',
-  'Photoshop’s Stylize filters: emboss, find edges, solarize, oil paint, diffuse, wind, tiles and trace contour.':
-    '포토샵의 스타일화 필터: 엠보스, 가장자리 찾기, 솔라리제이션, 유화, 확산, 바람, 타일, 윤곽선 추적.',
+  'Photoshop’s Stylize filters: emboss, find edges, solarize, oil paint, diffuse, wind, tiles, trace contour and extrude.':
+    '포토샵의 스타일화 필터: 엠보스, 가장자리 찾기, 솔라리제이션, 유화, 확산, 바람, 타일, 윤곽선 추적, 돌출.',
+  Extrude: '돌출',
+  Blocks: '블록',
+  Pyramids: '피라미드',
+  'Each block’s side.': '블록 한 변의 길이입니다.',
+  Depth: '깊이',
+  'How high the highest block rises.': '가장 높은 블록이 솟는 높이입니다.',
+  'Depth by': '깊이 기준',
+  Random: '무작위',
+  'Level-based': '밝기 기준',
+  'Solid front faces': '단색 앞면',
+  'Each block’s face in its one color, not its piece of the picture.':
+    '블록의 앞면을 그 조각의 그림 대신 한 가지 색으로 칠합니다.',
+  'Mask incomplete blocks': '불완전한 블록 마스크',
+  'Blocks the edge cuts stay flat.': '가장자리에 잘린 블록은 솟지 않습니다.',
   Diffuse: '확산',
   Wind: '바람',
   Tiles: '타일',

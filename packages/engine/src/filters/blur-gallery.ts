@@ -1,3 +1,5 @@
+import type { FieldPin } from '../core/pins';
+
 /*
  * Photoshop's Blur Gallery, Tilt-Shift and Iris: sharp in a band (or an
  * ellipse) and blurred more the further from it, as a lens's shallow focus
@@ -96,6 +98,41 @@ export function mixByMask(
     const q = p * 4;
     for (let c = 0; c < 4; c++)
       out[q + c] = a[q + c] + (b[q + c] - a[q + c]) * t;
+  }
+  return out;
+}
+
+/**
+ * How blurred each pixel of a Field Blur is: between the pins, each pin's
+ * blur weighed by how near it is (by the inverse square of the distance,
+ * so the blur passes smoothly from pin to pin and is each pin's own at
+ * it). No pins: all sharp.
+ */
+export function fieldMask(
+  width: number,
+  height: number,
+  pins: readonly FieldPin[],
+): Float32Array {
+  const out = new Float32Array(width * height);
+  if (!pins.length) return out;
+  const short = Math.min(width, height);
+  const px = pins.map((pin) => pin.x * width);
+  const py = pins.map((pin) => pin.y * height);
+  const amount = pins.map((pin) => pin.blur / 100);
+  // Under a pixel of a tenth of the short side counts as on it.
+  const near = (short * 0.002) ** 2;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let sum = 0;
+      let weights = 0;
+      for (let k = 0; k < pins.length; k++) {
+        const d = (x + 0.5 - px[k]) ** 2 + (y + 0.5 - py[k]) ** 2;
+        const w = 1 / Math.max(near, d);
+        sum += amount[k] * w;
+        weights += w;
+      }
+      out[y * width + x] = sum / weights;
+    }
   }
   return out;
 }
