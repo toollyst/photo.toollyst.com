@@ -224,4 +224,6 @@ export const tools: Messages = {
   'Lighting effects': '조명 효과',
   'Merge photos': '사진 합치기',
   Panorama: '파노라마',
+  'Perspective crop': '원근 자르기',
+  'Content-aware scale': '내용 인식 비율',
 };

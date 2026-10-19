@@ -13,6 +13,7 @@ import { clouds } from './clouds/spec';
 import { collage } from './collage/spec';
 import { colorBalance } from './color-balance/spec';
 import { colorGrading } from './color-grading/spec';
+import { contentAwareScale } from './content-aware-scale/spec';
 import { crop } from './crop/spec';
 import { curve } from './curve/spec';
 import { cutout } from './cutout/spec';
@@ -50,6 +51,7 @@ import { paint } from './paint/spec';
 import { panorama } from './panorama/spec';
 import { path } from './path/spec';
 import { pdf } from './pdf/spec';
+import { perspectiveCrop } from './perspective-crop/spec';
 import { photoFilter } from './photo-filter/spec';
 import { pixelate } from './pixelate/spec';
 import { posterize } from './posterize/spec';
@@ -76,6 +78,7 @@ import { vignette } from './vignette/spec';
  */
 export const layerSpecs = {
   crop,
+  'content-aware-scale': contentAwareScale,
   transform,
   resize,
   upscale,
@@ -116,6 +119,7 @@ export const layerSpecs = {
   'lens-flare': lensFlare,
   lighting,
   panorama,
+  'perspective-crop': perspectiveCrop,
   stack,
   'high-pass': highPass,
   cutout,

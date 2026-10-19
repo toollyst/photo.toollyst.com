@@ -13,6 +13,7 @@ import { renderClouds } from './clouds/render';
 import { renderCollage } from './collage/render';
 import { renderColorBalance } from './color-balance/render';
 import { renderColorGrading } from './color-grading/render';
+import { renderContentAwareScale } from './content-aware-scale/render';
 import { renderCrop } from './crop/render';
 import { renderCurve } from './curve/render';
 import { renderCutout } from './cutout/render';
@@ -51,6 +52,7 @@ import { renderPaint } from './paint/render';
 import { renderPanorama } from './panorama/render';
 import { renderPath } from './path/render';
 import { renderPdf } from './pdf/render';
+import { renderPerspectiveCrop } from './perspective-crop/render';
 import { renderPhotoFilter } from './photo-filter/render';
 import { renderPixelate } from './pixelate/render';
 import { renderPosterize } from './posterize/render';
@@ -75,6 +77,7 @@ export const renderers: {
   [K in LayerKind]: LayerRenderer<(typeof layerSpecs)[K]['props']>;
 } = {
   crop: renderCrop,
+  'content-aware-scale': renderContentAwareScale,
   transform: renderTransform,
   resize: renderResize,
   upscale: renderUpscale,
@@ -121,6 +124,7 @@ export const renderers: {
   'lens-flare': renderLensFlare,
   lighting: renderLighting,
   panorama: renderPanorama,
+  'perspective-crop': renderPerspectiveCrop,
   stack: renderStack,
   'high-pass': renderHighPass,
   cutout: renderCutout,

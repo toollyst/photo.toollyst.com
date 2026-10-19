@@ -1277,4 +1277,23 @@ export const engine: Messages = {
     '원근은 곧은 선을 곧게 지켜 몇 장을 이을 때 좋습니다. 원통형은 넓게 돌려 찍은 사진의 끝이 늘어나지 않게 감쌉니다. 위치 변경은 사진을 옮기기만 합니다. 자동은 너무 넓지 않으면 원근을 고릅니다.',
   'Finding where the photos meet…': '사진이 만나는 곳을 찾는 중…',
   'Stitching…': '잇는 중…',
+  'Perspective crop': '원근 자르기',
+  'Crops to four corners and makes them a straight rectangle: a sign, a page or a painting shot from the side, as seen face on.':
+    '네 모서리로 자르고 곧은 사각형으로 폅니다: 옆에서 찍은 간판·종이·그림을 정면에서 본 것처럼 만듭니다.',
+  'Top edge': '위 가장자리',
+  'From the top left corner to the top right one.':
+    '왼쪽 위 모서리에서 오른쪽 위 모서리까지.',
+  'Bottom edge': '아래 가장자리',
+  'From the bottom left corner to the bottom right one.':
+    '왼쪽 아래 모서리에서 오른쪽 아래 모서리까지.',
+  'Free takes the shape the corners have; any ratio written as width:height works, e.g. 210:297 for A4.':
+    '자유는 모서리가 이루는 모양 그대로입니다. 너비:높이로 쓴 비율은 무엇이든 됩니다(예: A4는 210:297).',
+  'Content-aware scale': '내용 인식 비율',
+  'Makes the picture narrower, wider, shorter or taller by taking out or doubling its least important parts, so people and things keep their shape while the sky, sea or wall around them gives.':
+    '덜 중요한 부분을 빼거나 늘려 사진을 좁히거나 넓히고 낮추거나 높입니다. 사람과 물체는 모양을 지키고 둘레의 하늘·바다·벽이 줄어들거나 늘어납니다.',
+  'How much of the change is content-aware; the rest scales everything alike.':
+    '바뀌는 크기 중 내용을 보고 바꿀 몫입니다. 나머지는 모두 같게 늘리거나 줄입니다.',
+  'Protect skin tones': '피부 톤 보호',
+  'Keeps people whole.': '사람을 그대로 지킵니다.',
+  'Finding what can give…': '줄이거나 늘릴 곳을 찾는 중…',
 };
