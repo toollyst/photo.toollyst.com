@@ -1,4 +1,5 @@
 import {
+  clamp,
   type FormValues,
   GOOGLE_FONTS,
   type PathData,
@@ -7,6 +8,7 @@ import {
   reverseSubpath,
   type Size,
   type Subpath,
+  WARP_STYLES,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
@@ -179,6 +181,26 @@ function oneStyle(text: PsdText): boolean {
   return runs.every((run) => look(run.style) === look(runs[0].style));
 }
 
+/**
+ * Photoshop's Warp Text as a text layer's warp values: its styles are the
+ * text layer's, by the same names. None for no warp; null for a warp it
+ * doesn't have (a custom mesh).
+ */
+function warpFromPsd(warp: PsdText['warp']): FormValues | null {
+  if (!warp?.style || warp.style === 'none') return {};
+  const style = warp.style.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+  if (!(WARP_STYLES as readonly string[]).includes(style)) return null;
+  const share = (n: number | undefined) =>
+    Math.round(clamp(Number(n) || 0, -100, 100));
+  return {
+    warp: style,
+    warpBend: share(warp.value),
+    warpHorizontal: share(warp.perspective),
+    warpVertical: share(warp.perspectiveOther),
+    warpAxis: warp.rotate === 'vertical' ? 'vertical' : 'horizontal',
+  };
+}
+
 /** The 1–40 % a text layer's size can be. */
 const SIZES = [1, 40];
 
@@ -192,11 +214,8 @@ function textOf(
   file: Size,
 ): { values: FormValues } | { reason: string } {
   const style = text.styleRuns?.[0]?.style ?? text.style ?? {};
-  if (
-    (text.warp?.style && text.warp.style !== 'none') ||
-    text.textPath ||
-    text.orientation === 'vertical'
-  ) {
+  const warp = warpFromPsd(text.warp);
+  if (!warp || text.textPath || text.orientation === 'vertical') {
     return { reason: 'warped, vertical or path text (as pixels)' };
   }
   if (!oneStyle(text)) return { reason: 'text with mixed styles (as pixels)' };
@@ -264,6 +283,7 @@ function textOf(
     },
     file,
   );
+  Object.assign(values, warp);
   const [left, top, right, bottom] = text.boxBounds ?? [];
   if (text.shapeType !== 'box' || right === undefined) return { values };
   // A box text keeps its box: its lines break at its width.
