@@ -3,6 +3,7 @@ import {
   getLayerSpec,
   hasHeavyLayer,
   layerKindOf,
+  layerReads,
   materialize,
   photoRefs,
   type StepJob,
@@ -23,8 +24,8 @@ export function stepRefs(steps: Step[]): string[] {
 /**
  * A step as the render worker sees it. `enabled` is false when it or its
  * group (or a layer that group is in) is bypassed. With the photo's
- * `steps`, a clipping mask carries what it clips by, and an instance the
- * layer it draws again (`aloneJobs`); `seen` are the ids already being
+ * `steps`, a clipping mask carries what it clips by, an instance the
+ * layer it draws again, and a brush its artwork (`aloneJobs`); `seen` are the ids already being
  * resolved, so clips that name each other end. `below` draws it as part of
  * that layer alone: only the layers inside that one count.
  */
@@ -41,16 +42,9 @@ export function jobOf(
   const clips: Record<string, StepJob[]> = {};
   if (photo.steps) {
     const own = new Set([...seen, step.id]);
-    for (const layer of layers) {
-      // What it clips by, or the layer an instance draws again.
-      const by =
-        layer.kind === 'instance'
-          ? layer.props.of
-          : layer.props.mask === 'layer'
-            ? layer.props.maskLayer
-            : undefined;
-      if (typeof by !== 'string') continue;
-      if (!by || own.has(by) || by in clips) continue;
+    // What it clips by, the layer an instance draws again, a brush's artwork.
+    for (const by of layers.flatMap(layerReads)) {
+      if (own.has(by) || by in clips) continue;
       const jobs = aloneJobs({ steps: photo.steps, groups: photo.groups }, by, {
         seen: new Set([...own, by]),
       });

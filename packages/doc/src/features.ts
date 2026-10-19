@@ -16,7 +16,12 @@ import { isBendable } from './distort';
 import type { PhotoDocument, Step } from './document';
 import { photoFields } from './edit';
 import { INSTANCE_TOOL } from './instance';
-import { hasLiveOutline, takesEffects, takesEnvelope } from './live-effects';
+import {
+  hasLiveOutline,
+  isBrushed,
+  takesEffects,
+  takesEnvelope,
+} from './live-effects';
 import { isStrokedStep } from './path-ops';
 import { pathStepOf } from './path-points';
 import { isCombinable, isShapeStep, outlineOf } from './paths';
@@ -492,11 +497,12 @@ const EDITS: readonly Feature[] = [
   {
     id: 'expand-appearance',
     name: 'Expand appearance',
-    description: 'Its live effects and envelope as plain paths.',
+    description: 'Its live effects, envelope and brush as plain paths.',
     on: 'shape',
     group: 'path',
     use: 'edit',
-    applies: (photo, { shape }) => hasLiveOutline(stepOf(photo, shape)),
+    applies: (photo, { shape }) =>
+      hasLiveOutline(stepOf(photo, shape)) || isBrushed(stepOf(photo, shape)),
   },
   // A layer.
   {

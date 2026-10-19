@@ -122,18 +122,6 @@ function piece(points: PathXY[]): Subpath | null {
   return { closed: true, points: size > 0 ? points : points.reverse() };
 }
 
-/** Points on a circle around `center`, from angle `from` turning by `turn`. */
-function arc(center: PathXY, radius: number, from: number, turn: number) {
-  const steps = Math.max(1, Math.ceil(Math.abs(turn) / ARC_STEP));
-  return Array.from({ length: steps + 1 }, (_, i) => {
-    const angle = from + (turn * i) / steps;
-    return {
-      x: center.x + radius * Math.cos(angle),
-      y: center.y + radius * Math.sin(angle),
-    };
-  });
-}
-
 /** Points at most `STEP` apart, so the width can change along straight steps too. */
 const STEP = 2;
 
@@ -153,6 +141,23 @@ function densified({ xs, ys, sums, closed }: Polyline): Polyline {
 }
 
 /**
+ * The rim of a pen at a place along the line: the point of its edge whose
+ * outward normal points at `angle` (radians, 0 along +x, y down), from the
+ * pen's middle. `t` is the place (0–1 along part `part` of the path). A
+ * round pen of radius r gives r·(cos, sin); an oval nib its own edge, so
+ * the line's width depends on which way it runs (a calligraphic brush).
+ */
+export type Pen = (t: number, angle: number, part: number) => PathXY;
+
+/** A round pen whose radius is `width × share(t)` / 2. */
+const roundPen =
+  (width: number, share: (t: number) => number): Pen =>
+  (t, angle) => {
+    const h = (width * Math.max(0, share(t))) / 2;
+    return { x: h * Math.cos(angle), y: h * Math.sin(angle) };
+  };
+
+/**
  * `path` stroked `width` wide at its widest as set, `share(t)` of that at
  * each place, as filled pieces (nonzero). Open parts end as `cap` has it.
  */
@@ -162,20 +167,39 @@ export function variableStroke(
   share: (t: number) => number,
   cap: 'butt' | 'round' | 'square' = 'butt',
 ): PathData {
+  return penStroke(path, roundPen(width, share), cap);
+}
+
+/**
+ * `path` swept by `pen` (a convex pen, which may change along it), as
+ * filled pieces (nonzero): the pen's two rim points across each step, the
+ * rim between where the line turns, and at open ends the rim around the
+ * end (`round`), a square past it as wide as the pen (`square`), or
+ * nothing (`butt`). With a round pen it is a width that changes; with an
+ * oval nib, a calligraphic stroke.
+ */
+export function penStroke(
+  path: PathData,
+  pen: Pen,
+  cap: 'butt' | 'round' | 'square' = 'butt',
+): PathData {
   const out: PathData = [];
   const add = (points: PathXY[]) => {
     const made = piece(points);
     if (made) out.push(made);
   };
-  for (const subpath of path) {
+  path.forEach((subpath, part) => {
     const line = polylineOf(subpath);
-    if (!line) continue;
+    if (!line) return;
     const { xs, ys, sums, closed } = densified(line);
     const length = sums[sums.length - 1];
     const count = xs.length;
-    const half = sums.map(
-      (sum) => (width * Math.max(0, share(sum / length))) / 2,
-    );
+    const ts = sums.map((sum) => sum / length);
+    const rim = (i: number, angle: number) => pen(ts[i], angle, part);
+    const reach = (i: number, angle: number) => {
+      const r = rim(i, angle);
+      return Math.hypot(r.x, r.y);
+    };
     const way = (i: number) => {
       const dx = xs[i + 1] - xs[i];
       const dy = ys[i + 1] - ys[i];
@@ -185,24 +209,18 @@ export function variableStroke(
     const ways = Array.from({ length: count - 1 }, (_, i) => way(i));
     // A quarter turn from the way it runs.
     const side = ({ x, y }: PathXY) => ({ x: -y, y: x });
-    const off = (i: number, by: PathXY, h: number) => ({
-      x: xs[i] + by.x * h,
-      y: ys[i] + by.y * h,
-    });
+    const angleOf = ({ x, y }: PathXY) => Math.atan2(y, x);
+    const at = (i: number, angle: number) => {
+      const r = rim(i, angle);
+      return { x: xs[i] + r.x, y: ys[i] + r.y };
+    };
     ways.forEach((w, i) => {
-      if (half[i] + half[i + 1] < EPSILON) return;
-      const n = side(w);
-      add([
-        off(i, n, half[i]),
-        off(i + 1, n, half[i + 1]),
-        off(i + 1, n, -half[i + 1]),
-        off(i, n, -half[i]),
-      ]);
+      const n = angleOf(side(w));
+      if (reach(i, n) + reach(i + 1, n) < EPSILON) return;
+      add([at(i, n), at(i + 1, n), at(i + 1, n + Math.PI), at(i, n + Math.PI)]);
     });
-    // Where it turns: the outside of the corner rounded.
+    // Where it turns: the pen's rim around the outside of the corner.
     const turnAt = (i: number, before: PathXY, after: PathXY) => {
-      const h = half[i];
-      if (h < EPSILON) return;
       const turn = Math.atan2(
         before.x * after.y - before.y * after.x,
         before.x * after.x + before.y * after.y,
@@ -210,17 +228,24 @@ export function variableStroke(
       if (Math.abs(turn) < MIN_TURN) return;
       // Turning one way, the other side is the outside.
       const sign = turn > 0 ? -1 : 1;
-      const from = Math.atan2(side(before).y * sign, side(before).x * sign);
-      add([
-        { x: xs[i], y: ys[i] },
-        ...arc({ x: xs[i], y: ys[i] }, h, from, turn),
-      ]);
+      const from = angleOf({
+        x: side(before).x * sign,
+        y: side(before).y * sign,
+      });
+      if (reach(i, from) < EPSILON) return;
+      add([{ x: xs[i], y: ys[i] }, ...rimArc(i, from, turn)]);
+    };
+    const rimArc = (i: number, from: number, turn: number) => {
+      const steps = Math.max(1, Math.ceil(Math.abs(turn) / ARC_STEP));
+      return Array.from({ length: steps + 1 }, (_, k) =>
+        at(i, from + (turn * k) / steps),
+      );
     };
     for (let i = 1; i < count - 1; i++) turnAt(i, ways[i - 1], ways[i]);
     if (closed) {
       // Where the last step meets the first (the last point is the first).
       turnAt(count - 1, ways[ways.length - 1], ways[0]);
-      continue;
+      return;
     }
     // Its ends.
     const ends: [number, PathXY][] = [
@@ -228,21 +253,26 @@ export function variableStroke(
       [count - 1, ways[ways.length - 1]],
     ];
     for (const [i, out] of ends) {
-      const h = half[i];
-      if (h < EPSILON || cap === 'butt') continue;
+      if (cap === 'butt') continue;
       const n = side(out);
-      const center = { x: xs[i], y: ys[i] };
+      const back = angleOf({ x: -n.x, y: -n.y });
       if (cap === 'round') {
-        add(arc(center, h, Math.atan2(-n.y, -n.x), Math.PI));
-      } else {
-        add([
-          off(i, n, -h),
-          off(i, n, h),
-          { x: xs[i] + n.x * h + out.x * h, y: ys[i] + n.y * h + out.y * h },
-          { x: xs[i] - n.x * h + out.x * h, y: ys[i] - n.y * h + out.y * h },
-        ]);
+        if (reach(i, back) >= EPSILON) add(rimArc(i, back, Math.PI));
+        continue;
       }
+      const h = reach(i, angleOf(n));
+      if (h < EPSILON) continue;
+      const off = (by: number) => ({
+        x: xs[i] + n.x * by,
+        y: ys[i] + n.y * by,
+      });
+      add([
+        off(-h),
+        off(h),
+        { x: xs[i] + n.x * h + out.x * h, y: ys[i] + n.y * h + out.y * h },
+        { x: xs[i] - n.x * h + out.x * h, y: ys[i] - n.y * h + out.y * h },
+      ]);
     }
-  }
+  });
   return out;
 }

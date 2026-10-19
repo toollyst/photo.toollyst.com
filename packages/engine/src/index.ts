@@ -82,6 +82,11 @@ export {
   isFullRange,
 } from './core/blend-if';
 export { type BlendMode, isBlendMode } from './core/blend-modes';
+export {
+  BRISTLE_SHAPES,
+  type BristleShape,
+  bristleLines,
+} from './core/bristle';
 export { hsbOf, labOf, rgbOfHex, rgbOfLab } from './core/color-space';
 export {
   CURVE_CHANNELS,
@@ -153,6 +158,24 @@ export {
 } from './core/paint-geometry';
 export { type PaletteColor, type Pixels, palette } from './core/palette';
 export { readPath, splitPath } from './core/path';
+export {
+  ART_BRUSHES,
+  ART_FITS,
+  type ArtFit,
+  artMaps,
+  BRUSH_COLORIZE,
+  type BrushColorize,
+  calligraphicStroke,
+  colorizeRgb,
+  MAX_BRUSH_COPIES,
+  PATH_BRUSHES,
+  PATTERN_TILES,
+  type PathBrush,
+  type PatternTile,
+  patternTiles,
+  scatterCopies,
+  TILE_FITS,
+} from './core/path-brushes';
 export {
   addPoint,
   type Cubic,
@@ -376,6 +399,15 @@ export {
   layerSpecs,
 } from './layers';
 export { MAX_ARTBOARDS } from './layers/artboards/spec';
+export {
+  type ArtMark,
+  BRUSH_KEYS,
+  type BrushArt,
+  type BrushArtLookup,
+  brushArtIds,
+  brushIsVector,
+  brushOf,
+} from './layers/brushes';
 export { MAX_CANVAS } from './layers/canvas/spec';
 export { LAYOUT_OPTIONS, LAYOUTS } from './layers/collage/spec';
 export {
@@ -422,6 +454,7 @@ export {
   assetRefs,
   hasHeavyLayer,
   isHeavyLayer,
+  layerReads,
   photoRefs,
 } from './layers/refs';
 export { REGION_PROPS } from './layers/region';
@@ -590,4 +623,9 @@ export {
   type TracePreset,
   type TraceSettings,
 } from './trace/settings';
-export { layerStrokeOutline } from './vector/outline-stroke';
+export { vectorArt } from './vector/drawing';
+export {
+  type BrushPiece,
+  layerBrushPieces,
+  layerStrokeOutline,
+} from './vector/outline-stroke';

@@ -1,6 +1,7 @@
 import { BLEND_MODES } from '../core/blend-modes';
 import type { Artboard, OutputSettings, Placement, Size } from '../core/types';
 import { type PropSchema, type PropsOf, prop } from '../schema';
+import type { BrushArt } from './brushes';
 import { MASK_PROPS } from './mask';
 import type { LayerOutline, VectorLayer } from './vector';
 
@@ -205,6 +206,13 @@ export type RenderContext = {
    * caller closes it.
    */
   layer: (id: string) => Promise<ImageBitmap | null>;
+  /**
+   * Another layer of this photo (as `layer` finds it) as a brush draws it:
+   * its outlines when it is shapes and paths, else its picture cut to
+   * where it draws. Null when the job carries no such layer, or it draws
+   * nothing.
+   */
+  art: (id: string) => Promise<BrushArt | null>;
 };
 
 export type Raster = ImageBitmap | OffscreenCanvas;

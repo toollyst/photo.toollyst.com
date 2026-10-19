@@ -323,6 +323,7 @@ export {
   envelopeDistort,
   expandAppearance,
   hasLiveOutline,
+  isBrushed,
   NO_LIVE_EFFECTS,
   takesEffects,
   takesEnvelope,

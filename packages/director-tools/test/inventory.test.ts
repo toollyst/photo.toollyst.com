@@ -21,6 +21,7 @@ import {
   tool,
 } from '@photo/director-mcp';
 import {
+  BRUSH_KEYS,
   DASH_KEYS,
   getLayerSpec,
   layerSchema,
@@ -102,6 +103,11 @@ const CAPABILITIES: {
     what: 'an outline’s ends, corners, dashes, place and arrowheads',
     tool: 'set_values',
     names: ['help("strokes")'],
+  },
+  {
+    what: 'Illustrator’s brushes on an outline: calligraphic, scatter, art, pattern, bristle',
+    tool: 'set_values',
+    names: ['help("brushes")'],
   },
   { what: 'hide and show', tool: 'set_hidden', names: ['hidden'] },
   { what: 'remove', tool: 'remove' },
@@ -695,15 +701,17 @@ describe('every engine layer', () => {
   test('help gives every field of every element', async () => {
     const { help } = await connect(createMemoryWindow());
     // Where a mask is, a layer's style, an outline's ends, corners and
-    // arrowheads, an appearance, live effects and an envelope: named on
-    // the page, said on help("masks"), help("styles"), help("strokes"),
-    // help("appearance") and help("effects").
+    // arrowheads, an appearance, live effects and an envelope, a brush:
+    // named on the page, said on help("masks"), help("styles"),
+    // help("strokes"), help("appearance"), help("effects") and
+    // help("brushes") (whose many names the page gives as "brush…").
     const topics = {
       masks: await help('masks'),
       styles: await help('styles'),
       strokes: await help('strokes'),
       appearance: await help('appearance'),
       effects: await help('effects'),
+      brushes: await help('brushes'),
     };
     const EFFECTS = new Set([
       'effects',
@@ -735,15 +743,18 @@ describe('every engine layer', () => {
               ? 'appearance'
               : EFFECTS.has(key)
                 ? 'effects'
-                : null;
+                : BRUSH_KEYS.includes(key)
+                  ? 'brushes'
+                  : null;
     for (const each of layerTools) {
       const said = await help(each.id);
       expect(said, each.id).toContain(`${each.id} — `);
       for (const key of Object.keys(toolFields(each))) {
         const topic = topicOf(key);
         if (topic) {
+          const named = topic === 'brushes' ? 'brush…' : `\\b${key}\\b`;
           expect(said, `${each.id}.${key}`).toMatch(
-            new RegExp(`\\b${key}\\b[^\\n]*help\\("${topic}"\\)`),
+            new RegExp(`${named}[^\\n]*help\\("${topic}"\\)`),
           );
           expect(topics[topic], key).toContain(`  ${key}?: `);
         } else {

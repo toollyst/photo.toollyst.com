@@ -1,4 +1,5 @@
 import type { LayerData } from '../core/types';
+import { brushArtIds } from './brushes';
 import { isMaskable, layerSchema } from './define';
 import { getLayerSpec } from './index';
 import { MODEL_MASKS } from './mask';
@@ -48,4 +49,23 @@ export function assetRefs(layers: readonly LayerData[]): string[] {
     }
   }
   return [...ids];
+}
+
+/**
+ * Ids of the other layers of the photo this layer draws: the layer an
+ * instance draws again, what a clipping mask clips by, a brush's artwork
+ * and tiles. A step's job carries them (`StepJob.clips`).
+ */
+export function layerReads(layer: LayerData): string[] {
+  const { props } = layer;
+  const ids =
+    layer.kind === 'instance'
+      ? [props.of]
+      : [
+          ...(props.mask === 'layer' ? [props.maskLayer] : []),
+          ...(getLayerSpec(layer.kind)?.props.brushType
+            ? brushArtIds(props)
+            : []),
+        ];
+  return ids.filter((id): id is string => typeof id === 'string' && !!id);
 }

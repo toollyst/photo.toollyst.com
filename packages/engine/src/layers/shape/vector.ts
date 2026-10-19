@@ -3,6 +3,7 @@ import { fillOf } from '../../core/paint-geometry';
 import { type PathData, tracePath } from '../../core/vector-path';
 import type { PropsOf } from '../../schema';
 import { appearanceMarks } from '../appearance';
+import { brushIsVector } from '../brushes';
 import { liveOutline } from '../live-effects';
 import { strokedMarks } from '../stroke';
 import {
@@ -47,7 +48,8 @@ function drawnOutline(
 
 /** A shape as vectors: the outline the canvas draws, its fill and outline. */
 export const shapeVector: VectorLayer = {
-  draw(raw, image) {
+  can: (props, isVector) => brushIsVector(props, isVector ?? (() => false)),
+  draw(raw, image, _loaded, art) {
     const props = raw as Props;
     const box = placementBox(props.placement, image);
     const w = box.width;
@@ -88,6 +90,7 @@ export const shapeVector: VectorLayer = {
               short,
               // An effect may turn it: then its corners count.
               corners: piece.trace !== trace,
+              art,
             }),
           ),
           ...over,
@@ -113,6 +116,7 @@ export const shapeVector: VectorLayer = {
             width: line,
             short,
             corners: true,
+            art,
           }),
         ),
         ...over,

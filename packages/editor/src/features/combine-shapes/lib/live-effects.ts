@@ -51,9 +51,9 @@ export function bendWithEnvelope(
 }
 
 /**
- * Expand Appearance: a shape's or path's live effects and envelope baked
- * into plain paths, one per copy. Their ids, bottom first, or null when
- * nothing was live.
+ * Expand Appearance: a shape's or path's live effects, envelope and brush
+ * baked into plain paths, one per copy. Their ids, bottom first, or null
+ * when nothing was live or brushed.
  */
 export function expandShape(photoId: string, stepId: string): string[] | null {
   return (

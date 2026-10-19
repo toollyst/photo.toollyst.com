@@ -1724,4 +1724,89 @@ export const engine: Messages = {
   'Gradient mesh': '그라데이션 메시',
   'Colors that flow smoothly between the points of a mesh. Move a point or change its color, and the colors around it follow.':
     '메시의 점 사이로 색이 부드럽게 이어집니다. 점을 옮기거나 색을 바꾸면 둘레의 색이 따라갑니다.',
+  // layers/brushes.ts: Illustrator's brushes on an outline
+  'Draws the outline with a brush, as Illustrator’s brushes do: an oval nib, copies of a layer scattered along it, a layer bent along it, a layer’s tiles repeated along it, or bristles. The outline’s width is the brush’s size.':
+    '일러스트레이터의 브러시처럼 윤곽선을 브러시로 그립니다. 타원 펜촉, 선을 따라 흩뿌린 레이어 사본, 선을 따라 휜 레이어, 선을 따라 되풀이한 레이어 타일, 또는 강모로 그립니다. 윤곽선 굵기가 브러시 크기입니다.',
+  Calligraphic: '캘리그래피',
+  Scatter: '산포',
+  Art: '아트',
+  Bristle: '강모',
+  'Brush angle': '브러시 각도',
+  'The nib’s angle, counterclockwise from across.':
+    '펜촉의 각도이며, 가로에서 시계 반대 방향으로 잽니다.',
+  'The nib’s short side as a share of its long side.':
+    '펜촉의 짧은 쪽이 긴 쪽에 대해 갖는 비율입니다.',
+  'Angle variation': '각도 변화',
+  'How far it strays either way along the line, at random (the seed picks how).':
+    '선을 따라 양쪽으로 무작위로 벗어나는 정도입니다. 어떻게 벗어날지는 시드가 정합니다.',
+  'Roundness variation': '둥글기 변화',
+  'Size variation': '크기 변화',
+  'Brush artwork': '브러시 아트워크',
+  'The stepId or layer id of the layer the brush draws (a pattern’s side tile). Change that layer and every outline brushed with it changes.':
+    '브러시가 그릴 레이어의 stepId나 레이어 id입니다(패턴은 측면 타일). 그 레이어를 바꾸면 이 브러시로 그린 모든 윤곽선이 바뀝니다.',
+  'Artwork size': '아트워크 크기',
+  'How tall the artwork lands, as a share of the outline’s width.':
+    '아트워크가 놓이는 높이이며, 윤곽선 굵기에 대한 비율입니다.',
+  'From one copy to the next, as a share of their size.':
+    '사본 사이의 거리이며, 사본 크기에 대한 비율입니다.',
+  'Spacing variation': '간격 변화',
+  'How far off the line the copies go, across it, as a share of their size.':
+    '사본이 선에서 가로로 벗어나는 거리이며, 사본 크기에 대한 비율입니다.',
+  'Scatter variation': '산포 변화',
+  Rotation: '회전',
+  'Each copy’s turn, counterclockwise.':
+    '사본 하나하나의 회전이며, 시계 반대 방향입니다.',
+  'Rotation variation': '회전 변화',
+  'Rotation relative to': '회전 기준',
+  Page: '페이지',
+  'Artwork length': '아트워크 길이',
+  'Keep proportions': '비율 유지',
+  'Stretch between guides': '안내선 사이 늘이기',
+  'Start guide': '시작 안내선',
+  'End guide': '끝 안내선',
+  'Between the guides the artwork stretches; before the start guide and after the end guide it keeps its shape. As a share of its width.':
+    '안내선 사이는 늘어나고, 시작 안내선 앞과 끝 안내선 뒤는 모양을 지킵니다. 아트워크 폭에 대한 비율입니다.',
+  'Tile fit': '타일 맞춤',
+  'Add space to fit': '간격을 더해 맞춤',
+  'Tile spacing': '타일 간격',
+  'Room between side tiles, as a share of a tile’s length.':
+    '측면 타일 사이의 간격이며, 타일 길이에 대한 비율입니다.',
+  'The stepId or layer id of a layer drawn as this tile; empty for none.':
+    '이 타일로 그릴 레이어의 stepId나 레이어 id입니다. 비우면 없습니다.',
+  'Outer corner tile': '바깥쪽 모퉁이 타일',
+  'Inner corner tile': '안쪽 모퉁이 타일',
+  'Start tile': '시작 타일',
+  'End tile': '끝 타일',
+  'Flip along': '길이 방향 반전',
+  'Flip across': '폭 방향 반전',
+  'Corners and folds': '모퉁이와 접힘',
+  'Eases the artwork around corners and tight bends, so it does not fold over itself.':
+    '모퉁이와 급한 굽이에서 아트워크를 부드럽게 돌려 스스로 겹쳐 접히지 않게 합니다.',
+  'Leave as they are': '그대로 두기',
+  'Adjust to prevent overlaps': '겹치지 않게 조정',
+  Colorization: '색상화',
+  'Recolors the artwork from the outline’s color: Tints makes black the outline’s color, Tints and shades keeps black and white, Hue shift turns every hue as far as the artwork’s main color turns to it.':
+    '윤곽선 색으로 아트워크를 다시 칠합니다. 색조는 검정을 윤곽선 색으로 바꾸고, 색조 및 음영은 검정과 흰색을 지키며, 색상 이동은 아트워크의 주요 색이 윤곽선 색으로 도는 만큼 모든 색상을 돌립니다.',
+  Tints: '색조',
+  'Tints and shades': '색조 및 음영',
+  'Hue shift': '색상 이동',
+  'Bristle shape': '강모 모양',
+  'Round point': '둥근 점',
+  'Flat point': '평평한 점',
+  'Round blunt': '둥근 뭉툭함',
+  'Flat blunt': '평평한 뭉툭함',
+  'Round curve': '둥근 곡선',
+  'Flat curve': '평평한 곡선',
+  'Round angle': '둥근 각도',
+  'Flat angle': '평평한 각도',
+  'Flat fan': '평평한 부채꼴',
+  'Bristle length': '강모 길이',
+  'Bristle density': '강모 밀도',
+  'Bristle thickness': '강모 두께',
+  'Paint opacity': '물감 불투명도',
+  Stiffness: '강도',
+  'Soft bristles wobble and splay; stiff ones keep to the line.':
+    '부드러운 강모는 흔들리고 벌어지며, 뻣뻣한 강모는 선을 따라갑니다.',
+  'Another number draws other random variations.':
+    '다른 숫자를 넣으면 다른 무작위 변화가 그려집니다.',
 };

@@ -2,16 +2,19 @@ import { hashString, stableStringify } from '../core/hash';
 import { isWholeFrame } from '../core/placement';
 import type { Placement, Size } from '../core/types';
 import { getLayerSpec, type LayerKind } from '../layers';
+import type { BrushArt } from '../layers/brushes';
 import type { LayerRenderer, RenderContext } from '../layers/define';
 import { isMaskable, layerSchema } from '../layers/define';
 import { photoRefs } from '../layers/refs';
 import { renderers } from '../layers/renderers';
 import { blendIfOf, layerStyle } from '../layers/style';
 import { normalizeProps, type PropSchema } from '../schema';
+import { vectorArt } from '../vector/drawing';
 import { assetPixels } from './assets';
 import { blendOver, withBlendIf } from './blend';
 import { pin, reading, retire, scheduleSweep, unpin } from './cache';
 import { createCanvas, toBitmap } from './canvas';
+import { cutToDrawn } from './drawn';
 import { thumbnailOf } from './encode';
 import { keepInside, type MaskSources, type MaskValues, maskOf } from './mask';
 import { drawPlaced } from './placed';
@@ -82,6 +85,7 @@ async function computeStep(
     scale,
     under,
     layer: sources.clip,
+    art: brushArt(step, input, sources),
   };
   if (!step.enabled) {
     return { bitmap: input, settings: inherited, passthrough: true };
@@ -228,6 +232,39 @@ export async function computeWith(
   } finally {
     unpin([...others.values()]);
   }
+}
+
+/**
+ * The layers a step's brushes draw, by id, as the step carries them: as
+ * vectors when they are shapes and paths, else drawn alone and cut to
+ * where they draw. Each found once a step.
+ */
+function brushArt(
+  step: StepJob,
+  input: ImageBitmap,
+  sources: MaskSources,
+): RenderContext['art'] {
+  const found = new Map<string, Promise<BrushArt | null>>();
+  const find = async (id: string): Promise<BrushArt | null> => {
+    const vector = vectorArt(step.clips?.[id], input);
+    if (vector) return vector;
+    const drawn = await sources.clip(id);
+    if (!drawn) return null;
+    try {
+      const cut = cutToDrawn(drawn);
+      return cut ? { bounds: cut.box, picture: cut.canvas } : null;
+    } finally {
+      drawn.close();
+    }
+  };
+  return (id) => {
+    let art = found.get(id);
+    if (!art) {
+      art = find(id);
+      found.set(id, art);
+    }
+    return art;
+  };
 }
 
 /**

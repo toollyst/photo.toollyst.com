@@ -193,13 +193,14 @@ const lerp = (a: PathXY, b: PathXY, t: number): PathXY => ({
 /**
  * A path bent by `map`, a map of the plane that need not keep lines
  * straight (a warp): each curve or line is cut into pieces about `step`
- * long, at most 32, and each piece's ends and handles are mapped, so the
- * bent path follows the map closely and stays curves.
+ * long, at most `most` (32), and each piece's ends and handles are
+ * mapped, so the bent path follows the map closely and stays curves.
  */
 export function bendPath(
   path: PathData,
   map: (point: PathXY) => PathXY,
   step: number,
+  most = 32,
 ): PathData {
   return path.map(({ closed, points }) => {
     if (points.length < 2) {
@@ -217,7 +218,7 @@ export function bendPath(
         Math.hypot(c1.x - from.x, c1.y - from.y) +
         Math.hypot(c2.x - c1.x, c2.y - c1.y) +
         Math.hypot(to.x - c2.x, to.y - c2.y);
-      const count = Math.max(1, Math.min(32, Math.ceil(reach / step)));
+      const count = Math.max(1, Math.min(most, Math.ceil(reach / step)));
       let p0: PathXY = from;
       for (let i = 0; i < count; i++) {
         // Split off the next piece (de Casteljau), the rest kept for the next.

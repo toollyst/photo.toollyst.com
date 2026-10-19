@@ -24,6 +24,12 @@ import { normalizeProps } from '../schema';
  */
 
 /**
+ * A layer of a step, with what the step carries of the other layers it
+ * draws (`StepJob.clips`): a brush's artwork is drawn from them.
+ */
+export type RefLayer = LayerData & { refs?: StepJob['clips'] };
+
+/**
  * A mask a vector file can say: a vector mask as a clip path, or a clipping
  * mask by vector layers as a mask of what they draw (their alpha, opacity
  * and all).
@@ -32,16 +38,16 @@ type VectorClip =
   /** In 0–1 units of the picture, filled nonzero. */
   | { type: 'path'; path: PathData }
   /** The layers it clips by, with the opacity they are drawn at (0–100). */
-  | { type: 'layers'; opacity: number; layers: LayerData[] };
+  | { type: 'layers'; opacity: number; layers: RefLayer[] };
 
 type PlanPart =
   /** Step `index`'s one vector layer. */
-  | { type: 'vector'; layer: LayerData; index: number; clip?: VectorClip }
+  | { type: 'vector'; layer: RefLayer; index: number; clip?: VectorClip }
   /** A board (steps `start`–`end`) of vector layers only, with the board's opacity. */
   | {
       type: 'group';
       opacity: number;
-      layers: LayerData[];
+      layers: RefLayer[];
       start: number;
       end: number;
       clip?: VectorClip;
@@ -87,8 +93,11 @@ function drawsOver(layer: LayerData) {
   );
 }
 
-/** The step's one layer that draws, when it is one a vector file keeps. */
-function vectorOf(job: StepJob): LayerData | null {
+/**
+ * The step's one layer that draws, when it is one a vector file keeps,
+ * with the other layers it draws (a brush's artwork).
+ */
+function vectorOf(job: StepJob): RefLayer | null {
   const drawing = job.layers.filter((layer) => !isOutput(layer));
   if (drawing.length !== 1) return null;
   const [layer] = drawing;
@@ -96,7 +105,29 @@ function vectorOf(job: StepJob): LayerData | null {
   const props = propsOf(layer);
   if (props?.mask !== 'none') return null;
   const vector = getLayerSpec(layer.kind)?.vector;
-  return vector && (vector.can?.(props) ?? true) ? layer : null;
+  const isVector = (id: string) => isVectorArt(job.clips?.[id]);
+  if (!vector || !(vector.can?.(props, isVector) ?? true)) return null;
+  return job.clips ? { ...layer, refs: job.clips } : layer;
+}
+
+/**
+ * Whether the steps that draw a layer (a brush's artwork) are vector
+ * artwork drawn from their props alone (shapes and paths, not text, whose
+ * outlines load), all of it, so they can be bent as vectors.
+ */
+export function isVectorArt(jobs: StepJob[] | undefined): boolean {
+  if (!jobs?.length) return false;
+  const plan = vectorPlan(jobs);
+  return (
+    plan.base === -1 &&
+    plan.parts.length > 0 &&
+    plan.parts.every(
+      (part) =>
+        part.type !== 'picture' &&
+        !part.clip &&
+        (part.type === 'vector' ? [part.layer] : part.layers).every(drawn),
+    )
+  );
 }
 
 /**
@@ -144,8 +175,15 @@ function vectorPart(job: StepJob, index: number): PlanPart | null {
   const [layer] = drawing;
   if (!drawn(layer) || !drawsOver(layer)) return null;
   const props = propsOf(layer);
-  const clip = props ? clipOf(props, job.clips) : null;
-  return clip ? { type: 'vector', layer, index, clip } : null;
+  const can = getLayerSpec(layer.kind)?.vector?.can;
+  if (!props || !(can?.(props, (id) => isVectorArt(job.clips?.[id])) ?? true)) {
+    return null;
+  }
+  const clip = clipOf(props, job.clips);
+  const refs = job.clips ? { refs: job.clips } : {};
+  return clip
+    ? { type: 'vector', layer: { ...layer, ...refs }, index, clip }
+    : null;
 }
 
 /** Index of the first step of the board that step `index` is on. */
@@ -185,7 +223,7 @@ function boardPart(
     return { type: 'picture', start, end };
   }
   const items = jobs.slice(start, end + 1).filter((job) => job.enabled);
-  const layers: LayerData[] = [];
+  const layers: RefLayer[] = [];
   for (const job of items) {
     const drawing = job.layers.filter(
       (layer) => layer.kind !== 'board' && !isOutput(layer),

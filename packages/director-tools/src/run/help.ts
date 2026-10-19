@@ -12,6 +12,7 @@ import {
 } from '@photo/director-mcp';
 import {
   type AnyTool,
+  BRUSH_KEYS,
   DASH_KEYS,
   getLayerSpec,
   MASK_PROPS,
@@ -52,6 +53,8 @@ type Fold = {
   what: string;
   /** The topic's first line. */
   intro: string;
+  /** How a layer's page names them, when listing them all is too long. */
+  names?: string;
 };
 
 const FOLDS: Fold[] = [
@@ -107,6 +110,14 @@ const FOLDS: Fold[] = [
     intro:
       'Live effects on a shape or path (Illustrator’s Effect menu), applied in order: photo.setValues({ stepId, values: { effects: [{ type: "round", radius: 2 }, …] } }). Envelope Distort: warp a style, or "mesh" with warpMesh (text: a style only). pathOps action "expand" bakes both into paths:',
   },
+  {
+    topic: 'brushes',
+    keys: [...BRUSH_KEYS],
+    names: 'brush…',
+    what: 'the outline’s brush',
+    intro:
+      'A shape’s or path’s outline (strokeWidth > 0, its width the brush’s size) drawn with a brush: brushType "calligraphic" (an oval nib), "scatter" (copies of a layer), "art" (a layer bent along it), "pattern" (a layer’s tiles along it, corner, start and end tiles), "bristle" (paint). brushArt and the tiles are a layer’s stepId or groupId, usually a hidden one: edit it and every brushed outline follows. pathOps "expand" or "outline_stroke" bakes it into paths:',
+  },
 ];
 
 /** A fold's values, from a layer that takes them. */
@@ -140,7 +151,7 @@ function elementHelp(found: AnyTool): string {
     ...formLines(detail.input, detail.defaults, (key) => !folded.has(key)),
     ...folds.map(
       (fold) =>
-        `  ${fold.named.join(', ')}: ${fold.what}; help("${fold.topic}").`,
+        `  ${fold.names ?? fold.named.join(', ')}: ${fold.what}; help("${fold.topic}").`,
     ),
   ];
   if (detail.combinesPhotos) {
@@ -245,6 +256,9 @@ async function topicHelp(
     case 'effect':
     case 'envelope':
       return foldHelp(FOLDS[4]);
+    case 'brush':
+    case 'brushes':
+      return foldHelp(FOLDS[5]);
     case 'face':
     case 'faces':
       return `${FACE_WORDS}\nThe face layer's values: help("layer:face").`;
