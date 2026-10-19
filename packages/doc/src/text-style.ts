@@ -1,15 +1,21 @@
 import {
+  CHARACTER_KEYS,
   type CharacterStyle,
   normalizeRuns,
   PARAGRAPH_KEYS,
   type ParagraphStyle,
-  RUN_KEYS,
+  type RunLinks,
   spliceRuns,
   styleRuns,
   type TextRun,
 } from '@photo/engine';
 
-import type { PhotoDocument, Step } from './document';
+import type {
+  DocumentLibrary,
+  NamedStyle,
+  PhotoDocument,
+  Step,
+} from './document';
 import type { Edit } from './edit';
 
 /*
@@ -22,6 +28,14 @@ import type { Edit } from './edit';
  */
 
 const TEXT_TOOL = 'layer:text';
+
+/** What a range's character settings and links are, and a paragraph's. */
+const CHARACTER = new Set<string>([
+  ...CHARACTER_KEYS,
+  'characterStyle',
+  'swatch',
+]);
+const PARAGRAPH = new Set<string>([...PARAGRAPH_KEYS, 'paragraphStyle']);
 
 /** Each setting set to a value, or null to take it away there. */
 export type StyleChange<T> = { [K in keyof T]?: T[K] | null };
@@ -102,19 +116,20 @@ export function styleText(
   photo: PhotoDocument,
   stepId: string,
   ranges: { start: number; end: number }[],
-  style: StyleChange<CharacterStyle>,
+  style: StyleChange<
+    CharacterStyle & Pick<RunLinks, 'characterStyle' | 'swatch'>
+  >,
 ): Edit<true> | null {
   const step = textStep(photo, stepId);
   if (!step) return null;
   const length = lettersOf(step).length;
-  const change = Object.fromEntries(
+  const change: Record<string, unknown> = Object.fromEntries(
     Object.entries(style).filter(
-      ([key, value]) =>
-        value !== undefined &&
-        RUN_KEYS.includes(key as never) &&
-        !PARAGRAPH_KEYS.includes(key as never),
+      ([key, value]) => value !== undefined && CHARACTER.has(key),
     ),
   );
+  // A color set by hand no longer follows a swatch.
+  if ('color' in change && !('swatch' in change)) change.swatch = null;
   if (!Object.keys(change).length) return null;
   let runs = runsOf(step);
   const targets = ranges.length
@@ -149,14 +164,13 @@ export function styleParagraphs(
   photo: PhotoDocument,
   stepId: string,
   paragraphs: number[],
-  style: StyleChange<ParagraphStyle>,
+  style: StyleChange<ParagraphStyle & Pick<RunLinks, 'paragraphStyle'>>,
 ): Edit<true> | null {
   const step = textStep(photo, stepId);
   if (!step) return null;
   const change = Object.fromEntries(
     Object.entries(style).filter(
-      ([key, value]) =>
-        value !== undefined && PARAGRAPH_KEYS.includes(key as never),
+      ([key, value]) => value !== undefined && PARAGRAPH.has(key),
     ),
   );
   if (!Object.keys(change).length) return null;
@@ -198,4 +212,161 @@ export function editText(
     { text: next.join(''), runs: normalizeRuns(runs) },
     'Edit text',
   );
+}
+
+/** A named style's kind: Photoshop's character styles or paragraph styles. */
+export type TextStyleKind = 'character' | 'paragraph';
+
+const LINK = {
+  character: 'characterStyle',
+  paragraph: 'paragraphStyle',
+} as const;
+const LIST = {
+  character: 'characterStyles',
+  paragraph: 'paragraphStyles',
+} as const;
+
+const stylesOf = (photo: PhotoDocument, kind: TextStyleKind) =>
+  (photo.library?.[LIST[kind]] ?? []) as NamedStyle<Record<string, unknown>>[];
+
+/** Only the settings of its kind, set to values. */
+const settingsOf = (kind: TextStyleKind, style: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(style).filter(
+      ([key, value]) =>
+        value !== undefined &&
+        value !== null &&
+        (kind === 'character'
+          ? (CHARACTER_KEYS as string[]).includes(key)
+          : (PARAGRAPH_KEYS as string[]).includes(key)),
+    ),
+  );
+
+/**
+ * A named style made, or one redefined (by `id`): its letters (or
+ * paragraphs) whose settings still are the style's change with it; those
+ * set by hand since (overrides) stay. One undo; the style's id.
+ */
+export function defineTextStyle(
+  photo: PhotoDocument,
+  kind: TextStyleKind,
+  given: {
+    id?: string | null;
+    name?: string | null;
+    style: Record<string, unknown>;
+  },
+): Edit<string> | null {
+  const styles = stylesOf(photo, kind);
+  const style = settingsOf(kind, given.style);
+  const old = given.id ? styles.find((each) => each.id === given.id) : null;
+  if (given.id && !old) return null;
+  const id = old?.id ?? crypto.randomUUID();
+  const made = {
+    id,
+    name:
+      given.name ||
+      old?.name ||
+      (kind === 'character' ? 'Character style' : 'Paragraph style'),
+    style,
+  };
+  if (old && JSON.stringify(old) === JSON.stringify(made)) return null;
+  const link = LINK[kind];
+  const steps = old
+    ? photo.steps.map((step) => {
+        if (step.toolId !== TEXT_TOOL || !Array.isArray(step.values.runs)) {
+          return step;
+        }
+        const runs = (step.values.runs as TextRun[]).map((run) => {
+          if (run[link] !== id) return run;
+          const next: Record<string, unknown> = { ...run };
+          for (const key of new Set([
+            ...Object.keys(old.style),
+            ...Object.keys(style),
+          ])) {
+            // Set as the style had it: follows; set otherwise: an override.
+            if (next[key] !== old.style[key]) continue;
+            if (style[key] === undefined) delete next[key];
+            else next[key] = style[key];
+          }
+          return next as TextRun;
+        });
+        return {
+          ...step,
+          values: { ...step.values, runs: normalizeRuns(runs) },
+        };
+      })
+    : photo.steps;
+  const library: DocumentLibrary = {
+    ...photo.library,
+    [LIST[kind]]: old
+      ? styles.map((each) => (each.id === id ? made : each))
+      : [...styles, made],
+  };
+  return {
+    label: old ? `Redefine ${made.name}` : `New ${made.name}`,
+    steps,
+    selection: photo.selection,
+    library,
+    result: id,
+  };
+}
+
+/** A named style taken away: its letters keep their settings, following nothing. */
+export function removeTextStyle(
+  photo: PhotoDocument,
+  kind: TextStyleKind,
+  id: string,
+): Edit<true> | null {
+  const styles = stylesOf(photo, kind);
+  if (!styles.some((each) => each.id === id)) return null;
+  const link = LINK[kind];
+  const steps = photo.steps.map((step) => {
+    if (step.toolId !== TEXT_TOOL || !Array.isArray(step.values.runs)) {
+      return step;
+    }
+    const runs = (step.values.runs as TextRun[]).map((run) => {
+      if (run[link] !== id) return run;
+      const { [link]: _gone, ...rest } = run;
+      return rest as TextRun;
+    });
+    return { ...step, values: { ...step.values, runs: normalizeRuns(runs) } };
+  });
+  return {
+    label: 'Delete style',
+    steps,
+    selection: photo.selection,
+    library: {
+      ...photo.library,
+      [LIST[kind]]: styles.filter((each) => each.id !== id),
+    },
+    result: true,
+  };
+}
+
+/**
+ * A named style on letters (character) or paragraphs (paragraph) of a
+ * text, which then follow it. Settings set by hand there stay, unless
+ * `clear` (Photoshop's Clear Override) puts the rest back to the layer's.
+ */
+export function applyTextStyle(
+  photo: PhotoDocument,
+  stepId: string,
+  kind: TextStyleKind,
+  id: string,
+  at: { ranges?: { start: number; end: number }[]; paragraphs?: number[] },
+  clear = false,
+): Edit<true> | null {
+  const named = stylesOf(photo, kind).find((each) => each.id === id);
+  if (!named) return null;
+  const keys = kind === 'character' ? CHARACTER_KEYS : PARAGRAPH_KEYS;
+  const change: Record<string, unknown> = {
+    ...(clear
+      ? Object.fromEntries((keys as string[]).map((key) => [key, null]))
+      : {}),
+    ...named.style,
+    [LINK[kind]]: id,
+  };
+  return kind === 'character'
+    ? styleText(photo, stepId, at.ranges ?? [], change)
+    : styleParagraphs(photo, stepId, at.paragraphs ?? [], change);
 }

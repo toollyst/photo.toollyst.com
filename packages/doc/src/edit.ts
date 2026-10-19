@@ -11,6 +11,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import type {
+  DocumentLibrary,
   PhotoDocument,
   SavedChannel,
   Selection,
@@ -46,6 +47,8 @@ export type Edit<Result = undefined> = {
   area?: Area | null;
   /** The saved selections after it: left out, they stay. */
   channels?: SavedChannel[];
+  /** The swatches and named styles after it: left out, they stay. */
+  library?: DocumentLibrary;
   /** Edits with the same key close together merge into one undo entry. */
   key?: string;
   /**
@@ -107,7 +110,7 @@ export function settle(
   photo: PhotoDocument,
   edit: Pick<
     Edit<unknown>,
-    'steps' | 'groups' | 'selection' | 'area' | 'channels'
+    'steps' | 'groups' | 'selection' | 'area' | 'channels' | 'library'
   >,
 ): PhotoDocument {
   const next = cleanParents(edit.groups ?? photo.groups);
@@ -115,12 +118,14 @@ export function settle(
   const groups = liveGroups(next, steps);
   const area = edit.area === undefined ? photo.area : edit.area;
   const channels = edit.channels ?? photo.channels;
+  const library = edit.library ?? photo.library;
   return {
     steps,
     groups,
     selection: validSelection(edit.selection, steps, groups),
     ...(area ? { area } : {}),
     ...(channels?.length ? { channels } : {}),
+    ...(library && !isEmptyLibrary(library) ? { library } : {}),
   };
 }
 
@@ -161,6 +166,7 @@ export function chained(
     ...(now.channels !== photo.channels
       ? { channels: now.channels ?? [] }
       : {}),
+    ...(now.library !== photo.library ? { library: now.library ?? {} } : {}),
     result: undefined,
   };
 }
@@ -170,6 +176,18 @@ export const sameChannels = (
   a: Pick<PhotoDocument, 'channels'>,
   b: Pick<PhotoDocument, 'channels'>,
 ) => stableStringify(a.channels ?? []) === stableStringify(b.channels ?? []);
+
+/** Whether a library keeps nothing. */
+export const isEmptyLibrary = (library: DocumentLibrary) =>
+  !library.swatches?.length &&
+  !library.characterStyles?.length &&
+  !library.paragraphStyles?.length;
+
+/** Whether two documents have the same swatches and named styles. */
+export const sameLibrary = (
+  a: Pick<PhotoDocument, 'library'>,
+  b: Pick<PhotoDocument, 'library'>,
+) => stableStringify(a.library ?? {}) === stableStringify(b.library ?? {});
 
 /** Whether two documents have the same area selection. */
 export const sameArea = (

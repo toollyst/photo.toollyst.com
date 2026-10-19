@@ -232,12 +232,15 @@ export {
   type StrokeAlign,
 } from './core/stroke-style';
 export {
+  CHARACTER_KEYS,
   type CharacterStyle,
+  LINK_KEYS,
   MAX_RUNS,
   normalizeRuns,
   PARAGRAPH_KEYS,
   type ParagraphStyle,
   RUN_KEYS,
+  type RunLinks,
   type RunStyle,
   runStyle,
   spliceRuns,

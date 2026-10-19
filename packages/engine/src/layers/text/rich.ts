@@ -1,4 +1,6 @@
 import {
+  LINK_KEYS,
+  PARAGRAPH_KEYS,
   type ParagraphStyle,
   RUN_KEYS,
   type RunStyle,
@@ -77,14 +79,8 @@ export const isRich = (props: Props) =>
   props.repeat !== true &&
   (runsOf(props).length > 0 || String(props.align).startsWith('justify'));
 
-const PARAGRAPH = new Set<string>([
-  'align',
-  'indentLeft',
-  'indentRight',
-  'indentFirst',
-  'spaceBefore',
-  'spaceAfter',
-]);
+/** Keys that set no letter's look: paragraph settings and links to the library. */
+const PARAGRAPH = new Set<string>([...PARAGRAPH_KEYS, ...LINK_KEYS]);
 
 /** A run's character settings, laid over the layer's values. */
 function styleOf(props: Props, run: RunStyle): RichStyle {

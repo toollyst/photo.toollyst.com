@@ -117,11 +117,14 @@ export {
   warpStep,
 } from './distort';
 export type {
+  DocumentLibrary,
+  NamedStyle,
   PhotoDocument,
   SavedChannel,
   Selection,
   Step,
   StepGroup,
+  Swatch,
 } from './document';
 export {
   chained,
@@ -131,6 +134,7 @@ export {
   replaceStep,
   sameArea,
   sameChannels,
+  sameLibrary,
   sameSteps,
   settle,
   validSelection,
@@ -415,6 +419,14 @@ export {
   svgPictures,
 } from './svg-import';
 export {
+  addSwatch,
+  applySwatch,
+  applySwatchToText,
+  changeSwatch,
+  colorKeys,
+  removeSwatch,
+} from './swatches';
+export {
   type AutoSync,
   type CarriedChange,
   carriedChanges,
@@ -440,11 +452,15 @@ export {
   textStepProps,
 } from './text-path';
 export {
+  applyTextStyle,
+  defineTextStyle,
   editText,
   findInText,
+  removeTextStyle,
   type StyleChange,
   styleParagraphs,
   styleText,
+  type TextStyleKind,
 } from './text-style';
 export {
   addTrace,

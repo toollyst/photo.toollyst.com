@@ -55,7 +55,18 @@ export const TEXT_ALIGNS = [
 ] as const;
 export type TextAlign = (typeof TEXT_ALIGNS)[number];
 
-export type RunStyle = CharacterStyle & ParagraphStyle;
+/**
+ * What a run follows, by id in the document's library: a character style,
+ * a paragraph style (on a paragraph's first letter), a global swatch (its
+ * color). Changing one there changes the letters that still match it.
+ */
+export type RunLinks = {
+  characterStyle?: string;
+  paragraphStyle?: string;
+  swatch?: string;
+};
+
+export type RunStyle = CharacterStyle & ParagraphStyle & RunLinks;
 export type TextRun = RunStyle & { start: number; end: number };
 
 export const MAX_RUNS = 200;
@@ -65,6 +76,10 @@ const MAX_END = 10_000;
 const number = (min: number, max: number) => (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value)
     ? Math.round(Math.min(max, Math.max(min, value)) * 100) / 100
+    : undefined;
+const id = (value: unknown) =>
+  typeof value === 'string' && value.length > 0 && value.length <= 80
+    ? value
     : undefined;
 const boolean = (value: unknown) =>
   typeof value === 'boolean' ? value : undefined;
@@ -104,9 +119,18 @@ const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
   indentFirst: number(-1000, 1000),
   spaceBefore: number(0, 1000),
   spaceAfter: number(0, 1000),
+  characterStyle: id,
+  paragraphStyle: id,
+  swatch: id,
 };
 
 export const RUN_KEYS = Object.keys(KEYS) as (keyof RunStyle)[];
+/** The keys that link a run to the library, drawing nothing themselves. */
+export const LINK_KEYS: (keyof RunLinks)[] = [
+  'characterStyle',
+  'paragraphStyle',
+  'swatch',
+];
 export const PARAGRAPH_KEYS: (keyof ParagraphStyle)[] = [
   'align',
   'indentLeft',
@@ -115,6 +139,13 @@ export const PARAGRAPH_KEYS: (keyof ParagraphStyle)[] = [
   'spaceBefore',
   'spaceAfter',
 ];
+
+/** The keys of the letters' look, set on any range. */
+export const CHARACTER_KEYS = RUN_KEYS.filter(
+  (key) =>
+    !(PARAGRAPH_KEYS as string[]).includes(key) &&
+    !(LINK_KEYS as string[]).includes(key),
+) as (keyof CharacterStyle)[];
 
 /** The settings of `value` a run keeps: known keys, sound values. */
 export function runStyle(value: unknown): RunStyle {

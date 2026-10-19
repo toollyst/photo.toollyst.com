@@ -1,11 +1,19 @@
-import { normalizeArea } from '@photo/engine';
+import {
+  CHARACTER_KEYS,
+  normalizeArea,
+  PARAGRAPH_KEYS,
+  runStyle,
+} from '@photo/engine';
 
 import type {
+  DocumentLibrary,
+  NamedStyle,
   PhotoDocument,
   SavedChannel,
   Selection,
   Step,
   StepGroup,
+  Swatch,
 } from './document';
 import { validSelection } from './edit';
 import { cleanParents } from './read';
@@ -17,7 +25,7 @@ import { cleanParents } from './read';
  */
 
 /** The shape of a document as this version of the app writes it. */
-export const DOCUMENT_VERSION = 5;
+export const DOCUMENT_VERSION = 6;
 
 /** A document as it is kept: its shape's version, then its steps and groups. */
 export type SavedDocument = PhotoDocument & { version: number };
@@ -92,6 +100,9 @@ export const MIGRATIONS: Record<number, Migration> = {
   // Layers can hold layers (2026-10-19, `StepGroup.parent`): none did
   // before. An older app would read one as layers side by side.
   4: (document) => document,
+  // Swatches and named text styles (2026-10-19, `library`, and text's
+  // `runs`): none were before. An older app would leave them out.
+  5: (document) => document,
 };
 
 /** The document as it is kept: a copy, with this version. */
@@ -103,7 +114,67 @@ export const savedDocument = (document: PhotoDocument): SavedDocument => ({
   ...(document.channels?.length
     ? { channels: structuredClone(document.channels) }
     : {}),
+  ...(document.library ? { library: structuredClone(document.library) } : {}),
 });
+
+const PARAGRAPH = new Set<string>(PARAGRAPH_KEYS);
+const CHARACTER = new Set<string>(CHARACTER_KEYS);
+
+/** Named things as kept: those that read, under unique ids. */
+function namedOf<T>(
+  kept: unknown,
+  read: (item: Record<string, unknown>) => T | null,
+): T[] {
+  if (!Array.isArray(kept)) return [];
+  const seen = new Set<string>();
+  return kept.flatMap((item) => {
+    if (!isObject(item) || typeof item.id !== 'string' || !item.id) return [];
+    if (seen.has(item.id)) return [];
+    const made = read(item);
+    if (!made) return [];
+    seen.add(item.id);
+    return [made];
+  });
+}
+
+const nameOf = (item: Record<string, unknown>, otherwise: string) =>
+  typeof item.name === 'string' && item.name ? item.name : otherwise;
+
+/** A library as kept: swatches with a color, styles of known settings. */
+export function libraryOf(kept: unknown): DocumentLibrary {
+  if (!isObject(kept)) return {};
+  const swatches = namedOf<Swatch>(kept.swatches, (item) =>
+    typeof item.color === 'string' && item.color
+      ? {
+          id: item.id as string,
+          name: nameOf(item, item.color),
+          color: item.color,
+          global: item.global === true,
+        }
+      : null,
+  );
+  const styles = (list: unknown, paragraph: boolean) =>
+    namedOf<NamedStyle<Record<string, unknown>>>(list, (item) => {
+      const all = runStyle(item.style) as Record<string, unknown>;
+      const style = Object.fromEntries(
+        Object.entries(all).filter(([key]) =>
+          paragraph ? PARAGRAPH.has(key) : CHARACTER.has(key),
+        ),
+      );
+      return {
+        id: item.id as string,
+        name: nameOf(item, paragraph ? 'Paragraph style' : 'Character style'),
+        style,
+      };
+    });
+  const characterStyles = styles(kept.characterStyles, false);
+  const paragraphStyles = styles(kept.paragraphStyles, true);
+  return {
+    ...(swatches.length ? { swatches } : {}),
+    ...(characterStyles.length ? { characterStyles } : {}),
+    ...(paragraphStyles.length ? { paragraphStyles } : {}),
+  };
+}
 
 /** Saved selections as kept: those that still read, under unique ids. */
 function channelsOf(kept: unknown): SavedChannel[] {
@@ -187,10 +258,12 @@ export function readDocument(
     ),
   );
   const channels = channelsOf(document.channels);
+  const library = libraryOf(document.library);
   return {
     steps,
     groups: typedGroups,
     selection: validSelection(picked, steps, typedGroups),
     ...(channels.length ? { channels } : {}),
+    ...(Object.keys(library).length ? { library } : {}),
   };
 }

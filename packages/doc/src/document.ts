@@ -1,4 +1,9 @@
-import type { Area, ToolRequest } from '@photo/engine';
+import type {
+  Area,
+  CharacterStyle,
+  ParagraphStyle,
+  ToolRequest,
+} from '@photo/engine';
 
 /** One engine layer on a photo (`layer:<kind>`) and its values. */
 export type Step = ToolRequest & {
@@ -12,6 +17,11 @@ export type Step = ToolRequest & {
   groupId?: string;
   /** Kept where it is: not picked, moved or nudged on the canvas. */
   locked?: boolean;
+  /**
+   * Its color values that follow a global swatch, by value name: changing
+   * the swatch changes them (those still its color).
+   */
+  links?: Record<string, string>;
 };
 
 /**
@@ -70,6 +80,26 @@ export type PhotoDocument = {
    * document and loaded back as the selection. Not part of the output.
    */
   channels?: SavedChannel[];
+  /** Swatches and named text styles the layers can follow. */
+  library?: DocumentLibrary;
+};
+
+/** A color by name (Illustrator's swatches); a global one, changed, changes what follows it. */
+export type Swatch = {
+  id: string;
+  name: string;
+  color: string;
+  global: boolean;
+};
+
+/** Settings by name (Photoshop's character and paragraph styles). */
+export type NamedStyle<T> = { id: string; name: string; style: T };
+
+/** What a document keeps by name for its layers to follow. */
+export type DocumentLibrary = {
+  swatches?: Swatch[];
+  characterStyles?: NamedStyle<CharacterStyle>[];
+  paragraphStyles?: NamedStyle<ParagraphStyle>[];
 };
 
 /** A selection saved by name. */
