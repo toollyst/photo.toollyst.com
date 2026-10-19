@@ -27,6 +27,7 @@ import { pickFiles } from '../../../shared/lib/pick-files';
 import { documents, photoSources } from '../../../shared/platform';
 
 import { heicToJpeg } from '../lib/heic';
+import { isTiff, tiffToPng } from '../lib/tiff';
 import { isPsdFile, openPsdFiles } from './open-psd';
 import { isSvgFile, openSvgFiles } from './open-svg';
 
@@ -137,7 +138,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
     return opened;
   }
   const supported = list.filter(
-    (file) => isSupportedImage(file) || isHeic(file),
+    (file) => isSupportedImage(file) || isHeic(file) || isTiff(file),
   );
   const skipped = list.length - supported.length;
   if (skipped > 0) {
@@ -147,7 +148,9 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
         skipped === 1
           ? translate('1 file skipped')
           : translate('{count} files skipped', { count: skipped }),
-      description: translate('Open JPEG, PNG, WebP, HEIC, SVG or PSD files.'),
+      description: translate(
+        'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, SVG or PSD files.',
+      ),
     });
   }
 
@@ -185,7 +188,11 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
     const name = file.name || `pasted-photo.${extensionFor(file.type)}`;
     const heicFile = isHeic(file);
     try {
-      const converted = heicFile ? await heicToJpeg(file) : { blob: file };
+      const converted = heicFile
+        ? await heicToJpeg(file)
+        : isTiff(file)
+          ? await tiffToPng(file)
+          : { blob: file };
       const { photo, original } = await createPhoto(converted.blob, name);
       // The file as the person has it (HEIC too): its work finds it again.
       setPhotoOrigin(photo.id, { kind: 'file', file });

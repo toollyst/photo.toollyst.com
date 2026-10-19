@@ -14,6 +14,7 @@ export const SUPPORTED_IMAGE_TYPES = [
   'image/jpeg',
   'image/png',
   'image/webp',
+  'image/avif',
 ] as const;
 
 /** iPhone photos. Opened by converting them to JPEG first. */
@@ -30,6 +31,10 @@ export const OPENABLE_IMAGE_ACCEPT = [
   ...HEIC_TYPES,
   '.heic',
   '.heif',
+  // TIFF, read by the engine.
+  'image/tiff',
+  '.tif',
+  '.tiff',
   // Drawings and Photoshop files, opened as layers.
   'image/svg+xml',
   '.svg',

@@ -29,6 +29,7 @@ import { photoSources } from '../../../shared/platform';
 
 import { heicToJpeg } from '../lib/heic';
 import { readLinkedParts } from '../lib/linked-parts';
+import { isTiff, tiffToPng } from '../lib/tiff';
 import { blankCanvas } from './new-canvas';
 import { pickPhotoFiles } from './open-photos';
 
@@ -95,6 +96,7 @@ const typed = (file: File, record: WorkRecord) =>
 async function pictureOf(file: File): Promise<Blob> {
   if (isProjectFile(file)) return (await unpackProject(file)).source.blob;
   if (isHeic(file)) return (await heicToJpeg(file)).blob;
+  if (isTiff(file)) return (await tiffToPng(file)).blob;
   return file;
 }
 

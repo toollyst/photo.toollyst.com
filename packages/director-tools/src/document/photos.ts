@@ -22,6 +22,7 @@ const IMAGE_TYPES = {
   'image/webp': 'webp',
   'image/gif': 'gif',
   'image/avif': 'avif',
+  'image/tiff': 'tif',
   'image/heic': 'heic',
   'image/svg+xml': 'svg',
   'image/vnd.adobe.photoshop': 'psd',

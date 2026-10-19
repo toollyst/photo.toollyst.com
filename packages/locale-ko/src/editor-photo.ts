@@ -48,8 +48,8 @@ export const editorPhoto: Messages = {
   'It is not a .cube file.': '.cube 파일이 아닙니다.',
   '1 file skipped': '파일 1개를 건너뛰었습니다',
   '{count} files skipped': '파일 {count}개를 건너뛰었습니다',
-  'Open JPEG, PNG, WebP, HEIC, SVG or PSD files.':
-    'JPEG, PNG, WebP, HEIC, SVG, PSD 파일을 여세요.',
+  'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, SVG or PSD files.':
+    'JPEG, PNG, WebP, AVIF, HEIC, TIFF, SVG, PSD 파일을 여세요.',
   'Converting the HEIC photo…': 'HEIC 사진 변환 중…',
   'Converting {count} HEIC photos…': 'HEIC 사진 {count}장 변환 중…',
   'Opening the photo…': '사진 여는 중…',
