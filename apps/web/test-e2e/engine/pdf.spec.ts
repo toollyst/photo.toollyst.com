@@ -83,7 +83,7 @@ async function drawingPdf(page: Page, pages: number | null = null) {
   } satisfies TestFile;
 }
 
-test('a PDF opens as its page’s size, its shapes as layers', async ({
+test('a PDF opens as its page’s shape, its shapes as layers', async ({
   page,
 }) => {
   const asked = await standInPdfJs(page);
@@ -93,7 +93,8 @@ test('a PDF opens as its page’s size, its shapes as layers', async ({
 
   const id = await openImage(page, file);
   const opened = (await photos(page)).find((each) => each.photoId === id);
-  expect(opened).toMatchObject({ name: 'card', width: 200, height: 100 });
+  // As an SVG opens: the page's shape, at least 1000 px on its long side.
+  expect(opened).toMatchObject({ name: 'card.png', width: 1000, height: 500 });
   expect((await photos(page)).length).toBe(before + 1);
   expect(asked.count).toBeGreaterThan(0);
 
@@ -134,7 +135,7 @@ test('each page of a PDF opens as its own photo, pasted too', async ({
   const names = (await photos(page))
     .filter((each) => pages.includes(each.photoId))
     .map((each) => each.name);
-  expect(names.sort()).toEqual(['card 1', 'card 2']);
+  expect(names.sort()).toEqual(['card 1.png', 'card 2.png']);
 
   // Pasted, as copied from another app.
   const pasted = await pasteFile(page, { ...file, name: 'pasted.pdf' });
