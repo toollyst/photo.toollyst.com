@@ -22,6 +22,7 @@ export {
   invertArea,
   maskValues,
   maskWithArea,
+  modifyArea,
   selectArea,
   simpleAreaMask,
 } from './area';

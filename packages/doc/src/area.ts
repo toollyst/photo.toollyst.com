@@ -2,6 +2,8 @@ import {
   type Area,
   type AreaDraw,
   type AreaJob,
+  type AreaModify,
+  type AreaModifyJob,
   type AreaOp,
   type AreaShape,
   type AreaShapeJob,
@@ -10,12 +12,14 @@ import {
   MAX_AREA_PARTS,
   mapPath,
   normalizeArea,
+  normalizeAreaModify,
   normalizeAreaShape,
   type Outline,
   type PathData,
   type PathOp,
   type Rect,
   type Size,
+  type StepJob,
   type Stroke,
   shapePath,
   stableStringify,
@@ -69,16 +73,31 @@ const areaEdit = (
   result: true,
 });
 
+/** Shapes and changes that look at the picture (`Sampled`). */
+const LOOKING = new Set([
+  'subject',
+  'color',
+  'range',
+  'focus',
+  'quick',
+  'grow',
+  'similar',
+  'refine',
+]);
+
 /**
- * Subject and Color looking at the picture as it shows now: up to the top
- * step on it, so layers added later (a fill of the selection) leave it be.
+ * A shape or change that looks at the picture (Subject, Color, Color Range,
+ * Focus Area, Quick Selection, Grow, Similar, Refine) looking at it as it
+ * shows now: up to the top step on it, so layers added later (a fill of
+ * the selection) leave it be.
  */
-function sampledNow(
+function sampledNow<T extends AreaShape | AreaModify>(
   photo: PhotoDocument,
-  shape: AreaShape | null,
-): AreaShape | null {
-  if (shape?.kind !== 'subject' && shape?.kind !== 'color') return shape;
-  if (shape.from || shape.upTo) return shape;
+  shape: T | null,
+): T | null {
+  if (!shape || !LOOKING.has(shape.kind)) return shape;
+  const looking = shape as T & { from?: string; upTo?: string };
+  if (looking.from || looking.upTo) return shape;
   const top = photo.steps[zoneSpans(photo).layer[1] - 1];
   return top ? { ...shape, upTo: top.id } : shape;
 }
@@ -103,6 +122,7 @@ export function selectArea(
   else if (
     now.feather > 0 ||
     now.invert ||
+    now.modify?.length ||
     now.parts.length >= MAX_AREA_PARTS
   ) {
     parts = [
@@ -126,6 +146,43 @@ export function featherArea(
   return { ...areaEdit(photo, 'Feather selection', area), key: 'area:feather' };
 }
 
+const MODIFY_LABELS: Record<AreaModify['kind'], string> = {
+  expand: 'Expand selection',
+  contract: 'Contract selection',
+  border: 'Border selection',
+  smooth: 'Smooth selection',
+  grow: 'Grow selection',
+  similar: 'Select similar',
+  refine: 'Refine edge',
+};
+
+/**
+ * Changes the selection as a whole (Select › Modify, Grow, Similar, Select
+ * and Mask), after what changed it before. A selection already softened or
+ * inverted is kept whole inside the changed one, so the change works on
+ * what showed. Null without a selection.
+ */
+export function modifyArea(
+  photo: PhotoDocument,
+  change: AreaModify,
+): Edit<true> | null {
+  const now = photo.area;
+  const normal = sampledNow(photo, normalizeAreaModify(change));
+  if (!now || !normal) return null;
+  const whole = now.feather > 0 || now.invert;
+  const area = normalizeArea(
+    whole
+      ? {
+          parts: [{ op: 'add', shape: { kind: 'area', area: now } }],
+          feather: 0,
+          invert: false,
+          modify: [normal],
+        }
+      : { ...now, modify: [...(now.modify ?? []), normal] },
+  );
+  return area ? areaEdit(photo, MODIFY_LABELS[normal.kind], area) : null;
+}
+
 /** Selects everything but the selection (with none, nothing changes). */
 export function invertArea(photo: PhotoDocument): Edit<true> | null {
   const now = photo.area;
@@ -140,6 +197,31 @@ export const clearArea = (photo: PhotoDocument): Edit<true> | null =>
 
 /* ---------- drawing it ---------- */
 
+/** A shape or change with what it looks at as steps (`SampledJob`). */
+type Looking<T> = T extends unknown
+  ? Omit<T, 'from' | 'upTo'> & { jobs?: StepJob[]; under?: StepJob[] }
+  : never;
+
+/** What a shape or change looks at, as steps for the worker. */
+function lookingJob<T extends { from?: string; upTo?: string }>(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  shape: T,
+): Looking<T> {
+  const { from, upTo, ...rest } = shape;
+  if (from) return { ...rest, jobs: aloneJobs(photo, from) } as Looking<T>;
+  // The picture as it showed when selected, while layers came since.
+  const at = upTo ? photo.steps.findIndex((step) => step.id === upTo) : -1;
+  const end = zoneSpans(photo).layer[1];
+  return (
+    at >= 0 && at < end - 1
+      ? {
+          ...rest,
+          under: photo.steps.slice(0, at + 1).map((step) => jobOf(photo, step)),
+        }
+      : rest
+  ) as Looking<T>;
+}
+
 function shapeJob(
   photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   shape: AreaShape,
@@ -148,25 +230,32 @@ function shapeJob(
     case 'layer':
       return { kind: 'layer', jobs: aloneJobs(photo, shape.id) };
     case 'subject':
-    case 'color': {
-      const { from, upTo, ...rest } = shape;
-      if (from) return { ...rest, jobs: aloneJobs(photo, from) };
-      // The picture as it showed when selected, while layers came since.
-      const at = upTo ? photo.steps.findIndex((step) => step.id === upTo) : -1;
-      const end = zoneSpans(photo).layer[1];
-      return at >= 0 && at < end - 1
-        ? {
-            ...rest,
-            under: photo.steps
-              .slice(0, at + 1)
-              .map((step) => jobOf(photo, step)),
-          }
-        : rest;
-    }
+    case 'color':
+    case 'range':
+    case 'focus':
+    case 'quick':
+      return lookingJob(photo, shape);
     case 'area':
       return { kind: 'area', area: drawOf(photo, shape.area) };
-    default:
+    case 'rect':
+    case 'ellipse':
+    case 'lasso':
+    case 'paint':
       return shape;
+  }
+}
+
+function modifyJob(
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
+  change: AreaModify,
+): AreaModifyJob {
+  switch (change.kind) {
+    case 'grow':
+    case 'similar':
+    case 'refine':
+      return lookingJob(photo, change);
+    default:
+      return change;
   }
 }
 
@@ -180,6 +269,9 @@ const drawOf = (
   })),
   feather: area.feather,
   invert: area.invert,
+  ...(area.modify?.length
+    ? { modify: area.modify.map((change) => modifyJob(photo, change)) }
+    : {}),
 });
 
 /**
@@ -329,17 +421,18 @@ export type AreaMask =
 
 /** The mask an area of one rectangle or ellipse is, needing nothing else. */
 export function simpleAreaMask(area: Area): AreaMask | null {
-  if (area.parts.length !== 1) return null;
+  if (area.parts.length !== 1 || area.modify?.length) return null;
   const [{ op, shape }] = area.parts;
-  if (op !== 'add' || (shape.kind !== 'rect' && shape.kind !== 'ellipse')) {
-    return null;
+  if (op !== 'add') return null;
+  const { feather, invert } = area;
+  if (shape.kind === 'rect' || shape.kind === 'ellipse') {
+    return { kind: shape.kind, rect: shape.rect, feather, invert };
   }
-  return {
-    kind: shape.kind,
-    rect: shape.rect,
-    feather: area.feather,
-    invert: area.invert,
-  };
+  // A selection painted by hand is a brush mask.
+  if (shape.kind === 'paint') {
+    return { kind: 'brush', strokes: shape.strokes, feather, invert };
+  }
+  return null;
 }
 
 /** What using an area needs from whoever holds the photo. */
