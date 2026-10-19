@@ -471,7 +471,7 @@ test('All settings shows every setting of the selection in a drawer', async ({
   const drawer = page.getByRole('dialog', { name: 'Text' });
   await expect(drawer).toBeVisible();
   await expect(
-    drawer.getByText('Every setting, as the Pro editor shows it.'),
+    drawer.getByText('Every setting of what is selected.'),
   ).toBeVisible();
   await expectNoCutText(page, 'All settings');
   await page.keyboard.press('Escape');

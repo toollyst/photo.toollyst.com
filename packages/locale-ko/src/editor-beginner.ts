@@ -87,8 +87,7 @@ export const editorBeginner: Messages = {
   'Couldn’t export the photo': '사진을 내보내지 못했습니다',
 
   // widgets/all-settings
-  'Every setting, as the Pro editor shows it.':
-    'Pro 편집기에서 보이는 모든 설정입니다.',
+  'Every setting of what is selected.': '고른 것의 모든 설정입니다.',
 
   // pages/beginner-editor
   Editor: '편집기',

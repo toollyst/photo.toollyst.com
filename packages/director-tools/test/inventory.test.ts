@@ -126,7 +126,7 @@ const CAPABILITIES: {
     names: ['stepIds'],
   },
   {
-    what: 'what the Layers window does to one step or group',
+    what: 'what a layer’s menu does to one step or group',
     tool: 'layer',
     names: [
       '"lock"',

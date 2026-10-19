@@ -23,9 +23,9 @@ import { useBeginner } from '../../../shared/model/beginner';
 import { PhoneSheet } from '../../../shared/ui/phone-sheet';
 
 /**
- * Every setting of what is selected, in a drawer from the right: the same
- * form Pro's Properties show (`ToolForm`), each change one edit. On a phone,
- * in a sheet from the bottom.
+ * Every setting of what is selected, in a drawer from the right: the
+ * step's whole form (`ToolForm`), each change one edit. On a phone, in a
+ * sheet from the bottom.
  */
 export function AllSettings({ photo }: { photo: Photo }) {
   const t = useT();
@@ -75,7 +75,7 @@ export function AllSettings({ photo }: { photo: Photo }) {
         <SheetHeader>
           <SheetTitle>{tool ? t(tool.name) : t('All settings')}</SheetTitle>
           <SheetDescription>
-            {t('Every setting, as the Pro editor shows it.')}
+            {t('Every setting of what is selected.')}
           </SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent">

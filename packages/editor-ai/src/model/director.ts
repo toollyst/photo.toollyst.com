@@ -186,7 +186,7 @@ const documentDeps: DocumentDeps = {
     toast.add({
       type: 'success',
       title: `${context.caller.client.name} saved a recipe`,
-      description: `${shortenMiddle(name)} is in Recipes in the Tools window, and in Quick.`,
+      description: `${shortenMiddle(name)} is in Settings › Your work › My recipes.`,
     });
     return { id: saved.id, name: saved.name, steps: saved.steps };
   },

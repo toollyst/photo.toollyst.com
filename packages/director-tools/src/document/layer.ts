@@ -1,4 +1,4 @@
-// What the Layers window does to one step or group besides hiding,
+// What a layer's menu does to one step or group besides hiding,
 // removing and moving: lock, duplicate, ungroup, rename, strength, and the
 // ones that need the window first (to_path, merge, rasterize, stamp: the
 // flows of doc over the window's ports).
@@ -39,7 +39,7 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
       title:
         'Lock, duplicate, ungroup, rename, merge, rasterize or make a path',
       description:
-        'What the Layers window does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer or recipe (keeps what is in it), rename a group, or set a recipe’s strength (0–100, how much of its look it gives). to_path: a shape, or Google-font text, into a path that draws the same (its points can then be edited). merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
+        'What a layer’s menu does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer or recipe (keeps what is in it), rename a group, or set a recipe’s strength (0–100, how much of its look it gives). to_path: a shape, or Google-font text, into a path that draws the same (its points can then be edited). merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
       scope: 'propose',
       readOnly: false,
       input: z

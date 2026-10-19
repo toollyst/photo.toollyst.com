@@ -1,5 +1,5 @@
-// Making recipes (docs/agent-parity.md P3): saving a photo's layers as one,
-// as "Save as recipe" does, renaming or removing a saved one, and its link.
+// Making recipes: saving a photo's layers as one, renaming or removing a
+// saved one, and its link.
 // A recipe is new, not a change to a photo, so saving it is not proposed:
 // the window saves it and says so.
 
@@ -32,7 +32,7 @@ export function recipeTools(deps: PhotoAccess & RecipeBook): Tool[] {
       name: 'save_recipe',
       title: 'Save layers as a recipe',
       description:
-        'Saves a photo’s layers as a recipe the person can put on any photo (Recipes in the Tools window, and Quick), as "Save as recipe" does: every step that is on, or only the steps and groups named. Hidden steps are left out; layers keep their names. Returns the new recipe’s id. The person is told it was saved.',
+        'Saves a photo’s layers as a recipe the person can put on any photo (kept on this device, in Settings › Your work › My recipes): every step that is on, or only the steps and groups named. Hidden steps are left out; layers keep their names. Returns the new recipe’s id. The person is told it was saved.',
       scope: 'propose',
       readOnly: false,
       input: z

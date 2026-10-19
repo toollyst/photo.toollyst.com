@@ -450,7 +450,7 @@ describe('editing as a proposal', () => {
   });
 });
 
-describe('the rest of what the Layers window does', () => {
+describe('the rest of what a layer’s menu does', () => {
   /** A text layer with a shape on it; returns the layer and the text step. */
   async function layered(call: Awaited<ReturnType<typeof connect>>['call']) {
     const text = (

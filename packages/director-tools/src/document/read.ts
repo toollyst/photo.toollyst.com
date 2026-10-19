@@ -58,7 +58,7 @@ export function readTools(
       name: 'get_photo',
       title: 'Look at a photo’s layers',
       description:
-        'One photo’s steps as the Layers window shows them: canvas steps (crop, size), the layers bottom up (a tool, or a group: a layer of text, shapes and images, or a recipe), export settings. A line each: id, tool, summary; hidden or locked when so. Ask for values only when needed. No pixels.',
+        'One photo’s steps as the layer stack shows them: canvas steps (crop, size), the layers bottom up (a tool, or a group: a layer of text, shapes and images, or a recipe), export settings. A line each: id, tool, summary; hidden or locked when so. Ask for values only when needed. No pixels.',
       scope: 'read',
       readOnly: true,
       input: z

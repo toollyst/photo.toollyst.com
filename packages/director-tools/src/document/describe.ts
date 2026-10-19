@@ -182,7 +182,7 @@ function findRow(photo: PhotoDocument, id: string): StepRow | null {
 }
 
 /**
- * A photo's steps as the Layers window and the Output show them: what
+ * A photo's steps as the layer stack and Export show them: what
  * changes the canvas first, then the layers from the bottom up, then the
  * export settings. `detail` says how much: a line each, also the values
  * that differ from the defaults, or one step or group in full.

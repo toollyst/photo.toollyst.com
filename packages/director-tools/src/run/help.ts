@@ -157,7 +157,7 @@ function categoryHelp(id: string): string {
 
 function elementsHelp(): string {
   return [
-    'Elements, as the Add layer menu has them: photo.addLayer({ toolId, values, layerId }). Text, images, shapes and fills go on a layer of their own (or layerId’s); adjustments change everything under them. help("<toolId>") for the fields.',
+    'Elements, as the Add sheet has them: photo.addLayer({ toolId, values, layerId }). Text, images, shapes and fills go on a layer of their own (or layerId’s); adjustments change everything under them. help("<toolId>") for the fields.',
     ...elementGroups().map(
       (group) =>
         `${group.label}: ${group.items

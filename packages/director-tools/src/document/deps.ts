@@ -81,7 +81,7 @@ export type UndoHistory = {
 export type RecipeBook = {
   /** The recipes this person saved. */
   recipes(context: ToolContext): SavedRecipe[];
-  /** Saves a recipe, as "Save as recipe" does, and tells the person. */
+  /** Saves a recipe and tells the person. */
   saveRecipe(
     context: ToolContext,
     name: string,
