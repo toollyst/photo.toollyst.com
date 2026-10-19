@@ -153,6 +153,38 @@ describe('layoutFindings', () => {
     ).toEqual([{ issue: 'clipped', id: 'turned', off: 30 }]);
   });
 
+  it('checks each item against the artboard it is on', () => {
+    // Two pages side by side on a 2200 × 600 canvas, 100 px apart.
+    const canvas = { width: 2200, height: 600 };
+    const pages = [
+      { name: 'Front', x: 0, y: 0, width: 1050, height: 600 },
+      { name: 'Back', x: 1150, y: 0, width: 1050, height: 600 },
+    ];
+    const at = (x: number, y: number, w: number, h: number) =>
+      box(x / 2200, y / 600, w / 2200, h / 600);
+    const findings = layoutFindings(
+      [
+        // Fine on the front, and a band bleeding off the back's bottom.
+        text('title', at(100, 100, 600, 100)),
+        { id: 'band', box: at(1150, 560, 1050, 60) },
+        // Text over the gap into the back page.
+        text('across', at(950, 300, 400, 60)),
+        // In the gap between the pages.
+        { id: 'gap', box: at(1060, 200, 80, 80) },
+        // Near the back page's left edge.
+        { id: 'near', box: at(1160, 420, 100, 100) },
+      ],
+      canvas,
+      0.03,
+      pages,
+    );
+    expect(findings).toEqual([
+      { issue: 'off-artboard', id: 'gap' },
+      { issue: 'artboard-edge', id: 'across', artboard: 'Back', off: 50 },
+      { issue: 'edge', id: 'near', gap: 1.7 },
+    ]);
+  });
+
   it('measures a slanted box by what it draws', () => {
     const upright = box(0.5, 0.3, 0.4, 0.4);
     expect(layoutFindings([text('slanted', upright)], FRAME)).toEqual([]);
