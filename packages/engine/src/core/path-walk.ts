@@ -101,38 +101,42 @@ export function walkPath(
 ): PathWalk | null {
   for (const subpath of path) {
     const line = polylineOf(subpath, map);
-    if (!line) continue;
-    const { xs: keptX, ys: keptY, sums, closed } = line;
-    const length = sums[sums.length - 1];
-    const last = sums.length - 1;
-    const angleOf = (i: number) =>
-      Math.atan2(keptY[i + 1] - keptY[i], keptX[i + 1] - keptX[i]);
-    return {
-      length,
-      closed,
-      at(distance) {
-        let d = distance;
-        if (closed) d = ((d % length) + length) % length;
-        // Which step holds it: the last one whose start is at or before it.
-        let lo = 0;
-        let hi = last - 1;
-        if (d >= sums[last]) lo = last - 1;
-        else if (d > 0) {
-          while (lo < hi) {
-            const mid = (lo + hi + 1) >> 1;
-            if (sums[mid] <= d) lo = mid;
-            else hi = mid - 1;
-          }
-        }
-        const span = sums[lo + 1] - sums[lo];
-        const f = (d - sums[lo]) / span;
-        return {
-          x: keptX[lo] + (keptX[lo + 1] - keptX[lo]) * f,
-          y: keptY[lo] + (keptY[lo + 1] - keptY[lo]) * f,
-          angle: angleOf(lo),
-        };
-      },
-    };
+    if (line) return walkLine(line);
   }
   return null;
+}
+
+/** A walk along one polyline (see `polylineOf`). */
+export function walkLine(line: Polyline): PathWalk {
+  const { xs: keptX, ys: keptY, sums, closed } = line;
+  const length = sums[sums.length - 1];
+  const last = sums.length - 1;
+  const angleOf = (i: number) =>
+    Math.atan2(keptY[i + 1] - keptY[i], keptX[i + 1] - keptX[i]);
+  return {
+    length,
+    closed,
+    at(distance) {
+      let d = distance;
+      if (closed) d = ((d % length) + length) % length;
+      // Which step holds it: the last one whose start is at or before it.
+      let lo = 0;
+      let hi = last - 1;
+      if (d >= sums[last]) lo = last - 1;
+      else if (d > 0) {
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (sums[mid] <= d) lo = mid;
+          else hi = mid - 1;
+        }
+      }
+      const span = sums[lo + 1] - sums[lo];
+      const f = (d - sums[lo]) / span;
+      return {
+        x: keptX[lo] + (keptX[lo + 1] - keptX[lo]) * f,
+        y: keptY[lo] + (keptY[lo + 1] - keptY[lo]) * f,
+        angle: angleOf(lo),
+      };
+    },
+  };
 }
