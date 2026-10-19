@@ -45,7 +45,7 @@ packages/
   director                MCP 기계                          ┐
   director-http           localhost MCP + 페어링 토큰        │ photo의 패키지 (video의 것을 출발점으로 쓸 수 있음)
   assistant, assistant-*  [나중] 에이전트 루프, AiPort 구현  ┘
-  director-providers      document, render(나중에 assets) provider
+  director-tools      document, render(나중에 assets) provider
   platform                인터페이스: Settings, FileSaver, PhotoLibrary, Clipboard, Resources, AgentHost …
   platform-web            브라우저 구현
   platform-desktop        Electron 구현 (preload 경유)
@@ -74,7 +74,7 @@ packages/
 | | `doc` | engine, engine-tools |
 | director | `director` | 없음(zod) |
 | | `director-http` | director |
-| | `director-providers` | director, doc, engine, engine-tools |
+| | `director-tools` | director, doc, engine, engine-tools |
 | assistant | `assistant`, `assistant-*` (나중) | director |
 | platform | `platform` | 없음 |
 | | `platform-web`, `platform-desktop`, `platform-memory` | platform |
@@ -82,7 +82,7 @@ packages/
 | | `ui-fields` | ui |
 | editor | `editor` | engine*, platform, ui, ui-fields |
 | | `editor-<창>` | editor (패널끼리는 import하지 않음) |
-| | `editor-assistant` | editor, director, director-providers, [나중] assistant |
+| | `editor-assistant` | editor, director, director-tools, [나중] assistant |
 | site | `site` | editor(Start의 "도구 열기"가 쓰는 공개 API만), engine-tools, ui |
 | distribution | `distribution-web`, `distribution-desktop` | 위 전부, 그 배포판의 구현 |
 | apps | `apps/web` | distribution-web, site, next |
@@ -143,7 +143,7 @@ apps/desktop main ── director-http           │
    ▼                                         ▼
 editor-assistant: 창의 Director (DirectorServer, director) ── 창마다 하나
  ├ connect(credential) → Caller { kind: external | assistant, scopes(Ask/Propose/Auto) }
- └ providers (director-providers)
+ └ providers (director-tools)
      document  읽기, 편집 → doc (순수 함수)
      render    render_photo → 렌더 워커 (Deps)
      assets    [나중] 첨부 → 새 사진, .cube → LUT
@@ -194,7 +194,7 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 | **S2 앱은 조립만** | `apps/web`(라우트, 폰트, 라우터 어댑터)으로 옮기고 `ui`, `site`, `editor`(지금의 `src` 통째로, 안은 FSD), `distribution-web`(광고, 분석, 조립)으로 나눔. E2E는 `apps/web/test-e2e`. **배포 전에 사용자가 Vercel Root Directory를 바꿈** | — |
 | **S3 플랫폼** | `platform`·`platform-web`·`platform-memory`(계약 테스트). 직접 호출을 인터페이스로 바꿈: `localStorage` 13곳 → `Settings`(boot script가 첫 페인트 전에 읽는 값은 웹 구현이 그대로), OPFS → `PhotoLibrary`, 다운로드·공유 → `FileSaver`, 클립보드 → `Clipboard`, CDN 주소 → `Resources`. 그다음 Biome이 `editor*`에서 브라우저 전역을 막음 | — |
 | **S4 패널마다 패키지** | 2차 점검 → §4의 정리 1–4(레지스트리, ⌘K, `doc`, 슬라이스 나누기) → `ui-fields` → 패널 하나에 커밋 하나(`editor-photos`, `-layers`, `-canvas`, `-tools`, `-properties`, `-quick`, `-samples`) | — |
-| **A1 AI 기반** | `propsJsonSchema`, `director`(photo의 패키지), `director-providers`(document, render), `editor-assistant`(창의 Director, 로컬 Principal, 호출 기록), 제안 상태와 제안 바(`editor`), 테스트 빌드의 MCP 클라이언트. 웹에서는 페이지 안에서만 돌고 밖에 내놓지 않음 | — |
+| **A1 AI 기반** | `propsJsonSchema`, `director`(photo의 패키지), `director-tools`(document, render), `editor-assistant`(창의 Director, 로컬 Principal, 호출 기록), 제안 상태와 제안 바(`editor`), 테스트 빌드의 MCP 클라이언트. 웹에서는 페이지 안에서만 돌고 밖에 내놓지 않음 | — |
 | **A2 외부 MCP + desktop** | `director-http`, `platform-desktop`, `distribution-desktop`(AgentHost), `apps/desktop`(빌드를 싣고 사용자 프로토콜로 서빙, preload의 `agentHost`, `electron-updater`, macOS 서명·공증), Connections와 동의, Playwright의 Electron E2E. Claude Desktop과 Claude Code로 직접 확인 | A1 |
 | **W PWA** | 지금 있는 manifest에 `file_handlers`(OS에서 이미지를 바로 엶, **됨** 2026-10-02), 오프라인 캐시(서비스 워커: 사용자 결정 기다림) | — |
 | **나중** | AI 패널(`assistant`, `AiPort` 구현, BYOK면 `SecretStore`, `editor-assistant`의 패널, 폰 탭), Quick의 자연어 레시피, assets provider, Windows 배포 | 사용자 결정 |
@@ -218,7 +218,7 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 **A1 진행 중**(2026-10-02, video와 분리해 photo가 직접 만듦):
 
 - `packages/director`(`@photo/director`): MCP 기계. video의 것을 한 번 가져와 photo에 맞춤(scope는 `read`·`render`·`propose`·`write`, `_meta` 키는 `photo/…`, 창 하나, 로컬 Principal). 단위 테스트 18개.
-- `packages/director-providers`: `schema.ts`(속성 스키마 → Zod → JSON Schema: 계획의 `propsJsonSchema`. `strokes`·`lut`는 뺌, 모든 필드에 설명, 선택 대신 nullable), document provider(읽기 `list_photos`·`get_photo`·`list_tools`·`get_tool`·`list_recipes`, 쓰기 `add_tool`·`add_layer`·`add_ready_made`·`apply_recipe`·`set_values`·`set_hidden`·`remove`·`move`·`group_into_layer`: 모두 `doc`의 편집을 만들어 창에 넘김), render provider(`render_photo`). 창이 채우는 `Deps`와 테스트용 메모리 창(`/testing`). 단위 테스트 125개(카탈로그의 모든 툴 스키마 포함).
+- `packages/director-tools`: `schema.ts`(속성 스키마 → Zod → JSON Schema: 계획의 `propsJsonSchema`. `strokes`·`lut`는 뺌, 모든 필드에 설명, 선택 대신 nullable), document provider(읽기 `list_photos`·`get_photo`·`list_tools`·`get_tool`·`list_recipes`, 쓰기 `add_tool`·`add_layer`·`add_ready_made`·`apply_recipe`·`set_values`·`set_hidden`·`remove`·`move`·`group_into_layer`: 모두 `doc`의 편집을 만들어 창에 넘김), render provider(`render_photo`). 창이 채우는 `Deps`와 테스트용 메모리 창(`/testing`). 단위 테스트 125개(카탈로그의 모든 툴 스키마 포함).
 - 제안 상태와 제안 바(`packages/editor/src/features/proposal`): 사진마다 초안 하나(문서에 편집을 적용한 것), 제안 바(Accept = 편집 하나·Undo 한 번, Discard, 눈 버튼을 누르고 있으면 지금 사진), 미리보기(초안을 `renderDocument`로 따로 렌더해 무대 위에 얹음. Pro와 Quick 둘 다 셸이 그림), 사람이 그 사진을 고치면 제안을 버림.
 - `packages/editor-assistant`: 창의 Director(`windowDirector()`: provider를 스토어·제안 상태·렌더 워커에 묶음), 로컬 Principal, 페이지 안 자격(`pageCredential`), 호출 기록(`useCallLog`), 테스트 빌드의 MCP 클라이언트(`window.__photoE2E.callTool`). `write` scope의 Caller는 바로 커밋하고 사진을 있는 그대로 읽음. 그 밖의 Caller는 제안하고 초안을 읽음.
 - 일반 웹 빌드는 Director를 싣지 않음: `NEXT_PUBLIC_E2E=true`(`pnpm test:e2e`)일 때만 `distribution-web`이 동적 import. JS 합계는 구조 정리 전 기준보다 작음(1.667 MB < 1.687 MB).

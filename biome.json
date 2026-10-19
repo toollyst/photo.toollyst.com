@@ -1087,7 +1087,7 @@
       }
     },
     {
-      "includes": ["packages/director-providers/**"],
+      "includes": ["packages/director-tools/**"],
       "linter": {
         "rules": {
           "style": {

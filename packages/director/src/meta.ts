@@ -1,6 +1,6 @@
 // The `_meta` keys under which a tool's result carries something for the
 // window besides what the model reads. They are the contract between the
-// providers that write them (@photo/director-providers) and the clients
+// providers that write them (@photo/director-tools) and the clients
 // that read them (the proposal bar, later the AI panel), so they live here,
 // where both sides already look. Only the keys: what each carries is the
 // provider's type, and a reader takes it as `unknown`.

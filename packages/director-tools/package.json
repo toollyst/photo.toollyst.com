@@ -1,5 +1,5 @@
 {
-  "name": "@photo/director-providers",
+  "name": "@photo/director-tools",
   "private": true,
   "type": "module",
   "sideEffects": false,

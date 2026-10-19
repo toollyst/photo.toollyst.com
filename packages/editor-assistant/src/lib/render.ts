@@ -1,4 +1,4 @@
-import type { CheckDeps, RenderDeps } from '@photo/director-providers';
+import type { CheckDeps, RenderDeps } from '@photo/director-tools';
 import {
   exportedFile,
   renderDocument,

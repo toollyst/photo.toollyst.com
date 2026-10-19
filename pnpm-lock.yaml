@@ -232,7 +232,7 @@ importers:
         specifier: 4.6.5
         version: 4.6.5
 
-  packages/director-providers:
+  packages/director-tools:
     dependencies:
       '@photo/director':
         specifier: workspace:*
@@ -422,9 +422,9 @@ importers:
       '@photo/director':
         specifier: workspace:*
         version: link:../director
-      '@photo/director-providers':
+      '@photo/director-tools':
         specifier: workspace:*
-        version: link:../director-providers
+        version: link:../director-tools
       '@photo/editor':
         specifier: workspace:*
         version: link:../editor

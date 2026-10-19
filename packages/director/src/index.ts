@@ -4,7 +4,7 @@
 // tool, a resource and a provider are, and turning a tool's input schema
 // into JSON Schema. It knows no model, no engine and no photo: it depends
 // on no other package. What it serves comes in as providers
-// (@photo/director-providers, over @photo/doc).
+// (@photo/director-tools, over @photo/doc).
 //
 // Started from video.toollyst.com's director and photo's own since
 // (2026-10-02): changed here, not synced.

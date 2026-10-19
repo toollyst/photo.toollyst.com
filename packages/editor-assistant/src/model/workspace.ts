@@ -1,4 +1,4 @@
-import type { WorkspaceDeps } from '@photo/director-providers';
+import type { WorkspaceDeps } from '@photo/director-tools';
 import { usePhotoStore, useReplayStore } from '@photo/editor';
 import { windowCapture } from '@photo/editor/platform';
 

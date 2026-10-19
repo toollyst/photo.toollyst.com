@@ -1,4 +1,4 @@
-import type { ModelItemView, ModelsDeps } from '@photo/director-providers';
+import type { ModelItemView, ModelsDeps } from '@photo/director-tools';
 import {
   downloadModel,
   modelStates,

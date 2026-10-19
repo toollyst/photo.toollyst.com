@@ -1,5 +1,5 @@
 import type { SceneStep } from '@photo/ai-scene';
-import type { RunNarrator } from '@photo/director-providers';
+import type { RunNarrator } from '@photo/director-tools';
 import {
   noteAsked,
   noteEditedBy,

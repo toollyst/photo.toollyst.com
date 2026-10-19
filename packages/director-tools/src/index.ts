@@ -1,4 +1,4 @@
-// @photo/director-providers: what the Director serves
+// @photo/director-tools: what the Director serves
 // (docs/ai-and-platform.md §5). The document (the open photos, their
 // layers, the tool catalogue and recipes to read, and every edit of
 // @photo/doc as a tool), rendering a photo to look at, the

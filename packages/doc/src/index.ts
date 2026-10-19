@@ -1,6 +1,6 @@
 // A photo's document (steps, groups, selection) and every way to read and
 // edit it, as pure functions. The editor's store commits what these return;
-// the AI's tools (director-providers) call the same ones. Nothing here knows
+// the AI's tools (director-tools) call the same ones. Nothing here knows
 // about a store, React, the render worker or MCP.
 
 export { type Alignment, alignSteps, placedBox } from './align';

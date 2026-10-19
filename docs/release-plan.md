@@ -65,7 +65,7 @@
 
 - Quick의 레시피 미리보기(`editor-quick/.../lib/recipe-thumbs.ts`)와 실제 파일 크기 계산(`fileFor`, Save for) → 룩 시트, 내보내기 시트
 - Layers 창의 레이어 썸네일 → 레이어 줄
-- `director-providers/check/pixels.ts`의 `palette`(주요 5색) → 엔진 `core/`로(순수 함수, 글자 막대의 "사진에서 뽑은 색"과 `check`가 같이 씀)
+- `director-tools/check/pixels.ts`의 `palette`(주요 5색) → 엔진 `core/`로(순수 함수, 글자 막대의 "사진에서 뽑은 색"과 `check`가 같이 씀)
 - 캔버스 도구의 `placeText`·`drawShape`는 이미 `features/add-layer`에 있음
 
 ## 3. 화면별 할 일
@@ -96,7 +96,7 @@
 새 기능의 순서는 AGENTS.md 그대로입니다: 순수 편집과 Vitest → 스토어 커밋 → MCP → 화면.
 
 1. **AI의 말과 단계(07–09, 20)**: MCP로는 사람의 요청과 Claude의 말이 앱에 오지 않습니다. `run`에 선택 인자 `say`(사람에게 보일 한 문장)와 `steps`(할 일 이름 목록), `asked`(요청의 짧은 요약)를 더하고 `DIRECTOR_INSTRUCTIONS`에 한 줄로 부탁합니다. 비면 오버레이는 호출 기록의 바뀐 것 요약만 보입니다. 토큰은 `pnpm --filter @photo/desktop bench`로 잽니다.
-2. **이전 작업 찾기(07b)**: 사진 기록을 읽고 여는 도구(`list_recent`·`open_recent`, director-providers의 photos에 한 줄씩, `CAPABILITIES`에 한 줄).
+2. **이전 작업 찾기(07b)**: 사진 기록을 읽고 여는 도구(`list_recent`·`open_recent`, director-tools의 photos에 한 줄씩, `CAPABILITIES`에 한 줄).
 3. **Claude Desktop 찾기·열기(04, 16)**: `AgentHost`에 `findClaudeDesktop()`(설치·macOS 버전)과 `openClaudeDesktop()`. 인터페이스 → 계약 테스트 → `platform-desktop`(main: 번들 id로 찾기)·`platform-memory`.
 4. **닫힘 알기(16)**: .mcpb 다리가 세션의 SSE GET 스트림을 열어 두고, 앱은 그 스트림이 끊기면 "닫힘"으로 봅니다. Claude Code(직접 HTTP)는 세션이 끝나면 "연결 안 됨".
 5. **샘플의 만든 기록(19–21)**: 프로젝트 파일에 `making`(AI: 요청, 단계마다 이름·도구·그때의 마지막 단계 id / 손: 레이어를 만든 순서)을 더합니다. `PROJECT_VERSION`을 올리고 migration. 사진과 값은 담지 않습니다(호출 기록과 같은 원칙). desktop의 lab 명령 "Save as sample"이 지금 세션의 호출 기록으로 씁니다.

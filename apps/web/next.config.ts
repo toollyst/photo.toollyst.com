@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   transpilePackages: [
     '@photo/ai-scene',
     '@photo/director',
-    '@photo/director-providers',
+    '@photo/director-tools',
     '@photo/distribution-web',
     '@photo/editor',
     '@photo/editor-assistant',

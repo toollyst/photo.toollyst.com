@@ -1,4 +1,4 @@
-import type { FilesDeps } from '@photo/director-providers';
+import type { FilesDeps } from '@photo/director-tools';
 import { exportedFile, openPhotoFiles, shortenMiddle } from '@photo/editor';
 import type { AgentHost } from '@photo/platform';
 import { toast } from '@photo/ui/components/toast';

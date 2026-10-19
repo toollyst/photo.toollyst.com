@@ -21,7 +21,7 @@ import {
   type DocumentDeps,
   LISTED_TOOLS,
   type PhotoView,
-} from '@photo/director-providers';
+} from '@photo/director-tools';
 import {
   duplicatePhoto,
   isPsdFile,

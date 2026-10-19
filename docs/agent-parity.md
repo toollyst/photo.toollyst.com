@@ -20,7 +20,7 @@
 
 ## 2. 지금 (조사)
 
-MCP 도구 15개(`packages/director-providers`): 읽기 `list_photos`·`get_photo`·`list_tools`·`get_tool`·`list_recipes`, 쓰기 `add_tool`·`add_layer`·`add_ready_made`·`apply_recipe`·`set_values`·`set_hidden`·`remove`·`move`·`group_into_layer`, 보기 `render_photo`.
+MCP 도구 15개(`packages/director-tools`): 읽기 `list_photos`·`get_photo`·`list_tools`·`get_tool`·`list_recipes`, 쓰기 `add_tool`·`add_layer`·`add_ready_made`·`apply_recipe`·`set_values`·`set_hidden`·`remove`·`move`·`group_into_layer`, 보기 `render_photo`.
 
 사람이 하는 일과 비교(✓ 있음, △ 일부, ✗ 없음):
 
@@ -52,7 +52,7 @@ MCP 도구 15개(`packages/director-providers`): 읽기 `list_photos`·`get_phot
 
 ## 3. 단계
 
-한 줄 = 커밋 하나 또는 몇 개. 단계마다 `director-providers` 단위 테스트, `apps/web/test-e2e/agent.spec.ts`(같은 페이지 클라이언트), 필요하면 `apps/desktop/test-e2e`(HTTP)를 더합니다.
+한 줄 = 커밋 하나 또는 몇 개. 단계마다 `director-tools` 단위 테스트, `apps/web/test-e2e/agent.spec.ts`(같은 페이지 클라이언트), 필요하면 `apps/desktop/test-e2e`(HTTP)를 더합니다.
 
 ### P1 편집을 사람만큼 (작음, 엔진·UI 변화 없음)
 
@@ -110,10 +110,10 @@ MCP 도구 15개(`packages/director-providers`): 읽기 `list_photos`·`get_phot
 - **P6 진행**(사용자가 이어서 하라고 함): 경로 레이어(`path`, `prop.path`)와 펜(P: 클릭은 모서리, 끌기는 곡선, 첫 점을 누르면 닫힘, Enter·더블클릭은 열린 선), Edit points(점·핸들 끌기, ⌥로 핸들 따로, ⌥-클릭으로 모서리↔곡선, 방향키, Delete), 에이전트는 `add_layer`의 `layer:path`. **SVG 내보내기(2026-10-08)**: Download as SVG(Pro 캔버스 머리의 Output, ⌘K, desktop File › Export as SVG…), 에이전트는 `export`·`save_file`의 `format: "svg"`. 맨 위의 도형·경로·채우기는 벡터, 글자·이미지 등 위에 얹힌 레이어는 각각 투명 그림, 그 아래는 한 장의 그림(빈 캔버스면 색 `<rect>`).
 - **C0 `run`(2026-10-08, [desktop-strategy.md](desktop-strategy.md) §1의 1)**: 스크립트 한 번으로 여러 도구를 부름. 모든 도구가 `photo.*` 메서드(camelCase), 결과는 반환값·로그·바뀐 것 요약. 창의 워커(네트워크 없음, 시간 제한)에서 돌고, 호출마다 그 Caller의 보통 호출(scope·제안·기록 그대로). Auto에서는 한 실행이 사진마다 Undo 한 번(같은 undo key: 편집 사이가 1.5초를 넘으면 나뉨). 기존 도구는 그대로 두었고, 도구 목록(웹 테스트 기준) 약 31.5 KB로 32 KB 상한 안.
 - **P6 모양 핵심(F1, 2026-10-08)**: 모든 도형 → 경로(Convert to path, `shapePath`·`convertToPath`), 모양 합치기(Unite·Subtract front·Intersect·Exclude, paper.js를 CDN에서, `combinePaths`·`replaceWithPath`). 사람은 캔버스 툴바와 ⌘K, 에이전트는 `layer`의 `to_path`와 `combine_shapes`.
-- **토큰 줄이기(2026-10-08, desktop-strategy C0의 4·5)**: `check`(그림 대신 숫자: 넘침·잘림·겹침·대비·가장자리·색·톤), `get_photo`의 `detail`(기본은 한 줄씩), 편집 결과는 바뀐 것만(`added`·`edited`·`removed`·`moved`), `render_photo` 기본 512 px와 `region`. 대표 작업에서 에이전트가 읽는 글자 수: 포스터 편집 6번 5 659 → 2 107, 10레이어 `get_photo` 8 447 → 2 066, 10레이어 편집 8 626 → 3 645(`director-providers/test/tokens.test.ts`). 도구 33개(desktop 36개), 목록 31.7 KB.
+- **토큰 줄이기(2026-10-08, desktop-strategy C0의 4·5)**: `check`(그림 대신 숫자: 넘침·잘림·겹침·대비·가장자리·색·톤), `get_photo`의 `detail`(기본은 한 줄씩), 편집 결과는 바뀐 것만(`added`·`edited`·`removed`·`moved`), `render_photo` 기본 512 px와 `region`. 대표 작업에서 에이전트가 읽는 글자 수: 포스터 편집 6번 5 659 → 2 107, 10레이어 `get_photo` 8 447 → 2 066, 10레이어 편집 8 626 → 3 645(`director-tools/test/tokens.test.ts`). 도구 33개(desktop 36개), 목록 31.7 KB.
 - **P6 글자·SVG·경로 편집(F2, 2026-10-08)**: 글자를 모양으로(Google 글꼴 파일을 CDN의 opentype.js로 읽어 윤곽, 워커와 같은 배치 `planText`; `convertTextToPath`), SVG 내보내기에서 그런 글자는 경로로(못 내면 그림), SVG 가져오기(`readSvg` → `importSvgLayers`: 그룹마다 판, 경로·도형·단순한 글자·그림, 못 가져온 것은 알림), 경로 편집 마저(점 더하기·지우기·자르기·잇기·뒤집기·닫기·열기, 펜으로 이어 그리기). 사람은 .svg 열기·드롭·desktop File › Open, 캔버스의 선분 클릭과 펜. 에이전트는 `layer`의 `to_path`(글자도), `edit_path`, `open_image`의 SVG. 글자를 모양으로의 버튼·메뉴는 새 화면에서(`convertTextToShapes`, `editPath`, `joinPathLayers`).
 - **P6 남은 것**: 벡터 PDF, 기기 글꼴 글자의 윤곽(파일을 읽을 수 없음), SVG의 클리핑·마스크·필터·패턴·원형 그라디언트.
-- **작은 목록, 완전한 제어(2026-10-08, [desktop-strategy.md](desktop-strategy.md) §1의 2)**: `tools/list`는 `list_photos`·`get_photo`·`render_photo`·`export`·`check`·`capture_window`(desktop)·`run`·`help`(웹 7.2 KB, desktop 7.7 KB). 다른 도구는 하나도 빠지지 않고 이름으로 불리며, 모델은 `run`의 `photo.*`로 부르고 `help`로 인자와 카탈로그를 찾습니다. 새 도구는 provider에 더하기만 하면 메서드와 `help`에 들어갑니다(서버의 `ToolContext.tools()`). 사람만 하던 붓질(`strokes`)과 LUT(`.cube` 글)도 이제 값으로 넣고, `set_values`의 `props`로 툴 단계의 엔진 레이어 속성까지 바꿉니다. `director-providers/test/inventory.test.ts`가 이때까지 할 수 있던 일(도구와 그 선택지)과 카탈로그·엔진 레이어·속성·레시피·준비된 레이어 전부가 닿는지 지킵니다.
+- **작은 목록, 완전한 제어(2026-10-08, [desktop-strategy.md](desktop-strategy.md) §1의 2)**: `tools/list`는 `list_photos`·`get_photo`·`render_photo`·`export`·`check`·`capture_window`(desktop)·`run`·`help`(웹 7.2 KB, desktop 7.7 KB). 다른 도구는 하나도 빠지지 않고 이름으로 불리며, 모델은 `run`의 `photo.*`로 부르고 `help`로 인자와 카탈로그를 찾습니다. 새 도구는 provider에 더하기만 하면 메서드와 `help`에 들어갑니다(서버의 `ToolContext.tools()`). 사람만 하던 붓질(`strokes`)과 LUT(`.cube` 글)도 이제 값으로 넣고, `set_values`의 `props`로 툴 단계의 엔진 레이어 속성까지 바꿉니다. `director-tools/test/inventory.test.ts`가 이때까지 할 수 있던 일(도구와 그 선택지)과 카탈로그·엔진 레이어·속성·레시피·준비된 레이어 전부가 닿는지 지킵니다.
 
 ## 4. 정한 것 (2026-10-02 사용자)
 

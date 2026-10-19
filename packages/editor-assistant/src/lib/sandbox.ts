@@ -1,5 +1,5 @@
 import type { JsonValue } from '@photo/director';
-import type { RunDeps, SandboxOutcome } from '@photo/director-providers';
+import type { RunDeps, SandboxOutcome } from '@photo/director-tools';
 
 /*
  * Where an agent's script runs (the `run` tool): a worker made for the run
