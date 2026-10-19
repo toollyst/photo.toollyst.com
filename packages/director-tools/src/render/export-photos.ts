@@ -297,8 +297,8 @@ export const exportTools = (deps: ExportDeps) => [
     name: 'export_presets',
     title: 'Export presets',
     description:
-      'Lists the export presets (the app’s and the person’s, with their settings), keeps settings as a preset of the person’s, or removes one of theirs. Not an edit: done at once.',
-    scope: 'propose',
+      'Lists the export presets (the app’s and the person’s, with their settings), keeps settings as a preset of the person’s, or removes one of theirs (Propose or Auto). Not an edit: done at once.',
+    scope: 'read',
     readOnly: false,
     input: z
       .object({
@@ -318,8 +318,14 @@ export const exportTools = (deps: ExportDeps) => [
         ),
       })
       .describe('What to do with which preset.'),
-    run: async ({ action, name, from, settings }) => {
+    run: async ({ action, name, from, settings }, context) => {
       if (action !== 'list') {
+        // Listing is reading; keeping and forgetting change the device.
+        if (!context.caller.scopes.includes('propose')) {
+          throw new Error(
+            `Not allowed: ${action} needs permission to propose changes (Propose or Auto), which this connection does not have.`,
+          );
+        }
         if (!name) throw new Error(`Give the preset's name to ${action} it.`);
         const done =
           action === 'save'

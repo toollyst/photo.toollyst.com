@@ -116,5 +116,21 @@ describe('export with settings', () => {
       settings: null,
     });
     expect(window.presets).toEqual([]);
+    // Looking only: listed, not kept.
+    const looking = await connectAgent(window, 'ask');
+    const { data } = await looking.call('export_presets', {
+      action: 'list',
+      name: null,
+      from: null,
+      settings: null,
+    });
+    expect(data.presets.length).toBeGreaterThan(0);
+    const refused = await looking.attempt('export_presets', {
+      action: 'save',
+      name: 'Mine',
+      from: null,
+      settings: null,
+    });
+    expect(refused.result.isError).toBe(true);
   });
 });
