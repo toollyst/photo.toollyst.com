@@ -5,6 +5,7 @@ import { clamp, clampPlacement, clampRect, FULL_RECT } from '../core/geometry';
 import { LUT_BYTES } from '../core/lut';
 import { type ColorStop, normalizeStops } from '../core/paint-geometry';
 import { type FieldPin, normalizePins } from '../core/pins';
+import { normalizeWarp } from '../core/placement';
 import { MAX_STROKES, normalizeStroke } from '../core/stroke';
 import { normalizeRuns, type TextRun } from '../core/text-runs';
 import type {
@@ -15,8 +16,10 @@ import type {
   Placement,
   Rect,
   Stroke,
+  WarpMesh,
 } from '../core/types';
 import { normalizeWidthPoints, type WidthPoint } from '../core/variable-stroke';
+import { normalizeEffects, type VectorEffect } from '../core/vector-effects';
 import { normalizePath, type PathData } from '../core/vector-path';
 
 /*
@@ -140,6 +143,19 @@ export type AppearanceProp = Base<StoredEntry[]> & {
 };
 
 /**
+ * Live effects on a vector outline, in order (Illustrator's Effect menu,
+ * `core/vector-effects.ts`): each changes the outline the one before made.
+ * Lengths are % of the picture's shorter side.
+ */
+export type EffectsProp = Base<VectorEffect[]> & { type: 'effects' };
+
+/**
+ * A mesh over a box (`WarpMesh`: its points in 0–1 of the box), as an
+ * envelope bends what is in it.
+ */
+export type MeshProp = Base<WarpMesh> & { type: 'mesh' };
+
+/**
  * Places on the picture, each with an amount (`FieldPin`: 0–1 of the whole
  * picture, 0–100 %), as Field Blur's pins set its blur.
  */
@@ -210,6 +226,8 @@ export type PropSpec =
   | StopsProp
   | WidthsProp
   | AppearanceProp
+  | EffectsProp
+  | MeshProp
   | PinsProp
   | FramesProp
   | RunsProp
@@ -253,19 +271,23 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                               ? AnimationFrame[]
                               : P extends AppearanceProp
                                 ? StoredEntry[]
-                                : P extends RunsProp
-                                  ? TextRun[]
-                                  : P extends TextProp
-                                    ? string
-                                    : P extends PhotosProp
-                                      ? string[]
-                                      : P extends AssetProp
+                                : P extends EffectsProp
+                                  ? VectorEffect[]
+                                  : P extends MeshProp
+                                    ? WarpMesh
+                                    : P extends RunsProp
+                                      ? TextRun[]
+                                      : P extends TextProp
                                         ? string
-                                        : P extends LandmarksProp
-                                          ? number[]
-                                          : P extends ArtboardsProp
-                                            ? Artboard[]
-                                            : never;
+                                        : P extends PhotosProp
+                                          ? string[]
+                                          : P extends AssetProp
+                                            ? string
+                                            : P extends LandmarksProp
+                                              ? number[]
+                                              : P extends ArtboardsProp
+                                                ? Artboard[]
+                                                : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -316,6 +338,14 @@ export const prop = {
   }),
   appearance: (spec: Omit<AppearanceProp, 'type'>): AppearanceProp => ({
     type: 'appearance',
+    ...spec,
+  }),
+  effects: (spec: Omit<EffectsProp, 'type'>): EffectsProp => ({
+    type: 'effects',
+    ...spec,
+  }),
+  mesh: (spec: Omit<MeshProp, 'type'>): MeshProp => ({
+    type: 'mesh',
     ...spec,
   }),
   pins: (spec: Omit<PinsProp, 'type'>): PinsProp => ({
@@ -462,6 +492,11 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       return Array.isArray(value) ? normalizeWidthPoints(value) : spec.default;
     case 'appearance':
       return Array.isArray(value) ? normalizeAppearance(value) : spec.default;
+    case 'effects':
+      return Array.isArray(value) ? normalizeEffects(value) : spec.default;
+    case 'mesh':
+      // A flat mesh changes nothing: the default (a flat one too).
+      return normalizeWarp(value) ?? spec.default;
     case 'pins':
       return Array.isArray(value) ? normalizePins(value) : spec.default;
     case 'frames':

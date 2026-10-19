@@ -59,7 +59,7 @@ function at([p0, c1, c2, p3]: Cubic, t: number): XY {
 }
 
 /** Which way a cubic heads at `t`, as a unit; null for a point. */
-function heading(curve: Cubic, t: number): XY | null {
+export function heading(curve: Cubic, t: number): XY | null {
   const [p0, c1, c2, p3] = curve;
   const u = 1 - t;
   const d = add(
@@ -323,7 +323,7 @@ function spot(pivot: XY, t: XY, h: number, style: StrokeGeometry): Subpath[] {
 }
 
 /** How long a cubic is, near enough: its points 32 times along. */
-function lengthTable(curve: Cubic): number[] {
+export function lengthTable(curve: Cubic): number[] {
   const table = [0];
   let previous = curve[0];
   for (let i = 1; i <= 32; i++) {
@@ -335,7 +335,7 @@ function lengthTable(curve: Cubic): number[] {
 }
 
 /** Where along a cubic (`t`) `distance` along it is, by its table. */
-function tAt(table: readonly number[], distance: number): number {
+export function tAt(table: readonly number[], distance: number): number {
   const total = table[table.length - 1];
   if (distance <= 0) return 0;
   if (distance >= total) return 1;
@@ -347,7 +347,7 @@ function tAt(table: readonly number[], distance: number): number {
 }
 
 /** The part of a cubic from `ta` to `tb`. */
-function between(curve: Cubic, ta: number, tb: number): Cubic {
+export function between(curve: Cubic, ta: number, tb: number): Cubic {
   const head = tb >= 1 ? curve : splitCubic(curve, tb)[0];
   return ta <= 0 ? head : splitCubic(head, ta / tb)[1];
 }

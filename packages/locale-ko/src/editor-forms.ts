@@ -29,6 +29,11 @@ export const editorForms: Messages = {
     '캔버스에서 옮기고, 크기를 바꾸고, 돌리세요.',
   '1 point · edit them on the canvas': '점 1개 · 캔버스에서 편집',
   '{count} points · edit them on the canvas': '점 {count}개 · 캔버스에서 편집',
+  // An outline's live effects and its envelope's mesh
+  Roughen: '거칠게 하기',
+  'Zig zag': '지그재그',
+  'Pucker & bloat': '오목과 볼록',
+  '{columns} × {rows} points': '점 {columns} × {rows}개',
   '1 point in {parts} parts · edit them on the canvas':
     '점 1개, 부분 {parts}개 · 캔버스에서 편집',
   '{count} points in {parts} parts · edit them on the canvas':

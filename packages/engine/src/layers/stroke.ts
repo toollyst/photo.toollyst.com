@@ -330,6 +330,7 @@ export function strokedMarks(
     marks.push({
       trace: (to) => tracePath(to, arrows, (point) => point),
       fill: color,
+      arrowheads: true,
     });
   }
   return marks;

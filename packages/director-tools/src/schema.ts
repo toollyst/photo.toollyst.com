@@ -16,6 +16,8 @@ import {
   BRUSH_BLENDS,
   BRUSH_TEXTURES,
   CURVE_CHANNELS,
+  EFFECT_FIELDS,
+  type EffectField,
   encodeLut,
   fieldSpec,
   LINE_CAPS,
@@ -27,6 +29,7 @@ import {
   MAX_ARTBOARD_SIDE,
   MAX_CURVE_POINTS,
   MAX_DELAY,
+  MAX_EFFECTS,
   MAX_FRAME_CHANGES,
   MAX_FRAMES,
   MAX_PINS,
@@ -42,6 +45,7 @@ import {
   resampleLut,
   STROKE_ALIGNS,
   TEXT_ALIGNS,
+  VECTOR_EFFECT_TYPES,
   WIDTH_PROFILES,
 } from '@photo/engine';
 import { z } from 'zod';
@@ -90,6 +94,43 @@ const length = (what: string, min = 0) =>
     .max(MAX_APPEARANCE_LENGTH)
     .optional()
     .describe(`${what}, in % of the layer’s unit (its appearance says which).`);
+
+/** One value of a live effect, as the engine's table has it; left out: its default. */
+function effectField(field: EffectField): z.ZodType {
+  const about =
+    field.kind === 'number'
+      ? `${field.about}${field.length ? ' % of the shorter side.' : ''} Default ${field.default}.`
+      : `${field.about} Default ${field.default}.`;
+  if (field.kind === 'choice') {
+    return z
+      .enum(field.options as [string, ...string[]])
+      .optional()
+      .describe(about);
+  }
+  if (field.kind === 'switch') return z.boolean().optional().describe(about);
+  const number = z.number().min(field.min).max(field.max);
+  return (field.whole ? number.int() : number).optional().describe(about);
+}
+
+/** One live effect on an outline (Illustrator's Effect menu), by its type. */
+export const EffectInput = z.discriminatedUnion(
+  'type',
+  VECTOR_EFFECT_TYPES.map((type) =>
+    z.object({
+      type: z.literal(type),
+      ...Object.fromEntries(
+        Object.entries(EFFECT_FIELDS[type]).map(([key, field]) => [
+          key,
+          effectField(field),
+        ]),
+      ),
+      hidden: z.boolean().optional().describe('Kept but not drawn.'),
+    }),
+  ) as unknown as [
+    z.ZodObject<{ type: z.ZodLiteral<string> }>,
+    ...z.ZodObject<{ type: z.ZodLiteral<string> }>[],
+  ],
+);
 
 /**
  * One fill or stroke of an object's appearance (Illustrator's Appearance
@@ -775,6 +816,21 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             `Top first; [] for none. Unit: ${spec.of ? 'the picture’s shorter side' : 'the font size'}.`,
           ),
         );
+    case 'effects':
+      return z
+        .array(EffectInput)
+        .max(MAX_EFFECTS)
+        .describe(describe(spec, 'In order; [] for none.'));
+    case 'mesh':
+      return z
+        .object({
+          columns: z.number().int().min(2).max(8).describe('Across.'),
+          rows: z.number().int().min(2).max(8).describe('Down.'),
+          points: z
+            .array(z.number())
+            .describe('x, y per point, rows from top left, 0–1 of the box.'),
+        })
+        .describe(describe(spec, 'With warp "mesh".'));
     case 'runs':
       return z
         .array(

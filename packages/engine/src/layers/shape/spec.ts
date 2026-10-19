@@ -1,6 +1,7 @@
 import { prop } from '../../schema';
 import { appearanceProp } from '../appearance';
 import { defineLayer } from '../define';
+import { effectsProp, envelopeProps } from '../live-effects';
 import { outlineProps } from '../stroke';
 import { shapeOutline, shapeVector } from './vector';
 
@@ -138,5 +139,7 @@ export const shape = defineLayer({
       visible: (values) => values.shape === 'rect' || values.shape === 'bubble',
     }),
     appearance: appearanceProp('short'),
+    effects: effectsProp(),
+    ...envelopeProps(),
   },
 });

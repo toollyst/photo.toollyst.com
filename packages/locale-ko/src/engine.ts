@@ -1704,6 +1704,15 @@ export const engine: Messages = {
     '칠과 윤곽선을 더 얹습니다. 저마다 색, 불투명도, 블렌드 모드가 있고 원래 것 위나 뒤에 놓입니다. 목록의 맨 위가 마지막에 그려집니다. 두께와 이동은 사진 짧은 변의 %입니다.',
   'More fills and outlines on the letters, each with its own paint, opacity and blend mode, over its own or behind them; the top one is drawn last. Widths and moves are % of the font size.':
     '글자에 칠과 윤곽선을 더 얹습니다. 저마다 색, 불투명도, 블렌드 모드가 있고 원래 것 위나 뒤에 놓입니다. 목록의 맨 위가 마지막에 그려집니다. 두께와 이동은 글자 크기의 %입니다.',
+  // layers/live-effects.ts: Illustrator's live effects and Envelope Distort
+  'Live effects on the outline, in order: offset, roughen, zig zag, pucker and bloat, twist, round corners, transform with copies. Lengths are % of the photo’s shorter side.':
+    '윤곽에 차례로 거는 라이브 효과입니다. 패스 이동, 거칠게 하기, 지그재그, 오목과 볼록, 비틀기, 둥근 모서리, 복사본이 있는 변형이 있습니다. 길이는 사진 짧은 변의 %입니다.',
+  'Bends it as a whole, as Illustrator’s Envelope Distort does, with a style or a mesh. It stays vector artwork you can edit.':
+    '일러스트레이터의 둘러싸기 왜곡처럼 스타일이나 메시로 전체를 휩니다. 그대로 고칠 수 있는 벡터로 남습니다.',
+  Mesh: '메시',
+  'Envelope mesh': '둘러싸기 메시',
+  'Its points, in 0–1 of the box: move them to bend what is in it.':
+    '상자에 대한 0–1 좌표의 점입니다. 점을 옮기면 안의 것이 휩니다.',
   'Justify, last line left': '양쪽 정렬, 마지막 줄 왼쪽',
   'Justify, last line centered': '양쪽 정렬, 마지막 줄 가운데',
   'Justify, last line right': '양쪽 정렬, 마지막 줄 오른쪽',

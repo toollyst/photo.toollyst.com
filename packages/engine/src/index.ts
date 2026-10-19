@@ -80,6 +80,12 @@ export {
   normalizeCurve,
 } from './core/curve';
 export {
+  type Envelope,
+  envelopeMap,
+  envelopePath,
+  meshMap,
+} from './core/envelope';
+export {
   EXPOSURE_RANGE,
   type ExposureTry,
   lightKey,
@@ -282,6 +288,19 @@ export {
   widthAt,
 } from './core/variable-stroke';
 export {
+  activeEffects,
+  applyVectorEffects,
+  EFFECT_FIELDS,
+  EFFECT_POINTS,
+  type EffectField,
+  MAX_EFFECTS,
+  normalizeEffects,
+  scaleEffects,
+  VECTOR_EFFECT_TYPES,
+  type VectorEffect,
+  type VectorEffectType,
+} from './core/vector-effects';
+export {
   boxToImage,
   imageToBox,
   MAX_POINTS,
@@ -334,6 +353,12 @@ export {
   facePoints,
 } from './layers/face/points';
 export { FILTER_LOOKS } from './layers/filter/spec';
+export {
+  envelopeOf,
+  hasLiveEffects,
+  liveBoxOutline,
+  liveOutline,
+} from './layers/live-effects';
 export { NO_LUT } from './layers/lut/spec';
 export { MASK_PROPS, MODEL_MASKS } from './layers/mask';
 export { MIXER_BANDS } from './layers/mixer/spec';

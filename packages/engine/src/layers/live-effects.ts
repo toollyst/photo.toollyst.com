@@ -1,0 +1,172 @@
+import { type Envelope, envelopeMap, envelopePath } from '../core/envelope';
+import { identityWarp } from '../core/placement';
+import type { Size, WarpMesh } from '../core/types';
+import { activeEffects, applyVectorEffects } from '../core/vector-effects';
+import { mapPath, type PathData, pathInto } from '../core/vector-path';
+import { WARP_STYLES, type WarpStyle } from '../core/warp-styles';
+import { prop } from '../schema';
+import { WARP_LABELS } from './text/spec';
+
+/*
+ * What shapes and paths share to be bent and changed live, as
+ * Illustrator's Effect menu and Envelope Distort: a list of effects
+ * (`core/vector-effects.ts`) and an envelope (a warp style or a mesh,
+ * `core/envelope.ts`, named as text's warp so one set of values bends
+ * both). Defined once (`effectsProp`, `envelopeProps`) and applied once
+ * (`liveOutline`), where a shape's or path's outline is drawn: the canvas,
+ * SVG, PDF and Outline stroke all take it from there. None by default, so
+ * old documents draw as they did.
+ */
+
+type Values = Record<string, unknown>;
+
+export const effectsProp = () =>
+  prop.effects({
+    label: 'Effects',
+    hint: 'Live effects on the outline, in order: offset, roughen, zig zag, pucker and bloat, twist, round corners, transform with copies. Lengths are % of the photo’s shorter side.',
+    default: [],
+  });
+
+const enveloped = (values: Values) =>
+  values.warp !== 'none' && values.warp !== 'mesh';
+
+/** The envelope's props: a style (as text bends) or a mesh. */
+export const envelopeProps = () => ({
+  warp: prop.select({
+    label: 'Warp',
+    hint: 'Bends it as a whole, as Illustrator’s Envelope Distort does, with a style or a mesh. It stays vector artwork you can edit.',
+    default: 'none',
+    options: [
+      { value: 'none', label: 'None' },
+      ...WARP_STYLES.map((value) => ({ value, label: WARP_LABELS[value] })),
+      { value: 'mesh', label: 'Mesh' },
+    ],
+  }),
+  warpAxis: prop.select({
+    label: 'Warp axis',
+    default: 'horizontal',
+    options: [
+      { value: 'horizontal', label: 'Horizontal' },
+      { value: 'vertical', label: 'Vertical' },
+    ],
+    visible: enveloped,
+  }),
+  warpBend: prop.number({
+    label: 'Bend',
+    default: 50,
+    min: -100,
+    max: 100,
+    unit: '%',
+    slider: true,
+    visible: enveloped,
+  }),
+  warpHorizontal: prop.number({
+    label: 'Horizontal distortion',
+    hint: 'Above zero the right side grows, below zero the left.',
+    default: 0,
+    min: -100,
+    max: 100,
+    unit: '%',
+    slider: true,
+    visible: enveloped,
+  }),
+  warpVertical: prop.number({
+    label: 'Vertical distortion',
+    hint: 'Above zero the bottom grows, below zero the top.',
+    default: 0,
+    min: -100,
+    max: 100,
+    unit: '%',
+    slider: true,
+    visible: enveloped,
+  }),
+  warpMesh: prop.mesh({
+    label: 'Envelope mesh',
+    hint: 'Its points, in 0–1 of the box: move them to bend what is in it.',
+    default: identityWarp(3, 3),
+    visible: (values) => values.warp === 'mesh',
+  }),
+});
+
+/** The envelope a layer's values ask for; null for none. */
+export function envelopeOf(values: Values): Envelope | null {
+  const style = values.warp;
+  if (style === 'mesh') {
+    return values.warpMesh ? { mesh: values.warpMesh as WarpMesh } : null;
+  }
+  if (!WARP_STYLES.includes(style as WarpStyle)) return null;
+  return {
+    style: style as WarpStyle,
+    bend: Number(values.warpBend ?? 0),
+    horizontal: Number(values.warpHorizontal ?? 0),
+    vertical: Number(values.warpVertical ?? 0),
+    axis: values.warpAxis === 'vertical' ? 'vertical' : 'horizontal',
+  };
+}
+
+/** Whether a layer's values change its outline live: an effect, or an envelope that bends. */
+export function hasLiveEffects(values: Values): boolean {
+  if (activeEffects(values.effects).length) return true;
+  const envelope = envelopeOf(values);
+  return !!envelope && envelopeMap(envelope, 1) !== null;
+}
+
+/**
+ * An outline (pixels around the middle of its box, `box` big, on a picture
+ * whose shorter side is `short` pixels) through the layer's effects and
+ * then its envelope: the pieces it draws, each filled and outlined on its
+ * own. Null when nothing changes it.
+ */
+export function liveOutline(
+  values: Values,
+  path: PathData,
+  box: Size,
+  short: number,
+): PathData[] | null {
+  const effects = activeEffects(values.effects);
+  const envelope = envelopeOf(values);
+  const map = envelope
+    ? envelopeMap(envelope, (box.width || 1) / (box.height || 1))
+    : null;
+  if (!effects.length && !map) return null;
+  let pieces = [path];
+  if (effects.length && short > 0) {
+    // In units of 1% of the shorter side, the effects' own.
+    const unit = short / 100;
+    const fillRule = values.fillRule === 'evenodd' ? 'evenodd' : 'nonzero';
+    pieces = applyVectorEffects(
+      mapPath(path, ({ x, y }) => ({ x: x / unit, y: y / unit })),
+      effects,
+      fillRule,
+    ).map((piece) =>
+      mapPath(piece, ({ x, y }) => ({ x: x * unit, y: y * unit })),
+    );
+  }
+  return map ? pieces.map((piece) => envelopePath(piece, map, box)) : pieces;
+}
+
+/**
+ * A layer's outline (0–1 units of its box, the box `box` pixels big on a
+ * picture `image` big) through its effects and envelope, in the same
+ * units: what Expand Appearance keeps. Null when nothing changes it.
+ */
+export function liveBoxOutline(
+  values: Values,
+  path: PathData,
+  box: Size,
+  image: Size,
+): PathData[] | null {
+  const w = box.width || 1;
+  const h = box.height || 1;
+  const pieces = liveOutline(
+    values,
+    mapPath(path, ({ x, y }) => ({ x: (x - 0.5) * w, y: (y - 0.5) * h })),
+    { width: w, height: h },
+    Math.min(image.width, image.height),
+  );
+  return pieces
+    ? pieces.map((piece) =>
+        pathInto(piece, { x: -w / 2, y: -h / 2, width: w, height: h }),
+      )
+    : null;
+}

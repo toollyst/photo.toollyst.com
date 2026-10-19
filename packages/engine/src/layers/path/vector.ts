@@ -3,6 +3,7 @@ import { fillOf } from '../../core/paint-geometry';
 import { mapPath, type PathData, tracePath } from '../../core/vector-path';
 import type { PropsOf } from '../../schema';
 import { appearanceMarks } from '../appearance';
+import { liveOutline } from '../live-effects';
 import { strokedMarks } from '../stroke';
 import {
   type LayerOutline,
@@ -30,13 +31,18 @@ export const pathVector: VectorLayer = {
       x: (point.x - 0.5) * w,
       y: (point.y - 0.5) * h,
     }));
+    // Its live effects and envelope: pieces, each drawn on its own.
+    const pieces = liveOutline(props, drawn, box, short) ?? [drawn];
+    const whole = pieces.length === 1 ? pieces[0] : pieces.flat();
+    const traceOf = (piece: PathData) => (to: VectorTracer) =>
+      tracePath(to, piece, (point) => point);
     // Only closed shapes fill; an open line is drawn by its outline.
-    const closed = props.path.some((subpath) => subpath.closed);
-    const trace = (to: VectorTracer) => tracePath(to, drawn, (point) => point);
+    const closed = whole.some((subpath) => subpath.closed);
     const fillRule = fillRuleOf(props);
+    const fill = closed ? fillOf(props, w, h) : NO_FILL;
     const { under, over } = appearanceMarks(props.appearance, {
-      path: drawn,
-      trace,
+      path: whole,
+      trace: traceOf(whole),
       fillRule,
       fills: closed,
       corners: true,
@@ -47,15 +53,17 @@ export const pathVector: VectorLayer = {
       place: { placement: props.placement, cx: box.cx, cy: box.cy },
       marks: [
         ...under,
-        ...strokedMarks(props, {
-          path: drawn,
-          trace,
-          fill: closed ? fillOf(props, w, h) : NO_FILL,
-          fillRule,
-          width: (props.strokeWidth / 100) * short,
-          short,
-          corners: true,
-        }),
+        ...pieces.flatMap((piece) =>
+          strokedMarks(props, {
+            path: piece,
+            trace: traceOf(piece),
+            fill,
+            fillRule,
+            width: (props.strokeWidth / 100) * short,
+            short,
+            corners: true,
+          }),
+        ),
         ...over,
       ],
     };

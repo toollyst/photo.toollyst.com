@@ -21,6 +21,9 @@ import {
   type StoredEntry,
   type Stroke,
   type TextRun,
+  type VectorEffect,
+  type VectorEffectType,
+  type WarpMesh,
   type WidthPoint,
 } from '@photo/engine';
 import { Button } from '@photo/ui/components/button';
@@ -640,6 +643,61 @@ function WidthsControl({ id, value }: { id: string; value: WidthPoint[] }) {
   );
 }
 
+/** Live effects' names, as Illustrator's Effect menu has them. */
+const EFFECT_NAMES: Record<VectorEffectType, string> = {
+  offset: msg('Offset path'),
+  roughen: msg('Roughen'),
+  zigzag: msg('Zig zag'),
+  pucker: msg('Pucker & bloat'),
+  twist: msg('Twist'),
+  round: msg('Round corners'),
+  transform: msg('Transform'),
+};
+
+/**
+ * An outline's live effects, first applied first, by name. Read only until
+ * a screen is designed for them.
+ */
+function EffectsControl({ id, value }: { id: string; value: VectorEffect[] }) {
+  const t = useT();
+  if (!value.length) {
+    return (
+      <output id={id} className="text-xs text-muted-foreground">
+        {t('None')}
+      </output>
+    );
+  }
+  return (
+    <ul id={id} className="grid grid-cols-1 gap-1 text-xs">
+      {value.map((effect, index) => (
+        <li
+          // biome-ignore lint/suspicious/noArrayIndexKey: effects are kept in order
+          key={index}
+          className="flex items-baseline justify-between gap-2 whitespace-nowrap"
+        >
+          <span>{t(EFFECT_NAMES[effect.type])}</span>
+          {effect.hidden ? (
+            <span className="text-muted-foreground">{t('Hidden')}</span>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** An envelope's mesh: how many points it has (they move on the canvas, later). */
+function MeshControl({ id, value }: { id: string; value: WarpMesh }) {
+  const t = useT();
+  return (
+    <output id={id} className="text-xs text-muted-foreground tabular-nums">
+      {t('{columns} × {rows} points', {
+        columns: value.columns,
+        rows: value.rows,
+      })}
+    </output>
+  );
+}
+
 function LandmarksControl({ id, found }: { id: string; found: boolean }) {
   const t = useT();
   return (
@@ -693,6 +751,8 @@ const UNDER = new Set<PropSpec['type']>([
   'stops',
   'widths',
   'appearance',
+  'effects',
+  'mesh',
   'pins',
   'frames',
   'runs',
@@ -880,6 +940,13 @@ export function PropControl({
             id={id}
             value={Array.isArray(value) ? (value as StoredEntry[]) : []}
           />
+        ) : spec.type === 'effects' ? (
+          <EffectsControl
+            id={id}
+            value={Array.isArray(value) ? (value as VectorEffect[]) : []}
+          />
+        ) : spec.type === 'mesh' ? (
+          <MeshControl id={id} value={value as WarpMesh} />
         ) : spec.type === 'runs' ? (
           <RunsControl
             id={id}

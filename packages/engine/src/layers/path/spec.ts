@@ -1,6 +1,7 @@
 import { prop } from '../../schema';
 import { appearanceProp } from '../appearance';
 import { defineLayer } from '../define';
+import { effectsProp, envelopeProps } from '../live-effects';
 import { outlineProps } from '../stroke';
 import { pathOutline, pathVector } from './vector';
 
@@ -109,5 +110,7 @@ export const path = defineLayer({
       open: outlined,
     }),
     appearance: appearanceProp('short'),
+    effects: effectsProp(),
+    ...envelopeProps(),
   },
 });
