@@ -1,4 +1,5 @@
-import type { PathData, PathPoint, PathXY } from './vector-path';
+import { type StrokeGeometry, strokeLoops } from './stroke-outline';
+import type { PathData, PathPoint, PathXY, Subpath } from './vector-path';
 
 /*
  * Combining filled outlines, as Illustrator's Pathfinder does: exactly, on
@@ -17,7 +18,6 @@ export type Outline = { path: PathData; fillRule: 'nonzero' | 'evenodd' };
 
 type PaperXY = { x: number; y: number };
 type PaperSegment = { point: PaperXY; handleIn: PaperXY; handleOut: PaperXY };
-type PaperPath = { closed: boolean; segments: PaperSegment[] };
 type BooleanOptions = { insert: false };
 /** What of a paper.js path item is used here. */
 type PaperItem = {
@@ -25,10 +25,21 @@ type PaperItem = {
   children?: PaperItem[];
   segments?: PaperSegment[];
   closed?: boolean;
+  /** Signed: holes count against. */
+  area: number;
+  interiorPoint: PaperXY;
+  contains(point: PaperXY): boolean;
   unite(other: PaperItem, options: BooleanOptions): PaperItem;
   subtract(other: PaperItem, options: BooleanOptions): PaperItem;
   intersect(other: PaperItem, options: BooleanOptions): PaperItem;
   exclude(other: PaperItem, options: BooleanOptions): PaperItem;
+};
+type PaperPath = PaperItem & {
+  closed: boolean;
+  segments: PaperSegment[];
+  flatten(flatness: number): void;
+  simplify(tolerance: number): boolean;
+  smooth(options: { type: 'continuous' }): void;
 };
 type PaperScope = {
   activate(): void;
@@ -39,7 +50,7 @@ type PaperScope = {
     insert: false;
   }) => PaperPath;
   CompoundPath: new (options: {
-    children: PaperPath[];
+    children: PaperItem[];
     fillRule: string;
     insert: false;
   }) => PaperItem;
@@ -131,4 +142,426 @@ export function combinePaths(
   let result = first;
   for (const next of rest) result = result[op](next, options);
   return fromPaper(result);
+}
+
+/* ---------- strokes, offsets, simplifying, smoothing ---------- */
+
+const NONE: BooleanOptions = { insert: false };
+
+/** One subpath as a paper path, open or closed as asked. */
+function paperPath(scope: PaperScope, points: PathPoint[], closed: boolean) {
+  return new scope.Path({
+    segments: points.map((point) => [
+      [point.x, point.y],
+      relative(point.in, point),
+      relative(point.out, point),
+    ]),
+    closed,
+    insert: false,
+  });
+}
+
+const nothing = (scope: PaperScope) =>
+  new scope.CompoundPath({ children: [], fillRule: 'nonzero', insert: false });
+
+/** An outline made tidy: where it crosses itself, one outline by its fill rule. */
+const tidy = (scope: PaperScope, outline: Outline) =>
+  toPaper(scope, outline).unite(nothing(scope), NONE);
+
+/**
+ * Groups of loops (`strokeLoops`), each filled nonzero on its own, as one
+ * item covering all they cover: each group tidied and turned clockwise, so
+ * that together, summed, they fill nonzero what any one does.
+ */
+function covering(scope: PaperScope, groups: PathData[]): PaperItem {
+  let items = groups.map((group) =>
+    tidy(scope, { path: group, fillRule: 'nonzero' }),
+  );
+  if (!items.length) return nothing(scope);
+  // Two at a time, in rounds: each union stays small, as paper does best.
+  while (items.length > 1) {
+    const next: PaperItem[] = [];
+    for (let i = 0; i < items.length; i += 2) {
+      const pair = items[i + 1];
+      next.push(pair ? items[i].unite(pair, NONE) : items[i]);
+    }
+    items = next;
+  }
+  return items[0];
+}
+
+/**
+ * A stroke's loops (`strokeLoops`) as one tidy outline: where they cross
+ * themselves (a tight curve's inside) and each other (dashes, crossing
+ * lines) they come together, so it fills the same by either rule.
+ */
+export function cleanOutline(paper: Paper, groups: PathData[]): PathData {
+  if (!groups.length) return [];
+  return fromPaper(covering(scopeOf(paper), groups));
+}
+
+/** A stroke and where it sits on a closed edge, as `VectorStroke` has them. */
+export type OutlinedStroke = StrokeGeometry & {
+  align?: 'center' | 'inside' | 'outside';
+};
+
+/**
+ * A stroke of `path` (pixels) as filled outlines, as Illustrator's Outline
+ * Stroke makes them: its dashes, corners and ends; inside or outside a
+ * closed path's fill (`fillRule`) when it sits there; with `arrows` (closed
+ * outlines, nonzero) joined on. One tidy outline; empty when it draws
+ * nothing.
+ */
+export function outlineStroke(
+  paper: Paper,
+  path: PathData,
+  stroke: OutlinedStroke,
+  {
+    fillRule = 'nonzero',
+    arrows = [],
+  }: { fillRule?: 'nonzero' | 'evenodd'; arrows?: PathData } = {},
+): PathData {
+  const scope = scopeOf(paper);
+  const aligned =
+    stroke.align === 'inside' || stroke.align === 'outside'
+      ? stroke.align
+      : null;
+  const loops = strokeLoops(path, {
+    ...stroke,
+    width: aligned ? stroke.width * 2 : stroke.width,
+  });
+  let result = covering(scope, loops);
+  if (aligned) {
+    const fill = toPaper(scope, { path, fillRule });
+    result =
+      aligned === 'inside'
+        ? result.intersect(fill, NONE)
+        : result.subtract(fill, NONE);
+  }
+  if (arrows.length) {
+    result = result.unite(
+      toPaper(scope, { path: arrows, fillRule: 'nonzero' }),
+      NONE,
+    );
+  }
+  return fromPaper(result);
+}
+
+/** How an offset's corners turn: as a stroke's joins. */
+export type OffsetJoin = 'miter' | 'round' | 'bevel';
+
+/**
+ * An outline (pixels) grown by `distance` pixels all round, or shrunk by a
+ * negative one, as Illustrator's Offset Path does: its corners sharp (up to
+ * `miterLimit` times the distance), round or beveled. Open subpaths grow
+ * into a band around them (their ends as the corners are). Empty when
+ * nothing is left.
+ */
+export function offsetPath(
+  paper: Paper,
+  outline: Outline,
+  distance: number,
+  {
+    join = 'miter',
+    miterLimit = 4,
+  }: { join?: OffsetJoin; miterLimit?: number } = {},
+): PathData {
+  const scope = scopeOf(paper);
+  const closed = outline.path.filter((subpath) => subpath.closed);
+  const open = outline.path.filter((subpath) => !subpath.closed);
+  const width = Math.abs(distance) * 2;
+  if (!(width > 0)) return outline.path;
+  const band = (path: PathData, cap: StrokeGeometry['cap']) =>
+    covering(scope, strokeLoops(path, { width, join, miterLimit, cap }));
+  let result: PaperItem | null = null;
+  if (closed.length) {
+    const fill = toPaper(scope, { path: closed, fillRule: outline.fillRule });
+    const edge = band(closed, 'butt');
+    result = distance > 0 ? fill.unite(edge, NONE) : fill.subtract(edge, NONE);
+  }
+  if (open.length && distance > 0) {
+    const around = band(
+      open,
+      join === 'round' ? 'round' : join === 'miter' ? 'square' : 'butt',
+    );
+    result = result ? result.unite(around, NONE) : around;
+  }
+  return result ? fromPaper(result) : [];
+}
+
+/** Whether a point turns a corner: its ways in and out apart by more than `angle` degrees. */
+function isCorner(subpath: Subpath, index: number, angle: number) {
+  const { points, closed } = subpath;
+  const count = points.length;
+  const at = points[index];
+  const before =
+    index > 0 ? points[index - 1] : closed ? points[count - 1] : undefined;
+  const after =
+    index < count - 1 ? points[index + 1] : closed ? points[0] : undefined;
+  if (!before || !after) return true;
+  const from = at.in ?? before.out ?? before;
+  const to = at.out ?? after.in ?? after;
+  const a = Math.atan2(at.y - from.y, at.x - from.x);
+  const b = Math.atan2(to.y - at.y, to.x - at.x);
+  let turn = Math.abs(b - a);
+  if (turn > Math.PI) turn = Math.PI * 2 - turn;
+  return (turn * 180) / Math.PI > angle;
+}
+
+/** A paper path's segments as our points (handles absolute). */
+const pointsOf = (path: PaperPath) => fromPaper(path)[0]?.points ?? [];
+
+/** A path flattened, then fitted with as few curves as stay within `tolerance` (paper's simplify). */
+function fitted(
+  scope: PaperScope,
+  points: PathPoint[],
+  closed: boolean,
+  tolerance: number,
+) {
+  const path = paperPath(scope, points, closed);
+  path.flatten(Math.max(tolerance / 4, 0.01));
+  path.simplify(tolerance);
+  return pointsOf(path);
+}
+
+/** A point without its handle on one side. */
+const without = (point: PathPoint, side: 'in' | 'out'): PathPoint => {
+  const { [side]: _gone, ...kept } = point;
+  return kept;
+};
+
+/** One subpath simplified (see `simplifyPath`). */
+function simplifySubpath(
+  scope: PaperScope,
+  subpath: Subpath,
+  tolerance: number,
+  corner: number,
+): Subpath {
+  const { points, closed } = subpath;
+  if (points.length < 3) return subpath;
+  const corners = points
+    .map((_, index) => index)
+    .filter((index) => isCorner(subpath, index, corner));
+  if (!corners.length) {
+    return { closed, points: fitted(scope, points, closed, tolerance) };
+  }
+  // Runs from corner to corner (round past the end of a closed one); an
+  // open one's ends are corners already.
+  const out: PathPoint[] = [];
+  for (let r = 0; r < corners.length; r++) {
+    const from = corners[r];
+    const last = r + 1 === corners.length;
+    if (last && !closed) break;
+    const to = last ? corners[0] + points.length : corners[r + 1];
+    const run = Array.from(
+      { length: to - from + 1 },
+      (_, i) => points[(from + i) % points.length],
+    );
+    // A corner keeps its handle on the other side to itself.
+    run[0] = without(run[0], 'in');
+    run[run.length - 1] = without(run[run.length - 1], 'out');
+    const made = fitted(scope, run, false, tolerance);
+    if (!out.length) out.push(...made);
+    else {
+      // The run starts where the last ended: one point, its handles both sides.
+      const joint = out[out.length - 1];
+      const [first, ...rest] = made;
+      if (first?.out) joint.out = first.out;
+      out.push(...rest);
+    }
+  }
+  if (closed && out.length > 1) {
+    // Round to the first corner again: the last point is the first.
+    const end = out.pop() as PathPoint;
+    out[0] = end.in ? { ...out[0], in: end.in } : without(out[0], 'in');
+  }
+  return { closed, points: out };
+}
+
+/**
+ * A path (pixels) with fewer points, as Illustrator's Simplify: each run
+ * between corners (points turning more than `corner` degrees) refitted with
+ * as few curves as stay within `tolerance` pixels of it; the corners stay
+ * put.
+ */
+export function simplifyPath(
+  paper: Paper,
+  path: PathData,
+  { tolerance, corner = 30 }: { tolerance: number; corner?: number },
+): PathData {
+  const scope = scopeOf(paper);
+  return path.map((subpath) =>
+    simplifySubpath(scope, subpath, Math.max(tolerance, 0.01), corner),
+  );
+}
+
+/**
+ * A path (pixels) made smooth through every point it has, as paper's
+ * continuous smoothing does: each point's handles in one line, the curves
+ * flowing on from one to the next.
+ */
+export function smoothPath(paper: Paper, path: PathData): PathData {
+  const scope = scopeOf(paper);
+  return path.map((subpath) => {
+    if (subpath.points.length < 2) return subpath;
+    const made = paperPath(scope, subpath.points, subpath.closed);
+    made.smooth({ type: 'continuous' });
+    return { closed: subpath.closed, points: pointsOf(made) };
+  });
+}
+
+/* ---------- the rest of the Pathfinder ---------- */
+
+/**
+ * Pathfinder's ways that make pieces: Divide (every face, each in the color
+ * of the one on top there), Trim (what shows of each), Merge (Trim, then
+ * the same colors as one), Crop (what shows of those behind, inside the one
+ * in front), Minus back (the one in front less all behind it), Outline
+ * (Divide's faces, as outlines).
+ */
+export const PATHFINDER_OPS = [
+  'divide',
+  'trim',
+  'merge',
+  'crop',
+  'minus_back',
+  'outline',
+] as const;
+
+export type PathfinderOp = (typeof PATHFINDER_OPS)[number];
+
+/** A piece Pathfinder made: its outline, and which of the shapes it comes from. */
+export type PathPiece = { path: PathData; from: number };
+
+/** A compound path's separate parts, each outside with its holes. */
+function islands(scope: PaperScope, item: PaperItem): PaperItem[] {
+  const children = item.children ?? [item];
+  if (children.length < 2) return [item];
+  const biggest = children.reduce((a, b) =>
+    Math.abs(b.area) > Math.abs(a.area) ? b : a,
+  );
+  const outsides = children.filter(
+    (child) => Math.sign(child.area) === Math.sign(biggest.area),
+  );
+  const holes = children.filter((child) => !outsides.includes(child));
+  const of = new Map<PaperItem, PaperItem[]>(
+    outsides.map((outside) => [outside, []]),
+  );
+  for (const hole of holes) {
+    const point = hole.interiorPoint;
+    const around = outsides
+      .filter((outside) => outside.contains(point))
+      .sort((a, b) => Math.abs(a.area) - Math.abs(b.area))[0];
+    if (around) of.get(around)?.push(hole);
+  }
+  return outsides.map(
+    (outside) =>
+      new scope.CompoundPath({
+        children: [outside, ...(of.get(outside) ?? [])],
+        fillRule: 'nonzero',
+        insert: false,
+      }),
+  );
+}
+
+/**
+ * Outlines (pixels, bottom first) as Pathfinder's pieces (`op`), bottom
+ * first, each with the index of the outline whose color it takes. For
+ * Merge, `keys` say which have the same color (the same key). Divide,
+ * Merge and Outline split pieces into their separate parts. Pieces smaller
+ * than `minArea` square pixels are left out.
+ */
+export function pathfinder(
+  paper: Paper,
+  op: PathfinderOp,
+  outlines: Outline[],
+  { keys = [], minArea = 0.5 }: { keys?: string[]; minArea?: number } = {},
+): PathPiece[] {
+  const scope = scopeOf(paper);
+  const items = outlines.map((outline) => tidy(scope, outline));
+  const shows = (item: PaperItem) => Math.abs(item.area) >= minArea;
+  type Made = { item: PaperItem; from: number };
+  const out = (made: Made[], split = false): PathPiece[] =>
+    made
+      .flatMap(({ item, from }) =>
+        (split ? islands(scope, item) : [item]).map((each) => ({
+          item: each,
+          from,
+        })),
+      )
+      .filter(({ item }) => shows(item))
+      .map(({ item, from }) => ({ path: fromPaper(item), from }))
+      .filter(({ path }) => path.length > 0);
+  /** What shows of each, those in front taken away. */
+  const trimmed = (of: PaperItem[]): Made[] => {
+    const made: Made[] = [];
+    let above: PaperItem | null = null;
+    for (let i = of.length - 1; i >= 0; i--) {
+      made.unshift({
+        item: above ? of[i].subtract(above, NONE) : of[i],
+        from: i,
+      });
+      above = above ? above.unite(of[i], NONE) : of[i];
+    }
+    return made;
+  };
+  switch (op) {
+    case 'divide':
+    case 'outline': {
+      let pieces: Made[] = [];
+      let covered: PaperItem | null = null;
+      items.forEach((item, index) => {
+        const next: Made[] = [];
+        for (const piece of pieces) {
+          next.push({
+            item: piece.item.subtract(item, NONE),
+            from: piece.from,
+          });
+          next.push({ item: piece.item.intersect(item, NONE), from: index });
+        }
+        next.push({
+          item: covered ? item.subtract(covered, NONE) : item,
+          from: index,
+        });
+        pieces = next.filter(({ item: each }) => shows(each));
+        covered = covered ? covered.unite(item, NONE) : item;
+      });
+      return out(pieces, true);
+    }
+    case 'trim':
+      return out(trimmed(items));
+    case 'merge': {
+      const groups = new Map<string, Made>();
+      for (const piece of trimmed(items)) {
+        const key = keys[piece.from] ?? String(piece.from);
+        const same = groups.get(key);
+        groups.set(
+          key,
+          same
+            ? { item: same.item.unite(piece.item, NONE), from: same.from }
+            : piece,
+        );
+      }
+      return out([...groups.values()], true);
+    }
+    case 'crop': {
+      const front = items[items.length - 1];
+      if (!front || items.length < 2) return [];
+      return out(
+        trimmed(items.slice(0, -1)).map(({ item, from }) => ({
+          item: item.intersect(front, NONE),
+          from,
+        })),
+      );
+    }
+    case 'minus_back': {
+      const last = items.length - 1;
+      if (last < 1) return [];
+      let front = items[last];
+      for (const behind of items.slice(0, -1)) {
+        front = front.subtract(behind, NONE);
+      }
+      return out([{ item: front, from: last }]);
+    }
+  }
 }

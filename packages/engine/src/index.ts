@@ -88,10 +88,19 @@ export {
 } from './core/path-edit';
 export {
   combinePaths,
+  type OffsetJoin,
   type Outline,
+  offsetPath,
+  outlineStroke,
   PATH_OPS,
+  PATHFINDER_OPS,
   type Paper,
+  type PathfinderOp,
   type PathOp,
+  type PathPiece,
+  pathfinder,
+  simplifyPath,
+  smoothPath,
 } from './core/path-ops';
 export {
   artboardPieces,
@@ -391,3 +400,4 @@ export {
   type TracePreset,
   type TraceSettings,
 } from './trace/settings';
+export { layerStrokeOutline } from './vector/outline-stroke';
