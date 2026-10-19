@@ -11,6 +11,7 @@ import {
   FILL_FEATHER,
   isRetouchStep,
   type PhotoDocument,
+  patchArea,
   settle,
 } from '../src';
 import { EMPTY } from './fixtures';
@@ -144,5 +145,56 @@ describe('retouching edits', () => {
       maskImage: 'mask-1',
       maskFeather: FILL_FEATHER,
     });
+  });
+});
+
+describe('patch and content-aware move', () => {
+  const box = { x: 0.2, y: 0.3, width: 0.1, height: 0.1 };
+  const rect = { kind: 'rect', rect: box, feather: 0, invert: false } as const;
+
+  it('patches an area from elsewhere, its mask the area, one layer over everything', () => {
+    const { photo, result, edit } = apply(
+      EMPTY,
+      patchArea(EMPTY, rect, { mode: 'patch', by: { x: 15, y: -5 } }, []),
+    );
+    const step = photo.steps.find((each) => each.id === result);
+    expect(step?.toolId).toBe('layer:patch');
+    expect(step?.groupId).toBeUndefined();
+    expect(step?.values).toMatchObject({
+      mask: 'rect',
+      maskArea: box,
+      maskFeather: FILL_FEATHER,
+      mode: 'patch',
+      byX: 15,
+      byY: -5,
+      adapt: 'heal',
+    });
+    expect(edit.label).toBe('Patch');
+  });
+
+  it('moves or copies what is in it, its color left as it is when asked', () => {
+    const moved = patchArea(
+      EMPTY,
+      { kind: 'subject', feather: 2, invert: false },
+      { mode: 'move', by: { x: 30, y: 0 }, adapt: 'copy' },
+      [],
+    );
+    expect(moved?.label).toBe('Content-aware move');
+    expect(moved?.steps[0].values).toMatchObject({
+      mask: 'subject',
+      maskFeather: 2,
+      mode: 'move',
+      adapt: 'copy',
+    });
+    const copied = patchArea(
+      EMPTY,
+      rect,
+      { mode: 'extend', by: { x: 0, y: 10 } },
+      [],
+    );
+    expect(copied?.label).toBe('Content-aware extend');
+    expect(
+      patchArea(EMPTY, rect, { mode: 'move', by: { x: 0, y: 0 } }, []),
+    ).toBeNull();
   });
 });

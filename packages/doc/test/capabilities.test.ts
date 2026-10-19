@@ -122,7 +122,13 @@ describe('flags', () => {
   });
 
   it('tell retouching layers', () => {
-    expect(RETOUCH_KINDS).toEqual(['clone', 'heal', 'inpaint', 'dodge']);
+    expect(RETOUCH_KINDS).toEqual([
+      'clone',
+      'heal',
+      'inpaint',
+      'patch',
+      'dodge',
+    ]);
     expect(isRetouchStep({ toolId: 'layer:sharpen' })).toBe(false);
     withSpec('sharpen', { retouch: true }, () => {
       expect(isRetouchStep({ toolId: 'layer:sharpen' })).toBe(true);

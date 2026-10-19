@@ -113,3 +113,53 @@ export function contentAwareFill(
     others,
   );
 }
+
+/** What a patch does with its area: Photoshop's Patch tool, or Content-Aware Move (move, or copy as Extend). */
+export type PatchMode = 'patch' | 'move' | 'extend';
+
+/**
+ * Photoshop's Patch tool and Content-Aware Move as one layer whose mask is
+ * `area` (any `AreaMask`). `patch` covers the area with the picture `by`
+ * away; `move` takes what is in it `by` away and fills where it was;
+ * `extend` copies it there. `by` is in % of the picture's shorter side;
+ * `adapt` heal matches the color and light to where it lands (copy keeps
+ * them). Its edge is softened by at least `FILL_FEATHER`. The result is
+ * its step's id; null when `by` goes nowhere.
+ */
+export function patchArea(
+  photo: PhotoDocument,
+  area: AreaMask,
+  options: {
+    mode: PatchMode;
+    by: { x: number; y: number };
+    adapt?: 'heal' | 'copy';
+  },
+  others: string[],
+): Edit<string> | null {
+  const { mode, by, adapt = 'heal' } = options;
+  if (!by.x && !by.y) return null;
+  const mask = maskValues(area);
+  const made = addRetouch(
+    photo,
+    {
+      kind: 'patch',
+      values: {
+        ...mask,
+        maskFeather: Math.max(FILL_FEATHER, Number(mask.maskFeather) || 0),
+        mode,
+        byX: by.x,
+        byY: by.y,
+        adapt,
+      },
+    },
+    others,
+  );
+  if (!made) return null;
+  const label =
+    mode === 'patch'
+      ? 'Patch'
+      : mode === 'move'
+        ? 'Content-aware move'
+        : 'Content-aware extend';
+  return { ...made, label };
+}

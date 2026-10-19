@@ -510,6 +510,8 @@ export {
   contentAwareFill,
   FILL_FEATHER,
   isRetouchStep,
+  type PatchMode,
+  patchArea,
   RETOUCH_KINDS,
   type RetouchKind,
 } from './retouch';

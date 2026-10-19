@@ -183,7 +183,8 @@ function layerFeature(kind: string): Feature | null {
       ...base,
       on: 'photo',
       group: 'retouch',
-      use: kind === 'inpaint' ? 'stage' : 'brush',
+      // An area (its mask) rather than strokes: fill, patch.
+      use: 'strokes' in spec.props ? 'brush' : 'stage',
     };
   }
   if (spec.role === 'geometry') {
