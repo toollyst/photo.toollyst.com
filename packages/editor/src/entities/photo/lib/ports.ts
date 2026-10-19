@@ -11,11 +11,12 @@ import {
   type AreaReport,
   combinePaths,
   outlineText,
+  PEOPLE_SIDE,
   renderEngine,
 } from '@photo/engine';
 
 import { loadPaper } from '../../../shared/lib/paper';
-import { findFaces } from '../../../shared/models';
+import { findFaces, findPeople } from '../../../shared/models';
 import { addAsset, forgetAssets } from '../model/assets';
 import { usePhotoStore } from '../model/store';
 import { layerFrame, layerFrameKey } from './frame';
@@ -106,6 +107,15 @@ export function photoPorts(photoId: string): PhotoPorts {
       } finally {
         bitmap.close();
       }
+    },
+    async people() {
+      await computed();
+      const now = usePhotoStore.getState().photos[photoId] ?? photo;
+      // The size the render worker looks for people at, so both number them alike.
+      const bitmap = await renderEngine.frame(photoId, layerFrameKey(now), {
+        maxSide: PEOPLE_SIDE,
+      });
+      return findPeople(bitmap);
     },
     async trace(job, settings) {
       await computed();

@@ -12,3 +12,4 @@ export {
   updateModel,
   useModelDownloads,
 } from './keep';
+export { findPeople } from './people';

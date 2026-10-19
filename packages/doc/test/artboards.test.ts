@@ -418,4 +418,33 @@ describe('canvas size', () => {
     });
     expect(moved.invert).toBe(true);
   });
+
+  it('keeps an object’s box and strokes on their pixels', () => {
+    const moved = reframeArea(
+      {
+        parts: [
+          {
+            op: 'add',
+            shape: {
+              kind: 'object',
+              rect: { x: 0, y: 0.2, width: 0.5, height: 0.5 },
+              strokes: [{ points: [0, 0.5, 1, 0.5], size: 10, erase: false }],
+            },
+          },
+        ],
+        feather: 0,
+        invert: false,
+      },
+      {
+        from: { width: 100, height: 100 },
+        to: { width: 200, height: 100 },
+        at: { x: 100, y: 0 },
+      },
+    );
+    expect(moved.parts[0].shape).toMatchObject({
+      kind: 'object',
+      rect: { x: 0.5, y: 0.2, width: 0.25, height: 0.5 },
+      strokes: [{ points: [0.5, 0.5, 1, 0.5] }],
+    });
+  });
 });

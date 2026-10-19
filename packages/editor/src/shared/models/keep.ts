@@ -14,6 +14,7 @@ import {
 } from '@photo/engine';
 import { create } from 'zustand';
 
+import { cdnConfig } from '../config/cdn';
 import { files } from '../platform';
 
 /*
@@ -223,10 +224,13 @@ export function cancelModelDownload(id: string) {
   pending.get(id)?.stop.abort();
 }
 
-/** Lets the render worker's layers get their models here, as the window's do. */
+/**
+ * Lets the render worker's layers get their models here, as the window's
+ * do, and MediaPipe from the CDN.
+ */
 export function provideModelsToEngine() {
   renderEngine.provideModels(async (item, can) => {
     const { model, bytes } = await modelFor(item, can);
     return { model: model.id, files: bytes };
-  });
+  }, cdnConfig.mediapipe);
 }

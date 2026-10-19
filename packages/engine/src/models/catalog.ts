@@ -23,7 +23,10 @@ export const MODEL_LICENSES = [
 export type ModelLicense = (typeof MODEL_LICENSES)[number];
 
 /** What runs a model's files (the window or the worker picks the code for it). */
-export type ModelRunner = 'mediapipe-face-landmarker' | 'onnx';
+export type ModelRunner =
+  | 'mediapipe-face-landmarker'
+  | 'mediapipe-image-segmenter'
+  | 'onnx';
 
 /** What a device may lack that a model needs. */
 export type ModelAbilities = {
@@ -37,6 +40,11 @@ export type ModelFile = {
   url: string;
   sha256: string;
   bytes: number;
+  /**
+   * A graph whose weights are kept apart: the file (its index in `files`)
+   * that holds them, and the name the graph gives that file.
+   */
+  externalData?: { file: number; path: string };
 };
 
 export type ModelEntry = {
@@ -252,6 +260,134 @@ const SCUNET_GAN: ModelEntry = {
   ],
 };
 
+/**
+ * MediaPipe Selfie Multiclass (Apache-2.0, its model card): each pixel's
+ * likelihood of background, hair, body skin, face skin, clothes and other
+ * things worn, at 256 px, on the CPU. With the face landmarker's points it
+ * tells people and their parts apart (Select People).
+ */
+export const SELFIE_MULTICLASS: ModelEntry = {
+  id: 'mediapipe-selfie-multiclass-256-f32-1',
+  item: 'people',
+  model: 'MediaPipe Selfie Multiclass (256, float32, v1)',
+  license: 'Apache-2.0',
+  licenseUrl:
+    'https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Multiclass%20Segmentation.pdf',
+  runner: 'mediapipe-image-segmenter',
+  files: [
+    {
+      name: 'selfie_multiclass_256x256.tflite',
+      url: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite',
+      sha256:
+        'c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0',
+      bytes: 16_371_837,
+    },
+  ],
+};
+
+/**
+ * The sky (MIT, xiongzhu666's Sky Segmentation, a U²-Net trained on sky),
+ * at 320 px: the sky's likelihood for each pixel, trees and wires let
+ * through. The ONNX file is the author's, hosted as it is.
+ */
+export const SKYSEG: ModelEntry = {
+  id: 'skyseg-u2net-320-1',
+  item: 'sky',
+  model: 'Sky Segmentation (U²-Net, 320)',
+  license: 'MIT',
+  licenseUrl:
+    'https://huggingface.co/JianyuanWang/skyseg/blob/3ba8c6df1d9ba9ff26f637c7ba9568ac11a9aa7f/README.md',
+  runner: 'onnx',
+  faster: ['webgpu'],
+  files: [
+    {
+      name: 'model.onnx',
+      url: 'https://huggingface.co/JianyuanWang/skyseg/resolve/3ba8c6df1d9ba9ff26f637c7ba9568ac11a9aa7f/skyseg.onnx',
+      sha256:
+        'ab9c34c64c3d821220a2886a4a06da4642ffa14d5b30e8d5339056a089aa1d39',
+      bytes: 175_997_079,
+    },
+  ],
+};
+
+/**
+ * Depth Anything V2 Small (Apache-2.0; only Small is, Base and Large are
+ * not): how near each pixel is, at 518 px on the shorter side. The ONNX
+ * export is onnx-community's.
+ */
+export const DEPTH_ANYTHING_V2_SMALL: ModelEntry = {
+  id: 'depth-anything-v2-small-f32-1',
+  item: 'depth',
+  model: 'Depth Anything V2 Small',
+  license: 'Apache-2.0',
+  licenseUrl:
+    'https://huggingface.co/onnx-community/depth-anything-v2-small/blob/4472b7362082ad9968fee890ca0f1e5aca36b93d/README.md',
+  runner: 'onnx',
+  faster: ['webgpu'],
+  files: [
+    {
+      name: 'model.onnx',
+      url: 'https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model.onnx',
+      sha256:
+        'afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c',
+      bytes: 99_060_839,
+    },
+  ],
+};
+
+/** onnx-community's export of SAM 2.1 tiny, pinned. */
+const SAM21_TINY_ONNX =
+  'https://huggingface.co/onnx-community/sam2.1-hiera-tiny-ONNX/resolve/814a066640debee5a91e70aa401fb8e17e030503/onnx';
+
+/**
+ * SAM 2.1 Hiera tiny (Apache-2.0, code and weights): the thing in a box or
+ * under brush strokes. The image encoder runs once per picture (at 1024
+ * px), the prompt decoder once per box. Each graph keeps its weights in a
+ * file of its own.
+ */
+export const SAM21_TINY: ModelEntry = {
+  id: 'sam2.1-hiera-tiny-f32-1',
+  item: 'objects',
+  model: 'SAM 2.1 Hiera tiny',
+  license: 'Apache-2.0',
+  licenseUrl:
+    'https://github.com/facebookresearch/sam2/blob/2b90b9f5ceec907a1c18123530e92e794ad901a4/LICENSE',
+  runner: 'onnx',
+  faster: ['webgpu'],
+  files: [
+    {
+      name: 'vision_encoder.onnx',
+      url: `${SAM21_TINY_ONNX}/vision_encoder.onnx`,
+      sha256:
+        '4f30aacd3aaefbca81a0b7fe4c1fc96345570ea0a6f80ced599493d1b3be2e8c',
+      bytes: 354_238,
+      externalData: { file: 1, path: 'vision_encoder.onnx_data' },
+    },
+    {
+      name: 'vision_encoder.onnx_data',
+      url: `${SAM21_TINY_ONNX}/vision_encoder.onnx_data`,
+      sha256:
+        'e83df9866a5afe68ea7f0f721f18f65137fc3acbf0da1c74e946d363e09c69cc',
+      bytes: 134_084_864,
+    },
+    {
+      name: 'prompt_encoder_mask_decoder.onnx',
+      url: `${SAM21_TINY_ONNX}/prompt_encoder_mask_decoder.onnx`,
+      sha256:
+        '874414704c5d686db7d206a35f6e15d26563d50c8c4468fccc6739bd7e491dcf',
+      bytes: 213_114,
+      externalData: { file: 3, path: 'prompt_encoder_mask_decoder.onnx_data' },
+    },
+    {
+      name: 'prompt_encoder_mask_decoder.onnx_data',
+      url: `${SAM21_TINY_ONNX}/prompt_encoder_mask_decoder.onnx_data`,
+      sha256:
+        'e9874d900dd4134ed60eab1e97910327c2419e0b2954485d8fd6e7f1a1470f47',
+      bytes: 20_958_208,
+    },
+  ],
+};
+
 /** Every item, in the order a list of downloads shows them. */
 export const MODEL_ITEMS: readonly ModelItem[] = [
   {
@@ -288,6 +424,34 @@ export const MODEL_ITEMS: readonly ModelItem[] = [
     does: 'Clean up grainy low-light photos and blocky JPEGs',
     features: ['Reduce Noise', 'Denoise'],
     models: [SCUNET_GAN],
+  },
+  {
+    id: 'people',
+    name: 'People',
+    does: 'Select people and their skin, hair, clothes, eyes and lips',
+    features: ['Select People'],
+    models: [SELFIE_MULTICLASS],
+  },
+  {
+    id: 'sky',
+    name: 'Sky',
+    does: 'Select the sky',
+    features: ['Select Sky'],
+    models: [SKYSEG],
+  },
+  {
+    id: 'objects',
+    name: 'Objects',
+    does: 'Select a thing by drawing a box or brushing over it',
+    features: ['Object Selection Tool', 'Select Objects'],
+    models: [SAM21_TINY],
+  },
+  {
+    id: 'depth',
+    name: 'Depth',
+    does: 'Select what is near or far',
+    features: ['Depth Range'],
+    models: [DEPTH_ANYTHING_V2_SMALL],
   },
 ];
 

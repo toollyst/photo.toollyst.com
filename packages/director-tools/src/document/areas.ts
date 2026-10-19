@@ -37,6 +37,9 @@ import {
   type AreaModify,
   type AreaShape,
   CALC_BLENDS,
+  normalizeAreaShape,
+  PERSON_PARTS,
+  type PersonPart,
   RANGE_PRESETS,
   type Stroke,
 } from '@photo/engine';
@@ -63,6 +66,7 @@ function shapeOf(input: {
   colors: string[] | null;
   strokes: { points: number[]; size: number; erase: boolean | null }[] | null;
   channel: (typeof AREA_CHANNELS)[number] | null;
+  people: { person: number | null; parts: PersonPart[] | null } | null;
 }): AreaShape {
   const xy = (least: number): number[] => {
     if (input.xy && input.xy.length >= least) return input.xy;
@@ -99,6 +103,46 @@ function shapeOf(input: {
     }
     case 'subject':
       return { kind: 'subject', ...from };
+    case 'sky':
+      return { kind: 'sky', ...from };
+    case 'people': {
+      const person = input.people?.person;
+      return {
+        kind: 'people',
+        // get_scene numbers people from 1, the leftmost.
+        person: person ? person - 1 : null,
+        parts: input.people?.parts?.length ? input.people.parts : ['person'],
+        ...from,
+      };
+    }
+    case 'object': {
+      const strokes = input.strokes?.map(({ erase: _erase, ...stroke }) => ({
+        ...stroke,
+        erase: false,
+      }));
+      if (!input.xy && !strokes?.length) {
+        throw new Error('An object selection needs xy (a box) or strokes.');
+      }
+      const [x, y, width, height] = input.xy ? xy(4) : [];
+      const shape = normalizeAreaShape({
+        kind: 'object',
+        ...(input.xy ? { rect: { x, y, width, height } } : {}),
+        ...(strokes?.length ? { strokes } : {}),
+        ...from,
+      });
+      if (!shape) throw new Error('That box or those strokes hold nothing.');
+      return shape;
+    }
+    case 'depth': {
+      const [near, far] = input.xy ?? [0, 50];
+      return {
+        kind: 'depth',
+        near,
+        far: far ?? 100,
+        feather: input.tolerance ?? 10,
+        ...from,
+      };
+    }
     case 'color': {
       const [x, y] = xy(2);
       return {
@@ -207,7 +251,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
       name: 'select_area',
       title: 'Select part of the picture',
       description:
-        'Selects an area, as the marquee, lasso, Select Subject, magic wand, Color Range, Focus Area, Quick Selection, Quick Mask and gradients do, to use with `selection`; or, with `mask`, builds a layer’s live mask (Lightroom). Positions are 0–1 of the picture. Returns the selection.',
+        'Selects an area, as the marquee, lasso, Select Subject, Sky, People and Objects, Depth Range, magic wand, Color Range, Focus Area, Quick Selection, Quick Mask and gradients do, to use with `selection`; or, with `mask`, builds a layer’s live mask (Lightroom). Positions are 0–1 of the picture. Returns the selection.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -221,6 +265,10 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
               'radial',
               'lasso',
               'subject',
+              'sky',
+              'people',
+              'object',
+              'depth',
               'color',
               'range',
               'focus',
@@ -231,7 +279,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
               'all',
             ])
             .describe(
-              'linear: all in at [x1, y1], none at [x2, y2]. radial: an ellipse fading out at its edge. color: pixels like the one at xy. range: Color Range, soft. focus: what is sharp. quick: brushed, runs to the edges. paint: painted by hand. channel: a color channel’s light, soft (the bright parts). layer: where layerId draws.',
+              'linear: all in at [x1, y1], none at [x2, y2]. radial: an ellipse fading out at its edge. subject, sky, people (and their parts), object (in a box xy, or brushed), depth (a range of near to far): found by models on the device. color: pixels like the one at xy. range: Color Range, soft. focus: what is sharp. quick: brushed, runs to the edges. paint: painted by hand. channel: a color channel’s light, soft (the bright parts). layer: where layerId draws.',
             ),
           how: z
             .enum(['replace', 'add', 'subtract', 'intersect'])
@@ -241,7 +289,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .min(2)
             .nullable()
             .describe(
-              'rect, ellipse, radial: [x, y, w, h]. linear: [x1, y1, x2, y2]. lasso: [x1, y1, x2, y2, …]. color: [x, y]. range luminance: [low, high] 0–100.',
+              'rect, ellipse, radial, object: [x, y, w, h]. linear: [x1, y1, x2, y2]. lasso: [x1, y1, x2, y2, …]. color: [x, y]. range luminance: [low, high] 0–100. depth: [near, far], 0 the nearest, 100 the farthest.',
             ),
           tolerance: z
             .number()
@@ -249,7 +297,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .max(255)
             .nullable()
             .describe(
-              'color: 0–255, null for 32. range: fuzziness 0–200, null for 40. focus: 0–100 how soft still counts, null for 50. radial: % of the way that fades, null for 50.',
+              'color: 0–255, null for 32. range: fuzziness 0–200, null for 40. focus: 0–100 how soft still counts, null for 50. radial: % of the way that fades, null for 50. depth: how far past near and far it fades, null for 10.',
             ),
           contiguous: z
             .boolean()
@@ -260,7 +308,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .min(1)
             .nullable()
             .describe(
-              'layer: whose shape. subject, color, range, focus, quick: look at it alone.',
+              'layer: whose shape. subject, sky, people, object, depth, color, range, focus, quick: look at it alone.',
             ),
           range: z
             .enum(RANGE_PRESETS)
@@ -276,11 +324,28 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
           strokes: z
             .array(StrokeInput)
             .nullable()
-            .describe('quick, paint: the brush strokes.'),
+            .describe('quick, paint, object: the brush strokes.'),
           channel: z
             .enum(AREA_CHANNELS)
             .nullable()
             .describe('channel: red, green, blue or luminosity (null).'),
+          people: z
+            .object({
+              person: z
+                .number()
+                .int()
+                .min(1)
+                .nullable()
+                .describe(
+                  'From get_scene (people): 1 is the leftmost; null everyone.',
+                ),
+              parts: z
+                .array(z.enum(PERSON_PARTS))
+                .nullable()
+                .describe('Null: the whole person.'),
+            })
+            .nullable()
+            .describe('people: who, and which parts.'),
           mask: z
             .string()
             .min(1)

@@ -21,6 +21,24 @@ describe('faces', () => {
     expect(data.faces[1].box.x).toBeCloseTo(0.6, 3);
   });
 
+  test('get_scene lists the people when asked, numbered from 1', async () => {
+    const window = createMemoryWindow();
+    const box = (x: number) => ({ x, y: 0.1, width: 0.2, height: 0.8 });
+    window.people.set('beach.jpg', [
+      { box: box(0.1), face: 1 },
+      { box: box(0.6), face: null },
+    ]);
+    const { call } = await connectAgent(window);
+    expect((await call('get_scene', { photoId: null })).data.people).toBe(
+      undefined,
+    );
+    const { data } = await call('get_scene', { photoId: null, people: true });
+    expect(data.people).toEqual([
+      { person: 1, box: box(0.1) },
+      { person: 2, box: box(0.6) },
+    ]);
+  });
+
   test('says when there is no face', async () => {
     const { call } = await connectAgent(createMemoryWindow());
     expect((await call('get_scene', { photoId: null })).data).toMatchObject({

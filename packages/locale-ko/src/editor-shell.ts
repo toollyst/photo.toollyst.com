@@ -224,4 +224,13 @@ export const editorShell: Messages = {
   Noise: '노이즈',
   'Clean up grainy low-light photos and blocky JPEGs':
     '어두운 사진의 노이즈와 JPEG 깍두기 정리',
+  People: '사람',
+  'Select people and their skin, hair, clothes, eyes and lips':
+    '사람과 피부·머리카락·옷·눈·입술 선택',
+  Sky: '하늘',
+  'Select the sky': '하늘 선택',
+  Objects: '물체',
+  'Select a thing by drawing a box or brushing over it':
+    '상자를 그리거나 브러시로 칠해 물체 선택',
+  'Select what is near or far': '가까운 곳이나 먼 곳 선택',
 };

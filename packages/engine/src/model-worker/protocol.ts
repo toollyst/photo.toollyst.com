@@ -8,8 +8,13 @@ import type { ModelAbilities } from '../models/catalog';
  * hands it models' files.
  */
 
-/** A tensor as it crosses threads: its numbers and its shape. */
-export type TensorData = { data: Float32Array; dims: readonly number[] };
+/**
+ * A tensor as it crosses threads: its numbers and its shape. Most are
+ * floats; a graph may take whole numbers (`int64`, as labels).
+ */
+export type TensorData =
+  | { data: Float32Array; dims: readonly number[]; type?: 'float32' }
+  | { data: BigInt64Array; dims: readonly number[]; type: 'int64' };
 
 /** Where MediaPipe Tasks Vision loads from (the app's CDN config). */
 export type FaceRuntime = { module: string; wasm: string };
@@ -27,7 +32,9 @@ export type ModelPortRequest =
       feeds: Record<string, TensorData>;
     }
   /** Which model the item runs with on this device, by id. */
-  | { id: number; type: 'model-of'; item: string };
+  | { id: number; type: 'model-of'; item: string }
+  /** The people in a picture (transferred): `PeopleFound`. */
+  | { id: number; type: 'people'; image: ImageBitmap };
 
 /** The model worker answers, over the same port. */
 export type ModelPortReply = { id: number; value?: unknown; error?: string };
@@ -54,7 +61,11 @@ export type ModelWorkerRequest =
   /** The item's model was removed or updated: the next use loads again. */
   | { type: 'forget-model'; item: string }
   /** The faces in a picture (transferred), each face's kept points. */
-  | { type: 'faces'; id: number; image: ImageBitmap; runtime: FaceRuntime };
+  | { type: 'faces'; id: number; image: ImageBitmap; runtime: FaceRuntime }
+  /** The people in a picture (transferred): `PeopleFound`. */
+  | { type: 'people'; id: number; image: ImageBitmap }
+  /** Where MediaPipe loads from, for what the render worker's layers ask. */
+  | { type: 'runtime'; mediapipe: FaceRuntime };
 
 /** The model worker tells the window. */
 export type ModelWorkerMessage =

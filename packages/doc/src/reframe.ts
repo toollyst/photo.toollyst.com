@@ -239,6 +239,14 @@ function reframeShape(shape: AreaShape, how: Reframe): AreaShape {
     case 'paint':
     case 'quick':
       return { ...shape, strokes: reframeStrokes(shape.strokes, how) };
+    case 'object':
+      return {
+        ...shape,
+        rect: box(how, shape.rect),
+        ...(shape.strokes
+          ? { strokes: reframeStrokes(shape.strokes, how) }
+          : {}),
+      };
     case 'linear': {
       const a = point(how, shape.line.x1, shape.line.y1);
       const b = point(how, shape.line.x2, shape.line.y2);

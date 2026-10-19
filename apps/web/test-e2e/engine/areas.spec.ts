@@ -72,6 +72,7 @@ const select = (page: Page, args: Record<string, unknown>) =>
       strokes: null,
       channel: null,
       mask: null,
+      people: null,
       ...args,
     },
     'auto',

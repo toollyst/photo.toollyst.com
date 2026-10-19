@@ -1,0 +1,64 @@
+import type { Rect, Stroke } from '../core/types';
+
+/*
+ * Select Objects around a promptable model (SAM): what it is asked (a box,
+ * points along the strokes brushed over the thing) and what is kept of its
+ * answer (the most likely of its masks, inside the box). Plain arithmetic,
+ * no canvas.
+ */
+
+/** Points taken along the strokes, at most. */
+const MAX_POINTS = 16;
+/** Room round the box the mask may keep, as a share of the picture. */
+const ROOM = 0.01;
+
+type Point = { x: number; y: number };
+
+/** Points (0–1) spread evenly along brush strokes, at most MAX_POINTS. */
+export function strokePoints(strokes: readonly Stroke[] = []): Point[] {
+  const all: Point[] = [];
+  for (const { points } of strokes) {
+    for (let i = 0; i + 1 < points.length; i += 2) {
+      all.push({ x: points[i], y: points[i + 1] });
+    }
+  }
+  if (all.length <= MAX_POINTS) return all;
+  return Array.from(
+    { length: MAX_POINTS },
+    (_, i) => all[Math.round((i * (all.length - 1)) / (MAX_POINTS - 1))],
+  );
+}
+
+/** Which of the model's masks to keep: the one it scores best. */
+export function bestMask(scores: ArrayLike<number>): number {
+  let best = 0;
+  for (let i = 1; i < scores.length; i++) {
+    if (scores[i] > scores[best]) best = i;
+  }
+  return best;
+}
+
+/**
+ * The model's logits for one mask (`width` × `height`, over the whole
+ * picture) as likelihoods 0–1, nothing kept outside the box (with a
+ * little room).
+ */
+export function maskInBox(
+  logits: Float32Array,
+  width: number,
+  height: number,
+  box: Rect,
+): Float32Array {
+  const left = Math.floor((box.x - ROOM) * width);
+  const right = Math.ceil((box.x + box.width + ROOM) * width);
+  const top = Math.floor((box.y - ROOM) * height);
+  const bottom = Math.ceil((box.y + box.height + ROOM) * height);
+  const out = new Float32Array(width * height);
+  for (let y = Math.max(0, top); y < Math.min(height, bottom); y++) {
+    for (let x = Math.max(0, left); x < Math.min(width, right); x++) {
+      const at = y * width + x;
+      out[at] = 1 / (1 + Math.exp(-logits[at]));
+    }
+  }
+  return out;
+}

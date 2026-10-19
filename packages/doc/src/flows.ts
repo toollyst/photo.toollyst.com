@@ -11,6 +11,7 @@ import {
   type OutlineProblem,
   type Paper,
   type PathOp,
+  type Person,
   type Size,
   type TextOutline,
   type TraceJob,
@@ -73,6 +74,12 @@ export type PhotoPorts = {
    * `'photo'`: on the photo as opened instead, before its crops and resizes.
    */
   faces(on?: 'photo'): Promise<number[][]>;
+  /**
+   * The people on the picture the layers draw on (under every layer), found
+   * by the people and face models on the device, left to right as Select
+   * People numbers them: each one's box (0–1).
+   */
+  people(): Promise<Person[]>;
   /**
    * A picture (`job`: what shows, or a layer alone) traced into vector
    * shapes: an SVG file's text, in pixels of the copy traced.

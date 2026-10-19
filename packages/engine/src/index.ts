@@ -65,9 +65,13 @@ export {
   MAX_AREA_MODIFY,
   MAX_AREA_PARTS,
   MAX_AREA_RESHAPE,
+  MAX_PEOPLE,
+  MODEL_AREA_KINDS,
   normalizeArea,
   normalizeAreaModify,
   normalizeAreaShape,
+  PERSON_PARTS,
+  type PersonPart,
   RANGE_PRESETS,
   type RangePreset,
   type Sampled,
@@ -615,6 +619,13 @@ export {
   type TransformProp,
 } from './schema';
 export { CALC_BLENDS, type CalcBlend } from './selection/calculations';
+export {
+  PEOPLE_SIDE,
+  type People,
+  type PeopleFound,
+  type Person,
+  splitPeople,
+} from './selection/people';
 export type { BevelKind, BevelTechnique } from './style/bevel';
 export {
   MAX_SVG_ITEMS,

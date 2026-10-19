@@ -5,6 +5,7 @@ import type {
   ModelWorkerRequest,
 } from '../model-worker/protocol';
 import type { ModelAbilities } from '../models/catalog';
+import type { PeopleFound } from '../selection/people';
 import type { TraceSettings } from '../trace/settings';
 import { type CanvasLimit, DESKTOP_CANVAS_LIMIT, fitScale } from './canvas';
 import type {
@@ -71,6 +72,8 @@ export type ModelSource = (
 ) => Promise<{ model: string; files: Uint8Array[] }>;
 
 let modelSource: ModelSource | null = null;
+/** Where MediaPipe loads from, for the models the render worker's layers ask for. */
+let mediapipe: FaceRuntime | null = null;
 
 let models: Worker | null = null;
 const modelPending = new Map<number, Pending>();
@@ -128,6 +131,7 @@ function startModels(): Worker {
   next.onerror = (event) =>
     modelsFailed(new Error(event.message || 'The model stopped.'));
   models = next;
+  if (mediapipe) next.postMessage({ type: 'runtime', mediapipe });
   return next;
 }
 
@@ -259,9 +263,32 @@ function ask<T>(request: (id: number) => WorkerRequest): Promise<T> {
 }
 
 export const renderEngine = {
-  /** Where the worker's layers get models' files (set once by the editor). */
-  provideModels(source: ModelSource) {
+  /**
+   * Where the worker's layers get models' files (set once by the editor),
+   * and where MediaPipe loads from for the models it runs.
+   */
+  provideModels(source: ModelSource, runtime?: FaceRuntime) {
     modelSource = source;
+    if (runtime) {
+      mediapipe = runtime;
+      models?.postMessage({ type: 'runtime', mediapipe: runtime });
+    }
+  },
+
+  /**
+   * The people in a picture (handed over: the caller no longer has it), as
+   * the people model and the face model find them in the model worker
+   * (`PeopleFound`; `splitPeople` tells them apart).
+   */
+  findPeople(image: ImageBitmap): Promise<PeopleFound> {
+    const id = nextId++;
+    return new Promise((resolve, reject) => {
+      modelPending.set(id, {
+        resolve: resolve as (value: unknown) => void,
+        reject,
+      });
+      postModels({ type: 'people', id, image }, [image]);
+    });
   },
 
   /** The item's model was removed or updated: the workers let their copies go. */
