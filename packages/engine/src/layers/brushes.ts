@@ -162,13 +162,16 @@ export function brushProps(stroked: When) {
       slider: true,
       visible,
     });
+  // A layer's id is not typed by hand: the screen that picks the artwork
+  // comes with the brushes' screen (an instance's original is the same).
+  const hidden = () => false;
   const tile = (label: string) =>
     prop.text({
       label,
       hint: 'The stepId or layer id of a layer drawn as this tile; empty for none.',
       default: '',
       maxLength: 64,
-      visible: is('pattern'),
+      visible: hidden,
     });
   const art = is(...ART_BRUSHES);
   const bent = is('art', 'pattern');
@@ -222,7 +225,7 @@ export function brushProps(stroked: When) {
       hint: 'The stepId or layer id of the layer the brush draws (a pattern’s side tile). Change that layer and every outline brushed with it changes.',
       default: '',
       maxLength: 64,
-      visible: art,
+      visible: hidden,
     }),
     brushSize: percent(
       'Artwork size',
