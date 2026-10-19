@@ -10,6 +10,7 @@ const retouch = (args: Record<string, unknown>) => ({
   photoId: null,
   strokes: null,
   box: null,
+  by: null,
   stepId: null,
   ...args,
 });
@@ -33,6 +34,24 @@ describe('retouching', () => {
         maskArea: { x: 0.4, y: 0.3, width: 0.2, height: 0.25 },
       },
     });
+  });
+
+  test('moves what is in a box, `by` kept as a share of the shorter side', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window);
+    const { data } = await call(
+      'retouch',
+      retouch({ kind: 'move', box: [0.1, 0.2, 0.2, 0.2], by: [0.3, -0.1] }),
+    );
+    expect(data).toMatchObject({ changed: true, did: 'Content-aware move' });
+    // 1600 × 1200: 0.3 of the width is 40% of the shorter side.
+    expect(stepsOf(window)[0]).toMatchObject({
+      toolId: 'layer:patch',
+      values: { mode: 'move', byX: 40, byY: -10, mask: 'rect' },
+    });
+    await expect(
+      call('retouch', retouch({ kind: 'patch', box: [0.1, 0.2, 0.2, 0.2] })),
+    ).rejects.toThrow(/by/);
   });
 
   test('fills from the texture around, with nothing to download', async () => {

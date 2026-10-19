@@ -8,7 +8,9 @@ import {
   addRetouch,
   addStrokes,
   contentAwareFill,
+  type PatchMode,
   type PhotoDocument,
+  patchArea,
   type RetouchKind,
 } from '@photo/doc';
 import type { FormValues, Stroke } from '@photo/engine';
@@ -17,7 +19,7 @@ import { z } from 'zod';
 import { strokeInput } from '../schema';
 import type { Editing } from './deps';
 import { editHelpers } from './hand-over';
-import { PhotoId } from './target';
+import { PhotoId, photoOf } from './target';
 
 /** What each way to retouch adds: a layer kind and its settings. */
 const KINDS: Record<string, { kind: RetouchKind; values?: FormValues }> = {
@@ -30,6 +32,9 @@ const KINDS: Record<string, { kind: RetouchKind; values?: FormValues }> = {
   burn: { kind: 'dodge', values: { mode: 'burn' } },
   desaturate: { kind: 'dodge', values: { mode: 'desaturate' } },
   saturate: { kind: 'dodge', values: { mode: 'saturate' } },
+  patch: { kind: 'patch', values: { mode: 'patch' } },
+  move: { kind: 'patch', values: { mode: 'move' } },
+  extend: { kind: 'patch', values: { mode: 'extend' } },
 };
 
 /** Soft edges, as a retouching brush has by default. */
@@ -51,7 +56,7 @@ export function retouchTools(deps: Editing): Tool[] {
       name: 'retouch',
       title: 'Retouch',
       description:
-        'Retouches as a layer of strokes (0–1 units). clone copies from `from`; heal too, color matched; spot heals from nearby; remove erases `box` or the strokes with the remove model (downloaded once); fill fills them from the texture around; dodge, burn, desaturate, saturate. Returns its stepId.',
+        'Retouches as a layer of strokes (0–1 units). clone copies from `from`; heal too, color matched; spot heals from nearby; remove erases `box` or the strokes with the remove model (downloaded once); fill fills them from the texture around; patch covers them with the picture `by` away, move moves what is in them `by` (filling where it was), extend copies it; dodge, burn, desaturate, saturate. Returns its stepId.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -65,14 +70,21 @@ export function retouchTools(deps: Editing): Tool[] {
             .array(z.number())
             .length(4)
             .nullable()
-            .describe('remove, fill: x, y, width, height.'),
+            .describe(
+              'remove, fill, patch, move, extend: x, y, width, height.',
+            ),
+          by: z
+            .array(z.number())
+            .length(2)
+            .nullable()
+            .describe('patch, move, extend: dx, dy (0–1 of the picture).'),
           stepId: z
             .string()
             .nullable()
             .describe('A retouch layer to add to; null for new.'),
         })
         .describe('How and where.'),
-      run: async ({ photoId, kind, strokes, box, stepId }, context) => {
+      run: async ({ photoId, kind, strokes, box, by, stepId }, context) => {
         const way = KINDS[kind];
         const given: Stroke[] = (strokes ?? []).map((stroke) => ({
           erase: false,
@@ -91,7 +103,18 @@ export function retouchTools(deps: Editing): Tool[] {
             `Every ${kind} stroke needs "from", the point it copies from. spot heals without one.`,
           );
         }
-        const area = way.kind === 'inpaint';
+        const patching = way.kind === 'patch';
+        const area = way.kind === 'inpaint' || patching;
+        if (patching && (!by || (!by[0] && !by[1]))) {
+          throw new Error(`${kind} needs "by": how far, as dx, dy.`);
+        }
+        // `by` in % of the shorter side, as the layer keeps it.
+        const { frame } = photoOf(deps, context, photoId).photo;
+        const short = Math.min(frame.width, frame.height) || 1;
+        const offset = by && {
+          x: (by[0] * frame.width * 100) / short,
+          y: (by[1] * frame.height * 100) / short,
+        };
         if (area ? !box && !given.length : !given.length) {
           throw new Error(
             area
@@ -112,7 +135,7 @@ export function retouchTools(deps: Editing): Tool[] {
               }
               if (area) {
                 throw new Error(
-                  'A fill’s area is its mask: change it with set_values.',
+                  'Its area is its mask: change it with set_values.',
                 );
               }
               return addStrokes(photo, stepId, given);
@@ -136,6 +159,14 @@ export function retouchTools(deps: Editing): Tool[] {
                     invert: false,
                   }
                 : { kind: 'brush', strokes: given, feather: 0, invert: false };
+              if (patching && offset) {
+                return patchArea(
+                  target,
+                  mask,
+                  { mode: way.values?.mode as PatchMode, by: offset },
+                  others,
+                );
+              }
               return contentAwareFill(target, mask, others, way.values);
             }
             return addRetouch(

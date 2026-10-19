@@ -411,6 +411,11 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'the Patch tool and Content-Aware Move (move or extend)',
+    tool: 'retouch',
+    names: ['"patch"', '"move"', '"extend"', 'by'],
+  },
+  {
     what: 'a blank canvas',
     tool: 'new_canvas',
     names: ['width', 'height', 'background'],

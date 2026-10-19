@@ -192,5 +192,6 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'layer:heal': 'retouch',
   'layer:dodge': 'retouch',
   'layer:inpaint': 'retouch',
+  'layer:patch': 'retouch',
   'layer:liquify': 'liquify',
 };
