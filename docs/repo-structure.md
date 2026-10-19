@@ -28,7 +28,7 @@
 | 엔진 | `engine` | `tools` | 캔버스 엔진(레이어, 렌더·모델 워커) / 툴 카탈로그 |
 | 문서 | `doc` | | 사진의 문서와 그 순수 편집·읽기·flow·이전(사람의 화면과 AI가 같이 씀) |
 | 디렉터 | `director` | `mcp`, `tools` | MCP 기계(프로토콜, 서버, Caller와 scope) / `-mcp-http`(localhost), `-mcp-claude`(Claude Desktop 확장과 다리) / 사진의 도구(document, render, check, run, help) |
-| 에디터 | `editor` | `home`, `beginner`, `samples`, `ai` | 셸·사진 상태·함께 쓰는 기능 / 패널 하나씩 |
+| 에디터 | `editor` | `home`, `beginner`, `ai` | 셸·사진 상태·함께 쓰는 기능 / 패널 하나씩 |
 | 사이트 | `site` | | Start 글, 도구 페이지, SEO |
 | 언어 | `locale` | `ko` | 언어 세트(데이터) |
 | 조립 | `distribution` | | `-web`, `-desktop`: 패널·플랫폼·광고·분석을 고르는 곳 |
