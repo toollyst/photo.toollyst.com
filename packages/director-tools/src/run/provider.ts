@@ -207,7 +207,7 @@ export function createRunProvider(
     name: 'run',
     title: 'Run a script',
     description:
-      'Does anything the editor does, many steps in one call: an async JavaScript function body given `photo`, a method per editor action (help() lists them), e.g. await photo.addTool({ toolId, values }). A failed call throws. Edits are proposed or applied (one Undo per photo) as this connection allows. No network. Returns its return value, console lines and what changed.',
+      'Does anything the editor does, many steps in one call: an async JavaScript function body given `photo`, a method per editor action (help() lists them), e.g. await photo.addLayer({ toolId, values }). A failed call throws. Edits are proposed or applied (one Undo per photo) as this connection allows. No network. Returns its return value, console lines and what changed.',
     scope: 'read',
     readOnly: false,
     // What it tells the person watching may be left out (`say`, `steps`,

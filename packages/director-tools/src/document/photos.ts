@@ -51,7 +51,7 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
       name: 'new_canvas',
       title: 'Start a blank canvas',
       description:
-        'Opens a new, blank photo to compose on (a poster, a thumbnail, a card), as New canvas does: a size in pixels and a background color or transparent. Common sizes: Instagram post 1080×1080, portrait 1080×1350, Story 1080×1920, YouTube thumbnail 1280×720, A4 at 300 dpi 2480×3508, Full HD 1920×1080. Then add text, shapes, images and fills with add_layer and add_ready_made. Returns the new photo’s id; it becomes the one being edited.',
+        'Opens a new, blank photo to compose on (a poster, a thumbnail, a card), as New canvas does: a size in pixels and a background color or transparent. Common sizes: Instagram post 1080×1080, portrait 1080×1350, Story 1080×1920, YouTube thumbnail 1280×720, A4 at 300 dpi 2480×3508, Full HD 1920×1080. Then add text, shapes, images and fills with add_layer. Returns the new photo’s id; it becomes the one being edited.',
       scope: 'propose',
       readOnly: false,
       input: z

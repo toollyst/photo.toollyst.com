@@ -26,9 +26,9 @@ import type { PhotoView } from './deps';
 
 /** How much of a photo get_photo gives. */
 export type Detail =
-  /** One line per layer: ids, tools, summaries. */
+  /** One line per layer: ids, elements, summaries. */
   | 'summary'
-  /** Also each step's values that differ from its tool's defaults. */
+  /** Also each step's values that differ from its layer's defaults. */
   | 'layers'
   /** One step or group, with every value. */
   | { id: string };
@@ -63,7 +63,7 @@ function readable(
 
 /**
  * The values of a step an agent can read and set, by field: all of them, or
- * only those that differ from the tool's defaults. All leaves out a field
+ * only those that differ from the layer's defaults. All leaves out a field
  * the form hides at its default (a clip's source while there is no clip).
  */
 function settableValues(tool: AnyTool, step: Step, all: boolean): JsonObject {
@@ -81,7 +81,7 @@ function settableValues(tool: AnyTool, step: Step, all: boolean): JsonObject {
   );
 }
 
-/** A step in one line: its id, tool and summary; hidden or locked only when so. */
+/** A step in one line: its id, element and summary; hidden or locked only when so. */
 function stepLine(photo: PhotoDocument, step: Step): JsonObject {
   const tool = getTool(step.toolId);
   return {
@@ -89,7 +89,7 @@ function stepLine(photo: PhotoDocument, step: Step): JsonObject {
     toolId: step.toolId,
     ...(tool
       ? { summary: tool.summarize(valuesOf(tool, step), plainText) }
-      : { note: 'This tool is not available.' }),
+      : { note: 'This element is not available.' }),
     ...(isStepOn(photo, step) ? {} : { hidden: true }),
     ...(isStepLocked(photo, step) ? { locked: true } : {}),
   };
@@ -115,23 +115,13 @@ function describeStep(
   };
 }
 
-const kindOf = (group: StepGroup) =>
-  group.board
-    ? group.adjusts
-      ? 'layer of adjustments'
-      : 'layer'
-    : group.toolId
-      ? 'tool with its own layers'
-      : 'recipe';
-
-/** A group in one line: id, kind, name; hidden, locked and strength only when set. */
+/** A group in one line: id, kind, name; hidden and locked only when so. */
 const groupLine = (group: StepGroup): JsonObject => ({
   groupId: group.id,
-  kind: kindOf(group),
+  kind: group.adjusts ? 'layer of adjustments' : 'layer',
   name: group.name,
   ...(group.enabled ? {} : { hidden: true }),
   ...(group.locked ? { locked: true } : {}),
-  ...(group.strength !== undefined ? { strength: group.strength } : {}),
 });
 
 function describeRow(

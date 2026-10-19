@@ -1,6 +1,6 @@
 import { plainJsonSchema, undescribedFields } from '@photo/director-mcp';
 import { prop } from '@photo/engine';
-import { labTools, tools } from '@photo/engine-tools';
+import { layerTools } from '@photo/engine-tools';
 import { describe, expect, test } from 'vitest';
 
 import { propInput, toolFields, toolInput } from '../src';
@@ -171,10 +171,8 @@ describe('a prop as an agent sets it', () => {
   });
 });
 
-describe('every tool of the catalogue', () => {
-  const all = [...tools, ...labTools];
-
-  test.each(all.map((tool) => [tool.id, tool] as const))(
+describe('every element (engine layer)', () => {
+  test.each(layerTools.map((tool) => [tool.id, tool] as const))(
     '%s has a schema a strict provider can take, every field described',
     (_id, tool) => {
       const json = plainJsonSchema(toolInput(tool));

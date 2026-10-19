@@ -156,7 +156,6 @@ describe('using the selection', () => {
       id: shape.layerId,
       action: 'rasterize',
       name: null,
-      strength: null,
       with: null,
     });
     const pixels = documentOf(window)?.steps.find(

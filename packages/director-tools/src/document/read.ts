@@ -1,35 +1,15 @@
-import {
-  type JsonObject,
-  jsonResult,
-  plainJsonSchema,
-  type Tool,
-  tool,
-} from '@photo/director-mcp';
-import { TOOL_CATEGORIES } from '@photo/engine';
-import { getTool } from '@photo/engine-tools';
+// Reading the photos: which are open, one photo's layers, and what it
+// offers now.
+
+import { jsonResult, type Tool, tool } from '@photo/director-mcp';
+import { type FeatureTarget, featuresFor } from '@photo/doc';
 import { z } from 'zod';
 
-import {
-  catalogueTools,
-  elementGroups,
-  MODEL_NOTE,
-  readyMadeLayers,
-  recipeEntries,
-  toolDetail,
-  toolLine,
-} from '../catalogue';
-import type { PhotoAccess, RecipeBook } from './deps';
+import type { PhotoAccess } from './deps';
 import { describePhoto } from './describe';
 import { PhotoId, photoOf } from './target';
 
-const CATEGORIES = TOOL_CATEGORIES.map((category) => category.id) as [
-  string,
-  ...string[],
-];
-
-export function readTools(
-  deps: PhotoAccess & Pick<RecipeBook, 'recipes'>,
-): Tool[] {
+export function readTools(deps: PhotoAccess): Tool[] {
   return [
     tool({
       name: 'list_photos',
@@ -58,7 +38,7 @@ export function readTools(
       name: 'get_photo',
       title: 'Look at a photo’s layers',
       description:
-        'One photo’s steps as the layer stack shows them: canvas steps (crop, size), the layers bottom up (a tool, or a group: a layer of text, shapes and images, or a recipe), export settings. A line each: id, tool, summary; hidden or locked when so. Ask for values only when needed. No pixels.',
+        'One photo’s steps as the layer stack shows them: canvas steps (crop, size), the layers bottom up (an element, or a layer holding text, shapes and images), export settings. A line each: id, element, summary; hidden or locked when so. Ask for values only when needed. No pixels.',
       scope: 'read',
       readOnly: true,
       input: z
@@ -86,105 +66,96 @@ export function readTools(
         ),
     }),
     tool({
-      name: 'list_tools',
-      title: 'List what can be added',
+      name: 'get_features',
+      title: 'See what a photo offers now',
       description:
-        'The catalogue: tools (crop, resize, adjust, effects, convert …) with a line on what each does; elements to put on a layer (text, shapes, fills, images, adjustments), added with add_layer; and ready-made layers (a sale badge, a caption bar …), added with add_ready_made. get_tool gives a tool’s fields.',
+        'The features that work now on what the photo holds and what is selected (or `select`, or the steps `picked` together), by what each works on, each with the tool that does it. The same list the editor’s screens are built from. Every element of help("elements") also goes on with add_layer.',
       scope: 'read',
       readOnly: true,
       input: z
         .object({
-          category: z
-            .enum(CATEGORIES)
-            .nullable()
-            .describe(
-              `Only tools of this category (${TOOL_CATEGORIES.map((c) => `${c.id}: ${c.label}`).join(', ')}); null for all.`,
-            ),
-        })
-        .describe('What to list.'),
-      run: async ({ category }) =>
-        jsonResult({
-          tools: catalogueTools(category).map(toolLine),
-          ...(category
-            ? {}
-            : {
-                elements: elementGroups().flatMap((group) =>
-                  group.items.map((item) => ({
-                    toolId: item.toolId,
-                    name: item.name,
-                    group: group.label,
-                    ...(item.values
-                      ? { startsWith: item.values as JsonObject }
-                      : {}),
-                  })),
-                ),
-                readyMade: readyMadeLayers().map(
-                  ({ presetId, name, what }) => ({ presetId, name, what }),
-                ),
-              }),
-        }),
-    }),
-    tool({
-      name: 'get_tool',
-      title: 'Look at a tool’s fields',
-      description:
-        'One tool or element in full: what it does, where its step goes, the JSON Schema of its fields (what add_tool, add_layer and set_values take as `values`), the default of each field, and the few fields people usually change. Says when it combines other open photos, and when it runs a model that is downloaded the first time.',
-      scope: 'read',
-      readOnly: true,
-      input: z
-        .object({
-          toolId: z
+          photoId: PhotoId,
+          select: z
             .string()
             .min(1)
-            .describe('Id of the tool or element, from list_tools.'),
+            .nullable()
+            .describe(
+              'A stepId or groupId, looked at as if selected. null: the selection as it is.',
+            ),
+          picked: z
+            .array(z.string().min(1))
+            .nullable()
+            .describe('Step ids picked together (two or more). null: none.'),
         })
-        .describe('Which tool.'),
-      run: async ({ toolId }) => {
-        const found = getTool(toolId);
-        if (!found) {
-          throw new Error(
-            `There is no tool "${toolId}". list_tools lists them.`,
-          );
+        .describe('Which photo, and what to look at as selected.'),
+      run: async ({ photoId, select, picked }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const { document } = photo;
+        const selection =
+          select === null
+            ? document.selection
+            : document.groups[select]
+              ? ({ kind: 'group', groupId: select } as const)
+              : ({ kind: 'step', stepId: select } as const);
+        const offered = featuresFor(
+          { ...document, selection },
+          { picked: picked ?? [], photos: deps.photos(context).photos.length },
+        );
+        const on: Partial<Record<FeatureTarget, string[]>> = {};
+        for (const feature of offered) {
+          // The layers are help("elements"); only the rest is listed.
+          if (feature.use === 'layer') continue;
+          const tool = FEATURE_TOOLS[feature.id] ?? 'add_layer';
+          on[feature.on] = [
+            ...(on[feature.on] ?? []),
+            `${feature.id} (${tool})`,
+          ];
         }
-        const detail = toolDetail(found);
-        return jsonResult({
-          ...toolLine(found),
-          fields: plainJsonSchema(detail.input),
-          defaults: detail.defaults,
-          usuallyChanged: detail.knobs ?? Object.keys(found.fields),
-          combinesPhotos: detail.combinesPhotos,
-          ...(detail.heavy ? { note: MODEL_NOTE } : {}),
-        });
-      },
-    }),
-    tool({
-      name: 'list_recipes',
-      title: 'List the recipes',
-      description:
-        'Recipes: several tools applied in one go for a use (an Instagram post, a product photo, a film look). Built-in ones and the ones this person saved, each with its id, name, what it gives and the tools it applies. apply_recipe puts one on a photo.',
-      scope: 'read',
-      readOnly: true,
-      input: z.object({}).describe('Nothing.'),
-      run: async (_input, context) => {
-        const entries = recipeEntries(deps.recipes(context));
-        return jsonResult({
-          builtIn: entries
-            .filter((recipe) => recipe.builtIn)
-            .map(({ recipeId, name, what = '', steps }) => ({
-              recipeId,
-              name,
-              what,
-              tools: steps.map((step) => step.toolId),
-            })),
-          saved: entries
-            .filter((recipe) => !recipe.builtIn)
-            .map(({ recipeId, name, steps }) => ({
-              recipeId,
-              name,
-              tools: steps.map((step) => step.toolId),
-            })),
-        });
+        return jsonResult({ photoId, on });
       },
     }),
   ];
 }
+
+/** The tool that does each feature that is not a layer. */
+export const FEATURE_TOOLS: Record<string, string> = {
+  stamp: 'layer',
+  trace: 'trace',
+  pen: 'add_layer',
+  face: 'reshape_face',
+  'select-rect': 'select_area',
+  'select-ellipse': 'select_area',
+  'select-lasso': 'select_area',
+  'select-subject': 'select_area',
+  'select-color': 'select_area',
+  'select-all': 'select_area',
+  perspective: 'reshape',
+  warp: 'reshape',
+  'text-to-shapes': 'layer',
+  'to-path': 'layer',
+  'edit-points': 'edit_path',
+  'merge-down': 'layer',
+  rasterize: 'layer',
+  clip: 'clip',
+  'release-clip': 'clip',
+  flip: 'reshape',
+  skew: 'reshape',
+  'fill-area': 'selection',
+  'delete-area': 'selection',
+  'mask-from-area': 'selection',
+  'copy-area': 'selection',
+  'feather-area': 'selection',
+  'invert-area': 'selection',
+  deselect: 'selection',
+  align: 'align',
+  arrange: 'arrange',
+  combine: 'combine_shapes',
+  merge: 'layer',
+  'copy-to-all': 'copy_to_all_photos',
+  'export-all': 'export',
+  'layer:clone': 'retouch',
+  'layer:heal': 'retouch',
+  'layer:dodge': 'retouch',
+  'layer:inpaint': 'retouch',
+  'layer:liquify': 'liquify',
+};

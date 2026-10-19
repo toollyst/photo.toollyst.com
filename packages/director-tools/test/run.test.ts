@@ -89,7 +89,7 @@ describe('run', () => {
     const caught = await run(`
       const { photos } = await photo.listPhotos();
       try {
-        await photo.addTool({ toolId: 'adjust-colors' });
+        await photo.addLayer({ toolId: 'layer:adjust' });
       } catch (error) {
         return { photos: photos.length, refused: error.message };
       }
@@ -101,7 +101,7 @@ describe('run', () => {
       changed: [],
     });
     const thrown = await run(
-      `await photo.addTool({ toolId: 'adjust-colors' });`,
+      `await photo.addLayer({ toolId: 'layer:adjust' });`,
     );
     expect(thrown.result.isError).toBe(true);
     expect(thrown.data.error).toContain('Not allowed');
@@ -112,13 +112,13 @@ describe('run', () => {
     const window = createMemoryWindow();
     const { run } = await connect(window, 'propose');
     const { data, result } = await run(`
-      await photo.addTool({ toolId: 'adjust-colors', values: { brightness: 20 } });
-      await photo.addTool({ toolId: 'adjust-colors', values: { brightness: 500 } });
+      await photo.addLayer({ toolId: 'layer:adjust', values: { brightness: 20 } });
+      await photo.addLayer({ toolId: 'layer:adjust', values: { brightness: 500 } });
     `);
     expect(result.isError).toBe(true);
     expect(data.error).toContain('brightness');
     expect(data.changed).toEqual([
-      expect.objectContaining({ tool: 'add_tool', did: expect.any(String) }),
+      expect.objectContaining({ tool: 'add_layer', did: expect.any(String) }),
     ]);
     const unknown = await run(`return await photo.call('nope', {});`);
     expect(unknown.data.error).toContain('no tool "nope"');
@@ -128,7 +128,7 @@ describe('run', () => {
     const window = createMemoryWindow();
     const { run } = await connect(window, 'propose');
     const { data } = await run(`
-      const { stepId } = await photo.addTool({ toolId: 'adjust-colors' });
+      const { stepId } = await photo.addLayer({ toolId: 'layer:adjust' });
       await photo.setValues({ stepId, values: { brightness: 30 } });
       const { layers, proposed } = await photo.getPhoto();
       return { layers: layers.length, proposed };

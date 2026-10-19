@@ -37,7 +37,7 @@ export function changeTools(deps: Editing & UndoHistory): Tool[] {
       name: 'set_values',
       title: 'Change a step’s settings',
       description:
-        'Sets fields of a step already on a photo (get_photo gives ids and values; get_tool the fields of its tool). Fields left out keep their value. A layer’s groupId sets the layer’s own opacity, blend, mask and style (help("styles")). props reaches any prop of the step’s engine layers by path, past what its fields offer. Returns what changed.',
+        'Sets fields of a step already on a photo (get_photo gives ids and values; help("layer:<kind>") its fields). Fields left out keep their value. A layer’s groupId sets the layer’s own opacity, blend, mask and style (help("styles")). props reaches any prop of the step’s engine layer by path ("layer.<prop>"), past what its fields offer. Returns what changed.',
       scope: 'propose',
       readOnly: false,
       strict: false,
@@ -54,7 +54,7 @@ export function changeTools(deps: Editing & UndoHistory): Tool[] {
             .nullable()
             .default(null)
             .describe(
-              'Props of the step’s engine layers by "<layer>.<prop>" (get_tool names its layers; a layer:<kind> tool has one, "layer"), set as they are; null for none.',
+              'Props of the step’s engine layer by "layer.<prop>", set as they are; null for none.',
             ),
         })
         .describe('The step and the fields to change.'),
@@ -98,7 +98,7 @@ export function changeTools(deps: Editing & UndoHistory): Tool[] {
       name: 'set_hidden',
       title: 'Hide or show a layer',
       description:
-        'Hides a step or a group (a layer, a recipe) so it no longer changes the picture, or shows it again. Nothing is removed.',
+        'Hides a step or a layer so it no longer changes the picture, or shows it again. Nothing is removed.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -125,7 +125,7 @@ export function changeTools(deps: Editing & UndoHistory): Tool[] {
       name: 'remove',
       title: 'Remove a layer',
       description:
-        'Removes a step, or a group with everything in it (a layer with what is on it, a recipe with its steps). The person can undo it.',
+        'Removes a step, or a layer with everything on it. The person can undo it.',
       scope: 'propose',
       readOnly: false,
       destructive: true,

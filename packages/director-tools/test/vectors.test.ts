@@ -32,7 +32,6 @@ describe('text into shapes', () => {
       id: added.data.stepId,
       action: 'to_path',
       name: null,
-      strength: null,
       with: null,
     });
     expect(made.data).toMatchObject({
@@ -63,7 +62,6 @@ describe('text into shapes', () => {
         id: added.data.stepId,
         action: 'to_path',
         name: null,
-        strength: null,
         with: null,
       }),
     ).rejects.toThrow(/Google font/);

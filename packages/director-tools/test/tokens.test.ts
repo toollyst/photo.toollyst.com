@@ -59,12 +59,13 @@ describe('what an agent reads', () => {
     // Read once, when needed: the methods, one method, one element. The
     // methods' list grows a line a tool (3 500 before arrange, 3 600 before
     // list_recent and open_recent, then the faces, the models and trace;
-    // 3 900 before id_photo).
+    // 3 900 before id_photo; 3 300 once the tools, recipes and ready-made
+    // layers went, 2026-10-19).
     const help = async (topic: string | null) =>
       (await agent.call('help', { topic })).text.length;
-    expect(await help(null)).toBeLessThan(3_950);
+    expect(await help(null)).toBeLessThan(3_500);
     expect(await help('addLayer')).toBeLessThan(1_000);
-    expect(await help('layer:shape')).toBeLessThan(6_000);
+    expect(await help('layer:shape')).toBeLessThan(4_000);
   });
 
   test('a poster in one script instead of six calls', async () => {
@@ -85,7 +86,7 @@ describe('what an agent reads', () => {
         const title = await photo.addLayer({ photoId, toolId: 'layer:text', values: { text: 'Summer Sale', position: 'free', placement: box(0.1, 0.1, 0.8, 0.2) } });
         await photo.addLayer({ photoId, toolId: 'layer:text', values: { text: 'Up to 50% off', position: 'free', placement: box(0.2, 0.35, 0.6, 0.08) } });
         await photo.addLayer({ photoId, toolId: 'layer:shape', values: { shape: 'star', placement: box(0.4, 0.55, 0.2, 0.16) } });
-        await photo.addReadyMade({ photoId, presetId: 'sale-badge' });
+        await photo.addLayer({ photoId, toolId: 'layer:shape', values: { shape: 'ellipse', placement: box(0.7, 0.7, 0.2, 0.16) } });
         await photo.setValues({ photoId, stepId: title.stepId, values: { color: '#ffcc00' } });
         return title.stepId;
       `,
@@ -128,7 +129,10 @@ describe('what an agent reads', () => {
         shape: 'star',
         placement: box(0.4, 0.55, 0.2, 0.16),
       }),
-      ['add_ready_made', { photoId, presetId: 'sale-badge' }],
+      layer('layer:shape', {
+        shape: 'ellipse',
+        placement: box(0.7, 0.7, 0.2, 0.16),
+      }),
     ]);
     const title = made.results[1].stepId as string;
     const set = await edits(agent, [
@@ -146,19 +150,25 @@ describe('what an agent reads', () => {
   test('a photo with adjustments', async () => {
     const agent = await connectAgent(createMemoryWindow());
     const photoId = 'beach.jpg';
+    const layer = (
+      toolId: string,
+      values: JsonObject | null = null,
+    ): [string, JsonObject] => [
+      'add_layer',
+      { photoId, toolId, values, layerId: null },
+    ];
     const made = await edits(agent, [
-      [
-        'add_tool',
-        { photoId, toolId: 'adjust-colors', values: { brightness: 10 } },
-      ],
-      ['add_tool', { photoId, toolId: 'crop-image', values: null }],
-      ['apply_recipe', { photoId, recipeId: 'instagram-post' }],
-      ['add_tool', { photoId, toolId: 'convert-image', values: null }],
+      layer('layer:adjust', { brightness: 10 }),
+      layer('layer:crop'),
+      layer('layer:resize'),
+      layer('layer:vignette'),
+      layer('layer:encode'),
     ]);
-    expect(made.read).toBeLessThan(1_600); // was 2 505
+    // Was 2 505 for four edits, one of them a recipe.
+    expect(made.read).toBeLessThan(1_400);
     const read = await reads(agent, photoId, made.results[0].stepId);
-    expect(read.summary).toBeLessThan(1_200); // was 2 091
-    expect(read.layers).toBeLessThan(1_400);
+    expect(read.summary).toBeLessThan(900); // was 2 091
+    expect(read.layers).toBeLessThan(1_000);
     expect(read.check).toBeLessThan(250);
   });
 

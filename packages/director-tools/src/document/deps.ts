@@ -1,12 +1,11 @@
 // What the window gives the document's tools, split by what each group of
 // tools uses (interface segregation): reading the photos, taking an edit,
-// undo, the recipe book, opening photos, and the window's ports (paper.js,
+// undo, opening photos, recent works, and the window's ports (paper.js,
 // fonts, the render worker) for edits that need them. A window implements
 // all of them as `DocumentDeps`; each group takes only its part.
 
 import type { ToolContext } from '@photo/director-mcp';
 import type { Edit, PhotoDocument, PhotoPorts } from '@photo/doc';
-import type { PresetStep } from '@photo/engine';
 
 /** An open photo, as a call sees it. */
 export type PhotoView = {
@@ -30,9 +29,6 @@ export type PhotoView = {
   /** Whether part of that is a proposal the person has not accepted yet. */
   proposed: boolean;
 };
-
-/** A recipe the person saved, besides the built-in ones. */
-export type SavedRecipe = { id: string; name: string; steps: PresetStep[] };
 
 /** How the window took an edit. */
 export type Taken =
@@ -75,29 +71,6 @@ export type UndoHistory = {
     photoId: string,
     action: 'undo' | 'redo',
   ): string | null | Promise<string | null>;
-};
-
-/** The recipes this person saved, and making them. */
-export type RecipeBook = {
-  /** The recipes this person saved. */
-  recipes(context: ToolContext): SavedRecipe[];
-  /** Saves a recipe and tells the person. */
-  saveRecipe(
-    context: ToolContext,
-    name: string,
-    steps: PresetStep[],
-  ): SavedRecipe | Promise<SavedRecipe>;
-  renameRecipe(
-    context: ToolContext,
-    recipeId: string,
-    name: string,
-  ): void | Promise<void>;
-  removeRecipe(context: ToolContext, recipeId: string): void | Promise<void>;
-  /** The web link that gives a recipe to whoever opens it. */
-  recipeLink(
-    context: ToolContext,
-    recipe: { name: string; steps: PresetStep[] },
-  ): Promise<string>;
 };
 
 /** New photos: made at once (not proposed), and the person is told. */
@@ -173,11 +146,8 @@ export type RecentWork = {
   height: number;
   /** Open in the editor now. */
   open: boolean;
-  /**
-   * A photo the person has (`file`), a canvas the app made (`canvas`), or
-   * one of the app's samples (`sample`).
-   */
-  photo: 'file' | 'canvas' | 'sample';
+  /** A photo the person has (`file`), or a canvas the app made (`canvas`). */
+  photo: 'file' | 'canvas';
 };
 
 /** The works the person edited before, to find one and open it again. */
@@ -198,7 +168,6 @@ export type RecentWorks = {
 /** Everything the document's tools take from the window. */
 export type DocumentDeps = Editing &
   UndoHistory &
-  RecipeBook &
   PhotoOpening &
   RecentWorks &
   WindowPorts;

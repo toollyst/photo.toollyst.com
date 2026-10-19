@@ -60,7 +60,7 @@ export type Tool<Input = unknown> = {
   /**
    * Whether a model provider that holds a model to a tool's schema can be
    * given this one: nothing optional (nullable instead), no maps, nothing
-   * recursive. False for the few whose schema cannot be (a tool's form
+   * recursive. False for the few whose schema cannot be (an element's form
    * values, by field). Listed as `photo/strict`; the director's own check
    * of every call holds either way.
    */

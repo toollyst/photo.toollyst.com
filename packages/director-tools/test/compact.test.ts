@@ -22,10 +22,11 @@ describe('reading a photo at the detail asked', () => {
   test('a line per step by default, the changed values for "layers", one in full by id', async () => {
     const { call } = await connectAgent(createMemoryWindow(), 'auto');
     const { stepId } = (
-      await call('add_tool', {
+      await call('add_layer', {
         photoId: null,
-        toolId: 'adjust-colors',
+        toolId: 'layer:adjust',
         values: { brightness: 20 },
+        layerId: null,
       })
     ).data;
     const { layerId } = (
@@ -40,7 +41,7 @@ describe('reading a photo at the detail asked', () => {
     expect(summary.layers).toEqual([
       {
         stepId,
-        toolId: 'adjust-colors',
+        toolId: 'layer:adjust',
         summary: expect.stringContaining('20'),
       },
       {
@@ -91,10 +92,11 @@ describe('what an edit says back', () => {
   test('only what changed: added, edited with its values, moved, removed', async () => {
     const { call } = await connectAgent(createMemoryWindow());
     const a = (
-      await call('add_tool', {
+      await call('add_layer', {
         photoId: null,
-        toolId: 'adjust-colors',
+        toolId: 'layer:adjust',
         values: null,
+        layerId: null,
       })
     ).data;
     expect(a).toEqual({
@@ -106,16 +108,17 @@ describe('what an edit says back', () => {
       added: [
         {
           stepId: a.stepId,
-          toolId: 'adjust-colors',
+          toolId: 'layer:adjust',
           summary: expect.any(String),
         },
       ],
     });
     const b = (
-      await call('add_tool', {
+      await call('add_layer', {
         photoId: null,
-        toolId: 'blur-image',
+        toolId: 'layer:blur',
         values: null,
+        layerId: null,
       })
     ).data;
     const set = (

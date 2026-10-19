@@ -19,12 +19,10 @@ import type { RenderedPhoto } from '../render/provider';
 
 /** What the person sees. */
 export type WorkspaceView = {
-  /** Home (works and samples), or the editor with a photo. */
+  /** Home (the recent works), or the editor with a photo. */
   showing: { kind: 'home' } | { kind: 'photo'; photoId: string };
   /** The open photos, in the order they were opened. */
   open: string[];
-  /** A sample's making being replayed over this photo, if one is. */
-  replaying: string | null;
 };
 
 export type ShowTarget = { kind: 'home' } | { kind: 'photo'; photoId: string };
@@ -57,7 +55,6 @@ export function createWorkspaceProvider(deps: WorkspaceDeps): Provider {
           ? { kind: 'photo', ...named(now.showing.photoId) }
           : now.showing,
       open: now.open.map(named),
-      ...(now.replaying ? { replaying: now.replaying } : {}),
     };
   };
 
@@ -66,7 +63,7 @@ export function createWorkspaceProvider(deps: WorkspaceDeps): Provider {
       name: 'get_workspace',
       title: 'See how the editor stands',
       description:
-        'What the person sees now: Home or the editor with which photo, the open photos, and the photo a sample replays over, if any.',
+        'What the person sees now: Home or the editor with which photo, and the open photos.',
       scope: 'read',
       readOnly: true,
       input: z.object({}).describe('Nothing.'),

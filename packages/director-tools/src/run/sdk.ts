@@ -222,7 +222,7 @@ export function methodHelp(tool: Tool): string {
 export function sdkIndex(tools: readonly Tool[]): string {
   return [
     'In run, `photo` has a method per tool below; each takes one object (fields marked ? may be left out), resolves with the tool’s JSON result and throws its error. photo.call(name, args) calls a tool by its snake_case name. Pictures and files come back only from render_photo, export and capture_window called as tools.',
-    'help("<method>") gives its exact arguments; help("tools" | "elements" | "layers" | "ready-made" | "recipes") the catalogue; help("<toolId>") such as "blur-image" or "layer:text" the fields add_tool, add_layer and set_values take, with defaults; help("<words>") searches all of it.',
+    'help("<method>") gives its exact arguments; help("elements" | "layers") what can be added; help("layer:<kind>") such as "layer:text" the fields add_layer and set_values take, with defaults; help("<words>") searches all of it.',
     ...scriptTools(tools).map(
       (each) =>
         `  ${signature(each)}${NEEDS[each.scope] ?? ''} — ${each.title}`,
@@ -230,7 +230,7 @@ export function sdkIndex(tools: readonly Tool[]): string {
   ].join('\n');
 }
 
-/** A Zod schema's fields as lines (a catalogue tool's form). */
+/** A Zod schema's fields as lines (an element's form). */
 export const formLines = (
   schema: z.ZodType,
   defaults: Record<string, unknown>,

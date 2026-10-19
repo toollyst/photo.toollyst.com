@@ -33,7 +33,6 @@ import type {
   RecentWork,
   RenderDeps,
   RunDeps,
-  SavedRecipe,
   WorkspaceDeps,
   WorkspaceView,
 } from '../src';
@@ -131,7 +130,6 @@ type History = { past: PhotoDocument[]; future: PhotoDocument[] };
 
 export function createMemoryWindow(
   names: string[] = ['beach.jpg'],
-  recipes: SavedRecipe[] = [],
 ): MemoryWindow {
   const open = [...names];
   const committed = new Map(names.map((name) => [name, EMPTY]));
@@ -248,7 +246,6 @@ export function createMemoryWindow(
         ? { kind: 'photo', photoId: window.activeId }
         : { kind: 'home' },
       open: [...open],
-      replaying: null,
     }),
     show(_context, target) {
       window.activeId = target.kind === 'photo' ? target.photoId : null;
@@ -281,7 +278,6 @@ export function createMemoryWindow(
         }),
       ),
     }),
-    recipes: () => recipes,
     async openSvg(_context, { name, text }) {
       const drawing = readSvg(text);
       const id = `${name.replace(/\.svg$/i, '')}.svg`;
@@ -304,21 +300,6 @@ export function createMemoryWindow(
     async svgAssets(_context, hrefs) {
       return Object.fromEntries(
         hrefs.map((href, i) => [href, `svg-asset-${i + 1}`]),
-      );
-    },
-    saveRecipe(_context, name, steps) {
-      const recipe = { id: `recipe-${recipes.length + 1}`, name, steps };
-      recipes.push(recipe);
-      return recipe;
-    },
-    renameRecipe(_context, recipeId, name) {
-      const recipe = recipes.find((each) => each.id === recipeId);
-      if (recipe) recipe.name = name;
-    },
-    removeRecipe(_context, recipeId) {
-      recipes.splice(
-        recipes.findIndex((each) => each.id === recipeId),
-        1,
       );
     },
     async newCanvas(_context, { width, height, name, background }) {
@@ -348,8 +329,6 @@ export function createMemoryWindow(
     renamePhoto(_context, photoId, name) {
       window.renamed[photoId] = name;
     },
-    recipeLink: async (_context, recipe) =>
-      `https://photo.example/#recipe=${encodeURIComponent(recipe.name)}`,
     apply(context: ToolContext, photoId: string, edit: Edit<unknown>) {
       const now = drafts.get(photoId) ?? committed.get(photoId) ?? EMPTY;
       const after = settle(now, edit);

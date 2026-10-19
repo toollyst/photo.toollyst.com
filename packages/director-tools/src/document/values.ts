@@ -1,6 +1,6 @@
-// A tool's values and its layers' props as an agent gives them, checked
-// against the catalogue before anything is worked out: what does not fit
-// is said, field by field.
+// An element's values and its layer's props as an agent gives them,
+// checked against the engine layer's spec before anything is worked out:
+// what does not fit is said, field by field.
 
 import { type AnyTool, type FormValues, propAt } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -12,19 +12,21 @@ export const Values = z
   .record(z.string(), z.unknown())
   .nullable()
   .describe(
-    'Fields to set, by key, shaped as get_tool describes them. Fields left out keep their value; null for none.',
+    'Fields to set, by key, shaped as help("layer:<kind>") describes them. Fields left out keep their value; null for none.',
   );
 
-/** A tool of the catalogue by id; throws when there is none. */
+/** An element (`layer:<kind>`) by id; throws when there is none. */
 export function toolOf(toolId: string): AnyTool {
   const found = getTool(toolId);
   if (!found) {
-    throw new Error(`There is no tool "${toolId}". list_tools lists them.`);
+    throw new Error(
+      `There is no element "${toolId}". help("elements") lists them.`,
+    );
   }
   return found;
 }
 
-/** Checks values against a tool's fields; throws saying what does not fit. */
+/** Checks values against an element's fields; throws saying what does not fit. */
 export function checked(tool: AnyTool, values: FormValues | null): FormValues {
   if (!values) return {};
   const fields = toolFields(tool);
@@ -51,7 +53,7 @@ export function checked(tool: AnyTool, values: FormValues | null): FormValues {
   }
   if (problems.length) {
     throw new Error(
-      `The values do not fit ${tool.name} (get_tool shows its fields):\n${problems.join('\n')}`,
+      `The values do not fit ${tool.name} (help("${tool.id}") shows its fields):\n${problems.join('\n')}`,
     );
   }
   return out;

@@ -68,53 +68,24 @@ describe('reading', () => {
       ],
     });
   });
-
-  test('gives a tool’s fields as JSON Schema, with defaults', async () => {
-    const { call } = await connect(createMemoryWindow());
-    const { data } = await call('get_tool', { toolId: 'blur-image' });
-    expect(data).toMatchObject({ toolId: 'blur-image', zone: 'layer' });
-    const fields = data.fields as { properties: Record<string, unknown> };
-    expect(Object.keys(fields.properties)).toEqual(
-      Object.keys(data.defaults as object),
-    );
-    const missing = await call('get_tool', { toolId: 'nope' });
-    expect(missing.result.isError).toBe(true);
-    expect(missing.text).toContain('list_tools');
-  });
-
-  test('lists tools by category, with elements and ready-made layers', async () => {
-    const { call } = await connect(createMemoryWindow());
-    const all = (await call('list_tools', { category: null })).data;
-    expect((all.tools as unknown[]).length).toBeGreaterThan(40);
-    expect(all.elements).toContainEqual(
-      expect.objectContaining({ toolId: 'layer:text' }),
-    );
-    expect((all.readyMade as unknown[]).length).toBeGreaterThan(3);
-    const some = (await call('list_tools', { category: 'convert' })).data;
-    expect(some.elements).toBeUndefined();
-    expect(
-      (some.tools as { category: string }[]).every(
-        (tool) => tool.category === 'convert',
-      ),
-    ).toBe(true);
-  });
 });
 
 describe('editing as a proposal', () => {
-  test('adds a tool with values, and the next call reads it', async () => {
+  test('adds an element with values, and the next call reads it', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window);
-    const { data, result } = await call('add_tool', {
+    const { data, result } = await call('add_layer', {
       photoId: null,
-      toolId: 'adjust-colors',
+      toolId: 'layer:adjust',
       values: { brightness: 20 },
+      layerId: null,
     });
     expect(data).toMatchObject({
       changed: true,
       proposed: true,
       photoId: 'beach.jpg',
       stepId: expect.any(String),
-      added: [{ toolId: 'adjust-colors', summary: expect.any(String) }],
+      added: [{ toolId: 'layer:adjust', summary: expect.any(String) }],
     });
     expect(result._meta?.[EDIT_META]).toMatchObject({ photoId: 'beach.jpg' });
     // Drafted, not committed.
@@ -123,16 +94,17 @@ describe('editing as a proposal', () => {
       await call('get_photo', { photoId: 'beach.jpg', detail: null })
     ).data;
     expect(photo.proposed).toBe(true);
-    expect(photo.layers).toMatchObject([{ toolId: 'adjust-colors' }]);
+    expect(photo.layers).toMatchObject([{ toolId: 'layer:adjust' }]);
   });
 
   test('says what does not fit, by field', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window);
-    const { result, text } = await call('add_tool', {
+    const { result, text } = await call('add_layer', {
       photoId: null,
-      toolId: 'adjust-colors',
+      toolId: 'layer:adjust',
       values: { brightness: 500, sparkle: 1 },
+      layerId: null,
     });
     expect(result.isError).toBe(true);
     expect(text).toContain('- brightness:');
@@ -166,10 +138,10 @@ describe('editing as a proposal', () => {
       values: null,
       layerId: null,
     });
-    expect(wrong.text).toContain('add_tool');
+    expect(wrong.text).toContain('help("elements")');
   });
 
-  test('puts a tool on a layer when asked: it changes only what is on it', async () => {
+  test('puts an effect on a layer when asked: it changes only what is on it', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window);
     const text = (
@@ -181,9 +153,9 @@ describe('editing as a proposal', () => {
       })
     ).data;
     const blur = (
-      await call('add_tool', {
+      await call('add_layer', {
         photoId: null,
-        toolId: 'blur-image',
+        toolId: 'layer:blur',
         values: null,
         layerId: text.layerId,
       })
@@ -192,9 +164,9 @@ describe('editing as a proposal', () => {
     expect(steps.find((step) => step.id === blur.stepId)?.groupId).toBe(
       text.layerId,
     );
-    const wrong = await call('add_tool', {
+    const wrong = await call('add_layer', {
       photoId: null,
-      toolId: 'blur-image',
+      toolId: 'layer:blur',
       values: null,
       layerId: 'nope',
     });
@@ -236,20 +208,22 @@ describe('editing as a proposal', () => {
     const window = createMemoryWindow();
     const { call } = await connect(window);
     const a = (
-      await call('add_tool', {
+      await call('add_layer', {
         photoId: null,
-        toolId: 'adjust-colors',
+        toolId: 'layer:adjust',
         values: null,
+        layerId: null,
       })
     ).data as unknown as { stepId: string };
     const b = (
-      await call('add_tool', {
+      await call('add_layer', {
         photoId: null,
-        toolId: 'blur-image',
+        toolId: 'layer:blur',
         values: null,
+        layerId: null,
       })
     ).data as unknown as { stepId: string };
-    expect(toolsOf(window)).toEqual(['adjust-colors', 'blur-image']);
+    expect(toolsOf(window)).toEqual(['layer:adjust', 'layer:blur']);
 
     const set = (
       await call('set_values', {
@@ -273,7 +247,7 @@ describe('editing as a proposal', () => {
     expect(same.changed).toBe(false);
 
     await call('move', { photoId: null, id: a.stepId, direction: 'up' });
-    expect(toolsOf(window)).toEqual(['blur-image', 'adjust-colors']);
+    expect(toolsOf(window)).toEqual(['layer:blur', 'layer:adjust']);
 
     await call('set_hidden', { photoId: null, id: b.stepId, hidden: true });
     const photo = (await call('get_photo', { photoId: null, detail: null }))
@@ -282,19 +256,20 @@ describe('editing as a proposal', () => {
     expect((photo.layers as object[])[1]).not.toHaveProperty('hidden');
 
     await call('remove', { photoId: null, id: b.stepId });
-    expect(toolsOf(window)).toEqual(['adjust-colors']);
+    expect(toolsOf(window)).toEqual(['layer:adjust']);
     const gone = await call('remove', { photoId: null, id: b.stepId });
     expect(gone.result.isError).toBe(true);
   });
 
-  test('sets any prop of a step’s layers by path, with its fields in one change', async () => {
+  test('sets any prop of a step’s layer by path, with its fields in one change', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window, 'auto');
     const { stepId } = (
-      await call('add_tool', {
+      await call('add_layer', {
         photoId: null,
-        toolId: 'blur-image',
+        toolId: 'layer:blur',
         values: null,
+        layerId: null,
       })
     ).data as unknown as { stepId: string };
     const taken = window.taken.length;
@@ -303,27 +278,24 @@ describe('editing as a proposal', () => {
         photoId: null,
         stepId,
         values: { radius: 5 },
-        props: { 'blur.opacity': 40, 'blur.blend': 'multiply' },
+        props: { 'layer.opacity': 40, 'layer.blend': 'multiply' },
       })
     ).data;
+    // An element's props are its fields: they are said back as set.
     expect(set.edited).toMatchObject([
-      {
-        stepId,
-        set: { radius: 5 },
-        props: { 'blur.opacity': 40, 'blur.blend': 'multiply' },
-      },
+      { stepId, set: { radius: 5, opacity: 40, blend: 'multiply' } },
     ]);
     expect(window.taken.length).toBe(taken + 1);
     const wrong = await call('set_values', {
       photoId: null,
       stepId,
       values: null,
-      props: { 'blur.sparkle': 1, 'nope.opacity': 1, 'blur.opacity': 500 },
+      props: { 'layer.sparkle': 1, 'nope.opacity': 1, 'layer.opacity': 500 },
     });
     expect(wrong.result.isError).toBe(true);
-    expect(wrong.text).toContain('- blur.sparkle: not a prop');
+    expect(wrong.text).toContain('- layer.sparkle: not a prop');
     expect(wrong.text).toContain('- nope.opacity: not a prop');
-    expect(wrong.text).toContain('- blur.opacity:');
+    expect(wrong.text).toContain('- layer.opacity:');
   });
 
   test('paints brush strokes and puts on a color look from a .cube file', async () => {
@@ -362,10 +334,11 @@ describe('editing as a proposal', () => {
       ...['0 0 0', '1 0 0', '0 1 0', '1 1 0'],
       ...['0 0 1', '1 0 1', '0 1 1', '1 1 1'],
     ].join('\n');
-    const look = await call('add_tool', {
+    const look = await call('add_layer', {
       photoId: null,
-      toolId: 'apply-lut',
+      toolId: 'layer:lut',
       values: { lut: { name: 'Same', cube } },
+      layerId: null,
     });
     expect(look.result.isError).toBeFalsy();
     // The table is named, never spelled out.
@@ -375,64 +348,16 @@ describe('editing as a proposal', () => {
     expect(read).toContain('"lut":{"name":"Same"}');
   });
 
-  test('applies a recipe as one group and a ready-made layer as one layer', async () => {
-    const window = createMemoryWindow();
-    const { call } = await connect(window);
-    const recipes = (await call('list_recipes', {})).data.builtIn as {
-      recipeId: string;
-      tools: string[];
-    }[];
-    const recipe = (
-      await call('apply_recipe', {
-        photoId: null,
-        recipeId: recipes[0].recipeId,
-      })
-    ).data;
-    expect(recipe.groupId).toEqual(expect.any(String));
-    expect((recipe.added as unknown[]).length).toBeGreaterThanOrEqual(
-      recipes[0].tools.length,
-    );
-    const badge = (
-      await call('add_ready_made', {
-        photoId: null,
-        presetId: 'sale-badge',
-      })
-    ).data;
-    expect(badge.layerId).toEqual(expect.any(String));
-    // The layer, and each thing on it.
-    expect((badge.added as object[])[0]).toMatchObject({
-      groupId: badge.layerId,
-      kind: 'layer',
-    });
-    expect((badge.added as unknown[]).length).toBeGreaterThan(2);
-  });
-
-  test('names the group of a recipe made only of layers', async () => {
-    const window = createMemoryWindow();
-    const { call } = await connect(window);
-    const recipe = (
-      await call('apply_recipe', { photoId: null, recipeId: 'shop-promo' })
-    ).data;
-    expect(recipe.groupId).toEqual(expect.any(String));
-    // The id hides the recipe and every layer in it.
-    const hidden = await call('set_hidden', {
-      photoId: null,
-      id: recipe.groupId,
-      hidden: true,
-    });
-    expect(hidden.result.isError).toBeFalsy();
-    expect(hidden.data.changed).toBe(true);
-  });
-
   test('groups steps onto one layer', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window);
     const ids: string[] = [];
-    for (const toolId of ['adjust-colors', 'blur-image']) {
-      const { data } = await call('add_tool', {
+    for (const toolId of ['layer:adjust', 'layer:blur']) {
+      const { data } = await call('add_layer', {
         photoId: null,
         toolId,
         values: null,
+        layerId: null,
       });
       ids.push(data.stepId as string);
     }
@@ -442,11 +367,7 @@ describe('editing as a proposal', () => {
       name: 'Look',
     });
     expect(data.layerId).toEqual(expect.any(String));
-    expect(toolsOf(window)).toEqual([
-      BOARD_TOOL,
-      'adjust-colors',
-      'blur-image',
-    ]);
+    expect(toolsOf(window)).toEqual([BOARD_TOOL, 'layer:adjust', 'layer:blur']);
   });
 });
 
@@ -481,7 +402,6 @@ describe('the rest of what a layer’s menu does', () => {
       call('layer', {
         photoId: null,
         name: null,
-        strength: null,
         with: null,
         ...args,
       });
@@ -510,7 +430,6 @@ describe('the rest of what a layer’s menu does', () => {
       call('layer', {
         photoId: null,
         name: null,
-        strength: null,
         with: null,
         ...args,
       });
@@ -543,32 +462,7 @@ describe('the rest of what a layer’s menu does', () => {
       name: 'x',
     });
     expect(onStep.result.isError).toBe(true);
-    expect(onStep.text).toContain('works on a group');
-  });
-
-  test('sets a recipe’s strength', async () => {
-    const window = createMemoryWindow();
-    const { call } = await connect(window);
-    const recipes = (await call('list_recipes', {})).data.builtIn as {
-      recipeId: string;
-    }[];
-    const { groupId } = (
-      await call('apply_recipe', {
-        photoId: null,
-        recipeId: recipes[0].recipeId,
-      })
-    ).data;
-    await call('layer', {
-      photoId: null,
-      id: groupId,
-      action: 'strength',
-      name: null,
-      strength: 40,
-      with: null,
-    });
-    const photo = (await call('get_photo', { photoId: null, detail: null }))
-      .data;
-    expect(JSON.stringify(photo.layers)).toContain('"strength":40');
+    expect(onStep.text).toContain('works on a layer');
   });
 
   test('merges layers, rasterizes one and stamps the photo into Pixels layers', async () => {
@@ -579,7 +473,6 @@ describe('the rest of what a layer’s menu does', () => {
       call('layer', {
         photoId: null,
         name: null,
-        strength: null,
         with: null,
         ...args,
       });
@@ -617,17 +510,18 @@ describe('the rest of what a layer’s menu does', () => {
   test('copies a photo’s layers to every other photo, each as its own change', async () => {
     const window = createMemoryWindow(['a.jpg', 'b.jpg', 'c.jpg']);
     const { call } = await connect(window);
-    await call('add_tool', {
+    await call('add_layer', {
       photoId: 'a.jpg',
-      toolId: 'blur-image',
+      toolId: 'layer:blur',
       values: null,
+      layerId: null,
     });
     const { data } = await call('copy_to_all_photos', { photoId: 'a.jpg' });
     expect(
       (data.photos as { photoId: string }[]).map((p) => p.photoId),
     ).toEqual(['b.jpg', 'c.jpg']);
-    expect(toolsOf(window, 'b.jpg')).toEqual(['blur-image']);
-    expect(toolsOf(window, 'c.jpg')).toEqual(['blur-image']);
+    expect(toolsOf(window, 'b.jpg')).toEqual(['layer:blur']);
+    expect(toolsOf(window, 'c.jpg')).toEqual(['layer:blur']);
     const alone = await (await connect(createMemoryWindow())).call(
       'copy_to_all_photos',
       { photoId: null },
@@ -644,18 +538,19 @@ describe('the rest of what a layer’s menu does', () => {
     });
     expect(refused.text).toContain('Not allowed');
     const auto = await connect(window, 'auto');
-    await auto.call('add_tool', {
+    await auto.call('add_layer', {
       photoId: null,
-      toolId: 'blur-image',
+      toolId: 'layer:blur',
       values: null,
+      layerId: null,
     });
-    expect(toolsOf(window)).toEqual(['blur-image']);
+    expect(toolsOf(window)).toEqual(['layer:blur']);
     const undone = (await auto.call('undo', { photoId: null, redo: false }))
       .data;
     expect(undone).toMatchObject({ changed: true });
     expect(toolsOf(window)).toEqual([]);
     await auto.call('undo', { photoId: null, redo: true });
-    expect(toolsOf(window)).toEqual(['blur-image']);
+    expect(toolsOf(window)).toEqual(['layer:blur']);
     const nothing = (await auto.call('undo', { photoId: null, redo: true }))
       .data;
     expect(nothing.changed).toBe(false);
@@ -932,83 +827,6 @@ describe('reshape and liquify', () => {
   });
 });
 
-describe('recipes', () => {
-  test('saves a photo’s layers as a recipe, renames, links and removes it', async () => {
-    const window = createMemoryWindow();
-    const { call } = await connect(window);
-    const empty = await call('save_recipe', {
-      photoId: null,
-      name: 'Nothing',
-      ids: null,
-    });
-    expect(empty.text).toContain('no layers to save');
-    await call('add_tool', {
-      photoId: null,
-      toolId: 'blur-image',
-      values: null,
-    });
-    const step = (
-      await call('add_tool', {
-        photoId: null,
-        toolId: 'adjust-colors',
-        values: null,
-      })
-    ).data as unknown as { stepId: string };
-    // A proposal is part of what the agent built: it saves too.
-    const saved = (
-      await call('save_recipe', { photoId: null, name: 'Soft', ids: null })
-    ).data;
-    expect(saved).toMatchObject({
-      name: 'Soft',
-      tools: ['blur-image', 'adjust-colors'],
-    });
-    const only = (
-      await call('save_recipe', {
-        photoId: null,
-        name: 'Colors',
-        ids: [step.stepId],
-      })
-    ).data;
-    expect(only.tools).toEqual(['adjust-colors']);
-    const listed = (await call('list_recipes', {})).data.saved;
-    expect(listed).toMatchObject([{ name: 'Soft' }, { name: 'Colors' }]);
-
-    const link = (await call('recipe_link', { recipeId: saved.recipeId })).data;
-    expect(link.link).toContain('#recipe=');
-
-    // Renaming and removing need permission to change things directly.
-    const refused = await call('recipe', {
-      recipeId: saved.recipeId,
-      action: 'remove',
-      name: null,
-    });
-    expect(refused.text).toContain('Not allowed');
-    const auto = await connect(window, 'auto');
-    await auto.call('recipe', {
-      recipeId: saved.recipeId,
-      action: 'rename',
-      name: 'Softer',
-    });
-    await auto.call('recipe', {
-      recipeId: only.recipeId,
-      action: 'remove',
-      name: null,
-    });
-    expect((await call('list_recipes', {})).data.saved).toMatchObject([
-      { name: 'Softer' },
-    ]);
-    const builtIn = (await call('list_recipes', {})).data.builtIn as {
-      recipeId: string;
-    }[];
-    const fixed = await auto.call('recipe', {
-      recipeId: builtIn[0].recipeId,
-      action: 'remove',
-      name: null,
-    });
-    expect(fixed.text).toContain('built-in');
-  });
-});
-
 describe('photos as documents', () => {
   test('starts a blank canvas, which becomes the one being edited', async () => {
     const window = createMemoryWindow();
@@ -1088,10 +906,11 @@ describe('duplicating and renaming', () => {
   test('a copy keeps the layers; a new name shows everywhere', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window);
-    await call('add_tool', {
+    await call('add_layer', {
       photoId: null,
-      toolId: 'blur-image',
+      toolId: 'layer:blur',
       values: null,
+      layerId: null,
     });
     const copy = (await call('duplicate_photo', { photoId: null })).data;
     expect(copy.photoId).toBe('beach.jpg copy');
@@ -1264,10 +1083,11 @@ describe('the workspace', () => {
     const window = createMemoryWindow(['a.jpg', 'b.jpg']);
     const { call } = await connect(window, 'auto');
     const step = (
-      await call('add_tool', {
+      await call('add_layer', {
         photoId: 'b.jpg',
-        toolId: 'blur-image',
+        toolId: 'layer:blur',
         values: null,
+        layerId: null,
       })
     ).data as unknown as { stepId: string };
     await call('select', { photoId: 'b.jpg', id: 'output' });
@@ -1321,20 +1141,22 @@ describe('what a caller may do', () => {
     const window = createMemoryWindow();
     const auto = await connect(window, 'auto');
     const done = (
-      await auto.call('add_tool', {
+      await auto.call('add_layer', {
         photoId: null,
-        toolId: 'blur-image',
+        toolId: 'layer:blur',
         values: null,
+        layerId: null,
       })
     ).data;
     expect(done.proposed).toBe(false);
     expect(window.committed.get('beach.jpg')?.steps).toHaveLength(1);
 
     const ask = await connect(window, 'ask');
-    const refused = await ask.call('add_tool', {
+    const refused = await ask.call('add_layer', {
       photoId: null,
-      toolId: 'blur-image',
+      toolId: 'layer:blur',
       values: null,
+      layerId: null,
     });
     expect(refused.result.isError).toBe(true);
     expect(refused.text).toContain('Not allowed');
@@ -1444,7 +1266,6 @@ describe('shapes as paths', () => {
       id,
       action: 'to_path',
       name: null,
-      strength: null,
       with: null,
     });
     expect(made.data).toMatchObject({ changed: true, did: 'Convert to path' });
@@ -1461,7 +1282,6 @@ describe('shapes as paths', () => {
       id: made.data.pathId,
       action: 'to_path',
       name: null,
-      strength: null,
       with: null,
     });
     expect(again.result.isError).toBe(true);

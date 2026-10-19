@@ -7,7 +7,7 @@ import type { Size } from '@photo/engine';
 /** Sharp at arm's length; the least that still looks fine. */
 const GOOD = 300;
 const ACCEPTABLE = 150;
-/** What the upscale tool offers. */
+/** What the upscale layer offers. */
 const FACTORS = [2, 4] as const;
 
 const MM_PER = { mm: 1, cm: 10, in: 25.4 } as const;

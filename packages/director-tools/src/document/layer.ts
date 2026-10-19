@@ -1,5 +1,5 @@
 // What a layer's menu does to one step or group besides hiding,
-// removing and moving: lock, duplicate, ungroup, rename, strength, and the
+// removing and moving: lock, duplicate, ungroup, rename, and the
 // ones that need the window first (to_path, merge, rasterize, stamp: the
 // flows of doc over the window's ports).
 
@@ -10,7 +10,6 @@ import {
   bakeFlow,
   duplicate,
   renameGroup,
-  setGroupStrength,
   toggleLock,
   toPathFlow,
   ungroup,
@@ -39,7 +38,7 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
       title:
         'Lock, duplicate, ungroup, rename, merge, rasterize or make a path',
       description:
-        'What a layer’s menu does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer or recipe (keeps what is in it), rename a group, or set a recipe’s strength (0–100, how much of its look it gives). to_path: a shape, or Google-font text, into a path that draws the same (its points can then be edited). merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
+        'What a layer’s menu does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer (keeps what is on it) or rename it. to_path: a shape, or Google-font text, into a path that draws the same (its points can then be edited). merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -53,7 +52,6 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
               'duplicate',
               'ungroup',
               'rename',
-              'strength',
               'to_path',
               'merge',
               'rasterize',
@@ -69,19 +67,10 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
             .min(1)
             .max(80)
             .nullable()
-            .describe('For rename: the group’s new name. Otherwise null.'),
-          strength: z
-            .number()
-            .min(0)
-            .max(100)
-            .nullable()
-            .describe('For strength: 0–100. Otherwise null.'),
+            .describe('For rename: the layer’s new name. Otherwise null.'),
         })
         .describe('The step or group, and what to do to it.'),
-      run: async (
-        { photoId, id, action, name, strength, with: others },
-        context,
-      ) => {
+      run: async ({ photoId, id, action, name, with: others }, context) => {
         if (
           action === 'merge' ||
           action === 'rasterize' ||
@@ -133,7 +122,7 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
             const needGroup = () => {
               if (!group) {
                 throw new Error(
-                  `${action} works on a group (a layer or a recipe); ${id} is a step.`,
+                  `${action} works on a layer (a groupId); ${id} is a step.`,
                 );
               }
               return group;
@@ -162,10 +151,6 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
               case 'rename':
                 if (!name) throw new Error('Give the new name.');
                 return renameGroup(photo, needGroup().id, name);
-              case 'strength':
-                if (strength === null)
-                  throw new Error('Give the strength, 0–100.');
-                return setGroupStrength(photo, needGroup().id, strength);
             }
           },
           (after): JsonObject => {

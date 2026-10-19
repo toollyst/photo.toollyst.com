@@ -11,15 +11,13 @@ import { photoTools } from './photos';
 import { placeTools } from './place';
 import { readTools } from './read';
 import { recentTools } from './recent';
-import { recipeTools } from './recipes';
 import { retouchTools } from './retouch';
 import { vectorTools } from './vectors';
 
 /**
- * The document provider: the open photos, what is done to each, the tool
- * catalogue and the recipes as tools to read, every edit as a tool that
- * hands an edit to the window, and making recipes. Each group of tools
- * takes only the part of the window it uses.
+ * The document provider: the open photos and their layers to read, and
+ * every edit as a tool that hands an edit to the window. Each group of
+ * tools takes only the part of the window it uses.
  */
 export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
   name: 'document',
@@ -34,7 +32,6 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...retouchTools(deps),
     ...faceTools(deps),
     ...areaTools(deps),
-    ...recipeTools(deps),
     ...photoTools(deps),
     ...recentTools(deps),
   ],

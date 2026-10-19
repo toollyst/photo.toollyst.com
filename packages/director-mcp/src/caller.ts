@@ -8,7 +8,7 @@ export type Principal = { userId: string };
 
 /**
  * What a caller may do. A tool needs one scope; a connection has a set.
- * - `read`: look at the open photos, their layers, the tools and recipes.
+ * - `read`: look at the open photos, their layers, what can be added.
  * - `render`: render a photo to look at. This is when pixels leave the editor.
  * - `propose`: draft changes that the person accepts or discards.
  * - `write`: change the photos directly.

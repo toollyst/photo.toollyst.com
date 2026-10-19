@@ -4,14 +4,7 @@
 // "피부 보정" become settings is help("faces") (FACE_WORDS), read only when
 // needed.
 
-import {
-  type JsonObject,
-  jsonResult,
-  type Tool,
-  type ToolContext,
-  type ToolResult,
-  tool,
-} from '@photo/director-mcp';
+import { jsonResult, type Tool, tool } from '@photo/director-mcp';
 import {
   changedSettings,
   FACE_SETTINGS,
@@ -19,16 +12,9 @@ import {
   faceFlow,
   faceShapeOf,
   faceStepFor,
-  type IdPhotoMade,
-  idPhotoFlow,
   orderFaces,
 } from '@photo/doc';
 import { type FaceChange, faceChange } from '@photo/engine';
-import {
-  ID_PHOTO_SPECS,
-  type IdPhotoSpec,
-  idPhotoSpec,
-} from '@photo/engine-tools';
 import { z } from 'zod';
 
 import type { Editing, WindowPorts } from './deps';
@@ -91,77 +77,6 @@ const noFace = (face: number, problem: FlowProblem) =>
       ? `There is no face ${face}: ${problem.count} ${problem.count === 1 ? 'face was' : 'faces were'} found. get_scene lists them.`
       : 'No face was found in this photo.'
     : null;
-
-/** A length on the print in the rules' unit: "33.9 mm", "1.19 in". */
-const printed = (value: number, spec: IdPhotoSpec) =>
-  `${value.toFixed(spec.unit === 'in' ? 2 : 1)} ${spec.unit}`;
-
-/** What an ID photo came out as, against its rules. */
-function idPhotoReport(
-  spec: IdPhotoSpec,
-  { fit, backgroundId }: IdPhotoMade,
-  maxKB: number,
-): JsonObject {
-  const shown = (value: number) => Number(printed(value, spec).split(' ')[0]);
-  const [least, most] = spec.head ?? [0, 0];
-  const color = spec.background ?? '#ffffff';
-  return {
-    spec: `${spec.label} · ${spec.pixels.width}×${spec.pixels.height} px JPEG`,
-    head: {
-      size: printed(fit.head, spec),
-      rule: spec.head
-        ? `${least}–${most} ${spec.unit}, chin to crown`
-        : 'none set',
-      ...(spec.head
-        ? { ok: shown(fit.head) >= least && shown(fit.head) <= most }
-        : {}),
-    },
-    above: printed(fit.above, spec),
-    centred: Math.abs(fit.offCentre) < (spec.unit === 'in' ? 0.02 : 0.5),
-    ...(fit.short.length
-      ? {
-          short: fit.short,
-          note: 'The photo ran out on those sides: the head is off its place there. A photo with more room around the head fixes it.',
-        }
-      : {}),
-    background: backgroundId
-      ? `replaced with ${color} (cutout model, ${backgroundId})`
-      : spec.noEdits
-        ? `kept as taken: these rules ask for ${color} and reject a background removed by editing (background: true replaces it anyway)`
-        : 'kept as taken',
-    ...(maxKB ? { limitKB: maxKB } : {}),
-    estimate:
-      'The crown (top of the head without hair) is estimated from the face; look with render_photo.',
-  };
-}
-
-/** The finished file's size, when the change is applied (a proposal isn't exported). */
-async function fileReport(
-  context: ToolContext,
-  photoId: string,
-  maxKB: number,
-): Promise<JsonObject> {
-  const exported = await context.call('export', {
-    photoId,
-    saveFor: 'original',
-    format: null,
-  });
-  const text = exported.content.find((part) => part.type === 'text');
-  if (exported.isError || !text || text.type !== 'text') return {};
-  const { bytes } = JSON.parse(text.text) as { bytes: number };
-  // Decimal KB, as the encoder fits a limit.
-  const kb = Math.round(bytes / 100) / 10;
-  return { file: { kb, ...(maxKB ? { ok: bytes <= maxKB * 1000 } : {}) } };
-}
-
-/** The result of an edit with more said in it. */
-const withMore = (result: ToolResult, more: JsonObject): ToolResult =>
-  result.structuredContent
-    ? jsonResult(
-        { ...result.structuredContent, ...more },
-        result._meta ? { _meta: result._meta } : {},
-      )
-    : result;
 
 export function faceTools(deps: Editing & WindowPorts): Tool[] {
   const { edit, added } = editHelpers(deps);
@@ -269,85 +184,6 @@ export function faceTools(deps: Editing & WindowPorts): Tool[] {
             unchanged: 'Nothing changed: the face already has those settings.',
           },
         );
-      },
-    }),
-    tool({
-      name: 'id_photo',
-      title: 'ID photo',
-      description:
-        'A passport or ID photo from a portrait in one call: the crop placed from the face so the head has the rules’ height, centred; the rules’ pixels as JPEG; the background replaced (cutout model) unless the rules reject an edited one; under maxKB. Returns the head size against the rules, the background, and the file’s KB once applied.',
-      scope: 'propose',
-      readOnly: false,
-      input: z
-        .object({
-          photoId: PhotoId,
-          face: z
-            .number()
-            .int()
-            .min(1)
-            .default(1)
-            .describe('Which face, from get_scene: 1 is the leftmost.'),
-          spec: z
-            .enum(
-              ID_PHOTO_SPECS.map((spec) => spec.id) as [string, ...string[]],
-            )
-            .describe(
-              ID_PHOTO_SPECS.map((spec) => `${spec.id}: ${spec.label}`).join(
-                '; ',
-              ),
-            ),
-          maxKB: z
-            .number()
-            .int()
-            .min(0)
-            .max(5000)
-            .nullable()
-            .optional()
-            .describe(
-              'The file limit of an online form in KB; null for the rules’ own (Korea passport 500), 0 for none.',
-            ),
-          background: z
-            .boolean()
-            .nullable()
-            .optional()
-            .describe(
-              'true replaces it with the rules’ colour, false keeps it; null replaces it unless the rules reject an edited background.',
-            ),
-        })
-        .describe('The photo, the face and the rules.'),
-      run: async ({ photoId, face, spec, maxKB, background }, context) => {
-        const { photo } = photoOf(deps, context, photoId);
-        const rules = idPhotoSpec(spec);
-        const limit = maxKB ?? rules.maxKB ?? 0;
-        const flow = await idPhotoFlow(
-          { face, spec, maxKB: limit, background: background ?? null },
-          {
-            document: photo.document,
-            size: { width: photo.width, height: photo.height },
-          },
-          deps.ports(context, photo.id),
-        );
-        const ready = preparedOr(
-          flow,
-          (problem) =>
-            noFace(face, problem) ??
-            'Other crops, resizes or turns are on, and the ID photo crops the photo as opened: hide or remove them first (get_photo lists them).',
-        );
-        const result = await edit(
-          context,
-          photo.id,
-          ready.make,
-          (_after, made) => idPhotoReport(rules, made.result, limit),
-        );
-        const done = result.structuredContent;
-        if (!done?.changed || done.proposed) {
-          return done?.proposed
-            ? withMore(result, {
-                file: 'measured once the person accepts: export then',
-              })
-            : result;
-        }
-        return withMore(result, await fileReport(context, photo.id, limit));
       },
     }),
   ];

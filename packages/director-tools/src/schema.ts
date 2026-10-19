@@ -1,4 +1,4 @@
-// A tool's form as an agent fills it in (docs/ai-and-platform.md §5). The
+// An element's form as an agent fills it in (docs/ai-and-platform.md §5). The
 // engine's prop specs stay the one source: each becomes a Zod type here, so
 // the director lists it as JSON Schema and checks every call against it, and
 // the engine's own value check still settles what is stored.
@@ -362,7 +362,7 @@ export function propInput(spec: PropSpec): z.ZodType | null {
   }
 }
 
-/** The fields of a tool an agent can set, by key, in form order. */
+/** The fields of an element (a layer's tool) an agent can set, by key, in form order. */
 export function toolFields(tool: AnyTool): Record<string, z.ZodType> {
   const fields: Record<string, z.ZodType> = {};
   for (const key of Object.keys(tool.fields)) {
@@ -373,7 +373,7 @@ export function toolFields(tool: AnyTool): Record<string, z.ZodType> {
 }
 
 /**
- * A tool's whole form as one object: every field, each also taking null for
+ * An element's whole form as one object: every field, each also taking null for
  * "leave it at its default" (or as it is, when changing a step).
  */
 export function toolInput(tool: AnyTool): z.ZodType {
