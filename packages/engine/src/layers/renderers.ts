@@ -31,6 +31,7 @@ import { renderFace } from './face/render';
 import { renderFill } from './fill/render';
 import { renderFilter } from './filter/render';
 import { renderFraming } from './framing/render';
+import { renderGallery } from './gallery/render';
 import { renderGlitch } from './glitch/render';
 import { renderGradient } from './gradient/render';
 import { renderGradientMap } from './gradient-map/render';
@@ -139,6 +140,7 @@ export const renderers: {
   'lens-correction': renderLensCorrection,
   distort: renderDistort,
   stylize: renderStylize,
+  gallery: renderGallery,
   median: renderMedian,
   clouds: renderClouds,
   'lens-flare': renderLensFlare,

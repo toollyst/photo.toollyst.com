@@ -330,3 +330,34 @@ test('shear bends the middle across, a custom kernel weighs neighbours', async (
   });
   expect((await colorsAt(page, [[0.5, 0.5]]))[0]).toEqual([100, 100, 100]);
 });
+
+test('the filter gallery stamps in ink on paper and leads stained glass', async ({
+  page,
+}) => {
+  await block(page);
+  const { stepId } = await addLayer(page, 'layer:gallery', {
+    effect: 'stamp',
+    strength: 50,
+    ink: '#ff0000',
+    paper: '#0000ff',
+  });
+  // The black ground is inked, the white block is paper.
+  const [ground, paper] = await colorsAt(page, [
+    [0.2, 0.5],
+    [0.5, 0.5],
+  ]);
+  expect(ground).toEqual([255, 0, 0]);
+  expect(paper).toEqual([0, 0, 255]);
+  await setValues(page, stepId as string, {
+    effect: 'stained-glass',
+    size: 8,
+    ink: '#00ff00',
+  });
+  const grid = Array.from({ length: 200 }, (_, i) => [
+    ((i % 40) + 0.5) / 40,
+    (Math.floor(i / 40) + 0.5) / 5,
+  ]) as [number, number][];
+  const seen = (await colorsAt(page, grid)).map((color) => color.join(','));
+  expect(seen).toContain('0,255,0');
+  expect(seen).toContain('0,0,0');
+});

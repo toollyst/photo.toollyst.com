@@ -14,9 +14,9 @@ type Picture = { data: Uint8ClampedArray; width: number; height: number };
 
 /**
  * Each pixel's nearest cell point (seeds jittered on a grid `cell` pixels
- * apart), as an index into `seeds` (x, y pairs).
+ * apart): its cell (`owner`) and how far it is from the point.
  */
-function cells(width: number, height: number, cell: number) {
+export function cells(width: number, height: number, cell: number) {
   const size = Math.max(2, cell);
   const columns = Math.ceil(width / size) + 1;
   const rows = Math.ceil(height / size) + 1;

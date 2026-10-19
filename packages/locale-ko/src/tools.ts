@@ -216,6 +216,7 @@ export const tools: Messages = {
   Retouch: '리터치',
   Distort: '왜곡',
   Stylize: '스타일화',
+  'Filter gallery': '필터 갤러리',
   Median: '중간값',
   'High pass': '하이 패스',
   'Lens correction': '렌즈 교정',
