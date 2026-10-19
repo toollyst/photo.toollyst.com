@@ -67,7 +67,10 @@ type Looking<T> = T extends unknown
  * its steps, and so does what Subject or Color looks at.
  */
 export type AreaShapeJob =
-  | Extract<AreaShape, { kind: 'rect' | 'ellipse' | 'lasso' }>
+  | Extract<
+      AreaShape,
+      { kind: 'rect' | 'ellipse' | 'lasso' | 'linear' | 'radial' }
+    >
   | ({ kind: 'subject' } & SampledJob)
   | ({
       kind: 'color';

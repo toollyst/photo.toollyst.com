@@ -4,7 +4,7 @@ import type { LayerData, Placement } from '../core/types';
 import type { PathData } from '../core/vector-path';
 import { getLayerSpec } from '../layers';
 import { layerSchema } from '../layers/define';
-import { MODEL_MASKS } from '../layers/mask';
+import { PICTURE_MASKS } from '../layers/mask';
 import { blendIfOf, isStyled } from '../layers/style';
 import type { StepJob } from '../render/protocol';
 import { normalizeProps } from '../schema';
@@ -89,7 +89,8 @@ function drawsOver(layer: LayerData) {
   if (spec?.role !== 'pixel' || !spec.overlay) return false;
   const props = propsOf(layer);
   return (
-    props?.blend === 'source-over' && !MODEL_MASKS.includes(String(props.mask))
+    props?.blend === 'source-over' &&
+    !PICTURE_MASKS.includes(String(props.mask))
   );
 }
 
@@ -204,7 +205,7 @@ function boardPart(
   const own = first.layers[0];
   const props = own?.kind === 'board' ? propsOf(own) : null;
   if (props?.blend !== 'source-over') return null;
-  if (MODEL_MASKS.includes(String(props.mask))) return null;
+  if (PICTURE_MASKS.includes(String(props.mask))) return null;
   // Blend If on what is under it changes what is under it.
   const blendIf = props ? blendIfOf(props) : null;
   if (blendIf && !isFullRange(blendIf.under)) return null;

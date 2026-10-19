@@ -2,7 +2,7 @@ import { strokeDabs } from '../../brush/dabs';
 import { mixDabs, type Pickup } from '../../brush/mixer';
 import { dabsBox, layStroke, paintedStroke } from '../../brush/paint';
 import { createCanvas } from '../../render/canvas';
-import { paintStrokes } from '../../render/mask';
+import { paintStrokes } from '../../render/mask-shapes';
 import { samplePicture } from '../../render/retouch';
 import type { LayerRenderer } from '../define';
 import type { paint } from './spec';

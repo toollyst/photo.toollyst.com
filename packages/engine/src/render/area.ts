@@ -1,3 +1,4 @@
+import type { Area, AreaShape, Sampled } from '../core/area';
 import { cachedSubjectMask, maskCanvas } from '../layers/cutout/segment';
 import type { RenderContext } from '../layers/define';
 import { calculate } from '../selection/calculations';
@@ -9,7 +10,14 @@ import { refineEdge } from '../selection/refine';
 import type { Alpha } from '../style/alpha';
 import { assetPixels } from './assets';
 import { createCanvas } from './canvas';
-import { fillBox, fillPath, paintStrokes, softenAndInvert } from './mask';
+import {
+  fillBox,
+  fillLinear,
+  fillPath,
+  fillRadial,
+  paintStrokes,
+  softenAndInvert,
+} from './mask-shapes';
 import type {
   AreaDraw,
   AreaModifyJob,
@@ -115,6 +123,12 @@ async function shapeCanvas(
     }
     case 'lasso':
       fillPath(context, shape.path, width, height);
+      return canvas;
+    case 'linear':
+      fillLinear(context, shape.line, width, height);
+      return canvas;
+    case 'radial':
+      fillRadial(context, shape.rect, shape.feather, width, height);
       return canvas;
     case 'paint':
       paintStrokes(context, shape.strokes, width, height);
@@ -240,6 +254,53 @@ async function modified(
         radius: (short * change.radius) / 100,
       });
     }
+  }
+}
+
+/**
+ * An area as a live mask draws it: what its shapes look at is the masked
+ * layer's own input, so where they were sampled goes; a layer's shape
+ * (which needs that layer drawn alone) is left out. Null when nothing is
+ * left of it.
+ */
+export function liveAreaDraw(area: Area): AreaDraw | null {
+  const parts = area.parts.flatMap(({ op, shape }) => {
+    const job = liveShape(shape);
+    return job ? [{ op, shape: job }] : [];
+  });
+  if (!parts.length) return null;
+  const modify = (area.modify ?? []).map(
+    (change) => unsampled(change) as AreaModifyJob,
+  );
+  return {
+    parts,
+    feather: area.feather,
+    invert: area.invert,
+    ...(modify.length ? { modify } : {}),
+  };
+}
+
+/** A shape or change without where it was sampled. */
+function unsampled<T extends object>(value: T): Omit<T, 'from' | 'upTo'> {
+  const { from: _from, upTo: _upTo, ...rest } = value as T & Sampled;
+  return rest;
+}
+
+function liveShape(shape: AreaShape): AreaShapeJob | null {
+  switch (shape.kind) {
+    case 'layer':
+      return null;
+    case 'area': {
+      const area = liveAreaDraw(shape.area);
+      return area ? { kind: 'area', area } : null;
+    }
+    case 'calc': {
+      const source = liveAreaDraw(shape.source);
+      const onto = liveAreaDraw(shape.onto);
+      return source && onto ? { ...shape, source, onto } : null;
+    }
+    default:
+      return unsampled(shape) as AreaShapeJob;
   }
 }
 

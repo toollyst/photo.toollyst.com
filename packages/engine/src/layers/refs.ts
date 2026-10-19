@@ -1,3 +1,4 @@
+import { type Area, areaAssets, areaUsesModel } from '../core/area';
 import type { LayerData } from '../core/types';
 import { brushArtIds } from './brushes';
 import { isMaskable, layerSchema } from './define';
@@ -10,7 +11,10 @@ export function isHeavyLayer(layer: LayerData): boolean {
   if (!spec) return false;
   return (
     spec.heavy === true ||
-    (isMaskable(spec) && MODEL_MASKS.includes(String(layer.props.mask)))
+    (isMaskable(spec) &&
+      (MODEL_MASKS.includes(String(layer.props.mask)) ||
+        (layer.props.mask === 'area' &&
+          areaUsesModel(layer.props.maskSelection as Area | null))))
   );
 }
 
@@ -45,6 +49,9 @@ export function assetRefs(layers: readonly LayerData[]): string[] {
       const value = layer.props[key];
       if (prop.type === 'asset' && typeof value === 'string' && value) {
         ids.add(value);
+      }
+      if (prop.type === 'area') {
+        for (const id of areaAssets(value as Area | null)) ids.add(id);
       }
     }
   }

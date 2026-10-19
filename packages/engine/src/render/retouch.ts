@@ -3,7 +3,7 @@ import type { RenderContext } from '../layers/define';
 import { clipBox, type PixelBox, type Pixels } from '../retouch/pixels';
 import { strokeBounds } from '../retouch/strokes';
 import { createCanvas } from './canvas';
-import { paintStrokes } from './mask';
+import { paintStrokes } from './mask-shapes';
 
 /*
  * Worker only. How the retouching layers paint: stroke by stroke onto a

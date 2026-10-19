@@ -94,6 +94,9 @@ export const engine: Messages = {
   'Where this layer shows, in 0–1 units of the whole picture (not of a box).':
     '이 레이어가 보일 곳입니다. 상자가 아닌 사진 전체를 0–1로 잰 좌표입니다.',
   'Mask pixels': '마스크 픽셀',
+  'Mask area': '마스크 영역',
+  'Shapes, gradients, brush strokes, color and tone ranges and the subject, added, taken away or intersected; worked out again from the picture under the layer.':
+    '도형, 그라데이션, 브러시 획, 색과 톤 범위, 피사체를 더하고 빼고 교차합니다. 레이어 아래 사진에서 다시 구합니다.',
   'Mask soft edge': '마스크 페더',
   'Invert mask': '마스크 반전',
 

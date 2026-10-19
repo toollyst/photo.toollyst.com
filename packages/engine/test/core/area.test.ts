@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { isVectorArea, normalizeArea } from '../../src/core/area';
+import {
+  areaAssets,
+  areaUsesModel,
+  isVectorArea,
+  normalizeArea,
+} from '../../src/core/area';
+import { assetRefs, isHeavyLayer } from '../../src/layers/refs';
 import { selectColor } from '../../src/render/select-color';
+import { normalizeValue, prop } from '../../src/schema';
 
 /** A width × height picture, each pixel's color from `at(x, y)`. */
 function picture(
@@ -136,5 +143,126 @@ describe('the area model', () => {
     expect(outlines && isVectorArea(outlines)).toBe(true);
     expect(subject && isVectorArea(subject)).toBe(false);
     expect(soft && isVectorArea(soft)).toBe(false);
+  });
+});
+
+describe('gradients in an area, and an area as a live mask', () => {
+  it('keeps a linear and a radial gradient, soft, reaching past the edges', () => {
+    const area = normalizeArea({
+      parts: [
+        {
+          op: 'add',
+          shape: { kind: 'linear', line: { x1: 0.5, y1: 0, x2: 0.5, y2: 9 } },
+        },
+        {
+          op: 'subtract',
+          shape: {
+            kind: 'radial',
+            rect: { x: -0.5, y: 0.2, width: 3, height: 0.4 },
+            feather: 140,
+          },
+        },
+        {
+          op: 'add',
+          shape: {
+            kind: 'linear',
+            line: { x1: 0.2, y1: 0.2, x2: 0.2, y2: 0.2 },
+          },
+        },
+      ],
+    });
+    expect(area?.parts).toEqual([
+      {
+        op: 'add',
+        shape: { kind: 'linear', line: { x1: 0.5, y1: 0, x2: 0.5, y2: 2 } },
+      },
+      {
+        op: 'subtract',
+        shape: {
+          kind: 'radial',
+          rect: { x: -0.5, y: 0.2, width: 3, height: 0.4 },
+          feather: 100,
+        },
+      },
+    ]);
+    // Soft, so no vector path.
+    expect(isVectorArea(area as never)).toBe(false);
+  });
+
+  it('says when it runs a model, and which assets it draws', () => {
+    const subject = normalizeArea({
+      parts: [
+        {
+          op: 'add',
+          shape: { kind: 'radial', rect: { x: 0, y: 0, width: 1, height: 1 } },
+        },
+        {
+          op: 'intersect',
+          shape: {
+            kind: 'area',
+            area: { parts: [{ shape: { kind: 'subject' } }] },
+          },
+        },
+        { op: 'add', shape: { kind: 'pixels', asset: 'asset-1' } },
+      ],
+    });
+    expect(areaUsesModel(subject)).toBe(true);
+    expect(
+      areaUsesModel(
+        normalizeArea({
+          parts: [
+            {
+              shape: {
+                kind: 'paint',
+                strokes: [{ points: [0.5, 0.5], size: 5 }],
+              },
+            },
+          ],
+        }),
+      ),
+    ).toBe(false);
+    expect(areaAssets(subject)).toEqual(['asset-1']);
+    const layer = (maskSelection: unknown) => ({
+      id: 'a',
+      kind: 'adjust',
+      props: { mask: 'area', maskSelection },
+    });
+    expect(isHeavyLayer(layer(subject))).toBe(true);
+    expect(
+      isHeavyLayer(
+        layer(
+          normalizeArea({
+            parts: [
+              {
+                shape: {
+                  kind: 'radial',
+                  rect: { x: 0, y: 0, width: 1, height: 1 },
+                },
+              },
+            ],
+          }),
+        ),
+      ),
+    ).toBe(false);
+    expect(assetRefs([layer(subject)])).toEqual(['asset-1']);
+  });
+
+  it('is kept as an area prop, null when nothing of it reads', () => {
+    const spec = prop.area({ label: 'Area', default: null });
+    expect(normalizeValue(spec, { parts: [] })).toBeNull();
+    expect(
+      normalizeValue(spec, {
+        parts: [
+          {
+            shape: {
+              kind: 'radial',
+              rect: { x: 0, y: 0, width: 1, height: 1 },
+            },
+          },
+        ],
+      }),
+    ).toMatchObject({
+      parts: [{ op: 'add', shape: { kind: 'radial', feather: 50 } }],
+    });
   });
 });

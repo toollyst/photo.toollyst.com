@@ -11,6 +11,12 @@ const maskIs =
 export const MODEL_MASKS: readonly string[] = ['subject', 'background'];
 
 /**
+ * Masks drawn from the picture under the layer (the model's, and a live
+ * area's ranges), so the layer drawn alone is not what it adds.
+ */
+export const PICTURE_MASKS: readonly string[] = [...MODEL_MASKS, 'area'];
+
+/**
  * Where a pixel layer shows. Every pixel layer has these, like opacity and
  * blend mode, except ones that bring their own area (`scope`, e.g. blur).
  * Sizes are in 0–1 units or % of the image, so a preview matches the result.
@@ -31,6 +37,7 @@ export const MASK_PROPS = {
       { value: 'layer', label: 'Clipping' },
       { value: 'path', label: 'Vector' },
       { value: 'pixels', label: 'Pixel' },
+      { value: 'area', label: 'Area' },
     ],
   }),
   maskArea: prop.rect({
@@ -88,6 +95,17 @@ export const MASK_PROPS = {
     default: '',
     visible: maskIs('pixels'),
   }),
+  /**
+   * Lightroom's masks: an area of shapes, gradients, brush strokes, color
+   * and tone ranges and the subject, each added, taken away or intersected,
+   * drawn anew from the picture under the layer whenever that changes.
+   */
+  maskSelection: prop.area({
+    label: 'Mask area',
+    hint: 'Shapes, gradients, brush strokes, color and tone ranges and the subject, added, taken away or intersected; worked out again from the picture under the layer.',
+    default: null,
+    visible: maskIs('area'),
+  }),
   maskFeather: prop.number({
     label: 'Mask soft edge',
     of: 'short',
@@ -106,6 +124,7 @@ export const MASK_PROPS = {
       'layer',
       'path',
       'pixels',
+      'area',
     ),
   }),
   maskInvert: prop.boolean({

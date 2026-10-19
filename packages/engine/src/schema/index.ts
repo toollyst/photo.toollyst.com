@@ -1,4 +1,5 @@
 import { normalizeAppearance, type StoredEntry } from '../core/appearance';
+import { type Area, normalizeArea } from '../core/area';
 import { CURVE_CHANNELS, normalizeCurve } from '../core/curve';
 import { type AnimationFrame, normalizeFrames } from '../core/frames';
 import { clamp, clampPlacement, clampRect, FULL_RECT } from '../core/geometry';
@@ -192,6 +193,12 @@ export type PhotosProp = Base<string[]> & {
 export type AssetProp = Base<string> & { type: 'asset' };
 
 /**
+ * An area (`Area`: shapes added, taken away and intersected), kept as the
+ * shapes it is made of, drawn when used: a live mask. Null for none.
+ */
+export type AreaProp = Base<Area | null> & { type: 'area' };
+
+/**
  * Points a model found on the picture (a face's outline, eyes and mouth), as
  * x, y pairs in 0–1 of the image, `count` points or none. Kept with the layer
  * so it draws the same on any device, with or without the model. Set by the
@@ -242,6 +249,7 @@ export type PropSpec =
   | TextProp
   | PhotosProp
   | AssetProp
+  | AreaProp
   | LandmarksProp
   | ArtboardsProp;
 
@@ -291,11 +299,13 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                                           ? string[]
                                           : P extends AssetProp
                                             ? string
-                                            : P extends LandmarksProp
-                                              ? number[]
-                                              : P extends ArtboardsProp
-                                                ? Artboard[]
-                                                : never;
+                                            : P extends AreaProp
+                                              ? Area | null
+                                              : P extends LandmarksProp
+                                                ? number[]
+                                                : P extends ArtboardsProp
+                                                  ? Artboard[]
+                                                  : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -379,6 +389,10 @@ export const prop = {
   }),
   asset: (spec: Omit<AssetProp, 'type'>): AssetProp => ({
     type: 'asset',
+    ...spec,
+  }),
+  area: (spec: Omit<AreaProp, 'type'>): AreaProp => ({
+    type: 'area',
     ...spec,
   }),
   landmarks: (spec: Omit<LandmarksProp, 'type'>): LandmarksProp => ({
@@ -529,6 +543,8 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       return typeof value === 'string' && ASSET_ID.test(value)
         ? value
         : spec.default;
+    case 'area':
+      return normalizeArea(value) ?? spec.default;
     case 'landmarks':
       return Array.isArray(value) &&
         value.length === spec.count * 2 &&

@@ -1,7 +1,7 @@
 import { CALC_BLENDS, type CalcBlend } from '../selection/calculations';
 import { clamp, clampRect } from './geometry';
 import { MAX_STROKES, normalizeStroke } from './stroke';
-import type { Rect, Stroke } from './types';
+import type { Line, Rect, Stroke } from './types';
 import { normalizePath, type PathData } from './vector-path';
 
 /*
@@ -22,6 +22,16 @@ export type AreaOp = (typeof AREA_OPS)[number];
 export type AreaShape =
   | { kind: 'rect'; rect: Rect }
   | { kind: 'ellipse'; rect: Rect }
+  /**
+   * Lightroom's Linear Gradient: all in at the first point, fading to out
+   * at the second, straight across the picture.
+   */
+  | { kind: 'linear'; line: Line }
+  /**
+   * Lightroom's Radial Gradient: the ellipse in `rect`, all in toward its
+   * middle, fading out over its outer `feather` % (0–100) of the way.
+   */
+  | { kind: 'radial'; rect: Rect; feather: number }
   /** A freehand or polygon outline, closed, filled nonzero. */
   | { kind: 'lasso'; path: PathData }
   /**
@@ -222,6 +232,32 @@ export function normalizeAreaShape(
       return isRect(raw.rect)
         ? { kind: raw.kind, rect: clampRect(raw.rect) }
         : null;
+    case 'linear': {
+      const line = raw.line as Record<string, unknown> | null;
+      if (!line || !['x1', 'y1', 'x2', 'y2'].every((k) => finite(line[k]))) {
+        return null;
+      }
+      const at = (k: string) => clamp(line[k] as number, -1, 2);
+      if (at('x1') === at('x2') && at('y1') === at('y2')) return null;
+      return {
+        kind: 'linear',
+        line: { x1: at('x1'), y1: at('y1'), x2: at('x2'), y2: at('y2') },
+      };
+    }
+    case 'radial':
+      return isRect(raw.rect)
+        ? {
+            kind: 'radial',
+            // It may reach past the picture's edges, as Lightroom's does.
+            rect: {
+              x: clamp(raw.rect.x, -2, 2),
+              y: clamp(raw.rect.y, -2, 2),
+              width: clamp(raw.rect.width, 0.01, 4),
+              height: clamp(raw.rect.height, 0.01, 4),
+            },
+            feather: clamp(finite(raw.feather) ? raw.feather : 50, 0, 100),
+          }
+        : null;
     case 'lasso': {
       const path = normalizePath(raw.path);
       // A lasso always closes, and needs three points to hold any area.
@@ -380,6 +416,23 @@ export function areaAssets(area: Area | null | undefined): string[] {
         return [...areaAssets(shape.source), ...areaAssets(shape.onto)];
       default:
         return [];
+    }
+  });
+}
+
+/** Whether drawing an area runs a model (the subject anywhere in it). */
+export function areaUsesModel(area: Area | null | undefined): boolean {
+  if (!area) return false;
+  return area.parts.some(({ shape }) => {
+    switch (shape.kind) {
+      case 'subject':
+        return true;
+      case 'area':
+        return areaUsesModel(shape.area);
+      case 'calc':
+        return areaUsesModel(shape.source) || areaUsesModel(shape.onto);
+      default:
+        return false;
     }
   });
 }

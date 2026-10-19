@@ -457,7 +457,7 @@ export {
   liveOutline,
 } from './layers/live-effects';
 export { NO_LUT } from './layers/lut/spec';
-export { MASK_PROPS, MODEL_MASKS } from './layers/mask';
+export { MASK_PROPS, MODEL_MASKS, PICTURE_MASKS } from './layers/mask';
 export { MIXER_BANDS } from './layers/mixer/spec';
 export {
   ANCHOR_OPTIONS,
