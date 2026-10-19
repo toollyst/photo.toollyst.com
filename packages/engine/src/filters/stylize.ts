@@ -1,11 +1,13 @@
 /*
  * Photoshop's Stylize, Noise and Other filters that work on each pixel's
- * neighbours: emboss, find edges, solarize, oil paint (Kuwahara), high
- * pass, median, dust & scratches, minimum and maximum. Pure, on RGBA bytes
+ * neighbours: emboss, find edges, solarize, oil paint (Kuwahara), diffuse,
+ * wind, tiles, trace contour, high pass, median, dust & scratches, minimum
+ * and maximum. Pure, on RGBA bytes
  * (`width` × `height`), returning new bytes; alpha is kept.
  */
 
 import { boxBlur, boxMean } from '../core/box-blur';
+import { hash } from './hash';
 
 type Picture = { data: Uint8ClampedArray; width: number; height: number };
 
@@ -227,6 +229,183 @@ export function dustAndScratches(
       out[i] = median[i];
       out[i + 1] = median[i + 1];
       out[i + 2] = median[i + 2];
+    }
+  }
+  return out;
+}
+
+export const DIFFUSE_MODES = ['normal', 'darken', 'lighten'] as const;
+export type DiffuseMode = (typeof DIFFUSE_MODES)[number];
+
+/**
+ * Each pixel shuffled with a neighbour up to `radius` away, as if seen
+ * through frosted glass; `darken` takes only darker ones, `lighten` only
+ * lighter ones.
+ */
+export function diffuse(
+  p: Picture,
+  mode: DiffuseMode,
+  radius: number,
+): Uint8ClampedArray {
+  const out = Uint8ClampedArray.from(p.data);
+  const r = Math.max(1, radius);
+  for (let y = 0; y < p.height; y++) {
+    for (let x = 0; x < p.width; x++) {
+      const q = (y * p.width + x) * 4;
+      const from = indexAt(
+        p,
+        Math.round(x + (hash(x, y, 11) * 2 - 1) * r),
+        Math.round(y + (hash(x, y, 12) * 2 - 1) * r),
+      );
+      const darker = luma(p.data, from) < luma(p.data, q);
+      if (mode === 'darken' && !darker) continue;
+      if (mode === 'lighten' && darker) continue;
+      out[q] = p.data[from];
+      out[q + 1] = p.data[from + 1];
+      out[q + 2] = p.data[from + 2];
+    }
+  }
+  return out;
+}
+
+export const WIND_METHODS = ['wind', 'blast', 'stagger'] as const;
+export type WindMethod = (typeof WIND_METHODS)[number];
+
+/**
+ * Streaks blown from the bright edges along each row: `from` the left
+ * they trail to the right. Wind's are short, Blast's long, Stagger's of
+ * any length; `length` pixels is Wind's.
+ */
+export function wind(
+  p: Picture,
+  method: WindMethod,
+  from: 'left' | 'right',
+  length: number,
+): Uint8ClampedArray {
+  const out = Uint8ClampedArray.from(p.data);
+  const base = Math.max(2, length) * (method === 'blast' ? 3 : 1);
+  const step = from === 'left' ? 1 : -1;
+  for (let y = 0; y < p.height; y++) {
+    let carry = -1;
+    let left = 0;
+    let span = 1;
+    for (let k = 0; k < p.width; k++) {
+      const x = from === 'left' ? k : p.width - 1 - k;
+      const q = (y * p.width + x) * 4;
+      if (carry >= 0 && left > 0 && luma(p.data, carry) > luma(p.data, q)) {
+        const share = left / span;
+        for (let c = 0; c < 3; c++) {
+          out[q + c] =
+            p.data[q + c] + (p.data[carry + c] - p.data[q + c]) * share;
+        }
+        left--;
+        continue;
+      }
+      // An edge where it gets lighter: a new streak from here.
+      const before = indexAt(p, x - step, y);
+      if (luma(p.data, q) - luma(p.data, before) > 16) {
+        carry = q;
+        span =
+          method === 'stagger'
+            ? Math.max(2, Math.round(base * (0.25 + 1.5 * hash(x, y, 13))))
+            : base;
+        left = span;
+      } else left = Math.max(0, left - 1);
+    }
+  }
+  return out;
+}
+
+export const TILE_FILLS = ['background', 'inverse', 'unaltered'] as const;
+export type TileFill = (typeof TILE_FILLS)[number];
+
+/**
+ * The picture cut into `count` tiles across its shorter side, each moved
+ * up to `offset` (0–100 % of a tile) its own way; the gaps `background`,
+ * the picture inverted, or the picture as it was.
+ */
+export function tiles(
+  p: Picture,
+  count: number,
+  offset: number,
+  fill: TileFill,
+  background: readonly [number, number, number],
+): Uint8ClampedArray {
+  const { width, height, data } = p;
+  const size = Math.max(1, Math.min(width, height) / Math.max(1, count));
+  const shift = (size * Math.min(100, Math.max(0, offset))) / 100;
+  const out = new Uint8ClampedArray(data.length);
+  for (let q = 0; q < data.length; q += 4) {
+    if (fill === 'background') {
+      out[q] = background[0];
+      out[q + 1] = background[1];
+      out[q + 2] = background[2];
+    } else if (fill === 'inverse') {
+      out[q] = 255 - data[q];
+      out[q + 1] = 255 - data[q + 1];
+      out[q + 2] = 255 - data[q + 2];
+    } else {
+      out[q] = data[q];
+      out[q + 1] = data[q + 1];
+      out[q + 2] = data[q + 2];
+    }
+    out[q + 3] = data[q + 3];
+  }
+  const columns = Math.ceil(width / size);
+  const rows = Math.ceil(height / size);
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < columns; i++) {
+      const dx = Math.round((hash(i, j, 21) * 2 - 1) * shift);
+      const dy = Math.round((hash(i, j, 22) * 2 - 1) * shift);
+      const x0 = Math.round(i * size);
+      const y0 = Math.round(j * size);
+      const x1 = Math.min(width, Math.round((i + 1) * size));
+      const y1 = Math.min(height, Math.round((j + 1) * size));
+      for (let y = y0; y < y1; y++) {
+        const ty = y + dy;
+        if (ty < 0 || ty >= height) continue;
+        for (let x = x0; x < x1; x++) {
+          const tx = x + dx;
+          if (tx < 0 || tx >= width) continue;
+          const s = (y * width + x) * 4;
+          const t = (ty * width + tx) * 4;
+          out[t] = data[s];
+          out[t + 1] = data[s + 1];
+          out[t + 2] = data[s + 2];
+          out[t + 3] = data[s + 3];
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Lines where each channel crosses `level` (0–255), as a contour map
+ * draws them, on white: on the pixels above it (`upper`) or below it
+ * (`lower`).
+ */
+export function traceContour(
+  p: Picture,
+  level: number,
+  edge: 'upper' | 'lower',
+): Uint8ClampedArray {
+  const out = Uint8ClampedArray.from(p.data);
+  for (let y = 0; y < p.height; y++) {
+    for (let x = 0; x < p.width; x++) {
+      const q = (y * p.width + x) * 4;
+      const right = indexAt(p, x + 1, y);
+      const below = indexAt(p, x, y + 1);
+      const left = indexAt(p, x - 1, y);
+      const above = indexAt(p, x, y - 1);
+      for (let c = 0; c < 3; c++) {
+        const on = p.data[q + c] > level;
+        const mine = edge === 'upper' ? on : !on;
+        const crosses = [right, below, left, above].some(
+          (n) => p.data[n + c] > level !== on,
+        );
+        out[q + c] = mine && crosses ? 0 : 255;
+      }
     }
   }
   return out;

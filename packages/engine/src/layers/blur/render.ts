@@ -1,3 +1,4 @@
+import { irisMask, mixByMask, tiltShiftMask } from '../../filters/blur-gallery';
 import {
   boxBlurPlanes,
   lensBlur,
@@ -8,7 +9,7 @@ import {
 } from '../../filters/blurs';
 import { fromPlanes, type Planes, toPlanes } from '../../filters/planes';
 import { blurCanvas } from '../../render/blur';
-import { withPixels } from '../../render/canvas';
+import { createCanvas, withPixels } from '../../render/canvas';
 import { withinRegion } from '../../render/region';
 import type { LayerRenderer } from '../define';
 import type { blur } from './spec';
@@ -44,7 +45,44 @@ function blurPlanes(planes: Planes, props: Props): Planes {
   }
 }
 
+type Source = ImageBitmap | OffscreenCanvas;
+
+function readPixels(source: Source): Uint8ClampedArray {
+  const [, context] = createCanvas(source.width, source.height);
+  context.drawImage(source, 0, 0);
+  return context.getImageData(0, 0, source.width, source.height).data;
+}
+
+/** Copies blurred to a quarter, half, three quarters and all of the strength. */
+const GALLERY_LEVELS = 4;
+
+/** Tilt-shift and iris: sharp in a zone, blurred more away from it. */
+function blurGallery(input: Source, props: Props) {
+  const { width, height } = input;
+  const short = Math.min(width, height);
+  const radius = (short * props.radius) / 100;
+  const levels = [readPixels(input)];
+  for (let k = 1; k <= GALLERY_LEVELS; k++) {
+    levels.push(readPixels(blurCanvas(input, (radius * k) / GALLERY_LEVELS)));
+  }
+  const zone = {
+    cx: (width * props.centerX) / 100,
+    cy: (height * props.centerY) / 100,
+    sharp: (short * props.focus) / 100,
+    fade: (short * props.fade) / 100,
+    angle: props.angle,
+  };
+  const mask =
+    props.method === 'iris'
+      ? irisMask(width, height, zone, props.stretch / 100)
+      : tiltShiftMask(width, height, zone);
+  return withPixels(input, (data) => data.set(mixByMask(levels, mask)));
+}
+
 export const renderBlur: LayerRenderer<typeof blur.props> = (input, props) => {
+  if (props.method === 'tilt-shift' || props.method === 'iris') {
+    return withinRegion(input, blurGallery(input, props), props);
+  }
   if (!props.method || props.method === 'gaussian') {
     const radius = (Math.min(input.width, input.height) * props.radius) / 100;
     return withinRegion(input, blurCanvas(input, radius), props);

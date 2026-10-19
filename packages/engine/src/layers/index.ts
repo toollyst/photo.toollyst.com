@@ -21,6 +21,7 @@ import { curve } from './curve/spec';
 import { cutout } from './cutout/spec';
 import type { LayerSpec } from './define';
 import { denoise } from './denoise/spec';
+import { displace } from './displace/spec';
 import { distort } from './distort/spec';
 import { dodge } from './dodge/spec';
 import { duotone } from './duotone/spec';
@@ -50,6 +51,7 @@ import { match } from './match/spec';
 import { median } from './median/spec';
 import { mirror } from './mirror/spec';
 import { mixer } from './mixer/spec';
+import { offset } from './offset/spec';
 import { paint } from './paint/spec';
 import { panorama } from './panorama/spec';
 import { path } from './path/spec';
@@ -115,6 +117,8 @@ export const layerSpecs = {
   'channel-mixer': channelMixer,
   'apply-image': applyImage,
   calibration,
+  displace,
+  offset,
   'black-white': blackWhite,
   'selective-color': selectiveColor,
   filter,

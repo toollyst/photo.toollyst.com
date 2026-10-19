@@ -19,6 +19,7 @@ import {
   ActivityIcon,
   ApertureIcon,
   ArrowRightIcon,
+  ArrowRightLeftIcon,
   BandageIcon,
   BlendIcon,
   BrickWallIcon,
@@ -82,6 +83,7 @@ import {
   SunsetIcon,
   SwatchBookIcon,
   TypeIcon,
+  VibrateIcon,
   WandSparklesIcon,
   WavesIcon,
 } from 'lucide-react';
@@ -289,6 +291,8 @@ const LOOKS: Partial<Record<string, Look>> = {
       t(optionLabel(layerSpecs.repeat.props.mode, values.mode)),
   },
   calibration: { name: 'Calibration', icon: FlaskConicalIcon },
+  displace: { name: 'Displace', icon: VibrateIcon },
+  offset: { name: 'Offset', icon: ArrowRightLeftIcon },
   'apply-image': {
     name: 'Apply image',
     icon: Layers2Icon,
@@ -457,6 +461,8 @@ export const layerMenu: {
     items: [
       choice('blur'),
       choice('distort'),
+      choice('displace'),
+      choice('offset'),
       choice('stylize'),
       choice('median'),
       choice('clouds'),

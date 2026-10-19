@@ -453,15 +453,27 @@ export const engine: Messages = {
 
   // blur
   Blur: '블러',
-  'Softens the image, everywhere or only inside or outside a frame: an even blur, or Photoshop’s motion, spin, zoom, surface and lens blurs.':
-    '이미지를 흐리게 합니다. 전체에, 또는 프레임 안쪽이나 바깥쪽에만 적용합니다. 고른 흐림이나 포토샵의 동작·회전·확대·표면·렌즈 흐림입니다.',
+  'Softens the image, everywhere or only inside or outside a frame: an even blur, or Photoshop’s motion, spin, zoom, surface, lens, tilt-shift and iris blurs.':
+    '이미지를 흐리게 합니다. 전체나 틀의 안·밖만, 고르게 흐리거나 포토샵의 동작·회전·확대·표면·렌즈·틸트-시프트·조리개 흐림으로.',
+  'Tilt-shift': '틸트-시프트',
+  Iris: '조리개',
+  'Sharp zone': '선명한 영역',
+  'Half the sharp band’s height, or the sharp zone’s radius: a share of the shorter side.':
+    '선명한 띠 높이의 절반, 또는 선명한 영역의 반지름입니다. 짧은 변에 대한 비율입니다.',
+  Transition: '전환',
+  'How far past the sharp zone the blur takes to reach its strength.':
+    '선명한 영역을 지나 흐림이 최대가 될 때까지의 거리입니다.',
+  'Width to height': '가로세로 비율',
+  'The sharp zone’s shape: over 100 % wider, under it taller.':
+    '선명한 영역의 모양입니다. 100 %보다 크면 넓고, 작으면 높습니다.',
   Gaussian: '가우시안',
   Motion: '동작',
   Spin: '회전',
   Surface: '표면',
   Lens: '렌즈',
   Distance: '거리',
-  'The direction things moved in.': '움직인 방향입니다.',
+  'The direction things moved in; a sharp band’s or zone’s turn.':
+    '움직인 방향, 또는 선명한 띠나 영역의 기울기입니다.',
   'How far things moved, a share of the shorter side.':
     '움직인 거리입니다. 짧은 변에 대한 비율입니다.',
   'How far it turned while the shutter was open.':
@@ -581,8 +593,17 @@ export const engine: Messages = {
 
   // pixelate
   Pixelate: '픽셀화',
-  'Turns the image into big square pixels, with optional fewer colors.':
-    '이미지를 큰 정사각형 픽셀로 바꿉니다. 색 수를 줄일 수도 있습니다.',
+  'Photoshop’s Pixelate filters: big square pixels (Mosaic), flat cells (Crystallize), dots (Pointillize), dots or lines of pure color (Mezzotint), clumps of like color (Facet), four offset copies (Fragment).':
+    '포토샵의 픽셀화 필터입니다. 큰 정사각형 픽셀(모자이크), 평평한 조각(수정화), 점(점묘화), 순색의 점이나 선(메조틴트), 비슷한 색 덩어리(단면화), 어긋난 네 벌(분열)을 만듭니다.',
+  Mosaic: '모자이크',
+  Crystallize: '수정화',
+  Pointillize: '점묘화',
+  Mezzotint: '메조틴트',
+  Facet: '단면화',
+  Fragment: '분열',
+  'Between the dots.': '점 사이의 색입니다.',
+  Type: '유형',
+  Lines: '선',
   'Pixel size': '픽셀 크기',
   'A share of the longer side of the image.': '이미지 긴 변에 대한 비율입니다.',
   'Colors per channel': '채널당 색 수',
@@ -1188,8 +1209,29 @@ export const engine: Messages = {
   'How far the waves move pixels, a share of the shorter side.':
     '물결이 픽셀을 옮기는 거리입니다. 짧은 변에 대한 비율입니다.',
   Stylize: '스타일화',
-  'Photoshop’s Stylize filters: emboss, find edges, solarize and oil paint.':
-    '포토샵의 스타일화 필터: 엠보스, 가장자리 찾기, 솔라리제이션, 유화.',
+  'Photoshop’s Stylize filters: emboss, find edges, solarize, oil paint, diffuse, wind, tiles and trace contour.':
+    '포토샵의 스타일화 필터: 엠보스, 가장자리 찾기, 솔라리제이션, 유화, 확산, 바람, 타일, 윤곽선 추적.',
+  Diffuse: '확산',
+  Wind: '바람',
+  Tiles: '타일',
+  'Trace contour': '윤곽선 추적',
+  'Darken only': '어둡게만',
+  'Lighten only': '밝게만',
+  Blast: '강풍',
+  Stagger: '엇갈림',
+  From: '방향',
+  'How many across the shorter side.': '짧은 변을 몇 개로 나눌지입니다.',
+  'How far each tile may move, as a share of its size.':
+    '각 타일이 움직일 수 있는 거리입니다(타일 크기에 대한 비율).',
+  'Maximum offset': '최대 오프셋',
+  'Fill gaps with': '틈 채우기',
+  'Inverse image': '반전 이미지',
+  'Unaltered image': '원래 이미지',
+  'The brightness each channel’s lines follow.':
+    '각 채널의 선이 따라가는 밝기입니다.',
+  Edge: '가장자리',
+  Lower: '아래',
+  Upper: '위',
   Emboss: '엠보스',
   'Find edges': '가장자리 찾기',
   Solarize: '솔라리제이션',
@@ -1466,6 +1508,28 @@ export const engine: Messages = {
     '패턴을 옮깁니다. 한 번 반복되는 크기에 대한 %입니다.',
   'Apply image': '이미지 적용',
   Calibration: '카메라 보정',
+  Displace: '변위',
+  'Photoshop’s Displace: moves each pixel by another photo’s light (a displacement map), its red across and its green down; middle gray stays. Bends a picture over folds or a texture.':
+    '포토샵의 변위입니다. 다른 사진(변위 맵)의 밝기만큼 픽셀을 옮깁니다. 빨강은 가로, 초록은 세로로 옮기고 중간 회색은 그대로입니다. 주름이나 질감을 따라 그림을 휘게 합니다.',
+  Map: '맵',
+  'The open photo whose light moves the pixels.':
+    '밝기로 픽셀을 옮길 열린 사진입니다.',
+  'Horizontal scale': '가로 비율',
+  'At 100 %, the map’s brightest moves a pixel 128 pixels.':
+    '100 %이면 맵의 가장 밝은 곳이 픽셀을 128픽셀 옮깁니다.',
+  'Vertical scale': '세로 비율',
+  'Stretch to fit': '늘여서 맞춤',
+  Tile: '바둑판식',
+  'Wrap around': '둘러싸기',
+  'Repeat edge pixels': '가장자리 픽셀 반복',
+  Offset: '오프셋',
+  'Photoshop’s Offset: moves the whole picture across and down, the part that leaves one side coming in at the other (to check a pattern’s seams), the edge pixels held, or clear.':
+    '포토샵의 오프셋입니다. 그림 전체를 가로와 세로로 옮기고, 한쪽으로 나간 부분은 반대쪽에서 들어오게(패턴의 이음매 확인), 가장자리 픽셀을 반복하거나, 비워 둡니다.',
+  'As a share of the width; right is more.':
+    '폭에 대한 비율입니다. 오른쪽이 +입니다.',
+  'As a share of the height; down is more.':
+    '높이에 대한 비율입니다. 아래쪽이 +입니다.',
+  'Leave clear': '비워 두기',
   'Lightroom’s camera calibration: moves the red, green and blue primaries every color is made of, and tints the shadows. White stays white.':
     '라이트룸의 카메라 보정입니다. 모든 색을 이루는 빨강·초록·파랑 원색을 옮기고 어두운 영역에 색조를 더합니다. 흰색은 그대로입니다.',
   'Shadows tint': '어두운 영역 색조',
@@ -1514,7 +1578,7 @@ export const engine: Messages = {
   'Gap down': '세로 간격',
   'Room between copies, as % of the picture’s shorter side. Below 0 they overlap.':
     '사본 사이의 간격입니다. 그림의 짧은 변에 대한 %이고, 0보다 작으면 겹칩니다.',
-  Offset: '어긋나게',
+  'Brick offset': '벽돌 어긋남',
   'Moves every other row or column half a step, as bricks.':
     '벽돌처럼 한 줄 걸러 반 칸씩 옮깁니다.',
   'Turn copies': '사본 돌리기',

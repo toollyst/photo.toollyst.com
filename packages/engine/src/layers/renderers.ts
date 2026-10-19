@@ -21,6 +21,7 @@ import { renderCurve } from './curve/render';
 import { renderCutout } from './cutout/render';
 import type { LayerRenderer } from './define';
 import { renderDenoise } from './denoise/render';
+import { renderDisplace } from './displace/render';
 import { renderDistort } from './distort/render';
 import { renderDodge } from './dodge/render';
 import { renderDuotone } from './duotone/render';
@@ -51,6 +52,7 @@ import { renderMatch } from './match/render';
 import { renderMedian } from './median/render';
 import { renderMirror } from './mirror/render';
 import { renderMixer } from './mixer/render';
+import { renderOffset } from './offset/render';
 import { renderPaint } from './paint/render';
 import { renderPanorama } from './panorama/render';
 import { renderPath } from './path/render';
@@ -114,6 +116,8 @@ export const renderers: {
   'channel-mixer': renderChannelMixer,
   'apply-image': renderApplyImage,
   calibration: renderCalibration,
+  displace: renderDisplace,
+  offset: renderOffset,
   'black-white': renderBlackWhite,
   'selective-color': renderSelectiveColor,
   gradient: renderGradient,

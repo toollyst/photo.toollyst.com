@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  diffuse,
   dustAndScratches,
   emboss,
   findEdges,
@@ -8,6 +9,9 @@ import {
   oilPaint,
   rankFilter,
   solarize,
+  tiles,
+  traceContour,
+  wind,
 } from '../../src/filters/stylize';
 
 const SIZE = 24;
@@ -80,5 +84,60 @@ describe('stylize', () => {
     const speck = picture((x, y) => (x === 10 && y === 10 ? 255 : 50));
     expect(at(dustAndScratches(speck, 1, 20), 10, 10)).toBe(50);
     expect(at(dustAndScratches(speck, 1, 250), 10, 10)).toBe(255);
+  });
+});
+
+describe('more stylize', () => {
+  it('diffuses an edge both ways, or only darker or lighter', () => {
+    const edge = halves();
+    const out = diffuse(edge, 'normal', 2);
+    // Next to the edge, some pixels took the other side's tone.
+    let crossed = 0;
+    for (let y = 0; y < SIZE; y++) {
+      if (at(out, SIZE / 2 - 1, y) === 220) crossed++;
+      if (at(out, SIZE / 2, y) === 40) crossed++;
+    }
+    expect(crossed).toBeGreaterThan(0);
+    // Darken: the light side may darken, the dark side never lightens.
+    const darker = diffuse(edge, 'darken', 2);
+    for (let y = 0; y < SIZE; y++) expect(at(darker, 2, y)).toBe(40);
+    const lighter = diffuse(edge, 'lighten', 2);
+    for (let y = 0; y < SIZE; y++) expect(at(lighter, SIZE - 3, y)).toBe(220);
+  });
+
+  it('blows streaks from bright edges the way the wind goes', () => {
+    // A bright column on dark: from the left, it trails to the right.
+    const column = picture((x) => (x === 6 ? 255 : 0));
+    const out = wind(column, 'wind', 'left', 6);
+    expect(at(out, 8, 5)).toBeGreaterThan(0);
+    expect(at(out, 4, 5)).toBe(0);
+    const back = wind(column, 'wind', 'right', 6);
+    expect(at(back, 4, 5)).toBeGreaterThan(0);
+    expect(at(back, 8, 5)).toBe(0);
+    // Blast reaches further.
+    const blast = wind(column, 'blast', 'left', 6);
+    expect(at(blast, 18, 5)).toBeGreaterThan(at(out, 18, 5));
+  });
+
+  it('cuts tiles and shows the gaps as asked', () => {
+    const gray = picture(() => 128);
+    const out = tiles(gray, 4, 30, 'background', [255, 0, 0]);
+    let gaps = 0;
+    for (let q = 0; q < out.length; q += 4) if (out[q + 1] === 0) gaps++;
+    expect(gaps).toBeGreaterThan(0);
+    expect(tiles(gray, 4, 0, 'background', [255, 0, 0])).toEqual(gray.data);
+    const inverse = tiles(gray, 4, 30, 'inverse', [0, 0, 0]);
+    expect([...new Set(inverse.filter((_, i) => i % 4 === 0))].sort()).toEqual([
+      127, 128,
+    ]);
+  });
+
+  it('traces where a channel crosses the level, on white', () => {
+    const out = traceContour(halves(), 128, 'upper');
+    expect(at(out, SIZE / 2, 5)).toBe(0);
+    expect(at(out, SIZE / 2 - 1, 5)).toBe(255);
+    expect(at(out, 2, 5)).toBe(255);
+    const lower = traceContour(halves(), 128, 'lower');
+    expect(at(lower, SIZE / 2 - 1, 5)).toBe(0);
   });
 });

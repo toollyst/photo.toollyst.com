@@ -6,9 +6,21 @@ export const pixelate = defineLayer({
   kind: 'pixelate',
   label: 'Pixelate',
   description:
-    'Turns the image into big square pixels, with optional fewer colors.',
+    'Photoshop’s Pixelate filters: big square pixels (Mosaic), flat cells (Crystallize), dots (Pointillize), dots or lines of pure color (Mezzotint), clumps of like color (Facet), four offset copies (Fragment).',
   role: 'pixel',
   props: {
+    method: prop.select({
+      label: 'Method',
+      default: 'mosaic',
+      options: [
+        { value: 'mosaic', label: 'Mosaic' },
+        { value: 'crystallize', label: 'Crystallize' },
+        { value: 'pointillize', label: 'Pointillize' },
+        { value: 'mezzotint', label: 'Mezzotint' },
+        { value: 'facet', label: 'Facet' },
+        { value: 'fragment', label: 'Fragment' },
+      ],
+    }),
     size: prop.number({
       of: 'long',
       label: 'Pixel size',
@@ -19,6 +31,26 @@ export const pixelate = defineLayer({
       step: 0.1,
       unit: '%',
       slider: true,
+      visible: (values) =>
+        ['mosaic', 'crystallize', 'pointillize', undefined].includes(
+          values.method as string | undefined,
+        ),
+    }),
+    background: prop.color({
+      label: 'Background',
+      hint: 'Between the dots.',
+      default: '#ffffff',
+      visible: (values) => values.method === 'pointillize',
+    }),
+    mezzotint: prop.select({
+      label: 'Type',
+      default: 'dots',
+      options: [
+        { value: 'dots', label: 'Dots' },
+        { value: 'lines', label: 'Lines' },
+        { value: 'strokes', label: 'Strokes' },
+      ],
+      visible: (values) => values.method === 'mezzotint',
     }),
     levels: prop.number({
       label: 'Colors per channel',
@@ -27,6 +59,7 @@ export const pixelate = defineLayer({
       min: 0,
       max: 16,
       slider: true,
+      visible: (values) => (values.method ?? 'mosaic') === 'mosaic',
     }),
     ...REGION_PROPS,
   },
