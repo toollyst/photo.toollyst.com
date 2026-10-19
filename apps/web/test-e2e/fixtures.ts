@@ -1,15 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
-
-import {
-  type BrowserContext,
-  test as base,
-  expect,
-  type Locator,
-  type Page,
-} from '@playwright/test';
-
 // The face model's kept landmarks, from the engine, to stand in for the model.
 import {
   FACE_RUNTIME_URLS,
@@ -18,7 +9,14 @@ import {
   keptItem,
   type StandInFace,
   standInRuntime,
-} from '../../../packages/engine/testing';
+} from '@photo/engine/testing';
+import {
+  type BrowserContext,
+  test as base,
+  expect,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 
 /* ---------- test images, generated so no binary fixtures are checked in ---------- */
 

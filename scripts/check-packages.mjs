@@ -166,9 +166,7 @@ export const ALLOWED = {
  */
 export const NOT_YET = {
   tests: {},
-  reach: {
-    web: 'its E2E imports packages/engine/testing by path: @photo/engine/testing',
-  },
+  reach: {},
 };
 
 const SCOPE = '@photo/';
