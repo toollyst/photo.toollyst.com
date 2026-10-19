@@ -9,6 +9,7 @@ import {
   type ExportPreset,
   type ExportSettings,
   normalizeExportSettings,
+  SCREEN_SCALE_SETS,
 } from '@photo/doc';
 import { ANCHOR_OPTIONS } from '@photo/engine';
 import { z } from 'zod';
@@ -148,6 +149,24 @@ const Settings = z
       'File names: {name} {n} {n:3} {date} {taken} {title} {rating} {camera} {width} {height}',
     ),
     start: nullable(z.number().int().min(0), 'The first {n}'),
+    screens: z
+      .union([
+        z.enum(['ios', 'android', 'web']),
+        z
+          .array(
+            z.object({
+              scale: z.number().min(0.1).max(10).describe('Of full size.'),
+              suffix: z.string().max(40).describe('After the name: "@2x".'),
+              format: z.enum(['jpeg', 'png', 'webp', 'avif', 'tiff']),
+            }),
+          )
+          .max(10),
+      ])
+      .nullable()
+      .optional()
+      .describe(
+        'Export for Screens: each photo and artboard at every scale (size unused); a set or your own; null keeps the preset’s.',
+      ),
   })
   .describe('Changes to the preset’s settings; null for none.');
 
@@ -209,6 +228,14 @@ function settingsFrom(base: ExportSettings, input: SettingsInput | null) {
         ...(given.names ? { template: given.names } : {}),
         ...(given.start !== undefined ? { start: given.start } : {}),
       },
+      ...(given.screens
+        ? {
+            screens:
+              typeof given.screens === 'string'
+                ? SCREEN_SCALE_SETS[given.screens]
+                : given.screens,
+          }
+        : {}),
     },
     base,
   );

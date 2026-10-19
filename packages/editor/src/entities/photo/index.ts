@@ -36,8 +36,10 @@ export {
 } from './lib/project-format';
 export {
   type LayerRun,
+  type RenderedFile,
   renderDocument,
   renderSteps,
+  renderStepsFiles,
 } from './lib/render-steps';
 export {
   freeWhereItWas,

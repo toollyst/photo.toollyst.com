@@ -11,6 +11,8 @@ import {
   exportSteps,
   NO_INFO,
   normalizeExportSettings,
+  SCREEN_SCALE_SETS,
+  screenRuns,
   watermarkBox,
 } from '../src';
 
@@ -248,5 +250,41 @@ describe('export settings', () => {
       creator: 'Ana',
       copyright: '© Ana',
     });
+  });
+});
+
+describe('Export for Screens', () => {
+  it('keeps the sizes asked for, cleaned', () => {
+    const settings = normalizeExportSettings({
+      screens: [
+        { scale: 2, suffix: '@2x', format: 'webp' },
+        { scale: 99, suffix: 5, format: 'gif' },
+      ],
+    });
+    expect(settings.screens).toEqual([
+      { scale: 2, suffix: '@2x', format: 'webp' },
+      { scale: 10, suffix: '', format: 'png' },
+    ]);
+    expect(normalizeExportSettings({ screens: [] }).screens).toBeNull();
+  });
+
+  it('makes a run for every scale, sized as a share of the full size', () => {
+    const settings = normalizeExportSettings({
+      screens: SCREEN_SCALE_SETS.ios,
+      size: { fit: 'long', long: 100 },
+    });
+    const runs = screenRuns(settings);
+    expect(runs.map((run) => run.suffix)).toEqual(['', '@2x', '@3x']);
+    const photo = { width: 200, height: 100 };
+    expect(runs.map((run) => exportSize(run.settings, photo))).toEqual([
+      { width: 200, height: 100 },
+      { width: 400, height: 200 },
+      { width: 600, height: 300 },
+    ]);
+    expect(runs[1].settings.format).toBe('png');
+    // Without screens: one run as set.
+    expect(screenRuns(DEFAULT_EXPORT)).toEqual([
+      { settings: DEFAULT_EXPORT, suffix: '', scale: 1 },
+    ]);
   });
 });

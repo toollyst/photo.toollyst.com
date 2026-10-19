@@ -556,6 +556,8 @@ const CAPABILITIES: {
       '"copyright"',
       'preset',
       '"adobe-rgb"',
+      'screens',
+      '"android"',
     ],
   },
   {

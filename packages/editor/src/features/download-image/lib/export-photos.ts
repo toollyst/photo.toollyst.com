@@ -1,5 +1,7 @@
 import {
+  ARTBOARDS_TOOL,
   animationOf,
+  artboardsOf,
   type ExportSettings,
   exportColorSpace,
   exportExtension,
@@ -7,6 +9,7 @@ import {
   exportFileName,
   exportSize,
   exportSteps,
+  screenRuns,
 } from '@photo/doc';
 import {
   decodeTiff,
@@ -19,7 +22,11 @@ import {
 } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
-import { outputOf, renderSteps, usePhotoStore } from '../../../entities/photo';
+import {
+  outputOf,
+  renderStepsFiles,
+  usePhotoStore,
+} from '../../../entities/photo';
 import { readWorkRecordOf } from '../../../entities/work';
 import { translate } from '../../../shared/i18n';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
@@ -37,7 +44,8 @@ import { withInfo } from './xmp';
  * sharpening, a watermark, the file), named from a template, what the
  * person wrote carried as asked, and the resolution written in. A photo
  * whose output is a PDF, its artboards' files or an animation gives those
- * as they are, named the same way.
+ * as they are, named the same way. With Export for Screens, each photo
+ * (each of its artboards on its own) once for every scale.
  */
 
 /** One file of an export. */
@@ -124,8 +132,14 @@ async function filesOf(
     height,
     today: today(),
   });
+  const boards = artboardsOf(photo)?.boards ?? null;
+  const screens = !!settings.screens?.length;
   // Files the photo makes on its own: its PDF, its artboards, its frames.
-  if (result?.document || result?.tiles?.length || animationOf(photo)) {
+  if (
+    result?.document ||
+    (result?.tiles?.length && !(screens && boards)) ||
+    animationOf(photo)
+  ) {
     const file = await exportedFile(photoId);
     const dot = file.name.lastIndexOf('.');
     const base = exportFileName(
@@ -146,39 +160,53 @@ async function filesOf(
       },
     ];
   }
-  const size = exportSize(settings, output);
-  runs += 1;
   const own = outputSettingsOf(photo);
-  const made = await withProfile(
-    await renderSteps(
-      `export:${runs}`,
-      output.blob,
-      exportSteps(settings, output, { own, pictureAspect: aspect }),
-    ),
-    exportColorSpace(settings, own),
-    settings.ppi,
-  );
-  const blob = await withResolution(
-    await withInfo(made, exportedInfo(photo.info, settings.metadata)),
-    settings.ppi,
-  );
-  const base = exportFileName(
-    settings.naming,
-    facts(size.width, size.height),
-    index,
-  );
-  return [
-    {
-      name: unique(
-        used,
-        base,
-        exportExtension(extensionFor(blob.type), settings.naming),
-      ),
-      blob,
-      width: size.width,
-      height: size.height,
-    },
-  ];
+  const files: (ZipEntry & { width: number; height: number })[] = [];
+  for (const { settings: each, suffix, scale } of screenRuns(settings)) {
+    const size = exportSize(each, output);
+    runs += 1;
+    const steps = exportSteps(each, output, { own, pictureAspect: aspect });
+    // Each artboard on its own, its box scaled with the picture.
+    if (screens && boards) {
+      steps.push({
+        toolId: ARTBOARDS_TOOL,
+        values: {
+          boards: boards.map((board) => ({
+            ...board,
+            x: Math.round(board.x * scale),
+            y: Math.round(board.y * scale),
+            width: Math.max(1, Math.round(board.width * scale)),
+            height: Math.max(1, Math.round(board.height * scale)),
+          })),
+        },
+      });
+    }
+    const made = await renderStepsFiles(`export:${runs}`, output.blob, steps);
+    for (const [k, file] of made.entries()) {
+      const blob = await withResolution(
+        await withInfo(
+          await withProfile(file.blob, exportColorSpace(each, own), each.ppi),
+          exportedInfo(photo.info, each.metadata),
+        ),
+        each.ppi,
+      );
+      const width = file.width || size.width;
+      const height = file.height || size.height;
+      const base = exportFileName(each.naming, facts(width, height), index);
+      const board = made.length > 1 ? `-${file.name ?? k + 1}` : '';
+      files.push({
+        name: unique(
+          used,
+          `${base}${board}${suffix}`,
+          exportExtension(extensionFor(blob.type), each.naming),
+        ),
+        blob,
+        width,
+        height,
+      });
+    }
+  }
+  return files;
 }
 
 /**

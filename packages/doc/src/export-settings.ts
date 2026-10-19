@@ -14,7 +14,9 @@ import type { FileMetadata, PhotoInfo } from './library';
  * pixels, inches or centimetres at a resolution), output sharpening for
  * screen or paper, which of what the person wrote goes in the file, a
  * watermark (text, or another open photo such as a logo), and how the
- * files are named. They become the engine's layers run on a photo's
+ * files are named; and Illustrator's Export for Screens, each photo and
+ * each of its artboards at several scales, each its own format and name
+ * suffix. They become the engine's layers run on a photo's
  * finished picture (`exportSteps`), so a preset gives every photo the same
  * treatment while each keeps its own shape. Pure: the editor runs the
  * layers, names the files and saves them.
@@ -88,6 +90,39 @@ export type ExportNaming = {
   extension: 'lower' | 'upper';
 };
 
+/** One size Export for Screens makes: a scale of the full size, its format, and what its names end with ("@2x"). */
+export type ScreenScale = {
+  scale: number;
+  suffix: string;
+  format: ExportFormat;
+};
+
+/** The most sizes one Export for Screens makes. */
+export const MAX_SCREEN_SCALES = 10;
+
+/** Export for Screens' usual sets. */
+export const SCREEN_SCALE_SETS: Readonly<
+  Record<'ios' | 'android' | 'web', readonly ScreenScale[]>
+> = {
+  ios: [
+    { scale: 1, suffix: '', format: 'png' },
+    { scale: 2, suffix: '@2x', format: 'png' },
+    { scale: 3, suffix: '@3x', format: 'png' },
+  ],
+  android: [
+    { scale: 0.75, suffix: '-ldpi', format: 'png' },
+    { scale: 1, suffix: '-mdpi', format: 'png' },
+    { scale: 1.5, suffix: '-hdpi', format: 'png' },
+    { scale: 2, suffix: '-xhdpi', format: 'png' },
+    { scale: 3, suffix: '-xxhdpi', format: 'png' },
+    { scale: 4, suffix: '-xxxhdpi', format: 'png' },
+  ],
+  web: [
+    { scale: 1, suffix: '', format: 'png' },
+    { scale: 2, suffix: '@2x', format: 'png' },
+  ],
+};
+
 export type ExportSettings = {
   format: ExportFormat;
   /** 1–100, for JPEG, WebP and AVIF. */
@@ -106,6 +141,12 @@ export type ExportSettings = {
   metadata: ExportMetadata;
   watermark: Watermark | null;
   naming: ExportNaming;
+  /**
+   * Export for Screens: each photo, and each of its artboards on its own,
+   * once for every scale (of the full size, so `size` is not used), in that
+   * scale's format, its suffix after the name. Null: one file as set.
+   */
+  screens?: ScreenScale[] | null;
 };
 
 export const DEFAULT_WATERMARK: Watermark = {
@@ -141,6 +182,7 @@ export const DEFAULT_EXPORT: ExportSettings = {
   metadata: 'all',
   watermark: null,
   naming: { template: '{name}', start: 1, extension: 'lower' },
+  screens: null,
 };
 
 export type ExportPreset = { name: string; settings: ExportSettings };
@@ -319,7 +361,49 @@ export function normalizeExportSettings(
         base.naming.extension,
       ),
     },
+    screens:
+      'screens' in given ? screensOf(given.screens) : (base.screens ?? null),
   };
+}
+
+/** Export for Screens' sizes as given, cleaned; null for none. */
+function screensOf(value: unknown): ScreenScale[] | null {
+  if (!Array.isArray(value)) return null;
+  const scales = value
+    .filter(isObject)
+    .slice(0, MAX_SCREEN_SCALES)
+    .map((each) => ({
+      scale: num(each.scale, 1, 0.1, 10),
+      suffix: text(each.suffix, '', 40) ?? '',
+      format: oneOf(FORMATS, each.format, 'png' as ExportFormat),
+    }));
+  return scales.length ? scales : null;
+}
+
+/**
+ * The runs an export makes of each photo: one as set, or with Export for
+ * Screens one for every scale, its size a share of the full size (larger
+ * too) and its own format, its names ending with the suffix.
+ */
+export function screenRuns(
+  settings: ExportSettings,
+): { settings: ExportSettings; suffix: string; scale: number }[] {
+  if (!settings.screens?.length) return [{ settings, suffix: '', scale: 1 }];
+  return settings.screens.map(({ scale, suffix, format }) => ({
+    settings: {
+      ...settings,
+      format,
+      size: {
+        ...settings.size,
+        fit: 'percent',
+        percent: scale * 100,
+        enlarge: true,
+      },
+      screens: null,
+    },
+    suffix,
+    scale,
+  }));
 }
 
 type Size = { width: number; height: number };

@@ -15,7 +15,11 @@ export type LayerRun = { toolId: string; values?: FormValues };
 /** One render at a time, so the worker never holds many images' pixels at once. */
 let queue: Promise<unknown> = Promise.resolve();
 
-async function run(key: string, source: Blob, jobs: StepJob[]) {
+async function report(
+  key: string,
+  source: Blob,
+  jobs: StepJob[],
+): Promise<OutputReport | null> {
   // Its own id in the worker, apart from any photo the user opened.
   const id = `render:${key}`;
   let output: OutputReport | null = null;
@@ -31,13 +35,22 @@ async function run(key: string, source: Blob, jobs: StepJob[]) {
     // Only the encoded file is kept; the worker can let go of the pixels.
     renderEngine.close(id);
   }
-  const report = output as OutputReport | null;
-  return report?.blob ?? report?.tiles[0]?.blob ?? source;
+  return output as OutputReport | null;
 }
 
+const fileOf = (made: OutputReport | null, source: Blob) =>
+  made?.blob ?? made?.tiles[0]?.blob ?? source;
+
 /** Jobs wait their turn; a failed one does not hold up the next. */
-function queued(key: string, source: Blob, jobs: () => StepJob[]) {
-  const result = queue.then(() => run(key, source, jobs()));
+function queued<T>(
+  key: string,
+  source: Blob,
+  jobs: () => StepJob[],
+  take: (made: OutputReport | null) => T,
+): Promise<T> {
+  const result = queue.then(async () =>
+    take(await report(key, source, jobs())),
+  );
   queue = result.catch(() => {});
   return result;
 }
@@ -69,7 +82,51 @@ export const renderSteps = (
   key: string,
   source: Blob,
   steps: LayerRun[],
-): Promise<Blob> => queued(key, source, () => jobsOfSteps(key, steps));
+): Promise<Blob> =>
+  queued(
+    key,
+    source,
+    () => jobsOfSteps(key, steps),
+    (made) => fileOf(made, source),
+  );
+
+/** One file of a render cut in pieces: an artboard's is named. */
+export type RenderedFile = {
+  blob: Blob;
+  width: number;
+  height: number;
+  name?: string;
+};
+
+/**
+ * Runs layers as `renderSteps` does and returns every file they make:
+ * each artboard's (or split tile's) on its own, or the one file.
+ */
+export const renderStepsFiles = (
+  key: string,
+  source: Blob,
+  steps: LayerRun[],
+): Promise<RenderedFile[]> =>
+  queued(
+    key,
+    source,
+    () => jobsOfSteps(key, steps),
+    (made): RenderedFile[] =>
+      made?.tiles.length
+        ? made.tiles.map(({ blob, width, height, name }) => ({
+            blob,
+            width,
+            height,
+            ...(name ? { name } : {}),
+          }))
+        : [
+            {
+              blob: fileOf(made, source),
+              width: made?.width ?? 0,
+              height: made?.height ?? 0,
+            },
+          ],
+  );
 
 /**
  * Runs a whole document (steps with their groups, hidden ones bypassed) on
@@ -80,7 +137,13 @@ export const renderDocument = (
   key: string,
   source: Blob,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,
-): Promise<Blob> => queued(key, source, () => jobsOf(document));
+): Promise<Blob> =>
+  queued(
+    key,
+    source,
+    () => jobsOf(document),
+    (made) => fileOf(made, source),
+  );
 
 let measured = 0;
 
