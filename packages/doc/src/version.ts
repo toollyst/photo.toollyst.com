@@ -1,14 +1,17 @@
 import {
   CHARACTER_KEYS,
+  isUnit,
   normalizeArea,
   PARAGRAPH_KEYS,
   runStyle,
 } from '@photo/engine';
 
 import type {
+  DocumentLayout,
   DocumentLibrary,
   NamedStyle,
   PhotoDocument,
+  PlacedGuide,
   SavedChannel,
   Selection,
   Step,
@@ -101,7 +104,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   // before. An older app would read one as layers side by side.
   4: (document) => document,
   // Swatches and named text styles (2026-10-19, `library`, and text's
-  // `runs`): none were before. An older app would leave them out.
+  // `runs`), guides, grid, units and resolution (`layout`): none were
+  // before. An older app would leave them out.
   5: (document) => document,
 };
 
@@ -115,6 +119,7 @@ export const savedDocument = (document: PhotoDocument): SavedDocument => ({
     ? { channels: structuredClone(document.channels) }
     : {}),
   ...(document.library ? { library: structuredClone(document.library) } : {}),
+  ...(document.layout ? { layout: structuredClone(document.layout) } : {}),
 });
 
 const PARAGRAPH = new Set<string>(PARAGRAPH_KEYS);
@@ -173,6 +178,39 @@ export function libraryOf(kept: unknown): DocumentLibrary {
     ...(swatches.length ? { swatches } : {}),
     ...(characterStyles.length ? { characterStyles } : {}),
     ...(paragraphStyles.length ? { paragraphStyles } : {}),
+  };
+}
+
+const finite = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+
+/** A layout as kept: guides that read, a sound grid, a known unit, a resolution. */
+export function layoutOf(kept: unknown): DocumentLayout {
+  if (!isObject(kept)) return {};
+  const guides = namedOf<PlacedGuide>(kept.guides, (item) =>
+    (item.axis === 'x' || item.axis === 'y') && finite(item.at)
+      ? { id: item.id as string, axis: item.axis, at: item.at }
+      : null,
+  );
+  const grid = kept.grid;
+  const ppi = kept.ppi;
+  return {
+    ...(guides.length ? { guides } : {}),
+    ...(isObject(grid) && finite(grid.every) && grid.every > 0
+      ? {
+          grid: {
+            every: grid.every,
+            subdivisions:
+              finite(grid.subdivisions) && grid.subdivisions >= 1
+                ? Math.round(grid.subdivisions)
+                : 1,
+            visible: grid.visible === true,
+          },
+        }
+      : {}),
+    ...(kept.snap === false ? { snap: false } : {}),
+    ...(isUnit(kept.units) && kept.units !== 'px' ? { units: kept.units } : {}),
+    ...(finite(ppi) && ppi > 0 ? { ppi } : {}),
   };
 }
 
@@ -259,11 +297,13 @@ export function readDocument(
   );
   const channels = channelsOf(document.channels);
   const library = libraryOf(document.library);
+  const layout = layoutOf(document.layout);
   return {
     steps,
     groups: typedGroups,
     selection: validSelection(picked, steps, typedGroups),
     ...(channels.length ? { channels } : {}),
     ...(Object.keys(library).length ? { library } : {}),
+    ...(Object.keys(layout).length ? { layout } : {}),
   };
 }

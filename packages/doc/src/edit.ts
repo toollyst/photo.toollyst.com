@@ -11,6 +11,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import type {
+  DocumentLayout,
   DocumentLibrary,
   PhotoDocument,
   SavedChannel,
@@ -49,6 +50,8 @@ export type Edit<Result = undefined> = {
   channels?: SavedChannel[];
   /** The swatches and named styles after it: left out, they stay. */
   library?: DocumentLibrary;
+  /** The guides, grid, units and resolution after it: left out, they stay. */
+  layout?: DocumentLayout;
   /** Edits with the same key close together merge into one undo entry. */
   key?: string;
   /**
@@ -110,7 +113,13 @@ export function settle(
   photo: PhotoDocument,
   edit: Pick<
     Edit<unknown>,
-    'steps' | 'groups' | 'selection' | 'area' | 'channels' | 'library'
+    | 'steps'
+    | 'groups'
+    | 'selection'
+    | 'area'
+    | 'channels'
+    | 'library'
+    | 'layout'
   >,
 ): PhotoDocument {
   const next = cleanParents(edit.groups ?? photo.groups);
@@ -119,6 +128,7 @@ export function settle(
   const area = edit.area === undefined ? photo.area : edit.area;
   const channels = edit.channels ?? photo.channels;
   const library = edit.library ?? photo.library;
+  const layout = edit.layout ?? photo.layout;
   return {
     steps,
     groups,
@@ -126,6 +136,7 @@ export function settle(
     ...(area ? { area } : {}),
     ...(channels?.length ? { channels } : {}),
     ...(library && !isEmptyLibrary(library) ? { library } : {}),
+    ...(layout && Object.keys(layout).length ? { layout } : {}),
   };
 }
 
@@ -167,6 +178,7 @@ export function chained(
       ? { channels: now.channels ?? [] }
       : {}),
     ...(now.library !== photo.library ? { library: now.library ?? {} } : {}),
+    ...(now.layout !== photo.layout ? { layout: now.layout ?? {} } : {}),
     result: undefined,
   };
 }
@@ -188,6 +200,21 @@ export const sameLibrary = (
   a: Pick<PhotoDocument, 'library'>,
   b: Pick<PhotoDocument, 'library'>,
 ) => stableStringify(a.library ?? {}) === stableStringify(b.library ?? {});
+
+/** Whether two documents have the same guides, grid, units and resolution. */
+export const sameLayout = (
+  a: Pick<PhotoDocument, 'layout'>,
+  b: Pick<PhotoDocument, 'layout'>,
+) => stableStringify(a.layout ?? {}) === stableStringify(b.layout ?? {});
+
+/**
+ * Whether two documents keep the same beside their layers: saved
+ * selections, swatches and styles, guides and the rest of the layout.
+ */
+export const sameKept = (
+  a: Pick<PhotoDocument, 'channels' | 'library' | 'layout'>,
+  b: Pick<PhotoDocument, 'channels' | 'library' | 'layout'>,
+) => sameChannels(a, b) && sameLibrary(a, b) && sameLayout(a, b);
 
 /** Whether two documents have the same area selection. */
 export const sameArea = (

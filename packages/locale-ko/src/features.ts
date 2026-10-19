@@ -40,6 +40,15 @@ export const features: Messages = {
   'Remove artboard': '아트보드 삭제',
   'Takes a page away; what is on the canvas stays.':
     '페이지를 지웁니다. 캔버스 위의 것은 그대로 둡니다.',
+  Guides: '안내선',
+  'Lines to line things up on and snap to: at a place, as columns and rows, or at a layer’s edges.':
+    '맞추고 붙일 선입니다. 원하는 자리에, 열과 행으로, 또는 레이어의 가장자리에 둡니다.',
+  Grid: '격자',
+  'A grid over the canvas to line things up on and snap to.':
+    '캔버스 위에 맞추고 붙일 격자를 둡니다.',
+  'Units and resolution': '단위와 해상도',
+  'What the canvas is measured in, the pixels an inch for print and exported files, and snapping.':
+    '캔버스를 재는 단위, 인쇄와 내보낸 파일의 인치당 픽셀, 붙기를 정합니다.',
 
   // A picture.
   Perspective: '원근',

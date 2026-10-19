@@ -117,9 +117,11 @@ export {
   warpStep,
 } from './distort';
 export type {
+  DocumentLayout,
   DocumentLibrary,
   NamedStyle,
   PhotoDocument,
+  PlacedGuide,
   SavedChannel,
   Selection,
   Step,
@@ -134,6 +136,8 @@ export {
   replaceStep,
   sameArea,
   sameChannels,
+  sameKept,
+  sameLayout,
   sameLibrary,
   sameSteps,
   settle,
@@ -219,6 +223,18 @@ export {
   patternFlow,
   toPathFlow,
 } from './flows';
+export {
+  addGuides,
+  type GuideLayout,
+  guidesFromLayers,
+  layerBounds,
+  layoutGuides,
+  moveGuide,
+  removeGuides,
+  setGrid,
+  setMeasure,
+  snapSceneOf,
+} from './guides';
 export { addInstance, INSTANCE_TOOL } from './instance';
 export {
   aloneJobs,

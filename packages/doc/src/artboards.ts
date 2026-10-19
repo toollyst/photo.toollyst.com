@@ -248,6 +248,17 @@ export function resizeCanvas(
     ...(photo.area
       ? { area: reframeArea(photo.area, { from, to, at: change.at }) }
       : {}),
+    ...(photo.layout?.guides?.length
+      ? {
+          layout: {
+            ...photo.layout,
+            guides: photo.layout.guides.map((guide) => ({
+              ...guide,
+              at: guide.at + (guide.axis === 'x' ? change.at.x : change.at.y),
+            })),
+          },
+        }
+      : {}),
     result: to,
   };
 }

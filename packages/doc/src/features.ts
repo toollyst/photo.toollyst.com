@@ -284,6 +284,32 @@ const EDITS: readonly Feature[] = [
     applies: (photo) => artboardsOf(photo) !== null,
   },
   {
+    id: 'guides',
+    name: 'Guides',
+    description:
+      'Lines to line things up on and snap to: at a place, as columns and rows, or at a layer’s edges.',
+    on: 'photo',
+    group: 'canvas',
+    use: 'edit',
+  },
+  {
+    id: 'grid',
+    name: 'Grid',
+    description: 'A grid over the canvas to line things up on and snap to.',
+    on: 'photo',
+    group: 'canvas',
+    use: 'bar',
+  },
+  {
+    id: 'document-settings',
+    name: 'Units and resolution',
+    description:
+      'What the canvas is measured in, the pixels an inch for print and exported files, and snapping.',
+    on: 'photo',
+    group: 'canvas',
+    use: 'bar',
+  },
+  {
     id: 'select-rect',
     name: 'Rectangle selection',
     description: 'Selects a box of the photo.',

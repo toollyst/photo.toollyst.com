@@ -1,8 +1,11 @@
 import type {
   Area,
   CharacterStyle,
+  Guide,
   ParagraphStyle,
+  SnapGrid,
   ToolRequest,
+  Unit,
 } from '@photo/engine';
 
 /** One engine layer on a photo (`layer:<kind>`) and its values. */
@@ -82,6 +85,28 @@ export type PhotoDocument = {
   channels?: SavedChannel[];
   /** Swatches and named text styles the layers can follow. */
   library?: DocumentLibrary;
+  /** Guides, the grid, units and resolution: how the canvas is measured. */
+  layout?: DocumentLayout;
+};
+
+/** A guide across the canvas, in its pixels. */
+export type PlacedGuide = Guide & { id: string };
+
+/**
+ * How a document is measured and laid out (Photoshop's guides, grid,
+ * rulers' units and Image Size resolution): not part of the pixels, kept
+ * with the document. The resolution goes in exported files.
+ */
+export type DocumentLayout = {
+  guides?: PlacedGuide[];
+  /** The grid, shown (and snapped to) when `visible`. */
+  grid?: SnapGrid & { visible: boolean };
+  /** Snapping to guides, objects and the grid; on unless false. */
+  snap?: boolean;
+  /** The units the rulers and the agent measure in; pixels when none. */
+  units?: Unit;
+  /** Pixels an inch, for print sizes and exported files. */
+  ppi?: number;
 };
 
 /** A color by name (Illustrator's swatches); a global one, changed, changes what follows it. */
