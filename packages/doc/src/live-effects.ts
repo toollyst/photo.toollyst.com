@@ -74,7 +74,7 @@ export function hasLiveOutline(step: Step | undefined): boolean {
 
 /** Whether a step's outline is drawn by a brush: a shape or path with one, outlined. */
 export function isBrushed(step: Step | undefined): boolean {
-  const found = layerTaking(step, 'brush');
+  const found = layerTaking(step, 'brushType');
   if (!found) return false;
   const { props } = found.layer;
   return (
@@ -238,7 +238,7 @@ function brushPieces(
   step: Step,
   frame: Size,
 ): BrushPiece[] | null {
-  const found = layerTaking(step, 'brush');
+  const found = layerTaking(step, 'brushType');
   const kind = layerKindOf(step.toolId);
   if (!found || !kind) return null;
   const art = (id: string) => vectorArt(aloneJobs(photo, id), frame);
@@ -274,7 +274,7 @@ function brushPieceValues(
     widthProfile: 'uniform',
     arrowStart: 'none',
     arrowEnd: 'none',
-    brush: 'none',
+    brushType: 'none',
     appearance: [],
     ...NO_LIVE_EFFECTS,
     opacity:
@@ -314,7 +314,7 @@ export function expandAppearance(
   const { props, box, path } = outline;
   const isPath = step.toolId === PATH_TOOL;
   // A brushed outline's own paths keep their fill, not the outline.
-  const unbrushed = brushed ? { strokeWidth: 0, brush: 'none' } : {};
+  const unbrushed = brushed ? { strokeWidth: 0, brushType: 'none' } : {};
   const keepsOwn =
     !brushed ||
     fillShows(props) ||

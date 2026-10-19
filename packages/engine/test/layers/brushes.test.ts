@@ -89,7 +89,7 @@ describe('a brush on an outline', () => {
   });
 
   it('draws a calligraphic nib as a filled outline in the outline’s color', () => {
-    const marks = marksOf('path', { ...LINE, brush: 'calligraphic' });
+    const marks = marksOf('path', { ...LINE, brushType: 'calligraphic' });
     expect(marks).toHaveLength(2);
     expect(marks[0].stroke).toBeUndefined();
     expect(marks[1].outline).toBe(true);
@@ -107,7 +107,7 @@ describe('a brush on an outline', () => {
   });
 
   it('scatters copies of its artwork as vectors', () => {
-    const raw = { ...LINE, brush: 'scatter', brushArt: 'dot' };
+    const raw = { ...LINE, brushType: 'scatter', brushArt: 'dot' };
     const marks = marksOf('path', raw, lookup);
     const copies = marks.filter((mark) => mark.brushed);
     // 160 px of line, a 10 px copy every 10 px.
@@ -122,7 +122,7 @@ describe('a brush on an outline', () => {
   it('bends its artwork along the whole line', () => {
     const marks = marksOf(
       'path',
-      { ...LINE, brush: 'art', brushArt: 'dot' },
+      { ...LINE, brushType: 'art', brushArt: 'dot' },
       lookup,
     );
     const [art] = marks.filter((mark) => mark.brushed);
@@ -135,13 +135,17 @@ describe('a brush on an outline', () => {
   });
 
   it('draws the outline plain when its artwork is missing', () => {
-    const marks = marksOf('path', { ...LINE, brush: 'art', brushArt: 'gone' });
+    const marks = marksOf('path', {
+      ...LINE,
+      brushType: 'art',
+      brushArt: 'gone',
+    });
     expect(marks).toHaveLength(1);
     expect(marks[0].stroke?.width).toBe(10);
   });
 
   it('paints bristles and a picture: only the canvas can', () => {
-    const [, bristles] = marksOf('path', { ...LINE, brush: 'bristle' });
+    const [, bristles] = marksOf('path', { ...LINE, brushType: 'bristle' });
     expect(bristles.painted?.type).toBe('bristles');
     const picture = { width: 10, height: 10 } as BrushArt['picture'];
     const art = () => ({
@@ -150,7 +154,7 @@ describe('a brush on an outline', () => {
     });
     const marks = marksOf(
       'path',
-      { ...LINE, brush: 'art', brushArt: 'p' },
+      { ...LINE, brushType: 'art', brushArt: 'p' },
       art,
     );
     expect(marks[1].painted?.type).toBe('picture');
@@ -159,7 +163,7 @@ describe('a brush on an outline', () => {
   it('says which layers it draws and whether it stays vectors', () => {
     const pattern = propsOf('path', {
       ...LINE,
-      brush: 'pattern',
+      brushType: 'pattern',
       brushArt: 'side',
       brushOuterCorner: 'corner',
       brushStartTile: 'side',
@@ -171,7 +175,10 @@ describe('a brush on an outline', () => {
     expect(brushIsVector(pattern, () => true)).toBe(true);
     expect(brushIsVector(pattern, (id) => id !== 'corner')).toBe(false);
     expect(
-      brushIsVector(propsOf('path', { ...LINE, brush: 'bristle' }), () => true),
+      brushIsVector(
+        propsOf('path', { ...LINE, brushType: 'bristle' }),
+        () => true,
+      ),
     ).toBe(false);
     expect(
       layerReads({
@@ -192,7 +199,7 @@ describe('a brushed outline in a vector file', () => {
   });
 
   it('stays vectors with vector artwork, a picture with anything else', () => {
-    const art = { ...LINE, brush: 'scatter', brushArt: 'dot' };
+    const art = { ...LINE, brushType: 'scatter', brushArt: 'dot' };
     expect(vectorPlan([job(art, { dot: DOT_JOBS })]).parts[0].type).toBe(
       'vector',
     );
@@ -205,11 +212,11 @@ describe('a brushed outline in a vector file', () => {
     ];
     expect(isVectorArt(text)).toBe(false);
     expect(vectorPlan([job(art, { dot: text })]).parts[0].type).toBe('picture');
-    expect(vectorPlan([job({ ...LINE, brush: 'bristle' })]).parts[0].type).toBe(
-      'picture',
-    );
     expect(
-      vectorPlan([job({ ...LINE, brush: 'calligraphic' })]).parts[0].type,
+      vectorPlan([job({ ...LINE, brushType: 'bristle' })]).parts[0].type,
+    ).toBe('picture');
+    expect(
+      vectorPlan([job({ ...LINE, brushType: 'calligraphic' })]).parts[0].type,
     ).toBe('vector');
   });
 });
@@ -218,14 +225,14 @@ describe('a brushed outline expanded', () => {
   it('gives the nib’s outline and every copy, placed on the picture', () => {
     const nib = layerBrushPieces(
       'path',
-      { ...LINE, brush: 'calligraphic' },
+      { ...LINE, brushType: 'calligraphic' },
       IMAGE,
     );
     expect(nib).toHaveLength(1);
     expect(nib?.[0].fill).toEqual({ type: 'color', color: '#ff0000' });
     const copies = layerBrushPieces(
       'path',
-      { ...LINE, brush: 'scatter', brushArt: 'dot' },
+      { ...LINE, brushType: 'scatter', brushArt: 'dot' },
       IMAGE,
       lookup,
     );
@@ -236,7 +243,7 @@ describe('a brushed outline expanded', () => {
     expect(Math.min(...ys)).toBeCloseTo(45, 0);
     expect(Math.max(...ys)).toBeCloseTo(55, 0);
     expect(
-      layerBrushPieces('path', { ...LINE, brush: 'bristle' }, IMAGE),
+      layerBrushPieces('path', { ...LINE, brushType: 'bristle' }, IMAGE),
     ).toBeNull();
     expect(layerBrushPieces('path', LINE, IMAGE)).toBeNull();
   });

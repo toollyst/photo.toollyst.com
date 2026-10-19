@@ -103,7 +103,7 @@ export function layerBrushPieces(
 ): BrushPiece[] | null {
   const drawing = ownDrawing(kind, raw, frame, art);
   if (!drawing) return null;
-  const calligraphic = raw.brush === 'calligraphic';
+  const calligraphic = raw.brushType === 'calligraphic';
   const pieces: BrushPiece[] = [];
   for (const mark of drawing.marks) {
     if (mark.painted) return null;

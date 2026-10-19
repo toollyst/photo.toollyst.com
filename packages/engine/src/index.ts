@@ -379,6 +379,7 @@ export {
 export { MAX_ARTBOARDS } from './layers/artboards/spec';
 export {
   type ArtMark,
+  BRUSH_KEYS,
   type BrushArt,
   type BrushArtLookup,
   brushArtIds,

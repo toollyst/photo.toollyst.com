@@ -40,7 +40,7 @@ function brushed(values: Record<string, unknown> = {}, open = true) {
       fill: '#00ff00',
       strokeWidth: 10,
       stroke: '#ff0000',
-      brush: 'scatter',
+      brushType: 'scatter',
       brushArt: dot.id,
       ...values,
     },
@@ -63,7 +63,7 @@ describe('a brushed outline', () => {
       true,
     );
     expect(isBrushed(stepOf(photo, id))).toBe(true);
-    const plain = brushed({ brush: 'none' });
+    const plain = brushed({ brushType: 'none' });
     expect(jobOf(plain.photo, stepOf(plain.photo, plain.id)).clips).toBe(
       undefined,
     );
@@ -83,7 +83,7 @@ describe('a brushed outline', () => {
     expect(copy.values).toMatchObject({
       fill: '#0000ff',
       strokeWidth: 0,
-      brush: 'none',
+      brushType: 'none',
       fillStyle: 'solid',
     });
     expect(isBrushed(copy)).toBe(false);
@@ -98,12 +98,12 @@ describe('a brushed outline', () => {
     const edit = expandAppearance(photo, id, FRAME);
     expect(edit?.result?.[0]).toBe(id);
     const own = stepOf(after(photo, edit), id);
-    expect(own.values).toMatchObject({ strokeWidth: 0, brush: 'none' });
+    expect(own.values).toMatchObject({ strokeWidth: 0, brushType: 'none' });
     expect((edit?.result ?? []).length).toBeGreaterThan(1);
   });
 
   it('expands a calligraphic nib into a path in the outline’s color', () => {
-    const { photo, id } = brushed({ brush: 'calligraphic' });
+    const { photo, id } = brushed({ brushType: 'calligraphic' });
     const edit = expandAppearance(photo, id, FRAME);
     expect(edit?.result).toHaveLength(1);
     const made = stepOf(after(photo, edit), edit?.result?.[0] ?? '');
@@ -111,7 +111,7 @@ describe('a brushed outline', () => {
   });
 
   it('does not expand paint: bristles, or a missing artwork', () => {
-    const bristle = brushed({ brush: 'bristle' });
+    const bristle = brushed({ brushType: 'bristle' });
     expect(expandAppearance(bristle.photo, bristle.id, FRAME)).toBeNull();
     const gone = brushed({ brushArt: 'gone' });
     expect(expandAppearance(gone.photo, gone.id, FRAME)).toBeNull();

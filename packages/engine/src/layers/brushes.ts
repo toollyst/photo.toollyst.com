@@ -114,8 +114,8 @@ const TILE_KEYS: Record<PatternTile, string> = {
 
 /** The brush a layer's values ask for. */
 export const brushOf = (values: Values): PathBrush =>
-  PATH_BRUSHES.includes(values.brush as PathBrush)
-    ? (values.brush as PathBrush)
+  PATH_BRUSHES.includes(values.brushType as PathBrush)
+    ? (values.brushType as PathBrush)
     : 'none';
 
 /**
@@ -175,7 +175,7 @@ export function brushProps(stroked: When) {
   const vary =
     'How far it strays either way along the line, at random (the seed picks how).';
   return {
-    brush: prop.select({
+    brushType: prop.select({
       label: 'Brush',
       hint: 'Draws the outline with a brush, as Illustrator’s brushes do: an oval nib, copies of a layer scattered along it, a layer bent along it, a layer’s tiles repeated along it, or bristles. The outline’s width is the brush’s size.',
       default: 'none',
@@ -389,6 +389,11 @@ export function brushProps(stroked: When) {
     }),
   };
 }
+
+/** The names of a brush's props, every one starting with `brush`. */
+export const BRUSH_KEYS: readonly string[] = Object.keys(
+  brushProps(() => true),
+);
 
 /** The ids of the layers a layer's brush draws: its artwork and tiles. */
 export function brushArtIds(values: Values): string[] {

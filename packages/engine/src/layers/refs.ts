@@ -63,7 +63,9 @@ export function layerReads(layer: LayerData): string[] {
       ? [props.of]
       : [
           ...(props.mask === 'layer' ? [props.maskLayer] : []),
-          ...(getLayerSpec(layer.kind)?.props.brush ? brushArtIds(props) : []),
+          ...(getLayerSpec(layer.kind)?.props.brushType
+            ? brushArtIds(props)
+            : []),
         ];
   return ids.filter((id): id is string => typeof id === 'string' && !!id);
 }
