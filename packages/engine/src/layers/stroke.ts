@@ -1,4 +1,5 @@
 import { dashPattern, type Fill } from '../core/paint-geometry';
+import { strokeLoops } from '../core/stroke-outline';
 import {
   type Arrowhead,
   arrowheads,
@@ -247,6 +248,33 @@ export function strokeOf(
   };
 }
 
+/**
+ * A layer's stroke on `path` (pixels) as filled outlines (nonzero): its
+ * width (and width profile), dashes, corners and ends, and its arrowheads
+ * apart. What Distort Appearance bends, drawn or expanded.
+ */
+export function strokeOutlines(
+  values: Values,
+  path: PathData,
+  { width, short, corners }: { width: number; short: number; corners: boolean },
+): { strokes: PathData[]; arrows: PathData } {
+  const closed = path.length > 0 && path.every((subpath) => subpath.closed);
+  const profile = (values.widthProfile ?? 'uniform') as WidthProfile;
+  const points = (values.widthPoints ?? []) as WidthPoint[];
+  const geometry = strokeOf(values, width, short, { corners, closed });
+  const strokes = isVariableWidth(profile, points)
+    ? [
+        variableStroke(
+          path,
+          width,
+          (t) => widthAt(profile, points, t),
+          geometry.cap ?? 'butt',
+        ),
+      ]
+    : strokeLoops(path, geometry);
+  return { strokes, arrows: arrowsOf(values, path, width) };
+}
+
 /** The arrowheads a layer's values put on `path`'s open ends (pixels). */
 export function arrowsOf(
   values: Values,
@@ -282,6 +310,7 @@ export function strokedMarks(
     corners,
     paint,
     art,
+    bend,
   }: {
     path: PathData;
     trace: (to: VectorTracer) => void;
@@ -292,6 +321,12 @@ export function strokedMarks(
     corners: boolean;
     paint?: Fill;
     art?: BrushArtLookup;
+    /**
+     * Distort Appearance: `path` is bent from `bend.path` by `bend.by`, and
+     * the stroke is outlined on the line as it was and bent with it, its
+     * width bending too.
+     */
+    bend?: { path: PathData; by: (piece: PathData) => PathData };
   },
 ): VectorMark[] {
   const closed = path.length > 0 && path.every((subpath) => subpath.closed);
@@ -311,6 +346,34 @@ export function strokedMarks(
   });
   if (brushed) {
     return [{ trace, fill, ...(fillRule ? { fillRule } : {}) }, ...brushed];
+  }
+  if (bend && width > 0) {
+    const outlined = (piece: PathData): VectorMark => {
+      const bent = bend.by(piece);
+      return {
+        trace: (to) => tracePath(to, bent, (point) => point),
+        fill: color,
+        outline: true,
+      };
+    };
+    const { strokes, arrows } = strokeOutlines(values, bend.path, {
+      width,
+      short,
+      corners,
+    });
+    return [
+      { trace, fill, ...(fillRule ? { fillRule } : {}) },
+      ...strokes.map(outlined),
+      ...(arrows.length
+        ? [
+            {
+              trace: outlined(arrows).trace,
+              fill: color,
+              arrowheads: true as const,
+            },
+          ]
+        : []),
+    ];
   }
   const gradient =
     color.type === 'linear' || color.type === 'radial' ? color : null;

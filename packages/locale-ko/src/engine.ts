@@ -1751,6 +1751,16 @@ export const engine: Messages = {
   'Envelope mesh': '둘러싸기 메시',
   'Its points, in 0–1 of the box: move them to bend what is in it. In perspective, its four corners.':
     '상자에 대한 0–1 좌표의 점입니다. 점을 옮기면 안의 것이 휩니다. 원근에서는 네 모서리를 씁니다.',
+  'Top object': '맨 위 개체',
+  'Envelope shape': '둘러싸기 모양',
+  'The outline it is bent into (Make with Top Object), in 0–1 of the envelope’s box.':
+    '휘어 들어갈 윤곽(맨 위 개체로 만들기)이며, 둘러싸기 상자에 대한 0–1 좌표입니다.',
+  'Place in the envelope': '둘러싸기 안의 자리',
+  'Where its box’s corners sit in the envelope’s box, when several bend in one envelope.':
+    '여럿이 한 둘러싸기로 휠 때 이 상자의 모서리가 둘러싸기 상자의 어디에 있는지입니다.',
+  'Distort appearance': '모양까지 왜곡',
+  'The envelope bends the outline’s stroke too, its width with it, as Illustrator’s Distort Appearance.':
+    '둘러싸기가 윤곽의 획까지 휘어 획 굵기도 함께 바뀝니다. 일러스트레이터의 모양 왜곡과 같습니다.',
   'Justify, last line left': '양쪽 정렬, 마지막 줄 왼쪽',
   'Justify, last line centered': '양쪽 정렬, 마지막 줄 가운데',
   'Justify, last line right': '양쪽 정렬, 마지막 줄 오른쪽',

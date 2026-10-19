@@ -10,6 +10,7 @@ import { activeEffects, applyVectorEffects } from '../core/vector-effects';
 import { mapPath, type PathData, pathInto } from '../core/vector-path';
 import { WARP_STYLES, type WarpStyle } from '../core/warp-styles';
 import { prop } from '../schema';
+import { strokeOutlines } from './stroke';
 import { WARP_LABELS } from './text/spec';
 
 /*
@@ -35,7 +36,8 @@ export const effectsProp = () =>
 const enveloped = (values: Values) =>
   values.warp !== 'none' &&
   values.warp !== 'mesh' &&
-  values.warp !== 'perspective';
+  values.warp !== 'perspective' &&
+  values.warp !== 'object';
 
 /** The envelope's props: a style (as text bends) or a mesh. */
 export const envelopeProps = () => ({
@@ -48,6 +50,7 @@ export const envelopeProps = () => ({
       ...WARP_STYLES.map((value) => ({ value, label: WARP_LABELS[value] })),
       { value: 'mesh', label: 'Mesh' },
       { value: 'perspective', label: 'Perspective' },
+      { value: 'object', label: 'Top object' },
     ],
   }),
   warpAxis: prop.select({
@@ -95,6 +98,24 @@ export const envelopeProps = () => ({
     visible: (values) =>
       values.warp === 'mesh' || values.warp === 'perspective',
   }),
+  warpAppearance: prop.boolean({
+    label: 'Distort appearance',
+    hint: 'The envelope bends the outline’s stroke too, its width with it, as Illustrator’s Distort Appearance.',
+    default: false,
+    visible: (values) => values.warp !== 'none',
+  }),
+  warpShape: prop.path({
+    label: 'Envelope shape',
+    hint: 'The outline it is bent into (Make with Top Object), in 0–1 of the envelope’s box.',
+    default: [],
+    visible: (values) => values.warp === 'object',
+  }),
+  warpWithin: prop.mesh({
+    label: 'Place in the envelope',
+    hint: 'Where its box’s corners sit in the envelope’s box, when several bend in one envelope.',
+    default: identityWarp(2, 2),
+    visible: () => false,
+  }),
 });
 
 /** The envelope a layer's values ask for; null for none. */
@@ -102,6 +123,12 @@ export function envelopeOf(values: Values): Envelope | null {
   const style = values.warp;
   if (style === 'mesh') {
     return values.warpMesh ? { mesh: values.warpMesh as WarpMesh } : null;
+  }
+  if (style === 'object') {
+    const outline = values.warpShape as PathData | undefined;
+    return outline?.length
+      ? { outline, within: values.warpWithin as WarpMesh | undefined }
+      : null;
   }
   if (style === 'perspective') {
     const corners = values.warpMesh
@@ -139,25 +166,48 @@ export function liveOutline(
   short: number,
 ): PathData[] | null {
   const effects = activeEffects(values.effects);
+  const bent = liveBend(values, path, box, short);
+  if (bent) return bent.pieces.map(bent.bend);
+  return effects.length ? effectPieces(values, path, short) : null;
+}
+
+/** An outline through the layer's effects (pixels), as pieces. */
+function effectPieces(values: Values, path: PathData, short: number) {
+  const effects = activeEffects(values.effects);
+  if (!effects.length || !(short > 0)) return [path];
+  // In units of 1% of the shorter side, the effects' own.
+  const unit = short / 100;
+  const fillRule = values.fillRule === 'evenodd' ? 'evenodd' : 'nonzero';
+  return applyVectorEffects(
+    mapPath(path, ({ x, y }) => ({ x: x / unit, y: y / unit })),
+    effects,
+    fillRule,
+  ).map((piece) =>
+    mapPath(piece, ({ x, y }) => ({ x: x * unit, y: y * unit })),
+  );
+}
+
+/**
+ * The outline through the layer's effects, not yet bent, and the envelope
+ * that bends it (pixels around the box's middle): for drawing what is
+ * made of the outline (its stroke, with Distort Appearance) before it is
+ * bent. Null when no envelope bends it.
+ */
+export function liveBend(
+  values: Values,
+  path: PathData,
+  box: Size,
+  short: number,
+): { pieces: PathData[]; bend: (piece: PathData) => PathData } | null {
   const envelope = envelopeOf(values);
   const map = envelope
     ? envelopeMap(envelope, (box.width || 1) / (box.height || 1))
     : null;
-  if (!effects.length && !map) return null;
-  let pieces = [path];
-  if (effects.length && short > 0) {
-    // In units of 1% of the shorter side, the effects' own.
-    const unit = short / 100;
-    const fillRule = values.fillRule === 'evenodd' ? 'evenodd' : 'nonzero';
-    pieces = applyVectorEffects(
-      mapPath(path, ({ x, y }) => ({ x: x / unit, y: y / unit })),
-      effects,
-      fillRule,
-    ).map((piece) =>
-      mapPath(piece, ({ x, y }) => ({ x: x * unit, y: y * unit })),
-    );
-  }
-  return map ? pieces.map((piece) => envelopePath(piece, map, box)) : pieces;
+  if (!map) return null;
+  return {
+    pieces: effectPieces(values, path, short),
+    bend: (piece) => envelopePath(piece, map, box),
+  };
 }
 
 /**
@@ -184,4 +234,42 @@ export function liveBoxOutline(
         pathInto(piece, { x: -w / 2, y: -h / 2, width: w, height: h }),
       )
     : null;
+}
+
+/**
+ * With Distort Appearance, a layer's stroke (and arrowheads) outlined on
+ * its outline as it was and bent with it, in 0–1 units of its box (as
+ * `liveBoxOutline` gives the outline): what Expand Appearance fills with
+ * the stroke's color. Null when it has no stroke or nothing bends it so.
+ */
+export function bentStrokeBoxOutline(
+  values: Values,
+  path: PathData,
+  box: Size,
+  image: Size,
+  corners = true,
+): PathData[] | null {
+  const short = Math.min(image.width, image.height);
+  const width = (Number(values.strokeWidth) / 100) * short;
+  if (!values.warpAppearance || !(width > 0)) return null;
+  const w = box.width || 1;
+  const h = box.height || 1;
+  const bent = liveBend(
+    values,
+    mapPath(path, ({ x, y }) => ({ x: (x - 0.5) * w, y: (y - 0.5) * h })),
+    { width: w, height: h },
+    short,
+  );
+  if (!bent) return null;
+  const into = { x: -w / 2, y: -h / 2, width: w, height: h };
+  return bent.pieces.flatMap((piece) => {
+    const { strokes, arrows } = strokeOutlines(values, piece, {
+      width,
+      short,
+      corners,
+    });
+    return [...strokes, ...(arrows.length ? [arrows] : [])].map((each) =>
+      pathInto(bent.bend(each), into),
+    );
+  });
 }

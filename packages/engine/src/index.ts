@@ -109,6 +109,7 @@ export {
   envelopePath,
   meshCorners,
   meshMap,
+  outlineMap,
 } from './core/envelope';
 export {
   EXPOSURE_RANGE,
@@ -472,6 +473,7 @@ export {
 } from './layers/face/points';
 export { FILTER_LOOKS } from './layers/filter/spec';
 export {
+  bentStrokeBoxOutline,
   envelopeOf,
   hasLiveEffects,
   liveBoxOutline,

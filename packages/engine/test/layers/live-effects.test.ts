@@ -150,3 +150,77 @@ describe('an envelope on a path', () => {
     expect(hasLiveEffects(props)).toBe(false);
   });
 });
+
+describe('Distort Appearance', () => {
+  const ARCHED = {
+    ...BOX,
+    stroke: '#000000',
+    strokeWidth: 4,
+    warp: 'arc',
+    warpBend: 60,
+  };
+
+  /** How wide a filled loop is across, at its widest. */
+  const extent = (mark: VectorMark) => {
+    const points = traced(mark).flatMap((part) => part.points);
+    const ys = points.map((point) => point.y);
+    return Math.max(...ys) - Math.min(...ys);
+  };
+
+  it('strokes the bent outline evenly without it', () => {
+    const [mark] = marksOf('shape', ARCHED);
+    expect(mark.stroke?.width).toBeCloseTo(4, 6);
+  });
+
+  it('bends the stroke as filled outlines with it', () => {
+    const marks = marksOf('shape', { ...ARCHED, warpAppearance: true });
+    const [fill, ...strokes] = marks;
+    expect(fill.stroke).toBeUndefined();
+    expect(strokes.length).toBeGreaterThan(0);
+    expect(strokes.every((mark) => mark.outline && !mark.stroke)).toBe(true);
+    // Around the whole box, as the bent fill is.
+    expect(Math.max(...strokes.map(extent))).toBeGreaterThan(extent(fill));
+  });
+
+  it('bends a path’s stroke too, and goes with Make with Top Object', () => {
+    const marks = marksOf('path', {
+      path: [
+        {
+          closed: false,
+          points: [
+            { x: 0, y: 0.5 },
+            { x: 1, y: 0.5 },
+          ],
+        },
+      ],
+      placement: { x: 0.1, y: 0.1, width: 0.8, height: 0.8, rotation: 0 },
+      stroke: '#000000',
+      strokeWidth: 2,
+      warp: 'object',
+      warpShape: [
+        {
+          closed: true,
+          points: [
+            { x: 0, y: 0 },
+            { x: 1, y: 0.25 },
+            { x: 1, y: 0.75 },
+            { x: 0, y: 1 },
+          ],
+        },
+      ],
+      warpAppearance: true,
+    });
+    const strokes = marks.filter((mark) => mark.outline);
+    expect(strokes.length).toBeGreaterThan(0);
+    // The band narrows toward the right, as the envelope does.
+    const points = strokes.flatMap((mark) =>
+      traced(mark).flatMap((part) => part.points),
+    );
+    const across = (x: number) => {
+      const near = points.filter((point) => Math.abs(point.x - x) < 8);
+      const ys = near.map((point) => point.y);
+      return Math.max(...ys) - Math.min(...ys);
+    };
+    expect(across(70)).toBeLessThan(across(-70));
+  });
+});

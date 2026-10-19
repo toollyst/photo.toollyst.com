@@ -4,7 +4,7 @@ import { type PathData, tracePath } from '../../core/vector-path';
 import type { PropsOf } from '../../schema';
 import { appearanceMarks } from '../appearance';
 import { brushIsVector } from '../brushes';
-import { liveOutline } from '../live-effects';
+import { liveBend, liveOutline } from '../live-effects';
 import { strokedMarks } from '../stroke';
 import {
   type LayerOutline,
@@ -37,12 +37,24 @@ function drawnOutline(
   short: number,
 ) {
   const path = recorded(trace);
-  const pieces = liveOutline(props, path, box, short);
-  if (!pieces) return { whole: { path, trace }, pieces: [{ path, trace }] };
   const traced = (piece: PathData) => ({
     path: piece,
     trace: (to: VectorTracer) => tracePath(to, piece, (point) => point),
   });
+  // Distort Appearance: each piece's stroke outlined before it is bent.
+  const bent = props.warpAppearance ? liveBend(props, path, box, short) : null;
+  if (bent) {
+    const pieces = bent.pieces.map((piece) => ({
+      ...traced(bent.bend(piece)),
+      bend: { path: piece, by: bent.bend },
+    }));
+    return {
+      whole: traced(pieces.flatMap((piece) => piece.path)),
+      pieces,
+    };
+  }
+  const pieces = liveOutline(props, path, box, short);
+  if (!pieces) return { whole: { path, trace }, pieces: [{ path, trace }] };
   return { whole: traced(pieces.flat()), pieces: pieces.map(traced) };
 }
 
