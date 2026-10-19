@@ -272,6 +272,16 @@ export function describePhoto(
       : {}),
     ...(document.library ? { library: document.library } : {}),
     ...(document.layout ? { layout: document.layout } : {}),
+    ...(document.comps?.length
+      ? {
+          comps: document.comps.map(({ id, name, comment, uses }) => ({
+            id,
+            name,
+            ...(comment ? { comment } : {}),
+            uses,
+          })),
+        }
+      : {}),
     ...problemsOf(document, photo.errors),
     proposed: photo.proposed,
   };

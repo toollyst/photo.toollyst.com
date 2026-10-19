@@ -13,6 +13,7 @@ import { getTool } from '@photo/engine-tools';
 import type {
   DocumentLayout,
   DocumentLibrary,
+  LayerComp,
   PhotoDocument,
   SavedChannel,
   Selection,
@@ -52,6 +53,8 @@ export type Edit<Result = undefined> = {
   library?: DocumentLibrary;
   /** The guides, grid, units and resolution after it: left out, they stay. */
   layout?: DocumentLayout;
+  /** The layer comps after it: left out, they stay. */
+  comps?: LayerComp[];
   /** Edits with the same key close together merge into one undo entry. */
   key?: string;
   /**
@@ -113,30 +116,21 @@ export function settle(
   photo: PhotoDocument,
   edit: Pick<
     Edit<unknown>,
-    | 'steps'
-    | 'groups'
-    | 'selection'
-    | 'area'
-    | 'channels'
-    | 'library'
-    | 'layout'
+    'steps' | 'groups' | 'selection' | 'area' | KeptKey
   >,
 ): PhotoDocument {
   const next = cleanParents(edit.groups ?? photo.groups);
   const steps = boardsFirst(together(inZoneOrder(edit.steps), next), next);
   const groups = liveGroups(next, steps);
   const area = edit.area === undefined ? photo.area : edit.area;
-  const channels = edit.channels ?? photo.channels;
-  const library = edit.library ?? photo.library;
-  const layout = edit.layout ?? photo.layout;
   return {
     steps,
     groups,
     selection: validSelection(edit.selection, steps, groups),
     ...(area ? { area } : {}),
-    ...(channels?.length ? { channels } : {}),
-    ...(library && !isEmptyLibrary(library) ? { library } : {}),
-    ...(layout && Object.keys(layout).length ? { layout } : {}),
+    ...keptOf(
+      Object.fromEntries(KEPT.map((key) => [key, edit[key] ?? photo[key]])),
+    ),
   };
 }
 
@@ -174,47 +168,53 @@ export function chained(
     groups: now.groups,
     selection: now.selection,
     ...(now.area !== photo.area ? { area: now.area ?? null } : {}),
-    ...(now.channels !== photo.channels
-      ? { channels: now.channels ?? [] }
-      : {}),
-    ...(now.library !== photo.library ? { library: now.library ?? {} } : {}),
-    ...(now.layout !== photo.layout ? { layout: now.layout ?? {} } : {}),
+    ...Object.fromEntries(
+      Object.entries(allKept(now)).filter(
+        ([key]) => now[key as KeptKey] !== photo[key as KeptKey],
+      ),
+    ),
     result: undefined,
   };
 }
 
-/** Whether two documents have the same saved selections. */
-export const sameChannels = (
-  a: Pick<PhotoDocument, 'channels'>,
-  b: Pick<PhotoDocument, 'channels'>,
-) => stableStringify(a.channels ?? []) === stableStringify(b.channels ?? []);
-
-/** Whether a library keeps nothing. */
-export const isEmptyLibrary = (library: DocumentLibrary) =>
-  !library.swatches?.length &&
-  !library.characterStyles?.length &&
-  !library.paragraphStyles?.length;
-
-/** Whether two documents have the same swatches and named styles. */
-export const sameLibrary = (
-  a: Pick<PhotoDocument, 'library'>,
-  b: Pick<PhotoDocument, 'library'>,
-) => stableStringify(a.library ?? {}) === stableStringify(b.library ?? {});
-
-/** Whether two documents have the same guides, grid, units and resolution. */
-export const sameLayout = (
-  a: Pick<PhotoDocument, 'layout'>,
-  b: Pick<PhotoDocument, 'layout'>,
-) => stableStringify(a.layout ?? {}) === stableStringify(b.layout ?? {});
-
 /**
- * Whether two documents keep the same beside their layers: saved
- * selections, swatches and styles, guides and the rest of the layout.
+ * What a document keeps beside its layers (saved selections, swatches and
+ * styles, guides and the layout, layer comps): never drawn, kept with
+ * undo, proposals and files. A new kind is a name here, its field on
+ * `PhotoDocument` and `Edit`, and its reading in `readDocument`.
  */
-export const sameKept = (
-  a: Pick<PhotoDocument, 'channels' | 'library' | 'layout'>,
-  b: Pick<PhotoDocument, 'channels' | 'library' | 'layout'>,
-) => sameChannels(a, b) && sameLibrary(a, b) && sameLayout(a, b);
+export const KEPT = ['channels', 'library', 'layout', 'comps'] as const;
+export type KeptKey = (typeof KEPT)[number];
+export type Kept = Pick<PhotoDocument, KeptKey>;
+
+/** Whether a kept value holds nothing: no items, no settings. */
+const blank = (value: unknown): boolean =>
+  value === undefined ||
+  value === null ||
+  (Array.isArray(value)
+    ? value.length === 0
+    : typeof value === 'object' && Object.values(value).every(blank));
+
+/** What a document keeps beside its layers: only the kinds holding something. */
+export function keptOf(document: Partial<Kept>): Kept {
+  return Object.fromEntries(
+    KEPT.flatMap((key) => (blank(document[key]) ? [] : [[key, document[key]]])),
+  ) as Kept;
+}
+
+/** Every kept kind of a document as an edit sets it: one holding nothing given empty, so it goes. */
+export function allKept(document: Partial<Kept>): Required<Kept> {
+  return {
+    channels: document.channels ?? [],
+    library: document.library ?? {},
+    layout: document.layout ?? {},
+    comps: document.comps ?? [],
+  };
+}
+
+/** Whether two documents keep the same beside their layers. */
+export const sameKept = (a: Partial<Kept>, b: Partial<Kept>) =>
+  stableStringify(keptOf(a)) === stableStringify(keptOf(b));
 
 /** Whether two documents have the same area selection. */
 export const sameArea = (

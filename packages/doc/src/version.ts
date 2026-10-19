@@ -3,12 +3,13 @@ import {
   isUnit,
   normalizeArea,
   PARAGRAPH_KEYS,
+  type Placement,
   runStyle,
 } from '@photo/engine';
-
 import type {
   DocumentLayout,
   DocumentLibrary,
+  LayerComp,
   NamedStyle,
   PhotoDocument,
   PlacedGuide,
@@ -18,7 +19,7 @@ import type {
   StepGroup,
   Swatch,
 } from './document';
-import { validSelection } from './edit';
+import { keptOf, validSelection } from './edit';
 import { cleanParents } from './read';
 
 /*
@@ -104,8 +105,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   // before. An older app would read one as layers side by side.
   4: (document) => document,
   // Swatches and named text styles (2026-10-19, `library`, and text's
-  // `runs`), guides, grid, units and resolution (`layout`): none were
-  // before. An older app would leave them out.
+  // `runs`), guides, grid, units and resolution (`layout`) and layer comps
+  // (`comps`): none were before. An older app would leave them out.
   5: (document) => document,
 };
 
@@ -115,11 +116,7 @@ export const savedDocument = (document: PhotoDocument): SavedDocument => ({
   steps: structuredClone(document.steps),
   groups: structuredClone(document.groups),
   selection: structuredClone(document.selection),
-  ...(document.channels?.length
-    ? { channels: structuredClone(document.channels) }
-    : {}),
-  ...(document.library ? { library: structuredClone(document.library) } : {}),
-  ...(document.layout ? { layout: structuredClone(document.layout) } : {}),
+  ...structuredClone(keptOf(document)),
 });
 
 const PARAGRAPH = new Set<string>(PARAGRAPH_KEYS);
@@ -214,6 +211,50 @@ export function layoutOf(kept: unknown): DocumentLayout {
   };
 }
 
+/** A record of `read` values by id, those that read. */
+function byId<T>(
+  kept: unknown,
+  read: (value: unknown) => T | undefined,
+): Record<string, T> {
+  if (!isObject(kept)) return {};
+  return Object.fromEntries(
+    Object.entries(kept).flatMap(([id, value]) => {
+      const made = read(value);
+      return made === undefined ? [] : [[id, made]];
+    }),
+  );
+}
+
+/** Layer comps as kept: what they remember, the parts that read. */
+function compsOf(kept: unknown): LayerComp[] {
+  return namedOf<LayerComp>(kept, (item) => {
+    const uses = isObject(item.uses) ? item.uses : {};
+    return {
+      id: item.id as string,
+      name: nameOf(item, 'Layer comp'),
+      ...(typeof item.comment === 'string' && item.comment
+        ? { comment: item.comment }
+        : {}),
+      uses: {
+        visibility: uses.visibility !== false,
+        position: uses.position !== false,
+        appearance: uses.appearance !== false,
+      },
+      visibility: byId(item.visibility, (value) =>
+        typeof value === 'boolean' ? value : undefined,
+      ),
+      position: byId(item.position, (value) =>
+        isObject(value) && finite(value.x) && finite(value.y)
+          ? (value as Placement)
+          : undefined,
+      ),
+      appearance: byId(item.appearance, (value) =>
+        isObject(value) ? value : undefined,
+      ),
+    };
+  });
+}
+
 /** Saved selections as kept: those that still read, under unique ids. */
 function channelsOf(kept: unknown): SavedChannel[] {
   if (!Array.isArray(kept)) return [];
@@ -295,15 +336,15 @@ export function readDocument(
       ),
     ),
   );
-  const channels = channelsOf(document.channels);
-  const library = libraryOf(document.library);
-  const layout = layoutOf(document.layout);
   return {
     steps,
     groups: typedGroups,
     selection: validSelection(picked, steps, typedGroups),
-    ...(channels.length ? { channels } : {}),
-    ...(Object.keys(library).length ? { library } : {}),
-    ...(Object.keys(layout).length ? { layout } : {}),
+    ...keptOf({
+      channels: channelsOf(document.channels),
+      library: libraryOf(document.library),
+      layout: layoutOf(document.layout),
+      comps: compsOf(document.comps),
+    }),
   };
 }

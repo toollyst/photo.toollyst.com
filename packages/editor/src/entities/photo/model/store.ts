@@ -10,6 +10,8 @@ import {
   editStepProps,
   groupIntoBoard,
   insertStep,
+  KEPT,
+  keptOf,
   moveGroup,
   moveGroupTo,
   moveIntoBoard,
@@ -226,11 +228,7 @@ const snapshotOf = (photo: Photo): PipelineSnapshot => ({
   groups: structuredClone(photo.groups),
   selection: photo.selection,
   ...(photo.area ? { area: structuredClone(photo.area) } : {}),
-  ...(photo.channels?.length
-    ? { channels: structuredClone(photo.channels) }
-    : {}),
-  ...(photo.library ? { library: structuredClone(photo.library) } : {}),
-  ...(photo.layout ? { layout: structuredClone(photo.layout) } : {}),
+  ...structuredClone(keptOf(photo)),
 });
 
 function omit<T>(record: Record<string, T>, key: string): Record<string, T> {
@@ -302,14 +300,12 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     const photo = get().photos[photoId];
     if (!photo || !edit) return undefined;
     const before = snapshotOf(photo);
-    const { area, channels, library, layout, ...settled } = settle(photo, edit);
     const updated: Photo = {
       ...photo,
-      ...settled,
-      area,
-      channels,
-      library,
-      layout,
+      // What the edit leaves holds them, or they go.
+      area: undefined,
+      ...Object.fromEntries(KEPT.map((key) => [key, undefined])),
+      ...settle(photo, edit),
       updatedAt: Date.now(),
     };
     const after = snapshotOf(updated);
@@ -411,9 +407,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           groups,
           selection: validSelection(snapshot.selection, steps, groups),
           area: snapshot.area && structuredClone(snapshot.area),
-          channels: snapshot.channels && structuredClone(snapshot.channels),
-          library: snapshot.library && structuredClone(snapshot.library),
-          layout: snapshot.layout && structuredClone(snapshot.layout),
+          ...Object.fromEntries(KEPT.map((key) => [key, undefined])),
+          ...structuredClone(keptOf(snapshot)),
           updatedAt: Date.now(),
         },
       },

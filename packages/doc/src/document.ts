@@ -3,6 +3,7 @@ import type {
   CharacterStyle,
   Guide,
   ParagraphStyle,
+  Placement,
   SnapGrid,
   ToolRequest,
   Unit,
@@ -87,6 +88,26 @@ export type PhotoDocument = {
   library?: DocumentLibrary;
   /** Guides, the grid, units and resolution: how the canvas is measured. */
   layout?: DocumentLayout;
+  /** Layer comps: how the layers were, by name, to bring back. */
+  comps?: LayerComp[];
+};
+
+/**
+ * A layer comp (Photoshop's): how the layers were at one time, by name.
+ * It keeps which were shown, where they were and how they looked; it
+ * brings back those of them it `uses`. Layers made since are left alone.
+ */
+export type LayerComp = {
+  id: string;
+  name: string;
+  comment?: string;
+  uses: { visibility: boolean; position: boolean; appearance: boolean };
+  /** Shown or not, by step and layer (group) id. */
+  visibility: Record<string, boolean>;
+  /** Each step's box (`placement`, a layer's own too), by step id. */
+  position: Record<string, Placement>;
+  /** Each step's opacity, blend and layer style values, by step id. */
+  appearance: Record<string, Record<string, unknown>>;
 };
 
 /** A guide across the canvas, in its pixels. */

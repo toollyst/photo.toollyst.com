@@ -101,6 +101,13 @@ export {
   releaseClip,
 } from './clip';
 export {
+  applyComp,
+  type CompUses,
+  changeComp,
+  removeComp,
+  saveComp,
+} from './comps';
+export {
   type DocumentDiff,
   diffDocuments,
   type EditedStep,
@@ -119,6 +126,7 @@ export {
 export type {
   DocumentLayout,
   DocumentLibrary,
+  LayerComp,
   NamedStyle,
   PhotoDocument,
   PlacedGuide,
@@ -129,16 +137,18 @@ export type {
   Swatch,
 } from './document';
 export {
+  allKept,
   chained,
   type Edit,
+  KEPT,
+  type Kept,
+  type KeptKey,
+  keptOf,
   mixValues,
   photoFields,
   replaceStep,
   sameArea,
-  sameChannels,
   sameKept,
-  sameLayout,
-  sameLibrary,
   sameSteps,
   settle,
   validSelection,

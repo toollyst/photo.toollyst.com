@@ -37,6 +37,7 @@ import {
   openSvg,
   openWork,
   photoCollections,
+  photoDocument,
   photoMetadata,
   photoPorts,
   photoSnapshots,
@@ -148,17 +149,7 @@ const documentDeps: DocumentDeps = {
             width: photo.source.width,
             height: photo.source.height,
             frame: layerFrame(photo),
-            document: direct
-              ? {
-                  steps: photo.steps,
-                  groups: photo.groups,
-                  selection: photo.selection,
-                  ...(photo.area ? { area: photo.area } : {}),
-                  ...(photo.channels ? { channels: photo.channels } : {}),
-                  ...(photo.library ? { library: photo.library } : {}),
-                  ...(photo.layout ? { layout: photo.layout } : {}),
-                }
-              : seen.document,
+            document: direct ? photoDocument(photo) : seen.document,
             proposed: !direct && seen.proposed,
             ...failedSteps(id),
           },

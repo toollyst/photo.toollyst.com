@@ -25,6 +25,7 @@ export {
   openProject,
   type Photo,
   type PhotoResults,
+  photoDocument,
   photoPorts,
   projectFile,
   renderDocument,

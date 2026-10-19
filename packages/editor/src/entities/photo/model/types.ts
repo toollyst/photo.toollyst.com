@@ -1,6 +1,7 @@
 import type {
   DocumentLayout,
   DocumentLibrary,
+  LayerComp,
   PhotoDocument,
   PhotoInfo,
   SavedChannel,
@@ -43,6 +44,8 @@ export type Photo = {
   library?: DocumentLibrary;
   /** Guides, grid, units and resolution (`PhotoDocument.layout`). */
   layout?: DocumentLayout;
+  /** Layer comps (`PhotoDocument.comps`). */
+  comps?: LayerComp[];
   createdAt: number;
   updatedAt: number;
   /** Output restored from browser storage, shown until the steps rerun. */

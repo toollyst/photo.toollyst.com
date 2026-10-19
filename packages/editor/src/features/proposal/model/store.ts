@@ -1,6 +1,12 @@
-import { type Edit, type PhotoDocument, sameSteps, settle } from '@photo/doc';
+import {
+  allKept,
+  type Edit,
+  type PhotoDocument,
+  sameSteps,
+  settle,
+} from '@photo/doc';
 import { create } from 'zustand';
-import { usePhotoStore } from '../../../entities/photo';
+import { photoDocument, usePhotoStore } from '../../../entities/photo';
 
 /*
  * Changes an agent drafted and the person has not accepted yet. A proposal
@@ -31,15 +37,7 @@ type ProposalState = {
   discard: (photoId: string) => void;
 };
 
-const documentOf = (photo: PhotoDocument): PhotoDocument => ({
-  steps: photo.steps,
-  groups: photo.groups,
-  selection: photo.selection,
-  ...(photo.area ? { area: photo.area } : {}),
-  ...(photo.channels?.length ? { channels: photo.channels } : {}),
-  ...(photo.library ? { library: photo.library } : {}),
-  ...(photo.layout ? { layout: photo.layout } : {}),
-});
+const documentOf = photoDocument;
 
 /** What undo calls an accepted proposal. */
 const proposalLabel = ({ labels, by }: Proposal) =>
@@ -84,9 +82,7 @@ export const useProposalStore = create<ProposalState>()((set, get) => ({
             groups: proposal.draft.groups,
             selection: proposal.draft.selection,
             area: proposal.draft.area ?? null,
-            channels: proposal.draft.channels ?? [],
-            library: proposal.draft.library ?? {},
-            layout: proposal.draft.layout ?? {},
+            ...allKept(proposal.draft),
             result: undefined,
           }
         : null,
