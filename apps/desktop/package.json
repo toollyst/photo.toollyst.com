@@ -17,15 +17,16 @@
     "electron-updater": "6.8.9"
   },
   "devDependencies": {
-    "@photo/director-mcp-claude": "workspace:*",
     "@photo/config": "workspace:*",
     "@photo/director-mcp": "workspace:*",
+    "@photo/director-mcp-claude": "workspace:*",
     "@photo/director-mcp-http": "workspace:*",
     "@photo/distribution-desktop": "workspace:*",
     "@photo/editor": "workspace:*",
     "@photo/engine": "workspace:*",
     "@photo/platform": "workspace:*",
     "@photo/platform-desktop": "workspace:*",
+    "@photo/test-assets": "workspace:*",
     "@photo/ui": "workspace:*",
     "@playwright/test": "1.63.0",
     "@tailwindcss/postcss": "^4.3.3",

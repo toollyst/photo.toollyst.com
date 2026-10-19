@@ -1,0 +1,17 @@
+{
+  "name": "@photo/test-assets",
+  "private": true,
+  "type": "module",
+  "description": "Test images made in code (PNG, a HEIC header): the web and desktop E2E use the same ones, and no binary fixture is checked in. Node only.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*",
+    "@types/node": "^24.19.0"
+  }
+}

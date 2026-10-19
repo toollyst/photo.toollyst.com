@@ -122,6 +122,8 @@ export const ALLOWED = {
     'ui',
     'config',
   ],
+  // Test images made in code, for the E2E (§3).
+  'test-assets': ['config'],
   // Tests across packages (§3): every text the code says, in Korean.
   'test-locale': [
     'distribution-web',
@@ -144,7 +146,15 @@ export const ALLOWED = {
     'config',
   ],
   // The apps: the web's routes, and the desktop's window and main process.
-  web: ['distribution-web', 'editor', 'engine', 'engine-tools', 'site', 'ui'],
+  web: [
+    'distribution-web',
+    'editor',
+    'engine',
+    'engine-tools',
+    'site',
+    'ui',
+    'test-assets',
+  ],
   desktop: [
     'distribution-desktop',
     'director-mcp',
@@ -156,6 +166,7 @@ export const ALLOWED = {
     'platform-desktop',
     'ui',
     'config',
+    'test-assets',
   ],
 };
 
