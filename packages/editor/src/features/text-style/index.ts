@@ -1,4 +1,7 @@
 export {
+  deleteTextStyle,
+  putTextStyle,
+  saveTextStyle,
   styleTextParagraphs,
   styleTextRange,
   typeInText,

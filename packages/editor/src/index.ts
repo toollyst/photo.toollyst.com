@@ -171,11 +171,21 @@ export {
   ToolForm,
 } from './features/step-form';
 export {
+  deleteSwatch,
+  editSwatch,
+  newSwatch,
+  swatchOnLayers,
+  swatchOnLetters,
+} from './features/swatches';
+export {
   type ExposureMatch,
   matchTotalExposures,
   syncPhotoSettings,
 } from './features/sync-settings';
 export {
+  deleteTextStyle,
+  putTextStyle,
+  saveTextStyle,
   styleTextParagraphs,
   styleTextRange,
   typeInText,

@@ -1,8 +1,12 @@
 import {
+  applyTextStyle,
+  defineTextStyle,
   editText,
+  removeTextStyle,
   type StyleChange,
   styleParagraphs,
   styleText,
+  type TextStyleKind,
 } from '@photo/doc';
 import type { CharacterStyle, ParagraphStyle } from '@photo/engine';
 
@@ -59,6 +63,58 @@ export function typeInText(
       .getState()
       .edit(photoId, (photo) =>
         editText(photo, stepId, range.start, range.end, text),
+      ) === true
+  );
+}
+
+/*
+ * Photoshop's Character and Paragraph Styles: settings kept by name in the
+ * photo's document, which the letters or paragraphs they are put on follow.
+ */
+
+/** A named style made (no `id`) or redefined; its id. */
+export function saveTextStyle(
+  photoId: string,
+  kind: TextStyleKind,
+  given: { id?: string; name?: string; style: Record<string, unknown> },
+): string | null {
+  return (
+    usePhotoStore
+      .getState()
+      .edit(photoId, (photo) => defineTextStyle(photo, kind, given)) ?? null
+  );
+}
+
+/** A named style taken away, its letters keeping their look. */
+export function deleteTextStyle(
+  photoId: string,
+  kind: TextStyleKind,
+  id: string,
+): boolean {
+  return (
+    usePhotoStore
+      .getState()
+      .edit(photoId, (photo) => removeTextStyle(photo, kind, id)) === true
+  );
+}
+
+/**
+ * A named style on letter ranges (character) or paragraphs (paragraph) of
+ * a text; `clear` drops settings set there by hand (Clear Override).
+ */
+export function putTextStyle(
+  photoId: string,
+  stepId: string,
+  kind: TextStyleKind,
+  id: string,
+  at: { ranges?: Range[]; paragraphs?: number[] },
+  clear = false,
+): boolean {
+  return (
+    usePhotoStore
+      .getState()
+      .edit(photoId, (photo) =>
+        applyTextStyle(photo, stepId, kind, id, at, clear),
       ) === true
   );
 }

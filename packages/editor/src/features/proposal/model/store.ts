@@ -37,6 +37,7 @@ const documentOf = (photo: PhotoDocument): PhotoDocument => ({
   selection: photo.selection,
   ...(photo.area ? { area: photo.area } : {}),
   ...(photo.channels?.length ? { channels: photo.channels } : {}),
+  ...(photo.library ? { library: photo.library } : {}),
 });
 
 /** What undo calls an accepted proposal. */
@@ -83,6 +84,7 @@ export const useProposalStore = create<ProposalState>()((set, get) => ({
             selection: proposal.draft.selection,
             area: proposal.draft.area ?? null,
             channels: proposal.draft.channels ?? [],
+            library: proposal.draft.library ?? {},
             result: undefined,
           }
         : null,

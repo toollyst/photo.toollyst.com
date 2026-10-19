@@ -1,4 +1,5 @@
 import type {
+  DocumentLibrary,
   PhotoDocument,
   PhotoInfo,
   SavedChannel,
@@ -37,6 +38,8 @@ export type Photo = {
   area?: Area;
   /** Selections saved by name (`PhotoDocument.channels`). */
   channels?: SavedChannel[];
+  /** Swatches and named text styles (`PhotoDocument.library`). */
+  library?: DocumentLibrary;
   createdAt: number;
   updatedAt: number;
   /** Output restored from browser storage, shown until the steps rerun. */
