@@ -18,7 +18,10 @@ export function proofStep(
   return {
     toolId: 'layer:lut',
     values: {
-      lut: encodeLut((show === 'gamut' ? gamutLut : proofLut)(color)),
+      lut: {
+        name: show === 'gamut' ? 'Gamut warning' : 'Proof',
+        data: encodeLut((show === 'gamut' ? gamutLut : proofLut)(color)),
+      },
     },
   };
 }
