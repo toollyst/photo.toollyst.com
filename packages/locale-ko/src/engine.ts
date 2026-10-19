@@ -1656,4 +1656,9 @@ export const engine: Messages = {
     '다시 그릴 레이어의 stepId나 레이어 id입니다.',
   'Where the copy goes: the whole picture is where the original is.':
     '사본이 놓일 곳입니다. 그림 전체면 원본 자리입니다.',
+  Appearance: '모양',
+  'More fills and outlines on it, each with its own paint, opacity and blend mode, over its own or behind them; the top one is drawn last. Widths and moves are % of the photo’s shorter side.':
+    '칠과 윤곽선을 더 얹습니다. 저마다 색, 불투명도, 블렌드 모드가 있고 원래 것 위나 뒤에 놓입니다. 목록의 맨 위가 마지막에 그려집니다. 두께와 이동은 사진 짧은 변의 %입니다.',
+  'More fills and outlines on the letters, each with its own paint, opacity and blend mode, over its own or behind them; the top one is drawn last. Widths and moves are % of the font size.':
+    '글자에 칠과 윤곽선을 더 얹습니다. 저마다 색, 불투명도, 블렌드 모드가 있고 원래 것 위나 뒤에 놓입니다. 목록의 맨 위가 마지막에 그려집니다. 두께와 이동은 글자 크기의 %입니다.',
 };
