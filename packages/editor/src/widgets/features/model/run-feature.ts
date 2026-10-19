@@ -4,10 +4,12 @@ import {
   type AreaMask,
   type Arrangement,
   type ArrangeOptions,
+  addArtboard,
   addLiquifyStrokes,
   alignSteps,
   arrangeSteps,
   distortStep,
+  editArtboard,
   type FaceSettings,
   type FeatureTargets,
   type FlipAxis,
@@ -17,12 +19,15 @@ import {
   isLiquifyStep,
   LIQUIFY_TOOL,
   type PathPointEdit,
+  removeArtboard,
+  resizeCanvas,
   skewSteps,
   type TraceRequest,
   warpStep,
 } from '@photo/doc';
 import {
   type AreaShape,
+  type Artboard,
   type FormValues,
   layerKindOf,
   type PathOp,
@@ -82,6 +87,29 @@ export type FeatureInputs = {
   stamp: undefined;
   trace: TraceRequest;
   pen: { points: PathPoint[]; closed: boolean; color: string };
+  /**
+   * The canvas's size in pixels, the picture at `anchor` (the middle when
+   * left out: an `ANCHOR_OPTIONS` value), `color` in the new space.
+   */
+  'canvas-size': {
+    width: number;
+    height: number;
+    anchor?: string;
+    color?: string;
+  };
+  /** Its name, size (the last page's) and room from the others. */
+  'add-artboard':
+    | {
+        name?: string;
+        width?: number;
+        height?: number;
+        gap?: number;
+        background?: string;
+      }
+    | undefined;
+  /** Which page, by name or place from 0, and what changes. */
+  'change-artboard': { which: string | number; change: Partial<Artboard> };
+  'remove-artboard': { which: string | number };
   face: {
     face: number;
     set?: Partial<FaceSettings>;
@@ -202,6 +230,14 @@ const RUNNERS: Runners = {
   pen: ({ photo }, { points, closed, color }) =>
     drawPath(photo, points, closed, color),
   face: ({ photo }, change) => reshapeFace(photo.id, change),
+  'canvas-size': ({ photo }, size) =>
+    edit(photo.id, (now) => resizeCanvas(now, layerFrame(now), size)),
+  'add-artboard': ({ photo }, input) =>
+    edit(photo.id, (now) => addArtboard(now, layerFrame(now), input)),
+  'change-artboard': ({ photo }, { which, change }) =>
+    edit(photo.id, (now) => editArtboard(now, which, change)),
+  'remove-artboard': ({ photo }, { which }) =>
+    edit(photo.id, (now) => removeArtboard(now, which)),
   'select-rect': ({ photo }, { rect, change }) =>
     selectArea(photo.id, { kind: 'rect', rect }, change),
   'select-ellipse': ({ photo }, { rect, change }) =>

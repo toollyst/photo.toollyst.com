@@ -2,6 +2,8 @@ export { usePastePhotos } from './lib/use-paste-photos';
 export {
   CANVAS_PRESETS,
   type CanvasBackground,
+  type CanvasSpec,
+  canvasLayout,
   canvasProblem,
   MAX_CANVAS_SIDE,
   newCanvas,

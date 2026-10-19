@@ -22,6 +22,7 @@ import { usePicked } from '../../../features/edit-steps';
 import { msg, useT } from '../../../shared/i18n';
 
 import type { StageEdit } from '../lib/use-stage-edit';
+import { ArtboardFrames } from './artboard-frames';
 
 type StageHandlesProps = {
   photo: Photo;
@@ -86,6 +87,7 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
     composite,
     shownFrame,
     pickable,
+    artboards,
     group,
     moveTogether,
     startTogether,
@@ -101,6 +103,9 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
 
   return (
     <>
+      {artboards.length ? (
+        <ArtboardFrames boards={artboards} frame={shownFrame} />
+      ) : null}
       {pickable.length ? (
         <CanvasPicker
           items={pickable}

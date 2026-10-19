@@ -111,6 +111,8 @@ export { tracePhoto } from './features/image-trace';
 export {
   CANVAS_PRESETS,
   type CanvasBackground,
+  type CanvasSpec,
+  canvasLayout,
   canvasProblem,
   isPsdFile,
   MAX_CANVAS_SIDE,

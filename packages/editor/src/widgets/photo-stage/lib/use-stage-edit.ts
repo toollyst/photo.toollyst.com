@@ -1,8 +1,10 @@
 import {
+  artboardsOf,
   type GroupTransform,
   type PhotoDocument,
   placedBox,
   transformSteps,
+  zoneSpans,
 } from '@photo/doc';
 import {
   boxToImage,
@@ -208,7 +210,15 @@ export function useStageEdit(
     photo.steps.length && results?.output === undefined
       ? photo.firstLook
       : undefined;
+  // Files cut in a grid (a split); an artboard's file is named.
   const tiles = results?.tiles ?? [];
+  const split = tiles.length > 0 && tiles[0].name === undefined;
+  // The design's pages, over any picture of the finished canvas: after its
+  // canvas steps, and not while a frame is dragged over a step's input.
+  const artboards =
+    !overInput && shownIndex >= zoneSpans(photo).canvas[1] - 1
+      ? (artboardsOf(photo)?.boards ?? [])
+      : [];
   const pictureAspect = (photoId: string) => {
     const { photos, results: all } = usePhotoStore.getState();
     const other = photos[photoId];
@@ -221,7 +231,7 @@ export function useStageEdit(
     !overInput &&
     !editingMask &&
     !comparing &&
-    !tiles.length &&
+    !split &&
     shownIndex >= 0
       ? placedItems(photo, shownIndex, shownFrame, pictureAspect).filter(
           (item) =>
@@ -352,6 +362,8 @@ export function useStageEdit(
     /** Showing the first look: the frame's size isn't known yet. */
     firstLooking: !!firstLook,
     pickable,
+    /** The design's pages to frame over the picture, in its pixels. */
+    artboards,
     group,
     moveTogether,
     startTogether,

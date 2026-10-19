@@ -2,10 +2,11 @@ import { jobsOf, stepRefs } from '@photo/doc';
 import { type OutputReport, renderEngine } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { msg, translate } from '../../../shared/i18n';
-import { createImageAsset, type ImageAsset } from '../../../shared/lib/image';
+import { createImageAsset } from '../../../shared/lib/image';
 import { stepSummary } from '../lib/step-summary';
 
 import { usePhotoStore } from './store';
+import type { TileAsset } from './types';
 
 /*
  * Sends a photo's steps to the render worker and keeps the store in step with
@@ -157,14 +158,15 @@ async function run(photoId: string) {
             thumbBlob: report.thumb,
           })
         : null;
-    const tiles: ImageAsset[] = [];
+    const tiles: TileAsset[] = [];
     for (const tile of report?.tiles ?? []) {
+      const asset = await createImageAsset(tile.blob, {
+        width: tile.width,
+        height: tile.height,
+        thumbBlob: tile.thumb,
+      });
       tiles.push(
-        await createImageAsset(tile.blob, {
-          width: tile.width,
-          height: tile.height,
-          thumbBlob: tile.thumb,
-        }),
+        tile.name === undefined ? asset : { ...asset, name: tile.name },
       );
     }
     if (!current()) return;
