@@ -13,6 +13,7 @@ export {
   type PixelPart,
 } from './check/provider';
 export type {
+  AutoSyncing,
   DocumentDeps,
   Editing,
   Library,

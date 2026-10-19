@@ -6,6 +6,7 @@
 
 import type { ToolContext } from '@photo/director-mcp';
 import type {
+  AutoSync,
   Collection,
   Edit,
   FileMetadata,
@@ -237,10 +238,22 @@ export type Library = {
   ): Promise<{ id: string; open: boolean }>;
 };
 
+/**
+ * Lightroom's Auto Sync, a setting of the window, off until turned on:
+ * while on, each change to one photo's settings is made on others too.
+ */
+export type AutoSyncing = {
+  /** Auto Sync as it is; null when off. */
+  autoSync(context: ToolContext): AutoSync | null;
+  /** Turns it on as given, or off (null). */
+  setAutoSync(context: ToolContext, sync: AutoSync | null): void;
+};
+
 /** Everything the document's tools take from the window. */
 export type DocumentDeps = Editing &
   UndoHistory &
   PhotoOpening &
   RecentWorks &
   Library &
-  WindowPorts;
+  WindowPorts &
+  AutoSyncing;

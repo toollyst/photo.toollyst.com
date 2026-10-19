@@ -1,6 +1,7 @@
 // Changing what is on a photo: a step's values and props, hiding,
 // removing, moving (into and out of layers too), putting steps and layers
-// on one layer, copying a photo's layers to the others, and undo.
+// on one layer, copying a photo's layers or settings to the others (and
+// keeping them alike: sync.ts), and undo.
 
 import {
   type JsonObject,
@@ -29,9 +30,10 @@ import {
 import { fieldSpec, type Placement, placementExtras } from '@photo/engine';
 import { z } from 'zod';
 
-import type { Editing, UndoHistory } from './deps';
+import type { AutoSyncing, Editing, UndoHistory, WindowPorts } from './deps';
 import { editHelpers } from './hand-over';
-import { find, PhotoId, photoOf } from './target';
+import { matchExposures, SYNC_ACTIONS, startAutoSync, takenOf } from './sync';
+import { find, otherPhotos, PhotoId, photoOf } from './target';
 import { checked, checkedProps, toolOf, Values } from './values';
 
 /** The layer an edit just made and selected (its own step): its groupId. */
@@ -45,7 +47,9 @@ function madeLayer(photo: {
     : undefined;
 }
 
-export function changeTools(deps: Editing & UndoHistory): Tool[] {
+export function changeTools(
+  deps: Editing & UndoHistory & WindowPorts & AutoSyncing,
+): Tool[] {
   const { edit } = editHelpers(deps);
   return [
     tool({
@@ -274,7 +278,7 @@ export function changeTools(deps: Editing & UndoHistory): Tool[] {
       name: 'copy_to_all_photos',
       title: 'Use a photo’s layers on all photos',
       description:
-        'Puts a copy of every step of one photo on each of the other open photos (or those in `to`), in place of what they had, as "Use these layers on all photos" does. With `only`, syncs just those parts of its settings, as Lightroom’s Sync Settings: say white-balance and tone, never the crop; each part is set as the photo has it (reset where it has none), the rest kept. Steps that bring in other photos (a collage, a PDF’s pages) and a face’s points are not copied. Each photo gets it as its own change (one undo).',
+        'Puts a copy of every step of one photo on each of the other open photos (or those in `to`), in place of what they had, as "Use these layers on all photos" does. With `only`, syncs just those parts of its settings, as Lightroom’s Sync Settings: say white-balance and tone, never the crop; each part is set as the photo has it (reset where it has none), the rest kept. Steps that bring in other photos (a collage, a PDF’s pages) and a face’s points are not copied. Each photo gets it as its own change (one undo). `action` match_exposures instead sets their exposure (Adjust’s) so each comes out as bright as this photo, measured on the pictures, as Lightroom’s Match Total Exposures; auto_sync_on turns on Auto Sync (needs permission to make changes): until auto_sync_off, each change to this photo’s own settings (not its layers; `only` those parts) is made on them too.',
       scope: 'propose',
       readOnly: false,
       destructive: true,
@@ -297,40 +301,40 @@ export function changeTools(deps: Editing & UndoHistory): Tool[] {
             .describe(
               'The parts to sync (layers: what is on layers; the rest are the photo’s own settings); null copies every step.',
             ),
+          action: z
+            .enum(SYNC_ACTIONS)
+            .nullable()
+            .default(null)
+            .describe('null copies; or keep the photos alike.'),
         })
         .describe('The photo whose layers to copy, to which, and what.'),
-      run: async ({ photoId, to, only }, context) => {
-        const { photo, others } = photoOf(deps, context, photoId);
-        const targets = to ?? others;
-        const unknown = targets.filter(
-          (id) => id !== photo.id && !others.includes(id),
-        );
-        if (unknown.length) {
-          throw new Error(
-            `There is no open photo ${unknown.join(', ')}. list_photos lists them.`,
-          );
+      run: async ({ photoId, to, only, action }, context) => {
+        if (action === 'auto_sync_off') {
+          deps.setAutoSync(context, null);
+          return jsonResult({ autoSync: null });
         }
-        if (!targets.some((id) => id !== photo.id)) {
-          throw new Error(
-            'Only one photo is open: there is nothing to copy to.',
-          );
+        const { photo, others } = photoOf(deps, context, photoId);
+        const targets = otherPhotos(photo.id, others, to);
+        if (action === 'auto_sync_on') {
+          return jsonResult({
+            autoSync: startAutoSync(deps, context, photo, to && targets, only),
+          });
+        }
+        if (action === 'match_exposures') {
+          return jsonResult({
+            to: photo.id,
+            photos: await matchExposures(deps, edit, context, photo, targets),
+          });
         }
         const results: JsonObject[] = [];
         for (const other of targets) {
-          if (other === photo.id) continue;
           const result = await edit(context, other, (target) =>
             only
               ? syncSettings(target, photo.document, only, photo.name)
               : copySteps(photo.document, photo.name),
           );
           // Whether each took it; what every photo now holds is the same.
-          const { changed, proposed } = (result.structuredContent ??
-            {}) as JsonObject;
-          results.push({
-            photoId: other,
-            changed: changed ?? false,
-            proposed: proposed ?? false,
-          });
+          results.push({ photoId: other, ...takenOf(result) });
         }
         return jsonResult({ from: photo.id, photos: results });
       },

@@ -163,6 +163,8 @@ export const FEATURE_TOOLS: Record<string, string> = {
   merge: 'layer',
   'copy-to-all': 'copy_to_all_photos',
   'sync-settings': 'copy_to_all_photos',
+  'match-exposure': 'copy_to_all_photos',
+  'auto-sync': 'copy_to_all_photos',
   'export-all': 'export',
   'layer:clone': 'retouch',
   'layer:heal': 'retouch',
