@@ -328,6 +328,12 @@ const LOOKS: Partial<Record<string, Look>> = {
       t(optionLabel(layerSpecs.repeat.props.mode, values.mode)),
   },
   calibration: { name: 'Calibration', icon: FlaskConicalIcon },
+  'convert-profile': {
+    name: 'Convert to profile',
+    icon: PaletteIcon,
+    lead: (values, t) =>
+      t(optionLabel(layerSpecs['convert-profile'].props.space, values.space)),
+  },
   displace: { name: 'Displace', icon: VibrateIcon },
   offset: { name: 'Offset', icon: ArrowRightLeftIcon },
   shear: { name: 'Shear', icon: WaypointsIcon },

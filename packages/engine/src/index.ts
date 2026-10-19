@@ -13,6 +13,7 @@
 export { encodeApng } from './codecs/apng';
 export { densityOf, withDensity } from './codecs/density';
 export { encodeGif } from './codecs/gif';
+export { withIcc } from './codecs/icc-embed';
 export {
   type PsdChannel,
   type PsdPlanes,
@@ -54,7 +55,11 @@ export {
   rgbProfile,
   srgbProfile,
 } from './color/profiles';
-export { inkToRgb, separatePixels } from './color/separation';
+export {
+  convertRgbPixels,
+  inkToRgb,
+  separatePixels,
+} from './color/separation';
 export {
   type ColorSettings,
   cmykOf,

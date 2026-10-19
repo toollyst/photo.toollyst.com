@@ -17,6 +17,7 @@ import { collage } from './collage/spec';
 import { colorBalance } from './color-balance/spec';
 import { colorGrading } from './color-grading/spec';
 import { contentAwareScale } from './content-aware-scale/spec';
+import { convertProfile } from './convert-profile/spec';
 import { crop } from './crop/spec';
 import { curve } from './curve/spec';
 import { custom } from './custom/spec';
@@ -128,6 +129,7 @@ export const layerSpecs = {
   'channel-mixer': channelMixer,
   'apply-image': applyImage,
   calibration,
+  'convert-profile': convertProfile,
   displace,
   offset,
   shear,

@@ -1,9 +1,15 @@
-import { type ColorProfile, colorProfile } from './icc';
+import { type ColorProfile, colorProfile, type Intent } from './icc';
 import { readIcc, writeIcc } from './icc-file';
 import { cmykProfile } from './ink';
-import { srgbProfile } from './profiles';
+import { type RgbSpaceId, rgbProfile, srgbProfile } from './profiles';
 import { type ColorSettings, resolveColor } from './settings';
-import { type BakedRgb, bakeRgb, colorTransform, readBaked } from './transform';
+import {
+  applyBakedRgb,
+  type BakedRgb,
+  bakeRgb,
+  colorTransform,
+  readBaked,
+} from './transform';
 
 /*
  * Pictures to ink and back. Separating: RGB pixels to the CMYK the
@@ -11,8 +17,30 @@ import { type BakedRgb, bakeRgb, colorTransform, readBaked } from './transform';
  * compensation), with that press's profile to embed, as Photoshop's
  * Mode › CMYK. Showing: CMYK pixels through their profile (or the default
  * press) on screen, relative colorimetric with black point compensation,
- * Photoshop's defaults. Both bake the conversion into tables once. Pure.
+ * Photoshop's defaults. Converting: RGB pixels as another RGB space's
+ * numbers (Convert to Profile). All bake the conversion into tables once.
+ * Pure.
  */
+
+const conversions = new Map<string, BakedRgb>();
+
+/** RGBA pixels (sRGB) as `space`'s numbers, in place, alpha kept. */
+export function convertRgbPixels(
+  pixels: Uint8ClampedArray,
+  space: RgbSpaceId,
+  options: { intent: Intent; blackPoint: boolean },
+) {
+  const key = JSON.stringify([space, options.intent, options.blackPoint]);
+  let table = conversions.get(key);
+  if (!table) {
+    table = bakeRgb(
+      colorTransform(srgbProfile(), rgbProfile(space), options),
+      3,
+    );
+    conversions.set(key, table);
+  }
+  applyBakedRgb(pixels, table);
+}
 
 const separations = new Map<string, { table: BakedRgb; icc: Uint8Array }>();
 

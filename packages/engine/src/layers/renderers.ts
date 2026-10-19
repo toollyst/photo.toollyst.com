@@ -17,6 +17,7 @@ import { renderCollage } from './collage/render';
 import { renderColorBalance } from './color-balance/render';
 import { renderColorGrading } from './color-grading/render';
 import { renderContentAwareScale } from './content-aware-scale/render';
+import { renderConvertProfile } from './convert-profile/render';
 import { renderCrop } from './crop/render';
 import { renderCurve } from './curve/render';
 import { renderCustom } from './custom/render';
@@ -127,6 +128,7 @@ export const renderers: {
   'channel-mixer': renderChannelMixer,
   'apply-image': renderApplyImage,
   calibration: renderCalibration,
+  'convert-profile': renderConvertProfile,
   displace: renderDisplace,
   offset: renderOffset,
   shear: renderShear,

@@ -1694,6 +1694,18 @@ export const engine: Messages = {
     '패턴을 옮깁니다. 한 번 반복되는 크기에 대한 %입니다.',
   'Apply image': '이미지 적용',
   Calibration: '카메라 보정',
+  'Convert to profile': '프로파일로 변환',
+  'Photoshop’s Convert to Profile: the picture’s colors as another RGB space’s numbers, for a file tagged with that profile (Export does). Untagged on screen they look off.':
+    '포토샵의 프로파일로 변환: 그림의 색을 다른 RGB 공간의 숫자로 바꿉니다. 그 프로파일이 들어간 파일을 위한 것이고(내보내기가 넣음), 프로파일 없이 화면에서 보면 색이 다르게 보입니다.',
+  sRGB: 'sRGB',
+  'Display P3': 'Display P3',
+  'Adobe RGB (1998)': 'Adobe RGB (1998)',
+  'ProPhoto RGB': 'ProPhoto RGB',
+  Intent: '렌더링 의도',
+  Perceptual: '지각적',
+  'Relative colorimetric': '상대 색도계',
+  'Absolute colorimetric': '절대 색도계',
+  'Black point compensation': '검정점 보정',
   Displace: '변위',
   'Photoshop’s Displace: moves each pixel by another photo’s light (a displacement map), its red across and its green down; middle gray stays. Bends a picture over folds or a texture.':
     '포토샵의 변위입니다. 다른 사진(변위 맵)의 밝기만큼 픽셀을 옮깁니다. 빨강은 가로, 초록은 세로로 옮기고 중간 회색은 그대로입니다. 주름이나 질감을 따라 그림을 휘게 합니다.',
