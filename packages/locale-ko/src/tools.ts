@@ -233,6 +233,7 @@ export const tools: Messages = {
   'Pattern fill': '패턴 채우기',
   Pattern: '패턴',
   'Apply image': '이미지 적용',
+  Calibration: '카메라 보정',
   Transparency: '투명도',
   Repeat: '반복',
   Instance: '인스턴스',

@@ -7,6 +7,7 @@ import { blackWhite } from './black-white/spec';
 import { blur } from './blur/spec';
 import { board } from './board/spec';
 import { border } from './border/spec';
+import { calibration } from './calibration/spec';
 import { canvas } from './canvas/spec';
 import { channelMixer } from './channel-mixer/spec';
 import { clone } from './clone/spec';
@@ -113,6 +114,7 @@ export const layerSpecs = {
   'photo-filter': photoFilter,
   'channel-mixer': channelMixer,
   'apply-image': applyImage,
+  calibration,
   'black-white': blackWhite,
   'selective-color': selectiveColor,
   filter,

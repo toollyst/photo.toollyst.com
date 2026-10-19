@@ -1454,6 +1454,30 @@ export const engine: Messages = {
   'Moves the pattern, as % of one repeat.':
     '패턴을 옮깁니다. 한 번 반복되는 크기에 대한 %입니다.',
   'Apply image': '이미지 적용',
+  Calibration: '카메라 보정',
+  'Lightroom’s camera calibration: moves the red, green and blue primaries every color is made of, and tints the shadows. White stays white.':
+    '라이트룸의 카메라 보정입니다. 모든 색을 이루는 빨강·초록·파랑 원색을 옮기고 어두운 영역에 색조를 더합니다. 흰색은 그대로입니다.',
+  'Shadows tint': '어두운 영역 색조',
+  'Green to the left, magenta to the right, most in the darkest parts.':
+    '왼쪽은 초록, 오른쪽은 마젠타입니다. 가장 어두운 곳에 가장 강하게 듭니다.',
+  'Red primary hue': '빨강 원색 색조',
+  'Turns reds toward magenta (left) or orange (right), and every color with red in it.':
+    '빨강과 빨강이 섞인 모든 색을 마젠타(왼쪽)나 주황(오른쪽) 쪽으로 돌립니다.',
+  'Red primary saturation': '빨강 원색 채도',
+  'Makes the red in every color weaker or stronger.':
+    '모든 색에 든 빨강을 약하게 하거나 강하게 합니다.',
+  'Green primary hue': '초록 원색 색조',
+  'Turns greens toward yellow (left) or cyan (right).':
+    '초록을 노랑(왼쪽)이나 시안(오른쪽) 쪽으로 돌립니다.',
+  'Green primary saturation': '초록 원색 채도',
+  'Makes the green in every color weaker or stronger.':
+    '모든 색에 든 초록을 약하게 하거나 강하게 합니다.',
+  'Blue primary hue': '파랑 원색 색조',
+  'Turns blues toward cyan (left) or purple (right).':
+    '파랑을 시안(왼쪽)이나 보라(오른쪽) 쪽으로 돌립니다.',
+  'Blue primary saturation': '파랑 원색 채도',
+  'Makes the blue in every color weaker or stronger.':
+    '모든 색에 든 파랑을 약하게 하거나 강하게 합니다.',
   'Blends a channel of this picture, or of another open photo, onto it, as Photoshop’s Apply Image does: the blue channel multiplied in to darken a sky, another photo’s gray as a texture. Its blend mode and opacity say how.':
     '포토샵의 이미지 적용처럼 이 그림이나 열린 다른 사진의 채널을 이 그림에 섞습니다. 파랑 채널을 곱하기로 섞어 하늘을 어둡게 하거나 다른 사진의 회색을 질감으로 씁니다. 섞는 방법은 블렌드 모드와 불투명도가 정합니다.',
   Source: '소스',

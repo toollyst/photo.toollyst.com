@@ -7,6 +7,7 @@ import { renderBlackWhite } from './black-white/render';
 import { renderBlur } from './blur/render';
 import { renderBoard } from './board/render';
 import { renderBorder } from './border/render';
+import { renderCalibration } from './calibration/render';
 import { renderCanvas } from './canvas/render';
 import { renderChannelMixer } from './channel-mixer/render';
 import { renderClone } from './clone/render';
@@ -112,6 +113,7 @@ export const renderers: {
   'photo-filter': renderPhotoFilter,
   'channel-mixer': renderChannelMixer,
   'apply-image': renderApplyImage,
+  calibration: renderCalibration,
   'black-white': renderBlackWhite,
   'selective-color': renderSelectiveColor,
   gradient: renderGradient,

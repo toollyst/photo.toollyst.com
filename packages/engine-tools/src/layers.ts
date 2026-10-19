@@ -35,6 +35,7 @@ import {
   ExpandIcon,
   FileSlidersIcon,
   FilterIcon,
+  FlaskConicalIcon,
   FocusIcon,
   GalleryHorizontalEndIcon,
   GalleryHorizontalIcon,
@@ -287,6 +288,7 @@ const LOOKS: Partial<Record<string, Look>> = {
     lead: (values, t) =>
       t(optionLabel(layerSpecs.repeat.props.mode, values.mode)),
   },
+  calibration: { name: 'Calibration', icon: FlaskConicalIcon },
   'apply-image': {
     name: 'Apply image',
     icon: Layers2Icon,
@@ -442,6 +444,7 @@ export const layerMenu: {
       choice('photo-filter'),
       choice('channel-mixer'),
       choice('apply-image'),
+      choice('calibration'),
       choice('black-white'),
       choice('selective-color'),
       choice('filter'),
