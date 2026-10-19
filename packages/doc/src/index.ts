@@ -459,6 +459,7 @@ export {
 } from './svg-import';
 export {
   addSwatch,
+  addSwatches,
   applySwatch,
   applySwatchToText,
   changeSwatch,

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
   addSwatch,
+  addSwatches,
   applySwatch,
   applySwatchToText,
   applyTextStyle,
@@ -248,5 +249,31 @@ describe('named text styles', () => {
     expect(readDocument({ ...savedDocument(EMPTY), version: 5 })).toEqual(
       EMPTY,
     );
+  });
+});
+
+describe('swatches from a file', () => {
+  test('come in after those there, once, as one undo', () => {
+    const one = after(
+      EMPTY,
+      addSwatch(EMPTY, { name: 'Red', color: '#ff0000' }),
+    );
+    const edit = addSwatches(one, [
+      { name: 'Red', color: '#FF0000' },
+      { name: 'Ink', color: '#112233', global: true },
+      { name: '', color: '#00ff00' },
+      { name: 'Bad', color: 'red' },
+    ]);
+    expect(edit?.label).toBe('Add swatches');
+    const made = after(one, edit);
+    expect(
+      made.library?.swatches?.map((s) => [s.name, s.color, s.global]),
+    ).toEqual([
+      ['Red', '#ff0000', false],
+      ['Ink', '#112233', true],
+      ['#00ff00', '#00ff00', false],
+    ]);
+    expect(edit?.result).toHaveLength(2);
+    expect(addSwatches(made, [{ name: 'Ink', color: '#112233' }])).toBeNull();
   });
 });

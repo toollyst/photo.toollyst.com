@@ -58,6 +58,41 @@ export function addSwatch(
 }
 
 /**
+ * Swatches from a file (Adobe Swatch Exchange, Photoshop swatches), after
+ * those the photo has, as one undo; one it has already (the same name and
+ * color) is not added twice. The result is the new ones' ids; null when
+ * all are there.
+ */
+export function addSwatches(
+  photo: PhotoDocument,
+  swatches: readonly { name: string; color: string; global?: boolean }[],
+): Edit<string[]> | null {
+  const kept = [...swatchesOf(photo)];
+  const ids: string[] = [];
+  for (const swatch of swatches) {
+    const color = swatch.color.toLowerCase();
+    const name = swatch.name || color;
+    if (
+      !/^#[0-9a-f]{6}$/.test(color) ||
+      kept.some((each) => each.name === name && each.color === color)
+    ) {
+      continue;
+    }
+    const id = crypto.randomUUID();
+    ids.push(id);
+    kept.push({ id, name, color, global: swatch.global === true });
+  }
+  if (!ids.length) return null;
+  return {
+    label: 'Add swatches',
+    steps: photo.steps,
+    selection: photo.selection,
+    library: withSwatches(photo, kept),
+    result: ids,
+  };
+}
+
+/**
  * The steps with what follows swatch `id` given its new color (or let go
  * when `color` is null): values and letters still its old color change,
  * those changed by hand since stop following.
