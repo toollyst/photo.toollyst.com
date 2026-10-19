@@ -80,7 +80,7 @@ desktop을 "Claude로 다루는 포토샵 + 일러스트레이터 + 라이트룸
 | 배치 | ~~안내선·격자, 스마트 가이드(다른 것의 가장자리·가운데·같은 간격에 붙기)~~ 됨(2026-10-19, 문서의 `layout`, `core/snap.ts`, 무대의 끌기가 붙고 선을 보임, MCP `guides`; 안내선을 끌어 만드는 화면은 아직) | △ | F6 |
 | 만들기 | ~~셰이프 빌더~~ 됨(`shape_builder`: 겹친 곳으로 나눈 뒤 획이 지나는 곳을 합치고 누른 곳을 지움), ~~블렌드(모양 사이 단계)~~ 됨(`blend`, 정한 단계 수), 블롭 브러시·연필(그린 것을 경로로), ~~이미지 추적(벡터화)~~ 됨(`trace`) | △ | F9·F11 |
 | 교환 | PDF 가져오기(벡터·글자·그림을 레이어로), SVG 가져오기 마저(마스크·필터·패턴), 대지마다 여러 크기 한 번에 내보내기 | △ | F11 |
-| 왜곡·효과 | ~~엔벨로프 왜곡(스타일로·메시로, 벡터 그대로), 벡터 효과(경로 이동·거칠게·지그재그·오목과 볼록·비틀기·둥근 모서리·변형과 복사본), 모양 확장~~ 됨(2026-10-19, 도형·경로의 `effects`·`warp`·`warpMesh`, 글자는 스타일로; 캔버스·SVG·벡터 PDF·Outline stroke가 같게, Expand는 `doc`의 `expandAppearance`·MCP `path_ops`의 `expand`, 화면은 아직). 둘러싸기를 다른 모양으로(Make with Top Object), 글자의 메시 둘러싸기, 효과가 획까지 휘는 것(Distort Appearance), 원근 격자, 그래픽 스타일 | △ | F5·F6 |
+| 왜곡·효과 | ~~엔벨로프 왜곡(스타일로·메시로, 벡터 그대로), 벡터 효과(경로 이동·거칠게·지그재그·오목과 볼록·비틀기·둥근 모서리·변형과 복사본), 모양 확장~~ 됨(2026-10-19, 도형·경로의 `effects`·`warp`·`warpMesh`, 글자는 스타일로; 캔버스·SVG·벡터 PDF·Outline stroke가 같게, Expand는 `doc`의 `expandAppearance`·MCP `path_ops`의 `expand`, 화면은 아직). ~~글자의 메시 둘러싸기, 원근 격자(1·2·3점, 면에 붙이기·떼기)~~ 됨(2026-10-20, `layout.perspective`·`attachToPlane`, 원근 둘러싸기 `warp: 'perspective'`, MCP `guides`의 `perspective`·`reshape`의 `plane`, 화면은 아직). 둘러싸기를 다른 모양으로(Make with Top Object), 효과가 획까지 휘는 것(Distort Appearance), 그래픽 스타일 | △ | F5·F6 |
 | 색 다루기 | 라이브 페인트(겹친 칸마다 칠), ~~다시 칠하기(Recolor: 색을 다른 색으로·색조 돌리기), 반복(방사·격자·거울)~~ 됨(`recolor`, `repeat`) | △ | F6·F9 |
 | 그 밖 | 그래프, 심볼 뿌리기, 3D·재질 | ✗ | F12·F13 |
 
