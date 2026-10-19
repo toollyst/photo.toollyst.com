@@ -6,6 +6,7 @@
 import { type JsonObject, type Tool, tool } from '@photo/director-mcp';
 import {
   addSwatch,
+  addSwatches,
   applySwatch,
   applySwatchToText,
   applyTextStyle,
@@ -16,6 +17,7 @@ import {
   removeSwatch,
   removeTextStyle,
 } from '@photo/doc';
+import { readSwatchFile } from '@photo/engine';
 import { z } from 'zod';
 
 import { CharacterStyleInput, ParagraphStyleInput } from '../schema';
@@ -31,7 +33,7 @@ export function swatchTools(deps: Editing): Tool[] {
       name: 'swatches',
       title: 'Swatches, styles',
       description:
-        'The photo’s swatches and named text styles (get_photo’s `library`). "set" adds one (`id` null) or changes it (`name`, `swatch`, `style`): a global swatch’s new color, a style’s new settings, reach what follows it unless set otherwise by hand. "remove" lets what followed keep its look. "apply": a swatch on layers `to.layers` (their fill or color, or `to.key`), or on letters of `to.stepId` chosen as text_style chooses; a style on letters or paragraphs of `to.stepId` (`to.clear` drops settings set by hand). Returns `id` on "set".',
+        'The photo’s swatches and named text styles (get_photo’s `library`). "set" adds one (`id` null) or changes it (`name`, `swatch`, `style`): a global swatch’s new color, a style’s new settings, reach what follows it unless set otherwise by hand. "remove" lets what followed keep its look. "apply": a swatch on layers `to.layers` (their fill or color, or `to.key`), or on letters of `to.stepId` chosen as text_style chooses; a style on letters or paragraphs of `to.stepId` (`to.clear` drops settings set by hand). Returns `id` on "set" (`ids` from a file).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -48,6 +50,10 @@ export function swatchTools(deps: Editing): Tool[] {
                 .boolean()
                 .optional()
                 .describe('Followed where applied.'),
+              file: z
+                .string()
+                .optional()
+                .describe('An .ase or .aco file, base64: adds its swatches.'),
             })
             .nullable()
             .describe('"set" on a swatch.'),
@@ -88,6 +94,15 @@ export function swatchTools(deps: Editing): Tool[] {
         const make = (now: PhotoDocument): Edit<unknown> | null => {
           if (kind === 'swatch') {
             if (action === 'set') {
+              if (!id && swatch.file) {
+                const read = readSwatchFile(
+                  Uint8Array.from(atob(swatch.file.replace(/\s+/g, '')), (c) =>
+                    c.charCodeAt(0),
+                  ),
+                );
+                if (!read) throw new Error('It is not an .ase or .aco file.');
+                return addSwatches(now, read);
+              }
               if (!id) {
                 if (!swatch.color) throw new Error('A swatch takes a color.');
                 return addSwatch(now, {
@@ -156,9 +171,11 @@ export function swatchTools(deps: Editing): Tool[] {
           input.photoId,
           make,
           (_after, made): JsonObject =>
-            action === 'set'
-              ? { id: typeof made.result === 'string' ? made.result : id }
-              : {},
+            action !== 'set'
+              ? {}
+              : Array.isArray(made.result)
+                ? { ids: made.result as string[] }
+                : { id: typeof made.result === 'string' ? made.result : id },
           { unchanged: 'Nothing changed: no such one, or set so already.' },
         );
       },

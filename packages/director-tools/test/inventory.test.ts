@@ -457,7 +457,13 @@ const CAPABILITIES: {
       '"apply"',
       'global',
       'clear',
+      'file',
     ],
+  },
+  {
+    what: 'swatches saved as Adobe Swatch Exchange',
+    tool: 'export',
+    names: ['"ase"'],
   },
   {
     what: 'the canvas’s size, what is on it kept in place',

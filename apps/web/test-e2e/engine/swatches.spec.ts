@@ -4,8 +4,11 @@ import {
   box,
   call,
   colorsAt,
+  exported,
   near,
   newCanvas,
+  paste,
+  photoOf,
   setValues,
   start,
   undo,
@@ -128,4 +131,58 @@ test('a character style redefined restyles the letters that follow it', async ({
   expect(
     (photo.library as { characterStyles: unknown }).characterStyles,
   ).toEqual([{ id: style.id, name: 'Accent', style: { color: '#0000ff' } }]);
+});
+
+test('swatches go out as an .ase file and come in from one, by the tool or pasted', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 100, 100, '#ffffff');
+  for (const [name, color, global] of [
+    ['Brand', '#e6001e', true],
+    ['Paper', '#fafafa', false],
+  ] as const) {
+    await call(page, 'swatches', {
+      ...BLANK,
+      kind: 'swatch',
+      action: 'set',
+      name,
+      swatch: { color, global },
+    });
+  }
+  const file = await exported(page, { format: 'ase' });
+  expect(file.name).toMatch(/\.ase$/);
+  expect(file.bytes.subarray(0, 4).toString()).toBe('ASEF');
+
+  type Swatch = { name: string; color: string; global: boolean };
+  const swatchesOf = async () => {
+    const { library } = (await photoOf(page)) as {
+      library?: { swatches?: Swatch[] };
+    };
+    return library?.swatches?.map(({ name, color, global }) => [
+      name,
+      color,
+      global,
+    ]);
+  };
+  await newCanvas(page, 100, 100, '#ffffff');
+  const made = await call(page, 'swatches', {
+    ...BLANK,
+    kind: 'swatch',
+    action: 'set',
+    swatch: { file: file.base64 },
+  });
+  expect(made.ids).toHaveLength(2);
+  expect(await swatchesOf()).toEqual([
+    ['Brand', '#e6001e', true],
+    ['Paper', '#fafafa', false],
+  ]);
+
+  // Pasted (or dropped) on another photo, the file adds them too.
+  await newCanvas(page, 100, 100, '#ffffff');
+  await paste(page, [{ name: 'brand.ase', mimeType: '', buffer: file.bytes }]);
+  await expect.poll(swatchesOf).toEqual([
+    ['Brand', '#e6001e', true],
+    ['Paper', '#fafafa', false],
+  ]);
 });

@@ -1,3 +1,4 @@
+import { writeAse } from '@photo/engine';
 import { describe, expect, test } from 'vitest';
 
 import { createMemoryWindow, type MemoryWindow } from '../testing';
@@ -182,5 +183,35 @@ describe('swatches', () => {
     expect(photo.data.library.swatches).toEqual([
       { id: swatchId, name: 'Brand', color: '#0000ff', global: true },
     ]);
+  });
+
+  test('a swatch file’s swatches come in', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:shape',
+      values: null,
+      layerId: null,
+    });
+    const file = writeAse([
+      { name: 'Ink', color: '#112233', global: true },
+      { name: 'Paper', color: '#fafafa', global: false },
+    ]);
+    const made = await call('swatches', {
+      photoId: null,
+      kind: 'swatch',
+      action: 'set',
+      id: null,
+      name: null,
+      swatch: { file: btoa(String.fromCharCode(...file)) },
+      style: null,
+      to: null,
+    });
+    expect(made.data.ids).toHaveLength(2);
+    const photo = await call('get_photo', { photoId: null, detail: null });
+    expect(
+      photo.data.library.swatches.map((s: { name: string }) => s.name),
+    ).toEqual(['Ink', 'Paper']);
   });
 });

@@ -242,6 +242,7 @@ export async function exported(
       | 'gif'
       | 'apng'
       | 'comps'
+      | 'ase'
       | null;
   } = {},
 ): Promise<Exported> {
