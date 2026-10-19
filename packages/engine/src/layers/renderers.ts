@@ -60,6 +60,7 @@ import { renderMixer } from './mixer/render';
 import { renderOffset } from './offset/render';
 import { renderPaint } from './paint/render';
 import { renderPanorama } from './panorama/render';
+import { renderPatch } from './patch/render';
 import { renderPath } from './path/render';
 import { renderPattern } from './pattern/render';
 import { renderPdf } from './pdf/render';
@@ -160,6 +161,7 @@ export const renderers: {
   clone: renderClone,
   heal: renderHeal,
   inpaint: renderInpaint,
+  patch: renderPatch,
   dodge: renderDodge,
   denoise: renderDenoise,
   sharpen: renderSharpen,

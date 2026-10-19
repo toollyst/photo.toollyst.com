@@ -59,6 +59,7 @@ import { mixer } from './mixer/spec';
 import { offset } from './offset/spec';
 import { paint } from './paint/spec';
 import { panorama } from './panorama/spec';
+import { patch } from './patch/spec';
 import { path } from './path/spec';
 import { pattern } from './pattern/spec';
 import { pdf } from './pdf/spec';
@@ -154,6 +155,7 @@ export const layerSpecs = {
   clone,
   heal,
   inpaint,
+  patch,
   dodge,
   denoise,
   sharpen,

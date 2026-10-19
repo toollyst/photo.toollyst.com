@@ -57,6 +57,12 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
    * blend mode. Blend modes then touch only the overlay.
    */
   overlay?: boolean;
+  /**
+   * The renderer reads the layer's mask itself and draws past it (the patch
+   * that also fills where a thing was moved from): the engine then puts the
+   * overlay on with its opacity and blend, but not the mask.
+   */
+  ownMask?: true;
   /** A pixel layer's own default blend mode, when it is not Normal. */
   blendDefault?: (typeof BLEND_MODES)[number]['value'];
   /**

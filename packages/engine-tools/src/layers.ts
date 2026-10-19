@@ -217,6 +217,12 @@ const LOOKS: Partial<Record<string, Look>> = {
     lead: (values, t) =>
       values.mask === 'none' ? t('No area yet') : t('Filled from around'),
   },
+  patch: {
+    name: 'Patch',
+    icon: BandageIcon,
+    lead: (values, t) =>
+      values.mask === 'none' ? t('No area yet') : t('Patched from elsewhere'),
+  },
   dodge: {
     name: 'Dodge & burn',
     icon: SunMoonIcon,

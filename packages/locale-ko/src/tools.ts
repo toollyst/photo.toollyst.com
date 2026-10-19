@@ -154,6 +154,7 @@ export const tools: Messages = {
   'No text yet': '텍스트 없음',
   'No area yet': '영역 없음',
   'Filled from around': '주변으로 채움',
+  'Patched from elsewhere': '다른 곳으로 덮음',
 
   Layer: '레이어',
   Paint: '페인트',

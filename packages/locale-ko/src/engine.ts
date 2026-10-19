@@ -576,6 +576,24 @@ export const engine: Messages = {
     '채우기가 질감을 가져오는 범위이며, 영역 크기의 배수입니다.',
   'Another number gives another fill.': '숫자를 바꾸면 다르게 채웁니다.',
   'Filling the area…': '영역 채우는 중…',
+  // patch
+  Patch: '패치',
+  'Patches the masked area with the picture from elsewhere, or moves or copies what is in it, matched to where it lands.':
+    '마스크 영역을 다른 곳의 그림으로 덮거나, 그 안의 것을 옮기거나 복사하고 놓인 자리에 맞춥니다.',
+  Do: '할 일',
+  'Patch from elsewhere': '다른 곳으로 덮기',
+  'Move it': '옮기기',
+  'Copy it': '복사하기',
+  'Patch: how far right the picture comes from. Move or copy: how far right it goes. Left below 0; a share of the shorter side.':
+    '덮기: 그림을 가져올 곳이 오른쪽으로 얼마나 떨어졌는지. 옮기기·복사하기: 오른쪽으로 얼마나 보낼지. 0보다 작으면 왼쪽이며, 짧은 변에 대한 비율입니다.',
+  'How far down, up below 0; a share of the shorter side.':
+    '아래로 얼마나인지이며, 0보다 작으면 위입니다. 짧은 변에 대한 비율입니다.',
+  'Patch with': '덮는 방식',
+  'Match color and light': '색과 밝기 맞춤',
+  'Copy as it is': '그대로 복사',
+  'Filling where it was…': '있던 자리 채우는 중…',
+  'The area to move is too large. Move at most half the picture.':
+    '옮길 영역이 너무 큽니다. 그림의 절반까지만 옮기세요.',
   // noise reduction
   'Reduce noise': '노이즈 줄이기',
   'Takes out the grain of low-light and high-ISO photos and the blocks of heavy JPEG compression with an AI model that runs on the device, keeping detail.':

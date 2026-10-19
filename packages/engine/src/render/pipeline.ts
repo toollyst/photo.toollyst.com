@@ -101,14 +101,15 @@ async function computeStep(
       const props = normalizeProps(layerSchema(spec), layer.props);
       let out = toBitmap(await render(current, props, context));
       if (spec.role === 'pixel' && out !== current) {
-        const mask = isMaskable(spec)
-          ? await maskOf(
-              props as unknown as MaskValues,
-              current,
-              status,
-              sources,
-            )
-          : null;
+        const mask =
+          isMaskable(spec) && !spec.ownMask
+            ? await maskOf(
+                props as unknown as MaskValues,
+                current,
+                status,
+                sources,
+              )
+            : null;
         out = blendOver(
           current,
           out,
