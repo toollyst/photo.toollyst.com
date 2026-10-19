@@ -6,6 +6,7 @@ import {
   type Photo,
   runLayerAction,
   useIsPhone,
+  useKeyLabels,
   usePhotoStore,
   useT,
 } from '@photo/editor';
@@ -56,6 +57,7 @@ export function LayerStack({
   className?: string;
 }) {
   const t = useT();
+  const keyOf = useKeyLabels();
   const results = usePhotoStore((s) => s.results[photo.id]);
   const open = useBeginner((s) => s.stackOpen);
   const setOpen = useBeginner((s) => s.setStackOpen);
@@ -146,7 +148,7 @@ export function LayerStack({
                 >
                   <IconButton
                     label={row.lock.locked ? t('Unlock') : t('Lock')}
-                    shortcut={LAYER_KEYS.lock}
+                    shortcut={keyOf(LAYER_KEYS.lock.id)}
                     onClick={() =>
                       row.lock &&
                       usePhotoStore
@@ -196,7 +198,7 @@ export function LayerStack({
                     <CopyIcon />
                     {t('Duplicate')}
                     <ContextMenuShortcut>
-                      {LAYER_KEYS.duplicate}
+                      {keyOf(LAYER_KEYS.duplicate.id)}
                     </ContextMenuShortcut>
                   </ContextMenuItem>
                   <ContextMenuItem
@@ -204,14 +206,18 @@ export function LayerStack({
                   >
                     <ArrowUpIcon />
                     {t('Bring forward')}
-                    <ContextMenuShortcut>{LAYER_KEYS.up}</ContextMenuShortcut>
+                    <ContextMenuShortcut>
+                      {keyOf(LAYER_KEYS.up.id)}
+                    </ContextMenuShortcut>
                   </ContextMenuItem>
                   <ContextMenuItem
                     onClick={() => runLayerAction(photo.id, 'down')}
                   >
                     <ArrowDownIcon />
                     {t('Send backward')}
-                    <ContextMenuShortcut>{LAYER_KEYS.down}</ContextMenuShortcut>
+                    <ContextMenuShortcut>
+                      {keyOf(LAYER_KEYS.down.id)}
+                    </ContextMenuShortcut>
                   </ContextMenuItem>
                   <ContextMenuSeparator />
                   <ContextMenuItem onClick={() => toggleHidden(photo.id, hide)}>
@@ -225,7 +231,9 @@ export function LayerStack({
                   >
                     {lock.locked ? <LockOpenIcon /> : <LockIcon />}
                     {lock.locked ? t('Unlock') : t('Lock')}
-                    <ContextMenuShortcut>{LAYER_KEYS.lock}</ContextMenuShortcut>
+                    <ContextMenuShortcut>
+                      {keyOf(LAYER_KEYS.lock.id)}
+                    </ContextMenuShortcut>
                   </ContextMenuItem>
                   <ContextMenuSeparator />
                   <ContextMenuItem
@@ -235,7 +243,7 @@ export function LayerStack({
                     <Trash2Icon />
                     {t('Delete')}
                     <ContextMenuShortcut>
-                      {LAYER_KEYS.delete}
+                      {keyOf(LAYER_KEYS.delete.id)}
                     </ContextMenuShortcut>
                   </ContextMenuItem>
                 </ContextMenuContent>

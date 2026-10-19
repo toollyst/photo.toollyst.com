@@ -22,6 +22,7 @@ import {
 import { useUndoRedoShortcuts } from '../../../features/undo-redo';
 import { migratePhotoHistory, startWorkSync } from '../../../features/works';
 import { useT } from '../../../shared/i18n';
+import { startKeymap } from '../../../shared/keymap';
 import { cn } from '../../../shared/lib/utils';
 import { Place, panels } from '../../../shared/panels';
 import { appMenu, opened } from '../../../shared/platform';
@@ -43,7 +44,7 @@ function putLut(lut: Lut) {
  * draws neither: the distribution registers the screens and their parts in
  * the studio's places (`home`, `editor`, `home-hero`, `dock-end`, `overlay`).
  * What works anywhere lives here: dropping, pasting and the system handing
- * over files, Undo and Redo, the app's menu (Settings, File, Help › Send Feedback) and Settings itself, agents' proposals, keeping each photo's work, the studio's address (Back and
+ * over files, the keymap, Undo and Redo, the app's menu (Settings, File, Help › Send Feedback) and Settings itself, agents' proposals, keeping each photo's work, the studio's address (Back and
  * Forward) and asking before leaving would lose something. `children` is
  * the route's own content, shown on Home.
  */
@@ -55,6 +56,8 @@ export function StudioShell({
   className?: string;
 }) {
   const t = useT();
+  // The person's keys, read after the first paint; the app menu follows them.
+  useEffect(() => startKeymap(), []);
   usePastePhotos();
   useUndoRedoShortcuts();
   useEffect(() => handleLutFiles(putLut), []);

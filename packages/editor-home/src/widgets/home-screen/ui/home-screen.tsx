@@ -3,13 +3,17 @@
 import {
   FeedbackButton,
   forgetWork,
+  isTypingTarget,
+  keyCommand,
   loadWorks,
   openNewCanvas,
   openPhotosFromPicker,
   openWork,
+  PHOTO_KEYS,
   Place,
   placeFilled,
   SettingsButton,
+  useKeyLabels,
   useT,
   useWorksStore,
   type Work,
@@ -48,7 +52,8 @@ function WayIn({
   onClick,
   children,
 }: {
-  keys: string;
+  /** Its key as shown; none when the person took it away. */
+  keys?: string;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -60,9 +65,11 @@ function WayIn({
     >
       {children}
       {/* A phone has no keys to press. */}
-      <span className="font-mono text-[11px] text-faint max-sm:hidden">
-        {keys}
-      </span>
+      {keys ? (
+        <span className="font-mono text-[11px] text-faint max-sm:hidden">
+          {keys}
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -76,6 +83,7 @@ function WayIn({
  */
 export function HomeScreen({ content }: { content: ReactNode }) {
   const t = useT();
+  const keyOf = useKeyLabels();
   const works = useWorksStore((s) => s.works);
   const [opening, setOpening] = useState<string | null>(null);
   // In state, not a ref: the grid measures itself against it once it is there.
@@ -91,16 +99,18 @@ export function HomeScreen({ content }: { content: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', again);
   }, []);
 
-  // ⌘O and ⌘N, while Home shows.
+  // Open a photo and New canvas (⌘O, ⌘N by default), while Home shows.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey || event.shiftKey) return;
-      if (!(event.metaKey || event.ctrlKey)) return;
-      const key = event.key.toLowerCase();
-      if (key === 'o') {
+      if (event.defaultPrevented) return;
+      // A key bound without ⌘ or ⌥ is the words' while typing.
+      const plain = !event.metaKey && !event.ctrlKey && !event.altKey;
+      if (plain && isTypingTarget(event.target)) return;
+      const id = keyCommand(event);
+      if (id === PHOTO_KEYS.open.id) {
         event.preventDefault();
         void openPhotosFromPicker();
-      } else if (key === 'n') {
+      } else if (id === PHOTO_KEYS.newCanvas.id) {
         event.preventDefault();
         openNewCanvas();
       }
@@ -211,10 +221,16 @@ export function HomeScreen({ content }: { content: ReactNode }) {
             )}
           </div>
           <div className="home-fade flex flex-wrap items-center justify-center gap-x-7 gap-y-2">
-            <WayIn keys="⌘O" onClick={() => void openPhotosFromPicker()}>
+            <WayIn
+              keys={keyOf(PHOTO_KEYS.open.id)}
+              onClick={() => void openPhotosFromPicker()}
+            >
               {t('Open a photo')}
             </WayIn>
-            <WayIn keys="⌘N" onClick={openNewCanvas}>
+            <WayIn
+              keys={keyOf(PHOTO_KEYS.newCanvas.id)}
+              onClick={openNewCanvas}
+            >
               {t('New canvas')}
             </WayIn>
           </div>

@@ -1,6 +1,12 @@
 'use client';
 
-import { useStageView, useT, ZOOM_LEVELS, zoomStage } from '@photo/editor';
+import {
+  useKeyLabels,
+  useStageView,
+  useT,
+  ZOOM_LEVELS,
+  zoomStage,
+} from '@photo/editor';
 import { Kbd } from '@photo/ui/components/kbd';
 import {
   Tooltip,
@@ -10,6 +16,7 @@ import {
 import { ZoomInIcon, ZoomOutIcon } from 'lucide-react';
 
 import { BarChip, BarTile, GlassBar } from '../../../shared/ui/glass';
+import { VIEW_KEYS } from '../model/keys';
 
 /** A scale as a zoom level: 100%, 6.3%, 3200%. */
 const zoomPercent = (scale: number) => {
@@ -34,13 +41,15 @@ export function ZoomBar({
   className?: string;
 }) {
   const t = useT();
+  const keyOf = useKeyLabels();
+  const fitKey = keyOf(VIEW_KEYS.fit.id);
   const scale = useStageView((s) => s.scales[photoId] ?? 1);
   const level = zoomPercent(scale);
   return (
     <GlassBar label={t('Zoom')} className={className}>
       <BarTile
         label={t('Zoom out')}
-        shortcut="⌘−"
+        shortcut={keyOf(VIEW_KEYS.zoomOut.id)}
         disabled={scale <= MIN * 1.001}
         onClick={() => zoomStage(photoId, 'out')}
         icon={<ZoomOutIcon className="size-[18px]" />}
@@ -69,12 +78,12 @@ export function ZoomBar({
         </TooltipTrigger>
         <TooltipContent>
           {t('Fit on screen')}
-          <Kbd>⌘0</Kbd>
+          {fitKey ? <Kbd>{fitKey}</Kbd> : null}
         </TooltipContent>
       </Tooltip>
       <BarTile
         label={t('Zoom in')}
-        shortcut="⌘+"
+        shortcut={keyOf(VIEW_KEYS.zoomIn.id)}
         disabled={scale >= MAX / 1.001}
         onClick={() => zoomStage(photoId, 'in')}
         icon={<ZoomInIcon className="size-[18px]" />}

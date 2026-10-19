@@ -2,13 +2,15 @@
 
 import {
   cn,
-  isModKey,
   isTypingTarget,
-  type KeyRow,
+  type KeyCommand,
+  keyCommand,
   msg,
+  PHOTO_KEYS,
   type Photo,
   Place,
   placeFilled,
+  useKeyLabels,
   usePhotoStore,
   useT,
 } from '@photo/editor';
@@ -50,60 +52,49 @@ import { BarSeparator, BarTile, GlassBar } from '../../../shared/ui/glass';
 type DockAction = {
   id: 'select' | 'hand' | 'add' | 'text' | 'adjust' | 'crop';
   label: string;
-  /** Shown in the tooltip; the dock's keys are these, without ⌘. */
-  shortcut?: string;
   icon: typeof PlusIcon;
 };
 
 /** The dock's tools, in groups apart: pointing (select, the hand), then making. */
 const GROUPS: DockAction[][] = [
   [
-    {
-      id: 'select',
-      label: msg('Select'),
-      shortcut: 'V',
-      icon: MousePointer2Icon,
-    },
-    {
-      id: 'hand',
-      label: msg('Hand tool'),
-      shortcut: 'H',
-      icon: HandIcon,
-    },
+    { id: 'select', label: msg('Select'), icon: MousePointer2Icon },
+    { id: 'hand', label: msg('Hand tool'), icon: HandIcon },
   ],
   [
-    { id: 'add', label: msg('Add'), shortcut: '+', icon: PlusIcon },
-    { id: 'text', label: msg('Text'), shortcut: 'T', icon: TypeIcon },
+    { id: 'add', label: msg('Add'), icon: PlusIcon },
+    { id: 'text', label: msg('Text'), icon: TypeIcon },
     { id: 'adjust', label: msg('Adjust'), icon: SlidersHorizontalIcon },
-    { id: 'crop', label: msg('Crop'), shortcut: 'C', icon: CropIcon },
+    { id: 'crop', label: msg('Crop'), icon: CropIcon },
   ],
 ];
 
 const ACTIONS = GROUPS.flat();
 
-/** The dock's keys, for Settings › Keys. */
-export const DOCK_KEYS: KeyRow[] = ACTIONS.flatMap(({ label, shortcut }) =>
-  shortcut ? [{ what: label, key: shortcut }] : [],
-);
+/** The keys each tool has by default, without ⌘; Adjust waits for one. */
+const DEFAULT_KEYS: Record<DockAction['id'], string[]> = {
+  select: ['v'],
+  hand: ['h'],
+  add: ['='],
+  text: ['t'],
+  adjust: [],
+  crop: ['c'],
+};
+
+/** The dock's tools as commands in the keymap (Settings › Keys), in its order. */
+export const DOCK_KEYS: KeyCommand[] = ACTIONS.map(({ id, label }) => ({
+  id: `tool.${id}`,
+  what: label,
+  keys: DEFAULT_KEYS[id],
+}));
+
+/** The tool of each command. */
+const TOOL_OF = new Map(ACTIONS.map(({ id }) => [`tool.${id}`, id]));
 
 /** What a key asks the dock for, if anything. */
 function actionOf(event: KeyboardEvent): DockAction['id'] | null {
-  if (isModKey(event) || event.altKey) return null;
-  switch (event.key.toLowerCase()) {
-    case 'v':
-      return 'select';
-    case 'h':
-      return 'hand';
-    case '+':
-    case '=':
-      return 'add';
-    case 't':
-      return 'text';
-    case 'c':
-      return 'crop';
-    default:
-      return null;
-  }
+  const id = keyCommand(event);
+  return (id && TOOL_OF.get(id)) || null;
 }
 
 function run(photoId: string, id: DockAction['id']) {
@@ -205,7 +196,7 @@ function PopArrow({ pop }: { pop: DockPop }) {
  * The dock under the photo, in groups past dividers: select and the hand
  * (it moves the view), then add, text, adjust and crop, then Undo and
  * Redo, then what the distribution puts at its end (the AI's orb on
- * desktop). Each has its key, as its tooltip says. Adjust and Crop
+ * desktop). Each has its key in the keymap, as its tooltip says. Adjust and Crop
  * open a popover right above their icon, one at a time. A finger has no
  * hand tool: two fingers move and zoom the view. Taller tiles for a
  * finger; on a phone the tiles share the screen's width.
@@ -218,6 +209,7 @@ export function Dock({
   className?: string;
 }) {
   const t = useT();
+  const keyOf = useKeyLabels();
   const sheet = useBeginner((s) => s.sheet);
   const panel = useBeginner((s) => s.panel);
   const pop = useBeginner((s) => s.pop);
@@ -261,10 +253,10 @@ export function Dock({
       {GROUPS.map((group, index) => (
         <Fragment key={group[0]?.id}>
           {index > 0 ? <BarSeparator /> : null}
-          {group.map(({ id, label, shortcut, icon: Icon }) => {
+          {group.map(({ id, label, icon: Icon }) => {
             const tile = {
               label: t(label),
-              shortcut,
+              shortcut: keyOf(`tool.${id}`),
               pressed: pressed(id),
               icon: <Icon className="size-[18px]" />,
               className: cn(
@@ -311,7 +303,7 @@ export function Dock({
       <BarSeparator />
       <BarTile
         label={t('Undo')}
-        shortcut="⌘Z"
+        shortcut={keyOf(PHOTO_KEYS.undo.id)}
         disabled={!canUndo}
         onClick={() => usePhotoStore.getState().undo(photoId)}
         icon={<Undo2Icon className="size-[18px]" />}
@@ -319,7 +311,7 @@ export function Dock({
       />
       <BarTile
         label={t('Redo')}
-        shortcut="⇧⌘Z"
+        shortcut={keyOf(PHOTO_KEYS.redo.id)}
         disabled={!canRedo}
         onClick={() => usePhotoStore.getState().redo(photoId)}
         icon={<Redo2Icon className="size-[18px]" />}

@@ -111,15 +111,21 @@ export const editorForms: Messages = {
   '{label} faded out point. Arrow keys move it.':
     '{label} 효과가 사라지는 점. 방향키로 이동합니다.',
   'brush mask': '브러시 마스크',
-  '{label}. Paint where the layer shows; Erase takes it back. [ and ] change the brush size, X swaps paint and erase.':
-    '{label}. 레이어가 보일 곳을 칠하고, 지우기로 되돌립니다. [ 와 ] 로 브러시 크기를 바꾸고, X로 칠하기와 지우기를 전환합니다.',
+  '{label}. Paint where the layer shows; Erase takes it back.':
+    '{label}. 레이어가 보일 곳을 칠하고, 지우기로 되돌립니다.',
+  '{smaller} and {larger} change the brush size.':
+    '{smaller}와 {larger}로 브러시 크기를 바꿉니다.',
+  '{key} swaps paint and erase.': '{key}로 칠하기와 지우기를 전환합니다.',
   Brush: '브러시',
   Paint: '페인트',
-  'Paint (X swaps)': '페인트 (X로 전환)',
+  'Paint ({key} swaps)': '페인트 ({key}로 전환)',
   Erase: '지우기',
-  'Erase (X swaps)': '지우기 (X로 전환)',
+  'Erase ({key} swaps)': '지우기 ({key}로 전환)',
   'Brush size': '브러시 크기',
-  'Brush size ([ and ])': '브러시 크기 ([ 와 ])',
+  'Brush size ({smaller} and {larger})': '브러시 크기 ({smaller}와 {larger})',
+  'Smaller brush': '브러시 작게',
+  'Larger brush': '브러시 크게',
+  'Paint or erase': '칠하기·지우기 전환',
   '{label} points': '{label} 점',
   'curve handle': '곡선 핸들',
   'anchor point': '기준점',
