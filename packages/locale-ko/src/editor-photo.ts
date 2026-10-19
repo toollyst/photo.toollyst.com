@@ -137,8 +137,6 @@ export const editorPhoto: Messages = {
     '색이 셋 이상인 그라데이션 오버레이(양 끝 색으로)',
   'see-through gradient overlays (solid)':
     '투명한 그라데이션 오버레이(불투명하게)',
-  'angle and diamond gradient overlays (as linear)':
-    '각도·다이아몬드 그라데이션 오버레이(선형으로)',
   'stroke embosses (as an inner bevel)': '획 엠보스(내부 경사로)',
   'smart objects (as pixels)': '고급 개체(픽셀로)',
   'more masks on one layer than it can keep':

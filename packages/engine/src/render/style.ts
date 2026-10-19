@@ -11,6 +11,7 @@ import {
 } from '../style/effects';
 import { createCanvas } from './canvas';
 import { drawnBox } from './drawn';
+import { fieldCanvas } from './gradient-field';
 import { builtInTile, patternPaint } from './pattern';
 
 /*
@@ -64,7 +65,7 @@ function gradientPaint(
   context: OffscreenCanvasRenderingContext2D,
   box: Window,
   gradient: GradientStyle,
-): CanvasGradient {
+): CanvasGradient | CanvasPattern {
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
   const scale = gradient.scale / 100;
@@ -81,6 +82,26 @@ function gradientPaint(
   const radians = (gradient.angle * Math.PI) / 180;
   const dx = Math.cos(radians);
   const dy = -Math.sin(radians);
+  if (gradient.style === 'angle' || gradient.style === 'diamond') {
+    // Drawn once over the canvas, from the box's middle.
+    const field = fieldCanvas(
+      context.canvas.width,
+      context.canvas.height,
+      {
+        shape: gradient.style,
+        cx,
+        cy,
+        direction: Math.atan2(dy, dx),
+        length: (Math.hypot(box.width, box.height) / 2) * scale,
+      },
+      [
+        { at: 0, color: first },
+        { at: 1, color: last },
+      ],
+    );
+    const pattern = context.createPattern(field, 'no-repeat');
+    if (pattern) return pattern;
+  }
   // Long enough to cross the box along the angle.
   const half =
     ((Math.abs(box.width * dx) + Math.abs(box.height * dy)) / 2) * scale;

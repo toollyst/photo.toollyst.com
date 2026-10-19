@@ -1,5 +1,7 @@
+import { isFieldShape } from '../../core/gradient-field';
 import { gradientStops } from '../../core/paint-geometry';
 import { createCanvas } from '../../render/canvas';
+import { fieldCanvas } from '../../render/gradient-field';
 import type { LayerRenderer } from '../define';
 import { withStops } from '../paint';
 import type { gradient } from './spec';
@@ -12,6 +14,26 @@ export const renderGradient: LayerRenderer<typeof gradient.props> = (
   const [canvas, context] = createCanvas(width, height);
   context.drawImage(input, 0, 0);
   const reach = props.reach / 100;
+  const stops = gradientStops(props.from, props.stops, props.to);
+  context.globalCompositeOperation = props.mix as GlobalCompositeOperation;
+  if (isFieldShape(props.shape)) {
+    // Angle and diamond from the center, reflected through the middle.
+    const middle = props.shape === 'reflected';
+    const field = fieldCanvas(
+      width,
+      height,
+      {
+        shape: props.shape,
+        cx: middle ? width / 2 : (width * props.x) / 100,
+        cy: middle ? height / 2 : (height * props.y) / 100,
+        direction: ((props.angle - 90) * Math.PI) / 180,
+        length: Math.hypot(width, height) * (middle ? reach / 2 : reach),
+      },
+      stops,
+    );
+    context.drawImage(field, 0, 0);
+    return canvas;
+  }
   let paint: CanvasGradient;
   if (props.shape === 'radial') {
     const x = (width * props.x) / 100;
@@ -37,8 +59,7 @@ export const renderGradient: LayerRenderer<typeof gradient.props> = (
       height / 2 + dy,
     );
   }
-  withStops(paint, gradientStops(props.from, props.stops, props.to));
-  context.globalCompositeOperation = props.mix as GlobalCompositeOperation;
+  withStops(paint, stops);
   context.fillStyle = paint;
   context.fillRect(0, 0, width, height);
   return canvas;

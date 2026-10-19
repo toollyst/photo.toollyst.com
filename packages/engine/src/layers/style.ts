@@ -264,6 +264,8 @@ export const STYLE_PROPS = {
       { value: 'linear', label: 'Linear' },
       { value: 'radial', label: 'Radial' },
       { value: 'reflected', label: 'Reflected' },
+      { value: 'angle', label: 'Angle' },
+      { value: 'diamond', label: 'Diamond' },
     ],
     visible: gradient,
   }),
@@ -565,7 +567,7 @@ export type OverlayStyle = { color: string; opacity: number; blend: string };
 export type GradientStyle = {
   from: string;
   to: string;
-  style: 'linear' | 'radial' | 'reflected';
+  style: 'linear' | 'radial' | 'reflected' | 'angle' | 'diamond';
   /** Degrees, counterclockwise from the right: 90 runs from the bottom up. */
   angle: number;
   /** 10–150 % of what it is drawn over. */

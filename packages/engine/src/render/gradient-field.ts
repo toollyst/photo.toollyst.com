@@ -1,0 +1,29 @@
+import { type GradientField, paintField } from '../core/gradient-field';
+import type { GradientStop } from '../core/paint-geometry';
+import { withStops } from '../layers/paint';
+import { createCanvas } from './canvas';
+
+/** The gradient's colors as 256 straight RGBA colors, start to end, as the canvas mixes them. */
+function rampOf(stops: readonly GradientStop[]): Uint8ClampedArray {
+  const [, context] = createCanvas(256, 1);
+  context.fillStyle = withStops(
+    context.createLinearGradient(0.5, 0, 255.5, 0),
+    stops,
+  );
+  context.fillRect(0, 0, 256, 1);
+  return context.getImageData(0, 0, 256, 1).data;
+}
+
+/** A see-through canvas of `width` × `height` with the field painted in the stops' colors. */
+export function fieldCanvas(
+  width: number,
+  height: number,
+  field: GradientField,
+  stops: readonly GradientStop[],
+): OffscreenCanvas {
+  const [canvas, context] = createCanvas(width, height);
+  const pixels = context.createImageData(canvas.width, canvas.height);
+  paintField(pixels.data, canvas.width, canvas.height, field, rampOf(stops));
+  context.putImageData(pixels, 0, 0);
+  return canvas;
+}

@@ -1,7 +1,8 @@
 import { prop } from '../../schema';
 import { BLEND_MODES, defineLayer } from '../define';
 
-const radial = (values: Record<string, unknown>) => values.shape === 'radial';
+const centered = (values: Record<string, unknown>) =>
+  ['radial', 'angle', 'diamond'].includes(values.shape as string);
 
 export const gradient = defineLayer({
   kind: 'gradient',
@@ -17,6 +18,9 @@ export const gradient = defineLayer({
       options: [
         { value: 'linear', label: 'Linear' },
         { value: 'radial', label: 'Radial' },
+        { value: 'angle', label: 'Angle' },
+        { value: 'reflected', label: 'Reflected' },
+        { value: 'diamond', label: 'Diamond' },
       ],
     }),
     from: prop.color({ label: 'Start color', default: '#ff6a3d', alpha: true }),
@@ -43,7 +47,7 @@ export const gradient = defineLayer({
       max: 100,
       unit: '%',
       slider: true,
-      visible: radial,
+      visible: centered,
     }),
     y: prop.number({
       label: 'Center down',
@@ -52,11 +56,12 @@ export const gradient = defineLayer({
       max: 100,
       unit: '%',
       slider: true,
-      visible: radial,
+      visible: centered,
     }),
     reach: prop.number({
       label: 'Reach',
       hint: 'How far the gradient spreads before it reaches the end color.',
+      visible: (values) => values.shape !== 'angle',
       default: 70,
       min: 5,
       max: 150,

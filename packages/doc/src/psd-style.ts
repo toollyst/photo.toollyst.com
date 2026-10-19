@@ -15,6 +15,8 @@ import {
   styleValues,
 } from '@photo/engine';
 
+type GradientOverlayKind = NonNullable<LayerStyle['gradientOverlay']>['style'];
+
 import {
   blendFromPsd,
   blendToPsd,
@@ -148,17 +150,13 @@ export function styleFromPsd(
       skip('see-through gradient overlays (solid)');
     }
     const kind = gradient.type ?? 'linear';
-    if (!['linear', 'radial', 'reflected'].includes(kind)) {
-      skip('angle and diamond gradient overlays (as linear)');
-    }
     const ends = [...stops].sort((a, b) => a.location - b.location);
     style.gradientOverlay = {
       from: color(ends[0]?.color, '#000000'),
       to: color(ends.at(-1)?.color, '#ffffff'),
-      style: (['radial', 'reflected'].includes(kind) ? kind : 'linear') as
-        | 'linear'
-        | 'radial'
-        | 'reflected',
+      style: (['radial', 'reflected', 'angle', 'diamond'].includes(kind)
+        ? kind
+        : 'linear') as GradientOverlayKind,
       angle: gradient.angle ?? 90,
       scale: gradient.scale ?? 100,
       reverse: gradient.reverse === true,

@@ -118,6 +118,42 @@ describe('styleFromPsd', () => {
     );
   });
 
+  it('keeps angle and diamond gradient overlays, and writes them back', () => {
+    for (const type of ['angle', 'diamond'] as const) {
+      const said: string[] = [];
+      const values = styleFromPsd(
+        {
+          gradientOverlay: [
+            {
+              enabled: true,
+              type,
+              angle: 30,
+              gradient: {
+                type: 'solid',
+                name: 'Two',
+                colorStops: [
+                  { color: { r: 255, g: 0, b: 0 }, location: 0, midpoint: 50 },
+                  {
+                    color: { r: 0, g: 0, b: 255 },
+                    location: 4096,
+                    midpoint: 50,
+                  },
+                ],
+                opacityStops: [],
+              },
+            },
+          ],
+        },
+        FILE,
+        (phrase) => said.push(phrase),
+      );
+      expect(said).toEqual([]);
+      const style = layerStyle(values ?? {});
+      expect(style.gradientOverlay).toMatchObject({ style: type, angle: 30 });
+      expect(styleToPsd(style, FILE)?.gradientOverlay?.[0]?.type).toBe(type);
+    }
+  });
+
   it('is nothing when no effect is on, and says what it leaves out', () => {
     expect(styleFromPsd(undefined, FILE, () => {})).toBeNull();
     expect(

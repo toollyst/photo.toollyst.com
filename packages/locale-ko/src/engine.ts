@@ -1535,6 +1535,7 @@ export const engine: Messages = {
   'Gradient start': '그라데이션 시작',
   'Gradient style': '그라데이션 스타일',
   Reflected: '반사',
+  Diamond: '다이아몬드',
   'Gradient scale': '그라데이션 비율',
   'Reverse gradient': '그라데이션 반전',
   'Gradient opacity': '그라데이션 불투명도',
