@@ -5,7 +5,16 @@
 // all of them as `DocumentDeps`; each group takes only its part.
 
 import type { ToolContext } from '@photo/director-mcp';
-import type { Edit, PhotoDocument, PhotoPorts } from '@photo/doc';
+import type {
+  Collection,
+  Edit,
+  FileMetadata,
+  InfoChange,
+  PhotoDocument,
+  PhotoInfo,
+  PhotoPorts,
+  Snapshot,
+} from '@photo/doc';
 
 /** An open photo, as a call sees it. */
 export type PhotoView = {
@@ -151,6 +160,14 @@ export type RecentWork = {
   open: boolean;
   /** A photo the person has (`file`), or a canvas the app made (`canvas`). */
   photo: 'file' | 'canvas';
+  /** When it was first edited, in ms since 1970. */
+  createdAt: number;
+  /** Anything is done to it: it has layers. */
+  edited: boolean;
+  /** What the person says about it: stars, flag, label, keywords, title … */
+  info: PhotoInfo;
+  /** What its file says about itself (camera, date, place); null when unread. */
+  file: FileMetadata | null;
 };
 
 /** The works the person edited before, to find one and open it again. */
@@ -168,9 +185,57 @@ export type RecentWorks = {
   ): Promise<{ photoId: string } | { waiting: string }>;
 };
 
+/**
+ * Lightroom's library over the photos (open ones and kept works, by the same
+ * id): what is said about them, their files' metadata, collections,
+ * snapshots and virtual copies. None of it is an edit of a photo: done at
+ * once, and the person is told; going back to a snapshot is an edit.
+ */
+export type Library = {
+  /** Changes what is said about photos; which changed and which are no photo. */
+  setInfo(
+    context: ToolContext,
+    ids: string[],
+    change: InfoChange,
+  ): Promise<{ changed: string[]; missing: string[] }>;
+  /** What is said about a photo and what its file says; null when there is none. */
+  metadata(
+    context: ToolContext,
+    id: string,
+  ): Promise<{
+    name: string;
+    info: PhotoInfo;
+    file: FileMetadata | null;
+  } | null>;
+  collections(context: ToolContext): Promise<Collection[]>;
+  /** Keeps the collections as given. */
+  saveCollections(
+    context: ToolContext,
+    collections: Collection[],
+  ): Promise<void>;
+  /** An open photo's snapshots, oldest first. */
+  snapshots(context: ToolContext, photoId: string): Snapshot[];
+  /** Keeps an open photo's snapshots as given. */
+  saveSnapshots(
+    context: ToolContext,
+    photoId: string,
+    snapshots: Snapshot[],
+  ): void;
+  /**
+   * A virtual copy: a second work on the same photo with its own layers,
+   * never a copy of the file. An open photo's copy opens; a kept work's is
+   * kept (Recent). Returns its id.
+   */
+  virtualCopy(
+    context: ToolContext,
+    id: string,
+  ): Promise<{ id: string; open: boolean }>;
+};
+
 /** Everything the document's tools take from the window. */
 export type DocumentDeps = Editing &
   UndoHistory &
   PhotoOpening &
   RecentWorks &
+  Library &
   WindowPorts;

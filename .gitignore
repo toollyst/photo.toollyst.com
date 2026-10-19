@@ -56,3 +56,5 @@ apps/desktop/dist/
 apps/desktop/release/
 # desktop app: the token benchmark's results (docs/bench/README.md)
 apps/desktop/bench/results/
+# desktop app: a sample recording session (docs/samples.md)
+apps/desktop/samples/out/

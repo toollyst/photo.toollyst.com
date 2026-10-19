@@ -4,19 +4,21 @@
 // opening one finds the photo where it is, or the app asks the person.
 
 import { jsonResult, type Tool, tool } from '@photo/director-mcp';
+import { collectionItems, filterItems } from '@photo/doc';
 import { z } from 'zod';
 
-import type { RecentWorks } from './deps';
+import type { Library, RecentWorks } from './deps';
+import { FilterInput, filterOf, infoOut, itemOf } from './library';
 
 const day = (at: number) => new Date(at).toISOString().slice(0, 10);
 
-export function recentTools(deps: RecentWorks): Tool[] {
+export function recentTools(deps: RecentWorks & Library): Tool[] {
   return [
     tool({
       name: 'list_recent',
       title: 'List recent works',
       description:
-        'The photos and canvases the person edited before, newest first, as Home’s Recent shows them: workId, name, the day it was last edited (YYYY-MM-DD, and today’s), its size, the agent that edited it last if any, and whether it is open. To find "yesterday’s photo" or one by name, then open_recent.',
+        'The photos and canvases the person edited before, newest first, as Home’s Recent shows them: workId, name, the day it was last edited (YYYY-MM-DD, and today’s), its size, the agent that edited it last if any, whether it is open, and its stars, flag, label and keywords when set. Finds them by name, by a filter (stars, flag, label, keywords, edited, words, camera, days edited or taken), or in a collection. To find "yesterday’s photo" or the picks, then open_recent.',
       scope: 'read',
       readOnly: true,
       input: z
@@ -27,6 +29,17 @@ export function recentTools(deps: RecentWorks): Tool[] {
             .max(80)
             .nullable()
             .describe('Only works whose name has these words; null for all.'),
+          filter: FilterInput.nullable()
+            .default(null)
+            .describe(
+              'Only the works it finds, as a library filter; null for all.',
+            ),
+          collection: z
+            .string()
+            .min(1)
+            .nullable()
+            .default(null)
+            .describe('Only the works in this collection (list_collections).'),
           limit: z
             .number()
             .int()
@@ -36,11 +49,36 @@ export function recentTools(deps: RecentWorks): Tool[] {
             .describe('At most this many, newest first; null for 20.'),
         })
         .describe('What to list.'),
-      run: async ({ name, limit }, context) => {
+      run: async ({ name, limit, filter, collection }, context) => {
         const words = (name ?? '').toLowerCase().split(/\s+/).filter(Boolean);
-        const works = (await deps.recentWorks(context)).filter((work) =>
+        const now = Date.now();
+        let works = (await deps.recentWorks(context)).filter((work) =>
           words.every((word) => work.name.toLowerCase().includes(word)),
         );
+        if (filter) {
+          const found = new Set(
+            filterItems(works.map(itemOf), filterOf(filter), now).map(
+              (each) => each.id,
+            ),
+          );
+          works = works.filter((work) => found.has(work.id));
+        }
+        if (collection) {
+          const kept = (await deps.collections(context)).find(
+            (each) => each.id === collection,
+          );
+          if (!kept) {
+            throw new Error(
+              `There is no collection ${collection}. list_collections lists them.`,
+            );
+          }
+          const found = new Set(
+            collectionItems(kept, works.map(itemOf), now).map(
+              (each) => each.id,
+            ),
+          );
+          works = works.filter((work) => found.has(work.id));
+        }
         return jsonResult({
           today: day(Date.now()),
           works: works.slice(0, limit ?? 20).map((work) => ({
@@ -52,6 +90,13 @@ export function recentTools(deps: RecentWorks): Tool[] {
             ...(work.photo === 'canvas' ? { canvas: true } : {}),
             ...(work.editedBy ? { editedBy: work.editedBy } : {}),
             ...(work.open ? { open: true } : {}),
+            ...infoOut({
+              ...work.info,
+              title: null,
+              caption: null,
+              creator: null,
+              copyright: null,
+            }),
           })),
           ...(works.length > (limit ?? 20) ? { more: works.length } : {}),
         });

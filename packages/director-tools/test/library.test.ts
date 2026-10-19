@@ -1,0 +1,348 @@
+// Lightroom's library as tools: rating, flags, labels and keywords on
+// photos open or kept, their metadata, finding them, collections,
+// snapshots, virtual copies and syncing chosen settings.
+
+import type { JsonObject, Mode } from '@photo/director-mcp';
+import { describe, expect, test } from 'vitest';
+
+import { createMemoryWindow, type MemoryWindow } from '../testing';
+import { connectAgent } from './connect';
+
+async function connect(window: MemoryWindow, mode: Mode = 'propose') {
+  const agent = await connectAgent(window, mode);
+  return { ...agent, call: agent.attempt };
+}
+
+const NONE = {
+  rating: null,
+  flag: null,
+  label: null,
+  keywords: null,
+  addKeywords: null,
+  removeKeywords: null,
+  title: null,
+  caption: null,
+  creator: null,
+  copyright: null,
+};
+
+type Listed = { works: (JsonObject & { workId: string })[] };
+
+const workIds = (data: JsonObject) =>
+  (data as unknown as Listed).works.map((work) => work.workId);
+
+const toolsOf = (window: MemoryWindow, photoId: string) =>
+  (window.drafts.get(photoId) ?? window.committed.get(photoId))?.steps.map(
+    (step) => step.toolId,
+  );
+
+describe('saying something about photos', () => {
+  test('rates, flags, labels and tags open photos and kept works alike', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const { data } = await call('set_metadata', {
+      ...NONE,
+      ids: ['beach.jpg', 'work-menu', 'nothing'],
+      rating: 4,
+      flag: 'pick',
+      label: 'green',
+      addKeywords: ['spring'],
+      copyright: '© 2026 Sangwon',
+    });
+    expect(data).toMatchObject({
+      changed: ['beach.jpg', 'work-menu'],
+      missing: ['nothing'],
+    });
+    expect(window.info.get('beach.jpg')).toMatchObject({
+      rating: 4,
+      flag: 'pick',
+      label: 'green',
+      keywords: ['spring'],
+      copyright: '© 2026 Sangwon',
+    });
+    // Not an edit: nothing proposed, nothing taken.
+    expect(window.taken).toEqual([]);
+    const off = await call('set_metadata', {
+      ...NONE,
+      ids: ['work-menu'],
+      flag: 'none',
+      label: 'none',
+      removeKeywords: ['SPRING'],
+    });
+    expect(off.data).toMatchObject({ changed: ['work-menu'] });
+    const menu = window.recent.find((each) => each.id === 'work-menu');
+    expect(menu?.info).toMatchObject({
+      rating: 4,
+      flag: null,
+      label: null,
+      keywords: [],
+    });
+    const nothing = await call('set_metadata', { ...NONE, ids: ['work-menu'] });
+    expect(nothing.result.isError).toBe(true);
+  });
+
+  test('needs more than looking', async () => {
+    const { call } = await connect(createMemoryWindow(), 'ask');
+    const refused = await call('set_metadata', {
+      ...NONE,
+      ids: ['beach.jpg'],
+      rating: 5,
+    });
+    expect(refused.text).toContain('Not allowed');
+  });
+
+  test('reads what is said and what the file says, only what is set', async () => {
+    const window = createMemoryWindow();
+    window.files.set('beach.jpg', { camera: 'Apple iPhone 17 Pro', iso: 50 });
+    const { call } = await connect(window, 'ask');
+    const { data } = await call('get_metadata', {
+      ids: ['work-rooftop', 'beach.jpg', 'gone'],
+    });
+    expect(data.photos).toEqual([
+      {
+        id: 'work-rooftop',
+        name: 'rooftop.jpg',
+        rating: 5,
+        flag: 'pick',
+        label: 'red',
+        keywords: ['city', 'night'],
+        file: {
+          camera: 'FUJIFILM X-T5',
+          lens: 'XF23mmF1.4 R LM WR',
+          iso: 400,
+          taken: '2026-09-29T18:35:12',
+          gps: { latitude: 37.5, longitude: 127 },
+        },
+      },
+      {
+        id: 'beach.jpg',
+        name: 'beach.jpg',
+        file: { camera: 'Apple iPhone 17 Pro', iso: 50 },
+      },
+      { id: 'gone', missing: true },
+    ]);
+  });
+});
+
+describe('finding photos', () => {
+  test('list_recent finds by a filter, and says stars, flags and labels', async () => {
+    const { call } = await connect(createMemoryWindow(), 'ask');
+    const all = await call('list_recent', { name: null, limit: null });
+    expect((all.data as unknown as Listed).works[0]).toMatchObject({
+      workId: 'work-rooftop',
+      rating: 5,
+      flag: 'pick',
+      label: 'red',
+      keywords: ['city', 'night'],
+    });
+    const find = async (filter: JsonObject) =>
+      workIds(
+        (await call('list_recent', { name: null, limit: null, filter })).data,
+      );
+    expect(await find({ minRating: 2 })).toEqual(['work-rooftop', 'work-menu']);
+    expect(await find({ flags: ['reject'] })).toEqual(['work-pasted']);
+    expect(
+      await find({ labels: ['blue'], minRating: 5, match: 'any' }),
+    ).toEqual(['work-rooftop', 'work-menu']);
+    expect(await find({ keywords: ['NIGHT'] })).toEqual(['work-rooftop']);
+    expect(await find({ edited: false })).toEqual(['work-pasted']);
+    expect(await find({ camera: 'fujifilm' })).toEqual(['work-rooftop']);
+    expect(
+      await find({ takenFrom: '2026-09-29', takenTo: '2026-09-29' }),
+    ).toEqual(['work-rooftop']);
+    expect(await find({ editedWithinDays: 2 })).toEqual(['work-rooftop']);
+    const wrong = await call('list_recent', {
+      name: null,
+      limit: null,
+      filter: { takenFrom: 'yesterday' },
+    });
+    expect(wrong.result.isError).toBe(true);
+  });
+});
+
+describe('collections', () => {
+  test('by hand and smart, listed with their photos, and found by list_recent', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const made = await call('collection', {
+      action: 'create',
+      collectionId: null,
+      name: 'Portfolio',
+      workIds: ['work-menu'],
+      filter: null,
+    });
+    expect(made.data).toMatchObject({
+      name: 'Portfolio',
+      works: ['work-menu'],
+    });
+    const portfolio = String(made.data.collectionId);
+    const smart = await call('collection', {
+      action: 'create',
+      collectionId: null,
+      name: 'Picks',
+      workIds: null,
+      filter: { flags: ['pick'], takenFrom: '2026-01-01' },
+    });
+    expect(smart.data).toMatchObject({
+      name: 'Picks',
+      smart: { flags: ['pick'], takenFrom: '2026-01-01' },
+      works: ['work-rooftop'],
+    });
+    await call('collection', {
+      action: 'add',
+      collectionId: portfolio,
+      name: null,
+      workIds: ['work-rooftop'],
+      filter: null,
+    });
+    const listed = await call('list_collections', {});
+    expect(listed.data.collections).toEqual([
+      {
+        collectionId: portfolio,
+        name: 'Portfolio',
+        works: ['work-menu', 'work-rooftop'],
+      },
+      expect.objectContaining({ name: 'Picks', works: ['work-rooftop'] }),
+    ]);
+    const inIt = await call('list_recent', {
+      name: null,
+      limit: null,
+      collection: portfolio,
+    });
+    expect(workIds(inIt.data)).toEqual(['work-rooftop', 'work-menu']);
+
+    const intoSmart = await call('collection', {
+      action: 'add',
+      collectionId: String(smart.data.collectionId),
+      name: null,
+      workIds: ['work-menu'],
+      filter: null,
+    });
+    expect(intoSmart.text).toContain('smart');
+    await call('collection', {
+      action: 'rename',
+      collectionId: portfolio,
+      name: 'Best',
+      workIds: null,
+      filter: null,
+    });
+    const removed = await call('collection', {
+      action: 'remove',
+      collectionId: portfolio,
+      name: null,
+      workIds: null,
+      filter: null,
+    });
+    expect(removed.data).toEqual({ collectionId: portfolio, removed: true });
+    expect(window.collections_.map((each) => each.name)).toEqual(['Picks']);
+  });
+});
+
+describe('snapshots', () => {
+  test('are taken and listed, and going back is an edit', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'auto');
+    await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:adjust',
+      values: { exposure: 20 },
+      layerId: null,
+    });
+    const taken = await call('snapshots', {
+      photoId: null,
+      action: 'take',
+      snapshotId: null,
+      name: null,
+    });
+    expect(taken.data).toMatchObject({
+      photoId: 'beach.jpg',
+      snapshots: [{ name: 'Snapshot 1', layers: 1 }],
+    });
+    await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:grain',
+      values: null,
+      layerId: null,
+    });
+    expect(toolsOf(window, 'beach.jpg')).toEqual([
+      'layer:adjust',
+      'layer:grain',
+    ]);
+    const back = await call('snapshots', {
+      photoId: null,
+      action: 'restore',
+      snapshotId: String(taken.data.snapshotId),
+      name: null,
+    });
+    expect(back.data).toMatchObject({
+      changed: true,
+      did: 'Go back to Snapshot 1',
+    });
+    expect(toolsOf(window, 'beach.jpg')).toEqual(['layer:adjust']);
+    const renamed = await call('snapshots', {
+      photoId: null,
+      action: 'rename',
+      snapshotId: String(taken.data.snapshotId),
+      name: 'Warm',
+    });
+    expect(renamed.data.snapshots).toEqual([
+      expect.objectContaining({ name: 'Warm' }),
+    ]);
+    const gone = await call('snapshots', {
+      photoId: null,
+      action: 'remove',
+      snapshotId: String(taken.data.snapshotId),
+      name: null,
+    });
+    expect(gone.data.snapshots).toEqual([]);
+  });
+});
+
+describe('virtual copies', () => {
+  test('of an open photo open; of a kept work go to Recent', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const open = await call('virtual_copy', { id: 'beach.jpg' });
+    expect(open.data).toEqual({ photoId: 'beach.jpg copy' });
+    const kept = await call('virtual_copy', { id: 'work-rooftop' });
+    expect(kept.data).toEqual({ workId: 'work-rooftop-copy', open: false });
+  });
+});
+
+describe('syncing settings', () => {
+  test('copies only the parts chosen, to the photos chosen', async () => {
+    const window = createMemoryWindow(['a.jpg', 'b.jpg', 'c.jpg']);
+    const { call } = await connect(window, 'auto');
+    for (const [toolId, values] of [
+      ['layer:adjust', { temperature: 30, exposure: 20 }],
+      ['layer:crop', null],
+    ] as const) {
+      await call('add_layer', {
+        photoId: 'a.jpg',
+        toolId,
+        values,
+        layerId: null,
+      });
+    }
+    const { data } = await call('copy_to_all_photos', {
+      photoId: 'a.jpg',
+      to: ['b.jpg'],
+      only: ['white-balance'],
+    });
+    expect(data.photos).toEqual([
+      { photoId: 'b.jpg', changed: true, proposed: false },
+    ]);
+    expect(toolsOf(window, 'b.jpg')).toEqual(['layer:adjust']);
+    expect(window.committed.get('b.jpg')?.steps[0].values).toMatchObject({
+      temperature: 30,
+      exposure: 0,
+    });
+    expect(toolsOf(window, 'c.jpg')).toEqual([]);
+    const wrong = await call('copy_to_all_photos', {
+      photoId: 'a.jpg',
+      to: ['z.jpg'],
+      only: null,
+    });
+    expect(wrong.text).toContain('no open photo z.jpg');
+  });
+});

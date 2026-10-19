@@ -149,12 +149,40 @@ export {
 export { reshapeFace } from './features/reshape-face';
 export { FeedbackButton } from './features/send-feedback';
 export {
+  keepPhotoSnapshots,
+  photoSnapshots,
+  removePhotoSnapshot,
+  renamePhotoSnapshot,
+  restorePhotoSnapshot,
+  takePhotoSnapshot,
+} from './features/snapshots';
+export {
   KnobForm,
   ToolForm,
 } from './features/step-form';
+export { syncPhotoSettings } from './features/sync-settings';
+// Lightroom's library over the works: stars, flags, labels, keywords, a
+// file's metadata, finding photos, collections, virtual copies. No screen yet.
 export {
+  changePhotoInfo,
+  collectionPhotos,
+  collectPhotos,
+  createCollection,
+  findPhotos,
+  flagPhotos,
   forgetWork,
+  keepCollections,
+  type LibraryPhoto,
+  labelPhotos,
+  libraryPhotos,
   noteEditedBy,
+  photoCollections,
+  photoMetadata,
+  ratePhotos,
+  removeCollection,
+  renameCollection,
+  setSmartCollection,
+  virtualCopy,
 } from './features/works';
 // The shell and its panels.
 export {

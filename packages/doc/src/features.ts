@@ -575,6 +575,15 @@ const EDITS: readonly Feature[] = [
     use: 'edit',
   },
   {
+    id: 'sync-settings',
+    name: 'Sync settings',
+    description:
+      'Gives other open photos chosen parts of this photo’s settings, such as white balance and tone.',
+    on: 'photos',
+    group: 'photos',
+    use: 'edit',
+  },
+  {
     id: 'export-all',
     name: 'Export all',
     description: 'Every open photo’s file, in one ZIP.',

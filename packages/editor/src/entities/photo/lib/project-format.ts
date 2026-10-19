@@ -1,8 +1,16 @@
 import {
+  isEmptyInfo,
   type PhotoDocument,
+  type PhotoInfo,
   readDocument,
+  readInfo,
+  readSnapshots,
   type SavedDocument,
+  type SavedSnapshot,
+  type Snapshot,
   savedDocument,
+  savedSnapshots,
+  snapshotAssets,
   stepAssets,
 } from '@photo/doc';
 import { extensionFor } from '../../../shared/lib/format';
@@ -11,7 +19,8 @@ import { createZip, readZip } from '../../../shared/lib/zip';
 /*
  * A project file (.toollyst): one photo with every layer kept editable. A
  * ZIP of
- *   project.json      the manifest: format, version, name, the document
+ *   project.json      the manifest: format, version, name, the document,
+ *                     what the person said about it, its snapshots
  *   source.<ext>      the photo as it was opened
  *   assets/<id>.png   kept pixels the layers draw (merged, rasterized)
  * Files are stored, not compressed: the pictures are compressed already.
@@ -39,6 +48,10 @@ type Manifest = {
   /** By asset id. */
   assets: Record<string, { file: string; type: string }>;
   document: SavedDocument;
+  /** What the person said about it (stars, keywords, title …); left out when nothing. */
+  info?: PhotoInfo;
+  /** Its snapshots; left out when none. Readers before them skip both. */
+  snapshots?: SavedSnapshot[];
 };
 
 /**
@@ -57,8 +70,10 @@ export type Project = {
   updatedAt: number;
   source: { blob: Blob; width: number; height: number };
   document: PhotoDocument;
-  /** The pixels its layers draw, by asset id. */
+  /** The pixels its layers and snapshots draw, by asset id. */
   assets: Map<string, Blob>;
+  info?: PhotoInfo;
+  snapshots?: Snapshot[];
 };
 
 /** Whether a file is a project file, by its name (systems give it no type). */
@@ -69,7 +84,7 @@ export const isProjectFile = (file: File) =>
 export const projectName = (name: string) =>
   `${name.replace(/\.[^.]+$/, '') || 'photo'}${PROJECT_EXTENSION}`;
 
-/** Writes a project file. Only the assets the document uses go in. */
+/** Writes a project file. Only the assets the document and snapshots use go in. */
 export async function packProject(project: Project): Promise<Blob> {
   const { source, document } = project;
   const sourceFile = `source.${extensionFor(source.blob.type)}`;
@@ -77,7 +92,11 @@ export async function packProject(project: Project): Promise<Blob> {
   const files: { name: string; blob: Blob }[] = [
     { name: sourceFile, blob: source.blob },
   ];
-  for (const id of new Set(stepAssets(document.steps))) {
+  const snapshots = project.snapshots ?? [];
+  for (const id of new Set([
+    ...stepAssets(document.steps),
+    ...snapshotAssets(snapshots),
+  ])) {
     const blob = project.assets.get(id);
     if (!blob) throw new Error('Some of its pixels are missing.');
     const file = `assets/${id}.png`;
@@ -98,6 +117,10 @@ export async function packProject(project: Project): Promise<Blob> {
     },
     assets,
     document: savedDocument(document),
+    ...(project.info && !isEmptyInfo(project.info)
+      ? { info: project.info }
+      : {}),
+    ...(snapshots.length ? { snapshots: savedSnapshots(snapshots) } : {}),
   };
   // The manifest first, so a reader finds what it is right away.
   const zip = await createZip([
@@ -156,8 +179,10 @@ export async function unpackProject(file: Blob): Promise<Project> {
   }
   const manifest = migrateManifest(raw);
   let document: PhotoDocument;
+  let snapshots: Snapshot[];
   try {
     document = readDocument(manifest.document);
+    snapshots = readSnapshots(manifest.snapshots);
   } catch (error) {
     if (error instanceof Error && /newer version/.test(error.message)) {
       throw error;
@@ -184,5 +209,7 @@ export async function unpackProject(file: Blob): Promise<Project> {
     },
     document,
     assets,
+    info: readInfo(manifest.info),
+    snapshots,
   };
 }

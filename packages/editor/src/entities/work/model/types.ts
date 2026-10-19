@@ -1,3 +1,4 @@
+import type { FileMetadata, PhotoInfo } from '@photo/doc';
 import type { PhotoRef } from '@photo/platform';
 
 import type { AssetPart } from '../../../shared/lib/asset-part';
@@ -64,13 +65,20 @@ export type WorkRecord = {
   assets: string[];
   /** The assets its document draws that are read from the person's files, by id. */
   linked: Record<string, AssetLink>;
+  /** Anything is done to it: its document has layers. */
+  edited: boolean;
+  /** What the person says about it: stars, flag, label, keywords, title … */
+  info: PhotoInfo;
+  /** What its file says about itself (camera, date, place), read once; null when unread. */
+  file: FileMetadata | null;
 };
 
 /**
  * The layout of a work's record this version writes. 2: assets from the
- * person's files are found there again (`linked`), never copied.
+ * person's files are found there again (`linked`), never copied. 3: the
+ * library's (`edited`, `info`, `file`).
  */
-export const WORK_VERSION = 2;
+export const WORK_VERSION = 3;
 
 /** A work as Home shows it. */
 export type Work = {
@@ -85,4 +93,7 @@ export type Work = {
   /** The thumbnail, ready to show; null when there is none yet. */
   thumbUrl: string | null;
   source: WorkSource;
+  edited: boolean;
+  info: PhotoInfo;
+  file: FileMetadata | null;
 };

@@ -45,6 +45,9 @@ const workOf = (record: WorkRecord, thumbUrl: string | null): Work => ({
   height: record.thumb?.height ?? record.height,
   thumbUrl,
   source: record.source,
+  edited: record.edited,
+  info: record.info,
+  file: record.file,
 });
 
 const release = (work: Work | undefined) => {

@@ -7,11 +7,17 @@ import {
   ARTBOARD_GAP,
   artboardGrid,
   type BakePlan,
+  type Collection,
+  changeInfo,
   type Edit,
+  type FileMetadata,
   importSvgLayers,
   isStepOn,
+  NO_INFO,
   type PhotoDocument,
+  type PhotoInfo,
   placedItems,
+  type Snapshot,
   setArtboards,
   settle,
 } from '@photo/doc';
@@ -123,6 +129,12 @@ export type MemoryWindow = DocumentDeps &
     traced: { photoId: string; job: TraceJob; settings: TraceSettings }[];
     activeId: string | null;
     renamed: Record<string, string>;
+    /** What is said about each open photo; unset is nothing. */
+    info: Map<string, PhotoInfo>;
+    /** What each open photo's file says, by photo. */
+    files: Map<string, FileMetadata>;
+    collections_: Collection[];
+    snapshots_: Map<string, Snapshot[]>;
     /**
      * Works edited before, newest first; one whose photo the device can't
      * find (`lost`) makes the app ask the person.
@@ -187,6 +199,10 @@ export function createMemoryWindow(
     },
     activeId: names[0] ?? null,
     renamed: {},
+    info: new Map(),
+    files: new Map(),
+    collections_: [],
+    snapshots_: new Map(),
     recent: [
       {
         id: 'work-rooftop',
@@ -197,6 +213,22 @@ export function createMemoryWindow(
         height: 3000,
         open: false,
         photo: 'file',
+        createdAt: Date.now() - 2 * 86_400_000,
+        edited: true,
+        info: {
+          ...NO_INFO,
+          rating: 5,
+          flag: 'pick',
+          label: 'red',
+          keywords: ['city', 'night'],
+        },
+        file: {
+          camera: 'FUJIFILM X-T5',
+          lens: 'XF23mmF1.4 R LM WR',
+          iso: 400,
+          taken: '2026-09-29T18:35:12',
+          gps: { latitude: 37.5, longitude: 127 },
+        },
       },
       {
         id: 'work-menu',
@@ -207,6 +239,10 @@ export function createMemoryWindow(
         height: 1350,
         open: false,
         photo: 'canvas',
+        createdAt: Date.now() - 3 * 86_400_000,
+        edited: true,
+        info: { ...NO_INFO, rating: 2, label: 'blue' },
+        file: null,
       },
       {
         id: 'work-pasted',
@@ -218,8 +254,65 @@ export function createMemoryWindow(
         open: false,
         photo: 'file',
         lost: true,
+        createdAt: Date.now() - 9 * 86_400_000,
+        edited: false,
+        info: { ...NO_INFO, flag: 'reject' },
+        file: {},
       },
     ],
+    async setInfo(_context, ids, change) {
+      const changed: string[] = [];
+      const missing: string[] = [];
+      for (const id of ids) {
+        const work = window.recent.find((each) => each.id === id);
+        if (open.includes(id)) {
+          window.info.set(
+            id,
+            changeInfo(window.info.get(id) ?? work?.info ?? NO_INFO, change),
+          );
+          changed.push(id);
+        } else if (work) {
+          work.info = changeInfo(work.info, change);
+          changed.push(id);
+        } else missing.push(id);
+      }
+      return { changed, missing };
+    },
+    async metadata(_context, id) {
+      const work = window.recent.find((each) => each.id === id);
+      if (open.includes(id)) {
+        return {
+          name: id,
+          info: window.info.get(id) ?? work?.info ?? NO_INFO,
+          file: window.files.get(id) ?? work?.file ?? null,
+        };
+      }
+      return work
+        ? { name: work.name, info: work.info, file: work.file }
+        : null;
+    },
+    collections: async () => window.collections_,
+    async saveCollections(_context, collections) {
+      window.collections_ = collections;
+    },
+    snapshots: (_context, photoId) => window.snapshots_.get(photoId) ?? [],
+    saveSnapshots(_context, photoId, snapshots) {
+      window.snapshots_.set(photoId, snapshots);
+    },
+    async virtualCopy(_context, id) {
+      if (open.includes(id)) {
+        const copy = `${id} copy`;
+        open.push(copy);
+        committed.set(copy, committed.get(id) ?? EMPTY);
+        window.activeId = copy;
+        return { id: copy, open: true };
+      }
+      const work = window.recent.find((each) => each.id === id);
+      if (!work) throw new Error(`There is no photo ${id}.`);
+      const copy = { ...work, id: `${id}-copy`, name: `${work.name} copy` };
+      window.recent.unshift(copy);
+      return { id: copy.id, open: false };
+    },
     async recentWorks() {
       return window.recent.map(({ lost: _, ...work }) => ({
         ...work,

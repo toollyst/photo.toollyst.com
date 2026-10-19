@@ -8,6 +8,7 @@ import type { DocumentDeps } from './deps';
 import { distortTools } from './distort';
 import { faceTools } from './face';
 import { layerTools } from './layer';
+import { libraryTools } from './library';
 import { photoTools } from './photos';
 import { placeTools } from './place';
 import { readTools } from './read';
@@ -36,5 +37,6 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...photoTools(deps),
     ...artboardTools(deps),
     ...recentTools(deps),
+    ...libraryTools(deps),
   ],
 });

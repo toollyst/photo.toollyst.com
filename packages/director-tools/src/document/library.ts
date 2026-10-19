@@ -1,0 +1,539 @@
+// Lightroom's library as tools (docs/roadmap.md F14): stars, flags, color
+// labels, keywords and IPTC text on photos, their files' metadata,
+// collections and smart collections, snapshots and virtual copies. A photo
+// is reached by its id, open (list_photos) or kept (list_recent's workId):
+// they are the same. Saying something about a photo is not an edit of it:
+// done at once. Going back to a snapshot is an edit, proposed or applied as
+// every other.
+
+import {
+  type JsonObject,
+  jsonResult,
+  type Tool,
+  type ToolContext,
+  tool,
+} from '@photo/director-mcp';
+import {
+  addCollection,
+  COLOR_LABELS,
+  type Collection,
+  collectionItems,
+  collectWorks,
+  type FileMetadata,
+  INFO_TEXTS,
+  type InfoChange,
+  isSmart,
+  type LibraryItem,
+  MAX_KEYWORDS,
+  MAX_RATING,
+  MAX_SNAPSHOT_NAME,
+  MAX_TEXT,
+  nextSnapshotName,
+  type PhotoFilter,
+  type PhotoInfo,
+  readFilter,
+  removeCollection,
+  removeSnapshot,
+  renameCollection,
+  renameSnapshot,
+  restoreSnapshot,
+  setSmartFilter,
+  takeSnapshot,
+  withSnapshot,
+} from '@photo/doc';
+import { z } from 'zod';
+
+import type { Editing, Library, RecentWork, RecentWorks } from './deps';
+import { editHelpers } from './hand-over';
+import { PhotoId, photoOf } from './target';
+
+const Day = z
+  .string()
+  .regex(/^\d{4}-\d\d-\d\d$/)
+  .describe('A day, YYYY-MM-DD.');
+
+const Keyword = z.string().min(1).max(MAX_TEXT);
+
+const Labels = [...COLOR_LABELS, 'none'] as const;
+
+/** Which photos to find, as a Lightroom library filter or smart collection. */
+export const FilterInput = z
+  .object({
+    match: z
+      .enum(['all', 'any'])
+      .optional()
+      .describe('Every rule given must hold (all, the default) or any one.'),
+    minRating: z.number().int().min(0).max(MAX_RATING).optional(),
+    maxRating: z.number().int().min(0).max(MAX_RATING).optional(),
+    flags: z
+      .array(z.enum(['pick', 'reject', 'none']))
+      .optional()
+      .describe('Any of these; none: neither picked nor rejected.'),
+    labels: z
+      .array(z.enum(Labels))
+      .optional()
+      .describe('Any of these color labels; none: no label.'),
+    keywords: z
+      .array(Keyword)
+      .max(20)
+      .optional()
+      .describe('Has every one (its own or its file’s).'),
+    edited: z
+      .boolean()
+      .optional()
+      .describe('Has layers (true), or nothing done yet (false).'),
+    text: z
+      .string()
+      .min(1)
+      .max(MAX_TEXT)
+      .optional()
+      .describe('Words in its name, title, caption or keywords.'),
+    camera: z
+      .string()
+      .min(1)
+      .max(MAX_TEXT)
+      .optional()
+      .describe('Words in its camera or lens.'),
+    editedFrom: Day.optional(),
+    editedTo: Day.optional(),
+    editedWithinDays: z.number().int().min(1).max(36_500).optional(),
+    takenFrom: Day.optional().describe('Taken on or after, as its file says.'),
+    takenTo: Day.optional(),
+  })
+  .describe(
+    'Rules, each left out when not wanted: stars, flags, labels, keywords, edited, words, camera, days edited or taken.',
+  );
+
+export type FilterInputValue = z.infer<typeof FilterInput>;
+
+const DAY_MS = 86_400_000;
+const dayStart = (day: string) => Date.parse(`${day}T00:00:00Z`);
+const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
+
+/** A filter as given (days) to one kept (ms). */
+export function filterOf(input: FilterInputValue): PhotoFilter {
+  const { editedFrom, editedTo, takenFrom, takenTo, ...rest } = input;
+  return readFilter({
+    ...rest,
+    ...(editedFrom ? { editedFrom: dayStart(editedFrom) } : {}),
+    ...(editedTo ? { editedTo: dayStart(editedTo) + DAY_MS - 1 } : {}),
+    ...(takenFrom ? { takenFrom: dayStart(takenFrom) } : {}),
+    ...(takenTo ? { takenTo: dayStart(takenTo) + DAY_MS - 1 } : {}),
+  });
+}
+
+/** A kept filter (ms) as an agent gives one (days). */
+function filterOut(filter: PhotoFilter): JsonObject {
+  const out: JsonObject = {};
+  for (const [key, value] of Object.entries(filter)) {
+    out[key] =
+      /^(edited|taken)(From|To)$/.test(key) && typeof value === 'number'
+        ? dayOf(value)
+        : (value as JsonObject[string]);
+  }
+  return out;
+}
+
+/** A kept work as finding reads it. */
+export const itemOf = (work: RecentWork): LibraryItem => ({
+  id: work.id,
+  name: work.name,
+  createdAt: work.createdAt,
+  updatedAt: work.editedAt,
+  edited: work.edited,
+  info: work.info,
+  file: work.file,
+});
+
+/** What is said about a photo, only what is set. */
+export function infoOut(info: PhotoInfo): JsonObject {
+  const out: JsonObject = {};
+  if (info.rating) out.rating = info.rating;
+  if (info.flag) out.flag = info.flag;
+  if (info.label) out.label = info.label;
+  if (info.keywords.length) out.keywords = info.keywords;
+  for (const key of Object.keys(INFO_TEXTS) as (keyof typeof INFO_TEXTS)[]) {
+    const text = info[key];
+    if (text) out[key] = text;
+  }
+  return out;
+}
+
+const fileOut = (file: FileMetadata): JsonObject => {
+  const { gps, keywords, ...rest } = file;
+  return {
+    ...rest,
+    ...(gps
+      ? { gps: { latitude: gps.latitude, longitude: gps.longitude } }
+      : {}),
+    ...(keywords?.length ? { keywords } : {}),
+  };
+};
+
+const Ids = z
+  .array(
+    z
+      .string()
+      .min(1)
+      .describe('A photo: its photoId (list_photos) or workId (list_recent).'),
+  )
+  .min(1)
+  .max(500);
+
+const Text = (what: string, max: number) =>
+  z
+    .string()
+    .max(max)
+    .nullable()
+    .describe(`${what}; "" clears it, null leaves it.`);
+
+export function libraryTools(deps: Library & Editing & RecentWorks): Tool[] {
+  const { edit } = editHelpers(deps);
+
+  /** The collection by id, or throws saying which there are. */
+  const collectionOf = (collections: Collection[], id: string | null) => {
+    const found = collections.find((each) => each.id === id);
+    if (!found) {
+      throw new Error(
+        `There is no collection ${id}. list_collections lists them.`,
+      );
+    }
+    return found;
+  };
+
+  const collectionOut = async (
+    context: ToolContext,
+    collection: Collection,
+  ): Promise<JsonObject> => {
+    if (!isSmart(collection)) {
+      return {
+        collectionId: collection.id,
+        name: collection.name,
+        works: collection.works,
+      };
+    }
+    const items = (await deps.recentWorks(context)).map(itemOf);
+    return {
+      collectionId: collection.id,
+      name: collection.name,
+      smart: filterOut(collection.smart),
+      works: collectionItems(collection, items, Date.now()).map(
+        (each) => each.id,
+      ),
+    };
+  };
+
+  return [
+    tool({
+      name: 'set_metadata',
+      title: 'Rate, flag, label and tag photos',
+      description:
+        'What is said about photos, as Lightroom’s library: stars, a flag (pick or reject), a color label, keywords, and title, caption, creator and copyright (kept with the work, never written into the person’s file; an export may carry them). Open photos and works in Recent alike. Not an edit: done at once, no undo. Returns which changed.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          ids: Ids.describe('The photos.'),
+          rating: z
+            .number()
+            .int()
+            .min(0)
+            .max(MAX_RATING)
+            .nullable()
+            .describe('Stars, 0 takes them off; null leaves them.'),
+          flag: z
+            .enum(['pick', 'reject', 'none'])
+            .nullable()
+            .describe('none takes the flag off; null leaves it.'),
+          label: z
+            .enum(Labels)
+            .nullable()
+            .describe('A color label; none takes it off; null leaves it.'),
+          keywords: z
+            .array(Keyword)
+            .max(MAX_KEYWORDS)
+            .nullable()
+            .describe('Every keyword, in place of theirs; null leaves them.'),
+          addKeywords: z
+            .array(Keyword)
+            .max(MAX_KEYWORDS)
+            .nullable()
+            .describe('Keywords to add to theirs.'),
+          removeKeywords: z
+            .array(Keyword)
+            .max(MAX_KEYWORDS)
+            .nullable()
+            .describe('Keywords to take off (ignoring case).'),
+          title: Text('A title', INFO_TEXTS.title),
+          caption: Text('A caption', INFO_TEXTS.caption),
+          creator: Text('Who made it', INFO_TEXTS.creator),
+          copyright: Text('Its copyright', INFO_TEXTS.copyright),
+        })
+        .describe('Which photos, and what to say; null leaves a field.'),
+      run: async ({ ids, flag, label, ...rest }, context) => {
+        const change: InfoChange = {};
+        for (const [key, value] of Object.entries(rest)) {
+          if (value !== null) (change as Record<string, unknown>)[key] = value;
+        }
+        if (flag !== null) change.flag = flag === 'none' ? null : flag;
+        if (label !== null) change.label = label === 'none' ? null : label;
+        if (!Object.keys(change).length) {
+          throw new Error(
+            'Nothing to say: give a rating, flag, label, keywords or text.',
+          );
+        }
+        const done = await deps.setInfo(context, ids, change);
+        return jsonResult({
+          changed: done.changed,
+          ...(done.missing.length
+            ? {
+                missing: done.missing,
+                note: 'No photo has these ids: list_photos and list_recent list them.',
+              }
+            : {}),
+        });
+      },
+    }),
+    tool({
+      name: 'get_metadata',
+      title: 'Read photos’ metadata',
+      description:
+        'What is said about photos (stars, flag, label, keywords, title, caption, creator, copyright) and what each one’s file says about itself (camera, lens, focal length in mm, ISO, shutter in seconds, aperture, when taken, GPS, and the words written in it). Only what is set is given.',
+      scope: 'read',
+      readOnly: true,
+      input: z
+        .object({ ids: Ids.max(50).describe('The photos.') })
+        .describe('Which photos.'),
+      run: async ({ ids }, context) => {
+        const photos: JsonObject[] = [];
+        for (const id of ids) {
+          const found = await deps.metadata(context, id);
+          photos.push(
+            found
+              ? {
+                  id,
+                  name: found.name,
+                  ...infoOut(found.info),
+                  ...(found.file ? { file: fileOut(found.file) } : {}),
+                }
+              : { id, missing: true },
+          );
+        }
+        return jsonResult({ photos });
+      },
+    }),
+    tool({
+      name: 'list_collections',
+      title: 'List collections',
+      description:
+        'The collections of photos, as Lightroom’s: chosen by hand (works), or smart (a filter; its works are whichever it finds now). Each with its collectionId and its workIds; list_recent with collection lists their photos.',
+      scope: 'read',
+      readOnly: true,
+      input: z.object({}).describe('Nothing.'),
+      run: async (_input, context) => {
+        const collections = await deps.collections(context);
+        return jsonResult({
+          collections: await Promise.all(
+            collections.map((each) => collectionOut(context, each)),
+          ),
+        });
+      },
+    }),
+    tool({
+      name: 'collection',
+      title: 'Make and change a collection',
+      description:
+        'Collections of photos, as Lightroom’s. "create" one of workIds, or smart with a filter; "rename"; "remove" (its photos stay); "add" and "take_out" workIds (not a smart one); "set_filter" of a smart one. Done at once. Returns the collection.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          action: z
+            .enum([
+              'create',
+              'rename',
+              'remove',
+              'add',
+              'take_out',
+              'set_filter',
+            ])
+            .describe('What to do.'),
+          collectionId: z
+            .string()
+            .min(1)
+            .nullable()
+            .describe('Which one, from list_collections; null to create.'),
+          name: z
+            .string()
+            .min(1)
+            .max(80)
+            .nullable()
+            .describe('create, rename: its name.'),
+          workIds: z
+            .array(z.string().min(1))
+            .max(500)
+            .nullable()
+            .describe(
+              'create, add, take_out: the photos (workIds or photoIds).',
+            ),
+          filter: FilterInput.nullable().describe(
+            'create (makes it smart), set_filter: which photos it holds.',
+          ),
+        })
+        .describe('The action and what it needs.'),
+      run: async ({ action, collectionId, name, workIds, filter }, context) => {
+        const collections = await deps.collections(context);
+        let next: Collection[] | null;
+        let id = collectionId;
+        if (action === 'create') {
+          if (!name) throw new Error('create takes a name.');
+          const made = addCollection(
+            collections,
+            name,
+            filter ? { smart: filterOf(filter) } : { works: workIds ?? [] },
+          );
+          next = made.collections;
+          id = made.id;
+        } else {
+          const collection = collectionOf(collections, collectionId);
+          if (action === 'rename') {
+            if (!name) throw new Error('rename takes a name.');
+            next = renameCollection(collections, collection.id, name);
+          } else if (action === 'remove') {
+            next = removeCollection(collections, collection.id);
+          } else if (action === 'set_filter') {
+            if (!filter) throw new Error('set_filter takes a filter.');
+            next = setSmartFilter(collections, collection.id, filterOf(filter));
+            if (!next) throw new Error(`${collection.name} isn’t smart.`);
+          } else {
+            if (!workIds?.length) throw new Error(`${action} takes workIds.`);
+            next = collectWorks(
+              collections,
+              collection.id,
+              workIds,
+              action === 'take_out',
+            );
+            if (!next) {
+              throw new Error(
+                `${collection.name} is smart: its filter decides what is in it.`,
+              );
+            }
+          }
+        }
+        if (!next) throw new Error('Nothing to do.');
+        await deps.saveCollections(context, next);
+        const now = next.find((each) => each.id === id);
+        return jsonResult(
+          now
+            ? await collectionOut(context, now)
+            : { collectionId: id, removed: true },
+        );
+      },
+    }),
+    tool({
+      name: 'snapshots',
+      title: 'Snapshots of a photo',
+      description:
+        'A photo’s snapshots, as Lightroom’s: its layers kept under a name to go back to. "list"; "take" one now (named "Snapshot N" unless a name is given); "restore" goes back to one as an edit (one undo; proposed when changes are proposed); "rename"; "remove". Returns the snapshots.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          action: z
+            .enum(['list', 'take', 'restore', 'rename', 'remove'])
+            .describe('What to do.'),
+          snapshotId: z
+            .string()
+            .min(1)
+            .nullable()
+            .describe('restore, rename, remove: which, from list.'),
+          name: z
+            .string()
+            .min(1)
+            .max(MAX_SNAPSHOT_NAME)
+            .nullable()
+            .describe('take, rename: its name.'),
+        })
+        .describe('Which photo, and what to do.'),
+      run: async ({ photoId, action, snapshotId, name }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const snapshots = deps.snapshots(context, photo.id);
+        const listed = (list: typeof snapshots) =>
+          list.map((each) => ({
+            snapshotId: each.id,
+            name: each.name,
+            taken: new Date(each.at).toISOString().slice(0, 16),
+            layers: each.document.steps.length,
+          }));
+        if (action === 'list') {
+          return jsonResult({
+            photoId: photo.id,
+            snapshots: listed(snapshots),
+          });
+        }
+        if (action === 'take') {
+          const snapshot = takeSnapshot(
+            photo.document,
+            name ?? nextSnapshotName(snapshots),
+            Date.now(),
+          );
+          const next = withSnapshot(snapshots, snapshot);
+          deps.saveSnapshots(context, photo.id, next);
+          return jsonResult({
+            photoId: photo.id,
+            snapshotId: snapshot.id,
+            snapshots: listed(next),
+          });
+        }
+        const snapshot = snapshots.find((each) => each.id === snapshotId);
+        if (!snapshot) {
+          throw new Error(
+            `There is no snapshot ${snapshotId}. "list" lists them.`,
+          );
+        }
+        if (action === 'restore') {
+          return edit(
+            context,
+            photo.id,
+            (now) => restoreSnapshot(now, snapshot),
+            () => ({ snapshotId: snapshot.id }),
+            { unchanged: 'The layers are the snapshot’s already.' },
+          );
+        }
+        if (action === 'rename' && !name)
+          throw new Error('rename takes a name.');
+        const next =
+          action === 'rename'
+            ? renameSnapshot(snapshots, snapshot.id, name ?? '')
+            : removeSnapshot(snapshots, snapshot.id);
+        if (next) deps.saveSnapshots(context, photo.id, next);
+        return jsonResult({ photoId: photo.id, snapshots: listed(next ?? []) });
+      },
+    }),
+    tool({
+      name: 'virtual_copy',
+      title: 'Make a virtual copy',
+      description:
+        'A virtual copy, as Lightroom’s: a second photo on the same file with its own layers to develop another way (the file is never copied). An open photo’s copy opens with its layers; a work in Recent gets a copy there. Returns the copy’s id (a photoId when open, else a workId).',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          id: z
+            .string()
+            .min(1)
+            .describe(
+              'The photo: a photoId (list_photos) or workId (list_recent).',
+            ),
+        })
+        .describe('Which photo.'),
+      run: async ({ id }, context) => {
+        const copy = await deps.virtualCopy(context, id);
+        return jsonResult(
+          copy.open ? { photoId: copy.id } : { workId: copy.id, open: false },
+        );
+      },
+    }),
+  ];
+}

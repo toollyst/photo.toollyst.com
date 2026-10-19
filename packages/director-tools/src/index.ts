@@ -15,6 +15,7 @@ export {
 export type {
   DocumentDeps,
   Editing,
+  Library,
   PhotoAccess,
   PhotoOpening,
   PhotoView,

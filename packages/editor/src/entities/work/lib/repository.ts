@@ -1,4 +1,11 @@
-import type { SavedDocument } from '@photo/doc';
+import {
+  type Collection,
+  readCollections,
+  readSnapshots,
+  type SavedDocument,
+  type SavedSnapshot,
+  type Snapshot,
+} from '@photo/doc';
 
 import { files } from '../../../shared/platform';
 import type { WorkRecord } from '../model/types';
@@ -8,6 +15,7 @@ import { byEdited, readWorkRecord } from './record';
  * Works in the device's file store (the platform's FileStore):
  *   works/<id>/work.json          the record: name, times, source, thumbnail
  *   works/<id>/document.json      the document (savedDocument)
+ *   works/<id>/snapshots.json     its snapshots (savedSnapshots), if any
  *   works/<id>/thumb              a small picture of the result
  *   works/<id>/assets/<asset id>  pixels its layers draw (pasted, baked)
  * Never the photo: the record refers to it. The record is written last, so
@@ -46,6 +54,13 @@ export async function readWorkRecordOf(id: string): Promise<WorkRecord | null> {
 export const readWorkDocument = (id: string): Promise<unknown> =>
   readJson(`${dirOf(id)}/document.json`);
 
+/**
+ * The kept snapshots, migrated as documents are; none when there are none.
+ * Throws when a newer version of the app wrote them.
+ */
+export const readWorkSnapshots = async (id: string): Promise<Snapshot[]> =>
+  readSnapshots(await readJson(`${dirOf(id)}/snapshots.json`));
+
 export const readWorkThumb = (id: string): Promise<File | null> =>
   files().read(`${dirOf(id)}/thumb`);
 
@@ -66,12 +81,14 @@ export async function readWorkAsset(
 export async function writeWork({
   record,
   document,
+  snapshots,
   thumb,
   assets,
   kept,
 }: {
   record: WorkRecord;
   document?: SavedDocument;
+  snapshots?: SavedSnapshot[];
   thumb?: Blob;
   assets: Map<string, Blob>;
   kept: readonly string[];
@@ -86,6 +103,11 @@ export async function writeWork({
   if (document) {
     await files().write(`${dir}/document.json`, JSON.stringify(document));
   }
+  if (snapshots) {
+    if (snapshots.length) {
+      await files().write(`${dir}/snapshots.json`, JSON.stringify(snapshots));
+    } else await files().remove(`${dir}/snapshots.json`);
+  }
   if (thumb) await files().write(`${dir}/thumb`, thumb);
   await files().write(`${dir}/work.json`, JSON.stringify(record));
   for (const id of kept) {
@@ -96,3 +118,17 @@ export async function writeWork({
 }
 
 export const removeWorkFiles = (id: string) => files().remove(dirOf(id));
+
+/*
+ * Collections (Lightroom's): which works go together, by id, kept apart
+ * from the works (a work is in any number of them):
+ *   library/collections.json
+ */
+
+const COLLECTIONS = 'library/collections.json';
+
+export const readWorkCollections = async (): Promise<Collection[]> =>
+  readCollections(await readJson(COLLECTIONS));
+
+export const writeWorkCollections = (collections: readonly Collection[]) =>
+  files().write(COLLECTIONS, JSON.stringify(collections));

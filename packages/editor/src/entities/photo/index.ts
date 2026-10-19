@@ -14,7 +14,7 @@ export {
   bakePhoto,
 } from './lib/bake';
 export { createPhoto } from './lib/create-photo';
-export { duplicatePhoto } from './lib/duplicate-photo';
+export { copyName, duplicatePhoto } from './lib/duplicate-photo';
 export { layerFrame } from './lib/frame';
 export {
   areaPixels,
@@ -51,6 +51,7 @@ export {
   forgetAssets,
   setAssetOrigin,
 } from './model/assets';
+export { setPhotoInfo, setPhotoSnapshots } from './model/library';
 export { editedSinceOpen } from './model/opened';
 export {
   type PhotoOrigin,

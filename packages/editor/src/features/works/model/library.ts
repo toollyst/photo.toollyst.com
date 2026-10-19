@@ -1,0 +1,287 @@
+import {
+  addCollection,
+  type Collection,
+  type ColorLabel,
+  changeInfo,
+  collectionItems,
+  collectWorks,
+  type FileMetadata,
+  type Flag,
+  filterItems,
+  type InfoChange,
+  type LibraryItem,
+  NO_INFO,
+  type PhotoFilter,
+  type PhotoInfo,
+  removeCollection as removeFrom,
+  renameCollection as renameIn,
+  type SavedDocument,
+  setSmartFilter,
+} from '@photo/doc';
+
+import {
+  copyName,
+  duplicatePhoto,
+  type Photo,
+  photoOrigin,
+  setPhotoInfo,
+  usePhotoStore,
+} from '../../../entities/photo';
+import {
+  loadCollections,
+  loadWorks,
+  putWork,
+  readWorkAsset,
+  readWorkDocument,
+  readWorkRecordOf,
+  readWorkThumb,
+  saveCollections,
+  useWorksStore,
+  type Work,
+  worksKept,
+  writeWork,
+} from '../../../entities/work';
+import { factsOf, rewriteWork } from './sync';
+
+/*
+ * Lightroom's library over the works (docs/roadmap.md F14): stars, flags,
+ * color labels, keywords and IPTC text on a photo, what its file says,
+ * finding photos by them, collections and smart collections, and virtual
+ * copies. No screen offers them yet; the agent's tools call these. A photo
+ * is its work (the same id): open ones keep what is said on the photo and
+ * their work writes it, closed ones have their record changed.
+ */
+
+/** A photo as the library lists it: a kept work, an open photo, or both. */
+export type LibraryPhoto = LibraryItem & {
+  width: number;
+  height: number;
+  editedBy: string | null;
+  /** Open in the editor now. */
+  open: boolean;
+  /** Kept on this device as a work (Home's Recent). */
+  kept: boolean;
+  /** A photo the person has (`file`), or a canvas the app made (`canvas`). */
+  photo: 'file' | 'canvas';
+};
+
+const fromWork = (work: Work, photo: Photo | undefined): LibraryPhoto => ({
+  id: work.id,
+  name: photo?.name ?? work.name,
+  createdAt: work.createdAt,
+  updatedAt: photo?.updatedAt ?? work.updatedAt,
+  edited: photo ? photo.steps.length > 0 : work.edited,
+  info: photo?.info ?? work.info,
+  file: work.file,
+  width: work.width,
+  height: work.height,
+  editedBy: work.editedBy,
+  open: Boolean(photo),
+  kept: true,
+  photo: work.source.kind,
+});
+
+async function fromPhoto(photo: Photo): Promise<LibraryPhoto> {
+  const origin = photoOrigin(photo.id);
+  return {
+    id: photo.id,
+    name: photo.name,
+    createdAt: photo.createdAt,
+    updatedAt: photo.updatedAt,
+    edited: photo.steps.length > 0,
+    info: photo.info ?? NO_INFO,
+    file: (await factsOf(origin)) ?? null,
+    width: photo.source.width,
+    height: photo.source.height,
+    editedBy: null,
+    open: true,
+    kept: false,
+    photo: origin?.kind === 'canvas' ? 'canvas' : 'file',
+  };
+}
+
+/** Every photo: the kept works and the open photos, newest first. */
+export async function libraryPhotos(): Promise<LibraryPhoto[]> {
+  const works = worksKept()
+    ? (useWorksStore.getState().works ?? (await loadWorks()))
+    : [];
+  const { photos } = usePhotoStore.getState();
+  const kept = new Set(works.map((work) => work.id));
+  const listed = [
+    ...works.map((work) => fromWork(work, photos[work.id])),
+    ...(await Promise.all(
+      Object.values(photos)
+        .filter((photo) => !kept.has(photo.id))
+        .map(fromPhoto),
+    )),
+  ];
+  return listed.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+/** The photos a filter finds (Lightroom's library filter), newest first. */
+export async function findPhotos(filter: PhotoFilter): Promise<LibraryPhoto[]> {
+  return filterItems(await libraryPhotos(), filter, Date.now());
+}
+
+/**
+ * Changes what is said about photos (open or kept): stars, flag, label,
+ * keywords, title, caption, creator, copyright. Not an edit of the photo:
+ * no undo, and its picture is not recalculated. Returns the ids changed
+ * and those that are no photo.
+ */
+export async function changePhotoInfo(
+  ids: readonly string[],
+  change: InfoChange,
+): Promise<{ changed: string[]; missing: string[] }> {
+  const changed: string[] = [];
+  const missing: string[] = [];
+  for (const id of new Set(ids)) {
+    const photo = usePhotoStore.getState().photos[id];
+    if (photo) {
+      setPhotoInfo(id, changeInfo(photo.info ?? NO_INFO, change));
+      changed.push(id);
+      continue;
+    }
+    const record = await rewriteWork(id, (before) => ({
+      ...before,
+      info: changeInfo(before.info, change),
+    }));
+    (record ? changed : missing).push(id);
+  }
+  return { changed, missing };
+}
+
+/** Stars, 0 (none) to 5, on photos. */
+export const ratePhotos = (ids: readonly string[], rating: number) =>
+  changePhotoInfo(ids, { rating });
+
+/** Picks or rejects photos; null takes the flag off. */
+export const flagPhotos = (ids: readonly string[], flag: Flag | null) =>
+  changePhotoInfo(ids, { flag });
+
+/** Gives photos a color label; null takes it off. */
+export const labelPhotos = (ids: readonly string[], label: ColorLabel | null) =>
+  changePhotoInfo(ids, { label });
+
+/**
+ * What is said about a photo and what its file says about itself (its
+ * camera, exposure, date, place, and the words written into it). Null when
+ * there is no such photo.
+ */
+export async function photoMetadata(id: string): Promise<{
+  name: string;
+  info: PhotoInfo;
+  file: FileMetadata | null;
+} | null> {
+  const photo = usePhotoStore.getState().photos[id];
+  const record = await readWorkRecordOf(id).catch(() => null);
+  if (photo) {
+    return {
+      name: photo.name,
+      info: photo.info ?? record?.info ?? NO_INFO,
+      file: record?.file ?? (await factsOf(photoOrigin(id))) ?? null,
+    };
+  }
+  return record
+    ? { name: record.name, info: record.info, file: record.file }
+    : null;
+}
+
+// Collections.
+
+/** The collections, as kept. */
+export const photoCollections = (): Promise<Collection[]> => loadCollections();
+
+/** Keeps the collections as given (doc's collection edits make them). */
+export const keepCollections = (collections: Collection[]) =>
+  saveCollections(collections);
+
+/** Changes the collections; false when the change had nothing to change. */
+async function changeCollections(
+  change: (collections: Collection[]) => Collection[] | null,
+): Promise<boolean> {
+  const next = change(await loadCollections());
+  if (!next) return false;
+  await saveCollections(next);
+  return true;
+}
+
+/**
+ * Makes a collection: of these photos, or smart (its photos are whichever
+ * its filter finds). Returns its id.
+ */
+export async function createCollection(
+  name: string,
+  what: { works: readonly string[] } | { smart: PhotoFilter },
+): Promise<string> {
+  const made = addCollection(await loadCollections(), name, what);
+  await saveCollections(made.collections);
+  return made.id;
+}
+
+export const renameCollection = (id: string, name: string) =>
+  changeCollections((collections) => renameIn(collections, id, name));
+
+/** Takes a collection away; its photos stay. */
+export const removeCollection = (id: string) =>
+  changeCollections((collections) => removeFrom(collections, id));
+
+/** Puts photos in a collection chosen by hand, or takes them out (`out`). */
+export const collectPhotos = (
+  id: string,
+  ids: readonly string[],
+  out = false,
+) =>
+  changeCollections((collections) => collectWorks(collections, id, ids, out));
+
+/** Sets a smart collection's filter. */
+export const setSmartCollection = (id: string, filter: PhotoFilter) =>
+  changeCollections((collections) => setSmartFilter(collections, id, filter));
+
+/** The photos in a collection, newest first; null when there is no such one. */
+export async function collectionPhotos(
+  id: string,
+): Promise<LibraryPhoto[] | null> {
+  const collection = (await loadCollections()).find((each) => each.id === id);
+  if (!collection) return null;
+  return collectionItems(collection, await libraryPhotos(), Date.now());
+}
+
+// Virtual copies.
+
+/**
+ * A virtual copy, as Lightroom's: a second work on the same photo with its
+ * own layers, never a copy of the file. An open photo opens its copy (as
+ * Duplicate does); a kept one gets a new work with its settings, its kept
+ * pixels and what was said about it, found in Recent. Returns the copy's id.
+ */
+export async function virtualCopy(id: string): Promise<string> {
+  if (usePhotoStore.getState().photos[id]) return duplicatePhoto(id);
+  const record = await readWorkRecordOf(id);
+  if (!record) throw new Error(`There is no photo ${id}.`);
+  const document = (await readWorkDocument(id)) as SavedDocument | null;
+  if (!document) throw new Error('Its settings are damaged.');
+  const assets = new Map<string, Blob>();
+  for (const asset of record.assets) {
+    const blob = await readWorkAsset(id, asset);
+    if (blob) assets.set(asset, blob);
+  }
+  const thumb = record.thumb ? await readWorkThumb(id) : null;
+  const now = Date.now();
+  const copy = {
+    ...record,
+    id: crypto.randomUUID(),
+    name: copyName(record.name),
+    createdAt: now,
+    updatedAt: now,
+  };
+  await writeWork({
+    record: copy,
+    document,
+    thumb: thumb ?? undefined,
+    assets,
+    kept: [],
+  });
+  putWork(copy, thumb ?? undefined);
+  return copy.id;
+}
