@@ -52,6 +52,9 @@ export const features: Messages = {
   'Convert to shapes': '도형으로 바꾸기',
   'The letters as a filled path, in the same place.':
     '글자를 같은 자리에 채운 패스로 바꿉니다.',
+  'Text on path': '패스 위 텍스트',
+  'The text runs along a path or shape, which it takes in.':
+    '텍스트가 패스나 도형을 따라 흐르고, 그 패스는 텍스트의 것이 됩니다.',
   'The shape as a path whose points can be moved.':
     '도형을 점을 옮길 수 있는 패스로 바꿉니다.',
   'Edit points': '점 편집',

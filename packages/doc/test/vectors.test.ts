@@ -18,6 +18,7 @@ import {
   joinPaths,
   type PhotoDocument,
   pathStepOf,
+  putTextOnPath,
   settle,
   textStepProps,
 } from '../src';
@@ -116,6 +117,73 @@ describe('convertTextToPath', () => {
   it('works only on text', () => {
     const { photo, id } = add(EMPTY, 'layer:shape', {});
     expect(convertTextToPath(photo, id, outline, FRAME)).toBeNull();
+  });
+
+  it('bends the box behind warped text into a path of its own', () => {
+    const { photo, id } = add(EMPTY, 'layer:text', {
+      text: 'Hi',
+      background: '#00ff00',
+    });
+    const box = [square(-60)];
+    const edit = convertTextToPath(
+      photo,
+      id,
+      { ...outline, background: null, backgroundPath: box },
+      FRAME,
+    );
+    if (!edit) throw new Error('no edit');
+    const after = settle(photo, edit);
+    expect(after.steps.map((step) => step.toolId)).toEqual([
+      BOARD_TOOL,
+      'layer:path',
+      'layer:path',
+    ]);
+    expect(after.steps[1].values).toMatchObject({ fill: '#00ff00' });
+  });
+});
+
+describe('putTextOnPath', () => {
+  it('sets the text along the path, in its box, and takes the path in', () => {
+    const text = add(EMPTY, 'layer:text', { text: 'Around', size: 6 });
+    const path = add(text.photo, 'layer:path', { path: LINE, placement: BOX });
+    const edit = putTextOnPath(path.photo, text.id, path.id, FRAME);
+    if (!edit) throw new Error('no edit');
+    expect(edit.label).toBe('Put text on path');
+    expect(edit.result).toBe(text.id);
+    const after = settle(path.photo, edit);
+    expect(after.steps.some((step) => step.id === path.id)).toBe(false);
+    const props = textStepProps(after, text.id);
+    expect(props).toMatchObject({
+      text: 'Around',
+      size: 6,
+      position: 'free',
+      placement: BOX,
+      path: LINE,
+    });
+    // The path's own layer, empty now, goes with it.
+    expect(
+      after.steps.filter((step) => step.toolId === BOARD_TOOL),
+    ).toHaveLength(1);
+  });
+
+  it('takes a shape’s outline too, and leaves locked paths and non-text alone', () => {
+    const text = add(EMPTY, 'layer:text', { text: 'Round' });
+    const circle = add(text.photo, 'layer:shape', {
+      shape: 'ellipse',
+      placement: BOX,
+    });
+    const edit = putTextOnPath(circle.photo, text.id, circle.id, FRAME);
+    if (!edit) throw new Error('no edit');
+    const props = textStepProps(settle(circle.photo, edit), text.id);
+    expect((props?.path as PathData | undefined)?.[0].closed).toBe(true);
+    expect(putTextOnPath(circle.photo, circle.id, text.id, FRAME)).toBeNull();
+    const locked = {
+      ...circle.photo,
+      steps: circle.photo.steps.map((step) =>
+        step.id === circle.id ? { ...step, locked: true } : step,
+      ),
+    };
+    expect(putTextOnPath(locked, text.id, circle.id, FRAME)).toBeNull();
   });
 });
 

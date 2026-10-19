@@ -16,7 +16,7 @@ import type { PhotoDocument, Step } from './document';
 import { photoFields } from './edit';
 import { isStrokedStep } from './path-ops';
 import { pathStepOf } from './path-points';
-import { isCombinable, isShapeStep } from './paths';
+import { isCombinable, isShapeStep, outlineOf } from './paths';
 import { BOARD_TOOL } from './read';
 import { textStepProps } from './text-path';
 
@@ -189,6 +189,9 @@ function layerFeature(kind: string): Feature | null {
   };
 }
 
+/** Any size: whether a step has an outline does not depend on it. */
+const UNIT_FRAME = { width: 1, height: 1 };
+
 const stepOf = (photo: PhotoDocument, id: string | undefined) =>
   id ? photo.steps.find((step) => step.id === id) : undefined;
 
@@ -358,6 +361,19 @@ const EDITS: readonly Feature[] = [
       const props = text ? textStepProps(photo, text) : null;
       return !!props && isOutlinable(props);
     },
+  },
+  {
+    id: 'text-on-path',
+    name: 'Text on path',
+    description: 'The text runs along a path or shape, which it takes in.',
+    on: 'text',
+    group: 'type',
+    use: 'edit',
+    applies: (photo, { text }) =>
+      !!text &&
+      photo.steps.some(
+        (step) => step.id !== text && !!outlineOf(step, UNIT_FRAME),
+      ),
   },
   // A shape or path.
   {

@@ -136,6 +136,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   perspective: 'reshape',
   warp: 'reshape',
   'text-to-shapes': 'layer',
+  'text-on-path': 'layer',
   'to-path': 'layer',
   'edit-points': 'edit_path',
   'outline-stroke': 'path_ops',
