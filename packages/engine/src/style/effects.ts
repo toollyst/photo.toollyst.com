@@ -108,6 +108,9 @@ export function styleReach(style: LayerStyle, unit: number): number {
     dropShadow ? (dropShadow.size * 1.5 + dropShadow.distance) * unit : 0,
     outerGlow ? outerGlow.size * 1.5 * unit : 0,
     stroke && stroke.position !== 'inside' ? stroke.width * unit : 0,
+    style.bevel && style.bevel.kind !== 'inner'
+      ? (style.bevel.size + style.bevel.soften) * unit
+      : 0,
   );
   // Inner effects need only the clear just around the shape; and the
   // edge's own pixel.

@@ -419,6 +419,48 @@ test('a stroke and a drop shadow are drawn from what is on the layer', async ({
   expect(white(below)).toBe(true);
 });
 
+test('bevel & emboss lights the top edge and shades the bottom; a gradient overlay paints it', async ({
+  page,
+}) => {
+  await canvas(page);
+  // A gray square, 140–260 px.
+  const { layerId } = await shape(page, {
+    placement: box(0.35, 0.35, 0.3, 0.3),
+    fill: '#808080',
+  });
+  const points: Point[] = [
+    [0.5, 0.36],
+    [0.5, 0.5],
+    [0.5, 0.64],
+  ];
+  // Lit from straight above, 3 % (12 px) sides.
+  await setValues(page, layerId, {
+    styleBevel: true,
+    styleBevelAngle: 90,
+    styleBevelSize: 3,
+    styleBevelHighlightOpacity: 100,
+    styleBevelShadowOpacity: 100,
+  });
+  let [top, middle, bottom] = await colorsAt(page, points);
+  expect(top[0]).toBeGreaterThan(middle[0] + 30);
+  expect(bottom[0]).toBeLessThan(middle[0] - 30);
+  expect(Math.abs(middle[0] - 128)).toBeLessThan(6);
+
+  // Black at the bottom to white at the top, inside the square only.
+  await setValues(page, layerId, {
+    styleBevel: false,
+    styleGradient: true,
+    styleGradientFrom: '#000000',
+    styleGradientTo: '#ffffff',
+    styleGradientAngle: 90,
+  });
+  [top, middle, bottom] = await colorsAt(page, points);
+  expect(top[0]).toBeGreaterThan(200);
+  expect(bottom[0]).toBeLessThan(55);
+  const [outside] = await colorsAt(page, [[0.1, 0.1]]);
+  expect(white(outside)).toBe(true);
+});
+
 test('a layer’s style is its own values, each effect’s settings kept while off', async ({
   page,
 }) => {

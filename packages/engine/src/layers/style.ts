@@ -1,9 +1,16 @@
 import { normalizeProps, prop } from '../schema';
+import type {
+  BevelKind,
+  BevelStyle,
+  BevelTechnique,
+  SatinStyle,
+} from '../style/bevel';
 import { BLEND_MODES } from './define';
 
 /*
  * Layer styles (Photoshop's layer effects): a drop shadow, an outer glow,
- * an inner shadow, an inner glow, a stroke and a color overlay, drawn from
+ * an inner shadow, an inner glow, a stroke, bevel & emboss, satin, and a
+ * color and a gradient overlay, drawn from
  * what a layer draws (its alpha). A layer (board) has them now; any layer
  * could take the same props. Every effect starts off, and a layer with
  * none on costs nothing. Sizes are % of the picture's shorter side, so a
@@ -91,6 +98,9 @@ const innerShadow = on('styleInnerShadow');
 const innerGlow = on('styleInnerGlow');
 const stroke = on('styleStroke');
 const overlay = on('styleOverlay');
+const bevel = on('styleBevel');
+const satin = on('styleSatin');
+const gradient = on('styleGradient');
 
 export const STYLE_PROPS = {
   styleShadow: prop.boolean({
@@ -209,6 +219,169 @@ export const STYLE_PROPS = {
     options: BLEND_MODES,
     visible: overlay,
   }),
+
+  styleGradient: prop.boolean({
+    label: 'Gradient overlay',
+    hint: 'Paints what is on this layer with a gradient.',
+    default: false,
+  }),
+  styleGradientFrom: prop.color({
+    label: 'Gradient start',
+    default: '#000000',
+    visible: gradient,
+  }),
+  styleGradientTo: prop.color({
+    label: 'Gradient end',
+    default: '#ffffff',
+    visible: gradient,
+  }),
+  styleGradientStyle: prop.select({
+    label: 'Gradient style',
+    default: 'linear',
+    options: [
+      { value: 'linear', label: 'Linear' },
+      { value: 'radial', label: 'Radial' },
+      { value: 'reflected', label: 'Reflected' },
+    ],
+    visible: gradient,
+  }),
+  styleGradientAngle: prop.number({
+    label: 'Gradient angle',
+    default: 90,
+    min: -180,
+    max: 180,
+    unit: '°',
+    slider: true,
+    visible: gradient,
+  }),
+  styleGradientScale: prop.number({
+    label: 'Gradient scale',
+    default: 100,
+    min: 10,
+    max: 150,
+    unit: '%',
+    slider: true,
+    visible: gradient,
+  }),
+  styleGradientReverse: prop.boolean({
+    label: 'Reverse gradient',
+    default: false,
+    visible: gradient,
+  }),
+  styleGradientOpacity: opacity('Gradient opacity', 100, gradient),
+  styleGradientBlend: prop.select({
+    label: 'Gradient blend',
+    default: 'source-over',
+    options: BLEND_MODES,
+    visible: gradient,
+  }),
+
+  styleSatin: prop.boolean({
+    label: 'Satin',
+    hint: 'A soft sheen inside, as folded cloth has.',
+    default: false,
+  }),
+  styleSatinColor: prop.color({
+    label: 'Satin color',
+    default: '#000000',
+    visible: satin,
+  }),
+  styleSatinOpacity: opacity('Satin opacity', 50, satin),
+  styleSatinBlend: prop.select({
+    label: 'Satin blend',
+    default: 'multiply',
+    options: BLEND_MODES,
+    visible: satin,
+  }),
+  styleSatinAngle: prop.number({
+    label: 'Satin angle',
+    default: 19,
+    min: -180,
+    max: 180,
+    unit: '°',
+    slider: true,
+    visible: satin,
+  }),
+  styleSatinDistance: percent('Satin distance', DISTANCE_HINT, 2, 20, satin),
+  styleSatinSize: percent('Satin size', SIZE_HINT, 2, 20, satin),
+  styleSatinInvert: prop.boolean({
+    label: 'Invert satin',
+    default: true,
+    visible: satin,
+  }),
+
+  styleBevel: prop.boolean({
+    label: 'Bevel & emboss',
+    hint: 'Raises what is on this layer, lit from one side.',
+    default: false,
+  }),
+  styleBevelKind: prop.select({
+    label: 'Bevel style',
+    default: 'inner',
+    options: [
+      { value: 'inner', label: 'Inner bevel' },
+      { value: 'outer', label: 'Outer bevel' },
+      { value: 'emboss', label: 'Emboss' },
+      { value: 'pillow', label: 'Pillow emboss' },
+    ],
+    visible: bevel,
+  }),
+  styleBevelTechnique: prop.select({
+    label: 'Bevel technique',
+    default: 'smooth',
+    options: [
+      { value: 'smooth', label: 'Smooth' },
+      { value: 'chisel', label: 'Chisel' },
+    ],
+    visible: bevel,
+  }),
+  styleBevelDepth: prop.number({
+    label: 'Bevel depth',
+    hint: 'How steep the sides are.',
+    default: 100,
+    min: 1,
+    max: 1000,
+    unit: '%',
+    slider: true,
+    visible: bevel,
+  }),
+  styleBevelDown: prop.boolean({
+    label: 'Sink',
+    hint: 'Pressed in instead of raised.',
+    default: false,
+    visible: bevel,
+  }),
+  styleBevelSize: percent('Bevel size', SIZE_HINT, 1, 20, bevel),
+  styleBevelSoften: percent(
+    'Bevel soften',
+    'Blurs the light and shade.',
+    0,
+    10,
+    bevel,
+  ),
+  styleBevelAngle: angle('Light angle', bevel),
+  styleBevelAltitude: prop.number({
+    label: 'Light altitude',
+    hint: 'How high the light is: low lights rake across, 90° is straight above.',
+    default: 30,
+    min: 0,
+    max: 90,
+    unit: '°',
+    slider: true,
+    visible: bevel,
+  }),
+  styleBevelHighlight: prop.color({
+    label: 'Highlight color',
+    default: '#ffffff',
+    visible: bevel,
+  }),
+  styleBevelHighlightOpacity: opacity('Highlight opacity', 75, bevel),
+  styleBevelShadow: prop.color({
+    label: 'Shade color',
+    default: '#000000',
+    visible: bevel,
+  }),
+  styleBevelShadowOpacity: opacity('Shade opacity', 75, bevel),
 };
 
 /** The props that switch each effect on: the rest are their details. */
@@ -219,6 +392,9 @@ export const STYLE_SWITCHES = [
   'styleInnerGlow',
   'styleStroke',
   'styleOverlay',
+  'styleGradient',
+  'styleSatin',
+  'styleBevel',
 ] as const;
 
 /** A shadow, outer or inner. Lengths in % of the picture's shorter side. */
@@ -250,6 +426,21 @@ export type StrokeStyle = {
 
 export type OverlayStyle = { color: string; opacity: number; blend: string };
 
+export type GradientStyle = {
+  from: string;
+  to: string;
+  style: 'linear' | 'radial' | 'reflected';
+  /** Degrees, counterclockwise from the right: 90 runs from the bottom up. */
+  angle: number;
+  /** 10–150 % of what it is drawn over. */
+  scale: number;
+  reverse: boolean;
+  opacity: number;
+  blend: string;
+};
+
+export type { BevelStyle, SatinStyle };
+
 /** The effects that are on, each with its settings. */
 export type LayerStyle = {
   dropShadow?: ShadowStyle;
@@ -258,6 +449,9 @@ export type LayerStyle = {
   innerGlow?: GlowStyle;
   stroke?: StrokeStyle;
   colorOverlay?: OverlayStyle;
+  gradientOverlay?: GradientStyle;
+  satin?: SatinStyle;
+  bevel?: BevelStyle;
 };
 
 /**
@@ -319,6 +513,49 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       blend: v.styleOverlayBlend,
     };
   }
+  if (v.styleGradient && v.styleGradientOpacity > 0) {
+    style.gradientOverlay = {
+      from: v.styleGradientFrom,
+      to: v.styleGradientTo,
+      style: v.styleGradientStyle as GradientStyle['style'],
+      angle: v.styleGradientAngle,
+      scale: v.styleGradientScale,
+      reverse: v.styleGradientReverse,
+      opacity: v.styleGradientOpacity,
+      blend: v.styleGradientBlend,
+    };
+  }
+  if (v.styleSatin && v.styleSatinOpacity > 0) {
+    style.satin = {
+      color: v.styleSatinColor,
+      opacity: v.styleSatinOpacity,
+      blend: v.styleSatinBlend,
+      angle: v.styleSatinAngle,
+      distance: v.styleSatinDistance,
+      size: v.styleSatinSize,
+      invert: v.styleSatinInvert,
+    };
+  }
+  if (
+    v.styleBevel &&
+    v.styleBevelSize > 0 &&
+    (v.styleBevelHighlightOpacity > 0 || v.styleBevelShadowOpacity > 0)
+  ) {
+    style.bevel = {
+      kind: v.styleBevelKind as BevelKind,
+      technique: v.styleBevelTechnique as BevelTechnique,
+      depth: v.styleBevelDepth,
+      down: v.styleBevelDown,
+      size: v.styleBevelSize,
+      soften: v.styleBevelSoften,
+      angle: v.styleBevelAngle,
+      altitude: v.styleBevelAltitude,
+      highlightColor: v.styleBevelHighlight,
+      highlightOpacity: v.styleBevelHighlightOpacity,
+      shadowColor: v.styleBevelShadow,
+      shadowOpacity: v.styleBevelShadowOpacity,
+    };
+  }
   return Object.keys(style).length ? style : null;
 }
 
@@ -337,6 +574,9 @@ export const STYLE_OFF: Record<(typeof STYLE_SWITCHES)[number], false> = {
   styleInnerGlow: false,
   styleStroke: false,
   styleOverlay: false,
+  styleGradient: false,
+  styleSatin: false,
+  styleBevel: false,
 };
 
 /**
@@ -351,6 +591,9 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
     innerGlow,
     stroke,
     colorOverlay,
+    gradientOverlay,
+    satin,
+    bevel,
   } = style;
   return {
     ...STYLE_OFF,
@@ -396,6 +639,42 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleOverlayColor: colorOverlay.color,
       styleOverlayOpacity: colorOverlay.opacity,
       styleOverlayBlend: colorOverlay.blend,
+    }),
+    ...(gradientOverlay && {
+      styleGradient: true,
+      styleGradientFrom: gradientOverlay.from,
+      styleGradientTo: gradientOverlay.to,
+      styleGradientStyle: gradientOverlay.style,
+      styleGradientAngle: gradientOverlay.angle,
+      styleGradientScale: gradientOverlay.scale,
+      styleGradientReverse: gradientOverlay.reverse,
+      styleGradientOpacity: gradientOverlay.opacity,
+      styleGradientBlend: gradientOverlay.blend,
+    }),
+    ...(satin && {
+      styleSatin: true,
+      styleSatinColor: satin.color,
+      styleSatinOpacity: satin.opacity,
+      styleSatinBlend: satin.blend,
+      styleSatinAngle: satin.angle,
+      styleSatinDistance: satin.distance,
+      styleSatinSize: satin.size,
+      styleSatinInvert: satin.invert,
+    }),
+    ...(bevel && {
+      styleBevel: true,
+      styleBevelKind: bevel.kind,
+      styleBevelTechnique: bevel.technique,
+      styleBevelDepth: bevel.depth,
+      styleBevelDown: bevel.down,
+      styleBevelSize: bevel.size,
+      styleBevelSoften: bevel.soften,
+      styleBevelAngle: bevel.angle,
+      styleBevelAltitude: bevel.altitude,
+      styleBevelHighlight: bevel.highlightColor,
+      styleBevelHighlightOpacity: bevel.highlightOpacity,
+      styleBevelShadow: bevel.shadowColor,
+      styleBevelShadowOpacity: bevel.shadowOpacity,
     }),
   };
 }

@@ -1,5 +1,6 @@
-import type { LayerStyle } from '../layers/style';
+import type { GradientStyle, LayerStyle } from '../layers/style';
 import type { Alpha } from '../style/alpha';
+import { bevelMasks, satinMask } from '../style/bevel';
 import {
   dropShadowMask,
   innerGlowMask,
@@ -14,8 +15,9 @@ import { drawnBox } from './drawn';
 /*
  * Worker only. A layer's style drawn from what is on it, as Photoshop
  * stacks the effects: the drop shadow, the outer glow and an outside
- * stroke under the content; the color overlay, the inner glow, the inner
- * shadow and an inside stroke on it, never past its edges. Where each
+ * stroke under the content; the gradient overlay, the color overlay,
+ * satin, the inner glow, the inner shadow and an inside stroke on it,
+ * never past its edges; bevel & emboss's light and shade over all. Where each
  * shows is `style/effects.ts`; here they get their color and are stacked.
  * Only the box around what is drawn, grown by the style's reach, is read.
  */
@@ -56,10 +58,56 @@ function draw(
   context.globalCompositeOperation = 'source-over';
 }
 
+/** A gradient overlay's paint over `box` (what is drawn, in the canvas's pixels). */
+function gradientPaint(
+  context: OffscreenCanvasRenderingContext2D,
+  box: Window,
+  gradient: GradientStyle,
+): CanvasGradient {
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const scale = gradient.scale / 100;
+  const [first, last] = gradient.reverse
+    ? [gradient.to, gradient.from]
+    : [gradient.from, gradient.to];
+  if (gradient.style === 'radial') {
+    const radius = (Math.hypot(box.width, box.height) / 2) * scale;
+    const paint = context.createRadialGradient(cx, cy, 0, cx, cy, radius);
+    paint.addColorStop(0, first);
+    paint.addColorStop(1, last);
+    return paint;
+  }
+  const radians = (gradient.angle * Math.PI) / 180;
+  const dx = Math.cos(radians);
+  const dy = -Math.sin(radians);
+  // Long enough to cross the box along the angle.
+  const half =
+    ((Math.abs(box.width * dx) + Math.abs(box.height * dy)) / 2) * scale;
+  const paint = context.createLinearGradient(
+    cx - dx * half,
+    cy - dy * half,
+    cx + dx * half,
+    cy + dy * half,
+  );
+  if (gradient.style === 'reflected') {
+    paint.addColorStop(0, last);
+    paint.addColorStop(0.5, first);
+    paint.addColorStop(1, last);
+  } else {
+    paint.addColorStop(0, first);
+    paint.addColorStop(1, last);
+  }
+  return paint;
+}
+
 /** The content with the color overlay on it, its own alpha kept. */
 function overlaid(
   content: OffscreenCanvas,
-  { color, opacity, blend }: NonNullable<LayerStyle['colorOverlay']>,
+  {
+    color,
+    opacity,
+    blend,
+  }: { color: string | CanvasGradient; opacity: number; blend: string },
 ): OffscreenCanvas {
   const context = content.getContext('2d');
   if (!context) return content;
@@ -158,9 +206,28 @@ export function styled(buffer: ImageBitmap, style: LayerStyle): ImageBitmap {
   }
   // On the content, inside its edges.
   let face = content;
+  if (style.gradientOverlay) {
+    const paint = gradientPaint(
+      contentContext,
+      { ...box, x: box.x - area.x, y: box.y - area.y },
+      style.gradientOverlay,
+    );
+    face = overlaid(face, { ...style.gradientOverlay, color: paint });
+  }
   if (style.colorOverlay) face = overlaid(face, style.colorOverlay);
   const faceContext = face.getContext('2d');
   if (faceContext) {
+    if (style.satin) {
+      const { satin } = style;
+      draw(
+        faceContext,
+        colored(satinMask(alpha, satin, unit), satin.color),
+        satin.opacity,
+        satin.blend === 'source-over'
+          ? 'source-atop'
+          : (satin.blend as GlobalCompositeOperation),
+      );
+    }
     if (innerGlow) {
       const mask = innerGlowMask(alpha, innerGlow, unit);
       draw(
@@ -189,6 +256,23 @@ export function styled(buffer: ImageBitmap, style: LayerStyle): ImageBitmap {
     }
   }
   draw(outContext, face, 100, 'source-over');
+  // The bevel's light and shade over everything, inside or out as its kind says.
+  if (style.bevel) {
+    const { bevel } = style;
+    const { highlight, shadow } = bevelMasks(alpha, bevel, unit);
+    draw(
+      outContext,
+      colored(highlight, bevel.highlightColor),
+      bevel.highlightOpacity,
+      'screen',
+    );
+    draw(
+      outContext,
+      colored(shadow, bevel.shadowColor),
+      bevel.shadowOpacity,
+      'multiply',
+    );
+  }
 
   const [result, resultContext] = createCanvas(width, height);
   resultContext.drawImage(out, area.x, area.y);

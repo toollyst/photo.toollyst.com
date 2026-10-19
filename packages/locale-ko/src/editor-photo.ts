@@ -111,8 +111,14 @@ export const editorPhoto: Messages = {
   'inner glows from the center (from the edges)':
     '가운데에서 나오는 내부 광선(가장자리에서)',
   'gradient and pattern strokes (as a color)': '그라데이션·패턴 획(색으로)',
-  'bevels, satin, and gradient and pattern overlays':
-    '경사와 엠보스, 새틴, 그라데이션·패턴 오버레이',
+  'pattern overlays': '패턴 오버레이',
+  'gradient overlays of more than two colors (their ends)':
+    '색이 셋 이상인 그라데이션 오버레이(양 끝 색으로)',
+  'see-through gradient overlays (solid)':
+    '투명한 그라데이션 오버레이(불투명하게)',
+  'angle and diamond gradient overlays (as linear)':
+    '각도·다이아몬드 그라데이션 오버레이(선형으로)',
+  'stroke embosses (as an inner bevel)': '획 엠보스(내부 경사로)',
   'smart objects (as pixels)': '고급 개체(픽셀로)',
   'more masks on one layer than it can keep':
     '한 레이어에 담을 수 있는 것보다 많은 마스크',

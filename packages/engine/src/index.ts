@@ -236,11 +236,14 @@ export { REGION_PROPS } from './layers/region';
 export { type ResizeProps, resizeTarget } from './layers/resize/spec';
 export { shapePath } from './layers/shape/to-path';
 export {
+  type BevelStyle,
   type GlowStyle,
+  type GradientStyle,
   isStyled,
   type LayerStyle,
   layerStyle,
   type OverlayStyle,
+  type SatinStyle,
   type ShadowStyle,
   STYLE_OFF,
   STYLE_PROPS,
@@ -343,6 +346,7 @@ export {
   type TextProp,
   type TransformProp,
 } from './schema';
+export type { BevelKind, BevelTechnique } from './style/bevel';
 export {
   MAX_SVG_ITEMS,
   readSvg,

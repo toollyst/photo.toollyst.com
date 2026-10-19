@@ -1,0 +1,178 @@
+import { type Alpha, blur, distanceToShape, invert, shift } from './alpha';
+
+/*
+ * Bevel & Emboss and Satin, as alpha from what a layer draws (Photoshop's
+ * model), next to the other effects' masks (`effects.ts`). A bevel raises
+ * the shape into a height field (smooth: the shape blurred; chisel: the
+ * straight distance to its edge), lights it from `angle` at `altitude`,
+ * and splits the light into a highlight (screened on) and a shadow
+ * (multiplied). Plain arithmetic; lengths in % of the shorter side, `unit`
+ * its pixels per %.
+ */
+
+export type BevelKind = 'inner' | 'outer' | 'emboss' | 'pillow';
+export type BevelTechnique = 'smooth' | 'chisel';
+
+export type BevelStyle = {
+  kind: BevelKind;
+  technique: BevelTechnique;
+  /** 1–1000 %: how steep the sides are. */
+  depth: number;
+  /** Down sinks the shape instead of raising it. */
+  down: boolean;
+  size: number;
+  soften: number;
+  /** Degrees the light comes from, counterclockwise from the right. */
+  angle: number;
+  /** Degrees above the picture, 0–90. */
+  altitude: number;
+  highlightColor: string;
+  highlightOpacity: number;
+  shadowColor: string;
+  shadowOpacity: number;
+};
+
+export type SatinStyle = {
+  color: string;
+  opacity: number;
+  blend: string;
+  angle: number;
+  distance: number;
+  size: number;
+  invert: boolean;
+};
+
+const smoothstep = (t: number) => {
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * (3 - 2 * c);
+};
+
+/**
+ * The height (0–1) of each pixel: rising over `size` pixels from the edge,
+ * inward (inner), outward (outer), or both (emboss); a pillow sinks the
+ * edge itself.
+ */
+function heightField(
+  alpha: Alpha,
+  style: BevelStyle,
+  size: number,
+): Float32Array {
+  const count = alpha.width * alpha.height;
+  const height = new Float32Array(count);
+  const outer = style.kind === 'outer';
+  const both = style.kind === 'emboss' || style.kind === 'pillow';
+  if (style.technique === 'chisel') {
+    const outside = distanceToShape(alpha);
+    const inside = distanceToShape(invert(alpha));
+    const reach = both ? size / 2 : size;
+    for (let p = 0; p < count; p++) {
+      // Signed: up into the shape, down away from it.
+      const d = alpha.data[p] >= 128 ? inside[p] : -outside[p];
+      const h = outer
+        ? 1 + Math.min(0, d) / reach
+        : both
+          ? 0.5 + d / (2 * reach)
+          : d / reach;
+      height[p] = Math.max(0, Math.min(1, h));
+    }
+  } else {
+    const soft = blur(alpha, (both ? size / 2 : size) / 2);
+    for (let p = 0; p < count; p++) {
+      const s = soft.data[p] / 255;
+      height[p] = outer
+        ? Math.min(1, s * 2)
+        : both
+          ? s
+          : Math.max(0, s * 2 - 1);
+    }
+    if (!outer && !both) {
+      for (let p = 0; p < count; p++) height[p] = smoothstep(height[p]);
+    }
+  }
+  if (style.kind === 'pillow') {
+    // Up inside and outside, down at the edge.
+    for (let p = 0; p < count; p++) height[p] = Math.abs(height[p] - 0.5) * 2;
+  }
+  return height;
+}
+
+/** Where a bevel lights its shape (highlight) and shades it (shadow), and where it shows. */
+export function bevelMasks(
+  alpha: Alpha,
+  style: BevelStyle,
+  unit: number,
+): { highlight: Alpha; shadow: Alpha } {
+  const { width, height: rows } = alpha;
+  const size = Math.max(1, style.size * unit);
+  const field = heightField(alpha, style, size);
+  const sign = style.down ? -1 : 1;
+  // How steep: a depth of 100 % rises the size's height over the size.
+  const steep = (sign * style.depth) / 100;
+  const angle = (style.angle * Math.PI) / 180;
+  const altitude = (Math.max(0, Math.min(90, style.altitude)) * Math.PI) / 180;
+  // Toward the light; y runs down the picture.
+  const lx = Math.cos(angle) * Math.cos(altitude);
+  const ly = -Math.sin(angle) * Math.cos(altitude);
+  const lz = Math.sin(altitude);
+  const highlight = new Uint8ClampedArray(width * rows);
+  const shadow = new Uint8ClampedArray(width * rows);
+  const at = (x: number, y: number) =>
+    field[
+      Math.min(rows - 1, Math.max(0, y)) * width +
+        Math.min(width - 1, Math.max(0, x))
+    ];
+  const outer = style.kind === 'outer';
+  const inner = style.kind === 'inner';
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < width; x++) {
+      const p = y * width + x;
+      const a = alpha.data[p] / 255;
+      // Where it shows: inside, outside, or both.
+      const where = inner ? a : outer ? 1 - a : 1;
+      if (where <= 0) continue;
+      const gx = ((at(x + 1, y) - at(x - 1, y)) / 2) * size * steep;
+      const gy = ((at(x, y + 1) - at(x, y - 1)) / 2) * size * steep;
+      const n = Math.hypot(gx, gy, 1);
+      const lit = (-gx * lx - gy * ly + lz) / n;
+      // Against a flat face, lit as it is.
+      const change = lit - lz;
+      if (change > 0)
+        highlight[p] = Math.min(1, change / (1 - lz + 1e-3)) * where * 255;
+      else shadow[p] = Math.min(1, -change / (lz + 1e-3)) * where * 255;
+    }
+  }
+  const soften = style.soften * unit;
+  return soften > 0.3
+    ? {
+        highlight: blur({ data: highlight, width, height: rows }, soften / 2),
+        shadow: blur({ data: shadow, width, height: rows }, soften / 2),
+      }
+    : {
+        highlight: { data: highlight, width, height: rows },
+        shadow: { data: shadow, width, height: rows },
+      };
+}
+
+/**
+ * Satin: the shape set off both ways along `angle` and blurred, where the
+ * two differ, inside the shape: the sheen of folded cloth.
+ */
+export function satinMask(
+  alpha: Alpha,
+  satin: SatinStyle,
+  unit: number,
+): Alpha {
+  const radians = (satin.angle * Math.PI) / 180;
+  const d = satin.distance * unit;
+  const dx = Math.cos(radians) * d;
+  const dy = -Math.sin(radians) * d;
+  const sigma = (satin.size * unit) / 2;
+  const a = blur(shift(alpha, dx, dy), sigma);
+  const b = blur(shift(alpha, -dx, -dy), sigma);
+  const data = new Uint8ClampedArray(alpha.data.length);
+  for (let p = 0; p < data.length; p++) {
+    const v = Math.abs(a.data[p] - b.data[p]);
+    data[p] = ((satin.invert ? 255 - v : v) * alpha.data[p]) / 255;
+  }
+  return { ...alpha, data };
+}
