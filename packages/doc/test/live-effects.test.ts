@@ -16,6 +16,7 @@ import {
   type Flow,
   hasLiveOutline,
   isFlowProblem,
+  makeWithTopObject,
   outlineStrokeFlow,
   type PhotoDocument,
   reframeStep,
@@ -295,5 +296,83 @@ describe('Expand appearance', () => {
     expect(expandAppearance(shape().photo, shape().id, FRAME)).toBeNull();
     const gone = shape({ effects: [{ type: 'offset', amount: -25 }] });
     expect(expandAppearance(gone.photo, gone.id, FRAME)).toBeNull();
+  });
+});
+
+describe('Make with Top Object', () => {
+  const rect = (x: number, y: number, w: number, h: number) => ({
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: { x, y, width: w, height: h, rotation: 0 },
+  });
+
+  it('bends what is under the top shape into it, together, and the top one goes', () => {
+    const left = layered(EMPTY, 'layer:shape', {
+      values: rect(0.1, 0.1, 0.2, 0.4),
+    });
+    const right = layered(left.photo, 'layer:shape', {
+      values: rect(0.3, 0.1, 0.2, 0.4),
+    });
+    const envelope = layered(right.photo, 'layer:shape', {
+      values: { ...rect(0, 0, 1, 1), shape: 'ellipse' },
+    });
+    const edit = makeWithTopObject(envelope.photo, [
+      left.id,
+      right.id,
+      envelope.id,
+    ]);
+    expect(edit).toMatchObject({
+      label: 'Make with top object',
+      result: [left.id, right.id],
+    });
+    const now = after(envelope.photo, edit);
+    expect(now.steps.some((step) => step.id === envelope.id)).toBe(false);
+    const bent = stepOf(now, left.id).values;
+    expect(bent.warp).toBe('object');
+    expect(hasLiveOutline(stepOf(now, left.id))).toBe(true);
+    // The left one is the left half of the envelope's box.
+    const within = bent.warpWithin as { points: number[] };
+    within.points.forEach((n, i) => {
+      expect(n).toBeCloseTo([0, 0, 0.5, 0, 0, 1, 0.5, 1][i], 5);
+    });
+    // The ellipse (the whole picture) in the envelope's box, 0.1–0.5 across.
+    const xs = (bent.warpShape as PathData)[0].points.map((point) => point.x);
+    expect(Math.min(...xs)).toBeCloseTo(-0.25, 3);
+    expect(Math.max(...xs)).toBeCloseTo(2.25, 3);
+    // Released, it is a plain rect again.
+    const released = after(now, envelopeDistort(now, left.id, null));
+    expect(hasLiveOutline(stepOf(released, left.id))).toBe(false);
+  });
+
+  it('needs a closed outline on top and something under it', () => {
+    const one = layered(EMPTY, 'layer:shape', { values: rect(0, 0, 1, 1) });
+    expect(makeWithTopObject(one.photo, [one.id])).toBeNull();
+    const text = layered(one.photo, 'layer:text');
+    // Text on top is no outline.
+    expect(makeWithTopObject(text.photo, [one.id, text.id])).toBeNull();
+  });
+});
+
+describe('Distort Appearance, expanded', () => {
+  it('keeps the bent stroke as a filled path in its color, the outline unstroked', () => {
+    const { photo, id } = shape({
+      stroke: '#0000ff',
+      strokeWidth: 2,
+      warp: 'arc',
+      warpBend: 50,
+      warpAppearance: true,
+    });
+    const edit = expandAppearance(photo, id, FRAME);
+    const made = edit?.result ?? [];
+    expect(made).toHaveLength(2);
+    const now = after(photo, edit);
+    const [own, stroke] = made.map((each) => stepOf(now, each).values);
+    expect(own.strokeWidth).toBe(0);
+    expect(stroke).toMatchObject({
+      fill: '#0000ff',
+      fillRule: 'nonzero',
+      strokeWidth: 0,
+      warp: 'none',
+    });
   });
 });

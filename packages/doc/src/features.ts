@@ -20,6 +20,7 @@ import { INSTANCE_TOOL } from './instance';
 import {
   hasLiveOutline,
   isBrushed,
+  makeWithTopObject,
   takesEffects,
   takesEnvelope,
 } from './live-effects';
@@ -834,6 +835,17 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
     applies: (photo, { several = [] }) =>
       several.filter((id) => isCombinable(stepOf(photo, id))).length >= 2,
+  },
+  {
+    id: 'make-with-top-object',
+    name: 'Make with top object',
+    description:
+      'Bends the shapes and paths under the top one into its outline, together; they stay editable.',
+    on: 'several',
+    group: 'arrange',
+    use: 'edit',
+    applies: (photo, { several = [] }) =>
+      makeWithTopObject(photo, several) !== null,
   },
   {
     id: 'make-live-paint',

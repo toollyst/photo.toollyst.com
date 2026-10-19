@@ -1,5 +1,6 @@
 import {
   type BrushPiece,
+  bentStrokeBoxOutline,
   boxToImage,
   brushOf,
   cornersMap,
@@ -7,6 +8,7 @@ import {
   editRequest,
   getLayerSpec,
   hasLiveEffects,
+  identityWarp,
   layerBrushPieces,
   layerKindOf,
   liveBoxOutline,
@@ -14,10 +16,12 @@ import {
   materialize,
   normalizeEffects,
   normalizeWarp,
+  outlineMap,
   type PathData,
   type Placement,
   pathExtent,
   pathInto,
+  placementBounds,
   type Size,
   type VectorEffect,
   type VectorEffectType,
@@ -26,12 +30,12 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
-import { type Edit, replaceStep } from './edit';
+import { type Edit, replaceStep, withoutSteps } from './edit';
 import { aloneJobs } from './jobs';
 import { changeList, type ListChange } from './list-change';
 import { fillShows, outlineOf, pathValues } from './paths';
 import { placePath } from './place';
-import { isStepLocked, PATH_TOOL } from './read';
+import { isStepLocked, isStepOn, PATH_TOOL } from './read';
 import { pathFits } from './text-path';
 
 /*
@@ -162,6 +166,18 @@ export function envelopeDistort(
     const mesh = normalizeWarp(envelope.mesh);
     if (!mesh || !getLayerSpec(layer.kind)?.props.warpMesh) return null;
     values = { warp: 'mesh', warpMesh: mesh };
+  } else if ('outline' in envelope) {
+    if (
+      !outlineMap(envelope.outline, envelope.within) ||
+      !getLayerSpec(layer.kind)?.props.warpShape
+    ) {
+      return null;
+    }
+    values = {
+      warp: 'object',
+      warpShape: envelope.outline,
+      warpWithin: envelope.within ?? identityWarp(2, 2),
+    };
   } else if ('corners' in envelope) {
     const [tlx, tly, trx, try_, brx, bry, blx, bly] = envelope.corners;
     if (
@@ -203,6 +219,89 @@ export function envelopeDistort(
     key: `envelope:${stepId}`,
     live: true,
     result: undefined,
+  };
+}
+
+/**
+ * Object › Envelope Distort › Make with Top Object: the top one of `ids`
+ * (a shape or path with a closed outline) becomes the envelope the others
+ * (shapes and paths) bend into, together as one, and goes. Each keeps the
+ * outline in its values (`warp: 'object'`), still editable; Release
+ * (`envelopeDistort` with null) takes it off. One undo; the bent steps'
+ * ids are the result. Null when there is no outline on top or nothing
+ * under it to bend.
+ */
+export function makeWithTopObject(
+  photo: PhotoDocument,
+  ids: readonly string[],
+): Edit<string[]> | null {
+  // A layer's group id stands for what is on it.
+  const picked = photo.steps.filter(
+    (step) =>
+      (ids.includes(step.id) ||
+        (!!step.groupId && ids.includes(step.groupId))) &&
+      isStepOn(photo, step) &&
+      !isStepLocked(photo, step),
+  );
+  const top = picked.at(-1);
+  // Its outline in 0–1 of the picture; any frame keeps those units.
+  const unit = { width: 1, height: 1 };
+  const shape = top ? outlineOf(top, unit) : null;
+  if (!top || !shape?.path.some((part) => part.closed)) return null;
+  const targets = picked.slice(0, -1).flatMap((step) => {
+    const own = layerTaking(step, 'warpShape') ? outlineOf(step, unit) : null;
+    return own ? [{ step, box: own.box }] : [];
+  });
+  if (!targets.length) return null;
+  // The envelope's box: around all it bends.
+  const bounds = targets.map(({ box }) => placementBounds(box, unit));
+  const left = Math.min(...bounds.map((each) => each.x));
+  const up = Math.min(...bounds.map((each) => each.y));
+  const width = Math.max(...bounds.map((each) => each.x + each.width)) - left;
+  const height = Math.max(...bounds.map((each) => each.y + each.height)) - up;
+  if (!(width > 0 && height > 0)) return null;
+  const inEnvelope = (x: number, y: number) => ({
+    x: (x - left) / width,
+    y: (y - up) / height,
+  });
+  const outline = shape.path.map(({ closed, points }) => ({
+    closed,
+    points: points.map(({ in: before, out, ...point }) => {
+      const at = (p: { x: number; y: number }) => {
+        const image = boxToImage(p, shape.box, unit);
+        return inEnvelope(image.x, image.y);
+      };
+      return {
+        ...at(point),
+        ...(before ? { in: at(before) } : {}),
+        ...(out ? { out: at(out) } : {}),
+      };
+    }),
+  }));
+  let now: PhotoDocument = photo;
+  for (const { step, box } of targets) {
+    const corners = [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [1, 1],
+    ].flatMap(([x, y]) => {
+      const at = boxToImage({ x, y }, box, unit);
+      const where = inEnvelope(at.x, at.y);
+      return [where.x, where.y];
+    });
+    const made = envelopeDistort(now, step.id, {
+      outline,
+      within: { columns: 2, rows: 2, points: corners },
+    });
+    if (made) now = { ...now, steps: made.steps };
+  }
+  if (now === photo) return null;
+  return {
+    label: 'Make with top object',
+    steps: withoutSteps(now, [top.id]),
+    selection: photo.selection,
+    result: targets.map(({ step }) => step.id),
   };
 }
 
@@ -364,6 +463,36 @@ export function expandAppearance(
     });
   } else if (keepsOwn) {
     own = [{ ...step, values: { ...step.values, ...unbrushed } }];
+  }
+  // Distort Appearance: the stroke bent with the outline, filled in its color.
+  const bentStroke = brushed
+    ? null
+    : bentStrokeBoxOutline(
+        props,
+        path,
+        { width: box.width * frame.width, height: box.height * frame.height },
+        frame,
+        props.shape !== 'line',
+      );
+  if (bentStroke?.length) {
+    const whole = bentStroke.flat();
+    if (!pathFits(whole)) return null;
+    const placed = ownBox(whole, box, frame);
+    own = [
+      ...own.map((each) => ({
+        ...each,
+        values: { ...each.values, strokeWidth: 0 },
+      })),
+      replaceStep(step, PATH_TOOL, {
+        ...pathValues(props, placed.path, placed.placement),
+        fill: props.stroke,
+        fillStyle: 'solid',
+        fillRule: 'nonzero',
+        strokeWidth: 0,
+        appearance: [],
+        ...NO_LIVE_EFFECTS,
+      }),
+    ];
   }
   const painted = (brushed ?? []).map((piece) =>
     replaceStep(step, PATH_TOOL, brushPieceValues(props, piece, frame)),
