@@ -106,6 +106,7 @@ packages/locale-ko       @photo/locale-ko       한국어 세트: 영어 글 →
 - `@photo/ui-fields`는 `@photo/ui`만 import합니다. 사진, 호스트, 에디터 상태, 엔진을 모릅니다(엔진의 속성 스키마에 묶인 컨트롤은 에디터의 `features/step-form`).
 - `@photo/platform`은 아무것도 import하지 않고, 구현(`platform-*`)은 `@photo/platform`만 import합니다.
 - 이 경계는 Biome(`noRestrictedImports`)이 검사합니다.
+- **패키지의 이름과 의존 방향은 [docs/repo-structure.md](docs/repo-structure.md)를 따릅니다**(사용자, 2026-10-19): 이름은 `<영역>-<도메인>-<구현·다리·부분>`(표에 없는 영역·도메인은 만들지 말고 물음), **의존은 패키지끼리도 도메인끼리도, dev 의존까지 한 방향**(쌍방이어야만 풀리면 멈추고 물음). 패키지의 시험은 자기가 기대는 것으로만 자기 기능을 보고, 여러 패키지를 잇는 시험은 `test-*` 패키지에 둡니다. 다른 패키지의 파일을 상대 경로나 `fs`로 읽지 않습니다.
 - 워커 전용 코드(`layers/*/render.ts`, `render/worker.ts`와 그것이 부르는 `render/`의 모듈: 머리 주석이 "Worker only")는 메인 스레드 코드에서 import하지 않고, 엔진의 `index.ts`로 내보내지 않습니다.
 
 ### 워크스페이스 구조
@@ -370,7 +371,7 @@ pnpm verify     # lint → typecheck → test → build
 pnpm --filter @photo/desktop bench  # 토큰 벤치마크: Claude Code(claude -p)가 desktop 앱에 붙어 대표 작업을 함. 사용량이 듦, 일반 테스트 아님 (docs/bench/README.md)
 ```
 
-작업을 마치기 전에 `pnpm verify`와 `pnpm test:e2e`가 모두 통과하는지 확인합니다.
+**바꾼 범위만, 끝에 전체**(사용자, 2026-10-19): 변경마다 영향받는 패키지의 시험(`turbo run test --affected`)과 그 화면·엔진의 E2E만 돌리고, 사이클·단계가 끝날 때 `pnpm verify`와 `pnpm test:e2e`(웹·desktop 하나씩)를 한 번 돌립니다([docs/repo-structure.md](docs/repo-structure.md) §4).
 
 ## 테스트
 
