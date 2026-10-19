@@ -13,6 +13,7 @@ import {
   tool,
 } from '@photo/director-mcp';
 import {
+  blendSteps,
   combineFlow,
   type Edit,
   editPathPoints,
@@ -21,6 +22,7 @@ import {
   importSvgLayers,
   isFlowProblem,
   joinPaths,
+  MAX_BLEND_STEPS,
   offsetFlow,
   outlineStrokeFlow,
   type PathPointEdit,
@@ -415,6 +417,40 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
           unchanged:
             'Nothing changed: there is no such point, or nothing would be left.',
         });
+      },
+    }),
+    tool({
+      name: 'blend',
+      title: 'Blend two shapes',
+      description:
+        'Illustrator’s Blend: count steps between two shapes, paths or texts (boxes, colors, strokes, outlines eased), just above `from` on its layer. Different shapes blend as paths when their points line up. Returns the new stepIds.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          from: z.string().min(1).describe('stepId to start from.'),
+          to: z.string().min(1).describe('stepId to end at.'),
+          count: z
+            .number()
+            .int()
+            .min(1)
+            .max(MAX_BLEND_STEPS)
+            .describe('Steps between them.'),
+        })
+        .describe('What to blend.'),
+      run: async ({ photoId, from, to, count }, context) => {
+        const { frame } = photoOf(deps, context, photoId).photo;
+        return edit(
+          context,
+          photoId,
+          (document) => blendSteps(document, { from, to, count, frame }),
+          (_after, made) => ({ stepIds: made.result }),
+          {
+            unchanged:
+              'They can’t blend: give two shapes, paths or texts (get_photo ids); a shape and a text, or outlines whose points don’t line up, don’t.',
+          },
+        );
       },
     }),
   ];

@@ -61,6 +61,7 @@ export {
   canBake,
   stepAssets,
 } from './bake';
+export { blendSteps, blendValue, MAX_BLEND_STEPS } from './blend';
 export {
   deleteChannel,
   loadChannel,

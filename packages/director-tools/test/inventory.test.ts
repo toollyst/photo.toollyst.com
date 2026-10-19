@@ -287,6 +287,11 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'blend steps between two shapes',
+    tool: 'blend',
+    names: ['from', 'to', 'count'],
+  },
+  {
     what: 'define a pattern from the selection or a layer',
     tool: 'define_pattern',
     names: ['from', 'into'],

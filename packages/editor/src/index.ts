@@ -83,6 +83,7 @@ export {
   useBrush,
 } from './features/canvas-handles';
 export {
+  blendShapes,
   combineShapes,
   convertSelectedToPath,
   convertTextToShapes,

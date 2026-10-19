@@ -1,4 +1,5 @@
 import {
+  blendSteps,
   editPathPoints,
   joinPaths,
   type PathPointEdit,
@@ -134,4 +135,26 @@ export function joinPathLayers(
     .getState()
     .edit(photoId, (now) => joinPaths(now, a, b, layerFrame(now)));
   return done !== undefined;
+}
+
+/**
+ * Illustrator's Blend: `count` steps between two shapes, paths or texts,
+ * just above the first (one undo). Their ids; null when the two can't
+ * blend (a text and a shape, outlines whose points don't line up).
+ */
+export function blendShapes(
+  photoId: string,
+  from: string,
+  to: string,
+  count: number,
+): string[] | null {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) return null;
+  const frame = layerFrame(photo);
+  return (
+    usePhotoStore
+      .getState()
+      .edit(photoId, (now) => blendSteps(now, { from, to, count, frame })) ??
+    null
+  );
 }

@@ -9,6 +9,7 @@ export {
   smoothShape,
 } from './lib/path-ops';
 export {
+  blendShapes,
   convertTextToShapes,
   editPath,
   joinPathLayers,
