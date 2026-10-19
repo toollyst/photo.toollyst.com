@@ -30,55 +30,80 @@ const cubic = (a: number, b: number, c: number, d: number, t: number) => {
  * Curves are steps of about two units, so the way turns by too little to
  * see from one step to the next; at a corner it turns at once.
  */
+/** A subpath as short straight steps: its points and the length up to each. */
+export type Polyline = {
+  xs: number[];
+  ys: number[];
+  /** The length up to each point; the last is the whole length. */
+  sums: number[];
+  closed: boolean;
+};
+
+/**
+ * `subpath` (its points placed by `map`) as straight steps of about two
+ * units along its curves, at once along its straight lines, leaving out
+ * steps of no length. A closed one ends back at its first point. Null
+ * when it has no length.
+ */
+export function polylineOf(
+  { closed, points }: PathData[number],
+  map: (point: PathXY) => PathXY = (point) => point,
+): Polyline | null {
+  if (points.length < 2) return null;
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const first = map(points[0]);
+  xs.push(first.x);
+  ys.push(first.y);
+  const segments = closed ? points.length : points.length - 1;
+  for (let index = 0; index < segments; index++) {
+    const from = points[index];
+    const to = points[(index + 1) % points.length];
+    const p0 = map(from);
+    const p3 = map(to);
+    const p1 = map(from.out ?? from);
+    const p2 = map(to.in ?? to);
+    const reach =
+      Math.hypot(p1.x - p0.x, p1.y - p0.y) +
+      Math.hypot(p2.x - p1.x, p2.y - p1.y) +
+      Math.hypot(p3.x - p2.x, p3.y - p2.y);
+    const curved = !!(from.out || to.in);
+    const steps = curved
+      ? Math.min(256, Math.max(12, Math.ceil(reach / 2)))
+      : 1;
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      xs.push(cubic(p0.x, p1.x, p2.x, p3.x, t));
+      ys.push(cubic(p0.y, p1.y, p2.y, p3.y, t));
+    }
+  }
+  // Lengths up to each point, leaving out steps of no length.
+  const keptX = [xs[0]];
+  const keptY = [ys[0]];
+  const sums = [0];
+  for (let i = 1; i < xs.length; i++) {
+    const step = Math.hypot(
+      xs[i] - keptX[keptX.length - 1],
+      ys[i] - keptY[keptY.length - 1],
+    );
+    if (step < 1e-9) continue;
+    keptX.push(xs[i]);
+    keptY.push(ys[i]);
+    sums.push(sums[sums.length - 1] + step);
+  }
+  if (!(sums[sums.length - 1] > 0)) return null;
+  return { xs: keptX, ys: keptY, sums, closed };
+}
+
 export function walkPath(
   path: PathData,
   map: (point: PathXY) => PathXY = (point) => point,
 ): PathWalk | null {
-  for (const { closed, points } of path) {
-    if (points.length < 2) continue;
-    const xs: number[] = [];
-    const ys: number[] = [];
-    const first = map(points[0]);
-    xs.push(first.x);
-    ys.push(first.y);
-    const segments = closed ? points.length : points.length - 1;
-    for (let index = 0; index < segments; index++) {
-      const from = points[index];
-      const to = points[(index + 1) % points.length];
-      const p0 = map(from);
-      const p3 = map(to);
-      const p1 = map(from.out ?? from);
-      const p2 = map(to.in ?? to);
-      const reach =
-        Math.hypot(p1.x - p0.x, p1.y - p0.y) +
-        Math.hypot(p2.x - p1.x, p2.y - p1.y) +
-        Math.hypot(p3.x - p2.x, p3.y - p2.y);
-      const curved = !!(from.out || to.in);
-      const steps = curved
-        ? Math.min(256, Math.max(12, Math.ceil(reach / 2)))
-        : 1;
-      for (let i = 1; i <= steps; i++) {
-        const t = i / steps;
-        xs.push(cubic(p0.x, p1.x, p2.x, p3.x, t));
-        ys.push(cubic(p0.y, p1.y, p2.y, p3.y, t));
-      }
-    }
-    // Lengths up to each point, leaving out steps of no length.
-    const keptX = [xs[0]];
-    const keptY = [ys[0]];
-    const sums = [0];
-    for (let i = 1; i < xs.length; i++) {
-      const step = Math.hypot(
-        xs[i] - keptX[keptX.length - 1],
-        ys[i] - keptY[keptY.length - 1],
-      );
-      if (step < 1e-9) continue;
-      keptX.push(xs[i]);
-      keptY.push(ys[i]);
-      sums.push(sums[sums.length - 1] + step);
-    }
+  for (const subpath of path) {
+    const line = polylineOf(subpath, map);
+    if (!line) continue;
+    const { xs: keptX, ys: keptY, sums, closed } = line;
     const length = sums[sums.length - 1];
-    if (!(length > 0)) continue;
     const last = sums.length - 1;
     const angleOf = (i: number) =>
       Math.atan2(keptY[i + 1] - keptY[i], keptX[i + 1] - keptX[i]);
