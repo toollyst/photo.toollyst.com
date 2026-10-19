@@ -83,6 +83,7 @@ export {
   selectionMask,
 } from './features/area-selection';
 export {
+  BRUSH_KEYS,
   BRUSH_SIZE,
   BrushHandles,
   boundsOf,
@@ -236,6 +237,19 @@ export {
   useLocalePath,
   useT,
 } from './shared/i18n';
+// The keymap: a panel lists its keys in its definition; every handler asks
+// `keyCommand` for its commands, and labels follow the person's bindings.
+export {
+  formatKey,
+  type KeyCommand,
+  type KeyGroup,
+  type KeyRow,
+  keyCommand,
+  keyLabel,
+  keyReleases,
+  PHOTO_KEYS,
+  useKeyLabels,
+} from './shared/keymap';
 export { useExportRequest } from './shared/lib/export-request';
 export {
   formatBytes,
@@ -270,8 +284,6 @@ export {
 // Settings: one dialog; a panel adds its sections and keys in its definition.
 export {
   closeSettings,
-  type KeyGroup,
-  type KeyRow,
   openSettings,
   SettingsButton,
   SettingsGroup,

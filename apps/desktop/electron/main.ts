@@ -12,6 +12,7 @@ import {
   createDiskFiles,
   createDocumentWriter,
   createPhotoKeeper,
+  menuAccelerators,
 } from '@photo/platform-desktop/main';
 import {
   app,
@@ -288,6 +289,13 @@ function showWindow() {
   main.focus();
 }
 
+/** The menu bar's keys: these until the window sends the person's (their keymap). */
+let menuKeys: ReturnType<typeof menuAccelerators> = {
+  'open-photos': 'CommandOrControl+O',
+  'new-canvas': 'CommandOrControl+N',
+  settings: 'CommandOrControl+,',
+};
+
 function buildMenu(chooseFiles: () => void) {
   const showConnections = () =>
     main?.webContents.send(CHANNELS.agents.showConnections);
@@ -295,7 +303,7 @@ function buildMenu(chooseFiles: () => void) {
   const settings: MenuItemConstructorOptions = {
     id: 'settings',
     label: 'Settings…',
-    accelerator: 'CommandOrControl+,',
+    accelerator: menuKeys.settings,
     click: () => {
       showWindow();
       main?.webContents.send(CHANNELS.menuCommand, 'settings');
@@ -328,7 +336,7 @@ function buildMenu(chooseFiles: () => void) {
         {
           id: 'new-canvas',
           label: 'New Canvas…',
-          accelerator: 'CommandOrControl+N',
+          accelerator: menuKeys['new-canvas'],
           click: () => {
             showWindow();
             main?.webContents.send(CHANNELS.menuCommand, 'new-canvas');
@@ -337,7 +345,7 @@ function buildMenu(chooseFiles: () => void) {
         {
           id: 'open-photos',
           label: 'Open Photos…',
-          accelerator: 'CommandOrControl+O',
+          accelerator: menuKeys['open-photos'],
           click: chooseFiles,
         },
         { type: 'separator' },
@@ -440,7 +448,13 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     serveBuild();
     handleBridge();
-    buildMenu(() => void openFiles.choose());
+    const chooseFiles = () => void openFiles.choose();
+    buildMenu(chooseFiles);
+    // The person bound the menu's keys again (Settings › Keys).
+    ipcMain.on(CHANNELS.menuKeys, (_, keys: unknown) => {
+      menuKeys = menuAccelerators(keys, menuKeys);
+      buildMenu(chooseFiles);
+    });
     createWindow();
     void checkForUpdates();
     app.on('activate', () => {

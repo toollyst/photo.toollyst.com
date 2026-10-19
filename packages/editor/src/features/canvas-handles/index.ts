@@ -6,6 +6,7 @@ export {
   placedItems,
 } from './lib/placed-items';
 export {
+  BRUSH_KEYS,
   BRUSH_SIZE,
   maskOverlayShown,
   useBrush,

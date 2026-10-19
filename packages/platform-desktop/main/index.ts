@@ -21,6 +21,7 @@ export {
   claudeDesktopPlaces,
   findClaudeDesktop,
 } from './claude-desktop';
+export { menuAccelerator, menuAccelerators } from './menu-keys';
 
 export function createDiskFiles(root: string): DesktopFiles {
   const base = resolve(root);

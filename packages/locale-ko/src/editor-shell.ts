@@ -163,6 +163,15 @@ export const editorShell: Messages = {
   'On this device': '이 기기',
   'Your work': '내 작업',
   Keys: '단축키',
+  // Keys: the keymap, each command bound again by pressing.
+  'Click a key to change it, then press the new keys. {cancel} leaves it as it was, {clear} takes the key away.':
+    '바꿀 단축키를 클릭하고 새 키를 누르세요. {cancel}는 그대로 두고, {clear}는 키를 없앱니다.',
+  'Press keys': '키 입력',
+  '{key} is used by {name}.': '{key} 키는 {name}에 쓰고 있습니다.',
+  '{key} is kept for {name}.': '{key} 키는 {name}에 고정되어 있습니다.',
+  'Use here': '여기에 쓰기',
+  OK: '확인',
+  'Reset all': '모두 초기화',
   About: '정보',
   'The page opens again in that language.':
     '이 페이지가 그 언어로 다시 열립니다.',

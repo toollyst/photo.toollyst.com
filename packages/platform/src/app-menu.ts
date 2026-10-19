@@ -14,4 +14,13 @@ export type AppCommand =
  */
 export interface AppMenu {
   listen(listener: (command: AppCommand) => void): () => void;
+  /**
+   * The keys its items show and answer, from the person's keymap: a binding
+   * in the editor's form (`mod+o`, `shift+mod+n`), or null for no key. An
+   * item left out keeps its key.
+   */
+  showKeys?(keys: Partial<Record<MenuItemWithKey, string | null>>): void;
 }
+
+/** The menu's items that have a key. */
+export type MenuItemWithKey = 'open-photos' | 'new-canvas' | 'settings';

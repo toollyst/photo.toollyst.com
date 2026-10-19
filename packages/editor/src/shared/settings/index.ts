@@ -1,7 +1,5 @@
 export {
   closeSettings,
-  type KeyGroup,
-  type KeyRow,
   openSettings,
   type SettingsSection,
   showSettingsSection,

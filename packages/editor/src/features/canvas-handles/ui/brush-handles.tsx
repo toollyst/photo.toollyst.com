@@ -9,7 +9,8 @@ import {
 import { BrushIcon, EraserIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../../shared/i18n';
-import { BRUSH_SIZE, useBrush } from '../model/brush';
+import { keyCommand, useKeyLabels } from '../../../shared/keymap';
+import { BRUSH_KEYS, BRUSH_SIZE, useBrush } from '../model/brush';
 import { MaskTint } from './mask-tint';
 
 type BrushHandlesProps = {
@@ -57,25 +58,29 @@ export function BrushHandles({
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const shorter = Math.min(image.width, image.height);
 
-  // As in photo editors: [ and ] resize the brush, X swaps paint and erase.
+  const keyOf = useKeyLabels();
+  const keys = {
+    smaller: keyOf(BRUSH_KEYS.smaller.id),
+    larger: keyOf(BRUSH_KEYS.larger.id),
+    swap: keyOf(BRUSH_KEYS.swap.id),
+  };
+
+  // As in photo editors: [ and ] resize the brush (⇧ by 5), X swaps paint
+  // and erase; the keys are the keymap's.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
         target?.closest('input, textarea, select, [contenteditable="true"]')
       ) {
         return;
       }
       const brush = useBrush.getState();
       const step = event.shiftKey ? 5 : 1;
-      if (event.key === '[' || event.key === '{')
-        brush.setSize(brush.size - step);
-      else if (event.key === ']' || event.key === '}')
-        brush.setSize(brush.size + step);
-      else if (event.key.toLowerCase() === 'x') brush.setErase(!brush.erase);
+      const id = keyCommand(event);
+      if (id === BRUSH_KEYS.smaller.id) brush.setSize(brush.size - step);
+      else if (id === BRUSH_KEYS.larger.id) brush.setSize(brush.size + step);
+      else if (id === BRUSH_KEYS.swap.id) brush.setErase(!brush.erase);
       else return;
       event.preventDefault();
     };
@@ -144,10 +149,22 @@ export function BrushHandles({
       ref={areaRef}
       role="application"
       aria-roledescription={t('brush mask')}
-      aria-label={t(
-        '{label}. Paint where the layer shows; Erase takes it back. [ and ] change the brush size, X swaps paint and erase.',
-        { label },
-      )}
+      aria-label={[
+        t('{label}. Paint where the layer shows; Erase takes it back.', {
+          label,
+        }),
+        keys.smaller && keys.larger
+          ? t('{smaller} and {larger} change the brush size.', {
+              smaller: keys.smaller,
+              larger: keys.larger,
+            })
+          : null,
+        keys.swap
+          ? t('{key} swaps paint and erase.', { key: keys.swap })
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       data-testid="brush-handles"
       data-strokes={strokes.length}
       className="absolute inset-0 cursor-none touch-none select-none"
@@ -196,7 +213,11 @@ export function BrushHandles({
           >
             <ToggleGroupItem
               value="paint"
-              title={t('Paint (X swaps)')}
+              title={
+                keys.swap
+                  ? t('Paint ({key} swaps)', { key: keys.swap })
+                  : t('Paint')
+              }
               className="rounded-l-full whitespace-nowrap aria-pressed:bg-brand/10 aria-pressed:text-brand"
             >
               <BrushIcon />
@@ -204,7 +225,11 @@ export function BrushHandles({
             </ToggleGroupItem>
             <ToggleGroupItem
               value="erase"
-              title={t('Erase (X swaps)')}
+              title={
+                keys.swap
+                  ? t('Erase ({key} swaps)', { key: keys.swap })
+                  : t('Erase')
+              }
               className="rounded-r-full whitespace-nowrap aria-pressed:bg-brand/10 aria-pressed:text-brand"
             >
               <EraserIcon />
@@ -213,7 +238,14 @@ export function BrushHandles({
           </ToggleGroup>
           <Slider
             aria-label={t('Brush size')}
-            title={t('Brush size ([ and ])')}
+            title={
+              keys.smaller && keys.larger
+                ? t('Brush size ({smaller} and {larger})', {
+                    smaller: keys.smaller,
+                    larger: keys.larger,
+                  })
+                : t('Brush size')
+            }
             value={[size]}
             min={BRUSH_SIZE.min}
             max={BRUSH_SIZE.max}

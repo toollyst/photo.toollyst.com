@@ -8,6 +8,7 @@ import {
   type Photo,
   runLayerAction,
   useIsPhone,
+  useKeyLabels,
   usePhotoStore,
   useT,
 } from '@photo/editor';
@@ -172,6 +173,7 @@ function MoreSheet({ photo, step }: { photo: Photo; step: Step | null }) {
  */
 export function MoreMenu({ photo, step }: { photo: Photo; step: Step | null }) {
   const t = useT();
+  const keyOf = useKeyLabels();
   const phone = useIsPhone();
   const setSettings = useBeginner((s) => s.setSettings);
   if (phone) return <MoreSheet photo={photo} step={step} />;
@@ -215,22 +217,28 @@ export function MoreMenu({ photo, step }: { photo: Photo; step: Step | null }) {
         <DropdownMenuItem onClick={() => act('up')}>
           <ArrowUpIcon />
           {t('Bring forward')}
-          <DropdownMenuShortcut>{LAYER_KEYS.up}</DropdownMenuShortcut>
+          <DropdownMenuShortcut>{keyOf(LAYER_KEYS.up.id)}</DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => act('down')}>
           <ArrowDownIcon />
           {t('Send backward')}
-          <DropdownMenuShortcut>{LAYER_KEYS.down}</DropdownMenuShortcut>
+          <DropdownMenuShortcut>
+            {keyOf(LAYER_KEYS.down.id)}
+          </DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => act('duplicate')}>
           <CopyIcon />
           {t('Duplicate')}
-          <DropdownMenuShortcut>{LAYER_KEYS.duplicate}</DropdownMenuShortcut>
+          <DropdownMenuShortcut>
+            {keyOf(LAYER_KEYS.duplicate.id)}
+          </DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onClick={() => act('delete')}>
           <Trash2Icon />
           {t('Delete')}
-          <DropdownMenuShortcut>{LAYER_KEYS.delete}</DropdownMenuShortcut>
+          <DropdownMenuShortcut>
+            {keyOf(LAYER_KEYS.delete.id)}
+          </DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => setSettings(true)}>
