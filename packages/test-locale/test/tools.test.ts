@@ -24,9 +24,11 @@ import {
 } from '@photo/engine-tools';
 import { describe, expect, it } from 'vitest';
 
-import { ko } from '../src';
+import { ko } from '@photo/locale-ko';
 
-const SOURCES = join(import.meta.dirname, '..', '..', 'engine-tools', 'src');
+import { srcOf } from './sources';
+
+const SOURCES = srcOf('engine-tools');
 
 /** Names that read the same in Korean: file formats, paper sizes, channels. */
 const SAME = new Set([

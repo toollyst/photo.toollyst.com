@@ -26,9 +26,11 @@ import {
 } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
-import { ko } from '../src';
+import { ko } from '@photo/locale-ko';
 
-const ENGINE = join(import.meta.dirname, '..', '..', 'engine', 'src');
+import { srcOf } from './sources';
+
+const ENGINE = srcOf('engine');
 
 /** A text of the engine and where it is written. */
 type Said = { where: string; text: string };

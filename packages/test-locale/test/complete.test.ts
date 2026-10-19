@@ -1,10 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
+import { ko, koSets } from '@photo/locale-ko';
 import { describe, expect, it } from 'vitest';
 
-import { ko, koSets } from '../src';
-
-const PACKAGES = join(import.meta.dirname, '..', '..');
+import { srcOf } from './sources';
 
 /** The packages whose texts the web says in Korean. */
 const SPEAKERS = [
@@ -32,9 +31,10 @@ const SAID =
 
 /** Every text the package says through `t`, `translate` or `msg`, by file. */
 function saidIn(name: string): { file: string; text: string }[] {
-  return sourcesOf(join(PACKAGES, name, 'src')).flatMap((file) =>
+  const src = srcOf(name);
+  return sourcesOf(src).flatMap((file) =>
     [...readFileSync(file, 'utf8').matchAll(SAID)].map((match) => ({
-      file: file.slice(PACKAGES.length + 1),
+      file: `${name}/src/${relative(src, file)}`,
       // The text as the code means it: escapes read the way JavaScript does.
       text: match[2].replace(/\\(['"`\\])/g, '$1').replace(/\\n/g, '\n'),
     })),
@@ -88,7 +88,7 @@ describe('the Korean set', () => {
   it('says what an SVG file leaves out', () => {
     // The editor says the engine's `skipped` phrases through `translate`.
     const reader = readFileSync(
-      join(PACKAGES, 'engine', 'src', 'svg', 'import', 'read.ts'),
+      join(srcOf('engine'), 'svg', 'import', 'read.ts'),
       'utf8',
     );
     const phrases = [...reader.matchAll(/this\.skip\(\s*'([^']*)'/g)].map(
@@ -102,7 +102,7 @@ describe('the Korean set', () => {
     // The editor says psdLayers' `skipped` phrases through `translate`,
     // the layer styles' among them.
     const mapper = ['psd-import.ts', 'psd-style.ts']
-      .map((file) => readFileSync(join(PACKAGES, 'doc', 'src', file), 'utf8'))
+      .map((file) => readFileSync(join(srcOf('doc'), file), 'utf8'))
       .join('\n');
     const phrases = [
       ...mapper.matchAll(/(?:skip\(|reason: )\s*'([^']*)'/g),

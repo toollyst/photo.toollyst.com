@@ -7,13 +7,10 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@photo/config": "workspace:*",
-    "@photo/engine": "workspace:*",
-    "@photo/engine-tools": "workspace:*",
     "@types/node": "^24.19.0"
   }
 }

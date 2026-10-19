@@ -582,12 +582,6 @@ importers:
       '@photo/config':
         specifier: workspace:*
         version: link:../config
-      '@photo/engine':
-        specifier: workspace:*
-        version: link:../engine
-      '@photo/engine-tools':
-        specifier: workspace:*
-        version: link:../engine-tools
       '@types/node':
         specifier: ^24.19.0
         version: 24.19.0
@@ -658,6 +652,45 @@ importers:
       '@types/react':
         specifier: ^19.3.0
         version: 19.3.0
+
+  packages/test-locale:
+    devDependencies:
+      '@photo/config':
+        specifier: workspace:*
+        version: link:../config
+      '@photo/distribution-web':
+        specifier: workspace:*
+        version: link:../distribution-web
+      '@photo/doc':
+        specifier: workspace:*
+        version: link:../doc
+      '@photo/editor':
+        specifier: workspace:*
+        version: link:../editor
+      '@photo/editor-beginner':
+        specifier: workspace:*
+        version: link:../editor-beginner
+      '@photo/editor-home':
+        specifier: workspace:*
+        version: link:../editor-home
+      '@photo/editor-samples':
+        specifier: workspace:*
+        version: link:../editor-samples
+      '@photo/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@photo/engine-tools':
+        specifier: workspace:*
+        version: link:../engine-tools
+      '@photo/locale-ko':
+        specifier: workspace:*
+        version: link:../locale-ko
+      '@photo/site':
+        specifier: workspace:*
+        version: link:../site
+      '@types/node':
+        specifier: ^24.19.0
+        version: 24.19.0
 
   packages/ui:
     dependencies:

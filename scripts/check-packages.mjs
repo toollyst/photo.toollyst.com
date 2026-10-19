@@ -98,9 +98,8 @@ export const ALLOWED = {
   ],
   // The site's pages, over the editor's host and catalog.
   site: ['editor', 'engine', 'engine-tools', 'ui', 'config'],
-  // A language's set: data. Its tests read every package's text
-  // (test-locale, §3).
-  'locale-ko': ['engine', 'engine-tools', 'config'],
+  // A language's set: data, standing on nothing.
+  'locale-ko': ['config'],
   // The assemblies: they choose panels, platforms, ads and analytics.
   'distribution-web': [
     'editor',
@@ -122,6 +121,20 @@ export const ALLOWED = {
     'editor-samples',
     'platform-desktop',
     'ui',
+    'config',
+  ],
+  // Tests across packages (§3): every text the code says, in Korean.
+  'test-locale': [
+    'distribution-web',
+    'doc',
+    'editor',
+    'editor-beginner',
+    'editor-home',
+    'editor-samples',
+    'engine',
+    'engine-tools',
+    'locale-ko',
+    'site',
     'config',
   ],
   // The apps: the web's routes, and the desktop's window and main process.
@@ -147,12 +160,10 @@ export const ALLOWED = {
  */
 export const NOT_YET = {
   tests: {
-    'locale-ko': 'its tests read every package: they move to test-locale',
     'director-mcp-claude':
       'its bridge test runs the HTTP server: it moves to test-director',
   },
   reach: {
-    'locale-ko': 'its tests read other packages’ files: test-locale',
     web: 'its E2E imports packages/engine/testing by path: @photo/engine/testing',
   },
 };

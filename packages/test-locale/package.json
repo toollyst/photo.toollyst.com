@@ -1,0 +1,24 @@
+{
+  "name": "@photo/test-locale",
+  "private": true,
+  "type": "module",
+  "description": "Every text the code says, every layer, prop and tool of the catalog, in Korean: a test across packages, so it declares each package it reads (docs/repo-structure.md §3).",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@photo/config": "workspace:*",
+    "@photo/distribution-web": "workspace:*",
+    "@photo/doc": "workspace:*",
+    "@photo/editor": "workspace:*",
+    "@photo/editor-beginner": "workspace:*",
+    "@photo/editor-home": "workspace:*",
+    "@photo/editor-samples": "workspace:*",
+    "@photo/engine": "workspace:*",
+    "@photo/engine-tools": "workspace:*",
+    "@photo/locale-ko": "workspace:*",
+    "@photo/site": "workspace:*",
+    "@types/node": "^24.19.0"
+  }
+}
