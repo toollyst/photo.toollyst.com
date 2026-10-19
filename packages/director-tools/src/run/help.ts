@@ -85,6 +85,13 @@ const FOLDS: Fold[] = [
     intro:
       'A shape’s or path’s outline (strokeWidth > 0), as Illustrator’s Stroke panel: dash "custom" with dash1, gap1… (% of the picture’s shorter side), ends, corners, inside or outside a closed one, arrowheads on an open line:',
   },
+  {
+    topic: 'appearance',
+    keys: ['appearance'],
+    what: 'more fills and strokes (Illustrator’s Appearance)',
+    intro:
+      'More fills and strokes on a shape, path or text, over its own or behind them, each its own paint, opacity, blend and move: photo.setValues({ stepId, values: { appearance: [...] } }) sets the list, top first (the top drawn last); get_photo with the stepId reads it:',
+  },
 ];
 
 /** A fold's values, from a layer that takes them. */
@@ -215,6 +222,10 @@ async function topicHelp(
     case 'outline':
     case 'outlines':
       return foldHelp(FOLDS[2]);
+    case 'appearance':
+    case 'appearances':
+    case 'fills':
+      return foldHelp(FOLDS[3]);
     case 'face':
     case 'faces':
       return `${FACE_WORDS}\nThe face layer's values: help("layer:face").`;
