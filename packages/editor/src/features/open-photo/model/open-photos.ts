@@ -36,6 +36,7 @@ import { documents, photoSources } from '../../../shared/platform';
 import { heicToJpeg } from '../lib/heic';
 import { rawToPng } from '../lib/raw';
 import { isTiff, tiffToPng } from '../lib/tiff';
+import { isPdfFile, openPdfFiles } from './open-pdf';
 import { isPsdFile, openPsdFiles } from './open-psd';
 import { isSvgFile, openSvgFiles } from './open-svg';
 
@@ -176,8 +177,8 @@ async function openProjects(files: File[]): Promise<string[]> {
  * Adds photos to the workspace and opens the last one. A `.cube` LUT file
  * among them goes on the photos; a project file (.toollyst) opens as a
  * photo with its layers, an SVG file as a canvas with its drawing as
- * layers, a Photoshop file (.psd) as a canvas with its layers. Returns the
- * new photo ids.
+ * layers, a Photoshop file (.psd) as a canvas with its layers, a PDF as a
+ * canvas a page with its drawing as layers. Returns the new photo ids.
  */
 export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   const all = [...files];
@@ -186,18 +187,21 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   const projects = all.filter(isProjectFile);
   const svgs = all.filter(isSvgFile);
   const psds = all.filter(isPsdFile);
+  const pdfs = all.filter(isPdfFile);
   const list = all.filter(
     (file) =>
       !isLutFile(file) &&
       !isSwatchFile(file) &&
       !isProjectFile(file) &&
       !isSvgFile(file) &&
-      !isPsdFile(file),
+      !isPsdFile(file) &&
+      !isPdfFile(file),
   );
   const opened = [
     ...(await openProjects(projects)),
     ...(await openSvgFiles(svgs)),
     ...(await openPsdFiles(psds)),
+    ...(await openPdfFiles(pdfs)),
   ];
   if (!list.length) {
     await openLuts(luts);
@@ -217,7 +221,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
           ? translate('1 file skipped')
           : translate('{count} files skipped', { count: skipped }),
       description: translate(
-        'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, camera RAW, SVG or PSD files.',
+        'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, camera RAW, SVG, PSD or PDF files.',
       ),
     });
   }

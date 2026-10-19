@@ -10,6 +10,7 @@ export {
   openNewCanvas,
   useNewCanvasStore,
 } from './model/new-canvas';
+export { isPdfFile, openPdfFiles } from './model/open-pdf';
 export {
   handleLutFiles,
   handleSwatchFiles,

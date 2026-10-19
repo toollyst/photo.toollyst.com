@@ -2,12 +2,12 @@ import { useEffect } from 'react';
 
 import { isProjectFile } from '../../../entities/photo';
 import { isLutFile } from '../../../shared/lib/lut-file';
-
+import { isPdfFile } from '../model/open-pdf';
 import { isSwatchFile, openPhotoFiles } from '../model/open-photos';
 import { isPsdFile } from '../model/open-psd';
 
 /**
- * Opens images, `.cube` LUTs, swatch files, Photoshop and project files
+ * Opens images, `.cube` LUTs, swatch files, Photoshop files, PDFs and project files
  * pasted anywhere in the app (⌘V / Ctrl+V).
  */
 export function usePastePhotos() {
@@ -19,6 +19,7 @@ export function usePastePhotos() {
           isLutFile(file) ||
           isSwatchFile(file) ||
           isPsdFile(file) ||
+          isPdfFile(file) ||
           isProjectFile(file),
       );
       if (!files.length) return;

@@ -26,12 +26,14 @@ import {
   autoSync,
   changePhotoInfo,
   duplicatePhoto,
+  isPdfFile,
   isPsdFile,
   keepCollections,
   keepPhotoSnapshots,
   layerFrame,
   loadWorks,
   newCanvas,
+  openPdfFiles,
   openPhotoFiles,
   openPsd,
   openSvg,
@@ -199,6 +201,16 @@ const documentDeps: DocumentDeps = {
           : `${shortenMiddle(name)} is open in the editor.`,
       });
       return { photoId: opened.photoId, skipped: opened.skipped };
+    }
+    // A PDF opens a photo a page, its drawing as layers.
+    if (isPdfFile(file)) {
+      const pages = await openPdfFiles([file]);
+      if (!pages[0]) throw new Error(`${name} could not be opened as a PDF.`);
+      toast.add({
+        title: `${context.caller.client.name} opened a document`,
+        description: `${shortenMiddle(name)} is open in the editor.`,
+      });
+      return { photoId: pages[0], pages };
     }
     // As dropping the file does: HEIC is converted, a huge one scaled.
     const [photoId] = await openPhotoFiles([file]);

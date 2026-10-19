@@ -55,8 +55,12 @@ export const editorPhoto: Messages = {
   'It is not a .cube file.': '.cube 파일이 아닙니다.',
   '1 file skipped': '파일 1개를 건너뛰었습니다',
   '{count} files skipped': '파일 {count}개를 건너뛰었습니다',
-  'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, camera RAW, SVG or PSD files.':
-    'JPEG, PNG, WebP, AVIF, HEIC, TIFF, 카메라 RAW, SVG, PSD 파일을 여세요.',
+  'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, camera RAW, SVG, PSD or PDF files.':
+    'JPEG, PNG, WebP, AVIF, HEIC, TIFF, 카메라 RAW, SVG, PSD, PDF 파일을 여세요.',
+  'Opened the first {count} pages of {name}':
+    '{name}의 처음 {count}쪽을 열었습니다',
+  'It is not a PDF file, it is locked, or it is damaged. The first PDF needs a connection.':
+    'PDF 파일이 아니거나, 잠겨 있거나, 손상되었습니다. 처음 여는 PDF는 인터넷 연결이 필요합니다.',
   'Developing the RAW photo…': 'RAW 사진 현상 중…',
   'Developing {count} RAW photos…': 'RAW 사진 {count}장 현상 중…',
   'Converting the HEIC photo…': 'HEIC 사진 변환 중…',

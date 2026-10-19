@@ -75,6 +75,8 @@ export const OPENABLE_IMAGE_ACCEPT = [
   '.svg',
   'image/vnd.adobe.photoshop',
   '.psd',
+  'application/pdf',
+  '.pdf',
 ].join(',');
 
 const THUMBNAIL_SIZE = 176;

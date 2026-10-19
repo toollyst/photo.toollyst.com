@@ -109,13 +109,14 @@ export type PhotoOpening = {
   ): Promise<string>;
   /**
    * Opens a picture the agent brings (base64) as a new photo, as dropping a
-   * file does. Returns its id, and what a layered file (PSD) left out;
-   * throws when it isn't a picture that opens.
+   * file does. Returns its id (a PDF: its first page's, and every page's
+   * in `pages`), and what a layered file (PSD) left out; throws when it
+   * isn't a picture that opens.
    */
   openImage(
     context: ToolContext,
     image: { name: string; mimeType: string; data: string },
-  ): Promise<{ photoId: string; skipped?: string[] }>;
+  ): Promise<{ photoId: string; pages?: string[]; skipped?: string[] }>;
   /** Opens a copy of a photo with its layers; returns the copy's id. */
   duplicatePhoto(context: ToolContext, photoId: string): Promise<string>;
   renamePhoto(

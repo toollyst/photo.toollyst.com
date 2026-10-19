@@ -24,6 +24,18 @@ export const cdnConfig = {
    */
   agPsd: 'https://cdn.jsdelivr.net/npm/ag-psd@31.0.2/+esm',
   /**
+   * pdf.js (Apache-2.0), which reads PDF files: its last version with the
+   * SVG backend, so a page comes in as a drawing (its vectors, text and
+   * pictures as layers). The jsDelivr ES module build (about 320 KB) and
+   * the worker that parses the file (about 1 MB), the first time a PDF is
+   * opened.
+   */
+  pdfjs: {
+    module: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/+esm',
+    worker:
+      'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
+  },
+  /**
    * MediaPipe Tasks Vision (Apache-2.0), which runs the face landmark model:
    * its ES module (about 40 KB gzipped) and the folder of its WebAssembly
    * runtime (about 13 MB, cached by the browser), the first time a face is

@@ -28,6 +28,7 @@ const IMAGE_TYPES = {
   'image/x-raw': 'raw',
   'image/svg+xml': 'svg',
   'image/vnd.adobe.photoshop': 'psd',
+  'application/pdf': 'pdf',
 } as const;
 
 /** SVG given as markup, or its bytes as base64 (UTF-8). */
@@ -136,7 +137,7 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
       name: 'open_image',
       title: 'Open a picture you bring',
       description:
-        'Opens a picture you have (a logo, a texture, a generated image) as a new photo, as dropping a file does. Give it as base64 (at most 16 MB). To put it on another photo, then use add_layer with layer:image and this photo’s id. An SVG comes in as layers. Returns the new photo’s id; it becomes the one being edited.',
+        'Opens a picture you have (a logo, a texture, a generated image) as a new photo, as dropping a file does. Give it as base64 (at most 16 MB). To put it on another photo, then use add_layer with layer:image and this photo’s id. An SVG comes in as layers, a PDF as a photo a page with its drawing as layers (`pages`: their ids). Returns the new photo’s id; it becomes the one being edited.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -178,7 +179,11 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
         }
         const ext = IMAGE_TYPES[mimeType];
         const fileName = /\.[a-z0-9]+$/i.test(name) ? name : `${name}.${ext}`;
-        const { photoId: opened, skipped } = await deps.openImage(context, {
+        const {
+          photoId: opened,
+          pages,
+          skipped,
+        } = await deps.openImage(context, {
           name: fileName,
           mimeType,
           data: clean,
@@ -186,6 +191,7 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
         return jsonResult({
           photoId: opened,
           name: fileName,
+          ...(pages && pages.length > 1 ? { pages } : {}),
           ...(skipped?.length ? { skipped } : {}),
         });
       },
