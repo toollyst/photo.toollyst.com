@@ -70,6 +70,7 @@ import { renderPdf } from './pdf/render';
 import { renderPerspectiveCrop } from './perspective-crop/render';
 import { renderPhotoFilter } from './photo-filter/render';
 import { renderPixelate } from './pixelate/render';
+import { renderPointColor } from './point-color/render';
 import { renderPosterize } from './posterize/render';
 import { renderPresence } from './presence/render';
 import { renderPuppet } from './puppet/render';
@@ -171,6 +172,7 @@ export const renderers: {
   denoise: renderDenoise,
   sharpen: renderSharpen,
   'noise-reduction': renderNoiseReduction,
+  'point-color': renderPointColor,
   pixelate: renderPixelate,
   grain: renderGrain,
   vignette: renderVignette,

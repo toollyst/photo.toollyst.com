@@ -54,6 +54,7 @@ export const tools: Messages = {
   Contrast: '대비',
   Sharpen: '선명하게',
   'Noise reduction': '노이즈 감소',
+  'Point color': '포인트 색상',
 
   // Looks
   Style: '스타일',

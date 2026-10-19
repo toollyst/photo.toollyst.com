@@ -69,6 +69,7 @@ import { pdf } from './pdf/spec';
 import { perspectiveCrop } from './perspective-crop/spec';
 import { photoFilter } from './photo-filter/spec';
 import { pixelate } from './pixelate/spec';
+import { pointColor } from './point-color/spec';
 import { posterize } from './posterize/spec';
 import { presence } from './presence/spec';
 import { puppet } from './puppet/spec';
@@ -165,6 +166,7 @@ export const layerSpecs = {
   denoise,
   sharpen,
   'noise-reduction': noiseReduction,
+  'point-color': pointColor,
   pixelate,
   halftone,
   sketch,

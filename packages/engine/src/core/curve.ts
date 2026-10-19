@@ -113,3 +113,53 @@ export function curveTable(points: readonly number[]): Uint8ClampedArray {
   for (let v = 0; v < 256; v++) table[v] = Math.round(at(v / 255) * 255);
   return table;
 }
+
+/**
+ * Lightroom's parametric tone curve: four sliders (−100–100) that lift or
+ * lower the shadows, darks, lights and highlights, the four regions split
+ * at three places (0–100). Each slider moves its region most and fades
+ * into the ones beside; the black and white ends stay, and the curve never
+ * turns back on itself.
+ */
+export type ParametricCurve = {
+  shadows: number;
+  darks: number;
+  lights: number;
+  highlights: number;
+  /** Where shadows give way to darks, darks to lights, lights to highlights (0–100, rising). */
+  splits: readonly [number, number, number];
+};
+
+/** The parametric curve as a lookup table from 0–255 to 0–255. */
+export function parametricTable(curve: ParametricCurve): Uint8ClampedArray {
+  const [a, b, c] = [...curve.splits]
+    .map((s) => clamp(s / 100, 0.05, 0.95))
+    .sort((x, y) => x - y);
+  const regions: [number, number, number][] = [
+    [0, a, curve.shadows],
+    [a, b, curve.darks],
+    [b, c, curve.lights],
+    [c, 1, curve.highlights],
+  ];
+  const table = new Uint8ClampedArray(256);
+  let last = 0;
+  for (let v = 0; v < 256; v++) {
+    const x = v / 255;
+    let shift = 0;
+    for (const [from, to, amount] of regions) {
+      if (!amount) continue;
+      // A raised-cosine bump over the region, reaching half a region past
+      // each side so neighbours blend.
+      const middle = (from + to) / 2;
+      const reach = to - from;
+      const d = Math.abs(x - middle) / reach;
+      if (d >= 1) continue;
+      shift += (amount / 100) * 0.25 * Math.cos((d * Math.PI) / 2) ** 2;
+    }
+    // Ends stay: the shift fades to nothing at black and white.
+    const y = clamp(x + shift * Math.sqrt(Math.sin(Math.PI * x)), 0, 1);
+    last = Math.max(last, y);
+    table[v] = Math.round(last * 255);
+  }
+  return table;
+}

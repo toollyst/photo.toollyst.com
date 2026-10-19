@@ -330,8 +330,25 @@ export const engine: Messages = {
 
   // curve
   Curves: '커브',
-  'Remaps tones along a curve: an S shape adds contrast, raising the black end fades it, and a single channel tints the shadows or highlights.':
-    '커브를 따라 톤을 바꿉니다. S자 모양은 대비를 더하고, 검정 쪽 끝을 올리면 바랜 느낌이 나며, 채널 하나만 바꾸면 섀도나 하이라이트에 색이 돕니다.',
+  'Remaps tones along a curve: an S shape adds contrast, raising the black end fades it, and a single channel tints the shadows or highlights. Lightroom’s parametric sliders move four ranges of tones first.':
+    '커브를 따라 톤을 바꿉니다. S자 모양은 대비를 더하고, 검정 쪽 끝을 올리면 바랜 느낌이 나며, 채널 하나만 바꾸면 섀도나 하이라이트에 색이 돕니다. 라이트룸의 영역 슬라이더가 먼저 톤의 네 범위를 옮깁니다.',
+  'Lifts or lowers the brightest tones.': '가장 밝은 톤을 올리거나 내립니다.',
+  'Lifts or lowers the light middle tones.':
+    '밝은 중간 톤을 올리거나 내립니다.',
+  'Lifts or lowers the dark middle tones.':
+    '어두운 중간 톤을 올리거나 내립니다.',
+  'Lifts or lowers the darkest tones.': '가장 어두운 톤을 올리거나 내립니다.',
+  Lights: '밝은 톤',
+  Darks: '어두운 톤',
+  'Shadows split': '섀도 경계',
+  'Where the shadows end and the darks begin.':
+    '섀도가 끝나고 어두운 톤이 시작되는 곳입니다.',
+  'Midtones split': '중간 톤 경계',
+  'Where the darks end and the lights begin.':
+    '어두운 톤이 끝나고 밝은 톤이 시작되는 곳입니다.',
+  'Highlights split': '하이라이트 경계',
+  'Where the lights end and the highlights begin.':
+    '밝은 톤이 끝나고 하이라이트가 시작되는 곳입니다.',
   Curve: '커브',
   'Drag a point to bend the curve. Press on the line to add a point; drag one off the box, or press Delete, to remove it. The two ends stay.':
     '점을 끌어 커브를 구부리세요. 선을 누르면 점이 추가되고, 점을 상자 밖으로 끌거나 Delete를 누르면 삭제됩니다. 양 끝 점은 남습니다.',
@@ -1222,6 +1239,19 @@ export const engine: Messages = {
   'Tint hue': '색조 색상',
   'Tint saturation': '색조 채도',
   'Selective color': '선택 색상',
+  'Point color': '포인트 색상',
+  'Lightroom’s Point Color and Photoshop’s Replace Color: picks one color and shifts its hue, saturation and lightness, fading out over a range.':
+    '라이트룸의 포인트 색상과 포토샵의 색상 대체입니다. 색 하나를 골라 그 색조·채도·밝기를 옮기고, 범위 밖으로 갈수록 서서히 줄어듭니다.',
+  'Turns the picked color and those near it round the color wheel.':
+    '고른 색과 그 가까운 색을 색상환에서 돌립니다.',
+  'Saturation shift': '채도 이동',
+  'Makes the picked color stronger, or takes it out at −100.':
+    '고른 색을 진하게 하거나, −100이면 색을 뺍니다.',
+  'Lightness shift': '밝기 이동',
+  'Makes the picked color lighter or darker.':
+    '고른 색을 밝게 하거나 어둡게 합니다.',
+  'How far from the picked color the change reaches.':
+    '고른 색에서 얼마나 먼 색까지 바꾸는지입니다.',
   'Adds or takes away cyan, magenta, yellow and black in one color of the photo at a time: its reds, its blues, its whites.':
     '사진의 한 색(빨강, 파랑, 흰색 등)마다 시안·마젠타·노랑·검정을 더하거나 뺍니다.',
   Method: '방법',

@@ -1,4 +1,4 @@
-import { curveTable } from '../../core/curve';
+import { curveTable, parametricTable } from '../../core/curve';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
 import type { curve } from './spec';
@@ -11,10 +11,18 @@ export const renderCurve: LayerRenderer<typeof curve.props> = (
   context.drawImage(input, 0, 0);
   const { rgb, red, green, blue } = props.curve;
   const master = curveTable(rgb);
-  // Each channel's own curve first, then the one for all of them.
+  const parametric = parametricTable({
+    shadows: props.shadows,
+    darks: props.darks,
+    lights: props.lights,
+    highlights: props.highlights,
+    splits: [props.splitShadows, props.splitMidtones, props.splitHighlights],
+  });
+  // The parametric curve first, each channel's own curve, then the one
+  // for all of them.
   const tables = [red, green, blue].map((points) => {
     const own = curveTable(points);
-    return own.map((v) => master[v]);
+    return parametric.map((v) => master[own[v]]);
   });
   const image = context.getImageData(0, 0, canvas.width, canvas.height);
   const data = image.data;
