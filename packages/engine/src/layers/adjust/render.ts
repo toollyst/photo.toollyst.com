@@ -1,3 +1,4 @@
+import { applyProfile, type Profile } from '../../adjust/profile';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
 import type { adjust } from './spec';
@@ -42,12 +43,21 @@ export const renderAdjust: LayerRenderer<typeof adjust.props> = (
     props.temperature,
     props.tint,
   ];
-  if (values.every((value) => value === 0)) return input;
+  const profile = props.profile as Profile;
+  const profiled = profile !== 'standard' && props.profileAmount > 0;
+  const sliders = values.some((value) => value !== 0);
+  if (!profiled && !sliders) return input;
 
   const [canvas, context] = createCanvas(input.width, input.height);
   context.drawImage(input, 0, 0);
   const image = context.getImageData(0, 0, canvas.width, canvas.height);
   const data = image.data;
+  // The profile first: the sliders work on its look, as in Lightroom.
+  if (profiled) applyProfile(data, profile, props.profileAmount);
+  if (!sliders) {
+    context.putImageData(image, 0, 0);
+    return canvas;
+  }
   const [red, green, blue] = channelTables(props);
   const saturation = 1 + props.saturation / 100;
   const vibrance = props.vibrance / 100;
