@@ -128,11 +128,11 @@ test('photos come out the same way: sized each its way round, marked, named', as
   expect(
     made.files.map(({ name, width, height }) => [name, width, height]),
   ).toEqual([
-    ['trip-01-Wide.png', 300, 200],
-    ['trip-02-Tall.png', 200, 300],
+    ['trip-01-Wide 600×400.png', 300, 200],
+    ['trip-02-Tall 400×600.png', 200, 300],
   ]);
   const files = unzip(made.bytes);
-  const first = files.get('trip-01-Wide.png');
+  const first = files.get('trip-01-Wide 600×400.png');
   if (!first) throw new Error(`no file in ${[...files.keys()]}`);
   // The mark at the bottom right, none at the top left.
   const corner: Point[] = [];
@@ -168,7 +168,10 @@ test('a picture watermark is another open photo, in its corner, its shape kept',
     },
   });
   // One photo: the file on its own.
-  expect(made).toMatchObject({ name: 'Card.png', mimeType: 'image/png' });
+  expect(made).toMatchObject({
+    name: 'Card 400×400.png',
+    mimeType: 'image/png',
+  });
   const shot = await picture(page, made.bytes, 'image/png', [
     [0.1, 0.1],
     [0.4, 0.2],
@@ -238,6 +241,9 @@ test('what the person wrote goes in as asked; a preset kept and used', async ({
     photoIds: [photo],
     preset: 'small webp',
   });
-  expect(small).toMatchObject({ mimeType: 'image/webp', name: 'Harbour.webp' });
+  expect(small).toMatchObject({
+    mimeType: 'image/webp',
+    name: 'Harbour 300×200.webp',
+  });
   expect(small.files[0]).toMatchObject({ width: 120, height: 80 });
 });
