@@ -23,6 +23,7 @@ import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import { type Edit, withoutSteps } from './edit';
+import { LIVE_PAINT_TOOL } from './live-paint';
 import { placePath } from './place';
 import { PATH_TOOL } from './read';
 import { pathFits } from './text-path';
@@ -34,13 +35,20 @@ import { pathFits } from './text-path';
  * `get_photo` and the canvas count them.
  */
 
-/** A path step's path and box. Null for any other step. */
+/**
+ * A path step's path and box; with `livePaint`, a Live Paint's paths too
+ * (their points edited in place, its box as it is). Null for any other step.
+ */
 export function pathStepOf(
   photo: PhotoDocument,
   stepId: string,
+  livePaint = false,
 ): { step: Step; path: PathData; placement: Placement } | null {
   const step = photo.steps.find((each) => each.id === stepId);
-  const tool = step?.toolId === PATH_TOOL ? getTool(PATH_TOOL) : undefined;
+  const ok =
+    step?.toolId === PATH_TOOL ||
+    (livePaint && step?.toolId === LIVE_PAINT_TOOL);
+  const tool = ok && step ? getTool(step.toolId) : undefined;
   if (!step || !tool) return null;
   const [layer] = materialize(tool, step);
   if (!layer) return null;
@@ -135,7 +143,7 @@ export function editPathPoints(
   stepId: string,
   edit: PathPointEdit,
 ): Edit<string> | null {
-  const found = pathStepOf(photo, stepId);
+  const found = pathStepOf(photo, stepId, true);
   if (!found) return null;
   const path = changed(found.path, edit);
   if (!path?.length || !pathFits(path)) return null;

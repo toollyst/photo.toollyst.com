@@ -329,6 +329,17 @@ export {
   takesEnvelope,
 } from './live-effects';
 export {
+  expandLivePaint,
+  isLivePaintStep,
+  LIVE_PAINT_TOOL,
+  livePaintOf,
+  makeLivePaint,
+  paintFace,
+  releaseLivePaint,
+  setLivePaintGap,
+  strokeEdge,
+} from './live-paint';
+export {
   type Making,
   type MakingStep,
   makingAssets,

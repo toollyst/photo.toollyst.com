@@ -38,6 +38,7 @@ describe('drawsVectors', () => {
     // A fill is a tint over the photo: the file would be the photo and a rectangle.
     expect(drawsVectors(add(EMPTY, 'layer:fill'))).toBe(false);
     expect(drawsVectors(add(EMPTY, 'layer:path'))).toBe(true);
+    expect(drawsVectors(add(EMPTY, 'layer:live-paint'))).toBe(true);
   });
 
   it('follows the outline a kind declares', () => {
