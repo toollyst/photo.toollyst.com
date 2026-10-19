@@ -105,6 +105,49 @@ type PsdStroke = PsdEffect & {
   fillType?: 'color' | 'gradient' | 'pattern';
 };
 
+export type PsdBevel = PsdEffect & {
+  size?: PsdUnits;
+  soften?: PsdUnits;
+  angle?: number;
+  altitude?: number;
+  /** Depth, %. */
+  strength?: number;
+  style?: string;
+  technique?: string;
+  direction?: 'up' | 'down';
+  highlightBlendMode?: string;
+  shadowBlendMode?: string;
+  highlightColor?: PsdColor;
+  shadowColor?: PsdColor;
+  highlightOpacity?: number;
+  shadowOpacity?: number;
+  useGlobalLight?: boolean;
+};
+
+export type PsdSatin = PsdEffect & {
+  size?: PsdUnits;
+  distance?: PsdUnits;
+  angle?: number;
+  invert?: boolean;
+};
+
+/** A gradient's color stops, locations 0–4096. */
+export type PsdGradient = {
+  name?: string;
+  type: 'solid' | 'noise';
+  colorStops?: { color: PsdColor; location: number; midpoint: number }[];
+  opacityStops?: { opacity: number; location: number; midpoint: number }[];
+};
+
+export type PsdGradientOverlay = Omit<PsdEffect, 'color'> & {
+  type?: string;
+  angle?: number;
+  scale?: number;
+  reverse?: boolean;
+  align?: boolean;
+  gradient?: PsdGradient;
+};
+
 /** A layer's style (Photoshop's layer effects). */
 export type PsdEffects = {
   disabled?: boolean;
@@ -116,9 +159,9 @@ export type PsdEffects = {
   innerGlow?: PsdGlow;
   stroke?: PsdStroke[];
   solidFill?: PsdEffect[];
-  bevel?: PsdEffect;
-  satin?: PsdEffect;
-  gradientOverlay?: PsdEffect[];
+  bevel?: PsdBevel;
+  satin?: PsdSatin;
+  gradientOverlay?: PsdGradientOverlay[];
   patternOverlay?: PsdEffect;
 };
 

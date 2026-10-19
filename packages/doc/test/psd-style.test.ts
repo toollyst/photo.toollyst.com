@@ -134,7 +134,7 @@ describe('styleFromPsd', () => {
         ],
         innerGlow: { enabled: true, source: 'center' },
         stroke: [{ enabled: true, fillType: 'gradient' }],
-        satin: { enabled: true },
+        patternOverlay: { enabled: true },
         // Far past what a shadow here can be: kept in range.
         innerShadow: [{ size: { units: 'Pixels', value: 900 } }],
       },
@@ -146,7 +146,7 @@ describe('styleFromPsd', () => {
       'blend modes of layer styles (as Normal)',
       'inner glows from the center (from the edges)',
       'gradient and pattern strokes (as a color)',
-      'bevels, satin, and gradient and pattern overlays',
+      'pattern overlays',
     ]);
     expect(values).toMatchObject({
       styleShadow: true,
