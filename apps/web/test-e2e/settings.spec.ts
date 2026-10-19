@@ -143,6 +143,7 @@ test('Your work keeps Recent, asking before it forgets', async ({ page }) => {
   const keep = dialog.getByRole('switch', { name: /^Keep my work in Recent/ });
   await expect(keep).toBeChecked();
   await expect(dialog).toContainText('Keep my work in Recent · 1 work');
+  await expect(dialog).not.toContainText('1 works');
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'your work');
 
