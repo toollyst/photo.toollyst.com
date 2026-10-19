@@ -1,5 +1,6 @@
 // The web distribution: what this product ships on the web, composed once at
-// start: the studio with its panels, the browser's platform, and ads
+// start: the site's page (the studio around it in test builds only), the
+// browser's platform, and ads
 // (Kakao AdFit, waiting for their place) and analytics (Google Analytics),
 // which are the web's; the desktop distribution has neither. Knows no router: the app hands in
 // Next's link, image and script loader (`startWebDistribution`).

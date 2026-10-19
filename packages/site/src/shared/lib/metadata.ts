@@ -55,6 +55,4 @@ export type ManifestData = {
   background_color: string;
   theme_color: string;
   icons: { src: string; sizes: string; type: string }[];
-  file_handlers: { action: string; accept: Record<string, string[]> }[];
-  launch_handler: { client_mode: 'focus-existing' };
 };

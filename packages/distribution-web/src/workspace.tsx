@@ -1,31 +1,23 @@
 'use client';
 
-import { registerPanels, StudioShell } from '@photo/editor';
-import { beginnerPanel } from '@photo/editor-beginner';
-import { homePanel } from '@photo/editor-home';
+import { lazy, Suspense } from 'react';
 
-import { desktopAppPanel } from './desktop-app';
+// The web ships the site only (AGENTS.md): the Mac app and its samples. The
+// editor comes back later with what works well in a browser. Test builds
+// still put the studio around the page, so the engine and screen specs run
+// on the web (apps/web/test-e2e). `NEXT_PUBLIC_E2E` is a constant in every
+// bundle (next.config.ts), so other builds drop the studio's chunk.
+const Studio =
+  process.env.NEXT_PUBLIC_E2E === 'true'
+    ? lazy(() => import('./studio'))
+    : null;
 
-// The studio as the web ships it (docs/release-plan.md): Home with the Mac
-// app at its top, and the editor. The AI is the desktop app's. Registered
-// in the client's module graph, before the shell renders (on the server
-// too: this module is part of the page's client code).
-registerPanels([homePanel, beginnerPanel, desktopAppPanel]);
-
-// Test builds put an MCP client of the window's Director on the page
-// (apps/web/test-e2e). A plain web build never loads the Director: outside
-// agents connect through the desktop app only.
-if (process.env.NEXT_PUBLIC_E2E === 'true' && typeof window !== 'undefined') {
-  void import('@photo/editor-ai').then(({ installTestClient }) =>
-    installTestClient(),
-  );
-}
-
-/**
- * The studio as the web ships it. `children` is the route's own text (the
- * site's Start, the Mac app's page), on Home under the cards. Ads wait for
- * their place (docs/release-plan.md §5).
- */
+/** The route's page; in test builds, inside the studio. */
 export function Workspace({ children }: { children: React.ReactNode }) {
-  return <StudioShell>{children}</StudioShell>;
+  if (!Studio) return children;
+  return (
+    <Suspense>
+      <Studio>{children}</Studio>
+    </Suspense>
+  );
 }

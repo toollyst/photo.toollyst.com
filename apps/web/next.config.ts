@@ -36,9 +36,10 @@ const nextConfig: NextConfig = {
     // every other build instead of shipping as a chunk nobody asks for.
     NEXT_PUBLIC_E2E: process.env.NEXT_PUBLIC_E2E === 'true' ? 'true' : 'false',
   },
-  // `pnpm dev` only: a photo's address is the studio's page, as vercel.json
-  // rewrites it on Vercel (a static export ignores rewrites).
-  ...(process.env.NODE_ENV === 'development'
+  // `pnpm dev` of a test build only: a photo's address is the studio's page
+  // (the E2E server does the same; the shipped web has no studio).
+  ...(process.env.NODE_ENV === 'development' &&
+  process.env.NEXT_PUBLIC_E2E === 'true'
     ? {
         rewrites: async () => [
           { source: '/works/:id', destination: '/' },

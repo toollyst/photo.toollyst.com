@@ -50,12 +50,12 @@ test('Home shows the question and the ways in, and nothing under Recent', async 
     expect(html).toContain(words);
   }
   // What search engines read about the site and the app stays.
-  expect(html).toContain('"WebApplication"');
+  expect(html).toContain('"SoftwareApplication"');
   expect(html).not.toContain('Are my photos uploaded?');
 });
 
 test('a page’s FAQ answers open and close', async ({ page }) => {
-  await page.goto('/desktop');
+  await page.goto('/');
   const question = page.getByText('Is the Mac app free?');
   const answer = page.getByText(/^Yes\. The app is free and shows no ads/);
   await question.scrollIntoViewIfNeeded();

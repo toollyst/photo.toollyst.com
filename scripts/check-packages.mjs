@@ -94,8 +94,8 @@ export const ALLOWED = {
     'ui-scene',
     'config',
   ],
-  // The site's pages, over the editor's host.
-  site: ['editor', 'ui', 'config'],
+  // The site's pages, over the editor's host; the AI's orb on the home.
+  site: ['editor', 'ui', 'ui-scene', 'config'],
   // A language's set: data, standing on nothing.
   'locale-ko': ['config'],
   // The assemblies: they choose panels, platforms, ads and analytics.

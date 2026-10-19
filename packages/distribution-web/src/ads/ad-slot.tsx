@@ -1,4 +1,4 @@
-import { useT } from '@photo/editor';
+import { useT } from '@photo/editor/i18n';
 import { cn } from '@photo/ui/lib/utils';
 import { AdfitUnit } from './adfit-unit';
 import { adsConfig } from './config';

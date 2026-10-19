@@ -81,10 +81,10 @@ test('opens from Home and the editor, with the web’s sections', async ({
 });
 
 test('another language opens the page in it', async ({ page }) => {
-  await page.goto('/desktop');
+  await page.goto('/');
   const dialog = await openSettings(page);
   await dialog.getByRole('combobox', { name: 'Language' }).selectOption('ko');
-  await expect(page).toHaveURL(/\/ko\/desktop$/);
+  await expect(page).toHaveURL(/\/ko$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
   await ui(page).home.getByRole('button', { name: '설정' }).click();
   await expect(

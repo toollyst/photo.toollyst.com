@@ -16,7 +16,7 @@ test('the Korean Home fits a phone', async ({ page }) => {
 });
 
 test('a Korean page fits a phone', async ({ page }) => {
-  await page.goto('/ko/desktop');
+  await page.goto('/ko');
   await expect(page.getByRole('heading', { level: 1 })).toContainText(
     /[가-힣]/,
   );

@@ -1,6 +1,6 @@
 import { expect, expectNoHorizontalOverflow, test } from './fixtures';
 
-test('an unknown URL shows a branded 404 that leads back to the editor', async ({
+test('an unknown URL shows a branded 404 that leads back home', async ({
   page,
   consoleErrors,
 }) => {
@@ -23,7 +23,7 @@ test('an unknown URL shows a branded 404 that leads back to the editor', async (
   );
   await expectNoHorizontalOverflow(page);
 
-  await page.getByRole('link', { name: 'Open the editor' }).click();
+  await page.getByRole('link', { name: 'Go to the home page' }).click();
   await expect(page).toHaveURL(/\/$/);
 });
 
@@ -31,7 +31,7 @@ test('every page carries the brand icons and the web manifest', async ({
   page,
   request,
 }) => {
-  await page.goto('/desktop');
+  await page.goto('/');
   for (const selector of [
     'link[rel="icon"][type="image/svg+xml"]',
     'link[rel="apple-touch-icon"]',
@@ -45,12 +45,11 @@ test('every page carries the brand icons and the web manifest', async ({
   const manifest = await (await request.get('/manifest.webmanifest')).json();
   expect(manifest.name).toBe('Toollyst Photo');
   expect(manifest.icons.length).toBeGreaterThan(0);
-  // Installed, it is offered for photos, in the window already open.
-  expect(manifest.file_handlers[0].accept['image/jpeg']).toContain('.jpg');
-  expect(manifest.launch_handler.client_mode).toBe('focus-existing');
+  // The web has no editor: installed, it opens no files ("Open with" is the Mac app's).
+  expect(manifest.file_handlers).toBeUndefined();
 });
 
 test('the home page title names what people search for', async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle(/Free Online Photo Editor/);
+  await expect(page).toHaveTitle(/Free photo editor app for Mac/);
 });

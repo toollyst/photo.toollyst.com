@@ -1,6 +1,6 @@
 import { Workspace } from '@photo/distribution-web';
 
-// Shared by every workspace route, so open photos survive navigation between pages.
+// Every route's page; in test builds, inside the studio (distribution-web).
 export default function Layout({ children }: { children: React.ReactNode }) {
   return <Workspace>{children}</Workspace>;
 }

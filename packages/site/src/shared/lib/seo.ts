@@ -3,7 +3,6 @@ import {
   LOCALES,
   type Locale,
   localePath,
-  translatorFor,
 } from '@photo/editor/i18n';
 import { OG_LOCALES, siteConfig, siteDescription } from '../config/site';
 import type { PageMetadata, Verification } from './metadata';
@@ -36,7 +35,7 @@ export function pageMetadata({
 }: {
   title: string;
   description: string;
-  /** Route path without the language, e.g. "/desktop". */
+  /** Route path without the language, e.g. "/". */
   path: string;
   /** The language the page is written in. */
   locale?: Locale;
@@ -107,34 +106,6 @@ export function websiteSchema(locale: Locale = DEFAULT_LOCALE): JsonLdNode {
   };
 }
 
-/** A free, in-browser app: the workspace. */
-export function webApplicationSchema({
-  name,
-  description,
-  path,
-  locale = DEFAULT_LOCALE,
-}: {
-  name: string;
-  description: string;
-  path: string;
-  locale?: Locale;
-}): JsonLdNode {
-  const t = translatorFor(locale);
-  return {
-    '@type': 'WebApplication',
-    name,
-    description,
-    url: absoluteUrl(localePath(locale, path)),
-    inLanguage: locale,
-    applicationCategory: 'MultimediaApplication',
-    operatingSystem: 'Any',
-    browserRequirements: t('Requires JavaScript and a modern web browser.'),
-    isAccessibleForFree: true,
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-    publisher: { '@id': ORGANIZATION_ID },
-  };
-}
-
 /** The desktop app: free, for Mac, downloaded when there is a release. */
 export function softwareApplicationSchema({
   name,
@@ -198,26 +169,8 @@ export function howToSchema({
   };
 }
 
-export function breadcrumbSchema(
-  items: readonly { name: string; path: string }[],
-  locale: Locale = DEFAULT_LOCALE,
-): JsonLdNode {
-  return {
-    '@type': 'BreadcrumbList',
-    itemListElement: items.map((item, index) => ({
-      '@type': 'ListItem',
-      position: index + 1,
-      name: item.name,
-      item: absoluteUrl(localePath(locale, item.path)),
-    })),
-  };
-}
-
 /** Wraps nodes in one `@graph` so they can reference each other by `@id`. */
 export const jsonLdGraph = (nodes: readonly JsonLdNode[]): JsonLdNode => ({
   '@context': 'https://schema.org',
   '@graph': nodes,
 });
-
-/** The desktop app's page. */
-export const DESKTOP_PATH = '/desktop';

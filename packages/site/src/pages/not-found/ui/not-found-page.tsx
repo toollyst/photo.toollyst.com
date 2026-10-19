@@ -1,7 +1,7 @@
 import { Link } from '@photo/editor/host';
 import { buttonVariants } from '@photo/ui/components/button';
 
-/** Unknown URLs: point people at the editor instead of a dead end. */
+/** Unknown URLs: point people at the home page instead of a dead end. */
 export function NotFoundPage() {
   return (
     <main className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-8 px-4 py-12 lg:px-8 lg:py-16">
@@ -11,12 +11,12 @@ export function NotFoundPage() {
           This page doesn’t exist
         </h1>
         <p className="max-w-prose text-base text-muted-foreground">
-          The link may be old. The editor is still here, free and in your
-          browser.
+          The link may be old. Toollyst Photo is a free photo editor app for
+          Mac.
         </p>
         <div className="flex flex-wrap gap-2">
           <Link href="/" className={buttonVariants()}>
-            Open the editor
+            Go to the home page
           </Link>
         </div>
       </header>

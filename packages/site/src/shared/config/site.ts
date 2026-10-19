@@ -6,7 +6,7 @@ export const siteConfig = {
   url: 'https://photo.toollyst.com',
   contactEmail: appConfig.contactEmail,
   description:
-    'A photo editor that runs in your browser. Put layers on a photo, change them any time, and download the result. Nothing is uploaded.',
+    'A photo and design editor app for Mac. Edit every layer by hand, or pair Claude to set them for you. Free, with no ads.',
   /**
    * Absolute URL of the 1200×630 share image, hosted on an external CDN (never
    * on Vercel). Without one, links share as a text-only summary card.
@@ -40,7 +40,7 @@ export const OG_LOCALES: Record<Locale, string> = {
 
 const DESCRIPTIONS: Record<Locale, string> = {
   en: siteConfig.description,
-  ko: '브라우저에서 바로 쓰는 사진 편집기입니다. 사진에 레이어를 올리고 언제든 고친 뒤 결과를 내려받으세요. 사진은 어디에도 업로드되지 않습니다.',
+  ko: 'Mac용 사진·디자인 편집 앱입니다. 모든 레이어를 손으로 고치거나, Claude를 연결해 대신 설정하게 하세요. 무료이고 광고가 없습니다.',
 };
 
 /** What the site is, in one or two sentences. */

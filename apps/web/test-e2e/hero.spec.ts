@@ -9,9 +9,8 @@ import {
 } from './fixtures';
 
 /*
- * The web points to the Mac app, where the AI edits with you: Home's top
- * (the orb, the question and "Make it with AI in the Mac app"), the site's
- * own link, and the app's page.
+ * The web is the Mac app's site (the shipped web has no editor; test builds
+ * put the studio around it): the home page, and the studio's way to it.
  */
 
 test('Home’s top leads to the Mac app', async ({ page }) => {
@@ -21,16 +20,11 @@ test('Home’s top leads to the Mac app', async ({ page }) => {
   await home
     .getByRole('link', { name: 'Make it with AI in the Mac app' })
     .click();
-  await expect(page).toHaveURL(/\/desktop$/);
-  await expect(
-    page.getByRole('heading', {
-      level: 1,
-      name: 'Free photo editor app for Mac',
-    }),
-  ).toBeAttached();
+  await expect(page).toHaveURL(/\/#app$/);
+  await expect(page.getByRole('heading', { name: 'The app' })).toBeAttached();
 });
 
-test('in Korean, Home’s top leads to the Korean Mac app page', async ({
+test('in Korean, Home’s top leads to the Korean Mac app', async ({
   page,
   request,
 }) => {
@@ -41,32 +35,32 @@ test('in Korean, Home’s top leads to the Korean Mac app page', async ({
   const { home } = ui(page);
   await page.goto('/ko');
   await home.getByRole('link', { name: 'Mac 앱에서 AI와 만들기' }).click();
-  await expect(page).toHaveURL(/\/ko\/desktop$/);
+  await expect(page).toHaveURL(/\/ko#app$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
   await expectNoHorizontalOverflow(page);
-  await expectNoCutText(page, 'Korean Mac app page');
+  await expectNoCutText(page, 'Korean home');
 });
 
-test('the Mac app page says what it adds, and that the download is coming', async ({
+test('the home page says what the Mac app does, and that the download is coming', async ({
   page,
 }) => {
-  await page.goto('/desktop');
+  await page.goto('/');
   const heading = page.getByRole('heading', {
     level: 1,
-    name: 'Free photo editor app for Mac',
+    name: 'Edit by hand. Or just say it.',
   });
   await heading.scrollIntoViewIfNeeded();
   await expect(heading).toBeVisible();
   await expect(page).toHaveTitle(/Free photo editor app for Mac/);
   // No release yet: no link to a file that isn't there.
-  await expect(
-    page.getByRole('button', { name: 'Coming soon for Mac' }),
-  ).toBeDisabled();
+  const coming = page.getByRole('button', { name: 'Coming soon for Mac' });
+  await expect(coming).toHaveCount(2);
+  for (const button of await coming.all()) await expect(button).toBeDisabled();
   await expect(
     page.getByRole('link', { name: 'Download for Mac' }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole('heading', { name: 'Edit with Claude' }),
+    page.getByRole('heading', { name: 'Claude sets the layers' }),
   ).toBeAttached();
   const jsonLd = await page
     .locator('script[type="application/ld+json"]')
@@ -84,16 +78,18 @@ test('Home’s way to the Mac app keeps an open photo open', async ({ page }) =>
   await home
     .getByRole('link', { name: 'Make it with AI in the Mac app' })
     .click();
-  await expect(page).toHaveURL(/\/desktop$/);
+  await expect(page).toHaveURL(/\/#app$/);
   // Home again, with the photo still open behind it: Recent opens it.
   await expect(home.getByRole('button', { name: /^kept\.png/ })).toBeVisible();
 });
 
-test('the sitemap and llms.txt list the Mac app', async ({ request }) => {
-  expect(await (await request.get('/sitemap.xml')).text()).toContain(
-    '/desktop</loc>',
+test('the sitemap lists the home only, and llms.txt says the editor is the Mac app', async ({
+  request,
+}) => {
+  expect(await (await request.get('/sitemap.xml')).text()).not.toContain(
+    '/desktop',
   );
   expect(await (await request.get('/llms.txt')).text()).toContain(
-    'Desktop app for Mac',
+    'The editor is the Mac app.',
   );
 });

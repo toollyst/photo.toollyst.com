@@ -7,11 +7,9 @@ import { cn } from '@photo/ui/lib/utils';
 import { AiMark, DotOrb } from '@photo/ui-scene';
 import { LaptopIcon } from 'lucide-react';
 
-// The web's way to the desktop app (docs/release-plan.md §1): the AI edits
-// with you there, so where the app's Home starts with AI, the web's points
-// to the app. Its page is the site's /desktop.
-
-const DESKTOP_PATH = '/desktop';
+// The web's way to the desktop app (docs/release-plan.md §1), on the
+// studio's Home of test builds: the AI edits with you there, so where the
+// app's Home starts with AI, this points to the app, on the site's home.
 
 /**
  * Home's top on the web (`home-hero`): the AI's orb, still, the question,
@@ -36,7 +34,7 @@ function WebHomeHero() {
             {t('What are we making?')}
           </p>
           <Link
-            href={path(DESKTOP_PATH)}
+            href={`${path('/')}#app`}
             className={cn(
               buttonVariants(),
               'h-12 gap-2.5 rounded-full pr-6 pl-5 text-[15px]',

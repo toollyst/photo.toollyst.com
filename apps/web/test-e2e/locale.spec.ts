@@ -61,15 +61,15 @@ test('the Korean Home is Korean in the static HTML', async ({ request }) => {
 
 test('each language names the other for search engines', async ({ page }) => {
   for (const [path, lang] of [
-    ['/desktop', 'en'],
-    ['/ko/desktop', 'ko'],
+    ['/', 'en'],
+    ['/ko', 'ko'],
   ] as const) {
     await page.goto(path);
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
     for (const [hreflang, href] of [
-      ['en', 'https://photo.toollyst.com/desktop'],
-      ['ko', 'https://photo.toollyst.com/ko/desktop'],
-      ['x-default', 'https://photo.toollyst.com/desktop'],
+      ['en', 'https://photo.toollyst.com'],
+      ['ko', 'https://photo.toollyst.com/ko'],
+      ['x-default', 'https://photo.toollyst.com'],
     ]) {
       await expect(
         page.locator(`link[rel="alternate"][hreflang="${hreflang}"]`),
@@ -128,19 +128,19 @@ test('the editor works in Korean', async ({ page }) => {
 });
 
 test('the page links to itself in the other language', async ({ page }) => {
-  await page.goto('/desktop');
+  await page.goto('/');
   await page
     .getByRole('navigation', { name: 'Language' })
     .getByRole('link', { name: '한국어' })
     .click();
-  await expect(page).toHaveURL(/\/ko\/desktop$/);
+  await expect(page).toHaveURL(/\/ko$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
 
   await page
     .getByRole('navigation', { name: '언어' })
     .getByRole('link', { name: 'English' })
     .click();
-  await expect(page).toHaveURL(/\/desktop$/);
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });
 
@@ -158,7 +158,7 @@ test('every page is in the sitemap in both languages', async ({ request }) => {
 
   const llms = await (await request.get('/ko/llms.txt')).text();
   expect(llms).toMatch(HANGUL);
-  expect(llms).toContain('https://photo.toollyst.com/ko/desktop');
+  expect(llms).toContain('https://photo.toollyst.com/ko');
 });
 
 test('Korean labels stay on one line at the narrowest window', async ({

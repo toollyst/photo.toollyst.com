@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [
-    { "source": "/works/:id", "destination": "/" },
-    { "source": "/ko/works/:id", "destination": "/ko" }
+  "redirects": [
+    { "source": "/desktop", "destination": "/", "permanent": true },
+    { "source": "/ko/desktop", "destination": "/ko", "permanent": true }
   ]
 }

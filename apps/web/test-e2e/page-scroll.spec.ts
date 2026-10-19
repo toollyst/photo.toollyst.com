@@ -13,8 +13,8 @@ const pageOverflow = (page: Page) =>
   });
 
 test('Home scrolls inside itself, never the page', async ({ page }) => {
-  // A page with its text under Home's cards.
-  await page.goto('/desktop');
+  // The site's home, its text under Home's cards (test builds).
+  await page.goto('/');
   expect(await pageOverflow(page)).toEqual({ down: 0, across: 0 });
   // Down to the page's own text at the bottom.
   const faq = page.getByRole('heading', { name: 'Questions' });

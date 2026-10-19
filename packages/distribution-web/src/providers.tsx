@@ -1,10 +1,9 @@
 'use client';
 
-import { type Locale, LocaleProvider } from '@photo/editor';
-import { Toaster } from '@photo/ui/components/toast';
-import { TooltipProvider } from '@photo/ui/components/tooltip';
+import { type Locale, LocaleProvider } from '@photo/editor/i18n';
 import { ThemeProvider } from 'next-themes';
 
+/** The page's language and theme. Tooltips and toasts are the studio's. */
 export function WebProviders({
   locale = 'en',
   children,
@@ -21,9 +20,7 @@ export function WebProviders({
         enableSystem
         disableTransitionOnChange
       >
-        <TooltipProvider>
-          <Toaster>{children}</Toaster>
-        </TooltipProvider>
+        {children}
       </ThemeProvider>
     </LocaleProvider>
   );

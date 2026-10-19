@@ -2,7 +2,7 @@
   "name": "@photo/distribution-web",
   "private": true,
   "type": "module",
-  "description": "The web distribution: what the product ships on the web (ads, analytics, the providers), composed once at start. Knows no router: the app hands in its link, image and script loader.",
+  "description": "The web distribution: what the product ships on the web (the site, ads, analytics, the providers; the studio in test builds only), composed once at start. Knows no router: the app hands in its link, image and script loader.",
   "exports": {
     ".": "./src/index.ts",
     "./ko": "./src/locales/ko.ts"

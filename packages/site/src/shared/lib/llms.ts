@@ -5,7 +5,7 @@ import {
   translatorFor,
 } from '@photo/editor/i18n';
 import { siteConfig, siteDescription } from '../config/site';
-import { absoluteUrl, DESKTOP_PATH } from './seo';
+import { absoluteUrl } from './seo';
 
 /**
  * /llms.txt (llmstxt.org): a plain summary for AI assistants and answer
@@ -21,15 +21,15 @@ export function llmsTxt(locale: Locale = DEFAULT_LOCALE): string {
 
 ${t('Key facts:')}
 
-- ${t('Free to use, supported by ads. No sign-up or account.')}
-- ${t("Photos are processed on the user's device, in the browser. They are never uploaded to a server.")}
-- ${t('Opens JPEG, PNG and WebP. Supports drag and drop, paste and a file picker.')}
-- ${t('Works on desktop and mobile browsers.')}
+- ${t('A photo and design editor app for Mac. Free, with no ads. No sign-up or account.')}
+- ${t("Photos stay on the user's Mac. One leaves it only when a paired Claude asks to look at it.")}
+- ${t('Opens JPEG, PNG, HEIC, WebP, PSD and SVG. Layers, masks, retouching, text, shapes and paths.')}
+- ${t('Claude Code and Claude Desktop edit photos in the app over MCP, with the same layers a person uses.')}
+- ${t('The website has no editor. The editor is the Mac app.')}
 
 ## ${t('Pages')}
 
-- [${t('Home')}](${url('/')})
-- [${t('Desktop app for Mac')}](${url(DESKTOP_PATH)}): ${t('the full editor, and AI agents (Claude Code, Claude Desktop) editing photos over MCP')}
+- [${t('Home')}](${url('/')}): ${t('the Mac app, and how to pair Claude')}
 - [${t('Sitemap')}](${absoluteUrl('/sitemap.xml')})
 `;
 }

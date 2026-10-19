@@ -65,11 +65,13 @@ export function RootDocument({
           crossOrigin="anonymous"
         />
         <link rel="stylesheet" href={FONTS_URL} />
-        {/* A photo's address: the studio opens it before Home can show. */}
-        <script
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: our own constant, run before the first paint.
-          dangerouslySetInnerHTML={{ __html: studioBootScript }}
-        />
+        {/* A photo's address: the studio opens it before Home can show. Test builds only: the web ships no studio. */}
+        {process.env.NEXT_PUBLIC_E2E === 'true' && (
+          <script
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: our own constant, run before the first paint.
+            dangerouslySetInnerHTML={{ __html: studioBootScript }}
+          />
+        )}
       </head>
       <body className="flex min-h-full flex-col">
         <Providers>{children}</Providers>
