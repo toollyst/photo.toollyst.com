@@ -105,10 +105,13 @@ const FOLDS: Fold[] = [
       'warpHorizontal',
       'warpVertical',
       'warpMesh',
+      'warpShape',
+      'warpWithin',
+      'warpAppearance',
     ],
     what: 'live effects and an envelope',
     intro:
-      'Live effects on a shape or path (Illustrator’s Effect menu), applied in order: photo.setValues({ stepId, values: { effects: [{ type: "round", radius: 2 }, …] } }). Envelope Distort: warp a style, or "mesh" with warpMesh (text: a style only). pathOps action "expand" bakes both into paths:',
+      'Live effects on a shape or path (Illustrator’s Effect menu), applied in order: photo.setValues({ stepId, values: { effects: [{ type: "round", radius: 2 }, …] } }). Envelope Distort: warp a style, or "mesh" with warpMesh (text: a style only), or "object" (combineShapes op "envelope" sets warpShape); warpAppearance bends the stroke too. pathOps action "expand" bakes both into paths:',
   },
   {
     topic: 'brushes',

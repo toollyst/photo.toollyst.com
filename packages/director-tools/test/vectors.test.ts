@@ -351,6 +351,51 @@ describe('path operations', () => {
   });
 });
 
+describe('Make with Top Object', () => {
+  test('bends the shapes under the top one into it, together, and releases', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const add = async (values: Record<string, unknown>) =>
+      (
+        await call('add_layer', {
+          photoId: null,
+          toolId: 'layer:shape',
+          values: { shape: 'rect', fill: '#ff0000', ...values },
+          layerId: null,
+        })
+      ).data.stepId as string;
+    const left = await add({
+      placement: { x: 0.1, y: 0.2, width: 0.3, height: 0.3, rotation: 0 },
+    });
+    const right = await add({
+      placement: { x: 0.5, y: 0.2, width: 0.3, height: 0.3, rotation: 0 },
+    });
+    const top = await add({
+      shape: 'ellipse',
+      placement: { x: 0, y: 0, width: 1, height: 1, rotation: 0 },
+    });
+    const made = await call('combine_shapes', {
+      photoId: null,
+      ids: [left, right, top],
+      op: 'envelope',
+    });
+    expect(made.data).toMatchObject({
+      changed: true,
+      did: 'Make with top object',
+      stepIds: [left, right],
+    });
+    const steps = window.committed.get('beach.jpg')?.steps ?? [];
+    expect(steps.some((step) => step.id === top)).toBe(false);
+    expect(steps.find((step) => step.id === left)?.values.warp).toBe('object');
+    const none = await call('combine_shapes', {
+      photoId: null,
+      ids: [left],
+      op: 'envelope',
+    });
+    expect(none.data.changed).toBe(false);
+  });
+});
+
 describe('Live Paint', () => {
   test('makes shapes a Live Paint, paints a face and an edge, expands and releases it', async () => {
     const window = createMemoryWindow();

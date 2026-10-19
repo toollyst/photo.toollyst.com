@@ -70,8 +70,9 @@ describe('what an agent reads', () => {
       (await agent.call('help', { topic })).text.length;
     expect(await help(null)).toBeLessThan(5_200);
     expect(await help('addLayer')).toBeLessThan(1_000);
-    // A shape's page: 4 000 before its width profile and width points.
-    expect(await help('layer:shape')).toBeLessThan(4_300);
+    // A shape's page: 4 000 before its width profile and width points,
+    // 4 300 before the envelope's top object and Distort Appearance.
+    expect(await help('layer:shape')).toBeLessThan(4_400);
   });
 
   test('a poster in one script instead of six calls', async () => {

@@ -182,6 +182,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   arrange: 'arrange',
   combine: 'combine_shapes',
   'make-live-paint': 'combine_shapes',
+  'make-with-top-object': 'combine_shapes',
   merge: 'layer',
   'copy-to-all': 'copy_to_all_photos',
   'sync-settings': 'copy_to_all_photos',

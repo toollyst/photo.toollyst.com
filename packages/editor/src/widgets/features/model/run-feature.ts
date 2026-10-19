@@ -41,6 +41,7 @@ import {
   liveMaskFromSelection,
   type MeshHighlight,
   makeLivePaint,
+  makeWithTopObject,
   maskShape,
   moveGuide,
   normalizeExportSettings,
@@ -115,10 +116,10 @@ import {
   deselect,
   featherSelection,
   fillSelection,
-  retouchSelection,
   invertSelection,
   maskFromSelection,
   releaseClips,
+  retouchSelection,
   selectArea,
 } from '../../../features/area-selection';
 import {
@@ -340,6 +341,7 @@ export type FeatureInputs = {
   arrange: { how: Arrangement; options?: ArrangeOptions };
   combine: { op: PathOp | PathfinderOp };
   'make-live-paint': undefined;
+  'make-with-top-object': undefined;
   merge: undefined;
   'copy-to-all': undefined;
   'sync-settings': { parts: SyncPart[]; to?: string[] };
@@ -682,6 +684,10 @@ const RUNNERS: Runners = {
   },
   combine: (context, { op }) =>
     combineShapes(context.photo.id, severalOf(context), op),
+  'make-with-top-object': (context) => {
+    const ids = severalOf(context);
+    return edit(context.photo.id, (now) => makeWithTopObject(now, ids));
+  },
   'make-live-paint': (context) => {
     const ids = severalOf(context);
     return edit(context.photo.id, (now) =>

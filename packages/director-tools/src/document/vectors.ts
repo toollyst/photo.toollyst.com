@@ -28,6 +28,7 @@ import {
   joinPaths,
   MAX_BLEND_STEPS,
   makeLivePaint,
+  makeWithTopObject,
   offsetFlow,
   outlineStrokeFlow,
   type PathPointEdit,
@@ -87,7 +88,12 @@ function needPointIf(action: string, point: number | null): number {
   return 0;
 }
 
-const COMBINE_OPS = [...PATH_OPS, ...PATHFINDER_OPS, 'live_paint'] as const;
+const COMBINE_OPS = [
+  ...PATH_OPS,
+  ...PATHFINDER_OPS,
+  'live_paint',
+  'envelope',
+] as const;
 
 const isPathfinder = (op: string): op is PathfinderOp =>
   (PATHFINDER_OPS as readonly string[]).includes(op);
@@ -156,7 +162,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'combine_shapes',
       title: 'Combine shapes',
       description:
-        'Illustrator’s Pathfinder on two or more filled shapes and paths. One path in the bottom one’s place and style: "unite" joins them, "subtract" takes the ones in front away from the bottom one, "intersect" keeps where all overlap, "exclude" keeps where only one is (returns stepId). Pieces on the bottom one’s layer (returns stepIds): "divide" every face in the color of the one on top there, "trim" the visible parts without outlines, "merge" trim joining touching ones of a color, "crop" the parts inside the front one, "minus_back" the front one less those behind, "outline" each face’s edges as thin lines. The others go. "live_paint" (Make Live Paint) makes them, open lines too (one will do), one Live Paint in the bottom one’s place: faces wherever they close a region off, filled as the fills over them were, edges between crossings stroked as they were (a Live Paint among them merges in, its paint kept); path_ops paint_face and paint_edge paint it (returns stepId). A layer’s groupId stands for what is on it; lines, hidden and locked ones are left out.',
+        'Illustrator’s Pathfinder on two or more filled shapes and paths. One path in the bottom one’s place and style: "unite" joins them, "subtract" takes the ones in front away from the bottom one, "intersect" keeps where all overlap, "exclude" keeps where only one is (returns stepId). Pieces on the bottom one’s layer (returns stepIds): "divide" every face in the color of the one on top there, "trim" the visible parts without outlines, "merge" trim joining touching ones of a color, "crop" the parts inside the front one, "minus_back" the front one less those behind, "outline" each face’s edges as thin lines. The others go. "live_paint" (Make Live Paint) makes them, open lines too (one will do), one Live Paint in the bottom one’s place: faces wherever they close a region off, filled as the fills over them were, edges between crossings stroked as they were (a Live Paint among them merges in, its paint kept); path_ops paint_face and paint_edge paint it (returns stepId). "envelope" (Make with Top Object) bends the others into the top one’s outline, together, and it goes (returns stepIds; set_values warp "none" releases). A layer’s groupId stands for what is on it; lines, hidden and locked ones are left out.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -176,6 +182,18 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
         .describe('The shapes, and how to combine them.'),
       run: async ({ photoId, ids, op }, context) => {
         const { photo } = photoOf(deps, context, photoId);
+        if (op === 'envelope') {
+          return edit(
+            context,
+            photo.id,
+            (now) => makeWithTopObject(now, ids),
+            (_after, made) => ({ stepIds: made.result }),
+            {
+              unchanged:
+                'No envelope: the top one needs a closed outline, and shapes or paths under it, shown and not locked.',
+            },
+          );
+        }
         if (op === 'live_paint') {
           return edit(
             context,

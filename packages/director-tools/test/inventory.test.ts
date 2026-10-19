@@ -218,6 +218,11 @@ const CAPABILITIES: {
     names: ['"live_paint"'],
   },
   {
+    what: 'Envelope Distort: Make with Top Object',
+    tool: 'combine_shapes',
+    names: ['"envelope"'],
+  },
+  {
     what: 'the Live Paint Bucket on faces and edges, Expand and Release',
     tool: 'path_ops',
     names: ['"paint_face"', '"paint_edge"', '"release"', 'width'],
@@ -811,6 +816,9 @@ describe('every engine layer', () => {
       'warpHorizontal',
       'warpVertical',
       'warpMesh',
+      'warpShape',
+      'warpWithin',
+      'warpAppearance',
     ]);
     const STROKES = new Set([
       ...DASH_KEYS,
