@@ -53,11 +53,23 @@ export const FACE_RUNTIME_URLS =
 
 /**
  * The MediaPipe runtime as a module that finds these faces in any picture;
- * each look holds its thread `hold` ms, as the model does.
+ * each look holds its thread `hold` ms, as the model does. Its loader is as
+ * strict as MediaPipe's: the build asked for must suit the worker.
  */
 export const standInRuntime = (faces: StandInFace[], hold = 0) => `
 const faces = ${JSON.stringify(standInLandmarks(faces))};
-export const FilesetResolver = { async forVisionTasks() { return {}; } };
+export const FilesetResolver = {
+  // As MediaPipe: its module build loads only in a module worker, its
+  // classic one only where importScripts works (a classic worker).
+  async forVisionTasks(_base, useModule) {
+    let classic = true;
+    try { importScripts(); } catch { classic = false; }
+    if (Boolean(useModule) === classic) {
+      throw new Error("Failed to execute 'importScripts' on 'WorkerGlobalScope': the runtime's " + (useModule ? 'module' : 'classic') + ' build failed to load.');
+    }
+    return {};
+  },
+};
 export const FaceLandmarker = {
   async createFromOptions(_fileset, options) {
     if (!options.baseOptions.modelAssetBuffer.length) throw new Error('no model');
