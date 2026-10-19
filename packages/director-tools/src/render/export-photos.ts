@@ -94,6 +94,10 @@ const Settings = z
       z.number().int().min(1).max(2400),
       'Resolution written in the file',
     ),
+    colorSpace: nullable(
+      z.enum(['srgb', 'display-p3', 'adobe-rgb', 'prophoto-rgb']),
+      'Color space, its profile embedded (JPEG, PNG, TIFF)',
+    ),
     sharpen: nullable(
       z.enum(['none', 'screen', 'matte', 'glossy']),
       'Output sharpening for',
@@ -182,6 +186,7 @@ function settingsFrom(base: ExportSettings, input: SettingsInput | null) {
         ]),
       },
       ...(given.ppi ? { ppi: given.ppi } : {}),
+      ...(given.colorSpace ? { colorSpace: given.colorSpace } : {}),
       sharpen: {
         for: given.sharpen ?? base.sharpen.for,
         amount: given.sharpenAmount ?? base.sharpen.amount,

@@ -1,10 +1,16 @@
-import { ANCHOR_OPTIONS, type FormValues, toPixels } from '@photo/engine';
+import {
+  ANCHOR_OPTIONS,
+  type FormValues,
+  RGB_SPACE_IDS,
+  type RgbSpaceId,
+  toPixels,
+} from '@photo/engine';
 
 import type { FileMetadata, PhotoInfo } from './library';
 
 /*
  * Lightroom's Export dialog as settings: the file (format, quality, a size
- * limit), its size (a box, the long or short edge, megapixels, a share; in
+ * limit, its color space), its size (a box, the long or short edge, megapixels, a share; in
  * pixels, inches or centimetres at a resolution), output sharpening for
  * screen or paper, which of what the person wrote goes in the file, a
  * watermark (text, or another open photo such as a logo), and how the
@@ -91,6 +97,11 @@ export type ExportSettings = {
   size: ExportSize;
   /** Pixels an inch: written in the file, and what inches and cm are at. */
   ppi: number;
+  /**
+   * The color space the file's numbers are in, its profile embedded
+   * (Lightroom's Color Space): JPEG, PNG and TIFF; the others stay sRGB.
+   */
+  colorSpace: RgbSpaceId;
   sharpen: { for: SharpenFor; amount: SharpenAmount };
   metadata: ExportMetadata;
   watermark: Watermark | null;
@@ -125,6 +136,7 @@ export const DEFAULT_EXPORT: ExportSettings = {
     enlarge: false,
   },
   ppi: 72,
+  colorSpace: 'srgb',
   sharpen: { for: 'none', amount: 'standard' },
   metadata: 'all',
   watermark: null,
@@ -282,6 +294,11 @@ export function normalizeExportSettings(
           : Math.round(num(given.limitKB, base.limitKB ?? 500, 5, 50000)),
     size: sizeOf(given.size, base.size),
     ppi: Math.round(num(given.ppi, base.ppi, 1, 2400)),
+    colorSpace: oneOf(
+      RGB_SPACE_IDS,
+      given.colorSpace,
+      base.colorSpace ?? 'srgb',
+    ),
     sharpen: {
       for: oneOf(SHARPEN_FOR, sharpen.for, base.sharpen.for),
       amount: oneOf(AMOUNTS, sharpen.amount, base.sharpen.amount),
@@ -382,6 +399,27 @@ const MIME: Record<Exclude<ExportFormat, 'keep'>, string> = {
   tiff: 'image/tiff',
 };
 
+/** The file types that carry a color profile. */
+const PROFILED = ['image/jpeg', 'image/png', 'image/tiff'];
+
+/**
+ * The color space an export's file is in, other than sRGB: its pixels
+ * converted and its profile to embed. None for sRGB, or a type that can't
+ * say which space it is in.
+ */
+export function exportColorSpace(
+  settings: ExportSettings,
+  own: FormValues | null = null,
+): Exclude<RgbSpaceId, 'srgb'> | null {
+  const space = settings.colorSpace ?? 'srgb';
+  if (space === 'srgb') return null;
+  const type =
+    settings.format === 'keep'
+      ? (own?.format ?? 'image/jpeg')
+      : MIME[settings.format];
+  return PROFILED.includes(type as string) ? space : null;
+}
+
 /** A layer run on the finished picture: its tool and the values that differ. */
 export type ExportStep = { toolId: string; values: FormValues };
 
@@ -474,6 +512,9 @@ export function exportSteps(
       },
     });
   }
+  // Another color space: the numbers last, so the watermark is in it too.
+  const space = exportColorSpace(settings, own);
+  if (space) steps.push({ toolId: 'layer:convert-profile', values: { space } });
   const lossy = settings.format !== 'png' && settings.format !== 'tiff';
   const file: FormValues =
     settings.format === 'keep'

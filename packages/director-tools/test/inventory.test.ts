@@ -553,6 +553,7 @@ const CAPABILITIES: {
       'names',
       '"copyright"',
       'preset',
+      '"adobe-rgb"',
     ],
   },
   {

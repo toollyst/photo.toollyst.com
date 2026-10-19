@@ -196,6 +196,7 @@ export {
   type ExportSize,
   type ExportStep,
   type ExportUnit,
+  exportColorSpace,
   exportExtension,
   exportedInfo,
   exportFileName,

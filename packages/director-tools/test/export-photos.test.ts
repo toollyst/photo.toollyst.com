@@ -17,6 +17,7 @@ const NONE = {
   unit: null,
   enlarge: null,
   ppi: null,
+  colorSpace: null,
   sharpen: null,
   sharpenAmount: null,
   metadata: null,

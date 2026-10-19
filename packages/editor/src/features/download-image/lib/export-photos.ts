@@ -1,13 +1,22 @@
 import {
   animationOf,
   type ExportSettings,
+  exportColorSpace,
   exportExtension,
   exportedInfo,
   exportFileName,
   exportSize,
   exportSteps,
 } from '@photo/doc';
-import { withDensity } from '@photo/engine';
+import {
+  decodeTiff,
+  encodeTiff,
+  RGB_SPACES,
+  type RgbSpaceId,
+  withDensity,
+  withIcc,
+  writeIcc,
+} from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import { outputOf, renderSteps, usePhotoStore } from '../../../entities/photo';
@@ -61,6 +70,19 @@ async function withResolution(blob: Blob, ppi: number) {
   if (blob.type !== 'image/jpeg' && blob.type !== 'image/png') return blob;
   const bytes = new Uint8Array(await blob.arrayBuffer());
   return new Blob([withDensity(bytes, blob.type, ppi)], { type: blob.type });
+}
+
+/** A file whose numbers are in `space`, saying so: its profile embedded (a TIFF written again with it, at `ppi`). */
+async function withProfile(blob: Blob, space: RgbSpaceId | null, ppi: number) {
+  if (!space) return blob;
+  const profile = RGB_SPACES[space];
+  const icc = writeIcc(profile);
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const tagged =
+    blob.type === 'image/tiff'
+      ? encodeTiff(await decodeTiff(bytes), ppi, icc)
+      : withIcc(bytes, blob.type, icc, profile.name);
+  return new Blob([tagged as BlobPart], { type: blob.type });
 }
 
 let runs = 0;
@@ -126,13 +148,15 @@ async function filesOf(
   }
   const size = exportSize(settings, output);
   runs += 1;
-  const made = await renderSteps(
-    `export:${runs}`,
-    output.blob,
-    exportSteps(settings, output, {
-      own: outputSettingsOf(photo),
-      pictureAspect: aspect,
-    }),
+  const own = outputSettingsOf(photo);
+  const made = await withProfile(
+    await renderSteps(
+      `export:${runs}`,
+      output.blob,
+      exportSteps(settings, output, { own, pictureAspect: aspect }),
+    ),
+    exportColorSpace(settings, own),
+    settings.ppi,
   );
   const blob = await withResolution(
     await withInfo(made, exportedInfo(photo.info, settings.metadata)),

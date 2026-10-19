@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_EXPORT,
   EXPORT_PRESETS,
+  exportColorSpace,
   exportExtension,
   exportedInfo,
   exportFileName,
@@ -67,6 +68,33 @@ describe('export settings', () => {
     expect(exportSize(bigger, WIDE)).toEqual(WIDE);
     const grow = settings({ size: { fit: 'long', long: 9000, enlarge: true } });
     expect(exportSize(grow, WIDE)).toEqual({ width: 9000, height: 6000 });
+  });
+
+  it('converts to another color space last, only where the file can say so', () => {
+    expect(settings({ colorSpace: 'cmyk' }).colorSpace).toBe('srgb');
+    const adobe = settings({ format: 'jpeg', colorSpace: 'adobe-rgb' });
+    expect(exportColorSpace(adobe)).toBe('adobe-rgb');
+    const steps = exportSteps(adobe, WIDE);
+    expect(steps.slice(-2).map((step) => step.toolId)).toEqual([
+      'layer:convert-profile',
+      'layer:encode',
+    ]);
+    expect(steps.at(-2)?.values).toEqual({ space: 'adobe-rgb' });
+    // WebP can't say it: sRGB.
+    const webp = settings({ format: 'webp', colorSpace: 'adobe-rgb' });
+    expect(exportColorSpace(webp)).toBe(null);
+    expect(exportSteps(webp, WIDE).map((step) => step.toolId)).not.toContain(
+      'layer:convert-profile',
+    );
+    // The photo's own format: as its encode chose.
+    const keep = settings({ format: 'keep', colorSpace: 'display-p3' });
+    expect(exportColorSpace(keep, { format: 'image/png' })).toBe('display-p3');
+    expect(exportColorSpace(keep, { format: 'image/webp' })).toBe(null);
+    // A preset saved before color spaces reads as sRGB.
+    const { colorSpace: _, ...old } = DEFAULT_EXPORT;
+    expect(
+      normalizeExportSettings({}, old as typeof DEFAULT_EXPORT).colorSpace,
+    ).toBe('srgb');
   });
 
   it('reads inches and centimetres at the resolution', () => {
