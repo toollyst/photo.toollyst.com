@@ -13,12 +13,7 @@ export const editorPhoto: Messages = {
 
   // features/open-photo
   'Drop to open': '놓아서 열기',
-  'Open photo': '사진 열기',
   'Open a photo': '사진 열기',
-  'Drop a photo here': '사진을 여기에 놓으세요',
-  'or paste it with {key} · JPEG, PNG, WebP, HEIC':
-    '또는 {key}로 붙여넣기 · JPEG, PNG, WebP, HEIC',
-  'Choose photo': '사진 선택',
   'New canvas': '새 캔버스',
   'A blank canvas to compose on with text, shapes and images.':
     '텍스트, 도형, 이미지를 올려 구성하는 빈 캔버스입니다.',
@@ -38,19 +33,14 @@ export const editorPhoto: Messages = {
     '높이는 1에서 {max} 사이의 정수 픽셀이어야 합니다.',
   'This device can’t draw a canvas.':
     '이 기기에서는 캔버스를 그릴 수 없습니다.',
-  Social: '소셜',
   // Also a blend mode's name in the engine: one Korean has to do for both.
   'Screen {{canvas-size}}': '화면',
   'Instagram post': 'Instagram 게시물',
   'Instagram story': 'Instagram 스토리',
   Square: '정사각형',
   'A4 print': 'A4 인쇄',
-  'Instagram portrait': 'Instagram 세로',
   'YouTube thumbnail': 'YouTube 썸네일',
-  'X post': 'X 게시물',
-  'Facebook post': 'Facebook 게시물',
   'US Letter': 'US 레터',
-  'Business card': '명함',
   'Open a photo first': '먼저 사진을 여세요',
   'Then drop {name} again to put its colors on the photo.':
     '그런 다음 {name} 파일을 다시 놓으면 그 색이 사진에 적용됩니다.',

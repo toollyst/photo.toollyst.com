@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { FEATURE_GROUPS, FEATURES } from '@photo/doc';
 import {
   type AnyTool,
   defaultValues,
@@ -7,22 +8,14 @@ import {
   type FormValues,
   fieldSpec,
   fillText,
-  isBound,
-  type Knobs,
-  layerKindOf,
   type PropSpec,
   type Translate,
 } from '@photo/engine';
 import {
-  EDIT_FEATURES,
-  FEATURE_GROUPS,
   getTool,
-  LOOK_CATEGORIES,
   layerMenu,
-  layerPresets,
-  presets,
+  layerTools,
   textPresets,
-  tools,
 } from '@photo/engine-tools';
 import { ko } from '@photo/locale-ko';
 import { describe, expect, it } from 'vitest';
@@ -58,63 +51,6 @@ type Said = { where: string; text: string };
 
 const saidBy = (where: string, texts: readonly (string | undefined)[]) =>
   texts.flatMap((text) => (text ? [{ where, text }] : []));
-
-/** A control's label, hint and option labels. */
-const specTexts = (spec: {
-  label?: string;
-  hint?: string;
-  options?: readonly { label: string }[];
-}) => [
-  spec.label,
-  spec.hint,
-  ...(spec.options ?? []).map((option) => option.label),
-];
-
-const knobTexts = (knobs: Knobs = {}) =>
-  Object.values(knobs).flatMap((knob) => [knob.label, ...(knob.ends ?? [])]);
-
-/** Everything a tool's form says that the tool wrote itself. */
-function toolTexts(tool: AnyTool): Said[] {
-  const where = `tool ${tool.id}`;
-  return [
-    ...saidBy(where, [tool.name, tool.description]),
-    ...Object.entries(tool.fields).flatMap(([key, field]) =>
-      saidBy(
-        `${where}, field ${key}`,
-        // A bound field says only what it overrides; a computed one brings
-        // its whole control.
-        specTexts(isBound(field) ? field : (field.prop as PropSpec)),
-      ),
-    ),
-    ...saidBy(
-      `${where}, knobs`,
-      knobTexts(tool.knobs as Record<string, Knobs[string]>),
-    ),
-    ...(tool.companions?.() ?? []).flatMap((step) =>
-      saidBy(`${where}, companion ${step.toolId}`, knobTexts(step.knobs)),
-    ),
-  ];
-}
-
-/**
- * Manual layers a person can get: from the Add layer menu, a recipe, a
- * ready-made layer, a tool's companions, and the brush's Paint layer.
- */
-const manualLayers: AnyTool[] = [
-  ...new Set([
-    'layer:paint',
-    ...layerMenu.flatMap((group) => group.items.map((item) => item.toolId)),
-    ...layerPresets.flatMap((preset) =>
-      preset.items.map((item) => item.toolId),
-    ),
-    ...presets.flatMap((preset) => preset.steps.map((step) => step.toolId)),
-    ...tools.flatMap((tool) =>
-      (tool.companions?.() ?? []).map((step) => step.toolId),
-    ),
-  ]),
-]
-  .filter((id) => layerKindOf(id))
-  .flatMap((id) => getTool(id) ?? []);
 
 // The same expression as complete.test.ts: `t('…')`, `translate('…')`,
 // `msg('…')`, and a template with nothing put in.
@@ -207,24 +143,12 @@ function asked(tool: AnyTool, values = forms(tool)): Said[] {
   return saidBy(`summary of ${tool.id}`, [...texts]);
 }
 
-/** The forms the recipes fill in for a tool. */
-const recipeForms = (tool: AnyTool): FormValues[] =>
-  presets.flatMap((preset) =>
-    preset.steps
-      .filter((step) => step.toolId === tool.id)
-      .map((step) => ({ ...defaultValues(tool), ...step.values })),
-  );
-
-describe('the Korean of the tool catalog', () => {
-  it('names and describes every tool, with its fields and inputs', () => {
-    expect(missing(tools.flatMap(toolTexts))).toEqual([]);
-  });
-
-  it('names every manual layer and the Add layer menu', () => {
+describe('the Korean of the layers people add', () => {
+  it('names every layer and the Add layer menu', () => {
     expect(
       missing([
-        ...manualLayers.flatMap((tool) =>
-          saidBy(`manual layer ${tool.id}`, [tool.name]),
+        ...layerTools.flatMap((tool) =>
+          saidBy(`layer ${tool.id}`, [tool.name]),
         ),
         ...layerMenu.flatMap((group) => [
           ...saidBy('Add layer menu, heading', [group.label]),
@@ -236,11 +160,11 @@ describe('the Korean of the tool catalog', () => {
     ).toEqual([]);
   });
 
-  it('names and describes every feature that is not a tool, and every group', () => {
+  it('names and describes every feature, and every group of them', () => {
     expect(
       missing([
-        ...EDIT_FEATURES.flatMap((each) =>
-          saidBy(`feature ${each.id}`, [each.name, each.description]),
+        ...FEATURES.flatMap((feature) =>
+          saidBy(`feature ${feature.id}`, [feature.name, feature.description]),
         ),
         ...FEATURE_GROUPS.flatMap((group) =>
           saidBy(`feature group ${group.id}`, [group.label]),
@@ -249,57 +173,24 @@ describe('the Korean of the tool catalog', () => {
     ).toEqual([]);
   });
 
-  it('names every text to add and every category of looks', () => {
+  it('names every text to add', () => {
     expect(
-      missing([
-        ...textPresets.flatMap((preset) =>
+      missing(
+        textPresets.flatMap((preset) =>
           saidBy(`text preset ${preset.id}`, [preset.name]),
         ),
-        ...LOOK_CATEGORIES.flatMap((category) =>
-          saidBy(`look category ${category.id}`, [category.label]),
-        ),
-      ]),
-    ).toEqual([]);
-  });
-
-  it('names and describes every ready-made layer', () => {
-    expect(
-      missing(
-        layerPresets.flatMap((preset) =>
-          saidBy(`ready-made layer ${preset.id}`, [
-            preset.name,
-            preset.description,
-          ]),
-        ),
       ),
     ).toEqual([]);
   });
 
-  it('names and describes every recipe, with its pinned settings', () => {
-    expect(
-      missing(
-        presets.flatMap((preset) => [
-          ...saidBy(`recipe ${preset.id}`, [preset.name, preset.description]),
-          ...preset.steps.flatMap((step) =>
-            saidBy(
-              `recipe ${preset.id}, ${step.toolId}`,
-              // A step on a ready-made layer carries that layer's name.
-              [step.board, ...knobTexts(step.knobs)],
-            ),
-          ),
-        ]),
-      ),
-    ).toEqual([]);
-  });
-
-  it('says every text the catalog says through t', () => {
+  it('says every text the package says through t', () => {
     expect(literals.length).toBeGreaterThan(0);
     expect(
       missing(literals.filter(({ text }) => !text.includes('${'))),
     ).toEqual([]);
   });
 
-  it('finds no text of the catalog built from parts', () => {
+  it('finds no text built from parts', () => {
     // `t(`${count} photos`)` has no key: write t('{count} photos', { count }).
     const built = literals
       .filter(({ text }) => text.includes('${'))
@@ -307,46 +198,19 @@ describe('the Korean of the tool catalog', () => {
     expect(built).toEqual([]);
   });
 
-  it('says every summary of every tool at its defaults', () => {
-    expect(
-      missing(tools.flatMap((tool) => asked(tool, [defaultValues(tool)]))),
-    ).toEqual([]);
-  });
-
-  it('says every summary of every tool, however its form is filled', () => {
-    // Catches keys handed to `t` in a variable: `t(LABELS[key])`.
-    expect(
-      missing(
-        tools.flatMap((tool) => [
-          ...asked(tool),
-          ...asked(tool, recipeForms(tool)),
-        ]),
-      ),
-    ).toEqual([]);
-  });
-
-  it('says every summary of every manual layer', () => {
-    // A manual layer lists its changed settings by their labels and options,
-    // which the engine's Korean (engine.ts) says.
-    expect(
-      missing(
-        manualLayers.flatMap((tool) => [
-          ...asked(tool),
-          ...asked(tool, recipeForms(tool)),
-        ]),
-      ),
-    ).toEqual([]);
+  it('says every summary of every layer, however its settings are', () => {
+    // A layer lists its changed settings by their labels and options, which
+    // the engine's Korean (engine.ts) says. Catches keys handed to `t` in a
+    // variable: `t(LABELS[key])`.
+    expect(missing(layerTools.flatMap((tool) => asked(tool)))).toEqual([]);
   });
 
   it('keeps a summary in English as it was written', () => {
     // English is the text itself: nothing is lost on the way through `t`.
-    const resize = getTool('resize-image');
-    const english: Translate = (text, vars) => fillText(text, vars);
+    const text = getTool('layer:text');
+    const english: Translate = (said, vars) => fillText(said, vars);
     expect(
-      resize?.summarize(
-        { ...defaultValues(resize), mode: 'width', width: 1200 },
-        english,
-      ),
-    ).toBe('1200 px wide');
+      text?.summarize({ ...defaultValues(text), text: 'Hello' }, english),
+    ).toBe('“Hello”');
   });
 });

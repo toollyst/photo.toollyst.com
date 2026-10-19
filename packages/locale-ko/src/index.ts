@@ -8,10 +8,9 @@ import { editorBeginner } from './editor-beginner';
 import { editorForms } from './editor-forms';
 import { editorHome } from './editor-home';
 import { editorPhoto } from './editor-photo';
-import { editorRecipes } from './editor-recipes';
-import { editorSamples } from './editor-samples';
 import { editorShell } from './editor-shell';
 import { engine } from './engine';
+import { features } from './features';
 import { site } from './site';
 import { tools } from './tools';
 
@@ -23,12 +22,11 @@ export const koSets = {
   'editor-photo': editorPhoto,
   'editor-home': editorHome,
   'editor-forms': editorForms,
-  'editor-recipes': editorRecipes,
-  'editor-samples': editorSamples,
   'editor-beginner': editorBeginner,
   'distribution-web': distributionWeb,
   site,
   engine,
+  features,
   tools,
 };
 

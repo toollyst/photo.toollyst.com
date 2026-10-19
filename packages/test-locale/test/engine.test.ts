@@ -21,7 +21,6 @@ import {
   REGION_PROPS,
   TEXT_FONTS,
   TEXT_POSITIONS,
-  TOOL_CATEGORIES,
   type Translate,
 } from '@photo/engine';
 import { ko } from '@photo/locale-ko';
@@ -101,10 +100,6 @@ const lists: Said[] = [
     text: label,
   })),
   ...MIXER_BANDS.map(({ label }) => ({ where: 'MIXER_BANDS', text: label })),
-  ...TOOL_CATEGORIES.map(({ label }) => ({
-    where: 'TOOL_CATEGORIES',
-    text: label,
-  })),
 ];
 
 /** Texts with no Korean, each once, with the first place that says it. */

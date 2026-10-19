@@ -14,7 +14,6 @@
     "@photo/editor": "workspace:*",
     "@photo/editor-beginner": "workspace:*",
     "@photo/editor-home": "workspace:*",
-    "@photo/editor-samples": "workspace:*",
     "@photo/engine": "workspace:*",
     "@photo/engine-tools": "workspace:*",
     "@photo/locale-ko": "workspace:*",

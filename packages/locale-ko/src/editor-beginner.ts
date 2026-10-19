@@ -42,7 +42,6 @@ export const editorBeginner: Messages = {
 
   // features/photo-bar
   Square: '정사각형',
-  Wide: '와이드',
   'Cut out': '오려내기',
   'Keeps the person and clears the background.':
     '인물은 남기고 배경을 지웁니다.',
@@ -106,7 +105,6 @@ export const editorBeginner: Messages = {
   Middle: '중간',
   Export: '내보내기',
   Show: '표시',
-  All: '전체',
   Looks: '스타일',
   Story: '스토리',
 
@@ -116,4 +114,6 @@ export const editorBeginner: Messages = {
   'Select the layer above': '위 레이어 선택',
   'Select the layer below': '아래 레이어 선택',
   'Take apart': '풀기',
+  Before: '이전',
+  After: '이후',
 };

@@ -1,0 +1,98 @@
+import type { Messages } from './messages';
+
+// packages/doc: the features and what they work on (features.ts).
+export const features: Messages = {
+  // The groups.
+  Reshape: '변형',
+  Selection: '선택 영역',
+  'Several photos': '여러 사진',
+
+  // The photo.
+  'Everything that shows, as pixels on a new layer on top.':
+    '보이는 모든 것을 맨 위 새 레이어에 픽셀로 만듭니다.',
+  'The picture as filled vector shapes on a new layer.':
+    '그림을 채운 벡터 도형으로 새 레이어에 만듭니다.',
+  Pen: '펜',
+  'Draws a path, point by point.': '점을 하나씩 찍어 패스를 그립니다.',
+  'Reshapes a face and smooths its skin, found on the device.':
+    '기기에서 찾은 얼굴의 모양을 다듬고 피부를 매끈하게 합니다.',
+  'Rectangle selection': '사각형 선택',
+  'Selects a box of the photo.': '사진의 사각형 부분을 선택합니다.',
+  'Ellipse selection': '타원 선택',
+  'Selects an oval of the photo.': '사진의 타원 부분을 선택합니다.',
+  Lasso: '올가미',
+  'Selects what is drawn around.': '둘러 그린 부분을 선택합니다.',
+  'Select subject': '피사체 선택',
+  'Selects the person or thing the photo is of.':
+    '사진의 주인공인 사람이나 물체를 선택합니다.',
+  'Select color': '색상 선택',
+  'Selects what has the color of the point picked.':
+    '고른 점과 같은 색인 곳을 선택합니다.',
+  'Select all': '모두 선택',
+  'Selects the whole photo.': '사진 전체를 선택합니다.',
+
+  // A picture.
+  Perspective: '원근',
+  'Moves the picture’s corners on their own.':
+    '그림의 모서리를 하나씩 옮깁니다.',
+  'Bends the picture with a mesh, or a style (arc, flag …).':
+    '그림을 메시나 스타일(아치, 깃발 등)로 휩니다.',
+
+  // Text and shapes.
+  'Convert to shapes': '도형으로 바꾸기',
+  'The letters as a filled path, in the same place.':
+    '글자를 같은 자리에 채운 패스로 바꿉니다.',
+  'The shape as a path whose points can be moved.':
+    '도형을 점을 옮길 수 있는 패스로 바꿉니다.',
+  'Edit points': '점 편집',
+  'Adds, moves, removes and joins the path’s points.':
+    '패스의 점을 더하고 옮기고 지우고 잇습니다.',
+
+  // A layer.
+  'The layer and the one under it, as one layer of pixels.':
+    '이 레이어와 아래 레이어를 픽셀 레이어 하나로 합칩니다.',
+  Rasterize: '래스터화',
+  'The layer as pixels, in its place.': '레이어를 그 자리에서 픽셀로 바꿉니다.',
+  'Clipping mask': '클리핑 마스크',
+  'Shows the layer only where another layer draws.':
+    '다른 레이어가 그려진 곳에만 이 레이어를 보입니다.',
+  'Release clipping mask': '클리핑 마스크 풀기',
+  'Shows the layer everywhere again.': '레이어를 다시 어디서나 보입니다.',
+  'Mirrors it, across or up and down.': '좌우나 위아래로 뒤집습니다.',
+  'Slants it sideways or up and down.': '옆이나 위아래로 기울입니다.',
+
+  // The selected area.
+  'A color where the selection is, on a new layer.':
+    '선택한 곳을 한 가지 색으로 새 레이어에 칠합니다.',
+  'Clears the selected layer’s pixels in the selection.':
+    '선택한 레이어의 픽셀을 선택 영역 안에서 지웁니다.',
+  'Mask from selection': '선택 영역으로 마스크',
+  'The selected layer shows only in the selection.':
+    '선택한 레이어를 선택 영역 안에서만 보입니다.',
+  'Copy to a layer': '레이어로 복사',
+  'What shows in the selection, on a new layer.':
+    '선택 영역에 보이는 것을 새 레이어로 복사합니다.',
+  Feather: '페더',
+  'Softens the selection’s edge.': '선택 영역의 가장자리를 부드럽게 합니다.',
+  'Invert selection': '선택 반전',
+  'Selects everything but what is selected.': '선택한 곳 말고 모두 선택합니다.',
+  Deselect: '선택 해제',
+  'Selects nothing.': '아무것도 선택하지 않습니다.',
+
+  // Several picked together.
+  'Lines them up by an edge or their middles.':
+    '가장자리나 가운데를 기준으로 줄을 맞춥니다.',
+  Arrange: '배치',
+  'Lays them out in a grid, a row, a column or a circle.':
+    '격자, 가로줄, 세로줄, 원으로 늘어놓습니다.',
+  'Unites, subtracts, intersects or excludes the shapes.':
+    '도형을 합치거나 빼거나 겹친 곳만 남기거나 겹친 곳을 뺍니다.',
+  'Merge layers': '레이어 병합',
+  'Them all as one layer of pixels.': '모두 픽셀 레이어 하나로 합칩니다.',
+
+  // Several photos.
+  'Gives the other open photos a copy of this photo’s layers.':
+    '열린 다른 사진에 이 사진의 레이어를 복사합니다.',
+  'Export all': '모두 내보내기',
+  'Every open photo’s file, in one ZIP.': '열린 모든 사진의 파일을 ZIP 하나로.',
+};

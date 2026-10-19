@@ -7,7 +7,6 @@ export const engine: Messages = {
   Adjust: '보정',
   Effects: '효과',
   Text: '텍스트',
-  'Combine & split': '합치기·나누기',
   Convert: '변환',
   Info: '정보',
 

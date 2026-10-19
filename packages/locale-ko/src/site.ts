@@ -7,26 +7,12 @@ export const site: Messages = {
     '무료 온라인 사진 편집기 · 업로드 없음',
   'Free online photo editor that runs in your browser. Resize, crop, compress and convert, add filters, text, frames or a collage, then download. No uploads.':
     '브라우저에서 바로 쓰는 무료 온라인 사진 편집기입니다. 크기 조절, 자르기, 용량 줄이기, 변환, 필터, 텍스트, 프레임, 콜라주까지 업로드 없이 편집하세요.',
-  'Runs on your device · No uploads': '기기에서 실행 · 업로드 없음',
   'Send feedback': '피드백 보내기',
-  'Open a photo. Drop it here, paste it, or choose a file.':
-    '사진을 여세요. 여기에 끌어다 놓거나, 붙여넣거나, 파일을 선택하면 됩니다.',
-  'Are my photos uploaded?': '사진이 업로드되나요?',
   Questions: '자주 묻는 질문',
 
   // Tool pages (pages/tool) and the tool list (pages/tools-index)
-  Breadcrumb: '현재 위치',
   Home: '홈',
   Tools: '도구',
-  'Free · Runs on your device · No uploads':
-    '무료 · 기기에서 실행 · 업로드 없음',
-  'What you can do': '주요 기능',
-  'Related tools': '관련 도구',
-  'Free photo tools': '무료 사진 편집 도구',
-  'Every Toollyst Photo tool in one place: compress, resize, crop, convert, rotate and more. Free, in your browser, and your photos are never uploaded.':
-    'Toollyst Photo의 모든 도구를 한곳에 모았습니다. 용량 줄이기, 크기 조절, 자르기, 변환, 회전 등을 브라우저에서 무료로, 업로드 없이 사용하세요.',
-  'Pick a tool to start, or open a photo and stack several tools in any order.':
-    '도구를 골라 시작하거나, 사진을 열고 여러 도구를 원하는 순서로 쌓으세요.',
 
   // The Mac app (pages/desktop)
   'Toollyst Photo for Mac: a free photo editor app with Photoshop-like layers and masks, no ads, and Claude editing your photos with you over MCP.':
@@ -92,21 +78,16 @@ export const site: Messages = {
   '{name} for Mac': 'Mac용 {name}',
 
   // llms.txt and structured data (shared/lib)
-  '{category} tools': '{category} 도구',
   'Key facts:': '핵심 정보:',
   'Free to use, supported by ads. No sign-up or account.':
     '광고로 운영되는 무료 서비스입니다. 가입이나 계정이 필요 없습니다.',
   "Photos are processed on the user's device, in the browser. They are never uploaded to a server.":
     '사진은 사용자의 기기에서, 브라우저 안에서 처리됩니다. 서버로 업로드되지 않습니다.',
-  'Tools stack into layers on a photo. Layers can be reordered, changed or hidden, and the result updates on its own.':
-    '도구는 사진 위에 레이어로 쌓입니다. 레이어는 순서를 바꾸거나, 수정하거나, 숨길 수 있으며 결과는 자동으로 업데이트됩니다.',
   'Opens JPEG, PNG and WebP. Supports drag and drop, paste and a file picker.':
     'JPEG, PNG, WebP를 엽니다. 드래그 앤 드롭, 붙여넣기, 파일 선택을 지원합니다.',
   'Works on desktop and mobile browsers.':
     '데스크톱과 모바일 브라우저에서 작동합니다.',
   Pages: '페이지',
-  'open a photo and add tools to it': '사진을 열고 도구를 추가',
-  'All tools': '모든 도구',
   'Desktop app for Mac': 'Mac용 데스크톱 앱',
   'the full editor, and AI agents (Claude Code, Claude Desktop) editing photos over MCP':
     '전체 편집기, 그리고 MCP로 사진을 편집하는 AI 에이전트(Claude Code, Claude Desktop)',

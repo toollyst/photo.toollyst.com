@@ -10,8 +10,6 @@ export const editorShell: Messages = {
 
   // The studio (release 1).
   Home: '홈',
-  'How it was made': '만든 과정',
-  '{name}, after step {step}': '{step}단계 뒤의 {name}',
 
   // Header, tabs, status bar, phone tabs, the workspace.
   View: '보기',
@@ -106,7 +104,6 @@ export const editorShell: Messages = {
   Next: '다음',
   Done: '완료',
   'Open a photo': '사진 열기',
-  'Pick a tool': '도구 선택',
 
   // An agent's proposal.
   'What is proposed': '제안 내용',
@@ -193,17 +190,9 @@ export const editorShell: Messages = {
   '{received} of {total}': '{total} 중 {received}',
   '1 work': '작업 1개',
   '{count} works': '작업 {count}개',
-  'A link carries the recipe itself, never your photo.':
-    '링크에는 레시피만 담기고 사진은 담기지 않습니다.',
-  'Copy link': '링크 복사',
-  'Delete {name}': '{name} 삭제',
-  'Deleted “{name}”': '“{name}” 삭제함',
   'Keep my work in Recent': '최근 항목에 작업 보관',
   'Layers and a small picture, on {device}. Never a copy of your photo: it opens from where it is.':
     '레이어와 작은 그림을 {device}에 둡니다. 사진의 사본은 두지 않고, 사진은 있던 자리에서 엽니다.',
-  'My recipes': '내 레시피',
-  'No recipes yet. A recipe link you open is kept here.':
-    '아직 레시피가 없습니다. 연 레시피 링크가 여기에 남습니다.',
   'Stop keeping your work?': '작업 보관을 끌까요?',
   'Stop keeping': '보관 끄기',
   'The 1 work in Recent goes from {device}. Your photos stay where they are.':

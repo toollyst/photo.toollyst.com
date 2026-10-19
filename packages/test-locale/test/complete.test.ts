@@ -9,7 +9,6 @@ import { srcOf } from './sources';
 const SPEAKERS = [
   'editor',
   'editor-home',
-  'editor-samples',
   'editor-beginner',
   'distribution-web',
   'site',

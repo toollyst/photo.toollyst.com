@@ -59,8 +59,6 @@ export const editorHome: Messages = {
     '{work}의 레이어에 있는 파일을 고르세요.',
 
   // The studio's addresses (pages/studio): a sample or a work by its address.
-  'This sample isn’t here': '이 샘플은 없습니다',
-  'Open another from Samples.': '샘플에서 다른 것을 열어 보세요.',
   'This photo isn’t in Recent': '이 사진은 최근에 없습니다',
   'It was removed, or edited in another browser or app.':
     '지웠거나 다른 브라우저나 앱에서 편집한 사진입니다.',
@@ -91,16 +89,10 @@ export const editorHome: Messages = {
   // Home (widgets/home-screen).
   'What are we making?': '무엇을 만들까요?',
   Recent: '최근',
-  'Open one to see how it was made, then make it yours.':
-    '하나를 열어 어떻게 만들었는지 보고, 내 것으로 만들어 보세요.',
-  'Made with AI': 'AI로 만듦',
-  'Edited by hand': '직접 편집함',
-  '{name}, made with AI': '{name}, AI로 만듦',
-  '{name}, edited by hand': '{name}, 직접 편집함',
   'Edited with {agent} · {when}': '{agent}로 편집 · {when}',
   '{name}, {when}': '{name}, {when}',
   'Remove from Recent': '최근에서 지우기',
-  'No samples yet': '아직 샘플이 없습니다',
+  'Nothing here yet': '아직 아무것도 없습니다',
   'Open a photo or start a new canvas above.':
     '위에서 사진을 열거나 새 캔버스를 시작하세요.',
 };
