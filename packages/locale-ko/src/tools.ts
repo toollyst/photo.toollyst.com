@@ -245,4 +245,5 @@ export const tools: Messages = {
   Transparency: '투명도',
   Repeat: '반복',
   Instance: '인스턴스',
+  'Gradient mesh': '그라데이션 메시',
 };

@@ -1720,4 +1720,8 @@ export const engine: Messages = {
   'Styled ranges': '부분 스타일',
   'Settings on parts of the text: a font, size, color, underline and more on some letters; align, indents and space on some paragraphs.':
     '텍스트 일부에 거는 설정입니다. 일부 글자에는 글꼴, 크기, 색, 밑줄 등을, 일부 단락에는 정렬, 들여쓰기, 공백을 정합니다.',
+  // layers/gradient-mesh: Illustrator's gradient mesh
+  'Gradient mesh': '그라데이션 메시',
+  'Colors that flow smoothly between the points of a mesh. Move a point or change its color, and the colors around it follow.':
+    '메시의 점 사이로 색이 부드럽게 이어집니다. 점을 옮기거나 색을 바꾸면 둘레의 색이 따라갑니다.',
 };

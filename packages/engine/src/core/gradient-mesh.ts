@@ -1,0 +1,422 @@
+import { rgbOfHex } from './color-space';
+
+/*
+ * Illustrator's gradient mesh: a grid of points over a box, each with a
+ * color, the colors flowing smoothly between them. The points and colors
+ * make one smooth surface (Catmull-Rom both ways, as a warp mesh bends,
+ * so a point moved bends the lines through it and the color with it);
+ * colors mix premultiplied, so a see-through point fades without going
+ * dark. Drawn by cutting the surface into small triangles whose colors
+ * go straight from corner to corner, small enough not to show.
+ * Positions are 0–1 of the box. Pure.
+ */
+
+export type ColorMesh = {
+  /** Points across and down (2–16 each). */
+  columns: number;
+  rows: number;
+  /** x, y of each point, row by row, 0–1 of the box (may go past it). */
+  points: number[];
+  /** Each point's color, `#rrggbb`. */
+  colors: string[];
+  /** Each point's opacity, 0–100; left out, all opaque. */
+  opacity?: number[];
+};
+
+export const MIN_MESH_LINES = 2;
+export const MAX_MESH_LINES = 16;
+
+const HEX = /^#[0-9a-f]{6}$/i;
+const round5 = (n: number) => Math.round(n * 1e5) / 1e5;
+const clamp = (n: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, n));
+
+/** An even mesh of one color: `columns` × `rows` points. */
+export function flatColorMesh(
+  columns: number,
+  rows: number,
+  color: string,
+): ColorMesh {
+  const points: number[] = [];
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < columns; i++) {
+      points.push(i / (columns - 1), j / (rows - 1));
+    }
+  }
+  return {
+    columns,
+    rows,
+    points,
+    colors: Array.from({ length: columns * rows }, () => color),
+  };
+}
+
+/** A stored or given mesh, made valid; null when it can't be. */
+export function normalizeColorMesh(value: unknown): ColorMesh | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { columns, rows, points, colors, opacity } = value as Record<
+    string,
+    unknown
+  >;
+  if (!Number.isInteger(columns) || !Number.isInteger(rows)) return null;
+  const c = columns as number;
+  const r = rows as number;
+  const count = c * r;
+  if (
+    c < MIN_MESH_LINES ||
+    r < MIN_MESH_LINES ||
+    c > MAX_MESH_LINES ||
+    r > MAX_MESH_LINES ||
+    !Array.isArray(points) ||
+    points.length !== count * 2 ||
+    !points.every((n) => typeof n === 'number' && Number.isFinite(n)) ||
+    !Array.isArray(colors) ||
+    colors.length !== count ||
+    !colors.every((color) => typeof color === 'string' && HEX.test(color))
+  ) {
+    return null;
+  }
+  const mesh: ColorMesh = {
+    columns: c,
+    rows: r,
+    points: points.map((n: number) => round5(clamp(n, -4, 5))),
+    colors: colors.map((color: string) => color.toLowerCase()),
+  };
+  if (
+    Array.isArray(opacity) &&
+    opacity.length === count &&
+    opacity.every((n) => typeof n === 'number' && Number.isFinite(n)) &&
+    opacity.some((n: number) => n < 100)
+  ) {
+    mesh.opacity = opacity.map((n: number) => Math.round(clamp(n, 0, 100)));
+  }
+  return mesh;
+}
+
+/** Catmull-Rom through p1 and p2 at u (0–1), p0 and p3 on either side. */
+const catmull = (p0: number, p1: number, p2: number, p3: number, u: number) =>
+  0.5 *
+  (2 * p1 +
+    (p2 - p0) * u +
+    (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u +
+    (3 * p1 - p0 - 3 * p2 + p3) * u * u * u);
+
+/** The values a mesh point carries: x, y, then premultiplied red, green, blue (0–1) and alpha. */
+const CHANNELS = 6;
+
+function valuesOf(mesh: ColorMesh): Float64Array {
+  const count = mesh.columns * mesh.rows;
+  const values = new Float64Array(count * CHANNELS);
+  for (let p = 0; p < count; p++) {
+    const [r, g, b] = rgbOfHex(mesh.colors[p]);
+    const a = (mesh.opacity?.[p] ?? 100) / 100;
+    values.set(
+      [
+        mesh.points[p * 2],
+        mesh.points[p * 2 + 1],
+        (r / 255) * a,
+        (g / 255) * a,
+        (b / 255) * a,
+        a,
+      ],
+      p * CHANNELS,
+    );
+  }
+  return values;
+}
+
+/** The surface at s, t (0–1 along the columns and rows): `CHANNELS` values into `out`. */
+function surfaceAt(
+  values: Float64Array,
+  columns: number,
+  rows: number,
+  s: number,
+  t: number,
+  out: Float64Array,
+) {
+  const at = (i: number, j: number, k: number): number => {
+    // Past an edge, the line through the last two goes on.
+    if (i < 0) return 2 * at(0, j, k) - at(1, j, k);
+    if (i >= columns) return 2 * at(columns - 1, j, k) - at(columns - 2, j, k);
+    if (j < 0) return 2 * at(i, 0, k) - at(i, 1, k);
+    if (j >= rows) return 2 * at(i, rows - 1, k) - at(i, rows - 2, k);
+    return values[(j * columns + i) * CHANNELS + k];
+  };
+  const fs = clamp(s, 0, 1) * (columns - 1);
+  const ft = clamp(t, 0, 1) * (rows - 1);
+  const i = Math.min(Math.floor(fs), columns - 2);
+  const j = Math.min(Math.floor(ft), rows - 2);
+  const u = fs - i;
+  const v = ft - j;
+  for (let k = 0; k < CHANNELS; k++) {
+    const row = (jj: number) =>
+      catmull(
+        at(i - 1, jj, k),
+        at(i, jj, k),
+        at(i + 1, jj, k),
+        at(i + 2, jj, k),
+        u,
+      );
+    out[k] = catmull(row(j - 1), row(j), row(j + 1), row(j + 2), v);
+  }
+  // Colors stay colors: no overshoot past black, white or clear.
+  const a = clamp(out[5], 0, 1);
+  out[5] = a;
+  for (let k = 2; k < 5; k++) out[k] = clamp(out[k], 0, a);
+}
+
+/** The mesh at s, t: where (0–1 of the box) and its color (straight `#rrggbb`) and opacity (0–100). */
+export function colorMeshAt(
+  mesh: ColorMesh,
+  s: number,
+  t: number,
+): { x: number; y: number; color: string; opacity: number } {
+  const out = new Float64Array(CHANNELS);
+  surfaceAt(valuesOf(mesh), mesh.columns, mesh.rows, s, t, out);
+  const a = out[5];
+  const hex = (k: number) =>
+    Math.round(a > 0 ? (out[k] / a) * 255 : 0)
+      .toString(16)
+      .padStart(2, '0');
+  return {
+    x: round5(out[0]),
+    y: round5(out[1]),
+    color: `#${hex(2)}${hex(3)}${hex(4)}`,
+    opacity: Math.round(a * 100),
+  };
+}
+
+/** Where the lines of a mesh are along one way, as 0–1 of it. */
+const linesAlong = (count: number) =>
+  Array.from({ length: count }, (_, k) => k / (count - 1));
+
+/**
+ * The mesh with a new line through `at` (0–1 along columns for `column`,
+ * along rows for `row`), its points and colors where the surface has them,
+ * so what it draws hardly changes (Illustrator's Mesh tool click). The same
+ * mesh when it is full or a line is there already.
+ */
+export function addMeshLine(
+  mesh: ColorMesh,
+  way: 'column' | 'row',
+  at: number,
+): ColorMesh {
+  const across = way === 'column' ? mesh.columns : mesh.rows;
+  if (across >= MAX_MESH_LINES) return mesh;
+  const lines = linesAlong(across);
+  const place = clamp(at, 0, 1);
+  if (lines.some((line) => Math.abs(line - place) < 1e-3)) return mesh;
+  const index = lines.findIndex((line) => line > place);
+  const columns = mesh.columns + (way === 'column' ? 1 : 0);
+  const rows = mesh.rows + (way === 'row' ? 1 : 0);
+  const points: number[] = [];
+  const colors: string[] = [];
+  const opacity: number[] = [];
+  const keep = (i: number, j: number) => {
+    const p = j * mesh.columns + i;
+    points.push(mesh.points[p * 2], mesh.points[p * 2 + 1]);
+    colors.push(mesh.colors[p]);
+    opacity.push(mesh.opacity?.[p] ?? 100);
+  };
+  const made = (s: number, t: number) => {
+    const point = colorMeshAt(mesh, s, t);
+    points.push(point.x, point.y);
+    colors.push(point.color);
+    opacity.push(point.opacity);
+  };
+  const oldColumns = linesAlong(mesh.columns);
+  const oldRows = linesAlong(mesh.rows);
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < columns; i++) {
+      if (way === 'column') {
+        if (i === index) made(place, oldRows[j]);
+        else keep(i < index ? i : i - 1, j);
+      } else if (j === index) {
+        made(oldColumns[i], place);
+      } else {
+        keep(i, j < index ? j : j - 1);
+      }
+    }
+  }
+  return normalizeColorMesh({ columns, rows, points, colors, opacity }) ?? mesh;
+}
+
+/** Small triangles of the mesh in pixels of a `width` × `height` box: corners and premultiplied colors. */
+export type MeshTriangles = {
+  /** x, y per vertex, pixels. */
+  positions: Float32Array;
+  /** Premultiplied r, g, b, a per vertex, 0–1. */
+  colors: Float32Array;
+  /** Three vertex indices per triangle. */
+  indices: Uint32Array;
+  /** Vertices along the mesh's edge, in order round it: what clips it. */
+  outline: number[];
+};
+
+/** The most vertices a mesh is cut into, however big it draws. */
+const MAX_VERTICES = 400_000;
+
+/**
+ * The mesh cut into triangles small enough (`pixels` across, about) that
+ * colors going straight between their corners look like the surface.
+ */
+export function meshTriangles(
+  mesh: ColorMesh,
+  width: number,
+  height: number,
+  pixels = 4,
+): MeshTriangles {
+  const values = valuesOf(mesh);
+  const { columns, rows } = mesh;
+  // How finely to cut: by the longest a line of the mesh runs on screen.
+  let longest = 1;
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < columns; i++) {
+      const p = (j * columns + i) * CHANNELS;
+      for (const [di, dj] of [
+        [1, 0],
+        [0, 1],
+      ]) {
+        if (i + di >= columns || j + dj >= rows) continue;
+        const q = ((j + dj) * columns + i + di) * CHANNELS;
+        longest = Math.max(
+          longest,
+          Math.hypot(
+            (values[q] - values[p]) * width,
+            (values[q + 1] - values[p + 1]) * height,
+          ),
+        );
+      }
+    }
+  }
+  let steps = Math.max(1, Math.ceil(longest / pixels));
+  const cellsAcross = columns - 1;
+  const cellsDown = rows - 1;
+  while (
+    (cellsAcross * steps + 1) * (cellsDown * steps + 1) > MAX_VERTICES &&
+    steps > 1
+  ) {
+    steps--;
+  }
+  const across = cellsAcross * steps + 1;
+  const down = cellsDown * steps + 1;
+  const positions = new Float32Array(across * down * 2);
+  const colors = new Float32Array(across * down * 4);
+  const out = new Float64Array(CHANNELS);
+  for (let y = 0; y < down; y++) {
+    for (let x = 0; x < across; x++) {
+      surfaceAt(values, columns, rows, x / (across - 1), y / (down - 1), out);
+      const v = y * across + x;
+      positions[v * 2] = out[0] * width;
+      positions[v * 2 + 1] = out[1] * height;
+      colors.set([out[2], out[3], out[4], out[5]], v * 4);
+    }
+  }
+  const indices = new Uint32Array((across - 1) * (down - 1) * 6);
+  let n = 0;
+  for (let y = 0; y < down - 1; y++) {
+    for (let x = 0; x < across - 1; x++) {
+      const a = y * across + x;
+      const b = a + 1;
+      const c = a + across;
+      const d = c + 1;
+      indices.set([a, b, d, a, d, c], n);
+      n += 6;
+    }
+  }
+  const outline: number[] = [];
+  for (let x = 0; x < across; x++) outline.push(x);
+  for (let y = 1; y < down; y++) outline.push(y * across + across - 1);
+  for (let x = across - 2; x >= 0; x--) outline.push((down - 1) * across + x);
+  for (let y = down - 2; y > 0; y--) outline.push(y * across);
+  return { positions, colors, indices, outline };
+}
+
+/**
+ * The triangles filled into straight RGBA bytes `width` × `height`: each
+ * pixel whose middle a triangle covers takes its color there (later
+ * triangles over earlier where the mesh folds). The edge is left hard: the
+ * caller clips it smooth by `outline`.
+ */
+export function fillMeshTriangles(
+  triangles: MeshTriangles,
+  width: number,
+  height: number,
+): Uint8ClampedArray<ArrayBuffer> {
+  const { positions, colors, indices } = triangles;
+  const out = new Uint8ClampedArray(width * height * 4);
+  const covered = new Uint8Array(width * height);
+  for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [indices[t], indices[t + 1], indices[t + 2]];
+    const ax = positions[a * 2];
+    const ay = positions[a * 2 + 1];
+    const bx = positions[b * 2];
+    const by = positions[b * 2 + 1];
+    const cx = positions[c * 2];
+    const cy = positions[c * 2 + 1];
+    const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    if (Math.abs(area) < 1e-9) continue;
+    const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx)));
+    const x1 = Math.min(width - 1, Math.ceil(Math.max(ax, bx, cx)));
+    const y0 = Math.max(0, Math.floor(Math.min(ay, by, cy)));
+    const y1 = Math.min(height - 1, Math.ceil(Math.max(ay, by, cy)));
+    for (let y = y0; y <= y1; y++) {
+      const py = y + 0.5;
+      for (let x = x0; x <= x1; x++) {
+        const px = x + 0.5;
+        // Barycentric weights; a pixel on a shared edge goes to the first.
+        const wa = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / area;
+        const wb = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / area;
+        const wc = 1 - wa - wb;
+        if (wa < -1e-6 || wb < -1e-6 || wc < -1e-6) continue;
+        const p = y * width + x;
+        const alpha =
+          colors[a * 4 + 3] * wa +
+          colors[b * 4 + 3] * wb +
+          colors[c * 4 + 3] * wc;
+        const at = p * 4;
+        for (let k = 0; k < 3; k++) {
+          const premultiplied =
+            colors[a * 4 + k] * wa +
+            colors[b * 4 + k] * wb +
+            colors[c * 4 + k] * wc;
+          out[at + k] = alpha > 0 ? (premultiplied / alpha) * 255 : 0;
+        }
+        out[at + 3] = alpha * 255;
+        covered[p] = 1;
+      }
+    }
+  }
+  // A pixel's worth past the edge takes its neighbor's color, so the
+  // smooth clip has color to show there.
+  const edge: number[] = [];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const p = y * width + x;
+      if (covered[p]) continue;
+      for (const [dx, dy] of [
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+        [0, 1],
+        [-1, -1],
+        [1, 1],
+        [-1, 1],
+        [1, -1],
+      ]) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+        const q = ny * width + nx;
+        if (covered[q]) {
+          edge.push(p, q);
+          break;
+        }
+      }
+    }
+  }
+  for (let k = 0; k < edge.length; k += 2) {
+    out.copyWithin(edge[k] * 4, edge[k + 1] * 4, edge[k + 1] * 4 + 4);
+  }
+  return out;
+}

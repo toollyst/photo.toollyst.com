@@ -36,6 +36,7 @@ import { renderGallery } from './gallery/render';
 import { renderGlitch } from './glitch/render';
 import { renderGradient } from './gradient/render';
 import { renderGradientMap } from './gradient-map/render';
+import { renderGradientMesh } from './gradient-mesh/render';
 import { renderGrain } from './grain/render';
 import { renderHalftone } from './halftone/render';
 import { renderHeal } from './heal/render';
@@ -115,6 +116,7 @@ export const renderers: {
   'red-eye': renderRedEye,
   threshold: renderThreshold,
   'gradient-map': renderGradientMap,
+  'gradient-mesh': renderGradientMesh,
   'color-balance': renderColorBalance,
   'photo-filter': renderPhotoFilter,
   'channel-mixer': renderChannelMixer,

@@ -60,7 +60,7 @@ const step = (kind: string, props: Record<string, unknown> = {}): StepJob => ({
 
 describe('capability flags', () => {
   it('are what the kinds declare', () => {
-    expect(kindsWith('picture')).toEqual(['image', 'bitmap']);
+    expect(kindsWith('picture')).toEqual(['gradient-mesh', 'image', 'bitmap']);
     expect(kindsWith('retouch')).toEqual(['clone', 'heal', 'inpaint', 'dodge']);
     expect(kindsWith('content')).toEqual([
       'gradient',

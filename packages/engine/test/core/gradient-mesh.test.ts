@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  addMeshLine,
+  colorMeshAt,
+  fillMeshTriangles,
+  flatColorMesh,
+  meshTriangles,
+  normalizeColorMesh,
+} from '../../src/core/gradient-mesh';
+
+/** Two columns: red on the left, blue on the right. */
+const redToBlue = () => {
+  const mesh = flatColorMesh(2, 2, '#ff0000');
+  mesh.colors = ['#ff0000', '#0000ff', '#ff0000', '#0000ff'];
+  return mesh;
+};
+
+const pixel = (data: Uint8ClampedArray, width: number, x: number, y: number) =>
+  Array.from(data.slice((y * width + x) * 4, (y * width + x) * 4 + 4));
+
+describe('a gradient mesh', () => {
+  it('is made valid, or turned away', () => {
+    const mesh = redToBlue();
+    expect(normalizeColorMesh(mesh)).toEqual(mesh);
+    expect(normalizeColorMesh({ ...mesh, colors: ['red'] })).toBeNull();
+    expect(normalizeColorMesh({ ...mesh, columns: 1 })).toBeNull();
+    // All opaque is not kept.
+    expect(
+      normalizeColorMesh({ ...mesh, opacity: [100, 100, 100, 100] }),
+    ).toEqual(mesh);
+    expect(
+      normalizeColorMesh({ ...mesh, opacity: [100, 50, 100, 100] })?.opacity,
+    ).toEqual([100, 50, 100, 100]);
+  });
+
+  it('has each point’s color at the point, and flows between', () => {
+    const mesh = redToBlue();
+    expect(colorMeshAt(mesh, 0, 0).color).toBe('#ff0000');
+    expect(colorMeshAt(mesh, 1, 1).color).toBe('#0000ff');
+    const middle = colorMeshAt(mesh, 0.5, 0.5);
+    expect(middle).toMatchObject({ x: 0.5, y: 0.5, color: '#800080' });
+  });
+
+  it('fills its box, the colors flowing across it', () => {
+    const data = fillMeshTriangles(meshTriangles(redToBlue(), 40, 20), 40, 20);
+    expect(pixel(data, 40, 0, 10)[0]).toBeGreaterThan(240);
+    expect(pixel(data, 40, 39, 10)[2]).toBeGreaterThan(240);
+    const [r, , b, a] = pixel(data, 40, 20, 10);
+    expect(Math.abs(r - b)).toBeLessThan(16);
+    expect(a).toBe(255);
+  });
+
+  it('bends with a moved point, and fades see-through without going dark', () => {
+    const mesh = flatColorMesh(3, 3, '#ffffff');
+    mesh.points[8] = 0.9; // the middle point, far right
+    mesh.colors[4] = '#000000';
+    const data = fillMeshTriangles(meshTriangles(mesh, 50, 50), 50, 50);
+    // The dark middle went right with its point.
+    expect(pixel(data, 50, 44, 25)[0]).toBeLessThan(pixel(data, 50, 12, 25)[0]);
+    const clear = flatColorMesh(2, 2, '#ff0000');
+    clear.opacity = [100, 0, 100, 0];
+    const faded = fillMeshTriangles(meshTriangles(clear, 40, 10), 40, 10);
+    const [r, g, , a] = pixel(faded, 40, 20, 5);
+    expect(r).toBe(255);
+    expect(g).toBe(0);
+    expect(a).toBeGreaterThan(100);
+    expect(a).toBeLessThan(155);
+  });
+
+  it('takes a new line where the surface is, keeping its corners', () => {
+    const mesh = redToBlue();
+    const more = addMeshLine(mesh, 'column', 0.5);
+    expect(more.columns).toBe(3);
+    expect(more.colors).toEqual([
+      '#ff0000',
+      '#800080',
+      '#0000ff',
+      '#ff0000',
+      '#800080',
+      '#0000ff',
+    ]);
+    expect(addMeshLine(more, 'column', 0.5)).toBe(more);
+    expect(addMeshLine(more, 'row', 0.25).rows).toBe(3);
+  });
+});

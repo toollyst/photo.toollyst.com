@@ -2,6 +2,7 @@ import { normalizeAppearance, type StoredEntry } from '../core/appearance';
 import { CURVE_CHANNELS, normalizeCurve } from '../core/curve';
 import { type AnimationFrame, normalizeFrames } from '../core/frames';
 import { clamp, clampPlacement, clampRect, FULL_RECT } from '../core/geometry';
+import { type ColorMesh, normalizeColorMesh } from '../core/gradient-mesh';
 import { LUT_BYTES } from '../core/lut';
 import { type ColorStop, normalizeStops } from '../core/paint-geometry';
 import { type FieldPin, normalizePins } from '../core/pins';
@@ -156,6 +157,12 @@ export type EffectsProp = Base<VectorEffect[]> & { type: 'effects' };
 export type MeshProp = Base<WarpMesh> & { type: 'mesh' };
 
 /**
+ * A gradient mesh (`ColorMesh`): points over a box (0–1 of it), each with
+ * a color, the colors flowing smoothly between them.
+ */
+export type ColorMeshProp = Base<ColorMesh> & { type: 'colorMesh' };
+
+/**
  * Places on the picture, each with an amount (`FieldPin`: 0–1 of the whole
  * picture, 0–100 %), as Field Blur's pins set its blur.
  */
@@ -228,6 +235,7 @@ export type PropSpec =
   | AppearanceProp
   | EffectsProp
   | MeshProp
+  | ColorMeshProp
   | PinsProp
   | FramesProp
   | RunsProp
@@ -346,6 +354,10 @@ export const prop = {
   }),
   mesh: (spec: Omit<MeshProp, 'type'>): MeshProp => ({
     type: 'mesh',
+    ...spec,
+  }),
+  colorMesh: (spec: Omit<ColorMeshProp, 'type'>): ColorMeshProp => ({
+    type: 'colorMesh',
     ...spec,
   }),
   pins: (spec: Omit<PinsProp, 'type'>): PinsProp => ({
@@ -497,6 +509,8 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
     case 'mesh':
       // A flat mesh changes nothing: the default (a flat one too).
       return normalizeWarp(value) ?? spec.default;
+    case 'colorMesh':
+      return normalizeColorMesh(value) ?? spec.default;
     case 'pins':
       return Array.isArray(value) ? normalizePins(value) : spec.default;
     case 'frames':

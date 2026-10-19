@@ -36,6 +36,7 @@ import { gallery } from './gallery/spec';
 import { glitch } from './glitch/spec';
 import { gradient } from './gradient/spec';
 import { gradientMap } from './gradient-map/spec';
+import { gradientMesh } from './gradient-mesh/spec';
 import { grain } from './grain/spec';
 import { halftone } from './halftone/spec';
 import { heal } from './heal/spec';
@@ -116,6 +117,7 @@ export const layerSpecs = {
   'red-eye': redEye,
   threshold,
   'gradient-map': gradientMap,
+  'gradient-mesh': gradientMesh,
   'color-balance': colorBalance,
   'photo-filter': photoFilter,
   'channel-mixer': channelMixer,

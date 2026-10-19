@@ -82,7 +82,7 @@ export {
   isFullRange,
 } from './core/blend-if';
 export { type BlendMode, isBlendMode } from './core/blend-modes';
-export { hsbOf, labOf, rgbOfLab } from './core/color-space';
+export { hsbOf, labOf, rgbOfHex, rgbOfLab } from './core/color-space';
 export {
   CURVE_CHANNELS,
   curveFunction,
@@ -125,6 +125,15 @@ export {
   parseAspect,
   pixelRect,
 } from './core/geometry';
+export {
+  addMeshLine,
+  type ColorMesh,
+  colorMeshAt,
+  flatColorMesh,
+  MAX_MESH_LINES,
+  MIN_MESH_LINES,
+  normalizeColorMesh,
+} from './core/gradient-mesh';
 export { stableStringify } from './core/hash';
 export {
   encodeLut,

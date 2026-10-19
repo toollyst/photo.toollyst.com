@@ -267,6 +267,7 @@ const LOOKS: Partial<Record<string, Look>> = {
     lead: (values) => String(values.color),
   },
   gradient: { name: 'Gradient', icon: SwatchBookIcon },
+  'gradient-mesh': { name: 'Gradient mesh', icon: Grid3x3Icon },
   pattern: {
     name: 'Pattern fill',
     icon: BrickWallIcon,

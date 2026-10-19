@@ -852,6 +852,23 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             .describe('x, y per point, rows from top left, 0–1 of the box.'),
         })
         .describe(describe(spec, 'With warp "mesh".'));
+    case 'colorMesh':
+      return z
+        .object({
+          columns: z.number().int().min(2).max(16).describe('Points across.'),
+          rows: z.number().int().min(2).max(16).describe('Points down.'),
+          points: z
+            .array(z.number())
+            .describe('x, y per point, rows from top left, 0–1 of the box.'),
+          colors: z
+            .array(z.string().regex(/^#[0-9a-fA-F]{6}$/))
+            .describe('#rrggbb per point.'),
+          opacity: z
+            .array(z.number().min(0).max(100))
+            .optional()
+            .describe('0–100 per point; left out, all 100.'),
+        })
+        .describe(describe(spec, 'The whole mesh.'));
     case 'runs':
       return z
         .array(
