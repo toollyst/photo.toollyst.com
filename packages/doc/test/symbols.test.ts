@@ -2,10 +2,10 @@ import type { SymbolInstance } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
 
 import {
+  applySymbolism,
   type PhotoDocument,
   SYMBOLS_TOOL,
   sprayLayerSymbols,
-  useSymbolism,
 } from '../src';
 import { after, EMPTY, layered } from './fixtures';
 
@@ -74,7 +74,7 @@ describe('the Symbol Sprayer', () => {
     );
     const set = photo.steps.find((step) => step.toolId === SYMBOLS_TOOL);
     const id = set?.id ?? '';
-    const sized = useSymbolism(
+    const sized = applySymbolism(
       photo,
       id,
       'size',
@@ -86,12 +86,12 @@ describe('the Symbol Sprayer', () => {
     expect(bigger[0].size).toBeGreaterThan(instancesOf(photo, id)[0].size);
     const removed = after(
       photo,
-      useSymbolism(photo, id, 'remove', { points: across, size: 40 }, FRAME),
+      applySymbolism(photo, id, 'remove', { points: across, size: 40 }, FRAME),
     );
     expect(instancesOf(removed, id)).toEqual([]);
     // Far from them all: nothing to do.
     expect(
-      useSymbolism(
+      applySymbolism(
         photo,
         id,
         'spin',

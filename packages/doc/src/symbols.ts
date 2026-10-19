@@ -151,7 +151,7 @@ const TOOL_LABELS: Record<SymbolismTool, string> = {
  * brush shifted, scrunched, sized, spun, stained, screened or removed. One
  * undo. Null when it is no set or nothing under the brush changes.
  */
-export function useSymbolism(
+export function applySymbolism(
   photo: PhotoDocument,
   stepId: string,
   tool: SymbolismTool,

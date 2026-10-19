@@ -555,7 +555,7 @@ export {
   type SymbolBrush,
   type SymbolismInput,
   sprayLayerSymbols,
-  useSymbolism,
+  applySymbolism,
 } from './symbols';
 export {
   type AutoSync,

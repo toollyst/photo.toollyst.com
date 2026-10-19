@@ -6,14 +6,15 @@ import {
   addBoard,
   addLayer,
   addStrokes,
+  applySymbolism,
   BOARD_TOOL,
   blobBrushFlow,
+  type Edit,
   eraseShapesFlow,
   nextLayerName,
   type PhotoDocument,
   pencilFlow,
   sprayLayerSymbols,
-  useSymbolism,
 } from '@photo/doc';
 import {
   type FormValues,
@@ -206,78 +207,91 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
         context,
       ) => {
         if (symbols) {
-          const id = photoOf(deps, context, photoId).photo.id;
-          let set = stepId;
-          let last = null;
-          for (const { points, size } of strokes) {
-            const xy: { x: number; y: number }[] = [];
-            for (let i = 0; i + 1 < points.length; i += 2) {
-              xy.push({ x: points[i], y: points[i + 1] });
-            }
-            const { frame } = photoOf(deps, context, id).photo;
-            const { action } = symbols;
-            if (action === 'spray') {
-              last = await edit(
-                context,
-                id,
-                (photo, others) =>
-                  sprayLayerSymbols(
-                    photo,
-                    {
-                      of: symbols.of ?? '',
-                      points: xy,
-                      size,
-                      ...(symbols.density ? { density: symbols.density } : {}),
-                      ...(symbols.symbolSize
-                        ? { symbolSize: symbols.symbolSize }
-                        : {}),
-                    },
-                    others,
-                    frame,
-                    set ?? undefined,
-                  ),
-                (_after, made) => {
-                  set = made.result;
-                  return { stepId: made.result };
-                },
-                {
-                  unchanged:
-                    'Nothing sprayed: give "of" (the layer to copy) or a symbol set as stepId.',
-                },
-              );
-            } else {
-              if (!set)
-                throw new Error(
-                  `${action} works on a symbol set: give its stepId.`,
-                );
-              const on = set;
-              last = await edit(
-                context,
-                id,
-                (photo) =>
-                  useSymbolism(
-                    photo,
-                    on,
-                    action,
-                    {
-                      points: xy,
-                      size,
-                      ...(symbols.intensity
-                        ? { intensity: symbols.intensity }
-                        : {}),
-                      reverse: symbols.reverse === true,
-                      ...(symbols.color ? { color: symbols.color } : {}),
-                    },
-                    frame,
-                  ),
-                (_after) => ({ stepId: on }),
-                {
-                  unchanged: 'No copies of that set under the strokes changed.',
-                },
-              );
-            }
+          const { id, frame } = photoOf(deps, context, photoId).photo;
+          const { action } = symbols;
+          if (action !== 'spray' && !stepId) {
+            throw new Error(
+              `${action} works on a symbol set: give its stepId.`,
+            );
           }
-          return last as NonNullable<typeof last>;
+          // Every stroke on the one before, one undo.
+          const make = (photo: PhotoDocument, others: string[]) => {
+            let now = photo;
+            let set = stepId ?? undefined;
+            let label: string | null = null;
+            let made = false;
+            for (const { points, size } of strokes) {
+              const xy: { x: number; y: number }[] = [];
+              for (let i = 0; i + 1 < points.length; i += 2) {
+                xy.push({ x: points[i], y: points[i + 1] });
+              }
+              const next: Edit<unknown> | null =
+                action === 'spray'
+                  ? sprayLayerSymbols(
+                      now,
+                      {
+                        of: symbols.of ?? '',
+                        points: xy,
+                        size,
+                        ...(symbols.density
+                          ? { density: symbols.density }
+                          : {}),
+                        ...(symbols.symbolSize
+                          ? { symbolSize: symbols.symbolSize }
+                          : {}),
+                      },
+                      others,
+                      frame,
+                      set,
+                    )
+                  : applySymbolism(
+                      now,
+                      set as string,
+                      action,
+                      {
+                        points: xy,
+                        size,
+                        ...(symbols.intensity
+                          ? { intensity: symbols.intensity }
+                          : {}),
+                        reverse: symbols.reverse === true,
+                        ...(symbols.color ? { color: symbols.color } : {}),
+                      },
+                      frame,
+                    );
+              if (!next) continue;
+              if (action === 'spray') set = next.result as string;
+              label ??= next.label;
+              made = true;
+              now = {
+                ...now,
+                steps: next.steps,
+                groups: next.groups ?? now.groups,
+                selection: next.selection,
+              };
+            }
+            return made
+              ? {
+                  label: label as string,
+                  steps: now.steps,
+                  groups: now.groups,
+                  selection: now.selection,
+                  result: set ?? '',
+                }
+              : null;
+          };
+          return edit(
+            context,
+            id,
+            make,
+            (_after, made) => ({ stepId: made.result }),
+            {
+              unchanged:
+                action === 'spray'
+                  ? 'Nothing sprayed: give "of" (the layer to copy) or a symbol set as stepId.'
+                  : 'No copies of that set under the strokes changed.',
+            },
+          );
         }
         if (vector) {
           const id = photoOf(deps, context, photoId).photo.id;

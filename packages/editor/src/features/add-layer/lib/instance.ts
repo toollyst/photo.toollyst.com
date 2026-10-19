@@ -1,9 +1,9 @@
 import {
+  applySymbolism,
   addInstance as instanceOf,
   type SprayInput,
   type SymbolismInput,
   sprayLayerSymbols,
-  useSymbolism,
 } from '@photo/doc';
 import type { Placement, SymbolismTool } from '@photo/engine';
 
@@ -56,7 +56,7 @@ export function symbolismStroke(
 ): boolean {
   let changed = false;
   usePhotoStore.getState().edit(photoId, (photo) => {
-    const edit = useSymbolism(photo, setId, tool, input, layerFrame(photo));
+    const edit = applySymbolism(photo, setId, tool, input, layerFrame(photo));
     changed = !!edit;
     return edit;
   });

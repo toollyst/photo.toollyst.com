@@ -7,7 +7,7 @@ import { symbolsVector } from './vector';
  * Illustrator's symbol set: copies of one layer (the symbol: a hidden layer
  * usually, by id), each its own place, size, turn, see-through and tint,
  * sprayed and pushed about by the Symbol Sprayer and the symbolism tools
- * (doc's `sprayLayerSymbols`, `useSymbolism`). Change the symbol and every
+ * (doc's `sprayLayerSymbols`, `applySymbolism`). Change the symbol and every
  * copy changes, as an instance does. Its box moves, scales and turns them
  * all. Vectors when the symbol is shapes and paths.
  */
