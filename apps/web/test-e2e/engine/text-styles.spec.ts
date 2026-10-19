@@ -1,0 +1,211 @@
+import type { Page } from '@playwright/test';
+
+import { expect, test } from '../fixtures';
+import {
+  addLayer,
+  box,
+  call,
+  type Exported,
+  exported,
+  newCanvas,
+  setValues,
+  start,
+} from './agent';
+
+/*
+ * Styles on parts of one text, as an agent sets them (text_style): a word
+ * larger, another in red, underlined letters, justified paragraphs, and an
+ * SVG keeping each color's letters as vectors. Checked on the finished
+ * picture by where its ink is.
+ */
+
+/** A black 400 × 300 canvas. */
+async function poster(page: Page) {
+  await start(page);
+  return newCanvas(page, 400, 300, '#000000', 'styles');
+}
+
+type Ink = { left: number; top: number; right: number; bottom: number };
+
+/** The box around a finished picture's pixels of one kind ("light" or "red"), and their count. */
+function inkOf(
+  page: Page,
+  file: Pick<Exported, 'base64' | 'mimeType'>,
+  kind: 'light' | 'red',
+): Promise<{ box: Ink | null; count: number }> {
+  return page.evaluate(
+    async ({ data, type, kind }) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      const blob = new Blob([bytes], { type });
+      let source: CanvasImageSource;
+      let width: number;
+      let height: number;
+      if (type === 'image/svg+xml') {
+        const url = URL.createObjectURL(blob);
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        URL.revokeObjectURL(url);
+        source = image;
+        width = image.naturalWidth;
+        height = image.naturalHeight;
+      } else {
+        const bitmap = await createImageBitmap(blob);
+        source = bitmap;
+        width = bitmap.width;
+        height = bitmap.height;
+      }
+      const canvas = new OffscreenCanvas(width, height);
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('no canvas');
+      context.drawImage(source, 0, 0);
+      const pixels = context.getImageData(0, 0, width, height).data;
+      let box: Ink | null = null;
+      let count = 0;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const i = (y * width + x) * 4;
+          const [r, g, b] = [pixels[i], pixels[i + 1], pixels[i + 2]];
+          const hit =
+            kind === 'red' ? r > 160 && g < 80 && b < 80 : r + g + b > 384;
+          if (!hit) continue;
+          count += 1;
+          box = box
+            ? {
+                left: Math.min(box.left, x),
+                top: Math.min(box.top, y),
+                right: Math.max(box.right, x + 1),
+                bottom: Math.max(box.bottom, y + 1),
+              }
+            : { left: x, top: y, right: x + 1, bottom: y + 1 };
+        }
+      }
+      return { box, count };
+    },
+    { data: file.base64, type: file.mimeType, kind },
+  );
+}
+
+const inkNow = async (page: Page, kind: 'light' | 'red' = 'light') =>
+  inkOf(page, await exported(page, {}), kind);
+
+const style = (
+  page: Page,
+  stepId: string,
+  action: 'characters' | 'paragraphs' | 'edit',
+  at: Record<string, unknown> | null,
+  values: Record<string, unknown> | null,
+  text: string | null = null,
+) =>
+  call(page, 'text_style', {
+    photoId: null,
+    stepId,
+    action,
+    at,
+    style: values,
+    text,
+  });
+
+test('a word larger and another red, on one baseline', async ({ page }) => {
+  await poster(page);
+  const text = await addLayer(page, 'layer:text', {
+    text: 'BIG and red',
+    color: '#ffffff',
+    size: 8,
+    position: 'middle-center',
+  });
+  const id = text.stepId as string;
+  const plain = (await inkNow(page)).box;
+  expect(plain).not.toBeNull();
+  expect((await inkNow(page, 'red')).count).toBe(0);
+
+  expect(
+    await style(page, id, 'characters', { find: 'BIG' }, { scale: 300 }),
+  ).toMatchObject({ changed: true });
+  expect(
+    await style(page, id, 'characters', { find: 'red' }, { color: '#ff0000' }),
+  ).toMatchObject({ changed: true });
+  const big = (await inkNow(page)).box;
+  const red = await inkNow(page, 'red');
+  // The capitals three times as tall; the line no shorter at its bottom:
+  // every letter stands on one baseline.
+  const height = (ink: Ink | null) => (ink ? ink.bottom - ink.top : 0);
+  expect(height(big)).toBeGreaterThan(height(plain) * 2.5);
+  expect(red.count).toBeGreaterThan(20);
+  expect(Math.abs((red.box?.bottom ?? 0) - (big?.bottom ?? 0))).toBeLessThan(
+    6,
+  );
+  // "red" sits right of the big word.
+  expect(red.box?.left ?? 0).toBeGreaterThan(200);
+
+  // Edited, the red follows its word.
+  await style(page, id, 'edit', { find: 'and' }, null, '&');
+  const after = await inkNow(page, 'red');
+  expect(after.count).toBeGreaterThan(20);
+});
+
+test('underlined letters draw a bar under the baseline', async ({ page }) => {
+  await poster(page);
+  const text = await addLayer(page, 'layer:text', {
+    text: 'HHHH',
+    color: '#ffffff',
+    size: 10,
+    position: 'middle-center',
+  });
+  const plain = (await inkNow(page)).box;
+  await style(page, text.stepId as string, 'characters', null, {
+    underline: true,
+  });
+  const underlined = (await inkNow(page)).box;
+  // 10% of 30 px under the baseline, 6% thick.
+  expect((underlined?.bottom ?? 0) - (plain?.bottom ?? 0)).toBeGreaterThan(2);
+  expect(underlined?.left).toBeCloseTo(plain?.left ?? 0, -1);
+});
+
+test('justified lines reach the box’s right edge', async ({ page }) => {
+  await poster(page);
+  const words = 'HH HHH H HHHH HH H HHH HH HHHH H HH HHH H HH';
+  const text = await addLayer(page, 'layer:text', {
+    text: words,
+    color: '#ffffff',
+    size: 6,
+    position: 'free',
+    fit: 'wrap',
+    align: 'left',
+    placement: box(0.1, 0.1, 0.8, 0.8),
+  });
+  const left = (await inkNow(page)).box;
+  await setValues(page, text.stepId as string, { align: 'justify' });
+  const justified = (await inkNow(page)).box;
+  // The box's right edge at 360 px: full lines spread to it.
+  expect(justified?.right ?? 0).toBeGreaterThan(352);
+  expect(justified?.right ?? 0).toBeGreaterThan(left?.right ?? 0);
+  expect(justified?.left).toBe(left?.left);
+});
+
+test('in Google fonts, an SVG keeps each color’s letters as vectors', async ({
+  page,
+  outlineFonts,
+}) => {
+  await poster(page);
+  const text = await addLayer(page, 'layer:text', {
+    text: 'TWO COLORS',
+    color: '#ffffff',
+    font: 'g:Inter',
+    position: 'middle-center',
+  });
+  await style(
+    page,
+    text.stepId as string,
+    'characters',
+    { find: 'COLORS' },
+    { color: '#ff0000', font: 'Lora' },
+  );
+  const svg = await exported(page, { format: 'svg' });
+  const markup = svg.bytes.toString('utf8');
+  expect(outlineFonts.length).toBeGreaterThan(0);
+  expect(markup).not.toContain('<image ');
+  expect(markup).toContain('#ff0000');
+  expect(markup).toContain('#ffffff');
+  expect((await inkOf(page, svg, 'red')).count).toBeGreaterThan(20);
+});
