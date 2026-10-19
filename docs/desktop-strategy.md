@@ -4,7 +4,7 @@ desktop 앱의 목표는 포토샵과 일러스트레이터를 하나로 합치�
 
 ## 1. Claude: 토큰을 적게, 결과는 정확하게
 
-### 지금 토큰이 새는 곳
+### 토큰이 새던 곳 (2026-10-08 점검, 지금은 아래 진행)
 
 | 어디서 | 크기 | 왜 문제인가 |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ desktop 앱의 목표는 포토샵과 일러스트레이터를 하나로 합치�
 3. **의도 단위의 높은 도구**: 좌표 대신 배치 규칙을 받습니다. 예: `place { what: text, where: "top-center", margin: "s" }`, `layout { items, as: "stack" | "grid" }`, `fit_text`, `match_colors`. 계산은 앱의 레이아웃 엔진이 합니다. 준비된 레이어·레시피(이미 있음)는 "포스터 틀 하나 = 한 줄"의 재료입니다.
 4. **눈 대신 숫자(`check`)**: 글자가 상자를 넘쳤는지, 겹침, 대비(읽기 어려운 글자), 가장자리 여백, 색 팔레트, 히스토그램을 텍스트로 돌려줍니다. 그림은 마지막 확인이나 사람이 원할 때만, 기본 512 px, 필요하면 일부만 잘라서(`look { region }`).
 5. **짧은 상태와 변화만**: `read`는 단계적으로(요약 → 레이어 목록 → 한 레이어 전체). 기본값과 같은 값은 빼고, id는 짧게(`L3`), 편집 결과에는 바뀐 것(diff)만.
-6. **설치를 쉽게, 설명은 한 번만**: Claude Desktop용 확장(.mcpb, 한 번 눌러 설치, Node.js 필요 없음: Claude가 런타임을 가짐)과 Claude Code 플러그인. 작업 요령(언제 `check`를 쓰는지, 포스터 순서 등)은 Skill 파일 하나에 두어 필요할 때만 읽히고, 도구 설명은 짧게 유지합니다. **진행(2026-10-08)**: .mcpb(Connections의 Install in Claude Desktop, `packages/director-mcp-claude`)와 `initialize`의 짧은 사용 요령(`DIRECTOR_INSTRUCTIONS`)까지. Claude Code 플러그인과 Skill은 아직.
+6. **설치를 쉽게, 설명은 한 번만**: Claude Desktop용 확장(.mcpb, 한 번 눌러 설치, Node.js 필요 없음: Claude가 런타임을 가짐)과 Claude Code 플러그인. 작업 요령(언제 `check`를 쓰는지, 포스터 순서 등)은 Skill 파일 하나에 두어 필요할 때만 읽히고, 도구 설명은 짧게 유지합니다. **진행(2026-10-08)**: .mcpb(설정 AI 칸의 Install in Claude Desktop, `packages/director-mcp-claude`)와 `initialize`의 짧은 사용 요령(`DIRECTOR_INSTRUCTIONS`)까지. Claude Code 플러그인과 Skill은 아직.
 
 ### 재는 법
 
@@ -33,17 +33,17 @@ desktop 앱의 목표는 포토샵과 일러스트레이터를 하나로 합치�
 
 ### GPT는
 
-같은 서버를 씁니다. 대신 Connections의 "설정 보여 주기"를 클라이언트별로 하나 더 두는 일뿐이라, Claude 쪽이 끝난 뒤 붙입니다. 스크립트·작은 도구 목록은 어느 모델에나 이득입니다.
+같은 서버를 씁니다. 대신 설정의 AI 칸에 클라이언트별 연결 방법을 하나 더 두는 일뿐이라, Claude 쪽이 끝난 뒤 붙입니다. 스크립트·작은 도구 목록은 어느 모델에나 이득입니다.
 
 ## 2. UX: 세 프로그램을 하나로, 전문가가 아니어도
 
-포토샵은 "그림(픽셀)을 고치는 일", 일러스트레이터는 "도형(벡터)을 놓는 일", 라이트룸은 "많은 사진을 고르고 같은 느낌으로 현상하는 일"입니다(라이트룸은 사용자, 2026-10-19). 기능은 셋 모두 충실히 지원하지만 같은 에디터를 만들지 않습니다: 같은 기능이어도 경험(UI·UX·DX)을 앞에 두고 더 쉽고 더 직관적으로, AI 시대의 방식으로 만듭니다. 셋을 메뉴째 합치면 포토샵보다 어려워집니다. 그래서 **모드를 두지 않고, 고른 것이 도구를 정하게** 합니다(이미 "수동 레이어를 고르면 Pro UI"가 이 방향).
+포토샵은 "그림(픽셀)을 고치는 일", 일러스트레이터는 "도형(벡터)을 놓는 일", 라이트룸은 "많은 사진을 고르고 같은 느낌으로 현상하는 일"입니다(라이트룸은 사용자, 2026-10-19). 기능은 셋 모두 충실히 지원하지만 같은 에디터를 만들지 않습니다: 같은 기능이어도 경험(UI·UX·DX)을 앞에 두고 더 쉽고 더 직관적으로, AI 시대의 방식으로 만듭니다. 셋을 메뉴째 합치면 포토샵보다 어려워집니다. 그래서 **모드를 두지 않고, 고른 것이 도구를 정하게** 합니다(비기너 편집기의 선택 옆 막대가 이 방향).
 
-1. **세 가지 재료만 보이게**: 화면 말로는 그림(사진·붓질), 모양(도형·경로·글자), 효과(보정·필터). 무엇을 골랐느냐에 따라 Properties와 캔버스 위 작은 막대가 바뀝니다. 그림을 고르면 자르기·지우기·보정, 모양을 고르면 채우기·외곽선·모양 합치기.
+1. **세 가지 재료만 보이게**: 화면 말로는 그림(사진·붓질), 모양(도형·경로·글자), 효과(보정·필터). 무엇을 골랐느냐에 따라 선택 옆 막대와 All settings가 바뀝니다. 그림을 고르면 자르기·지우기·보정, 모양을 고르면 채우기·외곽선·모양 합치기.
 2. **고르기는 하나의 개념**: "물건 고르기"(레이어·도형)와 "영역 고르기"(픽셀 부분)를 같은 고르기 도구에서 다룹니다. 영역은 클릭 한 번으로 피사체·하늘·비슷한 색, 끌어서 사각형·올가미. 고른 영역으로 할 일(지우기, 그 부분만 보정, 잘라 새 레이어, 마스크)을 바로 옆에 띄웁니다. 영역 = 마스크라서 나중에 언제든 고칠 수 있습니다.
-3. **일 중심 입구**: 빈 화면 대신 "썸네일 만들기", "배경 지우기", "포스터", "로고", "사진 정리"처럼 하려는 일로 시작합니다. 각 입구는 레시피·준비된 레이어로 바로 결과를 주고, 거기서 고치게 합니다(Quick → Pro로 자연스럽게).
+3. **일 중심 입구**: 빈 화면 대신 "썸네일 만들기", "배경 지우기", "포스터", "로고", "사진 정리"처럼 하려는 일로 시작합니다. 각 입구는 레시피·준비된 레이어로 바로 결과를 주고, 거기서 고치게 합니다(막대에서 All settings로 자연스럽게).
 4. **어려운 것은 숨기되 막지 않기**: 기본은 큰 동작과 쉬운 말("모양 합치기", "글자를 모양으로"), 전문가용 값(경로 점, 합치기 방식, 블렌드 수식)은 펼치면 나옵니다. 단축키는 포토샵·일러스트레이터와 같게 해서 전문가도 그대로.
-5. **AI와 사람이 같은 화면**: 에이전트가 한 일은 제안 바(이미 있음)로 미리 보고 Accept/Discard, 레이어 행에 "Claude가 추가" 표시, 한 번에 Undo. 비전문가에게는 "말로 시키고, 보고, 고르는" 흐름이 기본입니다.
+5. **AI와 사람이 같은 화면**: 에이전트가 한 일은 desktop의 AI 층(이미 있음)에서 미리 보고 Accept/Discard, 레이어 행에 "Claude가 추가" 표시, 한 번에 Undo. 비전문가에게는 "말로 시키고, 보고, 고르는" 흐름이 기본입니다.
 6. **비파괴가 기본, 굽기는 분명하게**: 모든 것은 다시 고칠 수 있고, 픽셀로 굽는 일(합치기, 래스터화)은 이름 있는 동작으로만.
 7. **여러 장이 기본(라이트룸 쪽)**: 많은 사진을 고르는 일은 별점·깃발을 하나씩 누르기보다 보고 고르게(나란히, 비슷한 것끼리), 맞추는 일은 "이 30장을 이 사진처럼"을 한 번에. 같은 값을 붙이지 않고 사진마다 다시 잽니다(Match Color, 피사체 맞추기처럼). 원본은 그대로이고 사본은 사람이 고른 동작(내보내기, 프로젝트 파일)으로만.
 
@@ -88,27 +88,30 @@ desktop 앱의 목표는 포토샵과 일러스트레이터를 하나로 합치�
 
 진행:
 
-- **F1 확대·이동**(2026-10-08): ⌘+/⌘−/⌘0/⌘1, ⌘-스크롤·핀치(포인터 쪽으로), 스크롤·Space로 이동. 그림과 화면이 만나는 곳을 `ImageStage`의 상자 하나로 두어 모든 오버레이와 눈금자가 따라오고, 확대하면 원본 픽셀까지 보이는 부분만 그림. Quick은 그대로. 보이는 컨트롤(배율, 손·돋보기 도구)은 화면을 설계할 때 놓음(`zoomStage`, `useStageView`, `ImageStage`의 `hand`).
+- **F1 확대·이동**(2026-10-08): ⌘+/⌘−/⌘0, ⌘-스크롤·핀치(포인터 쪽으로), 스크롤·Space로 이동. 그림과 화면이 만나는 곳을 `ImageStage`의 상자 하나로 두어 모든 오버레이와 눈금자가 따라오고, 확대하면 원본 픽셀까지 보이는 부분만 그림. 비기너 편집기에는 보기 막대와 손(`zoomStage`, `useStageView`, `ImageStage`의 `hand`), 돋보기는 아직.
 - **F1 여러 개 함께 옮기기·그룹째 변형**(2026-10-08): 상자로 고르기(marquee), 고른 것들이나 판을 감싸는 상자 하나로 옮기기·크기·회전, 방향키, Undo 한 번(`transformSteps`), MCP `transform`.
-- **F1 그림 조각·굽기·프로젝트 파일(2026-10-08)**: 문서에는 에셋 id만(`prop.asset`, Pixels 레이어 `layer:bitmap`), 파일은 에디터가 갖고 워커가 id로 캐시, 기록(FileStore)과 프로젝트 파일에 같이 저장. 병합(⌘E)·래스터화·보이는 것 새 레이어로(⌥⇧⌘E)는 `bakePlan` → 워커 `bake` → `bakeLayers`(Undo 하나). `.toollyst`(ZIP: 버전 있는 manifest, 원본, 에셋; 문서·파일 구조 migration), 플랫폼 `DocumentFiles`(desktop은 고른 곳·연 곳에 다시 저장), Finder·드롭으로 열기, MCP `layer`의 merge·rasterize·stamp와 `export`·`save_file`의 `format: "project"`. 화면(버튼·키·메뉴)은 새 Pro·Quick·AI 화면에서 붙임: `bakeLayers`·`bakePhoto`·`canBake`, `saveProject`·`projectFile`·`openProject`.
-- **F2 클리핑 마스크·영역 고르기**(2026-10-08): 마스크 종류 셋을 더함: `layer`(클리핑: 가리키는 레이어가 그린 알파, 숨겨도 클립, 작업에 실려 캐시가 따라감), `path`(벡터 마스크), `pixels`(에셋 마스크). 영역 선택은 문서의 모델(`PhotoDocument.area`: 사각형·타원·올가미·피사체·비슷한 색·레이어 모양을 더하기·빼기·교차, 페더·반전, Undo와 함께)이고, 쓸 때 윤곽뿐이면 paper.js로 벡터 경로(벡터 마스크, 채우면 `layer:path`), 아니면 워커가 그린 픽셀(픽셀 마스크, 마스크한 채우기), 지우기·복사는 F1의 굽기(`bake`의 `area`). 마술봉·피사체는 선택할 때 보이던 그림을 봄(`upTo`). SVG는 단단한 벡터 마스크를 `<clipPath>`, 벡터 레이어로 하는 클립을 `<mask>`로. MCP `clip`·`select_area`·`selection`(목록에는 없고 `run`·`help`로). 화면은 나중: 에디터의 `selectArea`·`featherSelection`·`invertSelection`·`deselect`·`selectionMask`·`maskFromSelection`·`fillSelection`·`deleteInSelection`·`copySelection`·`clipLayers`·`releaseClips`. E2E(`areas.spec.ts`)는 써 두었고 아직 돌리지 않음.
-- **F2 글자를 모양으로·SVG 가져오기·경로 편집 마저**(2026-10-08): Google 글꼴 글자의 윤곽(Fontsource WOFF + opentype.js, 둘 다 jsDelivr에서 버전 고정, 처음 쓸 때만), 배치는 워커와 같은 `planText`. 글자를 경로 하나로(`convertTextToPath`, MCP `layer`의 `to_path`), Download as SVG에서 그런 글자는 경로. SVG 가져오기(`readSvg` → `importSvgLayers`; 열기·드롭·Finder, MCP `open_image`의 SVG). 경로: 점 더하기(곡선 그대로)·지우기(다시 맞춤)·자르기·잇기(두 레이어도)·뒤집기·닫기·열기(`core/path-edit.ts`, `editPathPoints`·`joinPaths`·`extendPath`, MCP `edit_path`), 캔버스는 선분 클릭으로 점, 펜으로 열린 끝에서 이어 그리기. 버튼·메뉴는 새 화면에서: `convertTextToShapes`, `editPath`, `joinPathLayers`, `continuePath`, `openSvg`, `putSvgOnPhoto`. 도구 목록 크기 상한은 `edit_path` 때문에 38,400으로 잠시 올림.
+- **F1 그림 조각·굽기·프로젝트 파일(2026-10-08)**: 문서에는 에셋 id만(`prop.asset`, Pixels 레이어 `layer:bitmap`), 파일은 에디터가 갖고 워커가 id로 캐시, 기록(FileStore)과 프로젝트 파일에 같이 저장. 병합·래스터화·보이는 것 새 레이어로는 `bakePlan` → 워커 `bake` → `bakeLayers`(Undo 하나). `.toollyst`(ZIP: 버전 있는 manifest, 원본, 에셋; 문서·파일 구조 migration), 플랫폼 `DocumentFiles`(desktop은 고른 곳·연 곳에 다시 저장), Finder·드롭으로 열기, MCP `layer`의 merge·rasterize·stamp와 `export`·`save_file`의 `format: "project"`. 화면(버튼·키·메뉴)은 새 화면에서 붙임: `bakeLayers`·`bakePhoto`·`canBake`, `saveProject`·`projectFile`·`openProject`.
+- **F2 클리핑 마스크·영역 고르기**(2026-10-08): 마스크 종류 셋을 더함: `layer`(클리핑: 가리키는 레이어가 그린 알파, 숨겨도 클립, 작업에 실려 캐시가 따라감), `path`(벡터 마스크), `pixels`(에셋 마스크). 영역 선택은 문서의 모델(`PhotoDocument.area`: 사각형·타원·올가미·피사체·비슷한 색·레이어 모양을 더하기·빼기·교차, 페더·반전, Undo와 함께)이고, 쓸 때 윤곽뿐이면 paper.js로 벡터 경로(벡터 마스크, 채우면 `layer:path`), 아니면 워커가 그린 픽셀(픽셀 마스크, 마스크한 채우기), 지우기·복사는 F1의 굽기(`bake`의 `area`). 마술봉·피사체는 선택할 때 보이던 그림을 봄(`upTo`). SVG는 단단한 벡터 마스크를 `<clipPath>`, 벡터 레이어로 하는 클립을 `<mask>`로. MCP `clip`·`select_area`·`selection`(목록에는 없고 `run`·`help`로). 화면은 나중: 에디터의 `selectArea`·`featherSelection`·`invertSelection`·`deselect`·`selectionMask`·`maskFromSelection`·`fillSelection`·`deleteInSelection`·`copySelection`·`clipLayers`·`releaseClips`.
+- **F2 글자를 모양으로·SVG 가져오기·경로 편집 마저**(2026-10-08): Google 글꼴 글자의 윤곽(Fontsource WOFF + opentype.js, 둘 다 jsDelivr에서 버전 고정, 처음 쓸 때만), 배치는 워커와 같은 `planText`. 글자를 경로 하나로(`convertTextToPath`, MCP `layer`의 `to_path`), Download as SVG에서 그런 글자는 경로. SVG 가져오기(`readSvg` → `importSvgLayers`; 열기·드롭·Finder, MCP `open_image`의 SVG). 경로: 점 더하기(곡선 그대로)·지우기(다시 맞춤)·자르기·잇기(두 레이어도)·뒤집기·닫기·열기(`core/path-edit.ts`, `editPathPoints`·`joinPaths`·`extendPath`, MCP `edit_path`). 버튼·메뉴는 새 화면에서: `convertTextToShapes`, `editPath`, `joinPathLayers`, `continuePath`, `openSvg`, `putSvgOnPhoto`.
 - **F3 리터치(2026-10-08)**: 복제 도장·복구 브러시(스팟 복구 포함)·내용 인식 채우기·닷지·번·스펀지를 획을 가진 레이어로(`clone`·`heal`·`inpaint`·`dodge`). 아래 그림에서 바뀐 곳만 그리므로 다시 고치고 숨기고 획마다 Undo. 힐링은 Poisson 블렌딩(막을 multigrid로), 채우기는 모델 없는 PatchMatch(내려받기 없음, 오프라인, 시드 고정; 큰 의미 단위의 채우기는 나중에 `heavy` 모델 방식으로 더할 수 있음), 채울 영역은 레이어의 마스크라 F2의 선택 영역이 마스크로 오면 그대로 들어옴. 잰 값(Node/V8, 워커와 같은 엔진): 12 MP 사진의 400×300 px 물체 채우기 약 0.9–1.4초, 2048 px 미리보기 약 0.3초; 힐링 획(90 px 폭, 300 px 길이) 약 25 ms; 스팟 원본 찾기 약 40–60 ms; 닷지 획 몇 ms. MCP `retouch` 하나(상자 → 지우기). 화면은 새 화면에서 붙임: `retouchStroke`·`removeArea`.
 - **C2 턴 줄이기(2026-10-08)**: 벤치에서 모델이 `run` 전에 `help`를 1–4번 부르고, logo는 좌표를 스스로 셈하느라 `run`을 7번 불렀음. 있는 조각을 이어 둘을 더함: `arrange`(여러 개를 격자·줄·원으로 늘어놓거나 함께 가운데로; `doc`의 `arrangeSteps`가 자리를 정하고 `transformSteps`로 옮김, Undo 하나. `run` 메서드와 `help`에 저절로 들어가고 목록에는 없음)와 `DIRECTOR_INSTRUCTIONS`에 자주 쓰는 메서드와 그 인자(`newCanvas`, `addLayer`의 글자·도형·채우기 값과 돌려주는 id, `addTool`, `setValues`, `applyRecipe`, `addReadyMade`, `combineShapes`), 배치는 `arrange`·`align`로(1,528 바이트, 상한 1,536). 벤치로 다시 재는 것은 남음.
 - **F3 왜곡(2026-10-08)**: 모든 상자(글자·도형·경로·이미지·Pixels)의 뒤집기·기울이기, 그림(이미지·Pixels)의 원근(네 모서리, ⌘-끌기로도)과 워프(메시, 준비된 휨 8가지), 픽셀 유동화 레이어(끌기·부풀리기·오므리기·돌리기·되돌리기 획). 상자의 값은 쓰일 때만 저장해 예전 문서는 그대로이고, 워커는 메시를 mip으로 읽어 줄어든 곳도 매끈함. 편집 `flipSteps`·`skewSteps`·`distortStep`·`warpStep`·`addLiquifyStrokes`, MCP `reshape`·`liquify`. 화면(메시를 끄는 캔버스, 유동화 브러시, 메뉴)은 새 화면에서. 판(레이어 전체)을 그림처럼 휘는 것은 아직.
 - **F4 PSD 가져오기·내보내기(2026-10-08, F4a)**: ag-psd(MIT)를 jsDelivr에서 버전 고정(31.0.2)으로 처음 쓸 때만. 열기는 맨 위 레이어마다 판 하나(그룹은 그 안의 것을 판 위에, 그룹 안 그룹은 펼침), 픽셀은 Pixels(에셋), 글자는 글꼴과 모양이 맞으면 글자 레이어 아니면 픽셀, 불투명도·블렌드·숨김·레이어 마스크(픽셀)·벡터 마스크·클리핑, 한 번의 Undo; 못 가져온 것(조정 레이어, 레이어 스타일, 없는 블렌드 모드 …)은 toast로. 저장은 레이어마다 혼자 그려 잘라 낸 그림(F1의 `bake` 길) + 불투명도·블렌드·숨김 + 합친 그림, 조정 레이어는 그때까지의 그림으로(Photoshop에서 같아 보임). 화면은 나중: `openPsd`(열기 길은 이미 받음), `exportedFile(…, 'psd')`. MCP `format: "psd"`와 `open_image`의 PSD는 합칠 때 director-tools에 한 줄씩. 남은 것: 조정 레이어를 우리 툴로(밝기·곡선·색조), ~~레이어 스타일~~(아래 F3 레이어 스타일), 그룹 안 그룹을 판 안의 판으로, PSD로 쓸 때 글자를 글자 레이어로.
 - **F4 벡터 PDF**(2026-10-08): SVG와 같은 계획(`vectorPlan`)과 루프(`writeVectorFile`)에 PDF writer 하나. 도형·경로·채우기·윤곽을 낸 글자는 벡터(색·선형·방사형 그라디언트, 투명한 끝, 점선·이음·끝, 불투명도 그룹, 벡터 마스크는 클리핑 패스, 레이어로 하는 클립은 soft mask), 나머지는 그림(사진은 JPEG 그대로, 투명한 것은 Flate + SMask). PDF에 흐림이 없어 그림자 있는 글자는 그림. 사진 크기의 한 쪽, 96 px/inch. 에디터 `exportedFile(…, 'pdf')`; 버튼·메뉴는 새 화면에서, MCP `export`·`save_file`의 `format: "pdf"`는 합칠 때 한 줄. PSD와 여러 대지는 아직.
-- **F3 레이어 스타일**(2026-10-08): 포토샵의 레이어 효과를 레이어(판)의 값으로: 드롭 섀도·외부 광선·내부 그림자·내부 광선·획(바깥·안·가운데)·색상 오버레이. 크기는 그림의 짧은 변에 대한 %, 모두 꺼져 있으면 일이 없음. 워커가 판의 버퍼에서 알파로 그려(`render/style.ts`) `blendOver` 전에 얹고, 알파 계산(거리 변환으로 늘이기·줄이기, 같은 box blur, 옮기기)은 캔버스 없는 순수 함수(`style/`, Vitest). 마스크가 내용을 자르고 스타일이 그 모양을 따름(포토샵 기본). SVG·벡터 PDF에서는 그림. PSD는 맨 위 레이어·그룹의 효과를 판으로 가져오고(채우기 불투명도는 내용에), 저장은 스타일 없이 그린 픽셀 + 레이어 효과. Properties의 Style 섹션(스키마에서 저절로), MCP는 `set_values`에 레이어 id와 `help("styles")`, 준비된 레이어 Sticker title·Samples의 Sticker Title. 남은 것: 경사와 엠보스·새틴·그라데이션·패턴 오버레이, 효과마다의 블렌드 모드(지금은 표준, 오버레이만 블렌드), 그룹 안 레이어의 스타일(PSD), 판 아닌 레이어의 스타일.
+- **F3 레이어 스타일**(2026-10-08): 포토샵의 레이어 효과를 레이어(판)의 값으로: 드롭 섀도·외부 광선·내부 그림자·내부 광선·획(바깥·안·가운데)·색상 오버레이. 크기는 그림의 짧은 변에 대한 %, 모두 꺼져 있으면 일이 없음. 워커가 판의 버퍼에서 알파로 그려(`render/style.ts`) `blendOver` 전에 얹고, 알파 계산(거리 변환으로 늘이기·줄이기, 같은 box blur, 옮기기)은 캔버스 없는 순수 함수(`style/`, Vitest). 마스크가 내용을 자르고 스타일이 그 모양을 따름(포토샵 기본). SVG·벡터 PDF에서는 그림. PSD는 맨 위 레이어·그룹의 효과를 판으로 가져오고(채우기 불투명도는 내용에), 저장은 스타일 없이 그린 픽셀 + 레이어 효과. All settings의 Style 섹션(스키마에서 저절로), MCP는 `set_values`에 레이어 id와 `help("styles")`, 준비된 레이어 Sticker title·Samples의 Sticker Title. 남은 것: 경사와 엠보스·새틴·그라데이션·패턴 오버레이, 효과마다의 블렌드 모드(지금은 표준, 오버레이만 블렌드), 그룹 안 레이어의 스타일(PSD), 판 아닌 레이어의 스타일.
 
 ## 4. 사용자가 정할 것
 
-1. C0를 먼저 할지(지금 기능을 Claude로 잘 쓰게) F1을 먼저 할지.
-2. `run` 스크립트: 앱 안에서 에이전트가 보낸 코드를 실행합니다(샌드박스, 네트워크 없음, 모드 그대로). 이 접근을 허락할지.
+1. ~~C0를 먼저 할지 F1을 먼저 할지~~ → 같이(2026-10-08).
+2. ~~`run` 스크립트를 허락할지~~ → 허락(2026-10-08): 샌드박스 워커, 네트워크 없음, 모드 그대로.
 3. ~~Claude Desktop은 확장(.mcpb)으로 배포할지(지금의 `npx mcp-remote` 설정 대신)~~ → 확장으로(2026-10-08). 설정은 Manual setup에 남김.
 
 ## 부록: 2026-10-08 점검
 
-- **연결**: Claude Code는 desktop E2E가 짝짓고 HTTP로 붙음. Claude Desktop은 Connections가 보여 주는 설정(`npx mcp-remote … --header`) 그대로 실제 앱에 붙어 도구 35개를 받고 편집·SVG 내보내기까지 확인(Claude.app 안에서는 아직 안 해 봄). ChatGPT desktop은 로컬 stdio MCP를 받는다는 자료와 터널이 필요하다는 자료가 갈림, Connections에 설정 없음. 웹의 커스텀 커넥터는 localhost에 닿지 못함.
+그날의 상태입니다. 그 뒤에 한 일은 §3의 진행에 있습니다.
+
+
+- **연결**: Claude Code는 desktop E2E가 짝짓고 HTTP로 붙음. Claude Desktop은 그때의 설정(`npx mcp-remote … --header`, 지금은 확장 .mcpb)으로 실제 앱에 붙어 도구 35개를 받고 편집·SVG 내보내기까지 확인(Claude.app 안에서는 아직 안 해 봄). ChatGPT desktop은 로컬 stdio MCP를 받는다는 자료와 터널이 필요하다는 자료가 갈림, 연결 방법 없음. 웹의 커스텀 커넥터는 localhost에 닿지 못함.
 - **포토샵 쪽 큰 빈칸**: 픽셀 영역 고르기, 리터치, 합치기·래스터화, 확대·이동, 프로젝트 파일·PSD, 변형(기울이기·원근·워프), 일부 보정·필터, 스포이드·채우기 통.
 - **일러스트레이터 쪽 큰 빈칸**: 모양 합치기, 글자 벡터, 클리핑 마스크, 경로 편집 일부, SVG 가져오기, 여러 개 함께 변형·영역 고르기, 획 끝·이음·방사 그라디언트·여러 색 지점, 벡터 PDF.
 - **에이전트가 못 하는 것**: 있는 기능은 거의 다 됨. 예외는 브러시 마스크·붓질, LUT 넣기(손으로만). → 2026-10-08 §1의 2에서 둘 다 값으로 됨(`strokes`, `.cube` 글).

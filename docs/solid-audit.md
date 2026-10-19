@@ -3,7 +3,8 @@
 A read-only review after cycle 2 merged six branches (30f33ab..bed6bd3), done
 for the rule in AGENTS.md "설계 원칙: SOLID, 조합과 재사용". Line numbers are
 as of `5bb2194`. Each refactor item says which branch does it; when one is
-done, mark it here.
+done, mark it here. The Quick and Pro screens it names were retired in
+release 1 (docs/release-plan.md).
 
 ## Duplication
 

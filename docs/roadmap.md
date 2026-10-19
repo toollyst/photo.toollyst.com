@@ -105,7 +105,7 @@ desktop을 "Claude로 다루는 포토샵 + 일러스트레이터 + 라이트룸
 | --- | --- | --- |
 | 레이어 프리셋(룩) | layer 자리 42개(film, blur, add-text …), 레시피, 준비된 레이어 | 레이어. 여러 레이어면 이름 하나의 그룹(Strength) |
 | 캔버스 프리셋 | canvas 자리 13개(resize, crop, social-media-size, passport-photo, rotate, collage …) | 문서의 캔버스 설정(Output의 Canvas), 레이어 목록 밖 |
-| 내보내기 프리셋 | export 자리 18개(convert, png-to-jpg, compress-to-100kb, image-to-pdf, remove-metadata …)와 분할(carousel-splitter, grid-split) | 저장할 때 고름(1차 15 내보내기, Quick의 Save for와 같은 길). 문서에는 마지막 설정만 |
+| 내보내기 프리셋 | export 자리 18개(convert, png-to-jpg, compress-to-100kb, image-to-pdf, remove-metadata …)와 분할(carousel-splitter, grid-split) | 저장할 때 고름(1차 15 내보내기, Export의 크기 `SAVE_FOR`와 같은 길). 문서에는 마지막 설정만 |
 
 - 말(화면의 이름)과 데이터(카탈로그 하나, migration, MCP 통합)를 모두 F5a에서, F5와 같이 합니다(§3).
 
@@ -165,7 +165,7 @@ desktop을 "Claude로 다루는 포토샵 + 일러스트레이터 + 라이트룸
 | 1 | **F4 마무리** | 대지 브랜치 합치기, verify·E2E, `docs/desktop-strategy.md` 진행 | — | — | — |
 | 2 | **M0·M1 모델 기반·장면** | [local-models.md](local-models.md) §7 그대로: 모델 카탈로그·실행기·`ModelStore`, BiRefNet, 얼굴·사람·하늘·머리카락 영역, 글로 찾기 + 클릭 분할, `get_scene`, 대상 문법(`select_area`의 `target`), 대상 마스크 위의 보정 레시피 몇 개(§2c) | — | F5 (파일이 겹치지 않음) | M0 2026-10-09(카탈로그·실행기·받기, BiRefNet; 2차 §8b로). M1은 아직 |
 | 3 | **F5 벡터·글자 마저** | 획(끝·이음·정렬·가변 너비·그라디언트·화살촉), 경로 연산(Outline stroke·Offset·Simplify·패스파인더 나머지·점 종류), 칠(방사형 초점·패턴·여러 칠·획), 글자(경로 위·세로·범위 스타일·이어지는 상자·글자 휨·OpenType) | `core/path-ops`(paper.js), `planText`, `paint-geometry`, `vectorPlan` | M0·M1 | — |
-| 3a | **F5a 툴 정리: 프리셋 셋으로** | 툴 73개를 작동하는 자리대로 나눔(§2a): 레이어 프리셋(룩, 지금 layer 자리 42개 + 레시피 40 + 준비된 레이어 18을 카탈로그 하나로), 캔버스 프리셋(canvas 자리 13개: 크기·비율·자르기·회전·대지), 내보내기 프리셋(export 자리 18개 + 분할: 형식·품질·목표 용량·PDF·메타데이터·조각, 저장할 때 고르고 문서에는 마지막 설정만). 칸 하나가 값 여럿을 정하는 것(지금 툴의 계산 필드 10개)은 프리셋의 knob이 받음. 예전 문서는 `MIGRATIONS`로 레이어 단계 + 어느 프리셋에서 왔는지, MCP는 `add_tool`·`apply_recipe`·`add_ready_made`를 하나로, `/tools/<slug>` 주소는 그대로(그 프리셋이 골라진 채 열림) | 툴 카탈로그, `definePreset`, `layerPresets`, 출력 레이어(encode·split·pdf), 대지의 조각 인코더, Quick의 `fileFor` | F5 | — |
+| 3a | **F5a 툴 정리: 프리셋 셋으로** | 툴 73개를 작동하는 자리대로 나눔(§2a): 레이어 프리셋(룩, 지금 layer 자리 42개 + 레시피 40 + 준비된 레이어 18을 카탈로그 하나로), 캔버스 프리셋(canvas 자리 13개: 크기·비율·자르기·회전·대지), 내보내기 프리셋(export 자리 18개 + 분할: 형식·품질·목표 용량·PDF·메타데이터·조각, 저장할 때 고르고 문서에는 마지막 설정만). 칸 하나가 값 여럿을 정하는 것(지금 툴의 계산 필드 10개)은 프리셋의 knob이 받음. 예전 문서는 `MIGRATIONS`로 레이어 단계 + 어느 프리셋에서 왔는지, MCP는 `add_tool`·`apply_recipe`·`add_ready_made`를 하나로, `/tools/<slug>` 주소는 그대로(그 프리셋이 골라진 채 열림) | 툴 카탈로그, `definePreset`, `layerPresets`, 출력 레이어(encode·split·pdf), 대지의 조각 인코더, `download-image`의 `fileFor` | F5 | — |
 | 4 | **F7 선택·마스크 프로** | 빠른 선택 붓, 가장자리 다듬기(모델 + 고전 matting), 선택 고치기, 색 범위, 하늘·초점 영역, 이름 있는 선택, 빠른 마스크 | M1의 장면, `core/area.ts`, `maskFlow` | F6 | — |
 | 5 | **M3 지우기·넓히기·고치기** | 모델 채우기(`inpaint`의 방식에 `model`: LaMa·MI-GAN), **조금 넓히기 = 캔버스 크기 레이어 + 새 테두리를 모델 채우기**(많이 넓히기는 M4의 생성), 키우기, 노이즈 감소, 깊이로 렌즈 흐림, 몸 다듬기 | M0, 대지 브랜치의 캔버스 크기 레이어, `contentAwareFill` | F8 | 일부 2026-10-09: LaMa 채우기, 키우기, 노이즈 감소(2차 §8b로). 넓히기·렌즈 흐림·몸은 아직 |
 | 6 | **F6 디자인 시스템** | 심볼(판을 가리키는 인스턴스 레이어, 원본을 고치면 모두), 전역 색 견본(`palette`를 `core/`로: 1차 §4의 7과 같은 일), 글자·문단 스타일, 안내선·격자·스마트 가이드(붙기를 순수 함수로, 화면과 `arrange`·`align`이 같이 씀), 라이브러리(플랫폼 `FileStore`) | 판, `transformSteps`, 플랫폼 | F7 | — |
