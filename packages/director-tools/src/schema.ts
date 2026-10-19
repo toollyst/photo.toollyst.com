@@ -435,6 +435,27 @@ export const BrushInput = z
       .max(180)
       .optional()
       .describe('Degrees the pattern is turned.'),
+    mixer: z
+      .boolean()
+      .optional()
+      .describe(
+        'Mixer brush: picks up the wet paint under it and mixes it with its color.',
+      ),
+    wet: percent(
+      'Mixer: paint picked up from the canvas; 0 dry, 50 by default.',
+    ),
+    load: percent(
+      'Mixer: how long its color lasts; 100 never runs out, 50 by default.',
+    ),
+    mix: percent('Mixer: canvas paint over its color; 50 by default.'),
+    sampleAll: z
+      .boolean()
+      .optional()
+      .describe('Mixer: picks up from everything under the layer too.'),
+    dirty: z
+      .boolean()
+      .optional()
+      .describe('Mixer: keeps what it picked up for the next stroke.'),
   })
   .describe('The brush; leave out what a hard round brush does.');
 

@@ -1,10 +1,11 @@
 import { expect, test } from '../fixtures';
-import { call, colorsAt, newCanvas, start } from './agent';
+import { addLayer, box, call, colorsAt, newCanvas, start } from './agent';
 
 /*
  * The brush engine, as Photoshop's Brush Settings paint: a pencil's hard
  * line, low flow building up over a second pass, a dotted line from wide
- * spacing, paint behind what is there, and the eraser.
+ * spacing, paint behind what is there, the eraser, and the mixer brush
+ * smearing the wet paint under it.
  */
 
 const stroke = (
@@ -105,4 +106,53 @@ test('paint behind what is there, and erase it', async ({ page }) => {
   );
   const [erased] = await colorsAt(page, [[0.5, 0.5]]);
   expect(erased).toEqual([255, 255, 255]);
+});
+
+test('the mixer brush drags the paint under it, and runs dry', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#ffffff');
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0, 0, 0.5, 1),
+  });
+  // All canvas, nothing loaded: red dragged out over the white.
+  const smear = { mixer: true, wet: 100, load: 0, mix: 100, sampleAll: true };
+  const smeared = await paint(
+    page,
+    [stroke([0.3, 0.3, 0.7, 0.3], 10, '#00ff00')],
+    smear,
+  );
+  // Reading only its own layer, it has nothing to pick up.
+  await paint(
+    page,
+    [stroke([0.3, 0.7, 0.7, 0.7], 10, '#00ff00')],
+    { ...smear, sampleAll: false },
+    smeared.stepId as string,
+  );
+  const [dragged, far, alone] = await colorsAt(page, [
+    [0.53, 0.3],
+    [0.75, 0.3],
+    [0.53, 0.7],
+  ]);
+  expect(dragged[0]).toBeGreaterThan(200);
+  expect(dragged[1]).toBeLessThan(200);
+  expect(far).toEqual([255, 255, 255]);
+  expect(alone).toEqual([255, 255, 255]);
+
+  // A dry brush lightly loaded: solid where it starts, gone by the end.
+  await paint(
+    page,
+    [stroke([0.55, 0.9, 0.95, 0.9], 4, '#0000ff')],
+    { mixer: true, wet: 0, load: 10 },
+    smeared.stepId as string,
+  );
+  const [begin, end] = await colorsAt(page, [
+    [0.555, 0.9],
+    [0.945, 0.9],
+  ]);
+  expect(begin[2] - begin[0]).toBeGreaterThan(150);
+  expect(end[0]).toBeGreaterThan(220);
 });
