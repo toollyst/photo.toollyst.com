@@ -116,12 +116,21 @@ export {
 export { definePattern } from './features/define-pattern';
 export {
   downloadAllPhotos,
+  downloadPhotos,
   downloadSvg,
+  type ExportedPhotoFile,
   exportedFile,
+  exportPhotos,
+  exportPreset,
+  exportPresets,
   fileFor,
   type ImageFormat,
+  lastExportSettings,
+  MAX_PRESET_NAME,
+  removeExportPreset,
   SAVE_FOR,
   type SaveFor,
+  saveExportPreset,
 } from './features/download-image';
 export {
   bakeLayers,

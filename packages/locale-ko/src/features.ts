@@ -178,6 +178,13 @@ export const features: Messages = {
     '켜 두는 동안 이 사진의 설정을 바꿀 때마다 고른 다른 사진에도 같이 바꿉니다.',
   'Export all': '모두 내보내기',
   'Every open photo’s file, in one ZIP.': '열린 모든 사진의 파일을 ZIP 하나로.',
+  'Export with settings': '설정으로 내보내기',
+  'Chosen photos as files made the same way: size, sharpening, a watermark, file names and metadata, or a preset.':
+    '고른 사진을 같은 방식의 파일로 내보냅니다: 크기, 선명하게, 워터마크, 파일 이름과 메타데이터, 또는 사전 설정.',
+  'Full size JPEG': '원본 크기 JPEG',
+  'For email': '이메일용',
+  'For the web': '웹용',
+  'For print': '인쇄용',
   'More fills and outlines on a shape or text, each with its own paint, opacity and blend mode.':
     '도형이나 글자에 칠과 윤곽선을 더 얹습니다. 저마다 색, 불투명도, 블렌드 모드가 있습니다.',
 };

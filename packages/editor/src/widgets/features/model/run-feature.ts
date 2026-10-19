@@ -38,6 +38,7 @@ import {
   makeLivePaint,
   maskShape,
   moveGuide,
+  normalizeExportSettings,
   type OffsetSettings,
   type PathPointEdit,
   type PerspectiveChange,
@@ -123,6 +124,9 @@ import {
 } from '../../../features/combine-shapes';
 import {
   downloadAllPhotos,
+  downloadPhotos,
+  exportPreset,
+  lastExportSettings,
   type SaveFor,
 } from '../../../features/download-image';
 import { bakeLayers, usePicked } from '../../../features/edit-steps';
@@ -297,6 +301,13 @@ export type FeatureInputs = {
   /** On from this photo (to the photos and parts given), or off. */
   'auto-sync': { on: boolean; to?: string[]; parts?: SyncPart[] };
   'export-all': { saveFor?: SaveFor } | undefined;
+  /**
+   * The photos (every open one when left out) exported with a preset's
+   * settings (the last export's when none), changed by `settings`.
+   */
+  'export-photos':
+    | { photos?: string[]; preset?: string; settings?: unknown }
+    | undefined;
 };
 
 /**
@@ -627,6 +638,16 @@ const RUNNERS: Runners = {
         : null,
     ),
   'export-all': (_context, input) => downloadAllPhotos(input?.saveFor),
+  'export-photos': (_context, input) => {
+    const base = input?.preset
+      ? exportPreset(input.preset)?.settings
+      : lastExportSettings();
+    if (!base) return Promise.resolve(null);
+    return downloadPhotos(
+      input?.photos ?? usePhotoStore.getState().order,
+      normalizeExportSettings(input?.settings, base),
+    );
+  },
 };
 
 /** Whether `runFeature` knows how to run feature `id`. */

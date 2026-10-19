@@ -1,0 +1,238 @@
+import {
+  animationOf,
+  type ExportSettings,
+  exportExtension,
+  exportedInfo,
+  exportFileName,
+  exportSize,
+  exportSteps,
+} from '@photo/doc';
+import { withDensity } from '@photo/engine';
+import { toast } from '@photo/ui/components/toast';
+
+import { outputOf, renderSteps, usePhotoStore } from '../../../entities/photo';
+import { readWorkRecordOf } from '../../../entities/work';
+import { translate } from '../../../shared/i18n';
+import { extensionFor, stripExtension } from '../../../shared/lib/format';
+import { holdingLeave } from '../../../shared/lib/leave-holds';
+import { createZip, type ZipEntry } from '../../../shared/lib/zip';
+import { saver } from '../../../shared/platform';
+import { rememberExportSettings } from '../model/export-presets';
+import { exportedFile } from './output';
+import { outputSettingsOf } from './save-for';
+import { withInfo } from './xmp';
+
+/*
+ * Lightroom's Export: several photos at once, each made from its finished
+ * picture with the same settings (doc's `exportSteps`: size, output
+ * sharpening, a watermark, the file), named from a template, what the
+ * person wrote carried as asked, and the resolution written in. A photo
+ * whose output is a PDF, its artboards' files or an animation gives those
+ * as they are, named the same way.
+ */
+
+/** One file of an export. */
+export type ExportedPhotoFile = {
+  photoId: string;
+  name: string;
+  width: number;
+  height: number;
+  bytes: number;
+};
+
+/** Today, as the person's calendar has it: YYYY-MM-DD. */
+function today() {
+  const now = new Date();
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
+/** "name.jpg", then "name-2.jpg" when two files would share a name. */
+function unique(used: Set<string>, base: string, extension: string) {
+  let name = `${base}.${extension}`;
+  for (let n = 2; used.has(name.toLowerCase()); n++) {
+    name = `${base}-${n}.${extension}`;
+  }
+  used.add(name.toLowerCase());
+  return name;
+}
+
+async function withResolution(blob: Blob, ppi: number) {
+  if (blob.type !== 'image/jpeg' && blob.type !== 'image/png') return blob;
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  return new Blob([withDensity(bytes, blob.type, ppi)], { type: blob.type });
+}
+
+let runs = 0;
+
+/** A picture watermark's shape: the open photo's width over its height. */
+async function pictureAspect(settings: ExportSettings) {
+  const id = settings.watermark?.picture;
+  if (!id) return 1;
+  const store = usePhotoStore.getState();
+  if (!store.photos[id]) {
+    throw new Error('The watermark’s picture is not open.');
+  }
+  await store.computePhoto(id);
+  const { photos, results } = usePhotoStore.getState();
+  const logo = outputOf(photos[id], results[id]);
+  return logo.width / Math.max(1, logo.height);
+}
+
+/** One photo's files, made with the settings; `index` is its place in the export. */
+async function filesOf(
+  photoId: string,
+  settings: ExportSettings,
+  index: number,
+  aspect: number,
+  used: Set<string>,
+): Promise<(ZipEntry & { width: number; height: number })[]> {
+  await usePhotoStore.getState().computePhoto(photoId);
+  const { photos, results } = usePhotoStore.getState();
+  const photo = photos[photoId];
+  if (!photo) throw new Error('This photo is not open.');
+  const record = await readWorkRecordOf(photoId).catch(() => null);
+  const result = results[photoId];
+  const output = outputOf(photo, result);
+  const facts = (width: number, height: number) => ({
+    name: stripExtension(photo.name),
+    info: photo.info,
+    file: record?.file ?? null,
+    width,
+    height,
+    today: today(),
+  });
+  // Files the photo makes on its own: its PDF, its artboards, its frames.
+  if (result?.document || result?.tiles?.length || animationOf(photo)) {
+    const file = await exportedFile(photoId);
+    const dot = file.name.lastIndexOf('.');
+    const base = exportFileName(
+      settings.naming,
+      facts(output.width, output.height),
+      index,
+    );
+    return [
+      {
+        name: unique(
+          used,
+          base,
+          exportExtension(file.name.slice(dot + 1), settings.naming),
+        ),
+        blob: file.blob,
+        width: output.width,
+        height: output.height,
+      },
+    ];
+  }
+  const size = exportSize(settings, output);
+  runs += 1;
+  const made = await renderSteps(
+    `export:${runs}`,
+    output.blob,
+    exportSteps(settings, output, {
+      own: outputSettingsOf(photo),
+      pictureAspect: aspect,
+    }),
+  );
+  const blob = await withResolution(
+    await withInfo(made, exportedInfo(photo.info, settings.metadata)),
+    settings.ppi,
+  );
+  const base = exportFileName(
+    settings.naming,
+    facts(size.width, size.height),
+    index,
+  );
+  return [
+    {
+      name: unique(
+        used,
+        base,
+        exportExtension(extensionFor(blob.type), settings.naming),
+      ),
+      blob,
+      width: size.width,
+      height: size.height,
+    },
+  ];
+}
+
+/**
+ * The photos exported with the settings, in the order given: one file on
+ * its own, several in one ZIP. Throws when a photo isn't open.
+ */
+export async function exportPhotos(
+  photoIds: readonly string[],
+  settings: ExportSettings,
+): Promise<{ blob: Blob; name: string; files: ExportedPhotoFile[] }> {
+  if (!photoIds.length) throw new Error('No photos to export.');
+  const aspect = await pictureAspect(settings);
+  const used = new Set<string>();
+  const entries: (ZipEntry & {
+    width: number;
+    height: number;
+    photoId: string;
+  })[] = [];
+  for (const [index, photoId] of photoIds.entries()) {
+    for (const file of await filesOf(photoId, settings, index, aspect, used)) {
+      entries.push({ ...file, photoId });
+    }
+  }
+  const files = entries.map(({ photoId, name, width, height, blob }) => ({
+    photoId,
+    name,
+    width,
+    height,
+    bytes: blob.size,
+  }));
+  if (entries.length === 1) {
+    return { blob: entries[0].blob, name: entries[0].name, files };
+  }
+  const blob = await createZip(
+    entries.map(({ name, blob }) => ({ name, blob })),
+  );
+  return { blob, name: 'photos.zip', files };
+}
+
+/**
+ * Exports the photos with the settings and saves the file, saying how it
+ * went; the export, or null when it failed.
+ */
+export async function downloadPhotos(
+  photoIds: readonly string[],
+  settings: ExportSettings,
+) {
+  const progress = toast.add({
+    type: 'loading',
+    title:
+      photoIds.length === 1
+        ? translate('Exporting the photo…')
+        : translate('Exporting {count} photos…', { count: photoIds.length }),
+    timeout: 0,
+  });
+  try {
+    const exported = await holdingLeave('export', () =>
+      exportPhotos(photoIds, settings),
+    );
+    const { blob, name, files } = exported;
+    saver().save(blob, name);
+    rememberExportSettings(settings);
+    toast.update(progress, {
+      type: 'success',
+      title:
+        files.length === 1
+          ? translate('1 file exported')
+          : translate('{count} files exported', { count: files.length }),
+      timeout: 4000,
+    });
+    return exported;
+  } catch {
+    toast.update(progress, {
+      type: 'error',
+      title: translate('Couldn’t export the photos'),
+      description: translate('Check that they are open, then try again.'),
+      timeout: 6000,
+    });
+    return null;
+  }
+}

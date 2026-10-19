@@ -66,6 +66,13 @@ export const editorPhoto: Messages = {
   'Converting the HEIC photo…': 'HEIC 사진 변환 중…',
   'Converting {count} HEIC photos…': 'HEIC 사진 {count}장 변환 중…',
   'Opening the photo…': '사진 여는 중…',
+  'Exporting the photo…': '사진 내보내는 중…',
+  'Exporting {count} photos…': '사진 {count}장 내보내는 중…',
+  '1 file exported': '파일 1개를 내보냈습니다',
+  '{count} files exported': '파일 {count}개를 내보냈습니다',
+  'Couldn’t export the photos': '사진을 내보내지 못했습니다',
+  'Check that they are open, then try again.':
+    '사진이 열려 있는지 확인한 뒤 다시 시도하세요.',
   'Opening {count} photos…': '사진 {count}장 여는 중…',
   "Couldn't open {name}": '{name} 파일을 열지 못했습니다',
   'It was saved by a newer version of the app. Update the app to open it.':

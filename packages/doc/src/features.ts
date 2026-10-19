@@ -817,6 +817,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'export-photos',
+    name: 'Export with settings',
+    description:
+      'Chosen photos as files made the same way: size, sharpening, a watermark, file names and metadata, or a preset.',
+    on: 'photos',
+    group: 'photos',
+    use: 'bar',
+  },
+  {
     id: 'export-all',
     name: 'Export all',
     description: 'Every open photo’s file, in one ZIP.',
