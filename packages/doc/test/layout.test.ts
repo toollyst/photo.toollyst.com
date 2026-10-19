@@ -46,7 +46,7 @@ describe('placedItems', () => {
       insertStep(
         { ...photo, selection: { kind: 'output' } },
         {
-          toolId: 'blur-image',
+          toolId: 'layer:blur',
           index: photo.steps.length,
           values: {},
           others: [],

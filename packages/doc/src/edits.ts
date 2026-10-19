@@ -1,19 +1,12 @@
-import {
-  editRequest,
-  type FormValues,
-  type Knobs,
-  type PresetStep,
-} from '@photo/engine';
+import { editRequest, type FormValues } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Selection, Step, StepGroup } from './document';
-import { type Edit, landing, photoFields, toolName, toolSteps } from './edit';
+import type { PhotoDocument, Selection, Step } from './document';
+import { type Edit, landing, photoFields, toolName, toolStep } from './edit';
 import {
   BOARD_TOOL,
   groupSpan,
-  inGroup,
   insertionIndex,
-  outerGroupId,
   selectedBoard,
   stepRows,
   stepZone,
@@ -27,14 +20,6 @@ import {
  * `others` is the ids of the other open photos, in order: a tool that
  * combines photos (a collage, a PDF) starts with them filled in.
  */
-
-/** The group a new step's tool makes for itself and its companions. */
-const toolGroup = (id: string, tool: { id: string; name: string }) => ({
-  id,
-  enabled: true,
-  name: tool.name,
-  toolId: tool.id,
-});
 
 /**
  * Adds a tool as a step at `index`. `into` puts it on that group (a board)
@@ -86,19 +71,18 @@ export function insertStep(
     previous.toolId !== BOARD_TOOL &&
     stepZone(previous) === 'layer' &&
     stepZone({ toolId }) === 'layer' &&
-    !host?.board &&
-    !host?.toolId
+    !host?.board
       ? crypto.randomUUID()
       : undefined;
   if (wrap && board) {
-    const own = toolSteps(board, undefined, undefined, others, wrap);
-    steps.splice(at - 1, 1, ...own, { ...previous, groupId: wrap });
-    const added = toolSteps(tool, values, undefined, others, wrap);
-    steps.splice(at + own.length, 0, ...added);
+    const own = toolStep(board, undefined, others, wrap);
+    steps.splice(at - 1, 1, own, { ...previous, groupId: wrap });
+    const added = toolStep(tool, values, others, wrap);
+    steps.splice(at + 1, 0, added);
     return {
       label,
       steps,
-      selection: { kind: 'step', stepId: added[0].id },
+      selection: { kind: 'step', stepId: added.id },
       groups: {
         ...photo.groups,
         [wrap]: {
@@ -107,65 +91,18 @@ export function insertStep(
           name: getTool(previous.toolId)?.name ?? tool.name,
           board: true,
           adjusts: true,
-          ...(host ? { parentId: host.id } : {}),
         },
       },
-      result: added[0].id,
+      result: added.id,
     };
   }
-  // A tool with companions comes as a group of its own, named for it.
-  const own = !joined && tool.companions ? crypto.randomUUID() : undefined;
-  const added = toolSteps(tool, values, undefined, others, joined ?? own);
-  steps.splice(at, 0, ...added);
+  const added = toolStep(tool, values, others, joined);
+  steps.splice(at, 0, added);
   return {
     label,
     steps,
-    selection: { kind: 'step', stepId: added[0].id },
-    ...(own
-      ? { groups: { ...photo.groups, [own]: toolGroup(own, tool) } }
-      : {}),
-    result: added[0].id,
-  };
-}
-
-/**
- * Adds a tool at the end of a photo just opened, e.g. from a tool page: in
- * the group given, or in a group of its own when it has companions. A look's
- * group (`quick`) leaves the output selected.
- */
-export function appendTool(
-  photo: PhotoDocument,
-  {
-    toolId,
-    values,
-    knobs,
-    group: given,
-    others,
-  }: {
-    toolId: string;
-    values?: FormValues;
-    knobs?: Knobs;
-    group?: Pick<StepGroup, 'name' | 'presetId' | 'quick'>;
-    others: string[];
-  },
-): Edit | null {
-  const tool = getTool(toolId);
-  if (!tool) return null;
-  const group: StepGroup | undefined = given
-    ? { id: crypto.randomUUID(), enabled: true, ...given }
-    : tool.companions
-      ? toolGroup(crypto.randomUUID(), tool)
-      : undefined;
-  const steps = toolSteps(tool, values, knobs, others, group?.id);
-  return {
-    label: `Add ${tool.name}`,
-    steps: [...photo.steps, ...steps],
-    ...(group ? { groups: { ...photo.groups, [group.id]: group } } : {}),
-    // A look shows its result, like one picked in Looks.
-    selection: group?.quick
-      ? { kind: 'output' }
-      : { kind: 'step', stepId: steps[0].id },
-    result: undefined,
+    selection: { kind: 'step', stepId: added.id },
+    result: added.id,
   };
 }
 
@@ -196,14 +133,12 @@ export function addBoard(
   // Above the selection; above the whole board when it is on one.
   const around = selectedBoard(photo);
   const span = around ? groupSpan(photo, around.id) : null;
-  const at = span
-    ? span.end + 1
-    : landing(steps, insertionIndex(photo), true, photo.groups);
+  const at = span ? span.end + 1 : landing(steps, insertionIndex(photo), true);
   const added = [
-    ...toolSteps(board, values, undefined, others, groupId),
+    toolStep(board, values, others, groupId),
     ...contents.flatMap(({ toolId, values }) => {
       const tool = getTool(toolId);
-      return tool ? toolSteps(tool, values, undefined, others, groupId) : [];
+      return tool ? [toolStep(tool, values, others, groupId)] : [];
     }),
   ];
   steps.splice(at, 0, ...added);
@@ -217,112 +152,6 @@ export function addBoard(
     },
     selection: { kind: 'step', stepId: selected },
     result: selected,
-  };
-}
-
-/**
- * Adds several steps at once, e.g. a preset, after the selected step (or at
- * the end). Unknown tools are skipped. A look (`group.quick`) replaces the
- * photo's look, in its place, or goes last, and leaves the output selected.
- * `under` puts them first instead, right on the photo under every layer (a
- * look worn under the photo's text); a look already there keeps its place.
- */
-export function applySteps(
-  photo: PhotoDocument,
-  {
-    steps: list,
-    label,
-    group,
-    others,
-    under = false,
-  }: {
-    steps: PresetStep[];
-    label: string;
-    group?: Pick<StepGroup, 'name' | 'presetId' | 'quick' | 'strength'>;
-    others: string[];
-    under?: boolean;
-  },
-): Edit | null {
-  const groupId = group ? crypto.randomUUID() : undefined;
-  // Layers (boards) the steps name, inside the recipe's group.
-  const boards = new Map<string, string>();
-  const added: Step[] = list.flatMap(({ toolId, values, knobs, board }) => {
-    const tool = getTool(toolId);
-    if (!tool) return [];
-    let target: string | undefined = groupId;
-    if (board) {
-      target = boards.get(board) ?? crypto.randomUUID();
-      boards.set(board, target);
-    }
-    return toolSteps(tool, values, knobs, others, target);
-  });
-  if (!added.length) return null;
-  // Every layer has its own step first, holding its settings.
-  const own = getTool(BOARD_TOOL);
-  for (const id of boards.values()) {
-    const first = added.findIndex((step) => step.groupId === id);
-    if (own && added[first]?.toolId !== BOARD_TOOL) {
-      added.splice(
-        first,
-        0,
-        ...toolSteps(own, undefined, undefined, others, id),
-      );
-    }
-  }
-  const boardGroups: Record<string, StepGroup> = Object.fromEntries(
-    [...boards].map(([name, id]) => [
-      id,
-      {
-        id,
-        name,
-        enabled: true,
-        board: true,
-        ...(groupId ? { parentId: groupId } : {}),
-      },
-    ]),
-  );
-  const steps = [...photo.steps];
-  // A look takes the place of the one before it, or goes last.
-  const quick = group?.quick
-    ? Object.values(photo.groups).find((g) => g.quick)
-    : undefined;
-  let at = under
-    ? 0
-    : landing(steps, insertionIndex(photo), true, photo.groups);
-  let kept = steps;
-  if (group?.quick) {
-    // Its layers may sit apart from its canvas and export steps.
-    // With the layers on it.
-    const member = (s: Step) => !!quick && inGroup(photo.groups, s, quick.id);
-    const first = steps.findIndex((s) => member(s) && stepZone(s) === 'layer');
-    kept = steps.filter((s) => !member(s));
-    at =
-      first >= 0
-        ? first - steps.slice(0, first).filter(member).length
-        : under
-          ? 0
-          : kept.length;
-  }
-  kept.splice(at, 0, ...added);
-  if (!groupId || !group) {
-    return {
-      label,
-      steps: kept,
-      groups: { ...photo.groups, ...boardGroups },
-      selection: { kind: 'output' },
-      result: undefined,
-    };
-  }
-  return {
-    label,
-    steps: kept,
-    groups: {
-      ...photo.groups,
-      ...boardGroups,
-      [groupId]: { id: groupId, enabled: true, ...group },
-    },
-    selection: group.quick ? { kind: 'output' } : { kind: 'group', groupId },
-    result: undefined,
   };
 }
 
@@ -345,45 +174,17 @@ export function copySteps(from: PhotoDocument, name: string): Edit {
     }
     return [copy];
   });
-  // The groups holding those groups too, e.g. the recipe of a layer.
-  for (const oldGroup of [...groupIds.keys()]) {
-    const parent = from.groups[oldGroup]?.parentId;
-    if (parent && !groupIds.has(parent)) {
-      groupIds.set(parent, crypto.randomUUID());
-    }
-  }
   const groups = Object.fromEntries(
-    [...groupIds].map(([oldGroup, id]) => {
-      const group = { ...from.groups[oldGroup], id };
-      if (group.parentId) group.parentId = groupIds.get(group.parentId);
-      return [id, group];
-    }),
+    [...groupIds].map(([oldGroup, id]) => [
+      id,
+      { ...from.groups[oldGroup], id },
+    ]),
   );
   return {
     label: `Copy steps from ${name}`,
     steps,
     groups,
     selection: { kind: 'output' },
-    result: undefined,
-  };
-}
-
-/** How much of its look a group gives, 0–100, e.g. a look's Strength. */
-export function setGroupStrength(
-  photo: PhotoDocument,
-  groupId: string,
-  strength: number,
-): Edit | null {
-  const group = photo.groups[groupId];
-  if (!group) return null;
-  const value = Math.max(0, Math.min(100, Math.round(strength)));
-  return {
-    label: `${group.name} strength`,
-    steps: photo.steps,
-    selection: photo.selection,
-    groups: { ...photo.groups, [groupId]: { ...group, strength: value } },
-    key: `strength:${groupId}`,
-    live: true,
     result: undefined,
   };
 }
@@ -439,19 +240,12 @@ export function groupIntoBoard(
     return null;
   }
   const groupId = crypto.randomUUID();
-  // Inside a recipe when they all were.
-  const parents = new Set(
-    photo.steps
-      .filter((step) => picked.has(step.id))
-      .map((step) => outerGroupId(photo.groups, step)),
-  );
-  const [parentId] = parents.size === 1 ? [...parents] : [undefined];
   const moving = photo.steps.filter((step) => picked.has(step.id));
   const last = photo.steps.findLastIndex((step) => picked.has(step.id));
-  const own = toolSteps(board, undefined, undefined, [], groupId);
+  const own = toolStep(board, undefined, [], groupId);
   const steps = photo.steps.flatMap((step, index) => {
     if (index === last) {
-      return [...own, ...moving.map((s) => ({ ...s, groupId }))];
+      return [own, ...moving.map((s) => ({ ...s, groupId }))];
     }
     return picked.has(step.id) ? [] : [step];
   });
@@ -465,17 +259,16 @@ export function groupIntoBoard(
         name,
         enabled: true,
         board: true,
-        ...(parentId && parentId !== groupId ? { parentId } : {}),
       },
     },
-    selection: { kind: 'step', stepId: own[0].id },
+    selection: { kind: 'step', stepId: own.id },
     result: undefined,
   };
 }
 
 /**
- * Gives a photo (`to`) a copy of another's group as it is now, its layers
- * and settings included. A look replaces that photo's own.
+ * Gives a photo (`to`) a copy of another's layer as it is now, what is on
+ * it and its settings included.
  */
 export function cloneGroup(
   from: PhotoDocument,
@@ -484,36 +277,18 @@ export function cloneGroup(
 ): Edit | null {
   const group = from.groups[groupId];
   if (!group) return null;
-  const ids = new Map<string, string>([[groupId, crypto.randomUUID()]]);
-  for (const inner of Object.values(from.groups)) {
-    if (inner.parentId === groupId) ids.set(inner.id, crypto.randomUUID());
-  }
+  const id = crypto.randomUUID();
   const copies: Step[] = from.steps
-    .filter((step) => inGroup(from.groups, step, groupId))
+    .filter((step) => step.groupId === groupId)
     .map((step) => ({
       ...structuredClone(step),
       id: crypto.randomUUID(),
-      groupId: ids.get(step.groupId ?? ''),
+      groupId: id,
     }));
-  const groups: Record<string, StepGroup> = {};
-  for (const [oldId, id] of ids) {
-    const source = from.groups[oldId];
-    groups[id] = {
-      ...source,
-      id,
-      ...(source.parentId ? { parentId: ids.get(source.parentId) } : {}),
-    };
-  }
-  const quick = group.quick
-    ? Object.values(to.groups).find((g) => g.quick)
-    : undefined;
-  const steps = to.steps.filter(
-    (step) => !quick || !inGroup(to.groups, step, quick.id),
-  );
   return {
     label: `Apply ${group.name}`,
-    steps: [...steps, ...copies],
-    groups: { ...to.groups, ...groups },
+    steps: [...to.steps, ...copies],
+    groups: { ...to.groups, [id]: { ...group, id } },
     selection: { kind: 'output' },
     result: undefined,
   };
@@ -553,30 +328,16 @@ export function duplicate(
   if (selection.kind !== 'group') return null;
   const group = photo.groups[selection.groupId];
   if (!group) return null;
-  // New ids for the group and any layers inside it.
-  const ids = new Map<string, string>([[group.id, crypto.randomUUID()]]);
-  for (const inner of Object.values(photo.groups)) {
-    if (inner.parentId === group.id) ids.set(inner.id, crypto.randomUUID());
-  }
-  const members = photo.steps.filter((s) => inGroup(photo.groups, s, group.id));
-  const copies = members.map((s) => fresh(s, ids.get(s.groupId ?? '')));
-  const last = photo.steps.findLastIndex((s) =>
-    inGroup(photo.groups, s, group.id),
-  );
+  const id = crypto.randomUUID();
+  const members = photo.steps.filter((s) => s.groupId === group.id);
+  const copies = members.map((s) => fresh(s, id));
+  const last = photo.steps.findLastIndex((s) => s.groupId === group.id);
   const steps = [...photo.steps];
   steps.splice(last + 1, 0, ...copies);
-  const groups = { ...photo.groups };
-  for (const [oldId, id] of ids) {
-    const source = photo.groups[oldId];
-    groups[id] = {
-      ...source,
-      id,
-      name: oldId === group.id ? `${source.name} copy` : source.name,
-      ...(source.parentId
-        ? { parentId: ids.get(source.parentId) ?? source.parentId }
-        : {}),
-    };
-  }
+  const groups = {
+    ...photo.groups,
+    [id]: { ...group, id, name: `${group.name} copy` },
+  };
   const own = copies.find((s) => s.toolId === BOARD_TOOL);
   return {
     label: `Duplicate ${group.name}`,
@@ -585,7 +346,7 @@ export function duplicate(
     selection:
       group.board && own
         ? { kind: 'step', stepId: own.id }
-        : { kind: 'group', groupId: ids.get(group.id) as string },
+        : { kind: 'group', groupId: id },
     result: undefined,
   };
 }
@@ -619,7 +380,7 @@ export function removeGroup(
   return {
     label: `Remove ${group.name}`,
     // With the layers on it.
-    steps: photo.steps.filter((step) => !inGroup(photo.groups, step, groupId)),
+    steps: photo.steps.filter((step) => step.groupId !== groupId),
     selection: photo.selection,
     result: undefined,
   };
@@ -633,44 +394,20 @@ export function ungroup(photo: PhotoDocument, groupId: string): Edit | null {
   const group = photo.groups[groupId];
   if (!group) return null;
   const label = `Ungroup ${group.name}`;
-  if (group.board) {
-    const items = photo.steps.filter(
-      (step) => step.groupId === groupId && step.toolId !== BOARD_TOOL,
-    );
-    return {
-      label,
-      steps: photo.steps.flatMap((step): Step[] => {
-        if (step.groupId !== groupId) return [step];
-        if (step.toolId === BOARD_TOOL) return [];
-        const { groupId: _, ...rest } = step;
-        return [group.parentId ? { ...rest, groupId: group.parentId } : rest];
-      }),
-      selection: items[0]
-        ? { kind: 'step', stepId: items.at(-1)?.id ?? items[0].id }
-        : { kind: 'output' },
-      result: undefined,
-    };
-  }
-  const first = photo.steps.find((step) => step.groupId === groupId);
+  const items = photo.steps.filter(
+    (step) => step.groupId === groupId && step.toolId !== BOARD_TOOL,
+  );
   return {
     label,
-    steps: photo.steps.map((step) => {
-      if (step.groupId !== groupId) return step;
+    steps: photo.steps.flatMap((step): Step[] => {
+      if (step.groupId !== groupId) return [step];
+      if (step.toolId === BOARD_TOOL) return [];
       const { groupId: _, ...rest } = step;
-      return rest;
+      return [rest];
     }),
-    // Its layers stay layers, no longer in it.
-    groups: Object.fromEntries(
-      Object.entries(photo.groups).map(([id, inner]) => {
-        if (inner.parentId !== groupId) return [id, inner];
-        const { parentId: _, ...rest } = inner;
-        return [id, rest];
-      }),
-    ),
-    selection:
-      photo.selection.kind === 'group' && first
-        ? { kind: 'step', stepId: first.id }
-        : photo.selection,
+    selection: items[0]
+      ? { kind: 'step', stepId: items.at(-1)?.id ?? items[0].id }
+      : { kind: 'output' },
     result: undefined,
   };
 }
@@ -714,17 +451,13 @@ export function moveGroupTo(
   if (!group || !span) return null;
   if (at >= span.start && at <= span.end + 1) return null;
   // Every member moves; canvas and export ones go back to their zones.
-  const block = photo.steps.filter((step) =>
-    inGroup(photo.groups, step, groupId),
-  );
-  const rest = photo.steps.filter(
-    (step) => !inGroup(photo.groups, step, groupId),
-  );
+  const block = photo.steps.filter((step) => step?.groupId === groupId);
+  const rest = photo.steps.filter((step) => step.groupId !== groupId);
   const down = at > span.end;
   const before = photo.steps
     .slice(0, at)
-    .filter((step) => inGroup(photo.groups, step, groupId)).length;
-  const target = landing(rest, at - before, down, photo.groups);
+    .filter((step) => step?.groupId === groupId).length;
+  const target = landing(rest, at - before, down);
   rest.splice(target, 0, ...block);
   return {
     label: `Move ${group.name}`,
@@ -891,7 +624,7 @@ export function moveStep(
     if (!groupId) {
       delete next.groupId;
       // Not into the middle of another group, e.g. a recipe.
-      at = landing(steps, at, to > from, photo.groups);
+      at = landing(steps, at, to > from);
     }
     steps.splice(at, 0, next);
     return { label, steps, selection: photo.selection, result: undefined };
@@ -905,7 +638,7 @@ export function moveStep(
       at = Math.min(Math.max(at, first), last + 1);
     }
   } else {
-    at = landing(steps, at, to > from, photo.groups);
+    at = landing(steps, at, to > from);
   }
   steps.splice(at, 0, moved);
   return { label, steps, selection: photo.selection, result: undefined };

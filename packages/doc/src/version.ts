@@ -8,7 +8,7 @@ import { validSelection } from './edit';
  */
 
 /** The shape of a document as this version of the app writes it. */
-export const DOCUMENT_VERSION = 1;
+export const DOCUMENT_VERSION = 2;
 
 /** A document as it is kept: its shape's version, then its steps and groups. */
 export type SavedDocument = PhotoDocument & { version: number };
@@ -22,7 +22,45 @@ export type Migration = (
   document: Record<string, unknown>,
 ) => Record<string, unknown>;
 
-export const MIGRATIONS: Record<number, Migration> = {};
+export const MIGRATIONS: Record<number, Migration> = {
+  // Tools, recipes and looks went (2026-10-19): a step is one engine layer
+  // (`layer:<kind>`) and a group is a layer (a board). A tool's step is left
+  // out; the steps of a recipe, a look or a tool's group come out of it.
+  1: (document) => {
+    if (!Array.isArray(document.steps)) return document;
+    const groups = isObject(document.groups) ? document.groups : {};
+    const boards = new Map<string, Record<string, unknown>>();
+    for (const [id, group] of Object.entries(groups)) {
+      if (!isObject(group) || group.board !== true) continue;
+      const {
+        presetId: _recipe,
+        toolId: _tool,
+        quick: _look,
+        strength: _strength,
+        parentId: _parent,
+        ...kept
+      } = group;
+      boards.set(id, kept);
+    }
+    const steps = document.steps.flatMap((step) => {
+      // A damaged step stays, so reading the document fails as before.
+      if (!isObject(step) || typeof step.toolId !== 'string') return [step];
+      if (!step.toolId.startsWith('layer:')) return [];
+      const { knobs: _pins, groupId, ...kept } = step;
+      return [
+        typeof groupId === 'string' && boards.has(groupId)
+          ? { ...kept, groupId }
+          : kept,
+      ];
+    });
+    const held = new Set(steps.map((step) => step.groupId));
+    return {
+      ...document,
+      steps,
+      groups: Object.fromEntries([...boards].filter(([id]) => held.has(id))),
+    };
+  },
+};
 
 /** The document as it is kept: a copy, with this version. */
 export const savedDocument = (document: PhotoDocument): SavedDocument => ({

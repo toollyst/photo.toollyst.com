@@ -8,7 +8,7 @@ import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
-import { inGroup, isStepLocked } from './read';
+import { isStepLocked } from './read';
 
 /** Lining items up, as Illustrator's Align does. */
 export type Alignment =
@@ -59,9 +59,7 @@ export function placedOf(
   return photo.steps.flatMap((step) => {
     const named =
       wanted.has(step.id) ||
-      [...wanted].some(
-        (id) => photo.groups[id] && inGroup(photo.groups, step, id),
-      );
+      [...wanted].some((id) => photo.groups[id] && step?.groupId === id);
     if (!named || isStepLocked(photo, step)) return [];
     const placed = placedBox(step);
     return placed ? [{ step, ...placed }] : [];

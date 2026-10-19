@@ -25,18 +25,12 @@ import { getTool } from '@photo/engine-tools';
 import { type Baked, type BakePlan, BITMAP_TOOL } from './bake';
 import { maskStepOf } from './clip';
 import type { PhotoDocument } from './document';
-import { type Edit, toolSteps } from './edit';
+import { type Edit, toolStep } from './edit';
 import type { PhotoPorts } from './flows';
 import { aloneJobs, jobOf } from './jobs';
 import { addLayer, nextLayerName } from './layers';
 import { placePath } from './place';
-import {
-  BOARD_TOOL,
-  groupSpan,
-  outerGroupId,
-  stepIndex,
-  zoneSpans,
-} from './read';
+import { BOARD_TOOL, groupSpan, stepIndex, zoneSpans } from './read';
 
 /*
  * Area selections (the model is the engine's `Area`): making and combining
@@ -620,7 +614,7 @@ function after(photo: PhotoDocument, id: string | undefined): number {
     photo.steps.find((each) => each.id === id) ??
     photo.steps.find((each) => each.groupId === id);
   if (!step) return zoneSpans(photo).layer[1] - 1;
-  const outer = outerGroupId(photo.groups, step);
+  const outer = step?.groupId;
   const span = outer ? groupSpan(photo, outer) : null;
   return span ? span.end : stepIndex(photo, step.id);
 }
@@ -640,17 +634,16 @@ export function copyArea(
   const bitmap = getTool(BITMAP_TOOL);
   if (!board || !bitmap) return null;
   const groupId = crypto.randomUUID();
-  const own = toolSteps(board, undefined, undefined, [], groupId);
-  const [pixels] = toolSteps(
+  const own = toolStep(board, undefined, [], groupId);
+  const pixels = toolStep(
     bitmap,
     { asset: baked.assetId, placement: baked.placement },
-    undefined,
     [],
     groupId,
   );
   const at = after(photo, from);
   const steps = [...photo.steps];
-  steps.splice(at + 1, 0, ...own, pixels);
+  steps.splice(at + 1, 0, own, pixels);
   return {
     label: 'Copy selection to new layer',
     steps,

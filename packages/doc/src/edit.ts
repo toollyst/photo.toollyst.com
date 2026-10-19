@@ -5,14 +5,13 @@ import {
   defaultValues,
   type FormValues,
   fieldSpec,
-  type Knobs,
   MASK_PROPS,
   stableStringify,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Selection, Step, StepGroup } from './document';
-import { BOARD_TOOL, boardsFirst, inZoneOrder, outerGroupId } from './read';
+import { BOARD_TOOL, boardsFirst, inZoneOrder } from './read';
 
 /**
  * A change to one photo's document, worked out but not applied. Whoever
@@ -40,16 +39,12 @@ export type Edit<Result = undefined> = {
   result: Result;
 };
 
-/** Groups that still have steps, and the groups holding them; empty ones go. */
+/** Groups that still have steps; empty ones go. */
 function liveGroups(
   groups: Record<string, StepGroup>,
   steps: Step[],
 ): Record<string, StepGroup> {
   const used = new Set(steps.map((step) => step.groupId));
-  for (const id of [...used]) {
-    const parent = id ? groups[id]?.parentId : undefined;
-    if (parent) used.add(parent);
-  }
   return Object.fromEntries(
     Object.entries(groups).filter(([id]) => used.has(id)),
   );
@@ -146,19 +141,12 @@ export const sameSteps = (
  * Moves an insert position out of the middle of a group, to the group's end
  * when moving down or its start when moving up, so groups stay together.
  */
-export function landing(
-  steps: Step[],
-  at: number,
-  down: boolean,
-  groups: Record<string, StepGroup> = {},
-): number {
-  // A layer inside a recipe counts as the recipe: never split it either.
-  const outer = (step: Step | undefined) => outerGroupId(groups, step);
-  const groupId = outer(steps[at - 1]);
-  if (!groupId || outer(steps[at]) !== groupId) return at;
+export function landing(steps: Step[], at: number, down: boolean): number {
+  const groupId = steps[at - 1]?.groupId;
+  if (!groupId || steps[at]?.groupId !== groupId) return at;
   let edge = at;
-  if (down) while (outer(steps[edge]) === groupId) edge++;
-  else while (outer(steps[edge - 1]) === groupId) edge--;
+  if (down) while (steps[edge]?.groupId === groupId) edge++;
+  else while (steps[edge - 1]?.groupId === groupId) edge--;
   return edge;
 }
 
@@ -183,16 +171,16 @@ export function mixValues(values: Record<string, unknown>): FormValues {
 }
 
 /**
- * A new step in `step`'s place, as another tool with `values`: on the
- * same layer, shown and locked as it was. Its pins and overrides were the
- * old tool's, and go.
+ * A new step in `step`'s place, as another layer with `values`: on the
+ * same layer, shown and locked as it was. Its overrides were the old
+ * layer's, and go.
  */
 export function replaceStep(
   step: Step,
   toolId: string,
   values: FormValues,
 ): Step {
-  const { knobs: _pins, overrides: _overrides, ...kept } = step;
+  const { overrides: _overrides, ...kept } = step;
   return { ...kept, id: crypto.randomUUID(), toolId, values };
 }
 
@@ -253,32 +241,20 @@ function initialValues(
 }
 
 /**
- * A tool's step, then a step for each of its companions (layers it adds as
- * steps of their own, e.g. a date stamp), ready to add. The first is the
- * tool's. `others` are the other open photos, for tools that combine photos.
+ * A new step of a layer, ready to add. `others` are the other open photos,
+ * for layers that combine photos (a collage, a PDF).
  */
-export function toolSteps(
+export function toolStep(
   tool: AnyTool,
   values: FormValues | undefined,
-  knobs: Knobs | undefined,
   others: string[],
   groupId?: string,
-): Step[] {
-  const make = (
-    of: AnyTool,
-    given: FormValues | undefined,
-    pins: Knobs | undefined,
-  ): Step => ({
+): Step {
+  return {
     id: crypto.randomUUID(),
-    toolId: of.id,
-    values: initialValues(of, given, others),
+    toolId: tool.id,
+    values: initialValues(tool, values, others),
     enabled: true,
     ...(groupId ? { groupId } : {}),
-    ...(pins ? { knobs: structuredClone(pins) } : {}),
-  });
-  const companions = (tool.companions?.() ?? []).flatMap((companion) => {
-    const of = getTool(companion.toolId);
-    return of ? [make(of, companion.values, companion.knobs)] : [];
-  });
-  return [make(tool, values, knobs), ...companions];
+  };
 }

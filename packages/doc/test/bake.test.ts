@@ -224,13 +224,13 @@ describe('stamp visible', () => {
     const exported = settle(
       EMPTY,
       insertStep(EMPTY, {
-        toolId: 'compress-image',
+        toolId: 'layer:encode',
         index: 0,
         others: [],
       }) ?? { steps: [], selection: { kind: 'output' } },
     );
     const { photo: after } = baked(exported, { kind: 'stamp' });
-    expect(tools(after)).toEqual([BOARD_TOOL, BITMAP_TOOL, 'compress-image']);
+    expect(tools(after)).toEqual([BOARD_TOOL, BITMAP_TOOL, 'layer:encode']);
   });
 });
 

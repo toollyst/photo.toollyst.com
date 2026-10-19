@@ -74,8 +74,8 @@ describe('aloneJobs', () => {
 
 describe('stepsAreHeavy', () => {
   it('sees a recipe that runs a model, by its tools and values', () => {
-    expect(stepsAreHeavy([{ toolId: 'adjust-colors' }])).toBe(false);
-    expect(stepsAreHeavy([{ toolId: 'remove-background' }])).toBe(true);
+    expect(stepsAreHeavy([{ toolId: 'layer:adjust' }])).toBe(false);
+    expect(stepsAreHeavy([{ toolId: 'layer:cutout' }])).toBe(true);
     expect(
       stepsAreHeavy([{ toolId: 'layer:fill', values: { mask: 'subject' } }]),
     ).toBe(true);

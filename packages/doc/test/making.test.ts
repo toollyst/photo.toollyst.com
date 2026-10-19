@@ -1,14 +1,7 @@
-import { FULL_RECT } from '@photo/engine';
 import { describe, expect, it } from 'vitest';
-import {
-  insertStep,
-  makingAssets,
-  readMaking,
-  sampleOnPhoto,
-  savedMaking,
-} from '../src';
+import { makingAssets, readMaking, savedMaking } from '../src';
 import { bitmapStep } from '../src/bake';
-import { add, after, EMPTY, layered, tools } from './fixtures';
+import { EMPTY, layered } from './fixtures';
 
 describe('making', () => {
   const text = layered(EMPTY, 'layer:text', { values: { text: 'Hi' } });
@@ -67,35 +60,5 @@ describe('making', () => {
         ],
       }),
     ).toEqual(['a1']);
-  });
-
-  describe('on a photo of my own', () => {
-    const cropped = after(
-      EMPTY,
-      insertStep(EMPTY, {
-        toolId: 'crop-image',
-        index: 0,
-        values: {
-          aspect: '1:1',
-          area: { x: 0.2, y: 0.1, width: 0.5, height: 0.5 },
-        },
-        others: [],
-      }),
-    );
-    const sample = add(cropped, 'layer:text', { values: { text: 'Hi' } });
-
-    it('copies the layers fresh and cuts the frame again for this photo', () => {
-      const edit = sampleOnPhoto(sample, 'Poster');
-      expect(edit.steps.map((s) => s.toolId)).toEqual(tools(sample));
-      const crop = edit.steps.find((s) => s.toolId === 'crop-image');
-      expect(crop?.values.area).toEqual(FULL_RECT);
-      expect(crop?.values.aspect).toBe('1:1');
-      expect(
-        edit.steps.some((s) => sample.steps.some((t) => t.id === s.id)),
-      ).toBe(false);
-      expect(
-        edit.steps.find((s) => s.toolId === 'layer:text')?.values.text,
-      ).toBe('Hi');
-    });
   });
 });

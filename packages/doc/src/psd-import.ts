@@ -13,7 +13,7 @@ import { getTool } from '@photo/engine-tools';
 import { maskValues } from './area';
 import { BITMAP_TOOL, bitmapStep } from './bake';
 import type { PhotoDocument, Step, StepGroup } from './document';
-import { type Edit, toolSteps } from './edit';
+import { type Edit, toolStep } from './edit';
 import { turnedPlacement } from './place';
 import {
   blendFromPsd,
@@ -426,14 +426,7 @@ export function psdLayers(
     if (layer.text) {
       const text = textOf(layer.text, layer, file);
       if ('values' in text) {
-        const [step] = toolSteps(
-          textTool,
-          { ...text.values, ...mix },
-          undefined,
-          [],
-          groupId,
-        );
-        return step;
+        return toolStep(textTool, { ...text.values, ...mix }, [], groupId);
       }
       skip(text.reason);
     } else if (layer.placedLayer) {
@@ -458,7 +451,7 @@ export function psdLayers(
       enabled: !layer.hidden,
       board: true,
     };
-    const [own] = toolSteps(board, values, undefined, [], groupId);
+    const own = toolStep(board, values, [], groupId);
     return { groupId, own };
   };
 

@@ -17,7 +17,7 @@ import { getTool } from '@photo/engine-tools';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, mixValues, replaceStep, withoutSteps } from './edit';
 import { placePath } from './place';
-import { BOARD_TOOL, inGroup, isStepLocked, isStepOn, PATH_TOOL } from './read';
+import { BOARD_TOOL, isStepLocked, isStepOn, PATH_TOOL } from './read';
 
 /*
  * Shapes and paths as outlines: a shape turned into a path (Convert to path),
@@ -125,9 +125,7 @@ function named(photo: PhotoDocument, ids: readonly string[]): Step[] {
   return photo.steps.filter(
     (step) =>
       wanted.has(step.id) ||
-      [...wanted].some(
-        (id) => photo.groups[id] && inGroup(photo.groups, step, id),
-      ),
+      [...wanted].some((id) => photo.groups[id] && step?.groupId === id),
   );
 }
 

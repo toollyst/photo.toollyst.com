@@ -12,14 +12,12 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step, StepGroup } from './document';
-import { type Edit, mixValues, toolName, toolSteps } from './edit';
+import { type Edit, mixValues, toolName, toolStep } from './edit';
 import { aloneJobs, jobOf, loose } from './jobs';
 import { nextLayerName } from './layers';
 import {
   BOARD_TOOL,
   boardOf,
-  inGroup,
-  outerGroupId,
   stepIndex,
   stepRows,
   stepZone,
@@ -89,8 +87,7 @@ const unitSteps = (unit: Unit) =>
 
 function groupUnit(photo: PhotoDocument, group: StepGroup): Unit | null {
   const steps = photo.steps.filter(
-    (step) =>
-      inGroup(photo.groups, step, group.id) && stepZone(step) === 'layer',
+    (step) => step?.groupId === group.id && stepZone(step) === 'layer',
   );
   return steps.length ? { kind: 'group', group, steps } : null;
 }
@@ -134,13 +131,9 @@ function unitBelow(photo: PhotoDocument, unit: Unit): Unit | null {
     }
     return null;
   }
-  // Inside a recipe, the layer under it in the same recipe.
-  const parent = containerOf(photo, unit);
   const [start] = zoneSpans(photo).layer;
-  const row = stepRows(photo, start, at, parent).at(-1);
+  const row = stepRows(photo, start, at).at(-1);
   if (!row) return null;
-  const below = row.kind === 'step' ? row.step : photo.steps[row.start];
-  if (parent && !inGroup(photo.groups, below, parent)) return null;
   return row.kind === 'step'
     ? { kind: 'step', step: row.step }
     : groupUnit(photo, row.group);
@@ -162,10 +155,8 @@ function mergeUnits(photo: PhotoDocument, ids: string[]): Unit[] | null {
     const key = unit.kind === 'group' ? unit.group.id : unit.step.id;
     if (seen.has(key)) return false;
     seen.add(key);
-    if (unit.kind === 'group') {
-      return !(unit.group.parentId && groups.has(unit.group.parentId));
-    }
-    return ![...groups].some((id) => inGroup(photo.groups, unit.step, id));
+    if (unit.kind === 'group') return true;
+    return ![...groups].some((id) => unit.step.groupId === id);
   });
   if (units.length === 1) {
     const below = unitBelow(photo, units[0]);
@@ -236,27 +227,18 @@ export function bitmapStep(
 ) {
   const tool = getTool(BITMAP_TOOL);
   if (!tool) return null;
-  const [step] = toolSteps(
+  return toolStep(
     tool,
     { ...mix, asset: baked.assetId, placement: baked.placement },
-    undefined,
     [],
     groupId,
   );
-  return step;
 }
 
 /** A group's or a step's name, as its row reads. */
 function unitName(photo: PhotoDocument, unit: Unit): string {
   if (unit.kind === 'group') return unit.group.name;
   return boardOf(photo, unit.step)?.name ?? toolName(unit.step.toolId);
-}
-
-/** The recipe a layer sits in, if any. */
-function containerOf(photo: PhotoDocument, unit: Unit): string | undefined {
-  if (unit.kind === 'group') return unit.group.parentId;
-  const board = boardOf(photo, unit.step);
-  return board ? board.parentId : outerGroupId(photo.groups, unit.step);
 }
 
 /**
@@ -282,17 +264,16 @@ export function bakeLayers(
     name: string,
     replaced: Set<string>,
     after: number,
-    parentId?: string,
   ): Edit<string> | null => {
     const groupId = crypto.randomUUID();
     const pixels = bitmapStep(baked, groupId);
     if (!pixels) return null;
-    const own = toolSteps(board, undefined, undefined, [], groupId);
+    const own = toolStep(board, undefined, [], groupId);
     const steps = photo.steps.flatMap((step, index) => {
       const kept = replaced.has(step.id) ? [] : [step];
-      return index === after ? [...kept, ...own, pixels] : kept;
+      return index === after ? [...kept, own, pixels] : kept;
     });
-    if (after < 0) steps.unshift(...own, pixels);
+    if (after < 0) steps.unshift(own, pixels);
     return {
       label: '',
       steps,
@@ -303,7 +284,6 @@ export function bakeLayers(
           name,
           enabled: true,
           board: true,
-          ...(parentId ? { parentId } : {}),
         },
       },
       selection: { kind: 'step', stepId: pixels.id },
@@ -344,9 +324,7 @@ export function bakeLayers(
         result: pixels.id,
       };
     }
-    const parents = new Set(units.map((unit) => containerOf(photo, unit)));
-    const [parentId] = parents.size === 1 ? [...parents] : [undefined];
-    const made = newLayer(unitName(photo, top), replaced, last, parentId);
+    const made = newLayer(unitName(photo, top), replaced, last);
     return made && { ...made, label };
   }
 

@@ -1,11 +1,9 @@
 import {
-  atStrength,
+  type FormValues,
   getLayerSpec,
   hasHeavyLayer,
-  isLookOnly,
   layerKindOf,
   materialize,
-  type PresetStep,
   photoRefs,
   type StepJob,
 } from '@photo/engine';
@@ -24,8 +22,7 @@ export function stepRefs(steps: Step[]): string[] {
 
 /**
  * A step as the render worker sees it. `enabled` is false when it or its
- * group is bypassed. A group's strength dials down the steps that are only a
- * look. With the photo's `steps`, a clipping mask carries what it clips by
+ * group is bypassed. With the photo's `steps`, a clipping mask carries what it clips by
  * (`aloneJobs`); `seen` are the ids already being resolved, so clips that
  * name each other end.
  */
@@ -37,11 +34,6 @@ export function jobOf(
   const tool = getTool(step.toolId);
   if (!tool) return { id: step.id, enabled: false, layers: [] };
   const layers = materialize(tool, step);
-  // A recipe's strength reaches the layers inside it too.
-  const group = step.groupId ? photo.groups[step.groupId] : undefined;
-  const strength =
-    group?.strength ??
-    (group?.parentId ? photo.groups[group.parentId]?.strength : undefined);
   const board =
     step.groupId && photo.groups[step.groupId]?.board ? step.groupId : null;
   const clips: Record<string, StepJob[]> = {};
@@ -62,10 +54,7 @@ export function jobOf(
     enabled: isStepOn(photo, step),
     ...(board ? { board } : {}),
     ...(board && photo.groups[board]?.adjusts ? { boardFrom: 'below' } : {}),
-    layers:
-      strength !== undefined && strength < 100 && isLookOnly(layers)
-        ? atStrength(layers, strength / 100)
-        : layers,
+    layers,
     ...(Object.keys(clips).length ? { clips } : {}),
   };
 }
@@ -91,16 +80,14 @@ const unmixed = (step: Step): Step =>
       }
     : step;
 
-/** The groups with `group`, and the recipe it is in, shown. */
-function shownGroups(
+/** The groups with `group` shown. */
+const shownGroups = (
   groups: PhotoDocument['groups'],
   group: StepGroup,
-): PhotoDocument['groups'] {
-  const shown = { ...groups, [group.id]: { ...group, enabled: true } };
-  const parent = group.parentId ? groups[group.parentId] : undefined;
-  if (parent) shown[parent.id] = { ...parent, enabled: true };
-  return shown;
-}
+): PhotoDocument['groups'] => ({
+  ...groups,
+  [group.id]: { ...group, enabled: true },
+});
 
 /**
  * What one layer draws on its own: a step, or a whole layer (its group id,
@@ -176,13 +163,12 @@ export const isHeavyJob = (job: StepJob): boolean =>
     Object.values(job.clips ?? {}).some((jobs) => jobs.some(isHeavyJob)));
 
 /**
- * Whether steps run a model, which previews (Samples, the looks' thumbnails)
- * never start unasked: a photo's steps, as the worker runs them,
- * or a recipe's (steps without ids, each shown, its tool's defaults
- * filling what it leaves out).
+ * Whether steps run a model, which previews never start unasked: a photo's
+ * steps, as the worker runs them, or layers without ids (each shown, its
+ * defaults filling what it leaves out).
  */
 export function stepsAreHeavy(
-  steps: readonly (Step | PresetStep)[],
+  steps: readonly (Step | { toolId: string; values?: FormValues })[],
   groups: PhotoDocument['groups'] = {},
 ): boolean {
   const full = steps.map(

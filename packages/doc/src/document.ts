@@ -1,32 +1,22 @@
-import type { Area, Knobs, ToolRequest } from '@photo/engine';
+import type { Area, ToolRequest } from '@photo/engine';
 
-/** One tool applied to a photo: the tool's filled-in form. */
+/** One engine layer on a photo (`layer:<kind>`) and its values. */
 export type Step = ToolRequest & {
   id: string;
   enabled: boolean;
-  /** Set when the step belongs to a group (an applied preset). Group members are always next to each other. */
+  /** The layer (board) it is drawn on. A layer's steps are always next to each other. */
   groupId?: string;
-  /** The fields its bar shows, when a recipe pins them (else the tool's `knobs`). */
-  knobs?: Knobs;
   /** Kept where it is: not picked, moved or nudged on the canvas. */
   locked?: boolean;
 };
 
 /**
- * Steps applied together, such as a preset. Shown as one row that expands;
- * rendered as the plain steps inside it.
+ * A layer, as in Photoshop: steps drawn together on a board of their own.
+ * Shown as one row that expands.
  */
 export type StepGroup = {
   id: string;
   name: string;
-  /** The recipe it came from, built in or saved, e.g. for its icon. */
-  presetId?: string;
-  /** A tool that came with companion layers, e.g. its date stamp as a text layer. */
-  toolId?: string;
-  /** The photo's look (Looks): picking another look replaces it. The name is from the retired Quick view. */
-  quick?: boolean;
-  /** 0–100: how much of a look its steps give. Absent is full. */
-  strength?: number;
   /** Off bypasses every step in the group. */
   enabled: boolean;
   /**
@@ -40,8 +30,6 @@ export type StepGroup = {
    * below rather than see-through, so its tools change everything under it.
    */
   adjusts?: boolean;
-  /** The group this one sits in, e.g. the recipe a layer belongs to. */
-  parentId?: string;
   /** Everything in it is locked. */
   locked?: boolean;
 };

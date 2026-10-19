@@ -79,8 +79,6 @@ export {
 } from './edit';
 export {
   addBoard,
-  appendTool,
-  applySteps,
   cloneGroup,
   copySteps,
   duplicate,
@@ -96,7 +94,6 @@ export {
   removeStep,
   removeTools,
   renameGroup,
-  setGroupStrength,
   setToolProp,
   toggleGroup,
   toggleLock,
@@ -136,21 +133,6 @@ export {
   toPathFlow,
 } from './flows';
 export {
-  CROWN_SHARE,
-  HEAD_SHARE,
-  ID_BACKGROUND_TOOL,
-  ID_PHOTO_TOOL,
-  type IdPhotoFit,
-  type IdPhotoMade,
-  type IdPhotoPorts,
-  type IdPhotoRequest,
-  type IdPhotoSide,
-  idPhotoFit,
-  idPhotoFlow,
-  makeIdPhoto,
-  otherCanvasSteps,
-} from './id-photo';
-export {
   aloneJobs,
   drawsVectors,
   isHeavyJob,
@@ -176,7 +158,6 @@ export {
   makingAssets,
   readMaking,
   type SavedMaking,
-  sampleOnPhoto,
   savedMaking,
 } from './making';
 export {
@@ -226,14 +207,11 @@ export {
   boardOf,
   boardsFirst,
   groupSpan,
-  inGroup,
   insertionIndex,
   inZoneOrder,
   isStepLocked,
   isStepOn,
   layerCount,
-  outerGroupId,
-  recipeSteps,
   type StepRow,
   selectedBoard,
   stepRows,

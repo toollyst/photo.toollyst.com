@@ -25,15 +25,15 @@ const ids = (steps: { id: string }[]) => steps.map((step) => step.id);
 
 describe('diffDocuments', () => {
   const three = add(
-    add(add(EMPTY, 'adjust-colors'), 'blur-image'),
-    'sharpen-image',
+    add(add(EMPTY, 'layer:adjust'), 'layer:blur'),
+    'layer:sharpen',
   );
   const [a, b, c] = three.steps;
 
   it('says what was added and nothing else', () => {
-    const more = add(three, 'invert-colors');
+    const more = add(three, 'layer:filter');
     expect(diffDocuments(three, more)).toMatchObject({
-      added: [{ toolId: 'invert-colors' }],
+      added: [{ toolId: 'layer:filter' }],
       edited: [],
       removed: [],
       moved: [],

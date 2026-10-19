@@ -37,7 +37,7 @@ describe('mixValues', () => {
 });
 
 describe('replaceStep', () => {
-  it('puts a new step where one was, without the old tool’s pins', () => {
+  it('puts a new step where one was, without the old layer’s overrides', () => {
     const step: Step = {
       id: 'old',
       toolId: 'layer:shape',
@@ -45,7 +45,6 @@ describe('replaceStep', () => {
       enabled: false,
       groupId: 'board',
       locked: true,
-      knobs: { shape: {} },
       overrides: { 'shape.fill': '#000000' },
     };
     const made = replaceStep(step, 'layer:path', { fill: '#ffffff' });

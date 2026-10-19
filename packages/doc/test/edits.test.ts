@@ -3,8 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addBoard,
-  appendTool,
-  applySteps,
   BOARD_TOOL,
   copySteps,
   duplicate,
@@ -15,17 +13,13 @@ import {
   jobsOf,
   moveStep,
   type PhotoDocument,
-  recipeSteps,
   removeGroup,
   removeStep,
   removeTools,
   sameSteps,
-  setGroupStrength,
   setToolProp,
   settle,
-  stepRows,
   toggleGroup,
-  toggleStep,
   ungroup,
   updateStepValues,
 } from '../src';
@@ -60,15 +54,15 @@ const nameOf = (toolId: string) => getTool(toolId)?.name ?? '';
 
 describe('insertStep', () => {
   it('adds the tool where asked, selects it and tells its id', () => {
-    const one = add(frozen(EMPTY), 'adjust-colors');
+    const one = add(frozen(EMPTY), 'layer:adjust');
     const edit = insertStep(one, {
-      toolId: 'blur-image',
+      toolId: 'layer:blur',
       index: 0,
       others: [],
     });
     const two = after(one, edit);
-    expect(tools(two)).toEqual(['blur-image', 'adjust-colors']);
-    expect(edit?.label).toBe(`Add ${nameOf('blur-image')}`);
+    expect(tools(two)).toEqual(['layer:blur', 'layer:adjust']);
+    expect(edit?.label).toBe(`Add ${nameOf('layer:blur')}`);
     expect(two.selection).toEqual({ kind: 'step', stepId: edit?.result });
     expect(two.steps[0].id).toBe(edit?.result);
   });
@@ -80,134 +74,42 @@ describe('insertStep', () => {
   });
 
   it('keeps canvas steps first and export steps last, wherever they go in', () => {
-    let photo = add(frozen(EMPTY), 'compress-image');
-    photo = add(photo, 'adjust-colors');
-    photo = add(photo, 'resize-image');
+    let photo = add(frozen(EMPTY), 'layer:encode');
+    photo = add(photo, 'layer:adjust');
+    photo = add(photo, 'layer:resize');
     expect(tools(photo)).toEqual([
-      'resize-image',
-      'adjust-colors',
-      'compress-image',
+      'layer:resize',
+      'layer:adjust',
+      'layer:encode',
     ]);
   });
 
-  it('brings a tool with companions as a group named for it', () => {
-    const photo = add(frozen(EMPTY), 'disposable-camera');
-    expect(photo.steps.length).toBeGreaterThan(1);
-    const [group] = Object.values(photo.groups);
-    expect(group).toMatchObject({
-      name: nameOf('disposable-camera'),
-      toolId: 'disposable-camera',
-    });
-    expect(photo.steps.every((step) => step.groupId === group.id)).toBe(true);
-  });
-
   it('puts a second tool on the selected lone tool: one layer of tools', () => {
-    const one = add(frozen(EMPTY), 'adjust-colors');
-    const two = add(one, 'sharpen-image', 1);
+    const one = add(frozen(EMPTY), 'layer:adjust');
+    const two = add(one, 'layer:sharpen', 1);
     const [layer] = Object.values(two.groups);
     expect(layer).toMatchObject({
-      name: nameOf('adjust-colors'),
+      name: nameOf('layer:adjust'),
       board: true,
       adjusts: true,
     });
-    expect(tools(two)).toEqual([BOARD_TOOL, 'adjust-colors', 'sharpen-image']);
+    expect(tools(two)).toEqual([BOARD_TOOL, 'layer:adjust', 'layer:sharpen']);
     expect(two.steps.every((step) => step.groupId === layer.id)).toBe(true);
   });
 
   it('fills a tool that combines photos with the other open photos', () => {
     const photo = after(
       EMPTY,
-      insertStep(EMPTY, { toolId: 'collage', index: 0, others: ['a', 'b'] }),
+      insertStep(EMPTY, {
+        toolId: 'layer:collage',
+        index: 0,
+        others: ['a', 'b'],
+      }),
     );
     const picked = Object.values(photo.steps[0].values).find(
       (value) => Array.isArray(value) && value.includes('a'),
     );
     expect(picked).toEqual(['a', 'b']);
-  });
-});
-
-describe('appendTool', () => {
-  it('adds a tool to a photo just opened, as a look when asked', () => {
-    const plain = after(
-      EMPTY,
-      appendTool(EMPTY, { toolId: 'blur-image', others: [] }),
-    );
-    expect(plain.selection).toEqual({
-      kind: 'step',
-      stepId: plain.steps[0].id,
-    });
-
-    const quick = after(
-      EMPTY,
-      appendTool(EMPTY, {
-        toolId: 'blur-image',
-        group: { name: 'Blur', quick: true },
-        others: [],
-      }),
-    );
-    expect(quick.selection).toEqual({ kind: 'output' });
-    expect(Object.values(quick.groups)[0]).toMatchObject({ quick: true });
-  });
-});
-
-describe('applySteps', () => {
-  const recipe = (name: string, toolId: string) => ({
-    steps: [{ toolId }],
-    label: `Apply ${name}`,
-    group: { name, quick: true },
-    others: [],
-  });
-
-  it('adds a recipe as one group and selects it', () => {
-    const photo = after(
-      EMPTY,
-      applySteps(EMPTY, {
-        steps: [{ toolId: 'adjust-colors' }, { toolId: 'sharpen-image' }],
-        label: 'Apply Pop',
-        group: { name: 'Pop' },
-        others: [],
-      }),
-    );
-    const [group] = Object.values(photo.groups);
-    expect(photo.selection).toEqual({ kind: 'group', groupId: group.id });
-    expect(stepRows(photo)).toMatchObject([
-      { kind: 'group', start: 0, end: 1 },
-    ]);
-  });
-
-  it('replaces the look in its place and keeps the other layers', () => {
-    let photo = after(EMPTY, applySteps(EMPTY, recipe('Soft', 'blur-image')));
-    photo = add(photo, 'add-vignette');
-    photo = after(photo, applySteps(photo, recipe('Sharp', 'sharpen-image')));
-    expect(tools(photo)).toEqual(['sharpen-image', 'add-vignette']);
-    expect(Object.values(photo.groups).map((group) => group.name)).toEqual([
-      'Sharp',
-    ]);
-    expect(photo.selection).toEqual({ kind: 'output' });
-  });
-
-  it('puts a look under every layer when asked, and keeps it there', () => {
-    let photo = add(EMPTY, 'add-vignette');
-    photo = after(
-      photo,
-      applySteps(photo, { ...recipe('Warm', 'adjust-colors'), under: true }),
-    );
-    expect(tools(photo)).toEqual(['adjust-colors', 'add-vignette']);
-    photo = after(
-      photo,
-      applySteps(photo, { ...recipe('Mono', 'black-and-white'), under: true }),
-    );
-    expect(tools(photo)).toEqual(['black-and-white', 'add-vignette']);
-  });
-
-  it('does nothing when no step is of a known tool', () => {
-    expect(
-      applySteps(EMPTY, {
-        steps: [{ toolId: 'no-such-tool' }],
-        label: 'Apply',
-        others: [],
-      }),
-    ).toBeNull();
   });
 });
 
@@ -258,7 +160,14 @@ describe('layers', () => {
   });
 
   it('duplicates a group with new ids and "copy" in its name', () => {
-    const photo = add(frozen(EMPTY), 'disposable-camera');
+    const photo = after(
+      frozen(EMPTY),
+      addBoard(EMPTY, {
+        name: 'Grain',
+        contents: [{ toolId: 'layer:grain' }],
+        others: [],
+      }),
+    );
     const [group] = Object.values(photo.groups);
     const twice = after(
       photo,
@@ -272,14 +181,18 @@ describe('layers', () => {
       Object.values(twice.groups)
         .map((g) => g.name)
         .sort(),
-    ).toEqual([
-      nameOf('disposable-camera'),
-      `${nameOf('disposable-camera')} copy`,
-    ]);
+    ).toEqual(['Grain', 'Grain copy']);
   });
 
   it('removes a group with its steps; an empty group never stays', () => {
-    const photo = add(frozen(EMPTY), 'disposable-camera');
+    const photo = after(
+      frozen(EMPTY),
+      addBoard(EMPTY, {
+        name: 'Grain',
+        contents: [{ toolId: 'layer:grain' }],
+        others: [],
+      }),
+    );
     const [group] = Object.values(photo.groups);
     const none = after(photo, removeGroup(photo, group.id));
     expect(none).toEqual({ ...EMPTY });
@@ -288,67 +201,47 @@ describe('layers', () => {
 
 describe('steps', () => {
   it('removing the selected step selects the one before it', () => {
-    let photo = add(frozen(EMPTY), 'blur-image');
+    let photo = add(frozen(EMPTY), 'layer:blur');
     photo = after(
       photo,
-      insertStep(photo, { toolId: 'add-vignette', index: 0, others: [] }),
+      insertStep(photo, { toolId: 'layer:vignette', index: 0, others: [] }),
     );
     // [vignette (selected), blur]
     photo = after(photo, removeStep(photo, 0));
     expect(photo.selection).toEqual({ kind: 'output' });
-    expect(tools(photo)).toEqual(['blur-image']);
+    expect(tools(photo)).toEqual(['layer:blur']);
   });
 
   it('removes every step of some tools in one edit, and the selection with them', () => {
     // Each on its own (with a tool selected, the next would join it).
     const apart = (doc: PhotoDocument) =>
       frozen({ ...doc, selection: { kind: 'output' } as const });
-    let photo = add(apart(add(frozen(EMPTY), 'blur-image')), 'adjust-colors');
-    photo = add(apart(photo), 'add-vignette');
+    let photo = add(apart(add(frozen(EMPTY), 'layer:blur')), 'layer:adjust');
+    photo = add(apart(photo), 'layer:vignette');
     // [blur, adjust, vignette (selected)]
-    const edit = removeTools(photo, ['adjust-colors', 'add-vignette']);
+    const edit = removeTools(photo, ['layer:adjust', 'layer:vignette']);
     expect(edit?.label).toBe('Reset');
     photo = after(photo, edit);
-    expect(tools(photo)).toEqual(['blur-image']);
+    expect(tools(photo)).toEqual(['layer:blur']);
     expect(photo.selection).toEqual({ kind: 'source' });
-    expect(removeTools(photo, ['adjust-colors'])).toBeNull();
-  });
-
-  it('removes only the photo’s own steps of those tools, never a look’s', () => {
-    let photo = after(
-      EMPTY,
-      applySteps(EMPTY, {
-        steps: [{ toolId: 'adjust-colors' }],
-        label: 'Apply Pop',
-        group: { name: 'Pop', quick: true },
-        others: [],
-      }),
-    );
-    expect(removeTools(photo, ['adjust-colors'])).toBeNull();
-    photo = add(
-      frozen({ ...photo, selection: { kind: 'source' } }),
-      'adjust-colors',
-    );
-    photo = after(photo, removeTools(photo, ['adjust-colors']));
-    expect(photo.steps).toHaveLength(1);
-    expect(photo.steps[0].groupId).toBeDefined();
+    expect(removeTools(photo, ['layer:adjust'])).toBeNull();
   });
 
   it('moves a step, and not at all onto itself', () => {
-    let photo = add(frozen(EMPTY), 'blur-image');
+    let photo = add(frozen(EMPTY), 'layer:blur');
     photo = after(
       photo,
-      insertStep(photo, { toolId: 'add-vignette', index: 0, others: [] }),
+      insertStep(photo, { toolId: 'layer:vignette', index: 0, others: [] }),
     );
     expect(moveStep(photo, 0, 0)).toBeNull();
     expect(tools(after(photo, moveStep(photo, 0, 1)))).toEqual([
-      'blur-image',
-      'add-vignette',
+      'layer:blur',
+      'layer:vignette',
     ]);
   });
 
   it('marks slider edits live and merges them by step', () => {
-    const photo = add(frozen(EMPTY), 'blur-image');
+    const photo = add(frozen(EMPTY), 'layer:blur');
     const { id, values } = photo.steps[0];
     const edit = updateStepValues(photo, id, { ...values });
     expect(edit).toMatchObject({ key: `values:${id}`, live: true });
@@ -361,15 +254,15 @@ describe('steps', () => {
   });
 
   it("copies another photo's steps afresh, without the ones that combine photos", () => {
-    let from = add(frozen(EMPTY), 'adjust-colors');
+    let from = add(frozen(EMPTY), 'layer:adjust');
     from = after(
       from,
-      insertStep(from, { toolId: 'collage', index: 0, others: ['x'] }),
+      insertStep(from, { toolId: 'layer:collage', index: 0, others: ['x'] }),
     );
     const copy = after(EMPTY, copySteps(from, 'beach.jpg'));
-    expect(tools(copy)).toEqual(['adjust-colors']);
+    expect(tools(copy)).toEqual(['layer:adjust']);
     expect(copy.steps[0].id).not.toBe(
-      from.steps.find((step) => step.toolId === 'adjust-colors')?.id,
+      from.steps.find((step) => step.toolId === 'layer:adjust')?.id,
     );
     expect(copySteps(from, 'beach.jpg').label).toBe(
       'Copy steps from beach.jpg',
@@ -377,80 +270,40 @@ describe('steps', () => {
   });
 });
 
-describe('recipeSteps', () => {
-  it('saves the steps that are on, layers by name, or only those asked for', () => {
-    let photo = add(EMPTY, 'blur-image');
-    const added = addBoard(photo, {
-      name: 'Title',
-      contents: [{ toolId: 'layer:text' }],
-      others: [],
-    });
-    photo = after(photo, added);
-    // With nothing selected, the next tool goes on top by itself.
-    photo = add({ ...photo, selection: { kind: 'output' } }, 'adjust-colors');
-    photo = after(photo, toggleStep(photo, 0));
-    const [board] = Object.values(photo.groups);
-
-    const all = recipeSteps(photo);
-    expect(all.map((step) => step.toolId)).toEqual([
-      BOARD_TOOL,
-      'layer:text',
-      'adjust-colors',
-    ]);
-    expect(all[1]).toMatchObject({ board: 'Title' });
-    // A group's id names its steps.
-    expect(recipeSteps(photo, [board.id]).map((step) => step.toolId)).toEqual([
-      BOARD_TOOL,
-      'layer:text',
-    ]);
-    const last = photo.steps.at(-1)?.id ?? '';
-    expect(recipeSteps(photo, [last]).map((step) => step.toolId)).toEqual([
-      'adjust-colors',
-    ]);
-  });
-});
-
 describe('what the render worker gets', () => {
-  it('bypasses the steps of a hidden group and dials a look down by strength', () => {
+  it('bypasses the steps of a hidden layer', () => {
     let photo = after(
       EMPTY,
-      applySteps(EMPTY, {
-        steps: [{ toolId: 'adjust-colors', values: { brightness: 40 } }],
-        label: 'Apply Bright',
-        group: { name: 'Bright' },
+      addBoard(EMPTY, {
+        name: 'Bright',
+        contents: [{ toolId: 'layer:adjust', values: { brightness: 40 } }],
         others: [],
       }),
     );
     const [group] = Object.values(photo.groups);
-    const full = jobsOf(photo);
-    expect(full[0].enabled).toBe(true);
-
-    photo = after(photo, setGroupStrength(photo, group.id, 50));
-    expect(photo.groups[group.id].strength).toBe(50);
-    expect(jobsOf(photo)[0].layers).not.toEqual(full[0].layers);
-
+    expect(jobsOf(photo).every((job) => job.enabled)).toBe(true);
     photo = after(photo, toggleGroup(photo, group.id));
-    expect(jobsOf(photo)[0].enabled).toBe(false);
+    expect(jobsOf(photo).every((job) => !job.enabled)).toBe(true);
   });
 });
 
 describe('setToolProp', () => {
   it('adds the tool with the value, then sets it there, as one undo', () => {
     const first = setToolProp(EMPTY, {
-      toolId: 'adjust-colors',
-      path: 'light.brightness',
+      toolId: 'layer:adjust',
+      path: 'layer.brightness',
       value: 10,
       index: 0,
       others: [],
     });
     const added = after(EMPTY, first);
-    expect(added.steps.map((step) => step.toolId)).toEqual(['adjust-colors']);
+    expect(added.steps.map((step) => step.toolId)).toEqual(['layer:adjust']);
     expect(added.steps[0].values.brightness).toBe(10);
     expect(first?.result).toBe(added.steps[0].id);
 
     const next = setToolProp(added, {
-      toolId: 'adjust-colors',
-      path: 'light.brightness',
+      toolId: 'layer:adjust',
+      path: 'layer.brightness',
       value: 25,
       index: 0,
       others: [],
@@ -463,36 +316,6 @@ describe('setToolProp', () => {
     expect(first?.live).toBe(true);
   });
 
-  it('leaves a look’s step of the tool alone: the photo gets its own', () => {
-    const look = after(
-      EMPTY,
-      applySteps(EMPTY, {
-        steps: [{ toolId: 'adjust-colors', values: { contrast: 6 } }],
-        label: 'Apply Pop',
-        group: { name: 'Pop', quick: true },
-        others: [],
-      }),
-    );
-    const photo = after(
-      look,
-      setToolProp(
-        { ...look, selection: { kind: 'source' } },
-        {
-          toolId: 'adjust-colors',
-          path: 'light.brightness',
-          value: 10,
-          index: 1,
-          others: [],
-        },
-      ),
-    );
-    expect(photo.steps).toHaveLength(2);
-    const [inLook, own] = photo.steps;
-    expect(inLook.values.brightness ?? 0).toBe(0);
-    expect(own.groupId).toBeUndefined();
-    expect(own.values.brightness).toBe(10);
-  });
-
   it('keeps what is selected, so the next tool is the photo’s own too', () => {
     const photo = frozen({ ...EMPTY, selection: { kind: 'source' } as const });
     const set = (doc: PhotoDocument, toolId: string, path: string) =>
@@ -501,8 +324,8 @@ describe('setToolProp', () => {
         setToolProp(doc, { toolId, path, value: 10, index: 0, others: [] }),
       );
     const both = set(
-      set(photo, 'adjust-colors', 'light.brightness'),
-      'add-vignette',
+      set(photo, 'layer:adjust', 'layer.brightness'),
+      'layer:vignette',
       'edges.amount',
     );
     expect(both.selection).toEqual({ kind: 'source' });

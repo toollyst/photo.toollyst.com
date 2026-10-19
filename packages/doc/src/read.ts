@@ -1,4 +1,3 @@
-import type { PresetStep } from '@photo/engine';
 import { getTool, toolZone, type Zone } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step, StepGroup } from './document';
@@ -63,27 +62,6 @@ export function zoneSpans(
   return { canvas: [0, start], layer: [start, end], export: [end, count] };
 }
 
-/**
- * The group holding a step at the top: the recipe a layer sits in, or the
- * step's own group. Groups nest one deep: a layer (board) inside a recipe.
- */
-export function outerGroupId(
-  groups: Record<string, StepGroup>,
-  step: Pick<Step, 'groupId'> | undefined,
-): string | undefined {
-  if (!step?.groupId) return undefined;
-  return groups[step.groupId]?.parentId ?? step.groupId;
-}
-
-/** Whether a step is in a group: in it, or on a layer inside it. */
-export const inGroup = (
-  groups: Record<string, StepGroup>,
-  step: Pick<Step, 'groupId'> | undefined,
-  groupId: string,
-) =>
-  !!step?.groupId &&
-  (step.groupId === groupId || groups[step.groupId]?.parentId === groupId);
-
 /** A row in the Layers list: one step, or a group of adjacent steps. */
 export type StepRow =
   | { kind: 'step'; index: number; step: Step }
@@ -91,7 +69,7 @@ export type StepRow =
 
 /**
  * Rows for steps `from` to `to` (exclusive); the whole list by default.
- * Inside a group (`within`), the layers on it are rows of their own.
+ * Inside a group (`within`), each step is a row.
  */
 export function stepRows(
   photo: Steps,
@@ -100,11 +78,7 @@ export function stepRows(
   within?: string,
 ): StepRow[] {
   const keyOf = (step: Step) =>
-    within
-      ? step.groupId === within
-        ? undefined
-        : step.groupId
-      : outerGroupId(photo.groups, step);
+    step.groupId === within ? undefined : step.groupId;
   const rows: StepRow[] = [];
   for (let i = from; i < to; i++) {
     const step = photo.steps[i];
@@ -122,32 +96,15 @@ export function stepRows(
   return rows;
 }
 
-/**
- * First and last step index of a group, or null when it has none. A recipe
- * may have canvas or export steps apart from its layers; the span is its
- * layers when it has any.
- */
+/** First and last step index of a group, or null when it has none. */
 export function groupSpan(
   photo: Steps,
   groupId: string,
 ): { start: number; end: number } | null {
-  const member = (step: Step | undefined) =>
-    inGroup(photo.groups, step, groupId);
-  const members = photo.steps.flatMap((step, index) =>
-    member(step) ? [index] : [],
-  );
-  if (!members.length) return null;
-  const layered = members.find(
-    (index) => stepZone(photo.steps[index]) === 'layer',
-  );
-  const start = layered ?? members[0];
-  const zone = stepZone(photo.steps[start]);
+  const start = photo.steps.findIndex((step) => step.groupId === groupId);
+  if (start < 0) return null;
   let end = start;
-  while (
-    member(photo.steps[end + 1]) &&
-    stepZone(photo.steps[end + 1]) === zone
-  )
-    end++;
+  while (photo.steps[end + 1]?.groupId === groupId) end++;
   return { start, end };
 }
 
@@ -196,16 +153,14 @@ export function boardsFirst(
   return out;
 }
 
-/** Locked on its own, or in a locked layer or recipe: it stays put on the canvas. */
+/** Locked on its own, or in a locked layer: it stays put on the canvas. */
 export function isStepLocked(
   photo: Pick<PhotoDocument, 'groups'>,
   step: Step | undefined,
 ): boolean {
   if (!step) return false;
   if (step.locked) return true;
-  const group = step.groupId ? photo.groups[step.groupId] : undefined;
-  if (group?.locked) return true;
-  return !!(group?.parentId && photo.groups[group.parentId]?.locked);
+  return !!(step.groupId && photo.groups[step.groupId]?.locked);
 }
 
 /** A step runs only when it and its group are both on. */
@@ -214,10 +169,7 @@ export const isStepOn = (
   step: Step,
 ): boolean =>
   step.enabled &&
-  (!step.groupId ||
-    (photo.groups[step.groupId]?.enabled !== false &&
-      photo.groups[photo.groups[step.groupId]?.parentId ?? '']?.enabled !==
-        false));
+  (!step.groupId || photo.groups[step.groupId]?.enabled !== false);
 
 /** Where a new step goes: right after the selected step, else at the end. */
 export function insertionIndex(photo: PhotoDocument): number {
@@ -232,33 +184,4 @@ export function insertionIndex(photo: PhotoDocument): number {
     if (index >= 0) return index + 1;
   }
   return photo.steps.length;
-}
-
-/**
- * The steps of a photo worth saving as a recipe: the ones that are on, or
- * only those `stepIds` names (a group's id names its steps). Recipes are
- * flattened; layers (boards) stay layers, by name.
- */
-export function recipeSteps(
-  photo: PhotoDocument,
-  stepIds?: readonly string[],
-): PresetStep[] {
-  const wanted = stepIds ? new Set(stepIds) : null;
-  return photo.steps
-    .filter(
-      (step) =>
-        isStepOn(photo, step) &&
-        (!wanted ||
-          wanted.has(step.id) ||
-          [...wanted].some((id) => inGroup(photo.groups, step, id))),
-    )
-    .map((step) => {
-      const board = boardOf(photo, step);
-      return {
-        toolId: step.toolId,
-        values: step.values,
-        ...(step.knobs ? { knobs: step.knobs } : {}),
-        ...(board ? { board: board.name } : {}),
-      };
-    });
 }

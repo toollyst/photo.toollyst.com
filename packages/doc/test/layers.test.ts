@@ -39,7 +39,7 @@ describe('addLayer', () => {
 
   it('adds a tool as a layer on its own when no layer is selected', () => {
     const edit = insertStep(EMPTY, {
-      toolId: 'compress-image',
+      toolId: 'layer:encode',
       index: 0,
       others: [],
     });
@@ -50,7 +50,7 @@ describe('addLayer', () => {
       'layer:tone',
     );
     expect(photo.groups).toEqual({});
-    expect(tools(photo)).toEqual(['layer:tone', 'compress-image']);
+    expect(tools(photo)).toEqual(['layer:tone', 'layer:encode']);
   });
 });
 
