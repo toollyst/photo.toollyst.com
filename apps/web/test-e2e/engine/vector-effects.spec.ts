@@ -1,0 +1,215 @@
+import type { Page } from '@playwright/test';
+
+import { expect, test } from '../fixtures';
+import {
+  addLayer,
+  box,
+  type Color,
+  call,
+  decode,
+  type Exported,
+  exported,
+  newCanvas,
+  type Point,
+  photoOf,
+  setValues,
+  start,
+  undo,
+} from './agent';
+
+/*
+ * Illustrator's live effects (Offset Path, Round Corners, Transform with
+ * copies, Roughen …) and Envelope Distort on a shape, as an agent sets them
+ * (set_values with `effects`, `warp`, `warpMesh`), and Expand Appearance
+ * (path_ops "expand"). The canvas and the SVG draw the same bent outline,
+ * as vectors; expanding it changes nothing that shows.
+ */
+
+const green = ([r, g, b]: Color) => g > 150 && r < 90 && b < 90;
+const white = ([r, g, b]: Color) => r > 230 && g > 230 && b > 230;
+
+/** A white 400 × 400 canvas and a green shape (a square from 100 to 300 px); its step id. */
+async function square(page: Page, values: Record<string, unknown> = {}) {
+  await start(page);
+  await newCanvas(page, 400, 400);
+  const data = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#00ff00',
+    placement: box(0.25, 0.25, 0.5, 0.5),
+    ...values,
+  });
+  return data.stepId as string;
+}
+
+/** RGB at `points` of a file. */
+async function colorsOf(page: Page, file: Exported, points: Point[]) {
+  const { pixels } = await decode(page, file, points);
+  return pixels.map((pixel) => pixel.slice(0, 3));
+}
+
+/** The finished picture's and the SVG's colors at `points`, and the SVG's markup. */
+async function everyWay(page: Page, points: Point[]) {
+  const png = await exported(page);
+  const svg = await exported(page, { format: 'svg' });
+  return {
+    canvas: await colorsOf(page, png, points),
+    svg: await colorsOf(page, svg, points),
+    markup: svg.bytes.toString('utf8'),
+  };
+}
+
+/**
+ * Each way's colors at `points`, as green (true) or white (false); the
+ * SVG draws the outline as a path, not a picture of it.
+ */
+async function greens(page: Page, points: Point[]) {
+  const { canvas, svg, markup } = await everyWay(page, points);
+  for (const colors of [...canvas, ...svg]) {
+    expect(green(colors) || white(colors), `${colors}`).toBe(true);
+  }
+  expect(markup).toContain('<path');
+  expect(markup).not.toContain('<image');
+  return { canvas: canvas.map(green), svg: svg.map(green) };
+}
+
+const expand = (page: Page, stepId: string) =>
+  call(page, 'path_ops', {
+    photoId: null,
+    stepId,
+    action: 'expand',
+    distance: null,
+    join: null,
+    tolerance: null,
+  });
+
+test('Offset Path grows the square live, the same on the canvas and in SVG', async ({
+  page,
+}) => {
+  const id = await square(page);
+  // 5% of the 400 px side: 20 px all round, the corners sharp.
+  await setValues(page, id, { effects: [{ type: 'offset', amount: 5 }] });
+  const POINTS: Point[] = [
+    // 4 px past the old left edge: in the grown square.
+    [0.24, 0.5],
+    // Past the grown edge.
+    [0.18, 0.5],
+    // The grown corner, sharp.
+    [0.205, 0.205],
+  ];
+  const seen = await greens(page, POINTS);
+  expect(seen.canvas).toEqual([true, false, true]);
+  expect(seen.svg).toEqual(seen.canvas);
+  // Shrunk instead, the old edge is out of it.
+  await setValues(page, id, { effects: [{ type: 'offset', amount: -5 }] });
+  const shrunk = await greens(page, [
+    [0.27, 0.5],
+    [0.5, 0.5],
+  ]);
+  expect(shrunk.canvas).toEqual([false, true]);
+});
+
+test('Round Corners and Transform with copies, then Expand Appearance draws the same', async ({
+  page,
+}) => {
+  const id = await square(page, { placement: box(0.1, 0.1, 0.2, 0.2) });
+  await setValues(page, id, {
+    effects: [
+      // A 40 px radius: each corner cut back along both sides.
+      { type: 'round', radius: 10 },
+      // Two copies, each 40% of the side (160 px) further right.
+      { type: 'transform', moveX: 40, copies: 2 },
+    ],
+  });
+  const POINTS: Point[] = [
+    // The first square's middle, and its corner rounded away.
+    [0.2, 0.2],
+    [0.105, 0.105],
+    // The copies' middles, and the gaps between.
+    [0.6, 0.2],
+    [0.8, 0.2],
+    [0.4, 0.2],
+  ];
+  const live = await greens(page, POINTS);
+  expect(live.canvas).toEqual([true, false, true, false, false]);
+  // The last copy runs past the canvas: 0.9 to 1.1.
+  const last = await greens(page, [[0.95, 0.2]]);
+  expect(last.canvas).toEqual([true]);
+  expect(live.svg).toEqual(live.canvas);
+
+  const made = await expand(page, id);
+  expect(made).toMatchObject({ changed: true, did: 'Expand appearance' });
+  expect(made.stepIds).toHaveLength(3);
+  const read = await photoOf(page, null, 'layers');
+  expect(JSON.stringify(read)).not.toContain('"effects"');
+  const baked = await greens(page, POINTS);
+  expect(baked.canvas).toEqual(live.canvas);
+  // One undo brings the live effects back.
+  await undo(page);
+  const again = await photoOf(page, null, id);
+  expect(JSON.stringify(again)).toContain('"round"');
+});
+
+test('an envelope bends the square by a style or a mesh, and comes off again', async ({
+  page,
+}) => {
+  const id = await square(page);
+  // Arch: the middle of the top lifted 15% of the box (30 px), the corners not.
+  await setValues(page, id, { warp: 'arch', warpBend: 50 });
+  const ARCH: Point[] = [
+    [0.5, 0.2],
+    [0.26, 0.2],
+    [0.5, 0.5],
+  ];
+  const arched = await greens(page, ARCH);
+  expect(arched.canvas).toEqual([true, false, true]);
+  expect(arched.svg).toEqual(arched.canvas);
+
+  // A mesh of four corners, the bottom right one pulled out to the canvas's.
+  await setValues(page, id, {
+    warp: 'mesh',
+    warpMesh: { columns: 2, rows: 2, points: [0, 0, 1, 0, 0, 1, 1.5, 1.5] },
+  });
+  const MESH: Point[] = [
+    [0.9, 0.9],
+    [0.2, 0.9],
+  ];
+  const meshed = await greens(page, MESH);
+  expect(meshed.canvas).toEqual([true, false]);
+  expect(meshed.svg).toEqual(meshed.canvas);
+
+  // Expanded, a plain path draws it; released instead, the square is back.
+  const before = await everyWay(page, MESH);
+  const made = await expand(page, id);
+  expect(made.stepIds).toEqual([expect.any(String)]);
+  expect((await everyWay(page, MESH)).canvas).toEqual(before.canvas);
+  await undo(page);
+  await setValues(page, id, { warp: 'none' });
+  const released = await everyWay(page, MESH);
+  expect(released.canvas.map(green)).toEqual([false, false]);
+});
+
+test('Roughen and Zig Zag draw the same at any size, as the full picture', async ({
+  page,
+}) => {
+  const id = await square(page, { strokeWidth: 1, stroke: '#00ff00' });
+  await setValues(page, id, {
+    effects: [
+      { type: 'zigzag', size: 3, ridges: 4, points: 'corner' },
+      { type: 'roughen', size: 1, detail: 5, seed: 7 },
+    ],
+  });
+  const POINTS: Point[] = [
+    [0.5, 0.5],
+    [0.05, 0.05],
+  ];
+  const full = await greens(page, POINTS);
+  expect(full.canvas).toEqual([true, false]);
+  // The small export is the same drawing, smaller: the middle and the
+  // corners say the same.
+  const small = await exported(page, { saveFor: 'small' });
+  const shown = await colorsOf(page, small, POINTS);
+  expect(shown.map(green)).toEqual(full.canvas);
+  // Nothing to expand once the effects are off.
+  await setValues(page, id, { effects: [] });
+  expect(await expand(page, id)).toMatchObject({ changed: false });
+});
