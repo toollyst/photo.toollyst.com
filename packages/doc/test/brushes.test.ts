@@ -1,4 +1,5 @@
 import type { Paper } from '@photo/engine';
+import paper from 'paper/dist/paper-core.js';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -131,6 +132,26 @@ describe('a brushed outline', () => {
     expect(edit?.label).toBe('Outline stroke');
     expect(typeof edit?.result).toBe('string');
     expect(after(photo, edit).steps.some((step) => step.id === id)).toBe(false);
+  });
+
+  it('outlines a calligraphic nib as one filled path in its color', async () => {
+    const { photo, id } = brushed({
+      brushType: 'calligraphic',
+      brushAngle: 0,
+      brushRoundness: 20,
+    });
+    const flow = await outlineStrokeFlow(photo, id, {
+      frame: FRAME,
+      paper: async () => paper as unknown as Paper,
+    });
+    if (isFlowProblem(flow)) throw new Error(flow.problem);
+    const edit = flow.make(photo, []);
+    const made = stepOf(after(photo, edit), edit?.result as string);
+    expect(made.values).toMatchObject({ fill: '#ff0000', strokeWidth: 0 });
+    // The nib lies across, a fifth of 50 px thick: a 10 px band, 800 long.
+    const box = made.values.placement as { width: number; height: number };
+    expect(box.width * FRAME.width).toBeGreaterThan(800);
+    expect(box.height * FRAME.height).toBeCloseTo(10, 0);
   });
 
   it('offers Expand appearance on a brushed outline', () => {
