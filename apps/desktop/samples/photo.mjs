@@ -98,6 +98,13 @@ function unpack(result, stem) {
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, Buffer.from(part.data, 'base64'));
       pictures.push(path);
+    } else if (part.type === 'resource') {
+      // An exported file: kept beside the pictures, by its own name.
+      const { blob, text, uri } = part.resource;
+      const path = `${stem}-${uri.split('/').pop()}`;
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, blob ? Buffer.from(blob, 'base64') : text);
+      words.push(`[file: ${path}]`);
     } else if (part.type === 'text') words.push(part.text);
     else words.push(`[${part.type}]`);
   }

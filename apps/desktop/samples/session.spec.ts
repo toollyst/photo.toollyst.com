@@ -41,6 +41,11 @@ test('a recording session', async ({ launch }) => {
   rmSync(stop, { force: true });
 
   const { app, page } = await launch();
+  // Not judged, but shown: what went wrong is part of the record.
+  page.on('console', (message) => {
+    if (message.type() === 'error' || message.type() === 'warning')
+      console.log(`[window ${message.type()}] ${message.text()}`);
+  });
   await answerDialogs(app, { open: [files], save: null });
   const { url, token } = await connectClaudeCode(page, 'Make changes');
   await leaveConnect(page);
