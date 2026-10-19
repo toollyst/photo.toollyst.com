@@ -1,6 +1,7 @@
 import type {
   Area,
   CharacterStyle,
+  ColorSettings,
   Guide,
   ParagraphStyle,
   PerspectiveGrid,
@@ -136,6 +137,12 @@ export type DocumentLayout = {
    * put on in perspective (`attachToPlane`), shown when `visible`.
    */
   perspective?: PerspectiveGrid & { visible: boolean };
+  /**
+   * Color management: the press the picture is separated and proofed for,
+   * the rendering intent and black point compensation, and how the proof
+   * shows it (Photoshop's Color Settings, Proof Setup and Proof Colors).
+   */
+  color?: ColorSettings;
 };
 
 /** A color by name (Illustrator's swatches); a global one, changed, changes what follows it. */

@@ -25,7 +25,7 @@ const layoutOf = (photo: PhotoDocument): DocumentLayout => photo.layout ?? {};
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
 /** The document with its layout changed, as an edit. */
-function withLayout<R>(
+export function withLayout<R>(
   photo: PhotoDocument,
   label: string,
   layout: DocumentLayout,

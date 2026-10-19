@@ -1,0 +1,56 @@
+import { describe, expect, test } from 'vitest';
+
+import {
+  colorSettings,
+  readDocument,
+  savedDocument,
+  setColorSettings,
+} from '../src';
+import { after, EMPTY } from './fixtures';
+
+describe('color settings', () => {
+  test('set, merged, put back to defaults, one undo each', () => {
+    const set = setColorSettings(EMPTY, {
+      cmyk: { blackGeneration: 'heavy', totalLimit: 320 },
+      intent: 'perceptual',
+      proof: { paper: true },
+    });
+    const photo = after(EMPTY, set);
+    expect(colorSettings(photo)).toEqual({
+      cmyk: { blackGeneration: 'heavy', totalLimit: 320 },
+      intent: 'perceptual',
+      proof: { paper: true },
+    });
+    const merged = after(
+      photo,
+      setColorSettings(photo, { cmyk: { totalLimit: null, dotGain: 15 } }),
+    );
+    expect(colorSettings(merged).cmyk).toEqual({
+      blackGeneration: 'heavy',
+      dotGain: 15,
+    });
+    const cleared = after(
+      merged,
+      setColorSettings(merged, { cmyk: null, intent: null, proof: null }),
+    );
+    expect(cleared.layout?.color).toBeUndefined();
+    expect(setColorSettings(cleared, { proof: null })).toBeNull();
+  });
+
+  test('kept in the document file, out of range values held to range', () => {
+    const photo = after(
+      EMPTY,
+      setColorSettings(EMPTY, { cmyk: { dotGain: 25 }, blackPoint: false }),
+    );
+    const read = readDocument(savedDocument(photo));
+    expect(colorSettings(read)).toEqual({
+      cmyk: { dotGain: 25 },
+      blackPoint: false,
+    });
+    const odd = readDocument({
+      ...savedDocument(photo),
+      layout: { color: { cmyk: { totalLimit: 999 }, intent: 'nope' } },
+    } as never);
+    expect(colorSettings(odd)).toEqual({ cmyk: { totalLimit: 400 } });
+  });
+});

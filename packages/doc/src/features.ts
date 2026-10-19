@@ -305,6 +305,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'color-settings',
+    name: 'Color settings',
+    description:
+      'The press the picture is separated and proofed for (inks, dot gain, black generation, ink limits), the rendering intent, and how the proof shows the paper and the ink.',
+    on: 'photo',
+    group: 'canvas',
+    use: 'bar',
+  },
+  {
     id: 'add-artboard',
     name: 'Add artboard',
     description:

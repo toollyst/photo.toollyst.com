@@ -1,5 +1,6 @@
 import {
   CHARACTER_KEYS,
+  colorSettingsOf,
   isUnit,
   normalizeArea,
   PARAGRAPH_KEYS,
@@ -220,7 +221,14 @@ export function layoutOf(kept: unknown): DocumentLayout {
     ...(isUnit(kept.units) && kept.units !== 'px' ? { units: kept.units } : {}),
     ...(finite(ppi) && ppi > 0 ? { ppi } : {}),
     ...perspectiveOf(kept.perspective),
+    ...colorOf(kept.color),
   };
+}
+
+/** Color settings as kept, when any read. */
+function colorOf(kept: unknown): Pick<DocumentLayout, 'color'> {
+  const color = colorSettingsOf(kept);
+  return color ? { color } : {};
 }
 
 /** A perspective grid as kept, when it reads. */

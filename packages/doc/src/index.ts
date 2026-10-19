@@ -102,6 +102,7 @@ export {
   maskStepOf,
   releaseClip,
 } from './clip';
+export { type ColorChange, colorSettings, setColorSettings } from './color';
 export {
   applyComp,
   type CompUses,
