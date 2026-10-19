@@ -33,7 +33,7 @@
 | 언어 | `locale` | `ko` | 언어 세트(데이터) |
 | 조립 | `distribution` | | `-web`, `-desktop`: 패널·플랫폼·광고·분석을 고르는 곳 |
 | 앱 | `apps/web`, `apps/desktop` | | 라우트와 Electron 껍데기(`@photo/web`, `@photo/desktop`) |
-| 시험 | `test` | `assets`, `locale`, `engine`, `director` | 시험만 쓰는 도우미와 여러 패키지를 맞대는 시험 |
+| 시험 | `test` | `assets`, `locale`, `director` | 시험만 쓰는 도우미와 여러 패키지를 맞대는 시험 |
 
 ## 2. 의존 규칙
 
@@ -47,15 +47,15 @@
 - **여러 패키지를 잇는 시험은 `test-<도메인>`에 모읍니다**(층의 맨 위: 무엇에든 기댈 수 있고, 아무도 일반 의존으로 기대지 않음). 그래서 turbo가 시험이 무엇에 달렸는지 알고, 캐시가 맞습니다.
   - `test-locale`: 코드의 모든 화면 글과 카탈로그에 한국어가 있는지(전에는 `locale-ko`의 시험이 모든 패키지의 `src`를 읽었는데 그것을 적지 않아, 에디터 글을 바꿔도 그 시험이 캐시에서 통과했음).
   - `test-director`: Claude Desktop 확장의 다리를 실제 HTTP 서버에 붙여 봄(`director-mcp-claude`는 의존이 없어야 해서 자기 시험이 서버를 쓸 수 없음).
-  - `test-engine`: 엔진의 동작을 브라우저에서(에이전트가 되어 도구를 부르고 숫자·픽셀로 봄; 지금 `apps/web/test-e2e/engine/`). 사이트·Next 빌드 없이 작은 페이지에서.
-  - `test-assets`: 코드로 만드는 시험 그림(PNG·JPEG·HEIC·EXIF 등), 웹·desktop E2E와 `test-engine`이 같이 씀.
+  - `test-assets`: 코드로 만드는 시험 그림(PNG·JPEG·HEIC·EXIF 등), 웹·desktop E2E가 같이 씀.
 - 화면의 E2E는 그 앱에 남습니다(`apps/web/test-e2e`: 홈·편집기·샘플·사이트, `apps/desktop/test-e2e`: 창·메뉴·파일·에이전트 연결).
+- 엔진의 동작(에이전트가 되어 도구를 부르고 숫자·픽셀로 봄)은 `apps/web/test-e2e/engine/`의 Playwright 프로젝트 `engine`입니다. 따로 패키지와 작은 페이지(`test-engine`)를 두려 했지만 Next 빌드는 9–16 s라 아끼는 것이 적고, 배포와 다른 번들 하나를 더 관리해야 해서 프로젝트로만 나눴습니다(사용자, 2026-10-19). 화면 요소를 하나도 건드리지 않습니다.
 
 ## 4. 시험 속도
 
 - **바꾼 범위만, 끝에 전체**(사용자, 2026-10-19): 변경마다 영향받는 패키지의 시험만(`pnpm test:affected` = `turbo run test --affected`, E2E는 바뀐 화면·엔진의 것). 사이클·단계가 끝날 때 `pnpm verify`와 웹·desktop E2E 전체를 한 번.
 - 시험은 다른 패키지의 typecheck를 기다리지 않습니다(`turbo.json`의 `test`에 `^typecheck` 없음). typecheck는 따로 돌고 `verify`가 둘 다 봅니다.
-- 엔진 변경은 `test-engine`만, 화면 변경은 그 앱의 E2E만 다시 돕니다(turbo가 의존으로 앎).
+- 웹 E2E는 둘로 돕니다: `pnpm test:e2e:engine`(엔진 스펙 154개)과 `pnpm test:e2e:screens`(화면 119개: desktop·mobile·tablet 프로젝트). 화면만 바꿨으면 screens, 엔진·문서·도구만 바꿨으면 둘 다(화면도 엔진 위에 있음). turbo는 둘을 나누지 못하므로(둘 다 `@photo/web`) 고르는 것은 사람입니다.
 - 잰 시간은 §5에 적고, 늘어나면 까닭을 봅니다(조용한 때 재기: 기계가 바쁘면 2–3배).
 
 ## 5. 잰 것
@@ -68,6 +68,9 @@
 | 2026-10-19 | 단위 시험 전부, `^typecheck` 기다림 | 24 s | load 33–67, 캐시 끔 |
 | 2026-10-19 | 단위 시험 전부, 기다리지 않음 | 13 s | load 45, 캐시 끔 |
 | 2026-10-19 | `doc` 하나 바꾼 뒤 `pnpm test:affected`(11 패키지) | 4 s | load 45 |
+| 2026-10-19 | 웹 E2E 빌드(Next, E2E 값) | 16 s 처음, 9 s `.next` 캐시 | load 40 |
+| 2026-10-19 | `pnpm test:e2e:engine`(154, workers 4) | 58 s(빌드 포함 93 s) | load 30–55 |
+| 2026-10-19 | `pnpm test:e2e:screens`(119, workers 4) | 1.6 min(빌드 포함 106 s) | load 55 |
 
 ## 6. 바꾸는 순서
 
@@ -75,4 +78,4 @@
 2. `scripts/check-packages.mjs`와 그 시험, `pnpm verify`에. 아직 고치지 않은 것은 예외 목록에 두고 고치면 지움.
 3. `test-locale`, `test-director`, `test-assets`; 웹 E2E는 `@photo/engine/testing`으로.
 4. `test`의 `^typecheck`를 떼고 잼, `test:affected`.
-5. `test-engine`(엔진 스펙을 작은 페이지로 옮김)과 잼.
+5. 엔진 스펙을 Playwright 프로젝트 `engine`으로 나누고 잼(`test-engine` 패키지 대신, 위 §3).

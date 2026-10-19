@@ -27,7 +27,7 @@ export const AREAS = {
   site: [],
   locale: ['ko'],
   distribution: [],
-  test: ['assets', 'locale', 'engine', 'director'],
+  test: ['assets', 'locale', 'director'],
 };
 
 /** The words that name an implementation of the package before it. */
