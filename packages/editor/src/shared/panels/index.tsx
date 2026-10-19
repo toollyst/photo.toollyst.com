@@ -15,7 +15,7 @@ import type { KeyGroup, SettingsSection } from '../settings';
 export type PlaceProps = {
   /** The Home screen; `content` is the route's own (the web's site text). */
   home: { content: ReactNode };
-  /** Home's top: the orb and the two ways in (desktop), the site's heading (web). */
+  /** Home's top: the AI's orb and Start with AI (desktop), the way to the Mac app (web). */
   'home-hero': Record<never, never>;
   /** The editor for the open photo. */
   editor: { photoId: string };

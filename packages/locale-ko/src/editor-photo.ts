@@ -145,10 +145,6 @@ export const editorPhoto: Messages = {
   'They are larger than {device} can edit, so they are edited and saved at the largest size it can.':
     '{device}에서 편집할 수 있는 크기보다 커서, 가능한 가장 큰 크기로 편집하고 저장합니다.',
 
-  // features/photo-history
-  'Couldn’t save': '저장 실패',
-  Saved: '저장됨',
-
   // features/download-image
   'Couldn’t download': '다운로드하지 못했습니다',
   'Couldn’t make the ZIP': 'ZIP을 만들지 못했습니다',
