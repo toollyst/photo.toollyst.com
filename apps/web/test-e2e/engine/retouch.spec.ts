@@ -48,7 +48,14 @@ const retouch = (page: Page, args: Record<string, unknown>) =>
   callTool(
     page,
     'retouch',
-    { photoId: null, strokes: null, box: null, stepId: null, ...args },
+    {
+      photoId: null,
+      strokes: null,
+      box: null,
+      by: null,
+      stepId: null,
+      ...args,
+    },
     'auto',
   );
 
