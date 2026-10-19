@@ -155,11 +155,11 @@ export function reduceNoise(
     // keeps finer changes as edges.
     const radius = Math.max(
       1,
-      Math.round(short * (0.001 + (luminance / 100) * 0.004)),
+      Math.round(short * (0.002 + (luminance / 100) * 0.01)),
     );
     const strength = luminance / 100;
     const eps =
-      (0.0004 + (1 - settings.luminanceDetail / 100) * 0.01) *
+      (0.001 + (1 - settings.luminanceDetail / 100) * 0.03) *
       strength *
       strength;
     const [smooth] = guidedFilter(y, [y], width, height, radius, eps);
