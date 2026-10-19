@@ -8,6 +8,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import { placedOf } from './align';
+import { takesAppearance } from './appearance';
 import { artboardsOf } from './artboards';
 import { canBake } from './bake';
 import { clippedBy } from './clip';
@@ -447,6 +448,17 @@ const EDITS: readonly Feature[] = [
     use: 'edit',
     applies: (photo, targets) =>
       canBake(photo, { kind: 'rasterize', id: layerId(targets) }),
+  },
+  {
+    id: 'appearance',
+    name: 'Appearance',
+    description:
+      'More fills and outlines on a shape or text, each with its own paint, opacity and blend mode.',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+    applies: (photo, { layer }) =>
+      !!layer && takesAppearance(stepOf(photo, layer.stepId)),
   },
   {
     id: 'clip',

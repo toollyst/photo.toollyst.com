@@ -13,6 +13,7 @@ import {
   type Rect,
   type Size,
   type Stroke,
+  scaleAppearance,
   stableStringify,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -104,6 +105,11 @@ export function reframeValue(
         };
       });
     }
+    case 'appearance':
+      // Widths and moves in % of the shorter side; a text's are of its size.
+      return spec.of
+        ? scaleAppearance(value, lengthScale(how, spec.of))
+        : value;
     case 'path':
       return spec.whole
         ? mapPath(value as PathData, (p: PathXY) => point(how, p.x, p.y))

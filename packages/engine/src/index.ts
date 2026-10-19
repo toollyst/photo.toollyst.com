@@ -21,6 +21,7 @@ export {
   APPEARANCE_PAINTS,
   APPEARANCE_TYPES,
   type AppearanceEntry,
+  type AppearanceType,
   appearanceStack,
   ENTRY_DEFAULTS,
   MAX_APPEARANCE,

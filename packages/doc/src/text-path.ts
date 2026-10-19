@@ -6,6 +6,7 @@ import {
   materialize,
   type PathData,
   type Size,
+  scaleAppearance,
   type TextOutline,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -53,7 +54,7 @@ export const pathFits = (path: PathData) =>
  * shapes): `outline` is its outlines in `frame` (pixels of the picture the
  * layers draw on), from `textOutline`. The path is filled with the text's
  * color and outlined with its outline, in the text's place and turn, with
- * its opacity, blend and mask; a box behind the text becomes a rounded
+ * its appearance, opacity, blend and mask; a box behind the text becomes a rounded
  * rectangle under it. A shadow has no shape and is left out. One undo; the
  * result is the path's id. Null when the step is not text, or the letters
  * are more than a path holds.
@@ -84,6 +85,12 @@ export function convertTextToPath(
         )
       : 0,
     ...(stroked ? { stroke: props.outline } : {}),
+    // Its more fills and outlines, from % of the font size to % of the
+    // shorter side; over the edge and one width, as text strokes them.
+    appearance: scaleAppearance(props.appearance, outline.px / short).map(
+      ({ align: _align, profile: _profile, widths: _widths, ...entry }) =>
+        entry,
+    ),
   };
   const path = replaceStep(step, PATH_TOOL, values);
   const made: Step[] = [path];
