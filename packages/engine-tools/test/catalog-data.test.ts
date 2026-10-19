@@ -1,7 +1,7 @@
 import { getLayerSpec, layerSchema, normalizeValue } from '@photo/engine';
 import { describe, expect, test } from 'vitest';
 
-import { LOOK_CATEGORIES, presets, textPresets } from '../src';
+import { textPresets } from '../src';
 
 describe('text presets', () => {
   const spec = getLayerSpec('text');
@@ -27,14 +27,5 @@ describe('text presets', () => {
     for (const preset of textPresets) {
       expect(preset.values.position).toBe('free');
     }
-  });
-});
-
-describe('look categories', () => {
-  test('every category a recipe names is listed', () => {
-    const known = new Set(LOOK_CATEGORIES.map((category) => category.id));
-    const named = presets.flatMap((preset) => preset.categories ?? []);
-    expect(named.length).toBeGreaterThan(0);
-    expect(named.filter((id) => !known.has(id))).toEqual([]);
   });
 });

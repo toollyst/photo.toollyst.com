@@ -7,9 +7,8 @@ const LAYER_TOOL_PREFIX = 'layer:';
 const cache = new Map<string, AnyTool>();
 
 /**
- * A raw engine layer as a tool whose form is every prop: a manual layer. Its
- * step is `{ toolId: 'layer:<kind>', values: <props> }`. People add them from
- * the Steps window, and lab mode lists them all to assemble new tools from.
+ * An engine layer as a step's form, every prop a field. Its step is
+ * `{ toolId: 'layer:<kind>', values: <props> }`.
  */
 export function layerTool(
   kind: string,
@@ -26,17 +25,14 @@ export function layerTool(
   }
   const tool: AnyTool = {
     id: `${LAYER_TOOL_PREFIX}${kind}`,
-    slug: `layer-${kind}`,
     name: look.name ?? spec.label,
     description: spec.description,
-    category: 'edit',
     icon,
     layers: [{ id: 'layer', kind }],
     fields,
     summarize:
       look.summarize ??
       ((_values, t) => t('{label} layer', { label: t(spec.label) })),
-    lab: true,
   };
   cache.set(kind, tool);
   return tool;

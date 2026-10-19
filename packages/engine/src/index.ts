@@ -215,7 +215,6 @@ export {
 export { REGION_PROPS } from './layers/region';
 export { type ResizeProps, resizeTarget } from './layers/resize/spec';
 export { shapePath } from './layers/shape/to-path';
-export { atStrength, isLookOnly } from './layers/strength';
 export {
   type GlowStyle,
   isStyled,
@@ -333,16 +332,11 @@ export {
   type AnyTool,
   type BoundField,
   type ComputedField,
-  definePreset,
   defineTool,
   type FormValues,
   type Knob,
   type Knobs,
   type LayerTemplate,
-  type PresetDefinition,
-  type PresetStep,
-  TOOL_CATEGORIES,
-  type ToolCategory,
   type ToolDefinition,
   type ToolField,
   type ToolRequest,

@@ -2,7 +2,7 @@
   "name": "@photo/engine-tools",
   "version": "0.0.0",
   "private": true,
-  "description": "Tool request forms: one folder per tool, each a request form over @photo/engine; presets and ready-made layers.",
+  "description": "The engine layers as steps people and agents add: their names, icons, summaries and the add menu.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
