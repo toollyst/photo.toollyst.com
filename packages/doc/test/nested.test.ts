@@ -192,6 +192,16 @@ describe('layers in layers', () => {
     expect(groupOf(outerGone, ids.square)).toBeUndefined();
   });
 
+  it('puts one thing among others on a layer on a layer in it; one alone stays', () => {
+    const { photo, outer, ids } = nested();
+    const done = after(photo, groupIntoBoard(photo, [ids.square], 'Own'));
+    const own = Object.values(done.groups).find((g) => g.name === 'Own');
+    expect(own?.parent).toBe(outer);
+    expect(groupOf(done, ids.square)).toBe(own?.id);
+    // Alone on its layer: that layer is already its group.
+    expect(groupIntoBoard(done, [ids.square], 'Again')).toBeNull();
+  });
+
   it('groups layers into a new layer, as layers in it', () => {
     const { photo, outer, top } = nested();
     const done = after(photo, groupIntoBoard(photo, [outer, top], 'Both'));

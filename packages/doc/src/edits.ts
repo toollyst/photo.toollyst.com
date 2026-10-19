@@ -310,12 +310,19 @@ export function groupIntoBoard(
   );
   if (!picked.size) return null;
   const first = photo.steps.find((step) => picked.has(step.id));
-  // One step already alone on a layer: that layer is the group.
+  // One step already alone on a layer: that layer is the group. One among
+  // others on a layer goes on a layer in it.
   if (
     !outer.length &&
     picked.size === 1 &&
     first?.groupId &&
-    photo.groups[first.groupId]?.board
+    photo.groups[first.groupId]?.board &&
+    !photo.steps.some(
+      (step) =>
+        step !== first &&
+        inGroup(photo, step, first.groupId as string) &&
+        !(step.toolId === BOARD_TOOL && step.groupId === first.groupId),
+    )
   ) {
     return null;
   }
