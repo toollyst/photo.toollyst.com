@@ -59,3 +59,30 @@ test('the bar floats beside the selection, and the popovers fit', async ({
     await dock.getByRole('button', { name, exact: true }).click();
   }
 });
+
+test('All settings opens in place without covering the bar or the dock', async ({
+  page,
+}) => {
+  const { selectionBar, dock } = ui(page);
+  await page.keyboard.press('t');
+  await selectionBar.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'All settings' }).click();
+  const panel = page.getByRole('dialog', { name: 'Text' });
+  await expect(panel).toBeVisible();
+  await expect.poll(async () => (await panel.boundingBox())?.width).toBe(360);
+  const [box, bar, tools] = await Promise.all([
+    panel.boundingBox(),
+    selectionBar.boundingBox(),
+    dock.boundingBox(),
+  ]);
+  if (!box || !bar || !tools) throw new Error('not laid out');
+  const apart =
+    box.x >= bar.x + bar.width ||
+    bar.x >= box.x + box.width ||
+    box.y >= bar.y + bar.height ||
+    bar.y >= box.y + box.height;
+  expect(apart).toBe(true);
+  expect(box.y + box.height).toBeLessThanOrEqual(tools.y);
+  expect(box.height).toBeGreaterThan(200);
+  await expectNoCutText(page, 'All settings');
+});

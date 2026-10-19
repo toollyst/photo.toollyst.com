@@ -18,7 +18,8 @@ const WANTED = 560;
  * Where a panel opens in place. `item`: beside what is selected and its
  * bar (its parent is the item's box on the photo), on the right, else the
  * left; when the bar is too wide for that, beside the item alone and above
- * or below the bar; else as near as the stage allows. Level with the
+ * or below the bar; on a narrow stage, over or under the item and its bar;
+ * else as near as the stage allows. Level with the
  * item's top, or higher to be tall enough, never past the dock. `above`: over its parent,
  * the bar, up to the stage's top.
  */
@@ -99,6 +100,28 @@ function placeOf(at: Place, panel: HTMLElement): CSSProperties {
       maxHeight: span.bottom - top,
     };
   };
+  // Too narrow for either: over or under the item and its bar, whichever
+  // has more room, in line with them.
+  const stacked = (): CSSProperties | null => {
+    const upper = Math.min(parent.top, bar?.top ?? parent.top) - GAP;
+    const lower = Math.max(parent.bottom, bar?.bottom ?? parent.bottom) + GAP;
+    const middle = (clear.left + clear.right) / 2 - width / 2;
+    const left = Math.min(Math.max(middle, room.left), room.right - width);
+    if (room.bottom - lower >= upper - room.top) {
+      if (room.bottom - lower < LEAST) return null;
+      return {
+        left: left - parent.left,
+        top: lower - parent.top,
+        maxHeight: Math.min(WANTED, room.bottom - lower),
+      };
+    }
+    if (upper - room.top < LEAST) return null;
+    return {
+      left: left - parent.left,
+      bottom: parent.bottom - upper,
+      maxHeight: Math.min(WANTED, upper - room.top),
+    };
+  };
   const top = Math.max(
     room.top,
     Math.min(
@@ -108,7 +131,8 @@ function placeOf(at: Place, panel: HTMLElement): CSSProperties {
   );
   return (
     beside(clear, room) ??
-    beside(parent, band) ?? {
+    beside(parent, band) ??
+    stacked() ?? {
       left: Math.max(room.left, room.right - width) - parent.left,
       top: top - parent.top,
       maxHeight: Math.max(LEAST, room.bottom - top),
