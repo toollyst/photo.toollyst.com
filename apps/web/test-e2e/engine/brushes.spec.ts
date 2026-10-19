@@ -301,6 +301,9 @@ test('Expand Appearance bakes the copies into paths that draw the same, one undo
     distance: null,
     join: null,
     tolerance: null,
+    columns: null,
+    rows: null,
+    highlight: null,
   });
   expect(made).toMatchObject({ changed: true, did: 'Expand appearance' });
   // Nine copies, from 40 to 360 px, the open line gone.

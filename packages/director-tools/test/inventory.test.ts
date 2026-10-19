@@ -203,6 +203,11 @@ const CAPABILITIES: {
     names: ['"expand"', 'live effects'],
   },
   {
+    what: 'Create Gradient Mesh on a shape or path, its points then set as values',
+    tool: 'path_ops',
+    names: ['"mesh"', 'highlight', 'rows'],
+  },
+  {
     what: 'move, scale and turn several together',
     tool: 'transform',
     names: ['to', 'by', 'scale', 'rotate'],

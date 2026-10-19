@@ -504,6 +504,15 @@ const EDITS: readonly Feature[] = [
     applies: (photo, { shape }) =>
       hasLiveOutline(stepOf(photo, shape)) || isBrushed(stepOf(photo, shape)),
   },
+  {
+    id: 'create-gradient-mesh',
+    name: 'Create gradient mesh',
+    description:
+      'A mesh of its color over it, clipped by it: points to color and move, the colors flowing between them.',
+    on: 'shape',
+    group: 'path',
+    use: 'edit',
+  },
   // A layer.
   {
     id: 'merge-down',

@@ -341,7 +341,7 @@ export function libraryTools(deps: Library & Editing & RecentWorks): Tool[] {
     }),
     tool({
       name: 'collection',
-      title: 'Make and change a collection',
+      title: 'Collections',
       description:
         'Collections of photos, as Lightroom’s. "create" one of workIds, or smart with a filter; "rename"; "remove" (its photos stay); "add" and "take_out" workIds (not a smart one); "set_filter" of a smart one. Done at once. Returns the collection.',
       scope: 'propose',

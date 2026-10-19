@@ -91,6 +91,9 @@ export const features: Messages = {
   'Expand appearance': '모양 확장',
   'Its live effects, envelope and brush as plain paths.':
     '라이브 효과, 둘러싸기, 브러시를 그대로 그린 일반 패스로 바꿉니다.',
+  'Create gradient mesh': '그라데이션 메시 만들기',
+  'A mesh of its color over it, clipped by it: points to color and move, the colors flowing between them.':
+    '그 색의 메시를 위에 얹고 그 모양으로 자릅니다. 점마다 색을 정하고 옮기면 그 사이로 색이 이어집니다.',
   'Envelope distort': '둘러싸기 왜곡',
   'Bends a shape, path or text as a whole, by a style or a mesh; it stays editable.':
     '도형, 패스, 텍스트 전체를 스타일이나 메시로 휩니다. 그대로 고칠 수 있습니다.',

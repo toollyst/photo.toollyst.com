@@ -275,7 +275,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
     }),
     tool({
       name: 'channels',
-      title: 'Saved selections (alpha channels)',
+      title: 'Alpha channels',
       description:
         'Select › Save and Load Selection: save the selection as a channel (name) or into one (id, how), load one as the selection or into it (how), rename or delete it. get_photo lists the channels.',
       scope: 'propose',

@@ -76,7 +76,7 @@ export const createModelsProvider = (deps: ModelsDeps): Provider => ({
     }),
     tool({
       name: 'manage_model',
-      title: 'Download, update or remove a model',
+      title: 'Manage a model',
       description:
         'Keeps an item’s model on this device: "download" it now, "update" to the item’s newer model (then the older one is removed), or "remove" it to free space (it downloads again when next used). Returns the item’s state.',
       scope: 'write',

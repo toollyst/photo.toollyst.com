@@ -132,9 +132,7 @@ test('a word larger and another red, on one baseline', async ({ page }) => {
   const height = (ink: Ink | null) => (ink ? ink.bottom - ink.top : 0);
   expect(height(big)).toBeGreaterThan(height(plain) * 2.5);
   expect(red.count).toBeGreaterThan(20);
-  expect(Math.abs((red.box?.bottom ?? 0) - (big?.bottom ?? 0))).toBeLessThan(
-    6,
-  );
+  expect(Math.abs((red.box?.bottom ?? 0) - (big?.bottom ?? 0))).toBeLessThan(6);
   // "red" sits right of the big word.
   expect(red.box?.left ?? 0).toBeGreaterThan(200);
 

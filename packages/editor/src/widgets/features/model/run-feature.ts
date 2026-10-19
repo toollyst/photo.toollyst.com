@@ -15,6 +15,7 @@ import {
   type CompUses,
   canvasSize,
   changeComp,
+  createGradientMesh,
   distortStep,
   type EffectsChange,
   editArtboard,
@@ -29,6 +30,7 @@ import {
   isLiquifyStep,
   LIQUIFY_TOOL,
   layoutGuides,
+  type MeshHighlight,
   moveGuide,
   type OffsetSettings,
   type PathPointEdit,
@@ -206,6 +208,10 @@ export type FeatureInputs = {
   /** What changes in the selected shape's or path's live effects. */
   'live-effects': EffectsChange;
   'expand-appearance': undefined;
+  /** Points across and down (4 by default), and a white highlight to the middle or the edges. */
+  'create-gradient-mesh':
+    | { columns?: number; rows?: number; highlight?: MeshHighlight }
+    | undefined;
   'merge-down': undefined;
   /** A comp made, brought back, changed (or updated from now) or taken away. */
   'layer-comps':
@@ -415,6 +421,12 @@ const RUNNERS: Runners = {
     changeEffects(context.photo.id, stepOf(context, 'shape'), change),
   'expand-appearance': (context) =>
     expandShape(context.photo.id, stepOf(context, 'shape')),
+  'create-gradient-mesh': (context, settings) => {
+    const shape = stepOf(context, 'shape');
+    return edit(context.photo.id, (now) =>
+      createGradientMesh(now, shape, settings ?? {}),
+    );
+  },
   'layer-comps': ({ photo }, input) =>
     edit(photo.id, (now) => {
       if ('save' in input) return saveComp(now, input.save);

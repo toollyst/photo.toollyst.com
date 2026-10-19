@@ -7,6 +7,10 @@ import { connectAgent } from './connect';
 const steps = (window: MemoryWindow, photoId = 'beach.jpg') =>
   (window.drafts.get(photoId) ?? window.committed.get(photoId))?.steps ?? [];
 
+/** A step of the open photo, by id. */
+const stepOf = (window: MemoryWindow, id: unknown) =>
+  steps(window).find((step) => step.id === id);
+
 const LINE = [
   {
     closed: false,
@@ -222,6 +226,9 @@ describe('path operations', () => {
     distance: null,
     join: null,
     tolerance: null,
+    columns: null,
+    rows: null,
+    highlight: null,
     ...more,
   });
 
@@ -300,6 +307,27 @@ describe('path operations', () => {
     await expect(
       call('path_ops', ops(id, { action: 'outline_stroke' })),
     ).rejects.toThrow(/not a shape or path this works on/);
+  });
+
+  test('mesh puts a gradient mesh of its fill over a shape, clipped by it', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const id = await square(call);
+    const made = await call(
+      'path_ops',
+      ops(id, {
+        action: 'mesh',
+        columns: 3,
+        rows: 3,
+        highlight: { to: 'center', amount: 100 },
+      }),
+    );
+    const mesh = stepOf(window, made.data.stepId);
+    expect(mesh?.toolId).toBe('layer:gradient-mesh');
+    expect(
+      (mesh?.values.mesh as { colors: string[] } | undefined)?.colors[4],
+    ).toBe('#ffffff');
+    expect(stepOf(window, id)?.enabled).toBe(false);
   });
 
   test('combine_shapes divides into pieces, their ids returned', async () => {

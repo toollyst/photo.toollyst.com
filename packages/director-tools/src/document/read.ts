@@ -151,6 +151,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'smooth-path': 'path_ops',
   'live-effects': 'set_values',
   'expand-appearance': 'path_ops',
+  'create-gradient-mesh': 'path_ops',
   'envelope-distort': 'set_values',
   'merge-down': 'layer',
   rasterize: 'layer',

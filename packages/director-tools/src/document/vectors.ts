@@ -15,6 +15,7 @@ import {
 import {
   blendSteps,
   combineFlow,
+  createGradientMesh,
   type Edit,
   editPathPoints,
   expandAppearance,
@@ -196,7 +197,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'path_ops',
       title: 'Path operations',
       description:
-        'Illustrator’s Object › Path on one shape or path: "outline_stroke" makes its outline (ends, corners, dashes, arrowheads) a filled path of its own above it, the shape keeping its fill (an unfilled one is replaced); "offset" a copy grown (distance > 0) or shrunk all round, under it; "simplify" refits it with fewer points within the tolerance; "smooth" makes every point smooth; "expand" bakes its live effects, warp and brush (values effects, warp, brushType) into plain paths, one per copy. A shape becomes a path in its box. Returns the path’s stepId (expand: stepIds).',
+        'Illustrator’s Object › Path on one shape or path: "outline_stroke" makes its outline (ends, corners, dashes, arrowheads) a filled path of its own above it, the shape keeping its fill (an unfilled one is replaced); "offset" a copy grown (distance > 0) or shrunk all round, under it; "simplify" refits it with fewer points within the tolerance; "smooth" makes every point smooth; "expand" bakes its live effects, warp and brush (values effects, warp, brushType) into plain paths, one per copy; "mesh" (Create Gradient Mesh) puts a gradient mesh of its fill over it, clipped by it (`columns` × `rows` points, `highlight` white to the center or edge), its points and colors then set_values’ mesh. A shape becomes a path in its box. Returns the path’s stepId (expand: stepIds; mesh: the mesh’s).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -204,7 +205,14 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
           photoId: PhotoId,
           stepId: z.string().min(1).describe('A shape or path layer.'),
           action: z
-            .enum(['outline_stroke', 'offset', 'simplify', 'smooth', 'expand'])
+            .enum([
+              'outline_stroke',
+              'offset',
+              'simplify',
+              'smooth',
+              'expand',
+              'mesh',
+            ])
             .describe('What to do.'),
           distance: z
             .number()
@@ -222,13 +230,52 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             .max(10)
             .nullable()
             .describe('simplify: % of the shorter side; null: 0.2.'),
+          columns: z.number().int().min(2).max(16).nullable(),
+          rows: z
+            .number()
+            .int()
+            .min(2)
+            .max(16)
+            .nullable()
+            .describe('mesh: points down; null: 4 (columns too).'),
+          highlight: z
+            .object({
+              to: z.enum(['center', 'edge']),
+              amount: z.number().min(0).max(100),
+            })
+            .nullable()
+            .describe('mesh: white toward the center or the edges.'),
         })
         .describe('The shape, and what to do.'),
       run: async (
-        { photoId, stepId, action, distance, join, tolerance },
+        {
+          photoId,
+          stepId,
+          action,
+          distance,
+          join,
+          tolerance,
+          columns,
+          rows,
+          highlight,
+        },
         context,
       ) => {
         const { photo } = photoOf(deps, context, photoId);
+        if (action === 'mesh') {
+          return edit(
+            context,
+            photo.id,
+            (now) =>
+              createGradientMesh(now, stepId, {
+                columns: columns ?? undefined,
+                rows: rows ?? undefined,
+                highlight: highlight ?? undefined,
+              }),
+            (_after, made) => ({ stepId: made.result }),
+            { unchanged: `No gradient mesh: ${stepId} is no shape or path.` },
+          );
+        }
         if (action === 'expand') {
           return edit(
             context,
