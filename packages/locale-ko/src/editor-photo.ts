@@ -103,7 +103,6 @@ export const editorPhoto: Messages = {
   'clipping masks on what did not come in':
     '가져오지 못한 레이어에 걸린 클리핑 마스크',
   'adjustment layers': '조정 레이어',
-  'layer styles of layers inside groups': '그룹 안 레이어의 레이어 스타일',
   'more than one shadow, stroke or color overlay of a kind':
     '같은 종류가 둘 이상인 그림자, 획, 색상 오버레이',
   'blend modes of layer styles (as Normal)':
@@ -124,8 +123,6 @@ export const editorPhoto: Messages = {
   'smart objects (as pixels)': '고급 개체(픽셀로)',
   'more masks on one layer than it can keep':
     '한 레이어에 담을 수 있는 것보다 많은 마스크',
-  'blend modes of groups inside groups': '그룹 안 그룹의 블렌드 모드',
-  'masks of groups inside groups': '그룹 안 그룹의 마스크',
   'groups that pass blend modes through (blended within the group)':
     '블렌드 모드를 통과시키는 그룹(그룹 안에서 혼합)',
   // Project files (.toollyst).

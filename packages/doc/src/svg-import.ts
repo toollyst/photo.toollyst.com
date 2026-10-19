@@ -9,6 +9,7 @@ import {
   type SvgDrawing,
   type SvgItem,
   type SvgPaint,
+  type SvgPart,
 } from '@photo/engine';
 
 import type { PhotoDocument, Step, StepGroup } from './document';
@@ -351,38 +352,53 @@ export function importSvgLayers(
   const groups: Record<string, StepGroup> = { ...photo.groups };
   const layerIds: string[] = [];
   const named = drawing.groups.length > 1;
-  drawing.groups.forEach((group, index) => {
-    const made = group.items.flatMap((item) => {
-      const step = stepFor(item);
-      return step ? [step] : [];
-    });
-    if (!made.length) return;
+  /**
+   * A group's layer (in `parent`) with what it holds, groups in it as
+   * layers in it: its steps, or none when nothing in it came in.
+   */
+  const layerOf = (
+    group: { name: string; opacity: number; clip?: PathData; items: SvgPart[] },
+    layerName: string,
+    parent?: string,
+  ): { groupId: string; steps: Step[] } | null => {
     const groupId = crypto.randomUUID();
-    layerIds.push(groupId);
+    const made = group.items.flatMap((item): Step[] => {
+      if (item.type === 'group') {
+        return layerOf(item, item.name || layerName, groupId)?.steps ?? [];
+      }
+      const step = stepFor(item);
+      return step
+        ? [{ id: crypto.randomUUID(), ...step, enabled: true, groupId }]
+        : [];
+    });
+    if (!made.length) return null;
     groups[groupId] = {
       id: groupId,
-      name: group.name || (named ? `${name} ${index + 1}` : name),
+      name: layerName,
       enabled: true,
       board: true,
+      ...(parent ? { parent } : {}),
     };
-    added.push(
-      {
-        id: crypto.randomUUID(),
-        toolId: BOARD_TOOL,
-        values: {
-          opacity: Math.round(group.opacity * 100),
-          ...maskOf(group.clip),
-        },
-        enabled: true,
-        groupId,
+    const own: Step = {
+      id: crypto.randomUUID(),
+      toolId: BOARD_TOOL,
+      values: {
+        opacity: Math.round(group.opacity * 100),
+        ...maskOf(group.clip),
       },
-      ...made.map((step) => ({
-        id: crypto.randomUUID(),
-        ...step,
-        enabled: true,
-        groupId,
-      })),
+      enabled: true,
+      groupId,
+    };
+    return { groupId, steps: [own, ...made] };
+  };
+  drawing.groups.forEach((group, index) => {
+    const made = layerOf(
+      group,
+      group.name || (named ? `${name} ${index + 1}` : name),
     );
+    if (!made) return;
+    layerIds.push(made.groupId);
+    added.push(...made.steps);
   });
   if (!layerIds.length) return null;
   return {
@@ -397,4 +413,17 @@ export function importSvgLayers(
         .map((step) => step.id),
     },
   };
+}
+
+/** The pictures a drawing has in it (their hrefs), in order, in groups in groups too. */
+export function svgPictures(drawing: Pick<SvgDrawing, 'groups'>): string[] {
+  const of = (items: SvgPart[]): string[] =>
+    items.flatMap((item) =>
+      item.type === 'group'
+        ? of(item.items)
+        : item.type === 'image'
+          ? [item.href]
+          : [],
+    );
+  return drawing.groups.flatMap((group) => of(group.items));
 }

@@ -4,7 +4,11 @@ import type { Area, ToolRequest } from '@photo/engine';
 export type Step = ToolRequest & {
   id: string;
   enabled: boolean;
-  /** The layer (board) it is drawn on. A layer's steps are always next to each other. */
+  /**
+   * The layer (board) it is drawn on, the innermost when that layer is in
+   * another. A layer's steps, with those of the layers in it, are always
+   * next to each other.
+   */
   groupId?: string;
   /** Kept where it is: not picked, moved or nudged on the canvas. */
   locked?: boolean;
@@ -30,6 +34,12 @@ export type StepGroup = {
    * below rather than see-through, so its tools change everything under it.
    */
   adjusts?: boolean;
+  /**
+   * The board this board is on (a layer in a layer, as Photoshop's groups
+   * in groups): its steps sit among that board's, after its own step, and
+   * it draws onto that board's buffer. None at the top of the stack.
+   */
+  parent?: string;
   /** Everything in it is locked. */
   locked?: boolean;
 };

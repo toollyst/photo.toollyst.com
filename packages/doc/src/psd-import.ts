@@ -34,13 +34,15 @@ import { pointTextValues, weightFor } from './svg-import';
 /*
  * A Photoshop file opened as layers (F4a). Each layer at the top of the
  * file becomes a layer here (a board): a group with what is in it, a
- * single layer on a board of its own. Pixel layers are Pixels (their
- * pixels kept as assets by the window first: `psdPixels` says which),
- * text is text when its font and look can be set the same way, else its
- * pixels. Opacity, blend, visibility, layer masks (pixel masks), vector
- * masks and clipping masks come with them, and the layer styles of the
- * layers at the top (`psd-style.ts`). What does not come in is said in
- * plain words (`skipped`), as an SVG import does.
+ * single layer on a board of its own. A group in a group is a layer in
+ * that layer, to any depth, with its own opacity, blend, mask, style and
+ * visibility; a layer in a group with a layer style is a layer of its own
+ * in it. Pixel layers are Pixels (their pixels kept as assets by the
+ * window first: `psdPixels` says which), text is text when its font and
+ * look can be set the same way, else its pixels. Opacity, blend,
+ * visibility, layer masks (pixel masks), vector masks and clipping masks
+ * come with them, and layer styles (`psd-style.ts`). What does not come in
+ * is said in plain words (`skipped`), as an SVG import does.
  */
 
 /** A layer's place in the file: indexes from the top level, `0/2/1`. */
@@ -462,14 +464,20 @@ export function psdLayers(
     );
   };
 
-  /** A new board for a layer at the top of the file, its masks on it. */
-  const newBoard = (layer: PsdLayer, index: number, values: FormValues) => {
+  /** A new board for a layer of the file, in layer `parent` when given. */
+  const newBoard = (
+    layer: PsdLayer,
+    index: number,
+    values: FormValues,
+    parent?: string,
+  ) => {
     const groupId = crypto.randomUUID();
     groups[groupId] = {
       id: groupId,
       name: layer.name?.trim() || `${name} ${index + 1}`,
       enabled: !layer.hidden,
       board: true,
+      ...(parent ? { parent } : {}),
     };
     const own = toolStep(board, values, [], groupId);
     return { groupId, own };
@@ -481,48 +489,124 @@ export function psdLayers(
     return masks.slice(0, slots);
   };
 
+  /** A made layer: its group id and its steps, its own first. */
+  type Made = { groupId: string; steps: Step[] };
+
   /**
-   * The layers of a group on its board, bottom first: groups inside it
-   * are opened onto the board, their opacity and visibility passed down.
+   * A group of the file as a layer (in `parent`), with its opacity,
+   * blend, first mask, style and visibility, and its layers on it; null
+   * when nothing in it came in.
+   */
+  const groupLayer = (
+    layer: PsdLayer,
+    key: Key,
+    index: number,
+    masks: FormValues[],
+    parent?: string,
+  ): Made | null => {
+    const children = layer.children ?? [];
+    const blend = blendFromPsd(layer.blendMode);
+    if (
+      layer.blendMode === 'pass through' &&
+      [...layersOf(children)].some(
+        ([, each]) => (blendFromPsd(each.blendMode) ?? '') !== 'source-over',
+      )
+    ) {
+      skip('groups that pass blend modes through (blended within the group)');
+    }
+    const [mask] = fit(masks, 1);
+    const made = newBoard(
+      layer,
+      index,
+      {
+        opacity: Math.round((layer.opacity ?? 1) * 100),
+        blend: blend ?? 'source-over',
+        ...mask,
+        ...styleFromPsd(layer.effects, file, skip),
+        ...blendIfFromPsd(layer.blendingRanges, skip),
+      },
+      parent,
+    );
+    if (!blend) skip('blend modes this app doesn’t have (as Normal)');
+    const contents = contentsOf(children, `${key}/`, made.groupId);
+    if (!contents.length) {
+      delete groups[made.groupId];
+      return null;
+    }
+    return { groupId: made.groupId, steps: [made.own, ...contents] };
+  };
+
+  /**
+   * A single layer of the file on a layer of its own (in `parent`): how it
+   * mixes, its first mask and its style on that layer, a second mask on
+   * it. With a style, the layer's fill opacity is its content's
+   * (Photoshop's fill leaves effects alone). Null when it didn't come in.
+   */
+  const ownLayer = (
+    layer: PsdLayer,
+    key: Key,
+    index: number,
+    masks: FormValues[],
+    parent?: string,
+  ): Made | null => {
+    const [outer, inner] = fit(masks, 2);
+    const style = styleFromPsd(layer.effects, file, skip);
+    const fill = style ? Math.round((layer.fillOpacity ?? 1) * 100) : 100;
+    const made = newBoard(
+      layer,
+      index,
+      {
+        ...(style
+          ? { ...mixOf({ ...layer, fillOpacity: 1 }), ...style }
+          : mixOf(layer)),
+        ...blendIfFromPsd(layer.blendingRanges, skip),
+        ...outer,
+      },
+      parent,
+    );
+    const content = contentOf(layer, key, made.groupId, {
+      ...inner,
+      ...(fill < 100 ? { opacity: fill } : {}),
+    });
+    if (!content) {
+      delete groups[made.groupId];
+      return null;
+    }
+    return { groupId: made.groupId, steps: [made.own, content] };
+  };
+
+  /**
+   * The layers of a group on its board (`groupId`), bottom first: groups
+   * in it as layers in it, layers with a style as layers of their own in
+   * it, the rest right on it.
    */
   const contentsOf = (
     layers: PsdLayer[],
     prefix: Key,
     groupId: string,
-    passed: { opacity: number; hidden: boolean },
   ): Step[] => {
     const made: Step[] = [];
     // The id the next clipped layer clips by: null when its base did not come in.
     let base: string | null = null;
     for (const [index, layer] of layers.entries()) {
       const key = `${prefix}${index}`;
-      const hidden = passed.hidden || !!layer.hidden;
-      if (hasStyles(layer.effects)) {
-        skip('layer styles of layers inside groups');
-      }
-      if (layer.children) {
-        const blend = blendFromPsd(layer.blendMode);
-        if (blend !== 'source-over')
-          skip('blend modes of groups inside groups');
-        if (layer.mask || layer.vectorMask || layer.clipping) {
-          skip('masks of groups inside groups');
-        }
-        made.push(
-          ...contentsOf(layer.children, `${key}/`, groupId, {
-            opacity: passed.opacity * opacityOf(layer),
-            hidden,
-          }),
-        );
-        base = null;
+      const masks = masksOf(layer, key, base);
+      if (
+        layer.children ||
+        hasStyles(layer.effects) ||
+        blendIfFromPsd(layer.blendingRanges, () => {})
+      ) {
+        const inner = layer.children
+          ? groupLayer(layer, key, index, masks, groupId)
+          : ownLayer(layer, key, index, masks, groupId);
+        if (!layer.clipping) base = inner?.groupId ?? null;
+        if (inner) made.push(...inner.steps);
         continue;
       }
-      const [mask] = fit(masksOf(layer, key, base), 1);
-      const step = contentOf(layer, key, groupId, {
-        ...mixOf(layer, passed.opacity),
-        ...mask,
-      });
+      const [mask] = fit(masks, 1);
+      const step = contentOf(layer, key, groupId, { ...mixOf(layer), ...mask });
       if (!layer.clipping) base = step?.id ?? null;
-      if (step) made.push({ ...step, enabled: !hidden });
+      if (step) made.push({ ...step, enabled: !layer.hidden });
     }
     return made;
   };
@@ -531,61 +615,12 @@ export function psdLayers(
   for (const [index, layer] of (psd.children ?? []).entries()) {
     const key = `${index}`;
     const masks = masksOf(layer, key, base);
-    if (layer.children) {
-      const blend = blendFromPsd(layer.blendMode);
-      if (
-        layer.blendMode === 'pass through' &&
-        [...layersOf(layer.children)].some(
-          ([, each]) => (blendFromPsd(each.blendMode) ?? '') !== 'source-over',
-        )
-      ) {
-        skip('groups that pass blend modes through (blended within the group)');
-      }
-      const [mask] = fit(masks, 1);
-      const made = newBoard(layer, index, {
-        opacity: Math.round((layer.opacity ?? 1) * 100),
-        blend: blend ?? 'source-over',
-        ...mask,
-        ...styleFromPsd(layer.effects, file, skip),
-        ...blendIfFromPsd(layer.blendingRanges, skip),
-      });
-      if (!blend) skip('blend modes this app doesn’t have (as Normal)');
-      const contents = contentsOf(layer.children, `${key}/`, made.groupId, {
-        opacity: 1,
-        hidden: false,
-      });
-      if (!layer.clipping) base = contents.length ? made.groupId : null;
-      if (!contents.length) {
-        delete groups[made.groupId];
-        continue;
-      }
-      steps.push(made.own, ...contents);
-      layerIds.push(made.groupId);
-      continue;
-    }
-    // A layer of its own: how it mixes, its first mask and its style on
-    // its board, a second mask on it. With a style, the layer's fill
-    // opacity is its content's (Photoshop's fill leaves effects alone).
-    const [outer, inner] = fit(masks, 2);
-    const style = styleFromPsd(layer.effects, file, skip);
-    const fill = style ? Math.round((layer.fillOpacity ?? 1) * 100) : 100;
-    const made = newBoard(layer, index, {
-      ...(style
-        ? { ...mixOf({ ...layer, fillOpacity: 1 }), ...style }
-        : mixOf(layer)),
-      ...blendIfFromPsd(layer.blendingRanges, skip),
-      ...outer,
-    });
-    const content = contentOf(layer, key, made.groupId, {
-      ...inner,
-      ...(fill < 100 ? { opacity: fill } : {}),
-    });
-    if (!layer.clipping) base = content ? made.groupId : null;
-    if (!content) {
-      delete groups[made.groupId];
-      continue;
-    }
-    steps.push(made.own, content);
+    const made = layer.children
+      ? groupLayer(layer, key, index, masks)
+      : ownLayer(layer, key, index, masks);
+    if (!layer.clipping) base = made?.groupId ?? null;
+    if (!made) continue;
+    steps.push(...made.steps);
     layerIds.push(made.groupId);
   }
   return { steps, groups, layerIds, skipped: [...said] };

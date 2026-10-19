@@ -344,7 +344,7 @@ describe('psdLayers', () => {
     ]);
   });
 
-  it('opens groups inside groups onto the outer layer', () => {
+  it('keeps groups inside groups as layers in the outer layer', () => {
     const psd: PsdFile = {
       width: 100,
       height: 100,
@@ -367,12 +367,24 @@ describe('psdLayers', () => {
     const made = imported(psd);
     expect(made.steps.map((step) => step.toolId)).toEqual([
       BOARD_TOOL,
+      BOARD_TOOL,
       BITMAP_TOOL,
     ]);
-    expect(made.steps[1]).toMatchObject({
+    const [outer, inner] = made.steps.map((step) => step.groupId ?? '');
+    expect(made.layerIds).toEqual([outer]);
+    // The inner group is a layer in the outer one, hidden, at 50 %.
+    expect(made.groups[inner]).toMatchObject({
+      name: 'Inner',
+      parent: outer,
       enabled: false,
-      values: { opacity: 50 },
     });
+    expect(made.steps[1].values).toMatchObject({ opacity: 50 });
+    expect(made.steps[2]).toMatchObject({
+      groupId: inner,
+      enabled: true,
+      values: { opacity: 100 },
+    });
+    expect(made.skipped).toEqual([]);
   });
 
   it('reads what ag-psd writes', () => {

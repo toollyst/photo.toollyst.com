@@ -7,7 +7,7 @@ import {
 
 import type { PhotoDocument, Step, StepGroup } from './document';
 import type { Edit } from './edit';
-import { BOARD_TOOL } from './read';
+import { BOARD_TOOL, groupWithin, inGroup } from './read';
 
 /*
  * Clipping masks, as Photoshop's (⌥⌘G) and Illustrator's clip groups: a
@@ -83,9 +83,12 @@ export function clippedLayers(
     .map((step) => step.id);
 }
 
-/** Whether `step` sits in what `source` names: it, or on that layer. */
-const within = (step: Step, source: string) =>
-  step.id === source || step.groupId === source;
+/** Whether `step` sits in what `source` names: it, or on that layer (or a layer in it). */
+const within = (
+  photo: Pick<PhotoDocument, 'groups'>,
+  step: Step,
+  source: string,
+) => step.id === source || inGroup(photo, step, source);
 
 const withValues = (steps: Step[], changed: Map<string, FormValues>) =>
   steps.map((step) => {
@@ -109,7 +112,7 @@ export function clipTo(
   const changed = new Map<string, FormValues>();
   for (const id of ids) {
     const step = maskStepOf(photo, id);
-    if (!step || within(step, source) || changed.has(step.id)) continue;
+    if (!step || within(photo, step, source) || changed.has(step.id)) continue;
     // A layer clipped by what is on it would clip by itself.
     if (step.toolId === BOARD_TOOL && clipSourceStepOn(photo, source, step)) {
       continue;
@@ -143,15 +146,21 @@ export function clipTo(
   };
 }
 
-/** Whether `source` is a step on the layer whose own step is `board`. */
+/**
+ * Whether `source` is on the layer whose own step is `board`: a step on it
+ * or on a layer in it, or a layer in it.
+ */
 const clipSourceStepOn = (
-  photo: Pick<PhotoDocument, 'steps'>,
+  photo: Pick<PhotoDocument, 'steps' | 'groups'>,
   source: string,
   board: Step,
 ) =>
-  photo.steps.some(
-    (step) => step.id === source && step.groupId === board.groupId,
-  );
+  !!board.groupId &&
+  (photo.steps.some(
+    (step) =>
+      step.id === source && inGroup(photo, step, board.groupId as string),
+  ) ||
+    (!!photo.groups[source] && groupWithin(photo, source, board.groupId)));
 
 /**
  * Releases clipping masks: of layers `ids` that are clipped, and of every

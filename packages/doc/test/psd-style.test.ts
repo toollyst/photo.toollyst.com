@@ -189,6 +189,7 @@ describe('a Photoshop file’s layer effects', () => {
       BOARD_TOOL,
       BITMAP_TOOL,
       BOARD_TOOL,
+      BOARD_TOOL,
       BITMAP_TOOL,
     ]);
     // Photoshop's fill leaves the effects alone: the board keeps the
@@ -200,7 +201,12 @@ describe('a Photoshop file’s layer effects', () => {
     });
     expect(made.steps[1].values).toMatchObject({ opacity: 50 });
     expect(made.steps[2].values).toMatchObject({ styleStroke: true });
-    expect(made.skipped).toEqual(['layer styles of layers inside groups']);
+    // A layer in a group with a style is a layer of its own in it.
+    expect(made.steps[3].values).toMatchObject({ styleGlow: true });
+    const inner = made.steps[3].groupId ?? '';
+    expect(made.groups[inner].parent).toBe(made.steps[2].groupId);
+    expect(made.steps[4].groupId).toBe(inner);
+    expect(made.skipped).toEqual([]);
   });
 
   it('leaves a layer without effects as it was', () => {

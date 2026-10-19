@@ -62,6 +62,121 @@ export function zoneSpans(
   return { canvas: [0, start], layer: [start, end], export: [end, count] };
 }
 
+/* Layers in layers */
+
+/**
+ * The board a board is on (a layer in a layer, as Photoshop's groups in
+ * groups and Illustrator's sublayers), when that board is there.
+ */
+export function parentOf(
+  groups: PhotoDocument['groups'],
+  groupId: string | undefined,
+): string | undefined {
+  const parent = groupId ? groups[groupId]?.parent : undefined;
+  return parent && parent !== groupId && groups[parent]?.board
+    ? parent
+    : undefined;
+}
+
+/**
+ * A group and the boards it is on, innermost first: `groupId`, its parent,
+ * its parent's parent … Empty for none; a loop ends where it closes.
+ */
+export function groupChain(
+  groups: PhotoDocument['groups'],
+  groupId: string | undefined,
+): string[] {
+  const chain: string[] = [];
+  let id = groupId && groups[groupId] ? groupId : undefined;
+  while (id && !chain.includes(id)) {
+    chain.push(id);
+    id = parentOf(groups, id);
+  }
+  return chain;
+}
+
+/** Whether a step is in group `groupId`: on it, or on a layer inside it. */
+export const inGroup = (
+  photo: Pick<PhotoDocument, 'groups'>,
+  step: Pick<Step, 'groupId'> | undefined,
+  groupId: string,
+): boolean =>
+  !!step?.groupId &&
+  (step.groupId === groupId ||
+    groupChain(photo.groups, step.groupId).includes(groupId));
+
+/** Whether group `inner` is `outer`, or on a layer inside it. */
+export const groupWithin = (
+  photo: Pick<PhotoDocument, 'groups'>,
+  inner: string,
+  outer: string,
+): boolean =>
+  inner === outer || groupChain(photo.groups, inner).includes(outer);
+
+/** How many layers a group is inside: 0 for one at the top. */
+export const groupDepth = (
+  photo: Pick<PhotoDocument, 'groups'>,
+  groupId: string,
+): number => Math.max(0, groupChain(photo.groups, groupId).length - 1);
+
+/**
+ * The boards a step is drawn on, outermost first. `below` keeps only the
+ * boards inside that one, as when that board is drawn alone.
+ */
+export function boardPath(
+  photo: Pick<PhotoDocument, 'groups'>,
+  step: Pick<Step, 'groupId'>,
+  below?: string,
+): string[] {
+  const chain = groupChain(photo.groups, step.groupId)
+    .filter((id) => photo.groups[id]?.board)
+    .reverse();
+  const cut = below ? chain.indexOf(below) : -1;
+  return cut >= 0 ? chain.slice(cut + 1) : chain;
+}
+
+/**
+ * The layer a step sits in as seen from `within` (a board; the stack when
+ * none): the group right inside `within` that holds it, or none when the
+ * step sits on `within` itself.
+ */
+export function rowKey(
+  photo: Pick<PhotoDocument, 'groups'>,
+  step: Pick<Step, 'groupId'>,
+  within?: string,
+): string | undefined {
+  if (step.groupId === within) return undefined;
+  const chain = groupChain(photo.groups, step.groupId);
+  const at = within ? chain.indexOf(within) : -1;
+  return at > 0 ? chain[at - 1] : chain.at(-1);
+}
+
+/** A board's own step: the first on it, holding its opacity, blend and mask. */
+export const ownStepOf = (
+  photo: Pick<PhotoDocument, 'steps'>,
+  groupId: string,
+): Step | undefined =>
+  photo.steps.find(
+    (step) => step.groupId === groupId && step.toolId === BOARD_TOOL,
+  );
+
+/**
+ * The layer a step or a layer is in: the board a step is on, or the board
+ * a layer (`groupId`) is on. None at the top of the stack.
+ */
+export function levelOf(
+  photo: Pick<PhotoDocument, 'groups'>,
+  target: { step: Pick<Step, 'groupId' | 'toolId'> } | { groupId: string },
+): string | undefined {
+  if ('groupId' in target) return parentOf(photo.groups, target.groupId);
+  const { step } = target;
+  // A layer's own step stands for the layer.
+  if (step.toolId === BOARD_TOOL) return parentOf(photo.groups, step.groupId);
+  return step.groupId && photo.groups[step.groupId]?.board
+    ? step.groupId
+    : undefined;
+}
+
 /** A row in the Layers list: one step, or a group of adjacent steps. */
 export type StepRow =
   | { kind: 'step'; index: number; step: Step }
@@ -69,7 +184,8 @@ export type StepRow =
 
 /**
  * Rows for steps `from` to `to` (exclusive); the whole list by default.
- * Inside a group (`within`), each step is a row.
+ * Inside a group (`within`), each step on it is a row, and each layer
+ * inside it one row.
  */
 export function stepRows(
   photo: Steps,
@@ -77,8 +193,7 @@ export function stepRows(
   to = photo.steps.length,
   within?: string,
 ): StepRow[] {
-  const keyOf = (step: Step) =>
-    step.groupId === within ? undefined : step.groupId;
+  const keyOf = (step: Step) => rowKey(photo, step, within);
   const rows: StepRow[] = [];
   for (let i = from; i < to; i++) {
     const step = photo.steps[i];
@@ -96,19 +211,26 @@ export function stepRows(
   return rows;
 }
 
-/** First and last step index of a group, or null when it has none. */
+/**
+ * First and last step index of a group, the layers inside it with it, or
+ * null when it has none.
+ */
 export function groupSpan(
   photo: Steps,
   groupId: string,
 ): { start: number; end: number } | null {
-  const start = photo.steps.findIndex((step) => step.groupId === groupId);
+  const start = photo.steps.findIndex((step) => inGroup(photo, step, groupId));
   if (start < 0) return null;
   let end = start;
-  while (photo.steps[end + 1]?.groupId === groupId) end++;
+  while (inGroup(photo, photo.steps[end + 1], groupId)) end++;
   return { start, end };
 }
 
-/** The board (layer) group a step is on, if any. */
+/** The steps of a group, the layers inside it with it, in order. */
+export const groupSteps = (photo: Steps, groupId: string): Step[] =>
+  photo.steps.filter((step) => inGroup(photo, step, groupId));
+
+/** The board (layer) group a step is on, if any: the innermost. */
 export const boardOf = (
   photo: Pick<PhotoDocument, 'groups'>,
   step: Step | undefined,
@@ -133,16 +255,20 @@ export function selectedBoard(photo: PhotoDocument): StepGroup | undefined {
 
 /**
  * Each board's own step first in its group, wherever a drag put it: the
- * worker reads the board's settings from its first step.
+ * worker reads the board's settings from its first step. Outer boards go
+ * first, so a board inside one starts after the outer one's own step.
  */
 export function boardsFirst(
   steps: Step[],
   groups: Record<string, StepGroup>,
 ): Step[] {
   const out = [...steps];
-  for (const [id, group] of Object.entries(groups)) {
-    if (!group.board) continue;
-    const first = out.findIndex((step) => step.groupId === id);
+  const boards = Object.values(groups)
+    .filter((group) => group.board)
+    .map((group) => ({ id: group.id, depth: groupDepth({ groups }, group.id) }))
+    .sort((a, b) => a.depth - b.depth);
+  for (const { id } of boards) {
+    const first = out.findIndex((step) => inGroup({ groups }, step, id));
     const own = out.findIndex(
       (step) => step.groupId === id && step.toolId === BOARD_TOOL,
     );
@@ -153,23 +279,102 @@ export function boardsFirst(
   return out;
 }
 
-/** Locked on its own, or in a locked layer: it stays put on the canvas. */
+/**
+ * The steps with each layer's steps (the layers inside it's with them)
+ * next to each other, where the first of them is: what an edit that moved
+ * a step across layers leaves in order. Order is kept otherwise.
+ */
+export function boardsTogether(
+  steps: Step[],
+  groups: Record<string, StepGroup>,
+): Step[] {
+  type Node = { step?: Step; kids: Node[] };
+  const root: Node = { kids: [] };
+  const nodes = new Map<string, Node>();
+  const nodeOf = (id: string): Node => {
+    const known = nodes.get(id);
+    if (known) return known;
+    const node: Node = { kids: [] };
+    nodes.set(id, node);
+    // The chain stops at a loop, so this ends.
+    const chain = groupChain(groups, id);
+    const parent = chain[1];
+    (parent ? nodeOf(parent) : root).kids.push(node);
+    return node;
+  };
+  for (const step of steps) {
+    const id = step.groupId && groups[step.groupId] ? step.groupId : undefined;
+    (id ? nodeOf(id) : root).kids.push({ step, kids: [] });
+  }
+  const out: Step[] = [];
+  const flatten = (node: Node) => {
+    if (node.step) out.push(node.step);
+    for (const kid of node.kids) flatten(kid);
+  };
+  flatten(root);
+  return out;
+}
+
+/**
+ * The groups with every `parent` naming a board that is there, without
+ * loops: a layer whose parent went is on the one that parent was on.
+ */
+export function cleanParents(
+  groups: Record<string, StepGroup>,
+): Record<string, StepGroup> {
+  let changed = false;
+  const out: Record<string, StepGroup> = {};
+  for (const [id, group] of Object.entries(groups)) {
+    if (group.parent === undefined) {
+      out[id] = group;
+      continue;
+    }
+    const chain = groupChain(groups, id);
+    const parent = chain[1];
+    // A loop: the chain comes back round to a layer in it.
+    const loops = !!parent && parentOf(groups, chain.at(-1)) !== undefined;
+    if (parent === group.parent && !loops) {
+      out[id] = group;
+      continue;
+    }
+    changed = true;
+    const { parent: _gone, ...rest } = group;
+    out[id] = parent && !loops ? { ...rest, parent } : rest;
+  }
+  return changed ? out : groups;
+}
+
+/** Locked on its own, or in a locked layer (or a layer that one is in): it stays put on the canvas. */
 export function isStepLocked(
   photo: Pick<PhotoDocument, 'groups'>,
   step: Step | undefined,
 ): boolean {
   if (!step) return false;
   if (step.locked) return true;
-  return !!(step.groupId && photo.groups[step.groupId]?.locked);
+  return groupChain(photo.groups, step.groupId).some(
+    (id) => photo.groups[id]?.locked,
+  );
 }
 
-/** A step runs only when it and its group are both on. */
-export const isStepOn = (
+/**
+ * A step runs only when it, its group and every layer that group is in are
+ * on. `below` counts only the layers inside that one, as when it is drawn
+ * alone.
+ */
+export function isStepOn(
   photo: Pick<PhotoDocument, 'groups'>,
   step: Step,
-): boolean =>
-  step.enabled &&
-  (!step.groupId || photo.groups[step.groupId]?.enabled !== false);
+  below?: string,
+): boolean {
+  if (!step.enabled) return false;
+  if (!step.groupId) return true;
+  if (!photo.groups[step.groupId]) return true;
+  for (const id of groupChain(photo.groups, step.groupId)) {
+    if (id === below) break;
+    if (photo.groups[id]?.enabled === false) return false;
+  }
+  return true;
+}
 
 /** Where a new step goes: right after the selected step, else at the end. */
 export function insertionIndex(photo: PhotoDocument): number {

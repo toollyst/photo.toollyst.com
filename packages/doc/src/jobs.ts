@@ -10,7 +10,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step, StepGroup } from './document';
-import { BOARD_TOOL, isStepOn } from './read';
+import { BOARD_TOOL, boardPath, groupSteps, isStepOn, parentOf } from './read';
 
 /** Other photos these steps read, e.g. the photos in a collage. */
 export function stepRefs(steps: Step[]): string[] {
@@ -22,20 +22,22 @@ export function stepRefs(steps: Step[]): string[] {
 
 /**
  * A step as the render worker sees it. `enabled` is false when it or its
- * group is bypassed. With the photo's `steps`, a clipping mask carries what it clips by,
- * and an instance the layer it draws again (`aloneJobs`); `seen` are the ids already being resolved, so clips that
- * name each other end.
+ * group (or a layer that group is in) is bypassed. With the photo's
+ * `steps`, a clipping mask carries what it clips by, and an instance the
+ * layer it draws again (`aloneJobs`); `seen` are the ids already being
+ * resolved, so clips that name each other end. `below` draws it as part of
+ * that layer alone: only the layers inside that one count.
  */
 export function jobOf(
   photo: Pick<PhotoDocument, 'groups'> & Partial<Pick<PhotoDocument, 'steps'>>,
   step: Step,
   seen: ReadonlySet<string> = new Set(),
+  below?: string,
 ): StepJob {
   const tool = getTool(step.toolId);
   if (!tool) return { id: step.id, enabled: false, layers: [] };
   const layers = materialize(tool, step);
-  const board =
-    step.groupId && photo.groups[step.groupId]?.board ? step.groupId : null;
+  const [board = null, ...inner] = boardPath(photo, step, below);
   const clips: Record<string, StepJob[]> = {};
   if (photo.steps) {
     const own = new Set([...seen, step.id]);
@@ -57,9 +59,19 @@ export function jobOf(
   }
   return {
     id: step.id,
-    enabled: isStepOn(photo, step),
+    enabled: isStepOn(photo, step, below),
     ...(board ? { board } : {}),
     ...(board && photo.groups[board]?.adjusts ? { boardFrom: 'below' } : {}),
+    ...(inner.length
+      ? {
+          nested: inner.map((id) => ({
+            board: id,
+            ...(photo.groups[id]?.adjusts
+              ? { boardFrom: 'below' as const }
+              : {}),
+          })),
+        }
+      : {}),
     layers,
     ...(Object.keys(clips).length ? { clips } : {}),
   };
@@ -69,6 +81,7 @@ export function jobOf(
 export const loose = ({
   board: _board,
   boardFrom: _from,
+  nested: _nested,
   ...job
 }: StepJob): StepJob => job;
 
@@ -97,8 +110,8 @@ const shownGroups = (
 
 /**
  * What one layer draws on its own: a step, or a whole layer (its group id,
- * or its own step's id). Shown even when hidden: a layer can be only a
- * clip. As a clip takes it, a layer draws as a board (with its own
+ * or its own step's id), the layers inside it with it. Shown even when
+ * hidden, or in a hidden layer: a layer can be only a clip. As a clip takes it, a layer draws as a board (with its own
  * opacity, blend and mask) and a step as it mixes; `unmixed`, as a bake
  * or a copy takes it, a layer's contents draw loose and a manual layer's
  * step at full strength without its mask. Empty when there is no such
@@ -121,18 +134,18 @@ export function aloneJobs(
       steps: photo.steps,
       groups: shownGroups(photo.groups, group),
     };
-    const steps = photo.steps.filter((each) => each.groupId === group.id);
+    const steps = groupSteps(photo, group.id);
+    const own = (each: Step) =>
+      each.groupId === group.id && each.toolId === BOARD_TOOL;
     if (bare) {
+      // What is on it loose; the layers inside it as layers.
       return steps
-        .filter((each) => each.toolId !== BOARD_TOOL)
-        .map((each) => loose(jobOf(shown, each, seen)));
+        .filter((each) => !own(each))
+        .map((each) => jobOf(shown, each, seen, group.id));
     }
+    const outer = parentOf(photo.groups, group.id);
     return steps.map((each) =>
-      jobOf(
-        shown,
-        each.toolId === BOARD_TOOL ? { ...each, enabled: true } : each,
-        seen,
-      ),
+      jobOf(shown, own(each) ? { ...each, enabled: true } : each, seen, outer),
     );
   }
   if (!step) return [];
