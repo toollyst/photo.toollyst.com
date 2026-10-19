@@ -386,8 +386,8 @@ test('a field blur blurs by its pins, a path blur follows its path', async ({
       {
         closed: false,
         points: [
-          { x: 0.5, y: 0 },
-          { x: 0.5, y: 1 },
+          { x: 0.5, y: 0, in: null, out: null },
+          { x: 0.5, y: 1, in: null, out: null },
         ],
       },
     ],
