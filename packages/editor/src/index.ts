@@ -169,6 +169,11 @@ export {
   ToolForm,
 } from './features/step-form';
 export { syncPhotoSettings } from './features/sync-settings';
+export {
+  styleTextParagraphs,
+  styleTextRange,
+  typeInText,
+} from './features/text-style';
 // Lightroom's library over the works: stars, flags, labels, keywords, a
 // file's metadata, finding photos, collections, virtual copies. No screen yet.
 export {

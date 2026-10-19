@@ -137,4 +137,11 @@ export const editorForms: Messages = {
   Path: '패스',
   Behind: '뒤에',
   Hidden: '숨김',
+  Underline: '밑줄',
+  Strikethrough: '취소선',
+  'Faux italic': '가짜 기울임꼴',
+  'Superscript or subscript': '위·아래 첨자',
+  Indents: '들여쓰기',
+  'Space before': '단락 앞 공백',
+  'Space after': '단락 뒤 공백',
 };

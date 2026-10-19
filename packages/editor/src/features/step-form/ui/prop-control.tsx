@@ -15,10 +15,12 @@ import {
   type Placement,
   type PropSpec,
   type Rect,
+  type RunStyle,
   resolveEntry,
   type SelectProp,
   type StoredEntry,
   type Stroke,
+  type TextRun,
   type WidthPoint,
 } from '@photo/engine';
 import { Button } from '@photo/ui/components/button';
@@ -526,6 +528,65 @@ function FramesControl({ id, value }: { id: string; value: AnimationFrame[] }) {
   );
 }
 
+/** What each setting of a text's styled range is called, in the order listed. */
+const RUN_LABELS: [keyof RunStyle, string][] = [
+  ['font', msg('Font')],
+  ['weight', msg('Weight')],
+  ['scale', msg('Size')],
+  ['color', msg('Color')],
+  ['letterSpacing', msg('Letter spacing')],
+  ['baselineShift', msg('Baseline shift')],
+  ['horizontalScale', msg('Horizontal scale')],
+  ['verticalScale', msg('Vertical scale')],
+  ['uppercase', msg('All caps')],
+  ['smallCaps', msg('Small caps')],
+  ['underline', msg('Underline')],
+  ['strikethrough', msg('Strikethrough')],
+  ['italic', msg('Faux italic')],
+  ['script', msg('Superscript or subscript')],
+  ['align', msg('Align')],
+  ['indentLeft', msg('Indents')],
+  ['indentRight', msg('Indents')],
+  ['indentFirst', msg('Indents')],
+  ['spaceBefore', msg('Space before')],
+  ['spaceAfter', msg('Space after')],
+];
+
+/** A text's styled ranges: which letters, and what each sets (set by the agent for now). */
+function RunsControl({ id, value }: { id: string; value: TextRun[] }) {
+  const t = useT();
+  if (!value.length) {
+    return (
+      <output id={id} className="text-xs text-muted-foreground">
+        {t('None')}
+      </output>
+    );
+  }
+  return (
+    <ul id={id} className="grid grid-cols-1 gap-1 text-xs">
+      {value.map((run) => (
+        <li
+          key={run.start}
+          className="grid grid-cols-[max-content_minmax(0,1fr)] gap-2"
+        >
+          <span className="whitespace-nowrap tabular-nums">
+            {run.start + 1}–{run.end}
+          </span>
+          <p className="text-muted-foreground [overflow-wrap:anywhere]">
+            {[
+              ...new Set(
+                RUN_LABELS.filter(([key]) => run[key] !== undefined).map(
+                  ([, label]) => t(label),
+                ),
+              ),
+            ].join(', ')}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Field Blur's pins: each place and its blur (set on the photo). */
 function PinsControl({ id, value }: { id: string; value: FieldPin[] }) {
   const t = useT();
@@ -634,6 +695,7 @@ const UNDER = new Set<PropSpec['type']>([
   'appearance',
   'pins',
   'frames',
+  'runs',
   'asset',
   'landmarks',
   'artboards',
@@ -817,6 +879,11 @@ export function PropControl({
           <AppearanceControl
             id={id}
             value={Array.isArray(value) ? (value as StoredEntry[]) : []}
+          />
+        ) : spec.type === 'runs' ? (
+          <RunsControl
+            id={id}
+            value={Array.isArray(value) ? (value as TextRun[]) : []}
           />
         ) : spec.type === 'pins' ? (
           <PinsControl
