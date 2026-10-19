@@ -21,6 +21,11 @@ export {
   withPsdChannels,
 } from './codecs/psd-channels';
 export {
+  readSwatchFile,
+  type SwatchEntry,
+  writeAse,
+} from './codecs/swatches';
+export {
   decodeTiff,
   encodeTiff,
   type Inflate,
@@ -77,7 +82,7 @@ export {
   isFullRange,
 } from './core/blend-if';
 export { type BlendMode, isBlendMode } from './core/blend-modes';
-export { hsbOf, labOf } from './core/color-space';
+export { hsbOf, labOf, rgbOfLab } from './core/color-space';
 export {
   CURVE_CHANNELS,
   curveFunction,

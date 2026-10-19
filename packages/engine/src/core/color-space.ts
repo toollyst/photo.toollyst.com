@@ -167,6 +167,36 @@ export function labOf(r: number, g: number, b: number): Rgb {
   return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
 }
 
+/** D50 XYZ → D65 XYZ: the way back. */
+const D65_OF_D50 = (() => {
+  const from = transform(BRADFORD, D50);
+  const to = transform(BRADFORD, D65);
+  return multiply(
+    BRADFORD_INVERSE,
+    multiply(
+      diagonal([to[0] / from[0], to[1] / from[1], to[2] / from[2]]),
+      BRADFORD,
+    ),
+  );
+})();
+
+const labCurveInverse = (f: number) =>
+  f ** 3 > 216 / 24389 ? f ** 3 : (116 * f - 16) / (24389 / 27);
+
+/** A CIELAB color (D50, as `labOf` says it) as sRGB 0–255 channels, clipped to sRGB. */
+export function rgbOfLab(L: number, a: number, b: number): Rgb {
+  const fy = (L + 16) / 116;
+  const fx = fy + a / 500;
+  const fz = fy - b / 200;
+  const xyz = [fx, fy, fz].map((f, i) => labCurveInverse(f) * D50[i]);
+  const linear = transform(multiply(RGB_OF_XYZ, D65_OF_D50), xyz);
+  return [
+    byteOfLinear(linear[0]),
+    byteOfLinear(linear[1]),
+    byteOfLinear(linear[2]),
+  ];
+}
+
 /** An sRGB color (0–255 channels) as hue (degrees), saturation and brightness (0–100). */
 export function hsbOf(r: number, g: number, b: number): Rgb {
   const max = Math.max(r, g, b);
