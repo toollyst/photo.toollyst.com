@@ -12,17 +12,23 @@ import {
   clipSourceId,
   clipTo,
   copyFlow,
+  deleteChannel,
+  type Edit,
   eraseFlow,
   featherArea,
   fillFlow,
   invertArea,
+  loadChannel,
   maskFlow,
   modifyArea,
   type PhotoDocument,
   releaseClip,
+  renameChannel,
+  saveChannel,
   selectArea,
 } from '@photo/doc';
 import {
+  AREA_CHANNELS,
   AREA_RESHAPES,
   type AreaModify,
   type AreaShape,
@@ -51,6 +57,7 @@ function shapeOf(input: {
   range: (typeof RANGE_PRESETS)[number] | null;
   colors: string[] | null;
   strokes: { points: number[]; size: number; erase: boolean | null }[] | null;
+  channel: (typeof AREA_CHANNELS)[number] | null;
 }): AreaShape {
   const xy = (least: number): number[] => {
     if (input.xy && input.xy.length >= least) return input.xy;
@@ -100,6 +107,12 @@ function shapeOf(input: {
     }
     case 'focus':
       return { kind: 'focus', range: input.tolerance ?? 50, ...from };
+    case 'channel':
+      return {
+        kind: 'channel',
+        channel: input.channel ?? 'luminosity',
+        ...from,
+      };
     case 'quick':
     case 'paint': {
       if (!input.strokes?.length) {
@@ -194,11 +207,12 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
               'focus',
               'quick',
               'paint',
+              'channel',
               'layer',
               'all',
             ])
             .describe(
-              'color: pixels like the one at xy. range: Color Range, soft. focus: what is sharp. quick: brushed, runs to the edges. paint: painted by hand. layer: where layerId draws.',
+              'color: pixels like the one at xy. range: Color Range, soft. focus: what is sharp. quick: brushed, runs to the edges. paint: painted by hand. channel: a color channel’s light, soft (the bright parts). layer: where layerId draws.',
             ),
           how: z
             .enum(['replace', 'add', 'subtract', 'intersect'])
@@ -244,12 +258,67 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .array(StrokeInput)
             .nullable()
             .describe('quick, paint: the brush strokes.'),
+          channel: z
+            .enum(AREA_CHANNELS)
+            .nullable()
+            .describe('channel: red, green, blue or luminosity (null).'),
         })
         .describe('The shape, and how it combines.'),
       run: async ({ photoId, how, ...input }, context) =>
         edit(context, photoId, (photo) =>
           selectArea(photo, shapeOf(input), how),
         ),
+    }),
+    tool({
+      name: 'channels',
+      title: 'Saved selections (alpha channels)',
+      description:
+        'Select › Save and Load Selection: save the selection as a channel (name) or into one (id, how), load one as the selection or into it (how), rename or delete it. get_photo lists the channels.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          action: z
+            .enum(['save', 'load', 'rename', 'delete'])
+            .describe('What to do.'),
+          id: z
+            .string()
+            .min(1)
+            .nullable()
+            .describe('The channel; for save, one to save into (null: new).'),
+          name: z.string().min(1).max(80).nullable().describe('save, rename.'),
+          how: z
+            .enum(['replace', 'add', 'subtract', 'intersect'])
+            .nullable()
+            .describe('load, save into: with what is there (null: replace).'),
+        })
+        .describe('The channel and what to do.'),
+      run: async ({ photoId, action, id, name, how }, context) =>
+        edit(context, photoId, (photo): Edit<unknown> | null => {
+          const change = how ?? 'replace';
+          if (action === 'save') {
+            if (!photo.area) {
+              throw new Error('Nothing is selected: select_area first.');
+            }
+            return saveChannel(photo, {
+              ...(name ? { name } : {}),
+              ...(id ? { into: id } : {}),
+              change,
+            });
+          }
+          if (!id || !photo.channels?.some((channel) => channel.id === id)) {
+            throw new Error(
+              'Give the id of a saved channel; get_photo lists them.',
+            );
+          }
+          if (action === 'load') return loadChannel(photo, id, change);
+          if (action === 'rename') {
+            if (!name) throw new Error('rename needs a name.');
+            return renameChannel(photo, id, name);
+          }
+          return deleteChannel(photo, id);
+        }),
     }),
     tool({
       name: 'selection',

@@ -70,6 +70,7 @@ const select = (page: Page, args: Record<string, unknown>) =>
       range: null,
       colors: null,
       strokes: null,
+      channel: null,
       ...args,
     },
     'auto',
@@ -446,4 +447,38 @@ test('grow takes in joined pixels of the same color, and refine keeps the inside
   ]);
   expect(near(grown, BLUE)).toBe(true);
   expect(near(beyond, WHITE)).toBe(true);
+});
+
+test('a channel’s light selects softly; saved, it loads back after a deselect', async ({
+  page,
+}) => {
+  await canvas(page);
+  // Black on the left, white on the right.
+  await shape(page, {
+    shape: 'rect',
+    fill: '#000000',
+    placement: box(0, 0, 0.5, 1),
+  });
+  await select(page, { kind: 'channel', channel: 'luminosity' });
+  const saved = await callTool(
+    page,
+    'channels',
+    { photoId: null, action: 'save', id: null, name: 'Lights', how: null },
+    'auto',
+  );
+  expect(saved.data.changed).toBe(true);
+  await use(page, { action: 'deselect' });
+  await callTool(
+    page,
+    'channels',
+    { photoId: null, action: 'load', id: 'channel-1', name: null, how: null },
+    'auto',
+  );
+  await use(page, { action: 'fill', color: '#ff0000' });
+  const [dark, light] = await colorsAt(page, [
+    [0.25, 0.5],
+    [0.75, 0.5],
+  ]);
+  expect(near(dark, [0, 0, 0])).toBe(true);
+  expect(near(light, RED)).toBe(true);
 });

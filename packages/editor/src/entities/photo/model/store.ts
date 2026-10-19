@@ -15,6 +15,7 @@ import {
   removeStep,
   renameGroup,
   sameArea,
+  sameChannels,
   sameSteps,
   settle,
   stepAssets,
@@ -212,6 +213,9 @@ const snapshotOf = (photo: Photo): PipelineSnapshot => ({
   groups: structuredClone(photo.groups),
   selection: photo.selection,
   ...(photo.area ? { area: structuredClone(photo.area) } : {}),
+  ...(photo.channels?.length
+    ? { channels: structuredClone(photo.channels) }
+    : {}),
 });
 
 function omit<T>(record: Record<string, T>, key: string): Record<string, T> {
@@ -283,18 +287,19 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     const photo = get().photos[photoId];
     if (!photo || !edit) return undefined;
     const before = snapshotOf(photo);
-    const { area, ...settled } = settle(photo, edit);
+    const { area, channels, ...settled } = settle(photo, edit);
     const updated: Photo = {
       ...photo,
       ...settled,
       area,
+      channels,
       updatedAt: Date.now(),
     };
     const after = snapshotOf(updated);
     const stepsSame = sameSteps(after, before);
     // Nothing changed (a field re-sending its value on blur): no undo entry,
     // no recalculation.
-    if (stepsSame && sameArea(after, before)) {
+    if (stepsSame && sameArea(after, before) && sameChannels(after, before)) {
       if (after.selection !== before.selection) {
         set((state) => ({
           photos: {
@@ -358,6 +363,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           groups,
           selection: validSelection(snapshot.selection, steps, groups),
           area: snapshot.area && structuredClone(snapshot.area),
+          channels: snapshot.channels && structuredClone(snapshot.channels),
           updatedAt: Date.now(),
         },
       },

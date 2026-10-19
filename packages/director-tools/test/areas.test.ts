@@ -14,6 +14,7 @@ const SELECT = {
   range: null,
   colors: null,
   strokes: null,
+  channel: null,
 };
 
 const USE = {
@@ -143,6 +144,65 @@ describe('selecting an area', () => {
     await call('select_area', { ...SELECT, kind: 'all', how: 'replace' });
     expect(window.drafts.get('beach.jpg')?.area).toBeDefined();
     expect(window.committed.get('beach.jpg')?.area).toBeUndefined();
+  });
+});
+
+describe('saved selections', () => {
+  test('selects a channel’s light, saves it, and loads it back into another', async () => {
+    const { window, call } = await setUp();
+    const lit = await call('select_area', {
+      ...SELECT,
+      kind: 'channel',
+      how: 'replace',
+      channel: 'blue',
+    });
+    expect(lit.data).toMatchObject({ area: { shapes: 'channel' } });
+    const saved = await call('channels', {
+      photoId: null,
+      action: 'save',
+      id: null,
+      name: 'Sky',
+      how: null,
+    });
+    expect(documentOf(window)?.channels).toMatchObject([
+      { id: 'channel-1', name: 'Sky' },
+    ]);
+    expect(saved.data.changed).toBe(true);
+    await call('select_area', {
+      ...SELECT,
+      kind: 'rect',
+      how: 'replace',
+      xy: [0, 0, 0.5, 0.5],
+    });
+    const loaded = await call('channels', {
+      photoId: null,
+      action: 'load',
+      id: 'channel-1',
+      name: null,
+      how: 'intersect',
+    });
+    expect(loaded.data.area).toEqual({
+      shapes: 'rect, intersect earlier selection',
+    });
+    const photo = await call('get_photo', { photoId: null, detail: null });
+    expect(photo.data.channels).toEqual([{ id: 'channel-1', name: 'Sky' }]);
+    await call('channels', {
+      photoId: null,
+      action: 'delete',
+      id: 'channel-1',
+      name: null,
+      how: null,
+    });
+    expect(documentOf(window)?.channels).toBeUndefined();
+    await expect(
+      call('channels', {
+        photoId: null,
+        action: 'load',
+        id: 'nope',
+        name: null,
+        how: null,
+      }),
+    ).rejects.toThrow('get_photo');
   });
 });
 

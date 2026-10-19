@@ -4,13 +4,17 @@ import {
   clearArea,
   clipTo,
   copyFlow,
+  deleteChannel as deleteSaved,
   eraseFlow,
   featherArea,
   fillFlow,
   invertArea,
+  loadChannel,
   maskFlow,
   modifyArea,
   releaseClip,
+  renameChannel as renameSaved,
+  saveChannel,
   selectArea as selectShape,
 } from '@photo/doc';
 import type { AreaModify, AreaReport, AreaShape } from '@photo/engine';
@@ -181,3 +185,42 @@ export const clipLayers = (
 export const releaseClips = (photoId: string, ids: string[]) =>
   usePhotoStore.getState().edit(photoId, (photo) => releaseClip(photo, ids)) ??
   null;
+
+/**
+ * Select › Save Selection: as a new channel (named, or the next Alpha) or
+ * into a channel, combined by `change`. The channel's id; undefined with
+ * nothing selected.
+ */
+export const saveSelection = (
+  photoId: string,
+  options: { name?: string; into?: string; change?: AreaChange } = {},
+) =>
+  usePhotoStore
+    .getState()
+    .edit(photoId, (photo) => saveChannel(photo, options));
+
+/** Select › Load Selection: a saved channel as the selection, or into it. */
+export const loadSelection = (
+  photoId: string,
+  channelId: string,
+  change: AreaChange = 'replace',
+) =>
+  usePhotoStore
+    .getState()
+    .edit(photoId, (photo) => loadChannel(photo, channelId, change)) !==
+  undefined;
+
+export const renameChannel = (
+  photoId: string,
+  channelId: string,
+  name: string,
+) =>
+  usePhotoStore
+    .getState()
+    .edit(photoId, (photo) => renameSaved(photo, channelId, name)) !==
+  undefined;
+
+export const deleteChannel = (photoId: string, channelId: string) =>
+  usePhotoStore
+    .getState()
+    .edit(photoId, (photo) => deleteSaved(photo, channelId)) !== undefined;

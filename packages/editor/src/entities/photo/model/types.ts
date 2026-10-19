@@ -1,4 +1,10 @@
-import type { PhotoDocument, Selection, Step, StepGroup } from '@photo/doc';
+import type {
+  PhotoDocument,
+  SavedChannel,
+  Selection,
+  Step,
+  StepGroup,
+} from '@photo/doc';
 import type { Area, DocumentReport, FrameKey } from '@photo/engine';
 import type { ImageAsset } from '../../../shared/lib/image';
 
@@ -27,6 +33,8 @@ export type Photo = {
   selection: Selection;
   /** The area selected on the picture, if any (`PhotoDocument.area`). */
   area?: Area;
+  /** Selections saved by name (`PhotoDocument.channels`). */
+  channels?: SavedChannel[];
   createdAt: number;
   updatedAt: number;
   /** Output restored from browser storage, shown until the steps rerun. */

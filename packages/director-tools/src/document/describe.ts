@@ -265,6 +265,11 @@ export function describePhoto(
           ? { groupId: selection.groupId }
           : selection.kind,
     ...(document.area ? { area: describeArea(document.area) } : {}),
+    ...(document.channels?.length
+      ? {
+          channels: document.channels.map(({ id, name }) => ({ id, name })),
+        }
+      : {}),
     proposed: photo.proposed,
   };
 }
