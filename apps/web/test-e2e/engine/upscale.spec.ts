@@ -73,6 +73,28 @@ test('upscales 4× and 2× in tiles, an edge where it was, and check gives the d
   ]);
 });
 
+test('two looks at once wait their turn for the model, and both come back', async ({
+  page,
+}) => {
+  await stubUpscaleModel(page);
+  await start(page);
+  await openImage(page, photo('stripe.png', 600, 400));
+  await addLayer(page, 'layer:upscale', { factor: '2' });
+  // The photo computes while an agent looks twice: three runs of the model
+  // at once, where the runtime takes one at a time.
+  const [shown, checked] = await Promise.all([
+    call(
+      page,
+      'render_photo',
+      { photoId: null, longestSide: 256, region: null },
+      'ask',
+    ),
+    call(page, 'check', { photoId: null, print: null }, 'ask'),
+  ]);
+  expect(shown).toBeTruthy();
+  expect(checked.size).toEqual({ width: 1200, height: 800 });
+});
+
 test('refuses a result larger than the device can edit, and leaves the photo as it was', async ({
   page,
 }) => {

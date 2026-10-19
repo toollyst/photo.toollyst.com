@@ -59,11 +59,12 @@ function keyOf({ width, height, data }: ImageData): string {
 }
 
 /**
- * The last result, kept: a look at the photo (an agent's render or check)
- * renders it again apart from the photo, and the model takes seconds to
- * minutes. Only the last one, so it holds one picture.
+ * The last result, kept, or the one being drawn: a look at the photo (an
+ * agent's render or check) renders it again apart from the photo, and the
+ * model takes seconds to minutes. A look asked while it draws waits for
+ * it. Only the last one, so it holds one picture.
  */
-let last: { key: string; picture: ImageBitmap } | null = null;
+let last: { key: string; picture: Promise<ImageBitmap> } | null = null;
 
 async function upscaleWithModel(
   input: ImageBitmap,
@@ -91,48 +92,65 @@ async function upscaleWithModel(
   sourceContext.drawImage(input, 0, 0);
   const picture = sourceContext.getImageData(0, 0, width, height);
   source.width = 0;
-  const [out, outContext] = createCanvas(width * factor, height * factor);
   const key = `${model}:${factor}:${keyOf(picture)}`;
-  if (last?.key === key) {
-    outContext.drawImage(last.picture, 0, 0);
-    return out;
-  }
-  await runTiles(
-    picture,
-    { ...run, factor },
-    async (planes, w, h) => {
-      const outputs = await session.run({
-        [session.inputNames[0]]: new ort.Tensor('float32', planes, [
-          1,
-          3,
-          h,
-          w,
-        ]),
-      });
-      const drawn = outputs[session.outputNames[0]];
-      if (drawn.dims[2] !== h * run.scale || drawn.dims[3] !== w * run.scale) {
-        throw new Error('This upscaler is not supported.');
-      }
-      return drawn.data;
-    },
-    {
-      read: (box) =>
-        outContext.getImageData(box.x, box.y, box.width, box.height),
-      write: (pixels, x, y) =>
-        outContext.putImageData(
-          new ImageData(
-            pixels.data as Uint8ClampedArray<ArrayBuffer>,
-            pixels.width,
-            pixels.height,
+  let drawing = last?.key === key ? last.picture : null;
+  if (!drawing) {
+    const [drawn, drawnContext] = createCanvas(width * factor, height * factor);
+    drawing = runTiles(
+      picture,
+      { ...run, factor },
+      async (planes, w, h) => {
+        const outputs = await session.run({
+          [session.inputNames[0]]: new ort.Tensor('float32', planes, [
+            1,
+            3,
+            h,
+            w,
+          ]),
+        });
+        const result = outputs[session.outputNames[0]];
+        if (
+          result.dims[2] !== h * run.scale ||
+          result.dims[3] !== w * run.scale
+        ) {
+          throw new Error('This upscaler is not supported.');
+        }
+        return result.data;
+      },
+      {
+        read: (box) =>
+          drawnContext.getImageData(box.x, box.y, box.width, box.height),
+        write: (pixels, x, y) =>
+          drawnContext.putImageData(
+            new ImageData(
+              pixels.data as Uint8ClampedArray<ArrayBuffer>,
+              pixels.width,
+              pixels.height,
+            ),
+            x,
+            y,
           ),
-          x,
-          y,
+      },
+      progressOf(status),
+    ).then(() => createImageBitmap(drawn));
+    const before = last;
+    const mine = { key, picture: drawing };
+    last = mine;
+    drawing.then(
+      () =>
+        void before?.picture.then(
+          (old) => old.close(),
+          () => undefined,
         ),
-    },
-    progressOf(status),
-  );
-  last?.picture.close();
-  last = { key, picture: await createImageBitmap(out) };
+      () => {
+        // A failed drawing isn't kept: the next look tries again.
+        if (last === mine) last = before;
+      },
+    );
+  }
+  const result = await drawing;
+  const [out, outContext] = createCanvas(result.width, result.height);
+  outContext.drawImage(result, 0, 0);
   return out;
 }
 

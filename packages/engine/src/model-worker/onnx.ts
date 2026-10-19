@@ -107,9 +107,27 @@ export async function openModel(
   };
 }
 
+/** The last run asked of each session, by `<item>#<file>`. */
+const turns = new Map<string, Promise<unknown>>();
+
 /**
- * Runs the item's model on these inputs. The outputs are copies of their
- * own, ready to transfer: a runtime may give views into its memory.
+ * Runs `work` once the session's runs before it have ended. ONNX Runtime
+ * Web takes one run at a time on a session (on WebGPU a second never ends),
+ * and two looks at a photo can ask at once.
+ */
+function inTurn<T>(key: string, work: () => Promise<T>): Promise<T> {
+  const mine = (turns.get(key) ?? Promise.resolve()).then(work);
+  const ended = mine.catch(() => undefined);
+  turns.set(key, ended);
+  void ended.then(() => {
+    if (turns.get(key) === ended) turns.delete(key);
+  });
+  return mine;
+}
+
+/**
+ * Runs the item's model on these inputs, in turn. The outputs are copies of
+ * their own, ready to transfer: a runtime may give views into its memory.
  */
 export async function runModel(
   item: string,
@@ -121,7 +139,7 @@ export async function runModel(
   for (const [name, { data, dims }] of Object.entries(feeds)) {
     inputs[name] = new ort.Tensor('float32', data, [...dims]);
   }
-  const outputs = await session.run(inputs);
+  const outputs = await inTurn(`${item}#${file}`, () => session.run(inputs));
   const copies: Record<string, TensorData> = {};
   for (const [name, { data, dims }] of Object.entries(outputs)) {
     copies[name] = { data: data.slice(), dims: [...dims] };

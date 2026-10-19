@@ -339,7 +339,8 @@ export const HELD_RUN = 'https://held-run.test';
  * subject models call the left half of the picture the subject; the remove
  * model fills the hole with the average color around it; the upscale models
  * draw each pixel as a block (nearest neighbour); the denoise model blurs
- * each tile. `delay` holds the runtime back; `hold` makes each run hold its
+ * each tile. Like the real runtime, a session takes one run at a time.
+ * `delay` holds the runtime back; `hold` makes each run hold its
  * thread that long, as a model on the CPU does, and tell when it starts and
  * ends (`HELD_RUN`).
  */
@@ -434,9 +435,17 @@ async function standInOnnx(page: Page, delay = 0, hold = 0) {
               const id = new TextDecoder().decode(model.subarray(0, 64)).replace(/\\0[\\s\\S]*$/, '');
               const found = MODELS[id];
               if (!found) throw new Error('no model');
+              // As ONNX Runtime Web: one run at a time on a session (on
+              // WebGPU a second never ends; here it is refused).
+              let running = false;
               return {
                 ...found,
                 run: async (feeds) => {
+                  if (running) throw new Error('Session already started');
+                  running = true;
+                  try {
+                  // A real run takes a while (here a little), so runs overlap.
+                  await new Promise((done) => setTimeout(done, 25));
                   if (${hold}) {
                     // Waited for: a worker sends it only once its thread is free.
                     await fetch('${HELD_RUN}/started').catch(() => {});
@@ -445,6 +454,9 @@ async function standInOnnx(page: Page, delay = 0, hold = 0) {
                     fetch('${HELD_RUN}/ended').catch(() => {});
                   }
                   return found.run(feeds);
+                  } finally {
+                    running = false;
+                  }
                 },
               };
             },
