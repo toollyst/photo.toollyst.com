@@ -270,8 +270,21 @@ export function describePhoto(
           channels: document.channels.map(({ id, name }) => ({ id, name })),
         }
       : {}),
+    ...problemsOf(document, photo.errors),
     proposed: photo.proposed,
   };
+}
+
+/** The steps that could not be drawn, and why; nothing when every one draws. */
+function problemsOf(
+  document: PhotoDocument,
+  errors: Record<string, string> | undefined,
+): JsonObject {
+  const failed = document.steps.flatMap((step) => {
+    const error = errors?.[step.id];
+    return error ? [{ stepId: step.id, error }] : [];
+  });
+  return failed.length ? { failed } : {};
 }
 
 /**

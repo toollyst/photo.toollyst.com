@@ -129,6 +129,8 @@ export type MemoryWindow = DocumentDeps &
     traced: { photoId: string; job: TraceJob; settings: TraceSettings }[];
     activeId: string | null;
     renamed: Record<string, string>;
+    /** Steps that failed to draw on each photo, by id, and why. */
+    errors: Map<string, Record<string, string>>;
     /** What is said about each open photo; unset is nothing. */
     info: Map<string, PhotoInfo>;
     /** What each open photo's file says, by photo. */
@@ -166,6 +168,7 @@ export function createMemoryWindow(
     return history;
   };
   const window: MemoryWindow = {
+    errors: new Map(),
     committed,
     drafts,
     taken: [],
@@ -372,6 +375,9 @@ export function createMemoryWindow(
           },
           document: drafts.get(name) ?? committed.get(name) ?? EMPTY,
           proposed: drafts.has(name),
+          ...(window.errors.has(name)
+            ? { errors: window.errors.get(name) }
+            : {}),
         }),
       ),
     }),

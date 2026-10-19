@@ -72,6 +72,18 @@ const PAGE = Symbol('a credential made in this page');
  * AI panel): who it is and how much it may do. An outside agent proves
  * itself another way (a pairing token, through the desktop app).
  */
+
+/** The steps of a photo the render worker could not draw, and why. */
+function failedSteps(photoId: string): { errors?: Record<string, string> } {
+  const steps = usePhotoStore.getState().results[photoId]?.steps ?? {};
+  const errors = Object.fromEntries(
+    Object.entries(steps).flatMap(([id, result]) =>
+      result?.error ? [[id, result.error]] : [],
+    ),
+  );
+  return Object.keys(errors).length ? { errors } : {};
+}
+
 export type PageCredential = {
   [PAGE]: true;
   client: ClientInfo;
@@ -140,9 +152,11 @@ const documentDeps: DocumentDeps = {
                   groups: photo.groups,
                   selection: photo.selection,
                   ...(photo.area ? { area: photo.area } : {}),
+                  ...(photo.channels ? { channels: photo.channels } : {}),
                 }
               : seen.document,
             proposed: !direct && seen.proposed,
+            ...failedSteps(id),
           },
         ];
       }),

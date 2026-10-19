@@ -37,6 +37,11 @@ export type PhotoView = {
   document: PhotoDocument;
   /** Whether part of that is a proposal the person has not accepted yet. */
   proposed: boolean;
+  /**
+   * Steps the render worker could not draw, by id, and why: each hands its
+   * input on as if it were off. None when every step draws.
+   */
+  errors?: Record<string, string>;
 };
 
 /** How the window took an edit. */

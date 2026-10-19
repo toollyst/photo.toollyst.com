@@ -136,3 +136,20 @@ test('the pattern stamp paints a pattern in the stroke’s shape', async ({
   expect(between).toEqual([255, 255, 255]);
   expect(outside).toEqual([255, 255, 255]);
 });
+
+test('a pattern fill without its picture is said to fail, by get_photo', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 100, 100, '#ffffff');
+  const { stepId } = await addLayer(page, 'layer:pattern', {
+    pattern: 'image',
+  });
+  // Drawn: the step hands the picture on.
+  expect((await colorsAt(page, [[0.5, 0.5]]))[0]).toEqual([255, 255, 255]);
+  const { failed } = await call(page, 'get_photo', {
+    photoId: null,
+    detail: null,
+  });
+  expect(failed).toEqual([{ stepId, error: 'This pattern has no picture.' }]);
+});
