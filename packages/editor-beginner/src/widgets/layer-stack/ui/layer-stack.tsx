@@ -38,6 +38,9 @@ import { stackRows } from '../lib/stack-rows';
 import { chooseRow, toggleHidden } from '../model/rows';
 import { LayerStrip } from './layer-strip';
 
+/** How far a layer in a layer sits in, by how many layers it is in. */
+const INDENT = ['', 'ms-3', 'ms-6', 'ms-9'];
+
 /**
  * The photo's layers, floating over the left of the stage: a thumbnail
  * each (56 px), or with their names (264 px: the longest look's name fits
@@ -95,9 +98,12 @@ export function LayerStack({
           const item = (
             <div
               aria-current={row.selected || undefined}
+              data-depth={row.depth || undefined}
               className={cn(
                 'group/row flex h-11 items-center gap-2 rounded-[10px] px-1 text-[13px] text-muted-foreground',
                 'hover:bg-accent aria-current:bg-accent aria-current:text-foreground',
+                // A layer in a layer sits in under it.
+                open && INDENT[Math.min(row.depth, INDENT.length - 1)],
               )}
             >
               <button

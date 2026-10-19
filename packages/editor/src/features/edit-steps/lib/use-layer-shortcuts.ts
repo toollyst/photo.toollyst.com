@@ -93,10 +93,13 @@ export function runLayerAction(photoId: string, action: LayerAction): boolean {
       if (!groupId && !step) return false;
       store.duplicate(photoId, selection);
       return true;
-    case 'group':
-      if (!step || groupId) return false;
-      store.groupIntoBoard(photoId, [step.id], nextLayerName(photo));
+    case 'group': {
+      // A layer goes into a new layer as a layer in it.
+      const id = groupId ?? step?.id;
+      if (!id) return false;
+      store.groupIntoBoard(photoId, [id], nextLayerName(photo));
       return true;
+    }
     case 'ungroup': {
       const group = groupId ?? step?.groupId;
       if (!group) return false;

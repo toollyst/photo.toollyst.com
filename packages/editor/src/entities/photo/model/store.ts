@@ -10,6 +10,7 @@ import {
   insertStep,
   moveGroup,
   moveGroupTo,
+  moveIntoBoard,
   moveStep,
   removeGroup,
   removeStep,
@@ -104,13 +105,15 @@ type PhotoActions = {
   /**
    * Adds a layer (a board) above the selection, or above the board it is
    * in, with `contents` drawn on it and its own `values` (opacity, blend,
-   * mask, style). Selects the first content, or the board.
+   * mask, style); `parent` puts it on top of that layer, a layer in it.
+   * Selects the first content, or the board.
    */
   addBoard: (
     photoId: string,
     name: string,
     contents?: { toolId: string; values?: FormValues }[],
     values?: FormValues,
+    parent?: string,
   ) => string | null;
   /**
    * Gives other photos a copy of this photo's steps, replacing theirs. Each
@@ -127,15 +130,22 @@ type PhotoActions = {
   /** Removes a group and all its steps. */
   removeGroup: (photoId: string, groupId: string) => void;
   /**
-   * Keeps the steps and drops the group around them. A layer's things go
-   * where the layer was; its own step goes.
+   * Keeps the steps and drops the group around them, one level. A layer's
+   * things, and the layers in it, go where the layer was, in the layer it
+   * was in; its own step goes.
    */
   ungroup: (photoId: string, groupId: string) => void;
   /**
-   * Puts steps together on a new layer, where the topmost of them was (⌘G),
-   * in their order. Steps already on a layer leave it.
+   * Puts steps and layers (group ids) together on a new layer, where the
+   * topmost of them was, in the layer that one was in (⌘G), in their order.
+   * Steps already on a layer leave it; a layer goes in as a layer in it.
    */
-  groupIntoBoard: (photoId: string, stepIds: string[], name: string) => void;
+  groupIntoBoard: (photoId: string, ids: string[], name: string) => void;
+  /**
+   * Moves a step or a whole layer into layer `into`, on top of what is on
+   * it, or out of every layer onto the top of the stack (`into` null).
+   */
+  moveIntoBoard: (photoId: string, id: string, into: string | null) => void;
   /**
    * Gives another photo a copy of a group as it is now, its layers and
    * settings included.
@@ -571,9 +581,15 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         }),
       ) ?? null,
 
-    addBoard: (photoId, name, contents, values) =>
+    addBoard: (photoId, name, contents, values, parent) =>
       edit(photoId, (photo) =>
-        addBoard(photo, { name, values, contents, others: othersOf(photoId) }),
+        addBoard(photo, {
+          name,
+          values,
+          contents,
+          others: othersOf(photoId),
+          parent,
+        }),
       ) ?? null,
 
     copySteps: (fromId, toIds) => {
@@ -594,8 +610,12 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       edit(photoId, (photo) => renameGroup(photo, groupId, name));
     },
 
-    groupIntoBoard: (photoId, stepIds, name) => {
-      edit(photoId, (photo) => groupIntoBoard(photo, stepIds, name));
+    groupIntoBoard: (photoId, ids, name) => {
+      edit(photoId, (photo) => groupIntoBoard(photo, ids, name));
+    },
+
+    moveIntoBoard: (photoId, id, into) => {
+      edit(photoId, (photo) => moveIntoBoard(photo, id, into));
     },
 
     cloneGroup: (fromId, groupId, toId) => {

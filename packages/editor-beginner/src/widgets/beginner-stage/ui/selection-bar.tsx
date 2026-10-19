@@ -1,6 +1,6 @@
 'use client';
 
-import { BOARD_TOOL } from '@photo/doc';
+import { BOARD_TOOL, inGroup } from '@photo/doc';
 import {
   boundsOf,
   groupBounds,
@@ -59,10 +59,15 @@ function boxOf(
   const frame = edit.shownFrame;
   if (board) {
     const groupId = photo.steps.find((step) => step.id === stepId)?.groupId;
+    // What is on the layer, and on the layers in it.
     const items = edit.pickable.filter(
       (item) =>
-        photo.steps.find((step) => step.id === item.stepId)?.groupId ===
-        groupId,
+        !!groupId &&
+        inGroup(
+          photo,
+          photo.steps.find((step) => step.id === item.stepId),
+          groupId,
+        ),
     );
     return items.length
       ? groupBounds(
