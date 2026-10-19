@@ -243,6 +243,7 @@ export async function exported(
       | 'apng'
       | 'comps'
       | 'ase'
+      | 'cmyk'
       | null;
   } = {},
 ): Promise<Exported> {
