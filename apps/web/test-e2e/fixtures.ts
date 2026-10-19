@@ -27,7 +27,6 @@ export {
 } from '@photo/test-assets';
 
 import type { TestFile } from '@photo/test-assets';
-import { makePng } from '@photo/test-assets';
 
 /**
  * Serves a stand-in for the HEIC decoder the app loads from the CDN: it
@@ -772,10 +771,8 @@ export function ui(page: Page) {
     /** Home's two ways in that need no AI. */
     openPhoto: home.getByRole('button', { name: /^(Open a photo|사진 열기)/ }),
     newCanvas: home.getByRole('button', { name: /^(New canvas|새 캔버스)/ }),
-    /** Home's Recent | Samples tabs. */
-    shelf: home.getByRole('tablist'),
+    /** Home's Recent works. */
     recent: home.getByRole('list', { name: /^(Recent|최근)$/ }),
-    samples: home.getByRole('list', { name: /^(Samples|샘플)$/ }),
     editor,
     /** The editor's top bar: the studio's name, the photo's, Export. */
     topBar,
@@ -842,8 +839,6 @@ export async function expectNoHorizontalOverflow(page: Page) {
 
 export const test = base.extend<{
   consoleErrors: string[];
-  /** Our images on the assets CDN, served as generated pictures. */
-  cdnAssets: undefined;
   /** Google Fonts for text, stood in for; the families asked for. */
   googleFonts: string[];
   /** Fonts' files for text outlines, stood in for; the CSS addresses asked for. */
@@ -882,24 +877,6 @@ export const test = base.extend<{
   outlineFonts: [
     async ({ context }, use) => {
       await use(await stubOutlineFonts(context));
-    },
-    { auto: true },
-  ],
-  cdnAssets: [
-    async ({ context }, use) => {
-      // Tests never fetch real CDN files: every image there is a stand-in,
-      // and Home has no samples (a test serves its own: `serveSamples`).
-      await context.route(
-        'https://cdn.jsdelivr.net/gh/toollyst/assets@*/**',
-        (route) =>
-          route.request().url().endsWith('/samples.json')
-            ? route.fulfill({ json: { samples: [] } })
-            : route.fulfill({
-                contentType: 'image/png',
-                body: makePng(240, 180),
-              }),
-      );
-      await use(undefined);
     },
     { auto: true },
   ],

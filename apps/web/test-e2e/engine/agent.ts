@@ -173,14 +173,6 @@ export async function newCanvas(
   return data.photoId as string;
 }
 
-/** Adds a tool of the catalogue; what changed, with its stepId. */
-export const addTool = (
-  page: Page,
-  toolId: string,
-  values: Args | null = null,
-  photoId: string | null = null,
-) => call(page, 'add_tool', { photoId, toolId, values });
-
 /** Adds an element (layer:<kind>); its stepId and layerId. */
 export const addLayer = (
   page: Page,

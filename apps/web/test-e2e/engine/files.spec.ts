@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import {
   expect,
   heicPhoto,
@@ -8,7 +10,7 @@ import {
   test,
 } from '../fixtures';
 import {
-  addTool,
+  addLayer,
   call,
   decode,
   exported,
@@ -24,7 +26,7 @@ import {
 
 /*
  * Files in and out: HEIC decoded on the way in, metadata left out, the
- * background remover's PNG, and PDFs of several photos. Ported from
+ * cut-out subject's PNG (layer:cutout), and PDFs of several photos (layer:pdf). Ported from
  * heic.spec.ts, metadata.spec.ts, cutout.spec.ts and pdf.spec.ts, without
  * their screens: photos come in through open_image (the same path as a
  * dropped file) and the files are the ones export hands back.
@@ -53,12 +55,15 @@ test.describe('HEIC', () => {
     expect(await decode(page, file)).toMatchObject({ width: 64, height: 48 });
   });
 
-  test('HEIC to JPG saves a JPEG', async ({ page }) => {
+  test('a HEIC photo saved as JPEG is a JPEG', async ({ page }) => {
     await stubHeicDecoder(page);
     await start(page);
     await openImage(page, heicPhoto('one.heic'));
-    await addTool(page, 'heic-to-jpg');
-    expect(textOf((await photoOf(page)).export)).toContain('heic-to-jpg');
+    await addLayer(page, 'layer:encode', {
+      format: 'image/jpeg',
+      quality: 90,
+    });
+    expect(textOf((await photoOf(page)).export)).toContain('layer:encode');
     expect((await exported(page)).mimeType).toBe('image/jpeg');
   });
 
@@ -79,7 +84,7 @@ test.describe('HEIC', () => {
   });
 });
 
-test('Remove Metadata saves the photo without its camera, date or place', async ({
+test('saving the photo again leaves out its camera, date or place', async ({
   page,
 }) => {
   await start(page);
@@ -87,8 +92,8 @@ test('Remove Metadata saves the photo without its camera, date or place', async 
   // The file as it came in records them.
   expect(trip.buffer.includes(Buffer.from('Pixel Test', 'latin1'))).toBe(true);
   await openImage(page, trip);
-  await addTool(page, 'remove-metadata');
-  expect(textOf((await photoOf(page)).export)).toContain('remove-metadata');
+  await addLayer(page, 'layer:encode', { quality: 92 });
+  expect(textOf((await photoOf(page)).export)).toContain('layer:encode');
   const file = await exported(page);
   expect(file.mimeType).toBe('image/jpeg');
   expect(file.bytes.includes(Buffer.from('Exif\0\0', 'latin1'))).toBe(false);
@@ -103,7 +108,8 @@ test.describe('the background remover', () => {
     await stubCutoutModel(page, { delay: 1500 });
     await start(page);
     await openImage(page, photo('product.png', 320, 200));
-    await addTool(page, 'remove-background');
+    await addLayer(page, 'layer:cutout');
+    await addLayer(page, 'layer:encode', { format: 'image/png' });
     const file = await output(page, EDGES);
     expect(file.mimeType).toBe('image/png');
     const [left, right] = file.pixels;
@@ -115,7 +121,11 @@ test.describe('the background remover', () => {
     await stubCutoutModel(page);
     await start(page);
     await openImage(page, photo('product.png', 320, 200));
-    await addTool(page, 'change-background-color');
+    await addLayer(page, 'layer:cutout', { background: 'color' });
+    await addLayer(page, 'layer:encode', {
+      format: 'image/jpeg',
+      quality: 92,
+    });
     const file = await output(page, EDGES);
     expect(file.mimeType).toBe('image/jpeg');
     const [left, right] = file.pixels;
@@ -130,7 +140,7 @@ test.describe('the background remover', () => {
     await stubCutoutModel(page);
     await start(page);
     await openImage(page, photo('portrait.png', 320, 200));
-    await addTool(page, 'blur-background');
+    await addLayer(page, 'layer:cutout', { background: 'blur' });
     const file = await output(page, EDGES);
     expect(file).toMatchObject({
       mimeType: 'image/png',
@@ -146,7 +156,7 @@ test.describe('the background remover', () => {
     await stubCutoutModel(page, { fail: true });
     await start(page);
     await openImage(page, photo('product.png', 320, 200));
-    await addTool(page, 'remove-background');
+    await addLayer(page, 'layer:cutout');
     // The step hands its input through: nothing is cut away. (The person
     // is told on the canvas; an agent is not told yet.)
     const file = await output(page, EDGES);
@@ -161,18 +171,26 @@ const mediaBoxes = (pdf: string) =>
     ([, width, height]) => [Number(width), Number(height)],
   );
 
+/** The values of a photo's PDF step that differ from its defaults. */
+async function pdfValues(page: Page, photoId: string) {
+  const { export: settings } = await photoOf(page, photoId, 'layers');
+  const [pdf] = (settings as { toolId: string; values?: object }[]).filter(
+    (step) => step.toolId === 'layer:pdf',
+  );
+  return pdf.values;
+}
+
 test.describe('PDF', () => {
   test('photos become one PDF, in the order they came, each page turned to fit', async ({
     page,
   }) => {
     await start(page);
     const first = await openImage(page, photo('receipt-1.png', 320, 200));
-    await openImage(page, photo('receipt-2.png', 200, 320));
-    await openImage(page, photo('receipt-3.png', 200, 200));
-    await addTool(page, 'jpg-to-pdf', null, first);
-    expect(textOf((await photoOf(page, first)).export)).toContain(
-      '3 pages · A4',
-    );
+    const second = await openImage(page, photo('receipt-2.png', 200, 320));
+    const third = await openImage(page, photo('receipt-3.png', 200, 200));
+    await addLayer(page, 'layer:pdf', null, null, first);
+    // The other open photos are the next pages, in the order they came; A4.
+    expect(await pdfValues(page, first)).toEqual({ photos: [second, third] });
     const pdf = await exported(page, { photoId: first });
     expect(pdf).toMatchObject({
       name: 'receipt-1.pdf',
@@ -193,8 +211,8 @@ test.describe('PDF', () => {
     await start(page);
     const one = await openImage(page, photo('one.png'));
     const two = await openImage(page, photo('two.png'));
-    await addTool(page, 'image-to-pdf', null, one);
-    expect(textOf((await photoOf(page, one)).export)).toContain('2 pages');
+    await addLayer(page, 'layer:pdf', null, null, one);
+    expect(await pdfValues(page, one)).toEqual({ photos: [two] });
     await call(page, 'close_photo', { photoId: two });
     const pdf = await exported(page, { photoId: one });
     expect(mediaBoxes(pdf.bytes.toString('latin1'))).toHaveLength(1);
@@ -203,10 +221,13 @@ test.describe('PDF', () => {
   test('photo-size pages are 96 pixels to the inch', async ({ page }) => {
     await start(page);
     const shot = await openImage(page, photo('shot.png', 400, 300));
-    await openImage(page, photo('b.png'));
-    const { stepId } = await addTool(page, 'png-to-pdf', null, shot);
+    const other = await openImage(page, photo('b.png'));
+    const { stepId } = await addLayer(page, 'layer:pdf', null, null, shot);
     await setValues(page, stepId as string, { size: 'fit' }, null, shot);
-    expect(textOf((await photoOf(page, shot)).export)).toContain('Photo size');
+    expect(await pdfValues(page, shot)).toEqual({
+      photos: [other],
+      size: 'fit',
+    });
     const pdf = await exported(page, { photoId: shot });
     // 400 × 300 px is 300 × 225 pt.
     expect(mediaBoxes(pdf.bytes.toString('latin1'))[0]).toEqual([300, 225]);

@@ -1,10 +1,10 @@
 import { expect, expectNoHorizontalOverflow, test } from './fixtures';
 
-test('an unknown URL shows a branded 404 that leads back to the tools', async ({
+test('an unknown URL shows a branded 404 that leads back to the editor', async ({
   page,
   consoleErrors,
 }) => {
-  const response = await page.goto('/tools/no-such-tool');
+  const response = await page.goto('/no-such-page');
   expect(response?.status()).toBe(404);
   // The browser logs the 404 document itself; nothing else may fail.
   consoleErrors.splice(
@@ -23,15 +23,15 @@ test('an unknown URL shows a branded 404 that leads back to the tools', async ({
   );
   await expectNoHorizontalOverflow(page);
 
-  await page.getByRole('link', { name: /^Crop Image/ }).click();
-  await expect(page).toHaveURL(/\/tools\/crop-image$/);
+  await page.getByRole('link', { name: 'Open the editor' }).click();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test('every page carries the brand icons and the web manifest', async ({
   page,
   request,
 }) => {
-  await page.goto('/tools/resize-image');
+  await page.goto('/desktop');
   for (const selector of [
     'link[rel="icon"][type="image/svg+xml"]',
     'link[rel="apple-touch-icon"]',

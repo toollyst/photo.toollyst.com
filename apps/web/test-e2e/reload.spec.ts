@@ -7,11 +7,13 @@ type Frame = {
   dark: boolean;
   question: boolean;
   waysIn: string;
-  /** Where Home's shelf starts, from the top of the window. */
+  /** Where Home's Recent starts, from the top of the window. */
   shelfTop: number;
-  /** The first-run heading (no works yet), and the tabs (some). */
-  firstRun: boolean;
-  tabs: string;
+  /** Recent's heading and count, once the works are known. */
+  recent: string;
+  /** Recent's empty state (no works yet), and its cards (some). */
+  empty: boolean;
+  cards: number;
 };
 
 // Dark from the system: the page must be dark from its first paint, never
@@ -36,7 +38,6 @@ async function recordReload(page: Page): Promise<Frame[]> {
         .filter(shown)
         .map((button) => (button as HTMLElement).innerText.trim())
         .join('|');
-      const tabs = home.querySelector('[role="tablist"]');
       const shelf = intro?.nextElementSibling;
       frames.push(
         JSON.stringify({
@@ -50,12 +51,9 @@ async function recordReload(page: Page): Promise<Frame[]> {
           ),
           waysIn: ways.replace(/\s+/g, ' '),
           shelfTop: Math.round(shelf?.getBoundingClientRect().top ?? -1),
-          firstRun: [...home.querySelectorAll('h2')].some(
-            (h) => h.textContent === 'Samples' && shown(h),
-          ),
-          tabs: tabs
-            ? (tabs as HTMLElement).innerText.replace(/\s+/g, ' ')
-            : '',
+          recent: (home.querySelector('h2')?.textContent ?? '').trim(),
+          empty: (home as HTMLElement).innerText.includes('Nothing here yet'),
+          cards: home.querySelectorAll('ul[aria-label="Recent"] > li').length,
         }),
       );
     };
@@ -87,14 +85,14 @@ test('a fresh visit shows Home as it ends up from the first paint', async ({
       question: true,
       waysIn: 'Open a photo ⌘O|New canvas ⌘N',
       shelfTop,
-      tabs: '',
+      cards: 0,
     });
   }
-  // Nothing kept: the samples, under their heading, once they are known.
-  expect(frames.at(-1)?.firstRun).toBe(true);
+  // Nothing kept: Recent says so, once the works are known.
+  expect(frames.at(-1)).toMatchObject({ recent: 'Recent0', empty: true });
 });
 
-test('a returning visit with works never shows the first run’s Samples', async ({
+test('a returning visit with works never shows the empty Recent', async ({
   page,
 }) => {
   await page.goto('/');
@@ -113,8 +111,8 @@ test('a returning visit with works never shows the first run’s Samples', async
       dark: true,
       question: true,
       shelfTop,
-      firstRun: false,
+      empty: false,
     });
   }
-  expect(frames.at(-1)?.tabs).toMatch(/^Recent 1 Samples/);
+  expect(frames.at(-1)).toMatchObject({ recent: 'Recent1', cards: 1 });
 });

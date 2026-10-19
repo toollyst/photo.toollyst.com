@@ -71,7 +71,6 @@ const act = (page: Page, args: Record<string, unknown>) =>
     {
       photoId: null,
       name: null,
-      strength: null,
       with: null,
       ...args,
     },

@@ -121,7 +121,7 @@ test('File › New Canvas opens the New canvas dialog', async ({ launch }) => {
   await expect(page.getByRole('dialog', { name: 'New canvas' })).toBeVisible();
 });
 
-test('File › Save as Sample… keeps the photo with how it was made, and the project opens again', async ({
+test('Export › Project saves the photo with its layers where the person picks, and it opens again', async ({
   launch,
 }) => {
   const { app, page } = await launch();
@@ -131,17 +131,23 @@ test('File › Save as Sample… keeps the photo with how it was made, and the p
   await expect(layerRows(page)).toHaveCount(2);
 
   const file = join(
-    mkdtempSync(join(tmpdir(), 'photo-sample-')),
+    mkdtempSync(join(tmpdir(), 'photo-project-')),
     'look.toollyst',
   );
   await answerDialogs(app, { open: null, save: file });
-  await clickMenu(app, 'File', 'Save as Sample…');
-  await expect(page.getByText('Sample saved')).toBeVisible();
+  await page.getByRole('button', { name: 'Export' }).click();
+  const panel = page.getByRole('dialog');
+  await panel.getByRole('radio', { name: /^Project/ }).click();
+  await panel.getByRole('button', { name: 'Save…' }).click();
+  await expect(page.getByText('Project saved')).toBeVisible();
   expect(existsSync(file)).toBe(true);
   const project = JSON.parse(
     execFileSync('unzip', ['-p', file, 'project.json'], { encoding: 'utf8' }),
   );
-  expect(project.making).toBeTruthy();
+  expect(project).toMatchObject({
+    format: 'toollyst-photo-project',
+    name: 'look.png',
+  });
 
   // Opened as the system hands it over, it is the photo with its layers.
   const again = await launch({

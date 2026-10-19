@@ -10,32 +10,12 @@ import {
   test,
   ui,
 } from './fixtures';
-import { buildSamples, serveSamples } from './samples';
 
 /*
- * The studio's addresses: Home is the page's own (its shelf /recent or
- * /samples), a sample open is /samples/<id>, any other photo its work,
- * /works/<id>. Back and Forward
- * move between them; leaving asks when it would lose something.
+ * The studio's addresses: Home is the page's own, an open photo its work,
+ * /works/<id>. Back and Forward move between them; leaving asks when it
+ * would lose something.
  */
-
-let files: Awaited<ReturnType<typeof buildSamples>>;
-
-test.beforeAll(async ({ browser }, info) => {
-  files = await buildSamples(browser, String(info.project.use.baseURL));
-});
-
-test.beforeEach(async ({ page }) => {
-  await serveSamples(page, [
-    {
-      id: 'summer-crop',
-      name: 'Summer crop',
-      made: 'hand',
-      file: files.hand,
-      aspect: 1,
-    },
-  ]);
-});
 
 const WORK = /\/works\/[\w-]+$/;
 
@@ -65,8 +45,13 @@ const keptWorks = async (page: Page) =>
 const invert = (page: Page, mode: 'auto' | 'propose' = 'auto') =>
   callTool(
     page,
-    'add_tool',
-    { photoId: null, toolId: 'invert-colors', values: null },
+    'add_layer',
+    {
+      photoId: null,
+      toolId: 'layer:filter',
+      values: { look: 'invert' },
+      layerId: null,
+    },
     mode,
   );
 
@@ -119,139 +104,25 @@ test('a photo opened from Home has its address; Back goes Home and Forward retur
   await expect(page).toHaveURL(address);
 });
 
-test('a sample is its own address until edited, then a work in Recent that opens without picking', async ({
+test('a work’s address opens it, never showing Home first', async ({
   page,
 }) => {
-  const { home, editor, samples, recent, layerRows } = ui(page);
+  // A work whose photo needs no picking again: a new canvas.
+  const { newCanvas, editor, layerRows } = ui(page);
   await page.goto('/');
-  await samples.getByRole('button', { name: /^Summer crop/ }).click();
-  await expect(editor).toBeVisible({ timeout: 15_000 });
-  await expect(page).toHaveURL('/samples/summer-crop');
-
-  // Untouched, it is only the sample: Recent keeps nothing.
-  await page.goBack();
-  await expect(home).toBeVisible();
-  await expect(home.getByRole('heading', { name: 'Samples' })).toBeVisible();
-  await expect(ui(page).shelf).toHaveCount(0);
-  await page.goForward();
+  await newCanvas.click();
+  const dialog = page.getByRole('dialog', { name: 'New canvas' });
+  await dialog.getByRole('button', { name: /^Custom/ }).click();
+  await dialog.getByLabel('Width (px)').fill('640');
+  await dialog.getByLabel('Height (px)').fill('480');
+  await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(editor).toBeVisible();
-  await expect(page).toHaveURL('/samples/summer-crop');
-
-  // Edited, it is a work: its address says so, in place.
-  const rows = await layerRows.count();
-  await invert(page);
-  await expect(layerRows).toHaveCount(rows + 1);
+  await page.keyboard.press('t');
+  await expect(layerRows).toHaveCount(2);
   await expect(page).toHaveURL(WORK);
   const address = page.url();
-  await page.goBack();
-  await expect(home).toBeVisible();
-  await expect(page).toHaveURL('/');
-  // The work, named as the sample's photo is.
-  await expect(recent.getByRole('listitem')).toHaveCount(1);
-  const card = recent.getByRole('button').first();
+  await expect.poll(() => keptWorks(page)).toBe(1);
 
-  // Its photo is the sample's, opened from the sample again.
-  await page.reload();
-  await card.click();
-  await expect(editor).toBeVisible({ timeout: 15_000 });
-  await expect(
-    page.getByRole('dialog', { name: 'Pick the photo again' }),
-  ).toHaveCount(0);
-  await expect(layerRows).toHaveCount(rows + 1);
-  await expect(page).toHaveURL(address);
-});
-
-test('Recent and Samples are addresses too: Back from a sample finds Samples where it was', async ({
-  page,
-}) => {
-  const many = Array.from({ length: 16 }, (_, index) => ({
-    id: `sample-${index + 1}`,
-    name: `Sample ${index + 1}`,
-    made: 'hand' as const,
-    file: files.hand,
-    aspect: 0.6,
-  }));
-  await serveSamples(page, many);
-  const { home, editor, samples, homeButton } = ui(page);
-  const tab = (name: 'Recent' | 'Samples') =>
-    home.getByRole('tab', { name: new RegExp(`^${name}`) });
-  const scroller = home.locator('.home-scroll');
-  const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
-
-  // A work, so Home has both shelves.
-  await page.goto('/');
-  await openEdited(page);
-  await homeButton.click();
-  await expect(page).toHaveURL('/');
-  await expect(tab('Recent')).toHaveAttribute('aria-selected', 'true');
-
-  await tab('Samples').click();
-  await expect(page).toHaveURL('/samples');
-  const card = samples.getByRole('button', { name: /^Sample 14,/ });
-  await card.scrollIntoViewIfNeeded();
-  const top = await scrollTop();
-  expect(top).toBeGreaterThan(200);
-  await card.click();
-  await expect(editor).toBeVisible({ timeout: 15_000 });
-  await expect(page).toHaveURL('/samples/sample-14');
-
-  // Every frame of Home again: the samples drawn, scrolled where they were.
-  await page.evaluate(() => {
-    const frames: string[] = [];
-    (window as unknown as { __frames: string[] }).__frames = frames;
-    const start = performance.now();
-    requestAnimationFrame(function tick(time) {
-      const home = document.querySelector<HTMLElement>(
-        'section[aria-label="Home"]',
-      );
-      if (home?.checkVisibility()) {
-        const scroller = home.querySelector('.home-scroll');
-        const cards = home.querySelectorAll(
-          'ul[aria-label="Samples"] > li',
-        ).length;
-        frames.push(`${cards}:${Math.round(scroller?.scrollTop ?? 0)}`);
-      }
-      if (time - start < 1500) requestAnimationFrame(tick);
-    });
-  });
-  await page.goBack();
-  await expect(home).toBeVisible();
-  await expect(page).toHaveURL('/samples');
-  await expect(tab('Samples')).toHaveAttribute('aria-selected', 'true');
-  await expect(card).toBeInViewport();
-  expect(Math.abs((await scrollTop()) - top)).toBeLessThan(2);
-  await page.waitForTimeout(1600);
-  const frames = await page.evaluate(
-    () => (window as unknown as { __frames: string[] }).__frames,
-  );
-  expect(frames.length).toBeGreaterThan(0);
-  for (const frame of frames) {
-    const [cards, at] = frame.split(':').map(Number);
-    expect(cards).toBeGreaterThan(0);
-    expect(Math.abs(at - top)).toBeLessThan(2);
-  }
-
-  // Back and Forward walk the shelves; a reload keeps the one it names.
-  await page.goBack();
-  await expect(page).toHaveURL('/');
-  await expect(tab('Recent')).toHaveAttribute('aria-selected', 'true');
-  await page.goForward();
-  await expect(page).toHaveURL('/samples');
-  await expect(tab('Samples')).toHaveAttribute('aria-selected', 'true');
-  await page.reload();
-  await expect(tab('Samples')).toHaveAttribute('aria-selected', 'true');
-  await tab('Recent').click();
-  await expect(page).toHaveURL('/recent');
-  await page.goto('/ko/samples');
-  await expect(home.getByRole('tab', { name: /^샘플/ })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-});
-
-test('a sample’s address opens it, never showing Home first', async ({
-  page,
-}) => {
   await page.addInitScript(() => {
     const frames: string[] = [];
     (window as unknown as { __frames: string[] }).__frames = frames;
@@ -276,14 +147,15 @@ test('a sample’s address opens it, never showing Home first', async ({
       if (time < 6000) requestAnimationFrame(tick);
     });
   });
-  await page.goto('/samples/summer-crop');
-  await expect(ui(page).editor).toBeVisible({ timeout: 15_000 });
+  await page.goto(address);
+  await expect(editor).toBeVisible({ timeout: 15_000 });
+  await expect(layerRows).toHaveCount(2);
   const frames = await page.evaluate(
     () => (window as unknown as { __frames: string[] }).__frames,
   );
   expect(frames).not.toContain('home');
   expect(frames.at(-1)).toBe('editor');
-  await expect(page).toHaveURL('/samples/summer-crop');
+  await expect(page).toHaveURL(address);
 });
 
 test('an address that names nothing shows Home and says so', async ({
@@ -294,12 +166,6 @@ test('an address that names nothing shows Home and says so', async ({
   await expect(home).toBeVisible();
   await expect(page.getByText('This photo isn’t in Recent')).toBeVisible();
   await expect(page).toHaveURL('/');
-
-  await page.goto('/samples/no-such-sample');
-  await expect(home).toBeVisible();
-  await expect(page.getByText('This sample isn’t here')).toBeVisible();
-  // Home on its Samples, where another one is.
-  await expect(page).toHaveURL('/samples');
 
   // In Korean, Home in Korean.
   await page.goto('/ko/works/no-such-work');

@@ -3,7 +3,6 @@ import type { Page } from '@playwright/test';
 import { expect, solidPhoto, stubCutoutModel, test } from '../fixtures';
 import {
   addLayer,
-  addTool,
   call,
   colorsAt,
   near,
@@ -15,7 +14,7 @@ import {
 /*
  * Product photos for a marketplace: the subject framed with an even margin,
  * on white, with a soft shadow under it, at the marketplace's size, the
- * same recipe on every photo of a batch. The stand-in model calls the left
+ * same layers on every photo of a batch. The stand-in model calls the left
  * half of whatever picture it is shown the subject.
  */
 
@@ -62,7 +61,7 @@ test('the subject is centred in a square with the margin on every side', async (
   await stubCutoutModel(page);
   await start(page);
   await halves(page, 400, 300);
-  await addTool(page, 'center-product-photo', { margin: 10 });
+  await addLayer(page, 'layer:framing', { margin: 10 });
   // 300 px of subject is 80% of the side: a 375 px square, the subject from
   // 87.5 to 287.5 across and 37.5 to 337.5 down.
   const framed = await output(page, [
@@ -87,9 +86,7 @@ test('a low subject stands on the bottom margin', async ({ page }) => {
   await start(page);
   await halves(page, 400, 100);
   // A 200 × 100 px subject in a 250 px square: 25 px on the sides.
-  const { stepId } = await addTool(page, 'center-product-photo', {
-    margin: 10,
-  });
+  const { stepId } = await addLayer(page, 'layer:framing', { margin: 10 });
   const points: [number, number][] = [
     [0.25, 0.4],
     [0.25, 0.85],
@@ -104,17 +101,43 @@ test('a low subject stands on the bottom margin', async ({ page }) => {
   expectColors(await colorsAt(page, points), [WHITE, RED]);
 });
 
-test('Marketplace Ready frames each photo of a batch by its own subject, on white, at 2000 px', async ({
+test('framing, sizing and a white background frame each photo of a batch by its own subject, at 2000 px', async ({
   page,
 }) => {
   await stubCutoutModel(page);
   await start(page);
   const wide = await halves(page, 2400, 1800);
   const tall = await halves(page, 1600, 2400);
-  await call(page, 'apply_recipe', {
-    photoId: wide,
-    recipeId: 'marketplace-ready',
-  });
+  // Amazon's square: framed by the subject, at 2000 × 2000, never enlarged;
+  // then the background white with a shadow, saved as a JPEG.
+  await addLayer(page, 'layer:framing', { aspect: '2000:2000' }, null, wide);
+  await addLayer(
+    page,
+    'layer:resize',
+    {
+      mode: 'exact',
+      fill: 'stretch',
+      width: 2000,
+      height: 2000,
+      enlarge: false,
+    },
+    null,
+    wide,
+  );
+  await addLayer(
+    page,
+    'layer:cutout',
+    { background: 'color', color: '#ffffff', shadow: 50 },
+    null,
+    wide,
+  );
+  await addLayer(
+    page,
+    'layer:encode',
+    { format: 'image/jpeg', quality: 92 },
+    null,
+    wide,
+  );
   const copied = await call(page, 'copy_to_all_photos', { photoId: wide });
   expect(copied.photos).toEqual([
     expect.objectContaining({ photoId: tall, changed: true }),

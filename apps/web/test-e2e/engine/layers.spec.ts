@@ -1,9 +1,8 @@
 import type { Page } from '@playwright/test';
 
-import { expect, photo, solidPhoto, test } from '../fixtures';
+import { expect, solidPhoto, test } from '../fixtures';
 import {
   addLayer,
-  addTool,
   box,
   call,
   colorsAt,
@@ -17,10 +16,9 @@ import {
 
 /*
  * Layers as in Photoshop: elements added by hand (text, shapes, fills,
- * images, adjustments), layers (boards) that hold them and blend as one,
- * ready-made layers, and the text layers effect tools bring along. Ported
- * from manual-layers.spec.ts, boards.spec.ts and companions.spec.ts,
- * without their screens.
+ * images, adjustments) and layers (boards) that hold them and blend as
+ * one. Ported from manual-layers.spec.ts and boards.spec.ts, without their
+ * screens.
  */
 
 const PHOTO: [number, number, number] = [220, 120, 60];
@@ -183,7 +181,6 @@ test('a layer holds what is added onto it; it is renamed, and undo takes back on
     id: layerId,
     action: 'rename',
     name: 'Badge',
-    strength: null,
     with: null,
   });
   expect((await layersOf(page))[0].name).toBe('Badge');
@@ -269,103 +266,4 @@ test('an effect on a layer changes only what is on it', async ({ page }) => {
   await setValues(page, alone.stepId as string, { brightness: -100 });
   const [darker] = await colorsAt(page, [[0.5, 0.5]]);
   expect(darker[0]).toBeLessThan(PHOTO[0] - 40);
-});
-
-test('ready-made layers go on as one layer, each thing on it its own', async ({
-  page,
-}) => {
-  // Adds them one by one, so it grows with the list.
-  test.setTimeout(60_000);
-  await orange(page);
-  const { readyMade } = (await call(page, 'list_tools', {
-    category: null,
-  })) as { readyMade: { presetId: string; name: string }[] };
-  expect(readyMade.length).toBeGreaterThanOrEqual(10);
-  for (const { presetId, name } of readyMade) {
-    const { layerId, added } = await call(page, 'add_ready_made', {
-      photoId: null,
-      presetId,
-    });
-    // The layer, and at least one thing on it.
-    expect(added, presetId).toEqual([
-      expect.objectContaining({ groupId: layerId, kind: 'layer', name }),
-      expect.anything(),
-      ...(added as unknown[]).slice(2).map(() => expect.anything()),
-    ]);
-    expect((await undo(page)).changed, presetId).toBe(true);
-  }
-  expect(await layersOf(page)).toEqual([]);
-
-  // A sale badge: a circle and its text, on a layer of their own.
-  await call(page, 'add_ready_made', { photoId: null, presetId: 'sale-badge' });
-  const [badge] = await layersOf(page);
-  expect(badge).toMatchObject({ name: 'Sale badge', kind: 'layer' });
-  expect(badge.contains).toEqual([
-    expect.objectContaining({ toolId: 'layer:shape', summary: 'Ellipse' }),
-    expect.objectContaining({
-      toolId: 'layer:text',
-      summary: expect.stringMatching(/^“SALE/),
-    }),
-  ]);
-});
-
-/** The date stamp effect tools start with, as `todayStamp()` writes it. */
-function todayStamp() {
-  const now = new Date();
-  return `'${String(now.getFullYear()).slice(2)} ${now.getMonth() + 1} ${now.getDate()}`;
-}
-
-test('an effect tool brings its date as a text layer of its own', async ({
-  page,
-}) => {
-  await start(page);
-  await openImage(page, photo('party.png', 400, 300));
-  const { stepId } = await addTool(page, 'disposable-camera');
-  // One group, with the effect and the date in it.
-  const [group] = await layersOf(page);
-  expect(group).toMatchObject({
-    kind: 'tool with its own layers',
-    contains: expect.arrayContaining([
-      expect.objectContaining({
-        stepId,
-        summary: expect.stringContaining('grain 45%'),
-      }),
-      expect.objectContaining({
-        toolId: 'layer:text',
-        summary: `“${todayStamp()}”`,
-      }),
-    ]),
-  });
-  // The effect's values are only the effect's.
-  expect(await valuesOf(page, stepId as string)).not.toHaveProperty('text');
-  const date = group.contains?.find((row) => row.toolId === 'layer:text');
-  if (!date?.stepId) throw new Error('no date');
-  // Bottom right, as the camera prints it.
-  expect(await valuesOf(page, date.stepId)).toMatchObject({
-    text: todayStamp(),
-    position: 'bottom-right',
-  });
-
-  // Color and place are the layer's own settings: green ink, top left.
-  await setValues(page, date.stepId, {
-    color: '#00ff66',
-    position: 'top-left',
-  });
-  const corner: [number, number][] = [];
-  for (let x = 0.01; x < 0.4; x += 0.01) {
-    for (let y = 0.01; y < 0.2; y += 0.02) corner.push([x, y]);
-  }
-  const ink = await colorsAt(page, corner);
-  expect(ink.some(([r, g]) => g > 150 && r < 120)).toBe(true);
-});
-
-test('one undo takes a tool and its text layer off together', async ({
-  page,
-}) => {
-  await start(page);
-  await openImage(page, photo('tape.png', 400, 300));
-  await addTool(page, 'vhs-effect');
-  expect(textOf(await layersOf(page))).toContain('PLAY ▶');
-  await undo(page);
-  expect(await layersOf(page)).toEqual([]);
 });

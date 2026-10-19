@@ -106,7 +106,7 @@ test('an agent that may only look runs a script that reads, and is refused a cha
     `
       const { photos } = await photo.listPhotos();
       try {
-        await photo.addTool({ toolId: 'invert-colors' });
+        await photo.addLayer({ toolId: 'layer:filter', values: { look: 'invert' } });
       } catch (error) {
         return { name: photos[0].name, refused: error.message };
       }
@@ -204,14 +204,14 @@ test('an agent sees a few tools, and finds and does the rest with help and run',
   expect(index.text).toContain(
     'addLayer({ photoId?, toolId, values?, layerId? })',
   );
-  const fields = await callTool(page, 'help', { topic: 'blur-image' }, 'ask');
+  const fields = await callTool(page, 'help', { topic: 'layer:blur' }, 'ask');
   expect(fields.text).toContain('radius?: number');
 
   const done = await run(
     page,
     `
-      const blur = await photo.addTool({ toolId: 'blur-image', values: { radius: 3 } });
-      await photo.setValues({ stepId: blur.stepId, props: { 'blur.opacity': 60 } });
+      const blur = await photo.addLayer({ toolId: 'layer:blur', values: { radius: 3 } });
+      await photo.setValues({ stepId: blur.stepId, props: { 'layer.opacity': 60 } });
       await photo.addLayer({
         toolId: 'layer:paint',
         values: { strokes: [{ points: [0.1, 0.5, 0.9, 0.5], size: 4, erase: false, color: '#00ff00', soft: null }] },

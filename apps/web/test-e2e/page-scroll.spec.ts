@@ -13,8 +13,8 @@ const pageOverflow = (page: Page) =>
   });
 
 test('Home scrolls inside itself, never the page', async ({ page }) => {
-  // A tool page: its text under Home's cards.
-  await page.goto('/tools/flip-image');
+  // A page with its text under Home's cards.
+  await page.goto('/desktop');
   expect(await pageOverflow(page)).toEqual({ down: 0, across: 0 });
   // Down to the page's own text at the bottom.
   const faq = page.getByRole('heading', { name: 'Questions' });
@@ -31,7 +31,7 @@ test('the editor and its sheets never make the page scroll', async ({
   expect(await pageOverflow(page)).toEqual({ down: 0, across: 0 });
   for (const [key, sheet] of [
     ['+', 'Add'],
-    ['l', 'Looks'],
+    ['c', 'Crop'],
   ]) {
     await page.keyboard.press(key);
     await expect(page.getByRole('dialog', { name: sheet })).toBeVisible();

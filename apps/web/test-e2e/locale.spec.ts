@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 
 import {
-  callTool,
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
@@ -62,15 +61,15 @@ test('the Korean Home is Korean in the static HTML', async ({ request }) => {
 
 test('each language names the other for search engines', async ({ page }) => {
   for (const [path, lang] of [
-    ['/tools/resize-image', 'en'],
-    ['/ko/tools/resize-image', 'ko'],
+    ['/desktop', 'en'],
+    ['/ko/desktop', 'ko'],
   ] as const) {
     await page.goto(path);
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
     for (const [hreflang, href] of [
-      ['en', 'https://photo.toollyst.com/tools/resize-image'],
-      ['ko', 'https://photo.toollyst.com/ko/tools/resize-image'],
-      ['x-default', 'https://photo.toollyst.com/tools/resize-image'],
+      ['en', 'https://photo.toollyst.com/desktop'],
+      ['ko', 'https://photo.toollyst.com/ko/desktop'],
+      ['x-default', 'https://photo.toollyst.com/desktop'],
     ]) {
       await expect(
         page.locator(`link[rel="alternate"][hreflang="${hreflang}"]`),
@@ -98,7 +97,7 @@ test('English pages carry no Korean texts', async ({ page, request }) => {
     const texts = await Promise.all(
       sources.map(async (src) => (await request.get(src)).text()),
     );
-    return texts.some((text) => text.includes('아직 샘플이 없습니다'));
+    return texts.some((text) => text.includes('아직 아무것도 없습니다'));
   };
   expect(await holdsTheSet(await scriptsOf('/'))).toBe(false);
   expect(await holdsTheSet(await scriptsOf('/ko'))).toBe(true);
@@ -108,7 +107,7 @@ test('the editor works in Korean', async ({ page }) => {
   const { home, layerRows, dock, selectionBar } = ko(page);
   await page.goto('/ko');
   await expect(home).toContainText('무엇을 만들까요?');
-  await expect(home).toContainText('아직 샘플이 없습니다');
+  await expect(home).toContainText('아직 아무것도 없습니다');
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'Korean Home');
 
@@ -128,62 +127,24 @@ test('the editor works in Korean', async ({ page }) => {
   await expectNoCutText(page, 'Korean editor');
 });
 
-test('a Korean tool page starts with its tool and links stay in Korean', async ({
-  page,
-}) => {
-  const { home } = ko(page);
-  await page.goto('/ko/tools/resize-image');
-  await expect(
-    page.getByRole('heading', { level: 1, name: '이미지 크기 조절' }),
-  ).toBeAttached();
-  await expect(
-    page.getByRole('heading', { level: 2, name: '이미지 크기 조절 방법' }),
-  ).toBeAttached();
-
-  await openPhoto(page);
-  const read = await callTool(
-    page,
-    'get_photo',
-    { photoId: null, detail: null },
-    'ask',
-  );
-  expect(JSON.stringify(read.data)).toContain('resize-image');
-
-  // Home again: the page's text, its links in Korean.
-  await ko(page).topBar.getByRole('button', { name: 'Toollyst Photo' }).click();
-  const crumbs = home.getByRole('navigation', { name: '현재 위치' });
-  await crumbs.scrollIntoViewIfNeeded();
-  await crumbs.getByRole('link', { name: '도구' }).click();
-  await expect(page).toHaveURL(/\/ko\/tools$/);
-  await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
-  // Every tool on the list links to its Korean page.
-  const hrefs = await home
-    .locator('article a[href*="/tools/"]')
-    .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
-  expect(hrefs.length).toBeGreaterThan(50);
-  expect(hrefs.filter((href) => !href?.startsWith('/ko/tools/'))).toEqual([]);
-});
-
 test('the page links to itself in the other language', async ({ page }) => {
-  await page.goto('/tools/crop-image');
+  await page.goto('/desktop');
   await page
     .getByRole('navigation', { name: 'Language' })
     .getByRole('link', { name: '한국어' })
     .click();
-  await expect(page).toHaveURL(/\/ko\/tools\/crop-image$/);
+  await expect(page).toHaveURL(/\/ko\/desktop$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
 
   await page
     .getByRole('navigation', { name: '언어' })
     .getByRole('link', { name: 'English' })
     .click();
-  await expect(page).toHaveURL(/\/tools\/crop-image$/);
+  await expect(page).toHaveURL(/\/desktop$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });
 
-test('every page is in the sitemap in both languages, and every Korean tool page is written in Korean', async ({
-  request,
-}) => {
+test('every page is in the sitemap in both languages', async ({ request }) => {
   const sitemap = await (await request.get('/sitemap.xml')).text();
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
     (match) => new URL(match[1]).pathname,
@@ -195,28 +156,9 @@ test('every page is in the sitemap in both languages, and every Korean tool page
   );
   expect(sitemap).toContain('hreflang="ko"');
 
-  const titles = new Set<string>();
-  const descriptions = new Set<string>();
-  const toolPages = korean.filter((path) => path.startsWith('/ko/tools/'));
-  expect(toolPages.length).toBeGreaterThan(50);
-  for (const path of toolPages) {
-    const html = await (await request.get(path)).text();
-    const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '';
-    const description =
-      html.match(/<meta name="description" content="([^"]*)"/)?.[1] ?? '';
-    expect(title, path).toMatch(HANGUL);
-    expect(description, path).toMatch(HANGUL);
-    expect(html, path).toContain('사진이 업로드되나요?');
-    titles.add(title);
-    descriptions.add(description);
-  }
-  // No two pages compete for one search.
-  expect(titles.size).toBe(toolPages.length);
-  expect(descriptions.size).toBe(toolPages.length);
-
   const llms = await (await request.get('/ko/llms.txt')).text();
   expect(llms).toMatch(HANGUL);
-  expect(llms).toContain('https://photo.toollyst.com/ko/tools/resize-image');
+  expect(llms).toContain('https://photo.toollyst.com/ko/desktop');
 });
 
 test('Korean labels stay on one line at the narrowest window', async ({

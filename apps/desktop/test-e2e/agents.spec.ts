@@ -25,7 +25,13 @@ import {
 
 const RED: [number, number, number] = [200, 40, 40];
 
-const INVERT = { photoId: null, toolId: 'invert-colors', values: null };
+/** An inverting filter over the whole photo (on no layer of its own). */
+const INVERT = {
+  photoId: null,
+  toolId: 'layer:filter',
+  values: { look: 'invert' },
+  layerId: null,
+};
 
 /** The AI's orb at the dock's end, named by its state. */
 const orb = (page: import('@playwright/test').Page) =>
@@ -67,12 +73,12 @@ test('Claude Code connects with the line Start with AI gives, and its suggestion
       'capture_window',
     ]),
   );
-  expect(tools).not.toContain('add_tool');
+  expect(tools).not.toContain('add_layer');
   const photos = await agent.callTool('list_photos');
   expect(JSON.stringify(photos.structuredContent)).toContain('red.png');
 
   // Suggest changes: the edit waits on the review screen. Discard drops it.
-  const added = await agent.callTool('add_tool', INVERT);
+  const added = await agent.callTool('add_layer', INVERT);
   expect(added.isError).toBeFalsy();
   expect(added.structuredContent).toMatchObject({ proposed: true });
   const review = page.getByRole('status').filter({ hasText: 'Suggested' });
@@ -83,7 +89,7 @@ test('Claude Code connects with the line Start with AI gives, and its suggestion
   await expect(layerRows(page)).toHaveCount(1);
 
   // Keep all makes it the photo's: one layer more.
-  await agent.callTool('add_tool', INVERT);
+  await agent.callTool('add_layer', INVERT);
   await expect(review).toHaveText('Suggested · 1 change');
   await page.getByRole('button', { name: 'Keep all' }).click();
   await expect(page.getByText('Kept 1 change from Claude Code')).toBeVisible();
@@ -126,7 +132,7 @@ test('what the AI may do changes at once, and removing it cuts it off', async ({
   const agent = await connectHttp(url, token);
 
   // Make changes: straight in, told with an Undo once its turn is over.
-  await agent.callTool('add_tool', INVERT);
+  await agent.callTool('add_layer', INVERT);
   await expect(layerRows(page)).toHaveCount(2);
   await expect(page.getByText('Claude Code made 1 change')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Keep all' })).toHaveCount(0);
@@ -137,7 +143,7 @@ test('what the AI may do changes at once, and removing it cuts it off', async ({
     .getByRole('radio', { name: /^Look only/ });
   await look.click();
   await expect(look).toBeChecked();
-  const refused = await agent.callTool('add_tool', INVERT);
+  const refused = await agent.callTool('add_layer', INVERT);
   expect(refused.isError).toBe(true);
   expect(JSON.stringify(refused.content)).toContain('Not allowed');
 

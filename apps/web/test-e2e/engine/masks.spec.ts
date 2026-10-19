@@ -1,9 +1,15 @@
 import type { Page } from '@playwright/test';
 
-import { expect, solidPhoto, stubCutoutModel, test } from '../fixtures';
+import {
+  callTool,
+  expect,
+  photo,
+  solidPhoto,
+  stubCutoutModel,
+  test,
+} from '../fixtures';
 import {
   addLayer,
-  call,
   colorsAt,
   near,
   openImage,
@@ -118,14 +124,31 @@ test('a layer with its own area keeps it, and gets no mask', async ({
   page,
 }) => {
   await start(page);
-  const blur = (await call(page, 'get_tool', { toolId: 'layer:blur' }, 'ask'))
-    .fields as { properties: Record<string, unknown> };
-  expect(Object.keys(blur.properties)).toContain('area');
-  expect(Object.keys(blur.properties)).not.toContain('mask');
-  const fillFields = (
-    await call(page, 'get_tool', { toolId: 'layer:fill' }, 'ask')
-  ).fields as { properties: Record<string, unknown> };
-  expect(Object.keys(fillFields.properties)).toContain('mask');
+  // Blur and pixelate have their own frame (scope, area, shape), not a mask.
+  const blur = (await callTool(page, 'help', { topic: 'layer:blur' }, 'ask'))
+    .text;
+  expect(blur).toMatch(/^ {2}area\b/m);
+  expect(blur).not.toMatch(/\bmask\b/);
+  const fillHelp = (
+    await callTool(page, 'help', { topic: 'layer:fill' }, 'ask')
+  ).text;
+  expect(fillHelp).toMatch(/\bmask\b/);
+
+  // Blurred inside an ellipse over the middle: next to the stripe, inside
+  // it, the white bleeds into the orange; at the corner, outside it, the
+  // stripe stays sharp.
+  await openImage(page, photo('crowd.png', 320, 200));
+  await addLayer(page, 'layer:blur', {
+    scope: 'inside',
+    shape: 'ellipse',
+    area: { x: 0.3, y: 0.3, width: 0.4, height: 0.4 },
+  });
+  const [edge, corner] = await colorsAt(page, [
+    [118 / 320, 0.5],
+    [0.05, 0.05],
+  ]);
+  expect(edge[1]).toBeGreaterThan(PHOTO[1] + 10);
+  expect(near(corner, [255, 255, 255], 6)).toBe(true);
 });
 
 test('a brush mask is painted and erased, one undo per stroke', async ({

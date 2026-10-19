@@ -1,6 +1,6 @@
 import { expect, stubDenoiseModel, test } from '../fixtures';
 import {
-  addTool,
+  addLayer,
   type Color,
   colorsAt,
   newCanvas,
@@ -39,17 +39,17 @@ test('a noisy flat photo comes out flatter, in tiles; at strength 0 it is as it 
   await start(page);
   // Larger than one tile each way, so tiles meet and blend.
   await newCanvas(page, 600, 400, '#808080', 'noisy');
-  await addTool(page, 'add-grain', { amount: 60, size: 1, color: true });
+  await addLayer(page, 'layer:grain', { amount: 60, size: 1, color: true });
   const noisy = spread(await colorsAt(page, GRID));
   expect(noisy.deviation).toBeGreaterThan(6);
 
-  const { stepId } = await addTool(page, 'reduce-noise');
+  const { stepId } = await addLayer(page, 'layer:denoise');
   const clean = spread(await colorsAt(page, GRID));
   expect(clean.deviation).toBeLessThan(noisy.deviation / 2);
   expect(Math.abs(clean.mean - noisy.mean)).toBeLessThan(4);
   expect((await photoOf(page)).layers).toEqual(
     expect.arrayContaining([
-      expect.objectContaining({ stepId, summary: 'Noise reduced 100%' }),
+      expect.objectContaining({ stepId, toolId: 'layer:denoise' }),
     ]),
   );
 

@@ -1,6 +1,6 @@
 import { callTool, expect, photo, test } from '../fixtures';
 import {
-  addTool,
+  addLayer,
   call,
   colorsAt,
   exported,
@@ -34,7 +34,7 @@ test.describe('on an iPhone', () => {
     expect(await photos(page)).toEqual([
       expect.objectContaining({ width: 4579, height: 3663 }),
     ]);
-    await addTool(page, 'black-and-white');
+    await addLayer(page, 'layer:filter', { look: 'bw' });
     expect(pngSize((await exported(page)).bytes)).toEqual({
       width: 4579,
       height: 3663,
@@ -64,7 +64,7 @@ test('pixels let go under a small memory budget are computed again when needed',
   const a = await openImage(page, photo('a.png', 4000, 3000));
   const b = await openImage(page, photo('b.png', 4000, 3000));
   const c = await openImage(page, photo('c.png', 4000, 3000));
-  await addTool(page, 'black-and-white', null, a);
+  await addLayer(page, 'layer:filter', { look: 'bw' }, null, a);
   const copied = await call(page, 'copy_to_all_photos', { photoId: a });
   expect(copied.photos).toEqual([
     expect.objectContaining({ photoId: b, changed: true }),
@@ -85,7 +85,7 @@ test('a large photo is looked at on a smaller copy and saved at full size', asyn
   await start(page);
   // 12 MP: large enough to be previewed on a smaller copy.
   await openImage(page, photo('wide.png', 4000, 3000));
-  const { stepId } = await addTool(page, 'adjust-colors');
+  const { stepId } = await addLayer(page, 'layer:adjust');
   for (const exposure of [10, 20, 30]) {
     await setValues(page, stepId as string, { exposure });
   }

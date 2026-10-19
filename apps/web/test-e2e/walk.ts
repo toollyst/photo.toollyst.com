@@ -36,14 +36,6 @@ export async function everyPartOfTheEditor(
   }
   await page.keyboard.press('Escape');
 
-  // Looks over the dock, and one on.
-  await page.keyboard.press('l');
-  const looks = page.getByRole('dialog').first();
-  await check('looks');
-  await looks.getByRole('button').nth(1).click();
-  await check('a look on');
-  await page.keyboard.press('Escape');
-
   // Text and its bar, its font list and its ⋯ menu.
   await page.keyboard.press('t');
   await expect(selectionBar).toHaveAttribute('data-bar', 'text');
@@ -63,7 +55,7 @@ export async function everyPartOfTheEditor(
   await check('shape bar');
 
   // Adjust and Crop over the dock, then the photo's bar.
-  await dock.getByRole('button').nth(4).click();
+  await dock.getByRole('button', { name: /^(Adjust|보정)$/ }).click();
   await check('adjust');
   await page.keyboard.press('c');
   await check('crop');

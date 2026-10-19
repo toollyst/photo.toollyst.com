@@ -28,8 +28,13 @@ test.beforeEach(async ({ page }) => {
 const invert = (page: Page, mode?: 'ask' | 'propose' | 'auto') =>
   callTool(
     page,
-    'add_tool',
-    { photoId: null, toolId: 'invert-colors', values: null },
+    'add_layer',
+    {
+      photoId: null,
+      toolId: 'layer:filter',
+      values: { look: 'invert' },
+      layerId: null,
+    },
     mode,
   );
 
@@ -73,10 +78,11 @@ test('an agent’s changes wait as a proposal, drawn over the photo', async ({
     .toBe(true);
 
   // The next call builds on the first, and reads it back.
-  await callTool(page, 'add_tool', {
+  await callTool(page, 'add_layer', {
     photoId: null,
-    toolId: 'blur-image',
-    values: null,
+    toolId: 'layer:blur',
+    values: { radius: 2 },
+    layerId: null,
   });
   const seen = await callTool(page, 'get_photo', {
     photoId: null,
@@ -102,7 +108,7 @@ test('editing the photo by hand drops what was proposed on its earlier state', a
     detail: null,
   });
   expect(seen.data.proposed).toBe(false);
-  expect(JSON.stringify(seen.data.layers)).not.toContain('invert-colors');
+  expect(JSON.stringify(seen.data.layers)).not.toContain('layer:filter');
 });
 
 test('an agent allowed to change the photos directly needs no Accept', async ({
@@ -129,7 +135,6 @@ test('an agent locks and duplicates a layer as the layer stack does, and undoes'
         id: stepId,
         action,
         name: null,
-        strength: null,
         with: null,
       },
       'auto',
@@ -175,8 +180,13 @@ test('copying a photo’s layers to the others proposes on each of them', async 
   );
   await callTool(
     page,
-    'add_tool',
-    { photoId: red, toolId: 'invert-colors', values: null },
+    'add_layer',
+    {
+      photoId: red,
+      toolId: 'layer:filter',
+      values: { look: 'invert' },
+      layerId: null,
+    },
     'auto',
   );
   const copied = await callTool(page, 'copy_to_all_photos', {
@@ -203,17 +213,22 @@ test('an agent moves what the person sees: Home, a photo, a selection', async ({
   const photoId = (before.showing as { photoId: string }).photoId;
   const added = await callTool(
     page,
-    'add_tool',
-    { photoId, toolId: 'invert-colors', values: null },
+    'add_layer',
+    {
+      photoId,
+      toolId: 'layer:filter',
+      values: { look: 'invert' },
+      layerId: null,
+    },
     'auto',
   );
   const stepId = added.data.stepId as string;
   await callTool(page, 'select', { photoId, id: stepId });
   // The photo shows again, with the bar of the selected layer.
   await expect(editor).toBeVisible();
-  await expect(selectionBar).toHaveAttribute('data-bar', 'tool');
+  await expect(selectionBar).toHaveAttribute('data-bar', 'effect');
   await expect(
-    selectionBar.getByRole('region', { name: 'Invert Colors' }),
+    selectionBar.getByRole('region', { name: 'Filter' }),
   ).toBeVisible();
 });
 
@@ -235,25 +250,6 @@ test('closing a photo is for an agent allowed to change photos directly', async 
     ).map((tool) => tool.name),
   );
   expect(tools).not.toContain('capture_window');
-});
-
-test('an agent saves a photo’s layers as a recipe, and the person is told', async ({
-  page,
-}) => {
-  await invert(page, 'auto');
-  const saved = await callTool(page, 'save_recipe', {
-    photoId: null,
-    name: 'Negative look',
-    ids: null,
-  });
-  expect(saved.data).toMatchObject({ tools: ['invert-colors'] });
-  await expect(page.getByText('Test agent saved a recipe')).toBeVisible();
-  const recipes = await callTool(page, 'list_recipes', {}, 'ask');
-  expect(JSON.stringify(recipes.data)).toContain('Negative look');
-  const link = await callTool(page, 'recipe_link', {
-    recipeId: saved.data.recipeId,
-  });
-  expect(link.data.link).toMatch(/\/#recipe=/);
 });
 
 test('an agent gets the finished file, sized for where it goes', async ({
@@ -316,7 +312,7 @@ test('an agent that may only look is refused, and every call is recorded', async
   });
   const made = (await calls()).slice(earlier);
   expect(made.map((call) => [call.tool, call.outcome])).toEqual([
-    ['add_tool', 'denied'],
+    ['add_layer', 'denied'],
     ['list_photos', 'ok'],
   ]);
 });

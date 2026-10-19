@@ -51,7 +51,7 @@ test('the bar floats beside the selection, and the popovers fit', async ({
   await expect(
     selectionBar.getByRole('textbox', { name: 'Text' }),
   ).toBeVisible();
-  for (const name of ['Looks', 'Adjust', 'Crop']) {
+  for (const name of ['Adjust', 'Crop']) {
     await dock.getByRole('button', { name, exact: true }).click();
     await expect(page.getByRole('dialog', { name })).toBeVisible();
     await expectNoHorizontalOverflow(page);

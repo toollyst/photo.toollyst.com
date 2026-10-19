@@ -19,10 +19,6 @@ export { solidPhoto };
 
 /* ---------- the app ---------- */
 
-/** Home's samples (the assets CDN's list): none here, so no test reaches the CDN. */
-const SAMPLES_URL =
-  'https://cdn.jsdelivr.net/gh/toollyst/assets@*/photo/samples/samples.json';
-
 type Launch = (options?: {
   dataFolder?: string;
   /** Files given on the command line, as the system opens the app with them. */
@@ -77,11 +73,6 @@ export const test = base.extend<{
         },
       });
       apps.push(app);
-      await app
-        .context()
-        .route(SAMPLES_URL, (route) =>
-          route.fulfill({ json: { samples: [] } }),
-        );
       const page = await app.firstWindow();
       page.on('console', (message) => {
         if (message.type() === 'error') consoleErrors.push(message.text());

@@ -1,7 +1,6 @@
 import { expect, test } from '../fixtures';
 import {
   addLayer,
-  addTool,
   box,
   call,
   colorsAt,
@@ -45,7 +44,7 @@ test('white balance at the lightest even part check finds makes a tinted grey ne
   expect(lightest.area.x).toBeGreaterThanOrEqual(0.55);
 
   const stepId = (
-    await addTool(page, 'white-balance', {
+    await addLayer(page, 'layer:balance', {
       area: lightest.area,
     })
   ).stepId as string;
@@ -58,8 +57,8 @@ test('white balance at the lightest even part check finds makes a tinted grey ne
   // The cool light is taken off the rest too: the brown gets warmer.
   expect(ground[2]).toBeLessThan(0x20);
 
-  // Half strength: half way there.
-  await setValues(page, stepId, { strength: 50 });
+  // Half opacity: half way there.
+  await setValues(page, stepId, { opacity: 50 });
   const [half] = await colorsAt(page, [[0.72, 0.45]]);
   expect(half[2] - half[0]).toBeGreaterThan(5);
   expect(half[2] - half[0]).toBeLessThan(card[2] - card[0] - 5);
@@ -82,7 +81,7 @@ test('match color moves a photo toward its reference, follows the reference, and
   const [before] = await colorsAt(page, [[0.5, 0.6]], photo);
 
   const stepId = (
-    await addTool(page, 'match-color', { reference: [reference] }, photo)
+    await addLayer(page, 'layer:match', { photos: [reference] }, null, photo)
   ).stepId as string;
   const [matched, white] = await colorsAt(
     page,

@@ -85,7 +85,7 @@ test('hovering Home’s cards and ways in moves nothing', async ({ page }) => {
   await settle(page);
   const { problems } = await hoverEach(
     page,
-    home.locator('.home-intro button, [role="tab"], li button'),
+    home.locator('.home-intro button, li button'),
   );
   expect(problems).toEqual([]);
 });

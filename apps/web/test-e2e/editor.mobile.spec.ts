@@ -9,7 +9,6 @@ import {
   test,
   ui,
 } from './fixtures';
-import { buildSamples, serveSamples } from './samples';
 
 /*
  * The editor on a phone (designs 4xx-M): everything for the hand under the
@@ -82,11 +81,11 @@ test.describe('a photo open', () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test('Looks, Adjust and Crop rise over the dock and stay on the screen', async ({
+  test('Adjust and Crop rise over the dock and stay on the screen', async ({
     page,
   }) => {
     const { dock } = ui(page);
-    for (const name of ['Looks', 'Adjust', 'Crop']) {
+    for (const name of ['Adjust', 'Crop']) {
       await dock.getByRole('button', { name, exact: true }).click();
       const pop = page.getByRole('dialog', { name });
       await expect(pop).toBeVisible();
@@ -193,38 +192,5 @@ test.describe('a photo open', () => {
         timeout: 1000,
       });
     }).toPass();
-  });
-});
-
-test.describe('a sample', () => {
-  let files: Awaited<ReturnType<typeof buildSamples>>;
-
-  test.beforeAll(async ({ browser }, info) => {
-    files = await buildSamples(browser, String(info.project.use.baseURL));
-  });
-
-  test.beforeEach(async ({ page }) => {
-    await serveSamples(page, [
-      { id: 'beach-poster', name: 'Beach poster', made: 'ai', file: files.ai },
-    ]);
-    await page.goto('/');
-  });
-
-  test('its card and its replay fit a phone', async ({ page }) => {
-    const { samples, editor, dock } = ui(page);
-    await samples.getByRole('button', { name: /Beach poster/ }).click();
-    await expect(editor).toBeVisible({ timeout: 15_000 });
-    const card = editor.getByLabel('Sample', { exact: true });
-    await expect(card).toBeVisible();
-    await expectAcross(page, card);
-    // Out of the hand's way: the dock stays in reach.
-    expect((await boxOf(card)).y).toBeLessThan((await boxOf(dock)).y);
-    await expectNoCutText(page, 'a sample on a phone');
-    await card.getByRole('button', { name: 'Watch how it was made' }).click();
-    const replay = editor.getByRole('group', { name: 'Replay' });
-    await expect(replay).toBeVisible();
-    await expectAcross(page, replay);
-    await expectNoHorizontalOverflow(page);
-    await expectNoCutText(page, 'a replay on a phone');
   });
 });

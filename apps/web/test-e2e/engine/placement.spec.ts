@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, photo, solidPhoto, test } from '../fixtures';
 import {
-  addTool,
+  addLayer,
   box,
   colorsAt,
   near,
@@ -37,7 +37,8 @@ test('text placed anywhere draws in its box, with a box behind it, and moves wit
 }) => {
   await start(page);
   await openImage(page, solidPhoto('photo.png', 320, 200, PHOTO));
-  const { stepId } = await addTool(page, 'add-text', {
+  const { stepId } = await addLayer(page, 'layer:text', {
+    shadow: true,
     position: 'free',
     placement: box(0.2, 0.6, 0.6, 0.25),
     background: '#1450dc',
@@ -60,7 +61,8 @@ test('text in a fixed spot placed by hand goes back to its spot in one undo', as
 }) => {
   await start(page);
   await openImage(page, solidPhoto('photo.png', 320, 200, PHOTO));
-  const { stepId } = await addTool(page, 'add-text', {
+  const { stepId } = await addLayer(page, 'layer:text', {
+    shadow: true,
     position: 'top-left',
     background: '#1450dc',
   });
@@ -86,11 +88,18 @@ test('a logo lands in the corner of the photo it is put on, in its own shape', a
   // The photo first, then its logo.
   const main = await openImage(page, photo('photo.png', 320, 200));
   const logo = await openImage(page, solidPhoto('logo.png', 40, 40, LOGO));
-  const { stepId } = await addTool(page, 'add-logo', null, main);
-  expect(textOf(await photoOf(page, main))).toContain('Logo · 100%');
+  // In the bottom right, where a logo usually goes.
+  const { stepId } = await addLayer(
+    page,
+    'layer:image',
+    { placement: box(0.72, 0.74, 0.22, 0.2) },
+    null,
+    main,
+  );
+  expect(textOf(await photoOf(page, main))).toContain('Placed image');
   // Only the other photo is its logo.
   expect((await photoOf(page, main, stepId as string)).values).toMatchObject({
-    logo: [logo],
+    photos: [logo],
   });
 
   // The box's middle is the logo; the far side is still the photo. A

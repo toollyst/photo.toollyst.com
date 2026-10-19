@@ -1,6 +1,6 @@
 import { expect, photo, stubUpscaleModel, test } from '../fixtures';
 import {
-  addTool,
+  addLayer,
   call,
   newCanvas,
   openImage,
@@ -29,7 +29,7 @@ test('upscales 4× and 2× in tiles, an edge where it was, and check gives the d
   // runs from x 171 to 230, across the tiles' seams.
   await openImage(page, photo('stripe.png', 600, 400));
 
-  const { stepId } = await addTool(page, 'upscale-image', { factor: '4' });
+  const { stepId } = await addLayer(page, 'layer:upscale', { factor: '4' });
   const row = 0.5 + 1 / 1600;
   const spots: [number, number][] = [
     [0.28, row],
@@ -80,7 +80,7 @@ test('refuses a result larger than the device can edit, and leaves the photo as 
   await start(page);
   // 4× would be 16 800 px wide, past a canvas's 16 384.
   await newCanvas(page, 4200, 3000, '#ffffff', 'large');
-  await addTool(page, 'upscale-image', { factor: '4' });
+  await addLayer(page, 'layer:upscale', { factor: '4' });
   // The step hands its input through, as a failed model does (the person
   // is told on the canvas; an agent is not told yet).
   const file = await output(page);

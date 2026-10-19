@@ -1,17 +1,20 @@
 import type { Page } from '@playwright/test';
 
 import {
+  callTool,
   expect,
   INVERT_CUBE,
   photo,
   solidPhoto,
   stubCutoutModel,
   stubDenoiseModel,
+  stubFaceModel,
+  stubUpscaleModel,
   test,
   zipNames,
 } from '../fixtures';
 import {
-  addTool,
+  addLayer,
   call,
   colorsAt,
   decode,
@@ -28,30 +31,30 @@ import {
 } from './agent';
 
 /*
- * Tools of the catalogue, added as an agent adds them: what each makes
- * (sizes, formats, pixels), read from the file export hands back.
- * Ported from tools.spec.ts and text-fit.spec.ts, without their screens.
+ * Engine layers, added as an agent adds them (layer:<kind>): what each
+ * makes (sizes, formats, pixels), read from the file export hands back.
  */
 
 const ORANGE: [number, number, number] = [220, 120, 60];
 
-/** The step id of a tool just added. */
+/** The step id of a layer just added (onto no layer). */
 const added = async (
   page: Page,
   toolId: string,
   values: Record<string, unknown> | null = null,
-) => (await addTool(page, toolId, values)).stepId as string;
+  photoId: string | null = null,
+) => (await addLayer(page, toolId, values, null, photoId)).stepId as string;
 
 test('resize halves a photo by default, and its scale sets the size', async ({
   page,
 }) => {
   await start(page);
   await openImage(page, photo('photo.png', 320, 200));
-  const step = await added(page, 'resize-image');
+  const step = await added(page, 'layer:resize');
   // A canvas step: not a layer.
   const read = await photoOf(page);
   expect(read.layers).toEqual([]);
-  expect(textOf(read.canvas)).toContain('resize-image');
+  expect(textOf(read.canvas)).toContain('layer:resize');
   expect(await output(page)).toMatchObject({ width: 160, height: 100 });
 
   await setValues(page, step, { scale: 25 });
@@ -61,7 +64,7 @@ test('resize halves a photo by default, and its scale sets the size', async ({
 test('a crop to 1:1 keeps a square of the photo’s height', async ({ page }) => {
   await start(page);
   await openImage(page, photo('photo.png', 320, 200));
-  const step = await added(page, 'crop-image', { aspect: '1:1' });
+  const step = await added(page, 'layer:crop', { aspect: '1:1' });
   expect(await output(page)).toMatchObject({ width: 200, height: 200 });
   // Moved left, still square.
   await setValues(page, step, {
@@ -70,18 +73,18 @@ test('a crop to 1:1 keeps a square of the photo’s height', async ({ page }) =>
   expect(await output(page)).toMatchObject({ width: 200, height: 200 });
 });
 
-test('undo takes a tool off and redo brings it back; a step hides and is removed', async ({
+test('undo takes a layer off and redo brings it back; a step hides and is removed', async ({
   page,
 }) => {
   await start(page);
   await openImage(page, photo());
-  const sharpen = await added(page, 'sharpen-image');
+  const sharpen = await added(page, 'layer:sharpen');
   await undo(page);
-  expect(textOf(await photoOf(page))).not.toContain('sharpen-image');
+  expect(textOf(await photoOf(page))).not.toContain('layer:sharpen');
   await undo(page, null, true);
   expect(textOf(await photoOf(page))).toContain(sharpen);
 
-  const bw = await added(page, 'black-and-white');
+  const bw = await added(page, 'layer:filter', { look: 'bw' });
   await call(page, 'set_hidden', { photoId: null, id: bw, hidden: true });
   expect((await photoOf(page)).layers).toContainEqual(
     expect.objectContaining({ stepId: bw, hidden: true }),
@@ -95,31 +98,20 @@ test('undo takes a tool off and redo brings it back; a step hides and is removed
 
   await call(page, 'remove', { photoId: null, id: sharpen });
   const left = textOf(await photoOf(page));
-  expect(left).not.toContain('sharpen-image');
-  expect(left).toContain('black-and-white');
+  expect(left).not.toContain('layer:sharpen');
+  expect(left).toContain('layer:filter');
   await undo(page);
-  expect(textOf(await photoOf(page))).toContain('sharpen-image');
+  expect(textOf(await photoOf(page))).toContain('layer:sharpen');
 });
 
-test('text tools write what they are given', async ({ page }) => {
+test('a text layer writes what it is given', async ({ page }) => {
   await start(page);
   await openImage(page, photo());
-  await added(page, 'meme-generator', { top: 'When the build passes' });
+  await added(page, 'layer:text', {
+    text: 'When the build passes',
+    position: 'top',
+  });
   expect(textOf(await photoOf(page))).toContain('When the build passes');
-});
-
-test('unlisted variants stay out of the catalogue but can be added', async ({
-  page,
-}) => {
-  await start(page);
-  const listed = textOf(await call(page, 'list_tools', { category: null }));
-  expect(listed).toContain('convert-image');
-  expect(listed).not.toContain('png-to-jpg');
-  const tool = await call(page, 'get_tool', { toolId: 'png-to-jpg' });
-  expect(tool).toMatchObject({ toolId: 'png-to-jpg', zone: 'export' });
-  await openImage(page, photo('shot.png'));
-  await added(page, 'png-to-jpg');
-  expect((await exported(page)).mimeType).toBe('image/jpeg');
 });
 
 test('a collage fills its spots with the other open photos', async ({
@@ -130,7 +122,7 @@ test('a collage fills its spots with the other open photos', async ({
   await openImage(page, photo('c.png', 200, 200));
   // The first one opened last here, so it is the one being edited.
   await openImage(page, photo('a.png', 200, 200));
-  const step = await added(page, 'collage');
+  const step = await added(page, 'layer:collage');
   const values = (await photoOf(page, null, step)).values as {
     photos: string[];
   };
@@ -139,32 +131,37 @@ test('a collage fills its spots with the other open photos', async ({
   expect(await output(page)).toMatchObject({ width: 2400, height: 2400 });
 });
 
-test('merging keeps each photo whole at a shared height, and redraws when one changes', async ({
+test('joining keeps each photo whole at a shared height, and redraws when one changes', async ({
   page,
 }) => {
   await start(page);
   const wide = await openImage(page, photo('wide.png', 200, 100));
   const square = await openImage(page, photo('square.png', 100, 100));
-  await addTool(page, 'merge-images', null, square);
+  await added(
+    page,
+    'layer:collage',
+    { layout: 'join-row', gap: 0, padding: 0 },
+    square,
+  );
   // Aspects 1 + 2 share 2400 px, so the height is 800.
   expect(await output(page, [], square)).toMatchObject({
     width: 2400,
     height: 800,
   });
 
-  // The wide photo cropped to a square: the merge becomes two squares.
-  await addTool(page, 'crop-image', { aspect: '1:1' }, wide);
-  // Exported at once, the merge waits for the wide photo's new result.
+  // The wide photo cropped to a square: the join becomes two squares.
+  await added(page, 'layer:crop', { aspect: '1:1' }, wide);
+  // Exported at once, the join waits for the wide photo's new result.
   expect(await output(page, [], square)).toMatchObject({
     width: 2400,
     height: 1200,
   });
 });
 
-test('a carousel saves numbered slides as a ZIP', async ({ page }) => {
+test('a split saves numbered slides as a ZIP', async ({ page }) => {
   await start(page);
   await openImage(page, photo('pano.png', 600, 200));
-  await added(page, 'carousel-splitter');
+  await added(page, 'layer:split', { columns: 3, rows: 1 });
   const file = await exported(page);
   expect(file.name).toBe('pano.zip');
   expect(file.mimeType).toBe('application/zip');
@@ -175,10 +172,18 @@ test('a carousel saves numbered slides as a ZIP', async ({ page }) => {
   ]);
 });
 
+/** An output format that saves a JPEG at or under `targetKB`. */
+const sizeLimit = (targetKB: number) => ({
+  format: 'image/jpeg',
+  mode: 'size',
+  targetKB,
+  shrink: true,
+});
+
 test('a size limit saves a JPEG under it', async ({ page }) => {
   await start(page);
   await openImage(page, photo('big.png', 800, 600));
-  await added(page, 'compress-to-20kb');
+  await added(page, 'layer:encode', sizeLimit(20));
   const file = await exported(page);
   expect(file.mimeType).toBe('image/jpeg');
   expect(file.bytes.length).toBeLessThanOrEqual(20_000);
@@ -209,7 +214,7 @@ test('a size limit counts KB as 1000 bytes and shrinks before it drops quality',
     mimeType: 'image/png',
     buffer: Buffer.from(noisy, 'base64'),
   });
-  await added(page, 'compress-to-50kb');
+  await added(page, 'layer:encode', sizeLimit(50));
   const file = await exported(page);
   expect(file.mimeType).toBe('image/jpeg');
   expect(file.bytes.length).toBeLessThanOrEqual(50_000);
@@ -218,48 +223,16 @@ test('a size limit counts KB as 1000 bytes and shrinks before it drops quality',
   expect(width / height).toBeCloseTo(4 / 3, 1);
 });
 
-test('a passport photo crops to the chosen document size', async ({ page }) => {
-  await start(page);
-  await openImage(page, photo('me.png', 800, 1000));
-  const step = await added(page, 'passport-photo');
-  expect((await photoOf(page)).canvas).toContainEqual(
-    expect.objectContaining({ toolId: 'passport-photo' }),
-  );
-  const file = await output(page);
-  expect(file).toMatchObject({ width: 413, height: 531 });
-  expect(file.mimeType).toBe('image/jpeg');
-
-  await setValues(page, step, { document: '2x2in' });
-  expect(await output(page)).toMatchObject({ width: 600, height: 600 });
-});
-
-test('the blur face variant starts with an ellipse over the middle', async ({
-  page,
-}) => {
-  await start(page);
-  await openImage(page, photo('crowd.png', 320, 200));
-  const step = await added(page, 'blur-face');
-  expect((await photoOf(page, null, step)).values).toMatchObject({
-    shape: 'ellipse',
-    area: { x: 0.3, y: 0.3, width: 0.4, height: 0.4 },
-  });
-  // Next to the stripe, inside the ellipse, the white bleeds into the
-  // orange; at the corner, outside it, the stripe stays sharp.
-  const [edge, corner] = await colorsAt(page, [
-    [118 / 320, 0.5],
-    [0.05, 0.05],
-  ]);
-  expect(edge[1]).toBeGreaterThan(ORANGE[1] + 10);
-  expect(near(corner, [255, 255, 255], 6)).toBe(true);
-});
-
 test('highlights and shadows darken bright areas and keep colors', async ({
   page,
 }) => {
   await start(page);
   // An orange photo with a white diagonal stripe.
   await openImage(page, photo('backlit.png', 320, 200));
-  const step = await added(page, 'highlights-shadows');
+  const step = await added(page, 'layer:tone', {
+    highlights: -40,
+    shadows: 40,
+  });
   expect(textOf(await photoOf(page))).toContain('highlights -40 · 1 more');
   // On the stripe, and on the orange away from it.
   const points: [number, number][] = [
@@ -279,12 +252,16 @@ test('highlights and shadows darken bright areas and keep colors', async ({
   expect(Math.max(...darker)).toBeLessThan(Math.max(...stripe) - 10);
 });
 
-test('adjust light & color has the tone sliders too', async ({ page }) => {
+test('light & color with tone: an untouched pair changes nothing, highlights darken', async ({
+  page,
+}) => {
   await start(page);
   await openImage(page, photo('photo.png', 320, 200));
-  const step = await added(page, 'adjust-colors');
+  // The beginner editor's Adjust writes both: brightness & color, and tone.
+  await added(page, 'layer:adjust');
+  const tone = await added(page, 'layer:tone');
   expect(textOf(await photoOf(page))).toContain('No change');
-  await setValues(page, step, { highlights: -100 });
+  await setValues(page, tone, { highlights: -100 });
   expect(textOf(await photoOf(page))).toContain('highlights -100');
   const [stripe] = await colorsAt(page, [[100 / 320, 0.5]]);
   expect(Math.max(...stripe)).toBeLessThan(230);
@@ -293,12 +270,19 @@ test('adjust light & color has the tone sliders too', async ({ page }) => {
 test('the tone curve bends tones per channel', async ({ page }) => {
   await start(page);
   await openImage(page, solidPhoto('gray.png', 120, 80, [64, 64, 64]));
-  // It starts as a gentle S: a dark gray gets darker.
-  const step = await added(page, 'tone-curve');
-  expect(textOf(await photoOf(page))).toContain('Curve · RGB');
+  const straight = [0, 0, 1, 1];
+  // A gentle S: a dark gray gets darker.
+  const step = await added(page, 'layer:curve', {
+    curve: {
+      rgb: [0, 0, 0.25, 0.21, 0.75, 0.79, 1, 1],
+      red: straight,
+      green: straight,
+      blue: straight,
+    },
+  });
+  expect(textOf(await photoOf(page))).toContain('curve');
   expect(await colorsAt(page, [[0.5, 0.5]])).toEqual([[54, 54, 54]]);
 
-  const straight = [0, 0, 1, 1];
   const lifted = [0, 0, 64 / 255, 74 / 255, 0.75, 0.79, 1, 1];
   await setValues(page, step, {
     curve: { rgb: lifted, red: straight, green: straight, blue: straight },
@@ -314,7 +298,6 @@ test('the tone curve bends tones per channel', async ({ page }) => {
       blue: [0, 0, 0.25, 0.13, 1, 1],
     },
   });
-  expect(textOf(await photoOf(page))).toContain('Curve · RGB, blue');
   const [[r, g, b]] = await colorsAt(page, [[0.5, 0.5]]);
   expect([r, g]).toEqual([74, 74]);
   expect(b).toBeLessThan(60);
@@ -322,16 +305,16 @@ test('the tone curve bends tones per channel', async ({ page }) => {
   await setValues(page, step, {
     curve: { rgb: straight, red: straight, green: straight, blue: straight },
   });
-  expect(textOf(await photoOf(page))).toContain('Straight curve');
+  expect(textOf(await photoOf(page))).toContain('No change');
   expect(await colorsAt(page, [[0.5, 0.5]])).toEqual([[64, 64, 64]]);
 });
 
-test('a LUT from a .cube file recolors the photo, at the strength set', async ({
+test('a LUT from a .cube file recolors the photo, at the opacity set', async ({
   page,
 }) => {
   await start(page);
   await openImage(page, solidPhoto('color.png', 120, 80, [200, 100, 40]));
-  const step = await added(page, 'apply-lut');
+  const step = await added(page, 'layer:lut');
   expect(textOf(await photoOf(page))).toContain('No LUT yet');
 
   // Not a LUT: it says why, and nothing changes.
@@ -348,8 +331,9 @@ test('a LUT from a .cube file recolors the photo, at the strength set', async ({
   expect(textOf(await photoOf(page))).toMatch(/Invert/);
   expect(await colorsAt(page, [[0.5, 0.5]])).toEqual([[55, 155, 215]]);
 
-  await setValues(page, step, { strength: 50 });
-  expect(textOf(await photoOf(page))).toContain('Invert · 50%');
+  // The layer's own opacity mixes it in.
+  await setValues(page, step, { opacity: 50 });
+  expect(textOf(await photoOf(page))).toContain('opacity 50%');
   const [half] = await colorsAt(page, [[0.5, 0.5]]);
   expect(near(half, [128, 128, 128], 2)).toBe(true);
 });
@@ -360,9 +344,9 @@ test('the color mixer takes the color out of one hue only', async ({
   await start(page);
   // An orange photo with a white diagonal stripe.
   await openImage(page, photo('sunset.png', 320, 200));
-  const step = await added(page, 'hsl-color-mixer');
+  const step = await added(page, 'layer:mixer');
   await setValues(page, step, { orangeSaturation: -100 });
-  expect(textOf(await photoOf(page))).toContain('orange sat -100');
+  expect(textOf(await photoOf(page))).toContain('orange saturation -100');
   const [stripe, background] = await colorsAt(page, [
     [100 / 320, 0.5],
     [0.9, 0.2],
@@ -372,7 +356,7 @@ test('the color mixer takes the color out of one hue only', async ({
   expect(Math.min(...stripe)).toBeGreaterThan(245);
 });
 
-/** What a finished file is, whatever the tool made: its type and a check. */
+/** What a finished file is, whatever the layer made: its type and a check. */
 async function expectValidFile(page: Page, toolId: string) {
   const file = await exported(page);
   if (file.mimeType === 'application/pdf') {
@@ -388,41 +372,59 @@ async function expectValidFile(page: Page, toolId: string) {
   expect(width * height, toolId).toBeGreaterThan(0);
 }
 
-test('every tool adds to a photo and makes a file', async ({ page }) => {
-  // Adds the tools one by one, so it grows with the catalogue.
+test('every engine layer adds to a photo and makes a file', async ({
+  page,
+}) => {
+  // Adds the layers one by one, as help lists them, so it grows with the engine.
   test.setTimeout(180_000);
   await stubCutoutModel(page);
   await stubDenoiseModel(page);
+  await stubUpscaleModel(page);
+  await stubFaceModel(page, [{ x: 0.5, y: 0.5, size: 0.3 }]);
   await start(page);
   await openImage(page, photo('second photo.png'));
   await openImage(page, photo('photo.png', 320, 200));
-  const { tools } = (await call(page, 'list_tools', { category: null })) as {
-    tools: { toolId: string }[];
-  };
-  expect(tools.length).toBeGreaterThanOrEqual(50);
-  for (const { toolId } of tools) {
-    await addTool(page, toolId);
+  const { text } = await callTool(page, 'help', { topic: 'layers' }, 'ask');
+  const kinds = [...text.matchAll(/^ {2}(layer:[a-z]+) — /gm)].map(
+    ([, toolId]) => toolId,
+  );
+  expect(kinds.length).toBeGreaterThanOrEqual(40);
+  for (const toolId of kinds) {
+    await added(page, toolId);
     await expectValidFile(page, toolId);
     await undo(page);
   }
 });
 
-test('new effects render together at the photo’s size', async ({ page }) => {
+test('effects render together at the photo’s size', async ({ page }) => {
   await start(page);
   await openImage(page, photo('photo.png', 320, 200));
-  for (const toolId of [
-    'auto-enhance',
-    'change-hue',
-    'tint-photo',
-    'light-leak',
-    'gradient-overlay',
-    'glitch-effect',
-    'vhs-effect',
-    'halftone-effect',
-    'photo-to-sketch',
-    'mirror-effect',
-  ]) {
-    await addTool(page, toolId);
+  for (const [toolId, values] of [
+    ['layer:hue', { mode: 'shift', shift: 60 }],
+    ['layer:hue', { mode: 'colorize', color: 210 }],
+    [
+      'layer:gradient',
+      {
+        shape: 'radial',
+        from: '#ff5e1a',
+        reach: 60,
+        mix: 'screen',
+        opacity: 80,
+      },
+    ],
+    [
+      'layer:gradient',
+      { from: '#7b2ff7', to: '#f107a3', reach: 100, mix: 'soft-light' },
+    ],
+    ['layer:glitch', null],
+    ['layer:filter', { look: 'fade', amount: 70 }],
+    ['layer:blur', { radius: 0.15 }],
+    ['layer:grain', { amount: 30, size: 1.3, color: true }],
+    ['layer:halftone', null],
+    ['layer:sketch', null],
+    ['layer:mirror', null],
+  ] as const) {
+    await added(page, toolId, values);
   }
   expect(await output(page)).toMatchObject({ width: 320, height: 200 });
 });

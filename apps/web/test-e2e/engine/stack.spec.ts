@@ -3,7 +3,6 @@ import type { Page } from '@playwright/test';
 import { expect, solidPhoto, test } from '../fixtures';
 import {
   addLayer,
-  addTool,
   call,
   colorsAt,
   near,
@@ -41,21 +40,23 @@ test('canvas and export settings are the Output’s, not layers', async ({
   page,
 }) => {
   await open(page);
-  const { stepId: crop } = await addTool(page, 'crop-image', { aspect: '1:1' });
-  await addTool(page, 'compress-image');
+  const { stepId: crop } = await addLayer(page, 'layer:crop', {
+    aspect: '1:1',
+  });
+  await addLayer(page, 'layer:encode', { quality: 75 });
   const read = await photoOf(page);
   // No layers for them: they are listed apart.
   expect(read.layers ?? []).toEqual([]);
   expect(read.canvas).toEqual([
-    expect.objectContaining({ stepId: crop, toolId: 'crop-image' }),
+    expect.objectContaining({ stepId: crop, toolId: 'layer:crop' }),
   ]);
   expect(read.export).toEqual([
-    expect.objectContaining({ toolId: 'compress-image' }),
+    expect.objectContaining({ toolId: 'layer:encode' }),
   ]);
-  // A tool added after them still goes under them: canvas, layers, export.
-  await addTool(page, 'black-and-white');
+  // A layer added after them still goes between them: canvas, layers, export.
+  await addLayer(page, 'layer:filter', { look: 'bw' });
   const after = await photoOf(page);
-  expect(textOf(after.layers)).toContain('black-and-white');
+  expect(textOf(after.layers)).toContain('layer:filter');
   expect(after.canvas).toHaveLength(1);
 
   // Removing one takes it off the photo.
@@ -103,7 +104,6 @@ test('a layer locks and unlocks, and one undo takes the lock back', async ({
       id: shape,
       action,
       name: null,
-      strength: null,
       with: null,
     });
   const locked = async () =>
@@ -134,7 +134,6 @@ test('duplicate, ungroup, group, move and remove, as the layer keys do', async (
       id,
       action,
       name: null,
-      strength: null,
       with: null,
     });
   const added = await addLayer(page, 'layer:text');

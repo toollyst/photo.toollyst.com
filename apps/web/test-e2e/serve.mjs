@@ -19,9 +19,9 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json',
 };
 
-// A photo's address, or a shelf of Home, is the studio's page, as
+// A photo's address is the studio's page, as
 // vercel.json rewrites it: the studio opens what it names.
-const STUDIO = /^(\/ko)?\/(?:(?:samples|works)\/[^/]+|recent|samples)\/?$/;
+const STUDIO = /^(\/ko)?\/works\/[^/]+\/?$/;
 
 function resolve(url) {
   const pathname = url.split('?')[0];

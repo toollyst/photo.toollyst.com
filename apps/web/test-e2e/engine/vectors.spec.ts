@@ -48,7 +48,6 @@ const toPath = (page: Page, id: string) =>
     id,
     action: 'to_path',
     name: null,
-    strength: null,
     with: null,
   });
 
@@ -85,7 +84,6 @@ test('text in a device font says it can’t become shapes', async ({ page }) => 
     id: stepId,
     action: 'to_path',
     name: null,
-    strength: null,
     with: null,
   });
   expect(why).toContain('Google font');

@@ -1,6 +1,6 @@
 import { cubeFile, expect, photo, solidPhoto, test } from '../fixtures';
 import {
-  addTool,
+  addLayer,
   call,
   launch,
   newCanvas,
@@ -17,8 +17,8 @@ import {
 /*
  * Photos as the app holds them: blank canvases, files the system or the
  * clipboard hands over, duplicates, names and closing. Ported from
- * new-canvas, open-with, open-photo, photo-actions and the LUT drops of
- * tools.spec.ts and quick.spec.ts, without their screens.
+ * new-canvas, open-with, open-photo, photo-actions and the LUT drops,
+ * without their screens.
  */
 
 test('a blank canvas opens at its size, in its color or see-through', async ({
@@ -107,7 +107,7 @@ test('a pasted .cube LUT goes on the photo being edited', async ({ page }) => {
   await paste(page, [cubeFile()]);
   await expect
     .poll(async () => textOf(await photoOf(page, color)))
-    .toContain('apply-lut');
+    .toContain('layer:lut');
   expect((await output(page, [[0.5, 0.5]], color)).pixels[0]).toEqual([
     55, 155, 215, 255,
   ]);
@@ -119,7 +119,7 @@ test('a duplicate keeps the layers and is the photo edited next', async ({
   await page.goto('/');
   const beach = await openImage(page, photo('beach.png'));
   await openImage(page, photo('other.png'));
-  await addTool(page, 'invert-colors', null, beach);
+  await addLayer(page, 'layer:filter', { look: 'invert' }, null, beach);
   const copy = (await call(page, 'duplicate_photo', { photoId: beach }))
     .photoId as string;
   const listed = await call(page, 'list_photos', {}, 'ask');
@@ -131,7 +131,7 @@ test('a duplicate keeps the layers and is the photo edited next', async ({
     'beach copy.png',
   ]);
   expect(list[2]).toMatchObject({ photoId: copy, steps: 1 });
-  expect(textOf(await photoOf(page, copy))).toContain('invert-colors');
+  expect(textOf(await photoOf(page, copy))).toContain('layer:filter');
 
   await call(page, 'rename_photo', { photoId: copy, name: 'Variant B.png' });
   expect((await photos(page))[2].name).toBe('Variant B.png');

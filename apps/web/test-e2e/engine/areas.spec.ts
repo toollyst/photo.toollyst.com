@@ -288,7 +288,6 @@ test('delete and copy work on pixels inside the selection, and undo brings them 
       id: red.stepId,
       action: 'rasterize',
       name: null,
-      strength: null,
       with: null,
     },
     'auto',

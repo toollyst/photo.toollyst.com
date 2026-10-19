@@ -18,7 +18,7 @@ import {
 /*
  * Home (designs 01, 01b, 02, 18): what the studio shows while nothing is
  * open. The question, the two ways in (Open a photo ⌘O, New canvas ⌘N),
- * Recent and Samples, and the route's own text below.
+ * Recent, and the route's own text below.
  */
 
 /** Back to Home from the editor, as the top bar's name does. */
@@ -27,7 +27,7 @@ async function goHome(page: Page) {
   await expect(ui(page).home).toBeVisible();
 }
 
-test('Home shows the question and the ways in, and nothing under the samples', async ({
+test('Home shows the question and the ways in, and nothing under Recent', async ({
   page,
   request,
 }) => {
@@ -37,11 +37,10 @@ test('Home shows the question and the ways in, and nothing under the samples', a
   await expect(home.getByText('What are we making?')).toBeVisible();
   await expect(openPhoto).toBeVisible();
   await expect(newCanvas).toBeVisible();
-  // Nothing kept yet: the samples, with no tabs to choose.
-  await expect(home.getByRole('heading', { name: 'Samples' })).toBeVisible();
-  await expect(ui(page).shelf).toHaveCount(0);
-  await expect(home.getByText('No samples yet')).toBeVisible();
-  // Home is the studio's, as designed: no site text under the samples.
+  // Nothing kept yet: Recent, empty.
+  await expect(home.getByRole('heading', { name: /^Recent/ })).toBeVisible();
+  await expect(home.getByText('Nothing here yet')).toBeVisible();
+  // Home is the studio's, as designed: no site text under Recent.
   await expect(home.locator('article')).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'Home');
@@ -55,10 +54,10 @@ test('Home shows the question and the ways in, and nothing under the samples', a
   expect(html).not.toContain('Are my photos uploaded?');
 });
 
-test('a tool page’s FAQ answers open and close', async ({ page }) => {
-  await page.goto('/tools/flip-image');
-  const question = page.getByText('Are my photos uploaded?');
-  const answer = page.getByText(/^No\. The photo is flipped/);
+test('a page’s FAQ answers open and close', async ({ page }) => {
+  await page.goto('/desktop');
+  const question = page.getByText('Is the Mac app free?');
+  const answer = page.getByText(/^Yes\. The app is free and shows no ads/);
   await question.scrollIntoViewIfNeeded();
   await expect(answer).toBeHidden();
   await question.click();
@@ -165,7 +164,7 @@ test('New canvas: a size and a background, said back in one line, then Create', 
 test('Recent keeps a work once it is edited, and opens it again', async ({
   page,
 }) => {
-  const { recent, shelf, layerRows } = ui(page);
+  const { home, recent, layerRows } = ui(page);
   await page.goto('/');
   const file = photo(LONG_NAME, 640, 400);
   await openWithPicker(page, [file]);
@@ -173,11 +172,11 @@ test('Recent keeps a work once it is edited, and opens it again', async ({
   await expect(layerRows).toHaveCount(2);
   await goHome(page);
 
-  // Recent and Samples, Recent first, with the work's card.
-  await expect(shelf.getByRole('tab', { name: /^Recent/ })).toHaveAttribute(
-    'aria-selected',
-    'true',
+  // Recent, with the work's card and its count.
+  await expect(home.getByRole('heading', { name: /^Recent/ })).toContainText(
+    '1',
   );
+  await expect(home.getByText('Nothing here yet')).toHaveCount(0);
   const card = recent.getByRole('button', {
     name: new RegExp(`^${LONG_NAME}`),
   });
@@ -209,7 +208,7 @@ test('Recent keeps a work once it is edited, and opens it again', async ({
 });
 
 test('a work leaves Recent from its menu', async ({ page }) => {
-  const { recent, shelf } = ui(page);
+  const { home, recent } = ui(page);
   await page.goto('/');
   await openWithPicker(page, [photo('kept.png')]);
   await page.keyboard.press('t');
@@ -220,8 +219,6 @@ test('a work leaves Recent from its menu', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Remove from Recent' }).click();
   await expect(card).toHaveCount(0);
   // Nothing kept any more: Home is as on the first visit.
-  await expect(shelf).toHaveCount(0);
-  await expect(
-    ui(page).home.getByRole('heading', { name: 'Samples' }),
-  ).toBeVisible();
+  await expect(recent).toHaveCount(0);
+  await expect(home.getByText('Nothing here yet')).toBeVisible();
 });

@@ -9,7 +9,7 @@ import {
   stubFaceModel,
   test,
 } from '../fixtures';
-import { addTool, call, exported, openImage, start } from './agent';
+import { addLayer, call, exported, openImage, start } from './agent';
 
 /*
  * Models run in a worker of their own. A model holds the thread it runs on
@@ -53,11 +53,11 @@ test('a model that takes its time holds up no other photo', async ({
 
   // The slow photo's model starts, and holds its thread.
   const started = page.waitForRequest(`${HELD_RUN}/started`);
-  await addTool(page, 'remove-background', null, slow);
+  await addLayer(page, 'layer:cutout', null, null, slow);
   await started;
 
   // Meanwhile the other photo is edited and saved...
-  await addTool(page, 'black-and-white', null, other);
+  await addLayer(page, 'layer:filter', { look: 'bw' }, null, other);
   const file = await exported(page, { photoId: other });
   expect(file.mimeType).toBe('image/png');
   // ...before the model is done.

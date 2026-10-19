@@ -1,5 +1,4 @@
 import {
-  callTool,
   expect,
   expectNoCutText,
   expectNoHorizontalOverflow,
@@ -14,7 +13,7 @@ import {
 /*
  * Settings: one dialog, its sections on the left and the picked one beside
  * them. On the web: General (the language), On this device (the models),
- * Your work (Recent and recipes), Keys and About. The AI is the app's.
+ * Your work (Recent), Keys and About. The AI is the app's.
  */
 
 const settings = (page: import('@playwright/test').Page) =>
@@ -82,10 +81,10 @@ test('opens from Home and the editor, with the web’s sections', async ({
 });
 
 test('another language opens the page in it', async ({ page }) => {
-  await page.goto('/tools');
+  await page.goto('/desktop');
   const dialog = await openSettings(page);
   await dialog.getByRole('combobox', { name: 'Language' }).selectOption('ko');
-  await expect(page).toHaveURL(/\/ko\/tools$/);
+  await expect(page).toHaveURL(/\/ko\/desktop$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
   await ui(page).home.getByRole('button', { name: '설정' }).click();
   await expect(
@@ -132,22 +131,11 @@ test('On this device lists the models; one can go, a failed download says so', a
   ).toHaveText('Try again');
 });
 
-test('Your work keeps Recent, asking before it forgets, and lists recipes', async ({
-  page,
-  context,
-}) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('Your work keeps Recent, asking before it forgets', async ({ page }) => {
   await page.goto('/');
   await openWithPicker(page, [photo('kept.png', 640, 400)]);
   await page.keyboard.press('t');
   await expect(ui(page).layerRows).toHaveCount(2);
-  const saved = await callTool(
-    page,
-    'save_recipe',
-    { photoId: null, name: LONG_NAME.slice(0, 80), ids: null },
-    'auto',
-  );
-  expect(saved.isError, saved.text).toBeFalsy();
   await ui(page).homeButton.click();
   await expect(ui(page).recent.getByRole('listitem')).toHaveCount(1);
 
@@ -155,24 +143,8 @@ test('Your work keeps Recent, asking before it forgets, and lists recipes', asyn
   const keep = dialog.getByRole('switch', { name: /^Keep my work in Recent/ });
   await expect(keep).toBeChecked();
   await expect(dialog).toContainText('Keep my work in Recent · 1 work');
-  const recipes = dialog.getByRole('list', { name: 'My recipes' });
-  await expect(recipes.getByRole('listitem')).toHaveCount(1);
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'your work');
-
-  // A recipe's link, and deleting it with an Undo.
-  await recipes.getByRole('button', { name: /^Copy a link to / }).click();
-  await expect(page.getByText('Link copied')).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
-    '#recipe=',
-  );
-  await recipes.getByRole('button', { name: /^Delete / }).click();
-  await expect(recipes).toHaveCount(0);
-  await expect(dialog.getByRole('status')).toHaveText(/^Deleted “/);
-  await expectNoHorizontalOverflow(page);
-  await dialog.getByRole('button', { name: 'Undo' }).click();
-  await expect(recipes.getByRole('listitem')).toHaveCount(1);
-  await expect(dialog.getByRole('status')).toHaveCount(0);
 
   // Turning it off forgets the kept works: it asks first.
   await keep.click();

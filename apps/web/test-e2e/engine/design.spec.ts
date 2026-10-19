@@ -246,7 +246,6 @@ const act = (page: Page, id: string, action: string) =>
     id,
     action,
     name: null,
-    strength: null,
     with: null,
   });
 
@@ -370,23 +369,6 @@ test('a star becomes a path, and two shapes intersect', async ({ page }) => {
   const listed = textOf((await photoOf(page, null, 'layers')).layers);
   expect(listed).not.toContain('layer:shape');
   expect(listed).toContain('layer:path');
-});
-
-test('the Ticket ready-made is a path with notches cut from its sides', async ({
-  page,
-  googleFonts,
-}) => {
-  await canvas(page);
-  await call(page, 'add_ready_made', { photoId: null, presetId: 'ticket' });
-  // Its box spans 0.3–0.7 across; the notches bite into both sides.
-  const [body, notch] = await colorsAt(page, [
-    [0.33, 0.4],
-    [0.305, 0.5],
-  ]);
-  const amber = ([r, g, b]: number[]) => r > 200 && g > 120 && b < 60;
-  expect(amber(body)).toBe(true);
-  expect(white(notch)).toBe(true);
-  expect(googleFonts).toContain('Bebas Neue');
 });
 
 test('a stroke and a drop shadow are drawn from what is on the layer', async ({

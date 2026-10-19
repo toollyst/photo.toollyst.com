@@ -43,9 +43,10 @@ test('the app opens on Home, light or dark as the system is', async ({
   await expect(
     home.getByRole('button', { name: 'New canvas ⌘N' }),
   ).toBeVisible();
-  // Nothing made yet: Samples, and no Recent.
-  await expect(home.getByRole('heading', { name: 'Samples' })).toBeVisible();
-  await expect(home.getByRole('tab', { name: /^Recent/ })).toHaveCount(0);
+  // Nothing made yet: Recent, empty.
+  await expect(home.getByRole('heading', { name: /^Recent/ })).toBeVisible();
+  await expect(home.getByText('Nothing here yet')).toBeVisible();
+  await expect(home.getByRole('list', { name: 'Recent' })).toHaveCount(0);
 });
 
 test('Start with AI offers Claude Desktop and Claude Code, and can wait', async ({
@@ -113,15 +114,7 @@ test('an opened photo shows in the Beginner editor, the AI at the dock’s end',
   );
   await expect(layerRows(page)).toHaveCount(1);
   const dock = page.getByRole('toolbar', { name: 'Tools' });
-  for (const name of [
-    'Select',
-    'Hand tool',
-    'Add',
-    'Text',
-    'Looks',
-    'Adjust',
-    'Crop',
-  ]) {
+  for (const name of ['Select', 'Hand tool', 'Add', 'Text', 'Adjust', 'Crop']) {
     await expect(dock.getByRole('button', { name, exact: true })).toBeVisible();
   }
   await expect(dock.getByRole('button').last()).toHaveAccessibleName(
