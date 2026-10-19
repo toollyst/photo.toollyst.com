@@ -4,9 +4,12 @@
 // does it and says so.
 
 import { jsonResult, type Tool, tool } from '@photo/director-mcp';
+import { ARTBOARD_GAP, artboardGrid } from '@photo/doc';
+import { MAX_ARTBOARDS } from '@photo/engine';
 import { z } from 'zod';
 
 import type { Editing, PhotoOpening } from './deps';
+import { artboardLines } from './describe';
 import { PhotoId, photoOf } from './target';
 import { bringSvg } from './vectors';
 
@@ -51,7 +54,7 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
       name: 'new_canvas',
       title: 'Start a blank canvas',
       description:
-        'Opens a new, blank photo to compose on (a poster, a thumbnail, a card), as New canvas does: a size in pixels and a background color or transparent. Common sizes: Instagram post 1080×1080, portrait 1080×1350, Story 1080×1920, YouTube thumbnail 1280×720, A4 at 300 dpi 2480×3508, Full HD 1920×1080. Then add text, shapes, images and fills with add_layer. Returns the new photo’s id; it becomes the one being edited.',
+        'Opens a new, blank photo to compose on (a poster, a thumbnail, a card), as New canvas does: a size in pixels and a background color or transparent. Common sizes: Instagram post 1080×1080, portrait 1080×1350, Story 1080×1920, YouTube thumbnail 1280×720, A4 at 300 dpi 2480×3508, Full HD 1920×1080, business card 1050×600. With pages, that size is each page (an artboard) side by side on one canvas: a carousel, a card’s two sides; export then gives a file or PDF page per page. Then add text, shapes, images and fills with add_layer. Returns the new photo’s id (it becomes the one being edited) and the pages, each with its box in 0–1 of the canvas.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -72,16 +75,58 @@ export function photoTools(deps: Editing & PhotoOpening): Tool[] {
             .describe(
               'A name for it, as the person will read it; null for "Canvas".',
             ),
+          pages: z
+            .number()
+            .int()
+            .min(1)
+            .max(MAX_ARTBOARDS)
+            .nullable()
+            .describe(
+              'Pages (artboards) of width × height, side by side; null or 1 for one plain canvas.',
+            ),
+          gap: z
+            .number()
+            .int()
+            .min(0)
+            .max(2000)
+            .nullable()
+            .describe(`Pixels between pages; null for ${ARTBOARD_GAP}.`),
         })
         .describe('The canvas’s size and background.'),
-      run: async ({ width, height, background, name }, context) => {
+      run: async ({ width, height, background, name, pages, gap }, context) => {
+        // Pages laid out as the editor lays them out, rows when too wide.
+        const grid =
+          pages && pages > 1
+            ? artboardGrid(
+                { width, height },
+                pages,
+                gap ?? ARTBOARD_GAP,
+                MAX_SIDE,
+              )
+            : null;
+        if (
+          grid &&
+          (grid.size.width > MAX_SIDE || grid.size.height > MAX_SIDE)
+        ) {
+          throw new Error(
+            `${pages} pages of ${width}×${height} need a canvas larger than ${MAX_SIDE} px: fewer pages, or smaller ones.`,
+          );
+        }
         const photoId = await deps.newCanvas(context, {
           width,
           height,
           background,
           name: name ?? undefined,
+          ...(grid
+            ? { pages: grid.boards.length, gap: gap ?? ARTBOARD_GAP }
+            : {}),
         });
-        return jsonResult({ photoId, width, height });
+        return jsonResult({
+          photoId,
+          width: grid?.size.width ?? width,
+          height: grid?.size.height ?? height,
+          ...(grid ? { artboards: artboardLines(grid.boards, grid.size) } : {}),
+        });
       },
     }),
     tool({
