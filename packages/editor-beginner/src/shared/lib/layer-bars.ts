@@ -69,12 +69,15 @@ export function barTarget(photo: PhotoDocument): BarTarget | undefined {
   return step;
 }
 
-/** The only thing on a layer, if it holds just one. */
+/** The only thing on a layer, if it holds just one (and no layer in it). */
 function single(photo: PhotoDocument, groupId: string): Step | undefined {
   const on = photo.steps.filter(
     (step) => step.groupId === groupId && step.toolId !== BOARD_TOOL,
   );
-  return on.length === 1 ? on[0] : undefined;
+  const holdsLayers = Object.values(photo.groups).some(
+    (group) => group.parent === groupId,
+  );
+  return on.length === 1 && !holdsLayers ? on[0] : undefined;
 }
 
 const boardStep = (photo: PhotoDocument, groupId: string) =>

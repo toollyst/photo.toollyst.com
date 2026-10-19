@@ -150,6 +150,7 @@ test('duplicate, ungroup, group, move and remove, as the layer keys do', async (
     photoId: null,
     stepIds: [copy],
     name: 'Copy',
+    layerId: null,
   });
   expect(await shape()).toEqual(['alone', 'layer of 1']);
   // The lone one moved up the stack.

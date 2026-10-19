@@ -34,7 +34,15 @@ import type { PhotoPorts } from './flows';
 import { aloneJobs, jobOf } from './jobs';
 import { addLayer, nextLayerName } from './layers';
 import { placePath } from './place';
-import { BOARD_TOOL, groupSpan, stepIndex, zoneSpans } from './read';
+import {
+  BOARD_TOOL,
+  boardOf,
+  groupSpan,
+  inGroup,
+  parentOf,
+  stepIndex,
+  zoneSpans,
+} from './read';
 
 /*
  * Area selections (the model is the engine's `Area`): making and combining
@@ -720,7 +728,7 @@ function shownOrAlone(
   if (!draw.length) return null;
   // Under the step, or under the layer's own step (its first).
   const at = photo.steps.findIndex(
-    (each) => each.id === from || each.groupId === from,
+    (each) => each.id === from || inGroup(photo, each, from),
   );
   return {
     under: photo.steps.slice(0, at).map((each) => jobOf(photo, each)),
@@ -738,16 +746,28 @@ function shownOrAlone(
 export const patternPlan = (photo: PhotoDocument, from?: string) =>
   shownOrAlone(photo, from, areaJob(photo));
 
-/** Where a new layer goes above `id`'s layer: after it, outside any recipe. */
-function after(photo: PhotoDocument, id: string | undefined): number {
-  if (!id) return zoneSpans(photo).layer[1] - 1;
-  const step =
-    photo.steps.find((each) => each.id === id) ??
-    photo.steps.find((each) => each.groupId === id);
-  if (!step) return zoneSpans(photo).layer[1] - 1;
-  const outer = step?.groupId;
-  const span = outer ? groupSpan(photo, outer) : null;
-  return span ? span.end : stepIndex(photo, step.id);
+/**
+ * Where a new layer goes above `id`'s layer: the step it goes after, and
+ * the layer it is in (that layer's, when it is in one).
+ */
+function after(
+  photo: PhotoDocument,
+  id: string | undefined,
+): { at: number; parent?: string } {
+  const top = { at: zoneSpans(photo).layer[1] - 1 };
+  if (!id) return top;
+  const step = photo.steps.find((each) => each.id === id);
+  // A layer, or a layer's own step, or a thing on a layer: that layer.
+  const layer = photo.groups[id]
+    ? id
+    : step?.toolId === BOARD_TOOL || boardOf(photo, step)
+      ? step?.groupId
+      : undefined;
+  if (!step && !layer) return top;
+  const span = layer ? groupSpan(photo, layer) : null;
+  if (!span) return step ? { at: stepIndex(photo, step.id) } : top;
+  const parent = parentOf(photo.groups, layer);
+  return { at: span.end, ...(parent ? { parent } : {}) };
 }
 
 /**
@@ -772,7 +792,7 @@ export function copyArea(
     [],
     groupId,
   );
-  const at = after(photo, from);
+  const { at, parent } = after(photo, from);
   const steps = [...photo.steps];
   steps.splice(at + 1, 0, own, pixels);
   return {
@@ -785,6 +805,7 @@ export function copyArea(
         name: nextLayerName(photo),
         enabled: true,
         board: true,
+        ...(parent ? { parent } : {}),
       },
     },
     selection: { kind: 'step', stepId: pixels.id },
@@ -825,8 +846,9 @@ export function definePattern(
   const groupId = crypto.randomUUID();
   const own = toolStep(board, undefined, [], groupId);
   const step = toolStep(fill, picture, [], groupId);
+  const { at, parent } = after(photo, from);
   const steps = [...photo.steps];
-  steps.splice(after(photo, from) + 1, 0, own, step);
+  steps.splice(at + 1, 0, own, step);
   return {
     label: 'Define pattern',
     steps,
@@ -837,6 +859,7 @@ export function definePattern(
         name: nextLayerName(photo),
         enabled: true,
         board: true,
+        ...(parent ? { parent } : {}),
       },
     },
     selection: { kind: 'step', stepId: step.id },

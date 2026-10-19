@@ -138,11 +138,27 @@ export type SvgItem = Clipped &
       }
   );
 
+/**
+ * A `<g>` inside a group that has an opacity or a clip path of its own:
+ * the editor makes a layer in the group's layer of it, so it fades and
+ * clips as one (overlaps and all), as in the file.
+ */
+export type SvgNested = Clipped & {
+  type: 'group';
+  name: string;
+  /** 0–1, its own. */
+  opacity: number;
+  items: SvgPart[];
+};
+
+/** What a group holds: things drawn, and groups in it. */
+export type SvgPart = SvgItem | SvgNested;
+
 /** A group the editor makes one layer of. */
 export type SvgGroup = Clipped & {
   name: string;
   opacity: number;
-  items: SvgItem[];
+  items: SvgPart[];
 };
 
 export type SvgDrawing = {
@@ -629,6 +645,27 @@ class Reader {
         const children = element.children.filter(
           (child): child is XmlElement => typeof child !== 'string',
         );
+        const fades = clamp01(Number.parseFloat(style.opacity ?? '1')) < 1;
+        const clips = !!clipValue && clipValue !== 'none' && !!context.clip;
+        if (own && element.name === 'g' && (fades || clips)) {
+          // A layer in the layer: its opacity and clip are its own, not its
+          // items'.
+          const nested: SvgNested = {
+            type: 'group',
+            name,
+            opacity: clamp01(Number.parseFloat(style.opacity ?? '1')),
+            items: [],
+            ...(context.clip ? { clip: context.clip } : {}),
+          };
+          const inside: Context = {
+            ...context,
+            opacity: parent.opacity,
+            clip: undefined,
+          };
+          for (const child of children) this.walk(child, inside, nested);
+          if (nested.items.length) group.items.push(nested);
+          return;
+        }
         for (const child of element.name === 'switch'
           ? children.slice(0, 1)
           : children) {

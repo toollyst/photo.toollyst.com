@@ -33,6 +33,7 @@ import {
   shapeBuilderFlow,
   simplifyFlow,
   smoothFlow,
+  svgPictures,
   traceFlow,
 } from '@photo/doc';
 import {
@@ -116,9 +117,7 @@ export async function bringSvg(
     });
   }
   const { photo } = photoOf(deps, context, svg.photoId);
-  const hrefs = drawing.groups.flatMap((group) =>
-    group.items.flatMap((item) => (item.type === 'image' ? [item.href] : [])),
-  );
+  const hrefs = svgPictures(drawing);
   const assets = hrefs.length ? await deps.svgAssets(context, hrefs) : {};
   const name = svg.name.replace(/\.svg$/i, '').trim() || 'Drawing';
   return editHelpers(deps).edit(

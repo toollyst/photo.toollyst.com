@@ -8,6 +8,7 @@ import type {
   StepGroup,
 } from './document';
 import { validSelection } from './edit';
+import { cleanParents } from './read';
 
 /*
  * A document kept outside the editor (a project file) carries the version
@@ -16,7 +17,7 @@ import { validSelection } from './edit';
  */
 
 /** The shape of a document as this version of the app writes it. */
-export const DOCUMENT_VERSION = 4;
+export const DOCUMENT_VERSION = 5;
 
 /** A document as it is kept: its shape's version, then its steps and groups. */
 export type SavedDocument = PhotoDocument & { version: number };
@@ -88,6 +89,9 @@ export const MIGRATIONS: Record<number, Migration> = {
   },
   // Selections can be saved by name (2026-10-19): none were before.
   3: (document) => document,
+  // Layers can hold layers (2026-10-19, `StepGroup.parent`): none did
+  // before. An older app would read one as layers side by side.
+  4: (document) => document,
 };
 
 /** The document as it is kept: a copy, with this version. */
@@ -173,7 +177,15 @@ export function readDocument(
     isObject(selection) && kinds.has(String(selection.kind))
       ? (selection as Selection)
       : ({ kind: 'output' } as const);
-  const typedGroups = groups as Record<string, StepGroup>;
+  const typedGroups = cleanParents(
+    Object.fromEntries(
+      Object.entries(groups as Record<string, StepGroup>).map(
+        ([id, { parent, ...group }]) =>
+          // A parent that is not a layer's id is none.
+          [id, typeof parent === 'string' ? { ...group, parent } : group],
+      ),
+    ),
+  );
   const channels = channelsOf(document.channels);
   return {
     steps,

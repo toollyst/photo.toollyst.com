@@ -1,6 +1,7 @@
 import {
   artboardsOf,
   type GroupTransform,
+  inGroup,
   type PhotoDocument,
   placedBox,
   transformSteps,
@@ -266,7 +267,8 @@ export function useStageEdit(
                 (each) => each.id === id && each.toolId === BOARD_TOOL,
               )?.groupId;
               const groupId = board ?? (photo.groups[id] ? id : undefined);
-              return groupId ? step?.groupId === groupId : id === step.id;
+              // What is on it, and on the layers in it.
+              return groupId ? inGroup(photo, step, groupId) : id === step.id;
             })
           );
         })

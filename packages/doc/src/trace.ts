@@ -5,6 +5,7 @@ import {
   readSvg,
   type SvgDrawing,
   type SvgItem,
+  type SvgPart,
   type TraceJob,
   type TraceSettings,
 } from '@photo/engine';
@@ -63,24 +64,25 @@ type PathItem = Extract<SvgItem, { type: 'path' }>;
 const pointsOf = (path: PathData) =>
   path.reduce((sum, subpath) => sum + subpath.points.length, 0);
 
-/** The points a drawing's paths and shapes have. */
-export const drawingPoints = (drawing: SvgDrawing) =>
-  drawing.groups.reduce(
-    (sum, group) =>
-      sum +
-      group.items.reduce(
-        (n, item) =>
-          n +
-          (item.type === 'path' || item.type === 'shape'
-            ? pointsOf(item.path)
-            : 0),
-        0,
-      ),
+/** The points the paths and shapes of `items` have, groups in them too. */
+const partPoints = (items: SvgPart[]): number =>
+  items.reduce(
+    (n, item) =>
+      n +
+      (item.type === 'group'
+        ? partPoints(item.items)
+        : item.type === 'path' || item.type === 'shape'
+          ? pointsOf(item.path)
+          : 0),
     0,
   );
 
+/** The points a drawing's paths and shapes have. */
+export const drawingPoints = (drawing: SvgDrawing) =>
+  drawing.groups.reduce((sum, group) => sum + partPoints(group.items), 0);
+
 /** One color's fill, as the key its paths are joined by. */
-function fillKey(item: SvgItem): string | null {
+function fillKey(item: SvgPart): string | null {
   if (item.type !== 'path' || item.stroke || item.clip) return null;
   const { fill } = item;
   return fill?.kind === 'color'
@@ -98,7 +100,7 @@ export function joinColors(drawing: SvgDrawing): SvgDrawing {
   return {
     ...drawing,
     groups: drawing.groups.map((group) => {
-      const items: SvgItem[] = [];
+      const items: SvgPart[] = [];
       /** Each color's path still being filled. */
       const open = new Map<string, PathItem>();
       for (const item of group.items) {

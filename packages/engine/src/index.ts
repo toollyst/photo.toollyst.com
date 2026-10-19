@@ -144,6 +144,7 @@ export {
   invertHomography,
   isConvexQuad,
   isDistorted,
+  isWholeFrame,
   MAX_SKEW,
   MAX_WARP_POINTS,
   MIN_WARP_POINTS,
@@ -374,6 +375,7 @@ export type {
   BakeReport,
   DocumentReport,
   FrameKey,
+  NestedBoard,
   OutputReport,
   PreviewReport,
   SampledJob,
@@ -421,7 +423,9 @@ export {
   type SvgDrawing,
   type SvgGroup,
   type SvgItem,
+  type SvgNested,
   type SvgPaint,
+  type SvgPart,
 } from './svg/import/read';
 export {
   type AnyTool,

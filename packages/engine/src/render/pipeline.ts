@@ -285,43 +285,98 @@ export function boardStart(jobs: StepJob[], index: number): number {
 }
 
 /**
+ * The board a job is on at `depth`: 0 its outermost (`board`), then each
+ * board inside that one (`nested`).
+ */
+export function boardAt(
+  job: StepJob,
+  depth: number,
+): { board: string; boardFrom?: 'below' } | undefined {
+  if (depth === 0) {
+    return job.board
+      ? { board: job.board, boardFrom: job.boardFrom }
+      : undefined;
+  }
+  return job.nested?.[depth - 1];
+}
+
+/**
  * A board's steps `jobs`, from its first, drawn onto a see-through buffer
  * the size of `base`, styled (its shadows, glows, stroke and overlay drawn
  * from it, `render/style.ts`) and blended onto `base` with the board's
  * opacity, blend mode and mask (the first step's `board` layer). Effects on the board touch
  * only what is on it; on a board `from` below, the buffer starts as a copy
- * of `base`, so they change the picture under it. `base` must be pinned.
+ * of `base`, so they change the picture under it. A board inside it (a
+ * layer in a layer, `depth` + 1) draws the same way onto its buffer.
+ * `around` is what shows under `base` when `base` is a board's buffer
+ * (null when `base` is the whole picture). `base` must be pinned.
  */
 export async function computeBoard(
   base: Node,
   jobs: StepJob[],
   work: Work,
   scale: number,
+  depth = 0,
+  around: ImageBitmap | null = null,
 ) {
   const [first] = jobs;
-  if (!first.enabled) {
+  // The board's own step, unless a board inside it comes first.
+  const owned = !boardAt(first, depth + 1);
+  if (owned && !first.enabled) {
     return { bitmap: base.bitmap, settings: base.settings, passthrough: true };
   }
+  const below = boardAt(first, depth)?.boardFrom === 'below';
   const [blank, context] = createCanvas(base.bitmap.width, base.bitmap.height);
-  if (first.boardFrom === 'below') context.drawImage(base.bitmap, 0, 0);
+  if (below) context.drawImage(base.bitmap, 0, 0);
   let buffer: Node = {
     bitmap: blank.transferToImageBitmap(),
     settings: base.settings,
   };
   let error: string | undefined;
-  // A board that starts as a copy of what is under it already shows it.
-  const under = first.boardFrom === 'below' ? null : base.bitmap;
-  for (const job of jobs) {
-    const input = buffer;
-    const computed = await reading([input.bitmap], () =>
-      computeWith(input, job, work, scale, under),
-    );
-    error ??= computed.error;
-    // Buffers belong to this computation alone: no photo holds them.
-    if (computed.bitmap !== input.bitmap) input.bitmap.close();
-    buffer = { bitmap: computed.bitmap, settings: computed.settings };
+  // What shows under the board: a board that starts as a copy of what is
+  // under it already shows it; one in a board sees through that board's
+  // buffer to what is under it.
+  const seen =
+    below || !around
+      ? null
+      : blendOver(around, base.bitmap, 100, 'source-over', true);
+  const under = below ? around : (seen ?? base.bitmap);
+  try {
+    for (let i = 0; i < jobs.length; ) {
+      const job = jobs[i];
+      const inner = boardAt(job, depth + 1);
+      let end = i + 1;
+      if (inner) {
+        while (
+          end < jobs.length &&
+          boardAt(jobs[end], depth + 1)?.board === inner.board
+        ) {
+          end++;
+        }
+      }
+      const input = buffer;
+      const computed = await reading([input.bitmap], () =>
+        inner
+          ? computeBoard(
+              input,
+              jobs.slice(i, end),
+              work,
+              scale,
+              depth + 1,
+              under,
+            )
+          : computeWith(input, job, work, scale, under),
+      );
+      error ??= computed.error;
+      // Buffers belong to this computation alone: no photo holds them.
+      if (computed.bitmap !== input.bitmap) input.bitmap.close();
+      buffer = { bitmap: computed.bitmap, settings: computed.settings };
+      i = end;
+    }
+  } finally {
+    if (seen && seen !== base.bitmap && seen !== around) seen.close();
   }
-  const own = first.layers[0];
+  const own = owned ? first.layers[0] : undefined;
   const spec = getLayerSpec('board');
   const props = normalizeProps(
     spec ? layerSchema(spec) : {},
@@ -341,7 +396,12 @@ export async function computeBoard(
       props as unknown as MaskValues,
       base.bitmap,
       work.status,
-      maskSources(base.bitmap, first, work, scale),
+      maskSources(
+        base.bitmap,
+        owned ? first : { ...first, clips: {} },
+        work,
+        scale,
+      ),
     ),
   );
   let drawn = buffer.bitmap;

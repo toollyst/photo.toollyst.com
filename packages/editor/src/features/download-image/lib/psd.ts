@@ -1,6 +1,7 @@
 import {
   blendIfToPsd,
   blendToPsd,
+  type PsdExportLayer,
   type PsdLayer,
   type PsdPixels,
   psdExportPlan,
@@ -17,7 +18,7 @@ import { stripExtension } from '../../../shared/lib/format';
  * (`psdExportPlan`), the render worker draws each one alone and cut to what
  * it drew (the `bake` request, as merging layers does), and ag-psd, loaded
  * from the CDN, writes them with how each mixes, its layer effects and the
- * whole picture.
+ * whole picture. A layer with layers in it can be a group of the file.
  */
 
 /** A PNG the worker drew as RGBA bytes, unpremultiplied. */
@@ -52,25 +53,42 @@ export async function psdFile(
   const library = await loadAgPsd();
   // The worker draws on the photo's pixels, so it must have it open.
   void renderEngine.open(photoId, photo.source.blob);
-  const children: PsdLayer[] = [];
   let frame: Size | null = null;
-  for (const layer of plan.layers) {
-    const report = await renderEngine.bake(photoId, layer.plan);
-    if (!report) continue;
-    frame = report.frame;
-    children.push({
-      name: layer.name,
-      ...boxOf(report),
-      opacity: layer.opacity / 100,
-      blendMode: blendToPsd(layer.blend),
-      hidden: layer.hidden,
-      ...(layer.style
-        ? { effects: styleToPsd(layer.style, report.frame) }
-        : {}),
-      ...(layer.blendIf ? { blendingRanges: blendIfToPsd(layer.blendIf) } : {}),
-      imageData: await pixelsOf(report.blob, report),
-    });
-  }
+  /** The file's layers for `layers`, groups with theirs in them. */
+  const write = async (layers: PsdExportLayer[]): Promise<PsdLayer[]> => {
+    const written: PsdLayer[] = [];
+    for (const layer of layers) {
+      if (layer.children) {
+        written.push({
+          name: layer.name,
+          opacity: layer.opacity / 100,
+          blendMode: blendToPsd(layer.blend),
+          hidden: layer.hidden,
+          children: await write(layer.children),
+        });
+        continue;
+      }
+      const report = await renderEngine.bake(photoId, layer.plan);
+      if (!report) continue;
+      frame = report.frame;
+      written.push({
+        name: layer.name,
+        ...boxOf(report),
+        opacity: layer.opacity / 100,
+        blendMode: blendToPsd(layer.blend),
+        hidden: layer.hidden,
+        ...(layer.style
+          ? { effects: styleToPsd(layer.style, report.frame) }
+          : {}),
+        ...(layer.blendIf
+          ? { blendingRanges: blendIfToPsd(layer.blendIf) }
+          : {}),
+        imageData: await pixelsOf(report.blob, report),
+      });
+    }
+    return written;
+  };
+  const children = await write(plan.layers);
   const composite = await renderEngine.bake(photoId, plan.composite);
   const size = composite?.frame ?? frame ?? layerFrame(photo);
   const bytes = library.writePsdUint8Array({

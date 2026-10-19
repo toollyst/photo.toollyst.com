@@ -17,7 +17,17 @@ import type {
   Step,
   StepGroup,
 } from './document';
-import { BOARD_TOOL, boardsFirst, inZoneOrder } from './read';
+import {
+  BOARD_TOOL,
+  boardsFirst,
+  boardsTogether,
+  cleanParents,
+  groupChain,
+  inGroup,
+  inZoneOrder,
+  rowKey,
+  zoneSpans,
+} from './read';
 
 /**
  * A change to one photo's document, worked out but not applied. Whoever
@@ -47,15 +57,21 @@ export type Edit<Result = undefined> = {
   result: Result;
 };
 
-/** Groups that still have steps; empty ones go. */
+/**
+ * Groups that still have steps, on them or on a layer inside them; empty
+ * ones go.
+ */
 function liveGroups(
   groups: Record<string, StepGroup>,
   steps: Step[],
 ): Record<string, StepGroup> {
-  const used = new Set(steps.map((step) => step.groupId));
-  return Object.fromEntries(
+  const used = new Set(
+    steps.flatMap((step) => groupChain(groups, step.groupId)),
+  );
+  const live = Object.fromEntries(
     Object.entries(groups).filter(([id]) => used.has(id)),
   );
+  return cleanParents(live);
 }
 
 /** A selection of something that is still there; the output otherwise. */
@@ -74,7 +90,7 @@ export function validSelection(
     selection.kind === 'group' &&
     !(
       groups[selection.groupId] &&
-      steps.some((step) => step.groupId === selection.groupId)
+      steps.some((step) => inGroup({ groups }, step, selection.groupId))
     )
   ) {
     return { kind: 'output' };
@@ -94,8 +110,8 @@ export function settle(
     'steps' | 'groups' | 'selection' | 'area' | 'channels'
   >,
 ): PhotoDocument {
-  const next = edit.groups ?? photo.groups;
-  const steps = boardsFirst(inZoneOrder(edit.steps), next);
+  const next = cleanParents(edit.groups ?? photo.groups);
+  const steps = boardsFirst(together(inZoneOrder(edit.steps), next), next);
   const groups = liveGroups(next, steps);
   const area = edit.area === undefined ? photo.area : edit.area;
   const channels = edit.channels ?? photo.channels;
@@ -106,6 +122,16 @@ export function settle(
     ...(area ? { area } : {}),
     ...(channels?.length ? { channels } : {}),
   };
+}
+
+/** Each layer's steps together, in the zone of layers (`boardsTogether`). */
+function together(steps: Step[], groups: Record<string, StepGroup>): Step[] {
+  const [start, end] = zoneSpans({ steps }).layer;
+  return [
+    ...steps.slice(0, start),
+    ...boardsTogether(steps.slice(start, end), groups),
+    ...steps.slice(end),
+  ];
 }
 
 /**
@@ -162,13 +188,23 @@ export const sameSteps = (
 /**
  * Moves an insert position out of the middle of a group, to the group's end
  * when moving down or its start when moving up, so groups stay together.
+ * `level` is the layer the position is in (none: the stack): it lands
+ * between the things on that layer, out of any layer inside it.
  */
-export function landing(steps: Step[], at: number, down: boolean): number {
-  const groupId = steps[at - 1]?.groupId;
-  if (!groupId || steps[at]?.groupId !== groupId) return at;
+export function landing(
+  photo: Pick<PhotoDocument, 'groups'>,
+  steps: Step[],
+  at: number,
+  down: boolean,
+  level?: string,
+): number {
+  const keyOf = (step: Step | undefined) =>
+    step ? rowKey(photo, step, level) : undefined;
+  const groupId = keyOf(steps[at - 1]);
+  if (!groupId || keyOf(steps[at]) !== groupId) return at;
   let edge = at;
-  if (down) while (steps[edge]?.groupId === groupId) edge++;
-  else while (steps[edge - 1]?.groupId === groupId) edge--;
+  if (down) while (keyOf(steps[edge]) === groupId) edge++;
+  else while (keyOf(steps[edge - 1]) === groupId) edge--;
   return edge;
 }
 
@@ -216,19 +252,20 @@ export function withoutSteps(
 ): Step[] {
   const gone = new Set(ids);
   const kept = photo.steps.filter((step) => !gone.has(step.id));
+  // A layer holds what is on it and what is on the layers inside it.
   const holding = new Set(
     kept.flatMap((step) =>
-      step.toolId !== BOARD_TOOL && step.groupId ? [step.groupId] : [],
+      step.toolId !== BOARD_TOOL ? groupChain(photo.groups, step.groupId) : [],
     ),
   );
-  // Only layers something left: a layer empty before stays as it was.
+  // Only layers something left: a layer empty before stays as it was. A
+  // layer that held only an emptied layer goes with it.
   const emptied = new Set(
     photo.steps.flatMap((step) =>
-      gone.has(step.id) &&
-      step.groupId &&
-      photo.groups[step.groupId]?.board &&
-      !holding.has(step.groupId)
-        ? [step.groupId]
+      gone.has(step.id)
+        ? groupChain(photo.groups, step.groupId).filter(
+            (id) => photo.groups[id]?.board && !holding.has(id),
+          )
         : [],
     ),
   );

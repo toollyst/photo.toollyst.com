@@ -18,6 +18,11 @@ import { nextLayerName } from './layers';
 import {
   BOARD_TOOL,
   boardOf,
+  groupSpan,
+  groupSteps,
+  inGroup,
+  levelOf,
+  parentOf,
   stepIndex,
   stepRows,
   stepZone,
@@ -77,7 +82,7 @@ export function stepAssets(steps: Step[]): string[] {
   return [...ids];
 }
 
-/** A layer as the layer stack shows it: a group's layer steps, or one step. */
+/** A layer as the layer stack shows it: a group's layer steps (the layers in it too), or one step. */
 type Unit =
   | { kind: 'group'; group: StepGroup; steps: Step[] }
   | { kind: 'step'; step: Step };
@@ -86,8 +91,8 @@ const unitSteps = (unit: Unit) =>
   unit.kind === 'group' ? unit.steps : [unit.step];
 
 function groupUnit(photo: PhotoDocument, group: StepGroup): Unit | null {
-  const steps = photo.steps.filter(
-    (step) => step?.groupId === group.id && stepZone(step) === 'layer',
+  const steps = groupSteps(photo, group.id).filter(
+    (step) => stepZone(step) === 'layer',
   );
   return steps.length ? { kind: 'group', group, steps } : null;
 }
@@ -118,21 +123,24 @@ function draws(unit: Unit): boolean {
   return unit.steps.some(drawsOnTop);
 }
 
-/** The layer right under one, in the layer stack: on its layer, or in the stack. */
+/** The layer a unit is in: the board it is on, or none in the stack. */
+const unitLevel = (photo: PhotoDocument, unit: Unit) =>
+  unit.kind === 'group'
+    ? parentOf(photo.groups, unit.group.id)
+    : levelOf(photo, { step: unit.step });
+
+/**
+ * The layer right under one, in the layer stack: on the layer it is in
+ * (a thing, or a layer in it), or in the stack.
+ */
 function unitBelow(photo: PhotoDocument, unit: Unit): Unit | null {
   const first = unitSteps(unit)[0];
   const at = stepIndex(photo, first.id);
-  const board = unit.kind === 'step' ? boardOf(photo, unit.step) : undefined;
-  if (board) {
-    for (let i = at - 1; i >= 0; i--) {
-      const step = photo.steps[i];
-      if (step.groupId !== board.id) return null;
-      if (step.toolId !== BOARD_TOOL) return { kind: 'step', step };
-    }
-    return null;
-  }
-  const [start] = zoneSpans(photo).layer;
-  const row = stepRows(photo, start, at).at(-1);
+  const level = unitLevel(photo, unit);
+  const span = level ? groupSpan(photo, level) : null;
+  // A layer's things start after its own step.
+  const start = span ? span.start + 1 : zoneSpans(photo).layer[0];
+  const row = stepRows(photo, start, at, level).at(-1);
   if (!row) return null;
   return row.kind === 'step'
     ? { kind: 'step', step: row.step }
@@ -155,8 +163,11 @@ function mergeUnits(photo: PhotoDocument, ids: string[]): Unit[] | null {
     const key = unit.kind === 'group' ? unit.group.id : unit.step.id;
     if (seen.has(key)) return false;
     seen.add(key);
-    if (unit.kind === 'group') return true;
-    return ![...groups].some((id) => unit.step.groupId === id);
+    const within = (id: string) =>
+      unit.kind === 'group'
+        ? id !== unit.group.id && inGroup(photo, { groupId: unit.group.id }, id)
+        : inGroup(photo, unit.step, id);
+    return ![...groups].some(within);
   });
   if (units.length === 1) {
     const below = unitBelow(photo, units[0]);
@@ -199,10 +210,18 @@ export function bakePlan(photo: PhotoDocument, bake: Bake): BakePlan | null {
     const first = unitSteps(units[0])[0];
     return {
       under: under(stepIndex(photo, first.id)),
-      // A layer goes as a layer; a thing taken off its layer goes alone.
+      // A layer goes as a layer (with the layers in it); a thing taken off
+      // its layer goes alone.
       draw: units.flatMap((unit) =>
         unit.kind === 'group'
-          ? unit.steps.map((step) => jobOf(photo, step))
+          ? unit.steps.map((step) =>
+              jobOf(
+                photo,
+                step,
+                undefined,
+                parentOf(photo.groups, unit.group.id),
+              ),
+            )
           : [loose(jobOf(photo, unit.step))],
       ),
       clear: true,
@@ -259,11 +278,15 @@ export function bakeLayers(
   }
   const board = getTool(BOARD_TOOL);
   if (!board) return null;
-  /** A new layer holding the pixels, right after step `after` (−1: first). */
+  /**
+   * A new layer holding the pixels, right after step `after` (−1: first),
+   * in layer `parent` when given.
+   */
   const newLayer = (
     name: string,
     replaced: Set<string>,
     after: number,
+    parent?: string,
   ): Edit<string> | null => {
     const groupId = crypto.randomUUID();
     const pixels = bitmapStep(baked, groupId);
@@ -284,6 +307,7 @@ export function bakeLayers(
           name,
           enabled: true,
           board: true,
+          ...(parent ? { parent } : {}),
         },
       },
       selection: { kind: 'step', stepId: pixels.id },
@@ -324,7 +348,13 @@ export function bakeLayers(
         result: pixels.id,
       };
     }
-    const made = newLayer(unitName(photo, top), replaced, last);
+    // In the layer the topmost was in.
+    const made = newLayer(
+      unitName(photo, top),
+      replaced,
+      last,
+      unitLevel(photo, top),
+    );
     return made && { ...made, label };
   }
 
@@ -332,7 +362,10 @@ export function bakeLayers(
   if (!unit) return null;
   const label = `Rasterize ${unitName(photo, unit)}`;
   if (unit.kind === 'group') {
-    const contents = unit.steps.filter((step) => step.toolId !== BOARD_TOOL);
+    // What is on it, and the layers in it, become its pixels.
+    const contents = unit.steps.filter(
+      (step) => !(step.toolId === BOARD_TOOL && step.groupId === unit.group.id),
+    );
     const pixels = bitmapStep(baked, unit.group.id);
     if (!pixels) return null;
     const replaced = new Set(contents.map((step) => step.id));

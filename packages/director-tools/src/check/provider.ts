@@ -14,6 +14,7 @@ import {
 } from '@photo/director-mcp';
 import {
   artboardsOf,
+  inGroup,
   type LayoutFinding,
   layoutFindings,
   type PhotoDocument,
@@ -144,7 +145,7 @@ const Unit = (what: string) =>
 function drawnUpTo(document: PhotoDocument, id: string): PhotoDocument | null {
   let last = -1;
   document.steps.forEach((step, i) => {
-    if (step.id === id || step.groupId === id) last = i;
+    if (step.id === id || inGroup(document, step, id)) last = i;
   });
   if (last < 0) return null;
   return {

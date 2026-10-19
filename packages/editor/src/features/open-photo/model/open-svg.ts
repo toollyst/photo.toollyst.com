@@ -1,4 +1,4 @@
-import { importSvgLayers } from '@photo/doc';
+import { importSvgLayers, svgPictures } from '@photo/doc';
 import { readSvg, type Size, type SvgDrawing } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
@@ -86,10 +86,7 @@ export function svgAssets(
   return assets;
 }
 
-export const picturesIn = (drawing: SvgDrawing) =>
-  drawing.groups.flatMap((group) =>
-    group.items.flatMap((item) => (item.type === 'image' ? [item.href] : [])),
-  );
+export const picturesIn = (drawing: SvgDrawing) => svgPictures(drawing);
 
 const baseName = (name: string) =>
   name.replace(/\.svg$/i, '').trim() || 'Drawing';

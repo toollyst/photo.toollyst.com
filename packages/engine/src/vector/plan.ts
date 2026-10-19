@@ -174,7 +174,14 @@ function boardPart(
   // If on its own pixels, is pixels.
   // So is one moved or bent as a whole (a smart object's transform).
   const placement = props?.placement as Placement | undefined;
-  if (isStyled(props) || blendIf || (placement && !isWholeFrame(placement))) {
+  // A layer in it (a board in the board) draws as one picture there.
+  const nests = jobs.slice(start, end + 1).some((job) => job.nested?.length);
+  if (
+    isStyled(props) ||
+    blendIf ||
+    nests ||
+    (placement && !isWholeFrame(placement))
+  ) {
     return { type: 'picture', start, end };
   }
   const items = jobs.slice(start, end + 1).filter((job) => job.enabled);

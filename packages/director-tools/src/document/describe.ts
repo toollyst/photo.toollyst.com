@@ -295,14 +295,19 @@ export function describeDiff(
   after: PhotoDocument,
   diff: DocumentDiff,
 ): JsonObject {
+  /** A layer that is in a layer says which. */
+  const changedGroup = (group: StepGroup): JsonObject => ({
+    ...groupLine(group),
+    ...(group.parent ? { in: group.parent } : {}),
+  });
   const added = [
-    ...diff.addedGroups.map(groupLine),
+    ...diff.addedGroups.map(changedGroup),
     ...diff.added
       .filter((step) => step.toolId !== BOARD_TOOL)
       .map((step) => stepLine(after, step)),
   ];
   const edited = [
-    ...diff.editedGroups.map(groupLine),
+    ...diff.editedGroups.map(changedGroup),
     ...diff.edited.map((change): JsonObject => {
       const { step } = change;
       const tool = getTool(step.toolId);

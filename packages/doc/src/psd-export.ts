@@ -2,17 +2,28 @@ import {
   type BlendIf,
   blendIfOf,
   isStyled,
+  isWholeFrame,
   type LayerStyle,
   layerKindOf,
   layerStyle,
+  type Placement,
   STYLE_OFF,
 } from '@photo/engine';
 
 import { type BakePlan, drawsOnTop } from './bake';
-import type { PhotoDocument, Step } from './document';
+import type { PhotoDocument, Step, StepGroup } from './document';
 import { toolName } from './edit';
 import { aloneJobs, jobOf } from './jobs';
-import { BOARD_TOOL, isStepOn, stepRows, zoneSpans } from './read';
+import {
+  BOARD_TOOL,
+  groupSpan,
+  groupSteps,
+  isStepOn,
+  ownStepOf,
+  parentOf,
+  stepRows,
+  zoneSpans,
+} from './read';
 
 /*
  * A photo as a Photoshop file (F4a): what the render worker draws for each
@@ -24,7 +35,11 @@ import { BOARD_TOOL, isStepOn, stepRows, zoneSpans } from './read';
  * file's (the style as layer effects, `psd-style.ts`). What
  * changes everything under it (an adjustment, a recipe) has no pixels of
  * its own: it goes in as the picture up to it, so the file looks the same.
- * And the whole picture once more, as the file's composite.
+ * A layer with layers in it is a group of the file (a folder) holding
+ * them, when the file can say how it mixes (its opacity, blend and
+ * visibility, no mask or style) and all on it draws on top; otherwise it
+ * is one layer, drawn whole. And the whole picture once more, as the
+ * file's composite.
  */
 
 /** One layer of the file: how to draw it, and how it mixes. */
@@ -39,7 +54,10 @@ export type PsdExportLayer = {
   style?: LayerStyle;
   /** Its Blend If, for the file's blending ranges (`blendIfToPsd`). */
   blendIf?: BlendIf;
+  /** How to draw it, alone; a group's is its layers drawn whole. */
   plan: BakePlan;
+  /** A group of the file (a folder): its layers, bottom first. */
+  children?: PsdExportLayer[];
 };
 
 export type PsdExportPlan = {
@@ -113,7 +131,8 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
   /**
    * A layer of the file drawing `id` alone. `own` is the step holding how
    * it mixes (a board's own step, a manual layer) when `mixes`; a tool's
-   * layers keep how they mix in their pixels.
+   * layers keep how they mix in their pixels. In a group of the file
+   * (`folder`), only the layers inside that one hide it.
    */
   const alone = (
     id: string,
@@ -121,13 +140,14 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
     name: string,
     at: number,
     mixes: boolean,
-  ) => {
+    folder?: string,
+  ): PsdExportLayer => {
     const style = mixes ? fileStyle(own.values) : null;
     const blendIf = mixes ? blendIfOf(own.values) : null;
-    layers.push({
+    return {
       name,
       ...(mixes ? mixOf(own) : { opacity: 100, blend: 'source-over' }),
-      hidden: !isStepOn(photo, own),
+      hidden: !isStepOn(photo, own, folder),
       ...(style ? { style } : {}),
       ...(blendIf ? { blendIf } : {}),
       plan: {
@@ -135,17 +155,73 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
         draw: aloneJobs(mixes ? plain(photo, own) : photo, id),
         clear: true,
       },
-    });
+    };
+  };
+  /** A layer (a board) of the file: a group of it, or one layer. */
+  const board = (group: StepGroup, at: number): PsdExportLayer | null => {
+    const own = ownStepOf(photo, group.id);
+    if (!own) return null;
+    const layer = alone(
+      group.id,
+      own,
+      group.name,
+      at,
+      true,
+      parentOf(photo.groups, group.id),
+    );
+    if (!folds(group, own)) return layer;
+    const span = groupSpan(photo, group.id);
+    if (!span) return layer;
+    const children: PsdExportLayer[] = [];
+    for (const row of stepRows(photo, span.start + 1, span.end + 1, group.id)) {
+      const child =
+        row.kind === 'group'
+          ? board(row.group, row.start)
+          : alone(
+              row.step.id,
+              row.step,
+              toolName(row.step.toolId),
+              row.index,
+              !!layerKindOf(row.step.toolId),
+              group.id,
+            );
+      if (child) children.push(child);
+    }
+    // A folder hides itself; the rest of how it mixes is its own.
+    return { ...layer, hidden: group.enabled === false, children };
+  };
+  /**
+   * Whether a layer is a group of the file: it has layers in it, says how
+   * it mixes as a folder can, and all on it draws on top.
+   */
+  const folds = (group: StepGroup, own: Step) => {
+    const steps = groupSteps(photo, group.id);
+    const nests = steps.some((step) => step.groupId !== group.id);
+    const placement = own.values.placement as Placement | undefined;
+    return (
+      nests &&
+      !group.adjusts &&
+      (own.values.mask ?? 'none') === 'none' &&
+      !isStyled(own.values) &&
+      !blendIfOf(own.values) &&
+      (!placement || isWholeFrame(placement)) &&
+      // What is on it draws on top; no layer in it changes what is under it.
+      steps.every(
+        (step) =>
+          step.groupId !== group.id ||
+          step.toolId === BOARD_TOOL ||
+          drawsOnTop(step),
+      ) &&
+      !steps.some((step) => photo.groups[step.groupId ?? '']?.adjusts)
+    );
   };
   for (const row of stepRows(photo, start, end)) {
     if (row.kind === 'group') {
       const { group } = row;
-      const own = photo.steps.find(
-        (step) => step.groupId === group.id && step.toolId === BOARD_TOOL,
-      );
-      if (group.board && !group.adjusts && own) {
-        alone(group.id, own, group.name, row.start, true);
-      } else if (group.enabled) {
+      const made =
+        group.board && !group.adjusts ? board(group, row.start) : null;
+      if (made) layers.push(made);
+      else if (group.enabled) {
         layers.push({
           name: group.name,
           opacity: 100,
@@ -159,7 +235,9 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
     const { step } = row;
     const name = toolName(step.toolId);
     if (drawsOnTop(step)) {
-      alone(step.id, step, name, row.index, !!layerKindOf(step.toolId));
+      layers.push(
+        alone(step.id, step, name, row.index, !!layerKindOf(step.toolId)),
+      );
     } else if (isStepOn(photo, step)) {
       layers.push({
         name,
