@@ -224,6 +224,22 @@ export {
   type StrokeAlign,
 } from './core/stroke-style';
 export {
+  type CharacterStyle,
+  MAX_RUNS,
+  normalizeRuns,
+  PARAGRAPH_KEYS,
+  type ParagraphStyle,
+  RUN_KEYS,
+  type RunStyle,
+  runStyle,
+  spliceRuns,
+  styleAt,
+  styleRuns,
+  TEXT_ALIGNS,
+  type TextAlign,
+  type TextRun,
+} from './core/text-runs';
+export {
   fillText,
   plainText,
   type TextVars,
@@ -348,8 +364,9 @@ export {
   type StrokeStyle,
   styleValues,
 } from './layers/style';
+export { wrappedTextFit } from './layers/text/boxes';
 export { ensureFont, GOOGLE_FONTS } from './layers/text/fonts';
-export { fontFamilyOf, wrappedTextFit } from './layers/text/layout';
+export { fontFamilyOf } from './layers/text/layout';
 export {
   isOutlinable,
   isOutlineProblem,

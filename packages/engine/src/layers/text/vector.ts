@@ -78,10 +78,8 @@ export const textVector: VectorLayer = {
         },
       });
     }
-    marks.push({
-      trace: letters,
-      fill: { type: 'color', color: String(props.color) },
-      ...(props.shadow === true
+    const shadow =
+      props.shadow === true
         ? {
             shadow: {
               offsetX: 0,
@@ -91,8 +89,17 @@ export const textVector: VectorLayer = {
               alpha: 0.55,
             },
           }
-        : {}),
-    });
+        : {};
+    // Text in more than one color: each color's letters as their own fill.
+    for (const part of outline.parts ?? [
+      { path: outline.path, color: String(props.color) },
+    ]) {
+      marks.push({
+        trace: (to) => tracePath(to, part.path, (point) => point),
+        fill: { type: 'color', color: part.color },
+        ...shadow,
+      });
+    }
     marks.push(...over);
     // Only turned: mirrored or slanted text is not outlined (`isOutlinable`).
     return {

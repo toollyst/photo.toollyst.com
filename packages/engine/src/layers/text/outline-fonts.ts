@@ -1,6 +1,5 @@
 import type { Size } from '../../core/types';
 import { ensureFont, googleFamily, weightFor } from './fonts';
-import { textLines } from './layout';
 import {
   canvasMeasurer,
   isOutlinable,
@@ -12,6 +11,7 @@ import {
   type TextOutline,
   textOutline,
 } from './outline';
+import { fontsOf, isRich, richText } from './rich';
 import { textFeatures } from './shape';
 
 /*
@@ -186,48 +186,97 @@ async function outlineFaces(
   }
 }
 
+/** Each font a text uses, its files loaded for its letters; null when any did not load. */
+async function facesOfText(
+  props: Record<string, unknown>,
+  capitals: boolean,
+): Promise<{
+  faces: OutlineFace[];
+  facesOf: (style: Record<string, unknown>) => OutlineFace[] | null;
+} | null> {
+  const fonts = fontsOf(props);
+  const loaded = await Promise.all(
+    fonts.map((font) =>
+      outlineFaces(
+        font.props.font,
+        font.props.weight,
+        capitals ? font.text + font.text.toUpperCase() : font.text,
+      ),
+    ),
+  );
+  if (loaded.some((faces) => !faces)) return null;
+  const key = (style: Record<string, unknown>) =>
+    `${style.font}|${style.weight}`;
+  const byFont = new Map(
+    fonts.map((font, i) => [key(font.props), loaded[i] as OutlineFace[]]),
+  );
+  return {
+    faces: byFont.get(key(props)) ?? (loaded[0] as OutlineFace[]),
+    facesOf: (style) => byFont.get(key(style)) ?? null,
+  };
+}
+
 /**
- * A text layer's outlines in `image`, on this thread: its font's files
- * loaded (and the font itself, so the canvas measures the lines as the
- * worker draws them), then `textOutline`.
+ * A text layer's outlines in `image`, on this thread: its fonts' files
+ * loaded (and the fonts themselves, so the canvas measures the lines as
+ * the worker draws them), then `textOutline`.
  */
 export async function outlineText(
   props: Record<string, unknown>,
   image: Size,
 ): Promise<TextOutline | OutlineProblem> {
   if (!isOutlinable(props)) return { problem: 'not-outlinable' };
-  const text = textLines(props as Parameters<typeof textLines>[0]).join('');
-  const [faces] = await Promise.all([
-    outlineFaces(props.font, props.weight, text),
-    ensureFont(props.font, props.weight, text),
+  const [found] = await Promise.all([
+    facesOfText(props, false),
+    ...fontsOf(props).map((font) =>
+      ensureFont(font.props.font, font.props.weight, font.text),
+    ),
   ]);
-  if (!faces) return { problem: 'unavailable' };
-  // OpenType features set the letters from the font's tables, as the worker does.
-  const measure = textFeatures(props) ? undefined : canvasMeasurer(props);
-  return textOutline(props, image, faces, measure ?? undefined);
+  if (!found) return { problem: 'unavailable' };
+  // A style with OpenType features is set from its font's tables, as the worker does.
+  return textOutline(
+    props,
+    image,
+    found.faces,
+    canvasMeasurer(props) ?? undefined,
+    found.facesOf,
+  );
 }
 
 /**
  * Text with OpenType features, as the worker draws it: outlines from its
- * font's files, its box mirrored or slanted too (drawn in the box). Null
- * when it asks for none, is not one block in a Google font, or the files
+ * fonts' files, its box mirrored or slanted too (drawn in the box). Null
+ * when it asks for none, is not one block in Google fonts, or the files
  * did not load: the canvas then draws it as it can.
  */
 export async function featuredOutline(
   props: Record<string, unknown>,
   image: Size,
 ): Promise<TextOutline | null> {
-  if (props.repeat === true || !googleFamily(props.font)) return null;
-  if (!textFeatures(props)) return null;
-  const text = textLines(props as Parameters<typeof textLines>[0]).join('');
-  if (!text.trim()) return null;
+  if (!hasFeatures(props)) return null;
   // Small caps made from capitals need the capitals' files too.
-  const faces = await outlineFaces(
-    props.font,
-    props.weight,
-    text + text.toUpperCase(),
+  const found = await facesOfText(props, true);
+  if (!found) return null;
+  const outline = layoutOutline(
+    props,
+    image,
+    found.faces,
+    undefined,
+    found.facesOf,
   );
-  if (!faces) return null;
-  const outline = layoutOutline(props, image, faces);
   return isOutlineProblem(outline) ? null : outline;
+}
+
+/**
+ * Whether text asks for OpenType features the canvas can't set, all in
+ * Google fonts, as one block: drawn from its fonts' outlines.
+ */
+export function hasFeatures(props: Record<string, unknown>): boolean {
+  if (props.repeat === true) return false;
+  const fonts = fontsOf(props);
+  if (!fonts.some((font) => font.text.trim())) return false;
+  if (!fonts.every((font) => googleFamily(font.props.font))) return false;
+  const rich = isRich(props) ? richText(props) : null;
+  const styles = rich ? rich.styles.map((style) => style.props) : [props];
+  return styles.some((style) => textFeatures(style) !== null);
 }

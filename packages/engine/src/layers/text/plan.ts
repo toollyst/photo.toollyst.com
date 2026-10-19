@@ -18,6 +18,16 @@ import {
   textLines,
   wrapLines,
 } from './layout';
+import {
+  compose,
+  isRich,
+  type Linear,
+  layoutRich,
+  type RichLayout,
+  type RichText,
+  richText,
+  styleMeasures,
+} from './rich';
 
 /*
  * Where text goes, as the worker draws it: the one layout both the drawing
@@ -34,10 +44,35 @@ import {
 export type PlannedLine = { text: string; x: number; y: number };
 
 /** A linear map, as canvas a b c d: where the letters' x (along the baseline) and y (down) go. */
-export type Linear = [number, number, number, number];
+export type { Linear };
 
-/** Some letters drawn from (x, y) on their baseline, their space mapped by `m`. */
-export type PlannedPiece = { text: string; x: number; y: number; m: Linear };
+/**
+ * Some letters drawn from (x, y) on their baseline, their space mapped by
+ * `m`; in style `s` of the plan's `styles` when the text has styled ranges.
+ */
+export type PlannedPiece = {
+  text: string;
+  x: number;
+  y: number;
+  m: Linear;
+  s?: number;
+};
+
+/** A style of letters: the values that set its font, its size and color. */
+export type PlannedStyle = {
+  props: Record<string, unknown>;
+  px: number;
+  color: string;
+};
+
+/** An underline or a strikethrough: a bar in a style's color, unturned in the plan's units. */
+export type PlannedRule = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  s: number;
+};
 
 export type TextPlan = {
   /** The text is set around (cx, cy), turned by `angle` (radians). */
@@ -65,6 +100,12 @@ export type TextPlan = {
   warp: WarpMap | null;
   /** Letters past the end of the path, left out. */
   hidden: number;
+  /** Text with styled ranges: its styles, by the pieces' `s`. */
+  styles?: PlannedStyle[];
+  /** Underlines and strikethroughs. */
+  rules?: PlannedRule[];
+  /** Styled text wrapped in its box: a word wider than the box had to break. */
+  broken?: boolean;
 };
 
 type Props = Record<string, unknown>;
@@ -77,6 +118,8 @@ type Style = Parameters<typeof textLines>[0];
  */
 export type Measurer = ((px: number) => Measures) & {
   baseline?: (px: number) => number | null;
+  /** Measures in a style's font: the layer's values with a run's. */
+  styled?: (props: Record<string, unknown>) => Measurer;
 };
 
 const UPRIGHT: Linear = [1, 0, 0, 1];
@@ -209,12 +252,26 @@ function pathLinear(
   }
 }
 
+/** Letters of one style along a path, with their measures and how far up they stand. */
+type PathRun = {
+  text: string;
+  /** Its style, for text with styled ranges. */
+  s?: number;
+  measures: Measures;
+  spacing: number;
+  /** How far up its letters stand off the path, in pixels. */
+  shift: number;
+  /** Its letters' own space: stretched, slanted. */
+  linear: Linear;
+};
+
 /** Text set along its path, one letter at a time, in its box. */
 function planOnPath(
   props: Props,
   image: Size,
   measure: Measurer,
   lines: string[],
+  rich: RichText | null,
 ): TextPlan | null {
   const box = placementBox(props.placement as never, image);
   const px = (Math.min(image.width, image.height) * Number(props.size)) / 100;
@@ -223,11 +280,58 @@ function planOnPath(
     y: (point.y - 0.5) * box.height,
   }));
   if (!walk || !(px > 0)) return null;
-  const text = lines.join(' ');
-  const measures = measure(px);
-  const spacing = (px * Number(props.letterSpacing ?? 0)) / 100;
-  const chars = Array.from(text);
-  const total = measures.measureText(text).width - spacing;
+  let runs: PathRun[];
+  if (rich) {
+    // Along the path, as one line: across, whatever its direction.
+    const flat = { ...props, orientation: 'horizontal' };
+    const measures = styleMeasures(rich, flat, px, measure, measure.styled);
+    const spans = rich.paragraphs.flatMap((paragraph, index) => {
+      const before = rich.paragraphs[index - 1]?.spans.at(-1)?.style;
+      return index && before !== undefined
+        ? [{ text: ' ', style: before }, ...paragraph.spans]
+        : paragraph.spans;
+    });
+    runs = spans.map((span) => {
+      const style = rich.styles[span.style];
+      const size = px * style.scale;
+      return {
+        text: span.text,
+        s: span.style,
+        measures: measures(span.style),
+        spacing:
+          (size * Number(style.props.letterSpacing ?? 0) * style.stretch) / 100,
+        shift: px * style.rise,
+        linear: style.linear,
+      };
+    });
+  } else {
+    runs = [
+      {
+        text: lines.join(' '),
+        measures: measure(px),
+        spacing: (px * Number(props.letterSpacing ?? 0)) / 100,
+        shift: (px * Number(props.baselineShift ?? 0)) / 100,
+        linear: UPRIGHT,
+      },
+    ];
+  }
+  // Each letter's middle along the text, its width and its run.
+  const letters: { char: string; mid: number; width: number; run: PathRun }[] =
+    [];
+  let offset = 0;
+  for (const run of runs) {
+    let prefix = '';
+    for (const char of Array.from(run.text)) {
+      prefix += char;
+      const advance = run.measures.measureText(char).width;
+      const width = advance - run.spacing;
+      const mid =
+        offset + run.measures.measureText(prefix).width - advance + width / 2;
+      letters.push({ char, mid, width, run });
+    }
+    offset += run.measures.measureText(run.text).width;
+  }
+  const total = offset - (runs.at(-1)?.spacing ?? 0);
   const { length } = walk;
   const from = (length * Number(props.pathStart ?? 0)) / 100;
   const room = length - from;
@@ -259,16 +363,10 @@ function planOnPath(
     }
     middle = { x, y };
   }
-  const shift = (px * Number(props.baselineShift ?? 0)) / 100;
   const pieces: PlannedPiece[] = [];
   let hidden = 0;
-  let prefix = '';
-  for (const char of chars) {
-    prefix += char;
-    const advance = measures.measureText(char).width;
-    const width = advance - spacing;
-    const mid =
-      start + measures.measureText(prefix).width - advance + width / 2;
+  for (const { char, width, run, mid: along } of letters) {
+    const mid = start + along;
     if (/\s/.test(char)) continue;
     // A letter whose middle is off the path is not drawn.
     if (mid < from - 1e-6 || mid > length + 1e-6) {
@@ -284,12 +382,14 @@ function planOnPath(
       if (reach > 1e-9) away = { x: dx / reach, y: dy / reach };
     }
     const m = pathLinear(props.pathEffect, point.angle, away);
+    const { shift } = run;
     // From the letter's middle on the path back to where its baseline starts, raised by the shift.
     pieces.push({
       text: char,
       x: point.x - m[0] * (width / 2) - m[2] * shift,
       y: point.y - m[1] * (width / 2) - m[3] * shift,
-      m,
+      m: run.linear === UPRIGHT ? m : compose(m, run.linear),
+      ...(run.s !== undefined ? { s: run.s } : {}),
     });
   }
   return {
@@ -309,8 +409,17 @@ function planOnPath(
     },
     warp: null,
     hidden,
+    ...(rich ? { styles: plannedStyles(rich, px) } : {}),
   };
 }
+
+/** A styled text's styles at text size `px`, as the drawing sets them. */
+const plannedStyles = (rich: RichText, px: number): PlannedStyle[] =>
+  rich.styles.map((style) => ({
+    props: style.props,
+    px: px * style.scale,
+    color: style.color,
+  }));
 
 /** The warp a text layer's values ask for, over `block`; null for none. */
 function warpOf(props: Props, block: Rect): WarpMap | null {
@@ -401,6 +510,243 @@ function finish(
   };
 }
 
+/** Under the baseline, an underline; through the letters' middle, a strikethrough: shares of the size. */
+const UNDERLINE = 0.1;
+const STRIKE = 0.3;
+const RULE = 0.06;
+
+/** A styled layout drawn from `rect` (its block in the plan's units): pieces and rules. */
+function richPieces(
+  rich: RichText,
+  props: Props,
+  layout: RichLayout,
+  rect: Rect,
+  px: number,
+  measure: Measurer,
+): { pieces: PlannedPiece[]; rules: PlannedRule[] } {
+  const pieces: PlannedPiece[] = [];
+  const rules: PlannedRule[] = [];
+  const vertical = isVertical(props);
+  const along = styleMeasures(rich, props, px, measure, measure.styled);
+  for (const line of layout.lines) {
+    for (const piece of line.pieces) {
+      const style = rich.styles[piece.style];
+      const size = px * style.scale;
+      const rise = px * style.rise;
+      const s = piece.style;
+      const blank = !piece.text.trim();
+      if (!vertical) {
+        const x = rect.x + line.start + piece.at;
+        const y = rect.y + line.across - rise;
+        if (!blank) pieces.push({ text: piece.text, x, y, m: style.linear, s });
+        const bar = (at: number) =>
+          rules.push({
+            x,
+            y: y + at - (size * RULE) / 2,
+            width: piece.width,
+            height: size * RULE,
+            s,
+          });
+        if (style.underline) bar(size * UNDERLINE);
+        if (style.strikethrough) bar(-size * STRIKE);
+        continue;
+      }
+      // Vertical type: its column's middle, the letters down it.
+      const middle = rect.x + rect.width - line.across + rise;
+      const top = rect.y + line.start + piece.at;
+      const own = (measure.styled?.(style.props) ?? measure)(size);
+      const down =
+        (measure.styled?.(style.props) ?? measure).baseline?.(size) ??
+        size * 0.8;
+      const spacing = (size * Number(style.props.letterSpacing ?? 0)) / 100;
+      let y = top;
+      if (!blank) {
+        for (const part of columnParts(
+          piece.text,
+          style.props.upright === true,
+        )) {
+          const advance = along(s).measureText(part.text).width;
+          if (part.upright) {
+            const width =
+              (own.measureText(part.text).width - spacing) * style.linear[0];
+            pieces.push({
+              text: part.text,
+              x: middle - width / 2,
+              y: y + down * style.linear[3],
+              m: style.linear,
+              s,
+            });
+          } else {
+            // Turned, its em lies across the column: centered there.
+            pieces.push({
+              text: part.text,
+              x: middle - down + size / 2,
+              y,
+              m: compose(SIDEWAYS, style.linear),
+              s,
+            });
+          }
+          y += advance;
+        }
+      }
+      const bar = (at: number) =>
+        rules.push({
+          x: middle + at - (size * RULE) / 2,
+          y: top,
+          width: size * RULE,
+          height: piece.width,
+          s,
+        });
+      if (style.underline) bar(size / 2 + size * UNDERLINE);
+      if (style.strikethrough) bar(0);
+    }
+  }
+  return { pieces, rules };
+}
+
+/**
+ * Text with styled ranges or justified lines, laid out in `image` as
+ * plain text is: wrapped in its box, filling it, or in a fixed spot.
+ */
+function planRich(
+  props: Props,
+  image: Size,
+  measure: Measurer,
+  rich: RichText,
+): TextPlan | null {
+  const { width, height } = image;
+  const short = Math.min(width, height);
+  const vertical = isVertical(props);
+  const auto = (otherwise: 'left' | 'center' | 'right') =>
+    vertical ? 'left' : otherwise;
+  const baseline = (style: number, size: number) =>
+    (measure.styled?.(rich.styles[style].props) ?? measure).baseline?.(size) ??
+    size * 0.8;
+  const layoutAt = (
+    px: number,
+    wrap: number | null,
+    align: 'left' | 'center' | 'right',
+  ) =>
+    layoutRich(
+      rich,
+      props,
+      px,
+      styleMeasures(rich, props, px, measure, measure.styled),
+      wrap,
+      align,
+      baseline,
+    );
+  /** The block wide and tall: lines across and down, or columns side by side. */
+  const sizeOf = (layout: RichLayout) =>
+    vertical
+      ? { width: layout.height, height: layout.width }
+      : { width: layout.width, height: layout.height };
+  const padOf = (px: number) =>
+    props.background === 'transparent' ? 0 : px * BOX_PAD;
+  let px: number;
+  let layout: RichLayout;
+  let rect: Rect;
+  let turned = { cx: 0, cy: 0, angle: 0 };
+  let align: TextPlan['align'];
+  if (props.position === 'free') {
+    const box = placementBox(props.placement as never, image);
+    turned = { cx: box.cx, cy: box.cy, angle: box.angle };
+    if (props.fit === 'wrap') {
+      // A paragraph: its size set, its lines broken at the box's width
+      // (vertical type: its columns at the box's height).
+      px = (short * Number(props.size)) / 100;
+      const pad = padOf(px);
+      align = auto('left');
+      layout = layoutAt(
+        px,
+        (vertical ? box.height : box.width) - pad * 2,
+        align,
+      );
+      const block = sizeOf(layout);
+      rect = vertical
+        ? {
+            x: box.width / 2 - pad - block.width,
+            y: -box.height / 2 + pad + layout.offset,
+            ...block,
+          }
+        : {
+            x: -box.width / 2 + pad + layout.offset,
+            y: -box.height / 2 + pad,
+            ...block,
+          };
+    } else {
+      // The text fills its box whole, like a picture, and turns with it.
+      const reference = 100;
+      align = auto('center');
+      const measured = sizeOf(layoutAt(reference, null, align));
+      const pad = padOf(reference) * 2;
+      px =
+        reference *
+        Math.min(
+          box.width / (measured.width + pad),
+          box.height / (measured.height + pad),
+        );
+      if (!(px > 0) || !Number.isFinite(px)) return null;
+      layout = layoutAt(px, null, align);
+      const block = sizeOf(layout);
+      rect = { x: -block.width / 2, y: -block.height / 2, ...block };
+    }
+  } else {
+    px = (short * Number(props.size)) / 100;
+    const position = String(props.position);
+    const [row, column] = position.includes('-')
+      ? position.split('-')
+      : ['top', 'bottom'].includes(position)
+        ? [position, 'center']
+        : ['middle', position];
+    align = auto(
+      column === 'left' ? 'left' : column === 'right' ? 'right' : 'center',
+    );
+    layout = layoutAt(px, null, align);
+    const block = sizeOf(layout);
+    const margin = (short * Number(props.margin)) / 100;
+    rect = {
+      x:
+        column === 'left'
+          ? margin
+          : column === 'right'
+            ? width - margin - block.width
+            : (width - block.width) / 2,
+      y:
+        row === 'top'
+          ? margin
+          : row === 'bottom'
+            ? height - margin - block.height
+            : (height - block.height) / 2,
+      ...block,
+    };
+  }
+  const { pieces, rules } = richPieces(rich, props, layout, rect, px, measure);
+  const background = backgroundOf(props, rect, px);
+  const block = background
+    ? {
+        x: background.x,
+        y: background.y,
+        width: background.width,
+        height: background.height,
+      }
+    : rect;
+  return {
+    ...turned,
+    px,
+    align,
+    lines: [],
+    pieces,
+    background,
+    block,
+    warp: warpOf(props, block),
+    hidden: 0,
+    styles: plannedStyles(rich, px),
+    rules,
+    broken: layout.broken,
+  };
+}
+
 /**
  * The text of a text layer's `props` laid out in `image`, as one block (not
  * tiled across the image). Null when there is nothing to draw: no text, or
@@ -415,7 +761,9 @@ export function planText(
   const style = props as Style;
   const lines = textLines(style);
   if (!lines.length) return null;
-  if (isOnPath(props)) return planOnPath(props, image, measure, lines);
+  const rich = isRich(props) ? richText(props) : null;
+  if (isOnPath(props)) return planOnPath(props, image, measure, lines, rich);
+  if (rich) return planRich(props, image, measure, rich);
   const { width, height } = image;
   const short = Math.min(width, height);
   const vertical = isVertical(props);

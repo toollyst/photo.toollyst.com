@@ -6,7 +6,7 @@ import { drawMapped } from '../../render/distort';
 import { appearancePaints } from '../appearance';
 import type { LayerRenderer } from '../define';
 import { paintEntry } from '../paint';
-import { ensureFont, googleFamily } from './fonts';
+import { ensureFont } from './fonts';
 import {
   blockSize,
   contextMeasurer,
@@ -15,30 +15,57 @@ import {
   textLines,
 } from './layout';
 import type { TextOutline } from './outline';
-import { featuredOutline } from './outline-fonts';
+import { featuredOutline, hasFeatures } from './outline-fonts';
 import { type PlannedLine, planText, type TextPlan, warpPoint } from './plan';
-import { textFeatures } from './shape';
+import { fontsOf } from './rich';
 import type { text } from './spec';
 import { textBox } from './vector';
 
 type Props = Parameters<LayerRenderer<typeof text.props>>[1];
 
-/** Draws every line or piece of text with `paint`, each from its own place. */
+type Drawn = Pick<TextPlan, 'lines' | 'pieces' | 'styles' | 'rules'>;
+
+/**
+ * Draws every line or piece of text with `paint`, each from its own place,
+ * then its underlines and strikethroughs with `bar`. Styled pieces set
+ * their own font first, and their own color when `own`.
+ */
 function eachText(
   context: OffscreenCanvasRenderingContext2D,
-  plan: Pick<TextPlan, 'lines' | 'pieces'>,
+  plan: Drawn,
   paint: (text: string, x: number, y: number) => void,
+  bar: (x: number, y: number, width: number, height: number) => void,
+  own: boolean,
 ) {
   if (!plan.pieces) {
     for (const line of plan.lines) paint(line.text, line.x, line.y);
     return;
   }
+  const { styles } = plan;
+  let set = -1;
+  const style = (index: number | undefined) => {
+    if (!styles || index === undefined) return;
+    const found = styles[index];
+    if (index !== set) {
+      setFont(context, found.props as Props, found.px);
+      set = index;
+    }
+    if (own) {
+      context.fillStyle = found.color;
+      context.strokeStyle = found.color;
+    }
+  };
   for (const piece of plan.pieces) {
+    style(piece.s);
     context.save();
     const [a, b, c, d] = piece.m;
     context.transform(a, b, c, d, piece.x, piece.y);
     paint(piece.text, 0, 0);
     context.restore();
+  }
+  for (const rule of plan.rules ?? []) {
+    style(rule.s);
+    bar(rule.x, rule.y, rule.width, rule.height);
   }
 }
 
@@ -49,7 +76,7 @@ function eachText(
  */
 function drawBlock(
   context: OffscreenCanvasRenderingContext2D,
-  blocks: readonly Pick<TextPlan, 'lines' | 'pieces'>[],
+  blocks: readonly Drawn[],
   px: number,
   props: Props,
   box: Rect,
@@ -57,10 +84,17 @@ function drawBlock(
   const every = (
     to: OffscreenCanvasRenderingContext2D,
     how: 'fill' | 'stroke',
+    own = false,
   ) => {
     for (const block of blocks) {
-      eachText(to, block, (text, x, y) =>
-        how === 'fill' ? to.fillText(text, x, y) : to.strokeText(text, x, y),
+      eachText(
+        to,
+        block,
+        (text, x, y) =>
+          how === 'fill' ? to.fillText(text, x, y) : to.strokeText(text, x, y),
+        (x, y, w, h) =>
+          how === 'fill' ? to.fillRect(x, y, w, h) : to.strokeRect(x, y, w, h),
+        own,
       );
     }
   };
@@ -85,7 +119,7 @@ function drawBlock(
     context.shadowOffsetY = px * 0.06;
   }
   context.fillStyle = props.color;
-  every(context, 'fill');
+  every(context, 'fill', true);
   context.restore();
   for (const entry of over) paintEntry(context, entry, every);
 }
@@ -217,7 +251,13 @@ function drawOutline(outline: TextOutline, props: Props, image: Size) {
     context.shadowOffsetY = px * 0.06;
   }
   context.fillStyle = props.color;
-  context.fill(letters);
+  if (outline.parts) {
+    // Each color's letters in it; the shadow falls from each.
+    for (const part of outline.parts) {
+      context.fillStyle = part.color;
+      context.fill(shape(part.path));
+    }
+  } else context.fill(letters);
   context.restore();
   for (const entry of over) paintEntry(context, entry, every);
   return canvas;
@@ -231,12 +271,16 @@ export const renderText: LayerRenderer<typeof text.props> = async (
   const lines = textLines(props);
   // Nothing to draw leaves the input as it is.
   if (!lines.length) return input;
-  if (!props.repeat && googleFamily(props.font) && textFeatures(props)) {
+  if (hasFeatures(props)) {
     const outline = await featuredOutline(props, input);
     if (outline) return drawOutline(outline, props, input);
   }
-  // A Google family loads first, only for these letters.
-  await ensureFont(props.font, props.weight, lines.join(''));
+  // Google families load first, only for these letters.
+  await Promise.all(
+    fontsOf(props).map((font) =>
+      ensureFont(font.props.font, font.props.weight, font.text),
+    ),
+  );
   const { width, height } = input;
   const [canvas, context] = createCanvas(width, height);
   context.textBaseline = 'top';
@@ -268,7 +312,7 @@ export const renderText: LayerRenderer<typeof text.props> = async (
   const reach = Math.hypot(width, height) / 2;
   context.translate(width / 2, height / 2);
   context.rotate((props.angle * Math.PI) / 180);
-  const tiles: Pick<TextPlan, 'lines' | 'pieces'>[] = [];
+  const tiles: Drawn[] = [];
   for (let row = 0, y = -reach; y < reach; row++, y += stepY) {
     const shift = row % 2 ? stepX / 2 : 0;
     for (let x = -reach - shift; x < reach + stepX; x += stepX) {

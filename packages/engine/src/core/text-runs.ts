@@ -1,0 +1,276 @@
+/*
+ * Styles on parts of one text: Photoshop's and Illustrator's character
+ * and paragraph settings on a range of letters. A run covers letters
+ * [start, end) of the text, counted in characters (code points, as
+ * `Array.from` counts them), and sets what differs there from the layer.
+ * A paragraph takes its paragraph settings from its first letter, so they
+ * travel with the text as it is edited. Pure.
+ */
+
+/** The character settings a run can set. */
+export type CharacterStyle = {
+  font?: string;
+  weight?: number;
+  /** Its size, a share of the layer's text size (%). */
+  scale?: number;
+  color?: string;
+  /** Room between letters, a share of its size (%). */
+  letterSpacing?: number;
+  /** Raised off the baseline, a share of its size (%); below zero lowers. */
+  baselineShift?: number;
+  /** Letters stretched across and up (%). */
+  horizontalScale?: number;
+  verticalScale?: number;
+  uppercase?: boolean;
+  smallCaps?: 'off' | 'small' | 'all-small';
+  underline?: boolean;
+  strikethrough?: boolean;
+  /** Slanted, as Photoshop's Faux Italic. */
+  italic?: boolean;
+  /** Smaller and raised or lowered, as Photoshop's superscript and subscript. */
+  script?: 'normal' | 'superscript' | 'subscript';
+};
+
+/** The paragraph settings a run can set, read from a paragraph's first letter. */
+export type ParagraphStyle = {
+  align?: TextAlign;
+  /** Indents and spaces, shares of the layer's text size (%). */
+  indentLeft?: number;
+  indentRight?: number;
+  indentFirst?: number;
+  spaceBefore?: number;
+  spaceAfter?: number;
+};
+
+/** How lines line up: Photoshop's seven, and Auto (by where the text sits). */
+export const TEXT_ALIGNS = [
+  'auto',
+  'left',
+  'center',
+  'right',
+  'justify',
+  'justify-center',
+  'justify-right',
+  'justify-all',
+] as const;
+export type TextAlign = (typeof TEXT_ALIGNS)[number];
+
+export type RunStyle = CharacterStyle & ParagraphStyle;
+export type TextRun = RunStyle & { start: number; end: number };
+
+export const MAX_RUNS = 200;
+/** As far into a text as a run reaches. */
+const MAX_END = 10_000;
+
+const number = (min: number, max: number) => (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? Math.round(Math.min(max, Math.max(min, value)) * 100) / 100
+    : undefined;
+const boolean = (value: unknown) =>
+  typeof value === 'boolean' ? value : undefined;
+const oneOf =
+  <T extends string>(values: readonly T[]) =>
+  (value: unknown) =>
+    values.includes(value as T) ? (value as T) : undefined;
+
+/** Each key a run can set, and how its value is kept. */
+const KEYS: Record<keyof RunStyle, (value: unknown) => unknown> = {
+  font: (value) =>
+    typeof value === 'string' && value.length > 0 && value.length <= 80
+      ? value
+      : undefined,
+  weight: (value) =>
+    typeof value === 'number' && Number.isFinite(value)
+      ? Math.round(Math.min(900, Math.max(100, value)) / 100) * 100
+      : undefined,
+  scale: number(10, 1000),
+  color: (value) =>
+    typeof value === 'string' && value.length > 0 && value.length <= 40
+      ? value
+      : undefined,
+  letterSpacing: number(-10, 60),
+  baselineShift: number(-100, 100),
+  horizontalScale: number(10, 400),
+  verticalScale: number(10, 400),
+  uppercase: boolean,
+  smallCaps: oneOf(['off', 'small', 'all-small'] as const),
+  underline: boolean,
+  strikethrough: boolean,
+  italic: boolean,
+  script: oneOf(['normal', 'superscript', 'subscript'] as const),
+  align: oneOf(TEXT_ALIGNS),
+  indentLeft: number(-1000, 1000),
+  indentRight: number(-1000, 1000),
+  indentFirst: number(-1000, 1000),
+  spaceBefore: number(0, 1000),
+  spaceAfter: number(0, 1000),
+};
+
+export const RUN_KEYS = Object.keys(KEYS) as (keyof RunStyle)[];
+export const PARAGRAPH_KEYS: (keyof ParagraphStyle)[] = [
+  'align',
+  'indentLeft',
+  'indentRight',
+  'indentFirst',
+  'spaceBefore',
+  'spaceAfter',
+];
+
+/** The settings of `value` a run keeps: known keys, sound values. */
+export function runStyle(value: unknown): RunStyle {
+  const out: Record<string, unknown> = {};
+  if (!value || typeof value !== 'object') return out;
+  for (const key of RUN_KEYS) {
+    const kept = KEYS[key]((value as Record<string, unknown>)[key]);
+    if (kept !== undefined) out[key] = kept;
+  }
+  return out as RunStyle;
+}
+
+const same = (a: RunStyle, b: RunStyle) => {
+  const keys = Object.keys(a) as (keyof RunStyle)[];
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => a[key] === b[key])
+  );
+};
+
+/** Runs side by side that set the same, as one. */
+function joined(runs: TextRun[]): TextRun[] {
+  const out: TextRun[] = [];
+  for (const run of runs) {
+    const last = out[out.length - 1];
+    const { start, end, ...style } = run;
+    if (last && last.end === start) {
+      const { start: _s, end: _e, ...before } = last;
+      if (same(before, style)) {
+        last.end = end;
+        continue;
+      }
+    }
+    out.push({ ...run });
+  }
+  return out;
+}
+
+/**
+ * Runs as the prop keeps them: each laid over those before it where they
+ * overlap, then cut where they meet, so none overlap; in order, those
+ * setting nothing left out, those side by side setting the same joined.
+ */
+export function normalizeRuns(value: readonly unknown[]): TextRun[] {
+  const given: TextRun[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue;
+    const { start, end } = item as Record<string, unknown>;
+    if (typeof start !== 'number' || typeof end !== 'number') continue;
+    const from = Math.max(0, Math.min(MAX_END, Math.round(start)));
+    const to = Math.max(0, Math.min(MAX_END, Math.round(end)));
+    if (!(to > from)) continue;
+    given.push({ ...runStyle(item), start: from, end: to });
+  }
+  const cuts = [...new Set(given.flatMap((run) => [run.start, run.end]))].sort(
+    (a, b) => a - b,
+  );
+  const out: TextRun[] = [];
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const start = cuts[i];
+    const end = cuts[i + 1];
+    let style: RunStyle = {};
+    for (const run of given) {
+      if (run.start <= start && run.end >= end) {
+        const { start: _s, end: _e, ...own } = run;
+        style = { ...style, ...own };
+      }
+    }
+    if (Object.keys(style).length) out.push({ ...style, start, end });
+  }
+  return joined(out).slice(0, MAX_RUNS);
+}
+
+/**
+ * `style` set on letters [from, to), over what runs set there: a key set
+ * to null takes that key away. The rest of the runs stay as they are.
+ */
+export function styleRuns(
+  runs: readonly TextRun[],
+  from: number,
+  to: number,
+  style: { [K in keyof RunStyle]?: RunStyle[K] | null },
+): TextRun[] {
+  const start = Math.max(0, Math.round(from));
+  const end = Math.max(start, Math.round(to));
+  if (end === start) return normalizeRuns(runs);
+  const kept = runStyle(style);
+  const removed = RUN_KEYS.filter((key) => style[key] === null);
+  const cuts = [
+    ...new Set([start, end, ...runs.flatMap((run) => [run.start, run.end])]),
+  ].sort((a, b) => a - b);
+  const out: TextRun[] = [];
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const a = cuts[i];
+    const b = cuts[i + 1];
+    const over = runs.find((run) => run.start <= a && run.end >= b);
+    const own: Record<string, unknown> = {};
+    if (over) {
+      const { start: _s, end: _e, ...rest } = over;
+      Object.assign(own, rest);
+    }
+    if (a >= start && b <= end) {
+      for (const key of removed) delete own[key];
+      Object.assign(own, kept);
+    }
+    if (Object.keys(own).length) out.push({ ...own, start: a, end: b });
+  }
+  return normalizeRuns(out);
+}
+
+/**
+ * The runs after letters [from, to) are replaced by `length` new ones:
+ * those after move along, those across lose what was cut, and the new
+ * letters take the style of the first letter they replace, or of the
+ * letter before them (after, at the start) when they replace none, as
+ * typing does.
+ */
+export function spliceRuns(
+  runs: readonly TextRun[],
+  from: number,
+  to: number,
+  length: number,
+): TextRun[] {
+  const start = Math.max(0, Math.round(from));
+  const end = Math.max(start, Math.round(to));
+  const added = Math.max(0, Math.round(length));
+  const shift = added - (end - start);
+  // The letter whose style new letters take: the first replaced, else the one before.
+  const from_ = end > start ? start : start > 0 ? start - 1 : end;
+  const source = runs.find((run) => run.start <= from_ && run.end > from_);
+  const out: TextRun[] = [];
+  for (const run of runs) {
+    // Its letters before the cut, and after it moved along.
+    const before = { start: run.start, end: Math.min(run.end, start) };
+    const after = { start: Math.max(run.start, end), end: run.end };
+    const { start: _s, end: _e, ...style } = run;
+    if (before.end > before.start) out.push({ ...style, ...before });
+    if (after.end > after.start) {
+      out.push({
+        ...style,
+        start: after.start + shift,
+        end: after.end + shift,
+      });
+    }
+  }
+  if (source && added) {
+    const { start: _s, end: _e, ...style } = source;
+    out.push({ ...style, start, end: start + added });
+  }
+  return normalizeRuns(out);
+}
+
+/** What the runs set at letter `index`. */
+export function styleAt(runs: readonly TextRun[], index: number): RunStyle {
+  const run = runs.find((each) => each.start <= index && each.end > index);
+  if (!run) return {};
+  const { start: _s, end: _e, ...style } = run;
+  return style;
+}

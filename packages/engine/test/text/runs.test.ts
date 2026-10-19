@@ -1,0 +1,211 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  normalizeRuns,
+  spliceRuns,
+  styleAt,
+  styleRuns,
+} from '../../src/core/text-runs';
+import { type Measurer, planText } from '../../src/layers/text/plan';
+import { fontsOf, richText } from '../../src/layers/text/rich';
+
+describe('text runs', () => {
+  it('keeps runs apart, the later over the earlier, joined where they match', () => {
+    expect(
+      normalizeRuns([
+        { start: 0, end: 4, color: '#ff0000' },
+        { start: 2, end: 6, weight: 900 },
+        { start: 6, end: 8, weight: 900 },
+        { start: 9, end: 9, color: '#000000' },
+        { start: 1, end: 3, nonsense: true },
+      ]),
+    ).toEqual([
+      { start: 0, end: 2, color: '#ff0000' },
+      { start: 2, end: 4, color: '#ff0000', weight: 900 },
+      { start: 4, end: 8, weight: 900 },
+    ]);
+  });
+
+  it('styles a range over what is there, null taking a setting away', () => {
+    const runs = styleRuns([], 0, 5, { color: '#ff0000', underline: true });
+    const after = styleRuns(runs, 3, 8, { underline: null, scale: 200 });
+    expect(after).toEqual([
+      { start: 0, end: 3, color: '#ff0000', underline: true },
+      { start: 3, end: 5, color: '#ff0000', scale: 200 },
+      { start: 5, end: 8, scale: 200 },
+    ]);
+    expect(styleAt(after, 4)).toEqual({ color: '#ff0000', scale: 200 });
+    expect(styleAt(after, 9)).toEqual({});
+  });
+
+  it('moves runs with an edit, new letters taking the style before them', () => {
+    const runs = [{ start: 2, end: 5, color: '#ff0000' }];
+    // Typed at the end of the red word: red too.
+    expect(spliceRuns(runs, 5, 5, 3)).toEqual([
+      { start: 2, end: 8, color: '#ff0000' },
+    ]);
+    // Two letters before it cut: it moves back.
+    expect(spliceRuns(runs, 0, 2, 0)).toEqual([
+      { start: 0, end: 3, color: '#ff0000' },
+    ]);
+    // Its middle replaced: the new letters take the red they replace.
+    expect(spliceRuns(runs, 3, 4, 2)).toEqual([
+      { start: 2, end: 6, color: '#ff0000' },
+    ]);
+    // Plain letters and its start replaced: plain, as the first replaced.
+    expect(spliceRuns(runs, 1, 3, 1)).toEqual([
+      { start: 2, end: 4, color: '#ff0000' },
+    ]);
+  });
+});
+
+const IMAGE = { width: 1000, height: 500 };
+
+/** Every letter half an em wide in every font; the baseline 0.8 em below the top. */
+const measurer = (_props: Record<string, unknown>): Measurer =>
+  Object.assign(
+    (px: number) => ({
+      measureText: (text: string) => ({
+        width: (Array.from(text).length * px) / 2,
+      }),
+    }),
+    {
+      baseline: (px: number) => px * 0.8,
+      styled: (style: Record<string, unknown>) => measurer(style),
+    },
+  );
+
+const text = (more: Record<string, unknown> = {}) => ({
+  text: 'AB CD',
+  font: 'sans',
+  weight: 400,
+  size: 10,
+  color: '#ffffff',
+  uppercase: false,
+  align: 'left',
+  lineHeight: 1.2,
+  letterSpacing: 0,
+  position: 'free',
+  placement: { x: 0.1, y: 0.1, width: 0.8, height: 0.5, rotation: 0 },
+  fit: 'wrap',
+  margin: 5,
+  outline: 'transparent',
+  outlineWidth: 12,
+  shadow: false,
+  background: 'transparent',
+  repeat: false,
+  angle: -30,
+  gap: 80,
+  runs: [],
+  ...more,
+});
+
+const plan = (more: Record<string, unknown>) => {
+  const props = text(more);
+  const made = planText(props, IMAGE, measurer(props));
+  if (!made) throw new Error('no plan');
+  return made;
+};
+
+describe('styled text', () => {
+  it('lists each style once, the layer’s own first, with the fonts it uses', () => {
+    const props = text({
+      text: 'Big and red',
+      runs: [
+        { start: 0, end: 3, scale: 200 },
+        { start: 8, end: 11, color: '#ff0000', font: 'g:Inter' },
+      ],
+    });
+    const rich = richText(props);
+    expect(rich?.styles.map((style) => style.scale)).toEqual([1, 2, 1]);
+    expect(rich?.paragraphs[0].spans).toEqual([
+      { text: 'Big', style: 1 },
+      { text: ' and ', style: 0 },
+      { text: 'red', style: 2 },
+    ]);
+    expect(fontsOf(props).map((font) => [font.props.font, font.text])).toEqual([
+      ['sans', ' and Big'],
+      ['g:Inter', 'red'],
+    ]);
+  });
+
+  it('sets larger letters on the same baseline, the line as tall as them', () => {
+    // 50 px text: "AB" at twice the size (an em is 100 px, a letter 50).
+    const made = plan({ runs: [{ start: 0, end: 2, scale: 200 }] });
+    const [big, small, more] = made.pieces ?? [];
+    expect(made.styles?.map((style) => style.px)).toEqual([50, 100]);
+    expect(big).toMatchObject({ text: 'AB', s: 1 });
+    expect(small).toMatchObject({ text: 'CD', s: 0 });
+    expect(more).toBeUndefined();
+    // Both on the big letters' baseline: 0.8 of 100 px under the box's top.
+    expect(big.y).toBeCloseTo(-125 + 80);
+    expect(small.y).toBeCloseTo(big.y);
+    // "AB" is 100 px, the space 25: CD starts 125 px along.
+    expect(small.x - big.x).toBeCloseTo(125);
+  });
+
+  it('raises superscript and makes it smaller, and draws underlines', () => {
+    const made = plan({
+      text: 'x2',
+      runs: [
+        { start: 1, end: 2, script: 'superscript' },
+        { start: 0, end: 1, underline: true },
+      ],
+    });
+    const [x, two] = made.pieces ?? [];
+    expect(made.styles?.[two.s ?? 0].px).toBeCloseTo(50 * 0.583);
+    expect(x.y - two.y).toBeCloseTo(50 * 0.333);
+    expect(made.rules).toHaveLength(1);
+    expect(made.rules?.[0]).toMatchObject({ x: x.x, width: 25 });
+  });
+
+  it('justifies lines to the box, the last one left', () => {
+    // The box's inside is 800 px; each word 2 letters (50 px) at 50 px.
+    const words = Array.from({ length: 40 }, () => 'ab').join(' ');
+    const made = plan({ text: words, align: 'justify' });
+    const pieces = made.pieces ?? [];
+    const lines = [...new Set(pieces.map((piece) => piece.y))];
+    expect(lines.length).toBeGreaterThan(2);
+    const onLine = (y: number) => pieces.filter((piece) => piece.y === y);
+    const first = onLine(lines[0]);
+    const end = first[first.length - 1];
+    // A full line reaches the right of the box: 800 px from its left.
+    expect(end.x + 50 - first[0].x).toBeCloseTo(800);
+    const last = onLine(lines[lines.length - 1]);
+    expect(last[0].x).toBeCloseTo(first[0].x);
+    expect(made.broken).toBe(false);
+  });
+
+  it('indents a paragraph and spaces it from the one before', () => {
+    const made = plan({
+      text: 'ab\ncd',
+      runs: [{ start: 3, end: 5, indentLeft: 100, spaceBefore: 50 }],
+    });
+    const [ab, cd] = made.pieces ?? [];
+    // 100% of 50 px in, and 1.2 lines + 25 px down.
+    expect(cd.x - ab.x).toBeCloseTo(50);
+    expect(cd.y - ab.y).toBeCloseTo(60 + 25);
+  });
+
+  it('sets styled letters along a path, each its own size', () => {
+    const made = plan({
+      text: 'ab',
+      fit: 'fill',
+      path: [
+        {
+          closed: false,
+          points: [
+            { x: 0, y: 0.5, in: null, out: null },
+            { x: 1, y: 0.5, in: null, out: null },
+          ],
+        },
+      ],
+      runs: [{ start: 1, end: 2, scale: 200, color: '#ff0000' }],
+    });
+    const [a, b] = made.pieces ?? [];
+    expect(a.s).toBe(0);
+    expect(b.s).toBe(1);
+    // "a" is 25 px wide, "b" 50: their middles 37.5 px apart.
+    expect(b.x + 25 - (a.x + 12.5)).toBeCloseTo(37.5);
+  });
+});

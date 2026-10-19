@@ -6,6 +6,7 @@ import { LUT_BYTES } from '../core/lut';
 import { type ColorStop, normalizeStops } from '../core/paint-geometry';
 import { type FieldPin, normalizePins } from '../core/pins';
 import { MAX_STROKES, normalizeStroke } from '../core/stroke';
+import { normalizeRuns, type TextRun } from '../core/text-runs';
 import type {
   Artboard,
   Curve,
@@ -147,6 +148,9 @@ export type PinsProp = Base<FieldPin[]> & { type: 'pins' };
 /** An animation's frames (`AnimationFrame`): each its delay and changes. */
 export type FramesProp = Base<AnimationFrame[]> & { type: 'frames' };
 
+/** Styles on ranges of a text's letters (`TextRun`): its character and paragraph settings. */
+export type RunsProp = Base<TextRun[]> & { type: 'runs' };
+
 /** Other photos in the workspace, by id, in order. */
 export type PhotosProp = Base<string[]> & {
   type: 'photos';
@@ -208,6 +212,7 @@ export type PropSpec =
   | AppearanceProp
   | PinsProp
   | FramesProp
+  | RunsProp
   | TextProp
   | PhotosProp
   | AssetProp
@@ -248,17 +253,19 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                               ? AnimationFrame[]
                               : P extends AppearanceProp
                                 ? StoredEntry[]
-                                : P extends TextProp
-                                  ? string
-                                  : P extends PhotosProp
-                                    ? string[]
-                                    : P extends AssetProp
-                                      ? string
-                                      : P extends LandmarksProp
-                                        ? number[]
-                                        : P extends ArtboardsProp
-                                          ? Artboard[]
-                                          : never;
+                                : P extends RunsProp
+                                  ? TextRun[]
+                                  : P extends TextProp
+                                    ? string
+                                    : P extends PhotosProp
+                                      ? string[]
+                                      : P extends AssetProp
+                                        ? string
+                                        : P extends LandmarksProp
+                                          ? number[]
+                                          : P extends ArtboardsProp
+                                            ? Artboard[]
+                                            : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -317,6 +324,10 @@ export const prop = {
   }),
   frames: (spec: Omit<FramesProp, 'type'>): FramesProp => ({
     type: 'frames',
+    ...spec,
+  }),
+  runs: (spec: Omit<RunsProp, 'type'>): RunsProp => ({
+    type: 'runs',
     ...spec,
   }),
   text: (spec: Omit<TextProp, 'type'>): TextProp => ({ type: 'text', ...spec }),
@@ -455,6 +466,8 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       return Array.isArray(value) ? normalizePins(value) : spec.default;
     case 'frames':
       return Array.isArray(value) ? normalizeFrames(value) : spec.default;
+    case 'runs':
+      return Array.isArray(value) ? normalizeRuns(value) : spec.default;
     case 'photos':
       return Array.isArray(value)
         ? value.filter((id) => typeof id === 'string').slice(0, spec.max)

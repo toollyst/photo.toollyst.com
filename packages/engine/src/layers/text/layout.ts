@@ -75,6 +75,18 @@ export function setFont(
   }
 }
 
+/** Which measurer last set each context's font, and at what size. */
+const fontSetBy = new WeakMap<
+  OffscreenCanvasRenderingContext2D,
+  { by: object; px: number }
+>();
+
+type ContextMeasurer = ((px: number) => Measures) & {
+  baseline: (px: number) => number | null;
+  /** Measures in a style's font (the layer's values with a run's), on the same context. */
+  styled: (props: Record<string, unknown>) => ContextMeasurer;
+};
+
 /**
  * Measures as drawn on `context`, set to the layer's font at each size
  * asked, with where the baseline sits below a line's top (textBaseline
@@ -83,25 +95,35 @@ export function setFont(
 export function contextMeasurer(
   context: OffscreenCanvasRenderingContext2D,
   props: TextStyle,
-): ((px: number) => Measures) & { baseline: (px: number) => number | null } {
-  let size = -1;
+): ContextMeasurer {
+  const self = {};
   const at = (px: number): Measures => {
-    if (px !== size) {
+    const set = fontSetBy.get(context);
+    if (set?.by !== self || set.px !== px) {
       setFont(context, props, px);
       context.textBaseline = 'top';
-      size = px;
+      fontSetBy.set(context, { by: self, px });
     }
     return context;
   };
   const measurer = (px: number): Measures => ({
     measureText: (text) => at(px).measureText(text),
   });
+  const styles = new Map<object, ContextMeasurer>();
   return Object.assign(measurer, {
     baseline(px: number) {
       const offset = (at(px) as OffscreenCanvasRenderingContext2D).measureText(
         'H',
       ).alphabeticBaseline;
       return Number.isFinite(offset) ? -offset : null;
+    },
+    styled(style: Record<string, unknown>) {
+      let found = styles.get(style);
+      if (!found) {
+        found = contextMeasurer(context, style as TextStyle);
+        styles.set(style, found);
+      }
+      return found;
     },
   });
 }

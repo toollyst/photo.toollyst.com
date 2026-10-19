@@ -3,8 +3,9 @@ import { prop } from '../../schema';
 import { appearanceProp } from '../appearance';
 import { defineLayer } from '../define';
 import { ANCHOR_OPTIONS } from '../options';
+import { anchoredBox, textAspect } from './boxes';
 import { GOOGLE_FONT, GOOGLE_FONTS } from './fonts';
-import { anchoredBox, isOnPath, textAspect } from './layout';
+import { isOnPath } from './layout';
 import { PATH_EFFECTS } from './plan';
 import { textVector } from './vector';
 
@@ -184,7 +185,17 @@ export const text = defineLayer({
         { value: 'left', label: 'Left' },
         { value: 'center', label: 'Center' },
         { value: 'right', label: 'Right' },
+        { value: 'justify', label: 'Justify, last line left' },
+        { value: 'justify-center', label: 'Justify, last line centered' },
+        { value: 'justify-right', label: 'Justify, last line right' },
+        { value: 'justify-all', label: 'Justify all lines' },
       ],
+    }),
+    runs: prop.runs({
+      label: 'Styled ranges',
+      hint: 'Settings on parts of the text: a font, size, color, underline and more on some letters; align, indents and space on some paragraphs.',
+      default: [],
+      visible: single,
     }),
     lineHeight: prop.number({
       label: 'Line spacing',

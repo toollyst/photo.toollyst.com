@@ -300,3 +300,50 @@ describe('text in SVG', () => {
     expect(vectorMarkup('text', props, IMAGE, svgIds())).toBeNull();
   });
 });
+
+describe('styled text outlines', () => {
+  it('outlines each color apart, with its underline, from each font’s files', () => {
+    const other = standInFont({ H: 900, i: 300 });
+    const made = textOutline(
+      text({
+        text: 'Hi',
+        runs: [
+          {
+            start: 1,
+            end: 2,
+            color: '#0000ff',
+            font: 'g:Roboto',
+            underline: true,
+          },
+        ],
+      }),
+      IMAGE,
+      FACES,
+      undefined,
+      (style) =>
+        style.font === 'g:Roboto' ? [{ font: other, ranges: null }] : null,
+    );
+    if (isOutlineProblem(made)) throw new Error(made.problem);
+    expect(made.parts?.map((part) => part.color)).toEqual([
+      '#ff0000',
+      '#0000ff',
+    ]);
+    // "H" alone in red; "i" and its underline in blue.
+    expect(made.parts?.[0].path).toHaveLength(1);
+    expect(made.parts?.[1].path).toHaveLength(2);
+    expect(made.path).toHaveLength(3);
+    const bar = pathExtent([made.parts?.[1].path[1] ?? made.path[0]]);
+    // Under the baseline (40 px below the line's top), as wide as the "i" (15 px).
+    expect(bar.width).toBeCloseTo(15, 6);
+    expect(bar.y).toBeGreaterThan(-125 + 40);
+  });
+
+  it('is not outlinable when any range is in a device font', () => {
+    expect(
+      isOutlinable(text({ runs: [{ start: 0, end: 1, font: 'serif' }] })),
+    ).toBe(false);
+    expect(
+      isOutlinable(text({ runs: [{ start: 0, end: 1, font: 'g:Lora' }] })),
+    ).toBe(true);
+  });
+});

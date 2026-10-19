@@ -1267,7 +1267,8 @@ export const engine: Messages = {
   'In order: how long each shows, and how its layers differ from the document.':
     '순서대로, 각 프레임이 보이는 시간과 레이어가 문서와 어떻게 다른지입니다.',
   Plays: '재생 횟수',
-  'How many times it plays; 0 forever.': '몇 번 재생할지입니다. 0이면 계속 반복합니다.',
+  'How many times it plays; 0 forever.':
+    '몇 번 재생할지입니다. 0이면 계속 반복합니다.',
   GIF: 'GIF',
   'Animated PNG': '애니메이션 PNG',
   Dither: '디더링',
@@ -1695,4 +1696,11 @@ export const engine: Messages = {
     '칠과 윤곽선을 더 얹습니다. 저마다 색, 불투명도, 블렌드 모드가 있고 원래 것 위나 뒤에 놓입니다. 목록의 맨 위가 마지막에 그려집니다. 두께와 이동은 사진 짧은 변의 %입니다.',
   'More fills and outlines on the letters, each with its own paint, opacity and blend mode, over its own or behind them; the top one is drawn last. Widths and moves are % of the font size.':
     '글자에 칠과 윤곽선을 더 얹습니다. 저마다 색, 불투명도, 블렌드 모드가 있고 원래 것 위나 뒤에 놓입니다. 목록의 맨 위가 마지막에 그려집니다. 두께와 이동은 글자 크기의 %입니다.',
+  'Justify, last line left': '양쪽 정렬, 마지막 줄 왼쪽',
+  'Justify, last line centered': '양쪽 정렬, 마지막 줄 가운데',
+  'Justify, last line right': '양쪽 정렬, 마지막 줄 오른쪽',
+  'Justify all lines': '모든 줄 양쪽 정렬',
+  'Styled ranges': '부분 스타일',
+  'Settings on parts of the text: a font, size, color, underline and more on some letters; align, indents and space on some paragraphs.':
+    '텍스트 일부에 거는 설정입니다. 일부 글자에는 글꼴, 크기, 색, 밑줄 등을, 일부 단락에는 정렬, 들여쓰기, 공백을 정합니다.',
 };
