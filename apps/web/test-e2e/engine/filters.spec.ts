@@ -162,3 +162,43 @@ test('lens correction turns, keystones and constrains the crop', async ({
   const { pixels: constrained } = await output(page, [edge]);
   expect(constrained[0][3]).toBe(255);
 });
+
+test('clouds, difference clouds, a lens flare and a lamp render', async ({
+  page,
+}) => {
+  await block(page);
+  const middle: [number, number] = [0.5, 0.5];
+  const dark: [number, number] = [0.1, 0.2];
+  const clouds = (await addLayer(page, 'layer:clouds', {})) as {
+    stepId: string;
+  };
+  const [cloud] = await colorsAt(page, [middle]);
+  expect(cloud[0]).toBeGreaterThan(0);
+  expect(cloud[0]).toBeLessThan(255);
+  // Difference clouds: the white block shows the clouds turned over.
+  await setValues(page, clouds.stepId, { blend: 'difference' });
+  const [over] = await colorsAt(page, [middle]);
+  expect(over[0]).toBe(255 - cloud[0]);
+  await setValues(page, clouds.stepId, { opacity: 0 });
+
+  const flare = (await addLayer(page, 'layer:lens-flare', {
+    x: 10,
+    y: 20,
+  })) as { stepId: string };
+  const [glare] = await colorsAt(page, [dark]);
+  expect(glare[0]).toBeGreaterThan(200);
+  await setValues(page, flare.stepId, { opacity: 0 });
+
+  await addLayer(page, 'layer:lighting', {
+    light: 'spot',
+    x: 50,
+    y: 50,
+    toX: 50,
+    toY: 50,
+    spread: 10,
+    ambience: -60,
+  });
+  const [lit, unlit] = await colorsAt(page, [middle, [0.47, 0.32]]);
+  expect(lit[0]).toBe(255);
+  expect(unlit[0]).toBeLessThan(200);
+});

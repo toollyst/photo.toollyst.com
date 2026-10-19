@@ -9,6 +9,7 @@ import { border } from './border/spec';
 import { canvas } from './canvas/spec';
 import { channelMixer } from './channel-mixer/spec';
 import { clone } from './clone/spec';
+import { clouds } from './clouds/spec';
 import { collage } from './collage/spec';
 import { colorBalance } from './color-balance/spec';
 import { colorGrading } from './color-grading/spec';
@@ -36,7 +37,9 @@ import { hue } from './hue/spec';
 import { image } from './image/spec';
 import { inpaint } from './inpaint/spec';
 import { lensCorrection } from './lens-correction/spec';
+import { lensFlare } from './lens-flare/spec';
 import { levels } from './levels/spec';
+import { lighting } from './lighting/spec';
 import { liquify } from './liquify/spec';
 import { lut } from './lut/spec';
 import { match } from './match/spec';
@@ -107,6 +110,9 @@ export const layerSpecs = {
   distort,
   stylize,
   median,
+  clouds,
+  'lens-flare': lensFlare,
+  lighting,
   'high-pass': highPass,
   cutout,
   clone,

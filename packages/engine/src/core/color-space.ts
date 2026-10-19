@@ -127,3 +127,9 @@ export function linearOfOklab(L: number, a: number, b: number, out: number[]) {
   out[1] = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
   out[2] = -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s;
 }
+
+/** A `#rrggbb` color as 0–255 channels (black if it can't be read). */
+export function rgbOfHex(hex: string): Rgb {
+  const value = Number.parseInt(hex.slice(1, 7), 16) || 0;
+  return [value >> 16, (value >> 8) & 255, value & 255];
+}

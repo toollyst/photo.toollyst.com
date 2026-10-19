@@ -9,6 +9,7 @@ import { renderBorder } from './border/render';
 import { renderCanvas } from './canvas/render';
 import { renderChannelMixer } from './channel-mixer/render';
 import { renderClone } from './clone/render';
+import { renderClouds } from './clouds/render';
 import { renderCollage } from './collage/render';
 import { renderColorBalance } from './color-balance/render';
 import { renderColorGrading } from './color-grading/render';
@@ -37,7 +38,9 @@ import { renderImage } from './image/render';
 import type { LayerKind, layerSpecs } from './index';
 import { renderInpaint } from './inpaint/render';
 import { renderLensCorrection } from './lens-correction/render';
+import { renderLensFlare } from './lens-flare/render';
 import { renderLevels } from './levels/render';
+import { renderLighting } from './lighting/render';
 import { renderLiquify } from './liquify/render';
 import { renderLut } from './lut/render';
 import { renderMatch } from './match/render';
@@ -112,6 +115,9 @@ export const renderers: {
   distort: renderDistort,
   stylize: renderStylize,
   median: renderMedian,
+  clouds: renderClouds,
+  'lens-flare': renderLensFlare,
+  lighting: renderLighting,
   'high-pass': renderHighPass,
   cutout: renderCutout,
   clone: renderClone,

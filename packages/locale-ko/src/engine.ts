@@ -1140,4 +1140,46 @@ export const engine: Messages = {
   Midpoint: '중간점',
   'How far out from the middle the correction starts.':
     '가운데에서 얼마나 떨어진 곳부터 교정할지입니다.',
+
+  // render filters
+  Clouds: '구름',
+  'Soft clouds or fibers between two colors, as Photoshop’s Render filters draw them; set the blend to Difference for Difference Clouds.':
+    '포토샵의 렌더 필터처럼 두 색 사이에 부드러운 구름이나 섬유를 그립니다. 블렌드를 차이로 두면 차이 구름입니다.',
+  'Dark color': '어두운 색',
+  'Light color': '밝은 색',
+  'How big the biggest clouds are, a share of the shorter side.':
+    '가장 큰 구름의 크기입니다. 짧은 변에 대한 비율입니다.',
+  Detail: '디테일',
+  'How many layers of finer clouds.': '더 고운 구름을 몇 겹 얹을지입니다.',
+  Roughness: '거칠기',
+  'Another number draws other clouds.': '다른 숫자면 다른 구름을 그립니다.',
+  Fibers: '섬유',
+  'Streaks down the picture, like woven threads, instead of round clouds.':
+    '둥근 구름 대신 짠 실처럼 세로로 결을 그립니다.',
+  'Lens flare': '렌즈 플레어',
+  'The glare of a bright light in the lens, its ghosts strung across the picture, as Photoshop’s Lens Flare draws it.':
+    '포토샵의 렌즈 플레어처럼 렌즈에 든 밝은 빛과 그 잔상을 그림을 가로질러 그립니다.',
+  'Light across': '빛 가로',
+  'Light down': '빛 세로',
+  '50–300 mm zoom': '50–300 mm 줌',
+  '35 mm prime': '35 mm 단렌즈',
+  '105 mm prime': '105 mm 단렌즈',
+  'Movie prime': '영화용 단렌즈',
+  'Lighting effects': '조명 효과',
+  'Lights the photo with a lamp, as Photoshop’s Lighting Effects do: a spot, a point or the sun, its color and strength, and the photo’s brightness raised into a surface it falls on.':
+    '포토샵의 조명 효과처럼 사진을 조명으로 비춥니다: 스포트라이트, 점 조명이나 해, 그 색과 세기, 그리고 빛이 닿는 면으로 솟은 사진의 밝기.',
+  Spot: '스포트라이트',
+  Point: '점',
+  Infinite: '무한',
+  'Aim across': '겨냥 가로',
+  'Aim down': '겨냥 세로',
+  Spread: '퍼짐',
+  'A spot’s cone, or how far a point light reaches.':
+    '스포트라이트의 원뿔 폭, 또는 점 조명이 닿는 거리입니다.',
+  Intensity: '세기',
+  Ambience: '주변광',
+  'Light everywhere, before the lamp: below 0 the rest goes darker.':
+    '조명 전에 모든 곳에 드는 빛입니다. 0보다 작으면 나머지가 어두워집니다.',
+  'How much the photo’s light parts stand up, so the lamp catches their sides.':
+    '사진의 밝은 부분이 솟는 정도입니다. 조명이 그 옆면에 닿습니다.',
 };

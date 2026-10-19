@@ -219,4 +219,7 @@ export const tools: Messages = {
   Median: '중간값',
   'High pass': '하이 패스',
   'Lens correction': '렌즈 교정',
+  Clouds: '구름',
+  'Lens flare': '렌즈 플레어',
+  'Lighting effects': '조명 효과',
 };
