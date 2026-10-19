@@ -463,7 +463,13 @@ export function stitch(
       for (let p = 0; p < gw * gh; p++) if (!reach[k][p]) masks[k][p] = 0;
     }
   }
-  const gains = blend ? evenOut(light, reach) : new Array(count).fill(1);
+  // Evened out, this photo (the first) kept as it is: the others come to it.
+  const even = blend ? evenOut(light, reach) : new Array(count).fill(1);
+  const anchor = Math.max(
+    0,
+    plan.placed.findIndex((placed) => placed.index === 0),
+  );
+  const gains = even.map((gain) => gain / (even[anchor] || 1));
 
   let box = { x: 0, y: 0, width: fullWidth, height: fullHeight };
   if (crop) {
