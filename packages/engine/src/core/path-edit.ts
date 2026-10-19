@@ -502,3 +502,70 @@ export function extendSubpath(
   const next = withSubpath(path, subpath, () => [extended]);
   return close ? (setSubpathClosed(next, subpath, true) ?? next) : next;
 }
+
+const length = (a: PathXY, b: PathXY) => Math.hypot(b.x - a.x, b.y - a.y);
+
+/** `at` moved `distance` along the unit way `d`. */
+const along = (at: PathXY, d: PathXY, distance: number): PathXY => ({
+  x: at.x + d.x * distance,
+  y: at.y + d.y * distance,
+});
+
+/**
+ * Point `index` of subpath `subpath` made a corner (its handles taken away:
+ * the segments either side come in straight, as Illustrator's anchor point
+ * tool clicks one) or smooth (its handles in one line through it, so the
+ * curve passes it without a kink: the line halfway between the ways in and
+ * out, handles it has keeping their lengths, a handle it lacks reaching a
+ * third of the way to the point on its side). Null when it already is, or
+ * has nothing on one side (an open subpath's end can't be smooth).
+ */
+export function setPointSmooth(
+  path: PathData,
+  subpath: number,
+  index: number,
+  smooth: boolean,
+): PathData | null {
+  const target = path[subpath];
+  const at = target?.points[index];
+  if (!target || !at) return null;
+  const replace = (made: PathPoint) =>
+    withSubpath(path, subpath, () => [
+      {
+        ...target,
+        points: target.points.map((each, i) => (i === index ? made : each)),
+      },
+    ]);
+  if (!smooth) {
+    return at.in || at.out ? replace(point(at)) : null;
+  }
+  const { points, closed } = target;
+  const count = points.length;
+  const before =
+    index > 0 ? points[index - 1] : closed ? points[count - 1] : undefined;
+  const after =
+    index < count - 1 ? points[index + 1] : closed ? points[0] : undefined;
+  if (!before || !after || count < 2) return null;
+  const inLength = at.in ? length(at, at.in) : length(before, at) / 3;
+  const outLength = at.out ? length(at, at.out) : length(at, after) / 3;
+  // The way through: halfway between the way in and the way out (from its
+  // handles, or its neighbours where it has none).
+  const from = at.in ?? before;
+  const to = at.out ?? after;
+  const comeIn = length(from, at);
+  const goOut = length(at, to);
+  if (comeIn < EPSILON || goOut < EPSILON) return null;
+  const sum = {
+    x: (at.x - from.x) / comeIn + (to.x - at.x) / goOut,
+    y: (at.y - from.y) / comeIn + (to.y - at.y) / goOut,
+  };
+  const way = Math.hypot(sum.x, sum.y);
+  if (way < EPSILON) return null;
+  const d = { x: sum.x / way, y: sum.y / way };
+  const handleIn = along(at, d, -inLength);
+  const handleOut = along(at, d, outLength);
+  if (at.in && at.out && same(at.in, handleIn) && same(at.out, handleOut)) {
+    return null;
+  }
+  return replace(point(at, handleIn, handleOut));
+}

@@ -16,6 +16,7 @@ import {
   type Placement,
   reversePath,
   type Size,
+  setPointSmooth,
   setSubpathClosed,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -66,7 +67,9 @@ export type PathPointEdit =
     }
   /** The whole path, or one subpath, the other way round. */
   | { action: 'reverse'; subpath: number | null }
-  | { action: 'close' | 'open'; subpath: number };
+  | { action: 'close' | 'open'; subpath: number }
+  /** A point made smooth (its handles in one line) or a corner (no handles), as the anchor point tool does. */
+  | { action: 'smooth' | 'corner'; subpath: number; point: number };
 
 const LABELS: Record<PathPointEdit['action'], string> = {
   add_point: 'Add point',
@@ -76,6 +79,8 @@ const LABELS: Record<PathPointEdit['action'], string> = {
   reverse: 'Reverse path',
   close: 'Close path',
   open: 'Open path',
+  smooth: 'Smooth point',
+  corner: 'Corner point',
 };
 
 function changed(path: PathData, edit: PathPointEdit): PathData | null {
@@ -93,6 +98,14 @@ function changed(path: PathData, edit: PathPointEdit): PathData | null {
     case 'close':
     case 'open':
       return setSubpathClosed(path, edit.subpath, edit.action === 'close');
+    case 'smooth':
+    case 'corner':
+      return setPointSmooth(
+        path,
+        edit.subpath,
+        edit.point,
+        edit.action === 'smooth',
+      );
   }
 }
 

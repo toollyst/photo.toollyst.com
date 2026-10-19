@@ -45,7 +45,9 @@ function endOf(count: number | undefined, point: number): PathEnd | null {
 
 /** The point an action needs; 0 for the ones that need none. */
 function needPointIf(action: string, point: number | null): number {
-  if (['add_point', 'delete_point', 'cut'].includes(action)) {
+  if (
+    ['add_point', 'delete_point', 'cut', 'smooth', 'corner'].includes(action)
+  ) {
     if (point === null) throw new Error(`${action} needs the point.`);
     return point;
   }
@@ -209,7 +211,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'edit_path',
       title: 'Edit path points',
       description:
-        'A path layer’s points (get_photo with its stepId lists them): add_point, delete_point, cut there, join an open end to `with`’s, reverse, close, open.',
+        'A path layer’s points (get_photo with its stepId lists them): add_point, delete_point, cut there, join an open end to `with`’s, reverse, close, open; smooth a point (its handles in one line) or make it a corner (no handles).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -225,6 +227,8 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
               'reverse',
               'close',
               'open',
+              'smooth',
+              'corner',
             ])
             .describe('What to do.'),
           subpath: z
@@ -274,7 +278,10 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
                     segment: Math.floor(at),
                     t: at - Math.floor(at) || 0.5,
                   }
-                : action === 'delete_point' || action === 'cut'
+                : action === 'delete_point' ||
+                    action === 'cut' ||
+                    action === 'smooth' ||
+                    action === 'corner'
                   ? { action, subpath: s, point: Math.floor(at) }
                   : action === 'reverse'
                     ? { action, subpath: subpath === null ? null : s }

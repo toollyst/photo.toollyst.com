@@ -165,6 +165,31 @@ describe('editing a path layer’s points', () => {
     ).toBeNull();
   });
 
+  it('makes a point smooth or a corner, as the anchor point tool does', () => {
+    const withPoint = settle(
+      photo,
+      editPathPoints(photo, id, {
+        action: 'add_point',
+        subpath: 0,
+        segment: 0,
+        t: 0.5,
+      }) as never,
+    );
+    const smooth = editPathPoints(withPoint, id, {
+      action: 'smooth',
+      subpath: 0,
+      point: 1,
+    });
+    expect(smooth?.label).toBe('Smooth point');
+    const point = pathStepOf(settle(withPoint, smooth as never), id)?.path[0]
+      .points[1];
+    expect(point?.in).toBeTruthy();
+    expect(point?.out).toBeTruthy();
+    expect(
+      editPathPoints(withPoint, id, { action: 'corner', subpath: 0, point: 1 }),
+    ).toBeNull();
+  });
+
   it('carries the path on from an end, growing its box around the new points', () => {
     // The line's end is at the box's bottom right: (0.3, 0.5) of the picture.
     const edit = extendPath(

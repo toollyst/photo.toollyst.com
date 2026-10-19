@@ -82,6 +82,7 @@ export {
   reverseSubpath,
   segmentCount,
   segmentOf,
+  setPointSmooth,
   setSubpathClosed,
   splitCubic,
 } from './core/path-edit';

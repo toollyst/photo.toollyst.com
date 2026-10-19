@@ -222,6 +222,8 @@ const CAPABILITIES: {
       '"reverse"',
       '"close"',
       '"open"',
+      '"smooth"',
+      '"corner"',
     ],
   },
   {

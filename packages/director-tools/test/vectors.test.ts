@@ -159,6 +159,30 @@ describe('edit_path', () => {
     ]);
   });
 
+  test('smooths a point, and makes it a corner again', async () => {
+    const window = createMemoryWindow();
+    const { call, id } = await path(window);
+    await call('edit_path', args(id, { action: 'add_point', point: 0 }));
+    const smooth = await call(
+      'edit_path',
+      args(id, { action: 'smooth', point: 1 }),
+    );
+    expect(smooth.data).toMatchObject({ changed: true, did: 'Smooth point' });
+    const point = () =>
+      (
+        steps(window).find((each) => each.id === id)?.values.path as {
+          points: Record<string, unknown>[];
+        }[]
+      )[0].points[1];
+    expect(point()).toHaveProperty('in');
+    const corner = await call(
+      'edit_path',
+      args(id, { action: 'corner', point: 1 }),
+    );
+    expect(corner.data).toMatchObject({ did: 'Corner point' });
+    expect(point()).not.toHaveProperty('in');
+  });
+
   test('says when it is not a path, or there is nothing to do', async () => {
     const window = createMemoryWindow();
     const { call, id } = await path(window);
