@@ -8,11 +8,6 @@ import { psdFile } from './psd';
 import { fileFor, type ImageFormat, type SaveFor } from './save-for';
 import { pieceFileName, tileFileName } from './tiles';
 
-/** Saves a file under its name, with the extension its type asks for. */
-function downloadBlob(blob: Blob, baseName: string) {
-  saver().save(blob, `${baseName}.${extensionFor(blob.type)}`);
-}
-
 /**
  * A photo's results once edits still settling are computed, so a download
  * right after a change saves the change.
