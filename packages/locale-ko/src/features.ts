@@ -6,6 +6,7 @@ export const features: Messages = {
   Reshape: '변형',
   Selection: '선택 영역',
   'Several photos': '여러 사진',
+  Versions: '버전',
 
   // The photo.
   'Everything that shows, as pixels on a new layer on top.':
@@ -43,6 +44,9 @@ export const features: Messages = {
   'Break link': '연결 끊기',
   'An instance into a copy of what it draws, which no longer follows the original.':
     '인스턴스를 그것이 그리던 것의 사본으로 바꿉니다. 사본은 더 이상 원본을 따르지 않습니다.',
+  'Layer comps': '레이어 구성',
+  'Versions of a design in one document: which layers show, where they are and how they look, by name, to switch between and save each as a file.':
+    '한 문서 안의 여러 버전입니다. 어떤 레이어가 보이고 어디에 어떤 모양으로 있는지를 이름으로 두고, 바꿔 보거나 각각 파일로 저장합니다.',
   Guides: '안내선',
   'Lines to line things up on and snap to: at a place, as columns and rows, or at a layer’s edges.':
     '맞추고 붙일 선입니다. 원하는 자리에, 열과 행으로, 또는 레이어의 가장자리에 둡니다.',

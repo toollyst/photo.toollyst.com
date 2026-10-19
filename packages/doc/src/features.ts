@@ -110,6 +110,7 @@ export const FEATURE_GROUPS: readonly {
   { id: 'area', label: 'Selection', on: 'area' },
   { id: 'arrange', label: 'Arrange', on: 'several' },
   { id: 'photos', label: 'Several photos', on: 'photos' },
+  { id: 'versions', label: 'Versions', on: 'photo' },
 ];
 
 /** Layers that change the photo's colors and light, not an effect over it. */
@@ -284,6 +285,15 @@ const EDITS: readonly Feature[] = [
     group: 'canvas',
     use: 'edit',
     applies: (photo) => artboardsOf(photo) !== null,
+  },
+  {
+    id: 'layer-comps',
+    name: 'Layer comps',
+    description:
+      'Versions of a design in one document: which layers show, where they are and how they look, by name, to switch between and save each as a file.',
+    on: 'photo',
+    group: 'versions',
+    use: 'bar',
   },
   {
     id: 'guides',

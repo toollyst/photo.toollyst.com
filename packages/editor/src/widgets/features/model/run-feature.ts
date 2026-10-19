@@ -9,9 +9,12 @@ import {
   addGuides,
   addLiquifyStrokes,
   alignSteps,
+  applyComp,
   arrangeSteps,
   breakInstance,
+  type CompUses,
   canvasSize,
+  changeComp,
   distortStep,
   type EffectsChange,
   editArtboard,
@@ -31,10 +34,12 @@ import {
   type PathPointEdit,
   putTextOnPath,
   removeArtboard,
+  removeComp,
   removeGuides,
   resizeCanvas,
   type SimplifySettings,
   type SyncPart,
+  saveComp,
   setGrid,
   setMeasure,
   skewSteps,
@@ -202,6 +207,20 @@ export type FeatureInputs = {
   'live-effects': EffectsChange;
   'expand-appearance': undefined;
   'merge-down': undefined;
+  /** A comp made, brought back, changed (or updated from now) or taken away. */
+  'layer-comps':
+    | { save: { name?: string; comment?: string; uses?: Partial<CompUses> } }
+    | { apply: string }
+    | {
+        change: {
+          id: string;
+          name?: string;
+          comment?: string;
+          uses?: Partial<CompUses>;
+          update?: boolean;
+        };
+      }
+    | { remove: string };
   'break-instance': undefined;
   rasterize: undefined;
   /** A warp style or a mesh (text: a style) that bends the selected thing; null takes it off. */
@@ -396,6 +415,16 @@ const RUNNERS: Runners = {
     changeEffects(context.photo.id, stepOf(context, 'shape'), change),
   'expand-appearance': (context) =>
     expandShape(context.photo.id, stepOf(context, 'shape')),
+  'layer-comps': ({ photo }, input) =>
+    edit(photo.id, (now) => {
+      if ('save' in input) return saveComp(now, input.save);
+      if ('apply' in input) return applyComp(now, input.apply);
+      if ('change' in input) {
+        const { id, ...change } = input.change;
+        return changeComp(now, id, change);
+      }
+      return removeComp(now, input.remove);
+    }),
   'merge-down': (context) =>
     bakeLayers(context.photo.id, { kind: 'merge', ids: [layerOf(context)] }),
   rasterize: (context) =>

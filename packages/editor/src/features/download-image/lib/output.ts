@@ -6,6 +6,7 @@ import { holdingLeave } from '../../../shared/lib/leave-holds';
 import { createZip } from '../../../shared/lib/zip';
 import { saver } from '../../../shared/platform';
 import { animationFile } from './animation';
+import { compFiles } from './comps';
 import { psdFile } from './psd';
 import { fileFor, type ImageFormat, type SaveFor } from './save-for';
 import { pieceFileName, tileFileName } from './tiles';
@@ -73,8 +74,8 @@ export async function downloadSvg(photoId: string) {
  * `format` `svg`, the SVG Download as SVG makes (a ZIP of one per
  * artboard), with `pdf` the same as a vector PDF (a page the size of the
  * photo, or of each artboard), with `project` the project file
- * (.toollyst) Save project makes, and with `psd` a Photoshop file of its
- * layers; with an image type
+ * (.toollyst) Save project makes, with `psd` a Photoshop file of its
+ * layers, and with `comps` a ZIP of the file of each layer comp; with an image type
  * (`image/png`…) the image in that format. For an agent that asks for the
  * result, and the export sheet.
  */
@@ -88,6 +89,7 @@ export async function exportedFile(
     | 'psd'
     | 'gif'
     | 'apng'
+    | 'comps'
     | ImageFormat
     | null = null,
 ): Promise<{ blob: Blob; name: string }> {
@@ -95,6 +97,7 @@ export async function exportedFile(
     return vectorFileOf(photoId, format);
   }
   if (format === 'project') return projectFile(photoId);
+  if (format === 'comps') return compFiles(photoId);
   if (format === 'psd') return psdFile(photoId);
   if (format === 'gif' || format === 'apng') {
     return animationFile(photoId, format);
