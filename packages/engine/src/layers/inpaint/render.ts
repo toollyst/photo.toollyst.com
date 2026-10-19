@@ -27,6 +27,8 @@ export const renderInpaint: LayerRenderer<typeof inpaint.props> = async (
     props as unknown as MaskValues,
     input,
     context.status,
+    // A selection's pixels, or a layer to clip by.
+    { clip: context.layer, asset: context.asset },
   );
   if (!mask) return out;
   const hole = alphaOf(mask, FILLED);
