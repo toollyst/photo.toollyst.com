@@ -14,6 +14,7 @@ export {
   modifySelection,
   releaseClips,
   renameChannel,
+  retouchSelection,
   saveSelection,
   selectArea,
   selectionMask,

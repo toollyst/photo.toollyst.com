@@ -3,6 +3,7 @@ import {
   type AppearanceChange,
   type AreaChange,
   type AreaMask,
+  type AreaRetouch,
   type Arrangement,
   type ArrangeOptions,
   addArtboard,
@@ -114,6 +115,7 @@ import {
   deselect,
   featherSelection,
   fillSelection,
+  retouchSelection,
   invertSelection,
   maskFromSelection,
   releaseClips,
@@ -322,6 +324,7 @@ export type FeatureInputs = {
   'blob-brush': BlobInput;
   'erase-shapes': EraseInput;
   'fill-area': { color: string };
+  'retouch-area': AreaRetouch;
   'delete-area': undefined;
   'mask-from-area': undefined;
   /** A part put in the selected layer's live mask, a part changed or taken out (null), or the selection as it. */
@@ -644,6 +647,7 @@ const RUNNERS: Runners = {
   'blob-brush': ({ photo }, input) => drawBlob(photo.id, input),
   'erase-shapes': ({ photo }, input) => eraseShapes(photo.id, input),
   'fill-area': ({ photo }, { color }) => fillSelection(photo.id, color),
+  'retouch-area': ({ photo }, input) => retouchSelection(photo.id, input),
   'delete-area': (context) => {
     const step = context.targets.layer?.stepId;
     if (!step) throw new Error('Select a layer of pixels first.');

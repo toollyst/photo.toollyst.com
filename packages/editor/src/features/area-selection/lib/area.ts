@@ -1,6 +1,8 @@
 import {
   type AreaChange,
+  type AreaRetouch,
   areaJob,
+  areaRetouchFlow,
   calculations,
   clearArea,
   clipTo,
@@ -119,6 +121,24 @@ export async function fillSelection(
   const outcome = commitFlow(
     photoId,
     await fillFlow(photo, color, photoPorts(photoId)),
+  );
+  return outcome.done ? outcome.result : null;
+}
+
+/**
+ * Content-Aware Fill or Move of the selection: a content-aware fill (the
+ * remove model or the texture around) or a patch layer whose mask is the
+ * selection, which stays. The new step's id; null when nothing is selected.
+ */
+export async function retouchSelection(
+  photoId: string,
+  use: AreaRetouch,
+): Promise<string | null> {
+  const photo = photoOf(photoId);
+  if (!photo) return null;
+  const outcome = commitFlow(
+    photoId,
+    await areaRetouchFlow(photo, use, photoPorts(photoId)),
   );
   return outcome.done ? outcome.result : null;
 }

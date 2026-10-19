@@ -148,6 +148,9 @@ export const features: Messages = {
     '원근 격자의 면에 올리거나 뗍니다. 올려도 그대로 고칠 수 있습니다.',
 
   // The selected area.
+  'Content-aware fill or move': '내용 인식 채우기·이동',
+  'Removes what is selected, filling it from around, or patches, moves or copies it, matched to where it lands.':
+    '선택한 것을 지우고 둘레로 채우거나, 덮거나 옮기거나 복사해 놓인 자리에 맞춥니다.',
   'A color where the selection is, on a new layer.':
     '선택한 곳을 한 가지 색으로 새 레이어에 칠합니다.',
   'Clears the selected layer’s pixels in the selection.':
