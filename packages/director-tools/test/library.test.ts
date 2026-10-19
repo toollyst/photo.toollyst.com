@@ -345,4 +345,73 @@ describe('syncing settings', () => {
     });
     expect(wrong.text).toContain('no open photo z.jpg');
   });
+
+  test('matches the others’ exposure to one photo’s brightness, measured', async () => {
+    const window = createMemoryWindow(['a.jpg', 'b.jpg', 'c.jpg']);
+    window.canvases.set('a.jpg', { width: 400, height: 300, color: '#a0a0a0' });
+    window.canvases.set('b.jpg', { width: 400, height: 300, color: '#505050' });
+    window.canvases.set('c.jpg', { width: 400, height: 300, color: '#e0e0e0' });
+    const { call } = await connect(window);
+    const { data } = await call('copy_to_all_photos', {
+      photoId: 'a.jpg',
+      action: 'match_exposures',
+    });
+    const photos = data.photos as unknown as {
+      photoId: string;
+      exposure: number;
+      was: number;
+      proposed: boolean;
+    }[];
+    expect(photos.map((photo) => photo.photoId)).toEqual(['b.jpg', 'c.jpg']);
+    // The darker one brighter, the brighter one darker; proposed, like every edit.
+    expect(photos[0].exposure).toBeGreaterThan(0);
+    expect(photos[1].exposure).toBeLessThan(0);
+    expect(photos.every((photo) => photo.was === 0 && photo.proposed)).toBe(
+      true,
+    );
+    expect(toolsOf(window, 'b.jpg')).toEqual(['layer:adjust']);
+    expect(window.drafts.get('b.jpg')?.steps[0].values.exposure).toBe(
+      photos[0].exposure,
+    );
+    // Measured on the pictures, the reference once and each photo a few times.
+    expect(window.measured.filter((id) => id === 'a.jpg')).toHaveLength(1);
+    expect(
+      window.measured.filter((id) => id === 'b.jpg').length,
+    ).toBeGreaterThan(1);
+  });
+
+  test('turns auto sync on and off; on takes permission to change photos', async () => {
+    const window = createMemoryWindow(['a.jpg', 'b.jpg']);
+    const proposing = await connect(window);
+    const refused = await proposing.call('copy_to_all_photos', {
+      photoId: 'a.jpg',
+      action: 'auto_sync_on',
+    });
+    expect(refused.text).toContain('permission');
+    expect(window.autoSync_).toBeNull();
+
+    const { call } = await connect(window, 'auto');
+    const on = await call('copy_to_all_photos', {
+      photoId: 'a.jpg',
+      to: ['b.jpg'],
+      only: ['tone', 'layers'],
+      action: 'auto_sync_on',
+    });
+    expect(on.data.autoSync).toEqual({
+      from: 'a.jpg',
+      to: ['b.jpg'],
+      only: ['tone'],
+    });
+    expect(window.autoSync_).toEqual({
+      from: 'a.jpg',
+      to: ['b.jpg'],
+      parts: ['tone'],
+    });
+    const off = await call('copy_to_all_photos', {
+      photoId: null,
+      action: 'auto_sync_off',
+    });
+    expect(off.data.autoSync).toBeNull();
+    expect(window.autoSync_).toBeNull();
+  });
 });

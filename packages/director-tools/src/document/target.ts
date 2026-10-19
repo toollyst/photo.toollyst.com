@@ -43,6 +43,32 @@ export function photoOf(
   };
 }
 
+/**
+ * The other open photos a call works on: those in `to` (every other one
+ * when null), never `photoId` itself. Throws when one is not open or there
+ * is none.
+ */
+export function otherPhotos(
+  photoId: string,
+  others: string[],
+  to: string[] | null,
+): string[] {
+  const targets = to ?? others;
+  const unknown = targets.filter(
+    (id) => id !== photoId && !others.includes(id),
+  );
+  if (unknown.length) {
+    throw new Error(
+      `There is no open photo ${unknown.join(', ')}. list_photos lists them.`,
+    );
+  }
+  const chosen = [...new Set(targets)].filter((id) => id !== photoId);
+  if (!chosen.length) {
+    throw new Error('Only one photo is open: there is nothing to copy to.');
+  }
+  return chosen;
+}
+
 /** The shape of each open photo's picture, for images that draw one whole. */
 export const pictureAspectIn =
   (photos: readonly PhotoView[]) =>

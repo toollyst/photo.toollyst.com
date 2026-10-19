@@ -119,6 +119,12 @@ export const features: Messages = {
   'Sync settings': '설정 동기화',
   'Gives other open photos chosen parts of this photo’s settings, such as white balance and tone.':
     '열린 다른 사진에 이 사진 설정 중 고른 부분(화이트 밸런스, 톤 등)을 맞춥니다.',
+  'Match total exposures': '전체 노출 일치',
+  'Sets the other photos’ exposure so each comes out as bright as this one.':
+    '다른 사진의 노출을 정해 모두 이 사진만큼 밝게 나오게 합니다.',
+  'Auto sync': '자동 동기화',
+  'While on, each change to this photo’s settings is made on the chosen other photos too.':
+    '켜 두는 동안 이 사진의 설정을 바꿀 때마다 고른 다른 사진에도 같이 바꿉니다.',
   'Export all': '모두 내보내기',
   'Every open photo’s file, in one ZIP.': '열린 모든 사진의 파일을 ZIP 하나로.',
   'More fills and outlines on a shape or text, each with its own paint, opacity and blend mode.':

@@ -269,6 +269,14 @@ export const engine: Messages = {
 
   // adjust
   'Light and color corrections.': '빛과 색을 보정합니다.',
+  Profile: '프로필',
+  'A starting look under every other setting, as Lightroom’s profiles. Standard leaves the photo as it is.':
+    '라이트룸의 프로필처럼 다른 모든 설정 아래에 깔리는 기본 모습입니다. 표준은 사진을 그대로 둡니다.',
+  Portraits: '인물',
+  Landscapes: '풍경',
+  Neutral: '뉴트럴',
+  'How much of the profile: 100 as made, 0 none, 200 twice as much.':
+    '프로필을 얼마나 쓸지 정합니다. 100은 그대로, 0은 없음, 200은 두 배입니다.',
   Exposure: '노출',
   'Brightens or darkens like more or less light.':
     '빛이 많거나 적은 것처럼 밝게 또는 어둡게 합니다.',

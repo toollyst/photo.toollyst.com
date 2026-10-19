@@ -5,11 +5,13 @@
 import type { JsonValue, ToolContext } from '@photo/director-mcp';
 import {
   ARTBOARD_GAP,
+  type AutoSync,
   artboardGrid,
   type BakePlan,
   type Collection,
   changeInfo,
   type Edit,
+  exposureOf,
   type FileMetadata,
   importSvgLayers,
   isStepOn,
@@ -137,6 +139,10 @@ export type MemoryWindow = DocumentDeps &
     files: Map<string, FileMetadata>;
     collections_: Collection[];
     snapshots_: Map<string, Snapshot[]>;
+    /** Auto Sync as set; null when off. */
+    autoSync_: AutoSync | null;
+    /** Every picture a flow measured, by photo. */
+    measured: string[];
     /**
      * Works edited before, newest first; one whose photo the device can't
      * find (`lost`) makes the app ask the person.
@@ -206,6 +212,12 @@ export function createMemoryWindow(
     files: new Map(),
     collections_: [],
     snapshots_: new Map(),
+    autoSync_: null,
+    measured: [],
+    autoSync: () => window.autoSync_,
+    setAutoSync(_context, sync) {
+      window.autoSync_ = sync;
+    },
     recent: [
       {
         id: 'work-rooftop',
@@ -491,6 +503,21 @@ export function createMemoryWindow(
         async trace(job, settings) {
           window.traced.push({ photoId, job, settings });
           return TRACED_SVG;
+        },
+        // The photo's color, brighter or darker by its own Adjust's
+        // exposure as the engine's (doubled every 50), clipped.
+        async pixels(document, longestSide) {
+          window.measured.push(photoId);
+          const drawn = paint(
+            { ...document, selection: { kind: 'output' } },
+            canvas ?? { width: 1600, height: 1200, color: '#808080' },
+            longestSide,
+          );
+          const gain = 2 ** (exposureOf(document) / 50);
+          const data = drawn.data.map((value, i) =>
+            i % 4 === 3 ? value : Math.min(255, Math.round(value * gain)),
+          );
+          return { width: drawn.width, height: drawn.height, data };
         },
       };
     },

@@ -143,6 +143,16 @@ const CAPABILITIES: {
     tool: 'copy_to_all_photos',
     names: ['to', 'only', '"white-balance"', '"tone"', '"crop"', '"layers"'],
   },
+  {
+    what: 'match other photos’ exposure to one’s brightness, as Lightroom does',
+    tool: 'copy_to_all_photos',
+    names: ['action', '"match_exposures"'],
+  },
+  {
+    what: 'auto sync a photo’s changes onto others, as Lightroom does',
+    tool: 'copy_to_all_photos',
+    names: ['"auto_sync_on"', '"auto_sync_off"', '"profile"'],
+  },
   { what: 'undo and redo', tool: 'undo', names: ['redo'] },
   {
     what: 'align and distribute',

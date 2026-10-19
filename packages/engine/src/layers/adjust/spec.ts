@@ -1,3 +1,4 @@
+import { PROFILE_LABELS, PROFILES } from '../../adjust/profile';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 
@@ -10,6 +11,25 @@ export const adjust = defineLayer({
   description: 'Light and color corrections.',
   role: 'pixel',
   props: {
+    profile: prop.select({
+      label: 'Profile',
+      hint: 'A starting look under every other setting, as Lightroom’s profiles. Standard leaves the photo as it is.',
+      default: 'standard',
+      options: PROFILES.map((value) => ({
+        value,
+        label: PROFILE_LABELS[value],
+      })),
+    }),
+    profileAmount: prop.number({
+      label: 'Amount',
+      hint: 'How much of the profile: 100 as made, 0 none, 200 twice as much.',
+      default: 100,
+      min: 0,
+      max: 200,
+      unit: '%',
+      slider: true,
+      visible: (values) => values.profile !== 'standard',
+    }),
     exposure: amount(
       'Exposure',
       'Brightens or darkens like more or less light.',

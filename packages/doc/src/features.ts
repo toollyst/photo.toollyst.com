@@ -612,6 +612,24 @@ const EDITS: readonly Feature[] = [
     use: 'edit',
   },
   {
+    id: 'match-exposure',
+    name: 'Match total exposures',
+    description:
+      'Sets the other photos’ exposure so each comes out as bright as this one.',
+    on: 'photos',
+    group: 'photos',
+    use: 'edit',
+  },
+  {
+    id: 'auto-sync',
+    name: 'Auto sync',
+    description:
+      'While on, each change to this photo’s settings is made on the chosen other photos too.',
+    on: 'photos',
+    group: 'photos',
+    use: 'bar',
+  },
+  {
     id: 'export-all',
     name: 'Export all',
     description: 'Every open photo’s file, in one ZIP.',

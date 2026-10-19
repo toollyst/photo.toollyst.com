@@ -80,6 +80,14 @@ export {
   normalizeCurve,
 } from './core/curve';
 export {
+  EXPOSURE_RANGE,
+  type ExposureTry,
+  lightKey,
+  MATCHED_STOPS,
+  nextExposure,
+  STOPS_PER_EXPOSURE,
+} from './core/exposure';
+export {
   type AnimationFrame,
   type FrameChange,
   MAX_DELAY,

@@ -23,6 +23,7 @@ import {
   type PhotoView,
 } from '@photo/director-tools';
 import {
+  autoSync,
   changePhotoInfo,
   duplicatePhoto,
   isPsdFile,
@@ -40,6 +41,7 @@ import {
   photoPorts,
   photoSnapshots,
   proposedDocument,
+  setAutoSync,
   shortenMiddle,
   svgAssets,
   usePhotoStore,
@@ -322,6 +324,23 @@ const documentDeps: DocumentDeps = {
   // drawn on the document the caller sees (with what it proposed); the
   // edit that uses what they make is applied as any other.
   ports: (_context, photoId) => photoPorts(photoId),
+  // Auto Sync is the window's setting: the person is told when it changes.
+  autoSync: () => autoSync(),
+  setAutoSync(context, sync) {
+    const was = autoSync();
+    setAutoSync(sync);
+    if (!sync === !was) return;
+    toast.add({
+      title: sync
+        ? `${context.caller.client.name} turned on auto sync`
+        : `${context.caller.client.name} turned off auto sync`,
+      ...(sync
+        ? {
+            description: `Changes to ${shortenMiddle(usePhotoStore.getState().photos[sync.from]?.name ?? '')} are made on the other photos too.`,
+          }
+        : {}),
+    });
+  },
   // ⌘Z's own path: the photo's undo history.
   history(context, photoId, action) {
     const run = runOf(context);
