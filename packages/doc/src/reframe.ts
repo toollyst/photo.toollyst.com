@@ -5,6 +5,7 @@ import {
   type FieldPin,
   getLayerSpec,
   type Line,
+  type LivePaintMark,
   layerSchema,
   mapPath,
   materialize,
@@ -144,6 +145,16 @@ export function reframeValue(
       return spec.whole
         ? mapPath(value as PathData, (p: PathXY) => point(how, p.x, p.y))
         : value;
+    case 'paints': {
+      // Points in the layer's box; an edge's width in % of the shorter side.
+      if (!spec.edges) return value;
+      const scale = lengthScale(how, 'short');
+      return (value as LivePaintMark[]).map((mark) =>
+        mark.width === undefined
+          ? mark
+          : { ...mark, width: round(mark.width * scale) },
+      );
+    }
     case 'pins':
       return (value as FieldPin[]).map((pin) => ({
         ...pin,

@@ -105,7 +105,10 @@ export function recolor(color: string, change: Recolor): string {
   );
 }
 
-/** A layer's value with its colors changed: a color, a gradient's colors, a text's ranges'. */
+/**
+ * A layer's value with its colors changed: a color, a gradient's colors, a
+ * text's ranges', a Live Paint's faces' and edges'.
+ */
 function recolored(value: unknown, type: string, change: Recolor): unknown {
   if (type === 'color' && typeof value === 'string')
     return recolor(value, change);
@@ -133,7 +136,7 @@ function recolored(value: unknown, type: string, change: Recolor): unknown {
         : run,
     );
   }
-  if (type === 'stops' && Array.isArray(value)) {
+  if ((type === 'stops' || type === 'paints') && Array.isArray(value)) {
     return value.map((stop) =>
       typeof stop === 'object' && stop && typeof stop.color === 'string'
         ? { ...stop, color: recolor(stop.color, change) }
