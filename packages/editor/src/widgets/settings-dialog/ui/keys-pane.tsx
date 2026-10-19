@@ -14,9 +14,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import { useT } from '../../../shared/i18n';
 import {
-  bindingChanged,
   bindingOf,
-  bindingsOf,
   formatKey,
   type KeyRow,
   keyGroups,
@@ -71,7 +69,8 @@ function KeyRecorder({
   const button = useRef<HTMLButtonElement>(null);
   const [recording, setRecording] = useState(false);
   const [asking, setAsking] = useState<Asking | null>(null);
-  const keys = bindingsOf(row);
+  // Its own subscription: the compiler keeps the pane's rows as they were.
+  const keys = useKeymap((s) => s.changed[row.id]) ?? row.keys;
 
   useEffect(() => {
     if (!recording) return;
@@ -192,7 +191,7 @@ function KeyLine({ row }: { row: KeyRow }) {
   const t = useT();
   const labelId = useId();
   const id = row.id;
-  const changed = id !== undefined && bindingChanged(id);
+  const changed = useKeymap((s) => id !== undefined && id in s.changed);
   return (
     <div className="flex h-[30px] items-center gap-1.5">
       <dt
