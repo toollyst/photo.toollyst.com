@@ -5,12 +5,15 @@ import {
   placementCss,
   type Rect,
   type Size,
+  type SnapScene,
 } from '@photo/engine';
 import { useState } from 'react';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
 
 import { boundsOf, hits, type PlacedItem } from '../lib/placed-items';
+import { snapPlacement } from '../lib/snap';
+import { SnapMarks, type SnapMarksState } from './snap-marks';
 
 type CanvasPickerProps = {
   /** Topmost first. */
@@ -22,6 +25,11 @@ type CanvasPickerProps = {
   onPick: (stepId: string, adding?: boolean) => void;
   /** Press and drag moves the thing pressed, as it is picked: its box where it goes. */
   onDrag?: (stepId: string, placement: Placement) => void;
+  /**
+   * What a dragged thing lands on, in the picture's pixels (doc's
+   * `snapSceneOf`, given the steps that move); left out or null, nothing.
+   */
+  snapFor?: (stepId: string) => SnapScene | null;
   /** A click where nothing is: the selection goes. */
   onEmpty?: () => void;
   /** Steps picked together (⇧-click), outlined. */
@@ -62,6 +70,7 @@ export function CanvasPicker({
   selectedId,
   onPick,
   onDrag,
+  snapFor,
   onEmpty,
   picked = [],
   together = [],
@@ -71,6 +80,7 @@ export function CanvasPicker({
   const t = useT();
   const [hovered, setHovered] = useState<PlacedItem | null>(null);
   const [marquee, setMarquee] = useState<Rect | null>(null);
+  const [marks, setMarks] = useState<SnapMarksState | null>(null);
 
   const at = (event: React.MouseEvent<HTMLDivElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -193,15 +203,29 @@ export function CanvasPicker({
         if (hit.stepId !== selectedId) onPick(hit.stepId);
         if (!onDrag) return;
         // Picked and moved in one go, like an image editor's auto-select.
+        const scene = snapFor?.(hit.stepId) ?? null;
         follow(
           event,
-          (dx, dy) =>
-            onDrag(hit.stepId, {
+          (dx, dy) => {
+            const moved = {
               ...hit.placement,
               x: hit.placement.x + dx / bounds.width,
               y: hit.placement.y + dy / bounds.height,
-            }),
-          () => {},
+            };
+            if (!scene) {
+              onDrag(hit.stepId, moved);
+              return;
+            }
+            const snapped = snapPlacement(
+              moved,
+              scene,
+              image,
+              bounds.width / image.width,
+            );
+            setMarks(snapped.marks);
+            onDrag(hit.stepId, snapped.placement);
+          },
+          () => setMarks(null),
         );
       }}
     >
@@ -249,6 +273,7 @@ export function CanvasPicker({
           }}
         />
       ) : null}
+      <SnapMarks marks={marks} />
     </div>
   );
 }

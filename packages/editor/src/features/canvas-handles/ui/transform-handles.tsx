@@ -11,10 +11,13 @@ import {
   placementLinear,
   placementOutline,
   type Size,
+  type SnapScene,
 } from '@photo/engine';
 import { useRef, useState } from 'react';
 import { useT } from '../../../shared/i18n';
 import { cn } from '../../../shared/lib/utils';
+import { snapPlacement } from '../lib/snap';
+import { SnapMarks, type SnapMarksState } from './snap-marks';
 
 type Resize = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 
@@ -41,8 +44,6 @@ const POSITIONS: Record<Resize, string> = {
   w: 'top-1/2 left-0',
 };
 
-/** Screen pixels within which a moved box snaps to the middle or an edge. */
-const SNAP = 6;
 /** Smallest box side, in screen pixels. */
 const MIN_SIDE = 8;
 
@@ -50,7 +51,7 @@ type Point = { x: number; y: number };
 /** A box in screen pixels of the drawing area: center, size, angle in radians. */
 type Box = { cx: number; cy: number; w: number; h: number; angle: number };
 type Area = { width: number; height: number };
-type Guides = { x?: number; y?: number };
+
 type Gesture = 'move' | 'resize' | 'turn' | 'distort';
 /** What a box keeps while it moves, sizes and turns: its slant, mirror, corners and warp. */
 type Extras = Omit<Placement, 'x' | 'y' | 'width' | 'height' | 'rotation'>;
@@ -161,28 +162,32 @@ function resize(
   };
 }
 
-/** Moves the box, snapping its middle or (when upright) its edges to the area's. */
-function move(start: Box, dx: number, dy: number, area: Area) {
+/**
+ * Moves the box, landing it on what `scene` holds (in the image's pixels,
+ * `image` big, shown `area` big); a turned box lands by its middle.
+ */
+function move(
+  start: Box,
+  dx: number,
+  dy: number,
+  area: Area,
+  image: Size,
+  scene: SnapScene | null,
+  extras: Extras,
+): { box: Box; guides: SnapMarksState | null } {
   const box = { ...start, cx: start.cx + dx, cy: start.cy + dy };
-  const guides: Guides = {};
-  const upright = Math.abs(Math.sin(box.angle)) < 1e-6;
-  const snapAxis = (
-    center: number,
-    half: number,
-    size: number,
-  ): [number, number | undefined] => {
-    const targets: [number, number][] = [[size / 2, size / 2]];
-    if (upright) targets.push([half, 0], [size - half, size]);
-    for (const [at, line] of targets) {
-      if (Math.abs(center - at) <= SNAP) return [at, line];
-    }
-    return [center, undefined];
+  if (scene === null) return { box, guides: null };
+  const snapped = snapPlacement(
+    fromBox(box, area, extras),
+    scene,
+    image,
+    area.width / image.width,
+  );
+  const landed = toBox(snapped.placement, area);
+  return {
+    box: { ...box, cx: landed.cx, cy: landed.cy },
+    guides: snapped.marks,
   };
-  const halfW = Math.abs(Math.cos(box.angle)) * (box.w / 2);
-  const halfH = Math.abs(Math.cos(box.angle)) * (box.h / 2);
-  [box.cx, guides.x] = snapAxis(box.cx, halfW, area.width);
-  [box.cy, guides.y] = snapAxis(box.cy, halfH, area.height);
-  return { box, guides };
 }
 
 type TransformHandlesProps = {
@@ -200,6 +205,12 @@ type TransformHandlesProps = {
    * Distort). Once bent, its corners show and drag the same way.
    */
   bends?: boolean;
+  /**
+   * What a moved box lands on, in the image's pixels (doc's `snapSceneOf`):
+   * guides, other layers, artboards, the grid. Left out, the image's middle
+   * and edges; null, nothing.
+   */
+  snap?: SnapScene | null;
   label: string;
   onChange: (placement: Placement) => void;
 };
@@ -215,6 +226,7 @@ export function TransformHandles({
   aspect = 0,
   image,
   bends = false,
+  snap,
   label,
   onChange,
 }: TransformHandlesProps) {
@@ -238,7 +250,7 @@ export function TransformHandles({
     ...extras
   } = placement;
   const areaRef = useRef<HTMLDivElement>(null);
-  const [guides, setGuides] = useState<Guides>({});
+  const [guides, setGuides] = useState<SnapMarksState | null>(null);
   const [readout, setReadout] = useState<Readout | null>(null);
 
   const drag =
@@ -249,7 +261,7 @@ export function TransformHandles({
         point: Point,
         origin: Point,
         event: PointerEvent,
-      ) => Box | { box: Box; guides: Guides },
+      ) => Box | { box: Box; guides: SnapMarksState | null },
     ) =>
     (event: React.PointerEvent) => {
       const areaElement = areaRef.current;
@@ -270,7 +282,7 @@ export function TransformHandles({
         const point = at(e);
         const next = update(start, point, origin, e);
         const box = 'box' in next ? next.box : next;
-        setGuides('guides' in next ? next.guides : {});
+        setGuides('guides' in next ? next.guides : null);
         const placement = fromBox(box, area, extras);
         setReadout({ gesture, placement, at: point });
         onChange(placement);
@@ -280,7 +292,7 @@ export function TransformHandles({
         'pointerup',
         () => {
           target.removeEventListener('pointermove', onMove);
-          setGuides({});
+          setGuides(null);
           setReadout(null);
         },
         { once: true },
@@ -292,9 +304,19 @@ export function TransformHandles({
     return { width: bounds?.width || 1, height: bounds?.height || 1 };
   };
 
-  const startMove = drag('move', (start, point, origin) =>
-    move(start, point.x - origin.x, point.y - origin.y, area()),
-  );
+  const startMove = drag('move', (start, point, origin) => {
+    const shown = area();
+    const size = image ?? shown;
+    return move(
+      start,
+      point.x - origin.x,
+      point.y - origin.y,
+      shown,
+      size,
+      snap === undefined ? { canvas: size } : snap,
+      extras,
+    );
+  });
   const startResize = (handle: Resize) =>
     drag('resize', (start, point, _origin, e) =>
       resize(handle, start, point, !keepShape && e.shiftKey, extras),
@@ -441,20 +463,7 @@ export function TransformHandles({
       ref={areaRef}
       className="pointer-events-none absolute inset-0 touch-none select-none"
     >
-      {guides.x !== undefined ? (
-        <span
-          aria-hidden="true"
-          className="absolute inset-y-0 w-px bg-brand"
-          style={{ left: `${guides.x}px` }}
-        />
-      ) : null}
-      {guides.y !== undefined ? (
-        <span
-          aria-hidden="true"
-          className="absolute inset-x-0 h-px bg-brand"
-          style={{ top: `${guides.y}px` }}
-        />
-      ) : null}
+      <SnapMarks marks={guides} />
       {readout ? (
         <span
           aria-hidden="true"

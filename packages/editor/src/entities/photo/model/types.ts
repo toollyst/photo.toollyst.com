@@ -1,4 +1,5 @@
 import type {
+  DocumentLayout,
   DocumentLibrary,
   PhotoDocument,
   PhotoInfo,
@@ -40,6 +41,8 @@ export type Photo = {
   channels?: SavedChannel[];
   /** Swatches and named text styles (`PhotoDocument.library`). */
   library?: DocumentLibrary;
+  /** Guides, grid, units and resolution (`PhotoDocument.layout`). */
+  layout?: DocumentLayout;
   createdAt: number;
   updatedAt: number;
   /** Output restored from browser storage, shown until the steps rerun. */

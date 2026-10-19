@@ -1,5 +1,5 @@
 import { animationOf } from '@photo/doc';
-import { renderEngine } from '@photo/engine';
+import { renderEngine, withDensity } from '@photo/engine';
 import { outputOf, projectFile, usePhotoStore } from '../../../entities/photo';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
@@ -10,6 +10,15 @@ import { psdFile } from './psd';
 import { fileFor, type ImageFormat, type SaveFor } from './save-for';
 import { pieceFileName, tileFileName } from './tiles';
 import { withInfo } from './xmp';
+
+/** A JPEG or PNG saying it is `ppi` pixels an inch; the file as it was otherwise. */
+async function withResolution(blob: Blob, ppi: number | undefined) {
+  if (!ppi || (blob.type !== 'image/jpeg' && blob.type !== 'image/png')) {
+    return blob;
+  }
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  return new Blob([withDensity(bytes, blob.type, ppi)], { type: blob.type });
+}
 
 /**
  * A photo's results once edits still settling are computed, so a download
@@ -117,10 +126,14 @@ export async function exportedFile(
     return { blob, name: `${base}.zip` };
   }
   const output = outputOf(latest.photo, latest.results).blob;
-  // What the person said about it goes in the file (XMP), as Lightroom does.
-  const blob = await withInfo(
-    await fileFor(latest.photo, output, saveFor, format ?? undefined),
-    latest.photo.info,
+  // What the person said about it goes in the file (XMP), as Lightroom does,
+  // and its resolution, as Photoshop's Image Size.
+  const blob = await withResolution(
+    await withInfo(
+      await fileFor(latest.photo, output, saveFor, format ?? undefined),
+      latest.photo.info,
+    ),
+    latest.photo.layout?.ppi,
   );
   return { blob, name: `${base}-output.${extensionFor(blob.type)}` };
 }

@@ -6,9 +6,11 @@ import {
   type Arrangement,
   type ArrangeOptions,
   addArtboard,
+  addGuides,
   addLiquifyStrokes,
   alignSteps,
   arrangeSteps,
+  canvasSize,
   distortStep,
   editArtboard,
   type FaceSettings,
@@ -16,16 +18,23 @@ import {
   type FlipAxis,
   featureTargets,
   flipSteps,
+  type GuideLayout,
   getFeature,
+  guidesFromLayers,
   isLiquifyStep,
   LIQUIFY_TOOL,
+  layoutGuides,
+  moveGuide,
   type OffsetSettings,
   type PathPointEdit,
   putTextOnPath,
   removeArtboard,
+  removeGuides,
   resizeCanvas,
   type SimplifySettings,
   type SyncPart,
+  setGrid,
+  setMeasure,
   skewSteps,
   type TraceRequest,
   warpStep,
@@ -34,11 +43,14 @@ import {
   type AreaShape,
   type Artboard,
   type FormValues,
+  type Guide,
   layerKindOf,
   type PathfinderOp,
   type PathOp,
   type PathPoint,
+  type SnapGrid,
   type Stroke,
+  type Unit,
   type WarpMesh,
   type WarpStyle,
   warpStyle,
@@ -130,6 +142,20 @@ export type FeatureInputs = {
   /** Which page, by name or place from 0, and what changes. */
   'change-artboard': { which: string | number; change: Partial<Artboard> };
   'remove-artboard': { which: string | number };
+  /**
+   * Guides added (canvas pixels), laid out as columns and rows, put at
+   * layers' edges, one dragged, or some (all, when null) taken away.
+   */
+  guides:
+    | { add: Guide[] }
+    | { layout: GuideLayout }
+    | { fromLayers: string[] }
+    | { move: { id: string; at: number } }
+    | { remove: string[] | null };
+  /** The grid, shown or not; null takes it away. */
+  grid: (SnapGrid & { visible?: boolean }) | null;
+  /** Snapping, units and resolution; what is left out stays. */
+  'document-settings': { snap?: boolean; units?: Unit; ppi?: number };
   face: {
     face: number;
     set?: Partial<FaceSettings>;
@@ -271,6 +297,29 @@ const RUNNERS: Runners = {
     edit(photo.id, (now) => editArtboard(now, which, change)),
   'remove-artboard': ({ photo }, { which }) =>
     edit(photo.id, (now) => removeArtboard(now, which)),
+  guides: ({ photo }, input) =>
+    edit(photo.id, (now) => {
+      if ('add' in input) return addGuides(now, input.add);
+      if ('layout' in input) {
+        return layoutGuides(
+          now,
+          canvasSize(now, layerFrame(now)),
+          input.layout,
+        );
+      }
+      if ('fromLayers' in input) {
+        return guidesFromLayers(
+          now,
+          canvasSize(now, layerFrame(now)),
+          input.fromLayers,
+        );
+      }
+      if ('move' in input) return moveGuide(now, input.move.id, input.move.at);
+      return removeGuides(now, input.remove);
+    }),
+  grid: ({ photo }, grid) => edit(photo.id, (now) => setGrid(now, grid)),
+  'document-settings': ({ photo }, change) =>
+    edit(photo.id, (now) => setMeasure(now, change)),
   'select-rect': ({ photo }, { rect, change }) =>
     selectArea(photo.id, { kind: 'rect', rect }, change),
   'select-ellipse': ({ photo }, { rect, change }) =>

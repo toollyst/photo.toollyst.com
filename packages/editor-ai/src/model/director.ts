@@ -156,6 +156,7 @@ const documentDeps: DocumentDeps = {
                   ...(photo.area ? { area: photo.area } : {}),
                   ...(photo.channels ? { channels: photo.channels } : {}),
                   ...(photo.library ? { library: photo.library } : {}),
+                  ...(photo.layout ? { layout: photo.layout } : {}),
                 }
               : seen.document,
             proposed: !direct && seen.proposed,
