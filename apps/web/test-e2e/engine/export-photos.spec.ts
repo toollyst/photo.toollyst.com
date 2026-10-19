@@ -22,6 +22,7 @@ const SETTINGS: Record<string, unknown> = {
   unit: null,
   enlarge: null,
   ppi: null,
+  colorSpace: null,
   sharpen: null,
   sharpenAmount: null,
   metadata: null,
@@ -246,4 +247,57 @@ test('what the person wrote goes in as asked; a preset kept and used', async ({
     name: 'Harbour 300×200.webp',
   });
   expect(small.files[0]).toMatchObject({ width: 120, height: 80 });
+});
+
+/** A picture's first pixel as its numbers say (no color management) and as shown (managed). */
+const numbersAndShown = (page: Page, bytes: Buffer, type: string) =>
+  page.evaluate(
+    async ({ data, type }) => {
+      const blob = new Blob(
+        [Uint8Array.from(atob(data), (c) => c.charCodeAt(0))],
+        { type },
+      );
+      const read = async (conversion: ColorSpaceConversion) => {
+        const bitmap = await createImageBitmap(blob, {
+          colorSpaceConversion: conversion,
+        });
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('no canvas');
+        context.drawImage(bitmap, 0, 0);
+        return [...context.getImageData(1, 1, 1, 1).data.slice(0, 3)];
+      };
+      return { numbers: await read('none'), shown: await read('default') };
+    },
+    { data: bytes.toString('base64'), type },
+  );
+
+test('photos come out in another color space, its profile in the file', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 40, 30, '#ff0000', 'Red');
+  for (const format of ['png', 'jpeg'] as const) {
+    const made = await exportPhotos(page, {
+      settings: { format, colorSpace: 'adobe-rgb' },
+    });
+    const bytes = made.bytes;
+    if (format === 'png') {
+      expect(bytes.includes(Buffer.from('iCCP'))).toBe(true);
+      expect(bytes.includes(Buffer.from('Adobe RGB (1998)'))).toBe(true);
+    } else {
+      expect(bytes.includes(Buffer.from('ICC_PROFILE\0'))).toBe(true);
+    }
+    // sRGB red is (219, 0, 0) in Adobe RGB; shown through the profile, red again.
+    const { numbers, shown } = await numbersAndShown(
+      page,
+      bytes,
+      made.mimeType,
+    );
+    expect(near(numbers, [219, 0, 0], format === 'png' ? 3 : 8)).toBe(true);
+    expect(near(shown, RED, format === 'png' ? 3 : 8)).toBe(true);
+  }
+  // sRGB stays as it was: no profile.
+  const plain = await exportPhotos(page, { settings: { format: 'png' } });
+  expect(plain.bytes.includes(Buffer.from('iCCP'))).toBe(false);
 });
