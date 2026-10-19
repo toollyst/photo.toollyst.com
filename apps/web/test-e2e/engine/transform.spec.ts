@@ -137,6 +137,63 @@ const reshape = (page: Page, args: Record<string, unknown>) =>
     ...args,
   });
 
+test.describe('each on its own, and lined up to a key', () => {
+  test('Transform Each scales and turns every item about itself', async ({
+    page,
+  }) => {
+    await start(page);
+    await newCanvas(page, 1000, 1000);
+    const a = await rect(page, box(0.1, 0.1, 0.2, 0.2));
+    const b = await rect(page, box(0.6, 0.5, 0.2, 0.2));
+    await transform(page, [a.layerId, b.layerId], {
+      each: {
+        scale: [50, 50],
+        move: null,
+        rotate: null,
+        flip: null,
+        origin: null,
+        random: false,
+        seed: null,
+      },
+    });
+    const after = await boxes(page);
+    // Each kept its own middle.
+    expect(after.map((each) => round(each.x + each.width / 2))).toEqual([
+      0.2, 0.7,
+    ]);
+    expect(after.map((each) => round(each.width))).toEqual([0.1, 0.1]);
+  });
+
+  test('lines up to a key item, spaced exactly apart', async ({ page }) => {
+    await start(page);
+    await newCanvas(page, 1000, 1000);
+    const a = await rect(page, box(0.05, 0.1, 0.1, 0.1));
+    const key = await rect(page, box(0.4, 0.4, 0.2, 0.2));
+    const c = await rect(page, box(0.8, 0.7, 0.1, 0.1));
+    const ids = [a.layerId, key.layerId, c.layerId];
+    await call(page, 'align', {
+      photoId: null,
+      ids,
+      how: 'top',
+      to: key.layerId,
+    });
+    expect((await boxes(page)).map((each) => round(each.y))).toEqual([
+      0.4, 0.4, 0.4,
+    ]);
+    await call(page, 'align', {
+      photoId: null,
+      ids,
+      how: 'distribute-horizontal',
+      to: key.layerId,
+      spacing: 50,
+    });
+    const [left, middle, right] = await boxes(page);
+    expect(round(middle.x)).toBe(0.4);
+    expect(round(left.x + left.width)).toBe(0.35);
+    expect(round(right.x)).toBe(0.65);
+  });
+});
+
 test.describe('flip and skew', () => {
   test('mirrors items as one, about the box around them', async ({ page }) => {
     await canvases(page);
