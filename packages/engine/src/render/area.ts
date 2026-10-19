@@ -7,6 +7,7 @@ import { quickSelect } from '../selection/quick';
 import { colorRange } from '../selection/range';
 import { refineEdge } from '../selection/refine';
 import type { Alpha } from '../style/alpha';
+import { assetPixels } from './assets';
 import { createCanvas } from './canvas';
 import { fillBox, fillPath, paintStrokes, softenAndInvert } from './mask';
 import type {
@@ -118,6 +119,12 @@ async function shapeCanvas(
     case 'paint':
       paintStrokes(context, shape.strokes, width, height);
       return canvas;
+    case 'pixels': {
+      // Kept with the asset: drawn, never closed.
+      const pixels = await assetPixels(shape.asset);
+      if (pixels) context.drawImage(pixels, 0, 0, width, height);
+      return canvas;
+    }
     case 'subject': {
       const mask = await sampled(shape, picture, sources, (pixels) =>
         cachedSubjectMask(pixels, sources.status),

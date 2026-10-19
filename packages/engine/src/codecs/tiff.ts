@@ -7,6 +7,8 @@
  * straight RGBA bytes out.
  */
 
+import { packBitsDecode } from './packbits';
+
 export type Rgba = { data: Uint8ClampedArray; width: number; height: number };
 
 /** Inflates zlib bytes (Deflate-compressed TIFF): the caller's, e.g. DecompressionStream. */
@@ -152,22 +154,6 @@ export function lzwDecode(input: Uint8Array, expected = 0): Uint8Array {
     if (table.length + 1 >= 1 << width && width < 12) width++;
   }
   return out.slice(0, length);
-}
-
-function packBitsDecode(input: Uint8Array, expected: number): Uint8Array {
-  const out = new Uint8Array(expected);
-  let o = 0;
-  let i = 0;
-  while (i < input.length && o < expected) {
-    const n = (input[i++] << 24) >> 24;
-    if (n >= 0) {
-      for (let k = 0; k <= n && o < expected; k++) out[o++] = input[i++];
-    } else if (n !== -128) {
-      const byte = input[i++];
-      for (let k = 0; k < 1 - n && o < expected; k++) out[o++] = byte;
-    }
-  }
-  return out;
 }
 
 // --- Writing ---

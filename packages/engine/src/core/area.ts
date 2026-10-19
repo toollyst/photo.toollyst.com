@@ -63,6 +63,11 @@ export type AreaShape =
   /** Painted by hand (Quick Mask): strokes that add, or erase where they erase. */
   | { kind: 'paint'; strokes: Stroke[] }
   /**
+   * Pixels kept as an asset (an alpha channel a Photoshop file brought):
+   * its alpha stretched over the picture, opaque in, clear out.
+   */
+  | { kind: 'pixels'; asset: string }
+  /**
    * A color channel's light as the selection (Photoshop's ⌘-click on a
    * channel): bright pixels in, dark ones out, the rest partly. In what it
    * looks at.
@@ -245,6 +250,8 @@ export function normalizeAreaShape(
       };
     case 'layer':
       return isId(raw.id) ? { kind: 'layer', id: raw.id } : null;
+    case 'pixels':
+      return isId(raw.asset) ? { kind: 'pixels', asset: raw.asset } : null;
     case 'range': {
       const select = RANGE_PRESETS.includes(raw.select as RangePreset)
         ? (raw.select as RangePreset)
@@ -358,6 +365,23 @@ export function normalizeAreaModify(value: unknown): AreaModify | null {
     default:
       return null;
   }
+}
+
+/** The assets an area draws, earlier selections and calculations in it too. */
+export function areaAssets(area: Area | null | undefined): string[] {
+  if (!area) return [];
+  return area.parts.flatMap(({ shape }) => {
+    switch (shape.kind) {
+      case 'pixels':
+        return [shape.asset];
+      case 'area':
+        return areaAssets(shape.area);
+      case 'calc':
+        return [...areaAssets(shape.source), ...areaAssets(shape.onto)];
+      default:
+        return [];
+    }
+  });
 }
 
 /** A stored or given area, made valid: null when nothing in it is. */

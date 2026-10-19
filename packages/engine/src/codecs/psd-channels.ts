@@ -1,0 +1,366 @@
+import { packBitsDecode, packBitsEncode } from './packbits';
+
+/*
+ * The alpha channels of a Photoshop file (saved selections), which sit in
+ * the file's own picture after its colors and which the file library
+ * leaves out: read from the image data (raw or PackBits, 8 or 16 bits),
+ * with their names (image resources 1045, else 1006), and added to a file
+ * that was written without them. A file whose layers count negative keeps
+ * its picture's transparency in the first extra channel, which is no alpha
+ * channel. Bytes only. Pure.
+ */
+
+/** One channel: 8 bits a pixel, the file's width × height, white selected. */
+export type PsdChannel = { name: string; data: Uint8Array };
+
+/** A file's own picture, a channel a plane: its colors, transparency and alpha channels. */
+export type PsdPlanes = {
+  width: number;
+  height: number;
+  /** Photoshop's color mode: 1 grayscale, 3 RGB, 4 CMYK … */
+  mode: number;
+  color: Uint8Array[];
+  transparency: Uint8Array | null;
+  alphas: PsdChannel[];
+};
+
+/** Colors per mode: bitmap, gray, indexed, RGB, CMYK, duotone, Lab. */
+const COLORS: Record<number, number> = { 1: 1, 2: 1, 3: 3, 4: 4, 8: 1, 9: 3 };
+
+const NAMES = 1006;
+const UNICODE_NAMES = 1045;
+
+type Layout = {
+  big: boolean;
+  channels: number;
+  width: number;
+  height: number;
+  depth: number;
+  mode: number;
+  /** The image resources' blocks, after their length. */
+  resources: [number, number];
+  /** Where the layers and masks section starts (at its length) and ends. */
+  layers: [number, number];
+  /** Layers counted negative: the first extra channel is transparency. */
+  transparency: boolean;
+  /** Where the image data starts (at its compression). */
+  image: number;
+};
+
+function layoutOf(bytes: Uint8Array): Layout | null {
+  if (bytes.length < 34) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(0) !== 0x38425053) return null; // 8BPS
+  const version = view.getUint16(4);
+  if (version !== 1 && version !== 2) return null;
+  const big = version === 2;
+  let at = 26;
+  at += 4 + view.getUint32(at); // color mode data
+  const resourcesLength = view.getUint32(at);
+  const resources: [number, number] = [at + 4, at + 4 + resourcesLength];
+  at = resources[1];
+  const layersStart = at;
+  const layersLength = big ? Number(view.getBigUint64(at)) : view.getUint32(at);
+  const inside = at + (big ? 8 : 4);
+  let transparency = false;
+  if (layersLength > 0) {
+    const infoLength = big
+      ? Number(view.getBigUint64(inside))
+      : view.getUint32(inside);
+    const count = infoLength > 0 ? view.getInt16(inside + (big ? 8 : 4)) : 0;
+    transparency = count < 0;
+  }
+  const image = inside + layersLength;
+  if (image + 2 > bytes.length) return null;
+  return {
+    big,
+    channels: view.getUint16(12),
+    height: view.getUint32(14),
+    width: view.getUint32(18),
+    depth: view.getUint16(22),
+    mode: view.getUint16(24),
+    resources,
+    layers: [layersStart, image],
+    transparency,
+    image,
+  };
+}
+
+/** The image resources' blocks: id, and where its data is. */
+function resourceBlocks(bytes: Uint8Array, [start, end]: [number, number]) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const blocks: { id: number; from: number; data: [number, number] }[] = [];
+  let at = start;
+  while (at + 12 <= end) {
+    const from = at;
+    const id = view.getUint16(at + 4);
+    const name = bytes[at + 6];
+    at += 6 + ((name + 2) & ~1); // Pascal name, padded to even
+    const size = view.getUint32(at);
+    at += 4;
+    blocks.push({ id, from, data: [at, at + size] });
+    at += size + (size & 1);
+  }
+  return blocks;
+}
+
+function namesOf(bytes: Uint8Array, layout: Layout): string[] {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const blocks = resourceBlocks(bytes, layout.resources);
+  const unicode = blocks.find((block) => block.id === UNICODE_NAMES);
+  if (unicode) {
+    const names: string[] = [];
+    let at = unicode.data[0];
+    while (at + 4 <= unicode.data[1]) {
+      const count = view.getUint32(at);
+      at += 4;
+      let name = '';
+      for (let k = 0; k < count; k++, at += 2) {
+        name += String.fromCharCode(view.getUint16(at));
+      }
+      names.push(name.replace(/\0+$/, ''));
+    }
+    return names;
+  }
+  const pascal = blocks.find((block) => block.id === NAMES);
+  if (!pascal) return [];
+  const names: string[] = [];
+  let at = pascal.data[0];
+  while (at < pascal.data[1]) {
+    const length = bytes[at];
+    names.push(
+      new TextDecoder('latin1').decode(bytes.subarray(at + 1, at + 1 + length)),
+    );
+    at += 1 + length;
+  }
+  return names;
+}
+
+/** Every channel of the file's own picture as 8-bit planes; null when it can't be read. */
+function planesOf(bytes: Uint8Array, layout: Layout): Uint8Array[] | null {
+  const { width, height, channels, depth, big } = layout;
+  if (depth !== 8 && depth !== 16) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const step = depth / 8;
+  const rowBytes = width * step;
+  const compression = view.getUint16(layout.image);
+  const eight = (row: Uint8Array, plane: Uint8Array, y: number) => {
+    // 16 bits: the high byte, big-endian first.
+    for (let x = 0; x < width; x++) plane[y * width + x] = row[x * step];
+  };
+  const planes = Array.from(
+    { length: channels },
+    () => new Uint8Array(width * height),
+  );
+  let at = layout.image + 2;
+  if (compression === 0) {
+    if (at + channels * height * rowBytes > bytes.length) return null;
+    for (const plane of planes) {
+      for (let y = 0; y < height; y++, at += rowBytes) {
+        eight(bytes.subarray(at, at + rowBytes), plane, y);
+      }
+    }
+    return planes;
+  }
+  if (compression !== 1) return null;
+  const countBytes = big ? 4 : 2;
+  const counts: number[] = [];
+  for (let k = 0; k < channels * height; k++, at += countBytes) {
+    if (at + countBytes > bytes.length) return null;
+    counts.push(big ? view.getUint32(at) : view.getUint16(at));
+  }
+  let row = 0;
+  for (const plane of planes) {
+    for (let y = 0; y < height; y++) {
+      const length = counts[row++];
+      if (at + length > bytes.length) return null;
+      eight(
+        packBitsDecode(bytes.subarray(at, at + length), rowBytes),
+        plane,
+        y,
+      );
+      at += length;
+    }
+  }
+  return planes;
+}
+
+/**
+ * The file's own picture, a channel a plane, with its alpha channels named;
+ * null when it is not a file this reads (32 bits, a mode without a known
+ * count of colors, cut short).
+ */
+export function readPsdPlanes(bytes: Uint8Array): PsdPlanes | null {
+  const layout = layoutOf(bytes);
+  if (!layout) return null;
+  const colors = COLORS[layout.mode];
+  if (!colors || layout.channels < colors) return null;
+  const planes = planesOf(bytes, layout);
+  if (!planes) return null;
+  const extra = planes.slice(colors);
+  const transparency =
+    layout.transparency && extra.length ? (extra.shift() ?? null) : null;
+  const names = namesOf(bytes, layout);
+  return {
+    width: layout.width,
+    height: layout.height,
+    mode: layout.mode,
+    color: planes.slice(0, colors),
+    transparency,
+    alphas: extra.map((data, k) => ({
+      name: names[k] || `Alpha ${k + 1}`,
+      data,
+    })),
+  };
+}
+
+/** How many alpha channels a file says it has, without reading its pixels. */
+export function psdAlphaCount(bytes: Uint8Array): number {
+  const layout = layoutOf(bytes);
+  const colors = layout && COLORS[layout.mode];
+  if (!layout || !colors) return 0;
+  return Math.max(0, layout.channels - colors - (layout.transparency ? 1 : 0));
+}
+
+const u16 = (n: number) => [(n >> 8) & 255, n & 255];
+const u32 = (n: number) => [
+  (n >>> 24) & 255,
+  (n >>> 16) & 255,
+  (n >>> 8) & 255,
+  n & 255,
+];
+
+/** An image resource block: 8BIM, its id, no name, its data padded to even. */
+function resourceBlock(id: number, data: number[]): number[] {
+  return [
+    ...[0x38, 0x42, 0x49, 0x4d],
+    ...u16(id),
+    0,
+    0,
+    ...u32(data.length),
+    ...data,
+    ...(data.length & 1 ? [0] : []),
+  ];
+}
+
+function nameResources(names: string[]): number[] {
+  const pascal = names.flatMap((name) => {
+    const latin = [...name]
+      .map((c) => c.charCodeAt(0))
+      .map((c) => (c < 256 ? c : 63))
+      .slice(0, 255);
+    return [latin.length, ...latin];
+  });
+  const unicode = names.flatMap((name) => {
+    const chars = [...name, '\0'].map((c) => c.charCodeAt(0) & 0xffff);
+    return [...u32(chars.length), ...chars.flatMap(u16)];
+  });
+  return [
+    ...resourceBlock(NAMES, pascal),
+    ...resourceBlock(UNICODE_NAMES, unicode),
+  ];
+}
+
+/**
+ * The file with `channels` added after the channels it has, named (the
+ * names it had stay first). Throws when it is not a file this writes into:
+ * 8 or 16 bits, raw or PackBits, each channel the file's size.
+ */
+export function withPsdChannels(
+  bytes: Uint8Array,
+  channels: readonly PsdChannel[],
+): Uint8Array {
+  if (!channels.length) return bytes;
+  const layout = layoutOf(bytes);
+  if (!layout) throw new Error('This is not a Photoshop file.');
+  const { width, height, depth, big } = layout;
+  if (depth !== 8 && depth !== 16) {
+    throw new Error('Channels go only into 8- or 16-bit files.');
+  }
+  if (channels.some((channel) => channel.data.length !== width * height)) {
+    throw new Error('A channel is not the file’s size.');
+  }
+  if (layout.channels + channels.length > 56) {
+    throw new Error('A Photoshop file holds at most 56 channels.');
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const compression = view.getUint16(layout.image);
+  const step = depth / 8;
+  const rowOf = (channel: PsdChannel, y: number) => {
+    const row = new Uint8Array(width * step);
+    for (let x = 0; x < width; x++) {
+      // 16 bits: the byte twice, so 255 is 65535.
+      for (let b = 0; b < step; b++) {
+        row[x * step + b] = channel.data[y * width + x];
+      }
+    }
+    return row;
+  };
+  let image: Uint8Array;
+  if (compression === 0) {
+    const added = new Uint8Array(channels.length * height * width * step);
+    let at = 0;
+    for (const channel of channels) {
+      for (let y = 0; y < height; y++, at += width * step) {
+        added.set(rowOf(channel, y), at);
+      }
+    }
+    image = concat([bytes.subarray(layout.image), added]);
+  } else if (compression === 1) {
+    const countBytes = big ? 4 : 2;
+    const tableEnd = layout.image + 2 + layout.channels * height * countBytes;
+    const rows = channels.flatMap((channel) =>
+      Array.from({ length: height }, (_, y) =>
+        packBitsEncode(rowOf(channel, y)),
+      ),
+    );
+    if (rows.some((row) => row.length > (big ? 0xffffffff : 0xffff))) {
+      throw new Error('A row is too long for this file.');
+    }
+    const table = rows.flatMap((row) =>
+      big ? u32(row.length) : u16(row.length),
+    );
+    image = concat([
+      bytes.subarray(layout.image, tableEnd),
+      Uint8Array.from(table),
+      bytes.subarray(tableEnd),
+      ...rows,
+    ]);
+  } else {
+    throw new Error('Channels go only into raw or PackBits files.');
+  }
+
+  // The names: those it had, then the new ones, in place of its own.
+  const had = namesOf(bytes, layout);
+  const alphas = psdAlphaCount(bytes);
+  const names = [
+    ...Array.from({ length: alphas }, (_, k) => had[k] || `Alpha ${k + 1}`),
+    ...channels.map((channel) => channel.name),
+  ];
+  const kept = resourceBlocks(bytes, layout.resources)
+    .filter((block) => block.id !== NAMES && block.id !== UNICODE_NAMES)
+    .map((block, k, all) =>
+      bytes.subarray(block.from, all[k + 1]?.from ?? layout.resources[1]),
+    );
+  const resources = concat([...kept, Uint8Array.from(nameResources(names))]);
+
+  const header = bytes.slice(0, layout.resources[0] - 4);
+  header.set(u16(layout.channels + channels.length), 12);
+  return concat([
+    header,
+    Uint8Array.from(u32(resources.length)),
+    resources,
+    bytes.subarray(layout.layers[0], layout.layers[1]),
+    image,
+  ]);
+}
+
+function concat(parts: readonly Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}

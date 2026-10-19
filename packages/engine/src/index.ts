@@ -14,6 +14,13 @@ export { encodeApng } from './codecs/apng';
 export { densityOf, withDensity } from './codecs/density';
 export { encodeGif } from './codecs/gif';
 export {
+  type PsdChannel,
+  type PsdPlanes,
+  psdAlphaCount,
+  readPsdPlanes,
+  withPsdChannels,
+} from './codecs/psd-channels';
+export {
   decodeTiff,
   encodeTiff,
   type Inflate,
@@ -46,6 +53,7 @@ export {
   type AreaOp,
   type AreaPart,
   type AreaShape,
+  areaAssets,
   DEFAULT_TOLERANCE,
   isVectorArea,
   MAX_AREA_FEATHER,
