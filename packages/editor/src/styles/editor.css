@@ -23,7 +23,7 @@
   --mark-3: oklch(0.6 0.12 165);
   --mark-4: oklch(0.65 0.14 45);
   /*
-   * The AI's drawings (@photo/ai-scene): the orb's four hues (lavender, sky,
+   * The AI's drawings (@photo/ui-scene): the orb's four hues (lavender, sky,
    * mint, peach; the small orb's rim takes the mark's), its colour asleep
    * and the small orb's face. On light the colour lies over the page
    * (`--orb-blend: source-over`); on dark light adds up toward white

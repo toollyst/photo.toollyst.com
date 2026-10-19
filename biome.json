@@ -338,7 +338,7 @@
       }
     },
     {
-      "includes": ["packages/ai-scene/**"],
+      "includes": ["packages/ui-scene/**"],
       "linter": {
         "rules": {
           "style": {

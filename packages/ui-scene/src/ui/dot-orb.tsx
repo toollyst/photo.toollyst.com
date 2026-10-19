@@ -101,7 +101,7 @@ function SmallOrb({
         <span
           className={cn(
             'absolute -inset-[12%] rounded-full opacity-60',
-            working && 'ai-scene-glow-working',
+            working && 'ui-scene-glow-working',
           )}
           style={{ background: GLOW }}
         />

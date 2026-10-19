@@ -1,6 +1,5 @@
 'use client';
 
-import { DotWater } from '@photo/ai-scene';
 import { usePhotoStore } from '@photo/editor';
 import { clipboard } from '@photo/editor/platform';
 import type { AgentMode } from '@photo/platform';
@@ -21,6 +20,7 @@ import {
 import { RadioGroup, RadioGroupItem } from '@photo/ui/components/radio-group';
 import { toast } from '@photo/ui/components/toast';
 import { cn } from '@photo/ui/lib/utils';
+import { DotWater } from '@photo/ui-scene';
 import { MonitorIcon, TerminalIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useRef } from 'react';
 

@@ -1,6 +1,5 @@
 'use client';
 
-import { DotWater, SceneWords } from '@photo/ai-scene';
 import {
   usePhotoStore,
   useProposalCompare,
@@ -9,6 +8,7 @@ import {
 import { Button } from '@photo/ui/components/button';
 import { cn } from '@photo/ui/lib/utils';
 import { IconButton } from '@photo/ui-fields';
+import { DotWater, SceneWords } from '@photo/ui-scene';
 import { EyeIcon, XIcon } from 'lucide-react';
 import { useEffect } from 'react';
 

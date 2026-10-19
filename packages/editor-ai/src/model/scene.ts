@@ -1,4 +1,3 @@
-import type { SceneStep } from '@photo/ai-scene';
 import type { RunNarrator } from '@photo/director-tools';
 import {
   noteAsked,
@@ -7,6 +6,7 @@ import {
   useProposalStore,
 } from '@photo/editor';
 import { toast } from '@photo/ui/components/toast';
+import type { SceneStep } from '@photo/ui-scene';
 import { create } from 'zustand';
 
 import { callWords } from '../lib/call-words';

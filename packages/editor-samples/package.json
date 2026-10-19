@@ -11,7 +11,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@photo/ai-scene": "workspace:*",
+    "@photo/ui-scene": "workspace:*",
     "@photo/editor": "workspace:*",
     "@photo/ui": "workspace:*",
     "lucide-react": "^1.48.0",

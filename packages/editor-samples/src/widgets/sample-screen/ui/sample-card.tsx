@@ -1,6 +1,5 @@
 'use client';
 
-import { AiMark } from '@photo/ai-scene';
 import {
   canMakeOne,
   makeOneWithMyPhoto,
@@ -13,6 +12,7 @@ import {
 } from '@photo/editor';
 import { Button } from '@photo/ui/components/button';
 import { Card } from '@photo/ui/components/card';
+import { AiMark } from '@photo/ui-scene';
 import { PauseIcon, PlayIcon, SlidersHorizontalIcon } from 'lucide-react';
 
 import { putOnMyPhoto } from '../lib/put-on-my-photo';

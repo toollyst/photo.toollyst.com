@@ -167,22 +167,6 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
-  packages/ai-scene:
-    dependencies:
-      '@photo/ui':
-        specifier: workspace:*
-        version: link:../ui
-      react:
-        specifier: 19.3.0
-        version: 19.3.0
-    devDependencies:
-      '@photo/config':
-        specifier: workspace:*
-        version: link:../config
-      '@types/react':
-        specifier: ^19.3.0
-        version: 19.3.0
-
   packages/config: {}
 
   packages/director-mcp:
@@ -299,9 +283,6 @@ importers:
 
   packages/distribution-web:
     dependencies:
-      '@photo/ai-scene':
-        specifier: workspace:*
-        version: link:../ai-scene
       '@photo/editor':
         specifier: workspace:*
         version: link:../editor
@@ -326,6 +307,9 @@ importers:
       '@photo/ui':
         specifier: workspace:*
         version: link:../ui
+      '@photo/ui-scene':
+        specifier: workspace:*
+        version: link:../ui-scene
       lucide-react:
         specifier: ^1.48.0
         version: 1.48.0(react@19.3.0)
@@ -416,9 +400,6 @@ importers:
 
   packages/editor-ai:
     dependencies:
-      '@photo/ai-scene':
-        specifier: workspace:*
-        version: link:../ai-scene
       '@photo/director-mcp':
         specifier: workspace:*
         version: link:../director-mcp
@@ -437,6 +418,9 @@ importers:
       '@photo/ui-fields':
         specifier: workspace:*
         version: link:../ui-fields
+      '@photo/ui-scene':
+        specifier: workspace:*
+        version: link:../ui-scene
       lucide-react:
         specifier: ^1.48.0
         version: 1.48.0(react@19.3.0)
@@ -462,9 +446,6 @@ importers:
 
   packages/editor-beginner:
     dependencies:
-      '@photo/ai-scene':
-        specifier: workspace:*
-        version: link:../ai-scene
       '@photo/doc':
         specifier: workspace:*
         version: link:../doc
@@ -483,6 +464,9 @@ importers:
       '@photo/ui-fields':
         specifier: workspace:*
         version: link:../ui-fields
+      '@photo/ui-scene':
+        specifier: workspace:*
+        version: link:../ui-scene
       lucide-react:
         specifier: ^1.48.0
         version: 1.48.0(react@19.3.0)
@@ -502,9 +486,6 @@ importers:
 
   packages/editor-home:
     dependencies:
-      '@photo/ai-scene':
-        specifier: workspace:*
-        version: link:../ai-scene
       '@photo/editor':
         specifier: workspace:*
         version: link:../editor
@@ -514,6 +495,9 @@ importers:
       '@photo/ui-fields':
         specifier: workspace:*
         version: link:../ui-fields
+      '@photo/ui-scene':
+        specifier: workspace:*
+        version: link:../ui-scene
       '@tanstack/react-virtual':
         specifier: ^3.14.13
         version: 3.14.13(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -536,15 +520,15 @@ importers:
 
   packages/editor-samples:
     dependencies:
-      '@photo/ai-scene':
-        specifier: workspace:*
-        version: link:../ai-scene
       '@photo/editor':
         specifier: workspace:*
         version: link:../editor
       '@photo/ui':
         specifier: workspace:*
         version: link:../ui
+      '@photo/ui-scene':
+        specifier: workspace:*
+        version: link:../ui-scene
       lucide-react:
         specifier: ^1.48.0
         version: 1.48.0(react@19.3.0)
@@ -741,6 +725,22 @@ importers:
       lucide-react:
         specifier: ^1.48.0
         version: 1.48.0(react@19.3.0)
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+    devDependencies:
+      '@photo/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+
+  packages/ui-scene:
+    dependencies:
+      '@photo/ui':
+        specifier: workspace:*
+        version: link:../ui
       react:
         specifier: 19.3.0
         version: 19.3.0

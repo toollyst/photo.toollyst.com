@@ -1,10 +1,10 @@
 'use client';
 
-import { AiMark, DotOrb } from '@photo/ai-scene';
 import { definePanel, msg, useLocalePath, useT } from '@photo/editor';
 import { Link } from '@photo/editor/host';
 import { buttonVariants } from '@photo/ui/components/button';
 import { cn } from '@photo/ui/lib/utils';
+import { AiMark, DotOrb } from '@photo/ui-scene';
 import { LaptopIcon } from 'lucide-react';
 
 // The web's way to the desktop app (docs/release-plan.md §1): the AI edits

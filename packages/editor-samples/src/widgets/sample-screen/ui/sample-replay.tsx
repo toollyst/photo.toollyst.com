@@ -1,6 +1,5 @@
 'use client';
 
-import { DotWater, type SceneStep, SceneWords } from '@photo/ai-scene';
 import {
   canMakeOne,
   makeOneWithMyPhoto,
@@ -18,6 +17,7 @@ import {
   ButtonGroupText,
 } from '@photo/ui/components/button-group';
 import { cn } from '@photo/ui/lib/utils';
+import { DotWater, type SceneStep, SceneWords } from '@photo/ui-scene';
 import { PauseIcon, PlayIcon } from 'lucide-react';
 import { useEffect } from 'react';
 

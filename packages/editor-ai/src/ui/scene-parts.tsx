@@ -1,7 +1,7 @@
 'use client';
 
-import { DotOrb, type OrbState } from '@photo/ai-scene';
 import { cn } from '@photo/ui/lib/utils';
+import { DotOrb, type OrbState } from '@photo/ui-scene';
 import type { ReactNode } from 'react';
 
 /*

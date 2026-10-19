@@ -1,6 +1,5 @@
 'use client';
 
-import { DotOrb, type SceneStep } from '@photo/ai-scene';
 import { usePhotoStore, useProposalStore } from '@photo/editor';
 import type { AgentMode } from '@photo/platform';
 import { Button } from '@photo/ui/components/button';
@@ -10,6 +9,7 @@ import {
   PopoverTrigger,
 } from '@photo/ui/components/popover';
 import { cn } from '@photo/ui/lib/utils';
+import { DotOrb, type SceneStep } from '@photo/ui-scene';
 import { type ReactNode, useState } from 'react';
 
 import { changesText, shortName } from '../lib/words';

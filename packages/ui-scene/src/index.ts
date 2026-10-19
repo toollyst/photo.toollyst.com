@@ -1,4 +1,4 @@
-// @photo/ai-scene: the AI's look, pictures only (docs/release-plan.md §2).
+// @photo/ui-scene: the AI's look, pictures only (docs/release-plan.md §2).
 // The dotted orb, the dot water along the bottom and the words over it,
 // ported from the frozen Dots prototype. It knows no editor, agent or
 // Director: the desktop's agent screens drive it with a live session, the

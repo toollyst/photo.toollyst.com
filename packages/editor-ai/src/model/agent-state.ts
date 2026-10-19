@@ -1,5 +1,5 @@
-import type { OrbState } from '@photo/ai-scene';
 import type { PairedAgent } from '@photo/platform';
+import type { OrbState } from '@photo/ui-scene';
 
 import { useAgents } from './agents';
 import { useScene } from './scene';

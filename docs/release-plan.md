@@ -25,10 +25,10 @@
 | 홈 01·01b·18 (구, 두 길, Recent·Samples 폭포수) | 구 자리에 사이트의 머리글, "Start with AI" 대신 Mac 앱 권유, 아래에 SEO 글 | 그대로 | `editor-home` |
 | 02 빈 캔버스 | 같음 | 같음 | `editor-home` |
 | 03–06 AI 연결 | 없음 | 있음 | `editor-agents` |
-| 07–10, 07b AI 오버레이 | 없음 | 있음 | `editor-agents` + `ai-scene` |
+| 07–10, 07b AI 오버레이 | 없음 | 있음 | `editor-agents` + `ui-scene` |
 | 11–15 비기너 편집 | 같음(독의 AI 구 없음, 광고 한 자리) | 같음 | `editor-beginner` |
 | 16 닫힘, 17 연결 설정 | 없음 | 있음 | `editor-agents` |
-| 19–21 샘플 | 같음("Make one with my photo"는 Mac 앱 권유) | 같음 | `editor-home`, `editor-beginner`의 자리, `ai-scene` |
+| 19–21 샘플 | 같음("Make one with my photo"는 Mac 앱 권유) | 같음 | `editor-home`, `editor-beginner`의 자리, `ui-scene` |
 
 ## 2. 구조: 조합
 
@@ -50,13 +50,13 @@
 
 - `editor-home`(웹·desktop): 홈 틀과 자리, Recent 폭포수(`@tanstack/react-virtual` `lanes`, 4열, 썸네일 비율로 높이를 미리 앎), 글이 사라지고 카드가 올라오는 것은 CSS scroll-driven animation, Recent | Samples 탭, 빈 캔버스 대화상자(`features/open-photo`의 New canvas 로직을 그대로, 화면만 새로).
 - `editor-beginner`(웹·desktop): 상단 바(가운데 파일 이름, 저장 상태, Export), 무대(`ImageStage`, `canvas-handles`, `CanvasPicker` 재사용), 레이어 줄(접힘·펼침, 우클릭 메뉴), 독(Select·Add·Text·Looks·Adjust·Crop, Undo·Redo, `dock-end` 자리), 더하기·룩·내보내기 시트, **고른 것 옆 막대의 등록부**(`defineLayerBar({ when, Bar })`: 글자·도형·사진·판·툴 레이어; 없으면 툴의 `knobs`를 그리는 기본 막대), All settings(에디터의 `step-form`을 서랍에, Pro와 같은 컨트롤).
-- `ai-scene`(웹·desktop, 그림만): 점 구(얼린 프로토타입 Dots v8를 옮김), 점 물결(22 px 격자, 말 둘레만 11 px·색), 오버레이 틀(요청 한 줄, AI의 말, 단계 목록). 에이전트 코드를 import하지 않으므로 웹 번들에 Director가 들어가지 않습니다.
+- `ui-scene`(웹·desktop, 그림만): 점 구(얼린 프로토타입 Dots v8를 옮김), 점 물결(22 px 격자, 말 둘레만 11 px·색), 오버레이 틀(요청 한 줄, AI의 말, 단계 목록). 에이전트 코드를 import하지 않으므로 웹 번들에 Director가 들어가지 않습니다.
 - `editor-ai`(desktop만, 원래 계획의 `editor-agents`: 패널 패키지는 서로 import하지 않으므로 에이전트 화면은 Director 연결이 있는 이 패키지에 둠): 03–06 연결 흐름, 독의 AI 구와 네 상태 패널, 실제 세션으로 움직이는 07–10·07b 오버레이, 16 닫힘, 17 연결 설정. `editor-ai`의 상태(`useAgents`, 호출 기록, 제안)를 씁니다. 지금 `editor-ai`에 있는 Connections 화면은 이 패키지의 17로 바뀝니다(Director 연결 코드는 `editor-ai`에 남음).
 
 ### 배포판과 앱
 
 - `distribution-desktop`: `StudioShell`에 `editor-home`, `editor-beginner`, `editor-agents`(hero·dock-end·overlay)를 등록, `startAgents()`, `createDesktopPlatform`, 말(`words`), 테마는 시스템을 따름. 광고·분석·사이트 없음.
-- `distribution-web`: `editor-home`, `editor-beginner`, 다시 보기용 `ai-scene`, `ad` 자리의 `AdSlot`, GA, 한국어 등록, `home-hero`의 Mac 앱 권유(`desktopAppPanel`을 옮김). 테스트 빌드만 Director(지금처럼).
+- `distribution-web`: `editor-home`, `editor-beginner`, 다시 보기용 `ui-scene`, `ad` 자리의 `AdSlot`, GA, 한국어 등록, `home-hero`의 Mac 앱 권유(`desktopAppPanel`을 옮김). 테스트 빌드만 Director(지금처럼).
 - `apps/web`, `apps/desktop`: 라우트와 시작만. 웹의 라우트(`/`, `/tools/<slug>`, `/tools`, `/desktop`, `/ko/...`)는 그대로이고, 각 라우트의 글이 `home-hero`·`home-after`에 들어갑니다.
 
 ### 내리는 창에서 꺼낼 것
@@ -140,7 +140,7 @@
 2. **S1 화면(병렬 워크트리 셋)**:
    - A `editor-beginner` 11–15와 All settings
    - B `editor-home` 01·01b·02·18 + 작업(§5a: `PhotoSources`, 작업 저장, Recent)
-   - C `ai-scene`(구, 물결) + `editor-agents` 03–10·07b·16·17 + §4의 1–4
+   - C `ui-scene`(구, 물결) + `editor-agents` 03–10·07b·16·17 + §4의 1–4
    → 각자 Vitest와 자기 화면의 E2E 초안. 합칠 때 같은 이름·같은 일이 두 번 생겼는지 봄.
 3. **S2 샘플과 웹**: §4의 5–6과 19–21, 웹의 폰 배치·라이트·광고·SEO 자리·한국어.
 4. **S3 테스트와 문서**: E2E 정리(아래), AGENTS.md의 워크스페이스·Quick/Pro·광고 절을 새 구조로, `HANDOFF.md`, bench 다시 재기.

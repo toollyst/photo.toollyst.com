@@ -1,6 +1,5 @@
 'use client';
 
-import { DotOrb, type OrbState } from '@photo/ai-scene';
 import {
   closeSettings,
   SettingsGroup,
@@ -28,6 +27,7 @@ import {
 } from '@photo/ui/components/collapsible';
 import { RadioGroup, RadioGroupItem } from '@photo/ui/components/radio-group';
 import { cn } from '@photo/ui/lib/utils';
+import { DotOrb, type OrbState } from '@photo/ui-scene';
 import { FolderIcon, SparklesIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 

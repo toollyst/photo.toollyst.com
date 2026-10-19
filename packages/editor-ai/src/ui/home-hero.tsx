@@ -1,7 +1,7 @@
 'use client';
 
-import { AiMark, DotOrb } from '@photo/ai-scene';
 import { Button } from '@photo/ui/components/button';
+import { AiMark, DotOrb } from '@photo/ui-scene';
 
 import { useAiState } from '../model/agent-state';
 import { startWithAi, useConnect } from '../model/connect';

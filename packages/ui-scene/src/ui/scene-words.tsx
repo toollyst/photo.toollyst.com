@@ -61,14 +61,14 @@ const SENTENCE =
 function Say({ text }: { text: string }) {
   const words = text.split(/\s+/).filter(Boolean);
   return (
-    <p className={cn('ai-scene-rise', SENTENCE)}>
+    <p className={cn('ui-scene-rise', SENTENCE)}>
       {words.map((word, index) => (
         // Words repeat; their place tells them apart.
         // biome-ignore lint/suspicious/noArrayIndexKey: a fixed sentence
         <Fragment key={index}>
           {index ? ' ' : null}
           <span
-            className="ai-scene-word"
+            className="ui-scene-word"
             style={{ '--i': index } as CSSProperties}
           >
             {word}
@@ -93,7 +93,7 @@ function Sentence({ text }: { text: string }) {
         <p
           key={shown.before}
           aria-hidden
-          className={cn('ai-scene-leave', SENTENCE)}
+          className={cn('ui-scene-leave', SENTENCE)}
         >
           {shown.before}
         </p>
@@ -182,7 +182,7 @@ export function SceneWords({
         <p
           key={`${request.from}·${request.text}`}
           data-glide="request"
-          className="ai-scene-rise m-0 w-full max-w-[640px] text-center text-faint opacity-70 [overflow-wrap:anywhere]"
+          className="ui-scene-rise m-0 w-full max-w-[640px] text-center text-faint opacity-70 [overflow-wrap:anywhere]"
         >
           <span className="text-muted-foreground">{request.from}</span>
           {' · '}
@@ -199,7 +199,7 @@ export function SceneWords({
               data-glide={`step:${step.id ?? index}`}
               data-step={step.state}
               className={cn(
-                'ai-scene-rise flex max-w-full min-w-0 items-center gap-2.5',
+                'ui-scene-rise flex max-w-full min-w-0 items-center gap-2.5',
                 step.state === 'done' && 'text-foreground',
                 step.state === 'working' && 'text-muted-foreground',
                 step.state === 'pending' && 'text-faint',

@@ -1,6 +1,5 @@
 'use client';
 
-import { AiMark } from '@photo/ai-scene';
 import {
   appConfig,
   cn,
@@ -13,6 +12,7 @@ import {
   useT,
 } from '@photo/editor';
 import { Separator } from '@photo/ui/components/separator';
+import { AiMark } from '@photo/ui-scene';
 import { type ReactNode, useEffect, useState } from 'react';
 
 /** "Edited just now", "Edited 3 days ago": how fresh the last change is. */
