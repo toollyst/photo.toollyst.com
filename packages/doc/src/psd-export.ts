@@ -1,4 +1,6 @@
 import {
+  type BlendIf,
+  blendIfOf,
   isStyled,
   type LayerStyle,
   layerKindOf,
@@ -35,6 +37,8 @@ export type PsdExportLayer = {
   hidden: boolean;
   /** Its layer style, for the file's layer effects (`styleToPsd`). */
   style?: LayerStyle;
+  /** Its Blend If, for the file's blending ranges (`blendIfToPsd`). */
+  blendIf?: BlendIf;
   plan: BakePlan;
 };
 
@@ -67,6 +71,7 @@ const plain = (photo: PhotoDocument, step: Step): PhotoDocument => ({
             opacity: 100,
             blend: 'source-over',
             ...(isStyled(each.values) ? STYLE_OFF : {}),
+            styleBlendIf: false,
           },
         }
       : each,
@@ -106,11 +111,13 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
     mixes: boolean,
   ) => {
     const style = mixes ? layerStyle(own.values) : null;
+    const blendIf = mixes ? blendIfOf(own.values) : null;
     layers.push({
       name,
       ...(mixes ? mixOf(own) : { opacity: 100, blend: 'source-over' }),
       hidden: !isStepOn(photo, own),
       ...(style ? { style } : {}),
+      ...(blendIf ? { blendIf } : {}),
       plan: {
         under: under(at),
         draw: aloneJobs(mixes ? plain(photo, own) : photo, id),

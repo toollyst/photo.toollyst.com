@@ -1,10 +1,12 @@
-import { layerStyle, STYLE_PROPS } from '@photo/engine';
+import { blendIfOf, layerStyle, STYLE_PROPS } from '@photo/engine';
 import { initializeCanvas, readPsd, writePsdUint8Array } from 'ag-psd';
 import { describe, expect, it } from 'vitest';
 
 import {
   BITMAP_TOOL,
   BOARD_TOOL,
+  blendIfFromPsd,
+  blendIfToPsd,
   type PhotoDocument,
   type PsdFile,
   type PsdLayer,
@@ -288,5 +290,43 @@ describe('psdExportPlan', () => {
   it('gives a layer without a style none', () => {
     const [, title] = psdExportPlan(add(EMPTY, 'layer:text')).layers;
     expect(title.style).toBeUndefined();
+  });
+});
+
+describe('Blend If and Photoshop’s blending ranges', () => {
+  it('goes out and comes back the same', () => {
+    const values = {
+      styleBlendIf: true,
+      styleBlendIfChannel: 'green',
+      styleBlendIfSelfBlack: 10,
+      styleBlendIfSelfBlackFade: 40,
+      styleBlendIfSelfWhiteFade: 255,
+      styleBlendIfSelfWhite: 255,
+      styleBlendIfUnderBlack: 0,
+      styleBlendIfUnderBlackFade: 0,
+      styleBlendIfUnderWhiteFade: 180,
+      styleBlendIfUnderWhite: 220,
+    };
+    const blendIf = blendIfOf(values);
+    expect(blendIf).not.toBeNull();
+    const ranges = blendIfToPsd(blendIf as NonNullable<typeof blendIf>);
+    expect(ranges.compositeGrayBlendSource).toEqual([0, 0, 255, 255]);
+    expect(ranges.ranges[1].sourceRange).toEqual([10, 40, 255, 255]);
+    expect(blendIfFromPsd(ranges, () => {})).toEqual(values);
+  });
+
+  it('is nothing when every range is full', () => {
+    const full = [0, 0, 255, 255];
+    expect(
+      blendIfFromPsd(
+        {
+          compositeGrayBlendSource: full,
+          compositeGraphBlendDestinationRange: full,
+          ranges: [],
+        },
+        () => {},
+      ),
+    ).toBeNull();
+    expect(blendIfOf({ blendIf: true })).toBeNull();
   });
 });

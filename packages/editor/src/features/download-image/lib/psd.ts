@@ -1,4 +1,5 @@
 import {
+  blendIfToPsd,
   blendToPsd,
   type PsdLayer,
   type PsdPixels,
@@ -66,6 +67,7 @@ export async function psdFile(
       ...(layer.style
         ? { effects: styleToPsd(layer.style, report.frame) }
         : {}),
+      ...(layer.blendIf ? { blendingRanges: blendIfToPsd(layer.blendIf) } : {}),
       imageData: await pixelsOf(report.blob, report),
     });
   }

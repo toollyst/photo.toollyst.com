@@ -25,7 +25,7 @@ import {
   type PsdText,
   type PsdTextStyle,
 } from './psd';
-import { styleFromPsd } from './psd-style';
+import { blendIfFromPsd, styleFromPsd } from './psd-style';
 import { BOARD_TOOL } from './read';
 import { pointTextValues, weightFor } from './svg-import';
 
@@ -527,6 +527,7 @@ export function psdLayers(
         blend: blend ?? 'source-over',
         ...mask,
         ...styleFromPsd(layer.effects, file, skip),
+        ...blendIfFromPsd(layer.blendingRanges, skip),
       });
       if (!blend) skip('blend modes this app doesn’t have (as Normal)');
       const contents = contentsOf(layer.children, `${key}/`, made.groupId, {
@@ -552,6 +553,7 @@ export function psdLayers(
       ...(style
         ? { ...mixOf({ ...layer, fillOpacity: 1 }), ...style }
         : mixOf(layer)),
+      ...blendIfFromPsd(layer.blendingRanges, skip),
       ...outer,
     });
     const content = contentOf(layer, key, made.groupId, {

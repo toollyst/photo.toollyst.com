@@ -231,7 +231,12 @@ export {
   psdLayers,
   psdPixels,
 } from './psd-import';
-export { styleFromPsd, styleToPsd } from './psd-style';
+export {
+  blendIfFromPsd,
+  blendIfToPsd,
+  styleFromPsd,
+  styleToPsd,
+} from './psd-style';
 export {
   BOARD_TOOL,
   boardOf,

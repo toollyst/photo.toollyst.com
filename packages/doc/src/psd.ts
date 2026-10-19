@@ -218,7 +218,16 @@ export type PsdLayer = {
   text?: PsdText;
   adjustment?: unknown;
   effects?: PsdEffects;
+  /** Blend If: each range black low, black high, white low, white high. */
+  blendingRanges?: PsdBlendingRanges;
   placedLayer?: unknown;
+};
+
+/** Photoshop's Blend If: gray (composite) and per channel, this layer's (source) and the underlying (destination). */
+export type PsdBlendingRanges = {
+  compositeGrayBlendSource: number[];
+  compositeGraphBlendDestinationRange: number[];
+  ranges: { sourceRange: number[]; destRange: number[] }[];
 };
 
 export type PsdFile = {

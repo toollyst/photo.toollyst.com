@@ -1,7 +1,12 @@
 import {
   type BevelKind,
+  BLEND_IF_CHANNELS,
+  type BlendIf,
+  type BlendIfRange,
   type FormValues,
+  FULL_RANGE,
   type GlowStyle,
+  isFullRange,
   type LayerStyle,
   normalizeProps,
   type ShadowStyle,
@@ -16,6 +21,7 @@ import {
   colorFromPsd,
   colorToPsd,
   type PsdBevel,
+  type PsdBlendingRanges,
   type PsdEffects,
   type PsdGlow,
   type PsdGradientOverlay,
@@ -332,5 +338,78 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
         },
       ],
     }),
+  };
+}
+
+const rangeOf = (four: number[] | undefined): BlendIfRange =>
+  four && four.length >= 4
+    ? {
+        black: four[0],
+        blackSplit: four[1],
+        whiteSplit: four[2],
+        white: four[3],
+      }
+    : FULL_RANGE;
+
+const fourOf = (range: BlendIfRange) => [
+  range.black,
+  range.blackSplit,
+  range.whiteSplit,
+  range.white,
+];
+
+/**
+ * A layer's Blend If values for Photoshop's blending ranges: gray when it
+ * narrows, else the first color channel that does; null when every range
+ * is full.
+ */
+export function blendIfFromPsd(
+  ranges: PsdBlendingRanges | undefined,
+  skip: (phrase: string) => void,
+): FormValues | null {
+  if (!ranges) return null;
+  const choices = [
+    {
+      self: rangeOf(ranges.compositeGrayBlendSource),
+      under: rangeOf(ranges.compositeGraphBlendDestinationRange),
+    },
+    ...(ranges.ranges ?? []).slice(0, 3).map((each) => ({
+      self: rangeOf(each.sourceRange),
+      under: rangeOf(each.destRange),
+    })),
+  ];
+  const narrow = choices
+    .map((choice, index) => ({ ...choice, index }))
+    .filter(({ self, under }) => !isFullRange(self) || !isFullRange(under));
+  if (!narrow.length) return null;
+  if (narrow.length > 1) skip('Blend If on more than one channel (the first)');
+  const [{ self, under, index }] = narrow;
+  return {
+    styleBlendIf: true,
+    styleBlendIfChannel: BLEND_IF_CHANNELS[index],
+    styleBlendIfSelfBlack: self.black,
+    styleBlendIfSelfBlackFade: self.blackSplit,
+    styleBlendIfSelfWhiteFade: self.whiteSplit,
+    styleBlendIfSelfWhite: self.white,
+    styleBlendIfUnderBlack: under.black,
+    styleBlendIfUnderBlackFade: under.blackSplit,
+    styleBlendIfUnderWhiteFade: under.whiteSplit,
+    styleBlendIfUnderWhite: under.white,
+  };
+}
+
+/** A layer's Blend If as Photoshop's blending ranges. */
+export function blendIfToPsd(blendIf: BlendIf): PsdBlendingRanges {
+  const full = fourOf(FULL_RANGE);
+  const on = (channel: string) => channel === blendIf.channel;
+  return {
+    compositeGrayBlendSource: on('gray') ? fourOf(blendIf.self) : full,
+    compositeGraphBlendDestinationRange: on('gray')
+      ? fourOf(blendIf.under)
+      : full,
+    ranges: ['red', 'green', 'blue'].map((channel) => ({
+      sourceRange: on(channel) ? fourOf(blendIf.self) : full,
+      destRange: on(channel) ? fourOf(blendIf.under) : full,
+    })),
   };
 }
