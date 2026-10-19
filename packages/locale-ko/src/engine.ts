@@ -730,10 +730,40 @@ export const engine: Messages = {
   Solid: '실선',
   Dashed: '파선',
   Dotted: '점선',
+  'Custom dashes': '직접 정한 파선',
+  Dash: '선',
+  'Dash 2': '선 2',
+  'Gap 2': '간격 2',
+  'Dash 3': '선 3',
+  'Gap 3': '간격 3',
+  'As a share of the photo’s shorter side. A dash of 0 with round ends is a dot.':
+    '사진 짧은 변에 대한 비율입니다. 끝이 둥글면 길이 0인 선은 점이 됩니다.',
+  Ends: '끝 모양',
+  'How the outline ends, and each dash: flat at the end, round, or square past it.':
+    '윤곽선과 파선 하나하나가 끝나는 모양입니다. 끝에서 평평하게, 둥글게, 끝을 넘어 네모나게 끝납니다.',
+  Flat: '평평하게',
+  Round: '둥글게',
+  Corners: '모서리',
+  Sharp: '뾰족하게',
+  Beveled: '깎아서',
+  'Corner limit': '모서리 한계',
+  'How far a sharp corner may reach, in outline widths, before it is cut off.':
+    '뾰족한 모서리가 깎이기 전까지 뻗을 수 있는 길이이며, 윤곽선 굵기의 배수입니다.',
+  'Outline position': '윤곽선 위치',
+  'Over the edge, inside it or outside it. Only on a closed outline.':
+    '가장자리 위, 안쪽, 바깥쪽 중 하나입니다. 닫힌 윤곽선에만 적용됩니다.',
+  'Start arrow': '시작 화살촉',
+  'End arrow': '끝 화살촉',
+  Triangle: '삼각형',
+  'Open arrow': '열린 화살촉',
+  Bar: '막대',
+  'Arrow size': '화살촉 크기',
+  'As a share of what suits the outline’s width.':
+    '윤곽선 굵기에 맞는 크기에 대한 비율입니다.',
 
   // shape
-  'Draws a shape over the photo: a rectangle, an ellipse, a line, a polygon, a star, an arrow or a speech bubble, filled with a color or a gradient, with a solid, dashed or dotted outline.':
-    '사진 위에 도형을 그립니다. 사각형, 타원, 선, 다각형, 별, 화살표, 말풍선을 색이나 그라데이션으로 채우고, 실선·파선·점선 윤곽선을 넣습니다.',
+  'Draws a shape over the photo: a rectangle, an ellipse, a line, a polygon, a star, an arrow or a speech bubble, filled with a color or a gradient, with a solid, dashed or dotted outline, and arrowheads on a line.':
+    '사진 위에 도형을 그립니다. 사각형, 타원, 선, 다각형, 별, 화살표, 말풍선을 색이나 그라데이션으로 채우고, 실선·파선·점선 윤곽선과 선 끝의 화살촉을 넣습니다.',
   Line: '선',
   Polygon: '다각형',
   Star: '별',

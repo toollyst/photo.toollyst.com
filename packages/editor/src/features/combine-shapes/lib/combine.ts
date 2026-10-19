@@ -3,9 +3,10 @@ import {
   convertToPath,
   type Flow,
   isShapeStep,
+  pathfinderFlow,
   shapeOutlines,
 } from '@photo/doc';
-import type { PathOp } from '@photo/engine';
+import { PATHFINDER_OPS, type PathfinderOp, type PathOp } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -40,22 +41,30 @@ function combinableCount(photo: Photo, ids: readonly string[]) {
   return shapeOutlines(photo, ids, { width: 1, height: 1 }).stepIds.length;
 }
 
+const isPathfinder = (op: PathOp | PathfinderOp): op is PathfinderOp =>
+  (PATHFINDER_OPS as readonly string[]).includes(op);
+
 /**
  * Combine shapes, as Illustrator's Pathfinder: two or more filled shapes
- * and paths among `ids` become one path, in the bottom one's style. Loads
- * paper.js the first time. False when there was nothing to combine.
+ * and paths among `ids` become one path in the bottom one's style (unite,
+ * subtract, intersect, exclude), or pieces (divide, trim, merge, crop,
+ * minus back, outline). Loads paper.js the first time. False when there was
+ * nothing to combine.
  */
 export async function combineShapes(
   photoId: string,
   ids: readonly string[],
-  op: PathOp,
+  op: PathOp | PathfinderOp,
 ): Promise<boolean> {
   const before = usePhotoStore.getState().photos[photoId];
   if (!before || combinableCount(before, ids) < 2) return false;
-  let flow: Flow<string>;
+  let flow: Flow<string | string[]>;
   try {
     // Loads paper.js the first time.
-    flow = await combineFlow(before, ids, op, photoPorts(photoId));
+    const ports = photoPorts(photoId);
+    flow = isPathfinder(op)
+      ? await pathfinderFlow(before, ids, op, ports)
+      : await combineFlow(before, ids, op, ports);
   } catch {
     toast.add({
       type: 'error',

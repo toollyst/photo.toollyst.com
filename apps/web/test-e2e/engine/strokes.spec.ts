@@ -1,0 +1,324 @@
+import type { Page } from '@playwright/test';
+
+import { expect, stubPaper, test } from '../fixtures';
+import {
+  addLayer,
+  box,
+  call,
+  colorsAt,
+  decode,
+  exported,
+  newCanvas,
+  type Point,
+  photoOf,
+  start,
+  textOf,
+  undo,
+} from './agent';
+
+/*
+ * Illustrator's strokes and Object › Path, as an agent does them: a line's
+ * ends and arrowheads, corners, the outline's place and its own dashes,
+ * drawn the same on the canvas, in SVG and in a vector PDF; then outline
+ * stroke, offset, smooth and the Pathfinder's pieces (path_ops,
+ * combine_shapes), each one undo.
+ */
+
+/** A white 400 × 400 canvas. */
+async function canvas(page: Page) {
+  await start(page);
+  await newCanvas(page, 400, 400);
+}
+
+const red = ([r, g, b]: number[]) => r > 200 && g < 60 && b < 60;
+const green = ([r, g, b]: number[]) => g > 150 && r < 90 && b < 90;
+const blue = ([r, g, b]: number[]) => r < 60 && g < 60 && b > 200;
+const white = ([r, g, b]: number[]) => r > 230 && g > 230 && b > 230;
+
+/**
+ * A red line across the middle, from 0.25 to 0.75 (100 to 300 px), 20 px
+ * wide (5% of the shorter side); its step id.
+ */
+async function line(page: Page, values: Record<string, unknown> = {}) {
+  const data = await addLayer(page, 'layer:shape', {
+    shape: 'line',
+    stroke: '#ff0000',
+    strokeWidth: 5,
+    placement: box(0.25, 0.45, 0.5, 0.1),
+    ...values,
+  });
+  return data.stepId as string;
+}
+
+/**
+ * A green square (100 to 300 px) with a red outline 20 px wide; its step
+ * id.
+ */
+async function framed(page: Page, values: Record<string, unknown> = {}) {
+  const data = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#00ff00',
+    stroke: '#ff0000',
+    strokeWidth: 5,
+    placement: box(0.25, 0.25, 0.5, 0.5),
+    ...values,
+  });
+  return data.stepId as string;
+}
+
+const setValues = (page: Page, stepId: string, values: object) =>
+  call(page, 'set_values', { photoId: null, stepId, values, props: null });
+
+/** The SVG an agent gets: its markup and its colors at `points`. */
+async function svgAt(page: Page, points: Point[]) {
+  const file = await exported(page, { format: 'svg' });
+  const { pixels } = await decode(page, file, points);
+  return {
+    text: file.bytes.toString('utf8'),
+    colors: pixels.map((pixel) => pixel.slice(0, 3)),
+  };
+}
+
+/** The vector PDF an agent gets, one character a byte. */
+async function pdfOf(page: Page) {
+  const file = await exported(page, { format: 'pdf' });
+  expect(file.mimeType).toBe('application/pdf');
+  return file.bytes.toString('latin1');
+}
+
+test('a line’s ends: flat stops at its end, square reaches past it, an arrowhead past that', async ({
+  page,
+}) => {
+  await canvas(page);
+  const id = await line(page, { cap: 'butt' });
+  const ENDS: Point[] = [
+    [0.5, 0.5],
+    // 10 px past the end, and 40 px past it.
+    [0.775, 0.5],
+    [0.85, 0.5],
+  ];
+  const [middle, past, far] = await colorsAt(page, ENDS);
+  expect(red(middle)).toBe(true);
+  expect(white(past)).toBe(true);
+  expect(white(far)).toBe(true);
+
+  await setValues(page, id, { cap: 'square' });
+  const squared = await colorsAt(page, ENDS);
+  expect(red(squared[1])).toBe(true);
+  expect(white(squared[2])).toBe(true);
+  const svg = await svgAt(page, ENDS);
+  expect(svg.text).toContain('stroke-linecap="square"');
+  expect(red(svg.colors[1])).toBe(true);
+  expect(await pdfOf(page)).toContain(' 2 J ');
+
+  // A triangle 60 px long (3 widths), its base on the end.
+  await setValues(page, id, { cap: 'butt', arrowEnd: 'triangle' });
+  const arrowed = await colorsAt(page, ENDS);
+  expect(red(arrowed[1])).toBe(true);
+  expect(red(arrowed[2])).toBe(true);
+  // The other end has none.
+  const [first] = await colorsAt(page, [[0.225, 0.5]]);
+  expect(white(first)).toBe(true);
+  const arrowSvg = await svgAt(page, ENDS);
+  expect(red(arrowSvg.colors[2])).toBe(true);
+});
+
+test('corners: sharp reaches the corner, round and beveled cut it, the same in SVG and PDF', async ({
+  page,
+}) => {
+  await canvas(page);
+  const id = await framed(page, { join: 'miter' });
+  // 8 px out from the square's corner along both sides: inside a sharp
+  // corner (out to 10 px), outside a round one (radius 10 px).
+  const CORNER: Point[] = [[0.23, 0.23]];
+  expect(red((await colorsAt(page, CORNER))[0])).toBe(true);
+  const sharp = await svgAt(page, CORNER);
+  expect(sharp.text).toContain('stroke-linejoin="miter"');
+  expect(sharp.text).toContain('stroke-miterlimit="10"');
+  expect(red(sharp.colors[0])).toBe(true);
+  expect(await pdfOf(page)).toContain(' 0 j 10 M ');
+
+  await setValues(page, id, { join: 'round' });
+  expect(white((await colorsAt(page, CORNER))[0])).toBe(true);
+  expect(white((await svgAt(page, CORNER)).colors[0])).toBe(true);
+
+  await setValues(page, id, { join: 'bevel' });
+  expect(white((await colorsAt(page, CORNER))[0])).toBe(true);
+  expect(await pdfOf(page)).toContain(' 2 j ');
+});
+
+test('the outline sits on the edge, inside it or outside it', async ({
+  page,
+}) => {
+  await canvas(page);
+  const id = await framed(page);
+  // 4 px outside the left edge, and 4 px inside it.
+  const EDGE: Point[] = [
+    [0.24, 0.5],
+    [0.26, 0.5],
+  ];
+  const centered = await colorsAt(page, EDGE);
+  expect(red(centered[0])).toBe(true);
+  expect(red(centered[1])).toBe(true);
+
+  await setValues(page, id, { strokeAlign: 'inside' });
+  const inside = await colorsAt(page, EDGE);
+  expect(white(inside[0])).toBe(true);
+  expect(red(inside[1])).toBe(true);
+  const inSvg = await svgAt(page, EDGE);
+  expect(white(inSvg.colors[0])).toBe(true);
+  expect(red(inSvg.colors[1])).toBe(true);
+
+  await setValues(page, id, { strokeAlign: 'outside' });
+  const outside = await colorsAt(page, EDGE);
+  expect(red(outside[0])).toBe(true);
+  expect(green(outside[1])).toBe(true);
+  const outSvg = await svgAt(page, EDGE);
+  expect(red(outSvg.colors[0])).toBe(true);
+  expect(green(outSvg.colors[1])).toBe(true);
+  // The PDF keeps it outside with a mask of the shape.
+  expect(await pdfOf(page)).toContain('/S /Luminosity');
+});
+
+test('a dash pattern of its own: lengths in % of the shorter side', async ({
+  page,
+}) => {
+  await canvas(page);
+  // 20 px on, 20 px off, from the start.
+  await line(page, { cap: 'butt', dash: 'custom', dash1: 5, gap1: 5 });
+  const ALONG: Point[] = [
+    [0.275, 0.5],
+    [0.325, 0.5],
+    [0.375, 0.5],
+  ];
+  const [on, off, again] = await colorsAt(page, ALONG);
+  expect(red(on)).toBe(true);
+  expect(white(off)).toBe(true);
+  expect(red(again)).toBe(true);
+  const svg = await svgAt(page, ALONG);
+  expect(svg.text).toContain('stroke-dasharray="20 20"');
+  expect(white(svg.colors[1])).toBe(true);
+  expect(await pdfOf(page)).toContain('[20 20] 0 d');
+});
+
+const pathOps = (
+  page: Page,
+  stepId: string,
+  action: string,
+  more: Record<string, unknown> = {},
+) =>
+  call(page, 'path_ops', {
+    photoId: null,
+    stepId,
+    action,
+    distance: null,
+    join: null,
+    tolerance: null,
+    ...more,
+  });
+
+test('Outline stroke makes a line and its arrowhead one filled path that looks the same', async ({
+  page,
+}) => {
+  await stubPaper(page);
+  await canvas(page);
+  const id = await line(page, { cap: 'butt', arrowEnd: 'triangle' });
+  const POINTS: Point[] = [
+    [0.5, 0.5],
+    [0.85, 0.5],
+    [0.5, 0.56],
+  ];
+  const before = await colorsAt(page, POINTS);
+  const made = await pathOps(page, id, 'outline_stroke');
+  expect(made).toMatchObject({ changed: true, did: 'Outline stroke' });
+  const listed = textOf((await photoOf(page)).layers);
+  expect(listed).not.toContain('layer:shape');
+  expect(listed).toContain('layer:path');
+  const after = await colorsAt(page, POINTS);
+  expect(red(after[0])).toBe(red(before[0]));
+  expect(red(after[1])).toBe(true);
+  expect(white(after[2])).toBe(true);
+  await undo(page);
+  expect(textOf((await photoOf(page)).layers)).toContain('layer:shape');
+});
+
+test('Offset path grows a copy under the shape, and Smooth rounds it out', async ({
+  page,
+}) => {
+  await stubPaper(page);
+  await canvas(page);
+  const data = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0.4, 0.4, 0.2, 0.2),
+  });
+  const id = data.stepId as string;
+  // 8 px outside the left edge.
+  const OUT: Point[] = [[0.38, 0.5]];
+  expect(white((await colorsAt(page, OUT))[0])).toBe(true);
+  const grown = await pathOps(page, id, 'offset', {
+    distance: 5,
+    join: 'miter',
+  });
+  expect(grown).toMatchObject({ changed: true, did: 'Offset path' });
+  expect(red((await colorsAt(page, OUT))[0])).toBe(true);
+  await undo(page);
+  expect(white((await colorsAt(page, OUT))[0])).toBe(true);
+
+  // Smooth through the square's corners bulges past its sides.
+  const ABOVE: Point[] = [[0.5, 0.38]];
+  const smooth = await pathOps(page, id, 'smooth');
+  expect(smooth).toMatchObject({ changed: true, did: 'Smooth path' });
+  expect(red((await colorsAt(page, ABOVE))[0])).toBe(true);
+});
+
+test('the Pathfinder’s pieces: divide keeps the look, crop and minus back keep a part', async ({
+  page,
+}) => {
+  await stubPaper(page);
+  await canvas(page);
+  const shapes = async () => {
+    const back = await addLayer(page, 'layer:shape', {
+      shape: 'rect',
+      fill: '#ff0000',
+      placement: box(0.1, 0.3, 0.4, 0.4),
+    });
+    const front = await addLayer(page, 'layer:shape', {
+      shape: 'rect',
+      fill: '#0000ff',
+      placement: box(0.3, 0.3, 0.4, 0.4),
+    });
+    return [back.stepId as string, front.stepId as string];
+  };
+  const combine = (ids: string[], op: string) =>
+    call(page, 'combine_shapes', { photoId: null, ids, op });
+  // The back alone, both, the front alone.
+  const POINTS: Point[] = [
+    [0.2, 0.5],
+    [0.4, 0.5],
+    [0.6, 0.5],
+  ];
+  const ids = await shapes();
+  const divided = await combine(ids, 'divide');
+  expect(divided).toMatchObject({ changed: true, did: 'Divide shapes' });
+  expect(divided.stepIds).toHaveLength(3);
+  const faces = await colorsAt(page, POINTS);
+  expect(red(faces[0])).toBe(true);
+  expect(blue(faces[1])).toBe(true);
+  expect(blue(faces[2])).toBe(true);
+  await undo(page);
+
+  const cropped = await combine(ids, 'crop');
+  expect(cropped.stepIds).toHaveLength(1);
+  const kept = await colorsAt(page, POINTS);
+  expect(white(kept[0])).toBe(true);
+  expect(red(kept[1])).toBe(true);
+  expect(white(kept[2])).toBe(true);
+  await undo(page);
+
+  await combine(ids, 'minus_back');
+  const front = await colorsAt(page, POINTS);
+  expect(white(front[0])).toBe(true);
+  expect(white(front[1])).toBe(true);
+  expect(blue(front[2])).toBe(true);
+});

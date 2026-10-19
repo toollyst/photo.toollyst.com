@@ -1,8 +1,7 @@
-import {
-  dashPattern,
-  type Fill,
-  type GradientStop,
-} from '../core/paint-geometry';
+import type { Fill, GradientStop } from '../core/paint-geometry';
+import { MITER_LIMIT } from '../core/stroke-style';
+import { createCanvas } from '../render/canvas';
+import type { VectorMark, VectorStroke, VectorTracer } from './vector';
 
 /*
  * Filled and outlined artwork (shapes, paths) painted on a canvas, as
@@ -50,9 +49,55 @@ export function fillWith(
   ctx.restore();
 }
 
-/** Dashed or dotted lines `width` wide; solid sets nothing. */
-export function dashes(ctx: Ctx, dash: string, width: number) {
-  const pattern = dashPattern(dash, width);
-  if (pattern.dashes) ctx.setLineDash(pattern.dashes);
-  if (pattern.round) ctx.lineCap = 'round';
+/** Sets how a stroke `width` pixels wide draws: its color, dashes, ends and corners. */
+function strokeStyle(ctx: Ctx, stroke: VectorStroke, width: number) {
+  ctx.strokeStyle = stroke.color;
+  ctx.lineWidth = width;
+  ctx.setLineDash(stroke.dashes ?? []);
+  ctx.lineCap = stroke.cap ?? 'butt';
+  ctx.lineJoin = stroke.join ?? 'miter';
+  ctx.miterLimit = stroke.miterLimit ?? MITER_LIMIT;
+}
+
+/**
+ * Strokes the path `trace` draws (the current path already), as `stroke`
+ * says. Inside a closed one: twice as wide, clipped to its fill. Outside:
+ * twice as wide on a canvas of its own, its fill taken out, then laid on.
+ */
+export function strokeWith(
+  ctx: Ctx,
+  stroke: VectorStroke,
+  trace: (to: VectorTracer) => void,
+  rule: CanvasFillRule = 'nonzero',
+) {
+  ctx.save();
+  if (!stroke.align) {
+    strokeStyle(ctx, stroke, stroke.width);
+    ctx.stroke();
+  } else if (stroke.align === 'inside') {
+    ctx.clip(rule);
+    strokeStyle(ctx, stroke, stroke.width * 2);
+    ctx.stroke();
+  } else {
+    const [layer, own] = createCanvas(ctx.canvas.width, ctx.canvas.height);
+    own.setTransform(ctx.getTransform());
+    own.beginPath();
+    trace(own);
+    strokeStyle(own, stroke, stroke.width * 2);
+    own.stroke();
+    own.globalCompositeOperation = 'destination-out';
+    own.fill(rule);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(layer, 0, 0);
+  }
+  ctx.restore();
+}
+
+/** One mark of a layer's vectors (`VectorMark`) on the canvas: filled, then outlined. */
+export function paintMark(ctx: Ctx, mark: VectorMark) {
+  const rule = mark.fillRule ?? 'nonzero';
+  ctx.beginPath();
+  mark.trace(ctx);
+  fillWith(ctx, mark.fill, rule);
+  if (mark.stroke) strokeWith(ctx, mark.stroke, mark.trace, rule);
 }

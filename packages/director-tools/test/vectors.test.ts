@@ -159,6 +159,30 @@ describe('edit_path', () => {
     ]);
   });
 
+  test('smooths a point, and makes it a corner again', async () => {
+    const window = createMemoryWindow();
+    const { call, id } = await path(window);
+    await call('edit_path', args(id, { action: 'add_point', point: 0 }));
+    const smooth = await call(
+      'edit_path',
+      args(id, { action: 'smooth', point: 1 }),
+    );
+    expect(smooth.data).toMatchObject({ changed: true, did: 'Smooth point' });
+    const point = () =>
+      (
+        steps(window).find((each) => each.id === id)?.values.path as {
+          points: Record<string, unknown>[];
+        }[]
+      )?.[0]?.points[1];
+    expect(point()).toHaveProperty('in');
+    const corner = await call(
+      'edit_path',
+      args(id, { action: 'corner', point: 1 }),
+    );
+    expect(corner.data).toMatchObject({ did: 'Corner point' });
+    expect(point()).not.toHaveProperty('in');
+  });
+
   test('says when it is not a path, or there is nothing to do', async () => {
     const window = createMemoryWindow();
     const { call, id } = await path(window);
@@ -170,6 +194,97 @@ describe('edit_path', () => {
     await expect(
       call('edit_path', args('nope', { action: 'reverse' })),
     ).rejects.toThrow(/not a path layer/);
+  });
+});
+
+describe('path operations', () => {
+  async function square(
+    call: Awaited<ReturnType<typeof connectAgent>>['call'],
+    values: Record<string, unknown> = {},
+  ) {
+    const added = await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:shape',
+      values: {
+        shape: 'rect',
+        fill: '#ff0000',
+        placement: { x: 0.1, y: 0.1, width: 0.3, height: 0.4, rotation: 0 },
+        ...values,
+      },
+      layerId: null,
+    });
+    return added.data.stepId as string;
+  }
+
+  const ops = (stepId: string, more: Record<string, unknown>) => ({
+    photoId: null,
+    stepId,
+    distance: null,
+    join: null,
+    tolerance: null,
+    ...more,
+  });
+
+  test('outline_stroke makes the outline a filled path above the shape', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const id = await square(call, { stroke: '#0000ff', strokeWidth: 2 });
+    const made = await call('path_ops', ops(id, { action: 'outline_stroke' }));
+    expect(made.data).toMatchObject({ changed: true, did: 'Outline stroke' });
+    const path = steps(window).find((step) => step.id === made.data.stepId);
+    expect(path?.toolId).toBe('layer:path');
+    expect(path?.values.fill).toBe('#0000ff');
+    expect(
+      steps(window).find((step) => step.id === id)?.values.strokeWidth,
+    ).toBe(0);
+  });
+
+  test('offsets, simplifies and smooths, each one change', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const id = await square(call);
+    const grown = await call(
+      'path_ops',
+      ops(id, { action: 'offset', distance: 2, join: 'miter' }),
+    );
+    expect(grown.data).toMatchObject({ changed: true, did: 'Offset path' });
+    const simple = await call('path_ops', ops(id, { action: 'simplify' }));
+    expect(simple.data.changed).toBe(true);
+    // The shape is a path now, under a new id.
+    const smooth = await call(
+      'path_ops',
+      ops(simple.data.stepId, { action: 'smooth' }),
+    );
+    expect(smooth.data).toMatchObject({ changed: true, did: 'Smooth path' });
+    await expect(
+      call('path_ops', ops(id, { action: 'offset' })),
+    ).rejects.toThrow(/needs the distance/);
+  });
+
+  test('says when there is no outline to make a shape of', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const id = await square(call);
+    await expect(
+      call('path_ops', ops(id, { action: 'outline_stroke' })),
+    ).rejects.toThrow(/not a shape or path this works on/);
+  });
+
+  test('combine_shapes divides into pieces, their ids returned', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const red = await square(call);
+    const blue = await square(call, {
+      fill: '#0000ff',
+      placement: { x: 0.2, y: 0.1, width: 0.3, height: 0.4, rotation: 0 },
+    });
+    const made = await call('combine_shapes', {
+      photoId: null,
+      ids: [red, blue],
+      op: 'divide',
+    });
+    expect(made.data).toMatchObject({ changed: true, did: 'Divide shapes' });
+    expect(made.data.stepIds).toHaveLength(3);
   });
 });
 

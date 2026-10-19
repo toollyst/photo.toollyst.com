@@ -57,6 +57,16 @@ export const features: Messages = {
   'Edit points': '점 편집',
   'Adds, moves, removes and joins the path’s points.':
     '패스의 점을 더하고 옮기고 지우고 잇습니다.',
+  'Outline stroke': '윤곽선을 도형으로',
+  'The outline as a filled shape of its own.':
+    '윤곽선을 따로 채운 도형으로 만듭니다.',
+  'Offset path': '패스 이동',
+  'A copy grown or shrunk all round, under it.':
+    '둘레를 키우거나 줄인 사본을 아래에 만듭니다.',
+  Simplify: '단순화',
+  'The same line with fewer points.': '같은 선을 더 적은 점으로 만듭니다.',
+  'Every point smooth, the line flowing through them.':
+    '모든 점을 부드럽게 하여 선이 매끄럽게 지나게 합니다.',
 
   // A layer.
   'The layer and the one under it, as one layer of pixels.':
@@ -95,8 +105,8 @@ export const features: Messages = {
   Arrange: '배치',
   'Lays them out in a grid, a row, a column or a circle.':
     '격자, 가로줄, 세로줄, 원으로 늘어놓습니다.',
-  'Unites, subtracts, intersects or excludes the shapes.':
-    '도형을 합치거나 빼거나 겹친 곳만 남기거나 겹친 곳을 뺍니다.',
+  'Unites, subtracts, intersects or excludes the shapes; divides, trims, merges or crops them.':
+    '도형을 합치거나 빼거나 겹친 곳만 남기거나 겹친 곳을 뺍니다. 나누거나 다듬거나 병합하거나 자를 수도 있습니다.',
   'Merge layers': '레이어 병합',
   'Them all as one layer of pixels.': '모두 픽셀 레이어 하나로 합칩니다.',
 

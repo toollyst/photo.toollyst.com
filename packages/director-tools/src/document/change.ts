@@ -37,7 +37,7 @@ export function changeTools(deps: Editing & UndoHistory): Tool[] {
       name: 'set_values',
       title: 'Change a step’s settings',
       description:
-        'Sets fields of a step already on a photo (get_photo gives ids and values; help("layer:<kind>") its fields). Fields left out keep their value. A layer’s groupId sets the layer’s own opacity, blend, mask and style (help("styles")). props reaches any prop of the step’s engine layer by path ("layer.<prop>"), past what its fields offer. Returns what changed.',
+        'Sets fields of a step already on a photo (get_photo gives ids and values; help("layer:<kind>") its fields). Fields left out keep their value. A layer’s groupId sets the layer’s own opacity, blend, mask and style (help("styles")); a shape’s or path’s outline its ends, corners and arrowheads (help("strokes")). props reaches any prop of the step’s engine layer by path ("layer.<prop>"), past what its fields offer. Returns what changed.',
       scope: 'propose',
       readOnly: false,
       strict: false,

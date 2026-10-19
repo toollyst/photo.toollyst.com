@@ -21,6 +21,7 @@ import {
   tool,
 } from '@photo/director-mcp';
 import {
+  DASH_KEYS,
   getLayerSpec,
   layerSchema,
   layerSpecs,
@@ -97,6 +98,11 @@ const CAPABILITIES: {
     tool: 'set_values',
     names: ['help("styles")'],
   },
+  {
+    what: 'an outline’s ends, corners, dashes, place and arrowheads',
+    tool: 'set_values',
+    names: ['help("strokes")'],
+  },
   { what: 'hide and show', tool: 'set_hidden', names: ['hidden'] },
   { what: 'remove', tool: 'remove' },
   { what: 'move up and down', tool: 'move', names: ['"up"', '"down"'] },
@@ -140,6 +146,23 @@ const CAPABILITIES: {
     what: 'combine shapes',
     tool: 'combine_shapes',
     names: ['"unite"', '"subtract"', '"intersect"', '"exclude"'],
+  },
+  {
+    what: 'the rest of the Pathfinder: pieces of shapes',
+    tool: 'combine_shapes',
+    names: [
+      '"divide"',
+      '"trim"',
+      '"merge"',
+      '"crop"',
+      '"minus_back"',
+      '"outline"',
+    ],
+  },
+  {
+    what: 'outline stroke, offset path, simplify and smooth',
+    tool: 'path_ops',
+    names: ['"outline_stroke"', '"offset"', '"simplify"', '"smooth"'],
   },
   {
     what: 'move, scale and turn several together',
@@ -232,6 +255,8 @@ const CAPABILITIES: {
       '"reverse"',
       '"close"',
       '"open"',
+      '"smooth"',
+      '"corner"',
     ],
   },
   {
@@ -486,18 +511,32 @@ describe('every engine layer', () => {
 
   test('help gives every field of every element', async () => {
     const { help } = await connect(createMemoryWindow());
-    // Where a mask is and a layer's style: named on the page, said on
-    // help("masks") and help("styles").
+    // Where a mask is, a layer's style and an outline's ends, corners and
+    // arrowheads: named on the page, said on help("masks"), help("styles")
+    // and help("strokes").
     const topics = {
       masks: await help('masks'),
       styles: await help('styles'),
+      strokes: await help('strokes'),
     };
+    const STROKES = new Set([
+      ...DASH_KEYS,
+      'cap',
+      'join',
+      'miterLimit',
+      'strokeAlign',
+      'arrowStart',
+      'arrowEnd',
+      'arrowSize',
+    ]);
     const topicOf = (key: string) =>
       key !== 'mask' && key in MASK_PROPS
         ? 'masks'
         : key in STYLE_PROPS
           ? 'styles'
-          : null;
+          : STROKES.has(key)
+            ? 'strokes'
+            : null;
     for (const each of layerTools) {
       const said = await help(each.id);
       expect(said, each.id).toContain(`${each.id} — `);

@@ -191,6 +191,21 @@ export {
   savedMaking,
 } from './making';
 export {
+  isStrokedStep,
+  type MadePiece,
+  type OffsetSettings,
+  offsetEdit,
+  offsetFlow,
+  outlineStrokeEdit,
+  outlineStrokeFlow,
+  pathfinderFlow,
+  replaceWithPieces,
+  reshapedPath,
+  type SimplifySettings,
+  simplifyFlow,
+  smoothFlow,
+} from './path-ops';
+export {
   editPathPoints,
   extendPath,
   joinPaths,

@@ -165,6 +165,31 @@ describe('editing a path layer’s points', () => {
     ).toBeNull();
   });
 
+  it('makes a point smooth or a corner, as the anchor point tool does', () => {
+    const withPoint = settle(
+      photo,
+      editPathPoints(photo, id, {
+        action: 'add_point',
+        subpath: 0,
+        segment: 0,
+        t: 0.5,
+      }) as never,
+    );
+    const smooth = editPathPoints(withPoint, id, {
+      action: 'smooth',
+      subpath: 0,
+      point: 1,
+    });
+    expect(smooth?.label).toBe('Smooth point');
+    const point = pathStepOf(settle(withPoint, smooth as never), id)?.path[0]
+      .points[1];
+    expect(point?.in).toBeTruthy();
+    expect(point?.out).toBeTruthy();
+    expect(
+      editPathPoints(withPoint, id, { action: 'corner', subpath: 0, point: 1 }),
+    ).toBeNull();
+  });
+
   it('carries the path on from an end, growing its box around the new points', () => {
     // The line's end is at the box's bottom right: (0.3, 0.5) of the picture.
     const edit = extendPath(
@@ -313,6 +338,37 @@ describe('importSvgLayers', () => {
       fillEnd: '#fde68a',
       fillStops: [{ at: 50, color: '#f97316' }],
       fillAngle: 90,
+    });
+  });
+
+  it('keeps an outline’s ends, corners and dashes', () => {
+    const lines = readSvg(`<svg width="200" height="100">
+      <path d="M10 10 L190 90" stroke="#000" stroke-width="4" stroke-dasharray="10 5 2"/>
+      <rect x="20" y="20" width="60" height="40" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="bevel"/>
+    </svg>`);
+    const edit = importSvgLayers(EMPTY, lines, { frame: FRAME, name: 'lines' });
+    if (!edit) throw new Error('nothing came in');
+    const [path, rect] = settle(EMPTY, edit).steps.filter(
+      (step) => step.toolId !== BOARD_TOOL,
+    );
+    // SVG's own: flat ends, sharp corners up to 4; an odd list repeats.
+    expect(path?.values).toMatchObject({
+      cap: 'butt',
+      join: 'miter',
+      miterLimit: 4,
+      dash: 'custom',
+      // In % of the shorter side (100 → 500 pixels: ×5, then of 500).
+      dash1: 10,
+      gap1: 5,
+      dash2: 2,
+      gap2: 10,
+      dash3: 5,
+      gap3: 2,
+    });
+    expect(rect?.values).toMatchObject({
+      cap: 'round',
+      join: 'bevel',
+      dash: 'solid',
     });
   });
 

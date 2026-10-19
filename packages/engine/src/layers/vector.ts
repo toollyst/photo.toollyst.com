@@ -1,4 +1,5 @@
-import { dashPattern, type Fill } from '../core/paint-geometry';
+import type { Fill } from '../core/paint-geometry';
+import { MITER_LIMIT } from '../core/stroke-style';
 import type { Placement, Size } from '../core/types';
 import type { PathData } from '../core/vector-path';
 import type { ShapeTracer } from './shape/geometry';
@@ -27,11 +28,21 @@ export type VectorTracer = ShapeTracer & {
 /** An outline drawn along a mark, as the canvas strokes it. */
 export type VectorStroke = {
   color: string;
+  /** How wide it shows, in pixels. */
   width: number;
   /** Dash and gap lengths, in pixels; none for a solid line. */
   dashes?: number[];
-  join?: 'round';
-  cap?: 'round';
+  /** Its corners; sharp (miter) when left out. */
+  join?: 'round' | 'bevel' | 'miter';
+  /** How far a sharp corner may reach, in widths (`MITER_LIMIT` when left out). */
+  miterLimit?: number;
+  /** Its ends; flat (butt) when left out. */
+  cap?: 'round' | 'square';
+  /**
+   * On a closed mark: all inside its fill, or all outside it (drawn twice
+   * as wide, the other half hidden); over the edge when left out.
+   */
+  align?: 'inside' | 'outside';
 };
 
 /** A shadow under a mark, in canvas terms (`shadowBlur`, offsets in pixels). */
@@ -94,23 +105,13 @@ export type LayerOutline = (
   box: Size,
 ) => { path: PathData; fillRule: 'nonzero' | 'evenodd' };
 
+/**
+ * How far past its outline a stroke may reach when drawn inside or outside
+ * (twice as wide): its sharp corners, its ends.
+ */
+export const strokeReach = (stroke: VectorStroke) =>
+  stroke.width *
+  Math.max(2, stroke.join === 'miter' ? (stroke.miterLimit ?? MITER_LIMIT) : 0);
+
 /** Nothing inside: an outline only. */
 export const NO_FILL: Fill = { type: 'none' };
-
-/** A solid, dashed or dotted outline `width` pixels wide (`dashPattern`). */
-export function vectorStroke(
-  color: string,
-  width: number,
-  dash: string,
-  { join, cap }: { join?: 'round'; cap?: 'round' },
-): VectorStroke {
-  const pattern = dashPattern(dash, width);
-  return {
-    color,
-    width,
-    ...(pattern.dashes ? { dashes: pattern.dashes } : {}),
-    ...(join ? { join } : {}),
-    // Dots are round whatever the line's ends.
-    ...(pattern.round || cap ? { cap: 'round' as const } : {}),
-  };
-}

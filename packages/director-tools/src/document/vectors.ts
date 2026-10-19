@@ -1,4 +1,6 @@
-// Vectors as tools: combining shapes, a path's points, Image Trace, and
+// Vectors as tools: combining shapes (and the Pathfinder's pieces), a
+// path's points, Object › Path (outline stroke, offset, simplify, smooth),
+// Image Trace, and
 // SVG drawings brought in as layers (through open_image). Text into shapes
 // is `layer`'s to_path (layer.ts).
 // Edits go to the window as every other edit does; opening an SVG as a new
@@ -14,19 +16,29 @@ import {
   combineFlow,
   type Edit,
   editPathPoints,
+  type Flow,
+  type FlowProblem,
   importSvgLayers,
   isFlowProblem,
   joinPaths,
+  offsetFlow,
+  outlineStrokeFlow,
   type PathPointEdit,
   type PhotoDocument,
+  pathfinderFlow,
   pathStepOf,
+  simplifyFlow,
+  smoothFlow,
   traceFlow,
 } from '@photo/doc';
 import {
+  LINE_JOINS,
   MAX_TRACE_COLORS,
   MIN_TRACE_COLORS,
   PATH_OPS,
+  PATHFINDER_OPS,
   type PathEnd,
+  type PathfinderOp,
   readSvg,
   TRACE_PRESETS,
 } from '@photo/engine';
@@ -45,11 +57,32 @@ function endOf(count: number | undefined, point: number): PathEnd | null {
 
 /** The point an action needs; 0 for the ones that need none. */
 function needPointIf(action: string, point: number | null): number {
-  if (['add_point', 'delete_point', 'cut'].includes(action)) {
+  if (
+    ['add_point', 'delete_point', 'cut', 'smooth', 'corner'].includes(action)
+  ) {
     if (point === null) throw new Error(`${action} needs the point.`);
     return point;
   }
   return 0;
+}
+
+const COMBINE_OPS = [...PATH_OPS, ...PATHFINDER_OPS] as const;
+
+const isPathfinder = (op: string): op is PathfinderOp =>
+  (PATHFINDER_OPS as readonly string[]).includes(op);
+
+/** A path operation's problem in the agent's words. */
+function pathProblem(stepId: string, problem: FlowProblem): string {
+  switch (problem.problem) {
+    case 'nothing':
+      return `${stepId} is not a shape or path this works on (outline_stroke needs an outline; offset a distance). get_photo shows the steps.`;
+    case 'empty':
+      return 'Nothing would be left of it, so nothing changed.';
+    case 'too-long':
+      return 'It would have more points than one path holds.';
+    default:
+      return 'It could not be done.';
+  }
 }
 
 /**
@@ -104,7 +137,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'combine_shapes',
       title: 'Combine shapes',
       description:
-        'Makes one path of two or more filled shapes and paths, as Illustrator’s Pathfinder: "unite" joins them, "subtract" takes the ones in front away from the bottom one, "intersect" keeps where all overlap, "exclude" keeps where only one is. The path takes the bottom one’s place and style; the others go. A layer’s groupId stands for what is on it; lines, hidden and locked ones are left out. Returns the path’s stepId.',
+        'Illustrator’s Pathfinder on two or more filled shapes and paths. One path in the bottom one’s place and style: "unite" joins them, "subtract" takes the ones in front away from the bottom one, "intersect" keeps where all overlap, "exclude" keeps where only one is (returns stepId). Pieces on the bottom one’s layer (returns stepIds): "divide" every face in the color of the one on top there, "trim" the visible parts without outlines, "merge" trim joining touching ones of a color, "crop" the parts inside the front one, "minus_back" the front one less those behind, "outline" each face’s edges as thin lines. The others go. A layer’s groupId stands for what is on it; lines, hidden and locked ones are left out.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -119,17 +152,15 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             )
             .min(2)
             .describe('The shapes and paths to combine.'),
-          op: z.enum(PATH_OPS).describe('How to combine them.'),
+          op: z.enum(COMBINE_OPS).describe('How to combine them.'),
         })
         .describe('The shapes, and how to combine them.'),
       run: async ({ photoId, ids, op }, context) => {
         const { photo } = photoOf(deps, context, photoId);
-        const flow = await combineFlow(
-          photo.document,
-          ids,
-          op,
-          deps.ports(context, photo.id),
-        );
+        const ports = deps.ports(context, photo.id);
+        const flow: Flow<string | string[]> = isPathfinder(op)
+          ? await pathfinderFlow(photo.document, ids, op, ports)
+          : await combineFlow(photo.document, ids, op, ports);
         if (isFlowProblem(flow) && flow.problem === 'empty') {
           return jsonResult({
             changed: false,
@@ -141,6 +172,76 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
           flow,
           (problem) =>
             `Combining takes two or more filled shapes or paths that are shown and not locked; ${problem.problem === 'too-few' ? problem.count : 0} of these are.`,
+        );
+        return edit(context, photo.id, ready.make, (after, made) =>
+          Array.isArray(made.result)
+            ? { stepIds: made.result }
+            : added(after, { ...made, result: made.result }),
+        );
+      },
+    }),
+    tool({
+      name: 'path_ops',
+      title: 'Path operations',
+      description:
+        'Illustrator’s Object › Path on one shape or path: "outline_stroke" makes its outline (ends, corners, dashes, arrowheads) a filled path of its own above it, the shape keeping its fill (an unfilled one is replaced); "offset" a copy grown (distance > 0) or shrunk all round, under it; "simplify" refits it with fewer points within the tolerance; "smooth" makes every point smooth. A shape becomes a path in its box. Returns the path’s stepId.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          stepId: z.string().min(1).describe('A shape or path layer.'),
+          action: z
+            .enum(['outline_stroke', 'offset', 'simplify', 'smooth'])
+            .describe('What to do.'),
+          distance: z
+            .number()
+            .min(-50)
+            .max(50)
+            .nullable()
+            .describe('offset: % of the shorter side, < 0 shrinks.'),
+          join: z
+            .enum(LINE_JOINS)
+            .nullable()
+            .describe('offset: the corners; null: round.'),
+          tolerance: z
+            .number()
+            .min(0.01)
+            .max(10)
+            .nullable()
+            .describe('simplify: % of the shorter side; null: 0.2.'),
+        })
+        .describe('The shape, and what to do.'),
+      run: async (
+        { photoId, stepId, action, distance, join, tolerance },
+        context,
+      ) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const ports = deps.ports(context, photo.id);
+        const document = photo.document;
+        let flow: Flow<string>;
+        if (action === 'outline_stroke') {
+          flow = await outlineStrokeFlow(document, stepId, ports);
+        } else if (action === 'offset') {
+          if (distance === null) throw new Error('offset needs the distance.');
+          flow = await offsetFlow(
+            document,
+            stepId,
+            { distance, join: join ?? 'round' },
+            ports,
+          );
+        } else if (action === 'simplify') {
+          flow = await simplifyFlow(
+            document,
+            stepId,
+            { tolerance: tolerance ?? 0.2 },
+            ports,
+          );
+        } else {
+          flow = await smoothFlow(document, stepId, ports);
+        }
+        const ready = preparedOr(flow, (problem) =>
+          pathProblem(stepId, problem),
         );
         return edit(context, photo.id, ready.make, added);
       },
@@ -209,7 +310,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'edit_path',
       title: 'Edit path points',
       description:
-        'A path layer’s points (get_photo with its stepId lists them): add_point, delete_point, cut there, join an open end to `with`’s, reverse, close, open.',
+        'A path layer’s points (get_photo with its stepId lists them): add_point, delete_point, cut there, join an open end to `with`’s, reverse, close, open; smooth a point (its handles in one line) or make it a corner (no handles).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -225,6 +326,8 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
               'reverse',
               'close',
               'open',
+              'smooth',
+              'corner',
             ])
             .describe('What to do.'),
           subpath: z
@@ -274,7 +377,10 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
                     segment: Math.floor(at),
                     t: at - Math.floor(at) || 0.5,
                   }
-                : action === 'delete_point' || action === 'cut'
+                : action === 'delete_point' ||
+                    action === 'cut' ||
+                    action === 'smooth' ||
+                    action === 'corner'
                   ? { action, subpath: s, point: Math.floor(at) }
                   : action === 'reverse'
                     ? { action, subpath: subpath === null ? null : s }

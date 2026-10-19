@@ -18,9 +18,11 @@ import {
   getFeature,
   isLiquifyStep,
   LIQUIFY_TOOL,
+  type OffsetSettings,
   type PathPointEdit,
   removeArtboard,
   resizeCanvas,
+  type SimplifySettings,
   skewSteps,
   type TraceRequest,
   warpStep,
@@ -30,6 +32,7 @@ import {
   type Artboard,
   type FormValues,
   layerKindOf,
+  type PathfinderOp,
   type PathOp,
   type PathPoint,
   type Stroke,
@@ -62,6 +65,10 @@ import {
   convertSelectedToPath,
   convertTextToShapes,
   editPath,
+  offsetShape,
+  outlineStroke,
+  simplifyShape,
+  smoothShape,
 } from '../../../features/combine-shapes';
 import {
   downloadAllPhotos,
@@ -140,6 +147,10 @@ export type FeatureInputs = {
   'text-to-shapes': undefined;
   'to-path': undefined;
   'edit-points': { edit: PathPointEdit };
+  'outline-stroke': undefined;
+  'offset-path': OffsetSettings;
+  'simplify-path': SimplifySettings;
+  'smooth-path': undefined;
   'merge-down': undefined;
   rasterize: undefined;
   /** The layer it shows through (a step, or a layer's group id). */
@@ -156,7 +167,7 @@ export type FeatureInputs = {
   deselect: undefined;
   align: { how: Alignment };
   arrange: { how: Arrangement; options?: ArrangeOptions };
-  combine: { op: PathOp };
+  combine: { op: PathOp | PathfinderOp };
   merge: undefined;
   'copy-to-all': undefined;
   'export-all': { saveFor?: SaveFor } | undefined;
@@ -279,6 +290,14 @@ const RUNNERS: Runners = {
   },
   'edit-points': (context, { edit: change }) =>
     editPath(context.photo.id, stepOf(context, 'shape'), change),
+  'outline-stroke': (context) =>
+    outlineStroke(context.photo.id, stepOf(context, 'shape')),
+  'offset-path': (context, settings) =>
+    offsetShape(context.photo.id, settings, stepOf(context, 'shape')),
+  'simplify-path': (context, settings) =>
+    simplifyShape(context.photo.id, settings, stepOf(context, 'shape')),
+  'smooth-path': (context) =>
+    smoothShape(context.photo.id, stepOf(context, 'shape')),
   'merge-down': (context) =>
     bakeLayers(context.photo.id, { kind: 'merge', ids: [layerOf(context)] }),
   rasterize: (context) =>

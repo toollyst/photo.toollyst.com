@@ -1,13 +1,9 @@
 import { placementBox } from '../../core/geometry';
 import { fillOf } from '../../core/paint-geometry';
-import { type PathData, tracePath } from '../../core/vector-path';
+import { mapPath, type PathData, tracePath } from '../../core/vector-path';
 import type { PropsOf } from '../../schema';
-import {
-  type LayerOutline,
-  NO_FILL,
-  type VectorLayer,
-  vectorStroke,
-} from '../vector';
+import { strokedMarks } from '../stroke';
+import { type LayerOutline, NO_FILL, type VectorLayer } from '../vector';
 import type { path } from './spec';
 
 type Props = PropsOf<typeof path.props>;
@@ -22,31 +18,25 @@ export const pathVector: VectorLayer = {
     const box = placementBox(props.placement, image);
     const w = box.width;
     const h = box.height;
-    const line =
-      (props.strokeWidth / 100) * Math.min(image.width, image.height);
+    const short = Math.min(image.width, image.height);
+    // 0–1 in the box to pixels around its centre.
+    const drawn = mapPath(props.path, (point) => ({
+      x: (point.x - 0.5) * w,
+      y: (point.y - 0.5) * h,
+    }));
     // Only closed shapes fill; an open line is drawn by its outline.
     const closed = props.path.some((subpath) => subpath.closed);
     return {
       place: { placement: props.placement, cx: box.cx, cy: box.cy },
-      marks: [
-        {
-          trace: (to) =>
-            tracePath(to, props.path, (point) => ({
-              x: (point.x - 0.5) * w,
-              y: (point.y - 0.5) * h,
-            })),
-          fill: closed ? fillOf(props, w, h) : NO_FILL,
-          fillRule: fillRuleOf(props),
-          ...(line > 0
-            ? {
-                stroke: vectorStroke(props.stroke, line, props.dash, {
-                  join: 'round',
-                  cap: 'round',
-                }),
-              }
-            : {}),
-        },
-      ],
+      marks: strokedMarks(props, {
+        path: drawn,
+        trace: (to) => tracePath(to, drawn, (point) => point),
+        fill: closed ? fillOf(props, w, h) : NO_FILL,
+        fillRule: fillRuleOf(props),
+        width: (props.strokeWidth / 100) * short,
+        short,
+        corners: true,
+      }),
     };
   },
 };

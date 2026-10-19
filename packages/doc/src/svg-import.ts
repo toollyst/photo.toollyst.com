@@ -1,4 +1,5 @@
 import {
+  DASH_KEYS,
   type FormValues,
   GOOGLE_FONTS,
   mapPath,
@@ -167,10 +168,27 @@ function strokeValues(
 ): FormValues {
   const paint = item.stroke;
   if (!paint || item.strokeWidth <= 0) return { strokeWidth: 0 };
+  // Its own dashes, up to the three pairs a layer holds, in % of the short side.
+  const lengths = item.dashes
+    .slice(0, DASH_KEYS.length)
+    .map((n) => clamp(((n * scale) / short) * 100, 0, 20));
   return {
     strokeWidth: clamp(((item.strokeWidth * scale) / short) * 100, 0.01, 10),
     stroke: paint.kind === 'color' ? paint.color : paint.from,
-    dash: item.dash,
+    cap: item.cap,
+    join: item.join,
+    miterLimit: item.miterLimit,
+    ...(lengths.length
+      ? {
+          dash: 'custom',
+          ...Object.fromEntries(
+            DASH_KEYS.map((key, i) => [
+              key,
+              Math.round((lengths[i] ?? 0) * 100) / 100,
+            ]),
+          ),
+        }
+      : { dash: item.dash }),
   };
 }
 

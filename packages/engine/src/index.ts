@@ -97,15 +97,25 @@ export {
   reverseSubpath,
   segmentCount,
   segmentOf,
+  setPointSmooth,
   setSubpathClosed,
   splitCubic,
 } from './core/path-edit';
 export {
   combinePaths,
+  type OffsetJoin,
   type Outline,
+  offsetPath,
+  outlineStroke,
   PATH_OPS,
+  PATHFINDER_OPS,
   type Paper,
+  type PathfinderOp,
   type PathOp,
+  type PathPiece,
+  pathfinder,
+  simplifyPath,
+  smoothPath,
 } from './core/path-ops';
 export {
   artboardPieces,
@@ -156,6 +166,17 @@ export {
   LIQUIFY_MODES,
   normalizeStroke,
 } from './core/stroke';
+export {
+  ARROWHEADS,
+  type Arrowhead,
+  LINE_CAPS,
+  LINE_JOINS,
+  type LineCap,
+  type LineJoin,
+  MITER_LIMIT,
+  STROKE_ALIGNS,
+  type StrokeAlign,
+} from './core/stroke-style';
 export {
   fillText,
   plainText,
@@ -251,6 +272,7 @@ export {
 export { REGION_PROPS } from './layers/region';
 export { type ResizeProps, resizeTarget } from './layers/resize/spec';
 export { shapePath } from './layers/shape/to-path';
+export { DASH_KEYS } from './layers/stroke';
 export {
   type BevelStyle,
   blendIfOf,
@@ -407,3 +429,4 @@ export {
   type TracePreset,
   type TraceSettings,
 } from './trace/settings';
+export { layerStrokeOutline } from './vector/outline-stroke';

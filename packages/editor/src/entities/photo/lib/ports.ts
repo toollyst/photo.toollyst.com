@@ -66,7 +66,7 @@ export async function areaPixels(
 
 /**
  * What this window does for an edit of a photo (doc's flows):
- * paper.js from the CDN to combine outlines, a font's files for letters,
+ * paper.js from the CDN to combine and reshape outlines, a font's files for letters,
  * the render worker to draw pixels on the photo as it is computed now (and
  * to trace them), the face model on the picture under the layers (or on
  * the photo as opened). The editor's features and the agent's tools
@@ -80,6 +80,7 @@ export function photoPorts(photoId: string): PhotoPorts {
     frame: layerFrame(photo),
     combine: async (op, outlines) =>
       combinePaths(await loadPaper(), op, outlines),
+    paper: loadPaper,
     // The font's files load when first needed.
     outlineText: (props, frame) => outlineText(props, frame),
     async bake(plan) {

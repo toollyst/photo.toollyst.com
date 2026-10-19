@@ -84,6 +84,10 @@ export {
   convertTextToShapes,
   editPath,
   joinPathLayers,
+  offsetShape,
+  outlineStroke,
+  simplifyShape,
+  smoothShape,
 } from './features/combine-shapes';
 export {
   ImageStage,

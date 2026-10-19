@@ -11,6 +11,7 @@ import {
   openEnds,
   reversePath,
   segmentOf,
+  setPointSmooth,
   setSubpathClosed,
 } from '../../src/core/path-edit';
 import type { PathData, PathXY } from '../../src/core/vector-path';
@@ -243,5 +244,42 @@ describe('joining, reversing, closing', () => {
     ) as PathData;
     expect(before[0].closed).toBe(true);
     expect(before[0].points.at(-1)).toEqual({ x: -1, y: 0 });
+  });
+
+  it('makes a point a corner, and smooth again with its handles in one line', () => {
+    const corner = setPointSmooth(S, 0, 1, false) as PathData;
+    expect(corner[0].points[1]).toEqual({ x: 0.5, y: 0.5 });
+    expect(setPointSmooth(corner, 0, 1, false)).toBeNull();
+    // From the point before to the point after, a third of the way each side.
+    const smooth = setPointSmooth(corner, 0, 1, true) as PathData;
+    const { in: handleIn, out } = smooth[0].points[1];
+    expect(handleIn?.x).toBeCloseTo(
+      0.5 - (Math.SQRT1_2 * Math.SQRT2 * 0.5) / 3,
+    );
+    expect(handleIn?.y).toBeCloseTo(handleIn?.x ?? 0);
+    expect(out?.x).toBeCloseTo(1 - (handleIn?.x ?? 0));
+    // Already smooth: nothing to do; an open end can't be.
+    expect(setPointSmooth(S, 0, 1, true)).toBeNull();
+    expect(setPointSmooth(S, 0, 0, true)).toBeNull();
+  });
+
+  it('turns a kinked point’s handles into one line, keeping their lengths', () => {
+    const kinked: PathData = [
+      {
+        closed: true,
+        points: [
+          { x: 0, y: 0, in: { x: -1, y: 0 }, out: { x: 0, y: 2 } },
+          { x: 3, y: 0 },
+          { x: 0, y: 3 },
+        ],
+      },
+    ];
+    const made = setPointSmooth(kinked, 0, 0, true) as PathData;
+    const { in: handleIn, out } = made[0].points[0];
+    const d = { x: 1 / Math.SQRT2, y: 1 / Math.SQRT2 };
+    expect(handleIn?.x).toBeCloseTo(-d.x);
+    expect(handleIn?.y).toBeCloseTo(-d.y);
+    expect(out?.x).toBeCloseTo(2 * d.x);
+    expect(out?.y).toBeCloseTo(2 * d.y);
   });
 });

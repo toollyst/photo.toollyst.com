@@ -1,8 +1,14 @@
 import { type Fill, paintStops } from '../core/paint-geometry';
 import { placementLinear } from '../core/placement';
+import { MITER_LIMIT } from '../core/stroke-style';
 import type { Rect, Size } from '../core/types';
 import { tracePath } from '../core/vector-path';
-import type { VectorDrawing, VectorMark, VectorStroke } from '../layers/vector';
+import {
+  strokeReach,
+  type VectorDrawing,
+  type VectorMark,
+  type VectorStroke,
+} from '../layers/vector';
 import {
   PdfFile,
   PdfResources,
@@ -10,6 +16,7 @@ import {
   pdfNumber,
   photoPageScale,
 } from '../render/export/pdf-file';
+
 import type { DrawnPart, LayerDrawing } from '../vector/drawing';
 import { PdfPathWriter } from './path-writer';
 
@@ -53,15 +60,26 @@ export function pdfWrites(part: DrawnPart): boolean {
   return ![...part.layers, ...clip].some(drawsWithShadow);
 }
 
-/** An outline's width, dashes, join, cap and color, as the canvas strokes it. */
-function strokeState(stroke: VectorStroke): string | null {
+const JOINS = { miter: 0, round: 1, bevel: 2 } as const;
+const CAPS = { round: 1, square: 2 } as const;
+
+/**
+ * An outline's width (its own unless given), dashes, join, cap and color,
+ * as the canvas strokes it.
+ */
+function strokeState(
+  stroke: VectorStroke,
+  width = stroke.width,
+): string | null {
   const rgb = pdfRgb(stroke.color);
   if (!rgb) return null;
   // A dot's near-zero dash would round to none.
   const dashes = (stroke.dashes ?? [])
     .map((value) => (value < 0.01 ? String(value) : n(value)))
     .join(' ');
-  return `${n(stroke.width)} w ${stroke.join === 'round' ? 1 : 0} j ${stroke.cap === 'round' ? 1 : 0} J [${dashes}] 0 d ${rgb} RG`;
+  const limit =
+    stroke.join === 'miter' ? ` ${n(stroke.miterLimit ?? MITER_LIMIT)} M` : '';
+  return `${n(width)} w ${JOINS[stroke.join ?? 'miter']} j${limit} ${stroke.cap ? CAPS[stroke.cap] : 0} J [${dashes}] 0 d ${rgb} RG`;
 }
 
 type Gradient = Extract<Fill, { type: 'linear' | 'radial' }>;
@@ -208,20 +226,63 @@ export class PdfVectors {
     if (!bounds) return '';
     const path = writer.ops;
     const evenOdd = mark.fillRule === 'evenodd';
-    const stroke = mark.stroke ? strokeState(mark.stroke) : null;
+    const aligned = mark.stroke?.align ? mark.stroke : null;
+    const stroke = mark.stroke && !aligned ? strokeState(mark.stroke) : null;
     const { fill } = mark;
     const color = fill.type === 'color' ? pdfRgb(fill.color) : null;
+    const out: string[] = [];
     if (color) {
       // Filled, then outlined over it, in one go.
       const paint = stroke ? (evenOdd ? 'B*' : 'B') : evenOdd ? 'f*' : 'f';
-      return `q ${color} rg${stroke ? ` ${stroke}` : ''}\n${path}\n${paint} Q`;
+      out.push(
+        `q ${color} rg${stroke ? ` ${stroke}` : ''}\n${path}\n${paint} Q`,
+      );
+    } else {
+      if (fill.type === 'linear' || fill.type === 'radial') {
+        out.push(this.gradient(fill, path, bounds, evenOdd));
+      }
+      if (stroke) out.push(`q ${stroke}\n${path}\nS Q`);
     }
-    const out: string[] = [];
-    if (fill.type === 'linear' || fill.type === 'radial') {
-      out.push(this.gradient(fill, path, bounds, evenOdd));
-    }
-    if (stroke) out.push(`q ${stroke}\n${path}\nS Q`);
+    if (aligned) out.push(this.alignedStroke(aligned, path, bounds, evenOdd));
     return out.join('\n');
+  }
+
+  /**
+   * A stroke inside or outside its path (traced already): twice as wide,
+   * clipped to the fill, or through a soft mask of all but the fill.
+   */
+  private alignedStroke(
+    stroke: VectorStroke,
+    path: string,
+    bounds: Bounds,
+    evenOdd: boolean,
+  ) {
+    const wide = strokeState(stroke, stroke.width * 2);
+    if (!wide) return '';
+    if (stroke.align === 'inside') {
+      return `q\n${path}\n${evenOdd ? 'W*' : 'W'} n ${wide}\n${path}\nS Q`;
+    }
+    const reach = strokeReach(stroke);
+    const grown = {
+      left: bounds.left - reach,
+      top: bounds.top - reach,
+      right: bounds.right + reach,
+      bottom: bounds.bottom + reach,
+    };
+    const all = [
+      grown.left,
+      grown.top,
+      grown.right - grown.left,
+      grown.bottom - grown.top,
+    ]
+      .map(n)
+      .join(' ');
+    const mask = this.softMask(
+      `1 g ${all} re f 0 g\n${path}\n${evenOdd ? 'f*' : 'f'}`,
+      grown,
+      'Luminosity',
+    );
+    return `q ${mask} gs ${wide}\n${path}\nS Q`;
   }
 
   /** A drawing's marks, in its box: mirrored, slanted and turned with it. */

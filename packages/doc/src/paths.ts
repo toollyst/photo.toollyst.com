@@ -32,7 +32,7 @@ const outlineFor = (step: Step) =>
   getLayerSpec(layerKindOf(step.toolId) ?? '')?.outline;
 
 /** An outlined step's first layer props, every one filled in. */
-function propsOf(step: Step): Record<string, unknown> | null {
+export function propsOf(step: Step): Record<string, unknown> | null {
   if (!outlineFor(step)) return null;
   const tool = getTool(step.toolId);
   const [layer] = tool ? materialize(tool, step) : [];
@@ -43,7 +43,7 @@ function propsOf(step: Step): Record<string, unknown> | null {
  * The step's outline in 0–1 units of its box (its kind's `outline`), how
  * it fills, and the box.
  */
-function outlineOf(step: Step, frame: Size) {
+export function outlineOf(step: Step, frame: Size) {
   const outline = outlineFor(step);
   const props = propsOf(step);
   if (!outline || !props) return null;
@@ -73,7 +73,7 @@ export function isCombinable(step: Step | undefined): step is Step {
  * A path step's values from a shape's or path's props: the fill and
  * outline both draw, and how it mixes.
  */
-function pathValues(
+export function pathValues(
   props: Record<string, unknown>,
   path: PathData,
   placement: Placement,
