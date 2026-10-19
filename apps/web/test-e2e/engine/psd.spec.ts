@@ -298,6 +298,7 @@ test('saved selections go out as alpha channels and come back as selections', as
     colors: null,
     strokes: null,
     channel: null,
+    mask: null,
   };
   await callTool(
     page,

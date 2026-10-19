@@ -91,6 +91,7 @@ test('a selection defined as a pattern repeats across a new pattern fill', async
     colors: null,
     strokes: null,
     channel: null,
+    mask: null,
   });
   const { stepId } = await call(page, 'define_pattern', {
     photoId: null,
