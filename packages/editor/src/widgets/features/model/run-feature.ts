@@ -13,6 +13,7 @@ import {
   applyGraphicStyle,
   arrangeSteps,
   attachToPlane,
+  type BlobInput,
   breakInstance,
   type CompUses,
   canvasSize,
@@ -22,6 +23,7 @@ import {
   defineGraphicStyle,
   distortStep,
   type EffectsChange,
+  type EraseInput,
   editArtboard,
   expandLivePaint,
   type FaceSettings,
@@ -43,6 +45,7 @@ import {
   normalizeExportSettings,
   type OffsetSettings,
   type PathPointEdit,
+  type PencilInput,
   type PerspectiveChange,
   type PlanePlacement,
   paintFace,
@@ -118,7 +121,10 @@ import {
   combineShapes,
   convertSelectedToPath,
   convertTextToShapes,
+  drawBlob,
+  drawPencil,
   editPath,
+  eraseShapes,
   expandShape,
   offsetShape,
   outlineStroke,
@@ -285,6 +291,9 @@ export type FeatureInputs = {
     | { define: true; id?: string; name?: string }
     | { apply: string; merge?: boolean }
     | { unlink: true };
+  pencil: PencilInput;
+  'blob-brush': BlobInput;
+  'erase-shapes': EraseInput;
   'fill-area': { color: string };
   'delete-area': undefined;
   'mask-from-area': undefined;
@@ -586,6 +595,9 @@ const RUNNERS: Runners = {
           : unlinkGraphicStyle(now, ids),
     );
   },
+  pencil: ({ photo }, input) => drawPencil(photo.id, input),
+  'blob-brush': ({ photo }, input) => drawBlob(photo.id, input),
+  'erase-shapes': ({ photo }, input) => eraseShapes(photo.id, input),
   'fill-area': ({ photo }, { color }) => fillSelection(photo.id, color),
   'delete-area': (context) => {
     const step = context.targets.layer?.stepId;

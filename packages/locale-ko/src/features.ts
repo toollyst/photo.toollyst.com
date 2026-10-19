@@ -180,6 +180,15 @@ export const features: Messages = {
   'Every open photo’s file, in one ZIP.': '열린 모든 사진의 파일을 ZIP 하나로.',
   'Export with settings': '설정으로 내보내기',
   'Graphic style': '그래픽 스타일',
+  Pencil: '연필',
+  'A line drawn by hand, made a path of a few smooth curves; closed when it ends where it began.':
+    '손으로 그린 선을 부드러운 곡선 몇 개의 패스로 만듭니다. 시작한 곳에서 끝나면 닫힙니다.',
+  'Blob brush': '물방울 브러시',
+  'Paints filled shapes that join with the shapes of the same color they touch.':
+    '칠한 곳이 채워진 모양이 되고, 닿은 같은 색 모양과 하나로 합쳐집니다.',
+  'Eraser on shapes': '모양 지우개',
+  'Cuts a stroke out of the filled shapes and paths it crosses.':
+    '지나간 곳을 채워진 모양과 패스에서 잘라 냅니다.',
   'Keeps its look by name, or puts a kept look on it; what follows a look changes when the look is redefined.':
     '모양새를 이름으로 저장하거나 저장한 모양새를 입힙니다. 모양새를 다시 정의하면 그것을 따르는 것도 같이 바뀝니다.',
   'Chosen photos as files made the same way: size, sharpening, a watermark, file names and metadata, or a preset.':

@@ -225,6 +225,32 @@ const placed = (photo: PhotoDocument, targets: FeatureTargets) =>
 const EDITS: readonly Feature[] = [
   // The photo.
   {
+    id: 'pencil',
+    name: 'Pencil',
+    description:
+      'A line drawn by hand, made a path of a few smooth curves; closed when it ends where it began.',
+    on: 'photo',
+    group: 'add',
+    use: 'brush',
+  },
+  {
+    id: 'blob-brush',
+    name: 'Blob brush',
+    description:
+      'Paints filled shapes that join with the shapes of the same color they touch.',
+    on: 'photo',
+    group: 'add',
+    use: 'brush',
+  },
+  {
+    id: 'erase-shapes',
+    name: 'Eraser on shapes',
+    description: 'Cuts a stroke out of the filled shapes and paths it crosses.',
+    on: 'photo',
+    group: 'add',
+    use: 'brush',
+  },
+  {
     id: 'stamp',
     name: 'Stamp visible',
     description: 'Everything that shows, as pixels on a new layer on top.',

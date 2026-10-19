@@ -262,6 +262,15 @@ export {
   toPathFlow,
 } from './flows';
 export {
+  type BlobInput,
+  blobBrushFlow,
+  type EraseInput,
+  eraseShapesFlow,
+  type Freehand,
+  type PencilInput,
+  pencilFlow,
+} from './freehand';
+export {
   addMeshLines,
   changeMeshPoint,
   createGradientMesh,
