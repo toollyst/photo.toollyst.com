@@ -112,6 +112,16 @@ const CAPABILITIES: {
     names: ['stepIds'],
   },
   {
+    what: 'put layers in a layer, in a layer given (layers in layers)',
+    tool: 'group_into_layer',
+    names: ['layerId'],
+  },
+  {
+    what: 'move a step or a layer into a layer, or out of every layer',
+    tool: 'move_into_layer',
+    names: ['layerId'],
+  },
+  {
     what: 'what a layer’s menu does to one step or group',
     tool: 'layer',
     names: [

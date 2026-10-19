@@ -2,7 +2,14 @@
 // the one given. It goes on top unless told where, as an agent means it.
 
 import { type Tool, tool } from '@photo/director-mcp';
-import { addLayer, addStrokes, type PhotoDocument } from '@photo/doc';
+import {
+  addBoard,
+  addLayer,
+  addStrokes,
+  BOARD_TOOL,
+  nextLayerName,
+  type PhotoDocument,
+} from '@photo/doc';
 import { type FormValues, normalizeStroke, type Stroke } from '@photo/engine';
 import { layerMenu } from '@photo/engine-tools';
 import { z } from 'zod';
@@ -31,7 +38,7 @@ export function addTools(deps: Editing): Tool[] {
       name: 'add_layer',
       title: 'Add an element on a layer',
       description:
-        'Adds an element (help("elements"): text, a shape, a fill, an image, an adjustment …) by hand, as in Photoshop. Text, shapes, fills and images go on a layer: the one given, or a new one of their own. Adjustments and effects change everything under them unless put on a layer. "layer:board" adds an empty layer. Returns its stepId, its layerId and what changed.',
+        'Adds an element (help("elements"): text, a shape, a fill, an image, an adjustment …) by hand, as in Photoshop. Text, shapes, fills and images go on a layer: the one given, or a new one of their own. Adjustments and effects change everything under them unless put on a layer. "layer:board" adds an empty layer (with layerId, a layer in that layer). Returns its stepId, its layerId and what changed.',
       scope: 'propose',
       readOnly: false,
       strict: false,
@@ -73,11 +80,19 @@ export function addTools(deps: Editing): Tool[] {
           context,
           photoId,
           (photo, others) =>
-            addLayer(
-              layerId ? onLayer(photo, layerId) : unselected(photo),
-              { toolId, values: given, name: item?.name ?? found.name },
-              others,
-            ),
+            // An empty layer on a layer is a layer in it, on top.
+            toolId === BOARD_TOOL && layerId
+              ? addBoard(onLayer(photo, layerId), {
+                  name: nextLayerName(photo),
+                  values: given,
+                  others,
+                  parent: layerId,
+                })
+              : addLayer(
+                  layerId ? onLayer(photo, layerId) : unselected(photo),
+                  { toolId, values: given, name: item?.name ?? found.name },
+                  others,
+                ),
           added,
         );
       },

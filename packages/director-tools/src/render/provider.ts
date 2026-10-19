@@ -5,6 +5,7 @@
 
 import { type Provider, type ToolContext, tool } from '@photo/director-mcp';
 import {
+  inGroup,
   type PhotoDocument,
   type PictureAspect,
   placedItems,
@@ -117,7 +118,7 @@ function regionOf(
   pictureAspect: PictureAspect,
 ): Rect {
   const items = placedItems(document, frame, pictureAspect).filter(
-    ({ step }) => step.id === id || step?.groupId === id,
+    ({ step }) => step.id === id || inGroup(document, step, id),
   );
   if (!items.length) {
     throw new Error(

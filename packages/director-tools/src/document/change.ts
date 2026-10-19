@@ -1,6 +1,6 @@
 // Changing what is on a photo: a step's values and props, hiding,
-// removing, moving, putting steps on one layer, copying a photo's layers
-// to the others, and undo.
+// removing, moving (into and out of layers too), putting steps and layers
+// on one layer, copying a photo's layers to the others, and undo.
 
 import {
   type JsonObject,
@@ -10,10 +10,12 @@ import {
 } from '@photo/director-mcp';
 import {
   BOARD_TOOL,
+  chained,
   copySteps,
   editStepProps,
   groupIntoBoard,
   moveGroup,
+  moveIntoBoard,
   moveStep,
   removeGroup,
   removeStep,
@@ -31,6 +33,17 @@ import type { Editing, UndoHistory } from './deps';
 import { editHelpers } from './hand-over';
 import { find, PhotoId, photoOf } from './target';
 import { checked, checkedProps, toolOf, Values } from './values';
+
+/** The layer an edit just made and selected (its own step): its groupId. */
+function madeLayer(photo: {
+  steps: { id: string; groupId?: string }[];
+  selection: { kind: string; stepId?: string };
+}): string | undefined {
+  const { selection } = photo;
+  return selection.kind === 'step'
+    ? photo.steps.find((step) => step.id === selection.stepId)?.groupId
+    : undefined;
+}
 
 export function changeTools(deps: Editing & UndoHistory): Tool[] {
   const { edit } = editHelpers(deps);
@@ -172,39 +185,90 @@ export function changeTools(deps: Editing & UndoHistory): Tool[] {
     }),
     tool({
       name: 'group_into_layer',
-      title: 'Put steps on one layer',
+      title: 'Put steps and layers on one layer',
       description:
-        'Puts steps together on a new layer, where the topmost of them was, so they move, hide, blend and mask as one. Returns the layer’s groupId.',
+        'Puts steps, and whole layers (groupIds: each goes in as a layer in it, as Photoshop’s groups in groups), together on a new layer where the topmost of them was, in the layer that one was in, so they move, hide, blend and mask as one. Returns the layer’s groupId.',
       scope: 'propose',
       readOnly: false,
       input: z
         .object({
           photoId: PhotoId,
           stepIds: z
-            .array(z.string().min(1).describe('Id of a step, from get_photo.'))
+            .array(
+              z
+                .string()
+                .min(1)
+                .describe(
+                  'Id of a step, or a layer’s groupId, from get_photo.',
+                ),
+            )
             .min(1)
-            .describe('The steps to put together.'),
+            .describe('What to put together.'),
           name: z
             .string()
             .min(1)
             .max(80)
             .describe('A name for the layer, as the person will read it.'),
+          layerId: z
+            .string()
+            .min(1)
+            .nullable()
+            .describe(
+              'groupId of a layer to put the new layer in, on top; null: where the topmost was.',
+            ),
         })
-        .describe('The steps and the layer’s name.'),
-      run: async ({ photoId, stepIds, name }, context) =>
+        .describe('What to put together, the layer’s name and where it goes.'),
+      run: async ({ photoId, stepIds, name, layerId }, context) =>
         edit(
           context,
           photoId,
-          (photo) => groupIntoBoard(photo, stepIds, name),
-          (after) => {
-            const { selection } = after;
-            const own =
-              selection.kind === 'step'
-                ? after.steps.find((step) => step.id === selection.stepId)
-                : undefined;
-            return { layerId: own?.groupId ?? null };
-          },
+          (photo) =>
+            chained(photo, [
+              (now) => groupIntoBoard(now, stepIds, name),
+              (now) => {
+                const made = madeLayer(now);
+                return layerId && made
+                  ? moveIntoBoard(now, made, layerId)
+                  : null;
+              },
+            ]),
+          (after) => ({ layerId: madeLayer(after) ?? null }),
         ),
+    }),
+    tool({
+      name: 'move_into_layer',
+      title: 'Move into or out of a layer',
+      description:
+        'Moves a step, or a whole layer (its groupId) with the layers in it, onto the layer given, on top of what is on it (a layer in a layer, as dragging into a group in Photoshop); null moves it out of every layer, onto the top of the stack. Returns what changed.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          id: z.string().min(1).describe('stepId or groupId, from get_photo.'),
+          layerId: z
+            .string()
+            .min(1)
+            .nullable()
+            .describe(
+              'groupId of the layer to move it onto; null for out of every layer.',
+            ),
+        })
+        .describe('What to move, and onto which layer.'),
+      run: async ({ photoId, id, layerId }, context) =>
+        edit(context, photoId, (photo) => {
+          const found = find(photo, id);
+          if (layerId && !photo.groups[layerId]?.board) {
+            throw new Error(
+              `The photo has no layer ${layerId}. get_photo shows its layers.`,
+            );
+          }
+          return moveIntoBoard(
+            photo,
+            found.kind === 'group' ? found.group.id : found.step.id,
+            layerId,
+          );
+        }),
     }),
     tool({
       name: 'copy_to_all_photos',

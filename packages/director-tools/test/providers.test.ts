@@ -365,9 +365,65 @@ describe('editing as a proposal', () => {
       photoId: null,
       stepIds: ids,
       name: 'Look',
+      layerId: null,
     });
     expect(data.layerId).toEqual(expect.any(String));
     expect(toolsOf(window)).toEqual([BOARD_TOOL, 'layer:adjust', 'layer:blur']);
+  });
+
+  test('puts layers in layers, and moves things into and out of them', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'auto');
+    const add = async (toolId: string, layerId: string | null = null) =>
+      (
+        await call('add_layer', {
+          photoId: null,
+          toolId,
+          values: null,
+          layerId,
+        })
+      ).data;
+    const text = await add('layer:text');
+    const outer = text.layerId as string;
+    const shape = await add('layer:shape', outer);
+    // The shape on a layer of its own inside the text's layer.
+    const grouped = await call('group_into_layer', {
+      photoId: null,
+      stepIds: [shape.stepId as string],
+      name: 'Inner',
+      layerId: null,
+    });
+    const inner = grouped.data.layerId as string;
+    expect(grouped.text).toContain(`"in":"${outer}"`);
+    const read = await call('get_photo', { photoId: null, detail: null });
+    const [layer] = read.data.layers as {
+      groupId: string;
+      contains: { groupId?: string; name?: string }[];
+    }[];
+    expect(layer.groupId).toBe(outer);
+    expect(layer.contains.map((each) => each.name ?? null)).toEqual([
+      null,
+      'Inner',
+    ]);
+    // An empty layer in the inner one, then the inner one out of every layer.
+    const empty = await add('layer:board', inner);
+    expect(empty.layerId).toEqual(expect.any(String));
+    const out = await call('move_into_layer', {
+      photoId: null,
+      id: inner,
+      layerId: null,
+    });
+    expect(out.result.isError).toBeFalsy();
+    const after = window.committed.get('beach.jpg');
+    expect(after?.groups[inner].parent).toBeUndefined();
+    expect(after?.groups[empty.layerId as string].parent).toBe(inner);
+    // Not into itself.
+    const loop = await call('move_into_layer', {
+      photoId: null,
+      id: inner,
+      layerId: empty.layerId as string,
+    });
+    expect(loop.data.changed).toBe(false);
   });
 });
 
