@@ -250,6 +250,7 @@ export const tools: Messages = {
   Symbol: '심볼',
   'Gradient mesh': '그라데이션 메시',
   'Live paint': '라이브 페인트',
+  Graph: '그래프',
   '1 face painted': '칠한 면 1개',
   '{count} faces painted': '칠한 면 {count}개',
 };

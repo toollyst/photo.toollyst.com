@@ -161,7 +161,7 @@ export function canvasMeasurer(
  * the closing Z out: each one is closed where the next starts, and at the
  * end.
  */
-function traceGlyph(
+export function traceGlyph(
   recorder: PathRecorder,
   commands: PathCommand[],
   map: (x: number, y: number) => PathXY,

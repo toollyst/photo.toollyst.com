@@ -24,6 +24,7 @@ import {
   BlendIcon,
   BrickWallIcon,
   BrushIcon,
+  ChartColumnBigIcon,
   ChartColumnIcon,
   CircleDashedIcon,
   CircleDotIcon,
@@ -266,6 +267,12 @@ const LOOKS: Partial<Record<string, Look>> = {
     icon: SquareIcon,
     lead: (values, t) =>
       t(optionLabel(layerSpecs.shape.props.shape, values.shape)),
+  },
+  graph: {
+    name: 'Graph',
+    icon: ChartColumnBigIcon,
+    lead: (values, t) =>
+      t(optionLabel(layerSpecs.graph.props.graph, values.graph)),
   },
   fill: {
     name: 'Color fill',

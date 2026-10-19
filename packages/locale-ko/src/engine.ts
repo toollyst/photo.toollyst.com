@@ -847,6 +847,61 @@ export const engine: Messages = {
   'As a share of what suits the outline’s width.':
     '윤곽선 굵기에 맞는 크기에 대한 비율입니다.',
 
+  // graph
+  Graph: '그래프',
+  'Draws a graph from a table of numbers, as Illustrator’s graph tools do: columns, stacked columns, bars, stacked bars, lines, areas, a scatter, pies or a radar, with a value axis, a legend and the numbers written on it.':
+    '숫자 표로 그래프를 그립니다. 일러스트레이터의 그래프 도구처럼 세로 막대, 누적 세로 막대, 가로 막대, 누적 가로 막대, 선, 영역, 산포, 파이, 레이더 그래프를 값 축, 범례, 값과 함께 그립니다.',
+  'Graph type': '그래프 종류',
+  Column: '세로 막대',
+  'Stacked column': '누적 세로 막대',
+  'Stacked bar': '누적 가로 막대',
+  Pie: '파이',
+  Radar: '레이더',
+  Data: '데이터',
+  'A table, as a spreadsheet copies it (tabs, commas or semicolons): the first row names the series, the first column the categories. Quoted cells are names. A scatter takes two columns per series, x then y; a pie is drawn for each row.':
+    '스프레드시트에서 복사한 표입니다(탭, 쉼표, 세미콜론으로 구분). 첫 행은 계열 이름, 첫 열은 항목 이름입니다. 따옴표로 감싼 칸은 이름으로 읽습니다. 산포 그래프는 계열마다 x, y 두 열을 쓰고, 파이는 행마다 하나씩 그립니다.',
+  'Series colors': '계열 색',
+  'Hex colors for the series in turn, e.g. #3b6fd4 #e8833a. Empty: the graph’s own colors.':
+    '계열마다 차례로 쓸 16진수 색입니다(예: #3b6fd4 #e8833a). 비워 두면 그래프의 기본 색을 씁니다.',
+  Legend: '범례',
+  'Category names': '항목 이름',
+  'Show values': '값 표시',
+  'Writes each number at its column, point or wedge; a pie’s as a percentage.':
+    '막대, 점, 조각마다 숫자를 씁니다. 파이는 백분율로 씁니다.',
+  Prefix: '접두사',
+  'Written before the numbers of the value axis and the values, e.g. $.':
+    '값 축의 숫자와 값 앞에 씁니다(예: $).',
+  Suffix: '접미사',
+  'Written after the numbers of the value axis and the values, e.g. %.':
+    '값 축의 숫자와 값 뒤에 씁니다(예: %).',
+  'Calculate axis': '축 자동 계산',
+  'Off: the value axis runs from Axis minimum to Axis maximum.':
+    '끄면 값 축이 축 최솟값에서 축 최댓값까지입니다.',
+  'Axis minimum': '축 최솟값',
+  'Axis maximum': '축 최댓값',
+  Divisions: '눈금 칸 수',
+  'How many steps the value axis is marked in (about as many when calculated).':
+    '값 축을 몇 칸으로 나눌지 정합니다. 자동 계산이면 그와 비슷한 칸 수가 됩니다.',
+  'Grid lines': '격자선',
+  'Column width': '막대 너비',
+  'How much of its share of the cluster each column fills.':
+    '각 막대가 묶음 안에서 자기 몫의 자리를 얼마나 채우는지 정합니다.',
+  'Cluster width': '묶음 너비',
+  'How much of a category’s room its columns fill together.':
+    '한 항목의 막대들이 그 항목의 자리를 함께 얼마나 채우는지 정합니다.',
+  'A share of the graph’s shorter side.': '그래프 짧은 변에 대한 비율입니다.',
+  'Mark data points': '데이터 점 표시',
+  'Connect data points': '데이터 점 연결',
+  'Sort wedges': '조각 정렬',
+  'Largest first': '큰 순서대로',
+  'As the first pie': '첫 파이 순서대로',
+  'Names in wedges': '조각 안 이름',
+  'Writes the series’ names in the wedges, in place of a legend.':
+    '범례 대신 조각 안에 계열 이름을 씁니다.',
+  'Text size': '글자 크기',
+  'Text color': '글자 색',
+  'Grid color': '격자 색',
+
   // shape
   'Draws a shape over the photo: a rectangle, an ellipse, a line, a polygon, a star, an arrow or a speech bubble, filled with a color or a gradient, with a solid, dashed or dotted outline, and arrowheads on a line.':
     '사진 위에 도형을 그립니다. 사각형, 타원, 선, 다각형, 별, 화살표, 말풍선을 색이나 그라데이션으로 채우고, 실선·파선·점선 윤곽선과 선 끝의 화살촉을 넣습니다.',

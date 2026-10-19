@@ -38,6 +38,7 @@ import { renderGradient } from './gradient/render';
 import { renderGradientMap } from './gradient-map/render';
 import { renderGradientMesh } from './gradient-mesh/render';
 import { renderGrain } from './grain/render';
+import { renderGraph } from './graph/render';
 import { renderHalftone } from './halftone/render';
 import { renderHeal } from './heal/render';
 import { renderHighPass } from './high-pass/render';
@@ -175,6 +176,7 @@ export const renderers: {
   bitmap: renderBitmap,
   path: renderPath,
   shape: renderShape,
+  graph: renderGraph,
   paint: renderPaint,
   text: renderText,
   split: renderSplit,
