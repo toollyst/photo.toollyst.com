@@ -184,6 +184,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'auto-sync': 'copy_to_all_photos',
   'export-all': 'export',
   'export-photos': 'export_photos',
+  'graphic-style': 'swatches',
   'layer:clone': 'retouch',
   'layer:heal': 'retouch',
   'layer:dodge': 'retouch',

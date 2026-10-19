@@ -502,6 +502,11 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Illustrator’s graphic styles: kept, applied, merged, redefined, unlinked',
+    tool: 'swatches',
+    names: ['"graphic"', '"unlink"', 'merge'],
+  },
+  {
     what: 'export presets kept on the device',
     tool: 'export_presets',
     names: ['"list"', '"save"', '"remove"'],

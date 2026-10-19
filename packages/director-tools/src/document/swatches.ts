@@ -1,21 +1,25 @@
 // Swatches and named text styles as a tool: Illustrator's Swatches panel
 // (global swatches that what wears them follows) and Photoshop's Character
-// and Paragraph Styles. Kept in the photo's document; get_photo lists them
+// and Paragraph Styles, and Illustrator's Graphic Styles. Kept in the photo's document; get_photo lists them
 // under `library`. One undo a call, proposed or applied as every other edit.
 
 import { type JsonObject, type Tool, tool } from '@photo/director-mcp';
 import {
   addSwatch,
   addSwatches,
+  applyGraphicStyle,
   applySwatch,
   applySwatchToText,
   applyTextStyle,
+  changeGraphicStyle,
   changeSwatch,
+  defineGraphicStyle,
   defineTextStyle,
   type Edit,
   type PhotoDocument,
   removeSwatch,
   removeTextStyle,
+  unlinkGraphicStyle,
 } from '@photo/doc';
 import { readSwatchFile } from '@photo/engine';
 import { z } from 'zod';
@@ -33,14 +37,14 @@ export function swatchTools(deps: Editing): Tool[] {
       name: 'swatches',
       title: 'Swatches, styles',
       description:
-        'The photo’s swatches and named text styles (get_photo’s `library`). "set" adds one (`id` null) or changes it (`name`, `swatch`, `style`): a global swatch’s new color, a style’s new settings, reach what follows it unless set otherwise by hand. "remove" lets what followed keep its look. "apply": a swatch on layers `to.layers` (their fill or color, or `to.key`), or on letters of `to.stepId` chosen as text_style chooses; a style on letters or paragraphs of `to.stepId` (`to.clear` drops settings set by hand). Returns `id` on "set" (`ids` from a file).',
+        'The photo’s swatches and named text styles (get_photo’s `library`). "set" adds one (`id` null) or changes it (`name`, `swatch`, `style`): a global swatch’s new color, a style’s new settings, reach what follows it unless set otherwise by hand. "remove" lets what followed keep its look. "apply": a swatch on layers `to.layers` (their fill or color, or `to.key`), or on letters of `to.stepId` chosen as text_style chooses; a style on letters or paragraphs of `to.stepId` (`to.clear` drops settings set by hand). Returns `id` on "set" (`ids` from a file). "graphic" (Illustrator’s graphic styles: fill, stroke, Appearance, effects, opacity, blend, a layer’s style): "set" keeps the look of `to.layers[0]` (with `id`: redefines it from there; only `name`: renames), "apply" puts it on `to.layers`, which follow it, "unlink" stops them following.',
       scope: 'propose',
       readOnly: false,
       input: z
         .object({
           photoId: PhotoId,
-          kind: z.enum(['swatch', 'character', 'paragraph']),
-          action: z.enum(['set', 'remove', 'apply']),
+          kind: z.enum(['swatch', 'character', 'paragraph', 'graphic']),
+          action: z.enum(['set', 'remove', 'apply', 'unlink']),
           id: z.string().nullable().describe('Which; null to add one.'),
           name: z.string().nullable(),
           swatch: z
@@ -78,6 +82,12 @@ export function swatchTools(deps: Editing): Tool[] {
                 .optional(),
               paragraphs: z.array(z.number().int().min(0)).optional(),
               clear: z.boolean().optional(),
+              merge: z
+                .boolean()
+                .optional()
+                .describe(
+                  'graphic: only what the style says, followed by none.',
+                ),
             })
             .nullable()
             .describe('"apply": onto what.'),
@@ -92,6 +102,32 @@ export function swatchTools(deps: Editing): Tool[] {
           return id;
         };
         const make = (now: PhotoDocument): Edit<unknown> | null => {
+          if (kind === 'graphic') {
+            const layers = to.layers ?? (to.stepId ? [to.stepId] : []);
+            if (action === 'unlink') return unlinkGraphicStyle(now, layers);
+            if (action === 'remove') {
+              return changeGraphicStyle(now, needId(), null);
+            }
+            if (action === 'apply') {
+              return applyGraphicStyle(now, layers, needId(), {
+                merge: to.merge === true,
+              });
+            }
+            if (!layers.length) {
+              if (id && input.name) {
+                return changeGraphicStyle(now, id, { name: input.name });
+              }
+              throw new Error('A graphic style is kept from `to.layers`.');
+            }
+            return defineGraphicStyle(now, {
+              from: layers[0],
+              id,
+              name: input.name,
+            });
+          }
+          if (action === 'unlink') {
+            throw new Error('unlink is for graphic styles.');
+          }
           if (kind === 'swatch') {
             if (action === 'set') {
               if (!id && swatch.file) {

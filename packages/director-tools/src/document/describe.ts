@@ -270,7 +270,10 @@ export function describePhoto(
           channels: document.channels.map(({ id, name }) => ({ id, name })),
         }
       : {}),
-    ...(document.library ? { library: document.library } : {}),
+    // Its settings are plain JSON, as kept.
+    ...(document.library
+      ? { library: document.library as unknown as JsonObject }
+      : {}),
     ...(document.layout ? { layout: document.layout } : {}),
     ...(document.comps?.length
       ? {

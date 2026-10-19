@@ -215,3 +215,71 @@ describe('swatches', () => {
     ).toEqual(['Ink', 'Paper']);
   });
 });
+
+describe('graphic styles', () => {
+  test('a look kept from a shape, put on text, redefined and followed', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const BLANK = {
+      photoId: null,
+      id: null,
+      name: null,
+      swatch: null,
+      style: null,
+      to: null,
+    };
+    const shape = await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:shape',
+      values: { fill: '#ff0000', stroke: '#222222', strokeWidth: 4 },
+      layerId: null,
+    });
+    const text = await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:text',
+      values: { text: 'Sale' },
+      layerId: null,
+    });
+    const kept = await call('swatches', {
+      ...BLANK,
+      kind: 'graphic',
+      action: 'set',
+      name: 'Alert',
+      to: { layers: [shape.data.stepId] },
+    });
+    const id = kept.data.id;
+    await call('swatches', {
+      ...BLANK,
+      kind: 'graphic',
+      action: 'apply',
+      id,
+      to: { layers: [text.data.stepId] },
+    });
+    expect(stepOf(window, text.data.stepId)).toMatchObject({
+      graphicStyle: id,
+      values: { color: '#ff0000' },
+    });
+    // The shape turns yellow and the style is redefined from it.
+    await call('set_values', {
+      photoId: null,
+      stepId: shape.data.stepId,
+      values: { fill: '#ffff00' },
+      props: null,
+    });
+    await call('swatches', {
+      ...BLANK,
+      kind: 'graphic',
+      action: 'set',
+      id,
+      to: { layers: [shape.data.stepId] },
+    });
+    expect(stepOf(window, text.data.stepId)?.values.color).toBe('#ffff00');
+    await call('swatches', {
+      ...BLANK,
+      kind: 'graphic',
+      action: 'unlink',
+      to: { layers: [text.data.stepId] },
+    });
+    expect(stepOf(window, text.data.stepId)?.graphicStyle).toBeUndefined();
+  });
+});
