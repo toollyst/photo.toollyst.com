@@ -219,3 +219,54 @@ test('Roughen and Zig Zag draw the same at any size, as the full picture', async
   await setValues(page, id, { effects: [] });
   expect(await expand(page, id)).toMatchObject({ changed: false });
 });
+
+test('Make with Top Object bends the square into the ellipse on top, which goes', async ({
+  page,
+}) => {
+  const id = await square(page);
+  const top = await addLayer(page, 'layer:shape', {
+    shape: 'ellipse',
+    fill: '#ff0000',
+    placement: box(0.1, 0.1, 0.8, 0.8),
+  });
+  const made = await call(page, 'combine_shapes', {
+    photoId: null,
+    ids: [id, top.stepId],
+    op: 'envelope',
+  });
+  expect(made.stepIds).toEqual([id]);
+  // Out to the ellipse's top, not its corner; no red left.
+  const bent = await greens(page, [
+    [0.5, 0.13],
+    [0.14, 0.14],
+    [0.5, 0.5],
+  ]);
+  expect(bent.canvas).toEqual([true, false, true]);
+  expect(bent.svg).toEqual(bent.canvas);
+});
+
+test('Distort Appearance bends the stroke with the outline, kept when expanded', async ({
+  page,
+}) => {
+  const black = ([r, g, b]: Color) => r < 60 && g < 60 && b < 60;
+  const id = await square(page, {
+    stroke: '#000000',
+    strokeWidth: 4,
+    warp: 'arch',
+    warpBend: 50,
+    warpAppearance: true,
+  });
+  // The top's middle lifted 30 px (to 70), the stroke round it.
+  const ON: Point[] = [
+    [0.5, 0.175],
+    [0.5, 0.5],
+  ];
+  const drawn = await everyWay(page, ON);
+  expect(drawn.canvas.map(black)).toEqual([true, false]);
+  expect(drawn.svg.map(black)).toEqual(drawn.canvas.map(black));
+  // A filled outline in SVG, not a stroke.
+  expect(drawn.markup).not.toContain('stroke-width');
+  const made = await expand(page, id);
+  expect(made.stepIds).toHaveLength(2);
+  expect((await everyWay(page, ON)).canvas.map(black)).toEqual([true, false]);
+});
