@@ -17,6 +17,7 @@ import {
   combineFlow,
   type Edit,
   editPathPoints,
+  expandAppearance,
   type Flow,
   type FlowProblem,
   importSvgLayers,
@@ -195,7 +196,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'path_ops',
       title: 'Path operations',
       description:
-        'Illustrator’s Object › Path on one shape or path: "outline_stroke" makes its outline (ends, corners, dashes, arrowheads) a filled path of its own above it, the shape keeping its fill (an unfilled one is replaced); "offset" a copy grown (distance > 0) or shrunk all round, under it; "simplify" refits it with fewer points within the tolerance; "smooth" makes every point smooth. A shape becomes a path in its box. Returns the path’s stepId.',
+        'Illustrator’s Object › Path on one shape or path: "outline_stroke" makes its outline (ends, corners, dashes, arrowheads) a filled path of its own above it, the shape keeping its fill (an unfilled one is replaced); "offset" a copy grown (distance > 0) or shrunk all round, under it; "simplify" refits it with fewer points within the tolerance; "smooth" makes every point smooth; "expand" bakes its live effects and warp (values effects, warp) into plain paths, one per copy. A shape becomes a path in its box. Returns the path’s stepId (expand: stepIds).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -203,7 +204,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
           photoId: PhotoId,
           stepId: z.string().min(1).describe('A shape or path layer.'),
           action: z
-            .enum(['outline_stroke', 'offset', 'simplify', 'smooth'])
+            .enum(['outline_stroke', 'offset', 'simplify', 'smooth', 'expand'])
             .describe('What to do.'),
           distance: z
             .number()
@@ -228,6 +229,17 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
         context,
       ) => {
         const { photo } = photoOf(deps, context, photoId);
+        if (action === 'expand') {
+          return edit(
+            context,
+            photo.id,
+            (now) => expandAppearance(now, stepId, photo.frame),
+            (_after, made) => ({ stepIds: made.result }),
+            {
+              unchanged: `Nothing to expand: ${stepId} has no live effects or warp.`,
+            },
+          );
+        }
         const ports = deps.ports(context, photo.id);
         const document = photo.document;
         let flow: Flow<string>;

@@ -54,23 +54,29 @@ export function layerStrokeOutline(
   >;
   // The layer's own outline: its appearance's more strokes are its own.
   const drawing = spec.vector.draw({ ...props, appearance: [] }, frame);
-  const index = drawing.marks.findIndex((mark) => mark.stroke || mark.outline);
-  const mark = drawing.marks[index];
-  if (!mark) return null;
-  // What follows the outlined mark, filled in its color: its arrowheads.
-  const arrows = drawing.marks
-    .slice(index + 1)
-    .filter((each) => !each.stroke && !each.outline)
-    .flatMap(recorded);
-  // A width that changes along it is drawn as its outline already.
-  const outline = mark.stroke
-    ? outlineStroke(paper, recorded(mark), mark.stroke, {
-        fillRule: mark.fillRule ?? 'nonzero',
-        arrows,
-      })
-    : cleanOutline(paper, [
-        ...recorded(mark).map((piece) => [piece]),
-        ...(arrows.length ? [arrows] : []),
-      ]);
-  return placed(drawing, outline);
+  const { marks } = drawing;
+  // Each outlined mark (one a piece: live effects may make copies), with
+  // its arrowheads, right after it.
+  const outline: PathData = [];
+  marks.forEach((mark, index) => {
+    if (!mark.stroke && !mark.outline) return;
+    const arrows: PathData = [];
+    for (const each of marks.slice(index + 1)) {
+      if (!each.arrowheads) break;
+      arrows.push(...recorded(each));
+    }
+    // A width that changes along it is drawn as its outline already.
+    outline.push(
+      ...(mark.stroke
+        ? outlineStroke(paper, recorded(mark), mark.stroke, {
+            fillRule: mark.fillRule ?? 'nonzero',
+            arrows,
+          })
+        : cleanOutline(paper, [
+            ...recorded(mark).map((piece) => [piece]),
+            ...(arrows.length ? [arrows] : []),
+          ])),
+    );
+  });
+  return outline.length ? placed(drawing, outline) : null;
 }

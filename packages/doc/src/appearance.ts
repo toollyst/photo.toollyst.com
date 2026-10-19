@@ -13,6 +13,7 @@ import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
+import { changeList, type ListChange } from './list-change';
 
 /*
  * Illustrator's Appearance panel as edits: more fills and strokes on a
@@ -24,21 +25,10 @@ import type { Edit } from './edit';
  */
 
 /** What changes in an object's appearance; places are from 0, the top. */
-export type AppearanceChange =
-  /** A new fill or stroke, at `at` (the top when left out). */
-  | {
-      action: 'add';
-      entry: Partial<AppearanceEntry> & { type: AppearanceType };
-      at?: number;
-    }
-  /** Some of an entry's values. */
-  | { action: 'change'; index: number; entry: Partial<AppearanceEntry> }
-  /** A copy right above it. */
-  | { action: 'duplicate'; index: number }
-  | { action: 'move'; from: number; to: number }
-  | { action: 'remove'; index: number }
-  /** None left: the object's own fill and outline only. */
-  | { action: 'clear' };
+export type AppearanceChange = ListChange<
+  Partial<AppearanceEntry> & { type: AppearanceType },
+  Partial<AppearanceEntry>
+>;
 
 /** The step's layer that takes an appearance, and its props. */
 function appearanceLayer(step: Step | undefined) {
@@ -84,57 +74,6 @@ const LABELS: Record<AppearanceChange['action'], string> = {
 const kept = (values: Partial<AppearanceEntry>, over?: AppearanceEntry) =>
   normalizeAppearance([{ ...over, ...values }])[0] ?? null;
 
-const within = (index: number, length: number) =>
-  Number.isInteger(index) && index >= 0 && index < length;
-
-/** The list after `change`, and the place of the entry it touched. */
-function changed(
-  list: StoredEntry[],
-  change: AppearanceChange,
-): { list: StoredEntry[]; index: number } | null {
-  const next = [...list];
-  switch (change.action) {
-    case 'add': {
-      if (list.length >= MAX_APPEARANCE) return null;
-      const entry = kept(change.entry);
-      if (!entry) return null;
-      const at = Math.max(0, Math.min(list.length, Math.round(change.at ?? 0)));
-      next.splice(at, 0, entry);
-      return { list: next, index: at };
-    }
-    case 'change': {
-      if (!within(change.index, list.length)) return null;
-      const was = resolveEntry(list[change.index]) as AppearanceEntry;
-      // A fill stays a fill: changing its type would mean other values.
-      const entry = kept({ ...change.entry, type: was.type }, was);
-      if (!entry) return null;
-      next[change.index] = entry;
-      return { list: next, index: change.index };
-    }
-    case 'duplicate': {
-      if (!within(change.index, list.length)) return null;
-      if (list.length >= MAX_APPEARANCE) return null;
-      next.splice(change.index, 0, structuredClone(list[change.index]));
-      return { list: next, index: change.index };
-    }
-    case 'move': {
-      const { from, to } = change;
-      if (!within(from, list.length) || !within(to, list.length)) return null;
-      if (from === to) return null;
-      const [moved] = next.splice(from, 1);
-      next.splice(to, 0, moved);
-      return { list: next, index: to };
-    }
-    case 'remove': {
-      if (!within(change.index, list.length)) return null;
-      next.splice(change.index, 1);
-      return { list: next, index: change.index };
-    }
-    case 'clear':
-      return list.length ? { list: [], index: -1 } : null;
-  }
-}
-
 /**
  * Changes a shape's, path's or text's appearance (`change`). One undo,
  * except changes to one entry close together (a value dragged), which
@@ -151,7 +90,11 @@ export function editAppearance(
   const found = appearanceLayer(step);
   if (!step || !found) return null;
   const list = normalizeAppearance(found.layer.props.appearance);
-  const made = changed(list, change);
+  const made = changeList(list, change, {
+    max: MAX_APPEARANCE,
+    make: kept,
+    full: (entry) => resolveEntry(entry) as AppearanceEntry,
+  });
   if (!made || JSON.stringify(made.list) === JSON.stringify(list)) return null;
   const { tool, layer } = found;
   const next = {

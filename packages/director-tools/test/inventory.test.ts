@@ -192,6 +192,11 @@ const CAPABILITIES: {
     names: ['"outline_stroke"', '"offset"', '"simplify"', '"smooth"'],
   },
   {
+    what: 'live effects and Envelope Distort on a shape or path, and Expand Appearance',
+    tool: 'path_ops',
+    names: ['"expand"', 'live effects'],
+  },
+  {
     what: 'move, scale and turn several together',
     tool: 'transform',
     names: ['to', 'by', 'scale', 'rotate'],
@@ -679,14 +684,25 @@ describe('every engine layer', () => {
   test('help gives every field of every element', async () => {
     const { help } = await connect(createMemoryWindow());
     // Where a mask is, a layer's style, an outline's ends, corners and
-    // arrowheads and an appearance: named on the page, said on
-    // help("masks"), help("styles"), help("strokes") and help("appearance").
+    // arrowheads, an appearance, live effects and an envelope: named on
+    // the page, said on help("masks"), help("styles"), help("strokes"),
+    // help("appearance") and help("effects").
     const topics = {
       masks: await help('masks'),
       styles: await help('styles'),
       strokes: await help('strokes'),
       appearance: await help('appearance'),
+      effects: await help('effects'),
     };
+    const EFFECTS = new Set([
+      'effects',
+      'warp',
+      'warpAxis',
+      'warpBend',
+      'warpHorizontal',
+      'warpVertical',
+      'warpMesh',
+    ]);
     const STROKES = new Set([
       ...DASH_KEYS,
       'cap',
@@ -706,7 +722,9 @@ describe('every engine layer', () => {
             ? 'strokes'
             : key === 'appearance'
               ? 'appearance'
-              : null;
+              : EFFECTS.has(key)
+                ? 'effects'
+                : null;
     for (const each of layerTools) {
       const said = await help(each.id);
       expect(said, each.id).toContain(`${each.id} — `);

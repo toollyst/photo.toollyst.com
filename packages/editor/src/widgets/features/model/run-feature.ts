@@ -13,6 +13,7 @@ import {
   breakInstance,
   canvasSize,
   distortStep,
+  type EffectsChange,
   editArtboard,
   type FaceSettings,
   type FeatureTargets,
@@ -43,6 +44,7 @@ import {
 import {
   type AreaShape,
   type Artboard,
+  type Envelope,
   type FormValues,
   type Guide,
   layerKindOf,
@@ -83,10 +85,13 @@ import {
   selectArea,
 } from '../../../features/area-selection';
 import {
+  bendWithEnvelope,
+  changeEffects,
   combineShapes,
   convertSelectedToPath,
   convertTextToShapes,
   editPath,
+  expandShape,
   offsetShape,
   outlineStroke,
   simplifyShape,
@@ -193,9 +198,14 @@ export type FeatureInputs = {
   'offset-path': OffsetSettings;
   'simplify-path': SimplifySettings;
   'smooth-path': undefined;
+  /** What changes in the selected shape's or path's live effects. */
+  'live-effects': EffectsChange;
+  'expand-appearance': undefined;
   'merge-down': undefined;
   'break-instance': undefined;
   rasterize: undefined;
+  /** A warp style or a mesh (text: a style) that bends the selected thing; null takes it off. */
+  'envelope-distort': Envelope | null;
   /** What changes in the selected shape's, path's or text's appearance. */
   appearance: AppearanceChange;
   /** The layer it shows through (a step, or a layer's group id). */
@@ -382,10 +392,19 @@ const RUNNERS: Runners = {
     if (!step) throw new Error('Select an instance first.');
     return edit(context.photo.id, (now) => breakInstance(now, step));
   },
+  'live-effects': (context, change) =>
+    changeEffects(context.photo.id, stepOf(context, 'shape'), change),
+  'expand-appearance': (context) =>
+    expandShape(context.photo.id, stepOf(context, 'shape')),
   'merge-down': (context) =>
     bakeLayers(context.photo.id, { kind: 'merge', ids: [layerOf(context)] }),
   rasterize: (context) =>
     bakeLayers(context.photo.id, { kind: 'rasterize', id: layerOf(context) }),
+  'envelope-distort': (context, envelope) => {
+    const step = context.targets.layer?.stepId;
+    if (!step) throw new Error('Select a shape, path or text first.');
+    return bendWithEnvelope(context.photo.id, step, envelope);
+  },
   appearance: (context, change) => {
     const step = context.targets.layer?.stepId;
     if (!step) throw new Error('Select a shape or text first.');

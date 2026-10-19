@@ -73,6 +73,8 @@ export type VectorMark = {
    * line), as Outline stroke takes it.
    */
   outline?: true;
+  /** The arrowheads on the outlined mark before it, in its color. */
+  arrowheads?: true;
   /**
    * How it mixes with the marks under it (one entry of an appearance). The
    * marks of one entry share one mix: a run of them is laid on as one.

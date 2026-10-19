@@ -82,6 +82,14 @@ export const features: Messages = {
   'The same line with fewer points.': '같은 선을 더 적은 점으로 만듭니다.',
   'Every point smooth, the line flowing through them.':
     '모든 점을 부드럽게 하여 선이 매끄럽게 지나게 합니다.',
+  'Live effects on the outline: offset, roughen, zig zag, pucker and bloat, twist, round corners, transform with copies.':
+    '윤곽에 거는 라이브 효과입니다. 패스 이동, 거칠게 하기, 지그재그, 오목과 볼록, 비틀기, 둥근 모서리, 복사본이 있는 변형이 있습니다.',
+  'Expand appearance': '모양 확장',
+  'Its live effects and envelope as plain paths.':
+    '라이브 효과와 둘러싸기를 그대로 그린 일반 패스로 바꿉니다.',
+  'Envelope distort': '둘러싸기 왜곡',
+  'Bends a shape, path or text as a whole, by a style or a mesh; it stays editable.':
+    '도형, 패스, 텍스트 전체를 스타일이나 메시로 휩니다. 그대로 고칠 수 있습니다.',
 
   // A layer.
   'The layer and the one under it, as one layer of pixels.':

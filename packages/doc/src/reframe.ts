@@ -16,6 +16,7 @@ import {
   type Size,
   type Stroke,
   scaleAppearance,
+  scaleEffects,
   stableStringify,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -136,6 +137,9 @@ export function reframeValue(
       return spec.of
         ? scaleAppearance(value, lengthScale(how, spec.of))
         : value;
+    case 'effects':
+      // Live effects' lengths are % of the shorter side.
+      return scaleEffects(value, lengthScale(how, 'short'));
     case 'path':
       return spec.whole
         ? mapPath(value as PathData, (p: PathXY) => point(how, p.x, p.y))

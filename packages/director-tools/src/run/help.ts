@@ -92,6 +92,21 @@ const FOLDS: Fold[] = [
     intro:
       'More fills and strokes on a shape, path or text, over its own or behind them, each its own paint, opacity, blend and move: photo.setValues({ stepId, values: { appearance: [...] } }) sets the list, top first (the top drawn last); get_photo with the stepId reads it:',
   },
+  {
+    topic: 'effects',
+    keys: [
+      'effects',
+      'warp',
+      'warpAxis',
+      'warpBend',
+      'warpHorizontal',
+      'warpVertical',
+      'warpMesh',
+    ],
+    what: 'live effects and an envelope',
+    intro:
+      'Live effects on a shape or path (Illustrator’s Effect menu), applied in order: photo.setValues({ stepId, values: { effects: [{ type: "round", radius: 2 }, …] } }). Envelope Distort: warp a style, or "mesh" with warpMesh (text: a style only). pathOps action "expand" bakes both into paths:',
+  },
 ];
 
 /** A fold's values, from a layer that takes them. */
@@ -226,6 +241,10 @@ async function topicHelp(
     case 'appearances':
     case 'fills':
       return foldHelp(FOLDS[3]);
+    case 'effects':
+    case 'effect':
+    case 'envelope':
+      return foldHelp(FOLDS[4]);
     case 'face':
     case 'faces':
       return `${FACE_WORDS}\nThe face layer's values: help("layer:face").`;

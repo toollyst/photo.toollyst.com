@@ -306,6 +306,17 @@ export {
   uniqueKeywords,
   withoutWorks,
 } from './library';
+export { changeList, type ListChange } from './list-change';
+export {
+  type EffectsChange,
+  editEffects,
+  envelopeDistort,
+  expandAppearance,
+  hasLiveOutline,
+  NO_LIVE_EFFECTS,
+  takesEffects,
+  takesEnvelope,
+} from './live-effects';
 export {
   type Making,
   type MakingStep,

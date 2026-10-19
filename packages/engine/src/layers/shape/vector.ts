@@ -1,10 +1,16 @@
 import { placementBox } from '../../core/geometry';
 import { fillOf } from '../../core/paint-geometry';
-import type { PathData } from '../../core/vector-path';
+import { type PathData, tracePath } from '../../core/vector-path';
 import type { PropsOf } from '../../schema';
 import { appearanceMarks } from '../appearance';
+import { liveOutline } from '../live-effects';
 import { strokedMarks } from '../stroke';
-import { type LayerOutline, NO_FILL, type VectorLayer } from '../vector';
+import {
+  type LayerOutline,
+  NO_FILL,
+  type VectorLayer,
+  type VectorTracer,
+} from '../vector';
 import { type ShapeTracer, traceShape } from './geometry';
 import type { shape } from './spec';
 import { PathRecorder, shapePath } from './to-path';
@@ -18,6 +24,27 @@ function recorded(trace: (to: ShapeTracer) => void): PathData {
   return recorder.subpaths.filter((subpath) => subpath.points.length > 1);
 }
 
+/**
+ * What a shape draws its outline through: the outline `trace` draws, or
+ * its live effects' and envelope's pieces (`liveOutline`), each traced on
+ * its own; and all of it as one, for its appearance.
+ */
+function drawnOutline(
+  props: Props,
+  trace: (to: ShapeTracer) => void,
+  box: { width: number; height: number },
+  short: number,
+) {
+  const path = recorded(trace);
+  const pieces = liveOutline(props, path, box, short);
+  if (!pieces) return { whole: { path, trace }, pieces: [{ path, trace }] };
+  const traced = (piece: PathData) => ({
+    path: piece,
+    trace: (to: VectorTracer) => tracePath(to, piece, (point) => point),
+  });
+  return { whole: traced(pieces.flat()), pieces: pieces.map(traced) };
+}
+
 /** A shape as vectors: the outline the canvas draws, its fill and outline. */
 export const shapeVector: VectorLayer = {
   draw(raw, image) {
@@ -28,9 +55,11 @@ export const shapeVector: VectorLayer = {
     const short = Math.min(image.width, image.height);
     const line = (props.strokeWidth / 100) * short;
     const place = { placement: props.placement, cx: box.cx, cy: box.cy };
-    const host = (trace: (to: ShapeTracer) => void, fills: boolean) => ({
-      path: recorded(trace),
-      trace,
+    const host = (
+      whole: { path: PathData; trace: (to: VectorTracer) => void },
+      fills: boolean,
+    ) => ({
+      ...whole,
       fills,
       corners: fills,
       unit: short / 100,
@@ -41,45 +70,51 @@ export const shapeVector: VectorLayer = {
         to.moveTo(-w / 2, 0);
         to.lineTo(w / 2, 0);
       };
+      const { whole, pieces } = drawnOutline(props, trace, box, short);
       const { under, over } = appearanceMarks(
         props.appearance,
-        host(trace, false),
+        host(whole, false),
       );
       return {
         place,
         marks: [
           ...under,
-          ...strokedMarks(props, {
-            path: recorded(trace),
-            trace,
-            fill: NO_FILL,
-            // At least a hairline, so it shows.
-            width: Math.max(line, 1),
-            short,
-            corners: false,
-          }),
+          ...pieces.flatMap((piece) =>
+            strokedMarks(props, {
+              ...piece,
+              fill: NO_FILL,
+              // At least a hairline, so it shows.
+              width: Math.max(line, 1),
+              short,
+              // An effect may turn it: then its corners count.
+              corners: piece.trace !== trace,
+            }),
+          ),
           ...over,
         ],
       };
     }
     const corner = (props.radius / 100) * Math.min(w, h);
     const trace = (to: ShapeTracer) => traceShape(to, props, w, h, corner);
+    const { whole, pieces } = drawnOutline(props, trace, box, short);
     const { under, over } = appearanceMarks(
       props.appearance,
-      host(trace, true),
+      host(whole, true),
     );
+    const fill = fillOf(props, w, h);
     return {
       place,
       marks: [
         ...under,
-        ...strokedMarks(props, {
-          path: recorded(trace),
-          trace,
-          fill: fillOf(props, w, h),
-          width: line,
-          short,
-          corners: true,
-        }),
+        ...pieces.flatMap((piece) =>
+          strokedMarks(props, {
+            ...piece,
+            fill,
+            width: line,
+            short,
+            corners: true,
+          }),
+        ),
         ...over,
       ],
     };

@@ -28,7 +28,7 @@ const warped = (values: Record<string, unknown>) =>
   lined(values) && values.warp !== 'none';
 
 /** Photoshop's Warp Text styles, by their names there. */
-const WARP_LABELS: Record<(typeof WARP_STYLES)[number], string> = {
+export const WARP_LABELS: Record<(typeof WARP_STYLES)[number], string> = {
   arc: 'Arc',
   'arc-lower': 'Arc lower',
   'arc-upper': 'Arc upper',

@@ -406,6 +406,43 @@ describe('a layer’s outline as shapes', () => {
     expect(Math.max(...xs)).toBeCloseTo(126, 3);
   });
 
+  it('outlines each copy live effects make, arrowheads and all', () => {
+    const outline = layerStrokeOutline(
+      lib,
+      'shape',
+      {
+        shape: 'line',
+        placement: { x: 0.25, y: 0.2, width: 0.5, height: 0.1, rotation: 0 },
+        strokeWidth: 2,
+        cap: 'butt',
+        arrowEnd: 'triangle',
+        // A copy 40% of the shorter side (40 px) down.
+        effects: [{ type: 'transform', moveY: 40, copies: 1 }],
+      },
+      FRAME,
+    );
+    const ys = flatten(outline ?? [])
+      .flat()
+      .map((point) => point.y);
+    // The line at 25 px and its copy at 65 px, each 2 wide and more
+    // where the arrowhead is.
+    expect(Math.min(...ys)).toBeLessThan(24);
+    expect(Math.max(...ys)).toBeGreaterThan(66);
+    const plain = layerStrokeOutline(
+      lib,
+      'shape',
+      {
+        shape: 'line',
+        placement: { x: 0.25, y: 0.2, width: 0.5, height: 0.1, rotation: 0 },
+        strokeWidth: 2,
+        cap: 'butt',
+        arrowEnd: 'triangle',
+      },
+      FRAME,
+    );
+    expect(area(outline ?? [])).toBeCloseTo(2 * area(plain ?? []), 0);
+  });
+
   it('outlines a width that changes along the line as one shape', () => {
     const line = (values: Record<string, unknown>) =>
       layerStrokeOutline(
