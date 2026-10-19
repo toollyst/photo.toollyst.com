@@ -442,6 +442,11 @@ const CAPABILITIES: {
     names: ['"patch"', '"move"', '"extend"', 'by'],
   },
   {
+    what: 'Content-Aware Fill or Move of the selection',
+    tool: 'retouch',
+    names: ['the selection'],
+  },
+  {
     what: 'a blank canvas',
     tool: 'new_canvas',
     names: ['width', 'height', 'background'],

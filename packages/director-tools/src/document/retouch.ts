@@ -7,6 +7,7 @@ import {
   type AreaMask,
   addRetouch,
   addStrokes,
+  areaRetouchFlow,
   contentAwareFill,
   type PatchMode,
   type PhotoDocument,
@@ -17,8 +18,8 @@ import type { FormValues, Stroke } from '@photo/engine';
 import { z } from 'zod';
 
 import { strokeInput } from '../schema';
-import type { Editing } from './deps';
-import { editHelpers } from './hand-over';
+import type { Editing, WindowPorts } from './deps';
+import { editHelpers, preparedOr } from './hand-over';
 import { PhotoId, photoOf } from './target';
 
 /** What each way to retouch adds: a layer kind and its settings. */
@@ -48,7 +49,7 @@ const StrokeInput = strokeInput({
     .describe('clone, heal: x, y the first point copies from.'),
 }).describe('A stroke.');
 
-export function retouchTools(deps: Editing): Tool[] {
+export function retouchTools(deps: Editing & WindowPorts): Tool[] {
   const { edit } = editHelpers(deps);
 
   return [
@@ -71,7 +72,7 @@ export function retouchTools(deps: Editing): Tool[] {
             .length(4)
             .nullable()
             .describe(
-              'remove, fill, patch, move, extend: x, y, width, height.',
+              'remove, fill, patch, move, extend: x, y, width, height; with no box or strokes, the selection.',
             ),
           by: z
             .array(z.number())
@@ -109,18 +110,38 @@ export function retouchTools(deps: Editing): Tool[] {
           throw new Error(`${kind} needs "by": how far, as dx, dy.`);
         }
         // `by` in % of the shorter side, as the layer keeps it.
-        const { frame } = photoOf(deps, context, photoId).photo;
+        const { photo: view } = photoOf(deps, context, photoId);
+        const { frame } = view;
         const short = Math.min(frame.width, frame.height) || 1;
         const offset = by && {
           x: (by[0] * frame.width * 100) / short,
           y: (by[1] * frame.height * 100) / short,
         };
-        if (area ? !box && !given.length : !given.length) {
-          throw new Error(
-            area
-              ? 'Give a box or strokes over what to remove.'
-              : 'Give at least one stroke.',
+        if (!area && !given.length) {
+          throw new Error('Give at least one stroke.');
+        }
+        // No box or strokes: the selection (Edit › Content-Aware Fill).
+        if (area && !box && !given.length && !stepId) {
+          const ready = preparedOr(
+            await areaRetouchFlow(
+              view.document,
+              patching && offset
+                ? {
+                    kind: 'patch',
+                    mode: way.values?.mode as PatchMode,
+                    by: offset,
+                  }
+                : { kind: 'fill', fill: way.values?.fill as 'model' },
+              deps.ports(context, view.id),
+            ),
+            () => 'Give a box or strokes, or select the area first.',
           );
+          // Over everything under it, as below.
+          const make = (photo: PhotoDocument, others: string[]) =>
+            ready.make({ ...photo, selection: { kind: 'output' } }, others);
+          return edit(context, view.id, make, (_after, made) => ({
+            stepId: made.result,
+          }));
         }
         return edit(
           context,

@@ -54,6 +54,43 @@ describe('retouching', () => {
     ).rejects.toThrow(/by/);
   });
 
+  test('with no box or strokes, removes or moves the selection', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window);
+    await expect(call('retouch', retouch({ kind: 'remove' }))).rejects.toThrow(
+      /select/,
+    );
+    await call('select_area', {
+      photoId: null,
+      xy: null,
+      tolerance: null,
+      contiguous: null,
+      layerId: null,
+      range: null,
+      colors: null,
+      strokes: null,
+      channel: null,
+      mask: null,
+      people: null,
+      kind: 'subject',
+      how: 'replace',
+    });
+    const removed = await call('retouch', retouch({ kind: 'remove' }));
+    await call('retouch', retouch({ kind: 'move', by: [0.25, 0] }));
+    const [fill, patch] = stepsOf(window).filter((step) =>
+      step.toolId.match(/inpaint|patch/),
+    );
+    expect(fill).toMatchObject({
+      id: removed.data.stepId,
+      toolId: 'layer:inpaint',
+      values: { fill: 'model', mask: 'pixels', maskImage: 'mask-1' },
+    });
+    expect(patch).toMatchObject({
+      toolId: 'layer:patch',
+      values: { mode: 'move', mask: 'pixels' },
+    });
+  });
+
   test('fills from the texture around, with nothing to download', async () => {
     const window = createMemoryWindow();
     const { call } = await connectAgent(window);

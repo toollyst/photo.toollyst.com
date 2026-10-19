@@ -171,6 +171,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   flip: 'reshape',
   skew: 'reshape',
   'fill-area': 'selection',
+  'retouch-area': 'retouch',
   'delete-area': 'selection',
   'mask-from-area': 'selection',
   'copy-area': 'selection',
