@@ -395,6 +395,21 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'character and paragraph styles on parts of one text, and editing it',
+    tool: 'text_style',
+    names: [
+      '"characters"',
+      '"paragraphs"',
+      '"edit"',
+      'find',
+      'occurrence',
+      'superscript',
+      'underline',
+      'justify-all',
+      'indentFirst',
+    ],
+  },
+  {
     what: 'the canvas’s size, what is on it kept in place',
     tool: 'canvas_size',
     names: ['width', 'height', 'anchor', 'color', '"top-left"'],

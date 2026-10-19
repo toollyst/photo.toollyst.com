@@ -15,6 +15,7 @@ import { placeTools } from './place';
 import { readTools } from './read';
 import { recentTools } from './recent';
 import { retouchTools } from './retouch';
+import { textTools } from './text';
 import { vectorTools } from './vectors';
 
 /**
@@ -38,6 +39,7 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...photoTools(deps),
     ...artboardTools(deps),
     ...animationTools(deps),
+    ...textTools(deps),
     ...recentTools(deps),
     ...libraryTools(deps),
   ],

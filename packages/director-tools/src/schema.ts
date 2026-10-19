@@ -30,6 +30,7 @@ import {
   MAX_FRAME_CHANGES,
   MAX_FRAMES,
   MAX_PINS,
+  MAX_RUNS,
   MAX_STOPS,
   MAX_WIDTH_POINTS,
   MAX_WIDTH_SHARE,
@@ -40,6 +41,7 @@ import {
   parseCube,
   resampleLut,
   STROKE_ALIGNS,
+  TEXT_ALIGNS,
   WIDTH_PROFILES,
 } from '@photo/engine';
 import { z } from 'zod';
@@ -189,6 +191,74 @@ export const AppearanceEntryInput = z
  * A paint brush, as Photoshop's Brush Settings: give only what differs
  * from a hard round brush (every field may be left out).
  */
+/** Character settings on a text's letters: give only those to set. */
+export const CharacterStyleInput = {
+  font: z
+    .string()
+    .optional()
+    .describe('A font, as the layer’s `font` takes it (e.g. "g:Inter").'),
+  weight: z
+    .number()
+    .int()
+    .min(100)
+    .max(900)
+    .optional()
+    .describe('400 regular, 700 bold, 900 black.'),
+  scale: z
+    .number()
+    .min(10)
+    .max(1000)
+    .optional()
+    .describe('Its size, % of the layer’s.'),
+  color: z.string().optional().describe('#rrggbb.'),
+  letterSpacing: z
+    .number()
+    .min(-10)
+    .max(60)
+    .optional()
+    .describe('Tracking, % of its size.'),
+  baselineShift: z
+    .number()
+    .min(-100)
+    .max(100)
+    .optional()
+    .describe('Raised, % of its size.'),
+  horizontalScale: z.number().min(10).max(400).optional().describe('%.'),
+  verticalScale: z.number().min(10).max(400).optional().describe('%.'),
+  uppercase: z.boolean().optional().describe('All caps.'),
+  smallCaps: z
+    .enum(['off', 'small', 'all-small'])
+    .optional()
+    .describe('Small caps.'),
+  underline: z.boolean().optional().describe('Underlined.'),
+  strikethrough: z.boolean().optional().describe('Struck through.'),
+  italic: z.boolean().optional().describe('Faux italic.'),
+  script: z
+    .enum(['normal', 'superscript', 'subscript'])
+    .optional()
+    .describe('Smaller, raised or lowered.'),
+};
+
+/** Paragraph settings, read from a paragraph's first letter. */
+export const ParagraphStyleInput = {
+  align: z.enum(TEXT_ALIGNS).optional().describe('How its lines line up.'),
+  indentLeft: z
+    .number()
+    .min(-1000)
+    .max(1000)
+    .optional()
+    .describe('% of the layer’s size, as the next too.'),
+  indentRight: z.number().min(-1000).max(1000).optional().describe('%.'),
+  indentFirst: z
+    .number()
+    .min(-1000)
+    .max(1000)
+    .optional()
+    .describe('Its first line more.'),
+  spaceBefore: z.number().min(0).max(1000).optional().describe('%.'),
+  spaceAfter: z.number().min(0).max(1000).optional().describe('%.'),
+};
+
 export const BrushInput = z
   .object({
     hardness: percent(
@@ -703,6 +773,27 @@ export function propInput(spec: PropSpec): z.ZodType | null {
           describe(
             spec,
             `Top first; [] for none. Unit: ${spec.of ? 'the picture’s shorter side' : 'the font size'}.`,
+          ),
+        );
+    case 'runs':
+      return z
+        .array(
+          z.object({
+            start: z
+              .number()
+              .int()
+              .min(0)
+              .describe('Its first letter, from 0.'),
+            end: z.number().int().min(1).describe('After its last letter.'),
+            ...CharacterStyleInput,
+            ...ParagraphStyleInput,
+          }),
+        )
+        .max(MAX_RUNS)
+        .describe(
+          describe(
+            spec,
+            'Letters count code points; a paragraph takes its settings from its first letter. text_style sets them by words.',
           ),
         );
     case 'pins':

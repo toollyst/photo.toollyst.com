@@ -65,10 +65,10 @@ describe('what an agent reads', () => {
     // before the library's set_metadata, get_metadata, collections,
     // snapshots and virtual_copy, and sample; 4 400 before define_pattern;
     // 4 500 before blend and recolor; 4 700 before shape_builder and
-    // calculations).
+    // calculations; 5 000 before text_style).
     const help = async (topic: string | null) =>
       (await agent.call('help', { topic })).text.length;
-    expect(await help(null)).toBeLessThan(5_000);
+    expect(await help(null)).toBeLessThan(5_200);
     expect(await help('addLayer')).toBeLessThan(1_000);
     // A shape's page: 4 000 before its width profile and width points.
     expect(await help('layer:shape')).toBeLessThan(4_300);
