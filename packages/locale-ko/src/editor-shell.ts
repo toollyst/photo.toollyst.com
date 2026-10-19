@@ -46,6 +46,9 @@ export const editorShell: Messages = {
     '모양 도구를 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
   'Nothing would be left of the shapes': '남는 모양이 없습니다',
   'Nothing changed.': '아무것도 바뀌지 않았습니다.',
+  'Could not change the shape': '모양을 바꾸지 못했습니다',
+  'It would have more points than one shape holds.':
+    '모양 하나에 담을 수 있는 것보다 점이 많아집니다.',
   'Could not look for faces': '얼굴을 찾지 못했습니다',
   'The face model did not load. Check the connection and try again.':
     '얼굴 모델을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',

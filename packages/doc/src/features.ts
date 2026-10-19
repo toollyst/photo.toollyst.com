@@ -14,6 +14,7 @@ import { clippedBy } from './clip';
 import { isBendable } from './distort';
 import type { PhotoDocument, Step } from './document';
 import { photoFields } from './edit';
+import { isStrokedStep } from './path-ops';
 import { pathStepOf } from './path-points';
 import { isCombinable, isShapeStep } from './paths';
 import { BOARD_TOOL } from './read';
@@ -371,6 +372,39 @@ const EDITS: readonly Feature[] = [
     use: 'stage',
     applies: (photo, { shape }) => !!shape && !!pathStepOf(photo, shape),
   },
+  {
+    id: 'outline-stroke',
+    name: 'Outline stroke',
+    description: 'The outline as a filled shape of its own.',
+    on: 'shape',
+    group: 'path',
+    use: 'edit',
+    applies: (photo, { shape }) => isStrokedStep(stepOf(photo, shape)),
+  },
+  {
+    id: 'offset-path',
+    name: 'Offset path',
+    description: 'A copy grown or shrunk all round, under it.',
+    on: 'shape',
+    group: 'path',
+    use: 'bar',
+  },
+  {
+    id: 'simplify-path',
+    name: 'Simplify',
+    description: 'The same line with fewer points.',
+    on: 'shape',
+    group: 'path',
+    use: 'bar',
+  },
+  {
+    id: 'smooth-path',
+    name: 'Smooth',
+    description: 'Every point smooth, the line flowing through them.',
+    on: 'shape',
+    group: 'path',
+    use: 'edit',
+  },
   // A layer.
   {
     id: 'merge-down',
@@ -507,7 +541,8 @@ const EDITS: readonly Feature[] = [
   {
     id: 'combine',
     name: 'Combine shapes',
-    description: 'Unites, subtracts, intersects or excludes the shapes.',
+    description:
+      'Unites, subtracts, intersects or excludes the shapes; divides, trims, merges or crops them.',
     on: 'several',
     group: 'arrange',
     use: 'bar',
