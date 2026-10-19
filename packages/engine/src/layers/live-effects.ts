@@ -1,4 +1,9 @@
-import { type Envelope, envelopeMap, envelopePath } from '../core/envelope';
+import {
+  type Envelope,
+  envelopeMap,
+  envelopePath,
+  meshCorners,
+} from '../core/envelope';
 import { identityWarp } from '../core/placement';
 import type { Size, WarpMesh } from '../core/types';
 import { activeEffects, applyVectorEffects } from '../core/vector-effects';
@@ -28,7 +33,9 @@ export const effectsProp = () =>
   });
 
 const enveloped = (values: Values) =>
-  values.warp !== 'none' && values.warp !== 'mesh';
+  values.warp !== 'none' &&
+  values.warp !== 'mesh' &&
+  values.warp !== 'perspective';
 
 /** The envelope's props: a style (as text bends) or a mesh. */
 export const envelopeProps = () => ({
@@ -40,6 +47,7 @@ export const envelopeProps = () => ({
       { value: 'none', label: 'None' },
       ...WARP_STYLES.map((value) => ({ value, label: WARP_LABELS[value] })),
       { value: 'mesh', label: 'Mesh' },
+      { value: 'perspective', label: 'Perspective' },
     ],
   }),
   warpAxis: prop.select({
@@ -82,9 +90,10 @@ export const envelopeProps = () => ({
   }),
   warpMesh: prop.mesh({
     label: 'Envelope mesh',
-    hint: 'Its points, in 0–1 of the box: move them to bend what is in it.',
+    hint: 'Its points, in 0–1 of the box: move them to bend what is in it. In perspective, its four corners.',
     default: identityWarp(3, 3),
-    visible: (values) => values.warp === 'mesh',
+    visible: (values) =>
+      values.warp === 'mesh' || values.warp === 'perspective',
   }),
 });
 
@@ -93,6 +102,12 @@ export function envelopeOf(values: Values): Envelope | null {
   const style = values.warp;
   if (style === 'mesh') {
     return values.warpMesh ? { mesh: values.warpMesh as WarpMesh } : null;
+  }
+  if (style === 'perspective') {
+    const corners = values.warpMesh
+      ? meshCorners(values.warpMesh as WarpMesh)
+      : null;
+    return corners ? { corners } : null;
   }
   if (!WARP_STYLES.includes(style as WarpStyle)) return null;
   return {

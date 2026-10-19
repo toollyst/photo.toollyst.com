@@ -1,6 +1,7 @@
+import { envelopeMap, meshCorners } from '../../core/envelope';
 import { placementBox } from '../../core/geometry';
 import { walkPath } from '../../core/path-walk';
-import type { Rect, Size } from '../../core/types';
+import type { Rect, Size, WarpMesh } from '../../core/types';
 import type { PathData } from '../../core/vector-path';
 import { type WarpMap, type WarpStyle, warpMap } from '../../core/warp-styles';
 import {
@@ -426,6 +427,14 @@ function warpOf(props: Props, block: Rect): WarpMap | null {
   const style = props.warp;
   if (typeof style !== 'string' || style === 'none') return null;
   if (!(block.width > 0 && block.height > 0)) return null;
+  if (style === 'mesh' || style === 'perspective') {
+    const mesh = props.warpMesh as WarpMesh | undefined;
+    if (!mesh) return null;
+    return envelopeMap(
+      style === 'mesh' ? { mesh } : { corners: meshCorners(mesh) ?? [] },
+      block.width / block.height,
+    );
+  }
   const bend = Number(props.warpBend ?? 0);
   const horizontal = Number(props.warpHorizontal ?? 0);
   const vertical = Number(props.warpVertical ?? 0);

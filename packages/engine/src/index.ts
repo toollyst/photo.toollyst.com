@@ -99,9 +99,11 @@ export {
   normalizeCurve,
 } from './core/curve';
 export {
+  cornersMap,
   type Envelope,
   envelopeMap,
   envelopePath,
+  meshCorners,
   meshMap,
 } from './core/envelope';
 export {
@@ -216,6 +218,20 @@ export {
   smoothPath,
 } from './core/path-ops';
 export { PATTERNS, type PatternName } from './core/pattern';
+export {
+  PERSPECTIVE_EXTENT,
+  PERSPECTIVE_PLANES,
+  type PerspectiveGrid,
+  type PerspectivePlane,
+  type PerspectivePoint,
+  type PlaneRect,
+  perspectiveGridOf,
+  perspectivePreset,
+  planeLines,
+  planeMap,
+  planePoint,
+  planeQuad,
+} from './core/perspective-grid';
 export {
   artboardPieces,
   artboardsExtent,

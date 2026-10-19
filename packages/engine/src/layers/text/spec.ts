@@ -1,3 +1,4 @@
+import { identityWarp } from '../../core/placement';
 import { WARP_STYLES } from '../../core/warp-styles';
 import { prop } from '../../schema';
 import { appearanceProp } from '../appearance';
@@ -25,7 +26,12 @@ const lined = (values: Record<string, unknown>) =>
 const vertical = (values: Record<string, unknown>) =>
   values.orientation === 'vertical';
 const warped = (values: Record<string, unknown>) =>
-  lined(values) && values.warp !== 'none';
+  lined(values) &&
+  values.warp !== 'none' &&
+  values.warp !== 'mesh' &&
+  values.warp !== 'perspective';
+const meshed = (values: Record<string, unknown>) =>
+  lined(values) && (values.warp === 'mesh' || values.warp === 'perspective');
 
 /** Photoshop's Warp Text styles, by their names there. */
 export const WARP_LABELS: Record<(typeof WARP_STYLES)[number], string> = {
@@ -307,8 +313,16 @@ export const text = defineLayer({
       options: [
         { value: 'none', label: 'None' },
         ...WARP_STYLES.map((value) => ({ value, label: WARP_LABELS[value] })),
+        { value: 'mesh', label: 'Mesh' },
+        { value: 'perspective', label: 'Perspective' },
       ],
       visible: lined,
+    }),
+    warpMesh: prop.mesh({
+      label: 'Envelope mesh',
+      hint: 'Its points, in 0–1 of the box: move them to bend what is in it. In perspective, its four corners.',
+      default: identityWarp(3, 3),
+      visible: meshed,
     }),
     warpAxis: prop.select({
       label: 'Warp axis',

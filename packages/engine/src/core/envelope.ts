@@ -1,4 +1,10 @@
-import { normalizeWarp, warpPoint } from './placement';
+import {
+  applyHomography,
+  isConvexQuad,
+  normalizeWarp,
+  squareToQuad,
+  warpPoint,
+} from './placement';
 import type { Size, WarpMesh } from './types';
 import { bendPath, type PathData } from './vector-path';
 import { type WarpMap, type WarpStyle, warpMap } from './warp-styles';
@@ -6,7 +12,9 @@ import { type WarpMap, type WarpStyle, warpMap } from './warp-styles';
 /*
  * Illustrator's Envelope Distort on vector artwork: its outline bent
  * through a ready-made warp (Make with Warp: the styles text bends by,
- * `warpMap`) or a mesh (Make with Mesh: `WarpMesh`, as pictures bend), the
+ * `warpMap`), a mesh (Make with Mesh: `WarpMesh`, as pictures bend) or
+ * four corners seen in perspective (a projective map: the perspective
+ * grid's planes, `core/perspective-grid.ts`), the
  * curves cut finely and kept curves (`bendPath`, as bent text is). Both are
  * maps of the layer's box, 0–1 across and down; the outline stays vector
  * and the envelope stays values on the layer, to change or take off.
@@ -21,7 +29,38 @@ export type Envelope =
       vertical?: number;
       axis?: 'horizontal' | 'vertical';
     }
-  | { mesh: WarpMesh };
+  | { mesh: WarpMesh }
+  /** Where the box's corners go: top left, top right, bottom right, bottom left, 0–1 of it. */
+  | { corners: number[] };
+
+/** The four corners of a mesh, in the order `corners` takes them. */
+export function meshCorners(mesh: WarpMesh): number[] | null {
+  const { columns, rows, points } = mesh;
+  if (points.length !== columns * rows * 2) return null;
+  const at = (i: number) => [points[i * 2], points[i * 2 + 1]];
+  return [
+    ...at(0),
+    ...at(columns - 1),
+    ...at(columns * rows - 1),
+    ...at(columns * (rows - 1)),
+  ];
+}
+
+/**
+ * The box's square seen in perspective, its corners at `corners`: a
+ * projective map, straight lines staying straight. Null when the corners
+ * are the box's own or make no quad that bulges out.
+ */
+export function cornersMap(corners: readonly number[]): WarpMap | null {
+  if (corners.length !== 8 || !corners.every(Number.isFinite)) return null;
+  if (
+    corners.every((n, i) => Math.abs(n - [0, 0, 1, 0, 1, 1, 0, 1][i]) < 1e-9)
+  ) {
+    return null;
+  }
+  const m = isConvexQuad(corners) ? squareToQuad(corners) : null;
+  return m ? (s, t) => applyHomography(m, s, t) : null;
+}
 
 /**
  * A mesh as a map of its box that goes on straight past the edges (the way
@@ -60,6 +99,7 @@ export function envelopeMap(
   envelope: Envelope,
   aspect: number,
 ): WarpMap | null {
+  if ('corners' in envelope) return cornersMap(envelope.corners);
   if ('mesh' in envelope) {
     const mesh = normalizeWarp(envelope.mesh);
     return mesh ? meshMap(mesh) : null;

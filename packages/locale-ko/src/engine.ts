@@ -1711,8 +1711,8 @@ export const engine: Messages = {
     '일러스트레이터의 둘러싸기 왜곡처럼 스타일이나 메시로 전체를 휩니다. 그대로 고칠 수 있는 벡터로 남습니다.',
   Mesh: '메시',
   'Envelope mesh': '둘러싸기 메시',
-  'Its points, in 0–1 of the box: move them to bend what is in it.':
-    '상자에 대한 0–1 좌표의 점입니다. 점을 옮기면 안의 것이 휩니다.',
+  'Its points, in 0–1 of the box: move them to bend what is in it. In perspective, its four corners.':
+    '상자에 대한 0–1 좌표의 점입니다. 점을 옮기면 안의 것이 휩니다. 원근에서는 네 모서리를 씁니다.',
   'Justify, last line left': '양쪽 정렬, 마지막 줄 왼쪽',
   'Justify, last line centered': '양쪽 정렬, 마지막 줄 가운데',
   'Justify, last line right': '양쪽 정렬, 마지막 줄 오른쪽',
