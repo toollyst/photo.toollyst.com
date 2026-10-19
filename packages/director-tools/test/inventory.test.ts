@@ -287,6 +287,11 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'recolor layers by a map or a hue shift',
+    tool: 'recolor',
+    names: ['map', 'tolerance', 'hue', 'saturation', 'lightness'],
+  },
+  {
     what: 'blend steps between two shapes',
     tool: 'blend',
     names: ['from', 'to', 'count'],

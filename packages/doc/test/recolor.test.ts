@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+
+import { recolor, recolorSteps } from '../src';
+import { after, EMPTY, layered } from './fixtures';
+
+describe('recolor', () => {
+  it('maps a color to another, within a tolerance', () => {
+    const map = [{ from: '#ff0000', to: '#00FF00' }];
+    expect(recolor('#ff0000', { map })).toBe('#00ff00');
+    expect(recolor('#f80808', { map })).toBe('#f80808');
+    expect(recolor('#f80808', { map, tolerance: 20 })).toBe('#00ff00');
+  });
+
+  it('turns hues and shifts saturation and lightness', () => {
+    expect(recolor('#ff0000', { hue: 120 })).toBe('#00ff00');
+    expect(recolor('#ff0000', { saturation: -100 })).toBe('#808080');
+    expect(recolor('#808080', { lightness: 100 })).toBe('#ffffff');
+    expect(recolor('#808080', { lightness: -100 })).toBe('#000000');
+    expect(recolor('transparent', { hue: 90 })).toBe('transparent');
+  });
+});
+
+describe('recolorSteps', () => {
+  it('changes the colors of the layers named, gradients too, never their words', () => {
+    const shape = layered(EMPTY, 'layer:shape', {
+      values: {
+        fill: '#ff0000',
+        fillStyle: 'linear',
+        fillEnd: '#0000ff',
+        fillStops: [{ at: 50, color: '#ff0000' }],
+      },
+    });
+    const text = layered(shape.photo, 'layer:text', {
+      values: { text: '#ff0000', color: '#ff0000' },
+    });
+    const map = [{ from: '#ff0000', to: '#00ff00' }];
+    const only = recolorSteps(text.photo, [shape.id], { map });
+    expect(only?.result).toEqual([shape.id]);
+    const done = after(text.photo, only);
+    expect(done.steps.find((s) => s.id === shape.id)?.values).toMatchObject({
+      fill: '#00ff00',
+      fillEnd: '#0000ff',
+      fillStops: [{ at: 50, color: '#00ff00' }],
+    });
+    const all = after(text.photo, recolorSteps(text.photo, [], { map }));
+    expect(all.steps.find((s) => s.id === text.id)?.values).toMatchObject({
+      text: '#ff0000',
+      color: '#00ff00',
+    });
+    expect(recolorSteps(all, [], { map })).toBeNull();
+  });
+});

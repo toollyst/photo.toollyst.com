@@ -115,7 +115,7 @@ export function convertToPath(
 }
 
 /** The steps named, a group's id or a layer's own step naming what is on it. */
-function named(photo: PhotoDocument, ids: readonly string[]): Step[] {
+export function named(photo: PhotoDocument, ids: readonly string[]): Step[] {
   const wanted = new Set(ids);
   for (const step of photo.steps) {
     if (wanted.has(step.id) && step.toolId === BOARD_TOOL && step.groupId) {

@@ -29,7 +29,8 @@ describe('run', () => {
     expect(text).toContain('help({ topic? })');
     expect(text).toContain('photo.call(name, args)');
     expect(text).not.toContain(' run(');
-    expect(text.length).toBeLessThan(4500);
+    // A line a tool (tokens.test.ts keeps the same bound).
+    expect(text.length).toBeLessThan(4700);
   });
 
   test('proposes what a script adds, every call recorded as its own', async () => {

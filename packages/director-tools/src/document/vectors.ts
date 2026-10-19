@@ -29,6 +29,7 @@ import {
   type PhotoDocument,
   pathfinderFlow,
   pathStepOf,
+  recolorSteps,
   simplifyFlow,
   smoothFlow,
   traceFlow,
@@ -418,6 +419,84 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             'Nothing changed: there is no such point, or nothing would be left.',
         });
       },
+    }),
+    tool({
+      name: 'recolor',
+      title: 'Recolor artwork',
+      description:
+        'Illustrator’s Recolor Artwork: the colors (fills, strokes, text, gradient colors) of layers (ids; null for all) mapped from one to another within a tolerance, or every hue turned and saturation and lightness shifted. Returns the stepIds changed.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          ids: z
+            .array(z.string().min(1))
+            .nullable()
+            .describe('stepIds or groupIds; null for every layer.'),
+          map: z
+            .array(
+              z.object({
+                from: z
+                  .string()
+                  .regex(/^#[0-9a-fA-F]{6}$/)
+                  .describe('#rrggbb.'),
+                to: z
+                  .string()
+                  .regex(/^#[0-9a-fA-F]{6}$/)
+                  .describe('#rrggbb.'),
+              }),
+            )
+            .nullable()
+            .describe('Colors into others; null for none.'),
+          tolerance: z
+            .number()
+            .min(0)
+            .max(442)
+            .nullable()
+            .describe(
+              'How far a color may be from `from` (RGB distance); null for exact.',
+            ),
+          hue: z
+            .number()
+            .min(-180)
+            .max(180)
+            .nullable()
+            .describe('Degrees to turn every hue.'),
+          saturation: z
+            .number()
+            .min(-100)
+            .max(100)
+            .nullable()
+            .describe('Grayer − to vivid +.'),
+          lightness: z
+            .number()
+            .min(-100)
+            .max(100)
+            .nullable()
+            .describe('Darker − to lighter +.'),
+        })
+        .describe('Which layers, and how their colors change.'),
+      run: async (
+        { photoId, ids, map, tolerance, hue, saturation, lightness },
+        context,
+      ) =>
+        edit(
+          context,
+          photoId,
+          (document) =>
+            recolorSteps(document, ids ?? [], {
+              map: map ?? [],
+              tolerance: tolerance ?? 0,
+              hue: hue ?? 0,
+              saturation: saturation ?? 0,
+              lightness: lightness ?? 0,
+            }),
+          (_after, made) => ({ stepIds: made.result }),
+          {
+            unchanged: 'No color changed: none matched, or nothing was asked.',
+          },
+        ),
     }),
     tool({
       name: 'blend',
