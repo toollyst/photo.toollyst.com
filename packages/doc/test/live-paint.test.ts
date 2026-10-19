@@ -96,6 +96,28 @@ describe('Make Live Paint', () => {
     expect(photo.selection).toEqual({ kind: 'step', stepId: id });
   });
 
+  it('merges a Live Paint with more shapes, what it painted kept', () => {
+    const { photo, id } = made();
+    const green = after(
+      photo,
+      paintFace(photo, id, { at: { x: 0.4, y: 0.4 }, color: '#00ff00' }, FRAME),
+    );
+    const line = layered(green, 'layer:shape', {
+      values: {
+        shape: 'rect',
+        fill: '#ffff00',
+        placement: box(0.75, 0.05, 0.2),
+      },
+    });
+    const edit = makeLivePaint(line.photo, [id, line.id], FRAME);
+    const merged = after(line.photo, edit);
+    const { faces, colors } = shown(merged, edit?.result as string);
+    // The three faces as they were, and the new square's.
+    expect(faces).toBe(4);
+    expect(colors).toEqual(['#0000ff', '#00ff00', '#ff0000', '#ffff00']);
+    expect(livePaintOf(merged, id)).toBeNull();
+  });
+
   it('takes nothing without an outline', () => {
     expect(makeLivePaint(EMPTY, ['nothing'], FRAME)).toBeNull();
   });

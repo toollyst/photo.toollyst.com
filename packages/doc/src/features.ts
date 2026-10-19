@@ -734,7 +734,9 @@ const EDITS: readonly Feature[] = [
     applies: (photo, { several = [] }) =>
       several.some((id) => {
         const step = stepOf(photo, id);
-        return !!step && !!outlineOf(step, UNIT_FRAME);
+        return (
+          !!step && (!!outlineOf(step, UNIT_FRAME) || isLivePaintStep(step))
+        );
       }),
   },
   {

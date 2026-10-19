@@ -69,7 +69,7 @@ const strokeKey = (stroke: { color: string; width: number } | null) =>
   stroke && stroke.width > 0 ? `${stroke.color} ${stroke.width}` : 'none';
 
 /** What a shape or path strokes: its outline when it has one (a line always). */
-function strokeOf(props: Record<string, unknown>) {
+function strokeOf(props: Record<string, unknown>): Stroke | null {
   const width = Number(props.strokeWidth) || 0;
   if (props.shape === 'line') {
     return { color: String(props.stroke), width: Math.max(width, 0.1) };
@@ -84,35 +84,93 @@ function fillColor(props: Record<string, unknown>): string | null {
   return /^#[0-9a-f]{6}$/i.test(color) ? color : null;
 }
 
+type Stroke = { color: string; width: number };
+
+/** What goes into a Live Paint: its paths (pixels of the frame), and its paint at a point. */
+type Source = {
+  step: Step;
+  path: PathData;
+  /** The fill it has at a point (pixels), if any. */
+  fillAt(point: PathXY): string | null;
+  /** The stroke of its line nearest a point (pixels), or none. */
+  strokeAt(point: PathXY): Stroke | null;
+  /** How far apart ends may be and close a face (a Live Paint's own). */
+  gap: number;
+};
+
+/** A shape or path as a source: its outline, filled by its rule, stroked as it is. */
+function shapeSource(step: Step, frame: Size): Source | null {
+  const outline = outlineOf(step, frame);
+  if (!outline) return null;
+  const path = inFrame(outline.path, outline.box, frame);
+  const color = fillColor(outline.props);
+  const stroke = strokeOf(outline.props);
+  return {
+    step,
+    path,
+    fillAt: (point) =>
+      color && pathHolds(path, point, outline.fillRule) ? color : null,
+    strokeAt: () => stroke,
+    gap: 0,
+  };
+}
+
+/** A Live Paint as a source (Merge Live Paint): its paths, and what it painted where. */
+function livePaintSource(
+  step: Step,
+  props: Record<string, unknown>,
+  frame: Size,
+): Source {
+  const placement = props.placement as Placement;
+  const { graph, toGraph } = livePaintLayout(props, frame);
+  const inGraph = (marks: LivePaintMark[]) =>
+    marks.map((mark) => ({ ...mark, ...toGraph(mark) }));
+  const colors = paintedFaces(graph, inGraph(props.fills as LivePaintMark[]));
+  const strokes = strokedEdges(
+    graph,
+    inGraph(props.edges as LivePaintMark[]),
+    { color: String(props.edgeColor), width: Number(props.edgeWidth) || 0 },
+    EDGE_REACH,
+  );
+  const at = (point: PathXY) =>
+    toGraph(
+      imageToBox(
+        { x: point.x / frame.width, y: point.y / frame.height },
+        placement,
+        frame,
+      ),
+    );
+  return {
+    step,
+    path: inFrame(props.path as PathData, placement, frame),
+    fillAt: (point) => colors.get(faceAt(graph, at(point))) ?? null,
+    strokeAt: (point) => strokes[edgeAt(graph, at(point), EDGE_REACH)] ?? null,
+    gap: Number(props.gap) || 0,
+  };
+}
+
 /**
  * Make Live Paint: the shapes and paths among `ids` (steps, or a layer's
  * group for what is on it; shown and not locked) as one Live Paint in the
  * bottom one's place. Every face takes the fill of the topmost of them
- * filled over it, every edge the stroke of the one it comes from. One
- * undo; the result is the Live Paint's id. Null when none of them has an
- * outline.
+ * filled over it, every edge the stroke of the one it comes from. A Live
+ * Paint among them is merged in (Merge Live Paint): its paths join, and
+ * what it painted stays where it was. One undo; the result is the Live
+ * Paint's id. Null when none of them has an outline.
  */
 export function makeLivePaint(
   photo: PhotoDocument,
   ids: readonly string[],
   frame: Size,
 ): Edit<string> | null {
-  const sources: {
-    step: Step;
-    props: Record<string, unknown>;
-    path: PathData;
-    fillRule: 'nonzero' | 'evenodd';
-  }[] = [];
+  const sources: Source[] = [];
   for (const step of named(photo, ids)) {
     if (isStepLocked(photo, step) || !isStepOn(photo, step)) continue;
-    const outline = outlineOf(step, frame);
-    if (!outline) continue;
-    sources.push({
-      step,
-      props: outline.props,
-      path: inFrame(outline.path, outline.box, frame),
-      fillRule: outline.fillRule,
-    });
+    const live = livePaintOf(photo, step.id);
+    const source = live
+      ? livePaintSource(step, live.props, frame)
+      : shapeSource(step, frame);
+    if (source) sources.push(source);
   }
   if (!sources.length) return null;
   const owner: number[] = [];
@@ -123,35 +181,34 @@ export function makeLivePaint(
       all.push(subpath);
     }
   });
-  if (!pathFits(all)) return null;
+  if (!all.length || !pathFits(all)) return null;
   const placed = placePath(all, frame);
   const path = normalizePath(placed.path);
   if (!path) return null;
   const values: Record<string, unknown> = {
     path,
     placement: placed.placement,
-    gap: 0,
+    gap: Math.max(...sources.map((source) => source.gap)),
   };
   const { graph, toBox } = livePaintLayout(values, frame);
   const toPicture = (point: PathXY) => {
     const at = boxToImage(toBox(point), placed.placement, frame);
     return { x: at.x * frame.width, y: at.y * frame.height };
   };
+  const top = [...sources].reverse();
   const fills: LivePaintMark[] = [];
   for (const face of graph.faces) {
     const at = toPicture(face.inside);
-    const over = [...sources]
-      .reverse()
-      .find(
-        (source) =>
-          fillColor(source.props) &&
-          pathHolds(source.path, at, source.fillRule),
-      );
-    const color = over && fillColor(over.props);
+    let color: string | null = null;
+    for (const source of top) {
+      color = source.fillAt(at);
+      if (color) break;
+    }
     if (color) fills.push({ ...toBox(face.inside), color });
   }
-  const strokes = graph.edges.map((edge) =>
-    strokeOf(sources[owner[edge.subpath]]?.props ?? {}),
+  const strokes = graph.edges.map(
+    (edge) =>
+      sources[owner[edge.subpath]]?.strokeAt(toPicture(edge.mid)) ?? null,
   );
   // The stroke most edges have is the layer's; the rest kept on their edges.
   const counts = new Map<string, number>();
