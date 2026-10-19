@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { type PathData, pathExtent } from '../../src/core/vector-path';
 import { parsePathData, parseTransform } from '../../src/svg/import/geometry';
-import { readSvg, type SvgItem } from '../../src/svg/import/read';
+import { readSvg, type SvgItem, type SvgPart } from '../../src/svg/import/read';
 import { parseColor, parseStyleSheet } from '../../src/svg/import/style';
 import { parseXml } from '../../src/svg/import/xml';
 import { flatten } from '../core/flatten';
@@ -256,10 +256,14 @@ describe('clip paths', () => {
   </svg>`);
   const group = (name: string) =>
     drawing.groups.find((each) => each.name === name);
+  const all = (items: SvgPart[]): SvgPart[] =>
+    items.flatMap((each) =>
+      each.type === 'group' ? [each, ...all(each.items)] : [each],
+    );
   const item = (name: string) =>
-    drawing.groups
-      .flatMap((each) => each.items)
-      .find((each) => each.name === name) as SvgItem;
+    all(drawing.groups.flatMap((each) => each.items)).find(
+      (each) => each.name === name,
+    ) as SvgItem;
   const extent = (path: PathData | undefined) => {
     const { x, y, width, height } = pathExtent(path ?? []);
     return [x, y, width, height].map((n) => Math.round(n * 1000) / 1000 + 0);
@@ -276,12 +280,27 @@ describe('clip paths', () => {
     expect(item('Pill').clip?.every((subpath) => subpath.closed)).toBe(true);
   });
 
-  it('passes a group’s clip down to its items, the inner one kept within another', () => {
-    expect(extent(item('Outer').clip)).toEqual([10, 10, 30, 20]);
+  it('makes a clipped group in a group a group of its own, its items clipped inside it', () => {
+    const [nested] = group('Deep')?.items ?? [];
+    expect(nested.type).toBe('group');
+    expect(extent(nested.clip)).toEqual([10, 10, 30, 20]);
+    expect(item('Outer').clip).toBeUndefined();
     expect(extent(item('Inner').clip)).toEqual([0, 0, 80, 80]);
-    expect(drawing.skipped).toContain(
+    expect(drawing.skipped).not.toContain(
       'clip paths within clip paths (the inner one is kept)',
     );
+  });
+
+  it('makes a faded group in a group a group of its own, its items at full strength', () => {
+    const faded = readSvg(`<svg width="100" height="100">
+      <g id="Top"><g id="Half" opacity="0.5"><rect id="A" width="50" height="50" opacity="0.8"/><rect id="B" x="25" width="50" height="50"/></g></g>
+    </svg>`);
+    const [nested] = faded.groups[0].items;
+    expect(nested).toMatchObject({ type: 'group', name: 'Half', opacity: 0.5 });
+    if (nested.type !== 'group') throw new Error('not a group');
+    expect(
+      nested.items.map((each) => each.type === 'shape' && each.opacity),
+    ).toEqual([0.8, 1]);
   });
 
   it('says so when a clip path has no outline to keep', () => {

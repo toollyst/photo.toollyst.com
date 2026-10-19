@@ -407,7 +407,9 @@ export {
   type SvgDrawing,
   type SvgGroup,
   type SvgItem,
+  type SvgNested,
   type SvgPaint,
+  type SvgPart,
 } from './svg/import/read';
 export {
   type AnyTool,
