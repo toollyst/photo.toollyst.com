@@ -60,6 +60,7 @@ import { posterize } from './posterize/spec';
 import { presence } from './presence/spec';
 import { puppet } from './puppet/spec';
 import { redEye } from './red-eye/spec';
+import { repeat } from './repeat/spec';
 import { resize } from './resize/spec';
 import { selectiveColor } from './selective-color/spec';
 import { shape } from './shape/spec';
@@ -142,6 +143,7 @@ export const layerSpecs = {
   sketch,
   glitch,
   mirror,
+  repeat,
   liquify,
   face,
   grain,

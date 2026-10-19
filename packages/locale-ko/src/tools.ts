@@ -234,4 +234,5 @@ export const tools: Messages = {
   Pattern: '패턴',
   'Apply image': '이미지 적용',
   Transparency: '투명도',
+  Repeat: '반복',
 };

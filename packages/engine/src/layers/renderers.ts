@@ -61,6 +61,7 @@ import { renderPosterize } from './posterize/render';
 import { renderPresence } from './presence/render';
 import { renderPuppet } from './puppet/render';
 import { renderRedEye } from './red-eye/render';
+import { renderRepeat } from './repeat/render';
 import { renderResize } from './resize/render';
 import { renderSelectiveColor } from './selective-color/render';
 import { renderShape } from './shape/render';
@@ -118,6 +119,7 @@ export const renderers: {
   halftone: renderHalftone,
   sketch: renderSketch,
   mirror: renderMirror,
+  repeat: renderRepeat,
   liquify: renderLiquify,
   face: renderFace,
   filter: renderFilter,

@@ -57,6 +57,7 @@ import {
   PersonStandingIcon,
   PipetteIcon,
   RainbowIcon,
+  Repeat2Icon,
   ScaleIcon,
   ScanBoxIcon,
   ScanEyeIcon,
@@ -278,6 +279,12 @@ const LOOKS: Partial<Record<string, Look>> = {
   'color-balance': { name: 'Color balance', icon: ScaleIcon },
   'photo-filter': { name: 'Photo filter', icon: ApertureIcon },
   'channel-mixer': { name: 'Channel mixer', icon: CombineIcon },
+  repeat: {
+    name: 'Repeat',
+    icon: Repeat2Icon,
+    lead: (values, t) =>
+      t(optionLabel(layerSpecs.repeat.props.mode, values.mode)),
+  },
   'apply-image': {
     name: 'Apply image',
     icon: Layers2Icon,
@@ -454,6 +461,7 @@ export const layerMenu: {
       choice('high-pass'),
       choice('grain'),
       choice('vignette'),
+      choice('repeat'),
     ],
   },
 ];

@@ -1,0 +1,118 @@
+import { prop } from '../../schema';
+import { defineLayer } from '../define';
+
+const is =
+  (...modes: string[]) =>
+  (values: Record<string, unknown>) =>
+    modes.includes(String(values.mode));
+
+export const repeat = defineLayer({
+  kind: 'repeat',
+  label: 'Repeat',
+  description:
+    'Repeats what is on its layer, as Illustrator’s Repeat does: copies around a circle, in a grid, or mirrored across a line. The copies follow the artwork as it changes.',
+  role: 'pixel',
+  props: {
+    mode: prop.select({
+      label: 'Repeat',
+      default: 'radial',
+      options: [
+        { value: 'radial', label: 'Radial' },
+        { value: 'grid', label: 'Grid' },
+        { value: 'mirror', label: 'Mirror' },
+      ],
+    }),
+    count: prop.number({
+      label: 'Copies',
+      hint: 'How many around the circle, the artwork one of them.',
+      default: 8,
+      min: 2,
+      max: 100,
+      slider: true,
+      visible: is('radial'),
+    }),
+    x: prop.number({
+      label: 'Center across',
+      default: 50,
+      min: -100,
+      max: 200,
+      unit: '%',
+      slider: true,
+      visible: is('radial', 'mirror'),
+    }),
+    y: prop.number({
+      label: 'Center down',
+      default: 50,
+      min: -100,
+      max: 200,
+      unit: '%',
+      slider: true,
+      visible: is('radial', 'mirror'),
+    }),
+    turn: prop.boolean({
+      label: 'Turn copies',
+      hint: 'Copies turn as they go round; off, they stay upright.',
+      default: true,
+      visible: is('radial'),
+    }),
+    columns: prop.number({
+      label: 'Columns',
+      default: 3,
+      min: 1,
+      max: 50,
+      slider: true,
+      visible: is('grid'),
+    }),
+    rows: prop.number({
+      label: 'Rows',
+      default: 3,
+      min: 1,
+      max: 50,
+      slider: true,
+      visible: is('grid'),
+    }),
+    gapX: prop.number({
+      label: 'Gap across',
+      hint: 'Room between copies, as % of the picture’s shorter side. Below 0 they overlap.',
+      default: 2,
+      min: -50,
+      max: 100,
+      step: 0.1,
+      unit: '%',
+      slider: true,
+      visible: is('grid'),
+    }),
+    gapY: prop.number({
+      label: 'Gap down',
+      hint: 'Room between copies, as % of the picture’s shorter side. Below 0 they overlap.',
+      default: 2,
+      min: -50,
+      max: 100,
+      step: 0.1,
+      unit: '%',
+      slider: true,
+      visible: is('grid'),
+    }),
+    stagger: prop.select({
+      label: 'Offset',
+      hint: 'Moves every other row or column half a step, as bricks.',
+      default: 'none',
+      options: [
+        { value: 'none', label: 'None' },
+        { value: 'rows', label: 'Rows' },
+        { value: 'columns', label: 'Columns' },
+      ],
+      visible: is('grid'),
+    }),
+    axis: prop.number({
+      label: 'Mirror axis',
+      hint: 'The line’s angle: 90° is upright, 0° across.',
+      default: 90,
+      min: -180,
+      max: 180,
+      unit: '°',
+      slider: true,
+      visible: is('mirror'),
+    }),
+  },
+});
