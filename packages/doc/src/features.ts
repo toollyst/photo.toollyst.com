@@ -1,0 +1,574 @@
+import {
+  getLayerSpec,
+  isOutlinable,
+  layerIs,
+  layerKindOf,
+  layerSpecs,
+} from '@photo/engine';
+import { getTool } from '@photo/engine-tools';
+
+import { placedOf } from './align';
+import { canBake } from './bake';
+import { clippedBy } from './clip';
+import { isBendable } from './distort';
+import type { PhotoDocument, Step } from './document';
+import { photoFields } from './edit';
+import { pathStepOf } from './path-points';
+import { isCombinable, isShapeStep } from './paths';
+import { BOARD_TOOL } from './read';
+import { textStepProps } from './text-path';
+
+/*
+ * The features, each attached to what it works on (docs/features-by-
+ * object.md), and which of them a photo offers now: what its document
+ * holds and what is selected decide. A feature exists once; a screen (the
+ * Beginner editor, later others) or an agent takes the ones that apply and
+ * runs them by id (the editor's `runFeature`). The engine's layers are
+ * features as they are, one each; the rest are the edits that are not a
+ * layer (merge, select, combine, flip …).
+ */
+
+/**
+ * What a feature works on, as the person sees it: the photo, a picture on
+ * it (an image, Pixels), text, a shape or path, a layer, the selected area,
+ * several things picked together, several open photos.
+ */
+export type FeatureTarget =
+  | 'photo'
+  | 'picture'
+  | 'text'
+  | 'shape'
+  | 'layer'
+  | 'area'
+  | 'several'
+  | 'photos';
+
+/**
+ * How a hand reaches it: a layer put on (its settings then shown), one edit
+ * done at once, strokes painted on the photo, something shaped on the photo
+ * (a box, points, a mesh), or a few settings first (a bar).
+ */
+export type FeatureUse = 'layer' | 'edit' | 'brush' | 'stage' | 'bar';
+
+/** What is there to work on: the photo always, the rest when present. */
+export type FeatureTargets = {
+  /** The selected picture's step. */
+  picture?: string;
+  /** The selected text's step. */
+  text?: string;
+  /** The selected shape's or path's step. */
+  shape?: string;
+  /**
+   * The selected layer: a thing on the photo (its step), or a layer of
+   * things (its group, `id` is the group's).
+   */
+  layer?: { id: string; stepId: string; groupId?: string };
+  /** The photo has a selected area. */
+  area?: true;
+  /** Steps picked together, two or more. */
+  several?: readonly string[];
+  /** How many photos are open, when more than this one. */
+  photos?: number;
+};
+
+export type Feature = {
+  /** `layer:<kind>` for a layer; a word for an edit (`merge-down`). */
+  id: string;
+  name: string;
+  description: string;
+  on: FeatureTarget;
+  /** Its group among the target's features, in `FEATURE_GROUPS`. */
+  group: string;
+  use: FeatureUse;
+  /** Whether it can work on what is there now, beyond its target being there. */
+  applies?: (photo: PhotoDocument, targets: FeatureTargets) => boolean;
+};
+
+/** The groups a target's features fall in, in the order they are shown. */
+export const FEATURE_GROUPS: readonly {
+  id: string;
+  label: string;
+  on: FeatureTarget;
+}[] = [
+  { id: 'add', label: 'Add', on: 'photo' },
+  { id: 'adjust', label: 'Adjust', on: 'photo' },
+  { id: 'effects', label: 'Effects', on: 'photo' },
+  { id: 'retouch', label: 'Retouch', on: 'photo' },
+  { id: 'select', label: 'Select', on: 'photo' },
+  { id: 'canvas', label: 'Canvas', on: 'photo' },
+  { id: 'export', label: 'Export', on: 'photo' },
+  { id: 'convert', label: 'Convert', on: 'photo' },
+  { id: 'reshape', label: 'Reshape', on: 'picture' },
+  { id: 'type', label: 'Text', on: 'text' },
+  { id: 'path', label: 'Shape', on: 'shape' },
+  { id: 'layer', label: 'Layer', on: 'layer' },
+  { id: 'area', label: 'Selection', on: 'area' },
+  { id: 'arrange', label: 'Arrange', on: 'several' },
+  { id: 'photos', label: 'Several photos', on: 'photos' },
+];
+
+/** Layers that change the photo's colors and light, not an effect over it. */
+const ADJUSTMENTS = new Set([
+  'adjust',
+  'tone',
+  'levels',
+  'curve',
+  'lut',
+  'hue',
+  'mixer',
+  'balance',
+  'match',
+  'duotone',
+]);
+
+/** Retouching layers painted on the photo, the liquify among them. */
+const BRUSHED = new Set(['clone', 'heal', 'dodge', 'liquify']);
+
+/** Layers that are a part of others, never put on by themselves. */
+const NOT_ALONE = new Set(['board']);
+
+/** An engine layer as a feature: put on the photo, its settings shown. */
+function layerFeature(kind: string): Feature | null {
+  const spec = getLayerSpec(kind);
+  const tool = getTool(`layer:${kind}`);
+  if (!spec || !tool || NOT_ALONE.has(kind)) return null;
+  const base = {
+    id: tool.id,
+    name: tool.name,
+    description: spec.description,
+  };
+  // One that reads other open photos (a collage, a PDF's pages).
+  if (photoFields(tool).length) {
+    return { ...base, on: 'photos', group: 'photos', use: 'layer' };
+  }
+  if (spec.content) return { ...base, on: 'photo', group: 'add', use: 'layer' };
+  if (BRUSHED.has(kind) || spec.retouch) {
+    return {
+      ...base,
+      on: 'photo',
+      group: 'retouch',
+      use: kind === 'inpaint' ? 'stage' : 'brush',
+    };
+  }
+  if (spec.role === 'geometry') {
+    return { ...base, on: 'photo', group: 'canvas', use: 'layer' };
+  }
+  if (spec.role === 'output') {
+    return { ...base, on: 'photo', group: 'export', use: 'layer' };
+  }
+  return {
+    ...base,
+    on: 'photo',
+    group: ADJUSTMENTS.has(kind) ? 'adjust' : 'effects',
+    use: 'layer',
+  };
+}
+
+const stepOf = (photo: PhotoDocument, id: string | undefined) =>
+  id ? photo.steps.find((step) => step.id === id) : undefined;
+
+/** The layer's id an edit takes: its group for a layer of things. */
+const layerId = (targets: FeatureTargets) => targets.layer?.id ?? '';
+
+/** Picked together, or the one layer selected. */
+const placedIds = (targets: FeatureTargets): string[] =>
+  targets.several
+    ? [...targets.several]
+    : targets.layer
+      ? [targets.layer.id]
+      : [];
+
+/** Whether some of them have a box to move (not locked, not anchored). */
+const placed = (photo: PhotoDocument, targets: FeatureTargets) =>
+  placedOf(photo, placedIds(targets)).length > 0;
+
+/** The edits that are not a layer, each on what it works on. */
+const EDITS: readonly Feature[] = [
+  // The photo.
+  {
+    id: 'stamp',
+    name: 'Stamp visible',
+    description: 'Everything that shows, as pixels on a new layer on top.',
+    on: 'photo',
+    group: 'convert',
+    use: 'edit',
+    applies: (photo) => canBake(photo, { kind: 'stamp' }),
+  },
+  {
+    id: 'trace',
+    name: 'Image trace',
+    description: 'The picture as filled vector shapes on a new layer.',
+    on: 'photo',
+    group: 'convert',
+    use: 'bar',
+  },
+  {
+    id: 'pen',
+    name: 'Pen',
+    description: 'Draws a path, point by point.',
+    on: 'photo',
+    group: 'add',
+    use: 'stage',
+  },
+  {
+    id: 'face',
+    name: 'Face',
+    description: 'Reshapes a face and smooths its skin, found on the device.',
+    on: 'photo',
+    group: 'retouch',
+    use: 'bar',
+  },
+  {
+    id: 'select-rect',
+    name: 'Rectangle selection',
+    description: 'Selects a box of the photo.',
+    on: 'photo',
+    group: 'select',
+    use: 'stage',
+  },
+  {
+    id: 'select-ellipse',
+    name: 'Ellipse selection',
+    description: 'Selects an oval of the photo.',
+    on: 'photo',
+    group: 'select',
+    use: 'stage',
+  },
+  {
+    id: 'select-lasso',
+    name: 'Lasso',
+    description: 'Selects what is drawn around.',
+    on: 'photo',
+    group: 'select',
+    use: 'stage',
+  },
+  {
+    id: 'select-subject',
+    name: 'Select subject',
+    description: 'Selects the person or thing the photo is of.',
+    on: 'photo',
+    group: 'select',
+    use: 'edit',
+  },
+  {
+    id: 'select-color',
+    name: 'Select color',
+    description: 'Selects what has the color of the point picked.',
+    on: 'photo',
+    group: 'select',
+    use: 'stage',
+  },
+  {
+    id: 'select-all',
+    name: 'Select all',
+    description: 'Selects the whole photo.',
+    on: 'photo',
+    group: 'select',
+    use: 'edit',
+  },
+  // A picture placed on the photo.
+  {
+    id: 'perspective',
+    name: 'Perspective',
+    description: 'Moves the picture’s corners on their own.',
+    on: 'picture',
+    group: 'reshape',
+    use: 'stage',
+    applies: (photo, { picture }) => !!picture && isBendable(photo, picture),
+  },
+  {
+    id: 'warp',
+    name: 'Warp',
+    description: 'Bends the picture with a mesh, or a style (arc, flag …).',
+    on: 'picture',
+    group: 'reshape',
+    use: 'stage',
+    applies: (photo, { picture }) => !!picture && isBendable(photo, picture),
+  },
+  // Text.
+  {
+    id: 'text-to-shapes',
+    name: 'Convert to shapes',
+    description: 'The letters as a filled path, in the same place.',
+    on: 'text',
+    group: 'type',
+    use: 'edit',
+    applies: (photo, { text }) => {
+      const props = text ? textStepProps(photo, text) : null;
+      return !!props && isOutlinable(props);
+    },
+  },
+  // A shape or path.
+  {
+    id: 'to-path',
+    name: 'Convert to path',
+    description: 'The shape as a path whose points can be moved.',
+    on: 'shape',
+    group: 'path',
+    use: 'edit',
+    applies: (photo, { shape }) => isShapeStep(stepOf(photo, shape)),
+  },
+  {
+    id: 'edit-points',
+    name: 'Edit points',
+    description: 'Adds, moves, removes and joins the path’s points.',
+    on: 'shape',
+    group: 'path',
+    use: 'stage',
+    applies: (photo, { shape }) => !!shape && !!pathStepOf(photo, shape),
+  },
+  // A layer.
+  {
+    id: 'merge-down',
+    name: 'Merge down',
+    description: 'The layer and the one under it, as one layer of pixels.',
+    on: 'layer',
+    group: 'layer',
+    use: 'edit',
+    applies: (photo, targets) =>
+      canBake(photo, { kind: 'merge', ids: [layerId(targets)] }),
+  },
+  {
+    id: 'rasterize',
+    name: 'Rasterize',
+    description: 'The layer as pixels, in its place.',
+    on: 'layer',
+    group: 'layer',
+    use: 'edit',
+    applies: (photo, targets) =>
+      canBake(photo, { kind: 'rasterize', id: layerId(targets) }),
+  },
+  {
+    id: 'clip',
+    name: 'Clipping mask',
+    description: 'Shows the layer only where another layer draws.',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+  },
+  {
+    id: 'release-clip',
+    name: 'Release clipping mask',
+    description: 'Shows the layer everywhere again.',
+    on: 'layer',
+    group: 'layer',
+    use: 'edit',
+    applies: (photo, targets) => clippedBy(photo, layerId(targets)) !== null,
+  },
+  {
+    id: 'flip',
+    name: 'Flip',
+    description: 'Mirrors it, across or up and down.',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+    applies: placed,
+  },
+  {
+    id: 'skew',
+    name: 'Skew',
+    description: 'Slants it sideways or up and down.',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+    applies: placed,
+  },
+  // The selected area.
+  {
+    id: 'fill-area',
+    name: 'Fill',
+    description: 'A color where the selection is, on a new layer.',
+    on: 'area',
+    group: 'area',
+    use: 'bar',
+  },
+  {
+    id: 'delete-area',
+    name: 'Delete',
+    description: 'Clears the selected layer’s pixels in the selection.',
+    on: 'area',
+    group: 'area',
+    use: 'edit',
+    applies: (photo, targets) =>
+      stepOf(photo, targets.layer?.stepId)?.toolId === 'layer:bitmap',
+  },
+  {
+    id: 'mask-from-area',
+    name: 'Mask from selection',
+    description: 'The selected layer shows only in the selection.',
+    on: 'area',
+    group: 'area',
+    use: 'edit',
+    applies: (_photo, targets) => !!targets.layer,
+  },
+  {
+    id: 'copy-area',
+    name: 'Copy to a layer',
+    description: 'What shows in the selection, on a new layer.',
+    on: 'area',
+    group: 'area',
+    use: 'edit',
+  },
+  {
+    id: 'feather-area',
+    name: 'Feather',
+    description: 'Softens the selection’s edge.',
+    on: 'area',
+    group: 'area',
+    use: 'bar',
+  },
+  {
+    id: 'invert-area',
+    name: 'Invert selection',
+    description: 'Selects everything but what is selected.',
+    on: 'area',
+    group: 'area',
+    use: 'edit',
+  },
+  {
+    id: 'deselect',
+    name: 'Deselect',
+    description: 'Selects nothing.',
+    on: 'area',
+    group: 'area',
+    use: 'edit',
+  },
+  // Several things picked together.
+  {
+    id: 'align',
+    name: 'Align',
+    description: 'Lines them up by an edge or their middles.',
+    on: 'several',
+    group: 'arrange',
+    use: 'bar',
+  },
+  {
+    id: 'arrange',
+    name: 'Arrange',
+    description: 'Lays them out in a grid, a row, a column or a circle.',
+    on: 'several',
+    group: 'arrange',
+    use: 'bar',
+  },
+  {
+    id: 'combine',
+    name: 'Combine shapes',
+    description: 'Unites, subtracts, intersects or excludes the shapes.',
+    on: 'several',
+    group: 'arrange',
+    use: 'bar',
+    applies: (photo, { several = [] }) =>
+      several.filter((id) => isCombinable(stepOf(photo, id))).length >= 2,
+  },
+  {
+    id: 'merge',
+    name: 'Merge layers',
+    description: 'Them all as one layer of pixels.',
+    on: 'several',
+    group: 'arrange',
+    use: 'edit',
+    applies: (photo, { several = [] }) =>
+      canBake(photo, { kind: 'merge', ids: [...several] }),
+  },
+  // Several open photos.
+  {
+    id: 'copy-to-all',
+    name: 'Use these layers on all photos',
+    description: 'Gives the other open photos a copy of this photo’s layers.',
+    on: 'photos',
+    group: 'photos',
+    use: 'edit',
+  },
+  {
+    id: 'export-all',
+    name: 'Export all',
+    description: 'Every open photo’s file, in one ZIP.',
+    on: 'photos',
+    group: 'photos',
+    use: 'edit',
+  },
+];
+
+/** Every feature: the engine's layers, then the edits. */
+export const FEATURES: readonly Feature[] = [
+  ...Object.keys(layerSpecs).flatMap((kind) => layerFeature(kind) ?? []),
+  ...EDITS,
+];
+
+export const getFeature = (id: string): Feature | undefined =>
+  FEATURES.find((feature) => feature.id === id);
+
+/** What can be picked by itself: a thing on the photo, not a layer's own step. */
+const kindOf = (step: Step | undefined) =>
+  step && step.toolId !== BOARD_TOOL ? layerKindOf(step.toolId) : null;
+
+/**
+ * What a photo holds to work on: what is selected (a thing, a layer), its
+ * selected area, the steps picked together (`picked`, kept by the editor)
+ * and how many photos are open.
+ */
+export function featureTargets(
+  photo: PhotoDocument,
+  {
+    picked = [],
+    photos = 1,
+  }: { picked?: readonly string[]; photos?: number } = {},
+): FeatureTargets {
+  const targets: FeatureTargets = {};
+  const { selection } = photo;
+  if (selection.kind === 'group' && photo.groups[selection.groupId]) {
+    const own = photo.steps.find(
+      (step) =>
+        step.groupId === selection.groupId && step.toolId === BOARD_TOOL,
+    );
+    if (own) {
+      targets.layer = {
+        id: selection.groupId,
+        stepId: own.id,
+        groupId: selection.groupId,
+      };
+    }
+  }
+  if (selection.kind === 'step') {
+    const step = stepOf(photo, selection.stepId);
+    const kind = kindOf(step);
+    if (step?.toolId === BOARD_TOOL && step.groupId) {
+      targets.layer = {
+        id: step.groupId,
+        stepId: step.id,
+        groupId: step.groupId,
+      };
+    } else if (step && kind) {
+      const { id } = step;
+      targets.layer = { id, stepId: id };
+      if (kind === 'text') targets.text = id;
+      else if (isShapeStep(step) || kind === 'path') targets.shape = id;
+      else if (layerIs(kind, 'picture')) targets.picture = id;
+    }
+  }
+  if (photo.area) targets.area = true;
+  const known = picked.filter((id) => stepOf(photo, id));
+  if (known.length >= 2) targets.several = known;
+  if (photos >= 2) targets.photos = photos;
+  return targets;
+}
+
+const present = (on: FeatureTarget, targets: FeatureTargets) =>
+  on === 'photo' ||
+  (on === 'layer' ? !!targets.layer || !!targets.several : !!targets[on]);
+
+/**
+ * The features the photo offers now, in catalog order: those whose target
+ * is there and that can work on it.
+ */
+export function featuresFor(
+  photo: PhotoDocument,
+  context: { picked?: readonly string[]; photos?: number } = {},
+): Feature[] {
+  const targets = featureTargets(photo, context);
+  return FEATURES.filter(
+    (feature) =>
+      present(feature.on, targets) &&
+      (!feature.applies || feature.applies(photo, targets)),
+  );
+}

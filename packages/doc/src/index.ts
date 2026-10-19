@@ -119,6 +119,17 @@ export {
   SKIN_SETTINGS,
 } from './face';
 export {
+  FEATURE_GROUPS,
+  FEATURES,
+  type Feature,
+  type FeatureTarget,
+  type FeatureTargets,
+  type FeatureUse,
+  featuresFor,
+  featureTargets,
+  getFeature,
+} from './features';
+export {
   bakeFlow,
   combineFlow,
   copyFlow,
