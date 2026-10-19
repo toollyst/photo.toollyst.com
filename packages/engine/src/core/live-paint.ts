@@ -157,6 +157,8 @@ type Segment = {
   poly: XY[];
   ts: number[];
   box: Box;
+  /** Each step of the polyline's box. */
+  steps: Box[];
 };
 
 const boxOf = (points: readonly XY[]): Box => {
@@ -191,7 +193,15 @@ function segment(
   const n = line ? 1 : Math.min(64, Math.max(12, Math.ceil(reach(c) / step)));
   const ts = Array.from({ length: n + 1 }, (_, i) => i / n);
   const poly = ts.map((t) => pointAt(c, t));
-  return { c, line, subpath, poly, ts, box: boxOf(poly) };
+  return {
+    c,
+    line,
+    subpath,
+    poly,
+    ts,
+    box: boxOf(poly),
+    steps: poly.slice(1).map((point, i) => boxOf([poly[i], point])),
+  };
 }
 
 /** Every curve and line of the path, with its subpath. */
@@ -334,10 +344,10 @@ function arrange(segs: Segment[], near: number): Arranged {
       const same = i === j;
       if (same && a.line) continue;
       for (let p = 0; p + 1 < a.poly.length; p++) {
-        const pa = boxOf([a.poly[p], a.poly[p + 1]]);
+        const pa = a.steps[p];
+        if (!meets(pa, b.box, near)) continue;
         for (let q = same ? p + 2 : 0; q + 1 < b.poly.length; q++) {
-          const pb = boxOf([b.poly[q], b.poly[q + 1]]);
-          if (!meets(pa, pb, near)) continue;
+          if (!meets(pa, b.steps[q], near)) continue;
           const hit = crossing(
             a.poly[p],
             a.poly[p + 1],
@@ -467,6 +477,16 @@ function gapLines(
     at[piece.from].push(k);
     at[piece.to].push(k);
   });
+  // Each piece as a segment to measure from, once.
+  const segs = pieces.map((piece) => ({
+    poly: piece.poly,
+    ts: piece.poly.map((_, i) => i / (piece.poly.length - 1)),
+    c: piece.c,
+    line: piece.line,
+    subpath: piece.subpath,
+    box: boxOf(piece.poly),
+    steps: [],
+  }));
   const lines: [XY, XY][] = [];
   nodes.forEach((end, n) => {
     if (deg[n] !== 1) return;
@@ -485,12 +505,10 @@ function gapLines(
       k = at[node].find((other) => other !== k) as number;
     }
     let best: { d: number; to: XY } | null = null;
+    const reach = boxOf([end]);
     pieces.forEach((piece, k2) => {
-      if (piece.gap) return;
-      const seg = segment(piece.c, piece.line, 0, Infinity);
-      seg.poly = piece.poly;
-      seg.ts = piece.poly.map((_, i) => i / (piece.poly.length - 1));
-      const { t, d } = nearestOn(seg, end);
+      if (piece.gap || !meets(segs[k2].box, reach, gap)) return;
+      const { t, d } = nearestOn(segs[k2], end);
       if (d > gap || d < near || (best && d >= best.d)) return;
       const own = along.get(k2);
       if (own) {
