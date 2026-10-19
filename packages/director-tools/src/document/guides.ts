@@ -1,0 +1,179 @@
+// Guides, the grid, units and resolution as a tool (Photoshop's View ›
+// Guides and Grid, rulers, Image Size without resampling): kept with the
+// photo, never drawn into it; get_photo shows them under `layout`. Lengths
+// take units ("10mm", "2in", "50%"), at the photo's resolution. Edits go
+// to the window as every other edit does.
+
+import { type Tool, tool } from '@photo/director-mcp';
+import {
+  addGuides,
+  canvasSize,
+  type Edit,
+  guidesFromLayers,
+  layoutGuides,
+  moveGuide,
+  type PhotoDocument,
+  removeGuides,
+  setGrid,
+  setMeasure,
+} from '@photo/doc';
+import { DEFAULT_PPI, parseLength, type Size, UNITS } from '@photo/engine';
+import { z } from 'zod';
+
+import type { Editing } from './deps';
+import { editHelpers } from './hand-over';
+import { PhotoId, photoOf } from './target';
+
+const Length = z
+  .union([z.number(), z.string()])
+  .describe('Pixels, or with a unit: "10mm", "2in", "50%".');
+
+/** A length in pixels, along a side `of` pixels long (for %), at the photo's resolution. */
+function pixels(
+  photo: PhotoDocument,
+  given: number | string | undefined,
+  of: number,
+): number | undefined {
+  if (given === undefined) return undefined;
+  const px = parseLength(given, photo.layout?.ppi ?? DEFAULT_PPI, of);
+  if (px === null) throw new Error(`"${given}" is no length.`);
+  return px;
+}
+
+export function guideTools(deps: Editing): Tool[] {
+  const { edit } = editHelpers(deps);
+  return [
+    tool({
+      name: 'guides',
+      title: 'Guides and grid',
+      description:
+        'Guides (canvas pixels or units) and grid; snapping, units, resolution. "add" `guides`; "layout" columns/rows/gutter/margin; "from_layers" at `ids`’ edges; "move" `ids[0]` to `guides[0].at`; "remove" `ids` (null all); "grid" (null removes); "settings". Returns the layout.',
+      scope: 'propose',
+      readOnly: false,
+      input: z.object({
+        photoId: PhotoId,
+        action: z.enum([
+          'add',
+          'layout',
+          'from_layers',
+          'move',
+          'remove',
+          'grid',
+          'settings',
+        ]),
+        guides: z
+          .array(z.object({ axis: z.enum(['x', 'y']), at: Length }))
+          .nullable()
+          .describe('"add" (x upright, y level); "move": [0].at.'),
+        layout: z
+          .object({
+            columns: z.number().int().min(0).max(100).optional(),
+            rows: z.number().int().min(0).max(100).optional(),
+            gutter: Length.optional(),
+            margin: Length.optional().describe('All four sides.'),
+            clear: z.boolean().optional(),
+          })
+          .nullable(),
+        ids: z
+          .array(z.string())
+          .nullable()
+          .describe('Layers, or guides ("move": the one).'),
+        grid: z
+          .object({
+            every: Length,
+            subdivisions: z.number().int().min(1).max(100).optional(),
+            visible: z.boolean().optional(),
+          })
+          .nullable(),
+        settings: z
+          .object({
+            snap: z.boolean().optional(),
+            units: z.enum(UNITS).optional(),
+            ppi: z.number().positive().max(10000).optional(),
+          })
+          .nullable(),
+      }),
+      run: async (input, context) => {
+        const { photo } = photoOf(deps, context, input.photoId);
+        const canvas = (now: PhotoDocument): Size =>
+          canvasSize(now, photo.frame);
+        const side = (size: Size, axis: 'x' | 'y') =>
+          axis === 'x' ? size.width : size.height;
+        return edit(
+          context,
+          input.photoId,
+          (now): Edit<unknown> | null => {
+            const size = canvas(now);
+            switch (input.action) {
+              case 'add':
+                return addGuides(
+                  now,
+                  (input.guides ?? []).map(({ axis, at }) => ({
+                    axis,
+                    at: pixels(now, at, side(size, axis)) ?? 0,
+                  })),
+                );
+              case 'layout': {
+                const layout = input.layout ?? {};
+                const short = Math.min(size.width, size.height);
+                const margin = pixels(now, layout.margin, short);
+                return layoutGuides(now, size, {
+                  columns: layout.columns,
+                  rows: layout.rows,
+                  gutter: pixels(now, layout.gutter, short),
+                  ...(margin !== undefined
+                    ? {
+                        margin: {
+                          top: margin,
+                          right: margin,
+                          bottom: margin,
+                          left: margin,
+                        },
+                      }
+                    : {}),
+                  clear: layout.clear,
+                });
+              }
+              case 'from_layers':
+                return guidesFromLayers(now, size, input.ids ?? []);
+              case 'move': {
+                const guide = now.layout?.guides?.find(
+                  (each) => each.id === input.ids?.[0],
+                );
+                const to = input.guides?.[0]?.at;
+                if (!guide || to === undefined) return null;
+                return moveGuide(
+                  now,
+                  guide.id,
+                  pixels(now, to, side(size, guide.axis)) ?? guide.at,
+                );
+              }
+              case 'remove':
+                return removeGuides(now, input.ids);
+              case 'grid':
+                return setGrid(
+                  now,
+                  input.grid
+                    ? {
+                        every:
+                          pixels(
+                            now,
+                            input.grid.every,
+                            Math.min(size.width, size.height),
+                          ) ?? 0,
+                        subdivisions: input.grid.subdivisions ?? 1,
+                        visible: input.grid.visible,
+                      }
+                    : null,
+                );
+              case 'settings':
+                return setMeasure(now, input.settings ?? {});
+            }
+          },
+          (after) => ({ layout: after.layout ?? {} }),
+          { unchanged: 'Nothing changed: set so already, or nothing there.' },
+        );
+      },
+    }),
+  ];
+}

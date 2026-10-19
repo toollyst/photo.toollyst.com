@@ -29,9 +29,9 @@ export function swatchTools(deps: Editing): Tool[] {
   return [
     tool({
       name: 'swatches',
-      title: 'Swatches and styles',
+      title: 'Swatches, styles',
       description:
-        'The photo’s swatches and named text styles (get_photo’s `library`). "set" adds one (`id` null) or changes it: a global swatch’s new color, a style’s new settings, reach what follows it unless set otherwise by hand. "remove" lets what followed keep its look. "apply": a swatch on layers `to.layers` (their fill or color, or `to.key`), or on letters of `to.stepId` chosen as text_style chooses; a style on letters or paragraphs of `to.stepId` (`to.clear` drops settings set by hand). Returns `id` on "set".',
+        'The photo’s swatches and named text styles (get_photo’s `library`). "set" adds one (`id` null) or changes it (`name`, `swatch`, `style`): a global swatch’s new color, a style’s new settings, reach what follows it unless set otherwise by hand. "remove" lets what followed keep its look. "apply": a swatch on layers `to.layers` (their fill or color, or `to.key`), or on letters of `to.stepId` chosen as text_style chooses; a style on letters or paragraphs of `to.stepId` (`to.clear` drops settings set by hand). Returns `id` on "set".',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -41,11 +41,16 @@ export function swatchTools(deps: Editing): Tool[] {
           action: z.enum(['set', 'remove', 'apply']),
           id: z.string().nullable().describe('Which; null to add one.'),
           name: z.string().nullable(),
-          color: z.string().nullable().describe('A swatch’s #rrggbb.'),
-          global: z
-            .boolean()
+          swatch: z
+            .object({
+              color: z.string().optional().describe('#rrggbb.'),
+              global: z
+                .boolean()
+                .optional()
+                .describe('Followed where applied.'),
+            })
             .nullable()
-            .describe('A swatch followed where applied.'),
+            .describe('"set" on a swatch.'),
           style: z
             .object({ ...CharacterStyleInput, ...ParagraphStyleInput })
             .nullable()
@@ -75,6 +80,7 @@ export function swatchTools(deps: Editing): Tool[] {
       run: async (input, context) => {
         const { kind, action, id } = input;
         const to = input.to ?? {};
+        const swatch = input.swatch ?? {};
         const needId = () => {
           if (!id) throw new Error(`${action} takes the \`id\`.`);
           return id;
@@ -83,17 +89,19 @@ export function swatchTools(deps: Editing): Tool[] {
           if (kind === 'swatch') {
             if (action === 'set') {
               if (!id) {
-                if (!input.color) throw new Error('A swatch takes a color.');
+                if (!swatch.color) throw new Error('A swatch takes a color.');
                 return addSwatch(now, {
                   name: input.name ?? '',
-                  color: input.color,
-                  global: input.global ?? false,
+                  color: swatch.color,
+                  global: swatch.global ?? false,
                 });
               }
               return changeSwatch(now, id, {
                 ...(input.name ? { name: input.name } : {}),
-                ...(input.color ? { color: input.color } : {}),
-                ...(input.global !== null ? { global: input.global } : {}),
+                ...(swatch.color ? { color: swatch.color } : {}),
+                ...(swatch.global !== undefined
+                  ? { global: swatch.global }
+                  : {}),
               });
             }
             if (action === 'remove') return removeSwatch(now, needId());

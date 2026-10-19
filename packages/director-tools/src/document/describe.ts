@@ -271,6 +271,7 @@ export function describePhoto(
         }
       : {}),
     ...(document.library ? { library: document.library } : {}),
+    ...(document.layout ? { layout: document.layout } : {}),
     ...problemsOf(document, photo.errors),
     proposed: photo.proposed,
   };

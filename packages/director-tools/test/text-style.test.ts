@@ -117,8 +117,7 @@ describe('swatches', () => {
       photoId: null,
       id: null,
       name: null,
-      color: null,
-      global: null,
+      swatch: null,
       style: null,
       to: null,
     };
@@ -127,8 +126,7 @@ describe('swatches', () => {
       kind: 'swatch',
       action: 'set',
       name: 'Brand',
-      color: '#ff0000',
-      global: true,
+      swatch: { color: '#ff0000', global: true },
     });
     const swatchId = swatch.data.id;
     expect(swatchId).toEqual(expect.any(String));
@@ -158,7 +156,7 @@ describe('swatches', () => {
       kind: 'swatch',
       action: 'set',
       id: swatchId,
-      color: '#0000ff',
+      swatch: { color: '#0000ff' },
     });
     await call('swatches', {
       ...BLANK,

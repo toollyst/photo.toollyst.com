@@ -1,0 +1,73 @@
+import { describe, expect, test } from 'vitest';
+
+import { createMemoryWindow } from '../testing';
+import { connectAgent } from './connect';
+
+const NONE = {
+  photoId: null,
+  guides: null,
+  layout: null,
+  ids: null,
+  grid: null,
+  settings: null,
+};
+
+describe('guides', () => {
+  test('guides in units at the resolution, a layout, the grid', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    await call('guides', {
+      ...NONE,
+      action: 'settings',
+      settings: { units: 'mm', ppi: 254 },
+    });
+    // 254 pixels an inch: 10 mm is 100 px; 50% of the width.
+    const added = await call('guides', {
+      ...NONE,
+      action: 'add',
+      guides: [
+        { axis: 'x', at: '10mm' },
+        { axis: 'y', at: '50%' },
+      ],
+    });
+    const { layout } = added.data;
+    expect(layout.units).toBe('mm');
+    expect(layout.ppi).toBe(254);
+    expect(layout.guides.map((g: { at: number }) => g.at)[0]).toBeCloseTo(100);
+    const [first] = layout.guides;
+    const moved = await call('guides', {
+      ...NONE,
+      action: 'move',
+      ids: [first.id],
+      guides: [{ axis: 'x', at: 120 }],
+    });
+    expect(moved.data.layout.guides[0].at).toBe(120);
+    const laid = await call('guides', {
+      ...NONE,
+      action: 'layout',
+      layout: { columns: 2, clear: true },
+    });
+    expect(
+      laid.data.layout.guides.map((g: { axis: string }) => g.axis),
+    ).toEqual(['x', 'x', 'x']);
+    const grid = await call('guides', {
+      ...NONE,
+      action: 'grid',
+      grid: { every: '1in', subdivisions: 4 },
+    });
+    expect(grid.data.layout.grid).toEqual({
+      every: 254,
+      subdivisions: 4,
+      visible: true,
+    });
+    const photo = await call('get_photo', { photoId: null, detail: null });
+    expect(photo.data.layout.grid.every).toBe(254);
+    await expect(
+      call('guides', {
+        ...NONE,
+        action: 'add',
+        guides: [{ axis: 'x', at: 'wide' }],
+      }),
+    ).rejects.toThrow('"wide" is no length.');
+  });
+});

@@ -420,6 +420,21 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'guides, the grid, snapping, units and resolution',
+    tool: 'guides',
+    names: [
+      '"add"',
+      '"layout"',
+      '"from_layers"',
+      '"grid"',
+      '"settings"',
+      'columns',
+      'gutter',
+      'ppi',
+      'units',
+    ],
+  },
+  {
     what: 'global swatches and named character and paragraph styles',
     tool: 'swatches',
     names: [
