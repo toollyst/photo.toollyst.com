@@ -1387,4 +1387,7 @@ export const engine: Messages = {
     '채널을 가져올 열린 사진입니다. 이 사진 크기로 늘립니다.',
   Channel: '채널',
   Transparency: '투명도',
+  Transform: '변형',
+  'Moves, scales, turns, slants or bends everything on this layer as one picture, as a smart object. The whole picture when untouched.':
+    '이 레이어의 모든 것을 고급 개체처럼 한 장의 그림으로 옮기고 크기를 바꾸고 돌리고 기울이고 휩니다. 손대지 않으면 그림 전체입니다.',
 };

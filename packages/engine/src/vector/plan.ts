@@ -1,5 +1,6 @@
 import { isFullRange } from '../core/blend-if';
-import type { LayerData } from '../core/types';
+import { isWholeFrame } from '../core/placement';
+import type { LayerData, Placement } from '../core/types';
 import type { PathData } from '../core/vector-path';
 import { getLayerSpec } from '../layers';
 import { layerSchema } from '../layers/define';
@@ -171,7 +172,11 @@ function boardPart(
   if (blendIf && !isFullRange(blendIf.under)) return null;
   // A layer style (shadows, glows, a stroke from what is drawn), or Blend
   // If on its own pixels, is pixels.
-  if (isStyled(props) || blendIf) return { type: 'picture', start, end };
+  // So is one moved or bent as a whole (a smart object's transform).
+  const placement = props?.placement as Placement | undefined;
+  if (isStyled(props) || blendIf || (placement && !isWholeFrame(placement))) {
+    return { type: 'picture', start, end };
+  }
   const items = jobs.slice(start, end + 1).filter((job) => job.enabled);
   const layers: LayerData[] = [];
   for (const job of items) {

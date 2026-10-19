@@ -102,6 +102,24 @@ export function normalizeWarp(value: unknown): WarpMesh | undefined {
  * The optional parts of a placement as stored: only what is set, so a box
  * without them is exactly `{ x, y, width, height, rotation }`.
  */
+/** The whole picture as a box: a layer's placement when nothing moved it. */
+export const FULL_PLACEMENT: Placement = {
+  x: 0,
+  y: 0,
+  width: 1,
+  height: 1,
+  rotation: 0,
+};
+
+/** Whether a placement is the whole picture, unmoved and unbent. */
+export const isWholeFrame = (placement: Placement) =>
+  placement.x === 0 &&
+  placement.y === 0 &&
+  placement.width === 1 &&
+  placement.height === 1 &&
+  placement.rotation === 0 &&
+  !Object.keys(placementExtras(placement)).length;
+
 export function placementExtras(
   placement: Partial<Placement>,
 ): Partial<Placement> {

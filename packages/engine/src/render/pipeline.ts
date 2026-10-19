@@ -1,5 +1,6 @@
 import { hashString, stableStringify } from '../core/hash';
-import type { Size } from '../core/types';
+import { isWholeFrame } from '../core/placement';
+import type { Placement, Size } from '../core/types';
 import { getLayerSpec, type LayerKind } from '../layers';
 import type { LayerRenderer, RenderContext } from '../layers/define';
 import { isMaskable, layerSchema } from '../layers/define';
@@ -13,6 +14,7 @@ import { pin, reading, retire, scheduleSweep, unpin } from './cache';
 import { createCanvas, toBitmap } from './canvas';
 import { thumbnailOf } from './encode';
 import { keepInside, type MaskSources, type MaskValues, maskOf } from './mask';
+import { drawPlaced } from './placed';
 import type { StepJob, StepReport } from './protocol';
 import { photoChain, photoPixels, sourceOf } from './sources';
 import {
@@ -324,6 +326,15 @@ export async function computeBoard(
     spec ? layerSchema(spec) : {},
     own?.kind === 'board' ? own.props : {},
   );
+  // Moved, scaled or bent as one picture (a smart object's transform).
+  const placement = props.placement as Placement;
+  if (placement && !isWholeFrame(placement)) {
+    const placed = toBitmap(
+      drawPlaced(buffer.bitmap, placement, buffer.bitmap),
+    );
+    buffer.bitmap.close();
+    buffer = { ...buffer, bitmap: placed };
+  }
   const mask = await reading([buffer.bitmap], () =>
     maskOf(
       props as unknown as MaskValues,
