@@ -8,6 +8,7 @@ export const halftone = defineLayer({
   role: 'pixel',
   props: {
     size: prop.number({
+      of: 'short',
       label: 'Dot spacing',
       hint: 'A share of the shorter side of the image.',
       default: 1.2,

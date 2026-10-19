@@ -1,12 +1,14 @@
+import { artboardPieces, piecesOf } from '../../core/pieces';
 import { DEFAULT_OUTPUT, encodeBitmap, thumbnailOf } from '../encode';
 import type { OutputReport } from '../protocol';
 import { type Node, type PhotoState, STALE } from '../state';
 import { encodeDocument } from './pdf';
-import { encodeTiles } from './tiles';
+import { encodePieces } from './tiles';
 
 /*
  * Worker only. The files a run's result downloads as: the image its output
- * layers ask for and, with it, the PDF or the tiles.
+ * layers ask for and, with it, the PDF or the pieces (artboards, or a
+ * split's tiles).
  */
 
 export async function encodeOutput(
@@ -19,7 +21,8 @@ export async function encodeOutput(
     bitmap === photo.source &&
     !settings.output &&
     !settings.split &&
-    !settings.pdf
+    !settings.pdf &&
+    !settings.artboards?.length
   ) {
     return {
       blob: null,
@@ -33,10 +36,21 @@ export async function encodeOutput(
   const encoded = await encodeBitmap(bitmap, output, photo.sourceType);
   if (!live()) throw STALE;
   const document = settings.pdf
-    ? await encodeDocument(bitmap, settings.pdf, live)
+    ? await encodeDocument(
+        bitmap,
+        settings.pdf,
+        artboardPieces(settings.artboards ?? []),
+        live,
+      )
     : undefined;
   if (!live()) throw STALE;
-  const tiles = await encodeTiles(bitmap, settings, photo.sourceType, live);
+  const tiles = await encodePieces(
+    bitmap,
+    piecesOf(bitmap, settings),
+    settings,
+    photo.sourceType,
+    live,
+  );
   return {
     blob: encoded.blob,
     width: encoded.width,

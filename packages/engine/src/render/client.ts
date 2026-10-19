@@ -18,6 +18,7 @@ import type {
   SourceInfo,
   StepJob,
   StepReport,
+  SvgPage,
   TraceJob,
   WorkerMessage,
   WorkerRequest,
@@ -360,14 +361,17 @@ export const renderEngine = {
     ask<Blob>((id) => ({ type: 'export', id, photoId, key, format, quality })),
 
   /**
-   * The photo's last run as an SVG file, after the run finishes: its vector
-   * layers on top as vectors, the rest as pictures.
+   * The photo's last run as SVG, after the run finishes: its vector layers
+   * on top as vectors, the rest as pictures. One file, or one per
+   * artboard.
    */
-  svg: (photoId: string) => ask<Blob>((id) => ({ type: 'svg', id, photoId })),
+  svg: (photoId: string) =>
+    ask<SvgPage[]>((id) => ({ type: 'svg', id, photoId })),
 
   /**
-   * The photo's last run as a vector PDF, one page the size of the photo,
-   * after the run finishes: what the SVG file keeps as vectors, as vectors.
+   * The photo's last run as a vector PDF, after the run finishes: what the
+   * SVG file keeps as vectors, as vectors. One page the size of the photo,
+   * or a page per artboard.
    */
   vectorPdf: (photoId: string) =>
     ask<Blob>((id) => ({ type: 'vector-pdf', id, photoId })),

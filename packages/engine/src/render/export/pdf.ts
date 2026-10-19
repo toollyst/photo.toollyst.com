@@ -1,3 +1,4 @@
+import type { Piece } from '../../core/pieces';
 import type { PdfSettings } from '../../layers/define';
 import { PAGE_SIZES } from '../../layers/pdf/spec';
 import { reading } from '../cache';
@@ -6,10 +7,11 @@ import { shownPixels } from '../pipeline';
 import type { DocumentReport } from '../protocol';
 import { STALE } from '../state';
 import { type PdfPlacement, photoPageScale, writePdf } from './pdf-file';
+import { cutPiece } from './tiles';
 
 /*
- * Worker only. A `pdf` output: this photo's result and the photos it names,
- * a JPEG page each.
+ * Worker only. A `pdf` output: this photo's result (or each of its
+ * artboards) and the photos it names, a JPEG page each.
  */
 
 const PDF_MARGINS: Record<string, number> = { none: 0, small: 24, large: 54 };
@@ -46,16 +48,41 @@ function pdfPlacement(
   };
 }
 
-/** This photo's result as page 1, then the other photos the PDF names, one page at a time. */
+/** What a page of the PDF shows: a piece of this photo's result (all of it when null), or another photo. */
+export type PdfSource = { piece: Piece | null } | { photoId: string };
+
+/**
+ * The PDF's pages in order: this photo's result, or its artboards a page
+ * each, then the other photos it names.
+ */
+export const pdfSources = (
+  pdf: Pick<PdfSettings, 'photos'>,
+  artboards: readonly Piece[],
+): PdfSource[] => [
+  ...(artboards.length
+    ? artboards.map((piece) => ({ piece }))
+    : [{ piece: null }]),
+  ...pdf.photos.map((photoId) => ({ photoId })),
+];
+
+/** The pages `pdfSources` lists, one page at a time. */
 export async function encodeDocument(
   first: ImageBitmap,
   pdf: PdfSettings,
+  artboards: readonly Piece[],
   live: () => boolean,
 ): Promise<DocumentReport> {
   const pages = [];
-  for (const [index, id] of ['', ...pdf.photos].entries()) {
-    const bitmap = index === 0 ? first : await shownPixels(id);
+  for (const source of pdfSources(pdf, artboards)) {
+    const bitmap =
+      'photoId' in source
+        ? await shownPixels(source.photoId)
+        : source.piece
+          ? cutPiece(first, source.piece)
+          : first;
     if (!bitmap) continue;
+    // A piece cut out here is this page's own, let go once on the page.
+    const cut = 'piece' in source && source.piece !== null;
     const page = await reading([bitmap], async () => {
       if (!live()) throw STALE;
       const [canvas, context] = createCanvas(bitmap.width, bitmap.height);
@@ -74,6 +101,8 @@ export async function encodeDocument(
         },
         place: pdfPlacement(canvas.width, canvas.height, pdf),
       };
+    }).finally(() => {
+      if (cut) bitmap.close();
     });
     pages.push(page);
   }

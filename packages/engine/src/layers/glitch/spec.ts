@@ -9,6 +9,7 @@ export const glitch = defineLayer({
   role: 'pixel',
   props: {
     split: prop.number({
+      of: 'width',
       label: 'Color split',
       hint: 'How far red and blue slide apart, as a share of the width.',
       default: 0.8,

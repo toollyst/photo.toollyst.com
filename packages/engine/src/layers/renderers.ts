@@ -1,9 +1,11 @@
 import { renderAdjust } from './adjust/render';
+import { renderArtboards } from './artboards/render';
 import { renderBalance } from './balance/render';
 import { renderBitmap } from './bitmap/render';
 import { renderBlur } from './blur/render';
 import { renderBoard } from './board/render';
 import { renderBorder } from './border/render';
+import { renderCanvas } from './canvas/render';
 import { renderClone } from './clone/render';
 import { renderCollage } from './collage/render';
 import { renderCrop } from './crop/render';
@@ -56,6 +58,7 @@ export const renderers: {
   transform: renderTransform,
   resize: renderResize,
   upscale: renderUpscale,
+  canvas: renderCanvas,
   border: renderBorder,
   framing: renderFraming,
   collage: renderCollage,
@@ -97,6 +100,7 @@ export const renderers: {
   paint: renderPaint,
   text: renderText,
   split: renderSplit,
+  artboards: renderArtboards,
   pdf: renderPdf,
   encode: renderEncode,
 };

@@ -24,3 +24,27 @@ export const FORMAT_OPTIONS = [
   { value: 'image/png', label: 'PNG' },
   { value: 'image/webp', label: 'WebP' },
 ] as const;
+
+/** Nine spots on a picture, row by row: where something sits or stays. */
+export const ANCHOR_OPTIONS = [
+  { value: 'top-left', label: 'Top left' },
+  { value: 'top', label: 'Top' },
+  { value: 'top-right', label: 'Top right' },
+  { value: 'left', label: 'Left' },
+  { value: 'center', label: 'Center' },
+  { value: 'right', label: 'Right' },
+  { value: 'bottom-left', label: 'Bottom left' },
+  { value: 'bottom', label: 'Bottom' },
+  { value: 'bottom-right', label: 'Bottom right' },
+] as const;
+
+/**
+ * How far along each side an anchor sits: 0 at the left or top, 0.5 in
+ * the middle, 1 at the right or bottom.
+ */
+export function anchorShare(anchor: string): { x: number; y: number } {
+  return {
+    x: anchor.endsWith('left') ? 0 : anchor.endsWith('right') ? 1 : 0.5,
+    y: anchor.startsWith('top') ? 0 : anchor.startsWith('bottom') ? 1 : 0.5,
+  };
+}

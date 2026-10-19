@@ -18,6 +18,7 @@ export const border = defineLayer({
       ],
     }),
     size: prop.number({
+      of: 'short',
       label: 'Width',
       hint: 'A share of the shorter side of the image.',
       default: 5,
@@ -46,6 +47,7 @@ export const border = defineLayer({
     }),
     color: prop.color({ label: 'Color', default: '#ffffff', alpha: true }),
     radius: prop.number({
+      of: 'short',
       label: 'Corner radius',
       hint: 'A share of the shorter side. 50% makes a circle or a pill.',
       default: 0,

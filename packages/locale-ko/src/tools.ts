@@ -142,6 +142,8 @@ export const tools: Messages = {
   'no {label}': '{label} 없음',
   '{kind} mask': '{kind} 마스크',
   '1 stroke': '획 1개',
+  '1 artboard': '아트보드 1개',
+  '{count} artboards': '아트보드 {count}개',
   '{count} strokes': '획 {count}개',
   'Placed image': '놓은 이미지',
   'Kept as pixels': '픽셀로 둠',
