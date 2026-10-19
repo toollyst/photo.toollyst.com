@@ -1326,4 +1326,14 @@ export const engine: Messages = {
   'Protect skin tones': '피부 톤 보호',
   'Keeps people whole.': '사람을 그대로 지킵니다.',
   'Finding what can give…': '줄이거나 늘릴 곳을 찾는 중…',
+  Eyes: '눈',
+  'Red eye': '적목 현상',
+  'Turns the red a flash leaves in eyes back to dark pupils. It finds the round red spots inside the area.':
+    '플래시 때문에 붉어진 눈을 어두운 눈동자로 되돌립니다. 영역 안의 둥근 붉은 점을 찾습니다.',
+  'Drag the frame over the eyes or the face; red clothes or lights outside it stay as they are.':
+    '틀을 눈이나 얼굴 위로 끄세요. 틀 밖의 붉은 옷이나 불빛은 그대로입니다.',
+  'Pupil size': '눈동자 크기',
+  'How far past the red the fix reaches.':
+    '붉은 곳 너머로 얼마나 고칠지입니다.',
+  'Darken amount': '어둡게 할 양',
 };

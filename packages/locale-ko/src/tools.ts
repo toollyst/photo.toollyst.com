@@ -226,4 +226,5 @@ export const tools: Messages = {
   Panorama: '파노라마',
   'Perspective crop': '원근 자르기',
   'Content-aware scale': '내용 인식 비율',
+  'Red eye': '적목 현상',
 };

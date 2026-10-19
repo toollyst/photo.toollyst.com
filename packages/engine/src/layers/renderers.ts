@@ -57,6 +57,7 @@ import { renderPhotoFilter } from './photo-filter/render';
 import { renderPixelate } from './pixelate/render';
 import { renderPosterize } from './posterize/render';
 import { renderPresence } from './presence/render';
+import { renderRedEye } from './red-eye/render';
 import { renderResize } from './resize/render';
 import { renderSelectiveColor } from './selective-color/render';
 import { renderShape } from './shape/render';
@@ -98,6 +99,7 @@ export const renderers: {
   presence: renderPresence,
   'color-grading': renderColorGrading,
   posterize: renderPosterize,
+  'red-eye': renderRedEye,
   threshold: renderThreshold,
   'gradient-map': renderGradientMap,
   'color-balance': renderColorBalance,

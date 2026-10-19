@@ -137,6 +137,9 @@ const ADJUSTMENTS = new Set([
 /** Retouching layers painted on the photo, the liquify among them. */
 const BRUSHED = new Set(['clone', 'heal', 'dodge', 'liquify']);
 
+/** Retouching put on as a layer and set by its frame, not painted. */
+const FRAMED = new Set(['red-eye']);
+
 /** Layers that are a part of others, never put on by themselves. */
 const NOT_ALONE = new Set(['board']);
 
@@ -161,6 +164,9 @@ function layerFeature(kind: string): Feature | null {
     return { ...base, on: 'photos', group: 'photos', use: 'layer' };
   }
   if (spec.content) return { ...base, on: 'photo', group: 'add', use: 'layer' };
+  if (FRAMED.has(kind)) {
+    return { ...base, on: 'photo', group: 'retouch', use: 'layer' };
+  }
   if (BRUSHED.has(kind) || spec.retouch) {
     return {
       ...base,

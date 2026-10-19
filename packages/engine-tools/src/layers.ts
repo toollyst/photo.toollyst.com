@@ -56,6 +56,7 @@ import {
   RainbowIcon,
   ScaleIcon,
   ScanBoxIcon,
+  ScanEyeIcon,
   ScanFaceIcon,
   ScanIcon,
   ShapesIcon,
@@ -267,6 +268,7 @@ const LOOKS: Partial<Record<string, Look>> = {
   blur: { name: 'Blur', icon: DropletIcon },
   'lens-correction': { name: 'Lens correction', icon: ScanIcon },
   'perspective-crop': { name: 'Perspective crop', icon: ScanBoxIcon },
+  'red-eye': { name: 'Red eye', icon: ScanEyeIcon },
   'content-aware-scale': {
     name: 'Content-aware scale',
     icon: MoveHorizontalIcon,
