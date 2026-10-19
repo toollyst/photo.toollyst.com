@@ -1724,6 +1724,24 @@ export const engine: Messages = {
   'Gradient mesh': '그라데이션 메시',
   'Colors that flow smoothly between the points of a mesh. Move a point or change its color, and the colors around it follow.':
     '메시의 점 사이로 색이 부드럽게 이어집니다. 점을 옮기거나 색을 바꾸면 둘레의 색이 따라갑니다.',
+  // layers/live-paint: Illustrator's Live Paint
+  'Live paint': '라이브 페인트',
+  'Paths that divide into faces and edges wherever they cross, each painted on its own: a face filled with a color, an edge stroked or hidden. Moving the paths keeps each face’s color.':
+    '패스가 만나는 곳마다 면과 가장자리로 나뉘고, 하나씩 따로 칠합니다. 면은 색으로 채우고 가장자리는 선을 긋거나 숨깁니다. 패스를 옮겨도 면의 색은 그대로입니다.',
+  Paths: '패스',
+  'The lines that divide it into faces and edges.':
+    '면과 가장자리로 나누는 선입니다.',
+  'Face colors': '면 색',
+  'Each fills the face its point is in.': '점이 있는 면을 그 색으로 채웁니다.',
+  'Edge strokes': '가장자리 선',
+  'Each strokes the edge nearest its point, or hides it with a width of 0.':
+    '점에서 가장 가까운 가장자리에 선을 긋고, 굵기가 0이면 숨깁니다.',
+  'Width of the edges not stroked on their own, as a share of the photo’s shorter side. 0 hides them.':
+    '따로 선을 정하지 않은 가장자리의 굵기이며, 사진 짧은 변에 대한 비율입니다. 0이면 숨깁니다.',
+  'Edge color': '가장자리 색',
+  'Close gaps': '간격 닫기',
+  'Ends of paths this close to another path still close a face off: small 0.5, medium 1, large 2, as a share of the photo’s shorter side.':
+    '패스 끝이 다른 패스에 이만큼 가까우면 면이 닫힌 것으로 봅니다. 사진 짧은 변에 대한 비율이며 작게 0.5, 보통 1, 크게 2입니다.',
   // layers/brushes.ts: Illustrator's brushes on an outline
   'Draws the outline with a brush, as Illustrator’s brushes do: an oval nib, copies of a layer scattered along it, a layer bent along it, a layer’s tiles repeated along it, or bristles. The outline’s width is the brush’s size.':
     '일러스트레이터의 브러시처럼 윤곽선을 브러시로 그립니다. 타원 펜촉, 선을 따라 흩뿌린 레이어 사본, 선을 따라 휜 레이어, 선을 따라 되풀이한 레이어 타일, 또는 강모로 그립니다. 윤곽선 굵기가 브러시 크기입니다.',

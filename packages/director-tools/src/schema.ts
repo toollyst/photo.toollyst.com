@@ -32,6 +32,7 @@ import {
   MAX_EFFECTS,
   MAX_FRAME_CHANGES,
   MAX_FRAMES,
+  MAX_LIVE_PAINTS,
   MAX_PINS,
   MAX_RUNS,
   MAX_STOPS,
@@ -897,6 +898,37 @@ export function propInput(spec: PropSpec): z.ZodType | null {
           describe(
             spec,
             'Letters count code points; a paragraph takes its settings from its first letter. text_style sets them by words.',
+          ),
+        );
+    case 'paints':
+      return z
+        .array(
+          z.object({
+            x: z.number().describe('Across, 0–1 of the box.'),
+            y: z.number().describe('Down, 0–1 of the box.'),
+            color: z
+              .string()
+              .regex(/^#[0-9a-fA-F]{6}$/)
+              .describe('#rrggbb.'),
+            ...(spec.edges
+              ? {
+                  width: z
+                    .number()
+                    .min(0)
+                    .max(10)
+                    .optional()
+                    .describe('% of the shorter side; 0 hides it.'),
+                }
+              : {}),
+          }),
+        )
+        .max(MAX_LIVE_PAINTS)
+        .describe(
+          describe(
+            spec,
+            spec.edges
+              ? 'Each on the edge nearest its point; path_ops paint sets them by a point on the picture.'
+              : 'Each fills the face its point is in, the last one wins; path_ops paint sets them by a point on the picture.',
           ),
         );
     case 'pins':

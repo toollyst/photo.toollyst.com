@@ -3,6 +3,7 @@ import { CURVE_CHANNELS, normalizeCurve } from '../core/curve';
 import { type AnimationFrame, normalizeFrames } from '../core/frames';
 import { clamp, clampPlacement, clampRect, FULL_RECT } from '../core/geometry';
 import { type ColorMesh, normalizeColorMesh } from '../core/gradient-mesh';
+import { type LivePaintMark, normalizeLivePaints } from '../core/live-paint';
 import { LUT_BYTES } from '../core/lut';
 import { type ColorStop, normalizeStops } from '../core/paint-geometry';
 import { type FieldPin, normalizePins } from '../core/pins';
@@ -163,6 +164,16 @@ export type MeshProp = Base<WarpMesh> & { type: 'mesh' };
 export type ColorMeshProp = Base<ColorMesh> & { type: 'colorMesh' };
 
 /**
+ * Colors kept at points (`LivePaintMark`, 0–1 of the box), as Live Paint
+ * keeps them: each fills the face the point is in, or with `edges`
+ * strokes the edge nearest it (with its width).
+ */
+export type PaintsProp = Base<LivePaintMark[]> & {
+  type: 'paints';
+  edges?: boolean;
+};
+
+/**
  * Places on the picture, each with an amount (`FieldPin`: 0–1 of the whole
  * picture, 0–100 %), as Field Blur's pins set its blur.
  */
@@ -236,6 +247,7 @@ export type PropSpec =
   | EffectsProp
   | MeshProp
   | ColorMeshProp
+  | PaintsProp
   | PinsProp
   | FramesProp
   | RunsProp
@@ -283,19 +295,21 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                                   ? VectorEffect[]
                                   : P extends MeshProp
                                     ? WarpMesh
-                                    : P extends RunsProp
-                                      ? TextRun[]
-                                      : P extends TextProp
-                                        ? string
-                                        : P extends PhotosProp
-                                          ? string[]
-                                          : P extends AssetProp
-                                            ? string
-                                            : P extends LandmarksProp
-                                              ? number[]
-                                              : P extends ArtboardsProp
-                                                ? Artboard[]
-                                                : never;
+                                    : P extends PaintsProp
+                                      ? LivePaintMark[]
+                                      : P extends RunsProp
+                                        ? TextRun[]
+                                        : P extends TextProp
+                                          ? string
+                                          : P extends PhotosProp
+                                            ? string[]
+                                            : P extends AssetProp
+                                              ? string
+                                              : P extends LandmarksProp
+                                                ? number[]
+                                                : P extends ArtboardsProp
+                                                  ? Artboard[]
+                                                  : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -358,6 +372,10 @@ export const prop = {
   }),
   colorMesh: (spec: Omit<ColorMeshProp, 'type'>): ColorMeshProp => ({
     type: 'colorMesh',
+    ...spec,
+  }),
+  paints: (spec: Omit<PaintsProp, 'type'>): PaintsProp => ({
+    type: 'paints',
     ...spec,
   }),
   pins: (spec: Omit<PinsProp, 'type'>): PinsProp => ({
@@ -511,6 +529,10 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       return normalizeWarp(value) ?? spec.default;
     case 'colorMesh':
       return normalizeColorMesh(value) ?? spec.default;
+    case 'paints':
+      return Array.isArray(value)
+        ? normalizeLivePaints(value, !!spec.edges)
+        : spec.default;
     case 'pins':
       return Array.isArray(value) ? normalizePins(value) : spec.default;
     case 'frames':

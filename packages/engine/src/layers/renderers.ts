@@ -51,6 +51,7 @@ import { renderLensFlare } from './lens-flare/render';
 import { renderLevels } from './levels/render';
 import { renderLighting } from './lighting/render';
 import { renderLiquify } from './liquify/render';
+import { renderLivePaint } from './live-paint/render';
 import { renderLut } from './lut/render';
 import { renderMatch } from './match/render';
 import { renderMedian } from './median/render';
@@ -117,6 +118,7 @@ export const renderers: {
   threshold: renderThreshold,
   'gradient-map': renderGradientMap,
   'gradient-mesh': renderGradientMesh,
+  'live-paint': renderLivePaint,
   'color-balance': renderColorBalance,
   'photo-filter': renderPhotoFilter,
   'channel-mixer': renderChannelMixer,
