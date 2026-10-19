@@ -52,7 +52,7 @@ describe('running a feature', () => {
 
     const id = runFeature('p', 'layer:shape', { values: { shape: 'rect' } });
     const before = now('p')?.steps.find((step) => step.id === id);
-    runFeature('p', 'flip', { axis: 'x' });
+    runFeature('p', 'flip', { axis: 'horizontal' });
     const after = now('p')?.steps.find((step) => step.id === id);
     expect(after?.values.placement).not.toEqual(before?.values.placement);
   });
