@@ -68,6 +68,9 @@ export const features: Messages = {
   'Units and resolution': '단위와 해상도',
   'What the canvas is measured in, the pixels an inch for print and exported files, and snapping.':
     '캔버스를 재는 단위, 인쇄와 내보낸 파일의 인치당 픽셀, 붙기를 정합니다.',
+  'Color settings': '색상 설정',
+  'The press the picture is separated and proofed for (inks, dot gain, black generation, ink limits), the rendering intent, and how the proof shows the paper and the ink.':
+    '그림을 분판하고 교정할 인쇄 조건(잉크, 망점 확대, 검정 생성, 잉크 한도), 렌더링 의도, 교정에서 종이와 잉크를 어떻게 보일지 정합니다.',
 
   // A picture.
   Perspective: '원근',

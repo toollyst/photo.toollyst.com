@@ -6,6 +6,7 @@ import { holdingLeave } from '../../../shared/lib/leave-holds';
 import { createZip } from '../../../shared/lib/zip';
 import { saver } from '../../../shared/platform';
 import { animationFile } from './animation';
+import { cmykFile } from './cmyk';
 import { compFiles } from './comps';
 import { psdFile } from './psd';
 import { fileFor, type ImageFormat, type SaveFor } from './save-for';
@@ -77,7 +78,8 @@ export async function downloadSvg(photoId: string) {
  * photo, or of each artboard), with `project` the project file
  * (.toollyst) Save project makes, with `psd` a Photoshop file of its
  * layers, with `comps` a ZIP of the file of each layer comp, and with
- * `ase` its swatches as Adobe Swatch Exchange; with an image type
+ * `ase` its swatches as Adobe Swatch Exchange, with `cmyk` the image as a
+ * CMYK TIFF separated for its color settings' press; with an image type
  * (`image/png`…) the image in that format. For an agent that asks for the
  * result, and the export sheet.
  */
@@ -93,6 +95,7 @@ export async function exportedFile(
     | 'apng'
     | 'comps'
     | 'ase'
+    | 'cmyk'
     | ImageFormat
     | null = null,
 ): Promise<{ blob: Blob; name: string }> {
@@ -111,6 +114,13 @@ export async function exportedFile(
   // A photo with frames saves its animation, as Photoshop's does.
   if (!format && animationOf(latest.photo)) return animationFile(photoId);
   const base = stripExtension(latest.photo.name);
+  if (format === 'cmyk') {
+    const output = outputOf(latest.photo, latest.results).blob;
+    return {
+      blob: await cmykFile(latest.photo, output, saveFor),
+      name: `${base}-cmyk.tif`,
+    };
+  }
   const document = latest.results?.document;
   if (document) {
     return {

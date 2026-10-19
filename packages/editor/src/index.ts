@@ -94,6 +94,8 @@ export {
   groupBounds,
   useBrush,
 } from './features/canvas-handles';
+// Proof Colors and the gamut warning: a view's color table; no screen yet.
+export { proofStep } from './features/color-proof';
 export {
   bendWithEnvelope,
   blendShapes,

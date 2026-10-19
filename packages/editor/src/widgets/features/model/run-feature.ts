@@ -16,6 +16,7 @@ import {
   attachToPlane,
   type BlobInput,
   breakInstance,
+  type ColorChange,
   type CompUses,
   canvasSize,
   changeComp,
@@ -64,6 +65,7 @@ import {
   type SymbolismInput,
   type SyncPart,
   saveComp,
+  setColorSettings,
   setGrid,
   setLivePaintGap,
   setMeasure,
@@ -213,6 +215,7 @@ export type FeatureInputs = {
   'perspective-grid': PerspectiveChange | null;
   /** Snapping, units and resolution; what is left out stays. */
   'document-settings': { snap?: boolean; units?: Unit; ppi?: number };
+  'color-settings': ColorChange;
   face: {
     face: number;
     set?: Partial<FaceSettings>;
@@ -479,6 +482,8 @@ const RUNNERS: Runners = {
   grid: ({ photo }, grid) => edit(photo.id, (now) => setGrid(now, grid)),
   'document-settings': ({ photo }, change) =>
     edit(photo.id, (now) => setMeasure(now, change)),
+  'color-settings': ({ photo }, change) =>
+    edit(photo.id, (now) => setColorSettings(now, change)),
   'perspective-grid': ({ photo }, change) =>
     edit(photo.id, (now) =>
       setPerspectiveGrid(now, change, canvasSize(now, layerFrame(now))),
