@@ -24,12 +24,8 @@ async function openSettings(
   page: import('@playwright/test').Page,
   section?: string,
 ) {
-  // Right after a load the gear can be pressed before the page answers:
-  // press again until Settings is there.
-  await expect(async () => {
-    await ui(page).home.getByRole('button', { name: 'Settings' }).click();
-    await expect(settings(page)).toBeVisible({ timeout: 1000 });
-  }).toPass();
+  await ui(page).home.getByRole('button', { name: 'Settings' }).click();
+  await expect(settings(page)).toBeVisible();
   if (section) {
     await settings(page)
       .getByRole('tab', { name: new RegExp(`^${section}`) })
@@ -200,16 +196,12 @@ test('another language opens the page in it', async ({ page }) => {
   await dialog.getByRole('combobox', { name: 'Language' }).selectOption('ko');
   await expect(page).toHaveURL(/\/ko$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
-  // The router moves first and the Korean document loads after it: a click
-  // in between lands on the page that goes, so press again until it opens.
-  const language = page
-    .getByRole('dialog', { name: '설정' })
-    .getByRole('combobox', { name: '언어' });
-  await expect(async () => {
-    await ui(page).home.getByRole('button', { name: '설정' }).click();
-    await expect(language).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  await expect(language).toHaveValue('ko');
+  await ui(page).home.getByRole('button', { name: '설정' }).click();
+  await expect(
+    page
+      .getByRole('dialog', { name: '설정' })
+      .getByRole('combobox', { name: '언어' }),
+  ).toHaveValue('ko');
 });
 
 test('On this device lists the models; one can go, a failed download says so', async ({

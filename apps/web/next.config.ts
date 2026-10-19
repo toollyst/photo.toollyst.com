@@ -36,6 +36,18 @@ const nextConfig: NextConfig = {
     // every other build instead of shipping as a chunk nobody asks for.
     NEXT_PUBLIC_E2E: process.env.NEXT_PUBLIC_E2E === 'true' ? 'true' : 'false',
   },
+  // Test builds: the studio around every page, imported (not lazy, which
+  // would show Home only after the first paint). Other builds never see it.
+  ...(process.env.NEXT_PUBLIC_E2E === 'true'
+    ? {
+        turbopack: {
+          resolveAlias: {
+            '@photo/distribution-web/workspace':
+              '@photo/distribution-web/studio-workspace',
+          },
+        },
+      }
+    : {}),
   // `pnpm dev` of a test build only: a photo's address is the studio's page
   // (the E2E server does the same; the shipped web has no studio).
   ...(process.env.NODE_ENV === 'development' &&
