@@ -1737,6 +1737,18 @@ export const engine: Messages = {
     '다시 그릴 레이어의 stepId나 레이어 id입니다.',
   'Where the copy goes: the whole picture is where the original is.':
     '사본이 놓일 곳입니다. 그림 전체면 원본 자리입니다.',
+  // layers/symbols: Illustrator's symbol sets
+  'Symbol set': '심볼 세트',
+  'Copies of another layer (the symbol), each placed, sized, turned, faded and tinted on its own, as Illustrator’s symbol sets: change the symbol and every copy changes.':
+    '일러스트레이터의 심볼 세트처럼 다른 레이어(심볼)의 사본을 저마다 놓고, 크기를 바꾸고, 돌리고, 흐리게 하고, 물들입니다. 심볼을 바꾸면 모든 사본이 바뀝니다.',
+  Draws: '그리는 것',
+  Symbol: '심볼',
+  'The stepId or layer id of the layer it copies, usually a hidden one.':
+    '복사할 레이어의 stepId나 레이어 id입니다. 보통 숨긴 레이어입니다.',
+  'Each copy: its middle (x, y: 0–1 of the box), size (% of the box’s shorter side), rotation (degrees), opacity (0–100), and a tint with its amount.':
+    '사본마다 가운데(x, y: 상자의 0–1), 크기(상자 짧은 변의 %), 회전(도), 불투명도(0–100), 물들일 색과 그 양입니다.',
+  'The set’s box: the whole picture by default. Moving or scaling it moves and scales every copy.':
+    '세트의 상자입니다. 기본은 그림 전체이고, 옮기거나 크기를 바꾸면 모든 사본이 함께 바뀝니다.',
   Appearance: '모양',
   'More fills and outlines on it, each with its own paint, opacity and blend mode, over its own or behind them; the top one is drawn last. Widths and moves are % of the photo’s shorter side.':
     '칠과 윤곽선을 더 얹습니다. 저마다 색, 불투명도, 블렌드 모드가 있고 원래 것 위나 뒤에 놓입니다. 목록의 맨 위가 마지막에 그려집니다. 두께와 이동은 사진 짧은 변의 %입니다.',

@@ -336,6 +336,20 @@ export {
   type StrokeAlign,
 } from './core/stroke-style';
 export {
+  MAX_SYMBOLS,
+  normalizeSymbols,
+  type SprayOptions,
+  SYMBOLISM_TOOLS,
+  type SymbolBox,
+  type SymbolInstance,
+  type SymbolismOptions,
+  type SymbolismTool,
+  type SymbolStroke,
+  spraySymbols,
+  stainRgb,
+  symbolism,
+} from './core/symbols';
+export {
   CHARACTER_KEYS,
   type CharacterStyle,
   LINK_KEYS,

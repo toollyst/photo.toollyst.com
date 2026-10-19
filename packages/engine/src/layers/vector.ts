@@ -109,6 +109,10 @@ export type BrushPainting =
       colorize: BrushColorize;
       /** The outline's color it is recolored from. */
       stroke: string;
+      /** See-through, 0–1 (a symbol's screen); whole when left out. */
+      opacity?: number;
+      /** Stained toward a color by an amount (0–100), its light kept (a symbol's stain). */
+      stain?: { color: string; amount: number };
     };
 
 /**

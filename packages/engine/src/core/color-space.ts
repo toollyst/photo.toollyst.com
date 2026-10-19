@@ -134,6 +134,17 @@ export function rgbOfHex(hex: string): Rgb {
   return [value >> 16, (value >> 8) & 255, value & 255];
 }
 
+/** 0–255 channels as a `#rrggbb` color, rounded and kept in range. */
+export const hexOfRgb = (rgb: readonly number[]): string =>
+  `#${rgb
+    .slice(0, 3)
+    .map((c) =>
+      Math.round(Math.min(255, Math.max(0, c)))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+
 /** CIE D50 white in XYZ: the white Photoshop's Lab numbers are counted from. */
 const D50: Rgb = [0.96422, 1, 0.82521];
 const D65: Rgb = [0.95047, 1, 1.08883];

@@ -10,6 +10,7 @@ import { type ColorStop, normalizeStops } from '../core/paint-geometry';
 import { type FieldPin, normalizePins } from '../core/pins';
 import { normalizeWarp } from '../core/placement';
 import { MAX_STROKES, normalizeStroke } from '../core/stroke';
+import { normalizeSymbols, type SymbolInstance } from '../core/symbols';
 import { normalizeRuns, type TextRun } from '../core/text-runs';
 import type {
   Artboard,
@@ -180,6 +181,9 @@ export type PaintsProp = Base<LivePaintMark[]> & {
  */
 export type PinsProp = Base<FieldPin[]> & { type: 'pins' };
 
+/** A symbol set's copies (`SymbolInstance`): each its place in the box, size, turn, see-through and tint. */
+export type SymbolsProp = Base<SymbolInstance[]> & { type: 'symbols' };
+
 /** An animation's frames (`AnimationFrame`): each its delay and changes. */
 export type FramesProp = Base<AnimationFrame[]> & { type: 'frames' };
 
@@ -256,6 +260,7 @@ export type PropSpec =
   | ColorMeshProp
   | PaintsProp
   | PinsProp
+  | SymbolsProp
   | FramesProp
   | RunsProp
   | TextProp
@@ -295,31 +300,33 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                           ? WidthPoint[]
                           : P extends PinsProp
                             ? FieldPin[]
-                            : P extends FramesProp
-                              ? AnimationFrame[]
-                              : P extends AppearanceProp
-                                ? StoredEntry[]
-                                : P extends EffectsProp
-                                  ? VectorEffect[]
-                                  : P extends MeshProp
-                                    ? WarpMesh
-                                    : P extends PaintsProp
-                                      ? LivePaintMark[]
-                                      : P extends RunsProp
-                                        ? TextRun[]
-                                        : P extends TextProp
-                                          ? string
-                                          : P extends PhotosProp
-                                            ? string[]
-                                            : P extends AssetProp
-                                              ? string
-                                              : P extends AreaProp
-                                                ? Area | null
-                                                : P extends LandmarksProp
-                                                  ? number[]
-                                                  : P extends ArtboardsProp
-                                                    ? Artboard[]
-                                                    : never;
+                            : P extends SymbolsProp
+                              ? SymbolInstance[]
+                              : P extends FramesProp
+                                ? AnimationFrame[]
+                                : P extends AppearanceProp
+                                  ? StoredEntry[]
+                                  : P extends EffectsProp
+                                    ? VectorEffect[]
+                                    : P extends MeshProp
+                                      ? WarpMesh
+                                      : P extends PaintsProp
+                                        ? LivePaintMark[]
+                                        : P extends RunsProp
+                                          ? TextRun[]
+                                          : P extends TextProp
+                                            ? string
+                                            : P extends PhotosProp
+                                              ? string[]
+                                              : P extends AssetProp
+                                                ? string
+                                                : P extends AreaProp
+                                                  ? Area | null
+                                                  : P extends LandmarksProp
+                                                    ? number[]
+                                                    : P extends ArtboardsProp
+                                                      ? Artboard[]
+                                                      : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -390,6 +397,10 @@ export const prop = {
   }),
   pins: (spec: Omit<PinsProp, 'type'>): PinsProp => ({
     type: 'pins',
+    ...spec,
+  }),
+  symbols: (spec: Omit<SymbolsProp, 'type'>): SymbolsProp => ({
+    type: 'symbols',
     ...spec,
   }),
   frames: (spec: Omit<FramesProp, 'type'>): FramesProp => ({
@@ -549,6 +560,8 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
         : spec.default;
     case 'pins':
       return Array.isArray(value) ? normalizePins(value) : spec.default;
+    case 'symbols':
+      return Array.isArray(value) ? normalizeSymbols(value) : spec.default;
     case 'frames':
       return Array.isArray(value) ? normalizeFrames(value) : spec.default;
     case 'runs':

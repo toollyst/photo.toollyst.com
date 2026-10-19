@@ -246,6 +246,8 @@ export const tools: Messages = {
   Transparency: '투명도',
   Repeat: '반복',
   Instance: '인스턴스',
+  'Symbol set': '심볼 세트',
+  Symbol: '심볼',
   'Gradient mesh': '그라데이션 메시',
   'Live paint': '라이브 페인트',
   '1 face painted': '칠한 면 1개',

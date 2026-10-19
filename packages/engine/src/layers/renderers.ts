@@ -81,6 +81,7 @@ import { renderSketch } from './sketch/render';
 import { renderSplit } from './split/render';
 import { renderStack } from './stack/render';
 import { renderStylize } from './stylize/render';
+import { renderSymbols } from './symbols/render';
 import { renderText } from './text/render';
 import { renderThreshold } from './threshold/render';
 import { renderTone } from './tone/render';
@@ -170,6 +171,7 @@ export const renderers: {
   vignette: renderVignette,
   image: renderImage,
   instance: renderInstance,
+  symbols: renderSymbols,
   bitmap: renderBitmap,
   path: renderPath,
   shape: renderShape,

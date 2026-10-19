@@ -248,3 +248,51 @@ describe('a brushed outline expanded', () => {
     expect(layerBrushPieces('path', LINE, IMAGE)).toBeNull();
   });
 });
+
+describe('a symbol set', () => {
+  const SET = {
+    brushArt: 'dot',
+    instances: [
+      { x: 0.25, y: 0.5, size: 20, rotation: 0, opacity: 100 },
+      {
+        x: 0.75,
+        y: 0.5,
+        size: 40,
+        rotation: 0,
+        opacity: 50,
+        tint: '#ff0000',
+        tintAmount: 100,
+      },
+    ],
+  };
+
+  it('draws each copy where it is, its size, see-through and stained', () => {
+    const [left, right] = marksOf('symbols', SET, lookup);
+    const extent = (mark: VectorMark) => {
+      const points = traced(mark).flatMap((part) => part.points);
+      const xs = points.map((point) => point.x);
+      return {
+        mid: (Math.min(...xs) + Math.max(...xs)) / 2,
+        wide: Math.max(...xs) - Math.min(...xs),
+      };
+    };
+    // Around the box's (the picture's) middle: 200 × 100.
+    expect(extent(left).mid).toBeCloseTo(-50, 0);
+    expect(extent(right).mid).toBeCloseTo(50, 0);
+    // 20% and 40% of 100 px high, the dot as wide as high.
+    expect(extent(left).wide).toBeCloseTo(20, 0);
+    expect(extent(right).wide).toBeCloseTo(40, 0);
+    expect(left.mix).toBeUndefined();
+    expect(right.mix?.opacity).toBeCloseTo(0.5, 6);
+    const { color } = right.fill as { color: string };
+    expect(color.slice(1, 3) > color.slice(5, 7)).toBe(true);
+  });
+
+  it('reads its symbol as a brush its artwork, vectors when it is', () => {
+    const props = propsOf('symbols', SET);
+    expect(brushArtIds(props)).toEqual(['dot']);
+    expect(layerReads({ id: 's', kind: 'symbols', props })).toEqual(['dot']);
+    expect(brushIsVector(props, (id) => id === 'dot')).toBe(true);
+    expect(marksOf('symbols', SET, () => null)).toEqual([]);
+  });
+});

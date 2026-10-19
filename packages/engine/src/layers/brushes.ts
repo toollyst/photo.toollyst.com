@@ -500,7 +500,7 @@ function placedArt(
 }
 
 /** One placed artwork as vector marks (its outlines bent or moved), recolored. */
-function artMarks(
+export function artMarks(
   art: BrushArt,
   map: AlongMap,
   rigid: boolean,

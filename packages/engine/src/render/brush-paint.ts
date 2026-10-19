@@ -1,5 +1,6 @@
 import { rgbOfHex } from '../core/color-space';
 import { colorizeRgb } from '../core/path-brushes';
+import { stainRgb } from '../core/symbols';
 import type { BrushPainting } from '../layers/vector';
 import { createCanvas } from './canvas';
 import { layMapped, pictureLevels } from './distort';
@@ -44,8 +45,9 @@ function paintBristles(
 
 /** A picture recolored as a brush colorizes its artwork; itself when not. */
 function colorized(painting: Extract<BrushPainting, { type: 'picture' }>) {
-  const { picture, colorize } = painting;
-  if (colorize === 'none') return picture;
+  const { picture, colorize, stain } = painting;
+  if (colorize === 'none' && !stain) return picture;
+  const tint = stain ? rgbOfHex(stain.color) : null;
   const [canvas, context] = createCanvas(picture.width, picture.height);
   context.drawImage(picture, 0, 0);
   const pixels = context.getImageData(0, 0, picture.width, picture.height);
@@ -68,12 +70,14 @@ function colorized(painting: Extract<BrushPainting, { type: 'picture' }>) {
   const stroke = rgbOfHex(painting.stroke);
   for (let i = 0; i < data.length; i += 4) {
     if (!data[i + 3]) continue;
-    const [r, g, b] = colorizeRgb(
+    const colored = colorizeRgb(
       [data[i], data[i + 1], data[i + 2]],
       colorize,
       stroke,
       key,
     );
+    const [r, g, b] =
+      tint && stain ? stainRgb(colored, tint, stain.amount / 100) : colored;
     data[i] = r;
     data[i + 1] = g;
     data[i + 2] = b;
@@ -92,6 +96,8 @@ function paintPictures(
   if (!width || !height) return;
   let levels: ReturnType<typeof pictureLevels> | null = null;
   const m = ctx.getTransform();
+  ctx.save();
+  if (painting.opacity !== undefined) ctx.globalAlpha *= painting.opacity;
   for (const { map, rigid } of painting.places) {
     if (rigid) {
       // Moved whole: where its corners land says it.
@@ -117,6 +123,7 @@ function paintPictures(
       return [m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f];
     });
   }
+  ctx.restore();
 }
 
 /** A brush's painting on the canvas, in its marks' place (`ctx`'s transform). */
