@@ -367,6 +367,7 @@ const LOOKS: Partial<Record<string, Look>> = {
   panorama: { name: 'Panorama', icon: GalleryHorizontalIcon },
   'high-pass': { name: 'High pass', icon: ActivityIcon },
   sharpen: { name: 'Sharpen', icon: FocusIcon },
+  'noise-reduction': { name: 'Noise reduction', icon: SparkleIcon },
   grain: { name: 'Grain', icon: SprayCanIcon },
   vignette: { name: 'Vignette', icon: CircleDotIcon },
 };
@@ -518,6 +519,7 @@ export const layerMenu: {
       choice('lens-flare'),
       choice('lighting'),
       choice('sharpen'),
+      choice('noise-reduction'),
       choice('high-pass'),
       choice('grain'),
       choice('vignette'),

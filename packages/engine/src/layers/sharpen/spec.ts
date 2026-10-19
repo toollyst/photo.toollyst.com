@@ -4,7 +4,8 @@ import { defineLayer } from '../define';
 export const sharpen = defineLayer({
   kind: 'sharpen',
   label: 'Sharpen',
-  description: 'Crisper edges and detail (unsharp mask).',
+  description:
+    'Crisper edges and detail (unsharp mask), with Lightroom’s Detail and Masking.',
   role: 'pixel',
   props: {
     amount: prop.number({
@@ -31,6 +32,22 @@ export const sharpen = defineLayer({
       default: 4,
       min: 0,
       max: 60,
+      slider: true,
+    }),
+    detail: prop.number({
+      label: 'Detail',
+      hint: 'At 100 edges overshoot freely, as an unsharp mask; lower holds back halos and sharpens fine texture.',
+      default: 100,
+      min: 0,
+      max: 100,
+      slider: true,
+    }),
+    masking: prop.number({
+      label: 'Masking',
+      hint: 'At 0 everything is sharpened; higher keeps it to strong edges, leaving smooth areas alone.',
+      default: 0,
+      min: 0,
+      max: 100,
       slider: true,
     }),
   },

@@ -59,6 +59,7 @@ import { renderMatch } from './match/render';
 import { renderMedian } from './median/render';
 import { renderMirror } from './mirror/render';
 import { renderMixer } from './mixer/render';
+import { renderNoiseReduction } from './noise-reduction/render';
 import { renderOffset } from './offset/render';
 import { renderPaint } from './paint/render';
 import { renderPanorama } from './panorama/render';
@@ -169,6 +170,7 @@ export const renderers: {
   dodge: renderDodge,
   denoise: renderDenoise,
   sharpen: renderSharpen,
+  'noise-reduction': renderNoiseReduction,
   pixelate: renderPixelate,
   grain: renderGrain,
   vignette: renderVignette,

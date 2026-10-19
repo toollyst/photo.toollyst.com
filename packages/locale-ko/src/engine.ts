@@ -639,8 +639,29 @@ export const engine: Messages = {
 
   // sharpen
   Sharpen: '선명하게',
-  'Crisper edges and detail (unsharp mask).':
-    '가장자리와 디테일을 더 또렷하게 합니다(언샤프 마스크).',
+  'Crisper edges and detail (unsharp mask), with Lightroom’s Detail and Masking.':
+    '가장자리와 디테일을 더 또렷하게 합니다(언샤프 마스크). 라이트룸의 세부와 마스킹도 있습니다.',
+  'At 100 edges overshoot freely, as an unsharp mask; lower holds back halos and sharpens fine texture.':
+    '100이면 언샤프 마스크처럼 가장자리가 마음껏 넘칩니다. 낮추면 후광을 누르고 고운 질감을 선명하게 합니다.',
+  Masking: '마스킹',
+  'At 0 everything is sharpened; higher keeps it to strong edges, leaving smooth areas alone.':
+    '0이면 모두 선명하게 합니다. 높이면 강한 가장자리만 하고 매끈한 곳은 그대로 둡니다.',
+  'Noise reduction': '노이즈 감소',
+  'Lightroom’s Noise Reduction by hand: smooths grainy brightness and blotchy color while keeping edges, no model needed.':
+    '라이트룸의 노이즈 감소를 손으로: 가장자리는 지키며 밝기의 입자와 얼룩진 색을 고르게 합니다. 모델이 필요 없습니다.',
+  'How much grain in brightness goes.': '밝기의 입자를 얼마나 걷어 낼지입니다.',
+  'Luminance detail': '광도 세부',
+  'Higher keeps finer detail; lower smooths more.':
+    '높이면 더 고운 디테일을 지키고, 낮추면 더 매끈해집니다.',
+  'Luminance contrast': '광도 대비',
+  'Gives back some of the local contrast smoothing takes.':
+    '매끈하게 하며 잃은 국소 대비를 조금 되돌립니다.',
+  'How much color speckle goes.': '색 얼룩을 얼마나 걷어 낼지입니다.',
+  'Color detail': '색상 세부',
+  'Higher keeps color to the picture’s edges.':
+    '높이면 색이 그림의 가장자리를 벗어나지 않습니다.',
+  'Color smoothness': '색상 매끄러움',
+  'Evens out larger blotches of color too.': '더 큰 색 얼룩도 고르게 합니다.',
   Radius: '반경',
   'Small values sharpen fine detail; larger ones add punch.':
     '작은 값은 미세한 디테일을 선명하게 하고, 큰 값은 힘을 더합니다.',

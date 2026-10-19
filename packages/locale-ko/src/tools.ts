@@ -53,6 +53,7 @@ export const tools: Messages = {
   Strength: '강도',
   Contrast: '대비',
   Sharpen: '선명하게',
+  'Noise reduction': '노이즈 감소',
 
   // Looks
   Style: '스타일',

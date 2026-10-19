@@ -58,6 +58,7 @@ import { match } from './match/spec';
 import { median } from './median/spec';
 import { mirror } from './mirror/spec';
 import { mixer } from './mixer/spec';
+import { noiseReduction } from './noise-reduction/spec';
 import { offset } from './offset/spec';
 import { paint } from './paint/spec';
 import { panorama } from './panorama/spec';
@@ -163,6 +164,7 @@ export const layerSpecs = {
   dodge,
   denoise,
   sharpen,
+  'noise-reduction': noiseReduction,
   pixelate,
   halftone,
   sketch,
