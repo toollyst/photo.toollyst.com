@@ -225,6 +225,7 @@ export {
   type Subpath,
   tracePath,
 } from './core/vector-path';
+export { type WarpOptions, warpMap } from './core/warp-styles';
 export {
   getLayerSpec,
   type KindWith,

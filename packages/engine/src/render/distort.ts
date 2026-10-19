@@ -16,8 +16,26 @@ export function drawDistorted(
   placement: Placement,
   image: Size,
 ): OffscreenCanvas {
+  return drawMapped(
+    picture,
+    pictureMap(placement, image),
+    image,
+    placement.warp ? 16 : 4,
+  );
+}
+
+/**
+ * A picture drawn through `map` (a point of it, 0–1 across and down, to
+ * pixels of `image`) on a clear canvas of `image`'s size, in a mesh of at
+ * least `least` cells a side, finer as it lands larger.
+ */
+export function drawMapped(
+  picture: CanvasImageSource & { width: number; height: number },
+  map: (s: number, t: number) => [number, number],
+  image: Size,
+  least = 16,
+): OffscreenCanvas {
   const [canvas, context] = createCanvas(image.width, image.height);
-  const map = pictureMap(placement, image);
   // How large it lands decides how fine the mesh is.
   let longest = 0;
   const probe = 8;
@@ -34,7 +52,6 @@ export function drawDistorted(
       );
     }
   }
-  const least = placement.warp ? 16 : 4;
   const cells = Math.max(least, Math.min(128, Math.ceil(longest / CELL)));
   const points = new Float64Array((cells + 1) * (cells + 1) * 2);
   let left = Infinity;

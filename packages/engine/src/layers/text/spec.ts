@@ -1,8 +1,10 @@
+import { WARP_STYLES } from '../../core/warp-styles';
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
 import { ANCHOR_OPTIONS } from '../options';
 import { GOOGLE_FONT, GOOGLE_FONTS } from './fonts';
-import { anchoredBox, textAspect } from './layout';
+import { anchoredBox, isOnPath, textAspect } from './layout';
+import { PATH_EFFECTS } from './plan';
 import { textVector } from './vector';
 
 const tiled = (values: Record<string, unknown>) => values.repeat === true;
@@ -13,6 +15,43 @@ const free = (values: Record<string, unknown>) =>
 /** Wrapped in its box at a set size, rather than filling the box. */
 const wrapped = (values: Record<string, unknown>) =>
   free(values) && values.fit === 'wrap';
+/** Set along a path in its box (`path`), one line at its size. */
+const onPath = isOnPath;
+/** In lines or columns, not on a path. */
+const lined = (values: Record<string, unknown>) =>
+  single(values) && !onPath(values);
+const vertical = (values: Record<string, unknown>) =>
+  values.orientation === 'vertical';
+const warped = (values: Record<string, unknown>) =>
+  lined(values) && values.warp !== 'none';
+
+/** Photoshop's Warp Text styles, by their names there. */
+const WARP_LABELS: Record<(typeof WARP_STYLES)[number], string> = {
+  arc: 'Arc',
+  'arc-lower': 'Arc lower',
+  'arc-upper': 'Arc upper',
+  arch: 'Arch',
+  bulge: 'Bulge',
+  'shell-lower': 'Shell lower',
+  'shell-upper': 'Shell upper',
+  flag: 'Flag',
+  wave: 'Wave',
+  fish: 'Fish',
+  rise: 'Rise',
+  fisheye: 'Fisheye',
+  inflate: 'Inflate',
+  squeeze: 'Squeeze',
+  twist: 'Twist',
+};
+
+/** Illustrator's Type on a Path effects. */
+const PATH_EFFECT_LABELS: Record<(typeof PATH_EFFECTS)[number], string> = {
+  rainbow: 'Rainbow',
+  skew: 'Skew',
+  ribbon: '3D ribbon',
+  stair: 'Stair step',
+  gravity: 'Gravity',
+};
 
 const DEVICE = 'This device';
 
@@ -84,10 +123,57 @@ export const text = defineLayer({
       step: 0.5,
       unit: '%',
       slider: true,
-      visible: (values) => !free(values) || wrapped(values),
+      visible: (values) => !free(values) || wrapped(values) || onPath(values),
     }),
     color: prop.color({ label: 'Color', default: '#ffffff' }),
     uppercase: prop.boolean({ label: 'All caps', default: false }),
+    smallCaps: prop.select({
+      label: 'Small caps',
+      hint: 'Small capital letters: the font’s own where it has them, else made from its capitals.',
+      default: 'off',
+      options: [
+        { value: 'off', label: 'Off' },
+        { value: 'small', label: 'Small caps' },
+        { value: 'all-small', label: 'All small caps' },
+      ],
+    }),
+    ligatures: prop.select({
+      label: 'Ligatures',
+      hint: 'Letters drawn as one where the font joins them, like fi and fl. Off and Discretionary need a Google font.',
+      default: 'standard',
+      options: [
+        { value: 'standard', label: 'Standard' },
+        { value: 'off', label: 'Off' },
+        { value: 'discretionary', label: 'Discretionary' },
+      ],
+    }),
+    figures: prop.select({
+      label: 'Figures',
+      hint: 'How digits are drawn, where the font has the forms: lining (cap height) or oldstyle (like lowercase), proportional or all the same width for tables. Needs a Google font.',
+      default: 'default',
+      options: [
+        { value: 'default', label: 'Default' },
+        { value: 'lining', label: 'Lining' },
+        { value: 'oldstyle', label: 'Oldstyle' },
+        { value: 'tabular', label: 'Tabular lining' },
+        { value: 'tabular-oldstyle', label: 'Tabular oldstyle' },
+      ],
+    }),
+    alternates: prop.select({
+      label: 'Alternates',
+      hint: 'Other forms of letters the font has. Needs a Google font.',
+      default: 'none',
+      options: [
+        { value: 'none', label: 'None' },
+        { value: 'salt', label: 'Stylistic alternates' },
+        { value: 'swsh', label: 'Swash' },
+        { value: 'ss01', label: 'Stylistic set 1' },
+        { value: 'ss02', label: 'Stylistic set 2' },
+        { value: 'ss03', label: 'Stylistic set 3' },
+        { value: 'ss04', label: 'Stylistic set 4' },
+        { value: 'ss05', label: 'Stylistic set 5' },
+      ],
+    }),
     align: prop.select({
       label: 'Align',
       hint: 'How the lines line up. Auto follows where the text sits.',
@@ -119,6 +205,22 @@ export const text = defineLayer({
       unit: '%',
       slider: true,
     }),
+    orientation: prop.select({
+      label: 'Direction',
+      hint: 'Vertical type: columns top to bottom, right to left, as in Korean, Chinese and Japanese books.',
+      default: 'horizontal',
+      options: [
+        { value: 'horizontal', label: 'Horizontal type' },
+        { value: 'vertical', label: 'Vertical type' },
+      ],
+      visible: lined,
+    }),
+    upright: prop.boolean({
+      label: 'Upright Latin',
+      hint: 'Latin letters and digits stand upright in vertical text, rather than lie on their side.',
+      default: false,
+      visible: (values) => lined(values) && vertical(values),
+    }),
     position: prop.select({
       label: 'Position',
       hint: 'Anywhere lets you drag the text on the photo, resize it and turn it.',
@@ -140,7 +242,99 @@ export const text = defineLayer({
         { value: 'fill', label: 'Fill the box' },
         { value: 'wrap', label: 'Wrap lines' },
       ],
-      visible: free,
+      visible: (values) => free(values) && !onPath(values),
+    }),
+    path: prop.path({
+      label: 'Path',
+      hint: 'The line the text runs along, in its box: put text on a path layer to set it. Empty sets the text in lines.',
+      default: [],
+      visible: onPath,
+    }),
+    pathStart: prop.number({
+      label: 'Start on path',
+      hint: 'Where along the path the text begins.',
+      default: 0,
+      min: 0,
+      max: 100,
+      step: 0.5,
+      unit: '%',
+      slider: true,
+      visible: onPath,
+    }),
+    pathEffect: prop.select({
+      label: 'Path effect',
+      hint: 'How letters stand on the path: turned with it (Rainbow), slanted, level, upright, or pointing at its middle.',
+      default: 'rainbow',
+      options: PATH_EFFECTS.map((value) => ({
+        value,
+        label: PATH_EFFECT_LABELS[value],
+      })),
+      visible: onPath,
+    }),
+    pathFlip: prop.boolean({
+      label: 'Flip',
+      hint: 'Runs the text the other way, on the other side of the path.',
+      default: false,
+      visible: onPath,
+    }),
+    baselineShift: prop.number({
+      label: 'Baseline shift',
+      hint: 'Raises the letters off the path, or lowers them below zero, as a share of the font size.',
+      default: 0,
+      min: -100,
+      max: 100,
+      step: 1,
+      unit: '%',
+      slider: true,
+      visible: onPath,
+    }),
+    warp: prop.select({
+      label: 'Warp',
+      hint: 'Bends the text as a whole, as Photoshop’s Warp Text does. It stays text you can edit.',
+      default: 'none',
+      options: [
+        { value: 'none', label: 'None' },
+        ...WARP_STYLES.map((value) => ({ value, label: WARP_LABELS[value] })),
+      ],
+      visible: lined,
+    }),
+    warpAxis: prop.select({
+      label: 'Warp axis',
+      default: 'horizontal',
+      options: [
+        { value: 'horizontal', label: 'Horizontal' },
+        { value: 'vertical', label: 'Vertical' },
+      ],
+      visible: warped,
+    }),
+    warpBend: prop.number({
+      label: 'Bend',
+      default: 50,
+      min: -100,
+      max: 100,
+      unit: '%',
+      slider: true,
+      visible: warped,
+    }),
+    warpHorizontal: prop.number({
+      label: 'Horizontal distortion',
+      hint: 'Above zero the right side grows, below zero the left.',
+      default: 0,
+      min: -100,
+      max: 100,
+      unit: '%',
+      slider: true,
+      visible: warped,
+    }),
+    warpVertical: prop.number({
+      label: 'Vertical distortion',
+      hint: 'Above zero the bottom grows, below zero the top.',
+      default: 0,
+      min: -100,
+      max: 100,
+      unit: '%',
+      slider: true,
+      visible: warped,
     }),
     margin: prop.number({
       of: 'short',

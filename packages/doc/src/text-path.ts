@@ -85,7 +85,19 @@ export function convertTextToPath(
   };
   const path = replaceStep(step, PATH_TOOL, values);
   const made: Step[] = [path];
-  if (outline.background) {
+  if (outline.backgroundPath && pathFits(outline.backgroundPath)) {
+    // Bent with warped text: a path of its own under the letters.
+    made.unshift(
+      replaceStep(step, PATH_TOOL, {
+        ...mixValues(props),
+        ...placePath(outline.backgroundPath, frame, outline),
+        fillStyle: 'solid',
+        fill: props.background,
+        fillRule: 'nonzero',
+        strokeWidth: 0,
+      }),
+    );
+  } else if (outline.background) {
     const { x, y, width, height, radius } = outline.background;
     const box = turnedPlacement({ x, y, width, height }, outline, frame);
     made.unshift(

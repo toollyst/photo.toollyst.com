@@ -165,6 +165,63 @@ describe('text outlines', () => {
   });
 });
 
+describe('text outlines past lines', () => {
+  it('turns a sideways run in vertical type', () => {
+    const made = outlineOf(text({ orientation: 'vertical', text: 'H' }));
+    const at = placed(made);
+    // Lying on its side: 700 units tall across, its 400 wide down the column.
+    expect(at.right - at.left).toBeCloseTo(35, 6);
+    expect(at.bottom - at.top).toBeCloseTo(20, 6);
+    // From the top of the box, in the rightmost column (its em centered there).
+    expect(at.top).toBeCloseTo(50 + 5, 6);
+    expect(at.right).toBeLessThanOrEqual(900 + 1e-6);
+  });
+
+  it('sets letters along a path, each turned with it', () => {
+    const up = [
+      {
+        closed: false,
+        points: [
+          { x: 0, y: 1 },
+          { x: 0, y: 0 },
+        ],
+      },
+    ];
+    const made = outlineOf(text({ path: up }));
+    const at = placed(made);
+    // Up the box's left side: letters 700 units tall lie to its left.
+    expect(at.right).toBeCloseTo(100, 6);
+    expect(at.left).toBeCloseTo(100 - 35, 6);
+    // From the bottom: two letters, 30 px each, the first 5 px in.
+    expect(at.bottom).toBeCloseTo(300 - 5, 6);
+    expect(at.top).toBeCloseTo(300 - 60 + 5, 6);
+  });
+
+  it('bends warped letters, and their box behind into a shape', () => {
+    const flat = placed(
+      outlineOf(text({ fit: 'fill', background: '#000000' })),
+    );
+    const bent = outlineOf(
+      text({
+        fit: 'fill',
+        warp: 'arc',
+        warpBend: 80,
+        background: '#000000',
+      }),
+    );
+    const at = placed(bent);
+    // An arc keeps its middle where it was and brings its ends down.
+    expect(at.bottom).toBeGreaterThan(flat.bottom + 1);
+    expect(bent.background).toBeNull();
+    expect(bent.backgroundPath?.length).toBe(1);
+    expect(bent.backgroundPath?.[0].closed).toBe(true);
+    // Its curves are kept: bent into pieces, not points.
+    expect(bent.path.some((subpath) => subpath.points.some((p) => p.out))).toBe(
+      true,
+    );
+  });
+});
+
 describe('outline font files', () => {
   const CSS = `
 /* inter-latin-700-normal */

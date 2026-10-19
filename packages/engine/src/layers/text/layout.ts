@@ -29,6 +29,9 @@ type TextStyle = {
   background: unknown;
   lineHeight?: unknown;
   letterSpacing?: unknown;
+  orientation?: unknown;
+  upright?: unknown;
+  smallCaps?: unknown;
 };
 
 /** The CSS font family of a font value, to show a font in its own typeface. */
@@ -61,7 +64,111 @@ export function setFont(
   if ('letterSpacing' in context) {
     context.letterSpacing = `${(px * spacing) / 100}px`;
   }
+  // The font's own small capitals, or ones the browser makes.
+  if ('fontVariantCaps' in context) {
+    context.fontVariantCaps =
+      props.smallCaps === 'all-small'
+        ? 'all-small-caps'
+        : props.smallCaps === 'small'
+          ? 'small-caps'
+          : 'normal';
+  }
 }
+
+/**
+ * Measures as drawn on `context`, set to the layer's font at each size
+ * asked, with where the baseline sits below a line's top (textBaseline
+ * `top`, as text is set).
+ */
+export function contextMeasurer(
+  context: OffscreenCanvasRenderingContext2D,
+  props: TextStyle,
+): ((px: number) => Measures) & { baseline: (px: number) => number | null } {
+  let size = -1;
+  const at = (px: number): Measures => {
+    if (px !== size) {
+      setFont(context, props, px);
+      context.textBaseline = 'top';
+      size = px;
+    }
+    return context;
+  };
+  const measurer = (px: number): Measures => ({
+    measureText: (text) => at(px).measureText(text),
+  });
+  return Object.assign(measurer, {
+    baseline(px: number) {
+      const offset = (at(px) as OffscreenCanvasRenderingContext2D).measureText(
+        'H',
+      ).alphabeticBaseline;
+      return Number.isFinite(offset) ? -offset : null;
+    },
+  });
+}
+
+/** Whether text runs down in columns, right to left (vertical type). */
+export const isVertical = (props: { orientation?: unknown }) =>
+  props.orientation === 'vertical';
+
+/**
+ * Letters that stand upright in vertical type: Hangul, kana, Chinese
+ * characters, their punctuation and full-width forms. Others (Latin,
+ * digits) lie on their side, turned a quarter clockwise.
+ */
+export function standsUpright(char: string): boolean {
+  const code = char.codePointAt(0) ?? 0;
+  return (
+    (code >= 0x1100 && code <= 0x11ff) ||
+    (code >= 0x2e80 && code <= 0xa4cf) ||
+    (code >= 0xa960 && code <= 0xa97f) ||
+    (code >= 0xac00 && code <= 0xd7ff) ||
+    (code >= 0xf900 && code <= 0xfaff) ||
+    (code >= 0xfe30 && code <= 0xfe4f) ||
+    (code >= 0xff00 && code <= 0xffef) ||
+    (code >= 0x1f000 && code <= 0x1faff) ||
+    (code >= 0x20000 && code <= 0x3ffff)
+  );
+}
+
+/** A column of vertical type in parts: each upright letter alone, sideways letters in runs. */
+export function columnParts(
+  text: string,
+  allUpright: boolean,
+): { text: string; upright: boolean }[] {
+  const parts: { text: string; upright: boolean }[] = [];
+  for (const char of text) {
+    const upright = allUpright || standsUpright(char);
+    const last = parts[parts.length - 1];
+    if (!upright && last && !last.upright) last.text += char;
+    else parts.push({ text: char, upright });
+  }
+  return parts;
+}
+
+/**
+ * Measures down a column of vertical type at `px`: an upright letter takes
+ * an em and the letter spacing, a sideways run its width.
+ */
+export function columnMeasures(
+  at: Measures,
+  style: TextStyle,
+  px: number,
+): Measures {
+  const spacing = (px * Number(style.letterSpacing ?? 0)) / 100;
+  return {
+    measureText(text: string) {
+      let width = 0;
+      for (const part of columnParts(text, style.upright === true)) {
+        width += part.upright ? px + spacing : at.measureText(part.text).width;
+      }
+      return { width };
+    },
+  };
+}
+
+/** Measures along the way the text runs: across a line, or down a column. */
+export const flowMeasures = (at: Measures, style: TextStyle, px: number) =>
+  isVertical(style) ? columnMeasures(at, style, px) : at;
 
 /** Line height, per pixel of font size. */
 export const lineHeightOf = (props: TextStyle) =>
@@ -109,6 +216,16 @@ export function textLines(props: TextStyle): string[] {
   return content.trim() ? content.split('\n') : [];
 }
 
+/**
+ * Whether text is set on a path: in its own box, with a path in it.
+ * Text on a path is one line, at its size, along the path.
+ */
+export const isOnPath = (props: Record<string, unknown>) =>
+  props.repeat !== true &&
+  props.position === 'free' &&
+  Array.isArray(props.path) &&
+  props.path.length > 0;
+
 const LINE_HEIGHT = 1.2;
 /** Room around the text inside its background box, per pixel of font size. */
 export const BOX_PAD = 0.35;
@@ -126,6 +243,27 @@ export function blockSize(
   };
 }
 
+/**
+ * The text block at font size `px` as drawn, wide and tall: lines across
+ * and down, or vertical type's columns side by side.
+ */
+export function blockOf(
+  context: Measures,
+  props: TextStyle,
+  lines: string[],
+  px: number,
+) {
+  const block = blockSize(
+    flowMeasures(context, props, px),
+    lines,
+    px,
+    lineHeightOf(props),
+  );
+  return isVertical(props)
+    ? { width: block.height, height: block.width }
+    : block;
+}
+
 /** The block with its background box, if any, at font size `px`. */
 export function framedSize(
   context: Measures,
@@ -133,7 +271,7 @@ export function framedSize(
   lines: string[],
   px: number,
 ) {
-  const block = blockSize(context, lines, px, lineHeightOf(props));
+  const block = blockOf(context, props, lines, px);
   const pad = props.background === 'transparent' ? 0 : px * BOX_PAD * 2;
   return { width: block.width + pad, height: block.height + pad };
 }
@@ -150,8 +288,8 @@ export function textAspect(props: Record<string, unknown>): number {
   const lines = textLines(style);
   // A Google family loads for the next measure; until then the fallback measures.
   void ensureFont(style.font, style.weight, lines.join(''));
-  // Wrapped text takes the box as it is drawn: any shape.
-  if (props.fit === 'wrap') return 0;
+  // Wrapped text, and text on a path, take the box as it is drawn: any shape.
+  if (props.fit === 'wrap' || isOnPath(props)) return 0;
   if (!lines.length || typeof OffscreenCanvas === 'undefined') return 0;
   measurer ??= new OffscreenCanvas(1, 1).getContext('2d');
   if (!measurer) return 0;
@@ -164,14 +302,16 @@ export function textAspect(props: Record<string, unknown>): number {
  * How text wrapped in its box (`fit: 'wrap'`) comes out in `image`, as the
  * worker draws it: the height its lines take with any background box, in
  * 0–1 units of the image, and whether a word wider than the box had to
- * break. `null` when the text is not wrapped or can't be measured here.
+ * break. For vertical type, whose columns run across the box, the height
+ * is the box's times how much wider than it the columns are. `null` when
+ * the text is not wrapped or can't be measured here.
  */
 export function wrappedTextFit(
   props: Record<string, unknown>,
   image: Size,
 ): { height: number; broken: boolean } | null {
   if (props.repeat === true || props.position !== 'free') return null;
-  if (props.fit !== 'wrap') return null;
+  if (props.fit !== 'wrap' || isOnPath(props)) return null;
   const style = props as TextStyle;
   const lines = textLines(style);
   if (!lines.length || typeof OffscreenCanvas === 'undefined') return null;
@@ -181,15 +321,22 @@ export function wrappedTextFit(
   const px = (Math.min(image.width, image.height) * Number(props.size)) / 100;
   setFont(measurer, style, px);
   const pad = style.background === 'transparent' ? 0 : px * BOX_PAD;
-  const width = placement.width * image.width - pad * 2;
-  const context = measurer;
+  const vertical = isVertical(style);
+  const boxWidth = placement.width * image.width;
+  const boxHeight = placement.height * image.height;
+  const width = (vertical ? boxHeight : boxWidth) - pad * 2;
+  const along = flowMeasures(measurer, style, px);
   const broken = lines.some((line) =>
     line
       .split(/\s+/)
-      .some((word) => word && context.measureText(word).width > width),
+      .some((word) => word && along.measureText(word).width > width),
   );
-  const wrapped = wrapLines(measurer, lines, width);
-  const block = blockSize(measurer, wrapped, px, lineHeightOf(style));
+  const wrapped = wrapLines(along, lines, width);
+  const block = blockSize(along, wrapped, px, lineHeightOf(style));
+  if (vertical) {
+    const need = (block.height + pad * 2) / Math.max(1e-9, boxWidth);
+    return { height: placement.height * need, broken };
+  }
   return { height: (block.height + pad * 2) / image.height, broken };
 }
 
@@ -214,12 +361,7 @@ export function anchoredBox(
   const px = (short * Number(props.size)) / 100;
   setFont(measurer, style, REFERENCE_PX);
   const scale = px / REFERENCE_PX;
-  const measured = blockSize(
-    measurer,
-    lines,
-    REFERENCE_PX,
-    lineHeightOf(style),
-  );
+  const measured = blockOf(measurer, style, lines, REFERENCE_PX);
   const block = {
     width: measured.width * scale,
     height: measured.height * scale,
