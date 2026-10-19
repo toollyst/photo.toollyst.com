@@ -76,8 +76,8 @@ async function line(page: Page, values: Record<string, unknown>, width = 5) {
       {
         closed: false,
         points: [
-          { x: 0, y: 0.5 },
-          { x: 1, y: 0.5 },
+          { x: 0, y: 0.5, in: null, out: null },
+          { x: 1, y: 0.5, in: null, out: null },
         ],
       },
     ],
@@ -192,10 +192,10 @@ test('a pattern brush tiles the sides and puts its corner tile on each corner', 
       {
         closed: true,
         points: [
-          { x: 0, y: 0 },
-          { x: 1, y: 0 },
-          { x: 1, y: 1 },
-          { x: 0, y: 1 },
+          { x: 0, y: 0, in: null, out: null },
+          { x: 1, y: 0, in: null, out: null },
+          { x: 1, y: 1, in: null, out: null },
+          { x: 0, y: 1, in: null, out: null },
         ],
       },
     ],
