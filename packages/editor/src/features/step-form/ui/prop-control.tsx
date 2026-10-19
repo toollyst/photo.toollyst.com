@@ -4,6 +4,7 @@ import {
   type Artboard,
   type ColorStop,
   type Curve,
+  type FieldPin,
   FULL_RECT,
   type Line,
   type Lut,
@@ -432,6 +433,34 @@ function ArtboardsControl({ id, value }: { id: string; value: Artboard[] }) {
 }
 
 /** Width points, as the Width tool sets them: each place and its width. */
+/** Field Blur's pins: each place and its blur (set on the photo). */
+function PinsControl({ id, value }: { id: string; value: FieldPin[] }) {
+  const t = useT();
+  if (!value.length) {
+    return (
+      <output id={id} className="text-xs text-muted-foreground">
+        {t('None')}
+      </output>
+    );
+  }
+  return (
+    <ul id={id} className="grid grid-cols-1 gap-1 text-xs tabular-nums">
+      {value.map((pin, index) => (
+        <li
+          // biome-ignore lint/suspicious/noArrayIndexKey: pins are kept in order
+          key={index}
+          className="flex items-baseline justify-between gap-2 whitespace-nowrap"
+        >
+          <span>
+            {Math.round(pin.x * 100)}%, {Math.round(pin.y * 100)}%
+          </span>
+          <span className="text-muted-foreground">{pin.blur}%</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function WidthsControl({ id, value }: { id: string; value: WidthPoint[] }) {
   const t = useT();
   if (!value.length) {
@@ -509,6 +538,7 @@ const UNDER = new Set<PropSpec['type']>([
   'lut',
   'stops',
   'widths',
+  'pins',
   'asset',
   'landmarks',
   'artboards',
@@ -682,6 +712,11 @@ export function PropControl({
           <WidthsControl
             id={id}
             value={Array.isArray(value) ? (value as WidthPoint[]) : []}
+          />
+        ) : spec.type === 'pins' ? (
+          <PinsControl
+            id={id}
+            value={Array.isArray(value) ? (value as FieldPin[]) : []}
           />
         ) : spec.type === 'asset' ? (
           <AssetControl id={id} />

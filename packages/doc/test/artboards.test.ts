@@ -196,6 +196,14 @@ describe('reframe', () => {
         how,
       ),
     ).toEqual([{ closed: true, points: [{ x: 0.75, y: 0.5 }] }]);
+    // Field Blur's pins stay on their pixels, their blur as it was.
+    expect(
+      reframeValue(
+        { type: 'pins', label: '', default: [] },
+        [{ x: 1, y: 1, blur: 40 }],
+        how,
+      ),
+    ).toEqual([{ x: 0.75, y: 0.5, blur: 40 }]);
     // A path in its own box stays.
     expect(
       reframeValue({ type: 'path', label: '', default: [] }, path, how),

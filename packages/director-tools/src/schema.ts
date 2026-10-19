@@ -17,6 +17,7 @@ import {
   MAX_ARTBOARD_NAME,
   MAX_ARTBOARD_SIDE,
   MAX_CURVE_POINTS,
+  MAX_PINS,
   MAX_STOPS,
   MAX_WIDTH_POINTS,
   MAX_WIDTH_SHARE,
@@ -532,6 +533,23 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         )
         .max(MAX_WIDTH_POINTS)
         .describe(describe(spec, '[] for one width.'));
+    case 'pins':
+      return z
+        .array(
+          z.object({
+            x: z.number().min(0).max(1).describe('Across, 0–1 of the picture.'),
+            y: z.number().min(0).max(1).describe('Down, 0–1 of the picture.'),
+            blur: z
+              .number()
+              .min(0)
+              .max(100)
+              .describe('The blur there, in % of the strength.'),
+          }),
+        )
+        .max(MAX_PINS)
+        .describe(
+          describe(spec, 'Between pins the blur passes smoothly; [] is sharp.'),
+        );
     case 'artboards':
       return z
         .array(

@@ -453,8 +453,16 @@ export const engine: Messages = {
 
   // blur
   Blur: '블러',
-  'Softens the image, everywhere or only inside or outside a frame: an even blur, or Photoshop’s motion, spin, zoom, surface, lens, tilt-shift and iris blurs.':
-    '이미지를 흐리게 합니다. 전체나 틀의 안·밖만, 고르게 흐리거나 포토샵의 동작·회전·확대·표면·렌즈·틸트-시프트·조리개 흐림으로.',
+  'Softens the image, everywhere or only inside or outside a frame: an even blur, or Photoshop’s motion, spin, zoom, surface, lens, tilt-shift, iris, field and path blurs.':
+    '이미지를 흐리게 합니다. 전체나 틀의 안·밖만, 고르게 흐리거나 포토샵의 동작·회전·확대·표면·렌즈·틸트-시프트·조리개·필드·패스 흐림으로.',
+  Field: '필드',
+  'Places on the picture, each with its blur in % of the strength; between them the blur passes smoothly.':
+    '그림 위의 자리마다 흐림(강도에 대한 %)을 정합니다. 그 사이는 흐림이 부드럽게 이어집니다.',
+  'Motion path': '모션 패스',
+  'Lines the motion follows, in 0–1 units of the whole picture.':
+    '움직임이 따라가는 선입니다. 그림 전체에 대한 0–1 단위입니다.',
+  'Smear both ways along the path, not only behind.':
+    '패스를 따라 뒤로만이 아니라 양쪽으로 번지게 합니다.',
   'Tilt-shift': '틸트-시프트',
   Iris: '조리개',
   'Sharp zone': '선명한 영역',

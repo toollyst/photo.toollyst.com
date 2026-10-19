@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { normalizePins } from '../../src/core/pins';
 import {
+  fieldMask,
   irisMask,
   mixByMask,
   tiltShiftMask,
@@ -44,5 +46,34 @@ describe('Blur Gallery', () => {
     const out = mixByMask([sharp, middle, full], Float32Array.from([0.25, 1]));
     expect([...out.slice(0, 4)]).toEqual([50, 50, 50, 255]);
     expect([...out.slice(4, 8)]).toEqual([200, 200, 200, 255]);
+  });
+});
+
+describe('Field Blur', () => {
+  it('is each pin’s blur at it and passes smoothly between', () => {
+    const pins = [
+      { x: 0.1, y: 0.5, blur: 0 },
+      { x: 0.9, y: 0.5, blur: 100 },
+    ];
+    const mask = fieldMask(100, 20, pins);
+    const at = (x: number) => mask[10 * 100 + x];
+    expect(at(10)).toBeCloseTo(0, 2);
+    expect(at(90)).toBeCloseTo(1, 2);
+    expect(at(50)).toBeCloseTo(0.5, 1);
+    expect(at(30)).toBeLessThan(at(50));
+    expect(at(70)).toBeGreaterThan(at(50));
+    // One pin: the same blur everywhere; none: sharp.
+    expect(new Set(fieldMask(10, 10, [{ x: 0.2, y: 0.2, blur: 60 }]))).toEqual(
+      new Set([Math.fround(0.6)]),
+    );
+    expect(Math.max(...fieldMask(10, 10, []))).toBe(0);
+  });
+
+  it('keeps pins in the picture, rounded and at most sixteen', () => {
+    expect(
+      normalizePins([{ x: -1, y: 0.123456, blur: 140 }, { x: 0.5 }, 'pin']),
+    ).toEqual([{ x: 0, y: 0.1235, blur: 100 }]);
+    const many = Array.from({ length: 30 }, () => ({ x: 0, y: 0, blur: 0 }));
+    expect(normalizePins(many)).toHaveLength(16);
   });
 });

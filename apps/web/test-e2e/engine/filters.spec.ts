@@ -361,3 +361,41 @@ test('the filter gallery stamps in ink on paper and leads stained glass', async 
   expect(seen).toContain('0,255,0');
   expect(seen).toContain('0,0,0');
 });
+
+test('a field blur blurs by its pins, a path blur follows its path', async ({
+  page,
+}) => {
+  await block(page);
+  const edge: [number, number] = [0.445, 0.5];
+  const { stepId } = await addLayer(page, 'layer:blur', {
+    method: 'field',
+    radius: 3,
+    pins: [{ x: 0.5, y: 0.5, blur: 0 }],
+  });
+  expect((await colorsAt(page, [edge]))[0]).toEqual([0, 0, 0]);
+  await setValues(page, stepId as string, {
+    pins: [{ x: 0.5, y: 0.5, blur: 100 }],
+  });
+  expect((await colorsAt(page, [edge]))[0][0]).toBeGreaterThan(10);
+  // Along a line down: the block runs up and down, not across.
+  await setValues(page, stepId as string, {
+    method: 'path',
+    distance: 20,
+    centered: true,
+    path: [
+      {
+        closed: false,
+        points: [
+          { x: 0.5, y: 0 },
+          { x: 0.5, y: 1 },
+        ],
+      },
+    ],
+  });
+  const [above, right] = await colorsAt(page, [
+    [0.5, 0.25],
+    [0.5625, 0.5],
+  ]);
+  expect(above[0]).toBeGreaterThan(10);
+  expect(right).toEqual([0, 0, 0]);
+});
