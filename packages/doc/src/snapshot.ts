@@ -1,4 +1,4 @@
-import { stepAssets } from './bake';
+import { documentAssets } from './bake';
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
 import { readDocument, type SavedDocument, savedDocument } from './version';
@@ -109,7 +109,7 @@ export function restoreSnapshot(
 
 /** The assets the snapshots' layers draw: kept with the work while they are. */
 export const snapshotAssets = (snapshots: readonly Snapshot[]): string[] => [
-  ...new Set(snapshots.flatMap((each) => stepAssets(each.document.steps))),
+  ...new Set(snapshots.flatMap((each) => documentAssets(each.document))),
 ];
 
 /** Snapshots as kept: each document with this version. */

@@ -1,4 +1,5 @@
 import {
+  type AreaJob,
   type BlendIf,
   blendIfOf,
   isStyled,
@@ -10,6 +11,7 @@ import {
   STYLE_OFF,
 } from '@photo/engine';
 
+import { areaJob } from './area';
 import { type BakePlan, drawsOnTop } from './bake';
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { toolName } from './edit';
@@ -65,6 +67,8 @@ export type PsdExportPlan = {
   layers: PsdExportLayer[];
   /** Everything drawn together. */
   composite: BakePlan;
+  /** The saved selections, as the file's alpha channels. */
+  channels: { name: string; area: AreaJob }[];
 };
 
 /** How a layer mixes, as its values hold it. */
@@ -248,5 +252,9 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
       });
     }
   }
-  return { layers, composite: upTo(end) };
+  const channels = (photo.channels ?? []).flatMap((channel) => {
+    const area = areaJob(photo, channel.area);
+    return area ? [{ name: channel.name, area }] : [];
+  });
+  return { layers, composite: upTo(end), channels };
 }

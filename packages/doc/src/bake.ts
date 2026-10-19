@@ -1,5 +1,6 @@
 import {
   type AreaJob,
+  areaAssets,
   assetRefs,
   type FormValues,
   getLayerSpec,
@@ -80,6 +81,23 @@ export function stepAssets(steps: Step[]): string[] {
     for (const id of assetRefs(materialize(tool, step))) ids.add(id);
   }
   return [...ids];
+}
+
+/**
+ * Every asset a document uses: its steps', and the pixels its selection
+ * and saved channels hold.
+ */
+export function documentAssets(
+  photo: Pick<PhotoDocument, 'steps'> &
+    Partial<Pick<PhotoDocument, 'area' | 'channels'>>,
+): string[] {
+  return [
+    ...new Set([
+      ...stepAssets(photo.steps),
+      ...areaAssets(photo.area),
+      ...(photo.channels ?? []).flatMap((channel) => areaAssets(channel.area)),
+    ]),
+  ];
 }
 
 /** A layer as the layer stack shows it: a group's layer steps (the layers in it too), or one step. */

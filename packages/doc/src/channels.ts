@@ -64,6 +64,36 @@ function combined(into: Area, area: Area, change: AreaChange): Area | null {
 }
 
 /**
+ * Channels made from pixels kept as assets (a Photoshop file's alpha
+ * channels), after those the photo has, named as given (or the next
+ * Alpha). The result is their ids; null when there are none to add or no
+ * room.
+ */
+export function addPixelChannels(
+  photo: PhotoDocument,
+  channels: readonly { name: string; asset: string }[],
+): Edit<string[]> | null {
+  const kept = [...(photo.channels ?? [])];
+  const room = MAX_CHANNELS - kept.length;
+  if (!channels.length || room <= 0) return null;
+  const ids: string[] = [];
+  for (const { name, asset } of channels.slice(0, room)) {
+    const id = crypto.randomUUID();
+    ids.push(id);
+    kept.push({
+      id,
+      name: name.trim() || freeName({ ...photo, channels: kept }),
+      area: {
+        parts: [{ op: 'add', shape: { kind: 'pixels', asset } }],
+        feather: 0,
+        invert: false,
+      },
+    });
+  }
+  return channelEdit(photo, 'Add channels', kept, ids);
+}
+
+/**
  * Saves the selection: as a new channel (`name`, or the next Alpha), or
  * into the channel `into`, combined with what it holds. The result is the
  * channel's id; null with nothing selected.

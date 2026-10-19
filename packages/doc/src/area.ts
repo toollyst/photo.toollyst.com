@@ -257,6 +257,7 @@ function shapeJob(
     case 'ellipse':
     case 'lasso':
     case 'paint':
+    case 'pixels':
       return shape;
   }
 }
