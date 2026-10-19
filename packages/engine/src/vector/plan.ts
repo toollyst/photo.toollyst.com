@@ -1,9 +1,10 @@
+import { isFullRange } from '../core/blend-if';
 import type { LayerData } from '../core/types';
 import type { PathData } from '../core/vector-path';
 import { getLayerSpec } from '../layers';
 import { layerSchema } from '../layers/define';
 import { MODEL_MASKS } from '../layers/mask';
-import { isStyled } from '../layers/style';
+import { blendIfOf, isStyled } from '../layers/style';
 import type { StepJob } from '../render/protocol';
 import { normalizeProps } from '../schema';
 
@@ -165,8 +166,12 @@ function boardPart(
   const props = own?.kind === 'board' ? propsOf(own) : null;
   if (props?.blend !== 'source-over') return null;
   if (MODEL_MASKS.includes(String(props.mask))) return null;
-  // A layer style (shadows, glows, a stroke from what is drawn) is pixels.
-  if (isStyled(props)) return { type: 'picture', start, end };
+  // Blend If on what is under it changes what is under it.
+  const blendIf = props ? blendIfOf(props) : null;
+  if (blendIf && !isFullRange(blendIf.under)) return null;
+  // A layer style (shadows, glows, a stroke from what is drawn), or Blend
+  // If on its own pixels, is pixels.
+  if (isStyled(props) || blendIf) return { type: 'picture', start, end };
   const items = jobs.slice(start, end + 1).filter((job) => job.enabled);
   const layers: LayerData[] = [];
   for (const job of items) {

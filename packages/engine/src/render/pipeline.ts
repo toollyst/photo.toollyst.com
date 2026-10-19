@@ -5,10 +5,10 @@ import type { LayerRenderer, RenderContext } from '../layers/define';
 import { isMaskable, layerSchema } from '../layers/define';
 import { photoRefs } from '../layers/refs';
 import { renderers } from '../layers/renderers';
-import { layerStyle } from '../layers/style';
+import { blendIfOf, layerStyle } from '../layers/style';
 import { normalizeProps, type PropSchema } from '../schema';
 import { assetPixels } from './assets';
-import { blendOver } from './blend';
+import { blendOver, withBlendIf } from './blend';
 import { pin, reading, retire, scheduleSweep, unpin } from './cache';
 import { createCanvas, toBitmap } from './canvas';
 import { thumbnailOf } from './encode';
@@ -346,6 +346,8 @@ export async function computeBoard(
     }
     drawn = styled(drawn, style);
   }
+  const blendIf = blendIfOf(props);
+  if (blendIf) mixMask = withBlendIf(mixMask, drawn, base.bitmap, blendIf);
   const bitmap = blendOver(
     base.bitmap,
     drawn,

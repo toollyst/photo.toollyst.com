@@ -112,6 +112,8 @@ export const editorPhoto: Messages = {
     '가운데에서 나오는 내부 광선(가장자리에서)',
   'gradient and pattern strokes (as a color)': '그라데이션·패턴 획(색으로)',
   'pattern overlays': '패턴 오버레이',
+  'Blend If on more than one channel (the first)':
+    '여러 채널의 혼합 조건(첫 채널만)',
   'gradient overlays of more than two colors (their ends)':
     '색이 셋 이상인 그라데이션 오버레이(양 끝 색으로)',
   'see-through gradient overlays (solid)':

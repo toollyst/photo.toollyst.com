@@ -34,6 +34,14 @@ export {
   VECTOR_AREA_KINDS,
 } from './core/area';
 export {
+  BLEND_IF_CHANNELS,
+  type BlendIf,
+  type BlendIfChannel,
+  type BlendIfRange,
+  FULL_RANGE,
+  isFullRange,
+} from './core/blend-if';
+export {
   CURVE_CHANNELS,
   curveFunction,
   isLinearCurve,
@@ -237,6 +245,7 @@ export { type ResizeProps, resizeTarget } from './layers/resize/spec';
 export { shapePath } from './layers/shape/to-path';
 export {
   type BevelStyle,
+  blendIfOf,
   type GlowStyle,
   type GradientStyle,
   isStyled,

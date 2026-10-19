@@ -1228,4 +1228,26 @@ export const engine: Messages = {
   'Highlight opacity': '하이라이트 불투명도',
   'Shade color': '그늘 색',
   'Shade opacity': '그늘 불투명도',
+
+  // Blend If
+  'Blend if': '혼합 조건',
+  'Shows this layer only where it, and what is under it, are within a range of brightness or of one color.':
+    '이 레이어와 그 아래가 밝기나 한 색의 범위 안에 있는 곳에만 이 레이어를 보입니다.',
+  'Blend if channel': '혼합 조건 채널',
+  'This layer black': '이 레이어 검정',
+  'Below this, this layer is hidden; up to its fade it fades in.':
+    '이보다 어두우면 이 레이어가 숨고, 페이드까지 서서히 나타납니다.',
+  'This layer black fade': '이 레이어 검정 페이드',
+  'This layer white fade': '이 레이어 흰색 페이드',
+  'This layer white': '이 레이어 흰색',
+  'Above this, this layer is hidden; from its fade it fades out.':
+    '이보다 밝으면 이 레이어가 숨고, 페이드부터 서서히 사라집니다.',
+  'Underlying black': '아래 레이어 검정',
+  'Where what is under this layer is darker, this layer is hidden.':
+    '이 레이어 아래가 이보다 어두운 곳에서는 이 레이어가 숨습니다.',
+  'Underlying black fade': '아래 레이어 검정 페이드',
+  'Underlying white fade': '아래 레이어 흰색 페이드',
+  'Underlying white': '아래 레이어 흰색',
+  'Where what is under this layer is brighter, this layer is hidden.':
+    '이 레이어 아래가 이보다 밝은 곳에서는 이 레이어가 숨습니다.',
 };

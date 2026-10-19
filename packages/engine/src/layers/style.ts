@@ -1,3 +1,9 @@
+import {
+  BLEND_IF_CHANNELS,
+  type BlendIf,
+  type BlendIfChannel,
+  isFullRange,
+} from '../core/blend-if';
 import { normalizeProps, prop } from '../schema';
 import type {
   BevelKind,
@@ -101,6 +107,19 @@ const overlay = on('styleOverlay');
 const bevel = on('styleBevel');
 const satin = on('styleSatin');
 const gradient = on('styleGradient');
+const blendIf = on('styleBlendIf');
+
+/** One end of a Blend If range, 0–255. */
+const level = (label: string, defaultValue: number, hint?: string) =>
+  prop.number({
+    label,
+    hint,
+    default: defaultValue,
+    min: 0,
+    max: 255,
+    slider: true,
+    visible: blendIf,
+  });
 
 export const STYLE_PROPS = {
   styleShadow: prop.boolean({
@@ -382,7 +401,69 @@ export const STYLE_PROPS = {
     visible: bevel,
   }),
   styleBevelShadowOpacity: opacity('Shade opacity', 75, bevel),
+
+  styleBlendIf: prop.boolean({
+    label: 'Blend if',
+    hint: 'Shows this layer only where it, and what is under it, are within a range of brightness or of one color.',
+    default: false,
+  }),
+  styleBlendIfChannel: prop.select({
+    label: 'Blend if channel',
+    default: 'gray',
+    options: BLEND_IF_CHANNELS.map((value) => ({
+      value,
+      label:
+        value === 'gray' ? 'Gray' : value[0].toUpperCase() + value.slice(1),
+    })),
+    visible: blendIf,
+  }),
+  styleBlendIfSelfBlack: level(
+    'This layer black',
+    0,
+    'Below this, this layer is hidden; up to its fade it fades in.',
+  ),
+  styleBlendIfSelfBlackFade: level('This layer black fade', 0),
+  styleBlendIfSelfWhiteFade: level('This layer white fade', 255),
+  styleBlendIfSelfWhite: level(
+    'This layer white',
+    255,
+    'Above this, this layer is hidden; from its fade it fades out.',
+  ),
+  styleBlendIfUnderBlack: level(
+    'Underlying black',
+    0,
+    'Where what is under this layer is darker, this layer is hidden.',
+  ),
+  styleBlendIfUnderBlackFade: level('Underlying black fade', 0),
+  styleBlendIfUnderWhiteFade: level('Underlying white fade', 255),
+  styleBlendIfUnderWhite: level(
+    'Underlying white',
+    255,
+    'Where what is under this layer is brighter, this layer is hidden.',
+  ),
 };
+
+/** A layer's Blend If (Blending Options), or null when it lets everything through. */
+export function blendIfOf(values: Record<string, unknown>): BlendIf | null {
+  const v = normalizeProps(STYLE_PROPS, values);
+  if (!v.styleBlendIf) return null;
+  const range = {
+    self: {
+      black: v.styleBlendIfSelfBlack,
+      blackSplit: v.styleBlendIfSelfBlackFade,
+      whiteSplit: v.styleBlendIfSelfWhiteFade,
+      white: v.styleBlendIfSelfWhite,
+    },
+    under: {
+      black: v.styleBlendIfUnderBlack,
+      blackSplit: v.styleBlendIfUnderBlackFade,
+      whiteSplit: v.styleBlendIfUnderWhiteFade,
+      white: v.styleBlendIfUnderWhite,
+    },
+  };
+  if (isFullRange(range.self) && isFullRange(range.under)) return null;
+  return { channel: v.styleBlendIfChannel as BlendIfChannel, ...range };
+}
 
 /** The props that switch each effect on: the rest are their details. */
 export const STYLE_SWITCHES = [

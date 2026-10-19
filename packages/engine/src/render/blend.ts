@@ -1,3 +1,4 @@
+import { type BlendIf, blendIfMask } from '../core/blend-if';
 import { createCanvas } from './canvas';
 
 /*
@@ -54,4 +55,39 @@ export function blendOver(
   context.drawImage(shown, 0, 0);
   layer.close();
   return canvas.transferToImageBitmap();
+}
+
+/** A picture's RGBA, drawn at `width` × `height`. */
+function pixelsOf(picture: ImageBitmap, width: number, height: number) {
+  const [, context] = createCanvas(width, height);
+  context.drawImage(picture, 0, 0, width, height);
+  return context.getImageData(0, 0, width, height).data;
+}
+
+/**
+ * The mask a layer blends through, with its Blend If folded in: where the
+ * layer and what is under it are out of range, nothing shows.
+ */
+export function withBlendIf(
+  mask: OffscreenCanvas | null,
+  layer: ImageBitmap,
+  under: ImageBitmap,
+  settings: BlendIf,
+): OffscreenCanvas {
+  const { width, height } = under;
+  const shows = blendIfMask(
+    pixelsOf(layer, width, height),
+    pixelsOf(under, width, height),
+    settings,
+  );
+  const [canvas, context] = createCanvas(width, height);
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  for (let p = 0; p < shows.length; p++) rgba[p * 4 + 3] = shows[p];
+  context.putImageData(new ImageData(rgba, width, height), 0, 0);
+  if (mask) {
+    context.globalCompositeOperation = 'destination-in';
+    context.drawImage(mask, 0, 0, width, height);
+    context.globalCompositeOperation = 'source-over';
+  }
+  return canvas;
 }

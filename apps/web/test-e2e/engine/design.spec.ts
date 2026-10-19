@@ -461,6 +461,30 @@ test('bevel & emboss lights the top edge and shades the bottom; a gradient overl
   expect(white(outside)).toBe(true);
 });
 
+test('blend if hides a layer where what is under it is bright', async ({
+  page,
+}) => {
+  await canvas(page);
+  // Dark on the left half, the white canvas on the right.
+  await shape(page, { placement: box(0, 0, 0.5, 1), fill: '#202020' });
+  // A red band across both.
+  const { layerId } = await shape(page, {
+    placement: box(0, 0.4, 1, 0.2),
+    fill: '#ff0000',
+  });
+  await setValues(page, layerId, {
+    styleBlendIf: true,
+    styleBlendIfUnderWhiteFade: 100,
+    styleBlendIfUnderWhite: 128,
+  });
+  const [overDark, overWhite] = await colorsAt(page, [
+    [0.25, 0.5],
+    [0.75, 0.5],
+  ]);
+  expect(red(overDark)).toBe(true);
+  expect(white(overWhite)).toBe(true);
+});
+
 test('a layer’s style is its own values, each effect’s settings kept while off', async ({
   page,
 }) => {
