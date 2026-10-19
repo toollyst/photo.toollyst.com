@@ -78,6 +78,15 @@ export type PhotoPorts = {
    * shapes: an SVG file's text, in pixels of the copy traced.
    */
   trace(job: TraceJob, settings: TraceSettings): Promise<string>;
+  /**
+   * A version of this photo's document (`document`: its steps and groups)
+   * drawn apart from the photo, nothing about it changed, as a small copy
+   * `longestSide` pixels on its long side: RGBA bytes to measure.
+   */
+  pixels(
+    document: Pick<PhotoDocument, 'steps' | 'groups'>,
+    longestSide: number,
+  ): Promise<{ width: number; height: number; data: Uint8ClampedArray }>;
 };
 
 /** Why a flow has nothing to give. */

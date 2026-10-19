@@ -82,6 +82,10 @@ function portsFor(): PhotoPorts & { asked: string[] } {
       asked.push('trace');
       return '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="5"/>';
     },
+    pixels: async () => {
+      asked.push('pixels');
+      return { width: 1, height: 1, data: new Uint8ClampedArray(4) };
+    },
   };
 }
 

@@ -19,6 +19,7 @@ import { copySteps } from './edits';
 export const SYNC_PARTS = [
   'white-balance',
   'tone',
+  'profile',
   'presence',
   'color',
   'detail',
@@ -37,6 +38,7 @@ export type SyncPart = (typeof SYNC_PARTS)[number];
 export const SYNC_PART_NAMES: Record<SyncPart, string> = {
   'white-balance': 'White balance',
   tone: 'Tone',
+  profile: 'Treatment and profile',
   presence: 'Presence',
   color: 'Color',
   detail: 'Detail',
@@ -57,6 +59,7 @@ const SPLIT: Record<string, Partial<Record<SyncPart, readonly string[]>>> = {
   adjust: {
     'white-balance': ['temperature', 'tint'],
     tone: ['exposure', 'brightness', 'contrast'],
+    profile: ['profile', 'profileAmount'],
     presence: ['saturation', 'vibrance'],
   },
 };
@@ -273,6 +276,220 @@ export function syncSettings(
     label: `Sync settings from ${sourceName}`,
     steps,
     groups,
+    selection: target.selection,
+    result: undefined,
+  };
+}
+
+/*
+ * Auto Sync, as Lightroom's: while it is on, a change to one photo's
+ * settings is carried onto the chosen others as it is made, value by value
+ * (the slider moved, never the whole part: each photo keeps its own matched
+ * exposure when the contrast moves). What is on layers is not carried: the
+ * photos' layers are their own. The carried change is one edit, one undo,
+ * on each photo.
+ */
+
+/**
+ * Auto Sync's setting: changes to `from` go to `to` (every other open photo
+ * when left out), of the parts given (every part but layers when left out).
+ */
+export type AutoSync = {
+  from: string;
+  to?: string[];
+  parts?: SyncPart[];
+};
+
+/** A change Auto Sync carries: to the `nth` of the photo's own steps of a kind. */
+export type CarriedChange = {
+  toolId: string;
+  /** Which of the photo's own steps of that kind, 0 the first. */
+  nth: number;
+  /** The values set, by prop. */
+  values: Record<string, unknown>;
+  /** Shown or hidden. */
+  enabled?: boolean;
+  /** The step was added: one is added where there is none. */
+  added?: true;
+  /** The step was taken away. */
+  removed?: true;
+};
+
+/** The part a value of a step is synced with; null when it never is. */
+function partOfValue(step: Step, prop: string): SyncPart | null {
+  const split = SPLIT[kindOf(step) ?? ''];
+  if (!split) return syncPartOf(step);
+  for (const [part, props] of Object.entries(split)) {
+    if (props?.includes(prop)) return part as SyncPart;
+  }
+  return null;
+}
+
+const isSplit = (step: Step) => !!SPLIT[kindOf(step) ?? ''];
+
+/** The photo's own steps Auto Sync works with. */
+const carriedSteps = (photo: Pick<PhotoDocument, 'steps'>) =>
+  photo.steps.filter((step) => {
+    if (step.groupId) return false;
+    const part = syncPartOf(step);
+    return (part !== null && part !== 'layers') || isSplit(step);
+  });
+
+/** Which of `steps` of its kind `step` is. */
+const nthOf = (steps: Step[], step: Step) =>
+  steps.filter((each) => each.toolId === step.toolId).indexOf(step);
+
+const same = (a: unknown, b: unknown) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * What changed in a photo's own settings from `before` to `after`, to carry
+ * onto other photos (Auto Sync): values set, steps added, hidden or taken
+ * away, of the parts given (every part but layers when left out). Empty
+ * when nothing is.
+ */
+export function carriedChanges(
+  before: Pick<PhotoDocument, 'steps'>,
+  after: Pick<PhotoDocument, 'steps'>,
+  parts?: readonly SyncPart[],
+): CarriedChange[] {
+  const chosen = parts ? new Set(parts) : null;
+  const allowed = (part: SyncPart | null) =>
+    part !== null && part !== 'layers' && (!chosen || chosen.has(part));
+  const was = carriedSteps(before);
+  const now = carriedSteps(after);
+  const changes: CarriedChange[] = [];
+
+  for (const step of was) {
+    if (now.some((each) => each.id === step.id)) continue;
+    const tool = getTool(step.toolId);
+    if (!tool) continue;
+    if (!isSplit(step) || !chosen) {
+      if (isSplit(step) || allowed(syncPartOf(step))) {
+        changes.push({
+          toolId: step.toolId,
+          nth: nthOf(was, step),
+          values: {},
+          removed: true,
+        });
+      }
+      continue;
+    }
+    // Adjust gone with only some of its parts chosen: those values to none.
+    const defaults = defaultValues(tool);
+    const values = Object.fromEntries(
+      Object.keys(defaults)
+        .filter(
+          (prop) =>
+            allowed(partOfValue(step, prop)) &&
+            !same(step.values[prop], defaults[prop]),
+        )
+        .map((prop) => [prop, defaults[prop]]),
+    );
+    if (Object.keys(values).length) {
+      changes.push({ toolId: step.toolId, nth: nthOf(was, step), values });
+    }
+  }
+
+  for (const step of now) {
+    const tool = getTool(step.toolId);
+    if (!tool) continue;
+    const old = was.find((each) => each.id === step.id);
+    const base: Record<string, unknown> = old?.values ?? defaultValues(tool);
+    const values = Object.fromEntries(
+      Object.keys({ ...base, ...step.values })
+        .filter(
+          (prop) =>
+            allowed(partOfValue(step, prop)) &&
+            !same(step.values[prop], base[prop]),
+        )
+        .map((prop) => [prop, structuredClone(step.values[prop])]),
+    );
+    const nth = nthOf(now, step);
+    if (!old) {
+      // A split layer added for one part carries that part's values only.
+      if (isSplit(step) && !Object.keys(values).length) continue;
+      if (!isSplit(step) && !allowed(syncPartOf(step))) continue;
+      changes.push({
+        toolId: step.toolId,
+        nth,
+        values,
+        enabled: step.enabled,
+        added: true,
+      });
+      continue;
+    }
+    // Hiding a split layer hides every part of it: only when all go.
+    const shown =
+      old.enabled !== step.enabled && (!isSplit(step) || !chosen)
+        ? { enabled: step.enabled }
+        : {};
+    if (Object.keys(values).length || 'enabled' in shown) {
+      changes.push({ toolId: step.toolId, nth, values, ...shown });
+    }
+  }
+  return changes;
+}
+
+/**
+ * Changes carried from another photo (`carriedChanges`) made on this one as
+ * one edit: each to the same of its own steps of that kind, added under its
+ * layers when it has none, taken away when the other's was. Null when
+ * nothing changes.
+ */
+export function carryChanges(
+  target: PhotoDocument,
+  changes: readonly CarriedChange[],
+  sourceName: string,
+): Edit | null {
+  let steps: Step[] = [...target.steps];
+  const ownOf = (toolId: string) =>
+    steps.filter((step) => !step.groupId && step.toolId === toolId);
+  // Taken away first, the last first, so the rest count as the other's do.
+  const removed = changes
+    .filter((change) => change.removed)
+    .sort((a, b) => b.nth - a.nth);
+  for (const change of removed) {
+    const gone = ownOf(change.toolId)[change.nth];
+    if (gone) steps = steps.filter((step) => step.id !== gone.id);
+  }
+  for (const change of changes) {
+    if (change.removed) continue;
+    const found = ownOf(change.toolId)[change.nth];
+    if (found) {
+      steps = steps.map((step) =>
+        step.id === found.id
+          ? {
+              ...step,
+              values: { ...step.values, ...structuredClone(change.values) },
+              ...(change.enabled === undefined
+                ? {}
+                : { enabled: change.enabled }),
+            }
+          : step,
+      );
+      continue;
+    }
+    const tool = getTool(change.toolId);
+    if (!tool) continue;
+    // Where the photo's own settings end: under its first layer.
+    const at = steps.findIndex((step) => step.groupId);
+    const index = at < 0 ? steps.length : at;
+    steps = [
+      ...steps.slice(0, index),
+      {
+        id: crypto.randomUUID(),
+        toolId: change.toolId,
+        values: { ...defaultValues(tool), ...structuredClone(change.values) },
+        enabled: change.enabled ?? true,
+      },
+      ...steps.slice(index),
+    ];
+  }
+  if (same(steps, target.steps)) return null;
+  return {
+    label: `Auto sync from ${sourceName}`,
+    steps,
     selection: target.selection,
     result: undefined,
   };

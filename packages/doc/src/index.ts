@@ -162,6 +162,17 @@ export {
   updateStepValues,
 } from './edits';
 export {
+  ADJUST_TOOL,
+  type ExposurePorts,
+  exposureOf,
+  type MatchedExposure,
+  MEASURE_SIDE,
+  matchExposureFlow,
+  ownSettings,
+  photoLight,
+  setExposure,
+} from './exposure';
+export {
   changedSettings,
   FACE_DEFAULTS,
   FACE_SETTINGS,
@@ -404,6 +415,10 @@ export {
   svgPictures,
 } from './svg-import';
 export {
+  type AutoSync,
+  type CarriedChange,
+  carriedChanges,
+  carryChanges,
   SYNC_PART_NAMES,
   SYNC_PARTS,
   type SyncPart,
