@@ -127,7 +127,7 @@ describe('a brushed outline', () => {
     };
     const flow = await outlineStrokeFlow(photo, id, ports);
     if (isFlowProblem(flow)) throw new Error(flow.problem);
-    const edit = flow.make(photo);
+    const edit = flow.make(photo, []);
     expect(edit?.label).toBe('Outline stroke');
     expect(typeof edit?.result).toBe('string');
     expect(after(photo, edit).steps.some((step) => step.id === id)).toBe(false);
