@@ -140,6 +140,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'select-subject': 'select_area',
   'select-color': 'select_area',
   'select-all': 'select_area',
+  'live-mask': 'select_area',
   perspective: 'reshape',
   warp: 'reshape',
   appearance: 'set_values',

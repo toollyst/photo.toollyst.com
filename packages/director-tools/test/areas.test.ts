@@ -15,6 +15,7 @@ const SELECT = {
   colors: null,
   strokes: null,
   channel: null,
+  mask: null,
 };
 
 const USE = {
@@ -334,5 +335,69 @@ describe('clipping masks', () => {
         hide: null,
       }),
     ).rejects.toThrow('get_photo');
+  });
+});
+
+describe('live masks', () => {
+  test('builds a layer’s mask from gradients and ranges, apart from the selection', async () => {
+    const { window, call, add } = await setUp();
+    const { stepId } = await add('layer:adjust', { exposure: 1 });
+    await call('select_area', {
+      ...SELECT,
+      kind: 'radial',
+      how: 'add',
+      xy: [0.2, 0.2, 0.6, 0.6],
+      tolerance: 30,
+      mask: stepId,
+    });
+    await call('select_area', {
+      ...SELECT,
+      kind: 'range',
+      how: 'subtract',
+      range: 'shadows',
+      mask: stepId,
+    });
+    const step = documentOf(window)?.steps.find((each) => each.id === stepId);
+    expect(step?.values.mask).toBe('area');
+    expect(step?.values.maskSelection).toMatchObject({
+      parts: [
+        { op: 'add', shape: { kind: 'radial', feather: 30 } },
+        { op: 'subtract', shape: { kind: 'range', select: 'shadows' } },
+      ],
+    });
+    // The selection is not touched.
+    expect(documentOf(window)?.area).toBeUndefined();
+    const other = await add('layer:adjust', { exposure: -1 });
+    await expect(
+      call('select_area', {
+        ...SELECT,
+        kind: 'linear',
+        how: 'subtract',
+        xy: [0, 0, 0, 1],
+        mask: other.stepId,
+      }),
+    ).rejects.toThrow('took no part');
+    // The whole mask can be set too.
+    await call('set_values', {
+      photoId: null,
+      stepId: other.stepId,
+      values: {
+        mask: 'area',
+        maskSelection: {
+          parts: [
+            {
+              op: 'add',
+              shape: { kind: 'linear', line: { x1: 0, y1: 0, x2: 0, y2: 1 } },
+            },
+          ],
+        },
+      },
+    });
+    const set = documentOf(window)?.steps.find(
+      (each) => each.id === other.stepId,
+    );
+    expect(set?.values.maskSelection).toMatchObject({
+      parts: [{ shape: { kind: 'linear' } }],
+    });
   });
 });

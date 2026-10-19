@@ -22,6 +22,7 @@ import {
   invertArea,
   loadChannel,
   maskFlow,
+  maskShape,
   modifyArea,
   type PhotoDocument,
   patternFlow,
@@ -75,6 +76,18 @@ function shapeOf(input: {
     case 'ellipse': {
       const [x, y, width, height] = xy(4);
       return { kind: input.kind, rect: { x, y, width, height } };
+    }
+    case 'linear': {
+      const [x1, y1, x2, y2] = xy(4);
+      return { kind: 'linear', line: { x1, y1, x2, y2 } };
+    }
+    case 'radial': {
+      const [x, y, width, height] = xy(4);
+      return {
+        kind: 'radial',
+        rect: { x, y, width, height },
+        feather: input.tolerance ?? 50,
+      };
     }
     case 'lasso': {
       const flat = xy(6);
@@ -194,7 +207,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
       name: 'select_area',
       title: 'Select part of the picture',
       description:
-        'Selects an area, as the marquee, lasso, Select Subject, magic wand, Color Range, Focus Area, Quick Selection and Quick Mask do, to use with `selection`. Positions are 0–1 of the picture. Returns the selection.',
+        'Selects an area, as the marquee, lasso, Select Subject, magic wand, Color Range, Focus Area, Quick Selection, Quick Mask and gradients do, to use with `selection`; or, with `mask`, builds a layer’s live mask (Lightroom). Positions are 0–1 of the picture. Returns the selection.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -204,6 +217,8 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .enum([
               'rect',
               'ellipse',
+              'linear',
+              'radial',
               'lasso',
               'subject',
               'color',
@@ -216,7 +231,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
               'all',
             ])
             .describe(
-              'color: pixels like the one at xy. range: Color Range, soft. focus: what is sharp. quick: brushed, runs to the edges. paint: painted by hand. channel: a color channel’s light, soft (the bright parts). layer: where layerId draws.',
+              'linear: all in at [x1, y1], none at [x2, y2]. radial: an ellipse fading out at its edge. color: pixels like the one at xy. range: Color Range, soft. focus: what is sharp. quick: brushed, runs to the edges. paint: painted by hand. channel: a color channel’s light, soft (the bright parts). layer: where layerId draws.',
             ),
           how: z
             .enum(['replace', 'add', 'subtract', 'intersect'])
@@ -226,7 +241,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .min(2)
             .nullable()
             .describe(
-              'rect, ellipse: [x, y, w, h]. lasso: [x1, y1, x2, y2, …]. color: [x, y]. range luminance: [low, high] 0–100.',
+              'rect, ellipse, radial: [x, y, w, h]. linear: [x1, y1, x2, y2]. lasso: [x1, y1, x2, y2, …]. color: [x, y]. range luminance: [low, high] 0–100.',
             ),
           tolerance: z
             .number()
@@ -234,7 +249,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .max(255)
             .nullable()
             .describe(
-              'color: 0–255, null for 32. range: fuzziness 0–200, null for 40. focus: 0–100 how soft still counts, null for 50.',
+              'color: 0–255, null for 32. range: fuzziness 0–200, null for 40. focus: 0–100 how soft still counts, null for 50. radial: % of the way that fades, null for 50.',
             ),
           contiguous: z
             .boolean()
@@ -266,12 +281,27 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .enum(AREA_CHANNELS)
             .nullable()
             .describe('channel: red, green, blue or luminosity (null).'),
+          mask: z
+            .string()
+            .min(1)
+            .nullable()
+            .describe(
+              'A layer (stepId or layerId): into its live mask, as Lightroom’s masks, instead of the selection; redrawn as the picture under it changes. Not layer.',
+            ),
         })
         .describe('The shape, and how it combines.'),
-      run: async ({ photoId, how, ...input }, context) =>
-        edit(context, photoId, (photo) =>
-          selectArea(photo, shapeOf(input), how),
-        ),
+      run: async ({ photoId, how, mask, ...input }, context) =>
+        edit(context, photoId, (photo): Edit<unknown> | null => {
+          const shape = shapeOf(input);
+          if (!mask) return selectArea(photo, shape, how);
+          const made = maskShape(photo, mask, shape, how);
+          if (!made) {
+            throw new Error(
+              `${mask} took no part: a layer that takes a mask, a shape other than layer, and add or replace when it has no live mask.`,
+            );
+          }
+          return made;
+        }),
     }),
     tool({
       name: 'channels',

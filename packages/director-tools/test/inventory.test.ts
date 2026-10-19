@@ -313,6 +313,8 @@ const CAPABILITIES: {
     names: [
       '"rect"',
       '"ellipse"',
+      '"linear"',
+      '"radial"',
       '"lasso"',
       '"subject"',
       '"color"',

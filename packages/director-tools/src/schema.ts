@@ -12,6 +12,7 @@ import {
   APPEARANCE_DASHES,
   APPEARANCE_PAINTS,
   APPEARANCE_TYPES,
+  AREA_OPS,
   BLEND_MODES,
   BRUSH_BLENDS,
   BRUSH_TEXTURES,
@@ -945,6 +946,31 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         .describe(
           describe(spec, 'Pages in order; [] saves the picture whole.'),
         );
+    case 'area':
+      return z
+        .object({
+          parts: z
+            .array(
+              z.object({
+                op: z.enum(AREA_OPS).describe('With the parts before it.'),
+                shape: z
+                  .object({ kind: z.string().describe('What shape.') })
+                  .passthrough()
+                  .describe('As select_area makes them (get_photo shows).'),
+              }),
+            )
+            .max(40)
+            .describe('In order.'),
+          feather: z
+            .number()
+            .min(0)
+            .max(50)
+            .optional()
+            .describe('Soft edge, % of the shorter side.'),
+          invert: z.boolean().optional().describe('All but it.'),
+        })
+        .nullable()
+        .describe(describe(spec, 'Easier: select_area with `mask`.'));
     // Pixels come from merging or rasterizing (the layer tool), not typed;
     // a face's points from the model (reshape_face).
     case 'asset':

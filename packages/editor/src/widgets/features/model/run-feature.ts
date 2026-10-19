@@ -16,6 +16,7 @@ import {
   type CompUses,
   canvasSize,
   changeComp,
+  changeMaskPart,
   createGradientMesh,
   distortStep,
   type EffectsChange,
@@ -31,7 +32,9 @@ import {
   isLiquifyStep,
   LIQUIFY_TOOL,
   layoutGuides,
+  liveMaskFromSelection,
   type MeshHighlight,
+  maskShape,
   moveGuide,
   type OffsetSettings,
   type PathPointEdit,
@@ -54,6 +57,7 @@ import {
   warpStep,
 } from '@photo/doc';
 import {
+  type AreaOp,
   type AreaShape,
   type Artboard,
   type Envelope,
@@ -250,6 +254,11 @@ export type FeatureInputs = {
   'fill-area': { color: string };
   'delete-area': undefined;
   'mask-from-area': undefined;
+  /** A part put in the selected layer's live mask, a part changed or taken out (null), or the selection as it. */
+  'live-mask':
+    | { shape: AreaShape; change?: AreaChange }
+    | { part: number; change: { op?: AreaOp; shape?: AreaShape } | null }
+    | { fromSelection: true };
   'copy-area': { from?: string } | undefined;
   'feather-area': { feather: number };
   'invert-area': undefined;
@@ -498,6 +507,16 @@ const RUNNERS: Runners = {
   },
   'mask-from-area': (context) =>
     maskFromSelection(context.photo.id, [layerOf(context)]),
+  'live-mask': (context, input) => {
+    const id = layerOf(context);
+    return edit(context.photo.id, (now) =>
+      'shape' in input
+        ? maskShape(now, id, input.shape, input.change)
+        : 'part' in input
+          ? changeMaskPart(now, id, input.part, input.change)
+          : liveMaskFromSelection(now, id),
+    );
+  },
   'copy-area': ({ photo }, input) => copySelection(photo.id, input?.from),
   'feather-area': ({ photo }, { feather }) =>
     featherSelection(photo.id, feather),

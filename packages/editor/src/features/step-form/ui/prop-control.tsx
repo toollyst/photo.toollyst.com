@@ -698,6 +698,23 @@ function MeshControl({ id, value }: { id: string; value: WarpMesh }) {
   );
 }
 
+/** A live mask's parts, counted: they are put in and changed on the photo. */
+function AreaControl({ id, value }: { id: string; value: unknown }) {
+  const t = useT();
+  const count = (value as { parts?: unknown[] } | null)?.parts?.length ?? 0;
+  return (
+    <output id={id} className="text-xs text-muted-foreground">
+      <p className="[overflow-wrap:anywhere]">
+        {count === 1
+          ? t('One part, worked out from the picture under it.')
+          : t('{count} parts, worked out from the picture under it.', {
+              count,
+            })}
+      </p>
+    </output>
+  );
+}
+
 function LandmarksControl({ id, found }: { id: string; found: boolean }) {
   const t = useT();
   return (
@@ -758,6 +775,7 @@ const UNDER = new Set<PropSpec['type']>([
   'runs',
   'asset',
   'landmarks',
+  'area',
   'artboards',
   'path',
   'strokes',
@@ -959,6 +977,8 @@ export function PropControl({
           />
         ) : spec.type === 'asset' ? (
           <AssetControl id={id} />
+        ) : spec.type === 'area' ? (
+          <AreaControl id={id} value={value} />
         ) : spec.type === 'landmarks' ? (
           <LandmarksControl
             id={id}

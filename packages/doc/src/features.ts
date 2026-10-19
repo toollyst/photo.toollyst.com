@@ -11,7 +11,7 @@ import { placedOf } from './align';
 import { takesAppearance } from './appearance';
 import { artboardsOf } from './artboards';
 import { canBake } from './bake';
-import { clippedBy } from './clip';
+import { clippedBy, maskStepOf } from './clip';
 import { isBendable } from './distort';
 import type { PhotoDocument, Step } from './document';
 import { photoFields } from './edit';
@@ -599,6 +599,17 @@ const EDITS: readonly Feature[] = [
     group: 'layer',
     use: 'bar',
     applies: placed,
+  },
+  {
+    id: 'live-mask',
+    name: 'Live mask',
+    description:
+      'Shows it only in parts worked out from the picture, as Lightroom’s masks: brush, linear and radial gradients, color and tone ranges, the subject, added, taken away or intersected.',
+    on: 'layer',
+    group: 'layer',
+    use: 'stage',
+    applies: (photo, { layer }) =>
+      !!layer && maskStepOf(photo, layer.id) !== null,
   },
   {
     id: 'attach-to-perspective',
