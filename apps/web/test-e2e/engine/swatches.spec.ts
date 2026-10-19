@@ -21,8 +21,7 @@ const BLANK = {
   photoId: null,
   id: null,
   name: null,
-  color: null,
-  global: null,
+  swatch: null,
   style: null,
   to: null,
 };
@@ -47,8 +46,7 @@ test('a global swatch recolors the layers that wear it, in one undo', async ({
     kind: 'swatch',
     action: 'set',
     name: 'Brand',
-    color: '#ff0000',
-    global: true,
+    swatch: { color: '#ff0000', global: true },
   });
   await call(page, 'swatches', {
     ...BLANK,
@@ -71,7 +69,7 @@ test('a global swatch recolors the layers that wear it, in one undo', async ({
     kind: 'swatch',
     action: 'set',
     id: made.id,
-    color: '#0000ff',
+    swatch: { color: '#0000ff' },
   });
   const [blue, green] = await colorsAt(page, points);
   expect(near(blue, [0, 0, 255])).toBe(true);
