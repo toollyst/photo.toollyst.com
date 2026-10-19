@@ -92,7 +92,7 @@ const LOOKING = new Set([
  * shows now: up to the top step on it, so layers added later (a fill of
  * the selection) leave it be.
  */
-function sampledNow<T extends AreaShape | AreaModify>(
+export function sampledNow<T extends AreaShape | AreaModify>(
   photo: PhotoDocument,
   shape: T | null,
 ): T | null {
@@ -239,6 +239,12 @@ function shapeJob(
       return lookingJob(photo, shape);
     case 'area':
       return { kind: 'area', area: drawOf(photo, shape.area) };
+    case 'calc':
+      return {
+        ...shape,
+        source: drawOf(photo, shape.source),
+        onto: drawOf(photo, shape.onto),
+      };
     case 'rect':
     case 'ellipse':
     case 'lasso':

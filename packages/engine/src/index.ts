@@ -412,6 +412,7 @@ export {
   type TextProp,
   type TransformProp,
 } from './schema';
+export { CALC_BLENDS, type CalcBlend } from './selection/calculations';
 export type { BevelKind, BevelTechnique } from './style/bevel';
 export {
   MAX_SVG_ITEMS,

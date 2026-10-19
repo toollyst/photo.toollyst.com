@@ -1,3 +1,4 @@
+import { CALC_BLENDS, type CalcBlend } from '../selection/calculations';
 import { clamp, clampRect } from './geometry';
 import { MAX_STROKES, normalizeStroke } from './stroke';
 import type { Rect, Stroke } from './types';
@@ -71,7 +72,18 @@ export type AreaShape =
    * An earlier selection, whole, with its own soft edge and inversion: what
    * a shape is added to once the selection was softened or inverted.
    */
-  | { kind: 'area'; area: Area };
+  | { kind: 'area'; area: Area }
+  /**
+   * Photoshop's Calculations: `source`'s mask blended onto `onto`'s by
+   * `blend` at `opacity` (0–100), as two channels make a new one.
+   */
+  | {
+      kind: 'calc';
+      source: Area;
+      onto: Area;
+      blend: CalcBlend;
+      opacity: number;
+    };
 
 /**
  * What Subject and Color look at: one layer drawn alone (`from`, a step or
@@ -275,6 +287,24 @@ export function normalizeAreaShape(
       if (depth >= MAX_AREA_DEPTH) return null;
       const area = normalizeArea(raw.area, depth + 1);
       return area ? { kind: 'area', area } : null;
+    }
+    case 'calc': {
+      if (depth >= MAX_AREA_DEPTH) return null;
+      const source = normalizeArea(raw.source, depth + 1);
+      const onto = normalizeArea(raw.onto, depth + 1);
+      if (!source || !onto) return null;
+      const opacity = Number(raw.opacity);
+      return {
+        kind: 'calc',
+        source,
+        onto,
+        blend: CALC_BLENDS.includes(raw.blend as CalcBlend)
+          ? (raw.blend as CalcBlend)
+          : 'multiply',
+        opacity: Number.isFinite(opacity)
+          ? Math.min(100, Math.max(0, opacity))
+          : 100,
+      };
     }
     default:
       return null;

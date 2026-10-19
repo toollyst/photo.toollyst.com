@@ -1,5 +1,6 @@
 import type { AreaModify, AreaOp, AreaShape } from '../core/area';
 import type { LayerData, Size } from '../core/types';
+import type { CalcBlend } from '../selection/calculations';
 import type { TraceSettings } from '../trace/settings';
 import type { CanvasLimit } from './canvas';
 
@@ -67,6 +68,13 @@ export type AreaShapeJob =
       contiguous: boolean;
     } & SampledJob)
   | { kind: 'layer'; jobs: StepJob[] }
+  | {
+      kind: 'calc';
+      source: AreaDraw;
+      onto: AreaDraw;
+      blend: CalcBlend;
+      opacity: number;
+    }
   | Looking<
       Extract<AreaShape, { kind: 'range' | 'focus' | 'quick' | 'channel' }>
     >

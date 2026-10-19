@@ -293,6 +293,11 @@ const CAPABILITIES: {
     names: ['map', 'tolerance', 'hue', 'saturation', 'lightness'],
   },
   {
+    what: 'Calculations: two channels blended into a channel or the selection',
+    tool: 'calculations',
+    names: ['source', 'onto', 'blend', 'opacity', 'into'],
+  },
+  {
     what: 'shape builder: merge and erase regions of overlapping shapes',
     tool: 'shape_builder',
     names: ['ids', 'merge', 'erase'],

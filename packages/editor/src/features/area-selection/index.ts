@@ -1,5 +1,6 @@
 export {
   type AreaOutcome,
+  calculate,
   clipLayers,
   copySelection,
   deleteChannel,

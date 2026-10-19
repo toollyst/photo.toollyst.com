@@ -1,6 +1,11 @@
-import { type Area, normalizeArea } from '@photo/engine';
+import {
+  type Area,
+  type AreaChannel,
+  type CalcBlend,
+  normalizeArea,
+} from '@photo/engine';
 
-import { type AreaChange, selectArea } from './area';
+import { type AreaChange, sampledNow, selectArea } from './area';
 import type { PhotoDocument, SavedChannel } from './document';
 import type { Edit } from './edit';
 
@@ -157,4 +162,82 @@ export function deleteChannel(photo: PhotoDocument, id: string): Edit | null {
     (photo.channels ?? []).filter((each) => each.id !== id),
     undefined,
   );
+}
+
+/**
+ * What Calculations takes a mask from: a color channel's light (of one
+ * layer, `from`, or of what shows), a saved channel, or the selection;
+ * inverted when `invert` is set.
+ */
+export type CalcSource = (
+  | { channel: AreaChannel; from?: string }
+  | { saved: string }
+  | { selection: true }
+) & { invert?: boolean };
+
+function sourceArea(photo: PhotoDocument, source: CalcSource): Area | null {
+  let area: Area | null | undefined;
+  if ('channel' in source) {
+    const shape = sampledNow(photo, {
+      kind: 'channel',
+      channel: source.channel,
+      ...(source.from ? { from: source.from } : {}),
+    });
+    area =
+      shape &&
+      normalizeArea({
+        parts: [{ op: 'add', shape }],
+        feather: 0,
+        invert: false,
+      });
+  } else if ('saved' in source) {
+    area = channelOf(photo, source.saved)?.area;
+  } else {
+    area = photo.area;
+  }
+  if (!area) return null;
+  return source.invert
+    ? { ...structuredClone(area), invert: !area.invert }
+    : area;
+}
+
+/**
+ * Photoshop's Image › Calculations: `source`'s mask blended onto `onto`'s
+ * by `blend` at `opacity` (0–100), as a new channel (`name`, or the next
+ * Alpha; its id the result) or as the selection. Null when a source is
+ * missing (no selection, no such channel).
+ */
+export function calculations(
+  photo: PhotoDocument,
+  {
+    source,
+    onto,
+    blend,
+    opacity = 100,
+    into = 'channel',
+    name,
+  }: {
+    source: CalcSource;
+    onto: CalcSource;
+    blend: CalcBlend;
+    opacity?: number;
+    into?: 'channel' | 'selection';
+    name?: string;
+  },
+): Edit<string | true> | null {
+  const a = sourceArea(photo, source);
+  const b = sourceArea(photo, onto);
+  if (!a || !b) return null;
+  const shape = { kind: 'calc' as const, source: a, onto: b, blend, opacity };
+  if (into === 'selection') {
+    const made = selectArea(photo, shape, 'replace');
+    return made && { ...made, label: 'Calculations' };
+  }
+  const area = normalizeArea({
+    parts: [{ op: 'add', shape }],
+    feather: 0,
+    invert: false,
+  });
+  const made = area && saveChannel({ ...photo, area }, name ? { name } : {});
+  return made && { ...made, label: 'Calculations' };
 }

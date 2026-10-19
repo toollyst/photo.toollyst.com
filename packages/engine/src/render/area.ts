@@ -1,5 +1,6 @@
 import { cachedSubjectMask, maskCanvas } from '../layers/cutout/segment';
 import type { RenderContext } from '../layers/define';
+import { calculate } from '../selection/calculations';
 import { focusArea } from '../selection/focus';
 import { border, contract, expand, similar, smooth } from '../selection/modify';
 import { quickSelect } from '../selection/quick';
@@ -191,6 +192,15 @@ async function shapeCanvas(
     }
     case 'area':
       return areaCanvas(shape.area, picture, sources);
+    case 'calc': {
+      const source = alphaOf(await areaCanvas(shape.source, picture, sources));
+      const onto = alphaOf(await areaCanvas(shape.onto, picture, sources));
+      return canvasOf({
+        data: calculate(source.data, onto.data, shape.blend, shape.opacity),
+        width,
+        height,
+      });
+    }
   }
 }
 
