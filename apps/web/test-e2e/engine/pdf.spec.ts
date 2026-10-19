@@ -1,0 +1,159 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import type { Page } from '@playwright/test';
+
+import { expect, type TestFile, test } from '../fixtures';
+import {
+  addLayer,
+  box,
+  call,
+  colorsAt,
+  exported,
+  near,
+  newCanvas,
+  openImage,
+  pasteFile,
+  photoOf,
+  photos,
+  refused,
+  start,
+  textOf,
+} from './agent';
+
+/*
+ * PDF files open as drawings, as Illustrator opens them: a photo per page,
+ * its vectors as layers. pdf.js, which the editor loads from jsDelivr, is
+ * served from node_modules at the same version; the PDFs are the app's own
+ * vector PDFs.
+ */
+
+const pdfjs = dirname(require.resolve('pdfjs-dist/package.json'));
+
+/** Serves pdf.js and its worker in place of jsDelivr; counts the asks. */
+async function standInPdfJs(page: Page) {
+  const library = readFileSync(join(pdfjs, 'build/pdf.js'), 'utf8');
+  const worker = readFileSync(join(pdfjs, 'build/pdf.worker.min.js'), 'utf8');
+  const asked = { count: 0 };
+  await page
+    .context()
+    .route('https://cdn.jsdelivr.net/npm/pdfjs-dist@*/**', (route) => {
+      asked.count++;
+      const isWorker = route.request().url().includes('pdf.worker');
+      return route.fulfill({
+        contentType: 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: isWorker
+          ? worker
+          : `const module = { exports: {} };\nconst exports = module.exports;\n${library}\nexport default module.exports;`,
+      });
+    });
+  return asked;
+}
+
+const RED = [255, 0, 0];
+const BLUE = [0, 0, 255];
+const WHITE = [255, 255, 255];
+
+/** A vector PDF of a red square and a blue circle on white, 200 × 100. */
+async function drawingPdf(page: Page, pages: number | null = null) {
+  await call(page, 'new_canvas', {
+    width: 200,
+    height: 100,
+    background: '#ffffff',
+    name: 'Card',
+    pages,
+    gap: null,
+  });
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0.1, 0.2, 0.25, 0.5),
+  });
+  await addLayer(page, 'layer:shape', {
+    shape: 'ellipse',
+    fill: '#0000ff',
+    placement: box(0.6, 0.2, 0.25, 0.5),
+  });
+  const file = await exported(page, { format: 'pdf' });
+  expect(file.mimeType).toBe('application/pdf');
+  return {
+    name: 'card.pdf',
+    mimeType: 'application/pdf',
+    buffer: file.bytes,
+  } satisfies TestFile;
+}
+
+test('a PDF opens as its page’s size, its shapes as layers', async ({
+  page,
+}) => {
+  const asked = await standInPdfJs(page);
+  await start(page);
+  const file = await drawingPdf(page);
+  const before = (await photos(page)).length;
+
+  const id = await openImage(page, file);
+  const opened = (await photos(page)).find((each) => each.photoId === id);
+  expect(opened).toMatchObject({ name: 'card', width: 200, height: 100 });
+  expect((await photos(page)).length).toBe(before + 1);
+  expect(asked.count).toBeGreaterThan(0);
+
+  // Drawn again from its vectors: the colours where they were.
+  const layers = textOf(await photoOf(page, id, 'layers'));
+  expect(layers).toMatch(/layer:(path|shape)/);
+  const [square, circle, paper] = await colorsAt(
+    page,
+    [
+      [0.22, 0.45],
+      [0.72, 0.45],
+      [0.48, 0.9],
+    ],
+    id,
+  );
+  expect(near(square, RED, 8), `${square}`).toBe(true);
+  expect(near(circle, BLUE, 8), `${circle}`).toBe(true);
+  expect(near(paper, WHITE, 8), `${paper}`).toBe(true);
+});
+
+test('each page of a PDF opens as its own photo, pasted too', async ({
+  page,
+}) => {
+  await standInPdfJs(page);
+  await start(page);
+  // Two artboards: a PDF of two pages.
+  const file = await drawingPdf(page, 2);
+
+  const opened = await call(page, 'open_image', {
+    name: file.name,
+    mimeType: file.mimeType,
+    data: file.buffer.toString('base64'),
+    photoId: null,
+  });
+  const pages = opened.pages as string[];
+  expect(pages).toHaveLength(2);
+  expect(opened.photoId).toBe(pages[0]);
+  const names = (await photos(page))
+    .filter((each) => pages.includes(each.photoId))
+    .map((each) => each.name);
+  expect(names.sort()).toEqual(['card 1', 'card 2']);
+
+  // Pasted, as copied from another app.
+  const pasted = await pasteFile(page, { ...file, name: 'pasted.pdf' });
+  expect(
+    (await photos(page)).find((each) => each.photoId === pasted),
+  ).toBeTruthy();
+});
+
+test('a file that is not a PDF is refused', async ({ page }) => {
+  await standInPdfJs(page);
+  await start(page);
+  await newCanvas(page, 50, 50);
+  const before = (await photos(page)).length;
+  const said = await refused(page, 'open_image', {
+    name: 'broken.pdf',
+    mimeType: 'application/pdf',
+    data: Buffer.from('not a pdf at all').toString('base64'),
+    photoId: null,
+  });
+  expect(said).toContain('broken.pdf');
+  expect((await photos(page)).length).toBe(before);
+});
