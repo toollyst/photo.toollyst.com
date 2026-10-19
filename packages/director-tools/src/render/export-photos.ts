@@ -3,7 +3,7 @@
 // metadata), from a preset or settings, handed back as one file or a ZIP;
 // and the presets kept on the device.
 
-import { type ToolContext, tool } from '@photo/director-mcp';
+import { jsonResult, type ToolContext, tool } from '@photo/director-mcp';
 import {
   DEFAULT_EXPORT,
   type ExportPreset,
@@ -342,20 +342,13 @@ export const exportTools = (deps: ExportDeps) => [
           );
         }
       }
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify({
-              presets: deps.exportPresets().map((preset) => ({
-                name: preset.name,
-                builtIn: preset.builtIn,
-                settings: preset.settings,
-              })),
-            }),
-          },
-        ],
-      };
+      return jsonResult({
+        presets: deps.exportPresets().map((preset) => ({
+          name: preset.name,
+          builtIn: preset.builtIn,
+          settings: preset.settings,
+        })),
+      });
     },
   }),
 ];
