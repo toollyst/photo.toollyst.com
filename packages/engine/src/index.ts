@@ -172,6 +172,11 @@ export {
   withWarp,
 } from './core/placement';
 export {
+  developRaw,
+  type RawPixels,
+  rawGain,
+} from './core/raw-develop';
+export {
   BRUSH_BLENDS,
   BRUSH_TEXTURES,
   LIQUIFY_MODES,

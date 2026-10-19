@@ -7,6 +7,12 @@ export const cdnConfig = {
   /** HEIC/HEIF decoder (libheif), for browsers that can't open iPhone photos. */
   heicDecoder: 'https://cdn.jsdelivr.net/npm/heic-to@1.5.2/dist/heic-to.min.js',
   /**
+   * LibRaw (LGPL-2.1/CDDL, built to WASM by libraw-wasm, ISC), which
+   * develops camera RAW files: the folder of its ES module glue (about 70 KB)
+   * and WebAssembly (1.4 MB), the first time a RAW is opened.
+   */
+  libraw: 'https://cdn.jsdelivr.net/npm/libraw-wasm@1.6.0/dist/',
+  /**
    * paper.js, for combining shapes (unite, subtract …) on their curves. The
    * jsDelivr ES module build of the core (no PaperScript), about 60 KB gzipped.
    */

@@ -24,6 +24,8 @@ const IMAGE_TYPES = {
   'image/avif': 'avif',
   'image/tiff': 'tif',
   'image/heic': 'heic',
+  'image/x-adobe-dng': 'dng',
+  'image/x-raw': 'raw',
   'image/svg+xml': 'svg',
   'image/vnd.adobe.photoshop': 'psd',
 } as const;

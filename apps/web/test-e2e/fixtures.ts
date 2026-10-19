@@ -30,6 +30,39 @@ export {
 import { makePng, type TestFile } from '@photo/test-assets';
 
 /**
+ * Serves a stand-in for LibRaw (the RAW decoder the app loads from the CDN,
+ * in a worker): every file "decodes" to a 4×2 linear picture, its left half
+ * a gray at a quarter of the sensor's top, its right half a dim orange.
+ */
+export async function stubRawDecoder(page: Page) {
+  const asked = { count: 0 };
+  await page
+    .context()
+    .route('https://cdn.jsdelivr.net/npm/libraw-wasm@*/**', (route) => {
+      asked.count++;
+      return route.fulfill({
+        contentType: 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: `export default async function create() {
+  return {
+    LibRaw: class {
+      open() {}
+      imageData() {
+        const gray = [0.25, 0.25, 0.25];
+        const orange = [0.2, 0.1, 0.02];
+        const row = [gray, gray, orange, orange];
+        const data = Uint16Array.from([...row, ...row].flat().map((v) => v * 65535));
+        return { width: 4, height: 2, colors: 3, bits: 16, data };
+      }
+    },
+  };
+}`,
+      });
+    });
+  return asked;
+}
+
+/**
  * Serves a stand-in for the HEIC decoder the app loads from the CDN: it
  * "decodes" every file to a 64×48 image, or fails when `fail` is set.
  */

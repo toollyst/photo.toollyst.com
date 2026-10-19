@@ -15,7 +15,7 @@ import { CHANNELS } from './channels';
 /** A project file: a photo with its layers, as File › Save writes it. */
 export const PROJECT_EXTENSION = '.toollyst';
 
-/** What the editor opens: photos, projects, SVG drawings and Photoshop files (as layers) and .cube color looks. */
+/** What the editor opens: photos (camera RAW too), projects, SVG drawings and Photoshop files (as layers) and .cube color looks. */
 const TYPES: Record<string, string> = {
   [PROJECT_EXTENSION]: 'application/vnd.toollyst.project+zip',
   '.jpg': 'image/jpeg',
@@ -26,6 +26,34 @@ const TYPES: Record<string, string> = {
   '.avif': 'image/avif',
   '.heic': 'image/heic',
   '.heif': 'image/heif',
+  '.tif': 'image/tiff',
+  '.tiff': 'image/tiff',
+  '.3fr': 'image/x-raw',
+  '.arw': 'image/x-raw',
+  '.cr2': 'image/x-raw',
+  '.cr3': 'image/x-raw',
+  '.crw': 'image/x-raw',
+  '.dcr': 'image/x-raw',
+  '.dng': 'image/x-adobe-dng',
+  '.erf': 'image/x-raw',
+  '.fff': 'image/x-raw',
+  '.iiq': 'image/x-raw',
+  '.kdc': 'image/x-raw',
+  '.mef': 'image/x-raw',
+  '.mos': 'image/x-raw',
+  '.mrw': 'image/x-raw',
+  '.nef': 'image/x-raw',
+  '.nrw': 'image/x-raw',
+  '.orf': 'image/x-raw',
+  '.pef': 'image/x-raw',
+  '.raf': 'image/x-raw',
+  '.raw': 'image/x-raw',
+  '.rw2': 'image/x-raw',
+  '.rwl': 'image/x-raw',
+  '.sr2': 'image/x-raw',
+  '.srf': 'image/x-raw',
+  '.srw': 'image/x-raw',
+  '.x3f': 'image/x-raw',
   '.svg': 'image/svg+xml',
   '.psd': 'image/vnd.adobe.photoshop',
   '.cube': '',

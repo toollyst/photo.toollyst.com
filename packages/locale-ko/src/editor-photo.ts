@@ -48,8 +48,10 @@ export const editorPhoto: Messages = {
   'It is not a .cube file.': '.cube 파일이 아닙니다.',
   '1 file skipped': '파일 1개를 건너뛰었습니다',
   '{count} files skipped': '파일 {count}개를 건너뛰었습니다',
-  'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, SVG or PSD files.':
-    'JPEG, PNG, WebP, AVIF, HEIC, TIFF, SVG, PSD 파일을 여세요.',
+  'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, camera RAW, SVG or PSD files.':
+    'JPEG, PNG, WebP, AVIF, HEIC, TIFF, 카메라 RAW, SVG, PSD 파일을 여세요.',
+  'Developing the RAW photo…': 'RAW 사진 현상 중…',
+  'Developing {count} RAW photos…': 'RAW 사진 {count}장 현상 중…',
   'Converting the HEIC photo…': 'HEIC 사진 변환 중…',
   'Converting {count} HEIC photos…': 'HEIC 사진 {count}장 변환 중…',
   'Opening the photo…': '사진 여는 중…',
@@ -133,6 +135,8 @@ export const editorPhoto: Messages = {
   'Couldn’t save the project': '프로젝트를 저장하지 못했습니다',
   'This HEIC photo couldn’t be converted. Check your connection, or try another photo.':
     '이 HEIC 사진을 변환하지 못했습니다. 연결 상태를 확인하거나 다른 사진으로 시도하세요.',
+  'This RAW photo couldn’t be developed. Check your connection, or open it in the app for Mac.':
+    '이 RAW 사진을 현상하지 못했습니다. 연결 상태를 확인하거나 Mac 앱에서 여세요.',
   'The file may be damaged. Try another photo.':
     '파일이 손상되었을 수 있습니다. 다른 사진으로 시도하세요.',
   'Opened at a smaller size': '더 작은 크기로 열었습니다',

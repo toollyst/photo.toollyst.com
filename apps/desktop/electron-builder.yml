@@ -18,8 +18,11 @@ fileAssociations:
     name: Toollyst project
     role: Editor
     mimeType: application/vnd.toollyst.project+zip
-  - ext: [jpg, jpeg, png, webp, gif, avif, heic, heif]
+  - ext: [jpg, jpeg, png, webp, gif, avif, heic, heif, tif, tiff]
     name: Photo
+    role: Editor
+  - ext: [3fr, arw, cr2, cr3, crw, dcr, dng, erf, fff, iiq, kdc, mef, mos, mrw, nef, nrw, orf, pef, raf, raw, rw2, rwl, sr2, srf, srw, x3f]
+    name: Camera RAW photo
     role: Editor
   - ext: svg
     name: SVG drawing
