@@ -185,7 +185,7 @@ export function changeTools(deps: Editing & UndoHistory): Tool[] {
     }),
     tool({
       name: 'group_into_layer',
-      title: 'Put steps and layers on one layer',
+      title: 'Put steps on one layer',
       description:
         'Puts steps, and whole layers (groupIds: each goes in as a layer in it, as Photoshop’s groups in groups), together on a new layer where the topmost of them was, in the layer that one was in, so they move, hide, blend and mask as one. Returns the layer’s groupId.',
       scope: 'propose',
@@ -237,7 +237,7 @@ export function changeTools(deps: Editing & UndoHistory): Tool[] {
     }),
     tool({
       name: 'move_into_layer',
-      title: 'Move into or out of a layer',
+      title: 'Move into a layer',
       description:
         'Moves a step, or a whole layer (its groupId) with the layers in it, onto the layer given, on top of what is on it (a layer in a layer, as dragging into a group in Photoshop); null moves it out of every layer, onto the top of the stack. Returns what changed.',
       scope: 'propose',
