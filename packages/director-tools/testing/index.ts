@@ -11,6 +11,9 @@ import {
   type Collection,
   changeInfo,
   type Edit,
+  EXPORT_PRESETS,
+  type ExportPreset,
+  type ExportSettings,
   exposureOf,
   type FileMetadata,
   importSvgLayers,
@@ -122,6 +125,14 @@ export type MemoryWindow = DocumentDeps &
     /** Each photo's size and background, as opened. */
     canvases: Map<string, { width: number; height: number; color: string }>;
     exported: { photoId: string; saveFor: string; format: string | null }[];
+    /** Every export with settings, in order. */
+    exportedWith: {
+      photoIds: string[];
+      settings: ExportSettings;
+      save: boolean;
+    }[];
+    /** The person's export presets. */
+    presets: ExportPreset[];
     /** Every bake drawn, in order. */
     baked: { photoId: string; plan: BakePlan }[];
     /** Every area drawn as a mask, in order. */
@@ -184,6 +195,8 @@ export function createMemoryWindow(
     rendered: [],
     canvases,
     exported: [],
+    exportedWith: [],
+    presets: [],
     baked: [],
     areas: [],
     faces: new Map(),
@@ -569,6 +582,40 @@ export function createMemoryWindow(
         data: '/9j/4AAQ',
         bytes: 6,
       };
+    },
+    async exportPhotos(_context, photoIds, settings, save) {
+      window.exportedWith.push({ photoIds, settings, save });
+      const files = photoIds.map((photoId, index) => ({
+        photoId,
+        name: `${photoId}-${index + 1}.jpg`,
+        width: 100,
+        height: 75,
+        bytes: 6,
+      }));
+      return {
+        name: files.length === 1 ? files[0].name : 'photos.zip',
+        mimeType: files.length === 1 ? 'image/jpeg' : 'application/zip',
+        data: '/9j/4AAQ',
+        bytes: 6 * files.length,
+        files,
+      };
+    },
+    exportPresets: () => [
+      ...EXPORT_PRESETS.map((preset) => ({ ...preset, builtIn: true })),
+      ...window.presets.map((preset) => ({ ...preset, builtIn: false })),
+    ],
+    saveExportPreset(name, settings) {
+      if (EXPORT_PRESETS.some((preset) => preset.name === name)) return false;
+      window.presets = [
+        ...window.presets.filter((preset) => preset.name !== name),
+        { name, settings },
+      ];
+      return true;
+    },
+    removeExportPreset(name) {
+      const before = window.presets.length;
+      window.presets = window.presets.filter((preset) => preset.name !== name);
+      return window.presets.length < before;
     },
     async render({ photoId, longestSide, region }) {
       window.rendered.push({

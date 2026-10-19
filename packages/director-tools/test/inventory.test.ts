@@ -489,6 +489,24 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Lightroom’s Export: sizes, sharpening, watermark, names, metadata, presets',
+    tool: 'export_photos',
+    names: [
+      '"long"',
+      '"megapixels"',
+      '"glossy"',
+      'watermark',
+      'names',
+      '"copyright"',
+      'preset',
+    ],
+  },
+  {
+    what: 'export presets kept on the device',
+    tool: 'export_presets',
+    names: ['"list"', '"save"', '"remove"'],
+  },
+  {
     what: 'swatches saved as Adobe Swatch Exchange',
     tool: 'export',
     names: ['"ase"'],
@@ -636,7 +654,9 @@ describe('everything an agent could do', () => {
         capability.tool,
       ).toContain(capability.tool);
       if (capability.tool !== 'run') {
-        expect(await help(null)).toContain(`  ${camel(capability.tool)}(`);
+        expect(await help(null)).toMatch(
+          new RegExp(`\n  ${camel(capability.tool)}\\*?\\(`),
+        );
         const own = await help(capability.tool);
         expect(own).toContain(`photo.${camel(capability.tool)}(`);
         for (const name of capability.names ?? []) {
@@ -655,7 +675,9 @@ describe('every tool any provider has', () => {
     const index = await help(null);
     for (const each of server.tools()) {
       if (each.name === 'run') continue;
-      expect(index, each.name).toContain(`  ${camel(each.name)}(`);
+      expect(index, each.name).toMatch(
+        new RegExp(`\n  ${camel(each.name)}\\*?\\(`),
+      );
       expect(await help(camel(each.name))).toContain(each.description);
     }
   });

@@ -17,6 +17,7 @@ import { z } from 'zod';
 
 import type { PhotoAccess } from '../document/deps';
 import { PhotoId, photoOf, pictureAspectIn } from '../document/target';
+import { type ExportDeps, exportTools } from './export-photos';
 
 /** A rendered photo, as an image the model can read. */
 export type RenderedPhoto = {
@@ -27,37 +28,38 @@ export type RenderedPhoto = {
   height: number;
 };
 
-export type RenderDeps = PhotoAccess & {
-  /**
-   * Renders a photo's document (with what is proposed) with the window's
-   * render worker, its longer side at most `longestSide` pixels.
-   */
-  render(
-    request: {
-      photoId: string;
-      document: PhotoDocument;
-      longestSide: number;
-      /** Only this part of the picture (0–1 of it), or all of it. */
-      region: Rect | null;
-    },
-    context: ToolContext,
-  ): Promise<RenderedPhoto>;
-  /**
-   * Longest side of the largest picture worth rendering, in pixels: a
-   * larger one the model would only see scaled down.
-   */
-  maxSize: number;
-  /**
-   * The photo's finished file, as Download makes it (the PDF, a ZIP of a
-   * split output, else the image for `saveFor`), as base64.
-   */
-  exportFile(
-    context: ToolContext,
-    photoId: string,
-    saveFor: 'original' | 'instagram' | 'small',
-    format: FileFormat,
-  ): Promise<ExportedFile>;
-};
+export type RenderDeps = PhotoAccess &
+  ExportDeps & {
+    /**
+     * Renders a photo's document (with what is proposed) with the window's
+     * render worker, its longer side at most `longestSide` pixels.
+     */
+    render(
+      request: {
+        photoId: string;
+        document: PhotoDocument;
+        longestSide: number;
+        /** Only this part of the picture (0–1 of it), or all of it. */
+        region: Rect | null;
+      },
+      context: ToolContext,
+    ): Promise<RenderedPhoto>;
+    /**
+     * Longest side of the largest picture worth rendering, in pixels: a
+     * larger one the model would only see scaled down.
+     */
+    maxSize: number;
+    /**
+     * The photo's finished file, as Download makes it (the PDF, a ZIP of a
+     * split output, else the image for `saveFor`), as base64.
+     */
+    exportFile(
+      context: ToolContext,
+      photoId: string,
+      saveFor: 'original' | 'instagram' | 'small',
+      format: FileFormat,
+    ): Promise<ExportedFile>;
+  };
 
 /**
  * `svg`: the design as an SVG file, as Download as SVG makes it; `project`:
@@ -294,5 +296,6 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
         };
       },
     }),
+    ...exportTools(deps),
   ],
 });

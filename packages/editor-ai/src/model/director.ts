@@ -26,6 +26,7 @@ import {
   autoSync,
   changePhotoInfo,
   duplicatePhoto,
+  exportPresets,
   isPdfFile,
   isPsdFile,
   keepCollections,
@@ -44,6 +45,8 @@ import {
   photoPorts,
   photoSnapshots,
   proposedDocument,
+  removeExportPreset,
+  saveExportPreset,
   setAutoSync,
   shortenMiddle,
   svgAssets,
@@ -56,7 +59,12 @@ import {
 import { agentHost } from '@photo/editor/platform';
 import { toast } from '@photo/ui/components/toast';
 
-import { exportForAgent, pixelsForAgent, renderForAgent } from '../lib/render';
+import {
+  exportForAgent,
+  exportPhotosForAgent,
+  pixelsForAgent,
+  renderForAgent,
+} from '../lib/render';
 import { workerSandbox } from '../lib/sandbox';
 import { currentAgent, useAgents } from './agents';
 import { useCallLog } from './call-log';
@@ -389,6 +397,10 @@ export function windowDirector(): DirectorServer {
         render: renderForAgent,
         maxSize: MAX_LOOK,
         exportFile: exportForAgent,
+        exportPhotos: exportPhotosForAgent,
+        exportPresets,
+        saveExportPreset,
+        removeExportPreset,
       }),
       createCheckProvider({
         photos: documentDeps.photos,

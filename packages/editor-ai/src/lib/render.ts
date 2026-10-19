@@ -1,6 +1,8 @@
 import type { CheckDeps, RenderDeps } from '@photo/director-tools';
 import {
+  downloadPhotos,
   exportedFile,
+  exportPhotos,
   renderDocument,
   renderSteps,
   usePhotoStore,
@@ -139,5 +141,25 @@ export const exportForAgent: RenderDeps['exportFile'] = async (
     mimeType: blob.type || 'application/octet-stream',
     data: await base64Of(blob),
     bytes: blob.size,
+  };
+};
+
+/** Photos exported with settings, as Export makes them, for an agent; saved for the person too with `save`. */
+export const exportPhotosForAgent: RenderDeps['exportPhotos'] = async (
+  _context,
+  photoIds,
+  settings,
+  save,
+) => {
+  const made = save
+    ? await downloadPhotos(photoIds, settings)
+    : await exportPhotos(photoIds, settings);
+  if (!made) throw new Error('The photos could not be exported.');
+  return {
+    name: made.name,
+    mimeType: made.blob.type || 'application/zip',
+    data: await base64Of(made.blob),
+    bytes: made.blob.size,
+    files: made.files,
   };
 };

@@ -1,0 +1,355 @@
+// Lightroom's Export for an agent: several photos made into files the same
+// way (doc's export settings: size, output sharpening, a watermark, names,
+// metadata), from a preset or settings, handed back as one file or a ZIP;
+// and the presets kept on the device.
+
+import { type ToolContext, tool } from '@photo/director-mcp';
+import {
+  DEFAULT_EXPORT,
+  type ExportPreset,
+  type ExportSettings,
+  normalizeExportSettings,
+} from '@photo/doc';
+import { ANCHOR_OPTIONS } from '@photo/engine';
+import { z } from 'zod';
+
+import type { PhotoAccess } from '../document/deps';
+import { photoOf } from '../document/target';
+
+/** One file of an export. */
+export type ExportedPhotoFile = {
+  photoId: string;
+  name: string;
+  width: number;
+  height: number;
+  bytes: number;
+};
+
+export type ExportDeps = PhotoAccess & {
+  /**
+   * The photos exported with the settings: one file, or a ZIP of them,
+   * base64; with `save`, also saved for the person as Export saves it.
+   */
+  exportPhotos(
+    context: ToolContext,
+    photoIds: string[],
+    settings: ExportSettings,
+    save: boolean,
+  ): Promise<{
+    name: string;
+    mimeType: string;
+    data: string;
+    bytes: number;
+    files: ExportedPhotoFile[];
+  }>;
+  /** The presets: the app's (`builtIn`), then the person's. */
+  exportPresets(): (ExportPreset & { builtIn: boolean })[];
+  /** Keeps settings as a preset of the person's; false for a built-in name. */
+  saveExportPreset(name: string, settings: ExportSettings): boolean;
+  /** Forgets a preset of the person's; false when there is none. */
+  removeExportPreset(name: string): boolean;
+};
+
+/** The largest file handed back in a result, in bytes. */
+const MAX_EXPORT = 20 * 1024 * 1024;
+
+const nullable = <T extends z.ZodTypeAny>(type: T, what: string) =>
+  type.nullable().describe(`${what}; null keeps the preset's.`);
+
+const Settings = z
+  .object({
+    format: nullable(
+      z.enum(['keep', 'jpeg', 'png', 'webp', 'avif', 'tiff']),
+      'File format (keep: as the photo’s layers chose)',
+    ),
+    quality: nullable(z.number().int().min(1).max(100), 'Quality, 1–100'),
+    limitKB: nullable(
+      z.number().int().min(0).max(50000),
+      'Keep each file at or under this many KB (0: no limit)',
+    ),
+    fit: nullable(
+      z.enum([
+        'none',
+        'box',
+        'dimensions',
+        'long',
+        'short',
+        'megapixels',
+        'percent',
+      ]),
+      'Size: none (full), box (inside width×height), dimensions (inside long×short either way), long or short edge, megapixels, percent',
+    ),
+    width: nullable(z.number().positive(), 'Box width'),
+    height: nullable(z.number().positive(), 'Box height'),
+    long: nullable(z.number().positive(), 'Long edge'),
+    short: nullable(z.number().positive(), 'Short edge'),
+    megapixels: nullable(z.number().positive().max(250), 'Megapixels'),
+    percent: nullable(z.number().min(1).max(400), 'Percent of full size'),
+    unit: nullable(
+      z.enum(['px', 'in', 'cm', 'mm']),
+      'Unit of the sizes, at ppi',
+    ),
+    enlarge: nullable(z.boolean(), 'Whether smaller photos grow to the size'),
+    ppi: nullable(
+      z.number().int().min(1).max(2400),
+      'Resolution written in the file',
+    ),
+    sharpen: nullable(
+      z.enum(['none', 'screen', 'matte', 'glossy']),
+      'Output sharpening for',
+    ),
+    sharpenAmount: nullable(z.enum(['low', 'standard', 'high']), 'How much'),
+    metadata: nullable(
+      z.enum(['none', 'copyright', 'all']),
+      'What the person wrote that goes in the file (never camera or place)',
+    ),
+    watermark: z
+      .object({
+        text: z.string().max(120).nullable().describe('Text, or null.'),
+        picture: z
+          .string()
+          .nullable()
+          .describe('An open photo’s id (a logo) in place of text, or null.'),
+        color: z.string().nullable().describe('Text color; null: white.'),
+        opacity: z.number().min(0).max(100).nullable().describe('0–100.'),
+        size: z
+          .number()
+          .min(1)
+          .max(100)
+          .nullable()
+          .describe(
+            'Text: height, % of the shorter side (≤40). Picture: width, % of the photo’s.',
+          ),
+        anchor: z
+          .enum(
+            ANCHOR_OPTIONS.map((option) => option.value) as [
+              string,
+              ...string[],
+            ],
+          )
+          .nullable()
+          .describe('Where.'),
+        inset: z
+          .number()
+          .min(0)
+          .max(25)
+          .nullable()
+          .describe('From the edge, % of the shorter side.'),
+      })
+      .nullable()
+      .describe('A watermark; null keeps the preset’s.'),
+    noWatermark: nullable(z.boolean(), 'true takes the preset’s watermark off'),
+    names: nullable(
+      z.string().max(200),
+      'File names: {name} {n} {n:3} {date} {taken} {title} {rating} {camera} {width} {height}',
+    ),
+    start: nullable(z.number().int().min(0), 'The first {n}'),
+  })
+  .describe('Changes to the preset’s settings; null for none.');
+
+type SettingsInput = z.infer<typeof Settings>;
+
+/** Settings from a base and an agent's changes (null fields left as they are). */
+function settingsFrom(base: ExportSettings, input: SettingsInput | null) {
+  if (!input) return base;
+  const given = Object.fromEntries(
+    Object.entries(input).filter(([, value]) => value !== null),
+  ) as Partial<NonNullable<SettingsInput>>;
+  const mark = given.watermark
+    ? Object.fromEntries(
+        Object.entries(given.watermark).filter(([, value]) => value !== null),
+      )
+    : undefined;
+  return normalizeExportSettings(
+    {
+      ...(given.format ? { format: given.format } : {}),
+      ...(given.quality ? { quality: given.quality } : {}),
+      ...(given.limitKB !== undefined
+        ? { limitKB: given.limitKB || null }
+        : {}),
+      size: {
+        ...base.size,
+        ...(given.fit ? { fit: given.fit } : {}),
+        ...pick(given, [
+          'width',
+          'height',
+          'long',
+          'short',
+          'megapixels',
+          'percent',
+          'unit',
+          'enlarge',
+        ]),
+      },
+      ...(given.ppi ? { ppi: given.ppi } : {}),
+      sharpen: {
+        for: given.sharpen ?? base.sharpen.for,
+        amount: given.sharpenAmount ?? base.sharpen.amount,
+      },
+      ...(given.metadata ? { metadata: given.metadata } : {}),
+      ...(given.noWatermark
+        ? { watermark: null }
+        : mark
+          ? {
+              watermark: {
+                ...(base.watermark ?? {}),
+                ...(mark.picture ? { text: null } : {}),
+                ...(mark.text ? { picture: null } : {}),
+                ...mark,
+              },
+            }
+          : {}),
+      naming: {
+        ...base.naming,
+        ...(given.names ? { template: given.names } : {}),
+        ...(given.start !== undefined ? { start: given.start } : {}),
+      },
+    },
+    base,
+  );
+}
+
+const pick = <T extends object>(from: T, keys: (keyof T)[]) =>
+  Object.fromEntries(
+    keys
+      .filter((key) => from[key] !== undefined)
+      .map((key) => [key, from[key]]),
+  );
+
+/** The preset by name (ignoring case); throws with the names there are. */
+function presetOf(deps: ExportDeps, name: string | null): ExportSettings {
+  if (!name) return DEFAULT_EXPORT;
+  const presets = deps.exportPresets();
+  const found = presets.find(
+    (preset) => preset.name.toLowerCase() === name.trim().toLowerCase(),
+  );
+  if (!found) {
+    throw new Error(
+      `There is no preset "${name}". There are: ${presets.map((preset) => preset.name).join(', ')}.`,
+    );
+  }
+  return found.settings;
+}
+
+export const exportTools = (deps: ExportDeps) => [
+  tool({
+    name: 'export_photos',
+    title: 'Export photos with settings',
+    description:
+      'Lightroom’s Export: photos made into files the same way, from a preset (export_presets lists them; default: full size JPEG) changed by settings: size, output sharpening, a watermark, file names, metadata. One file, or a ZIP of them, as an embedded resource, with each file’s name and size.',
+    scope: 'render',
+    readOnly: true,
+    input: z
+      .object({
+        photoIds: z
+          .array(z.string())
+          .min(1)
+          .max(200)
+          .nullable()
+          .describe('The open photos, in order; null: every open photo.'),
+        preset: z.string().nullable().describe('A preset’s name, or null.'),
+        settings: Settings.nullable().describe(
+          'Changes to the preset’s settings; null for none.',
+        ),
+        save: z
+          .boolean()
+          .nullable()
+          .describe(
+            'true: also saved for the person (a download; in the desktop app, where they choose). In run, the only way to the files.',
+          ),
+      })
+      .describe('Which photos, and how.'),
+    run: async ({ photoIds, preset, settings, save }, context) => {
+      const ids =
+        photoIds ?? deps.photos(context).photos.map((photo) => photo.id);
+      for (const id of ids) photoOf(deps, context, id);
+      const made = settingsFrom(presetOf(deps, preset), settings);
+      const file = await deps.exportPhotos(context, ids, made, save === true);
+      if (file.bytes > MAX_EXPORT) {
+        throw new Error(
+          `The export is ${Math.round(file.bytes / 1024 / 1024)} MB, more than can be handed back. Export fewer photos or smaller ones.`,
+        );
+      }
+      return {
+        content: [
+          {
+            type: 'resource',
+            resource: {
+              uri: `photo://export/${encodeURIComponent(file.name)}`,
+              mimeType: file.mimeType,
+              blob: file.data,
+            },
+          },
+          {
+            type: 'text',
+            text: JSON.stringify({
+              name: file.name,
+              mimeType: file.mimeType,
+              bytes: file.bytes,
+              files: file.files,
+            }),
+          },
+        ],
+      };
+    },
+  }),
+  tool({
+    name: 'export_presets',
+    title: 'Export presets',
+    description:
+      'Lists the export presets (the app’s and the person’s, with their settings), keeps settings as a preset of the person’s, or removes one of theirs. Not an edit: done at once.',
+    scope: 'propose',
+    readOnly: false,
+    input: z
+      .object({
+        action: z.enum(['list', 'save', 'remove']).describe('What to do.'),
+        name: z
+          .string()
+          .min(1)
+          .max(60)
+          .nullable()
+          .describe('save, remove: the preset’s name.'),
+        from: z
+          .string()
+          .nullable()
+          .describe('save: start from this preset (default: full size JPEG).'),
+        settings: Settings.nullable().describe(
+          'save: changes to `from`’s settings; null for none.',
+        ),
+      })
+      .describe('What to do with which preset.'),
+    run: async ({ action, name, from, settings }) => {
+      if (action !== 'list') {
+        if (!name) throw new Error(`Give the preset's name to ${action} it.`);
+        const done =
+          action === 'save'
+            ? deps.saveExportPreset(
+                name,
+                settingsFrom(presetOf(deps, from), settings),
+              )
+            : deps.removeExportPreset(name);
+        if (!done) {
+          throw new Error(
+            action === 'save'
+              ? `"${name}" can't be kept: it is one of the app's presets, or this device keeps nothing.`
+              : `There is no preset of the person's named "${name}".`,
+          );
+        }
+      }
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify({
+              presets: deps.exportPresets().map((preset) => ({
+                name: preset.name,
+                builtIn: preset.builtIn,
+                settings: preset.settings,
+              })),
+            }),
+          },
+        ],
+      };
+    },
+  }),
+];

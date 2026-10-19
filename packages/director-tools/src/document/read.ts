@@ -183,6 +183,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'match-exposure': 'copy_to_all_photos',
   'auto-sync': 'copy_to_all_photos',
   'export-all': 'export',
+  'export-photos': 'export_photos',
   'layer:clone': 'retouch',
   'layer:heal': 'retouch',
   'layer:dodge': 'retouch',

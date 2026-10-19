@@ -35,6 +35,10 @@ export {
   type ModelItemView,
   type ModelsDeps,
 } from './models/provider';
+export type {
+  ExportDeps,
+  ExportedPhotoFile,
+} from './render/export-photos';
 export {
   createRenderProvider,
   DEFAULT_SIZE,
