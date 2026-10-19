@@ -133,6 +133,7 @@ const reshape = (page: Page, args: Record<string, unknown>) =>
     skew: null,
     corners: null,
     warp: null,
+    plane: null,
     ...args,
   });
 

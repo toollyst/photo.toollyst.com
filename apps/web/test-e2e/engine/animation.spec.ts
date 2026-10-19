@@ -23,6 +23,7 @@ const NONE = {
   count: null,
   frame: null,
   settings: null,
+  perspective: null,
 };
 
 const animate = (page: Page, args: Record<string, unknown>) =>

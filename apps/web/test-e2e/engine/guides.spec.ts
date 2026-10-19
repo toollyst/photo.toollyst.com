@@ -22,6 +22,7 @@ const NONE = {
   ids: null,
   grid: null,
   settings: null,
+  perspective: null,
 };
 
 /** The pixels an inch a PNG's pHYs or a JPEG's JFIF header says. */
