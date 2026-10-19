@@ -57,8 +57,7 @@ export const ALLOWED = {
   'director-mcp': ['config'],
   'director-mcp-http': ['director-mcp', 'config'],
   // Claude Desktop's extension runs in Claude's own Node: nothing of ours.
-  // Its tests still put the bridge on the real server (test-director, §3).
-  'director-mcp-claude': ['director-mcp', 'director-mcp-http', 'config'],
+  'director-mcp-claude': ['config'],
   'director-tools': ['director-mcp', 'engine', 'engine-tools', 'doc', 'config'],
   // The editor: its shell and the photo's state, and a package per panel.
   editor: [
@@ -137,6 +136,13 @@ export const ALLOWED = {
     'site',
     'config',
   ],
+  // Tests across packages (§3): the extension's bridge on the real server.
+  'test-director': [
+    'director-mcp',
+    'director-mcp-claude',
+    'director-mcp-http',
+    'config',
+  ],
   // The apps: the web's routes, and the desktop's window and main process.
   web: ['distribution-web', 'editor', 'engine', 'engine-tools', 'site', 'ui'],
   desktop: [
@@ -159,10 +165,7 @@ export const ALLOWED = {
  * line.
  */
 export const NOT_YET = {
-  tests: {
-    'director-mcp-claude':
-      'its bridge test runs the HTTP server: it moves to test-director',
-  },
+  tests: {},
   reach: {
     web: 'its E2E imports packages/engine/testing by path: @photo/engine/testing',
   },

@@ -10,14 +10,13 @@ import {
   textResult,
   tool,
 } from '@photo/director-mcp';
+import { startBridge } from '@photo/director-mcp-claude';
 import {
   createPairings,
   type McpHttpServer,
   startMcpHttpServer,
 } from '@photo/director-mcp-http';
 import { z } from 'zod';
-
-import { startBridge } from '../src';
 
 const listPhotos = tool({
   name: 'list_photos',

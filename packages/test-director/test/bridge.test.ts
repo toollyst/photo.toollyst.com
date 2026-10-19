@@ -1,8 +1,6 @@
 import { createServer, type Server } from 'node:http';
-
+import { NOT_PAIRED, NOT_RUNNING } from '@photo/director-mcp-claude';
 import { afterEach, describe, expect, test } from 'vitest';
-
-import { NOT_PAIRED, NOT_RUNNING } from '../src';
 import {
   freePort,
   INSTRUCTIONS,

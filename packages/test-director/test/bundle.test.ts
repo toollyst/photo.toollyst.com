@@ -1,21 +1,21 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-import { build } from 'esbuild';
-import { afterEach, describe, expect, test } from 'vitest';
-import { z } from 'zod';
-
 import {
   buildClaudeExtension,
   DIRNAME,
   ENV,
   EXTENSION_FILE_NAME,
   MANIFEST_VERSION,
-} from '../src';
+} from '@photo/director-mcp-claude';
+import { build } from 'esbuild';
+import { afterEach, describe, expect, test } from 'vitest';
+import { z } from 'zod';
 import { startApp } from './app';
+
+const require = createRequire(import.meta.url);
 
 /**
  * manifest_version 0.3, strict, as modelcontextprotocol/mcpb defines it
@@ -63,7 +63,7 @@ const Manifest = z.strictObject({
 /** The bridge bundled as the desktop app's build does. */
 async function bundledServer() {
   const result = await build({
-    entryPoints: [fileURLToPath(new URL('../src/server.ts', import.meta.url))],
+    entryPoints: [require.resolve('@photo/director-mcp-claude/server')],
     bundle: true,
     platform: 'node',
     format: 'cjs',
