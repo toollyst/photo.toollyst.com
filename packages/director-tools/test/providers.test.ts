@@ -631,10 +631,11 @@ describe('aligning', () => {
       return [grid.did, ring.did];
     `);
     expect(data.value).toEqual(['Arrange in a grid', 'Arrange in a circle']);
+    // The shapes' boxes (a layer's own placement is the whole picture).
     const xs = (window.committed.get('beach.jpg')?.steps ?? []).flatMap(
       (step) => {
         const placement = step.values.placement as { x: number } | undefined;
-        return placement ? [placement.x] : [];
+        return placement && step.toolId !== 'layer:board' ? [placement.x] : [];
       },
     );
     // Round a circle on the 1600 × 1200 canvas: the first at the top middle.
