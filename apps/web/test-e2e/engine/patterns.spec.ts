@@ -4,6 +4,7 @@ import {
   box,
   call,
   colorsAt,
+  exported,
   newCanvas,
   setValues,
   start,
@@ -12,7 +13,8 @@ import {
 /*
  * Patterns, as Photoshop draws them: a pattern fill layer repeating a
  * built-in tile (moved by its shift), a pattern overlay on a layer's
- * content, and a selection defined as a pattern.
+ * content, a selection defined as a pattern; and Illustrator's pattern
+ * swatch as a shape's fill.
  */
 
 test('a pattern fill repeats its tile, and its shift moves it', async ({
@@ -154,4 +156,37 @@ test('a pattern fill without its picture is said to fail, by get_photo', async (
     detail: null,
   });
   expect(failed).toEqual([{ stepId, error: 'This pattern has no picture.' }]);
+});
+
+test('a shape fills with a pattern, and goes into SVG as a picture', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 200, 200, '#ffffff');
+  // Stripes 40 px a repeat from the box's corner: red in the top 20 px.
+  const { stepId } = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    fillStyle: 'pattern',
+    fillPattern: 'stripes',
+    fillPatternSize: 20,
+    placement: box(0, 0, 1, 0.5),
+  });
+  const points = [
+    [0.5, 10 / 200],
+    [0.5, 30 / 200],
+    [0.5, 0.75],
+  ] as [number, number][];
+  expect(await colorsAt(page, points)).toEqual([
+    [255, 0, 0],
+    [255, 255, 255],
+    [255, 255, 255],
+  ]);
+  await setValues(page, stepId as string, {
+    fillPatternBackground: '#0000ff',
+  });
+  expect((await colorsAt(page, points))[1]).toEqual([0, 0, 255]);
+  const svg = (await exported(page, { format: 'svg' })).bytes.toString('utf8');
+  expect(svg.match(/<image /g)).toHaveLength(1);
+  expect(svg).not.toContain('fill="#ff0000"');
 });
