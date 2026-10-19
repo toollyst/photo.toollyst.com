@@ -13,6 +13,7 @@ import {
 /*
  * Lightroom's parametric tone curve (four ranges of tones) and Point
  * Color, Photoshop's Replace Color: one color moved, the rest left alone.
+ * Photoshop's Equalize, HDR Toning and Shadows/Highlights' tonal width.
  */
 
 test('the parametric curve moves its own range of tones', async ({ page }) => {
@@ -79,4 +80,58 @@ test('point color turns one color and leaves the others', async ({ page }) => {
   ]);
   expect(near(orange2, [0xc8, 0x64, 0x32], 2)).toBe(true);
   expect(blue2[0]).toBeGreaterThan(blue2[2]);
+});
+
+/** A picture dark on the left half, light on the right. */
+async function halves(
+  page: Parameters<typeof start>[0],
+  dark: string,
+  light: string,
+) {
+  await start(page);
+  await newCanvas(page, 200, 100, dark);
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: light,
+    placement: box(0.5, 0, 0.5, 1),
+  });
+  await call(page, 'select', { photoId: null, id: 'output' });
+}
+
+const SIDES: [number, number][] = [
+  [0.25, 0.5],
+  [0.75, 0.5],
+];
+
+test('equalize spreads two levels to black and white', async ({ page }) => {
+  await halves(page, '#646464', '#8c8c8c');
+  const { stepId } = await addLayer(page, 'layer:equalize', {});
+  const [left, right] = await colorsAt(page, SIDES);
+  expect(near(left, [0, 0, 0], 2)).toBe(true);
+  expect(near(right, [255, 255, 255], 2)).toBe(true);
+  await setValues(page, stepId as string, { amount: 0 });
+  const [plain] = await colorsAt(page, SIDES);
+  expect(near(plain, [0x64, 0x64, 0x64])).toBe(true);
+});
+
+test('HDR toning brings dark and light areas closer', async ({ page }) => {
+  await halves(page, '#282828', '#c8c8c8');
+  const [before, beforeLight] = await colorsAt(page, SIDES);
+  await addLayer(page, 'layer:hdr-toning', { gamma: 0.4, detail: 0 });
+  const [left, right] = await colorsAt(page, SIDES);
+  expect(right[0] - left[0]).toBeLessThan(beforeLight[0] - before[0] - 30);
+});
+
+test('Shadows reaches as far up as its tone asks', async ({ page }) => {
+  await start(page);
+  await newCanvas(page, 100, 100, '#505050');
+  const { stepId } = await addLayer(page, 'layer:tone', {
+    shadows: 100,
+    shadowsTone: 0,
+  });
+  const [narrow] = await colorsAt(page, [[0.5, 0.5]]);
+  expect(Math.abs(narrow[0] - 0x50)).toBeLessThanOrEqual(1);
+  await setValues(page, stepId as string, { shadowsTone: 100 });
+  const [wide] = await colorsAt(page, [[0.5, 0.5]]);
+  expect(wide[0]).toBeGreaterThan(0x50 + 20);
 });
