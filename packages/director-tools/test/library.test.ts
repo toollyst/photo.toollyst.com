@@ -346,6 +346,61 @@ describe('syncing settings', () => {
     expect(wrong.text).toContain('no open photo z.jpg');
   });
 
+  test('syncs into works in Recent that aren’t open, with permission to change them', async () => {
+    const window = createMemoryWindow(['a.jpg', 'b.jpg']);
+    const proposing = await connect(window);
+    const refused = await proposing.call('copy_to_all_photos', {
+      photoId: 'a.jpg',
+      to: ['work-rooftop'],
+      only: ['tone'],
+    });
+    expect(refused.text).toContain('permission');
+    expect(window.syncedWorks).toEqual([]);
+
+    const { call } = await connect(window, 'auto');
+    await call('add_layer', {
+      photoId: 'a.jpg',
+      toolId: 'layer:adjust',
+      values: { contrast: 25 },
+      layerId: null,
+    });
+    const { data } = await call('copy_to_all_photos', {
+      photoId: 'a.jpg',
+      to: ['b.jpg', 'work-rooftop', 'work-gone'],
+      only: ['tone'],
+    });
+    expect(data).toMatchObject({
+      from: 'a.jpg',
+      photos: [{ photoId: 'b.jpg', changed: true, proposed: false }],
+      works: [{ workId: 'work-rooftop', changed: true }],
+      missing: ['work-gone'],
+    });
+    expect(window.syncedWorks).toEqual([
+      {
+        from: 'a.jpg',
+        workIds: ['work-rooftop', 'work-gone'],
+        parts: ['tone'],
+      },
+    ]);
+    // Only works alone: no open photo is needed.
+    const alone = await call('copy_to_all_photos', {
+      photoId: 'a.jpg',
+      to: ['work-menu'],
+      only: ['tone'],
+    });
+    expect(alone.data).toMatchObject({
+      photos: [],
+      works: [{ workId: 'work-menu', changed: true }],
+    });
+    // Copying every step stays with open photos.
+    const copying = await call('copy_to_all_photos', {
+      photoId: 'a.jpg',
+      to: ['work-menu'],
+      only: null,
+    });
+    expect(copying.text).toContain('no open photo work-menu');
+  });
+
   test('matches the others’ exposure to one photo’s brightness, measured', async () => {
     const window = createMemoryWindow(['a.jpg', 'b.jpg', 'c.jpg']);
     window.canvases.set('a.jpg', { width: 400, height: 300, color: '#a0a0a0' });

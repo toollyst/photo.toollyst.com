@@ -195,7 +195,8 @@ export {
   typeInText,
 } from './features/text-style';
 // Lightroom's library over the works: stars, flags, labels, keywords, a
-// file's metadata, finding photos, collections, virtual copies. No screen yet.
+// file's metadata, finding photos, collections, virtual copies, settings
+// synced into works that aren't open. No screen yet.
 export {
   changePhotoInfo,
   collectionPhotos,
@@ -215,6 +216,7 @@ export {
   removeCollection,
   renameCollection,
   setSmartCollection,
+  syncWorkSettings,
   virtualCopy,
 } from './features/works';
 // The shell and its panels.
