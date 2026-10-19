@@ -199,7 +199,7 @@ export function addBoard(
  * copied layer is in that layer's copy. The others keep their parent, or
  * go to the top with `top`.
  */
-function renamedGroups(
+export function renamedGroups(
   groups: Record<string, StepGroup>,
   ids: Map<string, string>,
   top = false,
@@ -364,7 +364,7 @@ export function groupIntoBoard(
 }
 
 /** Fresh ids for the groups `steps` are on, and fresh copies of the steps on them. */
-function copiesOf(steps: Step[], ids: Map<string, string>): Step[] {
+export function copiesOf(steps: Step[], ids: Map<string, string>): Step[] {
   return steps.map((step) => {
     const { groupId: old, ...rest } = structuredClone(step);
     if (old && !ids.has(old)) ids.set(old, crypto.randomUUID());

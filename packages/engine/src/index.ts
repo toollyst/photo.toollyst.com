@@ -176,6 +176,7 @@ export { type FieldPin, MAX_PINS } from './core/pins';
 export {
   applyHomography,
   cornersOnImage,
+  FULL_PLACEMENT,
   flipPlacement,
   type Homography,
   identityWarp,

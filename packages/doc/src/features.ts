@@ -15,6 +15,7 @@ import { clippedBy } from './clip';
 import { isBendable } from './distort';
 import type { PhotoDocument, Step } from './document';
 import { photoFields } from './edit';
+import { INSTANCE_TOOL } from './instance';
 import { isStrokedStep } from './path-ops';
 import { pathStepOf } from './path-points';
 import { isCombinable, isShapeStep, outlineOf } from './paths';
@@ -375,6 +376,19 @@ const EDITS: readonly Feature[] = [
     group: 'reshape',
     use: 'stage',
     applies: (photo, { picture }) => !!picture && isBendable(photo, picture),
+  },
+  {
+    id: 'break-instance',
+    name: 'Break link',
+    description:
+      'An instance into a copy of what it draws, which no longer follows the original.',
+    on: 'layer',
+    group: 'layer',
+    use: 'edit',
+    applies: (photo, { layer }) =>
+      photo.steps.some(
+        (step) => step.id === layer?.stepId && step.toolId === INSTANCE_TOOL,
+      ),
   },
   // Text.
   {

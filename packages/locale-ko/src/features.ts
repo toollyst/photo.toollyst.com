@@ -40,6 +40,9 @@ export const features: Messages = {
   'Remove artboard': '아트보드 삭제',
   'Takes a page away; what is on the canvas stays.':
     '페이지를 지웁니다. 캔버스 위의 것은 그대로 둡니다.',
+  'Break link': '연결 끊기',
+  'An instance into a copy of what it draws, which no longer follows the original.':
+    '인스턴스를 그것이 그리던 것의 사본으로 바꿉니다. 사본은 더 이상 원본을 따르지 않습니다.',
   Guides: '안내선',
   'Lines to line things up on and snap to: at a place, as columns and rows, or at a layer’s edges.':
     '맞추고 붙일 선입니다. 원하는 자리에, 열과 행으로, 또는 레이어의 가장자리에 둡니다.',

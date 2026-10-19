@@ -135,6 +135,7 @@ const CAPABILITIES: {
       '"merge"',
       '"rasterize"',
       '"stamp"',
+      '"break"',
     ],
   },
   { what: 'use a photo’s layers on all photos', tool: 'copy_to_all_photos' },

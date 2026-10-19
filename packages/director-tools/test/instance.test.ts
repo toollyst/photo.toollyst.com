@@ -33,5 +33,29 @@ describe('instances', () => {
       documentOf(window)?.steps.find((step) => step.id === stepId)?.values,
     ).toMatchObject({ of: layerId });
     expect(await help('layer:instance')).toContain('of');
+
+    // Broken: a copy of the star on a layer of its own, no instance left.
+    const broken = await call('layer', {
+      photoId: null,
+      id: stepId,
+      action: 'break',
+      with: null,
+      name: null,
+    });
+    const after = documentOf(window);
+    expect(broken.data.layerId).toEqual(expect.any(String));
+    expect(after?.steps.some((s) => s.toolId === 'layer:instance')).toBe(false);
+    expect(after?.steps.filter((s) => s.toolId === 'layer:shape')).toHaveLength(
+      2,
+    );
+    await expect(
+      call('layer', {
+        photoId: null,
+        id: layerId,
+        action: 'break',
+        with: null,
+        name: null,
+      }),
+    ).rejects.toThrow('break works on an instance step');
   });
 });

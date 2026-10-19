@@ -10,6 +10,7 @@ import {
   addLiquifyStrokes,
   alignSteps,
   arrangeSteps,
+  breakInstance,
   canvasSize,
   distortStep,
   editArtboard,
@@ -193,6 +194,7 @@ export type FeatureInputs = {
   'simplify-path': SimplifySettings;
   'smooth-path': undefined;
   'merge-down': undefined;
+  'break-instance': undefined;
   rasterize: undefined;
   /** What changes in the selected shape's, path's or text's appearance. */
   appearance: AppearanceChange;
@@ -375,6 +377,11 @@ const RUNNERS: Runners = {
     simplifyShape(context.photo.id, settings, stepOf(context, 'shape')),
   'smooth-path': (context) =>
     smoothShape(context.photo.id, stepOf(context, 'shape')),
+  'break-instance': (context) => {
+    const step = context.targets.layer?.stepId;
+    if (!step) throw new Error('Select an instance first.');
+    return edit(context.photo.id, (now) => breakInstance(now, step));
+  },
   'merge-down': (context) =>
     bakeLayers(context.photo.id, { kind: 'merge', ids: [layerOf(context)] }),
   rasterize: (context) =>

@@ -235,7 +235,7 @@ export {
   setMeasure,
   snapSceneOf,
 } from './guides';
-export { addInstance, INSTANCE_TOOL } from './instance';
+export { addInstance, breakInstance, INSTANCE_TOOL } from './instance';
 export {
   aloneJobs,
   drawsVectors,
