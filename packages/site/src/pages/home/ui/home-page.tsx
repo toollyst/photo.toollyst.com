@@ -1,24 +1,26 @@
+import { Link } from '@photo/editor/host';
 import {
   DEFAULT_LOCALE,
   type Locale,
-  type Translate,
+  localePath,
   translatorFor,
 } from '@photo/editor/i18n';
-import { Button, buttonVariants } from '@photo/ui/components/button';
-import { cn } from '@photo/ui/lib/utils';
 import { DotOrb } from '@photo/ui-scene';
 import {
   FolderOpenIcon,
-  LaptopIcon,
   LayersIcon,
+  PlayIcon,
   ShieldCheckIcon,
   SparklesIcon,
 } from 'lucide-react';
 
+import { SAMPLES, SampleCard, samplePath } from '../../../entities/sample';
 import { siteConfig } from '../../../shared/config/site';
+import { Download } from '../../../shared/ui/download';
 import { FaqList } from '../../../shared/ui/faq-list';
 import { JsonLd } from '../../../shared/ui/json-ld';
-import { LocaleLinks } from '../../../shared/ui/locale-links';
+import { SiteFooter } from '../../../shared/ui/site-footer';
+import { SITE_LINK, SiteHeader } from '../../../shared/ui/site-header';
 import { StepList } from '../../../shared/ui/step-list';
 
 import { appFeatures, homeFaq, homeJsonLd, pairSteps } from '../model/content';
@@ -30,35 +32,16 @@ const ICONS = {
   mac: ShieldCheckIcon,
 } as const;
 
-const NAV_LINK =
-  'rounded-sm whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40';
-
-/** The download, or that it is coming when there is no release yet. */
-function Download({ t, size }: { t: Translate; size?: 'sm' | 'lg' }) {
-  const url = siteConfig.desktopDownload.mac;
-  const big = size === 'lg' && 'h-11 rounded-full px-5 text-[15px]';
-  return url ? (
-    <a href={url} className={cn(buttonVariants({ size }), big)}>
-      <LaptopIcon data-icon="inline-start" />
-      {t('Download for Mac')}
-    </a>
-  ) : (
-    <Button disabled size={size} className={cn(big || undefined)}>
-      <LaptopIcon data-icon="inline-start" />
-      {t('Coming soon for Mac')}
-    </Button>
-  );
-}
-
 /**
  * The site's home (docs: the design canvas, 901): the Mac app at the top,
- * what it does, how Claude pairs with it, questions. The web has no editor.
+ * what Claude made in it (samples to replay), what it does, how Claude pairs
+ * with it, questions. The web has no editor.
  */
 export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
   const t = translatorFor(locale);
   return (
     <div className="flex w-full flex-1 flex-col">
-      <header className="flex h-15 items-center gap-6 px-4 lg:px-10">
+      <SiteHeader t={t}>
         <span className="flex-1 font-medium whitespace-nowrap">
           {siteConfig.name}
         </span>
@@ -66,18 +49,20 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           aria-label={t('Sections')}
           className="flex items-center gap-6 text-sm max-sm:hidden"
         >
-          <a href="#app" className={NAV_LINK}>
+          <a href="#samples" className={SITE_LINK}>
+            {t('Samples')}
+          </a>
+          <a href="#app" className={SITE_LINK}>
             {t('The app')}
           </a>
-          <a href="#claude" className={NAV_LINK}>
+          <a href="#claude" className={SITE_LINK}>
             {t('Pair Claude')}
           </a>
-          <a href="#questions" className={NAV_LINK}>
+          <a href="#questions" className={SITE_LINK}>
             {t('Questions')}
           </a>
         </nav>
-        <Download t={t} size="sm" />
-      </header>
+      </SiteHeader>
 
       <main className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-20 px-4 pb-24 lg:px-8">
         <section
@@ -96,9 +81,48 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
               'Toollyst Photo for Mac has layers, masks, retouching, text and shapes. Pair Claude and it sets the same layers, so you can open every one and change it.',
             )}
           </p>
-          <div className="mt-2">
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
             <Download t={t} size="lg" />
+            <Link
+              href={localePath(locale, samplePath(SAMPLES[0]))}
+              className="flex h-11 items-center gap-2 rounded-full px-1 text-[15px] whitespace-nowrap text-muted-foreground underline-offset-4 transition-colors outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/40"
+            >
+              <PlayIcon aria-hidden className="size-3.5 fill-current" />
+              {t('Watch Claude make a poster')}
+            </Link>
           </div>
+        </section>
+
+        <section
+          id="samples"
+          aria-labelledby="home-samples"
+          className="grid scroll-mt-4 gap-5"
+        >
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <h2
+              id="home-samples"
+              className="text-2xl font-normal tracking-tight whitespace-nowrap"
+            >
+              {t('See how it was made')}
+            </h2>
+            <p className="min-w-0 flex-[1_1_20rem] text-muted-foreground">
+              {t(
+                'Claude made each of these in the app. Watch every step it took, and every check it ran.',
+              )}
+            </p>
+          </div>
+          {/* Columns by the room there is; each card in its picture's shape. */}
+          <ul className="columns-[16rem] gap-5">
+            {SAMPLES.map((sample) => (
+              <li key={sample.id} className="mb-6 break-inside-avoid">
+                <SampleCard
+                  t={t}
+                  sample={sample}
+                  href={localePath(locale, samplePath(sample))}
+                />
+              </li>
+            ))}
+          </ul>
         </section>
 
         <section id="app" aria-labelledby="home-app" className="grid gap-5">
@@ -162,10 +186,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
         </section>
       </main>
 
-      <footer className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t px-4 py-6 text-sm text-muted-foreground lg:px-10">
-        <span className="flex-1 whitespace-nowrap">{siteConfig.name}</span>
-        <LocaleLinks locale={locale} path="/" />
-      </footer>
+      <SiteFooter locale={locale} path="/" />
 
       <JsonLd data={homeJsonLd(locale)} />
     </div>

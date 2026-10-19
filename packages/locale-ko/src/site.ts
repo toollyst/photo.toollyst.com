@@ -92,6 +92,7 @@ export const site: Messages = {
   'Watch Claude make a poster': 'Claude가 포스터 만드는 과정 보기',
   Watch: '보기',
   '“{request}”': '“{request}”',
+  '{steps} steps': '{steps}단계',
   '{steps} steps · 1 check': '{steps}단계 · 확인 1번',
   '{steps} steps · {checks} checks': '{steps}단계 · 확인 {checks}번',
   Replay: '다시 보기',

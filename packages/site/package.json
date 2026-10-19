@@ -2,10 +2,11 @@
   "name": "@photo/site",
   "private": true,
   "type": "module",
-  "description": "The web's site: the home (the Mac app) and the not-found page, their metadata and JSON-LD, and llms.txt, sitemap, robots and the manifest. Imports no router; links come from the editor's host.",
+  "description": "The web's site: the home (the Mac app and samples Claude made in it), each sample's replay and the not-found page, their metadata and JSON-LD, and llms.txt, sitemap, robots and the manifest. Imports no router; links come from the editor's host.",
   "exports": {
     ".": "./src/index.ts",
     "./home": "./src/pages/home/index.ts",
+    "./sample": "./src/pages/sample/index.ts",
     "./not-found": "./src/pages/not-found/index.ts",
     "./seo": "./src/seo.ts"
   },

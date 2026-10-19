@@ -11,7 +11,11 @@ import { absoluteUrl } from './seo';
  * /llms.txt (llmstxt.org): a plain summary for AI assistants and answer
  * engines, so they can describe the site and point people to the right page.
  */
-export function llmsTxt(locale: Locale = DEFAULT_LOCALE): string {
+export function llmsTxt(
+  locale: Locale = DEFAULT_LOCALE,
+  /** Samples to replay: what Claude made in the app, step by step. */
+  samples: readonly { title: string; request: string; path: string }[] = [],
+): string {
   const t = translatorFor(locale);
   const url = (path: string) => absoluteUrl(localePath(locale, path));
 
@@ -30,6 +34,12 @@ ${t('Key facts:')}
 ## ${t('Pages')}
 
 - [${t('Home')}](${url('/')}): ${t('the Mac app, and how to pair Claude')}
+${samples
+  .map(
+    (sample) =>
+      `- [${t(sample.title)}](${url(sample.path)}): ${t('every step Claude took for “{request}”', { request: t(sample.request) })}`,
+  )
+  .join('\n')}
 - [${t('Sitemap')}](${absoluteUrl('/sitemap.xml')})
 `;
 }

@@ -27,7 +27,7 @@ export {
   type TestFile,
 } from '@photo/test-assets';
 
-import type { TestFile } from '@photo/test-assets';
+import { makePng, type TestFile } from '@photo/test-assets';
 
 /**
  * Serves a stand-in for the HEIC decoder the app loads from the CDN: it
@@ -836,12 +836,33 @@ export async function expectNoHorizontalOverflow(page: Page) {
   expect(offenders).toEqual([]);
 }
 
+/**
+ * Our own images on the CDN (the assets repository): the samples' pictures.
+ * A small picture stands in for each; returns the paths asked for.
+ */
+async function stubAssets(context: BrowserContext) {
+  const asked: string[] = [];
+  const picture = makePng(48, 60);
+  await context.route(
+    'https://cdn.jsdelivr.net/gh/toollyst/assets@*/**',
+    (route) => {
+      asked.push(
+        new URL(route.request().url()).pathname.replace(/^.*?@[^/]+\//, ''),
+      );
+      return route.fulfill({ contentType: 'image/png', body: picture });
+    },
+  );
+  return asked;
+}
+
 /* ---------- fixtures ---------- */
 
 export const test = base.extend<{
   consoleErrors: string[];
   /** Google Fonts for text, stood in for; the families asked for. */
   googleFonts: string[];
+  /** Our images on the CDN, stood in for; the paths asked for. */
+  assets: string[];
   /** Fonts' files for text outlines, stood in for; the CSS addresses asked for. */
   outlineFonts: string[];
   /** Pickers are the page's file input, whatever the browser has. */
@@ -872,6 +893,12 @@ export const test = base.extend<{
   googleFonts: [
     async ({ context }, use) => {
       await use(await stubGoogleFonts(context));
+    },
+    { auto: true },
+  ],
+  assets: [
+    async ({ context }, use) => {
+      await use(await stubAssets(context));
     },
     { auto: true },
   ],

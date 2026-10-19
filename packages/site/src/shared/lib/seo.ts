@@ -32,6 +32,7 @@ export function pageMetadata({
   path,
   locale = DEFAULT_LOCALE,
   absoluteTitle = false,
+  image,
 }: {
   title: string;
   description: string;
@@ -41,9 +42,12 @@ export function pageMetadata({
   locale?: Locale;
   /** Skip the "| Toollyst Photo" template, for the home page. */
   absoluteTitle?: boolean;
+  /** The page's own picture when shared; the site's otherwise. */
+  image?: string;
 }): PageMetadata {
   const shareTitle = absoluteTitle ? title : `${title} | ${siteConfig.name}`;
-  const images = siteConfig.ogImage ? [siteConfig.ogImage] : undefined;
+  const shared = image ?? siteConfig.ogImage;
+  const images = shared ? [shared] : undefined;
   const url = localePath(locale, path);
   return {
     title: absoluteTitle ? { absolute: title } : title,
