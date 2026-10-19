@@ -150,7 +150,12 @@ export {
   withCorners,
   withWarp,
 } from './core/placement';
-export { LIQUIFY_MODES } from './core/stroke';
+export {
+  BRUSH_BLENDS,
+  BRUSH_TEXTURES,
+  LIQUIFY_MODES,
+  normalizeStroke,
+} from './core/stroke';
 export {
   fillText,
   plainText,
@@ -159,6 +164,9 @@ export {
 } from './core/translate';
 export type {
   Artboard,
+  Brush,
+  BrushBlend,
+  BrushTexture,
   Curve,
   CurveChannel,
   LayerData,

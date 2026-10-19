@@ -77,6 +77,86 @@ export type Stroke = {
   mode?: LiquifyMode;
   /** Liquify only: 1–100, how strongly. */
   strength?: number;
+  /** A pen's pressure at each point, 0–1 (one for each x, y pair). */
+  pressure?: number[];
+  /**
+   * Paint only: the brush, as Photoshop's Brush Settings. Left out, a plain
+   * round brush draws the stroke as one line.
+   */
+  brush?: Brush;
+};
+
+/** A brush stroke's texture: none, grain, canvas weave or rough paper. */
+export type BrushTexture = 'noise' | 'canvas' | 'paper';
+
+/** How a stroke's paint meets what is painted already. */
+export type BrushBlend =
+  | 'normal'
+  | 'behind'
+  | 'multiply'
+  | 'screen'
+  | 'overlay'
+  | 'darken'
+  | 'lighten';
+
+/**
+ * A brush, as Photoshop's Brush Settings: the tip and its spacing, how
+ * each dab varies (shape dynamics, scattering, color dynamics, transfer),
+ * texture, wet edges, smoothing. Every value is optional; percentages are
+ * 0–100 unless said.
+ */
+export type Brush = {
+  /** How much of the tip is solid before its edge fades (100 hard). */
+  hardness?: number;
+  /** Dab to dab, in % of the tip's size (1–1000; 25 by default). */
+  spacing?: number;
+  /** The tip's height over its width (1–100). */
+  roundness?: number;
+  /** Degrees the tip is turned. */
+  angle?: number;
+  /** A pencil: every pixel all in or all out, no smoothing at the edge. */
+  aliased?: boolean;
+  /** The most paint a stroke lays, however often its dabs overlap. */
+  opacity?: number;
+  /** How much paint each dab lays: low flow builds up where dabs overlap. */
+  flow?: number;
+  /** Shape dynamics. */
+  sizeJitter?: number;
+  /** The smallest a dab gets from jitter, pressure or fade. */
+  minSize?: number;
+  angleJitter?: number;
+  roundnessJitter?: number;
+  /** Dabs the tip size shrinks over to its smallest (0 none): a taper. */
+  fade?: number;
+  /** Pressure makes dabs smaller (size) and lighter (opacity). */
+  pressureSize?: boolean;
+  pressureOpacity?: boolean;
+  /** The tip follows the stroke's direction. */
+  follow?: boolean;
+  /** Scattering: how far dabs stray from the line, in % of their size (0–1000). */
+  scatter?: number;
+  /** Dabs at each step (1–16). */
+  count?: number;
+  /** Color dynamics, per dab. */
+  hueJitter?: number;
+  saturationJitter?: number;
+  brightnessJitter?: number;
+  /** How far dabs may turn toward `secondColor`. */
+  colorJitter?: number;
+  secondColor?: string;
+  /** Transfer. */
+  opacityJitter?: number;
+  flowJitter?: number;
+  texture?: BrushTexture;
+  /** The texture's size, in % of the picture's shorter side (0.1–100). */
+  textureScale?: number;
+  /** How deep the texture cuts into the paint. */
+  textureDepth?: number;
+  /** Paint pools at the stroke's edges, as watercolor does. */
+  wetEdges?: boolean;
+  /** Evens out a shaky line before it is painted. */
+  smoothing?: number;
+  blend?: BrushBlend;
 };
 
 /**

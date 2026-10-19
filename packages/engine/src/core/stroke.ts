@@ -1,5 +1,11 @@
 import { clamp } from './geometry';
-import type { LiquifyMode, Stroke } from './types';
+import type {
+  Brush,
+  BrushBlend,
+  BrushTexture,
+  LiquifyMode,
+  Stroke,
+} from './types';
 
 /*
  * Brush strokes as they are stored (masks, retouching, liquify, painted
@@ -28,17 +34,108 @@ export const LIQUIFY_MODES: readonly LiquifyMode[] = [
   'restore',
 ];
 
+/** Brush settings and their ranges: [min, max]. */
+const BRUSH_NUMBERS = {
+  hardness: [0, 100],
+  spacing: [1, 1000],
+  roundness: [1, 100],
+  angle: [-360, 360],
+  opacity: [0, 100],
+  flow: [0, 100],
+  sizeJitter: [0, 100],
+  minSize: [0, 100],
+  angleJitter: [0, 100],
+  roundnessJitter: [0, 100],
+  fade: [0, 9999],
+  scatter: [0, 1000],
+  count: [1, 16],
+  hueJitter: [0, 100],
+  saturationJitter: [0, 100],
+  brightnessJitter: [0, 100],
+  colorJitter: [0, 100],
+  opacityJitter: [0, 100],
+  flowJitter: [0, 100],
+  textureScale: [0.1, 100],
+  textureDepth: [0, 100],
+  smoothing: [0, 100],
+} as const satisfies Partial<Record<keyof Brush, readonly [number, number]>>;
+
+const BRUSH_FLAGS = [
+  'aliased',
+  'pressureSize',
+  'pressureOpacity',
+  'follow',
+  'wetEdges',
+] as const satisfies readonly (keyof Brush)[];
+
+export const BRUSH_TEXTURES: readonly BrushTexture[] = [
+  'noise',
+  'canvas',
+  'paper',
+];
+
+export const BRUSH_BLENDS: readonly BrushBlend[] = [
+  'normal',
+  'behind',
+  'multiply',
+  'screen',
+  'overlay',
+  'darken',
+  'lighten',
+];
+
+/** A brush made valid: only the settings it has, each in its range. */
+export function normalizeBrush(value: unknown): Brush | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const given = value as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [key, [min, max]] of Object.entries(BRUSH_NUMBERS)) {
+    const n = given[key];
+    if (typeof n === 'number' && Number.isFinite(n))
+      out[key] = round4(clamp(n, min, max));
+  }
+  if (out.count !== undefined) out.count = Math.round(out.count as number);
+  for (const key of BRUSH_FLAGS) if (given[key] === true) out[key] = true;
+  if (typeof given.secondColor === 'string' && HEX.test(given.secondColor))
+    out.secondColor = given.secondColor;
+  if (BRUSH_TEXTURES.includes(given.texture as BrushTexture))
+    out.texture = given.texture;
+  if (
+    BRUSH_BLENDS.includes(given.blend as BrushBlend) &&
+    given.blend !== 'normal'
+  )
+    out.blend = given.blend;
+  return out as Brush;
+}
+
 /** A stored or given stroke, made valid; null when it can't be. */
 export function normalizeStroke(value: unknown): Stroke | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { erase, size, points, color, soft, from, mode, strength } =
-    value as Record<string, unknown>;
+  const {
+    erase,
+    size,
+    points,
+    color,
+    soft,
+    from,
+    mode,
+    strength,
+    pressure,
+    brush,
+  } = value as Record<string, unknown>;
   if (!Array.isArray(points) || !Number.isFinite(size)) return null;
   const xy = points
     .slice(0, MAX_POINTS * 2)
     .filter((n): n is number => Number.isFinite(n))
     .map((n) => round4(clamp(n, -0.5, 1.5)));
   if (xy.length < 2) return null;
+  const pairs = Math.floor(xy.length / 2);
+  const pressed = Array.isArray(pressure)
+    ? pressure
+        .slice(0, pairs)
+        .map((n) => (Number.isFinite(n) ? round4(clamp(n as number, 0, 1)) : 1))
+    : [];
+  const tip = normalizeBrush(brush);
   return {
     erase: erase === true,
     size: clamp(size as number, 0.1, 100),
@@ -61,5 +158,7 @@ export function normalizeStroke(value: unknown): Stroke | null {
     ...(Number.isFinite(strength)
       ? { strength: clamp(strength as number, 1, 100) }
       : {}),
+    ...(pressed.length === pairs ? { pressure: pressed } : {}),
+    ...(tip ? { brush: tip } : {}),
   };
 }
