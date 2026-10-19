@@ -195,10 +195,15 @@ function argumentNames(tool: Tool): string[] {
   );
 }
 
-/** `addLayer({ photoId?, toolId, values?, layerId? })`. */
-function signature(tool: Tool): string {
-  const names = argumentNames(tool);
-  return `${camel(tool.name)}(${names.length ? `{ ${names.join(', ')} }` : ''})`;
+/**
+ * `addLayer({ photoId?, toolId, values?, layerId? })`; `short`, the index's
+ * `addLayer*({ toolId, values?, layerId? })`: `*` for a photo it may be given.
+ */
+function signature(tool: Tool, short = false): string {
+  const all = argumentNames(tool);
+  const names = short ? all.filter((name) => name !== 'photoId?') : all;
+  const mark = names.length < all.length ? '*' : '';
+  return `${camel(tool.name)}${mark}(${names.length ? `{ ${names.join(', ')} }` : ''})`;
 }
 
 /** What only some connections may call, said on the method. */
@@ -221,11 +226,11 @@ export function methodHelp(tool: Tool): string {
  */
 export function sdkIndex(tools: readonly Tool[]): string {
   return [
-    'In run, `photo` has a method per tool below: one object in (? may be left out), the tool’s JSON result out, its error thrown. photo.call(name, args) calls a tool by its snake_case name. Pictures and files come only from render_photo, export and capture_window called as tools.',
+    'In run, `photo` has a method per tool below: one object in (? may be left out), the tool’s JSON result out, its error thrown. photo.call(name, args) calls a tool by its snake_case name; * also takes photoId? (left out: the photo being edited). Pictures and files come only from render_photo, export and capture_window called as tools.',
     'help("<method>") gives its exact arguments; help("elements" | "layers") what can be added; help("layer:<kind>") the fields add_layer and set_values take, with defaults; help("<words>") searches all of it.',
     ...scriptTools(tools).map(
       (each) =>
-        `  ${signature(each)}${NEEDS[each.scope] ?? ''} — ${each.title}`,
+        `  ${signature(each, true)}${NEEDS[each.scope] ?? ''} — ${each.title}`,
     ),
   ].join('\n');
 }

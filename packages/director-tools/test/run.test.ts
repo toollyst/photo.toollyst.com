@@ -24,7 +24,8 @@ describe('run', () => {
     const { run } = await connect(createMemoryWindow(), 'ask');
     const { text, result } = await run(null);
     expect(result.isError).toBeFalsy();
-    expect(text).toContain('addLayer({ photoId?, toolId, values?, layerId? })');
+    expect(text).toContain('addLayer*({ toolId, values?, layerId? })');
+    expect(text).toContain('* also takes photoId?');
     expect(text).toContain('listPhotos()');
     expect(text).toContain('help({ topic? })');
     expect(text).toContain('photo.call(name, args)');
