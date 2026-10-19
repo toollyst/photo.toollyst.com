@@ -506,14 +506,13 @@ export function psdLayers(
   ): Made | null => {
     const children = layer.children ?? [];
     const blend = blendFromPsd(layer.blendMode);
-    if (
+    // Blend modes in a group passing them through reach under it: a layer
+    // that passes through. Otherwise the same either way, and kept apart.
+    const passThrough =
       layer.blendMode === 'pass through' &&
       [...layersOf(children)].some(
         ([, each]) => (blendFromPsd(each.blendMode) ?? '') !== 'source-over',
-      )
-    ) {
-      skip('groups that pass blend modes through (blended within the group)');
-    }
+      );
     const [mask] = fit(masks, 1);
     const made = newBoard(
       layer,
@@ -528,6 +527,9 @@ export function psdLayers(
       parent,
     );
     if (!blend) skip('blend modes this app doesn’t have (as Normal)');
+    if (passThrough) {
+      groups[made.groupId] = { ...groups[made.groupId], passThrough: true };
+    }
     const contents = contentsOf(children, `${key}/`, made.groupId);
     if (!contents.length) {
       delete groups[made.groupId];

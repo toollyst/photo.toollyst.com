@@ -105,7 +105,18 @@ const withValues = (steps: Step[], changed: Map<string, FormValues>) =>
  */
 export function clipTo(
   photo: PhotoDocument,
-  { ids, by, hide = false }: { ids: string[]; by: string; hide?: boolean },
+  {
+    ids,
+    by,
+    hide = false,
+    brightness = false,
+  }: {
+    ids: string[];
+    by: string;
+    hide?: boolean;
+    /** An opacity mask: by how light the layer is, not only where it draws. */
+    brightness?: boolean;
+  },
 ): Edit<string[]> | null {
   const source = clipSourceId(photo, by);
   if (!source) return null;
@@ -117,10 +128,16 @@ export function clipTo(
     if (step.toolId === BOARD_TOOL && clipSourceStepOn(photo, source, step)) {
       continue;
     }
-    if (clippedBy(photo, step.id) === source) continue;
+    if (
+      clippedBy(photo, step.id) === source &&
+      (step.values.maskLuminance === true) === brightness
+    ) {
+      continue;
+    }
     changed.set(step.id, {
       mask: 'layer',
       maskLayer: source,
+      maskLuminance: brightness,
       maskFeather: 0,
       maskInvert: false,
     });
@@ -138,7 +155,7 @@ export function clipTo(
     hiding && !group && step.id === source ? { ...step, enabled: false } : step,
   );
   return {
-    label: 'Create clipping mask',
+    label: brightness ? 'Make opacity mask' : 'Create clipping mask',
     steps,
     ...(groups ? { groups } : {}),
     selection: photo.selection,
@@ -179,7 +196,7 @@ export function releaseClip(
     for (const clipped of clippedLayers(photo, id)) released.add(clipped);
   }
   if (!released.size) return null;
-  const off = { mask: 'none', maskLayer: '' };
+  const off = { mask: 'none', maskLayer: '', maskLuminance: false };
   return {
     label: 'Release clipping mask',
     steps: withValues(

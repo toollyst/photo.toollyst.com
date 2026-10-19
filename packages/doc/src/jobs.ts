@@ -22,6 +22,13 @@ export function stepRefs(steps: Step[]): string[] {
 }
 
 /**
+ * Whether a layer's board starts as what is under it: an adjustment layer,
+ * or one that passes through.
+ */
+export const fromBelow = (group: StepGroup | undefined) =>
+  !!group && (group.adjusts === true || group.passThrough === true);
+
+/**
  * A step as the render worker sees it. `enabled` is false when it or its
  * group (or a layer that group is in) is bypassed. With the photo's
  * `steps`, a clipping mask carries what it clips by, an instance the
@@ -55,12 +62,12 @@ export function jobOf(
     id: step.id,
     enabled: isStepOn(photo, step, below),
     ...(board ? { board } : {}),
-    ...(board && photo.groups[board]?.adjusts ? { boardFrom: 'below' } : {}),
+    ...(board && fromBelow(photo.groups[board]) ? { boardFrom: 'below' } : {}),
     ...(inner.length
       ? {
           nested: inner.map((id) => ({
             board: id,
-            ...(photo.groups[id]?.adjusts
+            ...(fromBelow(photo.groups[id])
               ? { boardFrom: 'below' as const }
               : {}),
           })),

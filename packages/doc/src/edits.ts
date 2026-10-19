@@ -264,6 +264,34 @@ export function renameGroup(
 }
 
 /**
+ * Makes a layer (a board: its group id, or its own step's id) pass through
+ * or mix on its own again (Photoshop's Pass Through and Normal for a
+ * group). An adjustment layer always passes through.
+ */
+export function setPassThrough(
+  photo: PhotoDocument,
+  id: string,
+  on: boolean,
+): Edit | null {
+  const own = photo.steps.find(
+    (step) => step.id === id && step.toolId === BOARD_TOOL,
+  );
+  const group = photo.groups[own?.groupId ?? id];
+  if (!group?.board || group.adjusts || !!group.passThrough === on) return null;
+  const { passThrough: _, ...rest } = group;
+  return {
+    label: on ? `Pass through ${group.name}` : `Mix ${group.name} on its own`,
+    steps: photo.steps,
+    groups: {
+      ...photo.groups,
+      [group.id]: on ? { ...rest, passThrough: true } : rest,
+    },
+    selection: photo.selection,
+    result: undefined,
+  };
+}
+
+/**
  * Puts steps and layers together on a new layer, where the topmost of them
  * was, in their order, in the layer that one was in (⌘G in a layer makes a
  * layer in it). Steps already on a layer leave it; a layer picked (its

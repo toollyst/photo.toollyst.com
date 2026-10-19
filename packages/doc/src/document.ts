@@ -60,6 +60,13 @@ export type StepGroup = {
   parent?: string;
   /** Everything in it is locked. */
   locked?: boolean;
+  /**
+   * Pass through (Photoshop's for a group): what is on it mixes with what is
+   * under it as if it were not on a layer, blend modes and adjustments
+   * reaching through; then the layer's opacity and mask mix the result
+   * with what was under it. An adjustment layer works this way too.
+   */
+  passThrough?: boolean;
 };
 
 export type Selection =

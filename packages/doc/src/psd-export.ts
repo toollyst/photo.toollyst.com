@@ -15,7 +15,7 @@ import { areaJob } from './area';
 import { type BakePlan, drawsOnTop } from './bake';
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { toolName } from './edit';
-import { aloneJobs, jobOf } from './jobs';
+import { aloneJobs, fromBelow, jobOf } from './jobs';
 import {
   BOARD_TOOL,
   groupSpan,
@@ -204,7 +204,7 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
     const placement = own.values.placement as Placement | undefined;
     return (
       nests &&
-      !group.adjusts &&
+      !fromBelow(group) &&
       (own.values.mask ?? 'none') === 'none' &&
       !isStyled(own.values) &&
       !blendIfOf(own.values) &&
@@ -216,14 +216,14 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
           step.toolId === BOARD_TOOL ||
           drawsOnTop(step),
       ) &&
-      !steps.some((step) => photo.groups[step.groupId ?? '']?.adjusts)
+      !steps.some((step) => fromBelow(photo.groups[step.groupId ?? '']))
     );
   };
   for (const row of stepRows(photo, start, end)) {
     if (row.kind === 'group') {
       const { group } = row;
       const made =
-        group.board && !group.adjusts ? board(group, row.start) : null;
+        group.board && !fromBelow(group) ? board(group, row.start) : null;
       if (made) layers.push(made);
       else if (group.enabled) {
         layers.push({

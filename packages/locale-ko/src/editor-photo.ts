@@ -141,8 +141,6 @@ export const editorPhoto: Messages = {
   'smart objects (as pixels)': '고급 개체(픽셀로)',
   'more masks on one layer than it can keep':
     '한 레이어에 담을 수 있는 것보다 많은 마스크',
-  'groups that pass blend modes through (blended within the group)':
-    '블렌드 모드를 통과시키는 그룹(그룹 안에서 혼합)',
   // Project files (.toollyst).
   'Project saved': '프로젝트를 저장했습니다',
   'Couldn’t save the project': '프로젝트를 저장하지 못했습니다',

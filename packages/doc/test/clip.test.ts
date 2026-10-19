@@ -53,6 +53,43 @@ describe('clipping masks', () => {
     expect(clippedLayers(after, text.stepId)).toEqual([own?.id]);
   });
 
+  it('makes an opacity mask by brightness, and switches between the two', () => {
+    const { photo, text, image } = poster();
+    const edit = clipTo(photo, {
+      ids: [image.layerId],
+      by: text.stepId,
+      brightness: true,
+    });
+    expect(edit?.label).toBe('Make opacity mask');
+    const masked = commit(photo, edit);
+    const own = (doc: PhotoDocument) =>
+      doc.steps.find(
+        (step) => step.groupId === image.layerId && step.toolId === BOARD_TOOL,
+      );
+    expect(own(masked)?.values).toMatchObject({
+      mask: 'layer',
+      maskLuminance: true,
+    });
+    // The same again changes nothing; by shape again does.
+    expect(
+      clipTo(masked, {
+        ids: [image.layerId],
+        by: text.stepId,
+        brightness: true,
+      }),
+    ).toBeNull();
+    const shaped = commit(
+      masked,
+      clipTo(masked, { ids: [image.layerId], by: text.stepId }),
+    );
+    expect(own(shaped)?.values.maskLuminance).toBe(false);
+    const released = commit(masked, releaseClip(masked, [image.layerId]));
+    expect(own(released)?.values).toMatchObject({
+      mask: 'none',
+      maskLuminance: false,
+    });
+  });
+
   it('names a layer by its group id, whichever id it was given by', () => {
     const { photo, text, image } = poster();
     const ownStep = photo.steps.find(

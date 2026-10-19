@@ -149,8 +149,10 @@ describe('styleFromPsd', () => {
       );
       expect(said).toEqual([]);
       const style = layerStyle(values ?? {});
-      expect(style.gradientOverlay).toMatchObject({ style: type, angle: 30 });
-      expect(styleToPsd(style, FILE)?.gradientOverlay?.[0]?.type).toBe(type);
+      expect(style?.gradientOverlay).toMatchObject({ style: type, angle: 30 });
+      expect(style && styleToPsd(style, FILE)?.gradientOverlay?.[0]?.type).toBe(
+        type,
+      );
     }
   });
 

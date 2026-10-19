@@ -175,6 +175,7 @@ export {
   removeStep,
   removeTools,
   renameGroup,
+  setPassThrough,
   setToolProp,
   toggleGroup,
   toggleLock,
@@ -308,6 +309,7 @@ export { addInstance, breakInstance, INSTANCE_TOOL } from './instance';
 export {
   aloneJobs,
   drawsVectors,
+  fromBelow,
   isHeavyJob,
   jobOf,
   jobsOf,

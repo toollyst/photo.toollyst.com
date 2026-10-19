@@ -483,10 +483,12 @@ describe('psdLayers', () => {
       '1/0',
     ]);
     const made = imported(psd);
-    // A group passes its layers' blend modes through, unless told otherwise.
-    expect(made.skipped).toEqual([
-      'groups that pass blend modes through (blended within the group)',
-    ]);
+    // A group passes its layers' blend modes through, unless told
+    // otherwise: a layer that passes through.
+    expect(made.skipped).toEqual([]);
+    expect(
+      Object.values(made.groups).filter((group) => group.passThrough),
+    ).toHaveLength(1);
     expect(made.steps.map((step) => step.toolId)).toEqual([
       BOARD_TOOL,
       BITMAP_TOOL,

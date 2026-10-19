@@ -122,6 +122,12 @@ export const features: Messages = {
   'Shows the layer only where another layer draws.':
     '다른 레이어가 그려진 곳에만 이 레이어를 보입니다.',
   'Release clipping mask': '클리핑 마스크 풀기',
+  'Opacity mask': '불투명 마스크',
+  'Shows the layer as much as another layer is light: white shows it, black hides it.':
+    '다른 레이어가 밝은 만큼 이 레이어를 보입니다. 흰색은 보이고 검은색은 가립니다.',
+  'Pass through': '통과',
+  'Lets the blend modes and adjustments on a layer reach what is under it, as if they were not on a layer.':
+    '레이어 위의 블렌드 모드와 보정이 레이어 밖, 그 아래까지 닿게 합니다.',
   'Live paint bucket': '라이브 페인트 통',
   'Fills a face of the live paint where it is clicked, or strokes or hides an edge there.':
     '누른 곳의 라이브 페인트 면을 채우거나, 그곳 가장자리에 선을 긋거나 숨깁니다.',

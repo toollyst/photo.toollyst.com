@@ -25,6 +25,7 @@ import {
   readDocument,
   removeGroup,
   savedDocument,
+  setPassThrough,
   settle,
   stepRows,
   toggleGroup,
@@ -152,6 +153,31 @@ describe('layers in layers', () => {
     expect(jobsOf(hidden).find((job) => job.id === ids.text)?.enabled).toBe(
       false,
     );
+  });
+
+  it('passes a layer through, outer or inner, and back', () => {
+    const { photo, outer, inner, ids } = nested();
+    // By its own step's id, as by its group id.
+    const own = photo.steps.find(
+      (step) => step.groupId === inner && step.toolId === BOARD_TOOL,
+    );
+    const through = after(photo, setPassThrough(photo, own?.id ?? '', true));
+    expect(through.groups[inner].passThrough).toBe(true);
+    expect(setPassThrough(through, inner, true)).toBeNull();
+    const text = jobsOf(through).find((job) => job.id === ids.text);
+    expect(text?.nested).toEqual([{ board: inner, boardFrom: 'below' }]);
+    const both = after(through, setPassThrough(through, outer, true));
+    expect(jobsOf(both).find((job) => job.id === ids.square)?.boardFrom).toBe(
+      'below',
+    );
+    // As a Photoshop file: the picture up to it, as an adjustment layer.
+    expect(psdExportPlan(both).layers.some((layer) => layer.children)).toBe(
+      false,
+    );
+    const back = after(both, setPassThrough(both, inner, false));
+    expect(back.groups[inner]).not.toHaveProperty('passThrough');
+    // Only a layer (a board) passes through.
+    expect(setPassThrough(photo, ids.text, true)).toBeNull();
   });
 
   it('draws a layer in a layer alone from that layer, hidden or not', () => {

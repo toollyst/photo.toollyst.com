@@ -699,6 +699,28 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'opacity-mask',
+    name: 'Opacity mask',
+    description:
+      'Shows the layer as much as another layer is light: white shows it, black hides it.',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+  },
+  {
+    id: 'pass-through',
+    name: 'Pass through',
+    description:
+      'Lets the blend modes and adjustments on a layer reach what is under it, as if they were not on a layer.',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+    applies: (photo, targets) => {
+      const group = photo.groups[layerId(targets)];
+      return !!group?.board && !group.adjusts;
+    },
+  },
+  {
     id: 'release-clip',
     name: 'Release clipping mask',
     description: 'Shows the layer everywhere again.',
