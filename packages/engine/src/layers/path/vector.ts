@@ -21,7 +21,10 @@ const fillRuleOf = (props: Record<string, unknown>) =>
 
 /** A path as vectors: its points in its box, filled when closed. */
 export const pathVector: VectorLayer = {
-  can: (props, isVector) => brushIsVector(props, isVector ?? (() => false)),
+  // A pattern fill is pixels: the file gets a picture of it.
+  can: (props, isVector) =>
+    props.fillStyle !== 'pattern' &&
+    brushIsVector(props, isVector ?? (() => false)),
   draw(raw, image, _loaded, art) {
     const props = raw as Props;
     const box = placementBox(props.placement, image);
@@ -47,7 +50,7 @@ export const pathVector: VectorLayer = {
     // Only closed shapes fill; an open line is drawn by its outline.
     const closed = whole.some((subpath) => subpath.closed);
     const fillRule = fillRuleOf(props);
-    const fill = closed ? fillOf(props, w, h) : NO_FILL;
+    const fill = closed ? fillOf(props, w, h, short) : NO_FILL;
     const { under, over } = appearanceMarks(props.appearance, {
       path: whole,
       trace: traceOf(whole),

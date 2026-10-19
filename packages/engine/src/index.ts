@@ -557,6 +557,7 @@ export {
   FIXED_ASPECT_OPTIONS,
   FORMAT_OPTIONS,
 } from './layers/options';
+export { PATTERN_FILL_KEYS } from './layers/pattern-fill';
 export {
   assetRefs,
   hasHeavyLayer,

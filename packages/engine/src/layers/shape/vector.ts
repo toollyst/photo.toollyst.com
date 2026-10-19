@@ -60,7 +60,10 @@ function drawnOutline(
 
 /** A shape as vectors: the outline the canvas draws, its fill and outline. */
 export const shapeVector: VectorLayer = {
-  can: (props, isVector) => brushIsVector(props, isVector ?? (() => false)),
+  // A pattern fill is pixels: the file gets a picture of it.
+  can: (props, isVector) =>
+    props.fillStyle !== 'pattern' &&
+    brushIsVector(props, isVector ?? (() => false)),
   draw(raw, image, _loaded, art) {
     const props = raw as Props;
     const box = placementBox(props.placement, image);
@@ -116,7 +119,7 @@ export const shapeVector: VectorLayer = {
       props.appearance,
       host(whole, true),
     );
-    const fill = fillOf(props, w, h);
+    const fill = fillOf(props, w, h, short);
     return {
       place,
       marks: [

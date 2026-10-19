@@ -2,6 +2,7 @@ import { prop } from '../../schema';
 import { appearanceProp } from '../appearance';
 import { defineLayer } from '../define';
 import { effectsProp, envelopeProps } from '../live-effects';
+import { FILL_STYLE_OPTIONS, patternFillProps } from '../pattern-fill';
 import { outlineProps } from '../stroke';
 import { pathOutline, pathVector } from './vector';
 
@@ -50,11 +51,7 @@ export const path = defineLayer({
     fillStyle: prop.select({
       label: 'Fill type',
       default: 'solid',
-      options: [
-        { value: 'solid', label: 'Color' },
-        { value: 'gradient', label: 'Gradient' },
-        { value: 'radial', label: 'Radial' },
-      ],
+      options: FILL_STYLE_OPTIONS,
     }),
     fill: prop.color({ label: 'Fill', default: '#ffffff', alpha: true }),
     fillEnd: prop.color({
@@ -79,6 +76,7 @@ export const path = defineLayer({
       slider: true,
       visible: gradient,
     }),
+    ...patternFillProps(),
     fillRule: prop.select({
       label: 'Holes',
       hint: 'Where a path crosses itself or one shape sits inside another: Even-odd leaves a hole, Fill all fills it.',

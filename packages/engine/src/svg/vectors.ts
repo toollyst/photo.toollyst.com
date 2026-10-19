@@ -76,7 +76,8 @@ const stopsMarkup = (stops: readonly GradientStop[]) =>
  */
 function paintOf(fill: Fill, ids: SvgIds, attr = 'fill'): Paint {
   if (fill.type === 'none') return NONE;
-  if (fill.type === 'color')
+  // A pattern fill goes in as a picture (its layer is no vector); its color stands in.
+  if (fill.type === 'color' || fill.type === 'pattern')
     return { attrs: attrs({ [attr]: fill.color }), defs: '' };
   const id = ids.next('gradient');
   const stops = stopsMarkup(fill.stops);

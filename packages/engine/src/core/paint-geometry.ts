@@ -1,3 +1,5 @@
+import { PATTERNS, type PatternName } from './pattern';
+
 /*
  * How filled and outlined artwork (shapes, paths) paints, worked out once
  * for every way it is drawn: the canvas (`layers/paint.ts`), SVG
@@ -173,6 +175,20 @@ export type Fill =
       /** The middle, when not at 0, 0. */
       cx?: number;
       cy?: number;
+    }
+  | {
+      type: 'pattern';
+      name: PatternName;
+      /** Where the pattern is, and between. */
+      color: string;
+      background: string;
+      /** How wide one repeat is, in pixels. */
+      side: number;
+      /** Degrees, clockwise, about where a repeat starts. */
+      angle: number;
+      /** Where a repeat starts: the box's top left corner. */
+      x: number;
+      y: number;
     };
 
 /** A layer's fill props, as shapes and paths have them. */
@@ -183,6 +199,11 @@ export type FillProps = {
   /** The colors between the two: none for a two-color gradient. */
   fillStops?: readonly ColorStop[];
   fillAngle: number;
+  /** A pattern fill's: its pattern, background, size (% of `short`) and angle. */
+  fillPattern?: string;
+  fillPatternBackground?: string;
+  fillPatternSize?: number;
+  fillPatternAngle?: number;
 };
 
 /**
@@ -203,8 +224,29 @@ export function gradientLine(w: number, h: number, angle: number) {
   };
 }
 
-/** The fill of a w×h box by its props. */
-export function fillOf(props: FillProps, w: number, h: number): Fill {
+/**
+ * The fill of a w×h box by its props; a pattern's size is a share of
+ * `short`, the picture's shorter side.
+ */
+export function fillOf(
+  props: FillProps,
+  w: number,
+  h: number,
+  short = Math.min(w, h),
+): Fill {
+  if (props.fillStyle === 'pattern') {
+    const name = PATTERNS.find((each) => each === props.fillPattern) ?? 'dots';
+    return {
+      type: 'pattern',
+      name,
+      color: props.fill,
+      background: props.fillPatternBackground ?? 'transparent',
+      side: Math.max(1, (short * (props.fillPatternSize ?? 5)) / 100),
+      angle: props.fillPatternAngle ?? 0,
+      x: -w / 2,
+      y: -h / 2,
+    };
+  }
   if (props.fillStyle === 'gradient') {
     return {
       type: 'linear',

@@ -59,6 +59,50 @@ describe('paint geometry', () => {
       rx: 5,
       ry: 2,
     });
+    // A pattern: its size a share of the picture's shorter side, from the box's corner.
+    expect(
+      fillOf(
+        {
+          ...FILL,
+          fillStyle: 'pattern',
+          fillPattern: 'stripes',
+          fillPatternSize: 10,
+          fillPatternAngle: 45,
+        },
+        10,
+        4,
+        200,
+      ),
+    ).toEqual({
+      type: 'pattern',
+      name: 'stripes',
+      color: '#ff0000',
+      background: 'transparent',
+      side: 20,
+      angle: 45,
+      x: -5,
+      y: -2,
+    });
+    // An unknown pattern falls back to dots.
+    expect(
+      fillOf({ ...FILL, fillStyle: 'pattern', fillPattern: 'nope' }, 10, 10),
+    ).toMatchObject({ name: 'dots' });
+  });
+
+  it('puts a shape or path with a pattern fill into a vector file as a picture', () => {
+    for (const kind of ['shape', 'path']) {
+      const spec = getLayerSpec(kind);
+      const defaults = Object.fromEntries(
+        Object.entries(spec?.props ?? {}).map(([key, schema]) => [
+          key,
+          schema.default,
+        ]),
+      );
+      expect(spec?.vector?.can?.(defaults)).toBe(true);
+      expect(spec?.vector?.can?.({ ...defaults, fillStyle: 'pattern' })).toBe(
+        false,
+      );
+    }
   });
 
   it('keeps stops valid, in place and in their order', () => {

@@ -2,6 +2,7 @@ import { prop } from '../../schema';
 import { appearanceProp } from '../appearance';
 import { defineLayer } from '../define';
 import { effectsProp, envelopeProps } from '../live-effects';
+import { FILL_STYLE_OPTIONS, patternFillProps } from '../pattern-fill';
 import { outlineProps } from '../stroke';
 import { shapeOutline, shapeVector } from './vector';
 
@@ -24,7 +25,7 @@ export const shape = defineLayer({
   kind: 'shape',
   label: 'Shape',
   description:
-    'Draws a shape over the photo: a rectangle, an ellipse, a line, a polygon, a star, an arrow or a speech bubble, filled with a color or a gradient, with a solid, dashed or dotted outline, and arrowheads on a line.',
+    'Draws a shape over the photo: a rectangle, an ellipse, a line, a polygon, a star, an arrow or a speech bubble, filled with a color, a gradient or a pattern, with a solid, dashed or dotted outline, and arrowheads on a line.',
   role: 'pixel',
   content: true,
   vector: shapeVector,
@@ -73,11 +74,7 @@ export const shape = defineLayer({
     fillStyle: prop.select({
       label: 'Fill type',
       default: 'solid',
-      options: [
-        { value: 'solid', label: 'Color' },
-        { value: 'gradient', label: 'Gradient' },
-        { value: 'radial', label: 'Radial' },
-      ],
+      options: FILL_STYLE_OPTIONS,
       visible: filled,
     }),
     fill: prop.color({
@@ -108,6 +105,7 @@ export const shape = defineLayer({
       slider: true,
       visible: gradient,
     }),
+    ...patternFillProps(filled),
     strokeWidth: prop.number({
       of: 'short',
       label: 'Outline',

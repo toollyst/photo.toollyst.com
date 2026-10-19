@@ -2,6 +2,7 @@ import type { Fill, GradientStop } from '../core/paint-geometry';
 import { MITER_LIMIT } from '../core/stroke-style';
 import { paintBrush } from '../render/brush-paint';
 import { createCanvas } from '../render/canvas';
+import { builtInTile, patternPaint } from '../render/pattern';
 import type { EntryPaint } from './appearance';
 import {
   isPlainMix,
@@ -41,7 +42,19 @@ export function fillWith(
   if (fill.type === 'none') return;
   ctx.save();
   if (fill.type === 'color') ctx.fillStyle = fill.color;
-  else if (fill.type === 'linear') {
+  else if (fill.type === 'pattern') {
+    const tile = builtInTile(fill.name, fill.side, fill.color, fill.background);
+    const paint = patternPaint(ctx, tile, {
+      side: fill.side,
+      angle: fill.angle,
+      origin: { x: fill.x, y: fill.y },
+    });
+    if (!paint) {
+      ctx.restore();
+      return;
+    }
+    ctx.fillStyle = paint;
+  } else if (fill.type === 'linear') {
     ctx.fillStyle = withStops(
       ctx.createLinearGradient(fill.x1, fill.y1, fill.x2, fill.y2),
       fill.stops,

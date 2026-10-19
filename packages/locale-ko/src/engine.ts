@@ -952,8 +952,8 @@ export const engine: Messages = {
   'Grid color': '격자 색',
 
   // shape
-  'Draws a shape over the photo: a rectangle, an ellipse, a line, a polygon, a star, an arrow or a speech bubble, filled with a color or a gradient, with a solid, dashed or dotted outline, and arrowheads on a line.':
-    '사진 위에 도형을 그립니다. 사각형, 타원, 선, 다각형, 별, 화살표, 말풍선을 색이나 그라데이션으로 채우고, 실선·파선·점선 윤곽선과 선 끝의 화살촉을 넣습니다.',
+  'Draws a shape over the photo: a rectangle, an ellipse, a line, a polygon, a star, an arrow or a speech bubble, filled with a color, a gradient or a pattern, with a solid, dashed or dotted outline, and arrowheads on a line.':
+    '사진 위에 도형을 그립니다. 사각형, 타원, 선, 다각형, 별, 화살표, 말풍선을 색, 그라데이션, 패턴으로 채우고, 실선·파선·점선 윤곽선과 선 끝의 화살촉을 넣습니다.',
   Line: '선',
   Polygon: '다각형',
   Star: '별',

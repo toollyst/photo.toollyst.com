@@ -161,7 +161,9 @@ export function appearancePaints(
         {
           fill: null,
           stroke:
-            paint.type === 'color' ? stroke : { ...stroke, gradient: paint },
+            paint.type === 'linear' || paint.type === 'radial'
+              ? { ...stroke, gradient: paint }
+              : stroke,
           mix,
         },
       ];

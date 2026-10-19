@@ -440,7 +440,7 @@ export function brushIsVector(
 /** A color a brush paints: a gradient's middle (a brush's artwork paints flat). */
 function flatColor(fill: Fill): string | null {
   if (fill.type === 'none') return null;
-  if (fill.type === 'color') return fill.color;
+  if (fill.type === 'color' || fill.type === 'pattern') return fill.color;
   const middle = [...fill.stops].sort(
     (a, b) => Math.abs(a.at - 0.5) - Math.abs(b.at - 0.5),
   )[0];
