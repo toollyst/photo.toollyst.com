@@ -2,6 +2,7 @@ import { expect, jpegWithExif, photo, test } from '../fixtures';
 import {
   addLayer,
   call,
+  exported,
   openImage,
   photoOf,
   photos,
@@ -259,4 +260,27 @@ test('syncs only white balance to the photos chosen, each its own undo', async (
   expect(textOf(await photoOf(page, c))).not.toContain('layer:adjust');
   await undo(page, b);
   expect(textOf(await photoOf(page, b))).not.toContain('layer:adjust');
+});
+
+test('the exported file carries the title, creator and copyright, never the camera', async ({
+  page,
+}) => {
+  await start(page);
+  await openImage(page, await jpegWithExif(page));
+  await addLayer(page, 'layer:encode', { quality: 92 });
+  await call(page, 'set_metadata', {
+    ...NONE,
+    ids: [String((await photos(page))[0].photoId)],
+    title: 'Evening walk',
+    creator: 'Sangwon',
+    copyright: '© 2026 Sangwon',
+    keywords: ['trip'],
+  });
+  const file = await exported(page);
+  expect(file.mimeType).toBe('image/jpeg');
+  const text = file.bytes.toString('utf8');
+  expect(text).toContain('Evening walk');
+  expect(text).toContain('© 2026 Sangwon');
+  expect(text).toContain('<rdf:li>trip</rdf:li>');
+  expect(file.bytes.includes(Buffer.from('Pixel Test', 'latin1'))).toBe(false);
 });

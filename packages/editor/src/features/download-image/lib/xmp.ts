@@ -1,0 +1,125 @@
+import type { PhotoInfo } from '@photo/doc';
+
+import { crc32 } from '../../../shared/lib/zip';
+
+/*
+ * What the person said about a photo, carried in the file it exports as
+ * Lightroom does: title, caption, creator, copyright and keywords as XMP
+ * (Dublin Core) in a JPEG's APP1 segment or a PNG's iTXt chunk. Only what
+ * they wrote; never the camera, date or place (exports leave those out).
+ * Other formats are saved as they are.
+ */
+
+const escapeXml = (text: string) =>
+  text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+const alt = (name: string, text: string) =>
+  `<dc:${name}><rdf:Alt><rdf:li xml:lang="x-default">${escapeXml(text)}</rdf:li></rdf:Alt></dc:${name}>`;
+
+const list = (name: string, kind: 'Seq' | 'Bag', items: string[]) =>
+  `<dc:${name}><rdf:${kind}>${items
+    .map((item) => `<rdf:li>${escapeXml(item)}</rdf:li>`)
+    .join('')}</rdf:${kind}></dc:${name}>`;
+
+/** The XMP packet for what was said; null when nothing a file carries was. */
+export function xmpPacket(info: PhotoInfo | undefined): string | null {
+  if (!info) return null;
+  const parts = [
+    info.title && alt('title', info.title),
+    info.caption && alt('description', info.caption),
+    info.creator && list('creator', 'Seq', [info.creator]),
+    info.copyright && alt('rights', info.copyright),
+    info.keywords.length > 0 && list('subject', 'Bag', info.keywords),
+  ].filter(Boolean);
+  if (!parts.length) return null;
+  return [
+    '<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>',
+    '<x:xmpmeta xmlns:x="adobe:ns:meta/">',
+    '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">',
+    '<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/">',
+    ...parts,
+    '</rdf:Description></rdf:RDF></x:xmpmeta>',
+    '<?xpacket end="w"?>',
+  ].join('');
+}
+
+const ascii = (text: string) =>
+  Uint8Array.from(text, (char) => char.charCodeAt(0));
+
+/** The longest XMP a JPEG segment holds. */
+const JPEG_ROOM = 65_533 - 29;
+
+async function intoJpeg(
+  bytes: Uint8Array<ArrayBuffer>,
+  packet: Uint8Array<ArrayBuffer>,
+) {
+  if (packet.length > JPEG_ROOM) return null;
+  const head = ascii('http://ns.adobe.com/xap/1.0/\0');
+  const length = 2 + head.length + packet.length;
+  const segment = new Uint8Array([
+    0xff,
+    0xe1,
+    length >> 8,
+    length & 0xff,
+    ...head,
+  ]);
+  // After the JFIF segment when there is one, as cameras write it.
+  let at = 2;
+  if (bytes[2] === 0xff && bytes[3] === 0xe0) {
+    at = 4 + ((bytes[4] << 8) | bytes[5]);
+  }
+  return new Blob(
+    [bytes.subarray(0, at), segment, packet, bytes.subarray(at)],
+    { type: 'image/jpeg' },
+  );
+}
+
+async function intoPng(
+  bytes: Uint8Array<ArrayBuffer>,
+  packet: Uint8Array<ArrayBuffer>,
+) {
+  // Keyword, no compression, no language or translated keyword: then the text.
+  const body = new Uint8Array([
+    ...ascii('iTXtXML:com.adobe.xmp\0'),
+    0,
+    0,
+    0,
+    0,
+    ...packet,
+  ]);
+  const chunk = new Uint8Array(body.length + 8);
+  const view = new DataView(chunk.buffer);
+  view.setUint32(0, body.length - 4);
+  chunk.set(body, 4);
+  view.setUint32(body.length + 4, await crc32(new Blob([body])));
+  // Right after IHDR (8 + 25 bytes), before the pixels.
+  const at = 33;
+  return new Blob([bytes.subarray(0, at), chunk, bytes.subarray(at)], {
+    type: 'image/png',
+  });
+}
+
+/**
+ * The exported file with what was said about the photo in it, where its
+ * format holds XMP (JPEG, PNG); the file as it was otherwise.
+ */
+export async function withInfo(
+  blob: Blob,
+  info: PhotoInfo | undefined,
+): Promise<Blob> {
+  const packet = xmpPacket(info);
+  if (!packet) return blob;
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const xmp = new TextEncoder().encode(packet);
+  const made =
+    bytes[0] === 0xff && bytes[1] === 0xd8
+      ? await intoJpeg(bytes, xmp)
+      : bytes[0] === 0x89 && bytes[1] === 0x50
+        ? await intoPng(bytes, xmp)
+        : null;
+  return made ?? blob;
+}

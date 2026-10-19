@@ -16,7 +16,7 @@ const CRC_TABLE = (() => {
 })();
 
 /** Reads the file a chunk at a time, so a large one is never in memory twice. */
-async function crc32(blob: Blob): Promise<number> {
+export async function crc32(blob: Blob): Promise<number> {
   let c = 0xffffffff;
   const reader = blob.stream().getReader();
   for (;;) {

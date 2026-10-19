@@ -7,6 +7,7 @@ import { saver } from '../../../shared/platform';
 import { psdFile } from './psd';
 import { fileFor, type ImageFormat, type SaveFor } from './save-for';
 import { pieceFileName, tileFileName } from './tiles';
+import { withInfo } from './xmp';
 
 /**
  * A photo's results once edits still settling are computed, so a download
@@ -101,11 +102,10 @@ export async function exportedFile(
     return { blob, name: `${base}.zip` };
   }
   const output = outputOf(latest.photo, latest.results).blob;
-  const blob = await fileFor(
-    latest.photo,
-    output,
-    saveFor,
-    format ?? undefined,
+  // What the person said about it goes in the file (XMP), as Lightroom does.
+  const blob = await withInfo(
+    await fileFor(latest.photo, output, saveFor, format ?? undefined),
+    latest.photo.info,
   );
   return { blob, name: `${base}-output.${extensionFor(blob.type)}` };
 }
