@@ -256,6 +256,8 @@ function shapeJob(
     case 'rect':
     case 'ellipse':
     case 'lasso':
+    case 'linear':
+    case 'radial':
     case 'paint':
     case 'pixels':
       return shape;

@@ -114,24 +114,10 @@ export function reframeValue(
       const end = point(how, line.x2, line.y2);
       return { x1: start.x, y1: start.y, x2: end.x, y2: end.y };
     }
-    case 'strokes': {
-      const scale = lengthScale(how, 'short');
-      return (value as Stroke[]).map((stroke) => {
-        const points: number[] = [];
-        for (let i = 0; i + 1 < stroke.points.length; i += 2) {
-          const moved = point(how, stroke.points[i], stroke.points[i + 1]);
-          points.push(moved.x, moved.y);
-        }
-        return {
-          ...stroke,
-          size: round(stroke.size * scale),
-          points,
-          ...(stroke.from
-            ? { from: point(how, stroke.from.x, stroke.from.y) }
-            : {}),
-        };
-      });
-    }
+    case 'strokes':
+      return reframeStrokes(value as Stroke[], how);
+    case 'area':
+      return value ? reframeArea(value as Area, how) : value;
     case 'appearance':
       // Widths and moves in % of the shorter side; a text's are of its size.
       return spec.of
@@ -206,6 +192,26 @@ export function reframeStep(step: Step, how: Reframe): Step {
   return request;
 }
 
+/** Brush strokes (0–1 points, sizes in % of the shorter side) on their pixels. */
+function reframeStrokes(strokes: Stroke[], how: Reframe): Stroke[] {
+  const scale = lengthScale(how, 'short');
+  return strokes.map((stroke) => {
+    const points: number[] = [];
+    for (let i = 0; i + 1 < stroke.points.length; i += 2) {
+      const moved = point(how, stroke.points[i], stroke.points[i + 1]);
+      points.push(moved.x, moved.y);
+    }
+    return {
+      ...stroke,
+      size: round(stroke.size * scale),
+      points,
+      ...(stroke.from
+        ? { from: point(how, stroke.from.x, stroke.from.y) }
+        : {}),
+    };
+  });
+}
+
 /** A selection's shape after the canvas changes size around it, on its pixels. */
 function reframeShape(shape: AreaShape, how: Reframe): AreaShape {
   switch (shape.kind) {
@@ -217,6 +223,16 @@ function reframeShape(shape: AreaShape, how: Reframe): AreaShape {
         ...shape,
         path: mapPath(shape.path, (p: PathXY) => point(how, p.x, p.y)),
       };
+    case 'radial':
+      return { ...shape, rect: box(how, shape.rect) };
+    case 'paint':
+    case 'quick':
+      return { ...shape, strokes: reframeStrokes(shape.strokes, how) };
+    case 'linear': {
+      const a = point(how, shape.line.x1, shape.line.y1);
+      const b = point(how, shape.line.x2, shape.line.y2);
+      return { ...shape, line: { x1: a.x, y1: a.y, x2: b.x, y2: b.y } };
+    }
     case 'color':
       return { ...shape, ...point(how, shape.x, shape.y) };
     case 'area':

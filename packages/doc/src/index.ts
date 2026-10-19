@@ -329,6 +329,12 @@ export {
   takesEnvelope,
 } from './live-effects';
 export {
+  changeMaskPart,
+  liveMaskFromSelection,
+  liveMaskOf,
+  maskShape,
+} from './live-mask';
+export {
   type Making,
   type MakingStep,
   makingAssets,
