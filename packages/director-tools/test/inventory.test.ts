@@ -27,6 +27,7 @@ import {
   layerSchema,
   layerSpecs,
   MASK_PROPS,
+  PATTERN_FILL_KEYS,
   STYLE_PROPS,
 } from '@photo/engine';
 import { getTool, layerMenu, layerTools } from '@photo/engine-tools';
@@ -822,10 +823,11 @@ describe('every engine layer', () => {
   test('help gives every field of every element', async () => {
     const { help } = await connect(createMemoryWindow());
     // Where a mask is, a layer's style, an outline's ends, corners and
-    // arrowheads, an appearance, live effects and an envelope, a brush:
-    // named on the page, said on help("masks"), help("styles"),
-    // help("strokes"), help("appearance"), help("effects") and
-    // help("brushes") (whose many names the page gives as "brush…").
+    // arrowheads, an appearance, live effects and an envelope, a brush, a
+    // pattern fill: named on the page, said on help("masks"),
+    // help("styles"), help("strokes"), help("appearance"), help("effects"),
+    // help("brushes") and help("patterns") (whose many names the page gives
+    // as "brush…" and "fillPattern…").
     const topics = {
       masks: await help('masks'),
       styles: await help('styles'),
@@ -833,6 +835,7 @@ describe('every engine layer', () => {
       appearance: await help('appearance'),
       effects: await help('effects'),
       brushes: await help('brushes'),
+      patterns: await help('patterns'),
     };
     const EFFECTS = new Set([
       'effects',
@@ -869,14 +872,21 @@ describe('every engine layer', () => {
                 ? 'effects'
                 : BRUSH_KEYS.includes(key)
                   ? 'brushes'
-                  : null;
+                  : PATTERN_FILL_KEYS.includes(key)
+                    ? 'patterns'
+                    : null;
     for (const each of layerTools) {
       const said = await help(each.id);
       expect(said, each.id).toContain(`${each.id} — `);
       for (const key of Object.keys(toolFields(each))) {
         const topic = topicOf(key);
         if (topic) {
-          const named = topic === 'brushes' ? 'brush…' : `\\b${key}\\b`;
+          const named =
+            topic === 'brushes'
+              ? 'brush…'
+              : topic === 'patterns'
+                ? 'fillPattern…'
+                : `\\b${key}\\b`;
           expect(said, `${each.id}.${key}`).toMatch(
             new RegExp(`${named}[^\\n]*help\\("${topic}"\\)`),
           );

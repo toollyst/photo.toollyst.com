@@ -16,6 +16,7 @@ import {
   DASH_KEYS,
   getLayerSpec,
   MASK_PROPS,
+  PATTERN_FILL_KEYS,
   STYLE_PROPS,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -120,6 +121,14 @@ const FOLDS: Fold[] = [
     what: 'the outline’s brush',
     intro:
       'A shape’s or path’s outline (strokeWidth > 0, its width the brush’s size) drawn with a brush: brushType "calligraphic" (an oval nib), "scatter" (copies of a layer), "art" (a layer bent along it), "pattern" (a layer’s tiles along it, corner, start and end tiles), "bristle" (paint). brushArt and the tiles are a layer’s stepId or groupId, usually a hidden one: edit it and every brushed outline follows. pathOps "expand" or "outline_stroke" bakes it into paths:',
+  },
+  {
+    topic: 'patterns',
+    keys: [...PATTERN_FILL_KEYS],
+    names: 'fillPattern…',
+    what: 'a pattern fill',
+    intro:
+      'A shape or closed path filled with a pattern (Illustrator’s pattern swatch): fillStyle "pattern", fill its color, then:',
   },
 ];
 
@@ -272,6 +281,10 @@ async function topicHelp(
     case 'brush':
     case 'brushes':
       return foldHelp(FOLDS[5]);
+    // Not "pattern": that is the pattern fill layer's page.
+    case 'patterns':
+    case 'pattern-fills':
+      return foldHelp(FOLDS[6]);
     case 'face':
     case 'faces':
       return `${FACE_WORDS}\nThe face layer's values: help("layer:face").`;
