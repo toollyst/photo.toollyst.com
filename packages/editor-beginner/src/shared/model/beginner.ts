@@ -21,7 +21,7 @@ type BeginnerState = {
   panel: PhotoPanel | null;
   /** Strokes painted over what should go, before Done. */
   erase: Stroke[];
-  /** Every setting of the selected layer, in a drawer. */
+  /** Every setting of the selected layer, open beside its bar. */
   settings: boolean;
   /** Painting on the selected paint layer with the brush. */
   painting: boolean;

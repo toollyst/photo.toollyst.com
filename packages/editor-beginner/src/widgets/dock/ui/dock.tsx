@@ -255,6 +255,7 @@ export function Dock({
   return (
     <GlassBar
       label={t('Tools')}
+      data-dock
       className={cn('h-[54px] gap-1 rounded-2xl px-2', className)}
     >
       {GROUPS.map((group, index) => (

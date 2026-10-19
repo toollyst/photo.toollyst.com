@@ -4,6 +4,8 @@
 // @photo/editor's public API, knows no other panel, and the distribution
 // registers it (`beginnerPanel`, in the studio's `editor` place).
 
+// Its parts, each on its own.
+export { AllSettingsSheet, SettingsBeside } from './features/all-settings';
 // The bars beside the selection: each kind of thing has one, and more can
 // be registered with these.
 export { boardBar } from './features/board-bar';
@@ -29,9 +31,7 @@ export {
   layerBars,
   registerLayerBars,
 } from './shared/lib/layer-bars';
-// Its parts, each on its own.
 export { AddSheet } from './widgets/add-sheet';
-export { AllSettings } from './widgets/all-settings';
 export { BeginnerStage } from './widgets/beginner-stage';
 export { Dock } from './widgets/dock';
 export { ExportButton } from './widgets/export-sheet';

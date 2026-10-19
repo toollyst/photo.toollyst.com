@@ -1,11 +1,9 @@
 'use client';
 
 import { cn, useLayerShortcuts, usePhotoStore } from '@photo/editor';
-
+import { AllSettingsSheet } from '../../../features/all-settings';
 import { useZoomKeys, ZoomBar } from '../../../features/view-zoom';
-
 import { AddSheet } from '../../../widgets/add-sheet';
-import { AllSettings } from '../../../widgets/all-settings';
 import { BeginnerStage } from '../../../widgets/beginner-stage';
 import { Dock, DockBar } from '../../../widgets/dock';
 import { ExportButton } from '../../../widgets/export-sheet';
@@ -90,7 +88,7 @@ export function BeginnerEditor({
         />
         <AddSheet photoId={photoId} />
       </div>
-      <AllSettings photo={photo} />
+      <AllSettingsSheet photo={photo} />
     </div>
   );
 }

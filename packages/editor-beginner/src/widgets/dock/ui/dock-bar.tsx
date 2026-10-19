@@ -2,6 +2,7 @@
 
 import { cn, type Photo, useIsPhone } from '@photo/editor';
 
+import { SettingsBeside } from '../../../features/all-settings';
 import { barTarget, layerBarFor } from '../../../shared/lib/layer-bars';
 import { useBeginner } from '../../../shared/model/beginner';
 
@@ -28,7 +29,7 @@ export function DockBar({
     <div
       data-bar={bar.id}
       className={cn(
-        'w-max max-w-[calc(100%-32px)] animate-in fade-in-0 slide-in-from-bottom-2 duration-300 ease-spring motion-reduce:animate-none',
+        'relative w-max max-w-[calc(100%-32px)] animate-in fade-in-0 slide-in-from-bottom-2 duration-300 ease-spring motion-reduce:animate-none',
         // The bar takes the row, and slides sideways when it holds more.
         phone &&
           '[&>*]:w-full [&>*]:max-w-full [&>*]:overflow-x-auto [&>*]:scrollbar-none [&>[role=toolbar]>*]:shrink-0',
@@ -36,6 +37,7 @@ export function DockBar({
       )}
     >
       <bar.Bar photo={photo} step={target} />
+      <SettingsBeside photo={photo} at="above" />
     </div>
   );
 }

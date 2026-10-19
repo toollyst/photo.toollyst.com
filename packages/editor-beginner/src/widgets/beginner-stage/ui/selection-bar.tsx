@@ -11,6 +11,7 @@ import {
 import type { Rect } from '@photo/engine';
 import { useLayoutEffect, useRef, useState } from 'react';
 
+import { SettingsBeside } from '../../../features/all-settings';
 import { barTarget, layerBarFor } from '../../../shared/lib/layer-bars';
 
 /** Below the item when there is room under it, else above it. */
@@ -117,16 +118,32 @@ export function SelectionBar({
           top: `calc(${box.y * 100}% - 14px)`,
           transform: 'translate(-50%, -100%)',
         };
+  const item = box ?? { x: 0, y: 0, width: 1, height: 1 };
   return (
-    <div
-      ref={ref}
-      data-bar={bar.id}
-      // Over the handles; its own presses stay its own.
-      className="absolute z-20 w-max max-w-[calc(100vw-32px)]"
-      style={{ ...style, marginLeft: shift }}
-      onPointerDown={(event) => event.stopPropagation()}
-    >
-      <bar.Bar photo={photo} step={target} />
-    </div>
+    <>
+      <div
+        ref={ref}
+        data-bar={bar.id}
+        // Over the handles; its own presses stay its own.
+        className="absolute z-20 w-max max-w-[calc(100vw-32px)]"
+        style={{ ...style, marginLeft: shift }}
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        <bar.Bar photo={photo} step={target} />
+      </div>
+      {/* The item's place on the photo: All settings opens beside it. */}
+      <div
+        className="pointer-events-none absolute z-20"
+        style={{
+          left: `${item.x * 100}%`,
+          top: `${item.y * 100}%`,
+          width: `${item.width * 100}%`,
+          height: `${item.height * 100}%`,
+        }}
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        <SettingsBeside photo={photo} at="item" />
+      </div>
+    </>
   );
 }

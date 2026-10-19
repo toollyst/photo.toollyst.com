@@ -17,7 +17,7 @@ test('labels stay on one line at the narrowest window', async ({ page }) => {
   await openWithPicker(page, [photo(LONG_NAME, 640, 400)]);
   await everyPartOfTheEditor(page, check);
 
-  // All settings of a text, in its drawer.
+  // All settings of a text, beside its bar.
   await page.keyboard.press('t');
   await ui(page).selectionBar.getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'All settings' }).click();

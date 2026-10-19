@@ -16,7 +16,8 @@ import {
 /*
  * The Beginner editor (designs 11–15): the photo on its dot grid, the
  * layer stack, the dock and what rises over it (Adjust, Crop), the
- * bar beside the selection, and the Add, Export and All settings sheets.
+ * bar beside the selection, the Add and Export sheets, and All settings
+ * in place beside the item.
  */
 
 type Row = {
@@ -358,21 +359,44 @@ test('Export saves the format and size picked, and a project file', async ({
   expect(project.suggestedFilename()).toMatch(/\.toollyst$/);
 });
 
-test('All settings shows every setting of the selection in a drawer', async ({
+test('All settings opens in place, beside the item, the photo still in view', async ({
   page,
 }) => {
-  const { selectionBar } = ui(page);
+  const { selectionBar, dock } = ui(page);
   await page.keyboard.press('t');
   await selectionBar.getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'All settings' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Text' });
-  await expect(drawer).toBeVisible();
-  await expect(
-    drawer.getByText('Every setting of what is selected.'),
-  ).toBeVisible();
+  const panel = page.getByRole('dialog', { name: 'Text' });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('textbox').first()).toBeVisible();
+  const overlaps = (
+    a: { x: number; y: number; width: number; height: number },
+    b: { x: number; y: number; width: number; height: number },
+  ) =>
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height;
+  // Once it has settled (it opens with a short zoom).
+  await expect.poll(async () => (await panel.boundingBox())?.width).toBe(360);
+  const [box, bar, tools] = await Promise.all([
+    panel.boundingBox(),
+    selectionBar.boundingBox(),
+    dock.boundingBox(),
+  ]);
+  const view = page.viewportSize();
+  if (!box || !bar || !tools || !view) throw new Error('not laid out');
+  // Beside the item: the bar and the dock stay clear, all of it on screen.
+  expect(overlaps(box, bar)).toBe(false);
+  expect(box.y + box.height).toBeLessThanOrEqual(tools.y);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+  expect(box.height).toBeGreaterThan(300);
+  // Nothing dims the editor: no modal backdrop.
+  await expect(page.locator('[data-slot="sheet-overlay"]')).toHaveCount(0);
   await expectNoCutText(page, 'All settings');
   await page.keyboard.press('Escape');
-  await expect(drawer).toBeHidden();
+  await expect(panel).toBeHidden();
 });
 
 test('a pasted picture goes on the photo as a layer of its own', async ({

@@ -14,13 +14,15 @@ export function GlassBar({
   label,
   className,
   children,
-}: {
+  ...props
+}: Omit<ComponentProps<'div'>, 'role' | 'aria-label'> & {
   label: string;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <div
+      {...props}
       role="toolbar"
       aria-label={label}
       className={cn(

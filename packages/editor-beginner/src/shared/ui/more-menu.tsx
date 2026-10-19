@@ -168,7 +168,7 @@ function MoreSheet({ photo, step }: { photo: Photo; step: Step | null }) {
 /**
  * The bar's ⋯: line the item up on the photo, move it up or down the
  * stack, duplicate or delete it (the layer keys' own actions, on the
- * selection), and every setting in a drawer. On a phone, in a sheet.
+ * selection), and every setting beside the bar. On a phone, in a sheet.
  */
 export function MoreMenu({ photo, step }: { photo: Photo; step: Step | null }) {
   const t = useT();

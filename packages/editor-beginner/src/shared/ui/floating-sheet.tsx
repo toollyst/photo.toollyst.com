@@ -3,7 +3,14 @@
 import { cn, useT } from '@photo/editor';
 import { IconButton } from '@photo/ui-fields';
 import { XIcon } from 'lucide-react';
-import { type ReactNode, useEffect, useEffectEvent, useRef } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useEffectEvent,
+  useRef,
+} from 'react';
 
 import { GLASS } from './glass';
 
@@ -17,16 +24,27 @@ export function FloatingSheet({
   open,
   onClose,
   className,
+  style,
+  ref: outer,
   children,
 }: {
   title: string;
   open: boolean;
   onClose: () => void;
   className?: string;
+  /** Where it is, when that is measured (`className` for the rest). */
+  style?: CSSProperties;
+  ref?: Ref<HTMLElement | null>;
   children: ReactNode;
 }) {
   const t = useT();
-  const ref = useRef<HTMLElement>(null);
+  const ref = useRef<HTMLElement | null>(null);
+  // Its own (for the focus), and the one it is given (to measure it).
+  const setRef = (node: HTMLElement | null) => {
+    ref.current = node;
+    if (typeof outer === 'function') outer(node);
+    else if (outer) outer.current = node;
+  };
   const close = useEffectEvent(onClose);
 
   useEffect(() => {
@@ -49,10 +67,11 @@ export function FloatingSheet({
   if (!open) return null;
   return (
     <section
-      ref={ref}
+      ref={setRef}
       tabIndex={-1}
       role="dialog"
       aria-label={title}
+      style={style}
       className={cn(
         GLASS,
         'absolute left-1/2 z-30 flex max-w-[calc(100%-32px)] -translate-x-1/2 flex-col gap-3 rounded-2xl p-4 text-foreground outline-none',
