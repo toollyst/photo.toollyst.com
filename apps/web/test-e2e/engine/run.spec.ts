@@ -201,9 +201,8 @@ test('an agent sees a few tools, and finds and does the rest with help and run',
     'help',
   ]);
   const index = await callTool(page, 'help', { topic: null }, 'ask');
-  expect(index.text).toContain(
-    'addLayer({ photoId?, toolId, values?, layerId? })',
-  );
+  expect(index.text).toContain('addLayer*({ toolId, values?, layerId? })');
+  expect(index.text).toContain('* also takes photoId?');
   const fields = await callTool(page, 'help', { topic: 'layer:blur' }, 'ask');
   expect(fields.text).toContain('radius?: number');
 

@@ -30,6 +30,7 @@ test('a dragged shape lands on a guide near it, the guide shown while it moves',
       ids: null,
       grid: null,
       settings: null,
+      perspective: null,
     },
     'auto',
   );
