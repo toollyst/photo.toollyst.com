@@ -5,7 +5,7 @@ import type { AssetPart } from '../../../shared/lib/asset-part';
 
 /*
  * Assets: pixels kept apart from the steps (what merging or rasterizing
- * layers made), by id. A step holds only the id, so undo, recipes and the
+ * layers made), by id. A step holds only the id, so undo and the
  * document stay small; the files live here while photos use them, go to the
  * render worker as they arrive, and are kept with a photo when it is saved
  * (history, project files). An id always means the same pixels: assets are

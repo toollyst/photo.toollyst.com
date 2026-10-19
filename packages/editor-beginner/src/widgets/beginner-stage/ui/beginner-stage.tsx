@@ -6,7 +6,6 @@ import {
   ImageStage,
   type Photo,
   ProposalPreview,
-  ReplayPicture,
   StageHandles,
   shortenMiddle,
   useNudgeKeys,
@@ -172,12 +171,8 @@ export function BeginnerStage({
             />
           )}
           {popped ? null : <SelectionBar photo={photo} edit={edit} />}
-          {/* What an agent proposes, and a sample's step being replayed. */}
+          {/* What an agent proposes. */}
           <ProposalPreview
-            photoId={photo.id}
-            pictureClassName="absolute inset-0"
-          />
-          <ReplayPicture
             photoId={photo.id}
             pictureClassName="absolute inset-0"
           />

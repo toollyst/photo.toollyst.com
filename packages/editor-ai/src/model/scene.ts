@@ -1,10 +1,5 @@
 import type { RunNarrator } from '@photo/director-tools';
-import {
-  noteAsked,
-  noteEditedBy,
-  usePhotoStore,
-  useProposalStore,
-} from '@photo/editor';
+import { noteEditedBy, usePhotoStore, useProposalStore } from '@photo/editor';
 import { toast } from '@photo/ui/components/toast';
 import type { SceneStep } from '@photo/ui-scene';
 import { create } from 'zustand';
@@ -258,8 +253,7 @@ export const lastEdit = (photoId: string) =>
   usePhotoStore.getState().undoStack[photoId]?.at(-1);
 
 /**
- * Marks the photo's last edit as the agent's, with what it said and the
- * person's request: a sample saved from it shows how the AI made it. Only
+ * Marks the photo's last edit as the agent's, with what it said. Only
  * when an edit went in since `before` (the last entry then): one that
  * changed nothing leaves the person's own edit as it was.
  */
@@ -274,7 +268,6 @@ export function noteAgentEdit(
     by,
     ...(turn?.say ? { say: turn.say } : {}),
   });
-  if (turn?.asked) noteAsked(photoId, turn.asked);
   // Recent says so: "Edited with Claude".
   noteEditedBy(photoId, by);
 }

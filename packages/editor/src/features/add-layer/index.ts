@@ -1,7 +1,4 @@
-export {
-  addLayer,
-  addLayerPreset,
-} from './lib/add-layer';
+export { addLayer } from './lib/add-layer';
 export {
   continuePath,
   drawPath,

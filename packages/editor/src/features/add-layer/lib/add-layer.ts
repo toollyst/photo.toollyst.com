@@ -1,5 +1,5 @@
 import { addLayer as layerEdit } from '@photo/doc';
-import type { LayerChoice, LayerPreset } from '@photo/engine-tools';
+import type { LayerChoice } from '@photo/engine-tools';
 import { type Photo, usePhotoStore } from '../../../entities/photo';
 
 /**
@@ -20,9 +20,3 @@ export function addLayer(
       ) ?? null
   );
 }
-
-/** A ready-made layer, everything on it set up, above the selection. */
-export const addLayerPreset = (photo: Photo, preset: LayerPreset) =>
-  usePhotoStore
-    .getState()
-    .addBoard(photo.id, preset.name, preset.items, preset.values);

@@ -1,9 +1,9 @@
 import { boardBar } from '../../../features/board-bar';
+import { effectBar } from '../../../features/effect-bar';
 import { paintBar } from '../../../features/paint-bar';
 import { photoBar } from '../../../features/photo-bar';
 import { shapeBar } from '../../../features/shape-bar';
 import { textBar } from '../../../features/text-bar';
-import { toolBar } from '../../../features/tool-bar';
 import {
   type LayerBarDefinition,
   layerBars,
@@ -12,7 +12,7 @@ import {
 
 /**
  * The Beginner editor's bars, the first that takes the selection shown: the
- * photo's, text, shapes, paint and a layer, then any tool. A distribution
+ * photo's, text, shapes, paint and a layer, then any other layer. A distribution
  * that adds its own registers them with these (`registerLayerBars`).
  */
 export const BEGINNER_BARS: readonly LayerBarDefinition[] = [
@@ -21,7 +21,7 @@ export const BEGINNER_BARS: readonly LayerBarDefinition[] = [
   shapeBar,
   paintBar,
   boardBar,
-  toolBar,
+  effectBar,
 ];
 
 // These bars, unless the distribution registered its own first; one that

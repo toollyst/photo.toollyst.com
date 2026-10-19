@@ -49,8 +49,8 @@ export const layerBarFor = (
 
 /**
  * What the selection's bar works on, or `undefined` when there is no bar
- * (nothing selected). The photo (the bottom layer) and a look on it are the
- * photo; a layer with one thing on it is that thing, as people see it.
+ * (nothing selected). The photo is the bottom layer; a layer with one thing
+ * on it is that thing, as people see it.
  */
 export function barTarget(photo: PhotoDocument): BarTarget | undefined {
   const { selection } = photo;
@@ -58,13 +58,11 @@ export function barTarget(photo: PhotoDocument): BarTarget | undefined {
   if (selection.kind === 'output') return undefined;
   if (selection.kind === 'group') {
     const group = photo.groups[selection.groupId];
-    if (group?.quick) return null;
     if (!group?.board) return undefined;
     return single(photo, group.id) ?? boardStep(photo, group.id);
   }
   const step = photo.steps.find((each) => each.id === selection.stepId);
   if (!step) return undefined;
-  if (step.groupId && photo.groups[step.groupId]?.quick) return null;
   if (step.toolId === BOARD_TOOL && step.groupId) {
     return single(photo, step.groupId) ?? step;
   }

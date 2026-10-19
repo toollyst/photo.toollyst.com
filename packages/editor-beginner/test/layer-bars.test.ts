@@ -1,7 +1,6 @@
 import {
   addBoard,
   addLayer,
-  applySteps,
   BOARD_TOOL,
   type Edit,
   type PhotoDocument,
@@ -86,22 +85,6 @@ describe('what the bar works on', () => {
         selection: { kind: 'step', stepId: own?.id ?? '' },
       }),
     ).toBe(own);
-  });
-
-  test('a look on the photo is the photo', () => {
-    const looked = after(
-      EMPTY,
-      applySteps(EMPTY, {
-        steps: [{ toolId: 'black-and-white', values: {} }],
-        label: 'Look',
-        group: { name: 'Look', presetId: 'look', quick: true },
-        others: [],
-      }),
-    );
-    const group = Object.values(looked.groups)[0];
-    expect(
-      barTarget({ ...looked, selection: { kind: 'group', groupId: group.id } }),
-    ).toBe(null);
   });
 });
 

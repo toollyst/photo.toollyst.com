@@ -46,14 +46,14 @@ export const renderForAgent: RenderDeps['render'] = async ({
   const small = await renderSteps(`look:${runs}:small`, full, [
     // A part of it: cut out at full size, so it shows in more detail.
     ...(region
-      ? [{ toolId: 'crop-image', values: { aspect: 'free', area: region } }]
+      ? [{ toolId: 'layer:crop', values: { aspect: 'free', area: region } }]
       : []),
     {
-      toolId: 'resize-image',
+      toolId: 'layer:resize',
       values: { mode: 'longest', longest: longestSide, enlarge: false },
     },
     {
-      toolId: 'convert-image',
+      toolId: 'layer:encode',
       values: { format: 'image/webp', quality: 80 },
     },
   ]);

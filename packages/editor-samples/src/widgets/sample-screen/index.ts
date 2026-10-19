@@ -1,1 +1,0 @@
-export { samplePanel } from './panel';

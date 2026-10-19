@@ -58,6 +58,3 @@ export const desktopAppPanel = definePanel({
   icon: LaptopIcon,
   places: { 'home-hero': WebHomeHero },
 });
-
-/** A sample's "Make one with my photo" on the web: the Mac app's page. */
-export const DESKTOP_APP_PATH = DESKTOP_PATH;

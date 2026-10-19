@@ -69,7 +69,7 @@ export type Host = {
    */
   asksBeforeClosing?: boolean;
   /**
-   * Where our images are (samples): the pinned CDN tag when not given. In
+   * Where our own images are: the pinned CDN tag when not given. In
    * development, the assets checkout, so what isn't published yet shows.
    */
   assets?: string;

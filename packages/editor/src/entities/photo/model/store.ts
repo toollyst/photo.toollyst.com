@@ -1,7 +1,5 @@
 import {
   addBoard,
-  appendTool,
-  applySteps,
   cloneGroup,
   copySteps,
   duplicate,
@@ -10,18 +8,14 @@ import {
   editStepProps,
   groupIntoBoard,
   insertStep,
-  type Making,
-  makingAssets,
   moveGroup,
   moveGroupTo,
   moveStep,
-  photoFields,
   removeGroup,
   removeStep,
   renameGroup,
   sameArea,
   sameSteps,
-  setGroupStrength,
   settle,
   stepAssets,
   stepRefs,
@@ -32,13 +26,7 @@ import {
   updateStepValues,
   validSelection,
 } from '@photo/doc';
-import type {
-  DocumentReport,
-  FormValues,
-  Knobs,
-  PresetStep,
-} from '@photo/engine';
-import { getTool } from '@photo/engine-tools';
+import type { DocumentReport, FormValues } from '@photo/engine';
 import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '../../../shared/lib/image';
 
@@ -54,7 +42,6 @@ import type {
   PipelineSnapshot,
   Selection,
   Step,
-  StepGroup,
   StepPreview,
   StepResult,
 } from './types';
@@ -66,18 +53,6 @@ const MERGE_WINDOW_MS = 1500;
 const EDIT_DELAY_MS = 16;
 /** After an edit stops for this long, the photo is computed at full size. */
 const EDIT_SETTLE_MS = 250;
-
-/** A tool to add to every photo opened while it is set, e.g. from a tool page. */
-type PendingTool = {
-  toolId: string;
-  values?: FormValues;
-  /** The fields the step's bar shows, when not the tool's own. */
-  knobs?: Knobs;
-  /** Puts the step in a group of its own, e.g. a look. */
-  group?: Pick<StepGroup, 'name' | 'presetId' | 'quick'>;
-  /** Runs right after the step is added, with the photos that got it. */
-  onApplied?: (photoIds: string[]) => void;
-};
 
 type PhotoState = {
   photos: Record<string, Photo>;
@@ -93,9 +68,6 @@ type PhotoState = {
   status: Record<string, string>;
   undoStack: Record<string, HistoryEntry[]>;
   redoStack: Record<string, HistoryEntry[]>;
-  /** How a photo opened from a sample was made, for its replay. */
-  makings: Record<string, Making>;
-  pendingTool: PendingTool | null;
 };
 
 type PhotoActions = {
@@ -110,13 +82,8 @@ type PhotoActions = {
     photoId: string,
     make: (photo: Photo, others: string[]) => Edit<Result> | null,
   ) => Result | undefined;
-  /** Opened photos (`open`, the default) also get the pending tool, if any. */
+  /** Adds photos; `open` (the default) shows the last one. */
   addPhotos: (photos: Photo[], options?: { open?: boolean }) => void;
-  /** Sets or clears (`null`) the tool added to photos as they are opened. */
-  setPendingTool: (
-    toolId: string | null,
-    options?: Omit<PendingTool, 'toolId'>,
-  ) => void;
   removePhoto: (photoId: string) => void;
   /** Names a photo: its tab, its row and the files it saves. */
   renamePhoto: (photoId: string, name: string) => void;
@@ -144,22 +111,6 @@ type PhotoActions = {
     values?: FormValues,
   ) => string | null;
   /**
-   * Adds several steps at once, e.g. a preset, after the selected step (or at
-   * the end). One undo removes them all. Unknown tools are skipped. A look
-   * (`group.quick`) replaces the photo's look, in its place, or goes last,
-   * and leaves the output selected. `under` puts them right on the
-   * photo, under every layer (doc's `applySteps`).
-   */
-  applySteps: (
-    photoId: string,
-    steps: PresetStep[],
-    label: string,
-    options?: {
-      group?: Pick<StepGroup, 'name' | 'presetId' | 'quick' | 'strength'>;
-      under?: boolean;
-    },
-  ) => void;
-  /**
    * Gives other photos a copy of this photo's steps, replacing theirs. Each
    * photo can undo it. Steps that combine photos (collages) stay put. Returns
    * the ids of the photos that got the steps.
@@ -167,12 +118,6 @@ type PhotoActions = {
   copySteps: (fromId: string, toIds: string[]) => string[];
   /** Resolves once the photo's output is up to date, running its steps if needed. */
   computePhoto: (photoId: string) => Promise<void>;
-  /** How much of its look a group gives, 0–100, e.g. a look's Strength. */
-  setGroupStrength: (
-    photoId: string,
-    groupId: string,
-    strength: number,
-  ) => void;
   /** Bypasses or turns on every step of a group. */
   toggleGroup: (photoId: string, groupId: string) => void;
   /** Names a group, e.g. a layer. Typing in a row merges into one undo. */
@@ -181,7 +126,7 @@ type PhotoActions = {
   removeGroup: (photoId: string, groupId: string) => void;
   /**
    * Keeps the steps and drops the group around them. A layer's things go
-   * where the layer was (in its recipe, if it was in one); its own step goes.
+   * where the layer was; its own step goes.
    */
   ungroup: (photoId: string, groupId: string) => void;
   /**
@@ -191,7 +136,7 @@ type PhotoActions = {
   groupIntoBoard: (photoId: string, stepIds: string[], name: string) => void;
   /**
    * Gives another photo a copy of a group as it is now, its layers and
-   * settings included. A look replaces that photo's own.
+   * settings included.
    */
   cloneGroup: (fromId: string, groupId: string, toId: string) => void;
   /** A copy of a step, or of a whole group, right above it (⌘J). */
@@ -227,15 +172,13 @@ type PhotoActions = {
   moveStep: (photoId: string, from: number, to: number) => void;
   removeStep: (photoId: string, index: number) => void;
   toggleStep: (photoId: string, index: number) => void;
-  /** Locks or unlocks a step, or a whole group (a layer, a recipe). */
+  /** Locks or unlocks a step, or a whole group (a layer). */
   toggleLock: (
     photoId: string,
     target: { stepId: string } | { groupId: string },
   ) => void;
   /** Notes who made the photo's last edit (an agent's tool and words). */
   noteLastEdit: (photoId: string, note: EditNote) => void;
-  /** Keeps how the photo was made (a sample's); its assets stay while it is open. */
-  keepMaking: (photoId: string, making: Making) => void;
   /** Returns the label of what was undone. */
   undo: (photoId: string) => string | null;
   redo: (photoId: string) => string | null;
@@ -285,7 +228,6 @@ function assetsOf(state: PhotoState, photoId: string): Set<string> {
     ...(state.undoStack[photoId] ?? []),
     ...(state.redoStack[photoId] ?? []),
   ];
-  const making = state.makings[photoId];
   return new Set([
     ...stepAssets([
       ...(photo?.steps ?? []),
@@ -294,7 +236,6 @@ function assetsOf(state: PhotoState, photoId: string): Set<string> {
         ...entry.after.steps,
       ]),
     ]),
-    ...(making ? makingAssets(making) : []),
   ]);
 }
 
@@ -495,70 +436,20 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     status: {},
     undoStack: {},
     redoStack: {},
-    makings: {},
-    pendingTool: null,
 
     edit,
 
     addPhotos: (list, { open = true } = {}) => {
       if (!list.length) return;
       const ids = list.map((photo) => photo.id);
-      // Read in the same tick as the photos arrive: the page that set it may
-      // unmount as soon as a photo opens.
-      const pending = open ? get().pendingTool : null;
-      const tool = pending ? getTool(pending.toolId) : undefined;
-      // A tool that combines photos goes on the first one only, with the rest
-      // of the batch (then other open photos) filled in, in the order they
-      // came: the pages of a PDF, the spots of a collage.
-      const combines = tool ? photoFields(tool).length > 0 : false;
-      const target = combines ? ids[0] : ids[ids.length - 1];
-      const others = [
-        ...ids.filter((id) => id !== target),
-        ...get().order.filter((id) => !ids.includes(id)),
-      ];
-      const now = Date.now();
+      const target = ids[ids.length - 1];
       for (const photo of list) {
         if (!get().photos[photo.id]) noteOpened(photo.id, photo.updatedAt);
       }
-      const entries: Record<string, HistoryEntry> = {};
-      const added = list.map((photo) => {
-        if (!pending || !tool || (combines && photo.id !== target)) {
-          return photo;
-        }
-        // A tool with companions comes as a group, if not in one already.
-        const made = appendTool(photo, {
-          toolId: tool.id,
-          values: pending.values,
-          knobs: pending.knobs,
-          group: pending.group,
-          others,
-        });
-        if (!made) return photo;
-        const updated: Photo = {
-          ...photo,
-          steps: made.steps,
-          ...(made.groups ? { groups: made.groups } : {}),
-          selection: made.selection,
-        };
-        entries[photo.id] = {
-          label: made.label,
-          before: snapshotOf(photo),
-          after: snapshotOf(updated),
-          at: now,
-        };
-        return updated;
-      });
       set((state) => {
         const photos = { ...state.photos };
-        const undoStack = { ...state.undoStack };
-        for (const photo of added) {
-          photos[photo.id] = photo;
-          const entry = entries[photo.id];
-          if (entry)
-            undoStack[photo.id] = [...(undoStack[photo.id] ?? []), entry];
-        }
+        for (const photo of list) photos[photo.id] = photo;
         return {
-          undoStack,
           photos,
           order: [
             ...state.order,
@@ -570,12 +461,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           activeId: open ? target : state.activeId,
         };
       });
-      if (tool) pending?.onApplied?.(combines ? [target] : ids);
       if (open) ensureComputed(target);
     },
-
-    setPendingTool: (toolId, options) =>
-      set({ pendingTool: toolId ? { toolId, ...options } : null }),
 
     removePhoto: (photoId) => {
       const { photos, results } = get();
@@ -600,7 +487,6 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           status: omit(state.status, photoId),
           undoStack: omit(state.undoStack, photoId),
           redoStack: omit(state.redoStack, photoId),
-          makings: omit(state.makings, photoId),
         };
       });
       // Its assets go, unless another photo uses them too (a copy of it).
@@ -683,18 +569,6 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
         addBoard(photo, { name, values, contents, others: othersOf(photoId) }),
       ) ?? null,
 
-    applySteps: (photoId, steps, label, options = {}) => {
-      edit(photoId, (photo) =>
-        applySteps(photo, {
-          steps,
-          label,
-          group: options.group,
-          under: options.under,
-          others: othersOf(photoId),
-        }),
-      );
-    },
-
     copySteps: (fromId, toIds) => {
       const from = get().photos[fromId];
       if (!from) return [];
@@ -708,10 +582,6 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     },
 
     computePhoto: (photoId) => computeWithRefs(photoId, new Set()),
-
-    setGroupStrength: (photoId, groupId, strength) => {
-      edit(photoId, (photo) => setGroupStrength(photo, groupId, strength));
-    },
 
     renameGroup: (photoId, groupId, name) => {
       edit(photoId, (photo) => renameGroup(photo, groupId, name));
@@ -796,8 +666,6 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
           },
         };
       }),
-    keepMaking: (photoId, making) =>
-      set((state) => ({ makings: { ...state.makings, [photoId]: making } })),
     undo: (photoId) => travel(photoId, 'undo'),
     redo: (photoId) => travel(photoId, 'redo'),
 

@@ -26,5 +26,4 @@ export {
 } from './model/open-svg';
 export { openWork } from './model/open-work';
 export { FileDropArea } from './ui/file-drop-area';
-export { PhotoDropzone } from './ui/photo-dropzone';
 export { PickAgainDialog } from './ui/pick-again-dialog';

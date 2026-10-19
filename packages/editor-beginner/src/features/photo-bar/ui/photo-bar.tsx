@@ -10,7 +10,6 @@ import {
   usePhotoStore,
   useT,
 } from '@photo/editor';
-import { Image } from '@photo/editor/host';
 import { Button } from '@photo/ui/components/button';
 import { Slider } from '@photo/ui/components/slider';
 import {
@@ -23,11 +22,11 @@ import {
 import { defineLayerBar } from '../../../shared/lib/layer-bars';
 import {
   ensurePhotoStep,
-  isPhotoTool,
+  isPhotoLayer,
   openPhotoPanel,
   openPop,
-  PHOTO_TOOLS,
-} from '../../../shared/lib/photo-tools';
+  PHOTO_LAYERS,
+} from '../../../shared/lib/photo-layers';
 import {
   type DockPop,
   type PhotoPanel,
@@ -37,7 +36,7 @@ import { BarChip, GLASS, GlassBar } from '../../../shared/ui/glass';
 
 function CutoutPanel({ photo }: { photo: Photo }) {
   const t = useT();
-  const cut = photo.steps.find((step) => step.toolId === PHOTO_TOOLS.cutout);
+  const cut = photo.steps.find((step) => step.toolId === PHOTO_LAYERS.cutout);
   return (
     <div className="grid grid-cols-1 gap-3">
       <p className="text-[13px] text-muted-foreground">
@@ -55,7 +54,7 @@ function CutoutPanel({ photo }: { photo: Photo }) {
               .getState()
               .removeStep(photo.id, photo.steps.indexOf(cut));
           } else {
-            ensurePhotoStep(photo.id, PHOTO_TOOLS.cutout);
+            ensurePhotoStep(photo.id, PHOTO_LAYERS.cutout);
           }
         }}
       >
@@ -149,7 +148,7 @@ const PANELS: Record<Exclude<PhotoPanel, 'crop'>, typeof CutoutPanel> = {
 };
 
 /**
- * The photo's own bar: its look, light and color, and crop open the dock's
+ * The photo's own bar: light and color, and crop open the dock's
  * popovers; cutting out the person and erasing open their panel under the
  * chips.
  */
@@ -165,18 +164,6 @@ function PhotoBar({ photo }: { photo: Photo }) {
   return (
     <div className="flex flex-col items-center gap-2">
       <GlassBar label={t('Photo')}>
-        <BarChip onClick={() => openPop(photo.id, 'looks')}>
-          <span className="relative size-[18px] overflow-hidden rounded-[5px]">
-            <Image
-              src={photo.source.thumbUrl}
-              alt=""
-              fill
-              unoptimized
-              className="object-cover"
-            />
-          </span>
-          {t('Looks')}
-        </BarChip>
         {POPS.map(({ id, name, icon: Icon }) => (
           <BarChip key={id} onClick={() => openPop(photo.id, id)}>
             <Icon />
@@ -202,9 +189,9 @@ function PhotoBar({ photo }: { photo: Photo }) {
   );
 }
 
-/** The bar of the photo itself, and of the tools that belong to it. */
+/** The bar of the photo itself, and of the layers that belong to it. */
 export const photoBar = defineLayerBar({
   id: 'photo',
-  when: (step) => step === null || isPhotoTool(step),
+  when: (step) => step === null || isPhotoLayer(step),
   Bar: ({ photo }) => <PhotoBar photo={photo} />,
 });

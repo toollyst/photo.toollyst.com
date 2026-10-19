@@ -4,8 +4,8 @@
 // before it renders, and places the shell on its pages.
 //
 // This is the whole public API. The panels (packages/editor-*) build on it,
-// the site's pages use a little of it (open a photo, see samples), and
-// nothing outside this package reaches inside. It is for client
+// the site's pages use a little of it (words, links), and nothing
+// outside this package reaches inside. It is for client
 // code: server components take the product's settings from `/config`.
 
 // The photos: what is open, each photo's document and its results.
@@ -26,7 +26,6 @@ export {
   type PhotoResults,
   photoPorts,
   projectFile,
-  projectMaking,
   renderDocument,
   renderSteps,
   rowThumbUrl,
@@ -35,14 +34,6 @@ export {
   usePhotoStore,
   zoneSpans,
 } from './entities/photo';
-// Samples: where they come from (the distribution registers a source).
-export {
-  cdnSampleSource,
-  registerSampleSource,
-  type Sample,
-  type SampleSource,
-  sampleSource,
-} from './entities/sample';
 // Works: what was done to each photo, kept without the photo (Home's Recent).
 export {
   editedText,
@@ -54,7 +45,6 @@ export {
 // What several panels do with them.
 export {
   addLayer,
-  addLayerPreset,
   continuePath,
   drawPath,
   drawShape,
@@ -119,21 +109,6 @@ export {
 } from './features/edit-steps';
 export { tracePhoto } from './features/image-trace';
 export {
-  canMakeOne,
-  handleMakeOne,
-  makeOneWithMyPhoto,
-  momentOf,
-  noteAsked,
-  pauseReplay,
-  playReplay,
-  putSampleOn,
-  ReplayPicture,
-  showMoment,
-  startReplay,
-  stopReplay,
-  useReplayStore,
-} from './features/making';
-export {
   CANVAS_PRESETS,
   type CanvasBackground,
   canvasProblem,
@@ -146,7 +121,6 @@ export {
   openPsd,
   openSvg,
   openWork,
-  PhotoDropzone,
   PickAgainDialog,
   type PsdOpened,
   pickPhotoFiles,
@@ -154,15 +128,6 @@ export {
   svgAssets,
   useNewCanvasStore,
 } from './features/open-photo';
-export {
-  applyLook,
-  isLook,
-  lookGroupOf,
-  recipeLink,
-  removeLook,
-  usePresetStore,
-  useRecipeThumb,
-} from './features/presets';
 export { saveProject } from './features/project-file';
 export {
   ProposalPreview,
@@ -171,7 +136,6 @@ export {
   useProposalStore,
 } from './features/proposal';
 export { reshapeFace } from './features/reshape-face';
-export { openSample } from './features/samples';
 export { FeedbackButton } from './features/send-feedback';
 export {
   KnobForm,
@@ -185,8 +149,6 @@ export {
 export {
   goHome,
   StudioShell,
-  showShelf,
-  useHomeShelf,
 } from './pages/studio';
 // Small things everyone uses.
 export { appConfig } from './shared/config/app';

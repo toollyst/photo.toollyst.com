@@ -1,7 +1,6 @@
 import {
   editedSinceOpen,
   photoOrigin,
-  untouchedSample,
   usePhotoStore,
 } from '../../../entities/photo';
 import { worksKept } from '../../../entities/work';
@@ -59,7 +58,7 @@ export function closeRisks(): LeaveRisk[] {
     const home = homeLeaveRisk(photoId);
     if (home) risks.add(home);
     if (proposals[photoId]) risks.add('proposal');
-    if (!kept || untouchedSample(photoId)) continue;
+    if (!kept) continue;
     if (workPending(photoId)) risks.add('saving');
     if (editedSinceOpen(photoId) && pickedAgain(photoId)) {
       risks.add('pick-again');

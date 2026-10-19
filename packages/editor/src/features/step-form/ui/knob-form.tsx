@@ -21,7 +21,7 @@ import { FORM_GRID, PropControl } from './prop-control';
 export type KnobStep = { id: string; request: ToolRequest; knobs?: Knobs };
 
 /**
- * Only the pinned settings of a recipe's steps, under the names beginners
+ * Only the chosen settings of some steps, under the names beginners
  * see. `onChange` gets the step's place in the list and the setting that
  * changed. `onPhoto` names a setting given by dragging on the photo instead:
  * it shows as a note, not as numbers.

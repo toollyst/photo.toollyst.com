@@ -60,7 +60,7 @@ export function stackRows(
         ];
       }
       const { group } = row;
-      // A recipe whose layers are elsewhere is listed where they are.
+      // A layer is listed once, where it starts.
       if (groupSpan(photo, group.id)?.start !== row.start) return [];
       const own = group.board
         ? photo.steps.find(
@@ -68,10 +68,7 @@ export function stackRows(
           )
         : undefined;
       const inside = photo.steps.some(
-        (step) =>
-          step.id === current &&
-          (step.groupId === group.id ||
-            photo.groups[step.groupId ?? '']?.parentId === group.id),
+        (step) => step.id === current && step.groupId === group.id,
       );
       return [
         {

@@ -32,7 +32,7 @@ export type Photo = {
   /** Output restored from browser storage, shown until the steps rerun. */
   savedOutput?: ImageAsset;
   /**
-   * How it ended up last time (a sample's or a Recent work's picture),
+   * How it ended up last time (a Recent work's picture),
    * shown until its first calculation is done, so it never builds up step
    * by step on screen.
    */
@@ -56,7 +56,7 @@ export type HistoryEntry = {
   /** Edits with the same key close together merge into one undo step. */
   key?: string;
   at: number;
-  /** Who made it and what they said, when an agent did: a sample's making. */
+  /** Who made it and what they said, when an agent did. */
   note?: EditNote;
 };
 

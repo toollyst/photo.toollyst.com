@@ -7,7 +7,6 @@ import { useEffect } from 'react';
 import { usePhotoStore } from '../../../entities/photo';
 import { loadWorks } from '../../../entities/work';
 import { downloadSvg } from '../../../features/download-image';
-import { saveSample } from '../../../features/making';
 import {
   FileDropArea,
   handleLutFiles,
@@ -15,7 +14,6 @@ import {
   openPhotoFiles,
   usePastePhotos,
 } from '../../../features/open-photo';
-import { importSharedRecipe } from '../../../features/presets';
 import { startProposalSync } from '../../../features/proposal';
 import {
   FeedbackDialog,
@@ -34,7 +32,7 @@ import { startStudioPaths } from '../model/navigation';
 
 /** A dropped or pasted LUT goes on the photo being edited, as a layer. */
 function putLut(lut: Lut) {
-  const tool = getTool('apply-lut');
+  const tool = getTool('layer:lut');
   const { activeId, photos, insertStep } = usePhotoStore.getState();
   const photo = activeId ? photos[activeId] : undefined;
   if (tool && photo) insertStep(photo.id, tool.id, photo.steps.length, { lut });
@@ -45,8 +43,7 @@ function putLut(lut: Lut) {
  * draws neither: the distribution registers the screens and their parts in
  * the studio's places (`home`, `editor`, `home-hero`, `dock-end`, `overlay`).
  * What works anywhere lives here: dropping, pasting and the system handing
- * over files, Undo and Redo, the app's menu (Settings, File, Help › Send Feedback) and Settings itself, agents' proposals, recipe
- * links, keeping each photo's work, the studio's address (Back and
+ * over files, Undo and Redo, the app's menu (Settings, File, Help › Send Feedback) and Settings itself, agents' proposals, keeping each photo's work, the studio's address (Back and
  * Forward) and asking before leaving would lose something. `children` is
  * the route's own content, shown on Home.
  */
@@ -71,14 +68,13 @@ export function StudioShell({
         if (command === 'new-canvas') openNewCanvas();
         const { activeId } = usePhotoStore.getState();
         if (command === 'export-svg' && activeId) void downloadSvg(activeId);
-        if (command === 'save-as-sample' && activeId) void saveSample(activeId);
         if (command === 'feedback') useFeedbackStore.getState().openFeedback();
         if (command === 'settings') openSettings();
       }),
     [],
   );
   useEffect(() => startProposalSync(), []);
-  // The address follows what shows (Home, a sample, a work), and Back and
+  // The address follows what shows (Home, a work), and Back and
   // Forward move through it; leaving asks when it would lose something.
   useEffect(() => startStudioPaths(), []);
   useEffect(() => startCloseGuard(), []);
@@ -89,14 +85,6 @@ export function StudioShell({
     void migratePhotoHistory().then((made) => {
       if (made) void loadWorks();
     });
-  }, []);
-  // A recipe someone sent as a link joins this browser's recipes.
-  useEffect(() => {
-    const open = () => void importSharedRecipe();
-    open();
-    // Pasted into the address bar of an open tab: only the hash changes.
-    window.addEventListener('hashchange', open);
-    return () => window.removeEventListener('hashchange', open);
   }, []);
 
   const activeId = usePhotoStore((s) => s.activeId);

@@ -25,11 +25,6 @@ function readSource(value: unknown): WorkSource | null {
   if (value.kind === 'canvas') {
     return { kind: 'canvas', background: orNull(value.background, isString) };
   }
-  if (value.kind === 'sample') {
-    return isString(value.id) && value.id
-      ? { kind: 'sample', id: value.id }
-      : null;
-  }
   if (value.kind !== 'file' || !isString(value.name)) return null;
   return {
     kind: 'file',

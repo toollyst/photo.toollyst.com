@@ -1,5 +1,5 @@
 import type { WorkspaceDeps } from '@photo/director-tools';
-import { usePhotoStore, useReplayStore } from '@photo/editor';
+import { usePhotoStore } from '@photo/editor';
 import { windowCapture } from '@photo/editor/platform';
 
 import { base64OfBytes } from '../lib/render';
@@ -19,7 +19,6 @@ export function workspaceDeps(photos: WorkspaceDeps['photos']): WorkspaceDeps {
           ? { kind: 'photo', photoId: activeId }
           : { kind: 'home' },
         open: tabs,
-        replaying: useReplayStore.getState().photoId,
       };
     },
     show(_context, target) {

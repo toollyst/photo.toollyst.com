@@ -1,11 +1,6 @@
 import { useEffect } from 'react';
 
-import {
-  BOARD_TOOL,
-  outerGroupId,
-  type Photo,
-  usePhotoStore,
-} from '../../../entities/photo';
+import { BOARD_TOOL, type Photo, usePhotoStore } from '../../../entities/photo';
 import { isModKey, isTypingTarget } from '../../../shared/lib/keyboard';
 
 import { pickedOn, usePicked } from '../model/picked';
@@ -112,7 +107,7 @@ export function runLayerAction(photoId: string, action: LayerAction): boolean {
     case 'down': {
       const by = action === 'up' ? 1 : -1;
       // Up the stack is later in the steps.
-      const outer = groupId ?? outerGroupId(photo.groups, step);
+      const outer = groupId ?? step?.groupId;
       if (outer && (groupId || !step?.groupId)) {
         store.moveGroup(photoId, outer, by);
       } else if (step) {

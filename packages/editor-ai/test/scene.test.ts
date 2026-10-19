@@ -84,9 +84,9 @@ describe('a turn', () => {
     const states = () =>
       useScene.getState().turn?.steps.map((step) => step.state);
     expect(states()).toEqual(['working', 'pending', 'pending']);
-    sceneNarrator.change('r', { tool: 'add_tool', did: 'Add Warm' });
+    sceneNarrator.change('r', { tool: 'add_layer', did: 'Add Warm' });
     expect(states()).toEqual(['done', 'working', 'pending']);
-    expect(useScene.getState().turn?.steps[0]?.tool).toBe('add_tool');
+    expect(useScene.getState().turn?.steps[0]?.tool).toBe('add_layer');
     sceneNarrator.change('r', { tool: 'add_layer' });
     sceneNarrator.change('r', { tool: 'add_layer' });
     // The last stays under way until the script ends.
@@ -125,7 +125,7 @@ describe('a turn', () => {
     vi.advanceTimersByTime(5000);
     // One call is still under way.
     expect(useScene.getState().turn?.ended).toBe(false);
-    noteCall(call('add_tool', { did: 'Add Blur' }));
+    noteCall(call('add_layer', { did: 'Add Blur' }));
     usePhotoStore.setState({
       undoStack: { p: [{} as never] },
     });

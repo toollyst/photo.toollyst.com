@@ -1,13 +1,8 @@
 import {
-  type Making,
-  makingAssets,
   type PhotoDocument,
   readDocument,
-  readMaking,
   type SavedDocument,
-  type SavedMaking,
   savedDocument,
-  savedMaking,
   stepAssets,
 } from '@photo/doc';
 import { extensionFor } from '../../../shared/lib/format';
@@ -19,8 +14,6 @@ import { createZip, readZip } from '../../../shared/lib/zip';
  *   project.json      the manifest: format, version, name, the document
  *   source.<ext>      the photo as it was opened
  *   assets/<id>.png   kept pixels the layers draw (merged, rasterized)
- * A sample also keeps how it was made (`making`: the request and each
- * moment's document), optional, so files without it read as before.
  * Files are stored, not compressed: the pictures are compressed already.
  * The manifest's `version` is the file's layout; the document inside keeps
  * its own (doc's DOCUMENT_VERSION), and each is migrated on
@@ -46,7 +39,6 @@ type Manifest = {
   /** By asset id. */
   assets: Record<string, { file: string; type: string }>;
   document: SavedDocument;
-  making?: SavedMaking;
 };
 
 /**
@@ -67,8 +59,6 @@ export type Project = {
   document: PhotoDocument;
   /** The pixels its layers draw, by asset id. */
   assets: Map<string, Blob>;
-  /** How it was made: a sample's replay. */
-  making?: Making;
 };
 
 /** Whether a file is a project file, by its name (systems give it no type). */
@@ -87,11 +77,7 @@ export async function packProject(project: Project): Promise<Blob> {
   const files: { name: string; blob: Blob }[] = [
     { name: sourceFile, blob: source.blob },
   ];
-  const used = new Set([
-    ...stepAssets(document.steps),
-    ...(project.making ? makingAssets(project.making) : []),
-  ]);
-  for (const id of used) {
+  for (const id of new Set(stepAssets(document.steps))) {
     const blob = project.assets.get(id);
     if (!blob) throw new Error('Some of its pixels are missing.');
     const file = `assets/${id}.png`;
@@ -112,7 +98,6 @@ export async function packProject(project: Project): Promise<Blob> {
     },
     assets,
     document: savedDocument(document),
-    ...(project.making ? { making: savedMaking(project.making) } : {}),
   };
   // The manifest first, so a reader finds what it is right away.
   const zip = await createZip([
@@ -188,7 +173,6 @@ export async function unpackProject(file: Blob): Promise<Project> {
     assets.set(id, new Blob([blob], { type: entry.type }));
   }
   const now = Date.now();
-  const making = manifest.making ? readMaking(manifest.making) : null;
   return {
     name: manifest.name.slice(0, 120) || 'Untitled',
     createdAt: Number(manifest.createdAt) || now,
@@ -200,6 +184,5 @@ export async function unpackProject(file: Blob): Promise<Project> {
     },
     document,
     assets,
-    ...(making ? { making } : {}),
   };
 }

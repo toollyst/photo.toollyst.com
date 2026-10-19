@@ -8,7 +8,7 @@ import {
 } from '@photo/editor';
 import { useEffect } from 'react';
 
-import { closePop, endCrop } from '../../../shared/lib/photo-tools';
+import { closePop, endCrop } from '../../../shared/lib/photo-layers';
 import { useBeginner } from '../../../shared/model/beginner';
 
 /**

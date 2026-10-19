@@ -24,7 +24,6 @@ import {
   PlusIcon,
   Redo2Icon,
   SlidersHorizontalIcon,
-  SparklesIcon,
   TypeIcon,
   Undo2Icon,
 } from 'lucide-react';
@@ -39,18 +38,17 @@ import {
 
 import { AdjustPop } from '../../../features/adjust-pop';
 import { CropPop } from '../../../features/crop-pop';
-import { LooksPop } from '../../../features/looks-pop';
 import {
   addTextInMiddle,
   closePop,
   openPop,
   togglePop,
-} from '../../../shared/lib/photo-tools';
+} from '../../../shared/lib/photo-layers';
 import { type DockPop, useBeginner } from '../../../shared/model/beginner';
 import { BarSeparator, BarTile, GlassBar } from '../../../shared/ui/glass';
 
 type DockAction = {
-  id: 'select' | 'hand' | 'add' | 'text' | 'looks' | 'adjust' | 'crop';
+  id: 'select' | 'hand' | 'add' | 'text' | 'adjust' | 'crop';
   label: string;
   /** Shown in the tooltip; the dock's keys are these, without ⌘. */
   shortcut?: string;
@@ -76,7 +74,6 @@ const GROUPS: DockAction[][] = [
   [
     { id: 'add', label: msg('Add'), shortcut: '+', icon: PlusIcon },
     { id: 'text', label: msg('Text'), shortcut: 'T', icon: TypeIcon },
-    { id: 'looks', label: msg('Looks'), shortcut: 'L', icon: SparklesIcon },
     { id: 'adjust', label: msg('Adjust'), icon: SlidersHorizontalIcon },
     { id: 'crop', label: msg('Crop'), shortcut: 'C', icon: CropIcon },
   ],
@@ -102,8 +99,6 @@ function actionOf(event: KeyboardEvent): DockAction['id'] | null {
       return 'add';
     case 't':
       return 'text';
-    case 'l':
-      return 'looks';
     case 'c':
       return 'crop';
     default:
@@ -144,11 +139,10 @@ function run(photoId: string, id: DockAction['id']) {
 }
 
 const isPop = (id: DockAction['id']): id is DockPop =>
-  id === 'looks' || id === 'adjust' || id === 'crop';
+  id === 'adjust' || id === 'crop';
 
 /** What each tool opens over the dock. */
 const POPS: Record<DockPop, ComponentType<{ photo: Photo }>> = {
-  looks: LooksPop,
   adjust: AdjustPop,
   crop: CropPop,
 };
@@ -209,9 +203,9 @@ function PopArrow({ pop }: { pop: DockPop }) {
 
 /**
  * The dock under the photo, in groups past dividers: select and the hand
- * (it moves the view), then add, text, looks, adjust and crop, then Undo and
+ * (it moves the view), then add, text, adjust and crop, then Undo and
  * Redo, then what the distribution puts at its end (the AI's orb on
- * desktop). Each has its key, as its tooltip says. Looks, Adjust and Crop
+ * desktop). Each has its key, as its tooltip says. Adjust and Crop
  * open a popover right above their icon, one at a time. A finger has no
  * hand tool: two fingers move and zoom the view. Taller tiles for a
  * finger; on a phone the tiles share the screen's width.

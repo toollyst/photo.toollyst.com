@@ -64,9 +64,9 @@ function Tile({ item, photoId }: { item: AddItem; photoId: string }) {
 }
 
 /**
- * Add: text, shapes, ready-made layers and pictures, four by two in tabs.
- * A click puts one on the photo, on a layer of its own; text, shapes and
- * ready-made layers can be dragged onto the photo instead. On a phone, a
+ * Add: text, shapes and pictures, four by two in tabs. A click puts one
+ * on the photo, on a layer of its own; text and shapes can be dragged onto
+ * the photo instead. On a phone, a
  * sheet from the bottom, a tap to add.
  */
 export function AddSheet({ photoId }: { photoId: string }) {

@@ -5,10 +5,10 @@ import { cn, msg, type Photo, usePhotoStore, useT } from '@photo/editor';
 import { valuesOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import { PHOTO_TOOLS, setTurnProp } from '../../../shared/lib/photo-tools';
+import { PHOTO_LAYERS, setTurnProp } from '../../../shared/lib/photo-layers';
 import { Ruler } from '../../../shared/ui/ruler';
 
-/** The photo's tool values, its defaults where it has none. */
+/** A photo layer's values, its defaults where it has none. */
 function toolValues(step: Step | undefined) {
   const tool = step ? getTool(step.toolId) : undefined;
   return tool && step ? valuesOf(tool, step) : {};
@@ -47,8 +47,8 @@ const signedDegrees = (value: number) =>
  */
 export function CropPop({ photo }: { photo: Photo }) {
   const t = useT();
-  const crop = ownStep(photo, PHOTO_TOOLS.crop);
-  const turn = toolValues(ownStep(photo, PHOTO_TOOLS.turn));
+  const crop = ownStep(photo, PHOTO_LAYERS.crop);
+  const turn = toolValues(ownStep(photo, PHOTO_LAYERS.turn));
   const rotate = Number(turn.rotate ?? 0);
   const flipped = !!turn.flipH;
   const angle = Number(turn.angle ?? 0);
@@ -91,7 +91,7 @@ export function CropPop({ photo }: { photo: Photo }) {
                   if (crop && !on) {
                     usePhotoStore
                       .getState()
-                      .editStepProps(photo.id, crop.id, [['crop.aspect', id]]);
+                      .editStepProps(photo.id, crop.id, [['layer.aspect', id]]);
                   }
                 }}
                 className={cn(BUTTON, on && 'text-foreground')}

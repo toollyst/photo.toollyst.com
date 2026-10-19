@@ -21,7 +21,7 @@ export type PlaceProps = {
   editor: { photoId: string };
   /** At the dock's end: the AI's orb on desktop, nothing on the web. */
   'dock-end': { photoId: string };
-  /** One layer over the whole editor: the AI at work, a sample replaying. */
+  /** One layer over the whole editor: the AI at work. */
   overlay: { photoId: string };
 };
 

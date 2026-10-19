@@ -1,13 +1,16 @@
 import { inZoneOrder, jobsOf, type PhotoDocument } from '@photo/doc';
 import {
   defaultValues,
+  type FormValues,
   materialize,
   type OutputReport,
-  type PresetStep,
   renderEngine,
   type StepJob,
 } from '@photo/engine';
-import { getTool, withCompanions } from '@photo/engine-tools';
+import { getTool } from '@photo/engine-tools';
+
+/** A layer to run, with only the values that differ from its defaults. */
+export type LayerRun = { toolId: string; values?: FormValues };
 
 /** One render at a time, so the worker never holds many images' pixels at once. */
 let queue: Promise<unknown> = Promise.resolve();
@@ -39,10 +42,10 @@ function queued(key: string, source: Blob, jobs: () => StepJob[]) {
   return result;
 }
 
-/** A recipe's steps as the worker runs them, each with its tool's defaults. */
-function jobsOfSteps(key: string, steps: PresetStep[]): StepJob[] {
+/** Layers as the worker runs them, each with its layer's defaults. */
+function jobsOfSteps(key: string, steps: LayerRun[]): StepJob[] {
   // In the order a photo's steps take: canvas first, export last.
-  const ordered = inZoneOrder(withCompanions(steps));
+  const ordered = inZoneOrder(steps);
   return ordered.flatMap((step, index) => {
     const tool = getTool(step.toolId);
     if (!tool) return [];
@@ -52,21 +55,20 @@ function jobsOfSteps(key: string, steps: PresetStep[]): StepJob[] {
         id: `render:${key}:${index}`,
         enabled: true,
         layers: materialize(tool, { toolId: tool.id, values }),
-        ...(step.board ? { board: `board:${step.board}` } : {}),
       },
     ];
   });
 }
 
 /**
- * Runs steps on an image outside any open photo, e.g. a preset on the sample
- * photo, and returns the saved file. Renders wait their turn. `key` names the
+ * Runs layers on an image outside any open photo, e.g. a smaller copy for
+ * Export, and returns the saved file. Renders wait their turn. `key` names the
  * run in the worker and must be unique while it runs.
  */
 export const renderSteps = (
   key: string,
   source: Blob,
-  steps: PresetStep[],
+  steps: LayerRun[],
 ): Promise<Blob> => queued(key, source, () => jobsOfSteps(key, steps));
 
 /**

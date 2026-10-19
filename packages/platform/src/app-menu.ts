@@ -3,8 +3,6 @@ export type AppCommand =
   | 'new-canvas'
   /** Saves the photo on screen as an SVG file. */
   | 'export-svg'
-  /** Lab: saves the photo on screen as a sample, with how it was made. */
-  | 'save-as-sample'
   /** Opens the feedback form. */
   | 'feedback'
   /** Opens Settings. */

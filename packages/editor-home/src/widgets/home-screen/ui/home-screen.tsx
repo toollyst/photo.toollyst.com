@@ -6,14 +6,10 @@ import {
   loadWorks,
   openNewCanvas,
   openPhotosFromPicker,
-  openSample,
   openWork,
   Place,
   placeFilled,
-  type Sample,
   SettingsButton,
-  showShelf,
-  useHomeShelf,
   useT,
   useWorksStore,
   type Work,
@@ -31,7 +27,6 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@photo/ui/components/empty';
-import { Tabs, TabsList, TabsTrigger } from '@photo/ui/components/tabs';
 import {
   type ReactNode,
   useEffect,
@@ -40,16 +35,12 @@ import {
   useState,
 } from 'react';
 
-import { useSamples } from '../../../entities/sample';
-import { MadeBadge } from './badges';
 import { HomeCard } from './home-card';
 import { HomeStyle } from './home-style';
 import { Masonry } from './masonry';
 
-type Shelf = 'recent' | 'samples';
-
 /** Where Home was scrolled when a photo took its place: Home again starts there. */
-let left: { shelf: Shelf; top: number } | null = null;
+let left: number | null = null;
 
 /** One of the two ways in that need no AI: a word and its key. */
 function WayIn({
@@ -79,16 +70,13 @@ function WayIn({
 /**
  * Home (designs 01, 01b, 18): the hero's place at the top (the orb on
  * desktop, the site's heading on the web), the two ways in that need no AI
- * (Open a photo ⌘O, New canvas ⌘N), then Recent and Samples in a masonry,
- * then the route's own `content`. Scrolling fades the words away and the
- * cards rise over where they were. With no works yet, only Samples, peeking
- * below the first screen.
+ * (Open a photo ⌘O, New canvas ⌘N), then Recent in a masonry, then the
+ * route's own `content`. Scrolling fades the words away and the cards rise
+ * over where they were.
  */
 export function HomeScreen({ content }: { content: ReactNode }) {
   const t = useT();
   const works = useWorksStore((s) => s.works);
-  const samples = useSamples();
-  const shelf = useHomeShelf((s) => s.shelf);
   const [opening, setOpening] = useState<string | null>(null);
   // In state, not a ref: the grid measures itself against it once it is there.
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
@@ -132,24 +120,16 @@ export function HomeScreen({ content }: { content: ReactNode }) {
   };
 
   const loading = works === null;
-  const firstRun = works !== null && works.length === 0;
-  const showing: Shelf = firstRun ? 'samples' : shelf;
 
-  // Back from a photo: the shelf where it was opened, scrolled as it was,
-  // once; another shelf picked meanwhile starts at its top as ever.
-  const [back] = useState(() => left);
-  const [firstShelf] = useState(shelf);
-  const [returned, setReturned] = useState(false);
-  if (!returned && shelf !== firstShelf) setReturned(true);
-  const startAt = !returned && back?.shelf === showing ? back.top : undefined;
-  const shown = useRef({ showing, scroller });
+  // Back from a photo: Home scrolled as it was, once.
+  const [startAt, setStartAt] = useState(() => left ?? undefined);
+  const shown = useRef(scroller);
   useLayoutEffect(() => {
-    shown.current = { showing, scroller };
+    shown.current = scroller;
   });
   useLayoutEffect(
     () => () => {
-      const { showing: last, scroller: element } = shown.current;
-      left = element ? { shelf: last, top: element.scrollTop } : null;
+      left = shown.current?.scrollTop ?? null;
     },
     [],
   );
@@ -180,58 +160,28 @@ export function HomeScreen({ content }: { content: ReactNode }) {
     );
   };
 
-  const sampleCard = (sample: Sample) => (
-    <HomeCard
-      picture={sample.thumbnail}
-      name={sample.name}
-      caption={sample.made === 'ai' ? t('Made with AI') : t('Edited by hand')}
-      label={
-        sample.made === 'ai'
-          ? t('{name}, made with AI', { name: sample.name })
-          : t('{name}, edited by hand', { name: sample.name })
-      }
-      badge={<MadeBadge made={sample.made} />}
-      busy={opening === `sample:${sample.id}`}
-      onClick={() => void open(`sample:${sample.id}`, () => openSample(sample))}
-    />
-  );
-
-  const grid = loading ? null : showing === 'recent' ? (
+  const grid = loading ? null : works.length ? (
     <Masonry
-      key="recent"
       items={works}
       keyOf={(work) => work.id}
       aspectOf={(work) => work.width / work.height}
       scroller={scroller}
       startAt={startAt}
-      onStarted={() => setReturned(true)}
+      onStarted={() => setStartAt(undefined)}
       label={t('Recent')}
     >
       {workCard}
     </Masonry>
-  ) : samples?.length ? (
-    <Masonry
-      key="samples"
-      items={samples}
-      keyOf={(sample) => sample.id}
-      aspectOf={(sample) => sample.aspect}
-      scroller={scroller}
-      startAt={startAt}
-      onStarted={() => setReturned(true)}
-      label={t('Samples')}
-    >
-      {sampleCard}
-    </Masonry>
-  ) : samples ? (
+  ) : (
     <Empty className="border border-dashed border-border">
       <EmptyHeader>
-        <EmptyTitle>{t('No samples yet')}</EmptyTitle>
+        <EmptyTitle>{t('Nothing here yet')}</EmptyTitle>
         <EmptyDescription>
           {t('Open a photo or start a new canvas above.')}
         </EmptyDescription>
       </EmptyHeader>
     </Empty>
-  ) : null;
+  );
 
   const count = (n: number | undefined) => (
     <span className="inline-block min-w-[2ch] font-mono text-[11px] text-faint">
@@ -272,42 +222,12 @@ export function HomeScreen({ content }: { content: ReactNode }) {
 
         <div className="relative z-10 px-4 pb-16 sm:px-16">
           <div className="flex min-h-8 flex-wrap items-center gap-x-[18px] gap-y-1">
-            {loading ? null : firstRun ? (
-              <h2 className="m-0 text-[15px] font-normal whitespace-nowrap">
-                {t('Samples')}
+            {loading ? null : (
+              <h2 className="m-0 flex items-baseline gap-[7px] text-[15px] font-normal whitespace-nowrap">
+                {t('Recent')}
+                {count(works.length)}
               </h2>
-            ) : (
-              <Tabs
-                value={shelf}
-                onValueChange={(value) => showShelf(value as Shelf)}
-              >
-                <TabsList
-                  variant="line"
-                  aria-label={t('Home')}
-                  className="h-8 gap-[18px] p-0"
-                >
-                  <TabsTrigger
-                    value="recent"
-                    className="h-8 flex-none items-baseline gap-[7px] px-0 text-[15px] font-normal text-faint after:hidden data-active:text-foreground dark:text-faint dark:data-active:text-foreground"
-                  >
-                    {t('Recent')}
-                    {count(works?.length)}
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="samples"
-                    className="h-8 flex-none items-baseline gap-[7px] px-0 text-[15px] font-normal text-faint after:hidden data-active:text-foreground dark:text-faint dark:data-active:text-foreground"
-                  >
-                    {t('Samples')}
-                    {count(samples?.length)}
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
             )}
-            {!loading && showing === 'samples' ? (
-              <p className="m-0 min-w-0 flex-1 text-faint max-sm:basis-full">
-                {t('Open one to see how it was made, then make it yours.')}
-              </p>
-            ) : null}
           </div>
           <div className="mt-4">{grid}</div>
         </div>

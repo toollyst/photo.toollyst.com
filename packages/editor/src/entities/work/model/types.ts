@@ -19,7 +19,6 @@ import type { AssetPart } from '../../../shared/lib/asset-part';
  *   `project`: the photo is inside that project file (.toollyst).
  * - `canvas`: made by the app (a blank canvas, a drawing's or Photoshop
  *   file's clear canvas), so made again: one color, or clear (null).
- * - `sample`: the photo of a sample (`id`), opened from the sample again.
  */
 export type WorkSource =
   | {
@@ -31,8 +30,7 @@ export type WorkSource =
       modified: number | null;
       project?: boolean;
     }
-  | { kind: 'canvas'; background: string | null }
-  | { kind: 'sample'; id: string };
+  | { kind: 'canvas'; background: string | null };
 
 /**
  * Where an asset's pixels are found again: a part of a file the person has

@@ -65,17 +65,6 @@ describe('work records', () => {
     });
   });
 
-  it('keep a sample by its id, opened from the sample again', () => {
-    const sample = { ...RECORD, source: { kind: 'sample', id: 'beach' } };
-    expect(readWorkRecord(sample)?.source).toEqual({
-      kind: 'sample',
-      id: 'beach',
-    });
-    expect(
-      readWorkRecord({ ...RECORD, source: { kind: 'sample', id: '' } }),
-    ).toBeNull();
-  });
-
   it('read the first version, which kept every asset with the work', () => {
     const { linked: _, ...first } = RECORD;
     expect(readWorkRecord({ ...first, version: 1 })).toEqual({
@@ -177,8 +166,8 @@ describe('the old photo history, as works', () => {
     steps: [
       {
         id: 'step-1',
-        toolId: 'adjust-colors',
-        values: { light: { brightness: 10 } },
+        toolId: 'layer:adjust',
+        values: { brightness: 10 },
         enabled: true,
       },
     ],
@@ -218,12 +207,12 @@ describe('the old photo history, as works', () => {
       ...meta,
       version: 1,
       steps: [
-        { id: 'a', toolId: 'blur-image', params: { amount: 3 }, enabled: true },
+        { id: 'a', toolId: 'layer:blur', params: { amount: 3 }, enabled: true },
       ],
       output: null,
     });
     expect(work?.document.steps).toEqual([
-      { id: 'a', toolId: 'blur-image', values: { amount: 3 }, enabled: true },
+      { id: 'a', toolId: 'layer:blur', values: { amount: 3 }, enabled: true },
     ]);
     expect(work?.thumbFile).toBe('source-thumb');
   });

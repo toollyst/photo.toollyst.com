@@ -29,7 +29,7 @@ export const cdnConfig = {
     wasm: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.1.0/wasm',
   },
   /**
-   * Our own images (sample photos and their results), from the public
+   * Our own images, from the public
    * toollyst/assets repository through jsDelivr. Bump the tag to publish new
    * files. A host may serve them from elsewhere (`Host.assets`: the assets
    * checkout in development).

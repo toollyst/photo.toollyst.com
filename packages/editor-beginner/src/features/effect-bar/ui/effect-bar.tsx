@@ -18,17 +18,16 @@ import { GLASS } from '../../../shared/ui/glass';
 import { MoreMenu } from '../../../shared/ui/more-menu';
 
 /**
- * The bar for anything else (a tool, an effect): its pinned settings,
- * or every setting of a short form, and the ⋯ menu.
+ * The bar for any other layer (an adjustment, an effect): its settings and
+ * the ⋯ menu.
  */
-function ToolBar({ photo, step }: { photo: Photo; step: Step }) {
+function EffectBar({ photo, step }: { photo: Photo; step: Step }) {
   const t = useT();
   const tool = getTool(step.toolId);
   if (!tool) return null;
-  const knobs: Knobs =
-    step.knobs ??
-    (tool.knobs as Knobs | undefined) ??
-    Object.fromEntries(Object.keys(tool.fields).map((key) => [key, {}]));
+  const knobs: Knobs = Object.fromEntries(
+    Object.keys(tool.fields).map((key) => [key, {}]),
+  );
   const Icon = tool.icon;
   return (
     <section
@@ -71,13 +70,13 @@ function ToolBar({ photo, step }: { photo: Photo; step: Step }) {
 }
 
 /**
- * The bar for anything no other bar takes: goes last. A tool works on the
- * whole photo, so its settings rise over the dock and leave the photo clear.
+ * The bar for anything no other bar takes: goes last. An effect works on
+ * the whole photo, so its settings rise over the dock and leave the photo clear.
  */
-export const toolBar = defineLayerBar({
-  id: 'tool',
+export const effectBar = defineLayerBar({
+  id: 'effect',
   at: 'dock',
   when: (step) => !!step,
   Bar: ({ photo, step }) =>
-    step ? <ToolBar photo={photo} step={step} /> : null,
+    step ? <EffectBar photo={photo} step={step} /> : null,
 });

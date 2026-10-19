@@ -1,13 +1,18 @@
-import { type FormValues, materialize, type PresetStep } from '@photo/engine';
+import { type FormValues, materialize } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import { isStepOn, type Photo, renderSteps } from '../../../entities/photo';
+import {
+  isStepOn,
+  type LayerRun,
+  type Photo,
+  renderSteps,
+} from '../../../entities/photo';
 import { msg } from '../../../shared/i18n';
 
 /*
  * Where the photo is going decides its pixel size: full size as edited,
  * 1080 px wide for Instagram, or small enough for a chat. The file itself
- * (format, quality, a size limit) stays what the photo's steps chose, e.g. a
+ * (format, quality, a size limit) stays what the photo's layers chose, e.g. a
  * cut-out keeps its transparent PNG and "under 300 KB" stays under 300 KB.
  * Photos whose steps choose nothing save as JPEG. The engine's own resize and
  * encode layers make the file, from the finished output. It never grows.
@@ -55,19 +60,19 @@ function stepsFor(
   target: Target | null,
   settings: FormValues | null,
   type: ImageFormat | undefined,
-): PresetStep[] {
+): LayerRun[] {
   return [
     ...(target
       ? [
           {
-            toolId: 'resize-image',
+            toolId: 'layer:resize',
             values: { ...target.size, enlarge: false },
           },
         ]
       : []),
     type
       ? {
-          toolId: 'convert-image',
+          toolId: 'layer:encode',
           values: {
             format: type,
             quality: target?.quality ?? FULL_QUALITY,
@@ -76,7 +81,7 @@ function stepsFor(
       : settings
         ? { toolId: 'layer:encode', values: settings }
         : {
-            toolId: 'convert-image',
+            toolId: 'layer:encode',
             values: {
               format: 'image/jpeg',
               quality: target?.quality ?? FULL_QUALITY,

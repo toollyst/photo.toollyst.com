@@ -34,11 +34,9 @@ import {
   openWork,
   photoPorts,
   proposedDocument,
-  recipeLink,
   shortenMiddle,
   svgAssets,
   usePhotoStore,
-  usePresetStore,
   useProposalStore,
 } from '@photo/editor';
 
@@ -143,13 +141,6 @@ const documentDeps: DocumentDeps = {
       }),
     };
   },
-  recipes() {
-    const presets = usePresetStore.getState();
-    presets.load();
-    return usePresetStore
-      .getState()
-      .userPresets.map(({ id, name, steps }) => ({ id, name, steps }));
-  },
   apply(context, photoId, edit) {
     if (context.caller.scopes.includes('write')) {
       const run = runOf(context);
@@ -178,23 +169,6 @@ const documentDeps: DocumentDeps = {
     }
     return 'proposed';
   },
-  saveRecipe(context, name, steps) {
-    const presets = usePresetStore.getState();
-    presets.load();
-    const saved = usePresetStore.getState().save(name, steps);
-    // Not a change to a photo, so not proposed: the person is told.
-    toast.add({
-      type: 'success',
-      title: `${context.caller.client.name} saved a recipe`,
-      description: `${shortenMiddle(name)} is in Settings › Your work › My recipes.`,
-    });
-    return { id: saved.id, name: saved.name, steps: saved.steps };
-  },
-  renameRecipe: (_context, recipeId, name) =>
-    usePresetStore.getState().rename(recipeId, name),
-  removeRecipe: (_context, recipeId) =>
-    usePresetStore.getState().remove(recipeId),
-  recipeLink: (_context, recipe) => recipeLink(recipe),
   async openImage(context, { name, mimeType, data }) {
     const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
     const file = new File([bytes], name, { type: mimeType });

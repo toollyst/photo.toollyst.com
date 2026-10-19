@@ -13,7 +13,6 @@ const WORDS: Record<string, string> = {
   duplicate_photo: 'Duplicated the photo',
   rename_photo: 'Renamed the photo',
   close_photo: 'Closed a photo',
-  save_recipe: 'Saved a recipe',
   undo: 'Undid a change',
   show: 'Showed you a photo',
   select: 'Selected a layer',
@@ -26,16 +25,12 @@ const WORDS: Record<string, string> = {
 const QUIET = new Set([
   'list_photos',
   'get_photo',
-  'list_tools',
-  'get_tool',
-  'list_recipes',
   'help',
   'get_workspace',
-  'recipe_link',
   'run',
 ]);
 
-/** "add_ready_made" → "Add ready made". */
+/** "combine_shapes" → "Combine shapes". */
 const plain = (tool: string) => {
   const words = tool.replace(/_/g, ' ');
   return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;

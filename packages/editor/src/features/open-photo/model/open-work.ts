@@ -14,7 +14,6 @@ import {
   unpackProject,
   usePhotoStore,
 } from '../../../entities/photo';
-import { findSample } from '../../../entities/sample';
 import {
   type AssetLink,
   readWorkAsset,
@@ -262,7 +261,6 @@ async function putOn(
             : undefined,
       },
     ],
-    // Not as a new photo: a tool waiting for one (a tool page) stays off it.
     { open: false },
   );
   usePhotoStore.getState().openPhoto(photo.id);
@@ -313,25 +311,6 @@ export async function openWork(
         source.background ?? 'transparent',
       );
       return await openOn(record, picture, source, ask);
-    }
-    if (source.kind === 'sample') {
-      // The sample is the photo: opened from it again, never a copy.
-      const sample = await findSample(source.id);
-      if (!sample) {
-        if (ask) {
-          usePickAgainStore.setState({
-            work: { id, name: record.name, reason: 'missing' },
-          });
-        }
-        return { pick: 'missing' };
-      }
-      const file = new File([await sample.file()], `${sample.id}.toollyst`);
-      return await openOn(
-        record,
-        await pictureOf(file),
-        { kind: 'sample', id: sample.id, asOpened: null },
-        ask,
-      );
     }
     let found = source.ref ? await photoSources().open(source.ref) : 'missing';
     if (found === 'needs-permission' && source.ref) {

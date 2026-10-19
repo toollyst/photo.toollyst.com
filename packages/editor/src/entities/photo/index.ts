@@ -3,10 +3,8 @@ export {
   BOARD_TOOL,
   canBake,
   groupSpan,
-  inGroup,
   isStepLocked,
   isStepOn,
-  outerGroupId,
   stepRows,
   stepZone,
   zoneSpans,
@@ -27,7 +25,6 @@ export {
 export {
   openProject,
   projectFile,
-  projectMaking,
   projectPlace,
   rememberProjectPlace,
 } from './lib/project';
@@ -37,6 +34,7 @@ export {
   unpackProject,
 } from './lib/project-format';
 export {
+  type LayerRun,
   renderDocument,
   renderSteps,
 } from './lib/render-steps';
@@ -58,7 +56,6 @@ export {
   type PhotoOrigin,
   photoOrigin,
   setPhotoOrigin,
-  untouchedSample,
 } from './model/origins';
 export {
   inputAt,

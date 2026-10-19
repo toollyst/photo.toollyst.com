@@ -1,6 +1,5 @@
 import {
   addLayer,
-  addLayerPreset,
   layerFrame,
   msg,
   type Photo,
@@ -9,12 +8,7 @@ import {
   usePhotoStore,
 } from '@photo/editor';
 import type { FormValues, Placement } from '@photo/engine';
-import {
-  type LayerChoice,
-  layerMenu,
-  layerPresets,
-  textPresets,
-} from '@photo/engine-tools';
+import { type LayerChoice, layerMenu, textPresets } from '@photo/engine-tools';
 import { toast } from '@photo/ui/components/toast';
 import {
   BrushIcon,
@@ -29,7 +23,10 @@ import {
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 
-import { ensurePhotoStep, PHOTO_TOOLS } from '../../../shared/lib/photo-tools';
+import {
+  ensurePhotoStep,
+  PHOTO_LAYERS,
+} from '../../../shared/lib/photo-layers';
 import { useBeginner } from '../../../shared/model/beginner';
 
 /** A point on the photo, 0–1 of the picture: where a dragged item lands. */
@@ -158,17 +155,6 @@ const shapeItems: AddItem[] = shapeChoices.map((choice) => ({
     ),
 }));
 
-const readyItems: AddItem[] = layerPresets.slice(0, 8).map((preset) => ({
-  id: `ready:${preset.id}`,
-  name: preset.name,
-  icon: preset.icon,
-  draggable: true,
-  add: (photoId) => {
-    const photo = fresh(photoId);
-    if (photo) addLayerPreset(photo, preset);
-  },
-}));
-
 const fill = (kind: 'fill' | 'gradient') =>
   layerMenu
     .find((group) => group.label === 'Fill')
@@ -231,7 +217,7 @@ const imageItems: AddItem[] = [
     icon: ScissorsIcon,
     draggable: false,
     add: (photoId) => {
-      ensurePhotoStep(photoId, PHOTO_TOOLS.cutout);
+      ensurePhotoStep(photoId, PHOTO_LAYERS.cutout);
     },
   },
   {
@@ -279,7 +265,8 @@ const imageItems: AddItem[] = [
     draggable: false,
     add: (photoId) => {
       const photo = fresh(photoId);
-      if (photo) addLayer(photo, { toolId: 'add-border', name: msg('Frame') });
+      if (photo)
+        addLayer(photo, { toolId: 'layer:border', name: msg('Frame') });
     },
   },
 ];
@@ -288,7 +275,6 @@ const imageItems: AddItem[] = [
 export const ADD_TABS: AddTab[] = [
   { id: 'text', name: msg('Text'), items: textItems },
   { id: 'shapes', name: msg('Shapes'), items: shapeItems },
-  { id: 'ready-made', name: msg('Ready-made'), items: readyItems },
   { id: 'images', name: msg('Images'), items: imageItems },
 ];
 

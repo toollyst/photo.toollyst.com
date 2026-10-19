@@ -21,7 +21,6 @@ import { useRef, useState } from 'react';
 
 import {
   BOARD_TOOL,
-  inGroup,
   inputAt,
   isStepLocked,
   isStepOn,
@@ -204,7 +203,7 @@ export function useStageEdit(
           : -1;
   const shownFrame = inputAt(photo, results, shownIndex + 1);
   // Until its first calculation is done, a photo with a picture of how it
-  // ended up (a sample, a Recent work) shows that, not each step as it comes.
+  // ended up (a Recent work) shows that, not each step as it comes.
   const firstLook =
     photo.steps.length && results?.output === undefined
       ? photo.firstLook
@@ -257,9 +256,7 @@ export function useStageEdit(
                 (each) => each.id === id && each.toolId === BOARD_TOOL,
               )?.groupId;
               const groupId = board ?? (photo.groups[id] ? id : undefined);
-              return groupId
-                ? inGroup(photo.groups, step, groupId)
-                : id === step.id;
+              return groupId ? step?.groupId === groupId : id === step.id;
             })
           );
         })

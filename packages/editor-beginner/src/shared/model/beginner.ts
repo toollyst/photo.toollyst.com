@@ -11,7 +11,7 @@ type Sheet = 'add' | 'export';
 export type PhotoPanel = 'crop' | 'cutout' | 'erase';
 
 /** What a dock tool opens right above its icon: one at a time. */
-export type DockPop = 'looks' | 'adjust' | 'crop';
+export type DockPop = 'adjust' | 'crop';
 
 type BeginnerState = {
   sheet: Sheet | null;

@@ -104,12 +104,6 @@ async function linkOf(id: string): Promise<AssetLink | null> {
   };
 }
 
-/** A sample's photo as it opened, never written: Recent keeps it once edited. */
-const isUntouchedSample = (photo: Photo, origin: PhotoOrigin | null) =>
-  origin?.kind === 'sample' &&
-  origin.asOpened === photo.updatedAt &&
-  !written.has(photo.id);
-
 function schedule(delay = FLUSH_DELAY_MS) {
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => void flush(), delay);
@@ -134,7 +128,6 @@ async function sourceOf(
   if (origin?.kind === 'canvas') {
     return { kind: 'canvas', background: origin.background };
   }
-  if (origin?.kind === 'sample') return { kind: 'sample', id: origin.id };
   if (origin?.kind === 'file') {
     if (origin.ref === undefined) {
       // Asked once per photo; the same object answers next time.
@@ -271,12 +264,6 @@ async function flush() {
       const photo = gone?.photo ?? photos[id];
       if (!photo) {
         dirty.delete(id);
-        continue;
-      }
-      // A sample nobody edited is still just the sample: nothing to keep.
-      if (isUntouchedSample(photo, gone ? gone.origin : photoOrigin(id))) {
-        dirty.delete(id);
-        closed.delete(id);
         continue;
       }
       // The result comes first: the thumbnail shows it.

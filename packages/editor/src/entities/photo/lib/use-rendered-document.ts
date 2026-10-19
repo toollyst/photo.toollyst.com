@@ -8,7 +8,7 @@ let runs = 0;
 
 /**
  * A document drawn on the photo's source apart from the photo itself (an
- * agent's proposal, a moment of a sample's making), as an object URL; null
+ * agent's proposal), as an object URL; null
  * while there is none. The last picture stays until the next one is ready,
  * so changes never flash blank. `rendering` is true while it is behind.
  */
