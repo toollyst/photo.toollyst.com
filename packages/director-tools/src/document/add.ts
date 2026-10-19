@@ -2,11 +2,11 @@
 // the one given. It goes on top unless told where, as an agent means it.
 
 import { type Tool, tool } from '@photo/director-mcp';
-import { addLayer, type PhotoDocument } from '@photo/doc';
-import type { FormValues } from '@photo/engine';
+import { addLayer, addStrokes, type PhotoDocument } from '@photo/doc';
+import { type FormValues, normalizeStroke, type Stroke } from '@photo/engine';
 import { layerMenu } from '@photo/engine-tools';
 import { z } from 'zod';
-
+import { BrushInput, PressureInput, strokeInput } from '../schema';
 import type { Editing } from './deps';
 import { editHelpers } from './hand-over';
 import { PhotoId, unselected } from './target';
@@ -78,6 +78,92 @@ export function addTools(deps: Editing): Tool[] {
               { toolId, values: given, name: item?.name ?? found.name },
               others,
             ),
+          added,
+        );
+      },
+    }),
+    tool({
+      name: 'paint',
+      title: 'Paint with a brush',
+      description:
+        'Paints brush strokes, as Photoshop’s Brush tool with its Brush Settings: the tip (hardness, roundness, angle, spacing), flow and opacity, jitter, scatter, color dynamics, pen pressure, texture, wet edges, blend; a pencil is aliased. Onto the paint layer given, or new paint on a layer. Returns its stepId.',
+      scope: 'propose',
+      readOnly: false,
+      strict: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          stepId: z
+            .string()
+            .min(1)
+            .nullable()
+            .describe(
+              'Paint layer (its stepId) to add to; null for new paint.',
+            ),
+          layerId: LayerId.describe(
+            'For new paint: the layer (groupId) to put it on; null for a layer of its own.',
+          ),
+          brush: BrushInput.nullable(),
+          strokes: z
+            .array(
+              strokeInput({
+                color: z
+                  .string()
+                  .regex(/^#[0-9a-fA-F]{6}$/)
+                  .nullable()
+                  .describe('#rrggbb; null for black.'),
+                erase: z
+                  .boolean()
+                  .nullable()
+                  .describe('True erases paint on this layer.'),
+                pressure: PressureInput.nullable(),
+              }).describe('One stroke.'),
+            )
+            .min(1)
+            .max(100)
+            .describe('In the order painted.'),
+        })
+        .describe('Where to paint, the brush and the strokes.'),
+      run: async ({ photoId, stepId, layerId, brush, strokes }, context) => {
+        const given = strokes
+          .map(({ points, size, color, erase, pressure }) =>
+            normalizeStroke({
+              points,
+              size,
+              color: color ?? '#000000',
+              erase: erase === true,
+              pressure,
+              brush: brush ?? {},
+            }),
+          )
+          .filter((stroke): stroke is Stroke => stroke !== null);
+        return edit(
+          context,
+          photoId,
+          (photo, others) => {
+            if (!stepId) {
+              return addLayer(
+                layerId ? onLayer(photo, layerId) : unselected(photo),
+                {
+                  toolId: 'layer:paint',
+                  values: { strokes: given },
+                  name: 'Paint',
+                },
+                others,
+              );
+            }
+            const step = photo.steps.find((each) => each.id === stepId);
+            const made =
+              step?.toolId === 'layer:paint'
+                ? addStrokes(photo, stepId, given)
+                : null;
+            if (!made) {
+              throw new Error(
+                `${stepId} is not a paint layer. Give null to paint a new one.`,
+              );
+            }
+            return { ...made, result: stepId };
+          },
           added,
         );
       },

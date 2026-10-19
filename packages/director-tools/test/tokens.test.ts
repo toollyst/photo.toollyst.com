@@ -60,10 +60,11 @@ describe('what an agent reads', () => {
     // methods' list grows a line a tool (3 500 before arrange, 3 600 before
     // list_recent and open_recent, then the faces, the models and trace;
     // 3 900 before id_photo; 3 300 once the tools, recipes and ready-made
-    // layers went, 2026-10-19; 3 500 before artboards and canvas_size).
+    // layers went, 2026-10-19; 3 500 before artboards and canvas_size; 3 600
+    // before paint).
     const help = async (topic: string | null) =>
       (await agent.call('help', { topic })).text.length;
-    expect(await help(null)).toBeLessThan(3_600);
+    expect(await help(null)).toBeLessThan(3_700);
     expect(await help('addLayer')).toBeLessThan(1_000);
     expect(await help('layer:shape')).toBeLessThan(4_000);
   });

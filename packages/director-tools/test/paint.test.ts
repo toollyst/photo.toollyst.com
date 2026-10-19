@@ -1,0 +1,79 @@
+import { describe, expect, test } from 'vitest';
+
+import { createMemoryWindow, type MemoryWindow } from '../testing';
+import { connectAgent } from './connect';
+
+const documentOf = (window: MemoryWindow, photoId = 'beach.jpg') =>
+  window.drafts.get(photoId) ?? window.committed.get(photoId);
+
+const STROKE = {
+  points: [0.1, 0.5, 0.9, 0.5],
+  size: 4,
+  color: '#ff0000',
+  erase: null,
+  pressure: null,
+};
+
+describe('painting with a brush', () => {
+  test('paints new strokes with the brush, then more onto the same paint', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window);
+    const made = await call('paint', {
+      photoId: null,
+      stepId: null,
+      layerId: null,
+      brush: { spacing: 10, flow: 30, texture: 'paper', blend: 'behind' },
+      strokes: [{ ...STROKE, pressure: [0.2, 1] }],
+    });
+    const stepId = made.data.stepId as string;
+    const paint = () =>
+      documentOf(window)?.steps.find((step) => step.id === stepId);
+    expect(paint()?.toolId).toBe('layer:paint');
+    expect(paint()?.values.strokes).toEqual([
+      {
+        erase: false,
+        size: 4,
+        points: [0.1, 0.5, 0.9, 0.5],
+        color: '#ff0000',
+        pressure: [0.2, 1],
+        brush: { spacing: 10, flow: 30, texture: 'paper', blend: 'behind' },
+      },
+    ]);
+    await call('paint', {
+      photoId: null,
+      stepId,
+      layerId: null,
+      brush: null,
+      strokes: [{ ...STROKE, erase: true }],
+    });
+    expect(paint()?.values.strokes).toHaveLength(2);
+    await expect(
+      call('paint', {
+        photoId: null,
+        stepId: 'nope',
+        layerId: null,
+        brush: null,
+        strokes: [STROKE],
+      }),
+    ).rejects.toThrow('not a paint layer');
+  });
+
+  test('add_layer keeps a stroke’s brush too', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window);
+    await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:paint',
+      values: {
+        strokes: [
+          { ...STROKE, soft: null, erase: false, brush: { aliased: true } },
+        ],
+      },
+      layerId: null,
+    });
+    const step = documentOf(window)?.steps.find(
+      (each) => each.toolId === 'layer:paint',
+    );
+    expect(step?.values.strokes).toMatchObject([{ brush: { aliased: true } }]);
+  });
+});

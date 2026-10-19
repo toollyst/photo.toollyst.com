@@ -170,6 +170,22 @@ const CAPABILITIES: {
     names: ['"push"', '"bloat"', '"pucker"', '"twirl"', '"restore"', 'stepId'],
   },
   {
+    what: 'paint with a brush: tip, dynamics, pressure, texture, wet edges, blend',
+    tool: 'paint',
+    names: [
+      'spacing',
+      'flow',
+      'sizeJitter',
+      'scatter',
+      'hueJitter',
+      'pressure',
+      'texture',
+      'wetEdges',
+      'aliased',
+      '"behind"',
+    ],
+  },
+  {
     what: 'find the faces',
     tool: 'get_scene',
     names: ['photoId'],

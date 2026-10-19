@@ -1,0 +1,108 @@
+import { expect, test } from '../fixtures';
+import { call, colorsAt, newCanvas, start } from './agent';
+
+/*
+ * The brush engine, as Photoshop's Brush Settings paint: a pencil's hard
+ * line, low flow building up over a second pass, a dotted line from wide
+ * spacing, paint behind what is there, and the eraser.
+ */
+
+const stroke = (
+  points: number[],
+  size = 4,
+  color = '#ff0000',
+  erase: boolean | null = null,
+) => ({ points, size, color, erase, pressure: null });
+
+const paint = (
+  page: Parameters<typeof start>[0],
+  strokes: ReturnType<typeof stroke>[],
+  brush: Record<string, unknown> | null,
+  stepId: string | null = null,
+) =>
+  call(page, 'paint', {
+    photoId: null,
+    stepId,
+    layerId: null,
+    brush,
+    strokes,
+  });
+
+test('a pencil, low flow building up, and dots from wide spacing', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#ffffff');
+  const pencil = await paint(page, [stroke([0.1, 0.2, 0.9, 0.2])], {
+    aliased: true,
+  });
+  const [line, beside] = await colorsAt(page, [
+    [0.5, 0.2],
+    [0.5, 0.3],
+  ]);
+  expect(line).toEqual([255, 0, 0]);
+  expect(beside).toEqual([255, 255, 255]);
+
+  // One pass of 20% flow at wide spacing is light; a second builds it up.
+  const airbrush = { flow: 20, spacing: 100, hardness: 100 };
+  await paint(
+    page,
+    [stroke([0.1, 0.5, 0.9, 0.5], 6, '#0000ff')],
+    airbrush,
+    pencil.stepId as string,
+  );
+  const [once] = await colorsAt(page, [[0.5, 0.5]]);
+  expect(once[0]).toBeGreaterThan(150);
+  await paint(
+    page,
+    [stroke([0.1, 0.5, 0.9, 0.5], 6, '#0000ff')],
+    { ...airbrush, spacing: 5 },
+    pencil.stepId as string,
+  );
+  const [built] = await colorsAt(page, [[0.5, 0.5]]);
+  expect(built[0]).toBeLessThan(once[0] - 60);
+
+  // Spacing past the tip lays dots with white between.
+  await paint(
+    page,
+    [stroke([0.1, 0.8, 0.9, 0.8], 4, '#000000')],
+    { spacing: 300 },
+    pencil.stepId as string,
+  );
+  const row = await colorsAt(
+    page,
+    Array.from({ length: 60 }, (_, k): [number, number] => [
+      0.1 + (k / 60) * 0.8,
+      0.8,
+    ]),
+  );
+  expect(row.some(([r]) => r < 40)).toBe(true);
+  expect(row.some(([r]) => r > 240)).toBe(true);
+});
+
+test('paint behind what is there, and erase it', async ({ page }) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#ffffff');
+  const red = await paint(page, [stroke([0.1, 0.5, 0.9, 0.5], 10)], {});
+  const stepId = red.stepId as string;
+  await paint(
+    page,
+    [stroke([0.5, 0.1, 0.5, 0.9], 10, '#0000ff')],
+    { blend: 'behind' },
+    stepId,
+  );
+  const [crossing, below] = await colorsAt(page, [
+    [0.5, 0.5],
+    [0.5, 0.15],
+  ]);
+  expect(crossing).toEqual([255, 0, 0]);
+  expect(below).toEqual([0, 0, 255]);
+  await paint(
+    page,
+    [stroke([0.3, 0.3, 0.7, 0.7], 30, '#000000', true)],
+    {},
+    stepId,
+  );
+  const [erased] = await colorsAt(page, [[0.5, 0.5]]);
+  expect(erased).toEqual([255, 255, 255]);
+});

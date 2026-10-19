@@ -9,6 +9,8 @@
 
 import {
   type AnyTool,
+  BRUSH_BLENDS,
+  BRUSH_TEXTURES,
   CURVE_CHANNELS,
   encodeLut,
   fieldSpec,
@@ -54,6 +56,129 @@ const withoutNulls = <T extends Record<string, unknown>>(value: T) =>
   Object.fromEntries(
     Object.entries(value).filter(([, field]) => field !== null),
   ) as { [K in keyof T]: Exclude<T[K], null> };
+
+const percent = (what: string) =>
+  z.number().min(0).max(100).optional().describe(what);
+
+/**
+ * A paint brush, as Photoshop's Brush Settings: give only what differs
+ * from a hard round brush (every field may be left out).
+ */
+export const BrushInput = z
+  .object({
+    hardness: percent(
+      'How much of the tip is solid before its edge fades: 100 hard (the default unless the stroke is soft), 0 all soft.',
+    ),
+    spacing: z
+      .number()
+      .min(1)
+      .max(1000)
+      .optional()
+      .describe(
+        'Dab to dab, in % of the tip size; 25 by default. Over 100 lays separate dots.',
+      ),
+    roundness: z
+      .number()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe('Tip height over width, %: low is a flat calligraphy nib.'),
+    angle: z
+      .number()
+      .min(-360)
+      .max(360)
+      .optional()
+      .describe('Degrees the tip is turned.'),
+    aliased: z
+      .boolean()
+      .optional()
+      .describe('A pencil: hard pixels, no smoothing.'),
+    opacity: percent(
+      'The most paint the stroke lays, however its dabs overlap.',
+    ),
+    flow: percent(
+      'Paint per dab: low flow builds up where dabs overlap, like an airbrush.',
+    ),
+    sizeJitter: percent('How much each dab’s size varies.'),
+    minSize: percent(
+      'The smallest a dab gets from jitter, pressure or fade, % of the size.',
+    ),
+    angleJitter: percent('How much each dab turns.'),
+    roundnessJitter: percent('How much each dab flattens.'),
+    fade: z
+      .number()
+      .min(0)
+      .max(9999)
+      .optional()
+      .describe('Dabs over which the tip shrinks to minSize: a tapering end.'),
+    pressureSize: z
+      .boolean()
+      .optional()
+      .describe('The stroke’s pressure makes dabs smaller.'),
+    pressureOpacity: z
+      .boolean()
+      .optional()
+      .describe('The stroke’s pressure makes dabs lighter.'),
+    follow: z
+      .boolean()
+      .optional()
+      .describe('The tip turns with the stroke’s direction.'),
+    scatter: z
+      .number()
+      .min(0)
+      .max(1000)
+      .optional()
+      .describe('How far dabs stray across the line, % of their size.'),
+    count: z
+      .number()
+      .int()
+      .min(1)
+      .max(16)
+      .optional()
+      .describe('Dabs at each step.'),
+    hueJitter: percent('How far each dab’s hue varies.'),
+    saturationJitter: percent('How much each dab’s saturation drops.'),
+    brightnessJitter: percent('How much each dab darkens.'),
+    colorJitter: percent('How far each dab turns toward secondColor.'),
+    secondColor: z
+      .string()
+      .regex(/^#[0-9a-fA-F]{6}$/)
+      .optional()
+      .describe('The background color dabs turn toward, #rrggbb.'),
+    opacityJitter: percent('How much each dab’s paint varies.'),
+    flowJitter: percent('How much each dab’s flow varies.'),
+    texture: z
+      .enum(BRUSH_TEXTURES as [string, ...string[]])
+      .optional()
+      .describe('Grain in the paint: noise, canvas weave or rough paper.'),
+    textureScale: z
+      .number()
+      .min(0.1)
+      .max(100)
+      .optional()
+      .describe(
+        'The texture’s size, % of the picture’s shorter side; 2 by default.',
+      ),
+    textureDepth: percent('How deep the texture cuts; 50 by default.'),
+    wetEdges: z
+      .boolean()
+      .optional()
+      .describe('Paint pools at the edges, as watercolor.'),
+    smoothing: percent('Evens out a shaky line.'),
+    blend: z
+      .enum(BRUSH_BLENDS as [string, ...string[]])
+      .optional()
+      .describe(
+        'How the paint meets paint under it on the layer: behind paints only where it is clear.',
+      ),
+  })
+  .describe('The brush; leave out what a hard round brush does.');
+
+/** A pen's pressure at each point of a stroke. */
+export const PressureInput = z
+  .array(z.number().min(0).max(1))
+  .max(4000)
+  .describe('Pen pressure 0–1 at each point (one for each x, y pair).');
 
 /**
  * A brush stroke as an agent gives it: where the brush goes and how wide.
@@ -293,6 +418,12 @@ export function propInput(spec: PropSpec): z.ZodType | null {
               .nullable()
               .describe(
                 'How much the edge fades: 0 hard to 100 fully soft; null for hard.',
+              ),
+            pressure: PressureInput.nullable().optional(),
+            brush: BrushInput.nullable()
+              .optional()
+              .describe(
+                'Paint only: a brush (spacing, flow, jitter, texture …); null or left out for a plain round one.',
               ),
           })
             .transform(withoutNulls)
