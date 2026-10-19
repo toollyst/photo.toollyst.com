@@ -110,6 +110,12 @@ export const features: Messages = {
   'Shows the layer everywhere again.': '레이어를 다시 어디서나 보입니다.',
   'Mirrors it, across or up and down.': '좌우나 위아래로 뒤집습니다.',
   'Slants it sideways or up and down.': '옆이나 위아래로 기울입니다.',
+  'Perspective grid': '원근 격자',
+  'One-, two- or three-point perspective to draw on: what goes on its planes is drawn in perspective.':
+    '1점, 2점, 3점 투시로 그리는 격자입니다. 면에 올린 것은 원근으로 그려집니다.',
+  'Attach to perspective': '원근에 붙이기',
+  'Puts it on a plane of the perspective grid, or takes it off; it stays editable.':
+    '원근 격자의 면에 올리거나 뗍니다. 올려도 그대로 고칠 수 있습니다.',
 
   // The selected area.
   'A color where the selection is, on a new layer.':

@@ -5,18 +5,21 @@ import { type Tool, type ToolContext, tool } from '@photo/director-mcp';
 import {
   addLayer,
   addLiquifyStrokes,
+  attachToPlane,
   chained,
   distortStep,
   flipSteps,
   isBendable,
   LIQUIFY_TOOL,
   type PhotoDocument,
+  releasePerspective,
   skewSteps,
   warpStep,
 } from '@photo/doc';
 import {
   LIQUIFY_MODES,
   materialize,
+  PERSPECTIVE_PLANES,
   type Stroke,
   WARP_STYLES,
   warpStyle,
@@ -51,7 +54,7 @@ export function distortTools(deps: Editing): Tool[] {
       name: 'reshape',
       title: 'Flip, skew, perspective or warp',
       description:
-        'Mirrors or slants boxed items, or bends one image or Pixels layer (perspective, warp). Null parts stay; one undo. Units: 0–1 of the photo.',
+        'Mirrors or slants boxed items, or bends one image or Pixels layer (perspective, warp), or puts items on the perspective grid (`plane`; guides sets the grid). Null parts stay; one undo. Units: 0–1 of the photo.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -99,9 +102,35 @@ export function distortTools(deps: Editing): Tool[] {
             })
             .nullable()
             .describe('Warp.'),
+          plane: z
+            .object({
+              on: z
+                .enum([...PERSPECTIVE_PLANES, 'off'])
+                .describe('"off" takes them off the grid.'),
+              x: z.number().describe('Cells across, rightward.'),
+              y: z.number().describe('Cells up (floor: away).'),
+              width: z
+                .number()
+                .positive()
+                .nullable()
+                .describe('Cells; null keeps its size.'),
+              height: z
+                .number()
+                .positive()
+                .nullable()
+                .describe('Cells; null keeps its shape.'),
+              depth: z.number().nullable().describe('Slides the plane, cells.'),
+            })
+            .nullable()
+            .describe(
+              'Each on a plane of the perspective grid, its bottom left at x, y: drawn in perspective, still editable (pictures, shapes, paths, text).',
+            ),
         })
         .describe('Items and changes.'),
-      run: async ({ photoId, ids, flip, skew, corners, warp }, context) => {
+      run: async (
+        { photoId, ids, flip, skew, corners, warp, plane },
+        context,
+      ) => {
         const { photo } = photoOf(deps, context, photoId);
         const frame = photo.frame;
         const bendable = (document: PhotoDocument) => {
@@ -164,6 +193,42 @@ export function distortTools(deps: Editing): Tool[] {
                 frame,
                 pictureAspect(context, now, id),
               );
+            },
+            (now) => {
+              if (!plane) return null;
+              if (plane.on === 'off')
+                return releasePerspective(now, ids, frame);
+              if (!now.layout?.perspective) {
+                throw new Error(
+                  'There is no perspective grid: set one with guides "perspective".',
+                );
+              }
+              const { on, x, y, width, height, depth } = plane;
+              const made = attachToPlane(
+                now,
+                ids.map((id) => ({
+                  id,
+                  plane: on,
+                  x,
+                  y,
+                  ...(width ? { width } : {}),
+                  ...(height ? { height } : {}),
+                  ...(depth ? { depth } : {}),
+                })),
+                frame,
+                (source) => {
+                  const view = deps
+                    .photos(context)
+                    .photos.find((each) => each.id === source);
+                  return view ? view.frame.width / view.frame.height : 0;
+                },
+              );
+              if (!made) {
+                throw new Error(
+                  'None of them could go there: boxed pictures, shapes, paths or text in lines, in front of the viewer.',
+                );
+              }
+              return made;
             },
           ]),
         );

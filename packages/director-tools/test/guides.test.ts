@@ -10,6 +10,7 @@ const NONE = {
   ids: null,
   grid: null,
   settings: null,
+  perspective: null,
 };
 
 describe('guides', () => {
@@ -69,5 +70,65 @@ describe('guides', () => {
         guides: [{ axis: 'x', at: 'wide' }],
       }),
     ).rejects.toThrow('"wide" is no length.');
+  });
+
+  test('a perspective grid, and layers put on its planes and taken off', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const set = await call('guides', {
+      ...NONE,
+      action: 'perspective',
+      perspective: { points: 2, cell: 40 },
+    });
+    const grid = set.data.layout.perspective;
+    expect(grid).toMatchObject({ points: 2, cell: 40, visible: true });
+    expect(grid.right.y).toBe(grid.left.y);
+    const shape = (
+      await call('add_layer', {
+        photoId: null,
+        toolId: 'layer:shape',
+        values: null,
+        layerId: null,
+      })
+    ).data.stepId as string;
+    const reshape = {
+      photoId: null,
+      ids: [shape],
+      flip: null,
+      skew: null,
+      corners: null,
+      warp: null,
+    };
+    const on = await call('reshape', {
+      ...reshape,
+      plane: { on: 'right', x: 1, y: 0, width: 3, height: 2, depth: null },
+    });
+    expect(on.data.did).toBe('Attach to perspective');
+    const values = async () =>
+      (await call('get_photo', { photoId: null, detail: shape })).data;
+    expect(JSON.stringify(await values())).toContain('"warp":"perspective"');
+    await call('reshape', {
+      ...reshape,
+      plane: { on: 'off', x: 0, y: 0, width: null, height: null, depth: null },
+    });
+    expect(JSON.stringify(await values())).not.toContain('perspective');
+    const gone = await call('guides', {
+      ...NONE,
+      action: 'perspective',
+    });
+    expect(gone.data.layout.perspective).toBeUndefined();
+    await expect(
+      call('reshape', {
+        ...reshape,
+        plane: {
+          on: 'left',
+          x: 0,
+          y: 0,
+          width: null,
+          height: null,
+          depth: null,
+        },
+      }),
+    ).rejects.toThrow('no perspective grid');
   });
 });

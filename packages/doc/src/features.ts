@@ -318,6 +318,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'perspective-grid',
+    name: 'Perspective grid',
+    description:
+      'One-, two- or three-point perspective to draw on: what goes on its planes is drawn in perspective.',
+    on: 'photo',
+    group: 'canvas',
+    use: 'stage',
+  },
+  {
     id: 'document-settings',
     name: 'Units and resolution',
     description:
@@ -590,6 +599,17 @@ const EDITS: readonly Feature[] = [
     group: 'layer',
     use: 'bar',
     applies: placed,
+  },
+  {
+    id: 'attach-to-perspective',
+    name: 'Attach to perspective',
+    description:
+      'Puts it on a plane of the perspective grid, or takes it off; it stays editable.',
+    on: 'layer',
+    group: 'layer',
+    use: 'stage',
+    applies: (photo, targets) =>
+      !!photo.layout?.perspective && placed(photo, targets),
   },
   // The selected area.
   {

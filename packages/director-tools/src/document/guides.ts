@@ -16,6 +16,7 @@ import {
   removeGuides,
   setGrid,
   setMeasure,
+  setPerspectiveGrid,
 } from '@photo/doc';
 import { DEFAULT_PPI, parseLength, type Size, UNITS } from '@photo/engine';
 import { z } from 'zod';
@@ -23,6 +24,8 @@ import { z } from 'zod';
 import type { Editing } from './deps';
 import { editHelpers } from './hand-over';
 import { PhotoId, photoOf } from './target';
+
+const Point = z.object({ x: z.number(), y: z.number() });
 
 const Length = z
   .union([z.number(), z.string()])
@@ -47,7 +50,7 @@ export function guideTools(deps: Editing): Tool[] {
       name: 'guides',
       title: 'Guides and grid',
       description:
-        'Guides (canvas pixels or units) and grid; snapping, units, resolution. "add" `guides`; "layout" columns/rows/gutter/margin; "from_layers" at `ids`’ edges; "move" `ids[0]` to `guides[0].at`; "remove" `ids` (null all); "grid" (null removes); "settings". Returns the layout.',
+        'Guides (canvas pixels or units) and grid; snapping, units, resolution. "add" `guides`; "layout" columns/rows/gutter/margin; "from_layers" at `ids`’ edges; "move" `ids[0]` to `guides[0].at`; "remove" `ids` (null all); "grid" (null removes); "settings"; "perspective" sets the perspective grid (null removes; reshape `plane` puts layers on it). Returns the layout.',
       scope: 'propose',
       readOnly: false,
       input: z.object({
@@ -60,6 +63,7 @@ export function guideTools(deps: Editing): Tool[] {
           'remove',
           'grid',
           'settings',
+          'perspective',
         ]),
         guides: z
           .array(z.object({ axis: z.enum(['x', 'y']), at: Length }))
@@ -92,6 +96,30 @@ export function guideTools(deps: Editing): Tool[] {
             ppi: z.number().positive().max(10000).optional(),
           })
           .nullable(),
+        perspective: z
+          .object({
+            points: z
+              .union([z.literal(1), z.literal(2), z.literal(3)])
+              .optional()
+              .describe('Vanishing points; a ready grid when new.'),
+            left: Point.optional().describe(
+              'Left (one-point: the) vanishing point.',
+            ),
+            right: Point.optional(),
+            vertical: Point.optional().describe(
+              'Three-point: where uprights meet.',
+            ),
+            origin: Point.optional().describe('Near corner on the ground.'),
+            cell: z
+              .number()
+              .positive()
+              .optional()
+              .describe('Cell, px at the origin.'),
+            extent: z.number().positive().optional().describe('Cells shown.'),
+            visible: z.boolean().optional(),
+          })
+          .nullable()
+          .describe('Canvas pixels; left out, a part stays.'),
       }),
       run: async (input, context) => {
         const { photo } = photoOf(deps, context, input.photoId);
@@ -168,6 +196,8 @@ export function guideTools(deps: Editing): Tool[] {
                 );
               case 'settings':
                 return setMeasure(now, input.settings ?? {});
+              case 'perspective':
+                return setPerspectiveGrid(now, input.perspective, size);
             }
           },
           (after) => ({ layout: after.layout ?? {} }),

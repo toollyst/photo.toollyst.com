@@ -131,6 +131,8 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'layer-comps': 'comps',
   guides: 'guides',
   grid: 'guides',
+  'perspective-grid': 'guides',
+  'attach-to-perspective': 'reshape',
   'document-settings': 'guides',
   'select-rect': 'select_area',
   'select-ellipse': 'select_area',

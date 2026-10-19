@@ -11,6 +11,7 @@ import {
   alignSteps,
   applyComp,
   arrangeSteps,
+  attachToPlane,
   breakInstance,
   type CompUses,
   canvasSize,
@@ -34,7 +35,10 @@ import {
   moveGuide,
   type OffsetSettings,
   type PathPointEdit,
+  type PerspectiveChange,
+  type PlanePlacement,
   putTextOnPath,
+  releasePerspective,
   removeArtboard,
   removeComp,
   removeGuides,
@@ -44,6 +48,7 @@ import {
   saveComp,
   setGrid,
   setMeasure,
+  setPerspectiveGrid,
   skewSteps,
   type TraceRequest,
   warpStep,
@@ -167,6 +172,8 @@ export type FeatureInputs = {
     | { remove: string[] | null };
   /** The grid, shown or not; null takes it away. */
   grid: (SnapGrid & { visible?: boolean }) | null;
+  /** The perspective grid: a ready one (`points`) or its parts changed; null takes it away. */
+  'perspective-grid': PerspectiveChange | null;
   /** Snapping, units and resolution; what is left out stays. */
   'document-settings': { snap?: boolean; units?: Unit; ppi?: number };
   face: {
@@ -238,6 +245,8 @@ export type FeatureInputs = {
   'release-clip': undefined;
   flip: { axis: FlipAxis };
   skew: { x?: number; y?: number };
+  /** Onto a plane of the perspective grid at a spot (in its cells), or off it. */
+  'attach-to-perspective': Omit<PlanePlacement, 'id'> | { release: true };
   'fill-area': { color: string };
   'delete-area': undefined;
   'mask-from-area': undefined;
@@ -357,6 +366,10 @@ const RUNNERS: Runners = {
   grid: ({ photo }, grid) => edit(photo.id, (now) => setGrid(now, grid)),
   'document-settings': ({ photo }, change) =>
     edit(photo.id, (now) => setMeasure(now, change)),
+  'perspective-grid': ({ photo }, change) =>
+    edit(photo.id, (now) =>
+      setPerspectiveGrid(now, change, canvasSize(now, layerFrame(now))),
+    ),
   'select-rect': ({ photo }, { rect, change }) =>
     selectArea(photo.id, { kind: 'rect', rect }, change),
   'select-ellipse': ({ photo }, { rect, change }) =>
@@ -464,6 +477,18 @@ const RUNNERS: Runners = {
   skew: (context, skew) => {
     const ids = placedOf(context);
     return edit(context.photo.id, (now) => skewSteps(now, ids, skew));
+  },
+  'attach-to-perspective': (context, input) => {
+    const ids = placedOf(context);
+    return edit(context.photo.id, (now) =>
+      'release' in input
+        ? releasePerspective(now, ids, layerFrame(now))
+        : attachToPlane(
+            now,
+            ids.map((id) => ({ ...input, id })),
+            layerFrame(now),
+          ),
+    );
   },
   'fill-area': ({ photo }, { color }) => fillSelection(photo.id, color),
   'delete-area': (context) => {

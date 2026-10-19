@@ -787,6 +787,7 @@ describe('reshape and liquify', () => {
       skew: [20, 0],
       corners: null,
       warp: null,
+      plane: null,
     });
     expect(both.data).toMatchObject({
       changed: true,
@@ -810,6 +811,7 @@ describe('reshape and liquify', () => {
       skew: null,
       corners: [0, 0, 1, 0, 1, 1, 0, 1],
       warp: null,
+      plane: null,
     });
     expect(refused.result.isError).toBe(true);
     expect(refused.text).toContain('image or Pixels');
@@ -829,6 +831,7 @@ describe('reshape and liquify', () => {
       skew: null,
       corners: [0.3, 0.3, 0.7, 0.35, 0.7, 0.65, 0.3, 0.7],
       warp: { style: 'arc', bend: 40, mesh: null },
+      plane: null,
     });
     expect(bent.data).toMatchObject({ changed: true, did: 'Distort, Warp' });
     expect(await layers(call)).toMatch(/"corners":\[.*"warp":\{"columns":5/);
@@ -839,6 +842,7 @@ describe('reshape and liquify', () => {
       skew: null,
       corners: [0.3, 0.3, 0.7, 0.3, 0.3, 0.7, 0.7, 0.7],
       warp: null,
+      plane: null,
     });
     expect(crossed.result.isError).toBe(true);
     await call('undo', { photoId: 'beach.jpg', redo: false });
