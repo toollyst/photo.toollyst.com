@@ -87,7 +87,7 @@ export type AreaShapeJob =
   | Looking<
       Extract<AreaShape, { kind: 'range' | 'focus' | 'quick' | 'channel' }>
     >
-  | Extract<AreaShape, { kind: 'paint' }>
+  | Extract<AreaShape, { kind: 'paint' | 'pixels' }>
   | { kind: 'area'; area: AreaDraw };
 
 /** A change of the selection so far, as the worker makes it (`AreaModify`). */

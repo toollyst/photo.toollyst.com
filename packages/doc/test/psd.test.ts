@@ -1,3 +1,4 @@
+import { readPsdPlanes, withPsdChannels } from '@photo/engine';
 import { initializeCanvas, readPsd, writePsdUint8Array } from 'ag-psd';
 import { describe, expect, it } from 'vitest';
 
@@ -385,6 +386,36 @@ describe('psdLayers', () => {
       values: { opacity: 100 },
     });
     expect(made.skipped).toEqual([]);
+  });
+
+  it('keeps alpha channels added to what ag-psd writes, the file still read', () => {
+    const half = Uint8Array.from({ length: 32 * 16 }, (_, p) =>
+      p % 32 < 16 ? 255 : 0,
+    );
+    const written = writePsdUint8Array({
+      width: 32,
+      height: 16,
+      children: [
+        {
+          name: 'Dot',
+          left: 4,
+          top: 4,
+          right: 12,
+          bottom: 12,
+          imageData: pixels(8, 8),
+        },
+      ],
+      imageData: pixels(32, 16, [0, 255, 0, 128]),
+    });
+    const bytes = withPsdChannels(written, [{ name: 'Left half', data: half }]);
+    const planes = readPsdPlanes(bytes);
+    expect(planes?.alphas.map((alpha) => alpha.name)).toEqual(['Left half']);
+    expect([...(planes?.alphas[0].data ?? [])]).toEqual([...half]);
+    expect(planes?.transparency?.[0]).toBe(128);
+    expect(planes?.color[1][0]).toBe(255);
+    const psd = readPsd(bytes, { useImageData: true, skipThumbnail: true });
+    expect(psd.children?.map((layer) => layer.name)).toEqual(['Dot']);
+    expect(psd.imageResources?.alphaChannelNames).toEqual(['Left half']);
   });
 
   it('reads what ag-psd writes', () => {

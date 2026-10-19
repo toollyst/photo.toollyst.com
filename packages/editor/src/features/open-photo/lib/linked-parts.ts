@@ -1,11 +1,11 @@
 import { psdPixels } from '@photo/doc';
-import { readSvg } from '@photo/engine';
+import { readPsdPlanes, readSvg } from '@photo/engine';
 
 import { unpackProject } from '../../../entities/photo';
 import type { AssetLink } from '../../../entities/work';
 import { loadAgPsd } from '../../../shared/lib/ag-psd';
 import { picturesIn, svgPicture } from '../model/open-svg';
-import { pictureFile } from './psd-pictures';
+import { channelFile, channelKey, pictureFile } from './psd-pictures';
 
 /*
  * A work's assets read from the person's file again, part by part, as they
@@ -13,8 +13,19 @@ import { pictureFile } from './psd-pictures';
  */
 
 async function readPsdParts(file: File, keys: string[]) {
+  const bytes = await file.arrayBuffer();
+  const found = new Map<string, Blob>();
+  if (keys.some((key) => key.startsWith('channel:'))) {
+    const planes = readPsdPlanes(new Uint8Array(bytes));
+    for (const [index, alpha] of (planes?.alphas ?? []).entries()) {
+      const key = channelKey(index);
+      if (planes && keys.includes(key)) {
+        found.set(key, await channelFile(alpha.data, planes));
+      }
+    }
+  }
   const library = await loadAgPsd();
-  const psd = library.readPsd(await file.arrayBuffer(), {
+  const psd = library.readPsd(bytes, {
     useImageData: true,
     skipThumbnail: true,
     skipLinkedFilesData: true,
@@ -22,7 +33,6 @@ async function readPsdParts(file: File, keys: string[]) {
   const pictures = new Map(
     psdPixels(psd).map((picture) => [picture.key, picture]),
   );
-  const found = new Map<string, Blob>();
   for (const key of keys) {
     const picture = pictures.get(key);
     if (picture) found.set(key, await pictureFile(psd, picture));

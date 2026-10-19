@@ -1,4 +1,11 @@
-import { importPsdLayers, psdLayers, psdPixels, stepAssets } from '@photo/doc';
+import {
+  addPixelChannels,
+  importPsdLayers,
+  psdLayers,
+  psdPixels,
+  stepAssets,
+} from '@photo/doc';
+import { psdAlphaCount, readPsdPlanes } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -11,7 +18,13 @@ import {
 import { translate } from '../../../shared/i18n';
 import { loadAgPsd } from '../../../shared/lib/ag-psd';
 import { shortenMiddle } from '../../../shared/lib/format';
-import { compositeFile, pictureFile } from '../lib/psd-pictures';
+import {
+  channelFile,
+  channelKey,
+  compositeFile,
+  pictureFile,
+  planesFile,
+} from '../lib/psd-pictures';
 import { openClearPhoto } from './clear-photo';
 import { announceSkipped } from './open-svg';
 
@@ -20,7 +33,8 @@ import { announceSkipped } from './open-svg';
  * file's size with each of its layers as a layer, as an SVG file does. The
  * library that reads them (ag-psd) loads from the CDN the first time;
  * doc maps what it read (`psdLayers`). A flattened file, with
- * no layers, opens as its picture.
+ * no layers, opens as its picture. Its alpha channels, which the library
+ * leaves out, come in as saved selections (`readPsdPlanes`).
  */
 
 /** A Photoshop file, by its type or its name. */
@@ -55,11 +69,30 @@ export async function openPsd(file: {
     skipLinkedFilesData: true,
   });
   const name = baseName(file.name);
+  // The library reads extra channels into the picture's pixels: with
+  // alpha channels, the picture and the channels are read here.
+  const planes = psdAlphaCount(new Uint8Array(file.bytes))
+    ? readPsdPlanes(new Uint8Array(file.bytes))
+    : null;
+  const channels: { name: string; asset: string }[] = [];
+  for (const [index, alpha] of (planes?.alphas ?? []).entries()) {
+    const asset = addAsset(await channelFile(alpha.data, psd));
+    channels.push({ name: alpha.name, asset });
+    if (file.from) {
+      setAssetOrigin(asset, {
+        file: file.from,
+        part: { kind: 'psd', key: channelKey(index) },
+      });
+    }
+  }
   if (!psd.children?.length) {
-    const picture = compositeFile(psd);
+    const picture = (planes && planesFile(planes)) ?? compositeFile(psd);
     if (!picture) throw new Error('There is no picture in this file.');
     const { photo } = await createPhoto(await picture, `${name}.png`);
-    usePhotoStore.getState().addPhotos([photo]);
+    const saved = addPixelChannels(photo, channels);
+    usePhotoStore
+      .getState()
+      .addPhotos([saved ? { ...photo, channels: saved.channels } : photo]);
     return { photoId: photo.id, layerIds: [], skipped: [] };
   }
   const photo = await openClearPhoto(psd, name);
@@ -75,9 +108,13 @@ export async function openPsd(file: {
     }
   }
   const layers = psdLayers(psd, { name, assets });
-  const made = usePhotoStore
-    .getState()
-    .edit(photo.id, (now) => importPsdLayers(now, layers, name));
+  const made = usePhotoStore.getState().edit(photo.id, (now) => {
+    const imported = importPsdLayers(now, layers, name);
+    const saved = addPixelChannels(now, channels);
+    return imported && saved
+      ? { ...imported, channels: saved.channels }
+      : imported;
+  });
   // Pixels nothing came to draw (a group's mask inside a group …) go.
   const used = new Set(made ? stepAssets(layers.steps) : []);
   forgetAssets(Object.values(assets).filter((id) => !used.has(id)));

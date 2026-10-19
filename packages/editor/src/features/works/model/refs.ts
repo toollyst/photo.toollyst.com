@@ -1,4 +1,4 @@
-import { stepAssets } from '@photo/doc';
+import { documentAssets } from '@photo/doc';
 
 import {
   assetOrigin,
@@ -21,7 +21,7 @@ function heldRefs(): Set<string> {
   for (const photo of Object.values(usePhotoStore.getState().photos)) {
     const origin = photoOrigin(photo.id);
     if (origin?.kind === 'file' && origin.ref) held.add(origin.ref);
-    for (const id of stepAssets(photo.steps)) {
+    for (const id of documentAssets(photo)) {
       const ref = assetOrigin(id)?.ref;
       if (ref) held.add(ref);
     }

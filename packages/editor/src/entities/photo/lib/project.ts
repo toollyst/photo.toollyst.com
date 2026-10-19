@@ -1,4 +1,4 @@
-import { snapshotAssets, stepAssets } from '@photo/doc';
+import { documentAssets, snapshotAssets } from '@photo/doc';
 import type { DocumentPlace } from '@photo/platform';
 
 import { addAsset, assetBlob, setAssetOrigin } from '../model/assets';
@@ -25,7 +25,7 @@ export async function projectFile(
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   const assets = new Map<string, Blob>();
   for (const id of new Set([
-    ...stepAssets(photo.steps),
+    ...documentAssets(photo),
     ...snapshotAssets(photo.snapshots ?? []),
   ])) {
     const blob = assetBlob(id);

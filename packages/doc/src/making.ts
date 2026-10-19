@@ -1,4 +1,4 @@
-import { stepAssets } from './bake';
+import { documentAssets } from './bake';
 import type { PhotoDocument } from './document';
 import { readDocument, type SavedDocument, savedDocument } from './version';
 
@@ -87,5 +87,5 @@ export function readMaking(kept: unknown): Making | null {
 
 /** Every asset any moment draws, so a file packs what a replay needs. */
 export const makingAssets = (making: Making): string[] => [
-  ...new Set(making.steps.flatMap((step) => stepAssets(step.document.steps))),
+  ...new Set(making.steps.flatMap((step) => documentAssets(step.document))),
 ];

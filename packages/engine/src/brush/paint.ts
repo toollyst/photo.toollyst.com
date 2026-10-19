@@ -89,15 +89,12 @@ export function textureAt(
   return sum / weight;
 }
 
-/** The paint `stroke` lays on a `width` × `height` picture, or null where nothing shows. */
-export function paintedStroke(
-  stroke: Stroke,
+/** The pixels `dabs` may touch on a `width` × `height` picture, or null when none. */
+export function dabsBox(
+  dabs: readonly Dab[],
   width: number,
   height: number,
-  seed = 1,
-): Painted | null {
-  const brush = stroke.brush ?? {};
-  const dabs = strokeDabs(stroke, width, height, seed);
+): { x: number; y: number; width: number; height: number } | null {
   let x0 = width;
   let y0 = height;
   let x1 = 0;
@@ -114,6 +111,23 @@ export function paintedStroke(
   x1 = Math.min(width, x1);
   y1 = Math.min(height, y1);
   if (x1 <= x0 || y1 <= y0) return null;
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
+/** The paint `stroke` lays on a `width` × `height` picture, or null where nothing shows. */
+export function paintedStroke(
+  stroke: Stroke,
+  width: number,
+  height: number,
+  seed = 1,
+): Painted | null {
+  const brush = stroke.brush ?? {};
+  const dabs = strokeDabs(stroke, width, height, seed);
+  const box = dabsBox(dabs, width, height);
+  if (!box) return null;
+  const { x: x0, y: y0 } = box;
+  const x1 = x0 + box.width;
+  const y1 = y0 + box.height;
   const w = x1 - x0;
   const h = y1 - y0;
   const data = new Float32Array(w * h * 4);

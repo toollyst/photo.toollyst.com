@@ -1,4 +1,5 @@
 import {
+  documentAssets,
   type FileMetadata,
   NO_INFO,
   type PhotoDocument,
@@ -7,7 +8,6 @@ import {
   savedDocument,
   savedSnapshots,
   snapshotAssets,
-  stepAssets,
 } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
@@ -164,10 +164,10 @@ function schedule(delay = FLUSH_DELAY_MS) {
   timer = setTimeout(() => void flush(), delay);
 }
 
-/** The assets a photo's layers and snapshots draw. */
+/** The assets a photo's layers, channels and snapshots draw. */
 const drawnBy = (photo: Photo) => [
   ...new Set([
-    ...stepAssets(photo.steps),
+    ...documentAssets(photo),
     ...snapshotAssets(photo.snapshots ?? []),
   ]),
 ];

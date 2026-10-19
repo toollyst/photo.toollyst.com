@@ -3,7 +3,8 @@
  * them from the file again instead of keeping a copy (AGENTS.md: a copy is
  * only an action the person chooses):
  * - `whole`: the file itself (a picture put on the photo).
- * - `psd`: a layer's pixels in a Photoshop file, by `psdPixels`' key.
+ * - `psd`: a layer's pixels in a Photoshop file, by `psdPixels`' key, or
+ *   its `n`th alpha channel (`channel:n`).
  * - `svg`: the `index`th distinct picture inside an SVG file.
  * - `project`: an asset inside a project file (.toollyst), by its id.
  */

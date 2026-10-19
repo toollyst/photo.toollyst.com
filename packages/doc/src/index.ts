@@ -80,10 +80,12 @@ export {
   bakeLayers,
   bakePlan,
   canBake,
+  documentAssets,
   stepAssets,
 } from './bake';
 export { blendSteps, blendValue, MAX_BLEND_STEPS } from './blend';
 export {
+  addPixelChannels,
   type CalcSource,
   calculations,
   deleteChannel,

@@ -170,6 +170,21 @@ export type Brush = {
   patternSize?: number;
   /** Degrees the pattern is turned. */
   patternAngle?: number;
+  /**
+   * Mixer brush (Photoshop's): each dab picks up the wet paint under it and
+   * mixes it with the paint the brush is loaded with (the stroke's color).
+   */
+  mixer?: boolean;
+  /** How much paint the brush picks up from the canvas (0 a dry brush; 50). */
+  wet?: number;
+  /** How much paint the brush is loaded with: low runs out sooner (100 never; 50). */
+  load?: number;
+  /** Canvas paint over loaded paint in what the brush lays (50). */
+  mix?: number;
+  /** Picks up from everything under the layer, not only the layer's own paint. */
+  sampleAll?: boolean;
+  /** Keeps what it picked up for the next stroke instead of being cleaned. */
+  dirty?: boolean;
 };
 
 /**

@@ -61,6 +61,9 @@ const BRUSH_NUMBERS = {
   smoothing: [0, 100],
   patternSize: [0.5, 100],
   patternAngle: [-180, 180],
+  wet: [0, 100],
+  load: [0, 100],
+  mix: [0, 100],
 } as const satisfies Partial<Record<keyof Brush, readonly [number, number]>>;
 
 const BRUSH_FLAGS = [
@@ -69,6 +72,9 @@ const BRUSH_FLAGS = [
   'pressureOpacity',
   'follow',
   'wetEdges',
+  'mixer',
+  'sampleAll',
+  'dirty',
 ] as const satisfies readonly (keyof Brush)[];
 
 export const BRUSH_TEXTURES: readonly BrushTexture[] = [

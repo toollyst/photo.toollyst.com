@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  addPixelChannels,
   calculations,
   deleteChannel,
+  documentAssets,
   loadChannel,
+  psdExportPlan,
   readDocument,
   renameChannel,
   saveChannel,
@@ -149,5 +152,43 @@ describe('Calculations', () => {
     );
     const back = readDocument(JSON.parse(JSON.stringify(savedDocument(after))));
     expect(back.channels).toEqual(after.channels);
+  });
+});
+
+describe('channels of pixels', () => {
+  it('come in named, hold their assets, and go out as alpha channels', () => {
+    const edit = addPixelChannels(EMPTY, [
+      { name: 'Sky', asset: 'asset-sky' },
+      { name: ' ', asset: 'asset-two' },
+    ]);
+    const made = apply(EMPTY, edit);
+    expect(made.channels?.map((channel) => channel.name)).toEqual([
+      'Sky',
+      'Alpha 1',
+    ]);
+    expect(made.channels?.[0].area.parts[0].shape).toEqual({
+      kind: 'pixels',
+      asset: 'asset-sky',
+    });
+    expect(documentAssets(made)).toEqual(['asset-sky', 'asset-two']);
+    // Loaded as the selection, inside an earlier one too, still counted.
+    const loaded = apply(made, loadChannel(made, edit?.result[1] as string));
+    const deleted = apply(
+      loaded,
+      deleteChannel(loaded, edit?.result[1] as string),
+    );
+    expect(documentAssets(deleted).sort()).toEqual(['asset-sky', 'asset-two']);
+    expect(
+      psdExportPlan(made).channels.map((channel) => [
+        channel.name,
+        channel.area.parts[0].shape,
+      ]),
+    ).toEqual([
+      ['Sky', { kind: 'pixels', asset: 'asset-sky' }],
+      ['Alpha 1', { kind: 'pixels', asset: 'asset-two' }],
+    ]);
+    const back = readDocument(JSON.parse(JSON.stringify(savedDocument(made))));
+    expect(back.channels).toEqual(made.channels);
+    expect(addPixelChannels(EMPTY, [])).toBeNull();
   });
 });
