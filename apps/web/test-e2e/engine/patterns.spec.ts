@@ -105,3 +105,34 @@ test('a selection defined as a pattern repeats across a new pattern fill', async
   expect(repeated).toEqual([255, 0, 0]);
   expect(white).toEqual([255, 255, 255]);
 });
+
+test('the pattern stamp paints a pattern in the stroke’s shape', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 200, 200, '#ffffff');
+  // A band 80 px tall across the middle; stripes 40 px a repeat.
+  await call(page, 'paint', {
+    photoId: null,
+    stepId: null,
+    layerId: null,
+    brush: { hardness: 100, pattern: 'stripes', patternSize: 20 },
+    strokes: [
+      {
+        points: [0, 0.5, 1, 0.5],
+        size: 40,
+        color: '#ff0000',
+        erase: null,
+        pressure: null,
+      },
+    ],
+  });
+  const [stripe, between, outside] = await colorsAt(page, [
+    [0.5, 90 / 200],
+    [0.5, 110 / 200],
+    [0.5, 0.1],
+  ]);
+  expect(stripe).toEqual([255, 0, 0]);
+  expect(between).toEqual([255, 255, 255]);
+  expect(outside).toEqual([255, 255, 255]);
+});

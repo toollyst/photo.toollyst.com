@@ -177,3 +177,55 @@ describe('stored strokes', () => {
     ).toBeUndefined();
   });
 });
+
+describe('the pattern stamp', () => {
+  it('paints the pattern fixed to the picture in the stroke’s shape', () => {
+    // Stripes 20 px a repeat: the color in the top 10 px of each.
+    const pixels = paint(
+      line(
+        { hardness: 100, pattern: 'stripes', patternSize: 20 },
+        { size: 40, color: '#00ff00' },
+      ),
+    );
+    const at = (x: number, y: number) =>
+      Array.from(pixels.subarray((y * S + x) * 4, (y * S + x) * 4 + 4));
+    expect(at(50, 45)).toEqual([0, 255, 0, 255]);
+    expect(at(50, 55)[3]).toBe(0);
+    // Its own colors, outside the stroke nothing.
+    const two = paint(
+      line(
+        {
+          hardness: 100,
+          pattern: 'stripes',
+          patternSize: 20,
+          patternColor: '#0000ff',
+          patternBackground: '#ffffff',
+        },
+        { size: 40 },
+      ),
+    );
+    expect(
+      Array.from(two.subarray((55 * S + 50) * 4, (55 * S + 50) * 4 + 4)),
+    ).toEqual([255, 255, 255, 255]);
+    expect(two[(5 * S + 50) * 4 + 3]).toBe(0);
+  });
+
+  it('keeps a known pattern and its colors, nothing else', () => {
+    const stroke = normalizeStroke(
+      line({
+        pattern: 'dots',
+        patternColor: 'red',
+        patternBackground: 'transparent',
+        patternSize: 500,
+      }),
+    );
+    expect(stroke?.brush).toEqual({
+      pattern: 'dots',
+      patternBackground: 'transparent',
+      patternSize: 100,
+    });
+    expect(
+      normalizeStroke(line({ pattern: 'plaid' as never }))?.brush?.pattern,
+    ).toBeUndefined();
+  });
+});

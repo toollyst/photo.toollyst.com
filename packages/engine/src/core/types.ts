@@ -1,3 +1,4 @@
+import type { PatternName } from './pattern';
 /** Width and height in pixels. */
 export type Size = { width: number; height: number };
 
@@ -157,6 +158,18 @@ export type Brush = {
   /** Evens out a shaky line before it is painted. */
   smoothing?: number;
   blend?: BrushBlend;
+  /**
+   * Pattern stamp: the stroke paints this pattern, fixed to the picture,
+   * instead of its color (its color is the pattern's, unless `patternColor`).
+   */
+  pattern?: PatternName;
+  patternColor?: string;
+  /** The pattern's other color; see-through when not given. */
+  patternBackground?: string;
+  /** One repeat's width, % of the picture's shorter side (0.5–100; 5). */
+  patternSize?: number;
+  /** Degrees the pattern is turned. */
+  patternAngle?: number;
 };
 
 /**

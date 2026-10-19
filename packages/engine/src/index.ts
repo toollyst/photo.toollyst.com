@@ -125,6 +125,7 @@ export {
   simplifyPath,
   smoothPath,
 } from './core/path-ops';
+export { PATTERNS, type PatternName } from './core/pattern';
 export {
   artboardPieces,
   artboardsExtent,

@@ -1,4 +1,5 @@
 import { clamp } from './geometry';
+import { PATTERNS, type PatternName } from './pattern';
 import type {
   Brush,
   BrushBlend,
@@ -58,6 +59,8 @@ const BRUSH_NUMBERS = {
   textureScale: [0.1, 100],
   textureDepth: [0, 100],
   smoothing: [0, 100],
+  patternSize: [0.5, 100],
+  patternAngle: [-180, 180],
 } as const satisfies Partial<Record<keyof Brush, readonly [number, number]>>;
 
 const BRUSH_FLAGS = [
@@ -98,6 +101,17 @@ export function normalizeBrush(value: unknown): Brush | null {
   for (const key of BRUSH_FLAGS) if (given[key] === true) out[key] = true;
   if (typeof given.secondColor === 'string' && HEX.test(given.secondColor))
     out.secondColor = given.secondColor;
+  if (PATTERNS.includes(given.pattern as PatternName)) {
+    out.pattern = given.pattern;
+    for (const key of ['patternColor', 'patternBackground'] as const) {
+      const color = given[key];
+      if (
+        typeof color === 'string' &&
+        (HEX.test(color) || color === 'transparent')
+      )
+        out[key] = color;
+    }
+  }
   if (BRUSH_TEXTURES.includes(given.texture as BrushTexture))
     out.texture = given.texture;
   if (

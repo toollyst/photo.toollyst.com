@@ -1,4 +1,5 @@
 import { boxBlur } from '../core/box-blur';
+import { patternTile } from '../core/pattern';
 import type { BrushBlend, BrushTexture, Stroke } from '../core/types';
 import { type Dab, strokeDabs } from './dabs';
 
@@ -147,6 +148,41 @@ export function paintedStroke(
     }
   }
   const side = Math.min(width, height);
+  if (brush.pattern) {
+    // Pattern stamp: the paint's shape, the pattern's colors, the pattern
+    // fixed to the picture as a pattern fill lays it.
+    const repeat = Math.max(1, ((brush.patternSize ?? 5) / 100) * side);
+    const tile = patternTile(
+      brush.pattern,
+      repeat,
+      brush.patternColor ?? stroke.color ?? '#000000',
+      brush.patternBackground ?? 'transparent',
+    );
+    const turn = ((brush.patternAngle ?? 0) * Math.PI) / 180;
+    const cos = Math.cos(turn);
+    const sin = Math.sin(turn);
+    const along = (value: number, size: number) =>
+      Math.min(
+        size - 1,
+        Math.floor((value / repeat - Math.floor(value / repeat)) * size),
+      );
+    for (let y = 0; y < h; y++) {
+      const py = y + y0 + 0.5;
+      for (let x = 0; x < w; x++) {
+        const at = (y * w + x) * 4;
+        const a = data[at + 3];
+        if (a <= 0) continue;
+        const px = x + x0 + 0.5;
+        const tx = along(px * cos + py * sin, tile.width);
+        const ty = along(-px * sin + py * cos, tile.height);
+        const from = (ty * tile.width + tx) * 4;
+        const shown = (tile.data[from + 3] / 255) * a;
+        for (let c = 0; c < 3; c++)
+          data[at + c] = (tile.data[from + c] / 255) * shown;
+        data[at + 3] = shown;
+      }
+    }
+  }
   if (brush.wetEdges) {
     // Paint pools where the stroke thins out: its middle half as strong.
     const alpha = new Float32Array(w * h);

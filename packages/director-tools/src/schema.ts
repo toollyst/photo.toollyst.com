@@ -19,6 +19,7 @@ import {
   MAX_CURVE_POINTS,
   MAX_STOPS,
   MIN_PLACEMENT,
+  PATTERNS,
   type PropSpec,
   parseCube,
   resampleLut,
@@ -171,6 +172,34 @@ export const BrushInput = z
       .describe(
         'How the paint meets paint under it on the layer: behind paints only where it is clear.',
       ),
+    pattern: z
+      .enum(PATTERNS)
+      .optional()
+      .describe(
+        'Pattern stamp: paints this pattern, fixed to the picture, instead of a plain color.',
+      ),
+    patternColor: z
+      .string()
+      .regex(/^(#[0-9a-fA-F]{6}|transparent)$/)
+      .optional()
+      .describe('The pattern’s color; the stroke’s color by default.'),
+    patternBackground: z
+      .string()
+      .regex(/^(#[0-9a-fA-F]{6}|transparent)$/)
+      .optional()
+      .describe('Its other color; transparent by default.'),
+    patternSize: z
+      .number()
+      .min(0.5)
+      .max(100)
+      .optional()
+      .describe('One repeat’s width, % of the shorter side; 5 by default.'),
+    patternAngle: z
+      .number()
+      .min(-180)
+      .max(180)
+      .optional()
+      .describe('Degrees the pattern is turned.'),
   })
   .describe('The brush; leave out what a hard round brush does.');
 
