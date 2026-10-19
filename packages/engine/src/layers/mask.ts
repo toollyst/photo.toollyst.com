@@ -71,6 +71,16 @@ export const MASK_PROPS = {
     maxLength: 64,
     visible: () => false,
   }),
+  /**
+   * An opacity mask (Illustrator's): the clipping layer's brightness, not
+   * only its shape, says how much shows: white all, black none.
+   */
+  maskLuminance: prop.boolean({
+    label: 'Mask by brightness',
+    hint: 'Shows this layer where the clipping layer is light, as an opacity mask: white shows it, black hides it.',
+    default: false,
+    visible: maskIs('layer'),
+  }),
   /** A vector mask: an outline in 0–1 units of the whole picture, filled nonzero. */
   maskPath: prop.path({
     label: 'Mask path',

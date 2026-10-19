@@ -26,6 +26,7 @@ export type MaskValues = {
   maskLine: Line;
   maskStrokes: Stroke[];
   maskLayer: string;
+  maskLuminance?: boolean;
   maskPath: PathData;
   maskImage: string;
   maskSelection: Area | null;
@@ -47,6 +48,18 @@ const NO_SOURCES: MaskSources = {
   clip: async () => null,
   asset: async () => null,
 };
+
+/**
+ * RGBA pixels as an opacity mask: each one's alpha its brightness (as
+ * Photoshop makes gray: 0.299, 0.587, 0.114) times its own alpha, so what
+ * is not drawn hides too. Pure.
+ */
+export function luminanceAsAlpha(data: Uint8ClampedArray) {
+  for (let i = 0; i < data.length; i += 4) {
+    const light = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    data[i + 3] = (light * data[i + 3]) / 255;
+  }
+}
 
 /** `null` when the layer shows everywhere. */
 export async function maskOf(
@@ -115,6 +128,11 @@ export async function maskOf(
       context.drawImage(from as ImageBitmap, 0, 0, width, height);
       // A clip is drawn for this mask alone; an asset's pixels are kept.
       if (values.mask === 'layer') from?.close();
+      if (values.mask === 'layer' && values.maskLuminance) {
+        const pixels = context.getImageData(0, 0, width, height);
+        luminanceAsAlpha(pixels.data);
+        context.putImageData(pixels, 0, 0);
+      }
       break;
   }
 

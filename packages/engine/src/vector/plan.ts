@@ -149,7 +149,13 @@ function clipOf(
   props: Record<string, unknown>,
   clips: StepJob['clips'],
 ): VectorClip | null {
-  if (Number(props.maskFeather) > 0 || props.maskInvert === true) return null;
+  if (
+    Number(props.maskFeather) > 0 ||
+    props.maskInvert === true ||
+    props.maskLuminance === true
+  ) {
+    return null;
+  }
   if (props.mask === 'path') {
     return { type: 'path', path: props.maskPath as PathData };
   }
