@@ -103,7 +103,7 @@ export function handleSwatchFiles(
 }
 
 /** A swatch file: Adobe Swatch Exchange or Photoshop swatches. */
-const isSwatchFile = (file: File) => /\.(ase|aco)$/i.test(file.name);
+export const isSwatchFile = (file: File) => /\.(ase|aco)$/i.test(file.name);
 
 /** Gives each swatch file's swatches to the workspace once the photos are open. */
 async function openSwatches(files: File[]) {
