@@ -1,10 +1,17 @@
 import { placementExtras } from '../../core/placement';
 import type { Placement, Size } from '../../core/types';
-import type { PathData, PathXY } from '../../core/vector-path';
+import { bendPath, type PathData, type PathXY } from '../../core/vector-path';
 import { PathRecorder } from '../shape/to-path';
 import { googleFamily } from './fonts';
-import { type Measures, setFont, textLines } from './layout';
-import { type Measurer, planText, type TextPlan } from './plan';
+import { contextMeasurer, type setFont, textLines } from './layout';
+import {
+  type Linear,
+  type Measurer,
+  planText,
+  type TextPlan,
+  warpPoint,
+} from './plan';
+import { glyphOf, shapeText, textFeatures } from './shape';
 
 /*
  * Text as vector outlines: each letter's shape from the font file, set
@@ -13,8 +20,10 @@ import { type Measurer, planText, type TextPlan } from './plan';
  * families. A device's own fonts (Sans, Serif …) stay pictures.
  */
 
+const STRAIGHT: Linear = [1, 0, 0, 1];
+
 /** What of an opentype.js glyph is used here. */
-type OutlineGlyph = {
+export type OutlineGlyph = {
   index: number;
   advanceWidth?: number;
   getPath(x: number, y: number, fontSize: number): { commands: PathCommand[] };
@@ -63,6 +72,8 @@ export type TextOutline = {
   /** Every letter, one compound path (fill it nonzero, as fonts are). */
   path: PathData;
   background: TextPlan['background'];
+  /** The box behind, bent with warped text: a shape, no longer a rectangle. */
+  backgroundPath?: PathData;
 };
 
 /**
@@ -79,20 +90,6 @@ export const isOutlinable = (props: Record<string, unknown>) =>
     Object.keys(placementExtras((props.placement ?? {}) as Partial<Placement>))
       .length
   );
-
-const covers = (face: OutlineFace, code: number) =>
-  !face.ranges || face.ranges.some(([from, to]) => code >= from && code <= to);
-
-/** The face that draws `char`, with its glyph; null when none has it. */
-function glyphOf(faces: OutlineFace[], char: string) {
-  const code = char.codePointAt(0) ?? 0;
-  for (const face of faces) {
-    if (!covers(face, code)) continue;
-    const glyph = face.font.charToGlyph(char);
-    if (glyph && glyph.index > 0) return { face, glyph };
-  }
-  return null;
-}
 
 /**
  * From the top of a line (where the worker sets it, textBaseline `top`)
@@ -148,29 +145,8 @@ export function canvasMeasurer(
 ): (Measurer & { baseline: (px: number) => number | null }) | null {
   if (typeof OffscreenCanvas === 'undefined') return null;
   measuring ??= new OffscreenCanvas(1, 1).getContext('2d');
-  const context = measuring;
-  if (!context) return null;
-  const style = props as Parameters<typeof setFont>[1];
-  let size = -1;
-  const at = (px: number): Measures => {
-    if (px !== size) {
-      setFont(context, style, px);
-      context.textBaseline = 'top';
-      size = px;
-    }
-    return context;
-  };
-  const measurer = (px: number): Measures => ({
-    measureText: (text) => at(px).measureText(text),
-  });
-  return Object.assign(measurer, {
-    baseline(px: number) {
-      // How far below `top` the alphabetic baseline sits, as this browser sets it.
-      at(px);
-      const offset = context.measureText('H').alphabeticBaseline;
-      return Number.isFinite(offset) ? -offset : null;
-    },
-  });
+  if (!measuring) return null;
+  return contextMeasurer(measuring, props as Parameters<typeof setFont>[1]);
 }
 
 /**
@@ -258,32 +234,72 @@ export function textOutline(
   props: Record<string, unknown>,
   image: Size,
   faces: OutlineFace[],
-  measure?: Measurer & { baseline?: (px: number) => number | null },
+  measure?: Measurer,
 ): TextOutline | OutlineProblem {
   if (!isOutlinable(props) || !faces.length) {
     return { problem: 'not-outlinable' };
   }
-  const measurer = measure ?? fontMeasurer(faces, props);
+  return layoutOutline(props, image, faces, measure);
+}
+
+/**
+ * As `textOutline`, for any one block of text whose files are read: its
+ * box may be mirrored or slanted too, for whoever draws the outlines in
+ * the box itself (the worker).
+ */
+export function layoutOutline(
+  props: Record<string, unknown>,
+  image: Size,
+  faces: OutlineFace[],
+  measure?: Measurer,
+): TextOutline | OutlineProblem {
+  if (!faces.length) return { problem: 'not-outlinable' };
+  const first = faces[0].font;
+  const features = googleFamily(props.font) ? textFeatures(props) : null;
+  const spacingAt = (px: number) =>
+    (px * Number(props.letterSpacing ?? 0)) / 100;
+  // With features on, the font's own tables set the letters, never a canvas.
+  const base: Measurer = features
+    ? (px) => ({
+        measureText(text: string) {
+          const shaped = shapeText(faces, text, px, features, spacingAt(px));
+          return { width: 'missing' in shaped ? 0 : shaped.width };
+        },
+      })
+    : (measure ?? fontMeasurer(faces, props));
+  const measurer: Measurer = Object.assign((px: number) => base(px), {
+    baseline: (px: number) =>
+      (features ? null : base.baseline?.(px)) ?? topToBaseline(first, px),
+  });
   const plan = planText(props, image, measurer);
   if (!plan) return { problem: 'not-outlinable' };
   const { px } = plan;
-  const spacing = (px * Number(props.letterSpacing ?? 0)) / 100;
+  const spacing = spacingAt(px);
   const measures = measurer(px);
-  const first = faces[0].font;
-  const down = measure?.baseline?.(px) ?? topToBaseline(first, px);
+  const down = measurer.baseline?.(px) ?? topToBaseline(first, px);
   const recorder = new PathRecorder();
-  for (const line of plan.lines) {
-    const chars = Array.from(line.text);
-    const width = measures.measureText(line.text).width;
-    const start =
-      plan.align === 'left'
-        ? line.x
-        : plan.align === 'right'
-          ? line.x - width
-          : line.x - width / 2;
-    const baseline = line.y + down;
+  /** The letters of `text` from (x, y) on their baseline, their space mapped by `m`. */
+  const letters = (
+    text: string,
+    x: number,
+    y: number,
+    m: Linear,
+  ): OutlineProblem | null => {
+    const trace = (glyph: OutlineGlyph, at: number, size: number) =>
+      traceGlyph(recorder, glyph.getPath(0, 0, size).commands, (gx, gy) => ({
+        x: x + m[0] * (at + gx) + m[2] * gy,
+        y: y + m[1] * (at + gx) + m[3] * gy,
+      }));
+    if (features) {
+      const shaped = shapeText(faces, text, px, features, spacing);
+      if ('missing' in shaped) {
+        return { problem: 'missing-letter', letter: shaped.missing };
+      }
+      for (const each of shaped.glyphs) trace(each.glyph, each.x, each.size);
+      return null;
+    }
     let prefix = '';
-    for (const char of chars) {
+    for (const char of text) {
       prefix += char;
       const found = glyphOf(faces, char);
       if (!found) {
@@ -295,11 +311,44 @@ export function textOutline(
         ((glyph.advanceWidth ?? 0) * px) / face.font.unitsPerEm + spacing;
       // Where the letter starts: the width up to and with it, less its own
       // advance, so kerning before it counts as the canvas sets it.
-      const x = start + measures.measureText(prefix).width - advance;
-      traceGlyph(recorder, glyph.getPath(0, 0, px).commands, (gx, gy) => ({
-        x: x + gx,
-        y: baseline + gy,
-      }));
+      trace(glyph, measures.measureText(prefix).width - advance, px);
+    }
+    return null;
+  };
+  const pieces =
+    plan.pieces ??
+    plan.lines.map((line) => {
+      const width = measures.measureText(line.text).width;
+      const start =
+        plan.align === 'left'
+          ? line.x
+          : plan.align === 'right'
+            ? line.x - width
+            : line.x - width / 2;
+      return { text: line.text, x: start, y: line.y + down, m: STRAIGHT };
+    });
+  for (const piece of pieces) {
+    const problem = letters(piece.text, piece.x, piece.y, piece.m);
+    if (problem) return problem;
+  }
+  let path: PathData = recorder.subpaths.filter(
+    (subpath) => subpath.points.length > 1,
+  );
+  let backgroundPath: PathData | null = null;
+  const bend = warpPoint(plan);
+  if (bend) {
+    // Bent by the warp, the box behind too: no longer a rectangle.
+    const map = (point: PathXY) => {
+      const [x, y] = bend(point.x, point.y);
+      return { x, y };
+    };
+    const step = px / 8;
+    path = bendPath(path, map, step);
+    if (plan.background) {
+      const box = new PathRecorder();
+      const { x, y, width, height, radius } = plan.background;
+      box.roundRect(x, y, width, height, radius);
+      backgroundPath = bendPath(box.subpaths, map, step);
     }
   }
   return {
@@ -307,7 +356,8 @@ export function textOutline(
     cy: plan.cy,
     angle: plan.angle,
     px,
-    path: recorder.subpaths.filter((subpath) => subpath.points.length > 1),
-    background: plan.background,
+    path,
+    background: backgroundPath ? null : plan.background,
+    ...(backgroundPath ? { backgroundPath } : {}),
   };
 }

@@ -11,9 +11,11 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
-import { type Edit, mixValues, replaceStep } from './edit';
+import { type Edit, mixValues, replaceStep, withoutSteps } from './edit';
+import { editStepProps } from './edits';
+import { outlineOf } from './paths';
 import { placePath, turnedPlacement } from './place';
-import { PATH_TOOL, SHAPE_TOOL } from './read';
+import { isStepLocked, PATH_TOOL, SHAPE_TOOL } from './read';
 
 /*
  * Text turned into shapes (Illustrator's Create Outlines): its letters as
@@ -85,7 +87,19 @@ export function convertTextToPath(
   };
   const path = replaceStep(step, PATH_TOOL, values);
   const made: Step[] = [path];
-  if (outline.background) {
+  if (outline.backgroundPath && pathFits(outline.backgroundPath)) {
+    // Bent with warped text: a path of its own under the letters.
+    made.unshift(
+      replaceStep(step, PATH_TOOL, {
+        ...mixValues(props),
+        ...placePath(outline.backgroundPath, frame, outline),
+        fillStyle: 'solid',
+        fill: props.background,
+        fillRule: 'nonzero',
+        strokeWidth: 0,
+      }),
+    );
+  } else if (outline.background) {
     const { x, y, width, height, radius } = outline.background;
     const box = turnedPlacement({ x, y, width, height }, outline, frame);
     made.unshift(
@@ -103,5 +117,43 @@ export function convertTextToPath(
     steps: photo.steps.flatMap((each) => (each.id === stepId ? made : [each])),
     selection: { kind: 'step', stepId: path.id },
     result: path.id,
+  };
+}
+
+/**
+ * Sets text along a path (Illustrator's Type on a Path): the text takes
+ * the path's or shape's outline and box and runs along its first part,
+ * at its size; the path is used up, as Illustrator makes it the text's
+ * own. One undo; the result is the text's id. Null when the one is not
+ * text, the other has no outline (a path or shape), or the path is
+ * locked. Its `path` set to none sets the text in lines again.
+ */
+export function putTextOnPath(
+  photo: PhotoDocument,
+  textId: string,
+  pathId: string,
+  frame: Size,
+): Edit<string> | null {
+  const path = photo.steps.find((each) => each.id === pathId);
+  if (!textStepProps(photo, textId) || !path || textId === pathId) {
+    return null;
+  }
+  if (isStepLocked(photo, path)) return null;
+  const outline = outlineOf(path, frame);
+  if (!outline?.path.some((subpath) => subpath.points.length > 1)) {
+    return null;
+  }
+  const set = editStepProps(photo, textId, [
+    ['layer.repeat', false],
+    ['layer.position', 'free'],
+    ['layer.placement', structuredClone(outline.box)],
+    ['layer.path', structuredClone(outline.path)],
+  ]);
+  if (!set) return null;
+  return {
+    label: 'Put text on path',
+    steps: withoutSteps({ steps: set.steps, groups: photo.groups }, [pathId]),
+    selection: { kind: 'step', stepId: textId },
+    result: textId,
   };
 }

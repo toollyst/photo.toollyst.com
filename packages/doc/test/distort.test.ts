@@ -157,12 +157,12 @@ describe('distortStep and warpStep', () => {
     expect(warpStep(photo, id, warpStyle('flag', 0), FRAME, 2)).toBeNull();
     const arched = after(
       photo,
-      warpStep(photo, id, warpStyle('arc', 100), FRAME, 4),
+      warpStep(photo, id, warpStyle('arch', 100), FRAME, 4),
     );
     const bent = boxOf(arched, id);
     expect(bent.warp?.columns).toBe(5);
     // Fitted to a 4:1 picture first (height 0.2 of the frame), then grown
-    // up to hold the arc.
+    // up to hold the arch.
     expect(bent.x).toBeCloseTo(0.2);
     expect(bent.y).toBeLessThan(0.3);
     const flat = after(arched, warpStep(arched, id, null, FRAME));

@@ -26,8 +26,13 @@ export const textVector: VectorLayer = {
     const letters = (to: VectorTracer) =>
       tracePath(to, outline.path, (point) => point);
     const marks: VectorMark[] = [];
-    const { background } = outline;
-    if (background) {
+    const { background, backgroundPath } = outline;
+    if (backgroundPath) {
+      marks.push({
+        trace: (to) => tracePath(to, backgroundPath, (point) => point),
+        fill: { type: 'color', color: String(props.background) },
+      });
+    } else if (background) {
       marks.push({
         trace: (to) =>
           to.roundRect(

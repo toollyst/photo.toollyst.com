@@ -1,5 +1,5 @@
 // What a layer's menu does to one step or group besides hiding,
-// removing and moving: lock, duplicate, ungroup, rename, and the
+// removing and moving: lock, duplicate, ungroup, rename, text on a path, and the
 // ones that need the window first (to_path, merge, rasterize, stamp: the
 // flows of doc over the window's ports).
 
@@ -9,6 +9,7 @@ import {
   BOARD_TOOL,
   bakeFlow,
   duplicate,
+  putTextOnPath,
   renameGroup,
   toggleLock,
   toPathFlow,
@@ -36,9 +37,9 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
     tool({
       name: 'layer',
       title:
-        'Lock, duplicate, ungroup, rename, merge, rasterize or make a path',
+        'Lock, duplicate, ungroup, rename, merge, rasterize, make a path, or set text on one',
       description:
-        'What a layer’s menu does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer (keeps what is on it) or rename it. to_path: a shape, or Google-font text, into a path that draws the same (its points can then be edited). merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
+        'What a layer’s menu does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer (keeps what is on it) or rename it. to_path: a shape, or Google-font text, into a path that draws the same (its points can then be edited). on_path: text (id) set along the path or shape in `with`, which it takes in (Type on a Path); its pathStart, pathEffect, pathFlip and baselineShift are then set_values. merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -53,6 +54,7 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
               'ungroup',
               'rename',
               'to_path',
+              'on_path',
               'merge',
               'rasterize',
               'stamp',
@@ -61,7 +63,9 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
           with: z
             .array(z.string().min(1).describe('A stepId or groupId.'))
             .nullable()
-            .describe('For merge: the others to merge with; null merges down.'),
+            .describe(
+              'For merge: the others to merge with; null merges down. For on_path: the path or shape.',
+            ),
           name: z
             .string()
             .min(1)
@@ -112,6 +116,20 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
                 ? { pathId: made.result ?? null }
                 : { stepId: made.result },
           );
+        }
+        if (action === 'on_path') {
+          const { photo } = photoOf(deps, context, photoId);
+          const [path] = others ?? [];
+          if (!path) throw new Error('Give the path or shape in `with`.');
+          return edit(context, photo.id, (now) => {
+            const made = putTextOnPath(now, id, path, photo.frame);
+            if (!made) {
+              throw new Error(
+                `on_path sets text on a path or shape that is not locked; ${id} and ${path} are not those.`,
+              );
+            }
+            return made;
+          });
         }
         return edit(
           context,

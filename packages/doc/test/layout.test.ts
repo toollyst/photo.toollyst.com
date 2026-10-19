@@ -134,6 +134,21 @@ describe('layoutFindings', () => {
     ]);
   });
 
+  it('says when text on a path runs past its end', () => {
+    expect(
+      layoutFindings(
+        [
+          {
+            id: 'around',
+            box: box(0.2, 0.2, 0.4, 0.4),
+            text: { overflow: 0, broken: false, hidden: 3 },
+          },
+        ],
+        FRAME,
+      ),
+    ).toEqual([{ issue: 'past-path', id: 'around', letters: 3 }]);
+  });
+
   it('counts text over text, and a turned box by the room it takes', () => {
     const findings = layoutFindings(
       [

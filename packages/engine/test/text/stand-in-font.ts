@@ -24,8 +24,14 @@ const box = (char: string, advance: number) => {
   });
 };
 
-/** Letters and their advances, in units of a 1000-unit em. */
-export function standInFont(letters: Record<string, number>): OutlineFont {
+/**
+ * Letters and their advances, in units of a 1000-unit em; `setup` adds
+ * OpenType features (by glyph index) before it is written out.
+ */
+export function standInFont(
+  letters: Record<string, number>,
+  setup?: (font: Font, index: (char: string) => number) => void,
+): OutlineFont {
   const font = new Font({
     familyName: 'Stand In',
     styleName: 'Regular',
@@ -43,5 +49,6 @@ export function standInFont(letters: Record<string, number>): OutlineFont {
       ...Object.entries(letters).map(([char, advance]) => box(char, advance)),
     ],
   });
+  setup?.(font, (char) => font.charToGlyphIndex(char));
   return parse(font.toArrayBuffer()) as unknown as OutlineFont;
 }

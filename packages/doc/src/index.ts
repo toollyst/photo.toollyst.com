@@ -381,7 +381,12 @@ export {
   type TextLook,
   textLookOf,
 } from './text-look';
-export { convertTextToPath, pathFits, textStepProps } from './text-path';
+export {
+  convertTextToPath,
+  pathFits,
+  putTextOnPath,
+  textStepProps,
+} from './text-path';
 export {
   addTrace,
   drawingPoints,

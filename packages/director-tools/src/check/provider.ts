@@ -87,6 +87,7 @@ const RANK = [
   'clipped',
   'artboard-edge',
   'overflow',
+  'past-path',
   'broken-word',
   'contrast',
   'overlap',
@@ -111,7 +112,8 @@ function whatOf(item: PlacedItem): string {
 /** The height of a line of an item's text, in pixels of the picture. */
 function textPx(item: PlacedItem, frame: Size): number {
   const { props } = item.layer;
-  if (props.position === 'free' && props.fit !== 'wrap') {
+  const onPath = Array.isArray(props.path) && props.path.length > 0;
+  if (props.position === 'free' && props.fit !== 'wrap' && !onPath) {
     const lines = Math.max(1, String(props.text).split('\n').length);
     const lineHeight = Number(props.lineHeight) || 1.2;
     return (item.box.height * frame.height) / (1 + (lines - 1) * lineHeight);

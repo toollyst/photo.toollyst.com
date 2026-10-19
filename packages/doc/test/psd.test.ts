@@ -206,6 +206,43 @@ describe('psdLayers', () => {
     ]);
   });
 
+  it('keeps warped text as text with its warp; a custom warp stays pixels', () => {
+    const psd: PsdFile = {
+      width: 400,
+      height: 200,
+      children: [
+        {
+          ...pixelLayer('Arc', { left: 0, top: 30, width: 60, height: 30 }),
+          text: {
+            ...TEXT,
+            warp: {
+              style: 'arcLower',
+              value: 40,
+              perspective: -20,
+              perspectiveOther: 130,
+              rotate: 'vertical',
+            },
+          },
+        },
+        {
+          ...pixelLayer('Mesh', { left: 0, top: 100, width: 60, height: 30 }),
+          text: { ...TEXT, warp: { style: 'custom' } },
+        },
+      ],
+    };
+    const made = imported(psd);
+    expect(made.steps[1].values).toMatchObject({
+      text: 'Hello\nworld',
+      warp: 'arc-lower',
+      warpBend: 40,
+      warpHorizontal: -20,
+      warpVertical: 100,
+      warpAxis: 'vertical',
+    });
+    expect(made.steps[3].toolId).toBe(BITMAP_TOOL);
+    expect(made.skipped).toEqual(['warped, vertical or path text (as pixels)']);
+  });
+
   it('keeps layer masks, vector masks and clipping masks', () => {
     const psd: PsdFile = {
       width: 100,

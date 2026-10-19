@@ -184,3 +184,60 @@ export function imageToBox(point: PathXY, box: Placement, image: Size): PathXY {
   );
   return { x: round5(x), y: round5(y) };
 }
+
+const lerp = (a: PathXY, b: PathXY, t: number): PathXY => ({
+  x: a.x + (b.x - a.x) * t,
+  y: a.y + (b.y - a.y) * t,
+});
+
+/**
+ * A path bent by `map`, a map of the plane that need not keep lines
+ * straight (a warp): each curve or line is cut into pieces about `step`
+ * long, at most 32, and each piece's ends and handles are mapped, so the
+ * bent path follows the map closely and stays curves.
+ */
+export function bendPath(
+  path: PathData,
+  map: (point: PathXY) => PathXY,
+  step: number,
+): PathData {
+  return path.map(({ closed, points }) => {
+    if (points.length < 2) {
+      return { closed, points: points.map((point) => map(point)) };
+    }
+    const out: PathPoint[] = [{ ...map(points[0]) }];
+    const segments = closed ? points.length : points.length - 1;
+    for (let index = 0; index < segments; index++) {
+      const from = points[index];
+      const to = points[(index + 1) % points.length];
+      // A line is a curve with its handles a third of the way along.
+      let c1 = from.out ?? lerp(from, to, 1 / 3);
+      let c2 = to.in ?? lerp(from, to, 2 / 3);
+      const reach =
+        Math.hypot(c1.x - from.x, c1.y - from.y) +
+        Math.hypot(c2.x - c1.x, c2.y - c1.y) +
+        Math.hypot(to.x - c2.x, to.y - c2.y);
+      const count = Math.max(1, Math.min(32, Math.ceil(reach / step)));
+      let p0: PathXY = from;
+      for (let i = 0; i < count; i++) {
+        // Split off the next piece (de Casteljau), the rest kept for the next.
+        const t = 1 / (count - i);
+        const a = lerp(p0, c1, t);
+        const b = lerp(c1, c2, t);
+        const c = lerp(c2, to, t);
+        const d = lerp(a, b, t);
+        const e = lerp(b, c, t);
+        const end = lerp(d, e, t);
+        const last = out[out.length - 1];
+        last.out = map(a);
+        const closing = closed && index === segments - 1 && i === count - 1;
+        if (closing) out[0].in = map(d);
+        else out.push({ ...map(end), in: map(d) });
+        p0 = end;
+        c1 = e;
+        c2 = c;
+      }
+    }
+    return { closed, points: out };
+  });
+}

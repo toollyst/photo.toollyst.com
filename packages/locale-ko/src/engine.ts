@@ -809,6 +809,82 @@ export const engine: Messages = {
   'Letter spacing': '자간',
   'Room between letters, as a share of the font size.':
     '글자 사이의 간격이며, 글꼴 크기에 대한 비율입니다.',
+  'Small caps': '작은 대문자',
+  'Small capital letters: the font’s own where it has them, else made from its capitals.':
+    '작은 대문자로 씁니다. 글꼴에 있으면 그 글자를, 없으면 대문자를 줄여서 씁니다.',
+  'All small caps': '모두 작은 대문자',
+  Ligatures: '합자',
+  'Letters drawn as one where the font joins them, like fi and fl. Off and Discretionary need a Google font.':
+    'fi, fl처럼 글꼴이 이어 그리는 글자를 한 글자로 씁니다. 끔과 임의 합자는 Google 글꼴에서만 됩니다.',
+  Standard: '표준',
+  Discretionary: '임의 합자',
+  Figures: '숫자',
+  'How digits are drawn, where the font has the forms: lining (cap height) or oldstyle (like lowercase), proportional or all the same width for tables. Needs a Google font.':
+    '글꼴에 있으면 숫자의 모양을 고릅니다. 라이닝(대문자 높이)이나 올드스타일(소문자처럼), 비례 폭이나 표를 위한 같은 폭입니다. Google 글꼴에서만 됩니다.',
+  Default: '기본값',
+  Lining: '라이닝',
+  Oldstyle: '올드스타일',
+  'Tabular lining': '고정 폭 라이닝',
+  'Tabular oldstyle': '고정 폭 올드스타일',
+  Alternates: '대체 글자',
+  'Other forms of letters the font has. Needs a Google font.':
+    '글꼴에 있는 다른 모양의 글자를 씁니다. Google 글꼴에서만 됩니다.',
+  'Stylistic alternates': '스타일 대체',
+  Swash: '스워시',
+  'Stylistic set 1': '스타일 세트 1',
+  'Stylistic set 2': '스타일 세트 2',
+  'Stylistic set 3': '스타일 세트 3',
+  'Stylistic set 4': '스타일 세트 4',
+  'Stylistic set 5': '스타일 세트 5',
+  'Vertical type: columns top to bottom, right to left, as in Korean, Chinese and Japanese books.':
+    '세로 쓰기는 한국어·중국어·일본어 책처럼 위에서 아래로, 오른쪽에서 왼쪽으로 줄을 씁니다.',
+  'Horizontal type': '가로 쓰기',
+  'Vertical type': '세로 쓰기',
+  'Upright Latin': '라틴 문자 세우기',
+  'Latin letters and digits stand upright in vertical text, rather than lie on their side.':
+    '세로 쓰기에서 라틴 문자와 숫자를 옆으로 눕히지 않고 세워서 씁니다.',
+  'The line the text runs along, in its box: put text on a path layer to set it. Empty sets the text in lines.':
+    '상자 안에서 텍스트가 따라가는 선입니다. 텍스트를 패스 레이어 위에 올려 정합니다. 비어 있으면 줄로 씁니다.',
+  'Start on path': '패스 위 시작',
+  'Where along the path the text begins.':
+    '패스의 어디에서 텍스트가 시작하는지입니다.',
+  'Path effect': '패스 효과',
+  'How letters stand on the path: turned with it (Rainbow), slanted, level, upright, or pointing at its middle.':
+    '글자가 패스 위에 서는 방식입니다. 패스를 따라 돌거나(무지개), 기울거나, 수평을 지키거나, 똑바로 서거나, 가운데를 향합니다.',
+  Rainbow: '무지개',
+  '3D ribbon': '3D 리본',
+  'Stair step': '계단',
+  Gravity: '중력',
+  'Runs the text the other way, on the other side of the path.':
+    '텍스트를 반대 방향으로, 패스의 반대편에 씁니다.',
+  'Baseline shift': '기준선 이동',
+  'Raises the letters off the path, or lowers them below zero, as a share of the font size.':
+    '글자를 패스에서 띄웁니다. 0보다 작으면 내립니다. 글꼴 크기에 대한 비율입니다.',
+  'Bends the text as a whole, as Photoshop’s Warp Text does. It stays text you can edit.':
+    'Photoshop의 텍스트 뒤틀기처럼 텍스트 전체를 휩니다. 텍스트는 그대로 고칠 수 있습니다.',
+  Arc: '부채꼴',
+  'Arc lower': '아래 부채꼴',
+  'Arc upper': '위 부채꼴',
+  Arch: '아치',
+  Bulge: '돌출',
+  'Shell lower': '아래 조개',
+  'Shell upper': '위 조개',
+  Flag: '깃발',
+  Fish: '물고기',
+  Rise: '상승',
+  Fisheye: '물고기 눈',
+  Inflate: '부풀리기',
+  Squeeze: '누르기',
+  Twist: '비틀기',
+  'Warp axis': '뒤틀기 방향',
+  Horizontal: '수평',
+  Bend: '구부리기',
+  'Horizontal distortion': '가로 왜곡',
+  'Above zero the right side grows, below zero the left.':
+    '0보다 크면 오른쪽이, 작으면 왼쪽이 커집니다.',
+  'Vertical distortion': '세로 왜곡',
+  'Above zero the bottom grows, below zero the top.':
+    '0보다 크면 아래쪽이, 작으면 위쪽이 커집니다.',
   Position: '위치',
   'Anywhere lets you drag the text on the photo, resize it and turn it.':
     '자유 배치를 고르면 사진 위에서 텍스트를 끌어 옮기고, 크기를 바꾸고, 회전할 수 있습니다.',

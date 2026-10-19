@@ -4,12 +4,15 @@ import { textLines } from './layout';
 import {
   canvasMeasurer,
   isOutlinable,
+  isOutlineProblem,
+  layoutOutline,
   type OutlineFace,
   type OutlineFont,
   type OutlineProblem,
   type TextOutline,
   textOutline,
 } from './outline';
+import { textFeatures } from './shape';
 
 /*
  * The font files text outlines are read from, on either thread. The
@@ -199,5 +202,32 @@ export async function outlineText(
     ensureFont(props.font, props.weight, text),
   ]);
   if (!faces) return { problem: 'unavailable' };
-  return textOutline(props, image, faces, canvasMeasurer(props) ?? undefined);
+  // OpenType features set the letters from the font's tables, as the worker does.
+  const measure = textFeatures(props) ? undefined : canvasMeasurer(props);
+  return textOutline(props, image, faces, measure ?? undefined);
+}
+
+/**
+ * Text with OpenType features, as the worker draws it: outlines from its
+ * font's files, its box mirrored or slanted too (drawn in the box). Null
+ * when it asks for none, is not one block in a Google font, or the files
+ * did not load: the canvas then draws it as it can.
+ */
+export async function featuredOutline(
+  props: Record<string, unknown>,
+  image: Size,
+): Promise<TextOutline | null> {
+  if (props.repeat === true || !googleFamily(props.font)) return null;
+  if (!textFeatures(props)) return null;
+  const text = textLines(props as Parameters<typeof textLines>[0]).join('');
+  if (!text.trim()) return null;
+  // Small caps made from capitals need the capitals' files too.
+  const faces = await outlineFaces(
+    props.font,
+    props.weight,
+    text + text.toUpperCase(),
+  );
+  if (!faces) return null;
+  const outline = layoutOutline(props, image, faces);
+  return isOutlineProblem(outline) ? null : outline;
 }

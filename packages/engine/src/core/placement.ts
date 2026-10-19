@@ -1,8 +1,10 @@
 import { type Affine, applyAffine, invertAffine } from './affine';
 import type { Placement, Rect, Size, WarpMesh } from './types';
+import { type WarpOptions, type WarpStyle, warpMap } from './warp-styles';
 
 // `vector-path.ts` reads these from here; their home is `affine.ts`.
 export { type Affine, applyAffine, invertAffine } from './affine';
+export { WARP_STYLES, type WarpStyle } from './warp-styles';
 
 /*
  * How a box (`Placement`) lands on the image, past moving, sizing and
@@ -381,65 +383,21 @@ export function warpPoint(
   return out;
 }
 
-/** Ready-made warps, as Photoshop names them. */
-export const WARP_STYLES = [
-  'arc',
-  'arch',
-  'bulge',
-  'flag',
-  'wave',
-  'rise',
-  'squeeze',
-  'fisheye',
-] as const;
-export type WarpStyle = (typeof WARP_STYLES)[number];
-
 /**
- * A ready-made warp as a 5 × 5 mesh: `bend` from −100 to 100 (0 is flat,
- * less than 0 bends the other way). Edit its points from there.
+ * A ready-made warp (`warpMap`) as a 5 × 5 mesh: `bend` from −100 to 100
+ * (0 is flat, less than 0 bends the other way). Edit its points from there.
  */
-export function warpStyle(style: WarpStyle, bend: number): WarpMesh {
-  const k = limit(bend, -100, 100) / 100;
+export function warpStyle(
+  style: WarpStyle,
+  bend: number,
+  options?: WarpOptions,
+): WarpMesh {
+  const map = warpMap(style, bend, options);
   const size = 5;
   const points: number[] = [];
   for (let j = 0; j < size; j++) {
     for (let i = 0; i < size; i++) {
-      const s = i / (size - 1);
-      const t = j / (size - 1);
-      const across = 1 - (2 * s - 1) ** 2;
-      let x = s;
-      let y = t;
-      switch (style) {
-        case 'arc':
-          y = t - k * 0.3 * across;
-          break;
-        case 'arch':
-          y = t - k * 0.3 * across * (1 - t);
-          break;
-        case 'bulge':
-          y = t + k * 0.25 * across * (2 * t - 1);
-          break;
-        case 'flag':
-          y = t + k * 0.1 * Math.sin(2 * Math.PI * s);
-          break;
-        case 'wave':
-          y = t + k * 0.1 * Math.sin(2 * Math.PI * s + Math.PI * t);
-          break;
-        case 'rise':
-          y = t - k * 0.2 * Math.sin(Math.PI * (s - 0.5));
-          break;
-        case 'squeeze':
-          x = s - k * 0.25 * (2 * s - 1) * (1 - (2 * t - 1) ** 2);
-          break;
-        case 'fisheye': {
-          const dx = s - 0.5;
-          const dy = t - 0.5;
-          const grow = 1 + k * 0.5 * Math.max(0, 1 - 4 * (dx * dx + dy * dy));
-          x = 0.5 + dx * grow;
-          y = 0.5 + dy * grow;
-          break;
-        }
-      }
+      const [x, y] = map(i / (size - 1), j / (size - 1));
       points.push(round5(x), round5(y));
     }
   }

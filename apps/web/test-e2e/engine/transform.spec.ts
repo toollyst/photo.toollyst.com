@@ -221,9 +221,9 @@ test.describe('perspective and warp', () => {
     ).stepId as string;
     await reshape(page, {
       ids: [image],
-      warp: { style: 'arc', bend: 100, mesh: null },
+      warp: { style: 'arch', bend: 100, mesh: null },
     });
-    // The arc lifts the middle above where the top edge was; the corners stay.
+    // An arch lifts the middle above where the top edge was; the corners stay.
     const [lifted, corner] = await colorsAt(page, [
       [0.5, 0.33],
       [0.27, 0.33],

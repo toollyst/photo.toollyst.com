@@ -20,6 +20,7 @@ import {
   LIQUIFY_TOOL,
   type OffsetSettings,
   type PathPointEdit,
+  putTextOnPath,
   removeArtboard,
   resizeCanvas,
   type SimplifySettings,
@@ -147,6 +148,8 @@ export type FeatureInputs = {
     | { mesh: WarpMesh | null; aspect?: number }
     | { style: WarpStyle; bend: number; aspect?: number };
   'text-to-shapes': undefined;
+  /** The path or shape the text runs along (its step); it is taken in. */
+  'text-on-path': { path: string };
   'to-path': undefined;
   'edit-points': { edit: PathPointEdit };
   'outline-stroke': undefined;
@@ -287,6 +290,12 @@ const RUNNERS: Runners = {
   },
   'text-to-shapes': (context) =>
     convertTextToShapes(context.photo.id, stepOf(context, 'text')),
+  'text-on-path': (context, { path }) => {
+    const id = stepOf(context, 'text');
+    return edit(context.photo.id, (now) =>
+      putTextOnPath(now, id, path, layerFrame(now)),
+    );
+  },
   'to-path': (context) => {
     stepOf(context, 'shape');
     return convertSelectedToPath(context.photo.id);

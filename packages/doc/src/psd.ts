@@ -186,7 +186,14 @@ export type PsdText = {
   /** [xx, xy, yx, yy, tx, ty]: the text's own space onto the file. */
   transform?: number[];
   orientation?: 'horizontal' | 'vertical';
-  warp?: { style?: string };
+  /** Warp Text: its style (camelCase), bend and distortions in %, and axis. */
+  warp?: {
+    style?: string;
+    value?: number;
+    perspective?: number;
+    perspectiveOther?: number;
+    rotate?: 'horizontal' | 'vertical';
+  };
   style?: PsdTextStyle;
   styleRuns?: { length: number; style: PsdTextStyle }[];
   paragraphStyle?: { justification?: string; autoLeading?: number };

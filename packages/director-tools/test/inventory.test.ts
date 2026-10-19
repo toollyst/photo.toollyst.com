@@ -121,6 +121,7 @@ const CAPABILITIES: {
       '"ungroup"',
       '"rename"',
       '"to_path"',
+      '"on_path"',
       '"merge"',
       '"rasterize"',
       '"stamp"',

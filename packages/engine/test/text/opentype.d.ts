@@ -23,6 +23,27 @@ declare module 'opentype.js' {
       glyphs: Glyph[];
     });
     toArrayBuffer(): ArrayBuffer;
+    charToGlyphIndex(char: string): number;
+    substitution: {
+      addSingle(
+        feature: string,
+        substitution: { sub: number; by: number },
+        script?: string,
+        language?: string,
+      ): void;
+      addAlternate(
+        feature: string,
+        substitution: { sub: number; by: number[] },
+        script?: string,
+        language?: string,
+      ): void;
+      addLigature(
+        feature: string,
+        ligature: { sub: number[]; by: number },
+        script?: string,
+        language?: string,
+      ): void;
+    };
   }
   export function parse(buffer: ArrayBuffer): unknown;
 }
