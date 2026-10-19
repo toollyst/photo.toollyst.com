@@ -1,9 +1,13 @@
 import {
+  type BrushPiece,
   boxToImage,
+  brushOf,
   type Envelope,
   editRequest,
   getLayerSpec,
   hasLiveEffects,
+  layerBrushPieces,
+  layerKindOf,
   liveBoxOutline,
   MAX_EFFECTS,
   materialize,
@@ -16,13 +20,16 @@ import {
   type Size,
   type VectorEffect,
   type VectorEffectType,
+  vectorArt,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import { type Edit, replaceStep } from './edit';
+import { aloneJobs } from './jobs';
 import { changeList, type ListChange } from './list-change';
-import { outlineOf, pathValues } from './paths';
+import { fillShows, outlineOf, pathValues } from './paths';
+import { placePath } from './place';
 import { isStepLocked, PATH_TOOL } from './read';
 import { pathFits } from './text-path';
 
@@ -34,6 +41,8 @@ import { pathFits } from './text-path';
  * taken off; and Expand Appearance, which bakes them into the outline of a
  * plain path. The effects and envelope are values on the layer, drawn
  * live (the engine's `liveOutline`), so until expanded they stay editable.
+ * Expand Appearance also bakes a brushed outline (Window › Brushes) into
+ * the paths its brush draws.
  */
 
 /** No live effects and no envelope: what a baked outline keeps. */
@@ -61,6 +70,17 @@ export const takesEnvelope = (step: Step | undefined) =>
 export function hasLiveOutline(step: Step | undefined): boolean {
   const found = layerTaking(step, 'effects');
   return !!found && hasLiveEffects(found.layer.props);
+}
+
+/** Whether a step's outline is drawn by a brush: a shape or path with one, outlined. */
+export function isBrushed(step: Step | undefined): boolean {
+  const found = layerTaking(step, 'brush');
+  if (!found) return false;
+  const { props } = found.layer;
+  return (
+    brushOf(props) !== 'none' &&
+    (props.shape === 'line' || Number(props.strokeWidth) > 0)
+  );
 }
 
 /** What changes in an outline's live effects; places are from 0, the first applied. */
@@ -209,15 +229,74 @@ function ownBox(
 }
 
 /**
+ * What a step's brush draws, in pixels of `frame`, its artwork found in
+ * `photo` (as vectors): null when it paints (bristles, artwork that is a
+ * picture) or draws nothing of its own.
+ */
+function brushPieces(
+  photo: PhotoDocument,
+  step: Step,
+  frame: Size,
+): BrushPiece[] | null {
+  const found = layerTaking(step, 'brush');
+  const kind = layerKindOf(step.toolId);
+  if (!found || !kind) return null;
+  const art = (id: string) => vectorArt(aloneJobs(photo, id), frame);
+  return layerBrushPieces(kind, found.layer.props, frame, art);
+}
+
+/** A piece a brush draws as a plain path's values: its paint, in its place. */
+function brushPieceValues(
+  props: Record<string, unknown>,
+  piece: BrushPiece,
+  frame: Size,
+) {
+  const placed = placePath(piece.path, frame);
+  const short = Math.min(frame.width, frame.height) || 1;
+  const { stroke } = piece;
+  const width = stroke ? Math.round((stroke.width / short) * 10000) / 100 : 0;
+  return {
+    ...pathValues(props, placed.path, placed.placement),
+    fillStyle: 'solid',
+    fill: piece.fill.type === 'color' ? piece.fill.color : 'transparent',
+    fillStops: [],
+    fillRule: piece.fillRule,
+    strokeWidth: width,
+    ...(stroke
+      ? {
+          stroke: stroke.color,
+          dash: 'solid',
+          cap: stroke.cap ?? 'butt',
+          join: stroke.join ?? 'miter',
+          strokeAlign: stroke.align ?? 'center',
+        }
+      : {}),
+    widthProfile: 'uniform',
+    arrowStart: 'none',
+    arrowEnd: 'none',
+    brush: 'none',
+    appearance: [],
+    ...NO_LIVE_EFFECTS,
+    opacity:
+      Math.round(Number(props.opacity ?? 100) * piece.opacity * 100) / 100,
+  };
+}
+
+/**
  * Expand Appearance: a shape's or path's live effects and envelope baked
  * into plain paths that draw the same (`frame` is the picture the layers
  * draw on, in pixels; lengths in % depend on it): each piece the effects
  * make (Transform's copies) a path of its own in its place (in a box of
  * its own when it reaches out of the layer's), bottom first,
  * with its fill, outline, opacity, blend and mask, and no effects or
- * envelope. A path keeps its id for the first piece. One undo; the result
- * is the paths' ids. Null when nothing is live, it is locked, or nothing
- * would be left (an outline shrunk away).
+ * envelope. A path keeps its id for the first piece. A brushed outline's
+ * brush is baked too: what it draws (a calligraphic nib's outline, every
+ * copy or tile of its artwork's outlines with their paint) as paths over
+ * the rest, which keeps its fill without an outline (and goes when it
+ * fills nothing). One undo; the result is the paths' ids. Null when
+ * nothing is live or brushed (or the brush paints: bristles, artwork that
+ * is a picture), it is locked, or nothing would be left (an outline shrunk
+ * away).
  */
 export function expandAppearance(
   photo: PhotoDocument,
@@ -225,34 +304,55 @@ export function expandAppearance(
   frame: Size,
 ): Edit<string[]> | null {
   const step = photo.steps.find((each) => each.id === stepId);
-  if (!step || isStepLocked(photo, step) || !hasLiveOutline(step)) return null;
+  if (!step || isStepLocked(photo, step)) return null;
+  const live = hasLiveOutline(step);
+  const brushed = isBrushed(step) ? brushPieces(photo, step, frame) : null;
+  if (!live && !brushed) return null;
+  if (brushed && !brushed.every((piece) => pathFits(piece.path))) return null;
   const outline = outlineOf(step, frame);
   if (!outline) return null;
   const { props, box, path } = outline;
-  const pieces = liveBoxOutline(
-    props,
-    path,
-    { width: box.width * frame.width, height: box.height * frame.height },
-    frame,
-  );
-  if (!pieces?.length || !pieces.every(pathFits)) return null;
   const isPath = step.toolId === PATH_TOOL;
-  const made = pieces.map((piece, index) => {
-    const placed = ownBox(piece, box, frame);
-    const values = {
-      ...pathValues(props, placed.path, placed.placement),
-      // A shape fills all its outline covers, as it did.
-      ...(isPath ? {} : { fillRule: 'nonzero' }),
-      // A line draws at least a hairline; the path only its outline.
-      ...(props.shape === 'line'
-        ? { strokeWidth: Math.max(Number(props.strokeWidth) || 0, 0.1) }
-        : {}),
-      ...NO_LIVE_EFFECTS,
-    };
-    return isPath && index === 0
-      ? { ...step, values: { ...step.values, ...values } }
-      : replaceStep(step, PATH_TOOL, values);
-  });
+  // A brushed outline's own paths keep their fill, not the outline.
+  const unbrushed = brushed ? { strokeWidth: 0, brush: 'none' } : {};
+  const keepsOwn =
+    !brushed ||
+    fillShows(props) ||
+    (Array.isArray(props.appearance) && props.appearance.length > 0);
+  let own: Step[] = [];
+  if (keepsOwn && live) {
+    const pieces = liveBoxOutline(
+      props,
+      path,
+      { width: box.width * frame.width, height: box.height * frame.height },
+      frame,
+    );
+    if (!pieces?.length || !pieces.every(pathFits)) return null;
+    own = pieces.map((piece, index) => {
+      const placed = ownBox(piece, box, frame);
+      const values = {
+        ...pathValues(props, placed.path, placed.placement),
+        // A shape fills all its outline covers, as it did.
+        ...(isPath ? {} : { fillRule: 'nonzero' }),
+        // A line draws at least a hairline; the path only its outline.
+        ...(props.shape === 'line'
+          ? { strokeWidth: Math.max(Number(props.strokeWidth) || 0, 0.1) }
+          : {}),
+        ...NO_LIVE_EFFECTS,
+        ...unbrushed,
+      };
+      return isPath && index === 0
+        ? { ...step, values: { ...step.values, ...values } }
+        : replaceStep(step, PATH_TOOL, values);
+    });
+  } else if (keepsOwn) {
+    own = [{ ...step, values: { ...step.values, ...unbrushed } }];
+  }
+  const painted = (brushed ?? []).map((piece) =>
+    replaceStep(step, PATH_TOOL, brushPieceValues(props, piece, frame)),
+  );
+  const made = [...own, ...painted];
+  if (!made.length) return null;
   const top = made[made.length - 1];
   return {
     label: 'Expand appearance',

@@ -31,6 +31,14 @@ import { BOARD_TOOL, inGroup, isStepLocked, isStepOn, PATH_TOOL } from './read';
 const outlineFor = (step: Step) =>
   getLayerSpec(layerKindOf(step.toolId) ?? '')?.outline;
 
+/** Whether a shape's or path's fill shows: closed, and not see-through. */
+export function fillShows(props: Record<string, unknown>) {
+  if (props.shape === 'line') return false;
+  const path = props.path as PathData | undefined;
+  if (path && !path.some((subpath) => subpath.closed)) return false;
+  return props.fillStyle !== 'solid' || props.fill !== 'transparent';
+}
+
 /** An outlined step's first layer props, every one filled in. */
 export function propsOf(step: Step): Record<string, unknown> | null {
   if (!outlineFor(step)) return null;

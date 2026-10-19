@@ -1,5 +1,7 @@
 import {
+  ART_BRUSHES,
   boxToImage,
+  brushOf,
   layerKindOf,
   layerStrokeOutline,
   mapPath,
@@ -19,8 +21,14 @@ import { fillsOnly } from './appearance';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, replaceStep, withoutSteps } from './edit';
 import type { Flow, PhotoPorts } from './flows';
-import { NO_LIVE_EFFECTS } from './live-effects';
-import { outlineOf, pathValues, propsOf, shapeOutlines } from './paths';
+import { expandAppearance, NO_LIVE_EFFECTS } from './live-effects';
+import {
+  fillShows,
+  outlineOf,
+  pathValues,
+  propsOf,
+  shapeOutlines,
+} from './paths';
 import { placePath } from './place';
 import { PATH_TOOL } from './read';
 import { pathFits } from './text-path';
@@ -42,14 +50,6 @@ export function isStrokedStep(step: Step | undefined): step is Step {
   const props = step ? propsOf(step) : null;
   if (!props) return false;
   return props.shape === 'line' || Number(props.strokeWidth) > 0;
-}
-
-/** Whether a shape's or path's fill shows: closed, and not see-through. */
-function fills(props: Record<string, unknown>) {
-  if (props.shape === 'line') return false;
-  const path = props.path as PathData | undefined;
-  if (path && !path.some((subpath) => subpath.closed)) return false;
-  return props.fillStyle !== 'solid' || props.fill !== 'transparent';
 }
 
 /** A made path's values: as `from` is painted, in `path`'s place (pixels of `frame`). */
@@ -100,7 +100,7 @@ export function outlineStrokeEdit(
   });
   const made = replaceStep(step, PATH_TOOL, values);
   const kept =
-    fills(props) ||
+    fillShows(props) ||
     (Array.isArray(props.appearance) && props.appearance.length > 0);
   const steps = photo.steps.flatMap((each) => {
     if (each.id !== stepId) return [each];
@@ -115,7 +115,12 @@ export function outlineStrokeEdit(
   };
 }
 
-/** Outline stroke: a shape's or path's outline into a filled path. Its id is the result. */
+/**
+ * Outline stroke: a shape's or path's outline into a filled path. Its id
+ * is the result. An outline a brush draws with artwork (scatter, art,
+ * pattern) is its artwork's paths in their paint, as Expand Appearance
+ * makes them; the top one's id is the result.
+ */
 export async function outlineStrokeFlow(
   photo: PhotoDocument,
   stepId: string,
@@ -126,6 +131,21 @@ export async function outlineStrokeFlow(
   const kind = step ? layerKindOf(step.toolId) : null;
   if (!props || !kind) return { problem: 'nothing' };
   const { frame } = ports;
+  if (ART_BRUSHES.includes(brushOf(props))) {
+    const expanded = (now: PhotoDocument): Edit<string> | null => {
+      const edit = expandAppearance(now, stepId, frame);
+      return edit
+        ? {
+            ...edit,
+            label: 'Outline stroke',
+            result: edit.result[edit.result.length - 1],
+          }
+        : null;
+    };
+    return expanded(photo)
+      ? { make: expanded, assets: [] }
+      : { problem: 'empty' };
+  }
   const outline = layerStrokeOutline(await ports.paper(), kind, props, frame);
   if (!outline?.length) return { problem: 'empty' };
   if (!pathFits(outline)) return { problem: 'too-long' };
@@ -179,7 +199,7 @@ export function offsetEdit(
     path,
     frame,
     // An open line's band is its outline only.
-    fills(props) ? {} : { fill: 'transparent', fillStyle: 'solid' },
+    fillShows(props) ? {} : { fill: 'transparent', fillStyle: 'solid' },
   );
   const made = replaceStep(step, PATH_TOOL, values);
   return {
