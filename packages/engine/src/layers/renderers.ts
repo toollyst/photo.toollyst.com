@@ -48,6 +48,7 @@ import { renderMedian } from './median/render';
 import { renderMirror } from './mirror/render';
 import { renderMixer } from './mixer/render';
 import { renderPaint } from './paint/render';
+import { renderPanorama } from './panorama/render';
 import { renderPath } from './path/render';
 import { renderPdf } from './pdf/render';
 import { renderPhotoFilter } from './photo-filter/render';
@@ -119,6 +120,7 @@ export const renderers: {
   clouds: renderClouds,
   'lens-flare': renderLensFlare,
   lighting: renderLighting,
+  panorama: renderPanorama,
   stack: renderStack,
   'high-pass': renderHighPass,
   cutout: renderCutout,

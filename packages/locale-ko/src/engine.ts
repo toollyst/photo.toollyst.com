@@ -1263,4 +1263,18 @@ export const engine: Messages = {
   'Lines the shots up first, for photos taken by hand.':
     '손으로 들고 찍은 사진을 위해 먼저 사진들을 맞춥니다.',
   'Merging photos…': '사진을 합치는 중…',
+  Panorama: '파노라마',
+  'Stitches this photo and other overlapping shots into one wide picture: finds where they meet, lines them up, blends the seams and evens out their exposure.':
+    '이 사진과 겹쳐 찍은 다른 사진들을 한 장의 넓은 사진으로 잇습니다: 만나는 곳을 찾아 맞추고, 이음매를 섞고, 노출을 고르게 합니다.',
+  'Blend images together': '이미지 혼합',
+  'Blends across the seams and evens out the shots’ exposure. Off cuts sharp at the seams.':
+    '이음매를 섞고 사진들의 노출을 고르게 합니다. 끄면 이음매에서 그대로 자릅니다.',
+  'Crops off the clear edges the shots leave.':
+    '사진들이 남기는 빈 가장자리를 잘라 냅니다.',
+  Cylindrical: '원통형',
+  Reposition: '위치 변경',
+  'Perspective keeps straight lines straight, for a few shots. Cylindrical wraps a wide sweep so its ends don’t stretch. Reposition only moves the shots. Auto picks perspective unless the sweep is too wide for it.':
+    '원근은 곧은 선을 곧게 지켜 몇 장을 이을 때 좋습니다. 원통형은 넓게 돌려 찍은 사진의 끝이 늘어나지 않게 감쌉니다. 위치 변경은 사진을 옮기기만 합니다. 자동은 너무 넓지 않으면 원근을 고릅니다.',
+  'Finding where the photos meet…': '사진이 만나는 곳을 찾는 중…',
+  'Stitching…': '잇는 중…',
 };

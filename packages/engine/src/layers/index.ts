@@ -47,6 +47,7 @@ import { median } from './median/spec';
 import { mirror } from './mirror/spec';
 import { mixer } from './mixer/spec';
 import { paint } from './paint/spec';
+import { panorama } from './panorama/spec';
 import { path } from './path/spec';
 import { pdf } from './pdf/spec';
 import { photoFilter } from './photo-filter/spec';
@@ -114,6 +115,7 @@ export const layerSpecs = {
   clouds,
   'lens-flare': lensFlare,
   lighting,
+  panorama,
   stack,
   'high-pass': highPass,
   cutout,
