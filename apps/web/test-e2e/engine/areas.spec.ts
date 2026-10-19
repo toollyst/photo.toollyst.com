@@ -467,6 +467,24 @@ test('a channel’s light selects softly; saved, it loads back after a deselect'
     'auto',
   );
   expect(saved.data.changed).toBe(true);
+  // A second one keeps the first, as the window reads them.
+  await select(page, { kind: 'rect', xy: [0, 0, 0.5, 0.5] });
+  await callTool(
+    page,
+    'channels',
+    { photoId: null, action: 'save', id: null, name: 'Box', how: null },
+    'auto',
+  );
+  const read = await callTool(
+    page,
+    'get_photo',
+    { photoId: null, detail: null },
+    'auto',
+  );
+  expect(read.data.channels).toEqual([
+    { id: 'channel-1', name: 'Lights' },
+    { id: 'channel-2', name: 'Box' },
+  ]);
   await use(page, { action: 'deselect' });
   await callTool(
     page,
