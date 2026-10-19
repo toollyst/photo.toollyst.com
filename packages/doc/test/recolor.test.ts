@@ -67,4 +67,21 @@ describe('recolorSteps', () => {
     expect(recolorSteps(styled(false), [], { map })).toBeNull();
     expect(recolorSteps(styled(true), [], { map })?.result).toEqual([board.id]);
   });
+
+  it('recolors the colors of a text’s styled ranges', () => {
+    const { photo, id } = layered(EMPTY, 'layer:text', {
+      values: {
+        text: 'Red word',
+        color: '#ffffff',
+        runs: [{ start: 0, end: 3, color: '#ff0000', underline: true }],
+      },
+    });
+    const done = after(
+      photo,
+      recolorSteps(photo, [id], { map: [{ from: '#ff0000', to: '#00ff00' }] }),
+    );
+    expect(done.steps.find((step) => step.id === id)?.values.runs).toEqual([
+      { start: 0, end: 3, color: '#00ff00', underline: true },
+    ]);
+  });
 });

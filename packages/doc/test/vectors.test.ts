@@ -114,6 +114,38 @@ describe('convertTextToPath', () => {
     });
   });
 
+  it('makes a path for each color of text in more than one', () => {
+    const { photo, id } = add(EMPTY, 'layer:text', {
+      text: 'Hi',
+      color: '#ff0000',
+    });
+    const edit = convertTextToPath(
+      photo,
+      id,
+      {
+        ...outline,
+        background: null,
+        parts: [
+          { path: [square(-40)], color: '#ff0000' },
+          { path: [square(0)], color: '#0000ff' },
+        ],
+      },
+      FRAME,
+    );
+    if (!edit) throw new Error('no edit');
+    const after = settle(photo, edit);
+    const paths = after.steps.filter((step) => step.toolId === 'layer:path');
+    expect(paths.map((step) => step.values.fill)).toEqual([
+      '#ff0000',
+      '#0000ff',
+    ]);
+    // Each placed by its own letters: one 20 px square each.
+    expect(
+      (paths[1].values.placement as Placement).height * FRAME.height,
+    ).toBeCloseTo(20, 6);
+    expect(edit.result).toBe(paths[1].id);
+  });
+
   it('works only on text', () => {
     const { photo, id } = add(EMPTY, 'layer:shape', {});
     expect(convertTextToPath(photo, id, outline, FRAME)).toBeNull();

@@ -425,6 +425,13 @@ export {
   textStepProps,
 } from './text-path';
 export {
+  editText,
+  findInText,
+  type StyleChange,
+  styleParagraphs,
+  styleText,
+} from './text-style';
+export {
   addTrace,
   drawingPoints,
   joinColors,

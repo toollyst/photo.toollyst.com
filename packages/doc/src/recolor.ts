@@ -105,7 +105,7 @@ export function recolor(color: string, change: Recolor): string {
   );
 }
 
-/** A layer's value with its colors changed: a color, or a gradient's colors. */
+/** A layer's value with its colors changed: a color, a gradient's colors, a text's ranges'. */
 function recolored(value: unknown, type: string, change: Recolor): unknown {
   if (type === 'color' && typeof value === 'string')
     return recolor(value, change);
@@ -124,6 +124,14 @@ function recolored(value: unknown, type: string, change: Recolor): unknown {
       }
       return next;
     });
+  }
+  if (type === 'runs' && Array.isArray(value)) {
+    // A text's styled ranges, each its own color.
+    return value.map((run) =>
+      typeof run === 'object' && run && typeof run.color === 'string'
+        ? { ...run, color: recolor(run.color, change) }
+        : run,
+    );
   }
   if (type === 'stops' && Array.isArray(value)) {
     return value.map((stop) =>

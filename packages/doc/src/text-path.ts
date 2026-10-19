@@ -1,5 +1,4 @@
 import {
-  type FormValues,
   getLayerSpec,
   MAX_POINTS,
   MAX_SUBPATHS,
@@ -70,30 +69,38 @@ export function convertTextToPath(
   const letters = outline.path.filter((subpath) => subpath.points.length > 1);
   if (!props || !step || !letters.length || !pathFits(letters)) return null;
   const short = Math.min(frame.width, frame.height);
-  const placed = placePath(letters, frame, outline);
   const stroked = props.outline !== 'transparent';
-  const values: FormValues = {
-    ...mixValues(props),
-    ...placed,
-    fillStyle: 'solid',
-    fill: props.color,
-    fillRule: 'nonzero',
-    strokeWidth: stroked
-      ? Math.min(
-          10,
-          (((outline.px * Number(props.outlineWidth)) / 100) * 100) / short,
-        )
-      : 0,
-    ...(stroked ? { stroke: props.outline } : {}),
-    // Its more fills and outlines, from % of the font size to % of the
-    // shorter side; over the edge and one width, as text strokes them.
-    appearance: scaleAppearance(props.appearance, outline.px / short).map(
-      ({ align: _align, profile: _profile, widths: _widths, ...entry }) =>
-        entry,
-    ),
-  };
-  const path = replaceStep(step, PATH_TOOL, values);
-  const made: Step[] = [path];
+  // Text in more than one color: a path for each color's letters.
+  const parts = (outline.parts ?? [{ path: letters, color: props.color }])
+    .map((part) => ({
+      ...part,
+      path: part.path.filter((subpath) => subpath.points.length > 1),
+    }))
+    .filter((part) => part.path.length && pathFits(part.path));
+  if (!parts.length) return null;
+  const made: Step[] = parts.map((part) =>
+    replaceStep(step, PATH_TOOL, {
+      ...mixValues(props),
+      ...placePath(part.path, frame, outline),
+      fillStyle: 'solid',
+      fill: part.color,
+      fillRule: 'nonzero',
+      strokeWidth: stroked
+        ? Math.min(
+            10,
+            (((outline.px * Number(props.outlineWidth)) / 100) * 100) / short,
+          )
+        : 0,
+      ...(stroked ? { stroke: props.outline } : {}),
+      // Its more fills and outlines, from % of the font size to % of the
+      // shorter side; over the edge and one width, as text strokes them.
+      appearance: scaleAppearance(props.appearance, outline.px / short).map(
+        ({ align: _align, profile: _profile, widths: _widths, ...entry }) =>
+          entry,
+      ),
+    }),
+  );
+  const path = made[made.length - 1];
   if (outline.backgroundPath && pathFits(outline.backgroundPath)) {
     // Bent with warped text: a path of its own under the letters.
     made.unshift(
