@@ -196,7 +196,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'path_ops',
       title: 'Path operations',
       description:
-        'Illustrator’s Object › Path on one shape or path: "outline_stroke" makes its outline (ends, corners, dashes, arrowheads) a filled path of its own above it, the shape keeping its fill (an unfilled one is replaced); "offset" a copy grown (distance > 0) or shrunk all round, under it; "simplify" refits it with fewer points within the tolerance; "smooth" makes every point smooth; "expand" bakes its live effects and warp (values effects, warp) into plain paths, one per copy. A shape becomes a path in its box. Returns the path’s stepId (expand: stepIds).',
+        'Illustrator’s Object › Path on one shape or path: "outline_stroke" makes its outline (ends, corners, dashes, arrowheads) a filled path of its own above it, the shape keeping its fill (an unfilled one is replaced); "offset" a copy grown (distance > 0) or shrunk all round, under it; "simplify" refits it with fewer points within the tolerance; "smooth" makes every point smooth; "expand" bakes its live effects, warp and brush (values effects, warp, brushType) into plain paths, one per copy. A shape becomes a path in its box. Returns the path’s stepId (expand: stepIds).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -236,7 +236,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
             (now) => expandAppearance(now, stepId, photo.frame),
             (_after, made) => ({ stepIds: made.result }),
             {
-              unchanged: `Nothing to expand: ${stepId} has no live effects or warp.`,
+              unchanged: `Nothing to expand: ${stepId} has no live effects, warp or brush that draws vectors.`,
             },
           );
         }
