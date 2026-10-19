@@ -37,6 +37,10 @@ function portsFor(): PhotoPorts & { asked: string[] } {
       asked.push(`combine ${op}`);
       return combinePaths(paper as unknown as Paper, op, outlines);
     },
+    paper: async () => {
+      asked.push('paper');
+      return paper as unknown as Paper;
+    },
     outlineText: async (props): Promise<TextOutline> => {
       asked.push(`letters ${String(props.text)}`);
       return {

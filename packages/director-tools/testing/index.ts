@@ -363,6 +363,7 @@ export function createMemoryWindow(
         // The window loads paper.js from a CDN; here it is the copy in node_modules.
         combine: async (op, outlines) =>
           combinePaths(paper as unknown as Paper, op, outlines),
+        paper: async () => paper as unknown as Paper,
         // A box for each letter stands in for the font's outlines, set
         // where the text's lines go (letters half an em wide).
         outlineText: async (props, frame) => letterBoxes(props, frame),

@@ -9,6 +9,7 @@ import {
   type AreaJob,
   isOutlineProblem,
   type OutlineProblem,
+  type Paper,
   type PathOp,
   type Size,
   type TextOutline,
@@ -50,6 +51,11 @@ export type PhotoPorts = {
   frame: Size;
   /** Outlines (pixels) combined into one, on their curves (paper.js). */
   combine: Combine;
+  /**
+   * paper.js itself, loaded when first needed, for the path operations
+   * that work on the curves (outline stroke, offset, simplify, Pathfinder).
+   */
+  paper(): Promise<Paper>;
   /** Letters of text (its props) as outlines laid out in `frame`, its font's files loaded. */
   outlineText(
     props: Record<string, unknown>,

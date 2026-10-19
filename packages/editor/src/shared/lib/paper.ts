@@ -5,8 +5,9 @@ import { cdnConfig } from '../config/cdn';
 let paper: Promise<Paper> | null = null;
 
 /**
- * paper.js, loaded from the CDN the first time outlines are combined
- * (Combine shapes, a selection made a path).
+ * paper.js, loaded from the CDN the first time outlines are combined or
+ * reshaped (Combine shapes, a selection made a path, Outline stroke, Offset
+ * path, Simplify, Smooth).
  */
 export function loadPaper(): Promise<Paper> {
   paper ??= import(
