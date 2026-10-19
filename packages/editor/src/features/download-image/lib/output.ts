@@ -9,6 +9,7 @@ import { animationFile } from './animation';
 import { compFiles } from './comps';
 import { psdFile } from './psd';
 import { fileFor, type ImageFormat, type SaveFor } from './save-for';
+import { swatchFile } from './swatches';
 import { pieceFileName, tileFileName } from './tiles';
 import { withInfo } from './xmp';
 
@@ -75,7 +76,8 @@ export async function downloadSvg(photoId: string) {
  * artboard), with `pdf` the same as a vector PDF (a page the size of the
  * photo, or of each artboard), with `project` the project file
  * (.toollyst) Save project makes, with `psd` a Photoshop file of its
- * layers, and with `comps` a ZIP of the file of each layer comp; with an image type
+ * layers, with `comps` a ZIP of the file of each layer comp, and with
+ * `ase` its swatches as Adobe Swatch Exchange; with an image type
  * (`image/png`…) the image in that format. For an agent that asks for the
  * result, and the export sheet.
  */
@@ -90,6 +92,7 @@ export async function exportedFile(
     | 'gif'
     | 'apng'
     | 'comps'
+    | 'ase'
     | ImageFormat
     | null = null,
 ): Promise<{ blob: Blob; name: string }> {
@@ -98,6 +101,7 @@ export async function exportedFile(
   }
   if (format === 'project') return projectFile(photoId);
   if (format === 'comps') return compFiles(photoId);
+  if (format === 'ase') return swatchFile(photoId);
   if (format === 'psd') return psdFile(photoId);
   if (format === 'gif' || format === 'apng') {
     return animationFile(photoId, format);

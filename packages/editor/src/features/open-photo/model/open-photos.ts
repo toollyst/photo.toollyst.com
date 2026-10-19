@@ -1,4 +1,9 @@
-import type { Lut, Size } from '@photo/engine';
+import {
+  type Lut,
+  readSwatchFile,
+  type Size,
+  type SwatchEntry,
+} from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 import {
   createPhoto,
@@ -81,6 +86,62 @@ async function openLuts(files: File[]) {
   }
 }
 
+let swatchHandler: ((swatches: SwatchEntry[]) => number) | null = null;
+
+/**
+ * What a swatch file (.ase, .aco) opened with photos does, set by the
+ * workspace: add its swatches to the photo shown, saying how many came
+ * in. Returns a function that stops handling them.
+ */
+export function handleSwatchFiles(
+  handler: (swatches: SwatchEntry[]) => number,
+) {
+  swatchHandler = handler;
+  return () => {
+    if (swatchHandler === handler) swatchHandler = null;
+  };
+}
+
+/** A swatch file: Adobe Swatch Exchange or Photoshop swatches. */
+const isSwatchFile = (file: File) => /\.(ase|aco)$/i.test(file.name);
+
+/** Gives each swatch file's swatches to the workspace once the photos are open. */
+async function openSwatches(files: File[]) {
+  for (const file of files) {
+    const name = shortenMiddle(file.name);
+    if (!swatchHandler || !usePhotoStore.getState().order.length) {
+      toast.add({
+        type: 'info',
+        title: translate('Open a photo first'),
+        description: translate(
+          'Then drop {name} again to add its swatches to the photo.',
+          { name },
+        ),
+      });
+      continue;
+    }
+    const swatches = readSwatchFile(new Uint8Array(await file.arrayBuffer()));
+    if (!swatches) {
+      toast.add({
+        type: 'error',
+        title: translate('Couldn’t read {name}', { name }),
+        description: translate('It is not a swatch file (.ase or .aco).'),
+      });
+      continue;
+    }
+    const count = swatchHandler(swatches);
+    toast.add({
+      type: 'success',
+      title:
+        count === 0
+          ? translate('The photo has these swatches already')
+          : count === 1
+            ? translate('1 swatch added')
+            : translate('{count} swatches added', { count }),
+    });
+  }
+}
+
 /** Opens project files (.toollyst) with their layers. Returns their photo ids. */
 async function openProjects(files: File[]): Promise<string[]> {
   const ids: string[] = [];
@@ -121,12 +182,14 @@ async function openProjects(files: File[]): Promise<string[]> {
 export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   const all = [...files];
   const luts = all.filter(isLutFile);
+  const swatchFiles = all.filter(isSwatchFile);
   const projects = all.filter(isProjectFile);
   const svgs = all.filter(isSvgFile);
   const psds = all.filter(isPsdFile);
   const list = all.filter(
     (file) =>
       !isLutFile(file) &&
+      !isSwatchFile(file) &&
       !isProjectFile(file) &&
       !isSvgFile(file) &&
       !isPsdFile(file),
@@ -138,6 +201,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   ];
   if (!list.length) {
     await openLuts(luts);
+    await openSwatches(swatchFiles);
     return opened;
   }
   const supported = list.filter(
@@ -240,6 +304,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   usePhotoStore.getState().addPhotos(photos);
   if (scaled.length) announceScaled(scaled);
   await openLuts(luts);
+  await openSwatches(swatchFiles);
   return [...opened, ...photos.map((photo) => photo.id)];
 }
 

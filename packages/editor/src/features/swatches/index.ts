@@ -1,6 +1,7 @@
 export {
   deleteSwatch,
   editSwatch,
+  importSwatches,
   newSwatch,
   swatchOnLayers,
   swatchOnLetters,

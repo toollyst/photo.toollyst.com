@@ -1,6 +1,6 @@
 'use client';
 
-import type { Lut } from '@photo/engine';
+import type { Lut, SwatchEntry } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { useEffect } from 'react';
 
@@ -10,6 +10,7 @@ import { downloadSvg } from '../../../features/download-image';
 import {
   FileDropArea,
   handleLutFiles,
+  handleSwatchFiles,
   openNewCanvas,
   openPhotoFiles,
   usePastePhotos,
@@ -19,6 +20,7 @@ import {
   FeedbackDialog,
   useFeedbackStore,
 } from '../../../features/send-feedback';
+import { importSwatches } from '../../../features/swatches';
 import { useUndoRedoShortcuts } from '../../../features/undo-redo';
 import { migratePhotoHistory, startWorkSync } from '../../../features/works';
 import { useT } from '../../../shared/i18n';
@@ -36,6 +38,12 @@ function putLut(lut: Lut) {
   const { activeId, photos, insertStep } = usePhotoStore.getState();
   const photo = activeId ? photos[activeId] : undefined;
   if (tool && photo) insertStep(photo.id, tool.id, photo.steps.length, { lut });
+}
+
+/** A swatch file's swatches on the photo shown; how many came in. */
+function putSwatches(swatches: SwatchEntry[]): number {
+  const { activeId } = usePhotoStore.getState();
+  return activeId ? (importSwatches(activeId, swatches)?.length ?? 0) : 0;
 }
 
 /**
@@ -58,6 +66,7 @@ export function StudioShell({
   usePastePhotos();
   useUndoRedoShortcuts();
   useEffect(() => handleLutFiles(putLut), []);
+  useEffect(() => handleSwatchFiles(putSwatches), []);
   // Photos the system hands over (the desktop app's File › Open and Finder,
   // the installed web app's "Open with") open like dropped ones.
   useEffect(() => opened().listen((files) => void openPhotoFiles(files)), []);

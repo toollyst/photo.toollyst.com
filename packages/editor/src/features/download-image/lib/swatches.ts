@@ -1,0 +1,18 @@
+import { writeAse } from '@photo/engine';
+
+import { usePhotoStore } from '../../../entities/photo';
+import { stripExtension } from '../../../shared/lib/format';
+
+/** A photo's swatches as an Adobe Swatch Exchange file (.ase), for Illustrator, Photoshop and InDesign. */
+export function swatchFile(photoId: string): { blob: Blob; name: string } {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) throw new Error('This photo is not open.');
+  const swatches = photo.library?.swatches ?? [];
+  if (!swatches.length) throw new Error('This photo has no swatches.');
+  return {
+    blob: new Blob([new Uint8Array(writeAse(swatches))], {
+      type: 'application/octet-stream',
+    }),
+    name: `${stripExtension(photo.name)}.ase`,
+  };
+}

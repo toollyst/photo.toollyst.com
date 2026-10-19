@@ -12,6 +12,7 @@ export {
 } from './model/new-canvas';
 export {
   handleLutFiles,
+  handleSwatchFiles,
   openPhotoFiles,
   openPhotosFromPicker,
   pickPhotoFiles,

@@ -1,5 +1,6 @@
 import {
   addSwatch,
+  addSwatches,
   applySwatch,
   applySwatchToText,
   changeSwatch,
@@ -22,6 +23,14 @@ export function newSwatch(
   swatch: { name: string; color: string; global?: boolean },
 ): string | null {
   return store().edit(photoId, (photo) => addSwatch(photo, swatch)) ?? null;
+}
+
+/** Swatches a file brought (`readSwatchFile`); the new ones' ids, or null when it has them all. */
+export function importSwatches(
+  photoId: string,
+  swatches: readonly { name: string; color: string; global?: boolean }[],
+): string[] | null {
+  return store().edit(photoId, (photo) => addSwatches(photo, swatches)) ?? null;
 }
 
 /** A swatch renamed, recolored, or made global or not; whether it changed. */
