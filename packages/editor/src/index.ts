@@ -89,12 +89,15 @@ export {
   useBrush,
 } from './features/canvas-handles';
 export {
+  bendWithEnvelope,
   blendShapes,
   buildShapes,
+  changeEffects,
   combineShapes,
   convertSelectedToPath,
   convertTextToShapes,
   editPath,
+  expandShape,
   joinPathLayers,
   offsetShape,
   outlineStroke,

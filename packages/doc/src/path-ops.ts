@@ -19,6 +19,7 @@ import { fillsOnly } from './appearance';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, replaceStep, withoutSteps } from './edit';
 import type { Flow, PhotoPorts } from './flows';
+import { NO_LIVE_EFFECTS } from './live-effects';
 import { outlineOf, pathValues, propsOf, shapeOutlines } from './paths';
 import { placePath } from './place';
 import { PATH_TOOL } from './read';
@@ -94,6 +95,8 @@ export function outlineStrokeEdit(
     fillRule: 'nonzero',
     ...NO_STROKE,
     appearance: [],
+    // The outline drawn already bends with its effects and envelope.
+    ...NO_LIVE_EFFECTS,
   });
   const made = replaceStep(step, PATH_TOOL, values);
   const kept =

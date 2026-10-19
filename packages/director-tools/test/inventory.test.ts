@@ -191,6 +191,11 @@ const CAPABILITIES: {
     names: ['"outline_stroke"', '"offset"', '"simplify"', '"smooth"'],
   },
   {
+    what: 'live effects and Envelope Distort on a shape or path, and Expand Appearance',
+    tool: 'path_ops',
+    names: ['"expand"', 'live effects'],
+  },
+  {
     what: 'move, scale and turn several together',
     tool: 'transform',
     names: ['to', 'by', 'scale', 'rotate'],

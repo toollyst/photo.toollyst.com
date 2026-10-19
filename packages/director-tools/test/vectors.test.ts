@@ -225,6 +225,38 @@ describe('path operations', () => {
     ...more,
   });
 
+  test('live effects and a warp are values; expand bakes them, a path a copy', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const id = await square(call, {
+      effects: [
+        { type: 'round', radius: 2 },
+        { type: 'transform', moveX: 10, copies: 1 },
+      ],
+      warp: 'flag',
+      warpBend: 40,
+    });
+    expect(
+      steps(window).find((step) => step.id === id)?.values.effects,
+    ).toHaveLength(2);
+    const made = await call('path_ops', ops(id, { action: 'expand' }));
+    expect(made.data).toMatchObject({
+      changed: true,
+      did: 'Expand appearance',
+    });
+    expect(made.data.stepIds).toHaveLength(2);
+    for (const stepId of made.data.stepIds as string[]) {
+      const step = steps(window).find((each) => each.id === stepId);
+      expect(step?.toolId).toBe('layer:path');
+      expect(step?.values).toMatchObject({ effects: [], warp: 'none' });
+    }
+    const again = await call(
+      'path_ops',
+      ops(made.data.stepIds[0], { action: 'expand' }),
+    );
+    expect(again.data).toMatchObject({ changed: false });
+  });
+
   test('outline_stroke makes the outline a filled path above the shape', async () => {
     const window = createMemoryWindow();
     const { call } = await connectAgent(window, 'auto');

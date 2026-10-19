@@ -4,6 +4,11 @@ export {
   convertSelectedToPath,
 } from './lib/combine';
 export {
+  bendWithEnvelope,
+  changeEffects,
+  expandShape,
+} from './lib/live-effects';
+export {
   offsetShape,
   outlineStroke,
   simplifyShape,

@@ -15,6 +15,7 @@ import { clippedBy } from './clip';
 import { isBendable } from './distort';
 import type { PhotoDocument, Step } from './document';
 import { photoFields } from './edit';
+import { hasLiveOutline, takesEffects, takesEnvelope } from './live-effects';
 import { isStrokedStep } from './path-ops';
 import { pathStepOf } from './path-points';
 import { isCombinable, isShapeStep, outlineOf } from './paths';
@@ -428,6 +429,25 @@ const EDITS: readonly Feature[] = [
     group: 'path',
     use: 'edit',
   },
+  {
+    id: 'live-effects',
+    name: 'Effects',
+    description:
+      'Live effects on the outline: offset, roughen, zig zag, pucker and bloat, twist, round corners, transform with copies.',
+    on: 'shape',
+    group: 'path',
+    use: 'bar',
+    applies: (photo, { shape }) => takesEffects(stepOf(photo, shape)),
+  },
+  {
+    id: 'expand-appearance',
+    name: 'Expand appearance',
+    description: 'Its live effects and envelope as plain paths.',
+    on: 'shape',
+    group: 'path',
+    use: 'edit',
+    applies: (photo, { shape }) => hasLiveOutline(stepOf(photo, shape)),
+  },
   // A layer.
   {
     id: 'merge-down',
@@ -448,6 +468,17 @@ const EDITS: readonly Feature[] = [
     use: 'edit',
     applies: (photo, targets) =>
       canBake(photo, { kind: 'rasterize', id: layerId(targets) }),
+  },
+  {
+    id: 'envelope-distort',
+    name: 'Envelope distort',
+    description:
+      'Bends a shape, path or text as a whole, by a style or a mesh; it stays editable.',
+    on: 'layer',
+    group: 'layer',
+    use: 'stage',
+    applies: (photo, { layer }) =>
+      !!layer && takesEnvelope(stepOf(photo, layer.stepId)),
   },
   {
     id: 'appearance',
