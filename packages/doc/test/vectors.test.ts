@@ -316,6 +316,37 @@ describe('importSvgLayers', () => {
     });
   });
 
+  it('keeps an outline’s ends, corners and dashes', () => {
+    const lines = readSvg(`<svg width="200" height="100">
+      <path d="M10 10 L190 90" stroke="#000" stroke-width="4" stroke-dasharray="10 5 2"/>
+      <rect x="20" y="20" width="60" height="40" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="bevel"/>
+    </svg>`);
+    const edit = importSvgLayers(EMPTY, lines, { frame: FRAME, name: 'lines' });
+    if (!edit) throw new Error('nothing came in');
+    const [path, rect] = settle(EMPTY, edit).steps.filter(
+      (step) => step.toolId !== BOARD_TOOL,
+    );
+    // SVG's own: flat ends, sharp corners up to 4; an odd list repeats.
+    expect(path?.values).toMatchObject({
+      cap: 'butt',
+      join: 'miter',
+      miterLimit: 4,
+      dash: 'custom',
+      // In % of the shorter side (100 → 500 pixels: ×5, then of 500).
+      dash1: 10,
+      gap1: 5,
+      dash2: 2,
+      gap2: 10,
+      dash3: 5,
+      gap3: 2,
+    });
+    expect(rect?.values).toMatchObject({
+      cap: 'round',
+      join: 'bevel',
+      dash: 'solid',
+    });
+  });
+
   it('keeps clip paths as vector masks, and radial gradients as radial fills', () => {
     const clipped = readSvg(`<svg width="200" height="100">
       <defs>

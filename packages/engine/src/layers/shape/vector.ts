@@ -1,17 +1,21 @@
 import { placementBox } from '../../core/geometry';
 import { fillOf } from '../../core/paint-geometry';
+import type { PathData } from '../../core/vector-path';
 import type { PropsOf } from '../../schema';
-import {
-  type LayerOutline,
-  NO_FILL,
-  type VectorLayer,
-  vectorStroke,
-} from '../vector';
-import { traceShape } from './geometry';
+import { strokedMarks } from '../stroke';
+import { type LayerOutline, NO_FILL, type VectorLayer } from '../vector';
+import { type ShapeTracer, traceShape } from './geometry';
 import type { shape } from './spec';
-import { shapePath } from './to-path';
+import { PathRecorder, shapePath } from './to-path';
 
 type Props = PropsOf<typeof shape.props>;
+
+/** What a shape's outline runs through, in pixels around its box's middle. */
+function recorded(trace: (to: ShapeTracer) => void): PathData {
+  const recorder = new PathRecorder();
+  trace(recorder);
+  return recorder.subpaths.filter((subpath) => subpath.points.length > 1);
+}
 
 /** A shape as vectors: the outline the canvas draws, its fill and outline. */
 export const shapeVector: VectorLayer = {
@@ -20,42 +24,39 @@ export const shapeVector: VectorLayer = {
     const box = placementBox(props.placement, image);
     const w = box.width;
     const h = box.height;
-    const line =
-      (props.strokeWidth / 100) * Math.min(image.width, image.height);
+    const short = Math.min(image.width, image.height);
+    const line = (props.strokeWidth / 100) * short;
     const place = { placement: props.placement, cx: box.cx, cy: box.cy };
     if (props.shape === 'line') {
+      const trace = (to: ShapeTracer) => {
+        to.moveTo(-w / 2, 0);
+        to.lineTo(w / 2, 0);
+      };
       return {
         place,
-        marks: [
-          {
-            trace: (to) => {
-              to.moveTo(-w / 2, 0);
-              to.lineTo(w / 2, 0);
-            },
-            fill: NO_FILL,
-            stroke: vectorStroke(props.stroke, Math.max(line, 1), props.dash, {
-              cap: 'round',
-            }),
-          },
-        ],
+        marks: strokedMarks(props, {
+          path: recorded(trace),
+          trace,
+          fill: NO_FILL,
+          // At least a hairline, so it shows.
+          width: Math.max(line, 1),
+          short,
+          corners: false,
+        }),
       };
     }
     const corner = (props.radius / 100) * Math.min(w, h);
+    const trace = (to: ShapeTracer) => traceShape(to, props, w, h, corner);
     return {
       place,
-      marks: [
-        {
-          trace: (to) => traceShape(to, props, w, h, corner),
-          fill: fillOf(props, w, h),
-          ...(line > 0
-            ? {
-                stroke: vectorStroke(props.stroke, line, props.dash, {
-                  join: 'round',
-                }),
-              }
-            : {}),
-        },
-      ],
+      marks: strokedMarks(props, {
+        path: recorded(trace),
+        trace,
+        fill: fillOf(props, w, h),
+        width: line,
+        short,
+        corners: true,
+      }),
     };
   },
 };

@@ -259,6 +259,33 @@ describe('kept documents', () => {
     expect(read.selection).toEqual({ kind: 'step', stepId: 's' });
   });
 
+  it('keep the flat ends a shape’s outline had before ends could be chosen', () => {
+    const shape = (id: string, values: Record<string, unknown>) => ({
+      id,
+      toolId: 'layer:shape',
+      values,
+      enabled: true,
+    });
+    const read = readDocument({
+      version: 2,
+      steps: [
+        shape('box', { shape: 'rect', dash: 'dashed', strokeWidth: 1 }),
+        shape('line', { shape: 'line', strokeWidth: 1 }),
+        shape('set', { shape: 'star', cap: 'square' }),
+        { id: 'pen', toolId: 'layer:path', values: {}, enabled: true },
+      ],
+      groups: {},
+      selection: { kind: 'output' },
+    });
+    expect(read.steps.map((step) => step.values.cap)).toEqual([
+      'butt',
+      // A line's and a path's ends were round, as they start now.
+      undefined,
+      'square',
+      undefined,
+    ]);
+  });
+
   it('refuse a newer version and damaged ones', () => {
     expect(() =>
       readDocument({ ...savedDocument(EMPTY), version: DOCUMENT_VERSION + 1 }),

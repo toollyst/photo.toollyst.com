@@ -1,5 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { outlineProps } from '../stroke';
 import { pathOutline, pathVector } from './vector';
 
 const gradient = (values: Record<string, unknown>) =>
@@ -101,15 +102,10 @@ export const path = defineLayer({
       default: '#000000',
       visible: outlined,
     }),
-    dash: prop.select({
-      label: 'Outline style',
-      default: 'solid',
-      options: [
-        { value: 'solid', label: 'Solid' },
-        { value: 'dashed', label: 'Dashed' },
-        { value: 'dotted', label: 'Dotted' },
-      ],
-      visible: outlined,
+    ...outlineProps({
+      stroked: outlined,
+      cornered: outlined,
+      open: outlined,
     }),
   },
 });

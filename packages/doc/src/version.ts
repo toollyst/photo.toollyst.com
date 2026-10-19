@@ -8,7 +8,7 @@ import { validSelection } from './edit';
  */
 
 /** The shape of a document as this version of the app writes it. */
-export const DOCUMENT_VERSION = 2;
+export const DOCUMENT_VERSION = 3;
 
 /** A document as it is kept: its shape's version, then its steps and groups. */
 export type SavedDocument = PhotoDocument & { version: number };
@@ -58,6 +58,24 @@ export const MIGRATIONS: Record<number, Migration> = {
       ...document,
       steps,
       groups: Object.fromEntries([...boards].filter(([id]) => held.has(id))),
+    };
+  },
+  // Outlines got their ends (2026-10-19), round to begin with as a line's
+  // and a path's always were. A shape's other outlines had flat ends (its
+  // dashes show them): they keep them.
+  2: (document) => {
+    if (!Array.isArray(document.steps)) return document;
+    return {
+      ...document,
+      steps: document.steps.map((step) =>
+        isObject(step) &&
+        step.toolId === 'layer:shape' &&
+        isObject(step.values) &&
+        step.values.shape !== 'line' &&
+        !('cap' in step.values)
+          ? { ...step, values: { ...step.values, cap: 'butt' } }
+          : step,
+      ),
     };
   },
 };

@@ -1,5 +1,6 @@
 import { prop } from '../../schema';
 import { defineLayer } from '../define';
+import { outlineProps } from '../stroke';
 import { shapeOutline, shapeVector } from './vector';
 
 const outlined = (values: Record<string, unknown>) =>
@@ -21,7 +22,7 @@ export const shape = defineLayer({
   kind: 'shape',
   label: 'Shape',
   description:
-    'Draws a shape over the photo: a rectangle, an ellipse, a line, a polygon, a star, an arrow or a speech bubble, filled with a color or a gradient, with a solid, dashed or dotted outline.',
+    'Draws a shape over the photo: a rectangle, an ellipse, a line, a polygon, a star, an arrow or a speech bubble, filled with a color or a gradient, with a solid, dashed or dotted outline, and arrowheads on a line.',
   role: 'pixel',
   content: true,
   vector: shapeVector,
@@ -121,15 +122,10 @@ export const shape = defineLayer({
       default: '#000000',
       visible: outlined,
     }),
-    dash: prop.select({
-      label: 'Outline style',
-      default: 'solid',
-      options: [
-        { value: 'solid', label: 'Solid' },
-        { value: 'dashed', label: 'Dashed' },
-        { value: 'dotted', label: 'Dotted' },
-      ],
-      visible: (values) => outlined(values) || values.shape === 'line',
+    ...outlineProps({
+      stroked: (values) => outlined(values) || values.shape === 'line',
+      cornered: (values) => outlined(values) && values.shape !== 'line',
+      open: (values) => values.shape === 'line',
     }),
     radius: prop.number({
       label: 'Round corners',

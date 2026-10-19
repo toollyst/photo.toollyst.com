@@ -136,6 +136,17 @@ export {
   withWarp,
 } from './core/placement';
 export {
+  ARROWHEADS,
+  type Arrowhead,
+  LINE_CAPS,
+  LINE_JOINS,
+  type LineCap,
+  type LineJoin,
+  MITER_LIMIT,
+  STROKE_ALIGNS,
+  type StrokeAlign,
+} from './core/stroke-style';
+export {
   fillText,
   plainText,
   type TextVars,
@@ -227,6 +238,7 @@ export {
 export { REGION_PROPS } from './layers/region';
 export { type ResizeProps, resizeTarget } from './layers/resize/spec';
 export { shapePath } from './layers/shape/to-path';
+export { DASH_KEYS } from './layers/stroke';
 export {
   type GlowStyle,
   isStyled,

@@ -21,6 +21,7 @@ import {
   tool,
 } from '@photo/director-mcp';
 import {
+  DASH_KEYS,
   getLayerSpec,
   layerSchema,
   layerSpecs,
@@ -96,6 +97,11 @@ const CAPABILITIES: {
     what: 'set a layer’s style: shadows, glows, stroke, color overlay',
     tool: 'set_values',
     names: ['help("styles")'],
+  },
+  {
+    what: 'an outline’s ends, corners, dashes, place and arrowheads',
+    tool: 'set_values',
+    names: ['help("strokes")'],
   },
   { what: 'hide and show', tool: 'set_hidden', names: ['hidden'] },
   { what: 'remove', tool: 'remove' },
@@ -459,18 +465,32 @@ describe('every engine layer', () => {
 
   test('help gives every field of every element', async () => {
     const { help } = await connect(createMemoryWindow());
-    // Where a mask is and a layer's style: named on the page, said on
-    // help("masks") and help("styles").
+    // Where a mask is, a layer's style and an outline's ends, corners and
+    // arrowheads: named on the page, said on help("masks"), help("styles")
+    // and help("strokes").
     const topics = {
       masks: await help('masks'),
       styles: await help('styles'),
+      strokes: await help('strokes'),
     };
+    const STROKES = new Set([
+      ...DASH_KEYS,
+      'cap',
+      'join',
+      'miterLimit',
+      'strokeAlign',
+      'arrowStart',
+      'arrowEnd',
+      'arrowSize',
+    ]);
     const topicOf = (key: string) =>
       key !== 'mask' && key in MASK_PROPS
         ? 'masks'
         : key in STYLE_PROPS
           ? 'styles'
-          : null;
+          : STROKES.has(key)
+            ? 'strokes'
+            : null;
     for (const each of layerTools) {
       const said = await help(each.id);
       expect(said, each.id).toContain(`${each.id} — `);

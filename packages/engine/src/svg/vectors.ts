@@ -4,13 +4,16 @@ import {
   paintStops,
 } from '../core/paint-geometry';
 import { placementSvg } from '../core/placement';
+import { MITER_LIMIT } from '../core/stroke-style';
 import type { Rect, Size } from '../core/types';
-import { tracePath } from '../core/vector-path';
-import type {
-  VectorDrawing,
-  VectorMark,
-  VectorShadow,
-  VectorStroke,
+import { pathExtent, tracePath } from '../core/vector-path';
+import { PathRecorder } from '../layers/shape/to-path';
+import {
+  strokeReach,
+  type VectorDrawing,
+  type VectorMark,
+  type VectorShadow,
+  type VectorStroke,
 } from '../layers/vector';
 import {
   type DrawnPart,
@@ -96,17 +99,56 @@ function paintOf(fill: Fill, ids: SvgIds): Paint {
   };
 }
 
-/** An outline, as the canvas strokes it. */
-const strokeAttrs = (stroke: VectorStroke) =>
+/** An outline `width` wide (its own unless given), as the canvas strokes it. */
+const strokeAttrs = (stroke: VectorStroke, width = stroke.width) =>
   attrs({
     stroke: stroke.color,
-    'stroke-width': n(stroke.width),
+    'stroke-width': n(width),
     'stroke-linejoin': stroke.join,
+    // SVG's own limit is 4: the canvas's is said.
+    'stroke-miterlimit':
+      stroke.join === 'miter' ? (stroke.miterLimit ?? MITER_LIMIT) : null,
     'stroke-linecap': stroke.cap,
     // A dot's near-zero dash would round to none.
     'stroke-dasharray':
       stroke.dashes?.map((v) => (v < 0.01 ? v : n(v))).join(' ') ?? null,
   });
+
+/**
+ * A stroke inside or outside its mark (`d`, filled by `rule`): twice as
+ * wide, clipped to the fill, or masked by all but the fill.
+ */
+function alignedStroke(
+  mark: VectorMark,
+  stroke: VectorStroke,
+  d: string,
+  ids: SvgIds,
+) {
+  const rule = mark.fillRule ?? 'nonzero';
+  const wide = strokeAttrs(stroke, stroke.width * 2);
+  if (stroke.align === 'inside') {
+    const id = ids.next('clip');
+    return {
+      defs: `<clipPath${attrs({ id, clipPathUnits: 'userSpaceOnUse' })}><path${attrs({ d, 'clip-rule': rule })}/></clipPath>`,
+      body: `<path d="${d}" fill="none"${wide}${attrs({ 'clip-path': `url(#${id})` })}/>`,
+    };
+  }
+  const recorder = new PathRecorder();
+  mark.trace(recorder);
+  const extent = pathExtent(recorder.subpaths);
+  const reach = strokeReach(stroke);
+  const area = {
+    x: n(extent.x - reach),
+    y: n(extent.y - reach),
+    width: n(extent.width + reach * 2),
+    height: n(extent.height + reach * 2),
+  };
+  const id = ids.next('mask');
+  return {
+    defs: `<mask${attrs({ id, maskUnits: 'userSpaceOnUse', ...area })}><rect${attrs({ ...area, fill: 'white' })}/><path${attrs({ d, fill: 'black', 'fill-rule': rule })}/></mask>`,
+    body: `<path d="${d}" fill="none"${wide}${attrs({ mask: `url(#${id})` })}/>`,
+  };
+}
 
 /** A canvas shadow as a filter: blurred by half its blur as a deviation. */
 const shadowFilter = (id: string, shadow: VectorShadow) =>
@@ -132,6 +174,13 @@ function markMarkup(mark: VectorMark, ids: SvgIds) {
   const rule = attrs({
     'fill-rule': fill === NONE ? null : mark.fillRule,
   });
+  if (mark.stroke?.align) {
+    const aligned = alignedStroke(mark, mark.stroke, writer.d, ids);
+    return {
+      defs: fill.defs + aligned.defs,
+      body: `${fill === NONE ? '' : `<path d="${writer.d}"${fill.attrs}${rule}/>`}${aligned.body}`,
+    };
+  }
   const stroke = mark.stroke ? strokeAttrs(mark.stroke) : '';
   return {
     defs: fill.defs,

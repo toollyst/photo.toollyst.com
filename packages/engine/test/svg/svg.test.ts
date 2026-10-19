@@ -156,6 +156,83 @@ describe('svg markup', () => {
     );
   });
 
+  it('writes ends, corners, their limit and dashes of one’s own', () => {
+    const markup = vectorMarkup(
+      'path',
+      {
+        strokeWidth: 1,
+        join: 'miter',
+        miterLimit: 3,
+        cap: 'butt',
+        dash: 'custom',
+        dash1: 4,
+        gap1: 2,
+      },
+      IMAGE,
+      svgIds(),
+    );
+    expect(markup).toContain('stroke-linejoin="miter"');
+    // SVG's own limit is 4, the canvas's 10: always said.
+    expect(markup).toContain('stroke-miterlimit="3"');
+    expect(markup).not.toContain('stroke-linecap');
+    expect(markup).toContain('stroke-dasharray="4 2"');
+  });
+
+  it('strokes inside clipped to the shape, outside masked by it', () => {
+    const inside = vectorMarkup(
+      'shape',
+      { shape: 'rect', strokeWidth: 2, strokeAlign: 'inside' },
+      IMAGE,
+      svgIds(),
+    );
+    expect(inside).toMatch(
+      /<clipPath id="clip1"[^>]*><path d="[^"]+" clip-rule="nonzero"\/><\/clipPath>/,
+    );
+    expect(inside).toContain('fill="#ffffff"/>');
+    expect(inside).toMatch(
+      /<path d="[^"]+" fill="none" stroke="#000000" stroke-width="4"[^>]* clip-path="url\(#clip1\)"\/>/,
+    );
+    const outside = vectorMarkup(
+      'path',
+      { strokeWidth: 2, strokeAlign: 'outside', fillRule: 'evenodd' },
+      IMAGE,
+      svgIds(),
+    );
+    expect(outside).toMatch(
+      /<mask id="mask1" maskUnits="userSpaceOnUse"[^>]*><rect[^>]* fill="white"\/><path d="[^"]+" fill="black" fill-rule="evenodd"\/><\/mask>/,
+    );
+    expect(outside).toContain('mask="url(#mask1)"');
+    // An open line has no inside: centred as ever.
+    const line = vectorMarkup(
+      'shape',
+      { shape: 'line', strokeWidth: 2, strokeAlign: 'inside' },
+      IMAGE,
+      svgIds(),
+    );
+    expect(line).not.toContain('clipPath');
+  });
+
+  it('puts arrowheads on a line as shapes in its color', () => {
+    const markup = vectorMarkup(
+      'shape',
+      {
+        shape: 'line',
+        strokeWidth: 2,
+        stroke: '#ff0000',
+        arrowStart: 'circle',
+        arrowEnd: 'bar',
+        arrowSize: 50,
+      },
+      IMAGE,
+      svgIds(),
+    );
+    const heads = /<path d="([^"]+)" fill="#ff0000"\/>/.exec(markup ?? '');
+    // A circle (four curves) and a bar, half their size.
+    expect(heads?.[1].match(/C/g)).toHaveLength(4);
+    expect(heads?.[1].match(/Z/g)).toHaveLength(2);
+    expect(markup).toContain('stroke-linecap="round"');
+  });
+
   it('gives each gradient its own id', () => {
     const ids = svgIds();
     const gradient = { shape: 'ellipse', fillStyle: 'gradient' };

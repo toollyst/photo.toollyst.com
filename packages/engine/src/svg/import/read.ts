@@ -75,6 +75,11 @@ type Look = {
   /** In the drawing's pixels. */
   strokeWidth: number;
   dash: 'solid' | 'dashed' | 'dotted';
+  /** Its dash and gap lengths as the file has them, in the drawing's pixels; none when solid. */
+  dashes: number[];
+  cap: 'butt' | 'round' | 'square';
+  join: 'miter' | 'round' | 'bevel';
+  miterLimit: number;
   /** 0–1, the element's own and its groups' together. */
   opacity: number;
 };
@@ -160,6 +165,9 @@ const STYLE_PROPS = [
   'stroke-width',
   'stroke-opacity',
   'stroke-dasharray',
+  'stroke-linecap',
+  'stroke-linejoin',
+  'stroke-miterlimit',
   'opacity',
   'display',
   'visibility',
@@ -184,6 +192,9 @@ const INHERITED = new Set([
   'stroke-width',
   'stroke-opacity',
   'stroke-dasharray',
+  'stroke-linecap',
+  'stroke-linejoin',
+  'stroke-miterlimit',
   'visibility',
   'color',
   'font-family',
@@ -442,9 +453,10 @@ class Reader {
             bounds,
           )
         : null;
-    const dashes = numbersOf(style['stroke-dasharray'] ?? 'none').filter(
-      (n) => n > 0,
-    );
+    const pattern = numbersOf(style['stroke-dasharray'] ?? 'none');
+    const dashes = pattern.filter((n) => n > 0);
+    const cap = style['stroke-linecap'];
+    const join = style['stroke-linejoin'];
     return {
       fill: this.paintOf(
         style.fill ?? 'black',
@@ -461,6 +473,19 @@ class Reader {
         : Math.min(...dashes) * scale <= width * 1.01
           ? 'dotted'
           : 'dashed',
+      // An odd list repeats to be even, as SVG draws it.
+      dashes: dashes.length
+        ? (pattern.length % 2 ? [...pattern, ...pattern] : pattern).map(
+            (n) => Math.max(0, n) * scale,
+          )
+        : [],
+      cap: cap === 'round' || cap === 'square' ? cap : 'butt',
+      join:
+        join === 'round' || join === 'bevel'
+          ? join
+          : // arcs and miter-clip are near enough to a miter.
+            'miter',
+      miterLimit: Math.max(1, Number(style['stroke-miterlimit']) || 4),
       opacity: context.opacity,
     };
   }

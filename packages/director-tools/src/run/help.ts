@@ -12,6 +12,7 @@ import {
 } from '@photo/director-mcp';
 import {
   type AnyTool,
+  DASH_KEYS,
   getLayerSpec,
   MASK_PROPS,
   STYLE_PROPS,
@@ -67,6 +68,22 @@ const FOLDS: Fold[] = [
     what: 'the layer’s style',
     intro:
       'A layer’s style, as Photoshop’s layer effects drawn from what is on it: photo.setValues({ stepId: layerId, values }) with an effect’s switch (styleShadow, styleGlow, styleInnerShadow, styleInnerGlow, styleStroke, styleOverlay) true and its values. Lengths are % of the picture’s shorter side:',
+  },
+  {
+    topic: 'strokes',
+    keys: [
+      ...DASH_KEYS,
+      'cap',
+      'join',
+      'miterLimit',
+      'strokeAlign',
+      'arrowStart',
+      'arrowEnd',
+      'arrowSize',
+    ],
+    what: 'the outline’s ends, corners, dashes, place and arrowheads',
+    intro:
+      'A shape’s or path’s outline (strokeWidth > 0), as Illustrator’s Stroke panel: dash "custom" with dash1, gap1… (% of the picture’s shorter side), ends, corners, inside or outside a closed one, arrowheads on an open line:',
   },
 ];
 
@@ -193,6 +210,11 @@ async function topicHelp(
     case 'layer-style':
     case 'layer-styles':
       return foldHelp(FOLDS[1]);
+    case 'stroke':
+    case 'strokes':
+    case 'outline':
+    case 'outlines':
+      return foldHelp(FOLDS[2]);
     case 'face':
     case 'faces':
       return `${FACE_WORDS}\nThe face layer's values: help("layer:face").`;
@@ -227,7 +249,7 @@ export const helpTool = tool({
   name: 'help',
   title: 'Look up a method, element or field',
   description:
-    'Short exact text on all the listed tools don’t show. help() lists run’s `photo` methods (every editor action); help("addLayer") a method’s arguments; help("elements" | "layers" | "masks" | "styles" | "faces") what can be added, how-tos; help("layer:text") the values an element takes, with defaults; other words search.',
+    'Short exact text on all the listed tools don’t show. help() lists run’s `photo` methods (every editor action); help("addLayer") a method’s arguments; help("elements" | "layers" | "masks" | "styles" | "strokes" | "faces") what can be added, how-tos; help("layer:text") the values an element takes, with defaults; other words search.',
   scope: 'read',
   readOnly: true,
   input: z

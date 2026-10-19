@@ -147,7 +147,8 @@ describe('pdf vector content', () => {
     );
     // Turned a quarter about the box's middle (100, 50).
     expect(content).toContain('q 0 1 -1 0 100 50 cm');
-    expect(content).toContain('q 1 0 0 rg 2 w 1 j 0 J [] 0 d 0 0 0 RG');
+    // Round corners and, new shapes, round ends.
+    expect(content).toContain('q 1 0 0 rg 2 w 1 j 1 J [] 0 d 0 0 0 RG');
     expect(content).toContain(
       '-50 -25 m\n50 -25 l\n50 25 l\n-50 25 l\n-50 -25 l\nh\nB Q',
     );
@@ -186,6 +187,92 @@ describe('pdf vector content', () => {
     expect(forms[0]).toContain('/Group << /S /Transparency >>');
     // Dots: near-zero dashes with round caps.
     expect(forms[0]).toContain('1 J [0.001 2] 0 d');
+  });
+
+  it('writes ends, sharp corners with their limit and dashes of one’s own', () => {
+    const content = new PdfVectors().part(
+      one(
+        drawn('shape', {
+          shape: 'star',
+          strokeWidth: 2,
+          join: 'miter',
+          miterLimit: 4,
+          cap: 'square',
+          dash: 'custom',
+          dash1: 3,
+          gap1: 1,
+          dash2: 0,
+          gap2: 2,
+        }),
+      ),
+      IMAGE,
+    );
+    // Lengths in % of the shorter side (100): a dash of 0 is a dot, round.
+    expect(content).toContain('2 w 0 j 4 M 1 J [3 1 0.001 2] 0 d');
+    const beveled = new PdfVectors().part(
+      one(drawn('path', { strokeWidth: 1, join: 'bevel', cap: 'butt' })),
+      IMAGE,
+    );
+    expect(beveled).toContain('1 w 2 j 0 J [] 0 d');
+  });
+
+  it('strokes inside a shape clipped to it, outside through a soft mask', async () => {
+    const vectors = new PdfVectors();
+    const inside = vectors.part(
+      one(
+        drawn('shape', {
+          shape: 'ellipse',
+          fill: '#ff0000',
+          strokeWidth: 2,
+          strokeAlign: 'inside',
+        }),
+      ),
+      IMAGE,
+    );
+    // Filled alone, then the stroke twice as wide inside the clip.
+    expect(inside).toMatch(/\nf Q\nq\n[\s\S]*\nW n 4 w 1 j 1 J/);
+    const outside = vectors.part(
+      one(
+        drawn('path', {
+          fill: 'transparent',
+          strokeWidth: 2,
+          strokeAlign: 'outside',
+        }),
+      ),
+      IMAGE,
+    );
+    expect(outside).toMatch(/^q \/GS\d+ gs 4 w 1 j 1 J/m);
+    const { found } = await objects(vectors.page(IMAGE, [outside]));
+    const masks = [...found.values()].filter((body) =>
+      body.includes('/S /Luminosity'),
+    );
+    expect(masks).toHaveLength(1);
+    const form = [...found.values()].find(
+      (body) => body.includes('/CS /DeviceGray') && body.includes('0 g'),
+    );
+    // All white but the shape: its fill hides the stroke there.
+    expect(form).toMatch(/1 g [-\d. ]+ re f 0 g/);
+  });
+
+  it('draws arrowheads in the line’s color, past its ends', () => {
+    const content = new PdfVectors().part(
+      one(
+        drawn('shape', {
+          shape: 'line',
+          placement: { x: 0.25, y: 0.5, width: 0.5, height: 0.1, rotation: 0 },
+          strokeWidth: 2,
+          stroke: '#0000ff',
+          cap: 'butt',
+          arrowEnd: 'triangle',
+        }),
+      ),
+      IMAGE,
+    );
+    // The line from -50 to 50, then a triangle from its end out to 56.
+    expect(content).toContain('-50 0 m\n50 0 l\nS Q');
+    expect(content).toContain(
+      'q 0 0 1 rg\n56 0 m\n50 3 l\n50 -3 l\n56 0 l\nh\nf Q',
+    );
   });
 
   it('paints gradients as shadings in the path, fading through a soft mask', async () => {
