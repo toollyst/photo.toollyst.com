@@ -22,9 +22,8 @@ import {
   textPresets,
   tools,
 } from '@photo/engine-tools';
-import { describe, expect, it } from 'vitest';
-
 import { ko } from '@photo/locale-ko';
+import { describe, expect, it } from 'vitest';
 
 import { srcOf } from './sources';
 

@@ -24,9 +24,8 @@ import {
   TOOL_CATEGORIES,
   type Translate,
 } from '@photo/engine';
-import { describe, expect, it } from 'vitest';
-
 import { ko } from '@photo/locale-ko';
+import { describe, expect, it } from 'vitest';
 
 import { srcOf } from './sources';
 
