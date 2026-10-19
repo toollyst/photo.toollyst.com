@@ -145,6 +145,20 @@ async function shapeCanvas(
         height,
       });
     }
+    case 'channel': {
+      const data = await pixelsOf(shape, picture, sources);
+      const light = new Uint8ClampedArray(width * height);
+      const pick = { red: 0, green: 1, blue: 2, luminosity: -1 }[shape.channel];
+      for (let p = 0; p < light.length; p++) {
+        const at = p * 4;
+        const value =
+          pick >= 0
+            ? data[at + pick]
+            : 0.2126 * data[at] + 0.7152 * data[at + 1] + 0.0722 * data[at + 2];
+        light[p] = (value * data[at + 3]) / 255;
+      }
+      return canvasOf({ data: light, width, height });
+    }
     case 'focus': {
       const data = await pixelsOf(shape, picture, sources);
       return canvasOf({

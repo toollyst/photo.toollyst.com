@@ -12,9 +12,11 @@
 
 export { type Affine, applyAffine, invertAffine } from './core/affine';
 export {
+  AREA_CHANNELS,
   AREA_OPS,
   AREA_RESHAPES,
   type Area,
+  type AreaChannel,
   type AreaModify,
   type AreaOp,
   type AreaPart,

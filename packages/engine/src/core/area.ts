@@ -62,6 +62,12 @@ export type AreaShape =
   /** Painted by hand (Quick Mask): strokes that add, or erase where they erase. */
   | { kind: 'paint'; strokes: Stroke[] }
   /**
+   * A color channel's light as the selection (Photoshop's ⌘-click on a
+   * channel): bright pixels in, dark ones out, the rest partly. In what it
+   * looks at.
+   */
+  | ({ kind: 'channel'; channel: AreaChannel } & Sampled)
+  /**
    * An earlier selection, whole, with its own soft edge and inversion: what
    * a shape is added to once the selection was softened or inverted.
    */
@@ -76,6 +82,11 @@ export type AreaShape =
 export type Sampled = { from?: string; upTo?: string };
 
 export type AreaPart = { op: AreaOp; shape: AreaShape };
+
+/** The channels a selection can be loaded from: one color, or the light of all. */
+export const AREA_CHANNELS = ['red', 'green', 'blue', 'luminosity'] as const;
+
+export type AreaChannel = (typeof AREA_CHANNELS)[number];
 
 /** Color Range's choices: the sampled colors, a family, tones, or skin. */
 export const RANGE_PRESETS = [
@@ -242,6 +253,10 @@ export function normalizeAreaShape(
         ...sampled,
       };
     }
+    case 'channel':
+      return AREA_CHANNELS.includes(raw.channel as AreaChannel)
+        ? { kind: 'channel', channel: raw.channel as AreaChannel, ...sampled }
+        : null;
     case 'focus':
       return {
         kind: 'focus',

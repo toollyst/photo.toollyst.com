@@ -67,7 +67,9 @@ export type AreaShapeJob =
       contiguous: boolean;
     } & SampledJob)
   | { kind: 'layer'; jobs: StepJob[] }
-  | Looking<Extract<AreaShape, { kind: 'range' | 'focus' | 'quick' }>>
+  | Looking<
+      Extract<AreaShape, { kind: 'range' | 'focus' | 'quick' | 'channel' }>
+    >
   | Extract<AreaShape, { kind: 'paint' }>
   | { kind: 'area'; area: AreaDraw };
 
