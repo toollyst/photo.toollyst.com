@@ -80,3 +80,61 @@ describe('alignSteps', () => {
     expect(alignSteps(photo, Object.keys(photo.groups), 'left')).toBeNull();
   });
 });
+
+describe('alignSteps to a key object, the canvas, by edges and spacing', () => {
+  const three = () => {
+    let photo = shape(EMPTY, 0.1, 0.1, 0.1);
+    photo = shape(photo, 0.4, 0.3, 0.2);
+    photo = shape(photo, 0.7, 0.6, 0.1);
+    return { photo, ids: Object.keys(photo.groups) };
+  };
+
+  it('lines up to a key object, which stays put', () => {
+    const { photo, ids } = three();
+    const moved = after(photo, alignSteps(photo, ids, 'top', { to: ids[1] }));
+    expect(boxes(moved).map((box) => box.y)).toEqual([0.3, 0.3, 0.3]);
+    expect(boxes(moved)[1]).toEqual(boxes(photo)[1]);
+  });
+
+  it('lines several up to the canvas', () => {
+    const { photo, ids } = three();
+    const right = after(
+      photo,
+      alignSteps(photo, ids, 'right', { to: 'canvas' }),
+    );
+    expect(boxes(right).map((box) => box.x + box.width)).toEqual([1, 1, 1]);
+  });
+
+  it('spaces them exactly as far apart as asked, out from the key', () => {
+    const { photo, ids } = three();
+    const spaced = after(
+      photo,
+      alignSteps(photo, ids, 'distribute-horizontal', {
+        to: ids[1],
+        spacing: 0.05,
+      }),
+    );
+    const [a, b, c] = boxes(spaced);
+    expect(b.x).toBe(0.4);
+    expect(a.x + a.width).toBeCloseTo(0.35);
+    expect(c.x).toBeCloseTo(0.65);
+    // Two are enough for spacing.
+    expect(
+      alignSteps(photo, ids.slice(0, 2), 'distribute-horizontal', {
+        spacing: 0.1,
+      }),
+    ).not.toBeNull();
+  });
+
+  it('distributes by an edge: centers evenly apart', () => {
+    const { photo, ids } = three();
+    const even = after(photo, alignSteps(photo, ids, 'distribute-centers'));
+    const centers = boxes(even).map((box) => box.x + box.width / 2);
+    expect(centers[0]).toBeCloseTo(0.15);
+    expect(centers[1]).toBeCloseTo(0.45);
+    expect(centers[2]).toBeCloseTo(0.75);
+    const lefts = after(photo, alignSteps(photo, ids, 'distribute-bottom'));
+    const bottoms = boxes(lefts).map((box) => box.y + box.height);
+    expect(bottoms[1] - bottoms[0]).toBeCloseTo(bottoms[2] - bottoms[1]);
+  });
+});

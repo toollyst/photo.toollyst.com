@@ -739,6 +739,16 @@ const EDITS: readonly Feature[] = [
     applies: placed,
   },
   {
+    id: 'transform-again',
+    name: 'Transform again',
+    description:
+      'Moves, scales, turns or mirrors it as the last such change did, or a copy of it.',
+    on: 'layer',
+    group: 'layer',
+    use: 'edit',
+    applies: placed,
+  },
+  {
     id: 'skew',
     name: 'Skew',
     description: 'Slants it sideways or up and down.',
@@ -853,7 +863,17 @@ const EDITS: readonly Feature[] = [
   {
     id: 'align',
     name: 'Align',
-    description: 'Lines them up by an edge or their middles.',
+    description:
+      'Lines them up by an edge or their middles, to each other, the canvas or a key one; spaces them evenly or exactly.',
+    on: 'several',
+    group: 'arrange',
+    use: 'bar',
+  },
+  {
+    id: 'transform-each',
+    name: 'Transform each',
+    description:
+      'Scales, moves, turns or mirrors each about its own point, by set or random amounts.',
     on: 'several',
     group: 'arrange',
     use: 'bar',

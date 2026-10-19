@@ -145,6 +145,9 @@ export const features: Messages = {
     '도형과 패스를 하나의 라이브 페인트로 만듭니다. 영역을 닫는 곳마다 면이 되어 하나씩 채우고, 만나는 점 사이는 가장자리가 되어 하나씩 선을 긋습니다.',
   'Shows the layer everywhere again.': '레이어를 다시 어디서나 보입니다.',
   'Mirrors it, across or up and down.': '좌우나 위아래로 뒤집습니다.',
+  'Transform again': '다시 변형',
+  'Moves, scales, turns or mirrors it as the last such change did, or a copy of it.':
+    '마지막 이동·크기·회전·뒤집기를 이것에, 또는 그 사본에 다시 합니다.',
   'Slants it sideways or up and down.': '옆이나 위아래로 기울입니다.',
   'Live mask': '살아 있는 마스크',
   'Shows it only in parts worked out from the picture, as Lightroom’s masks: brush, linear and radial gradients, color and tone ranges, the subject, added, taken away or intersected.':
@@ -187,8 +190,11 @@ export const features: Messages = {
   'Selects nothing.': '아무것도 선택하지 않습니다.',
 
   // Several picked together.
-  'Lines them up by an edge or their middles.':
-    '가장자리나 가운데를 기준으로 줄을 맞춥니다.',
+  'Lines them up by an edge or their middles, to each other, the canvas or a key one; spaces them evenly or exactly.':
+    '가장자리나 가운데를 기준으로 서로에게, 캔버스에, 또는 기준 개체에 맞춥니다. 고르게 또는 정한 간격으로 벌립니다.',
+  'Transform each': '개별 변형',
+  'Scales, moves, turns or mirrors each about its own point, by set or random amounts.':
+    '하나하나를 자기 기준점에서 정한 양이나 무작위 양만큼 크기를 바꾸고 옮기고 돌리고 뒤집습니다.',
   Arrange: '배치',
   'Lays them out in a grid, a row, a column or a circle.':
     '격자, 가로줄, 세로줄, 원으로 늘어놓습니다.',

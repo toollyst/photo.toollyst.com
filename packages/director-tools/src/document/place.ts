@@ -7,6 +7,7 @@ import {
   alignSteps,
   arrangeSteps,
   placedBounds,
+  transformEach,
   transformSteps,
 } from '@photo/doc';
 import { z } from 'zod';
@@ -22,7 +23,7 @@ export function placeTools(deps: Editing): Tool[] {
       name: 'align',
       title: 'Align or distribute',
       description:
-        'Lines up items that sit in a box (text placed anywhere, shapes, images, fills), as Align does in Illustrator: one item to the canvas, two or more to the box around them all. "left", "center", "right" line up sideways; "top", "middle", "bottom" up and down; "distribute-horizontal" and "distribute-vertical" space three or more evenly. A layer’s groupId stands for what is on it. Text in a fixed spot (bottom right …) does not move.',
+        'Lines up items that sit in a box (text placed anywhere, shapes, images, fills), as Align does in Illustrator: one item to the canvas, two or more to the box around them all, or `to` the canvas or a key item (it stays). "left", "center", "right" line up sideways; "top", "middle", "bottom" up and down; "distribute-horizontal" and "distribute-vertical" space three or more evenly (`spacing`: exactly that many px apart, two or more); "distribute-left" … "distribute-bottom" put those edges evenly apart. A layer’s groupId stands for what is on it. Text in a fixed spot (bottom right …) does not move.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -47,12 +48,42 @@ export function placeTools(deps: Editing): Tool[] {
               'bottom',
               'distribute-horizontal',
               'distribute-vertical',
+              'distribute-left',
+              'distribute-centers',
+              'distribute-right',
+              'distribute-top',
+              'distribute-middles',
+              'distribute-bottom',
             ])
             .describe('Which way.'),
+          to: z
+            .string()
+            .min(1)
+            .nullable()
+            .optional()
+            .describe(
+              '"canvas", or the id of a key item to line up to; null: each other.',
+            ),
+          spacing: z
+            .number()
+            .min(0)
+            .nullable()
+            .optional()
+            .describe('Px between them when distributing room; null: even.'),
         })
         .describe('The items, and how to line them up.'),
-      run: async ({ photoId, ids, how }, context) =>
-        edit(context, photoId, (photo) => alignSteps(photo, ids, how)),
+      run: async ({ photoId, ids, how, to, spacing }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const across = how === 'distribute-horizontal';
+        return edit(context, photoId, (document) =>
+          alignSteps(document, ids, how, {
+            to: to ?? 'selection',
+            ...(spacing != null
+              ? { spacing: spacing / (across ? photo.width : photo.height) }
+              : {}),
+          }),
+        );
+      },
     }),
     tool({
       name: 'transform',
@@ -89,11 +120,66 @@ export function placeTools(deps: Editing): Tool[] {
             .number()
             .nullable()
             .describe('Degrees clockwise; null for 0.'),
+          each: z
+            .object({
+              scale: z
+                .array(z.number())
+                .length(2)
+                .nullable()
+                .describe('[x, y] in %; null for 100.'),
+              move: z
+                .array(z.number())
+                .length(2)
+                .nullable()
+                .describe('[x, y], 0–1; null for none.'),
+              rotate: z.number().nullable().describe('Degrees; null for 0.'),
+              flip: z
+                .enum(['x', 'y', 'both'])
+                .nullable()
+                .describe('Mirror across (x) or up and down (y).'),
+              origin: z
+                .array(z.number().min(0).max(1))
+                .length(2)
+                .nullable()
+                .describe('The point inside each box, 0–1; null: its middle.'),
+              random: z
+                .boolean()
+                .describe('Each between none and the amounts, by seed.'),
+              seed: z.number().int().nullable().describe('null for 1.'),
+            })
+            .nullable()
+            .optional()
+            .describe(
+              'Transform Each instead: every item about its own point (to, by, scale, rotate unused).',
+            ),
         })
         .describe('The items, and where they go.'),
-      run: async ({ photoId, ids, to, by, scale, rotate }, context) => {
+      run: async ({ photoId, ids, to, by, scale, rotate, each }, context) => {
         const { photo } = photoOf(deps, context, photoId);
         const size = { width: photo.width, height: photo.height };
+        if (each) {
+          return edit(context, photoId, (document) =>
+            transformEach(
+              document,
+              ids,
+              {
+                scaleX: each.scale?.[0],
+                scaleY: each.scale?.[1],
+                moveX: each.move?.[0],
+                moveY: each.move?.[1],
+                rotate: each.rotate ?? undefined,
+                flipX: each.flip === 'x' || each.flip === 'both',
+                flipY: each.flip === 'y' || each.flip === 'both',
+                origin: each.origin
+                  ? [each.origin[0], each.origin[1]]
+                  : undefined,
+                random: each.random,
+                seed: each.seed ?? undefined,
+              },
+              size,
+            ),
+          );
+        }
         return edit(context, photoId, (document) => {
           const from = placedBounds(document, ids, size);
           if (!from) return null;

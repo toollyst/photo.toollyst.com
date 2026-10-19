@@ -1,5 +1,6 @@
 import {
   type Alignment,
+  type AlignOptions,
   type AppearanceChange,
   type AreaChange,
   type AreaMask,
@@ -24,6 +25,7 @@ import {
   createGradientMesh,
   defineGraphicStyle,
   distortStep,
+  type EachTransform,
   type EffectsChange,
   type EraseInput,
   editArtboard,
@@ -74,6 +76,7 @@ import {
   skewSteps,
   strokeEdge,
   type TraceRequest,
+  transformEach,
   unlinkGraphicStyle,
   warpStep,
 } from '@photo/doc';
@@ -160,6 +163,7 @@ import {
   matchTotalExposures,
   syncPhotoSettings,
 } from '../../../features/sync-settings';
+import { transformAgain } from '../../../features/transform-again';
 
 /*
  * Runs a feature by its id (doc's FEATURES): the one way a screen, a key or
@@ -351,7 +355,9 @@ export type FeatureInputs = {
   'feather-area': { feather: number };
   'invert-area': undefined;
   deselect: undefined;
-  align: { how: Alignment };
+  align: { how: Alignment; options?: AlignOptions };
+  'transform-each': EachTransform;
+  'transform-again': { copy?: boolean } | undefined;
   arrange: { how: Arrangement; options?: ArrangeOptions };
   combine: { op: PathOp | PathfinderOp };
   'make-live-paint': undefined;
@@ -696,9 +702,20 @@ const RUNNERS: Runners = {
     featherSelection(photo.id, feather),
   'invert-area': ({ photo }) => invertSelection(photo.id),
   deselect: ({ photo }) => deselect(photo.id),
-  align: (context, { how }) => {
+  align: (context, { how, options }) => {
     const ids = placedOf(context);
-    return edit(context.photo.id, (now) => alignSteps(now, ids, how));
+    return edit(context.photo.id, (now) => alignSteps(now, ids, how, options));
+  },
+  'transform-each': (context, how) => {
+    const ids = severalOf(context);
+    return edit(context.photo.id, (now) =>
+      transformEach(now, ids, how, layerFrame(now)),
+    );
+  },
+  'transform-again': (context, input) => {
+    if (!transformAgain(context.photo.id, placedOf(context), input)) {
+      throw new Error('Move, scale or turn something first.');
+    }
   },
   arrange: (context, { how, options }) => {
     const ids = severalOf(context);

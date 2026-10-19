@@ -182,6 +182,8 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'invert-area': 'selection',
   deselect: 'selection',
   align: 'align',
+  'transform-each': 'transform',
+  'transform-again': 'transform',
   arrange: 'arrange',
   combine: 'combine_shapes',
   'make-live-paint': 'combine_shapes',

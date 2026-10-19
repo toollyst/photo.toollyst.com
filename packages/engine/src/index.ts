@@ -654,6 +654,7 @@ export type {
   TileReport,
   TraceJob,
 } from './render/protocol';
+export { seededRandom } from './render/random';
 export {
   type AppearanceProp,
   type ArtboardsProp,

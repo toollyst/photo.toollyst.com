@@ -178,6 +178,8 @@ const CAPABILITIES: {
       '"bottom"',
       '"distribute-horizontal"',
       '"distribute-vertical"',
+      '"distribute-centers"',
+      'spacing',
     ],
   },
   {
@@ -230,7 +232,7 @@ const CAPABILITIES: {
   {
     what: 'move, scale and turn several together',
     tool: 'transform',
-    names: ['to', 'by', 'scale', 'rotate'],
+    names: ['to', 'by', 'scale', 'rotate', 'each', 'origin', 'random'],
   },
   {
     what: 'lay several out in a grid, a row, a column or a circle, or center them',

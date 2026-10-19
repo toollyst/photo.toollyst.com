@@ -17,7 +17,12 @@ export {
 // the AI's tools (director-tools) call the same ones. Nothing here knows
 // about a store, React, the render worker or MCP.
 
-export { type Alignment, alignSteps, placedBox } from './align';
+export {
+  type Alignment,
+  type AlignOptions,
+  alignSteps,
+  placedBox,
+} from './align';
 export {
   type AppearanceChange,
   appearanceOf,
@@ -617,6 +622,14 @@ export {
   turnedBounds,
   unionOf,
 } from './transform';
+export {
+  type EachTransform,
+  type TransformRecipe,
+  transformAgain,
+  transformEach,
+  transformOf,
+  transformOne,
+} from './transform-each';
 export {
   DOCUMENT_VERSION,
   MIGRATIONS,
