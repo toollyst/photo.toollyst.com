@@ -1,0 +1,568 @@
+// Lightroom's library side, as data and pure functions: what the person says
+// about a photo (stars, a flag, a color label, keywords, a title and caption,
+// who made it and its copyright), what its file says (camera, lens, exposure,
+// when and where it was taken), and finding photos by them: a filter, kept
+// collections and smart collections (a saved filter). The editor keeps these
+// with each work (never in the person's file); the agent's tools filter with
+// the same functions.
+
+/** The color labels, in Lightroom's order. */
+export const COLOR_LABELS = [
+  'red',
+  'yellow',
+  'green',
+  'blue',
+  'purple',
+] as const;
+
+export type ColorLabel = (typeof COLOR_LABELS)[number];
+
+/** Picked (a keeper) or rejected. */
+export type Flag = 'pick' | 'reject';
+
+/** The most stars. */
+export const MAX_RATING = 5;
+
+/** The longest keyword, title, creator, copyright; a caption may be longer. */
+export const MAX_TEXT = 200;
+export const MAX_CAPTION = 2000;
+export const MAX_KEYWORDS = 100;
+
+/**
+ * What the person says about a photo, kept with its work (Lightroom's
+ * rating, flag, label, keywords and IPTC fields). Never written into their
+ * file; an export may carry title, caption, creator and copyright.
+ */
+export type PhotoInfo = {
+  /** 0 (none) to 5 stars. */
+  rating: number;
+  flag: Flag | null;
+  label: ColorLabel | null;
+  /** In the order they were added, each once (ignoring case). */
+  keywords: string[];
+  title: string | null;
+  caption: string | null;
+  creator: string | null;
+  copyright: string | null;
+};
+
+export const NO_INFO: PhotoInfo = {
+  rating: 0,
+  flag: null,
+  label: null,
+  keywords: [],
+  title: null,
+  caption: null,
+  creator: null,
+  copyright: null,
+};
+
+/** The text fields a person writes, and how long each may be. */
+export const INFO_TEXTS = {
+  title: MAX_TEXT,
+  caption: MAX_CAPTION,
+  creator: MAX_TEXT,
+  copyright: MAX_TEXT,
+} as const;
+
+export type InfoText = keyof typeof INFO_TEXTS;
+
+/**
+ * What a file says about itself (EXIF, IPTC, XMP), as read when it was
+ * opened: anything it doesn't say is left out.
+ */
+export type FileMetadata = {
+  /** Make and model, e.g. "FUJIFILM X-T5". */
+  camera?: string;
+  lens?: string;
+  /** In mm. */
+  focalLength?: number;
+  iso?: number;
+  /** Exposure time in seconds (1/250 → 0.004). */
+  shutter?: number;
+  /** The f-number. */
+  aperture?: number;
+  /** When it was taken, as the camera wrote it: "2026-09-29T18:35:12". */
+  taken?: string;
+  /** Where, in degrees: north and east are positive. */
+  gps?: { latitude: number; longitude: number };
+  title?: string;
+  caption?: string;
+  creator?: string;
+  copyright?: string;
+  keywords?: string[];
+};
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isString = (value: unknown): value is string => typeof value === 'string';
+
+const clean = (text: string, max: number) =>
+  text.replace(/\s+/g, ' ').trim().slice(0, max);
+
+/** A keyword as kept: one line, trimmed. Empty when there is nothing to keep. */
+export const cleanKeyword = (keyword: string) => clean(keyword, MAX_TEXT);
+
+/** Keywords each once (ignoring case), in order, none empty. */
+export function uniqueKeywords(keywords: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  for (const each of keywords) {
+    const keyword = cleanKeyword(each);
+    const key = keyword.toLowerCase();
+    if (!keyword || seen.has(key)) continue;
+    seen.add(key);
+    kept.push(keyword);
+  }
+  return kept.slice(0, MAX_KEYWORDS);
+}
+
+const textOf = (value: unknown, max: number) => {
+  if (!isString(value)) return null;
+  // A caption keeps its lines; the others are one line.
+  const text =
+    max === MAX_CAPTION ? value.trim().slice(0, max) : clean(value, max);
+  return text || null;
+};
+
+/** What the person said about a photo, read back; what isn't there is unset. */
+export function readInfo(raw: unknown): PhotoInfo {
+  if (!isObject(raw)) return NO_INFO;
+  const rating = Number(raw.rating);
+  return {
+    rating: Number.isFinite(rating)
+      ? Math.max(0, Math.min(MAX_RATING, Math.round(rating)))
+      : 0,
+    flag: raw.flag === 'pick' || raw.flag === 'reject' ? raw.flag : null,
+    label: COLOR_LABELS.includes(raw.label as ColorLabel)
+      ? (raw.label as ColorLabel)
+      : null,
+    keywords: Array.isArray(raw.keywords)
+      ? uniqueKeywords(raw.keywords.filter(isString))
+      : [],
+    title: textOf(raw.title, INFO_TEXTS.title),
+    caption: textOf(raw.caption, INFO_TEXTS.caption),
+    creator: textOf(raw.creator, INFO_TEXTS.creator),
+    copyright: textOf(raw.copyright, INFO_TEXTS.copyright),
+  };
+}
+
+/** Whether the person said nothing about it. */
+export const isEmptyInfo = (info: PhotoInfo) =>
+  JSON.stringify(info) === JSON.stringify(NO_INFO);
+
+/**
+ * A change to what is said about a photo: what is given is set (null or ""
+ * clears a text, 0 takes the stars off), the rest stays. `keywords` replaces
+ * them all; `addKeywords` and `removeKeywords` (ignoring case) add to or
+ * take from what there is.
+ */
+export type InfoChange = {
+  rating?: number;
+  flag?: Flag | null;
+  label?: ColorLabel | null;
+  keywords?: string[];
+  addKeywords?: string[];
+  removeKeywords?: string[];
+  title?: string | null;
+  caption?: string | null;
+  creator?: string | null;
+  copyright?: string | null;
+};
+
+/** What is said about a photo after a change. */
+export function changeInfo(info: PhotoInfo, change: InfoChange): PhotoInfo {
+  let keywords = change.keywords ?? info.keywords;
+  if (change.addKeywords) keywords = [...keywords, ...change.addKeywords];
+  if (change.removeKeywords) {
+    const gone = new Set(
+      change.removeKeywords.map((each) => cleanKeyword(each).toLowerCase()),
+    );
+    keywords = keywords.filter(
+      (each) => !gone.has(cleanKeyword(each).toLowerCase()),
+    );
+  }
+  const next: Record<string, unknown> = { ...info, keywords };
+  for (const key of ['rating', 'flag', 'label'] as const) {
+    if (change[key] !== undefined) next[key] = change[key];
+  }
+  for (const key of Object.keys(INFO_TEXTS) as InfoText[]) {
+    if (change[key] !== undefined) next[key] = change[key];
+  }
+  return readInfo(next);
+}
+
+/** The title, caption, creator and copyright to show: the person's, else the file's. */
+export function shownText(
+  info: PhotoInfo,
+  file: FileMetadata | null,
+): Partial<Record<InfoText, string>> {
+  const shown: Partial<Record<InfoText, string>> = {};
+  for (const key of Object.keys(INFO_TEXTS) as InfoText[]) {
+    const text = info[key] ?? file?.[key];
+    if (text) shown[key] = text;
+  }
+  return shown;
+}
+
+// Finding photos.
+
+/**
+ * A photo as finding reads it: its work's name and times, whether anything
+ * is done to it, what the person said and what its file says.
+ */
+export type LibraryItem = {
+  id: string;
+  name: string;
+  /** In ms since 1970. */
+  createdAt: number;
+  updatedAt: number;
+  /** Anything is done to it: it has layers. */
+  edited: boolean;
+  info: PhotoInfo;
+  file: FileMetadata | null;
+};
+
+/**
+ * Which photos to find (a Lightroom library filter, or a smart collection's
+ * rules). Each rule given must hold (`match: 'all'`, the default) or any
+ * one (`'any'`); with none, every photo. Times are in ms since 1970.
+ */
+export type PhotoFilter = {
+  match?: 'all' | 'any';
+  /** At least this many stars, at most `maxRating`. */
+  minRating?: number;
+  maxRating?: number;
+  /** Any of these flags; `none` is neither picked nor rejected. */
+  flags?: (Flag | 'none')[];
+  /** Any of these labels; `none` is no label. */
+  labels?: (ColorLabel | 'none')[];
+  /** Has every one of these keywords (its own or its file's, ignoring case). */
+  keywords?: string[];
+  /** Something is done to it (true), or nothing yet (false). */
+  edited?: boolean;
+  /** Every word is in its name, title, caption or keywords. */
+  text?: string;
+  /** Words in its camera or lens. */
+  camera?: string;
+  /** Last edited from, to (inclusive). */
+  editedFrom?: number;
+  editedTo?: number;
+  /** Edited in the last this many days. */
+  editedWithinDays?: number;
+  /** Taken from, to (inclusive), as its file says; a photo with no date doesn't match. */
+  takenFrom?: number;
+  takenTo?: number;
+};
+
+const DAY_MS = 86_400_000;
+
+const words = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean);
+
+const hasWords = (haystack: string, text: string) => {
+  const lower = haystack.toLowerCase();
+  return words(text).every((word) => lower.includes(word));
+};
+
+/** When a file says it was taken, in ms (its own clock, read as UTC); null if it doesn't. */
+export function takenAt(file: FileMetadata | null): number | null {
+  if (!file?.taken) return null;
+  const at = Date.parse(
+    /[zZ]|[+-]\d\d:\d\d$/.test(file.taken) ? file.taken : `${file.taken}Z`,
+  );
+  return Number.isFinite(at) ? at : null;
+}
+
+/** The rules a filter sets, each as a test of one photo. */
+function rulesOf(
+  filter: PhotoFilter,
+  now: number,
+): ((item: LibraryItem) => boolean)[] {
+  const rules: ((item: LibraryItem) => boolean)[] = [];
+  const { minRating, maxRating, flags, labels, keywords } = filter;
+  if (minRating !== undefined) {
+    rules.push((item) => item.info.rating >= minRating);
+  }
+  if (maxRating !== undefined) {
+    rules.push((item) => item.info.rating <= maxRating);
+  }
+  if (flags?.length) {
+    rules.push((item) => flags.includes(item.info.flag ?? 'none'));
+  }
+  if (labels?.length) {
+    rules.push((item) => labels.includes(item.info.label ?? 'none'));
+  }
+  if (keywords?.length) {
+    rules.push((item) => {
+      const has = new Set(
+        [...item.info.keywords, ...(item.file?.keywords ?? [])].map((each) =>
+          each.toLowerCase(),
+        ),
+      );
+      return keywords.every((each) =>
+        has.has(cleanKeyword(each).toLowerCase()),
+      );
+    });
+  }
+  if (filter.edited !== undefined) {
+    const { edited } = filter;
+    rules.push((item) => item.edited === edited);
+  }
+  if (filter.text && words(filter.text).length) {
+    const { text } = filter;
+    rules.push((item) => {
+      const shown = shownText(item.info, item.file);
+      return hasWords(
+        [
+          item.name,
+          shown.title,
+          shown.caption,
+          ...item.info.keywords,
+          ...(item.file?.keywords ?? []),
+        ].join(' '),
+        text,
+      );
+    });
+  }
+  if (filter.camera && words(filter.camera).length) {
+    const { camera } = filter;
+    rules.push((item) =>
+      hasWords(`${item.file?.camera ?? ''} ${item.file?.lens ?? ''}`, camera),
+    );
+  }
+  const { editedFrom, editedTo, editedWithinDays, takenFrom, takenTo } = filter;
+  if (editedFrom !== undefined) {
+    rules.push((item) => item.updatedAt >= editedFrom);
+  }
+  if (editedTo !== undefined) rules.push((item) => item.updatedAt <= editedTo);
+  if (editedWithinDays !== undefined) {
+    rules.push((item) => item.updatedAt >= now - editedWithinDays * DAY_MS);
+  }
+  if (takenFrom !== undefined || takenTo !== undefined) {
+    rules.push((item) => {
+      const at = takenAt(item.file);
+      return (
+        at !== null &&
+        (takenFrom === undefined || at >= takenFrom) &&
+        (takenTo === undefined || at <= takenTo)
+      );
+    });
+  }
+  return rules;
+}
+
+/** Whether a photo is one a filter finds. `now` is for "in the last N days". */
+export function matchesFilter(
+  item: LibraryItem,
+  filter: PhotoFilter,
+  now: number,
+): boolean {
+  const rules = rulesOf(filter, now);
+  if (!rules.length) return true;
+  return filter.match === 'any'
+    ? rules.some((rule) => rule(item))
+    : rules.every((rule) => rule(item));
+}
+
+/** The photos a filter finds, in their order. */
+export const filterItems = <Item extends LibraryItem>(
+  items: readonly Item[],
+  filter: PhotoFilter,
+  now: number,
+): Item[] => items.filter((item) => matchesFilter(item, filter, now));
+
+/** A filter as kept, read back: what isn't a rule is left out. */
+export function readFilter(raw: unknown): PhotoFilter {
+  if (!isObject(raw)) return {};
+  const filter: PhotoFilter = {};
+  const number = (value: unknown) =>
+    typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+  if (raw.match === 'any' || raw.match === 'all') filter.match = raw.match;
+  for (const key of [
+    'minRating',
+    'maxRating',
+    'editedFrom',
+    'editedTo',
+    'editedWithinDays',
+    'takenFrom',
+    'takenTo',
+  ] as const) {
+    const value = number(raw[key]);
+    if (value !== undefined) filter[key] = value;
+  }
+  if (Array.isArray(raw.flags)) {
+    filter.flags = raw.flags.filter(
+      (each): each is Flag | 'none' =>
+        each === 'pick' || each === 'reject' || each === 'none',
+    );
+  }
+  if (Array.isArray(raw.labels)) {
+    filter.labels = raw.labels.filter(
+      (each): each is ColorLabel | 'none' =>
+        each === 'none' || COLOR_LABELS.includes(each as ColorLabel),
+    );
+  }
+  if (Array.isArray(raw.keywords)) {
+    filter.keywords = uniqueKeywords(raw.keywords.filter(isString));
+  }
+  if (typeof raw.edited === 'boolean') filter.edited = raw.edited;
+  if (isString(raw.text) && raw.text.trim()) filter.text = raw.text.trim();
+  if (isString(raw.camera) && raw.camera.trim()) {
+    filter.camera = raw.camera.trim();
+  }
+  return filter;
+}
+
+// Collections.
+
+/**
+ * A named set of photos (by work id), as Lightroom's collections: chosen by
+ * hand, or a smart collection whose photos are whichever its filter finds
+ * now.
+ */
+export type Collection =
+  | { id: string; name: string; works: string[] }
+  | { id: string; name: string; smart: PhotoFilter };
+
+export const MAX_COLLECTION_NAME = 80;
+
+const collectionName = (name: string) =>
+  clean(name, MAX_COLLECTION_NAME) || 'Collection';
+
+/** Collections as kept, read back; damaged ones are left out. */
+export function readCollections(raw: unknown): Collection[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  return raw.flatMap((each): Collection[] => {
+    if (!isObject(each) || !isString(each.id) || !each.id) return [];
+    if (seen.has(each.id) || !isString(each.name)) return [];
+    seen.add(each.id);
+    const name = collectionName(each.name);
+    if (isObject(each.smart)) {
+      return [{ id: each.id, name, smart: readFilter(each.smart) }];
+    }
+    if (!Array.isArray(each.works)) return [];
+    return [
+      {
+        id: each.id,
+        name,
+        works: [...new Set(each.works.filter(isString))],
+      },
+    ];
+  });
+}
+
+/** Whether it is a smart collection. */
+export const isSmart = (
+  collection: Collection,
+): collection is Collection & { smart: PhotoFilter } => 'smart' in collection;
+
+/**
+ * Adds a collection at the end: with these photos, or smart with a filter.
+ * Returns the collections and the new one's id.
+ */
+export function addCollection(
+  collections: readonly Collection[],
+  name: string,
+  what: { works: readonly string[] } | { smart: PhotoFilter },
+  id: string = crypto.randomUUID(),
+): { collections: Collection[]; id: string } {
+  const made: Collection =
+    'smart' in what
+      ? { id, name: collectionName(name), smart: readFilter(what.smart) }
+      : { id, name: collectionName(name), works: [...new Set(what.works)] };
+  return { collections: [...collections, made], id };
+}
+
+const changed = (
+  collections: readonly Collection[],
+  id: string,
+  change: (collection: Collection) => Collection,
+): Collection[] | null => {
+  const at = collections.findIndex((each) => each.id === id);
+  if (at < 0) return null;
+  const next = [...collections];
+  next[at] = change(collections[at]);
+  return next;
+};
+
+/** Renames a collection; null when there is no such one. */
+export const renameCollection = (
+  collections: readonly Collection[],
+  id: string,
+  name: string,
+) =>
+  changed(collections, id, (collection) => ({
+    ...collection,
+    name: collectionName(name),
+  }));
+
+/** Takes a collection away (never its photos); null when there is no such one. */
+export function removeCollection(
+  collections: readonly Collection[],
+  id: string,
+): Collection[] | null {
+  if (!collections.some((each) => each.id === id)) return null;
+  return collections.filter((each) => each.id !== id);
+}
+
+/**
+ * Puts photos in a collection, or takes them out (`out`). Null when there is
+ * no such collection, or it is smart (its filter decides).
+ */
+export function collectWorks(
+  collections: readonly Collection[],
+  id: string,
+  works: readonly string[],
+  out = false,
+): Collection[] | null {
+  const collection = collections.find((each) => each.id === id);
+  if (!collection || isSmart(collection)) return null;
+  return changed(collections, id, () => ({
+    ...collection,
+    works: out
+      ? collection.works.filter((each) => !works.includes(each))
+      : [...new Set([...collection.works, ...works])],
+  }));
+}
+
+/** Sets a smart collection's filter; null when there is no such smart one. */
+export function setSmartFilter(
+  collections: readonly Collection[],
+  id: string,
+  filter: PhotoFilter,
+): Collection[] | null {
+  const collection = collections.find((each) => each.id === id);
+  if (!collection || !isSmart(collection)) return null;
+  return changed(collections, id, () => ({
+    ...collection,
+    smart: readFilter(filter),
+  }));
+}
+
+/** Photos that went (forgotten works) leave every collection. */
+export function withoutWorks(
+  collections: readonly Collection[],
+  gone: readonly string[],
+): Collection[] {
+  return collections.map((collection) =>
+    isSmart(collection) || !collection.works.some((id) => gone.includes(id))
+      ? collection
+      : {
+          ...collection,
+          works: collection.works.filter((id) => !gone.includes(id)),
+        },
+  );
+}
+
+/** The photos in a collection, in the order of `items`. */
+export function collectionItems<Item extends LibraryItem>(
+  collection: Collection,
+  items: readonly Item[],
+  now: number,
+): Item[] {
+  if (isSmart(collection)) return filterItems(items, collection.smart, now);
+  const members = new Set(collection.works);
+  return items.filter((item) => members.has(item.id));
+}
