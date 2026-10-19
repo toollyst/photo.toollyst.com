@@ -1,0 +1,424 @@
+/*
+ * TIFF, the file Photoshop and Lightroom hand pictures over in: written
+ * as one RGB(A) strip set, LZW with the horizontal predictor (lossless,
+ * what Photoshop's "LZW" saves); read from strips or tiles, either byte
+ * order, uncompressed, LZW, PackBits or Deflate (the caller inflates),
+ * 8 or 16 bits, gray, RGB or with alpha, the pixels side by side. Pure: bytes in,
+ * straight RGBA bytes out.
+ */
+
+export type Rgba = { data: Uint8ClampedArray; width: number; height: number };
+
+/** Inflates zlib bytes (Deflate-compressed TIFF): the caller's, e.g. DecompressionStream. */
+export type Inflate = (bytes: Uint8Array) => Promise<Uint8Array>;
+
+const TAG = {
+  width: 256,
+  height: 257,
+  bits: 258,
+  compression: 259,
+  photometric: 262,
+  stripOffsets: 273,
+  samples: 277,
+  rowsPerStrip: 278,
+  stripBytes: 279,
+  xResolution: 282,
+  yResolution: 283,
+  planar: 284,
+  resolutionUnit: 296,
+  predictor: 317,
+  tileWidth: 322,
+  tileLength: 323,
+  tileOffsets: 324,
+  tileBytes: 325,
+  extraSamples: 338,
+  sampleFormat: 339,
+} as const;
+
+// --- LZW (TIFF's variant: MSB first, early change) ---
+
+const CLEAR = 256;
+const END = 257;
+
+/** LZW-encodes `input` as TIFF does. */
+export function lzwEncode(input: Uint8Array): Uint8Array {
+  const out: number[] = [];
+  let buffer = 0;
+  let bits = 0;
+  let width = 9;
+  const write = (code: number) => {
+    buffer = (buffer << width) | code;
+    bits += width;
+    while (bits >= 8) {
+      out.push((buffer >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+    buffer &= (1 << bits) - 1;
+  };
+  let table = new Map<number, number>();
+  let next = 258;
+  write(CLEAR);
+  if (!input.length) {
+    write(END);
+    if (bits > 0) out.push((buffer << (8 - bits)) & 255);
+    return Uint8Array.from(out);
+  }
+  let prefix = input[0];
+  for (let i = 1; i < input.length; i++) {
+    const byte = input[i];
+    const key = prefix * 256 + byte;
+    const found = table.get(key);
+    if (found !== undefined) {
+      prefix = found;
+      continue;
+    }
+    write(prefix);
+    table.set(key, next++);
+    // Early change: the reader widens one code before the table fills.
+    if (next + 1 > 1 << width) {
+      if (width < 12) width++;
+    }
+    if (next >= 4093) {
+      write(CLEAR);
+      table = new Map();
+      next = 258;
+      width = 9;
+    }
+    prefix = byte;
+  }
+  write(prefix);
+  next++;
+  if (next + 1 > 1 << width && width < 12) width++;
+  write(END);
+  if (bits > 0) out.push((buffer << (8 - bits)) & 255);
+  return Uint8Array.from(out);
+}
+
+/** LZW-decodes TIFF bytes. */
+export function lzwDecode(input: Uint8Array, expected = 0): Uint8Array {
+  const out = new Uint8Array(Math.max(expected, input.length * 3));
+  let length = 0;
+  const push = (bytes: Uint8Array | number[]) => {
+    if (length + bytes.length > out.length) return false;
+    out.set(bytes, length);
+    length += bytes.length;
+    return true;
+  };
+  let table: Uint8Array[] = [];
+  const reset = () => {
+    table = [];
+    for (let i = 0; i < 256; i++) table.push(Uint8Array.of(i));
+    table.push(new Uint8Array(0), new Uint8Array(0));
+  };
+  reset();
+  let width = 9;
+  let position = 0;
+  const read = () => {
+    let code = 0;
+    for (let k = 0; k < width; k++) {
+      const at = position + k;
+      const byte = input[at >> 3];
+      if (byte === undefined) return END;
+      code = (code << 1) | ((byte >> (7 - (at & 7))) & 1);
+    }
+    position += width;
+    return code;
+  };
+  let previous: Uint8Array | null = null;
+  for (;;) {
+    const code = read();
+    if (code === END) break;
+    if (code === CLEAR) {
+      reset();
+      width = 9;
+      previous = null;
+      continue;
+    }
+    let entry: Uint8Array;
+    if (code < table.length) entry = table[code];
+    else if (previous) {
+      entry = new Uint8Array(previous.length + 1);
+      entry.set(previous);
+      entry[previous.length] = previous[0];
+    } else break;
+    if (!push(entry)) break;
+    if (previous) {
+      const added = new Uint8Array(previous.length + 1);
+      added.set(previous);
+      added[previous.length] = entry[0];
+      table.push(added);
+    }
+    previous = entry;
+    if (table.length + 1 >= 1 << width && width < 12) width++;
+  }
+  return out.slice(0, length);
+}
+
+function packBitsDecode(input: Uint8Array, expected: number): Uint8Array {
+  const out = new Uint8Array(expected);
+  let o = 0;
+  let i = 0;
+  while (i < input.length && o < expected) {
+    const n = (input[i++] << 24) >> 24;
+    if (n >= 0) {
+      for (let k = 0; k <= n && o < expected; k++) out[o++] = input[i++];
+    } else if (n !== -128) {
+      const byte = input[i++];
+      for (let k = 0; k < 1 - n && o < expected; k++) out[o++] = byte;
+    }
+  }
+  return out;
+}
+
+// --- Writing ---
+
+/**
+ * A TIFF of `image`: RGB, or RGBA when any pixel is not opaque, 8 bits,
+ * LZW with the horizontal predictor, at `dpi`.
+ */
+export function encodeTiff(image: Rgba, dpi = 72): Uint8Array {
+  const { data, width, height } = image;
+  let alpha = false;
+  for (let p = 3; p < data.length; p += 4) {
+    if (data[p] !== 255) {
+      alpha = true;
+      break;
+    }
+  }
+  const samples = alpha ? 4 : 3;
+  const rowsPerStrip = Math.max(1, Math.floor(65536 / (width * samples)));
+  const strips: Uint8Array[] = [];
+  for (let top = 0; top < height; top += rowsPerStrip) {
+    const rows = Math.min(rowsPerStrip, height - top);
+    const raw = new Uint8Array(rows * width * samples);
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < width; x++) {
+        const from = ((top + y) * width + x) * 4;
+        const to = (y * width + x) * samples;
+        for (let c = 0; c < samples; c++) {
+          // Horizontal predictor: each sample as the step from the one before.
+          const value = data[from + c];
+          raw[to + c] = x ? (value - data[from + c - 4]) & 255 : value;
+        }
+      }
+    }
+    strips.push(lzwEncode(raw));
+  }
+  // Header, then the strips, then the directory and its values.
+  const entries: [number, number, number, number[]][] = [];
+  const header = 8;
+  let offset = header;
+  const stripOffsets: number[] = [];
+  for (const strip of strips) {
+    stripOffsets.push(offset);
+    offset += strip.length + (strip.length & 1);
+  }
+  const extra = new Map<number, number[]>();
+  // [tag, type (3 short, 4 long, 5 rational), count, values]
+  entries.push([TAG.width, 4, 1, [width]]);
+  entries.push([TAG.height, 4, 1, [height]]);
+  entries.push([TAG.bits, 3, samples, new Array(samples).fill(8)]);
+  entries.push([TAG.compression, 3, 1, [5]]);
+  entries.push([TAG.photometric, 3, 1, [2]]);
+  entries.push([TAG.stripOffsets, 4, strips.length, stripOffsets]);
+  entries.push([TAG.samples, 3, 1, [samples]]);
+  entries.push([TAG.rowsPerStrip, 4, 1, [rowsPerStrip]]);
+  entries.push([
+    TAG.stripBytes,
+    4,
+    strips.length,
+    strips.map((strip) => strip.length),
+  ]);
+  entries.push([TAG.xResolution, 5, 1, [dpi, 1]]);
+  entries.push([TAG.yResolution, 5, 1, [dpi, 1]]);
+  entries.push([TAG.planar, 3, 1, [1]]);
+  entries.push([TAG.resolutionUnit, 3, 1, [2]]);
+  entries.push([TAG.predictor, 3, 1, [2]]);
+  if (alpha) entries.push([TAG.extraSamples, 3, 1, [2]]);
+  const directory = offset;
+  const directorySize = 2 + entries.length * 12 + 4;
+  let valuesAt = directory + directorySize;
+  const size = (type: number) => (type === 3 ? 2 : type === 5 ? 8 : 4);
+  for (const [tag, type, count] of entries) {
+    const bytes = type === 5 ? count * 8 : count * size(type);
+    if (bytes > 4) {
+      extra.set(tag, [valuesAt]);
+      valuesAt += bytes + (bytes & 1);
+    }
+  }
+  const out = new Uint8Array(valuesAt);
+  const view = new DataView(out.buffer);
+  out.set([0x49, 0x49, 42, 0]);
+  view.setUint32(4, directory, true);
+  stripOffsets.forEach((at, k) => {
+    out.set(strips[k], at);
+  });
+  view.setUint16(directory, entries.length, true);
+  const write = (at: number, type: number, values: number[]) => {
+    values.forEach((value, k) => {
+      if (type === 3) view.setUint16(at + k * 2, value, true);
+      else view.setUint32(at + k * 4, value, true);
+    });
+  };
+  entries.forEach(([tag, type, count, values], k) => {
+    const at = directory + 2 + k * 12;
+    view.setUint16(at, tag, true);
+    view.setUint16(at + 2, type, true);
+    view.setUint32(at + 4, count, true);
+    const far = extra.get(tag);
+    if (far) {
+      view.setUint32(at + 8, far[0], true);
+      write(far[0], type === 5 ? 4 : type, values);
+    } else write(at + 8, type === 5 ? 4 : type, values);
+  });
+  view.setUint32(directory + directorySize - 4, 0, true);
+  return out;
+}
+
+// --- Reading ---
+
+type Entry = { type: number; count: number; values: number[] };
+
+function readDirectory(view: DataView, little: boolean, at: number) {
+  const tags = new Map<number, Entry>();
+  const count = view.getUint16(at, little);
+  const size: Record<number, number> = {
+    1: 1,
+    2: 1,
+    3: 2,
+    4: 4,
+    5: 8,
+    6: 1,
+    7: 1,
+    8: 2,
+    9: 4,
+    10: 8,
+    11: 4,
+    12: 8,
+    16: 8,
+  };
+  for (let k = 0; k < count; k++) {
+    const entry = at + 2 + k * 12;
+    const tag = view.getUint16(entry, little);
+    const type = view.getUint16(entry + 2, little);
+    const n = view.getUint32(entry + 4, little);
+    const bytes = (size[type] ?? 1) * n;
+    const where = bytes > 4 ? view.getUint32(entry + 8, little) : entry + 8;
+    const values: number[] = [];
+    const most = Math.min(n, 1 << 20);
+    for (let i = 0; i < most; i++) {
+      if (type === 3 || type === 8)
+        values.push(view.getUint16(where + i * 2, little));
+      else if (type === 4 || type === 9 || type === 16)
+        values.push(view.getUint32(where + i * (type === 16 ? 8 : 4), little));
+      else if (type === 5 || type === 10)
+        values.push(
+          view.getUint32(where + i * 8, little) /
+            (view.getUint32(where + i * 8 + 4, little) || 1),
+        );
+      else values.push(view.getUint8(where + i));
+    }
+    tags.set(tag, { type, count: n, values });
+  }
+  return tags;
+}
+
+/** The first picture in a TIFF file. */
+export async function decodeTiff(
+  file: Uint8Array,
+  inflate?: Inflate,
+): Promise<Rgba> {
+  const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
+  const order = view.getUint16(0, false);
+  if (order !== 0x4949 && order !== 0x4d4d) throw new Error('Not a TIFF file.');
+  const little = order === 0x4949;
+  if (view.getUint16(2, little) !== 42) throw new Error('Not a TIFF file.');
+  const tags = readDirectory(view, little, view.getUint32(4, little));
+  const one = (tag: number, fallback: number) =>
+    tags.get(tag)?.values[0] ?? fallback;
+  const width = one(TAG.width, 0);
+  const height = one(TAG.height, 0);
+  if (!width || !height) throw new Error('The TIFF has no picture.');
+  const samples = one(TAG.samples, 1);
+  const bits = one(TAG.bits, 1);
+  const compression = one(TAG.compression, 1);
+  const photometric = one(TAG.photometric, samples >= 3 ? 2 : 1);
+  const predictor = one(TAG.predictor, 1);
+  if (one(TAG.planar, 1) !== 1) {
+    throw new Error(
+      'This TIFF keeps its colors apart (planar), which can’t be read yet.',
+    );
+  }
+  if (bits !== 8 && bits !== 16) {
+    throw new Error(`A ${bits}-bit TIFF can’t be read yet.`);
+  }
+  if (one(TAG.sampleFormat, 1) === 3) {
+    throw new Error('A floating-point TIFF can’t be read yet.');
+  }
+  const bytesPer = bits / 8;
+  const tiled = tags.has(TAG.tileOffsets);
+  const pieceWidth = tiled ? one(TAG.tileWidth, width) : width;
+  const pieceHeight = tiled
+    ? one(TAG.tileLength, height)
+    : Math.min(height, one(TAG.rowsPerStrip, height));
+  const offsets =
+    tags.get(tiled ? TAG.tileOffsets : TAG.stripOffsets)?.values ?? [];
+  const counts = tags.get(tiled ? TAG.tileBytes : TAG.stripBytes)?.values ?? [];
+  const across = tiled ? Math.ceil(width / pieceWidth) : 1;
+  const out = new Uint8ClampedArray(width * height * 4);
+  const rowBytes = pieceWidth * samples * bytesPer;
+  const pieceBytes = rowBytes * pieceHeight;
+  for (let k = 0; k < offsets.length; k++) {
+    const raw = file.subarray(offsets[k], offsets[k] + (counts[k] ?? 0));
+    let bytes: Uint8Array;
+    if (compression === 1) bytes = raw;
+    else if (compression === 5) bytes = lzwDecode(raw, pieceBytes);
+    else if (compression === 32773) bytes = packBitsDecode(raw, pieceBytes);
+    else if (compression === 8 || compression === 32946) {
+      if (!inflate) throw new Error('This TIFF needs Deflate to be read.');
+      bytes = await inflate(raw);
+    } else {
+      throw new Error(
+        'This TIFF is compressed in a way that can’t be read yet (JPEG in TIFF).',
+      );
+    }
+    const px = tiled ? (k % across) * pieceWidth : 0;
+    const py = tiled ? Math.floor(k / across) * pieceHeight : k * pieceHeight;
+    const rows = Math.min(pieceHeight, height - py);
+    for (let y = 0; y < rows; y++) {
+      const row = new Uint16Array(pieceWidth * samples);
+      for (let i = 0; i < pieceWidth * samples; i++) {
+        const at = y * rowBytes + i * bytesPer;
+        row[i] =
+          bytesPer === 1
+            ? (bytes[at] ?? 0)
+            : little
+              ? (bytes[at] ?? 0) | ((bytes[at + 1] ?? 0) << 8)
+              : ((bytes[at] ?? 0) << 8) | (bytes[at + 1] ?? 0);
+        if (predictor === 2 && i >= samples) {
+          row[i] = (row[i] + row[i - samples]) & (bytesPer === 1 ? 255 : 65535);
+        }
+      }
+      for (let x = 0; x < pieceWidth && px + x < width; x++) {
+        const to = ((py + y) * width + px + x) * 4;
+        const v = (c: number) => {
+          const value = row[x * samples + c];
+          return bytesPer === 1 ? value : value >> 8;
+        };
+        if (samples >= 3 && photometric === 2) {
+          out[to] = v(0);
+          out[to + 1] = v(1);
+          out[to + 2] = v(2);
+          out[to + 3] = samples >= 4 ? v(3) : 255;
+        } else {
+          const gray = photometric === 0 ? 255 - v(0) : v(0);
+          out[to] = gray;
+          out[to + 1] = gray;
+          out[to + 2] = gray;
+          out[to + 3] = samples >= 2 ? v(1) : 255;
+        }
+      }
+    }
+  }
+  return { data: out, width, height };
+}

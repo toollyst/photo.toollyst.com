@@ -1,8 +1,15 @@
+import { encodeTiff } from '../codecs/tiff';
 import type { OutputSettings } from '../core/types';
 import { createCanvas } from './canvas';
 
-const ENCODABLE = ['image/jpeg', 'image/png', 'image/webp'];
-const LOSSY = ['image/jpeg', 'image/webp'];
+const ENCODABLE = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/avif',
+  'image/tiff',
+];
+const LOSSY = ['image/jpeg', 'image/webp', 'image/avif'];
 const THUMBNAIL_SIZE = 176;
 const SEARCH_STEPS = 7;
 const SHRINK_ATTEMPTS = 6;
@@ -15,6 +22,8 @@ const LABELS: Record<string, string> = {
   'image/jpeg': 'JPEG',
   'image/png': 'PNG',
   'image/webp': 'WebP',
+  'image/avif': 'AVIF',
+  'image/tiff': 'TIFF',
 };
 
 export const DEFAULT_OUTPUT: OutputSettings = {
@@ -50,8 +59,22 @@ function draw(
   return canvas;
 }
 
-const toBlob = (canvas: OffscreenCanvas, type: string, quality: number) =>
-  canvas.convertToBlob({ type, quality: quality / 100 });
+/** The canvas as a file: TIFF by our own writer, the rest as the browser encodes them. */
+function toBlob(canvas: OffscreenCanvas, type: string, quality: number) {
+  if (type === 'image/tiff') {
+    const context = canvas.getContext('2d');
+    if (context) {
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+      const file = encodeTiff({
+        data,
+        width: canvas.width,
+        height: canvas.height,
+      });
+      return Promise.resolve(new Blob([file as BlobPart], { type }));
+    }
+  }
+  return canvas.convertToBlob({ type, quality: quality / 100 });
+}
 
 const kb = (bytes: number) => `${Math.ceil(bytes / 1000)} KB`;
 

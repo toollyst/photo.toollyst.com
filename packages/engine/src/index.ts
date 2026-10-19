@@ -10,6 +10,11 @@
  * it from anywhere, but never import the app (`@/src`) or `@photo/engine-tools` from here.
  */
 
+export {
+  decodeTiff,
+  encodeTiff,
+  type Inflate,
+} from './codecs/tiff';
 export { type Affine, applyAffine, invertAffine } from './core/affine';
 export {
   AREA_CHANNELS,

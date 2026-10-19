@@ -23,6 +23,8 @@ export const FORMAT_OPTIONS = [
   { value: 'image/jpeg', label: 'JPEG' },
   { value: 'image/png', label: 'PNG' },
   { value: 'image/webp', label: 'WebP' },
+  { value: 'image/avif', label: 'AVIF' },
+  { value: 'image/tiff', label: 'TIFF' },
 ] as const;
 
 /** Nine spots on a picture, row by row: where something sits or stays. */
