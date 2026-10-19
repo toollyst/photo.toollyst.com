@@ -55,4 +55,12 @@ export type PhotoDocument = {
    * with the rest. None when nothing is selected.
    */
   area?: Area;
+  /**
+   * Selections saved by name (Photoshop's alpha channels): kept with the
+   * document and loaded back as the selection. Not part of the output.
+   */
+  channels?: SavedChannel[];
 };
+
+/** A selection saved by name. */
+export type SavedChannel = { id: string; name: string; area: Area };

@@ -80,6 +80,7 @@ const LOOKING = new Set([
   'range',
   'focus',
   'quick',
+  'channel',
   'grow',
   'similar',
   'refine',
@@ -234,6 +235,7 @@ function shapeJob(
     case 'range':
     case 'focus':
     case 'quick':
+    case 'channel':
       return lookingJob(photo, shape);
     case 'area':
       return { kind: 'area', area: drawOf(photo, shape.area) };

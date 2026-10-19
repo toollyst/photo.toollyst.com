@@ -10,7 +10,13 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Selection, Step, StepGroup } from './document';
+import type {
+  PhotoDocument,
+  SavedChannel,
+  Selection,
+  Step,
+  StepGroup,
+} from './document';
 import { BOARD_TOOL, boardsFirst, inZoneOrder } from './read';
 
 /**
@@ -28,6 +34,8 @@ export type Edit<Result = undefined> = {
   selection: Selection;
   /** The area selection after it: left out, it stays; null clears it. */
   area?: Area | null;
+  /** The saved selections after it: left out, they stay. */
+  channels?: SavedChannel[];
   /** Edits with the same key close together merge into one undo entry. */
   key?: string;
   /**
@@ -81,17 +89,22 @@ export function validSelection(
  */
 export function settle(
   photo: PhotoDocument,
-  edit: Pick<Edit<unknown>, 'steps' | 'groups' | 'selection' | 'area'>,
+  edit: Pick<
+    Edit<unknown>,
+    'steps' | 'groups' | 'selection' | 'area' | 'channels'
+  >,
 ): PhotoDocument {
   const next = edit.groups ?? photo.groups;
   const steps = boardsFirst(inZoneOrder(edit.steps), next);
   const groups = liveGroups(next, steps);
   const area = edit.area === undefined ? photo.area : edit.area;
+  const channels = edit.channels ?? photo.channels;
   return {
     steps,
     groups,
     selection: validSelection(edit.selection, steps, groups),
     ...(area ? { area } : {}),
+    ...(channels?.length ? { channels } : {}),
   };
 }
 
@@ -119,9 +132,18 @@ export function chained(
     groups: now.groups,
     selection: now.selection,
     ...(now.area !== photo.area ? { area: now.area ?? null } : {}),
+    ...(now.channels !== photo.channels
+      ? { channels: now.channels ?? [] }
+      : {}),
     result: undefined,
   };
 }
+
+/** Whether two documents have the same saved selections. */
+export const sameChannels = (
+  a: Pick<PhotoDocument, 'channels'>,
+  b: Pick<PhotoDocument, 'channels'>,
+) => stableStringify(a.channels ?? []) === stableStringify(b.channels ?? []);
 
 /** Whether two documents have the same area selection. */
 export const sameArea = (

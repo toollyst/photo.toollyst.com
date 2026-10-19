@@ -1,4 +1,12 @@
-import type { PhotoDocument, Selection, Step, StepGroup } from './document';
+import { normalizeArea } from '@photo/engine';
+
+import type {
+  PhotoDocument,
+  SavedChannel,
+  Selection,
+  Step,
+  StepGroup,
+} from './document';
 import { validSelection } from './edit';
 
 /*
@@ -8,7 +16,7 @@ import { validSelection } from './edit';
  */
 
 /** The shape of a document as this version of the app writes it. */
-export const DOCUMENT_VERSION = 3;
+export const DOCUMENT_VERSION = 4;
 
 /** A document as it is kept: its shape's version, then its steps and groups. */
 export type SavedDocument = PhotoDocument & { version: number };
@@ -78,6 +86,8 @@ export const MIGRATIONS: Record<number, Migration> = {
       ),
     };
   },
+  // Selections can be saved by name (2026-10-19): none were before.
+  3: (document) => document,
 };
 
 /** The document as it is kept: a copy, with this version. */
@@ -86,7 +96,24 @@ export const savedDocument = (document: PhotoDocument): SavedDocument => ({
   steps: structuredClone(document.steps),
   groups: structuredClone(document.groups),
   selection: structuredClone(document.selection),
+  ...(document.channels?.length
+    ? { channels: structuredClone(document.channels) }
+    : {}),
 });
+
+/** Saved selections as kept: those that still read, under unique ids. */
+function channelsOf(kept: unknown): SavedChannel[] {
+  if (!Array.isArray(kept)) return [];
+  const seen = new Set<string>();
+  return kept.flatMap((channel) => {
+    if (!isObject(channel)) return [];
+    const { id, name } = channel;
+    const area = normalizeArea(channel.area);
+    if (typeof id !== 'string' || !id || seen.has(id) || !area) return [];
+    seen.add(id);
+    return [{ id, name: typeof name === 'string' ? name : 'Alpha', area }];
+  });
+}
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -147,9 +174,11 @@ export function readDocument(
       ? (selection as Selection)
       : ({ kind: 'output' } as const);
   const typedGroups = groups as Record<string, StepGroup>;
+  const channels = channelsOf(document.channels);
   return {
     steps,
     groups: typedGroups,
     selection: validSelection(picked, steps, typedGroups),
+    ...(channels.length ? { channels } : {}),
   };
 }

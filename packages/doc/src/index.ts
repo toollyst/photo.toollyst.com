@@ -60,6 +60,13 @@ export {
   stepAssets,
 } from './bake';
 export {
+  deleteChannel,
+  loadChannel,
+  MAX_CHANNELS,
+  renameChannel,
+  saveChannel,
+} from './channels';
+export {
   clippedBy,
   clippedLayers,
   clipSourceId,
@@ -83,7 +90,13 @@ export {
   skewSteps,
   warpStep,
 } from './distort';
-export type { PhotoDocument, Selection, Step, StepGroup } from './document';
+export type {
+  PhotoDocument,
+  SavedChannel,
+  Selection,
+  Step,
+  StepGroup,
+} from './document';
 export {
   chained,
   type Edit,
@@ -91,6 +104,7 @@ export {
   photoFields,
   replaceStep,
   sameArea,
+  sameChannels,
   sameSteps,
   settle,
   validSelection,
