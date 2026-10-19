@@ -426,6 +426,11 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'layer comps: versions of a design by name',
+    tool: 'comps',
+    names: ['"save"', '"apply"', '"update"', '"change"', '"remove"', 'uses'],
+  },
+  {
     what: 'guides, the grid, snapping, units and resolution',
     tool: 'guides',
     names: [

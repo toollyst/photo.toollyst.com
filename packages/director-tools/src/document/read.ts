@@ -128,6 +128,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'change-artboard': 'artboards',
   'remove-artboard': 'artboards',
   'break-instance': 'layer',
+  'layer-comps': 'comps',
   guides: 'guides',
   grid: 'guides',
   'document-settings': 'guides',
