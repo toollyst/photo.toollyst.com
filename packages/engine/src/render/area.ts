@@ -2,14 +2,17 @@ import type { Area, AreaShape, Sampled } from '../core/area';
 import { cachedSubjectMask, maskCanvas } from '../layers/cutout/segment';
 import type { RenderContext } from '../layers/define';
 import { calculate } from '../selection/calculations';
+import { depthRange } from '../selection/depth';
 import { focusArea } from '../selection/focus';
 import { border, contract, expand, similar, smooth } from '../selection/modify';
+import { peopleMask } from '../selection/people';
 import { quickSelect } from '../selection/quick';
 import { colorRange } from '../selection/range';
 import { refineEdge } from '../selection/refine';
 import type { Alpha } from '../style/alpha';
 import { assetPixels } from './assets';
 import { createCanvas } from './canvas';
+import { cachedDepth } from './depth';
 import {
   fillBox,
   fillLinear,
@@ -18,6 +21,8 @@ import {
   paintStrokes,
   softenAndInvert,
 } from './mask-shapes';
+import { cachedObjectMask } from './objects';
+import { cachedPeople } from './people';
 import type {
   AreaDraw,
   AreaModifyJob,
@@ -26,6 +31,7 @@ import type {
   StepJob,
 } from './protocol';
 import { selectColor } from './select-color';
+import { cachedSkyMask } from './sky';
 
 /*
  * Worker only. An area selection drawn as a mask over its picture: each
@@ -106,6 +112,30 @@ function canvasOf({ data, width, height }: Alpha): OffscreenCanvas {
   return canvas;
 }
 
+/**
+ * A grid over the picture (likelihoods 0–1, or bytes) as a mask canvas the
+ * picture's size, smoothly scaled.
+ */
+function gridCanvas(
+  grid: {
+    width: number;
+    height: number;
+    data: Float32Array | Uint8ClampedArray;
+  },
+  width: number,
+  height: number,
+): OffscreenCanvas {
+  const data =
+    grid.data instanceof Uint8ClampedArray
+      ? grid.data
+      : Uint8ClampedArray.from(grid.data, (value) => Math.round(value * 255));
+  const small = canvasOf({ data, width: grid.width, height: grid.height });
+  const [canvas, context] = createCanvas(width, height);
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(small, 0, 0, width, height);
+  return canvas;
+}
+
 /** One shape, opaque where it is, on a canvas the picture's size. */
 async function shapeCanvas(
   shape: AreaShapeJob,
@@ -144,6 +174,56 @@ async function shapeCanvas(
         cachedSubjectMask(pixels, sources.status),
       );
       return maskCanvas(mask, width, height);
+    }
+    case 'sky': {
+      const mask = await sampled(shape, picture, sources, (pixels) =>
+        cachedSkyMask(pixels, sources.status),
+      );
+      return maskCanvas(mask, width, height);
+    }
+    case 'object': {
+      const mask = await sampled(shape, picture, sources, (pixels) =>
+        cachedObjectMask(pixels, shape.rect, shape.strokes, sources.status),
+      );
+      return gridCanvas(mask, width, height);
+    }
+    case 'depth': {
+      const depth = await sampled(shape, picture, sources, (pixels) =>
+        cachedDepth(pixels, sources.status),
+      );
+      return gridCanvas(
+        {
+          ...depth,
+          data: depthRange(depth.data, shape.near, shape.far, shape.feather),
+        },
+        width,
+        height,
+      );
+    }
+    case 'people': {
+      const { found, people } = await sampled(
+        shape,
+        picture,
+        sources,
+        (pixels) => cachedPeople(pixels, sources.status),
+      );
+      // Teeth are told by their color, on the picture itself.
+      const data = shape.parts.includes('teeth')
+        ? await pixelsOf(shape, picture, sources)
+        : new Uint8ClampedArray(0);
+      return canvasOf({
+        data: peopleMask(
+          found,
+          people,
+          shape.person,
+          shape.parts,
+          data,
+          width,
+          height,
+        ),
+        width,
+        height,
+      });
     }
     case 'color': {
       const data = await pixelsOf(shape, picture, sources);

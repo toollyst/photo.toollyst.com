@@ -2,6 +2,7 @@ export {
   BIREFNET_LITE,
   canRun,
   currentModel,
+  DEPTH_ANYTHING_V2_SMALL,
   FACE_LANDMARKER,
   LAMA,
   MODEL_ITEMS,
@@ -19,6 +20,9 @@ export {
   onWebgpu,
   REAL_ESRGAN_PLUS,
   REALESR_GENERAL,
+  SAM21_TINY,
+  SELFIE_MULTICLASS,
+  SKYSEG,
   U2NETP,
 } from './catalog';
 export {

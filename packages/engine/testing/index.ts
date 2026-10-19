@@ -9,6 +9,7 @@ import {
   type ModelEntry,
 } from '../src/models/catalog';
 import { modelPath } from '../src/models/fetch';
+import { PERSON_LANDMARKS } from '../src/selection/people';
 
 /** A face drawn as rings: centre and size as 0–1 of the photo. */
 export type StandInFace = { x: number; y: number; size: number };
@@ -43,6 +44,17 @@ export function standInLandmarks(faces: StandInFace[]) {
     FACE_LANDMARKS.forEach((index, i) => {
       all[index] = { ...kept[i], z: 0 };
     });
+    // Select People's points too: the inner lips, and each iris in its eye.
+    const more = [
+      ...ring(x, y + a * 0.65, a * 0.25, a * 0.06, 20, Math.PI),
+      ...[x - a * 0.4, x + a * 0.4].flatMap((cx) => [
+        { x: cx, y: y - a * 0.4 },
+        ...ring(cx, y - a * 0.4, a * 0.07, a * 0.07, 4, 0),
+      ]),
+    ];
+    PERSON_LANDMARKS.slice(-more.length).forEach((index, i) => {
+      all[index] = { ...more[i], z: 0 };
+    });
     return all;
   });
 }
@@ -54,10 +66,53 @@ export const FACE_RUNTIME_URLS =
 /**
  * The MediaPipe runtime as a module that finds these faces in any picture;
  * each look holds its thread `hold` ms, as the model does. Its loader is as
- * strict as MediaPipe's: the build asked for must suit the worker.
+ * strict as MediaPipe's: the build asked for must suit the worker. Its
+ * person segmentation (Select People) finds round each face (`a` half its
+ * size): face skin on its oval (a × 1.3a), hair round the top of it (an
+ * oval 1.2a × 1.5a), a neck of body skin under it (0.4a to each side, down
+ * to 1.6a) and clothes from there down (1.6a to each side); background
+ * elsewhere.
  */
 export const standInRuntime = (faces: StandInFace[], hold = 0) => `
 const faces = ${JSON.stringify(standInLandmarks(faces))};
+const people = ${JSON.stringify(faces)};
+const classAt = (px, py) => {
+  for (const { x, y, size } of people) {
+    const a = size / 2;
+    const dx = px - x;
+    const dy = py - y;
+    if ((dx / a) ** 2 + (dy / (a * 1.3)) ** 2 <= 1) return 3;
+    if (dy < 0 && (dx / (a * 1.2)) ** 2 + (dy / (a * 1.5)) ** 2 <= 1) return 1;
+    if (Math.abs(dx) <= a * 0.4 && dy > 0 && dy <= a * 1.6) return 2;
+    if (Math.abs(dx) <= a * 1.6 && dy > a * 1.6) return 4;
+  }
+  return 0;
+};
+export const ImageSegmenter = {
+  async createFromOptions(_fileset, options) {
+    if (!options.baseOptions.modelAssetBuffer.length) throw new Error('no model');
+    return {
+      segment: (image) => {
+        const { width, height } = image;
+        const planes = Array.from({ length: 6 }, () => new Float32Array(width * height));
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            planes[classAt((x + 0.5) / width, (y + 0.5) / height)][y * width + x] = 1;
+          }
+        }
+        return {
+          confidenceMasks: planes.map((data) => ({
+            width,
+            height,
+            getAsFloat32Array: () => data,
+            close() {},
+          })),
+          close() {},
+        };
+      },
+    };
+  },
+};
 export const FilesetResolver = {
   // As MediaPipe: its module build loads only in a module worker, its
   // classic one only where importScripts works (a classic worker).

@@ -1,5 +1,6 @@
 import { BIREFNET_LITE, U2NETP } from '../../models/catalog';
 import { createCanvas } from '../../render/canvas';
+import { imagenetPlanes } from '../../render/model-input';
 import { onnxSession } from '../../render/onnx';
 import type { RenderContext } from '../define';
 
@@ -9,9 +10,6 @@ import type { RenderContext } from '../define';
  * 320 px on the CPU (see the catalog). The runtime loads from a public CDN
  * the first time; the model is downloaded once and kept.
  */
-
-const MEAN = [0.485, 0.456, 0.406];
-const STD = [0.229, 0.224, 0.225];
 
 /** How each cutout model sees the photo: its input size, and what it gives back. */
 const RUNS: Record<string, { size: number; output: 'logits' | 'scores' }> = {
@@ -40,16 +38,8 @@ async function subjectMask(
   if (!run) throw new Error('This background remover is not supported.');
   const { size } = run;
   status('Finding the subject…');
-  const [, context] = createCanvas(size, size);
-  context.drawImage(input, 0, 0, size, size);
-  const { data } = context.getImageData(0, 0, size, size);
   const count = size * size;
-  const pixels = new Float32Array(3 * count);
-  for (let i = 0; i < count; i++) {
-    for (let c = 0; c < 3; c++) {
-      pixels[c * count + i] = (data[i * 4 + c] / 255 - MEAN[c]) / STD[c];
-    }
-  }
+  const pixels = imagenetPlanes(input, size, size);
   const outputs = await session.run({
     [session.inputNames[0]]: new ort.Tensor('float32', pixels, [
       1,

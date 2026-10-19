@@ -542,6 +542,23 @@ export const engine: Messages = {
   'Finding the subject…': '피사체 찾는 중…',
   'Couldn’t load the background remover. Check your connection and try again.':
     '배경 제거 모델을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
+  // Select Sky, People, Objects and Depth Range
+  'Loading the sky model…': '하늘 모델 불러오는 중…',
+  'Finding the sky…': '하늘 찾는 중…',
+  'Couldn’t load the sky model. Check your connection and try again.':
+    '하늘 모델을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
+  'Finding people…': '사람 찾는 중…',
+  'Couldn’t load the people model. Check your connection and try again.':
+    '사람 모델을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
+  'Loading the object model…': '물체 모델 불러오는 중…',
+  'Looking at the photo…': '사진 살펴보는 중…',
+  'Finding the object…': '물체 찾는 중…',
+  'Couldn’t load the object model. Check your connection and try again.':
+    '물체 모델을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
+  'Loading the depth model…': '깊이 모델 불러오는 중…',
+  'Finding depth…': '깊이 찾는 중…',
+  'Couldn’t load the depth model. Check your connection and try again.':
+    '깊이 모델을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.',
 
   // retouching: clone, heal, inpaint, dodge
   Sample: '샘플',

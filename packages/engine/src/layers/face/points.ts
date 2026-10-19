@@ -7,30 +7,30 @@
  */
 
 /** The face's outline, clockwise from the top of the forehead; 18 is the chin. */
-const OVAL = [
+export const OVAL = [
   10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378,
   400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21,
   54, 103, 67, 109,
 ];
 /** One eye's outline (the one on the picture's left, the person's right). */
-const EYE_A = [
+export const EYE_A = [
   33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246,
 ];
 /** The other eye's outline. */
-const EYE_B = [
+export const EYE_B = [
   263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388,
   466,
 ];
 /** The outer lips, from one corner (0) round the lower lip to the other (10). */
-const LIPS = [
+export const LIPS = [
   61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37,
   39, 40, 185,
 ];
 const NOSE = [1];
 /** One brow (the eye A side): its lower edge out to in, then its upper edge in to out. */
-const BROW_A = [46, 53, 52, 65, 55, 107, 66, 105, 63, 70];
+export const BROW_A = [46, 53, 52, 65, 55, 107, 66, 105, 63, 70];
 /** The other brow, the same way round. */
-const BROW_B = [276, 283, 282, 295, 285, 336, 296, 334, 293, 300];
+export const BROW_B = [276, 283, 282, 295, 285, 336, 296, 334, 293, 300];
 /** Round the nostrils: from one wing along the nose's underside to the other, and up to the tip. */
 const NOSTRILS = [64, 98, 97, 2, 326, 327, 294, 1];
 

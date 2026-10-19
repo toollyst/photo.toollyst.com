@@ -1,0 +1,153 @@
+import type { Rect, Stroke } from '../core/types';
+import type { RenderContext } from '../layers/define';
+import { SAM21_TINY } from '../models/catalog';
+import { bestMask, maskInBox, strokePoints } from '../selection/objects';
+import { imagenetPlanes } from './model-input';
+import { onnxSession } from './onnx';
+
+/*
+ * Worker only. Select Objects: SAM 2.1 (the objects item's model, from the
+ * device's model store). Its image encoder looks at a 1024 × 1024 copy of
+ * the picture once (a preview and the full size alike); its decoder then
+ * answers each box, with points along the strokes brushed over the thing,
+ * in tens of milliseconds. Both are remembered for the picture.
+ */
+
+/** The encoder's input, square: the picture squeezed to it. */
+const SIDE = 1024;
+/** The model's graphs, by their file in the catalog entry. */
+const ENCODER = 0;
+const DECODER = 2;
+
+/** What the encoder found, by output name. */
+type Embeddings = Record<
+  string,
+  { data: Float32Array; dims: readonly number[] }
+>;
+
+/** The likelihood of the thing on a `width` × `height` grid over the picture. */
+export type ObjectMask = { width: number; height: number; data: Float32Array };
+
+const failed = () => {
+  throw new Error(
+    'Couldn’t load the object model. Check your connection and try again.',
+  );
+};
+
+async function embeddingsOf(
+  input: ImageBitmap,
+  status: RenderContext['status'],
+): Promise<Embeddings> {
+  const { ort, session, model } = await onnxSession(
+    'objects',
+    status,
+    'Loading the object model…',
+    ENCODER,
+  ).catch(failed);
+  if (model !== SAM21_TINY.id) {
+    throw new Error('This object model is not supported.');
+  }
+  status('Looking at the photo…');
+  return session.run({
+    [session.inputNames[0]]: new ort.Tensor(
+      'float32',
+      imagenetPlanes(input, SIDE, SIDE),
+      [1, 3, SIDE, SIDE],
+    ),
+  });
+}
+
+const looked = new WeakMap<ImageBitmap, Promise<Embeddings>>();
+const found = new WeakMap<ImageBitmap, Map<string, Promise<ObjectMask>>>();
+
+function cachedEmbeddings(
+  input: ImageBitmap,
+  status: RenderContext['status'],
+): Promise<Embeddings> {
+  let pending = looked.get(input);
+  if (!pending) {
+    pending = embeddingsOf(input, status);
+    looked.set(input, pending);
+    pending.catch(() => looked.delete(input));
+  }
+  return pending;
+}
+
+async function objectMask(
+  input: ImageBitmap,
+  rect: Rect,
+  strokes: readonly Stroke[] | undefined,
+  status: RenderContext['status'],
+): Promise<ObjectMask> {
+  const embeddings = await cachedEmbeddings(input, status);
+  const { ort, session } = await onnxSession(
+    'objects',
+    status,
+    'Loading the object model…',
+    DECODER,
+  ).catch(failed);
+  status('Finding the object…');
+  const points = strokePoints(strokes);
+  const feeds: Record<string, unknown> = {
+    input_points: new ort.Tensor(
+      'float32',
+      Float32Array.from(points.flatMap(({ x, y }) => [x * SIDE, y * SIDE])),
+      [1, 1, points.length, 2],
+    ),
+    input_labels: new ort.Tensor(
+      'int64',
+      BigInt64Array.from(points.map(() => 1n)),
+      [1, 1, points.length],
+    ),
+    input_boxes: new ort.Tensor(
+      'float32',
+      Float32Array.from([
+        rect.x * SIDE,
+        rect.y * SIDE,
+        (rect.x + rect.width) * SIDE,
+        (rect.y + rect.height) * SIDE,
+      ]),
+      [1, 1, 4],
+    ),
+  };
+  for (const name of session.inputNames) {
+    if (name in embeddings) {
+      const { data, dims } = embeddings[name];
+      feeds[name] = new ort.Tensor('float32', data, [...dims]);
+    }
+  }
+  const outputs = await session.run(feeds);
+  const scores = outputs.iou_scores.data;
+  const masks = outputs.pred_masks;
+  const height = masks.dims[masks.dims.length - 2];
+  const width = masks.dims[masks.dims.length - 1];
+  const best = bestMask(scores);
+  const logits = masks.data.subarray(
+    best * width * height,
+    (best + 1) * width * height,
+  );
+  return { width, height, data: maskInBox(logits, width, height, rect) };
+}
+
+/** The thing in `rect` (and under `strokes`), remembered for this input and ask. */
+export function cachedObjectMask(
+  input: ImageBitmap,
+  rect: Rect,
+  strokes: readonly Stroke[] | undefined,
+  status: RenderContext['status'],
+): Promise<ObjectMask> {
+  let asked = found.get(input);
+  if (!asked) {
+    asked = new Map();
+    found.set(input, asked);
+  }
+  const key = JSON.stringify([rect, strokes ?? []]);
+  let pending = asked.get(key);
+  if (!pending) {
+    pending = objectMask(input, rect, strokes, status);
+    asked.set(key, pending);
+    const all = asked;
+    pending.catch(() => all.delete(key));
+  }
+  return pending;
+}

@@ -66,6 +66,27 @@ export type AreaShape =
       low: number;
       high: number;
     } & Sampled)
+  /** Select Sky: the sky, as a model on the device finds it. In what it looks at. */
+  | ({ kind: 'sky' } & Sampled)
+  /**
+   * Select People: the people a model on the device finds, all of them
+   * (`person` null) or one (its index, 0 the leftmost), whole or in
+   * `parts` (face skin, hair, lips …; none is the whole person). In what it
+   * looks at.
+   */
+  | ({ kind: 'people'; person: number | null; parts: PersonPart[] } & Sampled)
+  /**
+   * Select Objects: the thing in `rect` (0–1), as a promptable model finds
+   * it, brushed over with `strokes` too when given; kept inside the box.
+   * In what it looks at.
+   */
+  | ({ kind: 'object'; rect: Rect; strokes?: Stroke[] } & Sampled)
+  /**
+   * Depth Range: what lies between `near` and `far` (0 the nearest of the
+   * picture, 100 the farthest, as a depth model finds them), fading out
+   * over `feather` more on each side. In what it looks at.
+   */
+  | ({ kind: 'depth'; near: number; far: number; feather: number } & Sampled)
   /** Focus Area: what is sharp; `range` 0–100, more takes in softer detail. */
   | ({ kind: 'focus'; range: number } & Sampled)
   /** Quick Selection: brushed over, it runs out to the edges of what was brushed. */
@@ -114,6 +135,29 @@ export type AreaPart = { op: AreaOp; shape: AreaShape };
 export const AREA_CHANNELS = ['red', 'green', 'blue', 'luminosity'] as const;
 
 export type AreaChannel = (typeof AREA_CHANNELS)[number];
+
+/**
+ * The parts of a person Select People takes: the whole person, or the skin
+ * of the face or the body, hair, clothes, brows, the whites of the eyes,
+ * irises and pupils, lips, teeth.
+ */
+export const PERSON_PARTS = [
+  'person',
+  'face-skin',
+  'body-skin',
+  'hair',
+  'clothes',
+  'eyebrows',
+  'sclera',
+  'iris',
+  'lips',
+  'teeth',
+] as const;
+
+export type PersonPart = (typeof PERSON_PARTS)[number];
+
+/** The most people Select People tells apart. */
+export const MAX_PEOPLE = 16;
 
 /** Color Range's choices: the sampled colors, a family, tones, or skin. */
 export const RANGE_PRESETS = [
@@ -308,6 +352,47 @@ export function normalizeAreaShape(
         ...sampled,
       };
     }
+    case 'sky':
+      return { kind: 'sky', ...sampled };
+    case 'people': {
+      const parts = Array.isArray(raw.parts)
+        ? PERSON_PARTS.filter((part) => (raw.parts as unknown[]).includes(part))
+        : [];
+      return {
+        kind: 'people',
+        person: finite(raw.person)
+          ? Math.round(clamp(raw.person, 0, MAX_PEOPLE - 1))
+          : null,
+        parts: parts.length ? parts : ['person'],
+        ...sampled,
+      };
+    }
+    case 'object': {
+      const strokes = strokesOf(raw.strokes).filter((stroke) => !stroke.erase);
+      const rect = isRect(raw.rect)
+        ? clampRect(raw.rect)
+        : strokes.length
+          ? strokesBox(strokes)
+          : null;
+      if (!rect) return null;
+      return {
+        kind: 'object',
+        rect,
+        ...(strokes.length ? { strokes } : {}),
+        ...sampled,
+      };
+    }
+    case 'depth': {
+      const near = clamp(finite(raw.near) ? raw.near : 0, 0, 100);
+      const far = clamp(finite(raw.far) ? raw.far : 100, 0, 100);
+      return {
+        kind: 'depth',
+        near: Math.min(near, far),
+        far: Math.max(near, far),
+        feather: clamp(finite(raw.feather) ? raw.feather : 10, 0, 100),
+        ...sampled,
+      };
+    }
     case 'channel':
       return AREA_CHANNELS.includes(raw.channel as AreaChannel)
         ? { kind: 'channel', channel: raw.channel as AreaChannel, ...sampled }
@@ -363,6 +448,34 @@ const strokesOf = (value: unknown): Stroke[] =>
         .map(normalizeStroke)
         .filter((stroke): stroke is Stroke => stroke !== null)
     : [];
+
+/**
+ * The box round brush strokes (0–1), their brush's reach in: what an
+ * object brushed over, without a box, is looked for in.
+ */
+function strokesBox(strokes: Stroke[]): Rect | null {
+  let left = Number.POSITIVE_INFINITY;
+  let top = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  let bottom = Number.NEGATIVE_INFINITY;
+  for (const { points, size } of strokes) {
+    // Sizes are % of the shorter side; as a share of either side, about.
+    const reach = size / 200;
+    for (let i = 0; i + 1 < points.length; i += 2) {
+      left = Math.min(left, points[i] - reach);
+      right = Math.max(right, points[i] + reach);
+      top = Math.min(top, points[i + 1] - reach);
+      bottom = Math.max(bottom, points[i + 1] + reach);
+    }
+  }
+  if (!Number.isFinite(left)) return null;
+  return clampRect({
+    x: Math.max(0, left),
+    y: Math.max(0, top),
+    width: Math.min(1, right) - Math.max(0, left),
+    height: Math.min(1, bottom) - Math.max(0, top),
+  });
+}
 
 /** A stored or given change of a selection, made valid; null when it can't be. */
 export function normalizeAreaModify(value: unknown): AreaModify | null {
@@ -420,12 +533,28 @@ export function areaAssets(area: Area | null | undefined): string[] {
   });
 }
 
-/** Whether drawing an area runs a model (the subject anywhere in it). */
+/** Shapes a model on the device finds. */
+export const MODEL_AREA_KINDS: readonly AreaShape['kind'][] = [
+  'subject',
+  'sky',
+  'people',
+  'object',
+  'depth',
+];
+
+/**
+ * Whether drawing an area runs a model (the subject, the sky, people, an
+ * object or depth anywhere in it).
+ */
 export function areaUsesModel(area: Area | null | undefined): boolean {
   if (!area) return false;
   return area.parts.some(({ shape }) => {
     switch (shape.kind) {
       case 'subject':
+      case 'sky':
+      case 'people':
+      case 'object':
+      case 'depth':
         return true;
       case 'area':
         return areaUsesModel(shape.area);

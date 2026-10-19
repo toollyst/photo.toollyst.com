@@ -4,6 +4,7 @@ import type {
   OpenedModel,
   TensorData,
 } from '../model-worker/protocol';
+import type { PeopleFound } from '../selection/people';
 import type { WorkerMessage } from './protocol';
 
 /*
@@ -14,13 +15,14 @@ import type { WorkerMessage } from './protocol';
  * Runtime gives them; each `run` crosses to the model worker and back.
  */
 
-type Tensor = TensorData;
+/** What a run gives: the graphs here give numbers. */
+type Tensor = Extract<TensorData, { data: Float32Array }>;
 
 /** Inputs as the layers build them, the way ONNX Runtime's Tensor takes them. */
 class LocalTensor {
   constructor(
-    readonly type: 'float32',
-    readonly data: Float32Array,
+    readonly type: 'float32' | 'int64',
+    readonly data: Float32Array | BigInt64Array,
     readonly dims: readonly number[],
   ) {}
 }
@@ -134,7 +136,10 @@ export function onnxSession(
             const sent: Record<string, TensorData> = {};
             for (const [name, tensor] of Object.entries(feeds)) {
               const { data, dims } = tensor as LocalTensor;
-              sent[name] = { data: data.slice(), dims };
+              sent[name] =
+                data instanceof BigInt64Array
+                  ? { type: 'int64', data: data.slice(), dims }
+                  : { data: data.slice(), dims };
             }
             return ask<Record<string, Tensor>>(
               (id) => ({ id, type: 'run', item, file, feeds: sent }),
@@ -149,6 +154,13 @@ export function onnxSession(
   }
   return pending;
 }
+
+/**
+ * The people in a picture (handed over: the caller no longer has it), as
+ * the people model and the face model find them in the model worker.
+ */
+export const findPeopleAt = (image: ImageBitmap) =>
+  ask<PeopleFound>((id) => ({ id, type: 'people', image }), [image]);
 
 /** Forgets what an item's model takes: it was removed or updated. */
 export function forgetSessions(item: string) {

@@ -29,10 +29,15 @@ type Ort = {
       options?: {
         executionProviders?: string[];
         logSeverityLevel?: number;
+        externalData?: { path: string; data: Uint8Array }[];
       },
     ): Promise<Session>;
   };
-  Tensor: new (type: 'float32', data: Float32Array, dims: number[]) => unknown;
+  Tensor: new (
+    type: 'float32' | 'int64',
+    data: Float32Array | BigInt64Array,
+    dims: number[],
+  ) => unknown;
 };
 
 const runtimes = new Map<string, Promise<Ort>>();
@@ -80,7 +85,13 @@ function onnxSession(item: string, file: number): Promise<Loaded> {
       const ort = await runtime(gpu);
       const bytes = files[file];
       if (!bytes) throw new Error('The model has no such file.');
+      // A graph whose weights are a file of their own, by the name it gives them.
+      const external = entry?.files[file]?.externalData;
+      const weights = external ? files[external.file] : undefined;
       const session = await ort.InferenceSession.create(bytes, {
+        ...(external && weights
+          ? { externalData: [{ path: external.path, data: weights }] }
+          : {}),
         executionProviders: gpu ? ['webgpu'] : ['wasm'],
         // The graph's own notes (unused constants, CPU shape ops) are warnings
         // ONNX Runtime prints as console errors; only errors are.
@@ -136,13 +147,16 @@ export async function runModel(
 ): Promise<Record<string, TensorData>> {
   const { ort, session } = await onnxSession(item, file);
   const inputs: Record<string, unknown> = {};
-  for (const [name, { data, dims }] of Object.entries(feeds)) {
-    inputs[name] = new ort.Tensor('float32', data, [...dims]);
+  for (const [name, { data, dims, type }] of Object.entries(feeds)) {
+    inputs[name] = new ort.Tensor(type ?? 'float32', data, [...dims]);
   }
   const outputs = await inTurn(`${item}#${file}`, () => session.run(inputs));
   const copies: Record<string, TensorData> = {};
-  for (const [name, { data, dims }] of Object.entries(outputs)) {
-    copies[name] = { data: data.slice(), dims: [...dims] };
+  for (const [name, tensor] of Object.entries(outputs)) {
+    copies[name] =
+      tensor.type === 'int64'
+        ? { type: 'int64', data: tensor.data.slice(), dims: [...tensor.dims] }
+        : { data: tensor.data.slice(), dims: [...tensor.dims] };
   }
   return copies;
 }

@@ -29,13 +29,14 @@ function classicWorker(): boolean {
 /** The most faces looked for in one picture. */
 const MAX_FACES = 8;
 
-type Landmark = { x: number; y: number };
+export type Landmark = { x: number; y: number };
 type Landmarker = {
   detect(image: ImageBitmap | OffscreenCanvas): {
     faceLandmarks: Landmark[][];
   };
 };
-type Vision = {
+/** What the vision tasks this worker uses take and give. */
+export type Vision = {
   FilesetResolver: {
     forVisionTasks(base: string, useModule: boolean): Promise<unknown>;
   };
@@ -49,24 +50,44 @@ type Vision = {
       },
     ): Promise<Landmarker>;
   };
+  ImageSegmenter: {
+    createFromOptions(
+      fileset: unknown,
+      options: {
+        baseOptions: { modelAssetBuffer: Uint8Array; delegate: 'CPU' };
+        runningMode: 'IMAGE';
+        outputCategoryMask: false;
+        outputConfidenceMasks: true;
+      },
+    ): Promise<Segmenter>;
+  };
+};
+
+/** A mask MediaPipe gives: its size and numbers (0–1). */
+export type SegmenterMask = {
+  width: number;
+  height: number;
+  getAsFloat32Array(): Float32Array;
+  close(): void;
+};
+
+export type Segmenter = {
+  segment(image: ImageBitmap | OffscreenCanvas): {
+    confidenceMasks?: SegmenterMask[];
+    close(): void;
+  };
 };
 
 let landmarker: Promise<Landmarker> | null = null;
 
 async function load(runtime: FaceRuntime): Promise<Landmarker> {
-  const [vision, { model, files }] = await Promise.all([
-    import(
-      /* webpackIgnore: true */ /* turbopackIgnore: true */ runtime.module
-    ) as Promise<Vision>,
+  const [{ vision, fileset }, { model, files }] = await Promise.all([
+    visionTasks(runtime),
     modelFiles('faces'),
   ]);
   if (modelById(model)?.runner !== 'mediapipe-face-landmarker') {
     throw new Error(`${model} is not run here.`);
   }
-  const fileset = await vision.FilesetResolver.forVisionTasks(
-    runtime.wasm,
-    !classicWorker(),
-  );
   return vision.FaceLandmarker.createFromOptions(fileset, {
     baseOptions: { modelAssetBuffer: files[0], delegate: 'CPU' },
     runningMode: 'IMAGE',
@@ -74,14 +95,37 @@ async function load(runtime: FaceRuntime): Promise<Landmarker> {
   });
 }
 
+/** MediaPipe Tasks Vision, loaded once from `runtime` (the app's CDN config). */
+let visionModule: Promise<Vision> | null = null;
+
+/** The runtime's module, with its WASM fileset for this worker. */
+export async function visionTasks(runtime: FaceRuntime) {
+  visionModule ??= (
+    import(
+      /* webpackIgnore: true */ /* turbopackIgnore: true */ runtime.module
+    ) as Promise<Vision>
+  ).catch((error: unknown) => {
+    visionModule = null;
+    throw error;
+  });
+  const loaded = await visionModule;
+  return {
+    vision: loaded,
+    fileset: await loaded.FilesetResolver.forVisionTasks(
+      runtime.wasm,
+      !classicWorker(),
+    ),
+  };
+}
+
 /**
- * The faces in a picture: each face's kept points (`facePoints`, 0–1 of the
+ * Every face in a picture, each as the model's 478 points (0–1 of the
  * picture). The model loads (and downloads, the first time) when first asked.
  */
-export async function findFaces(
-  image: ImageBitmap,
+export async function faceLandmarks(
+  image: ImageBitmap | OffscreenCanvas,
   runtime: FaceRuntime,
-): Promise<number[][]> {
+): Promise<Landmark[][]> {
   landmarker ??= load(runtime).catch((error: unknown) => {
     // Let the next try load it again, e.g. once the connection is back.
     landmarker = null;
@@ -90,14 +134,28 @@ export async function findFaces(
   const model = await landmarker;
   const { faceLandmarks } = model.detect(image);
   const faces = faceLandmarks.length ? faceLandmarks : smallFaces(model, image);
-  return faces.slice(0, MAX_FACES).map(facePoints);
+  return faces.slice(0, MAX_FACES);
+}
+
+/**
+ * The faces in a picture: each face's kept points (`facePoints`, 0–1 of the
+ * picture).
+ */
+export async function findFaces(
+  image: ImageBitmap,
+  runtime: FaceRuntime,
+): Promise<number[][]> {
+  return (await faceLandmarks(image, runtime)).map(facePoints);
 }
 
 /**
  * Faces too small for the model to see in the whole picture, found in
  * overlapping squares of it (`face-tiles.ts`); points 0–1 of the picture.
  */
-function smallFaces(model: Landmarker, image: ImageBitmap): Landmark[][] {
+function smallFaces(
+  model: Landmarker,
+  image: ImageBitmap | OffscreenCanvas,
+): Landmark[][] {
   const { width, height } = image;
   const found: Landmark[][] = [];
   for (const tile of faceTiles(width, height)) {

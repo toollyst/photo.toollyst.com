@@ -88,7 +88,20 @@ export type AreaShapeJob =
       opacity: number;
     }
   | Looking<
-      Extract<AreaShape, { kind: 'range' | 'focus' | 'quick' | 'channel' }>
+      Extract<
+        AreaShape,
+        {
+          kind:
+            | 'range'
+            | 'focus'
+            | 'quick'
+            | 'channel'
+            | 'sky'
+            | 'people'
+            | 'object'
+            | 'depth';
+        }
+      >
     >
   | Extract<AreaShape, { kind: 'paint' | 'pixels' }>
   | { kind: 'area'; area: AreaDraw };
