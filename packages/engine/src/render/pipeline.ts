@@ -284,6 +284,14 @@ export function boardStart(jobs: StepJob[], index: number): number {
   return start;
 }
 
+/** `top` drawn over `bottom`, as new pixels; both stay open. */
+function stacked(bottom: ImageBitmap, top: ImageBitmap): ImageBitmap {
+  const [canvas, context] = createCanvas(bottom.width, bottom.height);
+  context.drawImage(bottom, 0, 0);
+  context.drawImage(top, 0, 0);
+  return canvas.transferToImageBitmap();
+}
+
 /**
  * The board a job is on at `depth`: 0 its outermost (`board`), then each
  * board inside that one (`nested`).
@@ -336,10 +344,7 @@ export async function computeBoard(
   // What shows under the board: a board that starts as a copy of what is
   // under it already shows it; one in a board sees through that board's
   // buffer to what is under it.
-  const seen =
-    below || !around
-      ? null
-      : blendOver(around, base.bitmap, 100, 'source-over', true);
+  const seen = below || !around ? null : stacked(around, base.bitmap);
   const under = below ? around : (seen ?? base.bitmap);
   try {
     for (let i = 0; i < jobs.length; ) {
