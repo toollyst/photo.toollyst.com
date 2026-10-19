@@ -112,7 +112,7 @@ test('a word larger and another red, on one baseline', async ({ page }) => {
     text: 'BIG and red',
     color: '#ffffff',
     size: 8,
-    position: 'middle-center',
+    position: 'center',
   });
   const id = text.stepId as string;
   const plain = (await inkNow(page)).box;
@@ -150,7 +150,7 @@ test('underlined letters draw a bar under the baseline', async ({ page }) => {
     text: 'HHHH',
     color: '#ffffff',
     size: 10,
-    position: 'middle-center',
+    position: 'center',
   });
   const plain = (await inkNow(page)).box;
   await style(page, text.stepId as string, 'characters', null, {
@@ -192,7 +192,7 @@ test('in Google fonts, an SVG keeps each color’s letters as vectors', async ({
     text: 'TWO COLORS',
     color: '#ffffff',
     font: 'g:Inter',
-    position: 'middle-center',
+    position: 'center',
   });
   await style(
     page,

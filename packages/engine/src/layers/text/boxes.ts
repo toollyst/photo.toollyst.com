@@ -40,7 +40,7 @@ export function textAspect(props: Record<string, unknown>): number {
   if (props.fit === 'wrap' || isOnPath(props)) return 0;
   // Set at its size in a fixed spot: the block's shape, whatever the size.
   const plan = planHere(
-    { ...props, position: 'middle-center', margin: 0, size: 10 },
+    { ...props, position: 'center', margin: 0, size: 10 },
     { width: 1000, height: 1000 },
   );
   return plan && plan.block.height > 0
