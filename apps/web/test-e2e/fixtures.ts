@@ -22,6 +22,7 @@ export {
   heicPhoto,
   makePng,
   photo,
+  pixelPng,
   solidPhoto,
   type TestFile,
 } from '@photo/test-assets';

@@ -59,6 +59,31 @@ export function makePng(
   ]);
 }
 
+/** A PNG whose every pixel `color` gives: a scene with detail to find. */
+export function pixelPng(
+  width: number,
+  height: number,
+  color: (x: number, y: number) => readonly [number, number, number],
+) {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2;
+  const stride = 1 + width * 3;
+  const pixels = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++)
+      pixels.set(color(x, y), y * stride + 1 + x * 3);
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(pixels)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
 export type TestFile = { name: string; mimeType: string; buffer: Buffer };
 
 export const photo = (
