@@ -1409,4 +1409,12 @@ export const engine: Messages = {
   'Turn copies': '사본 돌리기',
   'Copies turn as they go round; off, they stay upright.':
     '사본이 원을 따라 돌아갑니다. 끄면 똑바로 섭니다.',
+  Original: '원본',
+  Instance: '인스턴스',
+  'Draws another layer again, as Illustrator’s symbol instances and Photoshop’s linked smart objects do: change the original and every instance changes. Its placement moves, scales, turns or bends the copy.':
+    '일러스트레이터의 심볼 인스턴스나 포토샵의 연결된 고급 개체처럼 다른 레이어를 다시 그립니다. 원본을 바꾸면 모든 인스턴스가 바뀝니다. 배치로 사본을 옮기고 크기를 바꾸고 돌리고 휩니다.',
+  'The stepId or layer id of the layer it draws again.':
+    '다시 그릴 레이어의 stepId나 레이어 id입니다.',
+  'Where the copy goes: the whole picture is where the original is.':
+    '사본이 놓일 곳입니다. 그림 전체면 원본 자리입니다.',
 };

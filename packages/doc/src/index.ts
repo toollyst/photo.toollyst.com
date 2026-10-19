@@ -180,6 +180,7 @@ export {
   patternFlow,
   toPathFlow,
 } from './flows';
+export { addInstance, INSTANCE_TOOL } from './instance';
 export {
   aloneJobs,
   drawsVectors,

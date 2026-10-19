@@ -81,6 +81,7 @@ async function computeStep(
     status,
     scale,
     under,
+    layer: sources.clip,
   };
   if (!step.enabled) {
     return { bitmap: input, settings: inherited, passthrough: true };

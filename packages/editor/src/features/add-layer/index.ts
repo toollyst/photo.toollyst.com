@@ -1,4 +1,5 @@
 export { addLayer } from './lib/add-layer';
+export { addInstance } from './lib/instance';
 export {
   continuePath,
   drawPath,

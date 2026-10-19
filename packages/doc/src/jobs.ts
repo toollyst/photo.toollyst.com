@@ -22,8 +22,8 @@ export function stepRefs(steps: Step[]): string[] {
 
 /**
  * A step as the render worker sees it. `enabled` is false when it or its
- * group is bypassed. With the photo's `steps`, a clipping mask carries what it clips by
- * (`aloneJobs`); `seen` are the ids already being resolved, so clips that
+ * group is bypassed. With the photo's `steps`, a clipping mask carries what it clips by,
+ * and an instance the layer it draws again (`aloneJobs`); `seen` are the ids already being resolved, so clips that
  * name each other end.
  */
 export function jobOf(
@@ -40,8 +40,14 @@ export function jobOf(
   if (photo.steps) {
     const own = new Set([...seen, step.id]);
     for (const layer of layers) {
-      const by = layer.props.maskLayer;
-      if (layer.props.mask !== 'layer' || typeof by !== 'string') continue;
+      // What it clips by, or the layer an instance draws again.
+      const by =
+        layer.kind === 'instance'
+          ? layer.props.of
+          : layer.props.mask === 'layer'
+            ? layer.props.maskLayer
+            : undefined;
+      if (typeof by !== 'string') continue;
       if (!by || own.has(by) || by in clips) continue;
       const jobs = aloneJobs({ steps: photo.steps, groups: photo.groups }, by, {
         seen: new Set([...own, by]),

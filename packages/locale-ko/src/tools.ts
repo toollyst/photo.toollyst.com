@@ -235,4 +235,5 @@ export const tools: Messages = {
   'Apply image': '이미지 적용',
   Transparency: '투명도',
   Repeat: '반복',
+  Instance: '인스턴스',
 };

@@ -47,6 +47,7 @@ import {
   LampIcon,
   Layers2Icon,
   LayersIcon,
+  Link2Icon,
   MessageSquareIcon,
   MinusIcon,
   MoveHorizontalIcon,
@@ -279,6 +280,7 @@ const LOOKS: Partial<Record<string, Look>> = {
   'color-balance': { name: 'Color balance', icon: ScaleIcon },
   'photo-filter': { name: 'Photo filter', icon: ApertureIcon },
   'channel-mixer': { name: 'Channel mixer', icon: CombineIcon },
+  instance: { name: 'Instance', icon: Link2Icon },
   repeat: {
     name: 'Repeat',
     icon: Repeat2Icon,

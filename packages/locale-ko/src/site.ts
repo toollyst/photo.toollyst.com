@@ -83,4 +83,213 @@ export const site: Messages = {
   Pages: '페이지',
   Sitemap: '사이트맵',
   Language: '언어',
+
+  // Samples to replay (entities/sample, widgets/sample-replay, pages/sample)
+  Samples: '샘플',
+  'See how it was made': '만드는 과정 보기',
+  'Claude made each of these in the app. Watch every step it took, and every check it ran.':
+    'Claude가 앱에서 직접 만든 것들입니다. 거친 모든 단계와 확인한 과정을 볼 수 있습니다.',
+  'Watch Claude make a poster': 'Claude가 포스터 만드는 과정 보기',
+  Watch: '보기',
+  '“{request}”': '“{request}”',
+  '{steps} steps · 1 check': '{steps}단계 · 확인 1번',
+  '{steps} steps · {checks} checks': '{steps}단계 · 확인 {checks}번',
+  Replay: '다시 보기',
+  'Replay controls': '다시 보기 조작',
+  'Step {n}: {name}': '{n}단계: {name}',
+  'Step {n} of {count}': '{count}단계 중 {n}단계',
+  'The request: {request}': '요청: {request}',
+  Pause: '일시 정지',
+  Play: '재생',
+  'Make one in the Mac app': 'Mac 앱에서 만들기',
+  'Where you are': '현재 위치',
+  '{title}, made by Claude': 'Claude가 만든 {title}',
+  'Watch every step Claude took in Toollyst Photo for Mac to make it: “{request}”':
+    'Claude가 Mac용 Toollyst Photo에서 이것을 만든 모든 단계를 보세요: “{request}”',
+  'Every step Claude took in Toollyst Photo for Mac, with the tool it called, recorded as it worked. Each one is a layer you can open and change.':
+    'Claude가 Mac용 Toollyst Photo에서 거친 모든 단계와 부른 도구를 작업하는 그대로 기록했습니다. 단계마다 직접 열어 고칠 수 있는 레이어입니다.',
+  'More samples': '다른 샘플',
+  'every step Claude took for “{request}”':
+    '“{request}” 요청에 Claude가 거친 모든 단계',
+  'Rooftop party poster': '루프톱 파티 포스터',
+  'Turn this into a poster for our rooftop party, Friday 24 Oct at 7 PM, Saigon.':
+    '이 사진으로 루프톱 파티 포스터를 만들어 주세요. 10월 24일 금요일 저녁 7시, 사이공입니다.',
+  'Open the photo': '사진 열기',
+  'Opening your rooftop photo.': '루프톱 사진을 엽니다.',
+  'Crop 4:5': '4:5로 자르기',
+  'A 4:5 poster frame first. I keep the open sky for the title and the crowd under the canopy.':
+    '먼저 4:5 포스터 비율로 자릅니다. 트인 하늘은 제목 자리로, 차양 아래 사람들은 그대로 남깁니다.',
+  'Warmer evening light': '더 따뜻한 저녁 빛',
+  'The light is already golden. I warm it a little more and lift the colors, so it feels like the party starts at sunset.':
+    '빛은 이미 금빛입니다. 조금 더 따뜻하게 하고 색을 살려, 해 질 녘에 파티가 시작되는 느낌을 줍니다.',
+  'Title: Rooftop Party': '제목: Rooftop Party',
+  "Now the party's name, big, up in the open sky.":
+    '이제 파티 이름을 트인 하늘에 크게 넣습니다.',
+  'Check: title on the sky': '확인: 하늘 위의 제목',
+  'Checked it: the cream title nearly vanishes into the bright sky.':
+    '확인해 보니 크림색 제목이 밝은 하늘에 거의 묻힙니다.',
+  'Shade from the top': '위에서 내려오는 그늘',
+  'A dark shade from the top of the sky, so a light title can read on it.':
+    '하늘 위쪽에 어두운 그늘을 깔아 밝은 제목이 읽히게 합니다.',
+  'Shade falls from the top': '그늘을 위에서 아래로',
+  'It came in from the side. I turn it to fall straight from the top and soften it, so the skyline still glows.':
+    '그늘이 옆에서 들어왔습니다. 위에서 곧게 내려오도록 돌리고 부드럽게 해서, 스카이라인의 빛은 살립니다.',
+  'Shade under the title': '그늘을 제목 아래로',
+  'The shade went on top of the title. I move it under, so the name sits on the dark.':
+    '그늘이 제목 위에 올라갔습니다. 아래로 옮겨 이름이 어두운 바탕 위에 놓이게 합니다.',
+  'Date: Friday 24 Oct, 7 PM': '날짜: 10월 24일 금요일 저녁 7시',
+  'The date under it, small and calm, in the warm color of the canopy.':
+    '그 아래에 날짜를 작고 차분하게, 차양의 따뜻한 색으로 넣습니다.',
+  'Place: Saigon': '장소: 사이공',
+  "And the city, a touch bigger, in the title's cream.":
+    '도시 이름은 조금 더 크게, 제목과 같은 크림색으로 넣습니다.',
+  'Check again: all clear': '다시 확인: 문제 없음',
+  'Checked once more: the title reads now, and nothing touches the edges. Done.':
+    '한 번 더 확인했습니다. 이제 제목이 잘 읽히고 가장자리에 닿는 것도 없습니다. 끝입니다.',
+  'Spring menu card': '봄 메뉴 카드',
+  'A spring menu card for our café: five dishes with prices, warm and simple.':
+    '카페의 봄 메뉴 카드를 만들어 주세요. 메뉴 다섯 개와 가격, 따뜻하고 단순하게요.',
+  'Opening the table photo: flowers and a wooden bowl on the left, utensils on the right.':
+    '테이블 사진을 엽니다. 왼쪽에 꽃과 나무 그릇, 오른쪽에 식기가 있습니다.',
+  'Softer, warmer light': '더 부드럽고 따뜻한 빛',
+  'Lifting the light a little and warming it, so it reads as a spring morning.':
+    '빛을 조금 밝히고 따뜻하게 해서 봄날 아침처럼 보이게 합니다.',
+  'A paper card for the menu': '메뉴를 올릴 종이 카드',
+  'A cream card over the busy right side, where the menu will sit. The flowers stay in view.':
+    '복잡한 오른쪽 위에 메뉴가 놓일 크림색 카드를 올립니다. 꽃은 그대로 보입니다.',
+  'Title: Spring Menu': '제목: Spring Menu',
+  'The title in a soft serif, dark brown like the wood.':
+    '제목은 부드러운 세리프로, 나무처럼 진한 갈색으로 씁니다.',
+  'Five dishes': '메뉴 다섯 개',
+  'The five dishes, one per line, with room between them.':
+    '메뉴 다섯 개를 한 줄에 하나씩, 사이를 넉넉히 두고 넣습니다.',
+  Prices: '가격',
+  'Prices in their own column on the right, on the same lines.':
+    '가격은 오른쪽에 따로 한 열로, 같은 줄에 맞춰 넣습니다.',
+  'Check the card': '카드 확인',
+  'Checking the card: everything fits, but the light green prices are a little faint on the paper.':
+    '카드를 확인합니다. 모두 들어가지만, 연한 초록 가격이 종이 위에서 조금 흐립니다.',
+  'Deeper green prices': '더 진한 초록 가격',
+  'A deeper green so the prices read as clearly as the dishes.':
+    '가격을 더 진한 초록으로 바꿔 메뉴만큼 또렷하게 읽히게 합니다.',
+  'Check again': '다시 확인',
+  'Checked again: every line reads clearly and nothing spills off the card.':
+    '다시 확인했습니다. 모든 줄이 또렷하고 카드 밖으로 넘치는 것이 없습니다.',
+  'Autumn sale story': '가을 세일 스토리',
+  'An Instagram story for our autumn sale: 30% off everything this weekend.':
+    '가을 세일 인스타그램 스토리를 만들어 주세요. 이번 주말 전 품목 30% 할인입니다.',
+  'Opening the leaves photo from the folder you gave me.':
+    '허락해 주신 폴더에서 낙엽 사진을 엽니다.',
+  'Crop to a story': '스토리 비율로 자르기',
+  'A tall 9:16 story frame, centred on the big orange maple leaf.':
+    '큰 주황색 단풍잎을 가운데에 두고 세로로 긴 9:16 스토리 비율로 자릅니다.',
+  'Richer colour': '더 풍부한 색',
+  'A little more warmth and colour so the leaves glow.':
+    '따뜻함과 색을 조금 더해 잎이 빛나게 합니다.',
+  'Shade for the words': '글자를 위한 그늘',
+  'A dark shade rising from the bottom, so the sale words can sit on the busy leaves.':
+    '아래에서 올라오는 어두운 그늘을 깔아, 복잡한 잎 위에서도 세일 문구가 읽히게 합니다.',
+  'The offer: 30% off': '할인: 30% OFF',
+  'The offer itself, big and cream-coloured, in the darker lower half.':
+    '할인 문구를 어두운 아래쪽에 크림색으로 크게 넣습니다.',
+  'Autumn sale': '가을 세일',
+  'What it is, in small spaced letters above the offer.':
+    '무슨 행사인지 할인 문구 위에 작고 자간을 넓힌 글자로 넣습니다.',
+  'When: this weekend': '기간: 이번 주말',
+  'When, right under the offer: this weekend only, on everything.':
+    '할인 문구 바로 아래에 기간을 넣습니다. 이번 주말에만, 전 품목입니다.',
+  'Check the story': '스토리 확인',
+  'Checking the story: are the words readable on the leaves?':
+    '스토리를 확인합니다. 잎 위에서 글자가 잘 읽히나요?',
+  'Story size': '스토리 크기',
+  'The crop is only 600 px wide; stories are 1080 × 1920, so I resized it to that. The words are drawn at the new size, so they stay sharp.':
+    '자른 사진의 폭이 600 px뿐인데 스토리는 1080 × 1920이라 그 크기로 키웠습니다. 글자는 새 크기로 다시 그려지므로 선명하게 남습니다.',
+  'Checked at full size: 1080 × 1920, every line readable, nothing near the edges.':
+    '원래 크기로 확인했습니다. 1080 × 1920, 모든 줄이 읽히고 가장자리에 붙은 것이 없습니다.',
+  'Moody black-and-white portrait': '분위기 있는 흑백 인물 사진',
+  'Make this portrait black and white and moody, but keep the face soft and bright.':
+    '이 인물 사진을 분위기 있는 흑백으로 만들어 주세요. 얼굴은 부드럽고 밝게 두고요.',
+  'Opening the portrait. Hard window light from the left, a warm wall behind.':
+    '인물 사진을 엽니다. 왼쪽에서 강한 창빛이 들어오고 뒤에는 따뜻한 색의 벽이 있습니다.',
+  'Black & white, skin kept light': '흑백, 피부는 밝게',
+  'Black and white, choosing how light each color turns. Skin is mostly red and yellow, so I lift those and the face stays bright.':
+    '흑백으로 바꾸면서 색마다 얼마나 밝아질지 정합니다. 피부는 대부분 빨강과 노랑이라 그 두 색을 올려 얼굴을 밝게 둡니다.',
+  'Deeper shadows, calmer window': '더 깊은 그림자, 차분한 창',
+  'For the mood: the bright window comes down, and the shadow side of the room goes deeper.':
+    '분위기를 위해 밝은 창은 낮추고 방의 그림자 쪽은 더 깊게 합니다.',
+  'Edges fall away': '가장자리를 어둡게',
+  'A soft vignette, so the eye goes to the face first.':
+    '부드러운 비네팅을 넣어 시선이 얼굴로 먼저 가게 합니다.',
+  'Look closer at the face': '얼굴 자세히 보기',
+  'A closer look at the face: the skin stays light and smooth, the glasses keep their edge.':
+    '얼굴을 자세히 봅니다. 피부는 밝고 매끄럽고, 안경의 윤곽은 살아 있습니다.',
+  'Bakery ring logo': '베이커리 원형 로고',
+  'A round logo for our bakery, Hearth & Crumb: simple, and it has to work in one colour.':
+    '베이커리 Hearth & Crumb의 둥근 로고를 만들어 주세요. 단순하게, 한 가지 색으로도 쓸 수 있어야 합니다.',
+  'A blank square': '빈 정사각형',
+  'A 1080 × 1080 square on warm cream, the colour of flour and paper bags.':
+    '밀가루와 종이봉투 색인 따뜻한 크림색 1080 × 1080 정사각형입니다.',
+  'The ring': '고리',
+  'One bold ring in dark brown: the shape people will remember.':
+    '진한 갈색 굵은 고리 하나. 사람들이 기억할 모양입니다.',
+  'A fine inner ring': '안쪽의 가는 고리',
+  'A thin ring just inside, like the edge of a stamp.':
+    '바로 안쪽에 도장 테두리 같은 가는 고리를 넣습니다.',
+  'The name': '이름',
+  'The name across the middle in a warm serif.':
+    '가운데를 가로질러 따뜻한 세리프로 이름을 넣습니다.',
+  'A small star above': '위의 작은 별',
+  'A small eight-point star above the name, a spark from the oven.':
+    '이름 위에 오븐의 불꽃 같은 작은 팔각 별을 넣습니다.',
+  'What it is': '무슨 가게인지',
+  'BAKERY in small spaced capitals under the name.':
+    '이름 아래에 BAKERY를 작고 자간을 넓힌 대문자로 넣습니다.',
+  'Check the logo': '로고 확인',
+  'Checking the logo: everything inside the ring, nothing touching, clear contrast.':
+    '로고를 확인합니다. 모두 고리 안에 있고, 서로 닿지 않고, 대비가 분명합니다.',
+  'As a vector file': '벡터 파일로',
+  'Saved as SVG: the rings, the star and the lettering are all vector shapes, so a printer can scale it to any size in one colour.':
+    'SVG로 저장했습니다. 고리, 별, 글자가 모두 벡터 모양이라 인쇄소에서 한 가지 색으로 어떤 크기로든 키울 수 있습니다.',
+  'Jazz night ticket': '재즈 나이트 티켓',
+  'A ticket for our jazz night at The Blue Room: Friday 14 November, doors at 8, £12, with a tear-off stub.':
+    'The Blue Room 재즈 나이트 티켓을 만들어 주세요. 11월 14일 금요일, 8시 입장, £12, 떼어 내는 부분도 있게요.',
+  'A ticket-shaped canvas': '티켓 모양 캔버스',
+  'A long 2000 × 760 canvas in deep night blue, the shape of a ticket.':
+    '티켓 모양의 긴 2000 × 760 캔버스를 깊은 밤색 파랑으로 엽니다.',
+  'A gold record': '금색 레코드',
+  'A gold disc on the right of the main part, like a record or a spotlight: the one picture the ticket needs.':
+    '본문 오른쪽에 레코드나 조명 같은 금색 원을 둡니다. 티켓에 필요한 그림은 이것 하나입니다.',
+  "The record's grooves": '레코드 홈',
+  'A thin dark ring for the grooves, so the disc starts to read as a record.':
+    '홈을 나타내는 가는 어두운 고리를 넣어 원이 레코드처럼 보이기 시작합니다.',
+  'The centre hole': '가운데 구멍',
+  "A small hole in the middle, in the ticket's blue, finishes the record.":
+    '가운데에 티켓과 같은 파랑의 작은 구멍을 넣어 레코드를 완성합니다.',
+  'Title: Jazz Night': '제목: Jazz Night',
+  'The title big on the left in tall cream capitals.':
+    '왼쪽에 제목을 크림색의 길쭉한 대문자로 크게 넣습니다.',
+  Where: '장소',
+  'The venue under the title, in gold to tie it to the record.':
+    '제목 아래에 장소를 레코드와 어울리는 금색으로 넣습니다.',
+  When: '일시',
+  'The day and the doors on one line below.':
+    '그 아래 한 줄에 날짜와 입장 시간을 넣습니다.',
+  'Try to line up the left edge': '왼쪽 끝 맞추기 시도',
+  "The venue line starts further in. Align says the three boxes already share a left edge, so the gap is inside the venue's box.":
+    '장소 줄이 더 안쪽에서 시작합니다. 정렬해 보니 세 상자의 왼쪽 끝은 이미 같아서, 틈은 장소 상자 안에 있습니다.',
+  'Fit the box to the words': '상자를 글자에 맞추기',
+  "The venue's letters sat centred in a box wider than they are; narrowing the box to the words brings them to the shared edge.":
+    '장소 글자가 자기보다 넓은 상자의 가운데에 있었습니다. 상자를 글자 폭으로 줄이니 같은 왼쪽 끝에 맞습니다.',
+  'The tear line': '절취선',
+  'A dotted line across the ticket where the stub tears off.':
+    '떼어 내는 자리에 티켓을 가로지르는 점선을 넣습니다.',
+  'The price on the stub': '떼는 부분의 가격',
+  'The price big on the stub, in gold, so the door staff see it at a glance.':
+    '입구 직원이 한눈에 보도록 떼는 부분에 가격을 금색으로 크게 넣습니다.',
+  'Admit one': '1인 입장',
+  'ADMIT ONE under the price, small and spaced, as tickets say it.':
+    '가격 아래에 티켓에 흔히 쓰는 ADMIT ONE을 작고 자간을 넓혀 넣습니다.',
+  'Check the ticket': '티켓 확인',
+  'Checking the ticket: words readable, nothing crossing the tear line or the edges.':
+    '티켓을 확인합니다. 글자가 읽히고, 절취선이나 가장자리를 넘는 것이 없습니다.',
 };

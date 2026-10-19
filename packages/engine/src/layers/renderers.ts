@@ -39,6 +39,7 @@ import { renderHue } from './hue/render';
 import { renderImage } from './image/render';
 import type { LayerKind, layerSpecs } from './index';
 import { renderInpaint } from './inpaint/render';
+import { renderInstance } from './instance/render';
 import { renderLensCorrection } from './lens-correction/render';
 import { renderLensFlare } from './lens-flare/render';
 import { renderLevels } from './levels/render';
@@ -148,6 +149,7 @@ export const renderers: {
   grain: renderGrain,
   vignette: renderVignette,
   image: renderImage,
+  instance: renderInstance,
   bitmap: renderBitmap,
   path: renderPath,
   shape: renderShape,

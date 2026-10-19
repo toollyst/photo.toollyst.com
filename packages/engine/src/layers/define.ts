@@ -214,6 +214,13 @@ export type RenderContext = {
    * it. Retouching reads it to copy from what shows.
    */
   under: ImageBitmap | null;
+  /**
+   * Another layer of this photo (a step or a layer's id its job carries),
+   * drawn alone on a clear picture the input's size, hidden or not: what an
+   * instance draws again. Null when the job carries no such layer. The
+   * caller closes it.
+   */
+  layer: (id: string) => Promise<ImageBitmap | null>;
 };
 
 export type Raster = ImageBitmap | OffscreenCanvas;

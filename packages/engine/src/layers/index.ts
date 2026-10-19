@@ -38,6 +38,7 @@ import { highPass } from './high-pass/spec';
 import { hue } from './hue/spec';
 import { image } from './image/spec';
 import { inpaint } from './inpaint/spec';
+import { instance } from './instance/spec';
 import { lensCorrection } from './lens-correction/spec';
 import { lensFlare } from './lens-flare/spec';
 import { levels } from './levels/spec';
@@ -149,6 +150,7 @@ export const layerSpecs = {
   grain,
   vignette,
   image,
+  instance,
   bitmap,
   path,
   shape,

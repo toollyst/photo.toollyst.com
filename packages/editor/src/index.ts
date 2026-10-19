@@ -44,6 +44,7 @@ export {
 } from './entities/work';
 // What several panels do with them.
 export {
+  addInstance,
   addLayer,
   continuePath,
   drawPath,
