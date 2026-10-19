@@ -218,6 +218,16 @@ export type {
   WarpMesh,
 } from './core/types';
 export {
+  isVariableWidth,
+  MAX_WIDTH_POINTS,
+  MAX_WIDTH_SHARE,
+  variableStroke,
+  WIDTH_PROFILES,
+  type WidthPoint,
+  type WidthProfile,
+  widthAt,
+} from './core/variable-stroke';
+export {
   boxToImage,
   imageToBox,
   MAX_POINTS,

@@ -322,3 +322,48 @@ test('the Pathfinder’s pieces: divide keeps the look, crop and minus back keep
   expect(white(front[1])).toBe(true);
   expect(blue(front[2])).toBe(true);
 });
+
+test('a width profile thins a line toward its end, on the canvas and in SVG, and outlines as drawn', async ({
+  page,
+}) => {
+  await stubPaper(page);
+  await canvas(page);
+  // Thin at the end: 20 px wide at 100 px, nothing at 300 px.
+  const id = await line(page, { cap: 'butt', widthProfile: 'taper-end' });
+  const POINTS: Point[] = [
+    [0.3, 0.5 - 8 / 400],
+    [0.7, 0.5 - 8 / 400],
+    [0.7, 0.5],
+  ];
+  const [wide, thin, middle] = await colorsAt(page, POINTS);
+  expect(red(wide)).toBe(true);
+  expect(white(thin)).toBe(true);
+  expect(red(middle)).toBe(true);
+  // In SVG a filled outline, drawn the same.
+  const svg = await svgAt(page, POINTS);
+  expect(svg.colors.map(red)).toEqual([true, false, true]);
+  // Width points: three times as wide at the end.
+  await setValues(page, id, {
+    widthProfile: 'custom',
+    widthPoints: [
+      { at: 0, width: 100 },
+      { at: 100, width: 300 },
+    ],
+  });
+  const [, wider] = await colorsAt(page, [
+    [0.3, 0.5],
+    [0.74, 0.5 - 25 / 400],
+  ]);
+  expect(red(wider)).toBe(true);
+  // Outline stroke keeps the shape it draws.
+  const { stepId } = await call(page, 'path_ops', {
+    photoId: null,
+    stepId: id,
+    action: 'outline_stroke',
+    distance: null,
+    join: null,
+    tolerance: null,
+  });
+  expect(stepId).toEqual(expect.any(String));
+  expect(red((await colorsAt(page, [[0.74, 0.5 - 25 / 400]]))[0])).toBe(true);
+});

@@ -758,6 +758,17 @@ export const engine: Messages = {
   'Open arrow': '열린 화살촉',
   Bar: '막대',
   'Arrow size': '화살촉 크기',
+  'Width profile': '폭 프로필',
+  'How the outline’s width changes along it, as a share of its width. Dashes and its position on the edge are left out when it changes.':
+    '외곽선을 따라 폭이 어떻게 바뀌는지입니다(설정한 폭에 대한 비율). 폭이 바뀌면 점선과 가장자리 위치는 쓰지 않습니다.',
+  Uniform: '균일',
+  'Thin at both ends': '양 끝이 가늘게',
+  'Thin at the start': '시작이 가늘게',
+  'Thin at the end': '끝이 가늘게',
+  'Thin in the middle': '가운데가 가늘게',
+  'Width points': '폭 점',
+  'Each a place along the outline (%) and its width there (% of the width). Between them the width eases from one to the next.':
+    '각 점은 외곽선 위의 위치(%)와 그곳의 폭(설정한 폭의 %)입니다. 점 사이에서는 폭이 부드럽게 이어집니다.',
   'As a share of what suits the outline’s width.':
     '윤곽선 굵기에 맞는 크기에 대한 비율입니다.',
 
