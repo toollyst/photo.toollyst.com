@@ -8,6 +8,7 @@ import {
   blockOf,
   blockSize,
   columnParts,
+  contextMeasurer,
   flowMeasures,
   framedSize,
   isOnPath,
@@ -532,4 +533,26 @@ export function planText(
     lines,
     rect: { x: left, y: top, width: block.width, height: block.height },
   });
+}
+
+let measuring: OffscreenCanvasRenderingContext2D | null | undefined;
+
+/**
+ * How text on a path comes out in `image`, as the worker draws it: how
+ * many letters run past the path's end and are left out. Null when the
+ * text is not on a path or can't be measured here.
+ */
+export function pathTextFit(
+  props: Props,
+  image: Size,
+): { hidden: number } | null {
+  if (!isOnPath(props) || typeof OffscreenCanvas === 'undefined') return null;
+  measuring ??= new OffscreenCanvas(1, 1).getContext('2d');
+  if (!measuring) return null;
+  const plan = planText(
+    props,
+    image,
+    contextMeasurer(measuring, props as Style),
+  );
+  return plan ? { hidden: plan.hidden } : null;
 }

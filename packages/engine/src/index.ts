@@ -312,7 +312,7 @@ export {
   textOutline,
 } from './layers/text/outline';
 export { outlineText } from './layers/text/outline-fonts';
-export { planText, type TextPlan } from './layers/text/plan';
+export { pathTextFit, planText, type TextPlan } from './layers/text/plan';
 export { TEXT_FONTS, TEXT_POSITIONS } from './layers/text/spec';
 export {
   BIREFNET_LITE,
