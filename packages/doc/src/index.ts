@@ -236,6 +236,14 @@ export {
   toPathFlow,
 } from './flows';
 export {
+  addMeshLines,
+  changeMeshPoint,
+  createGradientMesh,
+  GRADIENT_MESH_TOOL,
+  highlightedMesh,
+  type MeshHighlight,
+} from './gradient-mesh';
+export {
   addGuides,
   type GuideLayout,
   guidesFromLayers,
