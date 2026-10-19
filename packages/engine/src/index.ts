@@ -30,6 +30,48 @@ export {
   encodeTiff,
   type Inflate,
 } from './codecs/tiff';
+export {
+  type ColorModel,
+  type ColorProfile,
+  colorProfile,
+  INTENTS,
+  type Intent,
+  type ProfileSpec,
+} from './color/icc';
+export { readIcc, writeIcc } from './color/icc-file';
+export {
+  type BlackGeneration,
+  CMYK_DEFAULT,
+  type CmykSetup,
+  cmykProfile,
+  cmykSpec,
+} from './color/ink';
+export {
+  RGB_SPACE_IDS,
+  RGB_SPACES,
+  type RgbSpaceId,
+  rgbProfile,
+  srgbProfile,
+} from './color/profiles';
+export {
+  type ColorSettings,
+  cmykOf,
+  colorSettingsOf,
+  GAMUT_LIMIT,
+  gamutDistance,
+  gamutLut,
+  pressProfile,
+  proofLut,
+  type ResolvedColor,
+  resolveColor,
+} from './color/settings';
+export {
+  applyBakedRgb,
+  type BakedRgb,
+  bakeRgb,
+  type ConvertOptions,
+  colorTransform,
+} from './color/transform';
 export { type Affine, applyAffine, invertAffine } from './core/affine';
 export {
   APPEARANCE_DASHES,

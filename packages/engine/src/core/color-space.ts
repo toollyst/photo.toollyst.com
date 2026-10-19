@@ -64,6 +64,25 @@ export const multiply = (a: Mat3, b: Mat3): Mat3 => {
   return out as unknown as Mat3;
 };
 
+/** A 3 × 3 matrix's inverse. */
+export function inverse([a, b, c, d, e, f, g, h, i]: Mat3): Mat3 {
+  const A = e * i - f * h;
+  const B = -(d * i - f * g);
+  const C = d * h - e * g;
+  const det = a * A + b * B + c * C;
+  return [
+    A / det,
+    -(b * i - c * h) / det,
+    (b * f - c * e) / det,
+    B / det,
+    (a * i - c * g) / det,
+    -(a * f - c * d) / det,
+    C / det,
+    -(a * h - b * g) / det,
+    (a * e - b * d) / det,
+  ];
+}
+
 export const transform = (m: Mat3, [x, y, z]: readonly number[]): Rgb => [
   m[0] * x + m[1] * y + m[2] * z,
   m[3] * x + m[4] * y + m[5] * z,
@@ -146,7 +165,7 @@ export const hexOfRgb = (rgb: readonly number[]): string =>
     .join('')}`;
 
 /** CIE D50 white in XYZ: the white Photoshop's Lab numbers are counted from. */
-const D50: Rgb = [0.96422, 1, 0.82521];
+export const D50: Rgb = [0.96422, 1, 0.82521];
 const D65: Rgb = [0.95047, 1, 1.08883];
 
 /** D65 XYZ → D50 XYZ by Bradford, as an ICC profile connects sRGB to Lab. */
@@ -165,17 +184,23 @@ const D50_OF_D65 = (() => {
 const labCurve = (t: number) =>
   t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116;
 
+/** D50 XYZ (white Y 1) in CIELAB: L 0–100, a and b about ±128. */
+export function labOfXyz(xyz: readonly number[]): Rgb {
+  const [fx, fy, fz] = [0, 1, 2].map((i) => labCurve(xyz[i] / D50[i]));
+  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+
 /**
  * An sRGB color (0–255 channels) in CIELAB, D50 white, as Photoshop's Info
  * panel and color picker say it: L 0–100, a and b about ±128.
  */
 export function labOf(r: number, g: number, b: number): Rgb {
-  const xyz = transform(
-    multiply(D50_OF_D65, XYZ_OF_RGB),
-    [r, g, b].map((v) => toLinear(v / 255)),
+  return labOfXyz(
+    transform(
+      multiply(D50_OF_D65, XYZ_OF_RGB),
+      [r, g, b].map((v) => toLinear(v / 255)),
+    ),
   );
-  const [fx, fy, fz] = xyz.map((v, i) => labCurve(v / D50[i]));
-  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
 }
 
 /** D50 XYZ → D65 XYZ: the way back. */
@@ -194,13 +219,21 @@ const D65_OF_D50 = (() => {
 const labCurveInverse = (f: number) =>
   f ** 3 > 216 / 24389 ? f ** 3 : (116 * f - 16) / (24389 / 27);
 
-/** A CIELAB color (D50, as `labOf` says it) as sRGB 0–255 channels, clipped to sRGB. */
-export function rgbOfLab(L: number, a: number, b: number): Rgb {
+/** A CIELAB color (D50) as D50 XYZ, white Y 1. */
+export function xyzOfLab(L: number, a: number, b: number): Rgb {
   const fy = (L + 16) / 116;
   const fx = fy + a / 500;
   const fz = fy - b / 200;
-  const xyz = [fx, fy, fz].map((f, i) => labCurveInverse(f) * D50[i]);
-  const linear = transform(multiply(RGB_OF_XYZ, D65_OF_D50), xyz);
+  return [fx, fy, fz].map((f, i) => labCurveInverse(f) * D50[i]) as Rgb;
+}
+
+/** sRGB's linear light from D50 XYZ, and back: how an ICC profile's PCS meets the canvas. */
+export const LINEAR_SRGB_OF_D50: Mat3 = multiply(RGB_OF_XYZ, D65_OF_D50);
+export const D50_OF_LINEAR_SRGB: Mat3 = multiply(D50_OF_D65, XYZ_OF_RGB);
+
+/** A CIELAB color (D50, as `labOf` says it) as sRGB 0–255 channels, clipped to sRGB. */
+export function rgbOfLab(L: number, a: number, b: number): Rgb {
+  const linear = transform(LINEAR_SRGB_OF_D50, xyzOfLab(L, a, b));
   return [
     byteOfLinear(linear[0]),
     byteOfLinear(linear[1]),

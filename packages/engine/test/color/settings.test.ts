@@ -1,0 +1,69 @@
+import { describe, expect, test } from 'vitest';
+import {
+  cmykOf,
+  colorSettingsOf,
+  GAMUT_LIMIT,
+  gamutDistance,
+  gamutLut,
+  proofLut,
+  resolveColor,
+} from '../../src/color/settings';
+import { decodeLut } from '../../src/core/lut';
+
+/** A stored table's color at a grid point (17 per axis, red fastest). */
+const at = (lut: Uint8Array, r: number, g: number, b: number) => {
+  const i = ((b * 17 + g) * 17 + r) * 3;
+  return [lut[i], lut[i + 1], lut[i + 2]];
+};
+
+describe('color settings', () => {
+  test('kept settings read back only what is sound', () => {
+    expect(colorSettingsOf(null)).toBeUndefined();
+    expect(
+      colorSettingsOf({
+        cmyk: { dotGain: 99, blackGeneration: 'heavy', separation: 'x' },
+        intent: 'absolute',
+        proof: { paper: true, other: 1 },
+      }),
+    ).toEqual({
+      cmyk: { dotGain: 40, blackGeneration: 'heavy' },
+      intent: 'absolute',
+      proof: { paper: true },
+    });
+    expect(resolveColor({ proof: { paper: true } }).proof).toEqual({
+      paper: true,
+      ink: true,
+    });
+  });
+
+  test('a proof keeps printable colors and dulls what the press cannot make', () => {
+    const lut = proofLut();
+    const gray = at(lut, 8, 8, 8);
+    for (const v of gray) expect(Math.abs(v - 128)).toBeLessThan(10);
+    const blue = at(lut, 0, 0, 16);
+    expect(blue[2]).toBeLessThan(230);
+    // Simulating paper: white shows as the paper, darker than pure white.
+    const paper = at(proofLut({ proof: { paper: true } }), 16, 16, 16);
+    expect(Math.max(...paper)).toBeLessThan(250);
+  });
+
+  test('the gamut warning marks what does not print in gray', () => {
+    expect(gamutDistance(undefined, 0, 0, 255)).toBeGreaterThan(GAMUT_LIMIT);
+    expect(gamutDistance(undefined, 200, 160, 140)).toBeLessThan(GAMUT_LIMIT);
+    const lut = gamutLut();
+    expect(at(lut, 0, 0, 16)).toEqual([128, 128, 128]);
+    expect(at(lut, 8, 8, 8)).toEqual([128, 128, 128]); // the gray itself
+    expect(at(lut, 12, 10, 9)).toEqual([191, 159, 143]);
+    expect(decodeLut('nonsense')).toBeNull();
+  });
+
+  test('a color has its ink, as the Info panel says it', () => {
+    expect(cmykOf(undefined, 255, 255, 255)).toEqual([0, 0, 0, 0]);
+    const black = cmykOf(undefined, 0, 0, 0);
+    expect(black[3]).toBeGreaterThan(70);
+    expect(black.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(300);
+    const [c, m, y] = cmykOf(undefined, 0, 160, 220);
+    expect(c).toBeGreaterThan(m);
+    expect(c).toBeGreaterThan(y);
+  });
+});
