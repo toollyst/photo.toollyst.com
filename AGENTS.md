@@ -378,7 +378,7 @@ pnpm --filter @photo/desktop bench  # 토큰 벤치마크: Claude Code(claude -p
 **기능 자체에 오류가 없어야 합니다.** 화면 동작을 바꾸면 E2E 테스트를 함께 추가하거나 고칩니다.
 
 - E2E 테스트는 `apps/web/test-e2e/`에 있고, 정적 빌드(`out/`)를 띄워 Playwright로 데스크톱(1280 × 800), 모바일(`*.mobile.spec.ts`, Pixel 7), 태블릿(`*.tablet.spec.ts`, 820 × 1180 터치) 세 환경에서 실행합니다. 폰·태블릿의 편집기는 `editor.mobile.spec.ts`·`editor.tablet.spec.ts`.
-- **엔진의 동작은 화면 없이 지킵니다**: `apps/web/test-e2e/engine/`은 에이전트가 되어(`callTool`, 도움 함수는 `engine/agent.ts`) 도구·레이어·레시피·파일·벡터·영역·리터치·굽기·PSD를 부르고 결과를 숫자와 픽셀로 봅니다. 화면 요소를 건드리지 않으므로 화면을 바꿔도 그대로입니다. 새 능력은 여기에 스펙을 더하고, 화면 스펙(홈, 편집기, 샘플)은 그 화면이 하는 일만 봅니다.
+- **엔진의 동작은 화면 없이 지킵니다**: `apps/web/test-e2e/engine/`은 에이전트가 되어(`callTool`, 도움 함수는 `engine/agent.ts`) 도구·레이어·레시피·파일·벡터·영역·리터치·굽기·PSD를 부르고 결과를 숫자와 픽셀로 봅니다. 화면 요소를 건드리지 않으므로 화면을 바꿔도 그대로입니다. 새 능력은 여기에 스펙을 더하고, 화면 스펙(홈, 편집기, 샘플)은 그 화면이 하는 일만 봅니다. Playwright 프로젝트 `engine`이라 따로 돌립니다: `pnpm test:e2e:engine`, 화면만은 `pnpm test:e2e:screens`.
 - `apps/web/test-e2e/fixtures.ts`의 `test`를 씁니다. **콘솔 에러가 하나라도 나면 테스트가 실패**합니다. 브라우저의 "Leave site?"(beforeunload)는 사람처럼 받아들이고 `leavePrompts`에 남깁니다(Playwright에 맡기면 거절되고, 그 페이지는 파일 선택기를 받지 못함).
 - 테스트용 이미지는 코드로 만듭니다(`photo()`, `heicPhoto()`, `jpegWithExif()`). 바이너리 파일을 커밋하지 않습니다.
 - 테스트는 실제 CDN에 요청하지 않습니다. CDN에서 불러오는 코드는 `stubHeicDecoder`, `stubCutoutModel`처럼 대역으로 가로채 테스트합니다. 새로 CDN 코드를 쓰면 대역도 함께 만듭니다.

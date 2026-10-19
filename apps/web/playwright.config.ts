@@ -19,12 +19,22 @@ export default defineConfig({
   },
   projects: [
     {
+      // The engine as an agent drives it: no screen element, so a change
+      // to the screens alone doesn't need these (`pnpm test:e2e:screens`).
+      name: 'engine',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1280, height: 800 },
+      },
+      testMatch: /engine\/.*\.spec\.ts/,
+    },
+    {
       name: 'desktop',
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1280, height: 800 },
       },
-      testIgnore: /(mobile|tablet)\.spec\.ts/,
+      testIgnore: [/engine\//, /(mobile|tablet)\.spec\.ts/],
     },
     {
       name: 'mobile',
