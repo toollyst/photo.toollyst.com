@@ -8,6 +8,7 @@ export {
   fillSelection,
   invertSelection,
   maskFromSelection,
+  modifySelection,
   releaseClips,
   selectArea,
   selectionMask,

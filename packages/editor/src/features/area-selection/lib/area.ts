@@ -9,10 +9,11 @@ import {
   fillFlow,
   invertArea,
   maskFlow,
+  modifyArea,
   releaseClip,
   selectArea as selectShape,
 } from '@photo/doc';
-import type { AreaReport, AreaShape } from '@photo/engine';
+import type { AreaModify, AreaReport, AreaShape } from '@photo/engine';
 
 import {
   areaPixels,
@@ -63,6 +64,15 @@ export const featherSelection = (photoId: string, feather: number) =>
   usePhotoStore
     .getState()
     .edit(photoId, (photo) => featherArea(photo, feather)) !== undefined;
+
+/**
+ * Changes the selection as a whole: Select › Modify (expand, contract,
+ * border, smooth), Grow, Similar, or Select and Mask's refined edge.
+ */
+export const modifySelection = (photoId: string, change: AreaModify) =>
+  usePhotoStore
+    .getState()
+    .edit(photoId, (photo) => modifyArea(photo, change)) !== undefined;
 
 /** Selects everything but the selection. */
 export const invertSelection = (photoId: string) =>

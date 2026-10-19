@@ -17,16 +17,29 @@ import {
   fillFlow,
   invertArea,
   maskFlow,
+  modifyArea,
   type PhotoDocument,
   releaseClip,
   selectArea,
 } from '@photo/doc';
-import type { AreaShape } from '@photo/engine';
+import {
+  AREA_RESHAPES,
+  type AreaModify,
+  type AreaShape,
+  RANGE_PRESETS,
+  type Stroke,
+} from '@photo/engine';
 import { z } from 'zod';
+
+import { strokeInput } from '../schema';
 
 import type { Editing, WindowPorts } from './deps';
 import { editHelpers, type HandOver, preparedOr } from './hand-over';
 import { Ids, PhotoId, photoOf } from './target';
+
+const StrokeInput = strokeInput({
+  erase: z.boolean().nullable().describe('paint: true takes away.'),
+}).describe('A stroke.');
 
 /** A shape from select_area's flat input; throws saying what is missing. */
 function shapeOf(input: {
@@ -35,6 +48,9 @@ function shapeOf(input: {
   tolerance: number | null;
   contiguous: boolean | null;
   layerId: string | null;
+  range: (typeof RANGE_PRESETS)[number] | null;
+  colors: string[] | null;
+  strokes: { points: number[]; size: number; erase: boolean | null }[] | null;
 }): AreaShape {
   const xy = (least: number): number[] => {
     if (input.xy && input.xy.length >= least) return input.xy;
@@ -70,11 +86,64 @@ function shapeOf(input: {
         ...from,
       };
     }
+    case 'range': {
+      const [low, high] = input.xy ?? [0, 100];
+      return {
+        kind: 'range',
+        select: input.range ?? (input.colors?.length ? 'sampled' : 'skin'),
+        colors: input.colors ?? [],
+        fuzziness: input.tolerance ?? 40,
+        low,
+        high: high ?? 100,
+        ...from,
+      };
+    }
+    case 'focus':
+      return { kind: 'focus', range: input.tolerance ?? 50, ...from };
+    case 'quick':
+    case 'paint': {
+      if (!input.strokes?.length) {
+        throw new Error(`A ${input.kind} selection needs strokes.`);
+      }
+      const strokes: Stroke[] = input.strokes.map(({ erase, ...stroke }) => ({
+        ...stroke,
+        erase: erase === true,
+      }));
+      return input.kind === 'quick'
+        ? { kind: 'quick', strokes, ...from }
+        : { kind: 'paint', strokes };
+    }
     default:
       if (!input.layerId) throw new Error('A layer selection needs layerId.');
       return { kind: 'layer', id: input.layerId };
   }
 }
+
+/** A change from selection's input. */
+function changeOf(
+  action: AreaModify['kind'],
+  amount: number | null,
+  refine: { smooth: number; contrast: number; shift: number } | null,
+): AreaModify {
+  switch (action) {
+    case 'grow':
+    case 'similar':
+      return { kind: action, tolerance: amount ?? 32 };
+    case 'refine':
+      return {
+        kind: 'refine',
+        radius: amount ?? 1,
+        smooth: refine?.smooth ?? 0,
+        contrast: refine?.contrast ?? 0,
+        shift: refine?.shift ?? 0,
+      };
+    default:
+      if (!amount) throw new Error(`Give the amount to ${action} by.`);
+      return { kind: action, amount };
+  }
+}
+
+const CHANGES = [...AREA_RESHAPES, 'grow', 'similar', 'refine'] as const;
 
 /** A Pixels step by its id, or the one on a layer given by its group id. */
 function pixelsStep(photo: PhotoDocument, id: string): string {
@@ -108,7 +177,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
       name: 'select_area',
       title: 'Select part of the picture',
       description:
-        'Selects an area, as the marquee, lasso, Select Subject and magic wand do, to use with `selection`. Positions are 0–1 of the picture. Returns the selection.',
+        'Selects an area, as the marquee, lasso, Select Subject, magic wand, Color Range, Focus Area, Quick Selection and Quick Mask do, to use with `selection`. Positions are 0–1 of the picture. Returns the selection.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -121,11 +190,15 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
               'lasso',
               'subject',
               'color',
+              'range',
+              'focus',
+              'quick',
+              'paint',
               'layer',
               'all',
             ])
             .describe(
-              'color: pixels like the one at xy. layer: where layerId draws.',
+              'color: pixels like the one at xy. range: Color Range, soft. focus: what is sharp. quick: brushed, runs to the edges. paint: painted by hand. layer: where layerId draws.',
             ),
           how: z
             .enum(['replace', 'add', 'subtract', 'intersect'])
@@ -135,14 +208,16 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .min(2)
             .nullable()
             .describe(
-              'rect, ellipse: [x, y, w, h]. lasso: [x1, y1, x2, y2, …]. color: [x, y].',
+              'rect, ellipse: [x, y, w, h]. lasso: [x1, y1, x2, y2, …]. color: [x, y]. range luminance: [low, high] 0–100.',
             ),
           tolerance: z
             .number()
             .min(0)
             .max(255)
             .nullable()
-            .describe('color: 0–255; null for 32.'),
+            .describe(
+              'color: 0–255, null for 32. range: fuzziness 0–200, null for 40. focus: 0–100 how soft still counts, null for 50.',
+            ),
           contiguous: z
             .boolean()
             .nullable()
@@ -151,7 +226,24 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .string()
             .min(1)
             .nullable()
-            .describe('layer: whose shape. subject, color: look at it alone.'),
+            .describe(
+              'layer: whose shape. subject, color, range, focus, quick: look at it alone.',
+            ),
+          range: z
+            .enum(RANGE_PRESETS)
+            .nullable()
+            .describe(
+              'range: sampled (colors), a color family, highlights, midtones, shadows, luminance (xy) or skin.',
+            ),
+          colors: z
+            .array(z.string().regex(/^#[0-9a-fA-F]{6}$/))
+            .max(16)
+            .nullable()
+            .describe('range sampled: the colors to select.'),
+          strokes: z
+            .array(StrokeInput)
+            .nullable()
+            .describe('quick, paint: the brush strokes.'),
         })
         .describe('The shape, and how it combines.'),
       run: async ({ photoId, how, ...input }, context) =>
@@ -163,7 +255,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
       name: 'selection',
       title: 'Change or use the selection',
       description:
-        'feather (amount), invert, deselect; mask: the mask of layers (ids); fill: a color on a new layer (a path when outlines); delete: from a Pixels layer (ids); copy: to a new Pixels layer, from what shows or one layer (ids).',
+        'feather, expand, contract, border, smooth (amount, % of the short side); grow, similar (amount: tolerance 0–255); refine: Select and Mask (amount: edge radius %, refine); invert, deselect; mask: the mask of layers (ids); fill: a color on a new layer (a path when outlines); delete: from a Pixels layer (ids); copy: to a new Pixels layer, from what shows or one layer (ids).',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -172,6 +264,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
           action: z
             .enum([
               'feather',
+              ...CHANGES,
               'invert',
               'deselect',
               'mask',
@@ -184,9 +277,21 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
           amount: z
             .number()
             .min(0)
-            .max(50)
+            .max(255)
             .nullable()
-            .describe('feather: % of the short side.'),
+            .describe('How much, as the action says.'),
+          refine: z
+            .object({
+              smooth: z.number().min(0).max(100),
+              contrast: z.number().min(0).max(100),
+              shift: z
+                .number()
+                .min(-100)
+                .max(100)
+                .describe('Edge in − or out +.'),
+            })
+            .nullable()
+            .describe('refine: smooth, contrast, shift edge.'),
           color: z
             .string()
             .regex(/^#[0-9a-fA-F]{6}$/)
@@ -194,7 +299,7 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             .describe('fill: #rrggbb.'),
         })
         .describe('The action, and what it needs.'),
-      run: async ({ photoId, action, ids, amount, color }, context) => {
+      run: async ({ photoId, action, ids, amount, color, refine }, context) => {
         const { photo } = photoOf(deps, context, photoId);
         const { document } = photo;
         const ports = deps.ports(context, photo.id);
@@ -204,6 +309,18 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             return edit(context, photo.id, (now) =>
               featherArea(now, amount ?? nothing()),
             );
+          case 'expand':
+          case 'contract':
+          case 'border':
+          case 'smooth':
+          case 'grow':
+          case 'similar':
+          case 'refine': {
+            const change = changeOf(action, amount, refine);
+            return edit(context, photo.id, (now) =>
+              now.area ? modifyArea(now, change) : nothing(),
+            );
+          }
           case 'invert':
             return edit(context, photo.id, invertArea);
           case 'deselect':

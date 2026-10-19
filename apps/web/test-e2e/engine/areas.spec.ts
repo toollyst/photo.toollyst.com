@@ -67,6 +67,9 @@ const select = (page: Page, args: Record<string, unknown>) =>
       tolerance: null,
       contiguous: null,
       layerId: null,
+      range: null,
+      colors: null,
+      strokes: null,
       ...args,
     },
     'auto',
@@ -76,7 +79,14 @@ const use = (page: Page, args: Record<string, unknown>) =>
   callTool(
     page,
     'selection',
-    { photoId: null, ids: null, amount: null, color: null, ...args },
+    {
+      photoId: null,
+      ids: null,
+      amount: null,
+      color: null,
+      refine: null,
+      ...args,
+    },
     'auto',
   );
 
@@ -319,4 +329,121 @@ test('delete and copy work on pixels inside the selection, and undo brings them 
   await callTool(page, 'undo', { photoId: null, redo: false }, 'auto');
   const [back] = await colorsAt(page, [[0.25, 0.5]]);
   expect(near(back, RED)).toBe(true);
+});
+
+test('color range selects the sampled color and a family, softly', async ({
+  page,
+}) => {
+  await canvas(page);
+  await shape(page, {
+    shape: 'rect',
+    fill: '#d02020',
+    placement: box(0, 0, 0.5, 1),
+  });
+  await shape(page, {
+    shape: 'rect',
+    fill: '#2040d0',
+    placement: box(0.5, 0, 0.5, 1),
+  });
+  await select(page, { kind: 'range', colors: ['#d02020'] });
+  await use(page, { action: 'fill', color: '#00ff00' });
+  const [left, right] = await colorsAt(page, [
+    [0.25, 0.5],
+    [0.75, 0.5],
+  ]);
+  expect(near(left, GREEN)).toBe(true);
+  expect(near(right, [32, 64, 208])).toBe(true);
+  // The blues family takes the right half.
+  await select(page, { kind: 'range', range: 'blues' });
+  await use(page, { action: 'fill', color: '#ffffff' });
+  const [, blue] = await colorsAt(page, [
+    [0.25, 0.5],
+    [0.75, 0.5],
+  ]);
+  expect(near(blue, WHITE)).toBe(true);
+});
+
+test('expand, contract and border change the selection before it is used', async ({
+  page,
+}) => {
+  await canvas(page);
+  await select(page, { kind: 'rect', xy: [0.3, 0.3, 0.4, 0.4] });
+  // 300 px short side: 5 % is 15 px.
+  await use(page, { action: 'expand', amount: 5 });
+  await use(page, { action: 'fill', color: '#ff0000' });
+  const [grown, far] = await colorsAt(page, [
+    [0.275, 0.5],
+    [0.2, 0.5],
+  ]);
+  expect(near(grown, RED)).toBe(true);
+  expect(near(far, WHITE)).toBe(true);
+
+  await select(page, { kind: 'rect', xy: [0.3, 0.3, 0.4, 0.4] });
+  await use(page, { action: 'border', amount: 4 });
+  await use(page, { action: 'fill', color: '#0000ff' });
+  const [edge, middle] = await colorsAt(page, [
+    [0.3, 0.5],
+    [0.5, 0.5],
+  ]);
+  expect(near(edge, BLUE)).toBe(true);
+  expect(near(middle, RED)).toBe(true);
+});
+
+test('quick selection runs to the edge of what was brushed, and a painted selection fills where painted', async ({
+  page,
+}) => {
+  await canvas(page);
+  await shape(page, {
+    shape: 'ellipse',
+    fill: '#202020',
+    placement: box(0.3, 0.2, 0.4, 0.6),
+  });
+  await select(page, {
+    kind: 'quick',
+    strokes: [{ points: [0.48, 0.5, 0.52, 0.5], size: 3, erase: null }],
+  });
+  await use(page, { action: 'fill', color: '#ff0000' });
+  const [inside, outside] = await colorsAt(page, [
+    [0.5, 0.25],
+    [0.1, 0.1],
+  ]);
+  expect(near(inside, RED)).toBe(true);
+  expect(near(outside, WHITE)).toBe(true);
+
+  await select(page, {
+    kind: 'paint',
+    strokes: [{ points: [0.05, 0.9, 0.25, 0.9], size: 6, erase: null }],
+  });
+  await use(page, { action: 'fill', color: '#00ff00' });
+  const [painted, not] = await colorsAt(page, [
+    [0.15, 0.9],
+    [0.15, 0.7],
+  ]);
+  expect(near(painted, GREEN)).toBe(true);
+  expect(near(not, WHITE)).toBe(true);
+});
+
+test('grow takes in joined pixels of the same color, and refine keeps the inside', async ({
+  page,
+}) => {
+  await canvas(page);
+  await shape(page, {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0, 0, 0.5, 1),
+  });
+  await select(page, { kind: 'rect', xy: [0.1, 0.1, 0.1, 0.1] });
+  await use(page, { action: 'grow', amount: 10 });
+  await use(page, {
+    action: 'refine',
+    amount: 1,
+    refine: { smooth: 0, contrast: 50, shift: 0 },
+  });
+  await use(page, { action: 'fill', color: '#0000ff' });
+  const [grown, beyond] = await colorsAt(page, [
+    [0.4, 0.9],
+    [0.6, 0.5],
+  ]);
+  expect(near(grown, BLUE)).toBe(true);
+  expect(near(beyond, WHITE)).toBe(true);
 });

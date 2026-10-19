@@ -334,7 +334,7 @@ export function describeDiff(
   };
 }
 
-/** The selection as get_photo says it: its shapes in order, soft edge, inversion. */
+/** The selection as get_photo says it: its shapes in order, changes, soft edge, inversion. */
 export function describeArea(area: Area): JsonObject {
   const said = ({ op, shape }: Area['parts'][number]) => {
     const what = shape.kind === 'area' ? 'earlier selection' : shape.kind;
@@ -342,6 +342,9 @@ export function describeArea(area: Area): JsonObject {
   };
   return {
     shapes: area.parts.map(said).join(', '),
+    ...(area.modify?.length
+      ? { changed: area.modify.map((change) => change.kind).join(', ') }
+      : {}),
     ...(area.feather ? { feather: area.feather } : {}),
     ...(area.invert ? { inverted: true } : {}),
   };

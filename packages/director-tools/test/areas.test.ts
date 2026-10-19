@@ -1,3 +1,4 @@
+import type { JsonObject } from '@photo/director-mcp';
 import { BITMAP_TOOL, BOARD_TOOL } from '@photo/doc';
 import { describe, expect, test } from 'vitest';
 
@@ -10,9 +11,18 @@ const SELECT = {
   tolerance: null,
   contiguous: null,
   layerId: null,
+  range: null,
+  colors: null,
+  strokes: null,
 };
 
-const USE = { photoId: null, ids: null, amount: null, color: null };
+const USE = {
+  photoId: null,
+  ids: null,
+  amount: null,
+  color: null,
+  refine: null,
+};
 
 const documentOf = (window: MemoryWindow, photoId = 'beach.jpg') =>
   window.drafts.get(photoId) ?? window.committed.get(photoId);
@@ -33,6 +43,50 @@ async function setUp(mode: 'propose' | 'auto' = 'auto') {
 }
 
 describe('selecting an area', () => {
+  test('selects by color range, focus, quick brush and paint, and changes it as a whole', async () => {
+    const { call } = await setUp();
+    const stroke = { points: [0.2, 0.2, 0.4, 0.4], size: 4, erase: null };
+    const kinds: [string, JsonObject][] = [
+      ['range', { range: 'skin' }],
+      ['focus', { tolerance: 60 }],
+      ['quick', { strokes: [stroke] }],
+      ['paint', { strokes: [stroke] }],
+    ];
+    for (const [kind, extra] of kinds) {
+      const made = await call('select_area', {
+        ...SELECT,
+        ...extra,
+        kind,
+        how: 'replace',
+      });
+      expect(made.data).toMatchObject({ area: { shapes: kind } });
+    }
+    await expect(
+      call('select_area', { ...SELECT, kind: 'quick', how: 'replace' }),
+    ).rejects.toThrow('needs strokes');
+    await call('select_area', {
+      ...SELECT,
+      kind: 'range',
+      how: 'replace',
+      colors: ['#ff0000'],
+    });
+    await call('selection', { ...USE, action: 'expand', amount: 2 });
+    await call('selection', { ...USE, action: 'grow', amount: 20 });
+    const refined = await call('selection', {
+      ...USE,
+      action: 'refine',
+      amount: 1,
+      refine: { smooth: 10, contrast: 20, shift: 0 },
+    });
+    expect(refined.data.area).toEqual({
+      shapes: 'range',
+      changed: 'expand, grow, refine',
+    });
+    await expect(
+      call('selection', { ...USE, action: 'contract' }),
+    ).rejects.toThrow('amount');
+  });
+
   test('makes, combines and changes the selection, which get_photo shows', async () => {
     const { window, call } = await setUp();
     const made = await call('select_area', {
