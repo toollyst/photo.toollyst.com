@@ -1,0 +1,224 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  DEFAULT_EXPORT,
+  EXPORT_PRESETS,
+  exportExtension,
+  exportedInfo,
+  exportFileName,
+  exportSize,
+  exportSteps,
+  NO_INFO,
+  normalizeExportSettings,
+  watermarkBox,
+} from '../src';
+
+const settings = (value: unknown) => normalizeExportSettings(value);
+const WIDE = { width: 6000, height: 4000 };
+const TALL = { width: 4000, height: 6000 };
+
+describe('export settings', () => {
+  it('makes partial settings whole and keeps numbers in range', () => {
+    const made = settings({
+      format: 'webp',
+      quality: 300,
+      size: { fit: 'long', long: 1200, unit: 'feet' },
+      sharpen: { for: 'screen' },
+      naming: { template: '  ', start: -5 },
+      bogus: true,
+    });
+    expect(made.format).toBe('webp');
+    expect(made.quality).toBe(100);
+    expect(made.size).toMatchObject({ fit: 'long', long: 1200, unit: 'px' });
+    expect(made.sharpen).toEqual({ for: 'screen', amount: 'standard' });
+    expect(made.naming).toEqual({
+      template: '{name}',
+      start: 0,
+      extension: 'lower',
+    });
+    expect(settings({ format: 'gif' }).format).toBe(DEFAULT_EXPORT.format);
+    // A preset read back the same.
+    for (const preset of EXPORT_PRESETS) {
+      expect(normalizeExportSettings(preset.settings)).toEqual(preset.settings);
+    }
+  });
+
+  it('sizes each photo its own way round, never larger unless asked', () => {
+    const long = settings({ size: { fit: 'long', long: 1200 } });
+    expect(exportSize(long, WIDE)).toEqual({ width: 1200, height: 800 });
+    expect(exportSize(long, TALL)).toEqual({ width: 800, height: 1200 });
+    const short = settings({ size: { fit: 'short', short: 1000 } });
+    expect(exportSize(short, WIDE)).toEqual({ width: 1500, height: 1000 });
+    // Width & height: inside the box as it stands.
+    const box = settings({ size: { fit: 'box', width: 1080, height: 1350 } });
+    expect(exportSize(box, WIDE)).toEqual({ width: 1080, height: 720 });
+    expect(exportSize(box, TALL)).toEqual({ width: 900, height: 1350 });
+    // Dimensions: either way round.
+    const dims = settings({
+      size: { fit: 'dimensions', long: 1500, short: 1000 },
+    });
+    expect(exportSize(dims, TALL)).toEqual({ width: 1000, height: 1500 });
+    const mp = settings({ size: { fit: 'megapixels', megapixels: 6 } });
+    const six = exportSize(mp, WIDE);
+    expect(six.width * six.height).toBeCloseTo(6e6, -4);
+    const half = settings({ size: { fit: 'percent', percent: 50 } });
+    expect(exportSize(half, WIDE)).toEqual({ width: 3000, height: 2000 });
+    const bigger = settings({ size: { fit: 'long', long: 9000 } });
+    expect(exportSize(bigger, WIDE)).toEqual(WIDE);
+    const grow = settings({ size: { fit: 'long', long: 9000, enlarge: true } });
+    expect(exportSize(grow, WIDE)).toEqual({ width: 9000, height: 6000 });
+  });
+
+  it('reads inches and centimetres at the resolution', () => {
+    const print = settings({
+      ppi: 300,
+      size: { fit: 'long', long: 10, unit: 'in' },
+    });
+    expect(exportSize(print, WIDE)).toEqual({ width: 3000, height: 2000 });
+    const cm = settings({
+      ppi: 254,
+      size: { fit: 'short', short: 10, unit: 'cm' },
+    });
+    expect(exportSize(cm, WIDE).height).toBe(1000);
+  });
+
+  it('becomes the layers the engine runs: size, sharpening, watermark, file', () => {
+    const steps = exportSteps(
+      settings({
+        format: 'jpeg',
+        quality: 80,
+        limitKB: 300,
+        size: { fit: 'long', long: 1200 },
+        sharpen: { for: 'screen', amount: 'high' },
+        watermark: { text: '© Ana', anchor: 'bottom-left', opacity: 50 },
+      }),
+      WIDE,
+    );
+    expect(steps.map((step) => step.toolId)).toEqual([
+      'layer:resize',
+      'layer:sharpen',
+      'layer:text',
+      'layer:encode',
+    ]);
+    expect(steps[0].values).toMatchObject({
+      mode: 'exact',
+      width: 1200,
+      height: 800,
+    });
+    expect(steps[2].values).toMatchObject({
+      text: '© Ana',
+      position: 'bottom-left',
+      opacity: 50,
+    });
+    expect(steps[3].values).toMatchObject({
+      format: 'image/jpeg',
+      mode: 'size',
+      targetKB: 300,
+    });
+    // Full size, no sharpening, no mark: only the file.
+    const plain = exportSteps(settings({ format: 'png', limitKB: 100 }), WIDE);
+    expect(plain).toEqual([
+      {
+        toolId: 'layer:encode',
+        values: { mode: 'quality', format: 'image/png', quality: 92 },
+      },
+    ]);
+    // Same as the photo chose.
+    const own = exportSteps(settings({ format: 'keep' }), WIDE, {
+      own: { format: 'image/webp', quality: 60 },
+    });
+    expect(own[0].values).toMatchObject({ format: 'image/webp', quality: 60 });
+  });
+
+  it('sharpens for paper by its resolution, matte more than glossy', () => {
+    const at = (medium: string, ppi: number) =>
+      exportSteps(settings({ ppi, sharpen: { for: medium } }), WIDE).find(
+        (step) => step.toolId === 'layer:sharpen',
+      )?.values;
+    expect(Number(at('matte', 300)?.amount)).toBeGreaterThan(
+      Number(at('glossy', 300)?.amount),
+    );
+    expect(Number(at('glossy', 600)?.radius)).toBeGreaterThan(
+      Number(at('glossy', 300)?.radius),
+    );
+  });
+
+  it('places a picture watermark in its corner, its shape kept', () => {
+    const mark = settings({
+      watermark: { picture: 'logo', size: 20, inset: 5, anchor: 'top-right' },
+    }).watermark;
+    if (!mark) throw new Error('no watermark');
+    expect(mark.text).toBeNull();
+    const box = watermarkBox(mark, { width: 1000, height: 500 }, 2);
+    // 200 px wide, 100 tall, 25 px (5 % of 500) from the top and right.
+    expect(box.width).toBeCloseTo(0.2);
+    expect(box.height).toBeCloseTo(0.2);
+    expect(box.x).toBeCloseTo(1 - 0.025 - 0.2);
+    expect(box.y).toBeCloseTo(0.05);
+    const steps = exportSteps(settings({ watermark: mark }), WIDE, {
+      pictureAspect: 2,
+    });
+    expect(steps[0]).toMatchObject({
+      toolId: 'layer:image',
+      values: { photos: ['logo'] },
+    });
+    expect(settings({ watermark: { text: '  ' } }).watermark).toBeNull();
+  });
+
+  it('names files from the template, safe for any system', () => {
+    const facts = {
+      name: 'IMG_0042',
+      info: { ...NO_INFO, title: 'Harbour: dusk', rating: 4 },
+      file: { taken: '2026-09-29T18:35:12', camera: 'FUJIFILM X-T5' },
+      width: 1200,
+      height: 800,
+      today: '2026-10-20',
+    };
+    const naming = {
+      template: '{taken}_{title}_{n:3}',
+      start: 7,
+      extension: 'lower',
+    } as const;
+    expect(exportFileName(naming, facts, 0)).toBe(
+      '2026-09-29_Harbour- dusk_007',
+    );
+    expect(exportFileName(naming, facts, 5)).toBe(
+      '2026-09-29_Harbour- dusk_012',
+    );
+    expect(
+      exportFileName(
+        { ...naming, template: '{name}-{width}x{height}-{rating}★-{what}' },
+        facts,
+        0,
+      ),
+    ).toBe('IMG_0042-1200x800-4★-{what}');
+    expect(
+      exportFileName(
+        { ...naming, template: '{title}' },
+        { ...facts, info: NO_INFO },
+        0,
+      ),
+    ).toBe('IMG_0042');
+    expect(exportExtension('jpg', { ...naming, extension: 'upper' })).toBe(
+      'JPG',
+    );
+  });
+
+  it('carries what the person wrote as asked', () => {
+    const info = {
+      ...NO_INFO,
+      title: 'Harbour',
+      keywords: ['sea'],
+      creator: 'Ana',
+      copyright: '© Ana',
+    };
+    expect(exportedInfo(info, 'none')).toBeUndefined();
+    expect(exportedInfo(info, 'all')).toEqual(info);
+    expect(exportedInfo(info, 'copyright')).toMatchObject({
+      title: null,
+      keywords: [],
+      creator: 'Ana',
+      copyright: '© Ana',
+    });
+  });
+});

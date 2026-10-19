@@ -1,0 +1,572 @@
+import { ANCHOR_OPTIONS, type FormValues, toPixels } from '@photo/engine';
+
+import type { FileMetadata, PhotoInfo } from './library';
+
+/*
+ * Lightroom's Export dialog as settings: the file (format, quality, a size
+ * limit), its size (a box, the long or short edge, megapixels, a share; in
+ * pixels, inches or centimetres at a resolution), output sharpening for
+ * screen or paper, which of what the person wrote goes in the file, a
+ * watermark (text, or another open photo such as a logo), and how the
+ * files are named. They become the engine's layers run on a photo's
+ * finished picture (`exportSteps`), so a preset gives every photo the same
+ * treatment while each keeps its own shape. Pure: the editor runs the
+ * layers, names the files and saves them.
+ */
+
+export type ExportFormat = 'keep' | 'jpeg' | 'png' | 'webp' | 'avif' | 'tiff';
+
+/** How the size is chosen, as Lightroom's Image Sizing. */
+export type ExportFit =
+  | 'none'
+  /** Inside `width` × `height`. */
+  | 'box'
+  /** Inside `long` × `short`, either way round. */
+  | 'dimensions'
+  | 'long'
+  | 'short'
+  | 'megapixels'
+  | 'percent';
+
+export type ExportUnit = 'px' | 'in' | 'cm' | 'mm';
+
+export type ExportSize = {
+  fit: ExportFit;
+  width: number;
+  height: number;
+  long: number;
+  short: number;
+  megapixels: number;
+  percent: number;
+  /** What `width`, `height`, `long` and `short` are in; at `ppi`. */
+  unit: ExportUnit;
+  /** Whether a photo smaller than the size grows to it. */
+  enlarge: boolean;
+};
+
+export type SharpenFor = 'none' | 'screen' | 'matte' | 'glossy';
+export type SharpenAmount = 'low' | 'standard' | 'high';
+
+/** Which of what the person wrote goes in the file; the camera and place never do. */
+export type ExportMetadata = 'none' | 'copyright' | 'all';
+
+export type Anchor = (typeof ANCHOR_OPTIONS)[number]['value'];
+
+export type Watermark = {
+  /** Text, or `picture`: an open photo (a logo) placed as it is. */
+  text: string | null;
+  picture: string | null;
+  font: string;
+  color: string;
+  shadow: boolean;
+  /** 0–100. */
+  opacity: number;
+  /**
+   * Text: its height, as a share of the shorter side (1–40). A picture:
+   * its width, as a share of the photo's (1–100).
+   */
+  size: number;
+  anchor: Anchor;
+  /** From the edge, as a share of the shorter side (0–25). */
+  inset: number;
+};
+
+export type ExportNaming = {
+  /**
+   * Tokens: {name} {n} ({n:3} zero-padded to 3) {date} (today) {taken}
+   * {title} {rating} {camera} {width} {height}; anything else as written.
+   */
+  template: string;
+  /** The first {n}. */
+  start: number;
+  extension: 'lower' | 'upper';
+};
+
+export type ExportSettings = {
+  format: ExportFormat;
+  /** 1–100, for JPEG, WebP and AVIF. */
+  quality: number;
+  /** Keep files at or under this many KB (lossy formats); null for no limit. */
+  limitKB: number | null;
+  size: ExportSize;
+  /** Pixels an inch: written in the file, and what inches and cm are at. */
+  ppi: number;
+  sharpen: { for: SharpenFor; amount: SharpenAmount };
+  metadata: ExportMetadata;
+  watermark: Watermark | null;
+  naming: ExportNaming;
+};
+
+export const DEFAULT_WATERMARK: Watermark = {
+  text: '©',
+  picture: null,
+  font: 'sans',
+  color: '#ffffff',
+  shadow: true,
+  opacity: 70,
+  size: 4,
+  anchor: 'bottom-right',
+  inset: 3,
+};
+
+export const DEFAULT_EXPORT: ExportSettings = {
+  format: 'jpeg',
+  quality: 92,
+  limitKB: null,
+  size: {
+    fit: 'none',
+    width: 2048,
+    height: 2048,
+    long: 2048,
+    short: 1080,
+    megapixels: 12,
+    percent: 100,
+    unit: 'px',
+    enlarge: false,
+  },
+  ppi: 72,
+  sharpen: { for: 'none', amount: 'standard' },
+  metadata: 'all',
+  watermark: null,
+  naming: { template: '{name}', start: 1, extension: 'lower' },
+};
+
+export type ExportPreset = { name: string; settings: ExportSettings };
+
+const preset = (
+  name: string,
+  change: Partial<Omit<ExportSettings, 'size' | 'sharpen'>> & {
+    size?: Partial<ExportSize>;
+    sharpen?: ExportSettings['sharpen'];
+  },
+): ExportPreset => ({
+  name,
+  settings: {
+    ...DEFAULT_EXPORT,
+    ...change,
+    size: { ...DEFAULT_EXPORT.size, ...change.size },
+    sharpen: change.sharpen ?? DEFAULT_EXPORT.sharpen,
+  },
+});
+
+/** The presets that come with the app; the person's own go after them. */
+export const EXPORT_PRESETS: readonly ExportPreset[] = [
+  preset('Full size JPEG', {}),
+  preset('For email', {
+    quality: 70,
+    size: { fit: 'long', long: 1200 },
+    sharpen: { for: 'screen', amount: 'standard' },
+    metadata: 'copyright',
+  }),
+  preset('For the web', {
+    quality: 80,
+    size: { fit: 'long', long: 2048 },
+    sharpen: { for: 'screen', amount: 'standard' },
+    metadata: 'copyright',
+  }),
+  preset('Instagram', {
+    quality: 90,
+    size: { fit: 'box', width: 1080, height: 1350 },
+    sharpen: { for: 'screen', amount: 'standard' },
+    metadata: 'copyright',
+  }),
+  preset('For print', {
+    format: 'tiff',
+    ppi: 300,
+    sharpen: { for: 'glossy', amount: 'standard' },
+  }),
+];
+
+const FORMATS: readonly ExportFormat[] = [
+  'keep',
+  'jpeg',
+  'png',
+  'webp',
+  'avif',
+  'tiff',
+];
+const FITS: readonly ExportFit[] = [
+  'none',
+  'box',
+  'dimensions',
+  'long',
+  'short',
+  'megapixels',
+  'percent',
+];
+const UNITS: readonly ExportUnit[] = ['px', 'in', 'cm', 'mm'];
+const SHARPEN_FOR: readonly SharpenFor[] = [
+  'none',
+  'screen',
+  'matte',
+  'glossy',
+];
+const AMOUNTS: readonly SharpenAmount[] = ['low', 'standard', 'high'];
+const METADATA: readonly ExportMetadata[] = ['none', 'copyright', 'all'];
+const ANCHORS = ANCHOR_OPTIONS.map((option) => option.value);
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const oneOf = <T>(list: readonly T[], value: unknown, fallback: T): T =>
+  list.includes(value as T) ? (value as T) : fallback;
+
+const num = (value: unknown, fallback: number, min: number, max: number) =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(max, Math.max(min, value))
+    : fallback;
+
+const text = (value: unknown, fallback: string | null, max: number) =>
+  typeof value === 'string' ? value.slice(0, max) : fallback;
+
+/** The largest side a size may ask for, in pixels. */
+const MAX_SIDE = 16384;
+
+function sizeOf(value: unknown, base: ExportSize): ExportSize {
+  const given = isObject(value) ? value : {};
+  const unit = oneOf(UNITS, given.unit, base.unit);
+  const max = unit === 'px' ? MAX_SIDE : 1000;
+  return {
+    fit: oneOf(FITS, given.fit, base.fit),
+    width: num(given.width, base.width, 0.01, max),
+    height: num(given.height, base.height, 0.01, max),
+    long: num(given.long, base.long, 0.01, max),
+    short: num(given.short, base.short, 0.01, max),
+    megapixels: num(given.megapixels, base.megapixels, 0.01, 250),
+    percent: num(given.percent, base.percent, 1, 400),
+    unit,
+    enlarge: typeof given.enlarge === 'boolean' ? given.enlarge : base.enlarge,
+  };
+}
+
+function watermarkOf(value: unknown, base: Watermark | null): Watermark | null {
+  if (value === null) return null;
+  if (!isObject(value)) return base;
+  const from = base ?? DEFAULT_WATERMARK;
+  const picture = text(value.picture, from.picture, 200) || null;
+  const words = text(value.text, from.text, 120)?.trim() || null;
+  if (!picture && !words) return null;
+  return {
+    text: picture ? null : words,
+    picture,
+    font: text(value.font, from.font, 80) || from.font,
+    color: text(value.color, from.color, 32) || from.color,
+    shadow: typeof value.shadow === 'boolean' ? value.shadow : from.shadow,
+    opacity: num(value.opacity, from.opacity, 0, 100),
+    size: num(value.size, from.size, 1, picture ? 100 : 40),
+    anchor: oneOf(ANCHORS, value.anchor, from.anchor),
+    inset: num(value.inset, from.inset, 0, 25),
+  };
+}
+
+/**
+ * Settings as given (a preset read back, an agent's partial ones) made
+ * whole on top of `base`: unknown values fall back, numbers are kept in
+ * range. A watermark of null is none.
+ */
+export function normalizeExportSettings(
+  value: unknown,
+  base: ExportSettings = DEFAULT_EXPORT,
+): ExportSettings {
+  const given = isObject(value) ? value : {};
+  const sharpen = isObject(given.sharpen) ? given.sharpen : {};
+  const naming = isObject(given.naming) ? given.naming : {};
+  return {
+    format: oneOf(FORMATS, given.format, base.format),
+    quality: Math.round(num(given.quality, base.quality, 1, 100)),
+    limitKB:
+      given.limitKB === null
+        ? null
+        : given.limitKB === undefined
+          ? base.limitKB
+          : Math.round(num(given.limitKB, base.limitKB ?? 500, 5, 50000)),
+    size: sizeOf(given.size, base.size),
+    ppi: Math.round(num(given.ppi, base.ppi, 1, 2400)),
+    sharpen: {
+      for: oneOf(SHARPEN_FOR, sharpen.for, base.sharpen.for),
+      amount: oneOf(AMOUNTS, sharpen.amount, base.sharpen.amount),
+    },
+    metadata: oneOf(METADATA, given.metadata, base.metadata),
+    watermark:
+      'watermark' in given
+        ? watermarkOf(given.watermark, base.watermark)
+        : base.watermark,
+    naming: {
+      template:
+        text(naming.template, base.naming.template, 200)?.trim() ||
+        base.naming.template,
+      start: Math.round(num(naming.start, base.naming.start, 0, 1_000_000)),
+      extension: oneOf<ExportNaming['extension']>(
+        ['lower', 'upper'],
+        naming.extension,
+        base.naming.extension,
+      ),
+    },
+  };
+}
+
+type Size = { width: number; height: number };
+
+/**
+ * The size a photo of `photo` pixels exports at: as asked, the photo's
+ * shape kept, never larger unless `enlarge`.
+ */
+export function exportSize(settings: ExportSettings, photo: Size): Size {
+  const { size, ppi } = settings;
+  const px = (value: number) => toPixels(value, size.unit, ppi) ?? value;
+  const { width, height } = photo;
+  const long = Math.max(width, height);
+  const short = Math.min(width, height);
+  let scale = 1;
+  switch (size.fit) {
+    case 'none':
+      return photo;
+    case 'box':
+      scale = Math.min(px(size.width) / width, px(size.height) / height);
+      break;
+    case 'dimensions': {
+      const [a, b] = [px(size.long), px(size.short)];
+      scale = Math.min(Math.max(a, b) / long, Math.min(a, b) / short);
+      break;
+    }
+    case 'long':
+      scale = px(size.long) / long;
+      break;
+    case 'short':
+      scale = px(size.short) / short;
+      break;
+    case 'megapixels':
+      scale = Math.sqrt((size.megapixels * 1e6) / (width * height));
+      break;
+    case 'percent':
+      scale = size.percent / 100;
+      break;
+  }
+  if (!size.enlarge) scale = Math.min(1, scale);
+  scale = Math.min(scale, MAX_SIDE / long);
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}
+
+/** Output sharpening, as Lightroom's: for a screen at its pixels, for paper at its resolution. */
+function sharpening(
+  settings: ExportSettings,
+): { amount: number; radius: number; threshold: number } | null {
+  const { for: medium, amount } = settings.sharpen;
+  if (medium === 'none') return null;
+  const level = AMOUNTS.indexOf(amount);
+  if (medium === 'screen') {
+    return {
+      amount: [35, 60, 90][level],
+      radius: 0.5,
+      threshold: 2,
+    };
+  }
+  // A print's dots: the radius grows with the resolution, matte paper
+  // softens more than glossy.
+  const radius = Math.min(3, Math.max(0.5, settings.ppi / 300));
+  return {
+    amount: (medium === 'matte' ? [80, 120, 160] : [55, 85, 115])[level],
+    radius: Math.round(radius * 10) / 10,
+    threshold: 2,
+  };
+}
+
+const MIME: Record<Exclude<ExportFormat, 'keep'>, string> = {
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  avif: 'image/avif',
+  tiff: 'image/tiff',
+};
+
+/** A layer run on the finished picture: its tool and the values that differ. */
+export type ExportStep = { toolId: string; values: FormValues };
+
+/** Where a picture watermark goes: its box on the exported picture, 0–1. */
+export function watermarkBox(
+  mark: Watermark,
+  out: Size,
+  pictureAspect: number,
+): { x: number; y: number; width: number; height: number; rotation: 0 } {
+  const width = Math.min(1, mark.size / 100);
+  const height = Math.min(
+    1,
+    (width * out.width) / Math.max(1e-6, pictureAspect) / out.height,
+  );
+  const short = Math.min(out.width, out.height);
+  const insetX = ((mark.inset / 100) * short) / out.width;
+  const insetY = ((mark.inset / 100) * short) / out.height;
+  const [row, column] = anchorCell(mark.anchor);
+  const along = (cell: number, inset: number, size: number) =>
+    cell === 0 ? inset : cell === 2 ? 1 - inset - size : (1 - size) / 2;
+  return {
+    x: along(column, insetX, width),
+    y: along(row, insetY, height),
+    width,
+    height,
+    rotation: 0,
+  };
+}
+
+/** The row and column (0–2) of an anchor. */
+function anchorCell(anchor: Anchor): [number, number] {
+  const index = ANCHORS.indexOf(anchor);
+  return [Math.floor(index / 3), index % 3];
+}
+
+/**
+ * The layers that make a photo's export from its finished picture, in the
+ * order the engine runs them: the size, output sharpening, the watermark,
+ * then the file. `own` is the file the photo's layers chose (for format
+ * `keep`); `pictureAspect` is a picture watermark's width over height.
+ */
+export function exportSteps(
+  settings: ExportSettings,
+  photo: Size,
+  {
+    own = null,
+    pictureAspect = 1,
+  }: { own?: FormValues | null; pictureAspect?: number } = {},
+): ExportStep[] {
+  const steps: ExportStep[] = [];
+  const out = exportSize(settings, photo);
+  if (out.width !== photo.width || out.height !== photo.height) {
+    steps.push({
+      toolId: 'layer:resize',
+      values: {
+        mode: 'exact',
+        width: out.width,
+        height: out.height,
+        fill: 'stretch',
+        enlarge: true,
+      },
+    });
+  }
+  const sharpen = sharpening(settings);
+  if (sharpen) steps.push({ toolId: 'layer:sharpen', values: sharpen });
+  const mark = settings.watermark;
+  if (mark?.picture) {
+    steps.push({
+      toolId: 'layer:image',
+      values: {
+        photos: [mark.picture],
+        placement: watermarkBox(mark, out, pictureAspect),
+        fit: 'contain',
+        opacity: mark.opacity,
+      },
+    });
+  } else if (mark?.text) {
+    steps.push({
+      toolId: 'layer:text',
+      values: {
+        text: mark.text,
+        font: mark.font,
+        weight: 400,
+        color: mark.color,
+        shadow: mark.shadow,
+        position: mark.anchor,
+        size: mark.size,
+        margin: mark.inset,
+        opacity: mark.opacity,
+      },
+    });
+  }
+  const lossy = settings.format !== 'png' && settings.format !== 'tiff';
+  const file: FormValues =
+    settings.format === 'keep'
+      ? {
+          mode: 'quality',
+          ...(own ?? { format: 'image/jpeg', quality: settings.quality }),
+        }
+      : {
+          mode: 'quality',
+          format: MIME[settings.format],
+          quality: settings.quality,
+        };
+  steps.push({
+    toolId: 'layer:encode',
+    values:
+      settings.limitKB !== null && lossy
+        ? { ...file, mode: 'size', targetKB: settings.limitKB, shrink: true }
+        : file,
+  });
+  return steps;
+}
+
+/** What goes in the file of what the person wrote, for `metadata`. */
+export function exportedInfo(
+  info: PhotoInfo | undefined,
+  metadata: ExportMetadata,
+): PhotoInfo | undefined {
+  if (!info || metadata === 'none') return undefined;
+  if (metadata === 'all') return info;
+  return {
+    ...info,
+    keywords: [],
+    title: null,
+    caption: null,
+  };
+}
+
+/** What a file's name can be made of. */
+export type NameFacts = {
+  /** The photo's name, without its extension. */
+  name: string;
+  info?: PhotoInfo;
+  file?: FileMetadata | null;
+  width: number;
+  height: number;
+  /** Today, as YYYY-MM-DD. */
+  today: string;
+};
+
+/** Characters no system takes in a file name. */
+const UNSAFE = /[/\\:*?"<>|]+/g;
+
+/** The name without control characters, which no file name takes either. */
+const printable = (name: string) =>
+  [...name].filter((char) => char.charCodeAt(0) >= 0x20).join('');
+
+/**
+ * A file's name (without its extension) from the template: the `index`th
+ * file (from 0) of the export. Empty tokens drop out; what is left is made
+ * safe for any system, and is the photo's name when nothing is.
+ */
+export function exportFileName(
+  naming: ExportNaming,
+  facts: NameFacts,
+  index: number,
+): string {
+  const values: Record<string, string> = {
+    name: facts.name,
+    date: facts.today,
+    taken: facts.file?.taken?.slice(0, 10) ?? '',
+    title: facts.info?.title ?? '',
+    rating: facts.info?.rating ? String(facts.info.rating) : '',
+    camera: facts.file?.camera ?? '',
+    width: String(facts.width),
+    height: String(facts.height),
+  };
+  const made = naming.template.replace(
+    /\{(\w+)(?::(\d{1,2}))?\}/g,
+    (whole, token: string, pad?: string) => {
+      if (token === 'n') {
+        return String(naming.start + index).padStart(Number(pad ?? 0), '0');
+      }
+      return token in values ? values[token] : whole;
+    },
+  );
+  const safe = printable(made)
+    .replace(UNSAFE, '-')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s.-]+|[\s.]+$/g, '')
+    .slice(0, 180);
+  return safe || facts.name.replace(UNSAFE, '-') || 'Photo';
+}
+
+/** A file's extension, in the case asked for. */
+export const exportExtension = (extension: string, naming: ExportNaming) =>
+  naming.extension === 'upper' ? extension.toUpperCase() : extension;
