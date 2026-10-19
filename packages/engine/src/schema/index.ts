@@ -2,11 +2,11 @@ import { CURVE_CHANNELS, normalizeCurve } from '../core/curve';
 import { clamp, clampPlacement, clampRect, FULL_RECT } from '../core/geometry';
 import { LUT_BYTES } from '../core/lut';
 import { type ColorStop, normalizeStops } from '../core/paint-geometry';
+import { MAX_STROKES, normalizeStroke } from '../core/stroke';
 import type {
   Artboard,
   Curve,
   Line,
-  LiquifyMode,
   Lut,
   Placement,
   Rect,
@@ -291,26 +291,7 @@ const isLine = (value: unknown): value is Line =>
     Number.isFinite((value as Record<string, unknown>)[key]),
   );
 
-const isPoint = (value: unknown): value is { x: number; y: number } =>
-  typeof value === 'object' &&
-  value !== null &&
-  Number.isFinite((value as Record<string, unknown>).x) &&
-  Number.isFinite((value as Record<string, unknown>).y);
-
-/** Brush strokes kept per step, and points per stroke. Enough for real masks, bounded for storage. */
-const MAX_STROKES = 300;
-const MAX_POINTS = 4000;
-
 const round4 = (n: number) => Math.round(n * 10000) / 10000;
-
-/** What a liquify stroke can do (`LiquifyMode`). */
-export const LIQUIFY_MODES: readonly LiquifyMode[] = [
-  'push',
-  'bloat',
-  'pucker',
-  'twirl',
-  'restore',
-];
 
 /** The largest artboard side and how far one may sit from the canvas, in pixels. */
 export const MAX_ARTBOARD_SIDE = 16384;
@@ -334,41 +315,6 @@ function normalizeArtboard(value: unknown, index: number): Artboard | null {
     y: place(y),
     width: side(width),
     height: side(height),
-  };
-}
-
-function normalizeStroke(value: unknown): Stroke | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const { erase, size, points, color, soft, from, mode, strength } =
-    value as Record<string, unknown>;
-  if (!Array.isArray(points) || !Number.isFinite(size)) return null;
-  const xy = points
-    .slice(0, MAX_POINTS * 2)
-    .filter((n): n is number => Number.isFinite(n))
-    .map((n) => round4(clamp(n, -0.5, 1.5)));
-  if (xy.length < 2) return null;
-  return {
-    erase: erase === true,
-    size: clamp(size as number, 0.1, 100),
-    points: xy.length % 2 ? xy.slice(0, -1) : xy,
-    ...(typeof color === 'string' && HEX.test(color) ? { color } : {}),
-    ...(Number.isFinite(soft) && (soft as number) > 0
-      ? { soft: clamp(soft as number, 0, 100) }
-      : {}),
-    ...(isPoint(from)
-      ? {
-          from: {
-            x: round4(clamp(from.x, -0.5, 1.5)),
-            y: round4(clamp(from.y, -0.5, 1.5)),
-          },
-        }
-      : {}),
-    ...(LIQUIFY_MODES.includes(mode as LiquifyMode)
-      ? { mode: mode as LiquifyMode }
-      : {}),
-    ...(Number.isFinite(strength)
-      ? { strength: clamp(strength as number, 1, 100) }
-      : {}),
   };
 }
 

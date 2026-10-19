@@ -1,5 +1,6 @@
 import { clamp, clampRect } from './geometry';
-import type { Rect } from './types';
+import { MAX_STROKES, normalizeStroke } from './stroke';
+import type { Rect, Stroke } from './types';
 import { normalizePath, type PathData } from './vector-path';
 
 /*
@@ -42,6 +43,25 @@ export type AreaShape =
   /** Where a layer (a step, or a layer's group id) draws, as it is shown. */
   | { kind: 'layer'; id: string }
   /**
+   * Color Range: softly, pixels near the sampled `colors` (by
+   * `fuzziness`, 0–200), or a family of colors, a band of tones (`low`–
+   * `high`, 0–100, for `luminance`) or skin. In what it looks at.
+   */
+  | ({
+      kind: 'range';
+      select: RangePreset;
+      colors: string[];
+      fuzziness: number;
+      low: number;
+      high: number;
+    } & Sampled)
+  /** Focus Area: what is sharp; `range` 0–100, more takes in softer detail. */
+  | ({ kind: 'focus'; range: number } & Sampled)
+  /** Quick Selection: brushed over, it runs out to the edges of what was brushed. */
+  | ({ kind: 'quick'; strokes: Stroke[] } & Sampled)
+  /** Painted by hand (Quick Mask): strokes that add, or erase where they erase. */
+  | { kind: 'paint'; strokes: Stroke[] }
+  /**
    * An earlier selection, whole, with its own soft edge and inversion: what
    * a shape is added to once the selection was softened or inverted.
    */
@@ -57,6 +77,51 @@ export type Sampled = { from?: string; upTo?: string };
 
 export type AreaPart = { op: AreaOp; shape: AreaShape };
 
+/** Color Range's choices: the sampled colors, a family, tones, or skin. */
+export const RANGE_PRESETS = [
+  'sampled',
+  'reds',
+  'yellows',
+  'greens',
+  'cyans',
+  'blues',
+  'magentas',
+  'highlights',
+  'midtones',
+  'shadows',
+  'luminance',
+  'skin',
+] as const;
+
+export type RangePreset = (typeof RANGE_PRESETS)[number];
+
+/** Select › Modify's changes of the outline, by `amount` (% of the shorter side). */
+export const AREA_RESHAPES = [
+  'expand',
+  'contract',
+  'border',
+  'smooth',
+] as const;
+
+/**
+ * A change of the whole selection so far, in order, before its soft edge:
+ * Select › Modify (expand, contract, border, smooth); Grow and Similar
+ * (pixels joined to it, or anywhere, whose colors are like the selected
+ * ones, within `tolerance` 0–255); Select and Mask's refined edge
+ * (`radius` % of the shorter side, `smooth` and `contrast` 0–100, `shift`
+ * −100–100). Grow, Similar and Refine look at the picture (`Sampled`).
+ */
+export type AreaModify =
+  | { kind: (typeof AREA_RESHAPES)[number]; amount: number }
+  | ({ kind: 'grow' | 'similar'; tolerance: number } & Sampled)
+  | ({
+      kind: 'refine';
+      radius: number;
+      smooth: number;
+      contrast: number;
+      shift: number;
+    } & Sampled);
+
 export type Area = {
   /** In order: the first is usually added to nothing. */
   parts: AreaPart[];
@@ -64,6 +129,8 @@ export type Area = {
   feather: number;
   /** Everything but the shapes. */
   invert: boolean;
+  /** Changes of the shapes together, in order, before the soft edge. */
+  modify?: AreaModify[];
 };
 
 /** Shapes that are outlines, which paper.js can combine into one path. */
@@ -79,6 +146,7 @@ export const VECTOR_AREA_KINDS: readonly AreaShape['kind'][] = [
  * inversion a vector mask keeps as they are.
  */
 export const isVectorArea = (area: Area): boolean =>
+  !area.modify?.length &&
   area.parts.every(({ shape }) =>
     shape.kind === 'area'
       ? shape.area.feather === 0 && isVectorArea(shape.area)
@@ -91,6 +159,10 @@ export const MAX_AREA_PARTS = 40;
 const MAX_AREA_DEPTH = 8;
 export const MAX_AREA_FEATHER = 50;
 export const DEFAULT_TOLERANCE = 32;
+/** Changes kept on one selection, at most. */
+export const MAX_AREA_MODIFY = 20;
+/** The most Modify's changes move an edge, in % of the shorter side. */
+export const MAX_AREA_RESHAPE = 25;
 
 const finite = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
@@ -150,6 +222,40 @@ export function normalizeAreaShape(
       };
     case 'layer':
       return isId(raw.id) ? { kind: 'layer', id: raw.id } : null;
+    case 'range': {
+      const select = RANGE_PRESETS.includes(raw.select as RangePreset)
+        ? (raw.select as RangePreset)
+        : 'sampled';
+      const colors = Array.isArray(raw.colors)
+        ? raw.colors
+            .filter((c): c is string => typeof c === 'string' && HEX.test(c))
+            .slice(0, 16)
+        : [];
+      if (select === 'sampled' && !colors.length) return null;
+      return {
+        kind: 'range',
+        select,
+        colors,
+        fuzziness: clamp(finite(raw.fuzziness) ? raw.fuzziness : 40, 0, 200),
+        low: clamp(finite(raw.low) ? raw.low : 0, 0, 100),
+        high: clamp(finite(raw.high) ? raw.high : 100, 0, 100),
+        ...sampled,
+      };
+    }
+    case 'focus':
+      return {
+        kind: 'focus',
+        range: clamp(finite(raw.range) ? raw.range : 50, 0, 100),
+        ...sampled,
+      };
+    case 'quick':
+    case 'paint': {
+      const strokes = strokesOf(raw.strokes);
+      if (!strokes.length) return null;
+      return raw.kind === 'quick'
+        ? { kind: 'quick', strokes, ...sampled }
+        : { kind: 'paint', strokes };
+    }
     case 'area': {
       if (depth >= MAX_AREA_DEPTH) return null;
       const area = normalizeArea(raw.area, depth + 1);
@@ -160,10 +266,59 @@ export function normalizeAreaShape(
   }
 }
 
+const HEX = /^#[0-9a-f]{6}$/i;
+
+const strokesOf = (value: unknown): Stroke[] =>
+  Array.isArray(value)
+    ? value
+        .slice(-MAX_STROKES)
+        .map(normalizeStroke)
+        .filter((stroke): stroke is Stroke => stroke !== null)
+    : [];
+
+/** A stored or given change of a selection, made valid; null when it can't be. */
+export function normalizeAreaModify(value: unknown): AreaModify | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const raw = value as Record<string, unknown>;
+  const number = (key: string, fallback: number, min: number, max: number) =>
+    clamp(finite(raw[key]) ? (raw[key] as number) : fallback, min, max);
+  const sampled = {
+    ...(isId(raw.from) ? { from: raw.from } : {}),
+    ...(isId(raw.upTo) ? { upTo: raw.upTo } : {}),
+  };
+  switch (raw.kind) {
+    case 'expand':
+    case 'contract':
+    case 'border':
+    case 'smooth':
+      return finite(raw.amount) && raw.amount > 0
+        ? { kind: raw.kind, amount: clamp(raw.amount, 0, MAX_AREA_RESHAPE) }
+        : null;
+    case 'grow':
+    case 'similar':
+      return {
+        kind: raw.kind,
+        tolerance: Math.round(number('tolerance', DEFAULT_TOLERANCE, 0, 255)),
+        ...sampled,
+      };
+    case 'refine':
+      return {
+        kind: 'refine',
+        radius: number('radius', 1, 0.05, 10),
+        smooth: number('smooth', 0, 0, 100),
+        contrast: number('contrast', 0, 0, 100),
+        shift: number('shift', 0, -100, 100),
+        ...sampled,
+      };
+    default:
+      return null;
+  }
+}
+
 /** A stored or given area, made valid: null when nothing in it is. */
 export function normalizeArea(value: unknown, depth = 0): Area | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { parts, feather, invert } = value as Record<string, unknown>;
+  const { parts, feather, invert, modify } = value as Record<string, unknown>;
   if (!Array.isArray(parts)) return null;
   const kept: AreaPart[] = [];
   for (const part of parts.slice(-MAX_AREA_PARTS)) {
@@ -177,9 +332,16 @@ export function normalizeArea(value: unknown, depth = 0): Area | null {
     });
   }
   if (!kept.length) return null;
+  const changes = Array.isArray(modify)
+    ? modify
+        .slice(-MAX_AREA_MODIFY)
+        .map(normalizeAreaModify)
+        .filter((change): change is AreaModify => change !== null)
+    : [];
   return {
     parts: kept,
     feather: finite(feather) ? clamp(feather, 0, MAX_AREA_FEATHER) : 0,
     invert: invert === true,
+    ...(changes.length ? { modify: changes } : {}),
   };
 }

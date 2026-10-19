@@ -1,4 +1,4 @@
-import type { AreaOp, AreaShape } from '../core/area';
+import type { AreaModify, AreaOp, AreaShape } from '../core/area';
 import type { LayerData, Size } from '../core/types';
 import type { TraceSettings } from '../trace/settings';
 import type { CanvasLimit } from './canvas';
@@ -47,6 +47,11 @@ export type StepJob = {
  */
 export type SampledJob = { jobs?: StepJob[]; under?: StepJob[] };
 
+/** A shape or change that looks at the picture, with what it looks at as steps. */
+type Looking<T> = T extends unknown
+  ? Omit<T, 'from' | 'upTo'> & SampledJob
+  : never;
+
 /**
  * A shape of an area selection as the worker draws it: a layer comes as
  * its steps, and so does what Subject or Color looks at.
@@ -62,13 +67,21 @@ export type AreaShapeJob =
       contiguous: boolean;
     } & SampledJob)
   | { kind: 'layer'; jobs: StepJob[] }
+  | Looking<Extract<AreaShape, { kind: 'range' | 'focus' | 'quick' }>>
+  | Extract<AreaShape, { kind: 'paint' }>
   | { kind: 'area'; area: AreaDraw };
+
+/** A change of the selection so far, as the worker makes it (`AreaModify`). */
+export type AreaModifyJob =
+  | Extract<AreaModify, { amount: number }>
+  | Looking<Extract<AreaModify, { kind: 'grow' | 'similar' | 'refine' }>>;
 
 /** An area selection's shapes, soft edge and inversion, as the worker draws them. */
 export type AreaDraw = {
   parts: { op: AreaOp; shape: AreaShapeJob }[];
   feather: number;
   invert: boolean;
+  modify?: AreaModifyJob[];
 };
 
 /**

@@ -1,14 +1,28 @@
 import { cachedSubjectMask, maskCanvas } from '../layers/cutout/segment';
 import type { RenderContext } from '../layers/define';
+import { focusArea } from '../selection/focus';
+import { border, contract, expand, similar, smooth } from '../selection/modify';
+import { quickSelect } from '../selection/quick';
+import { colorRange } from '../selection/range';
+import { refineEdge } from '../selection/refine';
+import type { Alpha } from '../style/alpha';
 import { createCanvas } from './canvas';
-import { fillBox, fillPath, softenAndInvert } from './mask';
-import type { AreaDraw, AreaShapeJob, SampledJob, StepJob } from './protocol';
+import { fillBox, fillPath, paintStrokes, softenAndInvert } from './mask';
+import type {
+  AreaDraw,
+  AreaModifyJob,
+  AreaShapeJob,
+  SampledJob,
+  StepJob,
+} from './protocol';
 import { selectColor } from './select-color';
 
 /*
  * Worker only. An area selection drawn as a mask over its picture: each
  * shape on a canvas of its own, folded in order (add over, subtract out,
- * intersect in), then softened and inverted as masks are.
+ * intersect in), changed as Select › Modify and Select and Mask change it,
+ * then softened and inverted as masks are. The pixel work is the pure
+ * `selection/` modules'.
  */
 
 const FOLD: Record<string, GlobalCompositeOperation> = {
@@ -16,6 +30,9 @@ const FOLD: Record<string, GlobalCompositeOperation> = {
   subtract: 'destination-out',
   intersect: 'destination-in',
 };
+
+/** Quick Selection works on a copy at most this many pixels across. */
+const QUICK_SIDE = 1024;
 
 export type AreaSources = {
   /** Steps drawn alone on a clear picture the size of `picture`; the caller's to close. */
@@ -28,7 +45,7 @@ export type AreaSources = {
   status: RenderContext['status'];
 };
 
-/** Runs `use` on what Subject or Color looks at (`SampledJob`). */
+/** Runs `use` on what a shape or change looks at (`SampledJob`). */
 async function sampled<T>(
   shape: SampledJob,
   picture: ImageBitmap,
@@ -42,6 +59,41 @@ async function sampled<T>(
   } finally {
     alone?.close();
   }
+}
+
+/** The RGBA of what it looks at, `width` × `height`. */
+async function pixelsOf(
+  shape: SampledJob,
+  picture: ImageBitmap,
+  sources: AreaSources,
+  width = picture.width,
+  height = picture.height,
+): Promise<Uint8ClampedArray> {
+  const [, context] = createCanvas(width, height);
+  await sampled(shape, picture, sources, async (pixels) => {
+    context.drawImage(pixels, 0, 0, width, height);
+  });
+  return context.getImageData(0, 0, width, height).data;
+}
+
+/** A canvas's alpha as one byte a pixel. */
+function alphaOf(canvas: OffscreenCanvas): Alpha {
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Canvas is not available.');
+  const { width, height } = canvas;
+  const { data } = context.getImageData(0, 0, width, height);
+  const alpha = new Uint8ClampedArray(width * height);
+  for (let p = 0; p < alpha.length; p++) alpha[p] = data[p * 4 + 3];
+  return { data: alpha, width, height };
+}
+
+/** One byte a pixel as a black mask canvas. */
+function canvasOf({ data, width, height }: Alpha): OffscreenCanvas {
+  const [canvas, context] = createCanvas(width, height);
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  for (let p = 0; p < data.length; p++) rgba[p * 4 + 3] = data[p];
+  context.putImageData(new ImageData(rgba, width, height), 0, 0);
+  return canvas;
 }
 
 /** One shape, opaque where it is, on a canvas the picture's size. */
@@ -62,6 +114,9 @@ async function shapeCanvas(
     case 'lasso':
       fillPath(context, shape.path, width, height);
       return canvas;
+    case 'paint':
+      paintStrokes(context, shape.strokes, width, height);
+      return canvas;
     case 'subject': {
       const mask = await sampled(shape, picture, sources, (pixels) =>
         cachedSubjectMask(pixels, sources.status),
@@ -69,11 +124,7 @@ async function shapeCanvas(
       return maskCanvas(mask, width, height);
     }
     case 'color': {
-      const [, copyContext] = createCanvas(width, height);
-      await sampled(shape, picture, sources, async (pixels) => {
-        copyContext.drawImage(pixels, 0, 0, width, height);
-      });
-      const { data } = copyContext.getImageData(0, 0, width, height);
+      const data = await pixelsOf(shape, picture, sources);
       const chosen = selectColor(
         data,
         width,
@@ -84,6 +135,36 @@ async function shapeCanvas(
         shape.contiguous,
       );
       context.putImageData(new ImageData(chosen, width, height), 0, 0);
+      return canvas;
+    }
+    case 'range': {
+      const data = await pixelsOf(shape, picture, sources);
+      return canvasOf({
+        data: colorRange(data, width, height, shape),
+        width,
+        height,
+      });
+    }
+    case 'focus': {
+      const data = await pixelsOf(shape, picture, sources);
+      return canvasOf({
+        data: focusArea(data, width, height, shape.range),
+        width,
+        height,
+      });
+    }
+    case 'quick': {
+      const scale = Math.min(1, QUICK_SIDE / Math.max(width, height));
+      const w = Math.max(1, Math.round(width * scale));
+      const h = Math.max(1, Math.round(height * scale));
+      const data = await pixelsOf(shape, picture, sources, w, h);
+      const small = canvasOf({
+        data: quickSelect(data, w, h, shape.strokes),
+        width: w,
+        height: h,
+      });
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(small, 0, 0, width, height);
       return canvas;
     }
     case 'layer': {
@@ -99,6 +180,38 @@ async function shapeCanvas(
   }
 }
 
+/** One change of the selection so far (`AreaModify`), its sizes from shares of the short side. */
+async function modified(
+  alpha: Alpha,
+  change: AreaModifyJob,
+  picture: ImageBitmap,
+  sources: AreaSources,
+): Promise<Alpha> {
+  const short = Math.min(alpha.width, alpha.height);
+  switch (change.kind) {
+    case 'expand':
+      return expand(alpha, (short * change.amount) / 100);
+    case 'contract':
+      return contract(alpha, (short * change.amount) / 100);
+    case 'border':
+      return border(alpha, (short * change.amount) / 100);
+    case 'smooth':
+      return smooth(alpha, (short * change.amount) / 100);
+    case 'grow':
+    case 'similar': {
+      const pixels = await pixelsOf(change, picture, sources);
+      return similar(alpha, pixels, change.tolerance, change.kind === 'grow');
+    }
+    case 'refine': {
+      const pixels = await pixelsOf(change, picture, sources);
+      return refineEdge(alpha, pixels, {
+        ...change,
+        radius: (short * change.radius) / 100,
+      });
+    }
+  }
+}
+
 /** The area as a mask the size of `picture`: opaque where it is. */
 export async function areaCanvas(
   area: AreaDraw,
@@ -106,13 +219,20 @@ export async function areaCanvas(
   sources: AreaSources,
 ): Promise<OffscreenCanvas> {
   const { width, height } = picture;
-  const [canvas, context] = createCanvas(width, height);
+  let [canvas, context] = createCanvas(width, height);
   for (const { op, shape } of area.parts) {
     const drawn = await shapeCanvas(shape, picture, sources);
     context.globalCompositeOperation = FOLD[op] ?? 'source-over';
     context.drawImage(drawn, 0, 0);
   }
   context.globalCompositeOperation = 'source-over';
+  if (area.modify?.length) {
+    let alpha = alphaOf(canvas);
+    for (const change of area.modify) {
+      alpha = await modified(alpha, change, picture, sources);
+    }
+    canvas = canvasOf(alpha);
+  }
   return softenAndInvert(canvas, area.feather, area.invert);
 }
 

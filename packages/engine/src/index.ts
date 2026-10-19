@@ -13,16 +13,23 @@
 export { type Affine, applyAffine, invertAffine } from './core/affine';
 export {
   AREA_OPS,
+  AREA_RESHAPES,
   type Area,
+  type AreaModify,
   type AreaOp,
   type AreaPart,
   type AreaShape,
   DEFAULT_TOLERANCE,
   isVectorArea,
   MAX_AREA_FEATHER,
+  MAX_AREA_MODIFY,
   MAX_AREA_PARTS,
+  MAX_AREA_RESHAPE,
   normalizeArea,
+  normalizeAreaModify,
   normalizeAreaShape,
+  RANGE_PRESETS,
+  type RangePreset,
   type Sampled,
   VECTOR_AREA_KINDS,
 } from './core/area';
@@ -135,6 +142,7 @@ export {
   withCorners,
   withWarp,
 } from './core/placement';
+export { LIQUIFY_MODES } from './core/stroke';
 export {
   fillText,
   plainText,
@@ -291,6 +299,7 @@ export {
 export type {
   AreaDraw,
   AreaJob,
+  AreaModifyJob,
   AreaReport,
   AreaShapeJob,
   BakeReport,
@@ -314,7 +323,6 @@ export {
   type CurveProp,
   defaultsOf,
   type LandmarksProp,
-  LIQUIFY_MODES,
   type LineProp,
   type LutProp,
   MAX_ARTBOARD_NAME,
