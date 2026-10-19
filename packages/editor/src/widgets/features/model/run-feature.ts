@@ -1,0 +1,374 @@
+import {
+  type Alignment,
+  type AreaChange,
+  type AreaMask,
+  type Arrangement,
+  type ArrangeOptions,
+  addLiquifyStrokes,
+  alignSteps,
+  arrangeSteps,
+  distortStep,
+  type FaceSettings,
+  type FeatureTargets,
+  type FlipAxis,
+  featureTargets,
+  flipSteps,
+  getFeature,
+  isLiquifyStep,
+  LIQUIFY_TOOL,
+  type PathPointEdit,
+  skewSteps,
+  type TraceRequest,
+  warpStep,
+} from '@photo/doc';
+import {
+  type AreaShape,
+  type FormValues,
+  layerKindOf,
+  type PathOp,
+  type PathPoint,
+  type Stroke,
+  type WarpMesh,
+  type WarpStyle,
+  warpStyle,
+} from '@photo/engine';
+
+import { layerFrame, type Photo, usePhotoStore } from '../../../entities/photo';
+import {
+  addLayer,
+  drawPath,
+  removeArea,
+  retouchStroke,
+} from '../../../features/add-layer';
+import {
+  clipLayers,
+  copySelection,
+  deleteInSelection,
+  deselect,
+  featherSelection,
+  fillSelection,
+  invertSelection,
+  maskFromSelection,
+  releaseClips,
+  selectArea,
+} from '../../../features/area-selection';
+import {
+  combineShapes,
+  convertSelectedToPath,
+  convertTextToShapes,
+  editPath,
+} from '../../../features/combine-shapes';
+import {
+  downloadAllPhotos,
+  type SaveFor,
+} from '../../../features/download-image';
+import { bakeLayers, usePicked } from '../../../features/edit-steps';
+import { tracePhoto } from '../../../features/image-trace';
+import { reshapeFace } from '../../../features/reshape-face';
+
+/*
+ * Runs a feature by its id (doc's FEATURES): the one way a screen, a key or
+ * a menu does what the feature does, on what is selected. Each one is an
+ * edit the editor already has; a feature that needs more than the
+ * selection (a stroke, a box, a color) takes it as its input. A screen asks
+ * `featuresFor` (or `useFeatures`) which ones apply first.
+ */
+
+/** A rectangle of the photo, 0–1. */
+type Box = { x: number; y: number; width: number; height: number };
+
+/** What each feature takes besides what is selected. */
+export type FeatureInputs = {
+  stamp: undefined;
+  trace: TraceRequest;
+  pen: { points: PathPoint[]; closed: boolean; color: string };
+  face: {
+    face: number;
+    set?: Partial<FaceSettings>;
+    by?: Partial<FaceSettings>;
+  };
+  'select-rect': { rect: Box; change?: AreaChange };
+  'select-ellipse': { rect: Box; change?: AreaChange };
+  'select-lasso': {
+    path: Extract<AreaShape, { kind: 'lasso' }>['path'];
+    change?: AreaChange;
+  };
+  'select-subject': { from?: string; change?: AreaChange };
+  'select-color': {
+    x: number;
+    y: number;
+    tolerance?: number;
+    contiguous?: boolean;
+    from?: string;
+    change?: AreaChange;
+  };
+  'select-all': undefined;
+  /** Four corners, 0–1 of the photo (x, y each, clockwise from top left); null clears. */
+  perspective: { corners: number[] | null; aspect?: number };
+  /** A mesh, or a style and how far it bends (−100–100); null clears. */
+  warp:
+    | { mesh: WarpMesh | null; aspect?: number }
+    | { style: WarpStyle; bend: number; aspect?: number };
+  'text-to-shapes': undefined;
+  'to-path': undefined;
+  'edit-points': { edit: PathPointEdit };
+  'merge-down': undefined;
+  rasterize: undefined;
+  /** The layer it shows through (a step, or a layer's group id). */
+  clip: { by: string; hide?: boolean };
+  'release-clip': undefined;
+  flip: { axis: FlipAxis };
+  skew: { x?: number; y?: number };
+  'fill-area': { color: string };
+  'delete-area': undefined;
+  'mask-from-area': undefined;
+  'copy-area': { from?: string } | undefined;
+  'feather-area': { feather: number };
+  'invert-area': undefined;
+  deselect: undefined;
+  align: { how: Alignment };
+  arrange: { how: Arrangement; options?: ArrangeOptions };
+  combine: { op: PathOp };
+  merge: undefined;
+  'copy-to-all': undefined;
+  'export-all': { saveFor?: SaveFor } | undefined;
+};
+
+/**
+ * A layer feature (`layer:<kind>`): its values to start with; a brush's
+ * stroke (clone, heal, dodge, liquify); what to fill (inpaint).
+ */
+export type LayerFeatureInput =
+  | {
+      values?: FormValues;
+      stroke?: Stroke;
+      area?: AreaMask;
+      fill?: 'model' | 'texture';
+    }
+  | undefined;
+
+export type FeatureId = keyof FeatureInputs | `layer:${string}`;
+
+export type FeatureInput<Id extends FeatureId> = Id extends keyof FeatureInputs
+  ? FeatureInputs[Id]
+  : LayerFeatureInput;
+
+type Context = { photo: Photo; targets: FeatureTargets };
+
+const edit = (
+  photoId: string,
+  make: Parameters<ReturnType<typeof usePhotoStore.getState>['edit']>[1],
+) => usePhotoStore.getState().edit(photoId, make);
+
+/** The selected layer's id an edit takes, said when there is none. */
+function layerOf({ targets }: Context): string {
+  if (!targets.layer) throw new Error('Select a layer first.');
+  return targets.layer.id;
+}
+
+/** What is picked together, or the one layer selected. */
+function placedOf({ targets }: Context): string[] {
+  if (targets.several) return [...targets.several];
+  if (targets.layer) return [targets.layer.id];
+  throw new Error('Select something first.');
+}
+
+function severalOf({ targets }: Context): string[] {
+  if (!targets.several) throw new Error('Pick two or more things first.');
+  return [...targets.several];
+}
+
+function stepOf(
+  { targets }: Context,
+  on: 'picture' | 'text' | 'shape',
+): string {
+  const id = targets[on];
+  if (!id) throw new Error(`Select a ${on} first.`);
+  return id;
+}
+
+const FULL: Box = { x: 0, y: 0, width: 1, height: 1 };
+
+type Runners = {
+  [Id in keyof FeatureInputs]: (
+    context: Context,
+    input: FeatureInputs[Id],
+  ) => unknown;
+};
+
+const RUNNERS: Runners = {
+  stamp: ({ photo }) => bakeLayers(photo.id, { kind: 'stamp' }),
+  trace: ({ photo }, request) => tracePhoto(photo.id, request),
+  pen: ({ photo }, { points, closed, color }) =>
+    drawPath(photo, points, closed, color),
+  face: ({ photo }, change) => reshapeFace(photo.id, change),
+  'select-rect': ({ photo }, { rect, change }) =>
+    selectArea(photo.id, { kind: 'rect', rect }, change),
+  'select-ellipse': ({ photo }, { rect, change }) =>
+    selectArea(photo.id, { kind: 'ellipse', rect }, change),
+  'select-lasso': ({ photo }, { path, change }) =>
+    selectArea(photo.id, { kind: 'lasso', path }, change),
+  'select-subject': ({ photo }, { from, change }) =>
+    selectArea(photo.id, { kind: 'subject', from }, change),
+  'select-color': (
+    { photo },
+    { change, tolerance = 32, contiguous = true, ...at },
+  ) =>
+    selectArea(
+      photo.id,
+      { kind: 'color', tolerance, contiguous, ...at },
+      change,
+    ),
+  'select-all': ({ photo }) =>
+    selectArea(photo.id, { kind: 'rect', rect: FULL }),
+  perspective: (context, { corners, aspect }) => {
+    const id = stepOf(context, 'picture');
+    return edit(context.photo.id, (now) =>
+      distortStep(now, id, corners, layerFrame(now), aspect),
+    );
+  },
+  warp: (context, input) => {
+    const id = stepOf(context, 'picture');
+    const mesh =
+      'style' in input ? warpStyle(input.style, input.bend) : input.mesh;
+    return edit(context.photo.id, (now) =>
+      warpStep(now, id, mesh, layerFrame(now), input.aspect),
+    );
+  },
+  'text-to-shapes': (context) =>
+    convertTextToShapes(context.photo.id, stepOf(context, 'text')),
+  'to-path': (context) => {
+    stepOf(context, 'shape');
+    return convertSelectedToPath(context.photo.id);
+  },
+  'edit-points': (context, { edit: change }) =>
+    editPath(context.photo.id, stepOf(context, 'shape'), change),
+  'merge-down': (context) =>
+    bakeLayers(context.photo.id, { kind: 'merge', ids: [layerOf(context)] }),
+  rasterize: (context) =>
+    bakeLayers(context.photo.id, { kind: 'rasterize', id: layerOf(context) }),
+  clip: (context, { by, hide }) =>
+    clipLayers(context.photo.id, [layerOf(context)], by, hide),
+  'release-clip': (context) =>
+    releaseClips(context.photo.id, [layerOf(context)]),
+  flip: (context, { axis }) => {
+    const ids = placedOf(context);
+    return edit(context.photo.id, (now) =>
+      flipSteps(now, ids, axis, layerFrame(now)),
+    );
+  },
+  skew: (context, skew) => {
+    const ids = placedOf(context);
+    return edit(context.photo.id, (now) => skewSteps(now, ids, skew));
+  },
+  'fill-area': ({ photo }, { color }) => fillSelection(photo.id, color),
+  'delete-area': (context) => {
+    const step = context.targets.layer?.stepId;
+    if (!step) throw new Error('Select a layer of pixels first.');
+    return deleteInSelection(context.photo.id, step);
+  },
+  'mask-from-area': (context) =>
+    maskFromSelection(context.photo.id, [layerOf(context)]),
+  'copy-area': ({ photo }, input) => copySelection(photo.id, input?.from),
+  'feather-area': ({ photo }, { feather }) =>
+    featherSelection(photo.id, feather),
+  'invert-area': ({ photo }) => invertSelection(photo.id),
+  deselect: ({ photo }) => deselect(photo.id),
+  align: (context, { how }) => {
+    const ids = placedOf(context);
+    return edit(context.photo.id, (now) => alignSteps(now, ids, how));
+  },
+  arrange: (context, { how, options }) => {
+    const ids = severalOf(context);
+    return edit(context.photo.id, (now) =>
+      arrangeSteps(now, ids, how, options),
+    );
+  },
+  combine: (context, { op }) =>
+    combineShapes(context.photo.id, severalOf(context), op),
+  merge: (context) =>
+    bakeLayers(context.photo.id, { kind: 'merge', ids: severalOf(context) }),
+  'copy-to-all': ({ photo }) => {
+    const { order, copySteps } = usePhotoStore.getState();
+    return copySteps(
+      photo.id,
+      order.filter((id) => id !== photo.id),
+    );
+  },
+  'export-all': (_context, input) => downloadAllPhotos(input?.saveFor),
+};
+
+/** Whether `runFeature` knows how to run feature `id`. */
+export const isRunnable = (id: string) =>
+  id.startsWith('layer:') || Object.hasOwn(RUNNERS, id);
+
+/** A layer put on the photo; a brush's first stroke makes its layer. */
+function runLayer(
+  { photo }: Context,
+  toolId: string,
+  name: string,
+  input: LayerFeatureInput,
+) {
+  const kind = layerKindOf(toolId);
+  if (kind === 'clone' || kind === 'heal' || kind === 'dodge') {
+    if (!input?.stroke) throw new Error('Paint a stroke first.');
+    return retouchStroke(photo, kind, input.stroke, input.values);
+  }
+  if (kind === 'inpaint') {
+    if (!input?.area) throw new Error('Say what to fill first.');
+    return removeArea(photo, input.area, input.fill);
+  }
+  if (kind === 'liquify') {
+    if (!input?.stroke) throw new Error('Paint a stroke first.');
+    const { stroke } = input;
+    const { selection } = photo;
+    const selected =
+      selection.kind === 'step'
+        ? photo.steps.find((step) => step.id === selection.stepId)
+        : undefined;
+    const id =
+      selected && isLiquifyStep(selected)
+        ? selected.id
+        : addLayer(photo, { toolId: LIQUIFY_TOOL, name, values: input.values });
+    return id
+      ? (edit(photo.id, (now) => addLiquifyStrokes(now, id, [stroke])) ?? id)
+      : null;
+  }
+  return addLayer(photo, { toolId, name, values: input?.values });
+}
+
+/**
+ * Runs feature `id` on photo `photoId`, on what is selected and picked
+ * there, with its input. Returns what its edit returns (a step's id, the
+ * outcome); throws saying why when it can't (no such feature, nothing
+ * selected it works on, an input missing).
+ */
+export function runFeature<Id extends FeatureId>(
+  photoId: string,
+  id: Id,
+  input?: FeatureInput<Id>,
+): unknown {
+  const photo = usePhotoStore.getState().photos[photoId];
+  if (!photo) throw new Error(`There is no photo ${photoId}.`);
+  const feature = getFeature(id);
+  if (!feature) throw new Error(`There is no feature ${id}.`);
+  const { photoId: on, ids } = usePicked.getState();
+  const context: Context = {
+    photo,
+    targets: featureTargets(photo, {
+      picked: on === photoId ? ids : [],
+      photos: usePhotoStore.getState().order.length,
+    }),
+  };
+  if (feature.applies && !feature.applies(photo, context.targets)) {
+    throw new Error(`${feature.name} can’t work on what is selected.`);
+  }
+  if (id.startsWith('layer:')) {
+    return runLayer(context, id, feature.name, input as LayerFeatureInput);
+  }
+  const run = RUNNERS[id as keyof FeatureInputs] as (
+    context: Context,
+    input: unknown,
+  ) => unknown;
+  return run(context, input);
+}

@@ -205,6 +205,16 @@ export {
   SettingsRow,
   type SettingsSection,
 } from './shared/settings';
+// What the photo offers now (doc's featuresFor) and running one by id.
+export {
+  type FeatureId,
+  type FeatureInput,
+  type FeatureInputs,
+  isRunnable,
+  type LayerFeatureInput,
+  runFeature,
+  useFeatures,
+} from './widgets/features';
 // The photo's stage: what is picked, dragged and shown for the selection.
 export {
   type StageEdit,
