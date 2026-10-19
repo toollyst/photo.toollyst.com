@@ -23,6 +23,7 @@ import {
   removeArtboard,
   resizeCanvas,
   type SimplifySettings,
+  type SyncPart,
   skewSteps,
   type TraceRequest,
   warpStep,
@@ -77,6 +78,7 @@ import {
 import { bakeLayers, usePicked } from '../../../features/edit-steps';
 import { tracePhoto } from '../../../features/image-trace';
 import { reshapeFace } from '../../../features/reshape-face';
+import { syncPhotoSettings } from '../../../features/sync-settings';
 
 /*
  * Runs a feature by its id (doc's FEATURES): the one way a screen, a key or
@@ -170,6 +172,7 @@ export type FeatureInputs = {
   combine: { op: PathOp | PathfinderOp };
   merge: undefined;
   'copy-to-all': undefined;
+  'sync-settings': { parts: SyncPart[]; to?: string[] };
   'export-all': { saveFor?: SaveFor } | undefined;
 };
 
@@ -350,6 +353,13 @@ const RUNNERS: Runners = {
       order.filter((id) => id !== photo.id),
     );
   },
+  'sync-settings': ({ photo }, input) =>
+    syncPhotoSettings(
+      photo.id,
+      input.to ??
+        usePhotoStore.getState().order.filter((id) => id !== photo.id),
+      input.parts,
+    ),
   'export-all': (_context, input) => downloadAllPhotos(input?.saveFor),
 };
 

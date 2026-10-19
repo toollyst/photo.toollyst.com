@@ -160,6 +160,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   combine: 'combine_shapes',
   merge: 'layer',
   'copy-to-all': 'copy_to_all_photos',
+  'sync-settings': 'copy_to_all_photos',
   'export-all': 'export',
   'layer:clone': 'retouch',
   'layer:heal': 'retouch',

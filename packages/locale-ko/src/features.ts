@@ -113,6 +113,9 @@ export const features: Messages = {
   // Several photos.
   'Gives the other open photos a copy of this photo’s layers.':
     '열린 다른 사진에 이 사진의 레이어를 복사합니다.',
+  'Sync settings': '설정 동기화',
+  'Gives other open photos chosen parts of this photo’s settings, such as white balance and tone.':
+    '열린 다른 사진에 이 사진 설정 중 고른 부분(화이트 밸런스, 톤 등)을 맞춥니다.',
   'Export all': '모두 내보내기',
   'Every open photo’s file, in one ZIP.': '열린 모든 사진의 파일을 ZIP 하나로.',
 };
