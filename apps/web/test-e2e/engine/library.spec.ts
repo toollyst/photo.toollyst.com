@@ -1,0 +1,262 @@
+import { expect, jpegWithExif, photo, test } from '../fixtures';
+import {
+  addLayer,
+  call,
+  openImage,
+  photoOf,
+  photos,
+  start,
+  textOf,
+  undo,
+} from './agent';
+
+/*
+ * Lightroom's library, as an agent drives it: stars, flags, labels,
+ * keywords and text on photos open or kept, what a file says about itself,
+ * finding works by them, collections, snapshots, virtual copies and syncing
+ * chosen settings. Works are written a moment after a change, so what
+ * Recent lists is waited for.
+ */
+
+const NONE = {
+  rating: null,
+  flag: null,
+  label: null,
+  keywords: null,
+  addKeywords: null,
+  removeKeywords: null,
+  title: null,
+  caption: null,
+  creator: null,
+  copyright: null,
+};
+
+type Listed = { works: { workId: string; rating?: number }[] };
+
+/** The works list_recent finds with a filter (or in a collection). */
+const found = async (
+  page: Parameters<typeof call>[0],
+  filter: Record<string, unknown> | null,
+  collection: string | null = null,
+) =>
+  (
+    (await call(
+      page,
+      'list_recent',
+      { name: null, limit: null, filter, collection },
+      'ask',
+    )) as unknown as Listed
+  ).works.map((work) => work.workId);
+
+test('a photo’s file says its camera and date; what is said about it is kept with its work', async ({
+  page,
+}) => {
+  await start(page);
+  const trip = await openImage(page, await jpegWithExif(page));
+  const plain = await openImage(page, photo('plain.png'));
+  const read = await call(page, 'get_metadata', { ids: [trip] }, 'ask');
+  expect(read.photos).toEqual([
+    expect.objectContaining({
+      id: trip,
+      file: expect.objectContaining({
+        camera: 'Google Pixel Test',
+        taken: '2026-09-29T18:35:12',
+      }),
+    }),
+  ]);
+
+  const said = await call(page, 'set_metadata', {
+    ...NONE,
+    ids: [trip, plain],
+    rating: 4,
+    label: 'green',
+    addKeywords: ['trip'],
+  });
+  expect(said.changed).toEqual([trip, plain]);
+  await call(page, 'set_metadata', {
+    ...NONE,
+    ids: [trip],
+    rating: 5,
+    flag: 'pick',
+    title: 'Evening walk',
+  });
+  // Not an edit: nothing to undo.
+  expect((await undo(page, trip)).changed).toBe(false);
+  const now = await call(page, 'get_metadata', { ids: [trip, plain] }, 'ask');
+  expect(now.photos).toEqual([
+    expect.objectContaining({
+      rating: 5,
+      flag: 'pick',
+      label: 'green',
+      keywords: ['trip'],
+      title: 'Evening walk',
+    }),
+    expect.objectContaining({ rating: 4, label: 'green' }),
+  ]);
+});
+
+test('finds works by stars, flag, keywords, camera and day taken', async ({
+  page,
+}) => {
+  await start(page);
+  const trip = await openImage(page, await jpegWithExif(page));
+  const plain = await openImage(page, photo('plain.png'));
+  await addLayer(page, 'layer:grain', null, null, trip);
+  await call(page, 'set_metadata', {
+    ...NONE,
+    ids: [trip],
+    rating: 5,
+    flag: 'pick',
+    keywords: ['trip', 'evening'],
+  });
+  await call(page, 'set_metadata', {
+    ...NONE,
+    ids: [plain],
+    flag: 'reject',
+  });
+  await expect.poll(() => found(page, { minRating: 5 })).toEqual([trip]);
+  expect(await found(page, { flags: ['reject'] })).toEqual([plain]);
+  expect(await found(page, { keywords: ['EVENING'] })).toEqual([trip]);
+  expect(await found(page, { camera: 'pixel' })).toEqual([trip]);
+  expect(
+    await found(page, { takenFrom: '2026-09-29', takenTo: '2026-09-29' }),
+  ).toEqual([trip]);
+  expect(await found(page, { edited: false })).toEqual([plain]);
+});
+
+test('collections by hand and smart', async ({ page }) => {
+  await start(page);
+  const a = await openImage(page, photo('a.png'));
+  const b = await openImage(page, photo('b.png'));
+  await call(page, 'set_metadata', { ...NONE, ids: [b], rating: 3 });
+  const made = await call(page, 'collection', {
+    action: 'create',
+    collectionId: null,
+    name: 'Portfolio',
+    workIds: [a],
+    filter: null,
+  });
+  const smart = await call(page, 'collection', {
+    action: 'create',
+    collectionId: null,
+    name: 'Three stars and up',
+    workIds: null,
+    filter: { minRating: 3 },
+  });
+  await expect
+    .poll(() => found(page, null, String(smart.collectionId)))
+    .toEqual([b]);
+  expect(await found(page, null, String(made.collectionId))).toEqual([a]);
+  const listed = await call(page, 'list_collections', {}, 'ask');
+  expect(
+    (listed.collections as { name: string }[]).map((each) => each.name),
+  ).toEqual(['Portfolio', 'Three stars and up']);
+});
+
+test('a snapshot to go back to, as one undo, kept when the work opens again', async ({
+  page,
+}) => {
+  await start(page);
+  const id = await openImage(page, photo('beach.png'));
+  await addLayer(page, 'layer:adjust', { exposure: 30 });
+  const taken = await call(page, 'snapshots', {
+    photoId: id,
+    action: 'take',
+    snapshotId: null,
+    name: 'Bright',
+  });
+  await addLayer(page, 'layer:grain');
+  expect(textOf(await photoOf(page, id))).toContain('layer:grain');
+  const back = await call(page, 'snapshots', {
+    photoId: id,
+    action: 'restore',
+    snapshotId: taken.snapshotId,
+    name: null,
+  });
+  expect(back.did).toBe('Go back to Bright');
+  expect(textOf(await photoOf(page, id))).not.toContain('layer:grain');
+  await undo(page, id);
+  expect(textOf(await photoOf(page, id))).toContain('layer:grain');
+
+  await call(page, 'set_metadata', { ...NONE, ids: [id], rating: 2 });
+  // Its work keeps both: closed and opened again, they are there.
+  await expect.poll(() => found(page, { minRating: 2 })).toEqual([id]);
+  await call(page, 'close_photo', { photoId: id });
+  await call(page, 'open_recent', { workId: id }, 'propose');
+  const again = await call(page, 'snapshots', {
+    photoId: id,
+    action: 'list',
+    snapshotId: null,
+    name: null,
+  });
+  expect(again.snapshots).toEqual([
+    expect.objectContaining({ name: 'Bright', layers: 1 }),
+  ]);
+  const read = await call(page, 'get_metadata', { ids: [id] }, 'ask');
+  expect(read.photos).toEqual([expect.objectContaining({ rating: 2 })]);
+});
+
+test('what is said about a closed work changes in Recent', async ({ page }) => {
+  await start(page);
+  const id = await openImage(page, photo('closed.png'));
+  await addLayer(page, 'layer:grain');
+  await expect.poll(() => found(page, null)).toEqual([id]);
+  await call(page, 'close_photo', { photoId: id });
+  await call(page, 'set_metadata', {
+    ...NONE,
+    ids: [id],
+    label: 'purple',
+    addKeywords: ['later'],
+  });
+  await expect
+    .poll(() => found(page, { labels: ['purple'], keywords: ['later'] }))
+    .toEqual([id]);
+});
+
+test('a virtual copy opens with the layers, never another file', async ({
+  page,
+}) => {
+  await start(page);
+  const id = await openImage(page, photo('beach.png'));
+  await addLayer(page, 'layer:grain');
+  const copy = await call(page, 'virtual_copy', { id });
+  expect((await photos(page)).map((each) => each.photoId)).toEqual([
+    id,
+    copy.photoId,
+  ]);
+  expect(textOf(await photoOf(page, String(copy.photoId)))).toContain(
+    'layer:grain',
+  );
+});
+
+test('syncs only white balance to the photos chosen, each its own undo', async ({
+  page,
+}) => {
+  await start(page);
+  const a = await openImage(page, photo('a.png'));
+  const b = await openImage(page, photo('b.png'));
+  const c = await openImage(page, photo('c.png'));
+  await addLayer(
+    page,
+    'layer:adjust',
+    { temperature: 40, exposure: 25 },
+    null,
+    a,
+  );
+  await addLayer(page, 'layer:crop', null, null, a);
+  const synced = await call(page, 'copy_to_all_photos', {
+    photoId: a,
+    to: [b],
+    only: ['white-balance'],
+  });
+  expect(synced.photos).toEqual([
+    expect.objectContaining({ photoId: b, changed: true }),
+  ]);
+  const one = textOf(await photoOf(page, b, 'layers'));
+  expect(one).toContain('layer:adjust');
+  expect(one).toContain('40');
+  expect(one).not.toContain('layer:crop');
+  expect(textOf(await photoOf(page, c))).not.toContain('layer:adjust');
+  await undo(page, b);
+  expect(textOf(await photoOf(page, b))).not.toContain('layer:adjust');
+});

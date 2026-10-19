@@ -1,4 +1,5 @@
 export {
+  keepPhotoSnapshots,
   photoSnapshots,
   removePhotoSnapshot,
   renamePhotoSnapshot,

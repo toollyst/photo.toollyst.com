@@ -145,6 +145,7 @@ export {
 export { reshapeFace } from './features/reshape-face';
 export { FeedbackButton } from './features/send-feedback';
 export {
+  keepPhotoSnapshots,
   photoSnapshots,
   removePhotoSnapshot,
   renamePhotoSnapshot,
@@ -166,6 +167,7 @@ export {
   findPhotos,
   flagPhotos,
   forgetWork,
+  keepCollections,
   type LibraryPhoto,
   labelPhotos,
   libraryPhotos,

@@ -17,7 +17,9 @@ import {
   moveStep,
   removeGroup,
   removeStep,
+  SYNC_PARTS,
   settle,
+  syncSettings,
   toggleGroup,
   toggleStep,
   updateStepValues,
@@ -208,24 +210,54 @@ export function changeTools(deps: Editing & UndoHistory): Tool[] {
       name: 'copy_to_all_photos',
       title: 'Use a photo’s layers on all photos',
       description:
-        'Puts a copy of every step of one photo on each of the other open photos, in place of what they had, as "Use these layers on all photos" does. Steps that bring in other photos (a collage, a PDF’s pages) are not copied. Each photo gets it as its own change.',
+        'Puts a copy of every step of one photo on each of the other open photos (or those in `to`), in place of what they had, as "Use these layers on all photos" does. With `only`, syncs just those parts of its settings, as Lightroom’s Sync Settings: say white-balance and tone, never the crop; each part is set as the photo has it (reset where it has none), the rest kept. Steps that bring in other photos (a collage, a PDF’s pages) and a face’s points are not copied. Each photo gets it as its own change (one undo).',
       scope: 'propose',
       readOnly: false,
       destructive: true,
       input: z
-        .object({ photoId: PhotoId })
-        .describe('The photo whose layers to copy.'),
-      run: async ({ photoId }, context) => {
+        .object({
+          photoId: PhotoId,
+          to: z
+            .array(z.string().min(1).describe('A photoId, from list_photos.'))
+            .min(1)
+            .nullable()
+            .default(null)
+            .describe(
+              'The photos to copy to; null for every other open photo.',
+            ),
+          only: z
+            .array(z.enum(SYNC_PARTS))
+            .min(1)
+            .nullable()
+            .default(null)
+            .describe(
+              'The parts to sync (layers: what is on layers; the rest are the photo’s own settings); null copies every step.',
+            ),
+        })
+        .describe('The photo whose layers to copy, to which, and what.'),
+      run: async ({ photoId, to, only }, context) => {
         const { photo, others } = photoOf(deps, context, photoId);
-        if (!others.length) {
+        const targets = to ?? others;
+        const unknown = targets.filter(
+          (id) => id !== photo.id && !others.includes(id),
+        );
+        if (unknown.length) {
+          throw new Error(
+            `There is no open photo ${unknown.join(', ')}. list_photos lists them.`,
+          );
+        }
+        if (!targets.some((id) => id !== photo.id)) {
           throw new Error(
             'Only one photo is open: there is nothing to copy to.',
           );
         }
         const results: JsonObject[] = [];
-        for (const other of others) {
-          const result = await edit(context, other, () =>
-            copySteps(photo.document, photo.name),
+        for (const other of targets) {
+          if (other === photo.id) continue;
+          const result = await edit(context, other, (target) =>
+            only
+              ? syncSettings(target, photo.document, only, photo.name)
+              : copySteps(photo.document, photo.name),
           );
           // Whether each took it; what every photo now holds is the same.
           const { changed, proposed } = (result.structuredContent ??

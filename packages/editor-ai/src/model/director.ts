@@ -23,8 +23,11 @@ import {
   type PhotoView,
 } from '@photo/director-tools';
 import {
+  changePhotoInfo,
   duplicatePhoto,
   isPsdFile,
+  keepCollections,
+  keepPhotoSnapshots,
   layerFrame,
   loadWorks,
   newCanvas,
@@ -32,12 +35,16 @@ import {
   openPsd,
   openSvg,
   openWork,
+  photoCollections,
+  photoMetadata,
   photoPorts,
+  photoSnapshots,
   proposedDocument,
   shortenMiddle,
   svgAssets,
   usePhotoStore,
   useProposalStore,
+  virtualCopy,
 } from '@photo/editor';
 
 import { agentHost } from '@photo/editor/platform';
@@ -232,7 +239,41 @@ const documentDeps: DocumentDeps = {
       height: work.height,
       open: Boolean(photos[work.id]),
       photo: work.source.kind,
+      createdAt: work.createdAt,
+      edited: photos[work.id] ? photos[work.id].steps.length > 0 : work.edited,
+      info: photos[work.id]?.info ?? work.info,
+      file: work.file,
     }));
+  },
+  // Lightroom's library: what is said about photos is not an edit of them,
+  // so it is done at once, and the person is told.
+  async setInfo(context, ids, change) {
+    const done = await changePhotoInfo(ids, change);
+    if (done.changed.length) {
+      toast.add({
+        title: `${context.caller.client.name} described ${done.changed.length === 1 ? 'a photo' : `${done.changed.length} photos`}`,
+        description: 'Stars, flags, labels, keywords or text changed.',
+      });
+    }
+    return done;
+  },
+  metadata: (_context, id) => photoMetadata(id),
+  collections: () => photoCollections(),
+  saveCollections: (_context, collections) => keepCollections(collections),
+  snapshots: (_context, photoId) => photoSnapshots(photoId),
+  saveSnapshots(_context, photoId, snapshots) {
+    keepPhotoSnapshots(photoId, snapshots);
+  },
+  async virtualCopy(context, id) {
+    const open = Boolean(usePhotoStore.getState().photos[id]);
+    const copy = await virtualCopy(id);
+    toast.add({
+      title: `${context.caller.client.name} made a virtual copy`,
+      description: open
+        ? `${shortenMiddle(usePhotoStore.getState().photos[copy]?.name ?? '')} is open.`
+        : 'It is in Recent.',
+    });
+    return { id: copy, open };
   },
   async openRecent(context, workId) {
     const opened = await openWork(workId);

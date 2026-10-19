@@ -127,6 +127,11 @@ const CAPABILITIES: {
     ],
   },
   { what: 'use a photo’s layers on all photos', tool: 'copy_to_all_photos' },
+  {
+    what: 'sync chosen settings to chosen photos, as Lightroom does',
+    tool: 'copy_to_all_photos',
+    names: ['to', 'only', '"white-balance"', '"tone"', '"crop"', '"layers"'],
+  },
   { what: 'undo and redo', tool: 'undo', names: ['redo'] },
   {
     what: 'align and distribute',
@@ -351,6 +356,51 @@ const CAPABILITIES: {
     names: ['name', 'limit'],
   },
   { what: 'open a work edited before', tool: 'open_recent', names: ['workId'] },
+  {
+    what: 'find works by stars, flag, label, keywords, camera, days, a collection',
+    tool: 'list_recent',
+    names: ['filter', 'collection', 'minRating', 'takenFrom'],
+  },
+  {
+    what: 'rate, flag, label, tag and title photos',
+    tool: 'set_metadata',
+    names: [
+      'rating',
+      'flag',
+      'label',
+      'keywords',
+      'addKeywords',
+      'removeKeywords',
+      'title',
+      'caption',
+      'creator',
+      'copyright',
+    ],
+  },
+  {
+    what: 'read a photo’s camera, exposure, date and place',
+    tool: 'get_metadata',
+  },
+  { what: 'see the collections', tool: 'list_collections' },
+  {
+    what: 'collections and smart collections',
+    tool: 'collection',
+    names: [
+      '"create"',
+      '"rename"',
+      '"remove"',
+      '"add"',
+      '"take_out"',
+      '"set_filter"',
+      'filter',
+    ],
+  },
+  {
+    what: 'snapshots to go back to',
+    tool: 'snapshots',
+    names: ['"list"', '"take"', '"restore"', '"rename"', '"remove"'],
+  },
+  { what: 'a virtual copy of a photo', tool: 'virtual_copy' },
   {
     what: 'look at a photo, or a part of it',
     tool: 'render_photo',

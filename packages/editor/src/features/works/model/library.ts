@@ -192,6 +192,10 @@ export async function photoMetadata(id: string): Promise<{
 /** The collections, as kept. */
 export const photoCollections = (): Promise<Collection[]> => loadCollections();
 
+/** Keeps the collections as given (doc's collection edits make them). */
+export const keepCollections = (collections: Collection[]) =>
+  saveCollections(collections);
+
 /** Changes the collections; false when the change had nothing to change. */
 async function changeCollections(
   change: (collections: Collection[]) => Collection[] | null,

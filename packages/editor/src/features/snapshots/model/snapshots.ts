@@ -78,3 +78,7 @@ export function removePhotoSnapshot(
   const next = removeSnapshot(photoSnapshots(photoId), snapshotId);
   return next ? setPhotoSnapshots(photoId, next) : false;
 }
+
+/** Keeps an open photo's snapshots as given; false when it isn't open. */
+export const keepPhotoSnapshots = (photoId: string, snapshots: Snapshot[]) =>
+  setPhotoSnapshots(photoId, snapshots);
