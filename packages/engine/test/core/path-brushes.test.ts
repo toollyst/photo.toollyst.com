@@ -252,6 +252,10 @@ describe('pattern brush', () => {
         return `${Math.round(x)},${Math.round(y)}`;
       }),
     ).toEqual(['0,0', '100,0', '100,100', '0,100']);
+    // Square to the side coming in: just where the two bands cross.
+    const topLeft = corners[1].map(0, -0.5);
+    expect(topLeft.x).toBeCloseTo(95);
+    expect(topLeft.y).toBeCloseTo(-5);
     // Each side stops half a width short of its corners: 90 px, 9 tiles.
     expect(tiles.filter((tile) => tile.tile === 'side')).toHaveLength(36);
     const reversed: PathData = [

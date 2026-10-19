@@ -481,16 +481,14 @@ export function patternTiles(path: PathData, o: PatternLayout): PlacedTile[] {
         lay('side', a, a + size);
       }
     });
-    // The corner tiles, upright to where the turn halves.
+    // The corner tiles on the corners, square to the way the line comes
+    // in: on a right angle, just where the two sides' bands cross.
     for (const corner of corners) {
       const tile = cornerTile(corner.turn);
       const tileAspect = aspect(tile);
       if (!tileAspect) continue;
       const at = subpath.points[corner.index];
-      const angle = Math.atan2(
-        corner.into.y + corner.out.y,
-        corner.into.x + corner.out.x,
-      );
+      const angle = Math.atan2(corner.into.y, corner.into.x);
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
       const w = tileAspect * width;
