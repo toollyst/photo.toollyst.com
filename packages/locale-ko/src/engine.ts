@@ -1093,4 +1093,51 @@ export const engine: Messages = {
   'Keeps only detail finer than the radius, on gray: set its blend to Overlay or Soft light to sharpen.':
     '반경보다 고운 디테일만 회색 위에 남깁니다. 블렌드를 오버레이나 소프트 라이트로 두면 선명해집니다.',
   'Detail finer than this stays.': '이보다 고운 디테일이 남습니다.',
+
+  // lens correction
+  'Lens correction': '렌즈 교정',
+  'Undoes what a lens and a tilted camera did, as Lightroom’s Lens Corrections and Transform do: distortion, color fringes, vignetting, and lines made upright, by hand or measured from the photo.':
+    '라이트룸의 렌즈 교정과 변환처럼 렌즈와 기울어진 카메라가 만든 것을 되돌립니다: 왜곡, 색 번짐, 비네팅, 그리고 손으로 또는 사진에서 재서 세운 선.',
+  Upright: '수직 맞추기',
+  'Measures the photo’s lines and straightens them; the sliders below add to it.':
+    '사진의 선을 재서 바로 세웁니다. 아래 슬라이더는 그 위에 더해집니다.',
+  Off: '끔',
+  Horizon: '수평',
+  Vertical: '수직',
+  Full: '전체',
+  Distortion: '왜곡',
+  'Above 0 pulls in a bulging (barrel) lens; below 0 pushes out a pinched one.':
+    '0보다 크면 볼록한(배럴) 왜곡을 당겨 넣고, 0보다 작으면 오목한 왜곡을 밀어냅니다.',
+  'Vertical perspective': '세로 원근',
+  'Below 0 widens the top, so buildings that lean back stand up.':
+    '0보다 작으면 위가 넓어져 뒤로 기운 건물이 섭니다.',
+  'Horizontal perspective': '가로 원근',
+  'Above 0 widens the right side; below 0 the left.':
+    '0보다 크면 오른쪽이, 작으면 왼쪽이 넓어집니다.',
+  'Turns the photo clockwise.': '사진을 시계 방향으로 돌립니다.',
+  Aspect: '종횡비',
+  'Above 0 wider, below 0 taller.': '0보다 크면 넓게, 작으면 높게 합니다.',
+  'Offset across': '가로 이동',
+  'Offset down': '세로 이동',
+  'Constrain crop': '자르기 제한',
+  'Zooms in just enough that no empty edge shows.':
+    '빈 가장자리가 보이지 않을 만큼만 확대합니다.',
+  'Red/cyan fringe': '빨강/청록 번짐',
+  'Moves the red against the green, to line up a red or cyan edge.':
+    '빨강을 초록에 맞춰 옮겨 빨강이나 청록 가장자리를 맞춥니다.',
+  'Blue/yellow fringe': '파랑/노랑 번짐',
+  'Moves the blue against the green, to line up a blue or yellow edge.':
+    '파랑을 초록에 맞춰 옮겨 파랑이나 노랑 가장자리를 맞춥니다.',
+  'Purple fringe': '보라 번짐',
+  'Takes the color off purple edges beside hard contrast.':
+    '강한 대비 옆의 보라색 가장자리에서 색을 뺍니다.',
+  'Green fringe': '초록 번짐',
+  'Takes the color off green edges beside hard contrast.':
+    '강한 대비 옆의 초록색 가장자리에서 색을 뺍니다.',
+  'Lens vignetting': '렌즈 비네팅',
+  'Above 0 lightens the corners the lens darkened.':
+    '0보다 크면 렌즈가 어둡게 한 모서리를 밝힙니다.',
+  Midpoint: '중간점',
+  'How far out from the middle the correction starts.':
+    '가운데에서 얼마나 떨어진 곳부터 교정할지입니다.',
 };

@@ -1,0 +1,109 @@
+import { prop } from '../../schema';
+import { defineLayer } from '../define';
+
+const slider = (label: string, hint?: string) =>
+  prop.number({
+    label,
+    hint,
+    default: 0,
+    min: -100,
+    max: 100,
+    slider: true,
+  });
+
+export const lensCorrection = defineLayer({
+  kind: 'lens-correction',
+  label: 'Lens correction',
+  description:
+    'Undoes what a lens and a tilted camera did, as Lightroom’s Lens Corrections and Transform do: distortion, color fringes, vignetting, and lines made upright, by hand or measured from the photo.',
+  role: 'pixel',
+  props: {
+    upright: prop.select({
+      label: 'Upright',
+      hint: 'Measures the photo’s lines and straightens them; the sliders below add to it.',
+      default: 'off',
+      options: [
+        { value: 'off', label: 'Off' },
+        { value: 'auto', label: 'Auto' },
+        { value: 'level', label: 'Horizon' },
+        { value: 'vertical', label: 'Vertical' },
+        { value: 'full', label: 'Full' },
+      ],
+    }),
+    distortion: slider(
+      'Distortion',
+      'Above 0 pulls in a bulging (barrel) lens; below 0 pushes out a pinched one.',
+    ),
+    vertical: slider(
+      'Vertical perspective',
+      'Below 0 widens the top, so buildings that lean back stand up.',
+    ),
+    horizontal: slider(
+      'Horizontal perspective',
+      'Above 0 widens the right side; below 0 the left.',
+    ),
+    rotate: prop.number({
+      label: 'Rotate',
+      hint: 'Turns the photo clockwise.',
+      default: 0,
+      min: -45,
+      max: 45,
+      step: 0.1,
+      unit: '°',
+      slider: true,
+    }),
+    aspect: slider('Aspect', 'Above 0 wider, below 0 taller.'),
+    scale: prop.number({
+      label: 'Scale',
+      default: 100,
+      min: 50,
+      max: 150,
+      unit: '%',
+      slider: true,
+    }),
+    offsetX: slider('Offset across'),
+    offsetY: slider('Offset down'),
+    constrain: prop.boolean({
+      label: 'Constrain crop',
+      hint: 'Zooms in just enough that no empty edge shows.',
+      default: false,
+    }),
+    fringeRed: slider(
+      'Red/cyan fringe',
+      'Moves the red against the green, to line up a red or cyan edge.',
+    ),
+    fringeBlue: slider(
+      'Blue/yellow fringe',
+      'Moves the blue against the green, to line up a blue or yellow edge.',
+    ),
+    purple: prop.number({
+      label: 'Purple fringe',
+      hint: 'Takes the color off purple edges beside hard contrast.',
+      default: 0,
+      min: 0,
+      max: 100,
+      slider: true,
+    }),
+    green: prop.number({
+      label: 'Green fringe',
+      hint: 'Takes the color off green edges beside hard contrast.',
+      default: 0,
+      min: 0,
+      max: 100,
+      slider: true,
+    }),
+    vignette: slider(
+      'Lens vignetting',
+      'Above 0 lightens the corners the lens darkened.',
+    ),
+    midpoint: prop.number({
+      label: 'Midpoint',
+      hint: 'How far out from the middle the correction starts.',
+      default: 50,
+      min: 0,
+      max: 100,
+      slider: true,
+      visible: (values) => Number(values.vignette ?? 0) !== 0,
+    }),
+  },
+});

@@ -36,6 +36,7 @@ import { renderHue } from './hue/render';
 import { renderImage } from './image/render';
 import type { LayerKind, layerSpecs } from './index';
 import { renderInpaint } from './inpaint/render';
+import { renderLensCorrection } from './lens-correction/render';
 import { renderLevels } from './levels/render';
 import { renderLiquify } from './liquify/render';
 import { renderLut } from './lut/render';
@@ -107,6 +108,7 @@ export const renderers: {
   filter: renderFilter,
   duotone: renderDuotone,
   blur: renderBlur,
+  'lens-correction': renderLensCorrection,
   distort: renderDistort,
   stylize: renderStylize,
   median: renderMedian,

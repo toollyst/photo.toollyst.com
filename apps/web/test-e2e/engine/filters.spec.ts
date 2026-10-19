@@ -1,5 +1,13 @@
 import { expect, test } from '../fixtures';
-import { addLayer, box, colorsAt, newCanvas, setValues, start } from './agent';
+import {
+  addLayer,
+  box,
+  colorsAt,
+  newCanvas,
+  output,
+  setValues,
+  start,
+} from './agent';
 
 /*
  * Photoshop's Filter menu, each a layer an agent (and later a person)
@@ -129,4 +137,28 @@ test('median clears a speck and high pass leaves flat parts gray', async ({
   await addLayer(page, 'layer:high-pass', { radius: 3 });
   const [gray] = await colorsAt(page, [[0.2, 0.5]]);
   expect(gray).toEqual([128, 128, 128]);
+});
+
+test('lens correction turns, keystones and constrains the crop', async ({
+  page,
+}) => {
+  await block(page);
+  const corner: [number, number] = [0.455, 0.32];
+  const middle: [number, number] = [0.5, 0.5];
+  const [before] = await colorsAt(page, [corner]);
+  expect(before).toEqual([255, 255, 255]);
+  const { stepId } = (await addLayer(page, 'layer:lens-correction', {
+    rotate: 20,
+  })) as { stepId: string };
+  const [turned, still] = await colorsAt(page, [corner, middle]);
+  expect(turned).toEqual([0, 0, 0]);
+  expect(still).toEqual([255, 255, 255]);
+  // A strong pincushion fix leaves the corners empty, until constrained.
+  await setValues(page, stepId, { rotate: 0, distortion: -100 });
+  const edge: [number, number] = [0.001, 0.005];
+  const { pixels } = await output(page, [edge]);
+  expect(pixels[0][3]).toBe(0);
+  await setValues(page, stepId, { constrain: true });
+  const { pixels: constrained } = await output(page, [edge]);
+  expect(constrained[0][3]).toBe(255);
 });

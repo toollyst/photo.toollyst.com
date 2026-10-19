@@ -218,4 +218,5 @@ export const tools: Messages = {
   Stylize: '스타일화',
   Median: '중간값',
   'High pass': '하이 패스',
+  'Lens correction': '렌즈 교정',
 };

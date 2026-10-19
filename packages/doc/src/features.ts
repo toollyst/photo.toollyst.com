@@ -130,6 +130,7 @@ const ADJUSTMENTS = new Set([
   'selective-color',
   'presence',
   'color-grading',
+  'lens-correction',
 ]);
 
 /** Retouching layers painted on the photo, the liquify among them. */

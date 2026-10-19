@@ -58,6 +58,7 @@ export const distort = defineLayer({
       visible: method('wave', 'ripple', 'zigzag'),
     }),
     height: prop.number({
+      of: 'short',
       label: 'Height',
       hint: 'How far the waves move pixels, a share of the shorter side.',
       default: 1.5,

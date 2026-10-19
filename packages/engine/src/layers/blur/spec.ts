@@ -51,6 +51,7 @@ export const blur = defineLayer({
       visible: method('motion'),
     }),
     distance: prop.number({
+      of: 'short',
       label: 'Distance',
       hint: 'How far things moved, a share of the shorter side.',
       default: 3,

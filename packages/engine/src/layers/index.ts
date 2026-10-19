@@ -35,6 +35,7 @@ import { highPass } from './high-pass/spec';
 import { hue } from './hue/spec';
 import { image } from './image/spec';
 import { inpaint } from './inpaint/spec';
+import { lensCorrection } from './lens-correction/spec';
 import { levels } from './levels/spec';
 import { liquify } from './liquify/spec';
 import { lut } from './lut/spec';
@@ -102,6 +103,7 @@ export const layerSpecs = {
   gradient,
   fill,
   blur,
+  'lens-correction': lensCorrection,
   distort,
   stylize,
   median,
