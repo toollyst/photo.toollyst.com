@@ -16,6 +16,7 @@ const SELECT = {
   strokes: null,
   channel: null,
   mask: null,
+  people: null,
 };
 
 const USE = {
@@ -237,6 +238,49 @@ describe('using the selection', () => {
     expect(fill?.toolId).toBe('layer:fill');
     expect(fill?.values).toMatchObject({ mask: 'pixels', maskImage: 'mask-1' });
     expect(window.areas[0].job.parts[0].shape.kind).toBe('subject');
+  });
+
+  test('selects the sky, people and their parts, an object and a range of depth', async () => {
+    const { window, call } = await setUp();
+    const select = (args: JsonObject) =>
+      call('select_area', { ...SELECT, how: 'replace', ...args });
+    const shape = () => documentOf(window)?.area?.parts[0].shape;
+
+    const sky = await select({ kind: 'sky' });
+    expect(sky.data.area).toEqual({ shapes: 'sky' });
+    expect(shape()).toMatchObject({ kind: 'sky' });
+
+    await select({
+      kind: 'people',
+      people: { person: 2, parts: ['lips', 'teeth'] },
+    });
+    // get_scene's person 2 is the second from the left.
+    expect(shape()).toMatchObject({
+      kind: 'people',
+      person: 1,
+      parts: ['lips', 'teeth'],
+    });
+    await select({ kind: 'people' });
+    expect(shape()).toMatchObject({ person: null, parts: ['person'] });
+
+    await select({ kind: 'object', xy: [0.2, 0.3, 0.4, 0.4] });
+    expect(shape()).toMatchObject({
+      kind: 'object',
+      rect: { x: 0.2, y: 0.3, width: 0.4, height: 0.4 },
+    });
+    await expect(select({ kind: 'object' })).rejects.toThrow('box');
+
+    await select({ kind: 'depth', xy: [10, 60], tolerance: 5 });
+    expect(shape()).toMatchObject({
+      kind: 'depth',
+      near: 10,
+      far: 60,
+      feather: 5,
+    });
+
+    // Filled: the window draws it as a mask, the model's shape in the job.
+    await call('selection', { ...USE, action: 'fill', color: '#00ff00' });
+    expect(window.areas.at(-1)?.job.parts[0].shape.kind).toBe('depth');
   });
 
   test('masks layers with it', async () => {

@@ -24,7 +24,7 @@ import {
   setArtboards,
   settle,
 } from '@photo/doc';
-import type { AreaJob, TraceJob, TraceSettings } from '@photo/engine';
+import type { AreaJob, Person, TraceJob, TraceSettings } from '@photo/engine';
 import {
   combinePaths,
   isOutlinable,
@@ -128,6 +128,8 @@ export type MemoryWindow = DocumentDeps &
     areas: { photoId: string; job: AreaJob }[];
     /** The faces the face model finds on each photo (`faceAt`); none if not set. */
     faces: Map<string, number[][]>;
+    /** The people the people model finds on each photo, left to right; none if not set. */
+    people: Map<string, Person[]>;
     /** Every trace asked for, in order; each gives TRACED_SVG. */
     traced: { photoId: string; job: TraceJob; settings: TraceSettings }[];
     activeId: string | null;
@@ -187,6 +189,7 @@ export function createMemoryWindow(
     baked: [],
     areas: [],
     faces: new Map(),
+    people: new Map(),
     traced: [],
     modelItems_: [
       {
@@ -513,6 +516,7 @@ export function createMemoryWindow(
           return `mask-${window.areas.length}`;
         },
         faces: async () => window.faces.get(photoId) ?? [],
+        people: async () => window.people.get(photoId) ?? [],
         async trace(job, settings) {
           window.traced.push({ photoId, job, settings });
           return TRACED_SVG;

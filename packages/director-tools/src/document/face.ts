@@ -83,15 +83,25 @@ export function faceTools(deps: Editing & WindowPorts): Tool[] {
   return [
     tool({
       name: 'get_scene',
-      title: 'Find the faces in a photo',
+      title: 'Find faces and people',
       description:
-        'The faces on the picture under the layers, found by a model on this device (downloaded once, a few MB): for each, its number (1 is the leftmost), its box (0–1 of the photo) and, if it has been reshaped, its face layer’s stepId and settings. Use the numbers with reshape_face.',
+        'The faces on the picture under the layers, found by a model on this device (downloaded once, a few MB): for each, its number (1 is the leftmost), its box (0–1 of the photo) and, if it has been reshaped, its face layer’s stepId and settings. Use the numbers with reshape_face. With people: true, also the people (another model, 16 MB), numbered as select_area people takes them.',
       scope: 'read',
       readOnly: true,
-      input: z.object({ photoId: PhotoId }).describe('The photo.'),
-      run: async ({ photoId }, context) => {
+      input: z
+        .object({
+          photoId: PhotoId,
+          people: z
+            .boolean()
+            .optional()
+            .describe('Also the people: their numbers and boxes.'),
+        })
+        .describe('The photo.'),
+      run: async ({ photoId, people }, context) => {
         const { photo } = photoOf(deps, context, photoId);
-        const found = orderFaces(await deps.ports(context, photo.id).faces());
+        const ports = deps.ports(context, photo.id);
+        const found = orderFaces(await ports.faces());
+        const persons = people ? await ports.people() : null;
         return jsonResult({
           photoId: photo.id,
           faces: found.map((face, i) => {
@@ -109,6 +119,19 @@ export function faceTools(deps: Editing & WindowPorts): Tool[] {
             };
           }),
           ...(found.length ? {} : { note: 'No face was found.' }),
+          ...(persons
+            ? {
+                people: persons.map(({ box }, i) => ({
+                  person: i + 1,
+                  box: {
+                    x: round3(box.x),
+                    y: round3(box.y),
+                    width: round3(box.width),
+                    height: round3(box.height),
+                  },
+                })),
+              }
+            : {}),
         });
       },
     }),

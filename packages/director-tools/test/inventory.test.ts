@@ -272,6 +272,11 @@ const CAPABILITIES: {
     names: ['photoId'],
   },
   {
+    what: 'find the people (Select People numbers them alike)',
+    tool: 'get_scene',
+    names: ['people'],
+  },
+  {
     what: 'reshape a face, smooth its skin',
     tool: 'reshape_face',
     names: [
@@ -339,6 +344,27 @@ const CAPABILITIES: {
       '"add"',
       '"subtract"',
       '"intersect"',
+    ],
+  },
+  {
+    what: 'Lightroom’s AI masks: Select Sky, People (and their parts), Objects, Depth Range',
+    tool: 'select_area',
+    names: [
+      '"sky"',
+      '"people"',
+      '"object"',
+      '"depth"',
+      'person',
+      'parts',
+      '"face-skin"',
+      '"body-skin"',
+      '"hair"',
+      '"clothes"',
+      '"eyebrows"',
+      '"sclera"',
+      '"iris"',
+      '"lips"',
+      '"teeth"',
     ],
   },
   {

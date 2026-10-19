@@ -23,6 +23,18 @@ export const features: Messages = {
   'Selects an oval of the photo.': '사진의 타원 부분을 선택합니다.',
   Lasso: '올가미',
   'Selects what is drawn around.': '둘러 그린 부분을 선택합니다.',
+  'Select sky': '하늘 선택',
+  'Selects the sky, as a model on the device finds it.':
+    '기기에서 실행되는 모델이 찾은 하늘을 선택합니다.',
+  'Select people': '사람 선택',
+  'Selects everyone or one person, whole or in parts: face and body skin, hair, clothes, brows, eyes, lips, teeth.':
+    '모든 사람이나 한 사람을 통째로, 또는 부분으로 선택합니다: 얼굴 피부, 몸 피부, 머리카락, 옷, 눈썹, 눈, 입술, 치아.',
+  'Select object': '물체 선택',
+  'Selects the thing in a box drawn round it, or brushed over.':
+    '둘레에 그린 상자 안이나 브러시로 칠한 물체를 선택합니다.',
+  'Depth range': '깊이 범위',
+  'Selects what lies between two depths, from near to far.':
+    '가까운 곳부터 먼 곳까지, 두 깊이 사이에 있는 것을 선택합니다.',
   'Select subject': '피사체 선택',
   'Selects the person or thing the photo is of.':
     '사진의 주인공인 사람이나 물체를 선택합니다.',

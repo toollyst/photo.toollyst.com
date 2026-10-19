@@ -71,10 +71,12 @@ import {
   type Guide,
   type LivePaintGap,
   layerKindOf,
+  normalizeAreaShape,
   type PathfinderOp,
   type PathOp,
   type PathPoint,
   type PathXY,
+  type PersonPart,
   type SnapGrid,
   type Stroke,
   type Unit,
@@ -200,6 +202,29 @@ export type FeatureInputs = {
     change?: AreaChange;
   };
   'select-subject': { from?: string; change?: AreaChange };
+  'select-sky': { from?: string; change?: AreaChange } | undefined;
+  /** One person (0 the leftmost) or everyone, whole or the parts given. */
+  'select-people': {
+    person?: number | null;
+    parts?: PersonPart[];
+    from?: string;
+    change?: AreaChange;
+  };
+  /** The thing in a box (0–1), and under strokes brushed over it. */
+  'select-object': {
+    rect?: Box;
+    strokes?: Stroke[];
+    from?: string;
+    change?: AreaChange;
+  };
+  /** Depths 0 (the nearest) to 100 (the farthest), fading out over `feather`. */
+  'depth-range': {
+    near: number;
+    far: number;
+    feather?: number;
+    from?: string;
+    change?: AreaChange;
+  };
   'select-color': {
     x: number;
     y: number;
@@ -417,6 +442,18 @@ const RUNNERS: Runners = {
     selectArea(photo.id, { kind: 'lasso', path }, change),
   'select-subject': ({ photo }, { from, change }) =>
     selectArea(photo.id, { kind: 'subject', from }, change),
+  'select-sky': ({ photo }, input) =>
+    selectArea(photo.id, { kind: 'sky', from: input?.from }, input?.change),
+  'select-people': ({ photo }, { person = null, parts = [], from, change }) =>
+    selectArea(photo.id, { kind: 'people', person, parts, from }, change),
+  'select-object': ({ photo }, { change, ...shape }) => {
+    const object = normalizeAreaShape({ kind: 'object', ...shape });
+    if (!object)
+      throw new Error('Draw a box round the thing, or brush over it.');
+    return selectArea(photo.id, object, change);
+  },
+  'depth-range': ({ photo }, { near, far, feather = 10, from, change }) =>
+    selectArea(photo.id, { kind: 'depth', near, far, feather, from }, change),
   'select-color': (
     { photo },
     { change, tolerance = 32, contiguous = true, ...at },

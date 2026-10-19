@@ -78,6 +78,10 @@ function portsFor(): PhotoPorts & { asked: string[] } {
       asked.push('faces');
       return [];
     },
+    people: async () => {
+      asked.push('people');
+      return [];
+    },
     trace: async () => {
       asked.push('trace');
       return '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="5"/>';

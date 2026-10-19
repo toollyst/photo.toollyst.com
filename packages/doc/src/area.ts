@@ -84,6 +84,10 @@ const areaEdit = (
 /** Shapes and changes that look at the picture (`Sampled`). */
 const LOOKING = new Set([
   'subject',
+  'sky',
+  'people',
+  'object',
+  'depth',
   'color',
   'range',
   'focus',
@@ -239,6 +243,10 @@ function shapeJob(
     case 'layer':
       return { kind: 'layer', jobs: aloneJobs(photo, shape.id) };
     case 'subject':
+    case 'sky':
+    case 'people':
+    case 'object':
+    case 'depth':
     case 'color':
     case 'range':
     case 'focus':
