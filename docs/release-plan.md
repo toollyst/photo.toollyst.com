@@ -51,7 +51,7 @@
 - `editor-home`(웹·desktop): 홈 틀과 자리, Recent 폭포수(`@tanstack/react-virtual` `lanes`, 4열, 썸네일 비율로 높이를 미리 앎), 글이 사라지고 카드가 올라오는 것은 CSS scroll-driven animation, Recent | Samples 탭, 빈 캔버스 대화상자(`features/open-photo`의 New canvas 로직을 그대로, 화면만 새로).
 - `editor-beginner`(웹·desktop): 상단 바(가운데 파일 이름, 저장 상태, Export), 무대(`ImageStage`, `canvas-handles`, `CanvasPicker` 재사용), 레이어 줄(접힘·펼침, 우클릭 메뉴), 독(Select·Add·Text·Looks·Adjust·Crop, Undo·Redo, `dock-end` 자리), 더하기·룩·내보내기 시트, **고른 것 옆 막대의 등록부**(`defineLayerBar({ when, Bar })`: 글자·도형·사진·판·툴 레이어; 없으면 툴의 `knobs`를 그리는 기본 막대), All settings(에디터의 `step-form`을 서랍에, Pro와 같은 컨트롤).
 - `ai-scene`(웹·desktop, 그림만): 점 구(얼린 프로토타입 Dots v8를 옮김), 점 물결(22 px 격자, 말 둘레만 11 px·색), 오버레이 틀(요청 한 줄, AI의 말, 단계 목록). 에이전트 코드를 import하지 않으므로 웹 번들에 Director가 들어가지 않습니다.
-- `editor-assistant`(desktop만, 원래 계획의 `editor-agents`: 패널 패키지는 서로 import하지 않으므로 에이전트 화면은 Director 연결이 있는 이 패키지에 둠): 03–06 연결 흐름, 독의 AI 구와 네 상태 패널, 실제 세션으로 움직이는 07–10·07b 오버레이, 16 닫힘, 17 연결 설정. `editor-assistant`의 상태(`useAgents`, 호출 기록, 제안)를 씁니다. 지금 `editor-assistant`에 있는 Connections 화면은 이 패키지의 17로 바뀝니다(Director 연결 코드는 `editor-assistant`에 남음).
+- `editor-ai`(desktop만, 원래 계획의 `editor-agents`: 패널 패키지는 서로 import하지 않으므로 에이전트 화면은 Director 연결이 있는 이 패키지에 둠): 03–06 연결 흐름, 독의 AI 구와 네 상태 패널, 실제 세션으로 움직이는 07–10·07b 오버레이, 16 닫힘, 17 연결 설정. `editor-ai`의 상태(`useAgents`, 호출 기록, 제안)를 씁니다. 지금 `editor-ai`에 있는 Connections 화면은 이 패키지의 17로 바뀝니다(Director 연결 코드는 `editor-ai`에 남음).
 
 ### 배포판과 앱
 

@@ -12,7 +12,7 @@ photo.toollyst.com을 video.toollyst.com(`../video.toollyst.com`)과 같은 구�
 | 순서 | **구조 먼저, 그다음 AI.** 구조(S0–S4)는 끝났고, AI는 photo가 자기 속도로 만듭니다(2026-10-02: video를 기다리지 않음, 아래 "공용 코드"). |
 | Vercel | 앱을 `apps/web`으로 옮기는 커밋을 배포하기 전에 알리면, **사용자가 대시보드에서 Root Directory를 `apps/web`으로 바꿉니다.** 다음 배포가 되는지 같이 확인합니다. |
 | E2E | **일단 `apps/web`에 모읍니다**(지금 45개). 구조를 옮기는 동안 동작이 그대로인지 한 곳에서 확인합니다. 패키지는 Vitest 단위 테스트를 가집니다. 패키지별 화면 테스트는 나중입니다. |
-| 공용 코드 | **video와 분리합니다**(2026-10-02 사용자 결정. 그 전 결정 "video가 원본, photo는 복사"는 photo가 video의 A18·A15·A16을 기다리게 해서 버림). `director`, `director-mcp-http`, `assistant`, `assistant-*`는 **photo의 패키지**입니다: 필요하면 video의 코드를 한 번 가져와 출발점으로 쓰되, 그 뒤로는 photo에서 고치고 맞춥니다. `pnpm shared:sync`는 만들지 않고, video의 변경을 따라가지 않습니다. 구조와 이름(패키지 계열, `editor-assistant`, `AgentHost`)은 지금처럼 비슷하게 두지만 맞출 의무는 없습니다. |
+| 공용 코드 | **video와 분리합니다**(2026-10-02 사용자 결정. 그 전 결정 "video가 원본, photo는 복사"는 photo가 video의 A18·A15·A16을 기다리게 해서 버림). `director`, `director-mcp-http`, `assistant`, `assistant-*`는 **photo의 패키지**입니다: 필요하면 video의 코드를 한 번 가져와 출발점으로 쓰되, 그 뒤로는 photo에서 고치고 맞춥니다. `pnpm shared:sync`는 만들지 않고, video의 변경을 따라가지 않습니다. 구조와 이름(패키지 계열, `editor-ai`, `AgentHost`)은 지금처럼 비슷하게 두지만 맞출 의무는 없습니다. |
 | AI 순서 | **외부의 Claude가 MCP로 photo를 부르는 것이 먼저입니다.** 먼저 맞출 클라이언트는 Claude Desktop과 Claude Code이고, 모델 비용은 그 사람의 Claude가 냅니다. 다른 MCP 클라이언트는 같은 구조로 나중에 확인합니다. **창 안의 AI 패널은 나중에** 더하고, 지금은 그것을 감안한 구조만 둡니다(§5). |
 | 외부 연결 | **외부 MCP는 desktop 배포판에만 조합합니다.** 웹 배포판(브라우저만)에는 로컬 브리지 스크립트도 WebMCP도 없습니다. 외부 에이전트를 붙이려면 desktop 앱(`apps/desktop`, Electron)을 씁니다. |
 | 연결과 승인 | desktop 앱의 Connections에서 "Add agent"를 누르면 토큰이 담긴 설정 한 줄이 복사되고, 에이전트에 붙여 넣습니다. 처음 부를 때 앱에서 범위(읽기 / 제안 / 바로 적용)를 고르고, 언제든 끊습니다(video A17). |
@@ -60,7 +60,7 @@ packages/
   editor-properties       Properties 창 (히스토그램 포함)
   editor-quick            Quick 보기
   editor-samples          Samples 탭
-  editor-assistant        창의 Director 호스트, 제안 동의, Connections, [나중] AI 패널
+  editor-ai        창의 Director 호스트, 제안 동의, Connections, [나중] AI 패널
   site                    SEO 페이지(Start 글, 도구 페이지, 도구 목록), 문구, seo.ts, sitemap·llms·robots·manifest 생성. next를 모름
   distribution-web        웹 조립: platform-web, 광고(AdSlot), 분석, PWA. AgentHost 없음
   distribution-desktop    데스크톱 조립: platform-desktop, AgentHost, 광고·분석·site 없음
@@ -82,7 +82,7 @@ packages/
 | | `ui-fields` | ui |
 | editor | `editor` | engine*, platform, ui, ui-fields |
 | | `editor-<창>` | editor (패널끼리는 import하지 않음) |
-| | `editor-assistant` | editor, director, director-tools, [나중] assistant |
+| | `editor-ai` | editor, director, director-tools, [나중] assistant |
 | site | `site` | editor(Start의 "도구 열기"가 쓰는 공개 API만), engine-tools, ui |
 | distribution | `distribution-web`, `distribution-desktop` | 위 전부, 그 배포판의 구현 |
 | apps | `apps/web` | distribution-web, site, next |
@@ -92,7 +92,7 @@ packages/
 
 - **패키지 안은 FSD입니다**(video의 `editor`, `site`와 같음). 레이어 방향과 같은 레이어 금지는 Biome이 패키지마다 검사합니다. 패키지는 `index.ts`로만 노출하고, 패키지 사이 경계도 Biome `noRestrictedImports`로 검사합니다.
 - **패널끼리는 서로 모릅니다.** 패널은 셸의 레지스트리에 `definePanel({ id, title, icon, component, mobileTab, commands, shortcuts })`로 등록하고, 셸이 배치·탭·⌘K·단축키 목록을 레지스트리에서 만듭니다. 새 패널은 패키지 하나와 등록 한 줄입니다.
-- **확장 자리**: 광고 슬롯(웹만), 제안 바, Connections, 나중의 AI 패널은 셸의 자리에 배포판이나 `editor-assistant`가 꽂습니다. 그래서 `editor`는 광고도 `assistant`도 import하지 않습니다.
+- **확장 자리**: 광고 슬롯(웹만), 제안 바, Connections, 나중의 AI 패널은 셸의 자리에 배포판이나 `editor-ai`가 꽂습니다. 그래서 `editor`는 광고도 `assistant`도 import하지 않습니다.
 - **에디터는 라우터와 플랫폼을 모릅니다.** `editor*`는 `next/*`, 구현 패키지(`platform-web`, `platform-desktop`), 브라우저 전역(`localStorage`, OPFS, `<a download>`, `navigator.clipboard` …)을 쓰지 않고, 호스트(`registerHost`: Link, 이동, 이미지)와 플랫폼(`registerPlatform`)에서 받습니다.
 - **조립 지점은 배포판 하나**입니다. 구현을 바꾸는 일이 쓰는 쪽 코드를 고치는 일이 되면 경계가 잘못된 것입니다.
 - 테스트는 `src/` 밖에 둡니다: `test/`(src와 같은 경로, Vitest), 다른 패키지의 테스트가 쓰는 코드는 `testing/`(하위 경로로 노출). E2E는 `apps/web/test-e2e`(§1).
@@ -141,7 +141,7 @@ packages/
 apps/desktop main ── director-mcp-http           │
    │ IPC (preload의 좁은 agentHost)           │
    ▼                                         ▼
-editor-assistant: 창의 Director (DirectorServer, director) ── 창마다 하나
+editor-ai: 창의 Director (DirectorServer, director) ── 창마다 하나
  ├ connect(credential) → Caller { kind: external | assistant, scopes(Ask/Propose/Auto) }
  └ providers (director-tools)
      document  읽기, 편집 → doc (순수 함수)
@@ -194,10 +194,10 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 | **S2 앱은 조립만** | `apps/web`(라우트, 폰트, 라우터 어댑터)으로 옮기고 `ui`, `site`, `editor`(지금의 `src` 통째로, 안은 FSD), `distribution-web`(광고, 분석, 조립)으로 나눔. E2E는 `apps/web/test-e2e`. **배포 전에 사용자가 Vercel Root Directory를 바꿈** | — |
 | **S3 플랫폼** | `platform`·`platform-web`·`platform-memory`(계약 테스트). 직접 호출을 인터페이스로 바꿈: `localStorage` 13곳 → `Settings`(boot script가 첫 페인트 전에 읽는 값은 웹 구현이 그대로), OPFS → `PhotoLibrary`, 다운로드·공유 → `FileSaver`, 클립보드 → `Clipboard`, CDN 주소 → `Resources`. 그다음 Biome이 `editor*`에서 브라우저 전역을 막음 | — |
 | **S4 패널마다 패키지** | 2차 점검 → §4의 정리 1–4(레지스트리, ⌘K, `doc`, 슬라이스 나누기) → `ui-fields` → 패널 하나에 커밋 하나(`editor-photos`, `-layers`, `-canvas`, `-tools`, `-properties`, `-quick`, `-samples`) | — |
-| **A1 AI 기반** | `propsJsonSchema`, `director`(photo의 패키지), `director-tools`(document, render), `editor-assistant`(창의 Director, 로컬 Principal, 호출 기록), 제안 상태와 제안 바(`editor`), 테스트 빌드의 MCP 클라이언트. 웹에서는 페이지 안에서만 돌고 밖에 내놓지 않음 | — |
+| **A1 AI 기반** | `propsJsonSchema`, `director`(photo의 패키지), `director-tools`(document, render), `editor-ai`(창의 Director, 로컬 Principal, 호출 기록), 제안 상태와 제안 바(`editor`), 테스트 빌드의 MCP 클라이언트. 웹에서는 페이지 안에서만 돌고 밖에 내놓지 않음 | — |
 | **A2 외부 MCP + desktop** | `director-mcp-http`, `platform-desktop`, `distribution-desktop`(AgentHost), `apps/desktop`(빌드를 싣고 사용자 프로토콜로 서빙, preload의 `agentHost`, `electron-updater`, macOS 서명·공증), Connections와 동의, Playwright의 Electron E2E. Claude Desktop과 Claude Code로 직접 확인 | A1 |
 | **W PWA** | 지금 있는 manifest에 `file_handlers`(OS에서 이미지를 바로 엶, **됨** 2026-10-02), 오프라인 캐시(서비스 워커: 사용자 결정 기다림) | — |
-| **나중** | AI 패널(`assistant`, `AiPort` 구현, BYOK면 `SecretStore`, `editor-assistant`의 패널, 폰 탭), Quick의 자연어 레시피, assets provider, Windows 배포 | 사용자 결정 |
+| **나중** | AI 패널(`assistant`, `AiPort` 구현, BYOK면 `SecretStore`, `editor-ai`의 패널, 폰 탭), Quick의 자연어 레시피, assets provider, Windows 배포 | 사용자 결정 |
 
 순서: A1 → A2. video의 일정과 묶여 있지 않습니다(2026-10-02). video의 `docs/next-steps.md` A15–A19에는 아직 "photo가 A18을 기다린다"고 적혀 있으니, 그쪽을 볼 때 이 문서가 맞는 것으로 봅니다.
 
@@ -220,7 +220,7 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 - `packages/director-mcp`(`@photo/director-mcp`): MCP 기계. video의 것을 한 번 가져와 photo에 맞춤(scope는 `read`·`render`·`propose`·`write`, `_meta` 키는 `photo/…`, 창 하나, 로컬 Principal). 단위 테스트 18개.
 - `packages/director-tools`: `schema.ts`(속성 스키마 → Zod → JSON Schema: 계획의 `propsJsonSchema`. `strokes`·`lut`는 뺌, 모든 필드에 설명, 선택 대신 nullable), document provider(읽기 `list_photos`·`get_photo`·`list_tools`·`get_tool`·`list_recipes`, 쓰기 `add_tool`·`add_layer`·`add_ready_made`·`apply_recipe`·`set_values`·`set_hidden`·`remove`·`move`·`group_into_layer`: 모두 `doc`의 편집을 만들어 창에 넘김), render provider(`render_photo`). 창이 채우는 `Deps`와 테스트용 메모리 창(`/testing`). 단위 테스트 125개(카탈로그의 모든 툴 스키마 포함).
 - 제안 상태와 제안 바(`packages/editor/src/features/proposal`): 사진마다 초안 하나(문서에 편집을 적용한 것), 제안 바(Accept = 편집 하나·Undo 한 번, Discard, 눈 버튼을 누르고 있으면 지금 사진), 미리보기(초안을 `renderDocument`로 따로 렌더해 무대 위에 얹음. Pro와 Quick 둘 다 셸이 그림), 사람이 그 사진을 고치면 제안을 버림.
-- `packages/editor-assistant`: 창의 Director(`windowDirector()`: provider를 스토어·제안 상태·렌더 워커에 묶음), 로컬 Principal, 페이지 안 자격(`pageCredential`), 호출 기록(`useCallLog`), 테스트 빌드의 MCP 클라이언트(`window.__photoE2E.callTool`). `write` scope의 Caller는 바로 커밋하고 사진을 있는 그대로 읽음. 그 밖의 Caller는 제안하고 초안을 읽음.
+- `packages/editor-ai`: 창의 Director(`windowDirector()`: provider를 스토어·제안 상태·렌더 워커에 묶음), 로컬 Principal, 페이지 안 자격(`pageCredential`), 호출 기록(`useCallLog`), 테스트 빌드의 MCP 클라이언트(`window.__photoE2E.callTool`). `write` scope의 Caller는 바로 커밋하고 사진을 있는 그대로 읽음. 그 밖의 Caller는 제안하고 초안을 읽음.
 - 일반 웹 빌드는 Director를 싣지 않음: `NEXT_PUBLIC_E2E=true`(`pnpm test:e2e`)일 때만 `distribution-web`이 동적 import. JS 합계는 구조 정리 전 기준보다 작음(1.667 MB < 1.687 MB).
 - E2E `apps/web/test-e2e/agent.spec.ts`·`agent.mobile.spec.ts`: 제안 → 미리보기 → Accept → Undo 한 번, Discard, 손으로 고치면 제안 버림, Auto, Ask 거절과 호출 기록, `render_photo`, Quick, 폰.
 - **A1에서 남긴 것**: 미리보기는 셸이 무대 전체 위에 얹는 그림(패널 안의 캔버스에 겹쳐 그리는 고스트는 아님). `visible` 조건은 스키마 설명에 아직 없음(조건이 함수라 말로 옮길 원문이 없음: 필요한 필드에 `hint`로 적음). 동의 화면과 Connections는 외부 연결이 생기는 A2에서.
@@ -229,7 +229,7 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 
 - `packages/director-mcp-http`: localhost MCP Streamable HTTP(`initialize`가 세션 `Mcp-Session-Id`를 열고, 요청마다 JSON으로 답함, GET 405, DELETE로 끝냄, 끊긴 요청은 취소). 모든 요청에 짝지은 에이전트의 bearer 토큰(매번 확인: 짝을 지우면 다음 메시지가 401), Origin·Host 검사(웹 페이지와 DNS rebinding 막음). 짝짓기(`createPairings`: 토큰은 해시만, 에이전트마다 모드). `./testing`의 `connectHttp`는 Claude Code가 붙는 것과 같은 HTTP 클라이언트. 단위 테스트 10개.
 - `platform`의 `AgentHost`(+ 계약, 메모리 구현), `packages/platform-desktop`(preload 다리 위의 구현, `./main`은 데이터 폴더 파일: FileStore 계약 통과, 폴더 밖 경로 거부).
-- `editor-assistant`: `startAgents()`(AgentHost의 세션을 창의 Director로; Caller의 scope는 지금 모드를 읽어 바꾸면 다음 호출부터), Connections(`connectionsPanel`: 패널 정의의 새 `overlay`로 그리는 대화상자, ⌘K).
+- `editor-ai`: `startAgents()`(AgentHost의 세션을 창의 Director로; Caller의 scope는 지금 모드를 읽어 바꾸면 다음 호출부터), Connections(`connectionsPanel`: 패널 정의의 새 `overlay`로 그리는 대화상자, ⌘K).
 - `packages/distribution-desktop`, `apps/desktop`(Electron 44, `app://photo/`로 정적 빌드 서빙, sandbox·contextIsolation, 텍스트 편집만 있는 메뉴(⌘Z·⌘R 등은 페이지로), 한 인스턴스, `electron-updater`(패키지된 앱에서만, GitHub Releases: 소스 저장소가 비공개라 공개 저장소 `toollyst/photo-desktop`), `electron-builder`(macOS universal dmg·zip, 아이콘 `build/icon.svg`). 포트 17468 고정(이미 쓰이면 Connections에 이유가 나옴).
 - 에디터의 화면 글이 "this browser"를 직접 쓰지 않음: 호스트의 `words`(`hostWords()`), desktop은 "this app".
 - Electron E2E `apps/desktop/test-e2e/agents.spec.ts`: 짝짓기 → HTTP로 붙기 → 제안 → Accept, `render_photo`, 모드 바꾸기·지우기(401), 다시 켜도 짝과 기록이 남음, 웹 페이지 Origin 403, 포트가 쓰일 때.

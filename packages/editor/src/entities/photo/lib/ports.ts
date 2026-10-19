@@ -70,7 +70,7 @@ export async function areaPixels(
  * the render worker to draw pixels on the photo as it is computed now (and
  * to trace them), the face model on the picture under the layers (or on
  * the photo as opened). The editor's features and the agent's tools
- * (editor-assistant) use the same.
+ * (editor-ai) use the same.
  */
 export function photoPorts(photoId: string): PhotoPorts {
   const photo = usePhotoStore.getState().photos[photoId];

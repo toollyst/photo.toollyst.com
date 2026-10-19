@@ -29,7 +29,7 @@ registerSampleSource(cdnSampleSource);
 // (apps/web/test-e2e). A plain web build never loads the Director: outside
 // agents connect through the desktop app only.
 if (process.env.NEXT_PUBLIC_E2E === 'true' && typeof window !== 'undefined') {
-  void import('@photo/editor-assistant').then(({ installTestClient }) =>
+  void import('@photo/editor-ai').then(({ installTestClient }) =>
     installTestClient(),
   );
 }

@@ -7,7 +7,7 @@ import {
   registerSampleSource,
   StudioShell,
 } from '@photo/editor';
-import { agentsPanel, startAgents, startWithAi } from '@photo/editor-assistant';
+import { agentsPanel, startAgents, startWithAi } from '@photo/editor-ai';
 import { beginnerPanel } from '@photo/editor-beginner';
 import { homePanel } from '@photo/editor-home';
 import { samplePanel } from '@photo/editor-samples';

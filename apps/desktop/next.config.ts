@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
     '@photo/director-tools',
     '@photo/distribution-desktop',
     '@photo/editor',
-    '@photo/editor-assistant',
+    '@photo/editor-ai',
     '@photo/editor-beginner',
     '@photo/editor-home',
     '@photo/editor-samples',

@@ -28,7 +28,7 @@ import {
  * screen calls (a marquee drag, a lasso, a click with the wand, a menu's
  * Fill or Delete). Each is a pure edit of @photo/doc; the ones
  * that need pixels drawn first are its flows over this window's ports
- * (`photoPorts`), as the agent's tools are (editor-assistant).
+ * (`photoPorts`), as the agent's tools are (editor-ai).
  */
 
 const photoOf = (photoId: string): Photo | undefined =>

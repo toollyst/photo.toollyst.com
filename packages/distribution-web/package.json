@@ -14,7 +14,7 @@
   "dependencies": {
     "@photo/ai-scene": "workspace:*",
     "@photo/editor": "workspace:*",
-    "@photo/editor-assistant": "workspace:*",
+    "@photo/editor-ai": "workspace:*",
     "@photo/editor-beginner": "workspace:*",
     "@photo/editor-home": "workspace:*",
     "@photo/editor-samples": "workspace:*",
