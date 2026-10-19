@@ -30,7 +30,6 @@ export const editorRecipes: Messages = {
     '링크가 잘렸을 수 있습니다. 링크를 다시 받아 보세요.',
   'Shared recipe': '공유받은 레시피',
   '“{name}” added to your recipes': "'{name}' 레시피를 추가했습니다",
-  'It is on your photos now.': '지금 사진에 적용되어 있습니다.',
   'Open photos and it goes on them.': '사진을 열면 적용됩니다.',
 
   // The looks' categories (engine-tools).

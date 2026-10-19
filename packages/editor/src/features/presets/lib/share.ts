@@ -8,7 +8,6 @@ import { shortenMiddle } from '../../../shared/lib/format';
 import { clipboard } from '../../../shared/platform';
 import { usePresetStore } from '../model/store';
 import { applyPresetToAll } from './apply';
-import { applyQuickRecipe } from './quick';
 
 /*
  * A recipe travels in a link, after `#`: the browser never sends that part
@@ -108,9 +107,9 @@ export async function copyRecipeLink(recipe: Shared) {
 /**
  * Opens a recipe from the page's link, if it has one: it joins this
  * browser's recipes and goes on the open photos, or on the first ones
- * opened. `quick` puts it on as Quick's recipe.
+ * opened.
  */
-export async function importSharedRecipe(quick: () => boolean) {
+export async function importSharedRecipe() {
   if (!location.hash.startsWith(PREFIX)) return;
   const text = location.hash.slice(PREFIX.length);
   // Off the address, so a reload doesn't add it twice.
@@ -128,27 +127,21 @@ export async function importSharedRecipe(quick: () => boolean) {
   store.load();
   const saved = store.save(recipe.name, recipe.steps);
   const applicable = { id: saved.id, name: saved.name, steps: saved.steps };
-  const apply = () =>
-    quick() ? applyQuickRecipe(applicable) : applyPresetToAll(applicable);
-  const open = usePhotoStore.getState().order.length > 0;
-  if (open) {
-    apply();
-    // Pro's apply-to-all says so itself.
-    if (!quick()) return;
+  if (usePhotoStore.getState().order.length > 0) {
+    // Putting it on every photo says so itself.
+    applyPresetToAll(applicable);
+    return;
   }
   toast.add({
     type: 'success',
     title: translate('“{name}” added to your recipes', {
       name: shortenMiddle(saved.name),
     }),
-    description: open
-      ? translate('It is on your photos now.')
-      : translate('Open photos and it goes on them.'),
+    description: translate('Open photos and it goes on them.'),
   });
-  if (open) return;
   const stop = usePhotoStore.subscribe((state) => {
     if (!state.order.length) return;
     stop();
-    apply();
+    applyPresetToAll(applicable);
   });
 }

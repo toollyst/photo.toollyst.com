@@ -1,9 +1,9 @@
 export {
   applyLook,
   isLook,
-  quickGroupOf,
+  lookGroupOf,
   removeLook,
-} from './lib/quick';
+} from './lib/looks';
 export { useRecipeThumb } from './lib/recipe-thumbs';
 export {
   copyRecipeLink,

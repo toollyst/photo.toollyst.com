@@ -157,7 +157,7 @@ export {
 export {
   applyLook,
   isLook,
-  quickGroupOf,
+  lookGroupOf,
   recipeLink,
   removeLook,
   usePresetStore,

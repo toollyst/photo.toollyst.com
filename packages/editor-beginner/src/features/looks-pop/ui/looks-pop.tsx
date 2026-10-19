@@ -4,8 +4,8 @@ import {
   applyLook,
   cn,
   isLook,
+  lookGroupOf,
   type Photo,
-  quickGroupOf,
   removeLook,
   usePhotoStore,
   useRecipeThumb,
@@ -76,7 +76,7 @@ function LookTile({
  */
 export function LooksPop({ photo }: { photo: Photo }) {
   const t = useT();
-  const current = quickGroupOf(photo);
+  const current = lookGroupOf(photo);
   const strength = current?.strength ?? 100;
   return (
     <div className="flex w-[520px] max-w-full flex-col">

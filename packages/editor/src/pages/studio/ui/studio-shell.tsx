@@ -92,7 +92,7 @@ export function StudioShell({
   }, []);
   // A recipe someone sent as a link joins this browser's recipes.
   useEffect(() => {
-    const open = () => void importSharedRecipe(() => false);
+    const open = () => void importSharedRecipe();
     open();
     // Pasted into the address bar of an open tab: only the hash changes.
     window.addEventListener('hashchange', open);

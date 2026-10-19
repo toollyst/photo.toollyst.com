@@ -9,9 +9,10 @@ import { getTool } from '@photo/engine-tools';
 import { type Photo, usePhotoStore } from '../../../entities/photo';
 
 /*
- * Quick view puts one recipe on every open photo, as a group flagged
- * `quick`. Picking another recipe replaces that group; steps added in Pro
- * stay. A pinned setting changed in Quick changes it on every photo.
+ * A photo's look (Looks in the editor's dock): one recipe that only changes
+ * how the photo looks, as a group flagged `quick` (the flag's name is from
+ * the retired Quick view; saved documents keep it). Picking another look
+ * replaces that group; the photo's other layers stay.
  */
 
 type Applicable = {
@@ -22,12 +23,10 @@ type Applicable = {
   strength?: number;
 };
 
-const _TOOL_RECIPE = 'tool:';
-
-export const quickGroupOf = (photo: Photo) =>
+export const lookGroupOf = (photo: Photo) =>
   Object.values(photo.groups).find((group) => group.quick);
 
-const quickGroup = (recipe: Applicable) => ({
+const lookGroup = (recipe: Applicable) => ({
   group: {
     name: recipe.name,
     presetId: recipe.id,
@@ -38,7 +37,7 @@ const quickGroup = (recipe: Applicable) => ({
 
 /**
  * Whether every step only changes how the photo looks (colors, light, film),
- * so Quick can offer one Strength for the whole recipe.
+ * so Looks can offer one Strength for the whole recipe.
  */
 export const isLook = (steps: PresetStep[]) =>
   steps.length > 0 &&
@@ -55,19 +54,6 @@ export const isLook = (steps: PresetStep[]) =>
     );
   });
 
-/** Puts a recipe on every open photo, in place of the last one. */
-export function applyQuickRecipe(recipe: Applicable, photoIds?: string[]) {
-  const { order, applySteps } = usePhotoStore.getState();
-  for (const photoId of photoIds ?? order) {
-    applySteps(
-      photoId,
-      recipe.steps,
-      `Apply ${recipe.name}`,
-      quickGroup(recipe),
-    );
-  }
-}
-
 /**
  * Puts a look on one photo, right on it under every layer (so its text
  * keeps its colors), in place of the look it wears: one undo.
@@ -76,7 +62,7 @@ export function applyLook(photoId: string, recipe: Applicable) {
   usePhotoStore
     .getState()
     .applySteps(photoId, recipe.steps, `Apply ${recipe.name}`, {
-      ...quickGroup(recipe),
+      ...lookGroup(recipe),
       under: true,
     });
 }
@@ -84,6 +70,6 @@ export function applyLook(photoId: string, recipe: Applicable) {
 /** Takes the look off one photo. */
 export function removeLook(photoId: string) {
   const { photos, removeGroup } = usePhotoStore.getState();
-  const group = photos[photoId] && quickGroupOf(photos[photoId]);
+  const group = photos[photoId] && lookGroupOf(photos[photoId]);
   if (group) removeGroup(photoId, group.id);
 }
