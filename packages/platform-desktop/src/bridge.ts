@@ -1,4 +1,9 @@
-import type { AgentHost, AppCommand, WindowPicture } from '@photo/platform';
+import type {
+  AgentHost,
+  AppCommand,
+  MenuItemWithKey,
+  WindowPicture,
+} from '@photo/platform';
 
 /** The app's data folder, by path with `/` between folders. */
 export type DesktopFiles = {
@@ -47,6 +52,8 @@ export type DesktopBridge = {
   onOpenFiles(listener: (files: OpenedFile[]) => void): () => void;
   /** Commands from the app's menu bar. */
   onMenuCommand(listener: (command: AppCommand) => void): () => void;
+  /** The keys the menu bar's items show and answer, as the person bound them. */
+  setMenuKeys(keys: Partial<Record<MenuItemWithKey, string | null>>): void;
 };
 
 /** A file as it crosses from the app to the window. */
