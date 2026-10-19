@@ -1,11 +1,14 @@
 import type { PhotoRef } from '@photo/platform';
 
+import type { AssetPart } from '../../../shared/lib/asset-part';
+
 /*
  * A work: what the person did to one photo, kept so Home's Recent can open
  * it again (docs/release-plan.md §5a). Only what is ours is kept: the
- * document (steps, groups, selection), the pixels the layers draw (assets:
- * pasted pictures, baked layers), a small thumbnail, a name and when it was
- * edited. The photo itself is never copied; the work refers to it.
+ * document (steps, groups, selection), the pixels the layers draw that no
+ * file has (pasted pictures, baked layers), a small thumbnail, a name and
+ * when it was edited. The photo and the files put on it are never copied;
+ * the work refers to them.
  */
 
 /**
@@ -31,6 +34,19 @@ export type WorkSource =
   | { kind: 'canvas'; background: string | null }
   | { kind: 'sample'; id: string };
 
+/**
+ * Where an asset's pixels are found again: a part of a file the person has
+ * (`ref` finds it on this device), as it was when it came in.
+ */
+export type AssetLink = {
+  ref: PhotoRef;
+  name: string;
+  type: string;
+  size: number | null;
+  modified: number | null;
+  part: AssetPart;
+};
+
 /** A work's record as kept (`works/<id>/work.json`). */
 export type WorkRecord = {
   version: typeof WORK_VERSION;
@@ -46,12 +62,17 @@ export type WorkRecord = {
   editedBy: string | null;
   /** The thumbnail kept with it; null until there is one. */
   thumb: { type: string; width: number; height: number } | null;
-  /** The assets its document draws, kept with it. */
+  /** The assets its document draws that are kept with it (no file has them). */
   assets: string[];
+  /** The assets its document draws that are read from the person's files, by id. */
+  linked: Record<string, AssetLink>;
 };
 
-/** The layout of a work's record this version writes. */
-export const WORK_VERSION = 1;
+/**
+ * The layout of a work's record this version writes. 2: assets from the
+ * person's files are found there again (`linked`), never copied.
+ */
+export const WORK_VERSION = 2;
 
 /** A work as Home shows it. */
 export type Work = {

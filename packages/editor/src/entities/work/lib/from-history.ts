@@ -114,6 +114,7 @@ export function workFromHistory(meta: unknown): WorkFromHistory | null {
       assets: Array.isArray(meta.assets)
         ? meta.assets.filter((each): each is string => typeof each === 'string')
         : [],
+      linked: {},
     },
     document,
     thumbFile: output ? 'output-thumb' : 'source-thumb',

@@ -3,6 +3,7 @@ import { toast } from '@photo/ui/components/toast';
 
 import {
   assetBlob,
+  assetOrigin,
   isProjectFile,
   outputOf,
   type Photo,
@@ -11,11 +12,14 @@ import {
   usePhotoStore,
 } from '../../../entities/photo';
 import {
+  type AssetLink,
   putWork,
   readWorkRecordOf,
   WORK_VERSION,
   type WorkRecord,
   type WorkSource,
+  workAssets,
+  workRefs,
   worksKept,
   workThumbnail,
   writeWork,
@@ -24,12 +28,14 @@ import { deviceTitle } from '../../../shared/host';
 import { translate } from '../../../shared/i18n';
 import type { ImageAsset } from '../../../shared/lib/image';
 import { photoSources } from '../../../shared/platform';
+import { forgetUnusedRefs } from './refs';
 import { clearWorkSaving, setWorkSaving, useWorkSaving } from './save-state';
 
 /*
  * Keeps each open photo's work saved as it changes (docs/release-plan.md
- * §5a): its document, the assets its layers draw, a thumbnail of the
- * result and where its photo is; never the photo. Writes wait until edits
+ * §5a): its document, where its photo is and the files its layers read
+ * (never copies of them), the assets no file has, and a thumbnail of the
+ * result. Writes wait until edits
  * pause and the result is computed; a photo that closes is saved once more
  * as it was.
  */
@@ -67,6 +73,37 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 let flushing = false;
 let toldError = false;
 
+/** The device's reference to each of the person's files, asked once per file. */
+const refs = new WeakMap<File, Promise<string | null>>();
+
+const rememberFile = (file: File) => {
+  let ref = refs.get(file);
+  if (!ref) {
+    ref = photoSources()
+      .remember(file)
+      .catch(() => null);
+    refs.set(file, ref);
+  }
+  return ref;
+};
+
+/** Where an asset's pixels are found again; null when no file of the person's has them. */
+async function linkOf(id: string): Promise<AssetLink | null> {
+  const origin = assetOrigin(id);
+  if (!origin) return null;
+  if (origin.ref === undefined) origin.ref = await rememberFile(origin.file);
+  if (!origin.ref) return null;
+  const { file } = origin;
+  return {
+    ref: origin.ref,
+    name: file.name,
+    type: file.type,
+    size: file.size,
+    modified: file.lastModified || null,
+    part: origin.part,
+  };
+}
+
 /** A sample's photo as it opened, never written: Recent keeps it once edited. */
 const isUntouchedSample = (photo: Photo, origin: PhotoOrigin | null) =>
   origin?.kind === 'sample' &&
@@ -101,9 +138,7 @@ async function sourceOf(
   if (origin?.kind === 'file') {
     if (origin.ref === undefined) {
       // Asked once per photo; the same object answers next time.
-      origin.ref = await photoSources()
-        .remember(origin.file)
-        .catch(() => null);
+      origin.ref = await rememberFile(origin.file);
     }
     const { file } = origin;
     return {
@@ -149,16 +184,6 @@ async function saveWork(
     ));
   const before = last?.record ?? null;
   const source = await sourceOf(photo, origin, before);
-  // The photo was picked anew: the old reference has nothing more to find.
-  if (
-    before?.source.kind === 'file' &&
-    before.source.ref &&
-    (source.kind !== 'file' || source.ref !== before.source.ref)
-  ) {
-    void photoSources()
-      .forget(before.source.ref)
-      .catch(() => {});
-  }
 
   let thumb: Awaited<ReturnType<typeof workThumbnail>> | null = null;
   if (last?.thumbOf !== output.blob || !before?.thumb) {
@@ -166,14 +191,21 @@ async function saveWork(
   }
 
   const kept = before?.assets ?? [];
+  const drawn = stepAssets(photo.steps);
+  const links = new Map<string, AssetLink | null>();
+  for (const id of new Set(drawn)) links.set(id, await linkOf(id));
+  const blobOf = (id: string) => pendingAssets.get(id) ?? assetBlob(id);
+  const { assets: used, linked } = workAssets({
+    used: drawn,
+    linkOf: (id) => links.get(id) ?? null,
+    has: (id) => blobOf(id) !== null,
+    before,
+  });
   const assets = new Map<string, Blob>();
-  for (const id of stepAssets(photo.steps)) {
-    const blob = pendingAssets.get(id) ?? assetBlob(id);
+  for (const id of used) {
+    const blob = blobOf(id);
     if (blob && !kept.includes(id)) assets.set(id, blob);
   }
-  const used = stepAssets(photo.steps).filter(
-    (id) => kept.includes(id) || assets.has(id),
-  );
 
   const selection = JSON.stringify(photo.selection);
   const documentChanged =
@@ -195,6 +227,7 @@ async function saveWork(
       ? { type: thumb.blob.type, width: thumb.width, height: thumb.height }
       : (before?.thumb ?? null),
     assets: used,
+    linked,
   };
   await writeWork({
     record,
@@ -203,7 +236,15 @@ async function saveWork(
     assets,
     kept,
   });
-  for (const id of assets.keys()) pendingAssets.delete(id);
+  // Written, or read from its file from now on: nothing more to hold.
+  for (const id of [...assets.keys(), ...Object.keys(linked)]) {
+    pendingAssets.delete(id);
+  }
+  // The photo picked anew, a picture gone: what nothing refers to any more.
+  if (before) {
+    const now = new Set(workRefs(record));
+    void forgetUnusedRefs(workRefs(before).filter((ref) => !now.has(ref)));
+  }
   written.set(photo.id, {
     record,
     updatedAt: photo.updatedAt,

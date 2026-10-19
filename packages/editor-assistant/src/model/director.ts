@@ -266,9 +266,11 @@ const documentDeps: DocumentDeps = {
     if ('pick' in opened) {
       return {
         waiting:
-          opened.pick === 'missing'
-            ? 'The photo isn’t where it was. The app asks the person to pick it again.'
-            : 'This device kept only the settings, not the photo. The app asks the person to pick it again.',
+          opened.pick === 'pictures'
+            ? 'A file its layers use (a picture put on it, the file it came from) isn’t where it was. The app asks the person to find it, or to open without it.'
+            : opened.pick === 'missing'
+              ? 'The photo isn’t where it was. The app asks the person to pick it again.'
+              : 'This device kept only the settings, not the photo. The app asks the person to pick it again.',
       };
     }
     toast.add({

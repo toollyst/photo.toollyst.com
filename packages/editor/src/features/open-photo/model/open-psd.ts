@@ -10,6 +10,7 @@ import {
   addAsset,
   createPhoto,
   forgetAssets,
+  setAssetOrigin,
   usePhotoStore,
 } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
@@ -44,11 +45,13 @@ export type PsdOpened = {
 
 /**
  * A Photoshop file opened as a new photo with its layers. Throws when the
- * library can't load or the file is not one it reads.
+ * library can't load or the file is not one it reads. `from`: the person's
+ * file it is, where its work finds the layers' pixels again.
  */
 export async function openPsd(file: {
   name: string;
   bytes: ArrayBuffer;
+  from?: File;
 }): Promise<PsdOpened> {
   const library = await loadAgPsd();
   const psd = library.readPsd(file.bytes, {
@@ -67,7 +70,14 @@ export async function openPsd(file: {
   const photo = await openClearPhoto(psd, name);
   const assets: Record<string, string> = {};
   for (const picture of psdPixels(psd)) {
-    assets[picture.key] = addAsset(await pictureFile(psd, picture));
+    const id = addAsset(await pictureFile(psd, picture));
+    assets[picture.key] = id;
+    if (file.from) {
+      setAssetOrigin(id, {
+        file: file.from,
+        part: { kind: 'psd', key: picture.key },
+      });
+    }
   }
   const layers = psdLayers(psd, { name, assets });
   const made = usePhotoStore
@@ -119,6 +129,7 @@ export async function openPsdFiles(files: File[]): Promise<string[]> {
       const opened = await openPsd({
         name: file.name,
         bytes: await file.arrayBuffer(),
+        from: file,
       });
       ids.push(opened.photoId);
       announceSkipped(file.name, opened.skipped);

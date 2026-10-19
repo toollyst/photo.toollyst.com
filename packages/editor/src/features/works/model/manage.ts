@@ -6,21 +6,16 @@ import {
   removeWorkFiles,
   setWorksSetting,
   useWorksStore,
+  workRefs,
 } from '../../../entities/work';
-import { photoSources } from '../../../shared/platform';
+import { forgetUnusedRefs } from './refs';
 import { markForgotten, resetWorkSync, saveOpenWorks } from './sync';
-
-const forgetRef = (ref: string | null | undefined) =>
-  ref
-    ? photoSources()
-        .forget(ref)
-        .catch(() => {})
-    : undefined;
 
 /**
  * Takes a work off this device: its settings, assets and thumbnail, and the
- * device's reference to its photo (the photo itself stays where it is).
- * Closes it first when it is open.
+ * device's references to its photo and files, unless another work refers to
+ * them (the files themselves stay where they are). Closes it first when it
+ * is open.
  */
 export async function forgetWork(id: string) {
   markForgotten(id);
@@ -28,9 +23,9 @@ export async function forgetWork(id: string) {
     usePhotoStore.getState().removePhoto(id);
   }
   const record = await readWorkRecordOf(id);
-  if (record?.source.kind === 'file') await forgetRef(record.source.ref);
   await removeWorkFiles(id);
   dropWork(id);
+  if (record) await forgetUnusedRefs(workRefs(record));
 }
 
 /**
@@ -44,9 +39,11 @@ export async function setWorksKept(on: boolean) {
     return;
   }
   resetWorkSync();
+  const refs: string[] = [];
   for (const record of await listWorkRecords().catch(() => [])) {
-    if (record.source.kind === 'file') await forgetRef(record.source.ref);
+    refs.push(...workRefs(record));
     await removeWorkFiles(record.id);
   }
   useWorksStore.setState({ works: [] });
+  await forgetUnusedRefs(refs);
 }

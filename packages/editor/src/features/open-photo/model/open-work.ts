@@ -3,17 +3,20 @@ import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 
 import {
+  type AssetOrigin,
   addAsset,
   assetBlob,
   createPhoto,
   isProjectFile,
   type PhotoOrigin,
+  setAssetOrigin,
   setPhotoOrigin,
   unpackProject,
   usePhotoStore,
 } from '../../../entities/photo';
 import { findSample } from '../../../entities/sample';
 import {
+  type AssetLink,
   readWorkAsset,
   readWorkDocument,
   readWorkRecordOf,
@@ -26,6 +29,7 @@ import { isHeic } from '../../../shared/lib/image';
 import { photoSources } from '../../../shared/platform';
 
 import { heicToJpeg } from '../lib/heic';
+import { readLinkedParts } from '../lib/linked-parts';
 import { blankCanvas } from './new-canvas';
 import { pickPhotoFiles } from './open-photos';
 
@@ -33,7 +37,10 @@ import { pickPhotoFiles } from './open-photos';
  * Opening a work again (Home's Recent, an agent's open_recent): its photo is
  * found where it is (docs/release-plan.md §5a), its layers go back on. When
  * the device can't find the photo (it moved, or was pasted, or the browser
- * keeps no file handles) the person picks it again.
+ * keeps no file handles) the person picks it again. The pixels its layers
+ * read from the person's files (a picture put on it, a Photoshop file's
+ * layers) are read there again; a file that isn't where it was is asked
+ * for before the work opens, and can be left out.
  */
 
 /**
@@ -43,15 +50,37 @@ import { pickPhotoFiles } from './open-photos';
  */
 export type PickReason = 'missing' | 'not-kept' | 'permission';
 
+/** A file of the person's a work's layers read, not found where it was. */
+export type MissingFile = {
+  name: string;
+  links: [string, AssetLink][];
+};
+
+/**
+ * A work waiting for files its layers read: asked one at a time (`missing`,
+ * the first is asked now); `finish` opens the work with what was found.
+ */
+export type WaitingWork = {
+  name: string;
+  missing: MissingFile[];
+  found: Map<string, Found>;
+  finish: (found: Map<string, Found>) => Promise<void>;
+};
+
+/** An asset's pixels read from a file again, and the file. */
+type Found = { blob: Blob; origin: AssetOrigin };
+
 /** The work whose photo the person is asked to pick again, if any. */
 export const usePickAgainStore = create<{
   work: { id: string; name: string; reason: PickReason } | null;
-}>()(() => ({ work: null }));
+  /** The work waiting for a file its layers read, if any. */
+  waiting: WaitingWork | null;
+}>()(() => ({ work: null, waiting: null }));
 
 /** What opening a work came to. */
 export type WorkOpening =
   | { opened: string }
-  | { pick: PickReason }
+  | { pick: PickReason | 'pictures' }
   | { problem: string };
 
 /** The file typed as it was when opened, when the device didn't say. */
@@ -121,14 +150,90 @@ function tellDifferences(
   }
 }
 
-/** Opens the work on `picture`, with its layers and their pixels. */
+/** A file the device finds again, as it is now; null when it can't. */
+async function fileAt(ref: string): Promise<File | null> {
+  let found = await photoSources().open(ref);
+  if (found === 'needs-permission') {
+    const allowed = await photoSources()
+      .request(ref)
+      .catch(() => false);
+    if (allowed) found = await photoSources().open(ref);
+  }
+  return found instanceof File ? found : null;
+}
+
+/**
+ * The pixels of the work's linked assets, read from the person's files
+ * again, and the files that aren't where they were (or no longer have the
+ * part). Assets here already (another open photo uses them) are skipped.
+ */
+async function findLinked(record: WorkRecord) {
+  const byFile = new Map<string, [string, AssetLink][]>();
+  for (const [id, link] of Object.entries(record.linked)) {
+    if (assetBlob(id)) continue;
+    byFile.set(link.ref, [...(byFile.get(link.ref) ?? []), [id, link]]);
+  }
+  const found = new Map<string, Found>();
+  const missing: MissingFile[] = [];
+  for (const [ref, links] of byFile) {
+    const file = await fileAt(ref).catch(() => null);
+    const read = file
+      ? await readLinkedParts(file, links).catch(() => new Map<string, Blob>())
+      : new Map<string, Blob>();
+    for (const [id, link] of links) {
+      const blob = read.get(id);
+      if (file && blob) {
+        found.set(id, { blob, origin: { file, part: link.part, ref } });
+      }
+    }
+    const left = links.filter(([id]) => !read.has(id));
+    if (left.length) missing.push({ name: links[0][1].name, links: left });
+  }
+  return { found, missing };
+}
+
+/**
+ * Opens the work on `picture` once the files its layers read are found.
+ * When one isn't, asks for it first (`ask`), or opens without it.
+ */
 async function openOn(
   record: WorkRecord,
   picture: Blob,
   origin: PhotoOrigin,
+  ask = true,
+): Promise<WorkOpening> {
+  const { found, missing } = await findLinked(record);
+  if (!missing.length || !ask) {
+    return { opened: await putOn(record, picture, origin, found) };
+  }
+  usePickAgainStore.setState({
+    waiting: {
+      name: record.name,
+      missing,
+      found,
+      finish: async (all) => {
+        await putOn(record, picture, origin, all).catch((error) =>
+          failed(record, error),
+        );
+      },
+    },
+  });
+  return { pick: 'pictures' };
+}
+
+/** Puts the work on `picture`, with its layers and their pixels. */
+async function putOn(
+  record: WorkRecord,
+  picture: Blob,
+  origin: PhotoOrigin,
+  found: Map<string, Found>,
 ): Promise<string> {
   const document = readDocument(await readWorkDocument(record.id));
   // The pixels first: the layers draw them as soon as the photo runs.
+  for (const [id, { blob, origin: from }] of found) {
+    addAsset(blob, id);
+    setAssetOrigin(id, from);
+  }
   for (const id of record.assets) {
     if (assetBlob(id)) continue;
     const blob = await readWorkAsset(record.id, id);
@@ -207,7 +312,7 @@ export async function openWork(
         record.height,
         source.background ?? 'transparent',
       );
-      return { opened: await openOn(record, picture, source) };
+      return await openOn(record, picture, source, ask);
     }
     if (source.kind === 'sample') {
       // The sample is the photo: opened from it again, never a copy.
@@ -221,13 +326,12 @@ export async function openWork(
         return { pick: 'missing' };
       }
       const file = new File([await sample.file()], `${sample.id}.toollyst`);
-      return {
-        opened: await openOn(record, await pictureOf(file), {
-          kind: 'sample',
-          id: sample.id,
-          asOpened: null,
-        }),
-      };
+      return await openOn(
+        record,
+        await pictureOf(file),
+        { kind: 'sample', id: sample.id, asOpened: null },
+        ask,
+      );
     }
     let found = source.ref ? await photoSources().open(source.ref) : 'missing';
     if (found === 'needs-permission' && source.ref) {
@@ -241,14 +345,17 @@ export async function openWork(
     }
     if (found instanceof File) {
       const file = typed(found, record);
-      const opened = await openOn(record, await pictureOf(file), {
-        kind: 'file',
-        file,
-        ref: source.ref,
-      });
-      const photo = usePhotoStore.getState().photos[opened];
-      if (photo) tellDifferences(record, photo.source, file);
-      return { opened };
+      const opening = await openOn(
+        record,
+        await pictureOf(file),
+        { kind: 'file', file, ref: source.ref },
+        ask,
+      );
+      if ('opened' in opening) {
+        const photo = usePhotoStore.getState().photos[opening.opened];
+        if (photo) tellDifferences(record, photo.source, file);
+      }
+      return opening;
     }
     const reason: PickReason =
       found === 'needs-permission'
@@ -275,13 +382,15 @@ async function openWorkOn(id: string, file: File): Promise<WorkOpening> {
   const record = await readWorkRecordOf(id);
   if (!record) return failed(null, new Error('gone'));
   try {
-    const opened = await openOn(record, await pictureOf(file), {
+    const opening = await openOn(record, await pictureOf(file), {
       kind: 'file',
       file,
     });
-    const photo = usePhotoStore.getState().photos[opened];
-    if (photo) tellDifferences(record, photo.source, null);
-    return { opened };
+    if ('opened' in opening) {
+      const photo = usePhotoStore.getState().photos[opening.opened];
+      if (photo) tellDifferences(record, photo.source, null);
+    }
+    return opening;
   } catch (error) {
     return failed(record, error);
   }
@@ -293,4 +402,43 @@ export async function pickWorkPhoto(id: string): Promise<WorkOpening | null> {
   if (!file) return null;
   usePickAgainStore.setState({ work: null });
   return openWorkOn(id, file);
+}
+
+/** The waiting work goes on to its next missing file, or opens. */
+async function next(waiting: WaitingWork, missing: MissingFile[]) {
+  if (missing.length) {
+    usePickAgainStore.setState({ waiting: { ...waiting, missing } });
+    return;
+  }
+  usePickAgainStore.setState({ waiting: null });
+  await waiting.finish(waiting.found);
+}
+
+/**
+ * Asks for the file the waiting work is asking about; its layers read it
+ * from there on. False when the picked file isn't one with what they read.
+ */
+export async function findWaitingFile(): Promise<boolean | null> {
+  const waiting = usePickAgainStore.getState().waiting;
+  const [asked, ...rest] = waiting?.missing ?? [];
+  if (!waiting || !asked) return null;
+  const [file] = await pickPhotoFiles({ multiple: false, projects: true });
+  if (!file) return null;
+  const read = await readLinkedParts(file, asked.links).catch(
+    () => new Map<string, Blob>(),
+  );
+  if (read.size < asked.links.length) return false;
+  for (const [id, link] of asked.links) {
+    const blob = read.get(id);
+    if (blob)
+      waiting.found.set(id, { blob, origin: { file, part: link.part } });
+  }
+  await next(waiting, rest);
+  return true;
+}
+
+/** Opens the waiting work without the file it is asking about. */
+export async function skipWaitingFile() {
+  const waiting = usePickAgainStore.getState().waiting;
+  if (waiting) await next(waiting, waiting.missing.slice(1));
 }

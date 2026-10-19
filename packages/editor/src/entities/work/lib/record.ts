@@ -1,4 +1,10 @@
-import { WORK_VERSION, type WorkRecord, type WorkSource } from '../model/types';
+import { readAssetPart } from '../../../shared/lib/asset-part';
+import {
+  type AssetLink,
+  WORK_VERSION,
+  type WorkRecord,
+  type WorkSource,
+} from '../model/types';
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -36,12 +42,34 @@ function readSource(value: unknown): WorkSource | null {
   };
 }
 
+function readLinks(value: unknown): Record<string, AssetLink> {
+  const links: Record<string, AssetLink> = {};
+  if (!isObject(value)) return links;
+  for (const [id, link] of Object.entries(value)) {
+    if (!isObject(link) || !isString(link.ref) || !link.ref) continue;
+    const part = readAssetPart(link.part);
+    if (!part || !isString(link.name)) continue;
+    links[id] = {
+      ref: link.ref,
+      name: link.name,
+      type: isString(link.type) ? link.type : '',
+      size: orNull(link.size, isNumber),
+      modified: orNull(link.modified, isNumber),
+      part,
+    };
+  }
+  return links;
+}
+
 /**
  * A kept work record as this version reads it, or null when it is not one
  * (damaged, or written by a newer version: skipped, never overwritten here).
+ * Version 1 kept every asset with the work: it reads with nothing linked.
  */
 export function readWorkRecord(raw: unknown): WorkRecord | null {
-  if (!isObject(raw) || raw.version !== WORK_VERSION) return null;
+  if (!isObject(raw) || (raw.version !== 1 && raw.version !== WORK_VERSION)) {
+    return null;
+  }
   const { id, name } = raw;
   const source = readSource(raw.source);
   if (!isString(id) || !id || !isString(name) || !source) return null;
@@ -65,6 +93,7 @@ export function readWorkRecord(raw: unknown): WorkRecord | null {
           }
         : null,
     assets: Array.isArray(raw.assets) ? raw.assets.filter(isString) : [],
+    linked: readLinks(raw.linked),
   };
 }
 

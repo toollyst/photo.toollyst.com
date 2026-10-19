@@ -1,3 +1,4 @@
+export { workAssets, workRefs } from './lib/assets';
 export { workFromHistory } from './lib/from-history';
 export {
   listWorkRecords,
@@ -22,6 +23,7 @@ export {
   worksKept,
 } from './model/store';
 export {
+  type AssetLink,
   WORK_VERSION,
   type Work,
   type WorkRecord,

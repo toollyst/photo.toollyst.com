@@ -1,4 +1,7 @@
 import { renderEngine } from '@photo/engine';
+import type { PhotoRef } from '@photo/platform';
+
+import type { AssetPart } from '../../../shared/lib/asset-part';
 
 /*
  * Assets: pixels kept apart from the steps (what merging or rasterizing
@@ -10,6 +13,29 @@ import { renderEngine } from '@photo/engine';
  */
 
 const blobs = new Map<string, Blob>();
+
+/**
+ * The person's file an asset's pixels came from, so its work reads them
+ * there again instead of keeping a copy: the file as it came in, the part
+ * of it the asset is, and the device's reference once remembered (null when
+ * it can't find the file again, unset until asked).
+ */
+export type AssetOrigin = {
+  file: File;
+  part: AssetPart;
+  ref?: PhotoRef | null;
+};
+
+const origins = new Map<string, AssetOrigin>();
+
+/** Notes the file an asset came from, when it comes in. */
+export function setAssetOrigin(id: string, origin: AssetOrigin) {
+  origins.set(id, origin);
+}
+
+/** The file an asset came from; null when none did (pasted, baked). */
+export const assetOrigin = (id: string): AssetOrigin | null =>
+  origins.get(id) ?? null;
 
 /** Keeps pixels as an asset, under `id` when it has one already. Returns the id. */
 export function addAsset(blob: Blob, id: string = crypto.randomUUID()): string {
@@ -24,6 +50,7 @@ export const assetBlob = (id: string): Blob | null => blobs.get(id) ?? null;
 /** Lets assets go: nothing uses them any more. */
 export function forgetAssets(ids: Iterable<string>) {
   for (const id of ids) {
+    origins.delete(id);
     if (!blobs.delete(id)) continue;
     renderEngine.asset(id, null);
   }

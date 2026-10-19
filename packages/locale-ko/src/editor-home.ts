@@ -49,6 +49,14 @@ export const editorHome: Messages = {
   '{device} needs your permission to open {name} again.':
     '{name}을 다시 열려면 {device}에서 허용해야 합니다.',
   Allow: '허용',
+  'Where is {name}?': '{name}은 어디에 있나요?',
+  '{work} has it on a layer, and it isn’t where it was. Find it, and it goes back on.':
+    '{work}의 레이어에 있는 파일인데 있던 자리에 없습니다. 찾으면 다시 올라갑니다.',
+  'Open without it': '빼고 열기',
+  'Find it': '찾기',
+  'That isn’t {name}': '{name}이 아닙니다',
+  'Pick the file {work} has on a layer.':
+    '{work}의 레이어에 있는 파일을 고르세요.',
 
   // The studio's addresses (pages/studio): a sample or a work by its address.
   'This sample isn’t here': '이 샘플은 없습니다',

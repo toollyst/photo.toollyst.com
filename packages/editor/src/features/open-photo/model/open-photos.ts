@@ -82,7 +82,7 @@ async function openProjects(files: File[]): Promise<string[]> {
   const ids: string[] = [];
   for (const file of files) {
     try {
-      const id = await openProject(file);
+      const id = await openProject(file, { from: file });
       // Its photo is inside the project file: the work finds it there.
       setPhotoOrigin(id, { kind: 'file', file });
       // Saved again (⌘S) where it came from, when the device allows.

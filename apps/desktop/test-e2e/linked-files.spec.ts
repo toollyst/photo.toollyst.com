@@ -1,0 +1,278 @@
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import type { Page } from '@playwright/test';
+
+import {
+  expect,
+  layerRows,
+  openPhotos,
+  photoName,
+  solidPhoto,
+  test,
+} from './fixtures';
+
+/*
+ * A work never keeps a copy of the person's files (AGENTS.md): a picture
+ * put on a photo, or the pictures inside a drawing, are read from their
+ * files again when the work opens. A file that moved is asked for first.
+ */
+
+const BLUE: [number, number, number] = [30, 60, 200];
+const RED: [number, number, number] = [220, 30, 30];
+
+/** Writes test files to a folder, as files on the disk. */
+function onDisk(...files: { name: string; buffer: Buffer | string }[]) {
+  const folder = mkdtempSync(join(tmpdir(), 'photo-linked-'));
+  return files.map(({ name, buffer }) => {
+    const path = join(folder, name);
+    writeFileSync(path, buffer);
+    return path;
+  });
+}
+
+type Kept = {
+  id: string;
+  name: string;
+  assets: string[];
+  linked: Record<string, { ref: string; name: string; part: { kind: string } }>;
+  /** The files kept in the work's own folder. */
+  files: string[];
+};
+
+/** The works kept in the app's data folder, as written. */
+function keptWorks(dataFolder: string): Kept[] {
+  const root = join(dataFolder, 'files', 'works');
+  if (!existsSync(root)) return [];
+  return readdirSync(root).flatMap((id) => {
+    const path = join(root, id, 'work.json');
+    if (!existsSync(path)) return [];
+    const record = JSON.parse(readFileSync(path, 'utf8'));
+    const assets = join(root, id, 'assets');
+    return [
+      { ...record, files: existsSync(assets) ? readdirSync(assets) : [] },
+    ];
+  });
+}
+
+/** The work named `name`, once it is kept with what `ready` asks of it. */
+async function keptWork(
+  dataFolder: string,
+  name: string,
+  ready: (work: Kept) => boolean,
+): Promise<Kept> {
+  let found: Kept | undefined;
+  await expect
+    .poll(
+      () => {
+        found = keptWorks(dataFolder).find((work) => work.name === name);
+        return Boolean(found && ready(found));
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true);
+  return found as Kept;
+}
+
+/** Puts a picture file on the photo with Add › Images › From your files. */
+async function placeFromFiles(page: Page, path: string) {
+  await page
+    .getByRole('toolbar', { name: 'Tools' })
+    .getByRole('button', { name: 'Add' })
+    .click();
+  const sheet = page.getByRole('dialog', { name: 'Add' });
+  await sheet.getByRole('tab', { name: 'Images' }).click();
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    sheet.getByRole('button', { name: 'From your files' }).click(),
+  ]);
+  await chooser.setFiles(path);
+}
+
+/** The color in the middle of the picture the stage shows. */
+function middleColor(page: Page) {
+  return page.locator('canvas').evaluateAll((canvases) => {
+    const [largest] = (canvases as HTMLCanvasElement[]).sort(
+      (a, b) => b.width * b.height - a.width * a.height,
+    );
+    const context = largest?.getContext('2d');
+    if (!context) return null;
+    const [r, g, b] = context.getImageData(
+      Math.floor(largest.width / 2),
+      Math.floor(largest.height / 2),
+      1,
+      1,
+    ).data;
+    return [r, g, b];
+  });
+}
+
+const isRed = (color: number[] | null) =>
+  !!color && color[0] > 180 && color[2] < 80;
+const isBlue = (color: number[] | null) =>
+  !!color && color[2] > 160 && color[0] < 80;
+
+/** Opens the work named `name` from Home's Recent. */
+async function openFromRecent(page: Page, name: string) {
+  await page
+    .getByRole('list', { name: 'Recent' })
+    .getByRole('button', { name: new RegExp(`^${name}`) })
+    .click();
+}
+
+test('a picture put on a photo is read from its file again, never copied', async ({
+  launch,
+  dataFolder,
+}) => {
+  const { app, page } = await launch();
+  await openPhotos(page, [solidPhoto('beach.png', 120, 80, BLUE)]);
+  const [logo] = onDisk(solidPhoto('logo.png', 40, 30, RED));
+  await placeFromFiles(page, logo);
+  await expect(layerRows(page)).toHaveCount(2);
+  await expect.poll(() => middleColor(page).then(isRed)).toBe(true);
+
+  const work = await keptWork(
+    dataFolder,
+    'beach.png',
+    (each) => Object.keys(each.linked).length === 1,
+  );
+  const [link] = Object.values(work.linked);
+  expect(link).toMatchObject({ name: 'logo.png', part: { kind: 'whole' } });
+  expect(work.assets).toEqual([]);
+  expect(work.files).toEqual([]);
+
+  // Next time, the picture comes from its file.
+  await app.close();
+  const again = await launch();
+  await openFromRecent(again.page, 'beach.png');
+  await expect(photoName(again.page)).toHaveText('beach.png');
+  await expect(layerRows(again.page)).toHaveCount(2);
+  await expect.poll(() => middleColor(again.page).then(isRed)).toBe(true);
+});
+
+test('a picture that moved is asked for before the work opens: found, or left out', async ({
+  launch,
+  dataFolder,
+}) => {
+  const first = await launch();
+  await openPhotos(first.page, [solidPhoto('beach.png', 120, 80, BLUE)]);
+  const [logo] = onDisk(solidPhoto('logo.png', 40, 30, RED));
+  await placeFromFiles(first.page, logo);
+  await keptWork(
+    dataFolder,
+    'beach.png',
+    (each) => Object.keys(each.linked).length === 1,
+  );
+  await first.app.close();
+  const moved = `${logo}.moved.png`;
+  renameSync(logo, moved);
+
+  // Left out: the work opens without it, and keeps asking for it.
+  const second = await launch();
+  await openFromRecent(second.page, 'beach.png');
+  const ask = second.page.getByRole('dialog', {
+    name: 'Where is logo.png?',
+  });
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: 'Open without it' }).click();
+  await expect(photoName(second.page)).toHaveText('beach.png');
+  await expect(layerRows(second.page)).toHaveCount(2);
+  await expect.poll(() => middleColor(second.page).then(isBlue)).toBe(true);
+  await second.app.close();
+
+  // Found: the picture is back, and the work finds it there from now on.
+  const third = await launch();
+  await openFromRecent(third.page, 'beach.png');
+  const again = third.page.getByRole('dialog', {
+    name: 'Where is logo.png?',
+  });
+  const [chooser] = await Promise.all([
+    third.page.waitForEvent('filechooser'),
+    again.getByRole('button', { name: 'Find it' }).click(),
+  ]);
+  await chooser.setFiles(moved);
+  await expect(again).toBeHidden();
+  await expect(photoName(third.page)).toHaveText('beach.png');
+  await expect.poll(() => middleColor(third.page).then(isRed)).toBe(true);
+  await keptWork(dataFolder, 'beach.png', (each) =>
+    Object.values(each.linked).some((link) => link.ref === moved),
+  );
+});
+
+test('the pictures inside a drawing are read from the drawing again', async ({
+  launch,
+  dataFolder,
+}) => {
+  const picture = solidPhoto('inside.png', 40, 30, RED).buffer;
+  const [drawing] = onDisk({
+    name: 'badge.svg',
+    buffer: `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="rgb(30,60,200)"/><image href="data:image/png;base64,${picture.toString('base64')}" x="100" y="75" width="200" height="150"/></svg>`,
+  });
+  const { app, page } = await launch({ files: [drawing] });
+  await expect(photoName(page)).toHaveText('badge.png');
+  await expect.poll(() => middleColor(page).then(isRed)).toBe(true);
+  const work = await keptWork(
+    dataFolder,
+    'badge.png',
+    (each) => Object.keys(each.linked).length === 1,
+  );
+  expect(Object.values(work.linked)[0]).toMatchObject({
+    name: 'badge.svg',
+    part: { kind: 'svg' },
+  });
+  expect(work.files).toEqual([]);
+
+  await app.close();
+  const again = await launch();
+  await openFromRecent(again.page, 'badge.png');
+  await expect(photoName(again.page)).toHaveText('badge.png');
+  await expect.poll(() => middleColor(again.page).then(isRed)).toBe(true);
+});
+
+test('removing one work from Recent leaves another on the same photo able to open it', async ({
+  launch,
+  dataFolder,
+}) => {
+  const { app, page } = await launch();
+  const [photo] = onDisk(solidPhoto('shared.png', 80, 60, BLUE));
+  // The same photo, opened twice: two works.
+  for (let i = 0; i < 2; i++) {
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: /^Open a photo/ }).click(),
+    ]);
+    await chooser.setFiles(photo);
+    await expect(photoName(page)).toHaveText('shared.png');
+    await page.getByRole('button', { name: 'Toollyst Photo' }).click();
+  }
+  await expect
+    .poll(() => keptWorks(dataFolder).filter((w) => w.name === 'shared.png'))
+    .toHaveLength(2);
+
+  const cards = page
+    .getByRole('list', { name: 'Recent' })
+    .getByRole('button', { name: /^shared\.png/ });
+  await cards.first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Remove from Recent' }).click();
+  await expect(cards).toHaveCount(1);
+  // Taken off the disk too, and its references let go of.
+  await expect
+    .poll(() => keptWorks(dataFolder).filter((w) => w.name === 'shared.png'))
+    .toHaveLength(1);
+  await app.close();
+
+  const again = await launch();
+  await openFromRecent(again.page, 'shared.png');
+  await expect(photoName(again.page)).toHaveText('shared.png');
+  await expect(
+    again.page.getByRole('dialog', { name: 'Pick the photo again' }),
+  ).toHaveCount(0);
+});

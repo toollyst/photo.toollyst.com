@@ -46,9 +46,12 @@ export {
 } from './lib/step-handles';
 export { useRenderedDocument } from './lib/use-rendered-document';
 export {
+  type AssetOrigin,
   addAsset,
   assetBlob,
+  assetOrigin,
   forgetAssets,
+  setAssetOrigin,
 } from './model/assets';
 export { editedSinceOpen } from './model/opened';
 export {

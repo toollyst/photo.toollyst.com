@@ -1,11 +1,13 @@
 import { DOCUMENT_VERSION, readDocument } from '@photo/engine-director';
 import { describe, expect, it } from 'vitest';
 
+import { workAssets, workRefs } from '../../src/entities/work/lib/assets';
 import { workFromHistory } from '../../src/entities/work/lib/from-history';
 import { byEdited, readWorkRecord } from '../../src/entities/work/lib/record';
 import { thumbSize } from '../../src/entities/work/lib/thumbnail';
 import { agoOf, editedText, whenText } from '../../src/entities/work/lib/when';
 import {
+  type AssetLink,
   WORK_VERSION,
   type WorkRecord,
 } from '../../src/entities/work/model/types';
@@ -29,7 +31,26 @@ const RECORD: WorkRecord = {
   editedBy: 'Claude',
   thumb: { type: 'image/webp', width: 560, height: 420 },
   assets: ['asset-1'],
+  linked: {
+    'asset-2': {
+      ref: 'ref-2',
+      name: 'logo.png',
+      type: 'image/png',
+      size: 300,
+      modified: 98,
+      part: { kind: 'whole' },
+    },
+  },
 };
+
+const link = (ref: string, part: AssetLink['part']): AssetLink => ({
+  ref,
+  name: `${ref}.psd`,
+  type: '',
+  size: null,
+  modified: null,
+  part,
+});
 
 describe('work records', () => {
   it('read back as written', () => {
@@ -55,6 +76,28 @@ describe('work records', () => {
     ).toBeNull();
   });
 
+  it('read the first version, which kept every asset with the work', () => {
+    const { linked: _, ...first } = RECORD;
+    expect(readWorkRecord({ ...first, version: 1 })).toEqual({
+      ...RECORD,
+      linked: {},
+    });
+  });
+
+  it('keep the part of its file each linked asset is, and skip damaged links', () => {
+    const parts = {
+      a: link('ref-a', { kind: 'psd', key: 'layer-3' }),
+      b: link('ref-b', { kind: 'svg', index: 2 }),
+      c: link('ref-c', { kind: 'project', id: 'inside' }),
+      d: { ...link('ref-d', { kind: 'whole' }), ref: '' },
+      e: link('ref-e', { kind: 'svg', index: -1 } as never),
+      f: { ...link('ref-f', { kind: 'whole' }), part: { kind: 'copy' } },
+    };
+    expect(
+      Object.keys(readWorkRecord({ ...RECORD, linked: parts })?.linked ?? {}),
+    ).toEqual(['a', 'b', 'c']);
+  });
+
   it('are skipped when damaged or from a newer version', () => {
     expect(readWorkRecord(null)).toBeNull();
     expect(readWorkRecord({ ...RECORD, version: WORK_VERSION + 1 })).toBeNull();
@@ -67,6 +110,62 @@ describe('work records', () => {
       byEdited,
     );
     expect(list.map((each) => each.updatedAt)).toEqual([3, 2, 1]);
+  });
+});
+
+describe('what a work keeps of its assets', () => {
+  const placed = link('ref-logo', { kind: 'whole' });
+
+  it('links what came from a file the device finds again, keeps the rest', () => {
+    expect(
+      workAssets({
+        used: ['logo', 'baked', 'logo'],
+        linkOf: (id) => (id === 'logo' ? placed : null),
+        has: () => true,
+        before: null,
+      }),
+    ).toEqual({ assets: ['baked'], linked: { logo: placed } });
+  });
+
+  it('keeps a link while the asset is used, even when its file was not found', () => {
+    const before = { assets: ['old'], linked: { logo: placed } };
+    expect(
+      workAssets({
+        used: ['logo', 'old'],
+        linkOf: () => null,
+        has: () => false,
+        before,
+      }),
+    ).toEqual({ assets: ['old'], linked: { logo: placed } });
+  });
+
+  it('lets go of what the document no longer draws', () => {
+    expect(
+      workAssets({
+        used: [],
+        linkOf: () => placed,
+        has: () => true,
+        before: { assets: ['old'], linked: { logo: placed } },
+      }),
+    ).toEqual({ assets: [], linked: {} });
+  });
+
+  it('stops copying an asset once its file can be found again', () => {
+    expect(
+      workAssets({
+        used: ['logo'],
+        linkOf: () => placed,
+        has: () => true,
+        before: { assets: ['logo'], linked: {} },
+      }),
+    ).toEqual({ assets: [], linked: { logo: placed } });
+  });
+
+  it('names every file a work refers to', () => {
+    expect(workRefs(RECORD).sort()).toEqual(['ref-1', 'ref-2']);
+    expect(
+      workRefs({ ...RECORD, source: { kind: 'canvas', background: null } }),
+    ).toEqual(['ref-2']);
   });
 });
 
@@ -103,6 +202,7 @@ describe('the old photo history, as works', () => {
       height: 2000,
       editedBy: null,
       assets: ['asset-1'],
+      linked: {},
       // Picked again when it opens: the history's copy is not kept.
       source: { kind: 'file', ref: null, name: 'beach.jpg', size: null },
       thumb: { width: 176, height: 88 },

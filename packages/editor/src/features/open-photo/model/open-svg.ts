@@ -6,6 +6,7 @@ import {
   addAsset,
   inputAt,
   type Photo,
+  setAssetOrigin,
   stepZone,
   usePhotoStore,
 } from '../../../entities/photo';
@@ -44,7 +45,7 @@ function canvasSize(drawing: SvgDrawing): Size {
 }
 
 /** A picture inside the file (a data: address) as a file; null for other kinds. */
-function pictureOf(href: string): Blob | null {
+export function svgPicture(href: string): Blob | null {
   const match = /^data:([^;,]*)((?:;[^;,]*)*),([\s\S]*)$/.exec(href);
   if (!match) return null;
   const type = match[1].toLowerCase();
@@ -61,17 +62,31 @@ function pictureOf(href: string): Blob | null {
   }
 }
 
-/** The pictures of a drawing kept as assets, by their address in the file. */
-export function svgAssets(hrefs: string[]): Record<string, string> {
+/**
+ * The pictures of a drawing kept as assets, by their address in the file.
+ * `from`: the person's file the drawing is, where its work finds them again
+ * (the `index`th distinct address).
+ */
+export function svgAssets(
+  hrefs: string[],
+  from?: File,
+): Record<string, string> {
   const assets: Record<string, string> = {};
-  for (const href of new Set(hrefs)) {
-    const blob = pictureOf(href);
-    if (blob) assets[href] = addAsset(blob);
+  for (const [index, href] of [...new Set(hrefs)].entries()) {
+    const blob = svgPicture(href);
+    if (!blob) continue;
+    assets[href] = addAsset(blob);
+    if (from) {
+      setAssetOrigin(assets[href], {
+        file: from,
+        part: { kind: 'svg', index },
+      });
+    }
   }
   return assets;
 }
 
-const picturesIn = (drawing: SvgDrawing) =>
+export const picturesIn = (drawing: SvgDrawing) =>
   drawing.groups.flatMap((group) =>
     group.items.flatMap((item) => (item.type === 'image' ? [item.href] : [])),
   );
@@ -106,10 +121,10 @@ export type SvgOpened = {
  */
 export function putSvgOnPhoto(
   photoId: string,
-  svg: { name: string; text: string },
+  svg: { name: string; text: string; from?: File },
 ): SvgOpened | null {
   const drawing = readSvg(svg.text);
-  const assets = svgAssets(picturesIn(drawing));
+  const assets = svgAssets(picturesIn(drawing), svg.from);
   const made = usePhotoStore.getState().edit(photoId, (photo) =>
     importSvgLayers(photo, drawing, {
       frame: frameOf(photo),
@@ -128,11 +143,12 @@ export function putSvgOnPhoto(
 export async function openSvg(svg: {
   name: string;
   text: string;
+  from?: File;
 }): Promise<SvgOpened> {
   const drawing = readSvg(svg.text);
   const name = baseName(svg.name);
   const photo = await openClearPhoto(canvasSize(drawing), name);
-  const assets = svgAssets(picturesIn(drawing));
+  const assets = svgAssets(picturesIn(drawing), svg.from);
   const made = usePhotoStore.getState().edit(photo.id, (now) =>
     importSvgLayers(now, drawing, {
       frame: { width: now.source.width, height: now.source.height },
@@ -168,6 +184,7 @@ export async function openSvgFiles(files: File[]): Promise<string[]> {
       const opened = await openSvg({
         name: file.name,
         text: await file.text(),
+        from: file,
       });
       ids.push(opened.photoId);
       announceSkipped(file.name, opened.skipped);

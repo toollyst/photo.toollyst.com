@@ -9,12 +9,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@photo/ui/components/dialog';
+import { toast } from '@photo/ui/components/toast';
 import { useState } from 'react';
 
 import { deviceTitle } from '../../../shared/host';
-import { useT } from '../../../shared/i18n';
+import { translate, useT } from '../../../shared/i18n';
+import { shortenMiddle } from '../../../shared/lib/format';
 
-import { openWork, pickWorkPhoto, usePickAgainStore } from '../model/open-work';
+import {
+  findWaitingFile,
+  openWork,
+  pickWorkPhoto,
+  skipWaitingFile,
+  usePickAgainStore,
+} from '../model/open-work';
 
 /**
  * Asks the person to pick a work's photo again, when the device can't find
@@ -24,6 +32,15 @@ import { openWork, pickWorkPhoto, usePickAgainStore } from '../model/open-work';
  * that: the click lets the browser ask. Drawn once, wherever Home is.
  */
 export function PickAgainDialog() {
+  return (
+    <>
+      <PickPhotoDialog />
+      <FindFileDialog />
+    </>
+  );
+}
+
+function PickPhotoDialog() {
   const t = useT();
   const work = usePickAgainStore((s) => s.work);
   const [busy, setBusy] = useState(false);
@@ -77,6 +94,80 @@ export function PickAgainDialog() {
             }}
           >
             {allow ? t('Allow') : t('Pick the photo')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Asks for a file a work's layers read (a picture put on it, the Photoshop
+ * file it came from) when it isn't where it was, before the work opens:
+ * find it, or open the work without it. One file at a time.
+ */
+function FindFileDialog() {
+  const t = useT();
+  const waiting = usePickAgainStore((s) => s.waiting);
+  const [busy, setBusy] = useState(false);
+  const [asked] = waiting?.missing ?? [];
+  const name = asked?.name ?? '';
+  const work = waiting?.name ?? '';
+
+  const run = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    try {
+      await action();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={Boolean(asked)}
+      onOpenChange={(open) => !open && !busy && void run(skipWaitingFile)}
+    >
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="[overflow-wrap:anywhere]">
+            {t('Where is {name}?', { name })}
+          </DialogTitle>
+          <DialogDescription className="[overflow-wrap:anywhere]">
+            {t(
+              '{work} has it on a layer, and it isn’t where it was. Find it, and it goes back on.',
+              { work },
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => void run(skipWaitingFile)}
+          >
+            {t('Open without it')}
+          </Button>
+          <Button
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                if ((await findWaitingFile()) === false) {
+                  toast.add({
+                    type: 'warning',
+                    title: translate('That isn’t {name}', {
+                      name: shortenMiddle(name),
+                    }),
+                    description: translate(
+                      'Pick the file {work} has on a layer.',
+                      { work: shortenMiddle(work) },
+                    ),
+                  });
+                }
+              })
+            }
+          >
+            {t('Find it')}
           </Button>
         </DialogFooter>
       </DialogContent>
