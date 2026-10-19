@@ -1,0 +1,159 @@
+// Swatches and named text styles as a tool: Illustrator's Swatches panel
+// (global swatches that what wears them follows) and Photoshop's Character
+// and Paragraph Styles. Kept in the photo's document; get_photo lists them
+// under `library`. One undo a call, proposed or applied as every other edit.
+
+import { type JsonObject, type Tool, tool } from '@photo/director-mcp';
+import {
+  addSwatch,
+  applySwatch,
+  applySwatchToText,
+  applyTextStyle,
+  changeSwatch,
+  defineTextStyle,
+  type Edit,
+  type PhotoDocument,
+  removeSwatch,
+  removeTextStyle,
+} from '@photo/doc';
+import { z } from 'zod';
+
+import { CharacterStyleInput, ParagraphStyleInput } from '../schema';
+import type { Editing } from './deps';
+import { editHelpers } from './hand-over';
+import { PhotoId } from './target';
+import { chosen, fontValue } from './text';
+
+export function swatchTools(deps: Editing): Tool[] {
+  const { edit } = editHelpers(deps);
+  return [
+    tool({
+      name: 'swatches',
+      title: 'Swatches and styles',
+      description:
+        'The photo’s swatches and named text styles (get_photo’s `library`). "set" adds one (`id` null) or changes it: a global swatch’s new color, a style’s new settings, reach what follows it unless set otherwise by hand. "remove" lets what followed keep its look. "apply": a swatch on layers `to.layers` (their fill or color, or `to.key`), or on letters of `to.stepId` chosen as text_style chooses; a style on letters or paragraphs of `to.stepId` (`to.clear` drops settings set by hand). Returns `id` on "set".',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          kind: z.enum(['swatch', 'character', 'paragraph']),
+          action: z.enum(['set', 'remove', 'apply']),
+          id: z.string().nullable().describe('Which; null to add one.'),
+          name: z.string().nullable(),
+          color: z.string().nullable().describe('A swatch’s #rrggbb.'),
+          global: z
+            .boolean()
+            .nullable()
+            .describe('A swatch followed where applied.'),
+          style: z
+            .object({ ...CharacterStyleInput, ...ParagraphStyleInput })
+            .nullable()
+            .describe('A style’s settings, of its kind.'),
+          to: z
+            .object({
+              layers: z.array(z.string()).optional(),
+              key: z.string().optional().describe('A color value’s name.'),
+              stepId: z.string().optional().describe('A text step.'),
+              find: z.string().min(1).optional(),
+              occurrence: z.number().int().min(0).optional(),
+              ranges: z
+                .array(
+                  z.object({
+                    start: z.number().int().min(0),
+                    end: z.number().int().min(0),
+                  }),
+                )
+                .optional(),
+              paragraphs: z.array(z.number().int().min(0)).optional(),
+              clear: z.boolean().optional(),
+            })
+            .nullable()
+            .describe('"apply": onto what.'),
+        })
+        .describe('Which swatch or style, and what to do.'),
+      run: async (input, context) => {
+        const { kind, action, id } = input;
+        const to = input.to ?? {};
+        const needId = () => {
+          if (!id) throw new Error(`${action} takes the \`id\`.`);
+          return id;
+        };
+        const make = (now: PhotoDocument): Edit<unknown> | null => {
+          if (kind === 'swatch') {
+            if (action === 'set') {
+              if (!id) {
+                if (!input.color) throw new Error('A swatch takes a color.');
+                return addSwatch(now, {
+                  name: input.name ?? '',
+                  color: input.color,
+                  global: input.global ?? false,
+                });
+              }
+              return changeSwatch(now, id, {
+                ...(input.name ? { name: input.name } : {}),
+                ...(input.color ? { color: input.color } : {}),
+                ...(input.global !== null ? { global: input.global } : {}),
+              });
+            }
+            if (action === 'remove') return removeSwatch(now, needId());
+            const letters =
+              to.stepId && (to.find || to.ranges)
+                ? chosen(
+                    now,
+                    to.stepId,
+                    to.find ?? null,
+                    to.occurrence ?? null,
+                    to.ranges ?? null,
+                  )
+                : null;
+            if (typeof letters === 'string') throw new Error(letters);
+            if (letters && to.stepId) {
+              return applySwatchToText(now, to.stepId, letters, needId());
+            }
+            const layers = to.layers ?? (to.stepId ? [to.stepId] : []);
+            return applySwatch(now, layers, needId(), to.key ?? null);
+          }
+          if (action === 'set') {
+            const style: Record<string, unknown> = { ...input.style };
+            if (typeof style.font === 'string') {
+              style.font = fontValue(style.font);
+            }
+            return defineTextStyle(now, kind, { id, name: input.name, style });
+          }
+          if (action === 'remove') return removeTextStyle(now, kind, needId());
+          if (!to.stepId) throw new Error('apply takes `to.stepId`.');
+          const letters =
+            kind === 'character'
+              ? chosen(
+                  now,
+                  to.stepId,
+                  to.find ?? null,
+                  to.occurrence ?? null,
+                  to.ranges ?? null,
+                )
+              : [];
+          if (typeof letters === 'string') throw new Error(letters);
+          return applyTextStyle(
+            now,
+            to.stepId,
+            kind,
+            needId(),
+            { ranges: letters, paragraphs: to.paragraphs ?? [] },
+            to.clear === true,
+          );
+        };
+        return edit(
+          context,
+          input.photoId,
+          make,
+          (_after, made): JsonObject =>
+            action === 'set'
+              ? { id: typeof made.result === 'string' ? made.result : id }
+              : {},
+          { unchanged: 'Nothing changed: no such one, or set so already.' },
+        );
+      },
+    }),
+  ];
+}

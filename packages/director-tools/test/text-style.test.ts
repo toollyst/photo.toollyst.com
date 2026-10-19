@@ -96,3 +96,93 @@ describe('text_style', () => {
     await expect(missing).rejects.toThrow('"bye" is not in the text.');
   });
 });
+
+describe('swatches', () => {
+  test('a global swatch and a character style, changed, reach what follows them', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const shape = await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:shape',
+      values: null,
+      layerId: null,
+    });
+    const text = await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:text',
+      values: { text: 'Big sale' },
+      layerId: null,
+    });
+    const BLANK = {
+      photoId: null,
+      id: null,
+      name: null,
+      color: null,
+      global: null,
+      style: null,
+      to: null,
+    };
+    const swatch = await call('swatches', {
+      ...BLANK,
+      kind: 'swatch',
+      action: 'set',
+      name: 'Brand',
+      color: '#ff0000',
+      global: true,
+    });
+    const swatchId = swatch.data.id;
+    expect(swatchId).toEqual(expect.any(String));
+    await call('swatches', {
+      ...BLANK,
+      kind: 'swatch',
+      action: 'apply',
+      id: swatchId,
+      to: { layers: [shape.data.stepId] },
+    });
+    const style = await call('swatches', {
+      ...BLANK,
+      kind: 'character',
+      action: 'set',
+      name: 'Accent',
+      style: { weight: 700, font: 'Inter' },
+    });
+    await call('swatches', {
+      ...BLANK,
+      kind: 'character',
+      action: 'apply',
+      id: style.data.id,
+      to: { stepId: text.data.stepId, find: 'sale' },
+    });
+    await call('swatches', {
+      ...BLANK,
+      kind: 'swatch',
+      action: 'set',
+      id: swatchId,
+      color: '#0000ff',
+    });
+    await call('swatches', {
+      ...BLANK,
+      kind: 'character',
+      action: 'set',
+      id: style.data.id,
+      style: { weight: 900, font: 'Inter' },
+    });
+    expect(stepOf(window, shape.data.stepId)?.values.fill).toBe('#0000ff');
+    expect(stepOf(window, text.data.stepId)?.values.runs).toEqual([
+      {
+        start: 4,
+        end: 8,
+        weight: 900,
+        font: 'g:Inter',
+        characterStyle: style.data.id,
+      },
+    ]);
+    const photo = await call('get_photo', {
+      photoId: null,
+      detail: null,
+    });
+    expect(photo.data.library.swatches).toEqual([
+      { id: swatchId, name: 'Brand', color: '#0000ff', global: true },
+    ]);
+  });
+});

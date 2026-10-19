@@ -187,10 +187,6 @@ export const AppearanceEntryInput = z
   })
   .describe('One fill or stroke; left out: the default.');
 
-/**
- * A paint brush, as Photoshop's Brush Settings: give only what differs
- * from a hard round brush (every field may be left out).
- */
 /** Character settings on a text's letters: give only those to set. */
 export const CharacterStyleInput = {
   font: z
@@ -259,6 +255,10 @@ export const ParagraphStyleInput = {
   spaceAfter: z.number().min(0).max(1000).optional().describe('%.'),
 };
 
+/**
+ * A paint brush, as Photoshop's Brush Settings: give only what differs
+ * from a hard round brush (every field may be left out).
+ */
 export const BrushInput = z
   .object({
     hardness: percent(
@@ -787,6 +787,15 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             end: z.number().int().min(1).describe('After its last letter.'),
             ...CharacterStyleInput,
             ...ParagraphStyleInput,
+            characterStyle: z
+              .string()
+              .optional()
+              .describe('The named style it follows.'),
+            paragraphStyle: z
+              .string()
+              .optional()
+              .describe('The paragraph style it follows.'),
+            swatch: z.string().optional().describe('The swatch it follows.'),
           }),
         )
         .max(MAX_RUNS)

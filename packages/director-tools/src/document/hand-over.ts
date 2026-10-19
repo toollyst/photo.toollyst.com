@@ -20,6 +20,7 @@ import {
   type Prepared,
   sameArea,
   sameChannels,
+  sameLibrary,
   sameSteps,
   settle,
 } from '@photo/doc';
@@ -75,6 +76,7 @@ export function editHelpers(deps: Editing): EditHelpers {
       !after ||
       (sameSteps(after, before) &&
         sameChannels(after, before) &&
+        sameLibrary(after, before) &&
         (!area || sameArea(after, before)))
     ) {
       return jsonResult({ changed: false, photoId: photo.id, note: unchanged });

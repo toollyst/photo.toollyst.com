@@ -270,6 +270,7 @@ export function describePhoto(
           channels: document.channels.map(({ id, name }) => ({ id, name })),
         }
       : {}),
+    ...(document.library ? { library: document.library } : {}),
     ...problemsOf(document, photo.errors),
     proposed: photo.proposed,
   };

@@ -420,6 +420,20 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'global swatches and named character and paragraph styles',
+    tool: 'swatches',
+    names: [
+      '"swatch"',
+      '"character"',
+      '"paragraph"',
+      '"set"',
+      '"remove"',
+      '"apply"',
+      'global',
+      'clear',
+    ],
+  },
+  {
     what: 'the canvas’s size, what is on it kept in place',
     tool: 'canvas_size',
     names: ['width', 'height', 'anchor', 'color', '"top-left"'],

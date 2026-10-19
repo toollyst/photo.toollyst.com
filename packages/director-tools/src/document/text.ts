@@ -22,13 +22,13 @@ import { PhotoId } from './target';
 const FONTS = new Set(TEXT_FONTS.map((font) => String(font.value)));
 
 /** A font as the layer takes it: "Inter" is the Google family "g:Inter". */
-const fontValue = (font: string) =>
+export const fontValue = (font: string) =>
   FONTS.has(font) || !FONTS.has(`g:${font}`) ? font : `g:${font}`;
 
 type Range = { start: number; end: number };
 
 /** The letters chosen: every place `find` is (or only its `occurrence`th), or the ranges given. */
-function chosen(
+export function chosen(
   photo: PhotoDocument,
   stepId: string,
   find: string | null,
