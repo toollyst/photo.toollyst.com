@@ -1,5 +1,6 @@
 import { WARP_STYLES } from '../../core/warp-styles';
 import { prop } from '../../schema';
+import { appearanceProp } from '../appearance';
 import { defineLayer } from '../define';
 import { ANCHOR_OPTIONS } from '../options';
 import { GOOGLE_FONT, GOOGLE_FONTS } from './fonts';
@@ -363,6 +364,7 @@ export const text = defineLayer({
       visible: (values) => values.outline !== 'transparent',
     }),
     shadow: prop.boolean({ label: 'Shadow', default: false }),
+    appearance: appearanceProp(),
     background: prop.color({
       label: 'Box behind text',
       default: 'transparent',

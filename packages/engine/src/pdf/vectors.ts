@@ -1,12 +1,16 @@
+import { pdfBlend } from '../core/blend-modes';
 import { type Fill, paintStops } from '../core/paint-geometry';
 import { placementLinear } from '../core/placement';
 import { MITER_LIMIT } from '../core/stroke-style';
 import type { Rect, Size } from '../core/types';
 import { tracePath } from '../core/vector-path';
 import {
+  blendsMarks,
+  markRuns,
   strokeReach,
   type VectorDrawing,
   type VectorMark,
+  type VectorMix,
   type VectorStroke,
 } from '../layers/vector';
 import {
@@ -144,7 +148,7 @@ export class PdfVectors {
   }
 
   /** A form XObject of `content` in `bounds`, as a transparency group. */
-  private form(content: string, bounds: Bounds, group = '') {
+  private form(content: string, bounds: Bounds, group = ''): number {
     const box = [bounds.left, bounds.top, bounds.right, bounds.bottom]
       .map(n)
       .join(' ');
@@ -172,12 +176,22 @@ export class PdfVectors {
    * `content` (picture pixels) drawn as one, at `opacity` (0–100): what
    * overlaps inside it mixes first, as SVG's group opacity does.
    */
-  group(content: string, opacity: number, image: Size): string {
+  group(
+    content: string,
+    opacity: number,
+    image: Size,
+    isolated = false,
+  ): string {
     if (!content || opacity <= 0) return '';
-    if (opacity >= 100) return content;
-    const form = this.form(content, pageBounds(image));
+    if (opacity >= 100 && !isolated) return content;
+    const form = this.form(
+      content,
+      pageBounds(image),
+      isolated ? ' /I true' : '',
+    );
     const name = this.resources.name('XObject', form);
-    return `q ${this.alpha(opacity / 100)} gs ${name} Do Q`;
+    const state = opacity < 100 ? `${this.alpha(opacity / 100)} gs ` : '';
+    return `q ${state}${name} Do Q`;
   }
 
   /** A gradient shading, in colors or (`gray`) in how much shows. */
@@ -209,7 +223,7 @@ export class PdfVectors {
   ) {
     const stretch =
       fill.type === 'radial'
-        ? `${fine(Math.max(fill.rx, 0.01))} 0 0 ${fine(Math.max(fill.ry, 0.01))} 0 0 cm `
+        ? `${fine(Math.max(fill.rx, 0.01))} 0 0 ${fine(Math.max(fill.ry, 0.01))} ${n(fill.cx ?? 0)} ${n(fill.cy ?? 0)} cm `
         : '';
     const fades = fill.stops.some((stop) => stop.color === 'transparent');
     const mask = fades
@@ -226,8 +240,10 @@ export class PdfVectors {
     if (!bounds) return '';
     const path = writer.ops;
     const evenOdd = mark.fillRule === 'evenodd';
-    const aligned = mark.stroke?.align ? mark.stroke : null;
-    const stroke = mark.stroke && !aligned ? strokeState(mark.stroke) : null;
+    const graded = mark.stroke?.gradient ? mark.stroke : null;
+    const plain = graded ? null : mark.stroke;
+    const aligned = plain?.align ? plain : null;
+    const stroke = plain && !aligned ? strokeState(plain) : null;
     const { fill } = mark;
     const color = fill.type === 'color' ? pdfRgb(fill.color) : null;
     const out: string[] = [];
@@ -244,7 +260,85 @@ export class PdfVectors {
       if (stroke) out.push(`q ${stroke}\n${path}\nS Q`);
     }
     if (aligned) out.push(this.alignedStroke(aligned, path, bounds, evenOdd));
+    if (graded) out.push(this.gradientStroke(graded, path, bounds, evenOdd));
     return out.join('\n');
+  }
+
+  /** How a stroke draws, by itself: over the edge, or inside or outside it. */
+  private strokeOnly(
+    stroke: VectorStroke,
+    path: string,
+    bounds: Bounds,
+    evenOdd: boolean,
+  ) {
+    if (stroke.align) return this.alignedStroke(stroke, path, bounds, evenOdd);
+    const state = strokeState(stroke);
+    return state ? `q ${state}\n${path}\nS Q` : '';
+  }
+
+  /**
+   * A stroke painted with its gradient (traced already): the gradient over
+   * all it may reach, shown through a soft mask of the stroke drawn solid.
+   * The gradient goes in a group of its own, so a fade's own soft mask
+   * (`gradient`) works inside it.
+   */
+  private gradientStroke(
+    stroke: VectorStroke,
+    path: string,
+    bounds: Bounds,
+    evenOdd: boolean,
+  ) {
+    const gradient = stroke.gradient;
+    if (!gradient) return '';
+    const solid = { ...stroke, color: '#000000', gradient: undefined };
+    const grown = grow(bounds, strokeReach(stroke));
+    const mask = this.softMask(
+      this.strokeOnly(solid, path, bounds, evenOdd),
+      grown,
+      'Alpha',
+    );
+    const painted = this.form(
+      this.gradient(gradient, rectOps(grown), grown, false),
+      grown,
+    );
+    return `q ${mask} gs ${this.resources.name('XObject', painted)} Do Q`;
+  }
+
+  /**
+   * Marks laid on as one (an appearance entry's): moved, and at the mix's
+   * opacity and blend mode as a group of their own, so what overlaps
+   * inside it mixes first.
+   */
+  private mixed(mix: VectorMix, marks: readonly VectorMark[]): string {
+    const body = marks
+      .map((mark) => this.mark(mark))
+      .filter(Boolean)
+      .join('\n');
+    if (!body) return '';
+    const move =
+      mix.dx || mix.dy ? `1 0 0 1 ${n(mix.dx)} ${n(mix.dy)} cm ` : '';
+    if (mix.opacity >= 1 && mix.blend === 'source-over') {
+      return `q ${move}\n${body}\nQ`;
+    }
+    const all = marks
+      .map((mark) => {
+        const writer = new PdfPathWriter();
+        mark.trace(writer);
+        const reach = mark.stroke ? strokeReach(mark.stroke) : 0;
+        return writer.bounds ? grow(writer.bounds, reach + 1) : null;
+      })
+      .filter((each): each is Bounds => each !== null);
+    if (!all.length) return '';
+    const bounds = {
+      left: Math.min(...all.map((each) => each.left)),
+      top: Math.min(...all.map((each) => each.top)),
+      right: Math.max(...all.map((each) => each.right)),
+      bottom: Math.max(...all.map((each) => each.bottom)),
+    };
+    const a = pdfNumber(mix.opacity, 3);
+    const state = this.state(`/ca ${a} /CA ${a} /BM /${pdfBlend(mix.blend)}`);
+    const form = this.resources.name('XObject', this.form(body, bounds));
+    return `q ${move}${state} gs ${form} Do Q`;
   }
 
   /**
@@ -287,8 +381,10 @@ export class PdfVectors {
 
   /** A drawing's marks, in its box: mirrored, slanted and turned with it. */
   drawing({ place, marks }: VectorDrawing): string {
-    const body = marks
-      .map((mark) => this.mark(mark))
+    const body = markRuns(marks)
+      .flatMap(({ mix, marks: run }) =>
+        mix ? [this.mixed(mix, run)] : run.map((mark) => this.mark(mark)),
+      )
       .filter(Boolean)
       .join('\n');
     if (!body || !place) return body;
@@ -298,9 +394,15 @@ export class PdfVectors {
 
   /** A layer's drawing at its opacity; nothing at none. */
   layer({ opacity, drawing }: LayerDrawing, image: Size): string {
+    // Its marks blend among themselves, as the canvas draws a layer alone.
     return opacity <= 0
       ? ''
-      : this.group(this.drawing(drawing), opacity, image);
+      : this.group(
+          this.drawing(drawing),
+          opacity,
+          image,
+          blendsMarks(drawing.marks),
+        );
   }
 
   /** Content shown only inside `clip` (`vectorPlan`'s VectorClip). */
@@ -394,6 +496,18 @@ export class PdfVectors {
     return this.file.blob(pdfCatalog(this.file, pagesId, pageIds));
   }
 }
+
+/** Bounds `by` further out each way. */
+const grow = (bounds: Bounds, by: number): Bounds => ({
+  left: bounds.left - by,
+  top: bounds.top - by,
+  right: bounds.right + by,
+  bottom: bounds.bottom + by,
+});
+
+/** A rectangle over bounds, as a path. */
+const rectOps = (bounds: Bounds) =>
+  `${[bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top].map(n).join(' ')} re`;
 
 const pageBounds = (image: Size): Bounds => ({
   left: 0,

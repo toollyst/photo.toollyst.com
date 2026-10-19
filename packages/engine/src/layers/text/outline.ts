@@ -1,5 +1,5 @@
 import { placementExtras } from '../../core/placement';
-import type { Placement, Size } from '../../core/types';
+import type { Placement, Rect, Size } from '../../core/types';
 import { bendPath, type PathData, type PathXY } from '../../core/vector-path';
 import { PathRecorder } from '../shape/to-path';
 import { googleFamily } from './fonts';
@@ -74,6 +74,8 @@ export type TextOutline = {
   background: TextPlan['background'];
   /** The box behind, bent with warped text: a shape, no longer a rectangle. */
   backgroundPath?: PathData;
+  /** The text's block with its box behind (as the plan has it), unbent. */
+  block?: Rect;
 };
 
 /**
@@ -359,5 +361,6 @@ export function layoutOutline(
     path,
     background: backgroundPath ? null : plan.background,
     ...(backgroundPath ? { backgroundPath } : {}),
+    block: plan.block,
   };
 }

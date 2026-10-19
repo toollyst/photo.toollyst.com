@@ -1,7 +1,7 @@
 import { placeContext } from '../../core/placement';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
-import { paintMark } from '../paint';
+import { paintMarks } from '../paint';
 import type { path } from './spec';
 import { pathVector } from './vector';
 
@@ -9,6 +9,6 @@ import { pathVector } from './vector';
 export const renderPath: LayerRenderer<typeof path.props> = (input, props) => {
   const [canvas, ctx] = createCanvas(input.width, input.height);
   placeContext(ctx, props.placement, input);
-  for (const mark of pathVector.draw(props, input).marks) paintMark(ctx, mark);
+  paintMarks(ctx, pathVector.draw(props, input).marks);
   return canvas;
 };

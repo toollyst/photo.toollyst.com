@@ -1,3 +1,4 @@
+import { normalizeAppearance, type StoredEntry } from '../core/appearance';
 import { CURVE_CHANNELS, normalizeCurve } from '../core/curve';
 import { clamp, clampPlacement, clampRect, FULL_RECT } from '../core/geometry';
 import { LUT_BYTES } from '../core/lut';
@@ -116,6 +117,17 @@ export type StopsProp = Base<ColorStop[]> & {
  */
 export type WidthsProp = Base<WidthPoint[]> & { type: 'widths' };
 
+/**
+ * More fills and strokes on an object, over or under its own (Illustrator's
+ * Appearance, `core/appearance.ts`), the top one first. Lengths are % of
+ * the picture's shorter side with `of`, else of the object's own unit (a
+ * text's font size).
+ */
+export type AppearanceProp = Base<StoredEntry[]> & {
+  type: 'appearance';
+  of?: 'short';
+};
+
 /** Other photos in the workspace, by id, in order. */
 export type PhotosProp = Base<string[]> & {
   type: 'photos';
@@ -174,6 +186,7 @@ export type PropSpec =
   | LutProp
   | StopsProp
   | WidthsProp
+  | AppearanceProp
   | TextProp
   | PhotosProp
   | AssetProp
@@ -208,17 +221,19 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                         ? ColorStop[]
                         : P extends WidthsProp
                           ? WidthPoint[]
-                          : P extends TextProp
-                            ? string
-                            : P extends PhotosProp
-                              ? string[]
-                              : P extends AssetProp
-                                ? string
-                                : P extends LandmarksProp
-                                  ? number[]
-                                  : P extends ArtboardsProp
-                                    ? Artboard[]
-                                    : never;
+                          : P extends AppearanceProp
+                            ? StoredEntry[]
+                            : P extends TextProp
+                              ? string
+                              : P extends PhotosProp
+                                ? string[]
+                                : P extends AssetProp
+                                  ? string
+                                  : P extends LandmarksProp
+                                    ? number[]
+                                    : P extends ArtboardsProp
+                                      ? Artboard[]
+                                      : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -265,6 +280,10 @@ export const prop = {
   }),
   widths: (spec: Omit<WidthsProp, 'type'>): WidthsProp => ({
     type: 'widths',
+    ...spec,
+  }),
+  appearance: (spec: Omit<AppearanceProp, 'type'>): AppearanceProp => ({
+    type: 'appearance',
     ...spec,
   }),
   text: (spec: Omit<TextProp, 'type'>): TextProp => ({ type: 'text', ...spec }),
@@ -397,6 +416,8 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       return Array.isArray(value) ? normalizeStops(value) : spec.default;
     case 'widths':
       return Array.isArray(value) ? normalizeWidthPoints(value) : spec.default;
+    case 'appearance':
+      return Array.isArray(value) ? normalizeAppearance(value) : spec.default;
     case 'photos':
       return Array.isArray(value)
         ? value.filter((id) => typeof id === 'string').slice(0, spec.max)

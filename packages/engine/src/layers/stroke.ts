@@ -261,7 +261,8 @@ export function arrowsOf(
 /**
  * A shape's or path's marks: `path` (pixels around its box's middle,
  * traced by `trace`) filled and outlined by its values, then its
- * arrowheads in the outline's color. No outline when `width` is 0.
+ * arrowheads in the outline's color. No outline when `width` is 0. The
+ * outline is painted with `paint` when given (a gradient), else its color.
  */
 export function strokedMarks(
   values: Values,
@@ -273,6 +274,7 @@ export function strokedMarks(
     width,
     short,
     corners,
+    paint,
   }: {
     path: PathData;
     trace: (to: VectorTracer) => void;
@@ -281,19 +283,30 @@ export function strokedMarks(
     width: number;
     short: number;
     corners: boolean;
+    paint?: Fill;
   },
 ): VectorMark[] {
   const closed = path.length > 0 && path.every((subpath) => subpath.closed);
   const profile = (values.widthProfile ?? 'uniform') as WidthProfile;
   const points = (values.widthPoints ?? []) as WidthPoint[];
   const varies = width > 0 && isVariableWidth(profile, points);
-  const color = { type: 'color' as const, color: String(values.stroke) };
+  const color: Fill = paint ?? {
+    type: 'color' as const,
+    color: String(values.stroke),
+  };
+  const gradient =
+    color.type === 'linear' || color.type === 'radial' ? color : null;
   const mark: VectorMark = {
     trace,
     fill,
     ...(fillRule ? { fillRule } : {}),
     ...(width > 0 && !varies
-      ? { stroke: strokeOf(values, width, short, { corners, closed }) }
+      ? {
+          stroke: {
+            ...strokeOf(values, width, short, { corners, closed }),
+            ...(gradient ? { gradient } : {}),
+          },
+        }
       : {}),
   };
   const marks = [mark];

@@ -1,4 +1,5 @@
 import { prop } from '../../schema';
+import { appearanceProp } from '../appearance';
 import { defineLayer } from '../define';
 import { outlineProps } from '../stroke';
 import { shapeOutline, shapeVector } from './vector';
@@ -136,5 +137,6 @@ export const shape = defineLayer({
       slider: true,
       visible: (values) => values.shape === 'rect' || values.shape === 'bubble',
     }),
+    appearance: appearanceProp('short'),
   },
 });

@@ -1,4 +1,5 @@
 import { prop } from '../../schema';
+import { appearanceProp } from '../appearance';
 import { defineLayer } from '../define';
 import { outlineProps } from '../stroke';
 import { pathOutline, pathVector } from './vector';
@@ -107,5 +108,6 @@ export const path = defineLayer({
       cornered: outlined,
       open: outlined,
     }),
+    appearance: appearanceProp('short'),
   },
 });

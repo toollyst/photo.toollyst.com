@@ -2,8 +2,14 @@ import { placementBox } from '../../core/geometry';
 import { fillOf } from '../../core/paint-geometry';
 import { mapPath, type PathData, tracePath } from '../../core/vector-path';
 import type { PropsOf } from '../../schema';
+import { appearanceMarks } from '../appearance';
 import { strokedMarks } from '../stroke';
-import { type LayerOutline, NO_FILL, type VectorLayer } from '../vector';
+import {
+  type LayerOutline,
+  NO_FILL,
+  type VectorLayer,
+  type VectorTracer,
+} from '../vector';
 import type { path } from './spec';
 
 type Props = PropsOf<typeof path.props>;
@@ -26,17 +32,32 @@ export const pathVector: VectorLayer = {
     }));
     // Only closed shapes fill; an open line is drawn by its outline.
     const closed = props.path.some((subpath) => subpath.closed);
+    const trace = (to: VectorTracer) => tracePath(to, drawn, (point) => point);
+    const fillRule = fillRuleOf(props);
+    const { under, over } = appearanceMarks(props.appearance, {
+      path: drawn,
+      trace,
+      fillRule,
+      fills: closed,
+      corners: true,
+      unit: short / 100,
+      box: { width: w, height: h, cx: 0, cy: 0 },
+    });
     return {
       place: { placement: props.placement, cx: box.cx, cy: box.cy },
-      marks: strokedMarks(props, {
-        path: drawn,
-        trace: (to) => tracePath(to, drawn, (point) => point),
-        fill: closed ? fillOf(props, w, h) : NO_FILL,
-        fillRule: fillRuleOf(props),
-        width: (props.strokeWidth / 100) * short,
-        short,
-        corners: true,
-      }),
+      marks: [
+        ...under,
+        ...strokedMarks(props, {
+          path: drawn,
+          trace,
+          fill: closed ? fillOf(props, w, h) : NO_FILL,
+          fillRule,
+          width: (props.strokeWidth / 100) * short,
+          short,
+          corners: true,
+        }),
+        ...over,
+      ],
     };
   },
 };

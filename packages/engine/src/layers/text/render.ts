@@ -1,9 +1,11 @@
 import { placeContext, placementLinear } from '../../core/placement';
-import type { Placement, Size } from '../../core/types';
-import { tracePath } from '../../core/vector-path';
+import type { Placement, Rect, Size } from '../../core/types';
+import { pathExtent, tracePath } from '../../core/vector-path';
 import { createCanvas } from '../../render/canvas';
 import { drawMapped } from '../../render/distort';
+import { appearancePaints } from '../appearance';
 import type { LayerRenderer } from '../define';
+import { paintEntry } from '../paint';
 import { ensureFont, googleFamily } from './fonts';
 import {
   blockSize,
@@ -17,6 +19,7 @@ import { featuredOutline } from './outline-fonts';
 import { type PlannedLine, planText, type TextPlan, warpPoint } from './plan';
 import { textFeatures } from './shape';
 import type { text } from './spec';
+import { textBox } from './vector';
 
 type Props = Parameters<LayerRenderer<typeof text.props>>[1];
 
@@ -39,18 +42,40 @@ function eachText(
   }
 }
 
+/**
+ * Text set in `blocks` (one, or a tile each), in its own units: its
+ * appearance's entries behind, the outline, the letters with their shadow,
+ * then the entries over them; a gradient runs across `box`.
+ */
 function drawBlock(
   context: OffscreenCanvasRenderingContext2D,
-  plan: Pick<TextPlan, 'lines' | 'pieces'>,
+  blocks: readonly Pick<TextPlan, 'lines' | 'pieces'>[],
   px: number,
   props: Props,
+  box: Rect,
 ) {
+  const every = (
+    to: OffscreenCanvasRenderingContext2D,
+    how: 'fill' | 'stroke',
+  ) => {
+    for (const block of blocks) {
+      eachText(to, block, (text, x, y) =>
+        how === 'fill' ? to.fillText(text, x, y) : to.strokeText(text, x, y),
+      );
+    }
+  };
+  const { under, over } = appearancePaints(
+    props.appearance,
+    px / 100,
+    textBox(box),
+  );
+  for (const entry of under) paintEntry(context, entry, every);
   if (props.outline !== 'transparent') {
     context.save();
     context.lineJoin = 'round';
     context.strokeStyle = props.outline;
     context.lineWidth = (px * props.outlineWidth) / 100;
-    eachText(context, plan, (text, x, y) => context.strokeText(text, x, y));
+    every(context, 'stroke');
     context.restore();
   }
   context.save();
@@ -60,8 +85,9 @@ function drawBlock(
     context.shadowOffsetY = px * 0.06;
   }
   context.fillStyle = props.color;
-  eachText(context, plan, (text, x, y) => context.fillText(text, x, y));
+  every(context, 'fill');
   context.restore();
+  for (const entry of over) paintEntry(context, entry, every);
 }
 
 /** A plan drawn in its own units: the box behind, then the text. */
@@ -81,7 +107,7 @@ function drawPlan(
   // Pieces are set from their baseline, lines from their top.
   context.textAlign = plan.pieces ? 'left' : plan.align;
   context.textBaseline = plan.pieces ? 'alphabetic' : 'top';
-  drawBlock(context, plan, plan.px, props);
+  drawBlock(context, [plan], plan.px, props, plan.block);
 }
 
 /** From the plan's units to the image's: the box's mirror, slant and turn. */
@@ -166,6 +192,16 @@ function drawOutline(outline: TextOutline, props: Props, image: Size) {
     }
   }
   const letters = shape(outline.path);
+  const every = (
+    to: OffscreenCanvasRenderingContext2D,
+    how: 'fill' | 'stroke',
+  ) => (how === 'fill' ? to.fill(letters) : to.stroke(letters));
+  const { under, over } = appearancePaints(
+    props.appearance,
+    px / 100,
+    textBox(outline.block ?? pathExtent(outline.path)),
+  );
+  for (const entry of under) paintEntry(context, entry, every);
   if (props.outline !== 'transparent') {
     context.save();
     context.lineJoin = 'round';
@@ -174,6 +210,7 @@ function drawOutline(outline: TextOutline, props: Props, image: Size) {
     context.stroke(letters);
     context.restore();
   }
+  context.save();
   if (props.shadow) {
     context.shadowColor = 'rgba(0,0,0,0.55)';
     context.shadowBlur = px * 0.18;
@@ -181,6 +218,8 @@ function drawOutline(outline: TextOutline, props: Props, image: Size) {
   }
   context.fillStyle = props.color;
   context.fill(letters);
+  context.restore();
+  for (const entry of over) paintEntry(context, entry, every);
   return canvas;
 }
 
@@ -229,6 +268,7 @@ export const renderText: LayerRenderer<typeof text.props> = async (
   const reach = Math.hypot(width, height) / 2;
   context.translate(width / 2, height / 2);
   context.rotate((props.angle * Math.PI) / 180);
+  const tiles: Pick<TextPlan, 'lines' | 'pieces'>[] = [];
   for (let row = 0, y = -reach; y < reach; row++, y += stepY) {
     const shift = row % 2 ? stepX / 2 : 0;
     for (let x = -reach - shift; x < reach + stepX; x += stepX) {
@@ -237,8 +277,15 @@ export const renderText: LayerRenderer<typeof text.props> = async (
         x,
         y: y + i * px * lineHeight,
       }));
-      drawBlock(context, { lines: tile, pieces: null }, px, props);
+      tiles.push({ lines: tile, pieces: null });
     }
   }
+  // Each entry once over every tile; a gradient across the whole picture.
+  drawBlock(context, tiles, px, props, {
+    x: -reach,
+    y: -reach,
+    width: reach * 2,
+    height: reach * 2,
+  });
   return canvas;
 };

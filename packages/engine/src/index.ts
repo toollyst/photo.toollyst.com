@@ -17,6 +17,22 @@ export {
 } from './codecs/tiff';
 export { type Affine, applyAffine, invertAffine } from './core/affine';
 export {
+  APPEARANCE_DASHES,
+  APPEARANCE_PAINTS,
+  APPEARANCE_TYPES,
+  type AppearanceEntry,
+  appearanceStack,
+  ENTRY_DEFAULTS,
+  MAX_APPEARANCE,
+  MAX_APPEARANCE_DASHES,
+  MAX_APPEARANCE_LENGTH,
+  normalizeAppearance,
+  resolveEntry,
+  type StoredEntry,
+  scaleAppearance,
+  storedEntry,
+} from './core/appearance';
+export {
   AREA_CHANNELS,
   AREA_OPS,
   AREA_RESHAPES,
@@ -48,6 +64,7 @@ export {
   FULL_RANGE,
   isFullRange,
 } from './core/blend-if';
+export { type BlendMode, isBlendMode } from './core/blend-modes';
 export { hsbOf, labOf } from './core/color-space';
 export {
   CURVE_CHANNELS,
@@ -387,6 +404,7 @@ export type {
   TraceJob,
 } from './render/protocol';
 export {
+  type AppearanceProp,
   type ArtboardsProp,
   type AssetProp,
   type BooleanProp,

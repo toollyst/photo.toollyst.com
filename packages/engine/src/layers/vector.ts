@@ -1,3 +1,4 @@
+import type { BlendMode } from '../core/blend-modes';
 import type { Fill } from '../core/paint-geometry';
 import { MITER_LIMIT } from '../core/stroke-style';
 import type { Placement, Size } from '../core/types';
@@ -25,9 +26,14 @@ export type VectorTracer = ShapeTracer & {
   ): void;
 };
 
+/** A gradient, as a fill or a stroke paints it. */
+export type VectorGradient = Extract<Fill, { type: 'linear' | 'radial' }>;
+
 /** An outline drawn along a mark, as the canvas strokes it. */
 export type VectorStroke = {
   color: string;
+  /** Painted with this gradient across the mark, not `color`. */
+  gradient?: VectorGradient;
   /** How wide it shows, in pixels. */
   width: number;
   /** Dash and gap lengths, in pixels; none for a solid line. */
@@ -67,7 +73,50 @@ export type VectorMark = {
    * line), as Outline stroke takes it.
    */
   outline?: true;
+  /**
+   * How it mixes with the marks under it (one entry of an appearance). The
+   * marks of one entry share one mix: a run of them is laid on as one.
+   */
+  mix?: VectorMix;
 };
+
+/**
+ * A part of a drawing laid on as one: at `opacity` (0–1), by `blend`
+ * (among the drawing's own marks: a layer is drawn on its own first),
+ * moved `dx`, `dy` pixels along its box's axes.
+ */
+export type VectorMix = {
+  opacity: number;
+  blend: BlendMode;
+  dx: number;
+  dy: number;
+};
+
+/** Whether a mix changes nothing: whole, normal, in place. */
+export const isPlainMix = (mix: VectorMix | undefined) =>
+  !mix ||
+  (mix.opacity >= 1 && mix.blend === 'source-over' && !mix.dx && !mix.dy);
+
+/**
+ * Marks in runs that are laid on as one: consecutive marks sharing a mix
+ * that changes something; every other mark a run of its own (`mix` null).
+ */
+export function markRuns(
+  marks: readonly VectorMark[],
+): { mix: VectorMix | null; marks: VectorMark[] }[] {
+  const runs: { mix: VectorMix | null; marks: VectorMark[] }[] = [];
+  for (const mark of marks) {
+    const mix = isPlainMix(mark.mix) ? null : (mark.mix as VectorMix);
+    const last = runs[runs.length - 1];
+    if (mix && last?.mix === mix) last.marks.push(mark);
+    else runs.push({ mix, marks: [mark] });
+  }
+  return runs;
+}
+
+/** Whether any mark blends with the ones under it, not normally. */
+export const blendsMarks = (marks: readonly VectorMark[]) =>
+  marks.some((mark) => mark.mix && mark.mix.blend !== 'source-over');
 
 /**
  * What a layer draws, from the bottom up. Marks are in pixels around the

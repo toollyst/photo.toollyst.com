@@ -170,6 +170,9 @@ export type Fill =
       /** From the middle out to an ellipse touching the box's sides. */
       rx: number;
       ry: number;
+      /** The middle, when not at 0, 0. */
+      cx?: number;
+      cy?: number;
     };
 
 /** A layer's fill props, as shapes and paths have them. */
