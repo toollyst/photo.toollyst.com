@@ -38,7 +38,7 @@
 
 ## 4. 단계 (사용자가 순서를 정함)
 
-1. 기능 카탈로그: 기능마다 대상·묶음·손에 닿는 방법. 툴 카탈로그는 대상 "사진"으로 들어옴. 막대가 대상의 기능을 카탈로그에서 받음. **카탈로그는 됨**(2026-10-19): `engine-tools`의 `features`·`featuresOn(대상)`·`FEATURE_GROUPS`(`src/features.ts`: 툴은 `toolFeature`, 그 밖은 `EDIT_FEATURES`; 대상은 photo·picture·text·shape·layer·area·several·photos, 손에 닿는 방법 `use`는 tool·edit·brush·stage·bar). 화면에 쓰는 것은 디자인 캔버스의 보드를 정한 뒤.
+1. 기능 카탈로그: 기능마다 대상·묶음·손에 닿는 방법. 툴 카탈로그는 대상 "사진"으로 들어옴. 막대가 대상의 기능을 카탈로그에서 받음. **카탈로그는 됨**(2026-10-19): `engine-tools`의 `features`·`featuresOn(대상)`·`FEATURE_GROUPS`(`src/features.ts`: 툴은 `toolFeature`, 그 밖은 `EDIT_FEATURES`; 대상은 photo·picture·text·shape·layer·area·several·photos, 손에 닿는 방법 `use`는 tool·edit·brush·stage·bar). 화면은 나중에 한 번에 설계합니다(사용자, 2026-10-19): 그때까지 기능(엔진·편집·카탈로그·MCP)만 넓힙니다.
 2. 사진: 모든 툴을 편집기에서(대상의 기능 시트 + 툴 막대).
 3. 사진의 무대 도구: 영역 선택, 리터치 붓, 유동화, 원근·워프.
 4. 모양·글자: 펜과 점 고치기, 합치기, 경로로, 글자를 모양으로.
