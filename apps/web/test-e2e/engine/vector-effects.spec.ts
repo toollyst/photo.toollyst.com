@@ -83,6 +83,9 @@ const expand = (page: Page, stepId: string) =>
     columns: null,
     rows: null,
     highlight: null,
+    at: null,
+    color: null,
+    width: null,
   });
 
 test('Offset Path grows the square live, the same on the canvas and in SVG', async ({

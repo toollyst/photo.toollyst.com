@@ -196,6 +196,14 @@ describe('reframe', () => {
         how,
       ),
     ).toEqual([{ closed: true, points: [{ x: 0.75, y: 0.5 }] }]);
+    // A Live Paint's points stay in its box; its edges' widths keep their pixels.
+    expect(
+      reframeValue(
+        { type: 'paints', label: '', default: [], edges: true },
+        [{ x: 0.5, y: 0.5, color: '#000000', width: 2 }],
+        how,
+      ),
+    ).toEqual([{ x: 0.5, y: 0.5, color: '#000000', width: 1 }]);
     // A layer's transform of the whole picture: untouched stays whole; a
     // moved one keeps its move in pixels.
     const frame = {

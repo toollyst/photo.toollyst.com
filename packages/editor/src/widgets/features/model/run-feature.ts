@@ -21,6 +21,7 @@ import {
   distortStep,
   type EffectsChange,
   editArtboard,
+  expandLivePaint,
   type FaceSettings,
   type FeatureTargets,
   type FlipAxis,
@@ -34,13 +35,16 @@ import {
   layoutGuides,
   liveMaskFromSelection,
   type MeshHighlight,
+  makeLivePaint,
   maskShape,
   moveGuide,
   type OffsetSettings,
   type PathPointEdit,
   type PerspectiveChange,
   type PlanePlacement,
+  paintFace,
   putTextOnPath,
+  releaseLivePaint,
   releasePerspective,
   removeArtboard,
   removeComp,
@@ -50,9 +54,11 @@ import {
   type SyncPart,
   saveComp,
   setGrid,
+  setLivePaintGap,
   setMeasure,
   setPerspectiveGrid,
   skewSteps,
+  strokeEdge,
   type TraceRequest,
   warpStep,
 } from '@photo/doc';
@@ -63,10 +69,12 @@ import {
   type Envelope,
   type FormValues,
   type Guide,
+  type LivePaintGap,
   layerKindOf,
   type PathfinderOp,
   type PathOp,
   type PathPoint,
+  type PathXY,
   type SnapGrid,
   type Stroke,
   type Unit,
@@ -239,6 +247,20 @@ export type FeatureInputs = {
       }
     | { remove: string };
   'break-instance': undefined;
+  /**
+   * Where the bucket is clicked (0–1 of the photo): the face there filled
+   * with `fill` (null empties it), or with `stroke` the edge nearest it
+   * stroked (a width of 0 hides it).
+   */
+  'live-paint-bucket': {
+    at: PathXY;
+    fill?: string | null;
+    stroke?: { color?: string; width?: number };
+  };
+  /** A size, or % of the photo's shorter side. */
+  'live-paint-gaps': { gap: LivePaintGap | number };
+  'expand-live-paint': undefined;
+  'release-live-paint': undefined;
   rasterize: undefined;
   /** A warp style or a mesh (text: a style) that bends the selected thing; null takes it off. */
   'envelope-distort': Envelope | null;
@@ -266,6 +288,7 @@ export type FeatureInputs = {
   align: { how: Alignment };
   arrange: { how: Arrangement; options?: ArrangeOptions };
   combine: { op: PathOp | PathfinderOp };
+  'make-live-paint': undefined;
   merge: undefined;
   'copy-to-all': undefined;
   'sync-settings': { parts: SyncPart[]; to?: string[] };
@@ -327,6 +350,13 @@ function stepOf(
   const id = targets[on];
   if (!id) throw new Error(`Select a ${on} first.`);
   return id;
+}
+
+/** The selected Live Paint's step, said when it is none. */
+function livePaintStepOf({ targets }: Context): string {
+  const step = targets.layer?.stepId;
+  if (!step) throw new Error('Select a live paint first.');
+  return step;
 }
 
 const FULL: Box = { x: 0, y: 0, width: 1, height: 1 };
@@ -439,6 +469,30 @@ const RUNNERS: Runners = {
     if (!step) throw new Error('Select an instance first.');
     return edit(context.photo.id, (now) => breakInstance(now, step));
   },
+  'live-paint-bucket': (context, { at, fill, stroke }) => {
+    const step = livePaintStepOf(context);
+    return edit(context.photo.id, (now) =>
+      stroke
+        ? strokeEdge(now, step, { at, ...stroke }, layerFrame(now))
+        : paintFace(now, step, { at, color: fill ?? null }, layerFrame(now)),
+    );
+  },
+  'live-paint-gaps': (context, { gap }) => {
+    const step = livePaintStepOf(context);
+    return edit(context.photo.id, (now) => setLivePaintGap(now, step, gap));
+  },
+  'expand-live-paint': (context) => {
+    const step = livePaintStepOf(context);
+    return edit(context.photo.id, (now) =>
+      expandLivePaint(now, step, layerFrame(now)),
+    );
+  },
+  'release-live-paint': (context) => {
+    const step = livePaintStepOf(context);
+    return edit(context.photo.id, (now) =>
+      releaseLivePaint(now, step, layerFrame(now)),
+    );
+  },
   'live-effects': (context, change) =>
     changeEffects(context.photo.id, stepOf(context, 'shape'), change),
   'expand-appearance': (context) =>
@@ -534,6 +588,12 @@ const RUNNERS: Runners = {
   },
   combine: (context, { op }) =>
     combineShapes(context.photo.id, severalOf(context), op),
+  'make-live-paint': (context) => {
+    const ids = severalOf(context);
+    return edit(context.photo.id, (now) =>
+      makeLivePaint(now, ids, layerFrame(now)),
+    );
+  },
   merge: (context) =>
     bakeLayers(context.photo.id, { kind: 'merge', ids: severalOf(context) }),
   'copy-to-all': ({ photo }) => {

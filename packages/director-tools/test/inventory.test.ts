@@ -213,6 +213,16 @@ const CAPABILITIES: {
     names: ['"mesh"', 'highlight', 'rows'],
   },
   {
+    what: 'Make Live Paint from shapes and paths',
+    tool: 'combine_shapes',
+    names: ['"live_paint"'],
+  },
+  {
+    what: 'the Live Paint Bucket on faces and edges, Expand and Release',
+    tool: 'path_ops',
+    names: ['"paint_face"', '"paint_edge"', '"release"', 'width'],
+  },
+  {
     what: 'move, scale and turn several together',
     tool: 'transform',
     names: ['to', 'by', 'scale', 'rotate'],

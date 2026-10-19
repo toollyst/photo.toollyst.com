@@ -84,4 +84,23 @@ describe('recolorSteps', () => {
       { start: 0, end: 3, color: '#00ff00', underline: true },
     ]);
   });
+
+  it('recolors a Live Paint’s faces and edges', () => {
+    const live = layered(EMPTY, 'layer:live-paint', {
+      values: {
+        fills: [{ x: 0.5, y: 0.5, color: '#ff0000' }],
+        edges: [{ x: 0, y: 0.5, color: '#ff0000', width: 1 }],
+      },
+    });
+    const done = after(
+      live.photo,
+      recolorSteps(live.photo, [live.id], {
+        map: [{ from: '#ff0000', to: '#00ff00' }],
+      }),
+    );
+    expect(done.steps.find((s) => s.id === live.id)?.values).toMatchObject({
+      fills: [{ x: 0.5, y: 0.5, color: '#00ff00' }],
+      edges: [{ x: 0, y: 0.5, color: '#00ff00', width: 1 }],
+    });
+  });
 });

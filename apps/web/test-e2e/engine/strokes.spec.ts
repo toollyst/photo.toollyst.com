@@ -217,6 +217,9 @@ const pathOps = (
     columns: null,
     rows: null,
     highlight: null,
+    at: null,
+    color: null,
+    width: null,
     ...more,
   });
 
@@ -369,6 +372,9 @@ test('a width profile thins a line toward its end, on the canvas and in SVG, and
     columns: null,
     rows: null,
     highlight: null,
+    at: null,
+    color: null,
+    width: null,
   });
   expect(stepId).toEqual(expect.any(String));
   expect(red((await colorsAt(page, [[0.74, 0.5 - 25 / 400]]))[0])).toBe(true);

@@ -50,6 +50,7 @@ import { lensFlare } from './lens-flare/spec';
 import { levels } from './levels/spec';
 import { lighting } from './lighting/spec';
 import { liquify } from './liquify/spec';
+import { livePaint } from './live-paint/spec';
 import { lut } from './lut/spec';
 import { match } from './match/spec';
 import { median } from './median/spec';
@@ -118,6 +119,7 @@ export const layerSpecs = {
   threshold,
   'gradient-map': gradientMap,
   'gradient-mesh': gradientMesh,
+  'live-paint': livePaint,
   'color-balance': colorBalance,
   'photo-filter': photoFilter,
   'channel-mixer': channelMixer,

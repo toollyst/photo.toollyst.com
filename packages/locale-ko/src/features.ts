@@ -107,6 +107,21 @@ export const features: Messages = {
   'Shows the layer only where another layer draws.':
     '다른 레이어가 그려진 곳에만 이 레이어를 보입니다.',
   'Release clipping mask': '클리핑 마스크 풀기',
+  'Live paint bucket': '라이브 페인트 통',
+  'Fills a face of the live paint where it is clicked, or strokes or hides an edge there.':
+    '누른 곳의 라이브 페인트 면을 채우거나, 그곳 가장자리에 선을 긋거나 숨깁니다.',
+  'Gap options': '간격 옵션',
+  'How far apart the ends of its paths may be and still close a face off.':
+    '패스 끝이 얼마나 떨어져 있어도 면이 닫힌 것으로 볼지 정합니다.',
+  'Expand live paint': '라이브 페인트 확장',
+  'Each painted face and stroked edge as a plain path.':
+    '칠한 면과 선을 그은 가장자리를 하나씩 일반 패스로 바꿉니다.',
+  'Release live paint': '라이브 페인트 풀기',
+  'Its paths back as paths of their own, outlined and not filled.':
+    '패스를 하나씩 따로 돌려줍니다. 선만 긋고 채우지 않습니다.',
+  'Make live paint': '라이브 페인트 만들기',
+  'The shapes and paths as one live paint: faces wherever they close a region off, each filled on its own, and edges between their crossings, each stroked on its own.':
+    '도형과 패스를 하나의 라이브 페인트로 만듭니다. 영역을 닫는 곳마다 면이 되어 하나씩 채우고, 만나는 점 사이는 가장자리가 되어 하나씩 선을 긋습니다.',
   'Shows the layer everywhere again.': '레이어를 다시 어디서나 보입니다.',
   'Mirrors it, across or up and down.': '좌우나 위아래로 뒤집습니다.',
   'Slants it sideways or up and down.': '옆이나 위아래로 기울입니다.',

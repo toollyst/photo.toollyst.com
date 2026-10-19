@@ -143,6 +143,23 @@ export {
 } from './core/gradient-mesh';
 export { stableStringify } from './core/hash';
 export {
+  edgeAt,
+  faceAt,
+  LIVE_PAINT_GAPS,
+  type LivePaintEdge,
+  type LivePaintFace,
+  type LivePaintGap,
+  type LivePaintGraph,
+  type LivePaintMark,
+  livePaintGraph,
+  MAX_LIVE_PAINT_GAP,
+  MAX_LIVE_PAINTS,
+  normalizeLivePaints,
+  paintedFaces,
+  pathHolds,
+  strokedEdges,
+} from './core/live-paint';
+export {
   encodeLut,
   LUT_GRID,
   lutFromFunction,
@@ -456,6 +473,11 @@ export {
   liveBoxOutline,
   liveOutline,
 } from './layers/live-effects';
+export {
+  EDGE_REACH,
+  type LivePaintLayout,
+  livePaintLayout,
+} from './layers/live-paint/graph';
 export { NO_LUT } from './layers/lut/spec';
 export { MASK_PROPS, MODEL_MASKS, PICTURE_MASKS } from './layers/mask';
 export { MIXER_BANDS } from './layers/mixer/spec';

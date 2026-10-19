@@ -151,18 +151,24 @@ export function aloneJobs(
 export const jobsOf = (photo: Pick<PhotoDocument, 'steps' | 'groups'>) =>
   photo.steps.map((step) => jobOf(photo, step));
 
+/** Paths a Live Paint fills and strokes: vector artwork without one outline. */
+const LIVE_PAINT_KIND = 'live-paint';
+
 /**
  * Whether the photo draws vector artwork that a vector file (SVG) keeps as
  * vectors, so saving one is worth offering: a layer with an outline of its
- * own (its spec's `outline`: a shape, a path). A color fill also stays a
- * vector but alone is a tint, and text only when its font loads; neither
- * makes a photo worth a vector file.
+ * own (its spec's `outline`: a shape, a path), or a Live Paint. A color
+ * fill also stays a vector but alone is a tint, and text only when its
+ * font loads; neither makes a photo worth a vector file.
  */
 export const drawsVectors = (photo: Pick<PhotoDocument, 'steps' | 'groups'>) =>
   jobsOf(photo).some(
     (job) =>
       job.enabled &&
-      job.layers.some((layer) => !!getLayerSpec(layer.kind)?.outline),
+      job.layers.some(
+        (layer) =>
+          !!getLayerSpec(layer.kind)?.outline || layer.kind === LIVE_PAINT_KIND,
+      ),
   );
 
 /**

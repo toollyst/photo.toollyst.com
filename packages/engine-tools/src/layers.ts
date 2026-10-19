@@ -268,6 +268,16 @@ const LOOKS: Partial<Record<string, Look>> = {
   },
   gradient: { name: 'Gradient', icon: SwatchBookIcon },
   'gradient-mesh': { name: 'Gradient mesh', icon: Grid3x3Icon },
+  'live-paint': {
+    name: 'Live paint',
+    icon: PaintBucketIcon,
+    lead: (values, t) => {
+      const count = (values.fills as unknown[]).length;
+      return count === 1
+        ? t('1 face painted')
+        : t('{count} faces painted', { count });
+    },
+  },
   pattern: {
     name: 'Pattern fill',
     icon: BrickWallIcon,

@@ -229,6 +229,9 @@ describe('path operations', () => {
     columns: null,
     rows: null,
     highlight: null,
+    at: null,
+    color: null,
+    width: null,
     ...more,
   });
 
@@ -345,6 +348,98 @@ describe('path operations', () => {
     });
     expect(made.data).toMatchObject({ changed: true, did: 'Divide shapes' });
     expect(made.data.stepIds).toHaveLength(3);
+  });
+});
+
+describe('Live Paint', () => {
+  test('makes shapes a Live Paint, paints a face and an edge, expands and releases it', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const add = async (values: Record<string, unknown>) =>
+      (
+        await call('add_layer', {
+          photoId: null,
+          toolId: 'layer:shape',
+          values: { shape: 'rect', ...values },
+          layerId: null,
+        })
+      ).data.stepId as string;
+    const red = await add({
+      fill: '#ff0000',
+      placement: { x: 0.1, y: 0.1, width: 0.4, height: 0.4, rotation: 0 },
+    });
+    const blue = await add({
+      fill: '#0000ff',
+      placement: { x: 0.3, y: 0.3, width: 0.4, height: 0.4, rotation: 0 },
+    });
+    const made = await call('combine_shapes', {
+      photoId: null,
+      ids: [red, blue],
+      op: 'live_paint',
+    });
+    const id = made.data.stepId as string;
+    expect(stepOf(window, id)?.toolId).toBe('layer:live-paint');
+    expect(stepOf(window, red)).toBeUndefined();
+    const fills = () =>
+      ((stepOf(window, id)?.values.fills ?? []) as { color: string }[]).map(
+        (fill) => fill.color,
+      );
+    expect(fills().sort()).toEqual(['#0000ff', '#0000ff', '#ff0000']);
+    const bucket = (more: Record<string, unknown>) =>
+      call('path_ops', {
+        photoId: null,
+        stepId: id,
+        distance: null,
+        join: null,
+        tolerance: null,
+        columns: null,
+        rows: null,
+        highlight: null,
+        at: null,
+        color: null,
+        width: null,
+        ...more,
+      });
+    await bucket({
+      action: 'paint_face',
+      at: { x: 0.2, y: 0.2 },
+      color: '#00ff00',
+    });
+    expect(fills().sort()).toEqual(['#0000ff', '#0000ff', '#00ff00']);
+    await bucket({ action: 'paint_edge', at: { x: 0.3, y: 0.1 }, width: 1 });
+    expect(stepOf(window, id)?.values.edges).toHaveLength(1);
+    await expect(
+      bucket({ action: 'paint_face', at: null, color: '#00ff00' }),
+    ).rejects.toThrow(/needs the point/);
+    const expanded = await bucket({ action: 'expand' });
+    // Three faces, and the one edge stroked.
+    expect(expanded.data.stepIds).toHaveLength(4);
+  });
+
+  test('releases a Live Paint’s paths', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const live = await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:live-paint',
+      values: {},
+      layerId: null,
+    });
+    const released = await call('path_ops', {
+      photoId: null,
+      stepId: live.data.stepId,
+      action: 'release',
+      distance: null,
+      join: null,
+      tolerance: null,
+      columns: null,
+      rows: null,
+      highlight: null,
+      at: null,
+      color: null,
+      width: null,
+    });
+    expect(released.data.stepIds).toHaveLength(2);
   });
 });
 
