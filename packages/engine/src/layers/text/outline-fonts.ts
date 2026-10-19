@@ -159,7 +159,7 @@ function fileOf(lib: OpenType, url: string): Promise<OutlineFont | null> {
  * outlines; null when the font is the device's own (its files can't be
  * read) or they did not load.
  */
-async function outlineFaces(
+export async function outlineFaces(
   font: unknown,
   weight: unknown,
   text: string,

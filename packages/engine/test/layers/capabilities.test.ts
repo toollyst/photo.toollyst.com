@@ -78,6 +78,7 @@ describe('capability flags', () => {
       'instance',
       'path',
       'shape',
+      'graph',
       'paint',
       'text',
     ]);

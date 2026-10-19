@@ -38,6 +38,7 @@ import { gradient } from './gradient/spec';
 import { gradientMap } from './gradient-map/spec';
 import { gradientMesh } from './gradient-mesh/spec';
 import { grain } from './grain/spec';
+import { graph } from './graph/spec';
 import { halftone } from './halftone/spec';
 import { heal } from './heal/spec';
 import { highPass } from './high-pass/spec';
@@ -174,6 +175,7 @@ export const layerSpecs = {
   bitmap,
   path,
   shape,
+  graph,
   paint,
   text,
   split,
