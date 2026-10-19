@@ -56,6 +56,7 @@ import { photoFilter } from './photo-filter/spec';
 import { pixelate } from './pixelate/spec';
 import { posterize } from './posterize/spec';
 import { presence } from './presence/spec';
+import { puppet } from './puppet/spec';
 import { redEye } from './red-eye/spec';
 import { resize } from './resize/spec';
 import { selectiveColor } from './selective-color/spec';
@@ -100,6 +101,7 @@ export const layerSpecs = {
   mixer,
   'color-grading': colorGrading,
   posterize,
+  puppet,
   'red-eye': redEye,
   threshold,
   'gradient-map': gradientMap,

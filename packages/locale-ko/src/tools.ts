@@ -227,4 +227,7 @@ export const tools: Messages = {
   'Perspective crop': '원근 자르기',
   'Content-aware scale': '내용 인식 비율',
   'Red eye': '적목 현상',
+  'Puppet warp': '퍼펫 뒤틀기',
+  '1 pin': '핀 1개',
+  '{count} pins': '핀 {count}개',
 };

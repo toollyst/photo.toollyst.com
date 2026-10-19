@@ -52,6 +52,7 @@ import {
   PaintRollerIcon,
   PaletteIcon,
   PenToolIcon,
+  PersonStandingIcon,
   PipetteIcon,
   RainbowIcon,
   ScaleIcon,
@@ -220,6 +221,14 @@ const LOOKS: Partial<Record<string, Look>> = {
     lead: (values, t) => {
       const count = (values.strokes as unknown[]).length;
       return count === 1 ? t('1 stroke') : t('{count} strokes', { count });
+    },
+  },
+  puppet: {
+    name: 'Puppet warp',
+    icon: PersonStandingIcon,
+    lead: (values, t) => {
+      const count = (values.pins as unknown[]).length;
+      return count === 1 ? t('1 pin') : t('{count} pins', { count });
     },
   },
   bitmap: {

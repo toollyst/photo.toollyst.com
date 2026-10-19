@@ -1336,4 +1336,16 @@ export const engine: Messages = {
   'How far past the red the fix reaches.':
     '붉은 곳 너머로 얼마나 고칠지입니다.',
   'Darken amount': '어둡게 할 양',
+  'Puppet warp': '퍼펫 뒤틀기',
+  'Bends the picture under it with pins: move some and the rest of the picture follows, held by the pins that stay, as an arm bends at the elbow.':
+    '핀으로 아래 그림을 구부립니다: 몇 개를 옮기면 나머지 그림이 그대로인 핀에 붙잡힌 채 따라옵니다. 팔이 팔꿈치에서 굽듯이.',
+  Pins: '핀',
+  'Each pin is where it was put and where it is now; a pin with one point holds its place.':
+    '핀마다 꽂은 곳과 지금 있는 곳입니다. 점이 하나인 핀은 제자리를 지킵니다.',
+  Rigid: '고정',
+  'Rigid keeps every part’s shape and only turns it. Normal also lets parts grow and shrink. Distort lets them stretch and shear too.':
+    '고정은 모든 부분의 모양을 지키고 돌리기만 합니다. 표준은 부분이 커지고 작아질 수도 있습니다. 왜곡은 늘어나고 기울어질 수도 있습니다.',
+  'Pin reach': '핀이 미치는 범위',
+  'How far each pin pulls: low keeps the bend near the pins, high spreads it.':
+    '핀마다 얼마나 멀리 당기는지입니다. 낮으면 핀 가까이만 굽고 높으면 넓게 퍼집니다.',
 };
