@@ -1,0 +1,243 @@
+import type { Page } from '@playwright/test';
+
+import { callTool, expect, test } from '../fixtures';
+import { call, decode, near, newCanvas, type Point, start } from './agent';
+
+/*
+ * Lightroom's Export: several photos made into files the same way (size,
+ * sharpening, a watermark, names, metadata), from a preset or settings.
+ */
+
+const SETTINGS: Record<string, unknown> = {
+  format: null,
+  quality: null,
+  limitKB: null,
+  fit: null,
+  width: null,
+  height: null,
+  long: null,
+  short: null,
+  megapixels: null,
+  percent: null,
+  unit: null,
+  enlarge: null,
+  ppi: null,
+  sharpen: null,
+  sharpenAmount: null,
+  metadata: null,
+  watermark: null,
+  noWatermark: null,
+  names: null,
+  start: null,
+};
+
+const WATERMARK: Record<string, unknown> = {
+  text: null,
+  picture: null,
+  color: null,
+  opacity: null,
+  size: null,
+  anchor: null,
+  inset: null,
+};
+
+type Made = {
+  name: string;
+  mimeType: string;
+  bytes: Buffer;
+  files: { photoId: string; name: string; width: number; height: number }[];
+};
+
+/** export_photos as a tool: its file and what it says about it. */
+async function exportPhotos(
+  page: Page,
+  args: {
+    photoIds?: string[] | null;
+    preset?: string | null;
+    settings?: Record<string, unknown> | null;
+  },
+): Promise<Made> {
+  const result = await callTool(
+    page,
+    'export_photos',
+    {
+      photoIds: args.photoIds ?? null,
+      preset: args.preset ?? null,
+      settings:
+        args.settings === undefined || args.settings === null
+          ? null
+          : { ...SETTINGS, ...args.settings },
+      save: null,
+    },
+    'ask',
+  );
+  if (result.isError) throw new Error(`export_photos failed: ${result.text}`);
+  const [file] = result.content as unknown as {
+    resource: { mimeType: string; blob: string };
+  }[];
+  const about = JSON.parse(result.text) as Omit<Made, 'bytes'>;
+  return { ...about, bytes: Buffer.from(file.resource.blob, 'base64') };
+}
+
+/** The files of a stored (uncompressed) ZIP, by name. */
+function unzip(zip: Buffer): Map<string, Buffer> {
+  const files = new Map<string, Buffer>();
+  for (let at = 0; zip.readUInt32LE(at) === 0x04034b50; ) {
+    const size = zip.readUInt32LE(at + 18);
+    const nameLength = zip.readUInt16LE(at + 26);
+    const extra = zip.readUInt16LE(at + 28);
+    const name = zip.subarray(at + 30, at + 30 + nameLength).toString('utf8');
+    const start = at + 30 + nameLength + extra;
+    files.set(name, zip.subarray(start, start + size));
+    at = start + size;
+  }
+  return files;
+}
+
+const picture = (page: Page, bytes: Buffer, type: string, points: Point[]) =>
+  decode(page, { base64: bytes.toString('base64'), mimeType: type }, points);
+
+const RED = [255, 0, 0];
+const GREEN = [0, 255, 0];
+
+test('photos come out the same way: sized each its way round, marked, named', async ({
+  page,
+}) => {
+  await start(page);
+  const wide = await newCanvas(page, 600, 400, '#ff0000', 'Wide');
+  const tall = await newCanvas(page, 400, 600, '#ff0000', 'Tall');
+  const made = await exportPhotos(page, {
+    photoIds: [wide, tall],
+    settings: {
+      format: 'png',
+      fit: 'long',
+      long: 300,
+      names: 'trip-{n:2}-{name}',
+      start: 1,
+      watermark: {
+        ...WATERMARK,
+        text: 'WWWW',
+        color: '#ffffff',
+        opacity: 100,
+        size: 20,
+        anchor: 'bottom-right',
+      },
+    },
+  });
+  expect(made.mimeType).toBe('application/zip');
+  expect(
+    made.files.map(({ name, width, height }) => [name, width, height]),
+  ).toEqual([
+    ['trip-01-Wide.png', 300, 200],
+    ['trip-02-Tall.png', 200, 300],
+  ]);
+  const files = unzip(made.bytes);
+  const first = files.get('trip-01-Wide.png');
+  if (!first) throw new Error(`no file in ${[...files.keys()]}`);
+  // The mark at the bottom right, none at the top left.
+  const corner: Point[] = [];
+  for (let x = 0.6; x < 0.95; x += 0.02) {
+    for (let y = 0.7; y < 0.95; y += 0.02) corner.push([x, y]);
+  }
+  const shot = await picture(page, first, 'image/png', [[0.1, 0.1], ...corner]);
+  expect(shot).toMatchObject({ width: 300, height: 200 });
+  expect(near(shot.pixels[0], RED, 2)).toBe(true);
+  expect(
+    shot.pixels.slice(1).some((pixel) => near(pixel, [255, 255, 255], 30)),
+  ).toBe(true);
+});
+
+test('a picture watermark is another open photo, in its corner, its shape kept', async ({
+  page,
+}) => {
+  await start(page);
+  const photo = await newCanvas(page, 400, 400, '#ff0000', 'Card');
+  const logo = await newCanvas(page, 200, 100, '#00ff00', 'Logo');
+  const made = await exportPhotos(page, {
+    photoIds: [photo],
+    settings: {
+      format: 'png',
+      watermark: {
+        ...WATERMARK,
+        picture: logo,
+        size: 50,
+        inset: 0,
+        anchor: 'top-left',
+        opacity: 100,
+      },
+    },
+  });
+  // One photo: the file on its own.
+  expect(made).toMatchObject({ name: 'Card.png', mimeType: 'image/png' });
+  const shot = await picture(page, made.bytes, 'image/png', [
+    [0.1, 0.1],
+    [0.4, 0.2],
+    [0.1, 0.4],
+    [0.9, 0.9],
+  ]);
+  // 200 × 100 of the 400 × 400 photo, at the top left.
+  expect(near(shot.pixels[0], GREEN, 2)).toBe(true);
+  expect(near(shot.pixels[1], GREEN, 2)).toBe(true);
+  expect(near(shot.pixels[2], RED, 2)).toBe(true);
+  expect(near(shot.pixels[3], RED, 2)).toBe(true);
+});
+
+test('what the person wrote goes in as asked; a preset kept and used', async ({
+  page,
+}) => {
+  await start(page);
+  const photo = await newCanvas(page, 300, 200, '#336699', 'Harbour');
+  await call(page, 'set_metadata', {
+    ids: [photo],
+    rating: null,
+    flag: null,
+    label: null,
+    keywords: ['sea'],
+    addKeywords: null,
+    removeKeywords: null,
+    title: 'Dusk at the harbour',
+    caption: null,
+    creator: 'Ana',
+    copyright: '© Ana',
+  });
+  const all = await exportPhotos(page, {
+    photoIds: [photo],
+    settings: { metadata: 'all' },
+  });
+  expect(all.mimeType).toBe('image/jpeg');
+  expect(all.bytes.toString('latin1')).toContain('Dusk at the harbour');
+  const some = await exportPhotos(page, {
+    photoIds: [photo],
+    settings: { metadata: 'copyright' },
+  });
+  expect(some.bytes.toString('latin1')).not.toContain('Dusk at the harbour');
+  expect(some.bytes.toString('utf8')).toContain('© Ana');
+  const none = await exportPhotos(page, {
+    photoIds: [photo],
+    settings: { metadata: 'none' },
+  });
+  expect(none.bytes.toString('utf8')).not.toContain('© Ana');
+
+  // A preset of the person's, then an export with it.
+  await call(page, 'export_presets', {
+    action: 'save',
+    name: 'Small WebP',
+    from: 'For the web',
+    settings: { ...SETTINGS, format: 'webp', long: 120 },
+  });
+  const listed = await call(
+    page,
+    'export_presets',
+    { action: 'list', name: null, from: null, settings: null },
+    'ask',
+  );
+  expect(
+    (listed.presets as { name: string }[]).map((preset) => preset.name),
+  ).toContain('Small WebP');
+  const small = await exportPhotos(page, {
+    photoIds: [photo],
+    preset: 'small webp',
+  });
+  expect(small).toMatchObject({ mimeType: 'image/webp', name: 'Harbour.webp' });
+  expect(small.files[0]).toMatchObject({ width: 120, height: 80 });
+});
