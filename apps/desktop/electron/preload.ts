@@ -63,6 +63,7 @@ const bridge: DesktopBridge = {
       menuListeners.delete(listener);
     };
   },
+  setMenuKeys: (keys) => ipcRenderer.send(CHANNELS.menuKeys, keys),
   captureWindow: (longestSide) =>
     ipcRenderer.invoke(CHANNELS.captureWindow, longestSide),
   onOpenFiles(listener) {

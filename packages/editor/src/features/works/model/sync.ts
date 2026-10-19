@@ -2,6 +2,8 @@ import {
   documentAssets,
   type FileMetadata,
   NO_INFO,
+  type PhotoDocument,
+  readDocument,
   type Snapshot,
   savedDocument,
   savedSnapshots,
@@ -22,6 +24,7 @@ import {
 import {
   type AssetLink,
   putWork,
+  readWorkDocument,
   readWorkRecordOf,
   WORK_VERSION,
   type WorkRecord,
@@ -140,7 +143,7 @@ const rememberFile = (file: File) => {
 };
 
 /** Where an asset's pixels are found again; null when no file of the person's has them. */
-async function linkOf(id: string): Promise<AssetLink | null> {
+export async function linkOf(id: string): Promise<AssetLink | null> {
   const origin = assetOrigin(id);
   if (!origin) return null;
   if (origin.ref === undefined) origin.ref = await rememberFile(origin.file);
@@ -350,14 +353,16 @@ async function flush() {
       dirty.delete(id);
       if (!gone) setWorkSaving(id, 'saving');
       try {
-        await inTurn(id, () =>
-          saveWork(
+        await inTurn(id, async () => {
+          // Written in the meantime (settings synced into it): nothing waits.
+          if (gone && !closed.has(id)) return;
+          await saveWork(
             // As it is when its turn comes: what was said about it since.
             closed.get(id)?.photo ?? photo,
             gone?.output ?? outputOf(photo, results[id]),
             gone ? gone.origin : photoOrigin(id),
-          ),
-        );
+          );
+        });
         if (gone) {
           closed.delete(id);
           clearWorkSaving(id);
@@ -515,5 +520,75 @@ export function rewriteWork(
     }
     putWork(record);
     return record;
+  });
+}
+
+/** A photo that closed and isn't written yet: written now, as it was. */
+async function writeClosed(id: string) {
+  const gone = closed.get(id);
+  if (!gone) return;
+  closed.delete(id);
+  dirty.delete(id);
+  clearWorkSaving(id);
+  await saveWork(gone.photo, gone.output, gone.origin);
+}
+
+/** A kept work as written: its record and its document, migrated. */
+export type KeptWork = { record: WorkRecord; document: PhotoDocument };
+
+/** Reads a kept work in its turn; null when there is none. Throws when its document is damaged or newer. */
+async function readKept(id: string): Promise<KeptWork | null> {
+  await writeClosed(id);
+  const record = written.get(id)?.record ?? (await readWorkRecordOf(id));
+  if (!record || forgotten.has(id)) return null;
+  return { record, document: readDocument(await readWorkDocument(id)) };
+}
+
+/**
+ * A kept work that isn't open, as written (one that just closed is written
+ * first); null when there is no such work.
+ */
+export const readKeptWork = (id: string): Promise<KeptWork | null> =>
+  inTurn(id, () => readKept(id));
+
+/**
+ * Changes a kept work's document that isn't open, in its turn (settings
+ * synced into it): `change` gives the document to keep and the assets it
+ * newly draws, as links to the person's files or as pixels no file has;
+ * null leaves the work as it was. Not an edit: no undo. Its thumbnail stays
+ * until it opens again (the photo isn't read to draw it). Returns whether
+ * it changed; null when there is no such work.
+ */
+export function rewriteKeptDocument(
+  id: string,
+  change: (kept: KeptWork) => Promise<{
+    document: PhotoDocument;
+    linked: Record<string, AssetLink>;
+    assets: Map<string, Blob>;
+  } | null>,
+): Promise<boolean | null> {
+  return inTurn(id, async () => {
+    const kept = await readKept(id);
+    if (!kept) return null;
+    const made = await change(kept);
+    if (!made) return false;
+    const before = kept.record;
+    const record: WorkRecord = {
+      ...before,
+      updatedAt: Date.now(),
+      assets: [...new Set([...before.assets, ...made.assets.keys()])],
+      linked: { ...before.linked, ...made.linked },
+      edited: made.document.steps.length > 0,
+    };
+    await writeWork({
+      record,
+      document: savedDocument(made.document),
+      assets: made.assets,
+      kept: before.assets,
+    });
+    const last = written.get(id);
+    if (last) written.set(id, { ...last, record, updatedAt: record.updatedAt });
+    putWork(record);
+    return true;
   });
 }

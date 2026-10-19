@@ -1,8 +1,12 @@
-import { type KeyGroup, LAYER_KEYS, msg } from '@photo/editor';
+import { BRUSH_KEYS, type KeyGroup, LAYER_KEYS, msg } from '@photo/editor';
 
+import { VIEW_KEYS } from '../../../features/view-zoom';
 import { DOCK_KEYS } from '../../../widgets/dock';
 
-/** The keys the editor answers, for Settings › Keys. */
+/**
+ * The keys the editor answers: its rows of the keymap, listed in Settings ›
+ * Keys and bound there again. Moving by the arrows is fixed.
+ */
 export const BEGINNER_KEYS: KeyGroup[] = [
   {
     name: msg('Tools'),
@@ -10,26 +14,28 @@ export const BEGINNER_KEYS: KeyGroup[] = [
   },
   {
     name: msg('View'),
-    keys: [
-      { what: msg('Zoom in'), key: '⌘+' },
-      { what: msg('Zoom out'), key: '⌘−' },
-      { what: msg('Fit on screen'), key: '⌘0' },
-      { what: msg('Hand while held'), key: 'Space' },
-    ],
+    keys: [VIEW_KEYS.zoomIn, VIEW_KEYS.zoomOut, VIEW_KEYS.fit, VIEW_KEYS.hand],
   },
   {
     name: msg('Layers'),
     keys: [
-      { what: msg('Duplicate'), key: LAYER_KEYS.duplicate },
-      { what: msg('Put on a layer of its own'), key: LAYER_KEYS.group },
-      { what: msg('Take apart'), key: LAYER_KEYS.ungroup },
-      { what: msg('Bring forward'), key: LAYER_KEYS.up },
-      { what: msg('Send backward'), key: LAYER_KEYS.down },
-      { what: msg('Select the layer above'), key: LAYER_KEYS['select-up'] },
-      { what: msg('Select the layer below'), key: LAYER_KEYS['select-down'] },
-      { what: msg('Move by 1 px (⇧ 10 px)'), key: '← ↑ → ↓' },
-      { what: msg('Lock'), key: LAYER_KEYS.lock },
-      { what: msg('Delete'), key: LAYER_KEYS.delete },
+      LAYER_KEYS.duplicate,
+      LAYER_KEYS.group,
+      LAYER_KEYS.ungroup,
+      LAYER_KEYS.up,
+      LAYER_KEYS.down,
+      LAYER_KEYS['select-up'],
+      LAYER_KEYS['select-down'],
+      {
+        what: msg('Move by 1 px (⇧ 10 px)'),
+        keys: ['arrowleft', 'arrowup', 'arrowright', 'arrowdown'],
+      },
+      LAYER_KEYS.lock,
+      LAYER_KEYS.delete,
     ],
+  },
+  {
+    name: msg('Brush'),
+    keys: [BRUSH_KEYS.smaller, BRUSH_KEYS.larger, BRUSH_KEYS.swap],
   },
 ];

@@ -158,7 +158,10 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
       writeImage: async (png) =>
         bridge().writeClipboardImage(new Uint8Array(await png.arrayBuffer())),
     },
-    menu: { listen: (listener) => bridge().onMenuCommand(listener) },
+    menu: {
+      listen: (listener) => bridge().onMenuCommand(listener),
+      showKeys: (keys) => bridge().setMenuKeys(keys),
+    },
     windowCapture: {
       capture: (longestSide) => bridge().captureWindow(longestSide),
     },

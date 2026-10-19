@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 
 import { BOARD_TOOL, type Photo, usePhotoStore } from '../../../entities/photo';
-import { isModKey, isTypingTarget } from '../../../shared/lib/keyboard';
+import { msg } from '../../../shared/i18n';
+import { type KeyCommand, keyCommand } from '../../../shared/keymap';
+import { isTypingTarget } from '../../../shared/lib/keyboard';
 
 import { pickedOn, usePicked } from '../model/picked';
 
@@ -20,18 +22,48 @@ export type LayerAction =
   | 'select-down'
   | 'lock';
 
-/** Photoshop's keys for each action, as shown in menus. */
-export const LAYER_KEYS: Record<LayerAction, string> = {
-  delete: '⌫',
-  duplicate: '⌘J',
-  group: '⌘G',
-  ungroup: '⇧⌘G',
-  up: '⌘]',
-  down: '⌘[',
-  'select-up': '⌥]',
-  'select-down': '⌥[',
-  lock: '/',
+/**
+ * Each action's command in the keymap, with Photoshop's keys by default; a
+ * menu shows its key with `useKeyLabels()(LAYER_KEYS.up.id)`.
+ */
+export const LAYER_KEYS: Record<LayerAction, KeyCommand> = {
+  delete: {
+    id: 'layer.delete',
+    what: msg('Delete'),
+    keys: ['backspace', 'delete'],
+  },
+  duplicate: { id: 'layer.duplicate', what: msg('Duplicate'), keys: ['mod+j'] },
+  group: {
+    id: 'layer.group',
+    what: msg('Put on a layer of its own'),
+    keys: ['mod+g'],
+  },
+  ungroup: {
+    id: 'layer.ungroup',
+    what: msg('Take apart'),
+    keys: ['shift+mod+g'],
+  },
+  up: { id: 'layer.up', what: msg('Bring forward'), keys: ['mod+]'] },
+  down: { id: 'layer.down', what: msg('Send backward'), keys: ['mod+['] },
+  'select-up': {
+    id: 'layer.select-up',
+    what: msg('Select the layer above'),
+    keys: ['alt+]'],
+  },
+  'select-down': {
+    id: 'layer.select-down',
+    what: msg('Select the layer below'),
+    keys: ['alt+['],
+  },
+  lock: { id: 'layer.lock', what: msg('Lock'), keys: ['/'] },
 };
+
+/** The action of each command. */
+const ACTION_OF = new Map(
+  (Object.entries(LAYER_KEYS) as [LayerAction, KeyCommand][]).map(
+    ([action, command]) => [command.id, action],
+  ),
+);
 
 /** What is selected, as the layer keys see it. */
 function selected(photo: Photo) {
@@ -150,23 +182,15 @@ export function runLayerAction(photoId: string, action: LayerAction): boolean {
 
 /** The action a key press asks for, if any. */
 function actionOf(event: KeyboardEvent): LayerAction | null {
-  const key = event.key.toLowerCase();
-  const mod = isModKey(event);
-  if ((key === 'delete' || key === 'backspace') && !mod) return 'delete';
-  if (key === '/' && !mod && !event.altKey) return 'lock';
-  if (mod && key === 'j') return 'duplicate';
-  if (mod && key === 'g') return event.shiftKey ? 'ungroup' : 'group';
-  if (key === ']' || key === '[') {
-    if (mod) return key === ']' ? 'up' : 'down';
-    if (event.altKey) return key === ']' ? 'select-up' : 'select-down';
-  }
-  return null;
+  const id = keyCommand(event);
+  return (id && ACTION_OF.get(id)) || null;
 }
 
 /**
- * Photoshop's layer keys, on the selected layer: Delete removes it, ⌘J
- * duplicates it, ⌘G puts it on a layer of its own and ⇧⌘G ungroups, ⌘] and
- * ⌘[ move it up and down, ⌥] and ⌥[ select the layer above and below.
+ * The layer keys, on the selected layer; Photoshop's unless the person
+ * bound them again: Delete removes it, ⌘J duplicates it, ⌘G puts it on a
+ * layer of its own and ⇧⌘G ungroups, ⌘] and ⌘[ move it up and down, ⌥]
+ * and ⌥[ select the layer above and below, / locks it.
  */
 export function useLayerShortcuts(photoId: string, enabled: boolean) {
   useEffect(() => {

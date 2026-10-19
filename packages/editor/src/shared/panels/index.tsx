@@ -1,7 +1,8 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentType, ReactNode } from 'react';
 
-import type { KeyGroup, SettingsSection } from '../settings';
+import type { KeyGroup } from '../keymap';
+import type { SettingsSection } from '../settings';
 
 // The studio's panels. A panel is defined once (`definePanel`) and
 // registered at start; the shell draws what fills each place. Panels never
@@ -39,7 +40,10 @@ export type PanelDefinition = {
   places: { [P in PlaceName]?: ComponentType<PlaceProps[P]> };
   /** Its own sections of Settings (the AI's). */
   settings?: SettingsSection[];
-  /** The keys it answers, listed in Settings › Keys. */
+  /**
+   * The keys it answers: the keymap's rows (shared/keymap), listed and
+   * bound in Settings › Keys. A handler asks `keyCommand` for their ids.
+   */
   keys?: KeyGroup[];
 };
 

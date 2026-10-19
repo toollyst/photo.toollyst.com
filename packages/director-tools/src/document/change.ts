@@ -30,7 +30,13 @@ import {
 import { fieldSpec, type Placement, placementExtras } from '@photo/engine';
 import { z } from 'zod';
 
-import type { AutoSyncing, Editing, UndoHistory, WindowPorts } from './deps';
+import type {
+  AutoSyncing,
+  Editing,
+  UndoHistory,
+  WindowPorts,
+  WorkSyncing,
+} from './deps';
 import { editHelpers } from './hand-over';
 import { matchExposures, SYNC_ACTIONS, startAutoSync, takenOf } from './sync';
 import { find, otherPhotos, PhotoId, photoOf } from './target';
@@ -48,7 +54,7 @@ function madeLayer(photo: {
 }
 
 export function changeTools(
-  deps: Editing & UndoHistory & WindowPorts & AutoSyncing,
+  deps: Editing & UndoHistory & WindowPorts & AutoSyncing & WorkSyncing,
 ): Tool[] {
   const { edit } = editHelpers(deps);
   return [
@@ -278,7 +284,7 @@ export function changeTools(
       name: 'copy_to_all_photos',
       title: 'Sync to photos',
       description:
-        'Puts a copy of every step of one photo on each of the other open photos (or those in `to`), in place of what they had, as "Use these layers on all photos" does. With `only`, syncs just those parts of its settings, as Lightroom’s Sync Settings: say white-balance and tone, never the crop; each part is set as the photo has it (reset where it has none), the rest kept. Steps that bring in other photos (a collage, a PDF’s pages) and a face’s points are not copied. Each photo gets it as its own change (one undo). `action` match_exposures instead sets their exposure (Adjust’s) so each comes out as bright as this photo, measured on the pictures, as Lightroom’s Match Total Exposures; auto_sync_on turns on Auto Sync (needs permission to make changes): until auto_sync_off, each change to this photo’s own settings (not its layers; `only` those parts) is made on them too.',
+        'Puts a copy of every step of one photo on each of the other open photos (or those in `to`), in place of what they had, as "Use these layers on all photos" does. With `only`, syncs just those parts of its settings, as Lightroom’s Sync Settings: say white-balance and tone, never the crop; each part is set as the photo has it (reset where it has none), the rest kept; `to` may then name works in Recent that aren’t open (list_recent’s workId), changed at once without opening them (no undo; needs permission to make changes). Steps that bring in other photos (a collage, a PDF’s pages) and a face’s points are not copied. Each photo gets it as its own change (one undo). `action` match_exposures instead sets their exposure (Adjust’s) so each comes out as bright as this photo, measured on the pictures, as Lightroom’s Match Total Exposures; auto_sync_on turns on Auto Sync (needs permission to make changes): until auto_sync_off, each change to this photo’s own settings (not its layers; `only` those parts) is made on them too.',
       scope: 'propose',
       readOnly: false,
       destructive: true,
@@ -286,7 +292,14 @@ export function changeTools(
         .object({
           photoId: PhotoId,
           to: z
-            .array(z.string().min(1).describe('A photoId, from list_photos.'))
+            .array(
+              z
+                .string()
+                .min(1)
+                .describe(
+                  'A photoId (list_photos); with only, also a workId (list_recent).',
+                ),
+            )
             .min(1)
             .nullable()
             .default(null)
@@ -314,7 +327,21 @@ export function changeTools(
           return jsonResult({ autoSync: null });
         }
         const { photo, others } = photoOf(deps, context, photoId);
-        const targets = otherPhotos(photo.id, others, to);
+        // Settings synced into works in Recent that aren't open.
+        const kept =
+          only && to && (action ?? 'copy') === 'copy'
+            ? to.filter((id) => id !== photo.id && !others.includes(id))
+            : [];
+        if (kept.length && !context.caller.scopes.includes('write')) {
+          throw new Error(
+            'Syncing into works in Recent changes them at once, with no undo: it takes permission to make changes directly.',
+          );
+        }
+        const opened = to?.filter((id) => !kept.includes(id)) ?? null;
+        const targets =
+          kept.length && !opened?.some((id) => id !== photo.id)
+            ? []
+            : otherPhotos(photo.id, others, opened);
         if (action === 'auto_sync_on') {
           return jsonResult({
             autoSync: startAutoSync(deps, context, photo, to && targets, only),
@@ -336,7 +363,24 @@ export function changeTools(
           // Whether each took it; what every photo now holds is the same.
           results.push({ photoId: other, ...takenOf(result) });
         }
-        return jsonResult({ from: photo.id, photos: results });
+        if (!kept.length || !only) {
+          return jsonResult({ from: photo.id, photos: results });
+        }
+        const synced = await deps.syncWorks(context, photo.id, kept, only);
+        const works = kept
+          .filter((id) => !synced.missing.includes(id))
+          .map((id) => ({ workId: id, changed: synced.changed.includes(id) }));
+        return jsonResult({
+          from: photo.id,
+          photos: results,
+          works,
+          ...(synced.missing.length
+            ? {
+                missing: synced.missing,
+                note: 'No photo or work in Recent has these ids: list_photos and list_recent list them.',
+              }
+            : {}),
+        });
       },
     }),
     tool({

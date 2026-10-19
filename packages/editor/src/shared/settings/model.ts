@@ -6,7 +6,8 @@ import { create } from 'zustand';
 // on the right. The editor has its own sections (On this device, Your work,
 // Keys, About, and General where the host has more than one language); a
 // panel adds its own in its definition (`settings`), and the keys it uses
-// (`keys`) are listed under Keys. Opening it is the shell's; anything can ask.
+// (`keys`) are listed under Keys, where the person binds them again
+// (shared/keymap). Opening it is the shell's; anything can ask.
 
 /** One section of Settings: its name in the list and what shows beside it. */
 export type SettingsSection = {
@@ -26,12 +27,6 @@ export type SettingsSection = {
   /** What the section shows; Settings gives it its title and Close. */
   Pane: ComponentType;
 };
-
-/** A row of Settings › Keys: what a key does and the key, as shown. */
-export type KeyRow = { what: string; key: string };
-
-/** Keys of one kind (Tools, View, Layers …), in English names. */
-export type KeyGroup = { name: string; keys: KeyRow[] };
 
 type SettingsState = {
   open: boolean;

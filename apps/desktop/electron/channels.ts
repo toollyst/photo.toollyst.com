@@ -29,6 +29,8 @@ export const CHANNELS = {
   captureWindow: 'window:capture',
   /** main → window: a command from the menu bar. */
   menuCommand: 'menu:command',
+  /** window → main: the menu bar's keys, as the person bound them. */
+  menuKeys: 'menu:keys',
   agents: {
     endpoint: 'agents:endpoint',
     list: 'agents:list',

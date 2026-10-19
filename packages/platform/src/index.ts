@@ -12,7 +12,7 @@ export type {
   ClaudeDesktopCheck,
   PairedAgent,
 } from './agent-host';
-export type { AppCommand, AppMenu } from './app-menu';
+export type { AppCommand, AppMenu, MenuItemWithKey } from './app-menu';
 export type { DocumentFiles, DocumentPlace } from './document-files';
 export type { Clipboard, FileSaver } from './file-saver';
 export type { FileStore } from './file-store';

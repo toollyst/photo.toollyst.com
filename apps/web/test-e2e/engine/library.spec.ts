@@ -3,9 +3,11 @@ import {
   addLayer,
   call,
   exported,
+  newCanvas,
   openImage,
   photoOf,
   photos,
+  refused,
   start,
   textOf,
   undo,
@@ -15,7 +17,7 @@ import {
  * Lightroom's library, as an agent drives it: stars, flags, labels,
  * keywords and text on photos open or kept, what a file says about itself,
  * finding works by them, collections, snapshots, virtual copies and syncing
- * chosen settings. Works are written a moment after a change, so what
+ * chosen settings (into works that aren't open too). Works are written a moment after a change, so what
  * Recent lists is waited for.
  */
 
@@ -268,6 +270,59 @@ test('syncs only white balance to the photos chosen, each its own undo', async (
   expect(textOf(await photoOf(page, c))).not.toContain('layer:adjust');
   await undo(page, b);
   expect(textOf(await photoOf(page, b))).not.toContain('layer:adjust');
+});
+
+test('syncs only tone into a work in Recent without opening it; its crop stays its own', async ({
+  page,
+}) => {
+  await start(page);
+  const a = await newCanvas(page, 200, 100, '#808080', 'Source');
+  const b = await newCanvas(page, 200, 100, '#808080', 'Kept');
+  await addLayer(page, 'layer:vignette', null, null, b);
+  await addLayer(
+    page,
+    'layer:adjust',
+    { contrast: 30, exposure: 20, temperature: 15 },
+    null,
+    a,
+  );
+  await addLayer(page, 'layer:crop', null, null, a);
+  await call(page, 'close_photo', { photoId: b });
+
+  // Changes a saved work at once, with no undo: not when only proposing.
+  const asked = await refused(
+    page,
+    'copy_to_all_photos',
+    {
+      photoId: a,
+      to: [b],
+      only: ['tone'],
+      action: null,
+    },
+    'propose',
+  );
+  expect(asked).toContain('permission');
+  const synced = await call(page, 'copy_to_all_photos', {
+    photoId: a,
+    to: [b],
+    only: ['tone'],
+    action: null,
+  });
+  expect(synced).toMatchObject({
+    photos: [],
+    works: [{ workId: b, changed: true }],
+  });
+  expect((await photos(page)).map((each) => each.photoId)).toEqual([a]);
+
+  await call(page, 'open_recent', { workId: b });
+  const kept = textOf(await photoOf(page, b, 'layers'));
+  expect(kept).toContain('layer:adjust');
+  expect(kept).toContain('"contrast":30');
+  expect(kept).toContain('"exposure":20');
+  // White balance and the crop weren't chosen; its own vignette stays.
+  expect(kept).not.toContain('"temperature":15');
+  expect(kept).not.toContain('layer:crop');
+  expect(kept).toContain('layer:vignette');
 });
 
 test('the exported file carries the title, creator and copyright, never the camera', async ({

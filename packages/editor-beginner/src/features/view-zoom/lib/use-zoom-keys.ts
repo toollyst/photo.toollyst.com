@@ -1,8 +1,9 @@
 'use client';
 
 import {
-  isModKey,
   isTypingTarget,
+  keyCommand,
+  keyReleases,
   usePhotoStore,
   type ZoomTo,
   zoomStage,
@@ -10,16 +11,14 @@ import {
 import { useEffect } from 'react';
 
 import { useBeginner } from '../../../shared/model/beginner';
+import { VIEW_KEYS } from '../model/keys';
 
-/** What ⌘ (Ctrl) with a key does to the view, as in Photoshop. */
-function zoomKey(event: KeyboardEvent): ZoomTo | null {
-  if (!isModKey(event) || event.altKey) return null;
-  // ⌘+ arrives as ⌘= (or ⇧⌘=) on most layouts.
-  if (event.key === '=' || event.key === '+') return 'in';
-  if (event.key === '-' || event.key === '_') return 'out';
-  if (!event.shiftKey && event.key === '0') return 'fit';
-  return null;
-}
+/** What each view command does to the view. */
+const ZOOMS: ReadonlyMap<string, ZoomTo> = new Map([
+  [VIEW_KEYS.zoomIn.id, 'in'],
+  [VIEW_KEYS.zoomOut.id, 'out'],
+  [VIEW_KEYS.fit.id, 'fit'],
+]);
 
 /** Space takes the hand where it would not press a button: on the stage or the page. */
 const spaceIsFree = (target: EventTarget | null) =>
@@ -27,30 +26,32 @@ const spaceIsFree = (target: EventTarget | null) =>
   (target instanceof Element && !!target.closest('[data-stage]'));
 
 /**
- * The view's keys while the photo is open: ⌘+ and ⌘− zoom a level in and
- * out and ⌘0 fits, in place of the browser's own zoom; holding Space gives
- * the hand (H, the dock's, picks it up). None while typing.
+ * The view's keys while the photo is open, the keymap's (Photoshop's by
+ * default): ⌘+ and ⌘− zoom a level in and out and ⌘0 fits, in place of the
+ * browser's own zoom; holding Space gives the hand (H, the dock's, picks it
+ * up). None while typing.
  */
 export function useZoomKeys(photoId: string) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isTypingTarget(event.target)) return;
       if (usePhotoStore.getState().activeId !== photoId) return;
-      const to = zoomKey(event);
-      if (to !== null) {
+      const id = keyCommand(event);
+      const to = id ? ZOOMS.get(id) : undefined;
+      if (to !== undefined) {
         event.preventDefault();
         zoomStage(photoId, to);
         return;
       }
-      if (isModKey(event) || event.altKey) return;
+      if (id !== VIEW_KEYS.hand.id) return;
       const view = useBeginner.getState();
-      if (event.key !== ' ') return;
       if (!view.spaceHand && !spaceIsFree(event.target)) return;
       event.preventDefault();
       if (!view.spaceHand) view.setSpaceHand(true);
     };
     const onKeyUp = (event: KeyboardEvent) => {
-      if (event.key !== ' ' || !useBeginner.getState().spaceHand) return;
+      if (!keyReleases(event, VIEW_KEYS.hand.id)) return;
+      if (!useBeginner.getState().spaceHand) return;
       event.preventDefault();
       useBeginner.getState().setSpaceHand(false);
     };
