@@ -1,0 +1,221 @@
+import {
+  type Area,
+  type AreaShape,
+  editRequest,
+  getLayerSpec,
+  type Line,
+  layerSchema,
+  mapPath,
+  materialize,
+  type PathData,
+  type PathXY,
+  type PropSpec,
+  type Rect,
+  type Size,
+  type Stroke,
+  stableStringify,
+} from '@photo/engine';
+import { getTool } from '@photo/engine-tools';
+
+import type { PhotoDocument, Step } from './document';
+import { zoneSpans } from './read';
+
+/**
+ * The canvas changing size around what is on it (Canvas size, a new
+ * artboard, later an AI expand): the picture the layers drew on (`from`,
+ * in pixels) lands with its top left at `at` (pixels) on a picture of
+ * `to`. Layers keep their places and sizes in pixels.
+ */
+export type Reframe = { from: Size; to: Size; at: { x: number; y: number } };
+
+const round = (n: number) => Math.round(n * 1e6) / 1e6;
+const shortSide = (size: Size) => Math.min(size.width, size.height);
+const longSide = (size: Size) => Math.max(size.width, size.height);
+
+/** A point in 0–1 units of the old picture, in 0–1 units of the new. */
+function point(how: Reframe, x: number, y: number): { x: number; y: number } {
+  return {
+    x: round((x * how.from.width + how.at.x) / how.to.width),
+    y: round((y * how.from.height + how.at.y) / how.to.height),
+  };
+}
+
+/** A box in 0–1 units of the old picture, in 0–1 units of the new, with whatever else it holds. */
+function box<B extends Rect>(how: Reframe, value: B): B {
+  const { x, y } = point(how, value.x, value.y);
+  return {
+    ...value,
+    x,
+    y,
+    width: round((value.width * how.from.width) / how.to.width),
+    height: round((value.height * how.from.height) / how.to.height),
+  };
+}
+
+/** How much a length given as a share of `side` grows (or shrinks) as a number. */
+function lengthScale(how: Reframe, side: 'short' | 'long' | 'width') {
+  const measure =
+    side === 'short' ? shortSide : side === 'long' ? longSide : null;
+  return measure
+    ? measure(how.from) / measure(how.to)
+    : how.from.width / how.to.width;
+}
+
+/**
+ * A prop's value after the canvas changes size around it: places and
+ * sizes in units of the picture (boxes, frames, points, strokes, vector
+ * masks, lengths in % of a side) keep their pixels. Anything else (colors,
+ * a path in its own box) stays.
+ */
+export function reframeValue(
+  spec: PropSpec,
+  value: unknown,
+  how: Reframe,
+): unknown {
+  switch (spec.type) {
+    case 'number':
+      return spec.of && typeof value === 'number'
+        ? round(value * lengthScale(how, spec.of))
+        : value;
+    case 'rect':
+    case 'transform':
+      return box(how, value as Rect);
+    case 'line': {
+      const line = value as Line;
+      const start = point(how, line.x1, line.y1);
+      const end = point(how, line.x2, line.y2);
+      return { x1: start.x, y1: start.y, x2: end.x, y2: end.y };
+    }
+    case 'strokes': {
+      const scale = lengthScale(how, 'short');
+      return (value as Stroke[]).map((stroke) => {
+        const points: number[] = [];
+        for (let i = 0; i + 1 < stroke.points.length; i += 2) {
+          const moved = point(how, stroke.points[i], stroke.points[i + 1]);
+          points.push(moved.x, moved.y);
+        }
+        return {
+          ...stroke,
+          size: round(stroke.size * scale),
+          points,
+          ...(stroke.from
+            ? { from: point(how, stroke.from.x, stroke.from.y) }
+            : {}),
+        };
+      });
+    }
+    case 'path':
+      return spec.whole
+        ? mapPath(value as PathData, (p: PathXY) => point(how, p.x, p.y))
+        : value;
+    case 'landmarks': {
+      // x, y pairs in 0–1 of the picture, as a model found them.
+      const points = value as number[];
+      const moved: number[] = [];
+      for (let i = 0; i + 1 < points.length; i += 2) {
+        const p = point(how, points[i], points[i + 1]);
+        moved.push(p.x, p.y);
+      }
+      return moved;
+    }
+    default:
+      return value;
+  }
+}
+
+/**
+ * A step after the canvas changes size around it: every prop of its
+ * layers the form shows (hidden ones are not in use), as `reframeValue`
+ * says, written through the step's form where a field binds it. Text in a
+ * fixed spot of the old canvas (a corner) becomes text placed where it
+ * was, when it can be measured, so it stays rather than going to the new
+ * canvas's corner.
+ */
+export function reframeStep(step: Step, how: Reframe): Step {
+  const tool = getTool(step.toolId);
+  if (!tool) return step;
+  let request: Step = step;
+  const set = (path: string, value: unknown) => {
+    request = { ...request, ...editRequest(tool, request, path, value) };
+  };
+  for (const layer of materialize(tool, step)) {
+    const spec = getLayerSpec(layer.kind);
+    if (!spec) continue;
+    const props = { ...layer.props };
+    const handles = spec.handles;
+    const anchor = handles?.type === 'transform' ? handles.anchor : undefined;
+    if (handles?.type === 'transform' && anchor) {
+      const fixed = props[anchor.prop] !== anchor.free;
+      const where = fixed ? anchor.box(props, how.from) : null;
+      if (where) {
+        props[anchor.prop] = anchor.free;
+        props[handles.prop] = where;
+        set(`${layer.id}.${anchor.prop}`, anchor.free);
+        set(`${layer.id}.${handles.prop}`, where);
+      }
+    }
+    for (const [key, prop] of Object.entries(layerSchema(spec))) {
+      if (prop.visible && !prop.visible(props)) continue;
+      const next = reframeValue(prop, props[key], how);
+      if (stableStringify(next) !== stableStringify(props[key])) {
+        set(`${layer.id}.${key}`, next);
+      }
+    }
+  }
+  return request;
+}
+
+/** A selection's shape after the canvas changes size around it, on its pixels. */
+function reframeShape(shape: AreaShape, how: Reframe): AreaShape {
+  switch (shape.kind) {
+    case 'rect':
+    case 'ellipse':
+      return { ...shape, rect: box(how, shape.rect) };
+    case 'lasso':
+      return {
+        ...shape,
+        path: mapPath(shape.path, (p: PathXY) => point(how, p.x, p.y)),
+      };
+    case 'color':
+      return { ...shape, ...point(how, shape.x, shape.y) };
+    case 'area':
+      return { ...shape, area: reframeArea(shape.area, how) };
+    default:
+      return shape;
+  }
+}
+
+/**
+ * The selected area after the canvas changes size around it: its shapes
+ * and soft edge keep their pixels (a subject or a layer's shape follows
+ * what it is of).
+ */
+export function reframeArea(area: Area, how: Reframe): Area {
+  return {
+    ...area,
+    parts: area.parts.map((part) => ({
+      ...part,
+      shape: reframeShape(part.shape, how),
+    })),
+    feather: round(area.feather * lengthScale(how, 'short')),
+  };
+}
+
+/** Same size, top left kept: nothing moves. */
+const unchanged = ({ from, to, at }: Reframe) =>
+  from.width === to.width &&
+  from.height === to.height &&
+  at.x === 0 &&
+  at.y === 0;
+
+/**
+ * The photo's steps after its canvas changes size around its layers: the
+ * layers (`reframeStep`); canvas and export steps stay as they are.
+ */
+export function reframeSteps(photo: PhotoDocument, how: Reframe): Step[] {
+  if (unchanged(how)) return photo.steps;
+  const [start, end] = zoneSpans(photo).layer;
+  return photo.steps.map((step, index) =>
+    index >= start && index < end ? reframeStep(step, how) : step,
+  );
+}

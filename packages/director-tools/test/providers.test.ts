@@ -837,6 +837,8 @@ describe('photos as documents', () => {
         height: 1920,
         background: 'transparent',
         name: 'Story',
+        pages: null,
+        gap: null,
       })
     ).data;
     expect(made.photoId).toEqual(expect.any(String));
@@ -850,6 +852,8 @@ describe('photos as documents', () => {
       height: 10,
       background: '#ffffff',
       name: null,
+      pages: null,
+      gap: null,
     });
     expect(huge.text).toContain('width');
     const color = await call('new_canvas', {
@@ -857,8 +861,68 @@ describe('photos as documents', () => {
       height: 10,
       background: 'blue',
       name: null,
+      pages: null,
+      gap: null,
     });
     expect(color.result.isError).toBe(true);
+  });
+
+  test('starts a document of pages, adds, changes and lists them, and sizes the canvas', async () => {
+    const window = createMemoryWindow([]);
+    const { call } = await connect(window, 'auto');
+    const made = (
+      await call('new_canvas', {
+        width: 300,
+        height: 200,
+        background: '#ffffff',
+        name: 'Cards',
+        pages: 2,
+        gap: 50,
+      })
+    ).data;
+    expect(made).toMatchObject({ width: 650, height: 200 });
+    expect(made.artboards).toEqual([
+      expect.objectContaining({ name: 'Artboard 1', box: [0, 0, 0.4615, 1] }),
+      expect.objectContaining({ name: 'Artboard 2', x: 350 }),
+    ]);
+    const args = { photoId: null, which: null, name: null, rect: null };
+    const added = await call('artboards', {
+      ...args,
+      action: 'add',
+      name: 'Back',
+      gap: null,
+    });
+    expect(added.data.canvas).toEqual({ width: 1050, height: 200 });
+    await call('artboards', {
+      ...args,
+      action: 'change',
+      which: 0,
+      name: 'Front',
+      gap: null,
+    });
+    const listed = await call('artboards', {
+      ...args,
+      action: 'list',
+      gap: null,
+    });
+    expect(
+      (listed.data.artboards as { name: string }[]).map((page) => page.name),
+    ).toEqual(['Front', 'Artboard 2', 'Back']);
+    const sized = await call('canvas_size', {
+      photoId: null,
+      width: 1050,
+      height: 400,
+      anchor: 'bottom',
+      color: null,
+    });
+    expect(sized.data.canvas).toEqual({ width: 1050, height: 400 });
+    // The pages moved down with the picture.
+    expect(
+      (sized.data.artboards as { y: number }[]).map((page) => page.y),
+    ).toEqual([200, 200, 200]);
+    const photo = (await call('get_photo', { photoId: null, detail: null }))
+      .data;
+    expect(photo.artboards).toHaveLength(3);
   });
 });
 

@@ -13,6 +13,7 @@ import {
   tool,
 } from '@photo/director-mcp';
 import {
+  artboardsOf,
   type LayoutFinding,
   layoutFindings,
   type PhotoDocument,
@@ -68,7 +69,9 @@ const MOST = 12;
 
 const RANK = [
   'outside',
+  'off-artboard',
   'clipped',
+  'artboard-edge',
   'overflow',
   'broken-word',
   'contrast',
@@ -124,7 +127,7 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
       name: 'check',
       title: 'Check by numbers',
       description:
-        'The photo as it comes out (proposals too), by numbers, not an image: text past its box or cut, items over text, low text contrast, items near/off an edge; main colors, tones; print dpi. Findings by step id.',
+        'The photo as it comes out (proposals too), by numbers, not an image: text past its box or cut, items over text, low text contrast, items near/off an edge or artboard; main colors, tones; print dpi. Findings by step id.',
       scope: 'read',
       readOnly: true,
       input: z.object({
@@ -164,6 +167,8 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
             ...(text ? { text } : {}),
           })),
           frame,
+          undefined,
+          artboardsOf(document)?.boards,
         ).map((finding: LayoutFinding) =>
           'ids' in finding
             ? { ...finding, what: finding.ids.map(named) }

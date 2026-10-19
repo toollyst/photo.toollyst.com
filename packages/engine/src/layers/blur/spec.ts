@@ -29,6 +29,7 @@ export const blur = defineLayer({
       ],
     }),
     radius: prop.number({
+      of: 'short',
       label: 'Strength',
       hint: 'A share of the shorter side of the image.',
       default: 1.5,

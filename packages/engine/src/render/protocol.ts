@@ -99,12 +99,14 @@ export type StepReport = {
   error?: string;
 };
 
-/** One file of a split output. */
+/** One file of an output cut in pieces: a split's tile, or an artboard. */
 export type TileReport = {
   blob: Blob;
   width: number;
   height: number;
   thumb: Blob;
+  /** The artboard's name; a split's tiles have none. */
+  name?: string;
 };
 
 export type OutputReport = {
@@ -115,13 +117,19 @@ export type OutputReport = {
   thumb: Blob | null;
   /** Something the user should know, e.g. a target size that wasn't reached. */
   note?: string;
-  /** Separate files when a `split` layer cuts the output; empty otherwise. */
+  /**
+   * Separate files when artboards or a `split` layer cut the output;
+   * empty otherwise.
+   */
   tiles: TileReport[];
   /** The output as a PDF when a `pdf` layer asks for one. */
   document?: DocumentReport;
 };
 
 export type DocumentReport = { blob: Blob; pages: number };
+
+/** One SVG file of a design: an artboard's (named), or the whole picture's. */
+export type SvgPage = { name?: string; blob: Blob };
 
 /**
  * A step computed on a smaller copy while its full-size result is pending.

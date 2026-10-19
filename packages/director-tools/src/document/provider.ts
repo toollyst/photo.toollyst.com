@@ -2,6 +2,7 @@ import type { Provider } from '@photo/director-mcp';
 
 import { addTools } from './add';
 import { areaTools } from './areas';
+import { artboardTools } from './artboards';
 import { changeTools } from './change';
 import type { DocumentDeps } from './deps';
 import { distortTools } from './distort';
@@ -33,6 +34,7 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...faceTools(deps),
     ...areaTools(deps),
     ...photoTools(deps),
+    ...artboardTools(deps),
     ...recentTools(deps),
   ],
 });

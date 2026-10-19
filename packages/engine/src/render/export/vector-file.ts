@@ -1,3 +1,4 @@
+import { artboardPieces, type Piece } from '../../core/pieces';
 import type { Size } from '../../core/types';
 import { type DrawnPart, drawPart } from '../../vector/drawing';
 import { vectorPlan } from '../../vector/plan';
@@ -16,7 +17,7 @@ import type { PhotoState, Work } from '../state';
  */
 
 /** One vector format: what each part of the plan becomes, and the file. */
-export type VectorWriter<Mark> = {
+export type VectorWriter<Mark, File = Blob> = {
   /** The picture under every part, at full size. */
   base(bitmap: ImageBitmap, sourceType: string): Promise<Mark>;
   /** Steps drawn on a clear picture the size of the file (see `cropToDrawn`). */
@@ -33,15 +34,33 @@ export type VectorWriter<Mark> = {
    * out.
    */
   writes?(part: DrawnPart): boolean;
-  /** The file, with the marks from the bottom up. */
-  file(image: Size, marks: Mark[]): Blob;
+  /**
+   * The file, with the marks from the bottom up, showing `pages`: the
+   * design's artboards, or the whole picture as one page.
+   */
+  file(image: Size, marks: Mark[], pages: readonly Piece[]): File;
 };
 
-/** The photo's last run, at full size, written by `writer`. */
-export async function writeVectorFile<Mark>(
+/**
+ * The pages a vector file shows: the artboards of the last run, or the
+ * whole picture.
+ */
+async function pagesOf(
   photo: PhotoState,
-  writer: VectorWriter<Mark>,
-): Promise<Blob> {
+  work: Work,
+  image: Size,
+): Promise<Piece[]> {
+  const { settings } = await pixelsAt(photo, photo.jobs.length - 1, work);
+  return settings.artboards?.length
+    ? artboardPieces(settings.artboards)
+    : [{ x: 0, y: 0, ...image }];
+}
+
+/** The photo's last run, at full size, written by `writer`. */
+export async function writeVectorFile<Mark, File>(
+  photo: PhotoState,
+  writer: VectorWriter<Mark, File>,
+): Promise<File> {
   const work: Work = { live: () => !photo.dropped, status: () => {} };
   const plan = vectorPlan(photo.jobs);
   const base = await pixelsAt(photo, plan.base, work);
@@ -74,6 +93,6 @@ export async function writeVectorFile<Mark>(
             : await picture(part.start, part.end),
       );
     }
-    return writer.file(image, marks);
+    return writer.file(image, marks, await pagesOf(photo, work, image));
   });
 }

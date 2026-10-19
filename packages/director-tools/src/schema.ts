@@ -12,6 +12,8 @@ import {
   CURVE_CHANNELS,
   encodeLut,
   fieldSpec,
+  MAX_ARTBOARD_NAME,
+  MAX_ARTBOARD_SIDE,
   MAX_CURVE_POINTS,
   MAX_STOPS,
   MIN_PLACEMENT,
@@ -353,6 +355,35 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         .max(MAX_STOPS)
         .describe(
           describe(spec, '[] for two colors. Sorted by place when drawn.'),
+        );
+    case 'artboards':
+      return z
+        .array(
+          z.object({
+            name: z
+              .string()
+              .min(1)
+              .max(MAX_ARTBOARD_NAME)
+              .describe('The page’s name, also its file’s.'),
+            x: z.number().int().describe('Left, in pixels of the canvas.'),
+            y: z.number().int().describe('Top, in pixels of the canvas.'),
+            width: z
+              .number()
+              .int()
+              .min(1)
+              .max(MAX_ARTBOARD_SIDE)
+              .describe('Width in pixels.'),
+            height: z
+              .number()
+              .int()
+              .min(1)
+              .max(MAX_ARTBOARD_SIDE)
+              .describe('Height in pixels.'),
+          }),
+        )
+        .max(spec.max)
+        .describe(
+          describe(spec, 'Pages in order; [] saves the picture whole.'),
         );
     // Pixels come from merging or rasterizing (the layer tool), not typed;
     // a face's points from the model (reshape_face).

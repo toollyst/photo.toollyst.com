@@ -1,5 +1,6 @@
+import { ARTBOARD_GAP, artboardGrid, setArtboards } from '@photo/doc';
 import { create } from 'zustand';
-import { setPhotoOrigin } from '../../../entities/photo';
+import { setPhotoOrigin, usePhotoStore } from '../../../entities/photo';
 import { msg, translate } from '../../../shared/i18n';
 
 import { openPhotoFiles } from './open-photos';
@@ -50,7 +51,31 @@ export type CanvasSpec = {
   background: CanvasBackground;
   /** The file name, without extension; "Canvas" when not given. */
   name?: string;
+  /**
+   * Pages of `width` × `height` (artboards), side by side `gap` pixels
+   * apart (`ARTBOARD_GAP` when left out), wrapping to rows on a canvas too
+   * wide: a carousel, a card's two sides. One, or left out, is a plain
+   * canvas.
+   */
+  pages?: number;
+  gap?: number;
 };
+
+/**
+ * The canvas a spec makes and its pages, when it has more than one: the
+ * pages laid out as `artboardGrid` lays them, rows when too wide.
+ */
+export function canvasLayout(spec: CanvasSpec) {
+  const pages = spec.pages ?? 1;
+  if (pages <= 1) return { width: spec.width, height: spec.height, boards: [] };
+  const grid = artboardGrid(
+    { width: spec.width, height: spec.height },
+    pages,
+    spec.gap ?? ARTBOARD_GAP,
+    MAX_CANVAS_SIDE,
+  );
+  return { ...grid.size, boards: grid.boards };
+}
 
 /** Why a canvas can't be made at that size, or null. */
 export function canvasProblem({
@@ -88,13 +113,17 @@ export async function blankCanvas(
 }
 
 /**
- * Makes a blank canvas and opens it as a photo. Returns its photo id, or
- * null when it couldn't open (the person is told why).
+ * Makes a blank canvas and opens it as a photo, with its pages as
+ * artboards when it has more than one. Returns its photo id, or null when
+ * it couldn't open (the person is told why).
  */
 export async function newCanvas(spec: CanvasSpec): Promise<string | null> {
-  const problem = canvasProblem(spec);
+  const page = canvasProblem(spec);
+  if (page) throw new Error(page);
+  const { width, height, boards } = canvasLayout(spec);
+  const problem = canvasProblem({ width, height });
   if (problem) throw new Error(problem);
-  const { width, height, background } = spec;
+  const { background } = spec;
   const blob = await blankCanvas(width, height, background);
   const base = (spec.name?.trim() || 'Canvas').replace(/[\\/:*?"<>|]/g, '-');
   const file = new File([blob], `${base} ${width}×${height}.png`, {
@@ -107,6 +136,9 @@ export async function newCanvas(spec: CanvasSpec): Promise<string | null> {
       kind: 'canvas',
       background: background === 'transparent' ? null : background,
     });
+    if (boards.length) {
+      usePhotoStore.getState().edit(id, (photo) => setArtboards(photo, boards));
+    }
   }
   return id ?? null;
 }

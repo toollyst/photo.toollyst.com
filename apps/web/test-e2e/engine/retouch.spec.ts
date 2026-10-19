@@ -22,6 +22,8 @@ async function canvas(
     height: 300,
     background,
     name: 'retouch',
+    pages: null,
+    gap: null,
   });
   if (!shape) return;
   const [x, y, width, height] = shape.box;

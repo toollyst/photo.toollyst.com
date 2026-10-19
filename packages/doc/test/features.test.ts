@@ -8,8 +8,9 @@ import {
   featureTargets,
   getFeature,
   type PhotoDocument,
+  setArtboards,
 } from '../src';
-import { EMPTY, layered } from './fixtures';
+import { after, EMPTY, layered } from './fixtures';
 
 const ids = (photo: PhotoDocument, context = {}) =>
   featuresFor(photo, context).map((feature) => feature.id);
@@ -50,6 +51,10 @@ describe('the features', () => {
     expect(getFeature('layer:collage')).toMatchObject({ on: 'photos' });
     // A layer's own step is never put on by itself.
     expect(getFeature('layer:board')).toBeUndefined();
+    // The canvas's size and pages are edits that keep the layers in place.
+    expect(getFeature('layer:canvas')).toBeUndefined();
+    expect(getFeature('layer:artboards')).toBeUndefined();
+    expect(getFeature('canvas-size')).toMatchObject({ group: 'canvas' });
     for (const feature of FEATURES) {
       if (feature.use === 'layer') expect(getTool(feature.id)).toBeDefined();
     }
@@ -64,6 +69,20 @@ describe('what a photo offers', () => {
     expect(offered).not.toContain('merge-down');
     expect(offered).not.toContain('deselect');
     expect(offered).not.toContain('layer:collage');
+    expect(offered).toContain('add-artboard');
+    expect(offered).not.toContain('remove-artboard');
+  });
+
+  it('with artboards: what changes and takes away a page', () => {
+    const paged = after(
+      EMPTY,
+      setArtboards(EMPTY, [
+        { name: 'Front', x: 0, y: 0, width: 10, height: 10 },
+      ]),
+    );
+    expect(ids(paged)).toEqual(
+      expect.arrayContaining(['change-artboard', 'remove-artboard']),
+    );
   });
 
   it('with text selected: the text’s and the layer’s', () => {

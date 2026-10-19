@@ -64,4 +64,5 @@
 | 2026-10-19 | 파일의 사본은 사람이 고른 동작으로만(AGENTS.md 프로젝트 개요). desktop이 중심이고 웹은 제한적 사용(지원을 웹에 맞추지 않음) |
 | 2026-10-19 | 작업이 사람의 파일에서 온 에셋(놓은 그림, PSD 레이어, SVG 안 그림, 프로젝트 파일)도 참조로 둠, 없으면 열기 전에 찾기. 같은 사진을 쓰는 작업 하나를 지우면 다른 작업이 사진을 잃던 버그도 고침 |
 | 2026-10-19 | 컨셉: 모든 것은 손으로, AI·ML은 우리 기능을 설정해 줌. 기능은 대상에 붙고 편집기가 조합함([features-by-object.md](features-by-object.md)). 화면은 나중에 한 번에 설계 |
+| 2026-10-19 | 대지 브랜치(`worktree-agent-ae8f081b11a438eba`)를 합치지 않고 지금 main 위에 다시 만듦: 엔진 `artboards`·`canvas` 레이어와 조각 인코더 하나, `doc`의 대지·캔버스 크기 편집(위의 것은 px 그대로), 기능 `canvas-size`·`add-artboard`·`change-artboard`·`remove-artboard`, 대지별 파일·여러 쪽 PDF·SVG, `newCanvas`의 `pages`, MCP `artboards`·`canvas_size`·`new_canvas`의 `pages`, 무대의 대지 틀과 이름. 명함 레시피는 뺌(레시피가 없음). 버튼은 화면을 설계할 때 |
 | 2026-10-19 | 툴 개념을 지움(나중에 새로 만듦): 툴 카탈로그 78개, 룩·레시피(링크 포함), 준비된 레이어, 동반 레이어, 도구 페이지(`/tools`), 에이전트의 툴·레시피 도구, 증명사진, 샘플(홈의 Samples, `/samples` 주소, 샘플 패널과 다시 보기, `samples:make`). 단계는 엔진 레이어(`layer:<kind>`)뿐이고 예전 문서의 다른 단계는 읽을 때 빠짐(문서 v2) |

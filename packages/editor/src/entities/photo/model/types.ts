@@ -71,6 +71,9 @@ export type StepPreview = {
   height: number;
 };
 
+/** One file of an output cut in pieces; an artboard's is named. */
+export type TileAsset = ImageAsset & { name?: string };
+
 export type PhotoResults = {
   steps: Record<string, StepResult>;
   /** Steps whose preview is newer than their result, by step id. */
@@ -79,8 +82,8 @@ export type PhotoResults = {
   output?: ImageAsset | null;
   /** Something to tell the user about the output, e.g. a missed target size. */
   note?: string;
-  /** Separate files when the output is split, e.g. carousel slides. */
-  tiles?: ImageAsset[];
+  /** Separate files when the output is split (carousel slides) or has artboards. */
+  tiles?: TileAsset[];
   /** The output saved as a PDF, when a step asks for one. */
   document?: DocumentReport;
 };

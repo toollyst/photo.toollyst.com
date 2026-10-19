@@ -30,9 +30,11 @@ import {
   ContrastIcon,
   DropletIcon,
   EclipseIcon,
+  ExpandIcon,
   FileSlidersIcon,
   FilterIcon,
   FocusIcon,
+  GalleryHorizontalEndIcon,
   GlobeIcon,
   Grid2x2Icon,
   Grid3x3Icon,
@@ -164,6 +166,19 @@ const strokeCount = (values: FormValues, t: Translate) => {
 
 const LOOKS: Partial<Record<string, Look>> = {
   board: { name: 'Layer', icon: SquareStackIcon },
+  canvas: {
+    name: 'Canvas size',
+    icon: ExpandIcon,
+    lead: (values) => `${values.width} × ${values.height} px`,
+  },
+  artboards: {
+    name: 'Artboards',
+    icon: GalleryHorizontalEndIcon,
+    lead: (values, t) => {
+      const count = (values.boards as unknown[]).length;
+      return count === 1 ? t('1 artboard') : t('{count} artboards', { count });
+    },
+  },
   paint: { name: 'Paint', icon: BrushIcon, lead: strokeCount },
   clone: { name: 'Clone stamp', icon: StampIcon, lead: strokeCount },
   heal: { name: 'Healing brush', icon: BandageIcon, lead: strokeCount },

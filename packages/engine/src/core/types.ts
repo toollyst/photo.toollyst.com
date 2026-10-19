@@ -39,6 +39,19 @@ export type Placement = Rect & {
  */
 export type WarpMesh = { columns: number; rows: number; points: number[] };
 
+/**
+ * A page of a design, as Illustrator's artboards: a named rectangle in
+ * pixels of the canvas (the picture after its canvas steps). Each saves as
+ * an image, a PDF page or an SVG file of its own.
+ */
+export type Artboard = {
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
 /** A line from (x1, y1) to (x2, y2), in 0–1 units of the image it sits on. */
 export type Line = { x1: number; y1: number; x2: number; y2: number };
 

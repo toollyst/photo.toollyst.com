@@ -1,6 +1,8 @@
 import type { JsonObject, JsonValue } from '@photo/director-mcp';
 import {
+  artboardsOf,
   BOARD_TOOL,
+  canvasSize,
   type DocumentDiff,
   isStepLocked,
   isStepOn,
@@ -14,9 +16,11 @@ import {
 import {
   type AnyTool,
   type Area,
+  type Artboard,
   defaultValues,
   fieldSpec,
   plainText,
+  type Size,
   valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -34,6 +38,40 @@ export type Detail =
   | { id: string };
 
 type Values = 'none' | 'changed' | 'all';
+
+const round = (n: number) => Math.round(n * 10000) / 10000;
+
+/**
+ * Pages as an agent reads them: each one's name and rect in pixels, and
+ * its `box` in 0–1 of the canvas, as layers' boxes are given.
+ */
+export function artboardLines(
+  boards: readonly Artboard[],
+  canvas: Size,
+): JsonObject[] {
+  return boards.map(({ name, x, y, width, height }) => ({
+    name,
+    x,
+    y,
+    width,
+    height,
+    box: [
+      round(x / canvas.width),
+      round(y / canvas.height),
+      round(width / canvas.width),
+      round(height / canvas.height),
+    ],
+  }));
+}
+
+/** A photo's pages and its canvas, as the tools say them. */
+export function pagesOf(document: PhotoDocument, frame: Size): JsonObject {
+  const canvas = canvasSize(document, frame);
+  return {
+    canvas: { width: canvas.width, height: canvas.height },
+    artboards: artboardLines(artboardsOf(document)?.boards ?? [], canvas),
+  };
+}
 
 /**
  * A field's value as an agent reads it: a color table by its name (its
@@ -205,6 +243,7 @@ export function describePhoto(
     return steps.length ? { [name]: steps } : {};
   };
   const { selection } = document;
+  const boards = artboardsOf(document)?.boards;
   return {
     ...head,
     width: photo.width,
@@ -214,6 +253,11 @@ export function describePhoto(
       describeRow(document, row, values),
     ),
     ...zone('export'),
+    ...(boards
+      ? {
+          artboards: artboardLines(boards, canvasSize(document, photo.frame)),
+        }
+      : {}),
     selected:
       selection.kind === 'step'
         ? { stepId: selection.stepId }

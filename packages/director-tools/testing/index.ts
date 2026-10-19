@@ -4,12 +4,15 @@
 
 import type { JsonValue, ToolContext } from '@photo/director-mcp';
 import {
+  ARTBOARD_GAP,
+  artboardGrid,
   type BakePlan,
   type Edit,
   importSvgLayers,
   isStepOn,
   type PhotoDocument,
   placedItems,
+  setArtboards,
   settle,
 } from '@photo/doc';
 import type { AreaJob, TraceJob, TraceSettings } from '@photo/engine';
@@ -302,11 +305,16 @@ export function createMemoryWindow(
         hrefs.map((href, i) => [href, `svg-asset-${i + 1}`]),
       );
     },
-    async newCanvas(_context, { width, height, name, background }) {
+    async newCanvas(_context, { name, background, pages = 1, gap, ...page }) {
+      // Pages laid out as the editor lays them out.
+      const grid =
+        pages > 1 ? artboardGrid(page, pages, gap ?? ARTBOARD_GAP) : null;
+      const { width, height } = grid?.size ?? page;
       const id = `${name ?? 'Canvas'} ${width}x${height}.png`;
       open.push(id);
       canvases.set(id, { width, height, color: background });
-      committed.set(id, EMPTY);
+      const paged = grid && setArtboards(EMPTY, grid.boards);
+      committed.set(id, paged ? settle(EMPTY, paged) : EMPTY);
       window.activeId = id;
       return id;
     },

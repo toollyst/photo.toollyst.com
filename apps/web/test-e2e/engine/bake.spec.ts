@@ -25,6 +25,8 @@ async function poster(page: Page) {
     height: 300,
     background: '#ffffff',
     name: 'poster',
+    pages: null,
+    gap: null,
   });
   const add = async (values: Record<string, unknown>) =>
     (

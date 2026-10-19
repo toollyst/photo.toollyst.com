@@ -93,6 +93,13 @@ export {
   type PathOp,
 } from './core/path-ops';
 export {
+  artboardPieces,
+  artboardsExtent,
+  gridPieces,
+  type Piece,
+  piecesOf,
+} from './core/pieces';
+export {
   applyHomography,
   cornersOnImage,
   flipPlacement,
@@ -135,6 +142,7 @@ export {
   type Translate,
 } from './core/translate';
 export type {
+  Artboard,
   Curve,
   CurveChannel,
   LayerData,
@@ -173,6 +181,8 @@ export {
   layerIs,
   layerSpecs,
 } from './layers';
+export { MAX_ARTBOARDS } from './layers/artboards/spec';
+export { MAX_CANVAS } from './layers/canvas/spec';
 export { LAYOUT_OPTIONS, LAYOUTS } from './layers/collage/spec';
 export {
   BLEND_MODES,
@@ -202,7 +212,9 @@ export { NO_LUT } from './layers/lut/spec';
 export { MASK_PROPS, MODEL_MASKS } from './layers/mask';
 export { MIXER_BANDS } from './layers/mixer/spec';
 export {
+  ANCHOR_OPTIONS,
   ASPECT_OPTIONS,
+  anchorShare,
   FIXED_ASPECT_OPTIONS,
   FORMAT_OPTIONS,
 } from './layers/options';
@@ -290,10 +302,12 @@ export type {
   SourceInfo,
   StepJob,
   StepReport,
+  SvgPage,
   TileReport,
   TraceJob,
 } from './render/protocol';
 export {
+  type ArtboardsProp,
   type AssetProp,
   type BooleanProp,
   type ColorProp,
@@ -303,6 +317,8 @@ export {
   LIQUIFY_MODES,
   type LineProp,
   type LutProp,
+  MAX_ARTBOARD_NAME,
+  MAX_ARTBOARD_SIDE,
   type NumberProp,
   normalizeProps,
   normalizeValue,

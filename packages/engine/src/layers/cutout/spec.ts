@@ -28,6 +28,7 @@ export const cutout = defineLayer({
       visible: (values) => values.background === 'color',
     }),
     blur: prop.number({
+      of: 'short',
       label: 'Blur strength',
       hint: 'A share of the shorter side of the image.',
       default: 2,

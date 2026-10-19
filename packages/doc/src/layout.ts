@@ -5,6 +5,7 @@
 // pixels (contrast, colors) are measured by whoever renders.
 
 import {
+  type Artboard,
   fitAspect,
   getLayerSpec,
   isDistorted,
@@ -17,6 +18,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import { placedBox } from './align';
+import { artboardAt } from './artboards';
 import type { PhotoDocument, Step } from './document';
 import { isStepOn, zoneSpans } from './read';
 import { turnedBounds } from './transform';
@@ -135,13 +137,23 @@ export type LayoutFinding =
   | { issue: 'outside'; id: string }
   /** Part of it is cut off by the canvas: text at all, anything else mostly. */
   | { issue: 'clipped'; id: string; off: number }
+  /** On the canvas but on no artboard: no page shows it. */
+  | { issue: 'off-artboard'; id: string }
+  /**
+   * Part of it is off the artboard it is on (`artboard`, its name), so
+   * that page cuts it: text at all, anything else mostly.
+   */
+  | { issue: 'artboard-edge'; id: string; artboard: string; off: number }
   /** Wrapped text runs past the bottom of its box, by this share of the box. */
   | { issue: 'overflow'; id: string; by: number }
   /** A word is wider than the text's box, so it breaks mid-word. */
   | { issue: 'broken-word'; id: string }
   /** Two items cover each other: this share of the smaller one. */
   | { issue: 'overlap'; ids: [string, string]; share: number }
-  /** Closer to the canvas edge than the margin, by this gap (% of the shorter side). */
+  /**
+   * Closer to the edge of the canvas (or of its artboard) than the margin,
+   * by this gap (% of that one's shorter side).
+   */
   | { issue: 'edge'; id: string; gap: number };
 
 type Bounds = { left: number; top: number; right: number; bottom: number };
@@ -172,15 +184,44 @@ const meet = (a: Bounds, b: Bounds): Bounds => ({
 const percent = (share: number) => Math.round(share * 100);
 
 /**
+ * How an item sits in a region it should keep within (the canvas, or the
+ * artboard it is on): `off`, the share of it cut off when that counts
+ * (text at all, anything else when mostly); `bleeds` when a little runs
+ * off on purpose (a band, a background); else `gap`, its room to the
+ * nearest edge in pixels.
+ */
+function sitting(
+  item: LayoutItem,
+  b: Bounds,
+  region: Bounds,
+): { off: number } | 'bleeds' | { gap: number } {
+  const area = areaOf(b);
+  const off = area > 0 ? 1 - areaOf(meet(b, region)) / area : 1;
+  if (item.text ? off > 0.005 : off > 0.5) return { off };
+  if (off > 0.005) return 'bleeds';
+  return {
+    gap: Math.min(
+      b.left - region.left,
+      b.top - region.top,
+      region.right - b.right,
+      region.bottom - b.bottom,
+    ),
+  };
+}
+
+/**
  * Checks a layout: items bottom to top on a frame of `frame` pixels, with
  * `margin` (a share of the shorter side) as the room an item should keep
- * from an edge unless it bleeds off it. Whatever is outside comes first,
- * then what is cut, then overlaps, then crowded edges.
+ * from an edge unless it bleeds off it. With `artboards` (pixels of the
+ * frame), each item keeps within the page it is on as it does within the
+ * canvas, and its room is to that page's edges. Whatever is outside comes
+ * first, then what is cut, then overlaps, then crowded edges.
  */
 export function layoutFindings(
   items: readonly LayoutItem[],
   frame: Size,
   margin = 0.03,
+  artboards: readonly Artboard[] = [],
 ): LayoutFinding[] {
   const canvas: Bounds = {
     left: 0,
@@ -188,7 +229,14 @@ export function layoutFindings(
     right: frame.width,
     bottom: frame.height,
   };
-  const short = Math.min(frame.width, frame.height);
+  const pages = artboards.map(
+    (board): Bounds => ({
+      left: board.x,
+      top: board.y,
+      right: board.x + board.width,
+      bottom: board.y + board.height,
+    }),
+  );
   const bounds = items.map((item) => boundsOf(item, frame));
   const outside: LayoutFinding[] = [];
   const cut: LayoutFinding[] = [];
@@ -196,9 +244,7 @@ export function layoutFindings(
   const edges: LayoutFinding[] = [];
   items.forEach((item, i) => {
     const b = bounds[i];
-    const area = areaOf(b);
-    const shown = area > 0 ? areaOf(meet(b, canvas)) / area : 0;
-    if (shown <= 0) {
+    if (areaOf(meet(b, canvas)) <= 0) {
       outside.push({ issue: 'outside', id: item.id });
       return;
     }
@@ -210,28 +256,51 @@ export function layoutFindings(
       });
     }
     if (item.text?.broken) cut.push({ issue: 'broken-word', id: item.id });
-    const off = 1 - shown;
-    if (item.text ? off > 0.005 : off > 0.5) {
+    let on = sitting(item, b, canvas);
+    if (typeof on === 'object' && 'off' in on) {
       cut.push({
         issue: 'clipped',
         id: item.id,
-        off: Math.max(1, percent(off)),
+        off: Math.max(1, percent(on.off)),
       });
       return;
     }
-    if (off > 0.005) return;
-    const gap = Math.min(
-      b.left,
-      b.top,
-      frame.width - b.right,
-      frame.height - b.bottom,
+    let region = canvas;
+    if (pages.length) {
+      const page = artboardAt(artboards, {
+        x: b.left,
+        y: b.top,
+        width: b.right - b.left,
+        height: b.bottom - b.top,
+      });
+      if (page < 0) {
+        outside.push({ issue: 'off-artboard', id: item.id });
+        return;
+      }
+      region = pages[page];
+      const there = sitting(item, b, region);
+      if (typeof there === 'object' && 'off' in there) {
+        cut.push({
+          issue: 'artboard-edge',
+          id: item.id,
+          artboard: artboards[page].name,
+          off: Math.max(1, percent(there.off)),
+        });
+        return;
+      }
+      if (on !== 'bleeds') on = there;
+    }
+    if (on === 'bleeds') return;
+    const short = Math.min(
+      region.right - region.left,
+      region.bottom - region.top,
     );
     // Touching an edge is a choice (a band, a background); nearly is not.
-    if (gap > 0.5 && gap < margin * short) {
+    if (on.gap > 0.5 && on.gap < margin * short) {
       edges.push({
         issue: 'edge',
         id: item.id,
-        gap: Math.round((gap / short) * 1000) / 10,
+        gap: Math.round((on.gap / short) * 1000) / 10,
       });
     }
   });

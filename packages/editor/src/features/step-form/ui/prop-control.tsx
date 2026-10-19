@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type Artboard,
   type ColorStop,
   type Curve,
   FULL_RECT,
@@ -409,6 +410,26 @@ function AssetControl({ id }: { id: string }) {
   );
 }
 
+/** A design's pages: each one's name and size (the agent changes them). */
+function ArtboardsControl({ id, value }: { id: string; value: Artboard[] }) {
+  return (
+    <ul id={id} className="grid grid-cols-1 gap-1 text-xs">
+      {value.map((board, index) => (
+        <li
+          // biome-ignore lint/suspicious/noArrayIndexKey: pages are kept in order
+          key={index}
+          className="flex min-w-0 items-baseline justify-between gap-2"
+        >
+          <span className="min-w-0 [overflow-wrap:anywhere]">{board.name}</span>
+          <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
+            {board.width} × {board.height} px
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function LandmarksControl({ id, found }: { id: string; found: boolean }) {
   const t = useT();
   return (
@@ -462,6 +483,7 @@ const UNDER = new Set<PropSpec['type']>([
   'stops',
   'asset',
   'landmarks',
+  'artboards',
   'path',
   'strokes',
 ]);
@@ -634,6 +656,11 @@ export function PropControl({
           <LandmarksControl
             id={id}
             found={Array.isArray(value) && value.length > 0}
+          />
+        ) : spec.type === 'artboards' ? (
+          <ArtboardsControl
+            id={id}
+            value={Array.isArray(value) ? (value as Artboard[]) : []}
           />
         ) : spec.type === 'path' ? (
           <PathControl

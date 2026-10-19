@@ -29,6 +29,7 @@ const percent = (
     default: defaultValue,
     min: 0,
     max,
+    of: 'short',
     step: 0.1,
     unit: '%',
     slider: true,

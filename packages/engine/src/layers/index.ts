@@ -1,10 +1,12 @@
 import { adjust } from './adjust/spec';
+import { artboards } from './artboards/spec';
 import { balance } from './balance/spec';
 import { bitmap } from './bitmap/spec';
 import { blackWhite } from './black-white/spec';
 import { blur } from './blur/spec';
 import { board } from './board/spec';
 import { border } from './border/spec';
+import { canvas } from './canvas/spec';
 import { channelMixer } from './channel-mixer/spec';
 import { clone } from './clone/spec';
 import { collage } from './collage/spec';
@@ -71,6 +73,7 @@ export const layerSpecs = {
   transform,
   resize,
   upscale,
+  canvas,
   border,
   framing,
   collage,
@@ -126,6 +129,7 @@ export const layerSpecs = {
   paint,
   text,
   split,
+  artboards,
   pdf,
   encode,
 } as const;

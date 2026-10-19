@@ -813,6 +813,24 @@ export const engine: Messages = {
   Columns: '열',
   Rows: '행',
 
+  // canvas
+  'Canvas size': '캔버스 크기',
+  'Makes the canvas larger or smaller without scaling the picture: the picture stays at the anchor, and new space takes a color or stays clear.':
+    '그림의 크기는 그대로 두고 캔버스를 키우거나 줄입니다. 그림은 기준점에 머물고, 새로 생긴 공간은 색으로 채우거나 투명하게 둡니다.',
+  Anchor: '기준점',
+  'Where the picture stays as the canvas changes.':
+    '캔버스가 바뀔 때 그림이 머무는 자리입니다.',
+  'New space': '새 공간',
+  'What fills the canvas around the picture.':
+    '그림 둘레의 캔버스를 채우는 색입니다.',
+
+  // artboards
+  Artboards: '아트보드',
+  'Pages of a design on one canvas, as in Illustrator: named rectangles that save as an image each, a PDF page each or an SVG file each. The pixels pass through.':
+    '일러스트레이터처럼 한 캔버스에 놓인 디자인의 페이지입니다. 이름 붙은 사각형마다 이미지 하나, PDF 한 쪽, SVG 파일 하나로 저장됩니다. 픽셀은 그대로 지나갑니다.',
+  'Each page’s name, place and size, in pixels of the canvas.':
+    '페이지마다 이름, 자리, 크기이며 단위는 캔버스의 픽셀입니다.',
+
   // pdf
   'Save as PDF': 'PDF로 저장',
   'Saves the result as a PDF, one photo per page, with other open photos as the pages after it. The pixels pass through.':

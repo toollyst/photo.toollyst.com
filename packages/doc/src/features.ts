@@ -8,6 +8,7 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import { placedOf } from './align';
+import { artboardsOf } from './artboards';
 import { canBake } from './bake';
 import { clippedBy } from './clip';
 import { isBendable } from './distort';
@@ -137,11 +138,17 @@ const BRUSHED = new Set(['clone', 'heal', 'dodge', 'liquify']);
 /** Layers that are a part of others, never put on by themselves. */
 const NOT_ALONE = new Set(['board']);
 
+/**
+ * Layers an edit puts on, keeping what is on the canvas where it is
+ * (Canvas size, the artboards), not put on as they are.
+ */
+const BY_EDIT = new Set(['canvas', 'artboards']);
+
 /** An engine layer as a feature: put on the photo, its settings shown. */
 function layerFeature(kind: string): Feature | null {
   const spec = getLayerSpec(kind);
   const tool = getTool(`layer:${kind}`);
-  if (!spec || !tool || NOT_ALONE.has(kind)) return null;
+  if (!spec || !tool || NOT_ALONE.has(kind) || BY_EDIT.has(kind)) return null;
   const base = {
     id: tool.id,
     name: tool.name,
@@ -227,6 +234,42 @@ const EDITS: readonly Feature[] = [
     on: 'photo',
     group: 'retouch',
     use: 'bar',
+  },
+  {
+    id: 'canvas-size',
+    name: 'Canvas size',
+    description:
+      'Makes the canvas larger or smaller around the picture, what is on it kept in place.',
+    on: 'photo',
+    group: 'canvas',
+    use: 'bar',
+  },
+  {
+    id: 'add-artboard',
+    name: 'Add artboard',
+    description:
+      'A new page beside the others, saved as a file or PDF page of its own.',
+    on: 'photo',
+    group: 'canvas',
+    use: 'edit',
+  },
+  {
+    id: 'change-artboard',
+    name: 'Change artboard',
+    description: 'Renames, moves or resizes a page.',
+    on: 'photo',
+    group: 'canvas',
+    use: 'bar',
+    applies: (photo) => artboardsOf(photo) !== null,
+  },
+  {
+    id: 'remove-artboard',
+    name: 'Remove artboard',
+    description: 'Takes a page away; what is on the canvas stays.',
+    on: 'photo',
+    group: 'canvas',
+    use: 'edit',
+    applies: (photo) => artboardsOf(photo) !== null,
   },
   {
     id: 'select-rect',

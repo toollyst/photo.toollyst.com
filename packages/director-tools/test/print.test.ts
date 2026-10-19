@@ -65,6 +65,8 @@ describe('check with a paper', () => {
       height: 1754,
       background: '#ffffff',
       name: null,
+      pages: null,
+      gap: null,
     });
     const { data } = await call('check', { photoId: null, print: 'A4' });
     expect(data.print).toMatchObject({
