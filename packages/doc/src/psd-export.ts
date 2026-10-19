@@ -70,13 +70,25 @@ const plain = (photo: PhotoDocument, step: Step): PhotoDocument => ({
             ...each.values,
             opacity: 100,
             blend: 'source-over',
-            ...(isStyled(each.values) ? STYLE_OFF : {}),
+            // A pattern overlay stays in the pixels: the file has no
+            // pattern to name, and it changes no shape the rest follow.
+            ...(isStyled(each.values)
+              ? { ...STYLE_OFF, stylePattern: each.values.stylePattern }
+              : {}),
             styleBlendIf: false,
           },
         }
       : each,
   ),
 });
+
+/** A layer's style as the file's effects: all but the pattern overlay, drawn in. */
+function fileStyle(values: Record<string, unknown>): LayerStyle | null {
+  const style = layerStyle(values);
+  if (!style) return null;
+  const { patternOverlay: _drawn, ...rest } = style;
+  return Object.keys(rest).length ? rest : null;
+}
 
 /** What the render worker draws for each layer of a Photoshop file of the photo. */
 export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
@@ -110,7 +122,7 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
     at: number,
     mixes: boolean,
   ) => {
-    const style = mixes ? layerStyle(own.values) : null;
+    const style = mixes ? fileStyle(own.values) : null;
     const blendIf = mixes ? blendIfOf(own.values) : null;
     layers.push({
       name,

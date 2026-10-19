@@ -275,6 +275,25 @@ describe('psdExportPlan', () => {
     };
   }
 
+  it('draws a pattern overlay into the pixels, the rest as effects', () => {
+    const photo = styled();
+    const withPattern = {
+      ...photo,
+      steps: photo.steps.map((step) =>
+        step.toolId === BOARD_TOOL
+          ? { ...step, values: { ...step.values, stylePattern: true } }
+          : step,
+      ),
+    };
+    const [, title] = psdExportPlan(withPattern).layers;
+    expect(title.style?.patternOverlay).toBeUndefined();
+    expect(title.style?.dropShadow).toBeDefined();
+    expect(title.plan.draw[0].layers[0].props).toMatchObject({
+      styleShadow: false,
+      stylePattern: true,
+    });
+  });
+
   it('keeps a layer’s style apart from its pixels', () => {
     const [, title] = psdExportPlan(styled()).layers;
     expect(title.style).toEqual(
