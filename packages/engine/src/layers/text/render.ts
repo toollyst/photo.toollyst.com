@@ -1,9 +1,10 @@
 import { placeContext, placementLinear } from '../../core/placement';
 import type { Placement, Size } from '../../core/types';
+import { tracePath } from '../../core/vector-path';
 import { createCanvas } from '../../render/canvas';
 import { drawMapped } from '../../render/distort';
 import type { LayerRenderer } from '../define';
-import { ensureFont } from './fonts';
+import { ensureFont, googleFamily } from './fonts';
 import {
   blockSize,
   contextMeasurer,
@@ -11,7 +12,10 @@ import {
   setFont,
   textLines,
 } from './layout';
+import type { TextOutline } from './outline';
+import { featuredOutline } from './outline-fonts';
 import { type PlannedLine, planText, type TextPlan, warpPoint } from './plan';
+import { textFeatures } from './shape';
 import type { text } from './spec';
 
 type Props = Parameters<LayerRenderer<typeof text.props>>[1];
@@ -127,6 +131,59 @@ function drawWarped(plan: TextPlan, props: Props, image: Size) {
   );
 }
 
+/**
+ * Text with OpenType features, drawn from its letters' outlines (the
+ * canvas can't set them): the box behind, the outline, the letters with
+ * their shadow, as the canvas draws text.
+ */
+function drawOutline(outline: TextOutline, props: Props, image: Size) {
+  const [canvas, context] = createCanvas(image.width, image.height);
+  if (props.position === 'free') {
+    placeContext(context, props.placement, image);
+  } else {
+    context.translate(outline.cx, outline.cy);
+    context.rotate(outline.angle);
+  }
+  const shape = (path: TextOutline['path']) => {
+    const drawn = new Path2D();
+    tracePath(drawn, path, (point) => point);
+    return drawn;
+  };
+  const { background, backgroundPath, px } = outline;
+  if (backgroundPath || background) {
+    context.fillStyle = props.background;
+    if (backgroundPath) context.fill(shape(backgroundPath));
+    else if (background) {
+      context.beginPath();
+      context.roundRect(
+        background.x,
+        background.y,
+        background.width,
+        background.height,
+        background.radius,
+      );
+      context.fill();
+    }
+  }
+  const letters = shape(outline.path);
+  if (props.outline !== 'transparent') {
+    context.save();
+    context.lineJoin = 'round';
+    context.strokeStyle = props.outline;
+    context.lineWidth = (px * props.outlineWidth) / 100;
+    context.stroke(letters);
+    context.restore();
+  }
+  if (props.shadow) {
+    context.shadowColor = 'rgba(0,0,0,0.55)';
+    context.shadowBlur = px * 0.18;
+    context.shadowOffsetY = px * 0.06;
+  }
+  context.fillStyle = props.color;
+  context.fill(letters);
+  return canvas;
+}
+
 /** An overlay: only the text, on a clear canvas the size of the input. */
 export const renderText: LayerRenderer<typeof text.props> = async (
   input,
@@ -135,6 +192,10 @@ export const renderText: LayerRenderer<typeof text.props> = async (
   const lines = textLines(props);
   // Nothing to draw leaves the input as it is.
   if (!lines.length) return input;
+  if (!props.repeat && googleFamily(props.font) && textFeatures(props)) {
+    const outline = await featuredOutline(props, input);
+    if (outline) return drawOutline(outline, props, input);
+  }
   // A Google family loads first, only for these letters.
   await ensureFont(props.font, props.weight, lines.join(''));
   const { width, height } = input;
