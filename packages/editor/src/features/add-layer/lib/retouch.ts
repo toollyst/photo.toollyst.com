@@ -3,6 +3,8 @@ import {
   addRetouch,
   addStrokes,
   contentAwareFill,
+  type PatchMode,
+  patchArea,
   type RetouchKind,
 } from '@photo/doc';
 import type { FormValues, Stroke } from '@photo/engine';
@@ -10,8 +12,8 @@ import { type Photo, usePhotoStore } from '../../../entities/photo';
 
 /*
  * Retouching for the screens to come (no screen offers it yet): a brush
- * stroke of the clone stamp, healing brush or dodge and burn, and removing
- * what is in an area. The edits are doc's; agents make the same
+ * stroke of the clone stamp, healing brush or dodge and burn, removing
+ * what is in an area, and patching or moving it. The edits are doc's; agents make the same
  * through the `retouch` tool.
  */
 
@@ -23,7 +25,7 @@ import { type Photo, usePhotoStore } from '../../../entities/photo';
  */
 export function retouchStroke(
   photo: Photo,
-  kind: Exclude<RetouchKind, 'inpaint'>,
+  kind: Exclude<RetouchKind, 'inpaint' | 'patch'>,
   stroke: Stroke,
   values?: FormValues,
 ): string | null {
@@ -61,4 +63,25 @@ export const removeArea = (
     .getState()
     .edit(photo.id, (current, others) =>
       contentAwareFill(current, area, others, { fill }),
+    ) ?? null;
+
+/**
+ * Photoshop's Patch tool and Content-Aware Move: `area` covered with the
+ * picture `by` away (patch), or what is in it moved (move) or copied
+ * (extend) `by` away, matched to where it lands. `by` is in % of the
+ * picture's shorter side. Returns the patch layer's step id.
+ */
+export const patchPhotoArea = (
+  photo: Photo,
+  area: AreaMask,
+  options: {
+    mode: PatchMode;
+    by: { x: number; y: number };
+    adapt?: 'heal' | 'copy';
+  },
+): string | null =>
+  usePhotoStore
+    .getState()
+    .edit(photo.id, (current, others) =>
+      patchArea(current, area, options, others),
     ) ?? null;

@@ -44,6 +44,7 @@ import {
   moveGuide,
   normalizeExportSettings,
   type OffsetSettings,
+  type PatchMode,
   type PathPointEdit,
   type PencilInput,
   type PerspectiveChange,
@@ -99,6 +100,7 @@ import {
 import {
   addLayer,
   drawPath,
+  patchPhotoArea,
   removeArea,
   retouchStroke,
 } from '../../../features/add-layer';
@@ -337,6 +339,12 @@ export type LayerFeatureInput =
       stroke?: Stroke;
       area?: AreaMask;
       fill?: 'model' | 'texture';
+      /** The patch: what it does and how far, % of the shorter side. */
+      patch?: {
+        mode: PatchMode;
+        by: { x: number; y: number };
+        adapt?: 'heal' | 'copy';
+      };
     }
   | undefined;
 
@@ -703,6 +711,12 @@ function runLayer(
   if (kind === 'inpaint') {
     if (!input?.area) throw new Error('Say what to fill first.');
     return removeArea(photo, input.area, input.fill);
+  }
+  if (kind === 'patch') {
+    if (!input?.area || !input.patch) {
+      throw new Error('Say the area and where it goes first.');
+    }
+    return patchPhotoArea(photo, input.area, input.patch);
   }
   if (kind === 'liquify') {
     if (!input?.stroke) throw new Error('Paint a stroke first.');

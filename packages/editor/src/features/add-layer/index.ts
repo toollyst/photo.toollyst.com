@@ -12,6 +12,7 @@ export {
   placePictureFromPicker,
 } from './lib/picture';
 export {
+  patchPhotoArea,
   removeArea,
   retouchStroke,
 } from './lib/retouch';

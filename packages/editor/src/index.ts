@@ -53,6 +53,7 @@ export {
   drawPath,
   drawShape,
   paintStroke,
+  patchPhotoArea,
   placePictureFile,
   placePictureFromPicker,
   placeText,
