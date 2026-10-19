@@ -29,6 +29,7 @@ import { isStrokedStep } from './path-ops';
 import { pathStepOf } from './path-points';
 import { isCombinable, isShapeStep, outlineOf } from './paths';
 import { BOARD_TOOL } from './read';
+import { SYMBOLS_TOOL } from './symbols';
 import { textStepProps } from './text-path';
 
 /*
@@ -231,6 +232,15 @@ const EDITS: readonly Feature[] = [
     name: 'Pencil',
     description:
       'A line drawn by hand, made a path of a few smooth curves; closed when it ends where it began.',
+    on: 'photo',
+    group: 'add',
+    use: 'brush',
+  },
+  {
+    id: 'spray-symbols',
+    name: 'Symbol sprayer',
+    description:
+      'Sprays copies of a layer along a stroke, a symbol set whose copies stay editable.',
     on: 'photo',
     group: 'add',
     use: 'brush',
@@ -835,6 +845,17 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
     applies: (photo, { several = [] }) =>
       several.filter((id) => isCombinable(stepOf(photo, id))).length >= 2,
+  },
+  {
+    id: 'symbolism',
+    name: 'Symbolism tools',
+    description:
+      'Shifts, scrunches, sizes, spins, stains, screens or removes the copies of a symbol set under a stroke.',
+    on: 'layer',
+    group: 'layer',
+    use: 'brush',
+    applies: (photo, { layer }) =>
+      stepOf(photo, layer?.stepId ?? '')?.toolId === SYMBOLS_TOOL,
   },
   {
     id: 'make-with-top-object',
