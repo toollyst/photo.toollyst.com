@@ -183,7 +183,15 @@ test('a snapshot to go back to, as one undo, kept when the work opens again', as
   // Its work keeps both: closed and opened again, they are there.
   await expect.poll(() => found(page, { minRating: 2 })).toEqual([id]);
   await call(page, 'close_photo', { photoId: id });
+  // The device kept only the settings: the person picks the photo again.
   await call(page, 'open_recent', { workId: id }, 'propose');
+  const ask = page.getByRole('dialog', { name: 'Pick the photo again' });
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    ask.getByRole('button', { name: 'Pick the photo' }).click(),
+  ]);
+  await chooser.setFiles([photo('beach.png')]);
+  await expect(ask).toBeHidden();
   const again = await call(page, 'snapshots', {
     photoId: id,
     action: 'list',

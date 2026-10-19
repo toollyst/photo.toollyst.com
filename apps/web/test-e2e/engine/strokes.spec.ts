@@ -93,8 +93,8 @@ test('a line’s ends: flat stops at its end, square reaches past it, an arrowhe
   const id = await line(page, { cap: 'butt' });
   const ENDS: Point[] = [
     [0.5, 0.5],
-    // 10 px past the end, and 40 px past it.
-    [0.775, 0.5],
+    // 8 px past the end (a square end reaches 10 px), and 40 px past it.
+    [0.77, 0.5],
     [0.85, 0.5],
   ];
   const [middle, past, far] = await colorsAt(page, ENDS);
