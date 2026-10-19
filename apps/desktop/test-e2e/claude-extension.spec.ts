@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { DIRNAME } from '@photo/claude-extension';
+import { DIRNAME } from '@photo/director-mcp-claude';
 
 import {
   closeSettings,

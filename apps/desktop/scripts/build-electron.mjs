@@ -31,7 +31,7 @@ await Promise.all([
   build({
     ...shared,
     entryPoints: [
-      fileURLToPath(import.meta.resolve('@photo/claude-extension/server')),
+      fileURLToPath(import.meta.resolve('@photo/director-mcp-claude/server')),
     ],
     outfile: 'dist/claude-extension.js',
     target: 'node18',

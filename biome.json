@@ -1060,7 +1060,7 @@
       }
     },
     {
-      "includes": ["packages/claude-extension/src/**"],
+      "includes": ["packages/director-mcp-claude/src/**"],
       "linter": {
         "rules": {
           "style": {
@@ -1130,7 +1130,7 @@
                       "@photo/**",
                       "!@photo/director-mcp",
                       "!@photo/director-mcp-http",
-                      "!@photo/claude-extension",
+                      "!@photo/director-mcp-claude",
                       "!@photo/platform",
                       "!@photo/platform-desktop",
                       "!@photo/platform-desktop/**",
@@ -1163,8 +1163,8 @@
                       "node:*",
                       "@photo/director-mcp-http",
                       "@photo/director-mcp-http/**",
-                      "@photo/claude-extension",
-                      "@photo/claude-extension/**",
+                      "@photo/director-mcp-claude",
+                      "@photo/director-mcp-claude/**",
                       "@photo/platform-desktop/main"
                     ],
                     "message": "The window gets no Node and no Electron: it reaches the app through the bridge (window.photoDesktop)."

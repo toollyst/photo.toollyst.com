@@ -27,15 +27,15 @@ importers:
         specifier: 6.8.9
         version: 6.8.9(supports-color@7.2.0)
     devDependencies:
-      '@photo/claude-extension':
-        specifier: workspace:*
-        version: link:../../packages/claude-extension
       '@photo/config':
         specifier: workspace:*
         version: link:../../packages/config
       '@photo/director-mcp':
         specifier: workspace:*
         version: link:../../packages/director-mcp
+      '@photo/director-mcp-claude':
+        specifier: workspace:*
+        version: link:../../packages/director-mcp-claude
       '@photo/director-mcp-http':
         specifier: workspace:*
         version: link:../../packages/director-mcp-http
@@ -183,7 +183,19 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0
 
-  packages/claude-extension:
+  packages/config: {}
+
+  packages/director-mcp:
+    dependencies:
+      zod:
+        specifier: 4.6.5
+        version: 4.6.5
+    devDependencies:
+      '@photo/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/director-mcp-claude:
     devDependencies:
       '@photo/config':
         specifier: workspace:*
@@ -203,18 +215,6 @@ importers:
       zod:
         specifier: 4.6.5
         version: 4.6.5
-
-  packages/config: {}
-
-  packages/director-mcp:
-    dependencies:
-      zod:
-        specifier: 4.6.5
-        version: 4.6.5
-    devDependencies:
-      '@photo/config':
-        specifier: workspace:*
-        version: link:../config
 
   packages/director-mcp-http:
     dependencies:

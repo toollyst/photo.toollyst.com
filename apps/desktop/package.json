@@ -17,7 +17,7 @@
     "electron-updater": "6.8.9"
   },
   "devDependencies": {
-    "@photo/claude-extension": "workspace:*",
+    "@photo/director-mcp-claude": "workspace:*",
     "@photo/config": "workspace:*",
     "@photo/director-mcp": "workspace:*",
     "@photo/director-mcp-http": "workspace:*",

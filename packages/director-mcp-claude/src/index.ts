@@ -1,4 +1,4 @@
-// @photo/claude-extension: Claude Desktop's extension for the app
+// @photo/director-mcp-claude: Claude Desktop's extension for the app
 // (docs/ai-and-platform.md §5, docs/desktop-strategy.md §1.6). The .mcpb
 // file the desktop app makes for a pairing, and the stdio↔HTTP bridge in
 // it. Node only: the desktop app's main process builds the file, and Claude

@@ -10,12 +10,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-
+import { AuthError, type JsonRpcResponse } from '@photo/director-mcp';
 import {
   buildClaudeExtension,
   EXTENSION_FILE_NAME,
-} from '@photo/claude-extension';
-import { AuthError, type JsonRpcResponse } from '@photo/director-mcp';
+} from '@photo/director-mcp-claude';
 import {
   createPairings,
   type HttpConnection,
