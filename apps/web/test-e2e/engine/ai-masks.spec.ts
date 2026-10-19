@@ -1,0 +1,343 @@
+import { type KeptFile, keptItem } from '@photo/engine/testing';
+import type { Page } from '@playwright/test';
+
+import { expect, stubFaceModel, test } from '../fixtures';
+import {
+  addLayer,
+  box,
+  call,
+  colorsAt,
+  near,
+  newCanvas,
+  start,
+  textOf,
+} from './agent';
+
+/*
+ * Lightroom's AI masks (and Photoshop's Select Sky): the sky, people and
+ * their parts, the thing in a box, a range of depth, found by models on
+ * the device, as selections and as parts of a layer's live mask. The
+ * models are stand-ins whose answers are known, kept on the device as a
+ * past download left them, so nothing downloads; the exported pixels are
+ * checked.
+ */
+
+const WHITE = [255, 255, 255];
+const RED = [255, 0, 0];
+const GREEN = [0, 255, 0];
+const BLUE = [0, 0, 255];
+
+/**
+ * Puts model files where the editor keeps models (OPFS), as a past
+ * download left them: zeros the right size, the model's id at the start
+ * for the stand-in runtime. (As the fixtures' own, for these items.)
+ */
+async function keepModels(page: Page, files: KeptFile[]) {
+  await page.addInitScript((files) => {
+    void (async () => {
+      for (const { path, bytes, model } of files) {
+        let folder = await navigator.storage.getDirectory();
+        for (const name of path.slice(0, -1)) {
+          folder = await folder.getDirectoryHandle(name, { create: true });
+        }
+        const file = await folder.getFileHandle(path[path.length - 1], {
+          create: true,
+        });
+        const writable = await file.createWritable();
+        await writable.truncate(bytes);
+        await writable.write({
+          type: 'write',
+          position: 0,
+          data: new TextEncoder().encode(model),
+        });
+        await writable.close();
+      }
+    })();
+  }, files);
+}
+
+/**
+ * A stand-in for ONNX Runtime Web with the sky, depth and object models:
+ * the sky is the top half; depth is nearer down the picture (its bottom
+ * the nearest); the object is the ellipse inside the box asked about (the
+ * best of three masks; the other two cover everything). The object model's
+ * graphs must be given their weights (external data) and labels as int64.
+ */
+async function standInMaskModels(page: Page) {
+  await page
+    .context()
+    .route('https://cdn.jsdelivr.net/npm/onnxruntime-web@*/**', (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: `
+export const env = { wasm: {} };
+export class Tensor {
+  constructor(type, data, dims) { Object.assign(this, { type, data, dims }); }
+}
+const sky = (feeds) => {
+  const [, , h, w] = feeds['input.1'].dims;
+  const data = new Float32Array(w * h);
+  for (let i = 0; i < data.length; i++) data[i] = Math.floor(i / w) < h / 2 ? 1 : 0;
+  return { 1959: { data, dims: [1, 1, h, w] } };
+};
+const depth = ({ pixel_values }) => {
+  const [, , h, w] = pixel_values.dims;
+  const data = new Float32Array(w * h);
+  for (let i = 0; i < data.length; i++) data[i] = Math.floor(i / w) / h;
+  return { predicted_depth: { data, dims: [1, h, w] } };
+};
+const one = () => ({ data: new Float32Array(1), dims: [1, 1, 1, 1] });
+const encoder = ({ pixel_values }) => {
+  if (pixel_values.dims[2] !== 1024) throw new Error('not 1024');
+  return { 'image_embeddings.0': one(), 'image_embeddings.1': one(), 'image_embeddings.2': one() };
+};
+const decoder = (feeds) => {
+  if (!(feeds.input_labels.data instanceof BigInt64Array)) throw new Error('labels not int64');
+  const [x1, y1, x2, y2] = feeds.input_boxes.data;
+  const S = 256;
+  const cx = ((x1 + x2) / 2 / 1024) * S;
+  const cy = ((y1 + y2) / 2 / 1024) * S;
+  const rx = ((x2 - x1) / 2 / 1024) * S;
+  const ry = ((y2 - y1) / 2 / 1024) * S;
+  const data = new Float32Array(3 * S * S).fill(10);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const inside = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1;
+      data[S * S + y * S + x] = inside ? 10 : -10;
+    }
+  }
+  return {
+    iou_scores: { data: Float32Array.from([0.1, 0.9, 0.2]), dims: [1, 1, 3] },
+    pred_masks: { data, dims: [1, 1, 3, S, S] },
+  };
+};
+const MODELS = {
+  'skyseg-u2net-320-1': { inputNames: ['input.1'], outputNames: ['1959'], run: sky },
+  'depth-anything-v2-small-f32-1': { inputNames: ['pixel_values'], outputNames: ['predicted_depth'], run: depth },
+  'sam2.1-hiera-tiny-f32-1#0': {
+    inputNames: ['pixel_values'],
+    outputNames: ['image_embeddings.0', 'image_embeddings.1', 'image_embeddings.2'],
+    run: encoder,
+    weights: 'vision_encoder.onnx_data',
+  },
+  'sam2.1-hiera-tiny-f32-1#2': {
+    inputNames: ['input_points', 'input_labels', 'input_boxes', 'image_embeddings.0', 'image_embeddings.1', 'image_embeddings.2'],
+    outputNames: ['iou_scores', 'pred_masks', 'object_score_logits'],
+    run: decoder,
+    weights: 'prompt_encoder_mask_decoder.onnx_data',
+  },
+};
+export const InferenceSession = {
+  async create(model, options) {
+    const id = new TextDecoder().decode(model.subarray(0, 64)).replace(/\\0[\\s\\S]*$/, '');
+    const found = MODELS[id];
+    if (!found) throw new Error('no model');
+    if (found.weights) {
+      const [data] = options.externalData ?? [];
+      if (data?.path !== found.weights || !data.data.length) throw new Error('no weights');
+    }
+    return { ...found, run: async (feeds) => found.run(feeds) };
+  },
+};`,
+      }),
+    );
+}
+
+/** select_area with only what is given. */
+const select = (page: Page, args: Record<string, unknown>) =>
+  call(page, 'select_area', {
+    photoId: null,
+    how: 'replace',
+    xy: null,
+    tolerance: null,
+    contiguous: null,
+    layerId: null,
+    range: null,
+    colors: null,
+    strokes: null,
+    channel: null,
+    mask: null,
+    people: null,
+    ...args,
+  });
+
+/** Fills the selection with a color, on a layer of its own. */
+const fill = (page: Page, color: string) =>
+  call(page, 'selection', {
+    photoId: null,
+    action: 'fill',
+    ids: null,
+    amount: null,
+    color,
+    refine: null,
+  });
+
+test('Select Sky selects the sky the model finds, as a selection and in a live mask', async ({
+  page,
+}) => {
+  await standInMaskModels(page);
+  await keepModels(page, keptItem('sky'));
+  await start(page);
+  await newCanvas(page, 200, 100, '#ffffff');
+  const selected = await select(page, { kind: 'sky' });
+  expect(textOf(selected)).toContain('sky');
+  await fill(page, '#ff0000');
+  const [top, bottom] = await colorsAt(page, [
+    [0.5, 0.2],
+    [0.5, 0.8],
+  ]);
+  expect(near(top, RED, 12)).toBe(true);
+  expect(near(bottom, WHITE, 12)).toBe(true);
+
+  // As a part of a darkening's live mask: worked out on the picture under it.
+  const { stepId } = await addLayer(page, 'layer:adjust', { exposure: -100 });
+  await select(page, { kind: 'sky', mask: stepId });
+  const [dark, kept] = await colorsAt(page, [
+    [0.5, 0.2],
+    [0.5, 0.8],
+  ]);
+  expect(dark[0]).toBeLessThan(200);
+  expect(near(kept, WHITE, 12)).toBe(true);
+});
+
+test('Depth Range selects from the nearest part to a depth, fading past it', async ({
+  page,
+}) => {
+  await standInMaskModels(page);
+  await keepModels(page, keptItem('depth'));
+  await start(page);
+  await newCanvas(page, 200, 100, '#ffffff');
+  // The nearest 40%: the bottom of the stand-in's picture.
+  await select(page, { kind: 'depth', xy: [0, 40], tolerance: 0 });
+  await fill(page, '#ff0000');
+  const [near_, middle, far] = await colorsAt(page, [
+    [0.5, 0.9],
+    [0.5, 0.5],
+    [0.5, 0.1],
+  ]);
+  expect(near(near_, RED, 12)).toBe(true);
+  expect(near(middle, WHITE, 12)).toBe(true);
+  expect(near(far, WHITE, 12)).toBe(true);
+});
+
+test('Select Objects selects the thing in a box, or brushed over, inside the box', async ({
+  page,
+}) => {
+  await standInMaskModels(page);
+  await keepModels(page, keptItem('objects'));
+  await start(page);
+  await newCanvas(page, 200, 200, '#ffffff');
+  await select(page, { kind: 'object', xy: [0.1, 0.1, 0.4, 0.4] });
+  await fill(page, '#ff0000');
+  // Brushed over, without a box: the box round the stroke.
+  await select(page, {
+    kind: 'object',
+    strokes: [{ points: [0.65, 0.65, 0.85, 0.85], size: 10, erase: null }],
+  });
+  await fill(page, '#0000ff');
+  const [middle, corner, brushed, outside] = await colorsAt(page, [
+    [0.3, 0.3],
+    [0.12, 0.12],
+    [0.75, 0.75],
+    [0.3, 0.75],
+  ]);
+  expect(near(middle, RED, 12)).toBe(true);
+  // In the box, not in the thing.
+  expect(near(corner, WHITE, 12)).toBe(true);
+  expect(near(brushed, BLUE, 12)).toBe(true);
+  expect(near(outside, WHITE, 12)).toBe(true);
+});
+
+test('Select People numbers the people left to right and selects one, or everyone’s parts', async ({
+  page,
+}) => {
+  const { downloads } = await stubFaceModel(page, [
+    { x: 0.3, y: 0.3, size: 0.2 },
+    { x: 0.7, y: 0.3, size: 0.2 },
+  ]);
+  await keepModels(page, keptItem('people'));
+  await start(page);
+  await newCanvas(page, 400, 400, '#ffffff');
+
+  const scene = await call(page, 'get_scene', { photoId: null, people: true });
+  expect(scene.people).toEqual([
+    expect.objectContaining({ person: 1 }),
+    expect.objectContaining({ person: 2 }),
+  ]);
+  const [left, right] = scene.people as { box: { x: number } }[];
+  expect(left.box.x).toBeLessThan(0.3);
+  expect(right.box.x).toBeGreaterThan(0.45);
+
+  // The one on the right's clothes.
+  await select(page, {
+    kind: 'people',
+    people: { person: 2, parts: ['clothes'] },
+  });
+  await fill(page, '#ff0000');
+  // Everyone's face skin, not their eyes or lips.
+  await select(page, {
+    kind: 'people',
+    people: { person: null, parts: ['face-skin'] },
+  });
+  await fill(page, '#00ff00');
+  const a = 0.1;
+  const [rightClothes, leftClothes, cheek, lips, hair] = await colorsAt(page, [
+    [0.7, 0.8],
+    [0.3, 0.8],
+    [0.3 + 0.6 * a, 0.3 + 0.2 * a],
+    [0.3, 0.3 + 0.65 * a],
+    [0.3, 0.3 - 1.4 * a],
+  ]);
+  expect(near(rightClothes, RED, 12)).toBe(true);
+  expect(near(leftClothes, WHITE, 12)).toBe(true);
+  expect(near(cheek, GREEN, 12)).toBe(true);
+  expect(near(lips, WHITE, 12)).toBe(true);
+  expect(near(hair, WHITE, 12)).toBe(true);
+  expect(downloads.count).toBe(0);
+});
+
+test('Select People takes the irises, the whites of the eyes and the teeth from a face', async ({
+  page,
+}) => {
+  // One large face, a = 0.25: its eyes at y 0.3, its mouth at y 0.5625.
+  await stubFaceModel(page, [{ x: 0.5, y: 0.4, size: 0.5 }]);
+  await keepModels(page, keptItem('people'));
+  await start(page);
+  await newCanvas(page, 400, 400, '#c08070');
+  // Inside the lips: teeth (white) above, a dark mouth below.
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#401818',
+    placement: box(0.4, 0.54, 0.2, 0.04),
+  });
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#f4f2ec',
+    placement: box(0.4, 0.54, 0.2, 0.0225),
+  });
+  const parts: [string, string][] = [
+    ['iris', '#ff0000'],
+    ['sclera', '#00ff00'],
+    ['teeth', '#0000ff'],
+  ];
+  for (const [part, color] of parts) {
+    await select(page, {
+      kind: 'people',
+      people: { person: 1, parts: [part] },
+    });
+    await fill(page, color);
+  }
+  const [iris, sclera, teeth, mouth, skin] = await colorsAt(page, [
+    [0.4, 0.3],
+    [0.4 + 0.035, 0.3],
+    [0.5, 0.555],
+    [0.5, 0.572],
+    [0.5, 0.45],
+  ]);
+  expect(near(iris, RED, 12)).toBe(true);
+  expect(near(sclera, GREEN, 12)).toBe(true);
+  expect(near(teeth, BLUE, 12)).toBe(true);
+  expect(near(mouth, [0x40, 0x18, 0x18], 12)).toBe(true);
+  expect(near(skin, [0xc0, 0x80, 0x70], 12)).toBe(true);
+});
