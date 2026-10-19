@@ -610,6 +610,9 @@ export function fillArea(
   return made && { ...made, label: 'Fill selection' };
 }
 
+/** The pattern fill layer. */
+const PATTERN_TOOL = 'layer:pattern';
+
 const samePlan = (a: BakePlan | null, b: BakePlan) =>
   !!a && stableStringify(a) === stableStringify(b);
 
@@ -686,8 +689,27 @@ export function eraseInArea(
  */
 export function copyPlan(photo: PhotoDocument, from?: string): BakePlan | null {
   const area = areaJob(photo);
-  if (!area) return null;
-  if (!from) return { under: area.under, draw: [], clear: false, area };
+  return area ? shownOrAlone(photo, from, area) : null;
+}
+
+/**
+ * What shows (cut by `area`, when there is one), or the layer `from` alone
+ * on a clear picture. Null when `from` draws nothing.
+ */
+function shownOrAlone(
+  photo: PhotoDocument,
+  from: string | undefined,
+  area: AreaJob | null,
+): BakePlan | null {
+  const cut = area ? { area } : {};
+  if (!from) {
+    return {
+      under: area?.under ?? visibleJobs(photo),
+      draw: [],
+      clear: false,
+      ...cut,
+    };
+  }
   const draw = aloneJobs(photo, from, { unmixed: true });
   if (!draw.length) return null;
   // Under the step, or under the layer's own step (its first).
@@ -698,9 +720,17 @@ export function copyPlan(photo: PhotoDocument, from?: string): BakePlan | null {
     under: photo.steps.slice(0, at).map((each) => jobOf(photo, each)),
     draw,
     clear: true,
-    area,
+    ...cut,
   };
 }
+
+/**
+ * What the worker bakes for Define Pattern: the selection, or the whole
+ * picture, as it shows; or one layer alone (`from`) within it. Cut to what
+ * is drawn, that is the tile.
+ */
+export const patternPlan = (photo: PhotoDocument, from?: string) =>
+  shownOrAlone(photo, from, areaJob(photo));
 
 /** Where a new layer goes above `id`'s layer: after it, outside any recipe. */
 function after(photo: PhotoDocument, id: string | undefined): number {
@@ -753,5 +783,57 @@ export function copyArea(
     },
     selection: { kind: 'step', stepId: pixels.id },
     result: pixels.id,
+  };
+}
+
+/**
+ * Makes the pixels `baked` from `patternPlan(photo, from)` a pattern
+ * (Photoshop's Define Pattern): the picture of the pattern fill `into`, or
+ * of a new pattern fill layer above `from`'s layer (on top of the layers
+ * without). One undo; the result is the pattern fill's step id. Null when
+ * the photo changed since the plan was made, or `into` is no pattern fill.
+ */
+export function definePattern(
+  photo: PhotoDocument,
+  { from, baked, into }: { from?: string; baked: Baked; into?: string },
+): Edit<string> | null {
+  if (!samePlan(patternPlan(photo, from), baked.plan)) return null;
+  const picture = { pattern: 'image', image: baked.assetId };
+  if (into) {
+    const step = photo.steps.find((each) => each.id === into);
+    if (step?.toolId !== PATTERN_TOOL) return null;
+    return {
+      label: 'Define pattern',
+      steps: photo.steps.map((each) =>
+        each.id === into
+          ? { ...each, values: { ...each.values, ...picture } }
+          : each,
+      ),
+      selection: photo.selection,
+      result: into,
+    };
+  }
+  const board = getTool(BOARD_TOOL);
+  const fill = getTool(PATTERN_TOOL);
+  if (!board || !fill) return null;
+  const groupId = crypto.randomUUID();
+  const own = toolStep(board, undefined, [], groupId);
+  const step = toolStep(fill, picture, [], groupId);
+  const steps = [...photo.steps];
+  steps.splice(after(photo, from) + 1, 0, own, step);
+  return {
+    label: 'Define pattern',
+    steps,
+    groups: {
+      ...photo.groups,
+      [groupId]: {
+        id: groupId,
+        name: nextLayerName(photo),
+        enabled: true,
+        board: true,
+      },
+    },
+    selection: { kind: 'step', stepId: step.id },
+    result: step.id,
   };
 }

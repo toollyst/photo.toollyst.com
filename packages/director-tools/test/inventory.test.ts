@@ -287,6 +287,11 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'define a pattern from the selection or a layer',
+    tool: 'define_pattern',
+    names: ['from', 'into'],
+  },
+  {
     what: 'save selections as channels and load them back',
     tool: 'channels',
     names: ['"save"', '"load"', '"rename"', '"delete"', 'how'],
@@ -554,9 +559,10 @@ describe('every engine layer', () => {
       // Pixels come from merging or rasterizing: the layer tool's merge,
       // rasterize and stamp (above). A pixel mask comes from the selection
       // (selection's mask). A face's points come from the face model
-      // (reshape_face).
+      // (reshape_face). A pattern's picture comes from define_pattern.
       for (const key of left) {
         if (key === 'maskImage') continue;
+        if (key === 'image' && each.id === 'layer:pattern') continue;
         if (key === 'points' && each.id === 'layer:face') continue;
         expect(getTool(each.id)?.id, `${each.id}.${key}`).toBe('layer:bitmap');
       }

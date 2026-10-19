@@ -63,10 +63,10 @@ describe('what an agent reads', () => {
     // layers went, 2026-10-19; 3 500 before artboards and canvas_size; 3 600
     // before paint; 3 700 before path_ops; 3 800 before channels; 3 900
     // before the library's set_metadata, get_metadata, collections,
-    // snapshots and virtual_copy, and sample).
+    // snapshots and virtual_copy, and sample; 4 400 before define_pattern).
     const help = async (topic: string | null) =>
       (await agent.call('help', { topic })).text.length;
-    expect(await help(null)).toBeLessThan(4_400);
+    expect(await help(null)).toBeLessThan(4_500);
     expect(await help('addLayer')).toBeLessThan(1_000);
     expect(await help('layer:shape')).toBeLessThan(4_000);
   });

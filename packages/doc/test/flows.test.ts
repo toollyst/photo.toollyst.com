@@ -20,6 +20,7 @@ import {
   maskFlow,
   type PhotoDocument,
   type PhotoPorts,
+  patternFlow,
   selectArea,
   toPathFlow,
 } from '../src';
@@ -187,5 +188,39 @@ describe('flows through the window', () => {
     expect(await eraseFlow(selected, one.id, ports)).toEqual({
       problem: 'nothing',
     });
+  });
+
+  it('define pattern: what shows, or one layer, as a new pattern fill or into one', async () => {
+    const one = square(EMPTY, 0.1);
+    const ports = portsFor();
+    // Without a selection, the whole picture as it shows.
+    const shown = await made(patternFlow(one.photo, {}, ports), one.photo);
+    expect(ports.asked).toEqual(['bake 0']);
+    const filled = after(one.photo, shown.edit);
+    const fill = filled.steps.find((step) => step.toolId === 'layer:pattern');
+    expect(fill?.values).toMatchObject({ pattern: 'image', image: 'asset-1' });
+    expect(fill?.groupId).toBeDefined();
+    expect(shown.edit?.result).toBe(fill?.id);
+    // One layer alone, into the pattern fill there is.
+    const into = await made(
+      patternFlow(filled, { from: one.id, into: fill?.id }, ports),
+      filled,
+    );
+    expect(ports.asked).toEqual(['bake 0', 'bake 1']);
+    const again = after(filled, into.edit);
+    expect(
+      again.steps.filter((step) => step.toolId === 'layer:pattern'),
+    ).toHaveLength(1);
+    expect(again.steps.find((step) => step.id === fill?.id)?.values.image).toBe(
+      'asset-2',
+    );
+    // Into anything else, or a photo changed meanwhile: nothing.
+    const wrong = await made(
+      patternFlow(filled, { into: one.id }, ports),
+      filled,
+    );
+    expect(wrong.edit).toBeNull();
+    const moved = await made(patternFlow(one.photo, {}, ports), filled);
+    expect(moved.edit).toBeNull();
   });
 });

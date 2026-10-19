@@ -22,6 +22,7 @@ import {
   maskFlow,
   modifyArea,
   type PhotoDocument,
+  patternFlow,
   releaseClip,
   renameChannel,
   saveChannel,
@@ -434,6 +435,54 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             }));
           }
         }
+      },
+    }),
+    tool({
+      name: 'define_pattern',
+      title: 'Define a pattern',
+      description:
+        'Photoshop’s Define Pattern: the selection (or the whole picture) as it shows, or one layer (from) within it, becomes the picture of a pattern fill: into (a layer:pattern stepId), or a new pattern fill layer above. Its scale, angle and shift are set_values.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          from: z
+            .string()
+            .min(1)
+            .nullable()
+            .describe('stepId or groupId to take alone; null for what shows.'),
+          into: z
+            .string()
+            .min(1)
+            .nullable()
+            .describe(
+              'A pattern fill’s stepId to give it; null for a new one.',
+            ),
+        })
+        .describe('What becomes the pattern, and where it goes.'),
+      run: async ({ photoId, from, into }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        const target = photo.document.steps.find((step) => step.id === into);
+        if (into && target?.toolId !== 'layer:pattern') {
+          throw new Error(
+            `${into} is not a pattern fill (layer:pattern); into null makes one.`,
+          );
+        }
+        const ready = preparedOr(
+          await patternFlow(
+            photo.document,
+            { from: from ?? undefined, into: into ?? undefined },
+            deps.ports(context, photo.id),
+          ),
+          ({ problem }) =>
+            problem === 'empty'
+              ? 'Nothing shows there to make a pattern of.'
+              : `${from} draws nothing (get_photo shows ids).`,
+        );
+        return edit(context, photo.id, ready.make, (_after, made) => ({
+          stepId: made.result,
+        }));
       },
     }),
     tool({

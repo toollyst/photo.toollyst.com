@@ -15,6 +15,7 @@ export {
   clearArea,
   copyArea,
   copyPlan,
+  definePattern,
   eraseInArea,
   erasePlan,
   featherArea,
@@ -23,6 +24,7 @@ export {
   maskValues,
   maskWithArea,
   modifyArea,
+  patternPlan,
   selectArea,
   simpleAreaMask,
 } from './area';
@@ -174,6 +176,7 @@ export {
   maskFlow,
   type PhotoPorts,
   type Prepared,
+  patternFlow,
   toPathFlow,
 } from './flows';
 export {

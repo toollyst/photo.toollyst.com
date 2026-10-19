@@ -100,6 +100,7 @@ export {
   type ZoomTo,
   zoomStage,
 } from './features/compare-view';
+export { definePattern } from './features/define-pattern';
 export {
   downloadAllPhotos,
   downloadSvg,

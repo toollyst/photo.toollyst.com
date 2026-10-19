@@ -1,10 +1,18 @@
 import { expect, test } from '../fixtures';
-import { addLayer, box, colorsAt, newCanvas, setValues, start } from './agent';
+import {
+  addLayer,
+  box,
+  call,
+  colorsAt,
+  newCanvas,
+  setValues,
+  start,
+} from './agent';
 
 /*
  * Patterns, as Photoshop draws them: a pattern fill layer repeating a
- * built-in tile (moved by its shift), and a pattern overlay on a layer's
- * content.
+ * built-in tile (moved by its shift), a pattern overlay on a layer's
+ * content, and a selection defined as a pattern.
  */
 
 test('a pattern fill repeats its tile, and its shift moves it', async ({
@@ -58,4 +66,42 @@ test('a pattern overlay paints a layer’s content only', async ({ page }) => {
   expect(stripe).toEqual([255, 0, 0]);
   expect(between).toEqual([0, 0, 255]);
   expect(outside).toEqual([255, 255, 255]);
+});
+
+test('a selection defined as a pattern repeats across a new pattern fill', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 200, 200, '#ffffff');
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0, 0, 0.25, 0.25),
+  });
+  // The top left 100 px: red in its top left quarter.
+  await call(page, 'select_area', {
+    photoId: null,
+    kind: 'rect',
+    how: 'replace',
+    xy: [0, 0, 0.5, 0.5],
+    tolerance: null,
+    contiguous: null,
+    layerId: null,
+    range: null,
+    colors: null,
+    strokes: null,
+    channel: null,
+  });
+  const { stepId } = await call(page, 'define_pattern', {
+    photoId: null,
+    from: null,
+    into: null,
+  });
+  expect(stepId).toEqual(expect.any(String));
+  const [repeated, white] = await colorsAt(page, [
+    [0.625, 0.625],
+    [0.875, 0.125],
+  ]);
+  expect(repeated).toEqual([255, 0, 0]);
+  expect(white).toEqual([255, 255, 255]);
 });

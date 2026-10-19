@@ -23,10 +23,12 @@ import {
   type Combine,
   copyArea,
   copyPlan,
+  definePattern,
   eraseInArea,
   erasePlan,
   fillArea,
   maskWithArea,
+  patternPlan,
 } from './area';
 import {
   type Bake,
@@ -230,4 +232,23 @@ export async function copyFlow(
   const baked = await ports.bake(plan);
   if (!baked) return { problem: 'empty' };
   return prepared((now) => copyArea(now, { from, baked }), [baked.assetId]);
+}
+
+/**
+ * Define Pattern: bakes the selection (or the picture, or one layer alone,
+ * `from`) and makes it the picture of a pattern fill (`into`, or a new one).
+ */
+export async function patternFlow(
+  photo: PhotoDocument,
+  { from, into }: { from?: string; into?: string },
+  ports: Pick<PhotoPorts, 'bake'>,
+): Promise<Flow<string>> {
+  const plan = patternPlan(photo, from);
+  if (!plan) return { problem: 'nothing' };
+  const baked = await ports.bake(plan);
+  if (!baked) return { problem: 'empty' };
+  return prepared(
+    (now) => definePattern(now, { from, into, baked }),
+    [baked.assetId],
+  );
 }
