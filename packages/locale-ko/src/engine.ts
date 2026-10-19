@@ -1377,4 +1377,14 @@ export const engine: Messages = {
   'Shift down': '세로 이동',
   'Moves the pattern, as % of one repeat.':
     '패턴을 옮깁니다. 한 번 반복되는 크기에 대한 %입니다.',
+  'Apply image': '이미지 적용',
+  'Blends a channel of this picture, or of another open photo, onto it, as Photoshop’s Apply Image does: the blue channel multiplied in to darken a sky, another photo’s gray as a texture. Its blend mode and opacity say how.':
+    '포토샵의 이미지 적용처럼 이 그림이나 열린 다른 사진의 채널을 이 그림에 섞습니다. 파랑 채널을 곱하기로 섞어 하늘을 어둡게 하거나 다른 사진의 회색을 질감으로 씁니다. 섞는 방법은 블렌드 모드와 불투명도가 정합니다.',
+  Source: '소스',
+  'This picture': '이 그림',
+  'Another photo': '다른 사진',
+  'The open photo to take the channel from, stretched to this one.':
+    '채널을 가져올 열린 사진입니다. 이 사진 크기로 늘립니다.',
+  Channel: '채널',
+  Transparency: '투명도',
 };

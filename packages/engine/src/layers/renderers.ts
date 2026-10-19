@@ -1,4 +1,5 @@
 import { renderAdjust } from './adjust/render';
+import { renderApplyImage } from './apply-image/render';
 import { renderArtboards } from './artboards/render';
 import { renderBalance } from './balance/render';
 import { renderBitmap } from './bitmap/render';
@@ -108,6 +109,7 @@ export const renderers: {
   'color-balance': renderColorBalance,
   'photo-filter': renderPhotoFilter,
   'channel-mixer': renderChannelMixer,
+  'apply-image': renderApplyImage,
   'black-white': renderBlackWhite,
   'selective-color': renderSelectiveColor,
   gradient: renderGradient,

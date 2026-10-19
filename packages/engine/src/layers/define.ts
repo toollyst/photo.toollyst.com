@@ -55,6 +55,8 @@ export type LayerSpec<S extends PropSchema = PropSchema> = {
    * blend mode. Blend modes then touch only the overlay.
    */
   overlay?: boolean;
+  /** A pixel layer's own default blend mode, when it is not Normal. */
+  blendDefault?: (typeof BLEND_MODES)[number]['value'];
   /**
    * Loads a model or other large code the first time it runs. Previews that
    * run without being asked (the Samples tab) leave such layers out.
@@ -146,9 +148,15 @@ export const isMaskable = (spec: LayerSpec) =>
 /** The full schema of a layer, including the common props its role adds. */
 export function layerSchema(spec: LayerSpec): PropSchema {
   if (spec.role !== 'pixel') return spec.props;
+  const common = spec.blendDefault
+    ? {
+        ...COMMON_PIXEL_PROPS,
+        blend: { ...COMMON_PIXEL_PROPS.blend, default: spec.blendDefault },
+      }
+    : COMMON_PIXEL_PROPS;
   return isMaskable(spec)
-    ? { ...spec.props, ...COMMON_PIXEL_PROPS, ...MASK_PROPS }
-    : { ...spec.props, ...COMMON_PIXEL_PROPS };
+    ? { ...spec.props, ...common, ...MASK_PROPS }
+    : { ...spec.props, ...common };
 }
 
 /* Worker side */

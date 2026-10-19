@@ -45,6 +45,7 @@ import {
   HexagonIcon,
   ImageIcon,
   LampIcon,
+  Layers2Icon,
   LayersIcon,
   MessageSquareIcon,
   MinusIcon,
@@ -277,6 +278,12 @@ const LOOKS: Partial<Record<string, Look>> = {
   'color-balance': { name: 'Color balance', icon: ScaleIcon },
   'photo-filter': { name: 'Photo filter', icon: ApertureIcon },
   'channel-mixer': { name: 'Channel mixer', icon: CombineIcon },
+  'apply-image': {
+    name: 'Apply image',
+    icon: Layers2Icon,
+    lead: (values, t) =>
+      t(optionLabel(layerSpecs['apply-image'].props.channel, values.channel)),
+  },
   'black-white': { name: 'Black & white', icon: EclipseIcon },
   'selective-color': { name: 'Selective color', icon: PipetteIcon },
   filter: { name: 'Filter', icon: SparklesIcon },
@@ -425,6 +432,7 @@ export const layerMenu: {
       choice('color-balance'),
       choice('photo-filter'),
       choice('channel-mixer'),
+      choice('apply-image'),
       choice('black-white'),
       choice('selective-color'),
       choice('filter'),

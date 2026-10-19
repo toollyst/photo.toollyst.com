@@ -40,6 +40,7 @@ const NAMES = new Set([
   'WebP',
   'AVIF',
   'TIFF',
+  'RGB',
   'GIF',
   'PDF',
   'LUT',

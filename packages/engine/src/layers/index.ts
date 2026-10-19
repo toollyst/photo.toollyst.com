@@ -1,4 +1,5 @@
 import { adjust } from './adjust/spec';
+import { applyImage } from './apply-image/spec';
 import { artboards } from './artboards/spec';
 import { balance } from './balance/spec';
 import { bitmap } from './bitmap/spec';
@@ -109,6 +110,7 @@ export const layerSpecs = {
   'color-balance': colorBalance,
   'photo-filter': photoFilter,
   'channel-mixer': channelMixer,
+  'apply-image': applyImage,
   'black-white': blackWhite,
   'selective-color': selectiveColor,
   filter,

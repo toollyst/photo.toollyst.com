@@ -232,4 +232,6 @@ export const tools: Messages = {
   '{count} pins': '핀 {count}개',
   'Pattern fill': '패턴 채우기',
   Pattern: '패턴',
+  'Apply image': '이미지 적용',
+  Transparency: '투명도',
 };
