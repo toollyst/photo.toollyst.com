@@ -587,6 +587,7 @@ export {
   styleValues,
 } from './layers/style';
 export { wrappedTextFit } from './layers/text/boxes';
+export { isFlowed } from './layers/text/flow';
 export { ensureFont, GOOGLE_FONTS } from './layers/text/fonts';
 export { fontFamilyOf } from './layers/text/layout';
 export {
@@ -599,8 +600,17 @@ export {
   textOutline,
 } from './layers/text/outline';
 export { outlineText } from './layers/text/outline-fonts';
-export { pathTextFit, planText, type TextPlan } from './layers/text/plan';
-export { TEXT_FONTS, TEXT_POSITIONS } from './layers/text/spec';
+export {
+  oversetText,
+  pathTextFit,
+  planText,
+  type TextPlan,
+} from './layers/text/plan';
+export {
+  MAX_TEXT_FRAMES,
+  TEXT_FONTS,
+  TEXT_POSITIONS,
+} from './layers/text/spec';
 export {
   BIREFNET_LITE,
   canRun,

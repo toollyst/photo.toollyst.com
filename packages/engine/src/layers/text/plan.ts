@@ -4,6 +4,7 @@ import { walkPath } from '../../core/path-walk';
 import type { Rect, Size, WarpMesh } from '../../core/types';
 import type { PathData } from '../../core/vector-path';
 import { type WarpMap, type WarpStyle, warpMap } from '../../core/warp-styles';
+import { flowFrames, flowSlots, inFirstFrame, isFlowed } from './flow';
 import {
   BOX_PAD,
   blockOf,
@@ -756,6 +757,112 @@ function planRich(
   };
 }
 
+/** A turn by `angle` radians as a linear map. */
+const turnOf = (angle: number): Linear => [
+  Math.cos(angle),
+  Math.sin(angle),
+  -Math.sin(angle),
+  Math.cos(angle),
+];
+
+/**
+ * Area type and threaded text (`isFlowed`): the text, plain or styled, at
+ * its size, its lines each in the next slot of its frames (inside its
+ * shape in the first), set in the first frame's units. Letters with no
+ * slot left are counted in `hidden`, as overset text.
+ */
+function planFlowed(
+  props: Props,
+  image: Size,
+  measure: Measurer,
+  rich: RichText,
+): TextPlan | null {
+  const short = Math.min(image.width, image.height);
+  const px = (short * Number(props.size)) / 100;
+  if (!(px > 0)) return null;
+  const frames = flowFrames(props, image);
+  const pad = props.background === 'transparent' ? 0 : px * BOX_PAD;
+  const slots = flowSlots(
+    frames,
+    Array.isArray(props.areaPath) ? (props.areaPath as never) : [],
+    { pitch: px * lineHeightOf(props as Style), pad, least: px },
+  );
+  const align = 'left';
+  const baseline = (style: number, size: number) =>
+    (measure.styled?.(rich.styles[style].props) ?? measure).baseline?.(size) ??
+    size * 0.8;
+  const last = slots[slots.length - 1];
+  const layout = layoutRich(
+    rich,
+    props,
+    px,
+    styleMeasures(rich, props, px, measure, measure.styled),
+    (line) => (slots[line] ?? last)?.width ?? px,
+    align,
+    baseline,
+  );
+  const pieces: PlannedPiece[] = [];
+  const rules: PlannedRule[] = [];
+  let hidden = 0;
+  layout.lines.forEach((line, index) => {
+    const slot = slots[index];
+    if (!slot) {
+      hidden += line.pieces.reduce(
+        (sum, piece) => sum + Array.from(piece.text.replace(/\s/g, '')).length,
+        0,
+      );
+      return;
+    }
+    const own = richPieces(
+      rich,
+      props,
+      { ...layout, lines: [{ ...line, across: line.rise }] },
+      { x: slot.x + layout.offset, y: slot.top, width: slot.width, height: 0 },
+      px,
+      measure,
+    );
+    for (const piece of own.pieces) {
+      const at = inFirstFrame(frames, slot.frame, piece.x, piece.y);
+      pieces.push({
+        ...piece,
+        x: at.x,
+        y: at.y,
+        m: at.turn ? compose(turnOf(at.turn), piece.m) : piece.m,
+      });
+    }
+    for (const rule of own.rules) {
+      const at = inFirstFrame(frames, slot.frame, rule.x, rule.y);
+      rules.push({ ...rule, x: at.x, y: at.y });
+    }
+  });
+  const [first] = frames;
+  const block = {
+    x: -first.width / 2,
+    y: -first.height / 2,
+    width: first.width,
+    height: first.height,
+  };
+  return {
+    cx: first.cx,
+    cy: first.cy,
+    angle: first.angle,
+    px,
+    align,
+    lines: [],
+    pieces,
+    background:
+      props.background === 'transparent'
+        ? null
+        : { ...block, radius: px * 0.25 },
+    block,
+    warp: null,
+    hidden,
+    styles: plannedStyles(rich, px),
+    rules,
+    broken: layout.broken,
+  };
+}
+
 /**
  * The text of a text layer's `props` laid out in `image`, as one block (not
  * tiled across the image). Null when there is nothing to draw: no text, or
@@ -772,6 +879,10 @@ export function planText(
   if (!lines.length) return null;
   const rich = isRich(props) ? richText(props) : null;
   if (isOnPath(props)) return planOnPath(props, image, measure, lines, rich);
+  if (isFlowed(props)) {
+    const flowing = rich ?? richText(props);
+    return flowing ? planFlowed(props, image, measure, flowing) : null;
+  }
   if (rich) return planRich(props, image, measure, rich);
   const { width, height } = image;
   const short = Math.min(width, height);
@@ -912,4 +1023,21 @@ export function pathTextFit(
     contextMeasurer(measuring, props as Style),
   );
   return plan ? { hidden: plan.hidden } : null;
+}
+
+/**
+ * How many letters of area type or threaded text (`isFlowed`) find no line
+ * in its shape or frames, as the worker draws it: Illustrator's overset
+ * text. Null when the text does not flow or can't be measured here.
+ */
+export function oversetText(props: Props, image: Size): number | null {
+  if (!isFlowed(props) || typeof OffscreenCanvas === 'undefined') return null;
+  measuring ??= new OffscreenCanvas(1, 1).getContext('2d');
+  if (!measuring) return null;
+  const plan = planText(
+    props,
+    image,
+    contextMeasurer(measuring, props as Style),
+  );
+  return plan ? plan.hidden : null;
 }

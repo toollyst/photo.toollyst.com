@@ -20,6 +20,11 @@ const wrapped = (values: Record<string, unknown>) =>
   free(values) && values.fit === 'wrap';
 /** Set along a path in its box (`path`), one line at its size. */
 const onPath = isOnPath;
+/** Wrapped lines across, which can run inside a shape and on into more boxes. */
+const flowing = (values: Record<string, unknown>) =>
+  wrapped(values) && !onPath(values) && values.orientation !== 'vertical';
+/** The most boxes text runs on into after its own. */
+export const MAX_TEXT_FRAMES = 20;
 /** In lines or columns, not on a path. */
 const lined = (values: Record<string, unknown>) =>
   single(values) && !onPath(values);
@@ -267,6 +272,19 @@ export const text = defineLayer({
       hint: 'The line the text runs along, in its box: put text on a path layer to set it. Empty sets the text in lines.',
       default: [],
       visible: onPath,
+    }),
+    areaPath: prop.path({
+      label: 'Area shape',
+      hint: 'The shape wrapped lines run inside, in its box: put text in a shape to set it. Empty runs them across the whole box.',
+      default: [],
+      visible: flowing,
+    }),
+    frames: prop.placements({
+      label: 'Threaded boxes',
+      hint: 'More boxes the text runs on into, in order, once its own is full.',
+      default: [],
+      max: MAX_TEXT_FRAMES,
+      visible: flowing,
     }),
     pathStart: prop.number({
       label: 'Start on path',

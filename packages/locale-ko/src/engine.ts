@@ -1035,6 +1035,12 @@ export const engine: Messages = {
     '세로 쓰기에서 라틴 문자와 숫자를 옆으로 눕히지 않고 세워서 씁니다.',
   'The line the text runs along, in its box: put text on a path layer to set it. Empty sets the text in lines.':
     '상자 안에서 텍스트가 따라가는 선입니다. 텍스트를 패스 레이어 위에 올려 정합니다. 비어 있으면 줄로 씁니다.',
+  'Area shape': '영역 모양',
+  'The shape wrapped lines run inside, in its box: put text in a shape to set it. Empty runs them across the whole box.':
+    '줄을 바꾼 텍스트가 안에서 흐르는 모양(상자 안)입니다. 텍스트를 모양에 넣어 정합니다. 비어 있으면 상자 전체에 흐릅니다.',
+  'Threaded boxes': '이어지는 상자',
+  'More boxes the text runs on into, in order, once its own is full.':
+    '자기 상자가 차면 텍스트가 차례로 이어서 흐르는 다른 상자들입니다.',
   'Start on path': '패스 위 시작',
   'Where along the path the text begins.':
     '패스의 어디에서 텍스트가 시작하는지입니다.',

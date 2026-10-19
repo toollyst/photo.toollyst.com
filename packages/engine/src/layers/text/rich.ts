@@ -237,6 +237,8 @@ export type RichLine = {
   across: number;
   /** Its largest letters' size, in pixels. */
   size: number;
+  /** Its baseline below its own top (horizontal type). */
+  rise: number;
 };
 
 export type RichLayout = {
@@ -307,8 +309,8 @@ function merge(pieces: RichSpan[]): RichSpan[] {
 
 /**
  * The text at size `px` broken into lines and placed: at `wrap` pixels
- * along (each line less its paragraph's indents), or a line a paragraph
- * when null. `auto` is how Auto aligns. `baseline` is how far below a
+ * along (each line less its paragraph's indents; a function gives each
+ * line, by its number, its own length), or a line a paragraph when null. `auto` is how Auto aligns. `baseline` is how far below a
  * line's top a style's baseline sits at a size (horizontal type).
  */
 export function layoutRich(
@@ -316,11 +318,14 @@ export function layoutRich(
   props: Props,
   px: number,
   measures: StyleMeasures,
-  wrap: number | null,
+  wrapped: number | null | ((line: number) => number),
   auto: 'left' | 'center' | 'right',
   baseline: (style: number, size: number) => number,
 ): RichLayout {
   const vertical = isVertical(props);
+  const wrap = typeof wrapped === 'function' ? 0 : wrapped;
+  const wrapAt = (line: number) =>
+    typeof wrapped === 'function' ? wrapped(line) : wrap;
   const leading = lineHeightOf(props as never);
   const widthOf = (pieces: RichSpan[]) =>
     pieces.reduce(
@@ -342,7 +347,7 @@ export function layoutRich(
     const roomOf = (first: boolean) =>
       wrap === null
         ? Number.POSITIVE_INFINITY
-        : wrap -
+        : (wrapAt(sets.length + lines.length) ?? 0) -
           px *
             (settings.indentLeft +
               settings.indentRight +
@@ -438,7 +443,7 @@ export function layoutRich(
     const room =
       wrap === null
         ? 0
-        : wrap -
+        : (wrapAt(index) ?? 0) -
           px *
             (paragraph.indentLeft +
               paragraph.indentRight +
@@ -524,12 +529,13 @@ export function layoutRich(
   // Laid from where the leftmost line starts, so the block hugs its letters.
   for (const line of placed) line.start -= lo;
   return {
-    lines: placed.map(({ pieces, start, width, across, size }) => ({
+    lines: placed.map(({ pieces, start, width, across, size, rise }) => ({
       pieces,
       start,
       width,
       across,
       size,
+      rise,
     })),
     width: Math.max(0, hi - lo),
     height,

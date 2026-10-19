@@ -334,6 +334,13 @@ export function wrappedTextFit(
 ): { height: number; broken: boolean } | null {
   if (props.repeat === true || props.position !== 'free') return null;
   if (props.fit !== 'wrap' || isOnPath(props)) return null;
+  // In a shape or on into more boxes, letters left over are overset instead.
+  if (
+    (Array.isArray(props.areaPath) && props.areaPath.length > 0) ||
+    (Array.isArray(props.frames) && props.frames.length > 0)
+  ) {
+    return null;
+  }
   const style = props as TextStyle;
   const lines = textLines(style);
   if (!lines.length || typeof OffscreenCanvas === 'undefined') return null;

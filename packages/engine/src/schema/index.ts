@@ -233,6 +233,15 @@ export type ArtboardsProp = Base<Artboard[]> & {
   max: number;
 };
 
+/**
+ * Boxes on the picture, in order (`Placement`, 0–1 of the image): the
+ * frames threaded text runs on into.
+ */
+export type PlacementsProp = Base<Placement[]> & {
+  type: 'placements';
+  max: number;
+};
+
 export type TextProp = Base<string> & {
   type: 'text';
   multiline?: boolean;
@@ -268,7 +277,8 @@ export type PropSpec =
   | AssetProp
   | AreaProp
   | LandmarksProp
-  | ArtboardsProp;
+  | ArtboardsProp
+  | PlacementsProp;
 
 export type PropSchema = Record<string, PropSpec>;
 
@@ -326,7 +336,9 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                                                     ? number[]
                                                     : P extends ArtboardsProp
                                                       ? Artboard[]
-                                                      : never;
+                                                      : P extends PlacementsProp
+                                                        ? Placement[]
+                                                        : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -430,6 +442,10 @@ export const prop = {
   }),
   artboards: (spec: Omit<ArtboardsProp, 'type'>): ArtboardsProp => ({
     type: 'artboards',
+    ...spec,
+  }),
+  placements: (spec: Omit<PlacementsProp, 'type'>): PlacementsProp => ({
+    type: 'placements',
     ...spec,
   }),
 };
@@ -592,6 +608,17 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
             .slice(0, spec.max)
             .map(normalizeArtboard)
             .filter((board): board is Artboard => board !== null)
+        : spec.default;
+    case 'placements':
+      return Array.isArray(value)
+        ? value
+            .filter(
+              (each) =>
+                isRect(each) &&
+                typeof (each as Placement).rotation === 'number',
+            )
+            .slice(0, spec.max)
+            .map((each) => clampPlacement(each as Placement))
         : spec.default;
   }
 }
