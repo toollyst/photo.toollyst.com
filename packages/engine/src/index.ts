@@ -11,6 +11,7 @@
  */
 
 export { encodeApng } from './codecs/apng';
+export { densityOf, withDensity } from './codecs/density';
 export { encodeGif } from './codecs/gif';
 export {
   decodeTiff,
@@ -215,6 +216,19 @@ export {
   rawGain,
 } from './core/raw-develop';
 export {
+  type Guide,
+  gridLines,
+  type SnapGap,
+  type SnapGrid,
+  type SnapKind,
+  type SnapLine,
+  type Snapped,
+  type SnapRect,
+  type SnapScene,
+  snapPoint,
+  snapRect,
+} from './core/snap';
+export {
   BRUSH_BLENDS,
   BRUSH_TEXTURES,
   LIQUIFY_MODES,
@@ -274,6 +288,15 @@ export type {
   Stroke,
   WarpMesh,
 } from './core/types';
+export {
+  DEFAULT_PPI,
+  fromPixels,
+  isUnit,
+  parseLength,
+  toPixels,
+  UNITS,
+  type Unit,
+} from './core/units';
 export {
   isVariableWidth,
   MAX_WIDTH_POINTS,
