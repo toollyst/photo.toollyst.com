@@ -1,5 +1,7 @@
 import {
   addBoard,
+  carriedChanges,
+  carryChanges,
   cloneGroup,
   copySteps,
   duplicate,
@@ -33,6 +35,7 @@ import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '../../../shared/lib/image';
 
 import { forgetAssets } from './assets';
+import { autoSync, setAutoSync } from './auto-sync';
 import { forgetOpened, noteOpened } from './opened';
 import { forgetPhotoOrigin } from './origins';
 import { cancelPipeline, flushPipeline, schedulePipeline } from './pipeline';
@@ -347,7 +350,38 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       photoId,
       edit.live ? { delay: EDIT_DELAY_MS, settle: EDIT_SETTLE_MS } : {},
     );
+    carryOnto(photoId, photo, updated, edit);
     return edit.result;
+  };
+
+  /**
+   * Auto Sync: what an edit of its photo changed in the settings, made on
+   * the others as each one's own edit (one undo; a slider drag merges
+   * there as here). The others are never its photo, so it stops there.
+   */
+  const carryOnto = (
+    photoId: string,
+    before: Photo,
+    after: Photo,
+    edit: Edit<unknown>,
+  ) => {
+    const sync = autoSync();
+    if (sync?.from !== photoId) return;
+    const changes = carriedChanges(before, after, sync.parts);
+    if (!changes.length) return;
+    for (const id of new Set(sync.to ?? othersOf(photoId))) {
+      const target = get().photos[id];
+      if (id === photoId || !target) continue;
+      const made = carryChanges(target, changes, after.name);
+      commit(
+        id,
+        made && {
+          ...made,
+          key: edit.key === undefined ? undefined : `auto-sync:${edit.key}`,
+          live: edit.live,
+        },
+      );
+    }
   };
 
   /** Edits the photo as it is now. */
@@ -485,6 +519,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       const { photos, results } = get();
       const photo = photos[photoId];
       if (!photo) return;
+      // Auto Sync from a photo closed is off.
+      if (autoSync()?.from === photoId) setAutoSync(null);
       cancelPipeline(photoId);
       releaseImageAsset(photo.source);
       if (photo.savedOutput) releaseImageAsset(photo.savedOutput);

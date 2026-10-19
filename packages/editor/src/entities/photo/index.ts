@@ -51,6 +51,7 @@ export {
   forgetAssets,
   setAssetOrigin,
 } from './model/assets';
+export { autoSync, setAutoSync, useAutoSync } from './model/auto-sync';
 export { setPhotoInfo, setPhotoSnapshots } from './model/library';
 export { editedSinceOpen } from './model/opened';
 export {

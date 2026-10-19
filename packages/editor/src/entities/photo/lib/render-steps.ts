@@ -81,3 +81,42 @@ export const renderDocument = (
   source: Blob,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,
 ): Promise<Blob> => queued(key, source, () => jobsOf(document));
+
+let measured = 0;
+
+/**
+ * A document rendered as `renderDocument` does, as a small copy's RGBA
+ * bytes (`longestSide` on its long side, scaled down smoothly): what is
+ * measured is the same whether the photo shows a preview or its full size.
+ */
+export async function documentPixels(
+  source: Blob,
+  document: Pick<PhotoDocument, 'steps' | 'groups'>,
+  longestSide: number,
+): Promise<{ width: number; height: number; data: Uint8ClampedArray }> {
+  measured += 1;
+  const file = await renderDocument(`measure:${measured}`, source, document);
+  const full = await createImageBitmap(file);
+  const scale = Math.min(1, longestSide / Math.max(full.width, full.height));
+  const width = Math.max(1, Math.round(full.width * scale));
+  const height = Math.max(1, Math.round(full.height * scale));
+  const small = await createImageBitmap(full, {
+    resizeWidth: width,
+    resizeHeight: height,
+    resizeQuality: 'medium',
+  });
+  full.close();
+  try {
+    const canvas = new OffscreenCanvas(width, height);
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('No 2D canvas to measure the photo on.');
+    context.drawImage(small, 0, 0);
+    return {
+      width,
+      height,
+      data: context.getImageData(0, 0, width, height).data,
+    };
+  } finally {
+    small.close();
+  }
+}

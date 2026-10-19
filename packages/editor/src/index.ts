@@ -10,6 +10,7 @@
 
 // The photos: what is open, each photo's document and its results.
 export {
+  autoSync,
   type Bake,
   type BakeOutcome,
   BOARD_TOOL,
@@ -30,6 +31,7 @@ export {
   renderSteps,
   rowThumbUrl,
   type Selection,
+  setAutoSync,
   stepRows,
   usePhotoStore,
   zoneSpans,
@@ -168,7 +170,11 @@ export {
   KnobForm,
   ToolForm,
 } from './features/step-form';
-export { syncPhotoSettings } from './features/sync-settings';
+export {
+  type ExposureMatch,
+  matchTotalExposures,
+  syncPhotoSettings,
+} from './features/sync-settings';
 // Lightroom's library over the works: stars, flags, labels, keywords, a
 // file's metadata, finding photos, collections, virtual copies. No screen yet.
 export {

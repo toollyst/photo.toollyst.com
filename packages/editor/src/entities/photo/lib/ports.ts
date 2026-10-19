@@ -19,6 +19,7 @@ import { findFaces } from '../../../shared/models';
 import { addAsset, forgetAssets } from '../model/assets';
 import { usePhotoStore } from '../model/store';
 import { layerFrame, layerFrameKey } from './frame';
+import { documentPixels } from './render-steps';
 
 /** The long side, in pixels, of the copy faces are looked for on. */
 const FACE_SIDE = 1280;
@@ -112,6 +113,9 @@ export function photoPorts(photoId: string): PhotoPorts {
       void renderEngine.open(photoId, photo.source.blob);
       return renderEngine.trace(photoId, job, settings);
     },
+    // Drawn apart from the photo: a version of it, nothing about it changed.
+    pixels: (document, longestSide) =>
+      documentPixels(photo.source.blob, document, longestSide),
   };
 }
 

@@ -44,7 +44,12 @@ import {
   warpStyle,
 } from '@photo/engine';
 
-import { layerFrame, type Photo, usePhotoStore } from '../../../entities/photo';
+import {
+  layerFrame,
+  type Photo,
+  setAutoSync,
+  usePhotoStore,
+} from '../../../entities/photo';
 import {
   addLayer,
   drawPath,
@@ -81,7 +86,10 @@ import {
 import { bakeLayers, usePicked } from '../../../features/edit-steps';
 import { tracePhoto } from '../../../features/image-trace';
 import { reshapeFace } from '../../../features/reshape-face';
-import { syncPhotoSettings } from '../../../features/sync-settings';
+import {
+  matchTotalExposures,
+  syncPhotoSettings,
+} from '../../../features/sync-settings';
 
 /*
  * Runs a feature by its id (doc's FEATURES): the one way a screen, a key or
@@ -180,6 +188,10 @@ export type FeatureInputs = {
   merge: undefined;
   'copy-to-all': undefined;
   'sync-settings': { parts: SyncPart[]; to?: string[] };
+  /** The photos to match to this one; every other open photo when left out. */
+  'match-exposure': { to?: string[] } | undefined;
+  /** On from this photo (to the photos and parts given), or off. */
+  'auto-sync': { on: boolean; to?: string[]; parts?: SyncPart[] };
   'export-all': { saveFor?: SaveFor } | undefined;
 };
 
@@ -377,6 +389,22 @@ const RUNNERS: Runners = {
       input.to ??
         usePhotoStore.getState().order.filter((id) => id !== photo.id),
       input.parts,
+    ),
+  'match-exposure': ({ photo }, input) =>
+    matchTotalExposures(
+      photo.id,
+      input?.to ??
+        usePhotoStore.getState().order.filter((id) => id !== photo.id),
+    ),
+  'auto-sync': ({ photo }, { on, to, parts }) =>
+    setAutoSync(
+      on
+        ? {
+            from: photo.id,
+            ...(to ? { to } : {}),
+            ...(parts ? { parts } : {}),
+          }
+        : null,
     ),
   'export-all': (_context, input) => downloadAllPhotos(input?.saveFor),
 };
