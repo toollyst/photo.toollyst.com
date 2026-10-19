@@ -1007,6 +1007,19 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         .describe(
           describe(spec, 'Pages in order; [] saves the picture whole.'),
         );
+    case 'placements':
+      return z
+        .array(
+          z.object({
+            x: z.number().describe('Left, 0–1 of the image width.'),
+            y: z.number().describe('Top, 0–1 of the image height.'),
+            width: unit(MIN_PLACEMENT, 4, 'Width'),
+            height: unit(MIN_PLACEMENT, 4, 'Height'),
+            rotation: z.number().min(-180).max(180).describe('Degrees.'),
+          }),
+        )
+        .max(spec.max)
+        .describe(describe(spec, 'Boxes on the image, in order.'));
     case 'area':
       return z
         .object({

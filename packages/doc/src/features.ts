@@ -566,6 +566,29 @@ const EDITS: readonly Feature[] = [
         (step) => step.id !== text && !!outlineOf(step, UNIT_FRAME),
       ),
   },
+  {
+    id: 'area-type',
+    name: 'Text in a shape',
+    description:
+      'The text wraps inside a shape or closed path, which it takes in.',
+    on: 'text',
+    group: 'type',
+    use: 'edit',
+    applies: (photo, { text }) =>
+      !!text &&
+      photo.steps.some(
+        (step) => step.id !== text && !!outlineOf(step, UNIT_FRAME),
+      ),
+  },
+  {
+    id: 'thread-text',
+    name: 'Threaded text',
+    description:
+      'The text runs on into another box when its own is full, or back to one box.',
+    on: 'text',
+    group: 'type',
+    use: 'edit',
+  },
   // A shape or path.
   {
     id: 'to-path',

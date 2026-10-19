@@ -155,6 +155,8 @@ export const FEATURE_TOOLS: Record<string, string> = {
   appearance: 'set_values',
   'text-to-shapes': 'layer',
   'text-on-path': 'layer',
+  'area-type': 'layer',
+  'thread-text': 'layer',
   'to-path': 'layer',
   'edit-points': 'edit_path',
   'outline-stroke': 'path_ops',

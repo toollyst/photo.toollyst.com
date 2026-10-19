@@ -141,6 +141,8 @@ export function reframeValue(
           : { ...mark, width: round(mark.width * scale) },
       );
     }
+    case 'placements':
+      return (value as Placement[]).map((each) => box(how, each));
     case 'pins':
       return (value as FieldPin[]).map((pin) => ({
         ...pin,

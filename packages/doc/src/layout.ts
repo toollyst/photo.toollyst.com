@@ -11,6 +11,7 @@ import {
   isDistorted,
   type LayerData,
   materialize,
+  oversetText,
   type Placement,
   pathTextFit,
   type Size,
@@ -79,7 +80,12 @@ export type PlacedItem = {
    */
   box: Placement;
   /** Text: the share of its box its lines run past the bottom (0 when they fit), and whether a word broke. */
-  text?: { overflow: number; broken: boolean; hidden?: number };
+  text?: {
+    overflow: number;
+    broken: boolean;
+    hidden?: number;
+    overset?: number;
+  };
 };
 
 /**
@@ -111,6 +117,7 @@ export function placedItems(
     if (layer.kind !== 'text') return [{ step, layer, box }];
     const fit = wrappedTextFit(layer.props, frame);
     const hidden = pathTextFit(layer.props, frame)?.hidden ?? 0;
+    const overset = oversetText(layer.props, frame) ?? 0;
     return [
       {
         step,
@@ -120,6 +127,7 @@ export function placedItems(
           overflow: fit ? Math.max(0, fit.height / box.height - 1) : 0,
           broken: fit?.broken ?? false,
           ...(hidden ? { hidden } : {}),
+          ...(overset ? { overset } : {}),
         },
       },
     ];
@@ -131,7 +139,12 @@ export type LayoutItem = {
   id: string;
   box: Placement;
   /** Text, with how far it runs past its box (a share of the box's height). */
-  text?: { overflow: number; broken: boolean; hidden?: number };
+  text?: {
+    overflow: number;
+    broken: boolean;
+    hidden?: number;
+    overset?: number;
+  };
 };
 
 /** What looks wrong about a layout. Shares and gaps are whole percents. */
@@ -151,6 +164,8 @@ export type LayoutFinding =
   | { issue: 'overflow'; id: string; by: number }
   /** Text on a path is longer than its path: these letters are left out. */
   | { issue: 'past-path'; id: string; letters: number }
+  /** Area type or threaded text has more than its shape and boxes hold: these letters are left out. */
+  | { issue: 'overset'; id: string; letters: number }
   /** A word is wider than the text's box, so it breaks mid-word. */
   | { issue: 'broken-word'; id: string }
   /** Two items cover each other: this share of the smaller one. */
@@ -262,6 +277,9 @@ export function layoutFindings(
     }
     if (item.text?.hidden) {
       cut.push({ issue: 'past-path', id: item.id, letters: item.text.hidden });
+    }
+    if (item.text?.overset) {
+      cut.push({ issue: 'overset', id: item.id, letters: item.text.overset });
     }
     if (item.text?.broken) cut.push({ issue: 'broken-word', id: item.id });
     let on = sitting(item, b, canvas);

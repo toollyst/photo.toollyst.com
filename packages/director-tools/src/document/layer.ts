@@ -10,12 +10,15 @@ import {
   bakeFlow,
   breakInstance,
   duplicate,
+  putTextInShape,
   putTextOnPath,
   renameGroup,
   setPassThrough,
+  threadText,
   toggleLock,
   toPathFlow,
   ungroup,
+  unthreadText,
 } from '@photo/doc';
 import { z } from 'zod';
 
@@ -40,7 +43,7 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
       name: 'layer',
       title: 'A layer’s menu',
       description:
-        'What a layer’s menu does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer (keeps what is on it) or rename it. to_path: a shape, or Google-font text, into a path that draws the same (its points can then be edited). on_path: text (id) set along the path or shape in `with`, which it takes in (Type on a Path); its pathStart, pathEffect, pathFlip and baselineShift are then set_values. merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). break: an instance (layer:instance) into a copy of what it draws, on a layer of its own (Break Link to Symbol). pass_through: the blend modes and adjustments on a layer reach what is under it (Photoshop’s Pass Through for a group); isolate: back to mixing on its own. Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
+        'What a layer’s menu does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer (keeps what is on it) or rename it. to_path: a shape, or Google-font text, into a path that draws the same (its points can then be edited). on_path: text (id) set along the path or shape in `with`, which it takes in (Type on a Path); its pathStart, pathEffect, pathFlip and baselineShift are then set_values. in_shape: text (id) wrapped inside the shape or closed path in `with`, which it takes in (Area Type). thread: text (id) runs on into the box of the layer in `with` (Threaded Text), which it takes in, a text’s words joining the story; unthread: back to one box (its frames are set_values `frames`). merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). break: an instance (layer:instance) into a copy of what it draws, on a layer of its own (Break Link to Symbol). pass_through: the blend modes and adjustments on a layer reach what is under it (Photoshop’s Pass Through for a group); isolate: back to mixing on its own. Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -56,6 +59,9 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
               'rename',
               'to_path',
               'on_path',
+              'in_shape',
+              'thread',
+              'unthread',
               'merge',
               'rasterize',
               'stamp',
@@ -68,7 +74,7 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
             .array(z.string().min(1).describe('A stepId or groupId.'))
             .nullable()
             .describe(
-              'For merge: the others to merge with; null merges down. For on_path: the path or shape.',
+              'For merge: the others to merge with; null merges down. For on_path and in_shape: the path or shape; thread: the layer to run on into.',
             ),
           name: z
             .string()
@@ -120,6 +126,33 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
                 ? { pathId: made.result ?? null }
                 : { stepId: made.result },
           );
+        }
+        if (
+          action === 'in_shape' ||
+          action === 'thread' ||
+          action === 'unthread'
+        ) {
+          const { photo } = photoOf(deps, context, photoId);
+          const [other] = others ?? [];
+          if (action !== 'unthread' && !other) {
+            throw new Error('Give the other layer in `with`.');
+          }
+          return edit(context, photo.id, (now) => {
+            const made =
+              action === 'in_shape'
+                ? putTextInShape(now, id, other, photo.frame)
+                : action === 'thread'
+                  ? threadText(now, id, other)
+                  : unthreadText(now, id);
+            if (!made) {
+              throw new Error(
+                action === 'unthread'
+                  ? `${id} is not threaded text.`
+                  : `${action} takes text (${id}) and a layer it can use that is not locked (${other}).`,
+              );
+            }
+            return made;
+          });
         }
         if (action === 'on_path') {
           const { photo } = photoOf(deps, context, photoId);

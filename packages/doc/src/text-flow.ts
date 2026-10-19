@@ -1,0 +1,127 @@
+import { MAX_TEXT_FRAMES, type Placement, type Size } from '@photo/engine';
+
+import { placedBox } from './align';
+import type { PhotoDocument } from './document';
+import { type Edit, withoutSteps } from './edit';
+import { editStepProps } from './edits';
+import { outlineOf } from './paths';
+import { isStepLocked } from './read';
+import { textStepProps } from './text-path';
+
+/*
+ * Illustrator's area type and threaded text: text that wraps inside a
+ * shape's outline, and text that runs on from its box into more boxes.
+ * Both are the text's own values (`areaPath`, `frames`), so the text
+ * stays one layer that can be edited, moved and undone as one.
+ */
+
+/**
+ * Sets text inside a path's or shape's outline (Type › Area Type): it
+ * takes the outline and its box and wraps its lines inside, at its size;
+ * the shape is used up, as Illustrator makes it the text's own. One undo;
+ * the result is the text's id. Null when the one is not text, the other
+ * has no outline or is locked.
+ */
+export function putTextInShape(
+  photo: PhotoDocument,
+  textId: string,
+  shapeId: string,
+  frame: Size,
+): Edit<string> | null {
+  const shape = photo.steps.find((each) => each.id === shapeId);
+  if (!textStepProps(photo, textId) || !shape || textId === shapeId) {
+    return null;
+  }
+  if (isStepLocked(photo, shape)) return null;
+  const outline = outlineOf(shape, frame);
+  const area = outline?.path.filter((subpath) => subpath.points.length > 2);
+  if (!outline || !area?.length) return null;
+  const set = editStepProps(photo, textId, [
+    ['layer.repeat', false],
+    ['layer.position', 'free'],
+    ['layer.fit', 'wrap'],
+    ['layer.orientation', 'horizontal'],
+    ['layer.path', []],
+    ['layer.placement', structuredClone(outline.box)],
+    [
+      'layer.areaPath',
+      structuredClone(area.map((subpath) => ({ ...subpath, closed: true }))),
+    ],
+  ]);
+  if (!set) return null;
+  return {
+    label: 'Put text in shape',
+    steps: withoutSteps({ steps: set.steps, groups: photo.groups }, [shapeId]),
+    selection: { kind: 'step', stepId: textId },
+    result: textId,
+  };
+}
+
+/**
+ * Threads text into another box (Type › Threaded Text › Create): the box
+ * of `intoId` (text, a shape, an image …) becomes the next frame the text
+ * runs on into, and that layer is used up; a text's own words join the end
+ * of the story, as Illustrator merges them. One undo; the result is the
+ * text's id. Null when the one is not text, the other has no box, is
+ * locked, or the text has as many frames as it can hold.
+ */
+export function threadText(
+  photo: PhotoDocument,
+  textId: string,
+  intoId: string,
+): Edit<string> | null {
+  const props = textStepProps(photo, textId);
+  const into = photo.steps.find((each) => each.id === intoId);
+  if (!props || !into || textId === intoId || isStepLocked(photo, into)) {
+    return null;
+  }
+  const box = placedBox(into)?.box;
+  const frames = Array.isArray(props.frames)
+    ? (props.frames as Placement[])
+    : [];
+  if (!box || frames.length >= MAX_TEXT_FRAMES) return null;
+  const words = textStepProps(photo, intoId)?.text;
+  const story = String(props.text ?? '');
+  const set = editStepProps(photo, textId, [
+    ['layer.repeat', false],
+    ['layer.position', 'free'],
+    ['layer.fit', 'wrap'],
+    ['layer.orientation', 'horizontal'],
+    ['layer.path', []],
+    ['layer.frames', [...frames, structuredClone(box)]],
+    ...(typeof words === 'string' && words.trim()
+      ? ([['layer.text', `${story}\n${words}`]] as [string, unknown][])
+      : []),
+  ]);
+  if (!set) return null;
+  return {
+    label: 'Thread text',
+    steps: withoutSteps({ steps: set.steps, groups: photo.groups }, [intoId]),
+    selection: { kind: 'step', stepId: textId },
+    result: textId,
+  };
+}
+
+/**
+ * Takes a frame out of threaded text (Release Selected Frame), its lines
+ * flowing on into the next; every frame when `frame` is left out. Null
+ * when there is no such frame.
+ */
+export function unthreadText(
+  photo: PhotoDocument,
+  textId: string,
+  frame?: number,
+): Edit | null {
+  const props = textStepProps(photo, textId);
+  const frames = Array.isArray(props?.frames)
+    ? (props.frames as Placement[])
+    : [];
+  if (!frames.length || (frame !== undefined && !frames[frame])) return null;
+  const set = editStepProps(photo, textId, [
+    [
+      'layer.frames',
+      frame === undefined ? [] : frames.filter((_, k) => k !== frame),
+    ],
+  ]);
+  return set ? { ...set, label: 'Release text frame' } : null;
+}

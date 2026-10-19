@@ -90,6 +90,7 @@ const RANK = [
   'artboard-edge',
   'overflow',
   'past-path',
+  'overset',
   'broken-word',
   'contrast',
   'overlap',

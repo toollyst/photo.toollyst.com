@@ -84,6 +84,12 @@ export const features: Messages = {
   'The letters as a filled path, in the same place.':
     '글자를 같은 자리에 채운 패스로 바꿉니다.',
   'Text on path': '패스 위 텍스트',
+  'Text in a shape': '모양 안 텍스트',
+  'The text wraps inside a shape or closed path, which it takes in.':
+    '텍스트가 모양이나 닫힌 패스 안에서 줄을 바꿉니다. 그 모양은 텍스트의 것이 됩니다.',
+  'Threaded text': '연결된 텍스트',
+  'The text runs on into another box when its own is full, or back to one box.':
+    '자기 상자가 차면 다른 상자로 이어지거나, 다시 한 상자로 돌아갑니다.',
   'The text runs along a path or shape, which it takes in.':
     '텍스트가 패스나 도형을 따라 흐르고, 그 패스는 텍스트의 것이 됩니다.',
   'The shape as a path whose points can be moved.':

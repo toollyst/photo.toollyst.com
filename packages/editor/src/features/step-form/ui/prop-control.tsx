@@ -729,6 +729,19 @@ function SymbolsControl({ id, count }: { id: string; count: number }) {
   );
 }
 
+/** Threaded text's further boxes: how many (moved on the photo, later). */
+function PlacementsControl({ id, count }: { id: string; count: number }) {
+  const t = useT();
+  return (
+    <output
+      id={id}
+      className="text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+    >
+      {count === 1 ? t('1 box') : t('{count} boxes', { count })}
+    </output>
+  );
+}
+
 function PaintsControl({
   id,
   count,
@@ -1036,6 +1049,11 @@ export function PropControl({
           <LandmarksControl
             id={id}
             found={Array.isArray(value) && value.length > 0}
+          />
+        ) : spec.type === 'placements' ? (
+          <PlacementsControl
+            id={id}
+            count={Array.isArray(value) ? value.length : 0}
           />
         ) : spec.type === 'artboards' ? (
           <ArtboardsControl

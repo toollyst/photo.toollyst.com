@@ -55,6 +55,7 @@ import {
   type PerspectiveChange,
   type PlanePlacement,
   paintFace,
+  putTextInShape,
   putTextOnPath,
   releaseLivePaint,
   releasePerspective,
@@ -76,8 +77,10 @@ import {
   skewSteps,
   strokeEdge,
   type TraceRequest,
+  threadText,
   transformEach,
   unlinkGraphicStyle,
+  unthreadText,
   warpStep,
 } from '@photo/doc';
 import {
@@ -274,6 +277,8 @@ export type FeatureInputs = {
   'text-to-shapes': undefined;
   /** The path or shape the text runs along (its step); it is taken in. */
   'text-on-path': { path: string };
+  'area-type': { shape: string };
+  'thread-text': { into: string } | { release: true };
   'to-path': undefined;
   'edit-points': { edit: PathPointEdit };
   'outline-stroke': undefined;
@@ -544,6 +549,18 @@ const RUNNERS: Runners = {
   },
   'text-to-shapes': (context) =>
     convertTextToShapes(context.photo.id, stepOf(context, 'text')),
+  'area-type': (context, { shape }) => {
+    const id = stepOf(context, 'text');
+    return edit(context.photo.id, (now) =>
+      putTextInShape(now, id, shape, layerFrame(now)),
+    );
+  },
+  'thread-text': (context, input) => {
+    const id = stepOf(context, 'text');
+    return edit(context.photo.id, (now) =>
+      'into' in input ? threadText(now, id, input.into) : unthreadText(now, id),
+    );
+  },
   'text-on-path': (context, { path }) => {
     const id = stepOf(context, 'text');
     return edit(context.photo.id, (now) =>
