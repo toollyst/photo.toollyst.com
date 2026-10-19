@@ -285,6 +285,7 @@ export function ExportButton({ photoId }: { photoId: string }) {
       <PopoverContent
         align="end"
         sideOffset={8}
+        aria-label={t('Export')}
         className="w-[360px] max-w-[calc(100vw-32px)] rounded-2xl"
       >
         <ExportPanel

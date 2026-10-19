@@ -10,7 +10,7 @@ import {
   usePhotoStore,
   useT,
 } from '@photo/editor';
-import type { Knobs } from '@photo/engine';
+import { getLayerSpec, type Knobs, layerKindOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import { defineLayerBar } from '../../../shared/lib/layer-bars';
@@ -18,15 +18,18 @@ import { GLASS } from '../../../shared/ui/glass';
 import { MoreMenu } from '../../../shared/ui/more-menu';
 
 /**
- * The bar for any other layer (an adjustment, an effect): its settings and
- * the ⋯ menu.
+ * The bar for any other layer (an adjustment, an effect): the layer's own
+ * settings and the ⋯ menu. How it mixes (opacity, blend, mask) is in All
+ * settings.
  */
 function EffectBar({ photo, step }: { photo: Photo; step: Step }) {
   const t = useT();
   const tool = getTool(step.toolId);
   if (!tool) return null;
+  const kind = layerKindOf(step.toolId);
+  const own = kind ? getLayerSpec(kind)?.props : undefined;
   const knobs: Knobs = Object.fromEntries(
-    Object.keys(tool.fields).map((key) => [key, {}]),
+    Object.keys(own ?? tool.fields).map((key) => [key, {}]),
   );
   const Icon = tool.icon;
   return (
