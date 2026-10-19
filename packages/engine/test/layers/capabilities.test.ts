@@ -63,6 +63,7 @@ describe('capability flags', () => {
     expect(kindsWith('picture')).toEqual(['gradient-mesh', 'image', 'bitmap']);
     expect(kindsWith('retouch')).toEqual(['clone', 'heal', 'inpaint', 'dodge']);
     expect(kindsWith('content')).toEqual([
+      'gradient-mesh',
       'gradient',
       'fill',
       'pattern',
