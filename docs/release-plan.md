@@ -48,7 +48,7 @@
 ### 새 패키지
 
 - `editor-home`(웹·desktop): 홈 틀과 자리, Recent 폭포수(`@tanstack/react-virtual` `lanes`, 4열, 썸네일 비율로 높이를 미리 앎), 글이 사라지고 카드가 올라오는 것은 CSS scroll-driven animation, Recent | Samples 탭, 빈 캔버스 대화상자(`features/open-photo`의 New canvas 로직을 그대로, 화면만 새로).
-- `editor-beginner`(웹·desktop): 상단 바(가운데 파일 이름, 저장 상태, Export), 무대(`ImageStage`, `canvas-handles`, `CanvasPicker` 재사용), 레이어 줄(접힘·펼침, 우클릭 메뉴), 독(Select·Add·Text·Looks·Adjust·Crop, Undo·Redo, `dock-end` 자리), 더하기·룩·내보내기 시트, **고른 것 옆 막대의 등록부**(`defineLayerBar({ when, Bar })`: 글자·도형·사진·판·툴 레이어; 없으면 툴의 `knobs`를 그리는 기본 막대), All settings(에디터의 `step-form`을 서랍에).
+- `editor-beginner`(웹·desktop): 상단 바(가운데 파일 이름, 저장 상태, Export), 무대(`ImageStage`, `canvas-handles`, `CanvasPicker` 재사용), 레이어 줄(접힘·펼침, 우클릭 메뉴), 독(Select·Add·Text·Looks·Adjust·Crop, Undo·Redo, `dock-end` 자리), 더하기·룩·내보내기 시트, **고른 것 옆 막대의 등록부**(`defineLayerBar({ when, Bar })`: 글자·도형·사진·판·툴 레이어; 없으면 툴의 `knobs`를 그리는 기본 막대), All settings(에디터의 `step-form`을 고른 것 옆에 뜨는 패널에; 2026-10-19 서랍에서 바꿈).
 - `ui-scene`(웹·desktop, 그림만): 점 구(얼린 프로토타입 Dots v8를 옮김), 점 물결(22 px 격자, 말 둘레만 11 px·색), 오버레이 틀(요청 한 줄, AI의 말, 단계 목록). 에이전트 코드를 import하지 않으므로 웹 번들에 Director가 들어가지 않습니다.
 - `editor-ai`(desktop만, 원래 계획의 `editor-agents`: 패널 패키지는 서로 import하지 않으므로 에이전트 화면은 Director 연결이 있는 이 패키지에 둠): 03–06 연결 흐름, 독의 AI 구와 네 상태 패널, 실제 세션으로 움직이는 07–10·07b 오버레이, 16 닫힘, 17 연결 설정. `editor-ai`의 상태(`useAgents`, 호출 기록, 제안)를 씁니다. 예전 Connections 화면은 17(지금은 설정의 AI 칸 `aiSettings`)로 바뀌었습니다.
 
@@ -76,7 +76,7 @@
 | 13 도형 | 모양 바꾸기, 채우기·그라디언트, 외곽선 | 막대 |
 | 14 사진 | 밝기·따뜻함(`adjust-colors`의 `light.brightness`·`light.temperature`), Auto(`auto-enhance`), 자르기 비율(`crop.aspect`), 오려내기(`remove-background`), 지우개 = 내용 인식 지우기(`removeArea`) | 막대, 비율을 모양으로, 지우개 붓(획 → `removeArea`), 막대 색이 효과를 보여 주는 슬라이더 |
 | 15 내보내기 | JPEG·PNG·WebP·PDF·PSD·Project, 크기(Original·Instagram·Small), 클립보드 | 시트, 실제 용량 표시, Save…(desktop은 저장 대화상자, 웹은 다운로드) |
-| All settings | `step-form` | 서랍 |
+| All settings | `step-form` | 고른 것 옆 패널(폰은 아래 시트) |
 | 01·01b·18 홈 | 사진 기록(그때의 `photo-history`) | 홈 전체, Recent에 쓸 기록 썸네일·이름·때 |
 | 02 빈 캔버스 | 크기·배경 로직 | 대화상자 |
 | 03–06 연결 | 짝짓기, 모드, .mcpb 설치, Claude Code 명령 | Claude Desktop 찾기(설치 여부, 이 Mac에서 도는지)와 "Check again", 모드 이름(Look only·Suggest changes·Make changes), 기다리기 화면, 예시 요청 복사 |
