@@ -359,7 +359,14 @@ test('an agent checks a design by its numbers, reads it in short, and looks clos
   await callTool(
     page,
     'new_canvas',
-    { width: 600, height: 400, background: '#ffffff', name: 'Card' },
+    {
+      width: 600,
+      height: 400,
+      background: '#ffffff',
+      name: 'Card',
+      pages: null,
+      gap: null,
+    },
     'auto',
   );
   const text = (words: string, placement: object, more: object) =>

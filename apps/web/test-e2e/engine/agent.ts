@@ -169,6 +169,8 @@ export async function newCanvas(
     height,
     background,
     name,
+    pages: null,
+    gap: null,
   });
   return data.photoId as string;
 }

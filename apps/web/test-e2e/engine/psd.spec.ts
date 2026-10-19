@@ -167,6 +167,8 @@ test('pasting a Photoshop file opens it as layers too', async ({ page }) => {
     height: 300,
     background: '#ffffff',
     name: 'poster',
+    pages: null,
+    gap: null,
   });
   await pasteFile(page, psdFile('dropped.psd'));
   expect(await layers(page)).toContain('layer:bitmap');
@@ -215,6 +217,8 @@ test('a photo saves as a Photoshop file with a layer for each layer', async ({
     height: 300,
     background: '#ffffff',
     name: 'poster',
+    pages: null,
+    gap: null,
   });
   const { layerId } = (
     await callTool(
