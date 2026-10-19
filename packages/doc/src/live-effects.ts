@@ -2,6 +2,7 @@ import {
   type BrushPiece,
   boxToImage,
   brushOf,
+  cornersMap,
   type Envelope,
   editRequest,
   getLayerSpec,
@@ -141,8 +142,8 @@ export function editEffects(
 
 /**
  * Puts an envelope on a shape, a path or text (Object › Envelope Distort:
- * Make with Warp, Make with Mesh), or takes it off (null). Text bends by a
- * style only. One undo, a value dragged merging into one. Null when the
+ * Make with Warp, Make with Mesh, or four corners in perspective), or
+ * takes it off (null). One undo, a value dragged merging into one. Null when the
  * step takes no envelope (or not a mesh), the mesh is not one, or nothing
  * changes.
  */
@@ -161,6 +162,22 @@ export function envelopeDistort(
     const mesh = normalizeWarp(envelope.mesh);
     if (!mesh || !getLayerSpec(layer.kind)?.props.warpMesh) return null;
     values = { warp: 'mesh', warpMesh: mesh };
+  } else if ('corners' in envelope) {
+    const [tlx, tly, trx, try_, brx, bry, blx, bly] = envelope.corners;
+    if (
+      !cornersMap(envelope.corners) ||
+      !getLayerSpec(layer.kind)?.props.warpMesh
+    ) {
+      return null;
+    }
+    values = {
+      warp: 'perspective',
+      warpMesh: {
+        columns: 2,
+        rows: 2,
+        points: [tlx, tly, trx, try_, blx, bly, brx, bry],
+      },
+    };
   } else {
     values = {
       warp: envelope.style,

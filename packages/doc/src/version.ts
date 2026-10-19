@@ -4,6 +4,7 @@ import {
   normalizeArea,
   PARAGRAPH_KEYS,
   type Placement,
+  perspectiveGridOf,
   runStyle,
 } from '@photo/engine';
 import type {
@@ -181,7 +182,7 @@ export function libraryOf(kept: unknown): DocumentLibrary {
 const finite = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
-/** A layout as kept: guides that read, a sound grid, a known unit, a resolution. */
+/** A layout as kept: guides that read, a sound grid, a known unit, a resolution, a perspective grid. */
 export function layoutOf(kept: unknown): DocumentLayout {
   if (!isObject(kept)) return {};
   const guides = namedOf<PlacedGuide>(kept.guides, (item) =>
@@ -208,7 +209,15 @@ export function layoutOf(kept: unknown): DocumentLayout {
     ...(kept.snap === false ? { snap: false } : {}),
     ...(isUnit(kept.units) && kept.units !== 'px' ? { units: kept.units } : {}),
     ...(finite(ppi) && ppi > 0 ? { ppi } : {}),
+    ...perspectiveOf(kept.perspective),
   };
+}
+
+/** A perspective grid as kept, when it reads. */
+function perspectiveOf(kept: unknown): Pick<DocumentLayout, 'perspective'> {
+  const grid = perspectiveGridOf(kept);
+  if (!grid || !isObject(kept)) return {};
+  return { perspective: { ...grid, visible: kept.visible === true } };
 }
 
 /** A record of `read` values by id, those that read. */

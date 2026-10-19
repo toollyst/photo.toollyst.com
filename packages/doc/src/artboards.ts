@@ -18,7 +18,7 @@ import {
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
-import type { PhotoDocument, Step } from './document';
+import type { DocumentLayout, PhotoDocument, Step } from './document';
 import { type Edit, toolStep } from './edit';
 import { isStepOn, zoneSpans } from './read';
 import { reframeArea, reframeSteps } from './reframe';
@@ -248,18 +248,47 @@ export function resizeCanvas(
     ...(photo.area
       ? { area: reframeArea(photo.area, { from, to, at: change.at }) }
       : {}),
-    ...(photo.layout?.guides?.length
+    ...(photo.layout?.guides?.length || photo.layout?.perspective
+      ? { layout: shiftedLayout(photo.layout ?? {}, change.at) }
+      : {}),
+    result: to,
+  };
+}
+
+/** Guides and the perspective grid moved with the picture, `by` pixels. */
+function shiftedLayout(
+  layout: DocumentLayout,
+  by: { x: number; y: number },
+): DocumentLayout {
+  const { guides, perspective } = layout;
+  const move = <P extends { x: number; y: number }>(point: P): P => ({
+    ...point,
+    x: point.x + by.x,
+    y: point.y + by.y,
+  });
+  return {
+    ...layout,
+    ...(guides?.length
       ? {
-          layout: {
-            ...photo.layout,
-            guides: photo.layout.guides.map((guide) => ({
-              ...guide,
-              at: guide.at + (guide.axis === 'x' ? change.at.x : change.at.y),
-            })),
+          guides: guides.map((guide) => ({
+            ...guide,
+            at: guide.at + (guide.axis === 'x' ? by.x : by.y),
+          })),
+        }
+      : {}),
+    ...(perspective
+      ? {
+          perspective: {
+            ...perspective,
+            left: move(perspective.left),
+            origin: move(perspective.origin),
+            ...(perspective.right ? { right: move(perspective.right) } : {}),
+            ...(perspective.vertical
+              ? { vertical: move(perspective.vertical) }
+              : {}),
           },
         }
       : {}),
-    result: to,
   };
 }
 

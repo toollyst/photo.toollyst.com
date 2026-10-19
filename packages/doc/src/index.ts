@@ -366,6 +366,13 @@ export {
   replaceWithPath,
   shapeOutlines,
 } from './paths';
+export {
+  attachToPlane,
+  type PerspectiveChange,
+  type PlanePlacement,
+  releasePerspective,
+  setPerspectiveGrid,
+} from './perspective';
 export { placePath, turnedPlacement } from './place';
 export {
   blendFromPsd,

@@ -3,6 +3,7 @@ import type {
   CharacterStyle,
   Guide,
   ParagraphStyle,
+  PerspectiveGrid,
   Placement,
   SnapGrid,
   ToolRequest,
@@ -128,6 +129,11 @@ export type DocumentLayout = {
   units?: Unit;
   /** Pixels an inch, for print sizes and exported files. */
   ppi?: number;
+  /**
+   * Illustrator's perspective grid, in the canvas's pixels: what layers are
+   * put on in perspective (`attachToPlane`), shown when `visible`.
+   */
+  perspective?: PerspectiveGrid & { visible: boolean };
 };
 
 /** A color by name (Illustrator's swatches); a global one, changed, changes what follows it. */

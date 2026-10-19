@@ -185,7 +185,7 @@ describe('an envelope', () => {
     expect(hasLiveOutline(stepOf(now, id))).toBe(false);
   });
 
-  it('is put on with a mesh, on a shape or path but not on text', () => {
+  it('is put on with a mesh or four corners, on a shape, path or text', () => {
     const { photo, id } = shape();
     const mesh = warpStyle('bulge', 50);
     const now = after(photo, envelopeDistort(photo, id, { mesh }));
@@ -194,7 +194,25 @@ describe('an envelope', () => {
       warpMesh: mesh,
     });
     const text = layered(photo, 'layer:text');
-    expect(envelopeDistort(text.photo, text.id, { mesh })).toBeNull();
+    expect(
+      stepOf(
+        after(text.photo, envelopeDistort(text.photo, text.id, { mesh })),
+        text.id,
+      ).values.warp,
+    ).toBe('mesh');
+    const corners = [0.1, 0, 0.9, 0.1, 1, 1, 0, 0.9];
+    const seen = after(photo, envelopeDistort(photo, id, { corners }));
+    expect(stepOf(seen, id).values).toMatchObject({
+      warp: 'perspective',
+      warpMesh: {
+        columns: 2,
+        rows: 2,
+        points: [0.1, 0, 0.9, 0.1, 0, 0.9, 1, 1],
+      },
+    });
+    expect(
+      envelopeDistort(photo, id, { corners: [0, 0, 1, 1, 1, 0, 0, 1] }),
+    ).toBeNull();
     const bent = after(
       text.photo,
       envelopeDistort(text.photo, text.id, { style: 'arc', bend: 50 }),
