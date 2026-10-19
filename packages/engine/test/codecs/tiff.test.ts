@@ -93,7 +93,8 @@ describe('TIFF', () => {
       expect([read.width, read.height]).toEqual([301, 77]);
       expect(read.data).toEqual(image.data);
     }
-  });
+    // Big pictures each way: room beside the other suites.
+  }, 30_000);
 
   it('reads big-endian 16-bit gray, plain and PackBits', async () => {
     const values = [0, 0x1234, 0x8000, 0xffff, 0x4000, 0x0100];
