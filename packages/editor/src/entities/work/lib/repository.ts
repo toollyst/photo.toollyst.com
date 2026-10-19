@@ -1,4 +1,4 @@
-import type { SavedDocument } from '@photo/engine-director';
+import type { SavedDocument } from '@photo/doc';
 
 import { files } from '../../../shared/platform';
 import type { WorkRecord } from '../model/types';
@@ -42,7 +42,7 @@ export async function readWorkRecordOf(id: string): Promise<WorkRecord | null> {
   return record?.id === id ? record : null;
 }
 
-/** The kept document, as written: read it with engine-director's readDocument. */
+/** The kept document, as written: read it with doc's readDocument. */
 export const readWorkDocument = (id: string): Promise<unknown> =>
   readJson(`${dirOf(id)}/document.json`);
 

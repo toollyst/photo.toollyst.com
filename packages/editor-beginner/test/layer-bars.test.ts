@@ -1,4 +1,3 @@
-import type { Photo } from '@photo/editor';
 import {
   addBoard,
   addLayer,
@@ -7,7 +6,8 @@ import {
   type Edit,
   type PhotoDocument,
   settle,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import type { Photo } from '@photo/editor';
 import { describe, expect, test } from 'vitest';
 
 import {

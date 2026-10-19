@@ -3,7 +3,6 @@
 // agent means it.
 
 import { type Tool, tool } from '@photo/director';
-import { type FormValues, layerKindOf } from '@photo/engine';
 import {
   addBoard,
   addLayer,
@@ -11,7 +10,8 @@ import {
   insertionIndex,
   insertStep,
   type PhotoDocument,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import { type FormValues, layerKindOf } from '@photo/engine';
 import { getLayerPreset, layerMenu, presets } from '@photo/engine-tools';
 import { z } from 'zod';
 

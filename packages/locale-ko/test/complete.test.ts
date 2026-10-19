@@ -102,9 +102,7 @@ describe('the Korean set', () => {
     // The editor says psdLayers' `skipped` phrases through `translate`,
     // the layer styles' among them.
     const mapper = ['psd-import.ts', 'psd-style.ts']
-      .map((file) =>
-        readFileSync(join(PACKAGES, 'engine-director', 'src', file), 'utf8'),
-      )
+      .map((file) => readFileSync(join(PACKAGES, 'doc', 'src', file), 'utf8'))
       .join('\n');
     const phrases = [
       ...mapper.matchAll(/(?:skip\(|reason: )\s*'([^']*)'/g),

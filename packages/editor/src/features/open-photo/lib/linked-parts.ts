@@ -1,5 +1,5 @@
+import { psdPixels } from '@photo/doc';
 import { readSvg } from '@photo/engine';
-import { psdPixels } from '@photo/engine-director';
 
 import { unpackProject } from '../../../entities/photo';
 import type { AssetLink } from '../../../entities/work';

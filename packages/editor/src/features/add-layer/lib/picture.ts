@@ -1,4 +1,4 @@
-import { placePicture } from '@photo/engine-director';
+import { placePicture } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -20,7 +20,7 @@ import { photoSources } from '../../../shared/platform';
 /**
  * Puts a picture file (picked, pasted or dropped) on the photo, on a layer
  * of its own: its pixels are an asset of this photo, drawn as Pixels in the
- * middle (engine-director's `placePicture`). The photo's work reads them
+ * middle (doc's `placePicture`). The photo's work reads them
  * from the file again, and keeps them itself only when nothing can find the
  * file (a pasted picture). Returns the new step's id, or null when the file
  * is no picture the browser can read.

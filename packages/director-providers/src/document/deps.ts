@@ -5,8 +5,8 @@
 // all of them as `DocumentDeps`; each group takes only its part.
 
 import type { ToolContext } from '@photo/director';
+import type { Edit, PhotoDocument, PhotoPorts } from '@photo/doc';
 import type { PresetStep } from '@photo/engine';
-import type { Edit, PhotoDocument, PhotoPorts } from '@photo/engine-director';
 
 /** An open photo, as a call sees it. */
 export type PhotoView = {
@@ -149,7 +149,7 @@ export type PhotoOpening = {
 /** The window's part of an edit that needs more than the document. */
 export type WindowPorts = {
   /**
-   * What the window does for edits of a photo (engine-director's flows):
+   * What the window does for edits of a photo (doc's flows):
    * combining outlines with paper.js, a font's letters, drawing a bake or
    * an area in the render worker. Drawing works on the document the caller
    * sees (with what it proposed); nothing about the photo changes yet.

@@ -1,4 +1,4 @@
-import { type Making, makingAssets, stepAssets } from '@photo/engine-director';
+import { type Making, makingAssets, stepAssets } from '@photo/doc';
 import type { DocumentPlace } from '@photo/platform';
 
 import { addAsset, assetBlob, setAssetOrigin } from '../model/assets';

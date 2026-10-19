@@ -1,4 +1,4 @@
-import { DOCUMENT_VERSION, readDocument } from '@photo/engine-director';
+import { DOCUMENT_VERSION, readDocument } from '@photo/doc';
 import { describe, expect, it } from 'vitest';
 
 import { workAssets, workRefs } from '../../src/entities/work/lib/assets';

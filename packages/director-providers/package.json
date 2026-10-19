@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "sideEffects": false,
-  "description": "What the Director serves: the document (open photos, their layers, the tool catalogue and recipes as tools, and every edit of @photo/engine-director) and rendering a photo to look at. Each provider takes what it needs from the window as a small Deps type.",
+  "description": "What the Director serves: the document (open photos, their layers, the tool catalogue and recipes as tools, and every edit of @photo/doc) and rendering a photo to look at. Each provider takes what it needs from the window as a small Deps type.",
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./testing/index.ts"
@@ -15,7 +15,7 @@
   "dependencies": {
     "@photo/director": "workspace:*",
     "@photo/engine": "workspace:*",
-    "@photo/engine-director": "workspace:*",
+    "@photo/doc": "workspace:*",
     "@photo/engine-tools": "workspace:*",
     "zod": "4.6.5"
   },

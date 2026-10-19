@@ -9,7 +9,7 @@ import {
   savedDocument,
   savedMaking,
   stepAssets,
-} from '@photo/engine-director';
+} from '@photo/doc';
 import { extensionFor } from '../../../shared/lib/format';
 import { createZip, readZip } from '../../../shared/lib/zip';
 
@@ -23,7 +23,7 @@ import { createZip, readZip } from '../../../shared/lib/zip';
  * moment's document), optional, so files without it read as before.
  * Files are stored, not compressed: the pictures are compressed already.
  * The manifest's `version` is the file's layout; the document inside keeps
- * its own (engine-director's DOCUMENT_VERSION), and each is migrated on
+ * its own (doc's DOCUMENT_VERSION), and each is migrated on
  * reading.
  */
 

@@ -1,4 +1,4 @@
-import type { Making } from '@photo/engine-director';
+import type { Making } from '@photo/doc';
 
 /**
  * The moment a layer came in: the first whose document has the step, or one

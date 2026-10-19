@@ -1,14 +1,7 @@
 // Mirror, slant, perspective, warp and liquify as tools: the edits of
-// @photo/engine-director's distort.ts, chained into one undo per call.
+// @photo/doc's distort.ts, chained into one undo per call.
 
 import { type Tool, type ToolContext, tool } from '@photo/director';
-import {
-  LIQUIFY_MODES,
-  materialize,
-  type Stroke,
-  WARP_STYLES,
-  warpStyle,
-} from '@photo/engine';
 import {
   addLayer,
   addLiquifyStrokes,
@@ -20,7 +13,14 @@ import {
   type PhotoDocument,
   skewSteps,
   warpStep,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import {
+  LIQUIFY_MODES,
+  materialize,
+  type Stroke,
+  WARP_STYLES,
+  warpStyle,
+} from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { z } from 'zod';
 

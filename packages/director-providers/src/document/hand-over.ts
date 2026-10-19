@@ -21,7 +21,7 @@ import {
   sameArea,
   sameSteps,
   settle,
-} from '@photo/engine-director';
+} from '@photo/doc';
 
 import type { Editing } from './deps';
 import { describeArea, describeDiff } from './describe';
@@ -105,7 +105,7 @@ export function editHelpers(deps: Editing): EditHelpers {
 }
 
 /**
- * What a flow of engine-director prepared (an edit that needed the window
+ * What a flow of doc prepared (an edit that needed the window
  * first), to hand over; throws its problem in the agent's words.
  */
 export function preparedOr<R>(

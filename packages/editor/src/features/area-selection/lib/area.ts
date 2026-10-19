@@ -1,4 +1,3 @@
-import type { AreaReport, AreaShape } from '@photo/engine';
 import {
   type AreaChange,
   areaJob,
@@ -12,7 +11,8 @@ import {
   maskFlow,
   releaseClip,
   selectArea as selectShape,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import type { AreaReport, AreaShape } from '@photo/engine';
 
 import {
   areaPixels,
@@ -26,7 +26,7 @@ import {
 /*
  * Area selections and clipping masks on the photos in the store: what a
  * screen calls (a marquee drag, a lasso, a click with the wand, a menu's
- * Fill or Delete). Each is a pure edit of @photo/engine-director; the ones
+ * Fill or Delete). Each is a pure edit of @photo/doc; the ones
  * that need pixels drawn first are its flows over this window's ports
  * (`photoPorts`), as the agent's tools are (editor-assistant).
  */

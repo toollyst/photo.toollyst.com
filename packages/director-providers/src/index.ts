@@ -1,7 +1,7 @@
 // @photo/director-providers: what the Director serves
 // (docs/ai-and-platform.md §5). The document (the open photos, their
 // layers, the tool catalogue and recipes to read, and every edit of
-// @photo/engine-director as a tool), rendering a photo to look at, the
+// @photo/doc as a tool), rendering a photo to look at, the
 // workspace (what the person sees), and a script that calls
 // them all at once with a lookup that describes them. Each is made from a
 // small Deps type the window fills in, so none knows the store, the render

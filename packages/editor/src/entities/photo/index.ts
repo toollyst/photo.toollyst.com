@@ -10,7 +10,7 @@ export {
   stepRows,
   stepZone,
   zoneSpans,
-} from '@photo/engine-director';
+} from '@photo/doc';
 export {
   type BakeOutcome,
   bakePhoto,

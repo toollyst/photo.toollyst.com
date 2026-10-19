@@ -1,5 +1,5 @@
 import type { ToolContext } from '@photo/director';
-import { BOARD_TOOL, type PhotoDocument } from '@photo/engine-director';
+import { BOARD_TOOL, type PhotoDocument } from '@photo/doc';
 import { z } from 'zod';
 
 import type { PhotoAccess, PhotoView } from './deps';

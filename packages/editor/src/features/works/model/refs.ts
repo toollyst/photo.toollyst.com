@@ -1,4 +1,4 @@
-import { stepAssets } from '@photo/engine-director';
+import { stepAssets } from '@photo/doc';
 
 import {
   assetOrigin,

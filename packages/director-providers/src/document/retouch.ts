@@ -1,9 +1,8 @@
 // Retouching for agents: clone, heal, remove, dodge and burn as a layer
-// that keeps its strokes (engine-director's `addRetouch`, `addStrokes`,
+// that keeps its strokes (doc's `addRetouch`, `addStrokes`,
 // `contentAwareFill`). Like every edit, worked out here and handed to the window.
 
 import { type Tool, tool } from '@photo/director';
-import type { FormValues, Stroke } from '@photo/engine';
 import {
   type AreaMask,
   addRetouch,
@@ -11,7 +10,8 @@ import {
   contentAwareFill,
   type PhotoDocument,
   type RetouchKind,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import type { FormValues, Stroke } from '@photo/engine';
 import { z } from 'zod';
 
 import { strokeInput } from '../schema';

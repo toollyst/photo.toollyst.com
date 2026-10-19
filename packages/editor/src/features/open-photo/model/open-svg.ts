@@ -1,5 +1,5 @@
+import { importSvgLayers } from '@photo/doc';
 import { readSvg, type Size, type SvgDrawing } from '@photo/engine';
-import { importSvgLayers } from '@photo/engine-director';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -17,7 +17,7 @@ import { openClearPhoto } from './clear-photo';
 /*
  * SVG files come in as layers, not as a picture: on a blank canvas the
  * drawing's size (Illustrator's Open), or on a photo already open (Place).
- * The engine reads the file (`readSvg`); engine-director makes the layers.
+ * The engine reads the file (`readSvg`); doc makes the layers.
  */
 
 /** An SVG file, by its type or its name. */

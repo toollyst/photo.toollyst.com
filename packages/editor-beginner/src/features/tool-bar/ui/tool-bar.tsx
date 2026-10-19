@@ -1,5 +1,6 @@
 'use client';
 
+import type { Step } from '@photo/doc';
 import {
   cn,
   freeWhereItWas,
@@ -10,7 +11,6 @@ import {
   useT,
 } from '@photo/editor';
 import type { Knobs } from '@photo/engine';
-import type { Step } from '@photo/engine-director';
 import { getTool } from '@photo/engine-tools';
 
 import { defineLayerBar } from '../../../shared/lib/layer-bars';

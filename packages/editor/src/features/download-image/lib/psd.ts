@@ -1,18 +1,18 @@
-import { type BakeReport, renderEngine, type Size } from '@photo/engine';
 import {
   blendToPsd,
   type PsdLayer,
   type PsdPixels,
   psdExportPlan,
   styleToPsd,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import { type BakeReport, renderEngine, type Size } from '@photo/engine';
 
 import { layerFrame, usePhotoStore } from '../../../entities/photo';
 import { loadAgPsd } from '../../../shared/lib/ag-psd';
 import { stripExtension } from '../../../shared/lib/format';
 
 /*
- * A photo as a Photoshop file (F4a): engine-director plans each layer
+ * A photo as a Photoshop file (F4a): doc plans each layer
  * (`psdExportPlan`), the render worker draws each one alone and cut to what
  * it drew (the `bake` request, as merging layers does), and ag-psd, loaded
  * from the CDN, writes them with how each mixes, its layer effects and the

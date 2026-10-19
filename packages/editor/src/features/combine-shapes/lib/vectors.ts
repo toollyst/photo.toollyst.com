@@ -1,11 +1,11 @@
-import type { OutlineProblem, PathEnd } from '@photo/engine';
 import {
   editPathPoints,
   joinPaths,
   type PathPointEdit,
   textStepProps,
   toPathFlow,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import type { OutlineProblem, PathEnd } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -20,7 +20,7 @@ import { translate } from '../../../shared/i18n';
 /*
  * Text into shapes and a path's points, for the screens that will offer
  * them (no button or key here yet) and the agent's tools: the window's part
- * is loading the font's files; the edits are engine-director's.
+ * is loading the font's files; the edits are doc's.
  */
 
 /** The selected step, when it draws text that can become shapes. */

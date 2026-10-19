@@ -37,7 +37,7 @@ import { parseXml, textOf, type XmlElement } from './xml';
  * transforms flattened into them, each with the outline of the clip path
  * it is drawn within. What it can't make (masks, filters, patterns, text
  * on a path …) is named in `skipped`. Pure: the
- * editor turns a drawing into layers (engine-director `importSvgLayers`).
+ * editor turns a drawing into layers (doc `importSvgLayers`).
  */
 
 /**

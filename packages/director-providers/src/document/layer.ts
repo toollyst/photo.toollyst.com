@@ -1,7 +1,7 @@
 // What the Layers window does to one step or group besides hiding,
 // removing and moving: lock, duplicate, ungroup, rename, strength, and the
 // ones that need the window first (to_path, merge, rasterize, stamp: the
-// flows of engine-director over the window's ports).
+// flows of doc over the window's ports).
 
 import { type JsonObject, type Tool, tool } from '@photo/director';
 import {
@@ -14,7 +14,7 @@ import {
   toggleLock,
   toPathFlow,
   ungroup,
-} from '@photo/engine-director';
+} from '@photo/doc';
 import { z } from 'zod';
 
 import type { Editing, WindowPorts } from './deps';

@@ -1,10 +1,10 @@
-import { groupSpan, type StepRow } from '@photo/engine-director';
+import { groupSpan, type StepRow } from '@photo/doc';
 import type { ImageAsset } from '../../../shared/lib/image';
 
 import type { Frame, Photo, PhotoNode, PhotoResults } from './types';
 
 // The frames and files a photo's results give. Reading the document itself
-// (rows, groups, zones, what is selected) is @photo/engine-director's.
+// (rows, groups, zones, what is selected) is @photo/doc's.
 
 const sourceFrame = (photo: Photo): Frame => ({
   key: 'source',

@@ -4,6 +4,7 @@
 // adds to @photo/engine-tools or the engine shows in both by itself.
 
 import type { JsonObject } from '@photo/director';
+import { photoFields, stepsAreHeavy } from '@photo/doc';
 import {
   type AnyTool,
   defaultValues,
@@ -14,7 +15,6 @@ import {
   type PresetStep,
   TOOL_CATEGORIES,
 } from '@photo/engine';
-import { photoFields, stepsAreHeavy } from '@photo/engine-director';
 import {
   layerMenu,
   layerPresets,

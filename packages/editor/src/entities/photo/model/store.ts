@@ -1,9 +1,3 @@
-import type {
-  DocumentReport,
-  FormValues,
-  Knobs,
-  PresetStep,
-} from '@photo/engine';
 import {
   addBoard,
   appendTool,
@@ -38,7 +32,13 @@ import {
   ungroup,
   updateStepValues,
   validSelection,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import type {
+  DocumentReport,
+  FormValues,
+  Knobs,
+  PresetStep,
+} from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '../../../shared/lib/image';
@@ -102,7 +102,7 @@ type PhotoState = {
 type PhotoActions = {
   /**
    * Applies an edit of the photo's document (an `Edit` from
-   * `@photo/engine-director`), worked out from the photo as it is now and the
+   * `@photo/doc`), worked out from the photo as it is now and the
    * other open photos: settles it, records it for undo and recalculates.
    * Returns the edit's result; undefined when there was nothing to do. The
    * actions below are edits by name.
@@ -149,7 +149,7 @@ type PhotoActions = {
    * the end). One undo removes them all. Unknown tools are skipped. A Quick
    * group (`group.quick`) replaces the photo's last one, in its place, or goes
    * last, and leaves the output selected. `under` puts them right on the
-   * photo, under every layer (engine-director's `applySteps`).
+   * photo, under every layer (doc's `applySteps`).
    */
   applySteps: (
     photoId: string,
@@ -333,7 +333,7 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
     get().order.filter((id) => id !== photoId);
 
   /**
-   * Applies an edit (engine-director) to a photo: settles it, records it for
+   * Applies an edit (doc) to a photo: settles it, records it for
    * undo and recalculates. Returns the edit's result; undefined when there
    * was nothing to do.
    */

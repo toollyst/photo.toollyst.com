@@ -1,11 +1,11 @@
-import type { PathOp } from '@photo/engine';
 import {
   combineFlow,
   convertToPath,
   type Flow,
   isShapeStep,
   shapeOutlines,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import type { PathOp } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {

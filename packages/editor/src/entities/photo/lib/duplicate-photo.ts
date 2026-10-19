@@ -1,4 +1,4 @@
-import { copySteps } from '@photo/engine-director';
+import { copySteps } from '@photo/doc';
 
 import { photoOrigin, setPhotoOrigin } from '../model/origins';
 import { usePhotoStore } from '../model/store';

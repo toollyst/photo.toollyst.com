@@ -1,4 +1,10 @@
 import {
+  type GroupTransform,
+  type PhotoDocument,
+  placedBox,
+  transformSteps,
+} from '@photo/doc';
+import {
   boxToImage,
   fitAspect,
   layerKindOf,
@@ -10,12 +16,6 @@ import {
   type Placement,
   valuesOf,
 } from '@photo/engine';
-import {
-  type GroupTransform,
-  type PhotoDocument,
-  placedBox,
-  transformSteps,
-} from '@photo/engine-director';
 import { getTool } from '@photo/engine-tools';
 import { useRef, useState } from 'react';
 

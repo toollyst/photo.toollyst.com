@@ -1,4 +1,4 @@
-import type { Making } from '@photo/engine-director';
+import type { Making } from '@photo/doc';
 
 import type { HistoryEntry } from '../../../entities/photo';
 

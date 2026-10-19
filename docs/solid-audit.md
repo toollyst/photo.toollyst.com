@@ -8,7 +8,7 @@ done, mark it here.
 ## Duplication
 
 - **A. A path into a path layer, six times** (measure `pathExtent`, a minimum
-  box, `pathInto`, a placement): engine-director `paths.ts:203-232` (`THIN`
+  box, `pathInto`, a placement): doc `paths.ts:203-232` (`THIN`
   :194), `area.ts:469-489` (own `THIN` :453), `text-path.ts:78`
   (`turnedPlacement`, `MIN_SIDE` :71), `svg-import.ts:148-158` (`MIN_SIDE`
   :29), `path-points.ts:137-165` (`refit`), editor
@@ -22,7 +22,7 @@ done, mark it here.
 - **D. Bounds of a turned box, four times**: only `transform.ts:36`
   `turnedBounds` (via `placementBounds`) knows skew, corners and warp;
   `layout.ts:93` and director-providers `check/provider.ts:103` use rotation
-  only. Two `placedItems`: engine-director `layout.ts:37` and editor
+  only. Two `placedItems`: doc `layout.ts:37` and editor
   `canvas-handles/lib/placed-items.ts` (`drawnPlacement`, which fits the box to
   the drawn picture or text: `check` measures the stored box instead).
 - **E. "Draw one layer alone" jobs, three times**: `jobs.ts:76` `clipJobs`,
@@ -56,7 +56,7 @@ done, mark it here.
   samples-gallery.tsx:39` = `editor-quick/…/recipes.ts:80`, and
   `describe.ts:42`; `layers/refs.ts:7` `isHeavyLayer` sees only the layer's
   own mask.
-- **L. Test fixtures**: `const EMPTY: PhotoDocument` in 13 engine-director
+- **L. Test fixtures**: `const EMPTY: PhotoDocument` in 13 doc
   tests, `add()`/`tools()` in 6; `connect()` redeclared in director-providers
   `run.test.ts:27`, `providers.test.ts:39`, `inventory.test.ts:88` although
   `test/connect.ts` exists.
@@ -90,19 +90,19 @@ loadPaper(), …)` in both editor `area.ts:115` and `combine.ts:25`).
 Orchestration (document → port → pure edit) is written in the editor and in
 MCP (`to_path`: `write.ts:691-724` and editor `combine-shapes/lib/
 vectors.ts:31-119`, `combine.ts:42`). `chained` (`distort.ts:49`) is a pure
-edit combinator outside engine-director.
+edit combinator outside doc.
 
 ## Plan
 
 | # | What | Files | Guards | After |
 | --- | --- | --- | --- | --- |
-| C | **Done** (see "C, done" below). engine-director core: `mapPath` in `core/vector-path.ts`; one `placePath(path, frame, turn?)` → `{ path, placement }` for A1–A6; `withoutSteps(ids)` dropping emptied boards; one step-replace helper; `mixValues` from `COMMON_PIXEL_PROPS` + `MASK_PROPS`; `aloneJobs(doc, id, { unmixed })` in `jobs.ts` for E; export `maskValues`, `contentAwareFill` and `fillArea` take `AreaMask` (drop `FillArea`); `chained` into `edit.ts`; `layout.ts` uses `turnedBounds`; one `stepsAreHeavy` walking clips; shared test fixtures | engine-director src and tests, engine `core/vector-path.ts`, `layers/refs.ts`, editor `add-layer/lib/draw.ts`, the `isHeavy` call sites | engine-director Vitest; director-providers inventory/tokens; e2e quick/samples | — |
+| C | **Done** (see "C, done" below). doc core: `mapPath` in `core/vector-path.ts`; one `placePath(path, frame, turn?)` → `{ path, placement }` for A1–A6; `withoutSteps(ids)` dropping emptied boards; one step-replace helper; `mixValues` from `COMMON_PIXEL_PROPS` + `MASK_PROPS`; `aloneJobs(doc, id, { unmixed })` in `jobs.ts` for E; export `maskValues`, `contentAwareFill` and `fillArea` take `AreaMask` (drop `FillArea`); `chained` into `edit.ts`; `layout.ts` uses `turnedBounds`; one `stepsAreHeavy` walking clips; shared test fixtures | doc src and tests, engine `core/vector-path.ts`, `layers/refs.ts`, editor `add-layer/lib/draw.ts`, the `isHeavy` call sites | doc Vitest; director-providers inventory/tokens; e2e quick/samples | — |
 | B | **Done** (the export loop is `render/export/vector-file.ts`: `writeVectorFile` + a `VectorWriter`; `drawOnClear` in `pipeline.ts`, `cropToDrawn` in `drawn.ts`, `fillBox`/`softenAndInvert` in `mask.ts`). Split the worker: `render/cache.ts` (pins, trim using `jobRefs`), `render/pipeline.ts` (`compose`, `computeBoard`, `drawOnClear`), `render/export/{svg,pdf,tiles}.ts`, `render/bake.ts`; one `cropToDrawn()`; shared mask shapes for `mask.ts` and `area.ts` | engine `src/render/*` only | engine render/svg tests; e2e bake, svg, areas | — |
 | A ✅ | Done: `core/affine.ts` (`Affine`, `multiplyAffine`, `applyAffine`/`affinePoint`, `invertAffine`, translate/rotate/scale/skew, `decomposeAffine`) replaced `Matrix` in `svg/import` and the copy in `placement.ts` (which re-exports the three `vector-path.ts` reads); `core/paint-geometry.ts` (`fillOf`, `gradientLine`, `dashPattern`) feeds `layers/paint.ts` and `svg/vectors.ts`, with a radial fill; SVG import keeps clip paths (vector masks) and radial gradients | engine `core/placement.ts`, `svg/import/*`, `layers/paint.ts`, `svg/vectors.ts` (not `core/vector-path.ts`) | engine svg and placement tests | — |
-| D | **Done** (see "D, done" below). MCP seam: one edit-and-diff helper; strokes via `propInput`; write.ts split by concern; `DocumentDeps` split; `check` on `turnedBounds` and one `placedItems`; one catalogue view for JSON and help; window ports implemented once with async orchestrators in engine-director for editor and MCP; `arrange` (grid, circle, center) as a tool | director-providers, `testing/index.ts`, editor-assistant `model/director.ts`, editor `area-selection`, `combine-shapes`, `canvas-handles/lib/placed-items.ts`, engine-director | director-providers tests; e2e agent | C |
-| F | **Done** (see "F, done" below). Capabilities on `LayerSpec` (`vector`, `picture`, `content`, `retouch`) replacing the kind lists and chains | `layers/define.ts`, kind specs, `svg/*`, engine-director | svg tests, engine-director, locale-ko | A, C |
+| D | **Done** (see "D, done" below). MCP seam: one edit-and-diff helper; strokes via `propInput`; write.ts split by concern; `DocumentDeps` split; `check` on `turnedBounds` and one `placedItems`; one catalogue view for JSON and help; window ports implemented once with async orchestrators in doc for editor and MCP; `arrange` (grid, circle, center) as a tool | director-providers, `testing/index.ts`, editor-assistant `model/director.ts`, editor `area-selection`, `combine-shapes`, `canvas-handles/lib/placed-items.ts`, doc | director-providers tests; e2e agent | C |
+| F | **Done** (see "F, done" below). Capabilities on `LayerSpec` (`vector`, `picture`, `content`, `retouch`) replacing the kind lists and chains | `layers/define.ts`, kind specs, `svg/*`, doc | svg tests, doc, locale-ko | A, C |
 | F4b | **Done** (see "F4b, done" below). Vector PDF: a `VectorWriter` over `vectorPlan` (done in F) whose `vectors` writes each `DrawnPart`'s marks, `PdfPathWriter implements VectorTracer`, B's export loop and `cropToDrawn`, A's paint geometry | engine | engine tests; e2e | A, B, F |
-| F4a | **Done** (2026-10-08). PSD import/export with ag-psd 31.0.2 from jsDelivr. Import: engine-director `psd-import.ts` (`psdPixels` → the window's assets → `psdLayers` → `importPsdLayers`, one `Edit` like `importSvgLayers`), boards per top-level layer, `bitmapStep`, `pointTextValues` (shared with SVG import), masks by `maskValues` (`pixels`, `path`) and clips as `mask: 'layer'`, mixes as `mixValues`' keys; `openClearPhoto` shared with SVG. Export: `psdExportPlan` (boards by `aloneJobs`, adjustments as the picture up to them) drawn by the worker's existing `bake` request (`drawOnClear` + `cropToDrawn`, no new worker request), written on the main thread in `download-image/lib/psd.ts`; `exportedFile(…, 'psd')`. director-providers untouched: `format: "psd"` and `.psd` in `open_image` are the integrator's one-liners | engine-director, editor | `test/psd.test.ts` (with ag-psd's own writer/reader); e2e `psd.spec.ts` | B, C |
+| F4a | **Done** (2026-10-08). PSD import/export with ag-psd 31.0.2 from jsDelivr. Import: doc `psd-import.ts` (`psdPixels` → the window's assets → `psdLayers` → `importPsdLayers`, one `Edit` like `importSvgLayers`), boards per top-level layer, `bitmapStep`, `pointTextValues` (shared with SVG import), masks by `maskValues` (`pixels`, `path`) and clips as `mask: 'layer'`, mixes as `mixValues`' keys; `openClearPhoto` shared with SVG. Export: `psdExportPlan` (boards by `aloneJobs`, adjustments as the picture up to them) drawn by the worker's existing `bake` request (`drawOnClear` + `cropToDrawn`, no new worker request), written on the main thread in `download-image/lib/psd.ts`; `exportedFile(…, 'psd')`. director-providers untouched: `format: "psd"` and `.psd` in `open_image` are the integrator's one-liners | doc, editor | `test/psd.test.ts` (with ag-psd's own writer/reader); e2e `psd.spec.ts` | B, C |
 
 Gaps that fall out: board bent like a picture (F + B; left in F, see below), SVG import radial
 gradients and clip paths (done in A; its point mapping now uses C's
@@ -117,7 +117,7 @@ What each shared piece replaced (B, A, F, E, G, K, L and part of D above):
   `pathInto`, `area.ts`, `paths.ts`, `path-points.ts` (three), and
   `svg-import.ts`.
 - **A**: `placePath(path, frame, turn?)` and `turnedPlacement` in
-  engine-director `place.ts` with one `MIN_SIDE` (clampPlacement's 1%):
+  doc `place.ts` with one `MIN_SIDE` (clampPlacement's 1%):
   Combine shapes, text to shapes, SVG import, `refit`, `fillArea` and the
   editor's `drawPath` (frame 1 × 1). The old `THIN` (0.2%) boxes were
   clamped to 1% from their top edge, which moved flat paths; they now grow
@@ -138,7 +138,7 @@ What each shared piece replaced (B, A, F, E, G, K, L and part of D above):
 - **K**: `isHeavyJob` and `stepsAreHeavy(steps, groups?)` in `jobs.ts` walk
   the jobs with their clips and leave out hidden ones; Samples, Quick and
   `describe.ts` `isHeavyTool` use it (the editor re-exports it).
-- **L**: `packages/engine-director/test/fixtures.ts` (`EMPTY`, `after`,
+- **L**: `packages/doc/test/fixtures.ts` (`EMPTY`, `after`,
   `layered`, `add`, `tools`).
 
 Left, and why:
@@ -174,7 +174,7 @@ What a kind can do is on its spec (`layers/define.ts`); code asks the spec:
 - Flags `picture`, `content`, `retouch`, looked up by `layerIs`,
   `kindsWith` and the type `KindWith<F>` (defineLayer keeps declared
   types): replaced `PICTURE_KINDS` (`distort.ts`, editor `step-handles.ts`),
-  `CONTENT` (engine-director `layers.ts`; the audit said engine-tools) and
+  `CONTENT` (doc `layers.ts`; the audit said engine-tools) and
   `RETOUCH_KINDS`/`RetouchKind` (now derived, still exported).
 - `drawsVectors` vs `fill`: kinds with an `outline` (shape, path). A fill
   stays a vector in the file, but alone it is a tint and the file would be
@@ -186,7 +186,7 @@ What a kind can do is on its spec (`layers/define.ts`); code asks the spec:
   `VectorWriter.vectors(part: DrawnPart, image)` only writes marks and is
   no longer async or nullable (the loop falls back to a picture).
 - Tests: engine `test/layers/capabilities.test.ts` registers a kind and
-  engine-director `test/capabilities.test.ts` patches specs, showing each
+  doc `test/capabilities.test.ts` patches specs, showing each
   capability alone switches it on.
 
 Left, and why:
@@ -227,7 +227,7 @@ Dependencies section), and the agent-turn work beside it (C2):
   tools takes its part. render, check, workspace and files take
   `PhotoAccess`. The four window methods (`combinePaths`, `outlineText`,
   `bake`, `areaMask`) became `ports(context, photoId)`.
-- **Window orchestration once**: engine-director `flows.ts`: `PhotoPorts`
+- **Window orchestration once**: doc `flows.ts`: `PhotoPorts`
   (`frame`, `combine`, `outlineText`, `bake`, `maskAsset`; it replaced
   `AreaTools`) and `combineFlow`, `toPathFlow`, `bakeFlow`, `maskFlow`,
   `fillFlow`, `eraseFlow`, `copyFlow`, each giving `Prepared` (`make` of
@@ -243,7 +243,7 @@ Dependencies section), and the agent-turn work beside it (C2):
   `elementGroups`, `engineLayers`, `readyMadeLayers`, `recipeEntries`,
   `toolDetail`, `MODEL_NOTE`) feeds `list_tools`/`get_tool`/`list_recipes`
   and `help`.
-- **Bounds**: engine-director `drawnPlacement`/`drawnAspect` (moved from
+- **Bounds**: doc `drawnPlacement`/`drawnAspect` (moved from
   the editor's canvas handles, which now call it) fit a box to the picture
   an image draws whole or to measured text; `placedItems(doc, frame,
   pictureAspect?)` uses it, so `check`, render's `region` and the canvas

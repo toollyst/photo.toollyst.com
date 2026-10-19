@@ -1,4 +1,4 @@
-import type { Making, PhotoDocument } from '@photo/engine-director';
+import type { Making, PhotoDocument } from '@photo/doc';
 import { describe, expect, it, vi } from 'vitest';
 import type { Photo } from '../../src/entities/photo/model/types';
 

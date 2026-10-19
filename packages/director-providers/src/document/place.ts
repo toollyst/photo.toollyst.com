@@ -8,7 +8,7 @@ import {
   arrangeSteps,
   placedBounds,
   transformSteps,
-} from '@photo/engine-director';
+} from '@photo/doc';
 import { z } from 'zod';
 
 import type { Editing } from './deps';

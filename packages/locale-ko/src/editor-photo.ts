@@ -98,7 +98,7 @@ export const editorPhoto: Messages = {
   'mixed styles within one text (the first style is kept)':
     '한 글자 안의 여러 스타일(첫 스타일만 남김)',
   'other kinds of elements': '그 밖의 요소',
-  // Photoshop files (.psd) come in as layers (engine-director psdLayers says what it leaves out).
+  // Photoshop files (.psd) come in as layers (doc psdLayers says what it leaves out).
   'It is not a Photoshop file, or it is damaged.':
     '포토샵 파일이 아니거나 손상되었습니다.',
   'Opening Photoshop files needs a connection the first time. Check your connection and try again.':

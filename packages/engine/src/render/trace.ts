@@ -15,7 +15,7 @@ import type { PhotoState, Work } from './state';
  * Worker only. Image Trace (the `trace` request): the picture a trace looks
  * at (what shows, or one layer alone), drawn on a copy at most TRACE_SIDE
  * long, traced by VTracer into an SVG file's text. The editor reads it as
- * layers (engine-director `traceFlow`).
+ * layers (doc `traceFlow`).
  */
 
 /** The picture traced into an SVG file's text, in pixels of the copy traced. */

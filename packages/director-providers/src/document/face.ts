@@ -12,7 +12,6 @@ import {
   type ToolResult,
   tool,
 } from '@photo/director';
-import { type FaceChange, faceChange } from '@photo/engine';
 import {
   changedSettings,
   FACE_SETTINGS,
@@ -23,7 +22,8 @@ import {
   type IdPhotoMade,
   idPhotoFlow,
   orderFaces,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import { type FaceChange, faceChange } from '@photo/engine';
 import {
   ID_PHOTO_SPECS,
   type IdPhotoSpec,

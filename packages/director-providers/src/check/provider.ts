@@ -2,7 +2,7 @@
 // numbers. What a look at the picture would find (text out of its box or
 // off the canvas, things on top of text, text hard to read, crowded edges,
 // the main colors and tones) said in a few hundred bytes instead of an
-// image. Geometry comes from @photo/engine-director; the pixels from a
+// image. Geometry comes from @photo/doc; the pixels from a
 // small render by the window.
 
 import {
@@ -12,7 +12,6 @@ import {
   type ToolContext,
   tool,
 } from '@photo/director';
-import { plainText, type Size, valuesOf } from '@photo/engine';
 import {
   type LayoutFinding,
   layoutFindings,
@@ -20,7 +19,8 @@ import {
   type PlacedItem,
   placedItems,
   turnedBounds,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import { plainText, type Size, valuesOf } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { z } from 'zod';
 

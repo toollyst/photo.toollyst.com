@@ -1,5 +1,5 @@
+import { isStepOn, stepZone } from '@photo/doc';
 import type { FrameKey, Size } from '@photo/engine';
-import { isStepOn, stepZone } from '@photo/engine-director';
 
 import { inputAt } from '../model/selectors';
 import { usePhotoStore } from '../model/store';

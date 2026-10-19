@@ -3,7 +3,7 @@ import {
   type Traced,
   type TraceRequest,
   traceFlow,
-} from '@photo/engine-director';
+} from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
 import { commitFlow, photoPorts, usePhotoStore } from '../../../entities/photo';

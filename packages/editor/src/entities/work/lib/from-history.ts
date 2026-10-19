@@ -1,8 +1,4 @@
-import {
-  readDocument,
-  type SavedDocument,
-  savedDocument,
-} from '@photo/engine-director';
+import { readDocument, type SavedDocument, savedDocument } from '@photo/doc';
 
 import { WORK_VERSION, type WorkRecord } from '../model/types';
 

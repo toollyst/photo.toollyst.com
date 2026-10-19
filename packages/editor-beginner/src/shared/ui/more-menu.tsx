@@ -1,5 +1,6 @@
 'use client';
 
+import { type Alignment, alignSteps, placedBox, type Step } from '@photo/doc';
 import {
   cn,
   LAYER_KEYS,
@@ -10,12 +11,6 @@ import {
   usePhotoStore,
   useT,
 } from '@photo/editor';
-import {
-  type Alignment,
-  alignSteps,
-  placedBox,
-  type Step,
-} from '@photo/engine-director';
 import { Button } from '@photo/ui/components/button';
 import {
   DropdownMenu,

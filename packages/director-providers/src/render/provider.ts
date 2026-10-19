@@ -4,7 +4,6 @@
 // wrong. This is the one place pixels leave the editor.
 
 import { type Provider, type ToolContext, tool } from '@photo/director';
-import type { Rect, Size } from '@photo/engine';
 import {
   inGroup,
   type PhotoDocument,
@@ -12,7 +11,8 @@ import {
   placedItems,
   turnedBounds,
   unionOf,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import type { Rect, Size } from '@photo/engine';
 import { z } from 'zod';
 
 import type { PhotoAccess } from '../document/deps';

@@ -1,8 +1,8 @@
 'use client';
 
+import { ownStep, type Step } from '@photo/doc';
 import { cn, msg, type Photo, usePhotoStore, useT } from '@photo/editor';
 import { valuesOf } from '@photo/engine';
-import { ownStep, type Step } from '@photo/engine-director';
 import { getTool } from '@photo/engine-tools';
 
 import { PHOTO_TOOLS, setTurnProp } from '../../../shared/lib/photo-tools';

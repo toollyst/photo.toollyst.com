@@ -1,5 +1,5 @@
+import { transformSteps } from '@photo/doc';
 import type { Placement } from '@photo/engine';
-import { transformSteps } from '@photo/engine-director';
 import { useEffect } from 'react';
 
 import { type Photo, usePhotoStore } from '../../../entities/photo';

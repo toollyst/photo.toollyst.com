@@ -1,4 +1,4 @@
-import { type FaceSettings, type Flow, faceFlow } from '@photo/engine-director';
+import { type FaceSettings, type Flow, faceFlow } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
 import { commitFlow, photoPorts, usePhotoStore } from '../../../entities/photo';

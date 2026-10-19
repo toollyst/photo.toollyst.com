@@ -1,4 +1,4 @@
-import { savedDocument, stepAssets } from '@photo/engine-director';
+import { savedDocument, stepAssets } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
 import {

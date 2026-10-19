@@ -1,15 +1,15 @@
-import type { Size } from '@photo/engine';
 import {
   eightBit,
   maskAlpha,
   type PsdFile,
   type PsdPicture,
   type PsdPixels,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import type { Size } from '@photo/engine';
 
 /*
  * The pixels of a Photoshop file as PNG files, for the assets its layers
- * draw (see engine-director `psdPixels`).
+ * draw (see doc `psdPixels`).
  */
 
 /** Bytes drawn at `at` on a clear picture `size`, after `background` (alpha 0–255) everywhere. */

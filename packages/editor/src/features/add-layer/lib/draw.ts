@@ -1,3 +1,4 @@
+import { extendPath, placePath } from '@photo/doc';
 import {
   getLayerSpec,
   type PathEnd,
@@ -7,7 +8,6 @@ import {
   type Stroke,
   valuesOf,
 } from '@photo/engine';
-import { extendPath, placePath } from '@photo/engine-director';
 import { getTool } from '@photo/engine-tools';
 import { type Photo, usePhotoStore } from '../../../entities/photo';
 import { msg } from '../../../shared/i18n';

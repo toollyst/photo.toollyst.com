@@ -1,8 +1,4 @@
-import {
-  BOARD_TOOL,
-  DOCUMENT_VERSION,
-  type PhotoDocument,
-} from '@photo/engine-director';
+import { BOARD_TOOL, DOCUMENT_VERSION, type PhotoDocument } from '@photo/doc';
 import { describe, expect, it } from 'vitest';
 
 import {

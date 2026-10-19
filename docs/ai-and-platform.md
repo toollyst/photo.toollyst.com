@@ -24,7 +24,7 @@ photo.toollyst.com을 video.toollyst.com(`../video.toollyst.com`)과 같은 구�
 ## 2. photo가 video와 다른 점
 
 - **툴 카탈로그가 곧 MCP 도구입니다.** 모든 툴(`defineTool`), 수동 레이어(`layer:<kind>`), 프리셋이 `prop.*` 스키마로 정의되어 있어서, 스키마를 JSON Schema로 바꾸면 도구가 저절로 생깁니다(video A19가 같은 일을 `engine-tools`에 함).
-- **Command 층이 없습니다.** 편집은 zustand 스토어 액션(`insertStep`, `updateStepValues`, `applySteps` …)이고 로직이 `change()` 안에 있습니다. 이 로직을 순수 함수(`engine-director`)로 빼는 일이 구조 정리(S4)와 AI(A1)에 함께 필요합니다.
+- **Command 층이 없습니다.** 편집은 zustand 스토어 액션(`insertStep`, `updateStepValues`, `applySteps` …)이고 로직이 `change()` 안에 있습니다. 이 로직을 순수 함수(`doc`)로 빼는 일이 구조 정리(S4)와 AI(A1)에 함께 필요합니다.
 - **Propose 모드의 부품이 거의 있습니다.** 고스트는 `renderSteps`(Samples, Quick 레시피 카드), Accept는 `applySteps`(Undo 한 번).
 - **브라우저 창이 하나입니다.** 멀티 윈도우, SharedWorker, 프로젝트 디렉터리가 없어서 video의 `documents*`, `backend*`, `WindowManager`, `windows`·`files` provider는 가져오지 않습니다. 단위는 워크스페이스의 **창(패널)**입니다: Photos, Layers, Canvas, Tools, Properties, Quick, Samples.
 - **모바일 우선입니다.** 패널은 폰의 `mobile-nav` 탭으로도 보여야 하므로, 패널 레지스트리가 데스크톱 배치와 폰 탭을 함께 정합니다.
@@ -41,7 +41,7 @@ apps/
 packages/
   engine                  렌더 엔진: 속성 스키마, 레이어, 렌더 워커 (지금 그대로)
   engine-tools            툴 신청서, 프리셋, 준비된 레이어 (지금 @photo/tools)
-  engine-director         읽기·편집 순수 함수. 사람의 UI와 AI가 같이 씀 (스토어 로직을 옮김)
+  doc         읽기·편집 순수 함수. 사람의 UI와 AI가 같이 씀 (스토어 로직을 옮김)
   director                MCP 기계                          ┐
   director-http           localhost MCP + 페어링 토큰        │ photo의 패키지 (video의 것을 출발점으로 쓸 수 있음)
   assistant, assistant-*  [나중] 에이전트 루프, AiPort 구현  ┘
@@ -71,10 +71,10 @@ packages/
 | --- | --- | --- |
 | engine | `engine` | 없음 |
 | | `engine-tools` | engine |
-| | `engine-director` | engine, engine-tools |
+| | `doc` | engine, engine-tools |
 | director | `director` | 없음(zod) |
 | | `director-http` | director |
-| | `director-providers` | director, engine-director, engine, engine-tools |
+| | `director-providers` | director, doc, engine, engine-tools |
 | assistant | `assistant`, `assistant-*` (나중) | director |
 | platform | `platform` | 없음 |
 | | `platform-web`, `platform-desktop`, `platform-memory` | platform |
@@ -114,7 +114,7 @@ packages/
 | `pages/workspace`, `widgets/app-header`, `editor-tabs`, `status-bar`, `mobile-nav` | — | 셸 | `editor` (셸) |
 | `widgets/command-palette`, `features/command-palette`, `shortcuts-help` | 645 | 셸 | `editor` (레지스트리에서 항목을 받음) |
 | `features/workspace-layout`, `app-view`, `theme-toggle`, `guided-tour`, `send-feedback`, `undo-redo` | 1,078 | 셸 | `editor` |
-| `entities/photo` | 2,380 | 전부 | 로직은 `engine-director`, 상태와 커밋·알림은 `editor` |
+| `entities/photo` | 2,380 | 전부 | 로직은 `doc`, 상태와 커밋·알림은 `editor` |
 | `features/open-photo`, `edit-steps`, `add-layer`, `presets`, `download-image`, `photo-history` | 3,536 | 여러 패널 | `editor` |
 | `features/canvas-handles`, `compare-view` | 2,304 | Canvas, Quick, Properties | `editor` (무대와 핸들 바탕) |
 | `features/step-form` | 1,719 | Quick, Properties | 컨트롤은 `ui-fields`, 사진 상태를 쓰는 폼은 `editor` |
@@ -128,7 +128,7 @@ packages/
 
 1. **패널 레지스트리와 셸**: `pages/workspace`가 모든 패널을 직접 엮는 것을 `definePanel` 레지스트리로 바꿉니다. 데스크톱 배치와 폰 탭, 확장 자리(광고, 제안 바, 나중의 AI 패널)를 셸이 정합니다.
 2. **⌘K와 단축키를 레지스트리로**: 명령 팔레트와 `shortcuts-help`가 모든 기능을 import하는 대신, 패널과 기능이 명령·단축키를 등록합니다.
-3. **편집 로직을 `engine-director`로**: 스토어의 `change()` 안 로직과 UI에 흩어진 단계 편집을 `(photos, input) → Edit { label, 바뀐 사진들, changed, result }` 순수 함수로 옮깁니다. 스토어는 커밋하고 알리는 얇은 층이 됩니다. 모델 파일이 토스트를 직접 부르지 않게 합니다(AI가 같은 함수를 다시 쓸 수 있게). Vitest 단위 테스트를 같이 둡니다.
+3. **편집 로직을 `doc`로**: 스토어의 `change()` 안 로직과 UI에 흩어진 단계 편집을 `(photos, input) → Edit { label, 바뀐 사진들, changed, result }` 순수 함수로 옮깁니다. 스토어는 커밋하고 알리는 얇은 층이 됩니다. 모델 파일이 토스트를 직접 부르지 않게 합니다(AI가 같은 함수를 다시 쓸 수 있게). Vitest 단위 테스트를 같이 둡니다.
 4. **한 슬라이스 = 한 목적**: 두 가지 일을 하는 슬라이스는 나눕니다. `shared/ui`·`shared/config`·`shared/lib`은 쓰는 곳을 따라 나눕니다.
 
 ## 5. AI 구조: 외부 MCP 먼저, AI 패널은 나중에 끼움
@@ -144,7 +144,7 @@ apps/desktop main ── director-http           │
 editor-assistant: 창의 Director (DirectorServer, director) ── 창마다 하나
  ├ connect(credential) → Caller { kind: external | assistant, scopes(Ask/Propose/Auto) }
  └ providers (director-providers)
-     document  읽기, 편집 → engine-director (순수 함수)
+     document  읽기, 편집 → doc (순수 함수)
      render    render_photo → 렌더 워커 (Deps)
      assets    [나중] 첨부 → 새 사진, .cube → LUT
         │ 편집은 늘 제안으로
@@ -193,7 +193,7 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 | **S1 도구** | Turborepo(`build`, `typecheck`, `test`, `test:e2e`), Vitest, `pnpm verify`, `test/` 규칙, `tools` → `engine-tools`, `packages/config`, Biome의 패키지 경계 | — |
 | **S2 앱은 조립만** | `apps/web`(라우트, 폰트, 라우터 어댑터)으로 옮기고 `ui`, `site`, `editor`(지금의 `src` 통째로, 안은 FSD), `distribution-web`(광고, 분석, 조립)으로 나눔. E2E는 `apps/web/test-e2e`. **배포 전에 사용자가 Vercel Root Directory를 바꿈** | — |
 | **S3 플랫폼** | `platform`·`platform-web`·`platform-memory`(계약 테스트). 직접 호출을 인터페이스로 바꿈: `localStorage` 13곳 → `Settings`(boot script가 첫 페인트 전에 읽는 값은 웹 구현이 그대로), OPFS → `PhotoLibrary`, 다운로드·공유 → `FileSaver`, 클립보드 → `Clipboard`, CDN 주소 → `Resources`. 그다음 Biome이 `editor*`에서 브라우저 전역을 막음 | — |
-| **S4 패널마다 패키지** | 2차 점검 → §4의 정리 1–4(레지스트리, ⌘K, `engine-director`, 슬라이스 나누기) → `ui-fields` → 패널 하나에 커밋 하나(`editor-photos`, `-layers`, `-canvas`, `-tools`, `-properties`, `-quick`, `-samples`) | — |
+| **S4 패널마다 패키지** | 2차 점검 → §4의 정리 1–4(레지스트리, ⌘K, `doc`, 슬라이스 나누기) → `ui-fields` → 패널 하나에 커밋 하나(`editor-photos`, `-layers`, `-canvas`, `-tools`, `-properties`, `-quick`, `-samples`) | — |
 | **A1 AI 기반** | `propsJsonSchema`, `director`(photo의 패키지), `director-providers`(document, render), `editor-assistant`(창의 Director, 로컬 Principal, 호출 기록), 제안 상태와 제안 바(`editor`), 테스트 빌드의 MCP 클라이언트. 웹에서는 페이지 안에서만 돌고 밖에 내놓지 않음 | — |
 | **A2 외부 MCP + desktop** | `director-http`, `platform-desktop`, `distribution-desktop`(AgentHost), `apps/desktop`(빌드를 싣고 사용자 프로토콜로 서빙, preload의 `agentHost`, `electron-updater`, macOS 서명·공증), Connections와 동의, Playwright의 Electron E2E. Claude Desktop과 Claude Code로 직접 확인 | A1 |
 | **W PWA** | 지금 있는 manifest에 `file_handlers`(OS에서 이미지를 바로 엶, **됨** 2026-10-02), 오프라인 캐시(서비스 워커: 사용자 결정 기다림) | — |
@@ -213,12 +213,12 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
   - 계획과 다른 이름: `PhotoLibrary` 대신 `FileStore`(경로로 읽고 쓰는 파일 저장소, 사진 기록의 배치는 에디터의 `photo-history`가 정함).
   - **`Resources`(CDN 주소)는 A2로 미룸.** 웹에서는 CDN 주소가 상수이고(`packages/editor/src/shared/config/cdn.ts`, 엔진 레이어 폴더), 워커 안의 엔진도 같은 값을 받아야 해서, desktop이 모델·디코더를 앱에 실을지 정할 때 인터페이스를 만듭니다.
 
-**S4 끝**(패널 레지스트리 → ⌘K·단축키 레지스트리 → `engine-director` → 슬라이스 나누기 → `ui-fields` → 패널마다 패키지). **다음은 A1**(video를 기다리지 않음, 2026-10-02).
+**S4 끝**(패널 레지스트리 → ⌘K·단축키 레지스트리 → `doc` → 슬라이스 나누기 → `ui-fields` → 패널마다 패키지). **다음은 A1**(video를 기다리지 않음, 2026-10-02).
 
 **A1 진행 중**(2026-10-02, video와 분리해 photo가 직접 만듦):
 
 - `packages/director`(`@photo/director`): MCP 기계. video의 것을 한 번 가져와 photo에 맞춤(scope는 `read`·`render`·`propose`·`write`, `_meta` 키는 `photo/…`, 창 하나, 로컬 Principal). 단위 테스트 18개.
-- `packages/director-providers`: `schema.ts`(속성 스키마 → Zod → JSON Schema: 계획의 `propsJsonSchema`. `strokes`·`lut`는 뺌, 모든 필드에 설명, 선택 대신 nullable), document provider(읽기 `list_photos`·`get_photo`·`list_tools`·`get_tool`·`list_recipes`, 쓰기 `add_tool`·`add_layer`·`add_ready_made`·`apply_recipe`·`set_values`·`set_hidden`·`remove`·`move`·`group_into_layer`: 모두 `engine-director`의 편집을 만들어 창에 넘김), render provider(`render_photo`). 창이 채우는 `Deps`와 테스트용 메모리 창(`/testing`). 단위 테스트 125개(카탈로그의 모든 툴 스키마 포함).
+- `packages/director-providers`: `schema.ts`(속성 스키마 → Zod → JSON Schema: 계획의 `propsJsonSchema`. `strokes`·`lut`는 뺌, 모든 필드에 설명, 선택 대신 nullable), document provider(읽기 `list_photos`·`get_photo`·`list_tools`·`get_tool`·`list_recipes`, 쓰기 `add_tool`·`add_layer`·`add_ready_made`·`apply_recipe`·`set_values`·`set_hidden`·`remove`·`move`·`group_into_layer`: 모두 `doc`의 편집을 만들어 창에 넘김), render provider(`render_photo`). 창이 채우는 `Deps`와 테스트용 메모리 창(`/testing`). 단위 테스트 125개(카탈로그의 모든 툴 스키마 포함).
 - 제안 상태와 제안 바(`packages/editor/src/features/proposal`): 사진마다 초안 하나(문서에 편집을 적용한 것), 제안 바(Accept = 편집 하나·Undo 한 번, Discard, 눈 버튼을 누르고 있으면 지금 사진), 미리보기(초안을 `renderDocument`로 따로 렌더해 무대 위에 얹음. Pro와 Quick 둘 다 셸이 그림), 사람이 그 사진을 고치면 제안을 버림.
 - `packages/editor-assistant`: 창의 Director(`windowDirector()`: provider를 스토어·제안 상태·렌더 워커에 묶음), 로컬 Principal, 페이지 안 자격(`pageCredential`), 호출 기록(`useCallLog`), 테스트 빌드의 MCP 클라이언트(`window.__photoE2E.callTool`). `write` scope의 Caller는 바로 커밋하고 사진을 있는 그대로 읽음. 그 밖의 Caller는 제안하고 초안을 읽음.
 - 일반 웹 빌드는 Director를 싣지 않음: `NEXT_PUBLIC_E2E=true`(`pnpm test:e2e`)일 때만 `distribution-web`이 동적 import. JS 합계는 구조 정리 전 기준보다 작음(1.667 MB < 1.687 MB).
@@ -243,7 +243,7 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 - 2차 점검: import 그래프가 §4의 표와 같음(달라진 것 없음).
 - 정리 1 패널 레지스트리: `packages/editor/src/shared/panels`(`definePanel`, `registerPanels`, `Place`, `windowPanels`, `mobileTabs`), 창마다 `panel.ts`, 등록은 `src/app/panels.ts`, 진입점 `@photo/editor/workspace`는 `src/app/workspace.tsx`(클라이언트 그래프에서 등록한 뒤 셸을 그림). 셸(`pages/workspace`의 `WorkspaceShell`)은 창을 import하지 않음. 패널 사이 콜백 prop은 `features/workspace-layout`의 `showCanvas`·`showTools`·`showNewStep`으로 바꿈. `stepHandles`·`freeWhereItWas`는 `entities/photo`로 옮김. 저장된 레이아웃의 `panes`는 "false일 때만 숨김"(새 패널은 저장값 없이 보임).
 - 정리 2 ⌘K·단축키 레지스트리: 패널 정의에 `commands`(Tools 창의 Starred·Tools·Elements·Ready-made·Recipes 그룹은 `widgets/tools-panel/ui/tools-commands.tsx`), `shortcuts`(Canvas tools, Layers, Quick), `boot`(Starred boot script). 명령 팔레트와 단축키 목록은 셸의 것만 직접 가짐. 화면과 순서는 그대로.
-- 정리 3 `engine-director`: `packages/engine-director`(문서 타입 `PhotoDocument`·`Step`·`StepGroup`·`Selection`, 읽기, `Edit`와 `settle`, 편집 23개와 `addLayer`, 워커 작업 `jobsOf`, Vitest 22개). 스토어(`entities/photo/model/store.ts` 1520 → 약 750줄)는 `edit()`으로 커밋만 함. `features/add-layer`의 규칙도 옮김. 토스트를 부르는 UI 쪽 동작(`features/presets/lib/apply.ts`, `edit-steps`의 `copyStepsToAll` 등)은 그대로 UI에 있고 편집은 스토어를 거쳐 같은 함수를 씀. Quick 레시피의 규칙(`features/presets/lib/quick.ts`)은 아직 기능 안에 있음: A1에서 `apply_recipe`를 만들 때 필요한 만큼 옮김.
+- 정리 3 `doc`: `packages/doc`(문서 타입 `PhotoDocument`·`Step`·`StepGroup`·`Selection`, 읽기, `Edit`와 `settle`, 편집 23개와 `addLayer`, 워커 작업 `jobsOf`, Vitest 22개). 스토어(`entities/photo/model/store.ts` 1520 → 약 750줄)는 `edit()`으로 커밋만 함. `features/add-layer`의 규칙도 옮김. 토스트를 부르는 UI 쪽 동작(`features/presets/lib/apply.ts`, `edit-steps`의 `copyStepsToAll` 등)은 그대로 UI에 있고 편집은 스토어를 거쳐 같은 함수를 씀. Quick 레시피의 규칙(`features/presets/lib/quick.ts`)은 아직 기능 안에 있음: A1에서 `apply_recipe`를 만들 때 필요한 만큼 옮김.
 - 정리 4 슬라이스 나누기와 `ui-fields`: 한 곳만 쓰던 `shared` 파일을 그 슬라이스로(`exif` → settings-panel, `zip` → download-image, `splitter` → pages/workspace, 안 쓰는 `use-mobile` 삭제). Samples를 상태(`features/samples`: 열림 상태, `uses.ts`)와 갤러리 패널(`widgets/samples-gallery`)로 나눔. `packages/ui-fields`(`IconButton`, `HelpTip`, `NumberInput`): `@photo/ui`만 의존. 엔진 스키마에 묶인 컨트롤(`PropControl` 등)은 에디터의 `features/step-form`에 남김(Quick과 Properties가 같이 씀).
 - 패널 패키지 준비: 에디터의 공개 API를 `packages/editor/src/index.ts` 하나로 정함(패널이 쓰는 이름 약 140개). 패널 등록과 `Workspace`(셸 + 광고)를 `packages/distribution-web/src/workspace.tsx`로 옮기고 에디터의 `src/app`과 `/workspace` 진입점을 없앰. 패널 패키지용 Biome 규칙(`packages/editor-*/**`: 다른 패널, 라우터, 구현 패키지, 브라우저 전역 금지).
 - 패널마다 패키지(커밋 하나씩): `editor-photos` `5e956be`, `editor-layers` `90c375c`, `editor-tools`(+ starred) `48dd4cf`, `editor-properties`(+ histogram) `0ee3f1d`, `editor-samples` `ecb9bf9`, `editor-canvas`(+ canvas-tools) `5b6cba7`, `editor-quick` `1a65571`. 안은 FSD 경로 그대로(`src/widgets/<창>`), 바깥으로 나가는 import는 `@photo/editor`(공개 API)·`/host`·`/platform`으로. 옮기는 스크립트는 세션 스크래치에 있었고 저장소에는 두지 않음(다시 필요하면 `git show 5e956be`의 모양대로).

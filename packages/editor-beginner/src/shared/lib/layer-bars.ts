@@ -1,9 +1,5 @@
+import { BOARD_TOOL, type PhotoDocument, type Step } from '@photo/doc';
 import type { Photo } from '@photo/editor';
-import {
-  BOARD_TOOL,
-  type PhotoDocument,
-  type Step,
-} from '@photo/engine-director';
 import type { ComponentType } from 'react';
 
 /**

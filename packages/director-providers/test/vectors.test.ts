@@ -1,4 +1,4 @@
-import { BOARD_TOOL } from '@photo/engine-director';
+import { BOARD_TOOL } from '@photo/doc';
 import { describe, expect, test } from 'vitest';
 
 import { createMemoryWindow, type MemoryWindow } from '../testing';

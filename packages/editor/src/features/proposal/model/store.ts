@@ -1,9 +1,4 @@
-import {
-  type Edit,
-  type PhotoDocument,
-  sameSteps,
-  settle,
-} from '@photo/engine-director';
+import { type Edit, type PhotoDocument, sameSteps, settle } from '@photo/doc';
 import { create } from 'zustand';
 import { usePhotoStore } from '../../../entities/photo';
 

@@ -1,17 +1,17 @@
-import type { FormValues, Stroke } from '@photo/engine';
 import {
   type AreaMask,
   addRetouch,
   addStrokes,
   contentAwareFill,
   type RetouchKind,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import type { FormValues, Stroke } from '@photo/engine';
 import { type Photo, usePhotoStore } from '../../../entities/photo';
 
 /*
  * Retouching for the screens to come (no screen offers it yet): a brush
  * stroke of the clone stamp, healing brush or dodge and burn, and removing
- * what is in an area. The edits are engine-director's; agents make the same
+ * what is in an area. The edits are doc's; agents make the same
  * through the `retouch` tool.
  */
 

@@ -1,18 +1,18 @@
 import {
-  type AreaJob,
-  type AreaReport,
-  combinePaths,
-  outlineText,
-  renderEngine,
-} from '@photo/engine';
-import {
   type Baked,
   type BakePlan,
   type Flow,
   type FlowProblem,
   isFlowProblem,
   type PhotoPorts,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import {
+  type AreaJob,
+  type AreaReport,
+  combinePaths,
+  outlineText,
+  renderEngine,
+} from '@photo/engine';
 
 import { loadPaper } from '../../../shared/lib/paper';
 import { findFaces } from '../../../shared/models';
@@ -65,7 +65,7 @@ export async function areaPixels(
 }
 
 /**
- * What this window does for an edit of a photo (engine-director's flows):
+ * What this window does for an edit of a photo (doc's flows):
  * paper.js from the CDN to combine outlines, a font's files for letters,
  * the render worker to draw pixels on the photo as it is computed now (and
  * to trace them), the face model on the picture under the layers (or on

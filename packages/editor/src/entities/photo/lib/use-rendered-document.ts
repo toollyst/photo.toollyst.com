@@ -1,4 +1,4 @@
-import type { PhotoDocument } from '@photo/engine-director';
+import type { PhotoDocument } from '@photo/doc';
 import { useEffect, useState } from 'react';
 
 import { usePhotoStore } from '../model/store';

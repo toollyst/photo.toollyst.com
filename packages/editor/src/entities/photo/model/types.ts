@@ -1,14 +1,9 @@
+import type { PhotoDocument, Selection, Step, StepGroup } from '@photo/doc';
 import type { Area, DocumentReport, FrameKey } from '@photo/engine';
-import type {
-  PhotoDocument,
-  Selection,
-  Step,
-  StepGroup,
-} from '@photo/engine-director';
 import type { ImageAsset } from '../../../shared/lib/image';
 
 // What is done to a photo (its steps, groups and selection) is the document
-// of @photo/engine-director; the photo adds its file and its results.
+// of @photo/doc; the photo adds its file and its results.
 export type { Selection, Step, StepGroup };
 
 export type StepResult = {

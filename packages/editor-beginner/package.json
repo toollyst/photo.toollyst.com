@@ -14,7 +14,7 @@
     "@photo/ai-scene": "workspace:*",
     "@photo/editor": "workspace:*",
     "@photo/engine": "workspace:*",
-    "@photo/engine-director": "workspace:*",
+    "@photo/doc": "workspace:*",
     "@photo/engine-tools": "workspace:*",
     "@photo/ui": "workspace:*",
     "@photo/ui-fields": "workspace:*",

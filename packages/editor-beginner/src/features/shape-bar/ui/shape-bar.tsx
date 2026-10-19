@@ -1,8 +1,8 @@
 'use client';
 
+import type { Step } from '@photo/doc';
 import { msg, type Photo, usePhotoStore, useT } from '@photo/editor';
 import { valuesOf } from '@photo/engine';
-import type { Step } from '@photo/engine-director';
 import { getTool } from '@photo/engine-tools';
 import {
   CircleIcon,

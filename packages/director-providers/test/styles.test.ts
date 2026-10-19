@@ -1,5 +1,5 @@
+import { BOARD_TOOL } from '@photo/doc';
 import { layerStyle, STYLE_PROPS } from '@photo/engine';
-import { BOARD_TOOL } from '@photo/engine-director';
 import { describe, expect, test } from 'vitest';
 
 import { createMemoryWindow } from '../testing';

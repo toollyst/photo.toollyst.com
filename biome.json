@@ -282,7 +282,7 @@
       }
     },
     {
-      "includes": ["packages/engine-director/**"],
+      "includes": ["packages/doc/**"],
       "linter": {
         "rules": {
           "style": {
@@ -1102,7 +1102,7 @@
                       "!@photo/director",
                       "!@photo/engine",
                       "!@photo/engine-tools",
-                      "!@photo/engine-director",
+                      "!@photo/doc",
                       "react",
                       "react-dom",
                       "zustand"

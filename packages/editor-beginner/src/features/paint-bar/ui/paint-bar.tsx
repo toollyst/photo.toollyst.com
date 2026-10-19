@@ -1,7 +1,7 @@
 'use client';
 
+import type { Step } from '@photo/doc';
 import { BRUSH_SIZE, msg, type Photo, useBrush, useT } from '@photo/editor';
-import type { Step } from '@photo/engine-director';
 import { Slider } from '@photo/ui/components/slider';
 import { BrushIcon } from 'lucide-react';
 

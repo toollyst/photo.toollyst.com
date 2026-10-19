@@ -1,9 +1,4 @@
-import {
-  importPsdLayers,
-  psdLayers,
-  psdPixels,
-  stepAssets,
-} from '@photo/engine-director';
+import { importPsdLayers, psdLayers, psdPixels, stepAssets } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -24,7 +19,7 @@ import { announceSkipped } from './open-svg';
  * Photoshop files (.psd) come in as layers (F4a): a see-through canvas the
  * file's size with each of its layers as a layer, as an SVG file does. The
  * library that reads them (ag-psd) loads from the CDN the first time;
- * engine-director maps what it read (`psdLayers`). A flattened file, with
+ * doc maps what it read (`psdLayers`). A flattened file, with
  * no layers, opens as its picture.
  */
 

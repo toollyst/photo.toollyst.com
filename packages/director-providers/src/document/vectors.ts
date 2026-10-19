@@ -6,14 +6,6 @@
 
 import { jsonResult, type Tool, type ToolContext, tool } from '@photo/director';
 import {
-  MAX_TRACE_COLORS,
-  MIN_TRACE_COLORS,
-  PATH_OPS,
-  type PathEnd,
-  readSvg,
-  TRACE_PRESETS,
-} from '@photo/engine';
-import {
   combineFlow,
   type Edit,
   editPathPoints,
@@ -24,7 +16,15 @@ import {
   type PhotoDocument,
   pathStepOf,
   traceFlow,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import {
+  MAX_TRACE_COLORS,
+  MIN_TRACE_COLORS,
+  PATH_OPS,
+  type PathEnd,
+  readSvg,
+  TRACE_PRESETS,
+} from '@photo/engine';
 import { z } from 'zod';
 
 import type { Editing, PhotoOpening, WindowPorts } from './deps';

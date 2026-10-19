@@ -1,13 +1,5 @@
 import type { JsonObject, JsonValue } from '@photo/director';
 import {
-  type AnyTool,
-  type Area,
-  defaultValues,
-  fieldSpec,
-  plainText,
-  valuesOf,
-} from '@photo/engine';
-import {
   BOARD_TOOL,
   type DocumentDiff,
   isStepLocked,
@@ -18,7 +10,15 @@ import {
   type StepRow,
   stepRows,
   zoneSpans,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import {
+  type AnyTool,
+  type Area,
+  defaultValues,
+  fieldSpec,
+  plainText,
+  valuesOf,
+} from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import { toolFields } from '../schema';

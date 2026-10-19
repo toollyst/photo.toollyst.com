@@ -1,4 +1,4 @@
-import { sampleOnPhoto } from '@photo/engine-director';
+import { sampleOnPhoto } from '@photo/doc';
 
 import { usePhotoStore } from '../../../entities/photo';
 

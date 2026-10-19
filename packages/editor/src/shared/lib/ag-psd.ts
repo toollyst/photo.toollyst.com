@@ -1,8 +1,8 @@
-import type { PsdFile } from '@photo/engine-director';
+import type { PsdFile } from '@photo/doc';
 
 import { cdnConfig } from '../config/cdn';
 
-/** What the editor uses of ag-psd (Photoshop files), by the shapes engine-director maps. */
+/** What the editor uses of ag-psd (Photoshop files), by the shapes doc maps. */
 export type AgPsd = {
   readPsd(
     buffer: ArrayBuffer,

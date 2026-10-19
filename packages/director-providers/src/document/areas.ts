@@ -6,7 +6,6 @@
 // edit does; pixels the window draws (a mask, a cut) come first.
 
 import { type Tool, tool } from '@photo/director';
-import type { AreaShape } from '@photo/engine';
 import {
   BITMAP_TOOL,
   clearArea,
@@ -21,7 +20,8 @@ import {
   type PhotoDocument,
   releaseClip,
   selectArea,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import type { AreaShape } from '@photo/engine';
 import { z } from 'zod';
 
 import type { Editing, WindowPorts } from './deps';

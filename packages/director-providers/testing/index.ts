@@ -3,6 +3,15 @@
 // write). With it the providers run with no store and no render worker.
 
 import type { JsonValue, ToolContext } from '@photo/director';
+import {
+  type BakePlan,
+  type Edit,
+  importSvgLayers,
+  isStepOn,
+  type PhotoDocument,
+  placedItems,
+  settle,
+} from '@photo/doc';
 import type { AreaJob, TraceJob, TraceSettings } from '@photo/engine';
 import {
   combinePaths,
@@ -13,15 +22,6 @@ import {
   readSvg,
   type TextOutline,
 } from '@photo/engine';
-import {
-  type BakePlan,
-  type Edit,
-  importSvgLayers,
-  isStepOn,
-  type PhotoDocument,
-  placedItems,
-  settle,
-} from '@photo/engine-director';
 import paper from 'paper/dist/paper-core.js';
 
 import type {

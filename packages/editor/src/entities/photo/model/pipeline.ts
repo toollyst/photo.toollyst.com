@@ -1,5 +1,5 @@
+import { jobsOf, stepRefs } from '@photo/doc';
 import { type OutputReport, renderEngine } from '@photo/engine';
-import { jobsOf, stepRefs } from '@photo/engine-director';
 import { getTool } from '@photo/engine-tools';
 import { msg, translate } from '../../../shared/i18n';
 import { createImageAsset, type ImageAsset } from '../../../shared/lib/image';

@@ -1,4 +1,4 @@
-import { type Bake, bakeFlow } from '@photo/engine-director';
+import { type Bake, bakeFlow } from '@photo/doc';
 
 import { usePhotoStore } from '../model/store';
 import { commitFlow, photoPorts } from './ports';

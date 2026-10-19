@@ -60,7 +60,7 @@ export type AddTab = { id: string; name: string; items: AddItem[] };
 
 /**
  * Before adding: nothing selected, so the new thing gets a layer of its
- * own rather than going onto the selected one (engine-director's
+ * own rather than going onto the selected one (doc's
  * `addLayer` puts it on a selected layer).
  */
 function fresh(photoId: string): Photo | undefined {

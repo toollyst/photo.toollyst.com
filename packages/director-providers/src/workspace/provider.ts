@@ -10,7 +10,7 @@ import {
   type ToolContext,
   tool,
 } from '@photo/director';
-import type { Selection } from '@photo/engine-director';
+import type { Selection } from '@photo/doc';
 import { z } from 'zod';
 
 import type { PhotoAccess } from '../document/deps';

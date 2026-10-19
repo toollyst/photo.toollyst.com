@@ -1,3 +1,4 @@
+import { inZoneOrder, jobsOf, type PhotoDocument } from '@photo/doc';
 import {
   defaultValues,
   materialize,
@@ -6,11 +7,6 @@ import {
   renderEngine,
   type StepJob,
 } from '@photo/engine';
-import {
-  inZoneOrder,
-  jobsOf,
-  type PhotoDocument,
-} from '@photo/engine-director';
 import { getTool, withCompanions } from '@photo/engine-tools';
 
 /** One render at a time, so the worker never holds many images' pixels at once. */

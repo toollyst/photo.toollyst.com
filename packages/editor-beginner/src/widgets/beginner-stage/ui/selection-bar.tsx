@@ -1,5 +1,6 @@
 'use client';
 
+import { BOARD_TOOL } from '@photo/doc';
 import {
   boundsOf,
   groupBounds,
@@ -8,7 +9,6 @@ import {
   useIsPhone,
 } from '@photo/editor';
 import type { Rect } from '@photo/engine';
-import { BOARD_TOOL } from '@photo/engine-director';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { barTarget, layerBarFor } from '../../../shared/lib/layer-bars';

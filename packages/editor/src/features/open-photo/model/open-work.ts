@@ -1,4 +1,4 @@
-import { readDocument } from '@photo/engine-director';
+import { readDocument } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 import { create } from 'zustand';
 

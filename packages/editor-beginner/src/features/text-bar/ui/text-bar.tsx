@@ -1,6 +1,13 @@
 'use client';
 
 import {
+  type Step,
+  setTextLook,
+  TEXT_LOOKS,
+  type TextLook,
+  textLookOf,
+} from '@photo/doc';
+import {
   cn,
   msg,
   type Photo,
@@ -9,13 +16,6 @@ import {
   useT,
 } from '@photo/editor';
 import { ensureFont, fontFamilyOf, valuesOf } from '@photo/engine';
-import {
-  type Step,
-  setTextLook,
-  TEXT_LOOKS,
-  type TextLook,
-  textLookOf,
-} from '@photo/engine-director';
 import { getTool } from '@photo/engine-tools';
 import { Input } from '@photo/ui/components/input';
 import {

@@ -3,7 +3,6 @@
 // to the others, and undo.
 
 import { type JsonObject, jsonResult, type Tool, tool } from '@photo/director';
-import { fieldSpec, type Placement, placementExtras } from '@photo/engine';
 import {
   BOARD_TOOL,
   copySteps,
@@ -17,7 +16,8 @@ import {
   toggleGroup,
   toggleStep,
   updateStepValues,
-} from '@photo/engine-director';
+} from '@photo/doc';
+import { fieldSpec, type Placement, placementExtras } from '@photo/engine';
 import { z } from 'zod';
 
 import type { Editing, UndoHistory } from './deps';

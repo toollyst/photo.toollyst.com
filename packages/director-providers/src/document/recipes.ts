@@ -4,7 +4,7 @@
 // the window saves it and says so.
 
 import { jsonResult, type Tool, tool } from '@photo/director';
-import { recipeSteps } from '@photo/engine-director';
+import { recipeSteps } from '@photo/doc';
 import { presets } from '@photo/engine-tools';
 import { z } from 'zod';
 

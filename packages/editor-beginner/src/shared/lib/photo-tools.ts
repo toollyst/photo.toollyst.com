@@ -1,3 +1,4 @@
+import { insertStep, ownStep, type Step, setToolProp } from '@photo/doc';
 import {
   layerFrame,
   type Photo,
@@ -5,12 +6,6 @@ import {
   usePhotoStore,
   zoneSpans,
 } from '@photo/editor';
-import {
-  insertStep,
-  ownStep,
-  type Step,
-  setToolProp,
-} from '@photo/engine-director';
 
 import { type DockPop, type PhotoPanel, useBeginner } from '../model/beginner';
 

@@ -5,7 +5,7 @@
 ## 1. 원칙
 
 1. **사람이 앱에서 할 수 있는 일은 에이전트도 할 수 있다.** 새 동작을 UI에 더하면 MCP 도구도 같이 더합니다(같은 커밋 또는 바로 다음).
-2. **같은 함수를 부른다.** 사진의 문서를 바꾸는 일은 `engine-director`의 편집, 창을 바꾸는 일은 에디터가 UI에서 부르는 그 함수입니다. 도구 전용 로직을 따로 만들지 않습니다.
+2. **같은 함수를 부른다.** 사진의 문서를 바꾸는 일은 `doc`의 편집, 창을 바꾸는 일은 에디터가 UI에서 부르는 그 함수입니다. 도구 전용 로직을 따로 만들지 않습니다.
 3. **권한은 일의 무게대로**(아래 표). 사진을 바꾸는 일은 지금처럼 Propose에서 제안이 되고, 그 밖의 바뀜은 사람이 알아보게 toast로 알립니다.
 4. 도구 수는 작게 유지합니다: 비슷한 동작은 하나의 도구에 `action`으로 묶습니다(지금 15개 → 목표 30개 안팎). 툴마다 도구를 만들지 않는 원칙(`add_tool` + `get_tool`)은 그대로입니다. (2026-10-08부터 목록에는 여덟만 나오고 나머지는 `run`의 메서드와 `help`로 닿으므로, 도구 수는 목록 크기를 늘리지 않습니다.)
 
@@ -29,7 +29,7 @@ MCP 도구 15개(`packages/director-providers`): 읽기 `list_photos`·`get_phot
 | 툴·레이어·준비된 레이어 추가, 값 바꾸기 | Tools·Elements·Properties | ✓ |
 | 레시피 적용 | Recipes, Quick | ✓ |
 | 숨기기, 지우기, 순서, 판에 모으기 | Layers | ✓ |
-| 잠금(`/`), 복제(⌘J), 풀기(⇧⌘G), 이름 바꾸기, 레시피 세기(Strength) | Layers, ⌘K Layer | ✗ (`engine-director`에 `toggleLock`·`duplicate`·`ungroup`·`renameGroup`·`setGroupStrength` 있음) |
+| 잠금(`/`), 복제(⌘J), 풀기(⇧⌘G), 이름 바꾸기, 레시피 세기(Strength) | Layers, ⌘K Layer | ✗ (`doc`에 `toggleLock`·`duplicate`·`ungroup`·`renameGroup`·`setGroupStrength` 있음) |
 | 선택(Properties에 무엇이 나오나) | Layers, 캔버스 | △ 읽기만(`get_photo.selected`) |
 | Undo / Redo | ⌘Z | ✗ |
 | "이 레이어를 모든 사진에" | Layers 머리 | ✗ (`copySteps`) |
@@ -56,7 +56,7 @@ MCP 도구 15개(`packages/director-providers`): 읽기 `list_photos`·`get_phot
 
 ### P1 편집을 사람만큼 (작음, 엔진·UI 변화 없음)
 
-- `layer` 도구 하나에 `action`: `lock`·`unlock`·`duplicate`·`ungroup`·`rename`·`strength`. 모두 `engine-director`의 편집이라 제안이 됩니다.
+- `layer` 도구 하나에 `action`: `lock`·`unlock`·`duplicate`·`ungroup`·`rename`·`strength`. 모두 `doc`의 편집이라 제안이 됩니다.
 - `copy_to_all_photos`: `copySteps`(사진을 합치는 단계는 빼는 규칙 그대로).
 - `undo` / `redo`(`write`): 스토어의 `undo`·`redo`. Propose에서는 제안을 버리는 것이 같은 일이라 안내만 함.
 - `get_photo`에 그룹 이름·잠금·Strength를 더 읽게 함.
@@ -102,10 +102,10 @@ MCP 도구 15개(`packages/director-providers`): 읽기 `list_photos`·`get_phot
 
 - **P1 끝**: `layer`(lock·unlock·duplicate·ungroup·rename·strength), `copy_to_all_photos`, `undo`(write, `DocumentDeps.history`).
 - **P2 끝**: workspace provider(`get_workspace`·`show`·`select`·`set_window`·`close_photo`, desktop의 `capture_window`: 플랫폼 `WindowCapture`, main의 `capturePage`). Layers 창의 id는 저장된 레이아웃 때문에 `steps`(제목 Layers)라 에이전트는 `get_workspace`에서 id를 얻음.
-- **P3 끝**: `save_recipe`(Propose에서도 바로 저장하고 toast), `recipe`(rename·remove, write), `recipe_link`. "Save as recipe"가 쓰던 `presetStepsOf`를 `engine-director`의 `recipeSteps`로 옮김(일부 단계·그룹만도 됨).
+- **P3 끝**: `save_recipe`(Propose에서도 바로 저장하고 toast), `recipe`(rename·remove, write), `recipe_link`. "Save as recipe"가 쓰던 `presetStepsOf`를 `doc`의 `recipeSteps`로 옮김(일부 단계·그룹만도 됨).
 - 도구 목록 크기 상한은 32 KB.
 - **P4 끝**: 빈 캔버스(사람에게도: Start·Photos 창·⌘K·desktop ⌘N, 크기 프리셋 전부와 직접, 배경), `new_canvas`, 사진 복제·이름(사람: ⌘K, 에이전트: `duplicate_photo`·`rename_photo`), `open_image`, `export`(MCP embedded resource, `director`의 `ResourceContent`), desktop 파일 프록시(`open_file`·`save_file`, 플랫폼 `AgentHost`의 folders·openFile·saveFile, Connections의 폴더 목록). 플랫폼에 `AppMenu`(desktop 메뉴 명령)도 더함.
-- **P5 끝**(일러스트레이터 (a)): 도형(다각형·별·화살표·말풍선, 그라디언트 채우기, 점선·점 외곽선), 글자(정렬, 줄 간격, 자간, 상자 안 줄바꿈 `fit: 'wrap'`), Google Fonts 46종(`layers/text/fonts.ts`: 쓸 때 CDN에서, 글자에 필요한 서브셋만, 패밀리마다 있는 굵기만 요청하고 없으면 가까운 굵기로 그림), 정렬·분포(`engine-director`의 `alignSteps`, 캔버스 툴바의 Align, MCP `align`), Samples의 Design(이벤트 포스터, 썸네일 콜아웃, 리뷰 카드 레시피와 준비된 레이어).
+- **P5 끝**(일러스트레이터 (a)): 도형(다각형·별·화살표·말풍선, 그라디언트 채우기, 점선·점 외곽선), 글자(정렬, 줄 간격, 자간, 상자 안 줄바꿈 `fit: 'wrap'`), Google Fonts 46종(`layers/text/fonts.ts`: 쓸 때 CDN에서, 글자에 필요한 서브셋만, 패밀리마다 있는 굵기만 요청하고 없으면 가까운 굵기로 그림), 정렬·분포(`doc`의 `alignSteps`, 캔버스 툴바의 Align, MCP `align`), Samples의 Design(이벤트 포스터, 썸네일 콜아웃, 리뷰 카드 레시피와 준비된 레이어).
 - 도구 32개(desktop 35개).
 - **P6 진행**(사용자가 이어서 하라고 함): 경로 레이어(`path`, `prop.path`)와 펜(P: 클릭은 모서리, 끌기는 곡선, 첫 점을 누르면 닫힘, Enter·더블클릭은 열린 선), Edit points(점·핸들 끌기, ⌥로 핸들 따로, ⌥-클릭으로 모서리↔곡선, 방향키, Delete), 에이전트는 `add_layer`의 `layer:path`. **SVG 내보내기(2026-10-08)**: Download as SVG(Pro 캔버스 머리의 Output, ⌘K, desktop File › Export as SVG…), 에이전트는 `export`·`save_file`의 `format: "svg"`. 맨 위의 도형·경로·채우기는 벡터, 글자·이미지 등 위에 얹힌 레이어는 각각 투명 그림, 그 아래는 한 장의 그림(빈 캔버스면 색 `<rect>`).
 - **C0 `run`(2026-10-08, [desktop-strategy.md](desktop-strategy.md) §1의 1)**: 스크립트 한 번으로 여러 도구를 부름. 모든 도구가 `photo.*` 메서드(camelCase), 결과는 반환값·로그·바뀐 것 요약. 창의 워커(네트워크 없음, 시간 제한)에서 돌고, 호출마다 그 Caller의 보통 호출(scope·제안·기록 그대로). Auto에서는 한 실행이 사진마다 Undo 한 번(같은 undo key: 편집 사이가 1.5초를 넘으면 나뉨). 기존 도구는 그대로 두었고, 도구 목록(웹 테스트 기준) 약 31.5 KB로 32 KB 상한 안.

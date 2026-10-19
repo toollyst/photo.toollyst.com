@@ -1,5 +1,6 @@
 'use client';
 
+import type { Step } from '@photo/doc';
 import {
   BOARD_TOOL,
   msg,
@@ -7,7 +8,6 @@ import {
   usePhotoStore,
   useT,
 } from '@photo/editor';
-import type { Step } from '@photo/engine-director';
 import { getTool } from '@photo/engine-tools';
 import { LayersIcon } from 'lucide-react';
 

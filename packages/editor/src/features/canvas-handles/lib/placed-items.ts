@@ -1,3 +1,4 @@
+import { drawnPlacement as drawnBox } from '@photo/doc';
 import {
   getLayerSpec,
   materialize,
@@ -7,7 +8,6 @@ import {
   type Rect,
   type Size,
 } from '@photo/engine';
-import { drawnPlacement as drawnBox } from '@photo/engine-director';
 import { getTool } from '@photo/engine-tools';
 import { isStepOn, type Photo, stepHandles } from '../../../entities/photo';
 
