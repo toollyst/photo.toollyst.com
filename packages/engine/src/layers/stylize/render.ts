@@ -1,4 +1,5 @@
 import { rgbOfHex } from '../../core/color-space';
+import { type ExtrudeSettings, extrude } from '../../filters/extrude';
 import {
   type DiffuseMode,
   diffuse,
@@ -56,6 +57,17 @@ export const renderStylize: LayerRenderer<typeof stylize.props> = (
             props.gaps as TileFill,
             rgbOfHex(props.background),
           ),
+        );
+      case 'extrude':
+        return data.set(
+          extrude(picture, {
+            type: props.extrude as ExtrudeSettings['type'],
+            size: props.blockSize * scale,
+            depth: props.depth * scale,
+            depthBy: props.depthBy as ExtrudeSettings['depthBy'],
+            solid: props.solid,
+            maskIncomplete: props.maskIncomplete,
+          }),
         );
       case 'contour':
         return data.set(

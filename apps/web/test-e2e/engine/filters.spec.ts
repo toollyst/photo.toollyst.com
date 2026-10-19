@@ -399,3 +399,25 @@ test('a field blur blurs by its pins, a path blur follows its path', async ({
   expect(above[0]).toBeGreaterThan(10);
   expect(right).toEqual([0, 0, 0]);
 });
+
+test('extrude raises pyramids of shaded faces and blocks with sides', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 200, 200, '#c81414');
+  const { stepId } = await addLayer(page, 'layer:stylize', {
+    method: 'extrude',
+    extrude: 'pyramids',
+    blockSize: 40,
+    depth: 60,
+  });
+  const grid = Array.from({ length: 100 }, (_, i) => [
+    ((i % 10) + 0.5) / 10,
+    (Math.floor(i / 10) + 0.5) / 10,
+  ]) as [number, number][];
+  const shades = new Set((await colorsAt(page, grid)).map(([r]) => r));
+  expect(shades.size).toBeGreaterThanOrEqual(3);
+  await setValues(page, stepId as string, { extrude: 'blocks', solid: true });
+  const sides = (await colorsAt(page, grid)).filter(([r]) => r < 190);
+  expect(sides.length).toBeGreaterThan(0);
+});
