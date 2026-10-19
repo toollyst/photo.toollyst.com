@@ -1,0 +1,133 @@
+import { expect, test } from '../fixtures';
+import {
+  addLayer,
+  box,
+  call,
+  colorsAt,
+  near,
+  newCanvas,
+  setValues,
+  start,
+  undo,
+} from './agent';
+
+/*
+ * Global swatches and named text styles as an agent uses them (swatches):
+ * what follows one changes with it, what was set by hand since stays, and
+ * the change is one undo. Checked on the finished picture.
+ */
+
+const BLANK = {
+  photoId: null,
+  id: null,
+  name: null,
+  color: null,
+  global: null,
+  style: null,
+  to: null,
+};
+
+test('a global swatch recolors the layers that wear it, in one undo', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#ffffff');
+  const left = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#000000',
+    placement: box(0, 0, 0.5, 1),
+  });
+  const right = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#000000',
+    placement: box(0.5, 0, 0.5, 1),
+  });
+  const made = await call(page, 'swatches', {
+    ...BLANK,
+    kind: 'swatch',
+    action: 'set',
+    name: 'Brand',
+    color: '#ff0000',
+    global: true,
+  });
+  await call(page, 'swatches', {
+    ...BLANK,
+    kind: 'swatch',
+    action: 'apply',
+    id: made.id,
+    to: { layers: [left.stepId, right.stepId] },
+  });
+  const points: [number, number][] = [
+    [0.25, 0.5],
+    [0.75, 0.5],
+  ];
+  const red = await colorsAt(page, points);
+  expect(red.every((color) => near(color, [255, 0, 0]))).toBe(true);
+
+  // The right one set by hand: it no longer follows.
+  await setValues(page, right.stepId as string, { fill: '#00ff00' });
+  await call(page, 'swatches', {
+    ...BLANK,
+    kind: 'swatch',
+    action: 'set',
+    id: made.id,
+    color: '#0000ff',
+  });
+  const [blue, green] = await colorsAt(page, points);
+  expect(near(blue, [0, 0, 255])).toBe(true);
+  expect(near(green, [0, 255, 0])).toBe(true);
+
+  await undo(page);
+  const [back] = await colorsAt(page, points);
+  expect(near(back, [255, 0, 0])).toBe(true);
+});
+
+test('a character style redefined restyles the letters that follow it', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#000000');
+  const text = await addLayer(page, 'layer:text', {
+    text: 'HHHH',
+    color: '#ffffff',
+    size: 30,
+    position: 'center',
+  });
+  const style = await call(page, 'swatches', {
+    ...BLANK,
+    kind: 'character',
+    action: 'set',
+    name: 'Accent',
+    style: { color: '#ff0000' },
+  });
+  await call(page, 'swatches', {
+    ...BLANK,
+    kind: 'character',
+    action: 'apply',
+    id: style.id,
+    to: { stepId: text.stepId },
+  });
+  // Points over the middle, some on the letters.
+  const grid: [number, number][] = [];
+  for (let x = 0.1; x < 0.9; x += 0.02) {
+    for (let y = 0.3; y < 0.7; y += 0.04) grid.push([x, y]);
+  }
+  const reds = await colorsAt(page, grid);
+  await call(page, 'swatches', {
+    ...BLANK,
+    kind: 'character',
+    action: 'set',
+    id: style.id,
+    style: { color: '#0000ff' },
+  });
+  const blues = await colorsAt(page, grid);
+  const count = (colors: number[][], target: number[]) =>
+    colors.filter((color) => near(color, target, 40)).length;
+  expect(count(reds, [255, 0, 0])).toBeGreaterThan(5);
+  expect(count(blues, [255, 0, 0])).toBe(0);
+  expect(count(blues, [0, 0, 255])).toBe(count(reds, [255, 0, 0]));
+  const photo = await call(page, 'get_photo', { photoId: null, detail: null });
+  expect(
+    (photo.library as { characterStyles: unknown }).characterStyles,
+  ).toEqual([{ id: style.id, name: 'Accent', style: { color: '#0000ff' } }]);
+});
