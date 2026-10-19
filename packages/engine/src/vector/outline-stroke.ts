@@ -1,4 +1,4 @@
-import { outlineStroke, type Paper } from '../core/path-ops';
+import { cleanOutline, outlineStroke, type Paper } from '../core/path-ops';
 import { placementLinear } from '../core/placement';
 import type { Size } from '../core/types';
 import { mapPath, type PathData } from '../core/vector-path';
@@ -52,17 +52,23 @@ export function layerStrokeOutline(
     unknown
   >;
   const drawing = spec.vector.draw(props, frame);
-  const index = drawing.marks.findIndex((mark) => mark.stroke);
+  const index = drawing.marks.findIndex((mark) => mark.stroke || mark.outline);
   const mark = drawing.marks[index];
-  if (!mark?.stroke) return null;
+  if (!mark) return null;
   // What follows the outlined mark, filled in its color: its arrowheads.
   const arrows = drawing.marks
     .slice(index + 1)
-    .filter((each) => !each.stroke)
+    .filter((each) => !each.stroke && !each.outline)
     .flatMap(recorded);
-  const outline = outlineStroke(paper, recorded(mark), mark.stroke, {
-    fillRule: mark.fillRule ?? 'nonzero',
-    arrows,
-  });
+  // A width that changes along it is drawn as its outline already.
+  const outline = mark.stroke
+    ? outlineStroke(paper, recorded(mark), mark.stroke, {
+        fillRule: mark.fillRule ?? 'nonzero',
+        arrows,
+      })
+    : cleanOutline(paper, [
+        ...recorded(mark).map((piece) => [piece]),
+        ...(arrows.length ? [arrows] : []),
+      ]);
   return placed(drawing, outline);
 }

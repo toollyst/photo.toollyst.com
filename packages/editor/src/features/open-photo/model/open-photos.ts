@@ -19,14 +19,17 @@ import {
 } from '../../../shared/lib/format';
 import {
   isHeic,
+  isRaw,
   isSupportedImage,
   OPENABLE_IMAGE_ACCEPT,
+  RAW_EXTENSIONS,
 } from '../../../shared/lib/image';
 import { isLutFile, lutFromFile } from '../../../shared/lib/lut-file';
 import { pickFiles } from '../../../shared/lib/pick-files';
 import { documents, photoSources } from '../../../shared/platform';
 
 import { heicToJpeg } from '../lib/heic';
+import { rawToPng } from '../lib/raw';
 import { isTiff, tiffToPng } from '../lib/tiff';
 import { isPsdFile, openPsdFiles } from './open-psd';
 import { isSvgFile, openSvgFiles } from './open-svg';
@@ -138,7 +141,8 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
     return opened;
   }
   const supported = list.filter(
-    (file) => isSupportedImage(file) || isHeic(file) || isTiff(file),
+    (file) =>
+      isSupportedImage(file) || isHeic(file) || isTiff(file) || isRaw(file),
   );
   const skipped = list.length - supported.length;
   if (skipped > 0) {
@@ -149,50 +153,64 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
           ? translate('1 file skipped')
           : translate('{count} files skipped', { count: skipped }),
       description: translate(
-        'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, SVG or PSD files.',
+        'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, camera RAW, SVG or PSD files.',
       ),
     });
   }
 
   const heic = supported.filter(isHeic).length;
+  const raws = supported.filter(isRaw).length;
   // Converting takes a moment, and the first time loads the decoder.
-  let busy = heic
+  let busy = raws
     ? toast.add({
         type: 'loading',
         title:
-          heic === 1
-            ? translate('Converting the HEIC photo…')
-            : translate('Converting {count} HEIC photos…', { count: heic }),
+          raws === 1
+            ? translate('Developing the RAW photo…')
+            : translate('Developing {count} RAW photos…', { count: raws }),
         timeout: 0,
       })
-    : null;
-  // Other photos open at once, unless they are many or very large.
-  const slow = heic
-    ? undefined
-    : setTimeout(() => {
-        busy = toast.add({
+    : heic
+      ? toast.add({
           type: 'loading',
           title:
-            supported.length === 1
-              ? translate('Opening the photo…')
-              : translate('Opening {count} photos…', {
-                  count: supported.length,
-                }),
+            heic === 1
+              ? translate('Converting the HEIC photo…')
+              : translate('Converting {count} HEIC photos…', { count: heic }),
           timeout: 0,
-        });
-      }, SLOW_OPEN_MS);
+        })
+      : null;
+  // Other photos open at once, unless they are many or very large.
+  const slow =
+    heic || raws
+      ? undefined
+      : setTimeout(() => {
+          busy = toast.add({
+            type: 'loading',
+            title:
+              supported.length === 1
+                ? translate('Opening the photo…')
+                : translate('Opening {count} photos…', {
+                    count: supported.length,
+                  }),
+            timeout: 0,
+          });
+        }, SLOW_OPEN_MS);
 
   const photos: Photo[] = [];
   const scaled: Scaled[] = [];
   for (const file of supported) {
     const name = file.name || `pasted-photo.${extensionFor(file.type)}`;
     const heicFile = isHeic(file);
+    const rawFile = isRaw(file);
     try {
       const converted = heicFile
         ? await heicToJpeg(file)
-        : isTiff(file)
-          ? await tiffToPng(file)
-          : { blob: file };
+        : rawFile
+          ? await rawToPng(file)
+          : isTiff(file)
+            ? await tiffToPng(file)
+            : { blob: file };
       const { photo, original } = await createPhoto(converted.blob, name);
       // The file as the person has it (HEIC too): its work finds it again.
       setPhotoOrigin(photo.id, { kind: 'file', file });
@@ -209,7 +227,11 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
           ? translate(
               'This HEIC photo couldn’t be converted. Check your connection, or try another photo.',
             )
-          : translate('The file may be damaged. Try another photo.'),
+          : rawFile
+            ? translate(
+                'This RAW photo couldn’t be developed. Check your connection, or open it in the app for Mac.',
+              )
+            : translate('The file may be damaged. Try another photo.'),
       });
     }
   }
@@ -266,6 +288,9 @@ const OPENABLE_EXTENSIONS = [
   '.webp',
   '.heic',
   '.heif',
+  '.tif',
+  '.tiff',
+  ...RAW_EXTENSIONS,
   '.svg',
   '.psd',
 ];

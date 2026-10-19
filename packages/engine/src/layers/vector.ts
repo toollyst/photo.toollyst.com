@@ -62,6 +62,11 @@ export type VectorMark = {
   fillRule?: 'nonzero' | 'evenodd';
   stroke?: VectorStroke;
   shadow?: VectorShadow;
+  /**
+   * This filled mark is the outline itself (a width that changes along the
+   * line), as Outline stroke takes it.
+   */
+  outline?: true;
 };
 
 /**

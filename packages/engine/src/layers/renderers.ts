@@ -7,6 +7,7 @@ import { renderBlackWhite } from './black-white/render';
 import { renderBlur } from './blur/render';
 import { renderBoard } from './board/render';
 import { renderBorder } from './border/render';
+import { renderCalibration } from './calibration/render';
 import { renderCanvas } from './canvas/render';
 import { renderChannelMixer } from './channel-mixer/render';
 import { renderClone } from './clone/render';
@@ -20,6 +21,7 @@ import { renderCurve } from './curve/render';
 import { renderCutout } from './cutout/render';
 import type { LayerRenderer } from './define';
 import { renderDenoise } from './denoise/render';
+import { renderDisplace } from './displace/render';
 import { renderDistort } from './distort/render';
 import { renderDodge } from './dodge/render';
 import { renderDuotone } from './duotone/render';
@@ -50,6 +52,7 @@ import { renderMatch } from './match/render';
 import { renderMedian } from './median/render';
 import { renderMirror } from './mirror/render';
 import { renderMixer } from './mixer/render';
+import { renderOffset } from './offset/render';
 import { renderPaint } from './paint/render';
 import { renderPanorama } from './panorama/render';
 import { renderPath } from './path/render';
@@ -112,6 +115,9 @@ export const renderers: {
   'photo-filter': renderPhotoFilter,
   'channel-mixer': renderChannelMixer,
   'apply-image': renderApplyImage,
+  calibration: renderCalibration,
+  displace: renderDisplace,
+  offset: renderOffset,
   'black-white': renderBlackWhite,
   'selective-color': renderSelectiveColor,
   gradient: renderGradient,

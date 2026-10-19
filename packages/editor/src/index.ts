@@ -59,6 +59,7 @@ export {
 // Area selections and clipping masks; no screen offers them yet.
 export {
   type AreaOutcome,
+  calculate,
   clipLayers,
   copySelection,
   deleteChannel,

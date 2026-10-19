@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  calculations,
   deleteChannel,
   loadChannel,
   readDocument,
@@ -80,5 +81,73 @@ describe('saved selections', () => {
     expect(readDocument({ ...savedDocument(EMPTY), version: 3 })).toEqual(
       EMPTY,
     );
+  });
+});
+
+describe('Calculations', () => {
+  const selected = apply(
+    EMPTY,
+    selectArea(EMPTY, { kind: 'rect', rect: RECT }),
+  );
+  const saved = apply(selected, saveChannel(selected, { name: 'Oval' }));
+
+  it('blends two sources into a new channel, the selection left as it was', () => {
+    const made = calculations(saved, {
+      source: { channel: 'red' },
+      onto: { saved: 'channel-1', invert: true },
+      blend: 'multiply',
+      opacity: 80,
+      name: 'Mixed',
+    });
+    expect(made?.label).toBe('Calculations');
+    expect(made?.result).toBe('channel-2');
+    const after = apply(saved, made);
+    expect(after.area).toEqual(saved.area);
+    const [part] = after.channels?.[1].area.parts ?? [];
+    expect(after.channels?.[1].name).toBe('Mixed');
+    expect(part.shape).toMatchObject({
+      kind: 'calc',
+      blend: 'multiply',
+      opacity: 80,
+      source: { parts: [{ shape: { kind: 'channel', channel: 'red' } }] },
+      onto: { invert: true },
+    });
+  });
+
+  it('makes the selection, and needs its sources', () => {
+    const made = calculations(saved, {
+      source: { selection: true },
+      onto: { channel: 'luminosity', from: 'nope' },
+      blend: 'screen',
+      into: 'selection',
+    });
+    expect(apply(saved, made).area?.parts[0].shape.kind).toBe('calc');
+    expect(
+      calculations(EMPTY, {
+        source: { selection: true },
+        onto: { channel: 'red' },
+        blend: 'add',
+      }),
+    ).toBeNull();
+    expect(
+      calculations(saved, {
+        source: { saved: 'channel-9' },
+        onto: { channel: 'red' },
+        blend: 'add',
+      }),
+    ).toBeNull();
+  });
+
+  it('is kept with the document and read back', () => {
+    const after = apply(
+      saved,
+      calculations(saved, {
+        source: { channel: 'green' },
+        onto: { channel: 'blue' },
+        blend: 'difference',
+      }),
+    );
+    const back = readDocument(JSON.parse(JSON.stringify(savedDocument(after))));
+    expect(back.channels).toEqual(after.channels);
   });
 });

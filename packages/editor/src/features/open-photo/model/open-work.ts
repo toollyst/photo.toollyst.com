@@ -25,11 +25,12 @@ import {
 } from '../../../entities/work';
 import { translate } from '../../../shared/i18n';
 import { shortenMiddle } from '../../../shared/lib/format';
-import { isHeic } from '../../../shared/lib/image';
+import { isHeic, isRaw } from '../../../shared/lib/image';
 import { photoSources } from '../../../shared/platform';
 
 import { heicToJpeg } from '../lib/heic';
 import { readLinkedParts } from '../lib/linked-parts';
+import { rawToPng } from '../lib/raw';
 import { isTiff, tiffToPng } from '../lib/tiff';
 import { blankCanvas } from './new-canvas';
 import { pickPhotoFiles } from './open-photos';
@@ -97,6 +98,7 @@ const typed = (file: File, record: WorkRecord) =>
 async function pictureOf(file: File): Promise<Blob> {
   if (isProjectFile(file)) return (await unpackProject(file)).source.blob;
   if (isHeic(file)) return (await heicToJpeg(file)).blob;
+  if (isRaw(file)) return (await rawToPng(file)).blob;
   if (isTiff(file)) return (await tiffToPng(file)).blob;
   return file;
 }

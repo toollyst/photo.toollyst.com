@@ -27,7 +27,40 @@ export {
   type TestFile,
 } from '@photo/test-assets';
 
-import type { TestFile } from '@photo/test-assets';
+import { makePng, type TestFile } from '@photo/test-assets';
+
+/**
+ * Serves a stand-in for LibRaw (the RAW decoder the app loads from the CDN,
+ * in a worker): every file "decodes" to a 4×2 linear picture, its left half
+ * a gray at a quarter of the sensor's top, its right half a dim orange.
+ */
+export async function stubRawDecoder(page: Page) {
+  const asked = { count: 0 };
+  await page
+    .context()
+    .route('https://cdn.jsdelivr.net/npm/libraw-wasm@*/**', (route) => {
+      asked.count++;
+      return route.fulfill({
+        contentType: 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: `export default async function create() {
+  return {
+    LibRaw: class {
+      open() {}
+      imageData() {
+        const gray = [0.25, 0.25, 0.25];
+        const orange = [0.2, 0.1, 0.02];
+        const row = [gray, gray, orange, orange];
+        const data = Uint16Array.from([...row, ...row].flat().map((v) => v * 65535));
+        return { width: 4, height: 2, colors: 3, bits: 16, data };
+      }
+    },
+  };
+}`,
+      });
+    });
+  return asked;
+}
 
 /**
  * Serves a stand-in for the HEIC decoder the app loads from the CDN: it
@@ -306,7 +339,8 @@ export const HELD_RUN = 'https://held-run.test';
  * subject models call the left half of the picture the subject; the remove
  * model fills the hole with the average color around it; the upscale models
  * draw each pixel as a block (nearest neighbour); the denoise model blurs
- * each tile. `delay` holds the runtime back; `hold` makes each run hold its
+ * each tile. Like the real runtime, a session takes one run at a time.
+ * `delay` holds the runtime back; `hold` makes each run hold its
  * thread that long, as a model on the CPU does, and tell when it starts and
  * ends (`HELD_RUN`).
  */
@@ -401,9 +435,17 @@ async function standInOnnx(page: Page, delay = 0, hold = 0) {
               const id = new TextDecoder().decode(model.subarray(0, 64)).replace(/\\0[\\s\\S]*$/, '');
               const found = MODELS[id];
               if (!found) throw new Error('no model');
+              // As ONNX Runtime Web: one run at a time on a session (on
+              // WebGPU a second never ends; here it is refused).
+              let running = false;
               return {
                 ...found,
                 run: async (feeds) => {
+                  if (running) throw new Error('Session already started');
+                  running = true;
+                  try {
+                  // A real run takes a while (here a little), so runs overlap.
+                  await new Promise((done) => setTimeout(done, 25));
                   if (${hold}) {
                     // Waited for: a worker sends it only once its thread is free.
                     await fetch('${HELD_RUN}/started').catch(() => {});
@@ -412,6 +454,9 @@ async function standInOnnx(page: Page, delay = 0, hold = 0) {
                     fetch('${HELD_RUN}/ended').catch(() => {});
                   }
                   return found.run(feeds);
+                  } finally {
+                    running = false;
+                  }
                 },
               };
             },
@@ -836,12 +881,33 @@ export async function expectNoHorizontalOverflow(page: Page) {
   expect(offenders).toEqual([]);
 }
 
+/**
+ * Our own images on the CDN (the assets repository): the samples' pictures.
+ * A small picture stands in for each; returns the paths asked for.
+ */
+async function stubAssets(context: BrowserContext) {
+  const asked: string[] = [];
+  const picture = makePng(48, 60);
+  await context.route(
+    'https://cdn.jsdelivr.net/gh/toollyst/assets@*/**',
+    (route) => {
+      asked.push(
+        new URL(route.request().url()).pathname.replace(/^.*?@[^/]+\//, ''),
+      );
+      return route.fulfill({ contentType: 'image/png', body: picture });
+    },
+  );
+  return asked;
+}
+
 /* ---------- fixtures ---------- */
 
 export const test = base.extend<{
   consoleErrors: string[];
   /** Google Fonts for text, stood in for; the families asked for. */
   googleFonts: string[];
+  /** Our images on the CDN, stood in for; the paths asked for. */
+  assets: string[];
   /** Fonts' files for text outlines, stood in for; the CSS addresses asked for. */
   outlineFonts: string[];
   /** Pickers are the page's file input, whatever the browser has. */
@@ -872,6 +938,12 @@ export const test = base.extend<{
   googleFonts: [
     async ({ context }, use) => {
       await use(await stubGoogleFonts(context));
+    },
+    { auto: true },
+  ],
+  assets: [
+    async ({ context }, use) => {
+      await use(await stubAssets(context));
     },
     { auto: true },
   ],

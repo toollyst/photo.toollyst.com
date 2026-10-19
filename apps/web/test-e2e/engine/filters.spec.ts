@@ -202,3 +202,105 @@ test('clouds, difference clouds, a lens flare and a lamp render', async ({
   expect(lit[0]).toBe(255);
   expect(unlit[0]).toBeLessThan(200);
 });
+
+test('tilt-shift keeps its band sharp and blurs away from it', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 400, '#000000');
+  // White stripes 8 px tall: one in the sharp band, one far from it.
+  for (const y of [0.49, 0.09]) {
+    await addLayer(page, 'layer:shape', {
+      shape: 'rect',
+      fill: '#ffffff',
+      placement: box(0, y, 1, 0.02),
+    });
+  }
+  await addLayer(page, 'layer:blur', {
+    method: 'tilt-shift',
+    radius: 3,
+    focus: 10,
+    fade: 10,
+    centerY: 50,
+  });
+  const [inBand, far] = await colorsAt(page, [
+    [0.5, 0.48],
+    [0.5, 0.08],
+  ]);
+  expect(inBand).toEqual([0, 0, 0]);
+  expect(far[0]).toBeGreaterThan(20);
+});
+
+test('displace moves pixels by another photo, offset wraps them round', async ({
+  page,
+}) => {
+  await start(page);
+  // The map: red at its brightest, green in the middle (no move down).
+  const map = await newCanvas(page, 40, 40, '#ff8080');
+  const photo = await newCanvas(page, 400, 100, '#000000');
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ffffff',
+    placement: box(0.45, 0, 0.1, 1),
+  });
+  // 127 × 10 %: each pixel reads 12.7 px to its right; the block moves left.
+  const { stepId } = await addLayer(page, 'layer:displace', {
+    photos: [map],
+    horizontal: 10,
+    vertical: 10,
+  });
+  const [left, right] = await colorsAt(
+    page,
+    [
+      [170 / 400, 0.5],
+      [215 / 400, 0.5],
+    ],
+    photo,
+  );
+  expect(left).toEqual([255, 255, 255]);
+  expect(right).toEqual([0, 0, 0]);
+  await setValues(page, stepId as string, { horizontal: 0, vertical: 0 });
+  await addLayer(page, 'layer:offset', { horizontal: 50, vertical: 0 });
+  const [middle, wrapped] = await colorsAt(
+    page,
+    [
+      [0.5, 0.5],
+      [0.98, 0.5],
+    ],
+    photo,
+  );
+  expect(middle).toEqual([0, 0, 0]);
+  expect(wrapped).toEqual([255, 255, 255]);
+});
+
+test('pointillize puts dots on its background, tiles leave gaps', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 200, 200, '#c81414');
+  const { stepId } = await addLayer(page, 'layer:pixelate', {
+    method: 'pointillize',
+    size: 10,
+    background: '#ffffff',
+  });
+  const grid = Array.from({ length: 64 }, (_, i) => [
+    ((i % 8) + 0.5) / 8,
+    (Math.floor(i / 8) + 0.5) / 8,
+  ]) as [number, number][];
+  const seen = new Set(
+    (await colorsAt(page, grid)).map((color) => color.join(',')),
+  );
+  expect(seen.has('255,255,255')).toBe(true);
+  expect(seen.has('200,20,20')).toBe(true);
+  await setValues(page, stepId as string, { method: 'mosaic', size: 0.2 });
+  await addLayer(page, 'layer:stylize', {
+    method: 'tiles',
+    tiles: 5,
+    offset: 30,
+    gaps: 'background',
+    background: '#0000ff',
+  });
+  const tiled = (await colorsAt(page, grid)).map((color) => color.join(','));
+  expect(tiled).toContain('0,0,255');
+  expect(tiled).toContain('200,20,20');
+});

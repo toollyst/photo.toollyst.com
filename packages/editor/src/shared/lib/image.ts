@@ -25,6 +25,38 @@ const HEIC_TYPES = [
   'image/heif-sequence',
 ] as const;
 
+/** Camera RAW files LibRaw develops, by extension (systems rarely give a type). */
+export const RAW_EXTENSIONS = [
+  '.3fr',
+  '.arw',
+  '.cr2',
+  '.cr3',
+  '.crw',
+  '.dcr',
+  '.dng',
+  '.erf',
+  '.fff',
+  '.iiq',
+  '.kdc',
+  '.mef',
+  '.mos',
+  '.mrw',
+  '.nef',
+  '.nrw',
+  '.orf',
+  '.pef',
+  '.raf',
+  '.raw',
+  '.rw2',
+  '.rwl',
+  '.sr2',
+  '.srf',
+  '.srw',
+  '.x3f',
+] as const;
+
+const RAW_TYPES = ['image/x-adobe-dng', 'image/x-raw'];
+
 /** For file inputs: every type that opens, plus HEIC by extension (some systems give no type). */
 export const OPENABLE_IMAGE_ACCEPT = [
   ...SUPPORTED_IMAGE_TYPES,
@@ -35,6 +67,9 @@ export const OPENABLE_IMAGE_ACCEPT = [
   'image/tiff',
   '.tif',
   '.tiff',
+  // Camera RAW, developed by LibRaw.
+  ...RAW_TYPES,
+  ...RAW_EXTENSIONS,
   // Drawings and Photoshop files, opened as layers.
   'image/svg+xml',
   '.svg',
@@ -52,6 +87,14 @@ export function isHeic(file: File): boolean {
   return (
     (HEIC_TYPES as readonly string[]).includes(file.type) ||
     /\.hei[cf]$/i.test(file.name)
+  );
+}
+
+export function isRaw(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return (
+    RAW_TYPES.includes(file.type) ||
+    RAW_EXTENSIONS.some((extension) => name.endsWith(extension))
   );
 }
 

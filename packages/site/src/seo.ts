@@ -2,9 +2,16 @@
 // files every crawler reads (robots, sitemap, llms.txt, the web manifest).
 // The app's routes export these as Next's route data.
 
+import type { Locale } from '@photo/editor/i18n';
+
+import { SAMPLES, samplePath } from './entities/sample';
+import { llmsTxt as siteLlmsTxt } from './shared/lib/llms';
+import type { SitemapData } from './shared/lib/metadata';
+import { sitemap as siteSitemap } from './shared/lib/sitemap';
+
 export type { Locale } from '@photo/editor/i18n';
 export { siteConfig, siteDescription } from './shared/config/site';
-export { llmsTxt } from './shared/lib/llms';
+
 export { manifest } from './shared/lib/manifest';
 export type {
   ManifestData,
@@ -15,4 +22,17 @@ export type {
 } from './shared/lib/metadata';
 export { robots } from './shared/lib/robots';
 export { siteVerification } from './shared/lib/seo';
-export { sitemap } from './shared/lib/sitemap';
+
+/** The home and every sample's replay, in every language. */
+export const sitemap = (): SitemapData =>
+  siteSitemap([
+    { path: '/', priority: 1 },
+    ...SAMPLES.map((sample) => ({ path: samplePath(sample), priority: 0.7 })),
+  ]);
+
+/** /llms.txt in a language, with the samples to replay. */
+export const llmsTxt = (locale?: Locale): string =>
+  siteLlmsTxt(
+    locale,
+    SAMPLES.map((sample) => ({ ...sample, path: samplePath(sample) })),
+  );

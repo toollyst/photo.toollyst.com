@@ -63,6 +63,8 @@ export {
 } from './bake';
 export { blendSteps, blendValue, MAX_BLEND_STEPS } from './blend';
 export {
+  type CalcSource,
+  calculations,
   deleteChannel,
   loadChannel,
   MAX_CHANNELS,

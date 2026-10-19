@@ -500,3 +500,58 @@ test('a channel’s light selects softly; saved, it loads back after a deselect'
   expect(near(dark, [0, 0, 0])).toBe(true);
   expect(near(light, RED)).toBe(true);
 });
+
+test('Calculations blends two channels into the selection or a new channel', async ({
+  page,
+}) => {
+  await canvas(page);
+  await shape(page, {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0, 0, 0.5, 1),
+  });
+  await shape(page, {
+    shape: 'rect',
+    fill: '#0000ff',
+    placement: box(0.5, 0, 0.5, 1),
+  });
+  const calc = (args: Record<string, unknown>) =>
+    callTool(
+      page,
+      'calculations',
+      {
+        photoId: null,
+        source: 'red',
+        sourceFrom: null,
+        sourceInvert: null,
+        onto: 'blue',
+        ontoFrom: null,
+        ontoInvert: null,
+        blend: 'subtract',
+        opacity: null,
+        into: null,
+        name: null,
+        ...args,
+      },
+      'auto',
+    );
+  // Blue less red: the right half only.
+  await calc({ into: 'selection' });
+  await use(page, { action: 'fill', color: '#00ff00' });
+  const [left, right] = await colorsAt(page, [
+    [0.25, 0.5],
+    [0.75, 0.5],
+  ]);
+  expect(near(left, RED)).toBe(true);
+  expect(near(right, GREEN)).toBe(true);
+  // As a channel: listed, the selection as it was.
+  const saved = await calc({ blend: 'screen', name: 'Both' });
+  expect(saved.data.changed).toBe(true);
+  const read = await callTool(
+    page,
+    'get_photo',
+    { photoId: null, detail: null },
+    'auto',
+  );
+  expect(read.data.channels).toEqual([{ id: 'channel-1', name: 'Both' }]);
+});

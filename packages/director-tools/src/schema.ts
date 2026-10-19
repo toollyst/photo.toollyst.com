@@ -18,6 +18,8 @@ import {
   MAX_ARTBOARD_SIDE,
   MAX_CURVE_POINTS,
   MAX_STOPS,
+  MAX_WIDTH_POINTS,
+  MAX_WIDTH_SHARE,
   MIN_PLACEMENT,
   PATTERNS,
   type PropSpec,
@@ -516,6 +518,20 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         .describe(
           describe(spec, '[] for two colors. Sorted by place when drawn.'),
         );
+    case 'widths':
+      return z
+        .array(
+          z.object({
+            at: z.number().min(0).max(100).describe('Place along it, in %.'),
+            width: z
+              .number()
+              .min(0)
+              .max(MAX_WIDTH_SHARE)
+              .describe('Its width there, in % of the width.'),
+          }),
+        )
+        .max(MAX_WIDTH_POINTS)
+        .describe(describe(spec, '[] for one width.'));
     case 'artboards':
       return z
         .array(

@@ -406,6 +406,36 @@ describe('a layer’s outline as shapes', () => {
     expect(Math.max(...xs)).toBeCloseTo(126, 3);
   });
 
+  it('outlines a width that changes along the line as one shape', () => {
+    const line = (values: Record<string, unknown>) =>
+      layerStrokeOutline(
+        lib,
+        'shape',
+        {
+          shape: 'line',
+          placement: { x: 0.25, y: 0.5, width: 0.5, height: 0.1, rotation: 0 },
+          strokeWidth: 10,
+          cap: 'butt',
+          ...values,
+        },
+        FRAME,
+      ) ?? [];
+    // 100 long, 10 wide at most.
+    expect(area(line({ widthProfile: 'taper-end' }))).toBeCloseTo(500, -1);
+    const lens = line({ widthProfile: 'lens' });
+    expect(area(lens) / 1000).toBeCloseTo(2 / Math.PI, 2);
+    // Tidied into one loop.
+    expect(lens).toHaveLength(1);
+    const points = line({
+      widthProfile: 'custom',
+      widthPoints: [
+        { at: 0, width: 100 },
+        { at: 100, width: 300 },
+      ],
+    });
+    expect(area(points)).toBeCloseTo(2000, -1);
+  });
+
   it('takes a line’s arrowheads with it, and nothing without a stroke', () => {
     const line = (values: Record<string, unknown>) =>
       layerStrokeOutline(

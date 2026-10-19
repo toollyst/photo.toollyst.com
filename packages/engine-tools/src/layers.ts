@@ -19,6 +19,7 @@ import {
   ActivityIcon,
   ApertureIcon,
   ArrowRightIcon,
+  ArrowRightLeftIcon,
   BandageIcon,
   BlendIcon,
   BrickWallIcon,
@@ -35,6 +36,7 @@ import {
   ExpandIcon,
   FileSlidersIcon,
   FilterIcon,
+  FlaskConicalIcon,
   FocusIcon,
   GalleryHorizontalEndIcon,
   GalleryHorizontalIcon,
@@ -81,6 +83,7 @@ import {
   SunsetIcon,
   SwatchBookIcon,
   TypeIcon,
+  VibrateIcon,
   WandSparklesIcon,
   WavesIcon,
 } from 'lucide-react';
@@ -287,6 +290,9 @@ const LOOKS: Partial<Record<string, Look>> = {
     lead: (values, t) =>
       t(optionLabel(layerSpecs.repeat.props.mode, values.mode)),
   },
+  calibration: { name: 'Calibration', icon: FlaskConicalIcon },
+  displace: { name: 'Displace', icon: VibrateIcon },
+  offset: { name: 'Offset', icon: ArrowRightLeftIcon },
   'apply-image': {
     name: 'Apply image',
     icon: Layers2Icon,
@@ -442,6 +448,7 @@ export const layerMenu: {
       choice('photo-filter'),
       choice('channel-mixer'),
       choice('apply-image'),
+      choice('calibration'),
       choice('black-white'),
       choice('selective-color'),
       choice('filter'),
@@ -454,6 +461,8 @@ export const layerMenu: {
     items: [
       choice('blur'),
       choice('distort'),
+      choice('displace'),
+      choice('offset'),
       choice('stylize'),
       choice('median'),
       choice('clouds'),

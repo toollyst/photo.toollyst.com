@@ -8,6 +8,8 @@
 import { type Tool, tool } from '@photo/director-mcp';
 import {
   BITMAP_TOOL,
+  type CalcSource,
+  calculations,
   clearArea,
   clipSourceId,
   clipTo,
@@ -33,6 +35,7 @@ import {
   AREA_RESHAPES,
   type AreaModify,
   type AreaShape,
+  CALC_BLENDS,
   RANGE_PRESETS,
   type Stroke,
 } from '@photo/engine';
@@ -319,6 +322,87 @@ export function areaTools(deps: Editing & WindowPorts): Tool[] {
             return renameChannel(photo, id, name);
           }
           return deleteChannel(photo, id);
+        }),
+    }),
+    tool({
+      name: 'calculations',
+      title: 'Calculations',
+      description:
+        'Image › Calculations: one mask blended onto another into a new saved channel (returns its id) or the selection. Each source: "red", "green", "blue", "luminosity" (the light of what shows, or of layer `…From`), "selection", or a saved channel id; `…Invert` flips it.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          source: z.string().min(1).describe('The source, blended on top.'),
+          sourceFrom: z
+            .string()
+            .min(1)
+            .nullable()
+            .describe('A color source’s layer (null: what shows).'),
+          sourceInvert: z.boolean().nullable().describe('null: false.'),
+          onto: z.string().min(1).describe('The base.'),
+          ontoFrom: z.string().min(1).nullable().describe('As sourceFrom.'),
+          ontoInvert: z.boolean().nullable().describe('null: false.'),
+          blend: z.enum(CALC_BLENDS).describe('The blending mode.'),
+          opacity: z
+            .number()
+            .min(0)
+            .max(100)
+            .nullable()
+            .describe('% (null: 100).'),
+          into: z
+            .enum(['channel', 'selection'])
+            .nullable()
+            .describe('null: a new channel.'),
+          name: z
+            .string()
+            .min(1)
+            .max(80)
+            .nullable()
+            .describe('The new channel’s (null: the next Alpha).'),
+        })
+        .describe('The two sources and how to blend them.'),
+      run: async (input, context) =>
+        edit(context, input.photoId, (photo) => {
+          const sourceOf = (
+            name: string,
+            from: string | null,
+            invert: boolean | null,
+          ): CalcSource => {
+            const flip = invert ? { invert: true } : {};
+            if ((AREA_CHANNELS as readonly string[]).includes(name)) {
+              return {
+                channel: name as (typeof AREA_CHANNELS)[number],
+                ...(from ? { from } : {}),
+                ...flip,
+              };
+            }
+            if (name === 'selection') {
+              if (!photo.area) {
+                throw new Error('Nothing is selected: select_area first.');
+              }
+              return { selection: true, ...flip };
+            }
+            if (!photo.channels?.some((channel) => channel.id === name)) {
+              throw new Error(
+                `"${name}" is no color channel, "selection" or saved channel id; get_photo lists the channels.`,
+              );
+            }
+            return { saved: name, ...flip };
+          };
+          return calculations(photo, {
+            source: sourceOf(
+              input.source,
+              input.sourceFrom,
+              input.sourceInvert,
+            ),
+            onto: sourceOf(input.onto, input.ontoFrom, input.ontoInvert),
+            blend: input.blend,
+            opacity: input.opacity ?? 100,
+            into: input.into ?? 'channel',
+            ...(input.name ? { name: input.name } : {}),
+          });
         }),
     }),
     tool({

@@ -83,7 +83,7 @@ test('Home’s way to the Mac app keeps an open photo open', async ({ page }) =>
   await expect(home.getByRole('button', { name: /^kept\.png/ })).toBeVisible();
 });
 
-test('the sitemap lists the home only, and llms.txt says the editor is the Mac app', async ({
+test('the sitemap has no /desktop page, and llms.txt says the editor is the Mac app', async ({
   request,
 }) => {
   expect(await (await request.get('/sitemap.xml')).text()).not.toContain(

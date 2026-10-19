@@ -2,9 +2,10 @@ import { LOCALES, localePath } from '@photo/editor/i18n';
 import type { SitemapData } from './metadata';
 import { absoluteUrl, languagePaths } from './seo';
 
-/** The home page in every language, each naming its other languages. */
-export function sitemap(): SitemapData {
-  const pages = [{ path: '/', priority: 1 }];
+/** The site's pages in every language, each naming its other languages. */
+export function sitemap(
+  pages: readonly { path: string; priority: number }[],
+): SitemapData {
   return LOCALES.flatMap((locale) =>
     pages.map(({ path, priority }) => {
       const languages = languagePaths(path);

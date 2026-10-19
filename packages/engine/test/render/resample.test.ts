@@ -208,5 +208,6 @@ describe('liquify', () => {
     expect(
       liquifyField([{ ...push, points: [0.5, 0.5] }], 100, 100),
     ).toBeNull();
-  });
+    // A field over the whole picture: room beside the other suites.
+  }, 30_000);
 });

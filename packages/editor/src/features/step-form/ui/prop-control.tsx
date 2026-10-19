@@ -14,6 +14,7 @@ import {
   type Rect,
   type SelectProp,
   type Stroke,
+  type WidthPoint,
 } from '@photo/engine';
 import { Button } from '@photo/ui/components/button';
 import {
@@ -430,6 +431,32 @@ function ArtboardsControl({ id, value }: { id: string; value: Artboard[] }) {
   );
 }
 
+/** Width points, as the Width tool sets them: each place and its width. */
+function WidthsControl({ id, value }: { id: string; value: WidthPoint[] }) {
+  const t = useT();
+  if (!value.length) {
+    return (
+      <output id={id} className="text-xs text-muted-foreground">
+        {t('None')}
+      </output>
+    );
+  }
+  return (
+    <ul id={id} className="grid grid-cols-1 gap-1 text-xs tabular-nums">
+      {value.map((point, index) => (
+        <li
+          // biome-ignore lint/suspicious/noArrayIndexKey: points are kept in order
+          key={index}
+          className="flex items-baseline justify-between gap-2 whitespace-nowrap"
+        >
+          <span>{point.at}%</span>
+          <span className="text-muted-foreground">{point.width}%</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function LandmarksControl({ id, found }: { id: string; found: boolean }) {
   const t = useT();
   return (
@@ -481,6 +508,7 @@ const UNDER = new Set<PropSpec['type']>([
   'curve',
   'lut',
   'stops',
+  'widths',
   'asset',
   'landmarks',
   'artboards',
@@ -649,6 +677,11 @@ export function PropControl({
             value={Array.isArray(value) ? (value as ColorStop[]) : []}
             ends={endsOf(spec.ends, values)}
             onChange={onChange}
+          />
+        ) : spec.type === 'widths' ? (
+          <WidthsControl
+            id={id}
+            value={Array.isArray(value) ? (value as WidthPoint[]) : []}
           />
         ) : spec.type === 'asset' ? (
           <AssetControl id={id} />

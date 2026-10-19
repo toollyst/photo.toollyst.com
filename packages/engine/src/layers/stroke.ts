@@ -6,6 +6,14 @@ import {
   hasDots,
   MITER_LIMIT,
 } from '../core/stroke-style';
+import {
+  isVariableWidth,
+  variableStroke,
+  WIDTH_PROFILES,
+  type WidthPoint,
+  type WidthProfile,
+  widthAt,
+} from '../core/variable-stroke';
 import { type PathData, tracePath } from '../core/vector-path';
 import { prop } from '../schema';
 import type { VectorMark, VectorStroke, VectorTracer } from './vector';
@@ -14,7 +22,8 @@ import type { VectorMark, VectorStroke, VectorTracer } from './vector';
  * The outline shapes and paths share, as Illustrator's Stroke panel has it:
  * its dashes (solid, dashed, dotted, or dash and gap lengths of one's own),
  * its ends, its corners and their limit, where it sits on a closed edge,
- * and arrowheads on an open line. Defined once (`outlineProps`) and drawn
+ * arrowheads on an open line, and a width that changes along it (a width
+ * profile, or width points as the Width tool sets them). Defined once (`outlineProps`) and drawn
  * once (`strokedMarks`): the canvas, SVG and PDF all draw the marks these
  * give, and Outline stroke turns the same into filled outlines.
  */
@@ -31,6 +40,15 @@ export const DASH_KEYS = [
   'dash3',
   'gap3',
 ] as const;
+
+const PROFILE_LABELS: Record<WidthProfile, string> = {
+  uniform: 'Uniform',
+  lens: 'Thin at both ends',
+  'taper-start': 'Thin at the start',
+  'taper-end': 'Thin at the end',
+  pinch: 'Thin in the middle',
+  custom: 'Width points',
+};
 
 const ARROW_OPTIONS = [
   { value: 'none', label: 'None' },
@@ -132,6 +150,22 @@ export function outlineProps({
         { value: 'outside', label: 'Outside' },
       ],
       visible: cornered,
+    }),
+    widthProfile: prop.select({
+      label: 'Width profile',
+      hint: 'How the outline’s width changes along it, as a share of its width. Dashes and its position on the edge are left out when it changes.',
+      default: 'uniform',
+      options: WIDTH_PROFILES.map((value) => ({
+        value,
+        label: PROFILE_LABELS[value],
+      })),
+      visible: stroked,
+    }),
+    widthPoints: prop.widths({
+      label: 'Width points',
+      hint: 'Each a place along the outline (%) and its width there (% of the width). Between them the width eases from one to the next.',
+      default: [],
+      visible: (values) => stroked(values) && values.widthProfile === 'custom',
     }),
     arrowStart: prop.select({
       label: 'Start arrow',
@@ -250,21 +284,40 @@ export function strokedMarks(
   },
 ): VectorMark[] {
   const closed = path.length > 0 && path.every((subpath) => subpath.closed);
+  const profile = (values.widthProfile ?? 'uniform') as WidthProfile;
+  const points = (values.widthPoints ?? []) as WidthPoint[];
+  const varies = width > 0 && isVariableWidth(profile, points);
+  const color = { type: 'color' as const, color: String(values.stroke) };
   const mark: VectorMark = {
     trace,
     fill,
     ...(fillRule ? { fillRule } : {}),
-    ...(width > 0
+    ...(width > 0 && !varies
       ? { stroke: strokeOf(values, width, short, { corners, closed }) }
       : {}),
   };
+  const marks = [mark];
+  if (varies) {
+    const cap =
+      values.cap === 'round' || values.cap === 'square' ? values.cap : 'butt';
+    const outline = variableStroke(
+      path,
+      width,
+      (t) => widthAt(profile, points, t),
+      cap,
+    );
+    marks.push({
+      trace: (to) => tracePath(to, outline, (point) => point),
+      fill: color,
+      outline: true,
+    });
+  }
   const arrows = width > 0 ? arrowsOf(values, path, width) : [];
-  if (!arrows.length) return [mark];
-  return [
-    mark,
-    {
+  if (arrows.length) {
+    marks.push({
       trace: (to) => tracePath(to, arrows, (point) => point),
-      fill: { type: 'color', color: String(values.stroke) },
-    },
-  ];
+      fill: color,
+    });
+  }
+  return marks;
 }

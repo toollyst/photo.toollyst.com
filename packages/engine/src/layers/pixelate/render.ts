@@ -1,4 +1,13 @@
-import { createCanvas } from '../../render/canvas';
+import { rgbOfHex } from '../../core/color-space';
+import {
+  crystallize,
+  facet,
+  fragment,
+  type Mezzotint,
+  mezzotint,
+  pointillize,
+} from '../../filters/pixelate';
+import { createCanvas, withPixels } from '../../render/canvas';
 import { withinRegion } from '../../render/region';
 import type { LayerRenderer } from '../define';
 import type { pixelate } from './spec';
@@ -6,11 +15,34 @@ import type { pixelate } from './spec';
 export const renderPixelate: LayerRenderer<typeof pixelate.props> = (
   input,
   props,
+  { scale },
 ) => {
   const block = Math.max(
     1,
     (Math.max(input.width, input.height) * props.size) / 100,
   );
+  if (props.method !== 'mosaic') {
+    const made = withPixels(input, (data, width, height) => {
+      const picture = { data: Uint8ClampedArray.from(data), width, height };
+      switch (props.method) {
+        case 'crystallize':
+          return data.set(crystallize(picture, block));
+        case 'pointillize':
+          return data.set(
+            pointillize(picture, block, rgbOfHex(props.background)),
+          );
+        case 'mezzotint':
+          return data.set(
+            mezzotint(picture, props.mezzotint as Mezzotint, 8 * scale),
+          );
+        case 'facet':
+          return data.set(facet(picture));
+        default:
+          return data.set(fragment(picture, 4 * scale));
+      }
+    });
+    return withinRegion(input, made, props);
+  }
   const [small, smallContext] = createCanvas(
     Math.max(1, Math.round(input.width / block)),
     Math.max(1, Math.round(input.height / block)),

@@ -1,21 +1,39 @@
 import { facePoints } from '../layers/face/points';
 import { modelById } from '../models/catalog';
+import { distinctFaces, faceTiles, fromTile, wholeInTile } from './face-tiles';
 import { modelFiles } from './files';
 import type { FaceRuntime } from './protocol';
 
 /*
  * Model worker only. Finding faces: MediaPipe Face Landmarker on the CPU, so
  * every device (browser, macOS, Windows, Linux) finds the same points. The
- * runtime comes from the CDN (its module build: a module worker has no
- * classic scripts), the model from this device's models (`modelFiles`).
+ * runtime comes from the CDN, the model from this device's models
+ * (`modelFiles`).
  */
+
+/**
+ * Whether this worker runs classic scripts. Asked for as a module, it may
+ * still be classic: the bundler starts its workers that way. MediaPipe loads
+ * its WASM glue to suit: by `importScripts` here, by `import` in a module
+ * worker, where `importScripts` throws.
+ */
+function classicWorker(): boolean {
+  try {
+    (self as unknown as { importScripts(): void }).importScripts();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** The most faces looked for in one picture. */
 const MAX_FACES = 8;
 
 type Landmark = { x: number; y: number };
 type Landmarker = {
-  detect(image: ImageBitmap): { faceLandmarks: Landmark[][] };
+  detect(image: ImageBitmap | OffscreenCanvas): {
+    faceLandmarks: Landmark[][];
+  };
 };
 type Vision = {
   FilesetResolver: {
@@ -47,7 +65,7 @@ async function load(runtime: FaceRuntime): Promise<Landmarker> {
   }
   const fileset = await vision.FilesetResolver.forVisionTasks(
     runtime.wasm,
-    true,
+    !classicWorker(),
   );
   return vision.FaceLandmarker.createFromOptions(fileset, {
     baseOptions: { modelAssetBuffer: files[0], delegate: 'CPU' },
@@ -69,8 +87,42 @@ export async function findFaces(
     landmarker = null;
     throw error;
   });
-  const { faceLandmarks } = (await landmarker).detect(image);
-  return faceLandmarks.map(facePoints);
+  const model = await landmarker;
+  const { faceLandmarks } = model.detect(image);
+  const faces = faceLandmarks.length ? faceLandmarks : smallFaces(model, image);
+  return faces.slice(0, MAX_FACES).map(facePoints);
+}
+
+/**
+ * Faces too small for the model to see in the whole picture, found in
+ * overlapping squares of it (`face-tiles.ts`); points 0–1 of the picture.
+ */
+function smallFaces(model: Landmarker, image: ImageBitmap): Landmark[][] {
+  const { width, height } = image;
+  const found: Landmark[][] = [];
+  for (const tile of faceTiles(width, height)) {
+    const square = new OffscreenCanvas(tile.side, tile.side);
+    square
+      .getContext('2d')
+      ?.drawImage(
+        image,
+        tile.x,
+        tile.y,
+        tile.side,
+        tile.side,
+        0,
+        0,
+        tile.side,
+        tile.side,
+      );
+    for (const face of model.detect(square).faceLandmarks) {
+      if (wholeInTile(face, tile, width, height)) {
+        found.push(fromTile(face, tile, width, height));
+      }
+    }
+    square.width = 0;
+  }
+  return distinctFaces(found);
 }
 
 /** Lets the face model go: it was removed or updated. */

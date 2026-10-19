@@ -64,12 +64,14 @@ describe('what an agent reads', () => {
     // before paint; 3 700 before path_ops; 3 800 before channels; 3 900
     // before the library's set_metadata, get_metadata, collections,
     // snapshots and virtual_copy, and sample; 4 400 before define_pattern;
-    // 4 500 before blend and recolor; 4 700 before move_into_layer).
+    // 4 500 before blend and recolor; 4 700 before shape_builder and
+    // calculations).
     const help = async (topic: string | null) =>
       (await agent.call('help', { topic })).text.length;
-    expect(await help(null)).toBeLessThan(4_800);
+    expect(await help(null)).toBeLessThan(4_900);
     expect(await help('addLayer')).toBeLessThan(1_000);
-    expect(await help('layer:shape')).toBeLessThan(4_000);
+    // A shape's page: 4 000 before its width profile and width points.
+    expect(await help('layer:shape')).toBeLessThan(4_300);
   });
 
   test('a poster in one script instead of six calls', async () => {

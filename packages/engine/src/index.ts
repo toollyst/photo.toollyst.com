@@ -173,6 +173,11 @@ export {
   withWarp,
 } from './core/placement';
 export {
+  developRaw,
+  type RawPixels,
+  rawGain,
+} from './core/raw-develop';
+export {
   BRUSH_BLENDS,
   BRUSH_TEXTURES,
   LIQUIFY_MODES,
@@ -213,6 +218,16 @@ export type {
   Stroke,
   WarpMesh,
 } from './core/types';
+export {
+  isVariableWidth,
+  MAX_WIDTH_POINTS,
+  MAX_WIDTH_SHARE,
+  variableStroke,
+  WIDTH_PROFILES,
+  type WidthPoint,
+  type WidthProfile,
+  widthAt,
+} from './core/variable-stroke';
 export {
   boxToImage,
   imageToBox,
@@ -399,6 +414,7 @@ export {
   type TextProp,
   type TransformProp,
 } from './schema';
+export { CALC_BLENDS, type CalcBlend } from './selection/calculations';
 export type { BevelKind, BevelTechnique } from './style/bevel';
 export {
   MAX_SVG_ITEMS,

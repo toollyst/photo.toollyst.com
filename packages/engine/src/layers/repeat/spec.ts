@@ -94,7 +94,7 @@ export const repeat = defineLayer({
       visible: is('grid'),
     }),
     stagger: prop.select({
-      label: 'Offset',
+      label: 'Brick offset',
       hint: 'Moves every other row or column half a step, as bricks.',
       default: 'none',
       options: [

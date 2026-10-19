@@ -1,6 +1,7 @@
 import {
   type AreaChange,
   areaJob,
+  calculations,
   clearArea,
   clipTo,
   copyFlow,
@@ -224,3 +225,16 @@ export const deleteChannel = (photoId: string, channelId: string) =>
   usePhotoStore
     .getState()
     .edit(photoId, (photo) => deleteSaved(photo, channelId)) !== undefined;
+
+/**
+ * Image › Calculations: one source's mask blended onto another's (color
+ * channels, saved channels, the selection) as a new channel (its id) or
+ * as the selection. Undefined when a source is missing.
+ */
+export const calculate = (
+  photoId: string,
+  options: Parameters<typeof calculations>[1],
+) =>
+  usePhotoStore
+    .getState()
+    .edit(photoId, (photo) => calculations(photo, options));

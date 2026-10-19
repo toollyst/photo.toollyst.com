@@ -180,6 +180,12 @@ function reframeShape(shape: AreaShape, how: Reframe): AreaShape {
       return { ...shape, ...point(how, shape.x, shape.y) };
     case 'area':
       return { ...shape, area: reframeArea(shape.area, how) };
+    case 'calc':
+      return {
+        ...shape,
+        source: reframeArea(shape.source, how),
+        onto: reframeArea(shape.onto, how),
+      };
     default:
       return shape;
   }

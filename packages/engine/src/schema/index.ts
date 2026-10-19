@@ -12,6 +12,7 @@ import type {
   Rect,
   Stroke,
 } from '../core/types';
+import { normalizeWidthPoints, type WidthPoint } from '../core/variable-stroke';
 import { normalizePath, type PathData } from '../core/vector-path';
 
 /*
@@ -109,6 +110,12 @@ export type StopsProp = Base<ColorStop[]> & {
   ends?: readonly [string, string];
 };
 
+/**
+ * Widths along a line, as Illustrator's Width tool sets them (`WidthPoint`):
+ * at a place along it (%), a share of its width (%). None: one width.
+ */
+export type WidthsProp = Base<WidthPoint[]> & { type: 'widths' };
+
 /** Other photos in the workspace, by id, in order. */
 export type PhotosProp = Base<string[]> & {
   type: 'photos';
@@ -166,6 +173,7 @@ export type PropSpec =
   | CurveProp
   | LutProp
   | StopsProp
+  | WidthsProp
   | TextProp
   | PhotosProp
   | AssetProp
@@ -198,17 +206,19 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                       ? Lut
                       : P extends StopsProp
                         ? ColorStop[]
-                        : P extends TextProp
-                          ? string
-                          : P extends PhotosProp
-                            ? string[]
-                            : P extends AssetProp
-                              ? string
-                              : P extends LandmarksProp
-                                ? number[]
-                                : P extends ArtboardsProp
-                                  ? Artboard[]
-                                  : never;
+                        : P extends WidthsProp
+                          ? WidthPoint[]
+                          : P extends TextProp
+                            ? string
+                            : P extends PhotosProp
+                              ? string[]
+                              : P extends AssetProp
+                                ? string
+                                : P extends LandmarksProp
+                                  ? number[]
+                                  : P extends ArtboardsProp
+                                    ? Artboard[]
+                                    : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -251,6 +261,10 @@ export const prop = {
   lut: (spec: Omit<LutProp, 'type'>): LutProp => ({ type: 'lut', ...spec }),
   stops: (spec: Omit<StopsProp, 'type'>): StopsProp => ({
     type: 'stops',
+    ...spec,
+  }),
+  widths: (spec: Omit<WidthsProp, 'type'>): WidthsProp => ({
+    type: 'widths',
     ...spec,
   }),
   text: (spec: Omit<TextProp, 'type'>): TextProp => ({ type: 'text', ...spec }),
@@ -381,6 +395,8 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
     }
     case 'stops':
       return Array.isArray(value) ? normalizeStops(value) : spec.default;
+    case 'widths':
+      return Array.isArray(value) ? normalizeWidthPoints(value) : spec.default;
     case 'photos':
       return Array.isArray(value)
         ? value.filter((id) => typeof id === 'string').slice(0, spec.max)
