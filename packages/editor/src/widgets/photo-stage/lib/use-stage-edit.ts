@@ -128,7 +128,7 @@ export function useStageEdit(
       points: false,
     });
   }
-  // With both a box and a mask, a toolbar button picks which one you drag.
+  // With both a box and a mask, the mask just chosen is what you drag.
   const maskMode = !!mask && (!handles || target.mask);
   const editing = (!!handles || !!mask) && !preview;
   const editingBox = !!handles && !preview && !maskMode;
