@@ -623,13 +623,14 @@ describe('every engine layer', () => {
 
   test('help gives every field of every element', async () => {
     const { help } = await connect(createMemoryWindow());
-    // Where a mask is, a layer's style and an outline's ends, corners and
-    // arrowheads: named on the page, said on help("masks"), help("styles")
-    // and help("strokes").
+    // Where a mask is, a layer's style, an outline's ends, corners and
+    // arrowheads and an appearance: named on the page, said on
+    // help("masks"), help("styles"), help("strokes") and help("appearance").
     const topics = {
       masks: await help('masks'),
       styles: await help('styles'),
       strokes: await help('strokes'),
+      appearance: await help('appearance'),
     };
     const STROKES = new Set([
       ...DASH_KEYS,
@@ -648,7 +649,9 @@ describe('every engine layer', () => {
           ? 'styles'
           : STROKES.has(key)
             ? 'strokes'
-            : null;
+            : key === 'appearance'
+              ? 'appearance'
+              : null;
     for (const each of layerTools) {
       const said = await help(each.id);
       expect(said, each.id).toContain(`${each.id} — `);

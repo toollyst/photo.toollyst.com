@@ -1,4 +1,6 @@
-import { tracePath } from '../../core/vector-path';
+import type { Rect } from '../../core/types';
+import { pathExtent, tracePath } from '../../core/vector-path';
+import { appearanceMarks } from '../appearance';
 import {
   NO_FILL,
   type VectorLayer,
@@ -12,9 +14,19 @@ import { outlineText } from './outline-fonts';
  * Text as its letters' outlines (from its font's files), drawn as the
  * worker draws it: the box behind, the outline under the letters (the
  * canvas strokes first, then fills over it), the letters, and their shadow
- * straight down whatever the turn, as a canvas shadow falls. Only text that
- * is outlinable at all, and whose outlines load, is vectors.
+ * straight down whatever the turn, as a canvas shadow falls; its
+ * appearance's more fills and outlines under the outline and over the
+ * letters. Only text that is outlinable at all, and whose outlines load,
+ * is vectors.
  */
+/** What a gradient across text runs over: its block, by size and middle. */
+export const textBox = (block: Rect) => ({
+  width: block.width,
+  height: block.height,
+  cx: block.x + block.width / 2,
+  cy: block.y + block.height / 2,
+});
+
 export const textVector: VectorLayer = {
   can: isOutlinable,
   async load(props, image) {
@@ -45,6 +57,16 @@ export const textVector: VectorLayer = {
         fill: { type: 'color', color: String(props.background) },
       });
     }
+    const { under, over } = appearanceMarks(props.appearance, {
+      path: outline.path,
+      trace: letters,
+      fills: true,
+      corners: true,
+      unit: outline.px / 100,
+      box: textBox(outline.block ?? pathExtent(outline.path)),
+      plain: true,
+    });
+    marks.push(...under);
     if (props.outline !== 'transparent') {
       marks.push({
         trace: letters,
@@ -71,6 +93,7 @@ export const textVector: VectorLayer = {
           }
         : {}),
     });
+    marks.push(...over);
     // Only turned: mirrored or slanted text is not outlined (`isOutlinable`).
     return {
       place: {

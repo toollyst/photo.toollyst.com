@@ -1,3 +1,4 @@
+import { BLEND_MODES } from '../core/blend-modes';
 import type { Artboard, OutputSettings, Placement, Size } from '../core/types';
 import { type PropSchema, type PropsOf, prop } from '../schema';
 import { MASK_PROPS } from './mask';
@@ -104,24 +105,7 @@ export const defineLayer = <
   spec: T & LayerSpec<S>,
 ): T => spec;
 
-export const BLEND_MODES = [
-  { value: 'source-over', label: 'Normal' },
-  { value: 'multiply', label: 'Multiply' },
-  { value: 'screen', label: 'Screen' },
-  { value: 'overlay', label: 'Overlay' },
-  { value: 'darken', label: 'Darken' },
-  { value: 'lighten', label: 'Lighten' },
-  { value: 'color-dodge', label: 'Color dodge' },
-  { value: 'color-burn', label: 'Color burn' },
-  { value: 'hard-light', label: 'Hard light' },
-  { value: 'soft-light', label: 'Soft light' },
-  { value: 'difference', label: 'Difference' },
-  { value: 'exclusion', label: 'Exclusion' },
-  { value: 'hue', label: 'Hue' },
-  { value: 'saturation', label: 'Saturation' },
-  { value: 'color', label: 'Color' },
-  { value: 'luminosity', label: 'Luminosity' },
-] as const;
+export { BLEND_MODES };
 
 /** Props every pixel layer has: how its result mixes with what is under it. */
 export const COMMON_PIXEL_PROPS = {

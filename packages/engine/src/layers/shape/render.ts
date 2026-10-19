@@ -1,7 +1,7 @@
 import { placeContext } from '../../core/placement';
 import { createCanvas } from '../../render/canvas';
 import type { LayerRenderer } from '../define';
-import { paintMark } from '../paint';
+import { paintMarks } from '../paint';
 import type { shape } from './spec';
 import { shapeVector } from './vector';
 
@@ -12,6 +12,6 @@ export const renderShape: LayerRenderer<typeof shape.props> = (
 ) => {
   const [canvas, ctx] = createCanvas(input.width, input.height);
   placeContext(ctx, props.placement, input);
-  for (const mark of shapeVector.draw(props, input).marks) paintMark(ctx, mark);
+  paintMarks(ctx, shapeVector.draw(props, input).marks);
   return canvas;
 };

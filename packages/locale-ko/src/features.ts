@@ -121,4 +121,6 @@ export const features: Messages = {
     '열린 다른 사진에 이 사진 설정 중 고른 부분(화이트 밸런스, 톤 등)을 맞춥니다.',
   'Export all': '모두 내보내기',
   'Every open photo’s file, in one ZIP.': '열린 모든 사진의 파일을 ZIP 하나로.',
+  'More fills and outlines on a shape or text, each with its own paint, opacity and blend mode.':
+    '도형이나 글자에 칠과 윤곽선을 더 얹습니다. 저마다 색, 불투명도, 블렌드 모드가 있습니다.',
 };

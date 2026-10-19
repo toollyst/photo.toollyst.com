@@ -135,4 +135,6 @@ export const editorForms: Messages = {
   Ellipse: '타원',
   Line: '선',
   Path: '패스',
+  Behind: '뒤에',
+  Hidden: '숨김',
 };

@@ -15,6 +15,7 @@ import {
   smoothPath,
 } from '@photo/engine';
 
+import { fillsOnly } from './appearance';
 import type { PhotoDocument, Step } from './document';
 import { type Edit, replaceStep, withoutSteps } from './edit';
 import type { Flow, PhotoPorts } from './flows';
@@ -73,7 +74,8 @@ const NO_STROKE = { strokeWidth: 0 };
 /**
  * A shape's or path's outline as a path of its own (`outline`, pixels of
  * `frame`), filled in the outline's color: right above it when it fills
- * (it keeps its fill, without the outline), in its place when it doesn't.
+ * or has an appearance (it keeps them, without its own outline), in its
+ * place when it has neither. The made path has no appearance of its own.
  * One undo; the result is the new path's id.
  */
 export function outlineStrokeEdit(
@@ -91,9 +93,12 @@ export function outlineStrokeEdit(
     fillStops: [],
     fillRule: 'nonzero',
     ...NO_STROKE,
+    appearance: [],
   });
   const made = replaceStep(step, PATH_TOOL, values);
-  const kept = fills(props);
+  const kept =
+    fills(props) ||
+    (Array.isArray(props.appearance) && props.appearance.length > 0);
   const steps = photo.steps.flatMap((each) => {
     if (each.id !== stepId) return [each];
     if (!kept) return [made];
@@ -332,8 +337,9 @@ function pieceValues(
     case 'trim':
     case 'merge':
     case 'crop':
-      // As Illustrator does: these take the outlines away.
-      return NO_STROKE;
+      // As Illustrator does: these take the outlines away, its
+      // appearance's more strokes too.
+      return { ...NO_STROKE, appearance: fillsOnly(props.appearance) };
     case 'outline':
       // Its edges, in its fill's color, and no fill.
       return {
@@ -343,6 +349,7 @@ function pieceValues(
         strokeWidth: 0.1,
         dash: 'solid',
         strokeAlign: 'center',
+        appearance: [],
       };
     default:
       return {};
@@ -414,11 +421,13 @@ export function replaceWithPieces(
 function fillKey(step: Step | undefined) {
   const props = step ? propsOf(step) : null;
   if (!props) return '';
-  return JSON.stringify(
-    ['fillStyle', 'fill', 'fillEnd', 'fillStops', 'fillAngle'].map(
+  return JSON.stringify([
+    ...['fillStyle', 'fill', 'fillEnd', 'fillStops', 'fillAngle'].map(
       (key) => props[key] ?? null,
     ),
-  );
+    // Its appearance's more fills count too.
+    fillsOnly(props.appearance),
+  ]);
 }
 
 /**

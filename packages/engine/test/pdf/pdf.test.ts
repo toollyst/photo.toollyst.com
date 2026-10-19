@@ -452,6 +452,77 @@ describe('pdf vector content', () => {
   });
 });
 
+describe('pdf appearance', () => {
+  const box = {
+    shape: 'rect',
+    placement: { x: 0.25, y: 0.25, width: 0.5, height: 0.5, rotation: 0 },
+    fill: '#ffffff',
+  };
+
+  it('writes an entry as a group at its opacity and blend, moved', async () => {
+    const vectors = new PdfVectors();
+    const content = vectors.part(
+      one(
+        drawn('shape', {
+          ...box,
+          appearance: [
+            {
+              type: 'stroke',
+              color: '#ff0000',
+              width: 4,
+              blend: 'multiply',
+              opacity: 50,
+              x: 2,
+            },
+          ],
+        }),
+      ),
+      IMAGE,
+    );
+    // The layer is a group of its own, its marks blending among themselves.
+    expect(content).toMatch(/^q \/X\d+ Do Q$/);
+    const blob = vectors.page(IMAGE, [content]);
+    await expectWellFormed(blob);
+    const all = [...(await objects(blob)).found.values()];
+    expect(all.some((body) => body.includes('/I true'))).toBe(true);
+    expect(
+      all.some((body) => body.includes('/ca 0.5 /CA 0.5 /BM /Multiply')),
+    ).toBe(true);
+    expect(all.some((body) => /1 0 0 1 2 0 cm \/GS\d+ gs/.test(body))).toBe(
+      true,
+    );
+  });
+
+  it('strokes with a gradient through a soft mask of the stroke', async () => {
+    const vectors = new PdfVectors();
+    const content = vectors.part(
+      one(
+        drawn('shape', {
+          ...box,
+          appearance: [
+            {
+              type: 'stroke',
+              paint: 'linear',
+              color: '#ff0000',
+              end: 'transparent',
+              width: 2,
+            },
+          ],
+        }),
+      ),
+      IMAGE,
+    );
+    expect(content).toMatch(/q \/GS\d+ gs \/X\d+ Do Q/);
+    const blob = vectors.page(IMAGE, [content]);
+    await expectWellFormed(blob);
+    const all = [...(await objects(blob)).found.values()];
+    expect(all.some((body) => body.includes('/S /Alpha'))).toBe(true);
+    // The stroke, solid, as the mask.
+    expect(all.some((body) => body.includes('0 0 0 RG'))).toBe(true);
+    expect(all.some((body) => body.includes('/ShadingType 2'))).toBe(true);
+  });
+});
+
 describe('pdf file', () => {
   it('splits pixels into colors and, when any shows through, alpha', () => {
     const opaque = rgbaPlanes(new Uint8Array([1, 2, 3, 255, 4, 5, 6, 255]));

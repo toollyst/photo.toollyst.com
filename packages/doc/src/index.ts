@@ -19,6 +19,13 @@ export {
 
 export { type Alignment, alignSteps, placedBox } from './align';
 export {
+  type AppearanceChange,
+  appearanceOf,
+  editAppearance,
+  fillsOnly,
+  takesAppearance,
+} from './appearance';
+export {
   type AreaChange,
   type AreaMask,
   areaFillFor,

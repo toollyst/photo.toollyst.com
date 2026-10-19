@@ -1,3 +1,4 @@
+import { svgBlend } from '../core/blend-modes';
 import {
   type Fill,
   type GradientStop,
@@ -9,9 +10,12 @@ import type { Rect, Size } from '../core/types';
 import { pathExtent, tracePath } from '../core/vector-path';
 import { PathRecorder } from '../layers/shape/to-path';
 import {
+  blendsMarks,
+  markRuns,
   strokeReach,
   type VectorDrawing,
   type VectorMark,
+  type VectorMix,
   type VectorShadow,
   type VectorStroke,
 } from '../layers/vector';
@@ -66,28 +70,35 @@ const stopsMarkup = (stops: readonly GradientStop[]) =>
     )
     .join('');
 
-/** A fill (`fillOf`) as SVG paint, as the canvas fills it (`fillWith`). */
-function paintOf(fill: Fill, ids: SvgIds): Paint {
+/**
+ * A fill (`fillOf`) as SVG paint, as the canvas fills it (`fillWith`): the
+ * `fill` attribute, or `stroke` for an outline's gradient.
+ */
+function paintOf(fill: Fill, ids: SvgIds, attr = 'fill'): Paint {
   if (fill.type === 'none') return NONE;
   if (fill.type === 'color')
-    return { attrs: attrs({ fill: fill.color }), defs: '' };
+    return { attrs: attrs({ [attr]: fill.color }), defs: '' };
   const id = ids.next('gradient');
   const stops = stopsMarkup(fill.stops);
   if (fill.type === 'radial') {
+    const middle =
+      fill.cx || fill.cy
+        ? `translate(${n(fill.cx ?? 0)} ${n(fill.cy ?? 0)}) `
+        : '';
     return {
-      attrs: attrs({ fill: `url(#${id})` }),
+      attrs: attrs({ [attr]: `url(#${id})` }),
       defs: `<radialGradient${attrs({
         id,
         gradientUnits: 'userSpaceOnUse',
         cx: 0,
         cy: 0,
         r: 1,
-        gradientTransform: `scale(${n(fill.rx)} ${n(fill.ry)})`,
+        gradientTransform: `${middle}scale(${n(fill.rx)} ${n(fill.ry)})`,
       })}>${stops}</radialGradient>`,
     };
   }
   return {
-    attrs: attrs({ fill: `url(#${id})` }),
+    attrs: attrs({ [attr]: `url(#${id})` }),
     defs: `<linearGradient${attrs({
       id,
       gradientUnits: 'userSpaceOnUse',
@@ -99,10 +110,13 @@ function paintOf(fill: Fill, ids: SvgIds): Paint {
   };
 }
 
-/** An outline `width` wide (its own unless given), as the canvas strokes it. */
-const strokeAttrs = (stroke: VectorStroke, width = stroke.width) =>
+/**
+ * An outline `width` wide (its own unless given), as the canvas strokes it,
+ * in its color or `paint` (its gradient's).
+ */
+const strokeAttrs = (stroke: VectorStroke, width = stroke.width, paint = '') =>
+  (paint || attrs({ stroke: stroke.color })) +
   attrs({
-    stroke: stroke.color,
     'stroke-width': n(width),
     'stroke-linejoin': stroke.join,
     // SVG's own limit is 4: the canvas's is said.
@@ -123,9 +137,10 @@ function alignedStroke(
   stroke: VectorStroke,
   d: string,
   ids: SvgIds,
+  paint = '',
 ) {
   const rule = mark.fillRule ?? 'nonzero';
-  const wide = strokeAttrs(stroke, stroke.width * 2);
+  const wide = strokeAttrs(stroke, stroke.width * 2, paint);
   if (stroke.align === 'inside') {
     const id = ids.next('clip');
     return {
@@ -174,19 +189,44 @@ function markMarkup(mark: VectorMark, ids: SvgIds) {
   const rule = attrs({
     'fill-rule': fill === NONE ? null : mark.fillRule,
   });
+  const graded = mark.stroke?.gradient
+    ? paintOf(mark.stroke.gradient, ids, 'stroke')
+    : null;
   if (mark.stroke?.align) {
-    const aligned = alignedStroke(mark, mark.stroke, writer.d, ids);
+    const aligned = alignedStroke(
+      mark,
+      mark.stroke,
+      writer.d,
+      ids,
+      graded?.attrs,
+    );
     return {
-      defs: fill.defs + aligned.defs,
+      defs: fill.defs + (graded?.defs ?? '') + aligned.defs,
       body: `${fill === NONE ? '' : `<path d="${writer.d}"${fill.attrs}${rule}/>`}${aligned.body}`,
     };
   }
-  const stroke = mark.stroke ? strokeAttrs(mark.stroke) : '';
+  const stroke = mark.stroke
+    ? strokeAttrs(mark.stroke, mark.stroke.width, graded?.attrs)
+    : '';
   return {
-    defs: fill.defs,
+    defs: fill.defs + (graded?.defs ?? ''),
     body: `<path d="${writer.d}"${fill.attrs}${rule}${stroke}/>`,
   };
 }
+
+/**
+ * Marks laid on as one (an appearance entry's): a group moved, at the
+ * mix's opacity, blending with the marks under it.
+ */
+const mixedMarkup = (mix: VectorMix, body: string) =>
+  `<g${attrs({
+    transform: mix.dx || mix.dy ? `translate(${n(mix.dx)} ${n(mix.dy)})` : null,
+    opacity: mix.opacity < 1 ? n(mix.opacity) : null,
+    style:
+      mix.blend === 'source-over'
+        ? null
+        : `mix-blend-mode:${svgBlend(mix.blend)}`,
+  })}>${body}</g>`;
 
 /**
  * A drawing as SVG at `opacity` (0–100): a group with its opacity around
@@ -202,13 +242,20 @@ function drawingMarkup(
     ? placementSvg(place.placement, place.cx, place.cy, n)
     : null;
   const defs: string[] = [];
-  const drawn = marks.map((mark) => {
-    const made = markMarkup(mark, ids);
-    if (made.defs) defs.push(made.defs);
-    if (!mark.shadow) return { body: made.body, filter: null };
-    const id = ids.next('shadow');
-    defs.push(shadowFilter(id, mark.shadow));
-    return { body: made.body, filter: id };
+  const drawn = markRuns(marks).flatMap(({ mix, marks: run }) => {
+    const made = run.map((mark) => markMarkup(mark, ids));
+    for (const each of made) if (each.defs) defs.push(each.defs);
+    if (mix) {
+      const body = made.map((each) => each.body).join('');
+      return [{ body: mixedMarkup(mix, body), filter: null }];
+    }
+    return run.map((mark, index) => {
+      const { body } = made[index];
+      if (!mark.shadow) return { body, filter: null };
+      const id = ids.next('shadow');
+      defs.push(shadowFilter(id, mark.shadow));
+      return { body, filter: id };
+    });
   });
   const shadowed = drawn.some((mark) => mark.filter);
   const turned = (inner: string) =>
@@ -236,6 +283,8 @@ function drawingMarkup(
   return `<g${attrs({
     transform: shadowed ? null : transform,
     opacity: opacity < 100 ? n(opacity / 100) : null,
+    // Its marks blend among themselves, as the canvas draws a layer alone.
+    style: blendsMarks(marks) ? 'isolation:isolate' : null,
   })}>${defsMarkup}${body}</g>`;
 }
 

@@ -13,7 +13,8 @@ import { normalizeProps } from '../schema';
  * pixels of the picture, as Illustrator's Outline Stroke makes them: from
  * the marks the layer draws (its kind's `vector`), so what it gives is what
  * the canvas, SVG and PDF draw: its dashes, ends, corners, where it sits
- * and its arrowheads, mirrored, slanted and turned with its box.
+ * and its arrowheads, mirrored, slanted and turned with its box. Only its
+ * own outline: the more strokes of its appearance stay as they are.
  */
 
 /** What a mark traces, as path data (pixels around its box's middle). */
@@ -51,7 +52,8 @@ export function layerStrokeOutline(
     string,
     unknown
   >;
-  const drawing = spec.vector.draw(props, frame);
+  // The layer's own outline: its appearance's more strokes are its own.
+  const drawing = spec.vector.draw({ ...props, appearance: [] }, frame);
   const index = drawing.marks.findIndex((mark) => mark.stroke || mark.outline);
   const mark = drawing.marks[index];
   if (!mark) return null;

@@ -135,6 +135,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'select-all': 'select_area',
   perspective: 'reshape',
   warp: 'reshape',
+  appearance: 'set_values',
   'text-to-shapes': 'layer',
   'text-on-path': 'layer',
   'to-path': 'layer',

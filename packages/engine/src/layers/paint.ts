@@ -1,7 +1,16 @@
 import type { Fill, GradientStop } from '../core/paint-geometry';
 import { MITER_LIMIT } from '../core/stroke-style';
 import { createCanvas } from '../render/canvas';
-import type { VectorMark, VectorStroke, VectorTracer } from './vector';
+import type { EntryPaint } from './appearance';
+import {
+  isPlainMix,
+  markRuns,
+  type VectorGradient,
+  type VectorMark,
+  type VectorMix,
+  type VectorStroke,
+  type VectorTracer,
+} from './vector';
 
 /*
  * Filled and outlined artwork (shapes, paths) painted on a canvas, as
@@ -39,6 +48,7 @@ export function fillWith(
   } else {
     // A circle of radius 1 stretched to the ellipse: the path, traced
     // already, stays where it is while the fill is scaled.
+    ctx.translate(fill.cx ?? 0, fill.cy ?? 0);
     ctx.scale(Math.max(fill.rx, 1e-3), Math.max(fill.ry, 1e-3));
     ctx.fillStyle = withStops(
       ctx.createRadialGradient(0, 0, 0, 0, 0, 1),
@@ -93,11 +103,129 @@ export function strokeWith(
   ctx.restore();
 }
 
+/** What a canvas of its own takes from the one it is laid on: its text settings. */
+const TEXT_STATE = [
+  'font',
+  'textAlign',
+  'textBaseline',
+  'direction',
+  'letterSpacing',
+  'wordSpacing',
+  'fontKerning',
+  'fontStretch',
+  'fontVariantCaps',
+  'textRendering',
+] as const;
+
+/**
+ * What `draw` draws (in `ctx`'s place), laid on as one: on a canvas of its
+ * own, moved by the mix, painted over with `gradient` where it drew (its
+ * colors then don't count, only how much shows), and laid on at the mix's
+ * opacity and blend. Straight on `ctx` when neither changes anything.
+ */
+export function drawMixed(
+  ctx: Ctx,
+  mix: VectorMix | null | undefined,
+  gradient: VectorGradient | null,
+  draw: (to: Ctx) => void,
+) {
+  if (isPlainMix(mix ?? undefined) && !gradient) {
+    ctx.save();
+    draw(ctx);
+    ctx.restore();
+    return;
+  }
+  const { width, height } = ctx.canvas;
+  const [layer, own] = createCanvas(width, height);
+  own.setTransform(ctx.getTransform());
+  const state = own as unknown as Record<string, unknown>;
+  for (const key of TEXT_STATE) {
+    if (key in ctx)
+      state[key] = (ctx as unknown as Record<string, unknown>)[key];
+  }
+  if (mix?.dx || mix?.dy) own.translate(mix.dx, mix.dy);
+  own.save();
+  draw(own);
+  own.restore();
+  if (gradient) {
+    own.globalCompositeOperation = 'source-in';
+    own.save();
+    own.setTransform(1, 0, 0, 1, 0, 0);
+    own.beginPath();
+    own.rect(0, 0, width, height);
+    own.restore();
+    fillWith(own, gradient);
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (mix) {
+    ctx.globalAlpha *= mix.opacity;
+    ctx.globalCompositeOperation = mix.blend;
+  }
+  ctx.drawImage(layer, 0, 0);
+  ctx.restore();
+}
+
 /** One mark of a layer's vectors (`VectorMark`) on the canvas: filled, then outlined. */
 export function paintMark(ctx: Ctx, mark: VectorMark) {
   const rule = mark.fillRule ?? 'nonzero';
   ctx.beginPath();
   mark.trace(ctx);
   fillWith(ctx, mark.fill, rule);
-  if (mark.stroke) strokeWith(ctx, mark.stroke, mark.trace, rule);
+  const { stroke } = mark;
+  if (!stroke) return;
+  if (!stroke.gradient) {
+    strokeWith(ctx, stroke, mark.trace, rule);
+    return;
+  }
+  // A gradient outline: drawn solid, then painted over.
+  const solid = { ...stroke, color: '#000000', gradient: undefined };
+  drawMixed(ctx, null, stroke.gradient, (to) => {
+    to.beginPath();
+    mark.trace(to);
+    strokeWith(to, solid, mark.trace, rule);
+  });
+}
+
+/**
+ * A layer's marks on the canvas, bottom first: a run of one appearance
+ * entry's marks laid on as one, at its opacity and blend.
+ */
+export function paintMarks(ctx: Ctx, marks: readonly VectorMark[]) {
+  for (const run of markRuns(marks)) {
+    if (!run.mix) {
+      for (const mark of run.marks) paintMark(ctx, mark);
+      continue;
+    }
+    drawMixed(ctx, run.mix, null, (to) => {
+      for (const mark of run.marks) paintMark(to, mark);
+    });
+  }
+}
+
+/**
+ * One appearance entry painted on a shape the canvas fills or strokes
+ * whole (`shape`: text's letters): its color or gradient, its outline's
+ * width, dashes, ends and corners, at its opacity and blend, moved.
+ */
+export function paintEntry(
+  ctx: Ctx,
+  entry: EntryPaint,
+  shape: (to: Ctx, how: 'fill' | 'stroke') => void,
+) {
+  const paint = entry.fill ?? null;
+  const gradient =
+    paint && (paint.type === 'linear' || paint.type === 'radial')
+      ? paint
+      : (entry.stroke?.gradient ?? null);
+  drawMixed(ctx, entry.mix, gradient, (to) => {
+    if (entry.stroke) {
+      strokeStyle(to, entry.stroke, entry.stroke.width);
+      if (gradient) to.strokeStyle = '#000000';
+      shape(to, 'stroke');
+    } else if (paint?.type === 'color' || gradient) {
+      to.fillStyle = paint?.type === 'color' ? paint.color : '#000000';
+      shape(to, 'fill');
+    }
+  });
 }

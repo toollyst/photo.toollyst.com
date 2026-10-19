@@ -109,6 +109,22 @@ export function recolor(color: string, change: Recolor): string {
 function recolored(value: unknown, type: string, change: Recolor): unknown {
   if (type === 'color' && typeof value === 'string')
     return recolor(value, change);
+  if (type === 'appearance' && Array.isArray(value)) {
+    // Each entry's color, its gradient's end and the colors between.
+    return value.map((entry) => {
+      if (typeof entry !== 'object' || !entry) return entry;
+      const next = { ...entry };
+      for (const key of ['color', 'end'] as const) {
+        if (typeof next[key] === 'string') {
+          next[key] = recolor(next[key], change);
+        }
+      }
+      if (Array.isArray(next.stops)) {
+        next.stops = recolored(next.stops, 'stops', change);
+      }
+      return next;
+    });
+  }
   if (type === 'stops' && Array.isArray(value)) {
     return value.map((stop) =>
       typeof stop === 'object' && stop && typeof stop.color === 'string'

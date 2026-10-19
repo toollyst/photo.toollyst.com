@@ -1,5 +1,6 @@
 import {
   type Alignment,
+  type AppearanceChange,
   type AreaChange,
   type AreaMask,
   type Arrangement,
@@ -50,6 +51,7 @@ import {
   removeArea,
   retouchStroke,
 } from '../../../features/add-layer';
+import { changeAppearance } from '../../../features/appearance';
 import {
   clipLayers,
   copySelection,
@@ -158,6 +160,8 @@ export type FeatureInputs = {
   'smooth-path': undefined;
   'merge-down': undefined;
   rasterize: undefined;
+  /** What changes in the selected shape's, path's or text's appearance. */
+  appearance: AppearanceChange;
   /** The layer it shows through (a step, or a layer's group id). */
   clip: { by: string; hide?: boolean };
   'release-clip': undefined;
@@ -314,6 +318,11 @@ const RUNNERS: Runners = {
     bakeLayers(context.photo.id, { kind: 'merge', ids: [layerOf(context)] }),
   rasterize: (context) =>
     bakeLayers(context.photo.id, { kind: 'rasterize', id: layerOf(context) }),
+  appearance: (context, change) => {
+    const step = context.targets.layer?.stepId;
+    if (!step) throw new Error('Select a shape or text first.');
+    return changeAppearance(context.photo.id, step, change);
+  },
   clip: (context, { by, hide }) =>
     clipLayers(context.photo.id, [layerOf(context)], by, hide),
   'release-clip': (context) =>

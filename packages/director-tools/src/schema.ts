@@ -9,11 +9,20 @@
 
 import {
   type AnyTool,
+  APPEARANCE_DASHES,
+  APPEARANCE_PAINTS,
+  APPEARANCE_TYPES,
+  BLEND_MODES,
   BRUSH_BLENDS,
   BRUSH_TEXTURES,
   CURVE_CHANNELS,
   encodeLut,
   fieldSpec,
+  LINE_CAPS,
+  LINE_JOINS,
+  MAX_APPEARANCE,
+  MAX_APPEARANCE_DASHES,
+  MAX_APPEARANCE_LENGTH,
   MAX_ARTBOARD_NAME,
   MAX_ARTBOARD_SIDE,
   MAX_CURVE_POINTS,
@@ -30,6 +39,8 @@ import {
   type PropSpec,
   parseCube,
   resampleLut,
+  STROKE_ALIGNS,
+  WIDTH_PROFILES,
 } from '@photo/engine';
 import { z } from 'zod';
 
@@ -67,6 +78,112 @@ const withoutNulls = <T extends Record<string, unknown>>(value: T) =>
 
 const percent = (what: string) =>
   z.number().min(0).max(100).optional().describe(what);
+
+const PaintColor = z.string().regex(/^(#[0-9a-fA-F]{6}|transparent)$/);
+
+const length = (what: string, min = 0) =>
+  z
+    .number()
+    .min(min)
+    .max(MAX_APPEARANCE_LENGTH)
+    .optional()
+    .describe(`${what}, in % of the layer’s unit (its appearance says which).`);
+
+/**
+ * One fill or stroke of an object's appearance (Illustrator's Appearance
+ * panel): give only what differs from the defaults.
+ */
+export const AppearanceEntryInput = z
+  .object({
+    type: z
+      .enum(APPEARANCE_TYPES)
+      .describe('"fill" inside, or "stroke" along the outline.'),
+    paint: z
+      .enum(APPEARANCE_PAINTS)
+      .optional()
+      .describe('"color" (default), or a gradient across the object.'),
+    color: PaintColor.optional().describe(
+      'Its color or a gradient’s start: #rrggbb or "transparent"; default #000000.',
+    ),
+    end: PaintColor.optional().describe('A gradient’s end; default #ffffff.'),
+    stops: z
+      .array(
+        z.object({
+          at: z.number().min(0).max(100).describe('Place along it, in %.'),
+          color: PaintColor.describe('#rrggbb or "transparent".'),
+        }),
+      )
+      .max(MAX_STOPS)
+      .optional()
+      .describe('A gradient’s colors between its ends.'),
+    angle: z
+      .number()
+      .min(0)
+      .max(360)
+      .optional()
+      .describe(
+        'A linear gradient’s angle: 0 left to right, 90 (default) down.',
+      ),
+    opacity: percent('0–100; default 100.'),
+    blend: z
+      .enum(BLEND_MODES.map((mode) => mode.value) as [string, ...string[]])
+      .optional()
+      .describe(
+        'How it mixes with what the object draws under it; default "source-over" (normal).',
+      ),
+    width: length('A stroke’s width (default 1)'),
+    align: z
+      .enum(STROKE_ALIGNS)
+      .optional()
+      .describe(
+        'On a closed outline: center (default), inside, outside. Text: center.',
+      ),
+    dash: z
+      .enum(APPEARANCE_DASHES)
+      .optional()
+      .describe('Default "solid"; "custom" takes dashes.'),
+    dashes: z
+      .array(z.number().min(0).max(MAX_APPEARANCE_LENGTH))
+      .max(MAX_APPEARANCE_DASHES)
+      .optional()
+      .describe('Custom: dash, gap, dash, gap… in % of the unit.'),
+    cap: z.enum(LINE_CAPS).optional().describe('Ends; default round.'),
+    join: z.enum(LINE_JOINS).optional().describe('Corners; default round.'),
+    miterLimit: z
+      .number()
+      .min(1)
+      .max(500)
+      .optional()
+      .describe('How far a miter corner reaches, in widths; default 10.'),
+    profile: z
+      .enum(WIDTH_PROFILES)
+      .optional()
+      .describe(
+        'Width along it; default uniform; "custom" takes widths. Not on text.',
+      ),
+    widths: z
+      .array(
+        z.object({
+          at: z.number().min(0).max(100).describe('Place along it, in %.'),
+          width: z
+            .number()
+            .min(0)
+            .max(MAX_WIDTH_SHARE)
+            .describe('Its width there, in % of the width.'),
+        }),
+      )
+      .max(MAX_WIDTH_POINTS)
+      .optional()
+      .describe('Width points.'),
+    x: length('Moved across', -MAX_APPEARANCE_LENGTH),
+    y: length('Moved down', -MAX_APPEARANCE_LENGTH),
+    behind: z
+      .boolean()
+      .optional()
+      .describe('Under the object’s own fill and outline.'),
+    hidden: z.boolean().optional().describe('Not drawn; kept.'),
+  })
+  .describe('One fill or stroke; left out: the default.');
 
 /**
  * A paint brush, as Photoshop's Brush Settings: give only what differs
@@ -578,6 +695,16 @@ export function propInput(spec: PropSpec): z.ZodType | null {
         )
         .max(MAX_FRAMES)
         .describe(describe(spec, 'In order; each frame’s changes.'));
+    case 'appearance':
+      return z
+        .array(AppearanceEntryInput)
+        .max(MAX_APPEARANCE)
+        .describe(
+          describe(
+            spec,
+            `Top first; [] for none. Unit: ${spec.of ? 'the picture’s shorter side' : 'the font size'}.`,
+          ),
+        );
     case 'pins':
       return z
         .array(

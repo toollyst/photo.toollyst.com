@@ -56,6 +56,8 @@ export {
   removeArea,
   retouchStroke,
 } from './features/add-layer';
+// Illustrator's Appearance; no screen offers it yet.
+export { changeAppearance } from './features/appearance';
 // Area selections and clipping masks; no screen offers them yet.
 export {
   type AreaOutcome,

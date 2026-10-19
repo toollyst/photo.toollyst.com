@@ -460,3 +460,63 @@ describe('svg masks', () => {
     expect(layers).toContain(`<g mask="url(#mask2)">${body}</g>`);
   });
 });
+
+describe('svg appearance', () => {
+  const box = {
+    shape: 'rect',
+    placement: { x: 0.25, y: 0.25, width: 0.5, height: 0.5, rotation: 0 },
+    fill: '#ffffff',
+  };
+
+  it('writes each entry as a group of its own: moved, its opacity, its blend', () => {
+    const markup = vectorMarkup(
+      'shape',
+      {
+        ...box,
+        appearance: [
+          { type: 'stroke', color: '#ff0000', width: 4, blend: 'multiply' },
+          { type: 'fill', color: '#000000', opacity: 40, x: 3, behind: true },
+        ],
+      },
+      IMAGE,
+      svgIds(),
+    );
+    if (!markup) throw new Error('no markup');
+    // Its marks blend among themselves.
+    expect(markup).toContain('style="isolation:isolate"');
+    expect(markup).toContain('<g transform="translate(3 0)" opacity="0.4">');
+    expect(markup).toContain('<g style="mix-blend-mode:multiply">');
+    // Behind first, then the shape's own, then the stroke over it.
+    const shadow = markup.indexOf('translate(3 0)');
+    const own = markup.indexOf('fill="#ffffff"');
+    const stroke = markup.indexOf('stroke="#ff0000"');
+    expect(shadow).toBeLessThan(own);
+    expect(own).toBeLessThan(stroke);
+  });
+
+  it('strokes with a gradient', () => {
+    const markup = vectorMarkup(
+      'shape',
+      {
+        ...box,
+        appearance: [
+          {
+            type: 'stroke',
+            paint: 'radial',
+            color: '#ff0000',
+            end: '#0000ff',
+            width: 2,
+            align: 'outside',
+          },
+        ],
+      },
+      IMAGE,
+      svgIds(),
+    );
+    expect(markup).toContain('<radialGradient id="gradient1"');
+    expect(markup).toContain('stroke="url(#gradient1)"');
+    // Outside: twice as wide, masked.
+    expect(markup).toContain('stroke-width="4"');
+    expect(markup).toContain('mask="url(#mask2)"');
+  });
+});
