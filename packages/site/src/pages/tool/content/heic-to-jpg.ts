@@ -9,7 +9,7 @@ export const heicToJpg: ToolPageContent = {
   steps: [
     'Open your HEIC photos. Drop them here, paste them, or choose files.',
     'Choose the JPG quality.',
-    'Download each JPG, or all of them in one ZIP.',
+    'Download each JPG.',
   ],
   features: [
     'HEIC and HEIF photos from iPhone and iPad',
@@ -24,7 +24,7 @@ export const heicToJpg: ToolPageContent = {
     ],
     [
       'Can I convert several HEIC photos at once?',
-      'Yes. Open them together on this page and each one becomes a JPG. Download all in the Photos window saves them in one ZIP.',
+      'Yes. Open them together on this page and each one becomes a JPG. Save each one with Export.',
     ],
     [
       'Does converting HEIC to JPG lower the quality?',

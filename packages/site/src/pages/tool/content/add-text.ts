@@ -29,7 +29,7 @@ export const addText: ToolPageContent = {
     ],
     [
       'Can I add more than one text?',
-      'Yes. Add the tool again for each text; every step has its own text and position.',
+      'Yes. Press T, or open Add › Text, for each one; every text layer has its own text and position.',
     ],
     [
       'Are my photos uploaded?',

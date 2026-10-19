@@ -8,7 +8,7 @@ export const mergeImages: ToolPageContent = {
     'Open the images and pick side by side or top to bottom. Every image is kept whole: side by side they share one height, stacked they share one width.',
   steps: [
     'Open all the photos you want to use. Choose several in the file picker, or drop them in together.',
-    'Add Merge Images, pick the direction, and choose the images and their order.',
+    'Pick the direction, and choose the images and their order.',
     'Set a gap or margin if you like, then download the merged image.',
   ],
   features: [

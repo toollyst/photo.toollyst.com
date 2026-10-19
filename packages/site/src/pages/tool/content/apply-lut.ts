@@ -9,7 +9,7 @@ export const applyLut: ToolPageContent = {
   steps: [
     'Open a photo. Drop it here, paste it, or choose a file.',
     'Press "Load a .cube file" and pick the LUT.',
-    'Set the strength, then download. The same LUT works on every open photo.',
+    'Set the strength, then download.',
   ],
   features: [
     '3D and 1D .cube LUTs, with DOMAIN_MIN and DOMAIN_MAX',

@@ -28,7 +28,7 @@ export const pixelateImage: ToolPageContent = {
     ],
     [
       'Can I pixelate several areas?',
-      'Yes. Add Pixelate Image once for each area; every step has its own frame.',
+      'Yes. Duplicate the layer (⌘J) for each area and drag the copy’s frame there; every layer has its own frame.',
     ],
     [
       'Are my photos uploaded?',

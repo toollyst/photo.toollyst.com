@@ -9,7 +9,7 @@ export const hslColorMixer: ToolPageContent = {
   steps: [
     'Open a photo. Drop it here, paste it, or choose a file.',
     'Choose Hue, Saturation or Luminance, and move the slider for one color.',
-    'Compare it with the original, then download.',
+    'Download the result.',
   ],
   features: [
     'Eight colors: red, orange, yellow, green, aqua, blue, purple and magenta',

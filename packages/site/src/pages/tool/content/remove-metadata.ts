@@ -3,17 +3,15 @@ import type { ToolPageContent } from '../../../shared/lib/seo';
 export const removeMetadata: ToolPageContent = {
   title: 'Remove metadata and location from a photo',
   description:
-    'Remove EXIF metadata from photos in your browser: GPS location, camera model and date taken. See what a photo reveals, then save a clean copy. Nothing is uploaded.',
+    'Remove EXIF metadata from photos in your browser: GPS location, camera model and date taken. Save a clean copy that looks the same. Nothing is uploaded.',
   intro:
-    'Open a photo to see the camera, date and location it records, then download a copy with all of that removed. The picture itself stays the same.',
+    'Open a photo and download a copy without the camera, date and location it records. The picture itself stays the same.',
   steps: [
     'Open a photo. Drop it here, paste it, or choose a file.',
-    'Select Source to see the camera, date and location the file records.',
-    'Download the output, which carries none of it.',
+    'Download the output. It carries none of the camera, date or location the file recorded.',
   ],
   features: [
     'Removes GPS location, camera, date and other EXIF tags',
-    'Shows what a photo records before you share it',
     'Keeps the format, size and look of the photo',
     'No uploads, no sign-up, no watermark',
   ],

@@ -28,7 +28,7 @@ export const lightLeak: ToolPageContent = {
     ],
     [
       'Can I add more than one leak?',
-      'Yes. Add Light Leak again and pick another corner or color.',
+      'Yes. Duplicate the layer (⌘J) and pick another corner or color for the copy.',
     ],
     [
       'Are my photos uploaded?',

@@ -9,7 +9,7 @@ export const applyLut: ToolPageContent = {
   steps: [
     '사진을 여세요. 여기에 끌어다 놓거나, 붙여넣거나, 파일을 선택하면 됩니다.',
     '".cube 파일 불러오기"를 누르고 LUT를 고르세요.',
-    '강도를 정한 뒤 다운로드하세요. 같은 LUT를 열려 있는 모든 사진에 쓸 수 있습니다.',
+    '강도를 정한 뒤 다운로드하세요.',
   ],
   features: [
     'DOMAIN_MIN과 DOMAIN_MAX를 포함한 3D·1D .cube LUT',

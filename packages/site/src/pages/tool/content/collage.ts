@@ -8,7 +8,7 @@ export const collage: ToolPageContent = {
     'Open the photos, pick a layout and download one image. The photo you are editing takes the first spot, and your other open photos fill the rest in the order you choose.',
   steps: [
     'Open all the photos you want to use. Choose several in the file picker, or drop them in together.',
-    'Add Photo Collage, pick a layout, and choose which photo goes in each spot.',
+    'Pick a layout, and choose which photo goes in each spot.',
     'Set the gap, margin, corners and background, then download the collage.',
   ],
   features: [
@@ -28,7 +28,7 @@ export const collage: ToolPageContent = {
     ],
     [
       'What format is the collage saved in?',
-      'The same format as the first photo, so a JPEG photo gives a JPEG collage. Add Convert Image after it for PNG or WebP.',
+      'The same format as the first photo, so a JPEG photo gives a JPEG collage. Pick PNG or WebP in Export instead.',
     ],
     [
       'Are my photos uploaded?',

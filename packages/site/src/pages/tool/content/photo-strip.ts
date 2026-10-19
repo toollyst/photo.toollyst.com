@@ -8,7 +8,7 @@ export const photoStrip: ToolPageContent = {
     'Open three or four photos and get a vertical photo booth strip straight away, with today’s date at the bottom. Change the frame color, photo shape and caption.',
   steps: [
     'Open all the photos you want to use. Choose several in the file picker, or drop them in together.',
-    'Add Photo Booth Strip and check the order of the photos.',
+    'Check the order of the photos.',
     'Pick the frame color and caption, then download the strip.',
   ],
   features: [

@@ -9,7 +9,7 @@ export const adjustColors: ToolPageContent = {
   steps: [
     '사진을 여세요. 여기에 끌어다 놓거나, 붙여넣거나, 파일을 선택하면 됩니다.',
     '노출, 대비, 하이라이트, 섀도, 채도, 화이트 밸런스를 조절하세요.',
-    '원본과 비교한 뒤 다운로드하세요.',
+    '결과를 다운로드하세요.',
   ],
   features: [
     '노출과 밝기',
@@ -17,7 +17,6 @@ export const adjustColors: ToolPageContent = {
     '하이라이트, 섀도, 화이트, 블랙',
     '채도와 생동감',
     '화이트 밸런스: 색온도와 틴트',
-    '원본과 나란히 비교',
   ],
   faq: [
     [

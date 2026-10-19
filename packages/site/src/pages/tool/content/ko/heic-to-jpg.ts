@@ -9,7 +9,7 @@ export const heicToJpg: ToolPageContent = {
   steps: [
     'HEIC 사진을 여세요. 여기에 끌어다 놓거나, 붙여넣거나, 파일을 선택하면 됩니다.',
     'JPG 품질을 고르세요.',
-    'JPG를 한 장씩 다운로드하거나, 모두 ZIP 하나로 받으세요.',
+    'JPG를 한 장씩 다운로드하세요.',
   ],
   features: [
     'iPhone과 iPad의 HEIC·HEIF 사진',
@@ -24,7 +24,7 @@ export const heicToJpg: ToolPageContent = {
     ],
     [
       'HEIC 사진 여러 장을 한 번에 변환할 수 있나요?',
-      '네. 이 페이지에서 함께 열면 한 장씩 모두 JPG가 됩니다. 사진 창의 모두 다운로드를 누르면 ZIP 하나로 저장됩니다.',
+      '네. 이 페이지에서 함께 열면 한 장씩 모두 JPG가 됩니다. 한 장씩 내보내기로 저장하세요.',
     ],
     [
       'HEIC를 JPG로 바꾸면 화질이 떨어지나요?',

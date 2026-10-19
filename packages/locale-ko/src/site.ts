@@ -39,11 +39,11 @@ export const site: Messages = {
   'Edit in your browser now': '지금 브라우저에서 편집하기',
   'What the app adds': '앱에서 더해지는 것',
   'The full editor': '전체 편집기',
-  'Layers and boards, masks, blend modes, brushes and shapes, with Photoshop’s keys. The app opens straight into it.':
-    '레이어, 마스크, 블렌드 모드, 브러시, 도형을 Photoshop과 같은 단축키로 다룹니다. 앱을 열면 바로 이 편집기가 나옵니다.',
+  'Layers, masks, blend modes, brushes, shapes and text, with Photoshop’s keys.':
+    '레이어, 마스크, 블렌드 모드, 브러시, 도형, 글자를 Photoshop과 같은 단축키로 다룹니다.',
   'Edit with Claude': 'Claude와 함께 편집',
-  'Pair Claude Code or Claude Desktop. It reads your layers, looks at a photo when it asks, and proposes edits you accept or discard.':
-    'Claude Code나 Claude Desktop을 연결하세요. 레이어를 읽고, 보겠다고 요청한 사진을 살펴본 뒤 편집을 제안하며, 제안은 수락하거나 버릴 수 있습니다.',
+  'Pair Claude Desktop or Claude Code. It reads your layers, looks at a photo when it asks, and suggests edits you keep or discard, or makes them if you let it.':
+    'Claude Desktop이나 Claude Code를 연결하세요. 레이어를 읽고, 보겠다고 요청한 사진을 살펴본 뒤 편집을 제안하며, 제안은 남기거나 버릴 수 있습니다. 허락하면 바로 고치기도 합니다.',
   'Your photos, from Finder': 'Finder에서 바로 여는 사진',
   'Open photos with Open With, the Dock or ⌘O, and save each result where you choose.':
     '다음으로 열기, Dock, ⌘O로 사진을 열고, 결과마다 원하는 위치에 저장하세요.',
@@ -56,21 +56,20 @@ export const site: Messages = {
   'Mac app': 'Mac 앱',
   Yes: '예',
   No: '아니요',
-  'Quick: pick a look, adjust a little, save':
-    'Quick: 스타일을 고르고, 조금 다듬고, 저장',
-  'Pro: every layer and setting': 'Pro: 모든 레이어와 설정',
+  'Layers, looks, text and shapes': '레이어, 룩, 글자, 도형',
+  'Save a project back where you chose': '프로젝트를 고른 자리에 다시 저장',
   'AI agents (Claude Code, Claude Desktop)':
     'AI 에이전트(Claude Code, Claude Desktop)',
   'Open photos from Finder and the Dock': 'Finder와 Dock에서 사진 열기',
   'Connect Claude': 'Claude 연결하기',
   'Connect Claude to Toollyst Photo for Mac':
     'Mac용 Toollyst Photo에 Claude 연결하기',
-  'In the app, open Connections (the plug in the header, or ⌘K).':
-    '앱에서 Connections를 여세요. 헤더의 플러그 아이콘이나 ⌘K로 엽니다.',
-  'Add an agent and choose what it may do: look only, propose changes, or change photos directly.':
-    '에이전트를 추가하고 할 수 있는 일을 고르세요. 보기만 하기, 변경 제안하기, 사진 직접 변경하기 중에서 선택합니다.',
-  'Paste the line it gives you into Claude Code, or into Claude Desktop’s settings.':
-    '앱이 알려 주는 한 줄을 Claude Code에 붙여넣거나 Claude Desktop 설정에 넣으세요.',
+  'In the app, choose Start with AI on Home, or open Settings › AI.':
+    '앱의 홈에서 Start with AI를 누르거나 설정 › AI를 여세요.',
+  'Pick Claude Desktop or Claude Code, and what it may do: look only, suggest changes, or make changes.':
+    'Claude Desktop이나 Claude Code를 고르고, 할 수 있는 일을 고르세요. 보기만, 변경 제안, 바로 변경 중에서 선택합니다.',
+  'Click Install in Claude Desktop, or paste the line it gives you into Claude Code.':
+    'Install in Claude Desktop을 누르거나, 앱이 알려 주는 한 줄을 Claude Code에 붙여넣으세요.',
   'Ask Claude, for example: “Make the open photo warmer and add a caption.”':
     'Claude에게 요청하세요. 예: "열려 있는 사진을 더 따뜻하게 만들고 캡션을 넣어 줘."',
   'Is the Mac app free?': 'Mac 앱은 무료인가요?',
@@ -81,12 +80,12 @@ export const site: Messages = {
   'Only what you allow and what it asks for: the open photos’ names, layers and settings, and a picture of a photo when it asks to look. That picture goes to Claude and its provider. Nothing else leaves your Mac.':
     '허용한 것과 Claude가 요청한 것만 봅니다. 열려 있는 사진의 이름, 레이어, 설정, 그리고 보겠다고 요청했을 때의 사진 이미지입니다. 그 이미지는 Claude와 그 제공업체로 전송됩니다. 그 밖의 것은 Mac을 벗어나지 않습니다.',
   'Which agents can connect?': '어떤 에이전트를 연결할 수 있나요?',
-  'Claude Code, and Claude Desktop with Node.js installed. They connect to the app on your Mac only, with a token made when you pair them, and you can remove one at any time.':
-    'Claude Code와, Node.js가 설치된 Mac의 Claude Desktop을 연결할 수 있습니다. 연결할 때 만든 토큰으로 내 Mac의 앱에만 접속하며, 언제든지 삭제할 수 있습니다.',
+  'Claude Desktop, through an extension the app installs, and Claude Code. They connect to the app on your Mac only, with a token made when you pair them, and you can remove one at any time.':
+    '앱이 설치해 주는 확장으로 Claude Desktop을, 그리고 Claude Code를 연결할 수 있습니다. 연결할 때 만든 토큰으로 내 Mac의 앱에만 접속하며, 언제든지 삭제할 수 있습니다.',
   'How is the app different from the editor in my browser?':
     '앱은 브라우저 편집기와 무엇이 다른가요?',
-  'The browser has Quick and Pro and is supported by ads. The app is the Pro editor with no ads, plus AI agents and opening photos from Finder.':
-    '브라우저 편집기는 Quick과 Pro를 모두 제공하며 광고로 운영됩니다. 앱은 광고 없는 Pro 편집기에 AI 에이전트 연결과 Finder에서 사진 열기를 더했습니다.',
+  'The app adds Claude, opening photos from Finder and the Dock, and saving a project back where you chose, with no ads. The browser editor has the same layers and looks and is supported by ads.':
+    '앱에는 Claude 연결, Finder와 Dock에서 사진 열기, 프로젝트를 고른 자리에 다시 저장하기가 더해지고 광고가 없습니다. 브라우저 편집기도 같은 레이어와 룩을 쓰며 광고로 운영됩니다.',
   'Is there a Windows version?': 'Windows 버전도 있나요?',
   'Not yet. The app is for Mac first.':
     '아직 없습니다. 앱은 Mac용으로 먼저 나옵니다.',

@@ -24,7 +24,7 @@ export const photoFilters: ToolPageContent = {
     ],
     [
       'Can I combine filters?',
-      'Yes. Add Photo Filters again, or add Film Grain or Vignette after it. Each step applies on top of the one before.',
+      'Yes. Pick a look under Looks as well, or duplicate the layer (⌘J) and choose another filter for the copy. Each layer applies on top of the one below.',
     ],
     [
       'Does a filter lower the quality?',

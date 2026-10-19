@@ -3,7 +3,7 @@ import type { ToolPageContent } from '../../../../shared/lib/seo';
 export const sharpenImage: ToolPageContent = {
   title: '흐린 사진 선명하게 만들기',
   description:
-    '살짝 흐린 사진을 언샤프 마스크로 선명하게 만드세요. 양, 반경, 한계값을 정하고 전후를 비교합니다. 무료이며 브라우저에서 처리되어 업로드되지 않습니다.',
+    '살짝 흐린 사진을 언샤프 마스크로 선명하게 만드세요. 양, 반경, 한계값을 정하면 매끄러운 영역은 깨끗하게 남습니다. 무료이며 브라우저에서 처리되어 업로드되지 않습니다.',
   intro:
     '가장자리가 또렷해 보일 때까지 양을 올리세요. 반경을 작게 하면 미세한 디테일이 살아나고, 한계값은 피부와 하늘을 매끄럽게 지켜 줍니다.',
   steps: [
@@ -13,7 +13,6 @@ export const sharpenImage: ToolPageContent = {
   ],
   features: [
     '양, 반경, 한계값이 있는 언샤프 마스크',
-    '전후 비교',
     '매끄러운 영역은 깨끗하게 유지',
     '업로드·가입·워터마크 없음',
   ],

@@ -9,7 +9,7 @@ export const adjustColors: ToolPageContent = {
   steps: [
     'Open a photo. Drop it here, paste it, or choose a file.',
     'Adjust exposure, contrast, highlights, shadows, saturation or white balance.',
-    'Compare it with the original, then download.',
+    'Download the result.',
   ],
   features: [
     'Exposure and brightness',
@@ -17,7 +17,6 @@ export const adjustColors: ToolPageContent = {
     'Highlights, shadows, whites and blacks',
     'Saturation and vibrance',
     'White balance: temperature and tint',
-    'Side-by-side compare with the original',
   ],
   faq: [
     [

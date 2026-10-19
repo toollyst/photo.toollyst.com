@@ -42,14 +42,14 @@ export const desktopFeatures = (t: Translate) =>
       id: 'pro',
       title: t('The full editor'),
       text: t(
-        'Layers and boards, masks, blend modes, brushes and shapes, with Photoshop’s keys. The app opens straight into it.',
+        'Layers, masks, blend modes, brushes, shapes and text, with Photoshop’s keys.',
       ),
     },
     {
       id: 'agents',
       title: t('Edit with Claude'),
       text: t(
-        'Pair Claude Code or Claude Desktop. It reads your layers, looks at a photo when it asks, and proposes edits you accept or discard.',
+        'Pair Claude Desktop or Claude Code. It reads your layers, looks at a photo when it asks, and suggests edits you keep or discard, or makes them if you let it.',
       ),
     },
     {
@@ -72,20 +72,20 @@ export const desktopFeatures = (t: Translate) =>
 export const desktopCompare = (
   t: Translate,
 ): [feature: string, browser: boolean, app: boolean][] => [
-  [t('Quick: pick a look, adjust a little, save'), true, false],
-  [t('Pro: every layer and setting'), true, true],
+  [t('Layers, looks, text and shapes'), true, true],
   [t('AI agents (Claude Code, Claude Desktop)'), false, true],
   [t('Open photos from Finder and the Dock'), false, true],
+  [t('Save a project back where you chose'), false, true],
   [t('No ads'), false, true],
 ];
 
 export const desktopAgentSteps = (t: Translate): string[] => [
-  t('In the app, open Connections (the plug in the header, or ⌘K).'),
+  t('In the app, choose Start with AI on Home, or open Settings › AI.'),
   t(
-    'Add an agent and choose what it may do: look only, propose changes, or change photos directly.',
+    'Pick Claude Desktop or Claude Code, and what it may do: look only, suggest changes, or make changes.',
   ),
   t(
-    'Paste the line it gives you into Claude Code, or into Claude Desktop’s settings.',
+    'Click Install in Claude Desktop, or paste the line it gives you into Claude Code.',
   ),
   t('Ask Claude, for example: “Make the open photo warmer and add a caption.”'),
 ];
@@ -108,13 +108,13 @@ export const desktopFaq = (
   [
     t('Which agents can connect?'),
     t(
-      'Claude Code, and Claude Desktop with Node.js installed. They connect to the app on your Mac only, with a token made when you pair them, and you can remove one at any time.',
+      'Claude Desktop, through an extension the app installs, and Claude Code. They connect to the app on your Mac only, with a token made when you pair them, and you can remove one at any time.',
     ),
   ],
   [
     t('How is the app different from the editor in my browser?'),
     t(
-      'The browser has Quick and Pro and is supported by ads. The app is the Pro editor with no ads, plus AI agents and opening photos from Finder.',
+      'The app adds Claude, opening photos from Finder and the Dock, and saving a project back where you chose, with no ads. The browser editor has the same layers and looks and is supported by ads.',
     ),
   ],
   [t('Is there a Windows version?'), t('Not yet. The app is for Mac first.')],

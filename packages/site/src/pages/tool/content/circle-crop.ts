@@ -28,7 +28,7 @@ export const circleCrop: ToolPageContent = {
     ],
     [
       'How do I make it a specific size, like 400×400?',
-      'Add Resize Image after this step and set an exact size. Steps can be stacked in any order.',
+      'Download the circle photo, then open it on Resize Image and set an exact size.',
     ],
     [
       'Are my photos uploaded?',

@@ -9,7 +9,7 @@ export const matchColor: ToolPageContent = {
   steps: [
     'Open two photos at once: first the one to change, then the reference.',
     'Set how much color and brightness to take from the reference.',
-    'Download the matched photo. Add Match Color to the other photos of the set with the same reference.',
+    'Download the matched photo. For the rest of the set, open each one here with the same reference.',
   ],
   features: [
     'Color and brightness set apart, from 0 to 100%',

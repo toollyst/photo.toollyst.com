@@ -3,19 +3,19 @@ import type { ToolPageContent } from '../../../shared/lib/seo';
 export const gridSplit: ToolPageContent = {
   title: 'Split an image into a grid',
   description:
-    'Cut a photo into a grid of tiles, such as a 3 × 3 Instagram profile grid, and save the tiles numbered in order, one by one or as a ZIP. Free, with no uploads.',
+    'Cut a photo into a grid of tiles, such as a 3 × 3 Instagram profile grid, and save the tiles numbered in order, all in one ZIP. Free, with no uploads.',
   intro:
     'Pick the columns, rows and tile shape, and drag the frame over the part to use. The tiles are numbered left to right, top to bottom.',
   steps: [
     'Open a photo. Drop it here, paste it, or choose a file.',
     'Set the columns, rows and tile shape, and drag the frame.',
-    'Download all tiles as a ZIP, tap a tile to save just that one, or use Share where your browser offers it.',
+    'Download the tiles: one ZIP, every tile numbered in reading order.',
   ],
   features: [
     'Up to 10 columns and 10 rows',
     'Square, 4:5 or 3:4 tiles, or keep the photo’s shape',
     'Tiles numbered in reading order',
-    'ZIP download, single tiles, or the share sheet on supported phones',
+    'Every tile in one ZIP download',
   ],
   faq: [
     [

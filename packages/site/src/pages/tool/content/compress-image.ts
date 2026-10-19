@@ -9,12 +9,11 @@ export const compressImage: ToolPageContent = {
   steps: [
     'Open a photo. Drop it here, paste it, or choose a file.',
     'Lower the quality until the file size is right. Switch to JPEG or WebP for smaller files.',
-    'Compare it with the original, then download the compressed photo.',
+    'Check the new file size, then download the compressed photo.',
   ],
   features: [
     'Quality slider with the new file size shown as you go',
     'Keep the original format, or save as JPEG or WebP',
-    'Side-by-side compare with the original',
     'No uploads, no sign-up, no watermark',
   ],
   faq: [

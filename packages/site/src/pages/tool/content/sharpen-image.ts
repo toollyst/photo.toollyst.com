@@ -3,7 +3,7 @@ import type { ToolPageContent } from '../../../shared/lib/seo';
 export const sharpenImage: ToolPageContent = {
   title: 'Sharpen a blurry photo',
   description:
-    'Sharpen soft or slightly blurry photos online with an unsharp mask. Set the amount, radius and threshold, and compare before and after. Free, no uploads.',
+    'Sharpen soft or slightly blurry photos online with an unsharp mask. Set the amount, radius and threshold; smooth areas stay clean. Free, no uploads.',
   intro:
     'Raise the amount until the edges look crisp. A small radius brings out fine detail, and the threshold keeps skin and sky smooth.',
   steps: [
@@ -13,7 +13,6 @@ export const sharpenImage: ToolPageContent = {
   ],
   features: [
     'Unsharp mask with amount, radius and threshold',
-    'Before and after comparison',
     'Leaves smooth areas clean',
     'No uploads, no sign-up, no watermark',
   ],

@@ -20,7 +20,7 @@ export const blurFace: ToolPageContent = {
   faq: [
     [
       'How do I blur more than one face?',
-      'Add Blur Image for each extra face, set Apply to Inside, and drag its frame over the face. Every step has its own frame.',
+      'Duplicate the layer (⌘J) for each extra face and drag the copy’s frame over it. Every layer has its own frame.',
     ],
     [
       'Can a blurred face be un-blurred?',
