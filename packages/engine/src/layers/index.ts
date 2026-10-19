@@ -59,6 +59,7 @@ import { shape } from './shape/spec';
 import { sharpen } from './sharpen/spec';
 import { sketch } from './sketch/spec';
 import { split } from './split/spec';
+import { stack } from './stack/spec';
 import { stylize } from './stylize/spec';
 import { text } from './text/spec';
 import { threshold } from './threshold/spec';
@@ -113,6 +114,7 @@ export const layerSpecs = {
   clouds,
   'lens-flare': lensFlare,
   lighting,
+  stack,
   'high-pass': highPass,
   cutout,
   clone,

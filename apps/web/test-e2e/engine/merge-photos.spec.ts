@@ -1,0 +1,83 @@
+import { expect, test } from '../fixtures';
+import { addLayer, box, colorsAt, newCanvas, setValues, start } from './agent';
+
+/*
+ * Merging shots of one scene (Photoshop's Statistics, Auto-Blend, Merge to
+ * HDR): a median clears what moves between shots, lighten keeps every
+ * light, and exposure fusion takes the well exposed parts of a bracket.
+ * The merge follows the other shots when they change.
+ */
+
+const GROUND = '#606060';
+
+/** A grey shot with a red passer-by at `x`. */
+async function shot(page: Parameters<typeof start>[0], x: number) {
+  const photo = await newCanvas(page, 300, 200, GROUND, `Shot ${x}`);
+  await addLayer(
+    page,
+    'layer:shape',
+    { shape: 'rect', fill: '#ff0000', placement: box(x, 0.4, 0.15, 0.2) },
+    null,
+    photo,
+  );
+  return photo;
+}
+
+test('a median clears what moves between shots, lighten keeps all of it', async ({
+  page,
+}) => {
+  await start(page);
+  const others = [await shot(page, 0.4), await shot(page, 0.7)];
+  const photo = await shot(page, 0.1);
+  const at: [number, number][] = [
+    [0.17, 0.5],
+    [0.47, 0.5],
+    [0.77, 0.5],
+  ];
+  const before = await colorsAt(page, at, photo);
+  expect(before[0][0]).toBeGreaterThan(200);
+
+  const stepId = (
+    await addLayer(
+      page,
+      'layer:stack',
+      { photos: others, mode: 'median', align: false },
+      null,
+      photo,
+    )
+  ).stepId as string;
+  // Each spot is red in one shot of three: the ground wins everywhere.
+  for (const rgb of await colorsAt(page, at, photo)) {
+    expect(rgb[0]).toBeLessThan(0x70);
+    expect(Math.abs(rgb[0] - rgb[1])).toBeLessThanOrEqual(3);
+  }
+
+  await setValues(page, stepId, { mode: 'lighten' }, null, photo);
+  for (const rgb of await colorsAt(page, at, photo)) {
+    expect(rgb[0]).toBeGreaterThan(200);
+    expect(rgb[1]).toBeLessThan(0x70);
+  }
+
+  // Another shot moves its passer-by off the middle spot: lighten follows.
+  await addLayer(page, 'layer:fill', { color: GROUND }, null, others[0]);
+  const [, middle] = await colorsAt(page, at, photo);
+  expect(middle[0]).toBeLessThan(0x70);
+});
+
+test('exposure fusion takes a bracket to the well exposed middle', async ({
+  page,
+}) => {
+  await start(page);
+  const bright = await newCanvas(page, 300, 200, '#f0f0f0', 'Bright');
+  const dark = await newCanvas(page, 300, 200, '#101010', 'Dark');
+  await addLayer(
+    page,
+    'layer:stack',
+    { photos: [bright], mode: 'hdr', align: true },
+    null,
+    dark,
+  );
+  const [fused] = await colorsAt(page, [[0.5, 0.5]], dark);
+  expect(fused[0]).toBeGreaterThan(0x30);
+  expect(fused[0]).toBeLessThan(0xd0);
+});

@@ -222,4 +222,5 @@ export const tools: Messages = {
   Clouds: '구름',
   'Lens flare': '렌즈 플레어',
   'Lighting effects': '조명 효과',
+  'Merge photos': '사진 합치기',
 };

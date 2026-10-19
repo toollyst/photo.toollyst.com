@@ -60,6 +60,7 @@ import { renderShape } from './shape/render';
 import { renderSharpen } from './sharpen/render';
 import { renderSketch } from './sketch/render';
 import { renderSplit } from './split/render';
+import { renderStack } from './stack/render';
 import { renderStylize } from './stylize/render';
 import { renderText } from './text/render';
 import { renderThreshold } from './threshold/render';
@@ -118,6 +119,7 @@ export const renderers: {
   clouds: renderClouds,
   'lens-flare': renderLensFlare,
   lighting: renderLighting,
+  stack: renderStack,
   'high-pass': renderHighPass,
   cutout: renderCutout,
   clone: renderClone,

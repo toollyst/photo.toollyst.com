@@ -1250,4 +1250,17 @@ export const engine: Messages = {
   'Underlying white': '아래 레이어 흰색',
   'Where what is under this layer is brighter, this layer is hidden.':
     '이 레이어 아래가 이보다 밝은 곳에서는 이 레이어가 숨습니다.',
+  'Merge photos': '사진 합치기',
+  'Merges this photo with other shots of the same scene, lined up first: HDR from a bracket of exposures, focus stacking, or a stack that clears passers-by (median), smooths noise or makes a long exposure (mean), or keeps the lights (lighten) or the shadows (darken).':
+    '같은 장면을 찍은 다른 사진들을 먼저 맞춘 뒤 이 사진과 합칩니다: 노출을 달리 찍은 사진으로 HDR, 초점 합성, 또는 지나가는 사람을 지우는(중앙값) 합성, 노이즈를 줄이거나 장노출을 만드는(평균) 합성, 밝은 빛만(밝게) 또는 어두운 곳만(어둡게) 남기는 합성을 합니다.',
+  'Other shots': '다른 사진',
+  'This photo is the reference the others line up to. Pick the other open shots of the same scene.':
+    '이 사진이 기준이고 다른 사진이 여기에 맞춰집니다. 같은 장면을 찍은 다른 열린 사진을 고르세요.',
+  Merge: '합치기',
+  'HDR (exposure fusion)': 'HDR(노출 합성)',
+  'Focus stack': '초점 합성',
+  Mean: '평균',
+  'Lines the shots up first, for photos taken by hand.':
+    '손으로 들고 찍은 사진을 위해 먼저 사진들을 맞춥니다.',
+  'Merging photos…': '사진을 합치는 중…',
 };
