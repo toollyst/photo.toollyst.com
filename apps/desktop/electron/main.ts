@@ -58,7 +58,7 @@ protocol.registerSchemesAsPrivileged([
 
 /**
  * What the window may load: its own build, and the public CDNs the editor
- * loads heavy code and samples from (AGENTS.md: fonts, decoders, models).
+ * loads heavy code from (AGENTS.md: fonts, decoders, models).
  * Inline scripts are Next's and the boot scripts'; WASM runs the decoders,
  * and the HEIC decoder (libheif, emscripten) also evaluates strings. The
  * window has no Node and runs only this build and those pinned files.
@@ -96,10 +96,10 @@ const openOutside = (url: string) => {
 };
 
 /**
- * A photo's address, or a shelf of Home (shared/lib/studio-path.ts in the
- * editor): the studio's page, which opens what it names.
+ * A photo's address (shared/lib/studio-path.ts in the editor): the
+ * studio's page, which opens what it names.
  */
-const STUDIO_PATH = /^\/(?:(?:samples|works)\/[^/]+|recent|samples)\/?$/;
+const STUDIO_PATH = /^\/works\/[^/]+\/?$/;
 
 /**
  * Serves the static build: `/` is index.html, a route is its .html file, a
@@ -349,22 +349,6 @@ function buildMenu(chooseFiles: () => void) {
             main?.webContents.send(CHANNELS.menuCommand, 'export-svg');
           },
         },
-        // Lab: making the samples Home shows, from a photo and its history.
-        ...(!app.isPackaged || process.env.PHOTO_DESKTOP_LAB
-          ? [
-              {
-                id: 'save-as-sample',
-                label: 'Save as Sample…',
-                click: () => {
-                  showWindow();
-                  main?.webContents.send(
-                    CHANNELS.menuCommand,
-                    'save-as-sample',
-                  );
-                },
-              },
-            ]
-          : []),
         { type: 'separator' },
         ...(process.platform === 'darwin'
           ? []

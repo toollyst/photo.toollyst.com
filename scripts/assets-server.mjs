@@ -1,7 +1,7 @@
 // Development only: serves the assets checkout (../assets) the way the CDN
-// serves the published tag, so what is there (samples just made with
-// `pnpm samples:make`) shows before `pnpm assets:publish`. The dev scripts
-// pass its address as NEXT_PUBLIC_ASSETS_URL; builds never use it.
+// serves the published tag, so what is there (files just added) shows
+// before `pnpm assets:publish`. The dev scripts pass its address as
+// NEXT_PUBLIC_ASSETS_URL; builds never use it.
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';

@@ -23,7 +23,7 @@ export const AREAS = {
   engine: ['tools'],
   doc: [],
   director: ['mcp', 'tools'],
-  editor: ['home', 'beginner', 'samples', 'ai'],
+  editor: ['home', 'beginner', 'ai'],
   site: [],
   locale: ['ko'],
   distribution: [],
@@ -80,7 +80,6 @@ export const ALLOWED = {
     'ui-scene',
     'config',
   ],
-  'editor-samples': ['editor', 'ui', 'ui-scene', 'config'],
   // The AI's panel and the window's Director: the tools bound to the
   // editor (a bridge to `director`, above it); the memory platform fakes
   // the agents' host in its tests.
@@ -95,8 +94,8 @@ export const ALLOWED = {
     'ui-scene',
     'config',
   ],
-  // The site's pages, over the editor's host and catalog.
-  site: ['editor', 'engine', 'engine-tools', 'ui', 'config'],
+  // The site's pages, over the editor's host.
+  site: ['editor', 'ui', 'config'],
   // A language's set: data, standing on nothing.
   'locale-ko': ['config'],
   // The assemblies: they choose panels, platforms, ads and analytics.
@@ -105,7 +104,6 @@ export const ALLOWED = {
     'editor-ai',
     'editor-beginner',
     'editor-home',
-    'editor-samples',
     'locale-ko',
     'platform-web',
     'ui',
@@ -117,7 +115,6 @@ export const ALLOWED = {
     'editor-ai',
     'editor-beginner',
     'editor-home',
-    'editor-samples',
     'platform-desktop',
     'ui',
     'config',
@@ -131,7 +128,6 @@ export const ALLOWED = {
     'editor',
     'editor-beginner',
     'editor-home',
-    'editor-samples',
     'engine',
     'engine-tools',
     'locale-ko',

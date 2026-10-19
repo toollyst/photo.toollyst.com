@@ -16,7 +16,7 @@ export function LocaleLinks({
   path,
 }: {
   locale: Locale;
-  /** The page's path without the language, e.g. "/tools". */
+  /** The page's path without the language, e.g. "/desktop". */
   path: string;
 }) {
   const t = translatorFor(locale);

@@ -6,7 +6,7 @@ export const siteConfig = {
   url: 'https://photo.toollyst.com',
   contactEmail: appConfig.contactEmail,
   description:
-    'Photo tools that run in your browser. Stack tools on a photo, reorder them, and download the result. Nothing is uploaded.',
+    'A photo editor that runs in your browser. Put layers on a photo, change them any time, and download the result. Nothing is uploaded.',
   /**
    * Absolute URL of the 1200×630 share image, hosted on an external CDN (never
    * on Vercel). Without one, links share as a text-only summary card.
@@ -40,7 +40,7 @@ export const OG_LOCALES: Record<Locale, string> = {
 
 const DESCRIPTIONS: Record<Locale, string> = {
   en: siteConfig.description,
-  ko: '브라우저에서 바로 쓰는 사진 도구입니다. 사진에 도구를 쌓고 순서를 바꾼 뒤 결과를 내려받으세요. 사진은 어디에도 업로드되지 않습니다.',
+  ko: '브라우저에서 바로 쓰는 사진 편집기입니다. 사진에 레이어를 올리고 언제든 고친 뒤 결과를 내려받으세요. 사진은 어디에도 업로드되지 않습니다.',
 };
 
 /** What the site is, in one or two sentences. */

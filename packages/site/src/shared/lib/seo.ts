@@ -36,7 +36,7 @@ export function pageMetadata({
 }: {
   title: string;
   description: string;
-  /** Route path without the language, e.g. "/tools/resize". */
+  /** Route path without the language, e.g. "/desktop". */
   path: string;
   /** The language the page is written in. */
   locale?: Locale;
@@ -107,18 +107,16 @@ export function websiteSchema(locale: Locale = DEFAULT_LOCALE): JsonLdNode {
   };
 }
 
-/** A free, in-browser app: the whole workspace or a single tool. */
+/** A free, in-browser app: the workspace. */
 export function webApplicationSchema({
   name,
   description,
   path,
-  features,
   locale = DEFAULT_LOCALE,
 }: {
   name: string;
   description: string;
   path: string;
-  features?: readonly string[];
   locale?: Locale;
 }): JsonLdNode {
   const t = translatorFor(locale);
@@ -133,7 +131,6 @@ export function webApplicationSchema({
     browserRequirements: t('Requires JavaScript and a modern web browser.'),
     isAccessibleForFree: true,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-    featureList: features?.length ? features : undefined,
     publisher: { '@id': ORGANIZATION_ID },
   };
 }
@@ -222,110 +219,5 @@ export const jsonLdGraph = (nodes: readonly JsonLdNode[]): JsonLdNode => ({
   '@graph': nodes,
 });
 
-/** A list of pages, e.g. the tool directory. */
-export function itemListSchema(
-  items: readonly { name: string; path: string }[],
-  locale: Locale = DEFAULT_LOCALE,
-): JsonLdNode {
-  return {
-    '@type': 'ItemList',
-    itemListElement: items.map((item, index) => ({
-      '@type': 'ListItem',
-      position: index + 1,
-      name: item.name,
-      url: absoluteUrl(localePath(locale, item.path)),
-    })),
-  };
-}
-
-/*
- * Tool pages. Every tool gets a page at /tools/<slug>, the landing page for
- * the task people search for.
- */
-
-type ToolRef = { slug: string; name: string };
-
-/**
- * What a tool page says about its tool. Write it for the question people type
- * into a search box or ask an assistant.
- */
-export type ToolPageContent = {
-  /** The task as people search for it, starting with a verb: "Resize an image". Used for the h1 and the title. */
-  title: string;
-  /** 140–160 characters, different on every page. */
-  description: string;
-  /** Answers the search in one or two sentences, right under the h1. Answer engines quote it. */
-  intro: string;
-  /** How to do the task here, one sentence per step. */
-  steps: readonly string[];
-  /** Short capability phrases, e.g. "Keeps the aspect ratio". */
-  features: readonly string[];
-  /** 3–6 questions people actually ask. The first sentence of each answer stands on its own. */
-  faq: readonly (readonly [question: string, answer: string])[];
-  /** Slugs of tools to link to, in order. */
-  related: readonly string[];
-};
-
-/** A tool's page, without the language: links and metadata add it. */
-export const toolPath = (tool: Pick<ToolRef, 'slug'>): string =>
-  `/tools/${tool.slug}`;
-
-export const TOOLS_PATH = '/tools';
 /** The desktop app's page. */
 export const DESKTOP_PATH = '/desktop';
-
-/** "Resize an image" → "How to resize an image"; "이미지 크기 조절" → "이미지 크기 조절 방법". */
-export const howToTitle = (
-  title: string,
-  locale: Locale = DEFAULT_LOCALE,
-): string =>
-  locale === 'ko'
-    ? `${title} 방법`
-    : `How to ${title.charAt(0).toLowerCase()}${title.slice(1)}`;
-
-export function toolPageMetadata(
-  tool: ToolRef,
-  content: ToolPageContent,
-  locale: Locale = DEFAULT_LOCALE,
-): PageMetadata {
-  return pageMetadata({
-    title: content.title,
-    description: content.description,
-    path: toolPath(tool),
-    locale,
-  });
-}
-
-/** Structured data for a tool page. Render it with `JsonLd` next to the visible steps and FAQ. */
-export function toolPageJsonLd(
-  tool: ToolRef,
-  content: ToolPageContent,
-  locale: Locale = DEFAULT_LOCALE,
-): JsonLdNode {
-  const t = translatorFor(locale);
-  const path = toolPath(tool);
-  const name = t(tool.name);
-  return jsonLdGraph([
-    organizationSchema(),
-    webApplicationSchema({
-      name,
-      description: content.description,
-      path,
-      features: content.features,
-      locale,
-    }),
-    howToSchema({
-      name: howToTitle(content.title, locale),
-      steps: content.steps,
-    }),
-    faqSchema(content.faq),
-    breadcrumbSchema(
-      [
-        { name: t('Home'), path: '/' },
-        { name: t('Tools'), path: TOOLS_PATH },
-        { name, path },
-      ],
-      locale,
-    ),
-  ]);
-}

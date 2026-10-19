@@ -14,7 +14,6 @@ const nextConfig: NextConfig = {
     '@photo/editor-ai',
     '@photo/editor-beginner',
     '@photo/editor-home',
-    '@photo/editor-samples',
     '@photo/engine',
     '@photo/doc',
     '@photo/engine-tools',
@@ -37,18 +36,12 @@ const nextConfig: NextConfig = {
     // every other build instead of shipping as a chunk nobody asks for.
     NEXT_PUBLIC_E2E: process.env.NEXT_PUBLIC_E2E === 'true' ? 'true' : 'false',
   },
-  // `pnpm dev` only: a photo's address (and a shelf of Home) is the studio's page, as vercel.json
+  // `pnpm dev` only: a photo's address is the studio's page, as vercel.json
   // rewrites it on Vercel (a static export ignores rewrites).
   ...(process.env.NODE_ENV === 'development'
     ? {
         rewrites: async () => [
-          { source: '/recent', destination: '/' },
-          { source: '/samples', destination: '/' },
-          { source: '/samples/:id', destination: '/' },
           { source: '/works/:id', destination: '/' },
-          { source: '/ko/recent', destination: '/ko' },
-          { source: '/ko/samples', destination: '/ko' },
-          { source: '/ko/samples/:id', destination: '/ko' },
           { source: '/ko/works/:id', destination: '/ko' },
         ],
       }

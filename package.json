@@ -15,8 +15,7 @@
     "format": "biome check --write",
     "check:packages": "node scripts/check-packages.mjs && node --test scripts/check-packages.test.mjs",
     "verify": "pnpm lint && pnpm check:packages && pnpm typecheck && pnpm test && pnpm build",
-    "assets:publish": "bash scripts/publish-assets.sh",
-    "samples:make": "NEXT_PUBLIC_ADS_ENABLED=false NEXT_PUBLIC_ANALYTICS_ENABLED=false NEXT_PUBLIC_E2E=true turbo run build --filter=@photo/web && node scripts/samples/make.mjs"
+    "assets:publish": "bash scripts/publish-assets.sh"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.14",

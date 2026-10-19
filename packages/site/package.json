@@ -2,12 +2,10 @@
   "name": "@photo/site",
   "private": true,
   "type": "module",
-  "description": "The site around the editor: the words under Home, tool landing pages, the tool list and the not-found page, their metadata and JSON-LD, and llms.txt, sitemap, robots and the manifest. Imports no router; links come from the editor's host.",
+  "description": "The site around the editor: the words under Home, the desktop app's page and the not-found page, their metadata and JSON-LD, and llms.txt, sitemap, robots and the manifest. Imports no router; links come from the editor's host.",
   "exports": {
     ".": "./src/index.ts",
     "./home": "./src/pages/home/index.ts",
-    "./tool": "./src/pages/tool/index.ts",
-    "./tools-index": "./src/pages/tools-index/index.ts",
     "./desktop": "./src/pages/desktop/index.ts",
     "./not-found": "./src/pages/not-found/index.ts",
     "./seo": "./src/seo.ts"
@@ -18,8 +16,6 @@
   },
   "dependencies": {
     "@photo/editor": "workspace:*",
-    "@photo/engine": "workspace:*",
-    "@photo/engine-tools": "workspace:*",
     "@photo/ui": "workspace:*",
     "lucide-react": "^1.48.0",
     "react": "19.3.0"
