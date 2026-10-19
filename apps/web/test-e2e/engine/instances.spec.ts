@@ -48,3 +48,36 @@ test('an instance follows its original, hidden or not', async ({ page }) => {
     [0, 0, 255],
   ]);
 });
+
+test('a broken instance draws the same, and no longer follows', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 200, 200, '#ffffff');
+  const { layerId, stepId } = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0, 0, 0.25, 0.25),
+  });
+  const instance = await addLayer(page, 'layer:instance', {
+    of: layerId,
+    placement: box(0.5, 0.5, 0.5, 0.5),
+  });
+  await call(page, 'set_hidden', { photoId: null, id: layerId, hidden: true });
+  const points: [number, number][] = [
+    [0.1, 0.1],
+    [0.55, 0.55],
+  ];
+  const before = await colorsAt(page, points);
+  await call(page, 'layer', {
+    photoId: null,
+    id: instance.stepId,
+    action: 'break',
+    with: null,
+    name: null,
+  });
+  expect(await colorsAt(page, points)).toEqual(before);
+  // The original changed: the copy stays red.
+  await setValues(page, stepId as string, { fill: '#0000ff' });
+  expect((await colorsAt(page, points))[1]).toEqual([255, 0, 0]);
+});
