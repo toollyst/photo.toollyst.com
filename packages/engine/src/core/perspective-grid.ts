@@ -90,7 +90,10 @@ export function perspectiveGridOf(kept: unknown): PerspectiveGrid | null {
  * the middle (one-point), far above (three-point, looking up), the near
  * corner low, a cell a 20th of the shorter side.
  */
-export function perspectivePreset(points: 1 | 2 | 3, size: Size) {
+export function perspectivePreset(
+  points: 1 | 2 | 3,
+  size: Size,
+): PerspectiveGrid {
   const { width: w, height: h } = size;
   const horizon = h * 0.45;
   const cell = Math.min(w, h) / 20;
@@ -100,7 +103,7 @@ export function perspectivePreset(points: 1 | 2 | 3, size: Size) {
       left: { x: w * 0.5, y: horizon },
       origin: { x: w * 0.25, y: h * 0.85 },
       cell,
-    } satisfies PerspectiveGrid;
+    };
   }
   return {
     points,
@@ -109,7 +112,7 @@ export function perspectivePreset(points: 1 | 2 | 3, size: Size) {
     ...(points === 3 ? { vertical: { x: w * 0.5, y: -h * 1.5 } } : {}),
     origin: { x: w * 0.5, y: h * 0.85 },
     cell,
-  } satisfies PerspectiveGrid;
+  };
 }
 
 /** An axis as a camera sees it: the column of its unit step. */
