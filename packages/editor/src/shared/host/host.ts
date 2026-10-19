@@ -4,6 +4,7 @@ import type {
   ReactEventHandler,
 } from 'react';
 
+import { cdnConfig } from '../config/cdn';
 import { type Locale, msg } from '../i18n';
 
 // The host: what the page around the editor decides, not the editor. Links
@@ -81,8 +82,9 @@ export function registerHost(next: Host) {
   host = next;
 }
 
-/** Where our images are, when the host serves them itself. */
-export const hostAssets = (): string | undefined => host?.assets;
+/** Where one of our images is: the host's own copy, or the pinned CDN tag. */
+export const assetUrl = (path: string): string =>
+  `${host?.assets ?? cdnConfig.assets}/${path}`;
 
 export function getHost(): Host {
   if (!host) throw new Error('No host was registered.');

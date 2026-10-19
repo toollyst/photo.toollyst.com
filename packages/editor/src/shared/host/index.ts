@@ -1,4 +1,5 @@
 export {
+  assetUrl,
   deviceTitle,
   getHost,
   type Host,
@@ -6,7 +7,6 @@ export {
   type HostLinkProps,
   type HostWords,
   hostAsksBeforeClosing,
-  hostAssets,
   hostLocales,
   hostVersion,
   hostWords,
