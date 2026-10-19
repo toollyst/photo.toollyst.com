@@ -304,3 +304,29 @@ test('pointillize puts dots on its background, tiles leave gaps', async ({
   expect(tiled).toContain('0,0,255');
   expect(tiled).toContain('200,20,20');
 });
+
+test('shear bends the middle across, a custom kernel weighs neighbours', async ({
+  page,
+}) => {
+  await block(page);
+  // The block (0.45–0.55 across) moved a fifth of the width right in the middle.
+  const { stepId } = await addLayer(page, 'layer:shear', {
+    top: 0,
+    middle: 20,
+    bottom: 0,
+  });
+  const [moved, left] = await colorsAt(page, [
+    [0.7, 0.5],
+    [0.5, 0.5],
+  ]);
+  expect(moved).toEqual([255, 255, 255]);
+  expect(left).toEqual([0, 0, 0]);
+  await setValues(page, stepId as string, { middle: 0 });
+  // Nothing weighed, 100 added: gray everywhere.
+  await addLayer(page, 'layer:custom', {
+    kernel: '0 0 0 0 0 0 0 0 0',
+    scale: 1,
+    offset: 100,
+  });
+  expect((await colorsAt(page, [[0.5, 0.5]]))[0]).toEqual([100, 100, 100]);
+});

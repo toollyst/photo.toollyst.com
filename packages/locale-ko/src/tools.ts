@@ -236,6 +236,8 @@ export const tools: Messages = {
   Calibration: '카메라 보정',
   Displace: '변위',
   Offset: '오프셋',
+  Shear: '기울이기 곡선',
+  'Custom filter': '사용자 정의 필터',
   Transparency: '투명도',
   Repeat: '반복',
   Instance: '인스턴스',

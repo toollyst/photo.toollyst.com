@@ -44,6 +44,7 @@ import {
   GlobeIcon,
   Grid2x2Icon,
   Grid3x3Icon,
+  GripIcon,
   HexagonIcon,
   ImageIcon,
   LampIcon,
@@ -86,6 +87,7 @@ import {
   VibrateIcon,
   WandSparklesIcon,
   WavesIcon,
+  WaypointsIcon,
 } from 'lucide-react';
 
 import { fitName, listChanges, signed } from './labels';
@@ -293,6 +295,8 @@ const LOOKS: Partial<Record<string, Look>> = {
   calibration: { name: 'Calibration', icon: FlaskConicalIcon },
   displace: { name: 'Displace', icon: VibrateIcon },
   offset: { name: 'Offset', icon: ArrowRightLeftIcon },
+  shear: { name: 'Shear', icon: WaypointsIcon },
+  custom: { name: 'Custom filter', icon: GripIcon },
   'apply-image': {
     name: 'Apply image',
     icon: Layers2Icon,
@@ -463,6 +467,8 @@ export const layerMenu: {
       choice('distort'),
       choice('displace'),
       choice('offset'),
+      choice('shear'),
+      choice('custom'),
       choice('stylize'),
       choice('median'),
       choice('clouds'),

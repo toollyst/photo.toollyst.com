@@ -1,5 +1,5 @@
 /*
- * Photoshop's Distort › Displace and Other › Offset: pixels moved by a
+ * Photoshop's Distort › Displace and Shear and Other › Offset: pixels moved by a
  * map's light (the red channel across, the green down; 128 stays, as
  * Photoshop reads a displacement map: at 100 % scale a channel's end moves
  * 128 pixels) or all by one amount, the places left uncovered taken from
@@ -98,6 +98,70 @@ export function offsetPixels(
   for (let y = 0; y < p.height; y++) {
     for (let x = 0; x < p.width; x++) {
       read(p, x - dx, y - dy, edge, out, (y * p.width + x) * 4);
+    }
+  }
+  return out;
+}
+
+/**
+ * Each row moved across by `across(t)` pixels, `t` 0 at the top to 1 at
+ * the bottom, as Shear bends a picture along a curve.
+ */
+export function shearPixels(
+  p: Picture,
+  across: (t: number) => number,
+  edge: EdgeMode,
+): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(p.data.length);
+  for (let y = 0; y < p.height; y++) {
+    const dx = across(p.height > 1 ? y / (p.height - 1) : 0);
+    for (let x = 0; x < p.width; x++) {
+      read(p, x - dx, y, edge, out, (y * p.width + x) * 4);
+    }
+  }
+  return out;
+}
+
+/** A kernel from text: 9 or 25 numbers (3 × 3, 5 × 5); null otherwise. */
+export function readKernel(text: string): number[] | null {
+  const numbers = text
+    .split(/[\s,;]+/)
+    .filter(Boolean)
+    .map(Number);
+  if (numbers.some((n) => !Number.isFinite(n))) return null;
+  return numbers.length === 9 || numbers.length === 25 ? numbers : null;
+}
+
+/**
+ * Photoshop's Other › Custom: each channel the kernel's weighted sum of
+ * the pixels round it (edges held), divided by `scale`, plus `offset`.
+ */
+export function convolve(
+  p: Picture,
+  kernel: readonly number[],
+  scale: number,
+  offset: number,
+): Uint8ClampedArray {
+  const side = Math.round(Math.sqrt(kernel.length));
+  const r = (side - 1) / 2;
+  const out = Uint8ClampedArray.from(p.data);
+  const divide = scale || 1;
+  for (let y = 0; y < p.height; y++) {
+    for (let x = 0; x < p.width; x++) {
+      const q = (y * p.width + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        let sum = 0;
+        for (let j = -r; j <= r; j++) {
+          const yy = Math.min(p.height - 1, Math.max(0, y + j));
+          for (let i = -r; i <= r; i++) {
+            const xx = Math.min(p.width - 1, Math.max(0, x + i));
+            sum +=
+              kernel[(j + r) * side + (i + r)] *
+              p.data[(yy * p.width + xx) * 4 + c];
+          }
+        }
+        out[q + c] = sum / divide + offset;
+      }
     }
   }
   return out;

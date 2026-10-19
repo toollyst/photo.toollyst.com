@@ -18,6 +18,7 @@ import { renderColorGrading } from './color-grading/render';
 import { renderContentAwareScale } from './content-aware-scale/render';
 import { renderCrop } from './crop/render';
 import { renderCurve } from './curve/render';
+import { renderCustom } from './custom/render';
 import { renderCutout } from './cutout/render';
 import type { LayerRenderer } from './define';
 import { renderDenoise } from './denoise/render';
@@ -70,6 +71,7 @@ import { renderResize } from './resize/render';
 import { renderSelectiveColor } from './selective-color/render';
 import { renderShape } from './shape/render';
 import { renderSharpen } from './sharpen/render';
+import { renderShear } from './shear/render';
 import { renderSketch } from './sketch/render';
 import { renderSplit } from './split/render';
 import { renderStack } from './stack/render';
@@ -118,6 +120,8 @@ export const renderers: {
   calibration: renderCalibration,
   displace: renderDisplace,
   offset: renderOffset,
+  shear: renderShear,
+  custom: renderCustom,
   'black-white': renderBlackWhite,
   'selective-color': renderSelectiveColor,
   gradient: renderGradient,

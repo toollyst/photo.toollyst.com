@@ -1530,6 +1530,20 @@ export const engine: Messages = {
   'As a share of the height; down is more.':
     '높이에 대한 비율입니다. 아래쪽이 +입니다.',
   'Leave clear': '비워 두기',
+  Shear: '기울이기 곡선',
+  'Photoshop’s Shear: bends the picture across along a smooth curve through its top, middle and bottom.':
+    '포토샵의 기울임입니다. 위·가운데·아래를 지나는 매끄러운 곡선을 따라 그림을 가로로 휘게 합니다.',
+  'How far this row moves across, as a share of the width; right is more.':
+    '이 줄이 가로로 움직이는 거리입니다. 폭에 대한 비율이고 오른쪽이 +입니다.',
+  'Custom filter': '사용자 정의 필터',
+  'Photoshop’s Custom filter: each pixel the weighted sum of those round it, by a kernel of your own (3 × 3 or 5 × 5), divided by its scale, plus its offset. Sharpen, emboss or detect edges your way.':
+    '포토샵의 사용자 정의 필터입니다. 직접 정한 커널(3 × 3이나 5 × 5)로 주변 픽셀의 가중합을 구해 배율로 나누고 더하기 값을 더합니다. 선명하게, 엠보스, 가장자리 찾기를 원하는 대로.',
+  Kernel: '커널',
+  '9 or 25 numbers, row by row, the middle one the pixel itself. Anything else leaves the picture as it is.':
+    '한 줄씩 적은 숫자 9개나 25개이고, 가운데가 그 픽셀입니다. 그 밖에는 그림을 그대로 둡니다.',
+  'What the sum is divided by.': '합을 나누는 값입니다.',
+  Plus: '더하기',
+  'Added after dividing.': '나눈 뒤에 더합니다.',
   'Lightroom’s camera calibration: moves the red, green and blue primaries every color is made of, and tints the shadows. White stays white.':
     '라이트룸의 카메라 보정입니다. 모든 색을 이루는 빨강·초록·파랑 원색을 옮기고 어두운 영역에 색조를 더합니다. 흰색은 그대로입니다.',
   'Shadows tint': '어두운 영역 색조',

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { displace, offsetPixels } from '../../src/filters/displace';
+import {
+  convolve,
+  displace,
+  offsetPixels,
+  readKernel,
+  shearPixels,
+} from '../../src/filters/displace';
 
 const W = 20;
 const H = 10;
@@ -56,5 +62,36 @@ describe('Offset', () => {
     const held = offsetPixels(column(), -10, 0, 'repeat');
     expect(at(held, 19, 3)).toBe(0);
     expect(held[(3 * W + 19) * 4 + 3]).toBe(255);
+  });
+});
+
+describe('Shear', () => {
+  it('moves each row by its share of the curve', () => {
+    const out = shearPixels(column(), (t) => t * 9, 'repeat');
+    expect(at(out, 5, 0)).toBe(255);
+    expect(at(out, 14, 9)).toBe(255);
+    expect(at(out, 5, 9)).toBe(0);
+  });
+});
+
+describe('Custom', () => {
+  it('reads a kernel of 9 or 25 numbers', () => {
+    expect(readKernel('0 -1 0, -1 5 -1; 0 -1 0')).toEqual([
+      0, -1, 0, -1, 5, -1, 0, -1, 0,
+    ]);
+    expect(readKernel('1 2 3')).toBeNull();
+    expect(readKernel('a b c d e f g h i')).toBeNull();
+  });
+
+  it('weighs the neighbours, divides and offsets', () => {
+    const identity = [0, 0, 0, 0, 1, 0, 0, 0, 0];
+    expect(convolve(column(), identity, 1, 0)).toEqual(column().data);
+    // Box of nine over the column: a third where it was.
+    const box = convolve(column(), Array(9).fill(1), 9, 0);
+    expect(at(box, 5, 4)).toBe(85);
+    expect(at(box, 4, 4)).toBe(85);
+    expect(at(box, 2, 4)).toBe(0);
+    // An offset lifts all.
+    expect(at(convolve(column(), identity, 1, 20), 2, 4)).toBe(20);
   });
 });

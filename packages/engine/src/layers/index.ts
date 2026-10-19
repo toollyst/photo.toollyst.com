@@ -18,6 +18,7 @@ import { colorGrading } from './color-grading/spec';
 import { contentAwareScale } from './content-aware-scale/spec';
 import { crop } from './crop/spec';
 import { curve } from './curve/spec';
+import { custom } from './custom/spec';
 import { cutout } from './cutout/spec';
 import type { LayerSpec } from './define';
 import { denoise } from './denoise/spec';
@@ -69,6 +70,7 @@ import { resize } from './resize/spec';
 import { selectiveColor } from './selective-color/spec';
 import { shape } from './shape/spec';
 import { sharpen } from './sharpen/spec';
+import { shear } from './shear/spec';
 import { sketch } from './sketch/spec';
 import { split } from './split/spec';
 import { stack } from './stack/spec';
@@ -119,6 +121,8 @@ export const layerSpecs = {
   calibration,
   displace,
   offset,
+  shear,
+  custom,
   'black-white': blackWhite,
   'selective-color': selectiveColor,
   filter,
