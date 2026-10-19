@@ -36,7 +36,7 @@ export function useLocalePath(): (path: string) => string {
 
 /**
  * A translated text with elements in its `{name}` places:
- * `rich(t('Press {key} to search'), { key: <Kbd>⌘K</Kbd> })`.
+ * `rich(t('Press {key} to undo'), { key: <Kbd>⌘Z</Kbd> })`.
  */
 export function rich(text: string, parts: Record<string, ReactNode>) {
   return text.split(/\{(\w+)\}/g).map((piece, index) => {

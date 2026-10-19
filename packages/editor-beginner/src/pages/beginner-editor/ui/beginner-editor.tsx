@@ -29,7 +29,7 @@ export type BeginnerEditorProps = {
  * grid with the bar beside the selection, the layer stack, the dock (Looks,
  * Adjust and Crop rise over it), and the Add, Export and All settings
  * sheets. Every change is the
- * editor's own edit, as Pro makes it.
+ * editor's own edit (`@photo/doc`), the one an agent makes too.
  *
  * On a phone, everything for the hand is at the bottom, under the photo:
  * the dock across the screen, the layers as a strip over it, and the

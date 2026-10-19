@@ -2,7 +2,7 @@
   "name": "@photo/site",
   "private": true,
   "type": "module",
-  "description": "The site around the editor: the Start tab's words, tool landing pages, the tool list and the not-found page, their metadata and JSON-LD, and llms.txt, sitemap, robots and the manifest. Imports no router; links come from the editor's host.",
+  "description": "The site around the editor: the words under Home, tool landing pages, the tool list and the not-found page, their metadata and JSON-LD, and llms.txt, sitemap, robots and the manifest. Imports no router; links come from the editor's host.",
   "exports": {
     ".": "./src/index.ts",
     "./home": "./src/pages/home/index.ts",

@@ -19,7 +19,7 @@ import { MoreMenu } from '../../../shared/ui/more-menu';
 
 /**
  * The bar for anything else (a tool, an effect): its pinned settings,
- * or every setting of a short form, as Quick shows them, and the ⋯ menu.
+ * or every setting of a short form, and the ⋯ menu.
  */
 function ToolBar({ photo, step }: { photo: Photo; step: Step }) {
   const t = useT();

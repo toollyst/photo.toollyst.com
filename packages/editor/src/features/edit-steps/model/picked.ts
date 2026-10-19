@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 /**
- * Steps picked together with ⇧- or ⌘-click in the Layers window, for
+ * Steps picked together with ⇧- or ⌘-click (the stage, the layer stack), for
  * actions on several at once (⌘G, Delete, ⌘J). View state: never saved.
  */
 type PickedState = {

@@ -25,7 +25,7 @@ import { ToolDropzone } from './tool-dropzone';
 const crumbClass =
   'rounded-sm transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40';
 
-/** Start tab content for /tools/<slug>: the landing page for one task. Rendered into the static HTML. */
+/** The words under Home on /tools/<slug>: the landing page for one task. Rendered into the static HTML. */
 export function ToolPage({
   slug,
   locale = DEFAULT_LOCALE,

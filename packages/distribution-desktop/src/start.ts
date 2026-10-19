@@ -19,7 +19,6 @@ export function startDesktopDistribution({
   Image,
 }: Pick<Host, 'Link' | 'Image'>) {
   registerPlatform(createDesktopPlatform(windowBridge));
-  // Pro only: the app is the full editor; Quick is the web's.
   registerHost({
     Link,
     Image,

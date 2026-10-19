@@ -2,7 +2,7 @@
   "name": "@photo/editor",
   "private": true,
   "type": "module",
-  "description": "The editor: the workspace's shell (Quick and Pro), the photos' state and what the panels share. Knows no router, no platform and no panel; the distribution registers them and places the shell.",
+  "description": "The editor: the studio's shell, the photos' state and what the panels share. Knows no router, no platform and no panel; the distribution registers them and places the shell.",
   "exports": {
     ".": "./src/index.ts",
     "./config": "./src/shared/config/app.ts",

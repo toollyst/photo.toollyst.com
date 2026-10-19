@@ -17,10 +17,10 @@ export function settingsContract(name: string, make: () => Settings) {
 
     it('forgets a removed key, and removing nothing is fine', () => {
       const settings = make();
-      settings.set('toollyst:tour', 'seen');
-      settings.remove('toollyst:tour');
-      settings.remove('toollyst:tour');
-      expect(settings.get('toollyst:tour')).toBeNull();
+      settings.set('toollyst:works', 'off');
+      settings.remove('toollyst:works');
+      settings.remove('toollyst:works');
+      expect(settings.get('toollyst:works')).toBeNull();
     });
   });
 }

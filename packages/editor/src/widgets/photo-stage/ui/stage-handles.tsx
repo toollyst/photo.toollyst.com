@@ -137,7 +137,7 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
           }}
           onPick={(stepId, adding) => {
             if (adding) {
-              // ⇧-click picks several, as in the Layers window.
+              // ⇧-click picks several, as in the layer stack.
               const { selection } = photo;
               usePicked
                 .getState()

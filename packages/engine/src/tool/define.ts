@@ -81,15 +81,16 @@ export type ToolDefinition<
   description: string;
   category: ToolCategory;
   icon: ComponentType<{ className?: string }>;
-  /** Extra search terms for the tool list and command palette. */
+  /** Extra search terms for the tool list and `help`. */
   keywords?: string[];
   layers: LayerTemplate[];
   /** In form order. */
   fields: F;
   /**
-   * The tool's inputs: the few fields Quick shows when the tool is put on by
-   * itself, from its tool page. A place on the photo (a frame, a box) is
-   * dragged there. Left out, every field is an input. Pro shows every field.
+   * The tool's inputs: the few fields its bar shows when the tool is put on
+   * by itself, from its tool page. A place on the photo (a frame, a box) is
+   * dragged there. Left out, every field is an input. All settings shows
+   * every field.
    */
   knobs?: { [K in keyof F]?: Knob };
   /**
@@ -100,7 +101,7 @@ export type ToolDefinition<
   /** Only listed in lab mode (engine layers exposed as raw tools). */
   lab?: boolean;
   /**
-   * `false` keeps a tool out of the workspace tool list and command palette.
+   * `false` keeps a tool out of the tool list.
    * For variants that exist for their own search page (e.g. png-to-jpg); they
    * still get a tool page.
    */
@@ -129,8 +130,8 @@ export type ToolRequest = {
 };
 
 /**
- * A field pinned for Quick view, where a recipe shows only these. `label` is
- * what beginners see ("Warmth" for Temperature); `ends` names the two ends of
+ * A field a tool's bar shows (a recipe's step can pin its own). `label` is
+ * what people see ("Warmth" for Temperature); `ends` names the two ends of
  * a slider ("Cooler", "Warmer").
  */
 export type Knob = { label?: string; ends?: readonly [string, string] };

@@ -67,7 +67,7 @@ function Download({ locale, t }: { locale: Locale; t: Translate }) {
   );
 }
 
-/** Start tab content for /desktop: what the Mac app adds, and where to get it. */
+/** The words under Home on /desktop: what the Mac app adds, and where to get it. */
 export function DesktopPage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
   const t = translatorFor(locale);
   return (

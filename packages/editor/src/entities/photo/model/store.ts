@@ -71,9 +71,9 @@ const EDIT_SETTLE_MS = 250;
 type PendingTool = {
   toolId: string;
   values?: FormValues;
-  /** Pins for the step, e.g. when it goes in as a one-step Quick recipe. */
+  /** The fields the step's bar shows, when not the tool's own. */
   knobs?: Knobs;
-  /** Puts the step in a group of its own, e.g. a Quick recipe. */
+  /** Puts the step in a group of its own, e.g. a look. */
   group?: Pick<StepGroup, 'name' | 'presetId' | 'quick'>;
   /** Runs right after the step is added, with the photos that got it. */
   onApplied?: (photoIds: string[]) => void;
@@ -81,11 +81,11 @@ type PendingTool = {
 
 type PhotoState = {
   photos: Record<string, Photo>;
-  /** Order in the Photos panel. */
+  /** Every open photo, in the order they came. */
   order: string[];
-  /** Photos open as editor tabs. */
+  /** Photos open in this window. */
   tabs: string[];
-  /** Active tab. `null` is the Start tab. */
+  /** The photo shown. `null` is Home. */
   activeId: string | null;
   results: Record<string, PhotoResults>;
   computing: Record<string, boolean>;
@@ -145,9 +145,9 @@ type PhotoActions = {
   ) => string | null;
   /**
    * Adds several steps at once, e.g. a preset, after the selected step (or at
-   * the end). One undo removes them all. Unknown tools are skipped. A Quick
-   * group (`group.quick`) replaces the photo's last one, in its place, or goes
-   * last, and leaves the output selected. `under` puts them right on the
+   * the end). One undo removes them all. Unknown tools are skipped. A look
+   * (`group.quick`) replaces the photo's look, in its place, or goes last,
+   * and leaves the output selected. `under` puts them right on the
    * photo, under every layer (doc's `applySteps`).
    */
   applySteps: (
@@ -167,7 +167,7 @@ type PhotoActions = {
   copySteps: (fromId: string, toIds: string[]) => string[];
   /** Resolves once the photo's output is up to date, running its steps if needed. */
   computePhoto: (photoId: string) => Promise<void>;
-  /** How much of its look a group gives, 0–100, e.g. Quick's Strength. */
+  /** How much of its look a group gives, 0–100, e.g. a look's Strength. */
   setGroupStrength: (
     photoId: string,
     groupId: string,
@@ -191,7 +191,7 @@ type PhotoActions = {
   groupIntoBoard: (photoId: string, stepIds: string[], name: string) => void;
   /**
    * Gives another photo a copy of a group as it is now, its layers and
-   * settings included. A Quick group replaces that photo's own.
+   * settings included. A look replaces that photo's own.
    */
   cloneGroup: (fromId: string, groupId: string, toId: string) => void;
   /** A copy of a step, or of a whole group, right above it (⌘J). */

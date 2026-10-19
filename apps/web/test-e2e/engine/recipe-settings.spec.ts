@@ -12,8 +12,8 @@ import {
 
 /*
  * A recipe's settings once it is on: the strength of a look, and the
- * settings it pins (what Quick shows), changed as an agent changes them.
- * Ported from quick.spec.ts without its screens.
+ * settings it pins (what the tool bar shows), changed as an agent changes
+ * them.
  */
 
 type Row = {

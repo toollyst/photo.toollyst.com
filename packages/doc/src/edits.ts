@@ -130,8 +130,8 @@ export function insertStep(
 
 /**
  * Adds a tool at the end of a photo just opened, e.g. from a tool page: in
- * the group given (a one-step Quick recipe), or in a group of its own when it
- * has companions. A Quick group leaves the output selected.
+ * the group given, or in a group of its own when it has companions. A look's
+ * group (`quick`) leaves the output selected.
  */
 export function appendTool(
   photo: PhotoDocument,
@@ -161,7 +161,7 @@ export function appendTool(
     label: `Add ${tool.name}`,
     steps: [...photo.steps, ...steps],
     ...(group ? { groups: { ...photo.groups, [group.id]: group } } : {}),
-    // A Quick recipe shows its result, like one picked in Quick.
+    // A look shows its result, like one picked in Looks.
     selection: group?.quick
       ? { kind: 'output' }
       : { kind: 'step', stepId: steps[0].id },
@@ -222,11 +222,10 @@ export function addBoard(
 
 /**
  * Adds several steps at once, e.g. a preset, after the selected step (or at
- * the end). Unknown tools are skipped. A Quick group (`group.quick`) replaces
- * the photo's last one, in its place, or goes last, and leaves the output
- * selected. `under` puts them first instead, right on the photo under every
- * layer (a look worn under the photo's text); a Quick group already there
- * keeps its place.
+ * the end). Unknown tools are skipped. A look (`group.quick`) replaces the
+ * photo's look, in its place, or goes last, and leaves the output selected.
+ * `under` puts them first instead, right on the photo under every layer (a
+ * look worn under the photo's text); a look already there keeps its place.
  */
 export function applySteps(
   photo: PhotoDocument,
@@ -283,7 +282,7 @@ export function applySteps(
     ]),
   );
   const steps = [...photo.steps];
-  // A Quick group takes the place of the one before it, or goes last.
+  // A look takes the place of the one before it, or goes last.
   const quick = group?.quick
     ? Object.values(photo.groups).find((g) => g.quick)
     : undefined;
@@ -369,7 +368,7 @@ export function copySteps(from: PhotoDocument, name: string): Edit {
   };
 }
 
-/** How much of its look a group gives, 0–100, e.g. Quick's Strength. */
+/** How much of its look a group gives, 0–100, e.g. a look's Strength. */
 export function setGroupStrength(
   photo: PhotoDocument,
   groupId: string,
@@ -476,7 +475,7 @@ export function groupIntoBoard(
 
 /**
  * Gives a photo (`to`) a copy of another's group as it is now, its layers
- * and settings included. A Quick group replaces that photo's own.
+ * and settings included. A look replaces that photo's own.
  */
 export function cloneGroup(
   from: PhotoDocument,

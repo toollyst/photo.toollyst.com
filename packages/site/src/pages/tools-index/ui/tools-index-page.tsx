@@ -8,7 +8,7 @@ import { ToolDirectory } from '../../../widgets/tool-directory';
 
 import { toolsIndexJsonLd } from '../model/content';
 
-/** Start tab content for /tools: every tool, linked to its page. */
+/** The words under Home on /tools: every tool, linked to its page. */
 export function ToolsIndexPage({
   locale = DEFAULT_LOCALE,
 }: {

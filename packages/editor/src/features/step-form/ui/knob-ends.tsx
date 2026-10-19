@@ -1,6 +1,6 @@
 import { useT } from '../../../shared/i18n';
 
-/** What the two ends of a Quick slider do, e.g. "Cooler" and "Warmer". */
+/** What the two ends of a bar's slider do, e.g. "Cooler" and "Warmer". */
 export function KnobEnds({ ends }: { ends: readonly [string, string] }) {
   const t = useT();
   return (

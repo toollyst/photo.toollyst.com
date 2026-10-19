@@ -176,8 +176,8 @@ export const isHeavyJob = (job: StepJob): boolean =>
     Object.values(job.clips ?? {}).some((jobs) => jobs.some(isHeavyJob)));
 
 /**
- * Whether steps run a model, which previews (Samples, Quick's recipe
- * cards) never start unasked: a photo's steps, as the worker runs them,
+ * Whether steps run a model, which previews (Samples, the looks' thumbnails)
+ * never start unasked: a photo's steps, as the worker runs them,
  * or a recipe's (steps without ids, each shown, its tool's defaults
  * filling what it leaves out).
  */

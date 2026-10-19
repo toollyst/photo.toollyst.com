@@ -127,7 +127,7 @@ describe('insertStep', () => {
 });
 
 describe('appendTool', () => {
-  it('adds a tool to a photo just opened, as a Quick recipe when asked', () => {
+  it('adds a tool to a photo just opened, as a look when asked', () => {
     const plain = after(
       EMPTY,
       appendTool(EMPTY, { toolId: 'blur-image', others: [] }),
@@ -175,7 +175,7 @@ describe('applySteps', () => {
     ]);
   });
 
-  it('replaces the Quick recipe in its place and keeps what Pro added', () => {
+  it('replaces the look in its place and keeps the other layers', () => {
     let photo = after(EMPTY, applySteps(EMPTY, recipe('Soft', 'blur-image')));
     photo = add(photo, 'add-vignette');
     photo = after(photo, applySteps(photo, recipe('Sharp', 'sharpen-image')));

@@ -6,7 +6,7 @@ export type Step = ToolRequest & {
   enabled: boolean;
   /** Set when the step belongs to a group (an applied preset). Group members are always next to each other. */
   groupId?: string;
-  /** Fields pinned for Quick view, from a recipe or pinned in Settings. */
+  /** The fields its bar shows, when a recipe pins them (else the tool's `knobs`). */
   knobs?: Knobs;
   /** Kept where it is: not picked, moved or nudged on the canvas. */
   locked?: boolean;
@@ -23,7 +23,7 @@ export type StepGroup = {
   presetId?: string;
   /** A tool that came with companion layers, e.g. its date stamp as a text layer. */
   toolId?: string;
-  /** Put there by Quick view: picking another recipe there replaces it. */
+  /** The photo's look (Looks): picking another look replaces it. The name is from the retired Quick view. */
   quick?: boolean;
   /** 0–100: how much of a look its steps give. Absent is full. */
   strength?: number;

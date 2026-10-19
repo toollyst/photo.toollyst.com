@@ -46,9 +46,6 @@ test('the app opens on Home, light or dark as the system is', async ({
   // Nothing made yet: Samples, and no Recent.
   await expect(home.getByRole('heading', { name: 'Samples' })).toBeVisible();
   await expect(home.getByRole('tab', { name: /^Recent/ })).toHaveCount(0);
-  // No Quick, no Pro windows.
-  await expect(page.getByRole('button', { name: 'Quick' })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Layers' })).toHaveCount(0);
 });
 
 test('Start with AI offers Claude Desktop and Claude Code, and can wait', async ({

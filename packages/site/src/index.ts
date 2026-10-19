@@ -1,4 +1,4 @@
-// The site around the editor: the Start tab's words, a landing page for every
+// The site around the editor: the words under Home, a landing page for every
 // tool, the tool list and the not-found page, their metadata and JSON-LD, and
 // the files crawlers read. Imports no router: links come from the editor's
 // host, which the app registers. Each page has an entry (`/home`, `/tool`,

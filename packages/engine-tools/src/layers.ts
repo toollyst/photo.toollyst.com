@@ -253,7 +253,7 @@ export type LayerChoice = {
   id: string;
   /** Read under its group's heading, e.g. `Color` under Fill. */
   label: string;
-  /** Read on its own, e.g. in ⌘K: `Color fill`. */
+  /** Read on its own, e.g. by an agent: `Color fill`. */
   name: string;
   icon: ToolDefinition['icon'];
   toolId: string;
@@ -275,8 +275,8 @@ const choice = (
 });
 
 /**
- * Layers to add by hand, in groups: the Add layer menu in Steps (the first
- * group on top, the rest as submenus), the Layers tab and ⌘K.
+ * Layers to add by hand, in groups (the first group on top): what an
+ * agent's `help("elements")` lists.
  */
 export const layerMenu: {
   label: string;

@@ -63,8 +63,8 @@ export type StageEditOptions = {
   moving?: boolean;
   /**
    * Always the whole picture, whatever is selected, from the worker's
-   * latest frame. Left out (Pro), a tool shows its own result and the
-   * output shows its saved file.
+   * latest frame. Left out, a tool shows its own result and the output
+   * shows its saved file.
    */
   whole?: boolean;
 };
@@ -83,8 +83,8 @@ const NO_IDS: string[] = [];
  * What the photo's stage shows and lets you drag, for the selection: the
  * picture (its input under a frame, the whole picture under a layer added
  * by hand), the items that can be picked by clicking, the selected step's
- * box, frame, mask or path points, and several picked moving as one. Pro's
- * canvas and the beginner's stage both draw from it.
+ * box, frame, mask or path points, and several picked moving as one. The
+ * Beginner editor's stage draws from it.
  */
 export function useStageEdit(
   photo: Photo,

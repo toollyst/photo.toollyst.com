@@ -1,11 +1,11 @@
-// The editor: the workspace's shell (Quick and Pro), the photos' state and
+// The editor: the studio's shell, the photos' state and
 // what the panels share. It knows no router, no platform and no panel: the
 // distribution registers a host (links, images), a platform and the panels
 // before it renders, and places the shell on its pages.
 //
 // This is the whole public API. The panels (packages/editor-*) build on it,
-// the site's pages use a little of it (open a photo, see samples, take the
-// tour), and nothing outside this package reaches inside. It is for client
+// the site's pages use a little of it (open a photo, see samples), and
+// nothing outside this package reaches inside. It is for client
 // code: server components take the product's settings from `/config`.
 
 // The photos: what is open, each photo's document and its results.

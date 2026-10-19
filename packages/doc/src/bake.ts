@@ -79,7 +79,7 @@ export function stepAssets(steps: Step[]): string[] {
   return [...ids];
 }
 
-/** A layer as the Layers window shows it: a group's layer steps, or one step. */
+/** A layer as the layer stack shows it: a group's layer steps, or one step. */
 type Unit =
   | { kind: 'group'; group: StepGroup; steps: Step[] }
   | { kind: 'step'; step: Step };
@@ -121,7 +121,7 @@ function draws(unit: Unit): boolean {
   return unit.steps.some(drawsOnTop);
 }
 
-/** The layer right under one, in the Layers window: on its layer, or in the stack. */
+/** The layer right under one, in the layer stack: on its layer, or in the stack. */
 function unitBelow(photo: PhotoDocument, unit: Unit): Unit | null {
   const first = unitSteps(unit)[0];
   const at = stepIndex(photo, first.id);

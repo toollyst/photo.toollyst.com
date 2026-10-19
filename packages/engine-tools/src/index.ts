@@ -192,7 +192,7 @@ export { LOOK_CATEGORIES, presets } from './presets';
 export { type TextPreset, textPresets } from './text-presets';
 export { toolZone, ZONES, type Zone } from './zones';
 
-/** Tools shown in the workspace tool list and command palette. */
+/** Tools listed: the site's tool list and the agent's `help("tools")`. */
 export const listedTools: readonly AnyTool[] = tools.filter(
   (tool) => tool.listed !== false,
 );

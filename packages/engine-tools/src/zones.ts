@@ -1,7 +1,7 @@
 import { type AnyTool, getLayerSpec } from '@photo/engine';
 
 /**
- * Where a tool's step sits in Pro, as in Photoshop: `canvas` operations
+ * Where a tool's step sits, as in Photoshop: `canvas` operations
  * (crop, resize, rotate; maybe with file settings, like a passport photo)
  * shape the document under every layer, `export` settings (format, quality,
  * size) come after them all, and everything else is a `layer` in the stack.

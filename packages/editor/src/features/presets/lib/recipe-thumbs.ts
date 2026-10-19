@@ -5,8 +5,8 @@ import { type Photo, renderSteps } from '../../../entities/photo';
 
 /*
  * Each recipe, previewed on the user's own photo: rendered once on a small
- * copy of it, one recipe at a time, and kept for the page's life. Quick's
- * recipe strip and the looks sheet show them.
+ * copy of it, one recipe at a time, and kept for the page's life. Looks
+ * shows them.
  */
 
 const SIDE = 320;
