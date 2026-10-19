@@ -1,11 +1,14 @@
 import { adjust } from './adjust/spec';
 import { balance } from './balance/spec';
 import { bitmap } from './bitmap/spec';
+import { blackWhite } from './black-white/spec';
 import { blur } from './blur/spec';
 import { board } from './board/spec';
 import { border } from './border/spec';
+import { channelMixer } from './channel-mixer/spec';
 import { clone } from './clone/spec';
 import { collage } from './collage/spec';
+import { colorBalance } from './color-balance/spec';
 import { crop } from './crop/spec';
 import { curve } from './curve/spec';
 import { cutout } from './cutout/spec';
@@ -20,6 +23,7 @@ import { filter } from './filter/spec';
 import { framing } from './framing/spec';
 import { glitch } from './glitch/spec';
 import { gradient } from './gradient/spec';
+import { gradientMap } from './gradient-map/spec';
 import { grain } from './grain/spec';
 import { halftone } from './halftone/spec';
 import { heal } from './heal/spec';
@@ -35,13 +39,17 @@ import { mixer } from './mixer/spec';
 import { paint } from './paint/spec';
 import { path } from './path/spec';
 import { pdf } from './pdf/spec';
+import { photoFilter } from './photo-filter/spec';
 import { pixelate } from './pixelate/spec';
+import { posterize } from './posterize/spec';
 import { resize } from './resize/spec';
+import { selectiveColor } from './selective-color/spec';
 import { shape } from './shape/spec';
 import { sharpen } from './sharpen/spec';
 import { sketch } from './sketch/spec';
 import { split } from './split/spec';
 import { text } from './text/spec';
+import { threshold } from './threshold/spec';
 import { tone } from './tone/spec';
 import { transform } from './transform/spec';
 import { upscale } from './upscale/spec';
@@ -70,6 +78,14 @@ export const layerSpecs = {
   match,
   hue,
   mixer,
+  posterize,
+  threshold,
+  'gradient-map': gradientMap,
+  'color-balance': colorBalance,
+  'photo-filter': photoFilter,
+  'channel-mixer': channelMixer,
+  'black-white': blackWhite,
+  'selective-color': selectiveColor,
   filter,
   duotone,
   gradient,

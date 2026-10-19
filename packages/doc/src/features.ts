@@ -119,6 +119,14 @@ const ADJUSTMENTS = new Set([
   'balance',
   'match',
   'duotone',
+  'posterize',
+  'threshold',
+  'gradient-map',
+  'color-balance',
+  'photo-filter',
+  'channel-mixer',
+  'black-white',
+  'selective-color',
 ]);
 
 /** Retouching layers painted on the photo, the liquify among them. */

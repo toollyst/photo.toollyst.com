@@ -1,11 +1,14 @@
 import { renderAdjust } from './adjust/render';
 import { renderBalance } from './balance/render';
 import { renderBitmap } from './bitmap/render';
+import { renderBlackWhite } from './black-white/render';
 import { renderBlur } from './blur/render';
 import { renderBoard } from './board/render';
 import { renderBorder } from './border/render';
+import { renderChannelMixer } from './channel-mixer/render';
 import { renderClone } from './clone/render';
 import { renderCollage } from './collage/render';
+import { renderColorBalance } from './color-balance/render';
 import { renderCrop } from './crop/render';
 import { renderCurve } from './curve/render';
 import { renderCutout } from './cutout/render';
@@ -20,6 +23,7 @@ import { renderFilter } from './filter/render';
 import { renderFraming } from './framing/render';
 import { renderGlitch } from './glitch/render';
 import { renderGradient } from './gradient/render';
+import { renderGradientMap } from './gradient-map/render';
 import { renderGrain } from './grain/render';
 import { renderHalftone } from './halftone/render';
 import { renderHeal } from './heal/render';
@@ -36,13 +40,17 @@ import { renderMixer } from './mixer/render';
 import { renderPaint } from './paint/render';
 import { renderPath } from './path/render';
 import { renderPdf } from './pdf/render';
+import { renderPhotoFilter } from './photo-filter/render';
 import { renderPixelate } from './pixelate/render';
+import { renderPosterize } from './posterize/render';
 import { renderResize } from './resize/render';
+import { renderSelectiveColor } from './selective-color/render';
 import { renderShape } from './shape/render';
 import { renderSharpen } from './sharpen/render';
 import { renderSketch } from './sketch/render';
 import { renderSplit } from './split/render';
 import { renderText } from './text/render';
+import { renderThreshold } from './threshold/render';
 import { renderTone } from './tone/render';
 import { renderTransform } from './transform/render';
 import { renderUpscale } from './upscale/render';
@@ -69,6 +77,14 @@ export const renderers: {
   match: renderMatch,
   hue: renderHue,
   mixer: renderMixer,
+  posterize: renderPosterize,
+  threshold: renderThreshold,
+  'gradient-map': renderGradientMap,
+  'color-balance': renderColorBalance,
+  'photo-filter': renderPhotoFilter,
+  'channel-mixer': renderChannelMixer,
+  'black-white': renderBlackWhite,
+  'selective-color': renderSelectiveColor,
   gradient: renderGradient,
   fill: renderFill,
   glitch: renderGlitch,

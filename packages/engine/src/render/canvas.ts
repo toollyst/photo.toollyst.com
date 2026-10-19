@@ -75,3 +75,19 @@ export function fillBackground(
   context.fillRect(0, 0, context.canvas.width, context.canvas.height);
   context.restore();
 }
+
+/**
+ * A copy of `input` with its RGBA bytes changed by `change`, in place:
+ * the one pass every per-pixel adjustment makes.
+ */
+export function withPixels(
+  input: Raster,
+  change: (data: Uint8ClampedArray) => void,
+): OffscreenCanvas {
+  const [canvas, context] = createCanvas(input.width, input.height);
+  context.drawImage(input, 0, 0);
+  const image = context.getImageData(0, 0, canvas.width, canvas.height);
+  change(image.data);
+  context.putImageData(image, 0, 0);
+  return canvas;
+}
