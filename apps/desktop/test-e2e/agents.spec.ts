@@ -1,7 +1,7 @@
 import { request } from 'node:http';
 import { createServer } from 'node:net';
 
-import { connectHttp, post } from '@photo/director-http/testing';
+import { connectHttp, post } from '@photo/director-mcp-http/testing';
 
 import {
   closeSettings,

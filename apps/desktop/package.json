@@ -20,7 +20,7 @@
     "@photo/claude-extension": "workspace:*",
     "@photo/config": "workspace:*",
     "@photo/director": "workspace:*",
-    "@photo/director-http": "workspace:*",
+    "@photo/director-mcp-http": "workspace:*",
     "@photo/distribution-desktop": "workspace:*",
     "@photo/editor": "workspace:*",
     "@photo/engine": "workspace:*",

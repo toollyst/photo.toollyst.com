@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { connectHttp } from '@photo/director-http/testing';
+import { connectHttp } from '@photo/director-mcp-http/testing';
 import {
   FACE_RUNTIME_URLS,
   keptFaceModel,

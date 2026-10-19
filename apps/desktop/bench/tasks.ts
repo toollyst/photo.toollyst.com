@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { HttpClient } from '@photo/director-http/testing';
+import type { HttpClient } from '@photo/director-mcp-http/testing';
 import type { StandInFace } from '@photo/engine/testing';
 import type { Page } from '@playwright/test';
 

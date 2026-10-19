@@ -1,6 +1,6 @@
 // The extension's server: Claude Desktop runs it with `node` and speaks MCP
 // over stdio (one JSON-RPC message per line); it passes each message on to
-// the app's localhost endpoint (MCP Streamable HTTP, @photo/director-http)
+// the app's localhost endpoint (MCP Streamable HTTP, @photo/director-mcp-http)
 // with the pairing's bearer token, and writes the answers back.
 //
 // It must run on whatever Node Claude Desktop brings (18 and up), alone in

@@ -36,9 +36,9 @@ importers:
       '@photo/director':
         specifier: workspace:*
         version: link:../../packages/director
-      '@photo/director-http':
+      '@photo/director-mcp-http':
         specifier: workspace:*
-        version: link:../../packages/director-http
+        version: link:../../packages/director-mcp-http
       '@photo/distribution-desktop':
         specifier: workspace:*
         version: link:../../packages/distribution-desktop
@@ -191,9 +191,9 @@ importers:
       '@photo/director':
         specifier: workspace:*
         version: link:../director
-      '@photo/director-http':
+      '@photo/director-mcp-http':
         specifier: workspace:*
-        version: link:../director-http
+        version: link:../director-mcp-http
       '@types/node':
         specifier: ^24.19.0
         version: 24.19.0
@@ -216,7 +216,7 @@ importers:
         specifier: workspace:*
         version: link:../config
 
-  packages/director-http:
+  packages/director-mcp-http:
     dependencies:
       '@photo/director':
         specifier: workspace:*

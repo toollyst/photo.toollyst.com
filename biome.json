@@ -1032,7 +1032,7 @@
       }
     },
     {
-      "includes": ["packages/director-http/**"],
+      "includes": ["packages/director-mcp-http/**"],
       "linter": {
         "rules": {
           "style": {
@@ -1129,7 +1129,7 @@
                     "group": [
                       "@photo/**",
                       "!@photo/director",
-                      "!@photo/director-http",
+                      "!@photo/director-mcp-http",
                       "!@photo/claude-extension",
                       "!@photo/platform",
                       "!@photo/platform-desktop",
@@ -1161,8 +1161,8 @@
                     "group": [
                       "electron",
                       "node:*",
-                      "@photo/director-http",
-                      "@photo/director-http/**",
+                      "@photo/director-mcp-http",
+                      "@photo/director-mcp-http/**",
                       "@photo/claude-extension",
                       "@photo/claude-extension/**",
                       "@photo/platform-desktop/main"

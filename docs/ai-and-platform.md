@@ -12,7 +12,7 @@ photo.toollyst.com을 video.toollyst.com(`../video.toollyst.com`)과 같은 구�
 | 순서 | **구조 먼저, 그다음 AI.** 구조(S0–S4)는 끝났고, AI는 photo가 자기 속도로 만듭니다(2026-10-02: video를 기다리지 않음, 아래 "공용 코드"). |
 | Vercel | 앱을 `apps/web`으로 옮기는 커밋을 배포하기 전에 알리면, **사용자가 대시보드에서 Root Directory를 `apps/web`으로 바꿉니다.** 다음 배포가 되는지 같이 확인합니다. |
 | E2E | **일단 `apps/web`에 모읍니다**(지금 45개). 구조를 옮기는 동안 동작이 그대로인지 한 곳에서 확인합니다. 패키지는 Vitest 단위 테스트를 가집니다. 패키지별 화면 테스트는 나중입니다. |
-| 공용 코드 | **video와 분리합니다**(2026-10-02 사용자 결정. 그 전 결정 "video가 원본, photo는 복사"는 photo가 video의 A18·A15·A16을 기다리게 해서 버림). `director`, `director-http`, `assistant`, `assistant-*`는 **photo의 패키지**입니다: 필요하면 video의 코드를 한 번 가져와 출발점으로 쓰되, 그 뒤로는 photo에서 고치고 맞춥니다. `pnpm shared:sync`는 만들지 않고, video의 변경을 따라가지 않습니다. 구조와 이름(패키지 계열, `editor-assistant`, `AgentHost`)은 지금처럼 비슷하게 두지만 맞출 의무는 없습니다. |
+| 공용 코드 | **video와 분리합니다**(2026-10-02 사용자 결정. 그 전 결정 "video가 원본, photo는 복사"는 photo가 video의 A18·A15·A16을 기다리게 해서 버림). `director`, `director-mcp-http`, `assistant`, `assistant-*`는 **photo의 패키지**입니다: 필요하면 video의 코드를 한 번 가져와 출발점으로 쓰되, 그 뒤로는 photo에서 고치고 맞춥니다. `pnpm shared:sync`는 만들지 않고, video의 변경을 따라가지 않습니다. 구조와 이름(패키지 계열, `editor-assistant`, `AgentHost`)은 지금처럼 비슷하게 두지만 맞출 의무는 없습니다. |
 | AI 순서 | **외부의 Claude가 MCP로 photo를 부르는 것이 먼저입니다.** 먼저 맞출 클라이언트는 Claude Desktop과 Claude Code이고, 모델 비용은 그 사람의 Claude가 냅니다. 다른 MCP 클라이언트는 같은 구조로 나중에 확인합니다. **창 안의 AI 패널은 나중에** 더하고, 지금은 그것을 감안한 구조만 둡니다(§5). |
 | 외부 연결 | **외부 MCP는 desktop 배포판에만 조합합니다.** 웹 배포판(브라우저만)에는 로컬 브리지 스크립트도 WebMCP도 없습니다. 외부 에이전트를 붙이려면 desktop 앱(`apps/desktop`, Electron)을 씁니다. |
 | 연결과 승인 | desktop 앱의 Connections에서 "Add agent"를 누르면 토큰이 담긴 설정 한 줄이 복사되고, 에이전트에 붙여 넣습니다. 처음 부를 때 앱에서 범위(읽기 / 제안 / 바로 적용)를 고르고, 언제든 끊습니다(video A17). |
@@ -43,7 +43,7 @@ packages/
   engine-tools            툴 신청서, 프리셋, 준비된 레이어 (지금 @photo/tools)
   doc         읽기·편집 순수 함수. 사람의 UI와 AI가 같이 씀 (스토어 로직을 옮김)
   director                MCP 기계                          ┐
-  director-http           localhost MCP + 페어링 토큰        │ photo의 패키지 (video의 것을 출발점으로 쓸 수 있음)
+  director-mcp-http           localhost MCP + 페어링 토큰        │ photo의 패키지 (video의 것을 출발점으로 쓸 수 있음)
   assistant, assistant-*  [나중] 에이전트 루프, AiPort 구현  ┘
   director-tools      document, render(나중에 assets) provider
   platform                인터페이스: Settings, FileSaver, PhotoLibrary, Clipboard, Resources, AgentHost …
@@ -73,7 +73,7 @@ packages/
 | | `engine-tools` | engine |
 | | `doc` | engine, engine-tools |
 | director | `director` | 없음(zod) |
-| | `director-http` | director |
+| | `director-mcp-http` | director |
 | | `director-tools` | director, doc, engine, engine-tools |
 | assistant | `assistant`, `assistant-*` (나중) | director |
 | platform | `platform` | 없음 |
@@ -86,7 +86,7 @@ packages/
 | site | `site` | editor(Start의 "도구 열기"가 쓰는 공개 API만), engine-tools, ui |
 | distribution | `distribution-web`, `distribution-desktop` | 위 전부, 그 배포판의 구현 |
 | apps | `apps/web` | distribution-web, site, next |
-| | `apps/desktop` | distribution-desktop, director-http, electron |
+| | `apps/desktop` | distribution-desktop, director-mcp-http, electron |
 
 규칙(실행할 때 AGENTS.md로 옮김):
 
@@ -138,7 +138,7 @@ packages/
    │ MCP Streamable HTTP                     │ 같은 페이지 (MCP 메시지 그대로)
    │ localhost + 페어링 토큰                  │
    ▼                                         │
-apps/desktop main ── director-http           │
+apps/desktop main ── director-mcp-http           │
    │ IPC (preload의 좁은 agentHost)           │
    ▼                                         ▼
 editor-assistant: 창의 Director (DirectorServer, director) ── 창마다 하나
@@ -195,7 +195,7 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 | **S3 플랫폼** | `platform`·`platform-web`·`platform-memory`(계약 테스트). 직접 호출을 인터페이스로 바꿈: `localStorage` 13곳 → `Settings`(boot script가 첫 페인트 전에 읽는 값은 웹 구현이 그대로), OPFS → `PhotoLibrary`, 다운로드·공유 → `FileSaver`, 클립보드 → `Clipboard`, CDN 주소 → `Resources`. 그다음 Biome이 `editor*`에서 브라우저 전역을 막음 | — |
 | **S4 패널마다 패키지** | 2차 점검 → §4의 정리 1–4(레지스트리, ⌘K, `doc`, 슬라이스 나누기) → `ui-fields` → 패널 하나에 커밋 하나(`editor-photos`, `-layers`, `-canvas`, `-tools`, `-properties`, `-quick`, `-samples`) | — |
 | **A1 AI 기반** | `propsJsonSchema`, `director`(photo의 패키지), `director-tools`(document, render), `editor-assistant`(창의 Director, 로컬 Principal, 호출 기록), 제안 상태와 제안 바(`editor`), 테스트 빌드의 MCP 클라이언트. 웹에서는 페이지 안에서만 돌고 밖에 내놓지 않음 | — |
-| **A2 외부 MCP + desktop** | `director-http`, `platform-desktop`, `distribution-desktop`(AgentHost), `apps/desktop`(빌드를 싣고 사용자 프로토콜로 서빙, preload의 `agentHost`, `electron-updater`, macOS 서명·공증), Connections와 동의, Playwright의 Electron E2E. Claude Desktop과 Claude Code로 직접 확인 | A1 |
+| **A2 외부 MCP + desktop** | `director-mcp-http`, `platform-desktop`, `distribution-desktop`(AgentHost), `apps/desktop`(빌드를 싣고 사용자 프로토콜로 서빙, preload의 `agentHost`, `electron-updater`, macOS 서명·공증), Connections와 동의, Playwright의 Electron E2E. Claude Desktop과 Claude Code로 직접 확인 | A1 |
 | **W PWA** | 지금 있는 manifest에 `file_handlers`(OS에서 이미지를 바로 엶, **됨** 2026-10-02), 오프라인 캐시(서비스 워커: 사용자 결정 기다림) | — |
 | **나중** | AI 패널(`assistant`, `AiPort` 구현, BYOK면 `SecretStore`, `editor-assistant`의 패널, 폰 탭), Quick의 자연어 레시피, assets provider, Windows 배포 | 사용자 결정 |
 
@@ -227,7 +227,7 @@ editor의 proposal → 고스트(renderSteps) → Accept = applySteps (Undo 한 
 
 **A2 진행 중**(2026-10-02, 서명 없이 로컬 연결까지 먼저):
 
-- `packages/director-http`: localhost MCP Streamable HTTP(`initialize`가 세션 `Mcp-Session-Id`를 열고, 요청마다 JSON으로 답함, GET 405, DELETE로 끝냄, 끊긴 요청은 취소). 모든 요청에 짝지은 에이전트의 bearer 토큰(매번 확인: 짝을 지우면 다음 메시지가 401), Origin·Host 검사(웹 페이지와 DNS rebinding 막음). 짝짓기(`createPairings`: 토큰은 해시만, 에이전트마다 모드). `./testing`의 `connectHttp`는 Claude Code가 붙는 것과 같은 HTTP 클라이언트. 단위 테스트 10개.
+- `packages/director-mcp-http`: localhost MCP Streamable HTTP(`initialize`가 세션 `Mcp-Session-Id`를 열고, 요청마다 JSON으로 답함, GET 405, DELETE로 끝냄, 끊긴 요청은 취소). 모든 요청에 짝지은 에이전트의 bearer 토큰(매번 확인: 짝을 지우면 다음 메시지가 401), Origin·Host 검사(웹 페이지와 DNS rebinding 막음). 짝짓기(`createPairings`: 토큰은 해시만, 에이전트마다 모드). `./testing`의 `connectHttp`는 Claude Code가 붙는 것과 같은 HTTP 클라이언트. 단위 테스트 10개.
 - `platform`의 `AgentHost`(+ 계약, 메모리 구현), `packages/platform-desktop`(preload 다리 위의 구현, `./main`은 데이터 폴더 파일: FileStore 계약 통과, 폴더 밖 경로 거부).
 - `editor-assistant`: `startAgents()`(AgentHost의 세션을 창의 Director로; Caller의 scope는 지금 모드를 읽어 바꾸면 다음 호출부터), Connections(`connectionsPanel`: 패널 정의의 새 `overlay`로 그리는 대화상자, ⌘K).
 - `packages/distribution-desktop`, `apps/desktop`(Electron 44, `app://photo/`로 정적 빌드 서빙, sandbox·contextIsolation, 텍스트 편집만 있는 메뉴(⌘Z·⌘R 등은 페이지로), 한 인스턴스, `electron-updater`(패키지된 앱에서만, GitHub Releases: 소스 저장소가 비공개라 공개 저장소 `toollyst/photo-desktop`), `electron-builder`(macOS universal dmg·zip, 아이콘 `build/icon.svg`). 포트 17468 고정(이미 쓰이면 Connections에 이유가 나옴).

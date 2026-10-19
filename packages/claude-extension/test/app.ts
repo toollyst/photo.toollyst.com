@@ -1,5 +1,5 @@
 // The app's side, as the desktop app arranges it: pairings, the localhost
-// endpoint (@photo/director-http) and a Director with a tool or two.
+// endpoint (@photo/director-mcp-http) and a Director with a tool or two.
 import { createServer } from 'node:net';
 import { PassThrough } from 'node:stream';
 
@@ -14,7 +14,7 @@ import {
   createPairings,
   type McpHttpServer,
   startMcpHttpServer,
-} from '@photo/director-http';
+} from '@photo/director-mcp-http';
 import { z } from 'zod';
 
 import { startBridge } from '../src';

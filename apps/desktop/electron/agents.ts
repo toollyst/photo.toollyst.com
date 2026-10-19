@@ -21,7 +21,7 @@ import {
   type HttpConnection,
   type McpHttpServer,
   startMcpHttpServer,
-} from '@photo/director-http';
+} from '@photo/director-mcp-http';
 import type {
   AgentEndpoint,
   AgentMode,

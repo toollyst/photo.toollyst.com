@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { connectHttp } from '@photo/director-http/testing';
+import { connectHttp } from '@photo/director-mcp-http/testing';
 
 import {
   answerDialogs,

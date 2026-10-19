@@ -3,7 +3,7 @@
 // own session with the same pairing. This is the one file that names the
 // app's MCP tools; when they are renamed or folded into others, adapt here.
 import type { JsonObject, ToolResult } from '@photo/director';
-import type { HttpClient } from '@photo/director-http/testing';
+import type { HttpClient } from '@photo/director-mcp-http/testing';
 import type { Page } from '@playwright/test';
 
 /** One step of a photo, wherever it sits (in a layer, a recipe, alone). */

@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { connectHttp } from '@photo/director-http/testing';
+import { connectHttp } from '@photo/director-mcp-http/testing';
 import {
   FACE_RUNTIME_URLS,
   keptFaceModel,
