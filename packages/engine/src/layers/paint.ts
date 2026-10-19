@@ -1,5 +1,6 @@
 import type { Fill, GradientStop } from '../core/paint-geometry';
 import { MITER_LIMIT } from '../core/stroke-style';
+import { paintBrush } from '../render/brush-paint';
 import { createCanvas } from '../render/canvas';
 import type { EntryPaint } from './appearance';
 import {
@@ -168,6 +169,10 @@ export function drawMixed(
 
 /** One mark of a layer's vectors (`VectorMark`) on the canvas: filled, then outlined. */
 export function paintMark(ctx: Ctx, mark: VectorMark) {
+  if (mark.painted) {
+    paintBrush(ctx, mark.painted);
+    return;
+  }
   const rule = mark.fillRule ?? 'nonzero';
   ctx.beginPath();
   mark.trace(ctx);

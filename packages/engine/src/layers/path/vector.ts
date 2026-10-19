@@ -3,6 +3,7 @@ import { fillOf } from '../../core/paint-geometry';
 import { mapPath, type PathData, tracePath } from '../../core/vector-path';
 import type { PropsOf } from '../../schema';
 import { appearanceMarks } from '../appearance';
+import { brushIsVector } from '../brushes';
 import { liveOutline } from '../live-effects';
 import { strokedMarks } from '../stroke';
 import {
@@ -20,7 +21,8 @@ const fillRuleOf = (props: Record<string, unknown>) =>
 
 /** A path as vectors: its points in its box, filled when closed. */
 export const pathVector: VectorLayer = {
-  draw(raw, image) {
+  can: (props, isVector) => brushIsVector(props, isVector ?? (() => false)),
+  draw(raw, image, _loaded, art) {
     const props = raw as Props;
     const box = placementBox(props.placement, image);
     const w = box.width;
@@ -62,6 +64,7 @@ export const pathVector: VectorLayer = {
             width: (props.strokeWidth / 100) * short,
             short,
             corners: true,
+            art,
           }),
         ),
         ...over,

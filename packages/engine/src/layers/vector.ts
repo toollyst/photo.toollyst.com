@@ -1,8 +1,11 @@
 import type { BlendMode } from '../core/blend-modes';
+import type { Bristle } from '../core/bristle';
 import type { Fill } from '../core/paint-geometry';
+import type { AlongMap, BrushColorize } from '../core/path-brushes';
 import { MITER_LIMIT } from '../core/stroke-style';
 import type { Placement, Size } from '../core/types';
 import type { PathData } from '../core/vector-path';
+import type { BrushArtLookup } from './brushes';
 import type { ShapeTracer } from './shape/geometry';
 
 /*
@@ -75,12 +78,38 @@ export type VectorMark = {
   outline?: true;
   /** The arrowheads on the outlined mark before it, in its color. */
   arrowheads?: true;
+  /** Drawn by a brush from its artwork (Expand Appearance keeps it as a path). */
+  brushed?: true;
+  /**
+   * A brush stroke only the canvas paints: a bristle brush's paint, or
+   * artwork that is a picture. A vector file can't say it, so a layer with
+   * one is a picture there (its kind's `can`); the mark traces nothing.
+   */
+  painted?: BrushPainting;
   /**
    * How it mixes with the marks under it (one entry of an appearance). The
    * marks of one entry share one mix: a run of them is laid on as one.
    */
   mix?: VectorMix;
 };
+
+/** What a brush paints that only the canvas can (`VectorMark.painted`). */
+export type BrushPainting =
+  | {
+      type: 'bristles';
+      color: string;
+      lines: Bristle[];
+    }
+  | {
+      type: 'picture';
+      /** The artwork, cut to where it draws. */
+      picture: CanvasImageSource & { width: number; height: number };
+      /** Where each copy or tile of it lands: bent along the line, or moved whole. */
+      places: { map: AlongMap; rigid: boolean }[];
+      colorize: BrushColorize;
+      /** The outline's color it is recolored from. */
+      stroke: string;
+    };
 
 /**
  * A part of a drawing laid on as one: at `opacity` (0–1), by `blend`
@@ -134,20 +163,28 @@ export type VectorDrawing = {
 export type VectorLayer = {
   /**
    * Whether a layer with these props (every one filled in) can be vectors
-   * at all, before anything loads. Always, when left out.
+   * at all, before anything loads; `isVector` says whether another layer it
+   * draws (a brush's artwork, by id) is vectors. Always, when left out.
    */
-  can?(props: Record<string, unknown>): boolean;
+  can?(
+    props: Record<string, unknown>,
+    isVector?: (id: string) => boolean,
+  ): boolean;
   /**
    * Loads what `draw` needs that the props alone don't say (text: its
    * letters' outlines, from the font's files). Null when it can't be had:
    * the layer then goes in as a picture.
    */
   load?(props: Record<string, unknown>, image: Size): Promise<unknown | null>;
-  /** What the layer draws in an image `image` pixels big; `loaded` is `load`'s. */
+  /**
+   * What the layer draws in an image `image` pixels big; `loaded` is
+   * `load`'s, `art` finds the other layers it draws (a brush's artwork).
+   */
   draw(
     props: Record<string, unknown>,
     image: Size,
     loaded?: unknown,
+    art?: BrushArtLookup,
   ): VectorDrawing;
 };
 

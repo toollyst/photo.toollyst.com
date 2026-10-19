@@ -1,17 +1,20 @@
 import { placeContext } from '../../core/placement';
 import { createCanvas } from '../../render/canvas';
+import { brushArtOf } from '../brushes';
 import type { LayerRenderer } from '../define';
 import { paintMarks } from '../paint';
 import type { shape } from './spec';
 import { shapeVector } from './vector';
 
 /** An overlay: the shape in its box, turned with it, as its vectors say. */
-export const renderShape: LayerRenderer<typeof shape.props> = (
+export const renderShape: LayerRenderer<typeof shape.props> = async (
   input,
   props,
+  context,
 ) => {
   const [canvas, ctx] = createCanvas(input.width, input.height);
   placeContext(ctx, props.placement, input);
-  paintMarks(ctx, shapeVector.draw(props, input).marks);
+  const art = await brushArtOf(props, context.art);
+  paintMarks(ctx, shapeVector.draw(props, input, undefined, art).marks);
   return canvas;
 };

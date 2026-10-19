@@ -1,39 +1,41 @@
+import type { Fill } from '../core/paint-geometry';
 import { cleanOutline, outlineStroke, type Paper } from '../core/path-ops';
-import { placementLinear } from '../core/placement';
 import type { Size } from '../core/types';
-import { mapPath, type PathData } from '../core/vector-path';
+import type { PathData } from '../core/vector-path';
 import { getLayerSpec } from '../layers';
+import type { BrushArtLookup } from '../layers/brushes';
 import { layerSchema } from '../layers/define';
-import { PathRecorder } from '../layers/shape/to-path';
-import type { VectorDrawing, VectorMark } from '../layers/vector';
+import type { VectorStroke } from '../layers/vector';
 import { normalizeProps } from '../schema';
+import { placedPath as placed, markPath as recorded } from './drawing';
+
+/** What a layer draws of its own (no appearance), `art` finding what its brush draws. */
+function ownDrawing(
+  kind: string,
+  raw: Record<string, unknown>,
+  frame: Size,
+  art?: BrushArtLookup,
+) {
+  const spec = getLayerSpec(kind);
+  if (!spec?.vector) return null;
+  const props = normalizeProps(layerSchema(spec), raw) as Record<
+    string,
+    unknown
+  >;
+  // The layer's own outline: its appearance's more strokes are its own.
+  return spec.vector.draw({ ...props, appearance: [] }, frame, undefined, art);
+}
 
 /*
  * A layer's outline (its stroke: a shape's, a path's) as filled outlines in
  * pixels of the picture, as Illustrator's Outline Stroke makes them: from
  * the marks the layer draws (its kind's `vector`), so what it gives is what
  * the canvas, SVG and PDF draw: its dashes, ends, corners, where it sits
- * and its arrowheads, mirrored, slanted and turned with its box. Only its
- * own outline: the more strokes of its appearance stay as they are.
+ * and its arrowheads, mirrored, slanted and turned with its box, and a
+ * calligraphic brush's nib. Only its own outline: the more strokes of its
+ * appearance stay as they are, and a brush's artwork is its own paint
+ * (`layerBrushPieces`).
  */
-
-/** What a mark traces, as path data (pixels around its box's middle). */
-function recorded(mark: VectorMark): PathData {
-  const recorder = new PathRecorder();
-  mark.trace(recorder);
-  return recorder.subpaths.filter((subpath) => subpath.points.length > 0);
-}
-
-/** Pixels around a drawing's box's middle in pixels of the picture. */
-function placed(drawing: VectorDrawing, path: PathData): PathData {
-  const { place } = drawing;
-  if (!place) return path;
-  const [a, b, c, d] = placementLinear(place.placement);
-  return mapPath(path, ({ x, y }) => ({
-    x: a * x + c * y + place.cx,
-    y: b * x + d * y + place.cy,
-  }));
-}
 
 /**
  * The outline a layer of `kind` with `props` strokes on a picture `frame`
@@ -46,20 +48,14 @@ export function layerStrokeOutline(
   raw: Record<string, unknown>,
   frame: Size,
 ): PathData | null {
-  const spec = getLayerSpec(kind);
-  if (!spec?.vector) return null;
-  const props = normalizeProps(layerSchema(spec), raw) as Record<
-    string,
-    unknown
-  >;
-  // The layer's own outline: its appearance's more strokes are its own.
-  const drawing = spec.vector.draw({ ...props, appearance: [] }, frame);
+  const drawing = ownDrawing(kind, raw, frame);
+  if (!drawing) return null;
   const { marks } = drawing;
   // Each outlined mark (one a piece: live effects may make copies), with
   // its arrowheads, right after it.
   const outline: PathData = [];
   marks.forEach((mark, index) => {
-    if (!mark.stroke && !mark.outline) return;
+    if ((!mark.stroke && !mark.outline) || mark.brushed) return;
     const arrows: PathData = [];
     for (const each of marks.slice(index + 1)) {
       if (!each.arrowheads) break;
@@ -79,4 +75,49 @@ export function layerStrokeOutline(
     );
   });
   return outline.length ? placed(drawing, outline) : null;
+}
+
+/** A piece a brush draws, in pixels of the picture, with its paint. */
+export type BrushPiece = {
+  path: PathData;
+  fill: Fill;
+  fillRule: 'nonzero' | 'evenodd';
+  stroke?: VectorStroke;
+  /** 0–1. */
+  opacity: number;
+};
+
+/**
+ * What a layer's brush draws (a shape's, a path's), as the paths it
+ * fills and strokes in pixels of `frame`, bottom first: a calligraphic
+ * nib's outline, every placed copy of its artwork's outlines (`art` finds
+ * the artwork, as vectors). What Expand Appearance keeps of a brushed
+ * stroke. Null when the brush paints (bristles, artwork that is a picture)
+ * or draws nothing of its own.
+ */
+export function layerBrushPieces(
+  kind: string,
+  raw: Record<string, unknown>,
+  frame: Size,
+  art?: BrushArtLookup,
+): BrushPiece[] | null {
+  const drawing = ownDrawing(kind, raw, frame, art);
+  if (!drawing) return null;
+  const calligraphic = raw.brush === 'calligraphic';
+  const pieces: BrushPiece[] = [];
+  for (const mark of drawing.marks) {
+    if (mark.painted) return null;
+    // A nib's outline, or the artwork's outlines.
+    if (!mark.brushed && !(calligraphic && mark.outline)) continue;
+    const path = placed(drawing, recorded(mark));
+    if (!path.length) continue;
+    pieces.push({
+      path,
+      fill: mark.fill,
+      fillRule: mark.fillRule ?? 'nonzero',
+      ...(mark.stroke ? { stroke: mark.stroke } : {}),
+      opacity: mark.mix?.opacity ?? 1,
+    });
+  }
+  return pieces.length ? pieces : null;
 }

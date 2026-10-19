@@ -16,6 +16,7 @@ import {
 } from '../core/variable-stroke';
 import { type PathData, tracePath } from '../core/vector-path';
 import { prop } from '../schema';
+import { type BrushArtLookup, brushMarks, brushProps } from './brushes';
 import type { VectorMark, VectorStroke, VectorTracer } from './vector';
 
 /*
@@ -23,7 +24,8 @@ import type { VectorMark, VectorStroke, VectorTracer } from './vector';
  * its dashes (solid, dashed, dotted, or dash and gap lengths of one's own),
  * its ends, its corners and their limit, where it sits on a closed edge,
  * arrowheads on an open line, and a width that changes along it (a width
- * profile, or width points as the Width tool sets them). Defined once (`outlineProps`) and drawn
+ * profile, or width points as the Width tool sets them), and a brush
+ * (`layers/brushes.ts`). Defined once (`outlineProps`) and drawn
  * once (`strokedMarks`): the canvas, SVG and PDF all draw the marks these
  * give, and Outline stroke turns the same into filled outlines.
  */
@@ -189,6 +191,7 @@ export function outlineProps({
       slider: true,
       visible: arrowed,
     }),
+    ...brushProps(stroked),
   };
 }
 
@@ -263,6 +266,9 @@ export function arrowsOf(
  * traced by `trace`) filled and outlined by its values, then its
  * arrowheads in the outline's color. No outline when `width` is 0. The
  * outline is painted with `paint` when given (a gradient), else its color.
+ * With a brush, the brush draws the outline instead (`brushMarks`: its
+ * width profile still counts, dashes and arrowheads not); `art` finds the
+ * layers it draws.
  */
 export function strokedMarks(
   values: Values,
@@ -275,6 +281,7 @@ export function strokedMarks(
     short,
     corners,
     paint,
+    art,
   }: {
     path: PathData;
     trace: (to: VectorTracer) => void;
@@ -284,6 +291,7 @@ export function strokedMarks(
     short: number;
     corners: boolean;
     paint?: Fill;
+    art?: BrushArtLookup;
   },
 ): VectorMark[] {
   const closed = path.length > 0 && path.every((subpath) => subpath.closed);
@@ -294,6 +302,16 @@ export function strokedMarks(
     type: 'color' as const,
     color: String(values.stroke),
   };
+  const brushed = brushMarks(values, {
+    path,
+    width,
+    color,
+    art,
+    ...(varies ? { share: (t: number) => widthAt(profile, points, t) } : {}),
+  });
+  if (brushed) {
+    return [{ trace, fill, ...(fillRule ? { fillRule } : {}) }, ...brushed];
+  }
   const gradient =
     color.type === 'linear' || color.type === 'radial' ? color : null;
   const mark: VectorMark = {
