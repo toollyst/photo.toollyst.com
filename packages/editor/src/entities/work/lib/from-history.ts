@@ -1,4 +1,9 @@
-import { readDocument, type SavedDocument, savedDocument } from '@photo/doc';
+import {
+  NO_INFO,
+  readDocument,
+  type SavedDocument,
+  savedDocument,
+} from '@photo/doc';
 
 import { WORK_VERSION, type WorkRecord } from '../model/types';
 
@@ -111,6 +116,9 @@ export function workFromHistory(meta: unknown): WorkFromHistory | null {
         ? meta.assets.filter((each): each is string => typeof each === 'string')
         : [],
       linked: {},
+      edited: document.steps.length > 0,
+      info: NO_INFO,
+      file: null,
     },
     document,
     thumbFile: output ? 'output-thumb' : 'source-thumb',

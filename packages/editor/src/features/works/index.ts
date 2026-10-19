@@ -1,5 +1,23 @@
 export { migratePhotoHistory } from './lib/migrate-history';
 export {
+  changePhotoInfo,
+  collectionPhotos,
+  collectPhotos,
+  createCollection,
+  findPhotos,
+  flagPhotos,
+  type LibraryPhoto,
+  labelPhotos,
+  libraryPhotos,
+  photoCollections,
+  photoMetadata,
+  ratePhotos,
+  removeCollection,
+  renameCollection,
+  setSmartCollection,
+  virtualCopy,
+} from './model/library';
+export {
   forgetWork,
   setWorksKept,
 } from './model/manage';

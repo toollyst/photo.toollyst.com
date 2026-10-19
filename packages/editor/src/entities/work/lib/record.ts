@@ -1,3 +1,5 @@
+import { type FileMetadata, readInfo } from '@photo/doc';
+
 import { readAssetPart } from '../../../shared/lib/asset-part';
 import {
   type AssetLink,
@@ -56,13 +58,44 @@ function readLinks(value: unknown): Record<string, AssetLink> {
   return links;
 }
 
+/** What a file said, as kept: only what is one of its fields. */
+function readFileFacts(value: unknown): FileMetadata | null {
+  if (!isObject(value)) return null;
+  const facts: FileMetadata = {};
+  for (const key of [
+    'camera',
+    'lens',
+    'taken',
+    'title',
+    'caption',
+    'creator',
+    'copyright',
+  ] as const) {
+    if (isString(value[key])) facts[key] = value[key];
+  }
+  for (const key of ['focalLength', 'iso', 'shutter', 'aperture'] as const) {
+    if (isNumber(value[key])) facts[key] = value[key];
+  }
+  const { gps, keywords } = value;
+  if (isObject(gps) && isNumber(gps.latitude) && isNumber(gps.longitude)) {
+    facts.gps = { latitude: gps.latitude, longitude: gps.longitude };
+  }
+  if (Array.isArray(keywords)) facts.keywords = keywords.filter(isString);
+  return facts;
+}
+
 /**
  * A kept work record as this version reads it, or null when it is not one
  * (damaged, or written by a newer version: skipped, never overwritten here).
  * Version 1 kept every asset with the work: it reads with nothing linked.
+ * Before 3 nothing was said about it, its file unread, and it counts as
+ * edited once it changed after it was made.
  */
 export function readWorkRecord(raw: unknown): WorkRecord | null {
-  if (!isObject(raw) || (raw.version !== 1 && raw.version !== WORK_VERSION)) {
+  if (
+    !isObject(raw) ||
+    !(raw.version === 1 || raw.version === 2 || raw.version === WORK_VERSION)
+  ) {
     return null;
   }
   const { id, name } = raw;
@@ -89,6 +122,12 @@ export function readWorkRecord(raw: unknown): WorkRecord | null {
         : null,
     assets: Array.isArray(raw.assets) ? raw.assets.filter(isString) : [],
     linked: readLinks(raw.linked),
+    edited:
+      typeof raw.edited === 'boolean'
+        ? raw.edited
+        : number(raw.updatedAt, 0) > number(raw.createdAt, 0),
+    info: readInfo(raw.info),
+    file: readFileFacts(raw.file),
   };
 }
 

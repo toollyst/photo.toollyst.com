@@ -1,9 +1,13 @@
+import { withoutWorks } from '@photo/doc';
+
 import { usePhotoStore } from '../../../entities/photo';
 import {
   dropWork,
   listWorkRecords,
+  loadCollections,
   readWorkRecordOf,
   removeWorkFiles,
+  saveCollections,
   setWorksSetting,
   useWorksStore,
   workRefs,
@@ -25,7 +29,17 @@ export async function forgetWork(id: string) {
   const record = await readWorkRecordOf(id);
   await removeWorkFiles(id);
   dropWork(id);
+  await leaveCollections([id]);
   if (record) await forgetUnusedRefs(workRefs(record));
+}
+
+/** Forgotten works leave the collections they were in. */
+async function leaveCollections(ids: string[]) {
+  const collections = await loadCollections();
+  const next = withoutWorks(collections, ids);
+  if (next.some((each, i) => each !== collections[i])) {
+    await saveCollections(next).catch(() => undefined);
+  }
 }
 
 /**
@@ -40,10 +54,13 @@ export async function setWorksKept(on: boolean) {
   }
   resetWorkSync();
   const refs: string[] = [];
+  const gone: string[] = [];
   for (const record of await listWorkRecords().catch(() => [])) {
     refs.push(...workRefs(record));
+    gone.push(record.id);
     await removeWorkFiles(record.id);
   }
   useWorksStore.setState({ works: [] });
+  await leaveCollections(gone);
   await forgetUnusedRefs(refs);
 }

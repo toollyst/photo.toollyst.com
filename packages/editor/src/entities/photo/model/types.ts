@@ -1,4 +1,11 @@
-import type { PhotoDocument, Selection, Step, StepGroup } from '@photo/doc';
+import type {
+  PhotoDocument,
+  PhotoInfo,
+  Selection,
+  Snapshot,
+  Step,
+  StepGroup,
+} from '@photo/doc';
 import type { Area, DocumentReport, FrameKey } from '@photo/engine';
 import type { ImageAsset } from '../../../shared/lib/image';
 
@@ -37,6 +44,13 @@ export type Photo = {
    * by step on screen.
    */
   firstLook?: FirstLook;
+  /**
+   * What the person says about it (stars, flag, label, keywords, title …),
+   * kept with its work and project file; unset when nothing was said yet.
+   */
+  info?: PhotoInfo;
+  /** Its named moments to go back to; unset when there are none known. */
+  snapshots?: Snapshot[];
 };
 
 /** A picture of a photo's result, by address; `owned` URLs are the photo's to let go of. */

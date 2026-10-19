@@ -1,4 +1,10 @@
-import { BOARD_TOOL, DOCUMENT_VERSION, type PhotoDocument } from '@photo/doc';
+import {
+  BOARD_TOOL,
+  DOCUMENT_VERSION,
+  NO_INFO,
+  type PhotoDocument,
+  takeSnapshot,
+} from '@photo/doc';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -132,6 +138,45 @@ describe('project files', () => {
     expect(await read.source.blob.text()).toBe('jpeg bytes');
     expect([...read.assets.keys()]).toEqual(['asset-1']);
     expect(await read.assets.get('asset-1')?.text()).toBe('png bytes');
+  });
+
+  it('keep what the person said about the photo, and its snapshots with their pixels', async () => {
+    const info = {
+      ...NO_INFO,
+      rating: 5,
+      flag: 'pick' as const,
+      keywords: ['beach'],
+      copyright: '© 2026',
+    };
+    const snapshot = takeSnapshot(DOCUMENT, 'Before', 7, 'snap-1');
+    const read = await unpackProject(
+      await packProject({
+        ...project(),
+        // asset-2 is drawn only by the snapshot: it goes in too.
+        document: { ...DOCUMENT, steps: [DOCUMENT.steps[2]] },
+        snapshots: [
+          {
+            ...snapshot,
+            document: {
+              ...snapshot.document,
+              steps: snapshot.document.steps.map((step) =>
+                step.id === 'pixels'
+                  ? { ...step, values: { ...step.values, asset: 'asset-2' } }
+                  : step,
+              ),
+            },
+          },
+        ],
+        info,
+      }),
+    );
+    expect(read.info).toEqual(info);
+    expect(read.snapshots?.map((each) => each.name)).toEqual(['Before']);
+    expect([...read.assets.keys()]).toEqual(['asset-2']);
+    // A file from before them: nothing said, no snapshots.
+    const plain = await unpackProject(await packProject(project()));
+    expect(plain.info).toEqual(NO_INFO);
+    expect(plain.snapshots).toEqual([]);
   });
 
   it('say their versions, and keep the files where they are named', async () => {

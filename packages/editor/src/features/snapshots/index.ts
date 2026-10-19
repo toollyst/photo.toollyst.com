@@ -1,0 +1,7 @@
+export {
+  photoSnapshots,
+  removePhotoSnapshot,
+  renamePhotoSnapshot,
+  restorePhotoSnapshot,
+  takePhotoSnapshot,
+} from './model/snapshots';

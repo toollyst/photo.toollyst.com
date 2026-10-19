@@ -1,4 +1,12 @@
-import { savedDocument, stepAssets } from '@photo/doc';
+import {
+  type FileMetadata,
+  NO_INFO,
+  type Snapshot,
+  savedDocument,
+  savedSnapshots,
+  snapshotAssets,
+  stepAssets,
+} from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -26,6 +34,7 @@ import {
 } from '../../../entities/work';
 import { deviceTitle } from '../../../shared/host';
 import { translate } from '../../../shared/i18n';
+import { fileMetadata } from '../../../shared/lib/file-metadata';
 import type { ImageAsset } from '../../../shared/lib/image';
 import { photoSources } from '../../../shared/platform';
 import { forgetUnusedRefs } from './refs';
@@ -50,6 +59,8 @@ type Written = {
   selection: string;
   /** The picture its thumbnail was made from. */
   thumbOf: Blob | null;
+  /** The snapshots written last; unset when none were written here. */
+  snapshots?: Snapshot[];
 };
 
 /** A photo that closed, kept to be saved once more as it was. */
@@ -72,6 +83,47 @@ const editors = new Map<string, string>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let flushing = false;
 let toldError = false;
+
+/** What each of the person's files says about itself, read once per file. */
+const facts = new WeakMap<File, Promise<FileMetadata>>();
+
+/** What the file an open photo came from says about itself; null for a canvas. */
+export function factsOf(
+  origin: PhotoOrigin | null,
+): Promise<FileMetadata> | null {
+  if (origin?.kind !== 'file') return null;
+  let read = facts.get(origin.file);
+  if (!read) {
+    read = fileMetadata(origin.file);
+    facts.set(origin.file, read);
+  }
+  return read;
+}
+
+/** Whether a work's source is the same file it was. */
+const sameSource = (a: WorkSource, b: WorkSource) =>
+  a.kind === 'file' &&
+  b.kind === 'file' &&
+  a.name === b.name &&
+  a.size === b.size &&
+  a.modified === b.modified;
+
+/**
+ * Works written one at a time each: a save and a change of what is said
+ * about it never cross (the last one written wins with both).
+ */
+const turns = new Map<string, Promise<unknown>>();
+
+export function inTurn<T>(id: string, run: () => Promise<T>): Promise<T> {
+  const before = turns.get(id) ?? Promise.resolve();
+  const next = before.then(run, run);
+  const done = next.catch(() => undefined);
+  turns.set(id, done);
+  void done.then(() => {
+    if (turns.get(id) === done) turns.delete(id);
+  });
+  return next;
+}
 
 /** The device's reference to each of the person's files, asked once per file. */
 const refs = new WeakMap<File, Promise<string | null>>();
@@ -109,10 +161,18 @@ function schedule(delay = FLUSH_DELAY_MS) {
   timer = setTimeout(() => void flush(), delay);
 }
 
+/** The assets a photo's layers and snapshots draw. */
+const drawnBy = (photo: Photo) => [
+  ...new Set([
+    ...stepAssets(photo.steps),
+    ...snapshotAssets(photo.snapshots ?? []),
+  ]),
+];
+
 /** Keeps the pixels a photo's layers draw, before closing can let them go. */
 function captureAssets(photo: Photo) {
   const kept = written.get(photo.id)?.record.assets ?? [];
-  for (const id of stepAssets(photo.steps)) {
+  for (const id of drawnBy(photo)) {
     if (kept.includes(id) || pendingAssets.has(id)) continue;
     const blob = assetBlob(id);
     if (blob) pendingAssets.set(id, blob);
@@ -162,7 +222,7 @@ async function saveWork(
   output: ImageAsset,
   origin: PhotoOrigin | null,
 ) {
-  const last =
+  const last: Written | undefined =
     written.get(photo.id) ??
     (await readWorkRecordOf(photo.id).then((record) =>
       record
@@ -184,7 +244,7 @@ async function saveWork(
   }
 
   const kept = before?.assets ?? [];
-  const drawn = stepAssets(photo.steps);
+  const drawn = drawnBy(photo);
   const links = new Map<string, AssetLink | null>();
   for (const id of new Set(drawn)) links.set(id, await linkOf(id));
   const blobOf = (id: string) => pendingAssets.get(id) ?? assetBlob(id);
@@ -199,6 +259,14 @@ async function saveWork(
     const blob = blobOf(id);
     if (blob && !kept.includes(id)) assets.set(id, blob);
   }
+
+  // What the file says, read once: kept while it is the same file.
+  const file =
+    before?.file && sameSource(before.source, source)
+      ? before.file
+      : await (factsOf(origin) ?? Promise.resolve(before?.file ?? null));
+  const snapshotsChanged =
+    photo.snapshots !== undefined && last?.snapshots !== photo.snapshots;
 
   const selection = JSON.stringify(photo.selection);
   const documentChanged =
@@ -221,10 +289,17 @@ async function saveWork(
       : (before?.thumb ?? null),
     assets: used,
     linked,
+    edited: photo.steps.length > 0,
+    info: photo.info ?? before?.info ?? NO_INFO,
+    file,
   };
   await writeWork({
     record,
     document: documentChanged ? savedDocument(photo) : undefined,
+    snapshots:
+      snapshotsChanged && photo.snapshots
+        ? savedSnapshots(photo.snapshots)
+        : undefined,
     thumb: thumb?.blob,
     assets,
     kept,
@@ -244,6 +319,7 @@ async function saveWork(
     name: photo.name,
     selection,
     thumbOf: thumb ? output.blob : (last?.thumbOf ?? null),
+    snapshots: photo.snapshots ?? last?.snapshots,
   });
   putWork(record, thumb?.blob);
 }
@@ -274,10 +350,13 @@ async function flush() {
       dirty.delete(id);
       if (!gone) setWorkSaving(id, 'saving');
       try {
-        await saveWork(
-          photo,
-          gone?.output ?? outputOf(photo, results[id]),
-          gone ? gone.origin : photoOrigin(id),
+        await inTurn(id, () =>
+          saveWork(
+            // As it is when its turn comes: what was said about it since.
+            closed.get(id)?.photo ?? photo,
+            gone?.output ?? outputOf(photo, results[id]),
+            gone ? gone.origin : photoOrigin(id),
+          ),
         );
         if (gone) {
           closed.delete(id);
@@ -323,6 +402,8 @@ export function startWorkSync(): () => void {
         before.updatedAt !== photo.updatedAt ||
         before.name !== photo.name ||
         before.selection !== photo.selection ||
+        before.info !== photo.info ||
+        before.snapshots !== photo.snapshots ||
         // Its result is ready: the thumbnail can show it.
         (prev.computing[photo.id] && !state.computing[photo.id])
       ) {
@@ -410,4 +491,29 @@ export function resetWorkSync() {
   dirty.clear();
   closed.clear();
   pendingAssets.clear();
+}
+
+/**
+ * Changes a kept work's record in its turn (what is said about a work that
+ * isn't open), and what is about to be saved of it when it just closed.
+ * Returns the record written; null when there is no such work.
+ */
+export function rewriteWork(
+  id: string,
+  change: (record: WorkRecord) => WorkRecord,
+): Promise<WorkRecord | null> {
+  return inTurn(id, async () => {
+    const last = written.get(id);
+    const before = last?.record ?? (await readWorkRecordOf(id));
+    if (!before || forgotten.has(id)) return null;
+    const record = change(before);
+    await writeWork({ record, assets: new Map(), kept: before.assets });
+    if (last) written.set(id, { ...last, record });
+    const gone = closed.get(id);
+    if (gone) {
+      closed.set(id, { ...gone, photo: { ...gone.photo, info: record.info } });
+    }
+    putWork(record);
+    return record;
+  });
 }

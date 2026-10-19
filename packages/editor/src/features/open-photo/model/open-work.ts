@@ -19,6 +19,7 @@ import {
   readWorkAsset,
   readWorkDocument,
   readWorkRecordOf,
+  readWorkSnapshots,
   readWorkThumb,
   type WorkRecord,
 } from '../../../entities/work';
@@ -228,6 +229,8 @@ async function putOn(
   found: Map<string, Found>,
 ): Promise<string> {
   const document = readDocument(await readWorkDocument(record.id));
+  // Snapshots a newer app wrote stay as they are, unknown here.
+  const snapshots = await readWorkSnapshots(record.id).catch(() => undefined);
   // The pixels first: the layers draw them as soon as the photo runs.
   for (const [id, { blob, origin: from }] of found) {
     addAsset(blob, id);
@@ -250,6 +253,8 @@ async function putOn(
         ...document,
         createdAt: record.createdAt,
         updatedAt: record.updatedAt,
+        info: record.info,
+        snapshots,
         firstLook:
           thumb && record.thumb
             ? {

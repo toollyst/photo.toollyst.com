@@ -5,7 +5,7 @@ import { usePhotoStore } from '../model/store';
 import { createPhoto } from './create-photo';
 
 /** "beach.jpg" → "beach copy.jpg" */
-function copyName(name: string): string {
+export function copyName(name: string): string {
   const dot = name.lastIndexOf('.');
   return dot > 0
     ? `${name.slice(0, dot)} copy${name.slice(dot)}`
@@ -27,7 +27,15 @@ export async function duplicatePhoto(photoId: string): Promise<string> {
   );
   const copied = copySteps(photo, photo.name);
   store.addPhotos(
-    [{ ...copy, steps: copied.steps, groups: copied.groups ?? {} }],
+    [
+      {
+        ...copy,
+        steps: copied.steps,
+        groups: copied.groups ?? {},
+        // A virtual copy, as Lightroom's: what was said about it comes along.
+        info: photo.info,
+      },
+    ],
     { open: false },
   );
   // The same photo underneath: its work finds it where the original's does.

@@ -1,4 +1,4 @@
-import { DOCUMENT_VERSION, readDocument } from '@photo/doc';
+import { DOCUMENT_VERSION, NO_INFO, readDocument } from '@photo/doc';
 import { describe, expect, it } from 'vitest';
 
 import { workAssets, workRefs } from '../../src/entities/work/lib/assets';
@@ -41,6 +41,22 @@ const RECORD: WorkRecord = {
       part: { kind: 'whole' },
     },
   },
+  edited: true,
+  info: {
+    ...NO_INFO,
+    rating: 4,
+    flag: 'pick',
+    label: 'green',
+    keywords: ['rooftop', 'night'],
+    title: 'Over the city',
+  },
+  file: {
+    camera: 'FUJIFILM X-T5',
+    iso: 400,
+    taken: '2026-09-29T18:35:12',
+    gps: { latitude: 37.5, longitude: 127 },
+    keywords: ['seoul'],
+  },
 };
 
 const link = (ref: string, part: AssetLink['part']): AssetLink => ({
@@ -66,11 +82,37 @@ describe('work records', () => {
   });
 
   it('read the first version, which kept every asset with the work', () => {
-    const { linked: _, ...first } = RECORD;
+    const { linked: _, edited: __, info: ___, file: ____, ...first } = RECORD;
     expect(readWorkRecord({ ...first, version: 1 })).toEqual({
       ...RECORD,
       linked: {},
+      edited: true,
+      info: NO_INFO,
+      file: null,
     });
+  });
+
+  it('read the second, before anything was said about a work', () => {
+    const { edited: _, info: __, file: ___, ...second } = RECORD;
+    expect(readWorkRecord({ ...second, version: 2 })).toEqual({
+      ...RECORD,
+      edited: true,
+      info: NO_INFO,
+      file: null,
+    });
+    // Never changed after it was made: nothing done to it yet.
+    expect(
+      readWorkRecord({ ...second, version: 2, updatedAt: 100 })?.edited,
+    ).toBe(false);
+  });
+
+  it('keep only what a file’s metadata is', () => {
+    expect(
+      readWorkRecord({
+        ...RECORD,
+        file: { camera: 'X', iso: '400', gps: { latitude: 1 }, other: 'y' },
+      })?.file,
+    ).toEqual({ camera: 'X' });
   });
 
   it('keep the part of its file each linked asset is, and skip damaged links', () => {

@@ -1,4 +1,4 @@
-import { stepAssets } from '@photo/doc';
+import { snapshotAssets, stepAssets } from '@photo/doc';
 import type { DocumentPlace } from '@photo/platform';
 
 import { addAsset, assetBlob, setAssetOrigin } from '../model/assets';
@@ -24,7 +24,10 @@ export async function projectFile(
   const photo = usePhotoStore.getState().photos[photoId];
   if (!photo) throw new Error(`There is no photo ${photoId}.`);
   const assets = new Map<string, Blob>();
-  for (const id of stepAssets(photo.steps)) {
+  for (const id of new Set([
+    ...stepAssets(photo.steps),
+    ...snapshotAssets(photo.snapshots ?? []),
+  ])) {
     const blob = assetBlob(id);
     if (blob) assets.set(id, blob);
   }
@@ -39,6 +42,8 @@ export async function projectFile(
     },
     document: photo,
     assets,
+    info: photo.info,
+    snapshots: photo.snapshots,
   });
   return { blob, name: projectName(photo.name) };
 }
@@ -69,6 +74,8 @@ export async function openProject(
         createdAt: project.createdAt,
         updatedAt: project.updatedAt,
         firstLook,
+        info: project.info,
+        snapshots: project.snapshots,
       },
     ],
     { open: false },
