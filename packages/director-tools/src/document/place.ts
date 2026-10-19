@@ -120,7 +120,7 @@ export function placeTools(deps: Editing): Tool[] {
     }),
     tool({
       name: 'arrange',
-      title: 'Arrange in a grid, row, column or circle',
+      title: 'Arrange several',
       description:
         'Lays boxed items out at once, each id one item (a layer’s groupId moves what is on it): "grid", "row" or "column" in the order given, "circle" evenly round (first at the top, clockwise), "center" together as they sit. Each keeps its shape, shrunk only to fit. Units: 0–1 of the photo. One undo.',
       scope: 'propose',

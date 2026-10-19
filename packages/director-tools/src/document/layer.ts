@@ -37,8 +37,7 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
   return [
     tool({
       name: 'layer',
-      title:
-        'Lock, duplicate, ungroup, rename, merge, rasterize, make a path, or set text on one',
+      title: 'A layer’s menu',
       description:
         'What a layer’s menu does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer (keeps what is on it) or rename it. to_path: a shape, or Google-font text, into a path that draws the same (its points can then be edited). on_path: text (id) set along the path or shape in `with`, which it takes in (Type on a Path); its pathStart, pathEffect, pathFlip and baselineShift are then set_values. merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). break: an instance (layer:instance) into a copy of what it draws, on a layer of its own (Break Link to Symbol). Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
       scope: 'propose',
