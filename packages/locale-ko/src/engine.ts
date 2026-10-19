@@ -298,8 +298,16 @@ export const engine: Messages = {
 
   // tone
   Tone: '톤',
-  'Brightens or darkens the dark and bright parts of a photo separately.':
-    '사진의 어두운 부분과 밝은 부분을 따로 밝게 하거나 어둡게 합니다.',
+  'Brightens or darkens the dark and bright parts of a photo separately: Photoshop’s Shadows/Highlights, with how wide a range of tones each moves and how large an area it judges by.':
+    '사진의 어두운 부분과 밝은 부분을 따로 밝게 하거나 어둡게 합니다. 포토샵의 어두운 영역/밝은 영역처럼, 각각 옮기는 톤의 폭과 판단하는 영역의 크기를 정합니다.',
+  'Shadows tone': '섀도 톤 폭',
+  'How far up from black Shadows reaches: low moves only the darkest areas.':
+    '섀도가 검정에서 얼마나 위까지 닿는지입니다. 낮으면 가장 어두운 곳만 옮깁니다.',
+  'Highlights tone': '하이라이트 톤 폭',
+  'How far down from white Highlights reaches: low moves only the brightest areas.':
+    '하이라이트가 흰색에서 얼마나 아래까지 닿는지입니다. 낮으면 가장 밝은 곳만 옮깁니다.',
+  'How large an area counts as dark or bright, as a share of the long side: small keeps to fine detail, large to whole regions.':
+    '어둡거나 밝다고 보는 영역의 크기(긴 변에 대한 비율)입니다. 작으면 잔세부를, 크면 넓은 영역을 따릅니다.',
   'Brings back detail in bright areas like skies (left), or brightens them (right).':
     '하늘처럼 밝은 부분의 디테일을 되살리거나(왼쪽) 더 밝게 합니다(오른쪽).',
   'Lifts detail out of dark areas (right), or deepens them (left).':
@@ -1175,6 +1183,25 @@ export const engine: Messages = {
     'DOMAIN_MAX는 DOMAIN_MIN보다 커야 합니다.',
   Tool: '도구',
   Posterize: '포스터화',
+  Equalize: '평활화',
+  'Spreads the photo’s levels evenly from black to white, as Photoshop’s Equalize does: a dull, narrow picture opens up.':
+    '포토샵의 평활화처럼 사진의 레벨을 검정부터 흰색까지 고르게 펼칩니다. 흐릿하고 좁은 사진이 트입니다.',
+  'HDR toning': 'HDR 토닝',
+  'Photoshop’s HDR Toning on one photo: flattens the light of large areas and brings their detail out, for the look of a merged HDR.':
+    '사진 한 장에 거는 포토샵의 HDR 토닝입니다. 넓은 영역의 빛을 평평하게 하고 세부를 끌어내 합친 HDR 같은 느낌을 냅니다.',
+  'How large an area counts as one light, as a share of the short side.':
+    '한 빛으로 보는 영역의 크기(짧은 변에 대한 비율)입니다.',
+  'How closely the areas keep to edges: high leaves fewer halos.':
+    '영역이 가장자리를 얼마나 따르는지입니다. 높으면 헤일로가 적습니다.',
+  Gamma: '감마',
+  'Under 1 flattens the light between bright and dark areas; over 1 deepens it.':
+    '1보다 작으면 밝은 곳과 어두운 곳 사이의 빛을 평평하게, 크면 깊게 합니다.',
+  'How much stronger the small detail comes back.':
+    '작은 세부를 얼마나 더 강하게 되살리는지입니다.',
+  'Lifts or deepens the dark areas.':
+    '어두운 영역을 올리거나 더 어둡게 합니다.',
+  'Brightens or pulls back the bright areas.':
+    '밝은 영역을 더 밝게 하거나 낮춥니다.',
   'Leaves only a few levels of each color, for flat poster-like areas.':
     '색마다 몇 단계만 남겨 포스터처럼 평평한 면을 만듭니다.',
   'How many levels each color keeps, from black to full.':

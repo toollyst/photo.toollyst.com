@@ -1,7 +1,8 @@
 /*
  * Photoshop's tone adjustments that map each pixel through one table:
  * posterize (a few levels per channel), threshold (black or white by
- * brightness) and gradient map (brightness → a gradient's color). Pure
+ * brightness), equalize (every level used as evenly as the picture allows)
+ * and gradient map (brightness → a gradient's color). Pure
  * functions on RGBA bytes, in place; alpha is left alone.
  */
 
@@ -30,6 +31,42 @@ export function threshold(data: Uint8ClampedArray, level: number): void {
     data[i] = v;
     data[i + 1] = v;
     data[i + 2] = v;
+  }
+}
+
+/**
+ * Photoshop's Equalize: one table for all three channels from their
+ * histogram together (pixels that are fully transparent left out), so the
+ * darkest level present goes to black, the brightest to white and those
+ * between spread as evenly as the picture's own levels allow; mixed with
+ * the picture by `amount` (0–1).
+ */
+export function equalize(data: Uint8ClampedArray, amount: number): void {
+  if (amount <= 0) return;
+  const counts = new Float64Array(256);
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] === 0) continue;
+    counts[data[i]]++;
+    counts[data[i + 1]]++;
+    counts[data[i + 2]]++;
+  }
+  let total = 0;
+  for (const count of counts) total += count;
+  let low = 0;
+  while (low < 255 && counts[low] === 0) low++;
+  const below = counts[low];
+  if (total <= below) return;
+  const table = new Uint8ClampedArray(256);
+  let running = 0;
+  for (let v = 0; v < 256; v++) {
+    running += counts[v];
+    const even = Math.max(0, ((running - below) / (total - below)) * 255);
+    table[v] = v + (even - v) * amount + 0.5;
+  }
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = table[data[i]];
+    data[i + 1] = table[data[i + 1]];
+    data[i + 2] = table[data[i + 2]];
   }
 }
 

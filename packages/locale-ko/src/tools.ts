@@ -55,6 +55,8 @@ export const tools: Messages = {
   Sharpen: '선명하게',
   'Noise reduction': '노이즈 감소',
   'Point color': '포인트 색상',
+  Equalize: '평활화',
+  'HDR toning': 'HDR 토닝',
 
   // Looks
   Style: '스타일',

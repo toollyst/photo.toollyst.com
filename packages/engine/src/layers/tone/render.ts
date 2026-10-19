@@ -5,8 +5,6 @@ import type { tone } from './spec';
 
 /** The long side of the brightness map shadows and highlights are judged by. */
 const MAP_SIDE = 256;
-/** How far the map is blurred, in map pixels: areas, not single pixels. */
-const MAP_BLUR = 3;
 
 const luma = (r: number, g: number, b: number) =>
   0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -17,21 +15,35 @@ const luma = (r: number, g: number, b: number) =>
  * its neighbours. The curve always rises: a darker area never ends up
  * brighter than a lighter one.
  */
-function areaGains(shadows: number, highlights: number): Float32Array {
-  // The largest strengths that keep the curve's slope at 1/4 or more.
+function areaGains(
+  shadows: number,
+  highlights: number,
+  shadowsWidth = 0.6,
+  highlightsWidth = 0.6,
+): Float32Array {
+  // The largest strengths that keep the curve's slope at 1/4 or more at the
+  // usual width of 0.6; other widths are held to that slope below.
   const lift = shadows > 0 ? 2 : 0.75;
   const pull = 0.375;
   const gains = new Float32Array(256);
+  let last = 0;
   for (let v = 0; v < 256; v++) {
     const b = Math.max(v / 255, 0.02);
-    const dark = Math.max(0, 1 - b / 0.6) ** 2;
-    const bright = Math.max(0, (b - 0.4) / 0.6) ** 2;
-    const target =
-      b + shadows * lift * b * dark + highlights * pull * 0.6 * bright;
+    const dark = Math.max(0, 1 - b / shadowsWidth) ** 2;
+    const bright =
+      Math.max(0, (b - (1 - highlightsWidth)) / highlightsWidth) ** 2;
+    const target = Math.max(
+      v === 0 ? 0 : last + 0.25 / 255,
+      b + shadows * lift * b * dark + highlights * pull * 0.6 * bright,
+    );
+    last = target;
     gains[v] = target / b;
   }
   return gains;
 }
+
+/** A Tone slider (0–100, 50 the usual) as the share of tones it reaches. */
+const toneWidth = (tone: number) => 0.2 + (tone / 100) * 0.8;
 
 /** How much each brightness (0–255) moves for whites and blacks, in 0–255 units. */
 function endShifts(whites: number, blacks: number): Float32Array {
@@ -44,14 +56,15 @@ function endShifts(whites: number, blacks: number): Float32Array {
 }
 
 /** The blurred brightness of the photo, small: one value per map pixel. */
-function brightnessMap(input: ImageBitmap) {
+function brightnessMap(input: ImageBitmap, radius: number) {
   const scale = Math.min(1, MAP_SIDE / Math.max(input.width, input.height));
   const [map, context] = createCanvas(
     Math.max(1, Math.round(input.width * scale)),
     Math.max(1, Math.round(input.height * scale)),
   );
   context.drawImage(input, 0, 0, map.width, map.height);
-  const blurred = blurCanvas(map, MAP_BLUR);
+  // Areas, not single pixels: `radius` is a share of the long side.
+  const blurred = blurCanvas(map, (radius / 100) * MAP_SIDE);
   const pixels = (
     blurred.getContext('2d') as OffscreenCanvasRenderingContext2D
   ).getImageData(0, 0, map.width, map.height).data;
@@ -75,8 +88,13 @@ export const renderTone: LayerRenderer<typeof tone.props> = (input, props) => {
   const data = image.data;
   const { width, height } = canvas;
   const local = shadows !== 0 || highlights !== 0;
-  const map = local ? brightnessMap(input) : null;
-  const gains = areaGains(shadows, highlights);
+  const map = local ? brightnessMap(input, props.radius) : null;
+  const gains = areaGains(
+    shadows,
+    highlights,
+    toneWidth(props.shadowsTone),
+    toneWidth(props.highlightsTone),
+  );
   const shifts = endShifts(whites, blacks);
   const ends = whites !== 0 || blacks !== 0;
 

@@ -29,6 +29,7 @@ import { distort } from './distort/spec';
 import { dodge } from './dodge/spec';
 import { duotone } from './duotone/spec';
 import { encode } from './encode/spec';
+import { equalize } from './equalize/spec';
 import { face } from './face/spec';
 import { fill } from './fill/spec';
 import { filter } from './filter/spec';
@@ -41,6 +42,7 @@ import { gradientMesh } from './gradient-mesh/spec';
 import { grain } from './grain/spec';
 import { graph } from './graph/spec';
 import { halftone } from './halftone/spec';
+import { hdrToning } from './hdr-toning/spec';
 import { heal } from './heal/spec';
 import { highPass } from './high-pass/spec';
 import { hue } from './hue/spec';
@@ -120,6 +122,8 @@ export const layerSpecs = {
   mixer,
   'color-grading': colorGrading,
   posterize,
+  equalize,
+  'hdr-toning': hdrToning,
   puppet,
   'red-eye': redEye,
   threshold,

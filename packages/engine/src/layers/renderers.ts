@@ -29,6 +29,7 @@ import { renderDistort } from './distort/render';
 import { renderDodge } from './dodge/render';
 import { renderDuotone } from './duotone/render';
 import { renderEncode } from './encode/render';
+import { renderEqualize } from './equalize/render';
 import { renderFace } from './face/render';
 import { renderFill } from './fill/render';
 import { renderFilter } from './filter/render';
@@ -41,6 +42,7 @@ import { renderGradientMesh } from './gradient-mesh/render';
 import { renderGrain } from './grain/render';
 import { renderGraph } from './graph/render';
 import { renderHalftone } from './halftone/render';
+import { renderHdrToning } from './hdr-toning/render';
 import { renderHeal } from './heal/render';
 import { renderHighPass } from './high-pass/render';
 import { renderHue } from './hue/render';
@@ -119,6 +121,8 @@ export const renderers: {
   presence: renderPresence,
   'color-grading': renderColorGrading,
   posterize: renderPosterize,
+  equalize: renderEqualize,
+  'hdr-toning': renderHdrToning,
   puppet: renderPuppet,
   'red-eye': renderRedEye,
   threshold: renderThreshold,
