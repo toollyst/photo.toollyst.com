@@ -22,6 +22,8 @@ export type SharpenSettings = {
   detail: number;
   /** 0–100: 0 sharpens everywhere. */
   masking: number;
+  /** How far, in pixels, an edge's sharpening reaches (the blur's radius). */
+  reach?: number;
 };
 
 /** How far a sharpened value may move at `detail`, in 0–255 steps; none below 100. */
@@ -31,21 +33,26 @@ const overshoot = (detail: number) =>
 const gray = (data: Uint8ClampedArray, i: number) =>
   0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
 
-/** Where the blurred picture changes, 0–1 a pixel: 1 on edges as strong as `masking` asks. */
+/**
+ * Where the picture has edges as strong as `masking` asks, 0–1 a pixel:
+ * its own changes from pixel to pixel (grain stays under the threshold),
+ * spread `reach` pixels so the sides of an edge are sharpened too.
+ */
 function edgeMask(
-  blurred: Uint8ClampedArray,
+  data: Uint8ClampedArray,
   width: number,
   height: number,
   masking: number,
+  reach: number,
 ): Float32Array {
   const mask = new Float32Array(width * height);
-  const low = (masking / 100) * 48;
-  const span = Math.max(4, low * 0.6);
+  const low = (masking / 100) * 60;
+  const span = Math.max(4, low * 0.5);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const at = (dx: number, dy: number) =>
         gray(
-          blurred,
+          data,
           (Math.min(height - 1, Math.max(0, y + dy)) * width +
             Math.min(width - 1, Math.max(0, x + dx))) *
             4,
@@ -56,6 +63,8 @@ function edgeMask(
       mask[y * width + x] = t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
     }
   }
+  boxBlur(mask, width, height, Math.max(1, reach), 1);
+  for (let p = 0; p < mask.length; p++) mask[p] = Math.min(1, mask[p] * 3);
   return mask;
 }
 
@@ -65,11 +74,12 @@ export function sharpenPixels(
   blurred: Uint8ClampedArray,
   width: number,
   height: number,
-  { amount, threshold, detail, masking }: SharpenSettings,
+  { amount, threshold, detail, masking, reach = 1 }: SharpenSettings,
 ) {
   const gain = amount / 100;
   const limit = overshoot(detail);
-  const mask = masking > 0 ? edgeMask(blurred, width, height, masking) : null;
+  const mask =
+    masking > 0 ? edgeMask(data, width, height, masking, reach) : null;
   for (let p = 0; p < width * height; p++) {
     const share = mask ? mask[p] : 1;
     if (share === 0) continue;

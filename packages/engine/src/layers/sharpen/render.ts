@@ -17,7 +17,10 @@ export const renderSharpen: LayerRenderer<typeof sharpen.props> = (
     .getContext('2d')
     ?.getImageData(0, 0, canvas.width, canvas.height);
   if (!soft) return input;
-  sharpenPixels(image.data, soft.data, canvas.width, canvas.height, props);
+  sharpenPixels(image.data, soft.data, canvas.width, canvas.height, {
+    ...props,
+    reach: props.radius * scale,
+  });
   context.putImageData(image, 0, 0);
   return canvas;
 };
