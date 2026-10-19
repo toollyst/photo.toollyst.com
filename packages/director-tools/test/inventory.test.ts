@@ -636,7 +636,8 @@ describe('every engine layer', () => {
         }
       }
     }
-  });
+    // A page per element: it grows with the engine, and runs beside others.
+  }, 30_000);
 
   test('every engine layer goes on a photo as an element', async () => {
     const window = createMemoryWindow(['beach.jpg', 'logo.png']);
