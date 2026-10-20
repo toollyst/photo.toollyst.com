@@ -129,7 +129,10 @@ export function normalizeBrush(value: unknown): Brush | null {
 }
 
 /** A stored or given stroke, made valid; null when it can't be. */
-export function normalizeStroke(value: unknown): Stroke | null {
+export function normalizeStroke(
+  value: unknown,
+  [low, high]: readonly [number, number] = [-0.5, 1.5],
+): Stroke | null {
   if (typeof value !== 'object' || value === null) return null;
   const {
     erase,
@@ -147,7 +150,7 @@ export function normalizeStroke(value: unknown): Stroke | null {
   const xy = points
     .slice(0, MAX_POINTS * 2)
     .filter((n): n is number => Number.isFinite(n))
-    .map((n) => round4(clamp(n, -0.5, 1.5)));
+    .map((n) => round4(clamp(n, low, high)));
   if (xy.length < 2) return null;
   const pairs = Math.floor(xy.length / 2);
   const pressed = Array.isArray(pressure)

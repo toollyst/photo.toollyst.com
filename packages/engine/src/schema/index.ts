@@ -106,7 +106,18 @@ export type TransformProp = Base<Placement> & {
 export type LineProp = Base<Line> & { type: 'line' };
 
 /** Brush strokes painted on the canvas, e.g. a mask. */
-export type StrokesProp = Base<Stroke[]> & { type: 'strokes' };
+export type StrokesProp = Base<Stroke[]> & {
+  type: 'strokes';
+  /**
+   * In 0–1 units of the layer's box (Puppet Warp's pins on a shape), not of
+   * the whole picture: they stay when the canvas changes size around it,
+   * and reach far past a thin box (`BOX_REACH`).
+   */
+  inBox?: boolean;
+};
+
+/** How far past its box (in its units) a box's strokes reach: a thin box's pins go well beyond it. */
+const BOX_REACH = [-50, 51] as const;
 
 /** A vector path, drawn with the pen and edited point by point on the canvas. */
 export type PathProp = Base<PathData> & {
@@ -588,7 +599,9 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       return Array.isArray(value)
         ? value
             .slice(-MAX_STROKES)
-            .map(normalizeStroke)
+            .map((stroke) =>
+              normalizeStroke(stroke, spec.inBox ? BOX_REACH : undefined),
+            )
             .filter((stroke): stroke is Stroke => stroke !== null)
         : spec.default;
     case 'path':

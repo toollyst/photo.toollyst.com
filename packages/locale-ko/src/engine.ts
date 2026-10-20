@@ -1968,6 +1968,8 @@ export const engine: Messages = {
   'Bends the picture under it with pins: move some and the rest of the picture follows, held by the pins that stay, as an arm bends at the elbow.':
     '핀으로 아래 그림을 구부립니다: 몇 개를 옮기면 나머지 그림이 그대로인 핀에 붙잡힌 채 따라옵니다. 팔이 팔꿈치에서 굽듯이.',
   Pins: '핀',
+  'Puppet Warp’s pins, in 0–1 of the box: each where it was put and where it is now; a pin with one point holds its place.':
+    '퍼펫 뒤틀기의 핀입니다(상자의 0–1). 핀마다 꽂은 곳과 지금 있는 곳이고, 점이 하나인 핀은 제자리를 지킵니다.',
   'Each pin is where it was put and where it is now; a pin with one point holds its place.':
     '핀마다 꽂은 곳과 지금 있는 곳입니다. 점이 하나인 핀은 제자리를 지킵니다.',
   Rigid: '고정',

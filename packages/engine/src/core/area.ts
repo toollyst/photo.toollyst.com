@@ -445,7 +445,7 @@ const strokesOf = (value: unknown): Stroke[] =>
   Array.isArray(value)
     ? value
         .slice(-MAX_STROKES)
-        .map(normalizeStroke)
+        .map((stroke) => normalizeStroke(stroke))
         .filter((stroke): stroke is Stroke => stroke !== null)
     : [];
 

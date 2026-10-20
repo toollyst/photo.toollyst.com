@@ -5,10 +5,11 @@ import {
   meshCorners,
 } from '../core/envelope';
 import { identityWarp } from '../core/placement';
-import type { Size, WarpMesh } from '../core/types';
+import type { Size, Stroke, WarpMesh } from '../core/types';
 import { activeEffects, applyVectorEffects } from '../core/vector-effects';
 import { mapPath, type PathData, pathInto } from '../core/vector-path';
 import { WARP_STYLES, type WarpStyle } from '../core/warp-styles';
+import { pinsOf } from '../filters/puppet';
 import { prop } from '../schema';
 import { strokeOutlines } from './stroke';
 import { WARP_LABELS } from './text/spec';
@@ -32,7 +33,10 @@ const enveloped = (values: Values) =>
   values.warp !== 'none' &&
   values.warp !== 'mesh' &&
   values.warp !== 'perspective' &&
-  values.warp !== 'object';
+  values.warp !== 'object' &&
+  values.warp !== 'puppet';
+
+const pinned = (values: Values) => values.warp === 'puppet';
 
 /** The envelope's props: a style (as text bends) or a mesh. */
 export const envelopeProps = () => ({
@@ -46,6 +50,7 @@ export const envelopeProps = () => ({
       { value: 'mesh', label: 'Mesh' },
       { value: 'perspective', label: 'Perspective' },
       { value: 'object', label: 'Top object' },
+      { value: 'puppet', label: 'Puppet warp' },
     ],
   }),
   warpAxis: prop.select({
@@ -93,6 +98,24 @@ export const envelopeProps = () => ({
     visible: (values) =>
       values.warp === 'mesh' || values.warp === 'perspective',
   }),
+  warpPins: prop.strokes({
+    label: 'Pins',
+    hint: 'Puppet Warp’s pins, in 0–1 of the box: each where it was put and where it is now; a pin with one point holds its place.',
+    default: [],
+    inBox: true,
+    visible: pinned,
+  }),
+  warpPuppet: prop.select({
+    label: 'Mode',
+    hint: 'Rigid keeps every part’s shape and only turns it. Normal also lets parts grow and shrink. Distort lets them stretch and shear too.',
+    default: 'rigid',
+    options: [
+      { value: 'rigid', label: 'Rigid' },
+      { value: 'normal', label: 'Normal' },
+      { value: 'distort', label: 'Distort' },
+    ],
+    visible: pinned,
+  }),
   warpAppearance: prop.boolean({
     label: 'Distort appearance',
     hint: 'The envelope bends the outline’s stroke too, its width with it, as Illustrator’s Distort Appearance.',
@@ -124,6 +147,15 @@ export function envelopeOf(values: Values): Envelope | null {
     return outline?.length
       ? { outline, within: values.warpWithin as WarpMesh | undefined }
       : null;
+  }
+  if (style === 'puppet') {
+    const pins = pinsOf((values.warpPins as Stroke[] | undefined) ?? []);
+    if (!pins.length) return null;
+    const mode = values.warpPuppet;
+    return {
+      pins,
+      mode: mode === 'normal' || mode === 'distort' ? mode : 'rigid',
+    };
   }
   if (style === 'perspective') {
     const corners = values.warpMesh

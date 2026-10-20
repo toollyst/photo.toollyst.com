@@ -1,3 +1,4 @@
+import { type PuppetMode, pinnedPoint } from './mls';
 import {
   applyHomography,
   isConvexQuad,
@@ -15,7 +16,8 @@ import { type WarpMap, type WarpStyle, warpMap } from './warp-styles';
  * `warpMap`), a mesh (Make with Mesh: `WarpMesh`, as pictures bend),
  * four corners seen in perspective (a projective map: the perspective
  * grid's planes, `core/perspective-grid.ts`) or another object's outline
- * (Make with Top Object: a Coons patch over its four sides), the
+ * (Make with Top Object: a Coons patch over its four sides) or pins
+ * (Illustrator's Puppet Warp: moving least squares, `core/mls.ts`), the
  * curves cut finely and kept curves (`bendPath`, as bent text is). Both are
  * maps of the layer's box, 0–1 across and down; the outline stays vector
  * and the envelope stays values on the layer, to change or take off.
@@ -39,7 +41,39 @@ export type Envelope =
    * one's box sits in the envelope's (a 2 × 2 mesh: its corners there);
    * the envelope's own box when left out.
    */
-  | { outline: PathData; within?: WarpMesh };
+  | { outline: PathData; within?: WarpMesh }
+  /**
+   * Puppet Warp: pins put on it (`from`, 0–1 of the box) and where they
+   * are now (`to`); the rest bends round them, `mode` how freely.
+   */
+  | { pins: EnvelopePin[]; mode: PuppetMode; reach?: number };
+
+/** A puppet pin: where it was put and where it is, 0–1 of the box. */
+export type EnvelopePin = { from: [number, number]; to: [number, number] };
+
+/**
+ * The map pins make of a box `aspect` wide per 1 high (moving least
+ * squares in its true proportions); null when no pin moved.
+ */
+export function pinsMap(
+  pins: readonly EnvelopePin[],
+  mode: PuppetMode,
+  reach: number,
+  aspect: number,
+): WarpMap | null {
+  const moved = pins.some(
+    ({ from, to }) =>
+      Math.abs(from[0] - to[0]) > 1e-9 || Math.abs(from[1] - to[1]) > 1e-9,
+  );
+  if (!moved) return null;
+  const a = aspect > 0 ? aspect : 1;
+  const p = pins.map(({ from }): [number, number] => [from[0] * a, from[1]]);
+  const q = pins.map(({ to }): [number, number] => [to[0] * a, to[1]]);
+  return (s, t) => {
+    const [x, y] = pinnedPoint([s * a, t], p, q, mode, reach);
+    return [x / a, y];
+  };
+}
 
 /** The four corners of a mesh, in the order `corners` takes them. */
 export function meshCorners(mesh: WarpMesh): number[] | null {
@@ -313,6 +347,9 @@ export function envelopeMap(
   aspect: number,
 ): WarpMap | null {
   if ('corners' in envelope) return cornersMap(envelope.corners);
+  if ('pins' in envelope) {
+    return pinsMap(envelope.pins, envelope.mode, envelope.reach ?? 1, aspect);
+  }
   if ('outline' in envelope) {
     return outlineMap(envelope.outline, envelope.within);
   }

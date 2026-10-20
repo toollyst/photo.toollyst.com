@@ -178,6 +178,7 @@ export {
 export {
   cornersMap,
   type Envelope,
+  type EnvelopePin,
   envelopeMap,
   envelopePath,
   meshCorners,
@@ -261,6 +262,7 @@ export {
   lineMeasure,
   type MeasurePoint,
 } from './core/measure';
+export type { PuppetMode } from './core/mls';
 export {
   type ColorStop,
   colorAt,
