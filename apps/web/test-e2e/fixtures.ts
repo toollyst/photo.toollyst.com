@@ -1216,7 +1216,7 @@ export const proposedPhoto = (page: Page) =>
 export async function wrappedLabels(page: Page) {
   return page.evaluate(() => {
     const PROSE =
-      'p, dd, [data-slot="empty-description"], article :is(h1, h2, h3), [role="tooltip"], [data-slot="tooltip-content"]';
+      'p, dd, [data-slot="empty-description"], :is(article, [data-page-text]) :is(h1, h2, h3), [role="tooltip"], [data-slot="tooltip-content"]';
     const out: string[] = [];
     const walker = document.createTreeWalker(
       document.body,

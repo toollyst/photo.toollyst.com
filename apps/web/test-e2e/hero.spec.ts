@@ -21,7 +21,11 @@ test('Home’s top leads to the Mac app', async ({ page }) => {
     .getByRole('link', { name: 'Make it with AI in the Mac app' })
     .click();
   await expect(page).toHaveURL(/\/#app$/);
-  await expect(page.getByRole('heading', { name: 'The app' })).toBeAttached();
+  await expect(
+    page.getByRole('heading', {
+      name: 'Your hands or your words. The same layers.',
+    }),
+  ).toBeAttached();
 });
 
 test('in Korean, Home’s top leads to the Korean Mac app', async ({

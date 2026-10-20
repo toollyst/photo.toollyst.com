@@ -14,7 +14,9 @@ test('a replay fits a phone, the widest picture too', async ({ page }) => {
   }
   await page.goto('/');
   await expect(
-    page.getByRole('region', { name: 'See how it was made' }).getByRole('link'),
+    page
+      .getByRole('region', { name: 'Made in the app. Watch how.' })
+      .getByRole('link'),
   ).toHaveCount(6);
   await expectNoHorizontalOverflow(page);
 });

@@ -17,7 +17,7 @@ test('Home scrolls inside itself, never the page', async ({ page }) => {
   await page.goto('/');
   expect(await pageOverflow(page)).toEqual({ down: 0, across: 0 });
   // Down to the page's own text at the bottom.
-  const faq = page.getByRole('heading', { name: 'Questions' });
+  const faq = page.getByRole('heading', { name: 'Before you download' });
   await faq.scrollIntoViewIfNeeded();
   await expect(faq).toBeInViewport();
   expect(await pageOverflow(page)).toEqual({ down: 0, across: 0 });

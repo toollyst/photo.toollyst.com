@@ -16,8 +16,9 @@ test('the Korean home page is Korean in the static HTML', async ({
   expect(html).toContain(
     '<link rel="canonical" href="https://photo.toollyst.com/ko"',
   );
-  expect(html).toContain('손으로 고치거나, 말로 시키세요.');
-  expect(html).not.toContain('Edit by hand. Or just say it.');
+  expect(html).toContain('손으로 고치거나,');
+  expect(html).toContain('말로 시키세요.');
+  expect(html).not.toContain('Edit by hand.');
 });
 
 test('each language names the other for search engines', async ({ page }) => {

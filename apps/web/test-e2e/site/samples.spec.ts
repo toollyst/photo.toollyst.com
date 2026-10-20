@@ -13,7 +13,9 @@ test('the home lists the samples, and a card opens its replay', async ({
   assets,
 }) => {
   await page.goto('/');
-  const samples = page.getByRole('region', { name: 'See how it was made' });
+  const samples = page.getByRole('region', {
+    name: 'Made in the app. Watch how.',
+  });
   await expect(samples.getByRole('link')).toHaveCount(6);
   await expect(
     samples.getByRole('link', { name: /Rooftop party poster/ }),
