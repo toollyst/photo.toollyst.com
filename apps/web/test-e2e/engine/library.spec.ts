@@ -384,3 +384,41 @@ test('stacks photos taken together, kept after a reload', async ({ page }) => {
   );
   expect(joined.stacks).toMatchObject([{ workIds: [plain, trip, burst] }]);
 });
+
+test('a tracklog places a photo by when it was taken; found near there', async ({
+  page,
+}) => {
+  await start(page);
+  const trip = await openImage(page, await jpegWithExif(page));
+  const plain = await openImage(page, photo('plain.png'));
+  await expect.poll(async () => (await found(page, null)).length).toBe(2);
+  // Taken 18:35:12 on a clock 9 hours ahead of UTC: 09:35:12 UTC.
+  const gpx = `<?xml version="1.0"?><gpx version="1.1"><trk><trkseg>
+    <trkpt lat="37.0" lon="127.0"><time>2026-09-29T09:30:00Z</time></trkpt>
+    <trkpt lat="37.2" lon="127.2"><time>2026-09-29T09:40:24Z</time></trkpt>
+  </trkseg></trk></gpx>`;
+  const tagged = await call(page, 'geotag', {
+    gpx,
+    offsetMinutes: 540,
+    workIds: null,
+    replace: true,
+  });
+  expect(tagged.placed).toEqual([
+    { workId: trip, latitude: 37.1, longitude: 127.1 },
+  ]);
+  expect(
+    await found(page, { near: { latitude: 37.1, longitude: 127.1, km: 1 } }),
+  ).toEqual([trip]);
+  expect(
+    await found(page, { near: { latitude: 35.18, longitude: 129.08, km: 50 } }),
+  ).toEqual([]);
+  // Said by hand, over the track's.
+  await call(page, 'set_metadata', {
+    ...NONE,
+    ids: [plain],
+    location: { latitude: 35.18, longitude: 129.08 },
+  });
+  expect(
+    await found(page, { near: { latitude: 35.18, longitude: 129.08, km: 50 } }),
+  ).toEqual([plain]);
+});
