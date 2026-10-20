@@ -99,6 +99,7 @@ import { trim } from './trim/spec';
 import { upscale } from './upscale/spec';
 import { video } from './video/spec';
 import { vignette } from './vignette/spec';
+import { wideAngle } from './wide-angle/spec';
 
 /**
  * Every layer kind the engine can render, in inspector order. To add one,
@@ -133,6 +134,7 @@ export const layerSpecs = {
   equalize,
   'hdr-toning': hdrToning,
   puppet,
+  'wide-angle': wideAngle,
   'red-eye': redEye,
   threshold,
   'gradient-map': gradientMap,

@@ -1945,6 +1945,26 @@ export const engine: Messages = {
     '붉은 곳 너머로 얼마나 고칠지입니다.',
   'Darken amount': '어둡게 할 양',
   'Puppet warp': '퍼펫 뒤틀기',
+  'Adaptive wide angle': '응용 광각',
+  'Undoes a wide or fisheye lens and straightens lines you trace along a horizon, a wall or a building, as if shot with a straight lens.':
+    '광각·어안 렌즈의 휨을 되돌리고 지평선·벽·건물을 따라 그은 선을 곧게 폅니다. 곧은 렌즈로 찍은 것처럼 됩니다.',
+  Correction: '보정',
+  'Fisheye undoes the lens’s round bend by its focal length; Perspective keeps the lens and only straightens the traced lines.':
+    '어안은 초점 거리로 렌즈의 둥근 휨을 되돌리고, 원근은 렌즈는 그대로 두고 그은 선만 곧게 폅니다.',
+  'Focal length': '초점 거리',
+  'The lens’s focal length, 35 mm equivalent: shorter bends more.':
+    '렌즈의 초점 거리(35mm 환산). 짧을수록 더 휩니다.',
+  'How big the result is drawn: smaller shows the corners the correction pulled in.':
+    '결과를 그리는 크기. 작게 하면 보정이 당겨 온 모서리가 보입니다.',
+  'Straight lines': '곧은 선',
+  'Lines traced along what should be straight, any way they run: each a stroke of points along it.':
+    '곧아야 할 것을 따라 그은 선(방향은 아무렇게나). 선마다 그것을 따라 찍은 점의 획입니다.',
+  'Level lines': '수평 선',
+  'Lines traced along what should be straight and level, as a horizon.':
+    '지평선처럼 곧고 수평이어야 할 것을 따라 그은 선.',
+  'Upright lines': '수직 선',
+  'Lines traced along what should be straight and upright, as a wall’s edge.':
+    '벽의 모서리처럼 곧고 수직이어야 할 것을 따라 그은 선.',
   'Bends the picture under it with pins: move some and the rest of the picture follows, held by the pins that stay, as an arm bends at the elbow.':
     '핀으로 아래 그림을 구부립니다: 몇 개를 옮기면 나머지 그림이 그대로인 핀에 붙잡힌 채 따라옵니다. 팔이 팔꿈치에서 굽듯이.',
   Pins: '핀',

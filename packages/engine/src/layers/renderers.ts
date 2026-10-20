@@ -99,6 +99,7 @@ import { renderTrim } from './trim/render';
 import { renderUpscale } from './upscale/render';
 import { renderVideo } from './video/render';
 import { renderVignette } from './vignette/render';
+import { renderWideAngle } from './wide-angle/render';
 
 /** Worker only. One renderer per layer kind; the type keeps the two lists in sync. */
 export const renderers: {
@@ -131,6 +132,7 @@ export const renderers: {
   equalize: renderEqualize,
   'hdr-toning': renderHdrToning,
   puppet: renderPuppet,
+  'wide-angle': renderWideAngle,
   'red-eye': renderRedEye,
   threshold: renderThreshold,
   'gradient-map': renderGradientMap,
