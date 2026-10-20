@@ -2,7 +2,7 @@ import { placementBox } from '../../core/geometry';
 import { type Polyline, polylineOf } from '../../core/path-walk';
 import type { Placement, Size } from '../../core/types';
 import type { PathData } from '../../core/vector-path';
-import { isOnPath, isVertical } from './layout';
+import { isOnPath } from './layout';
 import { inFrame, type WrapShape } from './wrap';
 
 /*
@@ -24,7 +24,12 @@ export type FlowFrame = {
   angle: number;
 };
 
-/** Where one line goes: in frame `frame`, from `x` for `width`, its top at `top` (the frame's own units, its middle at 0, 0). */
+/**
+ * Where one line goes: in frame `frame`, from `x` for `width`, its top at
+ * `top` (the frame's own units, its middle at 0, 0). Vertical type's are
+ * columns, in the frame turned a quarter so they run as lines do: `x` is
+ * down the frame and `top` in from its right edge (`-top` across).
+ */
 export type FlowSlot = {
   frame: number;
   x: number;
@@ -42,15 +47,14 @@ const framesOf = (value: unknown): Placement[] =>
   Array.isArray(value) ? (value as Placement[]) : [];
 
 /**
- * Whether text flows: wrapped in a box of its own, horizontal, in a shape
- * of its own, on into more boxes, or around layers that wrap it.
+ * Whether text flows: wrapped in a box of its own, in a shape of its own,
+ * on into more boxes, or around layers that wrap it.
  */
 export const isFlowed = (props: Record<string, unknown>) =>
   props.repeat !== true &&
   props.position === 'free' &&
   props.fit === 'wrap' &&
   !isOnPath(props) &&
-  !isVertical(props) &&
   (pathOf(props.areaPath).length > 0 ||
     framesOf(props.frames).length > 0 ||
     (Array.isArray(props.wrapAround) && props.wrapAround.length > 0));
@@ -217,35 +221,51 @@ function wrapped(
   return left;
 }
 
+/** A line in a frame's own units turned for vertical type: down it, and in from its right. */
+const turned = (line: Polyline): Polyline => ({
+  ...line,
+  xs: line.ys,
+  ys: line.xs.map((x) => -x),
+});
+
 /**
  * The slots lines flow into, top to bottom in each frame and frame after
  * frame: `pitch` apart, `pad` in from the frame's edges; in the first
  * frame, inside `area` (0–1 of its box) when there is one; around the
  * layers wrapping the text (`wraps`, on the picture), a line in as many
  * parts as they leave, left to right. A part too short for `least` is
- * passed over.
+ * passed over. `vertical`: columns, right to left, each down the frame.
  */
 export function flowSlots(
   frames: readonly FlowFrame[],
   area: PathData,
-  { pitch, pad, least }: { pitch: number; pad: number; least: number },
+  {
+    pitch,
+    pad,
+    least,
+    vertical = false,
+  }: { pitch: number; pad: number; least: number; vertical?: boolean },
   wraps: readonly WrapShape[] = [],
 ): FlowSlot[] {
   const slots: FlowSlot[] = [];
   if (!(pitch > 0)) return slots;
   frames.forEach((frame, index) => {
-    const { width, height } = frame;
+    // Vertical type flows as lines do in the frame turned a quarter.
+    const width = vertical ? frame.height : frame.width;
+    const height = vertical ? frame.width : frame.height;
     const outlines =
       index === 0 && area.length
         ? area.flatMap((subpath) => {
             const line = polylineOf({ ...subpath, closed: true }, (p) => ({
-              x: (p.x - 0.5) * width,
-              y: (p.y - 0.5) * height,
+              x: (p.x - 0.5) * frame.width,
+              y: (p.y - 0.5) * frame.height,
             }));
-            return line ? [line] : [];
+            return line ? [vertical ? turned(line) : line] : [];
           })
         : null;
-    const around = wraps.length ? inFrame(wraps, frame) : [];
+    const around = (wraps.length ? inFrame(wraps, frame) : []).map((shape) =>
+      vertical ? { ...shape, lines: shape.lines.map(turned) } : shape,
+    );
     for (
       let top = -height / 2 + pad;
       top + pitch <= height / 2 - pad + 1e-6 && slots.length < MAX_SLOTS;

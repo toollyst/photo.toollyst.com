@@ -782,12 +782,13 @@ function planFlowed(
   const short = Math.min(image.width, image.height);
   const px = (short * Number(props.size)) / 100;
   if (!(px > 0)) return null;
+  const vertical = isVertical(props);
   const frames = flowFrames(props, image);
   const pad = props.background === 'transparent' ? 0 : px * BOX_PAD;
   const slots = flowSlots(
     frames,
     Array.isArray(props.areaPath) ? (props.areaPath as never) : [],
-    { pitch: px * lineHeightOf(props as Style), pad, least: px },
+    { pitch: px * lineHeightOf(props as Style), pad, least: px, vertical },
     Array.isArray(props.wrapAround)
       ? wrapShapes(props.wrapAround as WrapObject[], image)
       : [],
@@ -818,11 +819,23 @@ function planFlowed(
       );
       return;
     }
+    // A column: its right edge across the frame, its letters down from
+    // where the slot starts.
     const own = richPieces(
       rich,
       props,
-      { ...layout, lines: [{ ...line, across: line.rise }] },
-      { x: slot.x + layout.offset, y: slot.top, width: slot.width, height: 0 },
+      {
+        ...layout,
+        lines: [{ ...line, across: vertical ? line.size / 2 : line.rise }],
+      },
+      vertical
+        ? { x: -slot.top, y: slot.x + layout.offset, width: 0, height: 0 }
+        : {
+            x: slot.x + layout.offset,
+            y: slot.top,
+            width: slot.width,
+            height: 0,
+          },
       px,
       measure,
     );

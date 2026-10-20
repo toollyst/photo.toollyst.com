@@ -232,3 +232,63 @@ describe('area type and threaded text', () => {
     ).toBe(0);
   });
 });
+
+describe('vertical area type and threaded text', () => {
+  it('runs columns right to left, each inside its shape', () => {
+    const frame = { cx: 0, cy: 0, width: 800, height: 250, angle: 0 };
+    const slots = flowSlots([frame], TRIANGLE, {
+      pitch: 60,
+      pad: 0,
+      least: 50,
+      vertical: true,
+    });
+    // Columns from the right edge in (those too short there passed over),
+    // the longest down the middle.
+    for (let k = 1; k < slots.length; k++) {
+      expect(slots[k].top).toBeGreaterThan(slots[k - 1].top);
+    }
+    const lengths = slots.map((slot) => slot.width);
+    const middle = slots.findIndex(
+      (slot) => slot.top <= 0 && slot.top + 60 > 0,
+    );
+    expect(Math.max(...lengths)).toBeCloseTo(lengths[middle], 0);
+
+    const made = planText(
+      text({ text: WORDS, orientation: 'vertical', areaPath: TRIANGLE }),
+      IMAGE,
+      measure,
+    );
+    if (!made?.pieces) throw new Error('no pieces');
+    expect(made.hidden).toBeGreaterThan(0);
+    // Latin words lie sideways down their column: each column's edges
+    // inside the triangle from the word's top, further down wider.
+    for (const piece of made.pieces) {
+      expect(piece.m).toEqual([0, 1, -1, 0]);
+      const middle = piece.x + 40 - 25;
+      const half = ((piece.y + 125) / 250) * 400;
+      expect(Math.abs(middle) + 25).toBeLessThanOrEqual(half + 1);
+      expect(
+        piece.y + (Array.from(piece.text).length * 50) / 2,
+      ).toBeLessThanOrEqual(125 + 1);
+    }
+    // The first column is the rightmost.
+    const first = made.pieces[0].x;
+    expect(made.pieces.every((piece) => piece.x <= first + 1)).toBe(true);
+  });
+
+  it('runs on into the next box', () => {
+    const box = planText(
+      text({
+        text: WORDS,
+        orientation: 'vertical',
+        frames: [{ x: 0.1, y: 0.1, width: 0.8, height: 0.5, rotation: 90 }],
+      }),
+      IMAGE,
+      measure,
+    );
+    if (!box?.pieces) throw new Error('no pieces');
+    const second = box.pieces.filter((piece) => piece.m[1] > 0.5);
+    expect(second.length).toBeGreaterThan(0);
+    expect(box.pieces.length).toBeGreaterThan(second.length);
+  });
+});
