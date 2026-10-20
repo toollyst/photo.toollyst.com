@@ -507,6 +507,21 @@ const CAPABILITIES: {
     names: ['"save"', '"apply"', '"update"', '"change"', '"remove"', 'uses'],
   },
   {
+    what: 'the Ruler, Record Measurements, the Count tool and Straighten',
+    tool: 'measure',
+    names: ['line', 'selection'],
+  },
+  {
+    what: 'the Count tool',
+    tool: 'count',
+    names: ['"add"', '"clear"', '"group"', 'marker', 'visible'],
+  },
+  {
+    what: 'Straighten Layer for the canvas',
+    tool: 'straighten',
+    names: ['from', 'to'],
+  },
+  {
     what: 'guides, the grid, snapping, units and resolution',
     tool: 'guides',
     names: [

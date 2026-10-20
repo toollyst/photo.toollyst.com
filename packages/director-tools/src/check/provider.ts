@@ -17,12 +17,19 @@ import {
   inGroup,
   type LayoutFinding,
   layoutFindings,
+  measureLine,
   type PhotoDocument,
   type PlacedItem,
   placedItems,
   turnedBounds,
 } from '@photo/doc';
-import { plainText, type Rect, type Size, valuesOf } from '@photo/engine';
+import {
+  type AreaMeasure,
+  plainText,
+  type Rect,
+  type Size,
+  valuesOf,
+} from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { z } from 'zod';
 
@@ -70,6 +77,14 @@ export type CheckDeps = PhotoAccess & {
     },
     context: ToolContext,
   ): Promise<PhotoPixels>;
+  /**
+   * The photo's selection measured (Record Measurements) in its units;
+   * null when nothing is selected.
+   */
+  measureSelection(
+    context: ToolContext,
+    photoId: string,
+  ): Promise<(AreaMeasure & { unit: string }) | null>;
 };
 
 /** Longer side of the picture measured: enough for colors and what is under text. */
@@ -294,6 +309,50 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
           ...(document.layout?.color
             ? { gamut: gamutOf(whole, document.layout.color) }
             : {}),
+        });
+      },
+    }),
+    tool({
+      name: 'measure',
+      title: 'Measure',
+      description:
+        'The Ruler and Record Measurements, in the photo’s units (guides sets them): `line` from–to (0–1 of the picture) gives across, down, length and its angle counterclockwise; `selection` true gives the selection’s area, perimeter, circularity (1 a circle), bounds and gray values (mean, median, min, max; integrated density).',
+      scope: 'read',
+      readOnly: true,
+      input: z.object({
+        photoId: PhotoId,
+        line: z
+          .object({
+            from: z.object({ x: Unit('Left'), y: Unit('Top') }),
+            to: z.object({ x: Unit('Left'), y: Unit('Top') }),
+          })
+          .nullable(),
+        selection: z.boolean().nullable(),
+      }),
+      run: async ({ photoId, line, selection }, context) => {
+        const { photo } = photoOf(deps, context, photoId);
+        if (!line && !selection) {
+          throw new Error('Say a `line`, or `selection: true`.');
+        }
+        const measured = selection
+          ? await deps.measureSelection(context, photo.id)
+          : null;
+        if (selection && !measured) {
+          throw new Error('Nothing is selected (select_area first).');
+        }
+        return jsonResult({
+          photoId: photo.id,
+          ...(line
+            ? {
+                line: measureLine(
+                  photo.document,
+                  line.from,
+                  line.to,
+                  photo.frame,
+                ),
+              }
+            : {}),
+          ...(measured ? { selection: measured as unknown as JsonObject } : {}),
         });
       },
     }),

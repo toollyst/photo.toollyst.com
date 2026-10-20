@@ -33,6 +33,7 @@ import {
   keepPhotoSnapshots,
   layerFrame,
   loadWorks,
+  measureSelection,
   newCanvas,
   openPdfFiles,
   openPhotoFiles,
@@ -413,6 +414,7 @@ export function windowDirector(): DirectorServer {
       createCheckProvider({
         photos: documentDeps.photos,
         pixels: pixelsForAgent,
+        measureSelection: (_context, photoId) => measureSelection(photoId),
       }),
       createWorkspaceProvider(workspaceDeps(documentDeps.photos)),
       createModelsProvider(modelsDeps),

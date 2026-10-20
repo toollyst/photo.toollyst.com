@@ -13,6 +13,7 @@ import { faceTools } from './face';
 import { guideTools } from './guides';
 import { layerTools } from './layer';
 import { libraryTools } from './library';
+import { measureTools } from './measure';
 import { photoTools } from './photos';
 import { placeTools } from './place';
 import { readTools } from './read';
@@ -47,6 +48,7 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...colorTools(deps),
     ...compTools(deps),
     ...variableTools(deps),
+    ...measureTools(deps),
     ...animationTools(deps),
     ...textTools(deps),
     ...swatchTools(deps),

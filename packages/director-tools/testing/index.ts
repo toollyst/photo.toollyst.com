@@ -20,6 +20,7 @@ import {
   type FileMetadata,
   importSvgLayers,
   isStepOn,
+  measuredInUnits,
   NO_INFO,
   type PhotoDocument,
   type PhotoInfo,
@@ -598,6 +599,27 @@ export function createMemoryWindow(
       to.push(committed.get(photoId) ?? EMPTY);
       committed.set(photoId, back);
       return 'the last change';
+    },
+    async measureSelection(_context, photoId) {
+      // A rectangle selection measured on the window's canvas, as the window would.
+      const document = drafts.get(photoId) ?? committed.get(photoId);
+      const canvas = canvases.get(photoId) ?? { width: 1600, height: 1200 };
+      const part = document?.area?.parts[0];
+      if (!document || !part || part.shape.kind !== 'rect') return null;
+      const { x, y, width, height } = part.shape.rect;
+      const w = Math.round(width * canvas.width);
+      const h = Math.round(height * canvas.height);
+      return measuredInUnits(document, {
+        area: w * h,
+        perimeter: 2 * (w + h),
+        circularity: (4 * Math.PI * w * h) / (2 * (w + h)) ** 2,
+        bounds: {
+          x: Math.round(x * canvas.width),
+          y: Math.round(y * canvas.height),
+          width: w,
+          height: h,
+        },
+      });
     },
     async pixels({ photoId, document, longestSide, parts }) {
       const canvas = canvases.get(photoId) ?? {
