@@ -201,6 +201,34 @@ test('a dash pattern of its own: lengths in % of the shorter side', async ({
   expect(await pdfOf(page)).toContain('[20 20] 0 d');
 });
 
+test('dashes aligned to corners: a dash on every corner, drawn the same in SVG and PDF', async ({
+  page,
+}) => {
+  await canvas(page);
+  // 12 px on, 32 off: a 200 px side isn't a whole number of patterns.
+  const square = await framed(page, {
+    cap: 'butt',
+    dash: 'custom',
+    dash1: 3,
+    gap1: 8,
+  });
+  // Just outside each corner, on the outline.
+  const CORNERS: Point[] = [
+    [0.245, 0.245],
+    [0.755, 0.245],
+    [0.755, 0.755],
+    [0.245, 0.755],
+  ];
+  const before = await colorsAt(page, CORNERS);
+  expect(before.some(white)).toBe(true);
+  await setValues(page, square, { dashAlign: true });
+  expect((await colorsAt(page, CORNERS)).every(red)).toBe(true);
+  const svg = await svgAt(page, CORNERS);
+  expect(svg.text).not.toContain('stroke-dasharray');
+  expect(svg.colors.every(red)).toBe(true);
+  expect(await pdfOf(page)).not.toMatch(/\[[\d. ]+\] 0 d/);
+});
+
 const pathOps = (
   page: Page,
   stepId: string,
