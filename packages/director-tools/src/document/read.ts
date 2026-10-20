@@ -200,6 +200,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'export-photos': 'export_photos',
   print: 'print_photos',
   'graphic-style': 'swatches',
+  'make-pattern': 'swatches',
   pencil: 'paint',
   'spray-symbols': 'paint',
   symbolism: 'paint',

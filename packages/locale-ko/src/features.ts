@@ -230,6 +230,9 @@ export const features: Messages = {
   Print: '인쇄',
   'Chosen photos laid out on pages, a grid or a picture package, with borders, captions and cut guides: one PDF or a JPEG a page.':
     '고른 사진을 격자나 사진 패키지로 쪽에 배치합니다. 테두리·캡션·재단선까지 넣어 PDF 하나나 쪽마다 JPEG로 만듭니다.',
+  'Make pattern': '패턴 만들기',
+  'A pattern swatch made of the chosen artwork, which stays as it is; or that pattern put on shapes and paths as their fill, tiled as a grid, bricks or hexes.':
+    '고른 아트워크로 패턴 견본을 만듭니다(아트워크는 그대로). 또는 그 패턴을 모양·패스의 칠로 넣고 격자·벽돌·육각형으로 반복합니다.',
   'Graphic style': '그래픽 스타일',
   Pencil: '연필',
   'A line drawn by hand, made a path of a few smooth curves; closed when it ends where it began.':

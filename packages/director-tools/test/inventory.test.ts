@@ -566,6 +566,18 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Illustrator’s Make Pattern: a swatch of artwork, tiled grid, brick or hex',
+    tool: 'swatches',
+    names: [
+      '"pattern"',
+      'tile',
+      '"hex-column"',
+      '"brick-row"',
+      'offset',
+      'gapX',
+    ],
+  },
+  {
     what: 'Lightroom’s Print: grids, picture packages, borders, captions, plate, cut guides',
     tool: 'print_photos',
     names: [

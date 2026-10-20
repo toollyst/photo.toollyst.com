@@ -34,6 +34,7 @@ import {
   type FeatureTargets,
   type FlipAxis,
   featureTargets,
+  fillWithPattern,
   flipSteps,
   type GuideLayout,
   getFeature,
@@ -44,6 +45,7 @@ import {
   liveMaskFromSelection,
   type MeshHighlight,
   makeLivePaint,
+  makePattern,
   makeWithTopObject,
   maskShape,
   moveGuide,
@@ -52,6 +54,7 @@ import {
   type OffsetSettings,
   type PatchMode,
   type PathPointEdit,
+  type PatternFill,
   type PencilInput,
   type PerspectiveChange,
   type PlanePlacement,
@@ -343,6 +346,8 @@ export type FeatureInputs = {
   /** Onto a plane of the perspective grid at a spot (in its cells), or off it. */
   'attach-to-perspective': Omit<PlanePlacement, 'id'> | { release: true };
   /** Its look kept by name (or a kept one redefined from it), a kept look put on, merged, or no longer followed. */
+  /** A swatch of the chosen artwork, or a swatch (`art`) put on the chosen shapes and paths. */
+  'make-pattern': { name?: string } | ({ art: string } & PatternFill);
   'graphic-style':
     | { define: true; id?: string; name?: string }
     | { apply: string; merge?: boolean }
@@ -685,6 +690,14 @@ const RUNNERS: Runners = {
             ids.map((id) => ({ ...input, id })),
             layerFrame(now),
           ),
+    );
+  },
+  'make-pattern': (context, input) => {
+    const ids = placedOf(context);
+    return edit(context.photo.id, (now) =>
+      'art' in input
+        ? fillWithPattern(now, ids, input.art, input)
+        : makePattern(now, ids, { name: input.name ?? null }),
     );
   },
   'graphic-style': (context, input) => {

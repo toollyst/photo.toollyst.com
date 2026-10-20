@@ -1,6 +1,7 @@
 // Swatches and named text styles as a tool: Illustrator's Swatches panel
 // (global swatches that what wears them follows) and Photoshop's Character
-// and Paragraph Styles, and Illustrator's Graphic Styles. Kept in the photo's document; get_photo lists them
+// and Paragraph Styles, Illustrator's Graphic Styles and pattern swatches
+// (a hidden layer of artwork). Kept in the photo's document; get_photo lists them
 // under `library`. One undo a call, proposed or applied as every other edit.
 
 import { type JsonObject, type Tool, tool } from '@photo/director-mcp';
@@ -16,6 +17,8 @@ import {
   defineGraphicStyle,
   defineTextStyle,
   type Edit,
+  fillWithPattern,
+  makePattern,
   type PhotoDocument,
   removeSwatch,
   removeTextStyle,
@@ -37,13 +40,19 @@ export function swatchTools(deps: Editing): Tool[] {
       name: 'swatches',
       title: 'Swatches, styles',
       description:
-        'The photo’s swatches and named text styles (get_photo’s `library`). "set" adds one (`id` null) or changes it (`name`, `swatch`, `style`): a global swatch’s new color, a style’s new settings, reach what follows it unless set otherwise by hand. "remove" lets what followed keep its look. "apply": a swatch on layers `to.layers` (their fill or color, or `to.key`), or on letters of `to.stepId` chosen as text_style chooses; a style on letters or paragraphs of `to.stepId` (`to.clear` drops settings set by hand). Returns `id` on "set" (`ids` from a file). "graphic" (Illustrator’s graphic styles: fill, stroke, Appearance, effects, opacity, blend, a layer’s style): "set" keeps the look of `to.layers[0]` (with `id`: redefines it from there; only `name`: renames), "apply" puts it on `to.layers`, which follow it, "unlink" stops them following.',
+        'The photo’s swatches and named text styles (get_photo’s `library`). "set" adds one (`id` null) or changes it (`name`, `swatch`, `style`): a global swatch’s new color, a style’s new settings, reach what follows it unless set otherwise by hand. "remove" lets what followed keep its look. "apply": a swatch on layers `to.layers` (their fill or color, or `to.key`), or on letters of `to.stepId` chosen as text_style chooses; a style on letters or paragraphs of `to.stepId` (`to.clear` drops settings set by hand). Returns `id` on "set" (`ids` from a file). "graphic" (Illustrator’s graphic styles: fill, stroke, Appearance, effects, opacity, blend, a layer’s style): "set" keeps the look of `to.layers[0]` (with `id`: redefines it from there; only `name`: renames), "apply" puts it on `to.layers`, which follow it, "unlink" stops them following. "pattern" (Object › Pattern › Make): "set" copies `to.layers` onto a hidden layer, the swatch (its id; the artwork stays), "apply" fills the shapes and paths `to.layers` with swatch `id`, tiled as `pattern` says.',
       scope: 'propose',
       readOnly: false,
       input: z
         .object({
           photoId: PhotoId,
-          kind: z.enum(['swatch', 'character', 'paragraph', 'graphic']),
+          kind: z.enum([
+            'swatch',
+            'character',
+            'paragraph',
+            'graphic',
+            'pattern',
+          ]),
           action: z.enum(['set', 'remove', 'apply', 'unlink']),
           id: z.string().nullable().describe('Which; null to add one.'),
           name: z.string().nullable(),
@@ -61,6 +70,43 @@ export function swatchTools(deps: Editing): Tool[] {
             })
             .nullable()
             .describe('"set" on a swatch.'),
+          pattern: z
+            .object({
+              tile: z
+                .enum([
+                  'grid',
+                  'brick-row',
+                  'brick-column',
+                  'hex-column',
+                  'hex-row',
+                ])
+                .optional(),
+              offset: z
+                .enum(['1/2', '1/3', '1/4', '1/5'])
+                .optional()
+                .describe('Bricks: of a repeat.'),
+              gapX: z
+                .number()
+                .min(-90)
+                .max(400)
+                .optional()
+                .describe('% of the artwork; below 0 overlaps.'),
+              gapY: z.number().min(-90).max(400).optional(),
+              size: z
+                .number()
+                .min(0.5)
+                .max(100)
+                .optional()
+                .describe('Artwork width, % of the shorter side.'),
+              angle: z.number().min(-180).max(180).optional(),
+              background: z
+                .string()
+                .optional()
+                .describe('#rrggbb or transparent.'),
+            })
+            .nullable()
+            .optional()
+            .describe('"apply" on a pattern: how it tiles.'),
           style: z
             .object({ ...CharacterStyleInput, ...ParagraphStyleInput })
             .nullable()
@@ -102,6 +148,21 @@ export function swatchTools(deps: Editing): Tool[] {
           return id;
         };
         const make = (now: PhotoDocument): Edit<unknown> | null => {
+          if (kind === 'pattern') {
+            const layers = to.layers ?? (to.stepId ? [to.stepId] : []);
+            if (action === 'set') {
+              return makePattern(now, layers, { name: input.name });
+            }
+            if (action === 'apply') {
+              return fillWithPattern(
+                now,
+                layers,
+                needId(),
+                input.pattern ?? {},
+              );
+            }
+            throw new Error('A pattern is "set" (made) or "apply"ed.');
+          }
           if (kind === 'graphic') {
             const layers = to.layers ?? (to.stepId ? [to.stepId] : []);
             if (action === 'unlink') return unlinkGraphicStyle(now, layers);
