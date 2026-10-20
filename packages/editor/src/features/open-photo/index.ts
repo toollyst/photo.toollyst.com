@@ -28,6 +28,7 @@ export {
   putSvgOnPhoto,
   svgAssets,
 } from './model/open-svg';
+export { openVideo, openVideoFiles } from './model/open-video';
 export { openWork } from './model/open-work';
 export { FileDropArea } from './ui/file-drop-area';
 export { PickAgainDialog } from './ui/pick-again-dialog';

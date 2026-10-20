@@ -1,4 +1,10 @@
-import { momentKey, type Timeline, timelineOf, timelinePlan } from '@photo/doc';
+import {
+  momentKey,
+  type Timeline,
+  timelineOf,
+  timelinePlan,
+  videoMoments,
+} from '@photo/doc';
 import {
   encodeGif,
   frameCount,
@@ -8,16 +14,28 @@ import {
   viewAt,
 } from '@photo/engine';
 
-import { layerFrame, usePhotoStore } from '../../../entities/photo';
+import {
+  addAsset,
+  assetBlob,
+  forgetAssets,
+  layerFrame,
+  usePhotoStore,
+} from '../../../entities/photo';
 import { stripExtension } from '../../../shared/lib/format';
 import { encodeVideo } from '../../../shared/lib/video';
+import {
+  framePng,
+  readVideo,
+  type VideoReader,
+} from '../../../shared/lib/video-frames';
 import { pixelsOf } from './pixels';
 
 /*
  * A photo's video timeline as a file, as Photoshop's Render Video: each
  * moment the document as its tracks have it then (doc's `timelinePlan`),
- * drawn whole by the render worker (once for a stretch where nothing
- * moves), then seen through the view (panned, zoomed, turned, faded to its
+ * each video clip showing its frame of then (read by the window, handed to
+ * the worker for that moment only), drawn whole by the render worker (once
+ * for a stretch where nothing moves), then seen through the view (panned, zoomed, turned, faded to its
  * color) at the video's size, encoded as an MP4 or an animated GIF.
  */
 
@@ -46,15 +64,41 @@ function momentPainter(
 ) {
   const view = timeline.tracks.find((track) => track.id === VIEW_TRACK);
   let drawn: { key: string; picture: ImageBitmap } | null = null;
+  const readers = new Map<string, Promise<VideoReader>>();
+  const readerOf = (videoId: string) => {
+    let reader = readers.get(videoId);
+    if (!reader) {
+      const blob = assetBlob(videoId);
+      reader = blob
+        ? readVideo(blob)
+        : Promise.reject(new Error('A video of this photo is missing.'));
+      readers.set(videoId, reader);
+    }
+    return reader;
+  };
+  /** Each video layer's frame at `t`, as assets for this moment. */
+  const stillsAt = async (
+    photo: Parameters<typeof videoMoments>[0],
+    t: number,
+  ) => {
+    const stills = new Map<string, string>();
+    for (const moment of videoMoments(photo, t)) {
+      const reader = await readerOf(moment.video);
+      const still = await reader.frameAt(moment.seconds);
+      stills.set(moment.stepId, addAsset(await framePng(still)));
+      still.close();
+    }
+    return stills;
+  };
   const pictureAt = async (t: number) => {
     const photo = usePhotoStore.getState().photos[photoId];
     if (!photo) throw new Error('This photo is not open.');
     const key = momentKey(photo, t);
     if (drawn?.key === key) return drawn.picture;
-    const report = await renderEngine.bake(
-      photoId,
-      timelinePlan(photo, t, frame),
-    );
+    const stills = await stillsAt(photo, t);
+    const report = await renderEngine
+      .bake(photoId, timelinePlan(photo, t, frame, stills))
+      .finally(() => forgetAssets(stills.values()));
     const pixels = report
       ? await pixelsOf(report.blob, report.frame ?? frame, report)
       : new ImageData(frame.width, frame.height);
@@ -91,7 +135,12 @@ function momentPainter(
         context.globalAlpha = 1;
       }
     },
-    close: () => drawn?.picture.close(),
+    close: () => {
+      drawn?.picture.close();
+      for (const reader of readers.values()) {
+        reader.then((open) => open.close()).catch(() => undefined);
+      }
+    },
   };
 }
 

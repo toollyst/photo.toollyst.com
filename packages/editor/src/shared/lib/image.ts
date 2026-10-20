@@ -77,6 +77,14 @@ export const OPENABLE_IMAGE_ACCEPT = [
   '.psd',
   'application/pdf',
   '.pdf',
+  // Videos, a clip on a layer.
+  'video/mp4',
+  'video/quicktime',
+  'video/webm',
+  '.mp4',
+  '.m4v',
+  '.mov',
+  '.webm',
 ].join(',');
 
 const THUMBNAIL_SIZE = 176;

@@ -31,6 +31,7 @@ import {
 } from '../../../shared/lib/image';
 import { isLutFile, lutFromFile } from '../../../shared/lib/lut-file';
 import { pickFiles } from '../../../shared/lib/pick-files';
+import { isVideoFile } from '../../../shared/lib/video-frames';
 import { documents, photoSources } from '../../../shared/platform';
 
 import { heicToJpeg } from '../lib/heic';
@@ -39,6 +40,7 @@ import { isTiff, tiffToPng } from '../lib/tiff';
 import { isPdfFile, openPdfFiles } from './open-pdf';
 import { isPsdFile, openPsdFiles } from './open-psd';
 import { isSvgFile, openSvgFiles } from './open-svg';
+import { openVideoFiles } from './open-video';
 
 /** How long opening may take before it says so. */
 const SLOW_OPEN_MS = 400;
@@ -188,6 +190,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   const svgs = all.filter(isSvgFile);
   const psds = all.filter(isPsdFile);
   const pdfs = all.filter(isPdfFile);
+  const videos = all.filter(isVideoFile);
   const list = all.filter(
     (file) =>
       !isLutFile(file) &&
@@ -195,13 +198,15 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
       !isProjectFile(file) &&
       !isSvgFile(file) &&
       !isPsdFile(file) &&
-      !isPdfFile(file),
+      !isPdfFile(file) &&
+      !isVideoFile(file),
   );
   const opened = [
     ...(await openProjects(projects)),
     ...(await openSvgFiles(svgs)),
     ...(await openPsdFiles(psds)),
     ...(await openPdfFiles(pdfs)),
+    ...(await openVideoFiles(videos)),
   ];
   if (!list.length) {
     await openLuts(luts);
@@ -221,7 +226,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
           ? translate('1 file skipped')
           : translate('{count} files skipped', { count: skipped }),
       description: translate(
-        'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, camera RAW, SVG, PSD or PDF files.',
+        'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, camera RAW, SVG, PSD, PDF or video files.',
       ),
     });
   }
@@ -362,6 +367,10 @@ const OPENABLE_EXTENSIONS = [
   ...RAW_EXTENSIONS,
   '.svg',
   '.psd',
+  '.mp4',
+  '.m4v',
+  '.mov',
+  '.webm',
 ];
 
 /**

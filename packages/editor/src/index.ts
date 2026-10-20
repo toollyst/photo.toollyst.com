@@ -187,6 +187,7 @@ export {
   openPhotosFromPicker,
   openPsd,
   openSvg,
+  openVideo,
   openWork,
   PickAgainDialog,
   type PsdOpened,
@@ -326,6 +327,7 @@ export {
 } from './shared/lib/keyboard';
 export { holdingLeave } from './shared/lib/leave-holds';
 export { cn } from './shared/lib/utils';
+export { isVideoFile } from './shared/lib/video-frames';
 export {
   cancelModelDownload,
   downloadModel,
