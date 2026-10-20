@@ -65,6 +65,9 @@ export const features: Messages = {
   'Video clip': '비디오 클립',
   'Makes the layer a clip on the video timeline: when it starts and ends, and how it fades in and out.':
     '레이어를 비디오 타임라인의 클립으로 만듭니다: 언제 시작하고 끝나는지, 어떻게 페이드 인·아웃되는지.',
+  'Clip speed': '클립 속도',
+  'Plays a video clip faster or slower; its clip on the timeline grows or shrinks to play it whole.':
+    '비디오 클립을 더 빠르게 또는 느리게 재생합니다. 타임라인의 클립이 그만큼 늘거나 줄어 끝까지 재생됩니다.',
   Keyframe: '키프레임',
   'Keys the layer’s place, scale, turn or opacity at a moment of the video; between keys it goes smoothly, straight or holds.':
     '비디오의 한 순간에 레이어의 위치, 크기, 회전, 불투명도를 키프레임으로 정합니다. 키 사이는 부드럽게, 곧게 가거나 멈춰 있습니다.',

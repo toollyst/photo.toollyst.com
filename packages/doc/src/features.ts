@@ -791,6 +791,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'clip-speed',
+    name: 'Clip speed',
+    description:
+      'Plays a video clip faster or slower; its clip on the timeline grows or shrinks to play it whole.',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+  },
+  {
     id: 'keyframe',
     name: 'Keyframe',
     description:

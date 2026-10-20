@@ -6,6 +6,7 @@ import {
   momentKey,
   placeAudio,
   placeVideo,
+  setClipSpeed,
   setKey,
   setTimeline,
   setTrack,
@@ -304,6 +305,7 @@ describe('audio on the video timeline', () => {
         at: 0,
         from: 0,
         length: 2,
+        rate: 1,
         volume: 1,
         fadeIn: 0,
         fadeOut: 0,
@@ -394,6 +396,7 @@ describe('audio on the video timeline', () => {
         at: 1,
         from: 0,
         length: 3,
+        rate: 1,
         volume: 1,
         fadeIn: 0.5,
         fadeOut: 1,
@@ -403,5 +406,39 @@ describe('audio on the video timeline', () => {
     expect(
       placeAudio(EMPTY, { audioId: '', duration: 1, name: 'x' }, []),
     ).toBeNull();
+  });
+});
+
+describe('clip speed', () => {
+  it('plays the clip faster, its track and the timeline as long as it plays', () => {
+    const edit = placeVideo(
+      EMPTY,
+      {
+        videoId: 'clip-a',
+        stillId: 'still-a',
+        video: { width: 320, height: 180, duration: 4 },
+        frame: { width: 320, height: 320 },
+        name: 'Clip',
+      },
+      [],
+    );
+    const photo = after(EMPTY, edit);
+    const stepId = edit?.result as string;
+    const layer = photo.steps.find((s) => s.id === stepId)?.groupId as string;
+    // By the layer it is on, as by the video layer.
+    const fast = after(photo, setClipSpeed(photo, layer, 200));
+    expect(fast.steps.find((s) => s.id === stepId)?.values.speed).toBe(200);
+    expect(timelineOf(fast)?.timeline).toMatchObject({
+      duration: 2,
+      tracks: [{ id: layer, end: 2 }],
+    });
+    expect(videoMoments(fast, 1)[0].seconds).toBe(2);
+    expect(audioMix(fast)[0]).toMatchObject({ rate: 2, length: 2, from: 0 });
+    // Out of range, kept in it; the same speed is no change.
+    const slow = after(fast, setClipSpeed(fast, stepId, 10));
+    expect(slow.steps.find((s) => s.id === stepId)?.values.speed).toBe(25);
+    expect(timelineOf(slow)?.timeline.duration).toBe(16);
+    expect(setClipSpeed(slow, stepId, 25)).toBeNull();
+    expect(setClipSpeed(slow, 'nothing', 50)).toBeNull();
   });
 });

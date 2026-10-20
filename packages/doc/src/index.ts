@@ -767,6 +767,7 @@ export {
   type PlacedVideo,
   placeAudio,
   placeVideo,
+  setClipSpeed,
   setKey,
   setTimeline,
   setTrack,

@@ -482,13 +482,16 @@ function clipTrack(
   return undefined;
 }
 
+/** How fast a video layer plays: 1 as recorded. */
+const speedOf = (step: Step) => (Number(step.values.speed) || 100) / 100;
+
 /** Where a video layer's file is, how far in, at a moment. */
 export type VideoMoment = { stepId: string; video: string; seconds: number };
 
 /**
  * The frame each video layer shows at `t`: its in point, and on from there
- * as its clip plays (held at its last frame past the video's end), to the
- * millisecond. Layers whose clip is off then are left out.
+ * as its clip plays at its speed (held at its last frame past the video's
+ * end), to the millisecond. Layers whose clip is off then are left out.
  */
 export function videoMoments(photo: PhotoDocument, t: number): VideoMoment[] {
   const found = timelineOf(photo);
@@ -510,7 +513,8 @@ export function videoMoments(photo: PhotoDocument, t: number): VideoMoment[] {
       into = t - start;
     }
     const last = length > 0 ? Math.max(0, length - 0.001) : Infinity;
-    const seconds = Math.round(Math.min(inPoint + into, last) * 1000) / 1000;
+    const seconds =
+      Math.round(Math.min(inPoint + into * speedOf(step), last) * 1000) / 1000;
     return [{ stepId: step.id, video, seconds }];
   });
 }
@@ -611,7 +615,8 @@ export function placeVideo(
 /**
  * A sound in the video's mix: an audio layer's, or a video layer's own.
  * It plays the file `asset` from `from` for `length` seconds, starting at
- * `at` on the timeline, as loud as `volume` (1 is as recorded), fading in
+ * `at` on the timeline, `rate` times as fast as recorded (a video at its
+ * speed), as loud as `volume` (1 is as recorded), fading in
  * over `fadeIn` seconds from `at` and out over `fadeOut` up to `end`, the
  * end of its clip.
  */
@@ -621,6 +626,7 @@ export type AudioPiece = {
   at: number;
   from: number;
   length: number;
+  rate: number;
   volume: number;
   fadeIn: number;
   fadeOut: number;
@@ -650,7 +656,11 @@ export function audioMix(photo: PhotoDocument): AudioPiece[] {
     const end = Math.min(track?.end ?? duration, duration);
     const from = Number(step.values.inPoint) || 0;
     const whole = Number(step.values.length) || 0;
-    const length = Math.min(end - at, whole > 0 ? whole - from : Infinity);
+    const rate = step.toolId === VIDEO_TOOL ? speedOf(step) : 1;
+    const length = Math.min(
+      end - at,
+      whole > 0 ? (whole - from) / rate : Infinity,
+    );
     if (!(length > 0)) return [];
     return [
       {
@@ -659,6 +669,7 @@ export function audioMix(photo: PhotoDocument): AudioPiece[] {
         at,
         from,
         length,
+        rate,
         volume,
         fadeIn: track?.fadeIn ?? 0,
         fadeOut: track?.fadeOut ?? 0,
@@ -718,4 +729,55 @@ export function placeAudio(
     (now) => (found ? null : setTimeline(now, { duration: end })),
   ]);
   return edit ? { ...edit, label: `Add ${name}`, result: step.id } : null;
+}
+
+/**
+ * A video clip's speed (%), as Photoshop's clip Speed: it plays faster or
+ * slower, and its clip on the timeline grows or shrinks to play it whole
+ * from its in point (the timeline too, when the clip was its last). `id`
+ * is the video layer, or a layer it is on. One undo.
+ */
+export function setClipSpeed(
+  photo: PhotoDocument,
+  id: string,
+  speed: number,
+): Edit | null {
+  const step = photo.steps.find(
+    (each) =>
+      each.toolId === VIDEO_TOOL &&
+      (each.id === id || groupChain(photo.groups, each.groupId).includes(id)),
+  );
+  const spec = getLayerSpec('video')?.props.speed;
+  if (!step || !spec) return null;
+  const next = Number(normalizeValue(spec, speed));
+  if (next === speedOf(step) * 100) return null;
+  const found = timelineOf(photo);
+  const track = found && clipTrack(photo, found.timeline.tracks, step);
+  const whole = Number(step.values.length) || 0;
+  const from = Number(step.values.inPoint) || 0;
+  const edit = chained(photo, [
+    (now) => ({
+      label: 'Clip speed',
+      steps: now.steps.map((each) =>
+        each.id === step.id
+          ? { ...each, values: { ...each.values, speed: next } }
+          : each,
+      ),
+      selection: now.selection,
+      result: undefined,
+    }),
+    (now) => {
+      if (!found || !track || !(whole > from)) return null;
+      const start = track.start ?? 0;
+      const end =
+        Math.round((start + (whole - from) / (next / 100)) * 1000) / 1000;
+      const last =
+        (track.end ?? found.timeline.duration) >= found.timeline.duration;
+      return chained(now, [
+        (at) => setTrack(at, track.id, { end }),
+        (at) => (last ? setTimeline(at, { duration: end }) : null),
+      ]);
+    },
+  ]);
+  return edit ? { ...edit, label: 'Clip speed' } : null;
 }
