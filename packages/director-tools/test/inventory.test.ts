@@ -578,6 +578,23 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Lightroom’s Slideshow: slides fitted or filling, words, titles, a backdrop, a video or a PDF',
+    tool: 'slideshow_photos',
+    names: [
+      'template',
+      'margins',
+      '"fill"',
+      'backdrop',
+      'texts',
+      'intro',
+      'ending',
+      'fade',
+      '"video"',
+      '"pdf"',
+      'fps',
+    ],
+  },
+  {
     what: 'Lightroom’s Print: grids, picture packages, borders, captions, plate, cut guides',
     tool: 'print_photos',
     names: [

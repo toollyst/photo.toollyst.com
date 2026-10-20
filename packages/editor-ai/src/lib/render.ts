@@ -2,12 +2,14 @@ import type { CheckDeps, RenderDeps } from '@photo/director-tools';
 import {
   downloadPhotos,
   downloadPrint,
+  downloadSlideshow,
   exportedFile,
   exportPhotos,
   printPhotos,
   proofStep,
   renderDocument,
   renderSteps,
+  slideshowPhotos,
   usePhotoStore,
 } from '@photo/editor';
 
@@ -167,6 +169,27 @@ export const printPhotosForAgent: RenderDeps['printPhotos'] = async (
     data: await base64Of(made.blob),
     bytes: made.blob.size,
     pages: made.pages,
+  };
+};
+
+/** Photos made into a slideshow, as Slideshow makes it, for an agent; saved for the person too with `save`. */
+export const slideshowPhotosForAgent: RenderDeps['slideshowPhotos'] = async (
+  _context,
+  photoIds,
+  settings,
+  save,
+) => {
+  const made = save
+    ? await downloadSlideshow(photoIds, settings)
+    : await slideshowPhotos(photoIds, settings);
+  if (!made) throw new Error('The slideshow could not be made.');
+  return {
+    name: made.name,
+    mimeType: made.blob.type || 'application/octet-stream',
+    data: await base64Of(made.blob),
+    bytes: made.blob.size,
+    slides: made.slides,
+    seconds: made.seconds,
   };
 };
 

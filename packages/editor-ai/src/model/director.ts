@@ -65,6 +65,7 @@ import {
   pixelsForAgent,
   printPhotosForAgent,
   renderForAgent,
+  slideshowPhotosForAgent,
 } from '../lib/render';
 import { workerSandbox } from '../lib/sandbox';
 import { currentAgent, useAgents } from './agents';
@@ -400,6 +401,7 @@ export function windowDirector(): DirectorServer {
         exportFile: exportForAgent,
         exportPhotos: exportPhotosForAgent,
         printPhotos: printPhotosForAgent,
+        slideshowPhotos: slideshowPhotosForAgent,
         exportPresets,
         saveExportPreset,
         removeExportPreset,

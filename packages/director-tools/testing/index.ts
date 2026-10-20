@@ -24,10 +24,13 @@ import {
   type PrintSettings,
   placedItems,
   printPages,
+  type SlideshowSettings,
   type Snapshot,
   type SyncPart,
   setArtboards,
   settle,
+  slideshowLength,
+  slideshowSlides,
 } from '@photo/doc';
 import type { AreaJob, Person, TraceJob, TraceSettings } from '@photo/engine';
 import {
@@ -139,6 +142,12 @@ export type MemoryWindow = DocumentDeps &
       settings: PrintSettings;
       save: boolean;
     }[];
+    /** Every slideshow, in order. */
+    slideshowsWith: {
+      photoIds: string[];
+      settings: SlideshowSettings;
+      save: boolean;
+    }[];
     /** The person's export presets. */
     presets: ExportPreset[];
     /** Every bake drawn, in order. */
@@ -207,6 +216,7 @@ export function createMemoryWindow(
     exported: [],
     exportedWith: [],
     printedWith: [],
+    slideshowsWith: [],
     presets: [],
     baked: [],
     areas: [],
@@ -611,6 +621,26 @@ export function createMemoryWindow(
         data: '/9j/4AAQ',
         bytes: 6 * files.length,
         files,
+      };
+    },
+    async slideshowPhotos(_context, photoIds, settings, save) {
+      window.slideshowsWith.push({ photoIds, settings, save });
+      const slides = slideshowSlides(
+        settings,
+        photoIds.map((id) => ({
+          id,
+          size: { width: 100, height: 75 },
+          facts: { name: id, width: 100, height: 75, today: '2026-10-20' },
+        })),
+      ).length;
+      const pdf = settings.format === 'pdf';
+      return {
+        name: pdf ? 'Slideshow.pdf' : 'Slideshow.mp4',
+        mimeType: pdf ? 'application/pdf' : 'video/mp4',
+        data: 'AAAA',
+        bytes: 3,
+        slides,
+        seconds: slideshowLength(settings, slides),
       };
     },
     async printPhotos(_context, photoIds, settings, save) {

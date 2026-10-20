@@ -199,6 +199,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'export-all': 'export',
   'export-photos': 'export_photos',
   print: 'print_photos',
+  slideshow: 'slideshow_photos',
   'graphic-style': 'swatches',
   'make-pattern': 'swatches',
   pencil: 'paint',
