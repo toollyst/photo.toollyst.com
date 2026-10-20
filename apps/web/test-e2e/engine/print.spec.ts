@@ -203,10 +203,13 @@ test('makes a book: a cover with its title over the first photo, then layouts in
   const picture = await decode(page, cover, [
     [0.02, 0.02],
     // Over the band the title is in, its lower part.
-    ...Array.from({ length: 400 }, (_, i): Point => [
-      0.3 + (i % 40) * 0.01,
-      0.62 + Math.floor(i / 40) * 0.02,
-    ]),
+    ...Array.from(
+      { length: 400 },
+      (_, i): Point => [
+        0.3 + (i % 40) * 0.01,
+        0.62 + Math.floor(i / 40) * 0.02,
+      ],
+    ),
   ]);
   expect([picture.width, picture.height]).toEqual([200, 200]);
   const [corner, ...letters] = picture.pixels;
