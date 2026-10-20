@@ -2,7 +2,7 @@ import type { FreeformPoint } from './freeform-gradient';
 import { PATTERNS, type PatternName } from './pattern';
 import {
   type PatternTiling,
-  patternArtId,
+  patternArtOf,
   patternTilingOf,
 } from './pattern-tiling';
 
@@ -251,8 +251,9 @@ export type FillProps = {
   fillPatternBackground?: string;
   fillPatternSize?: number;
   fillPatternAngle?: number;
-  /** A pattern of artwork's: the layer, its tile type, brick offset and the space between. */
+  /** A pattern of artwork's: the layer (or the picture), its tile type, brick offset and the space between. */
   fillPatternArt?: string;
+  fillPatternImage?: string;
   fillPatternTile?: string;
   fillPatternOffset?: string;
   fillPatternGapX?: number;
@@ -289,7 +290,7 @@ export function fillOf(
 ): Fill {
   if (props.fillStyle === 'pattern') {
     const name = PATTERNS.find((each) => each === props.fillPattern) ?? 'dots';
-    const art = patternArtId(props);
+    const art = patternArtOf(props);
     return {
       type: 'pattern',
       name,

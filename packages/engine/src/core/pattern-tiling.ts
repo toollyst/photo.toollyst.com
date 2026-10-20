@@ -110,6 +110,25 @@ export function patternArtId(values: Record<string, unknown>): string | null {
   return typeof id === 'string' && id ? id : null;
 }
 
+/** The picture (an asset, by id) a fill repeats as its pattern (`fillPatternImage`); none when its pattern is not a picture. */
+export function patternPictureId(
+  values: Record<string, unknown>,
+): string | null {
+  if (values.fillStyle !== 'pattern' || values.fillPattern !== 'image')
+    return null;
+  const id = values.fillPatternImage;
+  return typeof id === 'string' && id ? id : null;
+}
+
+/** How a fill's picture is named among the artwork a layer draws: apart from layer ids. */
+export const pictureArt = (assetId: string) => `picture:${assetId}`;
+
+/** The artwork a fill repeats, by its name among a layer's artwork: a layer's id, or a picture's. */
+export function patternArtOf(values: Record<string, unknown>): string | null {
+  const picture = patternPictureId(values);
+  return picture ? pictureArt(picture) : patternArtId(values);
+}
+
 /** How a fill of artwork repeats it, from its values. */
 export function patternTilingOf(
   values: Record<string, unknown>,

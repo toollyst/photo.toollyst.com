@@ -11,7 +11,7 @@ import { PATTERN_OPTIONS } from './pattern/spec';
  * a pattern of artwork (Object › Pattern › Make): another layer, drawn as
  * it is (usually hidden, the swatch's art), repeated by a tile type
  * (`core/pattern-tiling.ts`); change that layer and every fill with it
- * changes.
+ * changes. Or a picture (an asset), repeated the same ways.
  */
 
 type Values = Record<string, unknown>;
@@ -33,16 +33,28 @@ export function patternFillProps(
   shows: (values: Values) => boolean = () => true,
 ) {
   const visible = (values: Values) => shows(values) && patterned(values);
+  // Artwork and a picture repeat the same ways.
   const ofArt = (values: Values) =>
-    visible(values) && values.fillPattern === 'art';
+    visible(values) &&
+    (values.fillPattern === 'art' || values.fillPattern === 'image');
   const bricks = (values: Values) =>
     ofArt(values) && String(values.fillPatternTile).startsWith('brick');
   return {
     fillPattern: prop.select({
       label: 'Pattern',
       default: 'dots',
-      options: [...PATTERN_OPTIONS, { value: 'art', label: 'Artwork' }],
+      options: [
+        ...PATTERN_OPTIONS,
+        { value: 'art', label: 'Artwork' },
+        { value: 'image', label: 'Picture' },
+      ],
       visible,
+    }),
+    fillPatternImage: prop.asset({
+      label: 'Pattern picture',
+      hint: 'The picture the pattern repeats, kept with the photo; one repeat is the pattern size wide.',
+      default: '',
+      visible: () => false,
     }),
     fillPatternArt: prop.text({
       label: 'Pattern artwork',

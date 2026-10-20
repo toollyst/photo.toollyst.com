@@ -2050,6 +2050,9 @@ export const engine: Messages = {
   'Pattern angle': '패턴 각도',
   Artwork: '아트워크',
   'Pattern artwork': '패턴 아트워크',
+  'Pattern picture': '패턴 그림',
+  'The picture the pattern repeats, kept with the photo; one repeat is the pattern size wide.':
+    '패턴이 반복하는 그림으로, 사진과 함께 둡니다. 한 번 반복하는 폭이 패턴 크기입니다.',
   'The stepId or layer id of the layer the pattern repeats. Change that layer and every fill made of it changes.':
     '패턴이 반복하는 레이어의 stepId나 레이어 id입니다. 그 레이어를 바꾸면 그것으로 만든 모든 칠이 바뀝니다.',
   'Tile type': '타일 유형',

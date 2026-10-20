@@ -22,7 +22,11 @@ import {
   patternTiles,
   scatterCopies,
 } from '../core/path-brushes';
-import { patternArtId } from '../core/pattern-tiling';
+import {
+  patternArtId,
+  patternPictureId,
+  pictureArt,
+} from '../core/pattern-tiling';
 import type { Rect } from '../core/types';
 import {
   bendPath,
@@ -442,14 +446,30 @@ export function threeDArtId(values: Values): string | null {
 
 /**
  * The layers a layer draws as artwork (`artIds`), found once each (`find`,
- * by id): what drawing it takes.
+ * by id), and its fill's pattern picture (`picture`, by asset id): what
+ * drawing it takes.
  */
 export async function brushArtOf(
   values: Values,
   find: (id: string) => Promise<BrushArt | null>,
+  picture?: (assetId: string) => Promise<ImageBitmap | null>,
 ): Promise<BrushArtLookup> {
   const found = new Map<string, BrushArt | null>();
   for (const id of artIds(values)) found.set(id, await find(id));
+  // A fill's pattern of a picture: the picture whole, its own size.
+  const asset = patternPictureId(values);
+  if (asset && picture) {
+    const pixels = await picture(asset);
+    found.set(
+      pictureArt(asset),
+      pixels
+        ? {
+            bounds: { x: 0, y: 0, width: pixels.width, height: pixels.height },
+            picture: pixels,
+          }
+        : null,
+    );
+  }
   return (id) => found.get(id) ?? null;
 }
 

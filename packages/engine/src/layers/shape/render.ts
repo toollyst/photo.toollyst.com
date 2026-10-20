@@ -14,7 +14,7 @@ export const renderShape: LayerRenderer<typeof shape.props> = async (
 ) => {
   const [canvas, ctx] = createCanvas(input.width, input.height);
   placeContext(ctx, props.placement, input);
-  const art = await brushArtOf(props, context.art);
+  const art = await brushArtOf(props, context.art, context.asset);
   paintMarks(ctx, shapeVector.draw(props, input, undefined, art).marks);
   return canvas;
 };
