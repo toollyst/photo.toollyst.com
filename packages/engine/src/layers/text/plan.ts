@@ -4,6 +4,7 @@ import { walkPath } from '../../core/path-walk';
 import type { Rect, Size, WarpMesh } from '../../core/types';
 import type { PathData } from '../../core/vector-path';
 import { type WarpMap, type WarpStyle, warpMap } from '../../core/warp-styles';
+import type { WrapObject } from '../../schema';
 import { flowFrames, flowSlots, inFirstFrame, isFlowed } from './flow';
 import {
   BOX_PAD,
@@ -30,6 +31,7 @@ import {
   richText,
   styleMeasures,
 } from './rich';
+import { wrapShapes } from './wrap';
 
 /*
  * Where text goes, as the worker draws it: the one layout both the drawing
@@ -786,6 +788,9 @@ function planFlowed(
     frames,
     Array.isArray(props.areaPath) ? (props.areaPath as never) : [],
     { pitch: px * lineHeightOf(props as Style), pad, least: px },
+    Array.isArray(props.wrapAround)
+      ? wrapShapes(props.wrapAround as WrapObject[], image)
+      : [],
   );
   const align = 'left';
   const baseline = (style: number, size: number) =>

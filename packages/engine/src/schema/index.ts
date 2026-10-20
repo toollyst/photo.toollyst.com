@@ -242,6 +242,27 @@ export type PlacementsProp = Base<Placement[]> & {
   max: number;
 };
 
+/**
+ * A layer text wraps around (Illustrator's Text Wrap): its kind and values
+ * as it draws, and how far off (`offset`, % of the picture's shorter side)
+ * or inside it (`invert`) the text keeps.
+ */
+export type WrapObject = {
+  kind: string;
+  props: Record<string, unknown>;
+  offset: number;
+  invert: boolean;
+};
+
+/**
+ * The layers text wraps around: never set by hand, the document fills it
+ * as the layers above the text are (`doc`'s jobs).
+ */
+export type WrapsProp = Base<WrapObject[]> & {
+  type: 'wraps';
+  max: number;
+};
+
 export type TextProp = Base<string> & {
   type: 'text';
   multiline?: boolean;
@@ -278,7 +299,8 @@ export type PropSpec =
   | AreaProp
   | LandmarksProp
   | ArtboardsProp
-  | PlacementsProp;
+  | PlacementsProp
+  | WrapsProp;
 
 export type PropSchema = Record<string, PropSpec>;
 
@@ -338,7 +360,9 @@ export type ValueOf<P extends PropSpec> = P extends NumberProp
                                                       ? Artboard[]
                                                       : P extends PlacementsProp
                                                         ? Placement[]
-                                                        : never;
+                                                        : P extends WrapsProp
+                                                          ? WrapObject[]
+                                                          : never;
 
 export type PropsOf<S extends PropSchema> = { [K in keyof S]: ValueOf<S[K]> };
 
@@ -446,6 +470,10 @@ export const prop = {
   }),
   placements: (spec: Omit<PlacementsProp, 'type'>): PlacementsProp => ({
     type: 'placements',
+    ...spec,
+  }),
+  wraps: (spec: Omit<WrapsProp, 'type'>): WrapsProp => ({
+    type: 'wraps',
     ...spec,
   }),
 };
@@ -619,6 +647,27 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
             )
             .slice(0, spec.max)
             .map((each) => clampPlacement(each as Placement))
+        : spec.default;
+    case 'wraps':
+      return Array.isArray(value)
+        ? value
+            .filter(
+              (each): each is WrapObject =>
+                typeof each === 'object' &&
+                each !== null &&
+                typeof each.kind === 'string' &&
+                typeof each.props === 'object' &&
+                each.props !== null,
+            )
+            .slice(0, spec.max)
+            .map((each) => ({
+              kind: each.kind,
+              props: each.props,
+              offset: Number.isFinite(each.offset)
+                ? clamp(each.offset, 0, 50)
+                : 0,
+              invert: each.invert === true,
+            }))
         : spec.default;
   }
 }

@@ -3,13 +3,16 @@ import { type Polyline, polylineOf } from '../../core/path-walk';
 import type { Placement, Size } from '../../core/types';
 import type { PathData } from '../../core/vector-path';
 import { isOnPath, isVertical } from './layout';
+import { inFrame, type WrapShape } from './wrap';
 
 /*
  * Illustrator's area type and threaded text: wrapped text whose lines run
  * inside a shape of its own (`areaPath`, in its box) rather than its whole
  * box, and on into more boxes (`frames`) when the first is full. Each line
  * gets a slot: where it starts, how long it may be and how far down,
- * in one of the frames. Pure geometry; the plan lays the letters in.
+ * in one of the frames. Layers with Text wrap on above it (`wrapAround`)
+ * take their part of each line away, so a line may go on beyond them, as
+ * Illustrator flows it. Pure geometry; the plan lays the letters in.
  */
 
 /** A frame text runs in, as the plan sets its text: around (cx, cy), turned by `angle`. */
@@ -40,7 +43,7 @@ const framesOf = (value: unknown): Placement[] =>
 
 /**
  * Whether text flows: wrapped in a box of its own, horizontal, in a shape
- * of its own or on into more boxes.
+ * of its own, on into more boxes, or around layers that wrap it.
  */
 export const isFlowed = (props: Record<string, unknown>) =>
   props.repeat !== true &&
@@ -48,7 +51,9 @@ export const isFlowed = (props: Record<string, unknown>) =>
   props.fit === 'wrap' &&
   !isOnPath(props) &&
   !isVertical(props) &&
-  (pathOf(props.areaPath).length > 0 || framesOf(props.frames).length > 0);
+  (pathOf(props.areaPath).length > 0 ||
+    framesOf(props.frames).length > 0 ||
+    (Array.isArray(props.wrapAround) && props.wrapAround.length > 0));
 
 /** The frames text flows through in `image`: its own box, then the rest in order. */
 export function flowFrames(
@@ -95,38 +100,136 @@ function overlap(a: [number, number][], b: [number, number][]) {
 }
 
 /**
- * The widest stretch inside `outlines` all the way down a line from `top`
- * to `bottom`, `pad` in from its ends; null when there is none.
+ * The stretches inside `outlines` all the way down a line from `top` to
+ * `bottom`, `pad` in from their ends, left to right.
  */
+export function spansInside(
+  outlines: Polyline[],
+  top: number,
+  bottom: number,
+  pad = 0,
+): [number, number][] {
+  const nudge = (bottom - top) * 1e-3;
+  const heights = [top + nudge, (top + bottom) / 2, bottom - nudge];
+  let room = insideAt(outlines, heights[0]);
+  for (const y of heights.slice(1)) room = overlap(room, insideAt(outlines, y));
+  return room.flatMap(([left, right]): [number, number][] =>
+    right - pad > left + pad ? [[left + pad, right - pad]] : [],
+  );
+}
+
+/** The widest of `spansInside`; null when there is none. */
 export function spanInside(
   outlines: Polyline[],
   top: number,
   bottom: number,
   pad = 0,
 ): [number, number] | null {
-  const nudge = (bottom - top) * 1e-3;
-  const heights = [top + nudge, (top + bottom) / 2, bottom - nudge];
-  let room = insideAt(outlines, heights[0]);
-  for (const y of heights.slice(1)) room = overlap(room, insideAt(outlines, y));
   let best: [number, number] | null = null;
-  for (const [left, right] of room) {
-    const inner: [number, number] = [left + pad, right - pad];
-    if (inner[1] <= inner[0]) continue;
-    if (!best || inner[1] - inner[0] > best[1] - best[0]) best = inner;
+  for (const span of spansInside(outlines, top, bottom, pad)) {
+    if (!best || span[1] - span[0] > best[1] - best[0]) best = span;
   }
   return best;
+}
+
+/** Stretches joined where they meet or overlap, left to right. */
+function merged(spans: [number, number][]): [number, number][] {
+  const sorted = [...spans].sort((a, b) => a[0] - b[0]);
+  const out: [number, number][] = [];
+  for (const [left, right] of sorted) {
+    const last = out[out.length - 1];
+    if (last && left <= last[1]) last[1] = Math.max(last[1], right);
+    else out.push([left, right]);
+  }
+  return out;
+}
+
+/**
+ * Across which stretches `outlines` reach anywhere between heights `top`
+ * and `bottom`: their edges within, and what they hold at either height.
+ */
+export function reachAcross(
+  outlines: Polyline[],
+  top: number,
+  bottom: number,
+): [number, number][] {
+  const spans: [number, number][] = [];
+  for (const { xs, ys } of outlines) {
+    for (let i = 0; i < xs.length - 1; i++) {
+      const [x0, y0, x1, y1] = [xs[i], ys[i], xs[i + 1], ys[i + 1]];
+      if (Math.max(y0, y1) < top || Math.min(y0, y1) > bottom) continue;
+      if (y0 === y1) {
+        spans.push([Math.min(x0, x1), Math.max(x0, x1)]);
+        continue;
+      }
+      const a = (top - y0) / (y1 - y0);
+      const b = (bottom - y0) / (y1 - y0);
+      const t0 = Math.max(0, Math.min(a, b));
+      const t1 = Math.min(1, Math.max(a, b));
+      const xa = x0 + t0 * (x1 - x0);
+      const xb = x0 + t1 * (x1 - x0);
+      spans.push([Math.min(xa, xb), Math.max(xa, xb)]);
+    }
+  }
+  spans.push(...insideAt(outlines, top), ...insideAt(outlines, bottom));
+  return merged(spans);
+}
+
+/** `spans` with `cut` taken out. */
+function without(
+  spans: [number, number][],
+  cut: [number, number][],
+): [number, number][] {
+  let left = spans;
+  for (const [c0, c1] of cut) {
+    left = left.flatMap(([s0, s1]): [number, number][] => {
+      if (c1 <= s0 || c0 >= s1) return [[s0, s1]];
+      return [
+        ...(c0 > s0 ? [[s0, c0] as [number, number]] : []),
+        ...(c1 < s1 ? [[c1, s1] as [number, number]] : []),
+      ];
+    });
+  }
+  return left;
+}
+
+/**
+ * What of a line from `top` to `bottom` the layers wrapping the text
+ * leave: around them, `offset` off; or only inside them.
+ */
+function wrapped(
+  spans: [number, number][],
+  wraps: readonly WrapShape[],
+  top: number,
+  bottom: number,
+): [number, number][] {
+  let left = spans;
+  for (const { lines, offset, invert } of wraps) {
+    if (invert) {
+      left = overlap(left, spansInside(lines, top, bottom, offset));
+    } else {
+      const cut = reachAcross(lines, top - offset, bottom + offset).map(
+        ([c0, c1]): [number, number] => [c0 - offset, c1 + offset],
+      );
+      left = without(left, cut);
+    }
+  }
+  return left;
 }
 
 /**
  * The slots lines flow into, top to bottom in each frame and frame after
  * frame: `pitch` apart, `pad` in from the frame's edges; in the first
- * frame, inside `area` (0–1 of its box) when there is one. A line too
- * short for `least` is passed over.
+ * frame, inside `area` (0–1 of its box) when there is one; around the
+ * layers wrapping the text (`wraps`, on the picture), a line in as many
+ * parts as they leave, left to right. A part too short for `least` is
+ * passed over.
  */
 export function flowSlots(
   frames: readonly FlowFrame[],
   area: PathData,
   { pitch, pad, least }: { pitch: number; pad: number; least: number },
+  wraps: readonly WrapShape[] = [],
 ): FlowSlot[] {
   const slots: FlowSlot[] = [];
   if (!(pitch > 0)) return slots;
@@ -142,16 +245,26 @@ export function flowSlots(
             return line ? [line] : [];
           })
         : null;
+    const around = wraps.length ? inFrame(wraps, frame) : [];
     for (
       let top = -height / 2 + pad;
       top + pitch <= height / 2 - pad + 1e-6 && slots.length < MAX_SLOTS;
       top += pitch
     ) {
-      const span = outlines
-        ? spanInside(outlines, top, top + pitch, pad)
-        : ([-width / 2 + pad, width / 2 - pad] as [number, number]);
-      if (!span || span[1] - span[0] < least) continue;
-      slots.push({ frame: index, x: span[0], top, width: span[1] - span[0] });
+      const room = outlines
+        ? around.length
+          ? spansInside(outlines, top, top + pitch, pad)
+          : [spanInside(outlines, top, top + pitch, pad)].filter(
+              (span): span is [number, number] => span !== null,
+            )
+        : [[-width / 2 + pad, width / 2 - pad] as [number, number]];
+      const spans = around.length
+        ? wrapped(room, around, top, top + pitch)
+        : room;
+      for (const [left, right] of spans) {
+        if (right - left < least) continue;
+        slots.push({ frame: index, x: left, top, width: right - left });
+      }
     }
   });
   return slots;

@@ -4,6 +4,7 @@ import { type PropSchema, type PropsOf, prop } from '../schema';
 import type { BrushArt } from './brushes';
 import { MASK_PROPS } from './mask';
 import type { LayerOutline, VectorLayer } from './vector';
+import { WRAP_PROPS } from './wrap-props';
 
 /**
  * - `pixel` changes pixels in place. Opacity and blend mode come for free.
@@ -145,10 +146,15 @@ export function layerSchema(spec: LayerSpec): PropSchema {
         blend: { ...COMMON_PIXEL_PROPS.blend, default: spec.blendDefault },
       }
     : COMMON_PIXEL_PROPS;
+  const wrap = isWrapping(spec) ? WRAP_PROPS : {};
   return isMaskable(spec)
-    ? { ...spec.props, ...common, ...MASK_PROPS }
-    : { ...spec.props, ...common };
+    ? { ...spec.props, ...common, ...MASK_PROPS, ...wrap }
+    : { ...spec.props, ...common, ...wrap };
 }
+
+/** Whether text can wrap around a layer: one with content, in a box. */
+export const isWrapping = (spec: LayerSpec) =>
+  spec.content === true && spec.props.placement?.type === 'transform';
 
 /* Worker side */
 

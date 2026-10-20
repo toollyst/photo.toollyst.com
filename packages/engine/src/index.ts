@@ -515,6 +515,7 @@ export {
   BLEND_MODES,
   COMMON_PIXEL_PROPS,
   isMaskable,
+  isWrapping,
   type LayerRole,
   type LayerSpec,
   layerSchema,
@@ -549,6 +550,7 @@ export {
 } from './layers/live-paint/graph';
 export { NO_LUT } from './layers/lut/spec';
 export { MASK_PROPS, MODEL_MASKS, PICTURE_MASKS } from './layers/mask';
+export { WRAP_PROPS } from './layers/wrap-props';
 export { MIXER_BANDS } from './layers/mixer/spec';
 export {
   ANCHOR_OPTIONS,
@@ -694,6 +696,7 @@ export {
   type StrokesProp,
   type TextProp,
   type TransformProp,
+  type WrapObject,
 } from './schema';
 export { CALC_BLENDS, type CalcBlend } from './selection/calculations';
 export {

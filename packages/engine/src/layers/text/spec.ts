@@ -286,6 +286,13 @@ export const text = defineLayer({
       max: MAX_TEXT_FRAMES,
       visible: flowing,
     }),
+    wrapAround: prop.wraps({
+      label: 'Wrapped around',
+      hint: 'The layers above with Text wrap on, as the document finds them.',
+      default: [],
+      max: 50,
+      visible: () => false,
+    }),
     pathStart: prop.number({
       label: 'Start on path',
       hint: 'Where along the path the text begins.',

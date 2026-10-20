@@ -1661,6 +1661,17 @@ export const engine: Messages = {
   'Highlight opacity': '하이라이트 불투명도',
   'Shade color': '그늘 색',
   'Shade opacity': '그늘 불투명도',
+  'Text wrap': '텍스트 감싸기',
+  'Area text under this layer flows around it (Illustrator’s Text Wrap).':
+    '이 레이어 아래의 영역 텍스트가 이것을 돌아 흐릅니다(일러스트레이터의 텍스트 감싸기).',
+  'Wrap offset': '감싸기 간격',
+  'How far the text keeps from it, as % of the photo’s shorter side.':
+    '텍스트가 이것과 떨어지는 거리입니다. 사진의 짧은 변에 대한 %입니다.',
+  'Wrap inside': '안쪽으로 감싸기',
+  'The text flows inside it instead.': '텍스트가 대신 이것 안으로 흐릅니다.',
+  'Wrapped around': '감싼 레이어',
+  'The layers above with Text wrap on, as the document finds them.':
+    '텍스트 감싸기를 켠 위의 레이어로, 문서가 찾습니다.',
   'Fill opacity': '칠 불투명도',
   'How much of what is on this layer shows, its effects left as they are (Photoshop’s Fill).':
     '이 레이어에 있는 것이 얼마나 보이는지입니다. 효과는 그대로 둡니다(포토샵의 칠).',

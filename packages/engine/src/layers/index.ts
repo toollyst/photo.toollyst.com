@@ -88,6 +88,7 @@ import { stack } from './stack/spec';
 import { stylize } from './stylize/spec';
 import { symbols } from './symbols/spec';
 import { text } from './text/spec';
+import { findLayerSpecsWith } from './text/wrap';
 import { threshold } from './threshold/spec';
 import { tone } from './tone/spec';
 import { transform } from './transform/spec';
@@ -202,6 +203,9 @@ const byKind: Record<string, LayerSpec> = layerSpecs;
 
 export const getLayerSpec = (kind: string): LayerSpec | undefined =>
   Object.hasOwn(byKind, kind) ? byKind[kind] : undefined;
+
+// Text wraps around layers of any kind.
+findLayerSpecsWith(getLayerSpec);
 
 /** Capabilities a spec declares as a flag (see `LayerSpec`). */
 export type LayerFlag = 'picture' | 'content' | 'retouch';

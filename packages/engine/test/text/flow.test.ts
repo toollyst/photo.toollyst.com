@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { polylineOf } from '../../src/core/path-walk';
+// The layers' index hands the wrap its kinds.
+import '../../src/layers';
 import { flowSlots, spanInside } from '../../src/layers/text/flow';
 import { type Measurer, planText } from '../../src/layers/text/plan';
 
@@ -96,6 +98,90 @@ describe('flowSlots', () => {
       least: 50,
     });
     expect(plain.map((slot) => slot.frame)).toEqual([0, 0, 0, 0, 1, 1, 1, 1]);
+  });
+});
+
+describe('text wrap', () => {
+  const frame = { cx: 0, cy: 0, width: 800, height: 250, angle: 0 };
+  const square = (half: number, tall: number) => {
+    const line = polylineOf(
+      {
+        closed: true,
+        points: [
+          { x: -half, y: -tall },
+          { x: half, y: -tall },
+          { x: half, y: tall },
+          { x: -half, y: tall },
+        ],
+      },
+      (p) => p,
+    );
+    if (!line) throw new Error('no outline');
+    return line;
+  };
+
+  it('takes a wrapping layer out of each line it reaches, the line going on beyond it', () => {
+    const slots = flowSlots([frame], [], { pitch: 60, pad: 0, least: 50 }, [
+      { lines: [square(100, 50)], offset: 10, invert: false },
+    ]);
+    // Above it a whole line; then each line in two, 10 px off its sides.
+    expect(slots.map((slot) => [slot.x, slot.width])).toEqual([
+      [-400, 800],
+      [-400, 290],
+      [110, 290],
+      [-400, 290],
+      [110, 290],
+      [-400, 290],
+      [110, 290],
+    ]);
+    // Inside it instead, 10 px in.
+    const inside = flowSlots([frame], [], { pitch: 60, pad: 0, least: 50 }, [
+      { lines: [square(100, 130)], offset: 10, invert: true },
+    ]);
+    expect(inside.length).toBe(4);
+    for (const slot of inside) {
+      expect(slot.x).toBeCloseTo(-90);
+      expect(slot.width).toBeCloseTo(180);
+    }
+  });
+
+  it('flows text around a shape above it', () => {
+    const made = planText(
+      text({
+        text: WORDS,
+        wrapAround: [
+          {
+            kind: 'shape',
+            props: {
+              shape: 'ellipse',
+              placement: {
+                x: 0.4,
+                y: 0.2,
+                width: 0.2,
+                height: 0.3,
+                rotation: 0,
+              },
+            },
+            offset: 1,
+            invert: false,
+          },
+        ],
+      }),
+      IMAGE,
+      measure,
+    );
+    if (!made?.pieces) throw new Error('no pieces');
+    // The ellipse is ±100 px across the box's middle and ±75 down.
+    const middle = made.pieces.filter((piece) => {
+      const top = piece.y - 40;
+      return top < 20 && top + 60 > -20;
+    });
+    expect(middle.length).toBeGreaterThan(0);
+    for (const piece of middle) {
+      const width = (Array.from(piece.text).length * 50) / 2;
+      expect(piece.x + width <= -95 || piece.x >= 95).toBe(true);
+    }
+    expect(middle.some((piece) => piece.x >= 95)).toBe(true);
   });
 });
 
