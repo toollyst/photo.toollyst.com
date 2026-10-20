@@ -68,10 +68,11 @@ describe('syncing chosen settings', () => {
     const edit = syncSettings(target, source, ['tone'], 'beach.jpg');
     expect(edit?.label).toBe('Sync settings from beach.jpg');
     const synced = after(target, edit);
-    // Levels went (the source has none), Tone and Adjust came, the shape stays on top.
+    // Levels went (the source has none), Adjust and Tone came in the
+    // source's order, the shape stays on top.
     expect(tools(synced)).toEqual([
-      'layer:tone',
       'layer:adjust',
+      'layer:tone',
       'layer:board',
       'layer:shape',
     ]);
@@ -85,6 +86,40 @@ describe('syncing chosen settings', () => {
     expect(own(synced, 'layer:tone')?.id).not.toBe(
       own(source, 'layer:tone')?.id,
     );
+  });
+
+  it('puts what it adds in the source’s order, round what the target has', () => {
+    let source = add(EMPTY, 'layer:adjust', { values: { contrast: -10 } });
+    source = add(source, 'layer:tone', { values: { shadows: 20 } });
+    source = add(source, 'layer:mixer', { values: { greenSaturation: -30 } });
+    source = add(source, 'layer:vignette');
+    source = add(source, 'layer:grain');
+    const parts = ['tone', 'color', 'effects'] as const;
+    // Onto nothing: as the source has them, Adjust first (Lightroom's Basic
+    // under everything), not after the grain.
+    const fresh = after(EMPTY, syncSettings(EMPTY, source, parts, 'a'));
+    expect(tools(fresh)).toEqual([
+      'layer:adjust',
+      'layer:tone',
+      'layer:mixer',
+      'layer:vignette',
+      'layer:grain',
+    ]);
+    // Onto a photo with its own vignette and a shape on a layer: the vignette
+    // replaced where it is, the rest round it as in the source, the shape on top.
+    let target = add(EMPTY, 'layer:vignette', { values: { amount: 80 } });
+    target = add(target, 'layer:shape');
+    const synced = after(target, syncSettings(target, source, parts, 'a'));
+    expect(tools(synced)).toEqual([
+      'layer:adjust',
+      'layer:tone',
+      'layer:mixer',
+      'layer:vignette',
+      'layer:grain',
+      'layer:board',
+      'layer:shape',
+    ]);
+    expect(own(synced, 'layer:vignette')?.id).toBe(target.steps[0].id);
   });
 
   it('never the crop unless asked', () => {

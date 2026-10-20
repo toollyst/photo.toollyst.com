@@ -155,10 +155,10 @@ const copyOf = (step: Step): Step => ({
 /**
  * The target with the source's settings of the parts chosen, as one edit
  * (one undo). The target's own steps of those parts are replaced in place
- * (one for one, in order), the rest of the source's go where its own
- * settings end (under its layers), and any the source has none of go. A
- * split layer (Adjust) gets only the chosen part's values. Null when
- * nothing changes.
+ * (one for one, in order), the rest of the source's go in where they stand
+ * in the source (after the step its previous one became, or else under its
+ * layers), and any the source has none of go. A split layer (Adjust) gets
+ * only the chosen part's values. Null when nothing changes.
  */
 export function syncSettings(
   target: PhotoDocument,
@@ -192,6 +192,9 @@ export function syncSettings(
     const at = steps.findIndex((step) => step.groupId);
     return at < 0 ? steps.length : at;
   };
+  // Each source step the target has now, and the ones it is to get.
+  const mapped = new Map<string, string>();
+  const added: { from: string; step: Step }[] = [];
 
   for (const part of SYNC_PARTS) {
     if (!chosen.has(part) || part === 'layers') continue;
@@ -204,28 +207,26 @@ export function syncSettings(
     for (const step of ours) {
       byKind.set(step.toolId, [...(byKind.get(step.toolId) ?? []), step]);
     }
-    const added: Step[] = [];
     const replaced = new Set<string>();
     for (const step of theirs) {
       const same = byKind.get(step.toolId)?.shift();
       const copy = copyOf(step);
       if (same) {
         replaced.add(same.id);
+        mapped.set(step.id, same.id);
         steps = steps.map((each) =>
           each.id === same.id
             ? { ...copy, id: same.id, ...(same.locked ? { locked: true } : {}) }
             : each,
         );
       } else {
-        added.push(copy);
+        added.push({ from: step.id, step: copy });
       }
     }
     const gone = new Set(
       ours.filter((step) => !replaced.has(step.id)).map((step) => step.id),
     );
     steps = steps.filter((step) => !gone.has(step.id));
-    const at = end();
-    steps = [...steps.slice(0, at), ...added, ...steps.slice(at)];
   }
 
   // Split layers: only the chosen parts' values.
@@ -246,24 +247,46 @@ export function syncSettings(
       props.map((prop) => [prop, theirs?.values[prop] ?? defaults[prop]]),
     );
     if (ours) {
+      if (theirs) mapped.set(theirs.id, ours.id);
       steps = steps.map((step) =>
         step.id === ours.id
           ? { ...step, values: { ...step.values, ...values } }
           : step,
       );
     } else if (theirs) {
-      const at = end();
-      steps = [
-        ...steps.slice(0, at),
-        {
+      added.push({
+        from: theirs.id,
+        step: {
           id: crypto.randomUUID(),
           toolId,
           values: { ...defaults, ...values },
           enabled: theirs.enabled,
         },
-        ...steps.slice(at),
-      ];
+      });
     }
+  }
+
+  // What the target gets, in the source's order: after the step the one
+  // before it became, or before the one after it, or under the layers.
+  const order = new Map(source.steps.map((step, index) => [step.id, index]));
+  added.sort((a, b) => (order.get(a.from) ?? 0) - (order.get(b.from) ?? 0));
+  const own = source.steps.filter((step) => !step.groupId);
+  const placeOf = (from: string) => {
+    const index = own.findIndex((step) => step.id === from);
+    for (let i = index - 1; i >= 0; i--) {
+      const at = steps.findIndex((step) => step.id === mapped.get(own[i].id));
+      if (at >= 0) return at + 1;
+    }
+    for (let i = index + 1; i < own.length; i++) {
+      const at = steps.findIndex((step) => step.id === mapped.get(own[i].id));
+      if (at >= 0) return at;
+    }
+    return end();
+  };
+  for (const { from, step } of added) {
+    const at = placeOf(from);
+    steps = [...steps.slice(0, at), step, ...steps.slice(at)];
+    mapped.set(from, step.id);
   }
 
   if (
