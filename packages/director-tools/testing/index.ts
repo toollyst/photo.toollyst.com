@@ -21,7 +21,9 @@ import {
   NO_INFO,
   type PhotoDocument,
   type PhotoInfo,
+  type PrintSettings,
   placedItems,
+  printPages,
   type Snapshot,
   type SyncPart,
   setArtboards,
@@ -131,6 +133,12 @@ export type MemoryWindow = DocumentDeps &
       settings: ExportSettings;
       save: boolean;
     }[];
+    /** Every print, in order. */
+    printedWith: {
+      photoIds: string[];
+      settings: PrintSettings;
+      save: boolean;
+    }[];
     /** The person's export presets. */
     presets: ExportPreset[];
     /** Every bake drawn, in order. */
@@ -198,6 +206,7 @@ export function createMemoryWindow(
     canvases,
     exported: [],
     exportedWith: [],
+    printedWith: [],
     presets: [],
     baked: [],
     areas: [],
@@ -602,6 +611,31 @@ export function createMemoryWindow(
         data: '/9j/4AAQ',
         bytes: 6 * files.length,
         files,
+      };
+    },
+    async printPhotos(_context, photoIds, settings, save) {
+      window.printedWith.push({ photoIds, settings, save });
+      // Each photo 100 × 75, as the window's photos print.
+      const pages = printPages(
+        settings,
+        photoIds.map((id) => ({
+          id,
+          size: { width: 100, height: 75 },
+          facts: { name: id, width: 100, height: 75, today: '2026-10-20' },
+        })),
+      ).length;
+      if (!pages) throw new Error('No photo fits the page as set.');
+      const pdf = settings.format === 'pdf';
+      return {
+        name: pdf ? 'Print.pdf' : pages === 1 ? 'Print.jpg' : 'Print.zip',
+        mimeType: pdf
+          ? 'application/pdf'
+          : pages === 1
+            ? 'image/jpeg'
+            : 'application/zip',
+        data: 'JVBERi0=',
+        bytes: 5,
+        pages,
       };
     },
     exportPresets: () => [

@@ -198,6 +198,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'auto-sync': 'copy_to_all_photos',
   'export-all': 'export',
   'export-photos': 'export_photos',
+  print: 'print_photos',
   'graphic-style': 'swatches',
   pencil: 'paint',
   'spray-symbols': 'paint',

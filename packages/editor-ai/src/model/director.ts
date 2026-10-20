@@ -63,6 +63,7 @@ import {
   exportForAgent,
   exportPhotosForAgent,
   pixelsForAgent,
+  printPhotosForAgent,
   renderForAgent,
 } from '../lib/render';
 import { workerSandbox } from '../lib/sandbox';
@@ -398,6 +399,7 @@ export function windowDirector(): DirectorServer {
         maxSize: MAX_LOOK,
         exportFile: exportForAgent,
         exportPhotos: exportPhotosForAgent,
+        printPhotos: printPhotosForAgent,
         exportPresets,
         saveExportPreset,
         removeExportPreset,

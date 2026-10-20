@@ -566,6 +566,23 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Lightroom’s Print: grids, picture packages, borders, captions, plate, cut guides',
+    tool: 'print_photos',
+    names: [
+      'template',
+      '"cells"',
+      'repeat',
+      '"fill"',
+      'rotate',
+      'caption',
+      'plate',
+      'pageNumbers',
+      '"marks"',
+      '"glossy"',
+      '"pdf"',
+    ],
+  },
+  {
     what: 'Illustrator’s graphic styles: kept, applied, merged, redefined, unlinked',
     tool: 'swatches',
     names: ['"graphic"', '"unlink"', 'merge'],

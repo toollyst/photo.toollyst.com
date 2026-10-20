@@ -39,6 +39,7 @@ export type {
   ExportDeps,
   ExportedPhotoFile,
 } from './render/export-photos';
+export type { PrintDeps } from './render/print-photos';
 export {
   createRenderProvider,
   DEFAULT_SIZE,

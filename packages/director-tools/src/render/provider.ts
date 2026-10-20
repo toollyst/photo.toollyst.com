@@ -18,6 +18,7 @@ import { z } from 'zod';
 import type { PhotoAccess } from '../document/deps';
 import { PhotoId, photoOf, pictureAspectIn } from '../document/target';
 import { type ExportDeps, exportTools } from './export-photos';
+import { type PrintDeps, printTools } from './print-photos';
 
 /** A rendered photo, as an image the model can read. */
 export type RenderedPhoto = {
@@ -29,7 +30,8 @@ export type RenderedPhoto = {
 };
 
 export type RenderDeps = PhotoAccess &
-  ExportDeps & {
+  ExportDeps &
+  PrintDeps & {
     /**
      * Renders a photo's document (with what is proposed) with the window's
      * render worker, its longer side at most `longestSide` pixels.
@@ -306,5 +308,6 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
       },
     }),
     ...exportTools(deps),
+    ...printTools(deps),
   ],
 });

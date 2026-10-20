@@ -1,8 +1,10 @@
 import type { CheckDeps, RenderDeps } from '@photo/director-tools';
 import {
   downloadPhotos,
+  downloadPrint,
   exportedFile,
   exportPhotos,
+  printPhotos,
   proofStep,
   renderDocument,
   renderSteps,
@@ -145,6 +147,26 @@ export const exportForAgent: RenderDeps['exportFile'] = async (
     mimeType: blob.type || 'application/octet-stream',
     data: await base64Of(blob),
     bytes: blob.size,
+  };
+};
+
+/** Photos printed to a file, as Print makes it, for an agent; saved for the person too with `save`. */
+export const printPhotosForAgent: RenderDeps['printPhotos'] = async (
+  _context,
+  photoIds,
+  settings,
+  save,
+) => {
+  const made = save
+    ? await downloadPrint(photoIds, settings)
+    : await printPhotos(photoIds, settings);
+  if (!made) throw new Error('The photos could not be printed.');
+  return {
+    name: made.name,
+    mimeType: made.blob.type || 'application/octet-stream',
+    data: await base64Of(made.blob),
+    bytes: made.blob.size,
+    pages: made.pages,
   };
 };
 
