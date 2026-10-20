@@ -1,4 +1,10 @@
 export {
+  layersAt,
+  type SampleLayer,
+  type SampleLayerKind,
+} from './lib/layers';
+export { sampleMeta } from './lib/meta';
+export {
   checksOf,
   finalImage,
   sampleById,
@@ -7,4 +13,4 @@ export {
 } from './lib/sample';
 export { SAMPLES } from './model/samples';
 export type { Sample, SampleStep } from './model/types';
-export { SampleCard, sampleMeta } from './ui/sample-card';
+export { SampleCard } from './ui/sample-card';

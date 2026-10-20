@@ -103,7 +103,6 @@ export function SamplePage({
             {more.map((other) => (
               <li key={other.id} className="min-w-0">
                 <SampleCard
-                  t={t}
                   sample={other}
                   href={localePath(locale, samplePath(other))}
                 />
