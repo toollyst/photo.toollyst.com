@@ -1,6 +1,14 @@
-import { cubeFile, expect, photo, solidPhoto, test } from '../fixtures';
+import {
+  cubeFile,
+  expect,
+  photo,
+  solidPhoto,
+  stubCutoutModel,
+  test,
+} from '../fixtures';
 import {
   addLayer,
+  box,
   call,
   launch,
   newCanvas,
@@ -157,4 +165,47 @@ test('a picture an agent brings opens, and goes on another photo', async ({
 
   await call(page, 'close_photo', { photoId: logo });
   expect((await photos(page)).map((each) => each.photoId)).toEqual([beach]);
+});
+
+test('a look at a photo that shows another shows that one’s latest edit', async ({
+  page,
+}) => {
+  // A model that takes its time: the photo shown is still being worked on
+  // when the sheet that shows it is looked at.
+  await stubCutoutModel(page, { delay: 1500 });
+  await page.goto('/');
+  const shown = await newCanvas(page, 200, 200, '#ffffff', 'Shown');
+  const sheet = await newCanvas(page, 200, 200, '#000000', 'Sheet');
+  await addLayer(
+    page,
+    'layer:image',
+    { photos: [shown], fit: 'cover', placement: box(0, 0, 1, 1) },
+    null,
+    sheet,
+  );
+  const right = () =>
+    call(
+      page,
+      'sample',
+      {
+        photoId: sheet,
+        points: [{ x: 0.75, y: 0.5 }],
+        size: 1,
+        region: null,
+        upTo: null,
+      },
+      'ask',
+    ).then((read) => (read.samples as { hex: string }[])[0].hex);
+  expect(await right()).toBe('#ffffff');
+  // The stand-in model calls the left half the subject: the right half
+  // turns red. Read at once, as an agent does right after an edit: never
+  // the picture the worker had before.
+  await addLayer(
+    page,
+    'layer:cutout',
+    { background: 'color', color: '#ff0000' },
+    null,
+    shown,
+  );
+  expect(await right()).toBe('#ff0000');
 });

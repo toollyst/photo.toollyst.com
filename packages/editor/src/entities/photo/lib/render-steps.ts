@@ -1,4 +1,4 @@
-import { inZoneOrder, jobsOf, type PhotoDocument } from '@photo/doc';
+import { inZoneOrder, jobsOf, type PhotoDocument, stepRefs } from '@photo/doc';
 import {
   defaultValues,
   type FormValues,
@@ -8,6 +8,7 @@ import {
   type StepJob,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
+import { usePhotoStore } from '../model/store';
 
 /** A layer to run, with only the values that differ from its defaults. */
 export type LayerRun = { toolId: string; values?: FormValues };
@@ -131,19 +132,25 @@ export const renderStepsFiles = (
 /**
  * Runs a whole document (steps with their groups, hidden ones bypassed) on
  * an image, apart from the open photo it belongs to, and returns the saved
- * file: what a proposal would give before anyone accepts it.
+ * file: what a proposal would give before anyone accepts it. The photos it
+ * shows are brought up to date first: their latest edits, not the picture
+ * the worker last had of them.
  */
-export const renderDocument = (
+export async function renderDocument(
   key: string,
   source: Blob,
   document: Pick<PhotoDocument, 'steps' | 'groups'>,
-): Promise<Blob> =>
-  queued(
+): Promise<Blob> {
+  for (const id of stepRefs(document.steps)) {
+    await usePhotoStore.getState().computePhoto(id);
+  }
+  return queued(
     key,
     source,
     () => jobsOf(document),
     (made) => fileOf(made, source),
   );
+}
 
 let measured = 0;
 
