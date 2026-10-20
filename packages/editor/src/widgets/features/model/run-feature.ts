@@ -74,6 +74,7 @@ import {
   setMeasure,
   setPassThrough,
   setPerspectiveGrid,
+  setTextWrap,
   skewSteps,
   strokeEdge,
   type TraceRequest,
@@ -308,6 +309,8 @@ export type FeatureInputs = {
       }
     | { remove: string };
   'break-instance': undefined;
+  /** Text wrap made (`on`) or released, with its offset (% of the shorter side) and whether text goes inside. */
+  'text-wrap': { on: boolean; offset?: number; invert?: boolean };
   /**
    * Where the bucket is clicked (0–1 of the photo): the face there filled
    * with `fill` (null empties it), or with `stroke` the edge nearest it
@@ -581,6 +584,10 @@ const RUNNERS: Runners = {
     simplifyShape(context.photo.id, settings, stepOf(context, 'shape')),
   'smooth-path': (context) =>
     smoothShape(context.photo.id, stepOf(context, 'shape')),
+  'text-wrap': (context, wrap) => {
+    const ids = placedOf(context);
+    return edit(context.photo.id, (now) => setTextWrap(now, ids, wrap));
+  },
   'break-instance': (context) => {
     const step = context.targets.layer?.stepId;
     if (!step) throw new Error('Select an instance first.');
