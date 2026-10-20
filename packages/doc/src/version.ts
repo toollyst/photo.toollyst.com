@@ -32,7 +32,7 @@ import { cleanParents } from './read';
  */
 
 /** The shape of a document as this version of the app writes it. */
-export const DOCUMENT_VERSION = 6;
+export const DOCUMENT_VERSION = 7;
 
 /** A document as it is kept: its shape's version, then its steps and groups. */
 export type SavedDocument = PhotoDocument & { version: number };
@@ -111,7 +111,72 @@ export const MIGRATIONS: Record<number, Migration> = {
   // `runs`), guides, grid, units and resolution (`layout`) and layer comps
   // (`comps`): none were before. An older app would leave them out.
   5: (document) => document,
+  // Layer style effects got their blend modes (2026-10-20), Photoshop's
+  // to begin with (a shadow multiplies, a glow screens). They were drawn
+  // normally before: the ones on in steps, comps and graphic styles keep
+  // that.
+  6: (document) => {
+    const steps = Array.isArray(document.steps)
+      ? document.steps.map((step) =>
+          isObject(step) && isObject(step.values)
+            ? { ...step, values: drawnNormally(step.values) }
+            : step,
+        )
+      : document.steps;
+    const comps = Array.isArray(document.comps)
+      ? document.comps.map((comp) =>
+          isObject(comp) && isObject(comp.appearance)
+            ? {
+                ...comp,
+                appearance: Object.fromEntries(
+                  Object.entries(comp.appearance).map(([id, look]) => [
+                    id,
+                    isObject(look) ? drawnNormally(look) : look,
+                  ]),
+                ),
+              }
+            : comp,
+        )
+      : document.comps;
+    const library = isObject(document.library) ? document.library : null;
+    const graphicStyles =
+      library && Array.isArray(library.graphicStyles)
+        ? library.graphicStyles.map((named) =>
+            isObject(named) && isObject(named.style)
+              ? { ...named, style: drawnNormally(named.style) }
+              : named,
+          )
+        : null;
+    return {
+      ...document,
+      steps,
+      ...(comps === undefined ? {} : { comps }),
+      ...(library && graphicStyles
+        ? { library: { ...library, graphicStyles } }
+        : {}),
+    };
+  },
 };
+
+/** The layer style effects that are on, with the blend they were drawn with before they had one. */
+const OLD_BLENDS = [
+  ['styleShadow', 'styleShadowBlend'],
+  ['styleGlow', 'styleGlowBlend'],
+  ['styleInnerShadow', 'styleInnerShadowBlend'],
+  ['styleInnerGlow', 'styleInnerGlowBlend'],
+] as const;
+
+function drawnNormally(values: Record<string, unknown>) {
+  const kept = OLD_BLENDS.filter(
+    ([on, blend]) => values[on] === true && !(blend in values),
+  );
+  return kept.length
+    ? {
+        ...values,
+        ...Object.fromEntries(kept.map(([, blend]) => [blend, 'source-over'])),
+      }
+    : values;
+}
 
 /** The document as it is kept: a copy, with this version. */
 export const savedDocument = (document: PhotoDocument): SavedDocument => ({

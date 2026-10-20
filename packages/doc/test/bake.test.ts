@@ -286,6 +286,53 @@ describe('kept documents', () => {
     ]);
   });
 
+  it('keep the effects drawn normally that were before they had blend modes', () => {
+    const board = (id: string, values: Record<string, unknown>) => ({
+      id,
+      toolId: BOARD_TOOL,
+      values,
+      enabled: true,
+    });
+    const read = readDocument({
+      version: 6,
+      steps: [
+        board('old', { styleShadow: true, styleInnerGlow: true }),
+        board('off', { styleGlow: false }),
+        board('set', { styleShadow: true, styleShadowBlend: 'screen' }),
+      ],
+      groups: {},
+      selection: { kind: 'output' },
+      comps: [
+        {
+          id: 'c',
+          name: 'A',
+          visibility: {},
+          position: {},
+          appearance: { old: { styleGlow: true } },
+        },
+      ],
+      library: {
+        graphicStyles: [
+          { id: 'g', name: 'Glow', style: { styleInnerShadow: true } },
+        ],
+      },
+    });
+    const [old, off, set] = read.steps.map((step) => step.values);
+    expect(old).toMatchObject({
+      styleShadowBlend: 'source-over',
+      styleInnerGlowBlend: 'source-over',
+    });
+    expect(old.styleGlowBlend).toBeUndefined();
+    expect(off.styleGlowBlend).toBeUndefined();
+    expect(set.styleShadowBlend).toBe('screen');
+    expect(read.comps?.[0].appearance.old).toMatchObject({
+      styleGlowBlend: 'source-over',
+    });
+    expect(read.library?.graphicStyles?.[0].style).toMatchObject({
+      styleInnerShadowBlend: 'source-over',
+    });
+  });
+
   it('refuse a newer version and damaged ones', () => {
     expect(() =>
       readDocument({ ...savedDocument(EMPTY), version: DOCUMENT_VERSION + 1 }),
