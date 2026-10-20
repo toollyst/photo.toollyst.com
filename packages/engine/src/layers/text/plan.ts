@@ -1,7 +1,7 @@
 import { envelopeMap, meshCorners } from '../../core/envelope';
 import { placementBox } from '../../core/geometry';
 import { walkPath } from '../../core/path-walk';
-import type { Rect, Size, WarpMesh } from '../../core/types';
+import type { Placement, Rect, Size, WarpMesh } from '../../core/types';
 import type { PathData } from '../../core/vector-path';
 import { type WarpMap, type WarpStyle, warpMap } from '../../core/warp-styles';
 import type { WrapObject } from '../../schema';
@@ -1047,16 +1047,64 @@ let measuring: OffscreenCanvasRenderingContext2D | null | undefined;
 export function pathTextFit(
   props: Props,
   image: Size,
-): { hidden: number } | null {
+): { hidden: number; box: Placement | null } | null {
   if (!isOnPath(props) || typeof OffscreenCanvas === 'undefined') return null;
   measuring ??= new OffscreenCanvas(1, 1).getContext('2d');
   if (!measuring) return null;
-  const plan = planText(
-    props,
-    image,
-    contextMeasurer(measuring, props as Style),
-  );
-  return plan ? { hidden: plan.hidden } : null;
+  const measure = contextMeasurer(measuring, props as Style);
+  const plan = planText(props, image, measure);
+  if (!plan) return null;
+  const bounds = piecesBounds(plan, measure);
+  return { hidden: plan.hidden, box: bounds && boundsBox(plan, bounds, image) };
+}
+
+/**
+ * Where the letters drawn in pieces are: the box around each one's em,
+ * from its baseline up by the measured ascent and down to the size, in
+ * the plan's units around (cx, cy), unturned. Null when none is drawn.
+ */
+export function piecesBounds(plan: TextPlan, measure: Measurer): Rect | null {
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const { text, x, y, m, s } of plan.pieces ?? []) {
+    const style = s === undefined ? undefined : plan.styles?.[s];
+    const px = style?.px ?? plan.px;
+    const measures = (style && measure.styled?.(style.props)) || measure;
+    const width = measures(px).measureText(text).width;
+    const up = measures.baseline?.(px) ?? px * 0.8;
+    for (const u of [0, width]) {
+      for (const v of [-up, px - up]) {
+        const cornerX = x + m[0] * u + m[2] * v;
+        const cornerY = y + m[1] * u + m[3] * v;
+        left = Math.min(left, cornerX);
+        right = Math.max(right, cornerX);
+        top = Math.min(top, cornerY);
+        bottom = Math.max(bottom, cornerY);
+      }
+    }
+  }
+  return left <= right
+    ? { x: left, y: top, width: right - left, height: bottom - top }
+    : null;
+}
+
+/** `bounds` in a plan's units as a box on the image, turned as the plan is. */
+function boundsBox(plan: TextPlan, bounds: Rect, image: Size): Placement {
+  const mx = bounds.x + bounds.width / 2;
+  const my = bounds.y + bounds.height / 2;
+  const cos = Math.cos(plan.angle);
+  const sin = Math.sin(plan.angle);
+  const x = plan.cx + mx * cos - my * sin;
+  const y = plan.cy + mx * sin + my * cos;
+  return {
+    x: (x - bounds.width / 2) / image.width,
+    y: (y - bounds.height / 2) / image.height,
+    width: bounds.width / image.width,
+    height: bounds.height / image.height,
+    rotation: (plan.angle * 180) / Math.PI,
+  };
 }
 
 /**

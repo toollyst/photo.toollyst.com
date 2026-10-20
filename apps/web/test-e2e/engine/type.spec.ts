@@ -181,6 +181,38 @@ test('text too long for its path says so in check', async ({ page }) => {
   );
 });
 
+test('text round a circle is checked where its letters are', async ({
+  page,
+}) => {
+  await poster(page);
+  // A name across the top of a circle, and a mark in its middle.
+  const text = await addLayer(page, 'layer:text', {
+    text: 'BADGE',
+    color: '#ffffff',
+    size: 8,
+    align: 'center',
+    pathStart: 25,
+  });
+  const circle = await addLayer(page, 'layer:shape', {
+    shape: 'ellipse',
+    fill: 'transparent',
+    placement: box(0.2, 0.1, 0.6, 0.8),
+  });
+  await onPath(page, text.stepId as string, circle.stepId as string);
+  const mark = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ffffff',
+    placement: box(0.45, 0.45, 0.1, 0.1),
+  });
+  const checked = await call(page, 'check', { photoId: null }, 'ask');
+  expect(checked.findings).not.toContainEqual(
+    expect.objectContaining({
+      issue: 'overlap',
+      ids: expect.arrayContaining([mark.stepId]),
+    }),
+  );
+});
+
 test('vertical type runs down in columns, right to left', async ({ page }) => {
   await poster(page);
   const text = await addLayer(page, 'layer:text', {

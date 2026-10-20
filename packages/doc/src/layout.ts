@@ -114,10 +114,13 @@ export function placedItems(
         ? handles.anchor?.box(layer.props, frame)
         : null);
     if (!stored) return [];
-    const box = drawnPlacement(step, stored, frame, pictureAspect);
-    if (layer.kind !== 'text') return [{ step, layer, box }];
+    const drawn = drawnPlacement(step, stored, frame, pictureAspect);
+    if (layer.kind !== 'text') return [{ step, layer, box: drawn }];
     const fit = wrappedTextFit(layer.props, frame);
-    const hidden = pathTextFit(layer.props, frame)?.hidden ?? 0;
+    const onPath = pathTextFit(layer.props, frame);
+    const hidden = onPath?.hidden ?? 0;
+    // Text on a path takes up where its letters are, not its path's box.
+    const box = onPath?.box ?? drawn;
     const overset = oversetText(layer.props, frame) ?? 0;
     return [
       {

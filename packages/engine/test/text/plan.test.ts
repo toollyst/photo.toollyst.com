@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { columnParts, standsUpright } from '../../src/layers/text/layout';
 import {
   type Measurer,
+  piecesBounds,
   planText,
   type TextPlan,
   warpPoint,
@@ -193,6 +194,18 @@ describe('planning text', () => {
     // The path is 250 + 80 px long; letters are 25 px: 13 fit, two do not.
     expect(pieces.length + made.hidden).toBe(15);
     expect(made.hidden).toBe(2);
+  });
+
+  it('says where the letters on a path are', () => {
+    // Two letters from the path's start, each half an em across, an em tall.
+    const made = plan({ text: 'AB', path: ACROSS });
+    expect(piecesBounds(made, measure)).toEqual({
+      x: -400,
+      y: -40,
+      width: 50,
+      height: 50,
+    });
+    expect(piecesBounds(plan({ text: 'A' }), measure)).toBeNull();
   });
 
   it('runs text on a closed path past its start, as in Illustrator', () => {
