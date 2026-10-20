@@ -164,6 +164,16 @@ export {
   type BristleShape,
   bristleLines,
 } from './core/bristle';
+export {
+  colorVariations,
+  HARMONY_RULES,
+  type HarmonyRule,
+  harmonyColors,
+  hueOfWheel,
+  VARIATIONS,
+  type Variation,
+  wheelOfHue,
+} from './core/color-harmony';
 export { hsbOf, labOf, rgbOfHex, rgbOfLab } from './core/color-space';
 export {
   CURVE_CHANNELS,
