@@ -329,6 +329,51 @@ const pathOps = (
     ...more,
   });
 
+test('a gradient on the outline: within it, along it and across it, the same in SVG', async ({
+  page,
+}) => {
+  await canvas(page);
+  const gradient = { strokeGradientEnd: '#0000ff', strokeGradientAngle: 0 };
+  // Within: across the square, red on its left side, blue on its right.
+  const square = await framed(page, { ...gradient, strokeGradient: 'within' });
+  const SIDES: Point[] = [
+    [0.25, 0.5],
+    [0.75, 0.5],
+  ];
+  const [left, right] = await colorsAt(page, SIDES);
+  expect(red(left)).toBe(true);
+  expect(blue(right)).toBe(true);
+  await call(page, 'remove', { photoId: null, id: square });
+  // Along the line: red at its start, blue at its end.
+  const id = await line(page, {
+    ...gradient,
+    cap: 'butt',
+    strokeGradient: 'along',
+  });
+  const ENDS: Point[] = [
+    [0.27, 0.5],
+    [0.73, 0.5],
+  ];
+  const [start, end] = await colorsAt(page, ENDS);
+  expect(red(start)).toBe(true);
+  expect(blue(end)).toBe(true);
+  const along = await svgAt(page, ENDS);
+  expect(red(along.colors[0])).toBe(true);
+  expect(blue(along.colors[1])).toBe(true);
+  // Across it: red on its left as it runs (the top), blue on its right.
+  await setValues(page, id, { strokeGradient: 'across' });
+  const EDGES: Point[] = [
+    [0.5, 0.48],
+    [0.5, 0.52],
+  ];
+  const [top, bottom] = await colorsAt(page, EDGES);
+  expect(red(top)).toBe(true);
+  expect(blue(bottom)).toBe(true);
+  const across = await svgAt(page, EDGES);
+  expect(red(across.colors[0])).toBe(true);
+  expect(blue(across.colors[1])).toBe(true);
+});
+
 test('Outline stroke makes a line and its arrowhead one filled path that looks the same', async ({
   page,
 }) => {
