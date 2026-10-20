@@ -302,6 +302,16 @@ export function drawMixed(
 
 /** One mark of a layer's vectors (`VectorMark`) on the canvas: filled, then outlined. */
 export function paintMark(ctx: Ctx, mark: VectorMark) {
+  if (mark.clip) {
+    const { clip, ...rest } = mark;
+    ctx.save();
+    ctx.beginPath();
+    clip(ctx);
+    ctx.clip('evenodd');
+    paintMark(ctx, rest);
+    ctx.restore();
+    return;
+  }
   if (mark.painted) {
     paintBrush(ctx, mark.painted);
     return;

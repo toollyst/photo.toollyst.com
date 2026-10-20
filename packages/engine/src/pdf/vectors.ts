@@ -248,6 +248,13 @@ export class PdfVectors {
 
   /** One mark: its path filled, then outlined. */
   mark(mark: VectorMark): string {
+    if (mark.clip) {
+      const { clip, ...rest } = mark;
+      const outline = new PdfPathWriter();
+      clip(outline);
+      const body = this.mark(rest);
+      return body ? `q\n${outline.ops}\nW* n\n${body}\nQ` : '';
+    }
     const writer = new PdfPathWriter();
     mark.trace(writer);
     const { bounds } = writer;

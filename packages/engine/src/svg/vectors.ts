@@ -192,8 +192,22 @@ const shadowFilter = (id: string, shadow: VectorShadow) =>
     'flood-opacity': shadow.alpha,
   })}/></filter>`;
 
-/** One mark as a path, with the gradient its fill needs. */
-function markMarkup(mark: VectorMark, ids: SvgIds) {
+/** One mark as a path, with the gradient its fill needs; inside its clip. */
+function markMarkup(
+  mark: VectorMark,
+  ids: SvgIds,
+): { defs: string; body: string } {
+  if (mark.clip) {
+    const { clip, ...rest } = mark;
+    const outline = new SvgPathWriter();
+    clip(outline);
+    const id = ids.next('clip');
+    const made = markMarkup(rest, ids);
+    return {
+      defs: `${made.defs}<clipPath${attrs({ id, clipPathUnits: 'userSpaceOnUse' })}><path${attrs({ d: outline.d, 'clip-rule': 'evenodd' })}/></clipPath>`,
+      body: `<g${attrs({ 'clip-path': `url(#${id})` })}>${made.body}</g>`,
+    };
+  }
   const writer = new SvgPathWriter();
   mark.trace(writer);
   const fill = paintOf(mark.fill, ids);

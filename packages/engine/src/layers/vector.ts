@@ -91,6 +91,8 @@ export type VectorMark = {
    * marks of one entry share one mix: a run of them is laid on as one.
    */
   mix?: VectorMix;
+  /** Drawn only inside this outline (even-odd): artwork mapped on a 3D front. */
+  clip?: (to: VectorTracer) => void;
 };
 
 /** What a brush paints that only the canvas can (`VectorMark.painted`). */
