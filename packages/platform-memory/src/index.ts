@@ -10,6 +10,8 @@ import type {
   DocumentPlace,
   FileSaver,
   FileStore,
+  InstalledFont,
+  LocalFonts,
   OpenedFiles,
   PairedAgent,
   PhotoRef,
@@ -394,5 +396,29 @@ export function createMemoryPhotoSources(): {
       const entry = entryOf(file);
       if (entry) entry.allowed = false;
     },
+  };
+}
+
+/**
+ * Installed fonts kept in memory: each a name and its file's bytes, for
+ * tests (one stand-in font when none are given).
+ */
+export function createMemoryLocalFonts(
+  installed: { font: InstalledFont; file: Blob }[] = [
+    {
+      font: {
+        name: 'Stand-In',
+        fullName: 'Stand In',
+        family: 'Stand In',
+        style: 'Regular',
+      },
+      file: new Blob([new Uint8Array([0, 1, 0, 0])]),
+    },
+  ],
+): LocalFonts {
+  return {
+    list: async () => installed.map(({ font }) => font),
+    read: async (name) =>
+      installed.find(({ font }) => font.name === name)?.file ?? null,
   };
 }

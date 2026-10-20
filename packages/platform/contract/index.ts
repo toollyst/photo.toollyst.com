@@ -9,6 +9,7 @@ export {
   documentFilesContract,
 } from './document-files';
 export { fileStoreContract } from './file-store';
+export { localFontsContract } from './local-fonts';
 export {
   type OpenedFilesUnderTest,
   openedFilesContract,

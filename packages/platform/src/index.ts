@@ -16,6 +16,7 @@ export type { AppCommand, AppMenu, MenuItemWithKey } from './app-menu';
 export type { DocumentFiles, DocumentPlace } from './document-files';
 export type { Clipboard, FileSaver } from './file-saver';
 export type { FileStore } from './file-store';
+export type { InstalledFont, LocalFonts } from './local-fonts';
 export { type OpenedFiles, openedFilesQueue } from './opened-files';
 export type { FoundPhoto, PhotoRef, PhotoSources } from './photo-sources';
 export type { Settings } from './settings';
@@ -36,6 +37,8 @@ export type Platform = {
   agents?: import('./agent-host').AgentHost;
   /** The app's own menu bar: only an app that has one (the desktop app). */
   menu?: import('./app-menu').AppMenu;
+  /** The fonts installed on the device: only where the device can tell. */
+  fonts?: import('./local-fonts').LocalFonts;
   /** A picture of the app's window: only an app that owns its window has one. */
   windowCapture?: import('./window-capture').WindowCapture;
 };

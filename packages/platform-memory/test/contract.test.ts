@@ -3,6 +3,7 @@ import {
   clipboardContract,
   documentFilesContract,
   fileStoreContract,
+  localFontsContract,
   openedFilesContract,
   photoSourcesContract,
   settingsContract,
@@ -13,6 +14,7 @@ import {
   createMemoryClipboard,
   createMemoryDocumentFiles,
   createMemoryFileStore,
+  createMemoryLocalFonts,
   createMemoryOpenedFiles,
   createMemoryPhotoSources,
   createMemorySettings,
@@ -25,3 +27,4 @@ openedFilesContract('memory', createMemoryOpenedFiles);
 documentFilesContract('memory', createMemoryDocumentFiles);
 photoSourcesContract('memory', createMemoryPhotoSources);
 clipboardContract('memory', createMemoryClipboard);
+localFontsContract('memory', createMemoryLocalFonts);

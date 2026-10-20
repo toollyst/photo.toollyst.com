@@ -13,6 +13,7 @@ import {
 } from '@photo/platform';
 
 import type { DesktopBridge } from './bridge';
+import { createDesktopLocalFonts } from './local-fonts';
 
 export type {
   DesktopBridge,
@@ -165,6 +166,7 @@ export function createDesktopPlatform(bridge: () => DesktopBridge): Platform {
     windowCapture: {
       capture: (longestSide) => bridge().captureWindow(longestSide),
     },
+    fonts: createDesktopLocalFonts(),
     agents: {
       endpoint: () => bridge().agents.endpoint(),
       agents: () => bridge().agents.agents(),
