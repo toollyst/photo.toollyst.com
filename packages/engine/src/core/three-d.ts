@@ -25,6 +25,10 @@ export type ThreeDSettings = {
   bothSides?: boolean;
   /** Extrude: whether the front and back are closed (caps). */
   cap: boolean;
+  /** Extrude: how far (degrees) the back turns from the front, the sides twisting. */
+  twist?: number;
+  /** Extrude: the back's size, 0–1 of the front's, the sides narrowing to it. */
+  taper?: number;
   /** Turns about X, Y and Z, in degrees, in that order. */
   rotateX: number;
   rotateY: number;
@@ -375,33 +379,47 @@ export function threeDFaces(
   } else {
     const closed = loops.filter((loop) => loop.closed);
     const half = settings.kind === 'extrude' ? settings.depth / 2 : 0;
-    const at = (z: number) =>
-      closed.map(({ points }) => points.map((p): Vec => [p.x, p.y, z]));
+    const twist = settings.kind === 'extrude' ? (settings.twist ?? 0) : 0;
+    const taper =
+      settings.kind === 'extrude'
+        ? Math.max(0.01, Math.min(1, settings.taper ?? 1))
+        : 1;
+    // Rings from the front (0) to the back (1): turned and narrowed as far
+    // along as they are, a ring each 10° of twist so the sides stay smooth.
+    const rings = twist ? Math.max(1, Math.ceil(Math.abs(twist) / 10)) : 1;
+    const ring = (t: number) => {
+      const z = half - 2 * half * t;
+      const scale = 1 + (taper - 1) * t;
+      const [cos, sin] = [Math.cos(twist * t * RAD), Math.sin(twist * t * RAD)];
+      return closed.map(({ points }) =>
+        points.map(
+          (p): Vec => [
+            (p.x * cos - p.y * sin) * scale,
+            (p.x * sin + p.y * cos) * scale,
+            z,
+          ],
+        ),
+      );
+    };
     if (settings.kind === 'plane' || settings.cap) {
-      const front = at(half);
+      const front = ring(0);
       solids.push(front);
       if (settings.kind === 'extrude') {
-        const back = at(-half);
+        const back = ring(1);
         solids.push(back);
         caps.set(front, 1).set(back, -1);
       }
     }
     if (settings.kind === 'extrude' && half > 0) {
-      for (const { points } of closed) {
-        const sides: Vec[][][] = [];
-        for (let i = 0; i < points.length; i++) {
-          const a = points[i];
-          const b = points[(i + 1) % points.length];
-          sides.push([
-            [
-              [a.x, a.y, half],
-              [b.x, b.y, half],
-              [b.x, b.y, -half],
-              [a.x, a.y, -half],
-            ],
-          ]);
-        }
-        solids.push(...sides);
+      const all = Array.from({ length: rings + 1 }, (_, r) => ring(r / rings));
+      for (let r = 0; r < rings; r++) {
+        all[r].forEach((near, loop) => {
+          const far = all[r + 1][loop];
+          for (let i = 0; i < near.length; i++) {
+            const j = (i + 1) % near.length;
+            solids.push([[near[i], near[j], far[j], far[i]]]);
+          }
+        });
       }
     }
   }

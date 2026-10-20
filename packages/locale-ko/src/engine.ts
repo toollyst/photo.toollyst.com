@@ -2299,6 +2299,11 @@ export const engine: Messages = {
   'How round it puffs: 0 rises straight from its edge, 100 is round.':
     '얼마나 둥글게 부풀지 정합니다. 0은 가장자리에서 곧게 오르고 100은 둥급니다.',
   'Inflate both sides': '양쪽 부풀리기',
+  'How far its back turns from its front, the sides twisting between.':
+    '뒤가 앞에서 얼마나 돌아가는지 정합니다. 옆면이 그 사이에서 비틀립니다.',
+  Taper: '가늘게',
+  'Its back’s size, as a share of its front: the sides narrow to it.':
+    '앞에 대한 뒤의 크기입니다. 옆면이 그만큼 좁아집니다.',
   'Puffs its back too; off, its back is flat.':
     '뒤도 부풀립니다. 끄면 뒤는 평평합니다.',
   Cap: '마개',

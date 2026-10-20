@@ -234,3 +234,22 @@ describe('3D', () => {
     ]);
   });
 });
+
+describe('3D extrude, twisted and tapered', () => {
+  it('turns and narrows its back, the sides in rings between', () => {
+    const faces = threeDFaces(SQUARE, SIZE, {
+      ...FLAT,
+      twist: 45,
+      taper: 0.5,
+    });
+    // Front, back and four sides in each of 5 rings (one each 10°).
+    expect(faces).toHaveLength(2 + 4 * 5);
+    // Seen head on, the back (drawn first) is half as wide, turned 45°:
+    // its corners on the axes, 50·√2 / 2 out.
+    const [back] = faces;
+    const xs = back.loops.flat().map((p) => p.x);
+    expect(Math.max(...xs)).toBeCloseTo(25 * Math.SQRT2);
+    const front = faces[faces.length - 1];
+    expect(spanOf(front)).toEqual({ width: 100, height: 100 });
+  });
+});

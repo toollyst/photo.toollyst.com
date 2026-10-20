@@ -131,6 +131,37 @@ test('an inflated circle puffs: its middle lit, its rim in shade, the same in SV
   }
 });
 
+test('a twisted, tapered extrusion draws the same faces on the canvas and in SVG', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 400);
+  const { stepId } = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0.3, 0.3, 0.4, 0.4),
+  });
+  await setValues(page, String(stepId), {
+    threeD: 'extrude',
+    threeDDepth: 40,
+    threeDTwist: 90,
+    threeDTaper: 50,
+    threeDRotateX: -30,
+    threeDRotateY: 20,
+  });
+  const canvas = await colorsOf(page, await exported(page), ROW);
+  expect(canvas.filter(reddish).length).toBeGreaterThan(10);
+  const svg = await exported(page, { format: 'svg' });
+  expect(svg.bytes.toString('utf8')).not.toContain('<image');
+  const inSvg = await colorsOf(page, svg, ROW);
+  for (const [i, color] of canvas.entries()) {
+    expect(
+      Math.max(...color.map((c, k) => Math.abs(c - inSvg[i][k]))),
+      `${ROW[i]}: ${color} / ${inSvg[i]}`,
+    ).toBeLessThan(40);
+  }
+});
+
 /** The bottom half of the picture, as a vector mask. */
 const BOTTOM_HALF = {
   mask: 'path',

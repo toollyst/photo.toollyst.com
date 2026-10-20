@@ -19,6 +19,8 @@ export type ThreeDChange = {
   Record<
     | 'Depth'
     | 'Volume'
+    | 'Twist'
+    | 'Taper'
     | 'Revolve'
     | 'Offset'
     | 'RotateX'
