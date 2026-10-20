@@ -7,6 +7,7 @@ export {
   drawBlob,
   drawPencil,
   eraseShapes,
+  intertwineShapes,
   knifeShapes,
 } from './lib/freehand';
 export {

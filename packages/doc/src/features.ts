@@ -277,6 +277,15 @@ const EDITS: readonly Feature[] = [
     use: 'brush',
   },
   {
+    id: 'intertwine',
+    name: 'Intertwine',
+    description:
+      'Where two shapes cross, the one under shows in front; again there, back.',
+    on: 'photo',
+    group: 'add',
+    use: 'stage',
+  },
+  {
     id: 'stamp',
     name: 'Stamp visible',
     description: 'Everything that shows, as pixels on a new layer on top.',

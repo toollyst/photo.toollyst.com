@@ -320,6 +320,9 @@ export const features: Messages = {
   Knife: '칼',
   'Cuts the filled shapes and paths along a drawn line into pieces.':
     '그은 선을 따라 채워진 모양과 패스를 조각으로 자릅니다.',
+  Intertwine: '엮기',
+  'Where two shapes cross, the one under shows in front; again there, back.':
+    '두 모양이 겹친 곳에서 아래 모양을 앞에 보입니다. 같은 곳을 다시 하면 되돌립니다.',
   'Keeps its look by name, or puts a kept look on it; what follows a look changes when the look is redefined.':
     '모양새를 이름으로 저장하거나 저장한 모양새를 입힙니다. 모양새를 다시 정의하면 그것을 따르는 것도 같이 바뀝니다.',
   'Chosen photos as files made the same way: size, sharpening, a watermark, file names and metadata, or a preset.':

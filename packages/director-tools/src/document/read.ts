@@ -232,6 +232,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'blob-brush': 'paint',
   'erase-shapes': 'paint',
   knife: 'shape_builder',
+  intertwine: 'shape_builder',
   'layer:clone': 'retouch',
   'layer:heal': 'retouch',
   'layer:dodge': 'retouch',

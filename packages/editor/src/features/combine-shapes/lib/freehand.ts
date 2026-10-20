@@ -5,10 +5,12 @@ import {
   eraseShapesFlow,
   type Flow,
   type Freehand,
+  intertwineFlow,
   knifeFlow,
   type PencilInput,
   pencilFlow,
 } from '@photo/doc';
+import type { PathXY } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -22,7 +24,7 @@ import { translate } from '../../../shared/i18n';
 /*
  * Illustrator's freehand tools for the screens that will draw with them
  * (no button or key here yet) and the agent's paint: the Pencil, the Blob
- * Brush, the Eraser on shapes and the Knife. paper.js loads the first time; the edits
+ * Brush, the Eraser on shapes and the Knife, and Intertwine's click. paper.js loads the first time; the edits
  * are doc's flows, one undo a stroke.
  */
 
@@ -74,4 +76,14 @@ export const knifeShapes = (
 ) =>
   runFreehand(photoId, (photo) =>
     knifeFlow(photo, input.ids ?? null, input.points, photoPorts(photoId)),
+  );
+
+/** Intertwine: where two of the shapes `ids` (all shown ones when none) cross at `at` (0–1), the one under in front; again there, back. */
+export const intertwineShapes = (
+  photoId: string,
+  at: PathXY,
+  ids?: readonly string[],
+) =>
+  runFreehand(photoId, (photo) =>
+    intertwineFlow(photo, at, photoPorts(photoId), ids ?? null),
   );

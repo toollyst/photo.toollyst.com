@@ -217,6 +217,7 @@ import {
   editPath,
   eraseShapes,
   expandShape,
+  intertwineShapes,
   knifeShapes,
   offsetShape,
   outlineStroke,
@@ -584,6 +585,8 @@ export type FeatureInputs = {
   'erase-shapes': EraseInput;
   /** Cuts the shapes `ids` (all shown ones when none) along the line. */
   knife: Freehand & { ids?: string[] };
+  /** Where two of the shapes `ids` (all shown ones when none) cross at `at`. */
+  intertwine: { at: PathXY; ids?: string[] };
   'fill-area': { color: string };
   'retouch-area': AreaRetouch;
   /** Another open photo's sky in place of this one's, as Photoshop's dialog sets it. */
@@ -1113,6 +1116,7 @@ const RUNNERS: Runners = {
   'blob-brush': ({ photo }, input) => drawBlob(photo.id, input),
   'erase-shapes': ({ photo }, input) => eraseShapes(photo.id, input),
   knife: ({ photo }, input) => knifeShapes(photo.id, input),
+  intertwine: ({ photo }, { at, ids }) => intertwineShapes(photo.id, at, ids),
   'fill-area': ({ photo }, { color }) => fillSelection(photo.id, color),
   'retouch-area': ({ photo }, input) => retouchSelection(photo.id, input),
   'sky-replacement': ({ photo }, input) =>

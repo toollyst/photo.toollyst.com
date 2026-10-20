@@ -119,6 +119,7 @@ export {
   editPath,
   eraseShapes,
   expandShape,
+  intertwineShapes,
   joinPathLayers,
   knifeShapes,
   offsetShape,
