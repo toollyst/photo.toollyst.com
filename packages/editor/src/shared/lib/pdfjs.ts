@@ -8,6 +8,8 @@ export type PdfJs = {
     /** Fonts keep their data, for the SVG backend to embed. */
     fontExtraProperties: boolean;
     isEvalSupported: boolean;
+    /** False: pictures come as pixels, which the SVG backend draws. */
+    isOffscreenCanvasSupported: boolean;
   }): { promise: Promise<PdfDocument> };
   SVGGraphics: new (
     commonObjs: unknown,

@@ -32,6 +32,8 @@ export async function pdfPages(
     data: bytes,
     fontExtraProperties: true,
     isEvalSupported: false,
+    // Pictures as pixels, not ImageBitmaps: the SVG drawing can't read those.
+    isOffscreenCanvasSupported: false,
   }).promise;
   try {
     const pages: string[] = [];
