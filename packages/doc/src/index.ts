@@ -327,6 +327,13 @@ export {
   removeFontFile,
 } from './font-files';
 export {
+  canFrame,
+  type FrameParts,
+  fillFrame,
+  frameOf,
+  makeFrame,
+} from './frames';
+export {
   type BlobInput,
   blobBrushFlow,
   type EraseInput,
