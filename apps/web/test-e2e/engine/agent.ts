@@ -459,3 +459,40 @@ export function recordedVideo(page: Page, seconds = 1.2) {
     return btoa(text);
   }, seconds);
 }
+
+/** A TrueType font whose capitals are solid blocks 50–550 of a 600 advance. Its bytes. */
+export function blockFont(): Buffer {
+  const { Font, Glyph, Path } = require('opentype.js');
+  const block = (code: number) => {
+    const path = new Path();
+    path.moveTo(50, 0);
+    path.lineTo(550, 0);
+    path.lineTo(550, 700);
+    path.lineTo(50, 700);
+    path.close();
+    return new Glyph({
+      name: `u${code}`,
+      unicode: code,
+      advanceWidth: 600,
+      path,
+    });
+  };
+  const font = new Font({
+    familyName: 'Block Face',
+    styleName: 'Regular',
+    unitsPerEm: 1000,
+    ascender: 800,
+    descender: -200,
+    glyphs: [
+      new Glyph({ name: '.notdef', advanceWidth: 500, path: new Path() }),
+      new Glyph({
+        name: 'space',
+        unicode: 32,
+        advanceWidth: 250,
+        path: new Path(),
+      }),
+      ...Array.from({ length: 26 }, (_, i) => block(65 + i)),
+    ],
+  });
+  return Buffer.from(font.toArrayBuffer());
+}
