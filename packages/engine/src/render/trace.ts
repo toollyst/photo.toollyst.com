@@ -1,8 +1,5 @@
-import {
-  TRACE_SIDE,
-  type TraceSettings,
-  traceOptions,
-} from '../trace/settings';
+import { traceInput, withoutFill } from '../trace/input';
+import { TRACE_SIDE, type TraceSettings } from '../trace/settings';
 import { loadVtracer } from '../trace/vtracer';
 import { underOf } from './bake';
 import { reading } from './cache';
@@ -14,8 +11,8 @@ import type { PhotoState, Work } from './state';
 /*
  * Worker only. Image Trace (the `trace` request): the picture a trace looks
  * at (what shows, or one layer alone), drawn on a copy at most TRACE_SIDE
- * long, traced by VTracer into an SVG file's text. The editor reads it as
- * layers (doc `traceFlow`).
+ * long, traced by VTracer into an SVG file's text (what it is given:
+ * `trace/input.ts`). The editor reads it as layers (doc `traceFlow`).
  */
 
 /** The picture traced into an SVG file's text, in pixels of the copy traced. */
@@ -48,12 +45,12 @@ export async function traceSvg(
         context.imageSmoothingQuality = 'high';
         context.drawImage(source, 0, 0, width, height);
         const { data } = context.getImageData(0, 0, width, height);
-        return vtracer.vectorize(
+        const input = traceInput(
           new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
-          width,
-          height,
-          traceOptions(settings),
+          settings,
         );
+        const svg = vtracer.vectorize(input.rgba, width, height, input.options);
+        return input.drop ? withoutFill(svg, input.drop) : svg;
       } finally {
         alone?.close();
       }

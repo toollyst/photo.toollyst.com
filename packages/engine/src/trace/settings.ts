@@ -42,6 +42,8 @@ export type VtracerOptions = {
   filterSpeckle: number;
   simplify: number;
   maxColors?: number;
+  /** The colors the shapes get (`#rrggbb`), in place of `maxColors`. */
+  palette?: string[];
   adaptive?: boolean;
   watershedDetail?: number;
 };
