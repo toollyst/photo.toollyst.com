@@ -140,6 +140,14 @@ export {
   VECTOR_AREA_KINDS,
 } from './core/area';
 export {
+  AUTO_LIGHT,
+  type AutoTone,
+  autoTone,
+  autoWhiteBalance,
+  type PictureStats,
+  pictureStats,
+} from './core/auto-settings';
+export {
   BLEND_IF_CHANNELS,
   type BlendIf,
   type BlendIfChannel,
