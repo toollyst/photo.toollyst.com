@@ -11,6 +11,7 @@ import { compTools } from './comps';
 import type { DocumentDeps } from './deps';
 import { distortTools } from './distort';
 import { faceTools } from './face';
+import { geotagTools } from './geotag';
 import { guideTools } from './guides';
 import { layerTools } from './layer';
 import { libraryTools } from './library';
@@ -62,5 +63,6 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...recentTools(deps),
     ...libraryTools(deps),
     ...stackTools(deps),
+    ...geotagTools(deps),
   ],
 });

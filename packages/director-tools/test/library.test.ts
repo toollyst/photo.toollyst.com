@@ -160,6 +160,71 @@ describe('finding photos', () => {
   });
 });
 
+describe('places', () => {
+  test('a place said over the file’s, found near it; a tracklog places photos by time', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window, 'auto');
+    const find = async (filter: JsonObject) =>
+      workIds(
+        (await call('list_recent', { name: null, limit: null, filter })).data,
+      );
+    // Its file says Seoul.
+    expect(
+      await find({ near: { latitude: 37.5, longitude: 127, km: 5 } }),
+    ).toEqual(['work-rooftop']);
+    expect(await find({ located: true })).toEqual(['work-rooftop']);
+    await call('set_metadata', {
+      ...NONE,
+      ids: ['work-rooftop'],
+      location: { latitude: 35.18, longitude: 129.08 },
+    });
+    expect(
+      await find({ near: { latitude: 35.1796, longitude: 129.0756, km: 5 } }),
+    ).toEqual(['work-rooftop']);
+    const read = await call('get_metadata', { ids: ['work-rooftop'] });
+    expect(JSON.stringify(read.data)).toContain('"location"');
+
+    // 18:35:12 in Korea is 09:35:12 UTC: halfway along the track.
+    const gpx = `<gpx><trk><trkseg>
+      <trkpt lat="37.0" lon="127.0"><time>2026-09-29T09:30:00Z</time></trkpt>
+      <trkpt lat="37.2" lon="127.2"><time>2026-09-29T09:40:24Z</time></trkpt>
+    </trkseg></trk></gpx>`;
+    const kept = await call('geotag', {
+      gpx,
+      offsetMinutes: 540,
+      workIds: null,
+      replace: null,
+    });
+    // Placed by the person already: left.
+    expect(kept.data.placed).toEqual([]);
+    const placed = await call('geotag', {
+      gpx,
+      offsetMinutes: 540,
+      workIds: ['work-rooftop'],
+      replace: true,
+    });
+    expect(placed.data.placed).toEqual([
+      { workId: 'work-rooftop', latitude: 37.1, longitude: 127.1 },
+    ]);
+    const none = await call('set_metadata', {
+      ...NONE,
+      ids: ['work-rooftop'],
+      location: 'none',
+    });
+    expect(none.data.changed).toEqual(['work-rooftop']);
+    expect(
+      window.recent.find((work) => work.id === 'work-rooftop')?.info.location,
+    ).toBeUndefined();
+    const empty = await call('geotag', {
+      gpx: '<gpx/>',
+      offsetMinutes: null,
+      workIds: null,
+      replace: null,
+    });
+    expect(empty.result.isError).toBe(true);
+  });
+});
+
 describe('collections', () => {
   test('by hand and smart, listed with their photos, and found by list_recent', async () => {
     const window = createMemoryWindow();

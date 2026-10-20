@@ -772,6 +772,11 @@ const CAPABILITIES: {
   },
   { what: 'a virtual copy of a photo', tool: 'virtual_copy' },
   {
+    what: 'place photos: by hand, by a GPX tracklog, and find them near a place',
+    tool: 'geotag',
+    names: ['gpx', 'offsetMinutes', 'replace'],
+  },
+  {
     what: 'stacks of photos, by hand or by capture time',
     tool: 'stacks',
     names: ['"stack"', '"auto"', '"top"', '"expand"', 'seconds'],

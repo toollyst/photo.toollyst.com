@@ -1,0 +1,73 @@
+// Lightroom's Auto-Tag Photos as a tool: a GPX tracklog places photos where
+// it was when each was taken, as what is said about them (never in their
+// files). Not an edit of a photo: done at once.
+
+import { jsonResult, type Tool, tool } from '@photo/director-mcp';
+import { geotagItems, readTrack } from '@photo/doc';
+import { z } from 'zod';
+
+import type { Library, RecentWorks } from './deps';
+import { itemOf } from './library';
+
+export function geotagTools(deps: Library & RecentWorks): Tool[] {
+  return [
+    tool({
+      name: 'geotag',
+      title: 'Place photos by a tracklog',
+      description:
+        'Lightroom’s Auto-Tag Photos: a GPX tracklog (its text) places works in Recent where the track was when each was taken, kept as their location (set_metadata’s; never in their files). Photos placed already stay unless `replace`. Returns each placed workId and where.',
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          gpx: z
+            .string()
+            .min(1)
+            .max(20_000_000)
+            .describe('The GPX file’s text.'),
+          offsetMinutes: z
+            .number()
+            .int()
+            .min(-840)
+            .max(840)
+            .nullable()
+            .describe(
+              'How far the camera’s clock was ahead of UTC (Korea: 540); null for 0.',
+            ),
+          workIds: z
+            .array(z.string().min(1))
+            .max(5000)
+            .nullable()
+            .describe('Only these; null for every work.'),
+          replace: z
+            .boolean()
+            .nullable()
+            .describe('Place photos placed already too.'),
+        })
+        .describe('The track, the clock, and which photos.'),
+      run: async ({ gpx, offsetMinutes, workIds, replace }, context) => {
+        const track = readTrack(gpx);
+        if (!track.length) {
+          throw new Error(
+            'The file has no timed track points (<trkpt> with <time>).',
+          );
+        }
+        const items = (await deps.recentWorks(context))
+          .map(itemOf)
+          .filter((item) => !workIds || workIds.includes(item.id));
+        const placed = geotagItems(items, track, offsetMinutes ?? 0, !!replace);
+        for (const [id, location] of placed) {
+          await deps.setInfo(context, [id], { location });
+        }
+        return jsonResult({
+          placed: [...placed].map(([workId, at]) => ({ workId, ...at })),
+          ...(placed.size
+            ? {}
+            : {
+                note: 'None was taken while the track was on: check offsetMinutes against the camera’s clock.',
+              }),
+        });
+      },
+    }),
+  ];
+}

@@ -56,6 +56,12 @@ const Keyword = z.string().min(1).max(MAX_TEXT);
 
 const Labels = [...COLOR_LABELS, 'none'] as const;
 
+/** A place on Earth. */
+const Place = z.object({
+  latitude: z.number().min(-90).max(90).describe('Degrees, north positive.'),
+  longitude: z.number().min(-180).max(180).describe('Degrees, east positive.'),
+});
+
 /** Which photos to find, as a Lightroom library filter or smart collection. */
 export const FilterInput = z
   .object({
@@ -99,9 +105,18 @@ export const FilterInput = z
     editedWithinDays: z.number().int().min(1).max(36_500).optional(),
     takenFrom: Day.optional().describe('Taken on or after, as its file says.'),
     takenTo: Day.optional(),
+    located: z
+      .boolean()
+      .optional()
+      .describe('Has a place (true) or none (false).'),
+    near: Place.extend({
+      km: z.number().positive().max(20_000).describe('How far, in km.'),
+    })
+      .optional()
+      .describe('Taken within km of a place.'),
   })
   .describe(
-    'Rules, each left out when not wanted: stars, flags, labels, keywords, edited, words, camera, days edited or taken.',
+    'Rules, each left out when not wanted: stars, flags, labels, keywords, edited, words, camera, days edited or taken, place.',
   );
 
 export type FilterInputValue = z.infer<typeof FilterInput>;
@@ -152,6 +167,7 @@ export function infoOut(info: PhotoInfo): JsonObject {
   if (info.flag) out.flag = info.flag;
   if (info.label) out.label = info.label;
   if (info.keywords.length) out.keywords = info.keywords;
+  if (info.location) out.location = info.location;
   for (const key of Object.keys(INFO_TEXTS) as (keyof typeof INFO_TEXTS)[]) {
     const text = info[key];
     if (text) out[key] = text;
@@ -228,7 +244,7 @@ export function libraryTools(deps: Library & Editing & RecentWorks): Tool[] {
       name: 'set_metadata',
       title: 'Rate, flag, label and tag photos',
       description:
-        'What is said about photos, as Lightroom’s library: stars, a flag (pick or reject), a color label, keywords, and title, caption, creator and copyright (kept with the work, never written into the person’s file; an export may carry them). Open photos and works in Recent alike. Not an edit: done at once, no undo. Returns which changed.',
+        'What is said about photos, as Lightroom’s library: stars, a flag (pick or reject), a color label, keywords, title, caption, creator, copyright, and where it was taken (kept with the work, never written into the person’s file; an export may carry them). Open photos and works in Recent alike. Not an edit: done at once, no undo. Returns which changed.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -268,10 +284,18 @@ export function libraryTools(deps: Library & Editing & RecentWorks): Tool[] {
           caption: Text('A caption', INFO_TEXTS.caption),
           creator: Text('Who made it', INFO_TEXTS.creator),
           copyright: Text('Its copyright', INFO_TEXTS.copyright),
+          location: z
+            .union([Place, z.literal('none')])
+            .nullable()
+            .optional()
+            .describe(
+              'Where it was taken, over its file’s; "none" takes it off.',
+            ),
         })
         .describe('Which photos, and what to say; null leaves a field.'),
-      run: async ({ ids, flag, label, ...rest }, context) => {
+      run: async ({ ids, flag, label, location, ...rest }, context) => {
         const change: InfoChange = {};
+        if (location) change.location = location === 'none' ? null : location;
         for (const [key, value] of Object.entries(rest)) {
           if (value !== null) (change as Record<string, unknown>)[key] = value;
         }
