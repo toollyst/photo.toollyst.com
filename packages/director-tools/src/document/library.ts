@@ -88,6 +88,11 @@ export const FilterInput = z
       .boolean()
       .optional()
       .describe('Has layers (true), or nothing done yet (false).'),
+    people: z
+      .array(z.string().min(1).max(80))
+      .max(20)
+      .optional()
+      .describe('Has every one of these people (People view names).'),
     text: z
       .string()
       .min(1)
@@ -116,7 +121,7 @@ export const FilterInput = z
       .describe('Taken within km of a place.'),
   })
   .describe(
-    'Rules, each left out when not wanted: stars, flags, labels, keywords, edited, words, camera, days edited or taken, place.',
+    'Rules, each left out when not wanted: stars, flags, labels, keywords, edited, people, words, camera, days edited or taken, place.',
   );
 
 export type FilterInputValue = z.infer<typeof FilterInput>;
@@ -158,6 +163,7 @@ export const itemOf = (work: RecentWork): LibraryItem => ({
   edited: work.edited,
   info: work.info,
   file: work.file,
+  ...(work.people ? { people: work.people } : {}),
 });
 
 /** What is said about a photo, only what is set. */

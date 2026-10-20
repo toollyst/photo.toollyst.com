@@ -66,7 +66,7 @@ export function animationTools(deps: Editing): Tool[] {
   return [
     tool({
       name: 'animation',
-      title: 'Frame animation',
+      title: 'Animation',
       description:
         'Photoshop’s frame animation: frames that each show for a delay (ms) and differ from the document by layers hidden, shown, moved (0–1 of the picture) or faded. "list"; "add" a copy of the frame before `index` (the first add starts with the document as frame 0); "remove", "move" (`index` to `to`); "set" a frame’s delay and changes (null leaves a field as it is; `clear` ids take a layer’s changes away); "tween" `count` frames between `index` and `to`; "settings": loop (0 forever), format, dither. export saves it. Returns the frames.',
       scope: 'propose',

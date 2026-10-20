@@ -37,7 +37,7 @@ export function variableTools(deps: Editing): Tool[] {
   return [
     tool({
       name: 'variables',
-      title: 'Variables and data sets',
+      title: 'Variables',
       description:
         'Photoshop’s variables: "define" one on `layer` (kind visibility: any layer; text: a text layer; picture: an image layer, its value an open photo’s id or name); "rename"/"remove" `id` (id or name). Data sets give each a value: "add_set" (as the layers are, changed by `values`), "change_set"/"remove_set" `id`, "import" `text` (a sheet: first row names the variables, a set a row; `replace` false adds), "apply" `id` (one undo). export "sets" saves a file a set. Returns `id`, `sets`, `missing`.',
       scope: 'propose',

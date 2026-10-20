@@ -29,11 +29,13 @@ import {
   changePhotoInfo,
   duplicatePhoto,
   exportPresets,
+  findPeopleInPhotos,
   isAudioFile,
   isPdfFile,
   isPsdFile,
   isVideoFile,
   keepCollections,
+  keepPeople,
   keepPhotoSnapshots,
   keepSharedLibrary,
   keepStacks,
@@ -48,9 +50,11 @@ import {
   openSvg,
   openVideo,
   openWork,
+  peopleByPhoto,
   photoCollections,
   photoDocument,
   photoMetadata,
+  photoPeople,
   photoPorts,
   photoSnapshots,
   photoStacks,
@@ -298,6 +302,7 @@ const documentDeps: DocumentDeps = {
   },
   async recentWorks() {
     const { photos } = usePhotoStore.getState();
+    const people = await peopleByPhoto();
     return (await loadWorks()).map((work) => ({
       id: work.id,
       name: work.name,
@@ -311,6 +316,7 @@ const documentDeps: DocumentDeps = {
       edited: photos[work.id] ? photos[work.id].steps.length > 0 : work.edited,
       info: photos[work.id]?.info ?? work.info,
       file: work.file,
+      people: people[work.id] ?? [],
     }));
   },
   sharedLibrary,
@@ -363,6 +369,20 @@ const documentDeps: DocumentDeps = {
   saveCollections: (_context, collections) => keepCollections(collections),
   stacks: () => photoStacks(),
   saveStacks: (_context, stacks) => keepStacks(stacks),
+  peopleIndex: () => photoPeople(),
+  savePeopleIndex: (_context, people) => keepPeople(people),
+  // Faces are looked for with the models on this device; the photos never
+  // leave it, and the person is told.
+  async scanPeople(context, ids, again) {
+    const done = await findPeopleInPhotos({ ids: ids ?? undefined, again });
+    if (done.scanned.length) {
+      toast.add({
+        title: `${context.caller.client.name} looked for faces in ${done.scanned.length === 1 ? 'a photo' : `${done.scanned.length} photos`}`,
+        description: 'On this device, for People.',
+      });
+    }
+    return done;
+  },
   snapshots: (_context, photoId) => photoSnapshots(photoId),
   saveSnapshots(_context, photoId, snapshots) {
     keepPhotoSnapshots(photoId, snapshots);

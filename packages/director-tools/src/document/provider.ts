@@ -16,6 +16,7 @@ import { guideTools } from './guides';
 import { layerTools } from './layer';
 import { libraryTools } from './library';
 import { measureTools } from './measure';
+import { peopleTools } from './people';
 import { photoTools } from './photos';
 import { placeTools } from './place';
 import { readTools } from './read';
@@ -67,6 +68,7 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...recentTools(deps),
     ...libraryTools(deps),
     ...stackTools(deps),
+    ...peopleTools(deps),
     ...geotagTools(deps),
   ],
 });

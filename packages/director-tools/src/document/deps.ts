@@ -12,6 +12,7 @@ import type {
   Edit,
   FileMetadata,
   InfoChange,
+  PeopleIndex,
   PhotoAction,
   PhotoDocument,
   PhotoInfo,
@@ -185,6 +186,8 @@ export type RecentWork = {
   info: PhotoInfo;
   /** What its file says about itself (camera, date, place); null when unread. */
   file: FileMetadata | null;
+  /** Who is in it, as named in People view. */
+  people?: string[];
 };
 
 /** The works the person edited before, to find one and open it again. */
@@ -234,6 +237,20 @@ export type Library = {
   stacks(context: ToolContext): Promise<PhotoStack[]>;
   /** Keeps the stacks as given. */
   saveStacks(context: ToolContext, stacks: PhotoStack[]): Promise<void>;
+  /** The faces found in the photos and who they are, as kept. */
+  peopleIndex(context: ToolContext): Promise<PeopleIndex>;
+  /** Keeps the people as given. */
+  savePeopleIndex(context: ToolContext, people: PeopleIndex): Promise<void>;
+  /**
+   * Looks for faces with the models on the device in photos (`ids`, all
+   * with null) not looked at yet, or again, and keeps them: the photos
+   * looked at, the faces found, and those that couldn't be read.
+   */
+  scanPeople(
+    context: ToolContext,
+    ids: string[] | null,
+    again: boolean,
+  ): Promise<{ scanned: string[]; faces: number; failed: string[] }>;
   /** An open photo's snapshots, oldest first. */
   snapshots(context: ToolContext, photoId: string): Snapshot[];
   /** Keeps an open photo's snapshots as given. */

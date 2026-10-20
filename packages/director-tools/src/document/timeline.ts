@@ -66,7 +66,7 @@ export function timelineTools(deps: Editing): Tool[] {
   return [
     tool({
       name: 'timeline',
-      title: 'Video timeline',
+      title: 'Timeline',
       description: `Photoshop’s video timeline. A track per layer (step or layer id; "${VIEW_TRACK}" is the whole picture): when its clip starts and ends, fades (s), keyframes. "get"; "track" sets one (null fields as they are; \`clear\` takes them away; \`remove\` the track); "key" one keyframe (value null takes it away); "motion" a preset over the clip; "speed" a video clip’s (amount %); "transition" at one end (a cross fade overlaps the clip next to it); "settings"; "remove" the timeline. export saves it (mp4, gif). Returns the timeline.`,
       scope: 'propose',
       readOnly: false,

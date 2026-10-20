@@ -19,18 +19,23 @@ import {
   type ExportPreset,
   type ExportSettings,
   exposureOf,
+  type FaceBox,
   type FileMetadata,
   importSvgLayers,
   isStepOn,
   measuredInUnits,
   NO_INFO,
+  NO_PEOPLE,
+  type PeopleIndex,
   type PhotoAction,
   type PhotoDocument,
   type PhotoInfo,
   type PhotoStack,
   type PrintSettings,
+  peopleIn,
   placedItems,
   printPages,
+  putFaces,
   recordCommands,
   type SlideshowSettings,
   type Snapshot,
@@ -206,6 +211,9 @@ export type MemoryWindow = DocumentDeps &
     files: Map<string, FileMetadata>;
     collections_: Collection[];
     stacks_: PhotoStack[];
+    people_: PeopleIndex;
+    /** The faces the device's models find in each photo, by work id. */
+    faces_: Record<string, { box: FaceBox; vector: number[] }[]>;
     snapshots_: Map<string, Snapshot[]>;
     /** Auto Sync as set; null when off. */
     autoSync_: AutoSync | null;
@@ -311,6 +319,8 @@ export function createMemoryWindow(
     files: new Map(),
     collections_: [],
     stacks_: [],
+    people_: NO_PEOPLE,
+    faces_: {},
     snapshots_: new Map(),
     autoSync_: null,
     measured: [],
@@ -478,6 +488,24 @@ export function createMemoryWindow(
     async saveStacks(_context, stacks) {
       window.stacks_ = stacks;
     },
+    peopleIndex: async () => window.people_,
+    async savePeopleIndex(_context, people) {
+      window.people_ = people;
+    },
+    async scanPeople(_context, ids, again) {
+      const scanned: string[] = [];
+      let faces = 0;
+      for (const id of ids ?? Object.keys(window.faces_)) {
+        const found = window.faces_[id];
+        if (!found || (!again && window.people_.scanned[id] !== undefined)) {
+          continue;
+        }
+        window.people_ = putFaces(window.people_, id, found, scanned.length);
+        scanned.push(id);
+        faces += found.length;
+      }
+      return { scanned, faces, failed: [] };
+    },
     snapshots: (_context, photoId) => window.snapshots_.get(photoId) ?? [],
     saveSnapshots(_context, photoId, snapshots) {
       window.snapshots_.set(photoId, snapshots);
@@ -499,6 +527,7 @@ export function createMemoryWindow(
     async recentWorks() {
       return window.recent.map(({ lost: _, ...work }) => ({
         ...work,
+        people: peopleIn(window.people_, work.id),
         open: open.includes(work.id),
       }));
     },

@@ -802,6 +802,11 @@ const CAPABILITIES: {
     names: ['"stack"', '"auto"', '"top"', '"expand"', 'seconds'],
   },
   {
+    what: 'People view: faces found, named and suggested, photos by who is in them',
+    tool: 'people',
+    names: ['"find"', '"name"', '"merge"', 'personIds', 'faces'],
+  },
+  {
     what: 'replace the sky with another photo’s, as layers',
     tool: 'replace_sky',
     names: ['sky', 'shift', 'fade', 'lighting', 'settings'],

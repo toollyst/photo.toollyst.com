@@ -143,6 +143,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   slices: 'slices',
   libraries: 'libraries',
   actions: 'actions',
+  people: 'people',
   guides: 'guides',
   grid: 'guides',
   'perspective-grid': 'guides',
