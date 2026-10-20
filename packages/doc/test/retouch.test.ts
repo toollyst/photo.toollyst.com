@@ -197,4 +197,21 @@ describe('patch and content-aware move', () => {
       patchArea(EMPTY, rect, { mode: 'move', by: { x: 0, y: 0 } }, []),
     ).toBeNull();
   });
+
+  it('moves along a plane, Vanishing Point, the plane kept on the layer', () => {
+    const plane = {
+      top: { x1: 0.4, y1: 0, x2: 0.6, y2: 0 },
+      bottom: { x1: 0, y1: 1, x2: 1, y2: 1 },
+    };
+    const made = patchArea(
+      EMPTY,
+      rect,
+      { mode: 'extend', by: { x: 0, y: 40 }, plane },
+      [],
+    );
+    expect(made?.steps[0].values).toMatchObject({
+      planeTop: plane.top,
+      planeBottom: plane.bottom,
+    });
+  });
 });

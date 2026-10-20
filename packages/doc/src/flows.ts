@@ -12,6 +12,7 @@ import {
   type Paper,
   type PathOp,
   type Person,
+  type PlaneEdges,
   type Size,
   type TextOutline,
   type TraceJob,
@@ -221,6 +222,8 @@ export type AreaRetouch =
       mode: PatchMode;
       by: { x: number; y: number };
       adapt?: 'heal' | 'copy';
+      /** Vanishing Point: the plane it moves along. */
+      plane?: PlaneEdges;
     };
 
 /**

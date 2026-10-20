@@ -3,7 +3,6 @@ import {
   addRetouch,
   addStrokes,
   contentAwareFill,
-  type PatchMode,
   patchArea,
   type RetouchKind,
 } from '@photo/doc';
@@ -74,11 +73,7 @@ export const removeArea = (
 export const patchPhotoArea = (
   photo: Photo,
   area: AreaMask,
-  options: {
-    mode: PatchMode;
-    by: { x: number; y: number };
-    adapt?: 'heal' | 'copy';
-  },
+  options: Parameters<typeof patchArea>[2],
 ): string | null =>
   usePhotoStore
     .getState()

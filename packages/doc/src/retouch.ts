@@ -4,6 +4,7 @@ import {
   kindsWith,
   layerIs,
   layerKindOf,
+  type PlaneEdges,
   type Stroke,
   valuesOf,
 } from '@photo/engine';
@@ -133,10 +134,12 @@ export function patchArea(
     mode: PatchMode;
     by: { x: number; y: number };
     adapt?: 'heal' | 'copy';
+    /** Vanishing Point: the plane it moves along. */
+    plane?: PlaneEdges;
   },
   others: string[],
 ): Edit<string> | null {
-  const { mode, by, adapt = 'heal' } = options;
+  const { mode, by, adapt = 'heal', plane } = options;
   if (!by.x && !by.y) return null;
   const mask = maskValues(area);
   const made = addRetouch(
@@ -150,6 +153,7 @@ export function patchArea(
         byX: by.x,
         byY: by.y,
         adapt,
+        ...(plane ? { planeTop: plane.top, planeBottom: plane.bottom } : {}),
       },
     },
     others,
