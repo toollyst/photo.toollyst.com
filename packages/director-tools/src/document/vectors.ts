@@ -472,7 +472,13 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
           ),
           (problem) =>
             problem.problem === 'too-detailed'
-              ? `Too detailed: ${problem.points} points. Use fewer colors, or the logo preset.`
+              ? `Too detailed: ${problem.points} points. ${
+                  preset === 'photo'
+                    ? 'Use fewer colors or the logo preset, or smooth'
+                    : preset === 'logo'
+                      ? 'Use fewer colors, or smooth'
+                      : 'Smooth'
+                } the picture first (layer:median, or layer:blur) so its grain is not traced.`
               : problem.problem === 'nothing'
                 ? `There is no layer ${from}.`
                 : 'Nothing was traced: the picture is empty there.',

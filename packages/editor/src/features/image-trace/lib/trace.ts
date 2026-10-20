@@ -42,7 +42,14 @@ export async function tracePhoto(
     why === 'too-detailed'
       ? {
           title: translate('Too detailed to trace'),
-          description: translate('Try fewer colors, or the Logo preset.'),
+          // A grainy scan traces into specks: smoothing it first helps.
+          description: translate(
+            request.preset === 'photo'
+              ? 'Try fewer colors or the Logo preset, or smooth the picture first.'
+              : request.preset === 'logo'
+                ? 'Try fewer colors, or smooth the picture first.'
+                : 'Smooth the picture first, so its grain is not traced.',
+          ),
         }
       : why === 'empty' || why === 'nothing'
         ? { title: translate('Nothing to trace') }
