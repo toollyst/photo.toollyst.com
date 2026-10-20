@@ -167,6 +167,9 @@ export const features: Messages = {
   'The same line with fewer points.': '같은 선을 더 적은 점으로 만듭니다.',
   'Every point smooth, the line flowing through them.':
     '모든 점을 부드럽게 하여 선이 매끄럽게 지나게 합니다.',
+  'Installed fonts': '설치된 글꼴',
+  'Sets the text in a font installed on this device, as Photoshop’s font menu does: only its name is kept, and a device without it draws a stand-in.':
+    '이 기기에 설치된 글꼴로 글자를 씁니다(포토샵의 글꼴 메뉴처럼). 이름만 남기고, 그 글꼴이 없는 기기에서는 대신하는 글꼴로 그립니다.',
   'Live effects on the letters’ outline: offset, roughen, zig zag, pucker and bloat, twist, round corners, transform with copies. The text stays text.':
     '글자 윤곽에 거는 라이브 효과입니다. 패스 이동, 거칠게 하기, 지그재그, 오목과 볼록, 비틀기, 둥근 모서리, 복사본이 있는 변형이 있습니다. 글자는 그대로 글자입니다.',
   'Live effects on the outline: offset, roughen, zig zag, pucker and bloat, twist, round corners, transform with copies.':

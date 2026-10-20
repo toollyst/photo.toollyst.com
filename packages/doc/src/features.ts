@@ -761,6 +761,15 @@ const EDITS: readonly Feature[] = [
     use: 'edit',
   },
   {
+    id: 'installed-fonts',
+    name: 'Installed fonts',
+    description:
+      'Sets the text in a font installed on this device, as Photoshop’s font menu does: only its name is kept, and a device without it draws a stand-in.',
+    on: 'text',
+    group: 'type',
+    use: 'bar',
+  },
+  {
     id: 'text-effects',
     name: 'Effects',
     description:

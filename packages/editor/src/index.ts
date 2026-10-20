@@ -248,6 +248,7 @@ export {
 } from './features/sync-settings';
 export {
   deleteTextStyle,
+  installedFonts,
   putTextStyle,
   saveTextStyle,
   styleTextParagraphs,

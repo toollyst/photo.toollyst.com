@@ -1,6 +1,7 @@
 import { renderEngine, type Size } from '@photo/engine';
 import { createImageAsset } from '../../../shared/lib/image';
 import { provideModelsToEngine } from '../../../shared/models';
+import { localFonts } from '../../../shared/platform';
 
 import type { Photo } from '../model/types';
 
@@ -23,6 +24,10 @@ export async function createPhoto(
 ): Promise<CreatedPhoto> {
   // Its layers may need a model (the subject, …): the worker asks the store.
   provideModelsToEngine();
+  // Text in an installed font reads it from the device, by its name.
+  renderEngine.provideFonts(
+    async (name) => (await localFonts()?.read(name)) ?? null,
+  );
   let info: Awaited<ReturnType<typeof renderEngine.open>>;
   try {
     info = await renderEngine.open(id, blob);

@@ -5,6 +5,7 @@ import type {
   DocumentFiles,
   FileSaver,
   FileStore,
+  LocalFonts,
   OpenedFiles,
   PhotoSources,
   Platform,
@@ -47,3 +48,6 @@ export const windowCapture = (): WindowCapture | null =>
 
 /** Outside agents over MCP; null where the distribution connects none (the web). */
 export const agentHost = (): AgentHost | null => get().agents ?? null;
+
+/** The fonts installed on the device; null where the device can't tell. */
+export const localFonts = (): LocalFonts | null => get().fonts ?? null;

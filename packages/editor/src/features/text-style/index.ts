@@ -1,3 +1,4 @@
+export { installedFonts } from './lib/installed-fonts';
 export {
   deleteTextStyle,
   putTextStyle,

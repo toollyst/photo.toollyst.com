@@ -116,6 +116,7 @@ import {
   setClipSpeed,
   setColorSettings,
   setGrid,
+  setInstalledFont,
   setKey,
   setLivePaintGap,
   setMeasure,
@@ -478,6 +479,8 @@ export type FeatureInputs = {
   /** What changes in the selected shape's or path's live effects. */
   'live-effects': EffectsChange;
   'text-effects': EffectsChange;
+  /** A font installed on this device, by its PostScript name (`installedFonts`). */
+  'installed-fonts': { font: string };
   'expand-appearance': undefined;
   /** Points across and down (4 by default), and a white highlight to the middle or the edges. */
   'create-gradient-mesh':
@@ -961,6 +964,10 @@ const RUNNERS: Runners = {
   },
   'live-effects': (context, change) =>
     changeEffects(context.photo.id, stepOf(context, 'shape'), change),
+  'installed-fonts': (context, { font }) =>
+    edit(context.photo.id, (now) =>
+      setInstalledFont(now, stepOf(context, 'text'), font),
+    ),
   'text-effects': (context, change) =>
     changeEffects(context.photo.id, stepOf(context, 'text'), change),
   'expand-appearance': (context) =>
