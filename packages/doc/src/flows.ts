@@ -95,6 +95,11 @@ export type PhotoPorts = {
     document: Pick<PhotoDocument, 'steps' | 'groups'>,
     longestSide: number,
   ): Promise<{ width: number; height: number; data: Uint8ClampedArray }>;
+  /**
+   * The camera data (linear pixels) of the RAW file the photo was opened
+   * from, kept as an asset; null when it wasn't a RAW this device can read.
+   */
+  cameraData?(): Promise<string | null>;
 };
 
 /** Why a flow has nothing to give. */
@@ -113,6 +118,8 @@ export type FlowProblem =
   | { problem: 'reframed' }
   /** A trace with more points than the layers hold well: fewer colors would do. */
   | { problem: 'too-detailed'; points: number }
+  /** Camera RAW needs a photo opened from a camera RAW file. */
+  | { problem: 'not-raw' }
   /** The text's letters can't be outlines. */
   | OutlineProblem;
 
