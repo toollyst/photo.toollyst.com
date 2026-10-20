@@ -256,6 +256,38 @@ describe('a story', () => {
   });
 });
 
+describe('paragraphs in area type', () => {
+  const NEXT = [{ x: 0.5, y: 0.5, width: 0.4, height: 0.4, rotation: 0 }];
+  const tops = (props: Record<string, unknown>) => {
+    const made = planText(text({ frames: NEXT, ...props }), IMAGE, measure);
+    if (!made?.pieces) throw new Error('no pieces');
+    return made.pieces.map((piece) => piece.y);
+  };
+
+  it('keeps the space before and after a paragraph, as a box of plain lines does', () => {
+    // 50 px letters, lines 60 apart.
+    const [a, b] = tops({ text: 'AA\nBB' });
+    expect(b - a).toBeCloseTo(60);
+    // Space before the second paragraph: its size (50 px) more.
+    const [c, d] = tops({
+      text: 'AA\nBB',
+      runs: [{ start: 3, end: 5, spaceBefore: 100 }],
+    });
+    expect(d - c).toBeCloseTo(110);
+  });
+
+  it('gives a bigger paragraph a taller line, the next one after it', () => {
+    // The middle paragraph twice the size: 120 for its line.
+    const [a, b, c] = tops({
+      text: 'AA\nBB\nCC',
+      runs: [{ start: 3, end: 5, scale: 200 }],
+    });
+    expect(c - a).toBeCloseTo(60 + 120);
+    // Its baseline is lower than a plain line's, the letters not over the line above.
+    expect(b - a).toBeGreaterThan(60);
+  });
+});
+
 describe('vertical area type and threaded text', () => {
   it('runs columns right to left, each inside its shape', () => {
     const frame = { cx: 0, cy: 0, width: 800, height: 250, angle: 0 };

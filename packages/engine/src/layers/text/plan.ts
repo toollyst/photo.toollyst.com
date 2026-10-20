@@ -5,7 +5,13 @@ import type { Placement, Rect, Size, WarpMesh } from '../../core/types';
 import type { PathData } from '../../core/vector-path';
 import { type WarpMap, type WarpStyle, warpMap } from '../../core/warp-styles';
 import type { WrapObject } from '../../schema';
-import { flowFrames, flowSlots, inFirstFrame, isFlowed } from './flow';
+import {
+  type FlowSlot,
+  flowCursor,
+  flowFrames,
+  inFirstFrame,
+  isFlowed,
+} from './flow';
 import {
   acrossOf,
   BOX_PAD,
@@ -26,6 +32,7 @@ import {
   compose,
   isRich,
   type Linear,
+  type LineRoom,
   layoutRich,
   type RichLayout,
   type RichText,
@@ -801,25 +808,38 @@ function planFlowed(
   const vertical = isVertical(props);
   const frames = flowFrames(props, image);
   const pad = props.background === 'transparent' ? 0 : px * BOX_PAD;
-  const slots = flowSlots(
+  const next = flowCursor(
     frames,
     Array.isArray(props.areaPath) ? (props.areaPath as never) : [],
-    { pitch: px * lineHeightOf(props as Style), pad, least: px, vertical },
+    { pad, least: px, vertical },
     Array.isArray(props.wrapAround)
       ? wrapShapes(props.wrapAround as WrapObject[], image)
       : [],
   );
+  // Each line's slot as it is broken, as tall as its paragraph's letters
+  // and the space before it.
+  const leading = lineHeightOf(props as Style);
+  const slots: (FlowSlot | null)[] = [];
+  let last: FlowSlot | null = null;
+  const slotOf = (line: number, at: LineRoom) => {
+    while (slots.length <= line) {
+      const room = slots.length === line ? at : { size: px, gap: 0 };
+      const slot = next(leading * room.size, room.gap);
+      if (slot) last = slot;
+      slots.push(slot);
+    }
+    return slots[line] ?? last;
+  };
   const align = 'left';
   const baseline = (style: number, size: number) =>
     (measure.styled?.(rich.styles[style].props) ?? measure).baseline?.(size) ??
     size * 0.8;
-  const last = slots[slots.length - 1];
   const layout = layoutRich(
     rich,
     props,
     px,
     styleMeasures(rich, props, px, measure, measure.styled),
-    (line) => (slots[line] ?? last)?.width ?? px,
+    (line, at) => slotOf(line, at)?.width ?? px,
     align,
     baseline,
   );

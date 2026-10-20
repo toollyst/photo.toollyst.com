@@ -228,32 +228,48 @@ const turned = (line: Polyline): Polyline => ({
   ys: line.xs.map((x) => -x),
 });
 
+/** Where lines flow, as `flowCursor` and `flowSlots` take it. */
+export type FlowRoom = {
+  /** In from the frames' edges. */
+  pad: number;
+  /** A part of a line shorter than this is passed over. */
+  least: number;
+  /** Columns, right to left, each down the frame. */
+  vertical?: boolean;
+};
+
 /**
- * The slots lines flow into, top to bottom in each frame and frame after
- * frame: `pitch` apart, `pad` in from the frame's edges; in the first
- * frame, inside `area` (0–1 of its box) when there is one; around the
- * layers wrapping the text (`wraps`, on the picture), a line in as many
- * parts as they leave, left to right. A part too short for `least` is
- * passed over. `vertical`: columns, right to left, each down the frame.
+ * The slots lines flow into, one at a time, top to bottom in each frame
+ * and frame after frame: each line `height` tall, `gap` below the one
+ * before (none at a frame's top), `pad` in from the frame's edges; in the
+ * first frame, inside `area` (0–1 of its box) when there is one; around
+ * the layers wrapping the text (`wraps`, on the picture), a line in as
+ * many parts as they leave, left to right (a gap starts a new line). A part
+ * too short for `least` is passed over. Null once the frames are full.
  */
-export function flowSlots(
+export function flowCursor(
   frames: readonly FlowFrame[],
   area: PathData,
-  {
-    pitch,
-    pad,
-    least,
-    vertical = false,
-  }: { pitch: number; pad: number; least: number; vertical?: boolean },
+  { pad, least, vertical = false }: FlowRoom,
   wraps: readonly WrapShape[] = [],
-): FlowSlot[] {
-  const slots: FlowSlot[] = [];
-  if (!(pitch > 0)) return slots;
-  frames.forEach((frame, index) => {
+): (height: number, gap: number) => FlowSlot | null {
+  let index = -1;
+  let width = 0;
+  let height = 0;
+  let outlines: Polyline[] | null = null;
+  let around: WrapShape[] = [];
+  let top = 0;
+  let started = false;
+  let given = 0;
+  let pending: FlowSlot[] = [];
+  const nextFrame = () => {
+    index += 1;
+    const frame = frames[index];
+    if (!frame) return false;
     // Vertical type flows as lines do in the frame turned a quarter.
-    const width = vertical ? frame.height : frame.width;
-    const height = vertical ? frame.width : frame.height;
-    const outlines =
+    width = vertical ? frame.height : frame.width;
+    height = vertical ? frame.width : frame.height;
+    outlines =
       index === 0 && area.length
         ? area.flatMap((subpath) => {
             const line = polylineOf({ ...subpath, closed: true }, (p) => ({
@@ -263,30 +279,76 @@ export function flowSlots(
             return line ? [vertical ? turned(line) : line] : [];
           })
         : null;
-    const around = (wraps.length ? inFrame(wraps, frame) : []).map((shape) =>
+    around = (wraps.length ? inFrame(wraps, frame) : []).map((shape) =>
       vertical ? { ...shape, lines: shape.lines.map(turned) } : shape,
     );
-    for (
-      let top = -height / 2 + pad;
-      top + pitch <= height / 2 - pad + 1e-6 && slots.length < MAX_SLOTS;
-      top += pitch
-    ) {
+    top = -height / 2 + pad;
+    started = false;
+    return true;
+  };
+  let full = !nextFrame();
+  return (tall, gap) => {
+    if (full || !(tall > 0) || given >= MAX_SLOTS) return null;
+    if (pending.length && !(gap > 0)) {
+      given += 1;
+      return pending.shift() ?? null;
+    }
+    pending = [];
+    let space = started ? Math.max(0, gap) : 0;
+    for (;;) {
+      const from = top + space;
+      if (from + tall > height / 2 - pad + 1e-6) {
+        if (!nextFrame()) {
+          full = true;
+          return null;
+        }
+        space = 0;
+        continue;
+      }
+      space = 0;
+      top = from + tall;
+      started = true;
       const room = outlines
         ? around.length
-          ? spansInside(outlines, top, top + pitch, pad)
-          : [spanInside(outlines, top, top + pitch, pad)].filter(
+          ? spansInside(outlines, from, from + tall, pad)
+          : [spanInside(outlines, from, from + tall, pad)].filter(
               (span): span is [number, number] => span !== null,
             )
         : [[-width / 2 + pad, width / 2 - pad] as [number, number]];
       const spans = around.length
-        ? wrapped(room, around, top, top + pitch)
+        ? wrapped(room, around, from, from + tall)
         : room;
-      for (const [left, right] of spans) {
-        if (right - left < least) continue;
-        slots.push({ frame: index, x: left, top, width: right - left });
-      }
+      const slots = spans
+        .filter(([left, right]) => right - left >= least)
+        .map(([left, right]) => ({
+          frame: index,
+          x: left,
+          top: from,
+          width: right - left,
+        }));
+      if (!slots.length) continue;
+      pending = slots.slice(1);
+      given += 1;
+      return slots[0];
     }
-  });
+  };
+}
+
+/**
+ * The slots lines all `pitch` tall flow into (`flowCursor`), every one
+ * there is room for.
+ */
+export function flowSlots(
+  frames: readonly FlowFrame[],
+  area: PathData,
+  { pitch, ...room }: FlowRoom & { pitch: number },
+  wraps: readonly WrapShape[] = [],
+): FlowSlot[] {
+  const slots: FlowSlot[] = [];
+  const next = flowCursor(frames, area, room, wraps);
+  for (let slot = next(pitch, 0); slot; slot = next(pitch, 0)) {
+    slots.push(slot);
+  }
   return slots;
 }
 

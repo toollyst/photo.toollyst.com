@@ -72,6 +72,9 @@ export type RichParagraph = { spans: RichSpan[]; settings: RichParagraphStyle };
 
 export type RichText = { styles: RichStyle[]; paragraphs: RichParagraph[] };
 
+/** What a line asks room for: its paragraph's biggest letters, the space above it. */
+export type LineRoom = { size: number; gap: number };
+
 const runsOf = (props: Props): TextRun[] =>
   Array.isArray(props.runs) ? (props.runs as TextRun[]) : [];
 
@@ -316,22 +319,40 @@ function merge(pieces: RichSpan[]): RichSpan[] {
 /**
  * The text at size `px` broken into lines and placed: at `wrap` pixels
  * along (each line less its paragraph's indents; a function gives each
- * line, by its number, its own length), or a line a paragraph when null. `auto` is how Auto aligns. `baseline` is how far below a
- * line's top a style's baseline sits at a size (horizontal type).
+ * line, by its number, its own length, told how big its paragraph's
+ * letters are and the space before it when it starts one), or a line a
+ * paragraph when null. `auto` is how Auto aligns. `baseline` is how far
+ * below a line's top a style's baseline sits at a size (horizontal type).
  */
 export function layoutRich(
   rich: RichText,
   props: Props,
   px: number,
   measures: StyleMeasures,
-  wrapped: number | null | ((line: number) => number),
+  wrapped: number | null | ((line: number, at: LineRoom) => number),
   auto: 'left' | 'center' | 'right',
   baseline: (style: number, size: number) => number,
 ): RichLayout {
   const vertical = isVertical(props);
   const wrap = typeof wrapped === 'function' ? 0 : wrapped;
-  const wrapAt = (line: number) =>
-    typeof wrapped === 'function' ? wrapped(line) : wrap;
+  const wrapAt = (line: number, at: LineRoom) =>
+    typeof wrapped === 'function' ? wrapped(line, at) : wrap;
+  // Each paragraph's biggest letters, as its lines' room is asked for.
+  const sizes = rich.paragraphs.map(
+    ({ spans }) =>
+      px *
+      Math.max(
+        ...(spans.length ? spans : [{ style: 0 }]).map(
+          (span) => rich.styles[span.style]?.scale ?? 1,
+        ),
+      ),
+  );
+  const gapBefore = (paragraph: number) =>
+    paragraph > 0
+      ? px *
+        (rich.paragraphs[paragraph - 1].settings.spaceAfter +
+          rich.paragraphs[paragraph].settings.spaceBefore)
+      : 0;
   const leading = lineHeightOf(props as never);
   const widthOf = (pieces: RichSpan[]) =>
     pieces.reduce(
@@ -344,16 +365,20 @@ export function layoutRich(
     first: boolean;
     last: boolean;
     fallback: number;
+    room: LineRoom;
   };
   const sets: Set[] = [];
   let broken = false;
-  for (const { spans, settings } of rich.paragraphs) {
+  for (const [paragraph, { spans, settings }] of rich.paragraphs.entries()) {
     const tokens = tokensOf(spans);
     const fallback = spans[0]?.style ?? 0;
     const roomOf = (first: boolean) =>
       wrap === null
         ? Number.POSITIVE_INFINITY
-        : (wrapAt(sets.length + lines.length) ?? 0) -
+        : (wrapAt(sets.length + lines.length, {
+            size: sizes[paragraph],
+            gap: first ? gapBefore(paragraph) : 0,
+          }) ?? 0) -
           px *
             (settings.indentLeft +
               settings.indentRight +
@@ -404,6 +429,10 @@ export function layoutRich(
         first: index === 0,
         last: index === lines.length - 1,
         fallback,
+        room: {
+          size: sizes[paragraph],
+          gap: index === 0 ? gapBefore(paragraph) : 0,
+        },
       });
     });
   }
@@ -449,7 +478,7 @@ export function layoutRich(
     const room =
       wrap === null
         ? 0
-        : (wrapAt(index) ?? 0) -
+        : (wrapAt(index, set.room) ?? 0) -
           px *
             (paragraph.indentLeft +
               paragraph.indentRight +
