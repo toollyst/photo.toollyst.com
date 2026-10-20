@@ -11,6 +11,7 @@ import { renderBoard } from './board/render';
 import { renderBorder } from './border/render';
 import { renderCalibration } from './calibration/render';
 import { renderCanvas } from './canvas/render';
+import { renderCastShadow } from './cast-shadow/render';
 import { renderChannelMixer } from './channel-mixer/render';
 import { renderClone } from './clone/render';
 import { renderClouds } from './clouds/render';
@@ -178,6 +179,7 @@ export const renderers: {
   clouds: renderClouds,
   'lens-flare': renderLensFlare,
   'light-wrap': renderLightWrap,
+  'cast-shadow': renderCastShadow,
   'match-grain': renderMatchGrain,
   lighting: renderLighting,
   panorama: renderPanorama,

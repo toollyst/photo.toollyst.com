@@ -11,6 +11,7 @@ import { board } from './board/spec';
 import { border } from './border/spec';
 import { calibration } from './calibration/spec';
 import { canvas } from './canvas/spec';
+import { castShadow } from './cast-shadow/spec';
 import { channelMixer } from './channel-mixer/spec';
 import { clone } from './clone/spec';
 import { clouds } from './clouds/spec';
@@ -173,6 +174,7 @@ export const layerSpecs = {
   clouds,
   'lens-flare': lensFlare,
   'light-wrap': lightWrap,
+  'cast-shadow': castShadow,
   'match-grain': matchGrain,
   lighting,
   panorama,

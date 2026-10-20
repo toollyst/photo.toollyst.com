@@ -778,6 +778,20 @@ export const engine: Messages = {
   'Screen adds the light; Normal lays the background’s colors over the edge.':
     '스크린은 빛을 더하고, 표준은 배경의 색을 가장자리에 얹습니다.',
   'Match grain': '그레인 맞추기',
+  'Cast shadow': '드리운 그림자',
+  Length: '길이',
+  Fade: '옅어짐',
+  'On a layer over a new background: what is on the layer casts its shadow on the ground from its lowest point, the way the light falls, softer and fainter the further it reaches.':
+    '새 배경 위의 레이어에서, 레이어 내용이 가장 낮은 곳부터 빛이 비추는 쪽으로 땅에 그림자를 드리웁니다. 멀리 갈수록 흐리고 옅어집니다.',
+  'Which way the shadow falls on the picture: 90 straight away (up), 45 away to the right, −90 toward you (down).':
+    '그림자가 그림에서 떨어지는 방향. 90은 곧장 멀리(위), 45는 오른쪽 멀리, −90은 앞쪽(아래).',
+  'How long the shadow is, % of the height of what casts it.':
+    '그림자의 길이(드리우는 것의 높이에 대한 %).',
+  'How blurred its far end is, % of the photo’s shorter side; it is sharp where it starts.':
+    '먼 끝의 흐림(사진 짧은 변의 %). 시작하는 곳은 선명합니다.',
+  'How dark the shadow is where it starts.': '시작하는 곳의 그림자 어둡기.',
+  'How much fainter the shadow is at its far end.':
+    '먼 끝에서 그림자가 옅어지는 정도.',
   'On a layer over a new background: measures the fine grain of both and makes what is on the layer as grainy as the background, adding grain where it is cleaner and smoothing where it is noisier.':
     '새 배경 위의 레이어에서, 둘의 고운 그레인을 재서 레이어 내용을 배경만큼 거칠게 만듭니다. 더 깨끗하면 그레인을 더하고, 더 거칠면 부드럽게 합니다.',
   'Film-like noise. The same seed always gives the same grain.':

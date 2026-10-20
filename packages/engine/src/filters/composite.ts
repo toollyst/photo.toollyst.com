@@ -3,9 +3,9 @@ import { boxBlur } from '../core/box-blur';
 /*
  * A cut-out made to sit in a new background, no model: light wrap (the
  * background's light spilling over the subject's edge, as it does round
- * anything lit from behind) and grain matching (the subject's noise made
+ * anything lit from behind), grain matching (the subject's noise made
  * the background's: grain added where it is cleaner, softened where it is
- * noisier). Plain arithmetic on RGBA bytes: the subject is what a layer
+ * noisier) and a cast shadow (its silhouette laid on the ground). Plain arithmetic on RGBA bytes: the subject is what a layer
  * holds so far, the background the picture under the layer.
  */
 
@@ -225,4 +225,113 @@ export function matchGrain(
     }
   }
   return { subject: own, background: theirs };
+}
+
+export type CastShadow = {
+  /** Which way it falls on the picture, degrees counterclockwise from the right (90: away, up). */
+  angle: number;
+  /** How long it is, a share of the subject's height. */
+  length: number;
+  /** Its blur at its far end, pixels; none at the subject's foot. */
+  softness: number;
+  /** 0–1 at the foot. */
+  opacity: number;
+  /** 0–1: how much fainter it is at its far end. */
+  fade: number;
+  color: readonly [number, number, number];
+};
+
+/**
+ * A cast shadow under `subject`, in place: its silhouette laid on the
+ * ground from its lowest row, a point `h` pixels up landing `h × length`
+ * along `angle`; softer and fainter the further it falls. The shadow goes
+ * under the subject (what is opaque stays as it is). Nothing when the
+ * shadow would lie flat along its foot (within 6° of level).
+ */
+export function castShadow(
+  subject: Uint8ClampedArray,
+  width: number,
+  height: number,
+  shadow: CastShadow,
+): void {
+  const turn = (shadow.angle * Math.PI) / 180;
+  const along = Math.cos(turn) * shadow.length;
+  const up = Math.sin(turn) * shadow.length;
+  if (shadow.opacity <= 0 || Math.abs(up) < 0.1) return;
+  const alpha = (x: number, y: number) =>
+    x < 0 || y < 0 || x >= width || y >= height
+      ? 0
+      : subject[(y * width + x) * 4 + 3] / 255;
+  // The subject's foot and top: its lowest and highest rows.
+  let foot = -1;
+  let top = -1;
+  for (let y = 0; y < height && top < 0; y++) {
+    for (let x = 0; x < width; x++) if (alpha(x, y) > 0.5) top = y;
+  }
+  for (let y = height - 1; y >= 0 && foot < 0; y--) {
+    for (let x = 0; x < width; x++) if (alpha(x, y) > 0.5) foot = y;
+  }
+  if (foot < 0 || foot <= top) return;
+  const tall = foot - top;
+  /** Coverage at a point between pixels. */
+  const sample = (x: number, y: number) => {
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const fx = x - x0;
+    const fy = y - y0;
+    return (
+      alpha(x0, y0) * (1 - fx) * (1 - fy) +
+      alpha(x0 + 1, y0) * fx * (1 - fy) +
+      alpha(x0, y0 + 1) * (1 - fx) * fy +
+      alpha(x0 + 1, y0 + 1) * fx * fy
+    );
+  };
+  const count = width * height;
+  const laid = new Float32Array(count);
+  const far = new Float32Array(count);
+  // A row of the shadow covers 1 / |up| rows of the subject: all of them read.
+  const reads = Math.min(8, Math.max(1, Math.ceil(1 / Math.abs(up))));
+  for (let y = 0; y < height; y++) {
+    const h = (foot - y) / up;
+    if (h < 0 || h > tall) continue;
+    for (let x = 0; x < width; x++) {
+      let sum = 0;
+      for (let k = 0; k < reads; k++) {
+        const at = Math.min(tall, h + k / (reads * Math.abs(up)));
+        sum += sample(x - at * along, foot - at);
+      }
+      const i = y * width + x;
+      laid[i] = sum / reads;
+      far[i] = h / tall;
+    }
+  }
+  // Softer the further: the laid shadow at four blurs, picked by distance.
+  const levels = [laid];
+  for (let k = 1; k <= 3; k++) {
+    const blurred = Float32Array.from(laid);
+    boxBlur(blurred, width, height, (shadow.softness * k) / 3, 1);
+    levels.push(blurred);
+  }
+  // How far a blurred edge reaches: past where the shadow's rows end.
+  const reach = new Float32Array(far);
+  boxBlur(reach, width, height, shadow.softness, 1);
+  const [r, g, b] = shadow.color;
+  for (let i = 0; i < count; i++) {
+    const t = Math.min(1, Math.max(far[i], reach[i]));
+    const level = t * 3;
+    const low = Math.min(2, Math.floor(level));
+    const mix = level - low;
+    const cover = levels[low][i] * (1 - mix) + levels[low + 1][i] * mix;
+    const shade = cover * shadow.opacity * (1 - shadow.fade * t);
+    if (shade <= 0) continue;
+    const at = i * 4;
+    const own = subject[at + 3] / 255;
+    const out = own + shade * (1 - own);
+    if (out <= 0) continue;
+    const under = (shade * (1 - own)) / out;
+    subject[at] = Math.round(subject[at] * (1 - under) + r * under);
+    subject[at + 1] = Math.round(subject[at + 1] * (1 - under) + g * under);
+    subject[at + 2] = Math.round(subject[at + 2] * (1 - under) + b * under);
+    subject[at + 3] = Math.round(out * 255);
+  }
 }
