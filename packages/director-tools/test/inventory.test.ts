@@ -1073,6 +1073,10 @@ describe('every engine layer', () => {
       'arrowEnd',
       'arrowSize',
       'arrowEndSize',
+      'strokeGradient',
+      'strokeGradientEnd',
+      'strokeGradientStops',
+      'strokeGradientAngle',
     ]);
     const topicOf = (key: string) =>
       key !== 'mask' && key in MASK_PROPS
@@ -1113,7 +1117,9 @@ describe('every engine layer', () => {
                     ? 'threeD…'
                     : topic === 'radial'
                       ? 'fillCenter…'
-                      : `\\b${key}\\b`;
+                      : key.startsWith('strokeGradient')
+                        ? 'strokeGradient…'
+                        : `\\b${key}\\b`;
           expect(said, `${each.id}.${key}`).toMatch(
             new RegExp(`${named}[^\\n]*help\\("${topic}"\\)`),
           );
