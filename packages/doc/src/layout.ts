@@ -7,12 +7,12 @@
 import {
   type Artboard,
   fitAspect,
+  flowedTextFit,
   getLayerSpec,
   isDistorted,
   type LayerData,
   materialize,
   movesPicture,
-  oversetText,
   type Placement,
   pathTextFit,
   pictureMap,
@@ -163,8 +163,9 @@ export type PlacedItem = {
 /**
  * How text fits: the share of its box its lines run past the bottom (0
  * when they fit), whether a word broke, letters left past its path's end
- * or its frames; on a path, each letter's corners in 0–1 of the canvas
- * (`cells`: a ring of letters covers its ring, not the middle of its box).
+ * or its frames; on a path or flowing, each piece's corners in 0–1 of the
+ * canvas (`cells`: a ring of letters covers its ring, not the middle of its
+ * box; lines wrapped round a layer leave it uncovered).
  */
 export type TextFit = {
   overflow: number;
@@ -205,12 +206,16 @@ export function placedItems(
     }
     const fit = wrappedTextFit(layer.props, frame);
     const onPath = pathTextFit(layer.props, frame);
+    const flowed = flowedTextFit(layer.props, frame);
     const hidden = onPath?.hidden ?? 0;
     // Text on a path takes up where its letters are, not its path's box.
     const box = onPath?.box ?? drawn;
-    const overset = oversetText(layer.props, frame) ?? 0;
-    const maps = onPath?.cells.length ? shownMaps(photo, step, frame) : [];
-    const cells = onPath?.cells.map((cell) =>
+    const overset = flowed?.hidden ?? 0;
+    // Where the letters are: round a path, or the lines of flowed text
+    // (wrapped round a layer, on into its next boxes).
+    const pieces = onPath ?? flowed;
+    const maps = pieces?.cells.length ? shownMaps(photo, step, frame) : [];
+    const cells = pieces?.cells.map((cell) =>
       cell.map((point): Point => {
         const [x, y] = maps.reduce((at, map) => map(at), point);
         return [x / frame.width, y / frame.height];
@@ -300,7 +305,7 @@ const percent = (share: number) => Math.round(share * 100);
 /**
  * What an item covers in pixels as drawn, as convex pieces: its box's
  * corners, turned and slanted (text running past its box, taller); text
- * on a path, each letter's.
+ * on a path or flowing, each piece's.
  */
 function outlinesOf({ box, text }: LayoutItem, frame: Size): Point[][] {
   if (text?.cells?.length) {

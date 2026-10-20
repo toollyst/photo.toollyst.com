@@ -1059,27 +1059,22 @@ export function planText(
 
 let measuring: OffscreenCanvasRenderingContext2D | null | undefined;
 
-/**
- * How text on a path comes out in `image`, as the worker draws it: how
- * many letters run past the path's end and are left out, the box round
- * the letters, and each piece's em as four corners in `image`'s pixels
- * (`cells`: a ring of letters covers its ring, not its middle). Null when
- * the text is not on a path or can't be measured here.
- */
-export function pathTextFit(
-  props: Props,
-  image: Size,
-): {
+/** How text drawn in pieces comes out in `image` (`pathTextFit`, `flowedTextFit`). */
+export type PiecedTextFit = {
+  /** Letters left out: past the path's end, or overset. */
   hidden: number;
+  /** The box round the letters. */
   box: Placement | null;
+  /** Each piece's em as four corners in `image`'s pixels. */
   cells: [number, number][][];
-} | null {
-  if (!isOnPath(props) || typeof OffscreenCanvas === 'undefined') return null;
-  measuring ??= new OffscreenCanvas(1, 1).getContext('2d');
-  if (!measuring) return null;
-  const measure = contextMeasurer(measuring, props as Style);
-  const plan = planText(props, image, measure);
-  if (!plan) return null;
+};
+
+/** A plan's pieces as `PiecedTextFit` says them. */
+function piecedFit(
+  plan: TextPlan,
+  measure: Measurer,
+  image: Size,
+): PiecedTextFit {
   const cells = piecesCells(plan, measure);
   const bounds = cellsBounds(cells);
   const cos = Math.cos(plan.angle);
@@ -1094,6 +1089,42 @@ export function pathTextFit(
       ]),
     ),
   };
+}
+
+/** The plan of text in pieces, as the worker draws it; null when it can't be measured here. */
+function measuredPlan(props: Props, image: Size) {
+  if (typeof OffscreenCanvas === 'undefined') return null;
+  measuring ??= new OffscreenCanvas(1, 1).getContext('2d');
+  if (!measuring) return null;
+  const measure = contextMeasurer(measuring, props as Style);
+  const plan = planText(props, image, measure);
+  return plan && { plan, measure };
+}
+
+/**
+ * How text on a path comes out in `image`, as the worker draws it: how
+ * many letters run past the path's end and are left out, the box round
+ * the letters, and each piece's em as four corners in `image`'s pixels
+ * (`cells`: a ring of letters covers its ring, not its middle). Null when
+ * the text is not on a path or can't be measured here.
+ */
+export function pathTextFit(props: Props, image: Size): PiecedTextFit | null {
+  if (!isOnPath(props)) return null;
+  const made = measuredPlan(props, image);
+  return made && piecedFit(made.plan, made.measure, image);
+}
+
+/**
+ * How area type or threaded text (`isFlowed`) comes out in `image`, as the
+ * worker draws it: how many letters find no line (Illustrator's overset
+ * text), the box round the letters, and each line's piece as four corners
+ * (`cells`: lines wrapped round a layer leave it uncovered, and run on into
+ * the next box). Null when the text does not flow or can't be measured here.
+ */
+export function flowedTextFit(props: Props, image: Size): PiecedTextFit | null {
+  if (!isFlowed(props)) return null;
+  const made = measuredPlan(props, image);
+  return made && piecedFit(made.plan, made.measure, image);
 }
 
 /**
@@ -1160,21 +1191,4 @@ function boundsBox(plan: TextPlan, bounds: Rect, image: Size): Placement {
     height: bounds.height / image.height,
     rotation: (plan.angle * 180) / Math.PI,
   };
-}
-
-/**
- * How many letters of area type or threaded text (`isFlowed`) find no line
- * in its shape or frames, as the worker draws it: Illustrator's overset
- * text. Null when the text does not flow or can't be measured here.
- */
-export function oversetText(props: Props, image: Size): number | null {
-  if (!isFlowed(props) || typeof OffscreenCanvas === 'undefined') return null;
-  measuring ??= new OffscreenCanvas(1, 1).getContext('2d');
-  if (!measuring) return null;
-  const plan = planText(
-    props,
-    image,
-    contextMeasurer(measuring, props as Style),
-  );
-  return plan ? plan.hidden : null;
 }

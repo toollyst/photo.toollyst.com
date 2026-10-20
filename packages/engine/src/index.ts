@@ -728,7 +728,8 @@ export {
   readFontFile,
 } from './layers/text/outline-fonts';
 export {
-  oversetText,
+  flowedTextFit,
+  type PiecedTextFit,
   pathTextFit,
   planText,
   type TextPlan,

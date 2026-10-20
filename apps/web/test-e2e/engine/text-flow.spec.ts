@@ -167,3 +167,39 @@ test('text wraps around a layer above it, on both sides, until it is released', 
   await layer(page, ball.stepId as string, 'unwrap', null);
   expect(await inkIn(page, corner)).toBeGreaterThan(10);
 });
+
+test('check sees the lines wrapped around a layer, not their box under it', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#ffffff');
+  const story = await addLayer(page, 'layer:text', {
+    text: STORY,
+    color: '#000000',
+    size: 6,
+    position: 'free',
+    fit: 'wrap',
+    placement: box(0.05, 0.05, 0.9, 0.9),
+  });
+  const ball = await addLayer(page, 'layer:shape', {
+    shape: 'ellipse',
+    fill: '#e39b3f',
+    placement: box(0.4, 0.3, 0.2, 0.4),
+  });
+  const overlaps = async () => {
+    const checked = (await call(page, 'check', { photoId: null })) as {
+      findings: { issue: string; ids?: string[] }[];
+    };
+    return checked.findings.filter(
+      (finding) =>
+        finding.issue === 'overlap' &&
+        finding.ids?.includes(story.stepId as string) &&
+        finding.ids?.includes(ball.stepId as string),
+    );
+  };
+  // The text under it: they overlap.
+  expect(await overlaps()).toHaveLength(1);
+  // Wrapped, the lines go round it: nothing of the text is under it.
+  await layer(page, ball.stepId as string, 'wrap', null);
+  expect(await overlaps()).toHaveLength(0);
+});
