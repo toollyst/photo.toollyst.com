@@ -2,6 +2,7 @@ import {
   ART_BRUSHES,
   boxToImage,
   brushOf,
+  knife,
   layerKindOf,
   layerStrokeOutline,
   mapPath,
@@ -21,7 +22,7 @@ import {
 
 import { fillsOnly } from './appearance';
 import type { PhotoDocument, Step } from './document';
-import { type Edit, replaceStep, withoutSteps } from './edit';
+import { chained, type Edit, replaceStep, withoutSteps } from './edit';
 import type { Flow, PhotoPorts } from './flows';
 import { expandAppearance, NO_LIVE_EFFECTS } from './live-effects';
 import {
@@ -524,6 +525,59 @@ export async function shapeBuilderFlow(
         op: 'divide',
         label: 'Shape builder',
       }),
+    assets: [],
+  };
+}
+
+/**
+ * Illustrator's Knife: the filled shapes and paths `ids` (all shown and
+ * unlocked ones when null) cut along `line` (0–1 of the picture), each into
+ * its pieces where it was, painted as it was. One undo; the result is the
+ * pieces' ids. `nothing` when the line cuts none through.
+ */
+export async function knifeFlow(
+  photo: PhotoDocument,
+  ids: readonly string[] | null,
+  line: readonly PathXY[],
+  ports: Pick<PhotoPorts, 'frame' | 'paper'>,
+): Promise<Flow<string[]>> {
+  const { frame } = ports;
+  const { stepIds, outlines } = shapeOutlines(
+    photo,
+    ids ?? photo.steps.map((step) => step.id),
+    frame,
+  );
+  if (!stepIds.length || line.length < 2) return { problem: 'nothing' };
+  const cuts = knife(
+    await ports.paper(),
+    outlines,
+    line.map((point) => ({
+      x: point.x * frame.width,
+      y: point.y * frame.height,
+    })),
+  );
+  const cut = stepIds.flatMap((stepId, i) =>
+    cuts[i].length > 1 ? [{ stepId, pieces: cuts[i] }] : [],
+  );
+  if (!cut.length) return { problem: 'nothing' };
+  return {
+    make: (now) => {
+      const made: string[] = [];
+      const edit = chained(
+        now,
+        cut.map(({ stepId, pieces }) => (current: PhotoDocument) => {
+          const replaced = replaceWithPieces(current, {
+            stepIds: [stepId],
+            pieces: pieces.map((path) => ({ path, from: stepId })),
+            frame,
+            op: 'divide',
+          });
+          if (replaced) made.push(...replaced.result);
+          return replaced;
+        }),
+      );
+      return edit && { ...edit, label: 'Knife', result: made };
+    },
     assets: [],
   };
 }

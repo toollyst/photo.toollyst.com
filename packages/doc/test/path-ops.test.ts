@@ -6,6 +6,7 @@ import {
   BOARD_TOOL,
   type Flow,
   isFlowProblem,
+  knifeFlow,
   offsetFlow,
   outlineStrokeFlow,
   type PhotoDocument,
@@ -269,5 +270,42 @@ describe('Shape Builder', () => {
     expect(
       await shapeBuilderFlow(photo, ids, { erase: [RED, BOTH, BLUE] }, ports),
     ).toEqual({ problem: 'empty' });
+  });
+});
+
+describe('the Knife', () => {
+  it('cuts the shapes it goes through into pieces where each was, painted as it was', async () => {
+    const red = shape(EMPTY, {}, 0.1);
+    const blue = shape(red.photo, { fill: '#0000ff' }, 0.5);
+    // Across the red one only, from above it to below it.
+    const line = [
+      { x: 0.2, y: 0.1 },
+      { x: 0.2, y: 0.7 },
+    ];
+    const made = await done(
+      knifeFlow(blue.photo, null, line, ports),
+      blue.photo,
+    );
+    expect(made.result).toHaveLength(2);
+    expect(stepOf(made.photo, red.id)).toBeUndefined();
+    expect(stepOf(made.photo, blue.id)).toBeDefined();
+    for (const id of made.result) {
+      expect(values(made.photo, id)).toMatchObject({ fill: '#ff0000' });
+    }
+    // The pieces are where the red one was: below the blue one.
+    const order = made.photo.steps.map((step) => step.id);
+    expect(order.indexOf(made.result[1])).toBeLessThan(order.indexOf(blue.id));
+    // Through nothing: nothing to cut.
+    expect(
+      await knifeFlow(
+        blue.photo,
+        null,
+        [
+          { x: 0.9, y: 0.1 },
+          { x: 0.9, y: 0.7 },
+        ],
+        ports,
+      ),
+    ).toEqual({ problem: 'nothing' });
   });
 });

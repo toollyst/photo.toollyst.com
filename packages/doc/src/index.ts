@@ -494,6 +494,7 @@ export {
 } from './measure';
 export {
   isStrokedStep,
+  knifeFlow,
   type MadePiece,
   type OffsetSettings,
   offsetEdit,
