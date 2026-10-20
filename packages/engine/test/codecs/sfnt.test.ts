@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import {
   faceOfCollection,
   isFontCollection,
-} from '../../src/codecs/font-collection';
+  readableFace,
+  withReadableCmap,
+} from '../../src/codecs/sfnt';
 
 /** What the tests read of a parsed font. */
 type Parsed = {
@@ -82,6 +84,81 @@ describe('font collections', () => {
 
   it('gives the first face when none has the name', () => {
     const font = read(faceOfCollection(both, 'Nope'));
+    expect(font.getEnglishName('postScriptName')).toBe('Face-A');
+  });
+});
+
+/** A font file with its character map swapped for one Apple trimmed (format 6) map of A and B. */
+function withTrimmedCmap(font: ArrayBuffer): ArrayBuffer {
+  const view = new DataView(font);
+  const cmap = new Uint8Array(12 + 14);
+  const map = new DataView(cmap.buffer);
+  map.setUint16(2, 1); // one subtable: Unicode 2.0 BMP
+  map.setUint16(4, 0);
+  map.setUint16(6, 3);
+  map.setUint32(8, 12);
+  map.setUint16(12, 6); // format 6
+  map.setUint16(14, 14);
+  map.setUint16(18, 65); // from A
+  map.setUint16(20, 2); // two codes
+  map.setUint16(22, 1);
+  map.setUint16(24, 2);
+  const out = new Uint8Array(font.byteLength + cmap.length + 3);
+  out.set(new Uint8Array(font));
+  out.set(cmap, font.byteLength);
+  const write = new DataView(out.buffer);
+  for (let t = 0; t < view.getUint16(4); t++) {
+    const record = 12 + t * 16;
+    if (view.getUint32(record) !== 0x636d6170) continue; // 'cmap'
+    write.setUint32(record + 8, font.byteLength);
+    write.setUint32(record + 12, cmap.length);
+  }
+  return out.buffer;
+}
+
+describe('character maps', () => {
+  const trimmed = withTrimmedCmap(
+    new Font({
+      familyName: 'Trimmed',
+      styleName: 'Regular',
+      unitsPerEm: 1000,
+      ascender: 800,
+      descender: -200,
+      glyphs: [
+        new Glyph({ name: '.notdef', advanceWidth: 500, path: new Path() }),
+        new Glyph({
+          name: 'A',
+          unicode: 65,
+          advanceWidth: 600,
+          path: new Path(),
+        }),
+        new Glyph({
+          name: 'B',
+          unicode: 66,
+          advanceWidth: 700,
+          path: new Path(),
+        }),
+      ],
+    }).toArrayBuffer(),
+  );
+
+  it('writes a map opentype.js can’t read again as one it can, the same letters', () => {
+    expect(() => parse(trimmed)).toThrow(/cmap/);
+    const font = read(withReadableCmap(trimmed));
+    expect(font.charToGlyphIndex('A')).toBe(1);
+    expect(font.charToGlyphIndex('B')).toBe(2);
+    expect(font.charToGlyphIndex('C')).toBe(0);
+  });
+
+  it('leaves a font it reads as it is', () => {
+    const plain = face('Face-A', 'A');
+    expect(withReadableCmap(plain)).toBe(plain);
+    expect(readableFace(plain, 'Face-A')).toBe(plain);
+  });
+
+  it('makes an installed face readable from a collection too', () => {
+    const both = collection([face('Face-A', 'A'), trimmed]);
+    const font = read(readableFace(both, 'Nope'));
     expect(font.getEnglishName('postScriptName')).toBe('Face-A');
   });
 });

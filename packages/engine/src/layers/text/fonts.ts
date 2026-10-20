@@ -6,10 +6,7 @@
  * text falls back to the device's fonts.
  */
 
-import {
-  faceOfCollection,
-  isFontCollection,
-} from '../../codecs/font-collection';
+import { readableFace } from '../../codecs/sfnt';
 
 const CSS_URL = 'https://fonts.googleapis.com/css2';
 
@@ -183,16 +180,15 @@ export const fontFileBytes = (assetId: string) => bytesOf(fontFiles, assetId);
 
 /**
  * A held font's bytes, or null when this thread (or device) doesn't have
- * it. An installed font in a collection (.ttc) comes out as its own face.
+ * it. An installed font comes out as one face both the browser and
+ * opentype.js read (out of a collection, its character map readable).
  */
 export async function heldFontBytes(
   held: HeldFont,
 ): Promise<ArrayBuffer | null> {
   if (held.kind === 'file') return bytesOf(fontFiles, held.id);
   const bytes = await bytesOf(localFonts, held.name);
-  return bytes && isFontCollection(bytes)
-    ? faceOfCollection(bytes, held.name)
-    : bytes;
+  return bytes && readableFace(bytes, held.name);
 }
 
 type Fonts = {
