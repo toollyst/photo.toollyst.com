@@ -7,13 +7,12 @@ import {
 import { writePdf } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
-import { outputOf, renderSteps, usePhotoStore } from '../../../entities/photo';
-import { readWorkRecordOf } from '../../../entities/work';
+import { renderSteps } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
-import { stripExtension } from '../../../shared/lib/format';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
 import { createZip } from '../../../shared/lib/zip';
 import { saver } from '../../../shared/platform';
+import { blankPage, printPhoto } from './photo-facts';
 
 /*
  * Lightroom's Print: open photos laid out on pages by the settings
@@ -21,45 +20,6 @@ import { saver } from '../../../shared/platform';
  * its paper's pixels and saved as a JPEG, or every page in one PDF the
  * paper's size (Print to File; a printer takes either).
  */
-
-/** Today, as the person's calendar has it: YYYY-MM-DD. */
-function today() {
-  const now = new Date();
-  const two = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-}
-
-/** A blank page of `color`, as a PNG to draw on. */
-async function blankPage(width: number, height: number, color: string) {
-  const canvas = new OffscreenCanvas(width, height);
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('No 2D canvas to make a page on.');
-  context.fillStyle = color;
-  context.fillRect(0, 0, width, height);
-  return canvas.convertToBlob({ type: 'image/png' });
-}
-
-/** What a photo prints as: its finished picture's size and what a caption can say. */
-async function printPhoto(photoId: string): Promise<PrintPhoto> {
-  await usePhotoStore.getState().computePhoto(photoId);
-  const { photos, results } = usePhotoStore.getState();
-  const photo = photos[photoId];
-  if (!photo) throw new Error('This photo is not open.');
-  const output = outputOf(photo, results[photoId]);
-  const record = await readWorkRecordOf(photoId).catch(() => null);
-  return {
-    id: photoId,
-    size: { width: output.width, height: output.height },
-    facts: {
-      name: stripExtension(photo.name),
-      info: photo.info,
-      file: record?.file ?? null,
-      width: output.width,
-      height: output.height,
-      today: today(),
-    },
-  };
-}
 
 let runs = 0;
 

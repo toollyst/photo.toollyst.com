@@ -51,6 +51,7 @@ import {
   moveGuide,
   normalizeExportSettings,
   normalizePrintSettings,
+  normalizeSlideshowSettings,
   type OffsetSettings,
   type PatchMode,
   type PathPointEdit,
@@ -69,6 +70,7 @@ import {
   removeGuides,
   resizeCanvas,
   type SimplifySettings,
+  SLIDESHOW_TEMPLATES,
   type SprayInput,
   type SymbolismInput,
   type SyncPart,
@@ -167,7 +169,10 @@ import {
 } from '../../../features/download-image';
 import { bakeLayers, usePicked } from '../../../features/edit-steps';
 import { tracePhoto } from '../../../features/image-trace';
-import { downloadPrint } from '../../../features/print-photos';
+import {
+  downloadPrint,
+  downloadSlideshow,
+} from '../../../features/print-photos';
 import { reshapeFace } from '../../../features/reshape-face';
 import {
   matchTotalExposures,
@@ -394,6 +399,9 @@ export type FeatureInputs = {
     | { photos?: string[]; preset?: string; settings?: unknown }
     | undefined;
   print:
+    | { photos?: string[]; template?: string; settings?: unknown }
+    | undefined;
+  slideshow:
     | { photos?: string[]; template?: string; settings?: unknown }
     | undefined;
 };
@@ -818,6 +826,15 @@ const RUNNERS: Runners = {
     return downloadPrint(
       input?.photos ?? usePhotoStore.getState().order,
       normalizePrintSettings(input?.settings, base),
+    );
+  },
+  slideshow: (_context, input) => {
+    const base = SLIDESHOW_TEMPLATES.find(
+      (each) => each.name === input?.template,
+    )?.settings;
+    return downloadSlideshow(
+      input?.photos ?? usePhotoStore.getState().order,
+      normalizeSlideshowSettings(input?.settings, base),
     );
   },
   'export-photos': (_context, input) => {
