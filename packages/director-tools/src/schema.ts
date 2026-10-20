@@ -160,7 +160,9 @@ function effectField(field: EffectField): z.ZodType {
   const about =
     field.kind === 'number'
       ? `${field.about}${field.length ? ' % of the shorter side.' : ''} Default ${field.default}.`
-      : `${field.about} Default ${field.default}.`;
+      : field.kind === 'list'
+        ? field.about
+        : `${field.about} Default ${field.default}.`;
   if (field.kind === 'choice') {
     return z
       .enum(field.options as [string, ...string[]])
@@ -168,6 +170,13 @@ function effectField(field: EffectField): z.ZodType {
       .describe(about);
   }
   if (field.kind === 'switch') return z.boolean().optional().describe(about);
+  if (field.kind === 'list') {
+    return z
+      .array(z.number().int().min(1))
+      .max(field.most)
+      .optional()
+      .describe(about);
+  }
   const number = z.number().min(field.min).max(field.max);
   return (field.whole ? number.int() : number).optional().describe(about);
 }
