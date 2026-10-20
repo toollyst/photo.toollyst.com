@@ -677,6 +677,7 @@ export {
   TEXT_POSITIONS,
 } from './layers/text/spec';
 export { THREE_D_KEYS } from './layers/three-d';
+export { MAX_VIDEO_LENGTH } from './layers/video/spec';
 export { WRAP_PROPS } from './layers/wrap-props';
 export {
   BIREFNET_LITE,

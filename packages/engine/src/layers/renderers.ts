@@ -95,6 +95,7 @@ import { renderTone } from './tone/render';
 import { renderTransform } from './transform/render';
 import { renderTrim } from './trim/render';
 import { renderUpscale } from './upscale/render';
+import { renderVideo } from './video/render';
 import { renderVignette } from './vignette/render';
 
 /** Worker only. One renderer per layer kind; the type keeps the two lists in sync. */
@@ -188,6 +189,7 @@ export const renderers: {
   instance: renderInstance,
   symbols: renderSymbols,
   bitmap: renderBitmap,
+  video: renderVideo,
   path: renderPath,
   shape: renderShape,
   graph: renderGraph,

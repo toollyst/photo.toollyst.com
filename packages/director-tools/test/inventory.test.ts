@@ -958,10 +958,12 @@ describe('every engine layer', () => {
       // (selection's mask). A face's points come from the face model
       // (reshape_face). A pattern's picture comes from define_pattern.
       // What text wraps around, from the layers above it (layer's wrap).
+      // A video and the frame it shows, from opening its file (open_image).
       for (const key of left) {
         if (key === 'maskImage' || key === 'wrapAround') continue;
         if (key === 'image' && each.id === 'layer:pattern') continue;
         if (key === 'points' && each.id === 'layer:face') continue;
+        if (each.id === 'layer:video') continue;
         expect(getTool(each.id)?.id, `${each.id}.${key}`).toBe('layer:bitmap');
       }
     }

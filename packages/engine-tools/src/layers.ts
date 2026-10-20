@@ -265,6 +265,14 @@ const LOOKS: Partial<Record<string, Look>> = {
       return count === 1 ? t('1 pin') : t('{count} pins', { count });
     },
   },
+  video: {
+    name: 'Video',
+    icon: FilmIcon,
+    lead: (values, t) =>
+      t('{seconds} s video', {
+        seconds: Math.round(Number(values.length) * 10) / 10,
+      }),
+  },
   bitmap: {
     name: 'Pixels',
     icon: Grid3x3Icon,

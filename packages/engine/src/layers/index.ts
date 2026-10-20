@@ -95,6 +95,7 @@ import { tone } from './tone/spec';
 import { transform } from './transform/spec';
 import { trim } from './trim/spec';
 import { upscale } from './upscale/spec';
+import { video } from './video/spec';
 import { vignette } from './vignette/spec';
 
 /**
@@ -190,6 +191,7 @@ export const layerSpecs = {
   instance,
   symbols,
   bitmap,
+  video,
   path,
   shape,
   graph,
