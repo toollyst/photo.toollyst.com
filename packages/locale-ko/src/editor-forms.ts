@@ -21,6 +21,8 @@ export const editorForms: Messages = {
   '1 stroke': '획 1개',
   '{count} strokes': '획 {count}개',
   '1 copy': '사본 1개',
+  '1 color': '색 1개',
+  '{count} colors': '색 {count}개',
   '1 box': '상자 1개',
   '{count} boxes': '상자 {count}개',
   '{count} copies': '사본 {count}개',

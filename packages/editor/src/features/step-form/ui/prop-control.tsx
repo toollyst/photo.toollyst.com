@@ -685,7 +685,7 @@ function EffectsControl({ id, value }: { id: string; value: VectorEffect[] }) {
   );
 }
 
-/** An envelope's mesh: how many points it has (they move on the canvas, later). */
+/** An envelope's or a gradient mesh's points: how many (they move on the canvas, later). */
 function MeshControl({ id, value }: { id: string; value: WarpMesh }) {
   const t = useT();
   return (
@@ -725,6 +725,19 @@ function SymbolsControl({ id, count }: { id: string; count: number }) {
       className="text-xs whitespace-nowrap text-muted-foreground tabular-nums"
     >
       {count === 1 ? t('1 copy') : t('{count} copies', { count })}
+    </output>
+  );
+}
+
+/** A freeform gradient's colors: how many (moved on the photo, later). */
+function ColorPointsControl({ id, count }: { id: string; count: number }) {
+  const t = useT();
+  return (
+    <output
+      id={id}
+      className="text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+    >
+      {count === 1 ? t('1 color') : t('{count} colors', { count })}
     </output>
   );
 }
@@ -823,6 +836,8 @@ const UNDER = new Set<PropSpec['type']>([
   'appearance',
   'effects',
   'mesh',
+  'colorMesh',
+  'colorPoints',
   'paints',
   'pins',
   'symbols',
@@ -1036,6 +1051,13 @@ export function PropControl({
             id={id}
             count={Array.isArray(value) ? value.length : 0}
           />
+        ) : spec.type === 'colorPoints' ? (
+          <ColorPointsControl
+            id={id}
+            count={Array.isArray(value) ? value.length : 0}
+          />
+        ) : spec.type === 'colorMesh' ? (
+          <MeshControl id={id} value={value as WarpMesh} />
         ) : spec.type === 'pins' ? (
           <PinsControl
             id={id}
