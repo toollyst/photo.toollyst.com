@@ -99,14 +99,23 @@ listen('message', async (event) => {
 });
 `;
 
-/** Dynamic `import` would load code from anywhere: the one way a script's own words reach out. */
-const IMPORT = /\bimport\b/;
+/**
+ * Dynamic `import()` (or `import.meta`) would load code from anywhere: the
+ * one way a script's own words reach out. The keyword, then only spaces and
+ * comments before its `(` or `.` (a keyword can't be written escaped, and
+ * code can't be made from strings); the word itself, as a tool's action or
+ * in text, is no harm.
+ */
+const IMPORT = /\bimport(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n\r\u2028\u2029]*)*[(.]/;
+
+/** Whether a script would load code: dynamic `import()` or `import.meta`. */
+export const loadsCode = (code: string) => IMPORT.test(code);
 
 /** Runs a script in a worker of its own, without network, as the `run` tool asks. */
 export const workerSandbox: RunDeps['sandbox'] = (job) =>
   new Promise<SandboxOutcome>((resolve) => {
     const logs: string[] = [];
-    if (IMPORT.test(job.code)) {
+    if (loadsCode(job.code)) {
       resolve({
         logs,
         error:
