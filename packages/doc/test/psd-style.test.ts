@@ -417,3 +417,40 @@ describe('Blend If and Photoshop’s blending ranges', () => {
     expect(blendIfOf({ blendIf: true })).toBeNull();
   });
 });
+
+describe('Knockout and Photoshop files', () => {
+  it('comes in as Shallow, its Fill the layer’s own', () => {
+    const { steps } = imported({
+      ...FILE,
+      children: [square({ knockout: true, fillOpacity: 0, opacity: 0.8 })],
+    });
+    const own = steps.find((step) => step.toolId === BOARD_TOOL);
+    expect(own?.values).toMatchObject({
+      styleKnockout: 'shallow',
+      styleFill: 0,
+      opacity: 80,
+    });
+  });
+
+  it('goes out as the file’s knockout, drawn without it', () => {
+    const photo = add(EMPTY, 'layer:text', { name: 'Title' });
+    const knocked = {
+      ...photo,
+      steps: photo.steps.map((step) =>
+        step.toolId === BOARD_TOOL
+          ? {
+              ...step,
+              values: { ...step.values, styleKnockout: 'deep', styleFill: 0 },
+            }
+          : step,
+      ),
+    };
+    const [, title] = psdExportPlan(knocked).layers;
+    expect(title.knockout).toBe(true);
+    expect(title.style?.fill).toBe(0);
+    expect(title.plan.draw[0].layers[0].props).toMatchObject({
+      styleKnockout: 'none',
+      styleFill: 100,
+    });
+  });
+});

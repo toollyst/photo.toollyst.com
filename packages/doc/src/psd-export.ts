@@ -4,6 +4,7 @@ import {
   blendIfOf,
   isStyled,
   isWholeFrame,
+  knockoutOf,
   type LayerStyle,
   layerKindOf,
   layerStyle,
@@ -56,6 +57,8 @@ export type PsdExportLayer = {
   style?: LayerStyle;
   /** Its Blend If, for the file's blending ranges (`blendIfToPsd`). */
   blendIf?: BlendIf;
+  /** It knocks out (the file says only whether). */
+  knockout?: boolean;
   /** How to draw it, alone; a group's is its layers drawn whole. */
   plan: BakePlan;
   /** A group of the file (a folder): its layers, bottom first. */
@@ -107,6 +110,7 @@ const plain = (photo: PhotoDocument, step: Step): PhotoDocument => ({
                 }
               : {}),
             styleBlendIf: false,
+            styleKnockout: 'none',
           },
         }
       : each,
@@ -164,6 +168,7 @@ export function psdExportPlan(photo: PhotoDocument): PsdExportPlan {
       hidden: !isStepOn(photo, own, folder),
       ...(style ? { style } : {}),
       ...(blendIf ? { blendIf } : {}),
+      ...(mixes && knockoutOf(own.values) ? { knockout: true } : {}),
       plan: {
         under: under(at),
         draw: aloneJobs(mixes ? plain(photo, own) : photo, id),

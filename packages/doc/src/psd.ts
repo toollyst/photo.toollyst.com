@@ -244,6 +244,8 @@ export type PsdLayer = {
   effects?: PsdEffects;
   /** Blend If: each range black low, black high, white low, white high. */
   blendingRanges?: PsdBlendingRanges;
+  /** Knockout (the file says only whether, as Shallow). */
+  knockout?: boolean;
   placedLayer?: unknown;
 };
 

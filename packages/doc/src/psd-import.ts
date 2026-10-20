@@ -362,6 +362,10 @@ const hasStyles = (effects: PsdLayer['effects']) =>
   !effects.disabled &&
   Object.keys(effects).some((key) => key !== 'scale' && key !== 'disabled');
 
+/** A layer's knockout: the file says only whether, taken as Shallow. */
+const knockoutFromPsd = (layer: PsdLayer) =>
+  layer.knockout ? { styleKnockout: 'shallow' } : {};
+
 const boxPlacement = (box: PsdBox, file: Size): Placement => ({
   x: box.x / file.width,
   y: box.y / file.height,
@@ -523,6 +527,7 @@ export function psdLayers(
         ...mask,
         ...styleFromPsd(layer.effects, file, skip),
         ...blendIfFromPsd(layer.blendingRanges, skip),
+        ...knockoutFromPsd(layer),
       },
       parent,
     );
@@ -553,12 +558,14 @@ export function psdLayers(
   ): Made | null => {
     const [outer, inner] = fit(masks, 2);
     const style = styleFromPsd(layer.effects, file, skip);
-    const fill = style ? Math.round((layer.fillOpacity ?? 1) * 100) : 100;
+    // Its Fill is the layer's own when it has effects or knocks out.
+    const own = style || layer.knockout;
+    const fill = own ? Math.round((layer.fillOpacity ?? 1) * 100) : 100;
     const made = newBoard(
       layer,
       index,
       {
-        ...(style
+        ...(own
           ? {
               ...mixOf({ ...layer, fillOpacity: 1 }),
               ...style,
@@ -566,6 +573,7 @@ export function psdLayers(
             }
           : mixOf(layer)),
         ...blendIfFromPsd(layer.blendingRanges, skip),
+        ...knockoutFromPsd(layer),
         ...outer,
       },
       parent,
@@ -597,6 +605,7 @@ export function psdLayers(
       if (
         layer.children ||
         hasStyles(layer.effects) ||
+        layer.knockout ||
         blendIfFromPsd(layer.blendingRanges, () => {})
       ) {
         const inner = layer.children

@@ -80,6 +80,7 @@ export async function psdFile(
         ...(layer.blendIf
           ? { blendingRanges: blendIfToPsd(layer.blendIf) }
           : {}),
+        ...(layer.knockout ? { knockout: true } : {}),
         imageData: await pixelsOf(report.blob, report),
       });
     }
