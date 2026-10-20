@@ -5,6 +5,7 @@ import {
   addLayer,
   box,
   call,
+  colorsAt,
   decode,
   exported,
   newCanvas,
@@ -153,10 +154,59 @@ const DRAWING = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100
   <g id="Logo">
     <rect x="10" y="10" width="80" height="40" fill="#ff0000"/>
     <circle cx="150" cy="50" r="30" fill="#0000ff"/>
+    <image x="0" y="0" width="10" height="10" href="https://example.com/a.png"/>
   </g>
   <text x="20" y="90" font-family="Inter" font-size="16" fill="#000000">Hello</text>
+  <mask id="m"><rect width="10" height="10" fill="white"/></mask>
   <g mask="url(#m)"><path d="M0 0 L10 0 L5 5 Z"/></g>
 </svg>`;
+
+test('an SVG file’s mask, pattern and drop shadow come in as layers that draw them', async ({
+  page,
+}) => {
+  await start(page);
+  const opened = await call(page, 'open_image', {
+    name: 'effects.svg',
+    mimeType: 'image/svg+xml',
+    data: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">
+      <rect width="200" height="200" fill="#ffffff"/>
+      <mask id="half"><rect width="100" height="200" fill="white"/></mask>
+      <rect width="200" height="60" fill="#ff0000" mask="url(#half)"/>
+      <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+        <rect x="5" y="5" width="10" height="10" fill="#0000ff"/>
+      </pattern>
+      <rect y="80" width="200" height="40" fill="url(#dots)"/>
+      <filter id="drop"><feDropShadow dx="0" dy="10" stdDeviation="1" flood-color="#000" flood-opacity="1"/></filter>
+      <rect x="50" y="140" width="100" height="20" fill="#00ff00" filter="url(#drop)"/>
+    </svg>`,
+    photoId: null,
+  });
+  expect(opened.skipped).toEqual([]);
+  const at = (x: number, y: number) => [x / 200, y / 200] as [number, number];
+  const [shown, masked, dot, between, nextDot, green, shadow] = await colorsAt(
+    page,
+    [
+      at(50, 30),
+      at(150, 30),
+      at(10, 90),
+      at(20, 100),
+      at(30, 110),
+      at(100, 150),
+      at(100, 166),
+    ],
+  );
+  // Half the red band shows through the mask.
+  expect(shown).toEqual([255, 0, 0]);
+  expect(masked).toEqual([255, 255, 255]);
+  // The pattern's squares, every 20 px, the space between them clear.
+  expect(dot).toEqual([0, 0, 255]);
+  expect(between).toEqual([255, 255, 255]);
+  expect(nextDot).toEqual([0, 0, 255]);
+  // The green bar and its shadow 10 px under it.
+  expect(green).toEqual([0, 255, 0]);
+  expect(shadow[0]).toBeLessThan(60);
+  expect(shadow[1]).toBeLessThan(60);
+});
 
 test('an SVG file opens as a canvas with its drawing as layers, or onto a photo as proposed layers', async ({
   page,
@@ -170,13 +220,17 @@ test('an SVG file opens as a canvas with its drawing as layers, or onto a photo 
   });
   // A layer per top-level group: the logo, the text, the masked path.
   expect(opened.layerIds).toHaveLength(3);
-  // The mask did not come in, and the agent is told.
-  expect(opened.skipped).toContain('masks');
+  // The linked picture did not come in, and the agent is told; the mask
+  // is a hidden layer the path's layer is clipped by.
+  expect(opened.skipped).toEqual([
+    'linked pictures (only pictures inside the file come in)',
+  ]);
   expect(await photos(page)).toHaveLength(2);
   const read = await layers(page);
   expect(read).toContain('"name":"Logo"');
   expect(read).toContain('layer:shape');
   expect(read).toContain('layer:text');
+  expect(read).toContain('"name":"Mask"');
 
   // As base64, onto the poster: proposed, not done.
   const placed = await call(
