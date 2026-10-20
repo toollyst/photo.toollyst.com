@@ -7,25 +7,79 @@ export const site: Messages = {
   Questions: '자주 묻는 질문',
 
   // The home (pages/home): the Mac app
-  'Edit by hand. Or just say it.': '손으로 고치거나, 말로 시키세요.',
-  'Toollyst Photo for Mac has layers, masks, retouching, text and shapes. Pair Claude and it sets the same layers, so you can open every one and change it.':
-    'Mac용 Toollyst Photo에는 레이어, 마스크, 리터치, 글자, 도형이 있습니다. Claude를 연결하면 같은 레이어를 대신 설정하므로, 하나하나 열어 고칠 수 있습니다.',
+  'Toollyst Photo for Mac': 'Mac용 Toollyst Photo',
+  'Edit by hand.': '손으로 고치거나,',
+  'Or just say it.': '말로 시키세요.',
+  'A photo editor and design app for Mac, with layers, masks, retouching, type and vectors. Ask Claude, and it builds the same layers you would, so you can open each one and change it.':
+    '레이어, 마스크, 리터치, 글자, 벡터를 갖춘 Mac용 사진·디자인 앱입니다. Claude에게 말하면 사람이 쓰는 것과 같은 레이어를 만들어 주므로, 하나하나 열어 고칠 수 있습니다.',
+  'Free · No ads · Your photos stay on your Mac':
+    '무료 · 광고 없음 · 사진은 내 Mac에',
+  'Two ways in': '두 가지 방법',
+  'Your hands or your words. The same layers.': '손으로든 말로든, 같은 레이어.',
+  'By hand': '손으로',
+  'Layers, masks, blend modes, retouching, type and shapes, with the keys you know. Every setting is there to open.':
+    '레이어, 마스크, 블렌드 모드, 리터치, 글자, 도형을 익숙한 단축키로 다룹니다. 모든 설정을 열어 볼 수 있습니다.',
+  'Or just say it': '말로 시키기',
+  'Tell Claude what you want. It adds the layers you would, checks its work, and you keep what it suggests or throw it away.':
+    'Claude에게 원하는 것을 말하세요. 사람이 쓰는 레이어를 더하고 스스로 확인하며, 제안한 것은 남기거나 버릴 수 있습니다.',
+  'Suggest changes': '변경 제안',
+  Discard: '버리기',
+  'Keep all': '모두 남기기',
+  'What it does': '하는 일',
+  'Photos, design and print, in one app.': '사진, 디자인, 인쇄를 앱 하나로.',
+  'What you would reach for in a photo editor, a design tool and a photo library, in one window, at home on your Mac.':
+    '사진 편집기, 디자인 도구, 사진 라이브러리에서 찾던 것을 Mac의 창 하나에 담았습니다.',
+  'Retouch and grade': '리터치와 색 보정',
+  'Healing, clone and remove. Curves, colour grading, profiles and LUTs. Faces reshaped and skin smoothed.':
+    '복구, 복제, 지우기. 곡선, 컬러 그레이딩, 프로필, LUT. 얼굴 다듬기와 피부 보정.',
+  'Type and vectors': '글자와 벡터',
+  'Type on a path, shapes, pen paths and pathfinder. SVG and PDF stay vectors.':
+    '경로 위 글자, 도형, 펜 경로, 패스파인더. SVG와 PDF는 벡터 그대로 나갑니다.',
+  'Models on your Mac': 'Mac에서 도는 모델',
+  'Remove the background, select the sky or a person, upscale ×4 and clean up noise, without uploading.':
+    '배경 지우기, 하늘·사람 선택, 4배 업스케일, 노이즈 제거를 업로드 없이 합니다.',
+  'On your Mac': 'Mac에서',
+  'Remove background': '배경 지우기',
+  'Select the sky': '하늘 선택',
+  'Select people': '사람 선택',
+  'Remove objects': '물체 지우기',
+  'Upscale ×4': '4배 업스케일',
+  'Reduce noise': '노이즈 줄이기',
+  'Find faces': '얼굴 찾기',
+  'Opens what you have': '가진 파일 그대로',
+  Opens: '여는 파일',
+  'Camera RAW, Photoshop files with their layers, and SVG and PDF as layers.':
+    '카메라 RAW, 레이어가 살아 있는 Photoshop 파일, 레이어로 여는 SVG와 PDF.',
+  'Merge photos': '사진 합치기',
+  'HDR, panoramas, focus stacks, and people walked out of a scene.':
+    'HDR, 파노라마, 초점 쌓기, 지나가는 사람 지우기.',
+  'Library, export and print': '라이브러리, 내보내기, 인쇄',
+  'Stars, flags and collections, synced settings, export presets and print layouts.':
+    '별점, 깃발, 모음, 설정 동기화, 내보내기 프리셋, 인쇄 레이아웃.',
+  'Made in the app. Watch how.': '앱에서 만든 것. 만드는 과정을 보세요.',
+  'Claude made each of these in the Mac app. Move over one to see its steps, or open it to watch every step and every check.':
+    'Claude가 Mac 앱에서 하나하나 만들었습니다. 마우스를 올리면 단계가 보이고, 열면 모든 단계와 확인을 볼 수 있습니다.',
+  'You decide what Claude may do.': 'Claude가 할 일은 내가 정합니다.',
+  'Claude Desktop or Claude Code connects to the app on your Mac. Change your mind at any time; it applies from the next thing Claude does.':
+    'Claude Desktop이나 Claude Code가 내 Mac의 앱에 연결됩니다. 언제든 바꿀 수 있고, Claude가 다음에 하는 일부터 적용됩니다.',
+  'Look only': '보기만',
+  'Claude sees the photo and answers. It changes nothing.':
+    'Claude가 사진을 보고 답합니다. 아무것도 바꾸지 않습니다.',
+  'Claude’s edits wait for you. Keep them or throw them away.':
+    'Claude의 편집이 나를 기다립니다. 남기거나 버리세요.',
+  'Make changes': '바로 변경',
+  'Claude edits right away. Undo takes any of it back.':
+    'Claude가 바로 편집합니다. 실행 취소로 무엇이든 되돌립니다.',
+  'Before you download': '다운로드 전에',
+  'Bring a photo. Or just an idea.': '사진 한 장, 아니면 생각만 가져오세요.',
+  You: '나',
+  'Watch every step': '모든 단계 보기',
+  '{title}, before': '{title}, 전',
+  '{title}, after': '{title}, 후',
+  'Before and after': '전과 후',
   Sections: '섹션',
   'The app': '앱',
   'Pair Claude': 'Claude 연결',
-  'Every layer by hand': '모든 레이어를 손으로',
-  'Layers, masks, blend modes, retouching, text, shapes and paths, with Photoshop’s keys.':
-    '레이어, 마스크, 블렌드 모드, 리터치, 글자, 도형, 경로를 Photoshop과 같은 단축키로 다룹니다.',
-  'Claude sets the layers': 'Claude가 설정하는 레이어',
-  'Say what you want. Claude adds the same layers you would, and you can open and change each one.':
-    '원하는 것을 말하세요. Claude가 사람이 쓰는 것과 같은 레이어를 더하고, 하나하나 열어 고칠 수 있습니다.',
-  'Open photos, .psd and .svg with Open With, the Dock or ⌘O, and save each result where you choose.':
-    '사진과 .psd, .svg를 다음으로 열기, Dock, ⌘O로 열고, 결과마다 원하는 위치에 저장하세요.',
-  'Stays on your Mac': 'Mac에 남는 사진',
-  'No ads. Photos leave your Mac only when a Claude you paired asks to look at one.':
-    '광고가 없습니다. 연결한 Claude가 보겠다고 요청할 때만 사진이 Mac을 벗어납니다.',
-  'Claude Desktop or Claude Code connects to the app on your Mac. You choose what it may do: look only, suggest changes you keep or discard, or make changes.':
-    'Claude Desktop이나 Claude Code가 내 Mac의 앱에 연결됩니다. 보기만 할지, 남기거나 버릴 변경을 제안할지, 바로 고칠지 직접 고르세요.',
   'Yes. The app is free and shows no ads.':
     '네. 앱은 무료이고 광고가 없습니다.',
   'Can I edit in my browser?': '브라우저에서 편집할 수 있나요?',
@@ -42,7 +96,6 @@ export const site: Messages = {
   'Free photo editor app for Mac': 'Mac용 무료 사진 편집 앱',
   'Download for Mac': 'Mac용 다운로드',
   'Coming soon for Mac': 'Mac용 출시 예정',
-  'Your photos, from Finder': 'Finder에서 바로 여는 사진',
   'Mac app': 'Mac 앱',
   'Connect Claude to Toollyst Photo for Mac':
     'Mac용 Toollyst Photo에 Claude 연결하기',
@@ -86,9 +139,6 @@ export const site: Messages = {
 
   // Samples to replay (entities/sample, widgets/sample-replay, pages/sample)
   Samples: '샘플',
-  'See how it was made': '만드는 과정 보기',
-  'Claude made each of these in the app. Watch every step it took, and every check it ran.':
-    'Claude가 앱에서 직접 만든 것들입니다. 거친 모든 단계와 확인한 과정을 볼 수 있습니다.',
   'Watch Claude make a poster': 'Claude가 포스터 만드는 과정 보기',
   Watch: '보기',
   '“{request}”': '“{request}”',

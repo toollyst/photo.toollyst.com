@@ -37,37 +37,91 @@ export function homeMetadata(locale: Locale = DEFAULT_LOCALE): PageMetadata {
 }
 
 /** What the app does, each with a line on what it means. */
-export const appFeatures = (t: Translate) =>
+export const capabilities = (t: Translate) =>
   [
     {
-      id: 'hand',
-      title: t('Every layer by hand'),
+      id: 'retouch',
+      title: t('Retouch and grade'),
       text: t(
-        'Layers, masks, blend modes, retouching, text, shapes and paths, with Photoshop’s keys.',
+        'Healing, clone and remove. Curves, colour grading, profiles and LUTs. Faces reshaped and skin smoothed.',
       ),
     },
     {
-      id: 'claude',
-      title: t('Claude sets the layers'),
+      id: 'design',
+      title: t('Type and vectors'),
       text: t(
-        'Say what you want. Claude adds the same layers you would, and you can open and change each one.',
+        'Type on a path, shapes, pen paths and pathfinder. SVG and PDF stay vectors.',
       ),
     },
     {
-      id: 'finder',
-      title: t('Your photos, from Finder'),
+      id: 'models',
+      title: t('Models on your Mac'),
       text: t(
-        'Open photos, .psd and .svg with Open With, the Dock or ⌘O, and save each result where you choose.',
+        'Remove the background, select the sky or a person, upscale ×4 and clean up noise, without uploading.',
       ),
     },
     {
-      id: 'mac',
-      title: t('Stays on your Mac'),
+      id: 'files',
+      title: t('Opens what you have'),
       text: t(
-        'No ads. Photos leave your Mac only when a Claude you paired asks to look at one.',
+        'Camera RAW, Photoshop files with their layers, and SVG and PDF as layers.',
+      ),
+    },
+    {
+      id: 'merge',
+      title: t('Merge photos'),
+      text: t(
+        'HDR, panoramas, focus stacks, and people walked out of a scene.',
+      ),
+    },
+    {
+      id: 'library',
+      title: t('Library, export and print'),
+      text: t(
+        'Stars, flags and collections, synced settings, export presets and print layouts.',
       ),
     },
   ] as const;
+
+/** What the app opens. */
+export const FORMATS = [
+  'RAW',
+  'PSD',
+  'HEIC',
+  'TIFF',
+  'SVG',
+  'PDF',
+  'JPEG',
+  'PNG',
+  'WebP',
+] as const;
+
+/** What the models on the Mac do. */
+export const modelUses = (t: Translate) => [
+  t('Remove background'),
+  t('Select the sky'),
+  t('Select people'),
+  t('Remove objects'),
+  t('Upscale ×4'),
+  t('Reduce noise'),
+  t('Find faces'),
+];
+
+/** What Claude may do, as the app lets you choose. */
+export const claudeModes = (t: Translate) => [
+  {
+    name: t('Look only'),
+    text: t('Claude sees the photo and answers. It changes nothing.'),
+  },
+  {
+    name: t('Suggest changes'),
+    text: t('Claude’s edits wait for you. Keep them or throw them away.'),
+  },
+  {
+    name: t('Make changes'),
+    text: t('Claude edits right away. Undo takes any of it back.'),
+  },
+];
 
 export const pairSteps = (t: Translate): string[] => [
   t('In the app, choose Start with AI on Home, or open Settings › AI.'),
@@ -112,7 +166,7 @@ export function homeJsonLd(locale: Locale = DEFAULT_LOCALE) {
       name: t('{name} for Mac', { name: siteConfig.name }),
       description: description(t),
       path: '/',
-      features: appFeatures(t).map((feature) => feature.title),
+      features: capabilities(t).map((feature) => feature.title),
       downloadUrl: siteConfig.desktopDownload.mac,
       locale,
     }),

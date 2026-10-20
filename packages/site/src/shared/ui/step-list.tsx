@@ -1,11 +1,16 @@
-/** How-to steps as cards. An `ol`, so search engines still read them as ordered steps. */
+/** How-to steps, numbered down the page. An `ol`, so search engines still read them as ordered steps. */
 export function StepList({ steps }: { steps: readonly string[] }) {
   return (
-    // Columns by the room there is, not the screen: the canvas can be narrow.
-    <ol className="grid grid-cols-[repeat(auto-fit,minmax(min(12rem,100%),1fr))] gap-3">
-      {steps.map((text) => (
-        <li key={text} className="rounded-2xl border p-4 text-sm">
-          <p>{text}</p>
+    <ol className="grid grid-cols-1 border-t">
+      {steps.map((text, index) => (
+        <li
+          key={text}
+          className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-baseline gap-3 border-b py-5"
+        >
+          <span className="font-mono text-sm text-brand">
+            {String(index + 1).padStart(2, '0')}
+          </span>
+          <p className="text-lg text-pretty [overflow-wrap:anywhere]">{text}</p>
         </li>
       ))}
     </ol>
