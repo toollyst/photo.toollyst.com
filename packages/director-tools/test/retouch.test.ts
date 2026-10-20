@@ -206,4 +206,45 @@ describe('retouching', () => {
       ),
     ).rejects.toThrow('not a clone layer');
   });
+
+  test('clones along a plane, Vanishing Point, kept on the layer', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window);
+    const stroke = { size: 5, points: [0.5, 0.9], from: [0.5, 0.4] };
+    const { data } = await call(
+      'retouch',
+      retouch({
+        kind: 'clone',
+        strokes: [stroke],
+        plane: [0.4, 0, 0.6, 0, 1, 1, 0, 1],
+      }),
+    );
+    expect(stepsOf(window).find((s) => s.id === data.stepId)).toMatchObject({
+      toolId: 'layer:clone',
+      values: {
+        planeTop: { x1: 0.4, y1: 0, x2: 0.6, y2: 0 },
+        planeBottom: { x1: 0, y1: 1, x2: 1, y2: 1 },
+      },
+    });
+    await expect(
+      call(
+        'retouch',
+        retouch({
+          kind: 'clone',
+          strokes: [stroke],
+          plane: [0, 0, 1, 1, 1, 0, 0, 1],
+        }),
+      ),
+    ).rejects.toThrow(/bulge/);
+    await expect(
+      call(
+        'retouch',
+        retouch({
+          kind: 'dodge',
+          strokes: [stroke],
+          plane: [0, 0, 1, 0, 1, 1, 0, 1],
+        }),
+      ),
+    ).rejects.toThrow(/clone and heal/);
+  });
 });

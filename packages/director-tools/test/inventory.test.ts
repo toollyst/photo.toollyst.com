@@ -462,6 +462,11 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Vanishing Point: clone and heal along a plane',
+    tool: 'retouch',
+    names: ['plane'],
+  },
+  {
     what: 'the Patch tool and Content-Aware Move (move or extend)',
     tool: 'retouch',
     names: ['"patch"', '"move"', '"extend"', 'by'],

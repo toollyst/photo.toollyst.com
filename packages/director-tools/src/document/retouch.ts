@@ -14,7 +14,7 @@ import {
   patchArea,
   type RetouchKind,
 } from '@photo/doc';
-import type { FormValues, Stroke } from '@photo/engine';
+import { type FormValues, planeFromCorners, type Stroke } from '@photo/engine';
 import { z } from 'zod';
 
 import { strokeInput } from '../schema';
@@ -83,9 +83,20 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
             .string()
             .nullable()
             .describe('A retouch layer to add to; null for new.'),
+          plane: z
+            .array(z.number())
+            .length(8)
+            .nullable()
+            .optional()
+            .describe(
+              'clone, heal: Vanishing Point, a plane the copy moves along (a wall, a floor): corners x, y from the top left, clockwise.',
+            ),
         })
         .describe('How and where.'),
-      run: async ({ photoId, kind, strokes, box, by, stepId }, context) => {
+      run: async (
+        { photoId, kind, strokes, box, by, stepId, plane },
+        context,
+      ) => {
         const way = KINDS[kind];
         const given: Stroke[] = (strokes ?? []).map((stroke) => ({
           erase: false,
@@ -102,6 +113,20 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
         ) {
           throw new Error(
             `Every ${kind} stroke needs "from", the point it copies from. spot heals without one.`,
+          );
+        }
+        const edges = plane && planeFromCorners(plane);
+        if (plane && kind !== 'clone' && kind !== 'heal') {
+          throw new Error('plane is for clone and heal.');
+        }
+        if (plane && stepId) {
+          throw new Error(
+            'plane is for a new layer; set planeTop and planeBottom with set_values.',
+          );
+        }
+        if (plane && !edges) {
+          throw new Error(
+            'plane needs four corners that bulge out on every side, clockwise from the top left.',
           );
         }
         const patching = way.kind === 'patch';
@@ -190,9 +215,16 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
               }
               return contentAwareFill(target, mask, others, way.values);
             }
+            const values = edges
+              ? {
+                  ...way.values,
+                  planeTop: edges.top,
+                  planeBottom: edges.bottom,
+                }
+              : way.values;
             return addRetouch(
               target,
-              { kind: way.kind, values: way.values, strokes: given },
+              { kind: way.kind, values, strokes: given },
               others,
             );
           },
