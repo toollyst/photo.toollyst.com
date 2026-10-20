@@ -161,6 +161,7 @@ export {
 export {
   bakeLayers,
   LAYER_KEYS,
+  pickSame,
   runLayerAction,
   useLayerShortcuts,
   usePicked,

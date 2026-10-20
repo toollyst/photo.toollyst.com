@@ -103,6 +103,7 @@ import {
   renameVariable,
   replaceSky,
   resizeCanvas,
+  type SameBy,
   type ScreenScale,
   type SimplifySettings,
   type SkyReplacement,
@@ -234,7 +235,7 @@ import {
   lastExportSettings,
   type SaveFor,
 } from '../../../features/download-image';
-import { bakeLayers, usePicked } from '../../../features/edit-steps';
+import { bakeLayers, pickSame, usePicked } from '../../../features/edit-steps';
 import { tracePhoto } from '../../../features/image-trace';
 import {
   removeFromSharedLibrary,
@@ -564,6 +565,8 @@ export type FeatureInputs = {
   'opacity-mask': { by: string; hide?: boolean };
   /** The open photo that fills the frame, or goes in in place of what does. */
   frame: { photoId?: string };
+  /** What makes them alike, as Illustrator's Select › Same names it. */
+  'select-same': { by: SameBy };
   'pass-through': { on: boolean };
   'release-clip': undefined;
   flip: { axis: FlipAxis };
@@ -1025,6 +1028,11 @@ const RUNNERS: Runners = {
     clipLayers(context.photo.id, [layerOf(context)], by, hide),
   'opacity-mask': (context, { by, hide }) =>
     clipLayers(context.photo.id, [layerOf(context)], by, hide, true),
+  'select-same': (context, { by }) => {
+    const step = context.targets.layer?.stepId;
+    if (!step) throw new Error('Select a layer first.');
+    return pickSame(context.photo.id, step, by);
+  },
   frame: (context, { photoId }) =>
     edit(context.photo.id, (now) => {
       const id = layerOf(context);

@@ -193,6 +193,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   clip: 'clip',
   'opacity-mask': 'clip',
   frame: 'layer',
+  'select-same': 'select',
   'pass-through': 'layer',
   'release-clip': 'clip',
   flip: 'reshape',

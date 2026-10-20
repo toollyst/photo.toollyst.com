@@ -923,6 +923,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'select-same',
+    name: 'Select same',
+    description:
+      'Picks everything like this one: its fill, stroke, opacity, font or kind, or the same shape at any size (Global Edit).',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+  },
+  {
     id: 'frame',
     name: 'Frame',
     description:

@@ -4,4 +4,5 @@ export {
   runLayerAction,
   useLayerShortcuts,
 } from './lib/use-layer-shortcuts';
+export { pickSame } from './model/pick-same';
 export { usePicked } from './model/picked';

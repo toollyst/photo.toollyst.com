@@ -193,6 +193,9 @@ export const features: Messages = {
   'Opacity mask': '불투명 마스크',
   'Shows the layer as much as another layer is light: white shows it, black hides it.':
     '다른 레이어가 밝은 만큼 이 레이어를 보입니다. 흰색은 보이고 검은색은 가립니다.',
+  'Select same': '같은 것 선택',
+  'Picks everything like this one: its fill, stroke, opacity, font or kind, or the same shape at any size (Global Edit).':
+    '이것과 같은 것을 모두 고릅니다. 칠·획·불투명도·글꼴·종류, 또는 크기와 상관없이 같은 모양(전역 편집)으로.',
   Frame: '프레임',
   'A shape, path or text as a frame an open photo fills; on a frame, another photo in it.':
     '모양·패스·글자를 열린 사진이 채우는 프레임으로 만듭니다. 프레임에서는 다른 사진을 넣습니다.',
