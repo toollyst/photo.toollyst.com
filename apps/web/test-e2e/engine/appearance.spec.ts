@@ -169,6 +169,35 @@ test('a stroke painted with a gradient across the shape', async ({ page }) => {
   expect(await pdfOf(page)).toContain('/S /Alpha');
 });
 
+test('an entry’s own effect changes it alone: a fill grown behind the square', async ({
+  page,
+}) => {
+  const id = await square(page);
+  await setValues(page, id, {
+    appearance: [
+      // 10% of 400 px out all round, behind: a red border 40 px wide.
+      {
+        type: 'fill',
+        color: '#ff0000',
+        behind: true,
+        effects: [{ type: 'offset', amount: 10 }],
+      },
+    ],
+  });
+  const POINTS: Point[] = [
+    [0.2, 0.5],
+    [0.1, 0.5],
+    [0.27, 0.5],
+  ];
+  const { canvas, svg } = await everyWay(page, POINTS);
+  for (const [grown, past, own] of [canvas, svg]) {
+    expect(red(grown), `${grown}`).toBe(true);
+    expect(white(past), `${past}`).toBe(true);
+    expect(green(own), `${own}`).toBe(true);
+  }
+  expect(textOf(await photoOf(page, null, id))).toContain('offset');
+});
+
 test('text takes more outlines too, behind its letters', async ({ page }) => {
   await start(page);
   await newCanvas(page, 400, 300, '#000000');
