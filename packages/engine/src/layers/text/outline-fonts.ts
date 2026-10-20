@@ -352,14 +352,26 @@ export async function featuredOutline(
   image: Size,
 ): Promise<TextOutline | null> {
   if (!hasFeatures(props)) return null;
-  // Small caps made from capitals need the capitals' files too.
-  const found = await facesOfText(props, true);
+  const [found] = await Promise.all([
+    // Small caps made from capitals need the capitals' files too.
+    facesOfText(props, true),
+    // A style without features is set as the canvas sets it, as without
+    // effects and in vector files (`outlineText`).
+    ...fontsOf(props).map((font) =>
+      ensureFont(
+        font.props.font,
+        font.props.weight,
+        font.text,
+        font.props.italic,
+      ),
+    ),
+  ]);
   if (!found) return null;
   const outline = layoutOutline(
     props,
     image,
     found.faces,
-    undefined,
+    canvasMeasurer(props) ?? undefined,
     found.facesOf,
   );
   return isOutlineProblem(outline)
