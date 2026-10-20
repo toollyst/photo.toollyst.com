@@ -250,6 +250,9 @@ export const features: Messages = {
   'Match total exposures': '전체 노출 일치',
   'Sets the other photos’ exposure so each comes out as bright as this one.':
     '다른 사진의 노출을 정해 모두 이 사진만큼 밝게 나오게 합니다.',
+  Auto: '자동',
+  'White balance and tone set from what the photo shows, as Lightroom’s Auto: each a slider to change by hand. On several photos, each measured on its own.':
+    '사진이 보이는 그대로 재서 화이트 밸런스와 톤을 정합니다(라이트룸의 자동). 값은 모두 손으로 고칠 수 있는 슬라이더입니다. 여러 사진이면 사진마다 따로 잽니다.',
   'Auto sync': '자동 동기화',
   'While on, each change to this photo’s settings is made on the chosen other photos too.':
     '켜 두는 동안 이 사진의 설정을 바꿀 때마다 고른 다른 사진에도 같이 바꿉니다.',

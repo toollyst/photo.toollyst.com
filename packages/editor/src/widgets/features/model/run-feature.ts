@@ -7,6 +7,7 @@ import {
   type AreaRetouch,
   type Arrangement,
   type ArrangeOptions,
+  type AutoPart,
   addArtboard,
   addCountGroup,
   addCounts,
@@ -222,6 +223,7 @@ import {
 } from '../../../features/print-photos';
 import { reshapeFace } from '../../../features/reshape-face';
 import {
+  autoPhotoSettings,
   matchTotalExposures,
   syncPhotoSettings,
 } from '../../../features/sync-settings';
@@ -533,6 +535,8 @@ export type FeatureInputs = {
   'sync-settings': { parts: SyncPart[]; to?: string[] };
   /** The photos to match to this one; every other open photo when left out. */
   'match-exposure': { to?: string[] } | undefined;
+  /** Lightroom's Auto: this photo, or each of `photos`; `parts` both when none. */
+  'auto-settings': { photos?: string[]; parts?: AutoPart[] } | undefined;
   /** On from this photo (to the photos and parts given), or off. */
   'auto-sync': { on: boolean; to?: string[]; parts?: SyncPart[] };
   'export-all': { saveFor?: SaveFor } | undefined;
@@ -1056,6 +1060,8 @@ const RUNNERS: Runners = {
       input?.to ??
         usePhotoStore.getState().order.filter((id) => id !== photo.id),
     ),
+  'auto-settings': ({ photo }, input) =>
+    autoPhotoSettings(input?.photos ?? [photo.id], input?.parts),
   'auto-sync': ({ photo }, { on, to, parts }) =>
     setAutoSync(
       on

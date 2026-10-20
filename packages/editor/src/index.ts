@@ -233,6 +233,8 @@ export {
   swatchOnLetters,
 } from './features/swatches';
 export {
+  type AutoResult,
+  autoPhotoSettings,
   type ExposureMatch,
   matchTotalExposures,
   syncPhotoSettings,

@@ -204,6 +204,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'copy-to-all': 'copy_to_all_photos',
   'sync-settings': 'copy_to_all_photos',
   'match-exposure': 'copy_to_all_photos',
+  'auto-settings': 'copy_to_all_photos',
   'auto-sync': 'copy_to_all_photos',
   'export-all': 'export',
   'export-photos': 'export_photos',

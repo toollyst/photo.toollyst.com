@@ -1,3 +1,4 @@
+export { type AutoResult, autoPhotoSettings } from './model/auto-settings';
 export {
   type ExposureMatch,
   matchTotalExposures,

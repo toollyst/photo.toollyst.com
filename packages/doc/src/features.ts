@@ -1105,6 +1105,15 @@ const EDITS: readonly Feature[] = [
     use: 'edit',
   },
   {
+    id: 'auto-settings',
+    name: 'Auto',
+    description:
+      'White balance and tone set from what the photo shows, as Lightroom’s Auto: each a slider to change by hand. On several photos, each measured on its own.',
+    on: 'photo',
+    group: 'adjust',
+    use: 'bar',
+  },
+  {
     id: 'auto-sync',
     name: 'Auto sync',
     description:
