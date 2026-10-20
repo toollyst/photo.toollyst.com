@@ -607,6 +607,7 @@ export {
   styleText,
   type TextStyleKind,
 } from './text-style';
+export { setTextWrap, withWraps, wrapsFor } from './text-wrap';
 export {
   addTrace,
   drawingPoints,

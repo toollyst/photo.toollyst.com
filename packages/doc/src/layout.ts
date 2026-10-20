@@ -23,6 +23,7 @@ import { placedBox } from './align';
 import { artboardAt } from './artboards';
 import type { PhotoDocument, Step } from './document';
 import { isStepOn, zoneSpans } from './read';
+import { withWraps } from './text-wrap';
 import { turnedBounds } from './transform';
 
 /** Width over height of an open photo's picture, by id; 0 when unknown. */
@@ -104,7 +105,7 @@ export function placedItems(
     if (!isStepOn(photo, step)) return [];
     const tool = getTool(step.toolId);
     if (!tool) return [];
-    const [layer] = materialize(tool, step);
+    const [layer] = withWraps(photo, step, materialize(tool, step));
     if (!layer) return [];
     const handles = getLayerSpec(layer.kind)?.handles;
     const stored =

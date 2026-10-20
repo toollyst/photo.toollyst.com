@@ -53,6 +53,9 @@ export const features: Messages = {
   'Remove artboard': '아트보드 삭제',
   'Takes a page away; what is on the canvas stays.':
     '페이지를 지웁니다. 캔버스 위의 것은 그대로 둡니다.',
+  'Text wrap': '텍스트 감싸기',
+  'Area text under it flows around it, an offset off, or inside it.':
+    '아래에 있는 영역 텍스트가 간격을 두고 이것을 돌아 흐르거나, 안으로 흐릅니다.',
   'Break link': '연결 끊기',
   'An instance into a copy of what it draws, which no longer follows the original.':
     '인스턴스를 그것이 그리던 것의 사본으로 바꿉니다. 사본은 더 이상 원본을 따르지 않습니다.',

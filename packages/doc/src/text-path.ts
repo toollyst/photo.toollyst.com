@@ -16,6 +16,7 @@ import { editStepProps } from './edits';
 import { outlineOf } from './paths';
 import { placePath, turnedPlacement } from './place';
 import { isStepLocked, PATH_TOOL, SHAPE_TOOL } from './read';
+import { withWraps } from './text-wrap';
 
 /*
  * Text turned into shapes (Illustrator's Create Outlines): its letters as
@@ -35,7 +36,7 @@ export function textStepProps(
   const step = photo.steps.find((each) => each.id === stepId);
   const tool = step ? getTool(step.toolId) : undefined;
   if (!step || !tool) return null;
-  const drawing = materialize(tool, step).filter(
+  const drawing = withWraps(photo, step, materialize(tool, step)).filter(
     (layer) => getLayerSpec(layer.kind)?.role !== 'output',
   );
   return drawing.length === 1 && drawing[0].kind === 'text'

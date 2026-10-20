@@ -1,6 +1,7 @@
 import {
   getLayerSpec,
   isOutlinable,
+  isWrapping,
   layerIs,
   layerKindOf,
   layerSpecs,
@@ -496,6 +497,20 @@ const EDITS: readonly Feature[] = [
       photo.steps.some(
         (step) => step.id === layer?.stepId && step.toolId === INSTANCE_TOOL,
       ),
+  },
+  {
+    id: 'text-wrap',
+    name: 'Text wrap',
+    description:
+      'Area text under it flows around it, an offset off, or inside it.',
+    on: 'layer',
+    group: 'layer',
+    use: 'edit',
+    applies: (photo, { layer }) => {
+      const kind = layerKindOf(stepOf(photo, layer?.stepId)?.toolId ?? '');
+      const spec = kind ? getLayerSpec(kind) : undefined;
+      return !!spec && isWrapping(spec);
+    },
   },
   {
     id: 'live-paint-bucket',

@@ -12,6 +12,7 @@ import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step, StepGroup } from './document';
 import { BOARD_TOOL, boardPath, groupSteps, isStepOn, parentOf } from './read';
+import { withWraps } from './text-wrap';
 
 /** Other photos these steps read, e.g. the photos in a collage. */
 export function stepRefs(steps: Step[]): string[] {
@@ -44,7 +45,11 @@ export function jobOf(
 ): StepJob {
   const tool = getTool(step.toolId);
   if (!tool) return { id: step.id, enabled: false, layers: [] };
-  const layers = materialize(tool, step);
+  const made = materialize(tool, step);
+  // What its text wraps around, as the layers above it are now.
+  const layers = photo.steps
+    ? withWraps({ steps: photo.steps, groups: photo.groups }, step, made)
+    : made;
   const [board = null, ...inner] = boardPath(photo, step, below);
   const clips: Record<string, StepJob[]> = {};
   if (photo.steps) {
