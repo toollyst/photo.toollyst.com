@@ -607,3 +607,56 @@ describe('open_image with an SVG', () => {
     ).rejects.toThrow(/Not an SVG file/);
   });
 });
+
+test('a perspective warp is added with its planes and straightened by reshape', async () => {
+  const window = createMemoryWindow();
+  const { call } = await connectAgent(window, 'auto');
+  const quad = (...points: number[]) => ({
+    points,
+    size: 1,
+    erase: false,
+    color: null,
+    soft: null,
+  });
+  const added = await call('add_layer', {
+    photoId: null,
+    toolId: 'layer:perspective-warp',
+    values: {
+      planes: [quad(0.1, 0.2, 0.5, 0.2, 0.5, 0.8, 0.1, 0.8)],
+      warped: [quad(0.1, 0.2, 0.52, 0.25, 0.48, 0.75, 0.1, 0.8)],
+    },
+    layerId: null,
+  });
+  const reshape = {
+    photoId: null,
+    flip: null,
+    skew: null,
+    corners: null,
+    warp: null,
+    plane: null,
+  };
+  await call('reshape', {
+    ...reshape,
+    ids: [added.data.stepId],
+    straighten: 'vertical',
+  });
+  const [warped] = stepOf(window, added.data.stepId)?.values.warped as {
+    points: number[];
+  }[];
+  expect(warped.points[2]).toBeCloseTo(0.5);
+  expect(warped.points[4]).toBeCloseTo(0.5);
+  expect(warped.points[3]).toBeCloseTo(0.25);
+  const shape = await call('add_layer', {
+    photoId: null,
+    toolId: 'layer:shape',
+    values: null,
+    layerId: null,
+  });
+  await expect(
+    call('reshape', {
+      ...reshape,
+      ids: [shape.data.stepId],
+      straighten: 'both',
+    }),
+  ).rejects.toThrow('perspective warp layer');
+});

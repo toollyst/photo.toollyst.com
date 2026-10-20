@@ -128,6 +128,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'change-artboard': 'artboards',
   'remove-artboard': 'artboards',
   'break-instance': 'layer',
+  'straighten-warp': 'reshape',
   'sky-replacement': 'replace_sky',
   'text-wrap': 'layer',
   'live-paint-bucket': 'path_ops',

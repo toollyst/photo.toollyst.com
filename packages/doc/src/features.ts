@@ -623,6 +623,17 @@ const EDITS: readonly Feature[] = [
       ),
   },
   {
+    id: 'straighten-warp',
+    name: 'Straighten planes',
+    description:
+      'Stands a perspective warp’s near upright edges straight, or lays its near level ones level, corners the planes share moving as one.',
+    on: 'layer',
+    group: 'layer',
+    use: 'edit',
+    applies: (photo, { layer }) =>
+      stepOf(photo, layer?.stepId)?.toolId === 'layer:perspective-warp',
+  },
+  {
     id: 'text-wrap',
     name: 'Text wrap',
     description:

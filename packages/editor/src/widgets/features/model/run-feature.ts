@@ -112,6 +112,7 @@ import {
   SLIDESHOW_TEMPLATES,
   type SliceInput,
   type SprayInput,
+  type StraightenWay,
   type SymbolismInput,
   type SyncPart,
   saveComp,
@@ -131,6 +132,7 @@ import {
   skewSteps,
   slicesFromGuides,
   straightenAlong,
+  straightenWarp,
   strokeEdge,
   type ThreeDChange,
   type TraceRequest,
@@ -542,6 +544,8 @@ export type FeatureInputs = {
     | { import: { text: string; replace?: boolean } }
     | { apply: string };
   'break-instance': undefined;
+  /** The selected perspective warp's near upright, near level, or both kinds of edges made so. */
+  'straighten-warp': StraightenWay;
   /** Text wrap made (`on`) or released, with its offset (% of the shorter side) and whether text goes inside. */
   'text-wrap': { on: boolean; offset?: number; invert?: boolean };
   /**
@@ -968,6 +972,14 @@ const RUNNERS: Runners = {
   'text-wrap': (context, wrap) => {
     const ids = placedOf(context);
     return edit(context.photo.id, (now) => setTextWrap(now, ids, wrap));
+  },
+  'straighten-warp': (context, way) => {
+    const step = context.targets.layer?.stepId;
+    if (!step) throw new Error('Select a perspective warp first.');
+    return edit(context.photo.id, (now) => {
+      const frame = layerFrame(now);
+      return straightenWarp(now, step, way, frame.width / frame.height);
+    });
   },
   'break-instance': (context) => {
     const step = context.targets.layer?.stepId;

@@ -266,6 +266,11 @@ const CAPABILITIES: {
     names: ['flip', 'skew', 'corners', 'warp', 'pins'],
   },
   {
+    what: 'Photoshop’s Perspective Warp: planes, moved corners, near upright and level edges straightened',
+    tool: 'reshape',
+    names: ['straighten', '"vertical"', '"both"'],
+  },
+  {
     what: 'liquify',
     tool: 'liquify',
     names: ['"push"', '"bloat"', '"pucker"', '"twirl"', '"restore"', 'stepId'],

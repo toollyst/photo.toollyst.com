@@ -577,6 +577,11 @@ export {
   releasePerspective,
   setPerspectiveGrid,
 } from './perspective';
+export {
+  STRAIGHT,
+  type StraightenWay,
+  straightenWarp,
+} from './perspective-warp';
 export { placePath, turnedPlacement } from './place';
 export {
   DEFAULT_PRINT,

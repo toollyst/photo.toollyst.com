@@ -15,6 +15,7 @@ import {
   puppetWarp,
   releasePerspective,
   skewSteps,
+  straightenWarp,
   warpStep,
 } from '@photo/doc';
 import {
@@ -153,14 +154,37 @@ export function distortTools(deps: Editing): Tool[] {
             .describe(
               'Illustrator’s Puppet Warp on the shapes and paths (or layers of them) in ids: pins, some moved, the rest bending round those that hold.',
             ),
+          straighten: z
+            .enum(['vertical', 'horizontal', 'both'])
+            .nullish()
+            .describe(
+              'A perspective warp layer (its id alone): its warped edges within 20° of upright or level made so.',
+            ),
         })
         .describe('Items and changes.'),
       run: async (
-        { photoId, ids, flip, skew, corners, warp, plane, pins },
+        { photoId, ids, flip, skew, corners, warp, plane, pins, straighten },
         context,
       ) => {
         const { photo } = photoOf(deps, context, photoId);
         const frame = photo.frame;
+        if (straighten) {
+          return edit(context, photo.id, (document) => {
+            const made = straightenWarp(
+              document,
+              ids[0] ?? '',
+              straighten,
+              frame.width / frame.height,
+            );
+            const step = document.steps.find((each) => each.id === ids[0]);
+            if (ids.length !== 1 || step?.toolId !== 'layer:perspective-warp') {
+              throw new Error(
+                'Straighten takes a perspective warp layer’s id alone.',
+              );
+            }
+            return made;
+          });
+        }
         const bendable = (document: PhotoDocument) => {
           const [id] = ids;
           if (ids.length !== 1 || !isBendable(document, id)) {

@@ -105,6 +105,9 @@ export const features: Messages = {
   'Color guide': '색상 안내',
   'A color group of colors that go with one, by a harmony rule: analogous, monochromatic, triad, complementary, split complementary, square, compound or shades.':
     '한 색과 어울리는 색들의 색상 그룹을 조화 규칙으로 만듭니다: 유사, 단색, 3색, 보색, 분할 보색, 사각, 혼합, 음영.',
+  'Straighten planes': '평면 곧게',
+  'Stands a perspective warp’s near upright edges straight, or lays its near level ones level, corners the planes share moving as one.':
+    '원근 뒤틀기의 거의 수직인 가장자리를 곧게 세우거나 거의 수평인 가장자리를 수평으로 놓습니다. 평면이 함께 쓰는 모서리는 같이 움직입니다.',
   'Brush presets': '브러시 사전 설정',
   'Brushes kept by name to paint with again: one defined from a layer or the selection as a sampled tip (Define Brush Preset), its settings changed, or deleted.':
     '다시 칠할 브러시를 이름으로 둡니다. 레이어나 선택 영역을 브러시 끝으로 정의하고(브러시 사전 설정 정의), 설정을 바꾸거나 지웁니다.',
