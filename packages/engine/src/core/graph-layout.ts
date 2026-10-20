@@ -1,4 +1,5 @@
 import { arcCubics } from './arcs';
+import { LINEAR_OF_BYTE, luminanceOf, rgbOfHex } from './color-space';
 import {
   axisTicks,
   fixedAxis,
@@ -110,6 +111,8 @@ export type GraphLabel = {
   align: 'left' | 'center' | 'right';
   valign: 'top' | 'middle' | 'bottom';
   role: 'tick' | 'category' | 'value' | 'legend' | 'wedge';
+  /** Its own color, where it sits on a column or wedge; the text color when left out. */
+  color?: string;
 };
 
 export type GraphLayout = {
@@ -214,7 +217,34 @@ function setup(table: GraphTable, options: GraphOptions, box: Box) {
       : undefined;
   const number = (value: number, decimals?: number) =>
     `${options.prefix}${formatGraphNumber(value, decimals)}${options.suffix}`;
-  return { table, options, box, px, pad, hair, outline, number };
+  /** A series' value, written with the places typed in it. */
+  const value = (v: number, series: number) =>
+    number(v, table.decimals?.[series]);
+  /** The text color, or white or black where it would not read on `fill`. */
+  const on = (fill: string) => readableOn(fill, options.textColor);
+  return { table, options, box, px, pad, hair, outline, number, value, on };
+}
+
+/** WCAG's contrast ratio of two `#rrggbb` colors. */
+function contrast(a: string, b: string) {
+  const light = (hex: string) =>
+    luminanceOf(rgbOfHex(hex).map((byte) => LINEAR_OF_BYTE[byte]));
+  const [high, low] = [light(a), light(b)].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+}
+
+/**
+ * The color for words on `fill`: `text` when it reads there (3:1), else
+ * white or black, whichever reads better.
+ */
+export function readableOn(fill: string, text: string): string {
+  if (!/^#[0-9a-f]{6}$/i.test(fill) || !/^#[0-9a-f]{6}$/i.test(text)) {
+    return text;
+  }
+  if (contrast(fill, text) >= 3) return text;
+  return contrast(fill, '#ffffff') >= contrast(fill, '#000000')
+    ? '#ffffff'
+    : '#000000';
 }
 
 type Setup = ReturnType<typeof setup>;
@@ -459,12 +489,13 @@ function upright(s: Setup, out: GraphLayout) {
       });
     });
   }
-  const value = (v: number) => s.number(v);
+  const value = (v: number, series: number) => s.value(v, series);
   const valueLabel = (
     text: string,
     x: number,
     y: number,
     valign: GraphLabel['valign'],
+    on?: string,
   ) => {
     if (options.values) {
       out.labels.push({
@@ -474,6 +505,7 @@ function upright(s: Setup, out: GraphLayout) {
         px,
         align: 'center',
         valign,
+        ...(on ? { color: s.on(on) } : {}),
         role: 'value',
       });
     }
@@ -499,7 +531,7 @@ function upright(s: Setup, out: GraphLayout) {
             row: i,
           });
           valueLabel(
-            value(v),
+            value(v, series),
             x + width / 2,
             v >= 0 ? y - px * 0.2 : y + px * 0.2,
             v >= 0 ? 'bottom' : 'top',
@@ -527,7 +559,13 @@ function upright(s: Setup, out: GraphLayout) {
           series,
           row: i,
         });
-        valueLabel(value(v), x + width / 2, (y0 + y1) / 2, 'middle');
+        valueLabel(
+          value(v, series),
+          x + width / 2,
+          (y0 + y1) / 2,
+          'middle',
+          colors[series],
+        );
       });
     });
   } else if (type === 'area') {
@@ -561,7 +599,13 @@ function upright(s: Setup, out: GraphLayout) {
       table.values[i].forEach((v, series) => {
         if (!isValue(v)) return;
         const y0 = series ? yOf(sums[series - 1]) : base;
-        valueLabel(value(v), across(i), (y0 + yOf(sums[series])) / 2, 'middle');
+        valueLabel(
+          value(v, series),
+          across(i),
+          (y0 + yOf(sums[series])) / 2,
+          'middle',
+          colors[series],
+        );
       });
     });
   } else {
@@ -571,10 +615,10 @@ function upright(s: Setup, out: GraphLayout) {
       ),
     );
     table.values.forEach((row, i) => {
-      row.forEach((v) => {
+      row.forEach((v, series) => {
         if (isValue(v)) {
           valueLabel(
-            value(v),
+            value(v, series),
             across(i),
             yOf(v) - markerSize(s) / 2 - px * 0.15,
             'bottom',
@@ -702,9 +746,11 @@ function sideways(s: Setup, out: GraphLayout) {
     options.values && !stacked
       ? Math.max(
           0,
-          ...table.values
-            .flat()
-            .map((v) => (isValue(v) ? estimateWidth(s.number(v), px) : 0)),
+          ...table.values.flatMap((row) =>
+            row.map((v, series) =>
+              isValue(v) ? estimateWidth(s.value(v, series), px) : 0,
+            ),
+          ),
         )
       : 0;
   const lastTick = estimateWidth(ticks[ticks.length - 1]?.text ?? '', px) / 2;
@@ -793,7 +839,7 @@ function sideways(s: Setup, out: GraphLayout) {
         });
         if (options.values) {
           out.labels.push({
-            text: s.number(v),
+            text: s.value(v, series),
             x: v >= 0 ? x + px * 0.3 : x - px * 0.3,
             y: y + height / 2,
             px,
@@ -827,13 +873,14 @@ function sideways(s: Setup, out: GraphLayout) {
       });
       if (options.values) {
         out.labels.push({
-          text: s.number(v),
+          text: s.value(v, series),
           x: (x0 + x1) / 2,
           y: y + height / 2,
           px,
           align: 'center',
           valign: 'middle',
           role: 'value',
+          color: s.on(colors[series]),
         });
       }
     });
@@ -1089,6 +1136,7 @@ function pies(s: Setup, out: GraphLayout) {
           align: 'center',
           valign: both ? 'bottom' : 'middle',
           role: 'wedge',
+          color: s.on(colors[series]),
         });
       }
       if (options.values) {
@@ -1100,6 +1148,7 @@ function pies(s: Setup, out: GraphLayout) {
           align: 'center',
           valign: both ? 'top' : 'middle',
           role: 'value',
+          color: s.on(colors[series]),
         });
       }
       angle += sweep;
@@ -1214,11 +1263,11 @@ function radar(s: Setup, out: GraphLayout) {
   );
   if (options.values) {
     table.values.forEach((row, i) => {
-      row.forEach((v) => {
+      row.forEach((v, series) => {
         if (!isValue(v)) return;
         const p = at(i, reach(v));
         out.labels.push({
-          text: s.number(v),
+          text: s.value(v, series),
           x: p.x,
           y: p.y - markerSize(s) / 2 - px * 0.15,
           px,

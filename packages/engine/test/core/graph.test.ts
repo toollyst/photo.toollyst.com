@@ -267,6 +267,30 @@ describe('column graphs', () => {
       ['-3', 'top'],
     ]);
   });
+
+  it('write a series’ values with the places typed in it', () => {
+    const table = parseGraphData(',Cups,Cafés\nSep,16.0,2\nOct,15.25,3');
+    expect(table.decimals).toEqual([2, 0]);
+    const layout = graphLayout(table, { ...OPTIONS, values: true }, SIZE);
+    expect(
+      layout.labels
+        .filter((label) => label.role === 'value')
+        .map((label) => label.text),
+    ).toEqual(['16.00', '2', '15.25', '3']);
+  });
+
+  it('write values inside stacked columns in a color that reads on them', () => {
+    const layout = layoutOf(',A,B\nx,4,6', {
+      type: 'stacked-column',
+      values: true,
+      colors: '#14203a #f3ece2',
+    });
+    expect(
+      layout.labels
+        .filter((label) => label.role === 'value')
+        .map((label) => label.color),
+    ).toEqual(['#ffffff', '#333333']);
+  });
 });
 
 describe('bar graphs', () => {
@@ -394,6 +418,26 @@ describe('pie graphs', () => {
         .filter((label) => label.role === 'value')
         .map((label) => label.text),
     ).toEqual(['75%', '25%']);
+  });
+
+  it('write in a color that reads on each wedge', () => {
+    const layout = layoutOf(',A,B,C\nx,1,1,1', {
+      type: 'pie',
+      values: true,
+      wedgeNames: true,
+      textColor: '#2a1a12',
+      colors: '#5b3a29 #e8d9c4 #2f6f6a',
+    });
+    expect(
+      layout.labels
+        .filter((label) => label.role === 'value')
+        .map((label) => label.color),
+    ).toEqual(['#ffffff', '#2a1a12', '#ffffff']);
+    expect(
+      layout.labels
+        .filter((label) => label.role === 'wedge')
+        .map((label) => label.color),
+    ).toEqual(['#ffffff', '#2a1a12', '#ffffff']);
   });
 
   it('write the names in the wedges in place of a legend', () => {

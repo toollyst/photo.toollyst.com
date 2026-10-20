@@ -161,6 +161,31 @@ test('a graph with its words goes into an SVG as paths, as the canvas draws it',
   expect((await decode(page, svg, points)).pixels.map(kindOf)).toEqual(painted);
 });
 
+test('words on a dark wedge are written in white, in the SVG too', async ({
+  page,
+  outlineFonts,
+}) => {
+  await start(page);
+  await newCanvas(page, 300, 300, '#ffffff');
+  await addLayer(page, 'layer:graph', {
+    graph: 'pie',
+    data: ',Navy,Sand\nx,3,1',
+    placement: box(0, 0, 1, 1),
+    colors: '#14203a #e8d9c4',
+    textColor: '#2a1a12',
+    legend: 'none',
+    labels: false,
+    wedgeNames: true,
+  });
+  const markup = (await exported(page, { format: 'svg' })).bytes
+    .toString('utf8')
+    .toLowerCase();
+  expect(outlineFonts.length).toBeGreaterThan(0);
+  // Navy's name in white on its wedge, Sand's in the text color.
+  expect(markup).toContain('#ffffff');
+  expect(markup).toContain('#2a1a12');
+});
+
 test('in a font of the device, an SVG has the graph as a picture', async ({
   page,
 }) => {

@@ -43,9 +43,9 @@ export const renderGraph: LayerRenderer<typeof graph.props> = async (
     graphMarks(layout, box, loaded?.words ?? null, props.textColor),
   );
   if (loaded) return canvas;
-  ctx.fillStyle = props.textColor;
   ctx.textBaseline = 'top';
   for (const label of layout.labels) {
+    ctx.fillStyle = label.color ?? props.textColor;
     ctx.font = `${GRAPH_WEIGHT} ${label.px}px ${fontFamilyOf(props.font)}`;
     ctx.textAlign = label.align;
     ctx.fillText(

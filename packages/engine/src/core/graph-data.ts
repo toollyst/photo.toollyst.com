@@ -15,6 +15,11 @@ export type GraphTable = {
   labels: string[];
   /** The numbers, a row per category and a column per series; null when empty. */
   values: (number | null)[][];
+  /**
+   * The most decimal places typed in each series' cells (16.0 and 15.2:
+   * 1), so its numbers are written alike; none when not read from text.
+   */
+  decimals?: number[];
 };
 
 /** Enough for any graph a person reads, bounded for drawing. */
@@ -79,6 +84,12 @@ export function cellNumber(text: string, separator = ','): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
+/** The decimal places a number cell is typed with: 2 for 1.50, 0 for 3e2. */
+function typedDecimals(text: string): number {
+  const digits = text.replace(/[\s_]/g, '').match(/\.(\d+)/);
+  return digits && !/e/i.test(text) ? digits[1].length : 0;
+}
+
 /**
  * A sheet's rows of cell words, as typed or pasted (tab, comma or
  * semicolon separated, quotes read as CSV has them); empty lines left out.
@@ -121,6 +132,12 @@ export function parseGraphData(text: string): GraphTable {
     Math.max(0, ...rows.map((row) => row.length - skip)),
   );
   const kept = body.slice(0, MAX_GRAPH_ROWS);
+  const numberCell = (row: Cell[], i: number) => {
+    const cell = row[i + skip];
+    return cell && !cell.quoted && cellNumber(cell.text, separator) !== null
+      ? cell
+      : null;
+  };
   return {
     series: Array.from({ length: width }, (_, i) => {
       const name = header ? first[i + skip]?.text.trim() : '';
@@ -132,6 +149,15 @@ export function parseGraphData(text: string): GraphTable {
         const cell = row[i + skip];
         return cell && !cell.quoted ? cellNumber(cell.text, separator) : null;
       }),
+    ),
+    decimals: Array.from({ length: width }, (_, i) =>
+      Math.max(
+        0,
+        ...kept.map((row) => {
+          const cell = numberCell(row, i);
+          return cell ? typedDecimals(cell.text) : 0;
+        }),
+      ),
     ),
   };
 }

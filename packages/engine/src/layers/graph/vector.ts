@@ -97,11 +97,17 @@ export function graphMarks(
         }
       : {}),
   }));
-  const letters = words?.flat() ?? [];
-  if (letters.length) {
+  // The words, a mark for each color they are in (most in the text color).
+  const byColor = new Map<string, PathData>();
+  words?.forEach((word, i) => {
+    const color = layout.labels[i]?.color ?? textColor;
+    byColor.set(color, [...(byColor.get(color) ?? []), ...word]);
+  });
+  for (const [color, letters] of byColor) {
+    if (!letters.length) continue;
     marks.push({
       trace: (to) => tracePath(to, letters, shift),
-      fill: { type: 'color', color: textColor },
+      fill: { type: 'color', color },
     });
   }
   return marks;
