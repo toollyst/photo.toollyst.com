@@ -222,6 +222,53 @@ test('a pattern brush tiles the sides and puts its corner tile on each corner', 
   expect(seen.markup).not.toContain('<image');
 });
 
+test('a pattern brush with no corner tile makes its corners of the side tile', async ({
+  page,
+}) => {
+  await canvas(page);
+  const side = await artwork(page, { shape: 'rect', fill: '#00ff00' });
+  // A square from 80 to 320 px, its band 20 px wide.
+  const { stepId } = await addLayer(page, 'layer:path', {
+    path: [
+      {
+        closed: true,
+        points: [
+          { x: 0, y: 0, in: null, out: null },
+          { x: 1, y: 0, in: null, out: null },
+          { x: 1, y: 1, in: null, out: null },
+          { x: 0, y: 1, in: null, out: null },
+        ],
+      },
+    ],
+    placement: box(0.2, 0.2, 0.6, 0.6),
+    fill: 'transparent',
+    strokeWidth: 5,
+    stroke: '#000000',
+    brushType: 'pattern',
+    brushArt: side.layerId,
+    brushOuterCorner: 'auto-sliced',
+  });
+  // Outside the top-left corner, above the bisector: only a mitred corner
+  // reaches it.
+  const POINTS: Point[] = [
+    [78 / 400, 74 / 400],
+    [0.2, 0.2],
+    [0.5, 0.2],
+  ];
+  const sliced = await everyWay(page, POINTS);
+  expect(sliced.canvas.map(green)).toEqual([true, true, true]);
+  expect(sliced.svg.map(green)).toEqual([true, true, true]);
+  expect(sliced.markup).not.toContain('<image');
+  await setValues(page, stepId as string, { brushOuterCorner: '' });
+  const plain = await everyWay(page, POINTS);
+  expect(plain.canvas.map(white)).toEqual([true, false, false]);
+  await setValues(page, stepId as string, {
+    brushOuterCorner: 'auto-centered',
+  });
+  const centered = await everyWay(page, POINTS);
+  expect(centered.canvas.map(green)).toEqual([true, true, true]);
+});
+
 test('bristles paint the same each time, and are a picture in an SVG', async ({
   page,
 }) => {
