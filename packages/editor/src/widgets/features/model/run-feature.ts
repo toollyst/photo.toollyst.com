@@ -348,7 +348,12 @@ export type FeatureInputs = {
   /** The perspective grid: a ready one (`points`) or its parts changed; null takes it away. */
   'perspective-grid': PerspectiveChange | null;
   /** Snapping, units and resolution; what is left out stays. */
-  'document-settings': { snap?: boolean; units?: Unit; ppi?: number };
+  'document-settings': {
+    snap?: boolean;
+    units?: Unit;
+    ppi?: number;
+    bleed?: number;
+  };
   'color-settings': ColorChange;
   face: {
     face: number;

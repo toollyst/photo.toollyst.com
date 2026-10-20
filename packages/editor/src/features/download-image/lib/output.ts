@@ -6,7 +6,7 @@ import { holdingLeave } from '../../../shared/lib/leave-holds';
 import { createZip } from '../../../shared/lib/zip';
 import { saver } from '../../../shared/platform';
 import { animationFile } from './animation';
-import { cmykFile } from './cmyk';
+import { cmykFile, cmykPdfFile } from './cmyk';
 import { compFiles } from './comps';
 import { dataSetFiles } from './data-sets';
 import { psdFile } from './psd';
@@ -54,7 +54,12 @@ async function vectorFileOf(
   }
   if (format === 'pdfx') {
     const { photo } = latest;
-    const pdfx = pdfxFor(photo.layout?.color, photo.info?.title || base);
+    const pdfx = pdfxFor(
+      photo.layout?.color,
+      photo.info?.title || base,
+      Date.now(),
+      { bleed: photo.layout?.bleed },
+    );
     return {
       blob: await renderEngine.vectorPdf(photoId, pdfx),
       name: `${base}-x4.pdf`,
@@ -91,7 +96,8 @@ export async function downloadSvg(photoId: string) {
  * `sets` a ZIP of the file of each data set, and with
  * `ase` its swatches as Adobe Swatch Exchange, with `cmyk` the image as a
  * CMYK TIFF separated for its color settings' press, with `pdfx` the
- * vector PDF as PDF/X-4 for that press (Illustrator's preset); with an image type
+ * vector PDF as PDF/X-4 for that press (Illustrator's preset), with
+ * `pdfx1a` the image flattened and separated as PDF/X-1a; with an image type
  * (`image/png`…) the image in that format. For an agent that asks for the
  * result, and the export sheet.
  */
@@ -111,6 +117,7 @@ export async function exportedFile(
     | 'slices'
     | 'ase'
     | 'cmyk'
+    | 'pdfx1a'
     | ImageFormat
     | null = null,
 ): Promise<{ blob: Blob; name: string }> {
@@ -136,6 +143,18 @@ export async function exportedFile(
     return {
       blob: await cmykFile(latest.photo, output, saveFor),
       name: `${base}-cmyk.tif`,
+    };
+  }
+  if (format === 'pdfx1a') {
+    const output = outputOf(latest.photo, latest.results).blob;
+    return {
+      blob: await cmykPdfFile(
+        latest.photo,
+        output,
+        saveFor,
+        latest.photo.info?.title || base,
+      ),
+      name: `${base}-x1a.pdf`,
     };
   }
   const document = latest.results?.document;
