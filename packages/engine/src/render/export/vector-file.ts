@@ -69,7 +69,11 @@ export async function writeVectorFile<Mark, File>(
     /** Steps `start`–`end` (one step or a whole board) on a clear picture. */
     const picture = async (start: number, end: number) => {
       const jobs = photo.jobs.slice(start, end + 1);
-      const drawn = await drawOnClear(jobs, image, work, 1);
+      // What they lie on: the last run's pixels just under them.
+      const under = await pixelsAt(photo, start - 1, work);
+      const drawn = await reading([under.bitmap], () =>
+        drawOnClear(jobs, under.bitmap, work, 1),
+      );
       try {
         return await writer.picture(drawn);
       } finally {

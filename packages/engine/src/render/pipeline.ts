@@ -1,6 +1,6 @@
 import { hashString, stableStringify } from '../core/hash';
 import { isWholeFrame } from '../core/placement';
-import type { Placement, Size } from '../core/types';
+import type { Placement } from '../core/types';
 import { getLayerSpec, type LayerKind } from '../layers';
 import type { BrushArt } from '../layers/brushes';
 import type { LayerRenderer, RenderContext } from '../layers/define';
@@ -281,35 +281,35 @@ function maskSources(
 ): MaskSources {
   return {
     asset: assetPixels,
-    // Drawn alone, its own masks look at what this step sees.
     clip: async (id) => {
       const jobs = step.clips?.[id];
-      return jobs?.length
-        ? drawOnClear(jobs, size, { ...work, seen: work.seen ?? size }, scale)
-        : null;
+      return jobs?.length ? drawOnClear(jobs, size, work, scale) : null;
     },
     seen: work.seen,
   };
 }
 
 /**
- * `jobs` drawn on a clear picture `size` big, a board's steps together as
- * `compose` draws them, starting from the output `settings` given: new
- * pixels the caller closes. What a clipping mask clips by, an SVG's
- * pictures, and baked layers are drawn this way.
+ * `jobs` drawn on a clear picture the size of `under`, the picture they lie
+ * on, a board's steps together as `compose` draws them, starting from the
+ * output `settings` given: new pixels the caller closes. Their own masks
+ * that read a picture (a subject, a live area) read `under`, as they do in
+ * the photo, not the clear one. What a clipping mask clips by, an SVG's
+ * pictures, traced and baked layers are drawn this way.
  */
 export async function drawOnClear(
   jobs: StepJob[],
-  size: Size,
+  under: ImageBitmap,
   work: Work,
   scale: number,
   settings: Settings = NO_SETTINGS,
 ): Promise<ImageBitmap> {
-  const [blank] = createCanvas(size.width, size.height);
+  const [blank] = createCanvas(under.width, under.height);
   const clear: Node = { bitmap: blank.transferToImageBitmap(), settings };
+  const alone: Work = { ...work, seen: work.seen ?? under };
   try {
     const drawn = await reading([clear.bitmap], () =>
-      compose(clear, jobs, work, scale),
+      compose(clear, jobs, alone, scale),
     );
     if (drawn.bitmap !== clear.bitmap) clear.bitmap.close();
     return drawn.bitmap;
@@ -444,6 +444,10 @@ export async function computeBoard(
   // buffer to what is under it.
   const seen = below || !around ? null : stacked(around, base.bitmap);
   const under = below ? around : (seen ?? base.bitmap);
+  // What a layer drawn alone sees (`drawOnClear`) stands for the clear
+  // picture under it, so it is the board's own masks' alone: those on it
+  // read the board's pixels, as they do in the photo.
+  const inside: Work = work.seen ? { ...work, seen: undefined } : work;
   try {
     for (let i = 0; i < jobs.length; ) {
       const job = jobs[i];
@@ -463,14 +467,14 @@ export async function computeBoard(
           ? computeBoard(
               input,
               jobs.slice(i, end),
-              work,
+              inside,
               scale,
               depth + 1,
               under,
               // A board starting as what is under it starts as `base`.
               { floor: ground.floor, bottom: below ? base.bitmap : null },
             )
-          : computeWith(input, job, work, scale, under),
+          : computeWith(input, job, inside, scale, under),
       );
       error ??= computed.error;
       // Buffers belong to this computation alone: no photo holds them.

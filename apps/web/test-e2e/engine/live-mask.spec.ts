@@ -1,16 +1,19 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, stubVtracer, test } from '../fixtures';
 import {
   addLayer,
   box,
   call,
   colorsAt,
+  decode,
+  exported,
   newCanvas,
   photoOf,
   setValues,
   start,
   textOf,
+  undo,
 } from './agent';
 
 /*
@@ -88,10 +91,12 @@ test('a brightening shows on the dark tones only, less a radial gradient, and fo
   expect(now[0]).toBeGreaterThan(0x30 + 40);
 });
 
-test('a layer clipped by one with a live mask is masked where that one shows', async ({
-  page,
-}) => {
-  await start(page);
+/**
+ * A black picture, white on its top half, a layer of green shown by a live
+ * mask (the white it finds under it), and red everywhere that one does not
+ * show, on top: green on the top half, red on the bottom.
+ */
+async function greenOverRed(page: Page) {
   await newCanvas(page, 200, 100, '#000000');
   await addLayer(page, 'layer:shape', {
     shape: 'rect',
@@ -123,6 +128,14 @@ test('a layer clipped by one with a live mask is masked where that one shows', a
     id: red.stepId,
     layerId: null,
   });
+  return { green: board, red };
+}
+
+test('a layer clipped by one with a live mask is masked where that one shows', async ({
+  page,
+}) => {
+  await start(page);
+  await greenOverRed(page);
   const [top, bottom] = await colorsAt(page, [
     [0.5, 0.25],
     [0.5, 0.75],
@@ -130,4 +143,51 @@ test('a layer clipped by one with a live mask is masked where that one shows', a
   expect(top[1]).toBeGreaterThan(200);
   expect(top[0]).toBeLessThan(60);
   expect(bottom[0]).toBeGreaterThan(200);
+});
+
+const greenTop = (top: number[]) => top[1] > 200 && top[0] < 60;
+const redBottom = (bottom: number[]) => bottom[0] > 200 && bottom[1] < 60;
+
+test('drawn alone, a layer clipped by one with a live mask is masked as in the photo: merged, as SVG, traced', async ({
+  page,
+}) => {
+  await stubVtracer(page);
+  await start(page);
+  const { green, red } = await greenOverRed(page);
+
+  // As SVG the red layer is a picture of it alone.
+  const file = await exported(page, { format: 'svg' });
+  const { pixels } = await decode(page, file, [
+    [0.5, 0.25],
+    [0.5, 0.75],
+  ]);
+  expect(greenTop(pixels[0])).toBe(true);
+  expect(redBottom(pixels[1])).toBe(true);
+
+  // Traced alone: the red it draws on the bottom half.
+  const traced = await call(page, 'trace', {
+    photoId: null,
+    preset: 'logo',
+    colors: 2,
+    from: red.stepId,
+  });
+  const fills = (traced.paths as { fill: string }[]).map((path) => path.fill);
+  expect(fills.some((fill) => fill.startsWith('#f'))).toBe(true);
+  await undo(page);
+
+  // Merged, the two are drawn alone on a clear picture: their masks still
+  // look at the picture under them.
+  await call(page, 'layer', {
+    photoId: null,
+    id: red.stepId,
+    action: 'merge',
+    name: null,
+    with: [green.layerId],
+  });
+  const [top, bottom] = await colorsAt(page, [
+    [0.5, 0.25],
+    [0.5, 0.75],
+  ]);
+  expect(greenTop(top)).toBe(true);
+  expect(redBottom(bottom)).toBe(true);
 });
