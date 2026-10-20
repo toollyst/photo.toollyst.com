@@ -5,6 +5,7 @@
 
 import { type Provider, type ToolContext, tool } from '@photo/director-mcp';
 import {
+  channelView,
   inGroup,
   type PhotoDocument,
   type PictureAspect,
@@ -196,7 +197,7 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
     tool({
       name: 'render_photo',
       title: 'Look at a photo',
-      description: `The photo as it comes out now (proposals included), as an image, its longer side ${DEFAULT_SIZE} px unless asked; region looks closer at a part. check answers most questions for far fewer tokens.`,
+      description: `The photo as it comes out (proposals included), as an image; region looks closer at a part. check answers most questions in fewer tokens.`,
       scope: 'render',
       readOnly: true,
       input: z
@@ -209,7 +210,7 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
             .max(deps.maxSize)
             .nullable()
             .describe(
-              `Longer side of the picture in pixels, ${MIN_SIZE} to ${deps.maxSize}; null for ${Math.min(DEFAULT_SIZE, deps.maxSize)}.`,
+              `Longer side in px, ${MIN_SIZE}–${deps.maxSize}; null for ${Math.min(DEFAULT_SIZE, deps.maxSize)}.`,
             ),
           region: z
             .union([
@@ -221,22 +222,35 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
                   height: Unit('Height'),
                 })
                 .describe('A part, 0–1 of the picture.'),
-              z
-                .string()
-                .min(1)
-                .describe('A stepId or groupId: its box, with room around.'),
+              z.string().min(1).describe('A stepId or groupId: its box.'),
             ])
             .nullable()
-            .describe('Only this part, at longestSide; null for all.'),
+            .describe('Only this part; null for all.'),
           proof: z
             .enum(['colors', 'gamut'])
             .nullable()
             .optional()
             .describe('As it prints; gamut: unprintable in gray.'),
+          channel: z
+            .string()
+            .nullable()
+            .optional()
+            .describe('red, green, blue, alpha, selection, or a saved one.'),
         })
         .describe('Which photo, how big, and which part.'),
-      run: async ({ photoId, longestSide, region, proof }, context) => {
+      run: async (
+        { photoId, longestSide, region, proof, channel },
+        context,
+      ) => {
         const { photo } = photoOf(deps, context, photoId);
+        const document = channel
+          ? channelView(photo.document, channel)
+          : photo.document;
+        if (!document) {
+          throw new Error(
+            `There is no ${channel} to show: no selection, or no such saved channel (get_photo lists them).`,
+          );
+        }
         const part =
           typeof region === 'string'
             ? regionOf(
@@ -249,7 +263,7 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
         const rendered = await deps.render(
           {
             photoId: photo.id,
-            document: photo.document,
+            document,
             longestSide: longestSide ?? Math.min(DEFAULT_SIZE, deps.maxSize),
             region: part,
             proof,

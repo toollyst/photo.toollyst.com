@@ -134,6 +134,8 @@ export type MemoryWindow = DocumentDeps &
       photoId: string;
       longestSide: number;
       region?: { x: number; y: number; width: number; height: number };
+      /** A document drawn in place of the photo's own (a view): its layers. */
+      layers?: string[];
     }[];
     /** Each photo's size and background, as opened. */
     canvases: Map<string, { width: number; height: number; color: string }>;
@@ -856,11 +858,15 @@ export function createMemoryWindow(
       window.presets = window.presets.filter((preset) => preset.name !== name);
       return window.presets.length < before;
     },
-    async render({ photoId, longestSide, region }) {
+    async render({ photoId, document, longestSide, region }) {
+      const own = window.drafts.get(photoId) ?? window.committed.get(photoId);
       window.rendered.push({
         photoId,
         longestSide,
         ...(region ? { region } : {}),
+        ...(document === own
+          ? {}
+          : { layers: document.steps.map((step) => step.toolId) }),
       });
       return {
         data: 'UklGRg==',

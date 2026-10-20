@@ -206,6 +206,40 @@ describe('saved selections', () => {
       }),
     ).rejects.toThrow('get_photo');
   });
+
+  test('shows a channel, the selection or a saved one in place of the photo, which stays as it was', async () => {
+    const { window, call } = await setUp();
+    const look = (channel: string) =>
+      call('render_photo', {
+        photoId: null,
+        longestSide: 300,
+        region: null,
+        channel,
+      });
+    await expect(look('selection')).rejects.toThrow('no selection');
+    await call('select_area', {
+      ...SELECT,
+      kind: 'rect',
+      how: 'replace',
+      xy: [0, 0, 0.5, 0.5],
+    });
+    await call('channels', {
+      photoId: null,
+      action: 'save',
+      id: null,
+      name: 'Sky',
+      how: null,
+    });
+    await look('red');
+    await look('selection');
+    await look('Sky');
+    expect(window.rendered.map((each) => each.layers)).toEqual([
+      ['layer:apply-image'],
+      ['layer:fill'],
+      ['layer:fill', 'layer:fill'],
+    ]);
+    expect(documentOf(window)?.steps).toEqual([]);
+  });
 });
 
 describe('using the selection', () => {
@@ -379,6 +413,40 @@ describe('clipping masks', () => {
         hide: null,
       }),
     ).rejects.toThrow('get_photo');
+  });
+
+  test('shows a channel, the selection or a saved one in place of the photo, which stays as it was', async () => {
+    const { window, call } = await setUp();
+    const look = (channel: string) =>
+      call('render_photo', {
+        photoId: null,
+        longestSide: 300,
+        region: null,
+        channel,
+      });
+    await expect(look('selection')).rejects.toThrow('no selection');
+    await call('select_area', {
+      ...SELECT,
+      kind: 'rect',
+      how: 'replace',
+      xy: [0, 0, 0.5, 0.5],
+    });
+    await call('channels', {
+      photoId: null,
+      action: 'save',
+      id: null,
+      name: 'Sky',
+      how: null,
+    });
+    await look('red');
+    await look('selection');
+    await look('Sky');
+    expect(window.rendered.map((each) => each.layers)).toEqual([
+      ['layer:apply-image'],
+      ['layer:fill'],
+      ['layer:fill', 'layer:fill'],
+    ]);
+    expect(documentOf(window)?.steps).toEqual([]);
   });
 });
 
