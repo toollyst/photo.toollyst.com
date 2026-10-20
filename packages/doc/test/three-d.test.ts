@@ -104,4 +104,53 @@ describe('Expand Appearance of 3D', () => {
     const sphere = made({ shape: 'ellipse', threeD: 'revolve' });
     expect(expandAppearance(sphere.photo, sphere.shape.id, frame)).toBeNull();
   });
+
+  it('keeps Map Art as paths over the faces, clipped to the front', () => {
+    const withArt = add(EMPTY, 'layer:shape', {
+      values: { shape: 'ellipse', fill: '#0000ff', strokeWidth: 0 },
+    });
+    const art = withArt.steps.find((step) => step.toolId === 'layer:shape');
+    if (!art) throw new Error('no art');
+    const photo = add(withArt, 'layer:shape', {
+      values: {
+        fill: '#ff0000',
+        strokeWidth: 0,
+        threeD: 'extrude',
+        threeDDepth: 20,
+        threeDArt: art.id,
+      },
+    });
+    const shape = photo.steps.find(
+      (step) => step.toolId === 'layer:shape' && step.id !== art.id,
+    );
+    if (!shape) throw new Error('no shape');
+    const edit = expandAppearance(photo, shape.id, frame);
+    const done = after(photo, edit);
+    const made = done.steps.filter((step) => edit?.result.includes(step.id));
+    const mapped = made.filter((step) => step.values.mask === 'path');
+    expect(mapped.length).toBeGreaterThan(0);
+    // Over the faces, in the artwork's paint, no longer 3D.
+    expect(made.at(-1)?.values.mask).toBe('path');
+    for (const piece of mapped) {
+      expect(piece.values.fill).toBe('#0000ff');
+      expect(piece.values.threeD).toBe('none');
+      const mask = piece.values.maskPath as { points: { x: number }[] }[];
+      for (const point of mask.flatMap((subpath) => subpath.points)) {
+        expect(point.x).toBeGreaterThanOrEqual(0);
+        expect(point.x).toBeLessThanOrEqual(1);
+      }
+    }
+    // The artwork itself stays as it was.
+    expect(done.steps.find((step) => step.id === art.id)).toEqual(art);
+  });
+
+  it('keeps a 3D object whose Map Art is a picture as it is', () => {
+    const withArt = add(EMPTY, 'layer:text');
+    const art = withArt.steps.find((step) => step.toolId === 'layer:text');
+    const photo = add(withArt, 'layer:shape', {
+      values: { fill: '#ff0000', threeD: 'extrude', threeDArt: art?.id },
+    });
+    const shape = photo.steps.find((step) => step.toolId === 'layer:shape');
+    expect(expandAppearance(photo, String(shape?.id), frame)).toBeNull();
+  });
 });

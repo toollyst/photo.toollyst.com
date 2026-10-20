@@ -14,8 +14,10 @@ import {
   isThreeD,
   layerBrushPieces,
   layerKindOf,
+  layerMappedArt,
   liveBoxOutline,
   MAX_EFFECTS,
+  mapPath,
   materialize,
   normalizeEffects,
   normalizeWarp,
@@ -27,6 +29,7 @@ import {
   pathInto,
   placementBounds,
   type Size,
+  threeDArtId,
   threeDBoxFaces,
   type VectorEffect,
   type VectorEffectType,
@@ -494,6 +497,49 @@ function brushPieceValues(
   };
 }
 
+/**
+ * A 3D object's Map Art as plain paths over its faces, each with its
+ * paint, clipped to the front by a vector mask: what it draws. None when
+ * it maps nothing; null when it maps a picture, or the object has a mask
+ * of its own (the pieces would need two).
+ */
+function mappedArtSteps(
+  photo: PhotoDocument,
+  step: Step,
+  props: Record<string, unknown>,
+  frame: Size,
+): Step[] | null {
+  const found = layerTaking(step, 'threeDArt');
+  const kind = layerKindOf(step.toolId);
+  const id = found ? threeDArtId(found.layer.props) : null;
+  if (!found || !kind || !id) return [];
+  const art = (id: string) => vectorArt(aloneJobs(photo, id), frame);
+  // Artwork drawn as a picture (text, an image) can't become paths.
+  if (aloneJobs(photo, id)?.length && !art(id)) return null;
+  const mapped = layerMappedArt(kind, found.layer.props, frame, art);
+  if (!mapped) return null;
+  const { pieces, clip } = mapped;
+  if (!pieces.length || !clip) return [];
+  if ((props.mask ?? 'none') !== 'none') return null;
+  if (!pieces.every((piece) => pathFits(piece.path)) || !pathFits(clip)) {
+    return null;
+  }
+  const maskPath = mapPath(clip, ({ x, y }) => ({
+    x: x / frame.width,
+    y: y / frame.height,
+  }));
+  return pieces.map((piece) =>
+    replaceStep(step, PATH_TOOL, {
+      ...brushPieceValues(props, piece, frame),
+      threeD: 'none',
+      mask: 'path',
+      maskPath,
+      maskFeather: 0,
+      maskInvert: false,
+    }),
+  );
+}
+
 /** The most faces a 3D object expands into: past it, it stays 3D. */
 export const MAX_EXPANDED_FACES = 1200;
 
@@ -501,9 +547,10 @@ export const MAX_EXPANDED_FACES = 1200;
  * Expand Appearance of a 3D object (Illustrator's Object › Expand
  * Appearance on 3D and Materials): each face a plain path in its lit
  * color, back to front, edged a hair in its own color as it draws so
- * faces meet with no seam, with the object's opacity, blend and mask. A
- * path keeps its id for the first face. Null when there are no faces, or
- * more than `MAX_EXPANDED_FACES`.
+ * faces meet with no seam, with the object's opacity, blend and mask, and
+ * its Map Art's pieces over them, clipped to the front. A path keeps its
+ * id for the first face. Null when there are no faces, more than
+ * `MAX_EXPANDED_FACES`, or Map Art it can't keep as paths (a picture).
  */
 function expandThreeD(
   photo: PhotoDocument,
@@ -552,6 +599,9 @@ function expandThreeD(
       ? { ...step, values: { ...step.values, ...values } }
       : replaceStep(step, PATH_TOOL, values);
   });
+  const mapped = mappedArtSteps(photo, step, props, frame);
+  if (!mapped) return null;
+  made.push(...mapped);
   const top = made[made.length - 1];
   return {
     label: 'Expand appearance',
