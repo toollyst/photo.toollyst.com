@@ -15,6 +15,9 @@ export { densityOf, withDensity } from './codecs/density';
 export { encodeGif } from './codecs/gif';
 export { withIcc } from './codecs/icc-embed';
 export {
+  type Mp4Audio,
+  type Mp4AudioCodec,
+  type Mp4AudioFrame,
   type Mp4Codec,
   type Mp4Frame,
   type Mp4Video,
