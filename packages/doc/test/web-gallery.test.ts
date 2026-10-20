@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_WEB_GALLERY,
   type GalleryPhoto,
+  NO_INFO,
   normalizeWebGallerySettings,
   webGalleryExports,
   webGalleryPages,
@@ -14,7 +15,7 @@ const photo = (n: number, title?: string): GalleryPhoto => ({
     width: 600,
     height: 400,
     today: '2026-10-20',
-    ...(title ? { info: { title } } : {}),
+    ...(title ? { info: { ...NO_INFO, title } } : {}),
   },
   large: { path: `images/00${n}.jpg`, width: 600, height: 400 },
   thumb: { path: `thumbs/00${n}.jpg`, width: 480, height: 320 },
