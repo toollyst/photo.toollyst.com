@@ -75,6 +75,34 @@ test('threaded text runs on into its next box, and back', async ({ page }) => {
   expect(await inkIn(page, second)).toBe(0);
 });
 
+test('vertical threaded text fills its box in columns, right to left, then the next', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#ffffff');
+  const text = await addLayer(page, 'layer:text', {
+    text: STORY,
+    color: '#000000',
+    size: 8,
+    position: 'free',
+    fit: 'wrap',
+    orientation: 'vertical',
+    placement: box(0.05, 0.05, 0.4, 0.9),
+  });
+  const next = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: 'transparent',
+    placement: box(0.55, 0.05, 0.4, 0.9),
+  });
+  await layer(page, text.stepId as string, 'thread', next.stepId as string);
+  // Its own box full, right to left; the rest in the next.
+  expect(await inkIn(page, [0.3, 0.05, 0.15, 0.9])).toBeGreaterThan(20);
+  expect(await inkIn(page, [0.05, 0.05, 0.1, 0.9])).toBeGreaterThan(20);
+  expect(await inkIn(page, [0.8, 0.05, 0.15, 0.9])).toBeGreaterThan(20);
+  // Nothing drawn between the boxes.
+  expect(await inkIn(page, [0.46, 0.05, 0.08, 0.9])).toBe(0);
+});
+
 test('area type wraps inside its shape; check says what is overset', async ({
   page,
 }) => {
