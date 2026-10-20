@@ -65,6 +65,31 @@ test('a gradient map colors by brightness', async ({ page }) => {
   expect(light[0]).toBeGreaterThan(light[2]);
 });
 
+test('a gradient map of noise colors by brightness from random colors in its ranges', async ({
+  page,
+}) => {
+  await patches(page);
+  const { stepId } = (await addLayer(page, 'layer:gradient-map', {
+    gradientType: 'noise',
+    roughness: 100,
+    // Green only.
+    low1: 0,
+    high1: 0,
+    low2: 30,
+    high2: 100,
+    low3: 0,
+    high3: 0,
+  })) as { stepId: string };
+  const mapped = await colorsAt(page, at);
+  for (const [r, g, b] of mapped) {
+    expect(r).toBeLessThanOrEqual(2);
+    expect(b).toBeLessThanOrEqual(2);
+    expect(g).toBeGreaterThan(70);
+  }
+  await setValues(page, stepId, { seed: 2 });
+  expect(await colorsAt(page, at)).not.toEqual(mapped);
+});
+
 test('color balance, photo filter and selective color shift color where asked', async ({
   page,
 }) => {
