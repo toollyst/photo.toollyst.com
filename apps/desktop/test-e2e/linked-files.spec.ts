@@ -16,6 +16,7 @@ import {
   layerRows,
   openPhotos,
   photoName,
+  quit,
   solidPhoto,
   test,
 } from './fixtures';
@@ -150,7 +151,7 @@ test('a picture put on a photo is read from its file again, never copied', async
   expect(work.files).toEqual([]);
 
   // Next time, the picture comes from its file.
-  await app.close();
+  await quit(app);
   const again = await launch();
   await openFromRecent(again.page, 'beach.png');
   await expect(photoName(again.page)).toHaveText('beach.png');
@@ -171,7 +172,7 @@ test('a picture that moved is asked for before the work opens: found, or left ou
     'beach.png',
     (each) => Object.keys(each.linked).length === 1,
   );
-  await first.app.close();
+  await quit(first.app);
   const moved = `${logo}.moved.png`;
   renameSync(logo, moved);
 
@@ -186,7 +187,7 @@ test('a picture that moved is asked for before the work opens: found, or left ou
   await expect(photoName(second.page)).toHaveText('beach.png');
   await expect(layerRows(second.page)).toHaveCount(2);
   await expect.poll(() => middleColor(second.page).then(isBlue)).toBe(true);
-  await second.app.close();
+  await quit(second.app);
 
   // Found: the picture is back, and the work finds it there from now on.
   const third = await launch();
@@ -230,7 +231,7 @@ test('the pictures inside a drawing are read from the drawing again', async ({
   });
   expect(work.files).toEqual([]);
 
-  await app.close();
+  await quit(app);
   const again = await launch();
   await openFromRecent(again.page, 'badge.png');
   await expect(photoName(again.page)).toHaveText('badge.png');
@@ -267,7 +268,7 @@ test('removing one work from Recent leaves another on the same photo able to ope
   await expect
     .poll(() => keptWorks(dataFolder).filter((w) => w.name === 'shared.png'))
     .toHaveLength(1);
-  await app.close();
+  await quit(app);
 
   const again = await launch();
   await openFromRecent(again.page, 'shared.png');

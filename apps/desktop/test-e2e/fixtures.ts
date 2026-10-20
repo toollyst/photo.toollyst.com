@@ -81,17 +81,7 @@ export const test = base.extend<{
       await page.waitForLoadState('load');
       return { app, page };
     });
-    // Under heavy load quitting can stall; the test is over, so end it.
-    for (const app of apps) {
-      const closed = app.close().then(
-        () => true,
-        () => true,
-      );
-      const late = new Promise<boolean>((resolve) =>
-        setTimeout(() => resolve(false), 10_000),
-      );
-      if (!(await Promise.race([closed, late]))) app.process().kill('SIGKILL');
-    }
+    for (const app of apps) await quit(app);
   },
   page: async ({ launch }, use) => {
     const { page } = await launch();
@@ -100,6 +90,23 @@ export const test = base.extend<{
 });
 
 export { expect };
+
+/**
+ * Quits the app, or ends it when quitting stalls: under heavy load, or when
+ * macOS's preferences daemon is slow to answer what Chromium asks of a new
+ * profile's folders as it shuts down (its windows, and what they kept, are
+ * gone by then). Specs that open the app again use it too.
+ */
+export async function quit(app: ElectronApplication): Promise<void> {
+  const closed = app.close().then(
+    () => true,
+    () => true,
+  );
+  const late = new Promise<boolean>((resolve) =>
+    setTimeout(() => resolve(false), 10_000),
+  );
+  if (!(await Promise.race([closed, late]))) app.process().kill('SIGKILL');
+}
 
 /** The photo the editor shows: its name, in the middle of the top bar. */
 export const photoName = (page: Page) =>

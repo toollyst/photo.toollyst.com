@@ -12,6 +12,7 @@ import {
   openConnections,
   openPhotos,
   photoName,
+  quit,
   solidPhoto,
   startWithAi,
   test,
@@ -176,7 +177,7 @@ test('pairings and works survive a restart', async ({ launch, dataFolder }) => {
   const recent = (page: import('@playwright/test').Page) =>
     page.getByRole('list', { name: 'Recent' }).getByRole('button');
   await expect(recent(first.page)).toHaveCount(1);
-  await first.app.close();
+  await quit(first.app);
 
   const second = await launch({ dataFolder });
   await expect(recent(second.page)).toHaveCount(1);
