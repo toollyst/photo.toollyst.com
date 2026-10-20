@@ -32,6 +32,12 @@ export type TimelineTrack = {
   /** Seconds it fades in from its start and out to its end. */
   fadeIn?: number;
   fadeOut?: number;
+  /**
+   * The colors (#rrggbb) it fades in from and out to, as Photoshop's Fade
+   * With Black, White or Color; left out, from and to what is under it.
+   */
+  fadeInColor?: string;
+  fadeOutColor?: string;
   keys?: Partial<Record<TrackChannel, TimeKey[]>>;
 };
 
@@ -65,6 +71,8 @@ const round = (n: number, places = 4) => {
 };
 const clamp = (n: number, [min, max]: [number, number]) =>
   Math.min(max, Math.max(min, n));
+const isHex = (value: unknown): value is string =>
+  typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 const time = (n: number) => round(clamp(n, [0, MAX_DURATION]), 3);
 
 /** A channel's keys as kept: in time order, one a moment, in range. */
@@ -85,10 +93,8 @@ function cleanKeys(value: unknown, channel: TrackChannel): TimeKey[] {
 /** One track as kept: only what it sets. Null without an id. */
 export function cleanTrack(value: unknown): TimelineTrack | null {
   if (!value || typeof value !== 'object') return null;
-  const { id, start, end, fadeIn, fadeOut, keys } = value as Record<
-    string,
-    unknown
-  >;
+  const { id, start, end, fadeIn, fadeOut, fadeInColor, fadeOutColor, keys } =
+    value as Record<string, unknown>;
   if (typeof id !== 'string' || !id || id.length > 64) return null;
   const track: TimelineTrack = { id };
   if (finite(start) && start > 0) track.start = time(start);
@@ -98,6 +104,8 @@ export function cleanTrack(value: unknown): TimelineTrack | null {
   }
   if (finite(fadeIn) && fadeIn > 0) track.fadeIn = time(fadeIn);
   if (finite(fadeOut) && fadeOut > 0) track.fadeOut = time(fadeOut);
+  if (isHex(fadeInColor)) track.fadeInColor = fadeInColor.toLowerCase();
+  if (isHex(fadeOutColor)) track.fadeOutColor = fadeOutColor.toLowerCase();
   if (keys && typeof keys === 'object') {
     const kept: Partial<Record<TrackChannel, TimeKey[]>> = {};
     for (const channel of TRACK_CHANNELS) {
@@ -154,6 +162,8 @@ export type TrackState = {
   opacity: number | null;
   /** How far faded in, 0 (gone) to 1. */
   fade: number;
+  /** Which fade it is in, when it is fading: its fade in's or its fade out's. */
+  fading: 'in' | 'out' | null;
 };
 
 /** Track `track` at `t` on a timeline `duration` seconds long. */
@@ -165,9 +175,10 @@ export function trackAt(
   const start = track.start ?? 0;
   const end = Math.min(track.end ?? duration, duration);
   const shown = t >= start && t < end;
-  let fade = 1;
-  if (track.fadeIn) fade = Math.min(fade, (t - start) / track.fadeIn);
-  if (track.fadeOut) fade = Math.min(fade, (end - t) / track.fadeOut);
+  const into = track.fadeIn ? (t - start) / track.fadeIn : 1;
+  const outOf = track.fadeOut ? (end - t) / track.fadeOut : 1;
+  const fade = Math.min(1, into, outOf);
+  const fading = !shown || fade >= 1 ? null : into <= outOf ? 'in' : 'out';
   const at = (channel: TrackChannel) =>
     keyValue(track.keys?.[channel], channel, t);
   return {
@@ -178,6 +189,7 @@ export function trackAt(
     rotation: at('rotation'),
     opacity: track.keys?.opacity?.length ? at('opacity') : null,
     fade: shown ? Math.min(1, Math.max(0, fade)) : 0,
+    fading,
   };
 }
 

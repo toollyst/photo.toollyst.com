@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  cleanTrack,
   frameCount,
   keyValue,
   normalizeTracks,
@@ -127,4 +128,22 @@ describe('viewAt', () => {
 it('counts frames', () => {
   expect(frameCount(2, 30)).toBe(60);
   expect(frameCount(0.01, 30)).toBe(1);
+});
+
+describe('a track’s fade colors', () => {
+  it('keeps hex colors, lower case, and drops anything else', () => {
+    expect(
+      cleanTrack({ id: 'a', fadeInColor: '#FFAA00', fadeOutColor: 'black' }),
+    ).toEqual({ id: 'a', fadeInColor: '#ffaa00' });
+  });
+
+  it('says which fade a moment is in', () => {
+    const track = { id: 'a', start: 1, end: 5, fadeIn: 1, fadeOut: 2 };
+    expect(trackAt(track, 1.5, 10)).toMatchObject({ fade: 0.5, fading: 'in' });
+    expect(trackAt(track, 3, 10)).toMatchObject({ fade: 1, fading: null });
+    expect(trackAt(track, 4.5, 10)).toMatchObject({
+      fade: 0.25,
+      fading: 'out',
+    });
+  });
 });
