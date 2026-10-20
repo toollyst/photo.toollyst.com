@@ -54,6 +54,7 @@ import {
   resampleLut,
   STROKE_ALIGNS,
   TEXT_ALIGNS,
+  TEXTURE_MODES,
   VECTOR_EFFECT_TYPES,
   VIEW_TRACK,
   WIDTH_PROFILES,
@@ -431,6 +432,10 @@ export const BrushInput = z
       .max(1000)
       .optional()
       .describe('How far dabs stray across the line, % of their size.'),
+    scatterBoth: z
+      .boolean()
+      .optional()
+      .describe('Scatter along the line too (Both Axes).'),
     count: z
       .number()
       .int()
@@ -447,12 +452,20 @@ export const BrushInput = z
       .regex(/^#[0-9a-fA-F]{6}$/)
       .optional()
       .describe('The background color dabs turn toward, #rrggbb.'),
+    purity: z
+      .number()
+      .min(-100)
+      .max(100)
+      .optional()
+      .describe('The whole stroke’s color purer (up to 100) or greyer.'),
     opacityJitter: percent('How much each dab’s paint varies.'),
     flowJitter: percent('How much each dab’s flow varies.'),
     texture: z
       .enum(BRUSH_TEXTURES as [string, ...string[]])
       .optional()
-      .describe('Grain in the paint: noise, canvas weave or rough paper.'),
+      .describe(
+        'Grain in the paint: noise, canvas weave, rough paper, or a pattern’s (dark cuts).',
+      ),
     textureScale: z
       .number()
       .min(0.1)
@@ -462,6 +475,30 @@ export const BrushInput = z
         'The texture’s size, % of the picture’s shorter side; 2 by default.',
       ),
     textureDepth: percent('How deep the texture cuts; 50 by default.'),
+    textureMode: z
+      .enum(TEXTURE_MODES as [string, ...string[]])
+      .optional()
+      .describe('How the texture meets the paint; multiply by default.'),
+    textureInvert: z.boolean().optional().describe('The texture inverted.'),
+    textureBrightness: z
+      .number()
+      .min(-150)
+      .max(150)
+      .optional()
+      .describe('The texture lighter or darker.'),
+    textureContrast: z
+      .number()
+      .min(-50)
+      .max(100)
+      .optional()
+      .describe('The texture’s contrast.'),
+    textureEachTip: z
+      .boolean()
+      .optional()
+      .describe('Cut into each dab as laid (Texture Each Tip).'),
+    textureDepthJitter: percent('Each tip only: how much its depth varies.'),
+    textureMinDepth: percent('Each tip only: the least depth.'),
+    noise: z.boolean().optional().describe('Noise in the tip’s soft edge.'),
     wetEdges: z
       .boolean()
       .optional()
