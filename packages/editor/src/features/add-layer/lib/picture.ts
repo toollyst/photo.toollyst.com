@@ -1,4 +1,4 @@
-import { placePicture } from '@photo/doc';
+import { fillWithPattern, type PatternFill, placePicture } from '@photo/doc';
 import { toast } from '@photo/ui/components/toast';
 
 import {
@@ -30,6 +30,60 @@ export async function placePictureFile(
   file: Blob,
   name: string,
 ): Promise<string | null> {
+  const kept = await keepPicture(file, name);
+  if (!kept) return null;
+  return (
+    usePhotoStore.getState().edit(photo.id, (current, others) =>
+      placePicture(
+        current,
+        {
+          assetId: kept.assetId,
+          picture: kept.picture,
+          frame: layerFrame(current),
+          name: stripExtension(name) || msg('Picture'),
+        },
+        others,
+      ),
+    ) ?? null
+  );
+}
+
+/**
+ * Fills shapes and paths (`ids`; layers by group id fill what is on them)
+ * with a picture file as their pattern, tiled as `fill` says (doc's
+ * `fillWithPattern`): no layer holds it, the photo keeps it as an asset
+ * read from the file again. The steps filled, or null.
+ */
+export async function fillWithPictureFile(
+  photo: Photo,
+  ids: readonly string[],
+  file: Blob,
+  name: string,
+  fill: PatternFill = {},
+): Promise<string[] | null> {
+  const kept = await keepPicture(file, name);
+  if (!kept) return null;
+  return (
+    usePhotoStore
+      .getState()
+      .edit(photo.id, (current) =>
+        fillWithPattern(current, ids, { picture: kept.assetId }, fill),
+      ) ?? null
+  );
+}
+
+/**
+ * A picture file kept as an asset of the photos (its work reads it from
+ * the file again) and its size; null, said in a toast, when it is no
+ * picture the browser can read.
+ */
+async function keepPicture(
+  file: Blob,
+  name: string,
+): Promise<{
+  assetId: string;
+  picture: { width: number; height: number };
+} | null> {
   if (!isSupportedImage(file)) {
     toast.add({
       type: 'warning',
@@ -53,20 +107,7 @@ export async function placePictureFile(
   if (file instanceof File) {
     setAssetOrigin(assetId, { file, part: { kind: 'whole' } });
   }
-  return (
-    usePhotoStore.getState().edit(photo.id, (current, others) =>
-      placePicture(
-        current,
-        {
-          assetId,
-          picture,
-          frame: layerFrame(current),
-          name: stripExtension(name) || msg('Picture'),
-        },
-        others,
-      ),
-    ) ?? null
-  );
+  return { assetId, picture };
 }
 
 /** Asks for a picture file and puts it on the photo (`placePictureFile`). */

@@ -8,6 +8,7 @@ export {
 } from './lib/draw';
 export { addInstance, spraySymbols, symbolismStroke } from './lib/instance';
 export {
+  fillWithPictureFile,
   placePictureFile,
   placePictureFromPicker,
 } from './lib/picture';

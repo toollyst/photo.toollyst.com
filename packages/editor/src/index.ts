@@ -61,6 +61,7 @@ export {
   continuePath,
   drawPath,
   drawShape,
+  fillWithPictureFile,
   paintStroke,
   patchPhotoArea,
   placePictureFile,

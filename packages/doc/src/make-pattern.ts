@@ -124,23 +124,30 @@ const takesPattern = (step: Step) => {
 
 /**
  * Shapes and paths (steps, or what is on layers by group id) filled with
- * the pattern of the layer `art`, tiled as `fill` says (what it leaves out
- * stays as each has it). Locked ones, and the swatch's own artwork, are
- * left. The steps changed.
+ * the pattern of the layer `art`, or of a picture (`{ picture }`, an asset
+ * by id: no layer needed), tiled as `fill` says (what it leaves out stays
+ * as each has it). Locked ones, and the swatch's own artwork, are left.
+ * The steps changed.
  */
 export function fillWithPattern(
   photo: PhotoDocument,
   ids: readonly string[],
-  art: string,
+  art: string | { picture: string },
   fill: PatternFill = {},
 ): Edit<string[]> | null {
-  const exists =
-    !!photo.groups[art] || photo.steps.some((step) => step.id === art);
-  if (!exists) return null;
+  const layer = typeof art === 'string' ? art : null;
+  if (
+    layer !== null &&
+    !photo.groups[layer] &&
+    !photo.steps.some((step) => step.id === layer)
+  )
+    return null;
+  if (typeof art !== 'string' && !art.picture) return null;
   const wanted = new Set(ids);
   const inSwatch = (step: Step) =>
-    step.id === art ||
-    groupSteps(photo, art).some((each) => each.id === step.id);
+    layer !== null &&
+    (step.id === layer ||
+      groupSteps(photo, layer).some((each) => each.id === step.id));
   const targets = photo.steps.filter(
     (step) =>
       (wanted.has(step.id) || (step.groupId && wanted.has(step.groupId))) &&
@@ -152,8 +159,9 @@ export function fillWithPattern(
   const set = new Set(targets.map((step) => step.id));
   const values = {
     fillStyle: 'pattern',
-    fillPattern: 'art',
-    fillPatternArt: art,
+    ...(typeof art === 'string'
+      ? { fillPattern: 'art', fillPatternArt: art }
+      : { fillPattern: 'image', fillPatternImage: art.picture }),
     ...(fill.tile ? { fillPatternTile: fill.tile } : {}),
     ...(fill.offset ? { fillPatternOffset: fill.offset } : {}),
     ...(fill.gapX !== undefined ? { fillPatternGapX: fill.gapX } : {}),

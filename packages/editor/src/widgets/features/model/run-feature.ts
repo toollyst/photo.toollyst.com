@@ -609,7 +609,10 @@ export type FeatureInputs = {
   'attach-to-perspective': Omit<PlanePlacement, 'id'> | { release: true };
   /** Its look kept by name (or a kept one redefined from it), a kept look put on, merged, or no longer followed. */
   /** A swatch of the chosen artwork, or a swatch (`art`) put on the chosen shapes and paths. */
-  'make-pattern': { name?: string } | ({ art: string } & PatternFill);
+  'make-pattern':
+    | { name?: string }
+    | ({ art: string } & PatternFill)
+    | ({ picture: string } & PatternFill);
   'graphic-style':
     | { define: true; id?: string; name?: string }
     | { apply: string; merge?: boolean }
@@ -1158,7 +1161,9 @@ const RUNNERS: Runners = {
     return edit(context.photo.id, (now) =>
       'art' in input
         ? fillWithPattern(now, ids, input.art, input)
-        : makePattern(now, ids, { name: input.name ?? null }),
+        : 'picture' in input
+          ? fillWithPattern(now, ids, { picture: input.picture }, input)
+          : makePattern(now, ids, { name: input.name ?? null }),
     );
   },
   'graphic-style': (context, input) => {

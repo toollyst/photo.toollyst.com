@@ -323,8 +323,8 @@ export const features: Messages = {
   'Chosen photos a slide each, fitted or filling, with words, title slides and fades: a video, or a PDF a page a slide.':
     '고른 사진을 한 장씩 슬라이드로 맞추거나 채우고, 글·제목 슬라이드·페이드를 넣어 비디오나 슬라이드마다 한 쪽인 PDF로 만듭니다.',
   'Make pattern': '패턴 만들기',
-  'A pattern swatch made of the chosen artwork, which stays as it is; or that pattern put on shapes and paths as their fill, tiled as a grid, bricks or hexes.':
-    '고른 아트워크로 패턴 견본을 만듭니다(아트워크는 그대로). 또는 그 패턴을 모양·패스의 칠로 넣고 격자·벽돌·육각형으로 반복합니다.',
+  'A pattern swatch made of the chosen artwork, which stays as it is; or that pattern, or a picture, put on shapes and paths as their fill, tiled as a grid, bricks or hexes.':
+    '고른 아트워크로 패턴 견본을 만듭니다(아트워크는 그대로). 또는 그 패턴이나 그림을 모양·패스의 칠로 넣고 격자·벽돌·육각형으로 반복합니다.',
   'Graphic style': '그래픽 스타일',
   Pencil: '연필',
   'A line drawn by hand, made a path of a few smooth curves; closed when it ends where it began.':

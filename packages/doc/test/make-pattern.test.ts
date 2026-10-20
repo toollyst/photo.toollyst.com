@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   BOARD_TOOL,
+  documentAssets,
   fillWithPattern,
   groupSteps,
   jobsOf,
@@ -99,6 +100,34 @@ describe('fillWithPattern', () => {
     const job = jobsOf(done).find((each) => each.id === square);
     expect(Object.keys(job?.clips ?? {})).toEqual([swatch]);
     expect(job?.clips?.[swatch].some((each) => each.layers.length)).toBe(true);
+  });
+
+  it('fills with a picture, kept with the photo, no layer needed', () => {
+    const { photo, square } = poster();
+    const filled = fillWithPattern(
+      photo,
+      [square],
+      { picture: 'tile-1' },
+      {
+        tile: 'hex-row',
+        size: 8,
+      },
+    );
+    const done = after(photo, filled);
+    expect(done.steps.find((step) => step.id === square)?.values).toMatchObject(
+      {
+        fillStyle: 'pattern',
+        fillPattern: 'image',
+        fillPatternImage: 'tile-1',
+        fillPatternTile: 'hex-row',
+        fillPatternSize: 8,
+      },
+    );
+    // The picture goes with the photo, and no other layer is read.
+    expect(documentAssets(done)).toContain('tile-1');
+    const job = jobsOf(done).find((each) => each.id === square);
+    expect(job?.clips ?? {}).toEqual({});
+    expect(fillWithPattern(photo, [square], { picture: '' })).toBeNull();
   });
 
   it('leaves the swatch’s own artwork, and a missing swatch, alone', () => {
