@@ -1,7 +1,8 @@
 import { prop } from '../schema';
 
 /*
- * Illustrator's radial gradient on a shape or path: where its middle is in
+ * Illustrator's freeform gradient (its points) and radial gradient on a
+ * shape or path. The radial: where its middle is in
  * the box, how far it reaches (a share of the ellipse touching the box's
  * sides) and its focal point (where the first color is, toward the edge),
  * as the gradient annotator drags them.
@@ -9,8 +10,9 @@ import { prop } from '../schema';
 
 type Values = Record<string, unknown>;
 
-/** The values a radial fill adds, in order. */
+/** The values a radial or freeform fill adds, in order. */
 export const RADIAL_FILL_KEYS = [
+  'fillPoints',
   'fillCenterX',
   'fillCenterY',
   'fillRadius',
@@ -47,6 +49,12 @@ export function radialFillProps(
       visible,
     });
   return {
+    fillPoints: prop.colorPoints({
+      label: 'Gradient points',
+      hint: 'A freeform gradient’s colors, each at a place in the box and reaching as far as its spread; between them they blend. None: the fill and the gradient end, corner to corner.',
+      default: [],
+      visible: (values) => shows(values) && values.fillStyle === 'freeform',
+    }),
     fillCenterX: place('Gradient middle across'),
     fillCenterY: place('Gradient middle down'),
     fillRadius: prop.number({

@@ -79,6 +79,12 @@ function paintOf(fill: Fill, ids: SvgIds, attr = 'fill'): Paint {
   // A pattern fill goes in as a picture (its layer is no vector); its color stands in.
   if (fill.type === 'color' || fill.type === 'pattern')
     return { attrs: attrs({ [attr]: fill.color }), defs: '' };
+  // A freeform gradient too: its first color stands in.
+  if (fill.type === 'freeform')
+    return {
+      attrs: attrs({ [attr]: fill.points[0]?.color ?? 'none' }),
+      defs: '',
+    };
   const id = ids.next('gradient');
   const stops = stopsMarkup(fill.stops);
   if (fill.type === 'radial') {

@@ -61,9 +61,10 @@ function drawnOutline(
 
 /** A shape as vectors: the outline the canvas draws, its fill and outline. */
 export const shapeVector: VectorLayer = {
-  // A pattern fill is pixels: the file gets a picture of it.
+  // A pattern or freeform fill is pixels: the file gets a picture of it.
   can: (props, isVector) =>
     props.fillStyle !== 'pattern' &&
+    props.fillStyle !== 'freeform' &&
     brushIsVector(props, isVector ?? (() => false)),
   draw(raw, image, _loaded, art) {
     const props = raw as Props;

@@ -189,6 +189,12 @@ export {
   MIN_DELAY,
 } from './core/frames';
 export {
+  type FreeformPoint,
+  freeformField,
+  MAX_FREEFORM_POINTS,
+  normalizeFreeformPoints,
+} from './core/freeform-gradient';
+export {
   clamp,
   clampPlacement,
   clampRect,

@@ -24,6 +24,7 @@ export const FILL_STYLE_OPTIONS = [
   { value: 'solid', label: 'Color' },
   { value: 'gradient', label: 'Gradient' },
   { value: 'radial', label: 'Radial' },
+  { value: 'freeform', label: 'Freeform' },
   { value: 'pattern', label: 'Pattern' },
 ];
 

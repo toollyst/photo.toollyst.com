@@ -2,6 +2,10 @@ import { normalizeAppearance, type StoredEntry } from '../core/appearance';
 import { type Area, normalizeArea } from '../core/area';
 import { CURVE_CHANNELS, normalizeCurve } from '../core/curve';
 import { type AnimationFrame, normalizeFrames } from '../core/frames';
+import {
+  type FreeformPoint,
+  normalizeFreeformPoints,
+} from '../core/freeform-gradient';
 import { clamp, clampPlacement, clampRect, FULL_RECT } from '../core/geometry';
 import { type ColorMesh, normalizeColorMesh } from '../core/gradient-mesh';
 import { type LivePaintMark, normalizeLivePaints } from '../core/live-paint';
@@ -166,6 +170,12 @@ export type MeshProp = Base<WarpMesh> & { type: 'mesh' };
 export type ColorMeshProp = Base<ColorMesh> & { type: 'colorMesh' };
 
 /**
+ * A freeform gradient's colors (Illustrator's), each at a place in the box
+ * (0–1) reaching out as far as its spread (`FreeformPoint`).
+ */
+export type ColorPointsProp = Base<FreeformPoint[]> & { type: 'colorPoints' };
+
+/**
  * Colors kept at points (`LivePaintMark`, 0–1 of the box), as Live Paint
  * keeps them: each fills the face the point is in, or with `edges`
  * strokes the edge nearest it (with its width).
@@ -288,6 +298,7 @@ export type PropSpec =
   | EffectsProp
   | MeshProp
   | ColorMeshProp
+  | ColorPointsProp
   | PaintsProp
   | PinsProp
   | SymbolsProp
@@ -425,6 +436,10 @@ export const prop = {
   }),
   colorMesh: (spec: Omit<ColorMeshProp, 'type'>): ColorMeshProp => ({
     type: 'colorMesh',
+    ...spec,
+  }),
+  colorPoints: (spec: Omit<ColorPointsProp, 'type'>): ColorPointsProp => ({
+    type: 'colorPoints',
     ...spec,
   }),
   paints: (spec: Omit<PaintsProp, 'type'>): PaintsProp => ({
@@ -598,6 +613,8 @@ export function normalizeValue(spec: PropSpec, value: unknown): unknown {
       return normalizeWarp(value) ?? spec.default;
     case 'colorMesh':
       return normalizeColorMesh(value) ?? spec.default;
+    case 'colorPoints':
+      return normalizeFreeformPoints(value);
     case 'paints':
       return Array.isArray(value)
         ? normalizeLivePaints(value, !!spec.edges)

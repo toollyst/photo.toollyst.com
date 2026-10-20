@@ -1,3 +1,4 @@
+import type { FreeformPoint } from './freeform-gradient';
 import { PATTERNS, type PatternName } from './pattern';
 import {
   type PatternTiling,
@@ -188,6 +189,14 @@ export type Fill =
       fy?: number;
     }
   | {
+      type: 'freeform';
+      /** Colors at places in the box (0–1), blended by nearness (`core/freeform-gradient`). */
+      points: FreeformPoint[];
+      /** The box, centred on 0, 0. */
+      width: number;
+      height: number;
+    }
+  | {
       type: 'pattern';
       name: PatternName;
       /** Where the pattern is, and between. */
@@ -235,6 +244,8 @@ export type FillProps = {
   fillRadius?: number;
   fillFocusX?: number;
   fillFocusY?: number;
+  /** A freeform gradient's colors at places in the box. */
+  fillPoints?: readonly FreeformPoint[];
   /** A pattern fill's: its pattern, background, size (% of `short`) and angle. */
   fillPattern?: string;
   fillPatternBackground?: string;
@@ -297,6 +308,16 @@ export function fillOf(
       stops: gradientStops(props.fill, props.fillStops, props.fillEnd),
       ...gradientLine(w, h, props.fillAngle),
     };
+  }
+  if (props.fillStyle === 'freeform') {
+    const points = props.fillPoints?.length
+      ? [...props.fillPoints]
+      : // None yet: the fill and the gradient end, corner to corner.
+        [
+          { x: 0.2, y: 0.2, color: props.fill, spread: 50 },
+          { x: 0.8, y: 0.8, color: props.fillEnd, spread: 50 },
+        ];
+    return { type: 'freeform', points, width: w, height: h };
   }
   if (props.fillStyle === 'radial') {
     const reach = (props.fillRadius ?? 100) / 100;

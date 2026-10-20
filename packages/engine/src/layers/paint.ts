@@ -1,3 +1,4 @@
+import { freeformField } from '../core/freeform-gradient';
 import type {
   Fill,
   GradientStop,
@@ -46,6 +47,10 @@ export function fillWith(
   rule: CanvasFillRule = 'nonzero',
 ) {
   if (fill.type === 'none') return;
+  if (fill.type === 'freeform') {
+    fillFreeform(ctx, fill, rule);
+    return;
+  }
   ctx.save();
   if (fill.type === 'color') ctx.fillStyle = fill.color;
   else if (fill.type === 'pattern') {
@@ -85,6 +90,38 @@ export function fillWith(
     );
   }
   ctx.fill(rule);
+  ctx.restore();
+}
+
+/** The longest side a freeform gradient is worked out at: smooth enough to stretch. */
+const FREEFORM_SIDE = 256;
+
+/** Fills the current path with a freeform gradient: its colors worked out small, stretched over the box. */
+function fillFreeform(
+  ctx: Ctx,
+  fill: Extract<Fill, { type: 'freeform' }>,
+  rule: CanvasFillRule,
+) {
+  const k = Math.min(1, FREEFORM_SIDE / Math.max(fill.width, fill.height, 1));
+  const width = Math.max(1, Math.round(fill.width * k));
+  const height = Math.max(1, Math.round(fill.height * k));
+  const [canvas, context] = createCanvas(width, height);
+  context.putImageData(
+    new ImageData(freeformField(fill.points, width, height), width, height),
+    0,
+    0,
+  );
+  ctx.save();
+  ctx.clip(rule);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(
+    canvas,
+    -fill.width / 2,
+    -fill.height / 2,
+    fill.width,
+    fill.height,
+  );
   ctx.restore();
 }
 

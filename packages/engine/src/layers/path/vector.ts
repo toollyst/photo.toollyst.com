@@ -22,9 +22,10 @@ const fillRuleOf = (props: Record<string, unknown>) =>
 
 /** A path as vectors: its points in its box, filled when closed. */
 export const pathVector: VectorLayer = {
-  // A pattern fill is pixels: the file gets a picture of it.
+  // A pattern or freeform fill is pixels: the file gets a picture of it.
   can: (props, isVector) =>
     props.fillStyle !== 'pattern' &&
+    props.fillStyle !== 'freeform' &&
     brushIsVector(props, isVector ?? (() => false)),
   draw(raw, image, _loaded, art) {
     const props = raw as Props;

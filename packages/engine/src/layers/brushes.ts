@@ -452,6 +452,7 @@ export function brushIsVector(
 function flatColor(fill: Fill): string | null {
   if (fill.type === 'none') return null;
   if (fill.type === 'color' || fill.type === 'pattern') return fill.color;
+  if (fill.type === 'freeform') return fill.points[0]?.color ?? null;
   const middle = [...fill.stops].sort(
     (a, b) => Math.abs(a.at - 0.5) - Math.abs(b.at - 0.5),
   )[0];

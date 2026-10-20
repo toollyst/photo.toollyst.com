@@ -881,6 +881,10 @@ export const engine: Messages = {
   Triangle: '삼각형',
   'Open arrow': '열린 화살촉',
   Bar: '막대',
+  Freeform: '자유형',
+  'Gradient points': '그라디언트 점',
+  'A freeform gradient’s colors, each at a place in the box and reaching as far as its spread; between them they blend. None: the fill and the gradient end, corner to corner.':
+    '자유형 그라디언트의 색입니다. 색마다 상자 안의 자리에 놓이고 퍼짐만큼 닿으며 사이에서 섞입니다. 없으면 채우기와 그라디언트 끝 색이 모서리에서 모서리로 갑니다.',
   'Gradient middle across': '그라디언트 가운데 가로',
   'Gradient middle down': '그라디언트 가운데 세로',
   'Where the gradient’s middle is, as a share of the box from its left or top.':
