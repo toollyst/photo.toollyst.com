@@ -35,6 +35,7 @@ test('cuts a shape along a line into pieces that move apart, and undo makes it w
     erase: null,
     // Down through the middle.
     knife: [0.3, 0, 0.3, 1],
+    intertwine: null,
   })) as { stepIds: string[]; did: string };
   expect(did).toBe('Knife');
   expect(stepIds).toHaveLength(2);

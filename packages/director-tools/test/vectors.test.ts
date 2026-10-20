@@ -361,6 +361,7 @@ describe('path operations', () => {
         merge: null,
         erase: null,
         knife,
+        intertwine: null,
       });
     // Down through the middle of the square: two pieces where it was.
     const made = await cut([0.25, 0, 0.25, 1]);
@@ -369,6 +370,36 @@ describe('path operations', () => {
     expect(stepOf(window, red)).toBeUndefined();
     // A line beside them cuts nothing.
     await expect(cut([0.9, 0, 0.9, 1])).rejects.toThrow(/cuts none/);
+  });
+
+  test('shape_builder with an intertwine point brings the one under in front there, and back', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const red = await square(call);
+    const blue = await square(call, {
+      fill: '#0000ff',
+      placement: { x: 0.2, y: 0.1, width: 0.3, height: 0.4, rotation: 0 },
+    });
+    const intertwine = (at: number[]) =>
+      call('shape_builder', {
+        photoId: null,
+        ids: [red, blue],
+        merge: null,
+        erase: null,
+        knife: null,
+        intertwine: at,
+      });
+    const made = await intertwine([0.3, 0.3]);
+    expect(made.data).toMatchObject({ changed: true, did: 'Intertwine' });
+    expect(stepOf(window, made.data.stepId)).toMatchObject({
+      toolId: 'layer:instance',
+      values: { of: red, mask: 'path' },
+    });
+    const back = await intertwine([0.3, 0.3]);
+    expect(back.data).toMatchObject({ changed: true, stepId: null });
+    expect(stepOf(window, made.data.stepId)).toBeUndefined();
+    // Where only one draws.
+    await expect(intertwine([0.15, 0.3])).rejects.toThrow(/Fewer than two/);
   });
 });
 

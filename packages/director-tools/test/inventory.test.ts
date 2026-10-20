@@ -400,7 +400,7 @@ const CAPABILITIES: {
   {
     what: 'shape builder: merge and erase regions of overlapping shapes',
     tool: 'shape_builder',
-    names: ['ids', 'merge', 'erase', 'knife'],
+    names: ['ids', 'merge', 'erase', 'knife', 'intertwine'],
   },
   {
     what: 'blend steps between two shapes',

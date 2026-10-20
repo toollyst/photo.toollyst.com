@@ -23,6 +23,7 @@ import {
   type Flow,
   type FlowProblem,
   importSvgLayers,
+  intertwineFlow,
   isFlowProblem,
   isLivePaintStep,
   joinPaths,
@@ -714,7 +715,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'shape_builder',
       title: 'Shape Builder',
       description:
-        'Illustrator’s Shape Builder on two or more filled shapes and paths: they divide where they overlap; each `merge` stroke joins the regions it passes through into one, painted as the first it touches; regions an `erase` point is in go. The rest stay as pieces on the bottom one’s layer. With a `knife` line (Illustrator’s Knife) it cuts each of `ids` along it instead. Returns the pieces’ stepIds.',
+        'Illustrator’s Shape Builder on two or more filled shapes and paths: they divide where they overlap; each `merge` stroke joins the regions it passes through into one, painted as the first it touches; regions an `erase` point is in go. The rest stay as pieces on the bottom one’s layer. With a `knife` line (Illustrator’s Knife) it cuts each of `ids` along it instead. With an `intertwine` point, where two of `ids` cross there the one under shows in front (Intertwine; again there: back). Returns the pieces’ stepIds.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -739,10 +740,32 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
           knife: FlatPoints.min(4)
             .nullable()
             .describe('A line x, y, x, y… in 0–1 to cut along.'),
+          intertwine: FlatPoints.length(2)
+            .nullable()
+            .describe('A point x, y in 0–1 where two cross.'),
         })
         .describe('The shapes, and what to merge and take away.'),
-      run: async ({ photoId, ids, merge, erase, knife }, context) => {
+      run: async (
+        { photoId, ids, merge, erase, knife, intertwine },
+        context,
+      ) => {
         const { photo } = photoOf(deps, context, photoId);
+        if (intertwine) {
+          const [at] = pointsOf(intertwine);
+          const crossed = preparedOr(
+            await intertwineFlow(
+              photo.document,
+              at,
+              deps.ports(context, photo.id),
+              ids,
+            ),
+            () =>
+              'Fewer than two of them draw there: give a point where two shown, unlocked shapes or paths cross.',
+          );
+          return edit(context, photo.id, crossed.make, (_after, made) => ({
+            stepId: made.result,
+          }));
+        }
         if (knife) {
           const cut = preparedOr(
             await knifeFlow(
