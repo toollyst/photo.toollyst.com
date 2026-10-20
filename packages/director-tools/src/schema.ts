@@ -1049,6 +1049,8 @@ export function propInput(spec: PropSpec): z.ZodType | null {
     // a face's points from the model (reshape_face).
     case 'asset':
     case 'landmarks':
+    // What text wraps around comes from the layers above it (Text wrap).
+    case 'wraps':
       return null;
   }
 }

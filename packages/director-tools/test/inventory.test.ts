@@ -29,6 +29,7 @@ import {
   MASK_PROPS,
   PATTERN_FILL_KEYS,
   STYLE_PROPS,
+  WRAP_PROPS,
 } from '@photo/engine';
 import { getTool, layerMenu, layerTools } from '@photo/engine-tools';
 import { describe, expect, test } from 'vitest';
@@ -803,8 +804,9 @@ describe('every engine layer', () => {
       // rasterize and stamp (above). A pixel mask comes from the selection
       // (selection's mask). A face's points come from the face model
       // (reshape_face). A pattern's picture comes from define_pattern.
+      // What text wraps around, from the layers above it (layer's wrap).
       for (const key of left) {
-        if (key === 'maskImage') continue;
+        if (key === 'maskImage' || key === 'wrapAround') continue;
         if (key === 'image' && each.id === 'layer:pattern') continue;
         if (key === 'points' && each.id === 'layer:face') continue;
         expect(getTool(each.id)?.id, `${each.id}.${key}`).toBe('layer:bitmap');
@@ -814,7 +816,7 @@ describe('every engine layer', () => {
       const spec = getLayerSpec(kind);
       if (!spec) continue;
       for (const [key, prop] of Object.entries(layerSchema(spec))) {
-        if (prop.type === 'asset' || prop.type === 'landmarks') continue;
+        if (['asset', 'landmarks', 'wraps'].includes(prop.type)) continue;
         expect(propInput(prop), `${kind}.${key}`).not.toBeNull();
       }
     }
@@ -836,6 +838,7 @@ describe('every engine layer', () => {
       effects: await help('effects'),
       brushes: await help('brushes'),
       patterns: await help('patterns'),
+      wrap: await help('wrap'),
     };
     const EFFECTS = new Set([
       'effects',
@@ -874,7 +877,9 @@ describe('every engine layer', () => {
                   ? 'brushes'
                   : PATTERN_FILL_KEYS.includes(key)
                     ? 'patterns'
-                    : null;
+                    : key in WRAP_PROPS
+                      ? 'wrap'
+                      : null;
     for (const each of layerTools) {
       const said = await help(each.id);
       expect(said, each.id).toContain(`${each.id} — `);
@@ -886,7 +891,9 @@ describe('every engine layer', () => {
               ? 'brush…'
               : topic === 'patterns'
                 ? 'fillPattern…'
-                : `\\b${key}\\b`;
+                : topic === 'wrap'
+                  ? 'textWrap…'
+                  : `\\b${key}\\b`;
           expect(said, `${each.id}.${key}`).toMatch(
             new RegExp(`${named}[^\\n]*help\\("${topic}"\\)`),
           );

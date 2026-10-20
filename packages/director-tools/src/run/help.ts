@@ -18,6 +18,7 @@ import {
   MASK_PROPS,
   PATTERN_FILL_KEYS,
   STYLE_PROPS,
+  WRAP_PROPS,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 import { z } from 'zod';
@@ -129,6 +130,14 @@ const FOLDS: Fold[] = [
     what: 'a pattern fill',
     intro:
       'A shape or closed path filled with a pattern (Illustrator’s pattern swatch): fillStyle "pattern", fill its color, then:',
+  },
+  {
+    topic: 'wrap',
+    keys: Object.keys(WRAP_PROPS),
+    names: 'textWrap…',
+    what: 'text wrap',
+    intro:
+      'Illustrator’s Text Wrap: area text (position "free", fit "wrap") under a layer with textWrap on flows around it, or inside it; photo.layer({ id, action: "wrap" }) turns it on:',
   },
 ];
 
@@ -285,6 +294,9 @@ async function topicHelp(
     case 'patterns':
     case 'pattern-fills':
       return foldHelp(FOLDS[6]);
+    case 'wrap':
+    case 'text-wrap':
+      return foldHelp(FOLDS[7]);
     case 'face':
     case 'faces':
       return `${FACE_WORDS}\nThe face layer's values: help("layer:face").`;

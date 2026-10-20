@@ -128,6 +128,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'change-artboard': 'artboards',
   'remove-artboard': 'artboards',
   'break-instance': 'layer',
+  'text-wrap': 'layer',
   'live-paint-bucket': 'path_ops',
   'live-paint-gaps': 'set_values',
   'expand-live-paint': 'path_ops',

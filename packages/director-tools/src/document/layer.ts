@@ -14,6 +14,7 @@ import {
   putTextOnPath,
   renameGroup,
   setPassThrough,
+  setTextWrap,
   threadText,
   toggleLock,
   toPathFlow,
@@ -43,7 +44,7 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
       name: 'layer',
       title: 'A layer’s menu',
       description:
-        'What a layer’s menu does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer (keeps what is on it) or rename it. to_path: a shape, or Google-font text, into a path that draws the same (its points can then be edited). on_path: text (id) set along the path or shape in `with`, which it takes in (Type on a Path); its pathStart, pathEffect, pathFlip and baselineShift are then set_values. in_shape: text (id) wrapped inside the shape or closed path in `with`, which it takes in (Area Type). thread: text (id) runs on into the box of the layer in `with` (Threaded Text), which it takes in, a text’s words joining the story; unthread: back to one box (its frames are set_values `frames`). merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). break: an instance (layer:instance) into a copy of what it draws, on a layer of its own (Break Link to Symbol). pass_through: the blend modes and adjustments on a layer reach what is under it (Photoshop’s Pass Through for a group); isolate: back to mixing on its own. Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
+        'What a layer’s menu does to one step or group besides hiding, removing and moving: lock or unlock it (a locked one can’t be picked or moved on the canvas), duplicate it (the copy goes right above and is selected), ungroup a layer (keeps what is on it) or rename it. to_path: a shape, or Google-font text, into a path that draws the same (its points can then be edited). on_path: text (id) set along the path or shape in `with`, which it takes in (Type on a Path); its pathStart, pathEffect, pathFlip and baselineShift are then set_values. in_shape: text (id) wrapped inside the shape or closed path in `with`, which it takes in (Area Type). thread: text (id) runs on into the box of the layer in `with` (Threaded Text), which it takes in, a text’s words joining the story; unthread: back to one box (its frames are set_values `frames`). merge: into the layer under it, or with the ids in `with` into one Pixels layer (⌘E); rasterize: text, a shape or a layer into pixels; stamp: everything visible into a new layer on top (id: any). break: an instance (layer:instance) into a copy of what it draws, on a layer of its own (Break Link to Symbol). pass_through: the blend modes and adjustments on a layer reach what is under it (Photoshop’s Pass Through for a group); isolate: back to mixing on its own. wrap: area text under it (a shape, path, picture or text; a layer: what is on it) flows around it (Illustrator’s Text Wrap; its textWrapOffset and textWrapInvert are set_values); unwrap: no more. Returns what changed; a duplicate returns the copy’s id, to_path the path’s, a bake the Pixels step’s.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -68,6 +69,8 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
               'break',
               'pass_through',
               'isolate',
+              'wrap',
+              'unwrap',
             ])
             .describe('What to do.'),
           with: z
@@ -149,6 +152,19 @@ export function layerTools(deps: Editing & WindowPorts): Tool[] {
                 action === 'unthread'
                   ? `${id} is not threaded text.`
                   : `${action} takes text (${id}) and a layer it can use that is not locked (${other}).`,
+              );
+            }
+            return made;
+          });
+        }
+        if (action === 'wrap' || action === 'unwrap') {
+          return edit(context, photoId, (photo) => {
+            const made = setTextWrap(photo, [id, ...(others ?? [])], {
+              on: action === 'wrap',
+            });
+            if (!made && action === 'wrap') {
+              throw new Error(
+                `wrap takes a shape, path, picture or text that is not locked; ${id} is not one, or wraps already.`,
               );
             }
             return made;
