@@ -89,11 +89,12 @@ export const capabilities = (t: Translate) =>
  */
 export const SHOWCASE = [
   'rooftop',
+  'lighthouse-sky',
+  'pixel-peak',
+  'old-portrait',
+  'cathedral-panorama',
   'gallery',
   'badge',
-  'alps',
-  'chart',
-  'headshot',
 ] as const;
 
 /** What the AI may do, as the app lets you choose. */

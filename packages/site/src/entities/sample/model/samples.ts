@@ -1209,4 +1209,332 @@ export const SAMPLES: readonly Sample[] = [
       },
     ],
   },
+  {
+    id: 'pixel-peak',
+    kind: 'design',
+    title: msg('Pixel Peak 3D logo'),
+    request: msg(
+      'A logo for our game studio, Pixel Peak: the name as chunky 3D letters coming at you, orange on deep purple, with a little planet beside it. As an SVG.',
+    ),
+    width: 1080,
+    height: 675,
+    widest: 1.6,
+    steps: [
+      {
+        name: msg('A purple canvas'),
+        say: msg('A 1600 × 1000 canvas in deep purple for the logo to sit on.'),
+        tool: 'new_canvas',
+      },
+      {
+        name: msg('Title: Pixel Peak'),
+        say: msg(
+          "The studio's name in Archivo Black, heavy and wide, in orange, with room on the right for the planet.",
+        ),
+        tool: 'add_layer · text',
+      },
+      {
+        name: msg('Letters into shapes'),
+        say: msg(
+          '3D works on shapes, so I turn the letters into one path that draws them exactly the same.',
+        ),
+        tool: 'layer',
+      },
+      {
+        name: msg('Extruded in 3D'),
+        say: msg(
+          'Now the letters get depth: extruded and turned so they lean out at you, lit almost head on so the faces glow and the sides fall into deep purple.',
+        ),
+        tool: 'set_values',
+      },
+      {
+        name: msg('A half circle, turned into a planet'),
+        say: msg(
+          'For the planet I draw half a circle and revolve it around its straight edge, so it becomes a lit sphere in cyan.',
+        ),
+        tool: 'add_layer · path',
+      },
+      {
+        name: msg('A ring around it'),
+        say: msg(
+          'A thin orange circle around the planet, the start of its ring.',
+        ),
+        tool: 'add_layer · shape',
+      },
+      {
+        name: msg('Outline into a ring shape'),
+        say: msg(
+          "3D needs something filled, so I turn the circle's outline into a filled ring, a band with a hole.",
+        ),
+        tool: 'path_ops',
+      },
+      {
+        name: msg('The ring laid flat in 3D'),
+        say: msg(
+          'Then I tip the ring back in 3D, nearly flat, and tilt it a little, so it circles the planet.',
+        ),
+        tool: 'set_values',
+      },
+      {
+        name: msg('A second ring'),
+        say: msg(
+          'A real ring passes behind the planet, so I make a copy: one goes behind, one stays in front.',
+        ),
+        tool: 'layer',
+      },
+      {
+        name: msg('One ring behind the planet'),
+        say: msg(
+          'The first ring goes under the planet, so its far side disappears behind it.',
+        ),
+        tool: 'move',
+      },
+      {
+        name: msg('Only its near half in front'),
+        say: msg(
+          "The ring in front keeps only its near half, below a line through the planet's middle at the ring's tilt, with a vector mask.",
+        ),
+        tool: 'set_values',
+      },
+      {
+        name: msg('Tagline: Game Studio'),
+        say: msg(
+          'Under the name, GAME STUDIO, small and widely spaced in cream, so the 3D letters stay the star.',
+        ),
+        tool: 'add_layer · text',
+      },
+      {
+        name: msg('Centred as one logo'),
+        say: msg(
+          'Looked at it: the whole logo sits high on the canvas. I move everything together so it sits in the middle, as it was.',
+        ),
+        tool: 'arrange',
+      },
+      {
+        name: msg('Mask follows the ring'),
+        say: msg(
+          "Checked it close up: the front ring's mask stayed where it was, so the whole ring now shows in front. I move the mask's line to the planet's new middle.",
+        ),
+        tool: 'set_values',
+      },
+      {
+        name: msg('Saved as SVG'),
+        say: msg(
+          'Saved as an SVG: the 3D letters, the planet and the back ring come out as vector paths, every lit face its own shape; only the masked front of the ring is a picture.',
+        ),
+        tool: 'export',
+      },
+    ],
+  },
+  {
+    id: 'lighthouse-sky',
+    kind: 'photo',
+    title: msg('Sunset over the lighthouse'),
+    request: msg(
+      'The sky in my lighthouse photo came out flat grey. Give it the purple sunset from my other shot, and make the pier look like it is really in that light.',
+    ),
+    width: 872,
+    height: 1080,
+    widest: 1.25,
+    steps: [
+      {
+        name: msg('Open the lighthouse'),
+        say: msg(
+          'Opening your lighthouse photo: a white tower at the end of a long pier, under a flat, grey sky.',
+        ),
+        tool: 'open_file',
+      },
+      {
+        name: msg('Open the sunset'),
+        say: msg(
+          'Opening your sunset shot too: a sky full of purple clouds with an orange band low down. Its sky is what goes in.',
+        ),
+        tool: 'open_file',
+      },
+      {
+        name: msg('Sky replaced'),
+        say: msg(
+          'Now the swap: the sky model finds the grey sky and the sunset fills it through a live mask, while the pier takes on some of its color.',
+        ),
+        tool: 'replace_sky',
+      },
+      {
+        name: msg('Look: a grey halo'),
+        say: msg(
+          'Looked at it closely: the edge of the sky mask is soft as a fog, so a grey halo hangs around the tower. I make the edge much tighter.',
+        ),
+        tool: 'set_values',
+      },
+      {
+        name: msg('The sky behind the railing'),
+        say: msg(
+          'The model missed the grey sky past the railing on the right, so I add it to the sky mask with the magic wand, which stops at the posts and cables.',
+        ),
+        tool: 'select_area',
+      },
+      {
+        name: msg('Final check'),
+        say: msg(
+          "Checked the whole picture: no halo is left, the sky runs behind the tower and the railing, and the pier and the lighthouse take on the sunset's violet light, so it reads as one evening.",
+        ),
+        tool: 'check',
+      },
+    ],
+  },
+  {
+    id: 'old-portrait',
+    kind: 'photo',
+    title: msg('Old portrait restored'),
+    request: msg(
+      "An old portrait of a little girl, scanned with its card mount and the archive's colour chart. Restore it: just the photo, the dust and specks gone, the grain cleaned up, big enough to print, and the faded contrast back.",
+    ),
+    width: 754,
+    height: 1080,
+    widest: 0.7,
+    steps: [
+      {
+        name: msg('Open the scan'),
+        say: msg(
+          'Opening the scan: the print sits on a dark card, with a colour chart and a label under it.',
+        ),
+        tool: 'open_file',
+      },
+      {
+        name: msg('Just the print'),
+        say: msg(
+          'Cropping to the print itself, just inside its edge, so the card, the chart and the label go.',
+        ),
+        tool: 'add_layer · crop',
+      },
+      {
+        name: msg('Dust and specks'),
+        say: msg(
+          'Looking closely at the wall behind her, there are white dust spots and a few dark specks from the old print. I heal each one from the paper texture around it.',
+        ),
+        tool: 'retouch',
+      },
+      {
+        name: msg('Look: a ring is left'),
+        say: msg(
+          'Compared it closely: the biggest dust spot left a faint ring, and two small marks were still at the top. I go over them again with a wider brush.',
+        ),
+        tool: 'retouch',
+      },
+      {
+        name: msg('Grain cleaned up'),
+        say: msg(
+          "The scan is full of paper grain and JPEG blocks. The denoise model on this computer takes them out, at 75% so a little of the old print's texture stays.",
+        ),
+        tool: 'add_layer · denoise',
+      },
+      {
+        name: msg('Look: specks on her face'),
+        say: msg(
+          'With the grain gone, a few white specks show on her forehead and under her eye, and a dark mark on the wall. I heal them too, with a small brush so her skin keeps its shading.',
+        ),
+        tool: 'retouch',
+      },
+      {
+        name: msg('Four times bigger'),
+        say: msg(
+          'The print is only 521 × 746 px, too small to print. The upscale model on this computer makes it 4× (2084 × 2984 px), drawing real hair, lace and pearls instead of blur.',
+        ),
+        tool: 'add_layer · upscale',
+      },
+      {
+        name: msg('Faded contrast back'),
+        say: msg(
+          'The print has faded to a flat beige: no real black, no clean white. Auto tone measures the picture and sets the blacks, whites and contrast, leaving the white balance alone so the warm sepia stays.',
+        ),
+        tool: 'copy_to_all_photos',
+      },
+      {
+        name: msg('Look: too dark'),
+        say: msg(
+          'Looked at it: Auto counted the pale wall as too bright and pulled the whole print down, so her face went grey and the white dress dull. I ease the exposure back, from -28 to -8.',
+        ),
+        tool: 'set_values',
+      },
+      {
+        name: msg('Hair out of the black'),
+        say: msg(
+          "Her hair is still one solid black. I lift the blacks from -55 to -25, so the strands and the ribbon's shadow come back while the print keeps its depth.",
+        ),
+        tool: 'set_values',
+      },
+      {
+        name: msg('Look: specks in the shadows'),
+        say: msg(
+          'With the contrast back, eight small dark specks stand out on the wall and at the left edge. A last pass of spot healing on its own layer takes them out.',
+        ),
+        tool: 'retouch',
+      },
+      {
+        name: msg('Final check: ready to print'),
+        say: msg(
+          'Checked it as an 8 × 10 inch print: 261 dpi, good enough to print, where the scan alone would have given 65. No specks are left, the contrast is back, and the sepia is still warm.',
+        ),
+        tool: 'check',
+      },
+    ],
+  },
+  {
+    id: 'cathedral-panorama',
+    kind: 'photos',
+    title: msg('Cathedral panorama'),
+    request: msg(
+      "Three overlapping shots of the cathedral in Gatchina, because it didn't fit in one. Stitch them into a single picture of the whole cathedral, from the steps to the crosses on the domes.",
+    ),
+    width: 904,
+    height: 1080,
+    widest: 1.33,
+    steps: [
+      {
+        name: msg('The lower shot'),
+        say: msg(
+          'Opening the first shot: the entrance, the steps and the cars; the domes are cut off at the top.',
+        ),
+        tool: 'open_file',
+      },
+      {
+        name: msg('The middle shot'),
+        say: msg(
+          'The second: the facade and the three green domes, from a step further back.',
+        ),
+        tool: 'open_file',
+      },
+      {
+        name: msg('The top shot'),
+        say: msg('The third: the domes and their crosses against the clouds.'),
+        tool: 'open_file',
+      },
+      {
+        name: msg('Stitched into one'),
+        say: msg(
+          'Stitching the three on the middle shot: the app finds the corners they share, lines them up and blends the seams so the light matches.',
+        ),
+        tool: 'add_layer · panorama',
+      },
+      {
+        name: msg('Look: ragged edges'),
+        say: msg(
+          'Looked at it: the whole cathedral is there, crosses to cars, but the three shots leave empty notches at the edges. I crop to the biggest rectangle all of them fill.',
+        ),
+        tool: 'set_values',
+      },
+      {
+        name: msg('Towers stand straight'),
+        say: msg(
+          'Shot looking up, the towers lean in toward the top. Upright measures the vertical lines and straightens them, zooming just enough that no empty edge shows.',
+        ),
+        tool: 'add_layer · lens-correction',
+      },
+      {
+        name: msg('Final check'),
+        say: msg(
+          'Checked it: one 3870 × 4624 px picture of the whole cathedral, with no seams or empty edges, that prints at 280 dpi on A3.',
+        ),
+        tool: 'check',
+      },
+    ],
+  },
 ];

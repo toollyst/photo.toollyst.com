@@ -673,4 +673,135 @@ export const site: Messages = {
     'AI 앱을 고르고, 할 수 있는 일을 고르세요. 보기만, 변경 제안, 바로 변경 중에서 선택합니다.',
   'AI apps that connect over MCP, through an extension the app installs or a line you paste. They connect to the app on your computer only, with a token made when you pair them, and you can remove one at any time.':
     'MCP로 연결하는 AI 앱입니다. 앱이 설치해 주는 확장이나 붙여넣는 한 줄로 연결합니다. 연결할 때 만든 토큰으로 내 컴퓨터의 앱에만 접속하며, 언제든지 삭제할 수 있습니다.',
+  'Pixel Peak 3D logo': 'Pixel Peak 3D 로고',
+  'A logo for our game studio, Pixel Peak: the name as chunky 3D letters coming at you, orange on deep purple, with a little planet beside it. As an SVG.':
+    '우리 게임 스튜디오 Pixel Peak의 로고를 만들어 주세요. 이름은 앞으로 튀어나오는 두툼한 3D 글자로, 진한 보라 위에 주황색, 옆에는 작은 행성 하나. SVG로 주세요.',
+  'A purple canvas': '보라색 캔버스',
+  'A 1600 × 1000 canvas in deep purple for the logo to sit on.':
+    '로고를 올릴 진한 보라색 1600 × 1000 캔버스를 만듭니다.',
+  'Title: Pixel Peak': '제목: Pixel Peak',
+  "The studio's name in Archivo Black, heavy and wide, in orange, with room on the right for the planet.":
+    '스튜디오 이름을 굵고 넓은 Archivo Black 주황색 글자로 넣고, 오른쪽에 행성 자리를 남깁니다.',
+  'Letters into shapes': '글자를 모양으로',
+  '3D works on shapes, so I turn the letters into one path that draws them exactly the same.':
+    '3D는 모양에 걸리므로, 글자를 똑같이 그려지는 패스 하나로 바꿉니다.',
+  'Extruded in 3D': '3D로 돌출',
+  'Now the letters get depth: extruded and turned so they lean out at you, lit almost head on so the faces glow and the sides fall into deep purple.':
+    '이제 글자에 깊이를 줍니다. 돌출시키고 돌려서 앞으로 기울어져 나오게 하고, 빛을 거의 정면에서 비춰 앞면은 빛나고 옆면은 진한 보라로 가라앉게 합니다.',
+  'A half circle, turned into a planet': '반원을 돌려 만든 행성',
+  'For the planet I draw half a circle and revolve it around its straight edge, so it becomes a lit sphere in cyan.':
+    '행성은 반원을 그리고 곧은 변을 축으로 회전시켜, 빛을 받는 청록색 구로 만듭니다.',
+  'A ring around it': '행성을 두르는 고리',
+  'A thin orange circle around the planet, the start of its ring.':
+    '행성 둘레에 가는 주황색 원을 그려 고리를 시작합니다.',
+  'Outline into a ring shape': '외곽선을 고리 모양으로',
+  "3D needs something filled, so I turn the circle's outline into a filled ring, a band with a hole.":
+    '3D에는 채워진 모양이 필요해서, 원의 외곽선을 가운데가 빈 띠 모양으로 바꿉니다.',
+  'The ring laid flat in 3D': '3D로 눕힌 고리',
+  'Then I tip the ring back in 3D, nearly flat, and tilt it a little, so it circles the planet.':
+    '고리를 3D로 거의 눕히고 조금 기울여 행성을 두르게 합니다.',
+  'A second ring': '두 번째 고리',
+  'A real ring passes behind the planet, so I make a copy: one goes behind, one stays in front.':
+    '진짜 고리는 행성 뒤로도 지나가므로 복제합니다. 하나는 뒤로, 하나는 앞에 둡니다.',
+  'One ring behind the planet': '고리 하나는 행성 뒤로',
+  'The first ring goes under the planet, so its far side disappears behind it.':
+    '첫 번째 고리를 행성 아래로 옮겨, 먼 쪽이 행성 뒤로 숨게 합니다.',
+  'Only its near half in front': '앞 고리는 가까운 반쪽만',
+  "The ring in front keeps only its near half, below a line through the planet's middle at the ring's tilt, with a vector mask.":
+    '앞 고리는 벡터 마스크로, 고리 기울기대로 행성 가운데를 지나는 선 아래의 가까운 반쪽만 남깁니다.',
+  'Tagline: Game Studio': '태그라인: Game Studio',
+  'Under the name, GAME STUDIO, small and widely spaced in cream, so the 3D letters stay the star.':
+    '이름 아래에 GAME STUDIO를 크림색으로 작고 넓게 띄워 넣어, 3D 글자가 주인공으로 남게 합니다.',
+  'Centred as one logo': '로고 전체를 가운데로',
+  'Looked at it: the whole logo sits high on the canvas. I move everything together so it sits in the middle, as it was.':
+    '살펴보니 로고 전체가 캔버스 위쪽에 치우쳐 있습니다. 모양은 그대로 두고 전부 함께 가운데로 옮깁니다.',
+  'Mask follows the ring': '마스크를 고리에 맞춤',
+  "Checked it close up: the front ring's mask stayed where it was, so the whole ring now shows in front. I move the mask's line to the planet's new middle.":
+    '가까이 확인해 보니 앞 고리의 마스크가 제자리에 남아 고리 전체가 앞에 보입니다. 마스크의 선을 행성의 새 가운데로 옮깁니다.',
+  'Saved as SVG': 'SVG로 저장',
+  'Saved as an SVG: the 3D letters, the planet and the back ring come out as vector paths, every lit face its own shape; only the masked front of the ring is a picture.':
+    'SVG로 저장했습니다. 3D 글자, 행성, 뒤 고리는 빛을 받은 면마다 따로인 벡터 패스로 나오고, 마스크를 건 앞 고리만 그림으로 들어갑니다.',
+  'Sunset over the lighthouse': '등대 위의 노을',
+  'The sky in my lighthouse photo came out flat grey. Give it the purple sunset from my other shot, and make the pier look like it is really in that light.':
+    '등대 사진의 하늘이 밋밋한 회색으로 나왔어요. 다른 사진의 보라색 노을 하늘로 바꾸고, 방파제도 정말 그 빛 아래 있는 것처럼 해 주세요.',
+  'Open the lighthouse': '등대 사진 열기',
+  'Opening your lighthouse photo: a white tower at the end of a long pier, under a flat, grey sky.':
+    '등대 사진을 엽니다. 긴 방파제 끝의 하얀 탑이 밋밋한 회색 하늘 아래 서 있습니다.',
+  'Open the sunset': '노을 사진 열기',
+  'Opening your sunset shot too: a sky full of purple clouds with an orange band low down. Its sky is what goes in.':
+    '노을 사진도 엽니다. 보라색 구름이 가득하고 낮은 곳에 주황빛 띠가 있는 하늘입니다. 이 하늘을 넣습니다.',
+  'Sky replaced': '하늘 바꾸기',
+  'Now the swap: the sky model finds the grey sky and the sunset fills it through a live mask, while the pier takes on some of its color.':
+    '이제 바꿉니다. 하늘 모델이 회색 하늘을 찾고, 노을이 살아 있는 마스크로 그 자리를 채우며, 방파제도 그 색을 조금 받습니다.',
+  'Look: a grey halo': '확인: 회색 테두리',
+  'Looked at it closely: the edge of the sky mask is soft as a fog, so a grey halo hangs around the tower. I make the edge much tighter.':
+    '가까이 보니 하늘 마스크의 가장자리가 안개처럼 흐려서 탑 둘레에 회색 테두리가 남아 있습니다. 가장자리를 훨씬 단단하게 좁힙니다.',
+  'The sky behind the railing': '난간 너머 하늘',
+  'The model missed the grey sky past the railing on the right, so I add it to the sky mask with the magic wand, which stops at the posts and cables.':
+    '모델이 오른쪽 난간 너머의 회색 하늘을 놓쳤습니다. 기둥과 줄에서 멈추는 자동 선택으로 그 하늘을 마스크에 더합니다.',
+  'Final check': '마지막 확인',
+  "Checked the whole picture: no halo is left, the sky runs behind the tower and the railing, and the pier and the lighthouse take on the sunset's violet light, so it reads as one evening.":
+    '전체를 확인했습니다. 테두리는 남지 않았고, 하늘은 탑과 난간 뒤로 이어지며, 방파제와 등대도 노을의 보랏빛을 받아 한 저녁의 사진처럼 보입니다.',
+  'Old portrait restored': '오래된 인물 사진 복원',
+  "An old portrait of a little girl, scanned with its card mount and the archive's colour chart. Restore it: just the photo, the dust and specks gone, the grain cleaned up, big enough to print, and the faded contrast back.":
+    '판지 대지와 보관소의 색상표까지 같이 스캔된 어린 소녀의 옛 인물 사진이에요. 사진만 남기고, 먼지와 얼룩을 없애고, 입자를 정리하고, 인쇄할 만큼 크게, 바랜 대비도 되살려 주세요.',
+  'Open the scan': '스캔 열기',
+  'Opening the scan: the print sits on a dark card, with a colour chart and a label under it.':
+    '스캔을 엽니다. 사진이 어두운 판지 위에 붙어 있고, 아래에 색상표와 라벨이 있습니다.',
+  'Just the print': '사진만 남기기',
+  'Cropping to the print itself, just inside its edge, so the card, the chart and the label go.':
+    '사진의 가장자리 바로 안쪽으로 잘라, 판지와 색상표, 라벨을 덜어 냅니다.',
+  'Dust and specks': '먼지와 얼룩',
+  'Looking closely at the wall behind her, there are white dust spots and a few dark specks from the old print. I heal each one from the paper texture around it.':
+    '뒤쪽 벽을 가까이 보니 하얀 먼지 자국과 오래된 인화지의 작은 검은 얼룩이 있습니다. 하나씩 주변 종이 질감으로 복구합니다.',
+  'Look: a ring is left': '확인: 자국이 남음',
+  'Compared it closely: the biggest dust spot left a faint ring, and two small marks were still at the top. I go over them again with a wider brush.':
+    '가까이 비교해 보니 가장 큰 먼지 자리에 옅은 테두리가 남았고, 위쪽에 작은 자국 두 개가 그대로입니다. 더 넓은 브러시로 다시 지웁니다.',
+  'Grain cleaned up': '입자 정리',
+  "The scan is full of paper grain and JPEG blocks. The denoise model on this computer takes them out, at 75% so a little of the old print's texture stays.":
+    '스캔에 종이 입자와 JPEG 깍두기가 가득합니다. 이 컴퓨터의 노이즈 제거 모델로 걷어 내되, 옛 인화지의 질감이 조금 남도록 75%로 겁니다.',
+  'Look: specks on her face': '확인: 얼굴의 티',
+  'With the grain gone, a few white specks show on her forehead and under her eye, and a dark mark on the wall. I heal them too, with a small brush so her skin keeps its shading.':
+    '입자가 사라지니 이마와 눈 아래의 하얀 티, 벽의 검은 자국이 드러납니다. 피부의 음영이 그대로 남도록 작은 브러시로 이것도 복구합니다.',
+  'Four times bigger': '4배로 키우기',
+  'The print is only 521 × 746 px, too small to print. The upscale model on this computer makes it 4× (2084 × 2984 px), drawing real hair, lace and pearls instead of blur.':
+    '사진이 521 × 746 px뿐이라 인쇄하기에는 너무 작습니다. 이 컴퓨터의 업스케일 모델로 4배(2084 × 2984 px)로 키우면서, 흐릿하게 늘리는 대신 머리카락과 레이스, 진주를 실제로 그려 냅니다.',
+  'Faded contrast back': '바랜 대비 되살리기',
+  'The print has faded to a flat beige: no real black, no clean white. Auto tone measures the picture and sets the blacks, whites and contrast, leaving the white balance alone so the warm sepia stays.':
+    '사진이 밋밋한 베이지로 바래서 진짜 검정도, 깨끗한 흰색도 없습니다. 자동 톤이 그림을 재서 검정과 흰색, 대비를 맞추고, 화이트 밸런스는 건드리지 않아 따뜻한 세피아가 남습니다.',
+  'Look: too dark': '확인: 너무 어두움',
+  'Looked at it: Auto counted the pale wall as too bright and pulled the whole print down, so her face went grey and the white dress dull. I ease the exposure back, from -28 to -8.':
+    '살펴보니 자동 톤이 밝은 벽을 너무 밝다고 보고 사진 전체를 끌어내려, 얼굴은 잿빛이 되고 흰 드레스는 칙칙해졌습니다. 노출을 -28에서 -8로 되돌립니다.',
+  'Hair out of the black': '머리카락을 검정에서 꺼내기',
+  "Her hair is still one solid black. I lift the blacks from -55 to -25, so the strands and the ribbon's shadow come back while the print keeps its depth.":
+    '머리카락이 아직 한 덩어리 검정입니다. 검정을 -55에서 -25로 올려, 사진의 깊이는 지키면서 머리 결과 리본의 그림자를 되살립니다.',
+  'Look: specks in the shadows': '확인: 어두워진 티',
+  'With the contrast back, eight small dark specks stand out on the wall and at the left edge. A last pass of spot healing on its own layer takes them out.':
+    '대비가 돌아오자 벽과 왼쪽 가장자리에 작은 검은 티 여덟 개가 도드라집니다. 별도 레이어에서 마지막으로 스팟 복구해 없앱니다.',
+  'Final check: ready to print': '마지막 확인: 인쇄 준비 완료',
+  'Checked it as an 8 × 10 inch print: 261 dpi, good enough to print, where the scan alone would have given 65. No specks are left, the contrast is back, and the sepia is still warm.':
+    '8 × 10인치 인쇄로 확인했습니다. 261 dpi로 인쇄하기에 충분하고, 스캔 그대로였다면 65 dpi였을 겁니다. 티는 남지 않았고, 대비는 돌아왔으며, 세피아는 여전히 따뜻합니다.',
+  'Cathedral panorama': '성당 파노라마',
+  "Three overlapping shots of the cathedral in Gatchina, because it didn't fit in one. Stitch them into a single picture of the whole cathedral, from the steps to the crosses on the domes.":
+    '가치나의 성당이 한 장에 다 들어오지 않아서 겹치게 세 장을 찍었어요. 계단부터 돔 위의 십자가까지, 성당 전체가 한 장에 담기게 이어 주세요.',
+  'The lower shot': '아래쪽 사진',
+  'Opening the first shot: the entrance, the steps and the cars; the domes are cut off at the top.':
+    '첫 번째 사진을 엽니다. 입구와 계단, 자동차가 보이고 돔은 위에서 잘려 있습니다.',
+  'The middle shot': '가운데 사진',
+  'The second: the facade and the three green domes, from a step further back.':
+    '두 번째는 한 걸음 물러서서 찍은 정면과 세 개의 초록 돔입니다.',
+  'The top shot': '위쪽 사진',
+  'The third: the domes and their crosses against the clouds.':
+    '세 번째는 구름을 배경으로 한 돔과 십자가입니다.',
+  'Stitched into one': '한 장으로 잇기',
+  'Stitching the three on the middle shot: the app finds the corners they share, lines them up and blends the seams so the light matches.':
+    '가운데 사진을 기준으로 세 장을 잇습니다. 앱이 서로 겹치는 모서리를 찾아 맞추고, 빛이 맞도록 이음매를 섞습니다.',
+  'Look: ragged edges': '확인: 들쭉날쭉한 가장자리',
+  'Looked at it: the whole cathedral is there, crosses to cars, but the three shots leave empty notches at the edges. I crop to the biggest rectangle all of them fill.':
+    '살펴보니 십자가부터 자동차까지 성당 전체가 담겼지만, 세 장이 가장자리에 빈 홈을 남겼습니다. 사진이 모두 채우는 가장 큰 사각형으로 자릅니다.',
+  'Towers stand straight': '탑을 곧게 세우기',
+  'Shot looking up, the towers lean in toward the top. Upright measures the vertical lines and straightens them, zooming just enough that no empty edge shows.':
+    '올려다보며 찍어서 탑이 위로 갈수록 안쪽으로 기울었습니다. 업라이트가 세로선을 재서 곧게 펴고, 빈 가장자리가 보이지 않을 만큼만 확대합니다.',
+  'Checked it: one 3870 × 4624 px picture of the whole cathedral, with no seams or empty edges, that prints at 280 dpi on A3.':
+    '확인했습니다. 이음매도 빈 가장자리도 없는 성당 전체의 3870 × 4624 px 한 장이고, A3로 280 dpi에 인쇄됩니다.',
 };
