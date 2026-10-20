@@ -347,3 +347,40 @@ test('the exported file carries the title, creator and copyright, never the came
   expect(text).toContain('<rdf:li>trip</rdf:li>');
   expect(file.bytes.includes(Buffer.from('Pixel Test', 'latin1'))).toBe(false);
 });
+
+test('stacks photos taken together, kept after a reload', async ({ page }) => {
+  await start(page);
+  const trip = await openImage(page, await jpegWithExif(page));
+  const burst = await openImage(page, await jpegWithExif(page, 'burst.jpg'));
+  const plain = await openImage(page, photo('plain.png'));
+  await expect.poll(async () => (await found(page, null)).length).toBe(3);
+  const STACKS = { stackId: null, workIds: null, seconds: null };
+  const auto = await call(page, 'stacks', {
+    ...STACKS,
+    action: 'auto',
+    seconds: 5,
+  });
+  // Taken the same second; the plain one says no time.
+  const [stack] = auto.stacks as { stackId: string; workIds: string[] }[];
+  expect(auto.made).toEqual([stack.stackId]);
+  expect([...stack.workIds].sort()).toEqual([trip, burst].sort());
+  await call(page, 'stacks', { ...STACKS, action: 'top', workIds: [burst] });
+
+  await start(page);
+  const kept = await call(page, 'stacks', { ...STACKS, action: 'list' }, 'ask');
+  expect(kept.stacks).toEqual([
+    { stackId: stack.stackId, workIds: [burst, trip] },
+  ]);
+  await call(page, 'stacks', {
+    ...STACKS,
+    action: 'stack',
+    workIds: [plain, trip],
+  });
+  const joined = await call(
+    page,
+    'stacks',
+    { ...STACKS, action: 'list' },
+    'ask',
+  );
+  expect(joined.stacks).toMatchObject([{ workIds: [plain, trip, burst] }]);
+});
