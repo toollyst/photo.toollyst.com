@@ -1,10 +1,15 @@
-import { type Mp4Codec, type Mp4Frame, writeMp4 } from '@photo/engine';
+import {
+  type Mp4Audio,
+  type Mp4Codec,
+  type Mp4Frame,
+  writeMp4,
+} from '@photo/engine';
 
 /*
  * A video made in the browser: each frame drawn on a canvas by the caller,
  * encoded by WebCodecs (H.264, or VP9 where it has no H.264) and written
- * in an MP4 by the engine's `writeMp4`. Lightroom's slideshow and the
- * video timeline both make theirs here.
+ * in an MP4 by the engine's `writeMp4`, with its sound if it has one.
+ * Lightroom's slideshow and the video timeline both make theirs here.
  */
 
 type Codec = { codec: Mp4Codec; config: VideoEncoderConfig };
@@ -54,6 +59,8 @@ export type VideoPlan = {
     index: number,
     context: OffscreenCanvasRenderingContext2D,
   ) => void | Promise<void>;
+  /** Its sound, encoded (`encodeAudio`). */
+  audio?: Mp4Audio;
 };
 
 /** The frames `plan` draws, as an MP4. Throws when the browser can't make it. */
@@ -105,14 +112,17 @@ export async function encodeVideo(plan: VideoPlan): Promise<Blob> {
   await encoder.flush().catch(() => undefined);
   encoder.close();
   if (failed) throw failed;
-  const file = writeMp4({
-    codec: picked.codec,
-    width,
-    height,
-    fps,
-    description,
-    vp9: { profile: 0, level: 50 },
-    frames,
-  });
+  const file = writeMp4(
+    {
+      codec: picked.codec,
+      width,
+      height,
+      fps,
+      description,
+      vp9: { profile: 0, level: 50 },
+      frames,
+    },
+    plan.audio,
+  );
   return new Blob([file], { type: 'video/mp4' });
 }

@@ -17,6 +17,7 @@ import {
 } from '../../../entities/photo';
 import { deviceTitle, hostWords } from '../../../shared/host';
 import { translate } from '../../../shared/i18n';
+import { isAudioFile } from '../../../shared/lib/audio';
 import {
   extensionFor,
   formatDimensions,
@@ -37,6 +38,7 @@ import { documents, photoSources } from '../../../shared/platform';
 import { heicToJpeg } from '../lib/heic';
 import { rawToPng } from '../lib/raw';
 import { isTiff, tiffToPng } from '../lib/tiff';
+import { openAudioFiles } from './open-audio';
 import { isPdfFile, openPdfFiles } from './open-pdf';
 import { isPsdFile, openPsdFiles } from './open-psd';
 import { isSvgFile, openSvgFiles } from './open-svg';
@@ -180,7 +182,9 @@ async function openProjects(files: File[]): Promise<string[]> {
  * among them goes on the photos; a project file (.toollyst) opens as a
  * photo with its layers, an SVG file as a canvas with its drawing as
  * layers, a Photoshop file (.psd) as a canvas with its layers, a PDF as a
- * canvas a page with its drawing as layers. Returns the new photo ids.
+ * canvas a page with its drawing as layers, a video as a canvas with its
+ * clip; a sound goes on the photo shown, on its video timeline. Returns
+ * the new photo ids.
  */
 export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   const all = [...files];
@@ -190,7 +194,8 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   const svgs = all.filter(isSvgFile);
   const psds = all.filter(isPsdFile);
   const pdfs = all.filter(isPdfFile);
-  const videos = all.filter(isVideoFile);
+  const sounds = all.filter(isAudioFile);
+  const videos = all.filter((file) => isVideoFile(file) && !isAudioFile(file));
   const list = all.filter(
     (file) =>
       !isLutFile(file) &&
@@ -199,7 +204,8 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
       !isSvgFile(file) &&
       !isPsdFile(file) &&
       !isPdfFile(file) &&
-      !isVideoFile(file),
+      !isVideoFile(file) &&
+      !isAudioFile(file),
   );
   const opened = [
     ...(await openProjects(projects)),
@@ -211,6 +217,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   if (!list.length) {
     await openLuts(luts);
     await openSwatches(swatchFiles);
+    await openAudioFiles(sounds);
     return opened;
   }
   const supported = list.filter(
@@ -226,7 +233,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
           ? translate('1 file skipped')
           : translate('{count} files skipped', { count: skipped }),
       description: translate(
-        'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, camera RAW, SVG, PSD, PDF or video files.',
+        'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, camera RAW, SVG, PSD, PDF, video or audio files.',
       ),
     });
   }
@@ -314,6 +321,7 @@ export async function openPhotoFiles(files: Iterable<File>): Promise<string[]> {
   if (scaled.length) announceScaled(scaled);
   await openLuts(luts);
   await openSwatches(swatchFiles);
+  await openAudioFiles(sounds);
   return [...opened, ...photos.map((photo) => photo.id)];
 }
 
@@ -371,6 +379,12 @@ const OPENABLE_EXTENSIONS = [
   '.m4v',
   '.mov',
   '.webm',
+  '.mp3',
+  '.wav',
+  '.m4a',
+  '.aac',
+  '.ogg',
+  '.flac',
 ];
 
 /**

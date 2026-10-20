@@ -85,6 +85,14 @@ export const OPENABLE_IMAGE_ACCEPT = [
   '.m4v',
   '.mov',
   '.webm',
+  // Sounds go on the video timeline.
+  'audio/*',
+  '.mp3',
+  '.wav',
+  '.m4a',
+  '.aac',
+  '.ogg',
+  '.flac',
 ].join(',');
 
 const THUMBNAIL_SIZE = 176;

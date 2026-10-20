@@ -55,10 +55,15 @@ export const editorPhoto: Messages = {
   'It is not a .cube file.': '.cube 파일이 아닙니다.',
   '1 file skipped': '파일 1개를 건너뛰었습니다',
   '{count} files skipped': '파일 {count}개를 건너뛰었습니다',
-  'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, camera RAW, SVG, PSD, PDF or video files.':
-    'JPEG, PNG, WebP, AVIF, HEIC, TIFF, 카메라 RAW, SVG, PSD, PDF, 비디오 파일을 여세요.',
+  'Open JPEG, PNG, WebP, AVIF, HEIC, TIFF, camera RAW, SVG, PSD, PDF, video or audio files.':
+    'JPEG, PNG, WebP, AVIF, HEIC, TIFF, 카메라 RAW, SVG, PSD, PDF, 비디오, 오디오 파일을 여세요.',
   'This browser can’t play this video. Try an MP4 or WebM file.':
     '이 브라우저는 이 비디오를 재생할 수 없습니다. MP4나 WebM 파일로 해 보세요.',
+  Audio: '오디오',
+  'Then drop {name} again to put its sound on the video.':
+    '그런 다음 {name} 파일을 다시 놓으면 그 소리가 비디오에 들어갑니다.',
+  'This browser can’t play this sound. Try an MP3, M4A or WAV file.':
+    '이 브라우저는 이 소리를 재생할 수 없습니다. MP3, M4A, WAV 파일로 해 보세요.',
   'Opened the first {count} pages of {name}':
     '{name}의 처음 {count}쪽을 열었습니다',
   'It is not a PDF file, it is locked, or it is damaged. The first PDF needs a connection.':

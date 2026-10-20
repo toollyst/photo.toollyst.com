@@ -1,4 +1,6 @@
 import {
+  AUDIO_TOOL,
+  audioMix,
   momentKey,
   type Timeline,
   timelineOf,
@@ -21,6 +23,12 @@ import {
   layerFrame,
   usePhotoStore,
 } from '../../../entities/photo';
+import {
+  decodeAudio,
+  encodeAudio,
+  type MixedSound,
+  mixAudio,
+} from '../../../shared/lib/audio';
 import { stripExtension } from '../../../shared/lib/format';
 import { encodeVideo } from '../../../shared/lib/video';
 import {
@@ -36,7 +44,8 @@ import { pixelsOf } from './pixels';
  * each video clip showing its frame of then (read by the window, handed to
  * the worker for that moment only), drawn whole by the render worker (once
  * for a stretch where nothing moves), then seen through the view (panned, zoomed, turned, faded to its
- * color) at the video's size, encoded as an MP4 or an animated GIF.
+ * color) at the video's size, encoded as an MP4 (with the sound of its
+ * audio and video layers, mixed as `audioMix` says) or an animated GIF.
  */
 
 /** Video encoders take up to 4096 pixels a side. */
@@ -144,6 +153,43 @@ function momentPainter(
   };
 }
 
+/**
+ * The video's sound: each audio layer's and video layer's, decoded and
+ * mixed, then encoded; none when nothing sounds. A video file without
+ * sound is silent; a sound file that won't decode is an error.
+ */
+async function soundtrack(
+  photo: Parameters<typeof audioMix>[0],
+  duration: number,
+) {
+  const pieces = audioMix(photo);
+  if (!pieces.length) return undefined;
+  const decoded = new Map<string, Promise<AudioBuffer | null>>();
+  const sounds: MixedSound[] = [];
+  for (const piece of pieces) {
+    const isAudio =
+      photo.steps.find((step) => step.id === piece.stepId)?.toolId ===
+      AUDIO_TOOL;
+    let sound = decoded.get(piece.asset);
+    if (!sound) {
+      const blob = assetBlob(piece.asset);
+      sound = blob
+        ? decodeAudio(blob).catch((error) => {
+            if (isAudio) throw error;
+            return null;
+          })
+        : isAudio
+          ? Promise.reject(new Error('A sound of this photo is missing.'))
+          : Promise.resolve(null);
+      decoded.set(piece.asset, sound);
+    }
+    const buffer = await sound;
+    if (buffer) sounds.push({ ...piece, sound: buffer });
+  }
+  if (!sounds.length) return undefined;
+  return encodeAudio(await mixAudio(sounds, duration));
+}
+
 /** The photo's video, full size or its timeline's, as `format` (its own setting by default). */
 export async function timelineFile(
   photoId: string,
@@ -190,8 +236,10 @@ export async function timelineFile(
         name: `${base}.gif`,
       };
     }
+    const audio = await soundtrack(photo, timeline.duration);
     const blob = await encodeVideo({
       ...size,
+      audio,
       fps: timeline.fps,
       quality: timeline.quality,
       count,

@@ -181,6 +181,7 @@ export {
   isPsdFile,
   MAX_CANVAS_SIDE,
   newCanvas,
+  openAudio,
   openNewCanvas,
   openPdfFiles,
   openPhotoFiles,
@@ -313,6 +314,7 @@ export {
   PHOTO_KEYS,
   useKeyLabels,
 } from './shared/keymap';
+export { isAudioFile } from './shared/lib/audio';
 export { useExportRequest } from './shared/lib/export-request';
 export {
   formatBytes,
