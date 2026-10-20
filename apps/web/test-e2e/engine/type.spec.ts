@@ -207,6 +207,28 @@ test('vertical type runs down in columns, right to left', async ({ page }) => {
   expect(upright.width).toBeLessThan(across.height * 1.6);
 });
 
+test('vertical type sets a short number across its column', async ({
+  page,
+}) => {
+  await poster(page);
+  const text = await addLayer(page, 'layer:text', {
+    text: '123',
+    color: '#ffffff',
+    size: 10,
+    position: 'top-right',
+    orientation: 'vertical',
+  });
+  // On their side, the digits run down the column.
+  const down = sizeOf((await inkNow(page)).box);
+  expect(down.height).toBeGreaterThan(down.width * 1.5);
+
+  // Across, the three sit side by side in one em of the column.
+  await setValues(page, text.stepId as string, { acrossDigits: 3 });
+  const across = sizeOf((await inkNow(page)).box);
+  expect(across.height).toBeLessThan(down.height * 0.7);
+  expect(across.width).toBeGreaterThan(across.height * 0.8);
+});
+
 test('warped text bends as a whole and stays text', async ({
   page,
   outlineFonts,
