@@ -84,6 +84,7 @@ export type FileFormat =
   | 'psd'
   | 'gif'
   | 'apng'
+  | 'mp4'
   | 'comps'
   | 'sets'
   | 'slices'
@@ -101,6 +102,7 @@ export const FileFormatInput = z
     'psd',
     'gif',
     'apng',
+    'mp4',
     'comps',
     'sets',
     'slices',
@@ -111,7 +113,7 @@ export const FileFormatInput = z
   ])
   .nullable()
   .describe(
-    'null: the file Download saves. svg, pdf: vectors where possible, else pictures; a file (svg: a ZIP) or page per artboard. project: a .toollyst, layers editable. psd: layered. comps, sets, slices: a ZIP of each. ase: swatches. for color_settings’ press: cmyk TIFF, pdfx PDF/X-4, pdfx1a PDF/X-1a (flat).',
+    'null: the file Download saves. svg, pdf: vectors where possible; a file (svg: a ZIP) or page per artboard. project: a .toollyst. psd: layered. mp4: the video. comps, sets, slices: a ZIP of each. ase: swatches. for color_settings’ press: cmyk TIFF, pdfx PDF/X-4, pdfx1a PDF/X-1a (flat).',
   );
 
 /** How big the finished image is. */

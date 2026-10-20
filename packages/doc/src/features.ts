@@ -782,6 +782,42 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'video-clip',
+    name: 'Video clip',
+    description:
+      'Makes the layer a clip on the video timeline: when it starts and ends, and how it fades in and out.',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+  },
+  {
+    id: 'keyframe',
+    name: 'Keyframe',
+    description:
+      'Keys the layer’s place, scale, turn or opacity at a moment of the video; between keys it goes smoothly, straight or holds.',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+  },
+  {
+    id: 'motion',
+    name: 'Motion',
+    description:
+      'Pans, zooms or turns the layer over its clip, as Photoshop’s motion presets.',
+    on: 'layer',
+    group: 'layer',
+    use: 'bar',
+  },
+  {
+    id: 'pan-and-zoom',
+    name: 'Pan & Zoom',
+    description:
+      'Pans, zooms or turns the whole picture over the video, and fades it from and to a color.',
+    on: 'photo',
+    group: 'export',
+    use: 'bar',
+  },
+  {
     id: 'envelope-distort',
     name: 'Envelope distort',
     description:

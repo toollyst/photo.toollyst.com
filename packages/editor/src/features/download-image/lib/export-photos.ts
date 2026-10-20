@@ -11,6 +11,7 @@ import {
   exportSteps,
   type NameFacts,
   screenRuns,
+  timelineOf,
 } from '@photo/doc';
 import {
   decodeTiff,
@@ -143,11 +144,13 @@ async function filesOf(
   });
   const boards = artboardsOf(photo)?.boards ?? null;
   const screens = !!settings.screens?.length;
-  // Files the photo makes on its own: its PDF, its artboards, its frames.
+  // Files the photo makes on its own: its PDF, its artboards, its frames,
+  // its video.
   if (
     result?.document ||
     (result?.tiles?.length && !(screens && boards)) ||
-    animationOf(photo)
+    animationOf(photo) ||
+    timelineOf(photo)
   ) {
     const file = await exportedFile(photoId);
     const dot = file.name.lastIndexOf('.');

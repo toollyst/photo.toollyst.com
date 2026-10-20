@@ -62,6 +62,18 @@ export const features: Messages = {
   '3D and materials': '3D 및 재질',
   'Makes a shape or path a 3D object: a plane turned in space, extruded or revolved, in perspective, lit by one light; its fill is the material.':
     '도형이나 경로를 3D 물체로 만듭니다: 공간에서 돌린 평면, 돌출이나 회전체, 원근, 빛 하나. 칠이 재질입니다.',
+  'Video clip': '비디오 클립',
+  'Makes the layer a clip on the video timeline: when it starts and ends, and how it fades in and out.':
+    '레이어를 비디오 타임라인의 클립으로 만듭니다: 언제 시작하고 끝나는지, 어떻게 페이드 인·아웃되는지.',
+  Keyframe: '키프레임',
+  'Keys the layer’s place, scale, turn or opacity at a moment of the video; between keys it goes smoothly, straight or holds.':
+    '비디오의 한 순간에 레이어의 위치, 크기, 회전, 불투명도를 키프레임으로 정합니다. 키 사이는 부드럽게, 곧게 가거나 멈춰 있습니다.',
+  Motion: '동작',
+  'Pans, zooms or turns the layer over its clip, as Photoshop’s motion presets.':
+    '포토샵의 동작 사전 설정처럼 클립 동안 레이어를 패닝하거나 확대하거나 돌립니다.',
+  'Pan & Zoom': '패닝 및 확대/축소',
+  'Pans, zooms or turns the whole picture over the video, and fades it from and to a color.':
+    '비디오 동안 그림 전체를 패닝하거나 확대하거나 돌리고, 색에서 페이드 인·아웃합니다.',
   'Sky replacement': '하늘 바꾸기',
   'Another open photo’s sky in place of this one’s: masked to the sky, its edge moved and softened, its brightness and warmth, and the rest lit to match.':
     '열린 다른 사진의 하늘을 이 사진의 하늘 자리에 넣습니다: 하늘에 맞춘 마스크, 가장자리 옮기기·부드럽게, 새 하늘의 밝기·색온도, 나머지를 그 하늘에 맞춘 빛.',

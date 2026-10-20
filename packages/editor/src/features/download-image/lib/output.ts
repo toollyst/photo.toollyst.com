@@ -1,4 +1,4 @@
-import { animationOf } from '@photo/doc';
+import { animationOf, timelineOf } from '@photo/doc';
 import { pdfxFor, renderEngine, withDensity } from '@photo/engine';
 import { outputOf, projectFile, usePhotoStore } from '../../../entities/photo';
 import { extensionFor, stripExtension } from '../../../shared/lib/format';
@@ -14,6 +14,7 @@ import { fileFor, type ImageFormat, type SaveFor } from './save-for';
 import { sliceFiles } from './slices';
 import { swatchFile } from './swatches';
 import { pieceFileName, tileFileName } from './tiles';
+import { timelineFile } from './timeline';
 import { withInfo } from './xmp';
 
 /** A JPEG or PNG saying it is `ppi` pixels an inch; the file as it was otherwise. */
@@ -85,8 +86,9 @@ export async function downloadSvg(photoId: string) {
 }
 
 /**
- * The finished file of a photo, as Download makes it, with its name: the
- * PDF when it makes one, every file of a split output (or of its
+ * The finished file of a photo, as Download makes it, with its name: its
+ * video when it has a timeline (`mp4`, or a `gif` of it), its animation
+ * when it has frames (`gif`, `apng`), the PDF when it makes one, every file of a split output (or of its
  * artboards) as one ZIP, else the image as made for `saveFor`; with
  * `format` `svg`, the SVG Download as SVG makes (a ZIP of one per
  * artboard), with `pdf` the same as a vector PDF (a page the size of the
@@ -112,6 +114,7 @@ export async function exportedFile(
     | 'psd'
     | 'gif'
     | 'apng'
+    | 'mp4'
     | 'comps'
     | 'sets'
     | 'slices'
@@ -130,12 +133,20 @@ export async function exportedFile(
   if (format === 'slices') return sliceFiles(photoId);
   if (format === 'ase') return swatchFile(photoId);
   if (format === 'psd') return psdFile(photoId);
+  if (format === 'mp4') return timelineFile(photoId, 'mp4');
   if (format === 'gif' || format === 'apng') {
+    const photo = usePhotoStore.getState().photos[photoId];
+    // A GIF of the video, when the photo has a timeline and no frames.
+    if (format === 'gif' && photo && !animationOf(photo) && timelineOf(photo)) {
+      return timelineFile(photoId, 'gif');
+    }
     return animationFile(photoId, format);
   }
   const latest = await latestResults(photoId);
   if (!latest) throw new Error('This photo is not open.');
-  // A photo with frames saves its animation, as Photoshop's does.
+  // A photo with a video timeline saves its video, and one with frames its
+  // animation, as Photoshop's does.
+  if (!format && timelineOf(latest.photo)) return timelineFile(photoId);
   if (!format && animationOf(latest.photo)) return animationFile(photoId);
   const base = stripExtension(latest.photo.name);
   if (format === 'cmyk') {

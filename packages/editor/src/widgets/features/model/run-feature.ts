@@ -14,6 +14,7 @@ import {
   addDataSet,
   addGuides,
   addLiquifyStrokes,
+  addMotion,
   addSlice,
   alignSteps,
   applyComp,
@@ -26,6 +27,7 @@ import {
   type ColorChange,
   type CompUses,
   canvasSize,
+  chained,
   changeComp,
   changeCountGroup,
   changeDataSet,
@@ -57,6 +59,7 @@ import {
   layoutGuides,
   liveMaskFromSelection,
   type MeshHighlight,
+  type Motion,
   makeLivePaint,
   makePattern,
   makeWithTopObject,
@@ -101,6 +104,7 @@ import {
   saveComp,
   setColorSettings,
   setGrid,
+  setKey,
   setLivePaintGap,
   setMeasure,
   setPassThrough,
@@ -108,12 +112,14 @@ import {
   setSliceScales,
   setTextWrap,
   setThreeD,
+  setTrack,
   skewSteps,
   slicesFromGuides,
   straightenAlong,
   strokeEdge,
   type ThreeDChange,
   type TraceRequest,
+  type TrackChange,
   threadText,
   transformEach,
   unlinkGraphicStyle,
@@ -128,6 +134,7 @@ import {
   type Envelope,
   type FormValues,
   type Guide,
+  type KeyEase,
   type LivePaintGap,
   layerKindOf,
   normalizeAreaShape,
@@ -139,7 +146,9 @@ import {
   type SnapGrid,
   type Stroke,
   type SymbolismTool,
+  type TrackChannel,
   type Unit,
+  VIEW_TRACK,
   type WarpMesh,
   type WarpStyle,
   warpStyle,
@@ -487,6 +496,18 @@ export type FeatureInputs = {
   'envelope-distort': Envelope | null;
   /** The selected shape's or path's 3D; null takes it off. */
   'three-d': ThreeDChange | null;
+  /** The layer's clip on the video timeline; null takes it off. */
+  'video-clip': TrackChange | null;
+  /** A key on the layer's track at `t` seconds; a null value takes the one there away. */
+  keyframe: {
+    channel: TrackChannel;
+    t: number;
+    value: number | null;
+    ease?: KeyEase;
+  };
+  motion: { motion: Motion; amount?: number };
+  /** The view's fades and keys, and a motion over the whole video. */
+  'pan-and-zoom': TrackChange & { motion?: Motion; amount?: number };
   /** What changes in the selected shape's, path's or text's appearance. */
   appearance: AppearanceChange;
   /** The layer it shows through (a step, or a layer's group id). */
@@ -925,6 +946,23 @@ const RUNNERS: Runners = {
     clipLayers(context.photo.id, [layerOf(context)], by, hide),
   'opacity-mask': (context, { by, hide }) =>
     clipLayers(context.photo.id, [layerOf(context)], by, hide, true),
+  'video-clip': (context, change) =>
+    edit(context.photo.id, (now) => setTrack(now, layerOf(context), change)),
+  keyframe: (context, { channel, ...key }) =>
+    edit(context.photo.id, (now) =>
+      setKey(now, layerOf(context), channel, key),
+    ),
+  motion: (context, { motion, amount }) =>
+    edit(context.photo.id, (now) =>
+      addMotion(now, layerOf(context), motion, amount),
+    ),
+  'pan-and-zoom': (context, { motion, amount, ...change }) =>
+    edit(context.photo.id, (now) =>
+      chained(now, [
+        (at) => setTrack(at, VIEW_TRACK, change),
+        (at) => (motion ? addMotion(at, VIEW_TRACK, motion, amount) : null),
+      ]),
+    ),
   'pass-through': (context, { on }) =>
     edit(context.photo.id, (now) => setPassThrough(now, layerOf(context), on)),
   'release-clip': (context) =>
