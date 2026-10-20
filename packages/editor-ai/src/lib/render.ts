@@ -2,11 +2,13 @@ import type { CheckDeps, RenderDeps } from '@photo/director-tools';
 import {
   bookPhotos,
   downloadBook,
+  downloadGallery,
   downloadPhotos,
   downloadPrint,
   downloadSlideshow,
   exportedFile,
   exportPhotos,
+  galleryPhotos,
   printPhotos,
   proofStep,
   renderDocument,
@@ -191,6 +193,27 @@ export const bookPhotosForAgent: RenderDeps['bookPhotos'] = async (
     data: await base64Of(made.blob),
     bytes: made.blob.size,
     pages: made.pages,
+  };
+};
+
+/** Photos made into a web gallery, as Web makes it, for an agent; saved for the person too with `save`. */
+export const galleryPhotosForAgent: RenderDeps['galleryPhotos'] = async (
+  _context,
+  photoIds,
+  settings,
+  save,
+) => {
+  const made = save
+    ? await downloadGallery(photoIds, settings)
+    : await galleryPhotos(photoIds, settings);
+  if (!made) throw new Error('The web gallery could not be made.');
+  return {
+    name: made.name,
+    mimeType: 'application/zip',
+    data: await base64Of(made.blob),
+    bytes: made.blob.size,
+    photos: made.photos,
+    files: made.files,
   };
 };
 

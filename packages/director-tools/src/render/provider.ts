@@ -21,6 +21,7 @@ import { type BookDeps, bookTools } from './book-photos';
 import { type ExportDeps, exportTools } from './export-photos';
 import { type PrintDeps, printTools } from './print-photos';
 import { type SlideshowDeps, slideshowTools } from './slideshow-photos';
+import { type WebGalleryDeps, webGalleryTools } from './web-gallery';
 
 /** A rendered photo, as an image the model can read. */
 export type RenderedPhoto = {
@@ -35,7 +36,8 @@ export type RenderDeps = PhotoAccess &
   ExportDeps &
   PrintDeps &
   SlideshowDeps &
-  BookDeps & {
+  BookDeps &
+  WebGalleryDeps & {
     /**
      * Renders a photo's document (with what is proposed) with the window's
      * render worker, its longer side at most `longestSide` pixels.
@@ -315,5 +317,6 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
     ...printTools(deps),
     ...slideshowTools(deps),
     ...bookTools(deps),
+    ...webGalleryTools(deps),
   ],
 });

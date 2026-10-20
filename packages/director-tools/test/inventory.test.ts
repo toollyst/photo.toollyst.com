@@ -593,6 +593,19 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Lightroom’s Web: a site of thumbnails and a page a photo, captions, colours',
+    tool: 'web_gallery',
+    names: [
+      'grid',
+      '"aspect"',
+      'columns',
+      'thumb',
+      'large',
+      'caption',
+      '"serif"',
+    ],
+  },
+  {
     what: 'Lightroom’s Slideshow: slides fitted or filling, words, titles, a backdrop, a video or a PDF',
     tool: 'slideshow_photos',
     names: [

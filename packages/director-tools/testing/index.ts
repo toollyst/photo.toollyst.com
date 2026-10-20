@@ -33,6 +33,7 @@ import {
   settle,
   slideshowLength,
   slideshowSlides,
+  type WebGallerySettings,
 } from '@photo/doc';
 import type { AreaJob, Person, TraceJob, TraceSettings } from '@photo/engine';
 import {
@@ -150,6 +151,12 @@ export type MemoryWindow = DocumentDeps &
       settings: BookSettings;
       save: boolean;
     }[];
+    /** Every web gallery, in order. */
+    galleriesWith: {
+      photoIds: string[];
+      settings: WebGallerySettings;
+      save: boolean;
+    }[];
     /** Every slideshow, in order. */
     slideshowsWith: {
       photoIds: string[];
@@ -226,6 +233,7 @@ export function createMemoryWindow(
     printedWith: [],
     slideshowsWith: [],
     booksWith: [],
+    galleriesWith: [],
     presets: [],
     baked: [],
     areas: [],
@@ -654,6 +662,19 @@ export function createMemoryWindow(
         data: 'AAAA',
         bytes: 3,
         pages,
+      };
+    },
+    async galleryPhotos(_context, photoIds, settings, save) {
+      window.galleriesWith.push({ photoIds, settings, save });
+      // The pages, then a large picture and a thumbnail a photo.
+      const photos = photoIds.length;
+      return {
+        name: 'Web gallery.zip',
+        mimeType: 'application/zip',
+        data: 'UEsDBA==',
+        bytes: 4,
+        photos,
+        files: photos * 3 + 2,
       };
     },
     async slideshowPhotos(_context, photoIds, settings, save) {

@@ -49,6 +49,7 @@ export {
   type RenderedPhoto,
 } from './render/provider';
 export type { SlideshowDeps } from './render/slideshow-photos';
+export type { WebGalleryDeps } from './render/web-gallery';
 export {
   createRunProvider,
   type RunDeps,

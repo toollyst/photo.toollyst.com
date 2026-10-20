@@ -201,6 +201,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   print: 'print_photos',
   slideshow: 'slideshow_photos',
   book: 'book_photos',
+  'web-gallery': 'web_gallery',
   'graphic-style': 'swatches',
   'make-pattern': 'swatches',
   pencil: 'paint',
