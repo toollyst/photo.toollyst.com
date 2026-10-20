@@ -89,6 +89,7 @@ export type FileFormat =
   | 'slices'
   | 'ase'
   | 'cmyk'
+  | 'pdfx'
   | null;
 
 export const FileFormatInput = z
@@ -104,10 +105,11 @@ export const FileFormatInput = z
     'slices',
     'ase',
     'cmyk',
+    'pdfx',
   ])
   .nullable()
   .describe(
-    'null: the file Download saves. svg, pdf: vectors where possible, else pictures; a file (svg: a ZIP) or page per artboard. project: a .toollyst, layers editable. psd: layered. comps, sets, slices: a ZIP of each. ase: swatches. cmyk: a TIFF for color_settings.',
+    'null: the file Download saves. svg, pdf: vectors where possible, else pictures; a file (svg: a ZIP) or page per artboard. project: a .toollyst, layers editable. psd: layered. comps, sets, slices: a ZIP of each. ase: swatches. cmyk: a TIFF, pdfx: PDF/X-4, for color_settings.',
   );
 
 /** How big the finished image is. */
@@ -295,7 +297,7 @@ export const createRenderProvider = (deps: RenderDeps): Provider => ({
       name: 'export',
       title: 'Get the finished file',
       description:
-        'The finished file as Download saves it (an image in the format its export settings chose, JPEG when none; its PDF; a ZIP when split or with artboards), or as SVG or the project. Not what is still proposed. Returns an embedded resource, with name, type and size.',
+        'The finished file as Download saves it (in its export settings’ format, JPEG when none; a ZIP when split or with artboards), or in another format. Not what is still proposed. Returns an embedded resource, with name, type and size.',
       scope: 'render',
       readOnly: true,
       input: z
