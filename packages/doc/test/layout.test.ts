@@ -312,3 +312,39 @@ describe('overlaps of turned boxes', () => {
     ).toHaveLength(1);
   });
 });
+
+describe('text on a path', () => {
+  const frame = { width: 1000, height: 1000 };
+  // Eight letters round a circle, each a small square: a badge's ring.
+  const ring: LayoutItem = {
+    id: 'ring',
+    box: box(0.15, 0.15, 0.7, 0.7),
+    text: {
+      overflow: 0,
+      broken: false,
+      cells: Array.from({ length: 8 }, (_, i) => {
+        const x = 0.5 + 0.3 * Math.cos((i * Math.PI) / 4);
+        const y = 0.5 + 0.3 * Math.sin((i * Math.PI) / 4);
+        return [
+          [x - 0.03, y - 0.03],
+          [x + 0.03, y - 0.03],
+          [x + 0.03, y + 0.03],
+          [x - 0.03, y + 0.03],
+        ];
+      }),
+    },
+  };
+  const overlaps = (items: LayoutItem[]) =>
+    layoutFindings(items, frame).filter(
+      (finding) => finding.issue === 'overlap',
+    );
+  it('covers its letters, not the middle of the ring', () => {
+    expect(
+      overlaps([{ id: 'mark', box: box(0.35, 0.35, 0.3, 0.3) }, ring]),
+    ).toEqual([]);
+    // A bar across two of its eight letters does cover them.
+    expect(
+      overlaps([ring, { id: 'bar', box: box(0.1, 0.45, 0.8, 0.1) }]),
+    ).toEqual([{ issue: 'overlap', ids: ['ring', 'bar'], share: 25 }]);
+  });
+});

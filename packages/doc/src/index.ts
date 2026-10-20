@@ -404,6 +404,7 @@ export {
   type PictureAspect,
   type PlacedItem,
   placedItems,
+  type TextFit,
 } from './layout';
 // Lightroom's library: stars, flags, labels, keywords, a file's metadata,
 // finding photos and collections; snapshots; syncing chosen settings.

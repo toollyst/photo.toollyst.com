@@ -280,11 +280,14 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
                   under,
                   turnedBounds(item.box, frame),
                   color,
-                  // Only under its letters' box, turned as drawn.
-                  placementOutline(item.box, frame, 1).map(([x, y]) => [
-                    x / frame.width,
-                    y / frame.height,
-                  ]),
+                  // Only under its letters: their box, turned as drawn, or
+                  // each letter on a path.
+                  item.text?.cells ?? [
+                    placementOutline(item.box, frame, 1).map(([x, y]) => [
+                      x / frame.width,
+                      y / frame.height,
+                    ]),
+                  ],
                 )?.low;
             if (measured === undefined) continue;
             // An outline of another color keeps text apart from anything.

@@ -75,6 +75,39 @@ export function drawnPlacement(
     : box;
 }
 
+type Point = [number, number];
+
+/**
+ * Where a point of the frame (pixels) a step draws at shows, through the
+ * layers that move what is on them (smart objects), the innermost first.
+ * None when nothing moves it.
+ */
+function shownMaps(
+  photo: PhotoDocument,
+  step: Step,
+  frame: Size,
+): ((point: Point) => Point)[] {
+  const board = getTool(BOARD_TOOL);
+  if (!board) return [];
+  return groupChain(photo.groups, step.groupId).flatMap((id) => {
+    // A layer's own transform is its box already.
+    if (step.toolId === BOARD_TOOL && step.groupId === id) return [];
+    const own = ownStepOf(photo, id);
+    if (!own) return [];
+    const { placement, source } = valuesOf(board, own);
+    const area = source as Rect;
+    if (!movesPicture(placement as Placement, area)) return [];
+    const map = pictureMap(placement as Placement, frame);
+    return [
+      ([x, y]: Point): Point =>
+        map(
+          (x / frame.width - area.x) / area.width,
+          (y / frame.height - area.y) / area.height,
+        ),
+    ];
+  });
+}
+
 /**
  * A box on layers that move what is on them (smart objects), where it
  * shows: its corners through each one's transform, the innermost first,
@@ -87,33 +120,14 @@ function shownBox(
   box: Placement,
   frame: Size,
 ): Placement {
-  const board = getTool(BOARD_TOOL);
-  if (!board) return box;
-  const maps = groupChain(photo.groups, step.groupId).flatMap((id) => {
-    // A layer's own transform is its box already.
-    if (step.toolId === BOARD_TOOL && step.groupId === id) return [];
-    const own = ownStepOf(photo, id);
-    if (!own) return [];
-    const { placement, source } = valuesOf(board, own);
-    const area = source as Rect;
-    if (!movesPicture(placement as Placement, area)) return [];
-    const map = pictureMap(placement as Placement, frame);
-    return [
-      ([x, y]: [number, number]): [number, number] =>
-        map(
-          (x / frame.width - area.x) / area.width,
-          (y / frame.height - area.y) / area.height,
-        ),
-    ];
-  });
+  const maps = shownMaps(photo, step, frame);
   if (!maps.length) return box;
   const [topLeft, topRight, bottomRight, bottomLeft] = placementOutline(
     box,
     frame,
     1,
   ).map((point) => maps.reduce((at, map) => map(at), point));
-  const span = (a: [number, number], b: [number, number]) =>
-    Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const span = (a: Point, b: Point) => Math.hypot(b[0] - a[0], b[1] - a[1]);
   const width = (span(topLeft, topRight) + span(bottomLeft, bottomRight)) / 2;
   const height = (span(topLeft, bottomLeft) + span(topRight, bottomRight)) / 2;
   const across = (side: 0 | 1) =>
@@ -143,12 +157,21 @@ export type PlacedItem = {
    */
   box: Placement;
   /** Text: the share of its box its lines run past the bottom (0 when they fit), and whether a word broke. */
-  text?: {
-    overflow: number;
-    broken: boolean;
-    hidden?: number;
-    overset?: number;
-  };
+  text?: TextFit;
+};
+
+/**
+ * How text fits: the share of its box its lines run past the bottom (0
+ * when they fit), whether a word broke, letters left past its path's end
+ * or its frames; on a path, each letter's corners in 0–1 of the canvas
+ * (`cells`: a ring of letters covers its ring, not the middle of its box).
+ */
+export type TextFit = {
+  overflow: number;
+  broken: boolean;
+  hidden?: number;
+  overset?: number;
+  cells?: Point[][];
 };
 
 /**
@@ -186,6 +209,13 @@ export function placedItems(
     // Text on a path takes up where its letters are, not its path's box.
     const box = onPath?.box ?? drawn;
     const overset = oversetText(layer.props, frame) ?? 0;
+    const maps = onPath?.cells.length ? shownMaps(photo, step, frame) : [];
+    const cells = onPath?.cells.map((cell) =>
+      cell.map((point): Point => {
+        const [x, y] = maps.reduce((at, map) => map(at), point);
+        return [x / frame.width, y / frame.height];
+      }),
+    );
     return [
       {
         step,
@@ -196,6 +226,7 @@ export function placedItems(
           broken: fit?.broken ?? false,
           ...(hidden ? { hidden } : {}),
           ...(overset ? { overset } : {}),
+          ...(cells?.length ? { cells } : {}),
         },
       },
     ];
@@ -207,12 +238,7 @@ export type LayoutItem = {
   id: string;
   box: Placement;
   /** Text, with how far it runs past its box (a share of the box's height). */
-  text?: {
-    overflow: number;
-    broken: boolean;
-    hidden?: number;
-    overset?: number;
-  };
+  text?: TextFit;
 };
 
 /** What looks wrong about a layout. Shares and gaps are whole percents. */
@@ -271,12 +297,19 @@ const meet = (a: Bounds, b: Bounds): Bounds => ({
 
 const percent = (share: number) => Math.round(share * 100);
 
-type Point = [number, number];
-
-/** An item's outline in pixels as drawn: its corners, turned and slanted (text running past its box, taller). */
-function outlineOf({ box, text }: LayoutItem, frame: Size): Point[] {
+/**
+ * What an item covers in pixels as drawn, as convex pieces: its box's
+ * corners, turned and slanted (text running past its box, taller); text
+ * on a path, each letter's.
+ */
+function outlinesOf({ box, text }: LayoutItem, frame: Size): Point[][] {
+  if (text?.cells?.length) {
+    return text.cells.map((cell) =>
+      cell.map(([x, y]): Point => [x * frame.width, y * frame.height]),
+    );
+  }
   const drawn = { ...box, height: box.height * (1 + (text?.overflow ?? 0)) };
-  return placementOutline(drawn, frame, 1);
+  return [placementOutline(drawn, frame, 1)];
 }
 
 /** A polygon's area, signed by which way it winds. */
@@ -443,15 +476,22 @@ export function layoutFindings(
     }
   });
   // Overlaps by the shapes drawn: turned and slanted boxes (a line of a
-  // label in perspective) cover only what they cover.
-  const outlines = items.map((item) => outlineOf(item, frame));
-  const areas = outlines.map(polygonArea);
+  // label in perspective), letters on a path, cover only what they cover.
+  const outlines = items.map((item) => outlinesOf(item, frame));
+  const areas = outlines.map((pieces) =>
+    pieces.reduce((sum, piece) => sum + polygonArea(piece), 0),
+  );
   for (let i = 0; i < items.length; i += 1) {
     for (let j = i + 1; j < items.length; j += 1) {
       const a = items[i];
       const b = items[j];
       if (!areaOf(meet(bounds[i], bounds[j]))) continue;
-      const common = polygonArea(clipConvex(outlines[i], outlines[j]));
+      let common = 0;
+      for (const piece of outlines[i]) {
+        for (const other of outlines[j]) {
+          common += polygonArea(clipConvex(piece, other));
+        }
+      }
       if (!common) continue;
       const smaller = Math.min(areas[i], areas[j]);
       const share = smaller > 0 ? common / smaller : 0;

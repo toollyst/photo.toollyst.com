@@ -69,10 +69,30 @@ describe('measuring pixels', () => {
     // its upright box reaching onto the white.
     expect(
       contrastUnder(picture, { x: 0, y: 0, width: 0.8, height: 1 }, white, [
-        [0, 0],
-        [0.45, 0],
-        [0.3, 1],
-        [0, 1],
+        [
+          [0, 0],
+          [0.45, 0],
+          [0.3, 1],
+          [0, 1],
+        ],
+      ]),
+    ).toEqual({ low: 21, median: 21 });
+    // Letters on a path: only under each one, not the middle of their box
+    // (white there).
+    expect(
+      contrastUnder(picture, { x: 0, y: 0, width: 1, height: 1 }, white, [
+        [
+          [0, 0],
+          [0.1, 0],
+          [0.1, 0.2],
+          [0, 0.2],
+        ],
+        [
+          [0.2, 0.8],
+          [0.3, 0.8],
+          [0.3, 1],
+          [0.2, 1],
+        ],
       ]),
     ).toEqual({ low: 21, median: 21 });
   });

@@ -111,15 +111,15 @@ function insidePolygon(
 
 /**
  * How text of `color` reads on the pixels in `rect` (0–1 of the picture),
- * only those inside `within` (its turned outline, 0–1) when given: the
- * contrast ratio most of it gets (only a tenth is lower) and the median.
- * Null when no visible pixel is there.
+ * only those inside one of `within` (its turned outline, or its letters'
+ * on a path, 0–1) when given: the contrast ratio most of it gets (only a
+ * tenth is lower) and the median. Null when no visible pixel is there.
  */
 export function contrastUnder(
   pixels: Pixels,
   rect: Rect,
   color: [number, number, number],
-  within?: readonly [number, number][],
+  within?: readonly (readonly [number, number][])[],
 ): { low: number; median: number } | null {
   const { width, height, data } = pixels;
   const left = Math.max(0, Math.floor(rect.x * width));
@@ -134,7 +134,9 @@ export function contrastUnder(
       if (data[i + 3] < 128) continue;
       if (
         within &&
-        !insidePolygon(within, (x + 0.5) / width, (y + 0.5) / height)
+        !within.some((polygon) =>
+          insidePolygon(polygon, (x + 0.5) / width, (y + 0.5) / height),
+        )
       ) {
         continue;
       }

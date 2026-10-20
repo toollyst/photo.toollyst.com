@@ -1041,21 +1041,80 @@ let measuring: OffscreenCanvasRenderingContext2D | null | undefined;
 
 /**
  * How text on a path comes out in `image`, as the worker draws it: how
- * many letters run past the path's end and are left out. Null when the
- * text is not on a path or can't be measured here.
+ * many letters run past the path's end and are left out, the box round
+ * the letters, and each piece's em as four corners in `image`'s pixels
+ * (`cells`: a ring of letters covers its ring, not its middle). Null when
+ * the text is not on a path or can't be measured here.
  */
 export function pathTextFit(
   props: Props,
   image: Size,
-): { hidden: number; box: Placement | null } | null {
+): {
+  hidden: number;
+  box: Placement | null;
+  cells: [number, number][][];
+} | null {
   if (!isOnPath(props) || typeof OffscreenCanvas === 'undefined') return null;
   measuring ??= new OffscreenCanvas(1, 1).getContext('2d');
   if (!measuring) return null;
   const measure = contextMeasurer(measuring, props as Style);
   const plan = planText(props, image, measure);
   if (!plan) return null;
-  const bounds = piecesBounds(plan, measure);
-  return { hidden: plan.hidden, box: bounds && boundsBox(plan, bounds, image) };
+  const cells = piecesCells(plan, measure);
+  const bounds = cellsBounds(cells);
+  const cos = Math.cos(plan.angle);
+  const sin = Math.sin(plan.angle);
+  return {
+    hidden: plan.hidden,
+    box: bounds && boundsBox(plan, bounds, image),
+    cells: cells.map((cell) =>
+      cell.map(([x, y]): [number, number] => [
+        plan.cx + x * cos - y * sin,
+        plan.cy + x * sin + y * cos,
+      ]),
+    ),
+  };
+}
+
+/**
+ * Each letter drawn in pieces as the four corners of its em, from its
+ * baseline up by the measured ascent and down to the size, in the plan's
+ * units around (cx, cy), unturned.
+ */
+function piecesCells(plan: TextPlan, measure: Measurer): [number, number][][] {
+  return (plan.pieces ?? []).map(({ text, x, y, m, s }) => {
+    const style = s === undefined ? undefined : plan.styles?.[s];
+    const px = style?.px ?? plan.px;
+    const measures = (style && measure.styled?.(style.props)) || measure;
+    const width = measures(px).measureText(text).width;
+    const up = measures.baseline?.(px) ?? px * 0.8;
+    const corner = (u: number, v: number): [number, number] => [
+      x + m[0] * u + m[2] * v,
+      y + m[1] * u + m[3] * v,
+    ];
+    return [
+      corner(0, -up),
+      corner(width, -up),
+      corner(width, px - up),
+      corner(0, px - up),
+    ];
+  });
+}
+
+/** The upright box round corners; null when there are none. */
+function cellsBounds(cells: [number, number][][]): Rect | null {
+  const points = cells.flat();
+  if (!points.length) return null;
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  const left = Math.min(...xs);
+  const top = Math.min(...ys);
+  return {
+    x: left,
+    y: top,
+    width: Math.max(...xs) - left,
+    height: Math.max(...ys) - top,
+  };
 }
 
 /**
@@ -1063,32 +1122,8 @@ export function pathTextFit(
  * from its baseline up by the measured ascent and down to the size, in
  * the plan's units around (cx, cy), unturned. Null when none is drawn.
  */
-export function piecesBounds(plan: TextPlan, measure: Measurer): Rect | null {
-  let left = Infinity;
-  let top = Infinity;
-  let right = -Infinity;
-  let bottom = -Infinity;
-  for (const { text, x, y, m, s } of plan.pieces ?? []) {
-    const style = s === undefined ? undefined : plan.styles?.[s];
-    const px = style?.px ?? plan.px;
-    const measures = (style && measure.styled?.(style.props)) || measure;
-    const width = measures(px).measureText(text).width;
-    const up = measures.baseline?.(px) ?? px * 0.8;
-    for (const u of [0, width]) {
-      for (const v of [-up, px - up]) {
-        const cornerX = x + m[0] * u + m[2] * v;
-        const cornerY = y + m[1] * u + m[3] * v;
-        left = Math.min(left, cornerX);
-        right = Math.max(right, cornerX);
-        top = Math.min(top, cornerY);
-        bottom = Math.max(bottom, cornerY);
-      }
-    }
-  }
-  return left <= right
-    ? { x: left, y: top, width: right - left, height: bottom - top }
-    : null;
-}
+export const piecesBounds = (plan: TextPlan, measure: Measurer): Rect | null =>
+  cellsBounds(piecesCells(plan, measure));
 
 /** `bounds` in a plan's units as a box on the image, turned as the plan is. */
 function boundsBox(plan: TextPlan, bounds: Rect, image: Size): Placement {
