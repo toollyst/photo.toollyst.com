@@ -888,6 +888,15 @@ export function propInput(spec: PropSpec): z.ZodType | null {
               .min(0)
               .max(100)
               .describe('How far it reaches, 0–100.'),
+            line: z
+              .number()
+              .int()
+              .min(0)
+              .max(31)
+              .optional()
+              .describe(
+                'Lines mode: points of the same number join, in order; left out, a point.',
+              ),
           }),
         )
         .max(MAX_FREEFORM_POINTS)
