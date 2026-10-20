@@ -434,7 +434,6 @@ export function threeDArtId(values: Values): string | null {
   const id = values.threeDArt;
   return values.threeD &&
     values.threeD !== 'none' &&
-    values.threeD !== 'revolve' &&
     typeof id === 'string' &&
     id
     ? id

@@ -317,13 +317,40 @@ describe('3D front, for mapped artwork', () => {
     expect(front.drawn).toEqual(drawn.loops);
   });
 
-  it('has none when its front faces away, or when it revolves', () => {
+  it('has none when its front faces away', () => {
     expect(threeDScene(SQUARE, SIZE, { ...FLAT, rotateY: 150 }).front).toBe(
       null,
     );
-    expect(threeDScene(SQUARE, SIZE, { ...FLAT, kind: 'revolve' }).front).toBe(
-      null,
+  });
+
+  it('wraps a revolve’s side, as a label round a bottle: where it faces the eye, pinched at its edges', () => {
+    // A square round its left edge (x −50): a cylinder 100 round, 100 tall.
+    const { front } = threeDScene(SQUARE, SIZE, { ...FLAT, kind: 'revolve' });
+    if (!front) throw new Error('no side');
+    // Unrolled: round it at its widest, by along the profile (top, side, bottom).
+    const [box] = front.flat;
+    expect(box[2].x).toBeCloseTo(2 * Math.PI * 100);
+    expect(box[2].y).toBeCloseTo(300);
+    // Artwork goes where it faces the eye: the side's middle, nearest.
+    const center = front.center ?? { x: 0, y: 0 };
+    expect(center.x).toBeCloseTo((Math.PI / 2) * 100, 0);
+    expect(center.y).toBeCloseTo(150);
+    const middle = front.map(center.x, center.y);
+    expect(middle.x).toBeCloseTo(-50, 0);
+    expect(middle.y).toBeCloseTo(0);
+    // A quarter round, the edge seen.
+    expect(front.map(center.x + (Math.PI / 2) * 100, 150).x).toBeCloseTo(
+      -150,
+      0,
     );
+    // Further round is behind: pinched onto that edge, never past it.
+    const behind = front.map(center.x + Math.PI * 100, 150);
+    expect(behind.x).toBeGreaterThanOrEqual(-150.01);
+    expect(behind.x).toBeLessThan(-149);
+    // What faces the eye spans the cylinder across.
+    const xs = front.drawn.flat().map((p) => p.x);
+    expect(Math.min(...xs)).toBeCloseTo(-150, 0);
+    expect(Math.max(...xs)).toBeCloseTo(50, 0);
   });
 
   it('lifts a point on an inflated front as high as it puffs', () => {

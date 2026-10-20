@@ -2316,10 +2316,10 @@ export const engine: Messages = {
   'Bevel both sides': '양쪽 경사',
   'Cuts its back edge in too.': '뒤 가장자리도 깎습니다.',
   'Mapped artwork': '입힌 아트워크',
-  'The stepId or layer id of the layer laid on its front, as Illustrator’s Map Art; change that layer and the front follows.':
-    '일러스트레이터의 아트 매핑처럼 앞면에 입힐 레이어의 stepId나 레이어 id입니다. 그 레이어를 고치면 앞면도 따라 바뀝니다.',
-  'Its size, as a share of what fits on the front.':
-    '앞면에 맞는 크기에 대한 비율입니다.',
+  'The stepId or layer id of the layer laid on its front (a revolve: round its side, as a label), as Illustrator’s Map Art; change that layer and the front follows.':
+    '일러스트레이터의 아트 매핑처럼 앞면(회전체는 라벨처럼 옆면 둘레)에 입힐 레이어의 stepId나 레이어 id입니다. 그 레이어를 고치면 앞면도 따라 바뀝니다.',
+  'Its size, as a share of what fits on the front (a revolve: on its side, unrolled).':
+    '앞면(회전체는 펼친 옆면)에 맞는 크기에 대한 비율입니다.',
   'Artwork across': '아트워크 가로 위치',
   'Artwork down': '아트워크 세로 위치',
   'Its back’s size, as a share of its front: the sides narrow to it.':

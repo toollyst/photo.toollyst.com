@@ -32,7 +32,6 @@ const inflated = (values: Values) => values.threeD === 'inflate';
 const deep = (values: Values) => extruded(values) || inflated(values);
 const mapped = (values: Values) =>
   on(values) &&
-  values.threeD !== 'revolve' &&
   typeof values.threeDArt === 'string' &&
   values.threeDArt !== '';
 const beveled = (values: Values) =>
@@ -162,14 +161,14 @@ export const threeDProps = () => ({
   }),
   threeDArt: prop.text({
     label: 'Mapped artwork',
-    hint: 'The stepId or layer id of the layer laid on its front, as Illustrator’s Map Art; change that layer and the front follows.',
+    hint: 'The stepId or layer id of the layer laid on its front (a revolve: round its side, as a label), as Illustrator’s Map Art; change that layer and the front follows.',
     default: '',
     maxLength: 64,
     visible: () => false,
   }),
   threeDArtScale: prop.number({
     label: 'Artwork size',
-    hint: 'Its size, as a share of what fits on the front.',
+    hint: 'Its size, as a share of what fits on the front (a revolve: on its side, unrolled).',
     default: 100,
     min: 1,
     max: 400,
@@ -385,8 +384,12 @@ function mappedArt(
   const scale =
     Math.min(width / aw, height / ah) * (num('threeDArtScale', 100) / 100);
   if (!(scale > 0)) return [];
-  const cx = left + width / 2 + (num('threeDArtX', 0) / 100) * width;
-  const cy = top + height / 2 + (num('threeDArtY', 0) / 100) * height;
+  const middle = front.center ?? {
+    x: left + width / 2,
+    y: top + height / 2,
+  };
+  const cx = middle.x + (num('threeDArtX', 0) / 100) * width;
+  const cy = middle.y + (num('threeDArtY', 0) / 100) * height;
   const map = (u: number, v: number) =>
     front.map(cx + (u - 0.5) * aw * scale, cy + v * ah * scale);
   const clip = traceLoops(front.drawn);

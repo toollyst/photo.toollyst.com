@@ -439,7 +439,194 @@ export type ThreeDFront = {
   flat: XY[][];
   /** The front's loops as drawn on the picture (even-odd). */
   drawn: XY[][];
+  /** Where artwork goes by default, flat: the middle of `flat` when not said. */
+  center?: XY;
 };
+
+/** The longest stretch of a revolve's profile off its axis: the side artwork wraps round. */
+function sideRun(
+  loops: { points: XY[]; closed: boolean }[],
+  axis: number,
+): XY[] | null {
+  let best: XY[] | null = null;
+  let bestLength = 0;
+  const lengthOf = (points: XY[]) =>
+    points.reduce(
+      (sum, p, i) =>
+        i ? sum + Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y) : 0,
+      0,
+    );
+  for (const { points, closed } of loops) {
+    const onAxis = (p: XY) => Math.abs(p.x - axis) < 1e-3;
+    const off = (a: XY, b: XY) => !(onAxis(a) && onAxis(b));
+    let ring = closed ? [...points, points[0]] : points;
+    if (closed) {
+      // Start just past a stretch on the axis, so the side is one run.
+      const k = points.findIndex(
+        (p, i) => !off(p, points[(i + 1) % points.length]),
+      );
+      if (k >= 0) {
+        const start = (k + 1) % points.length;
+        ring = [...points.slice(start), ...points.slice(0, start + 1)];
+      }
+    }
+    let run: XY[] = [];
+    const finish = () => {
+      const length = lengthOf(run);
+      if (run.length > 1 && length > bestLength) {
+        best = run;
+        bestLength = length;
+      }
+      run = [];
+    };
+    for (let i = 0; i + 1 < ring.length; i++) {
+      if (off(ring[i], ring[i + 1])) {
+        if (!run.length) run.push(ring[i]);
+        run.push(ring[i + 1]);
+      } else finish();
+    }
+    finish();
+  }
+  return best;
+}
+
+/**
+ * A revolve's side as the surface artwork maps on (Illustrator's Map Art
+ * on a bottle's label): flat, it is unrolled, round it (at its widest) by
+ * along the profile. Artwork goes by default where it faces the eye, and
+ * is cut to what faces it: a point of artwork round the back is pinched
+ * onto the edge seen, so none shows through. Null when none of it faces
+ * the eye.
+ */
+function revolveFront(
+  run: XY[],
+  axis: number,
+  sweep: number,
+  place: (p: Vec) => XY,
+  facing: (p: Vec, normal: Vec) => number,
+): ThreeDFront | null {
+  const at = [0];
+  for (let i = 1; i < run.length; i++) {
+    at.push(
+      at[i - 1] + Math.hypot(run[i].x - run[i - 1].x, run[i].y - run[i - 1].y),
+    );
+  }
+  const length = at[at.length - 1];
+  const radius = Math.max(...run.map((p) => Math.abs(p.x - axis)));
+  if (!(length > 0) || !(radius > 0)) return null;
+  const meanY = run.reduce((sum, p) => sum + p.y, 0) / run.length;
+  // The profile at `s` along it: its point and its outward normal (r, y).
+  const along = (s: number) => {
+    const t = Math.max(0, Math.min(length, s));
+    let i = 1;
+    while (i < run.length - 1 && at[i] < t) i++;
+    const [a, b] = [run[i - 1], run[i]];
+    const k = at[i] > at[i - 1] ? (t - at[i - 1]) / (at[i] - at[i - 1]) : 0;
+    const p = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+    const d = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    let [nr, ny] = [(b.y - a.y) / d, -(b.x - a.x) / d];
+    const side = Math.sign(p.x - axis) || 1;
+    // Outward: away from the axis, or (a flat top or bottom) from the middle.
+    if (Math.abs(nr) < 1e-6 ? ny * (p.y - meanY) < 0 : nr * side < 0) {
+      [nr, ny] = [-nr, -ny];
+    }
+    return { p, nr, ny };
+  };
+  const point3 = (angle: number, p: XY): Vec => {
+    const r = p.x - axis;
+    return [axis + r * Math.cos(angle), p.y, r * Math.sin(angle)];
+  };
+  const normal3 = (angle: number, nr: number, ny: number): Vec => [
+    nr * Math.cos(angle),
+    ny,
+    nr * Math.sin(angle),
+  ];
+  const facingAt = (angle: number, s: number) => {
+    const { p, nr, ny } = along(s);
+    return facing(point3(angle, p), normal3(angle, nr, ny));
+  };
+  // Where the side faces the eye most, halfway along it.
+  const scan = Math.max(8, Math.ceil(sweep / RAD));
+  let middle = 0;
+  let most = Number.NEGATIVE_INFINITY;
+  for (let i = 0; i <= scan; i++) {
+    const angle = (i / scan) * sweep;
+    const value = facingAt(angle, length / 2);
+    if (value > most) [most, middle] = [value, angle];
+  }
+  if (!(most > 0)) return null;
+  // Row by row along the profile: the stretch round it that faces the eye.
+  const ROWS = 24;
+  const step = sweep / scan;
+  const rows = Array.from({ length: ROWS + 1 }, (_, k) => {
+    const s = (k / ROWS) * length;
+    if (facingAt(middle, s) <= 0) return null;
+    let [a, b] = [middle, middle];
+    while (a - step >= 0 && facingAt(a - step, s) > 0) a -= step;
+    while (b + step <= sweep && facingAt(b + step, s) > 0) b += step;
+    return { s, a, b };
+  });
+  let [low, high] = [ROWS / 2, ROWS / 2];
+  if (!rows[low]) return null;
+  while (low > 0 && rows[low - 1]) low--;
+  while (high < ROWS && rows[high + 1]) high++;
+  const seen = rows.slice(low, high + 1) as {
+    s: number;
+    a: number;
+    b: number;
+  }[];
+  const [first, last] = [seen[0].s, seen[seen.length - 1].s];
+  const bounds = (s: number) => {
+    const t = Math.max(first, Math.min(last, s));
+    const k = Math.min(
+      seen.length - 1,
+      Math.max(
+        0,
+        Math.floor(((t - first) / (last - first || 1)) * (seen.length - 1)),
+      ),
+    );
+    const [r0, r1] = [seen[k], seen[Math.min(seen.length - 1, k + 1)]];
+    const f = r1.s > r0.s ? (t - r0.s) / (r1.s - r0.s) : 0;
+    return {
+      s: t,
+      a: r0.a + (r1.a - r0.a) * f,
+      b: r0.b + (r1.b - r0.b) * f,
+    };
+  };
+  const onSide = (angle: number, s: number) => place(point3(angle, along(s).p));
+  const map = (x: number, y: number) => {
+    const { s, a, b } = bounds(y);
+    return onSide(Math.max(a, Math.min(b, x / radius)), s);
+  };
+  // What faces the eye, as drawn: across the top, down one edge, back, up.
+  const EDGE = 24;
+  const drawn: XY[] = [];
+  const across = (row: { s: number; a: number; b: number }, back: boolean) => {
+    for (let i = 0; i <= EDGE; i++) {
+      const k = back ? EDGE - i : i;
+      drawn.push(onSide(row.a + ((row.b - row.a) * k) / EDGE, row.s));
+    }
+  };
+  across(seen[0], false);
+  for (const row of seen.slice(1, -1)) drawn.push(onSide(row.b, row.s));
+  across(seen[seen.length - 1], true);
+  for (const row of seen.slice(1, -1).reverse())
+    drawn.push(onSide(row.a, row.s));
+  const width = sweep * radius;
+  return {
+    map,
+    flat: [
+      [
+        { x: 0, y: 0 },
+        { x: width, y: 0 },
+        { x: width, y: length },
+        { x: 0, y: length },
+      ],
+    ],
+    drawn: [drawn],
+    center: { x: middle * radius, y: length / 2 },
+  };
+}
 
 /**
  * The faces of `path` (closed outlines fill; a revolve takes open ones too)
@@ -463,6 +650,8 @@ export function threeDScene(
   const loops = outlineLoops(path);
   // Its front as a surface: flat loops and how high each point stands.
   let surface: { flat: XY[][]; z: (p: XY) => number } | null = null;
+  // A revolve's side, artwork wraps round: its profile off the axis.
+  let side: { run: XY[]; axis: number; sweep: number } | null = null;
   // Each face: its loops (a cap has its holes).
   const solids: Vec[][][] = [];
   // A cap's side (+1 front, −1 back) by its face; sides have none.
@@ -470,6 +659,8 @@ export function threeDScene(
   if (settings.kind === 'revolve') {
     const axis = -size.width / 2 + settings.offset;
     const sweep = Math.max(1, Math.min(360, settings.revolve));
+    const run = sideRun(loops, axis);
+    if (run) side = { run, axis, sweep: sweep * RAD };
     const steps = Math.max(3, Math.round((sweep / 360) * 48));
     for (const { points, closed } of loops) {
       const profile = closed ? [...points, points[0]] : points;
@@ -652,6 +843,22 @@ export function threeDScene(
   // Farthest first: a painter's order (caps first or last, as they face).
   faces.sort((a, b) => (a.depth === b.depth ? 0 : a.depth - b.depth));
   const shown = faces.map(({ depth: _, ...face }) => face);
+  if (side) {
+    const toEye = (p: Vec): Vec =>
+      eye ? [-p[0], -p[1], eye - p[2]] : [0, 0, 1];
+    const front = revolveFront(
+      side.run,
+      side.axis,
+      side.sweep,
+      (p) => project(turn(p)),
+      (p, normal) => {
+        const turned = turn(p);
+        const view = unit(toEye(turned));
+        return dot(turn(normal), view);
+      },
+    );
+    return { faces: shown, front };
+  }
   // The front faces the eye: a plane either way, the rest on their front.
   const showsFront = settings.kind === 'plane' || facesEye(1);
   if (!surface || !showsFront || !surface.flat.length) {
