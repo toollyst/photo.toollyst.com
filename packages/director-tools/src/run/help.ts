@@ -17,6 +17,7 @@ import {
   getLayerSpec,
   MASK_PROPS,
   PATTERN_FILL_KEYS,
+  RADIAL_FILL_KEYS,
   STYLE_PROPS,
   WRAP_PROPS,
 } from '@photo/engine';
@@ -140,6 +141,14 @@ const FOLDS: Fold[] = [
     what: 'text wrap',
     intro:
       'Illustrator’s Text Wrap: area text (position "free", fit "wrap") under a layer with textWrap on flows around it, or inside it; photo.layer({ id, action: "wrap" }) turns it on:',
+  },
+  {
+    topic: 'radial',
+    keys: [...RADIAL_FILL_KEYS],
+    names: 'fillCenter…, fillRadius, fillFocus…',
+    what: 'radial fill',
+    intro:
+      'A shape’s or closed path’s radial gradient (fillStyle "radial", from fill out to fillEnd), as Illustrator’s gradient annotator moves it:',
   },
 ];
 
@@ -299,6 +308,10 @@ async function topicHelp(
     case 'wrap':
     case 'text-wrap':
       return foldHelp(FOLDS[7]);
+    case 'radial':
+    case 'radial-fill':
+    case 'gradients':
+      return foldHelp(FOLDS[8]);
     case 'face':
     case 'faces':
       return `${FACE_WORDS}\nThe face layer's values: help("layer:face").`;

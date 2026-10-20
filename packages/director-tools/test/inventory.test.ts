@@ -28,6 +28,7 @@ import {
   layerSpecs,
   MASK_PROPS,
   PATTERN_FILL_KEYS,
+  RADIAL_FILL_KEYS,
   STYLE_PROPS,
   WRAP_PROPS,
 } from '@photo/engine';
@@ -945,6 +946,7 @@ describe('every engine layer', () => {
       effects: await help('effects'),
       brushes: await help('brushes'),
       patterns: await help('patterns'),
+      radial: await help('radial'),
       wrap: await help('wrap'),
     };
     const EFFECTS = new Set([
@@ -986,9 +988,11 @@ describe('every engine layer', () => {
                   ? 'brushes'
                   : PATTERN_FILL_KEYS.includes(key)
                     ? 'patterns'
-                    : key in WRAP_PROPS
-                      ? 'wrap'
-                      : null;
+                    : (RADIAL_FILL_KEYS as readonly string[]).includes(key)
+                      ? 'radial'
+                      : key in WRAP_PROPS
+                        ? 'wrap'
+                        : null;
     for (const each of layerTools) {
       const said = await help(each.id);
       expect(said, each.id).toContain(`${each.id} — `);
@@ -1002,7 +1006,9 @@ describe('every engine layer', () => {
                 ? 'fillPattern…'
                 : topic === 'wrap'
                   ? 'textWrap…'
-                  : `\\b${key}\\b`;
+                  : topic === 'radial'
+                    ? 'fillCenter…'
+                    : `\\b${key}\\b`;
           expect(said, `${each.id}.${key}`).toMatch(
             new RegExp(`${named}[^\\n]*help\\("${topic}"\\)`),
           );
