@@ -10,6 +10,7 @@ import {
   ARTBOARD_GAP,
   addArtboard,
   editArtboard,
+  expandCanvas,
   type PhotoDocument,
   removeArtboard,
   resizeCanvas,
@@ -157,21 +158,34 @@ export function artboardTools(deps: Editing): Tool[] {
           color: Color.describe(
             'The new space: #rrggbb or "transparent"; null for white, or as the last canvas size had it.',
           ),
+          fill: z
+            .enum(['texture', 'model'])
+            .nullable()
+            .describe(
+              'Fill the new space from the picture (Content-Aware Crop; "model" is the erase model, as Generative Expand) on a content-aware fill layer; null for color.',
+            ),
         })
         .describe('Which photo, and the canvas’s new size.'),
-      run: async ({ photoId, width, height, anchor, color }, context) => {
+      run: async ({ photoId, width, height, anchor, color, fill }, context) => {
         const { photo } = photoOf(deps, context, photoId);
         const { frame } = photo;
         return edit(
           context,
           photo.id,
-          (document) =>
-            resizeCanvas(document, frame, {
-              width,
-              height,
-              ...(anchor ? { anchor } : {}),
-              ...(color ? { color } : {}),
-            }),
+          (document, others) =>
+            fill
+              ? expandCanvas(
+                  document,
+                  frame,
+                  { width, height, ...(anchor ? { anchor } : {}), fill },
+                  others,
+                )
+              : resizeCanvas(document, frame, {
+                  width,
+                  height,
+                  ...(anchor ? { anchor } : {}),
+                  ...(color ? { color } : {}),
+                }),
           (after) => pagesOf(after, frame),
           { unchanged: 'Nothing changed: the canvas already is that size.' },
         );

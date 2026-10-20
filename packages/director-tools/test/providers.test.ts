@@ -975,6 +975,7 @@ describe('photos as documents', () => {
       height: 400,
       anchor: 'bottom',
       color: null,
+      fill: null,
     });
     expect(sized.data.canvas).toEqual({ width: 1050, height: 400 });
     // The pages moved down with the picture.
@@ -984,6 +985,19 @@ describe('photos as documents', () => {
     const photo = (await call('get_photo', { photoId: null, detail: null }))
       .data;
     expect(photo.artboards).toHaveLength(3);
+    // Content-aware: the new space filled from the picture, one more layer.
+    const expanded = await call('canvas_size', {
+      photoId: null,
+      width: 1200,
+      height: 400,
+      anchor: null,
+      color: null,
+      fill: 'texture',
+    });
+    expect(expanded.data.canvas).toEqual({ width: 1200, height: 400 });
+    expect(
+      (expanded.data.added as { toolId: string }[]).map((each) => each.toolId),
+    ).toContain('layer:inpaint');
   });
 });
 

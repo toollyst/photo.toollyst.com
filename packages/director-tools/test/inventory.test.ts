@@ -731,7 +731,7 @@ const CAPABILITIES: {
   {
     what: 'the canvas’s size, what is on it kept in place',
     tool: 'canvas_size',
-    names: ['width', 'height', 'anchor', 'color', '"top-left"'],
+    names: ['width', 'height', 'anchor', 'color', 'fill', '"texture"'],
   },
   {
     what: 'open a picture brought along',

@@ -179,6 +179,7 @@ test('canvas size grows the canvas around the picture, layers kept in place', as
     height: 100,
     anchor: 'right',
     color: '#ffffff',
+    fill: null,
   });
   expect(sized.canvas).toEqual({ width: 400, height: 100 });
   const file = await exported(page);
