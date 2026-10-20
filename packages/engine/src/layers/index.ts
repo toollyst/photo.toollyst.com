@@ -92,6 +92,7 @@ import { findLayerSpecsWith } from './text/wrap';
 import { threshold } from './threshold/spec';
 import { tone } from './tone/spec';
 import { transform } from './transform/spec';
+import { trim } from './trim/spec';
 import { upscale } from './upscale/spec';
 import { vignette } from './vignette/spec';
 
@@ -102,6 +103,7 @@ import { vignette } from './vignette/spec';
  */
 export const layerSpecs = {
   crop,
+  trim,
   'content-aware-scale': contentAwareScale,
   transform,
   resize,

@@ -208,15 +208,6 @@ export {
   normalizeColorMesh,
 } from './core/gradient-mesh';
 export { parseTable } from './core/graph-data';
-export {
-  type AreaMeasure,
-  areaMeasure,
-  type GrayValues,
-  type LineMeasure,
-  levelTurn,
-  lineMeasure,
-  type MeasurePoint,
-} from './core/measure';
 export { stableStringify } from './core/hash';
 export {
   edgeAt,
@@ -243,6 +234,15 @@ export {
   parseCube,
   resampleLut,
 } from './core/lut';
+export {
+  type AreaMeasure,
+  areaMeasure,
+  type GrayValues,
+  type LineMeasure,
+  levelTurn,
+  lineMeasure,
+  type MeasurePoint,
+} from './core/measure';
 export {
   type ColorStop,
   colorAt,
@@ -445,6 +445,12 @@ export {
   type TextVars,
   type Translate,
 } from './core/translate';
+export {
+  type TrimBox,
+  type TrimBy,
+  type TrimSides,
+  trimBox,
+} from './core/trim';
 export type {
   Artboard,
   Brush,

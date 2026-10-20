@@ -1804,6 +1804,13 @@ export const engine: Messages = {
     '원근은 곧은 선을 곧게 지켜 몇 장을 이을 때 좋습니다. 원통형은 넓게 돌려 찍은 사진의 끝이 늘어나지 않게 감쌉니다. 위치 변경은 사진을 옮기기만 합니다. 자동은 너무 넓지 않으면 원근을 고릅니다.',
   'Finding where the photos meet…': '사진이 만나는 곳을 찾는 중…',
   'Stitching…': '잇는 중…',
+  Trim: '재단',
+  'Cuts away the edges that are clear, or all one color, as Photoshop’s Trim does.':
+    '투명하거나 한 색인 가장자리를 잘라 냅니다(포토샵의 재단).',
+  'Based on': '기준',
+  'Transparent pixels': '투명 픽셀',
+  'Top left pixel color': '왼쪽 위 픽셀 색상',
+  'Bottom right pixel color': '오른쪽 아래 픽셀 색상',
   'Perspective crop': '원근 자르기',
   'Crops to four corners and makes them a straight rectangle: a sign, a page or a painting shot from the side, as seen face on.':
     '네 모서리로 자르고 곧은 사각형으로 폅니다: 옆에서 찍은 간판·종이·그림을 정면에서 본 것처럼 만듭니다.',

@@ -92,6 +92,7 @@ import { renderText } from './text/render';
 import { renderThreshold } from './threshold/render';
 import { renderTone } from './tone/render';
 import { renderTransform } from './transform/render';
+import { renderTrim } from './trim/render';
 import { renderUpscale } from './upscale/render';
 import { renderVignette } from './vignette/render';
 
@@ -100,6 +101,7 @@ export const renderers: {
   [K in LayerKind]: LayerRenderer<(typeof layerSpecs)[K]['props']>;
 } = {
   crop: renderCrop,
+  trim: renderTrim,
   'content-aware-scale': renderContentAwareScale,
   transform: renderTransform,
   resize: renderResize,
