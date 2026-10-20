@@ -3,7 +3,7 @@ import {
   expectNoCutText,
   expectNoHorizontalOverflow,
   test,
-} from './fixtures';
+} from '../fixtures';
 
 // The site's samples: what Claude made in the Mac app, replayed from
 // pictures drawn when it was recorded (docs/samples.md). Nothing runs.

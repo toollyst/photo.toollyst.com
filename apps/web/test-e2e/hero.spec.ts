@@ -9,8 +9,8 @@ import {
 } from './fixtures';
 
 /*
- * The web is the Mac app's site (the shipped web has no editor; test builds
- * put the studio around it): the home page, and the studio's way to it.
+ * The studio's way to the Mac app's page, in test builds (the shipped web
+ * has no studio). The page itself is test-e2e/site/home.spec.ts.
  */
 
 test('Home’s top leads to the Mac app', async ({ page }) => {
@@ -41,35 +41,6 @@ test('in Korean, Home’s top leads to the Korean Mac app', async ({
   await expectNoCutText(page, 'Korean home');
 });
 
-test('the home page says what the Mac app does, and that the download is coming', async ({
-  page,
-}) => {
-  await page.goto('/');
-  const heading = page.getByRole('heading', {
-    level: 1,
-    name: 'Edit by hand. Or just say it.',
-  });
-  await heading.scrollIntoViewIfNeeded();
-  await expect(heading).toBeVisible();
-  await expect(page).toHaveTitle(/Free photo editor app for Mac/);
-  // No release yet: no link to a file that isn't there.
-  const coming = page.getByRole('button', { name: 'Coming soon for Mac' });
-  await expect(coming).toHaveCount(2);
-  for (const button of await coming.all()) await expect(button).toBeDisabled();
-  await expect(
-    page.getByRole('link', { name: 'Download for Mac' }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole('heading', { name: 'Claude sets the layers' }),
-  ).toBeAttached();
-  const jsonLd = await page
-    .locator('script[type="application/ld+json"]')
-    .allTextContents();
-  expect(jsonLd.join('')).toContain('"SoftwareApplication"');
-  await expectNoHorizontalOverflow(page);
-  await expectNoCutText(page);
-});
-
 test('Home’s way to the Mac app keeps an open photo open', async ({ page }) => {
   const { home, topBar } = ui(page);
   await page.goto('/');
@@ -81,15 +52,4 @@ test('Home’s way to the Mac app keeps an open photo open', async ({ page }) =>
   await expect(page).toHaveURL(/\/#app$/);
   // Home again, with the photo still open behind it: Recent opens it.
   await expect(home.getByRole('button', { name: /^kept\.png/ })).toBeVisible();
-});
-
-test('the sitemap has no /desktop page, and llms.txt says the editor is the Mac app', async ({
-  request,
-}) => {
-  expect(await (await request.get('/sitemap.xml')).text()).not.toContain(
-    '/desktop',
-  );
-  expect(await (await request.get('/llms.txt')).text()).toContain(
-    'The editor is the Mac app.',
-  );
 });

@@ -3,7 +3,7 @@ import {
   expectNoCutText,
   expectNoHorizontalOverflow,
   test,
-} from './fixtures';
+} from '../fixtures';
 
 test('a replay fits a phone, the widest picture too', async ({ page }) => {
   for (const id of ['jazz-ticket', 'autumn-sale']) {

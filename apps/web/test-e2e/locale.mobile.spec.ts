@@ -14,12 +14,3 @@ test('the Korean Home fits a phone', async ({ page }) => {
   await expectNoHorizontalOverflow(page);
   await expectNoCutText(page, 'Korean Home');
 });
-
-test('a Korean page fits a phone', async ({ page }) => {
-  await page.goto('/ko');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(
-    /[가-힣]/,
-  );
-  await expectNoHorizontalOverflow(page);
-  await expectNoCutText(page, 'Korean page');
-});

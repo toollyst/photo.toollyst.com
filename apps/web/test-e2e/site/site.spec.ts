@@ -1,4 +1,4 @@
-import { expect, expectNoHorizontalOverflow, test } from './fixtures';
+import { expect, expectNoHorizontalOverflow, test } from '../fixtures';
 
 test('an unknown URL shows a branded 404 that leads back home', async ({
   page,
