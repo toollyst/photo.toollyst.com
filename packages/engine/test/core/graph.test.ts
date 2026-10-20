@@ -10,6 +10,7 @@ import {
   niceAxis,
   niceStep,
   parseGraphData,
+  parseTable,
   stepDecimals,
 } from '../../src/core/graph-data';
 import {
@@ -109,6 +110,20 @@ describe('the data sheet', () => {
     expect(cellNumber('1,234', '\t')).toBe(1234);
     expect(cellNumber('abc')).toBeNull();
     expect(cellNumber('')).toBeNull();
+  });
+});
+
+describe('a sheet as rows of words', () => {
+  it('reads tabs, commas or semicolons, and quotes as CSV has them', () => {
+    expect(parseTable('a\tb\n1\t2\n')).toEqual([
+      ['a', 'b'],
+      ['1', '2'],
+    ]);
+    expect(
+      parseTable('name,line\n"Smith, J","say ""hi"""\r\n\n x ; y'),
+    ).toEqual([['name', 'line'], ['Smith, J', 'say "hi"'], ['x ; y']]);
+    expect(parseTable('a;b')).toEqual([['a', 'b']]);
+    expect(parseTable('  \n')).toEqual([]);
   });
 });
 

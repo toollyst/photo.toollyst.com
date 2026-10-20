@@ -79,6 +79,19 @@ export function cellNumber(text: string, separator = ','): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
+/**
+ * A sheet's rows of cell words, as typed or pasted (tab, comma or
+ * semicolon separated, quotes read as CSV has them); empty lines left out.
+ */
+export function parseTable(text: string): string[][] {
+  const lines = String(text)
+    .split(/\r\n|\r|\n/)
+    .filter((line) => line.trim());
+  if (!lines.length) return [];
+  const separator = separatorOf(lines[0]);
+  return lines.map((line) => cellsOf(line, separator).map((cell) => cell.text));
+}
+
 /** The table a data sheet's text holds. */
 export function parseGraphData(text: string): GraphTable {
   const lines = String(text)
