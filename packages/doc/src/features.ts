@@ -121,6 +121,7 @@ export const FEATURE_GROUPS: readonly {
   { id: 'arrange', label: 'Arrange', on: 'several' },
   { id: 'photos', label: 'Several photos', on: 'photos' },
   { id: 'versions', label: 'Versions', on: 'photo' },
+  { id: 'library', label: 'Library', on: 'photo' },
 ];
 
 /** Layers that change the photo's colors and light, not an effect over it. */
@@ -403,6 +404,15 @@ const EDITS: readonly Feature[] = [
       'Parts saved as files of their own: a box, or what a layer draws, from the finished picture or the layer alone, at the sizes and formats set (1x, 2x …).',
     on: 'photo',
     group: 'canvas',
+    use: 'bar',
+  },
+  {
+    id: 'libraries',
+    name: 'Libraries',
+    description:
+      'Swatches and text and graphic styles kept on this device, saved from one photo and used in any other.',
+    on: 'photo',
+    group: 'library',
     use: 'bar',
   },
   {

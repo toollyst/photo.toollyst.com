@@ -52,6 +52,7 @@ import {
   importDataSets,
   isLiquifyStep,
   LIQUIFY_TOOL,
+  type LibraryKind,
   layoutGuides,
   liveMaskFromSelection,
   type MeshHighlight,
@@ -198,6 +199,11 @@ import {
 import { bakeLayers, usePicked } from '../../../features/edit-steps';
 import { tracePhoto } from '../../../features/image-trace';
 import {
+  removeFromSharedLibrary,
+  saveToSharedLibrary,
+  takeFromSharedLibrary,
+} from '../../../features/libraries';
+import {
   downloadBook,
   downloadPrint,
   downloadSlideshow,
@@ -296,6 +302,15 @@ export type FeatureInputs = {
     | { fromGuides: true }
     | { scales: ScreenScale[] | null }
     | { save: string[] | null };
+  /**
+   * The library on this device: the photo's swatches and styles (these
+   * ids, of these kinds; all when null) saved into it, its items (these;
+   * all when null) copied into the photo, or items taken out of it.
+   */
+  libraries:
+    | { save: { ids?: string[] | null; kinds?: LibraryKind[] | null } }
+    | { use: string[] | null }
+    | { remove: string[] };
   /** The perspective grid: a ready one (`points`) or its parts changed; null takes it away. */
   'perspective-grid': PerspectiveChange | null;
   /** Snapping, units and resolution; what is left out stays. */
@@ -620,6 +635,17 @@ const RUNNERS: Runners = {
       }
       return setSliceScales(now, input.scales);
     });
+  },
+  libraries: ({ photo }, input) => {
+    if ('save' in input) {
+      return saveToSharedLibrary(
+        photo.id,
+        input.save.ids ?? null,
+        input.save.kinds ?? null,
+      );
+    }
+    if ('use' in input) return takeFromSharedLibrary(photo.id, input.use);
+    return removeFromSharedLibrary(input.remove);
   },
   guides: ({ photo }, input) =>
     edit(photo.id, (now) => {

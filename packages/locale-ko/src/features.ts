@@ -7,6 +7,7 @@ export const features: Messages = {
   Selection: '선택 영역',
   'Several photos': '여러 사진',
   Versions: '버전',
+  Library: '라이브러리',
 
   // The photo.
   'Everything that shows, as pixels on a new layer on top.':
@@ -71,6 +72,9 @@ export const features: Messages = {
   Slices: '분할 영역',
   'Parts saved as files of their own: a box, or what a layer draws, from the finished picture or the layer alone, at the sizes and formats set (1x, 2x …).':
     '일부를 따로 파일로 저장합니다: 상자, 또는 레이어가 그린 곳을 완성된 그림이나 그 레이어만으로, 정한 크기와 형식(1x, 2x …)으로.',
+  Libraries: '라이브러리',
+  'Swatches and text and graphic styles kept on this device, saved from one photo and used in any other.':
+    '견본과 글자·그래픽 스타일을 이 기기에 두고, 한 사진에서 저장해 다른 사진에서 씁니다.',
   'Record measurements': '측정값 기록',
   'The selection’s area, perimeter, circularity, size and gray values, in the document’s units.':
     '선택 영역의 넓이, 둘레, 원형도, 크기와 회색 값을 문서의 단위로 알려 줍니다.',

@@ -156,6 +156,13 @@ export {
 } from './features/edit-steps';
 export { tracePhoto } from './features/image-trace';
 export {
+  keepSharedLibrary,
+  removeFromSharedLibrary,
+  saveToSharedLibrary,
+  sharedLibrary,
+  takeFromSharedLibrary,
+} from './features/libraries';
+export {
   CANVAS_PRESETS,
   type CanvasBackground,
   type CanvasSpec,
