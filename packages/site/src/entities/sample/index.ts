@@ -12,5 +12,5 @@ export {
   stepImage,
 } from './lib/sample';
 export { SAMPLES } from './model/samples';
-export type { Sample, SampleStep } from './model/types';
+export type { Sample, SampleKind, SampleStep } from './model/types';
 export { SampleCard } from './ui/sample-card';

@@ -6,9 +6,13 @@ export type SampleStep = {
   tool: string;
 };
 
+/** What a sample works on: one photo, a design, or several photos. */
+export type SampleKind = 'photo' | 'design' | 'photos';
+
 /** A sample: a request Claude worked through in the desktop app. */
 export type Sample = {
   id: string;
+  kind: SampleKind;
   title: string;
   request: string;
   /** The finished picture's shape, so cards keep their place as it loads. */
