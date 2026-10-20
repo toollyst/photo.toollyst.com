@@ -145,3 +145,53 @@ test('a video put on a photo plays after the clips before it', async ({
   expect(tracks[1].start).toBeCloseTo(tracks[0].end, 2);
   expect(timeline.duration as number).toBeCloseTo(tracks[1].end, 2);
 });
+
+test('a clip twice as fast plays whole in half the time', async ({ page }) => {
+  await start(page);
+  const opened = await call(page, 'open_image', {
+    name: 'clip.webm',
+    mimeType: 'video/webm',
+    data: await recordedVideo(page, 1.6),
+    photoId: null,
+  });
+  const photoId = opened.photoId as string;
+  const NONE = {
+    photoId,
+    id: null,
+    track: null,
+    key: null,
+    motion: null,
+    amount: null,
+    settings: null,
+  };
+  const before = await call(page, 'timeline', { ...NONE, action: 'get' });
+  const fast = await call(page, 'timeline', {
+    ...NONE,
+    action: 'speed',
+    id: opened.stepId,
+    amount: 200,
+  });
+  expect(fast.duration as number).toBeCloseTo(
+    (before.duration as number) / 2,
+    2,
+  );
+  await call(page, 'timeline', {
+    ...NONE,
+    action: 'settings',
+    settings: {
+      duration: null,
+      fps: '12',
+      fadeColor: null,
+      height: null,
+      format: 'gif',
+      quality: null,
+    },
+  });
+  const gif = await exported(page, { photoId });
+  const frames = await gifFrames(page, gif.base64, [[0.5, 0.5]]);
+  // Red, then blue by the end: the whole clip, in half the time.
+  expect(red(frames[0].pixels[0])).toBe(true);
+  expect(blue(frames[frames.length - 1].pixels[0])).toBe(true);
+  const ms = frames.reduce((sum, frame) => sum + frame.ms, 0);
+  expect(ms).toBeCloseTo((fast.duration as number) * 1000, -2);
+});
