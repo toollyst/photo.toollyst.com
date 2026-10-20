@@ -126,3 +126,47 @@ test('a noise gradient picks colors at random within its ranges', async ({
   await setValues(page, stepId as string, { seed: 1 });
   expect(await row()).toEqual(first);
 });
+
+test('a gradient overlay runs through many colors, or is noise', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 100, '#808080');
+  const { layerId } = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ffffff',
+    placement: box(0, 0, 1, 1),
+  });
+  // Left to right: red, green in the middle, blue.
+  await setValues(page, layerId as string, {
+    styleGradient: true,
+    styleGradientFrom: '#ff0000',
+    styleGradientStops: [{ at: 50, color: '#00ff00' }],
+    styleGradientTo: '#0000ff',
+    styleGradientAngle: 0,
+  });
+  const [left, middle, right] = await colorsAt(page, [
+    [0.02, 0.5],
+    [0.5, 0.5],
+    [0.98, 0.5],
+  ]);
+  expect(left[0]).toBeGreaterThan(230);
+  expect(middle[1]).toBeGreaterThan(230);
+  expect(right[2]).toBeGreaterThan(230);
+  // Noise: red only, changing many times across.
+  await setValues(page, layerId as string, {
+    styleGradientType: 'noise',
+    styleGradientRoughness: 100,
+    styleGradientHigh2: 0,
+    styleGradientHigh3: 0,
+  });
+  const row = await colorsAt(
+    page,
+    Array.from({ length: 40 }, (_, k): [number, number] => [
+      0.05 + (k / 40) * 0.9,
+      0.5,
+    ]),
+  );
+  expect(row.every(([, g, b]) => g <= 2 && b <= 2)).toBe(true);
+  expect(new Set(row.map(([r]) => Math.round(r / 16))).size).toBeGreaterThan(6);
+});
