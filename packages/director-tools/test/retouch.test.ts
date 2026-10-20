@@ -245,6 +245,19 @@ describe('retouching', () => {
           plane: [0, 0, 1, 0, 1, 1, 0, 1],
         }),
       ),
-    ).rejects.toThrow(/clone and heal/);
+    ).rejects.toThrow(/plane is for/);
+    // A box moved along it, the plane kept on its layer too.
+    const moved = await call(
+      'retouch',
+      retouch({
+        kind: 'extend',
+        box: [0.45, 0.3, 0.1, 0.1],
+        by: [0, 0.5],
+        plane: [0.4, 0, 0.6, 0, 1, 1, 0, 1],
+      }),
+    );
+    expect(
+      stepsOf(window).find((s) => s.id === moved.data.stepId)?.values,
+    ).toMatchObject({ mode: 'extend', planeTop: { x1: 0.4 } });
   });
 });

@@ -38,6 +38,9 @@ const KINDS: Record<string, { kind: RetouchKind; values?: FormValues }> = {
   extend: { kind: 'patch', values: { mode: 'extend' } },
 };
 
+/** The ways that can go along a plane (Vanishing Point). */
+const PLANED = new Set(['clone', 'heal', 'patch', 'move', 'extend']);
+
 /** Soft edges, as a retouching brush has by default. */
 const SOFT = 50;
 
@@ -89,7 +92,7 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
             .nullable()
             .optional()
             .describe(
-              'clone, heal: Vanishing Point, a plane the copy moves along (a wall, a floor): corners x, y from the top left, clockwise.',
+              'clone, heal, patch, move, extend: Vanishing Point, a plane what is copied or moved goes along (a wall, a floor), growing nearer: corners x, y from the top left, clockwise.',
             ),
         })
         .describe('How and where.'),
@@ -116,8 +119,8 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
           );
         }
         const edges = plane && planeFromCorners(plane);
-        if (plane && kind !== 'clone' && kind !== 'heal') {
-          throw new Error('plane is for clone and heal.');
+        if (plane && !PLANED.has(kind)) {
+          throw new Error('plane is for clone, heal, patch, move and extend.');
         }
         if (plane && stepId) {
           throw new Error(
@@ -155,6 +158,7 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
                     kind: 'patch',
                     mode: way.values?.mode as PatchMode,
                     by: offset,
+                    plane: edges ?? undefined,
                   }
                 : { kind: 'fill', fill: way.values?.fill as 'model' },
               deps.ports(context, view.id),
@@ -209,7 +213,11 @@ export function retouchTools(deps: Editing & WindowPorts): Tool[] {
                 return patchArea(
                   target,
                   mask,
-                  { mode: way.values?.mode as PatchMode, by: offset },
+                  {
+                    mode: way.values?.mode as PatchMode,
+                    by: offset,
+                    plane: edges ?? undefined,
+                  },
                   others,
                 );
               }
