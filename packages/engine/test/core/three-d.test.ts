@@ -300,6 +300,36 @@ describe('3D extrude, beveled', () => {
   });
 });
 
+describe('3D bevel on a thin shape', () => {
+  it('narrows to what the shape holds instead of folding over itself', () => {
+    // A bar 10 across, beveled 10 in: as asked, its front would turn inside out.
+    const bar: PathData = [
+      {
+        closed: true,
+        points: [
+          { x: -50, y: -5 },
+          { x: 50, y: -5 },
+          { x: 50, y: 5 },
+          { x: -50, y: 5 },
+        ],
+      },
+    ];
+    const faces = threeDFaces(bar, SIZE, {
+      ...FLAT,
+      bevel: { shape: 'classic', width: 10, height: 10 },
+    });
+    const front = faces[faces.length - 1];
+    for (const point of front.loops.flat()) {
+      expect(Math.abs(point.x)).toBeLessThan(50);
+      expect(Math.abs(point.y)).toBeLessThan(5);
+    }
+    // Still beveled: the front is inside the bar, not on it.
+    const span = spanOf(front);
+    expect(span.height).toBeGreaterThan(0);
+    expect(span.height).toBeLessThan(10);
+  });
+});
+
 describe('3D front, for mapped artwork', () => {
   it('maps a point of a turned extrusion’s front where its face is drawn', () => {
     const { faces, front } = threeDScene(SQUARE, SIZE, {

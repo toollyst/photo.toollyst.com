@@ -237,6 +237,26 @@ function insetLoops(loops: XY[][], width: number): XY[][] {
   });
 }
 
+/**
+ * The widest a bevel `width` may be on these loops: as wide as asked when
+ * every point moved in stays inside the fill and clear of its edges, else
+ * narrower (as a thin stroke of a letter holds a narrower bevel), so a
+ * bevel never folds over itself into spikes.
+ */
+function fittingInset(loops: XY[][], width: number): number {
+  for (let w = width, k = 0; k < 12 && w > 1e-6; k++, w *= 0.75) {
+    const moved = insetLoops(loops, w);
+    const fits = moved.every((loop) =>
+      loop.every(
+        (point) =>
+          insideLoops(loops, point) && edgeDistance(loops, point) >= w * 0.5,
+      ),
+    );
+    if (fits) return w;
+  }
+  return 0;
+}
+
 /** Cells across its longer side an inflated object is faceted into. */
 const INFLATE_CELLS = 24;
 
@@ -738,7 +758,7 @@ export function threeDScene(
         ),
       );
     };
-    const width = steps && bevel ? bevel.width : 0;
+    const width = steps && bevel ? fittingInset(closed, bevel.width) : 0;
     if (settings.kind === 'plane' || settings.cap) {
       const front = ring(width, half);
       surface = { flat: insetBy(width), z: () => half };
