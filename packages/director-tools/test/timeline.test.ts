@@ -110,4 +110,55 @@ describe('timeline', () => {
     const gone = await call('timeline', { ...NONE, action: 'remove' });
     expect(gone.data).toMatchObject({ tracks: [] });
   });
+
+  test('a video clip’s speed: its track grows to play it whole', async () => {
+    const window = createMemoryWindow(['beach.jpg']);
+    window.activeId = 'beach.jpg';
+    const { call, attempt } = await connectAgent(window, 'propose');
+    const NONE = {
+      photoId: null,
+      id: null,
+      track: null,
+      key: null,
+      motion: null,
+      amount: null,
+      settings: null,
+    };
+    const added = await call('add_layer', {
+      photoId: null,
+      layerId: null,
+      name: null,
+      toolId: 'layer:video',
+      values: { length: 4 },
+    });
+    const id = added.data.stepId as string;
+    await call('timeline', {
+      ...NONE,
+      action: 'track',
+      id,
+      track: {
+        start: null,
+        end: 4,
+        fadeIn: null,
+        fadeOut: null,
+        keys: null,
+        clear: null,
+        remove: null,
+      },
+    });
+    const fast = await call('timeline', {
+      ...NONE,
+      action: 'speed',
+      id,
+      amount: 200,
+    });
+    expect(fast.data.tracks).toEqual([{ id, end: 2 }]);
+    const shape = await attempt('timeline', {
+      ...NONE,
+      action: 'speed',
+      id: 'nobody',
+      amount: 50,
+    });
+    expect(shape.text).toContain('is not a video layer');
+  });
 });

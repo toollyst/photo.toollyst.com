@@ -179,6 +179,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'envelope-distort': 'set_values',
   'three-d': 'set_values',
   'video-clip': 'timeline',
+  'clip-speed': 'timeline',
   keyframe: 'timeline',
   motion: 'timeline',
   'pan-and-zoom': 'timeline',

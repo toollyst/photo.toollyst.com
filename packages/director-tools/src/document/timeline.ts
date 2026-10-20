@@ -13,6 +13,7 @@ import {
   addMotion,
   MOTIONS,
   type PhotoDocument,
+  setClipSpeed,
   setKey,
   setTimeline,
   setTrack,
@@ -63,19 +64,29 @@ export function timelineTools(deps: Editing): Tool[] {
     tool({
       name: 'timeline',
       title: 'Video timeline',
-      description: `Photoshop’s video timeline. A track per layer (step or layer id; "${VIEW_TRACK}" is the whole picture): when its clip starts and ends, fades (s), keyframes. "get"; "track" sets one (null fields as they are; \`clear\` takes them away; \`remove\` the track); "key" one keyframe (value null takes it away); "motion" a preset over the clip; "settings"; "remove" the timeline. export saves it (mp4, gif). Returns the timeline.`,
+      description: `Photoshop’s video timeline. A track per layer (step or layer id; "${VIEW_TRACK}" is the whole picture): when its clip starts and ends, fades (s), keyframes. "get"; "track" sets one (null fields as they are; \`clear\` takes them away; \`remove\` the track); "key" one keyframe (value null takes it away); "motion" a preset over the clip; "speed" a video clip’s (amount %); "settings"; "remove" the timeline. export saves it (mp4, gif). Returns the timeline.`,
       scope: 'propose',
       readOnly: false,
       input: z
         .object({
           photoId: PhotoId,
           action: z
-            .enum(['get', 'track', 'key', 'motion', 'settings', 'remove'])
+            .enum([
+              'get',
+              'track',
+              'key',
+              'motion',
+              'speed',
+              'settings',
+              'remove',
+            ])
             .describe('What to do.'),
           id: z
             .string()
             .nullable()
-            .describe(`track, key, motion: the layer, or "${VIEW_TRACK}".`),
+            .describe(
+              `track, key, motion: the layer, or "${VIEW_TRACK}"; speed: the video layer.`,
+            ),
           track: z
             .object({
               start: Seconds.nullable().describe('When its clip starts.'),
@@ -119,7 +130,9 @@ export function timelineTools(deps: Editing): Tool[] {
             .min(0)
             .max(1000)
             .nullable()
-            .describe('motion: zoom %, pan % of the picture, turn °.'),
+            .describe(
+              'motion: zoom %, pan % of the picture, turn °. speed: % (25–400).',
+            ),
           settings: z
             .object({
               duration: z.number().min(0.1).max(MAX_DURATION).nullable(),
@@ -229,6 +242,17 @@ export function timelineTools(deps: Editing): Tool[] {
               }),
             after,
             { unchanged },
+          );
+        }
+        if (action === 'speed') {
+          const speed = input.amount;
+          if (speed == null) throw new Error('speed takes an amount (%).');
+          return edit(
+            context,
+            photo.id,
+            (now) => setClipSpeed(now, id, speed),
+            after,
+            { unchanged: `No change, or "${id}" is not a video layer.` },
           );
         }
         const motion = input.motion;
