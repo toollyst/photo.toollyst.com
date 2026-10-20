@@ -1,0 +1,246 @@
+// Photoshop's video timeline as a tool: each layer a clip (start, end,
+// fades) with keyframes, the view's pan and zoom, motion presets, and how
+// the video is saved. Every change is an edit of the document (one undo,
+// proposed or applied as every other).
+
+import {
+  type JsonObject,
+  jsonResult,
+  type Tool,
+  tool,
+} from '@photo/director-mcp';
+import {
+  addMotion,
+  MOTIONS,
+  type PhotoDocument,
+  setKey,
+  setTimeline,
+  setTrack,
+  type TrackChange,
+  timelineOf,
+} from '@photo/doc';
+import { MAX_DURATION, TRACK_CHANNELS, VIEW_TRACK } from '@photo/engine';
+import { z } from 'zod';
+
+import { TrackKeysInput } from '../schema';
+import type { Editing } from './deps';
+import { editHelpers } from './hand-over';
+import { PhotoId, photoOf } from './target';
+
+const Seconds = z.number().min(0).max(MAX_DURATION);
+
+/** The timeline as an agent reads it. */
+const timelineOut = (photo: PhotoDocument): JsonObject => {
+  const found = timelineOf(photo);
+  return (found ? { ...found.timeline } : { tracks: [] }) as JsonObject;
+};
+
+/** A change with its nulls as `setTrack` takes them (null takes a field away). */
+function trackChange(
+  given: Partial<Record<'start' | 'end' | 'fadeIn' | 'fadeOut', number | null>>,
+  keys: z.infer<typeof TrackKeysInput> | null | undefined,
+): TrackChange {
+  const change: TrackChange = { ...given };
+  if (keys) {
+    // Null leaves a channel as it is; [] takes its keys away.
+    change.keys = Object.fromEntries(
+      Object.entries(keys)
+        .filter(([, list]) => list != null)
+        .map(([channel, list]) => [
+          channel,
+          list?.length
+            ? list.map(({ ease, ...key }) => (ease ? { ...key, ease } : key))
+            : null,
+        ]),
+    );
+  }
+  return change;
+}
+
+export function timelineTools(deps: Editing): Tool[] {
+  const { edit } = editHelpers(deps);
+  return [
+    tool({
+      name: 'timeline',
+      title: 'Video timeline',
+      description: `Photoshop’s video timeline. A track per layer (step or layer id; "${VIEW_TRACK}" is the whole picture): when its clip starts and ends, fades (s), keyframes. "get"; "track" sets one (null fields as they are; \`clear\` takes them away; \`remove\` the track); "key" one keyframe (value null takes it away); "motion" a preset over the clip; "settings"; "remove" the timeline. export saves it (mp4, gif). Returns the timeline.`,
+      scope: 'propose',
+      readOnly: false,
+      input: z
+        .object({
+          photoId: PhotoId,
+          action: z
+            .enum(['get', 'track', 'key', 'motion', 'settings', 'remove'])
+            .describe('What to do.'),
+          id: z
+            .string()
+            .nullable()
+            .describe(`track, key, motion: the layer, or "${VIEW_TRACK}".`),
+          track: z
+            .object({
+              start: Seconds.nullable().describe('When its clip starts.'),
+              end: Seconds.nullable().describe('When it ends.'),
+              fadeIn: Seconds.nullable().describe('Seconds it fades in.'),
+              fadeOut: Seconds.nullable().describe('Seconds it fades out.'),
+              keys: TrackKeysInput.nullable().describe(
+                'A channel given has these keys ([] none); null as it is.',
+              ),
+              clear: z
+                .array(z.enum(['start', 'end', 'fadeIn', 'fadeOut']))
+                .nullable()
+                .describe('Fields taken away.'),
+              remove: z.boolean().nullable().describe('Takes the track away.'),
+            })
+            .nullable()
+            .describe('track: its clip and keys.'),
+          key: z
+            .object({
+              channel: z.enum(TRACK_CHANNELS),
+              t: Seconds.describe('Seconds.'),
+              value: z
+                .number()
+                .nullable()
+                .describe(
+                  'x, y 0–1 of the picture; scale %; rotation °; opacity 0–100.',
+                ),
+              ease: z
+                .enum(['linear', 'smooth', 'hold'])
+                .nullable()
+                .describe('On to the next key.'),
+            })
+            .nullable()
+            .describe('key: the keyframe.'),
+          motion: z
+            .enum(MOTIONS)
+            .nullable()
+            .describe('motion: from the clip’s start to its end.'),
+          amount: z
+            .number()
+            .min(0)
+            .max(1000)
+            .nullable()
+            .describe('motion: zoom %, pan % of the picture, turn °.'),
+          settings: z
+            .object({
+              duration: z.number().min(0.1).max(MAX_DURATION).nullable(),
+              fps: z.enum(['12', '15', '24', '25', '30', '60']).nullable(),
+              fadeColor: z
+                .string()
+                .nullable()
+                .describe('What the view fades from and to.'),
+              height: z
+                .enum(['document', '2160', '1080', '720', '480'])
+                .nullable(),
+              format: z.enum(['mp4', 'gif']).nullable(),
+              quality: z.number().min(0).max(100).nullable(),
+            })
+            .nullable()
+            .describe('settings: the video’s length (s) and how it saves.'),
+        })
+        .describe('Which photo, and what to do.'),
+      run: async (input, context) => {
+        const { photo } = photoOf(deps, context, input.photoId);
+        const { action } = input;
+        const after = (now: PhotoDocument) => timelineOut(now);
+        if (action === 'get') {
+          return jsonResult({
+            photoId: photo.id,
+            ...timelineOut(photo.document),
+          });
+        }
+        if (action === 'remove') {
+          return edit(
+            context,
+            photo.id,
+            (now) => setTimeline(now, null),
+            after,
+            {
+              unchanged: 'This photo has no timeline.',
+            },
+          );
+        }
+        if (action === 'settings') {
+          const given = input.settings;
+          if (!given) throw new Error('settings takes the settings.');
+          return edit(
+            context,
+            photo.id,
+            (now) =>
+              setTimeline(now, {
+                ...(given.duration != null ? { duration: given.duration } : {}),
+                ...(given.fps ? { fps: Number(given.fps) } : {}),
+                ...(given.fadeColor ? { fadeColor: given.fadeColor } : {}),
+                ...(given.height
+                  ? {
+                      height:
+                        given.height === 'document'
+                          ? null
+                          : Number(given.height),
+                    }
+                  : {}),
+                ...(given.format ? { format: given.format } : {}),
+                ...(given.quality != null ? { quality: given.quality } : {}),
+              }),
+            after,
+          );
+        }
+        const id = input.id;
+        if (!id) throw new Error(`${action} takes an id.`);
+        const unchanged = `No change, or "${id}" is not a layer of this photo.`;
+        if (action === 'track') {
+          const given = input.track;
+          if (given?.remove) {
+            return edit(
+              context,
+              photo.id,
+              (now) => setTrack(now, id, null),
+              after,
+              {
+                unchanged,
+              },
+            );
+          }
+          const fields: Partial<
+            Record<'start' | 'end' | 'fadeIn' | 'fadeOut', number | null>
+          > = {};
+          for (const field of ['start', 'end', 'fadeIn', 'fadeOut'] as const) {
+            if (given?.[field] != null) fields[field] = given[field];
+          }
+          for (const field of given?.clear ?? []) fields[field] = null;
+          return edit(
+            context,
+            photo.id,
+            (now) => setTrack(now, id, trackChange(fields, given?.keys)),
+            after,
+            { unchanged },
+          );
+        }
+        if (action === 'key') {
+          const key = input.key;
+          if (!key) throw new Error('key takes the keyframe.');
+          return edit(
+            context,
+            photo.id,
+            (now) =>
+              setKey(now, id, key.channel, {
+                t: key.t,
+                value: key.value,
+                ...(key.ease ? { ease: key.ease } : {}),
+              }),
+            after,
+            { unchanged },
+          );
+        }
+        const motion = input.motion;
+        if (!motion) throw new Error('motion takes a motion.');
+        return edit(
+          context,
+          photo.id,
+          (now) => addMotion(now, id, motion, input.amount ?? undefined),
+          after,
+          { unchanged },
+        );
+      },
+    }),
+  ];
+}

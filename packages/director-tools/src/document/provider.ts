@@ -27,6 +27,7 @@ import { sliceTools } from './slices';
 import { stackTools } from './stacks';
 import { swatchTools } from './swatches';
 import { textTools } from './text';
+import { timelineTools } from './timeline';
 import { variableTools } from './variables';
 import { vectorTools } from './vectors';
 
@@ -58,6 +59,7 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...measureTools(deps),
     ...sliceTools(deps),
     ...animationTools(deps),
+    ...timelineTools(deps),
     ...textTools(deps),
     ...swatchTools(deps),
     ...sharedLibraryTools(deps),

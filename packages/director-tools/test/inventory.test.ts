@@ -494,6 +494,20 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'a video timeline: clips, fades, keyframes, pan and zoom, saved as an MP4',
+    tool: 'timeline',
+    names: [
+      '"track"',
+      '"key"',
+      '"motion"',
+      '"settings"',
+      'fadeIn',
+      'opacity',
+      'zoom-in',
+      'mp4',
+    ],
+  },
+  {
     what: 'character and paragraph styles on parts of one text, and editing it',
     tool: 'text_style',
     names: [
