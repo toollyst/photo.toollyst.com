@@ -25,3 +25,5 @@ export function proofStep(
     },
   };
 }
+
+export { setPrinterProfile } from './lib/printer-profile';
