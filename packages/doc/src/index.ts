@@ -584,6 +584,16 @@ export {
   type RetouchKind,
 } from './retouch';
 export {
+  LIBRARY_KINDS,
+  type LibraryKind,
+  libraryPart,
+  MAX_LIBRARY_ITEMS,
+  readLibrary,
+  removeFromLibrary,
+  saveToLibrary,
+  takeFromLibrary,
+} from './shared-library';
+export {
   addSlice,
   changeSlice,
   DEFAULT_SLICE_SCALES,
