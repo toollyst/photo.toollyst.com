@@ -245,6 +245,15 @@ const EDITS: readonly Feature[] = [
     use: 'brush',
   },
   {
+    id: 'shaper',
+    name: 'Shaper',
+    description:
+      'A rough drawing made the shape it means: a line, rectangle, ellipse, polygon or triangle, drawn true and editable.',
+    on: 'photo',
+    group: 'add',
+    use: 'brush',
+  },
+  {
     id: 'spray-symbols',
     name: 'Symbol sprayer',
     description:

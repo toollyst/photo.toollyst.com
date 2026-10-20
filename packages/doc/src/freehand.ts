@@ -4,6 +4,7 @@ import {
   outlineStroke,
   type PathData,
   type PathXY,
+  recognizeShape,
   type Size,
   simplifyPath,
 } from '@photo/engine';
@@ -14,12 +15,12 @@ import type { Flow, PhotoPorts } from './flows';
 import { addLayer } from './layers';
 import { propsOf, replaceWithPath, shapeOutlines } from './paths';
 import { placePath } from './place';
-import { PATH_TOOL } from './read';
+import { PATH_TOOL, SHAPE_TOOL } from './read';
 
 /*
  * Illustrator's freehand tools, drawn into editable paths: the Pencil (a
  * hand-drawn line fitted to a few smooth curves, closed when it ends where
- * it began), the Blob Brush (a painted stroke that becomes a filled shape,
+ * it began), the Shaper (a rough drawing made the shape it means), the Blob Brush (a painted stroke that becomes a filled shape,
  * one with the shapes of its color it touches) and the Eraser (a stroke
  * taken out of the filled shapes it crosses). The curves are paper.js's
  * work in the window (its port `paper`); the points come in 0–1 units of
@@ -38,6 +39,15 @@ export type PencilInput = Freehand & {
   /** Closed when it ends this near where it began (% of the shorter side); 0 never. */
   closeWithin?: number;
   /** A closed line filled with this color too. */
+  fill?: string | null;
+};
+
+export type ShaperInput = Freehand & {
+  /** The outline's color (a line's). */
+  color: string;
+  /** The outline's width, % of the picture's shorter side (0.5). */
+  width?: number;
+  /** A closed shape filled with this color too. */
   fill?: string | null;
 };
 
@@ -110,6 +120,94 @@ export async function pencilFlow(
   return {
     make: (now, others) =>
       addLayer(now, { toolId: PATH_TOOL, values, name: 'Pencil' }, others),
+    assets: [],
+  };
+}
+
+/** A line's box: as long as it, thin, about its middle; turned its way. */
+function lineBox(from: PathXY, to: PathXY, frame: Size) {
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  const thin = shortOf(frame) * 0.01;
+  const turn = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
+  return {
+    x: ((from.x + to.x) / 2 - length / 2) / frame.width,
+    y: ((from.y + to.y) / 2 - thin / 2) / frame.height,
+    width: length / frame.width,
+    height: thin / frame.height,
+    rotation: Math.round(turn * 10) / 10,
+  };
+}
+
+const SHAPER_NAMES = {
+  line: 'Line',
+  rect: 'Rectangle',
+  ellipse: 'Ellipse',
+  polygon: 'Polygon',
+  triangle: 'Triangle',
+} as const;
+
+/**
+ * Illustrator's Shaper: a rough drawing recognized as the shape it means
+ * (a line, rectangle, ellipse, regular polygon or triangle), drawn true
+ * as a new shape layer (a triangle, a path) outlined in the color: one
+ * that stays editable as the shape it is. The layer's id is the result.
+ */
+export function shaperFlow(
+  _photo: PhotoDocument,
+  input: ShaperInput,
+  ports: Pick<PhotoPorts, 'frame'>,
+): Flow<string> {
+  const { frame } = ports;
+  const points = pixelsOf(input.points, frame);
+  if (points.length < 2) return { problem: 'nothing' };
+  const shape = recognizeShape(points);
+  if (!shape) return { problem: 'empty' };
+  const outline = {
+    stroke: input.color,
+    strokeWidth: Math.max(0.05, input.width ?? 0.5),
+  };
+  const fill = input.fill ?? 'transparent';
+  let choice: { toolId: string; values: Record<string, unknown> };
+  if (shape.kind === 'line') {
+    choice = {
+      toolId: SHAPE_TOOL,
+      values: {
+        shape: 'line',
+        placement: lineBox(shape.from, shape.to, frame),
+        ...outline,
+      },
+    };
+  } else if (shape.kind === 'triangle') {
+    choice = {
+      toolId: PATH_TOOL,
+      values: {
+        ...placedValues([{ closed: true, points: shape.points }], frame),
+        fill,
+        ...outline,
+      },
+    };
+  } else {
+    const { cx, cy, width, height, rotation } = shape;
+    choice = {
+      toolId: SHAPE_TOOL,
+      values: {
+        shape: shape.kind,
+        ...(shape.sides ? { points: shape.sides } : {}),
+        placement: {
+          x: (cx - width / 2) / frame.width,
+          y: (cy - height / 2) / frame.height,
+          width: width / frame.width,
+          height: height / frame.height,
+          rotation,
+        },
+        fill,
+        ...outline,
+      },
+    };
+  }
+  const name = SHAPER_NAMES[shape.kind];
+  return {
+    make: (now, others) => addLayer(now, { ...choice, name }, others),
     assets: [],
   };
 }

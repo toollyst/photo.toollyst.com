@@ -9,6 +9,7 @@ import {
   isFlowProblem,
   type PhotoDocument,
   pencilFlow,
+  shaperFlow,
 } from '../src';
 import { after, EMPTY, layered } from './fixtures';
 
@@ -179,5 +180,130 @@ describe('eraser on shapes', () => {
       ports,
     );
     expect(missed).toEqual({ problem: 'empty' });
+  });
+});
+
+describe('shaper', () => {
+  /** Points along a ring of corners (pixels of FRAME), as a hand draws: 0–1 of it, wobbling a little. */
+  const drawn = (corners: { x: number; y: number }[], each = 20) =>
+    corners.flatMap((a, i) => {
+      const b = corners[(i + 1) % corners.length];
+      return Array.from({ length: each }, (_, k) => {
+        const t = k / each;
+        const wobble = (((i * each + k) * 7919) % 7) / 7 - 0.5;
+        return {
+          x: (a.x + (b.x - a.x) * t + wobble) / FRAME.width,
+          y: (a.y + (b.y - a.y) * t + wobble) / FRAME.height,
+        };
+      });
+    });
+  const shapes = (photo: PhotoDocument) =>
+    photo.steps.filter((step) => step.toolId === 'layer:shape');
+
+  it('makes a rough circle a circle, true and level, outlined in the color', async () => {
+    const { photo, result } = await done(
+      Promise.resolve(
+        shaperFlow(EMPTY, { points: circle, color: '#ff0000' }, ports),
+      ),
+      EMPTY,
+    );
+    const [made] = shapes(photo);
+    expect(made.id).toBe(result);
+    expect(made.values).toMatchObject({
+      shape: 'ellipse',
+      stroke: '#ff0000',
+      strokeWidth: 0.5,
+      fill: 'transparent',
+    });
+    const box = made.values.placement as Record<string, number>;
+    // 300 px across both ways: a circle.
+    expect(box.width * FRAME.width).toBeCloseTo(300, -1);
+    expect(box.height * FRAME.height).toBeCloseTo(box.width * FRAME.width, 3);
+    expect(box.rotation).toBe(0);
+    expect(box.x + box.width / 2).toBeCloseTo(0.5, 2);
+  });
+
+  it('makes a turned box a turned rectangle, and a triangle a path of three corners', async () => {
+    const turn = (30 * Math.PI) / 180;
+    const corner = (x: number, y: number) => ({
+      x: 500 + x * Math.cos(turn) - y * Math.sin(turn),
+      y: 250 + x * Math.sin(turn) + y * Math.cos(turn),
+    });
+    const rect = drawn([
+      corner(-150, -60),
+      corner(150, -60),
+      corner(150, 60),
+      corner(-150, 60),
+    ]);
+    const { photo } = await done(
+      Promise.resolve(
+        shaperFlow(
+          EMPTY,
+          { points: [...rect, rect[0]], color: '#000000', fill: '#00ff00' },
+          ports,
+        ),
+      ),
+      EMPTY,
+    );
+    const [made] = shapes(photo);
+    expect(made.values).toMatchObject({ shape: 'rect', fill: '#00ff00' });
+    const box = made.values.placement as Record<string, number>;
+    expect(box.rotation).toBeCloseTo(30, 0);
+    expect(box.width * FRAME.width).toBeCloseTo(300, -1);
+    expect(box.height * FRAME.height).toBeCloseTo(120, -1);
+
+    const triangle = drawn([
+      { x: 500, y: 100 },
+      { x: 650, y: 400 },
+      { x: 350, y: 400 },
+    ]);
+    const three = await done(
+      Promise.resolve(
+        shaperFlow(
+          EMPTY,
+          { points: [...triangle, triangle[0]], color: '#000000' },
+          ports,
+        ),
+      ),
+      EMPTY,
+    );
+    const [path] = paths(three.photo);
+    const [ring] = path.values.path as PathData;
+    expect(ring.closed).toBe(true);
+    expect(ring.points).toHaveLength(3);
+  });
+
+  it('makes a nearly level stroke a level line, and a scribble nothing', async () => {
+    const stroke = Array.from({ length: 30 }, (_, i) => ({
+      x: 0.2 + (i / 29) * 0.6,
+      y: 0.5 + (i / 29) * 0.03,
+    }));
+    const { photo } = await done(
+      Promise.resolve(
+        shaperFlow(
+          EMPTY,
+          { points: stroke, color: '#0000ff', width: 1 },
+          ports,
+        ),
+      ),
+      EMPTY,
+    );
+    const [line] = shapes(photo);
+    expect(line.values).toMatchObject({
+      shape: 'line',
+      stroke: '#0000ff',
+      strokeWidth: 1,
+    });
+    const box = line.values.placement as Record<string, number>;
+    expect(box.rotation).toBe(0);
+    expect(box.width * FRAME.width).toBeCloseTo(600, -1);
+    // A scribble that wanders off and doesn't come back.
+    const scribble = Array.from({ length: 60 }, (_, i) => ({
+      x: 0.2 + (i / 59) * 0.4,
+      y: 0.5 + Math.sin(i / 5) * 0.35,
+    }));
+    expect(
+      shaperFlow(EMPTY, { points: scribble, color: '#000000' }, ports),
+    ).toEqual({ problem: 'empty' });
   });
 });

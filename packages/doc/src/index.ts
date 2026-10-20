@@ -352,6 +352,8 @@ export {
   type Freehand,
   type PencilInput,
   pencilFlow,
+  type ShaperInput,
+  shaperFlow,
 } from './freehand';
 export {
   geotagItems,

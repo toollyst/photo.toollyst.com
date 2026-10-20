@@ -329,6 +329,9 @@ export const features: Messages = {
   Pencil: '연필',
   'A line drawn by hand, made a path of a few smooth curves; closed when it ends where it began.':
     '손으로 그린 선을 부드러운 곡선 몇 개의 패스로 만듭니다. 시작한 곳에서 끝나면 닫힙니다.',
+  Shaper: '셰이퍼',
+  'A rough drawing made the shape it means: a line, rectangle, ellipse, polygon or triangle, drawn true and editable.':
+    '대충 그린 모양을 뜻하는 도형으로 반듯하게 만듭니다: 선, 사각형, 타원, 다각형, 삼각형. 그대로 고칠 수 있습니다.',
   'Blob brush': '물방울 브러시',
   'Paints filled shapes that join with the shapes of the same color they touch.':
     '칠한 곳이 채워진 모양이 되고, 닿은 같은 색 모양과 하나로 합쳐집니다.',
