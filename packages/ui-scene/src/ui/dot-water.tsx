@@ -1,7 +1,7 @@
 'use client';
 
 import { cn } from '@photo/ui/lib/utils';
-import { useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 
 import { drawWater } from '../draw/water';
 import { type Frame, prefersReducedMotion, useCanvasFrames } from '../frames';
@@ -14,17 +14,22 @@ import { scenePalette } from '../theme';
  * rises while `open` and settles back into the plain grid when not. Place
  * it along the bottom of the window (the design: full width, 42% of the
  * window's height); `gridLeft` and `gridTop` say where the editor's dot
- * grid starts on screen, so the water's dots fall on it.
+ * grid starts on screen, so the water's dots fall on it. `within` draws it
+ * in an element instead of the window (a picture of the app on a page):
+ * the water rises from that element's bottom and `gridLeft`, `gridTop`
+ * count from its corner.
  */
 export function DotWater({
   open = true,
   gridLeft = 0,
   gridTop = 48,
+  within,
   className,
 }: {
   open?: boolean;
   gridLeft?: number;
   gridTop?: number;
+  within?: RefObject<HTMLElement | null>;
   className?: string;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -52,13 +57,19 @@ export function DotWater({
       stepDrops(now, state.level);
       if (state.level < 0.004) return;
       const box = element.getBoundingClientRect();
+      const screen = within?.current?.getBoundingClientRect() ?? {
+        left: 0,
+        top: 0,
+        width: window.innerWidth,
+        height: window.innerHeight,
+      };
       drawWater(
         context,
         {
-          width: window.innerWidth,
-          height: window.innerHeight,
-          left: box.left,
-          top: box.top,
+          width: screen.width,
+          height: screen.height,
+          left: box.left - screen.left,
+          top: box.top - screen.top,
           canvasWidth: width,
           canvasHeight: height,
           gridLeft,
