@@ -756,6 +756,23 @@ export {
 export { setTextWrap, withWraps, wrapsFor } from './text-wrap';
 export { setThreeD, type ThreeDChange } from './three-d';
 export {
+  addMotion,
+  MOTIONS,
+  type Motion,
+  momentKey,
+  setKey,
+  setTimeline,
+  setTrack,
+  TIMELINE_TOOL,
+  type Timeline,
+  type TimelineChange,
+  type TimelineFormat,
+  type TrackChange,
+  timelineDocument,
+  timelineOf,
+  timelinePlan,
+} from './timeline';
+export {
   addTrace,
   drawingPoints,
   joinColors,

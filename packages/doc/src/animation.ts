@@ -230,7 +230,7 @@ export function setFrame(
 }
 
 /** A layer's opacity in the document (a layer's own step's for a layer), 100 when it has none. */
-function opacityOf(photo: PhotoDocument, id: string): number {
+export function opacityOf(photo: PhotoDocument, id: string): number {
   const step = photo.groups[id]
     ? ownStepOf(photo, id)
     : photo.steps.find((each) => each.id === id);
@@ -312,7 +312,7 @@ export function tweenFrames(
 }
 
 /** Sets a step's (or a layer's own step's) opacity, if it has one. */
-function withOpacity(step: Step, opacity: number): Step {
+export function withOpacity(step: Step, opacity: number): Step {
   const kind = layerKindOf(step.toolId);
   const spec = kind ? getLayerSpec(kind) : null;
   if (!spec || !('opacity' in step.values || spec.role === 'pixel')) {
