@@ -90,3 +90,45 @@ describe('freeform gradients', () => {
     });
   });
 });
+
+describe('freeform gradients in Lines mode', () => {
+  test('points on a line color all along it, each segment one color to the next', () => {
+    const line = (y: number) => [
+      { x: 0, y, color: '#ff0000', spread: 10, line: 0 },
+      { x: 1, y, color: '#0000ff', spread: 10, line: 0 },
+    ];
+    const lined = freeformField(
+      [...line(0.1), { x: 0.5, y: 0.4, color: '#00ff00', spread: 10 }],
+      100,
+      100,
+    );
+    // Along the line, the colors between its ends.
+    const quarter = at(lined, 100, 25, 10);
+    expect(quarter[0]).toBeGreaterThan(150);
+    expect(quarter[2]).toBeGreaterThan(30);
+    expect(quarter[1]).toBeLessThan(40);
+    // As points alone, the middle of that line is nearer the green point
+    // than either end: green; on a line, the line's.
+    const alone = freeformField(
+      [
+        ...line(0.1).map(({ line: _line, ...point }) => point),
+        { x: 0.5, y: 0.4, color: '#00ff00', spread: 10 },
+      ],
+      100,
+      100,
+    );
+    expect(at(alone, 100, 50, 10)[1]).toBeGreaterThan(
+      at(lined, 100, 50, 10)[1] + 40,
+    );
+  });
+
+  test('keeps a line number that reads', () => {
+    expect(
+      normalizeFreeformPoints([
+        { x: 0, y: 0, color: '#000000', spread: 50, line: 2 },
+        { x: 0, y: 0, color: '#000000', spread: 50, line: 1.5 },
+        { x: 0, y: 0, color: '#000000', spread: 50, line: null },
+      ]).map((point) => point.line),
+    ).toEqual([2, undefined, undefined]);
+  });
+});
