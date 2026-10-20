@@ -460,8 +460,11 @@ export {
   MAX_EXPANDED_FACES,
   makeWithTopObject,
   NO_LIVE_EFFECTS,
+  type PuppetPin,
+  puppetWarp,
   takesEffects,
   takesEnvelope,
+  takesPins,
 } from './live-effects';
 export {
   changeMaskPart,

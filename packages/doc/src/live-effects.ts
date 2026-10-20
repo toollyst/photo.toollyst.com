@@ -10,6 +10,7 @@ import {
   getLayerSpec,
   hasLiveEffects,
   identityWarp,
+  imageToBox,
   isThreeD,
   layerBrushPieces,
   layerKindOf,
@@ -21,6 +22,7 @@ import {
   outlineMap,
   type PathData,
   type Placement,
+  type PuppetMode,
   pathExtent,
   pathInto,
   placementBounds,
@@ -33,12 +35,12 @@ import {
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
-import { type Edit, replaceStep, withoutSteps } from './edit';
+import { chained, type Edit, replaceStep, withoutSteps } from './edit';
 import { aloneJobs } from './jobs';
 import { changeList, type ListChange } from './list-change';
 import { fillShows, outlineOf, pathValues } from './paths';
 import { placePath } from './place';
-import { isStepLocked, isStepOn, PATH_TOOL } from './read';
+import { inGroup, isStepLocked, isStepOn, PATH_TOOL } from './read';
 import { pathFits } from './text-path';
 
 /*
@@ -73,6 +75,10 @@ export const takesEffects = (step: Step | undefined) =>
 /** Whether a step takes an envelope: a shape, a path, or text (by a style). */
 export const takesEnvelope = (step: Step | undefined) =>
   layerTaking(step, 'warp') !== null;
+
+/** Whether a step takes Puppet Warp's pins: a shape or a path. */
+export const takesPins = (step: Step | undefined) =>
+  layerTaking(step, 'warpPins') !== null;
 
 /** Whether a step's outline changes live: effects that draw, or an envelope that bends. */
 export function hasLiveOutline(step: Step | undefined): boolean {
@@ -149,7 +155,8 @@ export function editEffects(
 
 /**
  * Puts an envelope on a shape, a path or text (Object › Envelope Distort:
- * Make with Warp, Make with Mesh, or four corners in perspective), or
+ * Make with Warp, Make with Mesh, or four corners in perspective; or
+ * Puppet Warp's pins, 0–1 of the box, on a shape or path), or
  * takes it off (null). One undo, a value dragged merging into one. Null when the
  * step takes no envelope (or not a mesh), the mesh is not one, or nothing
  * changes.
@@ -197,6 +204,19 @@ export function envelopeDistort(
         points: [tlx, tly, trx, try_, blx, bly, brx, bry],
       },
     };
+  } else if ('pins' in envelope) {
+    if (!envelope.pins.length || !getLayerSpec(layer.kind)?.props.warpPins) {
+      return null;
+    }
+    values = {
+      warp: 'puppet',
+      warpPins: envelope.pins.map(({ from, to }) => ({
+        erase: false,
+        size: 1,
+        points: [...from, ...to],
+      })),
+      warpPuppet: envelope.mode,
+    };
   } else {
     values = {
       warp: envelope.style,
@@ -222,6 +242,79 @@ export function envelopeDistort(
     key: `envelope:${stepId}`,
     live: true,
     result: undefined,
+  };
+}
+
+/** A Puppet Warp pin on the picture: where it was put and where it is now, 0–1 of the photo. */
+export type PuppetPin = { from: [number, number]; to: [number, number] };
+
+/**
+ * Illustrator's Puppet Warp on vector artwork: pins put on the picture
+ * (0–1 of it), some moved, bend `ids` (shapes and paths, or a layer for
+ * those on it) as one, each held by the pins as they fall in its own box
+ * (`envelopeDistort`'s pins), so it stays vector and the pins stay values
+ * to move again. `mode` as the puppet layer's. Null pins take it off. One
+ * undo, a drag merging into one; the result is the steps bent. Null when
+ * none of them takes it or nothing changes.
+ */
+export function puppetWarp(
+  photo: PhotoDocument,
+  ids: readonly string[],
+  pins: readonly PuppetPin[] | null,
+  frame: Size,
+  mode: PuppetMode = 'rigid',
+): Edit<string[]> | null {
+  const wanted = new Set(ids);
+  const bent = photo.steps.filter(
+    (step) =>
+      (wanted.has(step.id) ||
+        [...wanted].some(
+          (id) => photo.groups[id] && inGroup(photo, step, id),
+        )) &&
+      layerTaking(step, 'warpPins'),
+  );
+  const done: string[] = [];
+  const edit = chained(
+    photo,
+    bent.map((step) => (now) => {
+      const found = layerTaking(
+        now.steps.find((each) => each.id === step.id),
+        'warpPins',
+      );
+      const placement = found?.layer.props.placement as Placement | undefined;
+      if (!found || !placement) return null;
+      const inBox = (point: [number, number]): [number, number] => {
+        const { x, y } = imageToBox(
+          { x: point[0], y: point[1] },
+          placement,
+          frame,
+        );
+        return [x, y];
+      };
+      const made = envelopeDistort(
+        now,
+        step.id,
+        pins?.length
+          ? {
+              pins: pins.map(({ from, to }) => ({
+                from: inBox(from),
+                to: inBox(to),
+              })),
+              mode,
+            }
+          : null,
+      );
+      if (made) done.push(step.id);
+      return made;
+    }),
+  );
+  if (!edit) return null;
+  return {
+    ...edit,
+    label: pins?.length ? 'Puppet warp' : 'Release puppet warp',
+    key: `puppet:${bent.map((step) => step.id).join(',')}`,
+    live: true,
+    result: done,
   };
 }
 

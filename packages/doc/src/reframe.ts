@@ -116,7 +116,7 @@ export function reframeValue(
       return { x1: start.x, y1: start.y, x2: end.x, y2: end.y };
     }
     case 'strokes':
-      return reframeStrokes(value as Stroke[], how);
+      return spec.inBox ? value : reframeStrokes(value as Stroke[], how);
     case 'area':
       return value ? reframeArea(value as Area, how) : value;
     case 'appearance':

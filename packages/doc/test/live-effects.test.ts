@@ -1,4 +1,5 @@
 import {
+  liveBoxOutline,
   type Paper,
   type PathData,
   type Placement,
@@ -19,6 +20,8 @@ import {
   makeWithTopObject,
   outlineStrokeFlow,
   type PhotoDocument,
+  type PuppetPin,
+  puppetWarp,
   reframeStep,
   takesEffects,
 } from '../src';
@@ -382,5 +385,91 @@ describe('Distort Appearance, expanded', () => {
       strokeWidth: 0,
       warp: 'none',
     });
+  });
+});
+
+describe('Puppet Warp on vectors', () => {
+  /** An upright box: its middle left held, its middle right lifted. */
+  const PINS: PuppetPin[] = [
+    { from: [0.2, 0.5], to: [0.2, 0.5] },
+    { from: [0.6, 0.5], to: [0.6, 0.3] },
+  ];
+  const upright = () =>
+    shape({
+      placement: { x: 0.2, y: 0.3, width: 0.4, height: 0.4, rotation: 0 },
+    });
+
+  it('bends shapes with pins put on the picture, in each one’s box, one undo', () => {
+    const { photo, id } = upright();
+    const other = layered(photo, 'layer:shape', {
+      values: {
+        shape: 'ellipse',
+        placement: { x: 0.4, y: 0.4, width: 0.2, height: 0.2, rotation: 0 },
+      },
+    });
+    const edit = puppetWarp(other.photo, [id, other.id], PINS, FRAME);
+    expect(edit?.label).toBe('Puppet warp');
+    expect(edit?.result).toEqual([id, other.id]);
+    const done = after(other.photo, edit);
+    const values = stepOf(done, id).values;
+    expect(values.warp).toBe('puppet');
+    expect(values.warpPuppet).toBe('rigid');
+    // The pins in the box: its left and right edges' middles.
+    expect(values.warpPins).toEqual([
+      { erase: false, size: 1, points: [0, 0.5, 0, 0.5] },
+      { erase: false, size: 1, points: [1, 0.5, 1, 0] },
+    ]);
+    // The other box holds the same pins in its own units.
+    const pins = stepOf(done, other.id).values.warpPins as {
+      points: number[];
+    }[];
+    expect(pins[1].points).toEqual([1, 0.5, 1, -0.5]);
+    expect(hasLiveOutline(stepOf(done, id))).toBe(true);
+
+    // Taken off.
+    const off = after(done, puppetWarp(done, [id, other.id], null, FRAME));
+    expect(stepOf(off, id).values.warp).toBe('none');
+  });
+
+  it('lifts the side the pin moves and keeps the held one', () => {
+    const { photo, id } = upright();
+    const done = after(photo, puppetWarp(photo, [id], PINS, FRAME));
+    const step = stepOf(done, id);
+    const pieces = liveBoxOutline(
+      step.values,
+      [
+        {
+          closed: true,
+          points: [
+            { x: 0, y: 0 },
+            { x: 1, y: 0 },
+            { x: 1, y: 1 },
+            { x: 0, y: 1 },
+          ],
+        },
+      ],
+      { width: 400, height: 200 },
+      FRAME,
+    );
+    const points = (pieces ?? []).flat().flatMap((piece) => piece.points);
+    const rightTop = Math.min(
+      ...points.filter((p) => p.x > 0.9).map((p) => p.y),
+    );
+    const leftTop = Math.min(
+      ...points.filter((p) => p.x < 0.1).map((p) => p.y),
+    );
+    expect(rightTop).toBeLessThan(-0.3);
+    expect(leftTop).toBeGreaterThan(-0.1);
+  });
+
+  it('keeps its pins in its box when the canvas changes size', () => {
+    const { photo, id } = upright();
+    const done = after(photo, puppetWarp(photo, [id], PINS, FRAME));
+    const moved = reframeStep(stepOf(done, id), {
+      from: { width: 1000, height: 500 },
+      to: { width: 2000, height: 1000 },
+      at: { x: 0, y: 0 },
+    });
+    expect(moved.values.warpPins).toEqual(stepOf(done, id).values.warpPins);
   });
 });
