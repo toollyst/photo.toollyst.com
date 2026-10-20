@@ -14,6 +14,7 @@ import {
   type BrushColorize,
   calligraphicStroke,
   colorizeRgb,
+  isAutoCorner,
   PATH_BRUSHES,
   type PathBrush,
   type PatternTile,
@@ -166,10 +167,12 @@ export function brushProps(stroked: When) {
   // A layer's id is not typed by hand: the screen that picks the artwork
   // comes with the brushes' screen (an instance's original is the same).
   const hidden = () => false;
-  const tile = (label: string) =>
+  const tile = (label: string, corner = false) =>
     prop.text({
       label,
-      hint: 'The stepId or layer id of a layer drawn as this tile; empty for none.',
+      hint: corner
+        ? 'The stepId or layer id of a layer drawn as this tile, or one made of the side tile: auto-centered, auto-between, auto-sliced, auto-overlap; empty for none.'
+        : 'The stepId or layer id of a layer drawn as this tile; empty for none.',
       default: '',
       maxLength: 64,
       visible: hidden,
@@ -327,8 +330,8 @@ export function brushProps(stroked: When) {
       is('pattern'),
       'Room between side tiles, as a share of a tile’s length.',
     ),
-    brushOuterCorner: tile('Outer corner tile'),
-    brushInnerCorner: tile('Inner corner tile'),
+    brushOuterCorner: tile('Outer corner tile', true),
+    brushInnerCorner: tile('Inner corner tile', true),
     brushStartTile: tile('Start tile'),
     brushEndTile: tile('End tile'),
     brushFlipAlong: prop.boolean({
@@ -407,7 +410,10 @@ export function brushArtIds(values: Values): string[] {
     brush === 'pattern' ? Object.values(TILE_KEYS) : [TILE_KEYS.side];
   const ids = keys
     .map((key) => values[key])
-    .filter((id): id is string => typeof id === 'string' && id.length > 0);
+    .filter(
+      (id): id is string =>
+        typeof id === 'string' && id.length > 0 && !isAutoCorner(id),
+    );
   return [...new Set(ids)];
 }
 
@@ -652,6 +658,14 @@ function placements(
       ),
       spacing: (Number(values.brushTileSpacing) || 0) / 100,
       fit: values.brushTileFit === 'space' ? 'space' : 'stretch',
+      auto: {
+        ...(isAutoCorner(values.brushOuterCorner)
+          ? { outer: values.brushOuterCorner }
+          : {}),
+        ...(isAutoCorner(values.brushInnerCorner)
+          ? { inner: values.brushInnerCorner }
+          : {}),
+      },
     });
     return placed.flatMap((tile) => {
       const each = tiles[tile.tile];

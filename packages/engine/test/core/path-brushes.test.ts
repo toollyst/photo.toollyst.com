@@ -272,6 +272,76 @@ describe('pattern brush', () => {
     ).toBe(true);
   });
 
+  describe('makes corners of the side tile where none is given', () => {
+    const auto = (
+      corner: 'auto-centered' | 'auto-between' | 'auto-sliced' | 'auto-overlap',
+      fit: 'stretch' | 'space' = 'stretch',
+    ) =>
+      patternTiles(square, {
+        width: 10,
+        aspects: { side: 1 },
+        spacing: 0,
+        fit,
+        auto: { outer: corner },
+      });
+    const at = (point: PathXY) =>
+      `${Math.round(point.x)},${Math.round(point.y)}`;
+
+    it('centered: one folded on each corner, its rows meeting on the bisector', () => {
+      const tiles = auto('auto-centered');
+      // Each side stops half a tile short of each corner: 90 px, 9 tiles.
+      expect(tiles).toHaveLength(40);
+      const folded = tiles.find((tile) => at(tile.map(0.5, 0)) === '0,0');
+      if (!folded) throw new Error('no tile on the corner');
+      // In along the left side, out along the top.
+      expect(at(folded.map(0, 0))).toBe('0,5');
+      expect(at(folded.map(1, 0))).toBe('5,0');
+      // The outside row runs round the corner of the band; the inside one is
+      // the bisector's point.
+      expect(at(folded.map(0.5, -0.5))).toBe('-5,-5');
+      expect(at(folded.map(0.2, 0.5))).toBe('5,5');
+    });
+
+    it('sliced: the tiles at a corner cut on its bisector, as a mitred frame', () => {
+      const tiles = auto('auto-sliced');
+      expect(tiles).toHaveLength(40);
+      const first = tiles[0];
+      expect(at(first.map(0, -0.5))).toBe('-5,-5');
+      expect(at(first.map(0, 0.5))).toBe('5,5');
+      expect(at(first.map(1, 0))).toBe('10,0');
+    });
+
+    it('overlap: past the corner by half the width; between: flush to it', () => {
+      const over = auto('auto-overlap');
+      // 110 px a side: 11 tiles.
+      expect(over).toHaveLength(44);
+      expect(at(over[0].map(0, 0))).toBe('-5,0');
+      const flush = patternTiles(square, {
+        width: 10,
+        aspects: { side: 1 },
+        spacing: 0.5,
+        fit: 'space',
+        auto: { outer: 'auto-between' },
+      });
+      // Seven tiles 10 long with room between, none at the corners.
+      expect(at(flush[0].map(0, 0))).toBe('0,0');
+      expect(at(flush[6].map(1, 0))).toBe('100,0');
+      // No inner corner given: the outer one's setting is not used there.
+      const reversed: PathData = [
+        { ...square[0], points: [...square[0].points].reverse() },
+      ];
+      expect(
+        patternTiles(reversed, {
+          width: 10,
+          aspects: { side: 1 },
+          spacing: 0,
+          fit: 'stretch',
+          auto: { outer: 'auto-centered' },
+        }),
+      ).toHaveLength(40);
+    });
+  });
+
   it('starts and ends an open line with its own tiles', () => {
     const tiles = patternTiles(ACROSS, {
       width: 10,

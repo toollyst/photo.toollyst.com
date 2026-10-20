@@ -148,10 +148,14 @@ export type Along = {
   adjust?: boolean;
 };
 
-/** A map along `walk`: `place(u)` pixels along it, across it as `o` has it. */
+/**
+ * A map along `walk`: `place(u, v)` pixels along it (`v` the place across,
+ * as flipped), across it as `o` has it. Past an open walk's ends it goes on
+ * straight.
+ */
 function alongMap(
   walk: PathWalk,
-  place: (u: number) => number,
+  place: (u: number, v: number) => number,
   o: Along,
 ): AlongMap {
   // The way the line runs, from a chord this long around the place.
@@ -159,7 +163,7 @@ function alongMap(
   return (u0, v0) => {
     const u = o.flipAlong ? 1 - u0 : u0;
     const v = o.flipAcross ? -v0 : v0;
-    const d = place(u);
+    const d = place(u, v);
     const at = walk.at(d);
     const a = walk.at(d - reach);
     const b = walk.at(d + reach);
@@ -304,6 +308,23 @@ export type PatternTile = (typeof PATTERN_TILES)[number];
 export const TILE_FITS = ['stretch', 'space'] as const;
 export type TileFit = (typeof TILE_FITS)[number];
 
+/**
+ * Illustrator's automatic corners, made of the side tile where no corner
+ * tile is given: one side tile folded around the corner (centered), side
+ * tiles meeting at it (between), cut on the corner's bisector as a mitred
+ * frame (sliced), or running past it over each other (overlap).
+ */
+export const AUTO_CORNERS = [
+  'auto-centered',
+  'auto-between',
+  'auto-sliced',
+  'auto-overlap',
+] as const;
+export type AutoCorner = (typeof AUTO_CORNERS)[number];
+
+export const isAutoCorner = (value: unknown): value is AutoCorner =>
+  AUTO_CORNERS.includes(value as AutoCorner);
+
 /** A tile of a pattern brush where it lands: bent along the line, or a corner. */
 export type PlacedTile = { tile: PatternTile; map: AlongMap; rigid: boolean };
 
@@ -315,7 +336,12 @@ export type PatternLayout = Along & {
   spacing: number;
   /** Side tiles stretched to fit a stretch whole, or room added between them. */
   fit: TileFit;
+  /** Corners with no tile of their own, made of the side tile. */
+  auto?: Partial<Record<'outer' | 'inner', AutoCorner>>;
 };
+
+/** What goes on a corner: its tile, a side tile made into one, or nothing. */
+type CornerMode = 'tile' | 'none' | AutoCorner;
 
 /** A turn sharper than this at a point is a corner the corner tiles go on. */
 const CORNER = (30 * Math.PI) / 180;
@@ -371,8 +397,9 @@ function stretchOf(subpath: Subpath, from: number, to: number): Subpath {
 /**
  * Where a pattern brush's tiles go along `path`: side tiles along each
  * stretch between corners, an outer or inner corner tile on each corner
- * (when given: the side tiles then stop half a width short of it), and on
- * an open part its start and end tiles. At most 1000 tiles.
+ * (when given: the side tiles then stop half a width short of it) or one
+ * of the side tile made automatically (`auto`), and on an open part its
+ * start and end tiles. At most 1000 tiles.
  */
 export function patternTiles(path: PathData, o: PatternLayout): PlacedTile[] {
   const tiles: PlacedTile[] = [];
@@ -385,28 +412,39 @@ export function patternTiles(path: PathData, o: PatternLayout): PlacedTile[] {
   const push = (tile: PlacedTile) => {
     if (tiles.length < MAX_BRUSH_COPIES) tiles.push(tile);
   };
+  const side = aspect('side');
   for (const subpath of path) {
     const n = subpath.points.length;
     if (n < 2) continue;
+    // Running right the artwork's top is up: turning down (y down, a turn
+    // above 0) leaves its top outside, an outer corner.
+    const cornerTile = (turn: number): 'outer' | 'inner' =>
+      turn > 0 !== !!o.flipAcross ? 'outer' : 'inner';
+    const modeOf = (turn: number): CornerMode => {
+      const tile = cornerTile(turn);
+      if (aspect(tile)) return 'tile';
+      const auto = o.auto?.[tile];
+      return auto && side ? auto : 'none';
+    };
     // Its corners, and which way each turns.
-    const corners: {
+    type Corner = {
       index: number;
       turn: number;
       into: PathXY;
       out: PathXY;
-    }[] = [];
+      mode: CornerMode;
+    };
+    const corners: Corner[] = [];
     for (let i = 0; i < n; i++) {
       if (!subpath.closed && (i === 0 || i === n - 1)) continue;
       const { into, out } = tangents(subpath, i);
       if (!into || !out) continue;
       const turn = turnOf(into, out);
-      if (Math.abs(turn) > CORNER) corners.push({ index: i, turn, into, out });
+      if (Math.abs(turn) > CORNER) {
+        corners.push({ index: i, turn, into, out, mode: modeOf(turn) });
+      }
     }
-    // Running right the artwork's top is up: turning down (y down, a turn
-    // above 0) leaves its top outside, an outer corner.
-    const cornerTile = (turn: number): PatternTile =>
-      turn > 0 !== !!o.flipAcross ? 'outer' : 'inner';
-    const parts: { part: Subpath; start: number | null; end: number | null }[] =
+    const parts: { part: Subpath; start: Corner | null; end: Corner | null }[] =
       [];
     if (!corners.length) {
       parts.push({ part: subpath, start: null, end: null });
@@ -415,8 +453,8 @@ export function patternTiles(path: PathData, o: PatternLayout): PlacedTile[] {
         const next = corners[(k + 1) % corners.length];
         parts.push({
           part: stretchOf(subpath, corner.index, next.index),
-          start: corner.turn,
-          end: next.turn,
+          start: corner,
+          end: next,
         });
       });
     } else {
@@ -424,29 +462,63 @@ export function patternTiles(path: PathData, o: PatternLayout): PlacedTile[] {
       for (let k = 0; k < bounds.length - 1; k++) {
         parts.push({
           part: stretchOf(subpath, bounds[k], bounds[k + 1]),
-          start: k > 0 ? corners[k - 1].turn : null,
-          end: k < corners.length ? corners[k].turn : null,
+          start: k > 0 ? corners[k - 1] : null,
+          end: k < corners.length ? corners[k] : null,
         });
       }
     }
+    const sideLength = side ? side * width : 0;
+    // How far each row of a sliced end moves (`v` across, as flipped): on
+    // the corner's bisector, the inside of the turn shorter.
+    const slant = (corner: Corner | null) =>
+      corner?.mode === 'auto-sliced'
+        ? Math.tan(Math.max(-1.4, Math.min(1.4, corner.turn / 2))) * width
+        : 0;
+    const walksOf = new Map<Subpath, PathWalk>();
     parts.forEach(({ part, start, end }, k) => {
       const line = polylineOf(part);
       if (!line) return;
       const walk = walkLine(line);
+      walksOf.set(part, walk);
       const length = walk.length;
       let from = 0;
       let to = length;
       const half = width / 2;
-      if (start !== null && aspect(cornerTile(start))) from += half;
-      if (end !== null && aspect(cornerTile(end))) to -= half;
+      const ends = (corner: Corner | null) => {
+        switch (corner?.mode) {
+          case 'tile':
+            return half;
+          case 'auto-centered':
+            return sideLength / 2;
+          case 'auto-overlap':
+            return -half;
+          default:
+            return 0;
+        }
+      };
+      from += ends(start);
+      to -= ends(end);
       const open = !subpath.closed;
       const startAspect = open && k === 0 ? aspect('start') : null;
       const endAspect = open && k === parts.length - 1 ? aspect('end') : null;
-      const lay = (tile: PatternTile, a: number, b: number) =>
+      const lay = (
+        tile: PatternTile,
+        a: number,
+        b: number,
+        slants: [number, number] = [0, 0],
+      ) =>
         push({
           tile,
           rigid: false,
-          map: alongMap(walk, (u) => a + u * (b - a), o),
+          map: alongMap(
+            walk,
+            (u, v) => {
+              const first = a + v * slants[0];
+              const last = b - v * slants[1];
+              return first + u * (last - first);
+            },
+            o,
+          ),
         });
       if (startAspect) {
         const size = Math.min(startAspect * width, to - from);
@@ -458,7 +530,6 @@ export function patternTiles(path: PathData, o: PatternLayout): PlacedTile[] {
         lay('end', to - size, to);
         to -= size;
       }
-      const side = aspect('side');
       const room = to - from;
       if (!side || room <= 1e-6) return;
       const tile = side * width;
@@ -476,14 +547,60 @@ export function patternTiles(path: PathData, o: PatternLayout): PlacedTile[] {
         size = Math.min(tile, room / count);
         space = (room - count * size) / count;
       }
+      // Tiles meeting at a corner (between, sliced) take no room there.
+      const flush = (corner: Corner | null) =>
+        corner?.mode === 'auto-between' || corner?.mode === 'auto-sliced';
+      const lead = flush(start) ? 0 : 0.5;
+      const trail = flush(end) ? 0 : 0.5;
+      const units = count - 1 + lead + trail;
+      const between = units > 0 ? (count * space) / units : 0;
       for (let j = 0; j < count && tiles.length < MAX_BRUSH_COPIES; j++) {
-        const a = from + space / 2 + j * (size + space);
-        lay('side', a, a + size);
+        const a = from + lead * between + j * (size + between);
+        lay('side', a, a + size, [
+          j === 0 ? slant(start) : 0,
+          j === count - 1 ? slant(end) : 0,
+        ]);
       }
     });
+    // A side tile centered on a corner, folded on its bisector: each row
+    // runs along the way in to the bisector and on along the way out.
+    const centered = (corner: Corner) => {
+      const into = parts.find((each) => each.end === corner);
+      const out = parts.find((each) => each.start === corner);
+      const inWalk = into && walksOf.get(into.part);
+      const outWalk = out && walksOf.get(out.part);
+      if (!inWalk || !outWalk || !side) return;
+      const w = sideLength;
+      const k = Math.tan(Math.max(-1.4, Math.min(1.4, corner.turn / 2)));
+      const inMap = alongMap(inWalk, (u) => u, o);
+      const outMap = alongMap(outWalk, (u) => u, o);
+      push({
+        tile: 'side',
+        rigid: false,
+        map: (u0, v0) => {
+          const u = o.flipAlong ? 1 - u0 : u0;
+          const v = o.flipAcross ? -v0 : v0;
+          const fold = v * width * k;
+          const row = w - 2 * fold;
+          const p = u * row;
+          const before = w / 2 - fold;
+          // The maps flip again: hand them what they will flip back.
+          const across = o.flipAcross ? -v : v;
+          const back = (d: number) => (o.flipAlong ? 1 - d : d);
+          return p < before
+            ? inMap(back(inWalk.length - w / 2 + p), across)
+            : outMap(back(p - before + fold), across);
+        },
+      });
+    };
     // The corner tiles on the corners, square to the way the line comes
     // in: on a right angle, just where the two sides' bands cross.
     for (const corner of corners) {
+      if (corner.mode === 'auto-centered') {
+        centered(corner);
+        continue;
+      }
+      if (corner.mode !== 'tile') continue;
       const tile = cornerTile(corner.turn);
       const tileAspect = aspect(tile);
       if (!tileAspect) continue;

@@ -2161,6 +2161,8 @@ export const engine: Messages = {
     '측면 타일 사이의 간격이며, 타일 길이에 대한 비율입니다.',
   'The stepId or layer id of a layer drawn as this tile; empty for none.':
     '이 타일로 그릴 레이어의 stepId나 레이어 id입니다. 비우면 없습니다.',
+  'The stepId or layer id of a layer drawn as this tile, or one made of the side tile: auto-centered, auto-between, auto-sliced, auto-overlap; empty for none.':
+    '이 타일로 그릴 레이어의 stepId나 레이어 id, 또는 측면 타일로 만드는 auto-centered, auto-between, auto-sliced, auto-overlap입니다. 비우면 없습니다.',
   'Outer corner tile': '바깥쪽 모퉁이 타일',
   'Inner corner tile': '안쪽 모퉁이 타일',
   'Start tile': '시작 타일',
