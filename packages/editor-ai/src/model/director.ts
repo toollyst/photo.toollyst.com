@@ -31,6 +31,7 @@ import {
   isPsdFile,
   keepCollections,
   keepPhotoSnapshots,
+  keepSharedLibrary,
   layerFrame,
   loadWorks,
   measureSelection,
@@ -49,6 +50,7 @@ import {
   removeExportPreset,
   saveExportPreset,
   setAutoSync,
+  sharedLibrary,
   shortenMiddle,
   svgAssets,
   syncWorkSettings,
@@ -280,6 +282,8 @@ const documentDeps: DocumentDeps = {
       file: work.file,
     }));
   },
+  sharedLibrary,
+  keepSharedLibrary,
   // Lightroom's library: what is said about photos is not an edit of them,
   // so it is done at once, and the person is told.
   async setInfo(context, ids, change) {

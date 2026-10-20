@@ -528,6 +528,11 @@ const CAPABILITIES: {
     names: ['"from_guides"', '"scales"', 'alone', 'suffix', '"slices"'],
   },
   {
+    what: 'a library on the device: swatches and styles saved and used in any photo',
+    tool: 'libraries',
+    names: ['"save"', '"use"', 'kinds'],
+  },
+  {
     what: 'guides, the grid, snapping, units and resolution',
     tool: 'guides',
     names: [

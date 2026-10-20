@@ -8,6 +8,7 @@ import type { ToolContext } from '@photo/director-mcp';
 import type {
   AutoSync,
   Collection,
+  DocumentLibrary,
   Edit,
   FileMetadata,
   InfoChange,
@@ -269,11 +270,24 @@ export type WorkSyncing = {
 };
 
 /** Everything the document's tools take from the window. */
+/**
+ * The library kept on the device, apart from any photo (Illustrator's
+ * and Photoshop's Libraries): swatches and named styles to use in any
+ * photo. The tool does the work; the window only keeps it.
+ */
+export type SharedLibrary = {
+  /** What the library holds; empty when the device keeps nothing. */
+  sharedLibrary(): DocumentLibrary;
+  /** Keeps it as given; false when the device keeps nothing. */
+  keepSharedLibrary(library: DocumentLibrary): boolean;
+};
+
 export type DocumentDeps = Editing &
   UndoHistory &
   PhotoOpening &
   RecentWorks &
   Library &
+  SharedLibrary &
   WindowPorts &
   AutoSyncing &
   WorkSyncing;

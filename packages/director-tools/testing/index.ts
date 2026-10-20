@@ -12,6 +12,7 @@ import {
   bookPages,
   type Collection,
   changeInfo,
+  type DocumentLibrary,
   type Edit,
   EXPORT_PRESETS,
   type ExportPreset,
@@ -166,6 +167,8 @@ export type MemoryWindow = DocumentDeps &
     }[];
     /** The person's export presets. */
     presets: ExportPreset[];
+    /** The library kept on the device. */
+    library: DocumentLibrary;
     /** Every bake drawn, in order. */
     baked: { photoId: string; plan: BakePlan }[];
     /** Every area drawn as a mask, in order. */
@@ -236,6 +239,7 @@ export function createMemoryWindow(
     booksWith: [],
     galleriesWith: [],
     presets: [],
+    library: {},
     baked: [],
     areas: [],
     faces: new Map(),
@@ -350,6 +354,11 @@ export function createMemoryWindow(
       return { changed, missing };
     },
     syncedWorks: [],
+    sharedLibrary: () => structuredClone(window.library),
+    keepSharedLibrary(library) {
+      window.library = structuredClone(library);
+      return true;
+    },
     async syncWorks(_context, from, workIds, parts) {
       window.syncedWorks.push({ from, workIds, parts });
       const known = (id: string) =>

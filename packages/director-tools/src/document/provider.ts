@@ -19,6 +19,7 @@ import { placeTools } from './place';
 import { readTools } from './read';
 import { recentTools } from './recent';
 import { retouchTools } from './retouch';
+import { sharedLibraryTools } from './shared-library';
 import { sliceTools } from './slices';
 import { swatchTools } from './swatches';
 import { textTools } from './text';
@@ -54,6 +55,7 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...animationTools(deps),
     ...textTools(deps),
     ...swatchTools(deps),
+    ...sharedLibraryTools(deps),
     ...recentTools(deps),
     ...libraryTools(deps),
   ],
