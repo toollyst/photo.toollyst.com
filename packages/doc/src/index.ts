@@ -754,6 +754,7 @@ export {
   type TextStyleKind,
 } from './text-style';
 export { setTextWrap, withWraps, wrapsFor } from './text-wrap';
+export { setThreeD, type ThreeDChange } from './three-d';
 export {
   addTrace,
   drawingPoints,
