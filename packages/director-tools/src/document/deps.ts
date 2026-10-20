@@ -126,6 +126,8 @@ export type PhotoOpening = {
     skipped?: string[];
     /** A video's or a sound's layer. */
     stepId?: string;
+    /** A font file's value for text (`a:<id>`). */
+    font?: string;
   }>;
   /** Opens a copy of a photo with its layers; returns the copy's id. */
   duplicatePhoto(context: ToolContext, photoId: string): Promise<string>;

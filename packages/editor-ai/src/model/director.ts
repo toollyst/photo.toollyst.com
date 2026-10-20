@@ -31,6 +31,7 @@ import {
   exportPresets,
   findPeopleInPhotos,
   isAudioFile,
+  isFontFile,
   isPdfFile,
   isPsdFile,
   isVideoFile,
@@ -44,6 +45,7 @@ import {
   measureSelection,
   newCanvas,
   openAudio,
+  openFont,
   openPdfFiles,
   openPhotoFiles,
   openPsd,
@@ -223,6 +225,15 @@ const documentDeps: DocumentDeps = {
   async openImage(context, { name, mimeType, data, onto }) {
     const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
     const file = new File([bytes], name, { type: mimeType });
+    // A font file goes into the photo `onto`'s fonts, for its text.
+    if (isFontFile(file) && onto) {
+      const opened = await openFont(file, name, onto);
+      toast.add({
+        title: `${context.caller.client.name} added a font`,
+        description: `${shortenMiddle(opened.name)} is in this photo’s fonts.`,
+      });
+      return { photoId: onto, font: opened.font };
+    }
     // A sound goes on the video timeline of the photo `onto`.
     if (isAudioFile(file) && onto) {
       const stepId = await openAudio(file, name, onto);
