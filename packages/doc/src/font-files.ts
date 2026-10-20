@@ -1,0 +1,71 @@
+import { FILE_FONT, fileFontAsset } from '@photo/engine';
+
+import { documentAssets } from './bake';
+import type { FontFile, PhotoDocument } from './document';
+import type { Edit } from './edit';
+
+/*
+ * Font files a photo holds, as Photoshop and Illustrator use any font the
+ * person has: a .ttf, .otf or .woff kept as an asset (the work refers to
+ * the person's file), named in the document's library, and set on text as
+ * `a:<its id>`. Text in one draws, outlines, takes OpenType features and
+ * exports as vectors as a Google font does.
+ */
+
+/** The font files a photo holds. */
+export const fontFilesOf = (photo: PhotoDocument): FontFile[] =>
+  photo.library?.fonts ?? [];
+
+/** A font file's value for a text's `font` (or a run's). */
+export const fontFileValue = (id: string) => `${FILE_FONT}${id}`;
+
+/** The font file a font value names, when the photo holds it. */
+export const fontFileOf = (
+  photo: PhotoDocument,
+  font: unknown,
+): FontFile | null => {
+  const id = fileFontAsset(font);
+  return id
+    ? (fontFilesOf(photo).find((each) => each.id === id) ?? null)
+    : null;
+};
+
+/** Holds a font file (its asset `id`); null when the photo holds it already. */
+export function addFontFile(
+  photo: PhotoDocument,
+  font: FontFile,
+): Edit<string> | null {
+  const fonts = fontFilesOf(photo);
+  if (!font.id || fonts.some((each) => each.id === font.id)) return null;
+  const name =
+    font.name.trim() ||
+    [font.family, font.style].filter(Boolean).join(' ') ||
+    'Font';
+  return {
+    label: 'Add font',
+    steps: photo.steps,
+    selection: photo.selection,
+    library: {
+      ...photo.library,
+      fonts: [...fonts, { ...font, name }],
+    },
+    result: fontFileValue(font.id),
+  };
+}
+
+/** Lets a font file go; null when it isn't held, or text still uses it. */
+export function removeFontFile(photo: PhotoDocument, id: string): Edit | null {
+  const fonts = fontFilesOf(photo);
+  if (!fonts.some((each) => each.id === id)) return null;
+  if (documentAssets(photo).includes(id)) return null;
+  return {
+    label: 'Remove font',
+    steps: photo.steps,
+    selection: photo.selection,
+    library: {
+      ...photo.library,
+      fonts: fonts.filter((each) => each.id !== id),
+    },
+    result: undefined,
+  };
+}

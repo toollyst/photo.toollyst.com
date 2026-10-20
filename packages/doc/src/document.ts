@@ -252,6 +252,16 @@ export type DocumentLibrary = {
   paragraphStyles?: NamedStyle<ParagraphStyle>[];
   /** Looks by name (Illustrator's graphic styles), by setting name. */
   graphicStyles?: NamedStyle<Record<string, unknown>>[];
+  /** Font files the photo holds (`font-files.ts`), by their asset's id. */
+  fonts?: FontFile[];
+};
+
+/** A font file the photo holds: its asset's id, and what the file says it is. */
+export type FontFile = {
+  id: string;
+  name: string;
+  family: string;
+  style: string;
 };
 
 /** A selection saved by name. */

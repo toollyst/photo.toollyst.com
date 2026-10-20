@@ -173,6 +173,7 @@ export type {
   DocumentLibrary,
   DocumentVariable,
   DocumentVariables,
+  FontFile,
   LayerComp,
   NamedStyle,
   PhotoDocument,
@@ -318,6 +319,13 @@ export {
   patternFlow,
   toPathFlow,
 } from './flows';
+export {
+  addFontFile,
+  fontFileOf,
+  fontFilesOf,
+  fontFileValue,
+  removeFontFile,
+} from './font-files';
 export {
   type BlobInput,
   blobBrushFlow,

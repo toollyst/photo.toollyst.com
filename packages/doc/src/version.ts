@@ -15,6 +15,7 @@ import type {
   DocumentLibrary,
   DocumentVariable,
   DocumentVariables,
+  FontFile,
   LayerComp,
   NamedStyle,
   PhotoDocument,
@@ -38,7 +39,7 @@ import { cleanParents } from './read';
  */
 
 /** The shape of a document as this version of the app writes it. */
-export const DOCUMENT_VERSION = 8;
+export const DOCUMENT_VERSION = 9;
 
 /** A document as it is kept: its shape's version, then its steps and groups. */
 export type SavedDocument = PhotoDocument & { version: number };
@@ -166,6 +167,9 @@ export const MIGRATIONS: Record<number, Migration> = {
   // marks (`layout.counts`), slices (`layout.slices`): none were before.
   // An older app would leave them out.
   7: (document) => document,
+  // Font files the photo holds (2026-10-20, `library.fonts`, text's
+  // `a:<id>` fonts): none were before.
+  8: (document) => document,
 };
 
 /** The layer style effects that are on, with the blend they were drawn with before they had one. */
@@ -220,7 +224,7 @@ function namedOf<T>(
 const nameOf = (item: Record<string, unknown>, otherwise: string) =>
   typeof item.name === 'string' && item.name ? item.name : otherwise;
 
-/** A library as kept: swatches with a color, styles of known settings. */
+/** A library as kept: swatches with a color, styles of known settings, font files. */
 export function libraryOf(kept: unknown): DocumentLibrary {
   if (!isObject(kept)) return {};
   const swatches = namedOf<Swatch>(kept.swatches, (item) =>
@@ -257,11 +261,20 @@ export function libraryOf(kept: unknown): DocumentLibrary {
       style: graphicLook(item.style),
     }),
   );
+  const text = (item: Record<string, unknown>, key: string) =>
+    typeof item[key] === 'string' ? (item[key] as string) : '';
+  const fonts = namedOf<FontFile>(kept.fonts, (item) => ({
+    id: item.id as string,
+    name: nameOf(item, 'Font'),
+    family: text(item, 'family'),
+    style: text(item, 'style'),
+  }));
   return {
     ...(swatches.length ? { swatches } : {}),
     ...(characterStyles.length ? { characterStyles } : {}),
     ...(paragraphStyles.length ? { paragraphStyles } : {}),
     ...(graphicStyles.length ? { graphicStyles } : {}),
+    ...(fonts.length ? { fonts } : {}),
   };
 }
 
