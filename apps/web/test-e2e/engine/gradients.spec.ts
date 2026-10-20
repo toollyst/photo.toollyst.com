@@ -170,3 +170,32 @@ test('a gradient overlay runs through many colors, or is noise', async ({
   expect(row.every(([, g, b]) => g <= 2 && b <= 2)).toBe(true);
   expect(new Set(row.map(([r]) => Math.round(r / 16))).size).toBeGreaterThan(6);
 });
+
+test('a gradient stroke runs through many colors', async ({ page }) => {
+  await start(page);
+  await newCanvas(page, 400, 100, '#808080');
+  const { layerId } = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ffffff',
+    placement: box(0.05, 0.3, 0.9, 0.4),
+  });
+  // A stroke 10 px outside, left to right: red, green in the middle, blue.
+  await setValues(page, layerId as string, {
+    styleStroke: true,
+    styleStrokeWidth: 10,
+    styleStrokePosition: 'outside',
+    styleStrokeFill: 'gradient',
+    styleStrokeGradientFrom: '#ff0000',
+    styleStrokeGradientStops: [{ at: 50, color: '#00ff00' }],
+    styleStrokeGradientTo: '#0000ff',
+    styleStrokeGradientAngle: 0,
+  });
+  const [left, middle, right] = await colorsAt(page, [
+    [0.06, 0.25],
+    [0.5, 0.25],
+    [0.94, 0.25],
+  ]);
+  expect(left[0]).toBeGreaterThan(200);
+  expect(middle[1]).toBeGreaterThan(230);
+  expect(right[2]).toBeGreaterThan(200);
+});
