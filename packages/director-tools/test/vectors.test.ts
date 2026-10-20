@@ -640,7 +640,7 @@ test('a perspective warp is added with its planes and straightened by reshape', 
     ids: [added.data.stepId],
     straighten: 'vertical',
   });
-  const [warped] = stepOf(window, added.data.stepId)?.values.warped as {
+  const [warped] = (stepOf(window, added.data.stepId)?.values.warped ?? []) as {
     points: number[];
   }[];
   expect(warped.points[2]).toBeCloseTo(0.5);

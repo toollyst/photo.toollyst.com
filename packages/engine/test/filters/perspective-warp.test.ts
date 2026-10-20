@@ -32,10 +32,7 @@ describe('Perspective Warp', () => {
       quad(0.5, 0.1, 0.9, 0.1, 0.9, 0.9, 0.5, 0.9),
     ];
     // The left wall's far edge squeezed down the middle: a turned wall.
-    const warped = [
-      quad(0.1, 0.1, 0.5, 0.3, 0.5, 0.7, 0.1, 0.9),
-      layout[1],
-    ];
+    const warped = [quad(0.1, 0.1, 0.5, 0.3, 0.5, 0.7, 0.1, 0.9), layout[1]];
     const map = perspectiveWarpMap(warpPlanes(layout, warped, W, H), W, H);
     if (!map) throw new Error('no map');
     // The right wall stays where it was.
