@@ -110,6 +110,14 @@ type PsdStroke = PsdEffect & {
   size?: PsdUnits;
   position?: 'inside' | 'center' | 'outside';
   fillType?: 'color' | 'gradient' | 'pattern';
+  /** A gradient stroke's, with how it runs. */
+  gradient?: PsdGradient & {
+    style?: string;
+    angle?: number;
+    scale?: number;
+    reverse?: boolean;
+    align?: boolean;
+  };
 };
 
 export type PsdBevel = PsdEffect & {

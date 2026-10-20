@@ -84,6 +84,24 @@ function contourToPsd(name: string): PsdContour {
   };
 }
 
+/** A gradient's kind as a style draws it: linear for one it doesn't have. */
+const gradientKind = (kind: string | undefined): GradientOverlayKind =>
+  (['radial', 'reflected', 'angle', 'diamond'].includes(kind ?? '')
+    ? kind
+    : 'linear') as GradientOverlayKind;
+
+/** A file's gradient's color stops, along it; a noise gradient has none. */
+const gradientStops = (gradient: {
+  type?: string;
+  colorStops?: {
+    color: Parameters<typeof colorFromPsd>[0];
+    location: number;
+  }[];
+}) =>
+  gradient.type === 'noise'
+    ? []
+    : [...(gradient.colorStops ?? [])].sort((a, b) => a.location - b.location);
+
 /** Pixels of the file per % of its shorter side. */
 const unitOf = (file: Size) => Math.min(file.width, file.height) / 100;
 
@@ -163,15 +181,29 @@ export function styleFromPsd(
   }
   const stroke = first(effects.stroke, skip);
   if (stroke) {
-    if (stroke.fillType && stroke.fillType !== 'color') {
-      skip('gradient and pattern strokes (as a color)');
+    if (stroke.fillType === 'pattern') skip('pattern strokes (as a color)');
+    const gradient =
+      stroke.fillType === 'gradient' && stroke.gradient
+        ? stroke.gradient
+        : null;
+    if (gradient && gradientStops(gradient).length > 2) {
+      skip('gradient strokes of more than two colors (their ends)');
     }
+    const ends = gradient ? gradientStops(gradient) : [];
     style.stroke = {
       color: color(stroke.color, '#000000'),
       opacity: Math.round((stroke.opacity ?? 1) * 100),
       width: length(stroke.size),
       position: stroke.position ?? 'outside',
       blend: blendOf(stroke.blendMode),
+      ...(gradient && {
+        gradient: {
+          from: color(ends[0]?.color, '#000000'),
+          to: color(ends.at(-1)?.color, '#ffffff'),
+          style: gradientKind(gradient.style),
+          angle: gradient.angle ?? 90,
+        },
+      }),
     };
   }
   const fill = first(effects.solidFill, skip);
@@ -197,14 +229,11 @@ export function styleFromPsd(
     ) {
       skip('see-through gradient overlays (solid)');
     }
-    const kind = gradient.type ?? 'linear';
     const ends = [...stops].sort((a, b) => a.location - b.location);
     style.gradientOverlay = {
       from: color(ends[0]?.color, '#000000'),
       to: color(ends.at(-1)?.color, '#ffffff'),
-      style: (['radial', 'reflected', 'angle', 'diamond'].includes(kind)
-        ? kind
-        : 'linear') as GradientOverlayKind,
+      style: gradientKind(gradient.type),
       angle: gradient.angle ?? 90,
       scale: gradient.scale ?? 100,
       reverse: gradient.reverse === true,
@@ -265,6 +294,20 @@ export function styleFromPsd(
   return Object.fromEntries(Object.keys(values).map((key) => [key, kept[key]]));
 }
 
+/** A gradient of two colors, as a file keeps it. */
+const twoColors = (from: string, to: string) => ({
+  name: 'Custom',
+  type: 'solid' as const,
+  colorStops: [
+    { color: colorToPsd(from), location: 0, midpoint: 50 },
+    { color: colorToPsd(to), location: 4096, midpoint: 50 },
+  ],
+  opacityStops: [
+    { opacity: 1, location: 0, midpoint: 50 },
+    { opacity: 1, location: 4096, midpoint: 50 },
+  ],
+});
+
 /** The common part of a Photoshop effect that is on, drawn normally. */
 const shown = (opacity: number, color: string) => ({
   present: true,
@@ -314,18 +357,7 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
     scale: each.scale,
     reverse: each.reverse,
     align: true,
-    gradient: {
-      name: 'Custom',
-      type: 'solid',
-      colorStops: [
-        { color: colorToPsd(each.from), location: 0, midpoint: 50 },
-        { color: colorToPsd(each.to), location: 4096, midpoint: 50 },
-      ],
-      opacityStops: [
-        { opacity: 1, location: 0, midpoint: 50 },
-        { opacity: 1, location: 4096, midpoint: 50 },
-      ],
-    },
+    gradient: twoColors(each.from, each.to),
   });
   const bevelOf = (each: NonNullable<typeof bevel>): PsdBevel => ({
     present: true,
@@ -383,7 +415,19 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
           blendMode: blendToPsd(stroke.blend),
           size: px(stroke.width),
           position: stroke.position,
-          fillType: 'color',
+          ...(stroke.gradient
+            ? {
+                fillType: 'gradient' as const,
+                gradient: {
+                  ...twoColors(stroke.gradient.from, stroke.gradient.to),
+                  style: stroke.gradient.style,
+                  angle: stroke.gradient.angle,
+                  scale: 100,
+                  reverse: false,
+                  align: true,
+                },
+              }
+            : { fillType: 'color' as const }),
         },
       ],
     }),

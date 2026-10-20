@@ -98,6 +98,10 @@ const plain = (photo: PhotoDocument, step: Step): PhotoDocument => ({
               ? {
                   ...STYLE_OFF,
                   stylePattern: each.values.stylePattern,
+                  // A pattern stroke too.
+                  ...(each.values.styleStrokeFill === 'pattern'
+                    ? { styleStroke: each.values.styleStroke }
+                    : {}),
                   // Its Fill is the file's too.
                   styleFill: 100,
                 }
@@ -109,12 +113,13 @@ const plain = (photo: PhotoDocument, step: Step): PhotoDocument => ({
   ),
 });
 
-/** A layer's style as the file's effects: all but the pattern overlay, drawn in. */
+/** A layer's style as the file's effects: all but the pattern overlay and a pattern stroke, drawn in. */
 function fileStyle(values: Record<string, unknown>): LayerStyle | null {
   const style = layerStyle(values);
   if (!style) return null;
-  const { patternOverlay: _drawn, ...rest } = style;
-  return Object.keys(rest).length ? rest : null;
+  const { patternOverlay: _drawn, stroke, ...rest } = style;
+  const kept = stroke && !stroke.pattern ? { ...rest, stroke } : rest;
+  return Object.keys(kept).length ? kept : null;
 }
 
 /** What the render worker draws for each layer of a Photoshop file of the photo. */

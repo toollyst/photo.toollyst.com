@@ -61,7 +61,7 @@ describe('text wrap', () => {
     // Text that doesn't flow in a box is left as it is.
     const step = made.steps.find((each) => each.id === text);
     if (!step) throw new Error('no text');
-    const point = { kind: 'text', props: { ...AREA, fit: 'shrink' } };
+    const point = { id: 'l', kind: 'text', props: { ...AREA, fit: 'shrink' } };
     expect(withWraps(made, step, [point])).toEqual([point]);
   });
 

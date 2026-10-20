@@ -128,7 +128,9 @@ export const editorPhoto: Messages = {
   'blend modes of layer styles (as Normal)':
     '레이어 스타일의 블렌드 모드(표준으로)',
   'contours of their own (as Linear)': '직접 만든 윤곽(선형으로)',
-  'gradient and pattern strokes (as a color)': '그라데이션·패턴 획(색으로)',
+  'pattern strokes (as a color)': '패턴 획(색으로)',
+  'gradient strokes of more than two colors (their ends)':
+    '세 가지 색 이상의 그라데이션 획(양 끝 색으로)',
   'pattern overlays': '패턴 오버레이',
   'Blend If on more than one channel (the first)':
     '여러 채널의 혼합 조건(첫 채널만)',

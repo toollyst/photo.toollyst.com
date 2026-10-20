@@ -181,7 +181,7 @@ describe('styleFromPsd', () => {
           source: 'center',
           contour: { name: 'Mine', curve: [] },
         },
-        stroke: [{ enabled: true, fillType: 'gradient' }],
+        stroke: [{ enabled: true, fillType: 'pattern' }],
         patternOverlay: { enabled: true },
         // Far past what a shadow here can be: kept in range.
         innerShadow: [{ size: { units: 'Pixels', value: 900 } }],
@@ -193,7 +193,7 @@ describe('styleFromPsd', () => {
       'more than one shadow, stroke or color overlay of a kind',
       'blend modes of layer styles (as Normal)',
       'contours of their own (as Linear)',
-      'gradient and pattern strokes (as a color)',
+      'pattern strokes (as a color)',
       'pattern overlays',
     ]);
     expect(values).toMatchObject({
@@ -290,6 +290,10 @@ describe('a Photoshop file’s layer effects', () => {
       styleBevelShadowBlend: 'color-burn',
       styleStroke: true,
       styleStrokeBlend: 'overlay',
+      styleStrokeFill: 'gradient',
+      styleStrokeGradientFrom: '#ff0000',
+      styleStrokeGradientStyle: 'reflected',
+      styleStrokeGradientAngle: 30,
       styleStrokeWidth: 1.5,
       styleStrokePosition: 'center',
       styleOverlay: true,
