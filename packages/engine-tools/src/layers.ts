@@ -59,6 +59,7 @@ import {
   MessageSquareIcon,
   MinusIcon,
   MoveHorizontalIcon,
+  MusicIcon,
   PaintBucketIcon,
   PaintRollerIcon,
   PaletteIcon,
@@ -270,6 +271,14 @@ const LOOKS: Partial<Record<string, Look>> = {
     icon: FilmIcon,
     lead: (values, t) =>
       t('{seconds} s video', {
+        seconds: Math.round(Number(values.length) * 10) / 10,
+      }),
+  },
+  audio: {
+    name: 'Audio',
+    icon: MusicIcon,
+    lead: (values, t) =>
+      t('{seconds} s sound', {
         seconds: Math.round(Number(values.length) * 10) / 10,
       }),
   },

@@ -8,7 +8,8 @@ export const MAX_VIDEO_LENGTH = 36_000;
  * A video clip, as Photoshop's video layer: the video file (an asset, read
  * by the window, never drawn by the worker) and the frame it shows now (an
  * asset of its pixels: the frame at its in point on the photo, the frame
- * of each moment when the video timeline is rendered), in a box.
+ * of each moment when the video timeline is rendered), in a box; its own
+ * sound plays in the video as loud as its volume.
  */
 export const video = defineLayer({
   kind: 'video',
@@ -39,6 +40,15 @@ export const video = defineLayer({
       max: MAX_VIDEO_LENGTH,
       step: 0.01,
       unit: 's',
+    }),
+    volume: prop.number({
+      label: 'Volume',
+      hint: 'How loud its own sound plays in the video; 0 is silent.',
+      default: 100,
+      min: 0,
+      max: 200,
+      step: 1,
+      unit: '%',
     }),
     placement: prop.transform({
       label: 'Placement',

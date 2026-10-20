@@ -2,6 +2,7 @@ import { adjust } from './adjust/spec';
 import { animation } from './animation/spec';
 import { applyImage } from './apply-image/spec';
 import { artboards } from './artboards/spec';
+import { audio } from './audio/spec';
 import { balance } from './balance/spec';
 import { bitmap } from './bitmap/spec';
 import { blackWhite } from './black-white/spec';
@@ -158,6 +159,7 @@ export const layerSpecs = {
   gallery,
   animation,
   timeline,
+  audio,
   median,
   clouds,
   'lens-flare': lensFlare,

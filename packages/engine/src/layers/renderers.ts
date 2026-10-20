@@ -2,6 +2,7 @@ import { renderAdjust } from './adjust/render';
 import { renderAnimation } from './animation/render';
 import { renderApplyImage } from './apply-image/render';
 import { renderArtboards } from './artboards/render';
+import { renderAudio } from './audio/render';
 import { renderBalance } from './balance/render';
 import { renderBitmap } from './bitmap/render';
 import { renderBlackWhite } from './black-white/render';
@@ -163,6 +164,7 @@ export const renderers: {
   gallery: renderGallery,
   animation: renderAnimation,
   timeline: renderTimeline,
+  audio: renderAudio,
   median: renderMedian,
   clouds: renderClouds,
   'lens-flare': renderLensFlare,

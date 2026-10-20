@@ -963,7 +963,8 @@ describe('every engine layer', () => {
         if (key === 'maskImage' || key === 'wrapAround') continue;
         if (key === 'image' && each.id === 'layer:pattern') continue;
         if (key === 'points' && each.id === 'layer:face') continue;
-        if (each.id === 'layer:video') continue;
+        // A video's or a sound's file comes from opening it.
+        if (each.id === 'layer:video' || each.id === 'layer:audio') continue;
         expect(getTool(each.id)?.id, `${each.id}.${key}`).toBe('layer:bitmap');
       }
     }

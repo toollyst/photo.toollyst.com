@@ -1505,6 +1505,15 @@ export const engine: Messages = {
   'Where in the video the clip starts.': '비디오에서 클립이 시작하는 곳입니다.',
   'Video length': '비디오 길이',
   'How long the whole video is.': '비디오 전체의 길이입니다.',
+  'How loud its own sound plays in the video; 0 is silent.':
+    '비디오에서 자기 소리가 나는 크기입니다. 0이면 소리가 없습니다.',
+  Audio: '오디오',
+  'A sound on the video timeline, as Photoshop’s audio track: it plays from its in point while its clip is on, as loud as its volume, fading as its clip fades. The picture passes through.':
+    '포토샵의 오디오 트랙처럼 비디오 타임라인의 소리입니다. 클립이 켜져 있는 동안 시작 지점부터 볼륨만큼 재생되고, 클립이 페이드되면 같이 페이드됩니다. 그림은 그대로 지나갑니다.',
+  'Where in the sound the clip starts.': '소리에서 클립이 시작하는 곳입니다.',
+  'Sound length': '소리 길이',
+  'How long the whole sound is.': '소리 전체의 길이입니다.',
+  Volume: '볼륨',
   'A video, as Photoshop’s video timeline: each layer a clip that starts, ends, fades and moves, scales, turns or fades by its keyframes, the whole picture panned and zoomed; saved as an MP4 or an animated GIF. The pixels pass through.':
     '포토샵의 비디오 타임라인처럼 레이어마다 시작하고 끝나고 페이드되는 클립이 되어 키프레임대로 움직이고 크기가 바뀌고 돌고 흐려지며, 그림 전체를 패닝하고 확대합니다. MP4나 애니메이션 GIF로 저장합니다. 픽셀은 그대로 지나갑니다.',
   Tracks: '트랙',

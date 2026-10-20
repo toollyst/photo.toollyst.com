@@ -153,6 +153,8 @@ export const tools: Messages = {
   'Video timeline': '비디오 타임라인',
   Video: '비디오',
   '{seconds} s video': '{seconds}초 비디오',
+  Audio: '오디오',
+  '{seconds} s sound': '{seconds}초 소리',
   '{count} artboards': '아트보드 {count}개',
   '{count} strokes': '획 {count}개',
   'Placed image': '놓은 이미지',
