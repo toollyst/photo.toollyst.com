@@ -58,7 +58,8 @@ const WHITE = [255, 255, 255];
 async function drawingPdf(
   page: Page,
   pages: number | null = null,
-  format: 'pdf' | 'pdfx' = 'pdf',
+  format: 'pdf' | 'pdfx' | 'pdfx1a' = 'pdf',
+  before?: () => Promise<unknown>,
 ) {
   await call(page, 'new_canvas', {
     width: 200,
@@ -78,6 +79,7 @@ async function drawingPdf(
     fill: '#0000ff',
     placement: box(0.6, 0.2, 0.25, 0.5),
   });
+  await before?.();
   const file = await exported(page, { format });
   expect(file.mimeType).toBe('application/pdf');
   return {
@@ -174,6 +176,45 @@ test('a PDF/X-4 file names its press and opens as the plain one does', async ({
   );
   expect(near(square, RED, 8), `${square}`).toBe(true);
   expect(near(circle, BLUE, 8), `${circle}`).toBe(true);
+  expect(near(paper, WHITE, 8), `${paper}`).toBe(true);
+});
+
+test('a PDF/X-1a file is the flattened picture in the press’s ink, trimmed its bleed in', async ({
+  page,
+}) => {
+  await standInPdfJs(page);
+  await start(page);
+  const file = await drawingPdf(page, null, 'pdfx1a', () =>
+    call(page, 'guides', {
+      photoId: null,
+      action: 'settings',
+      guides: null,
+      layout: null,
+      ids: null,
+      grid: null,
+      settings: { bleed: 10 },
+      perspective: null,
+    }),
+  );
+  const text = file.buffer.toString('latin1');
+  expect(text.startsWith('%PDF-1.4\n')).toBe(true);
+  expect(text).toContain('/GTS_PDFXVersion (PDF/X-1a:2003)');
+  expect(text).toContain('/ColorSpace /DeviceCMYK');
+  expect(text).not.toMatch(/ICCBased|DeviceRGB \/|\/SMask/);
+  // 72 pixels an inch: the page in points as the picture is in pixels.
+  expect(text).toContain('/TrimBox [10 10 190 90] /BleedBox [0 0 200 100]');
+
+  const id = await openImage(page, { ...file, name: 'card-x1a.pdf' });
+  const [square, paper] = await colorsAt(
+    page,
+    [
+      [0.22, 0.45],
+      [0.48, 0.9],
+    ],
+    id,
+  );
+  // Read back as plain CMYK: still red, the paper white.
+  expect(square[0] - square[1], `${square}`).toBeGreaterThan(80);
   expect(near(paper, WHITE, 8), `${paper}`).toBe(true);
 });
 
