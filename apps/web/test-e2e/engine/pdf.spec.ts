@@ -55,7 +55,11 @@ const BLUE = [0, 0, 255];
 const WHITE = [255, 255, 255];
 
 /** A vector PDF of a red square and a blue circle on white, 200 × 100. */
-async function drawingPdf(page: Page, pages: number | null = null) {
+async function drawingPdf(
+  page: Page,
+  pages: number | null = null,
+  format: 'pdf' | 'pdfx' = 'pdf',
+) {
   await call(page, 'new_canvas', {
     width: 200,
     height: 100,
@@ -74,7 +78,7 @@ async function drawingPdf(page: Page, pages: number | null = null) {
     fill: '#0000ff',
     placement: box(0.6, 0.2, 0.25, 0.5),
   });
-  const file = await exported(page, { format: 'pdf' });
+  const file = await exported(page, { format });
   expect(file.mimeType).toBe('application/pdf');
   return {
     name: 'card.pdf',
@@ -142,6 +146,35 @@ test('each page of a PDF opens as its own photo, pasted too', async ({
   expect(
     (await photos(page)).find((each) => each.photoId === pasted),
   ).toBeTruthy();
+});
+
+test('a PDF/X-4 file names its press and opens as the plain one does', async ({
+  page,
+}) => {
+  await standInPdfJs(page);
+  await start(page);
+  const file = await drawingPdf(page, null, 'pdfx');
+  const text = file.buffer.toString('latin1');
+  expect(text.startsWith('%PDF-1.6\n')).toBe(true);
+  expect(text).toContain('/GTS_PDFXVersion (PDF/X-4)');
+  expect(text).toMatch(/\/OutputIntents \[\d+ 0 R\]/);
+  expect(text).toContain('/OutputCondition (Custom CMYK');
+  expect(text).toContain('/TrimBox [0 0 150 75]');
+  expect(text).not.toMatch(/\/(ColorSpace|CS) \/DeviceRGB/);
+
+  const id = await openImage(page, { ...file, name: 'card-x4.pdf' });
+  const [square, circle, paper] = await colorsAt(
+    page,
+    [
+      [0.22, 0.45],
+      [0.72, 0.45],
+      [0.48, 0.9],
+    ],
+    id,
+  );
+  expect(near(square, RED, 8), `${square}`).toBe(true);
+  expect(near(circle, BLUE, 8), `${circle}`).toBe(true);
+  expect(near(paper, WHITE, 8), `${paper}`).toBe(true);
 });
 
 test('a file that is not a PDF is refused', async ({ page }) => {

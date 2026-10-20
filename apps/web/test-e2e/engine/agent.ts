@@ -246,6 +246,7 @@ export async function exported(
       | 'slices'
       | 'ase'
       | 'cmyk'
+      | 'pdfx'
       | null;
   } = {},
 ): Promise<Exported> {
