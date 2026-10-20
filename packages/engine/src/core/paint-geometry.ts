@@ -180,6 +180,12 @@ export type Fill =
       /** The middle, when not at 0, 0. */
       cx?: number;
       cy?: number;
+      /**
+       * Where the first color is (the focal point), from the middle, as a
+       * share of the way to the edge each way; the middle when left out.
+       */
+      fx?: number;
+      fy?: number;
     }
   | {
       type: 'pattern';
@@ -223,6 +229,12 @@ export type FillProps = {
   /** The colors between the two: none for a two-color gradient. */
   fillStops?: readonly ColorStop[];
   fillAngle: number;
+  /** A radial fill's middle (% of the box), size (% of the ellipse) and focal point (% toward the edge). */
+  fillCenterX?: number;
+  fillCenterY?: number;
+  fillRadius?: number;
+  fillFocusX?: number;
+  fillFocusY?: number;
   /** A pattern fill's: its pattern, background, size (% of `short`) and angle. */
   fillPattern?: string;
   fillPatternBackground?: string;
@@ -287,11 +299,24 @@ export function fillOf(
     };
   }
   if (props.fillStyle === 'radial') {
+    const reach = (props.fillRadius ?? 100) / 100;
+    const cx = ((props.fillCenterX ?? 50) / 100 - 0.5) * w;
+    const cy = ((props.fillCenterY ?? 50) / 100 - 0.5) * h;
+    // Inside the edge, or the gradient turns inside out.
+    let fx = (props.fillFocusX ?? 0) / 100;
+    let fy = (props.fillFocusY ?? 0) / 100;
+    const out = Math.hypot(fx, fy);
+    if (out > 0.99) {
+      fx *= 0.99 / out;
+      fy *= 0.99 / out;
+    }
     return {
       type: 'radial',
       stops: gradientStops(props.fill, props.fillStops, props.fillEnd),
-      rx: w / 2,
-      ry: h / 2,
+      rx: (w / 2) * reach,
+      ry: (h / 2) * reach,
+      ...(cx || cy ? { cx, cy } : {}),
+      ...(fx || fy ? { fx, fy } : {}),
     };
   }
   return props.fill === 'transparent'

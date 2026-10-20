@@ -94,6 +94,9 @@ function paintOf(fill: Fill, ids: SvgIds, attr = 'fill'): Paint {
         cx: 0,
         cy: 0,
         r: 1,
+        ...(fill.fx || fill.fy
+          ? { fx: n(fill.fx ?? 0), fy: n(fill.fy ?? 0) }
+          : {}),
         gradientTransform: `${middle}scale(${n(fill.rx)} ${n(fill.ry)})`,
       })}>${stops}</radialGradient>`,
     };

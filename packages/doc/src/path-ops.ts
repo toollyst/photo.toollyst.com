@@ -12,6 +12,7 @@ import {
   type PathfinderOp,
   type PathXY,
   pathfinder,
+  RADIAL_FILL_KEYS,
   type Size,
   shapeBuilder,
   simplifyPath,
@@ -452,6 +453,7 @@ function fillKey(step: Step | undefined) {
       'fillEnd',
       'fillStops',
       'fillAngle',
+      ...RADIAL_FILL_KEYS,
       ...PATTERN_FILL_KEYS,
     ].map((key) => props[key] ?? null),
     // Its appearance's more fills count too.

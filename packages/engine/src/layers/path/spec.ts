@@ -3,6 +3,7 @@ import { appearanceProp } from '../appearance';
 import { defineLayer } from '../define';
 import { effectsProp, envelopeProps } from '../live-effects';
 import { FILL_STYLE_OPTIONS, patternFillProps } from '../pattern-fill';
+import { radialFillProps } from '../radial-fill';
 import { outlineProps } from '../stroke';
 import { pathOutline, pathVector } from './vector';
 
@@ -76,6 +77,7 @@ export const path = defineLayer({
       slider: true,
       visible: gradient,
     }),
+    ...radialFillProps(),
     ...patternFillProps(),
     fillRule: prop.select({
       label: 'Holes',

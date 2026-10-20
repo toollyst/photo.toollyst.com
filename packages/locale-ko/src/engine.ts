@@ -881,6 +881,17 @@ export const engine: Messages = {
   Triangle: '삼각형',
   'Open arrow': '열린 화살촉',
   Bar: '막대',
+  'Gradient middle across': '그라디언트 가운데 가로',
+  'Gradient middle down': '그라디언트 가운데 세로',
+  'Where the gradient’s middle is, as a share of the box from its left or top.':
+    '그라디언트 가운데의 자리입니다. 상자의 왼쪽이나 위에서의 비율입니다.',
+  'Gradient size': '그라디언트 크기',
+  'How far it reaches, as a share of the ellipse touching the box’s sides.':
+    '얼마나 멀리 닿는지입니다. 상자의 변에 닿는 타원에 대한 비율입니다.',
+  'Focal point across': '초점 가로',
+  'Focal point down': '초점 세로',
+  'Where the first color is, as a share of the way from the middle to the edge; 0 is the middle.':
+    '첫 색의 자리입니다. 가운데에서 가장자리까지의 비율이며 0이 가운데입니다.',
   'End arrow size': '끝 화살촉 크기',
   'The end’s own size; 0 is the same as the start’s.':
     '끝 화살촉의 크기입니다. 0이면 시작과 같습니다.',

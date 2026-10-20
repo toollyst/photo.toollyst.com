@@ -202,8 +202,9 @@ export class PdfVectors {
     const coords =
       fill.type === 'linear'
         ? `2 /Coords [${[fill.x1, fill.y1, fill.x2, fill.y2].map(n).join(' ')}]`
-        : // A circle of radius 1, stretched to the ellipse (`stretch`).
-          '3 /Coords [0 0 0 0 0 1]';
+        : // A circle of radius 1, stretched to the ellipse (`stretch`),
+          // from its focal point.
+          `3 /Coords [${fine(fill.fx ?? 0)} ${fine(fill.fy ?? 0)} 0 0 0 1]`;
     const id = this.file.add(
       `/ShadingType ${coords} /ColorSpace /Device${gray ? 'Gray' : 'RGB'} /Function ${colors} /Extend [true true]`,
     );

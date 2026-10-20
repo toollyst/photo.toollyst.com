@@ -375,6 +375,29 @@ describe('svg markup', () => {
     expect(markup).toContain('fill="url(#gradient1)"');
   });
 
+  it('moves a radial fill’s middle, sizes it and gives it a focal point', () => {
+    const markup = vectorMarkup(
+      'shape',
+      {
+        shape: 'rect',
+        fillStyle: 'radial',
+        fillCenterX: 25,
+        fillCenterY: 50,
+        fillRadius: 50,
+        fillFocusX: 50,
+        fillFocusY: 0,
+        placement: { x: 0.25, y: 0.25, width: 0.5, height: 0.5, rotation: 0 },
+      },
+      IMAGE,
+      svgIds(),
+    );
+    // A quarter of the 100 px box in from its left; half the ellipse; the
+    // first color halfway to the edge.
+    expect(markup).toContain(
+      'cx="0" cy="0" r="1" fx="0.5" fy="0" gradientTransform="translate(-25 0) scale(25 12.5)"',
+    );
+  });
+
   it('fills only closed paths, by their rule', () => {
     const open = vectorMarkup(
       'path',

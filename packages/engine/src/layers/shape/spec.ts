@@ -3,6 +3,7 @@ import { appearanceProp } from '../appearance';
 import { defineLayer } from '../define';
 import { effectsProp, envelopeProps } from '../live-effects';
 import { FILL_STYLE_OPTIONS, patternFillProps } from '../pattern-fill';
+import { radialFillProps } from '../radial-fill';
 import { outlineProps } from '../stroke';
 import { shapeOutline, shapeVector } from './vector';
 
@@ -105,6 +106,7 @@ export const shape = defineLayer({
       slider: true,
       visible: gradient,
     }),
+    ...radialFillProps(filled),
     ...patternFillProps(filled),
     strokeWidth: prop.number({
       of: 'short',

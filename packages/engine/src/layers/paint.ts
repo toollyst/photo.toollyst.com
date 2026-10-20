@@ -80,7 +80,7 @@ export function fillWith(
     ctx.translate(fill.cx ?? 0, fill.cy ?? 0);
     ctx.scale(Math.max(fill.rx, 1e-3), Math.max(fill.ry, 1e-3));
     ctx.fillStyle = withStops(
-      ctx.createRadialGradient(0, 0, 0, 0, 0, 1),
+      ctx.createRadialGradient(fill.fx ?? 0, fill.fy ?? 0, 0, 0, 0, 1),
       fill.stops,
     );
   }

@@ -587,6 +587,7 @@ export {
   FORMAT_OPTIONS,
 } from './layers/options';
 export { PATTERN_FILL_KEYS } from './layers/pattern-fill';
+export { RADIAL_FILL_KEYS } from './layers/radial-fill';
 export {
   assetRefs,
   hasHeavyLayer,

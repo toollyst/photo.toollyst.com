@@ -59,6 +59,28 @@ describe('paint geometry', () => {
       rx: 5,
       ry: 2,
     });
+    // Moved, larger, its focal point kept inside the edge.
+    expect(
+      fillOf(
+        {
+          ...FILL,
+          fillStyle: 'radial',
+          fillCenterX: 0,
+          fillRadius: 200,
+          fillFocusX: 99,
+          fillFocusY: 99,
+        },
+        10,
+        4,
+      ),
+    ).toMatchObject({
+      rx: 10,
+      ry: 4,
+      cx: -5,
+      cy: 0,
+      fx: expect.closeTo(0.7, 2),
+      fy: expect.closeTo(0.7, 2),
+    });
     // A pattern: its size a share of the picture's shorter side, from the box's corner.
     expect(
       fillOf(

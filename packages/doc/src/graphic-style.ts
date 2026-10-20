@@ -4,6 +4,7 @@ import {
   layerSchema,
   PATTERN_FILL_KEYS,
   type PropSchema,
+  RADIAL_FILL_KEYS,
   STYLE_PROPS,
 } from '@photo/engine';
 
@@ -33,6 +34,7 @@ export const GRAPHIC_KEYS: readonly string[] = [
   'fillEnd',
   'fillStops',
   'fillAngle',
+  ...RADIAL_FILL_KEYS,
   ...PATTERN_FILL_KEYS,
   'strokeWidth',
   'stroke',
