@@ -15,6 +15,11 @@ export {
   SAVE_FOR,
   type SaveFor,
 } from './lib/save-for';
+export {
+  downloadSlices,
+  type SliceFile,
+  sliceFiles,
+} from './lib/slices';
 export { downloadGallery, galleryPhotos } from './lib/web-gallery';
 export {
   exportPreset,

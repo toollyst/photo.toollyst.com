@@ -128,6 +128,7 @@ export {
   downloadAllPhotos,
   downloadGallery,
   downloadPhotos,
+  downloadSlices,
   downloadSvg,
   type ExportedPhotoFile,
   exportedFile,
@@ -142,7 +143,9 @@ export {
   removeExportPreset,
   SAVE_FOR,
   type SaveFor,
+  type SliceFile,
   saveExportPreset,
+  sliceFiles,
 } from './features/download-image';
 export {
   bakeLayers,

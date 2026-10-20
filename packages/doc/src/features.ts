@@ -397,6 +397,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'slices',
+    name: 'Slices',
+    description:
+      'Parts saved as files of their own: a box, or what a layer draws, from the finished picture or the layer alone, at the sizes and formats set (1x, 2x …).',
+    on: 'photo',
+    group: 'canvas',
+    use: 'bar',
+  },
+  {
     id: 'grid',
     name: 'Grid',
     description: 'A grid over the canvas to line things up on and snap to.',

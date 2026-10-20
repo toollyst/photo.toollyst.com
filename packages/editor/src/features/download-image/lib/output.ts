@@ -11,6 +11,7 @@ import { compFiles } from './comps';
 import { dataSetFiles } from './data-sets';
 import { psdFile } from './psd';
 import { fileFor, type ImageFormat, type SaveFor } from './save-for';
+import { sliceFiles } from './slices';
 import { swatchFile } from './swatches';
 import { pieceFileName, tileFileName } from './tiles';
 import { withInfo } from './xmp';
@@ -97,6 +98,7 @@ export async function exportedFile(
     | 'apng'
     | 'comps'
     | 'sets'
+    | 'slices'
     | 'ase'
     | 'cmyk'
     | ImageFormat
@@ -108,6 +110,7 @@ export async function exportedFile(
   if (format === 'project') return projectFile(photoId);
   if (format === 'comps') return compFiles(photoId);
   if (format === 'sets') return dataSetFiles(photoId);
+  if (format === 'slices') return sliceFiles(photoId);
   if (format === 'ase') return swatchFile(photoId);
   if (format === 'psd') return psdFile(photoId);
   if (format === 'gif' || format === 'apng') {

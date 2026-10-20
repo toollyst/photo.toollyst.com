@@ -68,6 +68,9 @@ export const features: Messages = {
   Count: '개수 세기',
   'Numbered marks over the picture, in groups with their own color, never drawn in it.':
     '그림 위에 번호 표시를 그룹마다 제 색으로 둡니다. 그림에는 그려지지 않습니다.',
+  Slices: '분할 영역',
+  'Parts saved as files of their own: a box, or what a layer draws, from the finished picture or the layer alone, at the sizes and formats set (1x, 2x …).':
+    '일부를 따로 파일로 저장합니다: 상자, 또는 레이어가 그린 곳을 완성된 그림이나 그 레이어만으로, 정한 크기와 형식(1x, 2x …)으로.',
   'Record measurements': '측정값 기록',
   'The selection’s area, perimeter, circularity, size and gray values, in the document’s units.':
     '선택 영역의 넓이, 둘레, 원형도, 크기와 회색 값을 문서의 단위로 알려 줍니다.',

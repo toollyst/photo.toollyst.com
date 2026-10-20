@@ -13,6 +13,7 @@ import {
   addDataSet,
   addGuides,
   addLiquifyStrokes,
+  addSlice,
   alignSteps,
   applyComp,
   applyDataSet,
@@ -28,6 +29,7 @@ import {
   changeCountGroup,
   changeDataSet,
   changeMaskPart,
+  changeSlice,
   clearCounts,
   createGradientMesh,
   defineGraphicStyle,
@@ -81,11 +83,14 @@ import {
   removeCount,
   removeDataSet,
   removeGuides,
+  removeSlices,
   removeVariable,
   renameVariable,
   resizeCanvas,
+  type ScreenScale,
   type SimplifySettings,
   SLIDESHOW_TEMPLATES,
+  type SliceInput,
   type SprayInput,
   type SymbolismInput,
   type SyncPart,
@@ -96,8 +101,10 @@ import {
   setMeasure,
   setPassThrough,
   setPerspectiveGrid,
+  setSliceScales,
   setTextWrap,
   skewSteps,
+  slicesFromGuides,
   straightenAlong,
   strokeEdge,
   type TraceRequest,
@@ -183,6 +190,7 @@ import {
   downloadAllPhotos,
   downloadGallery,
   downloadPhotos,
+  downloadSlices,
   exportPreset,
   lastExportSettings,
   type SaveFor,
@@ -275,6 +283,19 @@ export type FeatureInputs = {
           remove?: boolean;
         };
       };
+  /**
+   * A slice added (a box in canvas pixels, or a layer's drawing, alone
+   * for an asset), one changed or taken away (by id or name; all when
+   * null), the box slices made from the guides, the sizes they save at
+   * (null: once as PNG), or (some, else all) saved.
+   */
+  slices:
+    | { add: SliceInput }
+    | { change: SliceInput & { id: string } }
+    | { remove: string[] | null }
+    | { fromGuides: true }
+    | { scales: ScreenScale[] | null }
+    | { save: string[] | null };
   /** The perspective grid: a ready one (`points`) or its parts changed; null takes it away. */
   'perspective-grid': PerspectiveChange | null;
   /** Snapping, units and resolution; what is left out stays. */
@@ -581,6 +602,25 @@ const RUNNERS: Runners = {
       const { group, ...change } = input.change;
       return changeCountGroup(now, group, change);
     }),
+  slices: ({ photo }, input) => {
+    if ('save' in input) {
+      return downloadSlices(photo.id, input.save ?? undefined);
+    }
+    return edit(photo.id, (now) => {
+      if ('add' in input) return addSlice(now, input.add);
+      if ('change' in input) {
+        const { id, ...change } = input.change;
+        return changeSlice(now, id, change);
+      }
+      if ('remove' in input) {
+        return removeSlices(now, input.remove ?? undefined);
+      }
+      if ('fromGuides' in input) {
+        return slicesFromGuides(now, canvasSize(now, layerFrame(now)));
+      }
+      return setSliceScales(now, input.scales);
+    });
+  },
   guides: ({ photo }, input) =>
     edit(photo.id, (now) => {
       if ('add' in input) return addGuides(now, input.add);

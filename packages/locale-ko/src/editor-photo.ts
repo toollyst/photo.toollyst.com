@@ -71,6 +71,8 @@ export const editorPhoto: Messages = {
   '1 file exported': '파일 1개를 내보냈습니다',
   '{count} files exported': '파일 {count}개를 내보냈습니다',
   'Couldn’t export the photos': '사진을 내보내지 못했습니다',
+  'Saving the slices…': '분할 영역 저장 중…',
+  'Couldn’t save the slices': '분할 영역을 저장하지 못했습니다',
   'Making the book…': '책 만드는 중…',
   'Book saved: {count} pages': '책을 저장했습니다: {count}쪽',
   'Couldn’t make the book': '책을 만들지 못했습니다',
