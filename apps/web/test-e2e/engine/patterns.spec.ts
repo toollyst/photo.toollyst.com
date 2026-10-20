@@ -190,3 +190,61 @@ test('a shape fills with a pattern, and goes into SVG as a picture', async ({
   expect(svg.match(/<image /g)).toHaveLength(1);
   expect(svg).not.toContain('fill="#ff0000"');
 });
+
+test('Make Pattern keeps artwork as a swatch that shapes fill with, as a grid or bricks', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 400, '#ffffff');
+  const motif = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(0, 0, 0.1, 0.1),
+  });
+  const pattern = (action: 'set' | 'apply', args: Record<string, unknown>) =>
+    call(page, 'swatches', {
+      photoId: null,
+      kind: 'pattern',
+      action,
+      id: null,
+      name: null,
+      swatch: null,
+      style: null,
+      pattern: null,
+      ...args,
+    });
+  const { id: swatch } = await pattern('set', {
+    to: { layers: [motif.stepId] },
+  });
+  expect(swatch).toEqual(expect.any(String));
+  const target = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ffffff',
+    placement: box(0.25, 0.25, 0.5, 0.5),
+  });
+  // The art 40 px wide in an 80 px cell, from the box's corner (100, 100).
+  await pattern('apply', {
+    id: swatch,
+    to: { layers: [target.stepId] },
+    pattern: { size: 10, gapX: 100, gapY: 100 },
+  });
+  const at = (x: number, y: number) => [x / 400, y / 400] as [number, number];
+  expect(
+    await colorsAt(page, [at(140, 140), at(180, 140), at(20, 20)]),
+  ).toEqual([
+    [255, 0, 0],
+    [255, 255, 255],
+    // The artwork stays where it was.
+    [255, 0, 0],
+  ]);
+  // Bricks by row: the second row moved along half a cell.
+  await pattern('apply', {
+    id: swatch,
+    to: { layers: [target.stepId] },
+    pattern: { tile: 'brick-row' },
+  });
+  expect(await colorsAt(page, [at(180, 220), at(140, 220)])).toEqual([
+    [255, 0, 0],
+    [255, 255, 255],
+  ]);
+});
