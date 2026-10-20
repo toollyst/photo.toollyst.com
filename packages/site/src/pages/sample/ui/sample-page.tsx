@@ -1,4 +1,3 @@
-import { Link } from '@photo/editor/host';
 import {
   DEFAULT_LOCALE,
   type Locale,
@@ -13,9 +12,8 @@ import {
   sampleMeta,
   samplePath,
 } from '../../../entities/sample';
-import { siteConfig } from '../../../shared/config/site';
 import { SiteFooter } from '../../../shared/ui/site-footer';
-import { SITE_LINK, SiteHeader } from '../../../shared/ui/site-header';
+import { SiteHeader } from '../../../shared/ui/site-header';
 import { SampleReplay } from '../../../widgets/sample-replay';
 
 /** How many other samples follow the replay. */
@@ -40,40 +38,7 @@ export function SamplePage({
   );
   return (
     <div className="flex w-full flex-1 flex-col">
-      <SiteHeader t={t}>
-        <nav aria-label={t('Where you are')} className="min-w-0">
-          <ol className="flex items-center gap-3 text-sm">
-            <li>
-              <Link
-                href={localePath(locale, '/')}
-                className={`${SITE_LINK} font-medium text-foreground`}
-              >
-                {siteConfig.name}
-              </Link>
-            </li>
-            <li className="flex items-center gap-3 max-sm:hidden">
-              <span aria-hidden className="text-muted-foreground/60">
-                /
-              </span>
-              <Link
-                href={`${localePath(locale, '/')}#samples`}
-                className={SITE_LINK}
-              >
-                {t('Samples')}
-              </Link>
-            </li>
-            <li
-              aria-current="page"
-              className="flex items-center gap-3 whitespace-nowrap text-muted-foreground max-sm:hidden"
-            >
-              <span aria-hidden className="text-muted-foreground/60">
-                /
-              </span>
-              {t(sample.title)}
-            </li>
-          </ol>
-        </nav>
-      </SiteHeader>
+      <SiteHeader locale={locale} />
 
       <main className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-20 px-4 pb-24 lg:px-8">
         <SampleReplay
@@ -81,11 +46,11 @@ export function SamplePage({
           aside={
             <>
               <h1 className="text-[28px] font-normal tracking-[-0.015em] text-balance">
-                {t('{title}, made by Claude', { title: t(sample.title) })}
+                {t('{title}, made by AI', { title: t(sample.title) })}
               </h1>
               <p className="text-muted-foreground">
                 {t(
-                  'Every step Claude took in Toollyst Photo for Mac, with the tool it called, recorded as it worked. Each one is a layer you can open and change.',
+                  'Every step the AI took in Toollyst Photo, with the tool it called, recorded as it worked. Each one is a layer you can open and change.',
                 )}
               </p>
               <p className="font-mono text-xs text-muted-foreground">

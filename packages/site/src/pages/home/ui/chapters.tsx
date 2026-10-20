@@ -6,7 +6,6 @@ import type { ReactNode } from 'react';
 import {
   finalImage,
   type Sample,
-  SampleCard,
   sampleMeta,
   samplePath,
   stepImage,
@@ -31,19 +30,17 @@ export const CHAPTER_CSS = `
 `;
 
 /**
- * A chapter of samples: its number and name, a big line, a sentence, then
- * what it shows. The samples are the page's whole account of the app.
+ * A chapter of samples: its name, a big line, a sentence, then what it
+ * shows. The samples are the page's whole account of the app.
  */
 export function Chapter({
   id,
-  number,
   name,
   title,
   text,
   children,
 }: {
   id: string;
-  number: string;
   name: string;
   title: string;
   text: string;
@@ -55,9 +52,7 @@ export function Chapter({
       className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-12 px-4 lg:px-8"
     >
       <div className="site-rise grid max-w-4xl gap-5">
-        <span className="flex items-center gap-3 font-mono text-xs tracking-[0.14em] whitespace-nowrap text-muted-foreground uppercase">
-          <span className="text-brand">{number}</span>
-          <span aria-hidden className="h-px w-8 bg-border" />
+        <span className="font-mono text-xs tracking-[0.14em] whitespace-nowrap text-muted-foreground uppercase">
           {name}
         </span>
         <h2
@@ -103,42 +98,6 @@ export function FeatureCaption({
         <ArrowRightIcon aria-hidden className="size-3.5" />
       </Link>
     </div>
-  );
-}
-
-/**
- * More samples of a chapter in a row that scrolls sideways, each card as
- * tall as the others and as wide as its picture's shape.
- */
-export function SampleStrip({
-  t,
-  locale,
-  samples,
-}: {
-  t: Translate;
-  locale: Locale;
-  samples: readonly Sample[];
-}) {
-  return (
-    <ul
-      aria-label={t('More samples')}
-      className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-5 overflow-x-auto px-4 pb-4 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent lg:-mx-8 lg:scroll-px-8 lg:px-8"
-    >
-      {samples.map((sample) => (
-        <li
-          key={sample.id}
-          className="shrink-0 snap-start [--strip-h:15rem] sm:[--strip-h:19rem]"
-          style={{
-            width: `min(calc(var(--strip-h) * ${sample.width / sample.height}), 82vw)`,
-          }}
-        >
-          <SampleCard
-            sample={sample}
-            href={localePath(locale, samplePath(sample))}
-          />
-        </li>
-      ))}
-    </ul>
   );
 }
 

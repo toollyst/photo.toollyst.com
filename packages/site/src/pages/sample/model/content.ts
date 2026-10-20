@@ -19,9 +19,9 @@ export function sampleMetadata(
 ): PageMetadata {
   const t = translatorFor(locale);
   return pageMetadata({
-    title: t('{title}, made by Claude', { title: t(sample.title) }),
+    title: t('{title}, made by AI', { title: t(sample.title) }),
     description: t(
-      'Watch every step Claude took in Toollyst Photo for Mac to make it: “{request}”',
+      'Watch every step the AI took in Toollyst Photo to make it: “{request}”',
       { request: t(sample.request) },
     ),
     path: samplePath(sample),

@@ -5,7 +5,7 @@ import {
   test,
 } from '../fixtures';
 
-// The site's samples: what Claude made in the Mac app, replayed from
+// The site's samples: what an AI made in the app, replayed from
 // pictures drawn when it was recorded (docs/samples.md). Nothing runs.
 
 test('the home tells the samples in chapters, and a card opens its replay', async ({
@@ -56,10 +56,10 @@ test('the home tells the samples in chapters, and a card opens its replay', asyn
   await expect(
     page.getByRole('heading', {
       level: 1,
-      name: 'Jazz night ticket, made by Claude',
+      name: 'Jazz night ticket, made by AI',
     }),
   ).toBeVisible();
-  await expect(page).toHaveTitle(/Jazz night ticket, made by Claude/);
+  await expect(page).toHaveTitle(/Jazz night ticket, made by AI/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     'href',
     /\/samples\/jazz-ticket$/,
@@ -87,9 +87,20 @@ test('a design’s steps drag back to the start and play through', async ({
     'Step 1 of 21: A square canvas',
   );
   await expect(design.getByText('1 / 21')).toBeVisible();
+  // Beside the picture, the chat so far: the request, then each step the AI
+  // said and the app's answer, the newest at the bottom.
+  const chat = design.getByRole('list', { name: 'Conversation' });
+  await expect(chat.getByRole('listitem')).toHaveCount(2);
+  await expect(chat.getByRole('listitem').last()).toContainText(
+    'A square canvas',
+  );
   await expect.poll(() => assets).toContain('photo/replays/badge/01.webp');
   await design.getByRole('button', { name: 'Play the steps' }).click();
   await expect(steps).toHaveValue('1');
+  await expect(chat.getByRole('listitem')).toHaveCount(3);
+  await expect(chat.getByRole('listitem').last()).toContainText(
+    'The green disc',
+  );
   await design.getByRole('button', { name: 'Pause' }).click();
   await expect(
     design.getByRole('button', { name: 'Play the steps' }),
@@ -166,7 +177,7 @@ test('the Korean replay speaks Korean', async ({ page }) => {
   await expect(
     page.getByRole('heading', {
       level: 1,
-      name: 'Claude가 만든 루프톱 파티 포스터',
+      name: 'AI가 만든 루프톱 파티 포스터',
     }),
   ).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
@@ -183,4 +194,81 @@ test('crawlers find every sample, in both languages', async ({ request }) => {
   expect(sitemap).toContain('/ko/samples/jazz-ticket<');
   const llms = await (await request.get('/llms.txt')).text();
   expect(llms).toContain('[Bakery ring logo]');
+});
+
+test('a row of more samples has no scrollbar: a mouse near an end moves it', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const design = page.getByRole('region', {
+    name: 'Posters, logos and charts. Vector to the last point.',
+  });
+  const row = design.getByRole('list', { name: 'More samples' });
+  await row.scrollIntoViewIfNeeded();
+  expect(
+    await row.evaluate(
+      (list) => (list as HTMLElement).offsetHeight - list.clientHeight,
+    ),
+  ).toBe(0);
+  const next = design.getByRole('button', { name: 'Next samples' });
+  const previous = design.getByRole('button', { name: 'Previous samples' });
+  const box = await row.boundingBox();
+  if (!box) throw new Error('no row');
+  // In the middle, neither shows.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(next).toHaveCSS('opacity', '0');
+  // Near the right end, the way on; at the start there is no way back.
+  await page.mouse.move(box.x + box.width - 40, box.y + box.height / 2);
+  await expect(next).toHaveCSS('opacity', '1');
+  await next.click();
+  await expect
+    .poll(() => row.evaluate((list) => list.scrollLeft))
+    .toBeGreaterThan(0);
+  await page.mouse.move(box.x + 40, box.y + box.height / 2);
+  await expect(previous).toHaveCSS('opacity', '1');
+  await expectNoHorizontalOverflow(page);
+});
+
+test('a sample card plays its steps while a mouse is over it', async ({
+  page,
+  assets,
+}) => {
+  await page.goto('/');
+  const photos = page.getByRole('region', {
+    name: 'Retouch, relight, remove. Just ask.',
+  });
+  const card = photos
+    .getByRole('list', { name: 'More samples' })
+    .getByRole('link', { name: /Moody black-and-white portrait/ });
+  await card.scrollIntoViewIfNeeded();
+  // The ticks under the picture: lit up to the step shown.
+  const lit = card.locator('span[aria-hidden] > span.bg-background');
+  const ticks = card.locator('span[aria-hidden] > span');
+  const count = await ticks.count();
+  await expect(lit).toHaveCount(count);
+  await card.hover();
+  await expect.poll(() => assets).toContain('photo/replays/portrait/01.webp');
+  await expect.poll(() => lit.count()).toBeGreaterThan(1);
+  await expect.poll(() => lit.count(), { timeout: 15000 }).toBe(count);
+  // Leaving shows the finished picture again.
+  await page.mouse.move(0, 0);
+  await expect(lit).toHaveCount(count);
+});
+
+test('a sample’s page has the home’s bar', async ({ page }) => {
+  await page.goto('/samples/rooftop');
+  const bar = page.getByRole('navigation', { name: 'Sections' });
+  await expect(bar.getByRole('link', { name: 'Samples' })).toHaveAttribute(
+    'href',
+    '/#samples',
+  );
+  await expect(bar.getByRole('link', { name: 'Connect AI' })).toHaveAttribute(
+    'href',
+    '/#ai',
+  );
+  await bar.getByRole('link', { name: 'Questions' }).click();
+  await expect(page).toHaveURL(/\/#questions$/);
+  await expect(
+    page.getByRole('heading', { name: 'Before you download' }),
+  ).toBeInViewport();
 });

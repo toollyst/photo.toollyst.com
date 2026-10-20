@@ -4,31 +4,42 @@ import { Image, Link } from '@photo/editor/host';
 import { useT } from '@photo/editor/i18n';
 import { cn } from '@photo/ui/lib/utils';
 import { PlayIcon } from 'lucide-react';
-import { type PointerEvent, useState } from 'react';
+import { type PointerEvent, useEffect, useState } from 'react';
 
 import { sampleMeta } from '../lib/meta';
 import { finalImage, stepImage } from '../lib/sample';
 import type { Sample } from '../model/types';
 
+/** How long each step shows while a card plays. */
+const STEP_MS = 650;
+
 /**
  * A finished sample: its picture in its own shape (so a column of them
  * keeps its place as they load), what was asked, and how long it took.
- * A mouse over it scrubs through the steps (left is the first, right the
- * last); the pictures load on the first hover, the finished one shows
- * until then and again when the mouse leaves.
+ * A mouse over it plays the steps from the first and stays on the last;
+ * the pictures load on the first hover, the finished one shows until then
+ * and again when the mouse leaves. With less motion it does not play.
  */
 export function SampleCard({ sample, href }: { sample: Sample; href: string }) {
   const t = useT();
   const last = sample.steps.length - 1;
   const [at, setAt] = useState<number | null>(null);
   const [woken, setWoken] = useState(false);
+  // The steps whose pictures have come: one shows only once it has, so
+  // playing never blanks, and the play waits for it.
+  const [loaded, setLoaded] = useState<ReadonlySet<number>>(new Set());
 
-  const scrub = (event: PointerEvent<HTMLElement>) => {
+  useEffect(() => {
+    if (at === null || at >= last || !loaded.has(at)) return;
+    const timer = setTimeout(() => setAt(at + 1), STEP_MS);
+    return () => clearTimeout(timer);
+  }, [at, last, loaded]);
+
+  const play = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType !== 'mouse') return;
-    const box = event.currentTarget.getBoundingClientRect();
-    const share = (event.clientX - box.left) / box.width;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     setWoken(true);
-    setAt(Math.max(0, Math.min(last, Math.floor(share * (last + 1)))));
+    setAt(0);
   };
 
   const shown = at ?? last;
@@ -38,7 +49,7 @@ export function SampleCard({ sample, href }: { sample: Sample; href: string }) {
       className="group grid min-w-0 grid-cols-1 gap-3 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
     >
       <span
-        onPointerMove={scrub}
+        onPointerEnter={play}
         onPointerLeave={() => setAt(null)}
         className="relative block overflow-hidden rounded-2xl bg-muted"
         style={{ aspectRatio: `${sample.width} / ${sample.height}` }}
@@ -50,7 +61,7 @@ export function SampleCard({ sample, href }: { sample: Sample; href: string }) {
           unoptimized
           className="object-cover"
         />
-        {/* Every step over the finished one, once woken: scrubbing never blanks. */}
+        {/* Every step over the finished one, once woken: playing never blanks. */}
         {woken
           ? sample.steps
               .slice(0, last)
@@ -61,9 +72,12 @@ export function SampleCard({ sample, href }: { sample: Sample; href: string }) {
                   alt=""
                   fill
                   unoptimized
+                  onLoad={() => setLoaded((had) => new Set(had).add(index))}
                   className={cn(
                     'bg-muted object-contain',
-                    index === shown ? 'opacity-100' : 'opacity-0',
+                    index === shown && loaded.has(index)
+                      ? 'opacity-100'
+                      : 'opacity-0',
                   )}
                 />
               ))
@@ -72,7 +86,7 @@ export function SampleCard({ sample, href }: { sample: Sample; href: string }) {
           <PlayIcon aria-hidden className="size-3 fill-current" />
           {t('Watch')}
         </span>
-        {/* Where the scrub is: a tick per step. */}
+        {/* Where the play is: a tick per step. */}
         <span
           aria-hidden
           className="absolute inset-x-3 bottom-3 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:hidden motion-reduce:transition-none"

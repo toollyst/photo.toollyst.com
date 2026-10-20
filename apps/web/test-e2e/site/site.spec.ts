@@ -45,11 +45,11 @@ test('every page carries the brand icons and the web manifest', async ({
   const manifest = await (await request.get('/manifest.webmanifest')).json();
   expect(manifest.name).toBe('Toollyst Photo');
   expect(manifest.icons.length).toBeGreaterThan(0);
-  // The web has no editor: installed, it opens no files ("Open with" is the Mac app's).
+  // The web has no editor: installed, it opens no files ("Open with" is the desktop app's).
   expect(manifest.file_handlers).toBeUndefined();
 });
 
 test('the home page title names what people search for', async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle(/Free photo editor app for Mac/);
+  await expect(page).toHaveTitle(/Free photo editor app for Mac and Windows/);
 });

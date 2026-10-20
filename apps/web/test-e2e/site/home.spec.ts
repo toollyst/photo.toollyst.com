@@ -6,12 +6,12 @@ import {
 } from '../fixtures';
 
 /*
- * The home page as the web ships it: the Mac app's page (the app at work
- * on the samples, chapters of samples, the two ways in, how Claude joins
- * in, questions, the download to come), with no studio.
+ * The home page as the web ships it: the desktop app's page (the app at
+ * work on the samples, chapters of samples, the two ways in, how an AI
+ * connects, questions, the download to come), with no studio.
  */
 
-test('the home page says what the Mac app does, and that the download is coming', async ({
+test('the home page says what the app does, and that the download is coming', async ({
   page,
 }) => {
   await page.goto('/');
@@ -21,12 +21,17 @@ test('the home page says what the Mac app does, and that the download is coming'
   });
   await heading.scrollIntoViewIfNeeded();
   await expect(heading).toBeVisible();
-  await expect(page).toHaveTitle(/Free photo editor app for Mac/);
+  await expect(page).toHaveTitle(/Free photo editor app for Mac and Windows/);
   // No release yet: no link to a file that isn't there.
-  // The bar's, the top's and the end's.
-  const coming = page.getByRole('button', { name: 'Coming soon for Mac' });
-  await expect(coming).toHaveCount(3);
+  // The top's and the end's, and the bar's in short.
+  const coming = page.getByRole('button', {
+    name: 'Coming soon for Mac and Windows',
+  });
+  await expect(coming).toHaveCount(2);
   for (const button of await coming.all()) await expect(button).toBeDisabled();
+  await expect(
+    page.getByRole('button', { name: 'Coming soon', exact: true }),
+  ).toBeDisabled();
   await expect(
     page.getByRole('link', { name: 'Download for Mac' }),
   ).toHaveCount(0);
@@ -48,7 +53,7 @@ test('the home page says what the Mac app does, and that the download is coming'
 
 test('a page’s FAQ answers open and close', async ({ page }) => {
   await page.goto('/');
-  const question = page.getByText('Is the Mac app free?');
+  const question = page.getByText('Is the app free?');
   const answer = page.getByText(/^Yes\. The app is free and shows no ads/);
   await question.scrollIntoViewIfNeeded();
   await expect(answer).toBeHidden();
@@ -58,14 +63,14 @@ test('a page’s FAQ answers open and close', async ({ page }) => {
   await expect(answer).toBeHidden();
 });
 
-test('the sitemap has no /desktop page, and llms.txt says the editor is the Mac app', async ({
+test('the sitemap has no /desktop page, and llms.txt says the editor is the app', async ({
   request,
 }) => {
   expect(await (await request.get('/sitemap.xml')).text()).not.toContain(
     '/desktop',
   );
   expect(await (await request.get('/llms.txt')).text()).toContain(
-    'The editor is the Mac app.',
+    'The editor is the app for Mac and Windows.',
   );
 });
 
@@ -93,7 +98,7 @@ test('the app at work plays the sample picked, and leads to its whole replay', a
   await expect(
     page.getByRole('heading', {
       level: 1,
-      name: 'Coffee roaster badge, made by Claude',
+      name: 'Coffee roaster badge, made by AI',
     }),
   ).toBeVisible();
 });

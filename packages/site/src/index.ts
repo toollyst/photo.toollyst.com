@@ -1,4 +1,4 @@
-// The web's site: the home (the Mac app, how Claude pairs with it) and the
+// The web's site: the home (the desktop app, how an AI connects to it) and the
 // not-found page, their metadata and JSON-LD, and the files crawlers read.
 // The web has no editor (AGENTS.md). Imports no router: links come from the
 // editor's host, which the app registers. Each page has an entry (`/home`,

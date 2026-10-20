@@ -11,19 +11,19 @@ import {
   type SampleKind,
   sampleById,
 } from '../../../entities/sample';
-import { siteConfig } from '../../../shared/config/site';
 import { Download } from '../../../shared/ui/download';
 import { FaqList } from '../../../shared/ui/faq-list';
 import { JsonLd } from '../../../shared/ui/json-ld';
 import { SiteFooter } from '../../../shared/ui/site-footer';
-import { SITE_LINK, SiteHeader } from '../../../shared/ui/site-header';
+import { SiteHeader } from '../../../shared/ui/site-header';
 import { StepList } from '../../../shared/ui/step-list';
 import { AppShowcase } from '../../../widgets/app-showcase';
 import { BeforeAfter } from '../../../widgets/before-after';
+import { SampleStrip } from '../../../widgets/sample-strip';
 import { StepScrubber } from '../../../widgets/step-scrubber';
 
 import {
-  claudeModes,
+  aiModes,
   homeFaq,
   homeJsonLd,
   pairSteps,
@@ -33,7 +33,6 @@ import {
   CHAPTER_CSS,
   Chapter,
   FeatureCaption,
-  SampleStrip,
   SeriesFeature,
 } from './chapters';
 import { HandPanel, SayPanel } from './ways';
@@ -85,12 +84,12 @@ const othersOf = (kind: SampleKind, featured: Sample) =>
   SAMPLES.filter((sample) => sample.kind === kind && sample !== featured);
 
 /**
- * The site's home: the Mac app's page (the design canvas, 901). The app at
- * work at the top (Claude making samples in its window), then the samples
- * in three chapters (photos, design, many photos): they are the page's
- * account of what the app does, each one a recording to replay. Then the
- * two ways in (by hand, by saying it), how Claude pairs, questions, and the
- * download to come. The web has no editor.
+ * The site's home: the desktop app's page (the design canvas, 901). The
+ * app at work at the top (an AI making samples in its window), then the
+ * samples in three chapters (photos, design, many photos): they are the
+ * page's account of what the app does, each one a recording to replay.
+ * Then the two ways in (by hand, by saying it), how an AI connects,
+ * questions, and the download to come. The web has no editor.
  */
 export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
   const t = translatorFor(locale);
@@ -103,29 +102,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
     // `data-page-text`: the page's titles wrap like its sentences.
     <div data-page-text className="flex w-full flex-1 flex-col font-studio">
       <style>{CHAPTER_CSS}</style>
-      <SiteHeader t={t}>
-        <span className="flex flex-1 items-center gap-2 font-medium whitespace-nowrap">
-          <AiMark dot={4} />
-          {siteConfig.name}
-        </span>
-        <nav
-          aria-label={t('Sections')}
-          className="flex items-center gap-6 text-sm max-md:hidden"
-        >
-          <a href="#samples" className={SITE_LINK}>
-            {t('Samples')}
-          </a>
-          <a href="#app" className={SITE_LINK}>
-            {t('The app')}
-          </a>
-          <a href="#claude" className={SITE_LINK}>
-            {t('Pair Claude')}
-          </a>
-          <a href="#questions" className={SITE_LINK}>
-            {t('Questions')}
-          </a>
-        </nav>
-      </SiteHeader>
+      <SiteHeader locale={locale} />
 
       <main className="grid grid-cols-1 gap-32 pb-32 sm:gap-44">
         <section
@@ -144,7 +121,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           <div className="mx-auto grid max-w-4xl justify-items-center gap-7 text-center">
             <span className="flex h-8 items-center gap-2.5 rounded-full border bg-background/70 px-3.5 text-[13px] whitespace-nowrap backdrop-blur">
               <AiMark dot={4} />
-              {t('Toollyst Photo for Mac')}
+              {t('Toollyst Photo for Mac and Windows')}
             </span>
             <h1
               id="home-title"
@@ -157,7 +134,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
             </h1>
             <p className="max-w-2xl text-lg text-muted-foreground text-pretty sm:text-xl">
               {t(
-                'A photo editor and design app for Mac, with layers, masks, retouching, type and vectors. Ask Claude, and it builds the same layers you would, so you can open each one and change it.',
+                'A photo editor and design app for Mac and Windows, with layers, masks, retouching, type and vectors. Ask an AI, and it builds the same layers you would, so you can open each one and change it.',
               )}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-3">
@@ -174,7 +151,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
               <Download t={t} size="lg" variant="outline" />
             </div>
             <p className="font-mono text-xs whitespace-nowrap text-muted-foreground">
-              {t('Free · No ads · Your photos stay on your Mac')}
+              {t('Free · No ads · Your photos stay on your computer')}
             </p>
           </div>
           <div className="mx-auto mt-16 max-w-6xl sm:mt-20">
@@ -188,11 +165,10 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
         >
           <Chapter
             id="home-photos"
-            number="01"
             name={t('Photos')}
             title={t('Retouch, relight, remove. Just ask.')}
             text={t(
-              'Skin, sky, colour and the people who walked into the shot. Claude uses the models on your Mac, checks what it did and fixes what it missed.',
+              'Skin, sky, colour and the people who walked into the shot. The AI uses the models on your computer, checks what it did and fixes what it missed.',
             )}
           >
             <div className="site-rise grid gap-6">
@@ -202,16 +178,11 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
               />
               <FeatureCaption t={t} locale={locale} sample={gallery} />
             </div>
-            <SampleStrip
-              t={t}
-              locale={locale}
-              samples={othersOf('photo', gallery)}
-            />
+            <SampleStrip samples={othersOf('photo', gallery)} />
           </Chapter>
 
           <Chapter
             id="home-design"
-            number="02"
             name={t('Design')}
             title={t('Posters, logos and charts. Vector to the last point.')}
             text={t(
@@ -222,16 +193,11 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
               <StepScrubber sample={badge} />
               <FeatureCaption t={t} locale={locale} sample={badge} />
             </div>
-            <SampleStrip
-              t={t}
-              locale={locale}
-              samples={othersOf('design', badge)}
-            />
+            <SampleStrip samples={othersOf('design', badge)} />
           </Chapter>
 
           <Chapter
             id="home-photos-many"
-            number="03"
             name={t('Many photos')}
             title={t('One look across every shot.')}
             text={t(
@@ -281,7 +247,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
                 </h3>
                 <p className="text-muted-foreground text-pretty">
                   {t(
-                    'Tell Claude what you want. It adds the layers you would, checks its work, and you keep what it suggests or throw it away.',
+                    'Tell the AI what you want. It adds the layers you would, checks its work, and you keep what it suggests or throw it away.',
                   )}
                 </p>
               </div>
@@ -291,21 +257,21 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
         </section>
 
         <section
-          id="claude"
-          aria-labelledby="home-claude"
+          id="ai"
+          aria-labelledby="home-ai"
           className="mx-auto grid w-full max-w-6xl scroll-mt-8 grid-cols-1 gap-12 px-4 lg:px-8"
         >
           <SectionTitle
-            id="home-claude"
-            eyebrow={t('Pair Claude')}
-            title={t('You decide what Claude may do.')}
+            id="home-ai"
+            eyebrow={t('Connect AI')}
+            title={t('You decide what the AI may do.')}
             text={t(
-              'Claude Desktop or Claude Code connects to the app on your Mac. Change your mind at any time; it applies from the next thing Claude does.',
+              'AI apps such as Claude Desktop and Claude Code connect to the app on your computer. Change your mind at any time; it applies from the next thing the AI does.',
             )}
           />
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
             <ul className="grid content-start gap-2">
-              {claudeModes(t).map((mode) => (
+              {aiModes(t).map((mode) => (
                 <li
                   key={mode.name}
                   className="grid gap-1 rounded-2xl border bg-card px-5 py-4"
@@ -350,7 +316,7 @@ export function HomePage({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
           </h2>
           <p className="max-w-xl text-lg text-muted-foreground text-pretty">
             {t(
-              'The Mac app is almost ready. Every sample on this page was made in it, step by step. Wait for it.',
+              'The app is almost ready for Mac and Windows. Every sample on this page was made in it, step by step. Wait for it.',
             )}
           </p>
           <Download t={t} size="lg" />

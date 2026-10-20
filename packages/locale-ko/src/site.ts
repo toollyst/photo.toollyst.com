@@ -7,21 +7,14 @@ export const site: Messages = {
   Questions: '자주 묻는 질문',
 
   // The home (pages/home): the Mac app
-  'Toollyst Photo for Mac': 'Mac용 Toollyst Photo',
   'Edit by hand.': '손으로 고치거나,',
   'Or just say it.': '말로 시키세요.',
-  'A photo editor and design app for Mac, with layers, masks, retouching, type and vectors. Ask Claude, and it builds the same layers you would, so you can open each one and change it.':
-    '레이어, 마스크, 리터치, 글자, 벡터를 갖춘 Mac용 사진·디자인 앱입니다. Claude에게 말하면 사람이 쓰는 것과 같은 레이어를 만들어 주므로, 하나하나 열어 고칠 수 있습니다.',
-  'Free · No ads · Your photos stay on your Mac':
-    '무료 · 광고 없음 · 사진은 내 Mac에',
   'Two ways in': '두 가지 방법',
   'Your hands or your words. The same layers.': '손으로든 말로든, 같은 레이어.',
   'By hand': '손으로',
   'Layers, masks, blend modes, retouching, type and shapes, with the keys you know. Every setting is there to open.':
     '레이어, 마스크, 블렌드 모드, 리터치, 글자, 도형을 익숙한 단축키로 다룹니다. 모든 설정을 열어 볼 수 있습니다.',
   'Or just say it': '말로 시키기',
-  'Tell Claude what you want. It adds the layers you would, checks its work, and you keep what it suggests or throw it away.':
-    'Claude에게 원하는 것을 말하세요. 사람이 쓰는 레이어를 더하고 스스로 확인하며, 제안한 것은 남기거나 버릴 수 있습니다.',
   'Suggest changes': '변경 제안',
   Discard: '버리기',
   'Keep all': '모두 남기기',
@@ -32,7 +25,6 @@ export const site: Messages = {
   'Type and vectors': '글자와 벡터',
   'Type on a path, shapes, pen paths and pathfinder. SVG and PDF stay vectors.':
     '경로 위 글자, 도형, 펜 경로, 패스파인더. SVG와 PDF는 벡터 그대로 나갑니다.',
-  'Models on your Mac': 'Mac에서 도는 모델',
   'Remove the background, select the sky or a person, upscale ×4 and clean up noise, without uploading.':
     '배경 지우기, 하늘·사람 선택, 4배 업스케일, 노이즈 제거를 업로드 없이 합니다.',
   'Opens what you have': '가진 파일 그대로',
@@ -45,17 +37,8 @@ export const site: Messages = {
   'Library, export and print': '라이브러리, 내보내기, 인쇄',
   'Stars, flags and collections, synced settings, export presets and print layouts.':
     '별점, 깃발, 모음, 설정 동기화, 내보내기 프리셋, 인쇄 레이아웃.',
-  'You decide what Claude may do.': 'Claude가 할 일은 내가 정합니다.',
-  'Claude Desktop or Claude Code connects to the app on your Mac. Change your mind at any time; it applies from the next thing Claude does.':
-    'Claude Desktop이나 Claude Code가 내 Mac의 앱에 연결됩니다. 언제든 바꿀 수 있고, Claude가 다음에 하는 일부터 적용됩니다.',
   'Look only': '보기만',
-  'Claude sees the photo and answers. It changes nothing.':
-    'Claude가 사진을 보고 답합니다. 아무것도 바꾸지 않습니다.',
-  'Claude’s edits wait for you. Keep them or throw them away.':
-    'Claude의 편집이 나를 기다립니다. 남기거나 버리세요.',
   'Make changes': '바로 변경',
-  'Claude edits right away. Undo takes any of it back.':
-    'Claude가 바로 편집합니다. 실행 취소로 무엇이든 되돌립니다.',
   'Before you download': '다운로드 전에',
   You: '나',
   'Watch every step': '모든 단계 보기',
@@ -64,60 +47,25 @@ export const site: Messages = {
   'Before and after': '전과 후',
   Sections: '섹션',
   'The app': '앱',
-  'Pair Claude': 'Claude 연결',
   'Yes. The app is free and shows no ads.':
     '네. 앱은 무료이고 광고가 없습니다.',
   'Can I edit in my browser?': '브라우저에서 편집할 수 있나요?',
-  'Not right now. The editor is in the Mac app; this site shows what it does.':
-    '지금은 안 됩니다. 편집기는 Mac 앱에 있고, 이 사이트는 앱이 하는 일을 보여 줍니다.',
 
   // Shared
   Home: '홈',
   Tools: '도구',
 
   // The Mac app (pages/home)
-  'Toollyst Photo for Mac: a free photo editor app with Photoshop-like layers and masks, no ads, and Claude editing your photos with you over MCP.':
-    'Mac용 Toollyst Photo는 Photoshop 같은 레이어와 마스크를 갖춘 무료 사진 편집 앱입니다. 광고가 없고, Claude가 MCP로 함께 편집합니다.',
-  'Free photo editor app for Mac': 'Mac용 무료 사진 편집 앱',
   'Download for Mac': 'Mac용 다운로드',
-  'Coming soon for Mac': 'Mac용 출시 예정',
   'Mac app': 'Mac 앱',
-  'Connect Claude to Toollyst Photo for Mac':
-    'Mac용 Toollyst Photo에 Claude 연결하기',
   'In the app, choose Start with AI on Home, or open Settings › AI.':
     '앱의 홈에서 Start with AI를 누르거나 설정 › AI를 여세요.',
-  'Pick Claude Desktop or Claude Code, and what it may do: look only, suggest changes, or make changes.':
-    'Claude Desktop이나 Claude Code를 고르고, 할 수 있는 일을 고르세요. 보기만, 변경 제안, 바로 변경 중에서 선택합니다.',
-  'Click Install in Claude Desktop, or paste the line it gives you into Claude Code.':
-    'Install in Claude Desktop을 누르거나, 앱이 알려 주는 한 줄을 Claude Code에 붙여넣으세요.',
-  'Ask Claude, for example: “Make the open photo warmer and add a caption.”':
-    'Claude에게 요청하세요. 예: "열려 있는 사진을 더 따뜻하게 만들고 캡션을 넣어 줘."',
-  'Is the Mac app free?': 'Mac 앱은 무료인가요?',
-  'What does Claude see when I connect it?':
-    'Claude를 연결하면 무엇을 보게 되나요?',
-  'Only what you allow and what it asks for: the open photos’ names, layers and settings, and a picture of a photo when it asks to look. That picture goes to Claude and its provider. Nothing else leaves your Mac.':
-    '허용한 것과 Claude가 요청한 것만 봅니다. 열려 있는 사진의 이름, 레이어, 설정, 그리고 보겠다고 요청했을 때의 사진 이미지입니다. 그 이미지는 Claude와 그 제공업체로 전송됩니다. 그 밖의 것은 Mac을 벗어나지 않습니다.',
-  'Which agents can connect?': '어떤 에이전트를 연결할 수 있나요?',
-  'Claude Desktop, through an extension the app installs, and Claude Code. They connect to the app on your Mac only, with a token made when you pair them, and you can remove one at any time.':
-    '앱이 설치해 주는 확장으로 Claude Desktop을, 그리고 Claude Code를 연결할 수 있습니다. 연결할 때 만든 토큰으로 내 Mac의 앱에만 접속하며, 언제든지 삭제할 수 있습니다.',
   'Is there a Windows version?': 'Windows 버전도 있나요?',
-  'Not yet. The app is for Mac first.':
-    '아직 없습니다. 앱은 Mac용으로 먼저 나옵니다.',
-  '{name} for Mac': 'Mac용 {name}',
 
   // llms.txt and structured data (shared/lib)
   'Key facts:': '핵심 정보:',
-  'A photo and design editor app for Mac. Free, with no ads. No sign-up or account.':
-    'Mac용 사진·디자인 편집 앱입니다. 무료이고 광고가 없습니다. 가입이나 계정이 필요 없습니다.',
-  "Photos stay on the user's Mac. One leaves it only when a paired Claude asks to look at it.":
-    '사진은 사용자의 Mac에 남습니다. 연결한 Claude가 보겠다고 요청한 사진만 Mac을 벗어납니다.',
   'Opens JPEG, PNG, HEIC, WebP, PSD and SVG. Layers, masks, retouching, text, shapes and paths.':
     'JPEG, PNG, HEIC, WebP, PSD, SVG를 엽니다. 레이어, 마스크, 리터치, 글자, 도형, 경로가 있습니다.',
-  'Claude Code and Claude Desktop edit photos in the app over MCP, with the same layers a person uses.':
-    'Claude Code와 Claude Desktop이 MCP로 앱에서 사진을 편집하며, 사람이 쓰는 것과 같은 레이어를 씁니다.',
-  'The website has no editor. The editor is the Mac app.':
-    '웹사이트에는 편집기가 없습니다. 편집기는 Mac 앱입니다.',
-  'the Mac app, and how to pair Claude': 'Mac 앱과 Claude 연결 방법',
   Pages: '페이지',
   Sitemap: '사이트맵',
   Language: '언어',
@@ -136,16 +84,8 @@ export const site: Messages = {
   'The request: {request}': '요청: {request}',
   Pause: '일시 정지',
   Play: '재생',
-  'Make one in the Mac app': 'Mac 앱에서 만들기',
   'Where you are': '현재 위치',
-  '{title}, made by Claude': 'Claude가 만든 {title}',
-  'Watch every step Claude took in Toollyst Photo for Mac to make it: “{request}”':
-    'Claude가 Mac용 Toollyst Photo에서 이것을 만든 모든 단계를 보세요: “{request}”',
-  'Every step Claude took in Toollyst Photo for Mac, with the tool it called, recorded as it worked. Each one is a layer you can open and change.':
-    'Claude가 Mac용 Toollyst Photo에서 거친 모든 단계와 부른 도구를 작업하는 그대로 기록했습니다. 단계마다 직접 열어 고칠 수 있는 레이어입니다.',
   'More samples': '다른 샘플',
-  'every step Claude took for “{request}”':
-    '“{request}” 요청에 Claude가 거친 모든 단계',
   'Rooftop party poster': '루프톱 파티 포스터',
   'Turn this into a poster for our rooftop party, Friday 24 Oct at 7 PM, Saigon.':
     '이 사진으로 루프톱 파티 포스터를 만들어 주세요. 10월 24일 금요일 저녁 7시, 사이공입니다.',
@@ -333,8 +273,6 @@ export const site: Messages = {
   'Watch the samples': '샘플 보기',
   'Retouch, relight, remove. Just ask.':
     '다듬고, 빛을 바꾸고, 지우기. 말만 하세요.',
-  'Skin, sky, colour and the people who walked into the shot. Claude uses the models on your Mac, checks what it did and fixes what it missed.':
-    '피부, 하늘, 색, 그리고 사진에 끼어든 사람까지. Claude가 내 Mac의 모델로 고치고, 한 일을 확인해 놓친 것을 바로잡습니다.',
   Design: '디자인',
   'Posters, logos and charts. Vector to the last point.':
     '포스터, 로고, 차트. 마지막 점까지 벡터로.',
@@ -345,8 +283,6 @@ export const site: Messages = {
   'Copy a look, match the light, lay them out together. Lightroom’s sync, done for you, and still yours to adjust.':
     '톤을 복사하고, 빛을 맞추고, 한데 늘어놓기. 라이트룸의 동기화를 대신 해 주고, 고치는 것은 여전히 내 몫입니다.',
   'To be continued.': '다음 이야기는 곧.',
-  'The Mac app is almost ready. Every sample on this page was made in it, step by step. Wait for it.':
-    'Mac 앱이 거의 준비됐습니다. 이 페이지의 샘플은 모두 그 앱에서 한 단계씩 만들었습니다. 조금만 기다려 주세요.',
   'Play the steps': '단계 재생',
   Steps: '단계',
   'Step {n} of {count}: {name}': '{count}단계 중 {n}단계: {name}',
@@ -707,4 +643,74 @@ export const site: Messages = {
   'Saved for the site': '사이트용으로 저장',
   'Saved the strip as a full-size image for the portfolio page; the three portraits stay editable underneath.':
     '포트폴리오 페이지용으로 띠를 원래 크기 이미지로 저장했습니다. 아래의 세 인물 사진은 계속 고칠 수 있습니다.',
+  // The home, the samples and the bar: the app for Mac and Windows, any AI
+  'Toollyst Photo for Mac and Windows': 'Mac·Windows용 Toollyst Photo',
+  'A photo editor and design app for Mac and Windows, with layers, masks, retouching, type and vectors. Ask an AI, and it builds the same layers you would, so you can open each one and change it.':
+    '레이어, 마스크, 리터치, 글자, 벡터를 갖춘 Mac·Windows용 사진·디자인 앱입니다. AI에게 말하면 사람이 쓰는 것과 같은 레이어를 만들어 주므로, 하나하나 열어 고칠 수 있습니다.',
+  'Free · No ads · Your photos stay on your computer':
+    '무료 · 광고 없음 · 사진은 내 컴퓨터에만',
+  'Tell the AI what you want. It adds the layers you would, checks its work, and you keep what it suggests or throw it away.':
+    'AI에게 원하는 것을 말하세요. 사람이 쓰는 레이어를 더하고 스스로 확인하며, 제안한 것은 남기거나 버릴 수 있습니다.',
+  'Models on your computer': '내 컴퓨터에서 도는 모델',
+  'You decide what the AI may do.': 'AI가 할 일은 내가 정합니다.',
+  'AI apps such as Claude Desktop and Claude Code connect to the app on your computer. Change your mind at any time; it applies from the next thing the AI does.':
+    'Claude Desktop, Claude Code 같은 AI 앱이 내 컴퓨터의 앱에 연결됩니다. 언제든 바꿀 수 있고, AI가 다음에 하는 일부터 적용됩니다.',
+  'The AI sees the photo and answers. It changes nothing.':
+    'AI가 사진을 보고 답합니다. 아무것도 바꾸지 않습니다.',
+  'The AI’s edits wait for you. Keep them or throw them away.':
+    'AI의 편집이 나를 기다립니다. 남기거나 버리세요.',
+  'The AI edits right away. Undo takes any of it back.':
+    'AI가 바로 편집합니다. 실행 취소로 무엇이든 되돌립니다.',
+  'Connect AI': 'AI 연결',
+  'Not right now. The editor is in the app for Mac and Windows; this site shows what it does.':
+    '지금은 안 됩니다. 편집기는 Mac·Windows 앱에 있고, 이 사이트는 앱이 하는 일을 보여 줍니다.',
+  'Toollyst Photo for Mac and Windows: a free photo editor app with Photoshop-like layers and masks, no ads, and AI editing your photos with you over MCP.':
+    'Mac·Windows용 Toollyst Photo는 Photoshop 같은 레이어와 마스크를 갖춘 무료 사진 편집 앱입니다. 광고가 없고, AI가 MCP로 함께 편집합니다.',
+  'Free photo editor app for Mac and Windows':
+    'Mac·Windows용 무료 사진 편집 앱',
+  'Download for Windows': 'Windows용 다운로드',
+  'Coming soon': '출시 예정',
+  'Coming soon for Mac and Windows': 'Mac·Windows용 출시 예정',
+  'Connect an AI to Toollyst Photo': 'Toollyst Photo에 AI 연결하기',
+  'Pick your AI app, such as Claude Desktop or Claude Code, and what it may do: look only, suggest changes, or make changes.':
+    'Claude Desktop, Claude Code 같은 AI 앱을 고르고, 할 수 있는 일을 고르세요. 보기만, 변경 제안, 바로 변경 중에서 선택합니다.',
+  'Install it with one click, or paste the line it gives you into your AI app.':
+    '한 번 눌러 설치하거나, 앱이 알려 주는 한 줄을 AI 앱에 붙여넣으세요.',
+  'Ask the AI, for example: “Make the open photo warmer and add a caption.”':
+    'AI에게 요청하세요. 예: "열려 있는 사진을 더 따뜻하게 만들고 캡션을 넣어 줘."',
+  'Is the app free?': '앱은 무료인가요?',
+  'What does the AI see when I connect it?':
+    'AI를 연결하면 무엇을 보게 되나요?',
+  'Only what you allow and what it asks for: the open photos’ names, layers and settings, and a picture of a photo when it asks to look. That picture goes to the AI and its provider. Nothing else leaves your computer.':
+    '허용한 것과 AI가 요청한 것만 봅니다. 열려 있는 사진의 이름, 레이어, 설정, 그리고 보겠다고 요청했을 때의 사진 이미지입니다. 그 이미지는 AI와 그 제공업체로 전송됩니다. 그 밖의 것은 내 컴퓨터를 떠나지 않습니다.',
+  'Which AI apps can connect?': '어떤 AI 앱을 연결할 수 있나요?',
+  'AI apps that connect over MCP, such as Claude Desktop (through an extension the app installs) and Claude Code. They connect to the app on your computer only, with a token made when you pair them, and you can remove one at any time.':
+    'MCP로 연결하는 AI 앱입니다. 앱이 설치해 주는 확장으로 Claude Desktop을, 그리고 Claude Code를 연결할 수 있습니다. 연결할 때 만든 토큰으로 내 컴퓨터의 앱에만 접속하며, 언제든지 삭제할 수 있습니다.',
+  'Yes. The app is for Mac and Windows.': '네. 앱은 Mac과 Windows용입니다.',
+  '{name} for Mac and Windows': 'Mac·Windows용 {name}',
+  'A photo and design editor app for Mac and Windows. Free, with no ads. No sign-up or account.':
+    'Mac·Windows용 사진·디자인 편집 앱. 무료이고 광고가 없으며, 가입이나 계정이 필요 없습니다.',
+  "Photos stay on the user's computer. One leaves it only when a paired AI asks to look at it.":
+    '사진은 사용자의 컴퓨터에 남습니다. 연결한 AI가 보겠다고 요청한 사진만 컴퓨터를 벗어납니다.',
+  'AI apps such as Claude Code and Claude Desktop edit photos in the app over MCP, with the same layers a person uses.':
+    'Claude Code, Claude Desktop 같은 AI 앱이 MCP로 앱에서 사진을 편집하며, 사람이 쓰는 것과 같은 레이어를 씁니다.',
+  'The website has no editor. The editor is the app for Mac and Windows.':
+    '웹사이트에는 편집기가 없습니다. 편집기는 Mac·Windows 앱입니다.',
+  'the app, and how to connect an AI': '앱과 AI 연결 방법',
+  'Make one in the app': '앱에서 만들기',
+  '{title}, made by AI': 'AI가 만든 {title}',
+  'Watch every step the AI took in Toollyst Photo to make it: “{request}”':
+    'AI가 Toollyst Photo에서 이것을 만든 모든 단계를 보세요: “{request}”',
+  'Every step the AI took in Toollyst Photo, with the tool it called, recorded as it worked. Each one is a layer you can open and change.':
+    'AI가 Toollyst Photo에서 거친 모든 단계와 부른 도구를 작업하는 그대로 기록했습니다. 단계마다 직접 열어 고칠 수 있는 레이어입니다.',
+  'every step the AI took for “{request}”':
+    '“{request}” 요청에 AI가 거친 모든 단계',
+  'Skin, sky, colour and the people who walked into the shot. The AI uses the models on your computer, checks what it did and fixes what it missed.':
+    '피부, 하늘, 색, 그리고 사진에 끼어든 사람까지. AI가 내 컴퓨터의 모델로 고치고, 한 일을 확인해 놓친 것을 바로잡습니다.',
+  'The app is almost ready for Mac and Windows. Every sample on this page was made in it, step by step. Wait for it.':
+    'Mac·Windows 앱이 거의 준비됐습니다. 이 페이지의 샘플은 모두 그 앱에서 한 단계씩 만들었습니다. 조금만 기다려 주세요.',
+  AI: 'AI',
+  'Previous samples': '이전 샘플',
+  'Next samples': '다음 샘플',
+  Conversation: '대화',
 };

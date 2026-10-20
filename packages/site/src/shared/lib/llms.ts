@@ -13,7 +13,7 @@ import { absoluteUrl } from './seo';
  */
 export function llmsTxt(
   locale: Locale = DEFAULT_LOCALE,
-  /** Samples to replay: what Claude made in the app, step by step. */
+  /** Samples to replay: what an AI made in the app, step by step. */
   samples: readonly { title: string; request: string; path: string }[] = [],
 ): string {
   const t = translatorFor(locale);
@@ -25,19 +25,19 @@ export function llmsTxt(
 
 ${t('Key facts:')}
 
-- ${t('A photo and design editor app for Mac. Free, with no ads. No sign-up or account.')}
-- ${t("Photos stay on the user's Mac. One leaves it only when a paired Claude asks to look at it.")}
+- ${t('A photo and design editor app for Mac and Windows. Free, with no ads. No sign-up or account.')}
+- ${t("Photos stay on the user's computer. One leaves it only when a paired AI asks to look at it.")}
 - ${t('Opens JPEG, PNG, HEIC, WebP, PSD and SVG. Layers, masks, retouching, text, shapes and paths.')}
-- ${t('Claude Code and Claude Desktop edit photos in the app over MCP, with the same layers a person uses.')}
-- ${t('The website has no editor. The editor is the Mac app.')}
+- ${t('AI apps such as Claude Code and Claude Desktop edit photos in the app over MCP, with the same layers a person uses.')}
+- ${t('The website has no editor. The editor is the app for Mac and Windows.')}
 
 ## ${t('Pages')}
 
-- [${t('Home')}](${url('/')}): ${t('the Mac app, and how to pair Claude')}
+- [${t('Home')}](${url('/')}): ${t('the app, and how to connect an AI')}
 ${samples
   .map(
     (sample) =>
-      `- [${t(sample.title)}](${url(sample.path)}): ${t('every step Claude took for “{request}”', { request: t(sample.request) })}`,
+      `- [${t(sample.title)}](${url(sample.path)}): ${t('every step the AI took for “{request}”', { request: t(sample.request) })}`,
   )
   .join('\n')}
 - [${t('Sitemap')}](${absoluteUrl('/sitemap.xml')})

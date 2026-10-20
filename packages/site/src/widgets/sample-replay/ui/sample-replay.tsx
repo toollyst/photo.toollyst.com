@@ -16,7 +16,7 @@ const RECENT = 3;
 
 /**
  * A sample played back step by step (the design canvas, 902): the picture
- * after each step, what Claude said and the tool it called, and every step
+ * after each step, what the AI said and the tool it called, and every step
  * in a list to jump to. The pictures are drawn already; nothing runs here.
  */
 export function SampleReplay({
@@ -195,7 +195,7 @@ export function SampleReplay({
             href={`${path('/')}#app`}
             className={cn(buttonVariants({ size: 'sm' }), 'whitespace-nowrap')}
           >
-            {t('Make one in the Mac app')}
+            {t('Make one in the app')}
           </Link>
         </div>
       </section>

@@ -110,7 +110,7 @@ export function websiteSchema(locale: Locale = DEFAULT_LOCALE): JsonLdNode {
   };
 }
 
-/** The desktop app: free, for Mac, downloaded when there is a release. */
+/** The desktop app: free, for Mac and Windows, downloaded when there is a release. */
 export function softwareApplicationSchema({
   name,
   description,
@@ -133,7 +133,7 @@ export function softwareApplicationSchema({
     url: absoluteUrl(localePath(locale, path)),
     inLanguage: locale,
     applicationCategory: 'MultimediaApplication',
-    operatingSystem: 'macOS',
+    operatingSystem: 'macOS, Windows',
     isAccessibleForFree: true,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     featureList: features,

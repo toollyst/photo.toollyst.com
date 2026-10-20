@@ -104,7 +104,7 @@ export function HandPanel({ t, sample }: { t: Translate; sample: Sample }) {
 }
 
 /**
- * Or just say it: the request, what Claude said and the tools it called
+ * Or just say it: the request, what the AI said and the tools it called
  * (from the sample's recording), and its edits waiting to be kept.
  */
 export function SayPanel({ t, sample }: { t: Translate; sample: Sample }) {
@@ -116,7 +116,7 @@ export function SayPanel({ t, sample }: { t: Translate; sample: Sample }) {
       </p>
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <AiMark dot={4} />
-        Claude
+        {t('AI')}
       </div>
       {said.slice(0, 3).map((step) => (
         <div key={step.name} className="grid gap-1.5">
