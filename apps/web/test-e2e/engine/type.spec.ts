@@ -369,6 +369,31 @@ test('live effects on text change its letters and leave it text', async ({
   ).toBeLessThan(3);
 });
 
+test('text with an effect is set on the canvas where an SVG sets it', async ({
+  page,
+  outlineFonts,
+}) => {
+  await poster(page);
+  const text = await addLayer(page, 'layer:text', {
+    text: 'TEXT',
+    color: '#ffffff',
+    font: 'g:Inter',
+    size: 12,
+    position: 'center',
+  });
+  await setValues(page, text.stepId as string, {
+    effects: [{ type: 'offset', amount: 0.01 }],
+  });
+  // Both its letters' outlines, laid out by the same measures.
+  const canvas = (await inkNow(page)).box;
+  const svg = (await inkOf(page, await exported(page, { format: 'svg' }))).box;
+  expect(outlineFonts.length).toBeGreaterThan(0);
+  if (!canvas || !svg) throw new Error('no ink');
+  for (const side of ['left', 'top', 'right', 'bottom'] as const) {
+    expect(Math.abs(canvas[side] - svg[side]), side).toBeLessThanOrEqual(1);
+  }
+});
+
 test('an appearance entry’s own effect grows it alone on text’s letters', async ({
   page,
   outlineFonts,
