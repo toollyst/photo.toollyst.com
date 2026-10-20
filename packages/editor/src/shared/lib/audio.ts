@@ -29,7 +29,10 @@ export type MixedSound = {
   sound: AudioBuffer;
   at: number;
   from: number;
+  /** Seconds on the timeline. */
   length: number;
+  /** How fast it plays: 1 as recorded. */
+  rate: number;
   /** 1 is as recorded. */
   volume: number;
   fadeIn: number;
@@ -51,6 +54,7 @@ export async function mixAudio(
   for (const each of sounds) {
     const source = context.createBufferSource();
     source.buffer = each.sound;
+    source.playbackRate.value = each.rate;
     const gain = context.createGain();
     const { at, end, volume } = each;
     // In over its fade in, out over its fade out, as loud as it is between.
@@ -63,7 +67,8 @@ export async function mixAudio(
       gain.gain.linearRampToValueAtTime(0, end);
     }
     source.connect(gain).connect(context.destination);
-    source.start(at, each.from, each.length);
+    // The part of the sound it plays, counted in the sound's own seconds.
+    source.start(at, each.from, each.length * each.rate);
   }
   return context.startRendering();
 }

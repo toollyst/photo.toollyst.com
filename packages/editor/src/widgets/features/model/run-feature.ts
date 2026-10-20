@@ -102,6 +102,7 @@ import {
   type SymbolismInput,
   type SyncPart,
   saveComp,
+  setClipSpeed,
   setColorSettings,
   setGrid,
   setKey,
@@ -498,6 +499,8 @@ export type FeatureInputs = {
   'three-d': ThreeDChange | null;
   /** The layer's clip on the video timeline; null takes it off. */
   'video-clip': TrackChange | null;
+  /** The video clip's speed, %. */
+  'clip-speed': { speed: number };
   /** A key on the layer's track at `t` seconds; a null value takes the one there away. */
   keyframe: {
     channel: TrackChannel;
@@ -948,6 +951,8 @@ const RUNNERS: Runners = {
     clipLayers(context.photo.id, [layerOf(context)], by, hide, true),
   'video-clip': (context, change) =>
     edit(context.photo.id, (now) => setTrack(now, layerOf(context), change)),
+  'clip-speed': (context, { speed }) =>
+    edit(context.photo.id, (now) => setClipSpeed(now, layerOf(context), speed)),
   keyframe: (context, { channel, ...key }) =>
     edit(context.photo.id, (now) =>
       setKey(now, layerOf(context), channel, key),
