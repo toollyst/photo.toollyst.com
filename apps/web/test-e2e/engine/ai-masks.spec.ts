@@ -221,6 +221,34 @@ test('Depth Range selects from the nearest part to a depth, fading past it', asy
   expect(near(far, WHITE, 12)).toBe(true);
 });
 
+test('Lens Blur by depth keeps the focal depth sharp and blurs the far', async ({
+  page,
+}) => {
+  await standInMaskModels(page);
+  await keepModels(page, keptItem('depth'));
+  await start(page);
+  await newCanvas(page, 200, 200, '#ffffff');
+  // A black and white checkerboard: a 20 px repeat of 10 px squares.
+  await addLayer(page, 'layer:pattern', { pattern: 'checker', size: 10 });
+  // The stand-in's bottom is the nearest: kept sharp, the top blurred.
+  await addLayer(page, 'layer:blur', {
+    method: 'depth',
+    radius: 5,
+    focalDepth: 0,
+    depthRange: 10,
+    depthFade: 20,
+  });
+  const contrast = async (y: number) => {
+    const [a, b] = await colorsAt(page, [
+      [0.47, y],
+      [0.53, y],
+    ]);
+    return Math.abs(a[0] - b[0]);
+  };
+  expect(await contrast(0.95)).toBeGreaterThan(200);
+  expect(await contrast(0.05)).toBeLessThan(60);
+});
+
 test('Select Objects selects the thing in a box, or brushed over, inside the box', async ({
   page,
 }) => {
