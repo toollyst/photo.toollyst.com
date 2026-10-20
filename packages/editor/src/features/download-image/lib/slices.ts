@@ -38,6 +38,8 @@ let runs = 0;
 /** A clear picture the photo's size: what a layer alone is drawn on. */
 async function clearPicture(width: number, height: number) {
   const canvas = new OffscreenCanvas(width, height);
+  // A canvas saves only once it has a context.
+  canvas.getContext('2d');
   return canvas.convertToBlob({ type: 'image/png' });
 }
 
