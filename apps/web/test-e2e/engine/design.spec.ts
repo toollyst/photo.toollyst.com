@@ -620,6 +620,42 @@ test('a glow fades by distance when Precise, and its noise specks it', async ({
   expect(new Set(row.map(([r]) => r)).size).toBeGreaterThan(4);
 });
 
+test('a glow can be a gradient out from the edge, its range moving the colors', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 400, '#000000');
+  // A white square, 140–260 px; a glow 10 % (40 px) out, red to blue.
+  const { layerId } = await shape(page, {
+    placement: box(0.35, 0.35, 0.3, 0.3),
+    fill: '#ffffff',
+  });
+  await setValues(page, layerId, {
+    styleGlow: true,
+    styleGlowFill: 'gradient',
+    styleGlowColor: '#ff0000',
+    styleGlowColorEnd: '#0000ff',
+    styleGlowOpacity: 100,
+    styleGlowBlend: 'source-over',
+    styleGlowSize: 10,
+    styleGlowTechnique: 'precise',
+  });
+  const [near, middle, far] = await colorsAt(page, [
+    [136 / 400, 0.5],
+    [120 / 400, 0.5],
+    [108 / 400, 0.5],
+  ]);
+  expect(near[0]).toBeGreaterThan(200);
+  expect(near[2]).toBeLessThan(50);
+  expect(Math.abs(middle[0] - middle[2])).toBeLessThan(40);
+  expect(far[2]).toBeGreaterThan(150);
+  expect(far[0]).toBeLessThan(100);
+  // A low range keeps the edge's color further out.
+  await setValues(page, layerId, { styleGlowRange: 25 });
+  const [moved] = await colorsAt(page, [[120 / 400, 0.5]]);
+  expect(moved[0]).toBeGreaterThan(200);
+});
+
 test('a stroke can be a gradient across what is drawn', async ({ page }) => {
   await canvas(page);
   const { layerId } = await shape(page, {
