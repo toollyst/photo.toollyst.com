@@ -33,6 +33,7 @@ import {
   MAX_EFFECTS,
   MAX_FRAME_CHANGES,
   MAX_FRAMES,
+  MAX_FREEFORM_POINTS,
   MAX_LIVE_PAINTS,
   MAX_PINS,
   MAX_RUNS,
@@ -872,6 +873,25 @@ export function propInput(spec: PropSpec): z.ZodType | null {
             .describe('0–100 per point; left out, all 100.'),
         })
         .describe(describe(spec, 'The whole mesh.'));
+    case 'colorPoints':
+      return z
+        .array(
+          z.object({
+            x: z.number().min(0).max(1).describe('Across, 0–1 of the box.'),
+            y: z.number().min(0).max(1).describe('Down, 0–1 of the box.'),
+            color: z
+              .string()
+              .regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/)
+              .describe('#rrggbb, or #rrggbbaa.'),
+            spread: z
+              .number()
+              .min(0)
+              .max(100)
+              .describe('How far it reaches, 0–100.'),
+          }),
+        )
+        .max(MAX_FREEFORM_POINTS)
+        .describe(describe(spec, 'With fillStyle "freeform".'));
     case 'runs':
       return z
         .array(
