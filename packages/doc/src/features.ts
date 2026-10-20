@@ -351,6 +351,25 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'variables',
+    name: 'Variables',
+    description:
+      'Name what a layer can change from one version to the next: whether it shows, a text layer’s words, an image layer’s picture.',
+    on: 'photo',
+    group: 'versions',
+    use: 'bar',
+  },
+  {
+    id: 'data-sets',
+    name: 'Data sets',
+    description:
+      'A value for each variable, typed or from a spreadsheet’s rows, to show the design as each has it and save a file of each.',
+    on: 'photo',
+    group: 'versions',
+    use: 'bar',
+    applies: (photo) => !!photo.variables?.list?.length,
+  },
+  {
     id: 'guides',
     name: 'Guides',
     description:

@@ -157,6 +157,7 @@ export type {
   Step,
   StepGroup,
   Swatch,
+  VariableKind,
 } from './document';
 export {
   allKept,

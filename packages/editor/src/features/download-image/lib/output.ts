@@ -8,6 +8,7 @@ import { saver } from '../../../shared/platform';
 import { animationFile } from './animation';
 import { cmykFile } from './cmyk';
 import { compFiles } from './comps';
+import { dataSetFiles } from './data-sets';
 import { psdFile } from './psd';
 import { fileFor, type ImageFormat, type SaveFor } from './save-for';
 import { swatchFile } from './swatches';
@@ -77,7 +78,8 @@ export async function downloadSvg(photoId: string) {
  * artboard), with `pdf` the same as a vector PDF (a page the size of the
  * photo, or of each artboard), with `project` the project file
  * (.toollyst) Save project makes, with `psd` a Photoshop file of its
- * layers, with `comps` a ZIP of the file of each layer comp, and with
+ * layers, with `comps` a ZIP of the file of each layer comp, with
+ * `sets` a ZIP of the file of each data set, and with
  * `ase` its swatches as Adobe Swatch Exchange, with `cmyk` the image as a
  * CMYK TIFF separated for its color settings' press; with an image type
  * (`image/png`…) the image in that format. For an agent that asks for the
@@ -94,6 +96,7 @@ export async function exportedFile(
     | 'gif'
     | 'apng'
     | 'comps'
+    | 'sets'
     | 'ase'
     | 'cmyk'
     | ImageFormat
@@ -104,6 +107,7 @@ export async function exportedFile(
   }
   if (format === 'project') return projectFile(photoId);
   if (format === 'comps') return compFiles(photoId);
+  if (format === 'sets') return dataSetFiles(photoId);
   if (format === 'ase') return swatchFile(photoId);
   if (format === 'psd') return psdFile(photoId);
   if (format === 'gif' || format === 'apng') {

@@ -8,10 +8,12 @@ import {
   type Arrangement,
   type ArrangeOptions,
   addArtboard,
+  addDataSet,
   addGuides,
   addLiquifyStrokes,
   alignSteps,
   applyComp,
+  applyDataSet,
   applyGraphicStyle,
   arrangeSteps,
   attachToPlane,
@@ -21,9 +23,11 @@ import {
   type CompUses,
   canvasSize,
   changeComp,
+  changeDataSet,
   changeMaskPart,
   createGradientMesh,
   defineGraphicStyle,
+  defineVariable,
   distortStep,
   type EachTransform,
   type EffectsChange,
@@ -39,6 +43,7 @@ import {
   type GuideLayout,
   getFeature,
   guidesFromLayers,
+  importDataSets,
   isLiquifyStep,
   LIQUIFY_TOOL,
   layoutGuides,
@@ -69,7 +74,10 @@ import {
   releasePerspective,
   removeArtboard,
   removeComp,
+  removeDataSet,
   removeGuides,
+  removeVariable,
+  renameVariable,
   resizeCanvas,
   type SimplifySettings,
   SLIDESHOW_TEMPLATES,
@@ -91,6 +99,7 @@ import {
   transformEach,
   unlinkGraphicStyle,
   unthreadText,
+  type VariableKind,
   warpStep,
 } from '@photo/doc';
 import {
@@ -163,6 +172,7 @@ import {
   smoothShape,
 } from '../../../features/combine-shapes';
 import {
+  dataSetPicture,
   downloadAllPhotos,
   downloadGallery,
   downloadPhotos,
@@ -323,6 +333,28 @@ export type FeatureInputs = {
         };
       }
     | { remove: string };
+  /** A variable put on a layer (`visibility`, `text` or `picture`), renamed or taken away. */
+  variables:
+    | { define: { layer: string; kind: VariableKind; name?: string } }
+    | { rename: { id: string; name: string } }
+    | { remove: string };
+  /**
+   * A data set added or changed (values by variable id or name), taken
+   * away, brought in from a sheet's text (replacing the sets, or added),
+   * or applied to the layers.
+   */
+  'data-sets':
+    | { add: { name?: string; values?: Record<string, unknown> } }
+    | {
+        change: {
+          id: string;
+          name?: string;
+          values?: Record<string, unknown>;
+        };
+      }
+    | { remove: string }
+    | { import: { text: string; replace?: boolean } }
+    | { apply: string };
   'break-instance': undefined;
   /** Text wrap made (`on`) or released, with its offset (% of the shorter side) and whether text goes inside. */
   'text-wrap': { on: boolean; offset?: number; invert?: boolean };
@@ -661,6 +693,31 @@ const RUNNERS: Runners = {
         return changeComp(now, id, change);
       }
       return removeComp(now, input.remove);
+    }),
+  variables: ({ photo }, input) =>
+    edit(photo.id, (now) => {
+      if ('define' in input) return defineVariable(now, input.define);
+      if ('rename' in input) {
+        return renameVariable(now, input.rename.id, input.rename.name);
+      }
+      return removeVariable(now, input.remove);
+    }),
+  'data-sets': ({ photo }, input) =>
+    edit(photo.id, (now) => {
+      if ('add' in input) return addDataSet(now, input.add);
+      if ('change' in input) {
+        const { id, ...change } = input.change;
+        return changeDataSet(now, id, change);
+      }
+      if ('import' in input) {
+        return importDataSets(now, input.import.text, {
+          replace: input.import.replace,
+        });
+      }
+      if ('apply' in input) {
+        return applyDataSet(now, input.apply, dataSetPicture);
+      }
+      return removeDataSet(now, input.remove);
     }),
   'merge-down': (context) =>
     bakeLayers(context.photo.id, { kind: 'merge', ids: [layerOf(context)] }),

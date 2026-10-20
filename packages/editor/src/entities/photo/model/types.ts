@@ -1,6 +1,7 @@
 import type {
   DocumentLayout,
   DocumentLibrary,
+  DocumentVariables,
   LayerComp,
   PhotoDocument,
   PhotoInfo,
@@ -46,6 +47,8 @@ export type Photo = {
   layout?: DocumentLayout;
   /** Layer comps (`PhotoDocument.comps`). */
   comps?: LayerComp[];
+  /** Variables and data sets (`PhotoDocument.variables`). */
+  variables?: DocumentVariables;
   createdAt: number;
   updatedAt: number;
   /** Output restored from browser storage, shown until the steps rerun. */

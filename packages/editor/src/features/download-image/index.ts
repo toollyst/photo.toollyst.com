@@ -1,3 +1,4 @@
+export { dataSetPicture } from './lib/data-sets';
 export { downloadAllPhotos } from './lib/download-all';
 export {
   downloadPhotos,

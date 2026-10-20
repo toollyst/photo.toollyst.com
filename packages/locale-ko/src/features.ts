@@ -62,6 +62,12 @@ export const features: Messages = {
   'Layer comps': '레이어 구성',
   'Versions of a design in one document: which layers show, where they are and how they look, by name, to switch between and save each as a file.':
     '한 문서 안의 여러 버전입니다. 어떤 레이어가 보이고 어디에 어떤 모양으로 있는지를 이름으로 두고, 바꿔 보거나 각각 파일로 저장합니다.',
+  Variables: '변수',
+  'Name what a layer can change from one version to the next: whether it shows, a text layer’s words, an image layer’s picture.':
+    '버전마다 레이어에서 바뀔 것에 이름을 붙입니다. 보일지, 글자 레이어의 글, 이미지 레이어의 그림입니다.',
+  'Data sets': '데이터 세트',
+  'A value for each variable, typed or from a spreadsheet’s rows, to show the design as each has it and save a file of each.':
+    '변수마다 값을 직접 넣거나 스프레드시트의 줄에서 가져와, 세트마다 디자인을 보고 각각 파일로 저장합니다.',
   Guides: '안내선',
   'Lines to line things up on and snap to: at a place, as columns and rows, or at a layer’s edges.':
     '맞추고 붙일 선입니다. 원하는 자리에, 열과 행으로, 또는 레이어의 가장자리에 둡니다.',
