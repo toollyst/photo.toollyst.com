@@ -241,6 +241,7 @@ export async function exported(
       | 'psd'
       | 'gif'
       | 'apng'
+      | 'mp4'
       | 'comps'
       | 'sets'
       | 'slices'
@@ -364,3 +365,61 @@ export const box = (x: number, y: number, width: number, height: number) => ({
   height,
   rotation: 0,
 });
+
+/**
+ * An MP4 played in a <video>: its length and size, and RGB at 0–1 points
+ * (the middle by default) at each moment; null when this browser can't
+ * play its codec.
+ */
+export function watchVideo(
+  page: Page,
+  base64: string,
+  moments: number[],
+  points: Point[] = [[0.5, 0.5]],
+) {
+  return page.evaluate(
+    async ({ base64, moments, points }) => {
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const blob = new Blob([bytes], { type: 'video/mp4' });
+      const video = document.createElement('video');
+      video.muted = true;
+      video.src = URL.createObjectURL(blob);
+      const ready = await new Promise<boolean>((resolve) => {
+        video.onloadeddata = () => resolve(true);
+        video.onerror = () => resolve(false);
+      });
+      if (!ready) return null;
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      if (!context) return null;
+      const pixels: number[][][] = [];
+      for (const at of moments) {
+        await new Promise<void>((resolve) => {
+          video.onseeked = () => resolve();
+          video.currentTime = at;
+        });
+        context.drawImage(video, 0, 0);
+        pixels.push(
+          points.map(([x, y]) => {
+            const { data } = context.getImageData(
+              Math.min(canvas.width - 1, Math.floor(canvas.width * x)),
+              Math.min(canvas.height - 1, Math.floor(canvas.height * y)),
+              1,
+              1,
+            );
+            return [data[0], data[1], data[2]];
+          }),
+        );
+      }
+      return {
+        duration: video.duration,
+        width: video.videoWidth,
+        height: video.videoHeight,
+        pixels,
+      };
+    },
+    { base64, moments, points },
+  );
+}
