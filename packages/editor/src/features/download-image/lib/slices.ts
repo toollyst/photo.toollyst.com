@@ -43,8 +43,13 @@ async function clearPicture(width: number, height: number) {
   return canvas.convertToBlob({ type: 'image/png' });
 }
 
-/** The box around what is drawn on a picture; null when nothing is. */
-async function drawnOn(file: Blob): Promise<Piece | null> {
+/**
+ * The box around what is drawn on a picture, and the picture's size; the
+ * box null when nothing is.
+ */
+async function drawnOn(
+  file: Blob,
+): Promise<{ box: Piece | null; width: number; height: number }> {
   const bitmap = await createImageBitmap(file);
   try {
     const { width, height } = bitmap;
@@ -55,12 +60,12 @@ async function drawnOn(file: Blob): Promise<Piece | null> {
     const { data } = context.getImageData(0, 0, width, height);
     const sides = { top: true, bottom: true, left: true, right: true };
     // Nothing to trim: what is drawn fills the picture.
-    return (
+    const box =
       trimBox(data, width, height, 'clear', sides) ??
       (data.some((value, i) => i % 4 === 3 && value > 0)
         ? { x: 0, y: 0, width, height }
-        : null)
-    );
+        : null);
+    return { box, width, height };
   } finally {
     bitmap.close();
   }
@@ -102,7 +107,34 @@ export async function sliceFiles(
     : null;
   const used = new Set<string>();
   const entries: { name: string; blob: Blob; file: SliceFile }[] = [];
-  for (const [k, { scale, suffix, format }] of sliceScalesOf(photo).entries()) {
+  const scales = sliceScalesOf(photo);
+  const alone = (key: string, scale: number, of: string) =>
+    renderDocument(
+      `slices:${run}:${key}`,
+      clear as Blob,
+      sliceRender(photo, { scale, alone: of }),
+    );
+  // A layer's box is found once, at the largest size, so every size is
+  // that box scaled: an icon at 0.5x is exactly half its 1x width even
+  // where its edge falls between pixels there.
+  const largest = Math.max(...scales.map((each) => each.scale));
+  const boxes = new Map<string, Piece | null>();
+  for (const slice of slices) {
+    if (!slice.of || boxes.has(slice.of)) continue;
+    const { box } = await drawnOn(
+      await alone(`measure:${slice.id}`, largest, slice.of),
+    );
+    boxes.set(
+      slice.of,
+      box && {
+        x: box.x / largest,
+        y: box.y / largest,
+        width: box.width / largest,
+        height: box.height / largest,
+      },
+    );
+  }
+  for (const [k, { scale, suffix, format }] of scales.entries()) {
     let finished: Promise<Blob> | null = null;
     const whole = () => {
       finished ??= renderDocument(
@@ -113,12 +145,12 @@ export async function sliceFiles(
       return finished;
     };
     for (const slice of slices) {
-      const cut = await cutOf(slice, scale, whole, (of) =>
-        renderDocument(
-          `slices:${run}:${k}:${slice.id}`,
-          clear as Blob,
-          sliceRender(photo, { scale, alone: of }),
-        ),
+      const cut = await cutOf(
+        slice,
+        scale,
+        whole,
+        (of) => alone(`${k}:${slice.id}`, scale, of),
+        boxes,
       );
       if (!cut) continue;
       const [made] = await renderStepsFiles(
@@ -161,20 +193,33 @@ export async function sliceFiles(
   };
 }
 
-/** Where a slice is cut from, and its box there; null when its layer draws nothing. */
+/**
+ * Where a slice is cut from, and its box there; null when its layer draws
+ * nothing. A layer's box is `boxes`' (at 1x) at this scale, rounded.
+ */
 async function cutOf(
   slice: Slice,
   scale: number,
   whole: () => Promise<Blob>,
   aloneOf: (of: string) => Promise<Blob>,
+  boxes: ReadonlyMap<string, Piece | null>,
 ): Promise<{ from: Blob; box: Piece } | null> {
   if (!slice.of) {
     const [box] = slicePieces([slice], scale);
     return box ? { from: await whole(), box } : null;
   }
+  const base = boxes.get(slice.of);
+  if (!base) return null;
   const alone = await aloneOf(slice.of);
-  const box = await drawnOn(alone);
-  if (!box) return null;
+  const { width, height } = await drawnOn(alone);
+  const x = Math.min(Math.max(0, Math.round(base.x * scale)), width - 1);
+  const y = Math.min(Math.max(0, Math.round(base.y * scale)), height - 1);
+  const box = {
+    x,
+    y,
+    width: Math.max(1, Math.min(Math.round(base.width * scale), width - x)),
+    height: Math.max(1, Math.min(Math.round(base.height * scale), height - y)),
+  };
   return { from: slice.alone ? alone : await whole(), box };
 }
 

@@ -133,6 +133,51 @@ test('slices and an asset, each at 1x and 2x', async ({ page }) => {
   ).toEqual(['Badge', 'Logo', 'Slice 1', 'Slice 2']);
 });
 
+test('an asset is its 1x box scaled at every size, though its edge falls between pixels', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 200, 100, '#ffffff');
+  // A 64 px tile at x = 101: at 0.5x its edges fall on half pixels.
+  const tile = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    placement: box(101 / 200, 18 / 100, 64 / 200, 64 / 100),
+  });
+  await call(page, 'slices', {
+    ...NONE,
+    action: 'add',
+    name: 'Icon',
+    of: tile.layerId,
+    alone: true,
+  });
+  await call(page, 'slices', {
+    ...NONE,
+    action: 'scales',
+    scales: [0.5, 1, 2].map((scale) => ({
+      scale,
+      suffix: `-${64 * scale}`,
+      format: 'png',
+    })),
+  });
+  const files = unzip((await exported(page, { format: 'slices' })).bytes);
+  const sizes = await Promise.all(
+    files.map(async (file) => {
+      const { width, height } = await decode(
+        page,
+        { base64: file.bytes.toString('base64'), mimeType: 'image/png' },
+        [],
+      );
+      return [file.name, width, height];
+    }),
+  );
+  expect(sizes).toEqual([
+    ['Icon-32.png', 32, 32],
+    ['Icon-64.png', 64, 64],
+    ['Icon-128.png', 128, 128],
+  ]);
+});
+
 test('Trim cuts the clear edges away', async ({ page }) => {
   await start(page);
   // A 100 × 80 picture, clear but for a red square from (20, 10) to (60, 50).
