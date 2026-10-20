@@ -230,6 +230,9 @@ export const features: Messages = {
   Print: '인쇄',
   'Chosen photos laid out on pages, a grid or a picture package, with borders, captions and cut guides: one PDF or a JPEG a page.':
     '고른 사진을 격자나 사진 패키지로 쪽에 배치합니다. 테두리·캡션·재단선까지 넣어 PDF 하나나 쪽마다 JPEG로 만듭니다.',
+  Book: '책',
+  'Chosen photos laid out as a book: a cover with a title, page layouts in turn, captions and page numbers; one PDF or a JPEG a page.':
+    '고른 사진을 책으로 배치합니다. 제목이 있는 표지, 차례로 쓰는 쪽 레이아웃, 캡션과 쪽 번호까지 넣어 PDF 하나나 쪽마다 JPEG로 만듭니다.',
   Slideshow: '슬라이드쇼',
   'Chosen photos a slide each, fitted or filling, with words, title slides and fades: a video, or a PDF a page a slide.':
     '고른 사진을 한 장씩 슬라이드로 맞추거나 채우고, 글·제목 슬라이드·페이드를 넣어 비디오나 슬라이드마다 한 쪽인 PDF로 만듭니다.',

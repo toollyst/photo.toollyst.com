@@ -1,5 +1,6 @@
 import {
   normalizePrintSettings,
+  type PrintPage,
   type PrintPhoto,
   type PrintSettings,
   printPages,
@@ -24,28 +25,21 @@ import { blankPage, printPhoto } from './photo-facts';
 let runs = 0;
 
 /**
- * The open photos printed with the settings (made whole from what is
- * given): one PDF of every page, or the pages as JPEG files (one on its
- * own, several in a ZIP). Throws when a photo isn't open or nothing fits.
+ * Pages drawn (each the engine's layers on a blank page) and saved: one
+ * PDF of them all the paper's size, or a JPEG a page (several in a ZIP).
  */
-export async function printPhotos(
-  photoIds: readonly string[],
-  given: Partial<PrintSettings> | PrintSettings,
+export async function pagesFile(
+  pages: readonly PrintPage[],
+  format: 'pdf' | 'jpeg',
+  name: string,
 ): Promise<{ blob: Blob; name: string; pages: number }> {
-  if (!photoIds.length) throw new Error('No photos to print.');
-  const settings = normalizePrintSettings(given);
-  const photos: PrintPhoto[] = [];
-  for (const id of photoIds) photos.push(await printPhoto(id));
-  const pages = printPages(settings, photos);
-  if (!pages.length) throw new Error('No photo fits the page as set.');
   runs += 1;
   const made: Blob[] = [];
   for (const [index, page] of pages.entries()) {
     const blank = await blankPage(page.width, page.height, page.background);
     made.push(await renderSteps(`print:${runs}:${index}`, blank, page.steps));
   }
-  const name = photos.length === 1 ? photos[0].facts.name : 'Print';
-  if (settings.format === 'pdf') {
+  if (format === 'pdf') {
     const blob = writePdf(
       await Promise.all(
         pages.map(async (page, index) => ({
@@ -77,6 +71,25 @@ export async function printPhotos(
     })),
   );
   return { blob, name: `${name}.zip`, pages: made.length };
+}
+
+/**
+ * The open photos printed with the settings (made whole from what is
+ * given): one PDF of every page, or the pages as JPEG files (one on its
+ * own, several in a ZIP). Throws when a photo isn't open or nothing fits.
+ */
+export async function printPhotos(
+  photoIds: readonly string[],
+  given: Partial<PrintSettings> | PrintSettings,
+): Promise<{ blob: Blob; name: string; pages: number }> {
+  if (!photoIds.length) throw new Error('No photos to print.');
+  const settings = normalizePrintSettings(given);
+  const photos: PrintPhoto[] = [];
+  for (const id of photoIds) photos.push(await printPhoto(id));
+  const pages = printPages(settings, photos);
+  if (!pages.length) throw new Error('No photo fits the page as set.');
+  const name = photos.length === 1 ? photos[0].facts.name : 'Print';
+  return pagesFile(pages, settings.format, name);
 }
 
 /**

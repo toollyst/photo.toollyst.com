@@ -174,6 +174,8 @@ export {
   useNewCanvasStore,
 } from './features/open-photo';
 export {
+  bookPhotos,
+  downloadBook,
   downloadPrint,
   downloadSlideshow,
   printPhotos,

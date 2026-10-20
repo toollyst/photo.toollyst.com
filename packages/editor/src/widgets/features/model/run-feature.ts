@@ -49,6 +49,7 @@ import {
   makeWithTopObject,
   maskShape,
   moveGuide,
+  normalizeBookSettings,
   normalizeExportSettings,
   normalizePrintSettings,
   normalizeSlideshowSettings,
@@ -170,6 +171,7 @@ import {
 import { bakeLayers, usePicked } from '../../../features/edit-steps';
 import { tracePhoto } from '../../../features/image-trace';
 import {
+  downloadBook,
   downloadPrint,
   downloadSlideshow,
 } from '../../../features/print-photos';
@@ -404,6 +406,7 @@ export type FeatureInputs = {
   slideshow:
     | { photos?: string[]; template?: string; settings?: unknown }
     | undefined;
+  book: { photos?: string[]; settings?: unknown } | undefined;
 };
 
 /**
@@ -828,6 +831,11 @@ const RUNNERS: Runners = {
       normalizePrintSettings(input?.settings, base),
     );
   },
+  book: (_context, input) =>
+    downloadBook(
+      input?.photos ?? usePhotoStore.getState().order,
+      normalizeBookSettings(input?.settings),
+    ),
   slideshow: (_context, input) => {
     const base = SLIDESHOW_TEMPLATES.find(
       (each) => each.name === input?.template,
