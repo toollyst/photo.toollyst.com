@@ -149,6 +149,7 @@ const CAPABILITIES: {
       '"rasterize"',
       '"stamp"',
       '"break"',
+      '"frame"',
     ],
   },
   { what: 'use a photo’s layers on all photos', tool: 'copy_to_all_photos' },
