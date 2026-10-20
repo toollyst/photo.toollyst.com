@@ -16,7 +16,8 @@ import {
 /*
  * Illustrator's area type and threaded text: wrapped text inside a shape
  * of its own, and on into more boxes when its own is full; what does not
- * fit is overset, and check says so.
+ * fit is overset, and check says so. And Text Wrap: a layer above pushes
+ * the text aside.
  */
 
 const STORY = Array.from({ length: 60 }, () => 'flow').join(' ');
@@ -100,4 +101,41 @@ test('area type wraps inside its shape; check says what is overset', async ({
     await call(page, 'check', { photoId: null }, 'ask'),
   );
   expect(checked).toContain('"overset"');
+});
+
+test('text wraps around a layer above it, on both sides, until it is released', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 200, '#ffffff');
+  await addLayer(page, 'layer:text', {
+    text: STORY,
+    color: '#000000',
+    size: 6,
+    position: 'free',
+    fit: 'wrap',
+    placement: box(0.05, 0.05, 0.9, 0.9),
+  });
+  // An unseen box in the middle: it draws nothing, so the ink is the text's.
+  const ball = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: 'transparent',
+    placement: box(0.4, 0.3, 0.2, 0.4),
+  });
+  const middle: [number, number, number, number] = [0.42, 0.33, 0.16, 0.34];
+  expect(await inkIn(page, middle)).toBeGreaterThan(10);
+  await layer(page, ball.stepId as string, 'wrap', null);
+  expect(await inkIn(page, middle)).toBe(0);
+  // The lines go on past it: ink both sides of it.
+  expect(await inkIn(page, [0.1, 0.35, 0.25, 0.3])).toBeGreaterThan(10);
+  expect(await inkIn(page, [0.65, 0.35, 0.25, 0.3])).toBeGreaterThan(10);
+  // Moved to the top left, the text follows it.
+  await setValues(page, ball.stepId as string, {
+    placement: box(0.05, 0.05, 0.2, 0.3),
+  });
+  const corner: [number, number, number, number] = [0.07, 0.08, 0.16, 0.24];
+  expect(await inkIn(page, middle)).toBeGreaterThan(10);
+  expect(await inkIn(page, corner)).toBe(0);
+  await layer(page, ball.stepId as string, 'unwrap', null);
+  expect(await inkIn(page, corner)).toBeGreaterThan(10);
 });
