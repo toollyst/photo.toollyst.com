@@ -756,11 +756,16 @@ export {
 export { setTextWrap, withWraps, wrapsFor } from './text-wrap';
 export { setThreeD, type ThreeDChange } from './three-d';
 export {
+  AUDIO_TOOL,
+  type AudioPiece,
   addMotion,
+  audioMix,
   MOTIONS,
   type Motion,
   momentKey,
+  type PlacedAudio,
   type PlacedVideo,
+  placeAudio,
   placeVideo,
   setKey,
   setTimeline,

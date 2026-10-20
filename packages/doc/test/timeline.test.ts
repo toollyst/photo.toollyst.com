@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addMotion,
+  audioMix,
   momentKey,
+  placeAudio,
   placeVideo,
   setKey,
   setTimeline,
@@ -271,5 +273,135 @@ describe('video clips', () => {
     expect(shown.steps.find((s) => s.id === stepId)?.values.asset).toBe(
       'frame-1',
     );
+  });
+});
+
+describe('audio on the video timeline', () => {
+  const VIDEO = { width: 320, height: 180, duration: 2 };
+  const FRAME = { width: 320, height: 320 };
+
+  function withClip() {
+    const edit = placeVideo(
+      EMPTY,
+      {
+        videoId: 'clip-a',
+        stillId: 'still-a',
+        video: VIDEO,
+        frame: FRAME,
+        name: 'Clip',
+      },
+      [],
+    );
+    return { photo: after(EMPTY, edit), stepId: edit?.result as string };
+  }
+
+  it('mixes a video clip’s own sound while its clip is on', () => {
+    const { photo, stepId } = withClip();
+    expect(audioMix(photo)).toEqual([
+      {
+        stepId,
+        asset: 'clip-a',
+        at: 0,
+        from: 0,
+        length: 2,
+        volume: 1,
+        fadeIn: 0,
+        fadeOut: 0,
+        end: 2,
+      },
+    ]);
+    // Silent at volume 0, and when its layer is hidden.
+    const silent = {
+      ...photo,
+      steps: photo.steps.map((step) =>
+        step.id === stepId
+          ? { ...step, values: { ...step.values, volume: 0 } }
+          : step,
+      ),
+    };
+    expect(audioMix(silent)).toEqual([]);
+    const layer = photo.steps.find((s) => s.id === stepId)?.groupId as string;
+    const hidden = {
+      ...photo,
+      groups: {
+        ...photo.groups,
+        [layer]: { ...photo.groups[layer], enabled: false },
+      },
+    };
+    expect(audioMix(hidden)).toEqual([]);
+  });
+
+  it('puts a sound on, after the last, and the timeline keeps its length', () => {
+    const { photo } = withClip();
+    const edit = placeAudio(
+      photo,
+      { audioId: 'song', duration: 3.5, name: 'Song' },
+      [],
+    );
+    const once = after(photo, edit);
+    const step = once.steps.find((each) => each.id === edit?.result);
+    expect(step?.toolId).toBe('layer:audio');
+    expect(step?.values).toMatchObject({
+      audio: 'song',
+      inPoint: 0,
+      length: 3.5,
+      volume: 100,
+    });
+    // The video stays two seconds: the song is cut at its end.
+    expect(timelineOf(once)?.timeline.duration).toBe(2);
+    expect(audioMix(once).at(-1)).toMatchObject({
+      asset: 'song',
+      at: 0,
+      length: 2,
+      end: 2,
+    });
+    const second = placeAudio(
+      once,
+      { audioId: 'more', duration: 1, name: 'More' },
+      [],
+    );
+    const twice = after(once, second);
+    expect(
+      timelineOf(twice)?.timeline.tracks.find((t) => t.id === second?.result),
+    ).toMatchObject({ start: 2, end: 3 });
+    // Starting at the video's end, it is never heard.
+    expect(audioMix(twice).map((piece) => piece.asset)).toEqual([
+      'clip-a',
+      'song',
+    ]);
+  });
+
+  it('makes a timeline as long as the sound when there is none', () => {
+    const edit = placeAudio(
+      EMPTY,
+      { audioId: 'song', duration: 4, name: 'Song' },
+      [],
+    );
+    const photo = after(EMPTY, edit);
+    expect(timelineOf(photo)?.timeline.duration).toBe(4);
+    const trimmed = after(
+      photo,
+      setTrack(photo, edit?.result as string, {
+        start: 1,
+        fadeIn: 0.5,
+        fadeOut: 1,
+      }),
+    );
+    expect(audioMix(trimmed)).toEqual([
+      {
+        stepId: edit?.result,
+        asset: 'song',
+        at: 1,
+        from: 0,
+        length: 3,
+        volume: 1,
+        fadeIn: 0.5,
+        fadeOut: 1,
+        end: 4,
+      },
+    ]);
+    expect(
+      placeAudio(EMPTY, { audioId: '', duration: 1, name: 'x' }, []),
+    ).toBeNull();
   });
 });

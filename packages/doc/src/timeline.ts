@@ -32,6 +32,7 @@ import { placedBounds, transformSteps } from './transform';
 
 export const TIMELINE_TOOL = 'layer:timeline';
 export const VIDEO_TOOL = 'layer:video';
+export const AUDIO_TOOL = 'layer:audio';
 
 export type TimelineFormat = 'mp4' | 'gif';
 
@@ -605,4 +606,116 @@ export function placeVideo(
   return edit && stepId
     ? { ...edit, label: `Add ${name}`, result: stepId }
     : null;
+}
+
+/**
+ * A sound in the video's mix: an audio layer's, or a video layer's own.
+ * It plays the file `asset` from `from` for `length` seconds, starting at
+ * `at` on the timeline, as loud as `volume` (1 is as recorded), fading in
+ * over `fadeIn` seconds from `at` and out over `fadeOut` up to `end`, the
+ * end of its clip.
+ */
+export type AudioPiece = {
+  stepId: string;
+  asset: string;
+  at: number;
+  from: number;
+  length: number;
+  volume: number;
+  fadeIn: number;
+  fadeOut: number;
+  end: number;
+};
+
+/**
+ * What the video sounds like: each audio layer and each video layer with a
+ * volume, while its clip is on (and the layer shown), cut at the video's
+ * end. Empty without a timeline.
+ */
+export function audioMix(photo: PhotoDocument): AudioPiece[] {
+  const found = timelineOf(photo);
+  if (!found) return [];
+  const { tracks, duration } = found.timeline;
+  return photo.steps.flatMap((step) => {
+    if (step.toolId !== AUDIO_TOOL && step.toolId !== VIDEO_TOOL) return [];
+    if (!isStepOn(photo, step)) return [];
+    const asset = String(
+      (step.toolId === AUDIO_TOOL ? step.values.audio : step.values.video) ??
+        '',
+    );
+    const volume = Number(step.values.volume ?? 100) / 100;
+    if (!asset || !(volume > 0)) return [];
+    const track = clipTrack(photo, tracks, step);
+    const at = track?.start ?? 0;
+    const end = Math.min(track?.end ?? duration, duration);
+    const from = Number(step.values.inPoint) || 0;
+    const whole = Number(step.values.length) || 0;
+    const length = Math.min(end - at, whole > 0 ? whole - from : Infinity);
+    if (!(length > 0)) return [];
+    return [
+      {
+        stepId: step.id,
+        asset,
+        at,
+        from,
+        length,
+        volume,
+        fadeIn: track?.fadeIn ?? 0,
+        fadeOut: track?.fadeOut ?? 0,
+        end,
+      },
+    ];
+  });
+}
+
+/** What `placeAudio` puts on: the file's id, its length and name. */
+export type PlacedAudio = { audioId: string; duration: number; name: string };
+
+/**
+ * Puts a sound on the video timeline, as Photoshop's Add Audio: an audio
+ * layer of the file, its clip after the last sound's (the timeline made as
+ * long as it when there is none; one there keeps its length, so music
+ * longer than the video ends with it). One undo; the result is its step id.
+ */
+export function placeAudio(
+  photo: PhotoDocument,
+  { audioId, duration, name }: PlacedAudio,
+  others: string[],
+): Edit<string> | null {
+  const tool = getTool(AUDIO_TOOL);
+  if (!tool || !audioId || !(duration > 0)) return null;
+  const found = timelineOf(photo);
+  const start = Math.max(
+    0,
+    ...photo.steps
+      .filter((step) => step.toolId === AUDIO_TOOL)
+      .map((step) => {
+        const track = found?.timeline.tracks.find(
+          (each) => each.id === step.id,
+        );
+        return track
+          ? Math.min(
+              track.end ?? found?.timeline.duration ?? 0,
+              found?.timeline.duration ?? 0,
+            )
+          : 0;
+      }),
+  );
+  const end = Math.round((start + duration) * 1000) / 1000;
+  const step = toolStep(
+    tool,
+    { audio: audioId, inPoint: 0, length: duration },
+    others,
+  );
+  const edit = chained(photo, [
+    (now) => ({
+      label: `Add ${name}`,
+      steps: [...now.steps, step],
+      selection: now.selection,
+      result: undefined,
+    }),
+    (now) => setTrack(now, step.id, { start, end }),
+    (now) => (found ? null : setTimeline(now, { duration: end })),
+  ]);
+  return edit ? { ...edit, label: `Add ${name}`, result: step.id } : null;
 }
