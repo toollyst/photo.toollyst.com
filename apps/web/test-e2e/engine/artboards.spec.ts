@@ -75,12 +75,12 @@ test('artboards export as a ZIP of images, one per page, by name', async ({
     placement: box(0, 0, 1, 1),
   });
   const file = await exported(page);
-  // The file is named after the canvas, "cards 1000×200".
-  expect(file.name).toBe('cards 1000×200.zip');
+  // The file is named after the canvas, "cards".
+  expect(file.name).toBe('cards.zip');
   expect(zipNames(file.bytes)).toEqual([
-    'cards 1000×200-01-Artboard 1.png',
-    'cards 1000×200-02-Artboard 2.png',
-    'cards 1000×200-03-Artboard 3.png',
+    'cards-01-Artboard 1.png',
+    'cards-02-Artboard 2.png',
+    'cards-03-Artboard 3.png',
   ]);
 });
 
@@ -94,10 +94,10 @@ test('artboards export as a ZIP of SVGs and as a vector PDF of pages', async ({
     placement: box(0.05, 0.1, 0.2, 0.8),
   });
   const svgs = await exported(page, { format: 'svg' });
-  expect(svgs.name).toBe('cards 650×200.zip');
+  expect(svgs.name).toBe('cards.zip');
   expect(zipNames(svgs.bytes)).toEqual([
-    'cards 650×200-01-Artboard 1.svg',
-    'cards 650×200-02-Artboard 2.svg',
+    'cards-01-Artboard 1.svg',
+    'cards-02-Artboard 2.svg',
   ]);
   // The second page looks at its own part of the canvas.
   expect(svgs.bytes.toString('utf8')).toContain('viewBox="350 0 300 200"');
@@ -113,7 +113,7 @@ test('the PDF output makes a page of each artboard', async ({ page }) => {
   await addLayer(page, 'layer:pdf');
   const file = await exported(page);
   expect(file.mimeType).toBe('application/pdf');
-  expect(file.name).toBe('cards 1000×200.pdf');
+  expect(file.name).toBe('cards.pdf');
   expect(pageCount(file.bytes)).toBe(3);
 });
 
@@ -146,7 +146,7 @@ test('a new page keeps what is on the canvas where it was', async ({
   // The canvas grew to twice its width, and the one page left saves on
   // its own: the band is still on its right half.
   const file = await exported(page);
-  expect(file.name).toBe('cards 300×200-01-Artboard 1.png');
+  expect(file.name).toBe('cards-01-Artboard 1.png');
   const [left, band] = await colorsAt(page, [
     [0.25, 0.5],
     [0.75, 0.5],

@@ -49,7 +49,7 @@ export type CanvasSpec = {
   width: number;
   height: number;
   background: CanvasBackground;
-  /** The file name, without extension; "Canvas" when not given. */
+  /** The file name, without extension; "Canvas" and its size when not given. */
   name?: string;
   /**
    * Pages of `width` × `height` (artboards), side by side `gap` pixels
@@ -125,8 +125,12 @@ export async function newCanvas(spec: CanvasSpec): Promise<string | null> {
   if (problem) throw new Error(problem);
   const { background } = spec;
   const blob = await blankCanvas(width, height, background);
-  const base = (spec.name?.trim() || 'Canvas').replace(/[\\/:*?"<>|]/g, '-');
-  const file = new File([blob], `${base} ${width}×${height}.png`, {
+  // Named as asked (its files are named after it), else by its size.
+  const base = (spec.name?.trim() || `Canvas ${width}×${height}`).replace(
+    /[\\/:*?"<>|]/g,
+    '-',
+  );
+  const file = new File([blob], `${base}.png`, {
     type: 'image/png',
   });
   const [id] = await openPhotoFiles([file]);

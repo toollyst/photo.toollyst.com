@@ -161,13 +161,13 @@ test('a project file opens again with every layer, still editable', async ({
   const [file, about] = exported.content;
   expect(file.resource?.mimeType).toBe('application/vnd.toollyst.project+zip');
   expect(JSON.parse((about as unknown as { text: string }).text)).toMatchObject(
-    { name: 'poster 400×300.toollyst' },
+    { name: 'poster.toollyst' },
   );
 
   await callTool(page, 'close_photo', { photoId: null }, 'auto');
   expect(await photos(page)).toEqual([]);
   const project = {
-    name: 'poster 400×300.toollyst',
+    name: 'poster.toollyst',
     mimeType: '',
     buffer: Buffer.from(file.resource?.blob ?? '', 'base64'),
   };

@@ -277,7 +277,7 @@ test('a design saves as SVG: shapes as vectors, device-font text as its own pict
     placement: box(0.55, 0.6, 0.4, 0.3),
   });
   const svg = await svgOf(page);
-  expect(svg.name).toBe('poster 400×300.svg');
+  expect(svg.name).toBe('poster.svg');
   const { text } = svg;
   expect(text).toContain('viewBox="0 0 400 300"');
   // The blank canvas is a plain color, not a picture.

@@ -79,7 +79,7 @@ test('a design exports as a vector PDF: shapes as paths, text as its own picture
   });
   const { type, bytes, about } = await exportPdf(page);
   expect(type).toBe('application/pdf');
-  expect(about.name).toBe('poster 400×300.pdf');
+  expect(about.name).toBe('poster.pdf');
   expect(bytes.startsWith('%PDF-1.4')).toBe(true);
   // A page the size of the photo at 96 pixels to the inch.
   expect(bytes).toContain('/MediaBox [0 0 300 225]');
