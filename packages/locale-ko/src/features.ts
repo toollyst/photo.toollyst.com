@@ -193,6 +193,9 @@ export const features: Messages = {
   'Opacity mask': '불투명 마스크',
   'Shows the layer as much as another layer is light: white shows it, black hides it.':
     '다른 레이어가 밝은 만큼 이 레이어를 보입니다. 흰색은 보이고 검은색은 가립니다.',
+  Frame: '프레임',
+  'A shape, path or text as a frame an open photo fills; on a frame, another photo in it.':
+    '모양·패스·글자를 열린 사진이 채우는 프레임으로 만듭니다. 프레임에서는 다른 사진을 넣습니다.',
   'Pass through': '통과',
   'Lets the blend modes and adjustments on a layer reach what is under it, as if they were not on a layer.':
     '레이어 위의 블렌드 모드와 보정이 레이어 밖, 그 아래까지 닿게 합니다.',

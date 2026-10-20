@@ -192,6 +192,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   rasterize: 'layer',
   clip: 'clip',
   'opacity-mask': 'clip',
+  frame: 'layer',
   'pass-through': 'layer',
   'release-clip': 'clip',
   flip: 'reshape',

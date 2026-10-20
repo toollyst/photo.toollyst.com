@@ -52,8 +52,10 @@ import {
   type FlipAxis,
   type Freehand,
   featureTargets,
+  fillFrame,
   fillWithPattern,
   flipSteps,
+  frameOf,
   type GuideLayout,
   getFeature,
   guidesFromLayers,
@@ -65,6 +67,7 @@ import {
   liveMaskFromSelection,
   type MeshHighlight,
   type Motion,
+  makeFrame,
   makeLivePaint,
   makePattern,
   makeWithTopObject,
@@ -558,6 +561,8 @@ export type FeatureInputs = {
   /** The layer it shows through (a step, or a layer's group id). */
   clip: { by: string; hide?: boolean };
   'opacity-mask': { by: string; hide?: boolean };
+  /** The open photo that fills the frame, or goes in in place of what does. */
+  frame: { photoId?: string };
   'pass-through': { on: boolean };
   'release-clip': undefined;
   flip: { axis: FlipAxis };
@@ -1017,6 +1022,16 @@ const RUNNERS: Runners = {
     clipLayers(context.photo.id, [layerOf(context)], by, hide),
   'opacity-mask': (context, { by, hide }) =>
     clipLayers(context.photo.id, [layerOf(context)], by, hide, true),
+  frame: (context, { photoId }) =>
+    edit(context.photo.id, (now) => {
+      const id = layerOf(context);
+      if (!frameOf(now, id)) {
+        const stepId = context.targets.layer?.stepId ?? id;
+        return makeFrame(now, { stepId, photoId });
+      }
+      if (!photoId) throw new Error('Pick the photo to put in the frame.');
+      return fillFrame(now, id, photoId);
+    }),
   'video-clip': (context, change) =>
     edit(context.photo.id, (now) => setTrack(now, layerOf(context), change)),
   transition: (context, change) =>

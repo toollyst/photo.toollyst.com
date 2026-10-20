@@ -16,6 +16,7 @@ import { clippedBy, maskStepOf } from './clip';
 import { isBendable } from './distort';
 import type { PhotoDocument, Step } from './document';
 import { photoFields } from './edit';
+import { canFrame, frameOf } from './frames';
 import { takesGraphicStyle } from './graphic-style';
 import { INSTANCE_TOOL } from './instance';
 import {
@@ -911,6 +912,17 @@ const EDITS: readonly Feature[] = [
     on: 'layer',
     group: 'layer',
     use: 'bar',
+  },
+  {
+    id: 'frame',
+    name: 'Frame',
+    description:
+      'A shape, path or text as a frame an open photo fills; on a frame, another photo in it.',
+    on: 'layer',
+    group: 'layer',
+    use: 'edit',
+    applies: (photo, { layer }) =>
+      !!layer && (!!frameOf(photo, layer.id) || canFrame(photo, layer.stepId)),
   },
   {
     id: 'pass-through',
