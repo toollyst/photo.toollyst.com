@@ -297,6 +297,14 @@ describe('layer style values', () => {
       styleInnerGlowContour: 'ring',
       styleBevel: true,
       styleBevelGloss: 'cone',
+      styleStroke: true,
+      styleStrokeFill: 'pattern',
+      styleStrokePattern: 'stripes',
+    });
+    expect(style?.stroke?.pattern).toEqual({
+      pattern: 'stripes',
+      background: '#ffffff',
+      size: 2,
     });
     expect(style).not.toBeNull();
     expect(layerStyle(styleValues(style as LayerStyle))).toEqual(style);

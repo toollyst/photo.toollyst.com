@@ -151,6 +151,19 @@ const satin = on('styleSatin');
 const gradient = on('styleGradient');
 const pattern = on('stylePattern');
 const blendIf = on('styleBlendIf');
+const strokeFill =
+  (fill: string) =>
+  (values: Record<string, unknown>): boolean =>
+    stroke(values) && values.styleStrokeFill === fill;
+
+/** How a gradient in a style runs. */
+const GRADIENT_STYLES = [
+  { value: 'linear', label: 'Linear' },
+  { value: 'radial', label: 'Radial' },
+  { value: 'reflected', label: 'Reflected' },
+  { value: 'angle', label: 'Angle' },
+  { value: 'diamond', label: 'Diamond' },
+];
 
 /** One end of a Blend If range, 0–255. */
 const level = (label: string, defaultValue: number, hint?: string) =>
@@ -299,6 +312,65 @@ export const STYLE_PROPS = {
   }),
   styleStrokeOpacity: opacity('Stroke opacity', 100, stroke),
   styleStrokeBlend: blendOf('Stroke blend', 'source-over', stroke),
+  styleStrokeFill: prop.select({
+    label: 'Stroke fill',
+    default: 'color',
+    options: [
+      { value: 'color', label: 'Color' },
+      { value: 'gradient', label: 'Gradient' },
+      { value: 'pattern', label: 'Pattern' },
+    ],
+    visible: stroke,
+  }),
+  styleStrokeGradientFrom: prop.color({
+    label: 'Stroke gradient start',
+    default: '#000000',
+    visible: strokeFill('gradient'),
+  }),
+  styleStrokeGradientTo: prop.color({
+    label: 'Stroke gradient end',
+    default: '#ffffff',
+    visible: strokeFill('gradient'),
+  }),
+  styleStrokeGradientStyle: prop.select({
+    label: 'Stroke gradient style',
+    default: 'linear',
+    options: GRADIENT_STYLES,
+    visible: strokeFill('gradient'),
+  }),
+  styleStrokeGradientAngle: prop.number({
+    label: 'Stroke gradient angle',
+    default: 90,
+    min: -180,
+    max: 180,
+    unit: '°',
+    slider: true,
+    visible: strokeFill('gradient'),
+  }),
+  styleStrokePattern: prop.select({
+    label: 'Stroke pattern',
+    hint: 'In the stroke color.',
+    default: 'diagonal',
+    options: PATTERN_OPTIONS,
+    visible: strokeFill('pattern'),
+  }),
+  styleStrokePatternBackground: prop.color({
+    label: 'Stroke pattern background',
+    default: '#ffffff',
+    alpha: true,
+    visible: strokeFill('pattern'),
+  }),
+  styleStrokePatternSize: prop.number({
+    label: 'Stroke pattern size',
+    hint: 'How wide one repeat is, as % of the picture’s shorter side.',
+    default: 2,
+    min: 0.5,
+    max: 50,
+    step: 0.1,
+    unit: '%',
+    slider: true,
+    visible: strokeFill('pattern'),
+  }),
 
   styleOverlay: prop.boolean({
     label: 'Color overlay',
@@ -336,13 +408,7 @@ export const STYLE_PROPS = {
   styleGradientStyle: prop.select({
     label: 'Gradient style',
     default: 'linear',
-    options: [
-      { value: 'linear', label: 'Linear' },
-      { value: 'radial', label: 'Radial' },
-      { value: 'reflected', label: 'Reflected' },
-      { value: 'angle', label: 'Angle' },
-      { value: 'diamond', label: 'Diamond' },
-    ],
+    options: GRADIENT_STYLES,
     visible: gradient,
   }),
   styleGradientAngle: prop.number({
@@ -650,6 +716,10 @@ export type StrokeStyle = {
   width: number;
   position: StrokePosition;
   blend: string;
+  /** A gradient across what is drawn, instead of the color. */
+  gradient?: Pick<GradientStyle, 'from' | 'to' | 'style' | 'angle'>;
+  /** A pattern in the color over `background`, `size` % of the shorter side a repeat. */
+  pattern?: { pattern: PatternName; background: string; size: number };
 };
 
 export type OverlayStyle = { color: string; opacity: number; blend: string };
@@ -759,6 +829,25 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       width: v.styleStrokeWidth,
       position: v.styleStrokePosition,
       blend: v.styleStrokeBlend,
+      ...(v.styleStrokeFill === 'gradient'
+        ? {
+            gradient: {
+              from: v.styleStrokeGradientFrom,
+              to: v.styleStrokeGradientTo,
+              style: v.styleStrokeGradientStyle as GradientStyle['style'],
+              angle: v.styleStrokeGradientAngle,
+            },
+          }
+        : {}),
+      ...(v.styleStrokeFill === 'pattern'
+        ? {
+            pattern: {
+              pattern: v.styleStrokePattern as PatternName,
+              background: v.styleStrokePatternBackground,
+              size: v.styleStrokePatternSize,
+            },
+          }
+        : {}),
     };
   }
   if (v.styleOverlay && v.styleOverlayOpacity > 0) {
@@ -919,6 +1008,22 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleStrokeWidth: stroke.width,
       styleStrokePosition: stroke.position,
       styleStrokeBlend: stroke.blend,
+      styleStrokeFill: stroke.gradient
+        ? 'gradient'
+        : stroke.pattern
+          ? 'pattern'
+          : 'color',
+      ...(stroke.gradient && {
+        styleStrokeGradientFrom: stroke.gradient.from,
+        styleStrokeGradientTo: stroke.gradient.to,
+        styleStrokeGradientStyle: stroke.gradient.style,
+        styleStrokeGradientAngle: stroke.gradient.angle,
+      }),
+      ...(stroke.pattern && {
+        styleStrokePattern: stroke.pattern.pattern,
+        styleStrokePatternBackground: stroke.pattern.background,
+        styleStrokePatternSize: stroke.pattern.size,
+      }),
     }),
     ...(colorOverlay && {
       styleOverlay: true,

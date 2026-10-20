@@ -51,6 +51,19 @@ function colored(mask: Alpha, color: string): OffscreenCanvas {
   return canvas;
 }
 
+type Paint = string | CanvasGradient | CanvasPattern;
+
+/** `mask` painted with `paint`: a color, or a gradient or pattern across it. */
+function painted(mask: Alpha, paint: Paint): OffscreenCanvas {
+  if (typeof paint === 'string') return colored(mask, paint);
+  const [canvas, context] = createCanvas(mask.width, mask.height);
+  context.fillStyle = paint;
+  context.fillRect(0, 0, mask.width, mask.height);
+  context.globalCompositeOperation = 'destination-in';
+  context.drawImage(colored(mask, '#000000'), 0, 0);
+  return canvas;
+}
+
 function draw(
   context: OffscreenCanvasRenderingContext2D,
   source: OffscreenCanvas,
@@ -298,9 +311,38 @@ export function styled(
       outerGlow.blend,
     );
   }
+  // A stroke's color, or its gradient across what is drawn, or its pattern
+  // from the picture's corner.
+  let strokePaint: Paint = stroke?.color ?? '';
+  if (stroke?.gradient) {
+    strokePaint = gradientPaint(
+      outContext,
+      { ...box, x: box.x - area.x, y: box.y - area.y },
+      {
+        ...stroke.gradient,
+        scale: 100,
+        reverse: false,
+        opacity: 100,
+        blend: 'source-over',
+      },
+    );
+  } else if (stroke?.pattern) {
+    const side = Math.max(0.5, stroke.pattern.size * unit);
+    strokePaint =
+      patternPaint(
+        outContext,
+        builtInTile(
+          stroke.pattern.pattern,
+          side,
+          stroke.color,
+          stroke.pattern.background,
+        ),
+        { side, angle: 0, origin: { x: -area.x, y: -area.y } },
+      ) ?? stroke.color;
+  }
   if (stroke && strokes?.outside) {
     put(
-      outside(colored(strokes.outside, stroke.color)),
+      outside(painted(strokes.outside, strokePaint)),
       stroke.opacity,
       stroke.blend,
     );
@@ -312,18 +354,18 @@ export function styled(
   /** An effect inside the shape: on the content (normal), or blended, kept to the shape. */
   const inside = (
     mask: Alpha,
-    color: string,
+    color: Paint,
     opacity: number,
     blend: string,
   ) => {
     if (!shape && blend === 'source-over') {
-      draw(faceContext, colored(mask, color), opacity, 'source-atop');
+      draw(faceContext, painted(mask, color), opacity, 'source-atop');
     } else if (shape) {
-      put(colored(within(mask, alpha), color), opacity, blend);
+      put(painted(within(mask, alpha), color), opacity, blend);
     } else {
       draw(
         faceContext,
-        colored(within(mask, alpha), color),
+        painted(within(mask, alpha), color),
         opacity,
         blendOp(blend),
       );
@@ -399,7 +441,7 @@ export function styled(
     );
   }
   if (stroke && strokes?.inside) {
-    inside(strokes.inside, stroke.color, stroke.opacity, stroke.blend);
+    inside(strokes.inside, strokePaint, stroke.opacity, stroke.blend);
   }
   if (!shape) put(content, 100, 'source-over');
   // The bevel's light and shade over everything, inside or out as its kind says.
