@@ -85,3 +85,44 @@ test('a diamond gradient overlay on a layer', async ({ page }) => {
   expect(Math.abs(light(side) - light(diagonal))).toBeLessThanOrEqual(4);
   expect(light(corner)).toBeGreaterThan(240);
 });
+
+test('a noise gradient picks colors at random within its ranges', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 100, '#808080');
+  const { stepId } = await addLayer(page, 'layer:gradient', {
+    gradientType: 'noise',
+    shape: 'linear',
+    angle: 90,
+    reach: 100,
+    mix: 'source-over',
+    roughness: 100,
+    // Red only, green none, blue low.
+    low1: 0,
+    high1: 100,
+    low2: 0,
+    high2: 0,
+    low3: 0,
+    high3: 20,
+  });
+  const row = () =>
+    colorsAt(
+      page,
+      Array.from({ length: 40 }, (_, k): [number, number] => [
+        0.05 + (k / 40) * 0.9,
+        0.5,
+      ]),
+    );
+  const first = await row();
+  expect(first.every(([, g, b]) => g <= 2 && b <= 55)).toBe(true);
+  // Rough: the red changes many times across.
+  const reds = new Set(first.map(([r]) => Math.round(r / 16)));
+  expect(reds.size).toBeGreaterThan(6);
+  // Another variation, other colors; the same one again, the same.
+  await setValues(page, stepId as string, { seed: 7 });
+  const second = await row();
+  expect(second).not.toEqual(first);
+  await setValues(page, stepId as string, { seed: 1 });
+  expect(await row()).toEqual(first);
+});
