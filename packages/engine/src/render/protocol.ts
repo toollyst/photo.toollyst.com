@@ -249,7 +249,14 @@ export type WorkerRequest =
    */
   | { type: 'svg'; id: number; photoId: string }
   /** The last run as a vector PDF, by the same plan as the SVG file. */
-  | { type: 'vector-pdf'; id: number; photoId: string; pdfx?: PdfX }
+  | {
+      type: 'vector-pdf';
+      id: number;
+      photoId: string;
+      pdfx?: PdfX;
+      /** The document's resolution: the pages that big. */
+      ppi?: number;
+    }
   /**
    * Pixels kept apart from the steps (an asset), by id, for the layers that
    * draw them; `null` forgets them. Assets never change, so an id always

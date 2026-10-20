@@ -50,8 +50,13 @@ async function vectorFileOf(
   const latest = await latestResults(photoId);
   if (!latest) throw new Error('This photo is not open.');
   const base = stripExtension(latest.photo.name);
+  // Pages as big as the document's resolution makes them, when it has one.
+  const ppi = latest.photo.layout?.ppi;
   if (format === 'pdf') {
-    return { blob: await renderEngine.vectorPdf(photoId), name: `${base}.pdf` };
+    return {
+      blob: await renderEngine.vectorPdf(photoId, undefined, ppi),
+      name: `${base}.pdf`,
+    };
   }
   if (format === 'pdfx') {
     const { photo } = latest;
@@ -62,7 +67,7 @@ async function vectorFileOf(
       { bleed: photo.layout?.bleed },
     );
     return {
-      blob: await renderEngine.vectorPdf(photoId, pdfx),
+      blob: await renderEngine.vectorPdf(photoId, pdfx, ppi),
       name: `${base}-x4.pdf`,
     };
   }

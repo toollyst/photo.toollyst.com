@@ -54,8 +54,8 @@ async function jpegOf(canvas: OffscreenCanvas) {
 const hex = (value: number) => value.toString(16).padStart(2, '0');
 
 /** PDF content for one file. */
-function pdfWriter(pdfx?: PdfX): VectorWriter<string> {
-  const vectors = new PdfVectors(pdfx);
+function pdfWriter(pdfx?: PdfX, ppi?: number): VectorWriter<string> {
+  const vectors = new PdfVectors(pdfx, ppi);
   return {
     async base(bitmap, sourceType) {
       const image = { width: bitmap.width, height: bitmap.height };
@@ -90,9 +90,11 @@ function pdfWriter(pdfx?: PdfX): VectorWriter<string> {
 
 /**
  * The photo's last run as a vector PDF, at full size (see `vectorPlan`): a
- * page, or a page per artboard; with `pdfx`, PDF/X-4 for that press.
+ * page, or a page per artboard; with `pdfx`, PDF/X-4 for that press; its
+ * pages as big as `ppi` makes the pixels, when given.
  */
 export const encodeVectorPdf = (
   photo: PhotoState,
   pdfx?: PdfX,
-): Promise<Blob> => writeVectorFile(photo, pdfWriter(pdfx));
+  ppi?: number,
+): Promise<Blob> => writeVectorFile(photo, pdfWriter(pdfx, ppi));

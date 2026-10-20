@@ -199,9 +199,13 @@ export function guideTools(deps: Editing): Tool[] {
                 );
               case 'settings': {
                 const { bleed, ...rest } = input.settings ?? {};
+                // A length in units is read at the resolution set with it.
+                const at = rest.ppi
+                  ? { ...now, layout: { ...now.layout, ppi: rest.ppi } }
+                  : now;
                 return setMeasure(now, {
                   ...rest,
-                  bleed: pixels(now, bleed, Math.min(size.width, size.height)),
+                  bleed: pixels(at, bleed, Math.min(size.width, size.height)),
                 });
               }
               case 'perspective':

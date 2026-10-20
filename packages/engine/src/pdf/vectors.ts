@@ -137,8 +137,11 @@ export class PdfVectors {
   readonly resources: PdfResources;
   private readonly states = new Map<string, string>();
 
-  /** With `pdfx`, a PDF/X-4 file for that press. */
-  constructor(pdfx?: PdfX) {
+  /** With `pdfx`, a PDF/X-4 file for that press; pages at `ppi` when given. */
+  constructor(
+    pdfx?: PdfX,
+    private readonly ppi?: number,
+  ) {
     this.file = new PdfFile(pdfx);
     this.resources = new PdfResources(this.file);
   }
@@ -501,7 +504,7 @@ export class PdfVectors {
       : `${this.resources.name('XObject', this.form(drawn, pageBounds(image)))} Do`;
     const pagesId = this.file.reserve();
     const pageIds = pages.map((rect) => {
-      const scale = photoPageScale(rect.width, rect.height);
+      const scale = photoPageScale(rect.width, rect.height, this.ppi);
       const width = rect.width * scale;
       const height = rect.height * scale;
       // Picture pixels, y down, onto the page's points, y up, with the

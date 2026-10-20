@@ -449,10 +449,11 @@ export const renderEngine = {
   /**
    * The photo's last run as a vector PDF, after the run finishes: what the
    * SVG file keeps as vectors, as vectors. One page the size of the photo,
-   * or a page per artboard; with `pdfx`, PDF/X-4 for that press.
+   * or a page per artboard; with `pdfx`, PDF/X-4 for that press. At the
+   * document's resolution (`ppi`) when it has one, as it prints.
    */
-  vectorPdf: (photoId: string, pdfx?: PdfX) =>
-    ask<Blob>((id) => ({ type: 'vector-pdf', id, photoId, pdfx })),
+  vectorPdf: (photoId: string, pdfx?: PdfX, ppi?: number) =>
+    ask<Blob>((id) => ({ type: 'vector-pdf', id, photoId, pdfx, ppi })),
 
   /**
    * Gives the worker an asset (kept pixels) the layers draw by id, or

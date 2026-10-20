@@ -61,9 +61,15 @@ const PHOTO_SCALE = 0.75;
 /** The largest page PDF readers accept, in points. */
 const MAX_SIDE = 14400;
 
-/** Points per pixel for a page the size of a `width` × `height` picture. */
-export const photoPageScale = (width: number, height: number) =>
-  Math.min(PHOTO_SCALE, MAX_SIDE / Math.max(width, height, 1));
+/**
+ * Points per pixel for a page the size of a `width` × `height` picture: at
+ * its resolution (`ppi`) when it has one, as printed, else as screens show it.
+ */
+export const photoPageScale = (width: number, height: number, ppi?: number) =>
+  Math.min(
+    ppi && ppi > 0 ? 72 / ppi : PHOTO_SCALE,
+    MAX_SIDE / Math.max(width, height, 1),
+  );
 
 /** A string as PDF writes it: escaped, or UTF-16 in hex past ASCII. */
 export function pdfText(text: string): string {

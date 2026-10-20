@@ -179,6 +179,29 @@ test('a PDF/X-4 file names its press and opens as the plain one does', async ({
   expect(near(paper, WHITE, 8), `${paper}`).toBe(true);
 });
 
+test('a PDF/X-4 page is as big as the document’s resolution says, its bleed in millimetres', async ({
+  page,
+}) => {
+  await start(page);
+  // 300 ppi and a 3 mm bleed, in one go: the bleed read at 300 ppi (35.4 px).
+  const file = await drawingPdf(page, null, 'pdfx', () =>
+    call(page, 'guides', {
+      photoId: null,
+      action: 'settings',
+      guides: null,
+      layout: null,
+      ids: null,
+      grid: null,
+      settings: { ppi: 300, units: 'mm', bleed: '3mm' },
+      perspective: null,
+    }),
+  );
+  const text = file.buffer.toString('latin1');
+  // 200 × 100 px at 300 ppi: 48 × 24 points, cut 3 mm (8.5 pt) in.
+  expect(text).toContain('/MediaBox [0 0 48 24]');
+  expect(text).toContain('/TrimBox [8.5 8.5 39.5 15.5] /BleedBox [0 0 48 24]');
+});
+
 test('a PDF/X-1a file is the flattened picture in the press’s ink, trimmed its bleed in', async ({
   page,
 }) => {
