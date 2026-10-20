@@ -67,6 +67,11 @@ export type Edit<Result = undefined> = {
   live?: boolean;
   /** What the caller wanted to know, e.g. the id of the step added. */
   result: Result;
+  /**
+   * Its layers already sit on the crops it leaves (a draft built edit by
+   * edit): `settleOn` leaves them as they are.
+   */
+  placed?: true;
 };
 
 /**

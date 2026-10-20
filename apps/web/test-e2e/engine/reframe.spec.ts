@@ -63,3 +63,38 @@ test('content-aware scale narrows the ground and keeps what stands on it', async
   const red = row.filter(([r, g]) => r > 180 && g < 100).length;
   expect(red).toBeGreaterThan(34);
 });
+
+test('a crop made after the layers leaves them on their pixels', async ({
+  page,
+}) => {
+  await start(page);
+  await openImage(page, {
+    name: 'ground.png',
+    mimeType: 'image/png',
+    buffer: pixelPng(400, 200, () => [96, 128, 160]),
+  });
+  // A red circle 40 px wide, its middle at (260, 60).
+  await addLayer(page, 'layer:shape', {
+    shape: 'ellipse',
+    fill: '#ff0000',
+    placement: { x: 0.6, y: 0.2, width: 0.1, height: 0.2, rotation: 0 },
+  });
+  // Keep the right half: the circle's middle is now at (60, 60) of 200.
+  await addLayer(page, 'layer:crop', {
+    area: { x: 0.5, y: 0, width: 0.5, height: 1 },
+    aspect: 'free',
+  });
+  const { width, height } = await output(page);
+  expect([width, height]).toEqual([200, 200]);
+  const [middle, left, right, above] = await colorsAt(page, [
+    [0.3, 0.3],
+    [0.23, 0.3],
+    [0.37, 0.3],
+    [0.3, 0.23],
+  ]);
+  // Still a circle 40 px across, where it was on the photo.
+  for (const color of [middle, left, right, above]) {
+    expect(color[0]).toBeGreaterThan(200);
+    expect(color[2]).toBeLessThan(60);
+  }
+});

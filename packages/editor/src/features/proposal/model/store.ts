@@ -3,7 +3,7 @@ import {
   type Edit,
   type PhotoDocument,
   sameSteps,
-  settle,
+  settleOn,
 } from '@photo/doc';
 import { create } from 'zustand';
 import { photoDocument, usePhotoStore } from '../../../entities/photo';
@@ -55,7 +55,7 @@ export const useProposalStore = create<ProposalState>()((set, get) => ({
     const current =
       pending && sameSteps(pending.base, photo) ? pending : undefined;
     const base = current?.base ?? documentOf(photo);
-    const draft = settle(current?.draft ?? base, edit);
+    const draft = settleOn(current?.draft ?? base, edit, photo.source);
     set((state) => ({
       proposals: {
         ...state.proposals,
@@ -84,6 +84,8 @@ export const useProposalStore = create<ProposalState>()((set, get) => ({
             area: proposal.draft.area ?? null,
             ...allKept(proposal.draft),
             result: undefined,
+            // Each drafted edit kept the layers on its crops.
+            placed: true,
           }
         : null,
     );

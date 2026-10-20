@@ -656,11 +656,14 @@ export {
 } from './read';
 export { type ColorMap, type Recolor, recolor, recolorSteps } from './recolor';
 export {
+  cropFrame,
+  keepLayersOnCrop,
   type Reframe,
   reframeArea,
   reframeStep,
   reframeSteps,
   reframeValue,
+  settleOn,
 } from './reframe';
 export {
   addRetouch,

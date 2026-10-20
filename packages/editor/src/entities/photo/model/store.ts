@@ -23,7 +23,7 @@ import {
   sameArea,
   sameKept,
   sameSteps,
-  settle,
+  settleOn,
   stepRefs,
   toggleGroup,
   toggleLock,
@@ -304,7 +304,8 @@ export const usePhotoStore = create<PhotoStore>()((set, get) => {
       // What the edit leaves holds them, or they go.
       area: undefined,
       ...Object.fromEntries(KEPT.map((key) => [key, undefined])),
-      ...settle(photo, edit),
+      // A crop that changes leaves the layers on their pixels.
+      ...settleOn(photo, edit, photo.source),
       updatedAt: Date.now(),
     };
     const after = snapshotOf(updated);

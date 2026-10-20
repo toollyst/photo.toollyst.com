@@ -2,7 +2,7 @@ import {
   type Edit,
   type PhotoDocument,
   type SyncPart,
-  settle,
+  settleOn,
   stepAssets,
   syncSettings,
 } from '@photo/doc';
@@ -105,7 +105,7 @@ export async function syncWorkSettings(
       ? await rewriteKeptDocument(id, async ({ record, document }) => {
           const made = sync(document);
           if (!made) return null;
-          const next = settle(document, made);
+          const next = settleOn(document, made, record);
           return { document: next, ...(await carried(record, next, source)) };
         }).catch(() => null)
       : null;
@@ -141,11 +141,11 @@ export async function editWorks<Result>(
     }
     let made: Edit<Result> | null = null;
     const did = worksKept()
-      ? await rewriteKeptDocument(id, async ({ document }) => {
+      ? await rewriteKeptDocument(id, async ({ record, document }) => {
           made = make(document);
           if (!made) return null;
           return {
-            document: settle(document, made),
+            document: settleOn(document, made, record),
             linked: {},
             assets: new Map(),
           };

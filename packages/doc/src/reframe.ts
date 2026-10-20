@@ -3,6 +3,7 @@ import {
   type AreaShape,
   editRequest,
   type FieldPin,
+  fitAspect,
   getLayerSpec,
   type Line,
   type LivePaintMark,
@@ -13,17 +14,21 @@ import {
   type PathXY,
   type Placement,
   type PropSpec,
+  parseAspect,
+  pixelRect,
   type Rect,
   type Size,
   type Stroke,
   scaleAppearance,
   scaleEffects,
   stableStringify,
+  valuesOf,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
-import { zoneSpans } from './read';
+import { type Edit, settle } from './edit';
+import { isStepOn, zoneSpans } from './read';
 
 /**
  * The canvas changing size around what is on it (Canvas size, a new
@@ -31,9 +36,21 @@ import { zoneSpans } from './read';
  * in pixels) lands with its top left at `at` (pixels) on a picture of
  * `to`. Layers keep their places and sizes in pixels.
  */
-export type Reframe = { from: Size; to: Size; at: { x: number; y: number } };
+export type Reframe = {
+  from: Size;
+  to: Size;
+  at: { x: number; y: number };
+  /**
+   * Text in a fixed spot (a corner, the foot) stays in that spot of the new
+   * picture, as a crop keeps a caption at its foot; else it stays where it
+   * was, placed, as the canvas grows round it.
+   */
+  anchored?: 'follow';
+};
 
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
+
+const CROP_TOOL = 'layer:crop';
 const shortSide = (size: Size) => Math.min(size.width, size.height);
 const longSide = (size: Size) => Math.max(size.width, size.height);
 
@@ -184,7 +201,7 @@ export function reframeStep(step: Step, how: Reframe): Step {
     const props = { ...layer.props };
     const handles = spec.handles;
     const anchor = handles?.type === 'transform' ? handles.anchor : undefined;
-    if (handles?.type === 'transform' && anchor) {
+    if (handles?.type === 'transform' && anchor && !how.anchored) {
       const fixed = props[anchor.prop] !== anchor.free;
       const where = fixed ? anchor.box(props, how.from) : null;
       if (where) {
@@ -302,4 +319,76 @@ export function reframeSteps(photo: PhotoDocument, how: Reframe): Step[] {
   return photo.steps.map((step, index) =>
     index >= start && index < end ? reframeStep(step, how) : step,
   );
+}
+
+/**
+ * Where the picture the layers draw on is on the photo, in its pixels,
+ * when crops alone change the canvas (`source` is the photo's size); null
+ * when another canvas step does (a resize, a turn …).
+ */
+export function cropFrame(
+  photo: PhotoDocument,
+  source: Size,
+): { x: number; y: number; width: number; height: number } | null {
+  const tool = getTool(CROP_TOOL);
+  if (!tool) return null;
+  const [start, end] = zoneSpans(photo).canvas;
+  let frame = { x: 0, y: 0, width: source.width, height: source.height };
+  for (const step of photo.steps.slice(start, end)) {
+    if (!isStepOn(photo, step)) continue;
+    if (step.toolId !== CROP_TOOL) return null;
+    const { area, aspect } = valuesOf(tool, step);
+    const size = { width: frame.width, height: frame.height };
+    const kept = pixelRect(
+      fitAspect(area as Rect, parseAspect(aspect), size),
+      size,
+    );
+    frame = {
+      x: frame.x + kept.x,
+      y: frame.y + kept.y,
+      width: kept.width,
+      height: kept.height,
+    };
+  }
+  return frame;
+}
+
+/**
+ * The layers of `after` kept on the photo's pixels when its crops differ
+ * from `before`'s, as Photoshop's layers stay put when the canvas is
+ * cropped: a crop added, changed, hidden or taken away does not move or
+ * squeeze what is on it. Text in a fixed spot follows the frame. The
+ * steps as they are when the crops are the same, or when another canvas
+ * step is on.
+ */
+export function keepLayersOnCrop(
+  before: PhotoDocument,
+  after: PhotoDocument,
+  source: Size,
+): Step[] {
+  const from = cropFrame(before, source);
+  const to = cropFrame(after, source);
+  if (!from || !to) return after.steps;
+  return reframeSteps(after, {
+    from: { width: from.width, height: from.height },
+    to: { width: to.width, height: to.height },
+    at: { x: from.x - to.x, y: from.y - to.y },
+    anchored: 'follow',
+  });
+}
+
+/**
+ * The document an edit leaves (`settle`), its layers kept on the photo's
+ * pixels when the edit changes the crops (`keepLayersOnCrop`; `source` is
+ * the photo's size). An edit already `placed` stays as it is.
+ */
+export function settleOn(
+  photo: PhotoDocument,
+  edit: Edit<unknown>,
+  source: Size,
+): PhotoDocument {
+  const settled = settle(photo, edit);
+  return edit.placed
+    ? settled
+    : { ...settled, steps: keepLayersOnCrop(photo, settled, source) };
 }
