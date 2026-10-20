@@ -30,6 +30,7 @@ import {
   PATTERN_FILL_KEYS,
   RADIAL_FILL_KEYS,
   STYLE_PROPS,
+  THREE_D_KEYS,
   WRAP_PROPS,
 } from '@photo/engine';
 import { getTool, layerMenu, layerTools } from '@photo/engine-tools';
@@ -978,6 +979,7 @@ describe('every engine layer', () => {
       patterns: await help('patterns'),
       radial: await help('radial'),
       wrap: await help('wrap'),
+      '3d': await help('3d'),
     };
     const EFFECTS = new Set([
       'effects',
@@ -1022,7 +1024,9 @@ describe('every engine layer', () => {
                       ? 'radial'
                       : key in WRAP_PROPS
                         ? 'wrap'
-                        : null;
+                        : THREE_D_KEYS.includes(key)
+                          ? '3d'
+                          : null;
     for (const each of layerTools) {
       const said = await help(each.id);
       expect(said, each.id).toContain(`${each.id} — `);
@@ -1036,9 +1040,11 @@ describe('every engine layer', () => {
                 ? 'fillPattern…'
                 : topic === 'wrap'
                   ? 'textWrap…'
-                  : topic === 'radial'
-                    ? 'fillCenter…'
-                    : `\\b${key}\\b`;
+                  : topic === '3d'
+                    ? 'threeD…'
+                    : topic === 'radial'
+                      ? 'fillCenter…'
+                      : `\\b${key}\\b`;
           expect(said, `${each.id}.${key}`).toMatch(
             new RegExp(`${named}[^\\n]*help\\("${topic}"\\)`),
           );

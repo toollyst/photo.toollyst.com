@@ -19,6 +19,7 @@ import {
   PATTERN_FILL_KEYS,
   RADIAL_FILL_KEYS,
   STYLE_PROPS,
+  THREE_D_KEYS,
   WRAP_PROPS,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
@@ -114,7 +115,7 @@ const FOLDS: Fold[] = [
       'warpWithin',
       'warpAppearance',
     ],
-    what: 'live effects and an envelope',
+    what: 'live effects, envelope',
     intro:
       'Live effects on a shape or path (Illustrator’s Effect menu), applied in order: photo.setValues({ stepId, values: { effects: [{ type: "round", radius: 2 }, …] } }). Envelope Distort: warp a style, or "mesh" with warpMesh (text: a style only), or "object" (combineShapes op "envelope" sets warpShape); warpAppearance bends the stroke too. pathOps action "expand" bakes both into paths:',
   },
@@ -149,6 +150,14 @@ const FOLDS: Fold[] = [
     what: 'freeform and radial fills',
     intro:
       'A shape’s or closed path’s freeform gradient (fillStyle "freeform": fillPoints, colors anywhere in the box blending by nearness) or radial one (fillStyle "radial", from fill out to fillEnd), as Illustrator’s gradient tools set them:',
+  },
+  {
+    topic: '3d',
+    keys: THREE_D_KEYS,
+    names: 'threeD…',
+    what: '3D',
+    intro:
+      'A shape or path as a 3D object (Illustrator’s 3D and Materials): threeD "plane", "extrude" (threeDDepth, % of the shorter side) or "revolve" (around its left edge; an open path as the profile), turned by X, Y and Z, perspective, one light; its fill is the material. layer "rasterize" bakes it:',
   },
 ];
 
@@ -313,6 +322,11 @@ async function topicHelp(
     case 'freeform':
     case 'gradients':
       return foldHelp(FOLDS[8]);
+    case '3d':
+    case 'three-d':
+    case 'extrude':
+    case 'revolve':
+      return foldHelp(FOLDS[9]);
     case 'face':
     case 'faces':
       return `${FACE_WORDS}\nThe face layer's values: help("layer:face").`;
