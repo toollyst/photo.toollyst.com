@@ -439,6 +439,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'brush-presets',
+    name: 'Brush presets',
+    description:
+      'Brushes kept by name to paint with again: one defined from a layer or the selection as a sampled tip (Define Brush Preset), its settings changed, or deleted.',
+    on: 'photo',
+    group: 'library',
+    use: 'bar',
+  },
+  {
     id: 'libraries',
     name: 'Libraries',
     description:

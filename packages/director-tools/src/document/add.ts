@@ -9,6 +9,7 @@ import {
   applySymbolism,
   BOARD_TOOL,
   blobBrushFlow,
+  brushPreset,
   cameraRawFlow,
   type Edit,
   eraseShapesFlow,
@@ -146,7 +147,14 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
           layerId: LayerId.describe(
             'For new paint: the layer (groupId) to put it on; null for a layer of its own.',
           ),
-          brush: BrushInput.nullable(),
+          brush: BrushInput.extend({
+            preset: z
+              .string()
+              .optional()
+              .describe(
+                'A brush the photo keeps (swatches kind "brush"), by id or name: its settings, these over them.',
+              ),
+          }).nullable(),
           vector: z
             .enum(['pencil', 'blob', 'erase'])
             .nullish()
@@ -358,6 +366,15 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
           }
           return last as NonNullable<typeof last>;
         }
+        let tip = brush;
+        if (brush?.preset) {
+          const { photo } = photoOf(deps, context, photoId);
+          const kept = brushPreset(photo.document, brush.preset);
+          if (!kept)
+            throw new Error(`The photo keeps no brush ${brush.preset}.`);
+          const { preset: _preset, ...rest } = brush;
+          tip = { ...kept.style, ...rest };
+        }
         const given = strokes
           .map(({ points, size, color, erase, pressure }) =>
             normalizeStroke({
@@ -366,7 +383,7 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
               color: color ?? '#000000',
               erase: erase === true,
               pressure,
-              brush: brush ?? {},
+              brush: tip ?? {},
             }),
           )
           .filter((stroke): stroke is Stroke => stroke !== null);

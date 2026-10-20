@@ -147,6 +147,7 @@ import {
   type AreaOp,
   type AreaShape,
   type Artboard,
+  type Brush,
   type Envelope,
   type FormValues,
   type Guide,
@@ -212,6 +213,11 @@ import {
   retouchSelection,
   selectArea,
 } from '../../../features/area-selection';
+import {
+  defineBrush,
+  deleteBrushPreset,
+  saveBrushPreset,
+} from '../../../features/brush-presets';
 import {
   bendWithEnvelope,
   changeEffects,
@@ -408,6 +414,11 @@ export type FeatureInputs = {
   'font-files': { file: File } | { remove: string };
   /** A color group from `base` by `rule`, named `name` or for them. */
   'color-guide': { base: string; rule: HarmonyRule; name?: string };
+  /** Define Brush Preset (`define`), a brush kept or changed (`save`), or one deleted. */
+  'brush-presets':
+    | { define: { from?: string; name?: string; brush?: Brush } }
+    | { save: { id?: string; name?: string; brush: Brush } }
+    | { remove: string };
   libraries:
     | { save: { ids?: string[] | null; kinds?: LibraryKind[] | null } }
     | { use: string[] | null }
@@ -830,6 +841,11 @@ const RUNNERS: Runners = {
     edit(photo.id, (now) =>
       addHarmony(now, input.base, input.rule, input.name ?? null),
     ),
+  'brush-presets': ({ photo }, input) => {
+    if ('define' in input) return defineBrush(photo.id, input.define);
+    if ('save' in input) return saveBrushPreset(photo.id, input.save);
+    return deleteBrushPreset(photo.id, input.remove);
+  },
   libraries: ({ photo }, input) => {
     if ('save' in input) {
       return saveToSharedLibrary(

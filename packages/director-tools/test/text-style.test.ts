@@ -305,3 +305,123 @@ test('a harmony rule adds a color group of five, as the Color Guide does', async
     Array(5).fill('Brand'),
   );
 });
+
+test('a brush defined from a layer is kept by name and painted with', async () => {
+  const window = createMemoryWindow();
+  const { call } = await connectAgent(window, 'auto');
+  const dot = await call('add_layer', {
+    photoId: null,
+    toolId: 'layer:shape',
+    values: {
+      shape: 'ellipse',
+      fill: '#000000',
+      placement: { x: 0.4, y: 0.4, width: 0.2, height: 0.1, rotation: 0 },
+    },
+    layerId: null,
+  });
+  const BLANK = {
+    photoId: null,
+    id: null,
+    swatch: null,
+    style: null,
+  };
+  const made = await call('swatches', {
+    ...BLANK,
+    kind: 'brush',
+    action: 'set',
+    name: 'Leaf',
+    brush: { spacing: 60, flipXJitter: true },
+    to: { layers: [dot.data.stepId] },
+  });
+  const id = made.data.id as string;
+  const photo = await call('get_photo', { photoId: null, detail: null });
+  const [kept] = (
+    photo.data as {
+      library: { brushes: { name: string; style: Record<string, unknown> }[] };
+    }
+  ).library.brushes;
+  // The tip by its size only, wider than tall as the dot is.
+  expect(kept).toMatchObject({
+    name: 'Leaf',
+    style: {
+      spacing: 60,
+      flipXJitter: true,
+      tip: expect.stringMatching(/^\d+x\d+$/),
+    },
+  });
+  const [w, h] = String(kept.style.tip).split('x').map(Number);
+  expect(w).toBeGreaterThan(h);
+
+  const painted = await call('paint', {
+    photoId: null,
+    stepId: null,
+    layerId: null,
+    brush: { preset: 'Leaf', spacing: 30 },
+    strokes: [
+      {
+        points: [0.1, 0.1, 0.9, 0.9],
+        size: 5,
+        color: '#00aa00',
+        erase: null,
+        pressure: null,
+      },
+    ],
+  });
+  const step = (
+    window.drafts.get('beach.jpg') ?? window.committed.get('beach.jpg')
+  )?.steps.find((each) => each.id === painted.data.stepId);
+  const [stroke] = (step?.values.strokes ?? []) as {
+    brush: Record<string, unknown>;
+  }[];
+  expect(stroke.brush).toMatchObject({ spacing: 30, flipXJitter: true });
+  expect(String(stroke.brush.tip)).toMatch(/^\d+x\d+:/);
+
+  // Renamed and changed by id; deleted.
+  await call('swatches', {
+    ...BLANK,
+    kind: 'brush',
+    action: 'set',
+    id,
+    name: 'Fern',
+    brush: { dual: true },
+    to: null,
+  });
+  const again = await call('get_photo', { photoId: null, detail: null });
+  expect(
+    (
+      again.data as {
+        library: {
+          brushes: {
+            name: string;
+            style: { dual?: boolean; spacing?: number };
+          }[];
+        };
+      }
+    ).library.brushes[0],
+  ).toMatchObject({ name: 'Fern', style: { dual: true, spacing: 60 } });
+  await call('swatches', {
+    ...BLANK,
+    kind: 'brush',
+    action: 'remove',
+    id,
+    name: null,
+    to: null,
+  });
+  await expect(
+    call('paint', {
+      photoId: null,
+      stepId: null,
+      layerId: null,
+      brush: { preset: 'Fern' },
+      strokes: [
+        {
+          points: [0.1, 0.1],
+          size: 5,
+          color: null,
+          erase: null,
+          pressure: null,
+        },
+      ],
+    }),
+  ).rejects.toThrow('keeps no brush Fern');
+});

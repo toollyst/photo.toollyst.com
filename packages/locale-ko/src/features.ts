@@ -105,6 +105,9 @@ export const features: Messages = {
   'Color guide': '색상 안내',
   'A color group of colors that go with one, by a harmony rule: analogous, monochromatic, triad, complementary, split complementary, square, compound or shades.':
     '한 색과 어울리는 색들의 색상 그룹을 조화 규칙으로 만듭니다: 유사, 단색, 3색, 보색, 분할 보색, 사각, 혼합, 음영.',
+  'Brush presets': '브러시 사전 설정',
+  'Brushes kept by name to paint with again: one defined from a layer or the selection as a sampled tip (Define Brush Preset), its settings changed, or deleted.':
+    '다시 칠할 브러시를 이름으로 둡니다. 레이어나 선택 영역을 브러시 끝으로 정의하고(브러시 사전 설정 정의), 설정을 바꾸거나 지웁니다.',
   Libraries: '라이브러리',
   'Swatches and text and graphic styles kept on this device, saved from one photo and used in any other.':
     '견본과 글자·그래픽 스타일을 이 기기에 두고, 한 사진에서 저장해 다른 사진에서 씁니다.',

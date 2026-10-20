@@ -17,6 +17,8 @@ import {
   BRUSH_BLENDS,
   BRUSH_TEXTURES,
   CURVE_CHANNELS,
+  DUAL_BLENDS,
+  type DualBlend,
   EFFECT_FIELDS,
   type EffectField,
   encodeLut,
@@ -520,6 +522,49 @@ export const BrushInput = z
       .boolean()
       .optional()
       .describe('Mixer: keeps what it picked up for the next stroke.'),
+    flipXJitter: z
+      .boolean()
+      .optional()
+      .describe('Each dab flipped across at random (shows on a sampled tip).'),
+    flipYJitter: z
+      .boolean()
+      .optional()
+      .describe('Each dab flipped up and down at random.'),
+    dual: z
+      .boolean()
+      .optional()
+      .describe(
+        'Dual brush: a second round tip’s marks along the stroke cut into the first’s.',
+      ),
+    dualSize: z
+      .number()
+      .min(1)
+      .max(500)
+      .optional()
+      .describe('Dual: the second tip’s size, % of the brush; 50.'),
+    dualSpacing: z
+      .number()
+      .min(1)
+      .max(1000)
+      .optional()
+      .describe('Dual: its spacing, % of its size; 25.'),
+    dualScatter: z
+      .number()
+      .min(0)
+      .max(1000)
+      .optional()
+      .describe('Dual: how far its dabs stray, % of their size.'),
+    dualCount: z
+      .number()
+      .int()
+      .min(1)
+      .max(16)
+      .optional()
+      .describe('Dual: its dabs at each step.'),
+    dualBlend: z
+      .enum(DUAL_BLENDS as [DualBlend, ...DualBlend[]])
+      .optional()
+      .describe('Dual: how its marks meet the first tip’s; multiply.'),
   })
   .describe('The brush; leave out what a hard round brush does.');
 

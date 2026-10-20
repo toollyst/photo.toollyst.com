@@ -13,35 +13,43 @@ import {
   applySwatch,
   applySwatchToText,
   applyTextStyle,
+  brushPreset,
   changeGraphicStyle,
   changeSwatch,
+  defineBrushFlow,
   defineGraphicStyle,
   defineTextStyle,
   type Edit,
   fillWithPattern,
   makePattern,
   type PhotoDocument,
+  removeBrush,
   removeSwatch,
   removeTextStyle,
+  saveBrush,
   unlinkGraphicStyle,
 } from '@photo/doc';
-import { HARMONY_RULES, readSwatchFile } from '@photo/engine';
+import { HARMONY_RULES, normalizeBrush, readSwatchFile } from '@photo/engine';
 import { z } from 'zod';
 
-import { CharacterStyleInput, ParagraphStyleInput } from '../schema';
-import type { Editing } from './deps';
-import { editHelpers } from './hand-over';
-import { PhotoId } from './target';
+import {
+  BrushInput,
+  CharacterStyleInput,
+  ParagraphStyleInput,
+} from '../schema';
+import type { Editing, WindowPorts } from './deps';
+import { editHelpers, preparedOr } from './hand-over';
+import { PhotoId, photoOf } from './target';
 import { chosen, fontValue } from './text';
 
-export function swatchTools(deps: Editing): Tool[] {
+export function swatchTools(deps: Editing & WindowPorts): Tool[] {
   const { edit } = editHelpers(deps);
   return [
     tool({
       name: 'swatches',
       title: 'Swatches, styles',
       description:
-        'The photo’s swatches and named text styles (get_photo’s `library`). "set" adds one (`id` null; `swatch.harmony`: a color group of five) or changes it (`name`, `swatch`, `style`): a global swatch’s new color, a style’s new settings, reach what follows it unless set otherwise by hand. "remove" lets what followed keep its look. "apply": a swatch on layers `to.layers` (their fill or color, or `to.key`), or on letters of `to.stepId` chosen as text_style chooses; a style on letters or paragraphs of `to.stepId` (`to.clear` drops settings set by hand). Returns `id` on "set" (`ids` from a file). "graphic" (Illustrator’s graphic styles: fill, stroke, Appearance, effects, opacity, blend, a layer’s style): "set" keeps the look of `to.layers[0]` (with `id`: redefines it from there; only `name`: renames), "apply" puts it on `to.layers`, which follow it, "unlink" stops them following. "pattern" (Object › Pattern › Make): "set" copies `to.layers` onto a hidden layer, the swatch (its id; the artwork stays), "apply" fills the shapes and paths `to.layers` with swatch `id`, tiled as `pattern` says.',
+        'The photo’s swatches and named text styles (get_photo’s `library`). "set" adds one (`id` null; `swatch.harmony`: a color group of five) or changes it (`name`, `swatch`, `style`): a global swatch’s new color, a style’s new settings, reach what follows it unless set otherwise by hand. "remove" lets what followed keep its look. "apply": a swatch on layers `to.layers` (their fill or color, or `to.key`), or on letters of `to.stepId` chosen as text_style chooses; a style on letters or paragraphs of `to.stepId` (`to.clear` drops settings set by hand). Returns `id` on "set" (`ids` from a file). "graphic" (Illustrator’s graphic styles: fill, stroke, Appearance, effects, opacity, blend, a layer’s style): "set" keeps the look of `to.layers[0]` (with `id`: redefines it from there; only `name`: renames), "apply" puts it on `to.layers`, which follow it, "unlink" stops them following. "pattern" (Object › Pattern › Make): "set" copies `to.layers` onto a hidden layer, the swatch (its id; the artwork stays), "apply" fills the shapes and paths `to.layers` with swatch `id`, tiled as `pattern` says. "brush" (Photoshop’s brush presets): "set" with `to.layers` (one) or `to.picture` makes a sampled tip of that layer alone or of what shows, in the selection if any (Define Brush Preset), with `brush`’s settings; else keeps `brush` by `name`; with `id` changes its name and settings. Paint with it: paint’s `brush.preset`.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -53,6 +61,7 @@ export function swatchTools(deps: Editing): Tool[] {
             'paragraph',
             'graphic',
             'pattern',
+            'brush',
           ]),
           action: z.enum(['set', 'remove', 'apply', 'unlink']),
           id: z.string().nullable().describe('Which; null to add one.'),
@@ -122,6 +131,7 @@ export function swatchTools(deps: Editing): Tool[] {
             .object({ ...CharacterStyleInput, ...ParagraphStyleInput })
             .nullable()
             .describe('A style’s settings, of its kind.'),
+          brush: BrushInput.nullish().describe('A brush preset’s settings.'),
           to: z
             .object({
               layers: z.array(z.string()).optional(),
@@ -139,6 +149,10 @@ export function swatchTools(deps: Editing): Tool[] {
                 .optional(),
               paragraphs: z.array(z.number().int().min(0)).optional(),
               clear: z.boolean().optional(),
+              picture: z
+                .boolean()
+                .optional()
+                .describe('brush: the tip of what shows.'),
               merge: z
                 .boolean()
                 .optional()
@@ -158,7 +172,43 @@ export function swatchTools(deps: Editing): Tool[] {
           if (!id) throw new Error(`${action} takes the \`id\`.`);
           return id;
         };
+        if (kind === 'brush' && action === 'set' && !id) {
+          const layers = to.layers ?? (to.stepId ? [to.stepId] : []);
+          if (layers.length || to.picture) {
+            const { photo } = photoOf(deps, context, input.photoId);
+            const ready = preparedOr(
+              await defineBrushFlow(
+                photo.document,
+                {
+                  from: layers[0],
+                  name: input.name ?? undefined,
+                  brush: normalizeBrush(input.brush) ?? undefined,
+                },
+                deps.ports(context, photo.id),
+              ),
+              ({ problem }) =>
+                problem === 'nothing'
+                  ? `There is no layer ${layers[0]}.`
+                  : 'Nothing is drawn there to make a tip of: it is all white or clear.',
+            );
+            return edit(context, photo.id, ready.make, (_after, made) => ({
+              id: made.result,
+            }));
+          }
+        }
         const make = (now: PhotoDocument): Edit<unknown> | null => {
+          if (kind === 'brush') {
+            if (action === 'remove') return removeBrush(now, needId());
+            if (action !== 'set') {
+              throw new Error('A brush is painted with: paint’s brush.preset.');
+            }
+            const was = id ? brushPreset(now, id) : null;
+            return saveBrush(now, {
+              id: was?.id ?? id ?? undefined,
+              name: input.name ?? undefined,
+              brush: { ...was?.style, ...normalizeBrush(input.brush) },
+            });
+          }
           if (kind === 'pattern') {
             const layers = to.layers ?? (to.stepId ? [to.stepId] : []);
             if (action === 'set') {

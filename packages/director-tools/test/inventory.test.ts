@@ -725,6 +725,16 @@ const CAPABILITIES: {
     names: ['harmony', '"triad"', '"split-complementary"', 'group'],
   },
   {
+    what: 'Photoshop’s brush presets: Define Brush Preset from a layer or what shows, kept, changed, deleted',
+    tool: 'swatches',
+    names: ['"brush"', 'picture'],
+  },
+  {
+    what: 'a sampled tip, a dual brush and flip jitter, and painting with a kept brush',
+    tool: 'paint',
+    names: ['preset', 'dual', 'dualBlend', 'flipXJitter', '"hard-mix"'],
+  },
+  {
     what: 'Illustrator’s graphic styles: kept, applied, merged, redefined, unlinked',
     tool: 'swatches',
     names: ['"graphic"', '"unlink"', 'merge'],

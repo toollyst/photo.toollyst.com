@@ -142,6 +142,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'record-measurements': 'measure',
   slices: 'slices',
   'color-guide': 'swatches',
+  'brush-presets': 'swatches',
   libraries: 'libraries',
   'font-files': 'open_image',
   'installed-fonts': 'installed_fonts',

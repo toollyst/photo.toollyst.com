@@ -270,9 +270,29 @@ export function describePhoto(
           channels: document.channels.map(({ id, name }) => ({ id, name })),
         }
       : {}),
-    // Its settings are plain JSON, as kept.
+    // Its settings are plain JSON, as kept; a brush's sampled tip by its size.
     ...(document.library
-      ? { library: document.library as unknown as JsonObject }
+      ? {
+          library: {
+            ...document.library,
+            ...(document.library.brushes
+              ? {
+                  brushes: document.library.brushes.map((brush) => ({
+                    ...brush,
+                    style: {
+                      ...brush.style,
+                      ...(brush.style.tip
+                        ? { tip: brush.style.tip.split(':')[0] }
+                        : {}),
+                      ...(brush.style.dualTip
+                        ? { dualTip: brush.style.dualTip.split(':')[0] }
+                        : {}),
+                    },
+                  })),
+                }
+              : {}),
+          } as unknown as JsonObject,
+        }
       : {}),
     ...(document.layout ? { layout: document.layout } : {}),
     ...(document.comps?.length
