@@ -9,6 +9,7 @@ import {
   exportFileName,
   exportSize,
   exportSteps,
+  type NameFacts,
   screenRuns,
 } from '@photo/doc';
 import {
@@ -109,6 +110,14 @@ async function pictureAspect(settings: ExportSettings) {
   return logo.width / Math.max(1, logo.height);
 }
 
+/** A file of an export, before it is put in a ZIP: what made it, and what its photo's words can say. */
+export type ExportEntry = ZipEntry & {
+  photoId: string;
+  width: number;
+  height: number;
+  facts: NameFacts;
+};
+
 /** One photo's files, made with the settings; `index` is its place in the export. */
 async function filesOf(
   photoId: string,
@@ -116,7 +125,7 @@ async function filesOf(
   index: number,
   aspect: number,
   used: Set<string>,
-): Promise<(ZipEntry & { width: number; height: number })[]> {
+): Promise<ExportEntry[]> {
   await usePhotoStore.getState().computePhoto(photoId);
   const { photos, results } = usePhotoStore.getState();
   const photo = photos[photoId];
@@ -124,7 +133,7 @@ async function filesOf(
   const record = await readWorkRecordOf(photoId).catch(() => null);
   const result = results[photoId];
   const output = outputOf(photo, result);
-  const facts = (width: number, height: number) => ({
+  const facts = (width: number, height: number): NameFacts => ({
     name: stripExtension(photo.name),
     info: photo.info,
     file: record?.file ?? null,
@@ -155,13 +164,15 @@ async function filesOf(
           exportExtension(file.name.slice(dot + 1), settings.naming),
         ),
         blob: file.blob,
+        photoId,
         width: output.width,
         height: output.height,
+        facts: facts(output.width, output.height),
       },
     ];
   }
   const own = outputSettingsOf(photo);
-  const files: (ZipEntry & { width: number; height: number })[] = [];
+  const files: ExportEntry[] = [];
   for (const { settings: each, suffix, scale } of screenRuns(settings)) {
     const size = exportSize(each, output);
     runs += 1;
@@ -201,12 +212,31 @@ async function filesOf(
           exportExtension(extensionFor(blob.type), each.naming),
         ),
         blob,
+        photoId,
         width,
         height,
+        facts: facts(width, height),
       });
     }
   }
   return files;
+}
+
+/**
+ * The photos' files made with the settings, in the order given, named
+ * apart. Throws when a photo isn't open.
+ */
+export async function exportEntries(
+  photoIds: readonly string[],
+  settings: ExportSettings,
+): Promise<ExportEntry[]> {
+  const aspect = await pictureAspect(settings);
+  const used = new Set<string>();
+  const entries: ExportEntry[] = [];
+  for (const [index, photoId] of photoIds.entries()) {
+    entries.push(...(await filesOf(photoId, settings, index, aspect, used)));
+  }
+  return entries;
 }
 
 /**
@@ -218,18 +248,7 @@ export async function exportPhotos(
   settings: ExportSettings,
 ): Promise<{ blob: Blob; name: string; files: ExportedPhotoFile[] }> {
   if (!photoIds.length) throw new Error('No photos to export.');
-  const aspect = await pictureAspect(settings);
-  const used = new Set<string>();
-  const entries: (ZipEntry & {
-    width: number;
-    height: number;
-    photoId: string;
-  })[] = [];
-  for (const [index, photoId] of photoIds.entries()) {
-    for (const file of await filesOf(photoId, settings, index, aspect, used)) {
-      entries.push({ ...file, photoId });
-    }
-  }
+  const entries = await exportEntries(photoIds, settings);
   const files = entries.map(({ photoId, name, width, height, blob }) => ({
     photoId,
     name,
