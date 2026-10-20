@@ -25,6 +25,8 @@ type Values = Record<string, unknown>;
 const on = (values: Values) => !!values.threeD && values.threeD !== 'none';
 const extruded = (values: Values) => values.threeD === 'extrude';
 const revolved = (values: Values) => values.threeD === 'revolve';
+const inflated = (values: Values) => values.threeD === 'inflate';
+const deep = (values: Values) => extruded(values) || inflated(values);
 
 const angle = (label: string, fallback: number) =>
   prop.number({
@@ -53,13 +55,14 @@ const share = (label: string, fallback: number, hint?: string) =>
 export const threeDProps = () => ({
   threeD: prop.select({
     label: '3D',
-    hint: 'Makes it a 3D object, as Illustrator’s 3D and Materials: a plane turned in space, extruded to a depth, or revolved around its left edge, lit by one light.',
+    hint: 'Makes it a 3D object, as Illustrator’s 3D and Materials: a plane turned in space, extruded to a depth, revolved around its left edge, or inflated like a pillow, lit by one light.',
     default: 'none',
     options: [
       { value: 'none', label: 'None' },
       { value: 'plane', label: 'Plane' },
       { value: 'extrude', label: 'Extrude' },
       { value: 'revolve', label: 'Revolve' },
+      { value: 'inflate', label: 'Inflate' },
     ],
   }),
   threeDDepth: prop.number({
@@ -70,7 +73,23 @@ export const threeDProps = () => ({
     unit: '%',
     slider: true,
     of: 'short',
-    visible: extruded,
+    visible: deep,
+  }),
+  threeDVolume: prop.number({
+    label: 'Volume',
+    hint: 'How round it puffs: 0 rises straight from its edge, 100 is round.',
+    default: 50,
+    min: 0,
+    max: 100,
+    unit: '%',
+    slider: true,
+    visible: inflated,
+  }),
+  threeDBothSides: prop.boolean({
+    label: 'Inflate both sides',
+    hint: 'Puffs its back too; off, its back is flat.',
+    default: false,
+    visible: inflated,
   }),
   threeDCap: prop.boolean({
     label: 'Cap',
@@ -172,6 +191,8 @@ function litFaces(
   const settings: ThreeDSettings = {
     kind: values.threeD as ThreeDKind,
     depth: (num('threeDDepth', 10) / 100) * short,
+    volume: num('threeDVolume', 50) / 100,
+    bothSides: values.threeDBothSides === true,
     cap: values.threeDCap !== false,
     rotateX: num('threeDRotateX', -18),
     rotateY: num('threeDRotateY', -26),

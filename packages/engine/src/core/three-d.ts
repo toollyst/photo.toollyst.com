@@ -3,7 +3,8 @@ import type { PathData, PathXY } from './vector-path';
 /*
  * Illustrator's Effect › 3D and Materials, as flat faces: an outline made a
  * plane turned in space, extruded to a depth (its front, back and sides),
- * or revolved around an axis by its left edge; turned by X, Y and Z (in
+ * revolved around an axis by its left edge, or inflated (puffed up from
+ * its edge like a pillow, faceted cell by cell); turned by X, Y and Z (in
  * that order), seen in perspective (a field of view; none is flat), each
  * face lit by one light (diffuse, ambient and a highlight) toward a shade
  * color. Faces come back to front, already projected, so painting them in
@@ -12,12 +13,16 @@ import type { PathData, PathXY } from './vector-path';
  * box's middle). Pure.
  */
 
-export type ThreeDKind = 'plane' | 'extrude' | 'revolve';
+export type ThreeDKind = 'plane' | 'extrude' | 'revolve' | 'inflate';
 
 export type ThreeDSettings = {
   kind: ThreeDKind;
-  /** Extrude: how deep, in the outline's units. */
+  /** Extrude: how deep; inflate: how high it puffs. In the outline's units. */
   depth: number;
+  /** Inflate: how round it puffs, 0 (a cone from its edge) to 1 (round). */
+  volume?: number;
+  /** Inflate: puffed on its back too, else flat there. */
+  bothSides?: boolean;
   /** Extrude: whether the front and back are closed (caps). */
   cap: boolean;
   /** Turns about X, Y and Z, in degrees, in that order. */
@@ -135,6 +140,187 @@ function normalOf(points: Vec[]): Vec {
   return Math.hypot(...n) < 1e-12 ? [0, 0, 0] : unit(n);
 }
 
+/** Cells across its longer side an inflated object is faceted into. */
+const INFLATE_CELLS = 24;
+
+type XY = { x: number; y: number };
+
+/** A polygon clipped to an upright rectangle (Sutherland–Hodgman). */
+function clipToRect(
+  points: XY[],
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+): XY[] {
+  const sides = [
+    (p: XY) => p.x - x0,
+    (p: XY) => x1 - p.x,
+    (p: XY) => p.y - y0,
+    (p: XY) => y1 - p.y,
+  ];
+  let out = points;
+  for (const inside of sides) {
+    if (!out.length) break;
+    const from = out;
+    out = [];
+    for (let i = 0; i < from.length; i++) {
+      const a = from[i];
+      const b = from[(i + 1) % from.length];
+      const da = inside(a);
+      const db = inside(b);
+      if (da >= 0) out.push(a);
+      if (da >= 0 !== db >= 0) {
+        const t = da / (da - db);
+        out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      }
+    }
+  }
+  return out;
+}
+
+const areaOf = (points: XY[]) => {
+  let sum = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    sum += a.x * b.y - b.x * a.y;
+  }
+  return sum / 2;
+};
+
+/** Whether `p` is inside `loops`, even-odd. */
+function insideLoops(loops: XY[][], p: XY): boolean {
+  let inside = false;
+  for (const loop of loops) {
+    for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+      const a = loop[i];
+      const b = loop[j];
+      if (
+        a.y > p.y !== b.y > p.y &&
+        p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x
+      ) {
+        inside = !inside;
+      }
+    }
+  }
+  return inside;
+}
+
+/** How far `p` is from the nearest edge of `loops`. */
+function edgeDistance(loops: XY[][], p: XY): number {
+  let best = Number.POSITIVE_INFINITY;
+  for (const loop of loops) {
+    for (let i = 0; i < loop.length; i++) {
+      const a = loop[i];
+      const b = loop[(i + 1) % loop.length];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const t = Math.max(
+        0,
+        Math.min(
+          1,
+          ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1),
+        ),
+      );
+      best = Math.min(best, Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t));
+    }
+  }
+  return best;
+}
+
+/**
+ * An inflated object's faces (Illustrator's Inflate): the outline's inside
+ * (even-odd) cut into square cells, each a face lifted by how far its
+ * points are from the edge, so the edge stays where it is and the middle
+ * puffs `depth` high (`volume` from a cone to round); on its back too, or
+ * the back a flat cap. The object is centered on its depth.
+ */
+function inflateSolids(
+  loops: XY[][],
+  settings: ThreeDSettings,
+): { solids: Vec[][][]; back: Vec[][] | null } {
+  const all = loops.flat();
+  if (!all.length || settings.depth <= 0) return { solids: [], back: null };
+  const xs = all.map((p) => p.x);
+  const ys = all.map((p) => p.y);
+  const [left, top] = [Math.min(...xs), Math.min(...ys)];
+  const [right, bottom] = [Math.max(...xs), Math.max(...ys)];
+  const cell = Math.max(right - left, bottom - top) / INFLATE_CELLS || 1;
+  const columns = Math.max(1, Math.ceil((right - left) / cell));
+  const rows = Math.max(1, Math.ceil((bottom - top) / cell));
+  // How far its middle is from its edge: what puffs highest.
+  let reach = 0;
+  for (let row = 0; row <= rows * 2; row++) {
+    for (let column = 0; column <= columns * 2; column++) {
+      const p = { x: left + (column * cell) / 2, y: top + (row * cell) / 2 };
+      if (insideLoops(loops, p))
+        reach = Math.max(reach, edgeDistance(loops, p));
+    }
+  }
+  if (!(reach > 0)) return { solids: [], back: null };
+  const volume = Math.max(0, Math.min(1, settings.volume ?? 0.5));
+  const lifted = new Map<string, number>();
+  const height = (p: XY) => {
+    const key = `${p.x},${p.y}`;
+    let h = lifted.get(key);
+    if (h === undefined) {
+      const t = Math.min(1, edgeDistance(loops, p) / reach);
+      h =
+        settings.depth *
+        (volume * Math.sqrt(1 - (1 - t) ** 2) + (1 - volume) * t);
+      lifted.set(key, h);
+    }
+    return h;
+  };
+  const both = !!settings.bothSides;
+  const base = both ? 0 : -settings.depth / 2;
+  const front: Vec[][][] = [];
+  const behind: Vec[][][] = [];
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const x0 = left + column * cell;
+      const y0 = top + row * cell;
+      const full = cell * cell * (1 - 1e-9);
+      const parts: XY[][] = [];
+      let crossed = false;
+      let covers = 0;
+      for (const loop of loops) {
+        const part = clipToRect(loop, x0, y0, x0 + cell, y0 + cell);
+        const area = Math.abs(areaOf(part));
+        if (part.length < 3 || area < 1e-9) continue;
+        parts.push(part);
+        if (area >= full) covers += 1;
+        else crossed = true;
+      }
+      // All of it in, or out (inside a hole): the cell itself, or nothing.
+      if (!crossed && covers % 2 === 0) continue;
+      const face = crossed
+        ? parts
+        : [
+            [
+              { x: x0, y: y0 },
+              { x: x0 + cell, y: y0 },
+              { x: x0 + cell, y: y0 + cell },
+              { x: x0, y: y0 + cell },
+            ],
+          ];
+      front.push(
+        face.map((part) => part.map((p): Vec => [p.x, p.y, base + height(p)])),
+      );
+      if (both) {
+        behind.push(
+          face.map((part) => part.map((p): Vec => [p.x, p.y, -height(p)])),
+        );
+      }
+    }
+  }
+  const back = both
+    ? null
+    : loops.map((loop) => loop.map((p): Vec => [p.x, p.y, base]));
+  return { solids: [...behind, ...front], back };
+}
+
 /**
  * The faces of `path` (closed outlines fill; a revolve takes open ones too)
  * in 3D as `settings` say, `size` the box they are in (the axis of a
@@ -175,6 +361,16 @@ export function threeDFaces(
         }
       }
       solids.push(...quads.map((quad) => [quad]));
+    }
+  } else if (settings.kind === 'inflate') {
+    const closed = loops
+      .filter((loop) => loop.closed)
+      .map((loop) => loop.points);
+    const { solids: puffed, back } = inflateSolids(closed, settings);
+    solids.push(...puffed);
+    if (back) {
+      solids.push(back);
+      caps.set(back, -1);
     }
   } else {
     const closed = loops.filter((loop) => loop.closed);

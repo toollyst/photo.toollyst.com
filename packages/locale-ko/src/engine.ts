@@ -2290,10 +2290,15 @@ export const engine: Messages = {
     '다른 숫자를 넣으면 다른 무작위 변화가 그려집니다.',
   // 3D and Materials.
   '3D': '3D',
-  'Makes it a 3D object, as Illustrator’s 3D and Materials: a plane turned in space, extruded to a depth, or revolved around its left edge, lit by one light.':
-    '일러스트레이터의 3D 및 재질처럼 3D 물체로 만듭니다: 공간에서 돌린 평면, 깊이만큼 돌출, 또는 왼쪽 가장자리를 축으로 회전체. 빛 하나가 비춥니다.',
+  'Makes it a 3D object, as Illustrator’s 3D and Materials: a plane turned in space, extruded to a depth, revolved around its left edge, or inflated like a pillow, lit by one light.':
+    '일러스트레이터의 3D 및 재질처럼 3D 물체로 만듭니다: 공간에서 돌린 평면, 깊이만큼 돌출, 왼쪽 가장자리를 축으로 회전체, 또는 베개처럼 부풀림. 빛 하나가 비춥니다.',
   Plane: '평면',
   Revolve: '회전체',
+  'How round it puffs: 0 rises straight from its edge, 100 is round.':
+    '얼마나 둥글게 부풀지 정합니다. 0은 가장자리에서 곧게 오르고 100은 둥급니다.',
+  'Inflate both sides': '양쪽 부풀리기',
+  'Puffs its back too; off, its back is flat.':
+    '뒤도 부풀립니다. 끄면 뒤는 평평합니다.',
   Cap: '마개',
   'Closes its front and back; off, it is hollow.':
     '앞과 뒤를 막습니다. 끄면 속이 빕니다.',

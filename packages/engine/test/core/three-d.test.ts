@@ -135,6 +135,82 @@ describe('3D', () => {
     expect(Math.max(...xs)).toBeCloseTo(50, 0);
   });
 
+  it('inflates a square cell by cell: its edge stays, its middle puffs depth high and faces the light', () => {
+    const inflate = { ...FLAT, kind: 'inflate' as const };
+    const faces = threeDFaces(SQUARE, SIZE, inflate);
+    // 24 × 24 cells and a flat back.
+    expect(faces).toHaveLength(24 * 24 + 1);
+    const xs = faces.flatMap((face) => face.loops.flat().map((p) => p.x));
+    expect(Math.min(...xs)).toBeCloseTo(-50);
+    expect(Math.max(...xs)).toBeCloseTo(50);
+    // The cell at the middle faces the light; one at the edge leans away.
+    const at = (x: number, y: number) =>
+      faces.find((face) => {
+        const points = face.loops.flat();
+        const { width } = spanOf(face);
+        return (
+          points.length === 4 &&
+          width < 10 &&
+          Math.min(...points.map((p) => p.x)) <= x &&
+          Math.max(...points.map((p) => p.x)) >= x &&
+          Math.min(...points.map((p) => p.y)) <= y &&
+          Math.max(...points.map((p) => p.y)) >= y
+        );
+      });
+    expect(at(1, 1)?.light).toBeGreaterThan(0.9);
+    expect(at(-48, 1)?.light).toBeLessThan(at(1, 1)?.light ?? 0);
+
+    // Seen from the side: from its flat back to its top, depth deep.
+    const side = (settings: Partial<ThreeDSettings>) =>
+      threeDFaces(SQUARE, SIZE, {
+        ...inflate,
+        rotateY: 90,
+        ...settings,
+      }).flatMap((face) => face.loops.flat().map((p) => p.x));
+    const one = side({});
+    expect(Math.max(...one) - Math.min(...one)).toBeCloseTo(40, 0);
+    // Both sides: twice as deep, and no flat back.
+    const both = side({ bothSides: true });
+    expect(Math.max(...both) - Math.min(...both)).toBeCloseTo(80, 0);
+    expect(
+      threeDFaces(SQUARE, SIZE, { ...inflate, bothSides: true }),
+    ).toHaveLength(2 * 24 * 24);
+    // Round puffs higher near its edge than a cone.
+    const mean = (values: number[]) =>
+      values.reduce((sum, value) => sum + value, 0) / values.length;
+    expect(mean(side({ volume: 1 }))).toBeGreaterThan(
+      mean(side({ volume: 0 })) + 2,
+    );
+  });
+
+  it('inflates around a hole, leaving it open', () => {
+    const ring: PathData = [
+      ...SQUARE,
+      {
+        closed: true,
+        points: [
+          { x: -20, y: -20 },
+          { x: 20, y: -20 },
+          { x: 20, y: 20 },
+          { x: -20, y: 20 },
+        ],
+      },
+    ];
+    const faces = threeDFaces(ring, SIZE, {
+      ...FLAT,
+      kind: 'inflate',
+      bothSides: true,
+    });
+    // No face lies within the hole.
+    const within = faces.filter((face) =>
+      face.loops
+        .flat()
+        .every((p) => Math.abs(p.x) < 19.9 && Math.abs(p.y) < 19.9),
+    );
+    expect(within).toHaveLength(0);
+    expect(faces.length).toBeGreaterThan(400);
+  });
+
   it('follows curves in a few straight steps, closed ones without their first point again', () => {
     const [loop] = outlineLoops([
       {
