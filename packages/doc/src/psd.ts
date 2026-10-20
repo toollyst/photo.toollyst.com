@@ -71,6 +71,9 @@ export function colorToPsd(color: string): { r: number; g: number; b: number } {
 /** A length in a Photoshop file: pixels, or other units (taken as pixels). */
 export type PsdUnits = { units: string; value: number };
 
+/** A contour (Photoshop's curve an effect's fade goes through): its name, and points 0–255. */
+export type PsdContour = { name: string; curve: { x: number; y: number }[] };
+
 /** What every layer effect has: whether it is on, and in the dialog. */
 type PsdEffect = {
   present?: boolean;
@@ -90,6 +93,9 @@ export type PsdShadow = PsdEffect & {
   /** The spread (choke), its value a percent though kept as pixels. */
   choke?: PsdUnits;
   useGlobalLight?: boolean;
+  contour?: PsdContour;
+  /** A drop shadow's Layer Knocks Out Drop Shadow. */
+  layerConceals?: boolean;
 };
 
 export type PsdGlow = PsdEffect & {
@@ -97,6 +103,7 @@ export type PsdGlow = PsdEffect & {
   choke?: PsdUnits;
   /** An inner glow's: from the edges or the center. */
   source?: 'edge' | 'center';
+  contour?: PsdContour;
 };
 
 type PsdStroke = PsdEffect & {
@@ -122,6 +129,8 @@ export type PsdBevel = PsdEffect & {
   highlightOpacity?: number;
   shadowOpacity?: number;
   useGlobalLight?: boolean;
+  /** Its gloss contour. */
+  contour?: PsdContour;
 };
 
 export type PsdSatin = PsdEffect & {

@@ -3,6 +3,8 @@ import {
   BLEND_IF_CHANNELS,
   type BlendIf,
   type BlendIfRange,
+  CONTOURS,
+  contourCurve,
   type FormValues,
   FULL_RANGE,
   type GlowStyle,
@@ -24,6 +26,7 @@ import {
   colorToPsd,
   type PsdBevel,
   type PsdBlendingRanges,
+  type PsdContour,
   type PsdEffects,
   type PsdGlow,
   type PsdGradientOverlay,
@@ -34,11 +37,52 @@ import {
 /*
  * A layer's style and Photoshop's layer effects, both ways: the drop
  * shadow, inner shadow, outer and inner glow, stroke, color overlay (solid
- * fill), gradient overlay, satin, and bevel & emboss. Lengths are pixels of the file there and % of its shorter
- * side here. The effects are drawn normally here: a shadow's multiply and
- * a glow's screen (Photoshop's own) look the same in black and in light
- * colors and go in as Normal; other blend modes are said.
+ * fill), gradient overlay, satin, and bevel & emboss, with their blend
+ * modes and contours. Lengths are pixels of the file there and % of its
+ * shorter side here.
  */
+
+/** Photoshop's names of the contour presets. */
+const CONTOUR_NAMES: Record<(typeof CONTOURS)[number], string> = {
+  linear: 'Linear',
+  cone: 'Cone',
+  'cone-inverted': 'Cone - Inverted',
+  gaussian: 'Gaussian',
+  'half-round': 'Half Round',
+  ring: 'Ring',
+  'ring-double': 'Ring - Double',
+  'rolling-slope': 'Rolling Slope - Descending',
+  'rounded-steps': 'Rounded Steps',
+  sawtooth: 'Sawtooth 1',
+  'cove-deep': 'Cove - Deep',
+  'cove-shallow': 'Cove - Shallow',
+};
+
+/** A file's contour as a preset's name: by its name; Linear for one of its own (said). */
+function contourFromPsd(
+  contour: PsdContour | undefined,
+  skip: (phrase: string) => void,
+): string {
+  if (!contour) return 'linear';
+  const found = CONTOURS.find(
+    (name) => CONTOUR_NAMES[name].toLowerCase() === contour.name.toLowerCase(),
+  );
+  if (!found) skip('contours of their own (as Linear)');
+  return found ?? 'linear';
+}
+
+/** A preset contour as a file's: its name and its curve, 0–255. */
+function contourToPsd(name: string): PsdContour {
+  const known = CONTOURS.find((each) => each === name) ?? 'linear';
+  const curve = contourCurve(known);
+  return {
+    name: CONTOUR_NAMES[known],
+    curve: Array.from({ length: 17 }, (_, i) => ({
+      x: i * 16 - (i === 16 ? 1 : 0),
+      y: Math.round(Math.max(0, Math.min(1, curve(i / 16))) * 255),
+    })),
+  };
+}
 
 /** Pixels of the file per % of its shorter side. */
 const unitOf = (file: Size) => Math.min(file.width, file.height) / 100;
@@ -73,49 +117,52 @@ export function styleFromPsd(
     ((units?.value ?? 0) * (effects.scale ?? 1)) / unitOf(file);
   const color = (value: Parameters<typeof colorFromPsd>[0], fallback: string) =>
     colorFromPsd(value) ?? fallback;
-  const blendIs = (mode: string | undefined, ...kept: string[]) => {
-    if (mode !== undefined && !['normal', ...kept].includes(mode)) {
-      skip('blend modes of layer styles (as Normal)');
-    }
+  /** An effect's blend mode, `own` (Photoshop's for it) when the file says none. */
+  const blendOf = (mode: string | undefined, own = 'normal') => {
+    const blend = blendFromPsd(mode ?? own);
+    if (!blend) skip('blend modes of layer styles (as Normal)');
+    return blend ?? 'source-over';
   };
-  const shadowOf = (shadow: PsdShadow, own: string): ShadowStyle => {
-    blendIs(shadow.blendMode, own);
-    return {
-      color: color(shadow.color, '#000000'),
-      opacity: Math.round((shadow.opacity ?? 0.75) * 100),
-      angle: shadow.angle ?? 120,
-      distance: length(shadow.distance),
-      size: length(shadow.size),
-      spread: shadow.choke?.value ?? 0,
-    };
-  };
-  const glowOf = (glow: PsdGlow): GlowStyle => {
-    blendIs(glow.blendMode, 'screen');
-    return {
-      color: color(glow.color, '#ffffbe'),
-      opacity: Math.round((glow.opacity ?? 0.75) * 100),
-      size: length(glow.size),
-      spread: glow.choke?.value ?? 0,
-    };
-  };
+  const shadowOf = (shadow: PsdShadow): ShadowStyle => ({
+    color: color(shadow.color, '#000000'),
+    opacity: Math.round((shadow.opacity ?? 0.75) * 100),
+    angle: shadow.angle ?? 120,
+    distance: length(shadow.distance),
+    size: length(shadow.size),
+    spread: shadow.choke?.value ?? 0,
+    blend: blendOf(shadow.blendMode, 'multiply'),
+    contour: contourFromPsd(shadow.contour, skip),
+  });
+  const glowOf = (glow: PsdGlow): GlowStyle => ({
+    color: color(glow.color, '#ffffbe'),
+    opacity: Math.round((glow.opacity ?? 0.75) * 100),
+    size: length(glow.size),
+    spread: glow.choke?.value ?? 0,
+    blend: blendOf(glow.blendMode, 'screen'),
+    contour: contourFromPsd(glow.contour, skip),
+  });
 
   const style: LayerStyle = {};
   const dropShadow = first(effects.dropShadow, skip);
-  if (dropShadow) style.dropShadow = shadowOf(dropShadow, 'multiply');
+  if (dropShadow) {
+    style.dropShadow = {
+      ...shadowOf(dropShadow),
+      knockout: dropShadow.layerConceals !== false,
+    };
+  }
   const innerShadow = first(effects.innerShadow, skip);
-  if (innerShadow) style.innerShadow = shadowOf(innerShadow, 'multiply');
+  if (innerShadow) style.innerShadow = shadowOf(innerShadow);
   const outerGlow = on(effects.outerGlow);
   if (outerGlow) style.outerGlow = glowOf(outerGlow);
   const innerGlow = on(effects.innerGlow);
   if (innerGlow) {
-    if (innerGlow.source === 'center') {
-      skip('inner glows from the center (from the edges)');
-    }
-    style.innerGlow = glowOf(innerGlow);
+    style.innerGlow = {
+      ...glowOf(innerGlow),
+      source: innerGlow.source === 'center' ? 'center' : 'edge',
+    };
   }
   const stroke = first(effects.stroke, skip);
   if (stroke) {
-    blendIs(stroke.blendMode);
     if (stroke.fillType && stroke.fillType !== 'color') {
       skip('gradient and pattern strokes (as a color)');
     }
@@ -124,6 +171,7 @@ export function styleFromPsd(
       opacity: Math.round((stroke.opacity ?? 1) * 100),
       width: length(stroke.size),
       position: stroke.position ?? 'outside',
+      blend: blendOf(stroke.blendMode),
     };
   }
   const fill = first(effects.solidFill, skip);
@@ -180,12 +228,6 @@ export function styleFromPsd(
   }
   const bevel = on(effects.bevel);
   if (bevel) {
-    if (
-      (bevel.highlightBlendMode ?? 'screen') !== 'screen' ||
-      (bevel.shadowBlendMode ?? 'multiply') !== 'multiply'
-    ) {
-      skip('blend modes of layer styles (as Normal)');
-    }
     const kinds: Record<string, BevelKind> = {
       'inner bevel': 'inner',
       'outer bevel': 'outer',
@@ -208,6 +250,11 @@ export function styleFromPsd(
       highlightOpacity: Math.round((bevel.highlightOpacity ?? 0.75) * 100),
       shadowColor: color(bevel.shadowColor, '#000000'),
       shadowOpacity: Math.round((bevel.shadowOpacity ?? 0.75) * 100),
+      highlightBlend: blendOf(bevel.highlightBlendMode, 'screen'),
+      shadowBlend: blendOf(bevel.shadowBlendMode, 'multiply'),
+      // The file's bevel contour is its gloss; the sides' own is not read.
+      contour: 'linear',
+      gloss: contourFromPsd(bevel.contour, skip),
     };
   }
   if (on(effects.patternOverlay)) skip('pattern overlays');
@@ -236,16 +283,20 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
   });
   const shadow = (each: ShadowStyle): PsdShadow => ({
     ...shown(each.opacity, each.color),
+    blendMode: blendToPsd(each.blend),
     angle: each.angle,
     distance: px(each.distance),
     size: px(each.size),
     choke: { units: 'Pixels', value: each.spread },
     useGlobalLight: false,
+    contour: contourToPsd(each.contour),
   });
   const glow = (each: GlowStyle): PsdGlow => ({
     ...shown(each.opacity, each.color),
+    blendMode: blendToPsd(each.blend),
     size: px(each.size),
     choke: { units: 'Pixels', value: each.spread },
+    contour: contourToPsd(each.contour),
   });
   const { dropShadow, innerShadow, outerGlow, innerGlow, stroke } = style;
   const { gradientOverlay, satin, bevel } = style;
@@ -294,10 +345,11 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
     angle: each.angle,
     altitude: each.altitude,
     useGlobalLight: false,
-    highlightBlendMode: 'screen',
+    highlightBlendMode: blendToPsd(each.highlightBlend),
     highlightColor: colorToPsd(each.highlightColor),
     highlightOpacity: each.highlightOpacity / 100,
-    shadowBlendMode: 'multiply',
+    shadowBlendMode: blendToPsd(each.shadowBlend),
+    contour: contourToPsd(each.gloss),
     shadowColor: colorToPsd(each.shadowColor),
     shadowOpacity: each.shadowOpacity / 100,
   });
@@ -314,14 +366,21 @@ export function styleToPsd(style: LayerStyle, file: Size): PsdEffects {
       },
     }),
     ...(bevel && { bevel: bevelOf(bevel) }),
-    ...(dropShadow && { dropShadow: [shadow(dropShadow)] }),
+    ...(dropShadow && {
+      dropShadow: [
+        { ...shadow(dropShadow), layerConceals: dropShadow.knockout !== false },
+      ],
+    }),
     ...(innerShadow && { innerShadow: [shadow(innerShadow)] }),
     ...(outerGlow && { outerGlow: glow(outerGlow) }),
-    ...(innerGlow && { innerGlow: { ...glow(innerGlow), source: 'edge' } }),
+    ...(innerGlow && {
+      innerGlow: { ...glow(innerGlow), source: innerGlow.source ?? 'edge' },
+    }),
     ...(stroke && {
       stroke: [
         {
           ...shown(stroke.opacity, stroke.color),
+          blendMode: blendToPsd(stroke.blend),
           size: px(stroke.width),
           position: stroke.position,
           fillType: 'color',

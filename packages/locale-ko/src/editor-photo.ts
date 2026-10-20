@@ -127,8 +127,7 @@ export const editorPhoto: Messages = {
     '같은 종류가 둘 이상인 그림자, 획, 색상 오버레이',
   'blend modes of layer styles (as Normal)':
     '레이어 스타일의 블렌드 모드(표준으로)',
-  'inner glows from the center (from the edges)':
-    '가운데에서 나오는 내부 광선(가장자리에서)',
+  'contours of their own (as Linear)': '직접 만든 윤곽(선형으로)',
   'gradient and pattern strokes (as a color)': '그라데이션·패턴 획(색으로)',
   'pattern overlays': '패턴 오버레이',
   'Blend If on more than one channel (the first)':

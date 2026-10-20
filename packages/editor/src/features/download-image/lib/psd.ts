@@ -74,6 +74,9 @@ export async function psdFile(
         ...(layer.style
           ? { effects: styleToPsd(layer.style, report.frame) }
           : {}),
+        ...(layer.style?.fill !== undefined
+          ? { fillOpacity: layer.style.fill / 100 }
+          : {}),
         ...(layer.blendIf
           ? { blendingRanges: blendIfToPsd(layer.blendIf) }
           : {}),

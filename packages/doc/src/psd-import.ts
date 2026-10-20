@@ -541,8 +541,8 @@ export function psdLayers(
   /**
    * A single layer of the file on a layer of its own (in `parent`): how it
    * mixes, its first mask and its style on that layer, a second mask on
-   * it. With a style, the layer's fill opacity is its content's
-   * (Photoshop's fill leaves effects alone). Null when it didn't come in.
+   * it. With a style, the layer's fill opacity is that layer's Fill
+   * (`styleFill`: it leaves the effects alone). Null when it didn't come in.
    */
   const ownLayer = (
     layer: PsdLayer,
@@ -559,17 +559,18 @@ export function psdLayers(
       index,
       {
         ...(style
-          ? { ...mixOf({ ...layer, fillOpacity: 1 }), ...style }
+          ? {
+              ...mixOf({ ...layer, fillOpacity: 1 }),
+              ...style,
+              ...(fill < 100 ? { styleFill: fill } : {}),
+            }
           : mixOf(layer)),
         ...blendIfFromPsd(layer.blendingRanges, skip),
         ...outer,
       },
       parent,
     );
-    const content = contentOf(layer, key, made.groupId, {
-      ...inner,
-      ...(fill < 100 ? { opacity: fill } : {}),
-    });
+    const content = contentOf(layer, key, made.groupId, inner);
     if (!content) {
       delete groups[made.groupId];
       return null;

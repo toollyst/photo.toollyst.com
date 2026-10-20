@@ -95,7 +95,12 @@ const plain = (photo: PhotoDocument, step: Step): PhotoDocument => ({
             // A pattern overlay stays in the pixels: the file has no
             // pattern to name, and it changes no shape the rest follow.
             ...(isStyled(each.values)
-              ? { ...STYLE_OFF, stylePattern: each.values.stylePattern }
+              ? {
+                  ...STYLE_OFF,
+                  stylePattern: each.values.stylePattern,
+                  // Its Fill is the file's too.
+                  styleFill: 100,
+                }
               : {}),
             styleBlendIf: false,
           },

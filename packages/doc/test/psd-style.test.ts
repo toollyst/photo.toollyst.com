@@ -102,12 +102,16 @@ describe('styleFromPsd', () => {
         distance: 2,
         size: 3,
         spread: 25,
+        blend: 'multiply',
+        contour: 'linear',
+        knockout: true,
       },
       stroke: {
         color: '#ffffff',
         opacity: 100,
         width: 1.5,
         position: 'inside',
+        blend: 'source-over',
       },
       colorOverlay: { color: '#0000ff', opacity: 100, blend: 'screen' },
     });
@@ -169,10 +173,14 @@ describe('styleFromPsd', () => {
     const values = styleFromPsd(
       {
         dropShadow: [
-          { enabled: true, blendMode: 'color dodge' },
+          { enabled: true, blendMode: 'dissolve' },
           { enabled: true },
         ],
-        innerGlow: { enabled: true, source: 'center' },
+        innerGlow: {
+          enabled: true,
+          source: 'center',
+          contour: { name: 'Mine', curve: [] },
+        },
         stroke: [{ enabled: true, fillType: 'gradient' }],
         patternOverlay: { enabled: true },
         // Far past what a shadow here can be: kept in range.
@@ -184,13 +192,14 @@ describe('styleFromPsd', () => {
     expect(said).toEqual([
       'more than one shadow, stroke or color overlay of a kind',
       'blend modes of layer styles (as Normal)',
-      'inner glows from the center (from the edges)',
+      'contours of their own (as Linear)',
       'gradient and pattern strokes (as a color)',
       'pattern overlays',
     ]);
     expect(values).toMatchObject({
       styleShadow: true,
       styleInnerGlow: true,
+      styleInnerGlowSource: 'center',
       styleStroke: true,
       styleInnerShadowSize: 20,
     });
@@ -198,7 +207,7 @@ describe('styleFromPsd', () => {
 });
 
 describe('a Photoshop file’s layer effects', () => {
-  it('come in on the layer’s board, its fill opacity on what is on it', () => {
+  it('come in on the layer’s board, its fill opacity as its Fill', () => {
     const made = imported({
       ...FILE,
       children: [
@@ -231,13 +240,14 @@ describe('a Photoshop file’s layer effects', () => {
       BITMAP_TOOL,
     ]);
     // Photoshop's fill leaves the effects alone: the board keeps the
-    // layer's opacity and its style, the pixels the fill.
+    // layer's opacity, its style and its Fill; the pixels are whole.
     expect(made.steps[0].values).toMatchObject({
       opacity: 80,
       styleShadow: true,
       styleShadowSize: 2,
+      styleFill: 50,
     });
-    expect(made.steps[1].values).toMatchObject({ opacity: 50 });
+    expect(made.steps[1].values.opacity ?? 100).toBe(100);
     expect(made.steps[2].values).toMatchObject({ styleStroke: true });
     // A layer in a group with a style is a layer of its own in it.
     expect(made.steps[3].values).toMatchObject({ styleGlow: true });
@@ -265,11 +275,21 @@ describe('a Photoshop file’s layer effects', () => {
       styleShadowDistance: 2,
       styleShadowSize: 3,
       styleShadowSpread: 10,
+      styleShadowContour: 'cone',
+      styleShadowKnockout: false,
       styleGlow: true,
+      styleGlowBlend: 'color-dodge',
       styleInnerShadow: true,
+      styleInnerShadowChoke: 30,
       styleInnerGlow: true,
       styleInnerGlowColor: '#00ff00',
+      styleInnerGlowSource: 'center',
+      styleInnerGlowContour: 'ring',
+      styleBevel: true,
+      styleBevelGloss: 'gaussian',
+      styleBevelShadowBlend: 'color-burn',
       styleStroke: true,
+      styleStrokeBlend: 'overlay',
       styleStrokeWidth: 1.5,
       styleStrokePosition: 'center',
       styleOverlay: true,
@@ -282,7 +302,7 @@ describe('a Photoshop file’s layer effects', () => {
     expect(effects.dropShadow?.[0]).toMatchObject({
       distance: { units: 'Pixels', value: 4 },
       size: { units: 'Pixels', value: 6 },
-      blendMode: 'normal',
+      blendMode: 'multiply',
       useGlobalLight: false,
     });
     const bytes = writePsdUint8Array({
