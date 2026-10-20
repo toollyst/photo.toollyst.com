@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { pathExtent } from '../../src/core/vector-path';
+import { hasTextEffects, withTextEffects } from '../../src/layers/text/effects';
 import {
   isOutlinable,
   isOutlineProblem,
@@ -345,5 +346,31 @@ describe('styled text outlines', () => {
     expect(
       isOutlinable(text({ runs: [{ start: 0, end: 1, font: 'g:Lora' }] })),
     ).toBe(true);
+  });
+});
+
+describe('live effects on text', () => {
+  const offset = [
+    { type: 'offset', amount: 2, join: 'miter', miterLimit: 4 },
+  ] as unknown[];
+
+  it('are asked for unless tiled or none', () => {
+    expect(hasTextEffects(text({ effects: offset }))).toBe(true);
+    expect(hasTextEffects(text({ effects: [] }))).toBe(false);
+    expect(hasTextEffects(text({ effects: offset, repeat: true }))).toBe(false);
+  });
+
+  it('change the letters’ outline, as a shape’s: offset grows it by its amount', () => {
+    const plain = outlineOf(text());
+    const props = text({ effects: offset });
+    const grown = withTextEffects(outlineOf(props), props, IMAGE);
+    const before = pathExtent(plain.path);
+    const after = pathExtent(grown.path);
+    // 2% of the shorter side (500 px) is 10 px on every side.
+    expect(after.width).toBeCloseTo(before.width + 20, 0);
+    expect(after.height).toBeCloseTo(before.height + 20, 0);
+    expect(grown.cx).toBe(plain.cx);
+    // Without effects, the outline as it is.
+    expect(withTextEffects(plain, text(), IMAGE)).toBe(plain);
   });
 });

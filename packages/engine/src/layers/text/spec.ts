@@ -3,6 +3,7 @@ import { WARP_STYLES } from '../../core/warp-styles';
 import { prop } from '../../schema';
 import { appearanceProp } from '../appearance';
 import { defineLayer } from '../define';
+import { effectsProp } from '../effects-prop';
 import { ANCHOR_OPTIONS } from '../options';
 import { anchoredBox, textAspect } from './boxes';
 import { GOOGLE_FONT, GOOGLE_FONTS } from './fonts';
@@ -424,6 +425,7 @@ export const text = defineLayer({
     }),
     shadow: prop.boolean({ label: 'Shadow', default: false }),
     appearance: appearanceProp(),
+    effects: { ...effectsProp(), visible: (values) => values.repeat !== true },
     background: prop.color({
       label: 'Box behind text',
       default: 'transparent',

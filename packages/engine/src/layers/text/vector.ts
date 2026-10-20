@@ -7,6 +7,7 @@ import {
   type VectorMark,
   type VectorTracer,
 } from '../vector';
+import { withTextEffects } from './effects';
 import { isOutlinable, isOutlineProblem, type TextOutline } from './outline';
 import { outlineText } from './outline-fonts';
 
@@ -31,7 +32,9 @@ export const textVector: VectorLayer = {
   can: isOutlinable,
   async load(props, image) {
     const outline = await outlineText(props, image);
-    return isOutlineProblem(outline) ? null : outline;
+    return isOutlineProblem(outline)
+      ? null
+      : withTextEffects(outline, props, image);
   },
   draw(props, _image, loaded) {
     const outline = loaded as TextOutline;

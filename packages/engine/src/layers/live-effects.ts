@@ -26,12 +26,7 @@ import { WARP_LABELS } from './text/spec';
 
 type Values = Record<string, unknown>;
 
-export const effectsProp = () =>
-  prop.effects({
-    label: 'Effects',
-    hint: 'Live effects on the outline, in order: offset, roughen, zig zag, pucker and bloat, twist, round corners, transform with copies. Lengths are % of the photo’s shorter side.',
-    default: [],
-  });
+export { effectsProp } from './effects-prop';
 
 const enveloped = (values: Values) =>
   values.warp !== 'none' &&
@@ -169,6 +164,19 @@ export function liveOutline(
   const bent = liveBend(values, path, box, short);
   if (bent) return bent.pieces.map(bent.bend);
   return effects.length ? effectPieces(values, path, short) : null;
+}
+
+/**
+ * An outline (pixels) through the layer's effects alone, its pieces as one
+ * path: for text, whose own warp is its envelope. Null with no effects.
+ */
+export function effectOutline(
+  values: Values,
+  path: PathData,
+  short: number,
+): PathData | null {
+  if (!activeEffects(values.effects).length) return null;
+  return effectPieces(values, path, short).flat();
 }
 
 /** An outline through the layer's effects (pixels), as pieces. */

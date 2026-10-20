@@ -1,4 +1,5 @@
 import type { Size } from '../../core/types';
+import { hasTextEffects, withTextEffects } from './effects';
 import { ensureFont, googleFamily, weightFor } from './fonts';
 import {
   canvasMeasurer,
@@ -264,12 +265,15 @@ export async function featuredOutline(
     undefined,
     found.facesOf,
   );
-  return isOutlineProblem(outline) ? null : outline;
+  return isOutlineProblem(outline)
+    ? null
+    : withTextEffects(outline, props, image);
 }
 
 /**
- * Whether text asks for OpenType features the canvas can't set, all in
- * Google fonts, as one block: drawn from its fonts' outlines.
+ * Whether text asks for OpenType features the canvas can't set, or live
+ * effects, all in Google fonts, as one block: drawn from its fonts'
+ * outlines.
  */
 export function hasFeatures(props: Record<string, unknown>): boolean {
   if (props.repeat === true) return false;
@@ -278,5 +282,8 @@ export function hasFeatures(props: Record<string, unknown>): boolean {
   if (!fonts.every((font) => googleFamily(font.props.font))) return false;
   const rich = isRich(props) ? richText(props) : null;
   const styles = rich ? rich.styles.map((style) => style.props) : [props];
-  return styles.some((style) => textFeatures(style) !== null);
+  return (
+    hasTextEffects(props) ||
+    styles.some((style) => textFeatures(style) !== null)
+  );
 }
