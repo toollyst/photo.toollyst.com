@@ -40,6 +40,9 @@ type VectorClip =
   /** The layers it clips by, with the opacity they are drawn at (0–100). */
   | { type: 'layers'; opacity: number; layers: RefLayer[] };
 
+/** A layer on a board, with its own mask when it has one a file can say. */
+export type BoardLayer = RefLayer & { clip?: VectorClip };
+
 type PlanPart =
   /** Step `index`'s one vector layer. */
   | { type: 'vector'; layer: RefLayer; index: number; clip?: VectorClip }
@@ -47,7 +50,7 @@ type PlanPart =
   | {
       type: 'group';
       opacity: number;
-      layers: RefLayer[];
+      layers: BoardLayer[];
       start: number;
       end: number;
       clip?: VectorClip;
@@ -126,7 +129,9 @@ export function isVectorArt(jobs: StepJob[] | undefined): boolean {
       (part) =>
         part.type !== 'picture' &&
         !part.clip &&
-        (part.type === 'vector' ? [part.layer] : part.layers).every(drawn),
+        (part.type === 'vector' ? [part.layer] : part.layers).every(
+          (layer: BoardLayer) => drawn(layer) && !layer.clip,
+        ),
     )
   );
 }
@@ -163,7 +168,9 @@ function clipOf(
   if (!jobs?.length) return null;
   if (jobs[0].board) {
     const part = boardPart(jobs, 0, jobs.length - 1);
-    return part?.type === 'group' && !part.clip && part.layers.every(drawn)
+    return part?.type === 'group' &&
+      !part.clip &&
+      part.layers.every((layer) => drawn(layer) && !layer.clip)
       ? { type: 'layers', opacity: part.opacity, layers: part.layers }
       : null;
   }
@@ -239,15 +246,16 @@ function boardPart(
     return { type: 'picture', start, end };
   }
   const items = jobs.slice(start, end + 1).filter((job) => job.enabled);
-  const layers: RefLayer[] = [];
+  const layers: BoardLayer[] = [];
   for (const job of items) {
     const drawing = job.layers.filter(
       (layer) => layer.kind !== 'board' && !isOutput(layer),
     );
     if (!drawing.length) continue;
-    const vector = vectorOf({ ...job, layers: drawing });
-    if (!vector) return { type: 'picture', start, end };
-    layers.push(vector);
+    // A vector mask (or a clip by vector layers) goes round it alone.
+    const part = vectorPart({ ...job, layers: drawing }, 0);
+    if (part?.type !== 'vector') return { type: 'picture', start, end };
+    layers.push(part.clip ? { ...part.layer, clip: part.clip } : part.layer);
   }
   const group = {
     type: 'group' as const,

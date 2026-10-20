@@ -85,3 +85,59 @@ test('an extruded, turned square shows a lit front and a darker side, the same i
   );
   expect(ring.length).toBeGreaterThan(drawn.length);
 });
+
+/** The bottom half of the picture, as a vector mask. */
+const BOTTOM_HALF = {
+  mask: 'path',
+  maskFeather: 0,
+  maskPath: [
+    {
+      closed: true,
+      points: [
+        { x: 0, y: 0.5, in: null, out: null },
+        { x: 1, y: 0.5, in: null, out: null },
+        { x: 1, y: 1, in: null, out: null },
+        { x: 0, y: 1, in: null, out: null },
+      ],
+    },
+  ],
+};
+
+for (const on of ['shape', 'layer'] as const) {
+  test(`a 3D shape with a vector mask on its ${on} stays vectors in SVG, clipped as on the canvas`, async ({
+    page,
+  }) => {
+    await start(page);
+    await newCanvas(page, 400, 400);
+    // On a layer of its own, as add_layer puts it.
+    const { stepId, layerId } = await addLayer(page, 'layer:shape', {
+      shape: 'rect',
+      fill: '#ff0000',
+      placement: box(0.3, 0.3, 0.4, 0.4),
+    });
+    await setValues(page, String(stepId), {
+      threeD: 'extrude',
+      threeDDepth: 25,
+      threeDRotateY: 30,
+    });
+    await setValues(
+      page,
+      String(on === 'shape' ? stepId : layerId),
+      BOTTOM_HALF,
+    );
+    const points: Point[] = [
+      [0.5, 0.4],
+      [0.5, 0.6],
+    ];
+    const canvas = await colorsOf(page, await exported(page), points);
+    expect(reddish(canvas[0])).toBe(false);
+    expect(reddish(canvas[1])).toBe(true);
+    const svg = await exported(page, { format: 'svg' });
+    const markup = svg.bytes.toString('utf8');
+    expect(markup).not.toContain('<image');
+    expect(markup).toContain('<clipPath');
+    const inSvg = await colorsOf(page, svg, points);
+    expect(reddish(inSvg[0])).toBe(false);
+    expect(reddish(inSvg[1])).toBe(true);
+  });
+}

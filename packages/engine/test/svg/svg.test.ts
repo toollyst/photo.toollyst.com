@@ -105,6 +105,46 @@ describe('svg plan', () => {
     ]);
   });
 
+  it('keeps a board whose item has a vector mask a group, the mask round that item', () => {
+    const half = [
+      {
+        closed: true,
+        points: [
+          { x: 0, y: 0.5 },
+          { x: 1, y: 0.5 },
+          { x: 1, y: 1 },
+          { x: 0, y: 1 },
+        ],
+      },
+    ];
+    const plan = vectorPlan([
+      step('a-board', 'board', {}, { board: 'a' }),
+      step(
+        'ring',
+        'path',
+        { mask: 'path', maskPath: half, maskFeather: 0 },
+        { board: 'a' },
+      ),
+      step('back', 'shape', {}, { board: 'a' }),
+    ]);
+    expect(plan.base).toBe(-1);
+    expect(plan.parts).toEqual([
+      {
+        type: 'group',
+        opacity: 100,
+        layers: [
+          expect.objectContaining({
+            kind: 'path',
+            clip: { type: 'path', path: half },
+          }),
+          expect.not.objectContaining({ clip: expect.anything() }),
+        ],
+        start: 0,
+        end: 2,
+      },
+    ]);
+  });
+
   it('puts a board with a board in it in as one picture', () => {
     const inner = { board: 'a', nested: [{ board: 'b' }] };
     const plan = vectorPlan([

@@ -22,7 +22,7 @@ import {
   photoPageScale,
 } from '../render/export/pdf-file';
 
-import type { DrawnPart, LayerDrawing } from '../vector/drawing';
+import type { DrawnClip, DrawnPart, LayerDrawing } from '../vector/drawing';
 import { PdfPathWriter } from './path-writer';
 
 /*
@@ -61,8 +61,13 @@ const drawsWithShadow = ({ drawing }: LayerDrawing) =>
  * with a shadow (text's) goes in as a picture instead.
  */
 export function pdfWrites(part: DrawnPart): boolean {
-  const clip = part.clip?.type === 'layers' ? part.clip.layers : [];
-  return ![...part.layers, ...clip].some(drawsWithShadow);
+  const clipping = (clip: DrawnClip | undefined) =>
+    clip?.type === 'layers' ? clip.layers : [];
+  return ![
+    ...part.layers,
+    ...clipping(part.clip),
+    ...part.layers.flatMap((layer) => clipping(layer.clip)),
+  ].some(drawsWithShadow);
 }
 
 const JOINS = { miter: 0, round: 1, bevel: 2 } as const;
@@ -403,20 +408,20 @@ export class PdfVectors {
   }
 
   /** A layer's drawing at its opacity; nothing at none. */
-  layer({ opacity, drawing }: LayerDrawing, image: Size): string {
+  layer({ opacity, drawing, clip }: LayerDrawing, image: Size): string {
+    if (opacity <= 0) return '';
     // Its marks blend among themselves, as the canvas draws a layer alone.
-    return opacity <= 0
-      ? ''
-      : this.group(
-          this.drawing(drawing),
-          opacity,
-          image,
-          blendsMarks(drawing.marks),
-        );
+    const body = this.group(
+      this.drawing(drawing),
+      opacity,
+      image,
+      blendsMarks(drawing.marks),
+    );
+    return clip ? this.clipped(clip, body, image) : body;
   }
 
   /** Content shown only inside `clip` (`vectorPlan`'s VectorClip). */
-  clipped(clip: NonNullable<DrawnPart['clip']>, body: string, image: Size) {
+  clipped(clip: DrawnClip, body: string, image: Size) {
     if (!body) return '';
     if (clip.type === 'path') {
       const writer = new PdfPathWriter();

@@ -8,7 +8,12 @@ import { PathRecorder } from '../layers/shape/to-path';
 import type { VectorDrawing, VectorMark } from '../layers/vector';
 import type { StepJob } from '../render/protocol';
 import { normalizeProps } from '../schema';
-import { isVectorArt, type VectorPart, vectorPlan } from './plan';
+import {
+  type BoardLayer,
+  isVectorArt,
+  type VectorPart,
+  vectorPlan,
+} from './plan';
 
 /*
  * The plan's vector parts as what they draw (`VectorDrawing`, from each
@@ -16,8 +21,20 @@ import { isVectorArt, type VectorPart, vectorPlan } from './plan';
  * these and only traces and paints them.
  */
 
-/** A layer as vector artwork: what it draws, at its opacity (0–100). */
-export type LayerDrawing = { opacity: number; drawing: VectorDrawing };
+/** A mask drawn: a vector mask (0–1 units of the picture), or vector layers. */
+export type DrawnClip =
+  | { type: 'path'; path: PathData }
+  | { type: 'layers'; opacity: number; layers: LayerDrawing[] };
+
+/**
+ * A layer as vector artwork: what it draws, at its opacity (0–100), and
+ * its own mask when it is on a board.
+ */
+export type LayerDrawing = {
+  opacity: number;
+  drawing: VectorDrawing;
+  clip?: DrawnClip;
+};
 
 /** A vector part of the plan, drawn: what a format's writer writes. */
 export type DrawnPart = {
@@ -25,10 +42,8 @@ export type DrawnPart = {
   layers: LayerDrawing[];
   /** The board's opacity (0–100) around its layers; null for one layer. */
   board: number | null;
-  /** Its mask: a vector mask (0–1 units of the picture), or vector layers. */
-  clip?:
-    | { type: 'path'; path: PathData }
-    | { type: 'layers'; opacity: number; layers: LayerDrawing[] };
+  /** Its mask, around all of it. */
+  clip?: DrawnClip;
 };
 
 const propsOf = (layer: LayerData) => {
@@ -180,14 +195,15 @@ export async function drawPart(
   part: VectorPart,
   image: Size,
 ): Promise<DrawnPart | null> {
-  const layers = part.type === 'vector' ? [part.layer] : part.layers;
+  const layers: BoardLayer[] =
+    part.type === 'vector' ? [part.layer] : part.layers;
   const drawings: LayerDrawing[] = [];
   for (const each of layers) {
     // A clipped vector's mask goes around it; what is in it draws unmasked.
-    const layer =
-      part.clip && part.type === 'vector'
-        ? { ...each, props: { ...each.props, mask: 'none' } }
-        : each;
+    const own = part.type === 'vector' ? part.clip : each.clip;
+    const layer = own
+      ? { ...each, props: { ...each.props, mask: 'none' } }
+      : each;
     const loaded = await loadFor(layer, image);
     if (loaded === null) return null;
     const drawn = layerDrawing(
@@ -197,32 +213,40 @@ export async function drawPart(
       loaded,
       artFrom(each.refs, image),
     );
-    if (drawn) drawings.push(drawn);
+    if (!drawn) continue;
+    drawings.push(
+      own && part.type === 'group'
+        ? { ...drawn, clip: drawnClip(own, image) }
+        : drawn,
+    );
   }
   const { clip } = part;
   return {
     layers: drawings,
     board: part.type === 'group' ? part.opacity : null,
-    ...(clip
-      ? {
-          clip:
-            clip.type === 'path'
-              ? clip
-              : {
-                  type: 'layers' as const,
-                  opacity: clip.opacity,
-                  layers: clip.layers.flatMap(
-                    (layer) =>
-                      layerDrawing(
-                        layer.kind,
-                        layer.props,
-                        image,
-                        undefined,
-                        artFrom(layer.refs, image),
-                      ) ?? [],
-                  ),
-                },
-        }
-      : {}),
+    ...(clip ? { clip: drawnClip(clip, image) } : {}),
   };
+}
+
+/** A plan's mask as it draws: its path, or the layers it clips by drawn. */
+function drawnClip(
+  clip: NonNullable<BoardLayer['clip']>,
+  image: Size,
+): DrawnClip {
+  return clip.type === 'path'
+    ? clip
+    : {
+        type: 'layers',
+        opacity: clip.opacity,
+        layers: clip.layers.flatMap(
+          (layer) =>
+            layerDrawing(
+              layer.kind,
+              layer.props,
+              image,
+              undefined,
+              artFrom(layer.refs, image),
+            ) ?? [],
+        ),
+      };
 }

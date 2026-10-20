@@ -20,6 +20,7 @@ import {
   type VectorStroke,
 } from '../layers/vector';
 import {
+  type DrawnClip,
   type DrawnPart,
   type LayerDrawing,
   layerDrawing,
@@ -312,12 +313,19 @@ export function vectorMarkup(
   loaded?: unknown,
 ): string | null {
   const layer = layerDrawing(kind, raw, image, loaded);
-  return layer ? layerMarkup(layer, ids) : null;
+  return layer ? layerMarkup(layer, ids, image) : null;
 }
 
-/** A layer's drawing as SVG; nothing at no opacity. */
-const layerMarkup = ({ opacity, drawing }: LayerDrawing, ids: SvgIds) =>
-  opacity <= 0 ? '' : drawingMarkup(drawing, opacity, ids);
+/** A layer's drawing as SVG, inside its own mask; nothing at no opacity. */
+function layerMarkup(
+  { opacity, drawing, clip }: LayerDrawing,
+  ids: SvgIds,
+  image: Size,
+): string {
+  if (opacity <= 0) return '';
+  const body = drawingMarkup(drawing, opacity, ids);
+  return clip ? clippedMarkup(clip, body, image, ids) : body;
+}
 
 /** Vector layers of one board, with the board's opacity (0–100). */
 const groupMarkup = (opacity: number, parts: string[]) =>
@@ -331,7 +339,7 @@ const groupMarkup = (opacity: number, parts: string[]) =>
  * color made white so the mask is their alpha, as the canvas clips by it.
  */
 export function clippedMarkup(
-  clip: NonNullable<DrawnPart['clip']>,
+  clip: DrawnClip,
   body: string,
   image: Size,
   ids: SvgIds,
@@ -348,7 +356,7 @@ export function clippedMarkup(
   }
   const shape = groupMarkup(
     clip.opacity,
-    clip.layers.map((layer) => layerMarkup(layer, ids)),
+    clip.layers.map((layer) => layerMarkup(layer, ids, image)),
   );
   const id = ids.next('mask');
   const white = ids.next('white');
@@ -363,7 +371,7 @@ export function clippedMarkup(
 
 /** A vector part (`drawPart`) as SVG: its layers, its board, its mask. */
 export function partMarkup(part: DrawnPart, image: Size, ids: SvgIds) {
-  const marks = part.layers.map((layer) => layerMarkup(layer, ids));
+  const marks = part.layers.map((layer) => layerMarkup(layer, ids, image));
   const body =
     part.board === null ? (marks[0] ?? '') : groupMarkup(part.board, marks);
   return part.clip ? clippedMarkup(part.clip, body, image, ids) : body;
