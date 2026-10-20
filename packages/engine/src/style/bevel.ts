@@ -1,4 +1,5 @@
 import { type Alpha, blur, distanceToShape, invert, shift } from './alpha';
+import { contourCurve } from './contour';
 
 /*
  * Bevel & Emboss and Satin, as alpha from what a layer draws (Photoshop's
@@ -30,6 +31,12 @@ export type BevelStyle = {
   highlightOpacity: number;
   shadowColor: string;
   shadowOpacity: number;
+  /** How the highlight and the shade mix (canvas blends: screen and multiply). */
+  highlightBlend: string;
+  shadowBlend: string;
+  /** The contour of the bevel's sides, and of its light (gloss). */
+  contour: string;
+  gloss: string;
 };
 
 export type SatinStyle = {
@@ -105,6 +112,13 @@ export function bevelMasks(
   const { width, height: rows } = alpha;
   const size = Math.max(1, style.size * unit);
   const field = heightField(alpha, style, size);
+  if (style.contour !== 'linear') {
+    // The sides' profile: ringed, rounded or stepped.
+    const curve = contourCurve(style.contour);
+    for (let p = 0; p < field.length; p++) field[p] = curve(field[p]);
+  }
+  // The light through the gloss contour; a flat face's as the base.
+  const gloss = contourCurve(style.gloss);
   const sign = style.down ? -1 : 1;
   // How steep: a depth of 100 % rises the size's height over the size.
   const steep = (sign * style.depth) / 100;
@@ -114,6 +128,7 @@ export function bevelMasks(
   const lx = Math.cos(angle) * Math.cos(altitude);
   const ly = -Math.sin(angle) * Math.cos(altitude);
   const lz = Math.sin(altitude);
+  const flat = gloss(lz);
   const highlight = new Uint8ClampedArray(width * rows);
   const shadow = new Uint8ClampedArray(width * rows);
   const at = (x: number, y: number) =>
@@ -133,12 +148,12 @@ export function bevelMasks(
       const gx = ((at(x + 1, y) - at(x - 1, y)) / 2) * size * steep;
       const gy = ((at(x, y + 1) - at(x, y - 1)) / 2) * size * steep;
       const n = Math.hypot(gx, gy, 1);
-      const lit = (-gx * lx - gy * ly + lz) / n;
+      const lit = gloss(Math.max(0, (-gx * lx - gy * ly + lz) / n));
       // Against a flat face, lit as it is.
-      const change = lit - lz;
+      const change = lit - flat;
       if (change > 0)
-        highlight[p] = Math.min(1, change / (1 - lz + 1e-3)) * where * 255;
-      else shadow[p] = Math.min(1, -change / (lz + 1e-3)) * where * 255;
+        highlight[p] = Math.min(1, change / (1 - flat + 1e-3)) * where * 255;
+      else shadow[p] = Math.min(1, -change / (flat + 1e-3)) * where * 255;
     }
   }
   const soften = style.soften * unit;

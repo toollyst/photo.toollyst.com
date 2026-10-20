@@ -10,8 +10,10 @@ import {
 } from '../../src/layers/style';
 import { normalizeProps } from '../../src/schema';
 import { type Alpha, grow, invert, shift, shrink } from '../../src/style/alpha';
+import { CONTOURS, contourCurve, contoured } from '../../src/style/contour';
 import {
   dropShadowMask,
+  innerGlowMask,
   innerShadowMask,
   lightOffset,
   outerGlowMask,
@@ -105,6 +107,8 @@ describe('effects', () => {
     distance: 10,
     size: 0,
     spread: 0,
+    blend: 'source-over',
+    contour: 'linear',
   };
 
   it('casts a shadow away from the light', () => {
@@ -159,6 +163,47 @@ describe('effects', () => {
     expect(at(inner, 20, 20)).toBe(0);
   });
 
+  it('chokes an inner shadow, and glows in from the edges or out from the middle', () => {
+    const big = square(4, 35);
+    const soft = innerShadowMask(big, { ...shadow, distance: 0, size: 8 }, 1);
+    const choked = innerShadowMask(
+      big,
+      { ...shadow, distance: 0, size: 8, spread: 100 },
+      1,
+    );
+    // Choked: solid all the way in by its size.
+    expect(at(choked, 9, 20)).toBe(255);
+    expect(at(soft, 9, 20)).toBeLessThan(255);
+    const glow = { ...shadow, size: 8 };
+    const edge = innerGlowMask(big, glow, 1);
+    const center = innerGlowMask(big, { ...glow, source: 'center' }, 1);
+    expect(at(edge, 5, 20)).toBeGreaterThan(at(edge, 20, 20));
+    expect(at(center, 20, 20)).toBe(255);
+    expect(at(center, 5, 20)).toBeLessThan(at(center, 20, 20));
+  });
+
+  it('puts a fade through a contour', () => {
+    const soft = outerGlowMask(square(4, 35), { ...shadow, size: 6 }, 1);
+    const ringed = outerGlowMask(
+      square(4, 35),
+      { ...shadow, size: 6, contour: 'cone' },
+      1,
+    );
+    // Cone: full half way out, none where the glow was full.
+    const half = [...soft.data].findIndex((v) => v > 110 && v < 145);
+    expect(ringed.data[half]).toBeGreaterThan(220);
+    expect(at(soft, 20, 20)).toBe(255);
+    expect(at(ringed, 20, 20)).toBe(0);
+    expect(contoured(soft, 'linear')).toBe(soft);
+    for (const name of CONTOURS) {
+      const curve = contourCurve(name);
+      for (let t = 0; t <= 1; t += 0.125) {
+        expect(curve(t)).toBeGreaterThanOrEqual(-1e-9);
+        expect(curve(t)).toBeLessThanOrEqual(1 + 1e-9);
+      }
+    }
+  });
+
   it('strokes outside, inside or on the edge', () => {
     const outside = strokeMasks(square(), 3, 'outside', 1);
     expect(outside.inside).toBeNull();
@@ -185,6 +230,7 @@ describe('effects', () => {
       opacity: 100,
       width: 3,
       position: 'outside' as const,
+      blend: 'source-over',
     };
     const style: LayerStyle = {
       dropShadow: { ...shadow, distance: 2, size: 4 },
@@ -221,14 +267,20 @@ describe('layer style values', () => {
         distance: 3,
         size: 1.5,
         spread: 0,
+        blend: 'multiply',
+        contour: 'linear',
+        knockout: true,
       },
       stroke: {
         color: '#000000',
         opacity: 100,
         width: 0.6,
         position: 'inside',
+        blend: 'source-over',
       },
     });
+    // A Fill under 100 is a style of its own: the content fades.
+    expect(layerStyle({ styleFill: 0 })).toEqual({ fill: 0 });
   });
 
   it('turns back into the values that make it', () => {
@@ -238,6 +290,13 @@ describe('layer style values', () => {
       styleInnerShadow: true,
       styleOverlay: true,
       styleOverlayBlend: 'multiply',
+      styleFill: 40,
+      styleInnerGlow: true,
+      styleInnerGlowSource: 'center',
+      styleInnerGlowChoke: 30,
+      styleInnerGlowContour: 'ring',
+      styleBevel: true,
+      styleBevelGloss: 'cone',
     });
     expect(style).not.toBeNull();
     expect(layerStyle(styleValues(style as LayerStyle))).toEqual(style);

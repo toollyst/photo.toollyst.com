@@ -5,6 +5,7 @@ import type {
   StrokePosition,
 } from '../layers/style';
 import { type Alpha, blur, grow, invert, shift, shrink } from './alpha';
+import { contoured } from './contour';
 
 /*
  * Where each layer style effect shows, as alpha from what the layer draws
@@ -46,36 +47,53 @@ function cast(
   return shift(soft, dx, dy, fill);
 }
 
-/** A drop shadow under what `alpha` draws. */
+/** A drop shadow under what `alpha` draws, through its contour. */
 export const dropShadowMask = (
   alpha: Alpha,
   shadow: ShadowStyle,
   unit: number,
-) => cast(alpha, shadow, unit, 0);
+) => contoured(cast(alpha, shadow, unit, 0), shadow.contour);
 
-/** An outer glow around what `alpha` draws. */
+/** An outer glow around what `alpha` draws, through its contour. */
 export const outerGlowMask = (
   alpha: Alpha,
-  { size, spread }: GlowStyle,
+  { size, spread, contour }: GlowStyle,
   unit: number,
-) => cast(alpha, { size, spread }, unit, 0);
+) => contoured(cast(alpha, { size, spread }, unit, 0), contour);
 
 /**
- * An inner shadow: the clear around the shape, cast inward. Shown only
- * where the shape is (the worker draws it on the shape).
+ * An inner shadow: the clear around the shape, cast inward (its spread is
+ * the choke). Shown only where the shape is (the worker draws it on the
+ * shape).
  */
 export const innerShadowMask = (
   alpha: Alpha,
   shadow: ShadowStyle,
   unit: number,
-) => cast(invert(alpha), shadow, unit, 255);
+) => contoured(cast(invert(alpha), shadow, unit, 255), shadow.contour);
 
-/** An inner glow from the edges inward, shown only where the shape is. */
-export const innerGlowMask = (
+/**
+ * An inner glow, shown only where the shape is: in from the edges, or
+ * (`source` center) out from the middle, the edges dark; its spread is
+ * the choke.
+ */
+export function innerGlowMask(
   alpha: Alpha,
-  { size, spread }: GlowStyle,
+  { size, spread, contour, source }: GlowStyle,
   unit: number,
-) => cast(invert(alpha), { size, spread }, unit, 255);
+): Alpha {
+  const edge = cast(invert(alpha), { size, spread }, unit, 255);
+  return contoured(source === 'center' ? invert(edge) : edge, contour);
+}
+
+/** `mask` only where `alpha` is: for an effect drawn with a blend that would reach past the shape. */
+export function within(mask: Alpha, alpha: Alpha): Alpha {
+  const data = new Uint8ClampedArray(mask.data.length);
+  for (let p = 0; p < data.length; p++) {
+    data[p] = (mask.data[p] * alpha.data[p] + 127) / 255;
+  }
+  return { ...mask, data };
+}
 
 /**
  * A stroke `width` long: `outside` drawn under the shape (the shape grown),

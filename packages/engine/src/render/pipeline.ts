@@ -459,7 +459,12 @@ export async function computeBoard(
       drawn = inside;
       mixMask = null;
     }
-    drawn = styled(drawn, style);
+    // A layer mixed normally: its effects' blends mix with what is under it.
+    drawn = styled(
+      drawn,
+      style,
+      String(props.blend) === 'source-over' ? base.bitmap : null,
+    );
   }
   const blendIf = blendIfOf(props);
   if (blendIf) mixMask = withBlendIf(mixMask, drawn, base.bitmap, blendIf);

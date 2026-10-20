@@ -704,6 +704,7 @@ export {
   splitPeople,
 } from './selection/people';
 export type { BevelKind, BevelTechnique } from './style/bevel';
+export { CONTOURS, type ContourName, contourCurve } from './style/contour';
 export {
   MAX_SVG_ITEMS,
   readSvg,

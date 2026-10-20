@@ -29,6 +29,10 @@ const BEVEL: BevelStyle = {
   highlightOpacity: 75,
   shadowColor: '#000000',
   shadowOpacity: 75,
+  highlightBlend: 'screen',
+  shadowBlend: 'multiply',
+  contour: 'linear',
+  gloss: 'linear',
 };
 
 // unit: 0.6 px per % on a 60 px side, so a size of 10 is 6 px.

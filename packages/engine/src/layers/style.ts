@@ -12,6 +12,7 @@ import type {
   BevelTechnique,
   SatinStyle,
 } from '../style/bevel';
+import { CONTOURS } from '../style/contour';
 import { BLEND_MODES } from './define';
 import { PATTERN_OPTIONS } from './pattern/spec';
 
@@ -96,6 +97,45 @@ const spread = (
     visible,
   });
 
+/** How an effect mixes with what is under it. */
+const blendOf = (
+  label: string,
+  defaultValue: string,
+  visible: (values: Record<string, unknown>) => boolean,
+) =>
+  prop.select({ label, default: defaultValue, options: BLEND_MODES, visible });
+
+const CONTOUR_LABELS: Record<(typeof CONTOURS)[number], string> = {
+  linear: 'Linear',
+  cone: 'Cone',
+  'cone-inverted': 'Cone inverted',
+  gaussian: 'Gaussian',
+  'half-round': 'Half round',
+  ring: 'Ring',
+  'ring-double': 'Double ring',
+  'rolling-slope': 'Rolling slope',
+  'rounded-steps': 'Rounded steps',
+  sawtooth: 'Sawtooth',
+  'cove-deep': 'Deep cove',
+  'cove-shallow': 'Shallow cove',
+};
+
+/** A contour the effect's fade goes through (Photoshop's presets). */
+const contourOf = (
+  label: string,
+  visible: (values: Record<string, unknown>) => boolean,
+) =>
+  prop.select({
+    label,
+    hint: 'The shape of its fade: Linear as it is; the others ring, round or step it.',
+    default: 'linear',
+    options: CONTOURS.map((value) => ({
+      value,
+      label: CONTOUR_LABELS[value],
+    })),
+    visible,
+  });
+
 const SIZE_HINT = 'How far it fades out, as % of the picture’s shorter side.';
 const DISTANCE_HINT =
   'How far it is set off, as % of the picture’s shorter side.';
@@ -125,6 +165,15 @@ const level = (label: string, defaultValue: number, hint?: string) =>
   });
 
 export const STYLE_PROPS = {
+  styleFill: prop.number({
+    label: 'Fill opacity',
+    hint: 'How much of what is on this layer shows, its effects left as they are (Photoshop’s Fill).',
+    default: 100,
+    min: 0,
+    max: 100,
+    unit: '%',
+    slider: true,
+  }),
   styleShadow: prop.boolean({
     label: 'Drop shadow',
     hint: 'A shadow under what is on this layer.',
@@ -140,6 +189,14 @@ export const STYLE_PROPS = {
   styleShadowDistance: percent('Shadow distance', DISTANCE_HINT, 1, 20, shadow),
   styleShadowSize: percent('Shadow size', SIZE_HINT, 1.5, 20, shadow),
   styleShadowSpread: spread('Shadow spread', shadow),
+  styleShadowBlend: blendOf('Shadow blend', 'multiply', shadow),
+  styleShadowContour: contourOf('Shadow contour', shadow),
+  styleShadowKnockout: prop.boolean({
+    label: 'Layer knocks out shadow',
+    hint: 'No shadow shows through what is on this layer, when its Fill lets it.',
+    default: true,
+    visible: shadow,
+  }),
 
   styleGlow: prop.boolean({
     label: 'Outer glow',
@@ -154,6 +211,8 @@ export const STYLE_PROPS = {
   styleGlowOpacity: opacity('Outer glow opacity', 75, glow),
   styleGlowSize: percent('Outer glow size', SIZE_HINT, 2, 20, glow),
   styleGlowSpread: spread('Outer glow spread', glow),
+  styleGlowBlend: blendOf('Outer glow blend', 'screen', glow),
+  styleGlowContour: contourOf('Outer glow contour', glow),
 
   styleInnerShadow: prop.boolean({
     label: 'Inner shadow',
@@ -181,6 +240,9 @@ export const STYLE_PROPS = {
     20,
     innerShadow,
   ),
+  styleInnerShadowChoke: spread('Inner shadow choke', innerShadow),
+  styleInnerShadowBlend: blendOf('Inner shadow blend', 'multiply', innerShadow),
+  styleInnerShadowContour: contourOf('Inner shadow contour', innerShadow),
 
   styleInnerGlow: prop.boolean({
     label: 'Inner glow',
@@ -194,6 +256,19 @@ export const STYLE_PROPS = {
   }),
   styleInnerGlowOpacity: opacity('Inner glow opacity', 75, innerGlow),
   styleInnerGlowSize: percent('Inner glow size', SIZE_HINT, 1.5, 20, innerGlow),
+  styleInnerGlowSource: prop.select({
+    label: 'Inner glow source',
+    hint: 'Edge glows in from the edges; Center glows out from the middle.',
+    default: 'edge',
+    options: [
+      { value: 'edge', label: 'Edge' },
+      { value: 'center', label: 'Center' },
+    ],
+    visible: innerGlow,
+  }),
+  styleInnerGlowChoke: spread('Inner glow choke', innerGlow),
+  styleInnerGlowBlend: blendOf('Inner glow blend', 'screen', innerGlow),
+  styleInnerGlowContour: contourOf('Inner glow contour', innerGlow),
 
   styleStroke: prop.boolean({
     label: 'Stroke',
@@ -223,6 +298,7 @@ export const STYLE_PROPS = {
     visible: stroke,
   }),
   styleStrokeOpacity: opacity('Stroke opacity', 100, stroke),
+  styleStrokeBlend: blendOf('Stroke blend', 'source-over', stroke),
 
   styleOverlay: prop.boolean({
     label: 'Color overlay',
@@ -457,6 +533,10 @@ export const STYLE_PROPS = {
     visible: bevel,
   }),
   styleBevelShadowOpacity: opacity('Shade opacity', 75, bevel),
+  styleBevelHighlightBlend: blendOf('Highlight blend', 'screen', bevel),
+  styleBevelShadowBlend: blendOf('Shade blend', 'multiply', bevel),
+  styleBevelContour: contourOf('Bevel contour', bevel),
+  styleBevelGloss: contourOf('Gloss contour', bevel),
 
   styleBlendIf: prop.boolean({
     label: 'Blend if',
@@ -544,14 +624,23 @@ export type ShadowStyle = {
   angle: number;
   distance: number;
   size: number;
-  /** 0–100: how much of the size is solid. */
+  /** 0–100: how much of the size is solid (an inner shadow's choke). */
   spread: number;
+  /** How it mixes with what is under it (a canvas blend). */
+  blend: string;
+  /** The contour its fade goes through (`style/contour.ts`). */
+  contour: string;
+  /** A drop shadow's: none shows through what is on the layer. */
+  knockout?: boolean;
 };
 
 export type GlowStyle = Pick<
   ShadowStyle,
-  'color' | 'opacity' | 'size' | 'spread'
->;
+  'color' | 'opacity' | 'size' | 'spread' | 'blend' | 'contour'
+> & {
+  /** An inner glow's: in from the edges, or out from the middle. */
+  source?: 'edge' | 'center';
+};
 
 export type StrokePosition = 'outside' | 'inside' | 'center';
 
@@ -560,6 +649,7 @@ export type StrokeStyle = {
   opacity: number;
   width: number;
   position: StrokePosition;
+  blend: string;
 };
 
 export type OverlayStyle = { color: string; opacity: number; blend: string };
@@ -593,6 +683,8 @@ export type { BevelStyle, SatinStyle };
 
 /** The effects that are on, each with its settings. */
 export type LayerStyle = {
+  /** Fill opacity under 100: the content fades, its effects do not. */
+  fill?: number;
   dropShadow?: ShadowStyle;
   outerGlow?: GlowStyle;
   innerShadow?: ShadowStyle;
@@ -613,6 +705,7 @@ export type LayerStyle = {
 export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
   const v = normalizeProps(STYLE_PROPS, values);
   const style: LayerStyle = {};
+  if (v.styleFill < 100) style.fill = v.styleFill;
   if (v.styleShadow && v.styleShadowOpacity > 0) {
     style.dropShadow = {
       color: v.styleShadowColor,
@@ -621,6 +714,9 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       distance: v.styleShadowDistance,
       size: v.styleShadowSize,
       spread: v.styleShadowSpread,
+      blend: v.styleShadowBlend,
+      contour: v.styleShadowContour,
+      knockout: v.styleShadowKnockout,
     };
   }
   if (v.styleGlow && v.styleGlowOpacity > 0) {
@@ -629,6 +725,8 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       opacity: v.styleGlowOpacity,
       size: v.styleGlowSize,
       spread: v.styleGlowSpread,
+      blend: v.styleGlowBlend,
+      contour: v.styleGlowContour,
     };
   }
   if (v.styleInnerShadow && v.styleInnerShadowOpacity > 0) {
@@ -638,7 +736,9 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       angle: v.styleInnerShadowAngle,
       distance: v.styleInnerShadowDistance,
       size: v.styleInnerShadowSize,
-      spread: 0,
+      spread: v.styleInnerShadowChoke,
+      blend: v.styleInnerShadowBlend,
+      contour: v.styleInnerShadowContour,
     };
   }
   if (v.styleInnerGlow && v.styleInnerGlowOpacity > 0) {
@@ -646,7 +746,10 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       color: v.styleInnerGlowColor,
       opacity: v.styleInnerGlowOpacity,
       size: v.styleInnerGlowSize,
-      spread: 0,
+      spread: v.styleInnerGlowChoke,
+      blend: v.styleInnerGlowBlend,
+      contour: v.styleInnerGlowContour,
+      source: v.styleInnerGlowSource === 'center' ? 'center' : 'edge',
     };
   }
   if (v.styleStroke && v.styleStrokeOpacity > 0 && v.styleStrokeWidth > 0) {
@@ -655,6 +758,7 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       opacity: v.styleStrokeOpacity,
       width: v.styleStrokeWidth,
       position: v.styleStrokePosition,
+      blend: v.styleStrokeBlend,
     };
   }
   if (v.styleOverlay && v.styleOverlayOpacity > 0) {
@@ -716,6 +820,10 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       highlightOpacity: v.styleBevelHighlightOpacity,
       shadowColor: v.styleBevelShadow,
       shadowOpacity: v.styleBevelShadowOpacity,
+      highlightBlend: v.styleBevelHighlightBlend,
+      shadowBlend: v.styleBevelShadowBlend,
+      contour: v.styleBevelContour,
+      gloss: v.styleBevelGloss,
     };
   }
   return Object.keys(style).length ? style : null;
@@ -761,6 +869,7 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
   } = style;
   return {
     ...STYLE_OFF,
+    styleFill: style.fill ?? 100,
     ...(dropShadow && {
       styleShadow: true,
       styleShadowColor: dropShadow.color,
@@ -769,6 +878,9 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleShadowDistance: dropShadow.distance,
       styleShadowSize: dropShadow.size,
       styleShadowSpread: dropShadow.spread,
+      styleShadowBlend: dropShadow.blend,
+      styleShadowContour: dropShadow.contour,
+      styleShadowKnockout: dropShadow.knockout !== false,
     }),
     ...(outerGlow && {
       styleGlow: true,
@@ -776,6 +888,8 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleGlowOpacity: outerGlow.opacity,
       styleGlowSize: outerGlow.size,
       styleGlowSpread: outerGlow.spread,
+      styleGlowBlend: outerGlow.blend,
+      styleGlowContour: outerGlow.contour,
     }),
     ...(innerShadow && {
       styleInnerShadow: true,
@@ -784,12 +898,19 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleInnerShadowAngle: innerShadow.angle,
       styleInnerShadowDistance: innerShadow.distance,
       styleInnerShadowSize: innerShadow.size,
+      styleInnerShadowChoke: innerShadow.spread,
+      styleInnerShadowBlend: innerShadow.blend,
+      styleInnerShadowContour: innerShadow.contour,
     }),
     ...(innerGlow && {
       styleInnerGlow: true,
       styleInnerGlowColor: innerGlow.color,
       styleInnerGlowOpacity: innerGlow.opacity,
       styleInnerGlowSize: innerGlow.size,
+      styleInnerGlowSource: innerGlow.source ?? 'edge',
+      styleInnerGlowChoke: innerGlow.spread,
+      styleInnerGlowBlend: innerGlow.blend,
+      styleInnerGlowContour: innerGlow.contour,
     }),
     ...(stroke && {
       styleStroke: true,
@@ -797,6 +918,7 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleStrokeOpacity: stroke.opacity,
       styleStrokeWidth: stroke.width,
       styleStrokePosition: stroke.position,
+      styleStrokeBlend: stroke.blend,
     }),
     ...(colorOverlay && {
       styleOverlay: true,
@@ -849,6 +971,10 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleBevelHighlightOpacity: bevel.highlightOpacity,
       styleBevelShadow: bevel.shadowColor,
       styleBevelShadowOpacity: bevel.shadowOpacity,
+      styleBevelHighlightBlend: bevel.highlightBlend,
+      styleBevelShadowBlend: bevel.shadowBlend,
+      styleBevelContour: bevel.contour,
+      styleBevelGloss: bevel.gloss,
     }),
   };
 }

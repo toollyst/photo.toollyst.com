@@ -8,6 +8,7 @@ import {
   outerGlowMask,
   strokeMasks,
   styleReach,
+  within,
 } from '../style/effects';
 import { createCanvas } from './canvas';
 import { drawnBox } from './drawn';
@@ -20,8 +21,11 @@ import { builtInTile, patternPaint } from './pattern';
  * stroke under the content; the gradient overlay, the color overlay,
  * satin, the inner glow, the inner shadow and an inside stroke on it,
  * never past its edges; bevel & emboss's light and shade over all. Where each
- * shows is `style/effects.ts`; here they get their color and are stacked.
- * Only the box around what is drawn, grown by the style's reach, is read.
+ * shows is `style/effects.ts`; here they get their color and are stacked,
+ * each with its own blend. A Fill under 100 fades the content but not its
+ * effects (Photoshop's Fill opacity): what is under it (an outer glow, an
+ * outside stroke, a knocked-out drop shadow) stays outside it. Only the box around what is drawn, grown by the
+ * style's reach, is read.
  */
 
 type Window = { x: number; y: number; width: number; height: number };
@@ -59,6 +63,8 @@ function draw(
   context.globalAlpha = 1;
   context.globalCompositeOperation = 'source-over';
 }
+
+const blendOp = (blend: string) => blend as GlobalCompositeOperation;
 
 /** A gradient overlay's paint over `box` (what is drawn, in the canvas's pixels). */
 function gradientPaint(
@@ -122,18 +128,16 @@ function gradientPaint(
   return paint;
 }
 
-/** The content with the color overlay on it, its own alpha kept. */
+type OverlayPaint = {
+  color: string | CanvasGradient | CanvasPattern;
+  opacity: number;
+  blend: string;
+};
+
+/** The content with the color overlay on it, in place, its own alpha kept. */
 function overlaid(
   content: OffscreenCanvas,
-  {
-    color,
-    opacity,
-    blend,
-  }: {
-    color: string | CanvasGradient | CanvasPattern;
-    opacity: number;
-    blend: string;
-  },
+  { color, opacity, blend }: OverlayPaint,
 ): OffscreenCanvas {
   const context = content.getContext('2d');
   if (!context) return content;
@@ -157,14 +161,65 @@ function overlaid(
   mixedContext.globalAlpha = 1;
   mixedContext.globalCompositeOperation = 'destination-in';
   mixedContext.drawImage(content, 0, 0);
-  return mixed;
+  // Back into the content, so it is painted in place.
+  context.globalCompositeOperation = 'copy';
+  context.drawImage(mixed, 0, 0);
+  context.globalCompositeOperation = 'source-over';
+  return content;
+}
+
+/**
+ * `out` (effects drawn over what is under the layer) only where something
+ * was drawn (`cover`): what is under it is drawn once, where it was.
+ */
+function keepCovered(out: OffscreenCanvas, cover: OffscreenCanvas) {
+  const context = out.getContext('2d');
+  const coverContext = cover.getContext('2d');
+  if (!context || !coverContext) return;
+  const pixels = context.getImageData(0, 0, out.width, out.height);
+  const covered = coverContext.getImageData(0, 0, out.width, out.height).data;
+  for (let i = 3; i < covered.length; i += 4) {
+    if (covered[i] === 0) pixels.data[i] = 0;
+  }
+  context.putImageData(pixels, 0, 0);
+}
+
+/** Whether any effect drawn over what is under the layer mixes other than normally. */
+function blendsUnder(style: LayerStyle): boolean {
+  const faded = (style.fill ?? 100) < 100;
+  const blends = [
+    style.dropShadow?.blend,
+    style.outerGlow?.blend,
+    style.stroke?.blend,
+    style.bevel?.highlightBlend,
+    style.bevel?.shadowBlend,
+    // A faded content's inside effects mix with what shows through it.
+    ...(faded
+      ? [
+          style.innerShadow?.blend,
+          style.innerGlow?.blend,
+          style.satin?.blend,
+          style.colorOverlay?.blend,
+          style.gradientOverlay?.blend,
+          style.patternOverlay?.blend,
+        ]
+      : []),
+  ];
+  return blends.some((blend) => blend !== undefined && blend !== 'source-over');
 }
 
 /**
  * `buffer` (a layer's content on a clear picture) with `style` drawn from
  * it: new pixels, the buffer closed. As it is when nothing is drawn.
+ * Given what is under the layer (`backdrop`, for a layer mixed normally),
+ * an effect's blend mixes with it as in Photoshop: the effects are drawn
+ * over it, and what they make kept where they are.
  */
-export function styled(buffer: ImageBitmap, style: LayerStyle): ImageBitmap {
+export function styled(
+  buffer: ImageBitmap,
+  style: LayerStyle,
+  backdrop: ImageBitmap | null = null,
+): ImageBitmap {
   const { width, height } = buffer;
   const [, wholeContext] = createCanvas(width, height);
   wholeContext.drawImage(buffer, 0, 0);
@@ -197,119 +252,172 @@ export function styled(buffer: ImageBitmap, style: LayerStyle): ImageBitmap {
   }
 
   const [out, outContext] = createCanvas(area.width, area.height);
+  // Over what is under the layer, when an effect mixes with it; `cover`
+  // keeps where anything is drawn.
+  const under = backdrop && blendsUnder(style) ? backdrop : null;
+  const [cover, coverContext] = under
+    ? createCanvas(area.width, area.height)
+    : [null, null];
+  if (under) outContext.drawImage(under, -area.x, -area.y);
+  const put = (source: OffscreenCanvas, opacity: number, blend: string) => {
+    draw(outContext, source, opacity, blendOp(blend));
+    if (coverContext) draw(coverContext, source, 100, 'source-over');
+  };
   const { dropShadow, outerGlow, innerShadow, innerGlow, stroke } = style;
+  const fill = style.fill ?? 100;
+  // What the layer draws, unfaded: where effects inside it may show when
+  // its Fill fades the content, and what knocks out its drop shadow.
+  const shape = fill < 100 ? colored(alpha, '#000000') : null;
   const strokes = stroke
     ? strokeMasks(alpha, stroke.width, stroke.position, unit)
     : null;
   // Under the content. As in Photoshop, an outside stroke is part of the
   // shape that casts the shadow and the glow (a sticker's border does).
   const caster = strokes?.outside ?? alpha;
+  /** `source` with none of it where the layer draws (it would show through a faded content). */
+  const outside = (source: OffscreenCanvas) => {
+    const context = shape && source.getContext('2d');
+    if (shape && context) draw(context, shape, 100, 'destination-out');
+    return source;
+  };
   if (dropShadow) {
-    const mask = dropShadowMask(caster, dropShadow, unit);
-    draw(
-      outContext,
-      colored(mask, dropShadow.color),
+    const shadow = colored(
+      dropShadowMask(caster, dropShadow, unit),
+      dropShadow.color,
+    );
+    put(
+      dropShadow.knockout === false ? shadow : outside(shadow),
       dropShadow.opacity,
-      'source-over',
+      dropShadow.blend,
     );
   }
   if (outerGlow) {
-    const mask = outerGlowMask(caster, outerGlow, unit);
-    draw(
-      outContext,
-      colored(mask, outerGlow.color),
+    put(
+      outside(colored(outerGlowMask(caster, outerGlow, unit), outerGlow.color)),
       outerGlow.opacity,
-      'source-over',
+      outerGlow.blend,
     );
   }
   if (stroke && strokes?.outside) {
-    draw(
-      outContext,
-      colored(strokes.outside, stroke.color),
+    put(
+      outside(colored(strokes.outside, stroke.color)),
       stroke.opacity,
-      'source-over',
+      stroke.blend,
     );
   }
-  // On the content, inside its edges.
-  let face = content;
+  // On the content, inside its edges: on the content itself, or, when its
+  // Fill fades it, over it (and what shows through it) at full strength.
+  const faceContext = shape ? outContext : contentContext;
+  if (shape) put(content, fill, 'source-over');
+  /** An effect inside the shape: on the content (normal), or blended, kept to the shape. */
+  const inside = (
+    mask: Alpha,
+    color: string,
+    opacity: number,
+    blend: string,
+  ) => {
+    if (!shape && blend === 'source-over') {
+      draw(faceContext, colored(mask, color), opacity, 'source-atop');
+    } else if (shape) {
+      put(colored(within(mask, alpha), color), opacity, blend);
+    } else {
+      draw(
+        faceContext,
+        colored(within(mask, alpha), color),
+        opacity,
+        blendOp(blend),
+      );
+    }
+  };
+  /** An overlay's paint over the shape. */
+  const overlay = (paint: OverlayPaint) => {
+    if (!shape) {
+      overlaid(content, paint);
+      return;
+    }
+    const [painted, paintedContext] = createCanvas(area.width, area.height);
+    paintedContext.fillStyle = paint.color;
+    paintedContext.fillRect(0, 0, area.width, area.height);
+    draw(paintedContext, shape, 100, 'destination-in');
+    put(painted, paint.opacity, paint.blend);
+  };
   if (style.patternOverlay) {
-    const { patternOverlay: overlay } = style;
-    const side = Math.max(0.5, overlay.size * unit);
+    const { patternOverlay } = style;
+    const side = Math.max(0.5, patternOverlay.size * unit);
     const paint = patternPaint(
-      contentContext,
-      builtInTile(overlay.pattern, side, overlay.color, overlay.background),
+      faceContext,
+      builtInTile(
+        patternOverlay.pattern,
+        side,
+        patternOverlay.color,
+        patternOverlay.background,
+      ),
       // From the picture's corner, so it stays put as the layer moves.
-      { side, angle: overlay.angle, origin: { x: -area.x, y: -area.y } },
+      { side, angle: patternOverlay.angle, origin: { x: -area.x, y: -area.y } },
     );
-    if (paint) face = overlaid(face, { ...overlay, color: paint });
+    if (paint) overlay({ ...patternOverlay, color: paint });
   }
   if (style.gradientOverlay) {
-    const paint = gradientPaint(
-      contentContext,
-      { ...box, x: box.x - area.x, y: box.y - area.y },
-      style.gradientOverlay,
-    );
-    face = overlaid(face, { ...style.gradientOverlay, color: paint });
+    overlay({
+      ...style.gradientOverlay,
+      color: gradientPaint(
+        faceContext,
+        { ...box, x: box.x - area.x, y: box.y - area.y },
+        style.gradientOverlay,
+      ),
+    });
   }
-  if (style.colorOverlay) face = overlaid(face, style.colorOverlay);
-  const faceContext = face.getContext('2d');
-  if (faceContext) {
-    if (style.satin) {
-      const { satin } = style;
+  if (style.colorOverlay) overlay(style.colorOverlay);
+  if (style.satin) {
+    const { satin } = style;
+    // Its mask is inside the shape already.
+    const sheen = colored(satinMask(alpha, satin, unit), satin.color);
+    if (shape) put(sheen, satin.opacity, satin.blend);
+    else {
       draw(
         faceContext,
-        colored(satinMask(alpha, satin, unit), satin.color),
+        sheen,
         satin.opacity,
-        satin.blend === 'source-over'
-          ? 'source-atop'
-          : (satin.blend as GlobalCompositeOperation),
-      );
-    }
-    if (innerGlow) {
-      const mask = innerGlowMask(alpha, innerGlow, unit);
-      draw(
-        faceContext,
-        colored(mask, innerGlow.color),
-        innerGlow.opacity,
-        'source-atop',
-      );
-    }
-    if (innerShadow) {
-      const mask = innerShadowMask(alpha, innerShadow, unit);
-      draw(
-        faceContext,
-        colored(mask, innerShadow.color),
-        innerShadow.opacity,
-        'source-atop',
-      );
-    }
-    if (stroke && strokes?.inside) {
-      draw(
-        faceContext,
-        colored(strokes.inside, stroke.color),
-        stroke.opacity,
-        'source-atop',
+        satin.blend === 'source-over' ? 'source-atop' : blendOp(satin.blend),
       );
     }
   }
-  draw(outContext, face, 100, 'source-over');
+  if (innerGlow) {
+    inside(
+      innerGlowMask(alpha, innerGlow, unit),
+      innerGlow.color,
+      innerGlow.opacity,
+      innerGlow.blend,
+    );
+  }
+  if (innerShadow) {
+    inside(
+      innerShadowMask(alpha, innerShadow, unit),
+      innerShadow.color,
+      innerShadow.opacity,
+      innerShadow.blend,
+    );
+  }
+  if (stroke && strokes?.inside) {
+    inside(strokes.inside, stroke.color, stroke.opacity, stroke.blend);
+  }
+  if (!shape) put(content, 100, 'source-over');
   // The bevel's light and shade over everything, inside or out as its kind says.
   if (style.bevel) {
     const { bevel } = style;
     const { highlight, shadow } = bevelMasks(alpha, bevel, unit);
-    draw(
-      outContext,
+    put(
       colored(highlight, bevel.highlightColor),
       bevel.highlightOpacity,
-      'screen',
+      bevel.highlightBlend,
     );
-    draw(
-      outContext,
+    put(
       colored(shadow, bevel.shadowColor),
       bevel.shadowOpacity,
-      'multiply',
+      bevel.shadowBlend,
     );
   }
+  if (cover) keepCovered(out, cover);
 
   const [result, resultContext] = createCanvas(width, height);
   resultContext.drawImage(out, area.x, area.y);
