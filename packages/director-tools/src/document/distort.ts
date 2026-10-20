@@ -154,7 +154,9 @@ export function distortTools(deps: Editing): Tool[] {
           chained(document, [
             (now) => (flip ? flipSteps(now, ids, flip, frame) : null),
             (now) =>
-              skew ? skewSteps(now, ids, { x: skew[0], y: skew[1] }) : null,
+              skew
+                ? skewSteps(now, ids, { x: skew[0], y: skew[1] }, frame)
+                : null,
             (now) => {
               if (!corners) return null;
               const id = bendable(now);

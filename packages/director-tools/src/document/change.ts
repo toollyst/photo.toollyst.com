@@ -89,8 +89,10 @@ export function changeTools(
             ),
         })
         .describe('The step and the fields to change.'),
-      run: async ({ photoId, stepId, values, props }, context) =>
-        edit(context, photoId, (photo) => {
+      run: async ({ photoId, stepId, values, props }, context) => {
+        // The picture the layers draw on: a mask moved with a turned box.
+        const { frame } = photoOf(deps, context, photoId).photo;
+        return edit(context, photoId, (photo) => {
           // A layer stands for its own step, which holds its blend and mask.
           const step =
             photo.steps.find((each) => each.id === stepId) ??
@@ -116,14 +118,20 @@ export function changeTools(
           }
           const paths = checkedProps(found, props ?? {});
           const set = Object.keys(given).length
-            ? updateStepValues(photo, step.id, { ...step.values, ...given })
+            ? updateStepValues(
+                photo,
+                step.id,
+                { ...step.values, ...given },
+                frame,
+              )
             : null;
           if (!paths.length) return set;
           // The props go on the step as the fields left it: one edit.
           const after = set ? settle(photo, set) : photo;
-          const both = editStepProps(after, step.id, paths);
+          const both = editStepProps(after, step.id, paths, frame);
           return both && set ? { ...both, label: set.label } : both;
-        }),
+        });
+      },
     }),
     tool({
       name: 'set_hidden',

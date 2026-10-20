@@ -1048,7 +1048,9 @@ const RUNNERS: Runners = {
   },
   skew: (context, skew) => {
     const ids = placedOf(context);
-    return edit(context.photo.id, (now) => skewSteps(now, ids, skew));
+    return edit(context.photo.id, (now) =>
+      skewSteps(now, ids, skew, layerFrame(now)),
+    );
   },
   'attach-to-perspective': (context, input) => {
     const ids = placedOf(context);

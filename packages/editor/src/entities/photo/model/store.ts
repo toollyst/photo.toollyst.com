@@ -32,7 +32,7 @@ import {
   updateStepValues,
   validSelection,
 } from '@photo/doc';
-import type { DocumentReport, FormValues } from '@photo/engine';
+import type { DocumentReport, FormValues, Size } from '@photo/engine';
 import { create } from 'zustand';
 import { type ImageAsset, releaseImageAsset } from '../../../shared/lib/image';
 
@@ -171,14 +171,16 @@ type PhotoActions = {
   /**
    * Sets one layer prop (`<layerId>.<prop>`), e.g. from the stage's handles.
    * Edits of the same prop one after another merge into one undo;
-   * `separate` keeps this one on its own, e.g. a brush stroke.
+   * `separate` keeps this one on its own, e.g. a brush stroke. A box
+   * moved takes its layer's mask over the whole picture with it; `frame`
+   * (the picture the layers draw on, in pixels) turns that mask true.
    */
   editStepProp: (
     photoId: string,
     stepId: string,
     path: string,
     value: unknown,
-    options?: { separate?: boolean },
+    options?: { separate?: boolean; frame?: Size },
   ) => void;
   /** Sets several layer props as one edit, e.g. text becoming free where it was. */
   editStepProps: (

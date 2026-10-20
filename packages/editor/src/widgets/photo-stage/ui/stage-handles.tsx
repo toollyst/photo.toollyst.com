@@ -98,9 +98,10 @@ export function StageHandles({ photo, edit, lab, onEmpty }: StageHandlesProps) {
   const step = node.kind === 'step' ? node.step : null;
   const editProp = (path: string, value: unknown, separate = false) => {
     if (!step) return;
-    usePhotoStore
-      .getState()
-      .editStepProp(photo.id, step.id, path, value, { separate });
+    usePhotoStore.getState().editStepProp(photo.id, step.id, path, value, {
+      separate,
+      frame: shownFrame,
+    });
   };
 
   return (
