@@ -130,6 +130,14 @@ function traced(points: number[], pressure: number[] | undefined) {
   return { xs, ys, ps, along };
 }
 
+/** A color made purer (`amount` toward 1) or greyer (toward −1), its brightness kept. */
+function purer(rgb: number[], amount: number): number[] {
+  const [h, s, v] = hsbOf(rgb);
+  const saturation =
+    amount > 0 ? s + (1 - s) * amount : s * (1 + Math.max(-1, amount));
+  return rgbOfHsb(h, clamp01(saturation), v);
+}
+
 /** The dabs `stroke` lays on a `width` × `height` picture; `seed` varies its randomness. */
 export function strokeDabs(
   stroke: Stroke,
@@ -184,8 +192,9 @@ export function strokeDabs(
     for (let c = 0; c < count; c++) {
       const size =
         base * Math.max(minSize, scale * (1 - jitter(brush.sizeJitter)));
-      // Scattered across the line.
+      // Scattered across the line, and along it with Both Axes.
       const strayed = swing(brush.scatter) * size;
+      const ahead = brush.scatterBoth ? swing(brush.scatter) * size : 0;
       const turn =
         angle +
         (brush.follow ? heading : 0) +
@@ -204,12 +213,13 @@ export function strokeDabs(
           clamp01(v * (1 - jitter(brush.brightnessJitter))),
         );
       }
+      if (brush.purity) rgb = purer(rgb, brush.purity / 100);
       let alpha = flow * (1 - jitter(brush.flowJitter));
       alpha *= 1 - jitter(brush.opacityJitter);
       if (brush.pressureOpacity) alpha *= pressure;
       dabs.push({
-        x: x - Math.sin(heading) * strayed,
-        y: y + Math.cos(heading) * strayed,
+        x: x - Math.sin(heading) * strayed + Math.cos(heading) * ahead,
+        y: y + Math.cos(heading) * strayed + Math.sin(heading) * ahead,
         size,
         angle: turn,
         roundness: clamp01(

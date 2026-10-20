@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import { strokeDabs } from '../../src/brush/dabs';
 import {
+  brushTexture,
   layStroke,
   paintedStroke,
   sampledCover,
   textureAt,
+  textured,
   tipCover,
 } from '../../src/brush/paint';
 import {
@@ -390,3 +392,139 @@ describe('a dual brush', () => {
     });
   });
 });
+
+describe('Photoshop’s other brush settings', () => {
+  it('cuts a texture by its mode, inverted, lighter or each tip', () => {
+    // Multiply is as before; the others are the coverage met with the texture.
+    expect(textured(1, 0.25, 1)).toBeCloseTo(0.25);
+    expect(textured(0.8, 0.5, 1, 'subtract')).toBeCloseTo(0.3);
+    expect(textured(0.8, 0.5, 1, 'darken')).toBeCloseTo(0.5);
+    expect(textured(0.4, 1, 1, 'linear-burn')).toBeCloseTo(0.4);
+    expect(textured(0.4, 0.3, 1, 'hard-mix')).toBe(0);
+    expect(textured(0.8, 0.3, 1, 'hard-mix')).toBe(1);
+    expect(textured(0.9, 0.05, 1, 'height')).toBe(0);
+    expect(textured(1, 0.9, 1, 'height')).toBe(1);
+    // No depth leaves the paint alone, whatever the mode.
+    for (const mode of ['overlay', 'color-burn', 'height'] as const)
+      expect(textured(0.6, 0.2, 0, mode)).toBeCloseTo(0.6);
+
+    const at = brushTexture({ texture: 'stripes', textureScale: 10 }, 100);
+    const flipped = brushTexture(
+      { texture: 'stripes', textureScale: 10, textureInvert: true },
+      100,
+    );
+    expect(at && flipped).toBeTruthy();
+    for (const [x, y] of [
+      [1, 1],
+      [6, 3],
+    ])
+      expect((at as Tex)(x, y) + (flipped as Tex)(x, y)).toBeCloseTo(1);
+    const lighter = brushTexture(
+      { texture: 'paper', textureBrightness: 150 },
+      100,
+    ) as Tex;
+    expect(lighter(13, 7)).toBeGreaterThan(
+      (brushTexture({ texture: 'paper' }, 100) as Tex)(13, 7),
+    );
+
+    const whole = paint(line({ texture: 'checker', textureDepth: 100 }));
+    const tips = paint(
+      line({
+        texture: 'checker',
+        textureDepth: 100,
+        textureEachTip: true,
+        spacing: 10,
+      }),
+    );
+    // A pattern's dark squares take the paint away, a stroke or each tip.
+    const values = (pixels: Uint8ClampedArray) =>
+      new Set(
+        Array.from({ length: 60 }, (_, i) => alphaAt(pixels, 20 + i, 50)),
+      );
+    expect(values(whole).has(0)).toBe(true);
+    expect(values(tips).has(0)).toBe(true);
+    // Depth jitter varies each tip: paint builds up unevenly.
+    const jittered = paint(
+      line({
+        texture: 'paper',
+        textureDepth: 100,
+        textureEachTip: true,
+        textureDepthJitter: 100,
+        flow: 30,
+      }),
+    );
+    expect(jittered).not.toEqual(
+      paint(
+        line({
+          texture: 'paper',
+          textureDepth: 100,
+          textureEachTip: true,
+          flow: 30,
+        }),
+      ),
+    );
+  });
+
+  it('makes a soft edge speckled with noise, the middle solid', () => {
+    // One dab, 30 across.
+    const dab = { size: 30, points: [0.5, 0.5] };
+    const speckled = paint(line({ hardness: 0, noise: true }, dab));
+    expect(alphaAt(speckled, 50, 50)).toBe(255);
+    const edge = Array.from({ length: 20 }, (_, i) =>
+      alphaAt(speckled, 36 + (i % 10), 46 + Math.floor(i / 10) * 8),
+    );
+    // Each pixel of the edge is all paint or none.
+    expect(edge.every((a) => a === 0 || a === 255)).toBe(true);
+    expect(new Set(edge).size).toBe(2);
+  });
+
+  it('scatters along the line too, and makes the color purer or greyer', () => {
+    const across = strokeDabs(line({ scatter: 300 }), S, S, 3);
+    const both = strokeDabs(line({ scatter: 300, scatterBoth: true }), S, S, 3);
+    // Across only, every dab keeps its place along the line.
+    const steps = (dabs: { x: number }[]) =>
+      dabs.slice(1).some((dab, i) => dab.x < dabs[i].x);
+    expect(steps(across)).toBe(false);
+    expect(steps(both)).toBe(true);
+    const [grey] = strokeDabs(
+      line({ purity: -100 }, { color: '#cc3344' }),
+      S,
+      S,
+    );
+    expect(new Set(grey.color.map(Math.round)).size).toBe(1);
+    const [pure] = strokeDabs(
+      line({ purity: 100 }, { color: '#cc8888' }),
+      S,
+      S,
+    );
+    expect(Math.min(...pure.color)).toBeLessThan(1);
+  });
+
+  it('keeps only settings it knows', () => {
+    const stroke = normalizeStroke(
+      line({
+        texture: 'bricks',
+        textureMode: 'height',
+        textureInvert: true,
+        textureBrightness: 400,
+        noise: true,
+        scatterBoth: true,
+        purity: -50,
+      }),
+    );
+    expect(stroke?.brush).toEqual({
+      texture: 'bricks',
+      textureMode: 'height',
+      textureInvert: true,
+      textureBrightness: 150,
+      noise: true,
+      scatterBoth: true,
+      purity: -50,
+    });
+    expect(
+      normalizeStroke(line({ textureMode: 'nope' as never }))?.brush,
+    ).toEqual({});
+  });
+});
+
+type Tex = (x: number, y: number) => number;

@@ -442,6 +442,7 @@ export {
   LIQUIFY_MODES,
   normalizeBrush,
   normalizeStroke,
+  TEXTURE_MODES,
 } from './core/stroke';
 export {
   ARROWHEADS,
@@ -533,6 +534,7 @@ export type {
   Rect,
   Size,
   Stroke,
+  TextureMode,
   WarpMesh,
 } from './core/types';
 export {

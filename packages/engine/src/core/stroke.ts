@@ -8,6 +8,7 @@ import type {
   DualBlend,
   LiquifyMode,
   Stroke,
+  TextureMode,
 } from './types';
 
 /*
@@ -60,6 +61,11 @@ const BRUSH_NUMBERS = {
   flowJitter: [0, 100],
   textureScale: [0.1, 100],
   textureDepth: [0, 100],
+  textureBrightness: [-150, 150],
+  textureContrast: [-50, 100],
+  textureDepthJitter: [0, 100],
+  textureMinDepth: [0, 100],
+  purity: [-100, 100],
   smoothing: [0, 100],
   patternSize: [0.5, 100],
   patternAngle: [-180, 180],
@@ -84,6 +90,10 @@ const BRUSH_FLAGS = [
   'flipXJitter',
   'flipYJitter',
   'dual',
+  'scatterBoth',
+  'textureInvert',
+  'textureEachTip',
+  'noise',
 ] as const satisfies readonly (keyof Brush)[];
 
 export const DUAL_BLENDS: readonly DualBlend[] = [
@@ -98,6 +108,20 @@ export const BRUSH_TEXTURES: readonly BrushTexture[] = [
   'noise',
   'canvas',
   'paper',
+  ...PATTERNS,
+];
+
+export const TEXTURE_MODES: readonly TextureMode[] = [
+  'multiply',
+  'subtract',
+  'darken',
+  'overlay',
+  'color-dodge',
+  'color-burn',
+  'linear-burn',
+  'hard-mix',
+  'height',
+  'linear-height',
 ];
 
 export const BRUSH_BLENDS: readonly BrushBlend[] = [
@@ -147,6 +171,11 @@ export function normalizeBrush(value: unknown): Brush | null {
   }
   if (BRUSH_TEXTURES.includes(given.texture as BrushTexture))
     out.texture = given.texture;
+  if (
+    TEXTURE_MODES.includes(given.textureMode as TextureMode) &&
+    given.textureMode !== 'multiply'
+  )
+    out.textureMode = given.textureMode;
   if (
     BRUSH_BLENDS.includes(given.blend as BrushBlend) &&
     given.blend !== 'normal'

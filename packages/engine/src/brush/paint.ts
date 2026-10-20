@@ -4,11 +4,11 @@ import { patternTile } from '../core/pattern';
 import type {
   Brush,
   BrushBlend,
-  BrushTexture,
   DualBlend,
   Stroke,
+  TextureMode,
 } from '../core/types';
-import { type Dab, strokeDabs } from './dabs';
+import { type Dab, seeded, strokeDabs } from './dabs';
 
 /*
  * A brush stroke painted on pixels, as Photoshop paints one: the dabs
@@ -69,9 +69,9 @@ function valueNoise(x: number, y: number) {
   return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
 }
 
-/** A texture's lightness (0–1) at a pixel, its features `scale` pixels across. */
+/** A made texture's lightness (0–1) at a pixel, its features `scale` pixels across. */
 export function textureAt(
-  kind: BrushTexture,
+  kind: 'noise' | 'canvas' | 'paper',
   x: number,
   y: number,
   scale: number,
@@ -95,6 +95,94 @@ export function textureAt(
   }
   return sum / weight;
 }
+
+const clamp01 = (n: number) => (n < 0 ? 0 : n > 1 ? 1 : n);
+
+/**
+ * A brush's texture as lightness (0–1) at a picture pixel: made, or a
+ * pattern's (its dark parts the texture's low), with its invert,
+ * brightness and contrast; null when it has none. Fixed to the picture,
+ * so every stroke meets the same texture (Photoshop's Protect Texture).
+ */
+export function brushTexture(
+  brush: Brush,
+  side: number,
+): ((x: number, y: number) => number) | null {
+  const kind = brush.texture;
+  if (!kind) return null;
+  const scale = Math.max(1, ((brush.textureScale ?? 2) / 100) * side);
+  let raw: (x: number, y: number) => number;
+  if (kind === 'noise' || kind === 'canvas' || kind === 'paper') {
+    raw = (x, y) => textureAt(kind, x, y, scale);
+  } else {
+    const tile = patternTile(kind, scale, '#000000', '#ffffff');
+    raw = (x, y) => {
+      const tx = ((Math.floor(x) % tile.width) + tile.width) % tile.width;
+      const ty = ((Math.floor(y) % tile.height) + tile.height) % tile.height;
+      return tile.data[(ty * tile.width + tx) * 4] / 255;
+    };
+  }
+  const invert = brush.textureInvert === true;
+  const lift = (brush.textureBrightness ?? 0) / 300;
+  const contrast = brush.textureContrast ?? 0;
+  const gain = contrast >= 0 ? 1 + contrast / 25 : 1 + contrast / 50;
+  if (!invert && !lift && gain === 1) return raw;
+  return (x, y) => {
+    const t = invert ? 1 - raw(x, y) : raw(x, y);
+    return clamp01((t - 0.5) * gain + 0.5 + lift);
+  };
+}
+
+/**
+ * Paint's coverage `c` (0–1) where the texture is `t`, cut in `depth`
+ * deep (0–1), by Photoshop's texture modes: multiply, subtract and darken
+ * take the texture's dark parts away; the rest blend coverage with the
+ * texture and are mixed in by depth; height lays paint first into the
+ * texture's high parts, sharply or (linear) softly.
+ */
+export function textured(
+  c: number,
+  t: number,
+  depth: number,
+  mode: TextureMode = 'multiply',
+): number {
+  const cut = depth * (1 - t);
+  let f: number;
+  switch (mode) {
+    case 'multiply':
+      return c * (1 - cut);
+    case 'subtract':
+      return clamp01(c - cut);
+    case 'darken':
+      return Math.min(c, 1 - cut);
+    case 'overlay':
+      f = c <= 0.5 ? 2 * c * t : 1 - 2 * (1 - c) * (1 - t);
+      break;
+    case 'color-dodge':
+      f = t >= 1 ? 1 : Math.min(1, c / (1 - t));
+      break;
+    case 'color-burn':
+      f = t <= 0 ? 0 : Math.max(0, 1 - (1 - c) / t);
+      break;
+    case 'linear-burn':
+      f = Math.max(0, c + t - 1);
+      break;
+    case 'hard-mix':
+      f = c > 0 && c + t >= 1 ? 1 : 0;
+      break;
+    case 'height':
+      f = clamp01((c + t - 1) * 10);
+      break;
+    case 'linear-height':
+      f = clamp01((c + t - 1) * 2);
+      break;
+  }
+  return clamp01(c + depth * (f - c));
+}
+
+/** Noise in a tip's soft edge (Photoshop's Noise): a pixel there is all paint or none, as likely as it was covered. */
+const noisy = (cover: number, x: number, y: number, dab: number) =>
+  cover >= 1 ? 1 : hash(x + dab * 0.618, y + dab * 0.382) < cover ? 1 : 0;
 
 /** How much of a sampled tip covers a pixel `dx`, `dy` from its middle: its longer side is the dab's size. */
 export function sampledCover(
@@ -238,7 +326,19 @@ export function paintedStroke(
   const data = new Float32Array(w * h * 4);
   const dual = brush.dual ? dualMarks(stroke, box, width, height, seed) : null;
   const meet = DUAL[brush.dualBlend ?? 'multiply'];
-  for (const dab of dabs) {
+  const side = Math.min(width, height);
+  const texture = brushTexture(brush, side);
+  const depth = (brush.textureDepth ?? 50) / 100;
+  const mode = brush.textureMode ?? 'multiply';
+  // Texture Each Tip: each dab cut as it is laid, its depth varied.
+  const eachTip = texture && brush.textureEachTip ? texture : null;
+  const tipDepth = seeded(seed * 104_729 + 3);
+  const jitter = (brush.textureDepthJitter ?? 0) / 100;
+  const least = Math.min(depth, (brush.textureMinDepth ?? 0) / 100);
+  for (const [index, dab] of dabs.entries()) {
+    const deep = eachTip
+      ? Math.max(least, depth * (1 - jitter * tipDepth()))
+      : 0;
     if (dab.alpha <= 0) continue;
     const r = dabReach(dab, sampled);
     const [cr, cg, cb] = dab.color.map((c) => c / 255);
@@ -250,8 +350,10 @@ export function paintedStroke(
       for (let x = fromX; x < toX; x++) {
         let cover = coverOf(x + 0.5 - dab.x, y + 0.5 - dab.y, dab);
         if (cover <= 0) continue;
+        if (brush.noise) cover = noisy(cover, x, y, index);
         const at = ((y - y0) * w + x - x0) * 4;
         if (dual) cover = meet(cover, dual[at / 4]);
+        if (eachTip) cover = textured(cover, eachTip(x, y), deep, mode);
         if (cover <= 0) continue;
         const a = cover * dab.alpha;
         const keep = 1 - a;
@@ -262,7 +364,6 @@ export function paintedStroke(
       }
     }
   }
-  const side = Math.min(width, height);
   if (brush.pattern) {
     // Pattern stamp: the paint's shape, the pattern's colors, the pattern
     // fixed to the picture as a pattern fill lays it.
@@ -309,14 +410,13 @@ export function paintedStroke(
       for (let c = 0; c < 4; c++) data[p * 4 + c] *= k;
     }
   }
-  if (brush.texture) {
-    const scale = Math.max(1, ((brush.textureScale ?? 2) / 100) * side);
-    const depth = (brush.textureDepth ?? 50) / 100;
+  if (texture && !eachTip) {
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        const t = textureAt(brush.texture, x + x0, y + y0, scale);
-        const k = 1 - depth * (1 - t);
         const at = (y * w + x) * 4;
+        const a = data[at + 3];
+        if (a <= 0) continue;
+        const k = textured(a, texture(x + x0, y + y0), depth, mode) / a;
         for (let c = 0; c < 4; c++) data[at + c] *= k;
       }
     }

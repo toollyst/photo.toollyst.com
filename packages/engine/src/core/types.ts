@@ -87,8 +87,21 @@ export type Stroke = {
   brush?: Brush;
 };
 
-/** A brush stroke's texture: none, grain, canvas weave or rough paper. */
-export type BrushTexture = 'noise' | 'canvas' | 'paper';
+/** A brush stroke's texture: grain, canvas weave, rough paper, or a pattern's. */
+export type BrushTexture = 'noise' | 'canvas' | 'paper' | PatternName;
+
+/** How a texture meets the paint, as Photoshop's texture modes. */
+export type TextureMode =
+  | 'multiply'
+  | 'subtract'
+  | 'darken'
+  | 'overlay'
+  | 'color-dodge'
+  | 'color-burn'
+  | 'linear-burn'
+  | 'hard-mix'
+  | 'height'
+  | 'linear-height';
 
 /** How a stroke's paint meets what is painted already. */
 export type BrushBlend =
@@ -136,6 +149,8 @@ export type Brush = {
   follow?: boolean;
   /** Scattering: how far dabs stray from the line, in % of their size (0–1000). */
   scatter?: number;
+  /** Scattering along the line too, not only across it (Both Axes). */
+  scatterBoth?: boolean;
   /** Dabs at each step (1–16). */
   count?: number;
   /** Color dynamics, per dab. */
@@ -145,6 +160,8 @@ export type Brush = {
   /** How far dabs may turn toward `secondColor`. */
   colorJitter?: number;
   secondColor?: string;
+  /** The color made purer (up to 100) or greyer (down to −100) for the whole stroke. */
+  purity?: number;
   /** Transfer. */
   opacityJitter?: number;
   flowJitter?: number;
@@ -153,6 +170,21 @@ export type Brush = {
   textureScale?: number;
   /** How deep the texture cuts into the paint. */
   textureDepth?: number;
+  /** How the texture meets the paint (multiply by default). */
+  textureMode?: TextureMode;
+  /** The texture's light and dark swapped. */
+  textureInvert?: boolean;
+  /** The texture made lighter or darker (−150–150) and its contrast (−50–100). */
+  textureBrightness?: number;
+  textureContrast?: number;
+  /** The texture cut into each dab as it is laid, not the stroke after (Texture Each Tip). */
+  textureEachTip?: boolean;
+  /** Each tip's depth varies by up to this much (each tip only). */
+  textureDepthJitter?: number;
+  /** The least a tip's depth is when it varies (each tip only). */
+  textureMinDepth?: number;
+  /** Noise in the tip's soft edge: each pixel there all paint or none. */
+  noise?: boolean;
   /** Paint pools at the stroke's edges, as watercolor does. */
   wetEdges?: boolean;
   /** Evens out a shaky line before it is painted. */
