@@ -368,3 +368,54 @@ test('live effects on text change its letters and leave it text', async ({
     Math.abs(drawn.width - before.width - (grown.width - plain.width)),
   ).toBeLessThan(3);
 });
+
+test('an appearance entry’s own effect grows it alone on text’s letters', async ({
+  page,
+  outlineFonts,
+}) => {
+  await poster(page);
+  // Gray letters (not ink) over a white fill behind them, grown past them.
+  const text = await addLayer(page, 'layer:text', {
+    text: 'TEXT',
+    color: '#202020',
+    font: 'g:Inter',
+    size: 12,
+    position: 'center',
+  });
+  const behind = (amount: number) =>
+    setValues(page, text.stepId as string, {
+      appearance: [
+        {
+          type: 'fill',
+          color: '#ffffff',
+          behind: true,
+          effects: [{ type: 'offset', amount, join: 'miter' }],
+        },
+      ],
+    });
+  // 5% of the font size out all round (12% of the 300 px side: 36 px).
+  await behind(5);
+  const near = sizeOf((await inkNow(page)).box);
+  // 25%: 7 px more a side.
+  await behind(25);
+  const grown = sizeOf((await inkNow(page)).box);
+  expect(outlineFonts.length).toBeGreaterThan(0);
+  expect(grown.width - near.width).toBeGreaterThan(11);
+  expect(grown.width - near.width).toBeLessThan(18);
+  expect(grown.height - near.height).toBeGreaterThan(11);
+  expect(grown.height - near.height).toBeLessThan(18);
+  // Kept as the entry's own effect, the text still text.
+  expect(await layers(page)).toContain('offset');
+
+  // An SVG draws the entry grown as much, as vectors.
+  const svg = await exported(page, { format: 'svg' });
+  expect(svg.bytes.toString('utf8')).not.toContain('<image ');
+  const drawn = sizeOf((await inkOf(page, svg)).box);
+  await behind(5);
+  const before = sizeOf(
+    (await inkOf(page, await exported(page, { format: 'svg' }))).box,
+  );
+  expect(
+    Math.abs(drawn.width - before.width - (grown.width - near.width)),
+  ).toBeLessThan(3);
+});
