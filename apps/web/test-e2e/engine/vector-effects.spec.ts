@@ -114,6 +114,32 @@ test('Offset Path grows the square live, the same on the canvas and in SVG', asy
   expect(shrunk.canvas).toEqual([false, true]);
 });
 
+test('live corners: one corner cut straight, then round the other way, as vectors', async ({
+  page,
+}) => {
+  const id = await square(page);
+  // The first corner drawn (top left) only, 40 px back along both sides.
+  await setValues(page, id, {
+    effects: [{ type: 'round', radius: 10, corner: 'chamfer', at: [1] }],
+  });
+  const POINTS: Point[] = [
+    // Inside the cut-off triangle, past its cut, and the top right corner.
+    [0.26, 0.26],
+    [0.31, 0.31],
+    [0.74, 0.26],
+  ];
+  const chamfer = await greens(page, POINTS);
+  expect(chamfer.canvas).toEqual([false, true, true]);
+  expect(chamfer.svg).toEqual(chamfer.canvas);
+  // Inverted: a quarter disc 40 px about the corner taken out.
+  await setValues(page, id, {
+    effects: [{ type: 'round', radius: 10, corner: 'inverted', at: [1] }],
+  });
+  const inverted = await greens(page, POINTS);
+  expect(inverted.canvas).toEqual([false, false, true]);
+  expect(inverted.svg).toEqual(inverted.canvas);
+});
+
 test('Round Corners and Transform with copies, then Expand Appearance draws the same', async ({
   page,
 }) => {
