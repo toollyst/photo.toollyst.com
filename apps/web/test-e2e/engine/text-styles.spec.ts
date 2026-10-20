@@ -142,6 +142,34 @@ test('a word larger and another red, on one baseline', async ({ page }) => {
   expect(after.count).toBeGreaterThan(20);
 });
 
+test('turned letters: each about its middle, a tall row lying down', async ({
+  page,
+}) => {
+  await poster(page);
+  const text = await addLayer(page, 'layer:text', {
+    text: 'IIII',
+    color: '#ffffff',
+    size: 20,
+    position: 'center',
+  });
+  const id = text.stepId as string;
+  const plain = (await inkNow(page)).box;
+  if (!plain) throw new Error('no ink');
+  // Upright, each I is a tall bar: the row is taller than a letter is wide.
+  expect(
+    await style(page, id, 'characters', { find: 'IIII' }, { rotation: 90 }),
+  ).toMatchObject({ changed: true });
+  const turned = (await inkNow(page)).box;
+  if (!turned) throw new Error('no ink');
+  // Lying down: the ink no taller than an I is long, and as wide as the row.
+  expect(turned.bottom - turned.top).toBeLessThan(
+    (plain.bottom - plain.top) * 0.8,
+  );
+  expect(
+    Math.abs((turned.top + turned.bottom - plain.top - plain.bottom) / 2),
+  ).toBeLessThan(12);
+});
+
 test('underlined letters draw a bar under the baseline', async ({ page }) => {
   await poster(page);
   const text = await addLayer(page, 'layer:text', {
