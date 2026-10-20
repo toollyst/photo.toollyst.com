@@ -193,9 +193,10 @@ export function threeDMarks(
     return {
       trace: (to: VectorTracer) => {
         for (const loop of face.loops) {
-          loop.forEach((point, i) =>
-            i ? to.lineTo(point.x, point.y) : to.moveTo(point.x, point.y),
-          );
+          loop.forEach((point, i) => {
+            if (i) to.lineTo(point.x, point.y);
+            else to.moveTo(point.x, point.y);
+          });
           to.closePath();
         }
       },
