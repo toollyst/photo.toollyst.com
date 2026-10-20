@@ -129,11 +129,11 @@ test('photos come out the same way: sized each its way round, marked, named', as
   expect(
     made.files.map(({ name, width, height }) => [name, width, height]),
   ).toEqual([
-    ['trip-01-Wide 600×400.png', 300, 200],
-    ['trip-02-Tall 400×600.png', 200, 300],
+    ['trip-01-Wide.png', 300, 200],
+    ['trip-02-Tall.png', 200, 300],
   ]);
   const files = unzip(made.bytes);
-  const first = files.get('trip-01-Wide 600×400.png');
+  const first = files.get('trip-01-Wide.png');
   if (!first) throw new Error(`no file in ${[...files.keys()]}`);
   // The mark at the bottom right, none at the top left.
   const corner: Point[] = [];
@@ -170,7 +170,7 @@ test('a picture watermark is another open photo, in its corner, its shape kept',
   });
   // One photo: the file on its own.
   expect(made).toMatchObject({
-    name: 'Card 400×400.png',
+    name: 'Card.png',
     mimeType: 'image/png',
   });
   const shot = await picture(page, made.bytes, 'image/png', [
@@ -244,7 +244,7 @@ test('what the person wrote goes in as asked; a preset kept and used', async ({
   });
   expect(small).toMatchObject({
     mimeType: 'image/webp',
-    name: 'Harbour 300×200.webp',
+    name: 'Harbour.webp',
   });
   expect(small.files[0]).toMatchObject({ width: 120, height: 80 });
 });
@@ -314,9 +314,9 @@ test('Export for Screens: every scale, and each artboard on its own', async ({
   expect(
     made.files.map(({ name, width, height }) => [name, width, height]),
   ).toEqual([
-    ['Icon 100×50.png', 100, 50],
-    ['Icon 100×50@2x.png', 200, 100],
-    ['Icon 100×50@3x.png', 300, 150],
+    ['Icon.png', 100, 50],
+    ['Icon@2x.png', 200, 100],
+    ['Icon@3x.png', 300, 150],
   ]);
 
   const cards = (await call(page, 'new_canvas', {
@@ -336,7 +336,7 @@ test('Export for Screens: every scale, and each artboard on its own', async ({
   expect(
     boards.files.map(({ name, width, height }) => [name, width, height]),
   ).toEqual([
-    ['Cards 650×200-Artboard 1@2x.webp', 600, 400],
-    ['Cards 650×200-Artboard 2@2x.webp', 600, 400],
+    ['Cards-Artboard 1@2x.webp', 600, 400],
+    ['Cards-Artboard 2@2x.webp', 600, 400],
   ]);
 });

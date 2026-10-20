@@ -38,7 +38,7 @@ test('a blank canvas opens at its size, in its color or see-through', async ({
     expect.objectContaining({ photoId: clear, width: 640, height: 360 }),
     expect.objectContaining({
       photoId: red,
-      name: 'Thumbnail 1280×720.png',
+      name: 'Thumbnail.png',
     }),
   ]);
   expect((await output(page, [[0.5, 0.5]], white)).pixels[0]).toEqual([
