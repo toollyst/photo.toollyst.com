@@ -34,7 +34,7 @@ export function wrapsFor(
     if (above.values.textWrap !== true || !isStepOn(photo, above)) return [];
     const tool = getTool(above.toolId);
     const [layer] = tool ? materialize(tool, above) : [];
-    if (!layer || layer.props.textWrap !== true) return [];
+    if (layer?.props.textWrap !== true) return [];
     return [
       {
         kind: layer.kind,

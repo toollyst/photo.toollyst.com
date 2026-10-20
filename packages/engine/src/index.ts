@@ -550,7 +550,6 @@ export {
 } from './layers/live-paint/graph';
 export { NO_LUT } from './layers/lut/spec';
 export { MASK_PROPS, MODEL_MASKS, PICTURE_MASKS } from './layers/mask';
-export { WRAP_PROPS } from './layers/wrap-props';
 export { MIXER_BANDS } from './layers/mixer/spec';
 export {
   ANCHOR_OPTIONS,
@@ -614,6 +613,7 @@ export {
   TEXT_FONTS,
   TEXT_POSITIONS,
 } from './layers/text/spec';
+export { WRAP_PROPS } from './layers/wrap-props';
 export {
   BIREFNET_LITE,
   canRun,
