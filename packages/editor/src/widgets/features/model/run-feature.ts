@@ -42,7 +42,9 @@ import {
   type EachTransform,
   type EffectsChange,
   type EraseInput,
+  type ExpandFill,
   editArtboard,
+  expandCanvas,
   expandLivePaint,
   type FaceRef,
   type FaceSettings,
@@ -273,13 +275,16 @@ export type FeatureInputs = {
   pen: { points: PathPoint[]; closed: boolean; color: string };
   /**
    * The canvas's size in pixels, the picture at `anchor` (the middle when
-   * left out: an `ANCHOR_OPTIONS` value), `color` in the new space.
+   * left out: an `ANCHOR_OPTIONS` value), `color` in the new space, or the
+   * new space filled from the picture (`fill`: Content-Aware Crop, or by
+   * the erase model as Generative Expand).
    */
   'canvas-size': {
     width: number;
     height: number;
     anchor?: string;
     color?: string;
+    fill?: ExpandFill;
   };
   /** Its name, size (the last page's) and room from the others. */
   'add-artboard':
@@ -694,8 +699,12 @@ const RUNNERS: Runners = {
   pen: ({ photo }, { points, closed, color }) =>
     drawPath(photo, points, closed, color),
   face: ({ photo }, change) => reshapeFace(photo.id, change),
-  'canvas-size': ({ photo }, size) =>
-    edit(photo.id, (now) => resizeCanvas(now, layerFrame(now), size)),
+  'canvas-size': ({ photo }, { fill, ...size }) =>
+    edit(photo.id, (now, others) =>
+      fill
+        ? expandCanvas(now, layerFrame(now), { ...size, fill }, others)
+        : resizeCanvas(now, layerFrame(now), size),
+    ),
   'add-artboard': ({ photo }, input) =>
     edit(photo.id, (now) => addArtboard(now, layerFrame(now), input)),
   'change-artboard': ({ photo }, { which, change }) =>

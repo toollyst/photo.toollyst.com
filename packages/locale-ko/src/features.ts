@@ -45,8 +45,8 @@ export const features: Messages = {
     '고른 점과 같은 색인 곳을 선택합니다.',
   'Select all': '모두 선택',
   'Selects the whole photo.': '사진 전체를 선택합니다.',
-  'Makes the canvas larger or smaller around the picture, what is on it kept in place.':
-    '그림 둘레의 캔버스를 키우거나 줄입니다. 캔버스 위의 것은 제자리에 둡니다.',
+  'Makes the canvas larger or smaller around the picture, what is on it kept in place; the new space can be filled from the picture.':
+    '그림 둘레의 캔버스를 키우거나 줄입니다. 캔버스 위의 것은 제자리에 두고, 새로 생긴 곳은 그림으로 채울 수 있습니다.',
   'Add artboard': '아트보드 추가',
   'A new page beside the others, saved as a file or PDF page of its own.':
     '다른 페이지 옆에 새 페이지를 둡니다. 따로 파일 하나나 PDF 한 쪽으로 저장됩니다.',

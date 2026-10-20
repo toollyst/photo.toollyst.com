@@ -302,7 +302,7 @@ const EDITS: readonly Feature[] = [
     id: 'canvas-size',
     name: 'Canvas size',
     description:
-      'Makes the canvas larger or smaller around the picture, what is on it kept in place.',
+      'Makes the canvas larger or smaller around the picture, what is on it kept in place; the new space can be filled from the picture.',
     on: 'photo',
     group: 'canvas',
     use: 'bar',
