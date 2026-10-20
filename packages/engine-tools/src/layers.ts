@@ -20,6 +20,7 @@ import {
   ApertureIcon,
   ArrowRightIcon,
   ArrowRightLeftIcon,
+  AudioWaveformIcon,
   BandageIcon,
   BlendIcon,
   BoxIcon,
@@ -44,6 +45,7 @@ import {
   FishIcon,
   FlaskConicalIcon,
   FocusIcon,
+  FrameIcon,
   GalleryHorizontalEndIcon,
   GalleryHorizontalIcon,
   GalleryThumbnailsIcon,
@@ -58,6 +60,7 @@ import {
   Layers2Icon,
   LayersIcon,
   Link2Icon,
+  Maximize2Icon,
   MessageSquareIcon,
   MinusIcon,
   MoveHorizontalIcon,
@@ -76,6 +79,7 @@ import {
   ScanEyeIcon,
   ScanFaceIcon,
   ScanIcon,
+  ScissorsIcon,
   ShapesIcon,
   ShellIcon,
   SlidersHorizontalIcon,
@@ -112,6 +116,11 @@ type Look = {
   icon: ToolDefinition['icon'];
   /** What the layer holds, in a word or two. Blend changes follow it. */
   lead?: (values: FormValues, t: Translate) => string;
+  /**
+   * What it does with nothing changed from its defaults, for a layer that
+   * acts even then (an upscale doubles): never "No change".
+   */
+  does?: (values: FormValues, t: Translate) => string;
 };
 
 const optionLabel = (spec: PropSpec, value: unknown) =>
@@ -427,6 +436,30 @@ const LOOKS: Partial<Record<string, Look>> = {
   'noise-reduction': { name: 'Noise reduction', icon: SparkleIcon },
   grain: { name: 'Grain', icon: SprayCanIcon },
   vignette: { name: 'Vignette', icon: CircleDotIcon },
+  cutout: {
+    name: 'Cutout',
+    icon: ScissorsIcon,
+    does: (values, t) =>
+      change(layerSpecs.cutout.props.background, values.background, t),
+  },
+  framing: {
+    name: 'Center subject',
+    icon: FrameIcon,
+    does: (values, t) =>
+      change(layerSpecs.framing.props.aspect, values.aspect, t),
+  },
+  upscale: {
+    name: 'Upscale',
+    icon: Maximize2Icon,
+    does: (values, t) =>
+      change(layerSpecs.upscale.props.factor, values.factor, t),
+  },
+  denoise: {
+    name: 'Reduce noise',
+    icon: AudioWaveformIcon,
+    does: (values, t) =>
+      change(layerSpecs.denoise.props.strength, values.strength, t),
+  },
 };
 
 /** Follow what a layer holds in its summary: how it mixes and where. */
@@ -439,8 +472,13 @@ function summarize(kind: string, values: FormValues, t: Translate): string {
     const first = String(values.text).split('\n')[0];
     return first.trim() ? `“${first}”` : t('No text yet');
   }
-  const lead = LOOKS[kind]?.lead;
-  if (!lead) return listChanges(changes(kind, values, t), t);
+  const look = LOOKS[kind];
+  const lead = look?.lead;
+  if (!lead) {
+    const changed = changes(kind, values, t);
+    if (!changed.length && look?.does) return look.does(values, t);
+    return listChanges(changed, t);
+  }
   const blend = changes(kind, values, t, BLEND_KEYS);
   return listChanges([lead(values, t), ...blend], t);
 }
