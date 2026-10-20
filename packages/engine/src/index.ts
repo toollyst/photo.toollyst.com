@@ -312,6 +312,7 @@ export {
 } from './core/path-edit';
 export {
   combinePaths,
+  knife,
   type OffsetJoin,
   type Outline,
   offsetPath,

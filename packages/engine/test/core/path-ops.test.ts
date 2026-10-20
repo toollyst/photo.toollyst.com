@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   combinePaths,
+  knife,
   type Outline,
   type Paper,
 } from '../../src/core/path-ops';
@@ -129,5 +130,55 @@ describe('combining outlines', () => {
     };
     const result = combinePaths(lib, 'unite', [ring, square(200, 0, 10)]);
     expect(area(result)).toBeCloseTo(10000 - 2500 + 100, -2);
+  });
+});
+
+describe('the Knife', () => {
+  it('cuts a shape along a line into its pieces, as much as it was', () => {
+    const [pieces] = knife(
+      lib,
+      [square(0, 0, 100)],
+      [
+        { x: -10, y: 30 },
+        { x: 50, y: 50 },
+        { x: 110, y: 70 },
+      ],
+    );
+    expect(pieces).toHaveLength(2);
+    const areas = pieces.map(area).sort((a, b) => a - b);
+    // Counted on a half-pixel grid, which loses a little along the cut.
+    expect(areas[0] + areas[1]).toBeCloseTo(10_000, -2);
+    expect(areas[0]).toBeCloseTo(5_000, -2);
+  });
+
+  it('cuts a ring through both sides into two, its hole kept apart', () => {
+    const ring: Outline = {
+      path: [...square(0, 0, 100).path, ...square(30, 30, 40).path],
+      fillRule: 'evenodd',
+    };
+    const [pieces] = knife(
+      lib,
+      [ring],
+      [
+        { x: 50, y: -10 },
+        { x: 50, y: 110 },
+      ],
+    );
+    expect(pieces).toHaveLength(2);
+    expect(pieces.map(area).reduce((a, b) => a + b)).toBeCloseTo(8_400, -1);
+  });
+
+  it('leaves a shape it doesn’t cut through as it was', () => {
+    const shape = square(0, 0, 100);
+    const [into, past] = knife(
+      lib,
+      [shape, square(200, 0, 50)],
+      [
+        { x: -10, y: 50 },
+        { x: 40, y: 50 },
+      ],
+    );
+    expect(into).toEqual([shape.path]);
+    expect(past).toHaveLength(1);
   });
 });

@@ -613,3 +613,81 @@ export function shapeBuilder(
     .map(({ item, from }) => ({ path: fromPaper(item), from }))
     .filter(({ path }) => path.length > 0);
 }
+
+/** How wide the Knife's cut is, in the outlines' units (pixels): too thin to see. */
+const KNIFE_GAP = 0.02;
+
+/** A thin band along a line, `gap` wide: one quad a segment, united. */
+function band(
+  scope: PaperScope,
+  line: PathXY[],
+  gap: number,
+): PaperItem | null {
+  let made: PaperItem | null = null;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1];
+    const b = line[i];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (length < 1e-9) continue;
+    const dx = (b.x - a.x) / length;
+    const dy = (b.y - a.y) / length;
+    // Each a little longer than its segment, so the quads overlap at turns.
+    const nx = (-dy * gap) / 2;
+    const ny = (dx * gap) / 2;
+    const from = { x: a.x - dx * gap, y: a.y - dy * gap };
+    const to = { x: b.x + dx * gap, y: b.y + dy * gap };
+    const quad = new scope.Path({
+      segments: [
+        [
+          [from.x + nx, from.y + ny],
+          [0, 0],
+          [0, 0],
+        ],
+        [
+          [to.x + nx, to.y + ny],
+          [0, 0],
+          [0, 0],
+        ],
+        [
+          [to.x - nx, to.y - ny],
+          [0, 0],
+          [0, 0],
+        ],
+        [
+          [from.x - nx, from.y - ny],
+          [0, 0],
+          [0, 0],
+        ],
+      ],
+      closed: true,
+      insert: false,
+    });
+    made = made ? made.unite(quad, NONE) : quad;
+  }
+  return made;
+}
+
+/**
+ * Illustrator's Knife: each outline (pixels) cut along `line` (a drawn
+ * line, the same units) into its separate pieces, each outside with its
+ * holes. An outline the line doesn't cut through is one piece, as it was.
+ * Pieces smaller than `minArea` square pixels are left out.
+ */
+export function knife(
+  paper: Paper,
+  outlines: Outline[],
+  line: PathXY[],
+  { minArea = 0.5 }: { minArea?: number } = {},
+): PathData[][] {
+  const scope = scopeOf(paper);
+  const cut = band(scope, line, KNIFE_GAP);
+  return outlines.map((outline) => {
+    const item = toPaper(scope, outline);
+    if (!cut) return [outline.path];
+    const parts = islands(scope, item.subtract(cut, NONE)).filter(
+      (part) => Math.abs(part.area) >= minArea,
+    );
+    if (parts.length < 2) return [outline.path];
+    return parts.map(fromPaper).filter((path) => path.length > 0);
+  });
+}
