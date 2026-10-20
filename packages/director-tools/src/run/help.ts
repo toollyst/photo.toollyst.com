@@ -98,7 +98,7 @@ const FOLDS: Fold[] = [
     keys: ['appearance'],
     what: 'more fills and strokes (Illustrator’s Appearance)',
     intro:
-      'More fills and strokes on a shape, path or text, over its own or behind them, each its own paint, opacity, blend and move: photo.setValues({ stepId, values: { appearance: [...] } }) sets the list, top first (the top drawn last); get_photo with the stepId reads it:',
+      'More fills and strokes on a shape, path or text, over its own or behind them, each its own paint, opacity, blend, move and live effects: photo.setValues({ stepId, values: { appearance: [...] } }) sets the list, top first (the top drawn last); get_photo with the stepId reads it:',
   },
   {
     topic: 'effects',

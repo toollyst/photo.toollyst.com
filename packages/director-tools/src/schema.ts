@@ -229,6 +229,13 @@ export const AppearanceEntryInput = z
       .optional()
       .describe('Under the object’s own fill and outline.'),
     hidden: z.boolean().optional().describe('Not drawn; kept.'),
+    effects: z
+      .array(EffectInput)
+      .max(MAX_EFFECTS)
+      .optional()
+      .describe(
+        'Live effects on this one only, in order, after the object’s; lengths in % of the unit. Not on text.',
+      ),
   })
   .describe('One fill or stroke; left out: the default.');
 
