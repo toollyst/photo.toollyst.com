@@ -400,7 +400,7 @@ export function placeInCell(
 }
 
 /** A box of the page as a layer's placement (0–1 of the page), turned about its middle. */
-function placementOf(box: Box, page: Size, turned = false) {
+export function placementOf(box: Box, page: Size, turned = false) {
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
   // Turned, the layer's own box is the other way round about the same middle.
@@ -415,7 +415,7 @@ function placementOf(box: Box, page: Size, turned = false) {
 }
 
 /** A filled rectangle of the page (a guide, a border's side) as a shape layer. */
-const rectangle = (box: Box, page: Size, fill: string): ExportStep => ({
+export const rectangle = (box: Box, page: Size, fill: string): ExportStep => ({
   toolId: 'layer:shape',
   values: {
     shape: 'rect',
@@ -426,7 +426,7 @@ const rectangle = (box: Box, page: Size, fill: string): ExportStep => ({
 });
 
 /** Words in a box of the page, at `size` points, as a text layer. */
-function words(
+export function words(
   text: string,
   box: Box,
   page: Size & { ppi: number },
@@ -448,6 +448,27 @@ function words(
       placement: placementOf(box, page),
     },
   };
+}
+
+/** A line `width` pixels wide just inside a box of the page, as four rectangles. */
+export function borderSteps(
+  box: Box,
+  width: number,
+  color: string,
+  page: Size,
+): ExportStep[] {
+  const sides: Box[] = [
+    { x: box.x, y: box.y, width: box.width, height: width },
+    {
+      x: box.x,
+      y: box.y + box.height - width,
+      width: box.width,
+      height: width,
+    },
+    { x: box.x, y: box.y, width, height: box.height },
+    { x: box.x + box.width - width, y: box.y, width, height: box.height },
+  ];
+  return sides.map((side) => rectangle(side, page, color));
 }
 
 /** Lines through the page along the cells' edges, or short marks at their corners. */
@@ -593,20 +614,14 @@ export function printPages(
       });
       slots.push({ ...box, photo: index });
       if (settings.border) {
-        const width = Math.max(1, (settings.border.width / 72) * page.ppi);
-        const sides: Box[] = [
-          { x: box.x, y: box.y, width: box.width, height: width },
-          {
-            x: box.x,
-            y: box.y + box.height - width,
-            width: box.width,
-            height: width,
-          },
-          { x: box.x, y: box.y, width, height: box.height },
-          { x: box.x + box.width - width, y: box.y, width, height: box.height },
-        ];
-        for (const side of sides)
-          steps.push(rectangle(side, page, settings.border.color));
+        steps.push(
+          ...borderSteps(
+            box,
+            Math.max(1, (settings.border.width / 72) * page.ppi),
+            settings.border.color,
+            page,
+          ),
+        );
       }
       if (settings.caption) {
         const text = filledTemplate(

@@ -556,6 +556,20 @@ export {
   type RetouchKind,
 } from './retouch';
 export {
+  DEFAULT_SLIDESHOW,
+  MAX_SLIDES,
+  normalizeSlideshowSettings,
+  SLIDESHOW_TEMPLATES,
+  type Slide,
+  type SlideshowSettings,
+  type SlideshowTemplate,
+  type SlideText,
+  slideAt,
+  slideshowLength,
+  slideshowSlides,
+  type TitleSlide,
+} from './slideshow';
+export {
   MAX_SNAPSHOT_NAME,
   MAX_SNAPSHOTS,
   nextSnapshotName,

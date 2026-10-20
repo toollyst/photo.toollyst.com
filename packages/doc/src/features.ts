@@ -1054,6 +1054,15 @@ const EDITS: readonly Feature[] = [
     group: 'photos',
     use: 'bar',
   },
+  {
+    id: 'slideshow',
+    name: 'Slideshow',
+    description:
+      'Chosen photos a slide each, fitted or filling, with words, title slides and fades: a video, or a PDF a page a slide.',
+    on: 'photos',
+    group: 'photos',
+    use: 'bar',
+  },
 ];
 
 /** Every feature: the engine's layers, then the edits. */
