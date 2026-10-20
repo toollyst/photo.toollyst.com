@@ -14,10 +14,12 @@ import { satinMask } from '../../src/style/bevel';
 import { CONTOURS, contourCurve, contoured } from '../../src/style/contour';
 import {
   dropShadowMask,
+  glowPixels,
   innerGlowMask,
   innerShadowMask,
   lightOffset,
   outerGlowMask,
+  ranged,
   speckled,
   strokeMasks,
   styleReach,
@@ -405,5 +407,104 @@ describe('noise, Precise glows and the satin contour', () => {
     expect(layerStyle({ styleGlow: true })?.outerGlow).not.toHaveProperty(
       'noise',
     );
+  });
+});
+
+describe('glow range, gradient and jitter', () => {
+  const glow = {
+    color: '#ffffff',
+    opacity: 100,
+    size: 10,
+    spread: 0,
+    blend: 'screen',
+    contour: 'linear',
+  };
+
+  it('a low range keeps the glow strong further out, a high one fainter', () => {
+    const fade: Alpha = {
+      data: Uint8ClampedArray.from([0, 50, 100, 200, 255]),
+      width: 5,
+      height: 1,
+    };
+    expect(ranged(fade)).toBe(fade);
+    expect([...ranged(fade, 50).data]).toEqual([0, 50, 100, 200, 255]);
+    expect([...ranged(fade, 25).data]).toEqual([0, 100, 200, 255, 255]);
+    expect([...ranged(fade, 100).data]).toEqual([0, 25, 50, 100, 128]);
+    const near = at(outerGlowMask(square(), glow, 1), 23, 15);
+    const strong = at(
+      outerGlowMask(square(), { ...glow, range: 20 }, 1),
+      23,
+      15,
+    );
+    const faint = at(
+      outerGlowMask(square(), { ...glow, range: 100 }, 1),
+      23,
+      15,
+    );
+    expect(strong).toBeGreaterThan(near);
+    expect(faint).toBeLessThan(near);
+  });
+
+  it('a gradient glow takes its colors out from the edge, faded by the ramp', () => {
+    // Red at the edge to blue at the far end, all shown.
+    const ramp = new Uint8ClampedArray(256 * 4);
+    for (let i = 0; i < 256; i++) {
+      ramp.set([255 - i, 0, i, 255], i * 4);
+    }
+    const mask: Alpha = {
+      data: Uint8ClampedArray.from([255, 128, 1, 0]),
+      width: 4,
+      height: 1,
+    };
+    const pixels = glowPixels(mask, ramp, 0, 0, 0);
+    expect([...pixels.slice(0, 4)]).toEqual([255, 0, 0, 255]);
+    expect(pixels[4]).toBeGreaterThan(120);
+    expect(pixels[6]).toBeGreaterThan(120);
+    // Where the glow ends it ends, softly; past it, nothing.
+    expect(pixels[11]).toBeLessThan(40);
+    expect([...pixels.slice(12)]).toEqual([0, 0, 0, 0]);
+  });
+
+  it('jitter scatters the colors, the same each time', () => {
+    const ramp = new Uint8ClampedArray(256 * 4);
+    for (let i = 0; i < 256; i++) ramp.set([i, i, i, 255], i * 4);
+    const mask: Alpha = {
+      data: new Uint8ClampedArray(64).fill(128),
+      width: 8,
+      height: 8,
+    };
+    const still = glowPixels(mask, ramp, 0, 0, 0);
+    const scattered = glowPixels(mask, ramp, 80, 0, 0);
+    const reds = (pixels: Uint8ClampedArray) =>
+      new Set(pixels.filter((_, i) => i % 4 === 0));
+    expect(reds(still).size).toBe(1);
+    expect(reds(scattered).size).toBeGreaterThan(10);
+    expect([...glowPixels(mask, ramp, 80, 0, 0)]).toEqual([...scattered]);
+  });
+
+  it('keeps its gradient, range and jitter as values, and back', () => {
+    const style = layerStyle({
+      styleGlow: true,
+      styleGlowFill: 'gradient',
+      styleGlowColor: '#ff0000',
+      styleGlowColorEnd: 'transparent',
+      styleGlowStops: [{ at: 50, color: '#00ff00' }],
+      styleGlowRange: 30,
+      styleGlowJitter: 20,
+      styleInnerGlow: true,
+      styleInnerGlowRange: 70,
+    });
+    expect(style?.outerGlow).toMatchObject({
+      range: 30,
+      jitter: 20,
+      gradient: [
+        { at: 0, color: '#ff0000' },
+        { at: 0.5, color: '#00ff00' },
+        { at: 1, color: 'transparent' },
+      ],
+    });
+    expect(style?.innerGlow?.range).toBe(70);
+    expect(style?.innerGlow?.gradient).toBeUndefined();
+    expect(layerStyle(styleValues(style as LayerStyle))).toEqual(style);
   });
 });

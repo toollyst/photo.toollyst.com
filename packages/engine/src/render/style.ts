@@ -1,8 +1,9 @@
-import type { GradientStyle, LayerStyle } from '../layers/style';
+import type { GlowStyle, GradientStyle, LayerStyle } from '../layers/style';
 import type { Alpha } from '../style/alpha';
 import { bevelMasks, satinMask } from '../style/bevel';
 import {
   dropShadowMask,
+  glowPixels,
   innerGlowMask,
   innerShadowMask,
   outerGlowMask,
@@ -13,7 +14,7 @@ import {
 } from '../style/effects';
 import { createCanvas } from './canvas';
 import { drawnBox } from './drawn';
-import { fieldCanvas } from './gradient-field';
+import { fieldCanvas, rampOf } from './gradient-field';
 import { builtInTile, patternPaint } from './pattern';
 
 /*
@@ -281,6 +282,28 @@ export function styled(
   /** An effect's mask with its noise, specked where it is in the picture. */
   const specks = (mask: Alpha, noise = 0) =>
     speckled(mask, noise, area.x, area.y);
+  /** A glow of `mask`: in its color, or its gradient out from the edge; specked by its noise. */
+  const glowing = (mask: Alpha, glow: GlowStyle) => {
+    if (!glow.gradient) return colored(specks(mask, glow.noise), glow.color);
+    const pixels = glowPixels(
+      mask,
+      rampOf(glow.gradient),
+      glow.jitter ?? 0,
+      area.x,
+      area.y,
+    );
+    if (glow.noise) {
+      const shown = new Uint8ClampedArray(mask.data.length);
+      for (let p = 0; p < shown.length; p++) shown[p] = pixels[p * 4 + 3];
+      const kept = specks({ ...mask, data: shown }, glow.noise).data;
+      for (let p = 0; p < kept.length; p++) pixels[p * 4 + 3] = kept[p];
+    }
+    const [canvas, context] = createCanvas(mask.width, mask.height);
+    const image = context.createImageData(mask.width, mask.height);
+    image.data.set(pixels);
+    context.putImageData(image, 0, 0);
+    return canvas;
+  };
   const fill = style.fill ?? 100;
   // What the layer draws, unfaded: where effects inside it may show when
   // its Fill fades the content, and what knocks out its drop shadow.
@@ -310,12 +333,7 @@ export function styled(
   }
   if (outerGlow) {
     put(
-      outside(
-        colored(
-          specks(outerGlowMask(caster, outerGlow, unit), outerGlow.noise),
-          outerGlow.color,
-        ),
-      ),
+      outside(glowing(outerGlowMask(caster, outerGlow, unit), outerGlow)),
       outerGlow.opacity,
       outerGlow.blend,
     );
@@ -363,21 +381,18 @@ export function styled(
   /** An effect inside the shape: on the content (normal), or blended, kept to the shape. */
   const inside = (
     mask: Alpha,
-    color: Paint,
+    color: Paint | ((mask: Alpha) => OffscreenCanvas),
     opacity: number,
     blend: string,
   ) => {
+    const paint = (each: Alpha) =>
+      typeof color === 'function' ? color(each) : painted(each, color);
     if (!shape && blend === 'source-over') {
-      draw(faceContext, painted(mask, color), opacity, 'source-atop');
+      draw(faceContext, paint(mask), opacity, 'source-atop');
     } else if (shape) {
-      put(painted(within(mask, alpha), color), opacity, blend);
+      put(paint(within(mask, alpha)), opacity, blend);
     } else {
-      draw(
-        faceContext,
-        painted(within(mask, alpha), color),
-        opacity,
-        blendOp(blend),
-      );
+      draw(faceContext, paint(within(mask, alpha)), opacity, blendOp(blend));
     }
   };
   /** An overlay's paint over the shape. */
@@ -435,8 +450,8 @@ export function styled(
   }
   if (innerGlow) {
     inside(
-      specks(innerGlowMask(alpha, innerGlow, unit), innerGlow.noise),
-      innerGlow.color,
+      innerGlowMask(alpha, innerGlow, unit),
+      (mask) => glowing(mask, innerGlow),
       innerGlow.opacity,
       innerGlow.blend,
     );

@@ -4,6 +4,12 @@ import {
   type BlendIfChannel,
   isFullRange,
 } from '../core/blend-if';
+import {
+  type ColorStop,
+  type GradientStop,
+  gradientStops,
+  stopsAsEnds,
+} from '../core/paint-geometry';
 import type { PatternName } from '../core/pattern';
 import { normalizeProps, prop } from '../schema';
 import type {
@@ -152,6 +158,65 @@ const noiseOf = (
     visible,
   });
 
+type Visible = (values: Record<string, unknown>) => boolean;
+
+/** A glow's color, or a gradient out from the edge (Photoshop's glow gradient). */
+const glowFillOf = (label: string, visible: Visible) =>
+  prop.select({
+    label,
+    hint: 'One color, or a gradient from its color at the edge out to the end color.',
+    default: 'color',
+    options: [
+      { value: 'color', label: 'Color' },
+      { value: 'gradient', label: 'Gradient' },
+    ],
+    visible,
+  });
+
+/** A glow gradient's far end. */
+const glowEndOf = (label: string, visible: Visible) =>
+  prop.color({ label, default: 'transparent', alpha: true, visible });
+
+/** A glow gradient's colors between its ends. */
+const glowStopsOf = (
+  label: string,
+  ends: readonly [string, string],
+  visible: Visible,
+) =>
+  prop.stops({
+    label,
+    hint: 'Colors between the glow’s color and its end color, each at its place out from the edge.',
+    default: [],
+    ends,
+    visible,
+  });
+
+/** Which part of the glow its contour shapes (Photoshop's Range). */
+const rangeOf = (label: string, visible: Visible) =>
+  prop.number({
+    label,
+    hint: 'Lower keeps the glow strong further out and fades it late; higher spreads the fade, softer and fainter.',
+    default: 50,
+    min: 1,
+    max: 100,
+    unit: '%',
+    slider: true,
+    visible,
+  });
+
+/** How a glow gradient's colors are scattered (Photoshop's Jitter). */
+const jitterOf = (label: string, visible: Visible) =>
+  prop.number({
+    label,
+    hint: 'Scatters the gradient’s colors pixel by pixel.',
+    default: 0,
+    min: 0,
+    max: 100,
+    unit: '%',
+    slider: true,
+    visible,
+  });
+
 /** How a glow fades (Photoshop's Technique). */
 const techniqueOf = (
   label: string,
@@ -176,6 +241,10 @@ const shadow = on('styleShadow');
 const glow = on('styleGlow');
 const innerShadow = on('styleInnerShadow');
 const innerGlow = on('styleInnerGlow');
+const glowGradient = (values: Record<string, unknown>) =>
+  glow(values) && values.styleGlowFill === 'gradient';
+const innerGlowGradient = (values: Record<string, unknown>) =>
+  innerGlow(values) && values.styleInnerGlowFill === 'gradient';
 const stroke = on('styleStroke');
 const overlay = on('styleOverlay');
 const bevel = on('styleBevel');
@@ -261,6 +330,15 @@ export const STYLE_PROPS = {
   styleGlowContour: contourOf('Outer glow contour', glow),
   styleGlowTechnique: techniqueOf('Outer glow technique', glow),
   styleGlowNoise: noiseOf('Outer glow noise', glow),
+  styleGlowFill: glowFillOf('Outer glow fill', glow),
+  styleGlowColorEnd: glowEndOf('Outer glow end color', glowGradient),
+  styleGlowStops: glowStopsOf(
+    'Outer glow gradient colors',
+    ['styleGlowColor', 'styleGlowColorEnd'],
+    glowGradient,
+  ),
+  styleGlowRange: rangeOf('Outer glow range', glow),
+  styleGlowJitter: jitterOf('Outer glow jitter', glowGradient),
 
   styleInnerShadow: prop.boolean({
     label: 'Inner shadow',
@@ -320,6 +398,15 @@ export const STYLE_PROPS = {
   styleInnerGlowContour: contourOf('Inner glow contour', innerGlow),
   styleInnerGlowTechnique: techniqueOf('Inner glow technique', innerGlow),
   styleInnerGlowNoise: noiseOf('Inner glow noise', innerGlow),
+  styleInnerGlowFill: glowFillOf('Inner glow fill', innerGlow),
+  styleInnerGlowColorEnd: glowEndOf('Inner glow end color', innerGlowGradient),
+  styleInnerGlowStops: glowStopsOf(
+    'Inner glow gradient colors',
+    ['styleInnerGlowColor', 'styleInnerGlowColorEnd'],
+    innerGlowGradient,
+  ),
+  styleInnerGlowRange: rangeOf('Inner glow range', innerGlow),
+  styleInnerGlowJitter: jitterOf('Inner glow jitter', innerGlowGradient),
 
   styleStroke: prop.boolean({
     label: 'Stroke',
@@ -722,6 +809,41 @@ export type Knockout = 'shallow' | 'deep';
 /** An effect's noise, when it has any. */
 const noisy = (noise: number) => (noise > 0 ? { noise } : {});
 
+/** A glow's range, gradient and jitter as its style keeps them: only what is not the default. */
+const glowExtras = (
+  fill: string,
+  from: string,
+  end: string,
+  stops: ColorStop[],
+  range: number,
+  jitter: number,
+): Pick<GlowStyle, 'gradient' | 'range' | 'jitter'> => ({
+  ...(range !== 50 ? { range } : {}),
+  ...(fill === 'gradient'
+    ? {
+        gradient: gradientStops(from, stops, end),
+        ...(jitter > 0 ? { jitter } : {}),
+      }
+    : {}),
+});
+
+/** A glow style's range, gradient and jitter as values (the keys' prefix `key`). */
+const glowExtraValues = (key: string, glow: GlowStyle) => {
+  const ends = glow.gradient ? stopsAsEnds(glow.gradient) : null;
+  return {
+    [`${key}Range`]: glow.range ?? 50,
+    [`${key}Fill`]: ends ? 'gradient' : 'color',
+    ...(ends
+      ? {
+          [`${key}Color`]: ends.from,
+          [`${key}ColorEnd`]: ends.to,
+          [`${key}Stops`]: ends.stops,
+        }
+      : {}),
+    [`${key}Jitter`]: glow.jitter ?? 0,
+  };
+};
+
 /** A layer's knockout, or null when it cuts nothing. */
 export function knockoutOf(values: Record<string, unknown>): Knockout | null {
   const knockout = values.styleKnockout;
@@ -771,6 +893,12 @@ export type GlowStyle = Pick<
   source?: 'edge' | 'center';
   /** Fading by distance from the edges, not blurred (Photoshop's Precise). */
   precise?: boolean;
+  /** 1–100, 50 when not given: the part of the glow its contour shapes (Photoshop's Range). */
+  range?: number;
+  /** Its colors out from the edge (0 at the edge) instead of `color`: Photoshop's glow gradient. */
+  gradient?: GradientStop[];
+  /** 0–100: the gradient's colors scattered pixel by pixel. */
+  jitter?: number;
 };
 
 export type StrokePosition = 'outside' | 'inside' | 'center';
@@ -865,6 +993,14 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       contour: v.styleGlowContour,
       ...noisy(v.styleGlowNoise),
       ...(v.styleGlowTechnique === 'precise' ? { precise: true } : {}),
+      ...glowExtras(
+        v.styleGlowFill,
+        v.styleGlowColor,
+        v.styleGlowColorEnd,
+        v.styleGlowStops,
+        v.styleGlowRange,
+        v.styleGlowJitter,
+      ),
     };
   }
   if (v.styleInnerShadow && v.styleInnerShadowOpacity > 0) {
@@ -891,6 +1027,14 @@ export function layerStyle(values: Record<string, unknown>): LayerStyle | null {
       source: v.styleInnerGlowSource === 'center' ? 'center' : 'edge',
       ...noisy(v.styleInnerGlowNoise),
       ...(v.styleInnerGlowTechnique === 'precise' ? { precise: true } : {}),
+      ...glowExtras(
+        v.styleInnerGlowFill,
+        v.styleInnerGlowColor,
+        v.styleInnerGlowColorEnd,
+        v.styleInnerGlowStops,
+        v.styleInnerGlowRange,
+        v.styleInnerGlowJitter,
+      ),
     };
   }
   if (v.styleStroke && v.styleStrokeOpacity > 0 && v.styleStrokeWidth > 0) {
@@ -1056,6 +1200,7 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleGlowContour: outerGlow.contour,
       styleGlowNoise: outerGlow.noise ?? 0,
       styleGlowTechnique: outerGlow.precise ? 'precise' : 'softer',
+      ...glowExtraValues('styleGlow', outerGlow),
     }),
     ...(innerShadow && {
       styleInnerShadow: true,
@@ -1080,6 +1225,7 @@ export function styleValues(style: LayerStyle): Record<string, unknown> {
       styleInnerGlowContour: innerGlow.contour,
       styleInnerGlowNoise: innerGlow.noise ?? 0,
       styleInnerGlowTechnique: innerGlow.precise ? 'precise' : 'softer',
+      ...glowExtraValues('styleInnerGlow', innerGlow),
     }),
     ...(stroke && {
       styleStroke: true,

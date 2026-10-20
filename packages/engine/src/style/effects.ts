@@ -86,12 +86,28 @@ function precise(
   return { ...alpha, data };
 }
 
-/** An outer glow around what `alpha` draws, through its contour. */
+/**
+ * A glow's fade with its Range (1–100, 50 leaves it): the part of the fade
+ * the contour shapes. Lower keeps it full further out and fades it late;
+ * higher spreads it, fainter.
+ */
+export function ranged(mask: Alpha, range = 50): Alpha {
+  if (range === 50) return mask;
+  const k = 50 / Math.max(1, Math.min(100, range));
+  const data = new Uint8ClampedArray(mask.data.length);
+  for (let p = 0; p < data.length; p++) data[p] = mask.data[p] * k;
+  return { ...mask, data };
+}
+
+/** An outer glow around what `alpha` draws, through its range and contour. */
 export const outerGlowMask = (alpha: Alpha, glow: GlowStyle, unit: number) =>
   contoured(
-    glow.precise
-      ? precise(alpha, glow, unit)
-      : cast(alpha, { size: glow.size, spread: glow.spread }, unit, 0),
+    ranged(
+      glow.precise
+        ? precise(alpha, glow, unit)
+        : cast(alpha, { size: glow.size, spread: glow.spread }, unit, 0),
+      glow.range,
+    ),
     glow.contour,
   );
 
@@ -121,7 +137,7 @@ export function innerGlowMask(
     ? precise(clear, glow, unit)
     : cast(clear, { size: glow.size, spread: glow.spread }, unit, 255);
   return contoured(
-    glow.source === 'center' ? invert(edge) : edge,
+    ranged(glow.source === 'center' ? invert(edge) : edge, glow.range),
     glow.contour,
   );
 }
@@ -148,6 +164,44 @@ export function speckled(
     }
   }
   return { ...mask, data };
+}
+
+/**
+ * A glow of `mask` in a gradient's colors (Photoshop's glow gradient): RGBA,
+ * each pixel the color of `ramp` (256 straight RGBA colors, the glow's edge
+ * first) as far along it as the glow has faded, its colors scattered by
+ * `jitter` 0–100 (by where it is in the picture, `x`, `y` its window's
+ * corner). The ramp's see-through end fades it; where the glow ends it
+ * ends, softly.
+ */
+export function glowPixels(
+  mask: Alpha,
+  ramp: Uint8ClampedArray,
+  jitter: number,
+  x: number,
+  y: number,
+): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(mask.data.length * 4);
+  const scatter = Math.min(100, Math.max(0, jitter)) / 100;
+  for (let row = 0; row < mask.height; row++) {
+    for (let column = 0; column < mask.width; column++) {
+      const p = row * mask.width + column;
+      const value = mask.data[p];
+      if (!value) continue;
+      let along = 1 - value / 255;
+      if (scatter) {
+        // Another hash than the noise's, so the two do not line up.
+        along += scatter * (dither(column + x, row + y + 0x5bd1) - 0.5);
+      }
+      const from = Math.round(Math.max(0, Math.min(1, along)) * 255) * 4;
+      const to = p * 4;
+      out[to] = ramp[from];
+      out[to + 1] = ramp[from + 1];
+      out[to + 2] = ramp[from + 2];
+      out[to + 3] = ramp[from + 3] * Math.min(1, value / 8);
+    }
+  }
+  return out;
 }
 
 /** A number in [0, 1) for a pixel, the same each time (an integer hash). */
@@ -196,7 +250,10 @@ export function styleReach(style: LayerStyle, unit: number): number {
   // A blur fades out over about 1.5 times its size (three box blurs).
   const reach = Math.max(
     dropShadow ? (dropShadow.size * 1.5 + dropShadow.distance) * unit : 0,
-    outerGlow ? outerGlow.size * 1.5 * unit : 0,
+    // A low Range keeps the far fade, which reaches further.
+    outerGlow
+      ? outerGlow.size * ((outerGlow.range ?? 50) < 50 ? 2 : 1.5) * unit
+      : 0,
     stroke && stroke.position !== 'inside' ? stroke.width * unit : 0,
     style.bevel && style.bevel.kind !== 'inner'
       ? (style.bevel.size + style.bevel.soften) * unit

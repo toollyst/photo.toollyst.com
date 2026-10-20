@@ -4,7 +4,7 @@ import { withStops } from '../layers/paint';
 import { createCanvas } from './canvas';
 
 /** The gradient's colors as 256 straight RGBA colors, start to end, as the canvas mixes them. */
-function rampOf(stops: readonly GradientStop[]): Uint8ClampedArray {
+export function rampOf(stops: readonly GradientStop[]): Uint8ClampedArray {
   const [, context] = createCanvas(256, 1);
   context.fillStyle = withStops(
     context.createLinearGradient(0.5, 0, 255.5, 0),

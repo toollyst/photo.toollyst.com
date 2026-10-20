@@ -1703,6 +1703,24 @@ export const engine: Messages = {
     '더 부드럽게는 매끈하게 흐려지고, 정확하게는 모서리까지 가장자리를 따라가 네온과 강한 빛에 맞습니다.',
   Softer: '더 부드럽게',
   Precise: '정확하게',
+  'Outer glow fill': '외부 광선 칠',
+  'Inner glow fill': '내부 광선 칠',
+  'One color, or a gradient from its color at the edge out to the end color.':
+    '한 가지 색, 또는 가장자리의 색에서 바깥으로 끝 색까지의 그라데이션입니다.',
+  'Outer glow end color': '외부 광선 끝 색',
+  'Inner glow end color': '내부 광선 끝 색',
+  'Outer glow gradient colors': '외부 광선 그라데이션 색',
+  'Inner glow gradient colors': '내부 광선 그라데이션 색',
+  'Colors between the glow’s color and its end color, each at its place out from the edge.':
+    '광선의 색과 끝 색 사이의 색이며, 가장자리에서 바깥으로 저마다의 자리에 있습니다.',
+  'Outer glow range': '외부 광선 범위',
+  'Inner glow range': '내부 광선 범위',
+  'Lower keeps the glow strong further out and fades it late; higher spreads the fade, softer and fainter.':
+    '낮추면 광선이 멀리까지 진하다가 늦게 사라지고, 높이면 넓게 흐려져 더 부드럽고 옅어집니다.',
+  'Outer glow jitter': '외부 광선 지터',
+  'Inner glow jitter': '내부 광선 지터',
+  'Scatters the gradient’s colors pixel by pixel.':
+    '그라데이션의 색을 픽셀마다 흩뜨립니다.',
   'Satin contour': '새틴 윤곽',
   'Stroke blend': '획 블렌드',
   'Stroke fill': '획 칠',
