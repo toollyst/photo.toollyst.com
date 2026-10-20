@@ -68,6 +68,9 @@ describe('Auto', () => {
     expect(Math.abs((lightKey(drawn.data) ?? 0) - AUTO_LIGHT)).toBeLessThan(
       0.3,
     );
+    // Gray, at the exposure Auto brought it to.
+    const [r, , b] = drawn.data.slice(36, 40);
+    expect(Math.abs(b - r)).toBeLessThan(3);
 
     // Measured with Auto's values at zero: the same again, nothing to do.
     const again = await autoSettingsFlow(done, ports);

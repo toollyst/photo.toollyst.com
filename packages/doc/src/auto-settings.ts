@@ -161,19 +161,16 @@ export async function autoSettingsFlow(
     );
     return pictureStats(data);
   };
-  let stats = await measure(values);
+  const stats = await measure(values);
   if (!stats) return { problem: 'nothing' };
-  if (parts.includes('white-balance')) {
-    Object.assign(values, autoWhiteBalance(stats));
-    if (parts.includes('tone')) stats = (await measure(values)) ?? stats;
-  }
+  let last = stats;
   if (parts.includes('tone')) {
     const tries: (ExposureTry & { stats: PictureStats })[] = [
       { exposure: 0, light: stats.light, stats },
     ];
     for (let retry = 0; retry < RETRIES; retry++) {
-      const last = tries[tries.length - 1];
-      if (Math.abs(AUTO_LIGHT - last.light) < MATCHED_STOPS * 2) break;
+      const latest = tries[tries.length - 1];
+      if (Math.abs(AUTO_LIGHT - latest.light) < MATCHED_STOPS * 2) break;
       const next = Math.max(
         -MOST_EXPOSURE,
         Math.min(MOST_EXPOSURE, nextExposure(tries, AUTO_LIGHT)),
@@ -187,6 +184,13 @@ export async function autoSettingsFlow(
       Math.abs(AUTO_LIGHT - b.light) < Math.abs(AUTO_LIGHT - a.light) ? b : a,
     );
     Object.assign(values, { exposure: best.exposure }, autoTone(best.stats));
+    last = best.stats;
+  }
+  // Last: Adjust moves red and blue after exposure and contrast, so the
+  // cast is read as they leave it.
+  if (parts.includes('white-balance')) {
+    const toned = parts.includes('tone') ? await measure(values) : last;
+    Object.assign(values, autoWhiteBalance(toned ?? last));
   }
   return {
     values,
