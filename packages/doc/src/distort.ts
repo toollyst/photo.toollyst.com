@@ -19,6 +19,7 @@ import { getTool } from '@photo/engine-tools';
 import { placedBox, placedOf } from './align';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
+import { placeBox } from './linked-mask';
 import { isStepLocked } from './read';
 import { placedBounds } from './transform';
 
@@ -34,22 +35,26 @@ export type FlipAxis = 'horizontal' | 'vertical';
 /** The liquify layer added by hand. */
 export const LIQUIFY_TOOL = 'layer:liquify';
 
-/** The steps given new boxes, as an edit; null when none changed. */
+/**
+ * The steps given new boxes (from where each was), as an edit, their
+ * masks over the whole picture going with them; null when none changed.
+ * A box grown to hold its bent picture (`from` null) moves no mask: the
+ * picture stays where it was. `size` is the frame in pixels, for masks of
+ * turned or slanted boxes.
+ */
 function writeBoxes(
   photo: PhotoDocument,
-  moved: Map<string, [path: string, box: Placement]>,
+  moved: Map<string, [path: string, from: Placement | null, to: Placement]>,
   label: string,
   key?: string,
+  size?: Size,
 ): Edit | null {
   if (!moved.size) return null;
   return {
     label,
     steps: photo.steps.map((step) => {
       const change = moved.get(step.id);
-      const tool = getTool(step.toolId);
-      return change && tool
-        ? { ...step, ...editRequest(tool, step, change[0], change[1]) }
-        : step;
+      return change ? placeBox(step, ...change, size) : step;
     }),
     selection: photo.selection,
     ...(key ? { key, live: true } : {}),
@@ -80,14 +85,16 @@ export function flipSteps(
     axis === 'horizontal'
       ? bounds.x + bounds.width / 2
       : bounds.y + bounds.height / 2;
-  const moved = new Map<string, [string, Placement]>();
+  const moved = new Map<string, [string, Placement, Placement]>();
   for (const { step, path, box } of items) {
-    moved.set(step.id, [path, flipPlacement(box, axis, about)]);
+    moved.set(step.id, [path, box, flipPlacement(box, axis, about)]);
   }
   return writeBoxes(
     photo,
     moved,
     axis === 'horizontal' ? 'Flip horizontal' : 'Flip vertical',
+    undefined,
+    size,
   );
 }
 
@@ -95,13 +102,15 @@ export function flipSteps(
  * Slants each item of `ids` about its own middle: `x` degrees leans its
  * verticals (positive to the right at the bottom), `y` its horizontals
  * (positive down at the right), −80 to 80. Left out, a slant stays as it is.
+ * `size` is the frame in pixels, for masks over the whole picture.
  */
 export function skewSteps(
   photo: PhotoDocument,
   ids: readonly string[],
   skew: { x?: number; y?: number },
+  size?: Size,
 ): Edit | null {
-  const moved = new Map<string, [string, Placement]>();
+  const moved = new Map<string, [string, Placement, Placement]>();
   for (const { step, path, box } of placedOf(photo, ids)) {
     const next: Placement = {
       ...box,
@@ -111,9 +120,9 @@ export function skewSteps(
     const kept = { ...next, ...placementExtras(next) };
     if (!kept.skewX) delete kept.skewX;
     if (!kept.skewY) delete kept.skewY;
-    if (!same(kept, box)) moved.set(step.id, [path, kept]);
+    if (!same(kept, box)) moved.set(step.id, [path, box, kept]);
   }
-  return writeBoxes(photo, moved, 'Skew');
+  return writeBoxes(photo, moved, 'Skew', undefined, size);
 }
 
 /** A step that draws a picture in a box: an image or Pixels layer. */
@@ -174,7 +183,7 @@ export function distortStep(
   if (!next || same(next, box)) return null;
   return writeBoxes(
     photo,
-    new Map([[step.id, [path, next]]]),
+    new Map([[step.id, [path, null, next]]]),
     points ? 'Distort' : 'Remove perspective',
     `distort:${step.id}`,
   );
@@ -200,7 +209,7 @@ export function warpStep(
   if (same(next, box)) return null;
   return writeBoxes(
     photo,
-    new Map([[step.id, [path, next]]]),
+    new Map([[step.id, [path, null, next]]]),
     mesh ? 'Warp' : 'Remove warp',
     `warp:${step.id}`,
   );

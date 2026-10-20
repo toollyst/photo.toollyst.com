@@ -1,5 +1,4 @@
 import {
-  editRequest,
   getLayerSpec,
   materialize,
   type Placement,
@@ -10,6 +9,7 @@ import { getTool } from '@photo/engine-tools';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import { drawnPlacement, type PictureAspect } from './layout';
+import { placeBox } from './linked-mask';
 import { inGroup, isStepLocked } from './read';
 
 /** Lining items up, as Illustrator's Align does. */
@@ -273,7 +273,8 @@ export function alignSteps(
               x: from.x + next.x - drawn.x,
               y: from.y + next.y - drawn.y,
             };
-      return { ...step, ...editRequest(tool, step, path, box) };
+      // Moved only: a mask over the whole picture goes with it.
+      return placeBox(step, path, from, box);
     }),
     selection: photo.selection,
     result: undefined,

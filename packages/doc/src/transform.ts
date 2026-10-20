@@ -1,17 +1,16 @@
 import {
   clampPlacement,
-  editRequest,
   isDistorted,
   type Placement,
   placementBounds,
   type Rect,
   type Size,
 } from '@photo/engine';
-import { getTool } from '@photo/engine-tools';
-
 import { placedOf } from './align';
 import type { PhotoDocument } from './document';
 import type { Edit } from './edit';
+import { placeBox, withMovedMasks } from './linked-mask';
+import { inGroup, isStepLocked } from './read';
 
 /**
  * Several boxes moved, scaled or turned as one, as a selection's bounding
@@ -115,6 +114,32 @@ export function transformBox(box: Placement, how: GroupTransform): Placement {
   });
 }
 
+/**
+ * Where a point of the picture (0–1) goes when a group goes from `from` to
+ * `to` and turns: what is on a layer moved whole, its masks with it.
+ */
+export function groupMove(
+  how: GroupTransform,
+): (x: number, y: number) => [number, number] {
+  const { from, to, rotation = 0, size = SQUARE } = how;
+  const sx = from.width > 0 ? to.width / from.width : 1;
+  const sy = from.height > 0 ? to.height / from.height : 1;
+  const turn = (rotation * Math.PI) / 180;
+  const mx = to.x + to.width / 2;
+  const my = to.y + to.height / 2;
+  return (px, py) => {
+    const x = to.x + (px - from.x) * sx;
+    const y = to.y + (py - from.y) * sy;
+    if (!rotation) return [x, y];
+    const dx = (x - mx) * size.width;
+    const dy = (y - my) * size.height;
+    return [
+      mx + (dx * Math.cos(turn) - dy * Math.sin(turn)) / size.width,
+      my + (dx * Math.sin(turn) + dy * Math.cos(turn)) / size.height,
+    ];
+  };
+}
+
 const near = (a: Placement, b: Placement) =>
   Math.abs(a.x - b.x) < 1e-9 &&
   Math.abs(a.y - b.y) < 1e-9 &&
@@ -125,8 +150,10 @@ const near = (a: Placement, b: Placement) =>
 /**
  * Moves, scales and turns the boxes of `ids` (steps, or groups standing for
  * the steps on them) together, as one edit: dragging several picked items,
- * or a whole layer, on the canvas. Text in a fixed spot has no box and
- * stays. Null when nothing moves.
+ * or a whole layer, on the canvas. Masks over the whole picture go with
+ * what they mask: each box's own, and a whole layer's (its own and its
+ * adjustments') with the layer. Text in a fixed spot has no box and stays.
+ * Null when nothing moves.
  */
 export function transformSteps(
   photo: PhotoDocument,
@@ -134,13 +161,19 @@ export function transformSteps(
   how: GroupTransform,
 ): Edit | null {
   const items = placedOf(photo, ids);
-  const moved = new Map<string, [path: string, box: Placement]>();
+  const moved = new Map<
+    string,
+    [path: string, from: Placement, to: Placement]
+  >();
   for (const { step, path, box } of items) {
     const next = transformBox(box, how);
-    if (!near(next, box)) moved.set(step.id, [path, next]);
+    if (!near(next, box)) moved.set(step.id, [path, box, next]);
   }
   if (!moved.size) return null;
-  const { from, to, rotation = 0 } = how;
+  const { from, to, rotation = 0, size } = how;
+  const placed = new Set(items.map(({ step }) => step.id));
+  const groups = ids.filter((id) => photo.groups[id]);
+  const whole = groupMove(how);
   const scaled =
     Math.abs(to.width - from.width) > 1e-9 ||
     Math.abs(to.height - from.height) > 1e-9;
@@ -148,10 +181,14 @@ export function transformSteps(
     label: rotation ? 'Rotate items' : scaled ? 'Scale items' : 'Move items',
     steps: photo.steps.map((step) => {
       const change = moved.get(step.id);
-      const tool = getTool(step.toolId);
-      return change && tool
-        ? { ...step, ...editRequest(tool, step, change[0], change[1]) }
-        : step;
+      if (change) return placeBox(step, ...change, size);
+      // On a layer moved whole, without a box of its own: the layer's own
+      // step, an adjustment on it.
+      const carried =
+        !placed.has(step.id) &&
+        groups.some((id) => inGroup(photo, step, id)) &&
+        !isStepLocked(photo, step);
+      return carried ? withMovedMasks(step, whole, size) : step;
     }),
     selection: photo.selection,
     key: `transform:${items.map(({ step }) => step.id).join(',')}`,

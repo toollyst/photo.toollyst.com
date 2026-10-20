@@ -1,17 +1,16 @@
 import {
   clampPlacement,
-  editRequest,
   flipPlacement,
   type Placement,
   type Size,
   seededRandom,
 } from '@photo/engine';
-import { getTool } from '@photo/engine-tools';
 
 import { placedBox, placedOf } from './align';
 import type { PhotoDocument } from './document';
 import { chained, type Edit } from './edit';
 import { duplicate } from './edits';
+import { placeBox } from './linked-mask';
 import { BOARD_TOOL } from './read';
 import {
   placedBounds,
@@ -120,20 +119,20 @@ export function transformEach(
 ): Edit | null {
   const items = placedOf(photo, ids);
   const random = how.random ? seededRandom(how.seed ?? 1) : null;
-  const moved = new Map<string, [path: string, box: Placement]>();
+  const moved = new Map<
+    string,
+    [path: string, from: Placement, to: Placement]
+  >();
   for (const { step, path, box } of items) {
     const next = transformOne(box, how, random ? random() : 1, size);
-    if (!same(next, box)) moved.set(step.id, [path, next]);
+    if (!same(next, box)) moved.set(step.id, [path, box, next]);
   }
   if (!moved.size) return null;
   return {
     label: 'Transform each',
     steps: photo.steps.map((step) => {
       const change = moved.get(step.id);
-      const tool = getTool(step.toolId);
-      return change && tool
-        ? { ...step, ...editRequest(tool, step, change[0], change[1]) }
-        : step;
+      return change ? placeBox(step, ...change, size) : step;
     }),
     selection: photo.selection,
     result: undefined,

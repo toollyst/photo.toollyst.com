@@ -1,8 +1,17 @@
-import { editRequest, type FormValues } from '@photo/engine';
+import {
+  editRequest,
+  type FormValues,
+  materialize,
+  type Placement,
+  type Size,
+  stableStringify,
+} from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
+import { placedBox } from './align';
 import type { PhotoDocument, Selection, Step, StepGroup } from './document';
 import { type Edit, landing, photoFields, toolName, toolStep } from './edit';
+import { placeBox } from './linked-mask';
 import {
   BOARD_TOOL,
   groupChain,
@@ -716,22 +725,60 @@ export function moveIntoBoard(
   };
 }
 
+/**
+ * `next`, the step with new values: when its box moved and its mask did
+ * not change, the mask over the whole picture goes with the box
+ * (`placeBox`), `frame` the picture in pixels.
+ */
+function boxValues(step: Step, next: Step, frame?: Size): Step {
+  const before = placedBox(step);
+  const after = placedBox(next);
+  if (!before || !after || before.path !== after.path) return next;
+  if (stableStringify(before.box) === stableStringify(after.box)) return next;
+  const tool = getTool(step.toolId);
+  const [was] = tool ? materialize(tool, step) : [];
+  const [now] = tool ? materialize(tool, next) : [];
+  const maskOf = (props: Record<string, unknown> | undefined) =>
+    stableStringify(
+      Object.fromEntries(
+        Object.entries(props ?? {}).filter(([key]) => key.startsWith('mask')),
+      ),
+    );
+  if (!was || !now || maskOf(was.props) !== maskOf(now.props)) return next;
+  return placeBox(next, after.path, before.box, after.box, frame);
+}
+
 /** Replaces a step's form values, as the tool form edits them. */
 export function updateStepValues(
   photo: PhotoDocument,
   stepId: string,
   values: FormValues,
+  frame?: Size,
 ): Edit | null {
   const step = photo.steps.find((s) => s.id === stepId);
   if (!step) return null;
+  const next = boxValues(step, { ...step, values }, frame);
   return {
     label: `${toolName(step.toolId)} settings`,
-    steps: photo.steps.map((s) => (s.id === stepId ? { ...s, values } : s)),
+    steps: photo.steps.map((s) => (s.id === stepId ? next : s)),
     selection: photo.selection,
     key: `values:${stepId}`,
     live: true,
     result: undefined,
   };
+}
+
+/**
+ * A prop of the step set: its box moved takes the layer's mask over the
+ * whole picture with it (`placeBox`), `frame` the picture in pixels.
+ */
+function setProp(step: Step, path: string, value: unknown, frame?: Size) {
+  const tool = getTool(step.toolId);
+  if (!tool) return step;
+  const placed = placedBox(step);
+  return placed?.path === path
+    ? placeBox(step, path, placed.box, value as Placement, frame)
+    : { ...step, ...editRequest(tool, step, path, value) };
 }
 
 /**
@@ -744,7 +791,7 @@ export function editStepProp(
   stepId: string,
   path: string,
   value: unknown,
-  options: { separate?: boolean } = {},
+  options: { separate?: boolean; frame?: Size } = {},
 ): Edit | null {
   const step = photo.steps.find((s) => s.id === stepId);
   const tool = step ? getTool(step.toolId) : undefined;
@@ -752,7 +799,7 @@ export function editStepProp(
   return {
     label: `${tool.name} settings`,
     steps: photo.steps.map((s) =>
-      s.id === stepId ? { ...s, ...editRequest(tool, s, path, value) } : s,
+      s.id === stepId ? setProp(s, path, value, options.frame) : s,
     ),
     selection: photo.selection,
     key: options.separate ? undefined : `prop:${stepId}:${path}`,
@@ -826,6 +873,7 @@ export function editStepProps(
   photo: PhotoDocument,
   stepId: string,
   edits: [path: string, value: unknown][],
+  frame?: Size,
 ): Edit | null {
   const step = photo.steps.find((s) => s.id === stepId);
   const tool = step ? getTool(step.toolId) : undefined;
@@ -834,9 +882,17 @@ export function editStepProps(
     label: `${tool.name} settings`,
     steps: photo.steps.map((s) => {
       if (s.id !== stepId) return s;
+      // A mask set in the same edit is where it is meant to be.
+      const masked = new Set(
+        edits
+          .filter(([path]) => /^[^.]+\.mask/.test(path))
+          .map(([path]) => path.split('.')[0]),
+      );
       let next = s;
       for (const [path, value] of edits) {
-        next = { ...next, ...editRequest(tool, next, path, value) };
+        next = masked.has(path.split('.')[0])
+          ? { ...next, ...editRequest(tool, next, path, value) }
+          : setProp(next, path, value, frame);
       }
       return next;
     }),
