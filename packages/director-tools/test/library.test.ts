@@ -500,6 +500,44 @@ describe('syncing settings', () => {
     ).toBeGreaterThan(1);
   });
 
+  test('Auto sets each photo’s own tone from its own picture, one photo alone too', async () => {
+    const window = createMemoryWindow(['a.jpg', 'b.jpg']);
+    window.canvases.set('a.jpg', { width: 400, height: 300, color: '#303030' });
+    window.canvases.set('b.jpg', { width: 400, height: 300, color: '#d0d0d0' });
+    const { call } = await connect(window);
+    const one = await call('copy_to_all_photos', {
+      photoId: 'a.jpg',
+      action: 'auto',
+    });
+    const [dark] = one.data.photos as unknown as {
+      photoId: string;
+      set: Record<string, number>;
+      proposed: boolean;
+    }[];
+    expect(dark).toMatchObject({ photoId: 'a.jpg', proposed: true });
+    expect(dark.set.exposure).toBeGreaterThan(0);
+    expect(toolsOf(window, 'a.jpg')).toEqual(['layer:adjust', 'layer:tone']);
+
+    const both = await call('copy_to_all_photos', {
+      photoId: 'a.jpg',
+      to: ['a.jpg', 'b.jpg'],
+      only: ['tone'],
+      action: 'auto',
+    });
+    const photos = both.data.photos as unknown as {
+      set: Record<string, number>;
+    }[];
+    // Each measured on its own: the bright one darker.
+    expect(photos[1].set.exposure).toBeLessThan(0);
+    expect(photos[1].set.temperature).toBeUndefined();
+    const refused = await call('copy_to_all_photos', {
+      photoId: 'a.jpg',
+      only: ['crop'],
+      action: 'auto',
+    });
+    expect(refused.text).toContain('white-balance and tone');
+  });
+
   test('turns auto sync on and off; on takes permission to change photos', async () => {
     const window = createMemoryWindow(['a.jpg', 'b.jpg']);
     const proposing = await connect(window);

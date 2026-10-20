@@ -38,7 +38,13 @@ import type {
   WorkSyncing,
 } from './deps';
 import { editHelpers } from './hand-over';
-import { matchExposures, SYNC_ACTIONS, startAutoSync, takenOf } from './sync';
+import {
+  autoSettings,
+  matchExposures,
+  SYNC_ACTIONS,
+  startAutoSync,
+  takenOf,
+} from './sync';
 import { find, otherPhotos, PhotoId, photoOf } from './target';
 import { checked, checkedProps, toolOf, Values } from './values';
 
@@ -284,7 +290,7 @@ export function changeTools(
       name: 'copy_to_all_photos',
       title: 'Sync to photos',
       description:
-        'Puts a copy of every step of one photo on each of the other open photos (or those in `to`), in place of what they had, as "Use these layers on all photos" does. With `only`, syncs just those parts of its settings, as Lightroom’s Sync Settings: say white-balance and tone, never the crop; each part is set as the photo has it (reset where it has none), the rest kept; `to` may then name works in Recent that aren’t open (list_recent’s workId), changed at once without opening them (no undo; needs permission to make changes). Steps that bring in other photos (a collage, a PDF’s pages) and a face’s points are not copied. Each photo gets it as its own change (one undo). `action` match_exposures instead sets their exposure (Adjust’s) so each comes out as bright as this photo, measured on the pictures, as Lightroom’s Match Total Exposures; auto_sync_on turns on Auto Sync (needs permission to make changes): until auto_sync_off, each change to this photo’s own settings (not its layers; `only` those parts) is made on them too.',
+        'Puts a copy of every step of one photo on each of the other open photos (or those in `to`), in place of what they had, as "Use these layers on all photos" does. With `only`, syncs just those parts of its settings, as Lightroom’s Sync Settings: say white-balance and tone, never the crop; each part is set as the photo has it (reset where it has none), the rest kept; `to` may then name works in Recent that aren’t open (list_recent’s workId), changed at once without opening them (no undo; needs permission to make changes). Steps that bring in other photos (a collage, a PDF’s pages) and a face’s points are not copied. Each photo gets it as its own change (one undo). `action` match_exposures instead sets their exposure (Adjust’s) so each comes out as bright as this photo, measured on the pictures, as Lightroom’s Match Total Exposures; auto sets white balance and tone (`only` those) from what each photo shows (this one, or those in `to`, each measured on its own), as Lightroom’s Auto; auto_sync_on turns on Auto Sync (needs permission to make changes): until auto_sync_off, each change to this photo’s own settings (not its layers; `only` those parts) is made on them too.',
       scope: 'propose',
       readOnly: false,
       destructive: true,
@@ -327,6 +333,17 @@ export function changeTools(
           return jsonResult({ autoSync: null });
         }
         const { photo, others } = photoOf(deps, context, photoId);
+        if (action === 'auto') {
+          return jsonResult({
+            photos: await autoSettings(
+              deps,
+              edit,
+              context,
+              to ? [...new Set(to)] : [photo.id],
+              only,
+            ),
+          });
+        }
         // Settings synced into works in Recent that aren't open.
         const kept =
           only && to && (action ?? 'copy') === 'copy'

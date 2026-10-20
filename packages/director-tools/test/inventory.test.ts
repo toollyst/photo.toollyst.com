@@ -167,6 +167,11 @@ const CAPABILITIES: {
     names: ['action', '"match_exposures"'],
   },
   {
+    what: 'Lightroom’s Auto white balance and tone, each photo measured',
+    tool: 'copy_to_all_photos',
+    names: ['"auto"'],
+  },
+  {
     what: 'auto sync a photo’s changes onto others, as Lightroom does',
     tool: 'copy_to_all_photos',
     names: ['"auto_sync_on"', '"auto_sync_off"', '"profile"'],

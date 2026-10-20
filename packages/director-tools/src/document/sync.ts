@@ -6,7 +6,10 @@
 
 import type { JsonObject, ToolContext, ToolResult } from '@photo/director-mcp';
 import {
+  AUTO_PARTS,
+  type AutoPart,
   type AutoSync,
+  autoSettingsFlow,
   isFlowProblem,
   matchExposureFlow,
   photoLight,
@@ -21,6 +24,7 @@ import { photoOf } from './target';
 export const SYNC_ACTIONS = [
   'copy',
   'match_exposures',
+  'auto',
   'auto_sync_on',
   'auto_sync_off',
 ] as const;
@@ -73,6 +77,43 @@ export async function matchExposures(
       was: from,
       // Stops it is still off: Adjust's range ran out.
       ...(off ? { off } : {}),
+      ...takenOf(await edit(context, id, ready.make)),
+    });
+  }
+  return results;
+}
+
+/**
+ * Lightroom's Auto on each of `photoIds`, measured on its own picture:
+ * white balance and tone (`only` those of them) on its own Adjust and
+ * Tone, each its own change. What each got.
+ */
+export async function autoSettings(
+  deps: Editing & WindowPorts,
+  edit: HandOver,
+  context: ToolContext,
+  photoIds: string[],
+  only: readonly SyncPart[] | null,
+): Promise<JsonObject[]> {
+  const parts = only?.filter((part): part is AutoPart =>
+    (AUTO_PARTS as readonly string[]).includes(part),
+  );
+  if (only && !parts?.length) {
+    throw new Error('Auto sets white-balance and tone: say one of them.');
+  }
+  const results: JsonObject[] = [];
+  for (const id of photoIds) {
+    const ready = await autoSettingsFlow(
+      photoOf(deps, context, id).photo.document,
+      deps.ports(context, id),
+      parts,
+    );
+    if (isFlowProblem(ready)) {
+      throw new Error(`Photo ${id} shows nothing to measure.`);
+    }
+    results.push({
+      photoId: id,
+      set: ready.values,
       ...takenOf(await edit(context, id, ready.make)),
     });
   }
