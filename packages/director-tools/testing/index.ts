@@ -202,6 +202,8 @@ export type MemoryWindow = DocumentDeps &
     /** Every trace asked for, in order; each gives TRACED_SVG. */
     traced: { photoId: string; job: TraceJob; settings: TraceSettings }[];
     activeId: string | null;
+    /** The steps picked together on a photo, as `select` with `same` picks them. */
+    picked: Map<string, string[]>;
     renamed: Record<string, string>;
     /** Steps that failed to draw on each photo, by id, and why. */
     errors: Map<string, Record<string, string>>;
@@ -314,6 +316,7 @@ export function createMemoryWindow(
       );
     },
     activeId: names[0] ?? null,
+    picked: new Map(),
     renamed: {},
     info: new Map(),
     files: new Map(),
@@ -559,10 +562,11 @@ export function createMemoryWindow(
     show(_context, target) {
       window.activeId = target.kind === 'photo' ? target.photoId : null;
     },
-    select(_context, photoId, selection) {
+    select(_context, photoId, selection, picked) {
       const now = committed.get(photoId) ?? EMPTY;
       committed.set(photoId, { ...now, selection });
       window.activeId = photoId;
+      if (picked) window.picked.set(photoId, picked);
     },
     close(_context, photoId) {
       open.splice(open.indexOf(photoId), 1);

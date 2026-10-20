@@ -398,6 +398,11 @@ const CAPABILITIES: {
     names: ['source', 'onto', 'blend', 'opacity', 'into'],
   },
   {
+    what: 'Select › Same, and Global Edit: pick everything alike',
+    tool: 'select',
+    names: ['same', '"fill"', '"shape"', '"font"'],
+  },
+  {
     what: 'shape builder: merge and erase regions of overlapping shapes',
     tool: 'shape_builder',
     names: ['ids', 'merge', 'erase', 'knife', 'intertwine'],

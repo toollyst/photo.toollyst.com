@@ -10,7 +10,7 @@ import {
   type ToolContext,
   tool,
 } from '@photo/director-mcp';
-import type { Selection } from '@photo/doc';
+import { SAME_BY, type Selection, sameAs } from '@photo/doc';
 import { z } from 'zod';
 
 import type { PhotoAccess } from '../document/deps';
@@ -30,8 +30,16 @@ export type ShowTarget = { kind: 'home' } | { kind: 'photo'; photoId: string };
 export type WorkspaceDeps = PhotoAccess & {
   workspace(context: ToolContext): WorkspaceView;
   show(context: ToolContext, target: ShowTarget): void;
-  /** Selects in a photo, and shows that photo with the layer's settings. */
-  select(context: ToolContext, photoId: string, selection: Selection): void;
+  /**
+   * Selects in a photo, and shows that photo with the layer's settings;
+   * `picked` steps are picked together with it, as ⇧-clicks pick them.
+   */
+  select(
+    context: ToolContext,
+    photoId: string,
+    selection: Selection,
+    picked?: string[],
+  ): void;
   /** Closes a photo with its layers. */
   close(context: ToolContext, photoId: string): void;
   /**
@@ -99,7 +107,7 @@ export function createWorkspaceProvider(deps: WorkspaceDeps): Provider {
       name: 'select',
       title: 'Select a layer',
       description:
-        'Selects a step or a group in a photo, as clicking it in the layer stack does, and shows that photo with that layer’s settings. "output" selects the export settings, "source" the photo itself (Background). Nothing in the photo changes.',
+        'Selects a step or a group in a photo, as clicking it in the layer stack does, and shows that photo with that layer’s settings. "output" selects the export settings, "source" the photo itself (Background). `same` also picks every shown, unlocked thing like the step in that way (Illustrator’s Select › Same; "shape" is Global Edit: the same shape at any size) and returns their ids. Nothing in the photo changes.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -111,9 +119,14 @@ export function createWorkspaceProvider(deps: WorkspaceDeps): Provider {
             .describe(
               'stepId or groupId from get_photo, or "output" or "source".',
             ),
+          same: z
+            .enum(SAME_BY)
+            .nullable()
+            .optional()
+            .describe('Pick the things like this step by this too.'),
         })
         .describe('What to select.'),
-      run: async ({ photoId, id }, context) => {
+      run: async ({ photoId, id, same }, context) => {
         const { photo } = photoOf(deps, context, photoId);
         const { document } = photo;
         const selection: Selection =
@@ -128,6 +141,16 @@ export function createWorkspaceProvider(deps: WorkspaceDeps): Provider {
                       `The photo has no step or group ${id}. get_photo shows them.`,
                     );
                   })();
+        if (same) {
+          const picked = sameAs(document, id, same);
+          if (!picked.length) {
+            throw new Error(
+              `${id} has no ${same} to be alike in (a step, not a layer: get_photo ids).`,
+            );
+          }
+          deps.select(context, photo.id, selection, picked);
+          return jsonResult({ photoId: photo.id, selected: id, picked });
+        }
         deps.select(context, photo.id, selection);
         return jsonResult({ photoId: photo.id, selected: id });
       },

@@ -1,5 +1,5 @@
 import type { WorkspaceDeps } from '@photo/director-tools';
-import { usePhotoStore } from '@photo/editor';
+import { usePhotoStore, usePicked } from '@photo/editor';
 import { windowCapture } from '@photo/editor/platform';
 
 import { base64OfBytes } from '../lib/render';
@@ -26,9 +26,10 @@ export function workspaceDeps(photos: WorkspaceDeps['photos']): WorkspaceDeps {
       if (target.kind === 'photo') store.openPhoto(target.photoId);
       else store.showStart();
     },
-    select(_context, photoId, selection) {
+    select(_context, photoId, selection, picked) {
       const store = usePhotoStore.getState();
       store.select(photoId, selection);
+      if (picked) usePicked.getState().pick(photoId, picked);
       store.openPhoto(photoId);
     },
     close(_context, photoId) {
