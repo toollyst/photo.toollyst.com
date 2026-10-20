@@ -54,7 +54,7 @@ export function distortTools(deps: Editing): Tool[] {
       name: 'reshape',
       title: 'Flip, skew, perspective or warp',
       description:
-        'Mirrors or slants boxed items, or bends one image or Pixels layer (perspective, warp), or puts items on the perspective grid (`plane`; guides sets the grid). Null parts stay; one undo. Units: 0–1 of the photo.',
+        'Mirrors or slants boxed items, or bends one image, Pixels layer or whole layer (perspective, warp; a layer bends as a smart object), or puts items on the perspective grid (`plane`; guides sets the grid). Null parts stay; one undo. Units: 0–1 of the photo.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -137,7 +137,7 @@ export function distortTools(deps: Editing): Tool[] {
           const [id] = ids;
           if (ids.length !== 1 || !isBendable(document, id)) {
             throw new Error(
-              'Perspective and warp bend one image or Pixels layer: give its stepId alone.',
+              'Perspective and warp bend one image, Pixels layer or layer: give its id alone.',
             );
           }
           return id;

@@ -814,7 +814,7 @@ describe('reshape and liquify', () => {
       plane: null,
     });
     expect(refused.result.isError).toBe(true);
-    expect(refused.text).toContain('image or Pixels');
+    expect(refused.text).toContain('Pixels layer or layer');
 
     const image = (
       await call('add_layer', {

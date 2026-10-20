@@ -340,6 +340,28 @@ test.describe('perspective and warp', () => {
     expect(off).toMatchObject({ did: 'Remove perspective' });
   });
 
+  test('draws a whole layer into four corners, as a smart object', async ({
+    page,
+  }) => {
+    await canvases(page);
+    // Red over the whole layer, so the layer's picture is what shows.
+    const { layerId } = await rect(page, box(0, 0, 1, 1));
+    const bent = await reshape(page, {
+      ids: [layerId],
+      corners: [0.45, 0.1, 0.55, 0.1, 0.9, 0.9, 0.1, 0.9],
+    });
+    expect(bent).toMatchObject({ changed: true, did: 'Distort' });
+    // The layer's whole picture, a trapezoid now.
+    const [topSide, topMiddle, bottomSide] = await colorsAt(page, [
+      [0.3, 0.15],
+      [0.5, 0.15],
+      [0.2, 0.85],
+    ]);
+    expect(near(topSide, WHITE)).toBe(true);
+    expect(near(topMiddle, RED)).toBe(true);
+    expect(near(bottomSide, RED)).toBe(true);
+  });
+
   test('bends a picture with a ready-made warp', async ({ page }) => {
     const { red } = await canvases(page);
     const image = (

@@ -150,6 +150,27 @@ describe('distortStep and warpStep', () => {
     expect(boxOf(plain, id).corners).toBeUndefined();
   });
 
+  it('bend a whole layer as a smart object, named by its id', () => {
+    const photo = placed(EMPTY, 'layer:shape', box(0.1));
+    const layer = photo.steps.find((step) => step.toolId === 'layer:shape')
+      ?.groupId as string;
+    const board = idOf(photo, 'layer:board');
+    expect(isBendable(photo, layer)).toBe(true);
+    const points = [0.1, 0, 0.8, 0.1, 1, 1, -0.2, 0.9];
+    const placementOf = (document: PhotoDocument) =>
+      document.steps.find((step) => step.id === board)?.values
+        .placement as Placement;
+    const bent = after(photo, distortStep(photo, layer, points, FRAME));
+    cornersOnImage(placementOf(bent), FRAME).forEach((n, i) => {
+      expect(n).toBeCloseTo(points[i], 4);
+    });
+    const waved = after(
+      photo,
+      warpStep(photo, board, warpStyle('wave', 40), FRAME),
+    );
+    expect(placementOf(waved).warp).toBeTruthy();
+  });
+
   it('starts an image kept whole from the box of what shows', () => {
     const photo = placed(EMPTY, 'layer:image', box(0.2, 0.2, 0.4));
     const id = idOf(photo, 'layer:image');

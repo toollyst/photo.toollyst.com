@@ -20,7 +20,7 @@ import { placedBox, placedOf } from './align';
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
 import { placeBox } from './linked-mask';
-import { isStepLocked } from './read';
+import { BOARD_TOOL, isStepLocked } from './read';
 import { placedBounds } from './transform';
 
 /*
@@ -125,13 +125,26 @@ export function skewSteps(
   return writeBoxes(photo, moved, 'Skew', undefined, size);
 }
 
-/** A step that draws a picture in a box: an image or Pixels layer. */
+/**
+ * A step that draws a picture in a box: an image or Pixels layer, or a
+ * layer (named by its id or its board step's) bent as one picture, as
+ * Photoshop bends a smart object.
+ */
 function pictureOf(photo: PhotoDocument, stepId: string) {
-  const step = photo.steps.find((each) => each.id === stepId);
+  const step =
+    photo.steps.find((each) => each.id === stepId) ??
+    photo.steps.find(
+      (each) => each.groupId === stepId && each.toolId === BOARD_TOOL,
+    );
   if (!step || isStepLocked(photo, step)) return null;
   const tool = getTool(step.toolId);
   const [first] = tool ? materialize(tool, step) : [];
-  if (!first || !layerIs(first.kind, 'picture')) return null;
+  if (!first) return null;
+  if (step.toolId === BOARD_TOOL) {
+    const box = first.props.placement as Placement;
+    return { step, first, path: `${first.id}.placement`, box };
+  }
+  if (!layerIs(first.kind, 'picture')) return null;
   const placed = placedBox(step);
   return placed ? { step, first, ...placed } : null;
 }
