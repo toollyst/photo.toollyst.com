@@ -9,12 +9,22 @@
 export type PdfImage = { jpeg: Uint8Array; width: number; height: number };
 
 /**
- * What makes a file PDF/X-4 (ISO 15930-7), the press-ready PDF: the press
- * it was made for (its ICC profile, the output intent), every color in one
- * ICC space (sRGB's profile) rather than the device's, and its name,
- * dates and id in the Info dictionary and XMP as the standard asks.
+ * What makes a file PDF/X, the press-ready PDF: the press it was made for
+ * (its ICC profile, the output intent), its name, dates and id in the Info
+ * dictionary and XMP as the standard asks, and where the page is trimmed.
+ * PDF/X-4 (ISO 15930-7) keeps every color in one ICC space (sRGB's
+ * profile) and live transparency; PDF/X-1a:2003 (ISO 15930-4) has only the
+ * press's CMYK, nothing see-through (its writer: `writeCmykPdf`).
  */
 export type PdfX = {
+  /** Which PDF/X: X-4 when none. */
+  version?: 'X-4' | 'X-1a';
+  /**
+   * Bleed: how far the picture goes past where the page is cut, in the
+   * picture's pixels each side (the canvas holds it): the trim box is that
+   * far in, the bleed box the whole page.
+   */
+  bleed?: number;
   /** The press's ICC profile. */
   press: Uint8Array;
   /** Its channels: 4 a CMYK press, 3 an RGB printer. */
@@ -80,6 +90,10 @@ function dates(made: number) {
 }
 
 /** The XMP packet PDF/X-4 asks for: format, title, dates, ids, its version. */
+/** The version a PDF/X file names itself by. */
+const versionOf = (pdfx: PdfX) =>
+  pdfx.version === 'X-1a' ? 'PDF/X-1a:2003' : 'PDF/X-4';
+
 function pdfxXmp(pdfx: PdfX) {
   const { iso } = dates(pdfx.made);
   const id = pdfx.id.toLowerCase();
@@ -93,7 +107,7 @@ function pdfxXmp(pdfx: PdfX) {
 <xmp:CreatorTool>${PRODUCER}</xmp:CreatorTool>
 <xmpMM:DocumentID>${uuid}</xmpMM:DocumentID><xmpMM:InstanceID>${uuid}</xmpMM:InstanceID><xmpMM:VersionID>1</xmpMM:VersionID><xmpMM:RenditionClass>default</xmpMM:RenditionClass>
 <pdf:Producer>${PRODUCER}</pdf:Producer><pdf:Trapped>False</pdf:Trapped>
-<pdfxid:GTS_PDFXVersion>PDF/X-4</pdfxid:GTS_PDFXVersion>
+<pdfxid:GTS_PDFXVersion>${versionOf(pdfx)}</pdfxid:GTS_PDFXVersion>
 </rdf:Description></rdf:RDF></x:xmpmeta>
 <?xpacket end="w"?>`;
 }
@@ -121,15 +135,29 @@ export class PdfFile {
     return `[/ICCBased ${this.rgbProfile} 0 R]`;
   }
 
-  /** What a page adds for PDF/X: its trim box, the same as its media box. */
-  pageBoxes(width: string, height: string): string {
-    return this.pdfx ? ` /TrimBox [0 0 ${width} ${height}]` : '';
+  /**
+   * What a page `width` × `height` points, `scale` points a pixel, adds for
+   * PDF/X: its trim box (the bleed in from its edges) and, with a bleed,
+   * its bleed box (the whole page).
+   */
+  pageBoxes(width: number, height: number, scale: number): string {
+    if (!this.pdfx) return '';
+    const n = (value: number) => pdfNumber(value);
+    const bleed = Math.max(
+      0,
+      Math.min((this.pdfx.bleed ?? 0) * scale, width * 0.49, height * 0.49),
+    );
+    if (!bleed) return ` /TrimBox [0 0 ${n(width)} ${n(height)}]`;
+    return ` /TrimBox [${n(bleed)} ${n(bleed)} ${n(width - bleed)} ${n(height - bleed)}] /BleedBox [0 0 ${n(width)} ${n(height)}]`;
   }
 
   /** What the catalog adds for PDF/X: the output intent and the XMP. */
   catalogEntries(): string {
     const pdfx = this.pdfx;
     if (!pdfx) return '';
+    if (pdfx.version === 'X-1a' && pdfx.channels !== 4) {
+      throw new Error('PDF/X-1a is for a CMYK press.');
+    }
     const profile = this.add(
       `/N ${pdfx.channels} /Alternate /Device${pdfx.channels === 4 ? 'CMYK' : 'RGB'}`,
       pdfx.press,
@@ -192,11 +220,15 @@ export class PdfFile {
     const pdfx = this.pdfx;
     const info = pdfx
       ? this.add(
-          `/Title ${pdfText(pdfx.title)} /Creator (${PRODUCER}) /Producer (${PRODUCER}) /CreationDate (${dates(pdfx.made).info}) /ModDate (${dates(pdfx.made).info}) /Trapped /False /GTS_PDFXVersion (PDF/X-4)`,
+          `/Title ${pdfText(pdfx.title)} /Creator (${PRODUCER}) /Producer (${PRODUCER}) /CreationDate (${dates(pdfx.made).info}) /ModDate (${dates(pdfx.made).info}) /Trapped /False /GTS_PDFXVersion (${versionOf(pdfx)})`,
         )
       : 0;
     // Header, with a binary comment so tools treat the file as binary.
-    push(encoder.encode(`%PDF-${pdfx ? '1.6' : '1.4'}\n%âãÏÓ\n`));
+    push(
+      encoder.encode(
+        `%PDF-${pdfx && pdfx.version !== 'X-1a' ? '1.6' : '1.4'}\n%âãÏÓ\n`,
+      ),
+    );
     for (let id = 1; id <= this.count; id++) {
       const object = this.objects[id];
       if (!object) throw new Error(`PDF object ${id} was never written.`);
@@ -285,7 +317,7 @@ export type PdfImageData = {
   width: number;
   height: number;
   filter: 'DCTDecode' | 'FlateDecode';
-  colorSpace: 'DeviceRGB' | 'DeviceGray';
+  colorSpace: 'DeviceRGB' | 'DeviceGray' | 'DeviceCMYK';
   bytes: Uint8Array;
   /** An image (DeviceGray) of its alpha. */
   smask?: number;
@@ -294,7 +326,7 @@ export type PdfImageData = {
 /** Writes an image XObject; its number. */
 export const pdfImage = (file: PdfFile, image: PdfImageData) =>
   file.add(
-    `/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace ${image.colorSpace === 'DeviceRGB' ? file.rgbSpace() : '/DeviceGray'} /BitsPerComponent 8 /Filter /${image.filter}${image.smask ? ` /SMask ${image.smask} 0 R` : ''}`,
+    `/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace ${image.colorSpace === 'DeviceRGB' ? file.rgbSpace() : `/${image.colorSpace}`} /BitsPerComponent 8 /Filter /${image.filter}${image.smask ? ` /SMask ${image.smask} 0 R` : ''}`,
     image.bytes,
   );
 
@@ -330,6 +362,51 @@ export function pdfCatalog(file: PdfFile, pagesId: number, pages: number[]) {
   return file.add(
     `/Type /Catalog /Pages ${pagesId} 0 R${file.catalogEntries()}`,
   );
+}
+
+/** Bytes compressed as PDF's FlateDecode reads them (zlib). */
+export async function pdfDeflate(bytes: Uint8Array): Promise<Uint8Array> {
+  const stream = new Blob([bytes as BlobPart])
+    .stream()
+    .pipeThrough(new CompressionStream('deflate'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/**
+ * A press-ready PDF/X-1a:2003 of a picture separated for its press (CMYK
+ * ink, 4 bytes a pixel, nothing see-through: flatten it first), as
+ * Photoshop saves one: a page `ppi` pixels to the inch (as far as PDF's
+ * largest page lets it), the picture its one lossless DeviceCMYK image.
+ */
+export async function writeCmykPdf(
+  image: { ink: Uint8Array; width: number; height: number },
+  ppi: number,
+  pdfx: PdfX,
+): Promise<Blob> {
+  const file = new PdfFile({ ...pdfx, version: 'X-1a' });
+  const n = (value: number) => pdfNumber(value);
+  const scale = Math.min(
+    72 / (ppi > 0 ? ppi : 72),
+    MAX_SIDE / Math.max(image.width, image.height, 1),
+  );
+  const width = image.width * scale;
+  const height = image.height * scale;
+  const imageId = pdfImage(file, {
+    width: image.width,
+    height: image.height,
+    filter: 'FlateDecode',
+    colorSpace: 'DeviceCMYK',
+    bytes: await pdfDeflate(image.ink),
+  });
+  const content = file.add(
+    '',
+    PdfFile.content(`q ${n(width)} 0 0 ${n(height)} 0 0 cm /Im Do Q`),
+  );
+  const pagesId = file.reserve();
+  const page = file.add(
+    `/Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(width)} ${n(height)}]${file.pageBoxes(width, height, scale)} /Resources << /XObject << /Im ${imageId} 0 R >> >> /Contents ${content} 0 R`,
+  );
+  return file.blob(pdfCatalog(file, pagesId, [page]));
 }
 
 /** One JPEG per page, placed as is (DCTDecode), so nothing is re-compressed. */

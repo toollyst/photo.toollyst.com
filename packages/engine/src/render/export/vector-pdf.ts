@@ -2,7 +2,12 @@ import { PdfVectors, pdfRgb, pdfWrites } from '../../pdf/vectors';
 import { cutToDrawn } from '../drawn';
 import type { PhotoState } from '../state';
 import { basePicture } from './base-picture';
-import { type PdfX, pdfImage, rgbaPlanes } from './pdf-file';
+import {
+  pdfDeflate as deflate,
+  type PdfX,
+  pdfImage,
+  rgbaPlanes,
+} from './pdf-file';
 import { type VectorWriter, writeVectorFile } from './vector-file';
 
 /*
@@ -13,14 +18,6 @@ import { type VectorWriter, writeVectorFile } from './vector-file';
  * as vectors (cut to where they draw, lossless with their alpha), and the
  * vectors.
  */
-
-/** Bytes compressed as PDF's FlateDecode reads them (zlib). */
-async function deflate(bytes: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([bytes as BlobPart])
-    .stream()
-    .pipeThrough(new CompressionStream('deflate'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
-}
 
 /** Pixels as a lossless image XObject, with its alpha when any shows through. */
 async function losslessImage(vectors: PdfVectors, data: ImageData) {

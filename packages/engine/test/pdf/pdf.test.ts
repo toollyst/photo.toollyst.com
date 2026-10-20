@@ -8,6 +8,7 @@ import {
   pdfImage,
   pdfText,
   rgbaPlanes,
+  writeCmykPdf,
   writePdf,
 } from '../../src/render/export/pdf-file';
 import {
@@ -652,6 +653,61 @@ describe('pdf file', () => {
     expect(text).toMatch(/\/Title <FEFF[0-9A-F]+>/);
     expect(text).toMatch(/\/ID \[<([0-9A-F]{32})> <\1>\]/);
     expect(text).toMatch(/\/Info \d+ 0 R/);
+  });
+
+  it('trims a PDF/X page its bleed in from its edges', async () => {
+    const vectors = new PdfVectors(
+      pdfxFor({}, 'Card', Date.UTC(2026, 9, 20), { bleed: 20 }),
+    );
+    const blob = vectors.page(IMAGE, [vectors.color(IMAGE, '1 1 1', 1)]);
+    const { text } = await objects(blob);
+    // 20 px at 0.75 points a pixel.
+    expect(text).toContain('/TrimBox [15 15 135 60] /BleedBox [0 0 150 75]');
+  });
+
+  it('writes PDF/X-1a of a separated picture: CMYK only, nothing see-through, at its ppi', async () => {
+    const press = cmykProfile();
+    const ink = new Uint8Array(10 * 8 * 4).fill(64);
+    const blob = await writeCmykPdf(
+      { ink, width: 10, height: 8 },
+      300,
+      pdfxFor({}, 'Flyer', Date.UTC(2026, 9, 20, 9, 30, 5), {
+        version: 'X-1a',
+        bleed: 1,
+      }),
+    );
+    await expectWellFormed(blob);
+    const { text } = await objects(blob);
+    expect(text.startsWith('%PDF-1.4\n')).toBe(true);
+    // 10 × 8 px at 300 ppi: 2.4 × 1.92 points, trimmed a pixel in.
+    expect(text).toContain('/MediaBox [0 0 2.4 1.92]');
+    expect(text).toContain('/TrimBox [0.24 0.24 2.16 1.68]');
+    expect(text).toContain('/ColorSpace /DeviceCMYK');
+    expect(text).not.toMatch(/DeviceRGB \/|ICCBased|\/SMask|\/Group/);
+    expect(text).toContain('/GTS_PDFXVersion (PDF/X-1a:2003)');
+    expect(text).toContain(
+      '<pdfxid:GTS_PDFXVersion>PDF/X-1a:2003</pdfxid:GTS_PDFXVersion>',
+    );
+    expect(text).toContain(`/OutputCondition ${pdfText(press.spec.name)}`);
+    // The ink as it was, deflated.
+    const stream =
+      /\/DeviceCMYK \/BitsPerComponent 8 \/Filter \/FlateDecode \/Length (\d+) >>\nstream\n/.exec(
+        text,
+      );
+    expect(stream).not.toBeNull();
+    const at = (stream?.index ?? 0) + (stream?.[0].length ?? 0);
+    const bytes = new Uint8Array(await blob.arrayBuffer()).slice(
+      at,
+      at + Number(stream?.[1]),
+    );
+    const inflated = new Uint8Array(
+      await new Response(
+        new Blob([bytes])
+          .stream()
+          .pipeThrough(new DecompressionStream('deflate')),
+      ).arrayBuffer(),
+    );
+    expect([...inflated]).toEqual([...ink]);
   });
 
   it('keeps the pdf output well-formed', async () => {

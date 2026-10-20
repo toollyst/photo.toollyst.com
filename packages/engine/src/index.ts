@@ -689,6 +689,7 @@ export {
   type PdfImage,
   type PdfPlacement,
   type PdfX,
+  writeCmykPdf,
   writePdf,
 } from './render/export/pdf-file';
 export type {

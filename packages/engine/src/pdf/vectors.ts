@@ -499,7 +499,7 @@ export class PdfVectors {
       const content = `q ${fine(scale)} 0 0 ${fine(-scale)} 0 ${n(height)} cm${move}\n${shown}\nQ`;
       const contentId = this.file.add('', PdfFile.content(content));
       return this.file.add(
-        `/Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(width)} ${n(height)}]${this.file.pageBoxes(n(width), n(height))} /Group << /S /Transparency /CS ${this.file.rgbSpace()} >> /Resources ${this.resources.id} 0 R /Contents ${contentId} 0 R`,
+        `/Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(width)} ${n(height)}]${this.file.pageBoxes(width, height, scale)} /Group << /S /Transparency /CS ${this.file.rgbSpace()} >> /Resources ${this.resources.id} 0 R /Contents ${contentId} 0 R`,
       );
     });
     this.resources.write();
