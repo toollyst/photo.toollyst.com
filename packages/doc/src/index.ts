@@ -12,11 +12,26 @@ export {
   setFrame,
   tweenFrames,
 } from './animation';
+
 // A photo's document (steps, groups, selection) and every way to read and
 // edit it, as pure functions. The editor's store commits what these return;
 // the AI's tools (director-tools) call the same ones. Nothing here knows
 // about a store, React, the render worker or MCP.
 
+export {
+  type ActionCommand,
+  changeActionCommand,
+  type LayerTarget,
+  MAX_ACTION_COMMANDS,
+  type PhotoAction,
+  playAction,
+  type RecordedGroup,
+  type RecordedStep,
+  readActions,
+  recordCommand,
+  recordCommands,
+  type StepTarget,
+} from './actions';
 export {
   type Alignment,
   type AlignOptions,
