@@ -14,6 +14,7 @@ export {
   SAVE_FOR,
   type SaveFor,
 } from './lib/save-for';
+export { downloadGallery, galleryPhotos } from './lib/web-gallery';
 export {
   exportPreset,
   exportPresets,

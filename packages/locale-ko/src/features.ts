@@ -233,6 +233,9 @@ export const features: Messages = {
   Book: '책',
   'Chosen photos laid out as a book: a cover with a title, page layouts in turn, captions and page numbers; one PDF or a JPEG a page.':
     '고른 사진을 책으로 배치합니다. 제목이 있는 표지, 차례로 쓰는 쪽 레이아웃, 캡션과 쪽 번호까지 넣어 PDF 하나나 쪽마다 JPEG로 만듭니다.',
+  'Web gallery': '웹 갤러리',
+  'Chosen photos as a site of plain files: a grid of thumbnails and a page a photo, with captions; one ZIP to open or put on a web host.':
+    '고른 사진을 파일만으로 된 사이트로 만듭니다. 썸네일 격자와 사진마다 한 페이지, 캡션까지 넣어 바로 열거나 웹 호스트에 올릴 ZIP 하나로 만듭니다.',
   Slideshow: '슬라이드쇼',
   'Chosen photos a slide each, fitted or filling, with words, title slides and fades: a video, or a PDF a page a slide.':
     '고른 사진을 한 장씩 슬라이드로 맞추거나 채우고, 글·제목 슬라이드·페이드를 넣어 비디오나 슬라이드마다 한 쪽인 PDF로 만듭니다.',

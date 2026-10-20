@@ -1064,6 +1064,15 @@ const EDITS: readonly Feature[] = [
     use: 'bar',
   },
   {
+    id: 'web-gallery',
+    name: 'Web gallery',
+    description:
+      'Chosen photos as a site of plain files: a grid of thumbnails and a page a photo, with captions; one ZIP to open or put on a web host.',
+    on: 'photos',
+    group: 'photos',
+    use: 'bar',
+  },
+  {
     id: 'slideshow',
     name: 'Slideshow',
     description:

@@ -74,6 +74,10 @@ export const editorPhoto: Messages = {
   'Making the book…': '책 만드는 중…',
   'Book saved: {count} pages': '책을 저장했습니다: {count}쪽',
   'Couldn’t make the book': '책을 만들지 못했습니다',
+  'Making the web gallery…': '웹 갤러리 만드는 중…',
+  'Web gallery saved: {count} photos':
+    '웹 갤러리를 저장했습니다: 사진 {count}장',
+  'Couldn’t make the web gallery': '웹 갤러리를 만들지 못했습니다',
   'Making the slideshow…': '슬라이드쇼 만드는 중…',
   'Slideshow saved': '슬라이드쇼를 저장했습니다',
   'Couldn’t make the slideshow': '슬라이드쇼를 만들지 못했습니다',

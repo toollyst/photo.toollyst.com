@@ -125,6 +125,7 @@ export {
 export { definePattern } from './features/define-pattern';
 export {
   downloadAllPhotos,
+  downloadGallery,
   downloadPhotos,
   downloadSvg,
   type ExportedPhotoFile,
@@ -133,6 +134,7 @@ export {
   exportPreset,
   exportPresets,
   fileFor,
+  galleryPhotos,
   type ImageFormat,
   lastExportSettings,
   MAX_PRESET_NAME,

@@ -53,6 +53,7 @@ import {
   normalizeExportSettings,
   normalizePrintSettings,
   normalizeSlideshowSettings,
+  normalizeWebGallerySettings,
   type OffsetSettings,
   type PatchMode,
   type PathPointEdit,
@@ -163,6 +164,7 @@ import {
 } from '../../../features/combine-shapes';
 import {
   downloadAllPhotos,
+  downloadGallery,
   downloadPhotos,
   exportPreset,
   lastExportSettings,
@@ -407,6 +409,7 @@ export type FeatureInputs = {
     | { photos?: string[]; template?: string; settings?: unknown }
     | undefined;
   book: { photos?: string[]; settings?: unknown } | undefined;
+  'web-gallery': { photos?: string[]; settings?: unknown } | undefined;
 };
 
 /**
@@ -835,6 +838,11 @@ const RUNNERS: Runners = {
     downloadBook(
       input?.photos ?? usePhotoStore.getState().order,
       normalizeBookSettings(input?.settings),
+    ),
+  'web-gallery': (_context, input) =>
+    downloadGallery(
+      input?.photos ?? usePhotoStore.getState().order,
+      normalizeWebGallerySettings(input?.settings),
     ),
   slideshow: (_context, input) => {
     const base = SLIDESHOW_TEMPLATES.find(
