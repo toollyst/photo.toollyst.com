@@ -29,6 +29,7 @@ import {
   pathInto,
   placementBounds,
   type Size,
+  strokeGradientOf,
   threeDArtId,
   threeDBoxFaces,
   type VectorEffect,
@@ -96,6 +97,22 @@ export function isBrushed(step: Step | undefined): boolean {
   const { props } = found.layer;
   return (
     brushOf(props) !== 'none' &&
+    (props.shape === 'line' || Number(props.strokeWidth) > 0)
+  );
+}
+
+/**
+ * Whether a step's outline is a gradient along or across it, drawn as
+ * bands Expand Appearance and Outline stroke keep as paths of their colors.
+ */
+export function isBanded(step: Step | undefined): boolean {
+  const found = layerTaking(step, 'strokeGradient');
+  if (!found) return false;
+  const { props } = found.layer;
+  const mode = strokeGradientOf(props)?.mode;
+  return (
+    (mode === 'along' || mode === 'across') &&
+    brushOf(props) === 'none' &&
     (props.shape === 'line' || Number(props.strokeWidth) > 0)
   );
 }
@@ -639,7 +656,8 @@ export function expandAppearance(
     return expandThreeD(photo, step, solid, frame);
   }
   const live = hasLiveOutline(step);
-  const brushed = isBrushed(step) ? brushPieces(photo, step, frame) : null;
+  const brushed =
+    isBrushed(step) || isBanded(step) ? brushPieces(photo, step, frame) : null;
   if (!live && !brushed) return null;
   if (brushed && !brushed.every((piece) => pathFits(piece.path))) return null;
   const outline = outlineOf(step, frame);

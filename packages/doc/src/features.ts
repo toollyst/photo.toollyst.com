@@ -22,6 +22,7 @@ import { takesGraphicStyle } from './graphic-style';
 import { INSTANCE_TOOL } from './instance';
 import {
   hasLiveOutline,
+  isBanded,
   isBrushed,
   makeWithTopObject,
   takesEffects,
@@ -831,6 +832,7 @@ const EDITS: readonly Feature[] = [
     applies: (photo, { shape }) =>
       hasLiveOutline(stepOf(photo, shape)) ||
       isBrushed(stepOf(photo, shape)) ||
+      isBanded(stepOf(photo, shape)) ||
       isThreeD(stepOf(photo, shape)?.values ?? {}),
   },
   {

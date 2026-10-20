@@ -24,7 +24,7 @@ import { fillsOnly } from './appearance';
 import type { PhotoDocument, Step } from './document';
 import { chained, type Edit, replaceStep, withoutSteps } from './edit';
 import type { Flow, PhotoPorts } from './flows';
-import { expandAppearance, NO_LIVE_EFFECTS } from './live-effects';
+import { expandAppearance, isBanded, NO_LIVE_EFFECTS } from './live-effects';
 import {
   fillShows,
   outlineOf,
@@ -95,6 +95,14 @@ export function outlineStrokeEdit(
     fillStyle: 'solid',
     fill: props.stroke,
     fillStops: [],
+    // A gradient within the outline fills it the same way.
+    ...(props.strokeGradient === 'within' && {
+      fillStyle: 'gradient',
+      fillEnd: props.strokeGradientEnd,
+      fillStops: props.strokeGradientStops ?? [],
+      fillAngle: props.strokeGradientAngle ?? 0,
+    }),
+    strokeGradient: 'none',
     fillRule: 'nonzero',
     ...NO_STROKE,
     appearance: [],
@@ -134,7 +142,7 @@ export async function outlineStrokeFlow(
   const kind = step ? layerKindOf(step.toolId) : null;
   if (!props || !kind) return { problem: 'nothing' };
   const { frame } = ports;
-  if (ART_BRUSHES.includes(brushOf(props))) {
+  if (ART_BRUSHES.includes(brushOf(props)) || isBanded(step)) {
     const expanded = (now: PhotoDocument): Edit<string> | null => {
       const edit = expandAppearance(now, stepId, frame);
       return edit
