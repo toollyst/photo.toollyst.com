@@ -363,6 +363,10 @@ async function expectValidFile(page: Page, toolId: string) {
     expect(file.bytes.subarray(0, 5).toString('latin1'), toolId).toBe('%PDF-');
     return;
   }
+  if (file.mimeType === 'video/mp4') {
+    expect(file.bytes.subarray(4, 8).toString('latin1'), toolId).toBe('ftyp');
+    return;
+  }
   if (file.mimeType === 'application/zip') {
     expect(zipNames(file.bytes).length, toolId).toBeGreaterThan(1);
     return;
