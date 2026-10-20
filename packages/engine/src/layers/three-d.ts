@@ -1,14 +1,16 @@
 import { rgbOfHex } from '../core/color-space';
-import type { Fill } from '../core/paint-geometry';
+import { type Fill, type FillProps, fillOf } from '../core/paint-geometry';
 import {
   litColor,
   type ThreeDKind,
   type ThreeDSettings,
   threeDFaces,
 } from '../core/three-d';
-import type { PathData } from '../core/vector-path';
+import type { Size } from '../core/types';
+import { mapPath, type PathData, pathInto } from '../core/vector-path';
 import { prop } from '../schema';
-import type { VectorMark, VectorTracer } from './vector';
+import { liveOutline } from './live-effects';
+import { NO_FILL, type VectorMark, type VectorTracer } from './vector';
 
 /*
  * Illustrator's 3D and Materials on a shape or path: the values (`threeD`
@@ -152,18 +154,17 @@ function baseColor(fill: Fill, stroke: unknown): number[] {
 const hex = (rgb: readonly number[]) =>
   `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`;
 
-/**
- * What a 3D shape or path draws: each face of `path` (pixels around its
- * box's middle, `box` its size) in its lit color, back to front. Each face
- * is edged in its own color, a hair wide, so faces meet with no seam.
- */
-export function threeDMarks(
+/** A face as drawn: its loops (pixels around the box's middle) and its lit color. */
+type LitFace = { loops: { x: number; y: number }[][]; color: string };
+
+/** The faces of `path` (pixels around its box's middle), lit, back to front. */
+function litFaces(
   values: Values,
   path: PathData,
   box: { width: number; height: number },
   short: number,
   fill: Fill,
-): VectorMark[] {
+): LitFace[] {
   const num = (key: string, fallback: number) => {
     const value = Number(values[key]);
     return Number.isFinite(value) ? value : fallback;
@@ -188,11 +189,31 @@ export function threeDMarks(
   const shade = rgbOfHex(
     typeof values.threeDShade === 'string' ? values.threeDShade : '#000000',
   );
-  return threeDFaces(path, box, settings).map((face): VectorMark => {
-    const lit = hex(litColor(color, shade, face));
-    return {
+  return threeDFaces(path, box, settings).map((face) => ({
+    loops: face.loops,
+    color: hex(litColor(color, shade, face)),
+  }));
+}
+
+/** A hair of a face's own color around it, in pixels: faces meet with no seam. */
+export const FACE_SEAM = 0.5;
+
+/**
+ * What a 3D shape or path draws: each face of `path` (pixels around its
+ * box's middle, `box` its size) in its lit color, back to front. Each face
+ * is edged in its own color, a hair wide, so faces meet with no seam.
+ */
+export function threeDMarks(
+  values: Values,
+  path: PathData,
+  box: { width: number; height: number },
+  short: number,
+  fill: Fill,
+): VectorMark[] {
+  return litFaces(values, path, box, short, fill).map(
+    ({ loops, color }): VectorMark => ({
       trace: (to: VectorTracer) => {
-        for (const loop of face.loops) {
+        for (const loop of loops) {
           loop.forEach((point, i) => {
             if (i) to.lineTo(point.x, point.y);
             else to.moveTo(point.x, point.y);
@@ -200,9 +221,47 @@ export function threeDMarks(
           to.closePath();
         }
       },
-      fill: { type: 'color', color: lit },
+      fill: { type: 'color', color },
       fillRule: 'evenodd',
-      stroke: { color: lit, width: 0.5, join: 'round' },
-    };
-  });
+      stroke: { color, width: FACE_SEAM, join: 'round' },
+    }),
+  );
+}
+
+/**
+ * A 3D shape's or path's faces as Expand Appearance makes them paths: each
+ * face's loops in 0–1 units of the layer's box (`path` the outline in
+ * those units, `box` its size and `image` the picture's, in pixels; its
+ * live effects and envelope bent in first, as it draws) and its lit color,
+ * back to front. Only a closed outline fills, as it draws.
+ */
+export function threeDBoxFaces(
+  values: Values,
+  path: PathData,
+  box: Size,
+  image: Size,
+): { path: PathData; color: string }[] {
+  const w = box.width || 1;
+  const h = box.height || 1;
+  const short = Math.min(image.width, image.height);
+  const around = mapPath(path, ({ x, y }) => ({
+    x: (x - 0.5) * w,
+    y: (y - 0.5) * h,
+  }));
+  const whole =
+    liveOutline(values, around, { width: w, height: h }, short)?.flat() ??
+    around;
+  const fill = whole.some((subpath) => subpath.closed)
+    ? fillOf(values as FillProps, w, h, short)
+    : NO_FILL;
+  const rect = { x: -w / 2, y: -h / 2, width: w, height: h };
+  return litFaces(values, whole, { width: w, height: h }, short, fill).map(
+    ({ loops, color }) => ({
+      color,
+      path: pathInto(
+        loops.map((loop) => ({ closed: true, points: loop })),
+        rect,
+      ),
+    }),
+  );
 }

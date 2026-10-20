@@ -709,7 +709,12 @@ export {
   TEXT_FONTS,
   TEXT_POSITIONS,
 } from './layers/text/spec';
-export { THREE_D_KEYS } from './layers/three-d';
+export {
+  FACE_SEAM,
+  isThreeD,
+  THREE_D_KEYS,
+  threeDBoxFaces,
+} from './layers/three-d';
 export { MAX_VIDEO_LENGTH } from './layers/video/spec';
 export { WRAP_PROPS } from './layers/wrap-props';
 export type { FoundFace } from './model-worker/protocol';
