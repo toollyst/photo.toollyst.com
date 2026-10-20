@@ -248,19 +248,21 @@ export function resizeCanvas(
     ...(photo.area
       ? { area: reframeArea(photo.area, { from, to, at: change.at }) }
       : {}),
-    ...(photo.layout?.guides?.length || photo.layout?.perspective
+    ...(photo.layout?.guides?.length ||
+    photo.layout?.perspective ||
+    photo.layout?.counts?.length
       ? { layout: shiftedLayout(photo.layout ?? {}, change.at) }
       : {}),
     result: to,
   };
 }
 
-/** Guides and the perspective grid moved with the picture, `by` pixels. */
+/** Guides, the perspective grid and the counts moved with the picture, `by` pixels. */
 function shiftedLayout(
   layout: DocumentLayout,
   by: { x: number; y: number },
 ): DocumentLayout {
-  const { guides, perspective } = layout;
+  const { guides, perspective, counts } = layout;
   const move = <P extends { x: number; y: number }>(point: P): P => ({
     ...point,
     x: point.x + by.x,
@@ -273,6 +275,14 @@ function shiftedLayout(
           guides: guides.map((guide) => ({
             ...guide,
             at: guide.at + (guide.axis === 'x' ? by.x : by.y),
+          })),
+        }
+      : {}),
+    ...(counts?.length
+      ? {
+          counts: counts.map((group) => ({
+            ...group,
+            points: group.points.map(move),
           })),
         }
       : {}),

@@ -143,6 +143,7 @@ export {
   warpStep,
 } from './distort';
 export type {
+  CountGroup,
   DataSet,
   DocumentLayout,
   DocumentLibrary,
@@ -434,6 +435,16 @@ export {
   type SavedMaking,
   savedMaking,
 } from './making';
+export {
+  addCountGroup,
+  addCounts,
+  changeCountGroup,
+  clearCounts,
+  measuredInUnits,
+  measureLine,
+  removeCount,
+  straightenAlong,
+} from './measure';
 export {
   isStrokedStep,
   type MadePiece,

@@ -9,6 +9,7 @@ import {
   runStyle,
 } from '@photo/engine';
 import type {
+  CountGroup,
   DataSet,
   DocumentLayout,
   DocumentLibrary,
@@ -159,8 +160,9 @@ export const MIGRATIONS: Record<number, Migration> = {
         : {}),
     };
   },
-  // Variables and data sets (2026-10-20, `variables`): none were before.
-  // An older app would leave them out.
+  // Variables and data sets (2026-10-20, `variables`) and the Count tool's
+  // marks (`layout.counts`): none were before. An older app would leave
+  // them out.
   7: (document) => document,
 };
 
@@ -293,7 +295,26 @@ export function layoutOf(kept: unknown): DocumentLayout {
     ...(finite(ppi) && ppi > 0 ? { ppi } : {}),
     ...perspectiveOf(kept.perspective),
     ...colorOf(kept.color),
+    ...countsOf(kept.counts),
   };
+}
+
+/** Count groups as kept: their points that read. */
+function countsOf(kept: unknown): Pick<DocumentLayout, 'counts'> {
+  const counts = namedOf<CountGroup>(kept, (item) => ({
+    id: item.id as string,
+    name: nameOf(item, 'Count Group'),
+    color: typeof item.color === 'string' ? item.color : '#ff0000',
+    visible: item.visible !== false,
+    marker: finite(item.marker) ? item.marker : 4,
+    label: finite(item.label) ? item.label : 12,
+    points: Array.isArray(item.points)
+      ? item.points.flatMap((p) =>
+          isObject(p) && finite(p.x) && finite(p.y) ? [{ x: p.x, y: p.y }] : [],
+        )
+      : [],
+  }));
+  return counts.length ? { counts } : {};
 }
 
 /** Color settings as kept, when any read. */

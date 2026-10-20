@@ -185,6 +185,24 @@ export type DocumentLayout = {
    * shows it (Photoshop's Color Settings, Proof Setup and Proof Colors).
    */
   color?: ColorSettings;
+  /** The Count tool's marks, by group. */
+  counts?: CountGroup[];
+};
+
+/**
+ * A group of the Count tool's marks (Photoshop's Count Group): numbered in
+ * order, over the picture and never drawn in it.
+ */
+export type CountGroup = {
+  id: string;
+  name: string;
+  color: string;
+  visible: boolean;
+  /** The mark's size and the numbers', in screen pixels. */
+  marker: number;
+  label: number;
+  /** Each count's place, in the canvas's pixels. */
+  points: { x: number; y: number }[];
 };
 
 /** A color by name (Illustrator's swatches); a global one, changed, changes what follows it. */
