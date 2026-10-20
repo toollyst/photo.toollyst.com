@@ -2,10 +2,15 @@ import { defineConfig, devices } from '@playwright/test';
 
 // Override when another checkout is already serving on the default port.
 const PORT = Number(process.env.E2E_PORT ?? 4173);
+// The site as it ships (out-site/), on the next port.
+const SITE_PORT = PORT + 1;
 
 /**
  * End-to-end tests run against the static export, like production.
- * Run `pnpm test:e2e` (it builds first).
+ * Run `pnpm test:e2e` (it builds first). Two builds: the site as it ships
+ * (`site`, `site-mobile`: test-e2e/site/), and a test build with the studio
+ * around it for the editor and the engine (every other project). The
+ * studio's Home as the Mac app shows it is apps/desktop/test-e2e's.
  */
 export default defineConfig({
   testDir: './test-e2e',
@@ -29,17 +34,38 @@ export default defineConfig({
       testMatch: /engine\/.*\.spec\.ts/,
     },
     {
+      // The site as the web ships it: no studio.
+      name: 'site',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1280, height: 800 },
+        baseURL: `http://localhost:${SITE_PORT}`,
+      },
+      testMatch: /site\/.*\.spec\.ts/,
+      testIgnore: /(mobile|tablet)\.spec\.ts/,
+    },
+    {
+      name: 'site-mobile',
+      use: {
+        ...devices['Pixel 7'],
+        browserName: 'chromium',
+        baseURL: `http://localhost:${SITE_PORT}`,
+      },
+      testMatch: /site\/.*mobile\.spec\.ts/,
+    },
+    {
       name: 'desktop',
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1280, height: 800 },
       },
-      testIgnore: [/engine\//, /(mobile|tablet)\.spec\.ts/],
+      testIgnore: [/engine\//, /site\//, /(mobile|tablet)\.spec\.ts/],
     },
     {
       name: 'mobile',
       use: { ...devices['Pixel 7'], browserName: 'chromium' },
       testMatch: /mobile\.spec\.ts/,
+      testIgnore: /site\//,
     },
     {
       // A tablet held upright (the design's 820 × 1180), touch only.
@@ -52,12 +78,21 @@ export default defineConfig({
         isMobile: true,
       },
       testMatch: /tablet\.spec\.ts/,
+      testIgnore: /site\//,
     },
   ],
-  webServer: {
-    command: 'node test-e2e/serve.mjs',
-    port: PORT,
-    reuseExistingServer: !process.env.CI,
-    env: { PORT: String(PORT) },
-  },
+  webServer: [
+    {
+      command: 'node test-e2e/serve.mjs',
+      port: PORT,
+      reuseExistingServer: !process.env.CI,
+      env: { PORT: String(PORT) },
+    },
+    {
+      command: 'node test-e2e/serve.mjs',
+      port: SITE_PORT,
+      reuseExistingServer: !process.env.CI,
+      env: { PORT: String(SITE_PORT), OUT: 'out-site' },
+    },
+  ],
 });

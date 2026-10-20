@@ -3,6 +3,9 @@ import type { NextConfig } from 'next';
 const nextConfig: NextConfig = {
   // No server: build a fully static site so Vercel runs no functions at all.
   output: 'export',
+  // The site as it ships, built beside a test build (`build:site`, for the
+  // site's end-to-end tests): its own folder, so the two never mix.
+  ...(process.env.SITE_OUT ? { distDir: process.env.SITE_OUT } : {}),
   reactCompiler: true,
   // Workspace packages ship TypeScript source.
   transpilePackages: [

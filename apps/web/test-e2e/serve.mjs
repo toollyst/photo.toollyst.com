@@ -1,9 +1,11 @@
-// Serves the static export in out/ for end-to-end tests. No dependencies.
+// Serves a static export for end-to-end tests: out/ (the test build), or
+// the folder in OUT (out-site/, the site as it ships). No dependencies.
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 
-const root = join(import.meta.dirname, '..', 'out');
+const folder = process.env.OUT ?? 'out';
+const root = join(import.meta.dirname, '..', folder);
 const port = Number(process.env.PORT ?? 4173);
 
 const TYPES = {
@@ -49,4 +51,6 @@ createServer((req, res) => {
     'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
   });
   createReadStream(file).pipe(res);
-}).listen(port, () => console.log(`Serving out/ on http://localhost:${port}`));
+}).listen(port, () =>
+  console.log(`Serving ${folder}/ on http://localhost:${port}`),
+);

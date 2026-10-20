@@ -17,6 +17,11 @@
         "dist/**"
       ]
     },
+    "build:site": {
+      "dependsOn": ["^build", "build"],
+      "env": ["NEXT_PUBLIC_ASSETS_URL"],
+      "outputs": ["out-site/**"]
+    },
     "dev": {
       "cache": false,
       "persistent": true
@@ -26,7 +31,7 @@
     },
     "test": {},
     "test:e2e": {
-      "dependsOn": ["build"],
+      "dependsOn": ["build", "build:site"],
       "env": ["E2E_PORT", "CI", "PHOTO_DESKTOP_*"],
       "outputs": ["test-results/**", "playwright-report/**"]
     }
