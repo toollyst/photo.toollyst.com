@@ -83,6 +83,11 @@ export const TrackKeysInput = z.object({
 });
 
 /** A layer's track on a video timeline, as the agent gives it. */
+const Hex = z
+  .string()
+  .regex(/^#[0-9a-fA-F]{6}$/)
+  .describe('#rrggbb.');
+
 export const TrackInput = z.object({
   id: z
     .string()
@@ -93,6 +98,12 @@ export const TrackInput = z.object({
   end: Seconds.nullable().describe('When it ends; null at the end.'),
   fadeIn: Seconds.nullable().describe('Seconds it fades in.'),
   fadeOut: Seconds.nullable().describe('Seconds it fades out.'),
+  fadeInColor: Hex.nullable().describe(
+    'It fades in from this color; null, from what is under it.',
+  ),
+  fadeOutColor: Hex.nullable().describe(
+    'It fades out to this color; null, to what is under it.',
+  ),
   keys: TrackKeysInput.nullable().describe('Keyframes by channel; null none.'),
 });
 

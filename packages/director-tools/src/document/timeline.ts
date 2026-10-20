@@ -11,12 +11,14 @@ import {
 } from '@photo/director-mcp';
 import {
   addMotion,
+  addTransition,
   MOTIONS,
   type PhotoDocument,
   setClipSpeed,
   setKey,
   setTimeline,
   setTrack,
+  TRANSITIONS,
   type TrackChange,
   timelineOf,
 } from '@photo/doc';
@@ -29,6 +31,7 @@ import { editHelpers } from './hand-over';
 import { PhotoId, photoOf } from './target';
 
 const Seconds = z.number().min(0).max(MAX_DURATION);
+const Hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
 /** The timeline as an agent reads it. */
 const timelineOut = (photo: PhotoDocument): JsonObject => {
@@ -38,7 +41,7 @@ const timelineOut = (photo: PhotoDocument): JsonObject => {
 
 /** A change with its nulls as `setTrack` takes them (null takes a field away). */
 function trackChange(
-  given: Partial<Record<'start' | 'end' | 'fadeIn' | 'fadeOut', number | null>>,
+  given: TrackChange,
   keys: z.infer<typeof TrackKeysInput> | null | undefined,
 ): TrackChange {
   const change: TrackChange = { ...given };
@@ -64,7 +67,7 @@ export function timelineTools(deps: Editing): Tool[] {
     tool({
       name: 'timeline',
       title: 'Video timeline',
-      description: `Photoshop’s video timeline. A track per layer (step or layer id; "${VIEW_TRACK}" is the whole picture): when its clip starts and ends, fades (s), keyframes. "get"; "track" sets one (null fields as they are; \`clear\` takes them away; \`remove\` the track); "key" one keyframe (value null takes it away); "motion" a preset over the clip; "speed" a video clip’s (amount %); "settings"; "remove" the timeline. export saves it (mp4, gif). Returns the timeline.`,
+      description: `Photoshop’s video timeline. A track per layer (step or layer id; "${VIEW_TRACK}" is the whole picture): when its clip starts and ends, fades (s), keyframes. "get"; "track" sets one (null fields as they are; \`clear\` takes them away; \`remove\` the track); "key" one keyframe (value null takes it away); "motion" a preset over the clip; "speed" a video clip’s (amount %); "transition" at one end (a cross fade overlaps the clip next to it); "settings"; "remove" the timeline. export saves it (mp4, gif). Returns the timeline.`,
       scope: 'propose',
       readOnly: false,
       input: z
@@ -77,6 +80,7 @@ export function timelineTools(deps: Editing): Tool[] {
               'key',
               'motion',
               'speed',
+              'transition',
               'settings',
               'remove',
             ])
@@ -93,11 +97,22 @@ export function timelineTools(deps: Editing): Tool[] {
               end: Seconds.nullable().describe('When it ends.'),
               fadeIn: Seconds.nullable().describe('Seconds it fades in.'),
               fadeOut: Seconds.nullable().describe('Seconds it fades out.'),
+              fadeInColor: Hex.nullable().describe('Fades in from this color.'),
+              fadeOutColor: Hex.nullable().describe('Fades out to this color.'),
               keys: TrackKeysInput.nullable().describe(
                 'A channel given has these keys ([] none); null as it is.',
               ),
               clear: z
-                .array(z.enum(['start', 'end', 'fadeIn', 'fadeOut']))
+                .array(
+                  z.enum([
+                    'start',
+                    'end',
+                    'fadeIn',
+                    'fadeOut',
+                    'fadeInColor',
+                    'fadeOutColor',
+                  ]),
+                )
                 .nullable()
                 .describe('Fields taken away.'),
               remove: z.boolean().nullable().describe('Takes the track away.'),
@@ -121,6 +136,15 @@ export function timelineTools(deps: Editing): Tool[] {
             })
             .nullable()
             .describe('key: the keyframe.'),
+          transition: z
+            .object({
+              kind: z.enum(TRANSITIONS),
+              at: z.enum(['start', 'end']).describe('Which end of the clip.'),
+              seconds: Seconds.describe('How long.'),
+              color: Hex.nullable().describe('fade-color: the color.'),
+            })
+            .nullable()
+            .describe('transition: which, where, how long.'),
           motion: z
             .enum(MOTIONS)
             .nullable()
@@ -213,12 +237,12 @@ export function timelineTools(deps: Editing): Tool[] {
               },
             );
           }
-          const fields: Partial<
-            Record<'start' | 'end' | 'fadeIn' | 'fadeOut', number | null>
-          > = {};
+          const fields: TrackChange = {};
           for (const field of ['start', 'end', 'fadeIn', 'fadeOut'] as const) {
             if (given?.[field] != null) fields[field] = given[field];
           }
+          if (given?.fadeInColor) fields.fadeInColor = given.fadeInColor;
+          if (given?.fadeOutColor) fields.fadeOutColor = given.fadeOutColor;
           for (const field of given?.clear ?? []) fields[field] = null;
           return edit(
             context,
@@ -253,6 +277,26 @@ export function timelineTools(deps: Editing): Tool[] {
             (now) => setClipSpeed(now, id, speed),
             after,
             { unchanged: `No change, or "${id}" is not a video layer.` },
+          );
+        }
+        if (action === 'transition') {
+          const transition = input.transition;
+          if (!transition) throw new Error('transition takes the transition.');
+          return edit(
+            context,
+            photo.id,
+            (now) =>
+              addTransition(now, id, {
+                ...transition,
+                color: transition.color ?? undefined,
+              }),
+            after,
+            {
+              unchanged:
+                transition.kind === 'cross-fade'
+                  ? `No clip next to "${id}" at its ${transition.at} to cross fade with.`
+                  : unchanged,
+            },
           );
         }
         const motion = input.motion;

@@ -180,6 +180,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'three-d': 'set_values',
   'video-clip': 'timeline',
   'clip-speed': 'timeline',
+  transition: 'timeline',
   keyframe: 'timeline',
   motion: 'timeline',
   'pan-and-zoom': 'timeline',

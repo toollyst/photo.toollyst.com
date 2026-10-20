@@ -14,6 +14,7 @@ describe('timeline', () => {
       track: null,
       key: null,
       motion: null,
+      transition: null,
       amount: null,
       settings: null,
     };
@@ -29,6 +30,8 @@ describe('timeline', () => {
         end: null,
         fadeIn: 1,
         fadeOut: null,
+        fadeInColor: null,
+        fadeOutColor: null,
         keys: {
           x: null,
           y: null,
@@ -121,6 +124,7 @@ describe('timeline', () => {
       track: null,
       key: null,
       motion: null,
+      transition: null,
       amount: null,
       settings: null,
     };
@@ -141,6 +145,8 @@ describe('timeline', () => {
         end: 4,
         fadeIn: null,
         fadeOut: null,
+        fadeInColor: null,
+        fadeOutColor: null,
         keys: null,
         clear: null,
         remove: null,
@@ -160,5 +166,89 @@ describe('timeline', () => {
       amount: 50,
     });
     expect(shape.text).toContain('is not a video layer');
+  });
+
+  test('transitions: a fade with black, a cross fade with the next clip', async () => {
+    const window = createMemoryWindow(['beach.jpg']);
+    window.activeId = 'beach.jpg';
+    const { call, attempt } = await connectAgent(window, 'propose');
+    const NONE = {
+      photoId: null,
+      id: null,
+      track: null,
+      key: null,
+      motion: null,
+      transition: null,
+      amount: null,
+      settings: null,
+    };
+    const TRACK = {
+      start: null,
+      end: null,
+      fadeIn: null,
+      fadeOut: null,
+      fadeInColor: null,
+      fadeOutColor: null,
+      keys: null,
+      clear: null,
+      remove: null,
+    };
+    const ids: string[] = [];
+    for (const fill of ['#ff0000', '#0000ff']) {
+      const added = await call('add_layer', {
+        photoId: null,
+        layerId: null,
+        name: null,
+        toolId: 'layer:shape',
+        values: { fill },
+      });
+      ids.push(added.data.stepId as string);
+    }
+    await call('timeline', {
+      ...NONE,
+      action: 'track',
+      id: ids[0],
+      track: { ...TRACK, end: 2 },
+    });
+    await call('timeline', {
+      ...NONE,
+      action: 'track',
+      id: ids[1],
+      track: { ...TRACK, start: 2, end: 4 },
+    });
+    const black = await call('timeline', {
+      ...NONE,
+      action: 'transition',
+      id: ids[1],
+      transition: { kind: 'fade-black', at: 'end', seconds: 1, color: null },
+    });
+    expect(black.data.tracks[1]).toMatchObject({
+      fadeOut: 1,
+      fadeOutColor: '#000000',
+    });
+    const crossed = await call('timeline', {
+      ...NONE,
+      action: 'transition',
+      id: ids[1],
+      transition: { kind: 'cross-fade', at: 'start', seconds: 1, color: null },
+    });
+    expect(crossed.data.tracks).toEqual([
+      { id: ids[0], end: 2.5 },
+      {
+        id: ids[1],
+        start: 1.5,
+        end: 4,
+        fadeIn: 1,
+        fadeOut: 1,
+        fadeOutColor: '#000000',
+      },
+    ]);
+    const lonely = await attempt('timeline', {
+      ...NONE,
+      action: 'transition',
+      id: ids[0],
+      transition: { kind: 'cross-fade', at: 'start', seconds: 1, color: null },
+    });
+    expect(lonely.text).toContain('No clip next to');
   });
 });
