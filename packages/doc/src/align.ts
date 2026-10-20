@@ -3,11 +3,13 @@ import {
   getLayerSpec,
   materialize,
   type Placement,
+  type Size,
 } from '@photo/engine';
 import { getTool } from '@photo/engine-tools';
 
 import type { PhotoDocument, Step } from './document';
 import type { Edit } from './edit';
+import { drawnPlacement, type PictureAspect } from './layout';
 import { inGroup, isStepLocked } from './read';
 
 /** Lining items up, as Illustrator's Align does. */
@@ -34,11 +36,17 @@ export type Alignment =
  * (`selection`, one item: the canvas), the `canvas`, or one of them, the
  * key object, which stays put (its step or group id). `spacing` (0–1 of
  * the frame along the way they go) spaces them exactly that far apart
- * when distributing equal room, from the key object or the first.
+ * when distributing equal room, from the key object or the first. With
+ * `frame` (the picture the layers draw on, in pixels), what is drawn lines
+ * up, as Illustrator aligns what shows: text filling its box and pictures
+ * drawn whole take their own shape in it (`pictureAspect` gives a
+ * picture's).
  */
 export type AlignOptions = {
   to?: 'selection' | 'canvas' | (string & {});
   spacing?: number;
+  frame?: Size;
+  pictureAspect?: PictureAspect;
 };
 
 /** Which edge each distributing by edges reads, and along which axis. */
@@ -144,9 +152,21 @@ export function alignSteps(
   photo: PhotoDocument,
   ids: readonly string[],
   how: Alignment,
-  { to = 'selection', spacing }: AlignOptions = {},
+  { to = 'selection', spacing, frame, pictureAspect }: AlignOptions = {},
 ): Edit | null {
-  const items = placedOf(photo, ids);
+  // Lined up as drawn; each stored box then moves as its drawn one does.
+  const stored = new Map<string, Placement>();
+  // A key object lines the others up whether or not it is named among them.
+  const named = to !== 'selection' && to !== 'canvas' ? [...ids, to] : ids;
+  const items = placedOf(photo, named).map((item) => {
+    stored.set(item.step.id, item.box);
+    return frame
+      ? {
+          ...item,
+          box: drawnPlacement(item.step, item.box, frame, pictureAspect),
+        }
+      : item;
+  });
   if (!items.length) return null;
   const distribute = how.startsWith('distribute');
   const spaced = spacing !== undefined && !EDGES[how];
@@ -235,15 +255,25 @@ export function alignSteps(
   });
   if (unchanged) return null;
   const paths = new Map(items.map(({ step, path }) => [step.id, path]));
+  const drawnOf = new Map(items.map(({ step, box }) => [step.id, box]));
   return {
     label: LABELS[how],
     steps: photo.steps.map((step) => {
       const next = moved.get(step.id);
       const path = paths.get(step.id);
       const tool = getTool(step.toolId);
-      return next && path && tool
-        ? { ...step, ...editRequest(tool, step, path, next) }
-        : step;
+      const from = stored.get(step.id);
+      const drawn = drawnOf.get(step.id);
+      if (!next || !path || !tool || !from || !drawn) return step;
+      const box =
+        drawn === from
+          ? next
+          : {
+              ...from,
+              x: from.x + next.x - drawn.x,
+              y: from.y + next.y - drawn.y,
+            };
+      return { ...step, ...editRequest(tool, step, path, box) };
     }),
     selection: photo.selection,
     result: undefined,

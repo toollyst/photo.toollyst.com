@@ -145,6 +145,7 @@ import {
 import {
   layerFrame,
   type Photo,
+  pictureAspect,
   setAutoSync,
   usePhotoStore,
 } from '../../../entities/photo';
@@ -996,7 +997,13 @@ const RUNNERS: Runners = {
   'record-measurements': ({ photo }) => measureSelection(photo.id),
   align: (context, { how, options }) => {
     const ids = placedOf(context);
-    return edit(context.photo.id, (now) => alignSteps(now, ids, how, options));
+    return edit(context.photo.id, (now) =>
+      alignSteps(now, ids, how, {
+        frame: layerFrame(context.photo),
+        pictureAspect,
+        ...options,
+      }),
+    );
   },
   'transform-each': (context, how) => {
     const ids = severalOf(context);

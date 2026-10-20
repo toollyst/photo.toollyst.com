@@ -4,8 +4,10 @@ import { type Alignment, alignSteps, placedBox, type Step } from '@photo/doc';
 import {
   cn,
   LAYER_KEYS,
+  layerFrame,
   msg,
   type Photo,
+  pictureAspect,
   runLayerAction,
   useIsPhone,
   useKeyLabels,
@@ -58,9 +60,12 @@ const ALIGN: {
 ];
 
 const align = (photo: Photo, step: Step, how: Alignment) =>
-  usePhotoStore
-    .getState()
-    .edit(photo.id, (now) => alignSteps(now, [step.id], how));
+  usePhotoStore.getState().edit(photo.id, (now) =>
+    alignSteps(now, [step.id], how, {
+      frame: layerFrame(photo),
+      pictureAspect,
+    }),
+  );
 
 /** A row of the phone's sheet: a whole line for a finger. */
 function SheetRow({

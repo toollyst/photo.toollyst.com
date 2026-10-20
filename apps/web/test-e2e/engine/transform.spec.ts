@@ -164,6 +164,31 @@ test.describe('each on its own, and lined up to a key', () => {
     expect(after.map((each) => round(each.width))).toEqual([0.1, 0.1]);
   });
 
+  test('lines text up by its letters, not the box they fill', async ({
+    page,
+  }) => {
+    await start(page);
+    await newCanvas(page, 1000, 1000);
+    const key = await rect(page, box(0.1, 0.1, 0.1, 0.1));
+    // Short text placed anywhere fills its box's height, so it is drawn
+    // narrower than the wide box, in its middle.
+    const text = await addLayer(page, 'layer:text', {
+      text: 'Hi',
+      position: 'free',
+      color: '#000000',
+      placement: { ...box(0.1, 0.5, 0.8, 0.1), rotation: 0 },
+    });
+    await call(page, 'align', {
+      photoId: null,
+      ids: [text.stepId],
+      how: 'left',
+      to: key.layerId,
+    });
+    const wide = (await boxes(page)).find((each) => round(each.width) === 0.8);
+    // The box moved left so that the letters start at the key's edge.
+    expect(wide?.x).toBeLessThan(0);
+  });
+
   test('lines up to a key item, spaced exactly apart', async ({ page }) => {
     await start(page);
     await newCanvas(page, 1000, 1000);

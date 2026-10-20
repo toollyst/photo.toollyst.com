@@ -14,7 +14,7 @@ import { z } from 'zod';
 
 import type { Editing } from './deps';
 import { editHelpers } from './hand-over';
-import { Ids, PhotoId, photoOf } from './target';
+import { Ids, PhotoId, photoOf, pictureAspectIn } from './target';
 
 export function placeTools(deps: Editing): Tool[] {
   const { edit } = editHelpers(deps);
@@ -78,6 +78,8 @@ export function placeTools(deps: Editing): Tool[] {
         return edit(context, photoId, (document) =>
           alignSteps(document, ids, how, {
             to: to ?? 'selection',
+            frame: photo.frame,
+            pictureAspect: pictureAspectIn(deps.photos(context).photos),
             ...(spacing != null
               ? { spacing: spacing / (across ? photo.width : photo.height) }
               : {}),

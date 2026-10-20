@@ -1,7 +1,7 @@
 import { isStepOn, stepZone } from '@photo/doc';
 import type { FrameKey, Size } from '@photo/engine';
 
-import { inputAt } from '../model/selectors';
+import { inputAt, outputOf } from '../model/selectors';
 import { usePhotoStore } from '../model/store';
 import type { Photo } from '../model/types';
 
@@ -28,4 +28,16 @@ export function layerFrameKey(photo: Photo): FrameKey {
   const first = photo.steps.findIndex((step) => stepZone(step) !== 'canvas');
   const canvas = photo.steps.slice(0, first < 0 ? photo.steps.length : first);
   return canvas.filter((step) => isStepOn(photo, step)).at(-1)?.id ?? 'source';
+}
+
+/**
+ * An open photo's finished picture, width over height: the shape an image
+ * layer drawing it whole takes in its box. 0 when it is not open.
+ */
+export function pictureAspect(photoId: string): number {
+  const { photos, results } = usePhotoStore.getState();
+  const other = photos[photoId];
+  if (!other) return 0;
+  const size = outputOf(other, results[photoId]);
+  return size.height ? size.width / size.height : 0;
 }

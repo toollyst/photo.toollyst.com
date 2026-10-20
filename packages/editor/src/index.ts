@@ -27,6 +27,7 @@ export {
   type PhotoResults,
   photoDocument,
   photoPorts,
+  pictureAspect,
   projectFile,
   renderDocument,
   renderSteps,

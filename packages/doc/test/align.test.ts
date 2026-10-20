@@ -40,6 +40,53 @@ describe('alignSteps', () => {
     expect(alignSteps(middle, [id], 'middle')).toBeNull();
   });
 
+  it('lines up to a key object not named among them', () => {
+    let photo = shape(EMPTY, 0.1, 0.1);
+    photo = shape(photo, 0.5, 0.3, 0.2);
+    const [key, other] = Object.keys(photo.groups);
+    const left = after(photo, alignSteps(photo, [other], 'left', { to: key }));
+    expect(boxes(left).map((box) => box.x)).toEqual([0.1, 0.1]);
+  });
+
+  it('lines up what is drawn, not the box it is drawn in', () => {
+    // A square picture drawn whole in a wide box: it shows in the box's middle.
+    const photo = after(
+      { ...EMPTY, selection: { kind: 'output' } },
+      addBoard(EMPTY, {
+        name: 'Image',
+        contents: [
+          {
+            toolId: 'layer:image',
+            values: {
+              photos: ['square'],
+              fit: 'contain',
+              placement: {
+                x: 0.1,
+                y: 0.2,
+                width: 0.8,
+                height: 0.4,
+                rotation: 0,
+              },
+            },
+          },
+        ],
+        others: [],
+      }),
+    );
+    const id = photo.steps.at(-1)?.id ?? '';
+    const frame = { width: 1000, height: 500 };
+    const left = after(
+      photo,
+      alignSteps(photo, [id], 'left', {
+        to: 'canvas',
+        frame,
+        pictureAspect: () => 1,
+      }),
+    );
+    // The picture is 200 px of the 800 px box: 300 px each side of it.
+    expect(boxes(left)[0]?.x).toBeCloseTo(-0.3, 9);
+  });
+
   it('lines several up to the box around them, by their ids or their layers', () => {
     let photo = shape(EMPTY, 0.1, 0.1);
     photo = shape(photo, 0.5, 0.3, 0.2);

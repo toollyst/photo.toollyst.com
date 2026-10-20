@@ -30,6 +30,7 @@ import {
   nodeOf,
   outputOf,
   type Photo,
+  pictureAspect,
   stepHandles,
   usePhotoStore,
 } from '../../../entities/photo';
@@ -220,13 +221,6 @@ export function useStageEdit(
     !overInput && shownIndex >= zoneSpans(photo).canvas[1] - 1
       ? (artboardsOf(photo)?.boards ?? [])
       : [];
-  const pictureAspect = (photoId: string) => {
-    const { photos, results: all } = usePhotoStore.getState();
-    const other = photos[photoId];
-    if (!other) return 0;
-    const size = outputOf(other, all[photoId]);
-    return size.height ? size.width / size.height : 0;
-  };
   const pickable =
     !firstLook &&
     !overInput &&
