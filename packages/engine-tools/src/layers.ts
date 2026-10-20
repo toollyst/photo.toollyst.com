@@ -22,6 +22,7 @@ import {
   ArrowRightLeftIcon,
   BandageIcon,
   BlendIcon,
+  BoxIcon,
   BrickWallIcon,
   BrushIcon,
   ChartColumnBigIcon,
@@ -267,6 +268,14 @@ const LOOKS: Partial<Record<string, Look>> = {
     lead: (values, t) => {
       const count = (values.pins as unknown[]).length;
       return count === 1 ? t('1 pin') : t('{count} pins', { count });
+    },
+  },
+  'perspective-warp': {
+    name: 'Perspective warp',
+    icon: BoxIcon,
+    lead: (values, t) => {
+      const count = (values.planes as unknown[]).length;
+      return count === 1 ? t('1 plane') : t('{count} planes', { count });
     },
   },
   video: {

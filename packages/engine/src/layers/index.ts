@@ -71,6 +71,7 @@ import { path } from './path/spec';
 import { pattern } from './pattern/spec';
 import { pdf } from './pdf/spec';
 import { perspectiveCrop } from './perspective-crop/spec';
+import { perspectiveWarp } from './perspective-warp/spec';
 import { photoFilter } from './photo-filter/spec';
 import { pixelate } from './pixelate/spec';
 import { pointColor } from './point-color/spec';
@@ -135,6 +136,7 @@ export const layerSpecs = {
   equalize,
   'hdr-toning': hdrToning,
   puppet,
+  'perspective-warp': perspectiveWarp,
   'wide-angle': wideAngle,
   'red-eye': redEye,
   threshold,

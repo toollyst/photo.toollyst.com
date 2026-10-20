@@ -72,6 +72,7 @@ import { renderPath } from './path/render';
 import { renderPattern } from './pattern/render';
 import { renderPdf } from './pdf/render';
 import { renderPerspectiveCrop } from './perspective-crop/render';
+import { renderPerspectiveWarp } from './perspective-warp/render';
 import { renderPhotoFilter } from './photo-filter/render';
 import { renderPixelate } from './pixelate/render';
 import { renderPointColor } from './point-color/render';
@@ -133,6 +134,7 @@ export const renderers: {
   equalize: renderEqualize,
   'hdr-toning': renderHdrToning,
   puppet: renderPuppet,
+  'perspective-warp': renderPerspectiveWarp,
   'wide-angle': renderWideAngle,
   'red-eye': renderRedEye,
   threshold: renderThreshold,

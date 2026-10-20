@@ -1953,6 +1953,15 @@ export const engine: Messages = {
     '붉은 곳 너머로 얼마나 고칠지입니다.',
   'Darken amount': '어둡게 할 양',
   'Puppet warp': '퍼펫 뒤틀기',
+  'Perspective warp': '원근 뒤틀기',
+  'Changes the perspective of the picture under it: lay planes along what is flat in it, as a building’s walls, then move their corners; each wall turns as if seen from elsewhere.':
+    '아래 그림의 원근을 바꿉니다. 건물의 벽처럼 그림에서 평평한 것을 따라 평면을 놓고 모서리를 옮기면, 벽마다 다른 곳에서 본 것처럼 돌아갑니다.',
+  Planes: '평면',
+  'Each plane’s four corners where they lie on the picture, clockwise from the top left. Planes beside each other share an edge.':
+    '평면마다 그림 위의 네 모서리(왼쪽 위부터 시계 방향). 나란한 평면은 가장자리를 함께 씁니다.',
+  'Warped corners': '옮긴 모서리',
+  'Where each plane’s four corners went, in the same order; a plane left out stays as it is.':
+    '평면마다 네 모서리가 옮겨 간 곳(같은 순서). 빠진 평면은 그대로입니다.',
   'Adaptive wide angle': '응용 광각',
   'Undoes a wide or fisheye lens and straightens lines you trace along a horizon, a wall or a building, as if shot with a straight lens.':
     '광각·어안 렌즈의 휨을 되돌리고 지평선·벽·건물을 따라 그은 선을 곧게 폅니다. 곧은 렌즈로 찍은 것처럼 됩니다.',

@@ -31,9 +31,7 @@ const revolved = (values: Values) => values.threeD === 'revolve';
 const inflated = (values: Values) => values.threeD === 'inflate';
 const deep = (values: Values) => extruded(values) || inflated(values);
 const mapped = (values: Values) =>
-  on(values) &&
-  typeof values.threeDArt === 'string' &&
-  values.threeDArt !== '';
+  on(values) && typeof values.threeDArt === 'string' && values.threeDArt !== '';
 const beveled = (values: Values) =>
   extruded(values) && !!values.threeDBevel && values.threeDBevel !== 'none';
 
