@@ -208,6 +208,15 @@ export {
   normalizeColorMesh,
 } from './core/gradient-mesh';
 export { parseTable } from './core/graph-data';
+export {
+  type AreaMeasure,
+  areaMeasure,
+  type GrayValues,
+  type LineMeasure,
+  levelTurn,
+  lineMeasure,
+  type MeasurePoint,
+} from './core/measure';
 export { stableStringify } from './core/hash';
 export {
   edgeAt,
