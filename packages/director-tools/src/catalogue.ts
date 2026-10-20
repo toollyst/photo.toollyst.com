@@ -17,7 +17,7 @@ import { layerMenu, toolZone } from '@photo/engine-tools';
 
 import { toolFields, toolInput } from './schema';
 
-/** Whether an element downloads and runs a model (subject cutout) the first time. */
+/** Whether an element runs a model on the device (downloaded the first time). */
 const isHeavy = (element: AnyTool) => stepsAreHeavy([{ toolId: element.id }]);
 
 /** The other photos a step of this element starts filled with. */
@@ -25,7 +25,7 @@ const combinesPhotos = (element: AnyTool) => photoFields(element).length > 0;
 
 /** What an element that runs a model takes. */
 export const MODEL_NOTE =
-  'Finds the subject with a model downloaded the first time (about 5 MB), and takes a few seconds.';
+  'Runs a model on this device, downloaded the first time it is used; it can take a while.';
 
 /** An element as the Add layer menu has it: its id and the values it starts with. */
 export type ElementEntry = {
