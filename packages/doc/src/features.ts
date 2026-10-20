@@ -1067,6 +1067,16 @@ const EDITS: readonly Feature[] = [
     applies: (photo, { several = [] }) =>
       canBake(photo, { kind: 'merge', ids: [...several] }),
   },
+  {
+    id: 'sky-replacement',
+    name: 'Sky replacement',
+    description:
+      'Another open photo’s sky in place of this one’s: masked to the sky, its edge moved and softened, its brightness and warmth, and the rest lit to match.',
+    on: 'photo',
+    group: 'adjust',
+    use: 'bar',
+    applies: (_photo, { photos }) => !!photos,
+  },
   // Several open photos.
   {
     id: 'copy-to-all',

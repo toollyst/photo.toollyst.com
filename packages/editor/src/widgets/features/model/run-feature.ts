@@ -87,9 +87,11 @@ import {
   removeSlices,
   removeVariable,
   renameVariable,
+  replaceSky,
   resizeCanvas,
   type ScreenScale,
   type SimplifySettings,
+  type SkyReplacement,
   SLIDESHOW_TEMPLATES,
   type SliceInput,
   type SprayInput,
@@ -499,6 +501,8 @@ export type FeatureInputs = {
   'erase-shapes': EraseInput;
   'fill-area': { color: string };
   'retouch-area': AreaRetouch;
+  /** Another open photo's sky in place of this one's, as Photoshop's dialog sets it. */
+  'sky-replacement': SkyReplacement;
   'delete-area': undefined;
   'mask-from-area': undefined;
   /** A part put in the selected layer's live mask, a part changed or taken out (null), or the selection as it. */
@@ -960,6 +964,8 @@ const RUNNERS: Runners = {
   'erase-shapes': ({ photo }, input) => eraseShapes(photo.id, input),
   'fill-area': ({ photo }, { color }) => fillSelection(photo.id, color),
   'retouch-area': ({ photo }, input) => retouchSelection(photo.id, input),
+  'sky-replacement': ({ photo }, input) =>
+    edit(photo.id, (now) => replaceSky(now, input)),
   'delete-area': (context) => {
     const step = context.targets.layer?.stepId;
     if (!step) throw new Error('Select a layer of pixels first.');

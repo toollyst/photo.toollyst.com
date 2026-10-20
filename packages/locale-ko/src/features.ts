@@ -59,6 +59,9 @@ export const features: Messages = {
   'Area text under it flows around it, an offset off, or inside it.':
     '아래에 있는 영역 텍스트가 간격을 두고 이것을 돌아 흐르거나, 안으로 흐릅니다.',
   'Break link': '연결 끊기',
+  'Sky replacement': '하늘 바꾸기',
+  'Another open photo’s sky in place of this one’s: masked to the sky, its edge moved and softened, its brightness and warmth, and the rest lit to match.':
+    '열린 다른 사진의 하늘을 이 사진의 하늘 자리에 넣습니다: 하늘에 맞춘 마스크, 가장자리 옮기기·부드럽게, 새 하늘의 밝기·색온도, 나머지를 그 하늘에 맞춘 빛.',
   'An instance into a copy of what it draws, which no longer follows the original.':
     '인스턴스를 그것이 그리던 것의 사본으로 바꿉니다. 사본은 더 이상 원본을 따르지 않습니다.',
   'Layer comps': '레이어 구성',
