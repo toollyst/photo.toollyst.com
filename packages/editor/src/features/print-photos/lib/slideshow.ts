@@ -7,17 +7,13 @@ import {
   slideshowLength,
   slideshowSlides,
 } from '@photo/doc';
-import {
-  type Mp4Codec,
-  type Mp4Frame,
-  writeMp4,
-  writePdf,
-} from '@photo/engine';
+import { writePdf } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import { renderSteps } from '../../../entities/photo';
 import { translate } from '../../../shared/i18n';
 import { holdingLeave } from '../../../shared/lib/leave-holds';
+import { encodeVideo } from '../../../shared/lib/video';
 import { saver } from '../../../shared/platform';
 import { blankPage, printPhoto } from './photo-facts';
 
@@ -43,110 +39,32 @@ async function drawSlide(slide: Slide, index: number, quality: number) {
   ]);
 }
 
-type Codec = { codec: Mp4Codec; config: VideoEncoderConfig };
-
-/** The first codec this browser encodes at the size: H.264, then VP9. */
-async function pickCodec(
-  width: number,
-  height: number,
-  fps: number,
-  quality: number,
-): Promise<Codec> {
-  if (typeof VideoEncoder === 'undefined') {
-    throw new Error('This browser can’t make videos.');
-  }
-  // Bits a pixel a frame, from 0.02 to 0.3.
-  const bitrate = Math.round(
-    width * height * fps * (0.02 + (0.28 * quality) / 100),
-  );
-  const common = { width, height, framerate: fps, bitrate };
-  const tries: Codec[] = [
-    {
-      codec: 'avc',
-      config: { ...common, codec: 'avc1.640033', avc: { format: 'avc' } },
-    },
-    { codec: 'vp9', config: { ...common, codec: 'vp09.00.50.08' } },
-  ];
-  for (const each of tries) {
-    const support = await VideoEncoder.isConfigSupported(each.config).catch(
-      () => null,
-    );
-    if (support?.supported) return each;
-  }
-  throw new Error('This browser can’t make videos of this size.');
-}
-
 /** The slides played into an MP4: each frame the slide at its moment, or two mixed. */
-async function encodeVideo(
+function slidesVideo(
   slides: readonly ImageBitmap[],
   settings: SlideshowSettings,
 ): Promise<Blob> {
   const { width, height } = settings.size;
   const { fps } = settings;
-  const picked = await pickCodec(width, height, fps, settings.quality);
-  const frames: Mp4Frame[] = [];
-  let description: Uint8Array | undefined;
-  let failed: Error | null = null;
-  const encoder = new VideoEncoder({
-    output: (chunk, meta) => {
-      const data = new Uint8Array(chunk.byteLength);
-      chunk.copyTo(data);
-      frames.push({ data, key: chunk.type === 'key' });
-      const given = meta?.decoderConfig?.description;
-      if (given && !description) {
-        description = (
-          ArrayBuffer.isView(given)
-            ? new Uint8Array(given.buffer, given.byteOffset, given.byteLength)
-            : new Uint8Array(given)
-        ).slice();
-      }
-    },
-    error: (error) => {
-      failed = error instanceof Error ? error : new Error(String(error));
-    },
-  });
-  encoder.configure(picked.config);
-  const canvas = new OffscreenCanvas(width, height);
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('No 2D canvas to make a video on.');
-  const count = Math.max(
-    1,
-    Math.ceil(slideshowLength(settings, slides.length) * fps),
-  );
-  const tick = 1_000_000 / fps;
-  for (let f = 0; f < count; f++) {
-    if (failed) break;
-    const { from, to, mix } = slideAt(settings, slides.length, f / fps);
-    context.globalAlpha = 1;
-    context.drawImage(slides[from], 0, 0, width, height);
-    if (to !== null && mix > 0) {
-      context.globalAlpha = mix;
-      context.drawImage(slides[to], 0, 0, width, height);
-    }
-    const frame = new VideoFrame(canvas, {
-      timestamp: Math.round(f * tick),
-      duration: Math.round(tick),
-    });
-    // A key frame every two seconds, for seeking.
-    encoder.encode(frame, { keyFrame: f % (fps * 2) === 0 });
-    frame.close();
-    while (encoder.encodeQueueSize > 4) {
-      await new Promise((resolve) => setTimeout(resolve, 1));
-    }
-  }
-  await encoder.flush().catch(() => undefined);
-  encoder.close();
-  if (failed) throw failed;
-  const file = writeMp4({
-    codec: picked.codec,
+  return encodeVideo({
     width,
     height,
     fps,
-    description,
-    vp9: { profile: 0, level: 50 },
-    frames,
+    quality: settings.quality,
+    count: Math.max(
+      1,
+      Math.ceil(slideshowLength(settings, slides.length) * fps),
+    ),
+    draw: (f, context) => {
+      const { from, to, mix } = slideAt(settings, slides.length, f / fps);
+      context.globalAlpha = 1;
+      context.drawImage(slides[from], 0, 0, width, height);
+      if (to !== null && mix > 0) {
+        context.globalAlpha = mix;
+        context.drawImage(slides[to], 0, 0, width, height);
+      }
+    },
   });
-  return new Blob([file], { type: 'video/mp4' });
 }
 
 /**
@@ -206,7 +124,7 @@ export async function slideshowPhotos(
     drawn.map((blob) => createImageBitmap(blob)),
   );
   try {
-    const blob = await encodeVideo(bitmaps, settings);
+    const blob = await slidesVideo(bitmaps, settings);
     return { blob, name: `${name}.mp4`, slides: slides.length, seconds };
   } finally {
     for (const bitmap of bitmaps) bitmap.close();
