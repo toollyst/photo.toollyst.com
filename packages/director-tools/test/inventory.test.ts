@@ -782,6 +782,11 @@ const CAPABILITIES: {
     names: ['"stack"', '"auto"', '"top"', '"expand"', 'seconds'],
   },
   {
+    what: 'replace the sky with another photo’s, as layers',
+    tool: 'replace_sky',
+    names: ['sky', 'shift', 'fade', 'lighting', 'settings'],
+  },
+  {
     what: 'look at a photo, or a part of it',
     tool: 'render_photo',
     names: ['longestSide', 'region'],

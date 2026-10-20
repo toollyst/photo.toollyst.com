@@ -242,7 +242,7 @@ export function libraryTools(deps: Library & Editing & RecentWorks): Tool[] {
   return [
     tool({
       name: 'set_metadata',
-      title: 'Rate, flag, label and tag photos',
+      title: 'Rate, flag, label, tag',
       description:
         'What is said about photos, as Lightroom’s library: stars, a flag (pick or reject), a color label, keywords, title, caption, creator, copyright, and where it was taken (kept with the work, never written into the person’s file; an export may carry them). Open photos and works in Recent alike. Not an edit: done at once, no undo. Returns which changed.',
       scope: 'propose',
