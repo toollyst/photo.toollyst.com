@@ -84,6 +84,7 @@ test('a video opens as a clip on the timeline, and renders its own frames', asyn
     track: null,
     key: null,
     motion: null,
+    transition: null,
     amount: null,
     settings: null,
   });
@@ -96,6 +97,7 @@ test('a video opens as a clip on the timeline, and renders its own frames', asyn
     track: null,
     key: null,
     motion: null,
+    transition: null,
     amount: null,
     settings: {
       duration: null,
@@ -137,6 +139,7 @@ test('a video put on a photo plays after the clips before it', async ({
     track: null,
     key: null,
     motion: null,
+    transition: null,
     amount: null,
     settings: null,
   });
@@ -161,6 +164,7 @@ test('a clip twice as fast plays whole in half the time', async ({ page }) => {
     track: null,
     key: null,
     motion: null,
+    transition: null,
     amount: null,
     settings: null,
   };

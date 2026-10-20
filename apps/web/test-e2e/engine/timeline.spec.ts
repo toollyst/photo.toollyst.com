@@ -24,6 +24,7 @@ const NONE = {
   track: null,
   key: null,
   motion: null,
+  transition: null,
   amount: null,
   settings: null,
 };
@@ -36,6 +37,8 @@ const track = (fields: Record<string, unknown>) => ({
   end: null,
   fadeIn: null,
   fadeOut: null,
+  fadeInColor: null,
+  fadeOutColor: null,
   keys: null,
   clear: null,
   remove: null,
@@ -208,4 +211,68 @@ test('the same video as an MP4', async ({ page }) => {
   expect(white(startRight)).toBe(true);
   expect(white(endLeft)).toBe(true);
   expect(red(endRight)).toBe(true);
+});
+
+test('a cross fade mixes two clips; a fade with black ends in black', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 200, 100, '#ffffff', 'Cut');
+  const whole = { x: 0, y: 0, width: 1, height: 1, rotation: 0 };
+  const ids: string[] = [];
+  for (const fill of ['#ff0000', '#0000ff']) {
+    const added = await addLayer(page, 'layer:shape', {
+      shape: 'rect',
+      fill,
+      strokeWidth: 0,
+      placement: whole,
+    });
+    ids.push(added.stepId as string);
+  }
+  const [first, second] = ids;
+  await timeline(page, {
+    action: 'track',
+    id: first,
+    track: track({ end: 1 }),
+  });
+  await timeline(page, {
+    action: 'track',
+    id: second,
+    track: track({ start: 1, end: 2 }),
+  });
+  await timeline(page, {
+    action: 'settings',
+    settings: {
+      duration: 2,
+      fps: '12',
+      fadeColor: null,
+      height: null,
+      format: 'gif',
+      quality: null,
+    },
+  });
+  for (const transition of [
+    { kind: 'cross-fade', at: 'start' },
+    { kind: 'fade-black', at: 'end' },
+  ]) {
+    await timeline(page, {
+      action: 'transition',
+      id: second,
+      transition: { ...transition, seconds: 0.5, color: null },
+    });
+  }
+  const gif = await exported(page);
+  const frames = await gifFrames(page, gif.base64, [[0.5, 0.5]]);
+  const at = (ms: number) => frameAt(frames, ms).pixels[0];
+  const blue = ([r, g, b]: number[]) => r < 90 && g < 90 && b > 180;
+  expect(red(at(500))).toBe(true);
+  // Halfway through the cross fade, half of each.
+  const [r, g, b] = at(1000);
+  expect(r).toBeGreaterThan(80);
+  expect(b).toBeGreaterThan(80);
+  expect(g).toBeLessThan(60);
+  expect(blue(at(1300))).toBe(true);
+  // Fading with black, not to the white canvas under it.
+  const last = at(1950);
+  expect(last[0] + last[1] + last[2]).toBeLessThan(80);
 });
