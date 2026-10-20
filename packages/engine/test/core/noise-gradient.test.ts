@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { fieldAt } from '../../src/core/gradient-field';
 import { type NoiseGradient, noiseRamp } from '../../src/core/noise-gradient';
+import { noiseGradientOf } from '../../src/layers/noise-gradient';
 
 const BASE: NoiseGradient = {
   roughness: 50,
@@ -95,5 +96,24 @@ describe('a noise gradient', () => {
     const radial = { ...linear, shape: 'radial' as const };
     expect(fieldAt(radial, 50, 50)).toBe(0);
     expect(fieldAt(radial, 50, 75)).toBeCloseTo(0.5);
+  });
+});
+
+describe('a layer’s noise gradient', () => {
+  it('is read from its values only when its type is noise', () => {
+    expect(noiseGradientOf({ gradientType: 'solid' })).toBeNull();
+    expect(
+      noiseGradientOf({
+        gradientType: 'noise',
+        colorModel: 'lab',
+        low2: 40,
+        seed: 9,
+      }),
+    ).toEqual({
+      ...BASE,
+      model: 'lab',
+      low: [0, 40, 0],
+      seed: 9,
+    });
   });
 });

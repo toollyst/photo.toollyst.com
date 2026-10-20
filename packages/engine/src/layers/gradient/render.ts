@@ -1,9 +1,10 @@
 import { type GradientField, isFieldShape } from '../../core/gradient-field';
-import { type NoiseModel, noiseRamp } from '../../core/noise-gradient';
+import { noiseRamp } from '../../core/noise-gradient';
 import { gradientStops } from '../../core/paint-geometry';
 import { createCanvas } from '../../render/canvas';
 import { fieldCanvas, rampCanvas } from '../../render/gradient-field';
 import type { LayerRenderer } from '../define';
+import { noiseGradientOf } from '../noise-gradient';
 import { withStops } from '../paint';
 import type { gradient } from './spec';
 
@@ -17,19 +18,12 @@ export const renderGradient: LayerRenderer<typeof gradient.props> = (
   const reach = props.reach / 100;
   const stops = gradientStops(props.from, props.stops, props.to);
   context.globalCompositeOperation = props.mix as GlobalCompositeOperation;
-  if (props.gradientType === 'noise') {
+  const noise = noiseGradientOf(props);
+  if (noise) {
     // Photoshop's Noise gradient: its colors a ramp, every shape a field.
     const middle = props.shape === 'linear' || props.shape === 'reflected';
     const diagonal = Math.hypot(width, height);
-    const ramp = noiseRamp({
-      roughness: props.roughness,
-      model: props.colorModel as NoiseModel,
-      low: [props.low1, props.low2, props.low3],
-      high: [props.high1, props.high2, props.high3],
-      restrict: props.restrict,
-      transparency: props.transparency,
-      seed: props.seed,
-    });
+    const ramp = noiseRamp(noise);
     const field = rampCanvas(
       width,
       height,
