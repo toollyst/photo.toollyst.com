@@ -1,3 +1,5 @@
+import { printerProfileFile } from '@photo/engine/testing';
+
 import { callTool, expect, test } from '../fixtures';
 import {
   addLayer,
@@ -24,6 +26,7 @@ import {
 const SETTINGS = {
   photoId: null,
   reset: null,
+  profile: null,
   cmyk: null,
   intent: null,
   blackPoint: null,
@@ -164,4 +167,77 @@ test('a photo set up for a press: ink, gamut, proof and a CMYK TIFF', async ({
   expect(
     await call(page, 'check', { photoId: photo }, 'ask'),
   ).not.toHaveProperty('gamut');
+});
+
+const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');
+
+test('a printer’s own profile is the press: its ink, its proof, it in the CMYK file', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 200, 100, '#dcbe96');
+  await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#0000ff',
+    placement: box(0.5, 0, 0.5, 1),
+  });
+  const sample = async () =>
+    (
+      (await call(
+        page,
+        'sample',
+        {
+          photoId: null,
+          points: [{ x: 0.75, y: 0.5 }],
+          size: null,
+          region: null,
+          upTo: null,
+        },
+        'ask',
+      )) as { samples: { cmyk?: number[] }[] }
+    ).samples[0];
+
+  // A newspaper press: little ink.
+  const newsprint = printerProfileFile({
+    kind: 'cmyk',
+    name: 'Newsprint',
+    dotGain: 30,
+    totalLimit: 240,
+  });
+  const set = await call(page, 'color_settings', {
+    ...SETTINGS,
+    profile: base64(newsprint),
+  });
+  expect(set.color).toMatchObject({ press: 'Newsprint' });
+  const blue = await sample();
+  expect((blue.cmyk ?? []).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(241);
+  const file = await exported(page, { format: 'cmyk' });
+  expect(file.mimeType).toBe('image/tiff');
+  expect(file.bytes.includes(Buffer.from('Newsprint'))).toBe(true);
+
+  // A glossy inkjet paper (an RGB printer): no ink, but it proofs.
+  await call(page, 'color_settings', {
+    ...SETTINGS,
+    profile: base64(printerProfileFile({ kind: 'rgb', name: 'Glossy paper' })),
+  });
+  expect(await sample()).not.toHaveProperty('cmyk');
+  const { gamut } = (await call(page, 'check', { photoId: null }, 'ask')) as {
+    gamut: { outside: number };
+  };
+  expect(gamut.outside).toBe(0);
+  const looked = await callTool(
+    page,
+    'render_photo',
+    { photoId: null, longestSide: 200, region: null, proof: 'colors' },
+    'ask',
+  );
+  expect(looked.isError).toBeFalsy();
+  const refused = await callTool(
+    page,
+    'export',
+    { photoId: null, saveFor: 'original', format: 'cmyk' },
+    'ask',
+  );
+  expect(refused.isError).toBe(true);
+  expect(refused.text).toContain('RGB printer');
 });

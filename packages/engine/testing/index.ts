@@ -1,7 +1,10 @@
 // Stand-ins for tests and the bench: what the face model would find, without
-// the model or a real face. Not part of the app. It imports only the
+// the model or a real face; a printer's profile file. Not part of the app. It imports only the
 // modules it needs: the engine's index pulls in the worker, which Node
 // (Playwright) cannot load.
+import { writeIcc } from '../src/color/icc-file';
+import { CMYK_DEFAULT, cmykSpec } from '../src/color/ink';
+import { rgbProfile } from '../src/color/profiles';
 import { FACE_LANDMARKS } from '../src/layers/face/points';
 import {
   FACE_LANDMARKER,
@@ -163,3 +166,27 @@ export const keptItem = (item: string): KeptFile[] =>
   (MODEL_ITEMS.find((each) => each.id === item)?.models ?? []).flatMap(
     keptFiles,
   );
+
+/**
+ * A printer's profile file, as a print shop would hand one over, made in
+ * code: a CMYK press (a Custom CMYK setup with the dot gain and total ink
+ * given) or an RGB inkjet paper (Adobe RGB's space as an output profile).
+ */
+export function printerProfileFile(
+  printer:
+    | { kind: 'cmyk'; name: string; dotGain: number; totalLimit: number }
+    | { kind: 'rgb'; name: string },
+): Uint8Array {
+  if (printer.kind === 'rgb') {
+    return writeIcc({
+      ...rgbProfile('adobe-rgb').spec,
+      deviceClass: 'prtr',
+      name: printer.name,
+    });
+  }
+  const { dotGain, totalLimit, name } = printer;
+  return writeIcc({
+    ...cmykSpec({ ...CMYK_DEFAULT, dotGain, totalLimit }),
+    name,
+  });
+}
