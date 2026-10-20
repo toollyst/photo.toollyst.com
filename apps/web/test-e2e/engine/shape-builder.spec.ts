@@ -30,6 +30,7 @@ test('merges the regions a stroke crosses and erases the one clicked', async ({
     merge: [[0.2, 0.5, 0.4, 0.5]],
     // The blue-only region goes.
     erase: [0.6, 0.5],
+    knife: null,
   });
   expect(stepIds).toHaveLength(1);
   const [left, overlap, right] = await colorsAt(page, [

@@ -26,6 +26,7 @@ import {
   isFlowProblem,
   isLivePaintStep,
   joinPaths,
+  knifeFlow,
   MAX_BLEND_STEPS,
   makeLivePaint,
   makeWithTopObject,
@@ -713,7 +714,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
       name: 'shape_builder',
       title: 'Shape Builder',
       description:
-        'Illustrator’s Shape Builder on two or more filled shapes and paths: they divide where they overlap; each `merge` stroke joins the regions it passes through into one, painted as the first it touches; regions an `erase` point is in go. The rest stay as pieces on the bottom one’s layer. Returns the pieces’ stepIds.',
+        'Illustrator’s Shape Builder on two or more filled shapes and paths: they divide where they overlap; each `merge` stroke joins the regions it passes through into one, painted as the first it touches; regions an `erase` point is in go. The rest stay as pieces on the bottom one’s layer. With a `knife` line (Illustrator’s Knife) it cuts each of `ids` along it instead. Returns the pieces’ stepIds.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -726,7 +727,7 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
                 .min(1)
                 .describe('A stepId or groupId, from get_photo.'),
             )
-            .min(2)
+            .min(1)
             .describe('The shapes and paths.'),
           merge: z
             .array(FlatPoints.min(2))
@@ -735,10 +736,28 @@ export function vectorTools(deps: Editing & WindowPorts): Tool[] {
           erase: FlatPoints.nullable().describe(
             'Points x, y, x, y… in 0–1: the regions they are in go.',
           ),
+          knife: FlatPoints.min(4)
+            .nullable()
+            .describe('A line x, y, x, y… in 0–1 to cut along.'),
         })
         .describe('The shapes, and what to merge and take away.'),
-      run: async ({ photoId, ids, merge, erase }, context) => {
+      run: async ({ photoId, ids, merge, erase, knife }, context) => {
         const { photo } = photoOf(deps, context, photoId);
+        if (knife) {
+          const cut = preparedOr(
+            await knifeFlow(
+              photo.document,
+              ids,
+              pointsOf(knife),
+              deps.ports(context, photo.id),
+            ),
+            () =>
+              'The line cuts none of them through: give filled shapes or paths that are shown and not locked, and a line across them.',
+          );
+          return edit(context, photo.id, cut.make, (_after, made) => ({
+            stepIds: made.result,
+          }));
+        }
         const flow = await shapeBuilderFlow(
           photo.document,
           ids,

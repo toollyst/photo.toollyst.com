@@ -349,6 +349,27 @@ describe('path operations', () => {
     expect(made.data).toMatchObject({ changed: true, did: 'Divide shapes' });
     expect(made.data.stepIds).toHaveLength(3);
   });
+
+  test('shape_builder with a knife cuts a shape along the line, one alone is enough', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connectAgent(window, 'auto');
+    const red = await square(call);
+    const cut = (knife: number[]) =>
+      call('shape_builder', {
+        photoId: null,
+        ids: [red],
+        merge: null,
+        erase: null,
+        knife,
+      });
+    // Down through the middle of the square: two pieces where it was.
+    const made = await cut([0.25, 0, 0.25, 1]);
+    expect(made.data).toMatchObject({ changed: true, did: 'Knife' });
+    expect(made.data.stepIds).toHaveLength(2);
+    expect(stepOf(window, red)).toBeUndefined();
+    // A line beside them cuts nothing.
+    await expect(cut([0.9, 0, 0.9, 1])).rejects.toThrow(/cuts none/);
+  });
 });
 
 describe('Make with Top Object', () => {
