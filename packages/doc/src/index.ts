@@ -654,6 +654,20 @@ export {
   withSnapshot,
 } from './snapshot';
 export {
+  autoStack,
+  expandStack,
+  leaveStacks,
+  MAX_STACK_GAP,
+  moveToTop,
+  type PhotoStack,
+  readStacks,
+  type StackedItem,
+  stackedItems,
+  stackOf,
+  stackWorks,
+  unstack,
+} from './stacks';
+export {
   fontForFamily,
   importSvgLayers,
   type PointText,
