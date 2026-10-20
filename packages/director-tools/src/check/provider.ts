@@ -25,6 +25,7 @@ import {
 } from '@photo/doc';
 import {
   type AreaMeasure,
+  placementOutline,
   plainText,
   type Rect,
   type Size,
@@ -275,7 +276,16 @@ export const createCheckProvider = (deps: CheckDeps): Provider => ({
             const own = rgbOf(props.background);
             const measured = own
               ? contrastRatio(ink, luminance(...own))
-              : contrastUnder(under, turnedBounds(item.box, frame), color)?.low;
+              : contrastUnder(
+                  under,
+                  turnedBounds(item.box, frame),
+                  color,
+                  // Only under its letters' box, turned as drawn.
+                  placementOutline(item.box, frame, 1).map(([x, y]) => [
+                    x / frame.width,
+                    y / frame.height,
+                  ]),
+                )?.low;
             if (measured === undefined) continue;
             // An outline of another color keeps text apart from anything.
             const outline = rgbOf(props.outline);

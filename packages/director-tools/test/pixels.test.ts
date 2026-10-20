@@ -65,6 +65,16 @@ describe('measuring pixels', () => {
     expect(
       contrastUnder(picture, { x: 0.4, y: 0, width: 0.6, height: 1 }, white),
     ).toEqual({ low: 1, median: 1 });
+    // Only what is inside a turned outline: a slanted line over the black,
+    // its upright box reaching onto the white.
+    expect(
+      contrastUnder(picture, { x: 0, y: 0, width: 0.8, height: 1 }, white, [
+        [0, 0],
+        [0.45, 0],
+        [0.3, 1],
+        [0, 1],
+      ]),
+    ).toEqual({ low: 21, median: 21 });
   });
 
   test('the lightest even part: a white to balance from, with its cast', () => {

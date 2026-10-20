@@ -92,15 +92,34 @@ export function tone(pixels: Pixels): Tone {
   };
 }
 
+/** Whether a point is inside a polygon (even-odd). */
+function insidePolygon(
+  polygon: readonly [number, number][],
+  x: number,
+  y: number,
+): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [xi, yi] = polygon[i];
+    const [xj, yj] = polygon[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
 /**
- * How text of `color` reads on the pixels in `rect` (0–1 of the picture):
- * the contrast ratio most of it gets (only a tenth is lower) and the
- * median. Null when no visible pixel is there.
+ * How text of `color` reads on the pixels in `rect` (0–1 of the picture),
+ * only those inside `within` (its turned outline, 0–1) when given: the
+ * contrast ratio most of it gets (only a tenth is lower) and the median.
+ * Null when no visible pixel is there.
  */
 export function contrastUnder(
   pixels: Pixels,
   rect: Rect,
   color: [number, number, number],
+  within?: readonly [number, number][],
 ): { low: number; median: number } | null {
   const { width, height, data } = pixels;
   const left = Math.max(0, Math.floor(rect.x * width));
@@ -113,6 +132,12 @@ export function contrastUnder(
     for (let x = left; x < right; x += 1) {
       const i = (y * width + x) * 4;
       if (data[i + 3] < 128) continue;
+      if (
+        within &&
+        !insidePolygon(within, (x + 0.5) / width, (y + 0.5) / height)
+      ) {
+        continue;
+      }
       ratios.push(
         contrastRatio(text, luminance(data[i], data[i + 1], data[i + 2])),
       );
