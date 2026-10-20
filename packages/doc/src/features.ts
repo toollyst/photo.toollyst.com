@@ -838,7 +838,7 @@ const EDITS: readonly Feature[] = [
     id: 'three-d',
     name: '3D and materials',
     description:
-      'Makes a shape or path a 3D object: a plane turned in space, extruded or revolved, in perspective, lit by one light; its fill is the material.',
+      'Makes a shape or path a 3D object: a plane turned in space, extruded, revolved or inflated, in perspective, lit by one light; its fill is the material, and another layer can be mapped on its front.',
     on: 'shape',
     group: 'path',
     use: 'bar',

@@ -1,7 +1,7 @@
 import { type Area, areaAssets, areaUsesModel } from '../core/area';
 import { patternArtId } from '../core/pattern-tiling';
 import type { LayerData } from '../core/types';
-import { brushArtIds } from './brushes';
+import { brushArtIds, threeDArtId } from './brushes';
 import { isMaskable, layerSchema } from './define';
 import { getLayerSpec } from './index';
 import { MODEL_MASKS } from './mask';
@@ -89,6 +89,9 @@ export function layerReads(layer: LayerData): string[] {
             : []),
           ...(getLayerSpec(layer.kind)?.props.fillPatternArt
             ? [patternArtId(props)]
+            : []),
+          ...(getLayerSpec(layer.kind)?.props.threeDArt
+            ? [threeDArtId(props)]
             : []),
         ];
   return ids.filter((id): id is string => typeof id === 'string' && !!id);

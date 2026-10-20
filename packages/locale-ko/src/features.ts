@@ -60,8 +60,8 @@ export const features: Messages = {
     '아래에 있는 영역 텍스트가 간격을 두고 이것을 돌아 흐르거나, 안으로 흐릅니다.',
   'Break link': '연결 끊기',
   '3D and materials': '3D 및 재질',
-  'Makes a shape or path a 3D object: a plane turned in space, extruded or revolved, in perspective, lit by one light; its fill is the material.':
-    '도형이나 경로를 3D 물체로 만듭니다: 공간에서 돌린 평면, 돌출이나 회전체, 원근, 빛 하나. 칠이 재질입니다.',
+  'Makes a shape or path a 3D object: a plane turned in space, extruded, revolved or inflated, in perspective, lit by one light; its fill is the material, and another layer can be mapped on its front.':
+    '도형이나 패스를 3D 물체로 만듭니다. 공간에서 돌린 평면, 돌출, 회전체, 부풀리기를 원근과 빛 하나로 그립니다. 칠이 재질이고, 다른 레이어를 앞면에 입힐 수 있습니다.',
   'Video clip': '비디오 클립',
   'Makes the layer a clip on the video timeline: when it starts and ends, and how it fades in and out.':
     '레이어를 비디오 타임라인의 클립으로 만듭니다: 언제 시작하고 끝나는지, 어떻게 페이드 인·아웃되는지.',

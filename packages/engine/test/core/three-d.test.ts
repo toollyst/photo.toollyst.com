@@ -5,6 +5,7 @@ import {
   outlineLoops,
   type ThreeDSettings,
   threeDFaces,
+  threeDScene,
 } from '../../src/core/three-d';
 import type { PathData } from '../../src/core/vector-path';
 
@@ -296,5 +297,44 @@ describe('3D extrude, beveled', () => {
     const [outer, hole] = front.loops;
     expect(spanOf({ loops: [outer] }).width).toBeCloseTo(90);
     expect(spanOf({ loops: [hole] }).width).toBeCloseTo(50);
+  });
+});
+
+describe('3D front, for mapped artwork', () => {
+  it('maps a point of a turned extrusion’s front where its face is drawn', () => {
+    const { faces, front } = threeDScene(SQUARE, SIZE, {
+      ...FLAT,
+      rotateY: 30,
+    });
+    if (!front) throw new Error('no front');
+    const drawn = faces[faces.length - 1];
+    // Its corners land where the front face's are.
+    for (const [i, corner] of SQUARE[0].points.entries()) {
+      const at = front.map(corner.x, corner.y);
+      expect(at.x).toBeCloseTo(drawn.loops[0][i].x);
+      expect(at.y).toBeCloseTo(drawn.loops[0][i].y);
+    }
+    expect(front.drawn).toEqual(drawn.loops);
+  });
+
+  it('has none when its front faces away, or when it revolves', () => {
+    expect(threeDScene(SQUARE, SIZE, { ...FLAT, rotateY: 150 }).front).toBe(
+      null,
+    );
+    expect(threeDScene(SQUARE, SIZE, { ...FLAT, kind: 'revolve' }).front).toBe(
+      null,
+    );
+  });
+
+  it('lifts a point on an inflated front as high as it puffs', () => {
+    const { front } = threeDScene(SQUARE, SIZE, {
+      ...FLAT,
+      kind: 'inflate',
+      rotateY: 90,
+    });
+    if (!front) throw new Error('no front');
+    // Seen from the side, x is how high: the middle highest, the edge low.
+    expect(front.map(0, 0).x).toBeCloseTo(20);
+    expect(front.map(-50, 0).x).toBeCloseTo(-20);
   });
 });

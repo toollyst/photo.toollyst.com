@@ -135,6 +135,7 @@ export const shapeVector: VectorLayer = {
           size,
           short,
           fillOf(props, w, h, short),
+          art,
         ),
       };
     }

@@ -23,6 +23,9 @@ export type ThreeDChange = {
     | 'Taper'
     | 'BevelWidth'
     | 'BevelHeight'
+    | 'ArtScale'
+    | 'ArtX'
+    | 'ArtY'
     | 'Revolve'
     | 'Offset'
     | 'RotateX'
@@ -40,6 +43,8 @@ export type ThreeDChange = {
     BothSides: boolean;
     Bevel: 'none' | 'classic' | 'round' | 'cove' | 'step';
     BevelBoth: boolean;
+    /** Map Art: the layer (step or layer id) laid on its front; "" for none. */
+    Art: string;
     Shade: string;
   }
 >;

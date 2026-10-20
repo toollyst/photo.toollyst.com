@@ -62,7 +62,14 @@ export const pathVector: VectorLayer = {
       const color = closed ? fillOf(props, w, h, short) : NO_FILL;
       return {
         place,
-        marks: threeDMarks(props, whole, { width: w, height: h }, short, color),
+        marks: threeDMarks(
+          props,
+          whole,
+          { width: w, height: h },
+          short,
+          color,
+          art,
+        ),
       };
     }
     const { under, over } = appearanceMarks(props.appearance, {

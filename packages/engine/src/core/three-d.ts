@@ -336,7 +336,12 @@ function edgeDistance(loops: XY[][], p: XY): number {
 function inflateSolids(
   loops: XY[][],
   settings: ThreeDSettings,
-): { solids: Vec[][][]; back: Vec[][] | null } {
+): {
+  solids: Vec[][][];
+  back: Vec[][] | null;
+  /** How high its front stands at a point (its front surface). */
+  front?: (p: XY) => number;
+} {
   const all = loops.flat();
   if (!all.length || settings.depth <= 0) return { solids: [], back: null };
   const xs = all.map((p) => p.x);
@@ -415,8 +420,26 @@ function inflateSolids(
   const back = both
     ? null
     : loops.map((loop) => loop.map((p): Vec => [p.x, p.y, base]));
-  return { solids: [...behind, ...front], back };
+  return {
+    solids: [...behind, ...front],
+    back,
+    front: (p) => base + (insideLoops(loops, p) ? height(p) : 0),
+  };
 }
+
+/**
+ * Where a 3D object's front lies, for artwork mapped on it (Illustrator's
+ * Map Art): a point of the outline's flat units where it lands on the
+ * picture, and the front's outline there (to clip it by) and flat (to
+ * place it in). Only a front that faces the eye.
+ */
+export type ThreeDFront = {
+  map: (x: number, y: number) => XY;
+  /** The front's loops, flat, in the outline's units. */
+  flat: XY[][];
+  /** The front's loops as drawn on the picture (even-odd). */
+  drawn: XY[][];
+};
 
 /**
  * The faces of `path` (closed outlines fill; a revolve takes open ones too)
@@ -428,7 +451,18 @@ export function threeDFaces(
   size: { width: number; height: number },
   settings: ThreeDSettings,
 ): ThreeDFace[] {
+  return threeDScene(path, size, settings).faces;
+}
+
+/** `threeDFaces`, and its front (`ThreeDFront`) when it shows one. */
+export function threeDScene(
+  path: PathData,
+  size: { width: number; height: number },
+  settings: ThreeDSettings,
+): { faces: ThreeDFace[]; front: ThreeDFront | null } {
   const loops = outlineLoops(path);
+  // Its front as a surface: flat loops and how high each point stands.
+  let surface: { flat: XY[][]; z: (p: XY) => number } | null = null;
   // Each face: its loops (a cap has its holes).
   const solids: Vec[][][] = [];
   // A cap's side (+1 front, −1 back) by its face; sides have none.
@@ -463,7 +497,8 @@ export function threeDFaces(
     const closed = loops
       .filter((loop) => loop.closed)
       .map((loop) => loop.points);
-    const { solids: puffed, back } = inflateSolids(closed, settings);
+    const { solids: puffed, back, front } = inflateSolids(closed, settings);
+    if (front) surface = { flat: closed, z: front };
     solids.push(...puffed);
     if (back) {
       solids.push(back);
@@ -515,6 +550,7 @@ export function threeDFaces(
     const width = steps && bevel ? bevel.width : 0;
     if (settings.kind === 'plane' || settings.cap) {
       const front = ring(width, half);
+      surface = { flat: insetBy(width), z: () => half };
       solids.push(front);
       if (extrude) {
         const back = ring(both ? width : 0, -half);
@@ -615,7 +651,22 @@ export function threeDFaces(
   }
   // Farthest first: a painter's order (caps first or last, as they face).
   faces.sort((a, b) => (a.depth === b.depth ? 0 : a.depth - b.depth));
-  return faces.map(({ depth: _, ...face }) => face);
+  const shown = faces.map(({ depth: _, ...face }) => face);
+  // The front faces the eye: a plane either way, the rest on their front.
+  const showsFront = settings.kind === 'plane' || facesEye(1);
+  if (!surface || !showsFront || !surface.flat.length) {
+    return { faces: shown, front: null };
+  }
+  const { flat, z } = surface;
+  const map = (x: number, y: number) => project(turn([x, y, z({ x, y })]));
+  return {
+    faces: shown,
+    front: {
+      map,
+      flat,
+      drawn: flat.map((loop) => loop.map((p) => map(p.x, p.y))),
+    },
+  };
 }
 
 /** A face's color: `color` lit toward `shade`, a highlight toward white. */

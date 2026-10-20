@@ -422,9 +422,23 @@ export function brushArtIds(values: Values): string[] {
  * pattern of artwork.
  */
 export function artIds(values: Values): string[] {
-  const pattern = patternArtId(values);
   const ids = brushArtIds(values);
-  return pattern && !ids.includes(pattern) ? [...ids, pattern] : ids;
+  for (const id of [patternArtId(values), threeDArtId(values)]) {
+    if (id && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
+/** The layer a 3D front has mapped on it (Map Art); null for none. */
+export function threeDArtId(values: Values): string | null {
+  const id = values.threeDArt;
+  return values.threeD &&
+    values.threeD !== 'none' &&
+    values.threeD !== 'revolve' &&
+    typeof id === 'string' &&
+    id
+    ? id
+    : null;
 }
 
 /**
@@ -449,6 +463,8 @@ export function brushIsVector(
   values: Values,
   isVector: (id: string) => boolean,
 ): boolean {
+  const mapped = threeDArtId(values);
+  if (mapped && !isVector(mapped)) return false;
   const brush = brushOf(values);
   if (brush === 'bristle') return false;
   return brushArtIds(values).every(isVector);
