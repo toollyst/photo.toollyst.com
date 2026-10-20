@@ -163,6 +163,9 @@ export function readLocalFontsWith(read: FontFileReader | null) {
   localFonts = read;
 }
 
+/** Whether this thread can read installed fonts. */
+export const readsLocalFonts = () => localFonts !== null;
+
 async function bytesOf(
   read: FontFileReader | null,
   key: string,

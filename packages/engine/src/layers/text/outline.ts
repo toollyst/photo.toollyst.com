@@ -2,6 +2,7 @@ import { placementExtras } from '../../core/placement';
 import type { Placement, Rect, Size } from '../../core/types';
 import { bendPath, type PathData, type PathXY } from '../../core/vector-path';
 import { PathRecorder } from '../shape/to-path';
+import { isDeviceFont } from './device-faces';
 import { readableFont } from './fonts';
 import { contextMeasurer, type setFont, textLines } from './layout';
 import {
@@ -84,12 +85,15 @@ export type TextOutline = {
 
 /**
  * Whether a text layer can be drawn as outlines at all: one block of text
- * (not tiled), in a font whose files can be read, in a box not mirrored or
+ * (not tiled), in a font whose files can be read (a device font's when the
+ * device has its face), in a box not mirrored or
  * slanted (outlines are only turned).
  */
 export const isOutlinable = (props: Record<string, unknown>) =>
   props.repeat !== true &&
-  fontsOf(props).every((font) => readableFont(font.props.font)) &&
+  fontsOf(props).every(
+    (font) => readableFont(font.props.font) || isDeviceFont(font.props.font),
+  ) &&
   textLines(props as Parameters<typeof textLines>[0]).length > 0 &&
   !(
     props.position === 'free' &&
@@ -218,8 +222,10 @@ export function traceGlyph(
 
 /** Why a text layer's outlines could not be made. */
 export type OutlineProblem =
-  /** Tiled text, no text, or a device font (its files can't be read). */
+  /** Tiled text, no text, or a font whose files can't be read. */
   | { problem: 'not-outlinable' }
+  /** A device font (Sans, Serif …) drawn with a face the device doesn't list. */
+  | { problem: 'device-font' }
   /** The font's files did not load. */
   | { problem: 'unavailable' }
   /** A letter the font does not have: the canvas draws it in another font. */

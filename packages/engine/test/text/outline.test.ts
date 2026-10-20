@@ -129,7 +129,8 @@ describe('text outlines', () => {
   });
 
   it('says when it can’t outline', () => {
-    expect(isOutlinable(text({ font: 'sans' }))).toBe(false);
+    // A device font outlines from the installed face it draws with, when the device has it.
+    expect(isOutlinable(text({ font: 'sans' }))).toBe(true);
     // A font file the photo holds is read as a Google font's is.
     expect(isOutlinable(text({ font: 'a:face' }))).toBe(true);
     // So is a font installed on the device, read from it by name.
@@ -145,7 +146,7 @@ describe('text outlines', () => {
     expect(isOutlinable(text({ placement: { ...box, flipX: true } }))).toBe(
       false,
     );
-    expect(textOutline(text({ font: 'serif' }), IMAGE, FACES)).toEqual({
+    expect(textOutline(text({ repeat: true }), IMAGE, FACES)).toEqual({
       problem: 'not-outlinable',
     });
     expect(textOutline(text({ text: 'Hx' }), IMAGE, FACES)).toEqual({
@@ -343,9 +344,12 @@ describe('styled text outlines', () => {
     expect(bar.y).toBeGreaterThan(-125 + 40);
   });
 
-  it('is not outlinable when any range is in a device font', () => {
+  it('is outlinable with ranges in a device font or a Google font', () => {
     expect(
       isOutlinable(text({ runs: [{ start: 0, end: 1, font: 'serif' }] })),
+    ).toBe(true);
+    expect(
+      isOutlinable(text({ runs: [{ start: 0, end: 1, font: 'nope' }] })),
     ).toBe(false);
     expect(
       isOutlinable(text({ runs: [{ start: 0, end: 1, font: 'g:Lora' }] })),

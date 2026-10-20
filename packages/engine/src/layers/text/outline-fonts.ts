@@ -1,4 +1,5 @@
 import type { Size } from '../../core/types';
+import { deviceFace, isDeviceFont } from './device-faces';
 import { hasTextEffects, withTextEffects } from './effects';
 import {
   ensureFont,
@@ -229,15 +230,15 @@ function heldFileOf(lib: OpenType, font: HeldFont) {
 
 /**
  * The font files that draw `text` in a text layer's font and weight, for
- * outlines; null when the font is the device's own (its files can't be
- * read) or they did not load.
+ * outlines (a device font's: the installed face it draws with); null when
+ * the device has no such face or they did not load.
  */
 export async function outlineFaces(
   font: unknown,
   weight: unknown,
   text: string,
 ): Promise<OutlineFace[] | null> {
-  const held = heldFont(font);
+  const held = heldFont(font) ?? (await deviceFace(font, weight));
   if (held) {
     try {
       const parsed = await heldFileOf(await loadOpenType(), held);
@@ -314,7 +315,11 @@ export async function outlineText(
       ensureFont(font.props.font, font.props.weight, font.text),
     ),
   ]);
-  if (!found) return { problem: 'unavailable' };
+  if (!found) {
+    return fontsOf(props).some((font) => isDeviceFont(font.props.font))
+      ? { problem: 'device-font' }
+      : { problem: 'unavailable' };
+  }
   // A style with OpenType features is set from its font's tables, as the worker does.
   return textOutline(
     props,

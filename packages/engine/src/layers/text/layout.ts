@@ -25,6 +25,10 @@ const FONT_STACKS: Record<string, string> = {
     'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif',
 };
 
+/** The CSS stack a device font value draws with (Sans for any other). */
+export const deviceStack = (font: unknown) =>
+  FONT_STACKS[String(font)] ?? FONT_STACKS.sans;
+
 /** What measuring takes: a canvas context set to the font, or a font file's advances. */
 export type Measures = { measureText(text: string): { width: number } };
 
@@ -47,9 +51,7 @@ export function fontFamilyOf(font: unknown): string {
   const held = heldFont(font);
   if (held) return `"${heldFamily(held)}", ${FONT_STACKS.sans}`;
   const family = googleFamily(font);
-  return family
-    ? googleStack(family)
-    : (FONT_STACKS[String(font)] ?? FONT_STACKS.sans);
+  return family ? googleStack(family) : deviceStack(font);
 }
 
 const fontOf = (props: TextStyle, px: number) => {
@@ -62,8 +64,7 @@ const fontOf = (props: TextStyle, px: number) => {
     const weight = weightFor(family, Number(props.weight) || 400);
     return `${weight} ${px}px ${googleStack(family)}`;
   }
-  const stack = FONT_STACKS[String(props.font)] ?? FONT_STACKS.sans;
-  return `${props.weight} ${px}px ${stack}`;
+  return `${props.weight} ${px}px ${deviceStack(props.font)}`;
 };
 
 /** Sets the font and the letter spacing (a share of the font size) to draw or measure with. */
