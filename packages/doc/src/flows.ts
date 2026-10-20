@@ -297,7 +297,7 @@ export async function copyFlow(
 }
 
 /** The long side the picture a brush tip is made of is drawn at. */
-const TIP_DRAWN = 2048;
+const TIP_DRAWN = 1024;
 
 /**
  * Photoshop's Edit › Define Brush Preset: layer `from` alone, or what

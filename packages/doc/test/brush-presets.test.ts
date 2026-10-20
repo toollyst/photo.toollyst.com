@@ -131,7 +131,7 @@ describe('brush presets', () => {
     if (isFlowProblem(flow)) throw new Error(flow.problem);
     const edit = flow.make(photo, []);
     const kept = brushPreset(after(photo, edit), 'Dot');
-    expect(asked).toEqual([2048]);
+    expect(asked).toEqual([1024]);
     expect(kept?.style.spacing).toBe(25);
     const tip = decodeTip(kept?.style.tip as string);
     expect(tip?.width).toBeGreaterThanOrEqual(11);
