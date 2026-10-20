@@ -86,6 +86,7 @@ import {
   type PerspectiveChange,
   type PlanePlacement,
   PRINT_TEMPLATES,
+  type PuppetPin,
   paintFace,
   putTextInShape,
   putTextOnPath,
@@ -157,6 +158,7 @@ import {
   type PathPoint,
   type PathXY,
   type PersonPart,
+  type PuppetMode,
   type SnapGrid,
   type Stroke,
   type SymbolismTool,
@@ -223,6 +225,7 @@ import {
   knifeShapes,
   offsetShape,
   outlineStroke,
+  puppetWarpShapes,
   simplifyShape,
   smoothShape,
 } from '../../../features/combine-shapes';
@@ -543,6 +546,15 @@ export type FeatureInputs = {
   rasterize: undefined;
   /** A warp style or a mesh (text: a style) that bends the selected thing; null takes it off. */
   'envelope-distort': Envelope | null;
+  /**
+   * Puppet Warp on the selected shapes and paths (or `ids`): pins on the
+   * picture, 0–1; null takes it off.
+   */
+  'vector-puppet-warp': {
+    pins: PuppetPin[] | null;
+    mode?: PuppetMode;
+    ids?: string[];
+  };
   /** The selected shape's or path's 3D; null takes it off. */
   'three-d': ThreeDChange | null;
   /** The layer's clip on the video timeline; null takes it off. */
@@ -1020,6 +1032,10 @@ const RUNNERS: Runners = {
   'three-d': (context, change) => {
     const step = stepOf(context, 'shape');
     return edit(context.photo.id, (now) => setThreeD(now, step, change));
+  },
+  'vector-puppet-warp': (context, { pins, mode, ids }) => {
+    const bent = ids ?? context.targets.several ?? [stepOf(context, 'shape')];
+    return puppetWarpShapes(context.photo.id, [...bent], pins, mode);
   },
   'envelope-distort': (context, envelope) => {
     const step = context.targets.layer?.stepId;

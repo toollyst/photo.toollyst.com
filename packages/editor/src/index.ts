@@ -124,6 +124,7 @@ export {
   knifeShapes,
   offsetShape,
   outlineStroke,
+  puppetWarpShapes,
   simplifyShape,
   smoothShape,
 } from './features/combine-shapes';

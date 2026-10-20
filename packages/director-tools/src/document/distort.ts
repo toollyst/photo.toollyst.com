@@ -12,6 +12,7 @@ import {
   isBendable,
   LIQUIFY_TOOL,
   type PhotoDocument,
+  puppetWarp,
   releasePerspective,
   skewSteps,
   warpStep,
@@ -54,7 +55,7 @@ export function distortTools(deps: Editing): Tool[] {
       name: 'reshape',
       title: 'Flip, skew, perspective or warp',
       description:
-        'Mirrors or slants boxed items, or bends one image, Pixels layer or whole layer (perspective, warp; a layer bends as a smart object), or puts items on the perspective grid (`plane`; guides sets the grid). Null parts stay; one undo. Units: 0–1 of the photo.',
+        'Mirrors or slants boxed items, or bends one image, Pixels layer or whole layer (perspective, warp; a layer bends as a smart object), or puts items on the perspective grid (`plane`; guides sets the grid), or bends shapes and paths with puppet pins as one (`pins`; they stay vector). Null parts stay; one undo. Units: 0–1 of the photo.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -125,10 +126,37 @@ export function distortTools(deps: Editing): Tool[] {
             .describe(
               'Each on a plane of the perspective grid, its bottom left at x, y: drawn in perspective, still editable (pictures, shapes, paths, text).',
             ),
+          pins: z
+            .object({
+              pins: z
+                .array(
+                  z.object({
+                    from: z
+                      .array(z.number())
+                      .length(2)
+                      .describe('Where it is put, [x, y].'),
+                    to: z
+                      .array(z.number())
+                      .length(2)
+                      .describe('Where it goes; = from holds.'),
+                  }),
+                )
+                .max(32)
+                .describe('[] takes the pins off.'),
+              mode: z
+                .enum(['rigid', 'normal', 'distort'])
+                .nullable()
+                .describe('null: rigid.'),
+            })
+            .nullable()
+            .optional()
+            .describe(
+              'Illustrator’s Puppet Warp on the shapes and paths (or layers of them) in ids: pins, some moved, the rest bending round those that hold.',
+            ),
         })
         .describe('Items and changes.'),
       run: async (
-        { photoId, ids, flip, skew, corners, warp, plane },
+        { photoId, ids, flip, skew, corners, warp, plane, pins },
         context,
       ) => {
         const { photo } = photoOf(deps, context, photoId);
@@ -195,6 +223,27 @@ export function distortTools(deps: Editing): Tool[] {
                 frame,
                 pictureAspect(context, now, id),
               );
+            },
+            (now) => {
+              if (!pins) return null;
+              const made = puppetWarp(
+                now,
+                ids,
+                pins.pins.length
+                  ? pins.pins.map(({ from, to }) => ({
+                      from: [from[0], from[1]],
+                      to: [to[0], to[1]],
+                    }))
+                  : null,
+                frame,
+                pins.mode ?? 'rigid',
+              );
+              if (!made && pins.pins.length) {
+                throw new Error(
+                  'Puppet pins bend shapes and paths: none of those ids is one.',
+                );
+              }
+              return made;
             },
             (now) => {
               if (!plane) return null;

@@ -849,6 +849,46 @@ describe('reshape and liquify', () => {
     expect(await layers(call)).not.toContain('"corners"');
   });
 
+  test('bends shapes with puppet pins as one, and takes them off', async () => {
+    const window = createMemoryWindow(['beach.jpg']);
+    const { call } = await connect(window, 'auto');
+    const shape = (
+      await call('add_layer', {
+        photoId: 'beach.jpg',
+        toolId: 'layer:shape',
+        values: {
+          placement: { x: 0.2, y: 0.3, width: 0.4, height: 0.4, rotation: 0 },
+        },
+        layerId: null,
+      })
+    ).data.stepId as string;
+    const reshape = (pins: JsonObject) =>
+      call('reshape', {
+        photoId: 'beach.jpg',
+        ids: [shape],
+        flip: null,
+        skew: null,
+        corners: null,
+        warp: null,
+        plane: null,
+        pins,
+      });
+    const bent = await reshape({
+      pins: [
+        { from: [0.2, 0.5], to: [0.2, 0.5] },
+        { from: [0.6, 0.5], to: [0.6, 0.3] },
+      ],
+      mode: null,
+    });
+    expect(bent.data).toMatchObject({ changed: true, did: 'Puppet warp' });
+    const values = await layers(call);
+    expect(values).toContain('"warp":"puppet"');
+    expect(values).toContain('"warpPins":"2 strokes"');
+    const off = await reshape({ pins: [], mode: null });
+    expect(off.data).toMatchObject({ did: 'Release puppet warp' });
+    expect(await layers(call)).not.toContain('"warp":"puppet"');
+  });
+
   test('adds a liquify layer with strokes, then more to it', async () => {
     const window = createMemoryWindow();
     const { call } = await connect(window, 'auto');

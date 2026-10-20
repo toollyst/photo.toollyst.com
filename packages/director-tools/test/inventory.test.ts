@@ -261,9 +261,9 @@ const CAPABILITIES: {
     ],
   },
   {
-    what: 'flip, skew, perspective and warp',
+    what: 'flip, skew, perspective and warp; puppet pins on shapes',
     tool: 'reshape',
-    names: ['flip', 'skew', 'corners', 'warp'],
+    names: ['flip', 'skew', 'corners', 'warp', 'pins'],
   },
   {
     what: 'liquify',
@@ -1031,6 +1031,8 @@ describe('every engine layer', () => {
       'warpMesh',
       'warpShape',
       'warpWithin',
+      'warpPins',
+      'warpPuppet',
       'warpAppearance',
     ]);
     const STROKES = new Set([

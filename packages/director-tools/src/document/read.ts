@@ -182,6 +182,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'expand-appearance': 'path_ops',
   'create-gradient-mesh': 'path_ops',
   'envelope-distort': 'set_values',
+  'vector-puppet-warp': 'reshape',
   'three-d': 'set_values',
   'video-clip': 'timeline',
   'clip-speed': 'timeline',

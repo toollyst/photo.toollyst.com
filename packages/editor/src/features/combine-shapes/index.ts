@@ -14,6 +14,7 @@ export {
   bendWithEnvelope,
   changeEffects,
   expandShape,
+  puppetWarpShapes,
 } from './lib/live-effects';
 export {
   offsetShape,

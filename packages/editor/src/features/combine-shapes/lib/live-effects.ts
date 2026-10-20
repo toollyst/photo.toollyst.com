@@ -3,8 +3,10 @@ import {
   editEffects,
   envelopeDistort,
   expandAppearance,
+  type PuppetPin,
+  puppetWarp,
 } from '@photo/doc';
-import type { Envelope } from '@photo/engine';
+import type { Envelope, PuppetMode } from '@photo/engine';
 
 import { layerFrame, usePhotoStore } from '../../../entities/photo';
 
@@ -48,6 +50,27 @@ export function bendWithEnvelope(
     return edit;
   });
   return changed;
+}
+
+/**
+ * Illustrator's Puppet Warp on shapes and paths (`ids`, or layers for
+ * those on them): pins on the picture (0–1), some moved, bend them as one,
+ * still vector; null pins take it off. The steps bent, or null when none
+ * took it.
+ */
+export function puppetWarpShapes(
+  photoId: string,
+  ids: string[],
+  pins: PuppetPin[] | null,
+  mode?: PuppetMode,
+): string[] | null {
+  return (
+    usePhotoStore
+      .getState()
+      .edit(photoId, (photo) =>
+        puppetWarp(photo, ids, pins, layerFrame(photo), mode),
+      ) ?? null
+  );
 }
 
 /**

@@ -26,6 +26,7 @@ import {
   makeWithTopObject,
   takesEffects,
   takesEnvelope,
+  takesPins,
 } from './live-effects';
 import { isLivePaintStep } from './live-paint';
 import { isStrokedStep } from './path-ops';
@@ -895,6 +896,16 @@ const EDITS: readonly Feature[] = [
     on: 'photo',
     group: 'export',
     use: 'bar',
+  },
+  {
+    id: 'vector-puppet-warp',
+    name: 'Puppet warp on shapes',
+    description:
+      'Pins on shapes and paths, some moved, bend them as one, as Illustrator’s Puppet Warp; they stay vector and the pins stay to move again.',
+    on: 'shape',
+    group: 'path',
+    use: 'stage',
+    applies: (photo, { shape }) => takesPins(stepOf(photo, shape)),
   },
   {
     id: 'envelope-distort',
