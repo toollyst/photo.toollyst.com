@@ -693,3 +693,13 @@ export {
   type SavedDocument,
   savedDocument,
 } from './version';
+export {
+  DEFAULT_WEB_GALLERY,
+  type GalleryPage,
+  type GalleryPhoto,
+  MAX_GALLERY_PHOTOS,
+  normalizeWebGallerySettings,
+  type WebGallerySettings,
+  webGalleryExports,
+  webGalleryPages,
+} from './web-gallery';
