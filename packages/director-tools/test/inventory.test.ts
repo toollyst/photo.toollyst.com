@@ -528,6 +528,11 @@ const CAPABILITIES: {
     names: ['"from_guides"', '"scales"', 'alone', 'suffix', '"slices"'],
   },
   {
+    what: 'actions recorded from edits and played on many photos (Batch)',
+    tool: 'actions',
+    names: ['"record"', '"from_history"', '"play"', 'pixels'],
+  },
+  {
     what: 'a library on the device: swatches and styles saved and used in any photo',
     tool: 'libraries',
     names: ['"save"', '"use"', 'kinds'],

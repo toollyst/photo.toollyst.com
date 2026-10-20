@@ -1,0 +1,199 @@
+// Photoshop's Actions and Batch as a tool: edits recorded by name on the
+// device (from a photo's undo steps, as they are made or after the fact)
+// and played on other photos. Playing on an open photo is an edit,
+// proposed or applied as every other; on works in Recent that aren't open
+// it changes them at once, so it takes permission to make changes.
+
+import {
+  type JsonObject,
+  jsonResult,
+  type Tool,
+  tool,
+} from '@photo/director-mcp';
+import { type PhotoAction, playAction } from '@photo/doc';
+import { z } from 'zod';
+
+import type { ActionKeeping, Editing } from './deps';
+import { editHelpers } from './hand-over';
+import { PhotoId, photoOf } from './target';
+
+/** An action in short: its commands' labels, those off or never played marked. */
+const listed = (action: PhotoAction): JsonObject => ({
+  id: action.id,
+  name: action.name,
+  commands: action.commands.map(
+    (command): JsonObject => ({
+      label: command.label,
+      ...(command.on ? {} : { on: false }),
+      ...(command.pixels ? { pixels: true } : {}),
+    }),
+  ),
+});
+
+export function actionTools(deps: Editing & ActionKeeping): Tool[] {
+  const { edit } = editHelpers(deps);
+  const found = (id: string | null) => {
+    const key = id?.trim().toLowerCase();
+    const action = deps
+      .actions()
+      .find((each) => each.id === id || each.name.toLowerCase() === key);
+    if (!action) {
+      throw new Error(`There is no action ${id ?? ''}: "list" lists them.`);
+    }
+    return action;
+  };
+  return [
+    tool({
+      name: 'actions',
+      title: 'Actions',
+      description:
+        'Photoshop’s Actions and Batch, kept on this device. "list": each action’s id, name and commands (`pixels`: of the photo recorded, never played). "record" starts recording the photo’s edits as `name`, each undo step a command (only edits made, as in Auto; undone ones drop out); "stop" keeps it. "from_history" keeps the last `count` undo steps as `name`. "play" plays `id` (or name) on the photo or on `on`: open photos, each one edit with what played and what was skipped; works in Recent not open change at once (needs permission to make changes). "change" renames (`name`) or sets `command` (`index`, `on`, `values`). "remove". Keeping needs Propose or Auto.',
+      scope: 'read',
+      readOnly: false,
+      input: z.object({
+        photoId: PhotoId,
+        action: z.enum([
+          'list',
+          'record',
+          'stop',
+          'from_history',
+          'play',
+          'change',
+          'remove',
+        ]),
+        id: z.string().nullable().describe('The action’s id or name.'),
+        name: z.string().max(80).nullable(),
+        count: z.number().int().min(1).max(200).nullable(),
+        on: z
+          .array(z.string())
+          .min(1)
+          .max(500)
+          .nullable()
+          .describe('play: photo ids, or workIds (list_recent).'),
+        command: z
+          .object({
+            index: z.number().int().min(0),
+            on: z.boolean().nullable(),
+            values: z.record(z.string(), z.unknown()).nullable(),
+          })
+          .nullable(),
+      }),
+      run: async (input, context) => {
+        const { action } = input;
+        if (action === 'list') {
+          return jsonResult({ actions: deps.actions().map(listed) });
+        }
+        if (action === 'play') {
+          const chosen = found(input.id);
+          const { photos } = deps.photos(context);
+          const targets = input.on ?? [
+            photoOf(deps, context, input.photoId).photo.id,
+          ];
+          const open = targets.filter((id) =>
+            photos.some((photo) => photo.id === id),
+          );
+          const kept = targets.filter((id) => !open.includes(id));
+          if (kept.length && !context.caller.scopes.includes('write')) {
+            throw new Error(
+              'Playing on works in Recent changes them at once, with no undo: it takes permission to make changes directly.',
+            );
+          }
+          const results: JsonObject[] = [];
+          for (const id of new Set(open)) {
+            const result = await edit(
+              context,
+              id,
+              (photo) => playAction(photo, chosen),
+              (_after, made): JsonObject =>
+                made.result.skipped.length
+                  ? { skipped: made.result.skipped }
+                  : {},
+              { unchanged: 'Nothing in it plays on this photo.' },
+            );
+            const data = (result.structuredContent ?? {}) as JsonObject;
+            results.push({
+              photoId: id,
+              changed: data.changed ?? false,
+              ...(data.proposed ? { proposed: true } : {}),
+              ...(data.skipped ? { skipped: data.skipped } : {}),
+            });
+          }
+          if (kept.length) {
+            const done = await deps.playOnWorks(context, kept, chosen.id);
+            for (const [id, played] of Object.entries(done.results)) {
+              results.push({
+                workId: id,
+                changed: true,
+                ...(played.skipped.length ? { skipped: played.skipped } : {}),
+              });
+            }
+            if (done.missing.length) {
+              return jsonResult({
+                action: chosen.name,
+                photos: results,
+                missing: done.missing,
+              });
+            }
+          }
+          return jsonResult({ action: chosen.name, photos: results });
+        }
+        if (!context.caller.scopes.includes('propose')) {
+          throw new Error(
+            `Not allowed: ${action} needs permission to propose changes (Propose or Auto), which this connection does not have.`,
+          );
+        }
+        let made: PhotoAction | null = null;
+        switch (action) {
+          case 'record': {
+            const { photo } = photoOf(deps, context, input.photoId);
+            if (!deps.startRecording(photo.id, input.name ?? 'Action')) {
+              throw new Error('There is no such photo.');
+            }
+            return jsonResult({ recording: photo.id });
+          }
+          case 'stop':
+            made = deps.stopRecording();
+            if (!made) {
+              return jsonResult({ note: 'Nothing was recorded.' });
+            }
+            break;
+          case 'from_history': {
+            const { photo } = photoOf(deps, context, input.photoId);
+            made = deps.actionFromHistory(
+              photo.id,
+              input.count ?? 1,
+              input.name ?? 'Action',
+            );
+            if (!made) throw new Error('The photo has no undo steps to keep.');
+            break;
+          }
+          case 'change': {
+            const command = input.command
+              ? {
+                  index: input.command.index,
+                  ...(input.command.on === null
+                    ? {}
+                    : { on: input.command.on }),
+                  ...(input.command.values
+                    ? { values: input.command.values }
+                    : {}),
+                }
+              : undefined;
+            made = deps.changeAction(found(input.id).id, {
+              ...(input.name ? { name: input.name } : {}),
+              ...(command ? { command } : {}),
+            });
+            if (!made) {
+              return jsonResult({ note: 'Nothing changed.' });
+            }
+            break;
+          }
+          case 'remove':
+            deps.removeAction(found(input.id).id);
+            return jsonResult({ actions: deps.actions().map(listed) });
+        }
+        return jsonResult(listed(made as PhotoAction));
+      },
+    }),
+  ];
+}

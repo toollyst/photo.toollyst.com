@@ -141,6 +141,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'record-measurements': 'measure',
   slices: 'slices',
   libraries: 'libraries',
+  actions: 'actions',
   guides: 'guides',
   grid: 'guides',
   'perspective-grid': 'guides',

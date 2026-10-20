@@ -12,6 +12,7 @@ import type {
   Edit,
   FileMetadata,
   InfoChange,
+  PhotoAction,
   PhotoDocument,
   PhotoInfo,
   PhotoPorts,
@@ -282,12 +283,55 @@ export type SharedLibrary = {
   keepSharedLibrary(library: DocumentLibrary): boolean;
 };
 
+/** What playing an action did on a photo. */
+export type ActionPlayed = { played: number; skipped: string[] };
+
+/**
+ * Photoshop's Actions kept on the device. Recording reads a photo's own
+ * undo steps, so it records what the window commits (Auto mode's edits).
+ */
+export type ActionKeeping = {
+  /** Every action kept, in the order made. */
+  actions(): PhotoAction[];
+  /** Starts recording a photo's edits under a name; false when there is no such photo. */
+  startRecording(photoId: string, name: string): boolean;
+  /** Stops recording; the action kept, or null when it recorded nothing. */
+  stopRecording(): PhotoAction | null;
+  /** A photo's last undo steps kept as an action; null when there are none. */
+  actionFromHistory(
+    photoId: string,
+    count: number,
+    name: string,
+  ): PhotoAction | null;
+  /** Renamed, or a command turned on or off or given values; null when nothing changed. */
+  changeAction(
+    id: string,
+    change: {
+      name?: string;
+      command?: {
+        index: number;
+        on?: boolean;
+        values?: Record<string, unknown>;
+      };
+    },
+  ): PhotoAction | null;
+  /** Forgets one; false when there is none. */
+  removeAction(id: string): boolean;
+  /** Plays one on works in Recent that aren't open, changed at once (no undo). */
+  playOnWorks(
+    context: ToolContext,
+    workIds: string[],
+    actionId: string,
+  ): Promise<{ results: Record<string, ActionPlayed>; missing: string[] }>;
+};
+
 export type DocumentDeps = Editing &
   UndoHistory &
   PhotoOpening &
   RecentWorks &
   Library &
   SharedLibrary &
+  ActionKeeping &
   WindowPorts &
   AutoSyncing &
   WorkSyncing;

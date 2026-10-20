@@ -11,6 +11,7 @@ import {
   type BookSettings,
   bookPages,
   type Collection,
+  changeActionCommand,
   changeInfo,
   type DocumentLibrary,
   type Edit,
@@ -23,11 +24,13 @@ import {
   isStepOn,
   measuredInUnits,
   NO_INFO,
+  type PhotoAction,
   type PhotoDocument,
   type PhotoInfo,
   type PrintSettings,
   placedItems,
   printPages,
+  recordCommands,
   type SlideshowSettings,
   type Snapshot,
   type SyncPart,
@@ -169,6 +172,17 @@ export type MemoryWindow = DocumentDeps &
     presets: ExportPreset[];
     /** The library kept on the device. */
     library: DocumentLibrary;
+    /** The actions kept on the device. */
+    actions_: PhotoAction[];
+    /** The photo being recorded, from which of its commits. */
+    recordingFrom: { photoId: string; name: string; at: number } | null;
+    /** Each commit, by photo, as the window's undo steps keep it. */
+    commits: Map<
+      string,
+      { label: string; before: PhotoDocument; after: PhotoDocument }[]
+    >;
+    /** Every action played on works in Recent, in order. */
+    playedOnWorks: { workIds: string[]; actionId: string }[];
     /** Every bake drawn, in order. */
     baked: { photoId: string; plan: BakePlan }[];
     /** Every area drawn as a mask, in order. */
@@ -225,6 +239,23 @@ export function createMemoryWindow(
     }
     return history;
   };
+  const commitsOf = (photoId: string) => {
+    let list = window.commits.get(photoId);
+    if (!list) {
+      list = [];
+      window.commits.set(photoId, list);
+    }
+    return list;
+  };
+  const keepAction = (
+    name: string,
+    commands: PhotoAction['commands'],
+  ): PhotoAction | null => {
+    if (!commands.length) return null;
+    const action = { id: crypto.randomUUID(), name, commands };
+    window.actions_.push(action);
+    return structuredClone(action);
+  };
   const window: MemoryWindow = {
     errors: new Map(),
     committed,
@@ -240,6 +271,10 @@ export function createMemoryWindow(
     galleriesWith: [],
     presets: [],
     library: {},
+    actions_: [],
+    recordingFrom: null,
+    commits: new Map(),
+    playedOnWorks: [],
     baked: [],
     areas: [],
     faces: new Map(),
@@ -354,6 +389,55 @@ export function createMemoryWindow(
       return { changed, missing };
     },
     syncedWorks: [],
+    actions: () => structuredClone(window.actions_),
+    startRecording(photoId, name) {
+      if (!committed.has(photoId)) return false;
+      window.recordingFrom = { photoId, name, at: commitsOf(photoId).length };
+      return true;
+    },
+    stopRecording() {
+      const from = window.recordingFrom;
+      if (!from) return null;
+      window.recordingFrom = null;
+      return keepAction(
+        from.name,
+        recordCommands(commitsOf(from.photoId).slice(from.at)),
+      );
+    },
+    actionFromHistory(photoId, count, name) {
+      return keepAction(name, recordCommands(commitsOf(photoId).slice(-count)));
+    },
+    changeAction(id, change) {
+      const at = window.actions_.findIndex((action) => action.id === id);
+      if (at < 0) return null;
+      let next: PhotoAction | null = window.actions_[at];
+      if (change.command) {
+        const { index, ...rest } = change.command;
+        next = changeActionCommand(next, index, rest);
+      }
+      if (next && change.name) next = { ...next, name: change.name };
+      if (!next || next === window.actions_[at]) return null;
+      window.actions_[at] = next;
+      return structuredClone(next);
+    },
+    removeAction(id) {
+      const before = window.actions_.length;
+      window.actions_ = window.actions_.filter((action) => action.id !== id);
+      return window.actions_.length < before;
+    },
+    async playOnWorks(_context, workIds, actionId) {
+      window.playedOnWorks.push({ workIds, actionId });
+      const known = (id: string) =>
+        window.recent.some((each) => each.id === id);
+      return {
+        results: Object.fromEntries(
+          workIds
+            .filter(known)
+            .map((id) => [id, { played: 1, skipped: [] as string[] }]),
+        ),
+        missing: workIds.filter((id) => !known(id)),
+      };
+    },
     sharedLibrary: () => structuredClone(window.library),
     keepSharedLibrary(library) {
       window.library = structuredClone(library);
@@ -533,6 +617,7 @@ export function createMemoryWindow(
         history.past.push(now);
         history.future = [];
         committed.set(photoId, after);
+        commitsOf(photoId).push({ label: edit.label, before: now, after });
         return 'applied';
       }
       drafts.set(photoId, after);
@@ -605,6 +690,7 @@ export function createMemoryWindow(
           : [history.future, history.past];
       const back = from.pop();
       if (!back) return null;
+      if (action === 'undo') commitsOf(photoId).pop();
       to.push(committed.get(photoId) ?? EMPTY);
       committed.set(photoId, back);
       return 'the last change';

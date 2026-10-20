@@ -230,10 +230,17 @@ export function sdkIndex(tools: readonly Tool[]): string {
     'help("<method>") gives its exact arguments; help("elements" | "layers") what can be added; help("layer:<kind>") the fields add_layer and set_values take, with defaults; help("<words>") searches all of it.',
     ...scriptTools(tools).map(
       (each) =>
-        `  ${signature(each, true)}${NEEDS[each.scope] ?? ''} — ${each.title}`,
+        `  ${signature(each, true)}${NEEDS[each.scope] ?? ''}${titled(each)}`,
     ),
   ].join('\n');
 }
+
+/** A tool's title after its name, when it says more than the name does. */
+const titled = (tool: Tool) =>
+  tool.title.toLowerCase().replace(/[^a-z]/g, '') ===
+  tool.name.replace(/_/g, '')
+    ? ''
+    : ` — ${tool.title}`;
 
 /** A Zod schema's fields as lines (an element's form). */
 export const formLines = (

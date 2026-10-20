@@ -23,7 +23,9 @@ import {
   type PhotoView,
 } from '@photo/director-tools';
 import {
+  actionFromHistory,
   autoSync,
+  changeAction,
   changePhotoInfo,
   duplicatePhoto,
   exportPresets,
@@ -46,12 +48,17 @@ import {
   photoMetadata,
   photoPorts,
   photoSnapshots,
+  playActionOn,
   proposedDocument,
+  removeAction,
   removeExportPreset,
+  savedActions,
   saveExportPreset,
   setAutoSync,
   sharedLibrary,
   shortenMiddle,
+  startRecording,
+  stopRecording,
   svgAssets,
   syncWorkSettings,
   usePhotoStore,
@@ -284,6 +291,25 @@ const documentDeps: DocumentDeps = {
   },
   sharedLibrary,
   keepSharedLibrary,
+  actions: savedActions,
+  startRecording,
+  stopRecording,
+  actionFromHistory,
+  changeAction,
+  removeAction,
+  // Actions played on works in Recent change them at once (no undo), so
+  // the person is told.
+  async playOnWorks(context, workIds, actionId) {
+    const done = await playActionOn(actionId, workIds);
+    const count = Object.keys(done.results).length;
+    if (count) {
+      toast.add({
+        title: `${context.caller.client.name} played an action on ${count === 1 ? 'a photo' : `${count} photos`}`,
+        description: 'Works in Recent changed.',
+      });
+    }
+    return done;
+  },
   // Lightroom's library: what is said about photos is not an edit of them,
   // so it is done at once, and the person is told.
   async setInfo(context, ids, change) {

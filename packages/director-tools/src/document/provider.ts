@@ -1,5 +1,6 @@
 import type { Provider } from '@photo/director-mcp';
 
+import { actionTools } from './actions';
 import { addTools } from './add';
 import { animationTools } from './animation';
 import { areaTools } from './areas';
@@ -56,6 +57,7 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...textTools(deps),
     ...swatchTools(deps),
     ...sharedLibraryTools(deps),
+    ...actionTools(deps),
     ...recentTools(deps),
     ...libraryTools(deps),
   ],
