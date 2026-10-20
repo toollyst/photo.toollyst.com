@@ -85,6 +85,7 @@ export type FileFormat =
   | 'apng'
   | 'comps'
   | 'sets'
+  | 'slices'
   | 'ase'
   | 'cmyk'
   | null;
@@ -99,12 +100,13 @@ export const FileFormatInput = z
     'apng',
     'comps',
     'sets',
+    'slices',
     'ase',
     'cmyk',
   ])
   .nullable()
   .describe(
-    'null: the file Download saves. svg, pdf: vectors where possible, else pictures; a file (svg: a ZIP) or page per artboard. project: a .toollyst, layers editable. psd: layered. comps, sets: a ZIP of layer comps, data sets. ase: swatches. cmyk: a TIFF for color_settings.',
+    'null: the file Download saves. svg, pdf: vectors where possible, else pictures; a file (svg: a ZIP) or page per artboard. project: a .toollyst, layers editable. psd: layered. comps, sets, slices: a ZIP of each. ase: swatches. cmyk: a TIFF for color_settings.',
   );
 
 /** How big the finished image is. */

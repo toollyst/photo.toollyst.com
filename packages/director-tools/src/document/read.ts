@@ -139,6 +139,7 @@ export const FEATURE_TOOLS: Record<string, string> = {
   straighten: 'straighten',
   count: 'count',
   'record-measurements': 'measure',
+  slices: 'slices',
   guides: 'guides',
   grid: 'guides',
   'perspective-grid': 'guides',

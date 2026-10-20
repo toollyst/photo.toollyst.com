@@ -522,6 +522,11 @@ const CAPABILITIES: {
     names: ['from', 'to'],
   },
   {
+    what: 'slices and assets saved as files of their own, at sizes',
+    tool: 'slices',
+    names: ['"from_guides"', '"scales"', 'alone', 'suffix', '"slices"'],
+  },
+  {
     what: 'guides, the grid, snapping, units and resolution',
     tool: 'guides',
     names: [
