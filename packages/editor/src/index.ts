@@ -117,6 +117,7 @@ export {
   convertTextToShapes,
   drawBlob,
   drawPencil,
+  drawShaper,
   editPath,
   eraseShapes,
   expandShape,

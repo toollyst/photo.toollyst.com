@@ -107,6 +107,7 @@ import {
   resizeCanvas,
   type SameBy,
   type ScreenScale,
+  type ShaperInput,
   type SimplifySettings,
   type SkyReplacement,
   SLIDESHOW_TEMPLATES,
@@ -228,6 +229,7 @@ import {
   convertTextToShapes,
   drawBlob,
   drawPencil,
+  drawShaper,
   editPath,
   eraseShapes,
   expandShape,
@@ -618,6 +620,7 @@ export type FeatureInputs = {
     | { apply: string; merge?: boolean }
     | { unlink: true };
   pencil: PencilInput;
+  shaper: ShaperInput;
   /** Into the set `setId`, or a new one. */
   'spray-symbols': SprayInput & { setId?: string };
   symbolism: SymbolismInput & { tool: SymbolismTool };
@@ -1181,6 +1184,7 @@ const RUNNERS: Runners = {
     );
   },
   pencil: ({ photo }, input) => drawPencil(photo.id, input),
+  shaper: ({ photo }, input) => drawShaper(photo.id, input),
   'spray-symbols': ({ photo }, { setId, ...input }) =>
     spraySymbols(photo.id, input, setId),
   symbolism: (context, { tool, ...input }) =>

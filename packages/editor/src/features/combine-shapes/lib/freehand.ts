@@ -9,6 +9,8 @@ import {
   knifeFlow,
   type PencilInput,
   pencilFlow,
+  type ShaperInput,
+  shaperFlow,
 } from '@photo/doc';
 import type { PathXY } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
@@ -23,7 +25,7 @@ import { translate } from '../../../shared/i18n';
 
 /*
  * Illustrator's freehand tools for the screens that will draw with them
- * (no button or key here yet) and the agent's paint: the Pencil, the Blob
+ * (no button or key here yet) and the agent's paint: the Pencil, the Shaper, the Blob
  * Brush, the Eraser on shapes and the Knife, and Intertwine's click. paper.js loads the first time; the edits
  * are doc's flows, one undo a stroke.
  */
@@ -55,6 +57,12 @@ async function runFreehand<R>(
 export const drawPencil = (photoId: string, input: PencilInput) =>
   runFreehand(photoId, (photo) =>
     pencilFlow(photo, input, photoPorts(photoId)),
+  );
+
+/** The Shaper: a rough drawing as the shape it means, drawn true. */
+export const drawShaper = (photoId: string, input: ShaperInput) =>
+  runFreehand(photoId, async (photo) =>
+    shaperFlow(photo, input, photoPorts(photoId)),
   );
 
 /** The Blob Brush: a painted stroke as a filled shape, joined with those of its color it touches. */

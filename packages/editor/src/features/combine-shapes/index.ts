@@ -6,6 +6,7 @@ export {
 export {
   drawBlob,
   drawPencil,
+  drawShaper,
   eraseShapes,
   intertwineShapes,
   knifeShapes,
