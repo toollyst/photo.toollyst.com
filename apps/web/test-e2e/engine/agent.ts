@@ -511,3 +511,23 @@ export function unzip(zip: Buffer): { name: string; bytes: Buffer }[] {
   }
   return files;
 }
+
+/** The pixels an inch a PNG's pHYs or a JPEG's JFIF header says. */
+export function density(bytes: Buffer): number | null {
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+    return bytes.toString('latin1', 6, 11) === 'JFIF\0' && bytes[13] === 1
+      ? bytes.readUInt16BE(14)
+      : null;
+  }
+  let at = 8;
+  while (at + 8 <= bytes.length) {
+    const length = bytes.readUInt32BE(at);
+    const type = bytes.toString('latin1', at + 4, at + 8);
+    if (type === 'pHYs') {
+      return Math.round(bytes.readUInt32BE(at + 8) * 0.0254);
+    }
+    if (type === 'IDAT') return null;
+    at += 12 + length;
+  }
+  return null;
+}

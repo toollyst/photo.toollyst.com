@@ -5,7 +5,7 @@ import {
   type PrintSettings,
   printPages,
 } from '@photo/doc';
-import { writePdf } from '@photo/engine';
+import { withDensity, writePdf } from '@photo/engine';
 import { toast } from '@photo/ui/components/toast';
 
 import { renderSteps } from '../../../entities/photo';
@@ -61,11 +61,21 @@ export async function pagesFile(
     );
     return { blob, name: `${name}.pdf`, pages: pages.length };
   }
-  if (made.length === 1) {
-    return { blob: made[0], name: `${name}.jpg`, pages: 1 };
+  // Each JPEG says its paper's resolution, so it prints the page's size.
+  const files = await Promise.all(
+    made.map(async (blob, index) => {
+      const ppi = (pages[index].width / pages[index].points.width) * 72;
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      return new Blob([withDensity(bytes, blob.type, ppi)], {
+        type: blob.type,
+      });
+    }),
+  );
+  if (files.length === 1) {
+    return { blob: files[0], name: `${name}.jpg`, pages: 1 };
   }
   const blob = await createZip(
-    made.map((page, index) => ({
+    files.map((page, index) => ({
       name: `${name}-${String(index + 1).padStart(2, '0')}.jpg`,
       blob: page,
     })),

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { callTool, expect, test } from '../fixtures';
-import { decode, newCanvas, type Point, start } from './agent';
+import { decode, density, newCanvas, type Point, start, unzip } from './agent';
 
 /*
  * Lightroom's Print to a file: open photos laid out on pages by the
@@ -223,4 +223,8 @@ test('makes a book: a cover with its title over the first photo, then layouts in
     format: 'jpeg',
   });
   expect(two).toMatchObject({ pages: 2, mimeType: 'application/zip' });
+  // Each page says its paper's resolution, so it prints 2 inches wide.
+  const pages = unzip(Buffer.from(two.base64, 'base64'));
+  expect(pages.map((each) => density(each.bytes))).toEqual([100, 100]);
+  expect(density(Buffer.from(cover.base64, 'base64'))).toBe(100);
 });
