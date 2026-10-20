@@ -1,7 +1,15 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { call, exported, newCanvas, type Point, photoOf, start } from './agent';
+import {
+  call,
+  exported,
+  newCanvas,
+  type Point,
+  photoOf,
+  recordedVideo,
+  start,
+} from './agent';
 
 /*
  * Video clips on the video timeline, as an agent brings them (open_image
@@ -9,42 +17,6 @@ import { call, exported, newCanvas, type Point, photoOf, start } from './agent';
  * it, its layer showing its first frame; the rendered video follows the
  * clip's own frames. The test video is recorded in the page: red, then blue.
  */
-
-/** A WebM the page records from a canvas: red for half its length, then blue; base64. */
-function recordedVideo(page: Page, seconds = 1.2) {
-  return page.evaluate(async (seconds) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 160;
-    canvas.height = 96;
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('no canvas');
-    const stream = canvas.captureStream(30);
-    const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
-    const chunks: Blob[] = [];
-    recorder.ondataavailable = (event) => chunks.push(event.data);
-    const stopped = new Promise((resolve) => {
-      recorder.onstop = resolve;
-    });
-    const began = performance.now();
-    recorder.start();
-    await new Promise<void>((resolve) => {
-      const paint = () => {
-        const elapsed = (performance.now() - began) / 1000;
-        context.fillStyle = elapsed < seconds / 2 ? '#ff0000' : '#0000ff';
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        if (elapsed < seconds) requestAnimationFrame(paint);
-        else resolve();
-      };
-      paint();
-    });
-    recorder.stop();
-    await stopped;
-    const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
-    let text = '';
-    for (const byte of bytes) text += String.fromCharCode(byte);
-    return btoa(text);
-  }, seconds);
-}
 
 /** A GIF's frames: each its length (ms) and RGB at `points`. */
 function gifFrames(page: Page, base64: string, points: Point[]) {

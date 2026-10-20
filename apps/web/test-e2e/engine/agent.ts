@@ -423,3 +423,39 @@ export function watchVideo(
     { base64, moments, points },
   );
 }
+
+/** A WebM the page records from a canvas: red for half its length, then blue; base64. */
+export function recordedVideo(page: Page, seconds = 1.2) {
+  return page.evaluate(async (seconds) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 160;
+    canvas.height = 96;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('no canvas');
+    const stream = canvas.captureStream(30);
+    const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (event) => chunks.push(event.data);
+    const stopped = new Promise((resolve) => {
+      recorder.onstop = resolve;
+    });
+    const began = performance.now();
+    recorder.start();
+    await new Promise<void>((resolve) => {
+      const paint = () => {
+        const elapsed = (performance.now() - began) / 1000;
+        context.fillStyle = elapsed < seconds / 2 ? '#ff0000' : '#0000ff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        if (elapsed < seconds) requestAnimationFrame(paint);
+        else resolve();
+      };
+      paint();
+    });
+    recorder.stop();
+    await stopped;
+    const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
+    let text = '';
+    for (const byte of bytes) text += String.fromCharCode(byte);
+    return btoa(text);
+  }, seconds);
+}
