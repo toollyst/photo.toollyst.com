@@ -389,9 +389,10 @@ test('every engine layer adds to a photo and makes a file', async ({
   await openImage(page, photo('second photo.png'));
   await openImage(page, photo('photo.png', 320, 200));
   const { text } = await callTool(page, 'help', { topic: 'layers' }, 'ask');
-  const kinds = [...text.matchAll(/^ {2}(layer:[a-z]+) — /gm)].map(
-    ([, toolId]) => toolId,
-  );
+  // Camera RAW develops only a photo opened from a RAW file (camera-raw.spec.ts).
+  const kinds = [...text.matchAll(/^ {2}(layer:[a-z]+) — /gm)]
+    .map(([, toolId]) => toolId)
+    .filter((toolId) => toolId !== 'layer:raw');
   expect(kinds.length).toBeGreaterThanOrEqual(40);
   for (const toolId of kinds) {
     await added(page, toolId);
