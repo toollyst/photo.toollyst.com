@@ -109,7 +109,8 @@ export const text = defineLayer({
       label: 'Text',
       default: 'Your text',
       multiline: true,
-      maxLength: 300,
+      // A story that runs through threaded boxes, pages of it.
+      maxLength: 20000,
     }),
     font: prop.select({
       label: 'Font',

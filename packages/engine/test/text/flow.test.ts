@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { polylineOf } from '../../src/core/path-walk';
+import { getLayerSpec } from '../../src/layers';
+import { normalizeValue } from '../../src/schema';
 // The layers' index hands the wrap its kinds.
 import '../../src/layers';
 import { flowSlots, spanInside } from '../../src/layers/text/flow';
@@ -230,6 +232,27 @@ describe('area type and threaded text', () => {
         measure,
       )?.hidden,
     ).toBe(0);
+  });
+});
+
+describe('a story', () => {
+  it('keeps a long story whole, as a layer holds it, to run through its boxes', () => {
+    const spec = getLayerSpec('text')?.props.text;
+    if (!spec) throw new Error('no text prop');
+    // A flyer's or a page's worth of words, not a caption's.
+    const story = 'The harbour wakes. '.repeat(400);
+    expect(normalizeValue(spec, story)).toBe(story);
+    const ran = planText(
+      text({
+        text: story.slice(0, 400),
+        frames: [{ x: 0.5, y: 0, width: 0.5, height: 1, rotation: 0 }],
+      }),
+      IMAGE,
+      measure,
+    );
+    if (!ran?.pieces) throw new Error('no pieces');
+    // Past its own box (125 below its middle), it goes on into the next.
+    expect(ran.pieces.some((piece) => piece.y > 130)).toBe(true);
   });
 });
 
