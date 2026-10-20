@@ -581,6 +581,45 @@ test('a knockout layer cuts through to the bottom of its layer, or to the photo'
   expect(blue(middle)).toBe(true);
 });
 
+test('a glow fades by distance when Precise, and its noise specks it', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 400, '#000000');
+  // A white square, 140–260 px, with a red glow 5 % (20 px) out.
+  const { layerId } = await shape(page, {
+    placement: box(0.35, 0.35, 0.3, 0.3),
+    fill: '#ffffff',
+  });
+  await setValues(page, layerId, {
+    styleGlow: true,
+    styleGlowColor: '#ff0000',
+    styleGlowOpacity: 100,
+    styleGlowBlend: 'source-over',
+    styleGlowSize: 5,
+    styleGlowTechnique: 'precise',
+  });
+  // 10 px out of the left edge: about half way along the fade.
+  const out: Point = [130 / 400, 0.5];
+  let [red] = await colorsAt(page, [out]);
+  expect(red[0]).toBeGreaterThan(110);
+  expect(red[0]).toBeLessThan(150);
+  // Softer: blurred, less of it reaches as far.
+  await setValues(page, layerId, { styleGlowTechnique: 'softer' });
+  [red] = await colorsAt(page, [out]);
+  expect(red[0]).toBeLessThan(110);
+  // Noise: neighbours along the glow differ.
+  await setValues(page, layerId, {
+    styleGlowTechnique: 'precise',
+    styleGlowNoise: 100,
+  });
+  const row = await colorsAt(
+    page,
+    Array.from({ length: 8 }, (_, i): Point => [(124 + i) / 400, 0.5]),
+  );
+  expect(new Set(row.map(([r]) => r)).size).toBeGreaterThan(4);
+});
+
 test('a stroke can be a gradient across what is drawn', async ({ page }) => {
   await canvas(page);
   const { layerId } = await shape(page, {
