@@ -89,8 +89,22 @@ export type PuckerEffect = Shown & { type: 'pucker'; amount: number };
 /** Twist: turned `angle` degrees at the middle, less toward the edge. */
 export type TwistEffect = Shown & { type: 'twist'; angle: number };
 
-/** Round Corners: every corner rounded with `radius`. */
-export type RoundEffect = Shown & { type: 'round'; radius: number };
+/** How a corner is cut: Illustrator's corner widget kinds. */
+export const CORNER_KINDS = ['round', 'inverted', 'chamfer'] as const;
+export type CornerKind = (typeof CORNER_KINDS)[number];
+
+/**
+ * Round Corners, and Illustrator's live corners: every corner (or those
+ * numbered in `at`, 1 the first point drawn) rounded with `radius`, cut
+ * round the other way (`inverted`, about the corner) or cut straight
+ * (`chamfer`).
+ */
+export type RoundEffect = Shown & {
+  type: 'round';
+  radius: number;
+  corner: CornerKind;
+  at: number[];
+};
 
 /**
  * Transform: scaled (%), flipped, turned (degrees, about the middle) and
@@ -139,7 +153,13 @@ export type EffectField =
       default: string;
       about: string;
     }
-  | { kind: 'switch'; default: boolean; about: string };
+  | { kind: 'switch'; default: boolean; about: string }
+  | {
+      kind: 'list';
+      /** Whole numbers from 1, at most this many. */
+      most: number;
+      about: string;
+    };
 
 const length = (min: number, max: number, value: number, about: string) =>
   ({
@@ -239,6 +259,17 @@ export const EFFECT_FIELDS: Record<
   },
   round: {
     radius: length(0, 25, 1, 'The corners’ radius.'),
+    corner: {
+      kind: 'choice',
+      options: CORNER_KINDS,
+      default: 'round',
+      about: 'Round, round the other way (inverted) or cut straight (chamfer).',
+    },
+    at: {
+      kind: 'list',
+      most: 64,
+      about: 'Which corners, 1 the first point drawn; [] every corner.',
+    },
   },
   transform: {
     scaleX: {
@@ -305,6 +336,18 @@ function normalizeEffect(raw: unknown): VectorEffect | null {
       effect[key] = field.options.includes(value as string)
         ? value
         : field.default;
+    } else if (field.kind === 'list') {
+      effect[key] = Array.isArray(value)
+        ? [
+            ...new Set(
+              value
+                .filter((n) => Number.isInteger(n) && n >= 1 && n <= 9999)
+                .map(Number),
+            ),
+          ]
+            .sort((a, b) => a - b)
+            .slice(0, field.most)
+        : [];
     } else {
       effect[key] = typeof value === 'boolean' ? value : field.default;
     }
@@ -631,13 +674,25 @@ function fromCubics(
 }
 
 /**
- * Every corner cut back along its two segments and joined by a circular
- * arc of `radius` (a cubic), the cut at most half of either segment, as
- * Illustrator's Round Corners: smooth points and the ends of an open
- * outline stay.
+ * Every corner (or those numbered in `at`, counted from 1 through the
+ * outline's parts) cut back along its two segments and joined by a
+ * circular arc of `radius` (a cubic), the cut at most half of either
+ * segment, as Illustrator's Round Corners and live corners: an inverted
+ * corner is an arc about the corner `radius` out, a chamfer a straight
+ * cut. Smooth points and the ends of an open outline stay.
  */
-function roundCorners(path: PathData, radius: number): PathData {
+function roundCorners(
+  path: PathData,
+  radius: number,
+  kind: CornerKind = 'round',
+  at: readonly number[] = [],
+): PathData {
+  const chosen = new Set(at);
+  let counted = 0;
   return path.map((subpath) => {
+    const first = counted;
+    counted += subpath.points.length;
+    const picked = (i: number) => !chosen.size || chosen.has(first + i + 1);
     const segments = segmentsOf(subpath);
     const n = segments.length;
     if (!n) return subpath;
@@ -650,12 +705,12 @@ function roundCorners(path: PathData, radius: number): PathData {
       if (before < 0) return 0;
       const into = heading(segments[before].curve, 1);
       const out = heading(segments[i].curve, 0);
-      if (!into || !out || dot(into, out) > CORNER) return 0;
+      if (!picked(i) || !into || !out || dot(into, out) > CORNER) return 0;
       const turn = Math.acos(limit(dot(into, out), -1, 1));
       // Turning right back: no arc fits.
       if (turn > Math.PI - 1e-3) return 0;
       return Math.min(
-        radius * Math.tan(turn / 2),
+        kind === 'inverted' ? radius : radius * Math.tan(turn / 2),
         lengths[before] / 2,
         lengths[i] / 2,
       );
@@ -676,22 +731,54 @@ function roundCorners(path: PathData, radius: number): PathData {
       const to = parts[b];
       const into = heading(segments[a].curve, from.tb) ?? { x: 0, y: 0 };
       const out = heading(segments[b].curve, to.ta) ?? { x: 0, y: 0 };
+      const start = from.curve[3];
+      const end = to.curve[0];
+      if (kind === 'chamfer') {
+        return [start, start, end, end];
+      }
+      if (kind === 'inverted') {
+        // About the corner, bowing in: its tangents across the cuts.
+        const corner = segments[b].curve[0];
+        const spread = Math.acos(
+          limit(
+            dot(sub(start, corner), sub(end, corner)) / distance ** 2,
+            -1,
+            1,
+          ),
+        );
+        const k = (4 / 3) * Math.tan(spread / 4) * distance;
+        const across = (p: XY): XY => {
+          const r = sub(p, corner);
+          const t = { x: -r.y / distance, y: r.x / distance };
+          return dot(t, sub(end, start)) >= 0 ? t : times(t, -1);
+        };
+        return [
+          start,
+          add(start, times(across(start), k)),
+          sub(end, times(across(end), k)),
+          end,
+        ];
+      }
       const turn = Math.acos(limit(dot(into, out), -1, 1));
       const r = distance / Math.tan(turn / 2);
       const k = (4 / 3) * Math.tan(turn / 4) * r;
-      const start = from.curve[3];
-      const end = to.curve[0];
       return [start, add(start, times(into, k)), sub(end, times(out, k)), end];
     };
     parts.forEach((part, i) => {
       if (i > 0 && cuts[i]) {
-        cubics.push({ curve: arc(i - 1, i, cuts[i]), straight: false });
+        cubics.push({
+          curve: arc(i - 1, i, cuts[i]),
+          straight: kind === 'chamfer',
+        });
       }
       // A segment cut back to nothing (two corners meeting) is left out.
       if (part.tb - part.ta > 1e-9) cubics.push(part);
     });
     if (closed && cuts[0]) {
-      cubics.push({ curve: arc(n - 1, 0, cuts[0]), straight: false });
+      cubics.push({
+        curve: arc(n - 1, 0, cuts[0]),
+        straight: kind === 'chamfer',
+      });
     }
     return fromCubics(cubics, closed);
   });
@@ -1115,7 +1202,7 @@ function reshaped(
     case 'twist':
       return twist(piece, effect.angle, middle);
     case 'round':
-      return roundCorners(piece, effect.radius);
+      return roundCorners(piece, effect.radius, effect.corner, effect.at);
   }
 }
 

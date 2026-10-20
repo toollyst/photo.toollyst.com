@@ -64,7 +64,7 @@ describe('a shape’s live effects', () => {
       }),
     );
     expect(stepOf(now, id).values.effects).toEqual([
-      { type: 'round', radius: 3 },
+      { type: 'round', radius: 3, corner: 'round', at: [] },
       {
         type: 'transform',
         scaleX: 100,
@@ -97,7 +97,7 @@ describe('a shape’s live effects', () => {
     ).toEqual(['transform', 'round']);
     now = after(now, editEffects(now, id, { action: 'remove', index: 0 }));
     expect(stepOf(now, id).values.effects).toEqual([
-      { type: 'round', radius: 4 },
+      { type: 'round', radius: 4, corner: 'round', at: [] },
     ]);
     now = after(now, editEffects(now, id, { action: 'clear' }));
     expect(stepOf(now, id).values.effects).toEqual([]);

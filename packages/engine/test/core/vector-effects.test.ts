@@ -279,6 +279,38 @@ describe('Pucker & Bloat, Twist, Round Corners', () => {
     expect(areaOf(most)).toBeCloseTo(Math.PI * 25, 0);
   });
 
+  it('cuts corners round the other way or straight, only those picked', () => {
+    // Inverted: a quarter disc of the radius taken out at each corner.
+    const inverted = only(square(10), {
+      type: 'round',
+      radius: 2,
+      corner: 'inverted',
+    });
+    expect(areaOf(inverted)).toBeCloseTo(100 - Math.PI * 4, 1);
+    // Chamfer: a right triangle 2 by 2 cut off each.
+    const chamfer = only(square(10), {
+      type: 'round',
+      radius: 2,
+      corner: 'chamfer',
+    });
+    expect(chamfer[0].points).toHaveLength(8);
+    expect(areaOf(chamfer)).toBeCloseTo(100 - 2 * 4, 1);
+    // Only the first corner drawn (the top left) and the third.
+    const two = only(square(10), {
+      type: 'round',
+      radius: 2,
+      corner: 'chamfer',
+      at: [3, 1, 3, 0, 1.5],
+    });
+    expect(effect({ type: 'round', at: [3, 1, 3, 0, 1.5] })).toMatchObject({
+      at: [1, 3],
+    });
+    expect(areaOf(two)).toBeCloseTo(100 - 2 * 2, 1);
+    const points = two[0].points;
+    expect(points.some((p) => p.x === 0 && p.y === 0)).toBe(false);
+    expect(points.some((p) => p.x === 10 && p.y === 0)).toBe(true);
+  });
+
   it('leaves smooth points and an open line’s ends', () => {
     const line: PathData = [
       {
