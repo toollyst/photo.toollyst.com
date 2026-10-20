@@ -229,6 +229,32 @@ test('dashes aligned to corners: a dash on every corner, drawn the same in SVG a
   expect(await pdfOf(page)).not.toMatch(/\[[\d. ]+\] 0 d/);
 });
 
+test('a radial fill’s focal point: its first color off the middle, the same in SVG', async ({
+  page,
+}) => {
+  await canvas(page);
+  const square = await framed(page, {
+    strokeWidth: 0,
+    fillStyle: 'radial',
+    fill: '#ff0000',
+    fillEnd: '#0000ff',
+  });
+  // Inside the square: near its right edge and near its left.
+  const SIDES: Point[] = [
+    [0.7, 0.5],
+    [0.3, 0.5],
+  ];
+  const [right, left] = await colorsAt(page, SIDES);
+  expect(blue(right) || !red(right)).toBe(true);
+  await setValues(page, square, { fillFocusX: 90 });
+  const [nearFocus, far] = await colorsAt(page, SIDES);
+  expect(nearFocus[0]).toBeGreaterThan(right[0] + 60);
+  expect(far[2]).toBeGreaterThanOrEqual(left[2]);
+  const svg = await svgAt(page, SIDES);
+  expect(svg.text).toContain('fx="0.9"');
+  expect(Math.abs(svg.colors[0][0] - nearFocus[0])).toBeLessThan(40);
+});
+
 const pathOps = (
   page: Page,
   stepId: string,
