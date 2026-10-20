@@ -46,14 +46,13 @@ export function averageColor(
   const [r, g, b] = sum.map((value) => value / weight);
   const alpha = weight / 255 / (data.length / 4);
   const rgb = [r, g, b].map(whole) as [number, number, number];
+  const ink = color ? cmykOf(color, r, g, b) : null;
   return {
     hex: `#${rgb.map(hex).join('')}`,
     rgb,
     hsb: hsbOf(r, g, b).map(whole) as [number, number, number],
     lab: labOf(r, g, b).map(whole) as [number, number, number],
-    ...(color
-      ? { cmyk: cmykOf(color, r, g, b) as [number, number, number, number] }
-      : {}),
+    ...(ink ? { cmyk: ink as [number, number, number, number] } : {}),
     ...(alpha < 0.995 ? { alpha: Math.round(alpha * 100) / 100 } : {}),
   };
 }

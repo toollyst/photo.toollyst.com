@@ -532,6 +532,7 @@ const CAPABILITIES: {
       '"perceptual"',
       'blackPoint',
       'paper',
+      'profile',
     ],
   },
   {

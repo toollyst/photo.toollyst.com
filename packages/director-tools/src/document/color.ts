@@ -6,12 +6,18 @@
 
 import { type Tool, tool } from '@photo/director-mcp';
 import { type ColorChange, colorSettings, setColorSettings } from '@photo/doc';
-import { INTENTS, resolveColor } from '@photo/engine';
+import { INTENTS, pressProfileOf, resolveColor } from '@photo/engine';
 import { z } from 'zod';
 
 import type { Editing } from './deps';
 import { editHelpers } from './hand-over';
 import { PhotoId } from './target';
+
+/** A printer's profile as base64 bytes, kept as the press; throws when it is no such profile. */
+function pressFrom(base64: string) {
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  return pressProfileOf(bytes);
+}
 
 export function colorTools(deps: Editing): Tool[] {
   const { edit } = editHelpers(deps);
@@ -20,7 +26,7 @@ export function colorTools(deps: Editing): Tool[] {
       name: 'color_settings',
       title: 'Color settings',
       description:
-        'Sets the press the photo is separated and proofed for (Custom CMYK: dot gain %, gcr or ucr, black generation, black and total ink limits %), the rendering intent and black point compensation, and how proofs show the paper and the ink; the export format cmyk separates with it. null leaves a value; reset first puts back the defaults. Returns every setting.',
+        'Sets the press the photo is separated and proofed for (Custom CMYK: dot gain %, gcr or ucr, black generation, black and total ink limits %; or `profile`, a printer’s own .icc, RGB or CMYK), the rendering intent and black point compensation, and how proofs show the paper and the ink; the export format cmyk separates with it. null leaves a value; reset first puts back the defaults. Returns every setting.',
       scope: 'propose',
       readOnly: false,
       input: z
@@ -39,6 +45,13 @@ export function colorTools(deps: Editing): Tool[] {
             })
             .nullable()
             .describe('The press.'),
+          profile: z
+            .string()
+            .nullable()
+            .optional()
+            .describe(
+              'A printer’s .icc file, base64, as the press; "" takes it away.',
+            ),
           intent: z
             .enum(INTENTS as [string, ...string[]])
             .nullable()
@@ -61,12 +74,15 @@ export function colorTools(deps: Editing): Tool[] {
         })
         .describe('What to set.'),
       run: async (
-        { photoId, reset, cmyk, intent, blackPoint, proof },
+        { photoId, reset, cmyk, intent, blackPoint, proof, profile },
         context,
       ) => {
+        const press =
+          profile === '' ? null : profile ? pressFrom(profile) : undefined;
         const given = <T>(value: T | null | undefined) =>
           value === null ? undefined : value;
         const change: ColorChange = {
+          ...(press !== undefined ? { press } : {}),
           ...(cmyk
             ? {
                 cmyk: Object.fromEntries(
@@ -91,6 +107,7 @@ export function colorTools(deps: Editing): Tool[] {
             if (!reset) return setColorSettings(photo, change);
             const cleared = setColorSettings(photo, {
               cmyk: null,
+              press: null,
               intent: null,
               blackPoint: null,
               proof: null,

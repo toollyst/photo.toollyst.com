@@ -1,3 +1,4 @@
+import { rgbProfile, writeIcc } from '@photo/engine';
 import { describe, expect, test } from 'vitest';
 
 import { gamutOf } from '../src/check/gamut';
@@ -82,5 +83,31 @@ describe('color management for agents', () => {
     expect(m).toBeGreaterThan(70);
     expect(y).toBeGreaterThan(50);
     expect(c).toBeLessThan(20);
+  });
+
+  test('a printer’s own profile is the press until taken away', async () => {
+    const inkjet = writeIcc({
+      ...rgbProfile('adobe-rgb').spec,
+      deviceClass: 'prtr',
+      name: 'Glossy paper',
+    });
+    const base64 = btoa(String.fromCharCode(...inkjet));
+    const window = createMemoryWindow();
+    const { call, attempt } = await connectAgent(window, 'auto');
+    const set = await call('color_settings', { ...NONE, profile: base64 });
+    expect(set.data.color).toMatchObject({ press: 'Glossy paper' });
+    const kept = documentOf(window)?.layout?.color;
+    expect(kept?.press?.name).toBe('Glossy paper');
+    // An RGB printer has no ink to say.
+    expect(
+      averageColor(pixels(1, [220, 30, 40, 255]), kept ?? {})?.cmyk,
+    ).toBeUndefined();
+    const gone = await call('color_settings', { ...NONE, profile: '' });
+    expect(gone.data.color).toMatchObject({ press: null });
+    const wrong = await attempt('color_settings', {
+      ...NONE,
+      profile: btoa('not a profile at all, not at all, no'),
+    });
+    expect(wrong.result.isError).toBe(true);
   });
 });
