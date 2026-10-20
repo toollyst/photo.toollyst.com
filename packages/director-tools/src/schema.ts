@@ -337,6 +337,12 @@ export const CharacterStyleInput = {
   underline: z.boolean().optional().describe('Underlined.'),
   strikethrough: z.boolean().optional().describe('Struck through.'),
   italic: z.boolean().optional().describe('Faux italic.'),
+  rotation: z
+    .number()
+    .min(-360)
+    .max(360)
+    .optional()
+    .describe('Each letter turned about its middle, ° counterclockwise.'),
   script: z
     .enum(['normal', 'superscript', 'subscript'])
     .optional()
