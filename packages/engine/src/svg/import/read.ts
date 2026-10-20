@@ -15,6 +15,12 @@ import {
 } from '../../core/paint-geometry';
 import type { PathData, PathXY } from '../../core/vector-path';
 import {
+  cssFilter,
+  type ReadFilter,
+  readFilter,
+  type SvgFilter,
+} from './filter';
+import {
   ellipsePath,
   numbersOf,
   parsePathData,
@@ -35,8 +41,9 @@ import { parseXml, textOf, type XmlElement } from './xml';
  * An SVG file read as what the editor can make of it: groups of paths,
  * rectangles and ellipses, text and pictures, in the file's own pixels,
  * transforms flattened into them, each with the outline of the clip path
- * it is drawn within. What it can't make (masks, filters, patterns, text
- * on a path …) is named in `skipped`. Pure: the
+ * it is drawn within, its mask, pattern fills and filter (blurs and
+ * shadows). What it can't make (other filter effects, text on a path …)
+ * is named in `skipped`. Pure: the
  * editor turns a drawing into layers (doc `importSvgLayers`).
  */
 
@@ -63,10 +70,30 @@ export type SvgPaint =
       to: string;
       stops: ColorStop[];
       opacity: number;
-    };
+    }
+  | SvgPattern;
+
+/**
+ * A pattern fill: one repeat's artwork, in the drawing's pixels with the
+ * repeat's corner at 0, 0 and not turned; the artwork's bounds and the
+ * repeat's size in the same pixels; how far the pattern is turned.
+ */
+export type SvgPattern = {
+  kind: 'pattern';
+  /** The same for each use of one pattern at one size. */
+  key: string;
+  items: SvgPart[];
+  art: Bounds;
+  tile: { width: number; height: number };
+  /** Degrees, clockwise. */
+  angle: number;
+  opacity: number;
+  /** Its first color, for what takes only a color (an outline, text). */
+  color: string;
+};
 
 /** An item's own bounds, in its own units. */
-type Bounds = { x: number; y: number; width: number; height: number };
+export type Bounds = { x: number; y: number; width: number; height: number };
 
 type Look = {
   fill: SvgPaint | null;
@@ -94,10 +121,16 @@ export type SvgBox = {
 };
 
 /**
- * Where an item (or a group) shows: its clip path's outline, in the
- * drawing's pixels, every part closed. None: everywhere.
+ * What an SVG mask draws, in the drawing's pixels: where it is bright (or,
+ * `alpha`, only where it is drawn) what it masks shows.
  */
-type Clipped = { clip?: PathData };
+export type SvgMask = { items: SvgPart[]; alpha?: boolean };
+
+/**
+ * Where an item (or a group) shows: its clip path's outline, in the
+ * drawing's pixels, every part closed, and its mask. None: everywhere.
+ */
+type Clipped = { clip?: PathData; mask?: SvgMask; filter?: SvgFilter };
 
 export type SvgItem = Clipped &
   (
@@ -268,6 +301,10 @@ type Context = {
   opacity: number;
   /** The clip path the item is drawn within, in the drawing's pixels. */
   clip?: PathData;
+  /** The mask it is drawn through. */
+  mask?: SvgMask;
+  /** The filter (blur, shadows) it is drawn through. */
+  filter?: SvgFilter;
 };
 
 class Reader {
@@ -278,6 +315,8 @@ class Reader {
   private count = 0;
   private dropped = 0;
   private using = new Set<XmlElement>();
+  /** Drawing a mask's (or a pattern's) own content: no mask in it. */
+  private within = false;
 
   constructor(
     root: XmlElement,
@@ -371,6 +410,10 @@ class Reader {
     if (value === undefined || value === 'none') return null;
     if (value.startsWith('url(')) {
       const target = this.referenced(value);
+      if (target?.name === 'pattern') {
+        const pattern = this.patternOf(target, matrix, bounds, opacity);
+        if (pattern) return pattern;
+      }
       if (!target) {
         const fallback = value.replace(/^url\([^)]*\)\s*/, '');
         return fallback
@@ -436,7 +479,7 @@ class Reader {
         const angle = ((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360;
         return { kind: 'gradient', ...colors, angle, opacity };
       }
-      if (!gradient) this.skip('pattern fills');
+      if (!gradient) this.skip('pattern fills (their first color)');
       return {
         kind: 'color',
         color: first.hex,
@@ -450,6 +493,69 @@ class Reader {
     const color = parseColor(resolved);
     if (!color) return null;
     return { kind: 'color', color: color.hex, opacity: opacity * color.alpha };
+  }
+
+  /**
+   * A `<pattern>` as a fill of the element `bounds` drawn through `matrix`:
+   * its content walked into one repeat. Null when it can't be (skewed, in a
+   * mask or pattern, or nothing in it).
+   */
+  private patternOf(
+    target: XmlElement,
+    matrix: Affine,
+    bounds: Bounds,
+    opacity: number,
+  ): SvgPattern | null {
+    if (this.within) return null;
+    const turn = parseTransform(target.attrs.patternTransform);
+    const whole = decomposeAffine(multiplyAffine(matrix, turn));
+    if (!whole) return null;
+    const box =
+      (target.attrs.patternUnits ?? 'objectBoundingBox') ===
+      'objectBoundingBox';
+    const side = (key: string, of: number) =>
+      (length(target.attrs[key], box ? 1 : of) ?? 0) * (box ? of : 1);
+    const w = side('width', bounds.width);
+    const h = side('height', bounds.height);
+    if (w <= 0 || h <= 0) return null;
+    const scale: Affine = [whole.sx, 0, 0, whole.sy, 0, 0];
+    const content: Affine = target.attrs.viewBox
+      ? viewBoxMatrix(target, w, h)
+      : target.attrs.patternContentUnits === 'objectBoundingBox'
+        ? [bounds.width, 0, 0, bounds.height, 0, 0]
+        : IDENTITY_AFFINE;
+    const holder: SvgNested = {
+      type: 'group',
+      name: '',
+      opacity: 1,
+      items: [],
+    };
+    this.within = true;
+    for (const child of target.children) {
+      if (typeof child === 'string') continue;
+      this.walk(
+        child,
+        {
+          matrix: multiplyAffine(scale, content),
+          style: this.styleOf(target, {}),
+          opacity: 1,
+        },
+        holder,
+      );
+    }
+    this.within = false;
+    const art = partsBounds(holder.items);
+    if (!art || art.width <= 0 || art.height <= 0) return null;
+    return {
+      kind: 'pattern',
+      key: `${target.attrs.id}:${whole.sx}:${whole.sy}`,
+      items: holder.items,
+      art,
+      tile: { width: w * whole.sx, height: h * whole.sy },
+      angle: (whole.rotation * 180) / Math.PI,
+      opacity,
+      color: firstColor(holder.items) ?? '#000000',
+    };
   }
 
   lookOf(
@@ -506,13 +612,93 @@ class Reader {
     };
   }
 
-  add(group: SvgGroup, item: SvgItem, clip: PathData | undefined) {
+  add(
+    group: SvgGroup | SvgNested,
+    item: SvgItem,
+    { clip, mask, filter }: Pick<Context, 'clip' | 'mask' | 'filter'>,
+  ) {
     if (this.count >= this.maxItems) {
       this.dropped++;
       return;
     }
     this.count++;
-    group.items.push(clip ? { ...item, clip } : item);
+    group.items.push({
+      ...item,
+      ...(clip ? { clip } : {}),
+      ...(mask ? { mask } : {}),
+      ...(filter ? { filter } : {}),
+    });
+  }
+
+  /**
+   * What the filter `value` does (a `<filter>` by url, or CSS functions),
+   * through `matrix`; undefined when none. Says what does not come in.
+   */
+  private filterOf(value: string, matrix: Affine): SvgFilter | undefined {
+    const target = this.referenced(value);
+    const read: ReadFilter | null =
+      target?.name === 'filter'
+        ? readFilter(target, matrix, (each) =>
+            ownStyle(each, this.sheet, ['flood-color', 'flood-opacity']),
+          )
+        : value.startsWith('url(')
+          ? null
+          : cssFilter(value, matrix);
+    if (!read) return undefined;
+    if (read.more || (!read.filter && target)) {
+      this.skip('filter effects other than blurs and shadows');
+    }
+    const filter = read.filter;
+    if (!filter) return undefined;
+    const drops = filter.shadows.filter((each) => !each.inner);
+    const inners = filter.shadows.filter((each) => each.inner);
+    if (drops.length > 1 || inners.length > 1) {
+      this.skip('more than one shadow of a kind (the first is kept)');
+    }
+    return filter;
+  }
+
+  /**
+   * What the mask `value` names draws, for `element` drawn through
+   * `matrix`. Undefined when it names none (nothing is masked, as browsers
+   * draw it); null when it can't be had (bounding-box units on a group, or
+   * a mask within a mask).
+   */
+  private maskOf(
+    value: string,
+    element: XmlElement,
+    matrix: Affine,
+  ): SvgMask | null | undefined {
+    const target = this.referenced(value);
+    if (target?.name !== 'mask') return undefined;
+    if (this.within) return null;
+    let m = matrix;
+    if (target.attrs.maskContentUnits === 'objectBoundingBox') {
+      const box = this.boundsIn(element);
+      if (!box) return null;
+      m = multiplyAffine(m, [box.width, 0, 0, box.height, box.x, box.y]);
+    }
+    const holder: SvgNested = {
+      type: 'group',
+      name: '',
+      opacity: 1,
+      items: [],
+    };
+    const context: Context = {
+      matrix: m,
+      style: this.styleOf(target, {}),
+      opacity: 1,
+    };
+    this.within = true;
+    for (const child of target.children) {
+      if (typeof child !== 'string') this.walk(child, context, holder);
+    }
+    this.within = false;
+    const type = ownStyle(target, this.sheet, ['mask-type'])['mask-type'];
+    return {
+      items: holder.items,
+      ...(type === 'alpha' ? { alpha: true } : {}),
+    };
   }
 
   /**
@@ -600,7 +786,12 @@ class Reader {
    * What an element draws into `group`, its children's too. A top-level
    * group's own opacity (`own` false) is its layer's, not its items'.
    */
-  walk(element: XmlElement, parent: Context, group: SvgGroup, own = true) {
+  walk(
+    element: XmlElement,
+    parent: Context,
+    group: SvgGroup | SvgNested,
+    own = true,
+  ) {
     if (NOT_DRAWN.has(element.name)) return;
     const style = this.styleOf(element, parent.style);
     if (style.display === 'none') return;
@@ -615,6 +806,8 @@ class Reader {
         parent.opacity *
         (own ? clamp01(Number.parseFloat(style.opacity ?? '1')) : 1),
       clip: parent.clip,
+      mask: parent.mask,
+      filter: parent.filter,
     };
     const clipValue = style['clip-path'];
     if (clipValue && clipValue !== 'none') {
@@ -628,9 +821,19 @@ class Reader {
         context.clip = clip;
       }
     }
-    if (style.mask && style.mask !== 'none') this.skip('masks');
-    if (style.filter && style.filter !== 'none')
-      this.skip('filters (blurs, shadows)');
+    const maskValue = style.mask;
+    if (maskValue && maskValue !== 'none') {
+      const mask = this.maskOf(maskValue, element, matrix);
+      if (mask === null) this.skip('masks');
+      else if (mask && !own) group.mask = mask;
+      else if (mask) context.mask = mask;
+    }
+    const filterValue = style.filter;
+    if (filterValue && filterValue !== 'none' && !this.within) {
+      const filter = this.filterOf(filterValue, matrix);
+      if (filter && !own) group.filter = filter;
+      else if (filter) context.filter = filter;
+    }
     const hidden =
       style.visibility === 'hidden' || style.visibility === 'collapse';
     const name =
@@ -647,7 +850,13 @@ class Reader {
         );
         const fades = clamp01(Number.parseFloat(style.opacity ?? '1')) < 1;
         const clips = !!clipValue && clipValue !== 'none' && !!context.clip;
-        if (own && element.name === 'g' && (fades || clips)) {
+        const masks = !!context.mask && context.mask !== parent.mask;
+        const filters = !!context.filter && context.filter !== parent.filter;
+        if (
+          own &&
+          element.name === 'g' &&
+          (fades || clips || masks || filters)
+        ) {
           // A layer in the layer: its opacity and clip are its own, not its
           // items'.
           const nested: SvgNested = {
@@ -656,11 +865,15 @@ class Reader {
             opacity: clamp01(Number.parseFloat(style.opacity ?? '1')),
             items: [],
             ...(context.clip ? { clip: context.clip } : {}),
+            ...(context.mask ? { mask: context.mask } : {}),
+            ...(context.filter ? { filter: context.filter } : {}),
           };
           const inside: Context = {
             ...context,
             opacity: parent.opacity,
             clip: undefined,
+            mask: undefined,
+            filter: undefined,
           };
           for (const child of children) this.walk(child, inside, nested);
           if (nested.items.length) group.items.push(nested);
@@ -743,7 +956,7 @@ class Reader {
             box,
             opacity: context.opacity,
           },
-          context.clip,
+          context,
         );
         return;
       }
@@ -799,7 +1012,7 @@ class Reader {
             path: drawnPath,
             ...look,
           },
-          context.clip,
+          context,
         );
         return;
       }
@@ -807,8 +1020,39 @@ class Reader {
     this.add(
       group,
       { type: 'path', name: label, path: drawnPath, ...look },
-      context.clip,
+      context,
     );
+  }
+
+  /**
+   * An element's bounding box in its own units (SVG's objectBoundingBox): a
+   * shape's own, or a group's shapes' through their transforms. Null when
+   * it has no shape.
+   */
+  private boundsIn(
+    element: XmlElement,
+    matrix = IDENTITY_AFFINE,
+  ): Bounds | null {
+    const shape = this.shapeOf(element);
+    if (shape) return boundsOf(transformPath(shape.path, matrix));
+    if (element.name !== 'g' && element.name !== 'a') return null;
+    const parts = element.children.flatMap((child) => {
+      if (typeof child === 'string' || NOT_DRAWN.has(child.name)) return [];
+      const box = this.boundsIn(
+        child,
+        multiplyAffine(matrix, parseTransform(child.attrs.transform)),
+      );
+      return box ? [box] : [];
+    });
+    if (!parts.length) return null;
+    const x = Math.min(...parts.map((b) => b.x));
+    const y = Math.min(...parts.map((b) => b.y));
+    return {
+      x,
+      y,
+      width: Math.max(...parts.map((b) => b.x + b.width)) - x,
+      height: Math.max(...parts.map((b) => b.y + b.height)) - y,
+    };
   }
 
   /** The outline an element draws, in its own units, and its own bounds. */
@@ -905,7 +1149,7 @@ class Reader {
   private text(
     element: XmlElement,
     context: Context,
-    group: SvgGroup,
+    group: SvgGroup | SvgNested,
     name: string,
   ) {
     const style = context.style;
@@ -1004,14 +1248,10 @@ class Reader {
         family: style['font-family'] ?? 'sans-serif',
         weight,
         color:
-          fill.kind === 'color'
-            ? fill.color
-            : fill.from === 'transparent'
-              ? '#000000'
-              : fill.from,
+          paintColor(fill) === 'transparent' ? '#000000' : paintColor(fill),
         opacity: context.opacity * fill.opacity,
       },
-      context.clip,
+      context,
     );
   }
 }
@@ -1048,6 +1288,83 @@ function weightOf(value: string | undefined): number {
   if (value === 'bold' || value === 'bolder') return 700;
   const n = Number(value);
   return Number.isFinite(n) ? n : 400;
+}
+
+/** The bounds of what parts draw, in the drawing's pixels; null when they draw nothing. */
+export function partsBounds(parts: readonly SvgPart[]): Bounds | null {
+  let x0 = Number.POSITIVE_INFINITY;
+  let y0 = Number.POSITIVE_INFINITY;
+  let x1 = Number.NEGATIVE_INFINITY;
+  let y1 = Number.NEGATIVE_INFINITY;
+  const take = (b: Bounds) => {
+    x0 = Math.min(x0, b.x);
+    y0 = Math.min(y0, b.y);
+    x1 = Math.max(x1, b.x + b.width);
+    y1 = Math.max(y1, b.y + b.height);
+  };
+  const visit = (items: readonly SvgPart[]) => {
+    for (const item of items) {
+      if (item.type === 'group') visit(item.items);
+      else if (item.type === 'path' || item.type === 'shape') {
+        const b = boundsOf(item.path);
+        const half = item.stroke ? item.strokeWidth / 2 : 0;
+        take({
+          x: b.x - half,
+          y: b.y - half,
+          width: b.width + half * 2,
+          height: b.height + half * 2,
+        });
+      } else if (item.type === 'image') {
+        take({
+          x: item.box.cx - item.box.width / 2,
+          y: item.box.cy - item.box.height / 2,
+          width: item.box.width,
+          height: item.box.height,
+        });
+      } else {
+        // Text: about as wide as its letters, a size tall above its baseline.
+        const wide = item.size * 0.6 * item.text.length;
+        const left =
+          item.anchor === 'middle'
+            ? item.x - wide / 2
+            : item.anchor === 'end'
+              ? item.x - wide
+              : item.x;
+        take({
+          x: left,
+          y: item.y - item.size,
+          width: wide,
+          height: item.size,
+        });
+      }
+    }
+  };
+  visit(parts);
+  return Number.isFinite(x0)
+    ? { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
+    : null;
+}
+
+/** The first color parts are drawn in. */
+function firstColor(parts: readonly SvgPart[]): string | null {
+  for (const item of parts) {
+    if (item.type === 'group') {
+      const inner = firstColor(item.items);
+      if (inner) return inner;
+    } else if (item.type === 'text') return item.color;
+    else if (item.type === 'path' || item.type === 'shape') {
+      const paint = item.fill ?? item.stroke;
+      if (paint) return paintColor(paint);
+    }
+  }
+  return null;
+}
+
+/** A paint's one color: its own, a gradient's start, a pattern's first. */
+export function paintColor(paint: SvgPaint): string {
+  return paint.kind === 'color' || paint.kind === 'pattern'
+    ? paint.color
+    : paint.from;
 }
 
 function boundsOf(path: PathData): Bounds {

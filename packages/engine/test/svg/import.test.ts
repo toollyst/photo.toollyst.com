@@ -400,3 +400,161 @@ describe('radial gradients', () => {
     ]);
   });
 });
+
+describe('masks and patterns', () => {
+  it('reads a mask as what it draws, on the thing it masks', () => {
+    const drawing = readSvg(`<svg width="100" height="100">
+      <mask id="fade"><rect width="100" height="50" fill="white"/></mask>
+      <mask id="box" maskContentUnits="objectBoundingBox" mask-type="alpha">
+        <rect width="0.5" height="1" fill="black"/>
+      </mask>
+      <rect width="100" height="100" fill="#ff0000" mask="url(#fade)"/>
+      <g><g mask="url(#box)"><circle cx="50" cy="50" r="10" fill="#00f"/></g></g>
+    </svg>`);
+    expect(drawing.skipped).toEqual([]);
+    const [square, group] = drawing.groups.flatMap((g) => g.items);
+    expect(square.type).toBe('shape');
+    expect(square.mask?.items).toHaveLength(1);
+    expect(square.mask?.alpha).toBeUndefined();
+    const [white] = square.mask?.items ?? [];
+    expect(white.type === 'shape' && white.box).toMatchObject({
+      cx: 50,
+      cy: 25,
+      width: 100,
+      height: 50,
+    });
+    // A masked group is a group of its own; the mask in its box's units.
+    expect(group.type).toBe('group');
+    expect(group.mask?.alpha).toBe(true);
+  });
+
+  it('a mask within a mask is named, the outer one kept', () => {
+    const drawing = readSvg(`<svg width="100" height="100">
+      <mask id="inner"><rect width="10" height="10" fill="white"/></mask>
+      <mask id="outer"><rect width="50" height="50" fill="white" mask="url(#inner)"/></mask>
+      <rect width="100" height="100" fill="#ff0000" mask="url(#outer)"/>
+    </svg>`);
+    expect(drawing.skipped).toEqual(['masks']);
+    const [square] = drawing.groups[0].items;
+    expect(square.mask?.items).toHaveLength(1);
+  });
+
+  it('reads a pattern fill as one repeat of its artwork', () => {
+    const drawing = readSvg(`<svg width="200" height="200">
+      <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+        <circle cx="10" cy="10" r="5" fill="#ff0000"/>
+      </pattern>
+      <g transform="scale(2)"><rect width="100" height="100" fill="url(#dots)"/></g>
+    </svg>`);
+    expect(drawing.skipped).toEqual([]);
+    const [square] = drawing.groups[0].items as SvgItem[];
+    const fill = square.type === 'shape' ? square.fill : null;
+    expect(fill?.kind).toBe('pattern');
+    if (fill?.kind !== 'pattern') return;
+    // Twice as big, as the rectangle is drawn.
+    expect(fill.tile.width).toBeCloseTo(40);
+    expect(fill.tile.height).toBeCloseTo(40);
+    expect(fill.art.x).toBeCloseTo(10);
+    expect(fill.art.width).toBeCloseTo(20);
+    expect(fill.angle).toBeCloseTo(30);
+    expect(fill.color).toBe('#ff0000');
+    expect(fill.items).toHaveLength(1);
+  });
+
+  it('a pattern in bounding-box units repeats a share of the shape', () => {
+    const drawing = readSvg(`<svg width="200" height="100">
+      <pattern id="p" width="0.25" height="0.5" patternContentUnits="objectBoundingBox">
+        <rect width="0.1" height="0.2" fill="#00ff00"/>
+      </pattern>
+      <rect width="200" height="100" fill="url(#p)"/>
+    </svg>`);
+    const [square] = drawing.groups[0].items as SvgItem[];
+    const fill = square.type === 'shape' ? square.fill : null;
+    if (fill?.kind !== 'pattern') throw new Error('no pattern');
+    expect(fill.tile).toEqual({ width: 50, height: 50 });
+    expect(fill.art.width).toBeCloseTo(20);
+    expect(fill.art.height).toBeCloseTo(20);
+  });
+});
+
+describe('filters', () => {
+  const only = (svg: string) => {
+    const drawing = readSvg(svg);
+    return { drawing, part: drawing.groups[0]?.items[0] };
+  };
+
+  it('reads a lone Gaussian blur', () => {
+    const { drawing, part } = only(`<svg width="100" height="100">
+      <filter id="soft"><feGaussianBlur stdDeviation="4"/></filter>
+      <rect width="50" height="50" fill="#f00" filter="url(#soft)" transform="scale(2)"/>
+    </svg>`);
+    expect(drawing.skipped).toEqual([]);
+    expect(part.filter).toEqual({ blur: 8, shadows: [] });
+  });
+
+  it('reads Figma’s drop and inner shadows, each its color and opacity', () => {
+    const { drawing, part } = only(`<svg width="100" height="100">
+      <filter id="f" x="0" y="0" width="1" height="1" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+        <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+        <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+        <feOffset dy="4"/>
+        <feGaussianBlur stdDeviation="2"/>
+        <feComposite in2="hardAlpha" operator="out"/>
+        <feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"/>
+        <feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow"/>
+        <feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow" result="shape"/>
+        <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+        <feOffset dx="-3"/>
+        <feGaussianBlur stdDeviation="1"/>
+        <feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1"/>
+        <feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0.5 0"/>
+        <feBlend mode="normal" in2="shape" result="effect2_innerShadow"/>
+      </filter>
+      <g filter="url(#f)"><rect width="50" height="50" fill="#0f0"/></g>
+    </svg>`);
+    expect(drawing.skipped).toEqual([]);
+    // A top-level group's filter is its layer's.
+    expect(part.filter).toBeUndefined();
+    expect(drawing.groups[0].filter?.shadows).toEqual([
+      { inner: false, dx: 0, dy: 4, blur: 2, color: '#000000', opacity: 0.25 },
+      { inner: true, dx: -3, dy: 0, blur: 1, color: '#ff0000', opacity: 0.5 },
+    ]);
+  });
+
+  it('reads feDropShadow, the classic offset blur and CSS drop-shadow', () => {
+    const drop = only(`<svg width="100" height="100">
+      <filter id="d"><feDropShadow dx="3" dy="5" stdDeviation="2" flood-color="#00f" flood-opacity="0.5"/></filter>
+      <rect width="50" height="50" filter="url(#d)"/>
+    </svg>`);
+    expect(drop.part.filter?.shadows).toEqual([
+      { inner: false, dx: 3, dy: 5, blur: 2, color: '#0000ff', opacity: 0.5 },
+    ]);
+    const classic = only(`<svg width="100" height="100">
+      <filter id="c">
+        <feGaussianBlur in="SourceAlpha" stdDeviation="3"/>
+        <feOffset dx="2" dy="2" result="offsetblur"/>
+        <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+      <rect width="50" height="50" filter="url(#c)"/>
+    </svg>`);
+    expect(classic.part.filter?.shadows).toEqual([
+      { inner: false, dx: 2, dy: 2, blur: 3, color: '#000000', opacity: 1 },
+    ]);
+    const css = only(`<svg width="100" height="100">
+      <rect width="50" height="50" style="filter: drop-shadow(4px 6px 8px rgba(0, 0, 0, 0.5))"/>
+    </svg>`);
+    expect(css.part.filter?.shadows).toEqual([
+      { inner: false, dx: 4, dy: 6, blur: 4, color: '#000000', opacity: 0.5 },
+    ]);
+  });
+
+  it('names what a filter does that layers can’t', () => {
+    const { drawing } = only(`<svg width="100" height="100">
+      <filter id="t"><feTurbulence baseFrequency="0.05"/><feDisplacementMap in="SourceGraphic" scale="10"/></filter>
+      <rect width="50" height="50" filter="url(#t)"/>
+    </svg>`);
+    expect(drawing.skipped).toEqual([
+      'filter effects other than blurs and shadows',
+    ]);
+  });
+});

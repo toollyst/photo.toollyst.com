@@ -715,16 +715,20 @@ export {
 } from './selection/people';
 export type { BevelKind, BevelTechnique } from './style/bevel';
 export { CONTOURS, type ContourName, contourCurve } from './style/contour';
+export type { SvgFilter, SvgShadow } from './svg/import/filter';
 export {
   MAX_SVG_ITEMS,
+  paintColor,
   readSvg,
   type SvgBox,
   type SvgDrawing,
   type SvgGroup,
   type SvgItem,
+  type SvgMask,
   type SvgNested,
   type SvgPaint,
   type SvgPart,
+  type SvgPattern,
 } from './svg/import/read';
 export {
   type AnyTool,
