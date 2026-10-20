@@ -234,6 +234,9 @@ export function libraryOf(kept: unknown): DocumentLibrary {
           name: nameOf(item, item.color),
           color: item.color,
           global: item.global === true,
+          ...(typeof item.group === 'string' && item.group
+            ? { group: item.group }
+            : {}),
         }
       : null,
   );

@@ -240,6 +240,8 @@ export type Swatch = {
   name: string;
   color: string;
   global: boolean;
+  /** The color group it is in (Illustrator's color groups), by name. */
+  group?: string;
 };
 
 /** Settings by name (Photoshop's character and paragraph styles). */

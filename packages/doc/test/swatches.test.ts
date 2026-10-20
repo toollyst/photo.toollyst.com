@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+  addHarmony,
   addSwatch,
   addSwatches,
   applySwatch,
@@ -275,5 +276,39 @@ describe('swatches from a file', () => {
     ]);
     expect(edit?.result).toHaveLength(2);
     expect(addSwatches(made, [{ name: 'Ink', color: '#112233' }])).toBeNull();
+  });
+});
+
+describe('color groups (Illustrator’s Color Guide)', () => {
+  test('a harmony adds five swatches in a group named for it, one undo', () => {
+    const edit = addHarmony(EMPTY, '#FF0000', 'triad');
+    expect(edit?.label).toBe('Add color group');
+    const swatches = after(EMPTY, edit).library?.swatches ?? [];
+    expect(swatches).toHaveLength(5);
+    expect(swatches.map((swatch) => swatch.group)).toEqual(
+      Array(5).fill('Triad #ff0000'),
+    );
+    expect(swatches[2]).toMatchObject({
+      name: 'Triad #ff0000 3',
+      color: '#ff0000',
+      global: false,
+    });
+    expect(edit?.result).toEqual(swatches.map((swatch) => swatch.id));
+    expect(addHarmony(EMPTY, 'red', 'triad')).toBeNull();
+    expect(
+      after(EMPTY, addHarmony(EMPTY, '#336699', 'shades', 'Navy')).library
+        ?.swatches?.[0].group,
+    ).toBe('Navy');
+  });
+
+  test('a swatch moves into a group or out of it; its group is kept', () => {
+    const grouped = after(EMPTY, addHarmony(EMPTY, '#00aa00', 'analogous'));
+    const [first] = grouped.library?.swatches ?? [];
+    const out = after(grouped, changeSwatch(grouped, first.id, { group: '' }));
+    expect(out.library?.swatches?.[0].group).toBeUndefined();
+    const moved = after(out, changeSwatch(out, first.id, { group: 'Leaves' }));
+    expect(moved.library?.swatches?.[0].group).toBe('Leaves');
+    const read = readDocument(JSON.parse(JSON.stringify(savedDocument(moved))));
+    expect(read.library?.swatches).toEqual(moved.library?.swatches);
   });
 });

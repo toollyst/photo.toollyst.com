@@ -1,5 +1,7 @@
 import {
   getLayerSpec,
+  type HarmonyRule,
+  harmonyColors,
   layerKindOf,
   layerSchema,
   type TextRun,
@@ -36,7 +38,7 @@ export function colorKeys(step: Step): string[] {
 /** A new swatch; its id. */
 export function addSwatch(
   photo: PhotoDocument,
-  swatch: { name: string; color: string; global?: boolean },
+  swatch: { name: string; color: string; global?: boolean; group?: string },
 ): Edit<string> | null {
   if (!swatch.color) return null;
   const id = crypto.randomUUID();
@@ -51,6 +53,7 @@ export function addSwatch(
         name: swatch.name || swatch.color,
         color: swatch.color,
         global: swatch.global === true,
+        ...(swatch.group ? { group: swatch.group } : {}),
       },
     ]),
     result: id,
@@ -65,7 +68,12 @@ export function addSwatch(
  */
 export function addSwatches(
   photo: PhotoDocument,
-  swatches: readonly { name: string; color: string; global?: boolean }[],
+  swatches: readonly {
+    name: string;
+    color: string;
+    global?: boolean;
+    group?: string;
+  }[],
 ): Edit<string[]> | null {
   const kept = [...swatchesOf(photo)];
   const ids: string[] = [];
@@ -80,7 +88,13 @@ export function addSwatches(
     }
     const id = crypto.randomUUID();
     ids.push(id);
-    kept.push({ id, name, color, global: swatch.global === true });
+    kept.push({
+      id,
+      name,
+      color,
+      global: swatch.global === true,
+      ...(swatch.group ? { group: swatch.group } : {}),
+    });
   }
   if (!ids.length) return null;
   return {
@@ -142,16 +156,24 @@ function followed(
 export function changeSwatch(
   photo: PhotoDocument,
   id: string,
-  change: { name?: string; color?: string; global?: boolean },
+  change: {
+    name?: string;
+    color?: string;
+    global?: boolean;
+    /** Its color group; "" takes it out of one. */
+    group?: string;
+  },
 ): Edit<true> | null {
   const swatches = swatchesOf(photo);
   const swatch = swatches.find((each) => each.id === id);
   if (!swatch) return null;
+  const { group: _, ...ungrouped } = swatch;
   const next: Swatch = {
-    ...swatch,
+    ...(change.group === '' ? ungrouped : swatch),
     ...(change.name ? { name: change.name } : {}),
     ...(change.color ? { color: change.color } : {}),
     ...(change.global !== undefined ? { global: change.global } : {}),
+    ...(change.group ? { group: change.group } : {}),
   };
   if (JSON.stringify(next) === JSON.stringify(swatch)) return null;
   const steps = !next.global
@@ -247,4 +269,42 @@ export function applySwatchToText(
     color: swatch.color,
     swatch: swatch.global ? swatch.id : null,
   });
+}
+
+/** What a harmony rule's group is called, by the rule. */
+const RULE_NAMES: Record<HarmonyRule, string> = {
+  analogous: 'Analogous',
+  monochromatic: 'Monochromatic',
+  triad: 'Triad',
+  complementary: 'Complementary',
+  'split-complementary': 'Split complementary',
+  square: 'Square',
+  compound: 'Compound',
+  shades: 'Shades',
+};
+
+/**
+ * A color group of the colors a harmony rule makes from `base` (#rrggbb),
+ * as Illustrator's Color Guide and Adobe Color make them: five swatches in
+ * a group named for the rule and the base (or `name`), one undo. The
+ * result is their ids; null for a color that isn't one.
+ */
+export function addHarmony(
+  photo: PhotoDocument,
+  base: string,
+  rule: HarmonyRule,
+  name?: string | null,
+): Edit<string[]> | null {
+  const color = base.toLowerCase();
+  if (!/^#[0-9a-f]{6}$/.test(color)) return null;
+  const group = name || `${RULE_NAMES[rule]} ${color}`;
+  const made = addSwatches(
+    photo,
+    harmonyColors(color, rule).map((each, i) => ({
+      name: `${group} ${i + 1}`,
+      color: each,
+      group,
+    })),
+  );
+  return made && { ...made, label: 'Add color group' };
 }

@@ -758,6 +758,7 @@ export {
   svgPictures,
 } from './svg-import';
 export {
+  addHarmony,
   addSwatch,
   addSwatches,
   applySwatch,
