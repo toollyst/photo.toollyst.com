@@ -1,13 +1,15 @@
-import { withoutWorks } from '@photo/doc';
+import { leaveStacks, withoutWorks } from '@photo/doc';
 
 import { usePhotoStore } from '../../../entities/photo';
 import {
   dropWork,
   listWorkRecords,
   loadCollections,
+  loadStacks,
   readWorkRecordOf,
   removeWorkFiles,
   saveCollections,
+  saveStacks,
   setWorksSetting,
   useWorksStore,
   workRefs,
@@ -33,12 +35,17 @@ export async function forgetWork(id: string) {
   if (record) await forgetUnusedRefs(workRefs(record));
 }
 
-/** Forgotten works leave the collections they were in. */
+/** Forgotten works leave the collections and the stack they were in. */
 async function leaveCollections(ids: string[]) {
   const collections = await loadCollections();
   const next = withoutWorks(collections, ids);
   if (next.some((each, i) => each !== collections[i])) {
     await saveCollections(next).catch(() => undefined);
+  }
+  const stacks = await loadStacks();
+  const left = leaveStacks(stacks, ids);
+  if (JSON.stringify(left) !== JSON.stringify(stacks)) {
+    await saveStacks(left).catch(() => undefined);
   }
 }
 

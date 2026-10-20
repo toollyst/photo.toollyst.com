@@ -1,7 +1,9 @@
 import {
   type Collection,
+  type PhotoStack,
   readCollections,
   readSnapshots,
+  readStacks,
   type SavedDocument,
   type SavedSnapshot,
   type Snapshot,
@@ -132,3 +134,17 @@ export const readWorkCollections = async (): Promise<Collection[]> =>
 
 export const writeWorkCollections = (collections: readonly Collection[]) =>
   files().write(COLLECTIONS, JSON.stringify(collections));
+
+/*
+ * Stacks (Lightroom's): works of one moment under the one on top, by id
+ * (a work is in one at most):
+ *   library/stacks.json
+ */
+
+const STACKS = 'library/stacks.json';
+
+export const readWorkStacks = async (): Promise<PhotoStack[]> =>
+  readStacks(await readJson(STACKS));
+
+export const writeWorkStacks = (stacks: readonly PhotoStack[]) =>
+  files().write(STACKS, JSON.stringify(stacks));

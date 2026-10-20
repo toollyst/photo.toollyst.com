@@ -25,6 +25,17 @@ export {
 export { useWorkSaving } from './model/save-state';
 export { editWorks, syncWorkSettings } from './model/settings';
 export {
+  autoStackPhotos,
+  expandPhotoStack,
+  keepStacks,
+  moveToStackTop,
+  photoStacks,
+  removeFromStack,
+  stackedPhotos,
+  stackPhotos,
+  unstackPhotos,
+} from './model/stacks';
+export {
   flushWorks,
   noteEditedBy,
   startWorkSync,

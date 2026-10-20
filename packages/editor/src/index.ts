@@ -245,28 +245,37 @@ export {
   typeInText,
 } from './features/text-style';
 // Lightroom's library over the works: stars, flags, labels, keywords, a
-// file's metadata, finding photos, collections, virtual copies, settings
-// synced into works that aren't open. No screen yet.
+// file's metadata, finding photos, collections, stacks, virtual copies,
+// settings synced into works that aren't open. No screen yet.
 export {
+  autoStackPhotos,
   changePhotoInfo,
   collectionPhotos,
   collectPhotos,
   createCollection,
+  expandPhotoStack,
   findPhotos,
   flagPhotos,
   forgetWork,
   keepCollections,
+  keepStacks,
   type LibraryPhoto,
   labelPhotos,
   libraryPhotos,
+  moveToStackTop,
   noteEditedBy,
   photoCollections,
   photoMetadata,
+  photoStacks,
   ratePhotos,
   removeCollection,
+  removeFromStack,
   renameCollection,
   setSmartCollection,
+  stackedPhotos,
+  stackPhotos,
   syncWorkSettings,
+  unstackPhotos,
   virtualCopy,
 } from './features/works';
 // The shell and its panels.

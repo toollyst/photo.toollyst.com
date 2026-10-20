@@ -7,10 +7,12 @@ export {
   readWorkDocument,
   readWorkRecordOf,
   readWorkSnapshots,
+  readWorkStacks,
   readWorkThumb,
   removeWorkFiles,
   writeWork,
   writeWorkCollections,
+  writeWorkStacks,
 } from './lib/repository';
 export { workThumbnail } from './lib/thumbnail';
 export {
@@ -22,6 +24,7 @@ export {
   saveCollections,
   useCollectionsStore,
 } from './model/collections';
+export { loadStacks, saveStacks, useStacksStore } from './model/stacks';
 export {
   dropWork,
   loadWorks,
