@@ -82,7 +82,13 @@ export function replaceSky(
   };
   const steps: Step[] = [
     toolStep(board, {}, [], groupId),
-    toolStep(board, { mask: 'area', maskSelection: skyMask }, [], skyId),
+    // The edge is only as soft as `fade`: no mask softness on top of it.
+    toolStep(
+      board,
+      { mask: 'area', maskSelection: skyMask, maskFeather: 0 },
+      [],
+      skyId,
+    ),
     toolStep(
       image,
       {

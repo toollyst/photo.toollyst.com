@@ -28,8 +28,10 @@ describe('sky replacement', () => {
       'layer:image',
       'layer:adjust',
     ]);
+    // Its edge is as soft as `fade` says, no softer.
     expect(sky[0].values).toMatchObject({
       mask: 'area',
+      maskFeather: 0,
       maskSelection: {
         parts: [{ op: 'add', shape: { kind: 'sky' } }],
         feather: 3,
