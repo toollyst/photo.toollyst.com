@@ -285,8 +285,45 @@ export function describePhoto(
           })),
         }
       : {}),
+    ...variablesOf(document),
     ...problemsOf(document, photo.errors),
     proposed: photo.proposed,
+  };
+}
+
+/** The data sets shown at most, each with its values by variable name. */
+const SHOWN_SETS = 20;
+
+/** Variables (by name, kind and layer) and data sets, when there are. */
+function variablesOf(document: PhotoDocument): JsonObject {
+  const list = document.variables?.list ?? [];
+  if (!list.length) return {};
+  const sets = document.variables?.sets ?? [];
+  const names = new Map(list.map((each) => [each.id, each.name]));
+  return {
+    variables: list.map(({ id, name, kind, layer }) => ({
+      id,
+      name,
+      kind,
+      layer,
+    })),
+    ...(sets.length
+      ? {
+          dataSets: sets.slice(0, SHOWN_SETS).map(({ id, name, values }) => ({
+            id,
+            name,
+            values: Object.fromEntries(
+              Object.entries(values).map(([key, value]) => [
+                names.get(key) ?? key,
+                value,
+              ]),
+            ),
+          })),
+          ...(sets.length > SHOWN_SETS
+            ? { moreDataSets: sets.length - SHOWN_SETS }
+            : {}),
+        }
+      : {}),
   };
 }
 

@@ -134,6 +134,8 @@ export const FEATURE_TOOLS: Record<string, string> = {
   'expand-live-paint': 'path_ops',
   'release-live-paint': 'path_ops',
   'layer-comps': 'comps',
+  variables: 'variables',
+  'data-sets': 'variables',
   guides: 'guides',
   grid: 'guides',
   'perspective-grid': 'guides',

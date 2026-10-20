@@ -84,15 +84,27 @@ export type FileFormat =
   | 'gif'
   | 'apng'
   | 'comps'
+  | 'sets'
   | 'ase'
   | 'cmyk'
   | null;
 
 export const FileFormatInput = z
-  .enum(['svg', 'pdf', 'project', 'psd', 'gif', 'apng', 'comps', 'ase', 'cmyk'])
+  .enum([
+    'svg',
+    'pdf',
+    'project',
+    'psd',
+    'gif',
+    'apng',
+    'comps',
+    'sets',
+    'ase',
+    'cmyk',
+  ])
   .nullable()
   .describe(
-    'null: the file Download saves. svg, pdf: vectors where they can be, the rest as pictures; a file (svg: a ZIP) or page per artboard. project: a .toollyst, every layer editable. psd: a layer per layer. comps: a ZIP of layer comps. ase: swatches. cmyk: a TIFF for color_settings.',
+    'null: the file Download saves. svg, pdf: vectors where possible, else pictures; a file (svg: a ZIP) or page per artboard. project: a .toollyst, layers editable. psd: layered. comps, sets: a ZIP of layer comps, data sets. ase: swatches. cmyk: a TIFF for color_settings.',
   );
 
 /** How big the finished image is. */

@@ -593,6 +593,18 @@ const CAPABILITIES: {
     ],
   },
   {
+    what: 'Photoshop’s variables and data sets: visibility, text and picture, a sheet’s rows, applied, a file each',
+    tool: 'variables',
+    names: [
+      '"define"',
+      '"picture"',
+      '"import"',
+      '"apply"',
+      '"add_set"',
+      'replace',
+    ],
+  },
+  {
     what: 'Lightroom’s Web: a site of thumbnails and a page a photo, captions, colours',
     tool: 'web_gallery',
     names: [

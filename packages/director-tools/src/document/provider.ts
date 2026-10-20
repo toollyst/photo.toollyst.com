@@ -20,6 +20,7 @@ import { recentTools } from './recent';
 import { retouchTools } from './retouch';
 import { swatchTools } from './swatches';
 import { textTools } from './text';
+import { variableTools } from './variables';
 import { vectorTools } from './vectors';
 
 /**
@@ -45,6 +46,7 @@ export const createDocumentProvider = (deps: DocumentDeps): Provider => ({
     ...guideTools(deps),
     ...colorTools(deps),
     ...compTools(deps),
+    ...variableTools(deps),
     ...animationTools(deps),
     ...textTools(deps),
     ...swatchTools(deps),
