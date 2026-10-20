@@ -48,12 +48,14 @@ import {
   maskShape,
   moveGuide,
   normalizeExportSettings,
+  normalizePrintSettings,
   type OffsetSettings,
   type PatchMode,
   type PathPointEdit,
   type PencilInput,
   type PerspectiveChange,
   type PlanePlacement,
+  PRINT_TEMPLATES,
   paintFace,
   putTextInShape,
   putTextOnPath,
@@ -162,6 +164,7 @@ import {
 } from '../../../features/download-image';
 import { bakeLayers, usePicked } from '../../../features/edit-steps';
 import { tracePhoto } from '../../../features/image-trace';
+import { downloadPrint } from '../../../features/print-photos';
 import { reshapeFace } from '../../../features/reshape-face';
 import {
   matchTotalExposures,
@@ -384,6 +387,9 @@ export type FeatureInputs = {
    */
   'export-photos':
     | { photos?: string[]; preset?: string; settings?: unknown }
+    | undefined;
+  print:
+    | { photos?: string[]; template?: string; settings?: unknown }
     | undefined;
 };
 
@@ -792,6 +798,15 @@ const RUNNERS: Runners = {
         : null,
     ),
   'export-all': (_context, input) => downloadAllPhotos(input?.saveFor),
+  print: (_context, input) => {
+    const base = PRINT_TEMPLATES.find(
+      (each) => each.name === input?.template,
+    )?.settings;
+    return downloadPrint(
+      input?.photos ?? usePhotoStore.getState().order,
+      normalizePrintSettings(input?.settings, base),
+    );
+  },
   'export-photos': (_context, input) => {
     const base = input?.preset
       ? exportPreset(input.preset)?.settings

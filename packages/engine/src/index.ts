@@ -649,6 +649,11 @@ export {
   type RunResult,
   renderEngine,
 } from './render/client';
+export {
+  type PdfImage,
+  type PdfPlacement,
+  writePdf,
+} from './render/export/pdf-file';
 export type {
   AreaDraw,
   AreaJob,

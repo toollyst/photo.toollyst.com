@@ -71,6 +71,12 @@ export const editorPhoto: Messages = {
   '1 file exported': '파일 1개를 내보냈습니다',
   '{count} files exported': '파일 {count}개를 내보냈습니다',
   'Couldn’t export the photos': '사진을 내보내지 못했습니다',
+  'Making the print…': '인쇄 파일 만드는 중…',
+  '1 page printed to a file': '1쪽을 파일로 인쇄했습니다',
+  '{count} pages printed to a file': '{count}쪽을 파일로 인쇄했습니다',
+  'Couldn’t make the print': '인쇄 파일을 만들지 못했습니다',
+  'Check that the photos are open and fit the page, then try again.':
+    '사진이 열려 있고 쪽에 들어가는지 확인한 뒤 다시 시도하세요.',
   'Check that they are open, then try again.':
     '사진이 열려 있는지 확인한 뒤 다시 시도하세요.',
   'Opening {count} photos…': '사진 {count}장 여는 중…',

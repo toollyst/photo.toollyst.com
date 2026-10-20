@@ -227,6 +227,9 @@ export const features: Messages = {
   'Export all': '모두 내보내기',
   'Every open photo’s file, in one ZIP.': '열린 모든 사진의 파일을 ZIP 하나로.',
   'Export with settings': '설정으로 내보내기',
+  Print: '인쇄',
+  'Chosen photos laid out on pages, a grid or a picture package, with borders, captions and cut guides: one PDF or a JPEG a page.':
+    '고른 사진을 격자나 사진 패키지로 쪽에 배치합니다. 테두리·캡션·재단선까지 넣어 PDF 하나나 쪽마다 JPEG로 만듭니다.',
   'Graphic style': '그래픽 스타일',
   Pencil: '연필',
   'A line drawn by hand, made a path of a few smooth curves; closed when it ends where it began.':

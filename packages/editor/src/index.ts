@@ -173,6 +173,7 @@ export {
   svgAssets,
   useNewCanvasStore,
 } from './features/open-photo';
+export { downloadPrint, printPhotos } from './features/print-photos';
 export { saveProject } from './features/project-file';
 export {
   ProposalPreview,
