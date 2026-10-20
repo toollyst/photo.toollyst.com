@@ -3,6 +3,7 @@ import {
   type ColorSettings,
   colorSettingsOf,
   type Intent,
+  type PressProfile,
 } from '@photo/engine';
 
 import type { PhotoDocument } from './document';
@@ -11,13 +12,16 @@ import { withLayout } from './guides';
 
 /*
  * A document's color management (Photoshop's Edit › Color Settings, View ›
- * Proof Setup and Proof Colors): the press it is separated for, how colors
+ * Proof Setup and Proof Colors): the press it is separated for (Custom
+ * CMYK, or a printer's own profile), how colors
  * go there and how the proof shows it. Kept in the layout, undone like it.
  */
 
 /** What to change: a value sets it, null puts back the default, left out stays. */
 export type ColorChange = {
   cmyk?: Partial<{ [K in keyof CmykSetup]: CmykSetup[K] | null }> | null;
+  /** A printer's own profile (`pressProfileOf`), in place of the Custom CMYK press; null takes it away. */
+  press?: PressProfile | null;
   intent?: Intent | null;
   blackPoint?: boolean | null;
   proof?: { paper?: boolean | null; ink?: boolean | null } | null;
@@ -49,6 +53,7 @@ export function setColorSettings(
   const now = colorSettings(photo);
   const next: ColorSettings = {
     cmyk: merged(now.cmyk, change.cmyk),
+    press: change.press === undefined ? now.press : (change.press ?? undefined),
     intent:
       change.intent === undefined ? now.intent : (change.intent ?? undefined),
     blackPoint:

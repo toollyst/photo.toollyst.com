@@ -53,4 +53,14 @@ describe('color settings', () => {
     } as never);
     expect(colorSettings(odd)).toEqual({ cmyk: { totalLimit: 400 } });
   });
+
+  test('a printer’s profile is the press, kept and taken away', () => {
+    const press = { name: 'Glossy paper', icc: 'AAAA' };
+    const photo = after(EMPTY, setColorSettings(EMPTY, { press }));
+    expect(colorSettings(photo).press).toEqual(press);
+    const read = readDocument(savedDocument(photo));
+    expect(colorSettings(read).press).toEqual(press);
+    const gone = after(photo, setColorSettings(photo, { press: null }));
+    expect(gone.layout?.color).toBeUndefined();
+  });
 });
