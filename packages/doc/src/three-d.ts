@@ -14,10 +14,11 @@ import { isStepLocked } from './read';
 
 /** 3D as set: the kind and any of its values, by their names without `threeD`. */
 export type ThreeDChange = {
-  kind: 'plane' | 'extrude' | 'revolve';
+  kind: 'plane' | 'extrude' | 'revolve' | 'inflate';
 } & Partial<
   Record<
     | 'Depth'
+    | 'Volume'
     | 'Revolve'
     | 'Offset'
     | 'RotateX'
@@ -30,7 +31,7 @@ export type ThreeDChange = {
     | 'Ambient'
     | 'Highlight',
     number
-  > & { Cap: boolean; Shade: string }
+  > & { Cap: boolean; BothSides: boolean; Shade: string }
 >;
 
 /**

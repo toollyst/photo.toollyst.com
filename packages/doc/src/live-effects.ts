@@ -402,7 +402,7 @@ function brushPieceValues(
 }
 
 /** The most faces a 3D object expands into: past it, it stays 3D. */
-export const MAX_EXPANDED_FACES = 1000;
+export const MAX_EXPANDED_FACES = 1200;
 
 /**
  * Expand Appearance of a 3D object (Illustrator's Object › Expand

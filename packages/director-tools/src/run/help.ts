@@ -157,7 +157,7 @@ const FOLDS: Fold[] = [
     names: 'threeD…',
     what: '3D',
     intro:
-      'A shape or path as a 3D object (Illustrator’s 3D and Materials): threeD "plane", "extrude" (threeDDepth, % of the shorter side) or "revolve" (around its left edge; an open path as the profile), turned by X, Y and Z, perspective, one light; its fill is the material. layer "rasterize" bakes it:',
+      'A shape or path as a 3D object (Illustrator’s 3D and Materials): threeD "plane", "extrude" (threeDDepth, % of the shorter side), "revolve" (around its left edge; an open path as the profile) or "inflate" (puffed threeDDepth high, threeDVolume round, threeDBothSides), turned by X, Y and Z, perspective, one light; its fill is the material. layer "rasterize" bakes it:',
   },
 ];
 
@@ -326,6 +326,7 @@ async function topicHelp(
     case 'three-d':
     case 'extrude':
     case 'revolve':
+    case 'inflate':
       return foldHelp(FOLDS[9]);
     case 'face':
     case 'faces':

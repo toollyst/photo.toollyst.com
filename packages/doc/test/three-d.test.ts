@@ -80,6 +80,17 @@ describe('Expand Appearance of 3D', () => {
     });
   });
 
+  it('expands an inflated shape, on both sides too', () => {
+    for (const both of [false, true]) {
+      const { photo, shape } = made({
+        threeD: 'inflate',
+        threeDBothSides: both,
+      });
+      const edit = expandAppearance(photo, shape.id, frame);
+      expect(edit?.result.length).toBeGreaterThan(both ? 600 : 300);
+    }
+  });
+
   it('expands a plane into one face', () => {
     const { photo, shape } = made({ threeD: 'plane' });
     expect(expandAppearance(photo, shape.id, frame)?.result).toHaveLength(1);

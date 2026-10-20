@@ -90,6 +90,47 @@ test('an extruded, turned square shows a lit front and a darker side, the same i
   expect(ring.length).toBeGreaterThan(drawn.length);
 });
 
+test('an inflated circle puffs: its middle lit, its rim in shade, the same in SVG', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 400, 400);
+  const { stepId } = await addLayer(page, 'layer:shape', {
+    shape: 'ellipse',
+    fill: '#ff0000',
+    placement: box(0.25, 0.25, 0.5, 0.5),
+  });
+  await setValues(page, String(stepId), {
+    threeD: 'inflate',
+    threeDDepth: 30,
+    threeDVolume: 100,
+    threeDRotateX: 0,
+    threeDRotateY: 0,
+    threeDRotateZ: 0,
+    threeDLightAngle: 0,
+    threeDLightHeight: 90,
+    threeDAmbient: 20,
+    threeDHighlight: 0,
+  });
+  const points: Point[] = [
+    [0.5, 0.5],
+    [0.27, 0.5],
+    [0.2, 0.5],
+  ];
+  const [middle, rim, out] = await colorsOf(page, await exported(page), points);
+  expect(middle[0]).toBeGreaterThan(230);
+  expect(rim[0]).toBeLessThan(middle[0] - 60);
+  expect(out).toEqual([255, 255, 255]);
+  const svg = await exported(page, { format: 'svg' });
+  expect(svg.bytes.toString('utf8')).not.toContain('<image');
+  const inSvg = await colorsOf(page, svg, points);
+  for (const [i, color] of [middle, rim, out].entries()) {
+    expect(
+      Math.max(...color.map((c, k) => Math.abs(c - inSvg[i][k]))),
+    ).toBeLessThan(30);
+  }
+});
+
 /** The bottom half of the picture, as a vector mask. */
 const BOTTOM_HALF = {
   mask: 'path',
@@ -146,8 +187,8 @@ for (const on of ['shape', 'layer'] as const) {
   });
 }
 
-for (const kind of ['extrude', 'revolve'] as const) {
-  test(`expanding a ${kind}d square makes each face a path that draws the same`, async ({
+for (const kind of ['extrude', 'revolve', 'inflate'] as const) {
+  test(`expanding an ${kind}d square makes each face a path that draws the same`, async ({
     page,
   }) => {
     await start(page);
