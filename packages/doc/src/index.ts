@@ -760,6 +760,8 @@ export {
   MOTIONS,
   type Motion,
   momentKey,
+  type PlacedVideo,
+  placeVideo,
   setKey,
   setTimeline,
   setTrack,
@@ -771,6 +773,9 @@ export {
   timelineDocument,
   timelineOf,
   timelinePlan,
+  VIDEO_TOOL,
+  type VideoMoment,
+  videoMoments,
 } from './timeline';
 export {
   addTrace,

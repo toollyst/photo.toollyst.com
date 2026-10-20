@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest';
 import {
   addMotion,
   momentKey,
+  placeVideo,
   setKey,
   setTimeline,
   setTrack,
   timelineDocument,
   timelineOf,
   timelinePlan,
+  videoMoments,
 } from '../src';
 import { after, EMPTY, layered } from './fixtures';
 
@@ -165,5 +167,109 @@ describe('video timeline', () => {
     expect(timelinePlan(clip, 1).under.length).toBeGreaterThan(0);
     expect(momentKey(clip, 0)).toBe(momentKey(clip, 1.5));
     expect(momentKey(clip, 1.5)).not.toBe(momentKey(clip, 2));
+  });
+});
+
+describe('video clips', () => {
+  const VIDEO = { width: 160, height: 90, duration: 2 };
+  const FRAME = { width: 320, height: 320 };
+
+  function placed() {
+    const edit = placeVideo(
+      EMPTY,
+      {
+        videoId: 'clip-a',
+        stillId: 'still-a',
+        video: VIDEO,
+        frame: FRAME,
+        name: 'Clip',
+      },
+      [],
+    );
+    const photo = after(EMPTY, edit);
+    return { photo, stepId: edit?.result as string };
+  }
+
+  it('fits a clip in the canvas, on its own layer, its track as long as it', () => {
+    const { photo, stepId } = placed();
+    const step = photo.steps.find((each) => each.id === stepId);
+    expect(step?.toolId).toBe('layer:video');
+    expect(step?.values).toMatchObject({
+      video: 'clip-a',
+      asset: 'still-a',
+      inPoint: 0,
+      length: 2,
+      placement: { x: 0, width: 1, height: 0.5625 },
+    });
+    const layer = step?.groupId as string;
+    expect(photo.groups[layer].name).toBe('Clip');
+    expect(timelineOf(photo)?.timeline).toMatchObject({
+      duration: 2,
+      tracks: [{ id: layer, end: 2 }],
+    });
+  });
+
+  it('puts the next clip after the last', () => {
+    const { photo } = placed();
+    const edit = placeVideo(
+      photo,
+      {
+        videoId: 'clip-b',
+        stillId: 'still-b',
+        video: { ...VIDEO, duration: 3 },
+        frame: FRAME,
+        name: 'Second',
+      },
+      [],
+    );
+    const two = after(photo, edit);
+    const layer = two.steps.find((step) => step.id === edit?.result)
+      ?.groupId as string;
+    expect(timelineOf(two)?.timeline.duration).toBe(5);
+    expect(timelineOf(two)?.timeline.tracks.at(-1)).toEqual({
+      id: layer,
+      start: 2,
+      end: 5,
+    });
+  });
+
+  it('says which frame each clip shows at a moment, and shows it', () => {
+    const { photo, stepId } = placed();
+    const trimmed = after(
+      photo,
+      setTrack(
+        photo,
+        photo.steps.find((s) => s.id === stepId)?.groupId as string,
+        {
+          start: 1,
+          end: 4,
+        },
+      ),
+    );
+    const longer = after(trimmed, setTimeline(trimmed, { duration: 5 }));
+    const withIn = {
+      ...longer,
+      steps: longer.steps.map((step) =>
+        step.id === stepId
+          ? { ...step, values: { ...step.values, inPoint: 0.5 } }
+          : step,
+      ),
+    };
+    expect(videoMoments(withIn, 0.5)).toEqual([]);
+    expect(videoMoments(withIn, 1.25)).toEqual([
+      { stepId, video: 'clip-a', seconds: 0.75 },
+    ]);
+    // Past the video's end, its last frame.
+    expect(videoMoments(withIn, 3.5)[0].seconds).toBe(1.999);
+    expect(momentKey(withIn, 1.25)).not.toBe(momentKey(withIn, 1.5));
+    const shown = timelineDocument(
+      withIn,
+      1.25,
+      undefined,
+      new Map([[stepId, 'frame-1']]),
+    );
+    expect(shown.steps.find((s) => s.id === stepId)?.values.asset).toBe(
+      'frame-1',
+    );
   });
 });

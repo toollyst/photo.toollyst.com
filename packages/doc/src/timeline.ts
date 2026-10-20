@@ -15,9 +15,10 @@ import { getTool } from '@photo/engine-tools';
 import { opacityOf, withOpacity } from './animation';
 import type { BakePlan } from './bake';
 import type { PhotoDocument, Step } from './document';
-import { type Edit, toolStep } from './edit';
+import { chained, type Edit, toolStep } from './edit';
+import { addBoard } from './edits';
 import { jobOf } from './jobs';
-import { isStepOn, ownStepOf, zoneSpans } from './read';
+import { groupChain, isStepOn, ownStepOf, zoneSpans } from './read';
 import { placedBounds, transformSteps } from './transform';
 
 /*
@@ -30,6 +31,7 @@ import { placedBounds, transformSteps } from './transform';
  */
 
 export const TIMELINE_TOOL = 'layer:timeline';
+export const VIDEO_TOOL = 'layer:video';
 
 export type TimelineFormat = 'mp4' | 'gif';
 
@@ -338,9 +340,10 @@ export function timelineDocument(
   photo: PhotoDocument,
   t: number,
   size?: Size,
+  stills?: ReadonlyMap<string, string>,
 ): PhotoDocument {
   const found = timelineOf(photo);
-  if (!found) return photo;
+  if (!found) return withStills(photo, stills);
   const { tracks, duration } = found.timeline;
   let shown = photo;
   for (const track of tracks) {
@@ -398,7 +401,24 @@ export function timelineDocument(
       if (moved) shown = { ...shown, steps: moved.steps };
     }
   }
-  return shown;
+  return withStills(shown, stills);
+}
+
+/** Video layers showing the frames `stills` gives them (step id → asset id). */
+function withStills(
+  photo: PhotoDocument,
+  stills: ReadonlyMap<string, string> | undefined,
+): PhotoDocument {
+  if (!stills?.size) return photo;
+  return {
+    ...photo,
+    steps: photo.steps.map((step) => {
+      const still = stills.get(step.id);
+      return still
+        ? { ...step, values: { ...step.values, asset: still } }
+        : step;
+    }),
+  };
 }
 
 /** What the render worker draws at `t`: the whole picture as the video shows it. */
@@ -406,8 +426,9 @@ export function timelinePlan(
   photo: PhotoDocument,
   t: number,
   size?: Size,
+  stills?: ReadonlyMap<string, string>,
 ): BakePlan {
-  const shown = timelineDocument(photo, t, size);
+  const shown = timelineDocument(photo, t, size, stills);
   const [, end] = zoneSpans(shown).layer;
   return {
     under: shown.steps.slice(0, end).map((step) => jobOf(shown, step)),
@@ -424,7 +445,11 @@ export function momentKey(photo: PhotoDocument, t: number): string {
   const found = timelineOf(photo);
   if (!found) return '';
   const { tracks, duration } = found.timeline;
-  return JSON.stringify(
+  const frames = videoMoments(photo, t).map(
+    (moment) => `${moment.stepId}@${moment.seconds}`,
+  );
+  return JSON.stringify([
+    frames,
     tracks
       .filter((track) => track.id !== VIEW_TRACK)
       .map((track) => {
@@ -440,5 +465,144 @@ export function momentKey(photo: PhotoDocument, t: number): string {
             ].map((n) => (n === null ? null : Math.round(n * 1e4) / 1e4))
           : 0;
       }),
+  ]);
+}
+
+/** The track that times `step`: its own, or that of the nearest layer it is on. */
+function clipTrack(
+  photo: PhotoDocument,
+  tracks: readonly TimelineTrack[],
+  step: Step,
+): TimelineTrack | undefined {
+  for (const id of [step.id, ...groupChain(photo.groups, step.groupId)]) {
+    const track = tracks.find((each) => each.id === id);
+    if (track) return track;
+  }
+  return undefined;
+}
+
+/** Where a video layer's file is, how far in, at a moment. */
+export type VideoMoment = { stepId: string; video: string; seconds: number };
+
+/**
+ * The frame each video layer shows at `t`: its in point, and on from there
+ * as its clip plays (held at its last frame past the video's end), to the
+ * millisecond. Layers whose clip is off then are left out.
+ */
+export function videoMoments(photo: PhotoDocument, t: number): VideoMoment[] {
+  const found = timelineOf(photo);
+  return photo.steps.flatMap((step) => {
+    if (step.toolId !== VIDEO_TOOL || !step.enabled) return [];
+    const video = String(step.values.video ?? '');
+    if (!video) return [];
+    const inPoint = Number(step.values.inPoint) || 0;
+    const length = Number(step.values.length) || 0;
+    let into = 0;
+    if (found) {
+      const track = clipTrack(photo, found.timeline.tracks, step);
+      const start = track?.start ?? 0;
+      const end = Math.min(
+        track?.end ?? found.timeline.duration,
+        found.timeline.duration,
+      );
+      if (t < start || t >= end) return [];
+      into = t - start;
+    }
+    const last = length > 0 ? Math.max(0, length - 0.001) : Infinity;
+    const seconds = Math.round(Math.min(inPoint + into, last) * 1000) / 1000;
+    return [{ stepId: step.id, video, seconds }];
+  });
+}
+
+/** What `placeVideo` puts on: the files' ids, the video's size and length. */
+export type PlacedVideo = {
+  videoId: string;
+  /** Its first frame's pixels. */
+  stillId: string;
+  video: Size & { duration: number };
+  /** The picture the layers draw on, in pixels. */
+  frame: Size;
+  name: string;
+};
+
+/**
+ * Puts a video on the photo, as Photoshop's Place a video clip: a layer
+ * of its own with the clip fitted inside the canvas, and its track on the
+ * video timeline after the last clip (the timeline made, or made long
+ * enough). One undo; the result is the video layer's step id.
+ */
+export function placeVideo(
+  photo: PhotoDocument,
+  { videoId, stillId, video, frame, name }: PlacedVideo,
+  others: string[],
+): Edit<string> | null {
+  if (!video.width || !video.height || !frame.width || !frame.height) {
+    return null;
+  }
+  const scale = Math.min(
+    frame.width / video.width,
+    frame.height / video.height,
   );
+  const width = (video.width * scale) / frame.width;
+  const height = (video.height * scale) / frame.height;
+  const found = timelineOf(photo);
+  // After the last clip: the latest end of a video layer's track.
+  const start = Math.max(
+    0,
+    ...photo.steps
+      .filter((step) => step.toolId === VIDEO_TOOL)
+      .map((step) => {
+        const track = found && clipTrack(photo, found.timeline.tracks, step);
+        return track
+          ? Math.min(
+              track.end ?? found.timeline.duration,
+              found.timeline.duration,
+            )
+          : 0;
+      }),
+  );
+  const end = Math.round((start + video.duration) * 1000) / 1000;
+  let stepId: string | null = null;
+  const edit = chained(photo, [
+    (now) => {
+      const added = addBoard(now, {
+        name,
+        contents: [
+          {
+            toolId: VIDEO_TOOL,
+            values: {
+              video: videoId,
+              asset: stillId,
+              inPoint: 0,
+              length: video.duration,
+              placement: {
+                x: (1 - width) / 2,
+                y: (1 - height) / 2,
+                width,
+                height,
+                rotation: 0,
+              },
+            },
+          },
+        ],
+        others,
+      });
+      stepId = added?.result ?? null;
+      return added;
+    },
+    (now) => {
+      const layer = now.steps.find((step) => step.id === stepId)?.groupId;
+      return layer ? setTrack(now, layer, { start, end }) : null;
+    },
+    (now) => {
+      const length = timelineOf(now)?.timeline.duration ?? 0;
+      // A new timeline is as long as its clip; another grows to hold it.
+      return !found || end > length
+        ? setTimeline(now, { duration: end })
+        : null;
+    },
+  ]);
+  return edit && stepId
+    ? { ...edit, label: `Add ${name}`, result: stepId }
+    : null;
 }
