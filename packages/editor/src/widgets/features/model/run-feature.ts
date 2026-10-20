@@ -16,6 +16,7 @@ import {
   addLiquifyStrokes,
   addMotion,
   addSlice,
+  addTransition,
   alignSteps,
   applyComp,
   applyDataSet,
@@ -121,6 +122,7 @@ import {
   type ThreeDChange,
   type TraceRequest,
   type TrackChange,
+  type TransitionChange,
   threadText,
   transformEach,
   unlinkGraphicStyle,
@@ -499,6 +501,8 @@ export type FeatureInputs = {
   'three-d': ThreeDChange | null;
   /** The layer's clip on the video timeline; null takes it off. */
   'video-clip': TrackChange | null;
+  /** A fade or cross fade at one end of the layer's clip. */
+  transition: TransitionChange;
   /** The video clip's speed, %. */
   'clip-speed': { speed: number };
   /** A key on the layer's track at `t` seconds; a null value takes the one there away. */
@@ -951,6 +955,10 @@ const RUNNERS: Runners = {
     clipLayers(context.photo.id, [layerOf(context)], by, hide, true),
   'video-clip': (context, change) =>
     edit(context.photo.id, (now) => setTrack(now, layerOf(context), change)),
+  transition: (context, change) =>
+    edit(context.photo.id, (now) =>
+      addTransition(now, layerOf(context), change),
+    ),
   'clip-speed': (context, { speed }) =>
     edit(context.photo.id, (now) => setClipSpeed(now, layerOf(context), speed)),
   keyframe: (context, { channel, ...key }) =>
