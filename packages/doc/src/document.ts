@@ -11,6 +11,8 @@ import type {
   Unit,
 } from '@photo/engine';
 
+import type { ScreenScale } from './export-settings';
+
 /** One engine layer on a photo (`layer:<kind>`) and its values. */
 export type Step = ToolRequest & {
   id: string;
@@ -187,6 +189,27 @@ export type DocumentLayout = {
   color?: ColorSettings;
   /** The Count tool's marks, by group. */
   counts?: CountGroup[];
+  /** Parts saved as files of their own: Photoshop's slices, Illustrator's assets. */
+  slices?: Slice[];
+  /** The sizes and formats the slices save at (Illustrator's Asset Export settings); once, as PNG, when none. */
+  sliceScales?: ScreenScale[];
+};
+
+/**
+ * A part of the picture saved as a file of its own: a box (Photoshop's
+ * user slice), or what a layer draws, from the finished picture
+ * (Photoshop's layer-based slice) or the layer alone on clear
+ * (Illustrator's asset).
+ */
+export type Slice = {
+  id: string;
+  name: string;
+  /** Its box in the canvas's pixels, when it is not a layer's. */
+  box?: { x: number; y: number; width: number; height: number };
+  /** The layer (a step or group id) whose drawing it is: its box follows it. */
+  of?: string;
+  /** With `of`, only that layer on clear rather than the finished picture there. */
+  alone?: boolean;
 };
 
 /**

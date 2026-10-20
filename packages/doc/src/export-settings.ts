@@ -476,7 +476,8 @@ export function sharpening(
   };
 }
 
-const MIME: Record<Exclude<ExportFormat, 'keep'>, string> = {
+/** Each format's file type. */
+export const EXPORT_MIME: Record<Exclude<ExportFormat, 'keep'>, string> = {
   jpeg: 'image/jpeg',
   png: 'image/png',
   webp: 'image/webp',
@@ -501,7 +502,7 @@ export function exportColorSpace(
   const type =
     settings.format === 'keep'
       ? (own?.format ?? 'image/jpeg')
-      : MIME[settings.format];
+      : EXPORT_MIME[settings.format];
   return PROFILED.includes(type as string) ? space : null;
 }
 
@@ -609,7 +610,7 @@ export function exportSteps(
         }
       : {
           mode: 'quality',
-          format: MIME[settings.format],
+          format: EXPORT_MIME[settings.format],
           quality: settings.quality,
         };
   steps.push({

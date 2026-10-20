@@ -21,11 +21,13 @@ import type {
   PlacedGuide,
   SavedChannel,
   Selection,
+  Slice,
   Step,
   StepGroup,
   Swatch,
 } from './document';
 import { keptOf, validSelection } from './edit';
+import type { ScreenScale } from './export-settings';
 import { graphicLook } from './graphic-style';
 import { cleanParents } from './read';
 
@@ -161,8 +163,8 @@ export const MIGRATIONS: Record<number, Migration> = {
     };
   },
   // Variables and data sets (2026-10-20, `variables`) and the Count tool's
-  // marks (`layout.counts`): none were before. An older app would leave
-  // them out.
+  // marks (`layout.counts`), slices (`layout.slices`): none were before.
+  // An older app would leave them out.
   7: (document) => document,
 };
 
@@ -296,6 +298,62 @@ export function layoutOf(kept: unknown): DocumentLayout {
     ...perspectiveOf(kept.perspective),
     ...colorOf(kept.color),
     ...countsOf(kept.counts),
+    ...slicesOf(kept.slices, kept.sliceScales),
+  };
+}
+
+const SLICE_FORMATS = ['keep', 'jpeg', 'png', 'webp', 'avif', 'tiff'];
+
+/** Slices as kept: a sound box or a layer's id; their sizes when they read. */
+function slicesOf(
+  kept: unknown,
+  scales: unknown,
+): Pick<DocumentLayout, 'slices' | 'sliceScales'> {
+  const slices = namedOf<Slice>(kept, (item) => {
+    const box = item.box;
+    const name = nameOf(item, 'Slice');
+    if (typeof item.of === 'string' && item.of) {
+      return {
+        id: item.id as string,
+        name,
+        of: item.of,
+        ...(item.alone === true ? { alone: true } : {}),
+      };
+    }
+    return isObject(box) &&
+      finite(box.x) &&
+      finite(box.y) &&
+      finite(box.width) &&
+      finite(box.height) &&
+      box.width > 0 &&
+      box.height > 0
+      ? {
+          id: item.id as string,
+          name,
+          box: { x: box.x, y: box.y, width: box.width, height: box.height },
+        }
+      : null;
+  });
+  const sliceScales = Array.isArray(scales)
+    ? scales.flatMap((each) =>
+        isObject(each) &&
+        finite(each.scale) &&
+        each.scale > 0 &&
+        typeof each.suffix === 'string' &&
+        SLICE_FORMATS.includes(each.format as string)
+          ? [
+              {
+                scale: each.scale,
+                suffix: each.suffix,
+                format: each.format as ScreenScale['format'],
+              },
+            ]
+          : [],
+      )
+    : [];
+  return {
+    ...(slices.length ? { slices } : {}),
+    ...(sliceScales.length ? { sliceScales } : {}),
   };
 }
 

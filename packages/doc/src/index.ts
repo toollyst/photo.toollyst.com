@@ -155,6 +155,7 @@ export type {
   PlacedGuide,
   SavedChannel,
   Selection,
+  Slice,
   Step,
   StepGroup,
   Swatch,
@@ -208,6 +209,7 @@ export {
   type Anchor,
   DEFAULT_EXPORT,
   DEFAULT_WATERMARK,
+  EXPORT_MIME,
   EXPORT_PRESETS,
   type ExportFit,
   type ExportFormat,
@@ -581,6 +583,21 @@ export {
   RETOUCH_KINDS,
   type RetouchKind,
 } from './retouch';
+export {
+  addSlice,
+  changeSlice,
+  DEFAULT_SLICE_SCALES,
+  MAX_SLICES,
+  removeSlices,
+  type SliceInput,
+  setSliceScales,
+  sliceEncode,
+  slicePieces,
+  sliceRender,
+  sliceScalesOf,
+  slicesFromGuides,
+  slicesOf,
+} from './slices';
 export {
   DEFAULT_SLIDESHOW,
   MAX_SLIDES,
