@@ -243,6 +243,7 @@ export async function exported(
       | 'apng'
       | 'comps'
       | 'sets'
+      | 'slices'
       | 'ase'
       | 'cmyk'
       | null;
