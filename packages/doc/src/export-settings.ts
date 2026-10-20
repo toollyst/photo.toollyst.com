@@ -82,7 +82,7 @@ export type Watermark = {
 export type ExportNaming = {
   /**
    * Tokens: {name} {n} ({n:3} zero-padded to 3) {date} (today) {taken}
-   * {title} {rating} {camera} {width} {height}; anything else as written.
+   * {title} {caption} {rating} {camera} {width} {height}; anything else as written.
    */
   template: string;
   /** The first {n}. */
@@ -452,8 +452,9 @@ export function exportSize(settings: ExportSettings, photo: Size): Size {
 }
 
 /** Output sharpening, as Lightroom's: for a screen at its pixels, for paper at its resolution. */
-function sharpening(
-  settings: ExportSettings,
+/** Output sharpening's `sharpen` layer values, for the medium and resolution; null for none. */
+export function sharpening(
+  settings: Pick<ExportSettings, 'sharpen' | 'ppi'>,
 ): { amount: number; radius: number; threshold: number } | null {
   const { for: medium, amount } = settings.sharpen;
   if (medium === 'none') return null;
@@ -534,7 +535,7 @@ export function watermarkBox(
 }
 
 /** The row and column (0–2) of an anchor. */
-function anchorCell(anchor: Anchor): [number, number] {
+export function anchorCell(anchor: Anchor): [number, number] {
   const index = ANCHORS.indexOf(anchor);
   return [Math.floor(index / 3), index % 3];
 }
@@ -665,31 +666,43 @@ export function exportFileName(
   facts: NameFacts,
   index: number,
 ): string {
-  const values: Record<string, string> = {
-    name: facts.name,
-    date: facts.today,
-    taken: facts.file?.taken?.slice(0, 10) ?? '',
-    title: facts.info?.title ?? '',
-    rating: facts.info?.rating ? String(facts.info.rating) : '',
-    camera: facts.file?.camera ?? '',
-    width: String(facts.width),
-    height: String(facts.height),
-  };
-  const made = naming.template.replace(
-    /\{(\w+)(?::(\d{1,2}))?\}/g,
-    (whole, token: string, pad?: string) => {
-      if (token === 'n') {
-        return String(naming.start + index).padStart(Number(pad ?? 0), '0');
-      }
-      return token in values ? values[token] : whole;
-    },
-  );
+  const made = filledTemplate(naming.template, facts, naming.start + index);
   const safe = printable(made)
     .replace(UNSAFE, '-')
     .replace(/\s+/g, ' ')
     .replace(/^[\s.-]+|[\s.]+$/g, '')
     .slice(0, 180);
   return safe || facts.name.replace(UNSAFE, '-') || 'Photo';
+}
+
+/**
+ * A template's tokens filled from the facts (`n` the number {n} is):
+ * {name} {n} {n:3} {date} {taken} {title} {caption} {rating} {camera}
+ * {width} {height}; an empty one drops out, an unknown one stays as written.
+ */
+export function filledTemplate(
+  template: string,
+  facts: NameFacts,
+  n: number,
+): string {
+  const values: Record<string, string> = {
+    name: facts.name,
+    date: facts.today,
+    taken: facts.file?.taken?.slice(0, 10) ?? '',
+    title: facts.info?.title ?? '',
+    caption: facts.info?.caption ?? '',
+    rating: facts.info?.rating ? String(facts.info.rating) : '',
+    camera: facts.file?.camera ?? '',
+    width: String(facts.width),
+    height: String(facts.height),
+  };
+  return template.replace(
+    /\{(\w+)(?::(\d{1,2}))?\}/g,
+    (whole, token: string, pad?: string) => {
+      if (token === 'n') return String(n).padStart(Number(pad ?? 0), '0');
+      return token in values ? values[token] : whole;
+    },
+  );
 }
 
 /** A file's extension, in the case asked for. */

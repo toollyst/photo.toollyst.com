@@ -1036,6 +1036,15 @@ const EDITS: readonly Feature[] = [
     group: 'photos',
     use: 'edit',
   },
+  {
+    id: 'print',
+    name: 'Print',
+    description:
+      'Chosen photos laid out on pages, a grid or a picture package, with borders, captions and cut guides: one PDF or a JPEG a page.',
+    on: 'photos',
+    group: 'photos',
+    use: 'bar',
+  },
 ];
 
 /** Every feature: the engine's layers, then the edits. */

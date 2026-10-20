@@ -453,6 +453,25 @@ export {
 } from './perspective';
 export { placePath, turnedPlacement } from './place';
 export {
+  DEFAULT_PRINT,
+  MAX_PRINT_CELLS,
+  MAX_PRINT_PAGES,
+  normalizePrintSettings,
+  PRINT_TEMPLATES,
+  type PrintCell,
+  type PrintPage,
+  type PrintPhoto,
+  type PrintSettings,
+  type PrintSlot,
+  type PrintTemplate,
+  type PrintText,
+  type PrintUnit,
+  placeInCell,
+  printCells,
+  printPageSize,
+  printPages,
+} from './print';
+export {
   blendFromPsd,
   blendToPsd,
   type PsdEffects,
