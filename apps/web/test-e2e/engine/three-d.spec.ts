@@ -289,6 +289,77 @@ test('artwork mapped on a 3D front turns with it, kept inside, the same in SVG a
   }
 });
 
+test('a label wraps round a revolved bottle where it faces the eye, the same in SVG and expanded', async ({
+  page,
+}) => {
+  await start(page);
+  await newCanvas(page, 500, 500, '#ffffff');
+  const art = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#0000ff',
+    placement: box(0.05, 0.05, 0.2, 0.1),
+  });
+  await call(page, 'set_hidden', {
+    photoId: null,
+    id: String(art.layerId),
+    hidden: true,
+  });
+  // A rectangle round its left edge: a cylinder, its front at x 0.45.
+  const { stepId } = await addLayer(page, 'layer:shape', {
+    shape: 'rect',
+    fill: '#ff0000',
+    strokeWidth: 0,
+    placement: box(0.45, 0.15, 0.2, 0.7),
+  });
+  await setValues(page, String(stepId), {
+    threeD: 'revolve',
+    threeDRotateX: -15,
+    threeDArt: String(art.layerId),
+    threeDArtScale: 40,
+  });
+  const blue = ([r, g, b]: Color) => b > 150 && r < 80 && g < 80;
+  // The label on the bottle's middle; the bottle above and below it.
+  const points: Point[] = [
+    [0.45, 0.5],
+    [0.45, 0.25],
+    [0.45, 0.78],
+  ];
+  const drawn = await exported(page);
+  const [middle, above, below] = await colorsOf(page, drawn, points);
+  expect(blue(middle)).toBe(true);
+  expect(reddish(above)).toBe(true);
+  expect(reddish(below)).toBe(true);
+  const svg = await exported(page, { format: 'svg' });
+  expect(svg.bytes.toString()).not.toContain('<image');
+  const [svgMiddle, svgAbove] = await colorsOf(page, svg, points);
+  expect(blue(svgMiddle)).toBe(true);
+  expect(reddish(svgAbove)).toBe(true);
+
+  // Expanded, the faces and the label are plain paths that draw the same.
+  const before = await colorsOf(page, drawn, ROW);
+  await call(page, 'path_ops', {
+    photoId: null,
+    stepId,
+    action: 'expand',
+    distance: null,
+    join: null,
+    tolerance: null,
+    columns: null,
+    rows: null,
+    highlight: null,
+    at: null,
+    color: null,
+    width: null,
+  });
+  const after = await colorsOf(page, await exported(page), ROW);
+  for (const [i, color] of before.entries()) {
+    expect(
+      Math.max(...color.map((c, k) => Math.abs(c - after[i][k]))),
+      `${ROW[i]}: ${color} / ${after[i]}`,
+    ).toBeLessThan(12);
+  }
+});
+
 /** The bottom half of the picture, as a vector mask. */
 const BOTTOM_HALF = {
   mask: 'path',
