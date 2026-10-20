@@ -699,6 +699,8 @@ export function createMemoryWindow(
         },
         faces: async () => window.faces.get(photoId) ?? [],
         people: async () => window.people.get(photoId) ?? [],
+        // Every photo here stands for one opened from a RAW file.
+        cameraData: async () => `camera-${photoId}`,
         async trace(job, settings) {
           window.traced.push({ photoId, job, settings });
           return TRACED_SVG;

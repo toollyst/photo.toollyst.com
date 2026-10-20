@@ -970,6 +970,8 @@ describe('every engine layer', () => {
         if (key === 'points' && each.id === 'layer:face') continue;
         // A video's or a sound's file comes from opening it.
         if (each.id === 'layer:video' || each.id === 'layer:audio') continue;
+        // A RAW's camera data, from its file (add_layer's layer:raw).
+        if (each.id === 'layer:raw') continue;
         expect(getTool(each.id)?.id, `${each.id}.${key}`).toBe('layer:bitmap');
       }
     }

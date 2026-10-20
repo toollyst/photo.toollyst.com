@@ -1483,3 +1483,33 @@ describe('shapes as paths', () => {
     expect(apart.data).toMatchObject({ changed: false });
   });
 });
+
+describe('Camera RAW', () => {
+  test('develops a RAW photo from its camera data, first of all, and changes that layer again', async () => {
+    const window = createMemoryWindow();
+    const { call } = await connect(window);
+    const first = await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:raw',
+      values: { exposure: -1 },
+      layerId: null,
+    });
+    await call('add_layer', {
+      photoId: null,
+      toolId: 'layer:raw',
+      values: { temperature: 20 },
+      layerId: null,
+    });
+    const steps = (
+      window.drafts.get('beach.jpg') ?? window.committed.get('beach.jpg')
+    )?.steps;
+    expect(steps?.filter((step) => step.toolId === 'layer:raw')).toHaveLength(
+      1,
+    );
+    expect(steps?.[0]).toMatchObject({
+      id: first.data.stepId,
+      toolId: 'layer:raw',
+      values: { linear: 'camera-beach.jpg', exposure: -1, temperature: 20 },
+    });
+  });
+});

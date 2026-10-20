@@ -9,11 +9,13 @@ import {
   applySymbolism,
   BOARD_TOOL,
   blobBrushFlow,
+  cameraRawFlow,
   type Edit,
   eraseShapesFlow,
   nextLayerName,
   type PhotoDocument,
   pencilFlow,
+  RAW_TOOL,
   sprayLayerSymbols,
 } from '@photo/doc';
 import {
@@ -50,7 +52,7 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
       name: 'add_layer',
       title: 'Add an element on a layer',
       description:
-        'Adds an element (help("elements"): text, a shape, a fill, an image, an adjustment …) by hand, as in Photoshop. Text, shapes, fills and images go on a layer: the one given, or a new one of their own. Adjustments and effects change everything under them unless put on a layer. "layer:board" adds an empty layer (with layerId, a layer in that layer). Returns its stepId, its layerId and what changed.',
+        'Adds an element (help("elements"): text, a shape, a fill, an image, an adjustment …) by hand, as in Photoshop. Text, shapes, fills and images go on a layer: the one given, or a new one of their own. Adjustments and effects change everything under them unless put on a layer. "layer:board" adds an empty layer (with layerId, a layer in that layer); "layer:raw" develops a RAW again from its camera data. Returns its stepId, its layerId and what changed.',
       scope: 'propose',
       readOnly: false,
       strict: false,
@@ -72,6 +74,20 @@ export function addTools(deps: Editing & WindowPorts): Tool[] {
       run: async ({ photoId, toolId, values, layerId }, context) => {
         const found = toolOf(toolId);
         const given = checked(found, values);
+        // Camera RAW develops from the photo's RAW file, which the window reads.
+        if (toolId === RAW_TOOL) {
+          const { photo } = photoOf(deps, context, photoId);
+          const ready = preparedOr(
+            await cameraRawFlow(
+              photo.document,
+              deps.ports(context, photo.id),
+              given,
+            ),
+            () =>
+              'layer:raw needs a photo opened from a camera RAW file this device can read again.',
+          );
+          return edit(context, photo.id, ready.make, added);
+        }
         // Named as the menu names what it is: a star is a Star, not the
         // first shape in the menu. An entry whose values differ is not it;
         // the one sharing the most is.
